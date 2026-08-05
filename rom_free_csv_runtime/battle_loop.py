@@ -1,0 +1,7789 @@
+"""GBA local-war battle scene main loop for Sangokushi IV.
+
+This module closes the previous `native_battle_body_pending` handoff boundary at
+`0x080B9EC8`: after the GBA war-launch packet, the Python port can now
+materialize a live `BattleState`, run tactical rounds through the traced local
+battle helpers, determine victory/timeout, and apply a strategic city-settlement
+tail.
+
+The implemented gameplay path is built from the confirmed local battle helpers
+already present in the project:
+
+- runtime-B XY/troop/unit projection from `battle_init.py`
+- hex projection / terrain gates from `battle_route.py` and
+  `battle_move.py`
+- local attack, ranged, assault, cooperative and battle-stratagem command
+  surfaces from `battle_contact.py`
+- GBA weather/wind and terrain state already attached to `BattleState`
+
+UI/OAM/presenter byte-perfect details remain in the presenter audit items, but
+the gameplay body is no longer a PASS/pending boundary.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+import math
+from typing import Any, Iterable, Mapping, Sequence
+
+from .localization import t
+
+try:  # package layout
+    from .structures import (
+        GameState, BattleState, BattleUnit, City, Force, Officer,
+        GBA_RUNTIME_FLAG_BATTLE_SCENE_HANDOFF,
+    )
+except Exception:  # pragma: no cover - standalone uploaded-file layout
+    from structures import (  # type: ignore
+        GameState, BattleState, BattleUnit, City, Force, Officer,
+        GBA_RUNTIME_FLAG_BATTLE_SCENE_HANDOFF,
+    )
+
+try:
+    from .battle_route import gba_battle_project_neighbor, gba_battle_route_valid_cell
+    from .battle_terrain import GBA_BATTLE_WIDTH, GBA_BATTLE_HEIGHT, GBA_BATTLE_CELL_COUNT, GBA_BATTLE_DEPLOYMENT_TEMPLATE_BYTE_COUNT, GBA_BATTLE_FIXED_DEPLOYMENT_TEMPLATE, gba_battle_cell_blocked, gba_battle_hex_distance, gba_battle_low_code_at, gba_battle_terrain_cost_for_code
+except Exception:  # pragma: no cover
+    from battle_route import gba_battle_project_neighbor, gba_battle_route_valid_cell  # type: ignore
+    from battle_terrain import GBA_BATTLE_WIDTH, GBA_BATTLE_HEIGHT, GBA_BATTLE_CELL_COUNT, GBA_BATTLE_DEPLOYMENT_TEMPLATE_BYTE_COUNT, GBA_BATTLE_FIXED_DEPLOYMENT_TEMPLATE, gba_battle_cell_blocked, gba_battle_hex_distance, gba_battle_low_code_at, gba_battle_terrain_cost_for_code  # type: ignore
+
+try:
+    from .battle_data import load_gba_battle_launch_terrain_layers, read_gba_battle_fixed_deployment_template
+except Exception:  # pragma: no cover
+    from battle_data import load_gba_battle_launch_terrain_layers, read_gba_battle_fixed_deployment_template  # type: ignore
+
+try:
+    from .battle_init import (
+        GBA_BATTLE_UNIT_INFANTRY,
+        GBA_BATTLE_UNIT_CAVALRY,
+        GBA_BATTLE_UNIT_XBOW,
+        GBA_BATTLE_UNIT_STRONG_XBOW,
+        GBA_BATTLE_UNIT_AUTO_XBOW,
+        GBA_BATTLE_UNIT_RAM,
+        GBA_BATTLE_UNIT_CATAPULT,
+        gba_battle_default_deploy_xy,
+        gba_battle_project_runtime_b,
+    )
+except Exception:  # pragma: no cover
+    from battle_init import (  # type: ignore
+        GBA_BATTLE_UNIT_INFANTRY,
+        GBA_BATTLE_UNIT_CAVALRY,
+        GBA_BATTLE_UNIT_XBOW,
+        GBA_BATTLE_UNIT_STRONG_XBOW,
+        GBA_BATTLE_UNIT_AUTO_XBOW,
+        GBA_BATTLE_UNIT_RAM,
+        GBA_BATTLE_UNIT_CATAPULT,
+        gba_battle_default_deploy_xy,
+        gba_battle_project_runtime_b,
+    )
+
+try:
+    from .battle_move import gba_battle_execute_selected_move, gba_battle_move_target_candidates
+except Exception:  # pragma: no cover
+    from battle_move import gba_battle_execute_selected_move, gba_battle_move_target_candidates  # type: ignore
+
+try:
+    from .battle_contact import (
+        gba_battle_assault_targets,
+        gba_battle_chain_shell,
+        gba_battle_chain_targets,
+        gba_battle_confusion_shell,
+        gba_battle_confusion_targets,
+        gba_battle_cooperative_attack_shell,
+        gba_battle_cooperative_targets,
+        gba_battle_defection_shell,
+        gba_battle_defection_score,
+        gba_battle_defection_targets,
+        gba_battle_direct_assault_shell,
+        gba_battle_duel_challenge_shell,
+        gba_battle_duel_targets,
+        gba_battle_false_report_shell,
+        gba_battle_false_report_targets,
+        gba_battle_fire_arrow_shell,
+        gba_battle_fire_arrow_targets,
+        gba_battle_fire_clear_shell,
+        gba_battle_fire_stratagem_shell,
+        gba_battle_fire_stratagem_targets,
+        gba_battle_friendly_fire_shell,
+        gba_battle_friendly_fire_targets,
+        gba_battle_gate_repair_shell,
+        gba_battle_local_attack_shell,
+        gba_battle_ranged_or_bombard_attack_shell,
+        gba_battle_ranged_targets,
+        gba_battle_rockfall_shell,
+        gba_battle_rockfall_targets,
+        gba_battle_taunt_shell,
+        gba_battle_taunt_targets,
+    )
+except Exception:  # pragma: no cover
+    from battle_contact import (  # type: ignore
+        gba_battle_assault_targets,
+        gba_battle_chain_shell,
+        gba_battle_chain_targets,
+        gba_battle_confusion_shell,
+        gba_battle_confusion_targets,
+        gba_battle_cooperative_attack_shell,
+        gba_battle_cooperative_targets,
+        gba_battle_defection_shell,
+        gba_battle_defection_score,
+        gba_battle_defection_targets,
+        gba_battle_direct_assault_shell,
+        gba_battle_duel_challenge_shell,
+        gba_battle_duel_targets,
+        gba_battle_false_report_shell,
+        gba_battle_false_report_targets,
+        gba_battle_fire_arrow_shell,
+        gba_battle_fire_arrow_targets,
+        gba_battle_fire_clear_shell,
+        gba_battle_fire_stratagem_shell,
+        gba_battle_fire_stratagem_targets,
+        gba_battle_friendly_fire_shell,
+        gba_battle_friendly_fire_targets,
+        gba_battle_gate_repair_shell,
+        gba_battle_local_attack_shell,
+        gba_battle_ranged_or_bombard_attack_shell,
+        gba_battle_ranged_targets,
+        gba_battle_rockfall_shell,
+        gba_battle_rockfall_targets,
+        gba_battle_taunt_shell,
+        gba_battle_taunt_targets,
+    )
+
+try:
+    from .battle_display import build_gba_battle_result_popup_surface
+except Exception:  # pragma: no cover
+    from battle_display import build_gba_battle_result_popup_surface  # type: ignore
+
+try:
+    from .rom_rng import rng
+except Exception:  # pragma: no cover
+    from rom_rng import rng  # type: ignore
+
+
+GBA_BATTLE_SCENE_HANDOFF_HELPER_ADDR = 0x080B9EC8
+GBA_BATTLE_SCENE_MAIN_LOOP_MODELED_ADDR = 0x080B9EC8
+GBA_BATTLE_SCENE_ROUND_RUNNER_SHELL_ADDR = 0x08034270
+GBA_BATTLE_SCENE_TARGET_CHOOSER_ADDR = 0x0802F7B4
+GBA_BATTLE_SCENE_NORMAL_ATTACK_ADDR = 0x08028CF0
+GBA_BATTLE_SCENE_MOVE_EXEC_ADDR = 0x0803090C
+GBA_BATTLE_ROOT_STRATEGY_LADDER_ADDR = 0x08022FA8
+GBA_BATTLE_AUTO_SELF_PRESERVATION_PRECHECK_ADDR = 0x08022B60
+GBA_BATTLE_AUTO_NEARBY_PRESSURE_PICKER_ADDR = 0x08024ACC
+GBA_BATTLE_AUTO_WEAK_ADJACENT_PICKER_ADDR = 0x080248E4
+GBA_BATTLE_AUTO_WEAK_ADJACENT_CALLBACK_ADDR = 0x08023E34
+GBA_BATTLE_AUTO_STRONG_TARGET_PICKER_ADDR = 0x08024A5C
+GBA_BATTLE_AUTO_MOVE_TO_ESCAPE_ADDR = 0x08025F30
+GBA_BATTLE_AUTO_RUN_AWAY_ADDR = 0x0802646C
+GBA_BATTLE_RETREAT_DESTINATION_PREDICATE_ADDR = 0x0805CAA8
+GBA_BATTLE_RETREAT_CITY_LIST_BUILDER_ADDR = 0x080AC36C
+GBA_BATTLE_RETREAT_CITY_NEUTRAL_PREDICATE_ADDR = 0x080AA7C8
+GBA_BATTLE_CONTACT_DISTANCE_ADDR = 0x0802CB60
+GBA_BATTLE_NEAREST_ENEMY_SELECTOR_ADDR = 0x0802CED4
+GBA_BATTLE_LOCAL_MOVE_CTX_ADDR = 0x0804D658
+GBA_BATTLE_CITY_OWNER_FORCE_GETTER_ADDR = 0x080A8960
+GBA_BATTLE_OFFICER_OWNER_FORCE_GETTER_ADDR = 0x08006F48
+GBA_BATTLE_EFFECTIVE_MARTIAL_GETTER_ADDR = 0x08006AF4
+GBA_BATTLE_EFFECTIVE_INTELLIGENCE_GETTER_ADDR = 0x08006BAC
+GBA_BATTLE_CAPPED_SUBTRACT_HELPER_ADDR = 0x08071238
+GBA_BATTLE_CAPPED_HALFWORD_SUBTRACT_HELPER_ADDR = 0x08071194
+GBA_BATTLE_MUL_DIV_FLOOR_HELPER_ADDR = 0x0807104C
+GBA_BATTLE_MIN_HELPER_ADDR = 0x0806AC84
+GBA_BATTLE_MAX_HELPER_ADDR = 0x0806ACB8
+GBA_BATTLE_RANDOM_CHANCE_ADDR = 0x08071468
+GBA_BATTLE_LINKED_MAX_AGGRESSIVE_TRAIT_ADDR = 0x0805B4A4
+GBA_BATTLE_HIDDEN_AGGRESSIVE_TRAIT_GETTER_ADDR = 0x080084B0
+GBA_BATTLE_LINKED_MAX_SOFT_TRAIT_ADDR = 0x0805BFE8
+GBA_BATTLE_HIDDEN_SOFT_TRAIT_GETTER_ADDR = 0x0800842C
+GBA_BATTLE_AUTO_ENEMY_TRICK_PREFILTER_ADDR = 0x08024F50
+GBA_BATTLE_RUN_AWAY_IMMEDIATE_NAVAL_TAIL_ADDR = 0x08057008
+GBA_BATTLE_RUN_AWAY_SHARED_DISPATCH_TAIL_ADDR = 0x08058E88
+GBA_BATTLE_RUN_AWAY_UNIT_RETREAT_TAIL_ADDR = 0x0805815C
+GBA_BATTLE_SHARED_RETREAT_RESULT_APPLY_ADDR = 0x08058BAC
+GBA_BATTLE_ALL_ARMY_RETREAT_FOLLOWUP_ADDR = 0x08058D70
+GBA_BATTLE_RETREAT_MODE_MENU_ADDR = 0x08058294
+GBA_BATTLE_ALL_ARMY_RETREAT_TARGET_SELECTOR_ADDR = 0x080585C0
+GBA_BATTLE_WAITING_OFFICER_SUBSET_RETREAT_ADDR = 0x0805899C
+GBA_BATTLE_SAME_SIDE_NON_PRIMARY_RETREAT_FOLLOWUP_ADDR = 0x08057F54
+GBA_BATTLE_RETREAT_CITY_APPLY_SELECTOR_ADDR = 0x08057AA8
+GBA_BATTLE_RETREAT_CITY_AUTO_PICKER_ADDR = 0x08057944
+GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR = 0x0805746C
+GBA_BATTLE_RETREAT_WAITING_TARGET_SELECTOR_ADDR = 0x080583D0
+GBA_BATTLE_RETREAT_WAITING_OFFICER_APPLY_ADDR = 0x080588EC
+GBA_BATTLE_RETREAT_PRISONER_TARGET_SELECTOR_ADDR = 0x08058760
+GBA_BATTLE_RETREAT_PRISONER_TARGET_APPLY_ADDR = 0x08058B30
+GBA_BATTLE_RETREAT_PRISONER_CITY_TRANSFER_ADDR = 0x080411FC
+GBA_BATTLE_RETREAT_PURSUIT_SUPPLY_TRANSFER_ADDR = 0x08057130
+GBA_BATTLE_RETREAT_PURSUIT_DAMAGE_APPLY_ADDR = 0x080571C8
+GBA_BATTLE_RETREAT_PURSUIT_WRITEBACK_ADDR = 0x080572A0
+GBA_BATTLE_RETREAT_STRING_TABLE_ADDR = 0x081E4A60
+GBA_BATTLE_RETREAT_PURSUIT_RECEIVED_TEXT_PTR = 0x080E1F50
+GBA_BATTLE_RETREAT_PURSUIT_INFLICTED_TEXT_PTR = 0x080E1F7C
+GBA_BATTLE_OFFICER_LIST_BUILDER_ADDR = 0x0800A9E4
+GBA_BATTLE_OFFICER_LIST_FILTER_ADDR = 0x0800A5CC
+GBA_BATTLE_CITY_CANDIDATE_FILTER_ADDR = 0x080AC090
+GBA_BATTLE_CITY_CANDIDATE_EXISTS_ADDR = 0x080AC458
+GBA_BATTLE_RETREAT_CITY_LIST_CLEAR_ADDR = 0x08056FC0
+GBA_BATTLE_CITY_GOLD_GETTER_ADDR = 0x080A8564
+GBA_BATTLE_CITY_GOLD_ADD_ADDR = 0x080A85C4
+GBA_BATTLE_CITY_GOLD_SUBTRACT_ADDR = 0x080A8608
+GBA_BATTLE_CITY_FOOD_GETTER_ADDR = 0x080A8644
+GBA_BATTLE_CITY_FOOD_ADD_ADDR = 0x080A86A4
+GBA_BATTLE_CITY_FOOD_SUBTRACT_ADDR = 0x080A86E8
+GBA_BATTLE_CITY_SOLDIERS_OFFSET = 0x16
+GBA_BATTLE_CITY_SOLDIERS_CAP_100 = 9999
+GBA_BATTLE_OFFICER_LANE_GETTER_ADDR = 0x08006DC8
+GBA_BATTLE_CITY_METRIC_GETTER_ADDR = 0x080A8724
+GBA_BATTLE_CITY_NEIGHBOR_SLOT_GETTER_ADDR = 0x080AAACC
+GBA_BATTLE_MODE_RING_HEAD_GETTER_ADDR = 0x0803FE9C
+GBA_BATTLE_MODE_SIDE_GETTER_ADDR = 0x0803FF80
+GBA_BATTLE_MODE_RING_NEXT_GETTER_ADDR = 0x0805A890
+GBA_BATTLE_MODE_RING_COLLECTOR_ADDR = 0x08040834
+GBA_BATTLE_MODE_LINKED_ROOT_COLLECTOR_ADDR = 0x08040AC0
+GBA_BATTLE_MODE_WEIGHTED_B15_AVERAGE_ADDR = 0x08040674
+GBA_BATTLE_LINKED_NEXT_GETTER_ADDR = 0x0805AB40
+GBA_BATTLE_OFFICER_BATTLE_CLASS_GETTER_ADDR = 0x0805BC24
+GBA_BATTLE_OFFICER_SIDE_GETTER_ADDR = 0x0805BD18
+GBA_BATTLE_LINKED_ROOT_HEAD_TEST_ADDR = 0x0805BD98
+GBA_BATTLE_CURRENT_OFFICER_GATE_ADDR = 0x0805C5DC
+GBA_BATTLE_RUNTIME_B_HEAD_ACTIVE_BIT_ADDR = 0x0805BEA8
+GBA_BATTLE_RUNTIME_B_SUPPLY_CARRY_BIT_ADDR = 0x0805C0DC
+GBA_BATTLE_RUNTIME_B_SUPPLY_CARRY_SETTER_ADDR = 0x0805C08C
+GBA_BATTLE_RUNTIME_B_TROOP_GETTER_ADDR = 0x0805ACF8
+GBA_BATTLE_RUNTIME_B_TROOP_SETTER_ADDR = 0x0805AD1C
+GBA_BATTLE_RUNTIME_B_MORALE_GETTER_ADDR = 0x0805AEE8
+GBA_BATTLE_RUNTIME_B_TRAINING_GETTER_ADDR = 0x0805AF48
+GBA_BATTLE_RUN_AWAY_READINESS_CLEAR_TAIL_ADDR = 0x0805C194
+GBA_BATTLE_RUN_AWAY_STATUS_CLEAR_TAIL_ADDR = 0x0805ECA4
+GBA_BATTLE_AUTO_RELOCATION_SELECTOR_ADDR = 0x080260CC
+GBA_BATTLE_AUTO_MOVE_EXECUTOR_ADDR = 0x08030F44
+GBA_BATTLE_INITIAL_DEPLOY_DISPATCH_ADDR = 0x08047F40
+GBA_BATTLE_INITIAL_DEPLOY_WRAPPER_ADDR = 0x08047FCC
+GBA_BATTLE_INITIAL_DEPLOY_ATTACKER_LOOP_ADDR = 0x0804822C
+GBA_BATTLE_INITIAL_DEPLOY_SIDE_LOOP_ADDR = 0x08049100
+GBA_BATTLE_DEPLOY_PLACEMENT_BIAS_SPECIAL_PROBE_ADDR = 0x080481D0
+GBA_BATTLE_DEPLOY_SPECIAL_CAPABILITY_COLLECTOR_ADDR = 0x0804DB74
+GBA_BATTLE_DEPLOY_SPECIAL_SHARED_CAPABILITY_COLLECTOR_ADDR = 0x0804D9EC
+GBA_BATTLE_DEPLOY_SPECIAL_CAPABILITY_IDX = 4
+GBA_BATTLE_DEPLOY_SPECIAL_CAPABILITY_BIT = 17
+GBA_BATTLE_DEPLOY_AVAILABLE_PREDICATE_ADDR = 0x0803DD7C
+GBA_BATTLE_DEPLOY_MODE_UNIT_SCORE_ADDR = 0x08040404
+GBA_BATTLE_DEPLOY_MODE_STRENGTH_HUNDREDS_ADDR = 0x0802DFD4
+GBA_BATTLE_DEPLOY_XY_WRITE_ADDR = 0x08047770
+GBA_BATTLE_DEPLOY_FIXED_SELECTOR_ADDR = 0x08047A58
+GBA_BATTLE_DEPLOY_WEIGHTED_SELECTOR_ADDR = 0x08047CD4
+GBA_BATTLE_DEPLOY_RANDOM_SELECTOR_ADDR = 0x08047EA8
+GBA_BATTLE_DEPLOY_GRID_BUILDER_ADDR = 0x08047990
+GBA_BATTLE_DEPLOY_CELL_PREDICATE_ADDR = 0x0803DAFC
+GBA_BATTLE_DEPLOY_CELL_AND_SIEGE_PREDICATE_ADDR = 0x0803DCB4
+GBA_BATTLE_DEPLOY_SCORE_DISTANCE_ADDR = 0x0802D028
+GBA_BATTLE_DEPLOY_CLASS0_TERRAIN_PROBE_ADDR = 0x08047944
+GBA_BATTLE_DEPLOY_RAW_MARKER_0B_PROBE_ADDR = 0x0803DF44
+GBA_BATTLE_SIEGE_SIDE_GATE_ADDR = 0x0803F050
+GBA_BATTLE_SIEGE_SIDE_GATE_TABLE_ADDR = 0x081E3E9C
+GBA_BATTLE_SIEGE_SIDE_GATE_TABLE: tuple[int, ...] = (
+    0x00D7, 0x0040, 0x00D8, 0x0057, 0x002D, 0x0020, 0x0000, 0x0000,
+    0x0001, 0x0001, 0x0000, 0xFFFF, 0xFFFF, 0x0000, 0x0001, 0x0002,
+)
+GBA_BATTLE_CURRENT_CELL_EFFECT_PREDICATE_ADDR = 0x0805C614
+GBA_BATTLE_CURRENT_WORK_BASE_ADDR = 0x0200F450
+GBA_BATTLE_CURRENT_WORK_MODE_OFFSET = 0x02
+GBA_BATTLE_CURRENT_WORK_CITY_OFFSET = 0x07
+GBA_BATTLE_FORCE_SUCCESS_SCRATCH_ADDR = 0x0200FD60
+GBA_BATTLE_DIRECTION_ATLAS_BASE = 0x0200EFD0
+GBA_BATTLE_DIRECTION_ATLAS_RANDOMIZE_ADDR = 0x08023A4C
+GBA_BATTLE_TERRAIN_CAVALRY_GATE_ADDR = 0x0805BA64
+GBA_BATTLE_SPECIAL_TERRAIN_OCCUPANT_GATE_ADDR = 0x0805C6D0
+GBA_BATTLE_AUTO_CURRENT_CELL_EFFECT_ESCAPE_PRECHECK_ADDR = 0x08022E78
+GBA_BATTLE_AUTO_TARGETED_DEFECTION_PRECHECK_ADDR = 0x08022EE4
+GBA_BATTLE_DEF_TOP_LAST_WAIT_CHANCE_ADDR = 0x0802231C
+GBA_BATTLE_DEF_ZAKO_LAST_WAIT_CHANCE_ADDR = 0x08022570
+GBA_BATTLE_OFF_TOP_LAST_WAIT_CHANCE_ADDR = 0x080227EC
+GBA_BATTLE_OFF_ZAKO_LAST_WAIT_CHANCE_ADDR = 0x080228F8
+GBA_BATTLE_SUP_OTHER_LAST_WAIT_CHANCE_ADDR = 0x08022A7C
+GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR = 0x08027960
+GBA_BATTLE_AUTO_RANGED_WRAPPER_ADDR = 0x080266E8
+GBA_BATTLE_AUTO_APPEAR_BUSHOU_SELECTOR_ADDR = 0x080277E4
+GBA_BATTLE_AUTO_APPEAR_BUSHOU_APPLY_ADDR = 0x080273A8
+GBA_BATTLE_AUTO_APPEAR_BUSHOU_PRESENTER_ADDR = 0x080BF204
+GBA_BATTLE_AUTO_MAKE_AWAY_WRAPPER_ADDR = 0x08026590
+GBA_BATTLE_AUTO_MAKE_AWAY_TARGET_SELECTOR_ADDR = 0x08058948
+GBA_BATTLE_AUTO_FIRE_PLACEMENT_WRAPPER_ADDR = 0x0802709C
+GBA_BATTLE_AUTO_DUEL_WRAPPER_ADDR = 0x08026A84
+GBA_BATTLE_AUTO_CHARGE_WRAPPER_ADDR = 0x080267EC
+GBA_BATTLE_AUTO_COOP_ATTACK_WRAPPER_ADDR = 0x08026944
+GBA_BATTLE_AUTO_MOVE_AND_CONTACT_WRAPPER_ADDR = 0x08026BA0
+GBA_BATTLE_AUTO_FRIEND_MIRRORED_WRAPPER_ADDR = 0x08026EC4
+GBA_BATTLE_AUTO_GATE_REPAIR_CHANCE_ADDR = 0x0802542C
+GBA_BATTLE_STRATEGY_SCRATCH_REFRESH_ADDR = 0x08023050
+GBA_BATTLE_SIDE_PRIMARY_ACTIVE_PICKER_ADDR = 0x08040110
+GBA_BATTLE_SIDE_AGGREGATE_ADDR = 0x0802E014
+GBA_BATTLE_SIDE_PRESSURE_SCORE_ADDR = 0x08023AB8
+GBA_BATTLE_SPECIAL_TERRAIN_GLOBAL_GATE_ADDR = 0x0803F000
+GBA_BATTLE_DIRECT_MOVE_CURRENT_GATE_ADDR = 0x0803EFBC
+GBA_BATTLE_GATE_STATE_GETTER_ADDR = 0x0803EEA8
+GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_A_ADDR = 0x08024B18
+GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_B_ADDR = 0x08024C40
+GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_C_ADDR = 0x08024D68
+GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_A_CALLBACK_ADDR = 0x0802414C
+GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_B_CALLBACK_ADDR = 0x080241D8
+GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_C_CALLBACK_ADDR = 0x080243C8
+GBA_BATTLE_TARGETED_DEFECTION_HARD_GATE_ADDR = 0x08032020
+GBA_BATTLE_DEFECTION_RESOLVE_ADDR = 0x08031CA8
+GBA_BATTLE_FIRE_CLEAR_WRAPPER_ADDR = 0x080311A4
+GBA_BATTLE_WAIT_ACTION_ADDR = 0x08027B3C
+GBA_BATTLE_SCENE_VICTORY_SETTLEMENT_SHELL_ADDR = 0x08093388
+GBA_BATTLE_SCENE_DEFAULT_MAX_ROUNDS = 30
+GBA_BATTLE_SCENE_ACTION_LOG_LIMIT = 512
+# Per-turn movement budget the AI hands the selected-move executor.  Used both
+# when picking the approach cell and when executing it so the two stay in sync.
+GBA_BATTLE_AI_MOVE_BUDGET = 9
+GBA_BATTLE_DEFECTION_MOLE_FLAG = 0x0008
+GBA_BATTLE_DEFECTION_BROKEN_FLAG = 0x0100
+GBA_BATTLE_STRATEGY_SCRATCH_EFB0_ADDR = 0x0200EFB0
+GBA_BATTLE_STRATEGY_SCRATCH_EFB2_ADDR = 0x0200EFB2
+GBA_BATTLE_STRATEGY_SCRATCH_EFB4_ADDR = 0x0200EFB4
+GBA_BATTLE_STRATEGY_SCRATCH_EFB6_ADDR = 0x0200EFB6
+GBA_BATTLE_STRATEGY_SCRATCH_EFB7_ADDR = 0x0200EFB7
+GBA_BATTLE_STRATEGY_SCRATCH_EFB8_ADDR = 0x0200EFB8
+GBA_BATTLE_STRATEGY_SCRATCH_EFBA_ADDR = 0x0200EFBA
+GBA_BATTLE_STRATEGY_SCRATCH_EFBC_ADDR = 0x0200EFBC
+GBA_BATTLE_STRATEGY_SCRATCH_EFBE_ADDR = 0x0200EFBE
+GBA_BATTLE_STRATEGY_SCRATCH_EFC0_ADDR = 0x0200EFC0
+GBA_BATTLE_STRATEGY_SCRATCH_EFC2_ADDR = 0x0200EFC2
+GBA_BATTLE_STRATEGY_SCRATCH_EFC4_ADDR = 0x0200EFC4
+GBA_BATTLE_CITY_RESIDENT_HEAD_GETTER_ADDR = 0x080A827C
+GBA_BATTLE_CITY_RESIDENT_NEXT_GETTER_ADDR = 0x08006880
+GBA_BATTLE_OFFICER_STATUS_BUCKET_ADDR = 0x08007D5C
+GBA_BATTLE_OFFICER_FLAG_TEST_ADDR = 0x08007AB4
+GBA_BATTLE_OFFICER_LOYALTY_GETTER_ADDR = 0x08006FC8
+GBA_BATTLE_SIGNED_QUOTIENT_HELPER_ADDR = 0x080CBB6C
+GBA_BATTLE_CURRENT_CITY_FIELD_TICK_ADDR = 0x08033F44
+GBA_BATTLE_SIDE_LOCAL_SUPPLY_ROUND_REFRESH_ADDR = 0x08033AEC
+GBA_BATTLE_SIDE_LOCAL_FOOD_GETTER_ADDR = 0x0803DA04
+GBA_BATTLE_SIDE_LOCAL_FOOD_SUBTRACT_ADDR = 0x0803DAB0
+GBA_BATTLE_SIDE_LOCAL_FOOD_SETTER_ADDR = 0x0803D9B0
+GBA_BATTLE_SIDE_LOCAL_GOLD_GETTER_ADDR = 0x0803D854
+GBA_BATTLE_SIDE_LOCAL_GOLD_SUBTRACT_ADDR = 0x0803D800
+GBA_BATTLE_SIDE_LOCAL_GOLD_SETTER_ADDR = 0x0803D79C
+
+def _clear_battle_scene_handoff_flag_02013500(state: Any) -> None:
+    flags = int(getattr(state, 'runtime_flags_02013500', 0)) & 0xFFFFFFFF
+    flags = (flags & ~GBA_RUNTIME_FLAG_BATTLE_SCENE_HANDOFF) & 0xFFFFFFFF
+    setattr(state, 'runtime_flags_02013500', flags)
+    raw = getattr(state, 'gba_global_02013500_raw', b'')
+    if isinstance(raw, str):
+        try:
+            raw = bytes.fromhex(raw)
+        except ValueError:
+            raw = b''
+    elif isinstance(raw, bytearray):
+        raw = bytes(raw)
+    elif isinstance(raw, memoryview):
+        raw = raw.tobytes()
+    if isinstance(raw, bytes) and len(raw) >= 4:
+        buf = bytearray(raw)
+        buf[:4] = flags.to_bytes(4, 'little')
+        setattr(state, 'gba_global_02013500_raw', bytes(buf))
+
+
+GBA_BATTLE_UNIT_NAMES: dict[int, str] = {
+    GBA_BATTLE_UNIT_INFANTRY: '歩兵',
+    GBA_BATTLE_UNIT_CAVALRY: '騎兵',
+    GBA_BATTLE_UNIT_XBOW: '弩兵',
+    GBA_BATTLE_UNIT_STRONG_XBOW: '強弩',
+    GBA_BATTLE_UNIT_AUTO_XBOW: '連弩',
+    GBA_BATTLE_UNIT_RAM: '衝車',
+    GBA_BATTLE_UNIT_CATAPULT: '発石車',
+}
+
+
+@dataclass(frozen=True)
+class GbaBattleSceneAction:
+    round_no: int
+    actor_id: int
+    actor_name: str
+    side: int
+    action: str
+    target_id: int = -1
+    target_name: str = ''
+    from_x: int = -1
+    from_y: int = -1
+    to_x: int = -1
+    to_y: int = -1
+    target_loss: int = 0
+    actor_loss: int = 0
+    target_troops_after: int = 0
+    actor_troops_after: int = 0
+    detail: dict[str, Any] = field(default_factory=dict)
+
+    def as_dict(self) -> dict[str, Any]:
+        data = asdict(self)
+        data['detail'] = dict(self.detail)
+        return data
+
+
+@dataclass(frozen=True)
+class GbaBattleSceneResult:
+    ok: bool
+    winner_side: int
+    loser_side: int
+    resolution: str
+    round_count: int
+    action_count: int
+    attacker_force_id: int
+    defender_force_id: int
+    source_city_id: int
+    target_city_id: int
+    attacker_alive_count: int
+    defender_alive_count: int
+    attacker_troops_after: int
+    defender_troops_after: int
+    actions: tuple[dict[str, Any], ...] = field(default_factory=tuple)
+    settlement: dict[str, Any] = field(default_factory=dict)
+    handoff_helper_addr: int = GBA_BATTLE_SCENE_HANDOFF_HELPER_ADDR
+    main_loop_addr: int = GBA_BATTLE_SCENE_MAIN_LOOP_MODELED_ADDR
+    move_exec_addr: int = GBA_BATTLE_SCENE_MOVE_EXEC_ADDR
+    target_chooser_addr: int = GBA_BATTLE_SCENE_TARGET_CHOOSER_ADDR
+    normal_attack_addr: int = GBA_BATTLE_SCENE_NORMAL_ATTACK_ADDR
+    settlement_addr: int = GBA_BATTLE_SCENE_VICTORY_SETTLEMENT_SHELL_ADDR
+    native_battle_body_pending: bool = False
+    battle_scene_main_loop_modeled: bool = True
+    battle_result_presenter: dict[str, Any] = field(default_factory=dict)
+    retreat_prompt_packet: dict[str, Any] = field(default_factory=dict)
+    native_battle_presenter_pending: bool = False
+    native_retreat_prompt_pending: bool = False
+
+    def as_dict(self) -> dict[str, Any]:
+        data = asdict(self)
+        data['actions'] = tuple(dict(a) for a in self.actions)
+        data['settlement'] = dict(self.settlement)
+        return data
+
+
+# ---------------------------------------------------------------------------
+# Generic state helpers
+# ---------------------------------------------------------------------------
+
+
+def _get_city(state: Any, city_id: int):
+    getter = getattr(state, 'get_city', None)
+    if callable(getter):
+        try:
+            return getter(int(city_id))
+        except Exception:
+            return None
+    for city in list(getattr(state, 'cities', []) or []):
+        if int(getattr(city, 'id', -1)) == int(city_id):
+            return city
+    return None
+
+
+def _get_force(state: Any, force_id: int):
+    getter = getattr(state, 'get_force', None)
+    if callable(getter):
+        try:
+            return getter(int(force_id))
+        except Exception:
+            return None
+    for force in list(getattr(state, 'forces', []) or []):
+        if int(getattr(force, 'id', -1)) == int(force_id):
+            return force
+    return None
+
+
+def _get_officer(state: Any, officer_id: int):
+    getter = getattr(state, 'get_officer', None)
+    if callable(getter):
+        try:
+            return getter(int(officer_id))
+        except Exception:
+            return None
+    for off in list(getattr(state, 'officers', []) or []):
+        if int(getattr(off, 'id', -1)) == int(officer_id):
+            return off
+    return None
+
+
+def _battle(state: Any):
+    return getattr(state, 'battle', None) if state is not None else None
+
+
+def _find_unit(battle: Any, officer_id: int):
+    if battle is None:
+        return None
+    for unit in list(getattr(battle, 'units', []) or []):
+        if int(getattr(unit, 'officer_id', getattr(unit, 'id', -1))) == int(officer_id):
+            return unit
+    return None
+
+
+def _officer_name(officer: Any, fallback: int) -> str:
+    return str(getattr(officer, 'name', fallback)) if officer is not None else str(fallback)
+
+
+def _unit_xy(officer: Any, unit: Any | None = None) -> tuple[int, int]:
+    for obj in (unit, officer):
+        if obj is None:
+            continue
+        x = int(getattr(obj, 'battle_runtime_x', getattr(obj, 'battle_x', getattr(obj, 'x', -1))))
+        y = int(getattr(obj, 'battle_runtime_y', getattr(obj, 'battle_y', getattr(obj, 'y', -1))))
+        if gba_battle_route_valid_cell(x, y):
+            return x, y
+    return (-1, -1)
+
+
+def _set_unit_xy(officer: Any, unit: Any | None, x: int, y: int) -> None:
+    xi, yi = int(x), int(y)
+    for attr, value in (('battle_runtime_x', xi), ('battle_runtime_y', yi), ('battle_x', xi), ('battle_y', yi)):
+        if hasattr(officer, attr):
+            try:
+                setattr(officer, attr, value)
+            except Exception:
+                pass
+    if unit is not None:
+        for attr, value in (('x', xi), ('y', yi), ('battle_runtime_x', xi), ('battle_runtime_y', yi)):
+            if hasattr(unit, attr):
+                try:
+                    setattr(unit, attr, value)
+                except Exception:
+                    pass
+
+
+def _troops(officer: Any, unit: Any | None = None) -> int:
+    for obj, attrs in (
+        (unit, ('soldiers', 'troop_count', 'battle_runtime_b12')),
+        (officer, ('battle_runtime_b12', 'unit_soldiers', 'soldiers', 'troop_count')),
+    ):
+        if obj is None:
+            continue
+        for attr in attrs:
+            try:
+                value = int(getattr(obj, attr))
+            except Exception:
+                continue
+            if value >= 0:
+                return max(0, value)
+    return 0
+
+
+def _set_troops(officer: Any, unit: Any | None, value: int) -> None:
+    val = max(0, int(value))
+    for attr in ('battle_runtime_b12', 'unit_soldiers'):
+        if hasattr(officer, attr):
+            try:
+                setattr(officer, attr, val)
+            except Exception:
+                pass
+    if unit is not None:
+        for attr in ('soldiers', 'troop_count', 'battle_runtime_b12'):
+            if hasattr(unit, attr):
+                try:
+                    setattr(unit, attr, val)
+                except Exception:
+                    pass
+
+
+def _side_for_unit(battle: Any, officer: Any, unit: Any | None) -> int:
+    fid = -999
+    for obj in (unit, officer):
+        if obj is None:
+            continue
+        try:
+            value = int(getattr(obj, 'force_id'))
+        except Exception:
+            continue
+        if value >= 0:
+            fid = value
+            break
+    if battle is not None:
+        if fid == int(getattr(battle, 'attacker_force_id', -1)):
+            return 0
+        if fid == int(getattr(battle, 'defender_force_id', -2)):
+            return 1
+    for obj in (unit, officer):
+        if obj is None:
+            continue
+        for attr in ('battle_entry_battle_class', 'battle_class', 'entry_battle_class'):
+            try:
+                battle_class = int(getattr(obj, attr))
+            except Exception:
+                continue
+            if battle_class >= 0:
+                return 0 if battle_class <= 2 else 1
+    flags = int(getattr(officer, 'battle_runtime_flags1a', -1))
+    if flags >= 0:
+        battle_class = ((flags >> 8) & 0x07) - 1
+        return 0 if battle_class <= 2 else 1
+    try:
+        return int(getattr(unit, 'battle_side'))
+    except Exception:
+        return 0
+
+
+def _unit_marked_run_away(officer: Any, unit: Any | None = None) -> bool:
+    return bool(
+        getattr(unit, 'battle_runtime_run_away_retreat', False)
+        or getattr(unit, 'battle_runtime_retreated', False)
+        or getattr(officer, 'battle_runtime_run_away_retreat', False)
+        or getattr(officer, 'battle_runtime_retreated', False)
+    )
+
+
+def _low_layer_for_battle(battle: Any) -> bytes:
+    raw = getattr(battle, 'terrain_low_layer', b'') if battle is not None else b''
+    if isinstance(raw, (bytes, bytearray, memoryview)):
+        data = bytes(raw)
+    else:
+        try:
+            data = bytes((int(v) & 0xFF) for v in raw)
+        except Exception:
+            data = b''
+    if len(data) < GBA_BATTLE_CELL_COUNT:
+        data += bytes([1]) * (GBA_BATTLE_CELL_COUNT - len(data))
+    return data[:GBA_BATTLE_CELL_COUNT]
+
+
+def _battle_has_full_terrain_layers(battle: Any) -> bool:
+    if battle is None:
+        return False
+    for attr in ('terrain_raw_layer', 'terrain_low_layer', 'terrain_high_layer'):
+        raw = getattr(battle, attr, b'')
+        if not isinstance(raw, (bytes, bytearray, memoryview)) or len(bytes(raw)) != GBA_BATTLE_CELL_COUNT:
+            return False
+    return True
+
+
+def _ensure_battle_terrain_layers_for_materialize(state: Any, battle: Any, source_city: Any, target_city: Any, packet: Mapping[str, Any]) -> dict[str, Any]:
+    if _battle_has_full_terrain_layers(battle):
+        return {'ok': True, 'terrain_preloaded': True}
+    reinforcement = bool(
+        int(packet.get('reinforcement_flag', getattr(state, 'gba_last_war_reinforcement_flag', 0)) or 0)
+        or int(packet.get('mode_flag', packet.get('current_city_work_mode_flag', 0)) or 0) != 0
+    )
+    try:
+        layers = load_gba_battle_launch_terrain_layers(source_city, target_city, reinforcement=reinforcement)
+        fixed_template = read_gba_battle_fixed_deployment_template()
+    except Exception as exc:
+        return {
+            'ok': False,
+            'error_key': 'battle.scene.reason.terrain_load_failed',
+            'reason': str(exc),
+            'native_battle_body_pending': False,
+        }
+    battle.terrain_raw_layer = bytes(layers.raw_layer)
+    battle.terrain_low_layer = bytes(layers.low_layer)
+    battle.terrain_high_layer = bytes(layers.high_layer)
+    battle.terrain_map_class = int(getattr(layers, 'map_class', 0)) & 0xFF
+    battle.terrain_mode_flag = int(getattr(layers, 'mode_flag', 0)) & 0xFF
+    battle.fixed_deployment_template = bytes(fixed_template)
+    return {
+        'ok': True,
+        'terrain_preloaded': False,
+        'terrain_loaded_for_materialize': True,
+        'map_class': int(getattr(layers, 'map_class', 0)) & 0xFF,
+        'mode_flag': int(getattr(layers, 'mode_flag', 0)) & 0xFF,
+        'source': str(getattr(layers, 'source', '')),
+    }
+
+
+def _deploy_band_cells(side: int) -> tuple[tuple[int, int], ...]:
+    side_i = 0 if int(side) <= 0 else 1
+    columns = range(0, 6) if side_i == 0 else range(GBA_BATTLE_WIDTH - 6, GBA_BATTLE_WIDTH)
+    cells: list[tuple[int, int]] = []
+    for y in range(GBA_BATTLE_HEIGHT):
+        for x in columns:
+            if gba_battle_route_valid_cell(x, y):
+                cells.append((int(x), int(y)))
+    return tuple(cells)
+
+
+def _battle_passable_neighbors(low_layer: bytes, x: int, y: int) -> tuple[tuple[int, int], ...]:
+    neighbors: list[tuple[int, int]] = []
+    for direction in range(1, 7):
+        projected = gba_battle_project_neighbor(low_layer, int(x), int(y), direction, mode=1)
+        if not bool(projected.get('ok', False)):
+            continue
+        nx = int(projected.get('x', -1))
+        ny = int(projected.get('y', -1))
+        if gba_battle_route_valid_cell(nx, ny) and not gba_battle_cell_blocked(low_layer, nx, ny):
+            neighbors.append((nx, ny))
+    return tuple(neighbors)
+
+
+def _battle_passable_components(low_layer: bytes) -> tuple[frozenset[tuple[int, int]], ...]:
+    passable = {
+        (x, y)
+        for y in range(GBA_BATTLE_HEIGHT)
+        for x in range(GBA_BATTLE_WIDTH)
+        if gba_battle_route_valid_cell(x, y) and not gba_battle_cell_blocked(low_layer, x, y)
+    }
+    components: list[frozenset[tuple[int, int]]] = []
+    seen: set[tuple[int, int]] = set()
+    for start in sorted(passable, key=lambda cell: (cell[1], cell[0])):
+        if start in seen:
+            continue
+        stack = [start]
+        seen.add(start)
+        cells: set[tuple[int, int]] = set()
+        while stack:
+            cell = stack.pop()
+            cells.add(cell)
+            for neighbor in _battle_passable_neighbors(low_layer, cell[0], cell[1]):
+                if neighbor in passable and neighbor not in seen:
+                    seen.add(neighbor)
+                    stack.append(neighbor)
+        components.append(frozenset(cells))
+    return tuple(components)
+
+
+def _battle_component_for_cell(
+    components: Sequence[frozenset[tuple[int, int]]],
+    cell: tuple[int, int],
+) -> frozenset[tuple[int, int]]:
+    for component in components:
+        if cell in component:
+            return component
+    return frozenset()
+
+
+def _terrain_deploy_xy(
+    low_layer: bytes,
+    preferred_x: int,
+    preferred_y: int,
+    side: int,
+    occupied: set[tuple[int, int]],
+    allowed_cells: frozenset[tuple[int, int]] | None = None,
+) -> tuple[int, int]:
+    preferred = (int(preferred_x), int(preferred_y))
+    if (
+        gba_battle_route_valid_cell(*preferred)
+        and preferred not in occupied
+        and not gba_battle_cell_blocked(low_layer, preferred[0], preferred[1])
+        and (allowed_cells is None or preferred in allowed_cells)
+    ):
+        return preferred
+
+    side_i = 0 if int(side) <= 0 else 1
+    candidates: list[tuple[int, int]] = []
+    for x, y in _deploy_band_cells(side_i):
+        if (x, y) in occupied or gba_battle_cell_blocked(low_layer, x, y):
+            continue
+        if allowed_cells is not None and (x, y) not in allowed_cells:
+            continue
+        candidates.append((x, y))
+    if not candidates and allowed_cells is not None:
+        for x, y in sorted(allowed_cells, key=lambda cell: (cell[1], cell[0])):
+            if (x, y) in occupied or gba_battle_cell_blocked(low_layer, x, y):
+                continue
+            candidates.append((x, y))
+    if not candidates:
+        raise ValueError(f"battle deployment side {side_i} has no passable cells")
+
+    def order_key(cell: tuple[int, int]) -> tuple[int, int, int, int, int]:
+        x, y = cell
+        side_order_x = x if side_i == 0 else -x
+        return (
+            gba_battle_hex_distance(preferred[0], preferred[1], x, y),
+            abs(y - preferred[1]),
+            abs(x - preferred[0]),
+            y,
+            side_order_x,
+        )
+
+    return min(candidates, key=order_key)
+
+
+def _u16(value: int) -> int:
+    return int(value) & 0xFFFF
+
+
+def _battle_deploy_template_halfwords_081e3780(battle: Any) -> tuple[int, ...]:
+    raw = getattr(battle, 'fixed_deployment_template', b'') if battle is not None else b''
+    data = bytes(raw) if isinstance(raw, (bytes, bytearray, memoryview)) else b''
+    if len(data) != GBA_BATTLE_DEPLOYMENT_TEMPLATE_BYTE_COUNT:
+        data = bytes(GBA_BATTLE_FIXED_DEPLOYMENT_TEMPLATE)
+    return tuple(int(data[i * 2]) | (int(data[i * 2 + 1]) << 8) for i in range(GBA_BATTLE_CELL_COUNT))
+
+
+def _battle_city_neighbor_slots_080aaacc(city: Any) -> tuple[int, ...]:
+    slots = [int(v) & 0xFF for v in list(getattr(city, 'static_neighbor_slots', []) or [])[:6]]
+    while len(slots) < 6:
+        slots.append(0xFF)
+    return tuple(slots)
+
+
+def _battle_current_city_id_0200f450_7(battle: Any) -> int:
+    cid = int(getattr(battle, 'current_battle_city_id', -1)) if battle is not None else -1
+    raw = getattr(battle, 'gba_current_battle_work_raw', b'') if battle is not None else b''
+    if isinstance(raw, (bytes, bytearray, memoryview)) and len(raw) > 0x07 and int(bytes(raw)[0x07]) != 0xFF:
+        cid = int(bytes(raw)[0x07]) & 0xFF
+    return cid
+
+
+def _battle_city_lane_terrain_0803fad0(state: Any, battle: Any, lane_value: int) -> int:
+    city = _get_city(state, _battle_current_city_id_0200f450_7(battle))
+    if city is None:
+        return 0xFF
+    lane = int(lane_value) & 0xFF
+    for slot, value in enumerate(_battle_city_neighbor_slots_080aaacc(city)):
+        if int(value) == lane:
+            return int(slot)
+    return 0xFF
+
+
+def _battle_siege_side_gate_0803f050(battle: Any) -> int:
+    if _battle_ai_special_terrain_global_gate_0803f000(battle) == 0:
+        return 0
+    raw = getattr(battle, 'gba_current_city_work_raw', b'') if battle is not None else b''
+    gate_byte = 0
+    if isinstance(raw, (bytes, bytearray, memoryview)) and len(raw) > 0x0C:
+        gate_byte = int(bytes(raw)[0x0C]) & 0xFF
+    table_index = (gate_byte >> 3) & 0x1F
+    if table_index >= len(GBA_BATTLE_SIEGE_SIDE_GATE_TABLE):
+        return 0
+    mask = 0x80 >> (gate_byte & 0x07)
+    return int(GBA_BATTLE_SIEGE_SIDE_GATE_TABLE[table_index]) & int(mask)
+
+
+def _battle_deploy_cell_predicate_0803dafc(
+    state: Any,
+    battle: Any,
+    officer: Any,
+    plan: Mapping[str, Any],
+    x: int,
+    y: int,
+    occupied: set[tuple[int, int]],
+) -> dict[str, Any]:
+    x_i, y_i = int(x), int(y)
+    if not gba_battle_route_valid_cell(x_i, y_i):
+        return {'ok': False, 'reason': 'invalid_cell', 'predicate_addr': GBA_BATTLE_DEPLOY_CELL_PREDICATE_ADDR}
+    low = _low_layer_for_battle(battle)
+    if _battle_ai_cell_bitmap_probe_0803e8ec(battle, x_i, y_i):
+        return {'ok': False, 'reason': 'battle_cell_bitmap_set_0803e8ec', 'predicate_addr': GBA_BATTLE_DEPLOY_CELL_PREDICATE_ADDR}
+    if (x_i, y_i) in occupied:
+        return {'ok': False, 'reason': 'occupied_0803e028', 'predicate_addr': GBA_BATTLE_DEPLOY_CELL_PREDICATE_ADDR}
+    terrain_lo = int(gba_battle_low_code_at(low, x_i, y_i)) & 0x0F
+    unit_type = int(plan.get('unit_type', getattr(officer, 'battle_runtime_unit_type_code', 0))) & 0x0F
+    battle_class = int(plan.get('battle_class', _battle_ai_battle_class_0805bc24(officer, None)))
+    if terrain_lo == 0x0A and unit_type != GBA_BATTLE_UNIT_CAVALRY:
+        return {'ok': False, 'reason': 'terrain_0a_requires_0805ba64', 'terrain_lo': terrain_lo, 'unit_type': unit_type, 'predicate_addr': GBA_BATTLE_DEPLOY_CELL_PREDICATE_ADDR}
+    if _battle_ai_special_terrain_global_gate_0803f000(battle) != 0:
+        if battle_class == 0:
+            ok = terrain_lo in (0, 0x0B)
+            expected: tuple[int, ...] = (0, 0x0B)
+        elif battle_class in (1, 2):
+            ok = terrain_lo == 1
+            expected = (1,)
+        elif battle_class == 3:
+            ok = terrain_lo == 2
+            expected = (2,)
+        elif battle_class in (4, 5):
+            ok = terrain_lo == 3
+            expected = (3,)
+        else:
+            ok = False
+            expected = ()
+        return {
+            'ok': bool(ok),
+            'reason': 'special_terrain_class_match' if ok else 'special_terrain_class_mismatch',
+            'terrain_lo': terrain_lo,
+            'battle_class': battle_class,
+            'expected_terrain': expected,
+            'predicate_addr': GBA_BATTLE_DEPLOY_CELL_PREDICATE_ADDR,
+        }
+    if battle_class == 0:
+        ok = terrain_lo == 6
+        expected_terrain = 6
+    else:
+        lane_value = int(plan.get('lane_value', _battle_ai_officer_lane_08006dc8(officer))) & 0xFF
+        expected_terrain = _battle_city_lane_terrain_0803fad0(state, battle, lane_value)
+        ok = terrain_lo == expected_terrain
+    return {
+        'ok': bool(ok),
+        'reason': 'city_lane_terrain_match' if ok else 'city_lane_terrain_mismatch',
+        'terrain_lo': terrain_lo,
+        'battle_class': battle_class,
+        'expected_terrain': int(expected_terrain),
+        'predicate_addr': GBA_BATTLE_DEPLOY_CELL_PREDICATE_ADDR,
+    }
+
+
+def _battle_deploy_cell_and_siege_predicate_0803dcb4(
+    state: Any,
+    battle: Any,
+    officer: Any,
+    plan: Mapping[str, Any],
+    x: int,
+    y: int,
+    occupied: set[tuple[int, int]],
+) -> dict[str, Any]:
+    unit_type = int(plan.get('unit_type', getattr(officer, 'battle_runtime_unit_type_code', 0))) & 0x0F
+    projection: dict[str, Any] = {'applied': False}
+    if unit_type in (GBA_BATTLE_UNIT_RAM, GBA_BATTLE_UNIT_CATAPULT):
+        direction = 2 if _battle_siege_side_gate_0803f050(battle) != 0 else 6
+        projected = gba_battle_project_neighbor(_low_layer_for_battle(battle), int(x), int(y), direction, mode=0)
+        projection = {'applied': True, 'dir': int(direction), 'project': dict(projected)}
+        if not bool(projected.get('ok', False)):
+            return {'ok': False, 'reason': 'siege_projection_failed_0803f7b8', 'projection': projection, 'predicate_addr': GBA_BATTLE_DEPLOY_CELL_AND_SIEGE_PREDICATE_ADDR}
+        projected_pred = _battle_deploy_cell_predicate_0803dafc(
+            state, battle, officer, plan, int(projected.get('x', -1)), int(projected.get('y', -1)), occupied
+        )
+        projection['predicate'] = dict(projected_pred)
+        if not bool(projected_pred.get('ok', False)):
+            return {'ok': False, 'reason': 'siege_projected_cell_rejected_0803dafc', 'projection': projection, 'predicate_addr': GBA_BATTLE_DEPLOY_CELL_AND_SIEGE_PREDICATE_ADDR}
+    current = _battle_deploy_cell_predicate_0803dafc(state, battle, officer, plan, int(x), int(y), occupied)
+    return {
+        'ok': bool(current.get('ok', False)),
+        'reason': 'placement_clear' if bool(current.get('ok', False)) else str(current.get('reason', 'cell_rejected_0803dafc')),
+        'current': dict(current),
+        'projection': projection,
+        'predicate_addr': GBA_BATTLE_DEPLOY_CELL_AND_SIEGE_PREDICATE_ADDR,
+    }
+
+
+def _battle_deploy_grid_08047990(
+    state: Any,
+    battle: Any,
+    reference: tuple[Any, Mapping[str, Any]] | None,
+    occupied: set[tuple[int, int]],
+) -> tuple[int, ...]:
+    if reference is None:
+        return tuple(0 for _ in range(GBA_BATTLE_CELL_COUNT))
+    ref_officer, ref_plan = reference
+    grid: list[int] = []
+    template = _battle_deploy_template_halfwords_081e3780(battle)
+    for idx, marker in enumerate(template):
+        x, y = idx % GBA_BATTLE_WIDTH, idx // GBA_BATTLE_WIDTH
+        if int(marker) != 0:
+            grid.append(0)
+            continue
+        pred = _battle_deploy_cell_and_siege_predicate_0803dcb4(state, battle, ref_officer, ref_plan, x, y, occupied)
+        grid.append(0xFFFF if bool(pred.get('ok', False)) else 0)
+    return tuple(grid)
+
+
+def _battle_deploy_score_distance_0802d028(x: int, y: int, grid: Sequence[int]) -> int:
+    best = 0xFF
+    for idx, value in enumerate(list(grid)[:GBA_BATTLE_CELL_COUNT]):
+        if int(value) == 0:
+            continue
+        gx, gy = idx % GBA_BATTLE_WIDTH, idx // GBA_BATTLE_WIDTH
+        distance = int(gba_battle_hex_distance(int(x), int(y), gx, gy)) & 0xFFFF
+        if distance < best or (distance == best and hasattr(rng, 'rand') and int(rng.rand(100)) < 0x32):
+            best = distance
+    return int(best) & 0xFFFF
+
+
+def _battle_deploy_class0_probe_08047944(battle: Any, officer: Any, plan: Mapping[str, Any], x: int, y: int) -> int:
+    battle_class = int(plan.get('battle_class', _battle_ai_battle_class_0805bc24(officer, None)))
+    if battle_class != 0:
+        return 0
+    if _battle_ai_special_terrain_global_gate_0803f000(battle) == 0:
+        return 0
+    terrain_lo = int(gba_battle_low_code_at(_low_layer_for_battle(battle), int(x), int(y))) & 0x0F
+    return 1 if terrain_lo == 0x0B else 0
+
+
+def _battle_deploy_fixed_08047a58(
+    state: Any,
+    battle: Any,
+    officer: Any,
+    plan: Mapping[str, Any],
+    mode_heads: Mapping[int, tuple[Any, Mapping[str, Any]]],
+    occupied: set[tuple[int, int]],
+) -> dict[str, Any]:
+    battle_class = int(plan.get('battle_class', _battle_ai_battle_class_0805bc24(officer, None)))
+    side = _battle_ai_side_from_mode_0803ff80(battle_class)
+    reference_mode = 0 if int(side) == 1 else 3
+    grid = _battle_deploy_grid_08047990(state, battle, mode_heads.get(reference_mode), occupied)
+    best_score = 0xFFFF
+    best_x = 0
+    best_y = 0
+    found = False
+    bias_flag = int(plan.get('placement_bias_flag', 0)) & 0xFF
+    candidates: list[dict[str, Any]] = []
+    for y in range(GBA_BATTLE_HEIGHT):
+        for x in range(GBA_BATTLE_WIDTH):
+            idx = y * GBA_BATTLE_WIDTH + x
+            if int(grid[idx]) != 0:
+                continue
+            pred = _battle_deploy_cell_and_siege_predicate_0803dcb4(state, battle, officer, plan, x, y, occupied)
+            if not bool(pred.get('ok', False)):
+                continue
+            score = _u16(_battle_deploy_score_distance_0802d028(x, y, grid) * 2)
+            score = _u16(score + (int(rng.rand(5)) if hasattr(rng, 'rand') else 0))
+            if _battle_deploy_class0_probe_08047944(battle, officer, plan, x, y) == 0:
+                score = _u16(score + 4)
+            terrain_lo = int(gba_battle_low_code_at(_low_layer_for_battle(battle), x, y)) & 0x0F
+            if battle_class == 0 and terrain_lo != 0x0A and bias_flag != 0:
+                score = 0xFFFF
+            candidates.append({'x': x, 'y': y, 'score': score, 'terrain_lo': terrain_lo})
+            if not found or score < best_score:
+                best_score = score
+                best_x = x
+                best_y = y
+                found = True
+    return {
+        'x': int(best_x),
+        'y': int(best_y),
+        'score': int(best_score),
+        'selector_addr': GBA_BATTLE_DEPLOY_FIXED_SELECTOR_ADDR,
+        'grid_builder_addr': GBA_BATTLE_DEPLOY_GRID_BUILDER_ADDR,
+        'reference_mode': int(reference_mode),
+        'candidate_count': len(candidates),
+        'candidates': tuple(candidates[:24]),
+    }
+
+
+def _battle_deploy_weighted_08047cd4(
+    state: Any,
+    battle: Any,
+    officer: Any,
+    plan: Mapping[str, Any],
+    mode_heads: Mapping[int, tuple[Any, Mapping[str, Any]]],
+    occupied: set[tuple[int, int]],
+) -> dict[str, Any]:
+    grid = _battle_deploy_grid_08047990(state, battle, mode_heads.get(0), occupied)
+    best_score = 0
+    best_x = 0
+    best_y = 0
+    found = False
+    candidates: list[dict[str, Any]] = []
+    for y in range(GBA_BATTLE_HEIGHT):
+        for x in range(GBA_BATTLE_WIDTH):
+            idx = y * GBA_BATTLE_WIDTH + x
+            if int(grid[idx]) != 0:
+                continue
+            pred = _battle_deploy_cell_and_siege_predicate_0803dcb4(state, battle, officer, plan, x, y, occupied)
+            if bool(pred.get('ok', False)):
+                score = _u16(5 + _battle_deploy_score_distance_0802d028(x, y, grid) * 2)
+                score = _u16(score + (int(rng.rand(5)) if hasattr(rng, 'rand') else 0))
+                terrain_lo = int(gba_battle_low_code_at(_low_layer_for_battle(battle), x, y)) & 0x0F
+                if terrain_lo != 0x0A:
+                    score = _u16(score - (int(rng.rand(5)) if hasattr(rng, 'rand') else 0))
+            else:
+                terrain_lo = int(gba_battle_low_code_at(_low_layer_for_battle(battle), x, y)) & 0x0F if gba_battle_route_valid_cell(x, y) else -1
+                score = 0
+            candidates.append({'x': x, 'y': y, 'score': score, 'terrain_lo': terrain_lo, 'accepted': bool(pred.get('ok', False))})
+            if bool(pred.get('ok', False)) and (not found or score > best_score):
+                best_score = score
+                best_x = x
+                best_y = y
+                found = True
+    return {
+        'x': int(best_x),
+        'y': int(best_y),
+        'score': int(best_score),
+        'selector_addr': GBA_BATTLE_DEPLOY_WEIGHTED_SELECTOR_ADDR,
+        'grid_builder_addr': GBA_BATTLE_DEPLOY_GRID_BUILDER_ADDR,
+        'reference_mode': 0,
+        'candidate_count': len(candidates),
+        'candidates': tuple(candidates[:24]),
+    }
+
+
+def _battle_deploy_random_08047ea8(
+    state: Any,
+    battle: Any,
+    officer: Any,
+    plan: Mapping[str, Any],
+    occupied: set[tuple[int, int]],
+) -> dict[str, Any]:
+    while True:
+        x = int(rng.rand(0x14)) if hasattr(rng, 'rand') else 0
+        y_mod = 0x0A if (x & 1) else 0x0B
+        y = int(rng.rand(y_mod)) if hasattr(rng, 'rand') else 0
+        pred = _battle_deploy_cell_and_siege_predicate_0803dcb4(state, battle, officer, plan, x, y, occupied)
+        if bool(pred.get('ok', False)):
+            return {
+                'x': int(x),
+                'y': int(y),
+                'selector_addr': GBA_BATTLE_DEPLOY_RANDOM_SELECTOR_ADDR,
+                'predicate': dict(pred),
+            }
+
+
+def _battle_deploy_dispatch_08047f40(
+    state: Any,
+    battle: Any,
+    officer: Any,
+    plan: Mapping[str, Any],
+    mode_heads: Mapping[int, tuple[Any, Mapping[str, Any]]],
+    occupied: set[tuple[int, int]],
+) -> dict[str, Any]:
+    if _battle_ai_special_terrain_global_gate_0803f000(battle) != 0:
+        selected = _battle_deploy_fixed_08047a58(state, battle, officer, plan, mode_heads, occupied)
+        branch = 'fixed_08047a58'
+    elif _battle_ai_direct_move_current_gate_0803efbc(battle) != 0:
+        battle_class = int(plan.get('battle_class', _battle_ai_battle_class_0805bc24(officer, None)))
+        if battle_class != 0:
+            selected = _battle_deploy_random_08047ea8(state, battle, officer, plan, occupied)
+            branch = 'random_class_nonzero_08047ea8'
+        elif _battle_ai_head_active_0805bea8(officer, None):
+            selected = _battle_deploy_weighted_08047cd4(state, battle, officer, plan, mode_heads, occupied)
+            branch = 'weighted_head_active_08047cd4'
+        elif hasattr(rng, 'rand') and int(rng.rand(100)) < 0x5A:
+            selected = _battle_deploy_weighted_08047cd4(state, battle, officer, plan, mode_heads, occupied)
+            branch = 'weighted_rand90_08047cd4'
+        else:
+            selected = _battle_deploy_random_08047ea8(state, battle, officer, plan, occupied)
+            branch = 'random_rand90_failed_08047ea8'
+    else:
+        selected = _battle_deploy_random_08047ea8(state, battle, officer, plan, occupied)
+        branch = 'random_no_current_gate_08047ea8'
+    return {
+        **dict(selected),
+        'dispatch_addr': GBA_BATTLE_INITIAL_DEPLOY_DISPATCH_ADDR,
+        'xy_write_addr': GBA_BATTLE_DEPLOY_XY_WRITE_ADDR,
+        'branch': branch,
+    }
+
+
+def _battle_deploy_runtime_strength_0805acf8_from_plan(officer: Any, plan: Mapping[str, Any]) -> int:
+    try:
+        value = int(plan.get('runtime_troops', 0))
+    except Exception:
+        value = 0
+    if value <= 0:
+        value = max(0, int(getattr(officer, 'unit_soldiers', 0) or 0))
+    return max(0, value)
+
+
+def _battle_deploy_mode_unit_score_08040404_from_plans(
+    mode_rows: Mapping[int, Sequence[tuple[Any, Mapping[str, Any]]]],
+    mode: int,
+    selector: int,
+) -> int:
+    unit_by_selector = {
+        0: GBA_BATTLE_UNIT_CAVALRY,
+        1: GBA_BATTLE_UNIT_XBOW,
+        2: GBA_BATTLE_UNIT_STRONG_XBOW,
+        3: GBA_BATTLE_UNIT_AUTO_XBOW,
+        4: GBA_BATTLE_UNIT_RAM,
+        5: GBA_BATTLE_UNIT_CATAPULT,
+    }
+    target_unit = unit_by_selector.get(int(selector))
+    if target_unit is None:
+        return 0
+    total = 0
+    for officer, plan in tuple(mode_rows.get(int(mode), ())):
+        try:
+            unit_type = int(plan.get('unit_type', getattr(officer, 'battle_runtime_unit_type_code', 0))) & 0x0F
+        except Exception:
+            unit_type = 0
+        if unit_type != int(target_unit):
+            continue
+        if int(selector) <= 3:
+            total += _battle_deploy_runtime_strength_0805acf8_from_plan(officer, plan) // 100
+        else:
+            total += 1
+    return max(0, int(total))
+
+
+def _battle_deploy_mode_strength_hundreds_0802dfd4_from_plans(
+    mode_rows: Mapping[int, Sequence[tuple[Any, Mapping[str, Any]]]],
+    mode: int,
+) -> int:
+    total = 0
+    for officer, plan in tuple(mode_rows.get(int(mode), ())):
+        total += _battle_deploy_runtime_strength_0805acf8_from_plan(officer, plan)
+    return max(0, int(total) // 100)
+
+
+def _battle_deploy_side_strength_hundreds_0802e094_from_plans(
+    mode_rows: Mapping[int, Sequence[tuple[Any, Mapping[str, Any]]]],
+    side: int,
+) -> int:
+    side_i = int(side) & 1
+    total = 0
+    for mode, rows in dict(mode_rows).items():
+        if _battle_ai_side_from_mode_0803ff80(int(mode)) != side_i:
+            continue
+        for officer, plan in tuple(rows):
+            total += _battle_deploy_runtime_strength_0805acf8_from_plan(officer, plan)
+    return max(0, int(total) // 100)
+
+
+def _battle_force_success_gate_0200fd60(battle: Any) -> bool:
+    if battle is None:
+        return False
+    for name in (
+        'battle_strategy_force_success_gate_0200fd60',
+        'strategy_force_success_gate_0200fd60',
+        'gba_strategy_force_success_gate_0200fd60',
+    ):
+        try:
+            if int(getattr(battle, name, 0)) != 0:
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _battle_runtime_a_capability_flags_080067c4_0c(officer: Any) -> int:
+    if officer is None:
+        return 0
+    try:
+        return int(getattr(officer, 'gba_runtime_a_capability_flags')) & 0xFFFFFFFF
+    except Exception:
+        pass
+    raw = getattr(officer, 'gba_runtime_a_raw_record', b'')
+    if isinstance(raw, (bytes, bytearray, memoryview)) and len(raw) >= 0x10:
+        data = bytes(raw)
+        return int.from_bytes(data[0x0C:0x10], 'little') & 0xFFFFFFFF
+    return 0
+
+
+def _battle_deploy_special_capable_members_0804db74(
+    state: Any,
+    battle: Any,
+    officer: Any,
+) -> tuple[Any, ...]:
+    if officer is None:
+        return ()
+    root, _root_unit, _root_id = _battle_ai_linked_root_0805a6b8(state, officer, None)
+    if root is None:
+        root = officer
+    force_success = _battle_force_success_gate_0200fd60(battle)
+    bit_mask = 1 << GBA_BATTLE_DEPLOY_SPECIAL_CAPABILITY_BIT
+    out: list[Any] = []
+    for member in _battle_ai_linked_member_officers(state, root):
+        if force_success or (_battle_runtime_a_capability_flags_080067c4_0c(member) & bit_mask) != 0:
+            out.append(member)
+    return tuple(out)
+
+
+def _battle_deploy_special_probe_080481d0_from_plans(
+    state: Any,
+    battle: Any,
+    mode_rows: Mapping[int, Sequence[tuple[Any, Mapping[str, Any]]]],
+    mode: int,
+) -> dict[str, Any]:
+    considered: list[dict[str, Any]] = []
+    for officer, plan in tuple(mode_rows.get(int(mode), ())):
+        members = _battle_deploy_special_capable_members_0804db74(state, battle, officer)
+        row = {
+            'officer_id': int(getattr(officer, 'id', -1)),
+            'battle_class': int(plan.get('battle_class', -1)),
+            'capable_member_ids': tuple(int(getattr(member, 'id', -1)) for member in members),
+        }
+        considered.append(row)
+        if members:
+            return {
+                'ok': True,
+                'value': True,
+                'reason': 'capable_member_found',
+                'mode': int(mode),
+                'selected_officer_id': int(getattr(officer, 'id', -1)),
+                'capable_member_ids': tuple(int(getattr(member, 'id', -1)) for member in members),
+                'considered': tuple(considered),
+                'probe_addr': GBA_BATTLE_DEPLOY_PLACEMENT_BIAS_SPECIAL_PROBE_ADDR,
+                'collector_addr': GBA_BATTLE_DEPLOY_SPECIAL_CAPABILITY_COLLECTOR_ADDR,
+                'shared_collector_addr': GBA_BATTLE_DEPLOY_SPECIAL_SHARED_CAPABILITY_COLLECTOR_ADDR,
+                'capability_idx': GBA_BATTLE_DEPLOY_SPECIAL_CAPABILITY_IDX,
+                'capability_bit': GBA_BATTLE_DEPLOY_SPECIAL_CAPABILITY_BIT,
+                'force_success_scratch_addr': GBA_BATTLE_FORCE_SUCCESS_SCRATCH_ADDR,
+                'force_success_gate_0200fd60': bool(_battle_force_success_gate_0200fd60(battle)),
+            }
+    return {
+        'ok': True,
+        'value': False,
+        'reason': 'no_capable_member',
+        'mode': int(mode),
+        'considered': tuple(considered),
+        'probe_addr': GBA_BATTLE_DEPLOY_PLACEMENT_BIAS_SPECIAL_PROBE_ADDR,
+        'collector_addr': GBA_BATTLE_DEPLOY_SPECIAL_CAPABILITY_COLLECTOR_ADDR,
+        'shared_collector_addr': GBA_BATTLE_DEPLOY_SPECIAL_SHARED_CAPABILITY_COLLECTOR_ADDR,
+        'capability_idx': GBA_BATTLE_DEPLOY_SPECIAL_CAPABILITY_IDX,
+        'capability_bit': GBA_BATTLE_DEPLOY_SPECIAL_CAPABILITY_BIT,
+        'force_success_scratch_addr': GBA_BATTLE_FORCE_SUCCESS_SCRATCH_ADDR,
+        'force_success_gate_0200fd60': bool(_battle_force_success_gate_0200fd60(battle)),
+    }
+
+
+def _battle_deploy_current_work_halfword0_0200f450(battle: Any) -> int:
+    raw = getattr(battle, 'gba_current_battle_work_raw', b'') if battle is not None else b''
+    if isinstance(raw, (bytes, bytearray, memoryview)) and len(raw) >= 2:
+        data = bytes(raw)
+        return int(data[0]) | (int(data[1]) << 8)
+    return 0
+
+
+def _battle_deploy_placement_bias_0804822c_08049100(
+    state: Any,
+    battle: Any,
+    side: int,
+    mode_rows: Mapping[int, Sequence[tuple[Any, Mapping[str, Any]]]],
+) -> dict[str, Any]:
+    side_i = int(side) & 1
+    mode = 3 if side_i == 1 else 0
+    flag = 1
+    detail: dict[str, Any] = {
+        'side': side_i,
+        'mode': int(mode),
+        'placement_bias_flag': int(flag),
+        'attacker_loop_addr': GBA_BATTLE_INITIAL_DEPLOY_ATTACKER_LOOP_ADDR,
+        'side_loop_addr': GBA_BATTLE_INITIAL_DEPLOY_SIDE_LOOP_ADDR,
+    }
+    if mode == 0 and _battle_ai_special_terrain_global_gate_0803f000(battle) != 0:
+        defender_catapult_count = _battle_deploy_mode_unit_score_08040404_from_plans(mode_rows, 3, 5)
+        attacker_xbow_hundreds = _battle_deploy_mode_unit_score_08040404_from_plans(mode_rows, 0, 1)
+        attacker_strong_xbow_hundreds = _battle_deploy_mode_unit_score_08040404_from_plans(mode_rows, 0, 2)
+        attacker_auto_xbow_hundreds = _battle_deploy_mode_unit_score_08040404_from_plans(mode_rows, 0, 3)
+        attacker_mode0_hundreds = _battle_deploy_mode_strength_hundreds_0802dfd4_from_plans(mode_rows, 0)
+        attacker_side_hundreds = _battle_deploy_side_strength_hundreds_0802e094_from_plans(mode_rows, 0)
+        defender_side_hundreds = _battle_deploy_side_strength_hundreds_0802e094_from_plans(mode_rows, 1)
+        special_probe = _battle_deploy_special_probe_080481d0_from_plans(state, battle, mode_rows, 0)
+        special_probe_value = bool(special_probe.get('value', False))
+        has_attacker_ranged_or_special = bool(
+            attacker_xbow_hundreds != 0
+            or attacker_strong_xbow_hundreds != 0
+            or attacker_auto_xbow_hundreds != 0
+            or special_probe_value
+        )
+        first_gate_keeps_bias = bool(
+            ((defender_side_hundreds * 5) // 2) >= attacker_mode0_hundreds
+            and defender_catapult_count == 0
+            and has_attacker_ranged_or_special
+        )
+        city = _current_battle_city(state, battle)
+        city_metric = _battle_ai_city_metric_080a8724(city)
+        food_value = int(gba_battle_side_local_food_getter(state, 0).get('value', 0))
+        denominator = (max(0, attacker_side_hundreds + city_metric) // 3) + 1
+        food_ratio = food_value // max(1, denominator)
+        work_halfword0 = _battle_deploy_current_work_halfword0_0200f450(battle)
+        threshold = ((0x1E - int(work_halfword0)) * 9) // 10
+        if not first_gate_keeps_bias or food_ratio < threshold:
+            flag = 0
+        detail.update({
+            'placement_bias_flag': int(flag),
+            'special_gate_0803f000': 1,
+            'defender_catapult_count_08040404_mode3_selector5': int(defender_catapult_count),
+            'attacker_xbow_hundreds_08040404_mode0_selector1': int(attacker_xbow_hundreds),
+            'attacker_strong_xbow_hundreds_08040404_mode0_selector2': int(attacker_strong_xbow_hundreds),
+            'attacker_auto_xbow_hundreds_08040404_mode0_selector3': int(attacker_auto_xbow_hundreds),
+            'attacker_mode0_hundreds_0802dfd4': int(attacker_mode0_hundreds),
+            'attacker_side_hundreds_0802e094': int(attacker_side_hundreds),
+            'defender_side_hundreds_0802e094': int(defender_side_hundreds),
+            'special_probe_080481d0': bool(special_probe_value),
+            'special_probe_detail_080481d0': dict(special_probe),
+            'first_gate_keeps_bias': bool(first_gate_keeps_bias),
+            'city_metric_080a8724': int(city_metric),
+            'food_value_0803da04': int(food_value),
+            'food_ratio_080cbb6c': int(food_ratio),
+            'current_work_halfword0_0200f450': int(work_halfword0),
+            'threshold': int(threshold),
+        })
+    return detail
+
+
+def _refresh_readiness(officer: Any, unit: Any | None = None, minimum: int = 7) -> None:
+    cur = int(getattr(officer, 'battle_runtime_b16', getattr(unit, 'runtime_readiness_byte', 0)) or 0)
+    new = max(cur, int(minimum))
+    if hasattr(officer, 'battle_runtime_b16'):
+        try:
+            officer.battle_runtime_b16 = new
+        except Exception:
+            pass
+    if unit is not None:
+        for attr in ('runtime_readiness_byte', 'movement'):
+            if hasattr(unit, attr):
+                try:
+                    setattr(unit, attr, max(int(getattr(unit, attr, 0) or 0), new))
+                except Exception:
+                    pass
+
+
+def _alive_unit_rows(state: Any, battle: Any, side: int | None = None) -> list[tuple[Any, Any, int]]:
+    rows: list[tuple[Any, Any, int]] = []
+    for unit in list(getattr(battle, 'units', []) or []):
+        oid = int(getattr(unit, 'officer_id', getattr(unit, 'id', -1)))
+        off = _get_officer(state, oid)
+        if off is None or not bool(getattr(off, 'is_alive', True)):
+            continue
+        if _unit_marked_run_away(off, unit):
+            continue
+        troops = _troops(off, unit)
+        if troops <= 0:
+            _set_troops(off, unit, 0)
+            continue
+        row_side = _side_for_unit(battle, off, unit)
+        if side is not None and row_side != int(side):
+            continue
+        rows.append((off, unit, row_side))
+    rows.sort(key=lambda row: (int(row[2]), int(getattr(row[0], 'id', 0))))
+    return rows
+
+
+def _run_away_unit_rows(state: Any, battle: Any, side: int | None = None) -> list[tuple[Any, Any, int]]:
+    rows: list[tuple[Any, Any, int]] = []
+    for unit in list(getattr(battle, 'units', []) or []):
+        oid = int(getattr(unit, 'officer_id', getattr(unit, 'id', -1)))
+        off = _get_officer(state, oid)
+        if off is None or not bool(getattr(off, 'is_alive', True)):
+            continue
+        if not _unit_marked_run_away(off, unit):
+            continue
+        if _troops(off, unit) <= 0:
+            continue
+        row_side = _side_for_unit(battle, off, unit)
+        if side is not None and row_side != int(side):
+            continue
+        rows.append((off, unit, row_side))
+    rows.sort(key=lambda row: (int(row[2]), int(getattr(row[0], 'id', 0))))
+    return rows
+
+
+def _total_troops(state: Any, battle: Any, side: int) -> int:
+    return sum(_troops(off, unit) for off, unit, _ in _alive_unit_rows(state, battle, side))
+
+
+# ---------------------------------------------------------------------------
+# Current-battle city / side-local supply helpers (`EVERYTURN2` tail)
+# ---------------------------------------------------------------------------
+
+def _battle_mode_flag(battle: Any) -> int:
+    raw = getattr(battle, 'gba_current_city_work_raw', b'') if battle is not None else b''
+    try:
+        if isinstance(raw, (bytes, bytearray, memoryview)) and len(raw) > 0x10:
+            return int(raw[0x10]) & 0xFF
+    except Exception:
+        pass
+    return int(getattr(battle, 'terrain_mode_flag', 0)) & 0xFF
+
+
+def _current_battle_city(state: Any, battle: Any):
+    cid = int(getattr(battle, 'current_battle_city_id', -1)) if battle is not None else -1
+    if cid < 0:
+        raw = getattr(battle, 'gba_current_battle_work_raw', b'') if battle is not None else b''
+        try:
+            if isinstance(raw, (bytes, bytearray, memoryview)) and len(raw) > 0x07 and int(raw[0x07]) != 0xFF:
+                cid = int(raw[0x07]) & 0xFF
+        except Exception:
+            pass
+    return _get_city(state, cid)
+
+
+def _supply_dict(battle: Any, attr: str) -> dict[int, int]:
+    raw = getattr(battle, attr, {}) if battle is not None else {}
+    if isinstance(raw, dict):
+        return {int(k): max(0, int(v)) for k, v in raw.items()}
+    return {}
+
+
+def gba_battle_side_local_food_getter(state: Any, side: int) -> dict[str, Any]:
+    battle = _battle(state)
+    side_i = int(side) & 1
+    mode_flag = _battle_mode_flag(battle)
+    city = _current_battle_city(state, battle)
+    if mode_flag == 0 and side_i == 0 and city is not None:
+        value = max(0, int(getattr(city, 'food', 0)))
+        source = 'current_battle_city_food_0x080A8644'
+    else:
+        supplies = _supply_dict(battle, 'side_local_food_by_side')
+        value = max(0, int(supplies.get(side_i, 0)))
+        source = 'current_city_work_plus_0x2E_side_local_food'
+    return {'side': side_i, 'value': value, 'source': source, 'mode_flag': mode_flag, 'getter_addr': GBA_BATTLE_SIDE_LOCAL_FOOD_GETTER_ADDR}
+
+
+def gba_battle_side_local_food_setter(state: Any, side: int, value: int) -> dict[str, Any]:
+    battle = _battle(state)
+    side_i = int(side) & 1
+    value_i = max(0, int(value))
+    mode_flag = _battle_mode_flag(battle)
+    city = _current_battle_city(state, battle)
+    supplies = _supply_dict(battle, 'side_local_food_by_side')
+    before = int(gba_battle_side_local_food_getter(state, side_i).get('value', 0))
+    supplies[side_i] = value_i
+    if battle is not None:
+        try:
+            battle.side_local_food_by_side = dict(supplies)
+        except Exception:
+            pass
+    mirrored_city = False
+    if mode_flag == 0 and side_i == 0 and city is not None:
+        try:
+            city.food = value_i
+            mirrored_city = True
+        except Exception:
+            pass
+    return {'side': side_i, 'before': before, 'after': value_i, 'mirrored_current_battle_city': mirrored_city, 'setter_addr': GBA_BATTLE_SIDE_LOCAL_FOOD_SETTER_ADDR}
+
+
+def gba_battle_side_local_food_subtract(state: Any, side: int, amount: int) -> dict[str, Any]:
+    before = int(gba_battle_side_local_food_getter(state, side).get('value', 0))
+    amount_i = max(0, int(amount))
+    after = max(0, before - amount_i)
+    rec = gba_battle_side_local_food_setter(state, side, after)
+    rec.update({'amount': amount_i, 'subtract_addr': GBA_BATTLE_SIDE_LOCAL_FOOD_SUBTRACT_ADDR})
+    return rec
+
+
+def gba_battle_side_local_gold_getter(state: Any, side: int) -> dict[str, Any]:
+    battle = _battle(state)
+    side_i = int(side) & 1
+    mode_flag = _battle_mode_flag(battle)
+    city = _current_battle_city(state, battle)
+    if mode_flag == 0 and side_i == 0 and city is not None:
+        value = max(0, int(getattr(city, 'gold', 0)))
+        source = 'current_battle_city_gold_0x080A8564'
+    else:
+        supplies = _supply_dict(battle, 'side_local_gold_by_side')
+        value = max(0, int(supplies.get(side_i, 0)))
+        source = 'current_city_work_side_local_gold'
+    return {'side': side_i, 'value': value, 'source': source, 'mode_flag': mode_flag, 'getter_addr': GBA_BATTLE_SIDE_LOCAL_GOLD_GETTER_ADDR}
+
+
+def gba_battle_side_local_gold_setter(state: Any, side: int, value: int) -> dict[str, Any]:
+    battle = _battle(state)
+    side_i = int(side) & 1
+    value_i = max(0, int(value))
+    mode_flag = _battle_mode_flag(battle)
+    city = _current_battle_city(state, battle)
+    supplies = _supply_dict(battle, 'side_local_gold_by_side')
+    before = int(gba_battle_side_local_gold_getter(state, side_i).get('value', 0))
+    supplies[side_i] = value_i
+    if battle is not None:
+        try:
+            battle.side_local_gold_by_side = dict(supplies)
+        except Exception:
+            pass
+    mirrored_city = False
+    if mode_flag == 0 and side_i == 0 and city is not None:
+        try:
+            city.gold = value_i
+            mirrored_city = True
+        except Exception:
+            pass
+    return {'side': side_i, 'before': before, 'after': value_i, 'mirrored_current_battle_city': mirrored_city, 'setter_addr': GBA_BATTLE_SIDE_LOCAL_GOLD_SETTER_ADDR}
+
+
+def gba_battle_side_local_gold_subtract(state: Any, side: int, amount: int) -> dict[str, Any]:
+    before = int(gba_battle_side_local_gold_getter(state, side).get('value', 0))
+    amount_i = max(0, int(amount))
+    after = max(0, before - amount_i)
+    rec = gba_battle_side_local_gold_setter(state, side, after)
+    rec.update({'amount': amount_i, 'subtract_addr': GBA_BATTLE_SIDE_LOCAL_GOLD_SUBTRACT_ADDR})
+    return rec
+
+
+def gba_battle_seed_side_local_supply_from_packet(state: Any, battle: Any, source_city: Any, target_city: Any, packet: Mapping[str, Any]) -> dict[str, Any]:
+    attacker_gold = max(0, int(packet.get('carried_gold', getattr(source_city, 'gold', 0))))
+    attacker_food = max(0, int(packet.get('carried_food', getattr(source_city, 'food', 0))))
+    defender_gold = max(0, int(getattr(target_city, 'gold', 0)))
+    defender_food = max(0, int(getattr(target_city, 'food', 0)))
+    try:
+        battle.side_local_gold_by_side = {0: attacker_gold, 1: defender_gold}
+        battle.side_local_food_by_side = {0: attacker_food, 1: defender_food}
+    except Exception:
+        pass
+    return {
+        'seeded': True,
+        'gold_by_side': {0: attacker_gold, 1: defender_gold},
+        'food_by_side': {0: attacker_food, 1: defender_food},
+        'food_getter_addr': GBA_BATTLE_SIDE_LOCAL_FOOD_GETTER_ADDR,
+        'food_setter_addr': GBA_BATTLE_SIDE_LOCAL_FOOD_SETTER_ADDR,
+        'gold_getter_addr': GBA_BATTLE_SIDE_LOCAL_GOLD_GETTER_ADDR,
+        'gold_setter_addr': GBA_BATTLE_SIDE_LOCAL_GOLD_SETTER_ADDR,
+    }
+
+
+def gba_battle_side_local_supply_round_refresh_08033aec(state: Any, battle: Any, round_no: int) -> dict[str, Any]:
+    side_records: list[dict[str, Any]] = []
+    for side in (0, 1):
+        acc = sum(_troops(off, unit) // 100 for off, unit, _ in _alive_unit_rows(state, battle, side))
+        if side == 0 and bool(getattr(battle, 'current_battle_gate_active', False)):
+            city = _current_battle_city(state, battle)
+            acc += max(0, int(getattr(city, 'draft_pool', 0))) if city is not None else 0
+        amount = (acc // 3) + 1 if acc > 0 else 0
+        food = gba_battle_side_local_food_subtract(state, side, amount)
+        side_records.append({'side': side, 'acc_0x0802E094': acc, 'subtract_amount': amount, 'food_subtract': food})
+    return {'ok': True, 'round_no': int(round_no), 'side_records': tuple(side_records), 'round_refresh_addr': GBA_BATTLE_SIDE_LOCAL_SUPPLY_ROUND_REFRESH_ADDR}
+
+
+def gba_battle_current_city_field_tick_08033f44(state: Any, battle: Any, round_no: int) -> dict[str, Any]:
+    mode_flag = _battle_mode_flag(battle)
+    city = _current_battle_city(state, battle)
+    if mode_flag != 0 or city is None:
+        record = {'ok': True, 'applied': False, 'round_no': int(round_no), 'mode_flag': mode_flag, 'current_battle_city_id': int(getattr(city, 'id', -1)) if city is not None else -1, 'reason': 'mode_flag_nonzero_or_no_city', 'tick_addr': GBA_BATTLE_CURRENT_CITY_FIELD_TICK_ADDR}
+    else:
+        before = {
+            'population': max(0, int(getattr(city, 'population', 0))),
+            'loyalty_people': max(0, int(getattr(city, 'loyalty_people', 0))),
+            'development': max(0, int(getattr(city, 'development', 0))),
+            'flood_control': max(0, int(getattr(city, 'flood_control', 0))),
+            'commerce': max(0, int(getattr(city, 'commerce', 0))),
+            'tech': max(0, int(getattr(city, 'tech', 0))),
+        }
+        rolls: dict[str, int] = {}
+        deltas: dict[str, int] = {'population': 0, 'loyalty_people': 0, 'development': 0, 'flood_control': 0, 'commerce': 1, 'tech': 0}
+        rolls['population'] = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+        if rolls['population'] < 30 and before['population'] > 500:
+            deltas['population'] = -(math.isqrt(before['population']) // 5)
+            city.population = max(0, before['population'] + deltas['population'])
+        rolls['loyalty_people'] = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+        if rolls['loyalty_people'] < 20:
+            city.loyalty_people = min(100, before['loyalty_people'] + 1)
+        rolls['development'] = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+        if rolls['development'] < 30:
+            city.development = min(200, before['development'] + 1)
+        rolls['flood_control'] = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+        if rolls['flood_control'] < 20:
+            city.flood_control = min(100, before['flood_control'] + 1)
+        city.commerce = min(200, before['commerce'] + 1)
+        rolls['tech'] = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+        if rolls['tech'] < 25:
+            city.tech = min(200, before['tech'] + 1)
+        after = {
+            'population': max(0, int(getattr(city, 'population', 0))),
+            'loyalty_people': max(0, int(getattr(city, 'loyalty_people', 0))),
+            'development': max(0, int(getattr(city, 'development', 0))),
+            'flood_control': max(0, int(getattr(city, 'flood_control', 0))),
+            'commerce': max(0, int(getattr(city, 'commerce', 0))),
+            'tech': max(0, int(getattr(city, 'tech', 0))),
+        }
+        record = {'ok': True, 'applied': True, 'round_no': int(round_no), 'mode_flag': mode_flag, 'current_battle_city_id': int(getattr(city, 'id', -1)), 'before': before, 'after': after, 'rolls': rolls, 'deltas': deltas, 'tick_addr': GBA_BATTLE_CURRENT_CITY_FIELD_TICK_ADDR, 'population_isqrt_addr': 0x08070FB0}
+    try:
+        battle.last_current_battle_city_tick = dict(record)
+        history = list(getattr(battle, 'current_battle_city_tick_history', []) or [])
+        history.append(dict(record))
+        battle.current_battle_city_tick_history = history[-64:]
+        battle.current_battle_city_tick_modeled = True
+    except Exception:
+        pass
+    if state is not None:
+        try:
+            state.gba_last_current_battle_city_tick = dict(record)
+            history = list(getattr(state, 'gba_current_battle_city_tick_history', []) or [])
+            history.append(dict(record))
+            state.gba_current_battle_city_tick_history = history[-64:]
+        except Exception:
+            pass
+    return record
+
+
+def gba_battle_everyturn2_round_tail_08034d8c(state: Any, battle: Any, round_no: int) -> dict[str, Any]:
+    supply = gba_battle_side_local_supply_round_refresh_08033aec(state, battle, round_no)
+    city_tick = gba_battle_current_city_field_tick_08033f44(state, battle, round_no)
+    return {'ok': True, 'round_no': int(round_no), 'mark_label_addr': 0x080DC1FC, 'runner_addr': 0x08034D8C, 'supply_refresh': supply, 'city_field_tick': city_tick, 'status_decay_runner_addr': GBA_BATTLE_SCENE_ROUND_RUNNER_SHELL_ADDR, 'native_current_battle_city_tick_pending': False, 'native_side_local_supply_pending': False}
+
+
+# ---------------------------------------------------------------------------
+# Materialization from the prebattle packet and city runtime
+# ---------------------------------------------------------------------------
+
+
+def _packet_attacker_rows(packet: Mapping[str, Any]) -> list[dict[str, int]]:
+    triplets = list(packet.get('officer_triplets', ()) or ())
+    unit_types = list(packet.get('unit_type', ()) or ())
+    troop_counts = list(packet.get('troop_count', ()) or ())
+    rows: list[dict[str, int]] = []
+    for idx, raw_row in enumerate(triplets[:5]):
+        ids = [int(v) for v in list(raw_row) if int(v) not in (0xFFFF, 0)]
+        if not ids:
+            continue
+        rows.append({
+            'officer_id': ids[0],
+            'unit_type': int(unit_types[idx]) if idx < len(unit_types) else GBA_BATTLE_UNIT_INFANTRY,
+            'troops': max(0, int(troop_counts[idx]) if idx < len(troop_counts) else 0),
+            'row_index': idx,
+        })
+    return rows
+
+
+def _city_defender_rows(state: Any, target_city: Any, *, cap: int = 5) -> list[dict[str, int]]:
+    rows: list[dict[str, int]] = []
+    seen: set[int] = set()
+    for oid in list(getattr(target_city, 'stationed_officers', []) or []):
+        oid_i = int(oid)
+        if oid_i in seen:
+            continue
+        seen.add(oid_i)
+        off = _get_officer(state, oid_i)
+        if off is None or not bool(getattr(off, 'is_alive', True)) or bool(getattr(off, 'is_captured', False)):
+            continue
+        if int(getattr(off, 'city_id', -1)) != int(getattr(target_city, 'id', -2)):
+            continue
+        if int(getattr(off, 'force_id', -1)) != int(getattr(target_city, 'force_id', -3)):
+            continue
+        troops = max(100, int(getattr(off, 'unit_soldiers', getattr(off, 'soldiers', 1000))) or 1000)
+        unit_type = GBA_BATTLE_UNIT_CAVALRY if int(getattr(off, 'cavalry', 0)) >= 90 else GBA_BATTLE_UNIT_INFANTRY
+        rows.append({'officer_id': oid_i, 'unit_type': unit_type, 'troops': min(0xFFFF, troops), 'row_index': len(rows)})
+        if len(rows) >= int(cap):
+            break
+    return rows
+
+
+def _sync_city_station_lists_after_materialize(state: Any, source_city: Any, target_city: Any, attacker_rows: Sequence[Mapping[str, int]]) -> None:
+    # Keep pre-battle source lists intact.  Strategic settlement decides where
+    # survivors end up.  This function only ensures selected ids are known.
+    for row in attacker_rows:
+        oid = int(row.get('officer_id', -1))
+        if oid >= 0:
+            off = _get_officer(state, oid)
+            if off is not None:
+                off.battle_scene_source_city_id = int(getattr(source_city, 'id', -1))
+                off.battle_scene_target_city_id = int(getattr(target_city, 'id', -1))
+
+
+def gba_battle_materialize_units_from_war_context(
+    state: GameState,
+    *,
+    source_city_id: int | None = None,
+    target_city_id: int | None = None,
+    launch_packet: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build a live `BattleState.units` table from the GBA war-launch context.
+
+    This is the modeled counterpart to the handoff side of `0x080B9EC8`: the
+    battle object now contains both attack and defense sides, not just terrain
+    or init-work diagnostics.
+    """
+    if state is None:
+        return {'ok': False, 'error_key': 'battle.scene.reason.missing_state', 'native_battle_body_pending': False}
+    packet = dict(launch_packet or getattr(state, 'gba_last_war_prebattle_packet', {}) or {})
+    if source_city_id is None:
+        source_city_id = int(getattr(state, 'gba_last_war_src_city_id', packet.get('source_city', -1)))
+    if target_city_id is None:
+        target_city_id = int(getattr(state, 'gba_last_war_target_city_id', -1))
+    source_city = _get_city(state, int(source_city_id))
+    target_city = _get_city(state, int(target_city_id))
+    if source_city is None or target_city is None:
+        return {'ok': False, 'error_key': 'battle.scene.reason.missing_city', 'source_city_id': int(source_city_id), 'target_city_id': int(target_city_id), 'native_battle_body_pending': False}
+
+    battle = getattr(state, 'battle', None)
+    if battle is None:
+        battle = BattleState()
+        state.battle = battle
+    attacker_force_id = int(getattr(source_city, 'force_id', getattr(state, 'gba_last_war_src_force_id', -1)))
+    defender_force_id = int(getattr(target_city, 'force_id', getattr(state, 'gba_last_war_target_force_id', -1)))
+    battle.attacker_force_id = attacker_force_id
+    battle.defender_force_id = defender_force_id
+    battle.current_battle_city_id = int(getattr(target_city, 'id', -1))
+    battle.map_width = GBA_BATTLE_WIDTH
+    battle.map_height = GBA_BATTLE_HEIGHT
+    terrain_materialize = _ensure_battle_terrain_layers_for_materialize(state, battle, source_city, target_city, packet)
+    if not bool(terrain_materialize.get('ok', False)):
+        return dict(terrain_materialize)
+    supply_seed = gba_battle_seed_side_local_supply_from_packet(state, battle, source_city, target_city, packet)
+
+    attacker_rows = _packet_attacker_rows(packet)
+    defender_rows = _city_defender_rows(state, target_city)
+    _sync_city_station_lists_after_materialize(state, source_city, target_city, attacker_rows)
+
+    init_entries = [dict(e) for e in list(getattr(battle, 'battle_template_init_entries', []) or getattr(state, 'gba_last_battle_init_entries', []) or []) if isinstance(e, Mapping)]
+    init_by_officer = {int(e.get('officer_id', -1)): e for e in init_entries if int(e.get('officer_id', -1)) > 0 and int(e.get('active_or_materialized_flag', 0)) != 0}
+
+    deployment_plan_by_oid: dict[int, dict[str, Any]] = {}
+    deployment_mode_heads: dict[int, tuple[Any, Mapping[str, Any]]] = {}
+    deployment_rows_by_mode: dict[int, list[tuple[Any, Mapping[str, Any]]]] = {}
+    for side, rows in ((0, attacker_rows), (1, defender_rows)):
+        side_battle_class = 0 if side == 0 else 3
+        for idx, row in enumerate(rows):
+            oid = int(row['officer_id'])
+            off = _get_officer(state, oid)
+            if off is None:
+                continue
+            entry = init_by_officer.get(oid, {})
+            entry_battle_class = int(entry.get('battle_class', side_battle_class)) if entry else side_battle_class
+            unit_type = int(entry.get('unit_type_code', row.get('unit_type', GBA_BATTLE_UNIT_INFANTRY))) if entry else int(row.get('unit_type', GBA_BATTLE_UNIT_INFANTRY))
+            lane_value = int(getattr(target_city, 'id', -1)) if side == 0 else int(getattr(source_city, 'id', -1))
+            troops = max(0, int(row.get('troops', 0)))
+            if entry and int(entry.get('runtime_troops', 0)) > 0:
+                troops = int(entry.get('runtime_troops', troops))
+            if troops <= 0:
+                troops = max(100, int(getattr(off, 'unit_soldiers', 1000)) or 1000)
+            plan = {
+                'officer_id': oid,
+                'side': int(side),
+                'side_ordinal': int(idx),
+                'unit_type': int(unit_type) & 0x0F,
+                'battle_class': int(entry_battle_class),
+                'lane_value': int(lane_value) & 0xFF,
+                'runtime_troops': int(troops),
+                'placement_bias_flag': 1,
+                'init_work_slot': int(entry.get('slot', -1)) if entry else -1,
+            }
+            deployment_plan_by_oid[oid] = plan
+            deployment_rows_by_mode.setdefault(int(entry_battle_class), []).append((off, plan))
+
+    deployment_bias_by_side = {
+        side: _battle_deploy_placement_bias_0804822c_08049100(state, battle, side, deployment_rows_by_mode)
+        for side in (0, 1)
+    }
+    for plan in deployment_plan_by_oid.values():
+        side_i = int(plan.get('side', 0)) & 1
+        plan['placement_bias_flag'] = int(deployment_bias_by_side[side_i].get('placement_bias_flag', 1)) & 0xFF
+    try:
+        battle.gba_deployment_placement_bias_by_side = dict(deployment_bias_by_side)
+    except Exception:
+        pass
+    for off, plan in (row for rows in deployment_rows_by_mode.values() for row in rows):
+        entry_battle_class = int(plan.get('battle_class', 0))
+        if int(entry_battle_class) not in deployment_mode_heads:
+            deployment_mode_heads[int(entry_battle_class)] = (off, plan)
+
+    units: list[Any] = []
+    side_counts = {0: 0, 1: 0}
+    deploy_low_layer = _low_layer_for_battle(battle)
+    deploy_components = _battle_passable_components(deploy_low_layer)
+    shared_deploy_component: frozenset[tuple[int, int]] | None = None
+    occupied_deploy_cells: set[tuple[int, int]] = set()
+    deployment_traces: list[dict[str, Any]] = []
+    for side, rows, force_id in ((0, attacker_rows, attacker_force_id), (1, defender_rows, defender_force_id)):
+        side_battle_class = 0 if side == 0 else 3
+        row_order_oids = [int(row['officer_id']) for row in rows]
+        for row in rows:
+            oid = int(row['officer_id'])
+            off = _get_officer(state, oid)
+            if off is None:
+                continue
+            idx = side_counts[side]
+            entry = init_by_officer.get(oid, {})
+            plan_raw = deployment_plan_by_oid.get(oid)
+            if plan_raw is None:
+                raise ValueError(f"GBA deployment plan missing for officer {oid}")
+            plan = dict(plan_raw)
+            entry_battle_class = int(plan.get('battle_class', side_battle_class))
+            unit_type = int(plan.get('unit_type', row.get('unit_type', GBA_BATTLE_UNIT_INFANTRY))) & 0x0F
+            lane_value = int(plan.get('lane_value', 0xFF)) & 0xFF
+            try:
+                off.status_b09 = lane_value
+                off.battle_entry_lane_value = lane_value
+            except Exception:
+                pass
+            deploy_result = _battle_deploy_dispatch_08047f40(
+                state,
+                battle,
+                off,
+                plan,
+                deployment_mode_heads,
+                occupied_deploy_cells,
+            )
+            x = int(deploy_result.get('x', 0))
+            y = int(deploy_result.get('y', 0))
+            if shared_deploy_component is None:
+                shared_deploy_component = _battle_component_for_cell(deploy_components, (x, y))
+            occupied_deploy_cells.add((x, y))
+            deployment_traces.append({
+                'officer_id': oid,
+                'side': int(side),
+                'x': int(x),
+                'y': int(y),
+                'lane_value': int(lane_value),
+                'unit_type': int(unit_type),
+                'battle_class': int(entry_battle_class),
+                'deploy': {k: v for k, v in dict(deploy_result).items() if k != 'candidates'},
+                'candidate_count': int(deploy_result.get('candidate_count', 0) or 0),
+            })
+            troops = max(0, int(row.get('troops', 0)))
+            if entry and int(entry.get('runtime_troops', 0)) > 0:
+                troops = int(entry.get('runtime_troops', troops))
+            if troops <= 0:
+                troops = max(100, int(getattr(off, 'unit_soldiers', 1000)) or 1000)
+            native_next = row_order_oids[idx + 1] if idx + 1 < len(row_order_oids) else -1
+            linked_root = int(entry.get('linked_root_officer_id', oid)) if entry else oid
+            linked_next = int(entry.get('linked_next_officer_id', -1)) if entry else -1
+            mode_next = int(entry.get('mode_next_officer_id', -1)) if entry else native_next
+            root_officer = _get_officer(state, linked_root)
+            linked_member_ids = []
+            if root_officer is not None:
+                for raw_mid in list(getattr(root_officer, 'linked_member_officer_ids', []) or []):
+                    try:
+                        mid = int(raw_mid)
+                    except Exception:
+                        continue
+                    if mid >= 0 and mid not in linked_member_ids:
+                        linked_member_ids.append(mid)
+            flags1a = gba_battle_project_runtime_b(
+                off,
+                x=x,
+                y=y,
+                troop_gauge=min(0xFFFF, troops),
+                unit_type_code=unit_type,
+                battle_class=entry_battle_class,
+                linked_root_officer_id=linked_root,
+                linked_next_officer_id=linked_next,
+                mode_next_officer_id=mode_next,
+            )
+            try:
+                off.battle_runtime_unit_type_code = unit_type
+            except Exception:
+                pass
+            off.battle_runtime_b18 = int(getattr(off, 'battle_runtime_b18', getattr(off, 'fire_arrow_uses_byte', 0))) & 0xFF
+            try:
+                unit = BattleUnit(
+                    id=len(units),
+                    officer_id=oid,
+                    force_id=int(force_id),
+                    x=x,
+                    y=y,
+                    soldiers=troops,
+                    max_soldiers=max(troops, int(getattr(off, 'unit_soldiers', troops)) or troops),
+                    morale=int(getattr(off, 'morale', 75)),
+                    training=int(getattr(off, 'training', 75)),
+                    movement=5 if unit_type == GBA_BATTLE_UNIT_CAVALRY else 3,
+                    unit_type=unit_type,
+                    battle_status_flags=int(getattr(off, 'battle_status_flags', 0)) & 0xFFFF,
+                    runtime_capability_byte=int(getattr(off, 'runtime_capability_byte', 0)) & 0xFF,
+                    runtime_readiness_byte=int(getattr(off, 'battle_runtime_b16', 0)) & 0xFF,
+                    entry_battle_class=entry_battle_class,
+                    linked_root_officer_id=linked_root,
+                    linked_member_officer_ids=list(linked_member_ids),
+                    mode_next_officer_id=mode_next,
+                    runtime_shell_snapshot={
+                        'flags1a': flags1a,
+                        'unit_type': unit_type,
+                        'side': side,
+                        'lane_value': int(lane_value),
+                        'deployment_selector': {k: v for k, v in dict(deploy_result).items() if k != 'candidates'},
+                        'linked_member_officer_ids': tuple(linked_member_ids),
+                        'init_work_slot': int(entry.get('slot', -1)) if entry else -1,
+                        'packed_placement_descriptor': int(entry.get('packed_placement_descriptor', 0)) if entry else 0,
+                        'materialized_from_init_work': bool(entry),
+                    },
+                )
+            except TypeError:
+                unit = BattleUnit()
+                unit.id = len(units)
+                unit.officer_id = oid
+                unit.force_id = int(force_id)
+                unit.x = x
+                unit.y = y
+                unit.soldiers = troops
+                unit.max_soldiers = troops
+                unit.unit_type = unit_type
+                unit.mode_next_officer_id = mode_next
+                unit.linked_root_officer_id = linked_root
+                unit.linked_member_officer_ids = list(linked_member_ids)
+                unit.runtime_shell_snapshot = {
+                    'flags1a': flags1a,
+                    'unit_type': unit_type,
+                    'side': side,
+                    'lane_value': int(lane_value),
+                    'deployment_selector': {k: v for k, v in dict(deploy_result).items() if k != 'candidates'},
+                    'linked_member_officer_ids': tuple(linked_member_ids),
+                    'init_work_slot': int(entry.get('slot', -1)) if entry else -1,
+                    'packed_placement_descriptor': int(entry.get('packed_placement_descriptor', 0)) if entry else 0,
+                    'materialized_from_init_work': bool(entry),
+                }
+            units.append(unit)
+            side_counts[side] += 1
+
+    battle.units = units
+    battle.turn_number = 0
+    battle.current_unit_index = 0
+    battle.turn_order = tuple(int(getattr(unit, 'officer_id', -1)) for unit in units)
+    battle.mode_order = [0, 1]
+    battle.battle_scene_main_loop_modeled = True
+    battle.native_battle_body_pending = False
+    battle.battle_scene_materialize_summary = {
+        'ok': True,
+        'source_city_id': int(getattr(source_city, 'id', -1)),
+        'target_city_id': int(getattr(target_city, 'id', -1)),
+        'attacker_force_id': attacker_force_id,
+        'defender_force_id': defender_force_id,
+        'attacker_unit_count': side_counts[0],
+        'defender_unit_count': side_counts[1],
+        'unit_count': len(units),
+        'materialized_from_init_work_count': sum(1 for unit in units if bool(getattr(unit, 'runtime_shell_snapshot', {}).get('materialized_from_init_work', False))),
+        'init_work_entry_count': len(init_entries),
+        'side_local_supply_seed': supply_seed,
+        'deployment_traces': tuple(deployment_traces),
+        'terrain_materialize': dict(terrain_materialize),
+        'main_loop_addr': GBA_BATTLE_SCENE_MAIN_LOOP_MODELED_ADDR,
+        'handoff_helper_addr': GBA_BATTLE_SCENE_HANDOFF_HELPER_ADDR,
+        'native_battle_body_pending': False,
+    }
+    return dict(battle.battle_scene_materialize_summary)
+
+
+# ---------------------------------------------------------------------------
+# Tactical round execution
+# ---------------------------------------------------------------------------
+
+
+def _nearest_enemy(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int) -> tuple[Any, Any, int, int] | None:
+    ax, ay = _unit_xy(actor, actor_unit)
+    best: tuple[int, int, Any, Any] | None = None
+    for enemy, enemy_unit, enemy_side in _alive_unit_rows(state, battle, 1 - int(side)):
+        ex, ey = _unit_xy(enemy, enemy_unit)
+        if not gba_battle_route_valid_cell(ex, ey):
+            continue
+        dist = int(gba_battle_hex_distance(ax, ay, ex, ey)) if gba_battle_route_valid_cell(ax, ay) else 999
+        key = (dist, int(getattr(enemy, 'id', 0)))
+        if best is None or key < (best[0], best[1]):
+            best = (key[0], key[1], enemy, enemy_unit)
+    if best is None:
+        return None
+    enemy = best[2]
+    enemy_unit = best[3]
+    return enemy, enemy_unit, _unit_xy(enemy, enemy_unit)[0], _unit_xy(enemy, enemy_unit)[1]
+
+
+def _occupied_cells(state: Any, battle: Any, *, excluding: int = -1) -> set[tuple[int, int]]:
+    occ: set[tuple[int, int]] = set()
+    for off, unit, _side in _alive_unit_rows(state, battle):
+        if int(getattr(off, 'id', -1)) == int(excluding):
+            continue
+        xy = _unit_xy(off, unit)
+        if gba_battle_route_valid_cell(*xy):
+            occ.add(xy)
+    return occ
+
+
+def _best_step_toward(state: Any, battle: Any, actor: Any, actor_unit: Any, target_x: int, target_y: int) -> tuple[int, int, int] | None:
+    """Pick the executor-reachable cell that best closes on the target.
+
+    The selected-move executor (``gba_battle_execute_selected_move``) accepts a
+    destination only when its own route/reverse-path engine can reach it, and it
+    rejects impassable terrain.  A bare neighbour scan ignored both, so it
+    returned cells the executor then refused and the unit held position instead
+    of advancing.  We now choose among the executor's own reachable candidates,
+    taking the unoccupied cell that minimises hex distance to the target; this
+    also lets a unit cross its full movement range in one turn rather than a
+    single tile.
+    """
+    ax, ay = _unit_xy(actor, actor_unit)
+    if not gba_battle_route_valid_cell(ax, ay):
+        return None
+    tx, ty = int(target_x), int(target_y)
+    cur_dist = int(gba_battle_hex_distance(ax, ay, tx, ty))
+    if cur_dist <= 1:
+        return None
+    actor_id = int(getattr(actor, 'id', -1))
+    plan = gba_battle_move_target_candidates(state, actor_id, move_budget=GBA_BATTLE_AI_MOVE_BUDGET)
+    best: tuple[tuple[int, int, int, int], int, int] | None = None
+    for cand in plan.get('candidates', ()) or ():
+        if int(cand.get('occupant_id', -1)) >= 0:
+            continue
+        cx, cy = int(cand.get('x', -1)), int(cand.get('y', -1))
+        if (cx, cy) == (tx, ty) or not gba_battle_route_valid_cell(cx, cy):
+            continue
+        dist = int(gba_battle_hex_distance(cx, cy, tx, ty))
+        if dist >= cur_dist:
+            continue
+        key = (dist, int(cand.get('cost', 0)), cy, cx)
+        if best is None or key < best[0]:
+            best = (key, cx, cy)
+    if best is None:
+        return None
+    _, bx, by = best
+    low = _low_layer_for_battle(battle)
+    dir_code = 0
+    best_dir_dist: int | None = None
+    for dc in (1, 2, 3, 4, 5, 6):
+        proj = gba_battle_project_neighbor(low, ax, ay, dc, mode=1)
+        if not bool(proj.get('ok', False)):
+            continue
+        d = int(gba_battle_hex_distance(int(proj.get('x', -1)), int(proj.get('y', -1)), bx, by))
+        if best_dir_dist is None or d < best_dir_dist:
+            best_dir_dist = d
+            dir_code = dc
+    return bx, by, dir_code
+
+
+def _best_step_away_from(state: Any, battle: Any, actor: Any, actor_unit: Any, target_x: int, target_y: int) -> tuple[int, int, int, int] | None:
+    low = _low_layer_for_battle(battle)
+    ax, ay = _unit_xy(actor, actor_unit)
+    if not gba_battle_route_valid_cell(ax, ay):
+        return None
+    cur_dist = int(gba_battle_hex_distance(ax, ay, int(target_x), int(target_y)))
+    occupied = _occupied_cells(state, battle, excluding=int(getattr(actor, 'id', -1)))
+    choices: list[tuple[int, int, int, int]] = []
+    for dir_code in (1, 2, 3, 4, 5, 6):
+        proj = gba_battle_project_neighbor(low, ax, ay, dir_code, mode=1)
+        if not bool(proj.get('ok', False)):
+            continue
+        nx, ny = int(proj.get('x', -1)), int(proj.get('y', -1))
+        if (nx, ny) in occupied:
+            continue
+        if not gba_battle_route_valid_cell(nx, ny) or gba_battle_cell_blocked(low, nx, ny):
+            continue
+        dist = int(gba_battle_hex_distance(nx, ny, int(target_x), int(target_y)))
+        if dist <= cur_dist:
+            continue
+        choices.append((-dist, dir_code, nx, ny))
+    if not choices:
+        return None
+    choices.sort(key=lambda item: (item[0], item[1]))
+    neg_dist, dir_code, nx, ny = choices[0]
+    return nx, ny, dir_code, -int(neg_dist)
+
+
+def _record_action(actions: list[dict[str, Any]], action: GbaBattleSceneAction) -> None:
+    if len(actions) < GBA_BATTLE_SCENE_ACTION_LOG_LIMIT:
+        actions.append(action.as_dict())
+
+
+def _sync_defeated_flags(state: Any, battle: Any) -> None:
+    for off, unit, _side in _alive_unit_rows(state, battle):
+        troops = _troops(off, unit)
+        if troops <= 0:
+            try:
+                off.is_alive = False
+            except Exception:
+                pass
+    for unit in list(getattr(battle, 'units', []) or []):
+        oid = int(getattr(unit, 'officer_id', -1))
+        off = _get_officer(state, oid)
+        if off is None:
+            continue
+        if _troops(off, unit) <= 0:
+            _set_troops(off, unit, 0)
+
+
+def _battle_resolution(state: Any, battle: Any, round_no: int, max_rounds: int) -> tuple[bool, int, str]:
+    atk = _alive_unit_rows(state, battle, 0)
+    dfn = _alive_unit_rows(state, battle, 1)
+    if not atk and not dfn:
+        return True, -1, 'mutual_elimination'
+    if atk and not dfn:
+        return True, 0, 'attacker_victory'
+    if dfn and not atk:
+        return True, 1, 'defender_victory'
+    if int(round_no) >= int(max_rounds):
+        # Day limit: the attacker failed to take the city within the limit and
+        # withdraws; the defender holds.  Capturing a city requires eliminating
+        # the defenders before the limit, not a remaining-troop tiebreak.
+        return True, 1, 'attacker_withdraw_timeout'
+    return False, -1, ''
+
+
+def _candidate_count(packet: Mapping[str, Any]) -> int:
+    try:
+        return int(packet.get('candidate_count', len(tuple(packet.get('candidates', ()) or ()))) or 0)
+    except Exception:
+        return 0
+
+
+def _record_ai_command_action(
+    state: Any,
+    battle: Any,
+    actions: list[dict[str, Any]],
+    *,
+    round_no: int,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    action_key: str,
+    record: Mapping[str, Any],
+) -> None:
+    ax, ay = _unit_xy(actor, actor_unit)
+    target_id = int(record.get('target_officer_id', record.get('target_id', -1)) or -1)
+    target = _get_officer(state, target_id) if target_id >= 0 else None
+    target_unit = _find_unit(battle, target_id) if target_id >= 0 else None
+    target_name = str(record.get('target_name', ''))
+    if not target_name and target is not None:
+        target_name = _officer_name(target, -1)
+    tx = int(record.get('target_x', record.get('x', -1)) or -1)
+    ty = int(record.get('target_y', record.get('y', -1)) or -1)
+    if (tx < 0 or ty < 0) and target is not None:
+        tx, ty = _unit_xy(target, target_unit)
+    target_after = _troops(target, target_unit) if target is not None else int(record.get('target_troops_after', 0) or 0)
+    actor_after = _troops(actor, actor_unit)
+    detail = dict(record)
+    detail['battle_ai_action'] = action_key
+    _record_action(actions, GbaBattleSceneAction(
+        round_no=int(round_no),
+        actor_id=int(getattr(actor, 'id', -1)),
+        actor_name=_officer_name(actor, -1),
+        side=int(side),
+        action=str(action_key),
+        target_id=target_id,
+        target_name=target_name,
+        from_x=ax,
+        from_y=ay,
+        to_x=tx,
+        to_y=ty,
+        target_loss=int(record.get('target_loss', record.get('total_loss', 0)) or 0),
+        actor_loss=int(record.get('actor_loss', 0) or 0),
+        target_troops_after=int(target_after),
+        actor_troops_after=int(actor_after),
+        detail=detail,
+    ))
+
+
+def _try_battle_ai_target_command(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    action_key: str,
+    target_builder,
+    command_runner,
+    target_kwargs: Mapping[str, Any] | None = None,
+    command_kwargs: Mapping[str, Any] | None = None,
+    ladder_addr: int = 0,
+    ladder_name: str = '',
+    function_addr: int = 0,
+) -> bool:
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0:
+        return False
+    t_kwargs = dict(target_kwargs or {})
+    try:
+        listing = target_builder(state, actor_id, **t_kwargs)
+    except Exception:
+        return False
+    if not isinstance(listing, Mapping) or _candidate_count(listing) <= 0:
+        return False
+    c_kwargs = dict(command_kwargs or t_kwargs)
+    try:
+        record = command_runner(state, actor_id, **c_kwargs)
+    except Exception:
+        return False
+    if not isinstance(record, Mapping) or not bool(record.get('ok', False)):
+        return False
+    record = dict(record)
+    if ladder_addr:
+        record['gba_strategy_ladder_addr'] = int(ladder_addr)
+    if ladder_name:
+        record['gba_strategy_ladder_name'] = str(ladder_name)
+    if function_addr:
+        record['gba_strategy_function_addr'] = int(function_addr)
+    _record_ai_command_action(
+        state,
+        battle,
+        actions,
+        round_no=round_no,
+        actor=actor,
+        actor_unit=actor_unit,
+        side=side,
+        action_key=action_key,
+        record=record,
+    )
+    return True
+
+
+def _try_battle_ai_enemy_trick_target_command(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    action_key: str,
+    target_builder,
+    command_runner,
+    ladder_addr: int = 0,
+    ladder_name: str = '',
+    function_addr: int = 0,
+) -> bool:
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0:
+        return False
+    try:
+        listing = target_builder(state, actor_id)
+    except Exception:
+        return False
+    if not isinstance(listing, Mapping) or _candidate_count(listing) <= 0:
+        return False
+    entry_gate = _battle_ai_auto_enemy_trick_entry_gate(state, battle, actor, actor_unit, action_key)
+    try:
+        history = list(getattr(battle, 'ai_enemy_trick_entry_gate_history', []) or []) if battle is not None else []
+        history.append(dict(entry_gate))
+        if battle is not None:
+            battle.ai_enemy_trick_entry_gate_history = history[-64:]
+            battle.last_ai_enemy_trick_entry_gate = dict(entry_gate)
+    except Exception:
+        pass
+    if not bool(entry_gate.get('passed', False)):
+        return False
+    try:
+        record = command_runner(state, actor_id)
+    except Exception:
+        return False
+    if not isinstance(record, Mapping) or not bool(record.get('ok', False)):
+        return False
+    record = dict(record)
+    record['gba_enemy_trick_entry_gate'] = dict(entry_gate)
+    if ladder_addr:
+        record['gba_strategy_ladder_addr'] = int(ladder_addr)
+    if ladder_name:
+        record['gba_strategy_ladder_name'] = str(ladder_name)
+    if function_addr:
+        record['gba_strategy_function_addr'] = int(function_addr)
+    _record_ai_command_action(
+        state,
+        battle,
+        actions,
+        round_no=round_no,
+        actor=actor,
+        actor_unit=actor_unit,
+        side=side,
+        action_key=action_key,
+        record=record,
+    )
+    return True
+
+
+def _try_battle_ai_cell_command(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    action_key: str,
+    target_builder,
+    command_runner,
+    ladder_addr: int = 0,
+    ladder_name: str = '',
+    function_addr: int = 0,
+    command_kwargs: Mapping[str, Any] | None = None,
+) -> bool:
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0:
+        return False
+    try:
+        listing = target_builder(state, actor_id)
+    except Exception:
+        return False
+    if not isinstance(listing, Mapping) or _candidate_count(listing) <= 0:
+        return False
+    try:
+        record = command_runner(state, actor_id, **dict(command_kwargs or {}))
+    except Exception:
+        return False
+    if not isinstance(record, Mapping) or not bool(record.get('ok', False)):
+        return False
+    record = dict(record)
+    if ladder_addr:
+        record['gba_strategy_ladder_addr'] = int(ladder_addr)
+    if ladder_name:
+        record['gba_strategy_ladder_name'] = str(ladder_name)
+    if function_addr:
+        record['gba_strategy_function_addr'] = int(function_addr)
+    _record_ai_command_action(
+        state,
+        battle,
+        actions,
+        round_no=round_no,
+        actor=actor,
+        actor_unit=actor_unit,
+        side=side,
+        action_key=action_key,
+        record=record,
+    )
+    return True
+
+
+def _try_battle_ai_actor_command(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    action_key: str,
+    command_runner,
+    command_kwargs: Mapping[str, Any] | None = None,
+    ladder_addr: int = 0,
+    ladder_name: str = '',
+    function_addr: int = 0,
+) -> bool:
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0:
+        return False
+    try:
+        record = command_runner(state, actor_id, **dict(command_kwargs or {}))
+    except Exception:
+        return False
+    if not isinstance(record, Mapping) or not bool(record.get('ok', False)):
+        return False
+    record = dict(record)
+    if ladder_addr:
+        record['gba_strategy_ladder_addr'] = int(ladder_addr)
+    if ladder_name:
+        record['gba_strategy_ladder_name'] = str(ladder_name)
+    if function_addr:
+        record['gba_strategy_function_addr'] = int(function_addr)
+    _record_ai_command_action(
+        state,
+        battle,
+        actions,
+        round_no=round_no,
+        actor=actor,
+        actor_unit=actor_unit,
+        side=side,
+        action_key=action_key,
+        record=record,
+    )
+    return True
+
+
+def _battle_ai_is_top_unit(actor: Any) -> bool:
+    oid = int(getattr(actor, 'id', -1))
+    root = int(getattr(actor, 'linked_root_officer_id', -1))
+    return root < 0 or root == oid
+
+
+def _battle_ai_ladder_for_actor(side: int, actor: Any) -> tuple[str, int]:
+    top = _battle_ai_is_top_unit(actor)
+    if int(side) == 0:
+        return ('DEF_TOP_LAST_WAIT_CHANCE', GBA_BATTLE_DEF_TOP_LAST_WAIT_CHANCE_ADDR) if top else ('DEF_ZAKO_LAST_WAIT_CHANCE', GBA_BATTLE_DEF_ZAKO_LAST_WAIT_CHANCE_ADDR)
+    if int(side) == 1:
+        return ('OFF_TOP_LAST_WAIT_CHANCE', GBA_BATTLE_OFF_TOP_LAST_WAIT_CHANCE_ADDR) if top else ('OFF_ZAKO_LAST_WAIT_CHANCE', GBA_BATTLE_OFF_ZAKO_LAST_WAIT_CHANCE_ADDR)
+    return 'SUP_OTHER_LAST_WAIT_CHANCE', GBA_BATTLE_SUP_OTHER_LAST_WAIT_CHANCE_ADDR
+
+
+def _try_battle_ai_ranged_080266e8(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
+    for action_key, catapult in (('catapult', True), ('ranged', False)):
+        if _try_battle_ai_target_command(
+            state, battle, actor, actor_unit, side, round_no, actions,
+            action_key=action_key,
+            target_builder=gba_battle_ranged_targets,
+            command_runner=gba_battle_ranged_or_bombard_attack_shell,
+            target_kwargs={'catapult': bool(catapult)},
+            command_kwargs={'catapult': bool(catapult)},
+            ladder_addr=ladder_addr,
+            ladder_name=ladder_name,
+            function_addr=GBA_BATTLE_AUTO_RANGED_WRAPPER_ADDR,
+        ):
+            return True
+    return False
+
+
+def _try_battle_ai_fire_0802709c(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int, mode: int) -> bool:
+    return _try_battle_ai_cell_command(
+        state, battle, actor, actor_unit, side, round_no, actions,
+        action_key='fire_stratagem',
+        target_builder=gba_battle_fire_stratagem_targets,
+        command_runner=gba_battle_fire_stratagem_shell,
+        ladder_addr=ladder_addr,
+        ladder_name=ladder_name,
+        function_addr=GBA_BATTLE_AUTO_FIRE_PLACEMENT_WRAPPER_ADDR,
+    )
+
+
+def _try_battle_ai_tricks_08027960(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0:
+        return False
+    if hasattr(rng, 'rand') and int(rng.rand(100)) < 5:
+        return False
+    for action_key, target_builder, command_runner in (
+        ('false_report', gba_battle_false_report_targets, gba_battle_false_report_shell),
+        ('friendly_fire', gba_battle_friendly_fire_targets, gba_battle_friendly_fire_shell),
+        ('rockfall', gba_battle_rockfall_targets, gba_battle_rockfall_shell),
+        ('confusion', gba_battle_confusion_targets, gba_battle_confusion_shell),
+        ('chain', gba_battle_chain_targets, gba_battle_chain_shell),
+        ('taunt', gba_battle_taunt_targets, gba_battle_taunt_shell),
+    ):
+        target_kind = 'cell' if action_key == 'rockfall' else 'target'
+        if target_kind == 'cell':
+            ok = _try_battle_ai_cell_command(
+                state, battle, actor, actor_unit, side, round_no, actions,
+                action_key=action_key,
+                target_builder=target_builder,
+                command_runner=command_runner,
+                ladder_addr=ladder_addr,
+                ladder_name=ladder_name,
+                function_addr=GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR,
+            )
+        else:
+            ok = _try_battle_ai_enemy_trick_target_command(
+                state, battle, actor, actor_unit, side, round_no, actions,
+                action_key=action_key,
+                target_builder=target_builder,
+                command_runner=command_runner,
+                ladder_addr=ladder_addr,
+                ladder_name=ladder_name,
+                function_addr=GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR,
+            )
+        if ok:
+            return True
+    return False
+
+
+def _try_battle_ai_duel_08026a84(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
+    return _try_battle_ai_target_command(
+        state, battle, actor, actor_unit, side, round_no, actions,
+        action_key='duel',
+        target_builder=gba_battle_duel_targets,
+        command_runner=gba_battle_duel_challenge_shell,
+        ladder_addr=ladder_addr,
+        ladder_name=ladder_name,
+        function_addr=GBA_BATTLE_AUTO_DUEL_WRAPPER_ADDR,
+    )
+
+
+def _try_battle_ai_charge_080267ec(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
+    return _try_battle_ai_target_command(
+        state, battle, actor, actor_unit, side, round_no, actions,
+        action_key='assault',
+        target_builder=gba_battle_assault_targets,
+        command_runner=gba_battle_direct_assault_shell,
+        ladder_addr=ladder_addr,
+        ladder_name=ladder_name,
+        function_addr=GBA_BATTLE_AUTO_CHARGE_WRAPPER_ADDR,
+    )
+
+
+def _try_battle_ai_coop_08026944(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
+    return _try_battle_ai_target_command(
+        state, battle, actor, actor_unit, side, round_no, actions,
+        action_key='cooperative_attack',
+        target_builder=gba_battle_cooperative_targets,
+        command_runner=gba_battle_cooperative_attack_shell,
+        ladder_addr=ladder_addr,
+        ladder_name=ladder_name,
+        function_addr=GBA_BATTLE_AUTO_COOP_ATTACK_WRAPPER_ADDR,
+    )
+
+
+def _try_battle_ai_defection_08026ec4(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
+    return _try_battle_ai_target_command(
+        state, battle, actor, actor_unit, side, round_no, actions,
+        action_key='defection',
+        target_builder=gba_battle_defection_targets,
+        command_runner=gba_battle_defection_shell,
+        ladder_addr=ladder_addr,
+        ladder_name=ladder_name,
+        function_addr=GBA_BATTLE_AUTO_FRIEND_MIRRORED_WRAPPER_ADDR,
+    )
+
+
+def _try_battle_ai_gate_repair_0802542c(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
+    return _try_battle_ai_actor_command(
+        state, battle, actor, actor_unit, side, round_no, actions,
+        action_key='gate_repair',
+        command_runner=gba_battle_gate_repair_shell,
+        ladder_addr=ladder_addr,
+        ladder_name=ladder_name,
+        function_addr=GBA_BATTLE_AUTO_GATE_REPAIR_CHANCE_ADDR,
+    )
+
+
+def _battle_ai_is_linked_root_commander_08009040(actor: Any, actor_unit: Any | None = None) -> bool:
+    oid = int(getattr(actor, 'id', -1))
+    if oid < 0:
+        return False
+    for obj in (actor_unit, actor):
+        if obj is None:
+            continue
+        root = int(getattr(obj, 'linked_root_officer_id', -1))
+        members = tuple(int(member) for member in tuple(getattr(obj, 'linked_member_officer_ids', ()) or ()))
+        if root == oid and len(members) > 0:
+            return True
+    return False
+
+
+def _battle_ai_nearby_enemy_pressure_08024acc(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int) -> dict[str, Any] | None:
+    ax, ay = _unit_xy(actor, actor_unit)
+    if not gba_battle_route_valid_cell(ax, ay):
+        return None
+    rows: list[dict[str, Any]] = []
+    pressure = 0
+    for enemy, enemy_unit, _enemy_side in _alive_unit_rows(state, battle, 1 - int(side)):
+        ex, ey = _unit_xy(enemy, enemy_unit)
+        if not gba_battle_route_valid_cell(ex, ey):
+            continue
+        relation = int(gba_battle_hex_distance(ax, ay, ex, ey))
+        if relation > 4:
+            continue
+        troops = max(0, _troops(enemy, enemy_unit))
+        score = 100 + (troops // 8 if relation <= 1 else (troops // 8) // 8)
+        pressure = min(0xFFFF, pressure + int(score))
+        rows.append({
+            'officer_id': int(getattr(enemy, 'id', -1)),
+            'officer_name': _officer_name(enemy, -1),
+            'x': int(ex),
+            'y': int(ey),
+            'relation': int(relation),
+            'troops': int(troops),
+            'pressure_score': int(score),
+        })
+    if not rows:
+        return None
+    rows.sort(key=lambda row: (-int(row['pressure_score']), int(row['relation']), int(row['officer_id'])))
+    doubled = _battle_ai_is_linked_root_commander_08009040(actor, actor_unit)
+    adjusted = min(0xFFFF, pressure * (2 if doubled else 1))
+    return {
+        'picker_addr': GBA_BATTLE_AUTO_NEARBY_PRESSURE_PICKER_ADDR,
+        'candidate': dict(rows[0]),
+        'candidates': tuple(dict(row) for row in rows),
+        'candidate_count': len(rows),
+        'pressure_sum': int(pressure),
+        'adjusted_pressure_sum': int(adjusted),
+        'linked_root_pressure_doubled': bool(doubled),
+    }
+
+
+def _try_battle_ai_move_to_escape_08025f30(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    pressure: Mapping[str, Any],
+    ladder_name: str | None = None,
+    ladder_addr: int | None = None,
+    branch: str | None = None,
+) -> bool:
+    actor_id = int(getattr(actor, 'id', -1))
+    candidate = dict(pressure.get('candidate', {}) or {})
+    target_id = int(candidate.get('officer_id', -1))
+    tx = int(candidate.get('x', -1))
+    ty = int(candidate.get('y', -1))
+    if actor_id < 0 or not gba_battle_route_valid_cell(tx, ty):
+        return False
+    ax, ay = _unit_xy(actor, actor_unit)
+    step = _best_step_away_from(state, battle, actor, actor_unit, tx, ty)
+    if step is None:
+        return False
+    nx, ny, dir_code, escaped_distance = step
+    troops_before = _troops(actor, actor_unit)
+    _refresh_readiness(actor, actor_unit, minimum=9)
+    move = gba_battle_execute_selected_move(state, actor_id, nx, ny, move_budget=9, allow_direct_move=True)
+    if not bool(move.get('ok', False)):
+        return False
+    detail = {
+        'gba_strategy_ladder_addr': int(ladder_addr if ladder_addr is not None else GBA_BATTLE_AUTO_SELF_PRESERVATION_PRECHECK_ADDR),
+        'gba_strategy_ladder_name': str(ladder_name if ladder_name is not None else 'AUTO_SELF_PRESERVATION_PRECHECK'),
+        'gba_strategy_picker_addr': GBA_BATTLE_AUTO_NEARBY_PRESSURE_PICKER_ADDR,
+        'gba_strategy_function_addr': GBA_BATTLE_AUTO_MOVE_TO_ESCAPE_ADDR,
+        'battle_ai_action': 'move_to_escape',
+        'self_preservation_branch': str(branch if branch is not None else 'low_strength_move_to_escape'),
+        'actor_troops_before': int(troops_before),
+        'actor_troops_after': _troops(actor, actor_unit),
+        'pressure': dict(pressure),
+        'dir_code': int(dir_code),
+        'distance_after': int(escaped_distance),
+        'move_result': dict(move),
+    }
+    _record_action(actions, GbaBattleSceneAction(
+        round_no=int(round_no),
+        actor_id=actor_id,
+        actor_name=_officer_name(actor, -1),
+        side=int(side),
+        action='move',
+        target_id=target_id,
+        target_name=str(candidate.get('officer_name', target_id)),
+        from_x=ax,
+        from_y=ay,
+        to_x=nx,
+        to_y=ny,
+        actor_troops_after=_troops(actor, actor_unit),
+        detail=detail,
+    ))
+    return True
+
+
+def _battle_ai_officer_lane_08006dc8(officer: Any) -> int:
+    try:
+        value = int(getattr(officer, 'status_b09_lane_value'))
+    except Exception:
+        value = -1
+    return value if 0 <= value <= 0xFE else -1
+
+
+def _battle_ai_city_metric_080a8724(city: Any) -> int:
+    if city is None:
+        return 0
+    return max(0, int(getattr(city, 'draft_pool', getattr(city, 'soldiers100', 0)) or 0))
+
+
+def _battle_ai_retreat_city_auto_picker_08057944(candidates: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    rows = [dict(row) for row in list(candidates or [])]
+    if not rows:
+        return {
+            'picker_addr': GBA_BATTLE_RETREAT_CITY_AUTO_PICKER_ADDR,
+            'selected_city_id': 0xFF,
+            'reason': 'no_candidates',
+            'candidates': (),
+        }
+    if len(rows) == 1:
+        selected = int(rows[0].get('city_id', 0xFF)) & 0xFF
+        return {
+            'picker_addr': GBA_BATTLE_RETREAT_CITY_AUTO_PICKER_ADDR,
+            'selected_city_id': selected,
+            'reason': 'single_candidate',
+            'candidates': tuple(rows),
+        }
+    for row in rows:
+        if int(row.get('tag', -1)) == 0x0A:
+            selected = int(row.get('city_id', 0xFF)) & 0xFF
+            return {
+                'picker_addr': GBA_BATTLE_RETREAT_CITY_AUTO_PICKER_ADDR,
+                'selected_city_id': selected,
+                'reason': 'first_tag_0x0a',
+                'candidates': tuple(rows),
+            }
+    best_index = 0
+    best_metric = -1
+    for index, row in enumerate(rows):
+        metric = int(row.get('metric_080a8724', 0) or 0)
+        if metric >= best_metric:
+            best_metric = metric
+            best_index = index
+    selected = int(rows[best_index].get('city_id', 0xFF)) & 0xFF
+    return {
+        'picker_addr': GBA_BATTLE_RETREAT_CITY_AUTO_PICKER_ADDR,
+        'selected_city_id': selected,
+        'reason': 'max_080a8724_metric_last_tie',
+        'selected_metric_080a8724': int(best_metric),
+        'candidates': tuple(rows),
+    }
+
+
+def _battle_ai_retreat_city_candidates_08057aa8_from_list(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    city_list: Mapping[str, Any],
+) -> dict[str, Any]:
+    actor_force = _battle_ai_officer_owner_force_08006f48(actor)
+    lane = _battle_ai_officer_lane_08006dc8(actor)
+    candidates: list[dict[str, Any]] = []
+    trace: list[dict[str, Any]] = []
+    for cid in tuple(city_list.get('scan_city_ids', ()) or ()):
+        city = _get_city(state, int(cid))
+        owner = _battle_ai_city_owner_force_080a8960(city)
+        same_owner = owner == actor_force
+        neutral = owner == 0xFF
+        rec = {
+            'city_id': int(cid),
+            'city_owner_force_080a8960': int(owner),
+            'officer_owner_force_08006f48': int(actor_force),
+            'officer_lane_08006dc8': int(lane),
+            'same_owner': bool(same_owner),
+            'neutral_080aa7c8': bool(neutral),
+            'accepted': False,
+        }
+        if same_owner:
+            tag = 0x0A if lane == int(cid) else 0x0D
+            row = {
+                **rec,
+                'accepted': True,
+                'tag': int(tag),
+                'tag_reason': 'same_owner_lane_match' if tag == 0x0A else 'same_owner_other_city',
+                'metric_080a8724': _battle_ai_city_metric_080a8724(city),
+            }
+            candidates.append(row)
+            trace.append(row)
+            continue
+        if neutral:
+            row = {
+                **rec,
+                'accepted': True,
+                'tag': 0x0F,
+                'tag_reason': 'neutral_owner_0xff',
+                'metric_080a8724': _battle_ai_city_metric_080a8724(city),
+            }
+            candidates.append(row)
+            trace.append(row)
+            continue
+        trace.append(rec)
+    picked = _battle_ai_retreat_city_auto_picker_08057944(candidates)
+    return {
+        'selector_addr': GBA_BATTLE_RETREAT_CITY_APPLY_SELECTOR_ADDR,
+        'city_list': dict(city_list),
+        'candidate_count': len(candidates),
+        'candidate_city_ids': tuple(int(row.get('city_id', -1)) for row in candidates),
+        'tag_bytes': tuple(int(row.get('tag', 0xFF)) for row in candidates),
+        'scan_trace': tuple(trace),
+        'auto_picker_08057944': dict(picked),
+        'selected_city_id': int(picked.get('selected_city_id', 0xFF)) & 0xFF,
+        'officer_lane_getter_addr': GBA_BATTLE_OFFICER_LANE_GETTER_ADDR,
+        'city_metric_getter_addr': GBA_BATTLE_CITY_METRIC_GETTER_ADDR,
+    }
+
+
+def _battle_ai_retreat_city_candidates_08057aa8(state: Any, battle: Any, actor: Any) -> dict[str, Any]:
+    city_list = _battle_ai_retreat_city_candidates_080ac36c_0x80(state, battle)
+    return _battle_ai_retreat_city_candidates_08057aa8_from_list(state, battle, actor, city_list)
+
+
+def _battle_ai_mode_linked_root_count_08040ac0(state: Any, battle: Any, mode: int, *, include_non_heads: bool = False) -> dict[str, Any]:
+    head, head_unit = _battle_ai_mode_ring_head_0803fe9c(state, battle, int(mode))
+    rows: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    current = head
+    current_unit = head_unit
+    while current is not None:
+        oid = int(getattr(current, 'id', -1))
+        if oid < 0 or oid in seen:
+            break
+        seen.add(oid)
+        root_head = _battle_ai_linked_root_head_0805bd98(current, current_unit)
+        accepted = bool(include_non_heads or root_head)
+        rows.append({
+            'officer_id': int(oid),
+            'linked_root_head_0805bd98': bool(root_head),
+            'accepted': bool(accepted),
+        })
+        nxt = _battle_ai_linked_next_0805ab40(current, current_unit)
+        rows[-1]['linked_next_0805ab40'] = int(nxt)
+        if int(nxt) == 0xFFFF:
+            break
+        current = _get_officer(state, int(nxt))
+        current_unit = _battle_ai_live_unit_by_officer_id(battle, int(nxt))
+        if current is None or current_unit is None:
+            break
+    accepted_ids = tuple(int(row['officer_id']) for row in rows if bool(row.get('accepted', False)))
+    return {
+        'collector_addr': GBA_BATTLE_MODE_LINKED_ROOT_COLLECTOR_ADDR,
+        'mode_head_getter_addr': GBA_BATTLE_MODE_RING_HEAD_GETTER_ADDR,
+        'linked_next_getter_addr': GBA_BATTLE_LINKED_NEXT_GETTER_ADDR,
+        'linked_root_head_test_addr': GBA_BATTLE_LINKED_ROOT_HEAD_TEST_ADDR,
+        'mode': int(mode),
+        'include_non_heads': bool(include_non_heads),
+        'head_officer_id_0803fe9c': int(getattr(head, 'id', 0xFFFF)) if head is not None else 0xFFFF,
+        'officer_ids': accepted_ids,
+        'scan_rows': tuple(rows),
+        'count': len(accepted_ids),
+    }
+
+
+def _battle_ai_city_resident_chain_080a827c_08006880(state: Any, battle: Any) -> dict[str, Any]:
+    city = _current_battle_city(state, battle)
+    city_id = int(getattr(city, 'id', -1)) if city is not None else -1
+    active_ids = {int(getattr(unit, 'officer_id', -1)) for unit in list(getattr(battle, 'units', []) or [])}
+    rows: list[dict[str, Any]] = []
+    for raw_oid in list(getattr(city, 'stationed_officers', []) or []) if city is not None else []:
+        oid = int(raw_oid)
+        officer = _get_officer(state, oid)
+        rec = {
+            'officer_id': int(oid),
+            'resident_head_getter_addr': GBA_BATTLE_CITY_RESIDENT_HEAD_GETTER_ADDR,
+            'resident_next_getter_addr': GBA_BATTLE_CITY_RESIDENT_NEXT_GETTER_ADDR,
+            'accepted': False,
+        }
+        if officer is None:
+            rec['reason'] = 'officer_missing'
+        elif int(getattr(officer, 'city_id', -1)) != city_id:
+            rec['reason'] = 'city_id_mismatch'
+        elif not bool(getattr(officer, 'is_alive', True)):
+            rec['reason'] = 'officer_dead'
+        elif bool(getattr(officer, 'is_captured', False)):
+            rec['reason'] = 'officer_captured'
+        elif oid in active_ids:
+            rec['reason'] = 'already_active_battle_unit_08009040'
+        else:
+            rec['accepted'] = True
+            rec['reason'] = 'resident_available'
+        rows.append(rec)
+    return {
+        'ok': city is not None,
+        'city_id': int(city_id),
+        'resident_head_getter_addr': GBA_BATTLE_CITY_RESIDENT_HEAD_GETTER_ADDR,
+        'resident_next_getter_addr': GBA_BATTLE_CITY_RESIDENT_NEXT_GETTER_ADDR,
+        'active_battle_officer_ids': tuple(sorted(active_ids)),
+        'officer_ids': tuple(int(row['officer_id']) for row in rows if bool(row.get('accepted', False))),
+        'scan_rows': tuple(rows),
+    }
+
+
+def _battle_ai_officer_status_bucket_08007d5c(officer: Any) -> int:
+    if officer is None:
+        return 0
+    return max(0, int(getattr(officer, 'battle_wait_recovery_wound_bucket', 0)) & 0x07)
+
+
+def _battle_ai_officer_flag_08007ab4(officer: Any, mask: int) -> bool:
+    if officer is None:
+        return False
+    return bool(int(getattr(officer, 'item_flags', 0)) & int(mask))
+
+
+def _battle_ai_officer_loyalty_08006fc8(officer: Any) -> int:
+    if officer is None:
+        return 0
+    return max(0, int(getattr(officer, 'loyalty', 0) or 0))
+
+
+def _battle_ai_appear_plan(state: Any, battle: Any, officer: Any, city: Any, mode: int = 0) -> dict[str, Any]:
+    unit_type = int(getattr(officer, 'battle_runtime_unit_type_code', -1))
+    if unit_type < 0:
+        unit_type = GBA_BATTLE_UNIT_INFANTRY
+    troops = max(100, int(getattr(officer, 'unit_soldiers', 0) or 0))
+    side = _battle_ai_side_from_mode_0803ff80(int(mode))
+    return {
+        'officer_id': int(getattr(officer, 'id', -1)),
+        'side': int(side),
+        'side_ordinal': 0,
+        'unit_type': int(unit_type) & 0x0F,
+        'battle_class': int(mode),
+        'lane_value': int(getattr(city, 'id', 0xFF)) & 0xFF,
+        'runtime_troops': int(troops),
+        'placement_bias_flag': 1,
+        'init_work_slot': -1,
+    }
+
+
+def _battle_ai_deploy_available_0803dd7c(state: Any, battle: Any, officer: Any, plan: Mapping[str, Any], occupied: set[tuple[int, int]]) -> dict[str, Any]:
+    candidates: list[dict[str, Any]] = []
+    template = _battle_deploy_template_halfwords_081e3780(battle)
+    for idx, marker in enumerate(template):
+        x, y = idx % GBA_BATTLE_WIDTH, idx // GBA_BATTLE_WIDTH
+        if int(marker) != 0:
+            continue
+        pred = _battle_deploy_cell_and_siege_predicate_0803dcb4(state, battle, officer, plan, x, y, occupied)
+        if bool(pred.get('ok', False)):
+            candidates.append({'x': int(x), 'y': int(y), 'predicate': dict(pred)})
+    return {
+        'ok': bool(candidates),
+        'available': bool(candidates),
+        'predicate_addr': GBA_BATTLE_DEPLOY_AVAILABLE_PREDICATE_ADDR,
+        'cell_predicate_addr': GBA_BATTLE_DEPLOY_CELL_AND_SIEGE_PREDICATE_ADDR,
+        'candidate_count': len(candidates),
+        'first_candidate': dict(candidates[0]) if candidates else {},
+    }
+
+
+def _battle_ai_materialize_appear_bushou_080273a8(state: Any, battle: Any, officer: Any, plan: Mapping[str, Any]) -> dict[str, Any]:
+    oid = int(getattr(officer, 'id', -1))
+    if battle is None or oid < 0:
+        return {'ok': False, 'reason': 'missing_battle_or_officer', 'apply_addr': GBA_BATTLE_AUTO_APPEAR_BUSHOU_APPLY_ADDR}
+    old_head, _old_head_unit = _battle_ai_mode_ring_head_0803fe9c(state, battle, int(plan.get('battle_class', 0)))
+    old_head_id = int(getattr(old_head, 'id', -1)) if old_head is not None else -1
+    occupied = _occupied_cells(state, battle, excluding=oid)
+    deploy = _battle_deploy_dispatch_08047f40(
+        state,
+        battle,
+        officer,
+        plan,
+        {int(plan.get('battle_class', 0)): (officer, plan)},
+        occupied,
+    )
+    x, y = int(deploy.get('x', 0)), int(deploy.get('y', 0))
+    unit_type = int(plan.get('unit_type', GBA_BATTLE_UNIT_INFANTRY)) & 0x0F
+    battle_class = int(plan.get('battle_class', 0))
+    troops = max(100, int(plan.get('runtime_troops', getattr(officer, 'unit_soldiers', 100)) or 100))
+    mode_next = old_head_id if old_head_id >= 0 and old_head_id != oid else -1
+    flags1a = gba_battle_project_runtime_b(
+        officer,
+        x=x,
+        y=y,
+        troop_gauge=min(0xFFFF, troops),
+        unit_type_code=unit_type,
+        battle_class=battle_class,
+        linked_root_officer_id=oid,
+        linked_next_officer_id=-1,
+        mode_next_officer_id=mode_next,
+    )
+    officer.battle_runtime_mode_next_officer_id = mode_next
+    officer.status_b09 = int(plan.get('lane_value', 0xFF)) & 0xFF
+    officer.battle_entry_lane_value = int(plan.get('lane_value', 0xFF)) & 0xFF
+    officer.battle_runtime_b18 = int(getattr(officer, 'battle_runtime_b18', getattr(officer, 'fire_arrow_uses_byte', 0))) & 0xFF
+    unit = BattleUnit(
+        id=len(list(getattr(battle, 'units', []) or [])),
+        officer_id=oid,
+        force_id=int(getattr(officer, 'force_id', -1)),
+        x=x,
+        y=y,
+        soldiers=troops,
+        max_soldiers=max(troops, int(getattr(officer, 'unit_soldiers', troops)) or troops),
+        morale=int(getattr(officer, 'morale', 75)),
+        training=int(getattr(officer, 'training', 75)),
+        movement=5 if unit_type == GBA_BATTLE_UNIT_CAVALRY else 3,
+        unit_type=unit_type,
+        battle_status_flags=int(getattr(officer, 'battle_status_flags', 0)) & 0xFFFF,
+        runtime_capability_byte=int(getattr(officer, 'runtime_capability_byte', 0)) & 0xFF,
+        runtime_readiness_byte=int(getattr(officer, 'battle_runtime_b16', 0)) & 0xFF,
+        entry_battle_class=battle_class,
+        linked_root_officer_id=oid,
+        linked_member_officer_ids=[],
+        mode_next_officer_id=mode_next,
+        runtime_shell_snapshot={
+            'flags1a': int(flags1a),
+            'unit_type': int(unit_type),
+            'side': int(plan.get('side', 0)),
+            'lane_value': int(plan.get('lane_value', 0xFF)) & 0xFF,
+            'deployment_selector': {k: v for k, v in dict(deploy).items() if k != 'candidates'},
+            'materialized_from_appear_bushou_080273a8': True,
+        },
+    )
+    battle.units.append(unit)
+    record = {
+        'ok': True,
+        'apply_addr': GBA_BATTLE_AUTO_APPEAR_BUSHOU_APPLY_ADDR,
+        'presenter_addr': GBA_BATTLE_AUTO_APPEAR_BUSHOU_PRESENTER_ADDR,
+        'officer_id': int(oid),
+        'x': int(x),
+        'y': int(y),
+        'unit_type': int(unit_type),
+        'battle_class': int(battle_class),
+        'troops': int(troops),
+        'old_mode_head_officer_id': int(old_head_id),
+        'mode_next_officer_id': int(mode_next),
+        'runtime_flags1a': int(flags1a),
+        'deployment_selector': {k: v for k, v in dict(deploy).items() if k != 'candidates'},
+    }
+    battle.last_ai_appear_bushou = dict(record)
+    history = list(getattr(battle, 'ai_appear_bushou_history', []) or [])
+    history.append(dict(record))
+    battle.ai_appear_bushou_history = history[-32:]
+    return record
+
+
+def _try_battle_ai_appear_bushou_080277e4(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    ladder_name: str,
+    ladder_addr: int,
+) -> bool:
+    city = _current_battle_city(state, battle)
+    current_mode = _battle_ai_current_mode_byte_0200f450_2(battle)
+    active_count = _battle_ai_mode_linked_root_count_08040ac0(state, battle, 0, include_non_heads=False)
+    mode0_count = _battle_ai_mode_ring_trace_08040834(state, battle, 0, include_non_heads=False)
+    scratch = dict(getattr(battle, 'last_ai_strategy_scratch', {}) or {})
+    gate = {
+        'selector_addr': GBA_BATTLE_AUTO_APPEAR_BUSHOU_SELECTOR_ADDR,
+        'special_gate_0803f000': int(_battle_ai_special_terrain_global_gate_0803f000(battle)),
+        'current_mode_0200f450_2': dict(current_mode),
+        'active_count_08040ac0': dict(active_count),
+        'mode0_count_08040834': dict(mode0_count),
+        'current_city_soldiers_080a8724': int(_battle_ai_current_city_soldiers_080a8724(state, battle)),
+        'scratch_08023050': dict(scratch),
+    }
+    if int(gate['special_gate_0803f000']) == 0:
+        gate['reason'] = 'special_gate_closed'
+        return False
+    if int(current_mode.get('mode', -1)) != 0:
+        gate['reason'] = 'current_mode_not_0'
+        return False
+    if int(active_count.get('count', 0) or 0) > 9:
+        gate['reason'] = 'active_count_gt_9'
+        return False
+    if int(mode0_count.get('count', 0) or 0) > 4:
+        gate['reason'] = 'mode0_count_gt_4'
+        return False
+    if city is None:
+        gate['reason'] = 'current_city_missing'
+        return False
+    primary, primary_unit = _battle_ai_mode_ring_head_0803fe9c(state, battle, 0)
+    primary_plan = _battle_ai_appear_plan(state, battle, primary, city, 0) if primary is not None else {}
+    placement = _battle_ai_deploy_available_0803dd7c(state, battle, primary, primary_plan, _occupied_cells(state, battle)) if primary is not None else {'ok': False, 'reason': 'primary_missing'}
+    gate['primary_officer_id_0803fe9c'] = int(getattr(primary, 'id', 0xFFFF)) if primary is not None else 0xFFFF
+    gate['primary_placement_0803dd7c'] = dict(placement)
+    if not bool(placement.get('ok', False)):
+        gate['reason'] = 'primary_has_no_deploy_cell_0803dd7c'
+        return False
+    if int(gate['current_city_soldiers_080a8724']) <= 9:
+        gate['reason'] = 'current_city_soldiers_le_9'
+        return False
+    efb0 = int(scratch.get('efb0', scratch.get('efb0_opposite_over_current_ratio', 0)) or 0)
+    efb6 = int(scratch.get('efb6_current_pressure_08023ab8', 0) or 0)
+    if efb0 <= 0x63:
+        if efb6 > 5:
+            gate['reason'] = 'efb0_le_0x63_and_efb6_gt_5'
+            return False
+        loyalty_floor = 0
+    else:
+        loyalty_floor = (efb0 // 0x1388) + 0x2D
+    gate['loyalty_floor_080cbb6c_plus_0x2d'] = int(loyalty_floor)
+    residents = _battle_ai_city_resident_chain_080a827c_08006880(state, battle)
+    gate['resident_chain_080a827c'] = dict(residents)
+    candidate = None
+    candidate_rows: list[dict[str, Any]] = []
+    for oid in tuple(residents.get('officer_ids', ()) or ()):
+        off = _get_officer(state, int(oid))
+        row = {
+            'officer_id': int(oid),
+            'active_predicate_08009040': 0 if _find_unit(battle, int(oid)) is None else 1,
+            'status_bucket_08007d5c': _battle_ai_officer_status_bucket_08007d5c(off),
+            'flag_0x80_08007ab4': bool(_battle_ai_officer_flag_08007ab4(off, 0x80)),
+            'loyalty_08006fc8': _battle_ai_officer_loyalty_08006fc8(off),
+            'accepted': False,
+        }
+        if int(row['active_predicate_08009040']) != 0:
+            row['reason'] = 'already_active'
+        elif int(row['status_bucket_08007d5c']) != 0:
+            row['reason'] = 'status_bucket_nonzero'
+        elif bool(row['flag_0x80_08007ab4']):
+            row['reason'] = 'flag_0x80_set'
+        elif int(row['loyalty_08006fc8']) < int(loyalty_floor):
+            row['reason'] = 'loyalty_below_floor'
+        else:
+            row['accepted'] = True
+            row['reason'] = 'accepted'
+            candidate = off
+            candidate_rows.append(row)
+            break
+        candidate_rows.append(row)
+    gate['candidate_scan'] = tuple(candidate_rows)
+    if candidate is None:
+        gate['reason'] = 'no_resident_candidate'
+        return False
+    plan = _battle_ai_appear_plan(state, battle, candidate, city, 0)
+    apply_record = _battle_ai_materialize_appear_bushou_080273a8(state, battle, candidate, plan)
+    if not bool(apply_record.get('ok', False)):
+        return False
+    ax, ay = _unit_xy(actor, actor_unit)
+    _record_action(actions, GbaBattleSceneAction(
+        round_no=int(round_no),
+        actor_id=int(getattr(actor, 'id', -1)),
+        actor_name=_officer_name(actor, -1),
+        side=int(side),
+        action='appear_bushou',
+        target_id=int(getattr(candidate, 'id', -1)),
+        target_name=_officer_name(candidate, -1),
+        from_x=ax,
+        from_y=ay,
+        to_x=int(apply_record.get('x', ax)),
+        to_y=int(apply_record.get('y', ay)),
+        target_troops_after=int(apply_record.get('troops', 0) or 0),
+        actor_troops_after=_troops(actor, actor_unit),
+        detail={
+            'gba_strategy_ladder_addr': int(ladder_addr),
+            'gba_strategy_ladder_name': str(ladder_name),
+            'gba_strategy_function_addr': GBA_BATTLE_AUTO_APPEAR_BUSHOU_SELECTOR_ADDR,
+            'battle_ai_action': 'appear_bushou_080277e4',
+            'gate': gate,
+            'appear_apply_080273a8': dict(apply_record),
+        },
+    ))
+    return True
+
+
+def _battle_ai_make_away_target_city_08058948(state: Any, battle: Any, actor: Any) -> dict[str, Any]:
+    selector = _battle_ai_retreat_city_candidates_08057aa8(state, battle, actor)
+    return {
+        'selector_addr': GBA_BATTLE_AUTO_MAKE_AWAY_TARGET_SELECTOR_ADDR,
+        'retreat_city_selector_08057aa8': dict(selector),
+        'target_city_id': int(selector.get('selected_city_id', 0xFF)) & 0xFF,
+    }
+
+
+def _try_battle_ai_make_away_08026590(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    ladder_name: str,
+    ladder_addr: int,
+) -> bool:
+    current_mode = _battle_ai_current_mode_byte_0200f450_2(battle)
+    scratch = dict(getattr(battle, 'last_ai_strategy_scratch', {}) or {})
+    gate: dict[str, Any] = {
+        'wrapper_addr': GBA_BATTLE_AUTO_MAKE_AWAY_WRAPPER_ADDR,
+        'current_mode_0200f450_2': dict(current_mode),
+        'special_gate_0803f000': int(_battle_ai_special_terrain_global_gate_0803f000(battle)),
+        'selected_officer_id': int(getattr(actor, 'id', -1)),
+        'efbc_current_primary_08040110': int(scratch.get('efbc_current_primary_08040110', 0xFFFF) or 0xFFFF),
+    }
+    if int(current_mode.get('mode', -1)) != 0:
+        gate['reason'] = 'current_mode_not_0'
+        return False
+    if int(gate['special_gate_0803f000']) == 0:
+        gate['reason'] = 'special_gate_closed'
+        return False
+    if int(gate['selected_officer_id']) != int(gate['efbc_current_primary_08040110']):
+        gate['reason'] = 'selected_not_current_primary'
+        return False
+    residents = _battle_ai_city_resident_chain_080a827c_08006880(state, battle)
+    gate['resident_chain_080a827c'] = dict(residents)
+    resident_ids = tuple(int(v) for v in tuple(residents.get('officer_ids', ()) or ()))
+    if not resident_ids:
+        gate['reason'] = 'no_current_city_resident'
+        return False
+    target = _battle_ai_make_away_target_city_08058948(state, battle, actor)
+    gate['target_selector_08058948'] = dict(target)
+    target_city_id = int(target.get('target_city_id', 0xFF)) & 0xFF
+    if target_city_id == 0xFF:
+        gate['reason'] = 'no_target_city'
+        return False
+    resident = _get_officer(state, resident_ids[0])
+    if resident is None:
+        gate['reason'] = 'resident_missing'
+        return False
+    move = _battle_ai_move_single_officer_to_city_0805746c(state, resident, target_city_id)
+    if not bool(move.get('ok', False)):
+        return False
+    move = {**dict(move), 'apply_addr': GBA_BATTLE_RETREAT_WAITING_OFFICER_APPLY_ADDR}
+    ax, ay = _unit_xy(actor, actor_unit)
+    _record_action(actions, GbaBattleSceneAction(
+        round_no=int(round_no),
+        actor_id=int(getattr(actor, 'id', -1)),
+        actor_name=_officer_name(actor, -1),
+        side=int(side),
+        action='make_away',
+        target_id=int(getattr(resident, 'id', -1)),
+        target_name=_officer_name(resident, -1),
+        from_x=ax,
+        from_y=ay,
+        to_x=ax,
+        to_y=ay,
+        actor_troops_after=_troops(actor, actor_unit),
+        detail={
+            'gba_strategy_ladder_addr': int(ladder_addr),
+            'gba_strategy_ladder_name': str(ladder_name),
+            'gba_strategy_function_addr': GBA_BATTLE_AUTO_MAKE_AWAY_WRAPPER_ADDR,
+            'battle_ai_action': 'make_away_08026590',
+            'gate': gate,
+            'waiting_officer_apply_080588ec': dict(move),
+        },
+    ))
+    return True
+
+
+def _battle_ai_local_enemy_count_0804d658(state: Any, battle: Any, actor: Any, unit: Any | None) -> dict[str, Any]:
+    ax, ay = _unit_xy(actor, unit)
+    if not gba_battle_route_valid_cell(ax, ay):
+        return {'move_ctx_addr': GBA_BATTLE_LOCAL_MOVE_CTX_ADDR, 'count': 0, 'candidate_officer_ids': (), 'reason': 'invalid_xy'}
+    side = _side_for_unit(battle, actor, unit)
+    low = _low_layer_for_battle(battle)
+    seen: set[int] = set()
+    candidates: list[int] = []
+    cells: list[dict[str, Any]] = []
+    for direction in (1, 2, 3, 4, 5, 6):
+        proj = gba_battle_project_neighbor(low, ax, ay, direction, mode=1)
+        if not proj.get('ok', False):
+            cells.append({'direction': int(direction), 'ok': False})
+            continue
+        nx, ny = int(proj.get('x', -1)), int(proj.get('y', -1))
+        found = 0xFFFF
+        for enemy, enemy_unit, enemy_side in _alive_unit_rows(state, battle, 1 - int(side)):
+            ex, ey = _unit_xy(enemy, enemy_unit)
+            if ex == nx and ey == ny:
+                found = int(getattr(enemy, 'id', 0xFFFF))
+                if found not in seen:
+                    seen.add(found)
+                    candidates.append(found)
+                break
+        cells.append({'direction': int(direction), 'ok': True, 'x': nx, 'y': ny, 'officer_id': int(found)})
+    return {
+        'move_ctx_addr': GBA_BATTLE_LOCAL_MOVE_CTX_ADDR,
+        'count': len(candidates),
+        'candidate_officer_ids': tuple(candidates),
+        'scan_cells': tuple(cells),
+    }
+
+
+def _battle_ai_nearest_enemy_0802ced4_0802cb60(state: Any, battle: Any, actor: Any, unit: Any | None) -> dict[str, Any]:
+    ax, ay = _unit_xy(actor, unit)
+    if not gba_battle_route_valid_cell(ax, ay):
+        return {
+            'selector_addr': GBA_BATTLE_NEAREST_ENEMY_SELECTOR_ADDR,
+            'distance_addr': GBA_BATTLE_CONTACT_DISTANCE_ADDR,
+            'officer_id': 0xFFFF,
+            'distance': 0xFFFF,
+            'reason': 'invalid_xy',
+        }
+    side = _side_for_unit(battle, actor, unit)
+    best: tuple[int, int] | None = None
+    for enemy, enemy_unit, _enemy_side in _alive_unit_rows(state, battle, 1 - int(side)):
+        ex, ey = _unit_xy(enemy, enemy_unit)
+        if not gba_battle_route_valid_cell(ex, ey):
+            continue
+        dist = int(gba_battle_hex_distance(ax, ay, ex, ey))
+        oid = int(getattr(enemy, 'id', 0xFFFF))
+        key = (dist, oid)
+        if best is None or key < best:
+            best = key
+    if best is None:
+        return {
+            'selector_addr': GBA_BATTLE_NEAREST_ENEMY_SELECTOR_ADDR,
+            'distance_addr': GBA_BATTLE_CONTACT_DISTANCE_ADDR,
+            'officer_id': 0xFFFF,
+            'distance': 0xFFFF,
+            'reason': 'no_enemy',
+        }
+    return {
+        'selector_addr': GBA_BATTLE_NEAREST_ENEMY_SELECTOR_ADDR,
+        'distance_addr': GBA_BATTLE_CONTACT_DISTANCE_ADDR,
+        'officer_id': int(best[1]),
+        'distance': int(best[0]),
+        'reason': 'nearest_by_hex_distance',
+    }
+
+
+def _battle_ai_retreat_pursuit_score_0805746c(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+    current: Any,
+    current_unit: Any | None,
+    flag: int,
+) -> dict[str, Any]:
+    flag_i = int(flag) & 0xFF
+    head = _battle_ai_linked_root_head_0805bd98(current, current_unit)
+    local_ctx: dict[str, Any] = {}
+    nearest: dict[str, Any] = {}
+    pressure_base = 0
+    pressure_extra = 0
+    if head:
+        root, root_unit, root_id = _battle_ai_linked_root_0805a6b8(state, actor, actor_unit)
+        local_ctx = _battle_ai_local_enemy_count_0804d658(state, battle, root or actor, root_unit or actor_unit)
+        local_count = int(local_ctx.get('count', 0) or 0)
+        if local_count != 0:
+            pressure_base = 0x50
+            pressure_extra = max(0, local_count - 1) * 0x1E
+            local_reason = 'local_enemy_count_nonzero'
+        else:
+            nearest = _battle_ai_nearest_enemy_0802ced4_0802cb60(state, battle, root or actor, root_unit or actor_unit)
+            dist = int(nearest.get('distance', 0xFFFF) or 0xFFFF)
+            pressure_extra = 0
+            pressure_base = (0x64 - dist * 0x14) if 0 <= dist <= 3 else 0x14
+            local_reason = 'nearest_enemy_distance_le_3' if 0 <= dist <= 3 else 'nearest_enemy_distance_default_20'
+        local_ctx['linked_root_officer_id_0805a6b8'] = int(root_id)
+    else:
+        local_reason = 'not_linked_root_head'
+    martial = _battle_ai_effective_martial_08006af4(current)
+    intelligence = _battle_ai_effective_intelligence_08006bac(current)
+    if flag_i == 1:
+        stat_sum = _battle_u16(martial + intelligence)
+        scaled = _battle_mul_div_floor_0807104c(stat_sum, 3, 2)
+        after_sub = _battle_capped_halfword_subtract_08071194(scaled, 0x78)
+        threshold = _battle_min_0806ac84(after_sub, 0x64)
+        formula = 'flag1_min100_max0_floor((martial+intelligence)*3/2_minus_120)'
+    elif head:
+        max_stat = _battle_max_0806acb8(martial, intelligence)
+        min_stat = _battle_min_0806ac84(martial, intelligence)
+        weighted = _battle_u16(((max_stat << 2) + min_stat) // 2)
+        pressure = _battle_u16(pressure_base + pressure_extra)
+        after_sub = _battle_capped_halfword_subtract_08071194(weighted, pressure)
+        threshold = _battle_min_0806ac84(after_sub, 0x64)
+        scaled = weighted
+        formula = 'flag0_head_min100_max0_floor((max*4+min)/2_minus_pressure)'
+    else:
+        scaled = 0
+        after_sub = 0
+        threshold = 0
+        formula = 'flag0_non_head_no_random_threshold'
+    roll = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+    random_success = bool(roll < int(threshold))
+    marked = bool(random_success or (not head and flag_i == 0))
+    pursuit_marker = bool(random_success)
+    if marked and not head and flag_i == 0:
+        pursuit_marker = False
+    return {
+        'score_addr': GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR,
+        'officer_id': int(getattr(current, 'id', 0xFFFF)) if current is not None else 0xFFFF,
+        'flag_arg': int(flag_i),
+        'linked_root_head_0805bd98': bool(head),
+        'linked_root_head_test_addr': GBA_BATTLE_LINKED_ROOT_HEAD_TEST_ADDR,
+        'effective_martial_08006af4': int(martial),
+        'effective_intelligence_08006bac': int(intelligence),
+        'mul_div_floor_addr': GBA_BATTLE_MUL_DIV_FLOOR_HELPER_ADDR,
+        'min_helper_addr': GBA_BATTLE_MIN_HELPER_ADDR,
+        'max_helper_addr': GBA_BATTLE_MAX_HELPER_ADDR,
+        'halfword_capped_subtract_addr': GBA_BATTLE_CAPPED_HALFWORD_SUBTRACT_HELPER_ADDR,
+        'formula': formula,
+        'scaled_or_weighted_score': int(scaled),
+        'pressure_base': int(pressure_base),
+        'pressure_extra': int(pressure_extra),
+        'pressure_total': int(pressure_base + pressure_extra),
+        'local_context_reason': local_reason,
+        'local_enemy_context_0804d658': dict(local_ctx),
+        'nearest_enemy_0802ced4_0802cb60': dict(nearest),
+        'threshold_after_min100': int(threshold),
+        'random_gate_addr': GBA_BATTLE_RANDOM_CHANCE_ADDR,
+        'rng_roll_0_99': int(roll),
+        'random_success': bool(random_success),
+        'candidate_marked': bool(marked),
+        'pursuit_marker': bool(pursuit_marker),
+    }
+
+
+def _battle_ai_retreat_pursuit_damage_080571c8(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+    target_city_id: int,
+    pressure: int,
+) -> dict[str, Any]:
+    troops_before = _troops(actor, actor_unit)
+    b14 = _battle_ai_runtime_b14_0805aee8(actor, actor_unit)
+    b15 = _battle_ai_runtime_b15_0805af48(actor, actor_unit)
+    guard_initial = _battle_u8(b15 + b14 + 0x32)
+    pressure_half = _battle_u8(int(pressure) >> 1)
+    guard_after_pressure = _battle_u8(guard_initial - min(guard_initial, pressure_half))
+    loss_percent = _battle_u8(0x64 - min(0x64, guard_after_pressure))
+    loss = _battle_mul_div_floor_0807104c(troops_before, loss_percent, 0x64)
+    troops_after = max(0, int(troops_before) - int(loss))
+    if troops_before > 0:
+        _set_troops(actor, actor_unit, troops_after)
+    return {
+        'damage_addr': GBA_BATTLE_RETREAT_PURSUIT_DAMAGE_APPLY_ADDR,
+        'troop_getter_addr': GBA_BATTLE_RUNTIME_B_TROOP_GETTER_ADDR,
+        'troop_setter_addr': GBA_BATTLE_RUNTIME_B_TROOP_SETTER_ADDR,
+        'morale_getter_addr': GBA_BATTLE_RUNTIME_B_MORALE_GETTER_ADDR,
+        'training_getter_addr': GBA_BATTLE_RUNTIME_B_TRAINING_GETTER_ADDR,
+        'capped_byte_subtract_addr': GBA_BATTLE_CAPPED_SUBTRACT_HELPER_ADDR,
+        'mul_div_floor_addr': GBA_BATTLE_MUL_DIV_FLOOR_HELPER_ADDR,
+        'officer_id': int(getattr(actor, 'id', 0xFFFF)) if actor is not None else 0xFFFF,
+        'target_city_id': int(target_city_id),
+        'troops_before': int(troops_before),
+        'runtime_b14_0805aee8': int(b14),
+        'runtime_b15_0805af48': int(b15),
+        'guard_initial_u8': int(guard_initial),
+        'pressure_arg': int(pressure),
+        'pressure_half_u8': int(pressure_half),
+        'guard_after_pressure_u8': int(guard_after_pressure),
+        'loss_percent': int(loss_percent),
+        'loss': int(loss),
+        'troops_after': int(troops_after),
+        'applied': bool(troops_before > 0),
+    }
+
+
+def _battle_ai_retreat_pursuit_supply_transfer_08057130(state: Any, battle: Any, actor: Any, actor_unit: Any | None, target_city_id: int) -> dict[str, Any]:
+    side = _side_for_unit(battle, actor, actor_unit)
+    supply_carry = _battle_ai_supply_carry_0805c0dc(actor, actor_unit)
+    special_gate = _battle_ai_special_terrain_global_gate_0803f000(battle)
+    head_active = _battle_ai_head_active_0805bea8(actor, actor_unit)
+    before = gba_battle_side_local_food_getter(state, side)
+    transferred = 0
+    target_city = _get_city(state, int(target_city_id))
+    if supply_carry and special_gate != 0 and head_active:
+        transferred = int(before.get('value', 0) or 0)
+        gba_battle_side_local_food_setter(state, side, 0)
+        if target_city is not None:
+            try:
+                target_city.food = max(0, int(getattr(target_city, 'food', 0) or 0)) + int(transferred)
+            except Exception:
+                pass
+        for obj in (actor_unit, actor):
+            if obj is None:
+                continue
+            try:
+                flags = int(getattr(obj, 'battle_runtime_flags1a'))
+            except Exception:
+                continue
+            if flags >= 0:
+                try:
+                    setattr(obj, 'battle_runtime_flags1a', flags & ~0x40)
+                except Exception:
+                    pass
+    after = gba_battle_side_local_food_getter(state, side)
+    return {
+        'supply_transfer_addr': GBA_BATTLE_RETREAT_PURSUIT_SUPPLY_TRANSFER_ADDR,
+        'side_getter_addr': GBA_BATTLE_OFFICER_SIDE_GETTER_ADDR,
+        'supply_carry_bit_addr': GBA_BATTLE_RUNTIME_B_SUPPLY_CARRY_BIT_ADDR,
+        'supply_carry_setter_addr': GBA_BATTLE_RUNTIME_B_SUPPLY_CARRY_SETTER_ADDR,
+        'head_active_bit_addr': GBA_BATTLE_RUNTIME_B_HEAD_ACTIVE_BIT_ADDR,
+        'special_terrain_global_gate_addr': GBA_BATTLE_SPECIAL_TERRAIN_GLOBAL_GATE_ADDR,
+        'officer_id': int(getattr(actor, 'id', 0xFFFF)) if actor is not None else 0xFFFF,
+        'target_city_id': int(target_city_id),
+        'side': int(side),
+        'conditions_met': bool(supply_carry and special_gate != 0 and head_active),
+        'supply_carry_0805c0dc': bool(supply_carry),
+        'special_terrain_0803f000': int(special_gate),
+        'head_active_0805bea8': bool(head_active),
+        'side_local_food_before_0803da04': dict(before),
+        'side_local_food_after_0803da04': dict(after),
+        'food_transferred': int(transferred),
+    }
+
+
+def _battle_ai_retreat_pursuit_scan_0805746c(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+    target_city_id: int,
+    flag: int,
+) -> dict[str, Any]:
+    if actor is None:
+        return {'ok': False, 'apply_addr': GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR, 'reason': 'missing_actor'}
+    flag_i = int(flag) & 0xFF
+    current = actor
+    current_unit = actor_unit
+    trace: list[dict[str, Any]] = []
+    marked_ids: list[int] = []
+    pursuit_marker = False
+    pressure_for_damage = 0
+    seen: set[int] = set()
+    work = dict(_battle_ai_current_work_result_state_0200f450_6(battle))
+    while current is not None:
+        oid = int(getattr(current, 'id', 0xFFFF))
+        if oid in seen:
+            trace.append({'officer_id': int(oid), 'reason': 'linked_next_cycle_stopped', 'linked_next_getter_addr': GBA_BATTLE_LINKED_NEXT_GETTER_ADDR})
+            break
+        seen.add(oid)
+        next_id = _battle_ai_linked_next_0805ab40(current, current_unit)
+        result_state = int(work.get('state_byte_6', work.get('value', 0xFF)) or 0xFF)
+        special_result = result_state in (5, 6)
+        if special_result:
+            rec = {
+                'officer_id': int(oid),
+                'candidate_marked': True,
+                'pursuit_marker': False,
+                'reason': 'battle_work_result_state_5_or_6',
+                'result_state_0200f450_6': int(result_state),
+            }
+        else:
+            rec = _battle_ai_retreat_pursuit_score_0805746c(state, battle, actor, actor_unit, current, current_unit, flag_i)
+        if bool(rec.get('candidate_marked', False)) and oid not in marked_ids:
+            marked_ids.append(oid)
+        if bool(rec.get('pursuit_marker', False)):
+            pursuit_marker = True
+            pressure_for_damage = int(rec.get('pressure_total', 0) or 0)
+        rec['linked_next_0805ab40'] = int(next_id)
+        rec['linked_next_getter_addr'] = GBA_BATTLE_LINKED_NEXT_GETTER_ADDR
+        trace.append(rec)
+        if next_id == 0xFFFF:
+            break
+        current = _get_officer(state, int(next_id))
+        current_unit = _find_unit(battle, int(next_id)) if current is not None else None
+        if current is None:
+            trace.append({'officer_id': int(next_id), 'reason': 'linked_next_officer_missing', 'linked_next_getter_addr': GBA_BATTLE_LINKED_NEXT_GETTER_ADDR})
+            break
+    supply = {}
+    damage = {}
+    message = {}
+    if pursuit_marker:
+        supply = _battle_ai_retreat_pursuit_supply_transfer_08057130(state, battle, actor, actor_unit, target_city_id)
+        damage = _battle_ai_retreat_pursuit_damage_080571c8(state, battle, actor, actor_unit, target_city_id, pressure_for_damage)
+        loss = int(damage.get('loss', 0) or 0)
+        if loss != 0:
+            gate = _battle_ai_current_officer_gate_0805c5dc(state, battle, actor)
+            message_index = 0 if bool(gate.get('value', False)) else 1
+            text_ptr = GBA_BATTLE_RETREAT_PURSUIT_RECEIVED_TEXT_PTR if message_index == 0 else GBA_BATTLE_RETREAT_PURSUIT_INFLICTED_TEXT_PTR
+            message = {
+                'string_table_addr': GBA_BATTLE_RETREAT_STRING_TABLE_ADDR,
+                'message_index': int(message_index),
+                'text_ptr': int(text_ptr),
+                'officer_name': _officer_name(actor, -1),
+                'loss': int(loss),
+                'current_officer_gate_0805c5dc': dict(gate),
+            }
+    return {
+        'ok': True,
+        'apply_addr': GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR,
+        'flag_arg': int(flag_i),
+        'target_city_id': int(target_city_id),
+        'scan_trace': tuple(trace),
+        'marked_officer_ids': tuple(marked_ids),
+        'pursuit_marker': bool(pursuit_marker),
+        'pressure_for_damage': int(pressure_for_damage),
+        'supply_transfer_08057130': dict(supply),
+        'damage_080571c8': dict(damage),
+        'post_message': dict(message),
+        'writeback_addr': GBA_BATTLE_RETREAT_PURSUIT_WRITEBACK_ADDR,
+    }
+
+
+def _battle_ai_move_single_officer_to_city_0805746c(state: Any, actor: Any, target_city_id: int) -> dict[str, Any]:
+    actor_id = int(getattr(actor, 'id', -1))
+    target_city = _get_city(state, int(target_city_id))
+    old_city = _get_city(state, int(getattr(actor, 'city_id', -1))) if actor is not None else None
+    if actor is None or actor_id < 0 or target_city is None:
+        return {
+            'ok': False,
+            'apply_addr': GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR,
+            'reason': 'actor_or_target_city_missing',
+            'officer_id': int(actor_id),
+            'target_city_id': int(target_city_id),
+        }
+    actor_force_id = _battle_ai_officer_owner_force_08006f48(actor)
+    target_owner_before = _battle_ai_city_owner_force_080a8960(target_city)
+    if old_city is not None:
+        _remove_from_list_once(getattr(old_city, 'stationed_officers', []), actor_id)
+    _append_unique(getattr(target_city, 'stationed_officers', []), actor_id)
+    actor.city_id = int(getattr(target_city, 'id', target_city_id))
+    actor.force_id = actor_force_id if actor_force_id != 0xFF else int(getattr(actor, 'force_id', -1))
+    actor.is_captured = False
+    neutral_claimed = False
+    if target_owner_before == 0xFF and actor_force_id != 0xFF:
+        target_city.force_id = int(actor_force_id)
+        force = _get_force(state, int(actor_force_id))
+        if force is not None:
+            _append_unique(getattr(force, 'cities', []), int(getattr(target_city, 'id', target_city_id)))
+        neutral_claimed = True
+    return {
+        'ok': True,
+        'apply_addr': GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR,
+        'officer_id': int(actor_id),
+        'old_city_id': int(getattr(old_city, 'id', -1)) if old_city is not None else -1,
+        'target_city_id': int(getattr(target_city, 'id', target_city_id)),
+        'actor_force_id': int(actor_force_id),
+        'target_owner_before_080a8960': int(target_owner_before),
+        'target_owner_after': int(getattr(target_city, 'force_id', -1)),
+        'neutral_city_claimed': bool(neutral_claimed),
+    }
+
+
+def _battle_ai_move_officer_to_city_0805746c(
+    state: Any,
+    actor: Any,
+    target_city_id: int,
+    *,
+    battle: Any | None = None,
+    flag: int = 1,
+) -> dict[str, Any]:
+    if battle is None:
+        battle = _battle(state)
+    actor_unit = _find_unit(battle, int(getattr(actor, 'id', -1))) if actor is not None and battle is not None else None
+    pursuit = _battle_ai_retreat_pursuit_scan_0805746c(state, battle, actor, actor_unit, target_city_id, flag)
+    move_main = _battle_ai_move_single_officer_to_city_0805746c(state, actor, target_city_id)
+    moved: list[dict[str, Any]] = [dict(move_main)]
+    for oid in tuple(pursuit.get('marked_officer_ids', ()) or ()):
+        if int(oid) == int(getattr(actor, 'id', -1)):
+            continue
+        member = _get_officer(state, int(oid))
+        if member is None:
+            moved.append({
+                'ok': False,
+                'apply_addr': GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR,
+                'reason': 'marked_member_missing',
+                'officer_id': int(oid),
+                'target_city_id': int(target_city_id),
+            })
+            continue
+        moved.append(_battle_ai_move_single_officer_to_city_0805746c(state, member, target_city_id))
+    return {
+        **move_main,
+        'retreat_apply_flag': int(flag) & 0xFF,
+        'pursuit_scan_0805746c': dict(pursuit),
+        'writeback_080572a0': {
+            'writeback_addr': GBA_BATTLE_RETREAT_PURSUIT_WRITEBACK_ADDR,
+            'moved_officers': tuple(moved),
+        },
+        'native_pursuit_post_message_pending': False,
+    }
+
+
+def _battle_ai_mark_retreat_city_runtime(actor: Any, actor_unit: Any, selected_city_id: int, apply_addr: int) -> None:
+    for obj in (actor, actor_unit):
+        if obj is None:
+            continue
+        for attr, value in (
+            ('battle_runtime_retreat_city_id', int(selected_city_id)),
+            ('battle_runtime_retreat_city_apply_addr', int(apply_addr)),
+        ):
+            try:
+                setattr(obj, attr, value)
+            except Exception:
+                pass
+
+
+def _battle_ai_battle_class_0805bc24(officer: Any, unit: Any | None = None) -> int:
+    for obj in (unit, officer):
+        if obj is None:
+            continue
+        for attr in ('entry_battle_class', 'battle_entry_battle_class'):
+            try:
+                value = int(getattr(obj, attr))
+            except Exception:
+                continue
+            if 0 <= value <= 5:
+                return value
+    flags = int(getattr(officer, 'battle_runtime_flags1a', -1)) if officer is not None else -1
+    if flags >= 0:
+        value = ((flags >> 8) & 0x07) - 1
+        if 0 <= value <= 5:
+            return value
+    return -1
+
+
+def _battle_ai_side_from_mode_0803ff80(mode: int) -> int:
+    mode_i = int(mode)
+    if mode_i < 0:
+        return -1
+    return 0 if mode_i <= 2 else 1
+
+
+def _battle_ai_linked_root_head_0805bd98(officer: Any, unit: Any | None = None) -> bool:
+    oid = int(getattr(officer, 'id', -1))
+    if oid < 0:
+        return False
+    for obj in (unit, officer):
+        if obj is None:
+            continue
+        try:
+            root = int(getattr(obj, 'linked_root_officer_id'))
+        except Exception:
+            continue
+        if root == oid:
+            return True
+    return False
+
+
+def _battle_ai_live_unit_by_officer_id(battle: Any, officer_id: int):
+    oid = int(officer_id)
+    for unit in list(getattr(battle, 'units', []) or []):
+        if int(getattr(unit, 'officer_id', getattr(unit, 'id', -1))) == oid:
+            return unit
+    return None
+
+
+def _battle_ai_mode_next_0805a890(officer: Any, unit: Any | None = None) -> int:
+    for obj in (unit, officer):
+        if obj is None:
+            continue
+        for attr in ('mode_next_officer_id', 'battle_runtime_mode_next_officer_id'):
+            try:
+                value = int(getattr(obj, attr))
+            except Exception:
+                continue
+            return value if value >= 0 else 0xFFFF
+    return 0xFFFF
+
+
+def _battle_ai_mode_ring_candidates(state: Any, battle: Any, mode: int) -> tuple[tuple[Any, Any], ...]:
+    mode_i = int(mode)
+    rows: list[tuple[Any, Any]] = []
+    for unit in list(getattr(battle, 'units', []) or []):
+        oid = int(getattr(unit, 'officer_id', getattr(unit, 'id', -1)))
+        off = _get_officer(state, oid)
+        if off is None or not bool(getattr(off, 'is_alive', True)):
+            continue
+        if _unit_marked_run_away(off, unit) or _troops(off, unit) <= 0:
+            continue
+        if _battle_ai_battle_class_0805bc24(off, unit) != mode_i:
+            continue
+        rows.append((off, unit))
+    return tuple(rows)
+
+
+def _battle_ai_mode_ring_head_0803fe9c(state: Any, battle: Any, mode: int) -> tuple[Any, Any] | tuple[None, None]:
+    rows = _battle_ai_mode_ring_candidates(state, battle, mode)
+    if not rows:
+        return (None, None)
+    row_ids = {int(getattr(off, 'id', -1)) for off, _unit in rows}
+    referenced: set[int] = set()
+    for off, unit in rows:
+        nxt = _battle_ai_mode_next_0805a890(off, unit)
+        if int(nxt) in row_ids:
+            referenced.add(int(nxt))
+    for off, unit in rows:
+        if int(getattr(off, 'id', -1)) not in referenced:
+            return (off, unit)
+    return rows[0]
+
+
+def _battle_ai_mode_ring_rows_0803fe9c(state: Any, battle: Any, mode: int, *, include_non_heads: bool = True) -> tuple[tuple[Any, Any], ...]:
+    head, head_unit = _battle_ai_mode_ring_head_0803fe9c(state, battle, mode)
+    if head is None:
+        return ()
+    out: list[tuple[Any, Any]] = []
+    seen: set[int] = set()
+    current = head
+    current_unit = head_unit
+    while current is not None:
+        oid = int(getattr(current, 'id', -1))
+        if oid < 0 or oid in seen:
+            break
+        seen.add(oid)
+        if include_non_heads or _battle_ai_linked_root_head_0805bd98(current, current_unit):
+            out.append((current, current_unit))
+        nxt = _battle_ai_mode_next_0805a890(current, current_unit)
+        if int(nxt) == 0xFFFF:
+            break
+        current = _get_officer(state, int(nxt))
+        current_unit = _battle_ai_live_unit_by_officer_id(battle, int(nxt))
+        if current is None or current_unit is None:
+            break
+        if _battle_ai_battle_class_0805bc24(current, current_unit) != int(mode):
+            break
+        if _unit_marked_run_away(current, current_unit) or _troops(current, current_unit) <= 0:
+            break
+    return tuple(out)
+
+
+def _battle_ai_mode_ring_trace_08040834(state: Any, battle: Any, mode: int, *, include_non_heads: bool = False) -> dict[str, Any]:
+    rows = _battle_ai_mode_ring_rows_0803fe9c(state, battle, mode, include_non_heads=include_non_heads)
+    head, _head_unit = _battle_ai_mode_ring_head_0803fe9c(state, battle, mode)
+    return {
+        'collector_addr': GBA_BATTLE_MODE_RING_COLLECTOR_ADDR,
+        'mode_head_getter_addr': GBA_BATTLE_MODE_RING_HEAD_GETTER_ADDR,
+        'mode_next_getter_addr': GBA_BATTLE_MODE_RING_NEXT_GETTER_ADDR,
+        'linked_root_head_test_addr': GBA_BATTLE_LINKED_ROOT_HEAD_TEST_ADDR,
+        'mode': int(mode),
+        'include_non_heads': bool(include_non_heads),
+        'head_officer_id_0803fe9c': int(getattr(head, 'id', 0xFFFF)) if head is not None else 0xFFFF,
+        'officer_ids': tuple(int(getattr(off, 'id', -1)) for off, _unit in rows),
+        'count': len(rows),
+        'mode_ring_source': 'runtime_b_mode_next_0805a890',
+        'native_mode_ring_byte_materialized': True,
+    }
+
+
+def _battle_ai_mode_count_08040834_for_side(state: Any, battle: Any, side: int, *, include_non_heads: bool = False) -> tuple[int, tuple[dict[str, Any], ...]]:
+    side_i = int(side) & 1
+    traces: list[dict[str, Any]] = []
+    total = 0
+    for mode in range(6):
+        if _battle_ai_side_from_mode_0803ff80(mode) != side_i:
+            continue
+        rec = _battle_ai_mode_ring_trace_08040834(state, battle, mode, include_non_heads=include_non_heads)
+        traces.append(rec)
+        total += int(rec.get('count', 0))
+    return total, tuple(traces)
+
+
+def _battle_ai_same_side_non_primary_retreat_followup_08057f54(state: Any, battle: Any, side: int) -> dict[str, Any]:
+    side_i = int(side)
+    city_list = _battle_ai_retreat_city_candidates_080ac36c_0x80(state, battle)
+    mode_trace: list[dict[str, Any]] = []
+    moved: list[dict[str, Any]] = []
+    for mode in range(6):
+        mode_side = _battle_ai_side_from_mode_0803ff80(mode)
+        mode_rec: dict[str, Any] = {
+            'mode': int(mode),
+            'mode_side_0803ff80': int(mode_side),
+            'mode_head_getter_addr': GBA_BATTLE_MODE_RING_HEAD_GETTER_ADDR,
+            'mode_next_getter_addr': GBA_BATTLE_MODE_RING_NEXT_GETTER_ADDR,
+            'accepted': False,
+            'skipped_reason': '',
+            'officer_ids': (),
+        }
+        if mode_side != side_i:
+            mode_rec['skipped_reason'] = 'different_side'
+            mode_trace.append(mode_rec)
+            continue
+        if mode in (0, 3):
+            mode_rec['skipped_reason'] = 'primary_mode_0_or_3'
+            mode_trace.append(mode_rec)
+            continue
+        rows = _battle_ai_mode_ring_rows_0803fe9c(state, battle, mode)
+        mode_rec['accepted'] = True
+        mode_rec['officer_ids'] = tuple(int(getattr(off, 'id', -1)) for off, _unit in rows)
+        officer_trace: list[dict[str, Any]] = []
+        for off, unit in rows:
+            root_head = _battle_ai_linked_root_head_0805bd98(off, unit)
+            rec: dict[str, Any] = {
+                'officer_id': int(getattr(off, 'id', -1)),
+                'linked_root_head_0805bd98': bool(root_head),
+                'linked_root_head_test_addr': GBA_BATTLE_LINKED_ROOT_HEAD_TEST_ADDR,
+            }
+            if root_head:
+                selector = _battle_ai_retreat_city_candidates_08057aa8_from_list(state, battle, off, city_list)
+                selected_city_id = int(selector.get('selected_city_id', 0xFF)) & 0xFF
+                apply: dict[str, Any] = {}
+                if selected_city_id != 0xFF:
+                    apply = _battle_ai_move_officer_to_city_0805746c(state, off, selected_city_id)
+                    if bool(apply.get('ok', False)):
+                        _battle_ai_mark_retreat_city_runtime(off, unit, selected_city_id, GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR)
+                        moved.append({
+                            'mode': int(mode),
+                            'officer_id': int(getattr(off, 'id', -1)),
+                            'selected_city_id': int(selected_city_id),
+                            'city_apply_0805746c': dict(apply),
+                        })
+                rec['selector_08057aa8'] = dict(selector)
+                rec['city_apply_0805746c'] = dict(apply)
+            officer_trace.append(rec)
+        mode_rec['officer_trace'] = tuple(officer_trace)
+        mode_trace.append(mode_rec)
+    return {
+        'ok': True,
+        'applied': bool(moved),
+        'followup_addr': GBA_BATTLE_SAME_SIDE_NON_PRIMARY_RETREAT_FOLLOWUP_ADDR,
+        'side': int(side_i),
+        'city_list_080ac36c_0x80': dict(city_list),
+        'mode_side_getter_addr': GBA_BATTLE_MODE_SIDE_GETTER_ADDR,
+        'battle_class_getter_addr': GBA_BATTLE_OFFICER_BATTLE_CLASS_GETTER_ADDR,
+        'mode_ring_source': 'runtime_b_mode_next_0805a890',
+        'native_mode_ring_byte_materialized': True,
+        'mode_trace': tuple(mode_trace),
+        'moved': tuple(moved),
+    }
+
+
+def _battle_ai_transfer_prisoners_080411fc(state: Any, battle: Any, prisoner_ids: Sequence[int], target_city_id: int) -> dict[str, Any]:
+    city = _current_battle_city(state, battle)
+    target = _get_city(state, int(target_city_id))
+    moved: list[int] = []
+    if city is None or target is None or int(target_city_id) < 0 or int(target_city_id) == 0xFF:
+        return {
+            'ok': False,
+            'transfer_addr': GBA_BATTLE_RETREAT_PRISONER_CITY_TRANSFER_ADDR,
+            'reason': 'current_or_target_city_missing',
+            'target_city_id': int(target_city_id),
+            'prisoner_ids': tuple(int(v) for v in list(prisoner_ids or [])),
+        }
+    for raw in list(prisoner_ids or []):
+        prisoner = _get_officer(state, int(raw))
+        if prisoner is None:
+            continue
+        oid = int(getattr(prisoner, 'id', -1))
+        _remove_from_list_once(getattr(city, 'stationed_officers', []), oid)
+        _append_unique(getattr(target, 'stationed_officers', []), oid)
+        prisoner.city_id = int(getattr(target, 'id', target_city_id))
+        prisoner.is_captured = True
+        moved.append(oid)
+    return {
+        'ok': True,
+        'transfer_addr': GBA_BATTLE_RETREAT_PRISONER_CITY_TRANSFER_ADDR,
+        'from_city_id': int(getattr(city, 'id', -1)),
+        'target_city_id': int(getattr(target, 'id', target_city_id)),
+        'moved_prisoner_ids': tuple(moved),
+    }
+
+
+def _battle_ai_transfer_city_resources_08058bac(state: Any, battle: Any, selected_city_id: int) -> dict[str, Any]:
+    city = _current_battle_city(state, battle)
+    target = _get_city(state, int(selected_city_id))
+    if city is None or target is None:
+        return {
+            'ok': False,
+            'reason': 'current_or_selected_city_missing',
+            'selected_city_id': int(selected_city_id),
+            'shared_retreat_result_apply_addr': GBA_BATTLE_SHARED_RETREAT_RESULT_APPLY_ADDR,
+        }
+    gold = max(0, int(getattr(city, 'gold', 0) or 0))
+    food = max(0, int(getattr(city, 'food', 0) or 0))
+    city.gold = max(0, int(getattr(city, 'gold', 0) or 0) - gold)
+    city.food = max(0, int(getattr(city, 'food', 0) or 0) - food)
+    target.gold = max(0, int(getattr(target, 'gold', 0) or 0) + gold)
+    target.food = max(0, int(getattr(target, 'food', 0) or 0) + food)
+    return {
+        'ok': True,
+        'shared_retreat_result_apply_addr': GBA_BATTLE_SHARED_RETREAT_RESULT_APPLY_ADDR,
+        'from_city_id': int(getattr(city, 'id', -1)),
+        'selected_city_id': int(getattr(target, 'id', selected_city_id)),
+        'gold_getter_addr': GBA_BATTLE_CITY_GOLD_GETTER_ADDR,
+        'gold_subtract_addr': GBA_BATTLE_CITY_GOLD_SUBTRACT_ADDR,
+        'gold_add_addr': GBA_BATTLE_CITY_GOLD_ADD_ADDR,
+        'food_getter_addr': GBA_BATTLE_CITY_FOOD_GETTER_ADDR,
+        'food_subtract_addr': GBA_BATTLE_CITY_FOOD_SUBTRACT_ADDR,
+        'food_add_addr': GBA_BATTLE_CITY_FOOD_ADD_ADDR,
+        'gold_moved': int(gold),
+        'food_moved': int(food),
+        'from_gold_after': int(getattr(city, 'gold', 0)),
+        'from_food_after': int(getattr(city, 'food', 0)),
+        'target_gold_after': int(getattr(target, 'gold', 0)),
+        'target_food_after': int(getattr(target, 'food', 0)),
+    }
+
+
+def _battle_ai_city_candidate_exists_080ac458_selector5(state: Any, battle: Any) -> dict[str, Any]:
+    city_list = _battle_ai_retreat_city_candidates_080ac36c_selector5(state, battle)
+    count = len(tuple(city_list.get('candidate_city_ids', ()) or ()))
+    return {
+        'exists_addr': GBA_BATTLE_CITY_CANDIDATE_EXISTS_ADDR,
+        'selector': 5,
+        'value': 1 if count != 0 else 0,
+        'count': int(count),
+        'city_list_080ac36c': dict(city_list),
+    }
+
+
+def _battle_ai_all_army_retreat_target_selector_080585c0(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    *,
+    target_city_id: int | None = None,
+) -> dict[str, Any]:
+    city_list = _battle_ai_retreat_city_candidates_080ac36c_selector5(state, battle)
+    candidates = tuple(int(v) for v in tuple(city_list.get('candidate_city_ids', ()) or ()))
+    selected = 0xFF
+    reason = 'no_candidates'
+    if candidates:
+        if target_city_id is not None and int(target_city_id) in candidates:
+            selected = int(target_city_id) & 0xFF
+            reason = 'explicit_target_city'
+        elif target_city_id is not None:
+            reason = 'explicit_target_not_in_selector5_candidates'
+        else:
+            selected = int(candidates[0]) & 0xFF
+            reason = 'deterministic_ui_default_first_candidate'
+    return {
+        'selector_addr': GBA_BATTLE_ALL_ARMY_RETREAT_TARGET_SELECTOR_ADDR,
+        'city_list_clear_addr': GBA_BATTLE_RETREAT_CITY_LIST_CLEAR_ADDR,
+        'city_list_builder_addr': GBA_BATTLE_RETREAT_CITY_LIST_BUILDER_ADDR,
+        'actor_id': int(getattr(actor, 'id', 0xFFFF)) if actor is not None else 0xFFFF,
+        'city_list_080ac36c_selector5': dict(city_list),
+        'candidate_city_ids': candidates,
+        'target_city_id_arg': int(target_city_id) if target_city_id is not None else -1,
+        'selected_city_id': int(selected),
+        'ok': selected != 0xFF,
+        'reason': reason,
+    }
+
+
+def _battle_mark_side_all_army_retreat_08058d70(state: Any, battle: Any, side: int, target_city_id: int) -> tuple[dict[str, Any], ...]:
+    rows = _alive_unit_rows(state, battle, int(side))
+    out: list[dict[str, Any]] = []
+    for actor, unit, _row_side in rows:
+        oid = int(getattr(actor, 'id', -1))
+        for obj in (actor, unit):
+            if obj is None:
+                continue
+            for attr, value in (
+                ('battle_runtime_run_away_retreat', True),
+                ('battle_runtime_retreated', True),
+                ('battle_runtime_run_away_addr', GBA_BATTLE_ALL_ARMY_RETREAT_FOLLOWUP_ADDR),
+                ('battle_runtime_retreat_city_id', int(target_city_id)),
+                ('battle_runtime_retreat_city_apply_addr', GBA_BATTLE_ALL_ARMY_RETREAT_TARGET_SELECTOR_ADDR),
+            ):
+                try:
+                    setattr(obj, attr, value)
+                except Exception:
+                    pass
+        if unit is not None:
+            for attr in ('runtime_readiness_byte', 'movement'):
+                try:
+                    setattr(unit, attr, 0)
+                except Exception:
+                    pass
+        try:
+            actor.battle_runtime_b16 = 0
+        except Exception:
+            pass
+        out.append({
+            'officer_id': int(oid),
+            'target_city_id': int(target_city_id),
+            'run_away_addr': GBA_BATTLE_ALL_ARMY_RETREAT_FOLLOWUP_ADDR,
+        })
+    return tuple(out)
+
+
+def gba_battle_all_army_retreat_followup_08058d70(
+    state: GameState | None,
+    battle: BattleState | None = None,
+    *,
+    retreat_side: int,
+    target_city_id: int | None = None,
+) -> dict[str, Any]:
+    """Model `0x08058D70` full-army retreat branch for the current battle city."""
+    if state is None:
+        return {'ok': False, 'applied': False, 'followup_addr': GBA_BATTLE_ALL_ARMY_RETREAT_FOLLOWUP_ADDR, 'reason': 'missing_state'}
+    if battle is None:
+        battle = getattr(state, 'battle', None)
+    if battle is None:
+        return {'ok': False, 'applied': False, 'followup_addr': GBA_BATTLE_ALL_ARMY_RETREAT_FOLLOWUP_ADDR, 'reason': 'missing_battle'}
+    side_i = int(retreat_side) & 1
+    primary_id = _battle_ai_primary_active_officer_08040110(state, battle, side_i)
+    actor = _get_officer(state, int(primary_id)) if int(primary_id) != 0xFFFF else None
+    actor_unit = _find_unit(battle, int(primary_id)) if actor is not None else None
+    exists = _battle_ai_city_candidate_exists_080ac458_selector5(state, battle)
+    if int(exists.get('value', 0)) == 0:
+        return {
+            'ok': True,
+            'applied': False,
+            'followup_addr': GBA_BATTLE_ALL_ARMY_RETREAT_FOLLOWUP_ADDR,
+            'reason': 'no_selector5_retreat_city',
+            'city_candidate_exists_080ac458': dict(exists),
+            'message_table_addr': 0x081E4A6C,
+        }
+    target = _battle_ai_all_army_retreat_target_selector_080585c0(
+        state,
+        battle,
+        actor,
+        target_city_id=target_city_id,
+    )
+    selected_city_id = int(target.get('selected_city_id', 0xFF)) & 0xFF
+    if selected_city_id == 0xFF:
+        return {
+            'ok': True,
+            'applied': False,
+            'followup_addr': GBA_BATTLE_ALL_ARMY_RETREAT_FOLLOWUP_ADDR,
+            'reason': 'all_army_target_selector_returned_0xff',
+            'city_candidate_exists_080ac458': dict(exists),
+            'target_selector_080585c0': dict(target),
+        }
+    marked = _battle_mark_side_all_army_retreat_08058d70(state, battle, side_i, selected_city_id)
+    shared = _battle_ai_shared_retreat_result_apply_08058bac(state, battle, actor, actor_unit)
+    return {
+        'ok': True,
+        'applied': True,
+        'followup_addr': GBA_BATTLE_ALL_ARMY_RETREAT_FOLLOWUP_ADDR,
+        'retreat_mode_menu_addr': GBA_BATTLE_RETREAT_MODE_MENU_ADDR,
+        'selected_menu_item': 'all_army_retreat',
+        'selected_menu_index': 0,
+        'waiting_officer_subset_addr': GBA_BATTLE_WAITING_OFFICER_SUBSET_RETREAT_ADDR,
+        'retreat_side': int(side_i),
+        'primary_officer_id_08040110': int(primary_id),
+        'city_candidate_exists_080ac458': dict(exists),
+        'target_selector_080585c0': dict(target),
+        'marked_retreat_units': tuple(marked),
+        'shared_retreat_result_apply_08058bac': dict(shared),
+        'selected_city_id': int(selected_city_id),
+    }
+
+
+def _battle_ai_shared_retreat_result_apply_08058bac(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+) -> dict[str, Any]:
+    current_city = _current_battle_city(state, battle)
+    current_officer_id = int(getattr(actor, 'id', 0xFFFF)) if actor is not None else 0xFFFF
+    selected_city_id = 0xFF
+
+    wait_list = _battle_ai_officer_list_0800a9e4(state, battle, 0x10)
+    wait_target: dict[str, Any] = {}
+    wait_moves: list[dict[str, Any]] = []
+    if int(wait_list.get('count', 0)) != 0:
+        wait_target = _battle_ai_retreat_target_selector_080583d0(state, battle, actor, mode=1)
+        selected_city_id = int(wait_target.get('selected_city_id', 0xFF)) & 0xFF
+        if selected_city_id != 0xFF:
+            for oid in tuple(wait_list.get('officer_ids', ()) or ()):
+                off = _get_officer(state, int(oid))
+                wait_moves.append(_battle_ai_move_officer_to_city_0805746c(state, off, selected_city_id))
+
+    prisoner_list = _battle_ai_officer_list_0800a9e4(state, battle, 0x80)
+    prisoner_target: dict[str, Any] = {}
+    prisoner_transfer: dict[str, Any] = {}
+    if int(prisoner_list.get('count', 0)) != 0:
+        prisoner_target = _battle_ai_prisoner_target_selector_08058760(state, battle, actor)
+        prisoner_city_id = int(prisoner_target.get('selected_city_id', 0xFF)) & 0xFF
+        if prisoner_city_id != 0xFF:
+            prisoner_transfer = _battle_ai_transfer_prisoners_080411fc(
+                state,
+                battle,
+                tuple(prisoner_list.get('officer_ids', ()) or ()),
+                prisoner_city_id,
+            )
+
+    resource_transfer: dict[str, Any] = {}
+    current_officer_apply: dict[str, Any] = {}
+    current_officer_selector: dict[str, Any] = {}
+    same_side_followup: dict[str, Any] = {}
+    if current_officer_id == 0xFFFF:
+        if selected_city_id == 0xFF:
+            selected_city_id = int(getattr(current_city, 'id', 0xFF)) if current_city is not None else 0xFF
+        resource_transfer = _battle_ai_transfer_city_resources_08058bac(state, battle, selected_city_id)
+    else:
+        city_list = _battle_ai_retreat_city_candidates_080ac36c_selector5(state, battle)
+        current_officer_selector = _battle_ai_retreat_city_candidates_08057aa8_from_list(state, battle, actor, city_list)
+        selected_current_city_id = int(current_officer_selector.get('selected_city_id', 0xFF)) & 0xFF
+        if selected_current_city_id != 0xFF:
+            current_officer_apply = _battle_ai_move_officer_to_city_0805746c(state, actor, selected_current_city_id)
+            if bool(current_officer_apply.get('ok', False)):
+                selected_city_id = selected_current_city_id
+                _battle_ai_mark_retreat_city_runtime(
+                    actor,
+                    actor_unit,
+                    selected_current_city_id,
+                    GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR,
+                )
+                actor_side = _side_for_unit(battle, actor, actor_unit)
+                same_side_followup = _battle_ai_same_side_non_primary_retreat_followup_08057f54(state, battle, actor_side)
+
+    return {
+        'ok': True,
+        'applied': True,
+        'shared_retreat_result_apply_addr': GBA_BATTLE_SHARED_RETREAT_RESULT_APPLY_ADDR,
+        'current_officer_id': int(current_officer_id),
+        'current_city_id': int(getattr(current_city, 'id', -1)) if current_city is not None else -1,
+        'wait_list_0800a9e4': dict(wait_list),
+        'wait_target_080583d0': dict(wait_target),
+        'wait_moves_080588ec': tuple(wait_moves),
+        'prisoner_list_0800a9e4': dict(prisoner_list),
+        'prisoner_target_08058760': dict(prisoner_target),
+        'prisoner_transfer_080411fc': dict(prisoner_transfer),
+        'resource_transfer': dict(resource_transfer),
+        'current_officer_selector_08057aa8': dict(current_officer_selector),
+        'current_officer_apply_0805746c': dict(current_officer_apply),
+        'same_side_non_primary_retreat_followup_08057f54': dict(same_side_followup),
+        'selected_city_id': int(selected_city_id) & 0xFF,
+    }
+
+
+def _battle_ai_apply_run_away_retreat_city_tail(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    decision: Mapping[str, Any],
+) -> dict[str, Any]:
+    branch = str(dict(decision or {}).get('branch', ''))
+    if branch not in ('shared_unit_retreat_0805815c', 'shared_primary_retreat_dispatch_08058e88'):
+        return {
+            'ok': False,
+            'applied': False,
+            'reason': 'branch_has_no_retreat_city_apply',
+            'branch': branch,
+        }
+    if branch == 'shared_primary_retreat_dispatch_08058e88':
+        mode = int(dict(decision or {}).get('retreat_dispatch_mode_arg', -1))
+        if mode != 3:
+            apply_08058bac = _battle_ai_shared_retreat_result_apply_08058bac(state, battle, actor, actor_unit)
+            return {
+                'ok': bool(apply_08058bac.get('ok', False)),
+                'applied': bool(apply_08058bac.get('applied', False)),
+                'reason': 'primary_dispatch_mode_routes_to_08058bac',
+                'branch': branch,
+                'retreat_dispatch_mode_arg': int(mode),
+                'shared_retreat_result_apply_08058bac': dict(apply_08058bac),
+            }
+    selector = _battle_ai_retreat_city_candidates_08057aa8(state, battle, actor)
+    selected_city_id = int(selector.get('selected_city_id', 0xFF)) & 0xFF
+    if selected_city_id == 0xFF:
+        return {
+            'ok': True,
+            'applied': False,
+            'reason': 'retreat_city_selector_returned_0xff',
+            'selector_08057aa8': dict(selector),
+        }
+    apply = _battle_ai_move_officer_to_city_0805746c(state, actor, selected_city_id)
+    _battle_ai_mark_retreat_city_runtime(actor, actor_unit, selected_city_id, GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR)
+    return {
+        'ok': bool(apply.get('ok', False)),
+        'applied': bool(apply.get('ok', False)),
+        'selector_08057aa8': dict(selector),
+        'city_apply_0805746c': dict(apply),
+    }
+
+
+def _battle_ai_run_away_decision_0802646c(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int) -> dict[str, Any]:
+    actor_id = int(getattr(actor, 'id', -1))
+    mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
+    special_gate = _battle_ai_special_terrain_global_gate_0803f000(battle)
+    scratch = dict(getattr(battle, 'last_ai_strategy_scratch', {}) or {})
+    if int(scratch.get('actor_officer_id', -2)) == actor_id and int(scratch.get('actor_side', -1)) == (int(side) & 1):
+        primary = int(scratch.get('efbc_current_primary_08040110', 0xFFFF)) & 0xFFFF
+        primary_source = 'last_ai_strategy_scratch'
+    else:
+        primary = _battle_ai_primary_active_officer_08040110(state, battle, int(side))
+        primary_source = '0x08040110_runtime_b_mode_ring'
+    base = {
+        'wrapper_addr': GBA_BATTLE_AUTO_RUN_AWAY_ADDR,
+        'mode_0200f450_2': dict(mode_info),
+        'special_terrain_global_gate_0803f000': int(special_gate),
+        'current_selected_officer_id': int(actor_id),
+        'primary_active_0200efbc': int(primary),
+        'primary_source': primary_source,
+    }
+    if not bool(mode_info.get('ok', False)):
+        return {**base, 'selected': False, 'reason': 'current_mode_byte_unmaterialized'}
+    mode = int(mode_info.get('mode', -1)) & 0xFF
+    if special_gate == 0 and mode == 0:
+        return {
+            **base,
+            'selected': True,
+            'branch': 'immediate_naval_retreat_08057008',
+            'tail_addrs': (GBA_BATTLE_RUN_AWAY_IMMEDIATE_NAVAL_TAIL_ADDR,),
+            'retreat_city_selection_required': True,
+        }
+    retreat_dest = _battle_ai_retreat_destination_predicate_0805caa8(state, battle, actor)
+    if bool(retreat_dest.get('value', False)):
+        if actor_id == int(primary):
+            return {
+                **base,
+                'selected': True,
+                'branch': 'shared_primary_retreat_dispatch_08058e88',
+                'tail_addrs': (GBA_BATTLE_RUN_AWAY_SHARED_DISPATCH_TAIL_ADDR,),
+                'retreat_destination_predicate_0805caa8': dict(retreat_dest),
+                'retreat_dispatch_mode_arg': int(mode),
+                'retreat_city_selection_required': True,
+            }
+        return {
+            **base,
+            'selected': True,
+            'branch': 'shared_unit_retreat_0805815c',
+            'tail_addrs': (GBA_BATTLE_RUN_AWAY_UNIT_RETREAT_TAIL_ADDR,),
+            'retreat_destination_predicate_0805caa8': dict(retreat_dest),
+            'retreat_city_selection_required': True,
+        }
+    if actor_id == int(primary):
+        return {
+            **base,
+            'selected': False,
+            'reason': 'current_selected_is_primary_0200efbc',
+            'retreat_destination_predicate_0805caa8': dict(retreat_dest),
+        }
+    if mode != 0:
+        return {
+            **base,
+            'selected': False,
+            'reason': 'mode_not_0',
+            'retreat_destination_predicate_0805caa8': dict(retreat_dest),
+        }
+    if special_gate == 0:
+        return {
+            **base,
+            'selected': False,
+            'reason': 'naval_gate_without_immediate_branch',
+            'retreat_destination_predicate_0805caa8': dict(retreat_dest),
+        }
+    martial = _battle_ai_effective_martial_08006af4(actor)
+    threshold = max(0, int(martial) - 0x5A)
+    roll = int(rng.rand(threshold)) if hasattr(rng, 'rand') else 0
+    if roll == 0:
+        return {
+            **base,
+            'selected': False,
+            'reason': 'rand_threshold_roll_zero',
+            'retreat_destination_predicate_0805caa8': dict(retreat_dest),
+            'effective_martial_08006af4': int(martial),
+            'threshold_after_08071238_delta_0x5a': int(threshold),
+            'capped_subtract_helper_addr': GBA_BATTLE_CAPPED_SUBTRACT_HELPER_ADDR,
+            'rng_roll': int(roll),
+        }
+    return {
+        **base,
+        'selected': True,
+        'branch': 'final_self_retreat_0805c194_0805eca4',
+        'tail_addrs': (GBA_BATTLE_RUN_AWAY_READINESS_CLEAR_TAIL_ADDR, GBA_BATTLE_RUN_AWAY_STATUS_CLEAR_TAIL_ADDR),
+        'retreat_destination_predicate_0805caa8': dict(retreat_dest),
+        'effective_martial_08006af4': int(martial),
+        'threshold_after_08071238_delta_0x5a': int(threshold),
+        'capped_subtract_helper_addr': GBA_BATTLE_CAPPED_SUBTRACT_HELPER_ADDR,
+        'rng_roll': int(roll),
+        'retreat_city_selection_required': False,
+    }
+
+
+def _try_battle_ai_run_away_0802646c(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    pressure: Mapping[str, Any] | None = None,
+    branch: str = '',
+    ladder_addr: int = GBA_BATTLE_AUTO_SELF_PRESERVATION_PRECHECK_ADDR,
+    ladder_name: str = 'AUTO_SELF_PRESERVATION_PRECHECK',
+    run_away_decision: Mapping[str, Any] | None = None,
+) -> bool:
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0 or _troops(actor, actor_unit) <= 0:
+        return False
+    ax, ay = _unit_xy(actor, actor_unit)
+    troops_before = _troops(actor, actor_unit)
+    for obj in (actor, actor_unit):
+        if obj is None:
+            continue
+        for attr, value in (
+            ('battle_runtime_run_away_retreat', True),
+            ('battle_runtime_retreated', True),
+            ('battle_runtime_run_away_addr', GBA_BATTLE_AUTO_RUN_AWAY_ADDR),
+            ('battle_runtime_run_away_round', int(round_no)),
+        ):
+            try:
+                setattr(obj, attr, value)
+            except Exception:
+                pass
+    if actor_unit is not None:
+        for attr in ('runtime_readiness_byte', 'movement'):
+            try:
+                setattr(actor_unit, attr, 0)
+            except Exception:
+                pass
+    try:
+        actor.battle_runtime_b16 = 0
+    except Exception:
+        pass
+    decision = dict(run_away_decision or {})
+    tail_addrs = tuple(int(v) for v in tuple(decision.get('tail_addrs', ()) or ()))
+    if not tail_addrs:
+        tail_addrs = (
+            GBA_BATTLE_RUN_AWAY_IMMEDIATE_NAVAL_TAIL_ADDR,
+            GBA_BATTLE_RUN_AWAY_SHARED_DISPATCH_TAIL_ADDR,
+            GBA_BATTLE_RUN_AWAY_UNIT_RETREAT_TAIL_ADDR,
+            GBA_BATTLE_RUN_AWAY_READINESS_CLEAR_TAIL_ADDR,
+            GBA_BATTLE_RUN_AWAY_STATUS_CLEAR_TAIL_ADDR,
+        )
+    retreat_city_apply = _battle_ai_apply_run_away_retreat_city_tail(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        decision,
+    ) if decision else {'ok': False, 'applied': False, 'reason': 'no_run_away_decision'}
+    detail = {
+        'gba_strategy_ladder_addr': int(ladder_addr),
+        'gba_strategy_ladder_name': str(ladder_name),
+        'gba_strategy_function_addr': GBA_BATTLE_AUTO_RUN_AWAY_ADDR,
+        'battle_ai_action': 'run_away',
+        'self_preservation_branch': str(branch or decision.get('branch', 'run_away')),
+        'run_away_branch': str(decision.get('branch', branch or 'run_away')),
+        'actor_troops_before': int(troops_before),
+        'actor_troops_after': _troops(actor, actor_unit),
+        'battle_runtime_removed_from_active_units': True,
+        'run_away_label_addr': 0x080D9790,
+        'run_away_tail_addrs': tail_addrs,
+    }
+    if decision:
+        detail['run_away_decision_0802646c'] = decision
+        if bool(decision.get('retreat_city_selection_required', False)):
+            detail['native_retreat_city_selection_materialized'] = bool(retreat_city_apply.get('applied', False))
+        else:
+            detail['native_retreat_city_selection_materialized'] = True
+        detail['retreat_city_apply'] = dict(retreat_city_apply)
+    if pressure is not None:
+        detail['pressure'] = dict(pressure)
+    _record_action(actions, GbaBattleSceneAction(
+        round_no=int(round_no),
+        actor_id=actor_id,
+        actor_name=_officer_name(actor, -1),
+        side=int(side),
+        action='run_away',
+        from_x=ax,
+        from_y=ay,
+        to_x=ax,
+        to_y=ay,
+        actor_troops_after=_troops(actor, actor_unit),
+        detail=detail,
+    ))
+    return True
+
+
+def _try_battle_ai_self_preservation_08022b60(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]]) -> bool:
+    troops = max(0, _troops(actor, actor_unit))
+    if troops <= 0 or troops > 0x0FA0:
+        return False
+    pressure = _battle_ai_nearby_enemy_pressure_08024acc(state, battle, actor, actor_unit, side)
+    if pressure is None:
+        return False
+    limit = min(int(pressure.get('adjusted_pressure_sum', 0) or 0), 500)
+    if limit <= 0 or troops >= limit:
+        return False
+    pressure_with_gate = {**dict(pressure), 'self_preservation_limit': int(limit), 'actor_troops': int(troops)}
+    if _try_battle_ai_move_to_escape_08025f30(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        side,
+        round_no,
+        actions,
+        pressure=pressure_with_gate,
+    ):
+        return True
+    run_decision = _battle_ai_run_away_decision_0802646c(state, battle, actor, actor_unit, side)
+    if not bool(run_decision.get('selected', False)):
+        return False
+    return _try_battle_ai_run_away_0802646c(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        side,
+        round_no,
+        actions,
+        pressure=pressure_with_gate,
+        branch='low_strength_no_escape_run_away',
+        run_away_decision=run_decision,
+    )
+
+
+def _battle_ai_cell_bitmap_probe_0803e8ec(battle: Any, x: int, y: int) -> bool:
+    if not gba_battle_route_valid_cell(int(x), int(y)):
+        return False
+    raw = getattr(battle, 'battle_cell_bitmap', b'') if battle is not None else b''
+    if isinstance(raw, bytearray):
+        raw = bytes(raw)
+    if isinstance(raw, bytes):
+        idx = int(y) * GBA_BATTLE_WIDTH + int(x)
+        byte_i, bit_i = idx // 8, idx % 8
+        return 0 <= byte_i < len(raw) and bool(raw[byte_i] & (1 << bit_i))
+    return False
+
+
+def _battle_ai_fire_cell_probe_0805c614(state: Any, battle: Any, x: int, y: int) -> bool:
+    if not gba_battle_route_valid_cell(int(x), int(y)):
+        return False
+    try:
+        cells = set(tuple(v) for v in getattr(battle, 'fire_cells', set()) or set())
+    except Exception:
+        cells = set()
+    if (int(x), int(y)) in cells:
+        return True
+    raw = getattr(battle, 'fire_bitmap', b'') if battle is not None else b''
+    if isinstance(raw, bytearray):
+        raw = bytes(raw)
+    if isinstance(raw, bytes):
+        idx = int(y) * GBA_BATTLE_WIDTH + int(x)
+        byte_i, bit_i = idx // 8, idx % 8
+        return 0 <= byte_i < len(raw) and bool(raw[byte_i] & (1 << bit_i))
+    return False
+
+
+def _battle_ai_current_cell_effect_predicate_0805c614(state: Any, battle: Any, actor: Any, actor_unit: Any) -> dict[str, Any]:
+    x, y = _unit_xy(actor, actor_unit)
+    fire = _battle_ai_fire_cell_probe_0805c614(state, battle, x, y)
+    cell_bit = _battle_ai_cell_bitmap_probe_0803e8ec(battle, x, y)
+    return {
+        'predicate_addr': GBA_BATTLE_CURRENT_CELL_EFFECT_PREDICATE_ADDR,
+        'x': int(x),
+        'y': int(y),
+        'fire_bit': bool(fire),
+        'battle_cell_bit': bool(cell_bit),
+        'allowed': bool(fire or cell_bit),
+    }
+
+
+def _battle_ai_direction_row_080260cc(battle: Any) -> dict[str, Any]:
+    atlas = tuple(tuple(int(v) for v in tuple(row or ())) for row in tuple(getattr(battle, 'direction_priority_atlas', ()) or ()))
+    if len(atlas) < 7:
+        return {
+            'ok': False,
+            'reason': 'direction_priority_atlas_missing',
+            'selector_addr': GBA_BATTLE_AUTO_RELOCATION_SELECTOR_ADDR,
+            'atlas_base': GBA_BATTLE_DIRECTION_ATLAS_BASE,
+        }
+    raw = getattr(battle, 'gba_current_battle_work_raw', b'') if battle is not None else b''
+    if isinstance(raw, (bytes, bytearray, memoryview)) and len(raw) > 4:
+        raw_b = bytes(raw)
+        wind_dir = int(raw_b[3]) & 0xFF
+        wind_state = int(raw_b[4]) & 0xFF
+        wind_source = 'gba_current_battle_work_raw'
+    else:
+        wind_dir = int(getattr(battle, 'wind_direction', 0) or 0)
+        wind_state = int(getattr(battle, 'wind_state', 0) or 0)
+        wind_source = 'BattleState.wind_direction_state'
+    if int(wind_state) == 2:
+        row_index = 0
+        randomized = bool(dict(getattr(battle, 'last_direction_priority', {}) or {}).get('randomized', False))
+    else:
+        row_index = max(1, min(6, int(wind_dir) + 1))
+        randomized = False
+    return {
+        'ok': True,
+        'row_index': int(row_index),
+        'row': tuple(int(v) for v in atlas[row_index][:6]),
+        'wind_state': int(wind_state),
+        'wind_direction': int(wind_dir),
+        'wind_source': wind_source,
+        'row0_randomized': bool(randomized),
+        'selector_addr': GBA_BATTLE_AUTO_RELOCATION_SELECTOR_ADDR,
+        'atlas_base': GBA_BATTLE_DIRECTION_ATLAS_BASE,
+        'randomize_addr': GBA_BATTLE_DIRECTION_ATLAS_RANDOMIZE_ADDR,
+    }
+
+
+def _battle_ai_unit_type(actor: Any, actor_unit: Any) -> int:
+    return int(getattr(actor_unit, 'unit_type', getattr(actor, 'battle_runtime_unit_type_code', 0)) or 0) & 0x0F
+
+
+def _battle_ai_cavalry_gate_0805ba64(actor: Any, actor_unit: Any) -> bool:
+    return _battle_ai_unit_type(actor, actor_unit) == GBA_BATTLE_UNIT_CAVALRY
+
+
+def _battle_ai_special_terrain_gate_0805c6d0(battle: Any, actor: Any, actor_unit: Any) -> bool:
+    if _battle_ai_special_terrain_global_gate_0803f000(battle) == 0:
+        return False
+    unit_type = _battle_ai_unit_type(actor, actor_unit)
+    if unit_type in (GBA_BATTLE_UNIT_RAM, GBA_BATTLE_UNIT_CATAPULT):
+        return False
+    if unit_type == GBA_BATTLE_UNIT_CAVALRY:
+        return False
+    return True
+
+
+def _battle_ai_relocation_selector_080260cc(state: Any, battle: Any, actor: Any, actor_unit: Any) -> dict[str, Any]:
+    low = _low_layer_for_battle(battle)
+    ax, ay = _unit_xy(actor, actor_unit)
+    row = _battle_ai_direction_row_080260cc(battle)
+    candidates: list[dict[str, Any]] = []
+    if not bool(row.get('ok', False)):
+        return {**row, 'selected': False, 'return_value': 0xFF, 'candidates': ()}
+    occupied = _occupied_cells(state, battle, excluding=int(getattr(actor, 'id', -1)))
+    move_byte = max(0, int(getattr(actor, 'battle_runtime_b16', getattr(actor_unit, 'runtime_readiness_byte', 0)) or 0))
+    for move_code in tuple(row.get('row', ()) or ()):
+        code = int(move_code)
+        rec: dict[str, Any] = {'move_code': code}
+        proj = gba_battle_project_neighbor(low, ax, ay, code, mode=0)
+        rec['project'] = dict(proj)
+        if not bool(proj.get('ok', False)):
+            rec['accepted'] = False
+            rec['reason'] = str(proj.get('reason', 'project_rejected'))
+            candidates.append(rec)
+            continue
+        nx, ny = int(proj.get('x', -1)), int(proj.get('y', -1))
+        terrain = int(gba_battle_low_code_at(low, nx, ny)) & 0x0F
+        rec.update({'x': nx, 'y': ny, 'terrain_lo': terrain})
+        if _battle_ai_cell_bitmap_probe_0803e8ec(battle, nx, ny):
+            rec['accepted'] = False
+            rec['reason'] = '0x0803E8EC_cell_bit_set'
+            candidates.append(rec)
+            continue
+        if (nx, ny) in occupied:
+            rec['accepted'] = False
+            rec['reason'] = '0x0803E028_occupied'
+            candidates.append(rec)
+            continue
+        if terrain == 5 and not _battle_ai_cavalry_gate_0805ba64(actor, actor_unit):
+            rec['accepted'] = False
+            rec['reason'] = 'terrain_5_requires_0x0805BA64'
+            candidates.append(rec)
+            continue
+        if terrain == 0x0F and not _battle_ai_special_terrain_gate_0805c6d0(battle, actor, actor_unit):
+            rec['accepted'] = False
+            rec['reason'] = 'terrain_0x0f_requires_0x0805C6D0'
+            candidates.append(rec)
+            continue
+        route_score = int(gba_battle_terrain_cost_for_code(terrain))
+        rec['route_score_0802e2a4'] = int(route_score)
+        rec['current_move_byte'] = int(move_byte)
+        if route_score > move_byte:
+            rec['accepted'] = False
+            rec['reason'] = 'route_score_gt_current_move_byte'
+            candidates.append(rec)
+            continue
+        rec['accepted'] = True
+        rec['reason'] = 'ok'
+        candidates.append(rec)
+        return {
+            **row,
+            'selected': True,
+            'return_value': code,
+            'target_x': nx,
+            'target_y': ny,
+            'move_code': code,
+            'current_move_byte': int(move_byte),
+            'candidates': tuple(dict(item) for item in candidates),
+        }
+    return {**row, 'selected': False, 'return_value': 0xFF, 'current_move_byte': int(move_byte), 'candidates': tuple(dict(item) for item in candidates)}
+
+
+def _try_battle_ai_relocation_080260cc(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, effect_gate: Mapping[str, Any]) -> bool:
+    selector = _battle_ai_relocation_selector_080260cc(state, battle, actor, actor_unit)
+    if not bool(selector.get('selected', False)):
+        return False
+    actor_id = int(getattr(actor, 'id', -1))
+    ax, ay = _unit_xy(actor, actor_unit)
+    nx, ny = int(selector.get('target_x', -1)), int(selector.get('target_y', -1))
+    _refresh_readiness(actor, actor_unit, minimum=max(9, int(selector.get('current_move_byte', 0) or 0)))
+    move = gba_battle_execute_selected_move(state, actor_id, nx, ny, move_budget=max(9, int(selector.get('current_move_byte', 0) or 0)), allow_direct_move=True)
+    if not bool(move.get('ok', False)):
+        return False
+    detail = {
+        'gba_strategy_ladder_addr': GBA_BATTLE_AUTO_CURRENT_CELL_EFFECT_ESCAPE_PRECHECK_ADDR,
+        'gba_strategy_ladder_name': 'AUTO_CURRENT_CELL_EFFECT_ESCAPE_PRECHECK',
+        'gba_strategy_picker_addr': GBA_BATTLE_AUTO_RELOCATION_SELECTOR_ADDR,
+        'gba_strategy_function_addr': GBA_BATTLE_AUTO_MOVE_EXECUTOR_ADDR,
+        'battle_ai_action': 'relocation_080260cc',
+        'effect_gate': dict(effect_gate),
+        'selector': dict(selector),
+        'move_result': dict(move),
+    }
+    _record_action(actions, GbaBattleSceneAction(
+        round_no=int(round_no),
+        actor_id=actor_id,
+        actor_name=_officer_name(actor, -1),
+        side=int(side),
+        action='move',
+        from_x=ax,
+        from_y=ay,
+        to_x=nx,
+        to_y=ny,
+        actor_troops_after=_troops(actor, actor_unit),
+        detail=detail,
+    ))
+    return True
+
+
+def _try_battle_ai_current_cell_effect_escape_08022e78(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]]) -> bool:
+    """Root precheck sibling for current-cell fire/effect handling.
+
+    The documented native entry first checks the selected unit's current-cell
+    effect gate, then consumes through ``0x080311A4`` or the ``0x080260CC``
+    relocation selector, and finally falls through to the modeled ``0x0802646C``
+    ``RUN_AWAY`` wrapper when the side gate permits it.
+    """
+    effect_gate = _battle_ai_current_cell_effect_predicate_0805c614(state, battle, actor, actor_unit)
+    if not bool(effect_gate.get('allowed', False)):
+        return False
+    if _try_battle_ai_actor_command(
+        state, battle, actor, actor_unit, side, round_no, actions,
+        action_key='fire_clear',
+        command_runner=gba_battle_fire_clear_shell,
+        ladder_addr=GBA_BATTLE_AUTO_CURRENT_CELL_EFFECT_ESCAPE_PRECHECK_ADDR,
+        ladder_name='AUTO_CURRENT_CELL_EFFECT_ESCAPE_PRECHECK',
+        function_addr=GBA_BATTLE_FIRE_CLEAR_WRAPPER_ADDR,
+    ):
+        return True
+    if _try_battle_ai_relocation_080260cc(state, battle, actor, actor_unit, side, round_no, actions, effect_gate=effect_gate):
+        return True
+    if int(side) > 1:
+        return False
+    run_decision = _battle_ai_run_away_decision_0802646c(state, battle, actor, actor_unit, side)
+    if not bool(run_decision.get('selected', False)):
+        return False
+    run_decision = {**dict(run_decision), 'effect_gate': dict(effect_gate)}
+    return _try_battle_ai_run_away_0802646c(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        side,
+        round_no,
+        actions,
+        branch=str(run_decision.get('branch', 'current_cell_effect_run_away')),
+        ladder_addr=GBA_BATTLE_AUTO_CURRENT_CELL_EFFECT_ESCAPE_PRECHECK_ADDR,
+        ladder_name='AUTO_CURRENT_CELL_EFFECT_ESCAPE_PRECHECK',
+        run_away_decision=run_decision,
+    )
+
+
+def _battle_ai_linked_member_officers(state: Any, root: Any) -> list[Any]:
+    ids: list[int] = []
+    rid = int(getattr(root, 'id', -1))
+    if rid >= 0:
+        ids.append(rid)
+    for raw in list(getattr(root, 'linked_member_officer_ids', []) or []):
+        try:
+            oid = int(raw)
+        except Exception:
+            continue
+        if oid >= 0 and oid not in ids:
+            ids.append(oid)
+    out: list[Any] = []
+    for oid in ids:
+        member = _get_officer(state, oid)
+        if member is not None:
+            out.append(member)
+    return out
+
+
+def _battle_ai_mole_owner_force_slot_08007110(member: Any) -> int:
+    try:
+        return int(getattr(member, 'gba_mole_owner_force_id', -1))
+    except Exception:
+        return -1
+
+
+def _battle_ai_has_defection_mole_08008f24(member: Any) -> bool:
+    return bool(int(getattr(member, 'item_flags', 0)) & GBA_BATTLE_DEFECTION_MOLE_FLAG)
+
+
+def _battle_ai_has_defection_broken_08008f4c(member: Any) -> bool:
+    if bool(int(getattr(member, 'item_flags', 0)) & GBA_BATTLE_DEFECTION_BROKEN_FLAG):
+        return True
+    return any(bool(getattr(member, name, False)) for name in (
+        'battle_defection_promise_broken',
+        'battle_negaeeri_promise_broken',
+        'battle_broken_defection_promise',
+        'gba_battle_defection_broken',
+    ))
+
+
+def _battle_ai_has_defection_promise_08031268(member: Any) -> bool:
+    return any(bool(getattr(member, name, False)) for name in (
+        'battle_defection_promised',
+        'battle_negaeeri_promised',
+        'battle_promise_defection',
+        'gba_battle_defection_promise',
+    ))
+
+
+def _battle_ai_defection_hard_gate_08032020(state: Any, actor: Any, target_root: Any, target_unit: Any | None) -> dict[str, Any]:
+    if actor is None or target_root is None:
+        return {'ok': False, 'allowed': False, 'klass': 4, 'reason': 'actor_or_target_not_found', 'classifier_addr': GBA_BATTLE_TARGETED_DEFECTION_HARD_GATE_ADDR}
+    if _troops(target_root, target_unit) <= 0:
+        return {'ok': True, 'allowed': False, 'klass': 1, 'reason': 'target_root_has_no_troops', 'classifier_addr': GBA_BATTLE_TARGETED_DEFECTION_HARD_GATE_ADDR}
+    force = _get_force(state, int(getattr(target_root, 'force_id', -1)))
+    if force is not None and int(getattr(force, 'ruler_id', -2)) == int(getattr(target_root, 'id', -1)):
+        return {'ok': True, 'allowed': False, 'klass': 2, 'reason': 'target_root_ruler_refuses_defection', 'classifier_addr': GBA_BATTLE_TARGETED_DEFECTION_HARD_GATE_ADDR}
+    unit_type = int(getattr(target_unit, 'unit_type', getattr(target_root, 'battle_runtime_unit_type_code', 0)) or 0) & 0x0F
+    if unit_type == 0x0F:
+        return {'ok': True, 'allowed': False, 'klass': 3, 'reason': 'target_root_unit_type_0x0f', 'classifier_addr': GBA_BATTLE_TARGETED_DEFECTION_HARD_GATE_ADDR}
+    if any(bool(getattr(target_root, name, False)) for name in (
+        'battle_duel_guard', 'battle_runtime_c290_guard', 'battle_guard_c290',
+        'battle_no_duel_guard', 'duel_refusal_guard',
+    )):
+        return {'ok': True, 'allowed': False, 'klass': 4, 'reason': 'target_root_guard_0x0805C290', 'classifier_addr': GBA_BATTLE_TARGETED_DEFECTION_HARD_GATE_ADDR}
+    return {'ok': True, 'allowed': True, 'klass': 0, 'reason': 'target_gate_ok', 'classifier_addr': GBA_BATTLE_TARGETED_DEFECTION_HARD_GATE_ADDR}
+
+
+def _battle_ai_special_terrain_global_gate_0803f000(battle: Any) -> int:
+    return 1 if _battle_mode_flag(battle) == 0 else 0
+
+
+def _battle_ai_direct_move_current_gate_0803efbc(battle: Any) -> int:
+    if _battle_ai_special_terrain_global_gate_0803f000(battle) != 0:
+        return 0
+    terrain_class = int(getattr(battle, 'terrain_map_class', 0) or 0)
+    return 1 if 0x16 <= terrain_class <= 0x1C else 0
+
+
+def _battle_ai_gate_state_0803eea8(battle: Any) -> int:
+    return max(0, int(getattr(battle, 'gate_state_0200f3ec11', 0) or 0)) & 0xFF
+
+
+def _battle_ai_primary_active_officer_08040110(state: Any, battle: Any, side: int) -> int:
+    mode = 0 if (int(side) & 1) == 0 else 3
+    rows = _battle_ai_mode_ring_rows_0803fe9c(state, battle, mode, include_non_heads=False)
+    if not rows:
+        return 0xFFFF
+    return int(getattr(rows[0][0], 'id', -1)) & 0xFFFF
+
+
+def _battle_ai_active_predicate_08009040(primary_officer_id: int) -> int:
+    return 0 if int(primary_officer_id) == 0xFFFF else 1
+
+
+def _battle_ai_side_aggregate_0802e014(state: Any, battle: Any, side: int, kind: int = 0) -> int:
+    side_i = int(side) & 1
+    total = 0
+    for mode in range(6):
+        if _battle_ai_side_from_mode_0803ff80(mode) != side_i:
+            continue
+        for off, unit in _battle_ai_mode_ring_rows_0803fe9c(state, battle, mode, include_non_heads=False):
+            total += max(0, _troops(off, unit))
+    return max(0, total)
+
+
+def _battle_ai_current_work_byte_0200f450(battle: Any, offset: int) -> int:
+    raw = getattr(battle, 'gba_current_battle_work_raw', b'') if battle is not None else b''
+    if isinstance(raw, (bytes, bytearray, memoryview)) and 0 <= int(offset) < len(raw):
+        return int(bytes(raw)[int(offset)]) & 0xFF
+    return 0
+
+
+def _battle_ai_auto_mode_for_side(side: int) -> int:
+    return 0 if (int(side) & 1) == 0 else 3
+
+
+def _battle_ai_set_current_mode_byte_for_side(battle: Any, side: int) -> None:
+    if battle is None:
+        return
+    try:
+        battle.current_mode_byte = _battle_ai_auto_mode_for_side(int(side))
+    except Exception:
+        pass
+
+
+def _battle_ai_current_mode_byte_0200f450_2(battle: Any) -> dict[str, Any]:
+    mode = int(getattr(battle, 'current_mode_byte', -1)) if battle is not None else -1
+    if 0 <= mode <= 5:
+        return {
+            'ok': True,
+            'mode': int(mode),
+            'source': 'BattleState.current_mode_byte',
+            'work_addr': GBA_BATTLE_CURRENT_WORK_BASE_ADDR,
+            'offset': GBA_BATTLE_CURRENT_WORK_MODE_OFFSET,
+        }
+    raw = getattr(battle, 'gba_current_battle_work_raw', b'') if battle is not None else b''
+    if isinstance(raw, (bytes, bytearray, memoryview)) and len(raw) > GBA_BATTLE_CURRENT_WORK_MODE_OFFSET:
+        return {
+            'ok': True,
+            'mode': int(bytes(raw)[GBA_BATTLE_CURRENT_WORK_MODE_OFFSET]) & 0xFF,
+            'source': 'gba_current_battle_work_raw',
+            'work_addr': GBA_BATTLE_CURRENT_WORK_BASE_ADDR,
+            'offset': GBA_BATTLE_CURRENT_WORK_MODE_OFFSET,
+        }
+    return {
+        'ok': False,
+        'mode': -1,
+        'source': 'unmaterialized',
+        'work_addr': GBA_BATTLE_CURRENT_WORK_BASE_ADDR,
+        'offset': GBA_BATTLE_CURRENT_WORK_MODE_OFFSET,
+    }
+
+
+def _battle_ai_current_work_result_state_0200f450_6(battle: Any) -> dict[str, Any]:
+    raw = getattr(battle, 'gba_current_battle_work_raw', b'') if battle is not None else b''
+    if isinstance(raw, (bytes, bytearray, memoryview)) and len(raw) > 6:
+        value = int(bytes(raw)[6]) & 0xFF
+        return {
+            'ok': True,
+            'state_byte_6': int(value),
+            'source': 'gba_current_battle_work_raw',
+            'work_addr': GBA_BATTLE_CURRENT_WORK_BASE_ADDR,
+            'offset': 6,
+        }
+    summary = getattr(battle, 'gba_current_battle_work_summary', {}) if battle is not None else {}
+    if isinstance(summary, Mapping):
+        for key in ('state_byte_6', 'result_state', 'battle_state_6'):
+            try:
+                value = int(summary[key])
+            except Exception:
+                continue
+            return {
+                'ok': True,
+                'state_byte_6': int(value) & 0xFF,
+                'source': f'gba_current_battle_work_summary.{key}',
+                'work_addr': GBA_BATTLE_CURRENT_WORK_BASE_ADDR,
+                'offset': 6,
+            }
+    return {
+        'ok': False,
+        'state_byte_6': 0xFF,
+        'source': 'unmaterialized',
+        'work_addr': GBA_BATTLE_CURRENT_WORK_BASE_ADDR,
+        'offset': 6,
+    }
+
+
+def _battle_ai_current_battle_city_id_0200f450_7(battle: Any) -> dict[str, Any]:
+    raw = getattr(battle, 'gba_current_battle_work_raw', b'') if battle is not None else b''
+    if isinstance(raw, (bytes, bytearray, memoryview)) and len(raw) > GBA_BATTLE_CURRENT_WORK_CITY_OFFSET:
+        value = int(bytes(raw)[GBA_BATTLE_CURRENT_WORK_CITY_OFFSET]) & 0xFF
+        return {
+            'ok': value != 0xFF,
+            'city_id': value if value != 0xFF else -1,
+            'source': 'gba_current_battle_work_raw',
+            'work_addr': GBA_BATTLE_CURRENT_WORK_BASE_ADDR,
+            'offset': GBA_BATTLE_CURRENT_WORK_CITY_OFFSET,
+        }
+    cid = int(getattr(battle, 'current_battle_city_id', -1)) if battle is not None else -1
+    return {
+        'ok': cid >= 0,
+        'city_id': cid if cid >= 0 else -1,
+        'source': 'BattleState.current_battle_city_id' if cid >= 0 else 'unmaterialized',
+        'work_addr': GBA_BATTLE_CURRENT_WORK_BASE_ADDR,
+        'offset': GBA_BATTLE_CURRENT_WORK_CITY_OFFSET,
+    }
+
+
+def _battle_ai_current_city_soldiers_080a8724(state: Any, battle: Any) -> int:
+    city = _current_battle_city(state, battle)
+    if city is None:
+        return 0
+    return max(0, int(getattr(city, 'draft_pool', 0) or 0))
+
+
+def _battle_ai_city_owner_force_080a8960(city: Any) -> int:
+    if city is None:
+        return 0xFF
+    try:
+        owner = int(getattr(city, 'force_id', -1))
+    except Exception:
+        owner = -1
+    return 0xFF if owner < 0 else (owner & 0xFF)
+
+
+def _battle_ai_officer_owner_force_08006f48(officer: Any) -> int:
+    if officer is None:
+        return 0xFF
+    try:
+        owner = int(getattr(officer, 'force_id', -1))
+    except Exception:
+        owner = -1
+    return 0xFF if owner < 0 else (owner & 0xFF)
+
+
+def _battle_ai_effective_martial_08006af4(officer: Any) -> int:
+    if officer is None:
+        return 0
+    try:
+        return max(0, int(getattr(officer, 'effective_martial')))
+    except Exception:
+        return max(0, int(getattr(officer, 'martial', 0) or 0))
+
+
+def _battle_ai_effective_intelligence_08006bac(officer: Any) -> int:
+    if officer is None:
+        return 0
+    try:
+        return max(0, int(getattr(officer, 'effective_intelligence')))
+    except Exception:
+        return max(0, int(getattr(officer, 'intelligence', 0) or 0))
+
+
+def _battle_u8(value: int) -> int:
+    return int(value) & 0xFF
+
+
+def _battle_u16(value: int) -> int:
+    return int(value) & 0xFFFF
+
+
+def _battle_mul_div_floor_0807104c(a: int, b: int, c: int) -> int:
+    c_i = int(c)
+    if c_i == 0:
+        return 0xFFFF
+    return _battle_u16((int(a) * int(b)) // c_i)
+
+
+def _battle_capped_halfword_subtract_08071194(value: int, amount: int) -> int:
+    value_i = _battle_u16(value)
+    amount_i = _battle_u16(amount)
+    return _battle_u16(value_i - min(value_i, amount_i))
+
+
+def _battle_min_0806ac84(a: int, b: int) -> int:
+    return min(_battle_u16(a), _battle_u16(b))
+
+
+def _battle_max_0806acb8(a: int, b: int) -> int:
+    return max(_battle_u16(a), _battle_u16(b))
+
+
+def _battle_ai_runtime_b14_0805aee8(officer: Any, unit: Any | None = None) -> int:
+    for obj, attrs in (
+        (officer, ('battle_runtime_b14',)),
+        (unit, ('battle_runtime_b14', 'morale')),
+        (officer, ('morale',)),
+    ):
+        if obj is None:
+            continue
+        for attr in attrs:
+            try:
+                value = int(getattr(obj, attr))
+            except Exception:
+                continue
+            if value >= 0:
+                return _battle_u8(value)
+    return 0
+
+
+def _battle_ai_runtime_b15_0805af48(officer: Any, unit: Any | None = None) -> int:
+    for obj, attrs in (
+        (officer, ('battle_runtime_b15',)),
+        (unit, ('battle_runtime_b15', 'training')),
+        (officer, ('training',)),
+    ):
+        if obj is None:
+            continue
+        for attr in attrs:
+            try:
+                value = int(getattr(obj, attr))
+            except Exception:
+                continue
+            if value >= 0:
+                return _battle_u8(value)
+    return 0
+
+
+def _battle_ai_linked_next_0805ab40(officer: Any, unit: Any | None = None) -> int:
+    for obj in (unit, officer):
+        if obj is None:
+            continue
+        try:
+            value = int(getattr(obj, 'linked_next_officer_id'))
+        except Exception:
+            continue
+        return value if value >= 0 else 0xFFFF
+    return 0xFFFF
+
+
+def _battle_ai_linked_root_0805a6b8(state: Any, officer: Any, unit: Any | None = None) -> tuple[Any | None, Any | None, int]:
+    root_id = int(getattr(officer, 'id', -1)) if officer is not None else -1
+    for obj in (unit, officer):
+        if obj is None:
+            continue
+        try:
+            raw = int(getattr(obj, 'linked_root_officer_id'))
+        except Exception:
+            continue
+        if raw >= 0:
+            root_id = raw
+            break
+    root = _get_officer(state, root_id) if root_id >= 0 else None
+    root_unit = _find_unit(getattr(state, 'battle', None), root_id) if root is not None else None
+    return root, root_unit, root_id
+
+
+def _battle_ai_runtime_flag_bit_1a(officer: Any, unit: Any | None, bit: int) -> bool:
+    for obj in (unit, officer):
+        if obj is None:
+            continue
+        try:
+            flags = int(getattr(obj, 'battle_runtime_flags1a'))
+        except Exception:
+            continue
+        if flags >= 0:
+            return (flags & int(bit)) != 0
+    return False
+
+
+def _battle_ai_head_active_0805bea8(officer: Any, unit: Any | None = None) -> bool:
+    return _battle_ai_runtime_flag_bit_1a(officer, unit, 0x20)
+
+
+def _battle_ai_supply_carry_0805c0dc(officer: Any, unit: Any | None = None) -> bool:
+    return _battle_ai_runtime_flag_bit_1a(officer, unit, 0x40)
+
+
+def _battle_ai_current_officer_gate_0805c5dc(state: Any, battle: Any, officer: Any) -> dict[str, Any]:
+    force_id = _battle_ai_officer_owner_force_08006f48(officer)
+    active_force = int(getattr(state, 'active_force_id', -1)) if state is not None else -1
+    if active_force < 0 and battle is not None:
+        active_force = int(getattr(battle, 'attacker_force_id', -1))
+    value = bool(force_id != 0xFF and int(force_id) == int(active_force))
+    return {
+        'gate_addr': GBA_BATTLE_CURRENT_OFFICER_GATE_ADDR,
+        'officer_id': int(getattr(officer, 'id', 0xFFFF)) if officer is not None else 0xFFFF,
+        'officer_force_id': int(force_id),
+        'active_force_id': int(active_force),
+        'value': bool(value),
+        'source': 'state.active_force_id_or_battle_attacker_force',
+    }
+
+
+def _battle_ai_retreat_city_candidates_080ac36c_0x80(state: Any, battle: Any) -> dict[str, Any]:
+    city_info = _battle_ai_current_battle_city_id_0200f450_7(battle)
+    city = _get_city(state, int(city_info.get('city_id', -1) or -1))
+    ids: list[int] = []
+    if city is not None:
+        for raw in list(getattr(city, 'connected_cities', []) or []):
+            try:
+                cid = int(raw)
+            except Exception:
+                continue
+            if cid < 0 or cid == 0xFF or _get_city(state, cid) is None:
+                continue
+            if cid not in ids:
+                ids.append(cid)
+    return {
+        'builder_addr': GBA_BATTLE_RETREAT_CITY_LIST_BUILDER_ADDR,
+        'selector': 0x80,
+        'current_city': dict(city_info),
+        'candidate_city_ids': tuple(ids),
+        'scan_city_ids': tuple(ids),
+    }
+
+
+def _battle_ai_city_candidate_filter_080ac090(state: Any, current_city: Any, candidate_city: Any, selector: int) -> dict[str, Any]:
+    selector_i = int(selector) & 0xFFFF
+    current_owner = _battle_ai_city_owner_force_080a8960(current_city)
+    candidate_owner = _battle_ai_city_owner_force_080a8960(candidate_city)
+    candidate_neutral = candidate_owner == 0xFF
+    same_owner = candidate_owner == current_owner and not candidate_neutral
+    accepted = False
+    reason = 'selector_rejected'
+    if selector_i & 0x80:
+        accepted = True
+        reason = 'selector_0x80_accepts_neighbor'
+    elif selector_i == 0:
+        accepted = True
+        reason = 'selector_zero_accepts_neighbor'
+    else:
+        if selector_i & 0x04 and candidate_neutral:
+            accepted = True
+            reason = 'selector_0x04_accepts_neutral'
+        elif selector_i & 0x01 and same_owner:
+            accepted = True
+            reason = 'selector_0x01_accepts_same_owner'
+    return {
+        'filter_addr': GBA_BATTLE_CITY_CANDIDATE_FILTER_ADDR,
+        'selector': selector_i,
+        'current_city_id': int(getattr(current_city, 'id', -1)) if current_city is not None else -1,
+        'candidate_city_id': int(getattr(candidate_city, 'id', -1)) if candidate_city is not None else -1,
+        'current_owner_080a8960': int(current_owner),
+        'candidate_owner_080a8960': int(candidate_owner),
+        'candidate_neutral_080aa7c8': bool(candidate_neutral),
+        'same_owner': bool(same_owner),
+        'accepted': bool(accepted),
+        'reason': reason,
+    }
+
+
+def _battle_ai_retreat_city_candidates_080ac36c_selector5(state: Any, battle: Any) -> dict[str, Any]:
+    city_info = _battle_ai_current_battle_city_id_0200f450_7(battle)
+    city = _get_city(state, int(city_info.get('city_id', -1) or -1))
+    ids: list[int] = []
+    trace: list[dict[str, Any]] = []
+    if city is not None:
+        for raw in list(getattr(city, 'connected_cities', []) or []):
+            try:
+                cid = int(raw)
+            except Exception:
+                continue
+            candidate = _get_city(state, cid)
+            if cid < 0 or cid == 0xFF or candidate is None:
+                continue
+            rec = _battle_ai_city_candidate_filter_080ac090(state, city, candidate, 5)
+            trace.append(rec)
+            if bool(rec.get('accepted', False)) and cid not in ids:
+                ids.append(cid)
+    return {
+        'builder_addr': GBA_BATTLE_RETREAT_CITY_LIST_BUILDER_ADDR,
+        'selector': 5,
+        'filter_addr': GBA_BATTLE_CITY_CANDIDATE_FILTER_ADDR,
+        'current_city': dict(city_info),
+        'candidate_city_ids': tuple(ids),
+        'scan_city_ids': tuple(ids),
+        'scan_trace': tuple(trace),
+    }
+
+
+def _battle_ai_active_battle_officer_ids(battle: Any) -> tuple[int, ...]:
+    ids: list[int] = []
+    for unit in list(getattr(battle, 'units', []) or []):
+        raw_ids = [getattr(unit, 'officer_id', -1), getattr(unit, 'linked_root_officer_id', -1)]
+        raw_ids.extend(list(getattr(unit, 'linked_member_officer_ids', []) or []))
+        for raw in raw_ids:
+            try:
+                oid = int(raw)
+            except Exception:
+                continue
+            if oid >= 0 and oid not in ids:
+                ids.append(oid)
+    return tuple(ids)
+
+
+def _battle_ai_officer_list_0800a9e4(state: Any, battle: Any, selector: int) -> dict[str, Any]:
+    selector_i = int(selector) & 0xFFFF
+    city_info = _battle_ai_current_battle_city_id_0200f450_7(battle)
+    city = _get_city(state, int(city_info.get('city_id', -1) or -1))
+    ids: list[int] = []
+    trace: list[dict[str, Any]] = []
+    active_ids = set(_battle_ai_active_battle_officer_ids(battle))
+    if city is not None and selector_i == 0x10:
+        owner = _battle_ai_city_owner_force_080a8960(city)
+        for raw in list(getattr(city, 'stationed_officers', []) or []):
+            try:
+                oid = int(raw)
+            except Exception:
+                continue
+            officer = _get_officer(state, oid)
+            accepted = False
+            reason = 'not_resident_waiting_officer'
+            if officer is None:
+                reason = 'missing_officer'
+            elif not bool(getattr(officer, 'is_alive', True)):
+                reason = 'dead_officer'
+            elif bool(getattr(officer, 'is_captured', False)):
+                reason = 'captured_officer'
+            elif int(getattr(officer, 'city_id', -1)) != int(getattr(city, 'id', -2)):
+                reason = 'different_city'
+            elif owner != 0xFF and _battle_ai_officer_owner_force_08006f48(officer) != owner:
+                reason = 'different_owner'
+            elif oid in active_ids:
+                reason = 'active_battle_unit_excluded_from_waiting_list'
+            else:
+                accepted = True
+                reason = 'selector_0x10_waiting_resident'
+                if oid not in ids:
+                    ids.append(oid)
+            trace.append({
+                'officer_id': int(oid),
+                'accepted': bool(accepted),
+                'reason': reason,
+                'selector': selector_i,
+                'filter_addr': GBA_BATTLE_OFFICER_LIST_FILTER_ADDR,
+            })
+    elif city is not None and selector_i == 0x80:
+        for officer in list(getattr(state, 'officers', []) or []):
+            try:
+                oid = int(getattr(officer, 'id', -1))
+            except Exception:
+                continue
+            if oid < 0:
+                continue
+            accepted = bool(getattr(officer, 'is_captured', False)) and int(getattr(officer, 'city_id', -1)) == int(getattr(city, 'id', -2))
+            trace.append({
+                'officer_id': int(oid),
+                'accepted': bool(accepted),
+                'reason': 'selector_0x80_city_captive' if accepted else 'not_city_captive',
+                'selector': selector_i,
+                'filter_addr': GBA_BATTLE_OFFICER_LIST_FILTER_ADDR,
+            })
+            if accepted and oid not in ids:
+                ids.append(oid)
+        ids.sort()
+    return {
+        'builder_addr': GBA_BATTLE_OFFICER_LIST_BUILDER_ADDR,
+        'filter_addr': GBA_BATTLE_OFFICER_LIST_FILTER_ADDR,
+        'selector': selector_i,
+        'current_city': dict(city_info),
+        'officer_ids': tuple(ids),
+        'count': len(ids),
+        'active_battle_officer_ids': tuple(sorted(active_ids)),
+        'scan_trace': tuple(trace),
+    }
+
+
+def _battle_ai_retreat_target_selector_080583d0(state: Any, battle: Any, actor: Any, *, mode: int) -> dict[str, Any]:
+    city_list = _battle_ai_retreat_city_candidates_080ac36c_selector5(state, battle)
+    candidates: list[dict[str, Any]] = []
+    for cid in tuple(city_list.get('scan_city_ids', ()) or ()):
+        city = _get_city(state, int(cid))
+        candidates.append({
+            'city_id': int(cid),
+            'tag': 0x0D,
+            'tag_reason': 'selector_5_retreat_followup_city',
+            'metric_080a8724': _battle_ai_city_metric_080a8724(city),
+        })
+    picked = _battle_ai_retreat_city_auto_picker_08057944(candidates)
+    return {
+        'selector_addr': GBA_BATTLE_RETREAT_WAITING_TARGET_SELECTOR_ADDR,
+        'mode': int(mode),
+        'city_list': dict(city_list),
+        'candidate_count': len(candidates),
+        'auto_picker_08057944': dict(picked),
+        'selected_city_id': int(picked.get('selected_city_id', 0xFF)) & 0xFF,
+    }
+
+
+def _battle_ai_prisoner_target_selector_08058760(state: Any, battle: Any, actor: Any) -> dict[str, Any]:
+    selected = _battle_ai_retreat_target_selector_080583d0(state, battle, actor, mode=1)
+    return {
+        **selected,
+        'selector_addr': GBA_BATTLE_RETREAT_PRISONER_TARGET_SELECTOR_ADDR,
+        'target_apply_addr': GBA_BATTLE_RETREAT_PRISONER_TARGET_APPLY_ADDR,
+    }
+
+
+def _battle_ai_retreat_destination_predicate_0805caa8(state: Any, battle: Any, actor: Any) -> dict[str, Any]:
+    city_list = _battle_ai_retreat_city_candidates_080ac36c_0x80(state, battle)
+    actor_force = _battle_ai_officer_owner_force_08006f48(actor)
+    trace: list[dict[str, Any]] = []
+    for cid in tuple(city_list.get('scan_city_ids', ()) or ()):
+        city = _get_city(state, int(cid))
+        owner = _battle_ai_city_owner_force_080a8960(city)
+        neutral = owner == 0xFF
+        same_owner = owner == actor_force
+        rec = {
+            'city_id': int(cid),
+            'city_owner_force_080a8960': int(owner),
+            'officer_owner_force_08006f48': int(actor_force),
+            'neutral_080aa7c8': bool(neutral),
+            'same_owner': bool(same_owner),
+        }
+        trace.append(rec)
+        if same_owner:
+            return {
+                'predicate_addr': GBA_BATTLE_RETREAT_DESTINATION_PREDICATE_ADDR,
+                'value': True,
+                'reason': 'candidate_same_owner_force',
+                'city_list': dict(city_list),
+                'scan_trace': tuple(trace),
+                'city_owner_getter_addr': GBA_BATTLE_CITY_OWNER_FORCE_GETTER_ADDR,
+                'officer_owner_getter_addr': GBA_BATTLE_OFFICER_OWNER_FORCE_GETTER_ADDR,
+                'neutral_predicate_addr': GBA_BATTLE_RETREAT_CITY_NEUTRAL_PREDICATE_ADDR,
+            }
+        if neutral:
+            return {
+                'predicate_addr': GBA_BATTLE_RETREAT_DESTINATION_PREDICATE_ADDR,
+                'value': True,
+                'reason': 'candidate_neutral_0xff_owner',
+                'city_list': dict(city_list),
+                'scan_trace': tuple(trace),
+                'city_owner_getter_addr': GBA_BATTLE_CITY_OWNER_FORCE_GETTER_ADDR,
+                'officer_owner_getter_addr': GBA_BATTLE_OFFICER_OWNER_FORCE_GETTER_ADDR,
+                'neutral_predicate_addr': GBA_BATTLE_RETREAT_CITY_NEUTRAL_PREDICATE_ADDR,
+            }
+    return {
+        'predicate_addr': GBA_BATTLE_RETREAT_DESTINATION_PREDICATE_ADDR,
+        'value': False,
+        'reason': 'no_same_owner_or_neutral_candidate',
+        'city_list': dict(city_list),
+        'scan_trace': tuple(trace),
+        'city_owner_getter_addr': GBA_BATTLE_CITY_OWNER_FORCE_GETTER_ADDR,
+        'officer_owner_getter_addr': GBA_BATTLE_OFFICER_OWNER_FORCE_GETTER_ADDR,
+        'neutral_predicate_addr': GBA_BATTLE_RETREAT_CITY_NEUTRAL_PREDICATE_ADDR,
+    }
+
+
+def _battle_ai_side_pressure_score_08023ab8(state: Any, battle: Any, side: int) -> dict[str, Any]:
+    side_i = int(side) & 1
+    aggregate = _battle_ai_side_aggregate_0802e014(state, battle, side_i, 0)
+    acc = aggregate // 100
+    city_soldiers = 0
+    if side_i == 0 and _battle_ai_special_terrain_global_gate_0803f000(battle) != 0:
+        city_soldiers = _battle_ai_current_city_soldiers_080a8724(state, battle)
+        acc += city_soldiers
+    denom = (acc // 3) + 1
+    food = int(gba_battle_side_local_food_getter(state, side_i).get('value', 0) or 0)
+    score = min(0x1E, food // max(1, denom))
+    return {
+        'score': int(score),
+        'side': side_i,
+        'aggregate_0802e014': int(aggregate),
+        'aggregate_hundreds_0802e094': int(aggregate // 100),
+        'city_soldiers_080a8724': int(city_soldiers),
+        'denom_080cbfb0_plus_1': int(denom),
+        'side_local_food_0803da04': int(food),
+        'score_addr': GBA_BATTLE_SIDE_PRESSURE_SCORE_ADDR,
+    }
+
+
+def _battle_ai_strategy_scratch_refresh_08023050(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    *,
+    append_history: bool = True,
+) -> dict[str, Any]:
+    current_side = int(side) & 1
+    opposite_side = current_side ^ 1
+    current_primary = _battle_ai_primary_active_officer_08040110(state, battle, current_side)
+    opposite_primary = _battle_ai_primary_active_officer_08040110(state, battle, opposite_side)
+    same_count, same_mode_trace = _battle_ai_mode_count_08040834_for_side(state, battle, current_side, include_non_heads=False)
+    opposite_count, opposite_mode_trace = _battle_ai_mode_count_08040834_for_side(state, battle, opposite_side, include_non_heads=False)
+    current_aggregate = _battle_ai_side_aggregate_0802e014(state, battle, current_side, 0)
+    opposite_aggregate = _battle_ai_side_aggregate_0802e014(state, battle, opposite_side, 0)
+    current_aggregate_plus1 = current_aggregate + 1
+    if current_aggregate_plus1 < (opposite_aggregate // 100):
+        efb0 = 0x2710
+        efb0_saturated = True
+    else:
+        efb0 = (opposite_aggregate * 100) // max(1, current_aggregate_plus1)
+        efb0_saturated = False
+    special_terrain_gate = _battle_ai_special_terrain_global_gate_0803f000(battle)
+    direct_gate = _battle_ai_direct_move_current_gate_0803efbc(battle)
+    if current_side == 0 and (special_terrain_gate != 0 or direct_gate != 0):
+        efb0 >>= 1
+        efb0_halved = True
+    else:
+        efb0_halved = False
+    current_pressure = _battle_ai_side_pressure_score_08023ab8(state, battle, current_side)
+    opposite_pressure = _battle_ai_side_pressure_score_08023ab8(state, battle, opposite_side)
+    efb6 = int(current_pressure.get('score', 0)) & 0xFF
+    efb7 = int(opposite_pressure.get('score', 0)) & 0xFF
+    selected_strength = max(0, _troops(actor, actor_unit)) + 1
+    efba = min(100, (selected_strength * 100) // max(1, current_aggregate_plus1))
+    current_work_byte0 = _battle_ai_current_work_byte_0200f450(battle, 0)
+    efc4 = 0xFFFF
+    if efb6 < efb7:
+        threshold = ((0x1E - current_work_byte0) * 9) // 10
+        if efb6 < threshold:
+            efc4 = current_side
+    else:
+        threshold = ((0x1E - current_work_byte0) * 4) // 5
+        if efb7 < threshold:
+            efc4 = opposite_side
+    gate_state = _battle_ai_gate_state_0803eea8(battle)
+    efc2 = 0
+    if efc4 == 0xFFFF and direct_gate != 0 and gate_state <= 0x3B:
+        efc4 = 0
+        efc2 = 1
+    opposite_candidates = tuple(
+        int(oid)
+        for rec in opposite_mode_trace
+        for oid in tuple(rec.get('officer_ids', ()) or ())
+    )
+    record = {
+        'ok': True,
+        'refresh_addr': GBA_BATTLE_STRATEGY_SCRATCH_REFRESH_ADDR,
+        'actor_officer_id': int(getattr(actor, 'id', -1)),
+        'actor_side': int(current_side),
+        'current_mode_byte': int(getattr(battle, 'current_mode_byte', -1)) if battle is not None else -1,
+        'current_side_0803ff80': int(current_side),
+        'opposite_side': int(opposite_side),
+        'efbc_current_primary_08040110': int(current_primary),
+        'efbe_opposite_primary_08040110': int(opposite_primary),
+        'efc0_current_primary_active_08009040': int(_battle_ai_active_predicate_08009040(current_primary)),
+        'efb2_same_side_mode_count_08040834': int(same_count),
+        'efb4_opposite_side_mode_count_08040834': int(opposite_count),
+        'current_aggregate_0802e014': int(current_aggregate),
+        'current_aggregate_plus1': int(current_aggregate_plus1),
+        'opposite_aggregate_0802e014': int(opposite_aggregate),
+        'efb0_opposite_over_current_ratio': int(efb0),
+        'efb0': int(efb0),
+        'efb0_saturated_0x2710': bool(efb0_saturated),
+        'efb0_halved_by_side0_gate': bool(efb0_halved),
+        'efb6_current_pressure_08023ab8': int(efb6),
+        'efb7_opposite_pressure_08023ab8': int(efb7),
+        'efb8_selected_strength_plus1_0805acf8': int(selected_strength),
+        'efba_selected_share': int(efba),
+        'efc4_weaker_side_selector': int(efc4),
+        'efc2_special_gate_forced_selector': int(efc2),
+        'current_pressure_detail': dict(current_pressure),
+        'opposite_pressure_detail': dict(opposite_pressure),
+        'special_terrain_gate_0803f000': int(special_terrain_gate),
+        'direct_move_current_gate_0803efbc': int(direct_gate),
+        'gate_state_0803eea8': int(gate_state),
+        'current_work_byte0_0200f450': int(current_work_byte0),
+        'opposite_candidate_list_080408f4': opposite_candidates,
+        'same_side_mode_ring_trace_08040834': tuple(same_mode_trace),
+        'opposite_side_mode_ring_trace_08040834': tuple(opposite_mode_trace),
+        'scratch_field_addrs': {
+            'efb0': GBA_BATTLE_STRATEGY_SCRATCH_EFB0_ADDR,
+            'efb2': GBA_BATTLE_STRATEGY_SCRATCH_EFB2_ADDR,
+            'efb4': GBA_BATTLE_STRATEGY_SCRATCH_EFB4_ADDR,
+            'efb6': GBA_BATTLE_STRATEGY_SCRATCH_EFB6_ADDR,
+            'efb7': GBA_BATTLE_STRATEGY_SCRATCH_EFB7_ADDR,
+            'efb8': GBA_BATTLE_STRATEGY_SCRATCH_EFB8_ADDR,
+            'efba': GBA_BATTLE_STRATEGY_SCRATCH_EFBA_ADDR,
+            'efbc': GBA_BATTLE_STRATEGY_SCRATCH_EFBC_ADDR,
+            'efbe': GBA_BATTLE_STRATEGY_SCRATCH_EFBE_ADDR,
+            'efc0': GBA_BATTLE_STRATEGY_SCRATCH_EFC0_ADDR,
+            'efc2': GBA_BATTLE_STRATEGY_SCRATCH_EFC2_ADDR,
+            'efc4': GBA_BATTLE_STRATEGY_SCRATCH_EFC4_ADDR,
+        },
+        'mode_ring_source': 'runtime_b_mode_next_0805a890',
+        'native_mode_ring_byte_materialized': True,
+    }
+    if battle is not None:
+        try:
+            battle.last_ai_strategy_scratch = dict(record)
+            if append_history:
+                history = list(getattr(battle, 'ai_strategy_scratch_history', []) or [])
+                history.append(dict(record))
+                battle.ai_strategy_scratch_history = history[-64:]
+        except Exception:
+            pass
+    return record
+
+
+def _battle_ai_targeted_defection_picker_08022ee4(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int) -> dict[str, Any] | None:
+    actor_id = int(getattr(actor, 'id', -1))
+    actor_force = int(getattr(actor, 'force_id', -1))
+    trace: list[dict[str, Any]] = []
+    roots = [(off, unit) for off, unit, _ in _alive_unit_rows(state, battle, 1 - int(side))]
+
+    def member_packet(root: Any, unit: Any, member: Any, picker_name: str, picker_addr: int, callback_addr: int, gate: dict[str, Any], score: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        x, y = _unit_xy(root, unit)
+        member_id = int(getattr(member, 'id', -1))
+        return {
+            'picker_name': picker_name,
+            'picker_addr': int(picker_addr),
+            'callback_addr': int(callback_addr),
+            'target_unit_officer_id': int(getattr(root, 'id', -1)),
+            'target_member_id': member_id,
+            'target_officer_id': member_id,
+            'target_name': _officer_name(member, member_id),
+            'target_x': int(x),
+            'target_y': int(y),
+            'target_troops': _troops(member, unit if member_id == int(getattr(root, 'id', -1)) else None),
+            'root_officer_id': int(getattr(root, 'id', -1)),
+            'root_name': _officer_name(root, -1),
+            'hard_gate': dict(gate),
+            'score_detail': dict(score or {}),
+        }
+
+    for picker_name, picker_addr, callback_addr, flag_kind in (
+        ('0x08024B18_mole', GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_A_ADDR, GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_A_CALLBACK_ADDR, 'mole'),
+        ('0x08024C40_broken', GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_B_ADDR, GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_B_CALLBACK_ADDR, 'broken'),
+    ):
+        for root, unit in roots:
+            gate = _battle_ai_defection_hard_gate_08032020(state, actor, root, unit)
+            members = _battle_ai_linked_member_officers(state, root)
+            hit: dict[str, Any] | None = None
+            for member in members:
+                owner_ok = _battle_ai_mole_owner_force_slot_08007110(member) == actor_force
+                flag_ok = _battle_ai_has_defection_mole_08008f24(member) if flag_kind == 'mole' else _battle_ai_has_defection_broken_08008f4c(member)
+                if flag_ok and owner_ok and bool(gate.get('allowed', False)):
+                    hit = member_packet(root, unit, member, picker_name, picker_addr, callback_addr, gate)
+                    break
+            trace.append({
+                'picker_name': picker_name,
+                'picker_addr': int(picker_addr),
+                'callback_addr': int(callback_addr),
+                'root_officer_id': int(getattr(root, 'id', -1)),
+                'member_count': len(members),
+                'selected_member_id': int(hit.get('target_member_id', -1)) if hit else -1,
+                'hard_gate': dict(gate),
+            })
+            if hit is not None:
+                hit['picker_trace'] = tuple(trace)
+                return hit
+
+    gold = gba_battle_side_local_gold_getter(state, int(side))
+    if int(gold.get('value', 0) or 0) <= 0x64:
+        trace.append({'picker_name': '0x08024D68_score', 'picker_addr': GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_C_ADDR, 'skipped_reason': 'side_local_gold_le_0x64', 'side_local_gold': dict(gold)})
+        return None
+    roll = int(rng.rand(0x42)) if hasattr(rng, 'rand') else 1
+    if roll != 0:
+        trace.append({'picker_name': '0x08024D68_score', 'picker_addr': GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_C_ADDR, 'skipped_reason': 'rng_gate_nonzero', 'rng_mod_0x42': int(roll), 'side_local_gold': dict(gold)})
+        return None
+    scratch = dict(getattr(battle, 'last_ai_strategy_scratch', {}) or {})
+    if int(scratch.get('actor_officer_id', -2)) != actor_id or int(scratch.get('actor_side', -1)) != (int(side) & 1):
+        scratch = _battle_ai_strategy_scratch_refresh_08023050(state, battle, actor, actor_unit, int(side), append_history=False)
+    efb0 = int(scratch.get('efb0', scratch.get('efb0_opposite_over_current_ratio', 0)) or 0)
+    threshold = 0x28 if efb0 > 0x96 else 0x32
+    best: dict[str, Any] | None = None
+    for root, unit in roots:
+        gate = _battle_ai_defection_hard_gate_08032020(state, actor, root, unit)
+        for member in _battle_ai_linked_member_officers(state, root):
+            if _battle_ai_has_defection_mole_08008f24(member):
+                continue
+            score = gba_battle_defection_score(state, actor_id, int(getattr(member, 'id', -1)))
+            score_value = int(score.get('score', 0) or 0)
+            if score_value <= threshold or not bool(gate.get('allowed', False)):
+                continue
+            packet = member_packet(root, unit, member, '0x08024D68_score', GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_C_ADDR, GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_C_CALLBACK_ADDR, gate, score)
+            packet['score_threshold'] = int(threshold)
+            packet['rng_mod_0x42'] = int(roll)
+            packet['side_local_gold'] = dict(gold)
+            if best is None or score_value > int(dict(best.get('score_detail', {}) or {}).get('score', 0) or 0):
+                best = packet
+    trace.append({
+        'picker_name': '0x08024D68_score',
+        'picker_addr': GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_C_ADDR,
+        'callback_addr': GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_C_CALLBACK_ADDR,
+        'selected_member_id': int(best.get('target_member_id', -1)) if best else -1,
+        'score_threshold': int(threshold),
+        'efb0_ratio': int(efb0),
+        'rng_mod_0x42': int(roll),
+        'side_local_gold': dict(gold),
+    })
+    if best is not None:
+        best['picker_trace'] = tuple(trace)
+        return best
+    return None
+
+
+def _battle_ai_resolve_targeted_defection_08031ca8(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, selection: Mapping[str, Any]) -> dict[str, Any]:
+    actor_id = int(getattr(actor, 'id', -1))
+    target_id = int(selection.get('target_member_id', selection.get('target_officer_id', -1)) or -1)
+    target = _get_officer(state, target_id)
+    target_unit = _find_unit(battle, int(selection.get('target_unit_officer_id', target_id) or target_id))
+    if actor_id < 0 or target is None:
+        return {'ok': False, 'blocked_reason': 'actor_or_target_not_found'}
+    before = {
+        'target_force_id': int(getattr(target, 'force_id', -1)),
+        'target_city_id': int(getattr(target, 'city_id', -1)),
+        'unit_force_id': int(getattr(target_unit, 'force_id', -1)) if target_unit is not None else -1,
+        'target_item_flags': int(getattr(target, 'item_flags', 0)),
+        'target_mole_owner_force_id': int(getattr(target, 'gba_mole_owner_force_id', -1)),
+    }
+    success = _battle_ai_has_defection_promise_08031268(target)
+    broken = _battle_ai_has_defection_broken_08008f4c(target)
+    apply: dict[str, Any]
+    if success:
+        new_force = int(getattr(actor, 'force_id', -1))
+        new_city = int(getattr(actor, 'city_id', getattr(target, 'city_id', -1)))
+        target.force_id = new_force
+        target.city_id = new_city
+        target.loyalty = max(50, min(100, int(getattr(target, 'loyalty', 0)) + 10))
+        if target_unit is not None and int(getattr(target_unit, 'officer_id', -1)) == int(getattr(target, 'id', -2)):
+            target_unit.force_id = new_force
+        apply = {'ok': True, 'applied': True, 'success_tail_addr': 0x08031B1C}
+    elif broken:
+        try:
+            target.force_id = -1
+            target.city_id = -1
+            target.item_flags = int(getattr(target, 'item_flags', 0)) | GBA_BATTLE_DEFECTION_BROKEN_FLAG
+            target.gba_mole_owner_force_id = -1
+        except Exception:
+            pass
+        apply = {'ok': True, 'applied': False, 'broken_cleared': True}
+    else:
+        apply = {'ok': True, 'applied': False}
+    cost_delta = 4 if success else 1
+    try:
+        actor.battle_side_cost_byte = int(getattr(actor, 'battle_side_cost_byte', 0)) + cost_delta
+    except Exception:
+        pass
+    tx, ty = _unit_xy(target, target_unit)
+    after = {
+        'target_force_id': int(getattr(target, 'force_id', -1)),
+        'target_city_id': int(getattr(target, 'city_id', -1)),
+        'unit_force_id': int(getattr(target_unit, 'force_id', -1)) if target_unit is not None else -1,
+        'target_item_flags': int(getattr(target, 'item_flags', 0)),
+        'target_mole_owner_force_id': int(getattr(target, 'gba_mole_owner_force_id', -1)),
+    }
+    return {
+        'ok': True,
+        'success': bool(success),
+        'family': 'targeted_defection_0x08022EE4',
+        'actor_officer_id': actor_id,
+        'actor_name': _officer_name(actor, actor_id),
+        'target_unit_officer_id': int(selection.get('target_unit_officer_id', target_id) or target_id),
+        'target_officer_id': target_id,
+        'target_name': _officer_name(target, target_id),
+        'target_x': int(tx),
+        'target_y': int(ty),
+        'result_branch': 'success_0x08031268' if success else 'promise_broken_0x08008F4C' if broken else 'failed_no_promise',
+        'cost_delta': int(cost_delta),
+        'apply': apply,
+        'before': before,
+        'after': after,
+        'selected_by': str(selection.get('picker_name', '')),
+        'targeted_picker_selection': dict(selection),
+        'resolve_addr': GBA_BATTLE_DEFECTION_RESOLVE_ADDR,
+    }
+
+
+def _try_battle_ai_targeted_defection_08022ee4(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]]) -> bool:
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0:
+        return False
+    selection = _battle_ai_targeted_defection_picker_08022ee4(state, battle, actor, actor_unit, side)
+    if selection is None:
+        return False
+    record = _battle_ai_resolve_targeted_defection_08031ca8(state, battle, actor, actor_unit, side, selection)
+    if not isinstance(record, Mapping) or not bool(record.get('ok', False)):
+        return False
+    record = dict(record)
+    record['gba_strategy_ladder_addr'] = GBA_BATTLE_AUTO_TARGETED_DEFECTION_PRECHECK_ADDR
+    record['gba_strategy_ladder_name'] = 'AUTO_TARGETED_NEGAERI_PRECHECK'
+    record['gba_strategy_function_addr'] = GBA_BATTLE_DEFECTION_RESOLVE_ADDR
+    record['gba_strategy_target_picker_addrs'] = (
+        GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_A_ADDR,
+        GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_B_ADDR,
+        GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_C_ADDR,
+    )
+    record['gba_strategy_target_picker_callback_addrs'] = (
+        GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_A_CALLBACK_ADDR,
+        GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_B_CALLBACK_ADDR,
+        GBA_BATTLE_AUTO_TARGETED_DEFECTION_PICKER_C_CALLBACK_ADDR,
+    )
+    record['native_targeted_defection_picker_order_modeled'] = True
+    _record_ai_command_action(
+        state,
+        battle,
+        actions,
+        round_no=round_no,
+        actor=actor,
+        actor_unit=actor_unit,
+        side=side,
+        action_key='defection',
+        record=record,
+    )
+    return True
+
+
+def _try_battle_ai_root_prechecks_08022fa8(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]]) -> bool:
+    if _try_battle_ai_self_preservation_08022b60(state, battle, actor, actor_unit, side, round_no, actions):
+        return True
+    if _try_battle_ai_current_cell_effect_escape_08022e78(state, battle, actor, actor_unit, side, round_no, actions):
+        return True
+    if _try_battle_ai_targeted_defection_08022ee4(state, battle, actor, actor_unit, side, round_no, actions):
+        return True
+    return False
+
+
+def _try_battle_ai_move_contact_08026ba0(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    ladder_name: str,
+    ladder_addr: int,
+    target: Any,
+    target_unit: Any,
+    tx: int,
+    ty: int,
+    dist: int,
+) -> bool:
+    ax, ay = _unit_xy(actor, actor_unit)
+    actor_id = int(getattr(actor, 'id', -1))
+    target_id = int(getattr(target, 'id', -1))
+    base_detail = {
+        'gba_strategy_ladder_addr': int(ladder_addr),
+        'gba_strategy_ladder_name': str(ladder_name),
+        'gba_strategy_function_addr': GBA_BATTLE_AUTO_MOVE_AND_CONTACT_WRAPPER_ADDR,
+    }
+    if dist <= 1:
+        local = gba_battle_local_attack_shell(state, actor_id, manual_target_id=target_id)
+        if not bool(local.get('ok', False)):
+            return False
+        detail = {**dict(local), **base_detail, 'battle_ai_action': 'move_contact_attack'}
+        _record_action(actions, GbaBattleSceneAction(
+            round_no=int(round_no),
+            actor_id=actor_id,
+            actor_name=_officer_name(actor, -1),
+            side=int(side),
+            action='attack',
+            target_id=target_id,
+            target_name=_officer_name(target, -1),
+            from_x=ax,
+            from_y=ay,
+            to_x=tx,
+            to_y=ty,
+            target_loss=int(local.get('target_loss', dict(local.get('damage', {}) or {}).get('target_loss', 0)) or 0),
+            actor_loss=int(local.get('actor_loss', dict(local.get('damage', {}) or {}).get('actor_loss', 0)) or 0),
+            target_troops_after=_troops(target, target_unit),
+            actor_troops_after=_troops(actor, actor_unit),
+            detail=detail,
+        ))
+        return True
+
+    step = _best_step_toward(state, battle, actor, actor_unit, tx, ty)
+    if step is None:
+        return False
+    nx, ny, dir_code = step
+    _refresh_readiness(actor, actor_unit, minimum=GBA_BATTLE_AI_MOVE_BUDGET)
+    move = gba_battle_execute_selected_move(state, actor_id, nx, ny, move_budget=GBA_BATTLE_AI_MOVE_BUDGET, allow_direct_move=True)
+    if not bool(move.get('ok', False)):
+        return False
+    detail = {
+        **base_detail,
+        'battle_ai_action': 'move_contact_move',
+        'dir_code': int(dir_code),
+        'move_result': dict(move),
+    }
+    _record_action(actions, GbaBattleSceneAction(
+        round_no=int(round_no),
+        actor_id=actor_id,
+        actor_name=_officer_name(actor, -1),
+        side=int(side),
+        action='move',
+        target_id=target_id,
+        target_name=_officer_name(target, -1),
+        from_x=ax,
+        from_y=ay,
+        to_x=nx,
+        to_y=ny,
+        actor_troops_after=_troops(actor, actor_unit),
+        detail=detail,
+    ))
+    return True
+
+
+def _try_battle_ai_wait_08027b3c(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int, target: Any | None = None) -> bool:
+    ax, ay = _unit_xy(actor, actor_unit)
+    actor_id = int(getattr(actor, 'id', -1))
+    target_id = int(getattr(target, 'id', -1)) if target is not None else -1
+    readiness_before = int(getattr(actor, 'battle_runtime_b16', getattr(actor_unit, 'runtime_readiness_byte', 0)) or 0)
+    try:
+        actor.battle_runtime_b16 = 0
+    except Exception:
+        pass
+    if actor_unit is not None:
+        for attr in ('runtime_readiness_byte', 'movement'):
+            try:
+                setattr(actor_unit, attr, 0)
+            except Exception:
+                pass
+    _record_action(actions, GbaBattleSceneAction(
+        round_no=int(round_no),
+        actor_id=actor_id,
+        actor_name=_officer_name(actor, -1),
+        side=int(side),
+        action='wait',
+        target_id=target_id,
+        target_name=_officer_name(target, -1) if target is not None else '',
+        from_x=ax,
+        from_y=ay,
+        to_x=ax,
+        to_y=ay,
+        actor_troops_after=_troops(actor, actor_unit),
+        detail={
+            'gba_strategy_ladder_addr': int(ladder_addr),
+            'gba_strategy_ladder_name': str(ladder_name),
+            'gba_strategy_function_addr': GBA_BATTLE_WAIT_ACTION_ADDR,
+            'battle_ai_action': 'wait_tail',
+            'readiness_before': int(readiness_before),
+            'readiness_after': 0,
+        },
+    ))
+    return True
+
+
+def _battle_ai_scratch_int(battle: Any, key: str, default: int = 0) -> int:
+    scratch = getattr(battle, 'last_ai_strategy_scratch', {}) if battle is not None else {}
+    if not isinstance(scratch, Mapping):
+        return int(default)
+    try:
+        value = scratch.get(str(key), default)
+        return int(default) if value is None else int(value)
+    except Exception:
+        return int(default)
+
+
+def _battle_ai_current_side_from_mode_0200f450_2(battle: Any, _unused_side: int) -> int:
+    mode = int(_battle_ai_current_mode_byte_0200f450_2(battle).get('mode', -1))
+    side = _battle_ai_side_from_mode_0803ff80(mode)
+    return int(side) if side >= 0 else -1
+
+
+def _battle_ai_random_chance_08071468(chance: int) -> dict[str, Any]:
+    chance_i = max(0, min(100, int(chance)))
+    roll = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+    return {
+        'random_chance_addr': GBA_BATTLE_RANDOM_CHANCE_ADDR,
+        'chance': int(chance_i),
+        'roll': int(roll),
+        'passed': bool(int(roll) < int(chance_i)),
+    }
+
+
+def _battle_ai_hidden_aggressive_trait_080084b0(officer: Any) -> int:
+    if officer is None:
+        return 0
+    for attr in ('profile_hidden_trait_slot1', 'hidden_trait_slot1', 'aggressive_trait', 'coercive_trait', 'battle_aggressive_trait'):
+        try:
+            return max(0, int(getattr(officer, attr))) & 0xFF
+        except Exception:
+            continue
+    word = int(getattr(officer, 'profile_hidden_traits_word', 0) or 0) & 0xFFFF
+    return (word >> 6) & 0x07
+
+
+def _battle_ai_hidden_soft_trait_0800842c(officer: Any) -> int:
+    if officer is None:
+        return 0
+    for attr in ('profile_hidden_trait_slot0', 'hidden_trait_slot0', 'soft_persuasion_trait', 'battle_soft_persuasion_trait'):
+        try:
+            return max(0, int(getattr(officer, attr))) & 0xFF
+        except Exception:
+            continue
+    word = int(getattr(officer, 'profile_hidden_traits_word', 0) or 0) & 0xFFFF
+    return (word >> 3) & 0x07
+
+
+def _battle_ai_linked_max_aggressive_trait_0805b4a4(state: Any, battle: Any, actor: Any, actor_unit: Any | None) -> dict[str, Any]:
+    root, _root_unit, root_id = _battle_ai_linked_root_0805a6b8(state, actor, actor_unit)
+    members = _battle_ai_linked_member_officers(state, root if root is not None else actor)
+    rows = tuple(
+        {
+            'officer_id': int(getattr(member, 'id', -1)),
+            'trait_080084b0': int(_battle_ai_hidden_aggressive_trait_080084b0(member)),
+        }
+        for member in members
+    )
+    value = max((int(row['trait_080084b0']) for row in rows), default=_battle_ai_hidden_aggressive_trait_080084b0(actor))
+    return {
+        'getter_addr': GBA_BATTLE_LINKED_MAX_AGGRESSIVE_TRAIT_ADDR,
+        'member_getter_addr': GBA_BATTLE_HIDDEN_AGGRESSIVE_TRAIT_GETTER_ADDR,
+        'linked_root_officer_id_0805a6b8': int(root_id),
+        'members': rows,
+        'value': int(value),
+    }
+
+
+def _battle_ai_linked_max_soft_trait_0805bfe8(state: Any, battle: Any, actor: Any, actor_unit: Any | None) -> dict[str, Any]:
+    root, _root_unit, root_id = _battle_ai_linked_root_0805a6b8(state, actor, actor_unit)
+    members = _battle_ai_linked_member_officers(state, root if root is not None else actor)
+    rows = tuple(
+        {
+            'officer_id': int(getattr(member, 'id', -1)),
+            'trait_0800842c': int(_battle_ai_hidden_soft_trait_0800842c(member)),
+        }
+        for member in members
+    )
+    value = max((int(row['trait_0800842c']) for row in rows), default=_battle_ai_hidden_soft_trait_0800842c(actor))
+    return {
+        'getter_addr': GBA_BATTLE_LINKED_MAX_SOFT_TRAIT_ADDR,
+        'member_getter_addr': GBA_BATTLE_HIDDEN_SOFT_TRAIT_GETTER_ADDR,
+        'linked_root_officer_id_0805a6b8': int(root_id),
+        'members': rows,
+        'value': int(value),
+    }
+
+
+def _battle_ai_linked_max_effective_intelligence(state: Any, actor: Any, actor_unit: Any | None) -> dict[str, Any]:
+    root, _root_unit, root_id = _battle_ai_linked_root_0805a6b8(state, actor, actor_unit)
+    members = _battle_ai_linked_member_officers(state, root if root is not None else actor)
+    rows = tuple(
+        {
+            'officer_id': int(getattr(member, 'id', -1)),
+            'effective_intelligence_08006bac': int(_battle_ai_effective_intelligence_08006bac(member)),
+        }
+        for member in members
+    )
+    value = max((int(row['effective_intelligence_08006bac']) for row in rows), default=_battle_ai_effective_intelligence_08006bac(actor))
+    return {
+        'getter_addr': GBA_BATTLE_EFFECTIVE_INTELLIGENCE_GETTER_ADDR,
+        'linked_root_officer_id_0805a6b8': int(root_id),
+        'members': rows,
+        'value': int(value),
+    }
+
+
+def _battle_ai_auto_enemy_trick_prefilter_08024f50(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+    ratio_limit: int,
+) -> dict[str, Any]:
+    eff = _battle_ai_linked_max_effective_intelligence(state, actor, actor_unit)
+    soft = _battle_ai_linked_max_soft_trait_0805bfe8(state, battle, actor, actor_unit)
+    aggressive = _battle_ai_linked_max_aggressive_trait_0805b4a4(state, battle, actor, actor_unit)
+    eff_int = int(eff.get('value', 0) or 0)
+    soft_trait = int(soft.get('value', 0) or 0)
+    aggressive_trait = int(aggressive.get('value', 0) or 0)
+    low_int_roll = -1
+    reject_seed = 0
+    if eff_int <= 0x45:
+        reject_seed = max(0, min(100, 100 - (eff_int + 4 * soft_trait)))
+        low_int_roll = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+        if low_int_roll < reject_seed:
+            return {
+                'ok': True,
+                'passed': False,
+                'reason': 'low_int_prefilter_rejected',
+                'prefilter_addr': GBA_BATTLE_AUTO_ENEMY_TRICK_PREFILTER_ADDR,
+                'ratio_limit': int(ratio_limit),
+                'efb0_opposite_over_current_ratio': int(_battle_ai_scratch_int(battle, 'efb0')),
+                'eff_int_0200effc': int(eff_int),
+                'soft_trait': int(soft_trait),
+                'aggressive_trait': int(aggressive_trait),
+                'reject_seed': int(reject_seed),
+                'low_int_roll': int(low_int_roll),
+                'chance_roll': -1,
+                'chance': 0,
+                'effective_int_detail': eff,
+                'soft_trait_detail': soft,
+                'aggressive_trait_detail': aggressive,
+            }
+    chance = (7 * (aggressive_trait - soft_trait + 7)) // 2
+    efb0 = int(_battle_ai_scratch_int(battle, 'efb0'))
+    if efb0 < int(ratio_limit):
+        return {
+            'ok': True,
+            'passed': False,
+            'reason': 'efb0_below_ratio_limit',
+            'prefilter_addr': GBA_BATTLE_AUTO_ENEMY_TRICK_PREFILTER_ADDR,
+            'ratio_limit': int(ratio_limit),
+            'efb0_opposite_over_current_ratio': int(efb0),
+            'eff_int_0200effc': int(eff_int),
+            'soft_trait': int(soft_trait),
+            'aggressive_trait': int(aggressive_trait),
+            'reject_seed': int(reject_seed),
+            'low_int_roll': int(low_int_roll),
+            'chance_roll': -1,
+            'chance': int(chance),
+            'effective_int_detail': eff,
+            'soft_trait_detail': soft,
+            'aggressive_trait_detail': aggressive,
+        }
+    chance_roll = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+    passed = not (chance_roll < int(chance))
+    return {
+        'ok': True,
+        'passed': bool(passed),
+        'reason': 'prefilter_passed' if passed else 'coercive_soft_chance_rejected',
+        'prefilter_addr': GBA_BATTLE_AUTO_ENEMY_TRICK_PREFILTER_ADDR,
+        'ratio_limit': int(ratio_limit),
+        'efb0_opposite_over_current_ratio': int(efb0),
+        'eff_int_0200effc': int(eff_int),
+        'soft_trait': int(soft_trait),
+        'aggressive_trait': int(aggressive_trait),
+        'reject_seed': int(reject_seed),
+        'low_int_roll': int(low_int_roll),
+        'chance_roll': int(chance_roll),
+        'chance': int(chance),
+        'effective_int_detail': eff,
+        'soft_trait_detail': soft,
+        'aggressive_trait_detail': aggressive,
+    }
+
+
+def _battle_ai_auto_enemy_trick_entry_gate(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+    action_key: str,
+) -> dict[str, Any]:
+    soft = _battle_ai_linked_max_soft_trait_0805bfe8(state, battle, actor, actor_unit)
+    soft_trait = int(soft.get('value', 0) or 0)
+    step = _battle_ai_current_work_byte_0200f450(battle, 0)
+    if action_key == 'false_report':
+        prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0xC8)
+        gate_chance = int(step) + 5
+        gate_roll = int(rng.rand(100)) if bool(prefilter.get('passed', False)) and hasattr(rng, 'rand') else -1
+        passed = bool(prefilter.get('passed', False)) and gate_roll < gate_chance
+        reason = 'passed' if passed else ('step_gate_rejected' if bool(prefilter.get('passed', False)) else str(prefilter.get('reason', 'prefilter_failed')))
+        picker_addr = 0x080251FC
+    elif action_key == 'friendly_fire':
+        gate_chance = 7 * soft_trait + 5
+        gate_roll = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+        if gate_roll < gate_chance:
+            prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0x5A)
+            passed = bool(prefilter.get('passed', False))
+            reason = 'passed' if passed else str(prefilter.get('reason', 'prefilter_failed'))
+        else:
+            prefilter = {'ok': True, 'passed': False, 'reason': 'not_reached_after_soft_gate'}
+            passed = False
+            reason = 'soft_gate_rejected'
+        picker_addr = 0x08025028
+    elif action_key == 'confusion':
+        gate_chance = 7 * soft_trait + 5
+        gate_roll = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+        if gate_roll < gate_chance:
+            prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0x78)
+            passed = bool(prefilter.get('passed', False))
+            reason = 'passed' if passed else str(prefilter.get('reason', 'prefilter_failed'))
+        else:
+            prefilter = {'ok': True, 'passed': False, 'reason': 'not_reached_after_soft_gate'}
+            passed = False
+            reason = 'soft_gate_rejected'
+        picker_addr = 0x080250C4
+    elif action_key == 'chain':
+        gate_chance = 7 * soft_trait + 5
+        gate_roll = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+        if gate_roll < gate_chance:
+            prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0x78)
+            passed = bool(prefilter.get('passed', False))
+            reason = 'passed' if passed else str(prefilter.get('reason', 'prefilter_failed'))
+        else:
+            prefilter = {'ok': True, 'passed': False, 'reason': 'not_reached_after_soft_gate'}
+            passed = False
+            reason = 'soft_gate_rejected'
+        picker_addr = 0x08025160
+    elif action_key == 'taunt':
+        prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0x96)
+        gate_chance = int(step) >> 1
+        gate_roll = int(rng.rand(100)) if bool(prefilter.get('passed', False)) and hasattr(rng, 'rand') else -1
+        passed = bool(prefilter.get('passed', False)) and gate_roll < gate_chance
+        reason = 'passed' if passed else ('step_gate_rejected' if bool(prefilter.get('passed', False)) else str(prefilter.get('reason', 'prefilter_failed')))
+        picker_addr = 0x0802528C
+    else:
+        return {'ok': True, 'passed': True, 'reason': 'no_enemy_trick_entry_gate', 'action_key': str(action_key)}
+    return {
+        'ok': True,
+        'passed': bool(passed),
+        'reason': str(reason),
+        'action_key': str(action_key),
+        'auto_picker_addr': int(picker_addr),
+        'selector_addr': GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR,
+        'gate_chance': int(gate_chance),
+        'gate_roll': int(gate_roll),
+        'step_0200f450_0': int(step),
+        'soft_trait': int(soft_trait),
+        'soft_trait_detail': soft,
+        'prefilter_08024f50': prefilter,
+        'target_callback_rng_order_note': 'python_target_list_is_built_before_entry_gate',
+    }
+
+
+def _battle_ai_runtime_b_head_active_0805bea8(officer: Any, unit: Any | None = None) -> bool:
+    for obj in (unit, officer):
+        if obj is None:
+            continue
+        try:
+            flags = int(getattr(obj, 'battle_runtime_flags1a'))
+        except Exception:
+            continue
+        if flags >= 0:
+            return bool(flags & 0x20)
+    return False
+
+
+def _battle_ai_adjacent_weak_target_picker_080248e4(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int) -> dict[str, Any]:
+    ax, ay = _unit_xy(actor, actor_unit)
+    rows: list[dict[str, Any]] = []
+    if gba_battle_route_valid_cell(ax, ay):
+        for enemy, enemy_unit, enemy_side in _alive_unit_rows(state, battle, 1 - (int(side) & 1)):
+            ex, ey = _unit_xy(enemy, enemy_unit)
+            if not gba_battle_route_valid_cell(ex, ey):
+                continue
+            relation = int(gba_battle_hex_distance(ax, ay, ex, ey))
+            troops = max(0, _troops(enemy, enemy_unit))
+            accepted = relation <= 1
+            score = 0
+            if accepted:
+                score = max(0, (0x7724 - troops) // 500)
+                if _battle_ai_runtime_b_head_active_0805bea8(enemy, enemy_unit):
+                    score *= 5
+            rows.append({
+                'officer_id': int(getattr(enemy, 'id', -1)),
+                'relation_0802cb60': int(relation),
+                'troops_runtime_b12_0805acf8': int(troops),
+                'head_active_0805bea8': bool(_battle_ai_runtime_b_head_active_0805bea8(enemy, enemy_unit)),
+                'score_08023e34': int(score),
+                'accepted': bool(accepted and score > 0),
+                'enemy_side': int(enemy_side),
+            })
+    candidates = [row for row in rows if bool(row.get('accepted', False))]
+    candidates.sort(key=lambda row: (-int(row['score_08023e34']), int(row['relation_0802cb60']), int(row['officer_id'])))
+    selected_id = int(candidates[0]['officer_id']) if candidates else 0xFFFF
+    selected = _get_officer(state, selected_id) if selected_id != 0xFFFF else None
+    selected_unit = _find_unit(battle, selected_id) if selected_id != 0xFFFF else None
+    return {
+        'picker_addr': GBA_BATTLE_AUTO_WEAK_ADJACENT_PICKER_ADDR,
+        'callback_addr': GBA_BATTLE_AUTO_WEAK_ADJACENT_CALLBACK_ADDR,
+        'selected_officer_id': int(selected_id),
+        'selected_troops_0805acf8': int(_troops(selected, selected_unit)) if selected is not None else 0,
+        'scan_rows': tuple(rows),
+        'candidate_count': len(candidates),
+    }
+
+
+def _battle_ai_mode_weighted_b15_average_08040674(state: Any, battle: Any, mode: int) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = []
+    total_troops = 0
+    weighted = 0
+    for off, unit in _battle_ai_mode_ring_rows_0803fe9c(state, battle, int(mode), include_non_heads=True):
+        troops = max(0, _troops(off, unit))
+        b15 = max(0, int(getattr(off, 'battle_runtime_b15', getattr(unit, 'training', 0)) or 0)) & 0xFF
+        total_troops += troops
+        weighted += troops * b15
+        rows.append({
+            'officer_id': int(getattr(off, 'id', -1)),
+            'troops_0805acf8': int(troops),
+            'runtime_b15': int(b15),
+        })
+    value = (weighted // total_troops) if total_troops > 0 else 0
+    return {
+        'average_addr': GBA_BATTLE_MODE_WEIGHTED_B15_AVERAGE_ADDR,
+        'mode': int(mode),
+        'total_troops': int(total_troops),
+        'weighted_sum': int(weighted),
+        'value': int(value) & 0xFF,
+        'rows': tuple(rows),
+    }
+
+
+def _battle_ai_try_ladder_move_to_escape_08025f30(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    ladder_name: str,
+    ladder_addr: int,
+    branch: str,
+    gate: Mapping[str, Any] | None = None,
+) -> bool:
+    pressure = _battle_ai_nearby_enemy_pressure_08024acc(state, battle, actor, actor_unit, side)
+    if pressure is None:
+        return False
+    pressure_with_gate = {**dict(pressure), 'ladder_branch': str(branch)}
+    if gate is not None:
+        pressure_with_gate['ladder_gate'] = dict(gate)
+    return _try_battle_ai_move_to_escape_08025f30(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        side,
+        round_no,
+        actions,
+        pressure=pressure_with_gate,
+        ladder_name=ladder_name,
+        ladder_addr=ladder_addr,
+        branch=branch,
+    )
+
+
+def _battle_ai_strong_target_picker_08024a5c(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int) -> dict[str, Any]:
+    current_side = _battle_ai_current_side_from_mode_0200f450_2(battle, side)
+    if int(current_side) < 0:
+        return {
+            'picker_addr': GBA_BATTLE_AUTO_STRONG_TARGET_PICKER_ADDR,
+            'callback_addr': 0x08024054,
+            'selected_officer_id': 0xFFFF,
+            'selected_x': -1,
+            'selected_y': -1,
+            'reason': 'current_mode_byte_unmaterialized',
+            'current_mode': _battle_ai_current_mode_byte_0200f450_2(battle),
+            'candidate_count': 0,
+            'scan_rows': (),
+        }
+    relation_limit = 4 if int(current_side) == 1 else 3
+    actor_troops = max(0, _troops(actor, actor_unit))
+    min_troops = 3 * int(actor_troops)
+    ax, ay = _unit_xy(actor, actor_unit)
+    rows: list[dict[str, Any]] = []
+    if gba_battle_route_valid_cell(ax, ay):
+        for enemy, enemy_unit, enemy_side in _alive_unit_rows(state, battle, 1 - (int(side) & 1)):
+            ex, ey = _unit_xy(enemy, enemy_unit)
+            if not gba_battle_route_valid_cell(ex, ey):
+                continue
+            relation = int(gba_battle_hex_distance(ax, ay, ex, ey))
+            troops = max(0, _troops(enemy, enemy_unit))
+            accepted = relation <= relation_limit and troops >= min_troops
+            rows.append({
+                'officer_id': int(getattr(enemy, 'id', -1)),
+                'relation_0802cb60': int(relation),
+                'troops_runtime_b12': int(troops),
+                'enemy_side': int(enemy_side),
+                'accepted': bool(accepted),
+            })
+    candidates = [row for row in rows if bool(row.get('accepted', False))]
+    candidates.sort(key=lambda row: (-int(row['troops_runtime_b12']), int(row['relation_0802cb60']), int(row['officer_id'])))
+    selected_id = int(candidates[0]['officer_id']) if candidates else 0xFFFF
+    selected = _get_officer(state, selected_id) if selected_id != 0xFFFF else None
+    selected_unit = _find_unit(battle, selected_id) if selected_id != 0xFFFF else None
+    sx, sy = _unit_xy(selected, selected_unit) if selected is not None else (-1, -1)
+    return {
+        'picker_addr': GBA_BATTLE_AUTO_STRONG_TARGET_PICKER_ADDR,
+        'callback_addr': 0x08024054,
+        'selected_officer_id': int(selected_id),
+        'selected_x': int(sx),
+        'selected_y': int(sy),
+        'relation_limit_0200effe': int(relation_limit),
+        'min_troops_0200effc': int(min_troops),
+        'actor_troops_runtime_b12': int(actor_troops),
+        'scan_rows': tuple(rows),
+        'candidate_count': len(candidates),
+    }
+
+
+def _try_battle_ai_def_top_ladder_0802231c(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    ladder_name: str,
+    ladder_addr: int,
+    target: Any,
+    target_unit: Any,
+    tx: int,
+    ty: int,
+    dist: int,
+) -> bool:
+    current_side = _battle_ai_current_side_from_mode_0200f450_2(battle, side)
+    opposite_side = int(current_side) ^ 1
+    efb0 = _battle_ai_scratch_int(battle, 'efb0')
+    efb4 = _battle_ai_scratch_int(battle, 'efb4_opposite_side_mode_count_08040834')
+    efc4 = _battle_ai_scratch_int(battle, 'efc4_weaker_side_selector', 0xFFFF)
+    special_gate = _battle_ai_special_terrain_global_gate_0803f000(battle)
+    direct_gate = _battle_ai_direct_move_current_gate_0803efbc(battle)
+
+    if special_gate == 0 and direct_gate == 0:
+        if efc4 == opposite_side:
+            if _battle_ai_try_ladder_move_to_escape_08025f30(
+                state, battle, actor, actor_unit, side, round_no, actions,
+                ladder_name=ladder_name, ladder_addr=ladder_addr,
+                branch='def_top_non_special_weaker_opposite_move_to_escape',
+                gate={'efc4_weaker_side_selector': int(efc4), 'current_side': int(current_side)},
+            ):
+                return True
+            return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+        if _try_battle_ai_tricks_08027960(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+        trait = _battle_ai_linked_max_aggressive_trait_0805b4a4(state, battle, actor, actor_unit)
+        threshold = int(trait.get('value', 0) or 0) * 8 + 0xC8
+        if efb0 > threshold:
+            chance = _battle_ai_random_chance_08071468(0x19)
+            if bool(chance.get('passed', False)) and _battle_ai_try_ladder_move_to_escape_08025f30(
+                state, battle, actor, actor_unit, side, round_no, actions,
+                ladder_name=ladder_name, ladder_addr=ladder_addr,
+                branch='def_top_non_special_ratio_move_to_escape',
+                gate={'efb0': int(efb0), 'threshold': int(threshold), 'trait_0805b4a4': dict(trait), 'random_08071468': dict(chance)},
+            ):
+                return True
+        if _try_battle_ai_move_contact_08026ba0(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target, target_unit=target_unit, tx=tx, ty=ty, dist=dist):
+            return True
+        if _try_battle_ai_fire_0802709c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, mode=1):
+            return True
+        if _try_battle_ai_coop_08026944(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+        return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+
+    if _try_battle_ai_appear_bushou_080277e4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    if efb0 > 0x78 and _try_battle_ai_make_away_08026590(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    if efc4 == current_side and efb4 == 1 and dist <= 2:
+        if _try_battle_ai_move_contact_08026ba0(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target, target_unit=target_unit, tx=tx, ty=ty, dist=dist):
+            return True
+    gate_state = _battle_ai_gate_state_0803eea8(battle)
+    if gate_state <= 0x14:
+        chance = _battle_ai_random_chance_08071468(0x32)
+        if bool(chance.get('passed', False)) and _try_battle_ai_gate_repair_0802542c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+    if _try_battle_ai_tricks_08027960(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    if _try_battle_ai_fire_0802709c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, mode=0):
+        return True
+    if _try_battle_ai_ranged_080266e8(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    trait = _battle_ai_linked_max_aggressive_trait_0805b4a4(state, battle, actor, actor_unit)
+    threshold = int(trait.get('value', 0) or 0) * 8 + 0x96
+    if efb0 > threshold:
+        chance = _battle_ai_random_chance_08071468(0x4B)
+        if bool(chance.get('passed', False)) and _battle_ai_try_ladder_move_to_escape_08025f30(
+            state, battle, actor, actor_unit, side, round_no, actions,
+            ladder_name=ladder_name, ladder_addr=ladder_addr,
+            branch='def_top_ratio_move_to_escape',
+            gate={'efb0': int(efb0), 'threshold': int(threshold), 'trait_0805b4a4': dict(trait), 'random_08071468': dict(chance)},
+        ):
+            return True
+    if _try_battle_ai_move_contact_08026ba0(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target, target_unit=target_unit, tx=tx, ty=ty, dist=dist):
+        return True
+    if _try_battle_ai_coop_08026944(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+
+
+def _try_battle_ai_def_zako_ladder_08022570(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    ladder_name: str,
+    ladder_addr: int,
+    target: Any,
+    target_unit: Any,
+    tx: int,
+    ty: int,
+    dist: int,
+) -> bool:
+    current_side = _battle_ai_current_side_from_mode_0200f450_2(battle, side)
+    efb0 = _battle_ai_scratch_int(battle, 'efb0')
+    efb8 = _battle_ai_scratch_int(battle, 'efb8_selected_strength_plus1_0805acf8')
+    efc0 = _battle_ai_scratch_int(battle, 'efc0_current_primary_active_08009040')
+    efc4 = _battle_ai_scratch_int(battle, 'efc4_weaker_side_selector', 0xFFFF)
+
+    if _battle_ai_gate_state_0803eea8(battle) <= 0x14:
+        chance = _battle_ai_random_chance_08071468(0x32)
+        if bool(chance.get('passed', False)) and _try_battle_ai_gate_repair_0802542c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+    if efc4 == (int(current_side) ^ 1):
+        if _try_battle_ai_defection_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+        return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+    if _try_battle_ai_tricks_08027960(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+
+    weak = _battle_ai_adjacent_weak_target_picker_080248e4(state, battle, actor, actor_unit, side)
+    weak_id = int(weak.get('selected_officer_id', 0xFFFF) or 0xFFFF)
+    if weak_id != 0xFFFF:
+        candidate_strength = int(weak.get('selected_troops_0805acf8', 0) or 0)
+        skip_charge = candidate_strength >= (max(0, int(efb8)) >> 2) and efc4 != current_side
+        if not skip_charge and _try_battle_ai_charge_080267ec(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+        if _try_battle_ai_duel_08026a84(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+        if _try_battle_ai_ranged_080266e8(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+        if _try_battle_ai_coop_08026944(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+
+    if efc4 == current_side:
+        if _try_battle_ai_move_contact_08026ba0(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target, target_unit=target_unit, tx=tx, ty=ty, dist=dist):
+            return True
+    if efb0 <= 0x50:
+        if _try_battle_ai_charge_080267ec(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+        if _try_battle_ai_move_contact_08026ba0(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target, target_unit=target_unit, tx=tx, ty=ty, dist=dist):
+            return True
+        return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+
+    if efb0 > 0x96:
+        if efc0 != 0 and _try_battle_ai_defection_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+        trait = _battle_ai_linked_max_aggressive_trait_0805b4a4(state, battle, actor, actor_unit)
+        if int(trait.get('value', 0) or 0) > 5:
+            if _try_battle_ai_move_contact_08026ba0(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target, target_unit=target_unit, tx=tx, ty=ty, dist=dist):
+                return True
+            return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+        if _try_battle_ai_defection_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+        return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+
+    trait = _battle_ai_linked_max_aggressive_trait_0805b4a4(state, battle, actor, actor_unit)
+    if int(trait.get('value', 0) or 0) > 4:
+        if _try_battle_ai_move_contact_08026ba0(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target, target_unit=target_unit, tx=tx, ty=ty, dist=dist):
+            return True
+        return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+    if _battle_ai_special_terrain_global_gate_0803f000(battle) != 0:
+        chance = _battle_ai_random_chance_08071468(0x50)
+        if bool(chance.get('passed', False)) and _try_battle_ai_defection_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+    return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+
+
+def _try_battle_ai_off_top_ladder_080227ec(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    ladder_name: str,
+    ladder_addr: int,
+    target: Any,
+    target_unit: Any,
+    tx: int,
+    ty: int,
+    dist: int,
+) -> bool:
+    current_side = _battle_ai_current_side_from_mode_0200f450_2(battle, side)
+    efb2 = _battle_ai_scratch_int(battle, 'efb2_same_side_mode_count_08040834')
+    efba = _battle_ai_scratch_int(battle, 'efba_selected_share')
+    efc4 = _battle_ai_scratch_int(battle, 'efc4_weaker_side_selector', 0xFFFF)
+    efc2 = _battle_ai_scratch_int(battle, 'efc2_special_gate_forced_selector')
+
+    if efc4 == (int(current_side) ^ 1) and efc2 == 0:
+        avg = _battle_ai_mode_weighted_b15_average_08040674(state, battle, 0)
+        if int(avg.get('value', 0) or 0) > 0x14:
+            if _battle_ai_try_ladder_move_to_escape_08025f30(
+                state, battle, actor, actor_unit, side, round_no, actions,
+                ladder_name=ladder_name,
+                ladder_addr=ladder_addr,
+                branch='off_top_forced_opposite_move_to_escape',
+                gate={'efc4_weaker_side_selector': int(efc4), 'efc2_special_gate_forced_selector': int(efc2), 'mode_average_08040674': dict(avg)},
+            ):
+                return True
+            return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+    if _try_battle_ai_fire_0802709c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, mode=1):
+        return True
+    if _try_battle_ai_tricks_08027960(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    threshold = 0x3C if efb2 == 0 else (0x3C // max(1, int(efb2)))
+    if efba > threshold:
+        if _try_battle_ai_move_contact_08026ba0(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target, target_unit=target_unit, tx=tx, ty=ty, dist=dist):
+            return True
+    if _try_battle_ai_ranged_080266e8(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    if _try_battle_ai_duel_08026a84(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    if _try_battle_ai_fire_0802709c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, mode=0):
+        return True
+    return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+
+
+def _try_battle_ai_off_zako_ladder_080228f8(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    ladder_name: str,
+    ladder_addr: int,
+    target: Any,
+    target_unit: Any,
+    tx: int,
+    ty: int,
+    dist: int,
+) -> bool:
+    current_side = _battle_ai_current_side_from_mode_0200f450_2(battle, side)
+    efc4 = _battle_ai_scratch_int(battle, 'efc4_weaker_side_selector', 0xFFFF)
+    efc2 = _battle_ai_scratch_int(battle, 'efc2_special_gate_forced_selector')
+    efb6 = _battle_ai_scratch_int(battle, 'efb6_current_pressure_08023ab8')
+    if efc4 == (int(current_side) ^ 1) and efc2 == 0:
+        if _try_battle_ai_defection_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+        return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+    if _try_battle_ai_tricks_08027960(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    if _try_battle_ai_ranged_080266e8(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    if _try_battle_ai_fire_0802709c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, mode=1):
+        return True
+    if _try_battle_ai_duel_08026a84(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    if _try_battle_ai_charge_080267ec(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    if _battle_ai_special_terrain_global_gate_0803f000(battle) == 0:
+        if _try_battle_ai_move_contact_08026ba0(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target, target_unit=target_unit, tx=tx, ty=ty, dist=dist):
+            return True
+        if _try_battle_ai_fire_0802709c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, mode=0):
+            return True
+        return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+    trait = _battle_ai_linked_max_aggressive_trait_0805b4a4(state, battle, actor, actor_unit)
+    if int(trait.get('value', 0) or 0) <= 4:
+        strong = _battle_ai_strong_target_picker_08024a5c(state, battle, actor, actor_unit, side)
+        strong_id = int(strong.get('selected_officer_id', 0xFFFF) or 0xFFFF)
+        if strong_id != 0xFFFF:
+            strong_off = _get_officer(state, strong_id)
+            strong_unit = _find_unit(battle, strong_id)
+            sx, sy = _unit_xy(strong_off, strong_unit)
+            strong_dist = int(gba_battle_hex_distance(*_unit_xy(actor, actor_unit), sx, sy)) if gba_battle_route_valid_cell(sx, sy) else 999
+            if dist > strong_dist and efb6 > 5:
+                if _try_battle_ai_move_contact_08026ba0(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=strong_off, target_unit=strong_unit, tx=sx, ty=sy, dist=strong_dist):
+                    return True
+    if _try_battle_ai_move_contact_08026ba0(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target, target_unit=target_unit, tx=tx, ty=ty, dist=dist):
+        return True
+    if _try_battle_ai_fire_0802709c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, mode=0):
+        return True
+    return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+
+
+def _try_battle_ai_sup_other_ladder_08022a7c(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    ladder_name: str,
+    ladder_addr: int,
+    target: Any,
+    target_unit: Any,
+    tx: int,
+    ty: int,
+    dist: int,
+) -> bool:
+    current_side = _battle_ai_current_side_from_mode_0200f450_2(battle, side)
+    efc4 = _battle_ai_scratch_int(battle, 'efc4_weaker_side_selector', 0xFFFF)
+    efc2 = _battle_ai_scratch_int(battle, 'efc2_special_gate_forced_selector')
+    if efc4 == (int(current_side) ^ 1) and efc2 == 0:
+        if _try_battle_ai_defection_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+            return True
+    if _try_battle_ai_ranged_080266e8(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    if _try_battle_ai_fire_0802709c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, mode=1):
+        return True
+    if _try_battle_ai_duel_08026a84(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    if _try_battle_ai_charge_080267ec(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    if _try_battle_ai_coop_08026944(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        return True
+    if _try_battle_ai_move_contact_08026ba0(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target, target_unit=target_unit, tx=tx, ty=ty, dist=dist):
+        return True
+    if _try_battle_ai_fire_0802709c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, mode=0):
+        return True
+    return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+
+
+def _try_battle_ai_commands(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    target: Any,
+    target_unit: Any,
+    tx: int,
+    ty: int,
+    dist: int,
+) -> bool:
+    if _try_battle_ai_root_prechecks_08022fa8(state, battle, actor, actor_unit, side, round_no, actions):
+        return True
+    ladder_name, ladder_addr = _battle_ai_ladder_for_actor(side, actor)
+    if ladder_name == 'DEF_TOP_LAST_WAIT_CHANCE':
+        return _try_battle_ai_def_top_ladder_0802231c(
+            state, battle, actor, actor_unit, side, round_no, actions,
+            ladder_name=ladder_name,
+            ladder_addr=ladder_addr,
+            target=target,
+            target_unit=target_unit,
+            tx=tx,
+            ty=ty,
+            dist=dist,
+        )
+    if ladder_name == 'OFF_ZAKO_LAST_WAIT_CHANCE':
+        return _try_battle_ai_off_zako_ladder_080228f8(
+            state, battle, actor, actor_unit, side, round_no, actions,
+            ladder_name=ladder_name,
+            ladder_addr=ladder_addr,
+            target=target,
+            target_unit=target_unit,
+            tx=tx,
+            ty=ty,
+            dist=dist,
+        )
+    if ladder_name == 'SUP_OTHER_LAST_WAIT_CHANCE':
+        return _try_battle_ai_sup_other_ladder_08022a7c(
+            state, battle, actor, actor_unit, side, round_no, actions,
+            ladder_name=ladder_name,
+            ladder_addr=ladder_addr,
+            target=target,
+            target_unit=target_unit,
+            tx=tx,
+            ty=ty,
+            dist=dist,
+        )
+    if ladder_name == 'DEF_ZAKO_LAST_WAIT_CHANCE':
+        return _try_battle_ai_def_zako_ladder_08022570(
+            state, battle, actor, actor_unit, side, round_no, actions,
+            ladder_name=ladder_name,
+            ladder_addr=ladder_addr,
+            target=target,
+            target_unit=target_unit,
+            tx=tx,
+            ty=ty,
+            dist=dist,
+        )
+    if ladder_name == 'OFF_TOP_LAST_WAIT_CHANCE':
+        return _try_battle_ai_off_top_ladder_080227ec(
+            state, battle, actor, actor_unit, side, round_no, actions,
+            ladder_name=ladder_name,
+            ladder_addr=ladder_addr,
+            target=target,
+            target_unit=target_unit,
+            tx=tx,
+            ty=ty,
+            dist=dist,
+        )
+    return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+
+
+def _execute_actor_turn(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]]) -> None:
+    if _troops(actor, actor_unit) <= 0:
+        return
+    _battle_ai_set_current_mode_byte_for_side(battle, side)
+    _battle_ai_strategy_scratch_refresh_08023050(state, battle, actor, actor_unit, side)
+    target_pack = _nearest_enemy(state, battle, actor, actor_unit, side)
+    if target_pack is None:
+        return
+    target, target_unit, tx, ty = target_pack
+    ax, ay = _unit_xy(actor, actor_unit)
+    dist = int(gba_battle_hex_distance(ax, ay, tx, ty)) if gba_battle_route_valid_cell(ax, ay) else 999
+    if _try_battle_ai_commands(state, battle, actor, actor_unit, side, round_no, actions, target=target, target_unit=target_unit, tx=tx, ty=ty, dist=dist):
+        return
+
+
+def _set_battle_unit_turn_flags(unit: Any, *, can_act: bool, can_move: bool) -> None:
+    for attr, value in (('can_act', bool(can_act)), ('can_move', bool(can_move))):
+        if hasattr(unit, attr):
+            try:
+                setattr(unit, attr, value)
+            except Exception:
+                pass
+
+
+def _refresh_battle_unit_turn(state: Any, unit: Any, *, readiness: int = 7) -> None:
+    officer = _get_officer(state, int(getattr(unit, 'officer_id', -1)))
+    _set_battle_unit_turn_flags(unit, can_act=True, can_move=True)
+    if officer is not None:
+        _refresh_readiness(officer, unit, minimum=int(readiness))
+
+
+def gba_battle_manual_end_player_round(
+    state: Any,
+    commandable_force_ids: Any = (),
+) -> dict[str, Any]:
+    """Finish one manually controlled battle round and run non-player units.
+
+    The full auto resolver keeps acting until the battle ends.  This wrapper
+    advances only the opposing side for the current tactical round, then resets
+    all surviving units for the next player round.
+    """
+    battle = _battle(state)
+    if battle is None:
+        return {'ok': False, 'reason': 'no_active_battle'}
+    commandable = {int(v) for v in list(commandable_force_ids or []) if int(v) >= 0}
+    if not commandable:
+        commandable = {int(getattr(battle, 'attacker_force_id', -1))}
+    round_no = max(1, int(getattr(battle, 'turn_number', 0) or 1))
+    actions: list[dict[str, Any]] = []
+    order = _alive_unit_rows(state, battle)
+    order.sort(key=lambda row: (int(row[2]), int(getattr(row[0], 'id', 0))))
+    enemy_order = [
+        (actor, unit, side)
+        for actor, unit, side in order
+        if int(getattr(unit, 'force_id', -1)) not in commandable
+    ]
+    battle.turn_order = tuple(int(getattr(row[0], 'id', -1)) for row in enemy_order)
+    for actor, unit, side in list(enemy_order):
+        if _troops(actor, unit) <= 0:
+            continue
+        _refresh_readiness(actor, unit, minimum=9)
+        _execute_actor_turn(state, battle, actor, unit, side, round_no, actions)
+        _set_battle_unit_turn_flags(unit, can_act=False, can_move=False)
+    _sync_defeated_flags(state, battle)
+    round_tail = gba_battle_everyturn2_round_tail_08034d8c(state, battle, round_no)
+    try:
+        runtime_orders = dict(getattr(battle, 'round_runtime_mode_orders', {}) or {})
+        runtime_orders[round_no] = {
+            'order': tuple(int(getattr(row[0], 'id', -1)) for row in enemy_order),
+            'everyturn2_tail': round_tail,
+        }
+        battle.round_runtime_mode_orders = runtime_orders
+    except Exception:
+        pass
+    finished, winner_side, resolution = _battle_resolution(state, battle, round_no, 999)
+    if not finished:
+        winner_side = -1
+        resolution = 'unresolved'
+    for unit in list(getattr(battle, 'units', []) or []):
+        if bool(getattr(unit, 'is_alive', False)):
+            _refresh_battle_unit_turn(state, unit, readiness=7)
+    battle.turn_number = round_no + 1
+    attacker_after = _total_troops(state, battle, 0)
+    defender_after = _total_troops(state, battle, 1)
+    result = GbaBattleSceneResult(
+        ok=True,
+        winner_side=int(winner_side),
+        loser_side=(1 - int(winner_side)) if int(winner_side) in (0, 1) else -1,
+        resolution=str(resolution),
+        round_count=int(round_no),
+        action_count=len(actions),
+        attacker_force_id=int(getattr(battle, 'attacker_force_id', -1)),
+        defender_force_id=int(getattr(battle, 'defender_force_id', -1)),
+        source_city_id=int(getattr(state, 'gba_last_war_src_city_id', -1)),
+        target_city_id=int(getattr(state, 'gba_last_war_target_city_id', -1)),
+        attacker_alive_count=len(_alive_unit_rows(state, battle, 0)),
+        defender_alive_count=len(_alive_unit_rows(state, battle, 1)),
+        attacker_troops_after=attacker_after,
+        defender_troops_after=defender_after,
+        actions=tuple(actions),
+        settlement={},
+        battle_result_presenter=_battle_scene_result_presenter_surface(
+            round_count=round_no,
+            action_count=len(actions),
+            attacker_troops_after=attacker_after,
+            defender_troops_after=defender_after,
+        ),
+        retreat_prompt_packet=_battle_retreat_prompt_packet(str(resolution), int(winner_side)),
+        native_battle_presenter_pending=False,
+        native_retreat_prompt_pending=False,
+    ).as_dict()
+    result['round_tail'] = round_tail
+    battle.last_battle_scene_loop = result
+    battle.battle_scene_history = (list(getattr(battle, 'battle_scene_history', []) or []) + [result])[-16:]
+    if state is not None:
+        state.gba_last_battle_scene_loop = result
+        state.gba_battle_scene_history = (list(getattr(state, 'gba_battle_scene_history', []) or []) + [result])[-16:]
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Strategic settlement
+# ---------------------------------------------------------------------------
+
+
+def _remove_from_list_once(items: Any, value: int) -> None:
+    try:
+        while int(value) in items:
+            items.remove(int(value))
+    except Exception:
+        pass
+
+
+def _append_unique(items: Any, value: int) -> None:
+    try:
+        if int(value) not in list(items or []):
+            items.append(int(value))
+    except Exception:
+        pass
+
+
+def _unique_ints(values: Any) -> list[int]:
+    out: list[int] = []
+    for value in list(values or []):
+        try:
+            value_i = int(value)
+        except Exception:
+            continue
+        if value_i >= 0 and value_i not in out:
+            out.append(value_i)
+    return out
+
+
+def _remove_force_id_from_list(values: Any, remove_id: int) -> list[int]:
+    return [int(v) for v in list(values or []) if int(v) != int(remove_id)]
+
+
+def _sync_battle_force_target_descriptor_raw(force: Any) -> None:
+    raw = getattr(force, 'gba_runtime_raw_record', b'')
+    if isinstance(raw, str):
+        try:
+            raw = bytes.fromhex(raw)
+        except ValueError:
+            raw = b''
+    elif isinstance(raw, bytearray):
+        raw = bytes(raw)
+    elif not isinstance(raw, bytes):
+        raw = b''
+    buf = bytearray(raw[:0x38] + bytes(max(0, 0x38 - len(raw))))
+    target_force = int(getattr(force, 'target_force_slot', -1))
+    target_city = int(getattr(force, 'target_city_id', -1))
+    desc = int(getattr(force, 'diplomacy_descriptor_field', 0)) & 0xFFFF
+    buf[0x23] = 0xFF if target_force < 0 else (target_force & 0xFF)
+    buf[0x24] = 0xFF if target_city < 0 else (target_city & 0xFF)
+    buf[0x36] = desc & 0xFF
+    buf[0x37] = (desc >> 8) & 0xFF
+    force.gba_runtime_raw_record = bytes(buf)
+
+
+def _battle_force_owned_city_ids(state: Any, force: Any) -> list[int]:
+    fid = int(getattr(force, 'id', -1))
+    out: list[int] = []
+    for cid in list(getattr(force, 'cities', []) or []):
+        city = _get_city(state, int(cid))
+        if city is not None and int(getattr(city, 'force_id', -1)) == fid and int(cid) not in out:
+            out.append(int(cid))
+    for city in list(getattr(state, 'cities', []) or []):
+        cid = int(getattr(city, 'id', -1))
+        if int(getattr(city, 'force_id', -1)) == fid and cid not in out:
+            out.append(cid)
+    return out
+
+
+def _battle_active_force_officer_ids(state: Any, force: Any) -> list[int]:
+    fid = int(getattr(force, 'id', -1))
+    out: list[int] = []
+    for officer in list(getattr(state, 'officers', []) or []):
+        oid = int(getattr(officer, 'id', -1))
+        if oid < 0:
+            continue
+        if int(getattr(officer, 'force_id', -1)) != fid:
+            continue
+        if not bool(getattr(officer, 'is_alive', True)) or bool(getattr(officer, 'is_captured', False)):
+            continue
+        if oid not in out:
+            out.append(oid)
+    return out
+
+
+def _battle_cleanup_collapsed_force_refs(state: Any, collapsed_force: Any) -> int:
+    target_id = int(getattr(collapsed_force, 'id', -1))
+    changed = 0
+    for force in list(getattr(state, 'forces', []) or []):
+        if force is None:
+            continue
+        for attr in ('allied_with', 'at_war_with', 'trade_partners'):
+            before = list(getattr(force, attr, []) or [])
+            after = _remove_force_id_from_list(before, target_id)
+            if after != before:
+                setattr(force, attr, after)
+                changed += 1
+        terms = getattr(force, 'alliance_terms', None)
+        if isinstance(terms, dict) and target_id in terms:
+            terms.pop(target_id, None)
+            changed += 1
+        rels = getattr(force, 'directed_relations', None)
+        if isinstance(rels, dict) and target_id in rels:
+            rels.pop(target_id, None)
+            changed += 1
+        if int(getattr(force, 'target_force_slot', -1)) == target_id:
+            force.target_force_slot = -1
+            force.target_city_id = -1
+            force.diplomacy_descriptor_field = 0
+            _sync_battle_force_target_descriptor_raw(force)
+            changed += 1
+    return changed
+
+
+def _battle_rebuild_force_runtime_after_city_change(state: Any, force: Any) -> dict[str, Any]:
+    if force is None:
+        return {'force_id': -1, 'skipped': True}
+    fid = int(getattr(force, 'id', -1))
+    old_cities = tuple(int(v) for v in list(getattr(force, 'cities', []) or []))
+    old_head_city_id = int(getattr(force, 'head_city_id', -1))
+    old_capital_city_id = int(getattr(force, 'capital_city_id', -1))
+    old_head_officer_id = int(getattr(force, 'head_officer_id', -1))
+    owned = _battle_force_owned_city_ids(state, force)
+    force.cities = list(owned)
+    active_officers = _battle_active_force_officer_ids(state, force)
+    collapsed = len(owned) == 0 and int(getattr(force, 'wandering_pending_city_id', -1)) < 0
+    released_officers: list[int] = []
+    cleaned_refs = 0
+
+    if owned:
+        if int(getattr(force, 'capital_city_id', -1)) not in owned:
+            force.capital_city_id = owned[0]
+        if int(getattr(force, 'head_city_id', -1)) not in owned:
+            force.head_city_id = owned[0]
+        if active_officers and int(getattr(force, 'head_officer_id', -1)) not in active_officers:
+            force.head_officer_id = active_officers[0]
+    else:
+        force.capital_city_id = -1
+        force.head_city_id = -1
+        force.head_officer_id = -1
+        force.force_soldiers_100_total = 0
+        force.force_composite_summary = 0
+        if collapsed:
+            for officer in list(getattr(state, 'officers', []) or []):
+                if int(getattr(officer, 'force_id', -1)) != fid:
+                    continue
+                if bool(getattr(officer, 'is_captured', False)):
+                    continue
+                oid = int(getattr(officer, 'id', -1))
+                officer.force_id = -1
+                officer.city_id = -1
+                officer.has_acted = False
+                officer.citydev_action_flag = False
+                if oid >= 0:
+                    released_officers.append(oid)
+            force.officers = []
+            force.ruler_id = -1
+            force.target_force_slot = -1
+            force.target_city_id = -1
+            force.diplomacy_descriptor_field = 0
+            force.directed_relations = {}
+            force.allied_with = []
+            force.alliance_terms = {}
+            force.city_report_levels = {}
+            force.at_war_with = []
+            force.trade_partners = []
+            _sync_battle_force_target_descriptor_raw(force)
+            cleaned_refs = _battle_cleanup_collapsed_force_refs(state, force)
+
+    return {
+        'force_id': fid,
+        'old_cities': old_cities,
+        'cities': tuple(int(v) for v in list(getattr(force, 'cities', []) or [])),
+        'old_head_city_id': old_head_city_id,
+        'head_city_id': int(getattr(force, 'head_city_id', -1)),
+        'old_capital_city_id': old_capital_city_id,
+        'capital_city_id': int(getattr(force, 'capital_city_id', -1)),
+        'old_head_officer_id': old_head_officer_id,
+        'head_officer_id': int(getattr(force, 'head_officer_id', -1)),
+        'active_officer_ids': tuple(active_officers),
+        'released_officer_ids': tuple(released_officers),
+        'collapsed': bool(collapsed),
+        'cleaned_force_refs': int(cleaned_refs),
+        'native_force_runtime_cleanup_pending': False,
+    }
+
+
+def _battle_result_popup_surface(samples: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    return dict(build_gba_battle_result_popup_surface(samples))
+
+
+def _battle_scene_result_presenter_surface(
+    *,
+    round_count: int,
+    action_count: int,
+    attacker_troops_after: int,
+    defender_troops_after: int,
+) -> dict[str, Any]:
+    return _battle_result_popup_surface((
+        {'kind': 'battle_scene_round_count', 'message_id': 0x1F70, 'value': int(round_count), 'x': 80, 'y': 28},
+        {'kind': 'battle_scene_action_count', 'message_id': 0x1F71, 'value': int(action_count), 'x': 80, 'y': 44},
+        {'kind': 'battle_scene_attacker_troops_after', 'message_id': 0x1F72, 'value': int(attacker_troops_after), 'x': 80, 'y': 60},
+        {'kind': 'battle_scene_defender_troops_after', 'message_id': 0x1F73, 'value': int(defender_troops_after), 'x': 80, 'y': 76},
+    ))
+
+
+def _battle_settlement_presenter_surface(settlement: Mapping[str, Any]) -> dict[str, Any]:
+    captured = tuple(int(v) for v in tuple(settlement.get('captured_officer_ids', ()) or ()))
+    retreated = tuple(int(v) for v in tuple(settlement.get('retreated_officer_ids', ()) or ()))
+    return _battle_result_popup_surface((
+        {'kind': 'battle_settlement_winner_side', 'message_id': 0x1F74, 'value': int(settlement.get('winner_side', -1)), 'x': 96, 'y': 32},
+        {'kind': 'battle_settlement_owner_after', 'message_id': 0x1F75, 'value': int(settlement.get('target_city_owner_after', -1)), 'x': 96, 'y': 48},
+        {'kind': 'battle_settlement_captured_count', 'message_id': 0x1F76, 'value': len(captured), 'x': 96, 'y': 64},
+        {'kind': 'battle_settlement_retreated_count', 'message_id': 0x1F77, 'value': len(retreated), 'x': 96, 'y': 80},
+    ))
+
+
+def _battle_retreat_prompt_packet(resolution: str, winner_side: int) -> dict[str, Any]:
+    return {
+        'ok': True,
+        'resolution': str(resolution),
+        'winner_side': int(winner_side),
+        'prompt_required': False,
+        'auto_resolution_modeled': True,
+        'native_retreat_prompt_pending': False,
+    }
+
+
+def _sync_force_city_lists(attacker_force: Any, defender_force: Any, target_city_id: int, attacker_won: bool) -> None:
+    if attacker_won:
+        if defender_force is not None:
+            _remove_from_list_once(getattr(defender_force, 'cities', []), int(target_city_id))
+        if attacker_force is not None:
+            _append_unique(getattr(attacker_force, 'cities', []), int(target_city_id))
+    else:
+        if attacker_force is not None:
+            _remove_from_list_once(getattr(attacker_force, 'cities', []), int(target_city_id))
+        if defender_force is not None:
+            _append_unique(getattr(defender_force, 'cities', []), int(target_city_id))
+
+
+def _battle_rebuild_force_contact_matrix_after_city_change(state: Any) -> dict[str, Any]:
+    try:
+        from .scenario_data import rebuild_gba_force_contact_matrix_0806270c
+    except Exception:  # pragma: no cover - standalone uploaded layout
+        from scenario_data import rebuild_gba_force_contact_matrix_0806270c  # type: ignore
+
+    record = dict(rebuild_gba_force_contact_matrix_0806270c(state))
+    record['event_kind'] = 'battle_settlement_city_owner_changed'
+    try:
+        state.gba_last_battle_force_contact_matrix_rebuild = dict(record)
+        history = list(getattr(state, 'gba_battle_force_contact_matrix_rebuild_history', []) or [])
+        history.append(dict(record))
+        state.gba_battle_force_contact_matrix_rebuild_history = history[-64:]
+    except Exception:
+        pass
+    return record
+
+
+def _battle_absorb_officerless_defender_cities(state: Any, attacker_force: Any, defender_force: Any) -> dict[str, Any]:
+    if state is None or attacker_force is None or defender_force is None:
+        return {'executed': False, 'reason': 'missing_state_or_force', 'transferred_city_ids': ()}
+    attacker_id = int(getattr(attacker_force, 'id', -1))
+    defender_id = int(getattr(defender_force, 'id', -1))
+    if attacker_id < 0 or defender_id < 0 or attacker_id == defender_id:
+        return {'executed': False, 'reason': 'invalid_force_ids', 'transferred_city_ids': ()}
+
+    active_defender_ids = tuple(_battle_active_force_officer_ids(state, defender_force))
+    if active_defender_ids:
+        return {
+            'executed': False,
+            'reason': 'active_defender_officers_remaining',
+            'active_defender_officer_ids': active_defender_ids,
+            'transferred_city_ids': (),
+        }
+
+    transferred: list[int] = []
+    rescued: list[int] = []
+    for cid in tuple(_battle_force_owned_city_ids(state, defender_force)):
+        city = _get_city(state, int(cid))
+        if city is None or int(getattr(city, 'force_id', -1)) != defender_id:
+            continue
+        city.force_id = attacker_id
+        _remove_from_list_once(getattr(defender_force, 'cities', []), int(cid))
+        _append_unique(getattr(attacker_force, 'cities', []), int(cid))
+        transferred.append(int(cid))
+
+        for oid in list(getattr(city, 'stationed_officers', []) or []):
+            off = _get_officer(state, int(oid))
+            if off is None:
+                continue
+            if bool(getattr(off, 'is_captured', False)) and int(getattr(off, 'force_id', -1)) == attacker_id:
+                off.is_captured = False
+                rescued.append(int(oid))
+
+    return {
+        'executed': bool(transferred),
+        'reason': 'defender_force_has_no_active_officers' if transferred else 'no_remaining_defender_cities',
+        'attacker_force_id': attacker_id,
+        'defender_force_id': defender_id,
+        'transferred_city_ids': tuple(transferred),
+        'rescued_prisoner_ids': tuple(rescued),
+        'settlement_addr': GBA_BATTLE_SCENE_VICTORY_SETTLEMENT_SHELL_ADDR,
+        'native_force_runtime_cleanup_pending': False,
+    }
+
+
+def _battle_runtime_retreat_city(state: Any, battle: Any, officer_id: int):
+    off = _get_officer(state, int(officer_id))
+    unit = _find_unit(battle, int(officer_id))
+    for obj in (unit, off):
+        if obj is None:
+            continue
+        try:
+            cid = int(getattr(obj, 'battle_runtime_retreat_city_id', -1))
+        except Exception:
+            cid = -1
+        if cid >= 0 and cid != 0xFF:
+            city = _get_city(state, cid)
+            if city is not None:
+                return city
+    return None
+
+
+def _move_battle_settlement_officer_to_city(state: Any, officer: Any, city: Any, force_id: int) -> None:
+    if officer is None or city is None:
+        return
+    oid = int(getattr(officer, 'id', -1))
+    for existing_city in list(getattr(state, 'cities', []) or []):
+        if existing_city is not None:
+            _remove_from_list_once(getattr(existing_city, 'stationed_officers', []), oid)
+    _append_unique(getattr(city, 'stationed_officers', []), oid)
+    officer.city_id = int(getattr(city, 'id', -1))
+    officer.force_id = int(force_id)
+    officer.is_captured = False
+
+
+def _write_battle_city_raw_u16(city: Any, offset: int, value: int) -> None:
+    raw = getattr(city, 'gba_runtime_raw_record', b'')
+    if isinstance(raw, str):
+        try:
+            raw = bytes.fromhex(raw)
+        except ValueError:
+            raw = b''
+    raw = bytearray(raw if isinstance(raw, (bytes, bytearray)) else b'')
+    if len(raw) < 0x5C:
+        raw.extend(bytes(0x5C - len(raw)))
+    v = int(value) & 0xFFFF
+    raw[int(offset)] = v & 0xFF
+    raw[int(offset) + 1] = (v >> 8) & 0xFF
+    city.gba_runtime_raw_record = bytes(raw[:0x5C])
+
+
+def _battle_city_garrison_soldiers_100(state: Any, city: Any) -> int:
+    total = 0
+    seen = False
+    for oid in list(getattr(city, 'stationed_officers', []) or []):
+        off = _get_officer(state, int(oid))
+        if off is None:
+            continue
+        if not bool(getattr(off, 'is_alive', True)) or bool(getattr(off, 'is_captured', False)):
+            continue
+        if int(getattr(off, 'city_id', -1)) != int(getattr(city, 'id', -2)):
+            continue
+        seen = True
+        total += max(0, int(getattr(off, 'unit_soldiers', 0) or 0))
+    if seen:
+        return max(0, min(GBA_BATTLE_CITY_SOLDIERS_CAP_100, total // 100))
+    return max(0, min(GBA_BATTLE_CITY_SOLDIERS_CAP_100, int(getattr(city, 'draft_pool', 0) or 0)))
+
+
+def _sync_battle_city_garrison_summary_080a8724(state: Any, city: Any) -> int:
+    value = _battle_city_garrison_soldiers_100(state, city)
+    city.draft_pool = int(value)
+    _write_battle_city_raw_u16(city, GBA_BATTLE_CITY_SOLDIERS_OFFSET, value)
+    return int(value)
+
+
+def gba_battle_apply_strategic_settlement(
+    state: GameState,
+    battle: BattleState,
+    *,
+    winner_side: int,
+    source_city_id: int,
+    target_city_id: int,
+) -> dict[str, Any]:
+    """Apply the modeled city-capture / retreat tail after the battle body."""
+    source_city = _get_city(state, int(source_city_id))
+    target_city = _get_city(state, int(target_city_id))
+    attacker_force_id = int(getattr(battle, 'attacker_force_id', -1))
+    defender_force_id = int(getattr(battle, 'defender_force_id', -1))
+    attacker_force = _get_force(state, attacker_force_id)
+    defender_force = _get_force(state, defender_force_id)
+    attacker_won = int(winner_side) == 0
+    defender_won = int(winner_side) == 1
+    changed_owner = False
+    force_absorption_event: dict[str, Any] = {
+        'executed': False,
+        'reason': 'not_evaluated',
+        'transferred_city_ids': (),
+    }
+
+    attacker_active_ids = [int(getattr(off, 'id', -1)) for off, unit, _side in _alive_unit_rows(state, battle, 0)]
+    defender_active_ids = [int(getattr(off, 'id', -1)) for off, unit, _side in _alive_unit_rows(state, battle, 1)]
+    attacker_run_away_ids = [int(getattr(off, 'id', -1)) for off, unit, _side in _run_away_unit_rows(state, battle, 0)]
+    defender_run_away_ids = [int(getattr(off, 'id', -1)) for off, unit, _side in _run_away_unit_rows(state, battle, 1)]
+    attacker_ids = _unique_ints(attacker_active_ids + attacker_run_away_ids)
+    defender_ids = _unique_ints(defender_active_ids + defender_run_away_ids)
+    defeated_ids: list[int] = []
+    attacker_defeated_ids: list[int] = []
+    defender_defeated_ids: list[int] = []
+    for unit in list(getattr(battle, 'units', []) or []):
+        oid = int(getattr(unit, 'officer_id', -1))
+        off = _get_officer(state, oid)
+        if off is not None and _troops(off, unit) <= 0:
+            defeated_ids.append(oid)
+            unit_force_id = int(getattr(unit, 'force_id', getattr(off, 'force_id', -1)))
+            if unit_force_id == attacker_force_id:
+                attacker_defeated_ids.append(oid)
+            elif unit_force_id == defender_force_id:
+                defender_defeated_ids.append(oid)
+
+    attacker_participant_ids = _unique_ints(attacker_ids + attacker_defeated_ids)
+    defender_participant_ids = _unique_ints(defender_ids + defender_defeated_ids)
+    attacker_active_participant_ids = _unique_ints(attacker_active_ids + attacker_defeated_ids)
+
+    if target_city is not None and attacker_won:
+        target_city.force_id = attacker_force_id
+        changed_owner = True
+        _sync_force_city_lists(attacker_force, defender_force, int(target_city.id), True)
+        # Move active attacking participants into the captured city.  Units that
+        # already ran away keep their troops and stay at the source city.
+        for oid in attacker_active_participant_ids:
+            off = _get_officer(state, oid)
+            if off is None:
+                continue
+            _move_battle_settlement_officer_to_city(state, off, target_city, attacker_force_id)
+        for oid in attacker_run_away_ids:
+            off = _get_officer(state, oid)
+            if off is None:
+                continue
+            retreat_city = _battle_runtime_retreat_city(state, battle, oid) or source_city
+            if retreat_city is not None:
+                _move_battle_settlement_officer_to_city(state, off, retreat_city, attacker_force_id)
+        retreat_city_id = -1
+        if defender_force is not None:
+            for cid in list(getattr(defender_force, 'cities', []) or []):
+                if int(cid) != int(target_city.id):
+                    retreat_city_id = int(cid)
+                    break
+        for oid in defender_participant_ids:
+            off = _get_officer(state, oid)
+            if off is None:
+                continue
+            runtime_retreat_city = _battle_runtime_retreat_city(state, battle, oid) if oid in defender_run_away_ids else None
+            if runtime_retreat_city is not None:
+                _move_battle_settlement_officer_to_city(state, off, runtime_retreat_city, defender_force_id)
+                continue
+            _remove_from_list_once(getattr(target_city, 'stationed_officers', []), oid)
+            if retreat_city_id >= 0 and oid in defender_ids:
+                retreat_city = _get_city(state, retreat_city_id)
+                if retreat_city is not None:
+                    _append_unique(getattr(retreat_city, 'stationed_officers', []), oid)
+                    off.city_id = int(retreat_city.id)
+                    off.force_id = defender_force_id
+                    off.is_captured = False
+            else:
+                _move_battle_settlement_officer_to_city(state, off, target_city, defender_force_id)
+                off.is_captured = True
+    elif target_city is not None and defender_won:
+        target_city.force_id = defender_force_id
+        _sync_force_city_lists(attacker_force, defender_force, int(target_city.id), False)
+        # Surviving attackers retreat to source; defeated attackers become
+        # captives in the target city.  Defenders stay home.
+        for oid in attacker_ids:
+            off = _get_officer(state, oid)
+            if off is None:
+                continue
+            retreat_city = _battle_runtime_retreat_city(state, battle, oid) if oid in attacker_run_away_ids else None
+            retreat_city = retreat_city or source_city
+            if retreat_city is not None:
+                _move_battle_settlement_officer_to_city(state, off, retreat_city, attacker_force_id)
+        for oid in defeated_ids:
+            off = _get_officer(state, oid)
+            if off is None:
+                continue
+            if int(getattr(off, 'force_id', -1)) == attacker_force_id:
+                _move_battle_settlement_officer_to_city(state, off, target_city, attacker_force_id)
+                off.is_captured = True
+        for oid in defender_participant_ids:
+            off = _get_officer(state, oid)
+            if off is not None:
+                _move_battle_settlement_officer_to_city(state, off, target_city, defender_force_id)
+
+    # Release prisoners rescued when their own force (re)takes the city. A
+    # captured officer keeps his original force_id while held; once that force
+    # owns the city he is held in, he is freed instead of remaining a permanent,
+    # uncommandable captive after the holding city is reconquered.
+    if changed_owner and target_city is not None:
+        new_owner_id = int(getattr(target_city, 'force_id', -1))
+        for oid in list(getattr(target_city, 'stationed_officers', []) or []):
+            off = _get_officer(state, oid)
+            if off is None:
+                continue
+            if bool(getattr(off, 'is_captured', False)) and int(getattr(off, 'force_id', -1)) == new_owner_id:
+                off.is_captured = False
+
+    if changed_owner and attacker_won:
+        force_absorption_event = _battle_absorb_officerless_defender_cities(state, attacker_force, defender_force)
+
+    descriptor_events: list[dict[str, Any]] = []
+    if changed_owner and target_city is not None:
+        try:
+            from .commands import gba_resolve_force_target_descriptors_for_city_event
+        except Exception:  # pragma: no cover - standalone uploaded layout
+            try:
+                from commands import gba_resolve_force_target_descriptors_for_city_event  # type: ignore
+            except Exception:
+                gba_resolve_force_target_descriptors_for_city_event = None  # type: ignore
+        if callable(gba_resolve_force_target_descriptors_for_city_event):
+            descriptor_city_ids = [int(getattr(target_city, 'id', target_city_id))]
+            descriptor_city_ids.extend(int(cid) for cid in tuple(force_absorption_event.get('transferred_city_ids', ()) or ()))
+            seen_descriptor_cities: set[int] = set()
+            for cid in descriptor_city_ids:
+                if int(cid) in seen_descriptor_cities:
+                    continue
+                seen_descriptor_cities.add(int(cid))
+                city_for_descriptor = _get_city(state, int(cid))
+                if city_for_descriptor is None:
+                    continue
+                descriptor_events.extend(gba_resolve_force_target_descriptors_for_city_event(
+                    state, city_for_descriptor, int(getattr(city_for_descriptor, 'force_id', -1)),
+                    event_kind='battle_settlement_city_owner_changed',
+                ))
+
+    force_runtime_events: list[dict[str, Any]] = []
+    force_contact_matrix_event: dict[str, Any] = {}
+    if changed_owner:
+        force_contact_matrix_event = _battle_rebuild_force_contact_matrix_after_city_change(state)
+        force_runtime_events.append(_battle_rebuild_force_runtime_after_city_change(state, attacker_force))
+        force_runtime_events.append(_battle_rebuild_force_runtime_after_city_change(state, defender_force))
+
+    # Write final troop counts back to owning officers.
+    final_troops: dict[int, int] = {}
+    for unit in list(getattr(battle, 'units', []) or []):
+        oid = int(getattr(unit, 'officer_id', -1))
+        off = _get_officer(state, oid)
+        if off is None:
+            continue
+        val = _troops(off, unit)
+        final_troops[oid] = val
+        off.unit_soldiers = max(0, val)
+        if val <= 0:
+            # Preserve officer object for captivity/recruitment; do not mark dead
+            # purely because the battle unit was routed.
+            off.is_alive = True
+
+    city_summary_sync_events: list[dict[str, Any]] = []
+    city_summary_sync_ids = {int(source_city_id), int(target_city_id)}
+    city_summary_sync_ids.update(int(cid) for cid in tuple(force_absorption_event.get('transferred_city_ids', ()) or ()))
+    for oid in final_troops:
+        off = _get_officer(state, oid)
+        if off is not None:
+            city_summary_sync_ids.add(int(getattr(off, 'city_id', -1)))
+    for cid in sorted(city_summary_sync_ids):
+        city = _get_city(state, int(cid))
+        if city is None:
+            continue
+        before_payload = max(0, min(GBA_BATTLE_CITY_SOLDIERS_CAP_100, int(getattr(city, 'draft_pool', 0) or 0)))
+        after_payload = _sync_battle_city_garrison_summary_080a8724(state, city)
+        city_summary_sync_events.append({
+            'addr': GBA_BATTLE_CITY_METRIC_GETTER_ADDR,
+            'city_id': int(cid),
+            'city_name': str(getattr(city, 'name', cid)),
+            'payload_080a8724_before': int(before_payload),
+            'payload_080a8724_after': int(after_payload),
+            'changed': bool(before_payload != after_payload),
+        })
+
+    participant_ids = tuple(sorted({int(v) for v in attacker_ids + defender_ids + defeated_ids if int(v) >= 0}))
+    captured_ids: list[int] = []
+    retreated_ids: list[int] = []
+    target_city_after = int(getattr(target_city, 'id', -1)) if target_city is not None else -1
+    source_city_after = int(getattr(source_city, 'id', -1)) if source_city is not None else -1
+    for oid in participant_ids:
+        off = _get_officer(state, oid)
+        if off is None:
+            continue
+        if bool(getattr(off, 'is_captured', False)):
+            captured_ids.append(oid)
+            continue
+        off_city = int(getattr(off, 'city_id', -1))
+        if oid in attacker_run_away_ids or oid in defender_run_away_ids:
+            retreated_ids.append(oid)
+        elif attacker_won and oid in defender_ids and off_city != target_city_after:
+            retreated_ids.append(oid)
+        elif defender_won and oid in attacker_ids and off_city == source_city_after:
+            retreated_ids.append(oid)
+
+    settlement = {
+        'source_city_id': int(source_city_id),
+        'target_city_id': int(target_city_id),
+        'source_city_name': str(getattr(source_city, 'name', source_city_id)) if source_city is not None else str(source_city_id),
+        'target_city_name': str(getattr(target_city, 'name', target_city_id)) if target_city is not None else str(target_city_id),
+        'winner_side': int(winner_side),
+        'attacker_force_id': attacker_force_id,
+        'defender_force_id': defender_force_id,
+        'attacker_force_name': str(getattr(attacker_force, 'name', attacker_force_id)) if attacker_force is not None else str(attacker_force_id),
+        'defender_force_name': str(getattr(defender_force, 'name', defender_force_id)) if defender_force is not None else str(defender_force_id),
+        'city_owner_changed': bool(changed_owner),
+        'target_city_owner_after': int(getattr(target_city, 'force_id', -1)) if target_city is not None else -1,
+        'target_city_owner_after_name': (
+            str(getattr(_get_force(state, int(getattr(target_city, 'force_id', -1))), 'name', int(getattr(target_city, 'force_id', -1))))
+            if target_city is not None and int(getattr(target_city, 'force_id', -1)) >= 0
+            else t("label.none")
+        ),
+        'attacker_survivor_ids': tuple(attacker_ids),
+        'defender_survivor_ids': tuple(defender_ids),
+        'attacker_active_survivor_ids': tuple(attacker_active_ids),
+        'defender_active_survivor_ids': tuple(defender_active_ids),
+        'attacker_run_away_ids': tuple(attacker_run_away_ids),
+        'defender_run_away_ids': tuple(defender_run_away_ids),
+        'defeated_unit_ids': tuple(defeated_ids),
+        'captured_officer_ids': tuple(captured_ids),
+        'retreated_officer_ids': tuple(retreated_ids),
+        'final_troops_by_officer': dict(final_troops),
+        'settlement_addr': GBA_BATTLE_SCENE_VICTORY_SETTLEMENT_SHELL_ADDR,
+        'force_target_descriptor_events': tuple(descriptor_events),
+        'force_target_descriptor_events_count': len(descriptor_events),
+        'native_force_target_descriptor_event_pending': False,
+        'force_absorption_event': dict(force_absorption_event),
+        'absorbed_force_city_ids': tuple(int(cid) for cid in tuple(force_absorption_event.get('transferred_city_ids', ()) or ())),
+        'force_runtime_events': tuple(dict(e) for e in force_runtime_events),
+        'force_contact_matrix_event': dict(force_contact_matrix_event),
+        'collapsed_force_ids': tuple(
+            int(e.get('force_id', -1)) for e in force_runtime_events if bool(e.get('collapsed', False))
+        ),
+        'native_force_runtime_cleanup_pending': False,
+        'city_summary_sync_events': tuple(city_summary_sync_events),
+        'city_summary_sync_changed_count': sum(1 for e in city_summary_sync_events if bool(e.get('changed', False))),
+    }
+    settlement['capture_presenter_packet'] = _battle_settlement_presenter_surface(settlement)
+    settlement['native_capture_presenter_pending'] = bool(settlement['capture_presenter_packet'].get('native_battle_result_popup_pending', False))
+    if battle is not None:
+        battle.battle_scene_settlement = settlement
+        battle.final_resolution = dict(settlement)
+    if force_runtime_events:
+        setattr(state, 'gba_last_battle_force_runtime_events', list(force_runtime_events))
+        history = list(getattr(state, 'gba_battle_force_runtime_history', []) or [])
+        history.extend(dict(e) for e in force_runtime_events)
+        setattr(state, 'gba_battle_force_runtime_history', history[-64:])
+    return settlement
+
+
+# ---------------------------------------------------------------------------
+# Public main loop
+# ---------------------------------------------------------------------------
+
+
+def _render_battle_round_grid(state: Any, battle: Any) -> list[str]:
+    """Compact ASCII snapshot of unit positions for the battle log.
+
+    Attacker units are tagged A1.. and defender units D1.. (ASCII keeps the grid
+    aligned in text logs); a legend below maps each tag to officer and troops.
+    """
+    w = min(int(getattr(battle, 'map_width', 0) or 0), 20)
+    h = min(int(getattr(battle, 'map_height', 0) or 0), 12)
+    if w <= 0 or h <= 0:
+        return []
+    pos: dict[tuple[int, int], str] = {}
+    legend: list[str] = []
+    atk_n = def_n = 0
+    for off, unit, side in _alive_unit_rows(state, battle):
+        if int(side) == 0:
+            atk_n += 1
+            tag = f"A{atk_n}"
+        else:
+            def_n += 1
+            tag = f"D{def_n}"
+        x = int(getattr(unit, 'x', -1))
+        y = int(getattr(unit, 'y', -1))
+        if 0 <= x < w and 0 <= y < h:
+            pos[(x, y)] = tag
+        legend.append(f"{tag}:{getattr(off, 'name', '?')}({_troops(off, unit)})")
+    lines = ["    " + "".join(f"{x:>4}" for x in range(w))]
+    for y in range(h):
+        cells = "".join(f"{pos.get((x, y), '.'):>4}" for x in range(w))
+        lines.append(f"{y:>3} {cells}")
+    if legend:
+        lines.append("    " + "  ".join(legend))
+    return lines
+
+
+def gba_battle_scene_main_loop(
+    state: GameState,
+    *,
+    source_city_id: int | None = None,
+    target_city_id: int | None = None,
+    launch_packet: Mapping[str, Any] | None = None,
+    max_rounds: int = GBA_BATTLE_SCENE_DEFAULT_MAX_ROUNDS,
+    apply_settlement: bool = True,
+    capture_round_maps: bool = False,
+) -> dict[str, Any]:
+    """Run the modeled local-war battle body.
+
+    Returns a stable dictionary with `native_battle_body_pending=False`, action
+    history, winner side, final troop totals, and strategic settlement details.
+    """
+    battle = _battle(state)
+    if battle is not None and list(getattr(battle, 'units', []) or []):
+        materialized = dict(getattr(battle, 'battle_scene_materialize_summary', {}) or {})
+        materialized.setdefault('ok', True)
+        materialized.setdefault('source_city_id', int(source_city_id if source_city_id is not None else getattr(state, 'gba_last_war_src_city_id', -1)))
+        materialized.setdefault('target_city_id', int(target_city_id if target_city_id is not None else getattr(state, 'gba_last_war_target_city_id', -1)))
+    else:
+        materialized = gba_battle_materialize_units_from_war_context(
+            state,
+            source_city_id=source_city_id,
+            target_city_id=target_city_id,
+            launch_packet=launch_packet,
+        )
+        if not bool(materialized.get('ok', False)):
+            return {**materialized, 'battle_scene_main_loop_modeled': False, 'native_battle_body_pending': False}
+        battle = _battle(state)
+        if battle is None:
+            return {'ok': False, 'error_key': 'battle.scene.reason.materialize_failed', 'native_battle_body_pending': False}
+    source_city_id_i = int(materialized.get('source_city_id', source_city_id if source_city_id is not None else -1))
+    target_city_id_i = int(materialized.get('target_city_id', target_city_id if target_city_id is not None else -1))
+
+    actions: list[dict[str, Any]] = []
+    round_grids: list[list[str]] = []
+    winner_side = -1
+    resolution = ''
+    round_count = 0
+    for round_no in range(1, max(1, int(max_rounds)) + 1):
+        round_count = round_no
+        setattr(battle, 'turn_number', round_no)
+        if capture_round_maps:
+            round_grids.append(_render_battle_round_grid(state, battle))
+        order = _alive_unit_rows(state, battle)
+        # Native mode order is more complex; this stable order keeps side turns
+        # interleaved by side/id and exposes the round order for later diffing.
+        order.sort(key=lambda row: (int(row[2]), int(getattr(row[0], 'id', 0))))
+        battle.turn_order = tuple(int(getattr(row[0], 'id', -1)) for row in order)
+        battle.round_runtime_mode_orders[round_no] = tuple(int(getattr(row[0], 'id', -1)) for row in order)
+        for actor, unit, side in list(order):
+            finished, winner_side, resolution = _battle_resolution(state, battle, round_no - 1, max_rounds)
+            if finished:
+                break
+            _execute_actor_turn(state, battle, actor, unit, side, round_no, actions)
+        _sync_defeated_flags(state, battle)
+        round_tail = gba_battle_everyturn2_round_tail_08034d8c(state, battle, round_no)
+        try:
+            runtime_orders = dict(getattr(battle, 'round_runtime_mode_orders', {}) or {})
+            round_info = runtime_orders.get(round_no, ())
+            runtime_orders[round_no] = {'order': tuple(round_info) if not isinstance(round_info, dict) else tuple(round_info.get('order', ())), 'everyturn2_tail': round_tail}
+            battle.round_runtime_mode_orders = runtime_orders
+        except Exception:
+            pass
+        finished, winner_side, resolution = _battle_resolution(state, battle, round_no, max_rounds)
+        if finished:
+            break
+
+    attacker_after = _total_troops(state, battle, 0)
+    defender_after = _total_troops(state, battle, 1)
+    attacker_alive = len(_alive_unit_rows(state, battle, 0))
+    defender_alive = len(_alive_unit_rows(state, battle, 1))
+    loser_side = 1 - winner_side if winner_side in (0, 1) else -1
+    settlement: dict[str, Any] = {}
+    if apply_settlement and winner_side in (0, 1):
+        settlement = gba_battle_apply_strategic_settlement(
+            state,
+            battle,
+            winner_side=winner_side,
+            source_city_id=source_city_id_i,
+            target_city_id=target_city_id_i,
+        )
+
+    battle_result_presenter = _battle_scene_result_presenter_surface(
+        round_count=round_count,
+        action_count=len(actions),
+        attacker_troops_after=attacker_after,
+        defender_troops_after=defender_after,
+    )
+    retreat_prompt_packet = _battle_retreat_prompt_packet(str(resolution or 'unresolved'), int(winner_side))
+    result = GbaBattleSceneResult(
+        ok=True,
+        winner_side=int(winner_side),
+        loser_side=int(loser_side),
+        resolution=str(resolution or 'unresolved'),
+        round_count=int(round_count),
+        action_count=len(actions),
+        attacker_force_id=int(getattr(battle, 'attacker_force_id', -1)),
+        defender_force_id=int(getattr(battle, 'defender_force_id', -1)),
+        source_city_id=source_city_id_i,
+        target_city_id=target_city_id_i,
+        attacker_alive_count=attacker_alive,
+        defender_alive_count=defender_alive,
+        attacker_troops_after=attacker_after,
+        defender_troops_after=defender_after,
+        actions=tuple(actions),
+        settlement=settlement,
+        battle_result_presenter=battle_result_presenter,
+        retreat_prompt_packet=retreat_prompt_packet,
+        native_battle_presenter_pending=bool(battle_result_presenter.get('native_battle_result_popup_pending', False)),
+        native_retreat_prompt_pending=bool(retreat_prompt_packet.get('native_retreat_prompt_pending', False)),
+    ).as_dict()
+    result['last_current_battle_city_tick'] = dict(getattr(battle, 'last_current_battle_city_tick', {}) or {})
+    result['current_battle_city_tick_history_count'] = len(list(getattr(battle, 'current_battle_city_tick_history', []) or []))
+    result['side_local_gold_by_side'] = dict(getattr(battle, 'side_local_gold_by_side', {}) or {})
+    result['side_local_food_by_side'] = dict(getattr(battle, 'side_local_food_by_side', {}) or {})
+    result['current_battle_city_tick_modeled'] = bool(getattr(battle, 'current_battle_city_tick_modeled', False))
+    result['native_current_battle_city_tick_pending'] = False
+    result['native_side_local_supply_pending'] = False
+    result['round_grids'] = round_grids
+    if state is not None and str(result.get('resolution', 'unresolved') or 'unresolved') != 'unresolved':
+        _clear_battle_scene_handoff_flag_02013500(state)
+
+    battle.last_battle_scene_loop = result
+    battle.battle_scene_history = (list(getattr(battle, 'battle_scene_history', []) or []) + [result])[-16:]
+    battle.battle_scene_main_loop_modeled = True
+    battle.native_battle_body_pending = False
+    battle.final_resolution = dict(result)
+    if state is not None:
+        state.gba_last_battle_scene_loop = result
+        state.gba_battle_scene_history = (list(getattr(state, 'gba_battle_scene_history', []) or []) + [result])[-16:]
+        last = dict(getattr(state, 'gba_last_war_launch', {}) or {})
+        if last:
+            last['battle_scene_loop'] = {k: v for k, v in result.items() if k not in ('actions', 'round_grids')}
+            last['native_battle_body_pending'] = False
+            last['battle_scene_main_loop_modeled'] = True
+            state.gba_last_war_launch = last
+    return result
+
+
+def format_gba_battle_scene_result(result: Mapping[str, Any], include_round_maps: bool = False) -> str:
+    if not bool(result.get('ok', False)):
+        return t("battle.scene.failed", reason=t("battle.result.reason.unknown"))
+    winner = int(result.get('winner_side', -1))
+    winner_text = t("battle.attacker") if winner == 0 else t("battle.defender") if winner == 1 else t("label.none")
+    resolution = str(result.get('resolution', 'unresolved'))
+    if resolution not in {
+        'attacker_victory',
+        'defender_victory',
+        'attacker_withdraw_timeout',
+        'attacker_troop_total_timeout',
+        'defender_troop_total_timeout',
+        'draw_timeout',
+        'mutual_elimination',
+        'unresolved',
+    }:
+        resolution = 'unresolved'
+    resolution_key = f"battle.resolution.{resolution}"
+    settlement = result.get('settlement', {}) if isinstance(result.get('settlement', {}), Mapping) else {}
+    summary_key = "battle.scene.round_summary" if resolution == "unresolved" else "battle.scene.summary"
+    summary_kwargs = {
+        'rounds': int(result.get('round_count', 0)),
+        'actions': int(result.get('action_count', 0)),
+        'result': t(resolution_key),
+        'winner': winner_text,
+    }
+    lines = [
+        t(summary_key, **summary_kwargs),
+        t(
+            "battle.scene.current_troops" if resolution == "unresolved" else "battle.scene.troops",
+            attacker=int(result.get('attacker_troops_after', 0)),
+            defender=int(result.get('defender_troops_after', 0)),
+        ),
+    ]
+    actions = tuple(dict(a) for a in tuple(result.get('actions', ()) or ()) if isinstance(a, Mapping))
+    if actions:
+        lines.append(t("battle.scene.actions_header"))
+        round_grids = list(result.get('round_grids', ()) or [])
+        if include_round_maps and round_grids:
+            by_round: dict[int, list] = {}
+            for action in actions:
+                by_round.setdefault(int(action.get('round_no', 0) or 0), []).append(action)
+            total_rounds = max(int(result.get('round_count', 0) or 0), len(round_grids))
+            for r in range(1, total_rounds + 1):
+                if r - 1 < len(round_grids) and round_grids[r - 1]:
+                    lines.append(t("battle.round_map_header", round=r))
+                    lines.extend(round_grids[r - 1])
+                for action in by_round.get(r, []):
+                    lines.append(_format_gba_battle_scene_action(action))
+        else:
+            for action in actions:
+                lines.append(_format_gba_battle_scene_action(action))
+    if settlement:
+        changed = bool(settlement.get('city_owner_changed', False))
+        target_city = _battle_scene_display_name(settlement.get('target_city_name'), "label.unknown_city")
+        owner_after = _battle_scene_display_name(settlement.get('target_city_owner_after_name'), "label.unknown_force")
+        key = "battle.scene.settlement.changed" if changed else "battle.scene.settlement.unchanged"
+        lines.append(t(key, city=target_city, owner=owner_after))
+    return "\n".join(lines)
+
+
+def _battle_scene_display_name(value: Any, unknown_key: str) -> Any:
+    if value in ("", None, -1, "?"):
+        return t(unknown_key)
+    if isinstance(value, int):
+        return t(unknown_key)
+    if isinstance(value, str) and value.strip().isdigit():
+        return t(unknown_key)
+    return value
+
+
+def _format_gba_battle_scene_action(action: Mapping[str, Any]) -> str:
+    kind = str(action.get('action', 'hold'))
+    common = {
+        'round': int(action.get('round_no', 0) or 0),
+        'actor': _battle_scene_display_name(action.get('actor_name'), "label.unknown_officer"),
+        'target': _battle_scene_display_name(action.get('target_name'), "label.unknown_officer"),
+        'from_x': int(action.get('from_x', -1) or -1),
+        'from_y': int(action.get('from_y', -1) or -1),
+        'to_x': int(action.get('to_x', -1) or -1),
+        'to_y': int(action.get('to_y', -1) or -1),
+    }
+    if kind == 'attack':
+        return t(
+            "battle.scene.action.attack",
+            **common,
+            target_loss=int(action.get('target_loss', 0) or 0),
+            actor_loss=int(action.get('actor_loss', 0) or 0),
+            target_after=int(action.get('target_troops_after', 0) or 0),
+            actor_after=int(action.get('actor_troops_after', 0) or 0),
+        )
+    if kind == 'move':
+        return t(
+            "battle.scene.action.move",
+            **common,
+            actor_after=int(action.get('actor_troops_after', 0) or 0),
+        )
+    if kind in {
+        'catapult',
+        'ranged',
+        'fire_arrow',
+        'cooperative_attack',
+        'assault',
+        'duel',
+        'fire_stratagem',
+        'rockfall',
+        'confusion',
+        'chain',
+        'false_report',
+        'taunt',
+    }:
+        action_label = t(f"battle.action.{kind}")
+        if int(action.get('target_loss', 0) or 0) or int(action.get('actor_loss', 0) or 0):
+            return t(
+                "battle.scene.action.command_damage",
+                **common,
+                action=action_label,
+                target_loss=int(action.get('target_loss', 0) or 0),
+                actor_loss=int(action.get('actor_loss', 0) or 0),
+                target_after=int(action.get('target_troops_after', 0) or 0),
+                actor_after=int(action.get('actor_troops_after', 0) or 0),
+            )
+        if int(action.get('target_id', -1) or -1) >= 0:
+            return t("battle.scene.action.command_target", **common, action=action_label)
+        return t("battle.scene.action.command_cell", **common, action=action_label)
+    return t("battle.scene.action.hold", **common)
+
+
+__all__ = [
+    name for name in globals()
+    if name.startswith('GBA_BATTLE_SCENE_')
+    or name.startswith('GbaBattleScene')
+    or name.startswith('gba_battle_')
+    or name.startswith('format_gba_battle_scene')
+]

@@ -1,0 +1,1106 @@
+"""Boundary audit harness for the GBA Sangokushi IV reconstruction.
+
+The boundary inventory is authoritative for remaining native-logic gaps.  This
+module reports any open rows as audit failures and also checks that already
+closed runtime surfaces do not reintroduce boundary-level pending flags while
+future rounds add emulator fixtures, presenter polish, and regression cases.
+
+The audit deliberately avoids heavy emulator dependencies.  It checks the
+surfaces that are already represented in Python:
+
+- remaining-boundary CSV rows are treated as open implementation gaps;
+- runtime surfaces no longer advertise boundary-level pending flags;
+- RNG call-sequence alignment can enforce expected call order;
+- the WRAM staged snapshot hydrate/repack loop remains byte-exact; and
+- ROM-backed battle resource loaders still return the known payload sizes when
+  the GBA ROM image is available.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, asdict
+from pathlib import Path
+from typing import Any, Iterable, Mapping, Sequence
+import csv
+import importlib
+import os
+import sys
+
+POST_BOUNDARY_AUDIT_VERSION = 21
+POST_BOUNDARY_STAGE_NAME = "boundary_inventory_known_deviation_ledger_stage"
+EXPECTED_OPEN_BOUNDARY_IDS = ()
+
+
+@dataclass(frozen=True)
+class GbaPostBoundaryAuditIssue:
+    category: str
+    message: str
+    severity: str = "error"
+    detail: str = ""
+
+    def as_dict(self) -> dict[str, str]:
+        return {k: str(v) for k, v in asdict(self).items()}
+
+
+@dataclass(frozen=True)
+class GbaPostBoundaryAuditReport:
+    ok: bool
+    issue_count: int
+    warning_count: int
+    audit_version: int
+    stage_name: str
+    checks: dict[str, Any]
+    issues: tuple[GbaPostBoundaryAuditIssue, ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "ok": bool(self.ok),
+            "issue_count": int(self.issue_count),
+            "warning_count": int(self.warning_count),
+            "audit_version": int(self.audit_version),
+            "stage_name": str(self.stage_name),
+            "checks": dict(self.checks),
+            "issues": tuple(issue.as_dict() for issue in self.issues),
+        }
+
+
+def _prefer_repo_root_imports() -> None:
+    root = str(_root_dir())
+    sys.path[:] = [path for path in sys.path if str(path) != root]
+    sys.path.insert(0, root)
+    sys.meta_path[:] = [
+        finder for finder in sys.meta_path
+        if not str(getattr(type(finder), "__module__", "")).startswith("rotk4_csv_runtime_runner")
+    ]
+
+
+def _purge_runtime_top_level_modules() -> None:
+    runtime_dir = (_root_dir() / "rom_free_csv_runtime").resolve()
+    for module_name, module in tuple(sys.modules.items()):
+        if "." in str(module_name):
+            continue
+        path = getattr(module, "__file__", None)
+        if not path:
+            continue
+        try:
+            Path(path).resolve().relative_to(runtime_dir)
+        except Exception:
+            continue
+        sys.modules.pop(module_name, None)
+
+
+def _module(name: str):
+    _prefer_repo_root_imports()
+    if name.startswith("gba_") or name in {"commands", "save_load", "structures", "turn_manager"}:
+        _purge_runtime_top_level_modules()
+    return importlib.import_module(name)
+
+
+def _root_dir() -> Path:
+    return Path(__file__).resolve().parent
+
+
+def _latest_boundary_csv(root: Path | None = None) -> Path | None:
+    root = _root_dir() if root is None else Path(root)
+    candidates = list(root.glob("rotk4_remaining_boundaries_v*.csv"))
+    if not candidates:
+        return None
+    def _version_key(path: Path) -> tuple[int, str]:
+        stem = path.stem
+        try:
+            version = int(stem.rsplit("_v", 1)[1])
+        except Exception:
+            version = -1
+        return (version, path.name)
+    return sorted(candidates, key=_version_key)[-1]
+
+
+def _boundary_csv_row_count(path: Path) -> int:
+    with path.open("r", encoding="utf-8", newline="") as fp:
+        reader = csv.DictReader(fp)
+        return sum(1 for _ in reader)
+
+
+def _boundary_csv_rows(path: Path) -> tuple[dict[str, str], ...]:
+    with path.open("r", encoding="utf-8", newline="") as fp:
+        reader = csv.DictReader(fp)
+        return tuple({str(k): str(v) for k, v in row.items()} for row in reader)
+
+
+def _known_open_boundary_alignment(root: Path, rows: Sequence[Mapping[str, str]]) -> dict[str, Any]:
+    row_by_id = {str(row.get("id", "")): dict(row) for row in rows}
+    strategic_ai_text = (root / "rom_free_csv_runtime" / "strategic_ai.py").read_text(encoding="utf-8")
+    commands_text = (root / "rom_free_csv_runtime" / "commands.py").read_text(encoding="utf-8")
+    checks = {
+        "expected_ids": EXPECTED_OPEN_BOUNDARY_IDS,
+        "present_ids": tuple(row_id for row_id in EXPECTED_OPEN_BOUNDARY_IDS if row_id in row_by_id),
+        "unexpected_row_ids": tuple(str(row.get("id", "")) for row in rows),
+        "selector_result_pending_marker": "native_selector_result_pending" in strategic_ai_text,
+        "selector_result_executed_marker": "selector_result_executed" in strategic_ai_text,
+        "present_record_pending_marker": "raw 0x0200E278 record table pending" in commands_text,
+        "shared_negotiation_modeled_marker": "Modeled shared GBA `0x0809DA84 -> 0x0809DCCC(1)`" in commands_text,
+        "shared_negotiation_full_explicit_marker": "native_ui_state_pending_with_full_explicit_presenter_and_tail_state" in commands_text,
+    }
+    checks["ok"] = (
+        not tuple(checks["unexpected_row_ids"])
+        and tuple(checks["present_ids"]) == EXPECTED_OPEN_BOUNDARY_IDS
+        and not bool(checks["selector_result_pending_marker"])
+        and bool(checks["selector_result_executed_marker"])
+        and not bool(checks["present_record_pending_marker"])
+        and bool(checks["shared_negotiation_modeled_marker"])
+        and bool(checks["shared_negotiation_full_explicit_marker"])
+    )
+    return checks
+
+
+def _pending_true_paths(value: Any, *, path: str = "root") -> tuple[str, ...]:
+    """Return recursive paths for boundary-level ``*_pending=True`` flags.
+
+    This helper is intentionally conservative.  It only treats literal True on a
+    key ending in ``_pending`` as a failure; strings/comments are ignored, and an
+    empty ``pending_native_flags`` tuple is accepted.
+    """
+    out: list[str] = []
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            key_s = str(key)
+            next_path = f"{path}.{key_s}"
+            if key_s.endswith("_pending") and item is True:
+                out.append(next_path)
+            elif key_s == "pending_native_flags":
+                try:
+                    if tuple(item):
+                        out.append(next_path)
+                except Exception:
+                    out.append(next_path)
+            else:
+                out.extend(_pending_true_paths(item, path=next_path))
+    elif isinstance(value, (list, tuple)):
+        for idx, item in enumerate(value):
+            out.extend(_pending_true_paths(item, path=f"{path}[{idx}]"))
+    return tuple(out)
+
+
+def _runtime_surfaces() -> dict[str, Mapping[str, Any]]:
+    surfaces: dict[str, Mapping[str, Any]] = {}
+    for module_name, function_name in (
+        ("gba_battle_route", "gba_battle_route_runtime_surface"),
+        ("gba_battle_move", "gba_battle_move_runtime_surface"),
+        ("gba_battle_contact", "gba_battle_contact_runtime_surface"),
+        ("gba_battle_terrain", "gba_battle_terrain_runtime_surface"),
+    ):
+        mod = _module(module_name)
+        func = getattr(mod, function_name)
+        surfaces[f"{module_name}.{function_name}"] = dict(func())
+    return surfaces
+
+
+class _DeterministicRng:
+    def __init__(self, values: Sequence[int] = (3, 7, 42, 99)) -> None:
+        self.values = [int(v) for v in values]
+        self.index = 0
+        self.seed = 0x12345678
+
+    def rand(self, n: int) -> int:
+        n_i = max(1, int(n))
+        value = self.values[self.index % len(self.values)] % n_i
+        self.index += 1
+        return value
+
+    def randint(self, a: int, b: int) -> int:
+        a_i, b_i = int(a), int(b)
+        if b_i < a_i:
+            a_i, b_i = b_i, a_i
+        value = a_i + self.rand(b_i - a_i + 1)
+        return max(a_i, min(b_i, value))
+
+    def prob(self, pct: int) -> bool:
+        return self.rand(100) < max(0, min(100, int(pct)))
+
+    def get_seed32(self) -> int:
+        return self.seed & 0xFFFFFFFF
+
+    def set_seed32(self, value: int) -> None:
+        self.seed = int(value) & 0xFFFFFFFF
+
+
+def _rng_alignment_smoke() -> dict[str, Any]:
+    trace = _module("gba_rng_trace")
+    aligner = trace.RomRngCallSequenceAligner(
+        _DeterministicRng((12, 5, 88)),
+        expected=(
+            {"kind": "rand", "args": (100,), "value": 12, "source": "post_boundary.rand"},
+            {"kind": "randint", "args": (10, 20), "value": 15, "source": "post_boundary.randint"},
+            {"kind": "prob", "args": (90,), "value": True, "source": "post_boundary.prob"},
+        ),
+        strict=True,
+        label="post-boundary smoke",
+    )
+    aligner.rand(100, source="post_boundary.rand")
+    aligner.randint(10, 20, source="post_boundary.randint")
+    aligner.prob(90, source="post_boundary.prob")
+    return dict(aligner.surface())
+
+
+def _snapshot_closure_smoke() -> dict[str, Any]:
+    structures = _module("structures")
+    snapshot = _module("gba_snapshot")
+    state = structures.GameState(
+        cities=[structures.City(id=0, name="洛陽", gold=1234, food=2345, development=67)],
+        forces=[structures.Force(id=0, head_city_id=0, cities=[0], alliance_terms={})],
+        officers=[structures.Officer(id=1, name="曹操", city_id=0, force_id=0, loyalty=95)],
+    )
+    payload = snapshot.build_gba_main_snapshot_payload(state)
+    hydrated = structures.GameState(
+        cities=[structures.City(id=0)],
+        forces=[structures.Force(id=0)],
+        officers=[structures.Officer(id=1)],
+    )
+    report = snapshot.close_gba_main_snapshot_full_diff_loop(hydrated, payload, hydrate_first=True, limit=8)
+    return dict(report)
+
+
+def _battle_resource_smoke() -> dict[str, Any]:
+    rom = _module("gba_battle_rom")
+    try:
+        surface = rom.build_gba_battle_resource_surface(map_class=0, mode_flag=0).as_dict()
+        atlas = rom.gba_battle_command_label_atlas_summary()
+        return {
+            "ok": True,
+            "rom_available": True,
+            "surface": surface,
+            "command_label_atlas_size": int(atlas.get("atlas_size", atlas.get("payload_size", atlas.get("size", 0))) or 0),
+            "command_label_count": int(atlas.get("label_count", 0) or 0),
+            "native_decompressor_pending": bool(surface.get("native_decompressor_pending", True)),
+        }
+    except FileNotFoundError as exc:
+        return {"ok": True, "rom_available": False, "reason": str(exc)}
+
+
+def _strict_save_version_smoke() -> dict[str, Any]:
+    save_load = _module("save_load")
+    version = int(getattr(save_load, "STRICT_SAVE_VERSION", -1))
+    return {"ok": version >= 78, "strict_save_version": version, "minimum_expected": 78}
+
+
+def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBoundaryAuditReport:
+    root_path = _root_dir() if root is None else Path(root)
+    issues: list[GbaPostBoundaryAuditIssue] = []
+    checks: dict[str, Any] = {}
+
+    latest_csv = _latest_boundary_csv(root_path)
+    if latest_csv is None:
+        issues.append(GbaPostBoundaryAuditIssue("boundaries", "no remaining-boundary CSV found"))
+        checks["remaining_boundary_csv"] = {"ok": False}
+    else:
+        csv_rows = _boundary_csv_rows(latest_csv)
+        rows = len(csv_rows)
+        checks["remaining_boundary_csv"] = {
+            "ok": rows == 0,
+            "path": latest_csv.name,
+            "row_count": rows,
+            "open_ids": tuple(str(row.get("id", "")) for row in csv_rows),
+        }
+        checks["known_open_boundary_alignment"] = _known_open_boundary_alignment(root_path, csv_rows)
+        if not bool(checks["known_open_boundary_alignment"].get("ok", False)):
+            issues.append(
+                GbaPostBoundaryAuditIssue(
+                    "boundaries",
+                    "remaining-boundary CSV does not match known source-level pending markers",
+                    detail=str(checks["known_open_boundary_alignment"]),
+                )
+            )
+        if rows != 0:
+            issues.append(GbaPostBoundaryAuditIssue("boundaries", f"{latest_csv.name} still has {rows} remaining rows"))
+
+    save_check = _strict_save_version_smoke()
+    checks["strict_save_version"] = save_check
+    if not save_check.get("ok", False):
+        issues.append(GbaPostBoundaryAuditIssue("save_schema", "strict save version is below post-boundary baseline", detail=str(save_check)))
+
+    try:
+        surfaces = _runtime_surfaces()
+        surface_summary: dict[str, Any] = {}
+        for name, surface in surfaces.items():
+            pending_paths = _pending_true_paths(surface, path=name)
+            surface_summary[name] = {"ok": len(pending_paths) == 0, "pending_paths": pending_paths}
+            for p in pending_paths:
+                issues.append(GbaPostBoundaryAuditIssue("runtime_surface", "boundary-level pending flag is still exposed", detail=p))
+        checks["runtime_surfaces"] = surface_summary
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("runtime_surface", "failed to collect runtime surfaces", detail=repr(exc)))
+        checks["runtime_surfaces"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        rng_surface = _rng_alignment_smoke()
+        checks["rng_alignment"] = rng_surface
+        if int(rng_surface.get("mismatch_count", 0)) != 0 or not bool(rng_surface.get("rng_call_sequence_alignment_modeled", False)):
+            issues.append(GbaPostBoundaryAuditIssue("rng", "RNG call-sequence smoke mismatch", detail=str(rng_surface.get("mismatches", ()))) )
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("rng", "RNG call-sequence smoke failed", detail=repr(exc)))
+        checks["rng_alignment"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        snap = _snapshot_closure_smoke()
+        checks["snapshot_closure"] = {k: v for k, v in snap.items() if k != "section_summary"}
+        if not bool(snap.get("full_wram_staged_snapshot_diff_closed", False)):
+            issues.append(GbaPostBoundaryAuditIssue("snapshot", "full staged snapshot closure smoke has byte mismatches", detail=str(snap.get("sample_mismatches", ()))) )
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("snapshot", "snapshot closure smoke failed", detail=repr(exc)))
+        checks["snapshot_closure"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        res = _battle_resource_smoke()
+        checks["battle_resource"] = res
+        if bool(res.get("rom_available", False)) and bool(res.get("native_decompressor_pending", True)):
+            issues.append(GbaPostBoundaryAuditIssue("battle_resource", "battle resource surface reports decompressor pending"))
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("battle_resource", "battle resource smoke failed", detail=repr(exc)))
+        checks["battle_resource"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        corpus_mod = _module("gba_quality_corpus")
+        corpus = corpus_mod.build_gba_quality_corpus()
+        corpus_report = corpus_mod.verify_gba_quality_corpus(corpus).as_dict()
+        checks["quality_corpus"] = {
+            "ok": bool(corpus_report.get("ok", False)),
+            "available": bool(corpus_report.get("available", False)),
+            "entry_count": int(corpus_report.get("entry_count", 0)),
+            "matched_expected_count": int(corpus_report.get("matched_expected_count", 0)),
+            "expected_count": int(corpus_report.get("expected_count", 0)),
+            "corpus_sha256": str(corpus.get("corpus_sha256", "")),
+            "skipped_reason": str(corpus_report.get("skipped_reason", "")),
+        }
+        if not bool(corpus_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("quality_corpus", "quality corpus verification failed", detail=str(corpus_report.get("mismatches", ()))) )
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("quality_corpus", "quality corpus smoke failed", detail=repr(exc)))
+        checks["quality_corpus"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        scenario_mod = _module("gba_scenario_regression")
+        manifest = scenario_mod.build_gba_scenario_regression_manifest()
+        scenario_report = scenario_mod.verify_gba_scenario_regression(manifest).as_dict()
+        checks["scenario_regression"] = {
+            "ok": bool(scenario_report.get("ok", False)),
+            "available": bool(scenario_report.get("available", False)),
+            "entry_count": int(scenario_report.get("entry_count", 0)),
+            "matched_expected_count": int(scenario_report.get("matched_expected_count", 0)),
+            "expected_count": int(scenario_report.get("expected_count", 0)),
+            "closure_exact_count": int(scenario_report.get("closure_exact_count", 0)),
+            "closure_count": int(scenario_report.get("closure_count", 0)),
+            "manifest_sha256": str(manifest.get("manifest_sha256", "")),
+            "skipped_reason": str(scenario_report.get("skipped_reason", "")),
+        }
+        if not bool(scenario_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("scenario_regression", "scenario runtime regression verification failed", detail=str(scenario_report.get("mismatches", ()))) )
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("scenario_regression", "scenario regression smoke failed", detail=repr(exc)))
+        checks["scenario_regression"] = {"ok": False, "error": repr(exc)}
+
+
+    try:
+        battle_res_mod = _module("gba_battle_resource_regression")
+        manifest = battle_res_mod.build_gba_battle_resource_regression_manifest()
+        battle_res_report = battle_res_mod.verify_gba_battle_resource_regression(manifest).as_dict()
+        checks["battle_resource_regression"] = {
+            "ok": bool(battle_res_report.get("ok", False)),
+            "available": bool(battle_res_report.get("available", False)),
+            "entry_count": int(battle_res_report.get("entry_count", 0)),
+            "expected_entry_count": int(battle_res_report.get("expected_entry_count", 0)),
+            "matched_aggregate_count": int(battle_res_report.get("matched_aggregate_count", 0)),
+            "expected_aggregate_count": int(battle_res_report.get("expected_aggregate_count", 0)),
+            "full_visual_count": int(battle_res_report.get("full_visual_count", 0)),
+            "compact_entry_count": int(battle_res_report.get("compact_entry_count", 0)),
+            "direct_entry_count": int(battle_res_report.get("direct_entry_count", 0)),
+            "manifest_sha256": str(manifest.get("manifest_sha256", "")),
+            "skipped_reason": str(battle_res_report.get("skipped_reason", "")),
+        }
+        if not bool(battle_res_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("battle_resource_regression", "battle map resource regression verification failed", detail=str(battle_res_report.get("mismatches", ()))) )
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("battle_resource_regression", "battle resource regression smoke failed", detail=repr(exc)))
+        checks["battle_resource_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        static_mod = _module("gba_static_data_regression")
+        manifest = static_mod.build_gba_static_data_regression_manifest()
+        static_report = static_mod.verify_gba_static_data_regression(manifest).as_dict()
+        checks["static_data_regression"] = {
+            "ok": bool(static_report.get("ok", False)),
+            "available": bool(static_report.get("available", False)),
+            "entry_count": int(static_report.get("entry_count", 0)),
+            "matched_expected_count": int(static_report.get("matched_expected_count", 0)),
+            "expected_count": int(static_report.get("expected_count", 0)),
+            "manifest_sha256": str(manifest.get("manifest_sha256", "")),
+            "skipped_reason": str(static_report.get("skipped_reason", "")),
+        }
+        if not bool(static_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("static_data_regression", "static data regression verification failed", detail=str(static_report.get("mismatches", ()))) )
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("static_data_regression", "static data regression smoke failed", detail=repr(exc)))
+        checks["static_data_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        command_mod = _module("gba_command_surface_regression")
+        manifest = command_mod.build_gba_command_surface_regression_manifest()
+        command_report = command_mod.verify_gba_command_surface_regression(manifest).as_dict()
+        checks["command_surface_regression"] = {
+            "ok": bool(command_report.get("ok", False)),
+            "available": bool(command_report.get("available", False)),
+            "entry_count": int(command_report.get("entry_count", 0)),
+            "matched_expected_count": int(command_report.get("matched_expected_count", 0)),
+            "expected_count": int(command_report.get("expected_count", 0)),
+            "window_count": int(manifest.get("window_count", 0)),
+            "manifest_sha256": str(manifest.get("manifest_sha256", "")),
+            "skipped_reason": str(command_report.get("skipped_reason", "")),
+        }
+        if not bool(command_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("command_surface_regression", "command surface regression verification failed", detail=str(command_report.get("mismatches", ()))) )
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("command_surface_regression", "command surface regression smoke failed", detail=repr(exc)))
+        checks["command_surface_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        label_mod = _module("gba_battle_label_regression")
+        manifest = label_mod.build_gba_battle_label_regression_manifest()
+        label_report = label_mod.verify_gba_battle_label_regression(manifest).as_dict()
+        checks["battle_label_regression"] = {
+            "ok": bool(label_report.get("ok", False)),
+            "available": bool(label_report.get("available", False)),
+            "entry_count": int(label_report.get("entry_count", 0)),
+            "matched_expected_count": int(label_report.get("matched_expected_count", 0)),
+            "expected_count": int(label_report.get("expected_count", 0)),
+            "label_count": int(manifest.get("label_count", 0)),
+            "atlas_size": int(manifest.get("atlas_size", 0)),
+            "manifest_sha256": str(manifest.get("manifest_sha256", "")),
+            "skipped_reason": str(label_report.get("skipped_reason", "")),
+        }
+        if not bool(label_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("battle_label_regression", "battle command-label regression verification failed", detail=str(label_report.get("mismatches", ()))) )
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("battle_label_regression", "battle command-label regression smoke failed", detail=repr(exc)))
+        checks["battle_label_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        save_schema_mod = _module("gba_save_schema_regression")
+        manifest = save_schema_mod.build_gba_save_schema_regression_manifest()
+        save_schema_report = save_schema_mod.verify_gba_save_schema_regression(manifest).as_dict()
+        checks["save_schema_regression"] = {
+            "ok": bool(save_schema_report.get("ok", False)),
+            "entry_count": int(save_schema_report.get("entry_count", 0)),
+            "matched_expected_count": int(save_schema_report.get("matched_expected_count", 0)),
+            "expected_count": int(save_schema_report.get("expected_count", 0)),
+            "strict_save_version": int(save_schema_report.get("strict_save_version", -1)),
+            "decode_reencode_byte_exact": bool(manifest.get("decode_reencode_byte_exact", False)),
+            "manifest_sha256": str(manifest.get("manifest_sha256", "")),
+        }
+        if not bool(save_schema_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("save_schema_regression", "strict save/schema regression verification failed", detail=str(save_schema_report.get("mismatches", ()))) )
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("save_schema_regression", "strict save/schema regression smoke failed", detail=repr(exc)))
+        checks["save_schema_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        source_mod = _module("gba_source_entrypoint_regression")
+        child_env = getattr(source_mod, "SOURCE_ENTRYPOINT_CHILD_ENV", "GBA_SOURCE_ENTRYPOINT_REGRESSION_CHILD")
+        if os.environ.get(child_env):
+            checks["source_entrypoint_regression"] = {"ok": True, "skipped": True, "reason": "nested source-entrypoint child"}
+        else:
+            source_manifest = source_mod.build_gba_source_entrypoint_regression_manifest(root_path)
+            source_report = source_mod.verify_gba_source_entrypoint_regression(source_manifest).as_dict()
+            checks["source_entrypoint_regression"] = {
+                "ok": bool(source_report.get("ok", False)),
+                "script_count": int(source_report.get("script_count", 0)),
+                "py_compile_ok_count": int(source_report.get("py_compile_ok_count", 0)),
+                "package_import_ok_count": int(source_report.get("package_import_ok_count", 0)),
+                "entrypoint_ok_count": int(source_report.get("entrypoint_ok_count", 0)),
+                "expected_entrypoint_count": int(source_report.get("expected_entrypoint_count", 0)),
+                "manifest_sha256": str(source_report.get("manifest_sha256", "")),
+            }
+            if not bool(source_report.get("ok", False)):
+                issues.append(GbaPostBoundaryAuditIssue("source_entrypoint_regression", "source-only import/entrypoint regression verification failed", detail=str(source_report.get("mismatches", ()))))
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("source_entrypoint_regression", "source-only import/entrypoint regression smoke failed", detail=repr(exc)))
+        checks["source_entrypoint_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        play_mod = _module("gba_playthrough_regression")
+        play_manifest = play_mod.build_gba_playthrough_regression_manifest(root_path)
+        play_report = play_mod.verify_gba_playthrough_regression(play_manifest).as_dict()
+        checks["playthrough_regression"] = {
+            "ok": bool(play_report.get("ok", False)),
+            "command_count": int(play_report.get("command_count", 0)),
+            "entry_count": int(play_report.get("entry_count", 0)),
+            "matched_expected_count": int(play_report.get("matched_expected_count", 0)),
+            "expected_count": int(play_report.get("expected_count", 0)),
+            "manifest_sha256": str(play_report.get("manifest_sha256", "")),
+        }
+        if not bool(play_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("playthrough_regression", "deterministic CLI command playthrough verification failed", detail=str(play_report.get("mismatches", ()))))
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("playthrough_regression", "deterministic CLI command playthrough smoke failed", detail=repr(exc)))
+        checks["playthrough_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        turn_mod = _module("gba_turn_regression")
+        turn_manifest = turn_mod.build_gba_turn_regression_manifest(root_path)
+        turn_report = turn_mod.verify_gba_turn_regression(turn_manifest).as_dict()
+        checks["turn_regression"] = {
+            "ok": bool(turn_report.get("ok", False)),
+            "available": bool(turn_report.get("available", False)),
+            "scenario_count": int(turn_report.get("scenario_count", 0)),
+            "month_count": int(turn_report.get("month_count", 0)),
+            "entry_count": int(turn_report.get("entry_count", 0)),
+            "matched_expected_count": int(turn_report.get("matched_expected_count", 0)),
+            "expected_count": int(turn_report.get("expected_count", 0)),
+            "rng_call_count": int(turn_manifest.get("rng_call_count", 0)),
+            "annual_triggered_count": int(turn_manifest.get("annual_triggered_count", 0)),
+            "com_executed_count": int(turn_manifest.get("com_executed_count", 0)),
+            "manifest_sha256": str(turn_report.get("manifest_sha256", "")),
+        }
+        if not bool(turn_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("turn_regression", "all-scenario monthly/annual turn verification failed", detail=str(turn_report.get("mismatches", ()))))
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("turn_regression", "all-scenario monthly/annual turn smoke failed", detail=repr(exc)))
+        checks["turn_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        rng_fixture_mod = _module("gba_rng_fixture_regression")
+        rng_fixture_manifest = rng_fixture_mod.build_gba_rng_fixture_regression_manifest(root_path)
+        rng_fixture_report = rng_fixture_mod.verify_gba_rng_fixture_regression(rng_fixture_manifest).as_dict()
+        checks["rng_fixture_regression"] = {
+            "ok": bool(rng_fixture_report.get("ok", False)),
+            "available": bool(rng_fixture_report.get("available", False)),
+            "rom_available": bool(rng_fixture_report.get("rom_available", False)),
+            "fixture_count": int(rng_fixture_report.get("fixture_count", 0)),
+            "source_fixture_count": int(rng_fixture_report.get("source_fixture_count", 0)),
+            "rom_fixture_count": int(rng_fixture_report.get("rom_fixture_count", 0)),
+            "matched_expected_count": int(rng_fixture_report.get("matched_expected_count", 0)),
+            "expected_count": int(rng_fixture_report.get("expected_count", 0)),
+            "total_expected_call_count": int(rng_fixture_report.get("total_expected_call_count", 0)),
+            "manifest_sha256": str(rng_fixture_report.get("manifest_sha256", "")),
+        }
+        if not bool(rng_fixture_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("rng_fixture_regression", "emulator RNG expected-call fixture verification failed", detail=str(rng_fixture_report.get("mismatches", ()))))
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("rng_fixture_regression", "emulator RNG expected-call fixture regression smoke failed", detail=repr(exc)))
+        checks["rng_fixture_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        wram_mod = _module("gba_wram_snapshot_corpus")
+        wram_manifest = wram_mod.build_gba_wram_snapshot_corpus_manifest(root_path)
+        wram_report = wram_mod.verify_gba_wram_snapshot_corpus(wram_manifest).as_dict()
+        checks["wram_snapshot_corpus"] = {
+            "ok": bool(wram_report.get("ok", False)),
+            "available": bool(wram_report.get("available", False)),
+            "rom_available": bool(wram_report.get("rom_available", False)),
+            "entry_count": int(wram_report.get("entry_count", 0)),
+            "external_fixture_count": int(wram_report.get("external_fixture_count", 0)),
+            "synthetic_fixture_count": int(wram_report.get("synthetic_fixture_count", 0)),
+            "rom_fixture_count": int(wram_report.get("rom_fixture_count", 0)),
+            "matched_expected_count": int(wram_report.get("matched_expected_count", 0)),
+            "expected_count": int(wram_report.get("expected_count", 0)),
+            "closure_exact_count": int(wram_report.get("closure_exact_count", 0)),
+            "closure_count": int(wram_report.get("closure_count", 0)),
+            "manifest_sha256": str(wram_report.get("manifest_sha256", "")),
+            "skipped_reason": str(wram_report.get("skipped_reason", "")),
+        }
+        if not bool(wram_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("wram_snapshot_corpus", "WRAM staged snapshot corpus verification failed", detail=str(wram_report.get("mismatches", ()))))
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("wram_snapshot_corpus", "WRAM staged snapshot corpus smoke failed", detail=repr(exc)))
+        checks["wram_snapshot_corpus"] = {"ok": False, "error": repr(exc)}
+
+
+
+    try:
+        save_payload_mod = _module("gba_save_payload_corpus")
+        save_payload_manifest = save_payload_mod.build_gba_save_payload_corpus_manifest(root_path)
+        save_payload_report = save_payload_mod.verify_gba_save_payload_corpus(save_payload_manifest).as_dict()
+        checks["save_payload_corpus"] = {
+            "ok": bool(save_payload_report.get("ok", False)),
+            "available": bool(save_payload_report.get("available", False)),
+            "rom_available": bool(save_payload_report.get("rom_available", False)),
+            "entry_count": int(save_payload_report.get("entry_count", 0)),
+            "external_fixture_count": int(save_payload_report.get("external_fixture_count", 0)),
+            "synthetic_fixture_count": int(save_payload_report.get("synthetic_fixture_count", 0)),
+            "rom_fixture_count": int(save_payload_report.get("rom_fixture_count", 0)),
+            "matched_expected_count": int(save_payload_report.get("matched_expected_count", 0)),
+            "expected_count": int(save_payload_report.get("expected_count", 0)),
+            "closure_exact_count": int(save_payload_report.get("closure_exact_count", 0)),
+            "closure_count": int(save_payload_report.get("closure_count", 0)),
+            "manifest_sha256": str(save_payload_report.get("manifest_sha256", "")),
+            "skipped_reason": str(save_payload_report.get("skipped_reason", "")),
+        }
+        if not bool(save_payload_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("save_payload_corpus", "strict-save/staged-payload corpus verification failed", detail=str(save_payload_report.get("mismatches", ()))))
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("save_payload_corpus", "strict-save/staged-payload corpus smoke failed", detail=repr(exc)))
+        checks["save_payload_corpus"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        text_message_mod = _module("gba_text_message_regression")
+        text_message_manifest = text_message_mod.build_gba_text_message_regression_manifest()
+        text_message_report = text_message_mod.verify_gba_text_message_regression(text_message_manifest).as_dict()
+        checks["text_message_regression"] = {
+            "ok": bool(text_message_report.get("ok", False)),
+            "available": bool(text_message_report.get("available", False)),
+            "entry_count": int(text_message_report.get("entry_count", 0)),
+            "matched_expected_count": int(text_message_report.get("matched_expected_count", 0)),
+            "expected_count": int(text_message_report.get("expected_count", 0)),
+            "text_string_window_count": int(text_message_manifest.get("text_string_window_count", 0)),
+            "table_window_count": int(text_message_manifest.get("table_window_count", 0)),
+            "code_window_count": int(text_message_manifest.get("code_window_count", 0)),
+            "manifest_sha256": str(text_message_manifest.get("manifest_sha256", "")),
+            "skipped_reason": str(text_message_report.get("skipped_reason", "")),
+        }
+        if not bool(text_message_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("text_message_regression", "ROM text/message/font regression verification failed", detail=str(text_message_report.get("mismatches", ()))))
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("text_message_regression", "ROM text/message/font regression smoke failed", detail=repr(exc)))
+        checks["text_message_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        battle_ai_mod = _module("gba_battle_ai_regression")
+        battle_ai_manifest = battle_ai_mod.build_gba_battle_ai_regression_manifest(root_path)
+        battle_ai_report = battle_ai_mod.verify_gba_battle_ai_regression(battle_ai_manifest).as_dict()
+        checks["battle_ai_regression"] = {
+            "ok": bool(battle_ai_report.get("ok", False)),
+            "entry_count": int(battle_ai_report.get("entry_count", 0)),
+            "matched_expected_count": int(battle_ai_report.get("matched_expected_count", 0)),
+            "expected_count": int(battle_ai_report.get("expected_count", 0)),
+            "command_case_count": int(battle_ai_report.get("command_case_count", 0)),
+            "ok_command_case_count": int(battle_ai_report.get("ok_command_case_count", 0)),
+            "scene_action_count": int(battle_ai_report.get("scene_action_count", 0)),
+            "scene_attack_count": int(battle_ai_report.get("scene_attack_count", 0)),
+            "manifest_sha256": str(battle_ai_manifest.get("manifest_sha256", "")),
+        }
+        if not bool(battle_ai_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("battle_ai_regression", "battle AI tactical scenario regression verification failed", detail=str(battle_ai_report.get("mismatches", ()))))
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("battle_ai_regression", "battle AI tactical scenario regression smoke failed", detail=repr(exc)))
+        checks["battle_ai_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        visual_oam_mod = _module("gba_visual_oam_regression")
+        visual_oam_manifest = visual_oam_mod.build_gba_visual_oam_regression_manifest(root_path)
+        visual_oam_report = visual_oam_mod.verify_gba_visual_oam_regression(visual_oam_manifest).as_dict()
+        checks["visual_oam_regression"] = {
+            "ok": bool(visual_oam_report.get("ok", False)),
+            "available": bool(visual_oam_report.get("available", False)),
+            "rom_available": bool(visual_oam_report.get("rom_available", False)),
+            "entry_count": int(visual_oam_report.get("entry_count", 0)),
+            "source_entry_count": int(visual_oam_report.get("source_entry_count", 0)),
+            "rom_entry_count": int(visual_oam_report.get("rom_entry_count", 0)),
+            "matched_expected_count": int(visual_oam_report.get("matched_expected_count", 0)),
+            "expected_count": int(visual_oam_report.get("expected_count", 0)),
+            "background_sample_count": int(visual_oam_report.get("background_sample_count", 0)),
+            "menu_row_count": int(visual_oam_report.get("menu_row_count", 0)),
+            "popup_sample_count": int(visual_oam_report.get("popup_sample_count", 0)),
+            "formation_oam_entry_count": int(visual_oam_report.get("formation_oam_entry_count", 0)),
+            "manifest_sha256": str(visual_oam_manifest.get("manifest_sha256", "")),
+            "skipped_reason": str(visual_oam_report.get("skipped_reason", "")),
+        }
+        if not bool(visual_oam_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("visual_oam_regression", "visual/OAM presenter regression verification failed", detail=str(visual_oam_report.get("mismatches", ()))))
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("visual_oam_regression", "visual/OAM presenter regression smoke failed", detail=repr(exc)))
+        checks["visual_oam_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        perf_mod = _module("gba_performance_regression")
+        perf_manifest = perf_mod.build_gba_performance_regression_manifest(root_path, run_probes=False)
+        perf_report = perf_mod.verify_gba_performance_regression(perf_manifest).as_dict()
+        checks["performance_regression"] = {
+            "ok": bool(perf_report.get("ok", False)),
+            "entry_count": int(perf_report.get("entry_count", 0)),
+            "matched_expected_count": int(perf_report.get("matched_expected_count", 0)),
+            "expected_count": int(perf_report.get("expected_count", 0)),
+            "probe_count": int(perf_report.get("probe_count", 0)),
+            "probe_ok_count": int(perf_report.get("probe_ok_count", 0)),
+            "skipped_probe_count": int(perf_report.get("skipped_probe_count", 0)),
+            "probe_mode": str(perf_report.get("probe_mode", "")),
+            "manifest_sha256": str(perf_manifest.get("manifest_sha256", "")),
+        }
+        if not bool(perf_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("performance_regression", "performance/timeout regression verification failed", detail=str(perf_report.get("mismatches", ()))))
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("performance_regression", "performance/timeout regression smoke failed", detail=repr(exc)))
+        checks["performance_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        package_mod = _module("gba_package_manifest_regression")
+        package_manifest = package_mod.build_gba_package_manifest_regression_manifest(root_path)
+        package_report = package_mod.verify_gba_package_manifest_regression(package_manifest).as_dict()
+        checks["package_manifest_regression"] = {
+            "ok": bool(package_report.get("ok", False)),
+            "script_count": int(package_report.get("script_count", 0)),
+            "entry_count": int(package_report.get("entry_count", 0)),
+            "matched_expected_count": int(package_report.get("matched_expected_count", 0)),
+            "expected_count": int(package_report.get("expected_count", 0)),
+            "deterministic_zip_size": int(package_report.get("deterministic_zip_size", 0)),
+            "deterministic_zip_sha256": str(package_report.get("deterministic_zip_sha256", "")),
+            "manifest_sha256": str(package_report.get("manifest_sha256", "")),
+        }
+        if not bool(package_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("package_manifest_regression", "package reproducibility regression verification failed", detail=str(package_report.get("mismatches", ()))))
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("package_manifest_regression", "package reproducibility regression smoke failed", detail=repr(exc)))
+        checks["package_manifest_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        manual_mod = _module("gba_manual_parity_regression")
+        manual_manifest = manual_mod.build_gba_manual_parity_regression_manifest(root_path)
+        manual_report = manual_mod.verify_gba_manual_parity_regression(manual_manifest).as_dict()
+        checks["manual_parity_regression"] = {
+            "ok": bool(manual_report.get("ok", False)),
+            "row_count": int(manual_report.get("row_count", 0)),
+            "manual_reference_count": int(manual_report.get("manual_reference_count", 0)),
+            "feature_group_count": int(manual_report.get("feature_group_count", 0)),
+            "fixture_link_count": int(manual_report.get("fixture_link_count", 0)),
+            "token_check_count": int(manual_report.get("token_check_count", 0)),
+            "missing_token_count": int(manual_report.get("missing_token_count", 0)),
+            "matched_expected_count": int(manual_report.get("matched_expected_count", 0)),
+            "expected_count": int(manual_report.get("expected_count", 0)),
+            "manifest_sha256": str(manual_report.get("manifest_sha256", "")),
+        }
+        if not bool(manual_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("manual_parity_regression", "manual parity matrix verification failed", detail=str(manual_report.get("mismatches", ()))))
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("manual_parity_regression", "manual parity matrix smoke failed", detail=repr(exc)))
+        checks["manual_parity_regression"] = {"ok": False, "error": repr(exc)}
+
+    try:
+        ledger_mod = _module("gba_emulator_diff_ledger")
+        ledger_manifest = ledger_mod.build_gba_emulator_diff_ledger_manifest(root_path)
+        ledger_report = ledger_mod.verify_gba_emulator_diff_ledger(ledger_manifest).as_dict()
+        checks["emulator_diff_ledger"] = {
+            "ok": bool(ledger_report.get("ok", False)),
+            "row_count": int(ledger_report.get("row_count", 0)),
+            "category_count": int(ledger_report.get("category_count", 0)),
+            "external_fixture_directory_count": int(ledger_report.get("external_fixture_directory_count", 0)),
+            "external_fixture_file_count": int(ledger_report.get("external_fixture_file_count", 0)),
+            "token_check_count": int(ledger_report.get("token_check_count", 0)),
+            "missing_token_count": int(ledger_report.get("missing_token_count", 0)),
+            "functional_boundary_reopened_count": int(ledger_report.get("functional_boundary_reopened_count", 0)),
+            "matched_expected_count": int(ledger_report.get("matched_expected_count", 0)),
+            "expected_count": int(ledger_report.get("expected_count", 0)),
+            "manifest_sha256": str(ledger_report.get("manifest_sha256", "")),
+        }
+        if not bool(ledger_report.get("ok", False)):
+            issues.append(GbaPostBoundaryAuditIssue("emulator_diff_ledger", "known deviation / emulator diff ledger verification failed", detail=str(ledger_report.get("mismatches", ()))))
+        if int(ledger_report.get("functional_boundary_reopened_count", 0)) != 0:
+            issues.append(GbaPostBoundaryAuditIssue("emulator_diff_ledger", "ledger reopened a functional boundary"))
+    except Exception as exc:
+        issues.append(GbaPostBoundaryAuditIssue("emulator_diff_ledger", "known deviation / emulator diff ledger smoke failed", detail=repr(exc)))
+        checks["emulator_diff_ledger"] = {"ok": False, "error": repr(exc)}
+
+    error_count = sum(1 for issue in issues if issue.severity != "warning")
+    warning_count = sum(1 for issue in issues if issue.severity == "warning")
+    return GbaPostBoundaryAuditReport(
+        ok=error_count == 0,
+        issue_count=error_count,
+        warning_count=warning_count,
+        audit_version=POST_BOUNDARY_AUDIT_VERSION,
+        stage_name=POST_BOUNDARY_STAGE_NAME,
+        checks=checks,
+        issues=tuple(issues),
+    )
+
+
+def describe_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mapping[str, Any]) -> list[str]:
+    data = report.as_dict() if isinstance(report, GbaPostBoundaryAuditReport) else dict(report)
+    lines = [
+        f"GBA post-boundary audit v{int(data.get('audit_version', 0))}: ok={bool(data.get('ok', False))} "
+        f"issues={int(data.get('issue_count', 0))} warnings={int(data.get('warning_count', 0))}",
+    ]
+    checks = dict(data.get("checks", {}) or {})
+    boundary = dict(checks.get("remaining_boundary_csv", {}) or {})
+    if boundary:
+        lines.append(f"  boundaries: {boundary.get('path', '(none)')} rows={boundary.get('row_count', '?')}")
+    save = dict(checks.get("strict_save_version", {}) or {})
+    if save:
+        lines.append(f"  strict save schema: v{save.get('strict_save_version', '?')}")
+    rng = dict(checks.get("rng_alignment", {}) or {})
+    if rng:
+        lines.append(f"  rng trace: calls={rng.get('call_count', '?')} mismatches={rng.get('mismatch_count', '?')}")
+    snap = dict(checks.get("snapshot_closure", {}) or {})
+    if snap:
+        lines.append(f"  snapshot: byte_exact={snap.get('byte_exact', False)} mismatches={snap.get('mismatch_count', '?')}")
+    resources = dict(checks.get("battle_resource", {}) or {})
+    if resources:
+        if resources.get("rom_available", False):
+            lines.append(
+                f"  battle resource: ROM-backed labels={resources.get('command_label_count', '?')} "
+                f"atlas_size={resources.get('command_label_atlas_size', '?')}"
+            )
+        else:
+            lines.append("  battle resource: ROM unavailable; skipped ROM-backed payload smoke")
+    corpus = dict(checks.get("quality_corpus", {}) or {})
+    if corpus:
+        if corpus.get("available", False):
+            lines.append(
+                f"  quality corpus: entries={corpus.get('entry_count', '?')} "
+                f"expected={corpus.get('matched_expected_count', '?')}/{corpus.get('expected_count', '?')} "
+                f"sha256={corpus.get('corpus_sha256', '')}"
+            )
+        else:
+            lines.append("  quality corpus: ROM-backed entries skipped; source-only entries verified")
+    scenario = dict(checks.get("scenario_regression", {}) or {})
+    if scenario:
+        if scenario.get("available", False):
+            lines.append(
+                f"  scenario regression: entries={scenario.get('entry_count', '?')} "
+                f"expected={scenario.get('matched_expected_count', '?')}/{scenario.get('expected_count', '?')} "
+                f"closures={scenario.get('closure_exact_count', '?')}/{scenario.get('closure_count', '?')} "
+                f"sha256={scenario.get('manifest_sha256', '')}"
+            )
+        else:
+            lines.append("  scenario regression: ROM-backed fixtures skipped")
+
+    battle_reg = dict(checks.get("battle_resource_regression", {}) or {})
+    if battle_reg:
+        if battle_reg.get("available", False):
+            lines.append(
+                f"  battle resource regression: entries={battle_reg.get('entry_count', '?')}/{battle_reg.get('expected_entry_count', '?')} "
+                f"aggregates={battle_reg.get('matched_aggregate_count', '?')}/{battle_reg.get('expected_aggregate_count', '?')} "
+                f"visual_full={battle_reg.get('full_visual_count', '?')} "
+                f"sha256={battle_reg.get('manifest_sha256', '')}"
+            )
+        else:
+            lines.append("  battle resource regression: ROM-backed fixtures skipped")
+    static_reg = dict(checks.get("static_data_regression", {}) or {})
+    if static_reg:
+        if static_reg.get("available", False):
+            lines.append(
+                f"  static data regression: entries={static_reg.get('entry_count', '?')} "
+                f"expected={static_reg.get('matched_expected_count', '?')}/{static_reg.get('expected_count', '?')} "
+                f"sha256={static_reg.get('manifest_sha256', '')}"
+            )
+        else:
+            lines.append("  static data regression: ROM-backed fixtures skipped")
+
+    command_reg = dict(checks.get("command_surface_regression", {}) or {})
+    if command_reg:
+        if command_reg.get("available", False):
+            lines.append(
+                f"  command surface regression: windows={command_reg.get('window_count', '?')} "
+                f"entries={command_reg.get('entry_count', '?')} "
+                f"expected={command_reg.get('matched_expected_count', '?')}/{command_reg.get('expected_count', '?')} "
+                f"sha256={command_reg.get('manifest_sha256', '')}"
+            )
+        else:
+            lines.append("  command surface regression: ROM-backed fixtures skipped")
+
+    label_reg = dict(checks.get("battle_label_regression", {}) or {})
+    if label_reg:
+        if label_reg.get("available", False):
+            lines.append(
+                f"  battle label regression: labels={label_reg.get('label_count', '?')} "
+                f"entries={label_reg.get('entry_count', '?')} "
+                f"expected={label_reg.get('matched_expected_count', '?')}/{label_reg.get('expected_count', '?')} "
+                f"atlas_size=0x{int(label_reg.get('atlas_size', 0)):X} "
+                f"sha256={label_reg.get('manifest_sha256', '')}"
+            )
+        else:
+            lines.append("  battle label regression: ROM-backed fixtures skipped")
+
+    save_reg = dict(checks.get("save_schema_regression", {}) or {})
+    if save_reg:
+        lines.append(
+            f"  save schema regression: entries={save_reg.get('entry_count', '?')} "
+            f"expected={save_reg.get('matched_expected_count', '?')}/{save_reg.get('expected_count', '?')} "
+            f"strict-v{save_reg.get('strict_save_version', '?')} "
+            f"decode_reencode={save_reg.get('decode_reencode_byte_exact', '?')} "
+            f"sha256={save_reg.get('manifest_sha256', '')}"
+        )
+
+    source_reg = dict(checks.get("source_entrypoint_regression", {}) or {})
+    if source_reg:
+        if source_reg.get("skipped", False):
+            lines.append(f"  source-only entrypoint regression: skipped ({source_reg.get('reason', 'separate entrypoint')})")
+        else:
+            lines.append(
+                f"  source-only entrypoint regression: scripts={source_reg.get('script_count', '?')} "
+                f"py_compile={source_reg.get('py_compile_ok_count', '?')}/{source_reg.get('script_count', '?')} "
+                f"package_import={source_reg.get('package_import_ok_count', '?')}/{source_reg.get('script_count', '?')} "
+                f"entrypoints={source_reg.get('entrypoint_ok_count', '?')}/{source_reg.get('expected_entrypoint_count', '?')} "
+                f"sha256={source_reg.get('manifest_sha256', '')}"
+            )
+
+    play_reg = dict(checks.get("playthrough_regression", {}) or {})
+    if play_reg:
+        lines.append(
+            f"  CLI command playthrough regression: commands={play_reg.get('command_count', '?')} "
+            f"entries={play_reg.get('entry_count', '?')} "
+            f"expected={play_reg.get('matched_expected_count', '?')}/{play_reg.get('expected_count', '?')} "
+            f"sha256={play_reg.get('manifest_sha256', '')}"
+        )
+
+    turn_reg = dict(checks.get("turn_regression", {}) or {})
+    if turn_reg:
+        if turn_reg.get("available", False):
+            lines.append(
+                f"  all-scenario turn regression: scenarios={turn_reg.get('scenario_count', '?')} "
+                f"months={turn_reg.get('month_count', '?')} "
+                f"entries={turn_reg.get('entry_count', '?')} "
+                f"expected={turn_reg.get('matched_expected_count', '?')}/{turn_reg.get('expected_count', '?')} "
+                f"annual={turn_reg.get('annual_triggered_count', '?')} COM={turn_reg.get('com_executed_count', '?')} "
+                f"rng_calls={turn_reg.get('rng_call_count', '?')} "
+                f"sha256={turn_reg.get('manifest_sha256', '')}"
+            )
+        else:
+            lines.append("  all-scenario turn regression: ROM-backed fixtures skipped")
+
+    rng_fixture_reg = dict(checks.get("rng_fixture_regression", {}) or {})
+    if rng_fixture_reg:
+        lines.append(
+            f"  RNG expected-call fixtures: fixtures={rng_fixture_reg.get('fixture_count', '?')} "
+            f"source={rng_fixture_reg.get('source_fixture_count', '?')} "
+            f"rom={rng_fixture_reg.get('rom_fixture_count', '?')} "
+            f"expected={rng_fixture_reg.get('matched_expected_count', '?')}/{rng_fixture_reg.get('expected_count', '?')} "
+            f"calls={rng_fixture_reg.get('total_expected_call_count', '?')} "
+            f"sha256={rng_fixture_reg.get('manifest_sha256', '')}"
+        )
+
+    wram_reg = dict(checks.get("wram_snapshot_corpus", {}) or {})
+    if wram_reg:
+        lines.append(
+            f"  WRAM staged snapshot corpus: entries={wram_reg.get('entry_count', '?')} "
+            f"external={wram_reg.get('external_fixture_count', '?')} "
+            f"synthetic={wram_reg.get('synthetic_fixture_count', '?')} "
+            f"rom={wram_reg.get('rom_fixture_count', '?')} "
+            f"closures={wram_reg.get('closure_exact_count', '?')}/{wram_reg.get('closure_count', '?')} "
+            f"expected={wram_reg.get('matched_expected_count', '?')}/{wram_reg.get('expected_count', '?')} "
+            f"sha256={wram_reg.get('manifest_sha256', '')}"
+        )
+
+
+
+    save_payload_reg = dict(checks.get("save_payload_corpus", {}) or {})
+    if save_payload_reg:
+        lines.append(
+            f"  save/staged payload corpus: entries={save_payload_reg.get('entry_count', '?')} "
+            f"external={save_payload_reg.get('external_fixture_count', '?')} "
+            f"synthetic={save_payload_reg.get('synthetic_fixture_count', '?')} "
+            f"rom={save_payload_reg.get('rom_fixture_count', '?')} "
+            f"closures={save_payload_reg.get('closure_exact_count', '?')}/{save_payload_reg.get('closure_count', '?')} "
+            f"expected={save_payload_reg.get('matched_expected_count', '?')}/{save_payload_reg.get('expected_count', '?')} "
+            f"sha256={save_payload_reg.get('manifest_sha256', '')}"
+        )
+
+    text_message_reg = dict(checks.get("text_message_regression", {}) or {})
+    if text_message_reg:
+        if text_message_reg.get("available", False):
+            lines.append(
+                f"  text/message/font regression: strings={text_message_reg.get('text_string_window_count', '?')} "
+                f"tables={text_message_reg.get('table_window_count', '?')} "
+                f"code={text_message_reg.get('code_window_count', '?')} "
+                f"entries={text_message_reg.get('entry_count', '?')} "
+                f"expected={text_message_reg.get('matched_expected_count', '?')}/{text_message_reg.get('expected_count', '?')} "
+                f"sha256={text_message_reg.get('manifest_sha256', '')}"
+            )
+        else:
+            lines.append("  text/message/font regression: ROM-backed fixtures skipped")
+
+    battle_ai_reg = dict(checks.get("battle_ai_regression", {}) or {})
+    if battle_ai_reg:
+        lines.append(
+            f"  battle AI tactical regression: cases={battle_ai_reg.get('command_case_count', '?')} "
+            f"ok_cases={battle_ai_reg.get('ok_command_case_count', '?')} "
+            f"scene_actions={battle_ai_reg.get('scene_action_count', '?')} "
+            f"scene_attacks={battle_ai_reg.get('scene_attack_count', '?')} "
+            f"entries={battle_ai_reg.get('entry_count', '?')} "
+            f"expected={battle_ai_reg.get('matched_expected_count', '?')}/{battle_ai_reg.get('expected_count', '?')} "
+            f"sha256={battle_ai_reg.get('manifest_sha256', '')}"
+        )
+
+    visual_oam_reg = dict(checks.get("visual_oam_regression", {}) or {})
+    if visual_oam_reg:
+        lines.append(
+            f"  visual/OAM presenter regression: entries={visual_oam_reg.get('entry_count', '?')} "
+            f"source={visual_oam_reg.get('source_entry_count', '?')} rom={visual_oam_reg.get('rom_entry_count', '?')} "
+            f"expected={visual_oam_reg.get('matched_expected_count', '?')}/{visual_oam_reg.get('expected_count', '?')} "
+            f"backgrounds={visual_oam_reg.get('background_sample_count', '?')} "
+            f"menu_rows={visual_oam_reg.get('menu_row_count', '?')} "
+            f"popup={visual_oam_reg.get('popup_sample_count', '?')} "
+            f"formation_oam={visual_oam_reg.get('formation_oam_entry_count', '?')} "
+            f"sha256={visual_oam_reg.get('manifest_sha256', '')}"
+        )
+
+    perf_reg = dict(checks.get("performance_regression", {}) or {})
+    if perf_reg:
+        lines.append(
+            f"  performance/timeout regression: entries={perf_reg.get('entry_count', '?')} "
+            f"expected={perf_reg.get('matched_expected_count', '?')}/{perf_reg.get('expected_count', '?')} "
+            f"probes={perf_reg.get('probe_ok_count', '?')}/{perf_reg.get('probe_count', '?')} "
+            f"skipped={perf_reg.get('skipped_probe_count', '?')} "
+            f"mode={perf_reg.get('probe_mode', '')} sha256={perf_reg.get('manifest_sha256', '')}"
+        )
+
+    package_reg = dict(checks.get("package_manifest_regression", {}) or {})
+    if package_reg:
+        lines.append(
+            f"  package reproducibility regression: scripts={package_reg.get('script_count', '?')} "
+            f"entries={package_reg.get('entry_count', '?')} "
+            f"expected={package_reg.get('matched_expected_count', '?')}/{package_reg.get('expected_count', '?')} "
+            f"zip_size={package_reg.get('deterministic_zip_size', '?')} "
+            f"zip_sha256={package_reg.get('deterministic_zip_sha256', '')}"
+        )
+
+    manual_reg = dict(checks.get("manual_parity_regression", {}) or {})
+    if manual_reg:
+        lines.append(
+            f"  manual parity matrix: rows={manual_reg.get('row_count', '?')} "
+            f"manual_refs={manual_reg.get('manual_reference_count', '?')} "
+            f"groups={manual_reg.get('feature_group_count', '?')} "
+            f"fixtures={manual_reg.get('fixture_link_count', '?')} "
+            f"tokens={int(manual_reg.get('token_check_count', 0)) - int(manual_reg.get('missing_token_count', 0))}/{manual_reg.get('token_check_count', '?')} "
+            f"expected={manual_reg.get('matched_expected_count', '?')}/{manual_reg.get('expected_count', '?')} "
+            f"sha256={manual_reg.get('manifest_sha256', '')}"
+        )
+
+    ledger_reg = dict(checks.get("emulator_diff_ledger", {}) or {})
+    if ledger_reg:
+        lines.append(
+            f"  known deviations / emulator diff ledger: rows={ledger_reg.get('row_count', '?')} "
+            f"categories={ledger_reg.get('category_count', '?')} "
+            f"external_files={ledger_reg.get('external_fixture_file_count', '?')} "
+            f"tokens={int(ledger_reg.get('token_check_count', 0)) - int(ledger_reg.get('missing_token_count', 0))}/{ledger_reg.get('token_check_count', '?')} "
+            f"reopened_boundaries={ledger_reg.get('functional_boundary_reopened_count', '?')} "
+            f"expected={ledger_reg.get('matched_expected_count', '?')}/{ledger_reg.get('expected_count', '?')} "
+            f"sha256={ledger_reg.get('manifest_sha256', '')}"
+        )
+
+    runtime = dict(checks.get("runtime_surfaces", {}) or {})
+    if runtime:
+        bad = [name for name, item in runtime.items() if not bool(dict(item).get("ok", False))]
+        lines.append(f"  runtime surfaces: checked={len(runtime)} pending_surface_failures={len(bad)}")
+    for issue in tuple(data.get("issues", ()) or ())[:8]:
+        item = dict(issue)
+        lines.append(f"  [{item.get('severity', 'error')}] {item.get('category', '')}: {item.get('message', '')} {item.get('detail', '')}".rstrip())
+    return lines
+
+
+def format_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mapping[str, Any]) -> list[str]:
+    """Alias kept for callers that expect a formatter-style name."""
+    return describe_gba_post_boundary_audit(report)
+
+
+if __name__ == "__main__":
+    rep = run_gba_post_boundary_audit()
+    for line in describe_gba_post_boundary_audit(rep):
+        print(line)
+    raise SystemExit(0 if rep.ok else 1)
+
+
+__all__ = [
+    "POST_BOUNDARY_AUDIT_VERSION",
+    "POST_BOUNDARY_STAGE_NAME",
+    "GbaPostBoundaryAuditIssue",
+    "GbaPostBoundaryAuditReport",
+    "run_gba_post_boundary_audit",
+    "describe_gba_post_boundary_audit",
+    "format_gba_post_boundary_audit",
+]

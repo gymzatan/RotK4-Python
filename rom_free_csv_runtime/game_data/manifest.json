@@ -1,0 +1,202 @@
+{
+  "asset_format": "sangokushi_csv_game_data",
+  "binary_runtime_tables_included": false,
+  "entries": [
+    {
+      "kind": "csv_game_data_readme",
+      "path": "README.txt",
+      "sha256": "08e2f48b8a61d583c46543d0cc30f6a4fa85300308264cdbd0c3b27e15b1dc1f",
+      "size": 593
+    },
+    {
+      "kind": "csv_game_battle_terrain_layers",
+      "path": "battle_terrain_layers.csv",
+      "sha256": "e7fac059a5d58e4e37d7c3b6c244b558d8aea53331d08da3cf33943ae8caca87",
+      "size": 208703
+    },
+    {
+      "kind": "csv_reference_text",
+      "path": "game_text.csv",
+      "sha256": "97dbc4790d5432e04dccb6a8e7c7bc8f5bdd8e96717a7cd27becb0d1ace1e47f",
+      "size": 121840
+    },
+    {
+      "kind": "csv_global_runtime_template_02013500",
+      "path": "runtime/global_02013500_template.csv",
+      "sha256": "992d1c6a1ece44d679b24139c8cd8a447d0cb8bbd7454dd645daf9e121442751",
+      "size": 17006
+    },
+    {
+      "kind": "csv_runtime_raw_tables",
+      "path": "runtime/raw_runtime_tables.csv",
+      "sha256": "d0e095aed1828268b42263caa6450f3eb7c71f556c75ad7025455067a095d8c8",
+      "size": 137321
+    },
+    {
+      "kind": "csv_scenario_index",
+      "path": "scenarios.csv",
+      "sha256": "1334da9d187085341979ea78e3c9c0cf5f3adfc0c5f1164c25682a6d511c2236",
+      "size": 956
+    },
+    {
+      "kind": "csv_game_cities",
+      "path": "scenarios/scenario_0_cities.csv",
+      "sha256": "5dd7a4392b4564735ff9af189fb9509b90faca3445910aff1ed4a1b41f58e988",
+      "size": 53558
+    },
+    {
+      "kind": "csv_game_forces",
+      "path": "scenarios/scenario_0_forces.csv",
+      "sha256": "ea1d47478189199810565d8e8e5a25e0cb5883f65b126fa138c8e097d6870b1b",
+      "size": 15051
+    },
+    {
+      "kind": "csv_game_officers",
+      "path": "scenarios/scenario_0_officers.csv",
+      "sha256": "ca5929aa2ce3133da1378cdf1b8b346af98dad19d92cf644c377dbf1cd17eb34",
+      "size": 65085
+    },
+    {
+      "kind": "csv_game_state",
+      "path": "scenarios/scenario_0_state.csv",
+      "sha256": "31ade17922095857254d93f7e72cdf03d7c2870003148e1d6504d80339a23f97",
+      "size": 6340
+    },
+    {
+      "kind": "csv_game_cities",
+      "path": "scenarios/scenario_1_cities.csv",
+      "sha256": "03a82c83f5ffcfd6c584688813abfa1b3e14431c8fa037e2c6ae94b0bb6ac064",
+      "size": 53718
+    },
+    {
+      "kind": "csv_game_forces",
+      "path": "scenarios/scenario_1_forces.csv",
+      "sha256": "d9e63a606c7a2f0bb599c9ab031da2dced2ec6c279b52e734c99b26f3ea06162",
+      "size": 15103
+    },
+    {
+      "kind": "csv_game_officers",
+      "path": "scenarios/scenario_1_officers.csv",
+      "sha256": "bc5eb74884974e7be9a88b2bf513d1c7329db1445fd7ac7d5e837cb50b4f6011",
+      "size": 82687
+    },
+    {
+      "kind": "csv_game_state",
+      "path": "scenarios/scenario_1_state.csv",
+      "sha256": "ab9cd9503b3b9047984b243eb1546164405702186a7d26fce2dbeaef187d426a",
+      "size": 6340
+    },
+    {
+      "kind": "csv_game_cities",
+      "path": "scenarios/scenario_2_cities.csv",
+      "sha256": "a1fe9c21ece6e224540e570b18ac87ceeb027e35c7f4b9f3349284ab7f749d98",
+      "size": 53822
+    },
+    {
+      "kind": "csv_game_forces",
+      "path": "scenarios/scenario_2_forces.csv",
+      "sha256": "3136b9f4d7e35fe698f19747d20e473f7d265a6bbc7401a376b81733bc1dbb56",
+      "size": 14811
+    },
+    {
+      "kind": "csv_game_officers",
+      "path": "scenarios/scenario_2_officers.csv",
+      "sha256": "391904dd529dba2b864198b9acc12e5ef4cce6af6cb5ca1401bc8fbd5db8f329",
+      "size": 89684
+    },
+    {
+      "kind": "csv_game_state",
+      "path": "scenarios/scenario_2_state.csv",
+      "sha256": "80506236d1f33cbb8af183bcbf57bd524581928ccfbbeb2fabd207a6cb684a00",
+      "size": 6340
+    },
+    {
+      "kind": "csv_game_cities",
+      "path": "scenarios/scenario_3_cities.csv",
+      "sha256": "55eb9f5edc1655d381e5d8f85cf3323a69f79f664c505986744a350be3658941",
+      "size": 53993
+    },
+    {
+      "kind": "csv_game_forces",
+      "path": "scenarios/scenario_3_forces.csv",
+      "sha256": "c6abf28ba0cbcc46bca6085469593b07d0d36df95b456090be312b524bd8bb2d",
+      "size": 15023
+    },
+    {
+      "kind": "csv_game_officers",
+      "path": "scenarios/scenario_3_officers.csv",
+      "sha256": "55027f04fe3674dff90163324b191413b965388174ac4cf14f8040a6c0902ac5",
+      "size": 106791
+    },
+    {
+      "kind": "csv_game_state",
+      "path": "scenarios/scenario_3_state.csv",
+      "sha256": "2ee96cb45250835ea0db3d53aea78832b6b31ed116d498de7dac35a3fcbd2669",
+      "size": 6339
+    },
+    {
+      "kind": "csv_game_cities",
+      "path": "scenarios/scenario_4_cities.csv",
+      "sha256": "c0798ba0243280cfc4365be591dac82ba53697d9f833d5e408da460ebc513d7d",
+      "size": 53951
+    },
+    {
+      "kind": "csv_game_forces",
+      "path": "scenarios/scenario_4_forces.csv",
+      "sha256": "ed7861f68304c00efe275aecd8f0caeb17dfbded12d82b3636509c2c27c401bc",
+      "size": 14724
+    },
+    {
+      "kind": "csv_game_officers",
+      "path": "scenarios/scenario_4_officers.csv",
+      "sha256": "c0ec916a4ff8ee9aaf497497366de61599b7ee5cbd53f4d6ebbfae33dee4e651",
+      "size": 100929
+    },
+    {
+      "kind": "csv_game_state",
+      "path": "scenarios/scenario_4_state.csv",
+      "sha256": "f0fcc4a36e8719aba4a8e6f73e34b840f04f14e08c86c7b719841c9a2ef77f1a",
+      "size": 6339
+    },
+    {
+      "kind": "csv_game_cities",
+      "path": "scenarios/scenario_5_cities.csv",
+      "sha256": "846315bc4afc16f1b718def06eafc7ec659808f8b1d61fd61c76d37b888e58af",
+      "size": 53846
+    },
+    {
+      "kind": "csv_game_forces",
+      "path": "scenarios/scenario_5_forces.csv",
+      "sha256": "9d7ffce6a89a06f77247952a53cac3ba8477c068b0748b4c988cab6ae0454220",
+      "size": 14614
+    },
+    {
+      "kind": "csv_game_officers",
+      "path": "scenarios/scenario_5_officers.csv",
+      "sha256": "5c439ac3f7d89d3979131a6117fad99f96458767cf7cf8fd3ee38cb553b1d86f",
+      "size": 88020
+    },
+    {
+      "kind": "csv_game_state",
+      "path": "scenarios/scenario_5_state.csv",
+      "sha256": "d8c7356cbc67fe209f85d4ed7d61631b518df4c4ae2d0aeaa963a720e328e564",
+      "size": 6339
+    },
+    {
+      "kind": "csv_static_cities",
+      "path": "static_cities.csv",
+      "sha256": "5603e11a4fc3ffa6a0f18fb8f21bc435408c8d21429137c0f59bcaafd1b9f8e2",
+      "size": 2817
+    },
+    {
+      "kind": "csv_ui_text",
+      "path": "ui_text.csv",
+      "sha256": "c37999fd4adcc3f9901a8408565f45342c2e0a12f2bc3f86d72128d7a2374f1d",
+      "size": 107917
+    }
+  ],
+  "entry_count": 32,
+  "manifest_sha256": "4af0f8c7ba64ffb3c67a01cfd7525082fc9c66309b2a2e5ec6fccd251bd92aea",
+  "media_exports_included": false,
+  "rom_file_included": false
+}

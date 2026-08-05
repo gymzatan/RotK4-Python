@@ -1,0 +1,16003 @@
+# GBA《三国志4》反编译参考文档
+
+> **ROM**: `SANGOKUSHI` (`ASXJ / C8`) | GBA | 8 MiB
+
+# Part I: 概述与约定
+
+本文档汇总 GBA 版《三国志4》的反编译结果，用于支撑以下工作：
+
+- 静态表与剧本数据提取
+- 运行时结构建模
+- 命令系统与月结算复刻
+- 战争与战场系统复刻
+- 工程命名、别名与代码映射整理
+
+文档只保留三类内容：
+
+- 可由 ROM 代码、静态表、字符串、交叉引用或稳定运行时行为直接支持的结论。
+- 对公开词牌尚未恢复、但行为边界已稳定的函数、字段与流程给出的**工程别名**。
+- 明确标注为**未定项**的空白点；这类条目只说明缺口，不补猜测公式。
+
+地址默认写作 GBA ROM 绝对地址；字段偏移默认相对于对应 runtime 结构基址。除特别说明外，文中的“字段”“函数”“helper”“wrapper”“dispatcher”“presenter”“editor”“work-object”“scratch packet”等术语均用于描述代码结构与调用角色，而非原作 UI 文案。
+
+## 文档约定
+
+- **已确认**：有直接 ROM 证据支持，可以据此实现。
+- **工程别名**：行为边界已稳定，但原始公开词牌或更细命名尚未恢复；可直接用于代码命名。
+- **未定项**：当前证据不足，只列缺口，不做推断。
+
+## 目录
+
+- Part II: 数据层地基
+  - 静态数据与剧本加载
+  - 运行时总结构
+  - 共享 helper、属性与标志
+  - 生命周期与非战争 runtime foundation
+- Part III: 命令系统
+  - 内政四项：开发 / 治水 / 商业 / 技术
+  - 人事：搜索 / 登用 / 褒美 / 施し
+  - 商人：米売 / 米買 / 弩 / 強弩 / 軍馬
+  - 计略：埋伏 / 作敵 / 駆虎 / 流言 / 焼討 / 諜報
+  - 外交：同盟 / 共同 / 進物 / 勧告 / 破棄 / 捕虏 / 要請
+  - 君主：処分 / 任命 / 放浪 / 委任 / 本国 / 属領
+  - 情报
+  - 助言 / 訪問
+- Part IV: 界面与系统外围
+  - 标题 / 新游戏设置 / 新武将注册 / START / SELECT / 主菜单地图
+- Part V: 军事与战争
+  - 军事（战争之外，战争入口到进图初始化已切开）
+  - 战场 direction / weather / wind / strategy family
+  - 已验证覆盖的 battle root precheck / retreat 分支
+
+---
+# Part II: 数据层地基
+## 静态数据与剧本加载
+
+### 4.1 ROM 基本信息
+
+- 标题：`SANGOKUSHI`
+- 游戏码：`ASXJ`
+- 厂商码：`C8`
+- 版本：`0`
+- ROM 大小：8 MiB
+
+### 4.2 静态主表
+
+#### 城市静态表
+
+- 基址：`0x0821C724`
+- 数量：43
+- 步长：`0x20`
+
+已确认：
+
+- `+0x0C..+0x19`：邻接城市 ID 列表
+- `+0x1A/+0x1B`：地图坐标
+- `+0x1C`：静态城市商贸旗标
+
+#### profile / 人物静态表
+
+- ROM profile bank 基址：`0x082095C0`
+- 步长：`0x24`
+- 已验证并非只有 200 条，至少覆盖 `0..461`
+- 462 以后转入 RAM custom profile bank
+
+profile 已确认字段：
+
+- `+0x00..+0x07`：CP932/gaiji 武将名，零终止
+- `+0x09..+0x13`：半角カナ读音，零终止
+- `+0x1A` 低 byte：`family_id`
+- `+0x1A` 高 byte：personality byte
+- `+0x1C`：packed hidden-trait family
+- `+0x1E`：统率
+- `+0x1F`：武力
+- `+0x20`：知力
+- `+0x21`：政治
+- `+0x22`：魅力
+
+`0xEBxx` 区间有一组游戏内 gaiji，用于 `瓚 / 彧 / 遼 / 龐 / 褚 / 鄴 / 譙 / 笮 / 蹋` 等 CP932 标准表外或本作字库重定义字。`gba_profile_runtime.decode_gba_cp932_text()` 现在作为 profile 名称、读音与 static city 名称的共享解码器；profile hydrate 会把真实姓名写入 `Officer.name/name_ch`。
+
+### 4.3 剧本静态块
+
+- 剧本头表：`0x21C34C`，`6 × 0xA4`
+- 剧本标题指针表：`0x1F7F24`
+- 剧本城市初始值总表：`0x21CC84`，`6 × 43 × 0x5C`
+- 剧本元数据 hub：`0x0F9CC0`
+
+剧本头已确认：
+
+- `+0x00`：年份（u16）
+- `+0x02`：月份（byte）
+- 6 个剧本 header 原始年月为 `189/11, 194/10, 201/9, 208/8, 221/3, 235/1`。剧本选择文本显示为下一月：`189/12, 194/11, 201/10, 208/9, 221/4, 235/2`；`scenario_data.build_scenario()` 使用显示年月作为实际开局 `GameState.current_month`，同时保留 raw header。
+
+剧本城市初值块 `0x5C` 中已确认字段：
+
+- `+0x00`：`next_owned_city_id`（byte）
+- `+0x10`：人口（100 人单位）
+- `+0x12`：金
+- `+0x14`：粮
+- `+0x18`：归属 `force_slot`，`0xFF` 表无主
+- `+0x19`：开发
+- `+0x1A`：治水
+- `+0x1B`：商业
+- `+0x1C`：技术
+- `+0x1D`：城市级别 `city_class`
+- `+0x1E`：民忠
+
+- GBA 剧本初值不是完全照搬 SFC。
+- 208（赤壁）与 221（三国鼎立）与 SFC 极近。
+- 189 / 194 / 201 / 235 差异明显，应单独以 GBA 表为准。
+
+### 4.4 剧本初始化主入口
+
+主入口：`0x08086D6C`
+
+执行链：
+
+1. 保存旧 `*(u32*)0x02013500` 与 `*(u8*)(0x02013500+4)`
+2. 从 ROM 模板 `0x08219238` 拷 `0x588` 字节到运行时 `0x02013500`
+3. 从剧本头表取 `0xA4` 字节，拷到运行时 `0x0201345C`
+4. 恢复旧 flags word、恢复 byte `+0x04`、把 1-based 剧本号写入 `0x02013500+5`
+5. `0x0AABF8(start=0, count=43, scenario_id)`：把 43 城剧本块拷到 `0x02018588`
+6. `0x0616A0(start=0, count=25, scenario_id)`：把 25 槽 force/special-slot 表拷到 `0x020194FC`
+
+因此 GBA 开局加载链是：
+
+```text
+global runtime template
+-> scenario header
+-> city init block
+-> 25-slot force/special-slot runtime block
+-> active officer runtime init
+-> runtime summaries rebuild
+```
+
+---
+
+## 运行时总结构
+
+### 5.1 官员 runtime 双表
+
+#### runtime-A
+
+- getter：`0x080067C4`
+- 基址：`0x02013A88`
+- 步长：`0x14`
+- 有效 id 范围：`1..400`
+
+已确认字段：
+
+- `+0x00`：`next_officer_id_u16`
+- `+0x08`：忠誠度
+- `+0x0C`：battle-side capability dword
+  - `0x080076B8 .. 0x08007928` 会直接测试这颗 dword 的 bit `12..26`
+  - 其中 `0x080077D0 / 0x08007818` 不是纯 bit test：
+    - bit `19` 命中，或 `0x0805FF2C(officer, 0x22) != 0`
+    - bit `20` 命中，或 `0x0805FF2C(officer, 0x23) != 0`
+- `+0x10`：flag / office word
+  - 低 4 位：`slot_nibble / office code`
+  - `0x0100`：`0x08007B9C` 测试的 raw bit
+  - `0x4000`：`0x08008E84` 测试、`0x08008EB0 / 0x08008ED4` 读写的 raw bit
+- `+0x12`：`profile_index_u16`
+
+配套 helper：
+
+- `0x08006FC8`：忠誠度 getter
+- `0x08006FEC`：忠誠度 setter
+- `0x08007028 / 0x08007070`：忠誠度 clamp/add
+
+#### runtime-B
+
+- 基址：`0x020159AC`
+- 步长：`0x1C`
+
+已确认字段：
+
+- `+0x03`：两个 4-bit selector 打包 byte
+  - `0x08007344`：取高 nibble；若值为 `0xF` 则返回 `0xFF`
+  - `0x0800738C`：取低 nibble，并映射为 `nibble + 4`；若值为 `0xF` 则返回 `0xFF`
+  - `0x080073D8(officer, code)`：测试给定 `code` 是否命中这两个 transformed selector 之一
+- `+0x05`：搜索/密偵 area id
+- `+0x06`：CITY 四项月增长 per-officer side-effect capped byte
+  - `0x08007E4C`：raw getter
+  - `0x08007EAC`：capped add / setter
+  - cap 来自 runtime-B template `0x080D2F68[+0x06] = 0xFA`
+  - 最终工程名可按 `city4_monthly_gain_side_effect_byte` 理解
+- `+0x07`：battle-side cost capped byte
+  - `0x08007F54(officer, value)`：capped add / setter
+  - cap 来自 runtime-B template `0x080D2F68[+0x07] = 0xFA`
+  - `0x0805B88C(officer, amount)` 会从 `linked_root = 0x0805A6B8(officer)` 开始，沿 `0x0805AB40 = runtime-B +0x0E next` 扫整条 chain，并对每个 officer 调 `0x08007F54(each, amount)`
+
+初始化：
+
+- `0x08008B34`：runtime-B blank/template init
+- 在 scenario init 中对 active officers 调用
+
+### 5.2 profile bank
+
+- getter：`0x08006728`
+- ROM bank：`0x082095C0 + idx * 0x24`，有效到 `idx=461`
+- RAM custom bank：`0x0201597C + idx * 0x24`，范围 `462..569`（`108` 槽，恰好对应 `0x02019A74..0x0201A9A3`）
+
+- 更准确的对象是“profile bank”，其中包含标准武将、特殊 profile、边境/异民族 profile 以及可编辑 custom profile。
+
+### 5.3 城市 runtime 表
+
+- getter：`0x0A8188`
+- 基址：`0x02018588`
+- 步长：`0x5C`
+
+已确认字段总表：
+
+| 偏移 | 含义 |
+|---|---|
+| `+0x00` | `next_owned_city_id_u8` |
+| `+0x02` | `head_owned_officer_id_u16` |
+| `+0x04` | `head_slot5_ff_officer_id_u16` |
+| `+0x06` | `head_slot6_ff_officer_id_u16` |
+| `+0x08` | `head_captive_officer_id_u16` |
+| `+0x0A` | `frontier_tribe_slot_link_id` |
+| `+0x0C` | office-slot/code 2 的 cached representative officer（任命 role code 2 = `軍師`） |
+| `+0x0E` | office-slot/code 3 的 cached representative officer（任命 role code 3 = `侍中`） |
+| `+0x10` | population_100 |
+| `+0x12` | gold |
+| `+0x14` | food |
+| `+0x16` | `兵士` |
+| `+0x18` | owner_force_slot |
+| `+0x19` | development |
+| `+0x1A` | flood_control |
+| `+0x1B` | commerce |
+| `+0x1C` | tech |
+| `+0x1D` | city_class |
+| `+0x1E` | people_loyalty |
+| `+0x1F` | `土木` |
+| `+0x20` | `山賊` |
+| `+0x22` | `弩` |
+| `+0x24` | `強弩` |
+| `+0x26` | `軍馬` |
+| `+0x28` | `連弩` |
+| `+0x2A` | `発石車` |
+| `+0x2B` | `衝車` |
+| `+0x2C` | 米卖比率 |
+| `+0x2D` | 米买比率 |
+| `+0x2E` | 弩价格 |
+| `+0x2F` | 強弩价格 |
+| `+0x30` | 軍馬价格 |
+| `+0x32..+0x38` | CITY 四项剩余投资金（4×u16） |
+| `+0x3A..+0x49` | CITY 四项两名担当官表（4×2×u16） |
+| `+0x4C` | 米卖月剩余额度 |
+| `+0x4E` | 米买月剩余额度 |
+| `+0x50` | 軍馬月剩余额度 |
+| `+0x52` | 弩月剩余额度 |
+| `+0x54` | 強弩月剩余额度 |
+| `+0x56` | merchant availability bits |
+
+关于 `+0x04 / +0x06 / +0x08`：
+
+- `+0x04`：add/remove 时明确把官员设为 `slot_nibble=5`、`force_slot=0xFF`
+- `+0x06`：add/remove 时明确把官员设为 `slot_nibble=6`、`force_slot=0xFF`
+- `+0x08`：captive overlay chain，不写 `slot_nibble`，运行时专用
+
+关于 `city +0x0A`：
+
+- 它不是普通 officer slot
+- 它与 special force slots `21..24` 存在固定连接
+- 已确认映射：
+  - `21 ↔ 江州`
+  - `22 ↔ 西涼`
+  - `23 ↔ 襄平`
+  - `24 ↔ 呉`
+
+结合剧本样本中的 `南蛮王 / 羌王 / 烏丸王 / 山越王` 及对应族群 profile，这颗字段现在可直接按：
+
+> 边境异民族 / frontier tribe slot 连接值
+
+处理。
+
+因此三条链不是一类东西：
+
+- `+0x02`：正常驻城官员链
+- `+0x04/+0x06`：两类 `FF` 官员链，最终工程名按 `head_slot5_ff_officer_id_u16 / head_slot6_ff_officer_id_u16`
+- `+0x08`：俘虏/运行时 overlay 链
+
+city-side officer helper alias：
+
+- `0x080A827C / 0x080A82A0`：`city +0x02` getter/pointer-getter，可按 `city resident head officer` 处理
+- `0x080A830C / 0x080A8330`：`city +0x08` getter/pointer-getter，可按 `city prisoner/overlay head officer` 处理
+- `0x080A8434 / 0x080A8458`：`city +0x0C` getter/setter，可按 `city 軍師 cache` 处理
+- `0x080A83E4 / 0x080A8408`：`city +0x0E` getter/setter，可按 `city 侍中 cache` 处理
+- `0x080ABD14(city)`：城市当前 representative officer getter；在 ruler 模块里它与 force head officer 相等时即“本国 / valid head-officer city”
+- `0x080ABCD4(city)`：按现有 caller 证据，可直接作为 `city owner-force ruler officer getter` 使用
+
+关于 `city +0x1F/+0x20`：
+
+- `+0x1F` 的 getter 入口是 `0x080A910C`，其中 raw load 位于 `0x080A9120`
+- `+0x1F` 的 helper family 已 exact：
+  - `0x080A910C`：getter
+  - `0x080A9130`：setter
+  - `0x080A9170`：capped add
+  - `0x080A91C8`：subtract / lower
+- `+0x20` 的 helper family 已 exact：
+  - `0x080A9218`：getter
+  - `0x080A9244`：setter
+  - `0x080A9284`：capped add
+  - `0x080A92E0`：subtract / lower
+- 两者写回后都统一调用 `0x080AB0DC(city, 0x20)`
+- 目前已知 caller 形态：
+  - `0x0805E944 / 0x0805E9A8`：以 weighted-average 形式重算后写回
+  - `0x08088D74 / 0x08088D80`：初始化路径同时设置 `+0x20` 与 `+0x1F`
+  - `0x08094354 / 0x08094394 / 0x0809437C / 0x080943BC`：把 `+0x20/+0x1F` 与 `city +0x16` 一起送进同一公式后写回
+  - `0x080C7FB4 / 0x080C7FE2`：情报/展示路径成对读取 `+0x20/+0x1F`
+  - `0x080ACABC`：用 `(+0x20 + +0x1F + 100) >> 2` 生成一颗 derived 值
+- 通过城市信息页图形资源页 (`0x080C84D4 -> 0x08272380[*] -> 0x080C83E8`) 的 4bpp 解码，page 2 右列公开标签已 exact：
+  - row2 = `山賊` -> `city +0x20`
+  - row3 = `土木` -> `city +0x1F`
+- 因而这两颗字段现在已经不仅是 raw byte stat，而且连城市信息页的公开词牌也已经落下来了。
+
+关于 `city +0x22..+0x2B`：
+
+- `0x080A9330..0x080A940E`：`+0x22` 的 getter / setter / capped-add / subtract family
+- `0x080A9410..0x080A94EE`：`+0x24` 的 getter / setter / capped-add / subtract family
+- `0x080A97C0..0x080A989E`：`+0x26` 的 getter / setter / capped-add / subtract family
+- `0x080A94F0..0x080A95CE`：`+0x28` 的 getter / setter / capped-add / subtract family
+- `0x080A95D0..0x080A96C6`：`+0x2A` 的 getter / setter / capped-add / subtract family
+- `0x080A96C8..0x080A97BE`：`+0x2B` 的 getter / setter / capped-add / subtract family
+- 因而城市结构在 `+0x22..+0x2B` 这一段不是松散裸字段，而是一整串带模板 cap 的库存/资源型 accessor 区。
+- template cap 也已经可直接读到：
+  - `+0x22/+0x24/+0x26/+0x28`：`u16`，cap = `9999`
+  - `+0x2A/+0x2B`：`u8`，cap = `100`
+- 结合城市信息页 page 3 图形标签与军事 bundle 已切开的制造/库存链，现在可以一一绑定：
+  - `city +0x22`：`弩`
+  - `city +0x24`：`強弩`（图形页简写为 `強`）
+  - `city +0x26`：`軍馬`（图形页简写为 `馬`）
+  - `city +0x28`：`連弩`（图形页简写为 `連`）
+  - `city +0x2A`：`発石車`（图形页简写为 `石`）
+  - `city +0x2B`：`衝車`（图形页简写为 `衝`）
+
+文本侧已经能 exact 的公开标签：
+
+- `city +0x19`：`開発力`
+- `city +0x1A`：`治水度`
+- `city +0x1B`：`商業値`
+- `city +0x1C`：`技術力`
+- `city +0x1E`：公开文案里出现为 `民忠誠度`
+
+对应的 officer-side / category 公开词也已由文本直接锚定：
+
+- `1`：`開発技術`
+- `2`：`治水技術`
+- `3`：`商業知識`
+- `4`：`武具技術`
+
+- 当前在 ROM plain-text 里没有找到可直接唯一对应这些字段的公开词。
+- 但通过城市信息页背景资源页的 4bpp 解码，`city +0x1F/+0x20` 与 `city +0x22..+0x2B` 的可见标签现已从图形页侧 exact。
+
+### 5.4 force runtime 表
+
+- getter：`0x08060978`
+- 基址：`0x020194FC`
+- 步长：`0x38`
+- normal force slots：`0..20`
+- frontier / special slots：`21..24`
+
+已确认字段/别名：
+
+| 偏移 | 含义 |
+|---|---|
+| `+0x00` | `head_officer_id_u16` |
+| `+0x02` | `head_city_id_u8` |
+| `+0x08` | city `+0x16` 汇总的一部分 |
+| `+0x0C` | derived composite summary |
+| `+0x0E + target` | directed relation byte |
+| `+0x23` | target force slot |
+| `+0x24` | target city id |
+| `+0x2A..+0x34` | wandering / 旗揚げ过渡包 |
+| `+0x36` | 被 joint-op / diplomacy descriptor 消费的 field |
+
+`+0x0C` 的重要结论：
+
+- 不是 scenario raw 值
+- 开局 raw block 这一格为 0
+- 真值由 `0x08061B4C` rebuild
+- 至少综合 officer-count-like、city-count-like、city `+0x16` 汇总
+
+### 5.5 全局表与工作区
+
+#### 当前 / 每城 city-work 系统
+
+- `0x0200F3EC`：current city-work workspace buffer
+- `0x0201A9A4`：per-city saved city-work table，`43 * 0x64`
+- `0x0200FC5C`：bulk rebuild scratch backup
+- `0x0200F72C`：per-city derived summary cache，`43 * 8`
+
+#### 当前城 / wandering / comparison globals
+
+- `0x0201C201`：`current_city_id`
+- `0x0201C1FD`：release / wandering pipeline 的 `subject_force_slot`
+- `0x0201C1FC`：generic comparison / excluded force scratch
+
+#### 外交 / 计略 / 情报共享表
+
+- `0x02013536`：`normal_force_alliance_term_matrix`
+- `0x02013500 + 0x1F7 + force*0x2B + city`：`force×city report / infiltration byte table`
+- `0x0200EA94`：外交与军事搬运类 scratch packet 家族之一；外交、移动、运输分别给出上下文别名
+
+#### 战争 local table 边界
+
+---
+
+## 共享 helper、属性与标志
+
+### 6.1 有效能力 getter
+
+已可直接用高层语义名：
+
+- `0x08006AF4`：effective martial
+- `0x08006BAC`：effective intelligence
+- `0x08006C64`：effective charm
+- `0x08006D3C`：effective politics
+
+它们都以 profile 五维为 base，并叠加道具修正。
+
+### 6.2 personality / family 相关
+
+- `0x0800827C`：取 `family_id`
+- `0x080082F4`：giri-like / 义理映射值
+- `0x0800837C`：ambition / 野望映射值
+- `0x08009120`：same-family / same-clan predicate
+
+### 6.3 `profile + 0x1C` hidden-trait family
+
+bit layout：
+
+- bits `3..5`：slot0
+- bits `6..8`：slot1
+- bits `9..11`：slot2
+- bits `12..15`：builder / projector mode-class nibble
+
+getter / setter：
+
+| 槽 | getter | setter | mask |
+|---|---|---|---|
+| slot0 | `0x0800842C` | `0x08008464` | `0x0038` |
+| slot1 | `0x080084B0` | `0x080084EC` | `0x01C0` |
+| slot2 | `0x08008538` | `0x08008574` | `0x0E00` |
+
+最终工程边界：
+
+- getter 面向全部 profile
+- setter 只写 editable custom profile bank
+- 这三槽的最终工程名就是 `profile hidden-trait code slot0/1/2`
+- 当前没有 ROM 级证据表明它们存在另一套独立的公开 UI 名牌
+
+配套系统：
+
+- existing officer -> custom work buffer projector：`0x080807AC`
+- randomized builders：`0x08081280`、`0x080826F8`
+- primary work buffers：`0x0201BDBC`、`0x0201BDD0`
+- mirror work buffers：`0x0201BDF4`、`0x0201BE08`
+
+### 6.4 搜索 / 密偵 assignment
+
+- `0x08006EBC`：取 officer runtime-B `+0x05` 的 assigned area
+- `0x08006EFC`：写 area id 并置 `0x8000` assignment flag
+- `0x0801B220`：查当前势力下是否已有 officer 占用某 `(force, area, mode)`
+- `0x0801B5DC`：构建并确认一个可用 area
+
+- 搜索与军事里的密偵共享同一套 area-based assignment family
+- `type 6` = 军事 `密偵` timed assignment
+  - 前端 stamp：`0x0809543E -> 0x0801C87C(officer, 6, months) -> 0x08006EFC(officer, area_id)`
+  - 月结算：`0x0801D1FC`
+  - 完成/中断时清 `0x0200` flag，并用 `0x0801C954(officer, 6)` 走完成消息
+- `type 7` = 搜索 area-mission timed assignment
+  - 前端 stamp：`0x0801055C`
+  - area 选择：从 8 个方面里收集当前 force 下 `mode=0` 未占用的 area，随机取 1 个
+  - 月数：`rand(5) + 3`，即 `3..7`
+  - 月结算：`0x0801D874`
+  - 每月结果：`0x0801D70C(city, officer)`，并通过 `0x0801C8F0(officer, result)` 写回
+  - 完成时清 `0x0200` flag，并通过 `0x0FA4` completion-result family 收尾
+
+### 6.5 计略共享 helper
+
+- `0x080A29C8`：`max(0, a + c - b) + 5`
+- `0x080090AC`：150 环 pair distance helper，值域 `0..75`
+- `0x08008F24`：`埋伏の毒 / 内应 / 暗桩` flag test
+- `0x080A32FC`：city covert-support helper
+
+`0x080A32FC` 已确认：
+
+- 若目标城已有我方 ambush mole，直接 `+10`
+- 若本 force 有 `force×city report / infiltration byte`，则取其 `*4`
+- 否则 fallback `+20`
+
+### 6.6 商人首月 seed 锁存位
+
+- 位置：`0x02013500 bit 0x40`
+- 最终命名：`new-game first-month market normal-branch latch`
+
+- 开局置位
+- 首次月 seed 时影响市场/商人是否走 poor/scarce 分支
+- 随后清掉
+- 不是长期“丰作/灾年” flag
+
+---
+
+## 生命周期与非战争 runtime foundation
+
+### 7.1 force 有效 head-officer city
+
+- helper：`0x08062344`
+- 语义：`force_get_valid_head_officer_city()`
+
+返回条件：
+
+- force 必须有 head officer
+- `force +0x2A == 0xFF`
+- `0x080609B0(force)` 返回的 head officer 经 `0x08006DC8(officer)` 得到 city lane
+- 该 city 的 owner force 必须等于当前 force
+
+### 7.2 owner/city metric 联动
+
+- `0x080A8724 / 0x080A8748`：读写 `city +0x16`
+- `0x080A8960 / 0x080A8990`：读写 `city +0x18`（owner force）
+
+其中 `city +0x16` 现已能 exact 到：
+
+- 它的公开标签就是城市信息页 page 2 的 `兵士`
+- 类型为 `u16`
+- setter 会先减旧值，再加新值
+- 并且它会并入 force summary composite
+
+### 7.3 放浪 / 旗揚げ过渡包
+
+force `+0x2A..+0x34` 最终应作为：
+
+> 放浪态下待落脚 / 待旗揚げ的 runtime 容器
+
+- `+0x2A`：`wandering_pending_city_id_u8`
+- `+0x2C`：`wandering_pending_city_gold_u16`
+- `+0x2E`：`wandering_pending_city_food_u16`
+- `+0x30`：`wandering_pending_city_metric_u16`
+- `+0x32`：copy of `city+0x20`
+- `+0x34`：copy of `city+0x1F`
+
+状态链已确认：
+
+- 主动放浪：`0x08074C78 -> 0x08074A48`
+- 放浪后旗揚げ：`0x08052154 -> 0x08051F80`
+- 逃放后零 payload 放浪 seed：`0x0808C8B0 -> 0x0808C804`
+
+### 7.4 放浪调度器关键规则
+
+- `0x0808ACD4`：挑城规则为
+  - 优先原地
+  - 其次相邻同势力中粮最多的城
+  - 再其次无主邻城
+  - 否则失败
+- `0x08051F80`：消费 force `+0x2A..+0x34` 旗揚げ payload
+  - 目标城允许为无主或同势力城市；他势力城市不落地
+  - 先经 `0x080AC004(city, force)` 走 owner-transfer 数据路径
+  - `+0x2C/+0x2E/+0x30` 分别经 `0x080A85C4/0x080A86A4/0x080A87C4` 加入目标城金/粮/兵
+  - `+0x32/+0x34` 分别经 `0x080A9244/0x080A9130` 写入山贼/土木
+  - 完成后清空 force 的 wandering pending payload
+- `0x0808AE54`：两层池随机 fallback selector
+  - 从 base city 和 `0x080AAACC` 邻城槽构造扫描池
+  - 第一池为 owner 不等于 subject force 的 city，非空时用 `0x08071500(count)` 随机取
+  - 第一池为空时，从全部扫描 city 池随机取
+  - 两池均为空时执行 `0x08071500(0x2B)` 随机 city id
+
+- 非内政/非战争的 runtime foundation 已经完成
+
+---
+
+---
+- Part III: 命令系统
+
+## 内政四项：开发 / 治水 / 商业 / 技术
+
+### 8.1 域索引与城市字段
+
+domain index：
+
+- `0`：开发
+- `1`：治水
+- `2`：商业
+- `3`：技术
+
+城市 stat 字段：
+
+- 开发：`city +0x19`，cap `200`
+- 治水：`city +0x1A`，cap `100`
+- 商业：`city +0x1B`，cap `200`
+- 技术：`city +0x1C`，cap `200`
+
+四组 getter/setter/add/sub family 已完整。
+
+### 8.2 城市侧持久容器
+
+#### 剩余投资金
+
+位置：
+
+```text
+city + 0x32 + domain_idx * 2
+```
+
+- `u16`
+- cap `50000`
+- 高层语义已确认是 **per-domain remaining investment gold**
+
+#### 两名担当官表
+
+位置：
+
+```text
+city + 0x3A + domain_idx * 4 + officer_slot * 2
+```
+
+- 每项 2 格
+- 空值 `0xFFFF`
+- setter 会同步 officer runtime selector 状态
+
+### 8.3 命令入口与 staging
+
+顶层入口：`0x080A1854`
+
+- delegated-city guard
+- 进入 CITY 四项 editor
+
+staging RAM：
+
+- `0x020133A8`：current city id
+- `0x020133AA`：staged city gold
+- `0x020133B0`：staged 担当官表
+- `0x020133C0`：staged investment gold 表
+
+`0x0807822C`：
+
+> load current city into CITY editor staging
+
+### 8.4 editor 状态机
+
+主循环：`0x0807812C`
+
+16 个逻辑状态：
+
+- `0..3`：四项投资金格
+- `4..11`：8 个担当官格
+- `12..15`：同一“离开/提交”按钮的 4 个行保持 alias
+
+`0x08077E18` 已确认方向键状态机：
+
+- 投资格、担当格、离开 alias 三组各自循环
+- `12..15` 不是 4 个按钮，只是 1 个视觉按钮的 4 个逻辑别名
+
+### 8.5 投资金编辑
+
+helper：`0x08077C38`
+
+精确语义：
+
+1. 取 `staged_city_gold + old_pool`
+2. 以此为本次可编辑总额，最大 `9999`
+3. 数字输入
+4. 确认后：
+   - `staged_gold += old_pool`
+   - `staged_gold -= new_pool`
+   - `staged_pool[domain] = new_pool`
+
+### 8.6 担当官选择
+
+核心链：
+
+- `0x08077D5C`：toggle / pick 单个 officer cell
+- `0x080776F8`：选择担当官
+- `0x08077698`：8 格全局去重
+- `0x0800A7D0(kind=0x10)`：候选构造 core
+
+候选规则：
+
+- 来源：当前城 `head_owned_officer_id` 链
+- 排除 raw `slot_nibble 7/8`
+- 排除任何已占用在 8 个 CITY 格中的武将
+
+- 去重范围是四项 CITY 共 8 格全局，不是单行局部
+
+### 8.7 dirty-check / commit
+
+#### 比较 helper
+
+`0x080777DC`
+
+比较对象：
+
+- pair0 / pair1（无序比较）
+- pool
+
+- `(A,B)` 与 `(B,A)` 视作同一组
+- 担当官顺序本身不构成 dirty source
+
+#### close / commit helper
+
+`0x08077ACC`
+
+mode 0：
+
+- dirty-check
+- 无改动则直接退出
+- 有改动则走 cancel-confirm path
+
+mode 1：
+
+- commit 四项 pair / pool / gold 回 runtime city
+
+#### pair canonicalization
+
+`0x080778D0`
+
+行为：
+
+- 若 slot1 有人且 slot0 为空，则左移
+- 若 `0x08007B9C(slot1)` 为真，也可能把 slot1 提升到 slot0
+
+### 8.8 每月执行
+
+#### 月耗费 helper
+
+`0x0801D934`
+
+公式骨架：
+
+```text
+compat_term = (75 - pair_metric) // 3
+cost = count * 90 + 70 - attr3_sum - compat_term + (current_stat >> 2)
+```
+
+其中：
+
+- `count`：累计某 officer-side hidden 值
+- `pair_metric`：两人相性环距离；单人视作 `75`
+- `attr3_sum`：通过 `0x0800AD5C(..., attr_index=3)` 聚合
+
+#### 月增长 helper
+
+`0x0801DA50`
+
+当前已可 exact 到可直接复刻的程度：
+
+```text
+current_stat = getter_table[domain_idx](city_id)
+officer_count = len(officer_list)
+sum_b06 = Σ get_offB06(officer)
+penalty_flag[i] =
+    test_bit4000(officer_i)
+    || any(match_selector(officer_i, code) for code in 4..7)
+
+attr3_sum = sum_attr(officer_count, 3, officer_list)
+pool = get_city_domain_pool(city_id, domain_idx)
+
+if pool != 0:
+    bonus = sum_b06 // [5, 4, 5, 4][domain_idx]
+    base = attr3_sum + bonus
+    if domain_idx == 1:
+        gain = base // (current_stat + 1)
+    else:
+        gain = base // ((current_stat >> 1) + 1)
+else:
+    gain = 0
+
+if officer_count > 1:
+    for each flagged officer:
+        gain = max(0, gain - (gain >> 2))
+else:
+    if penalty_flag[0]:
+        gain >>= 1
+
+gain = min(gain, 12)
+
+for each officer:
+    side = gain * 2 if domain_idx == 1 else gain
+    add_offB06(officer, side)
+
+return gain
+```
+
+- `0x08007E4C(officer)` = 取 `runtime-B +0x06`
+- `0x08007EAC(officer, value)` = 对 `runtime-B +0x06` 做 capped add
+- `0x08008E84(officer)` = 测试 `runtime-A[+0x10] bit 0x4000`
+- `0x080073D8(officer, code)` = 测试 `runtime-B[+0x03]` 两个 transformed selector 是否命中 `code`
+- `0x0800AD5C(officer_count, 3, officer_list)` = 聚合 attr index 3
+- `0x081E2394` halfword table = `[5, 4, 5, 4]`
+
+#### 单项目 executor
+
+`0x0801DD18`
+
+1. 若 stat 已达 cap，return
+2. 若 pool 为 0，return
+3. 计算 `cost`
+4. 若 `cost <= pool`，计算 `gain`；否则 `gain = 0`
+5. stat 加 `gain`
+6. pool 扣 `cost`
+7. pool 扣到 0 时组 completion message
+
+#### 每城四项目 monthly sweep
+
+`0x0801DF00`
+
+- 对 `domain=0..3`
+- 若第一担当官不是 `0xFFFF`
+- 则执行该 domain 的 monthly executor
+
+## 人事：搜索 / 登用 / 褒美 / 施し
+
+### 9.1 顶层 dispatcher
+
+顶层：`0x08099ED8`
+
+功能：
+
+- per-command precheck
+- 按 `0x081F8400` 分发
+
+命令表：
+
+- 搜索：`0x08098EE4`
+- 登用：`0x08098FC0`
+- 褒美：`0x0809989C`
+- 施し：`0x08099B8C`
+
+### 9.2 搜索
+
+流程：
+
+1. 选执行武将
+2. `0x0801B5DC(0)` 选方面/area
+3. 若该 area 已在搜索或已有密偵潜入，则报错
+4. 通用执行包装
+5. `0x08006EFC(actor, area_id)` 写 `runtime-B +0x05`
+6. 置 `0x8000` assignment flag
+7. `0x0801C87C(actor, 7, rand(5)+3)` 盖 timed-task/stamp
+
+相关字符串直接表明其本体是“方面搜索 / 派密偵”。
+
+### 9.3 登用
+
+- 顶层命令：`0x08098FC0`
+- shared persuasion core：`0x08099F5C`
+- 两条 apply path：
+  - 异势力/外部对象：`0x0809B03C`
+  - 同势力/本地对象：`0x0809B378`
+
+候选构造：
+
+- 若 `selected_city.owner_force != current_force`
+  - `0x0800A9E4(0x0F, city, listbuf)`
+- 若 `selected_city.owner_force == current_force`
+  - `0x0800A9E4(0x40, city, listbuf)`
+  - 再 append `0x0800A9E4(0x80, city, listbuf + offset)`
+
+执行武将预选：
+
+- `0x0801EC94(current_city, 4)`
+
+四种说服方式与 branch 已一一绑定：
+
+- `強硬` → `0x0809A054`
+- `懇願` → `0x0809A0DA`
+- `丁寧` → `0x0809A160`
+- `魅惑` → `0x0809A1E0`
+
+底层属性 helper 现阶段建议命名：
+
+- `0x08006AF4`：effective martial
+- `0x08006BAC`：effective intelligence
+- `0x08006C64`：effective charm
+- `0x08006D3C`：effective politics
+- `0x0800842C`：soft-persuasion / investigation hidden-trait getter
+- `0x080084B0`：coercive / aggressive hidden-trait getter
+
+shared persuasion core exact 算式：
+
+```text
+assoc_actor = 0x08009000(actor)
+```
+
+若 `path_flag != 0`，先构造 shared resistance：
+
+```text
+assoc_target = 0x08009000(target)
+
+common_resist =
+    (officer_loyalty(target) // 3)
+  + 3 * yili_base(target)
+  + ((75 - compat_150ring(target, assoc_target)) // 3)
+```
+
+四个说服分支的 exact score 为：
+
+```text
+強硬:
+pre =
+    ((eff_war(assoc_actor) >> 2)
+   + (eff_war(actor) >> 1)
+   + (context_bonus // 10)) // 2
+pen = common_resist + 2 * hidden_hard(target)
+score = max(0, pre - pen)
+
+懇願:
+pre =
+    ((eff_pol(assoc_actor) >> 2)
+   + (eff_pol(actor) >> 1)
+   + (context_bonus // 9)) // 2
+pen = common_resist + 2 * hidden_soft(target)
+score = max(0, pre - pen)
+
+丁寧:
+pre =
+    ((eff_int(assoc_actor) >> 2)
+   + (eff_int(actor) >> 2)
+   + (context_bonus >> 3)) // 2
+pen = common_resist + 2 * hidden_soft(target)
+score = max(0, pre - pen)
+
+魅惑:
+pre =
+    ((eff_charm(assoc_actor) >> 2)
+   + (eff_charm(actor) >> 1)
+   + (context_bonus // 10)) // 2
+pen = common_resist + 2 * hidden_soft(target)
+score = max(0, pre - pen)
+```
+
+若 `path_flag == 0`，`0x08099F5C` 不走上面四分支，而是进入同势力/本地 fallback core：
+
+```text
+fallback_base = eff_pol(actor) + (eff_charm(assoc_actor) >> 1)
+
+if 0x080071E0(target) == 5:
+    score = fallback_base * (100 - compat_150ring(target, assoc_actor)) // 150
+elif !0x08007C38(target):
+    score = 0
+elif off_force_slot_get(target) != 0xFF:
+    score = fallback_base * (100 - compat_150ring(target, assoc_actor)) // (2 * officer_loyalty(target) + 10)
+else:
+    score = fallback_base * (120 - compat_150ring(target, assoc_actor)) // 150
+```
+
+同势力/本地 final resolve `0x0809A560` 里，目前已经 exact 到：
+
+```text
+if path_flag == 0 and officer_has_ambush_mole_flag(target):
+    if 0x08007110(target) == off_force_slot_get(actor):
+        success = 1
+    elif 0x08009070(actor) != 0:
+        success = 1
+    else:
+        success = 1 if rand100() < 0x0800C244(target) else 0
+elif 0x0800BFB4(target, off_force_slot_get(actor)) != 0:
+    success = 1
+elif 0x080071E0(target) != 5 and 0x0809A398(actor, target, path_flag) != 0:
+    success = 0
+else:
+    score = 0x08099F5C(actor, target, mode, path_flag, context_bonus)
+    if flags_test(actor, 0x0200):
+        score = min(100, score + 10)
+    success = 1 if rand100() < score else 0
+```
+
+cross-owner apply tail `0x0809B03C` 现已 exact 到：
+
+```text
+# selected_city = target city chosen at top-level
+# actor = selected acting officer
+# target = selected recruit target
+
+if actor_has_ambush_mole_in(target.force):
+    mode = 0
+    carry_gold = 0
+else:
+    mode = choose_approach(actor, target)   # 0x0809A700
+    if mode == 0xFFFF:
+        return 0
+
+    if confirm("金を持って行きますか？"):
+        carry_gold = prompt_int(
+            title = "持って行き",
+            max_value = min(city_gold(current_city), 1000),
+        )
+        if carry_gold == 0xFFFF:
+            return 0
+    else:
+        carry_gold = 0
+
+success = recruit_resolve(actor, target, mode, path_flag=1, context_bonus=carry_gold)   # 0x0809A560
+```
+
+其中 `choose_approach(actor, target) = 0x0809A700` 的 exact 逻辑为：
+
+```text
+if 0x08009040(actor) != 0:
+    mode = prompt_choice("どのような態度で臨みますか？", [強硬, 懇願, 丁寧, 魅惑])
+elif 0x080075A0(actor) != 0:
+    mode = 0
+    for _ in range(3):
+        if score(mode) < score(mode + 1):
+            mode += 1
+else:
+    mode = rand100(4)
+```
+
+这里的 `score(k)` 就是 `0x08099F5C(actor, target, k, 1, 0)`。
+
+`0x0809A398(actor, target, path_flag)` 的 hard-fail guard 也已 exact：
+
+```text
+current_head = force_head_officer_get(off_force_slot_get(actor))
+target_head =
+    force_head_officer_get(off_force_slot_get(target))
+    if off_force_slot_get(target) != 0xFF
+    else 0xFFFF
+
+if path_flag != 0:
+    if officer_loyalty(target) > 89:
+        reject = 1
+    elif same_family(target, target_head):
+        reject = 1
+    elif target_head != 0xFFFF and compat_150ring(target, target_head) <= 3 and officer_loyalty(target) > 84:
+        reject = 1
+    elif compat_150ring(target, current_head) > 49:
+        reject = 1
+    else:
+        reject = 0
+else:
+    if 0x08007C38(target) != 0 and off_force_slot_get(target) != 0xFF:
+        if officer_loyalty(target) > 94:
+            reject = 1
+        elif same_family(target, target_head):
+            reject = 1
+        elif compat_150ring(target, target_head) <= 3 and officer_loyalty(target) > 89:
+            reject = 1
+        elif compat_150ring(target, current_head) > 49:
+            reject = 1
+        else:
+            reject = 0
+    else:
+        reject =
+            0 if (0x08007110(target) == 0xFF or officer_has_ambush_mole_flag(target) or 0x08008F4C(target))
+            else 1
+```
+
+cross-owner fail-special helper `0x0809AB74(actor, target)` 也已 exact：
+
+```text
+if 0x08009040(actor) != 0:
+    fallback_success = 0
+elif 0x0809A398(target, actor, 1) != 0:
+    fallback_success = 0
+elif 0x08007B9C(actor) != 0 and 0x08006880(actor) == 0xFFFF:
+    fallback_success = 0
+else:
+    head = force_head_officer_get(off_force_slot_get(target))
+    score =
+        eff_charm(head)
+      + eff_politics(actor)
+      - (
+            6 * yili_base(actor)
+          + officer_loyalty(actor)
+          + (75 - compat_150ring(actor, head))
+        )
+    fallback_success = 1 if rand100() < max(0, score) else 0
+```
+
+cross-owner final state machine 现可直接写成：
+
+```text
+if success:
+    if !actor_has_ambush_mole_in(target.force):
+        recruit_presenter(target, actor, mode, result_kind=1, extra=0)   # 0x0809A878
+    recruit_apply(selected_city, target, current_city)                   # 0x0809ACA0
+    city_gold(current_city) -= carry_gold
+else:
+    if rand100() < 10:
+        special = 0x0809AB74(actor, target)
+        if !actor_has_ambush_mole_in(target.force):
+            recruit_presenter(target, actor, mode, extra_failure_kind = 2 if special else 1)
+        if special:
+            recruit_apply(selected_city, target, current_city)
+            city_gold(current_city) -= carry_gold
+            show_message_id(0x0FCA)
+    else:
+        if !actor_has_ambush_mole_in(target.force):
+            recruit_presenter(target, actor, mode, extra_failure_kind=0)
+```
+
+- `0x0809ACA0`：recruit apply tail 已切开。
+  - 常态分支会把 target officer 移入 `current_city`，清理其 `0x0100 / 0x4000` 相关状态，并在命中过往 `0x0100` 状态时追加一条 current-city refresh path
+  - 若 target 命中 `0x0100` 且 `selected_city` 通过对应 city-class guard，则会先把 `selected_city` owner 转到当前 force，再把 target officer 落到 `selected_city`，随后同步一组 force/city descriptor，并扫描 `selected_city` 内同 force officer 做追加迁移/刷新
+- `0x0809A878`：recruit presenter / result presenter。
+
+- 登用主链、候选构造、path split、4 mode branch binding 已 exact
+- `0x08099F5C` 的 shared persuasion score 已 exact；cross-owner / same-owner 两条 final resolve tail 均已切开
+- 子系统内可继续用上述玩法类目别名；回到结构层时，最终工程名仍以 `slot0/1/2 hidden-trait code getter` 记
+
+### 9.4 褒美
+
+顶层：`0x0809989C`
+
+结构：
+
+1. `0x0809B6D0` 检查本城是否有可褒美对象
+2. 选目标武将
+3. `何を与えますか？`
+4. 分两条子模式：
+   - 金褒美：`0x08099340`
+   - 物品褒美：`0x080995B4`
+5. 统一走结果消息表 `0x081F83D4`
+
+金褒美 exact 公式：
+
+先由 `0x0809B5D4(current_city, selected_count)` 决定单人金额：
+
+```text
+max_gold_each = min(city_gold(current_city) // selected_count, 100)
+
+if max_gold_each == 0:
+    fail("金が足りません")
+elif max_gold_each == 1:
+    gold_each = 1
+else:
+    gold_each = prompt_int(
+        "金を一人いくら与えますか？" if selected_count > 1 else "金をいくら与えますか？",
+        min_value = 1,
+        max_value = max_gold_each,
+    )
+```
+
+确认后，`0x08099340` 的 loyalty 增量为：
+
+```text
+base_gain =
+    isqrt(
+        eff_charm(0x080ABCD4(current_city))
+      + gold_each * eff_charm(0x080ABD14(current_city))
+    ) // 24
+
+for each marked officer in selected_list:
+    delta =
+        base_gain
+      + ((75 - compat_150ring(officer, assoc(officer))) // 15)
+    officer_loyalty(officer) = min(100, officer_loyalty(officer) + delta)
+    set_flag(officer, 0x2000)
+```
+
+执行侧 exact 细节：
+
+- `selected_count == 1` 时，命中第一名 marked officer 后就 break
+- 最后统一扣金：`city_gold -= selected_count * gold_each`
+- 若存在正增量且 `selected_count > 1`，走 `それぞれの忠誠が上がりました`
+- 若存在正增量且 `selected_count == 1`，走 `%sの忠誠度は%dに\n%s`
+- 否则走 `効果がありませんでした`
+
+物品褒美 exact 公式：
+
+先从当前 force 的 head officer 物品表里选 `action_code`；`0x0805FE94(action_code, 5)` 已 exact 为：
+
+```text
+item_reward_delta = item_record[action_code].byte1
+```
+
+这里的 item record 位于 `0x082197C0`，stride = `20` bytes。
+
+确认后，`0x080995B4` 的 apply 为：
+
+```text
+for each marked officer in selected_list:
+    transfer_item(action_code, officer)   # 0x0805FAF8
+    officer_loyalty(officer) = min(100, officer_loyalty(officer) + item_reward_delta)
+    set_flag(officer, 0x2000)
+```
+
+执行侧 exact 细节：
+
+- item path 自身没有额外的 single-target guard；raw apply 逻辑会按 marker table 逐个执行
+- 因为 `transfer_item(action_code, officer)` 每次都会改物品归属，若 marker table 里有多名 officer 被置位，最终 owner 会落在最后一名 processed officer
+- `item_reward_delta != 0` 时走单人消息 `%sの忠誠度は%dに\n%s`
+- `item_reward_delta == 0` 时走 `効果がありませんでした`
+
+### 9.5 施し
+
+顶层：`0x08099B8C`
+
+已确认 city helper：
+
+- `0x080A8644`：city food getter
+- `0x080A86E8`：city food apply/sub
+- `0x080A8FE8`：people loyalty getter
+- `0x080A900C`：people loyalty setter
+
+exact 增量公式：
+
+```text
+old_loyalty = get_city_people_loyalty(current_city)
+head_officer = force_head_officer_get(current_force)
+
+charm_term =
+    eff_charm(actor)
+    + (eff_charm(head_officer) >> 2)
+    + (flags_test(actor, 0x0200) ? 20 : 0)
+
+temp = ((amount * 2) * charm_term) // 100
+pop_term = isqrt(city_population_100(current_city))
+delta = temp // (6 * pop_term + 1)
+
+new_loyalty = min(80, old_loyalty + delta)
+```
+
+流程：
+
+1. 若粮为 0，报 `兵糧が足りません`
+2. 选执行武将，预选位 `0x0801EC94(current_city, 5)`
+3. 输入施粮量，输入上限取 `min(current_food, 1000)`
+4. 按上式计算 `delta`
+5. 若 `new_loyalty > old_loyalty`，则写回并显示结果
+6. 否则显示 `効果がありませんでした`
+7. 成功执行后扣粮并消费行动武将
+
+- 施し就是 **粮食消耗型民忠提升命令**
+- people loyalty 硬上限为 `80`
+
+---
+
+## 商人：米売 / 米買 / 弩 / 強弩 / 軍馬
+
+### 10.1 顶层 dispatcher
+
+- 顶层：`0x080A281C`
+- handler 表：`0x081F8594`
+
+映射：
+
+- `0`：米売
+- `1`：米買
+- `2`：弩
+- `3`：強弩
+- `4`：軍馬
+
+### 10.2 runtime 字段
+
+价格 / 比率：
+
+- `city+0x2C`：米卖 rate
+- `city+0x2D`：米买 rate
+- `city+0x2E`：弩 price
+- `city+0x2F`：強弩 price
+- `city+0x30`：軍馬 price
+
+月剩余额度：
+
+- `+0x4C`：米卖
+- `+0x4E`：米买
+- `+0x50`：軍馬
+- `+0x52`：弩
+- `+0x54`：強弩
+
+availability bits（`city+0x56`）：
+
+- `0x2000`：可米売
+- `0x1000`：可米買
+- `0x8000`：可买武器
+- `0x4000`：可买軍馬
+
+### 10.3 静态城市商贸旗标
+
+static city `+0x1C`：
+
+- `0x20`：米卖 unlimited
+- `0x10`：米买 unlimited
+- `0x80`：武器 unlimited
+- `0x40`：軍馬 unlimited
+
+同时它还参与 guaranteed availability。
+
+### 10.4 monthly seeding kernel
+
+#### availability 刷新
+
+`0x08063BE4`
+
+规则：
+
+- 对四类商人逐项检查 static guaranteed flag 或 `random(commerce/5 + 15)%`
+- 命中则置 availability bit
+- 若四类全空，则随机保底开 1 类
+
+#### 米市 seed
+
+`0x08063630`
+
+结果区间：
+
+- `sell_rate in [9, 17]`
+- `buy_rate in [1, 9]`
+
+额度：
+
+- `sell_quota = rand(1000) + 1000 * (sell_rate + 4)`
+- `buy_quota = rand(1000) + 1000 * (22 - buy_rate)`
+
+#### 弩 / 強弩 seed
+
+`0x08063878`
+
+- 弩价格 `[20, 30]`
+- 強弩价格 `[30, 40]`
+
+额度：
+
+- `xbow_quota = rand(100) + 10 * (xbow_price - 10)`
+- `strong_xbow_quota = rand(100) + 10 * (strong_xbow_price - 20)`
+
+#### 軍馬 seed
+
+`0x08063AB4`
+
+- `horse_price in [10, 30]`
+- `horse_quota = rand(100) + 10 * (horse_price - 2)`
+
+### 10.5 五项命令结算语义
+
+#### 米売
+
+- 检查 availability 与剩余额度
+- `gold_gain = floor(qty / sell_rate)`
+- `food -= qty`
+- `gold += gold_gain`
+
+#### 米買
+
+- `gold_cost = floor(qty / buy_rate)`
+- `food += qty`
+- `gold -= gold_cost`
+
+#### 弩 / 強弩 / 軍馬
+
+- 买武器走 `qty * price`
+- 非 unlimited 城扣月度额度
+- 弩与強弩库存已分别绑到 `city+0x22` / `city+0x24`
+- 制造库存现已全部收口：
+  - `city+0x28 = 連弩`
+  - `city+0x2B = 衝車`
+  - `city+0x2A = 発石車`
+
+## 计略：埋伏 / 作敵 / 駆虎 / 流言 / 焼討 / 諜報
+
+### 11.1 顶层结构
+
+- dispatcher：`0x080A59C0`
+- shared resolve：`0x080A29C8 = max(0, a + c - b) + 5`
+- pre-execute presenter：`0x080A2B14`
+
+`0x080A2B14` 已确认是：
+
+> 计略预判 / 谏止 / 确认 presenter
+
+exact bucket 逻辑：
+
+- `mode 9`：埋伏
+- `mode 0`：駆虎
+- `mode 1`：作敵
+- `mode 2`：流言
+- `mode 3`：焼討
+- `mode 4`：諜報
+
+除埋伏外，先看本地支援条件；支援不足直接走 `0x36D0 = よく調査してから...`。支援足够时再按 score 分桶：
+
+- `score <= 9`：mode-specific discourage / warning
+- `10 <= score <= 0x1D`：`0x36D2 = あまり期待しない方が...`
+- `score > 0x1D`：mode-specific confident line
+
+埋伏走特例台词 `0x36E2 = 私が行けば必ずうまく...`。
+最后统一追加 `よろしいですか？`，再进入通用确认包装 `0x0801EFE4`。
+
+### 11.2 埋伏
+
+结构已确认：
+
+- wrapper：`0x080A30D0`
+- apply split：`0x080A3068`
+- owner_diff path：`0x080A2D84`
+- owner_same path：`0x080A2EC8`
+
+候选 acting officer 条件也已 exact：
+
+- `0x08008E84(officer) != 0`
+- `0x08007B9C(officer) != 0`
+- `officer_loyalty(officer) > 0x5E`
+
+direct strings：
+
+- `埋伏の毒として送るには信用できる武将がおりません`
+- `%s殿を%sへ埋伏させます`
+
+- 先按目标 owner 与当前 force 的关系分到 `owner_diff / owner_same`
+- `owner_diff` 成功路径会对目标 officer 置 `flag 0x0008`
+- `0x08008F24(officer)` 就是该 `0x0008` 的 test，也就是 `埋伏の毒 / 内应 / 暗桩` flag
+
+因此埋伏在复刻里应当按：
+
+> 选可信己方武将 -> 植入目标城/目标侧 -> 成功后在目标 officer 上落一个可被 `0x080A32FC` 消费的 covert flag
+
+处理。它没有再单独暴露出类似作敵/駆虎那种三段 score 公式，核心是候选筛选 + owner-sensitive apply state machine。
+
+### 11.3 作敵
+
+- wrapper：`0x080A3B0C`
+- apply core：`0x080A396C`
+- formula core：`0x080A3808`
+
+wrapper exact：
+
+1. `0x138A = どの都市に仕掛けますか？`
+2. 选目标城
+3. `0x0800A9E4(0x10, city, listbuf)` 构目标 officer 列表
+4. 若空，`0x1398 = 寝返らせる武将がおりません`
+5. 否则继续 `0x138B = 誰に仕掛けますか？`
+6. 再选 acting / 第二节点
+7. 最后进 `0x080A396C(city, selected, 0x080ABD14(city))`
+
+`0x080A3808(city_id, actor_officer, target_officer)` exact：
+
+guard：
+
+- 若 `officer_loyalty(target) > 0x59`，则 `0x080082F4(target) <= 7`
+- `officer_loyalty(target) <= 0x5E`
+- `0x08007AB4(target, 0x0100) == 0`
+- `0x08008F24(target) == 0`
+- `0x08009120(target, 0x08009000(target)) == 0`
+
+否则直接返回 `0`。
+
+`scoreA`：
+
+```text
+assoc = 0x08009000(actor)
+compat = 0x080090AC(target, assoc)
+
+scoreA =
+    (0x08006C64(assoc) + 0x08006BAC(actor) + 75 - compat) // 5
+```
+
+`scoreB`：
+
+```text
+scoreB =
+    2 * 0x080082F4(target)
+  + (officer_loyalty(target) >> 1)
+```
+
+`scoreC`：
+
+```text
+scoreC = 0x080A32FC(city_id)
+```
+
+final：
+
+```text
+result = max(0, scoreA + scoreC - scoreB) + 5
+```
+
+`0x080A396C` 会先写 `0x0201C448 = owner_force(city)`，再调公式 core；成功后把 apply packet 写到 `0x0201C3F8`，然后进入通用结果路径。
+
+### 11.4 駆虎
+
+- wrapper：`0x080A3718`
+- apply core：`0x080A3594`
+- formula core：`0x080A3404`
+
+wrapper exact：
+
+1. `0x1393 = どこの太守に仕掛けますか？`
+2. 选目标城
+3. 若 `0x080ABCD4(city) == 0x080ABD14(city)`，提示 `0x1394 = この都市は 君主自ら統治しています`
+4. `0x1395 = 誰を送りますか？`
+5. 选 acting officer
+6. 最后进 `0x080A3594(city, selected, 0x080ABD14(city))`
+
+所以这项是明确的 `city + target + third-node` 三节点命令，不是泛“对城计略”。
+
+`0x080A3404(city_id, actor_officer, target_officer)` exact：
+
+guard：
+
+- `officer_loyalty(target) != 100`
+- `0x08009040(target) == 0`
+- `0x080082F4(target) <= 12`
+- 若 `officer_loyalty(target) > 0x59`，还要求 `0x080082F4(target) <= 7`
+- `0x08008F24(target) == 0`
+- `0x08007AB4(target, 0x0100) == 0`
+
+否则直接失败返回 `0`。
+
+`scoreA`：
+
+```text
+scoreA =
+    2 * 0x0800837C(actor)
+  + ((0x08006C64(actor) + 0x08006BAC(actor)) // 10)
+```
+
+`scoreB`：
+
+```text
+compat = 0x080090AC(target, 0x08009000(target))
+
+scoreB =
+    2 * 0x080082F4(target)
+  + (officer_loyalty(target) >> 2)
+  + ((75 - compat) // 5)
+  + 5
+```
+
+`scoreC`：
+
+```text
+scoreC = 0x080A32FC(city_id)
+```
+
+final：
+
+```text
+result = max(0, scoreA + scoreC - scoreB) + 5
+```
+
+`0x080A3594` 同样会写 `0x0201C448 = owner_force(city)`，成功后把 packet 写到 `0x0201C3F8`，再进入通用结果路径。
+
+### 11.5 流言
+
+- wrapper：`0x080A4620`
+- apply core：`0x080A3E64`
+- formula core：`0x080A3C98`
+
+direct strings：
+
+- `0x080F8B5C = %sにて流言飛語を%s`
+- `0x080F8B70 = %sで、%sの悪い噂が\n流れて%s……`
+
+`0x080A3C98(city_id, target_officer, category_like)` exact：
+
+`scoreA`：
+
+```text
+scoreA =
+    ((0x08006C64(target) + 0x08006BAC(target)) >> 2)
+  + (0x08007578(target) ? 6 : 0)
+```
+
+`scoreB` 按 `category_like` 分支：
+
+`arg2 == 1`：
+
+```text
+if 0x080A8434(city) != sentinel:
+    scoreB =
+        0x080CBFB0(0x08006C64(0x080ABCD4(city)), 5)
+      + 2 * (0x08006BAC(0x080A8434(city)) - 0x50)
+else:
+    scoreB =
+        (0x08006C64(0x080ABCD4(city)) + 0x08006BAC(0x080ABCD4(city))) >> 2
+```
+
+`arg2 != 1`：
+
+```text
+if 0x080A8434(city) != sentinel:
+    scoreB =
+        0x080CBFB0(0x080A8FE8(city), 5)
+      + 2 * (0x08006BAC(0x080A8434(city)) - 0x55)
+else:
+    scoreB =
+        0x080CBFB0(0x080A8FE8(city), 5)
+      + (0x08006C64(0x080ABCD4(city)) >> 2)
+```
+
+`scoreC`：
+
+```text
+scoreC = 0x080A32FC(city_id)
+```
+
+final：
+
+```text
+result = max(0, scoreA + scoreC - scoreB) + 5
+```
+
+结果 message family 也已锁定：
+
+- `0x13B6`：配下骚动
+- `0x13B7`：目标 officer 疑心暗鬼
+- `0x13B8`：城市内恶评扩散
+- `0x13B9`：住民反乱
+
+### 11.6 焼討
+
+- wrapper：`0x080A4E4C`
+- apply core：`0x080A49C0`
+- formula core：`0x080A4870`
+
+direct strings：
+
+- `0x081E4968 = どこに火を掛けますか？`
+- `0x080F8BD0 = %sにて焼き討ちを%s`
+- `0x080F8BE4 = %sの街に、火の手が\n上がりました！`
+
+`0x080A4870(city_id, target_officer)` exact：
+
+`scoreA`：
+
+```text
+scoreA =
+    0x080CBFB0(0x08006AF4(target), 6)
+  + 0x080CBFB0(0x08006BAC(target), 5)
+  + 2 * 0x0800842C(target)
+```
+
+`scoreB`：
+
+```text
+if 0x080A8434(city) != sentinel:
+    scoreB =
+        0x080CBFB0(0x08006BAC(0x080ABD14(city)), 5)
+      + 2 * (0x08006BAC(0x080A8434(city)) - 0x50)
+else:
+    scoreB =
+        (0x08006BAC(0x080ABD14(city)) + 0x08006D3C(0x080ABD14(city))) >> 2
+```
+
+`scoreC`：
+
+```text
+scoreC = 0x080A32FC(city_id)
+```
+
+final：
+
+```text
+result = max(0, scoreA + scoreC - scoreB) + 5
+```
+
+- `0x13A7`：兵糧庫被烧
+- `0x13A8`：武具庫被烧
+- `0x13A9`：街中火海
+
+被害通知族：
+
+- `0x13B1`：兵糧庫被害通知
+- `0x13B2`：武具庫被害通知
+- `0x13B3`：城市火灾通知
+
+### 11.7 諜報
+
+- wrapper：`0x080A5868`
+- apply core：`0x080A5204`
+- formula core：`0x080A5048`
+
+category：
+
+- `1`：开发技术
+- `2`：治水技术
+- `3`：商业知识
+- `4`：武具技术
+
+result_status：
+
+- `0`：纯调查
+- `1`：可应用成功态
+- `2`：更强成功态
+- `3`：对方不弱于我方
+- `4`：无法应用
+
+`0x080A5048(city_id, target_officer, category)` exact：
+
+`scoreA`：
+
+```text
+scoreA =
+    (0x08006BAC(target) >> 2)
+  + 0x080CBFB0(0x08006D3C(target), 5)
+  + (0x08007578(target) ? 5 : 0)
+```
+
+`scoreB`：
+
+```text
+if 0x080A8434(city) != sentinel:
+    scoreB = 2 * (0x08006BAC(0x080A8434(city)) - 0x4B)
+else:
+    scoreB =
+        (0x08006BAC(0x080ABCD4(city)) + 0x08006D3C(0x080ABD14(city))) >> 2
+```
+
+`scoreC`：
+
+```text
+if 0x080A83E4(city) != sentinel:
+    scoreC = 0x080CBFB0(0x08006D3C(0x080A83E4(city)), 5)
+else:
+    scoreC = 0
+```
+
+然后先合成：
+
+```text
+scoreBC = scoreB + scoreC
+scoreD = 0x080A32FC(city_id)
+result = max(0, scoreA + scoreD - scoreBC) + 5
+```
+
+`0x080A5204` 的 compare/apply 状态机也已 exact：
+
+- `status 0`：纯调查
+- `status 1`：可应用成功态
+- `status 2`：更强成功态
+- `status 3`：对方不弱于我方
+- `status 4`：无法应用
+
+四个 category 对应字段：
+
+- `1 -> 0x080A8A34` 开发
+- `2 -> 0x080A8B58` 治水
+- `3 -> 0x080A8C7C` 商业
+- `4 -> 0x080A8DA0` 技术
+
+阈值 exact：
+
+- 开发 / 商业 / 技术：`99`
+- 治水：`49`
+
+当 `status in {1, 2}` 时先算 gain：
+
+```text
+if status == 1:
+    gain = random(5) + 2
+else:
+    gain = random(5) + 4
+
+if category == 2:
+    gain >>= 1
+```
+
+然后按 category 调 adder：
+
+- `1 -> 0x080A8AA0` development add
+- `2 -> 0x080A8BC4` flood add
+- `3 -> 0x080A8CE8` commerce add
+- `4 -> 0x080A8E0C` tech add
+
+因此諜報在复刻里必须按：
+
+> 调查 -> 比较 -> 状态分流 -> 若成功则把 gain 直接写回 CITY 四项
+
+处理，而不是单纯的信息查看。
+
+---
+
+## 外交：同盟 / 共同 / 進物 / 勧告 / 破棄 / 捕虏 / 要請
+
+### 12.1 关系与矩阵
+
+directed relation byte：
+
+- 位置：`force + 0x0E + target_force`
+- helper：
+  - `0x08060B34` get
+  - `0x08060B68` add clamped
+  - `0x08060BB4` sub floored
+- `0x08060BFC` set raw
+
+Python runtime keeps the materialized `Force.directed_relations` mapping and
+the force raw record bytes `+0x0E..+0x22` synchronized for these helpers; if
+the mapping lacks a target entry, `0x08060B34` / `0x08062BE8` reads the raw byte.
+
+同盟剩余月数矩阵：
+
+- 基址：`0x02013536`
+- entry：`0x02013536 + forceA + 21 * forceB`
+- 形状：21×21 directed byte matrix，writer 对称写 `[A,B]` 与 `[B,A]`
+
+位语义：
+
+- `0x3F`：remaining alliance months
+- `0x80`：formal alliance bit
+
+helper：
+
+- `0x08061DA0`：取剩余月数
+- `0x08061E00`：取 formal bit
+- `0x08061E60`：monthly tick decrement
+- `0x08061F64`：对称写入
+
+- 先对整 byte 做 `-1`
+- 再检查 low6 是否归零
+- 归零则整格清 `0`
+
+> normal-force 21×21 同盟剩余月数矩阵
+
+### 12.2 外交 scratch packet
+
+基址：`0x0200EA94`
+
+常见别名：
+
+- `+0x00`：目标/伙伴 head-officer city
+- `+0x01`：目标 force / tribe
+- `+0x08`：negotiation selected officer/result slot
+- `+0x1C`：同盟年限
+
+命令特化字段：
+
+- 捕虏：
+  - `+0x04` prisoner officer id
+  - `+0x06` exchange officer id 或 `0xFFFF`
+  - `+0x0A` payment amount
+- 要請：
+  - `+0x01` tribe code
+  - `+0x02` target city
+  - `+0x03` owner force of target city
+
+### 12.3 七项命令
+
+#### 同盟
+
+- wrapper：`0x0809E030`
+- 年限选择：`0x0809DF74`
+- 成功写入：`0x0809FC68`
+
+wrapper exact：
+
+1. `0x0806212C(selector=0x70, current_force, listbuf)` 构可同盟 ruler 列表
+2. 若空，`0x0809DF28(3)`，即“同盟を結ぶ君主”
+3. prompt：`誰と同盟を結びますか？`
+4. `scratch +0x01 = selected target force`
+5. `scratch +0x00 = head_officer_city(selected_target_force)`
+6. 进入 `0x0809DF74`
+
+年限选择 `0x0809DF74` exact：
+
+- prompt：`同盟期間は何年に%s`
+- 选中 years 写 `scratch +0x1C`
+- 然后进 `0x0809DA84(0)` 与 `0x0809DCCC(1)`
+
+成功 apply `0x0809FC68(current_force, target_force, years, 1)` exact：
+
+1. 先做 `alliance_months = 12 * years`
+2. 再写 `alliance_months | 0x80` 到矩阵
+3. 双向 `0x08060BB4(..., 20)` 调整 directed relation
+4. 双向 `0x0809FC28` 清与新同盟对象匹配的 `force+0x09` COM active attack target slot
+
+> 写 `12 * years | 0x80` 月数位图 + 双向 relation 调整 + COM active attack target cleanup
+
+#### 共同
+
+- 第一阶段 `0x0809E0E0`：
+  - 若当前已有共同作战 promise，则先显示 `%s殿と%sを共同で\n攻める約束を取り消%s`
+  - 若确认取消：`0x080A0830(current_force)` 清 target descriptor
+  - 然后 `0x08060B68(owner_force_of_target_city, current_force, 3)`
+- `0x0809E308`：joint-operation possible target-city builder
+- `0x0809E1A8`：joint-operation possible partner-force builder
+- 第二阶段 `0x0809E40C`：
+  - `scratch +0x01 = selected partner force`
+  - `scratch +0x00 = partner head-officer city`
+  - `scratch +0x02 = selected target city`
+- 第三阶段 `0x0809E578` 成功后：
+  - `0x08060CD0(current_force, ...)` 写 `force +0x36`
+  - `0x080A0798(current_force, partner_force, target_city, flag=1)` 建立 force-level target descriptor
+  - `0x0809B7FC()` 成功 presenter
+
+因此共同的 exact 语义是：
+
+> 先撤销旧 promise -> 选共同攻打的城市 -> 选合作 ruler -> 建立 force-level target descriptor
+
+#### 進物
+
+- shared 4-record table：`0x0200E278`
+- wrapper `0x0809E6D4` exact：
+  - `0x0806212C(selector=0x60, current_force, candidate_buf)` 构可送礼对象
+  - 若空，`0x0809DF28(1)`，即“進物を贈る相手”
+  - 扫四条 record 的 `+0x06`
+  - 再用 `0x0809FCF0(item_code, current_force, 1)` 检查 gift entry
+  - 若没有可送物品，提示 `進物する物が%s`
+  - 否则 prompt：`誰に進物を%s`
+  - `scratch +0x01 = target force`
+  - `scratch +0x00 = target head-officer city`
+- apply core `0x0809E63C` exact：
+  - `0x0809DA84(0)`
+  - `0x0809DCCC(1)`
+  - 成功后读取 `scratch +29 / +32`
+  - 移除 selected gift payload
+  - 再经 `0x08070FB0` 与 `0x08071500(4)` 算出 `delta`
+  - 最终 `0x08060BB4(target_force, current_force, delta)`
+
+这里不硬翻译 `delta` 的 UI 名，但数值路径已经 exact 到“gift payload 消费后，通过 `sub_floored` 改 directed relation byte”。
+
+#### 勧告
+
+- wrapper：`0x0809E9DC`
+- core：`0x0809E87C`
+- 成功 apply：`0x080A0560`
+
+`0x080A0560` 已最终收紧为：
+
+> 降伏勧告成功时的“目标势力整体归顺 / 吸收” apply helper
+
+wrapper `0x0809E9DC` exact：
+
+- `selector=0x60` 构可勧告对象
+- 若空，`0x0809DF28(2)`，即“降伏を勧める君主”
+- prompt：`誰に降伏を勧めますか？`
+- 写 `scratch +0x01 / +0x00`
+- 进入 `0x0809E87C`
+
+`0x0809E87C` exact：
+
+1. `0x080A0C08()` 取 negotiation-selected officer / envoy
+2. 若回 `0xFFFF` 直接失败
+3. `0x0809C488(0)` 选 result-prompt table 分支
+4. `0x0801EFE4(..., 交渉を, ...)`
+5. 若 presenter 失败：
+   - 给 acting officer 置 `0x0200`
+   - 失败返回
+6. 成功则先取 `old = 0x08060B34(target_force, current_force)`
+7. 再进 `0x0809DCCC(1)`
+8. 若 negotiation 成功：
+   - `0x080A0560(target_force, current_force)`
+9. 若 negotiation 失败：
+
+```text
+if 0x08061DA0(current_force, target_force):
+    delta = (100 - old_relation) // 2
+else:
+    delta = 15
+0x08060B68(target_force, current_force, delta)
+```
+
+所以勧告失败侧 relation 变化公式已经 exact。
+
+`0x080A0560` 的 annex apply 主链 exact：
+
+- `force_head_city_get(target_force)` 取目标势力城市链 head
+- 顺 `city.next_owned_city_id` 扫 target 全部城市
+- 对每座城顺 `city.head_owned_officer_id` 扫驻城官员链
+- 若 officer 处于埋伏 / 内应态且 force 匹配 current_force，则先走 resolve
+- 把 officer 的 force/allegiance 改到 current_force
+- 以 current_force ruler 为参照重算 loyalty
+- 清扫该城 CITY 四项 `4 x 2` 担当官表
+- `0x080AC004(city, current_force)` 真正转移城市 owner
+- 最后 `0x080658D4(target_force)` collapse / remove target force
+
+#### 破棄
+
+- wrapper：`0x0809EA88`
+- clear helper：`0x0809FAF4`
+
+`0x0809FAF4` 做：
+
+1. `0x08061F64(src_force, dst_force, 0, 0)` 清同盟矩阵
+2. 若双方 `force +0x23` 互相指向对方，则 `0x08060C70(..., 0xFF)` 清 target-force refs
+3. `old = 0x08060B34(src_force, dst_force)`
+4. relation 变化 exact：
+
+```text
+if old <= 59:
+    delta = 20
+else:
+    delta = 10
+0x08060B68(dst_force, src_force, delta)
+```
+
+5. `0x08060E90(src_force, 36)` 写 `force +0x0A = 36`
+
+wrapper `0x0809EA88` 还会在成功后按条件追加一条 notice/UI path。
+
+#### 捕虏
+
+- candidate force builder：`0x0809EC70`
+- city captive list-by-force builder：`0x0809EBB8`
+- wrapper：`0x0809F2A4`
+- core：`0x0809EDC0`
+
+- `city +0x08` 最终确定为 `head_captive_officer_id_u16`
+- `0x0809EBB8(city, force, outbuf)` 不是 generic eligibility helper，而是 `city_captive_officer_list_by_force_builder`
+
+`0x0809F2A4` / `0x0809EDC0` exact 状态机：
+
+1. `0x0809EC70(current_force, listbuf)` 构可谈判敌方势力列表
+2. 选 enemy force，写 `scratch +0x01 / +0x00`
+3. 扫 target force 的城市链，按 `0x0809EBB8` 取可返还 prisoner
+4. 若多于 1，走 prisoner 选择 prompt；若刚好 1，直接确认 `%sの返還を求めますか？`
+5. 再看是否有交换对象：
+   - 若有，prompt：`誰と交換%s`
+   - 若无，则走金额输入；若当前城 gold == 0 直接失败
+6. `scratch +0x04 = prisoner`
+7. `scratch +0x06 = exchange_officer or 0xFFFF`
+8. `scratch +0x0A = payment`
+9. `0x0809DA84(0)` -> `0x0809DCCC(1)`
+10. 成功 apply：
+   - 把 prisoner 从 target side 脱离并移回 current_force
+   - 若 `payment != 0`，把金转给 target head-officer city 并从 current city 扣除
+   - 若 `exchange_officer != 0xFFFF`，对交换对象做对称 remove + move
+   - `0x0809B7FC()`
+   - `0x08060BB4(target_force, current_force, 5)`
+11. 失败仅走 `0x0809B820()`
+
+#### 要請
+
+- wrapper：`0x0809F590`
+- target-city builder：`0x0809F36C`
+- apply：`0x0809F488`
+
+wrapper / apply exact：
+
+1. 扫 shared 4-record table `0x0200E278`
+2. 只保留 `+0x06 != 0` 的 code `21..24`
+3. prompt：`どの異民族に要請%s`
+4. `scratch +0x01 = tribe code`
+5. `0x0809F36C(current_force, tribe_code, city_buf)`：
+   - 从 `record + 0x0C` 扫 9 个 city-id byte
+   - 排除 `0xFF`、无主、wandering、inactive、己方城、不满足 `0x080AAB0C` 的城市
+6. 若无目标城：`侵略させる都市が%s`
+7. 否则 prompt：`どの都市を侵略%s`
+8. `scratch +0x02 = selected target city`
+9. `scratch +0x03 = owner_force(target_city)`
+10. `0x0809DA84(0)` -> `0x0809DCCC(1)`
+11. 若成功：
+   - `0x080A0798(current_force, tribe_code, target_city, 0)`
+   - `0x08060BB4(tribe_code, current_force, 3)`
+12. 若失败：
+   - `0x08060B68(tribe_code, current_force, 5)`
+
+---
+
+## 君主：処分 / 任命 / 放浪 / 委任 / 本国 / 属領
+
+### 13.1 顶层
+
+handler 表 `0x081F7610` 只有 4 条：
+
+- `委任 / 本国 / 属領 family`
+- `任命`
+- `処分`
+- `放浪`
+
+### 13.2 処分
+
+wrapper：`0x08074885`
+
+三子命令：
+
+- 解任
+- 解雇
+- 没収
+
+### 13.3 任命
+
+wrapper：`0x08073B79`
+
+五职表：
+
+- 軍師
+- 侍中
+- 将軍
+- 太守
+- 担当
+
+结构：
+
+- 前四职走 shared handler `0x080735E5`
+- `担当` 走独立 handler `0x0807313B`
+
+guard：
+
+- `本国に太守は任命できません`
+
+### 13.4 放浪
+
+- wrapper：`0x08074C79`
+- 最终落地核心：`0x08074A48`
+
+- 君主菜单中的放浪直接接到 wandering pipeline
+- 不是另一套孤立状态
+
+### 13.5 本国
+
+严格结论：
+
+> 本国 = 当前 force 的 valid head-officer city
+
+证据：
+
+- `0x08072918` 构建 subject-city list 时显式排除 `force_get_valid_head_officer_city()`
+- 任命 `太守` 时对 valid head-officer city 直接触发 guard
+
+### 13.6 属領 / 委任
+
+apply helper：`0x080727C8`
+
+- 直轄 <-> 委任 切换
+- delegate_type 写入
+
+三条上层流程：
+
+- `0x080729E8`：全属領一括委任型变更
+- `0x08072A91`：全属領一括直轄戻し
+- `0x08072B10`：单都市直轄 / 委任切替
+
+### 13.7 城市 officer cache
+
+- `city +0x0C`：office-slot/code 2 cached representative officer
+- `city +0x0E`：office-slot/code 3 cached representative officer
+
+- `0x08072FB8`：按 mode 2/3 选最佳 officer
+- `0x080730C8`：seed 缓存
+- `0x08072EF8`：同步 / 去重缓存
+
+---
+
+## 情报
+
+### 14.1 顶层结构
+
+- dispatcher：`0x080C5D38`
+- callback：`0x080C5CE4`
+- handler 表：`0x081F9670`
+- remap 表：`0x081F9684`
+
+五项 exact 标签与 handler 对应：
+
+- `武将` -> `0x080C5B60`
+- `領地` -> `0x080C5994`
+- `都市` -> `0x080C5390`
+- `イベント` -> `0x080C5568`
+- `報告` -> `0x080C5A94`
+
+- force-state predicate `0x08061604(current_force)` 会切换 alternate remap
+- 因而菜单五项存在 normal/special mapping
+
+### 14.2 viewer 家族
+
+- `0x080C5B60`：officer dossier viewer
+- `0x080C5C0C`：dossier subpage chooser
+- `0x080C566C`：city -> officer selector + viewer
+- `0x080C5390`：city condition / city appearance viewer
+- `0x080C5568`：six-event disaster/harvest overlay viewer
+
+六类 overlay 已确认事件名：
+
+- いなご
+- 疫病
+- 洪水
+- 台風
+- 豊作
+- 凶作
+
+#### 城市信息页图形资源
+
+城市信息页不是只靠普通字符串表。
+
+- `0x080C84D4(city, page_id)`
+  - 从 `0x08272380[page_id-1]` 取出一块 `0x2000`-byte 资源
+  - 复制到 `0x02030000`
+- `0x080C83E8`
+  - 把 `0x02030000` 中的 tile 数据重排
+  - 使用 scratch `0x02032000`
+- `0x080C81CC`
+  - 另取 `0x08272380[6] = 0x082712C0`
+  - 复制到 `0x02032800`
+  - 再做一轮小型 tile 重排 / 文案拼装
+
+> 这些词牌在城市信息页背景图 / tile page 里。
+
+`gba_extract_assets.py` 会按这条加载链导出城市信息页资源：`0x2000` 字节的大页拆成两张游戏显示页，每页按游戏内部 `16×1` 个 `2×4 tiles` 大块直接展开成 `32×4 tiles / 256×32`，文件名带 `page_00/01`，不再把两页合成 `256×64`；小条带资源按对应代码布局保留，PNG/BMP 使用 `0x082723B4` 起的原生 BGR555 palette。
+
+- page 2：
+  - 左列 exact 可读为 `肥沃 / 開墾 / 特産`
+  - 右列 exact 为 `兵士 / 山賊 / 土木`
+- page 3：
+  - 图形简写 `弩 / 強 / 連 / 馬 / 衝 / 石`
+  - 对应展开为 `弩 / 強弩 / 連弩 / 軍馬 / 衝車 / 発石車`
+- page 4：
+  - 两个 header：`金収支 / 兵糧収支`
+  - 两侧行标签：`現 / 入 / 出`
+
+### 14.3 主界面 L/R 数值跟踪
+
+游戏内主界面可随时用 L/R 切换的“当前城市数值页”，不是另一套独立 viewer。
+
+它直接复用上面这组城市信息页 page 1..4。
+
+- global tracker widget：`0x0202261C`
+- 当前观察城市 global：`0x0201069C`
+- widget 布局：
+  - `+0x00 = current_page_id_u16`
+  - `+0x02 = active / dirty flag`
+  - `+0x06 = bound_city_id_u8`
+- `0x080C8A94(widget, city_id)`：
+  - 重绑 `bound_city_id`
+  - 置 dirty flag
+  - 立即进 `0x080C89EC`
+- `0x080C89EC(widget)`：
+  - 按 `widget.page_id` 与 `widget.bound_city_id` 刷新当前 page
+  - 常态分发目标就是 `0x080C84D4(bound_city, page_id)`
+- 主界面 / 地图 special-case caller：
+  - `0x08019814`
+  - `0x0801A554`
+  - `0x0801A596`
+- close path：
+  - `0x08019DDC`
+  - `0x08019F90`
+  - 最终落到 `0x080C8A68 / 0x080C8AFC`
+
+- page 1：
+  - row 1：`人口 / 開発`
+  - row 2：`金 / 治水`
+  - row 3：`糧 / 商業`
+  - row 4：`民忠 / 技術`
+  - getter 顺序：
+    - `人口 = 0x080A8484(city) * 100`
+    - `金 = 0x080A8564(city)`
+    - `糧 = 0x080A8644(city)`
+    - `民忠 = 0x080A8FE8(city)`
+    - `開発 = 0x080A8A34(city)`
+    - `治水 = 0x080A8B58(city)`
+    - `商業 = 0x080A8C7C(city)`
+    - `技術 = 0x080A8DA0(city)`
+- page 2：
+  - row 1：`肥沃 / 兵士`
+  - row 2：`開墾 / 山賊`
+  - row 3：`特産 / 土木`
+  - getter 顺序：
+    - `肥沃 = 0x080D058C(0x10, city)`
+    - `開墾 = 0x080D058C(0x80, city)`
+    - `特産 = 0x080D058C(0x40, city)`
+    - `兵士 = 0x080A8724(city)`
+    - `山賊 = 0x080A9218(city)`
+    - `土木 = 0x080A910C(city)`
+  - `0x080D058C(selector_mask, city)`：
+    - `0x10 / 0x80 / 0x40` 用于城市显示页的 static-city selector family
+    - `0x20` 用于 GBA COM 战争源城过滤；它经 `0x0800AA24` 从 city `+0x02` owned-officer 链计数，并由 `0x0800A5CC` 排除 `0x08008E84(officer)` 为真的武将
+- page 3：
+  - row 1：`弩 / 軍馬`
+  - row 2：`強弩 / 衝車`
+  - row 3：`連弩 / 発石車`
+  - getter 顺序：
+    - `弩 = 0x080A9330(city)`
+    - `強弩 = 0x080A9410(city)`
+    - `連弩 = 0x080A94F0(city)`
+    - `軍馬 = 0x080A97C0(city)`
+    - `衝車 = 0x080A96C8(city)`
+    - `発石車 = 0x080A95D0(city)`
+- page 4：
+  - 左列：`金収支`
+    - `現 = 0x080A8564(city)`
+    - `入 = 0x080AB3D4(city)`
+    - `出 = 0x080AB640(city)`
+  - 右列：`兵糧収支`
+    - `現 = 0x080A8644(city)`
+    - `入 = 0x080AB540(city)`
+    - `出 = 0x080AB754(city)`
+  - visible cache 布局：
+    - `0x0201C44E + city*0x10 + 0x0 = gold_in`
+    - `0x0201C44E + city*0x10 + 0x2 = gold_out`
+    - `0x0201C44E + city*0x10 + 0x4 = food_in`
+    - `0x0201C44E + city*0x10 + 0x6 = food_out`
+  - `gold_in = 0x080AB27C(city)`：
+
+```text
+commerce_term = (commerce * 70) // 100 + 60
+loyalty_term = (people_loyalty * 70) // 100 + 30
+rep_term = 50 if 0x080AA790(city) != 0 else eff_charm(0x080ABD14(city))
+city_class = 0x080A8EC4(city)
+
+base =
+    (
+        (commerce_term + (commerce_term >> 1) * (city_class + 1))
+      * ((rep_term >> 1) + loyalty_term)
+    ) // 7
+
+rand2 = 0x08070CE4()
+if 0x080ABC04(city) == 0:
+    if rand2 == 0:
+        gold_in = base
+    else:
+        gold_in = (base * (120 - 20 * (2 - rand2))) // 100
+else:
+    gold_in = (base * (120 - 20 * rand2)) // 100
+```
+
+  - `food_in = 0x080AB43C(city)`：
+
+```text
+flood_term = ((flood_control + 50) * 20) // 100
+city_class = 0x080A8EC4(city)
+
+base =
+    flood_term
+  * (development + (development >> 1) * (city_class + 1))
+
+rand2 = 0x08070CE4()
+if 0x080ABC04(city) == 0:
+    if rand2 == 0:
+        food_in = base
+    else:
+        food_in = (base * (120 - 20 * (2 - rand2))) // 100
+else:
+    food_in = (base * (120 - 20 * rand2)) // 100
+```
+
+  - `gold_out = 0x080AB5A8(city)`：
+
+```text
+count_e = 0x080D058C(0x0E, city)
+count_1 = 0x080D058C(0x01, city)
+soldiers = 0x080A8724(city)
+
+gold_out = min(50000, 150 * count_e + 100 * count_1 + 3 * soldiers)
+```
+
+  - `food_out = 0x080AB6A8(city)`：
+
+```text
+count_e = 0x080D058C(0x0E, city)
+count_1 = 0x080D058C(0x01, city)
+soldiers = 0x080A8724(city)
+
+food_out = min(
+    50000,
+    min(50000, 250 * count_e) + 150 * count_1 + 4 * soldiers,
+)
+```
+
+  - renderer 会在打印 `入 / 出` 前比较 `入 >= 出`，并通过 `0x0802179C(2 or 3)` 选择对应 presenter style。
+
+### 14.4 城市筛选器家族
+
+- `0x080AC238`
+- `0x080AC2CC`
+- `0x080AC090`
+
+`0x080AC090` 已确认多个 mode bit 语义，包括：
+
+- 同势力
+- 异势力
+- 若干城市状态/旗标判定
+- `0x80` shortcut success
+
+### 14.5 两条城市情报路线
+
+- `0x080C5994`：`領地` 路线，same-owner city route -> city officer viewer
+- `0x080C5A94`：`報告` 路线，broad target-city intelligence route
+
+其中 `0x080C5A94` 会读取 `force×city report / infiltration byte table`，再过可见性 gate。
+
+> 每势力 × 城市的“报告等级 / 情报渗透程度”byte 表
+
+它同时服务于：
+
+- 【情报】里的 `報告`
+- 【计略】里的当地内应 / 潜入支援值计算
+
+---
+
+## 助言 / 訪問
+
+### 15.1 助言
+
+> 助言没有“9 个玩家可见 topic 标签”的子菜单。
+
+真实结构：
+
+- wrapper：`0x080A80E4`
+- primary selector：`0x080A7D8C`
+- fallback selector：`0x080A7CF4`
+- primary validators：`0x081F86E4[0..8]`
+- primary message ids：`0x081F8708[0..8]`
+- fallback family：`0x081F86C8[...]` + `0x081F8708[9..15]`
+
+本质：
+
+- 按条件选一条 advice 文本直接显示
+- 不存在 9 项 topic 供玩家选择
+
+### 15.2 訪問
+
+8 个 mode 与 NPC 一一绑定：
+
+- `0`：華佗
+- `1`：司馬徽
+- `2`：許子将
+- `3`：干吉
+- `4`：左慈
+- `5`：管輅
+- `6`：普浄
+- `7`：馬鈞
+
+handler 表 `0x081F8690` 已确定。
+
+### 15.3 item / aid family
+
+已最终区分：
+
+- mode 0（華佗）→ `青嚢書`
+- mode 3（干吉）→ `太平清領道`
+- mode 4（左慈）→ `遁甲天書三巻`
+
+额外 family：
+
+- mode 1/2：ability-grant
+- mode 5/6：longevity
+- mode 7：technology boost
+
+---
+
+---
+- Part IV: 界面与系统外围
+
+## 标题 / 新游戏设置 / 新武将注册 / START / SELECT / 主菜单地图
+
+### 16.1 标题画面顶层菜单
+
+- `新しくゲームを始める`
+- `データをロードする`
+- `新武将を登録する`
+
+- 新游戏
+- 读档
+- 进入注册武将 / 新君主 editor
+
+此外，`0x08089F90..0x0808A01C` 这段会直接消费 `0x080F0B40 = シナリオを選択して下さい`，并按 `0..5` 枚举 6 个剧本；它可以作为：
+
+> title -> new game -> scenario chooser
+
+### 16.2 新游戏设置
+
+summary / prompt 家族：
+
+- `シナリオを選択して下さい`
+- `シナリオ:%s`
+- `選択君主:`
+- `戦争　:%s`
+- `モード :%s`
+- `登録武将:%s`
+- `レベル :%s`
+- `すべてよろしいですか？`
+- `それでは\nゲームスタートです`
+
+- `戦争`：
+  - `見る`
+  - `見ない`
+- `モード`：
+  - `通常`
+  - `仮想`
+- `登録武将`：
+  - `登場する`
+  - `登場しない`
+- `レベル`：
+  - `通常`
+  - `上級`
+
+> `通常 / 仮想`
+
+来建模，而不是强行写成另一套未见词牌。
+
+- `新君主を選んで下さい`
+
+说明新游戏侧确实存在“从已注册新君主中选一位带入开局”的显式路径。
+
+### 16.3 新武将 / 新君主注册
+
+`0x081F80A0` 是注册菜单的字符串 / handler table 锚点。前四项可见标签 exact 为：
+
+- `新君主`
+- `一般武将`
+- `新規登録`
+- `内容変更`
+
+表后还直接挂着 Thumb handler：
+
+- `0x08090851`
+- `0x0809091D`
+- `0x08090B1D`
+- `0x08090BB1`
+- `0x08090CC1`
+- `0x08090D19`
+
+目前已经能 exact 读出的 editor / validator public surface 包括：
+
+- 创建 / 修正：
+  - `新君主を作成します`
+  - `新武将を作成します`
+  - `新君主作成を\n中止します`
+  - `新君主修正を\n中止します`
+  - `新武将作成を\n中止します`
+  - `新武将修正を\n中止します`
+- 保存 / 清空：
+  - `武将データのセーブが\n終了しました`
+  - `武将データの入力^変更が\nありました`
+  - `セーブして`
+  - `新武将データのクリア`
+  - `する / しない`
+- 年龄输入：
+  - 新君主：`年齢を入力%s(20-49)`
+  - 新武将：`年齢を入力%s(1-49)`
+- 头像选择：
+  - `顔を選択して下さい(ＬＲ切替)`
+  - `その顔は既に選択されています`
+- 父子关系：
+  - `親子関係を結びますか？`
+  - `どちらと関係を結びますか？`
+  - `親と子を同時に\n選択は出来ません`
+  - `血縁者が多すぎます\n親子関係設定は行な%s`
+  - `年齢差に問題があります\n親子関係設定は行な%s`
+  - `親となる%sは登録されて%s`
+- 新君主附带配下选择：
+  - `子供の%sを\n配下武将にします`
+  - `%s人まで選択できます`
+  - `%sはまだ未成年なので\n配下武将に出来ません`
+- 人数上限：
+  - `新君主は８人までです`
+  - `新武将は%d人までです`
+  - `新君主は１人も\n登録されて%s`
+  - `新武将は１人も\n登録されて%s`
+
+- editable custom/new profile 的索引范围是 `462..569`（`108` 槽）
+- `profile +0x1C` 三个 hidden-trait code slot 的 setter 只写这段 custom bank
+- `0x080807AC` 会把 existing officer 投影到 primary custom work buffer
+- `0x08081280 / 0x080826F8` 会在 custom work buffer 中 seed 新 profile 的 hidden-trait family
+
+> custom profile editor + registration frontend
+
+而且这套 registration data 不是“只活在 RAM 的 editor 临时页”。结合 secondary SRAM trace，现在已经可以把它接到一条更完整的持久化链上：
+
+- persistent payload 的第一段 `0x02019A74..0x0201A9A3`，正好就是 `profile bank` 里 editable custom slice `idx 462..569`
+- 对应的 custom officer runtime id 也已闭合成 `293..400`
+  - `293..300` = `新君主` 8 槽
+  - `301..400` = `新武将` 100 槽
+- 也就是说，start-time 的 `登録武将を登場させますか？` 并不是一颗抽象 toggle；它真正控制的是这套 **已从 secondary SRAM 载入的 registered-officer bank** 是否被带进新开局
+
+同时，新游戏配置页里的：
+
+- `登録武将を登場させますか？`
+
+#### registered-officer work-object 结构
+
+### `0x0201BDBC / 0x0201BDD0 / 0x0201BDF4 / 0x0201BE08` 四联 work-object 结构闭合
+
+- `0x0201BDBC`, size `0x14`
+  - **primary runtime-A registration edit buffer**
+- `0x0201BDD0`, size `0x24`
+  - **primary profile registration edit buffer**
+- `0x0201BDF4`, size `0x14`
+  - **mirror runtime-A registration edit buffer**
+- `0x0201BE08`, size `0x24`
+  - **mirror profile registration edit buffer**
+
+- `0x0201BDD0 - 0x0201BDBC = 0x14`
+- `0x0201BDF4 - 0x0201BDD0 = 0x24`
+- `0x0201BE08 - 0x0201BDF4 = 0x14`
+- `0x0201BE2C - 0x0201BE08 = 0x24`
+
+### `0x08008D28 / 0x08008D58 / 0x08008D80 / 0x08008DB4 / 0x08008E3C` hidden-trait accessor family
+
+因此 helper family 的方向需要整体翻转成下面这样：
+
+- `0x08008D28(src_small_buf, _, officer_id)`
+  - 调 `0x080067C4(officer_id)` 取 runtime-A pointer
+  - 再走 `0x0806AF2C(src_small_buf, runtimeA_ptr, 0x14)`
+  - 即 **commit small runtime-A edit buffer into officer runtime-A**
+- `0x08008D58(officer_id, dst_small_buf, _)`
+  - 调 `0x080067C4(officer_id)` 取 runtime-A pointer
+  - 再走 `0x0806AF2C(runtimeA_ptr, dst_small_buf, 0x14)`
+  - 即 **load officer runtime-A slice into small edit buffer**
+- `0x08008D80(_, src_big_buf, officer_id)`
+  - 调 `0x080066DC(officer_id)` 取 profile pointer
+  - 再走 `0x0806AF2C(src_big_buf, profile_ptr, 0x24)`
+  - 即 **commit big profile edit buffer into officer profile**
+- `0x08008DB4(officer_id, _, dst_big_buf)`
+  - 调 `0x080066DC(officer_id)` 取 profile pointer
+  - 再走 `0x0806AF2C(profile_ptr, dst_big_buf, 0x24)`
+  - 即 **load officer profile slice into big edit buffer**
+- `0x08008E3C(officer_id, profile_index)`
+  - exact setter：`runtime-A(officer_id)[+0x12] = profile_index`
+
+- `0x0201BDBC / 0x0201BDF4` = **small runtime-A edit buffers**
+- `0x0201BDD0 / 0x0201BE08` = **big profile edit buffers**
+
+而 create / correction / clear path 里真正的读写方向，也都因此完全顺了。
+
+### `0x08084404()`: blank current+mirror work-object initializer
+
+这颗函数只有一个 direct caller：`0x0807F350`。它对四块 work-object 的默认值现在都已 exact。
+
+对两块 `0x14` small buffer（`0x0201BDBC / 0x0201BDF4`）：
+
+- `+0x00 = 0xFFFF`
+- `+0x04 = 0`
+- `+0x08 = 0x64`
+- `+0x09 = 0`
+- `+0x0A = 0xFF`
+- `+0x0C = 0`
+- `+0x10 = 0`
+- `+0x12 = 0xFFFF`
+
+对两块 `0x24` big buffer（`0x0201BDD0 / 0x0201BE08`）：
+
+- `+0x00 = 0`
+- `+0x09 = 0`
+- `+0x14 = 0xFFFF`
+- `+0x16 = 0xFFFF`
+- `+0x18 = 0`
+- `+0x19 = 0`
+- `+0x1A = 0`
+- `+0x1C = 0`
+- `+0x1E = 0`
+- `+0x1F = 0`
+- `+0x20 = 0`
+- `+0x21 = 0`
+- `+0x22 = 0`
+
+因此这颗函数现在可以稳写成：
+
+> **blank current+mirror registration work-object initializer**
+
+### registration frontend 关键路径
+
+#### 4.1 `0x08082100..0x080821E0`：工程别名 = registered `新君主` generation/append path
+
+- 先走已有的生成器 / hidden-trait builder
+- 然后：
+  - `0x0802176 -> 0x08008D28`：把目标 officer runtime-A 复制到 `0x0201BDBC`
+  - `0x080218C -> 0x08008E3C`：写 `runtime-A(officer)[+0x12] = officer_id + 0xA9`
+  - `0x0802198 -> 0x08008D80`：把目标 profile 复制到 `0x0201BDD0`
+- 再把 `0x0201BE2C` 加一
+- 并把 `0x0201BE2E` 置成 frontend state byte 的某个 create-side code
+
+> **registered `新君主` generation/append path over primary edit buffers**
+
+#### 4.2 `0x080823E2..0x0808246E`：apply current primary work-object into selected registered slot
+
+- `target_officer_id = 0x0124 + slot_byte`，也就是 `293..` 那批 registered officer id
+- 然后顺序是：
+  - `0x080823FC -> 0x08008DB4`：把 `0x0201BDD0` 写回 officer profile
+  - `0x08082408 -> 0x08008D58`：把 `0x0201BDBC` 写回 officer runtime-A
+  - 再做若干 post-commit derive / UI state writeback
+
+因此这颗现在可以直接落成：
+
+> **commit current primary registration work-object into selected registered-officer slot**
+
+#### 4.3 `0x08082672..0x080826D4`：reload current selected registered officer into primary work-object
+
+- 取 `0x0201BE3C` 当前 halfword 作为 selected registered-officer id / slot-resolved officer id
+- `0x08082694 -> 0x08008D28`：reload runtime-A 到 `0x0201BDBC`
+- `0x080826A0 -> 0x08008D80`：reload profile 到 `0x0201BDD0`
+
+> **reload current selected registered officer into primary edit buffers**
+
+### `0x0201BE2E`: registration frontend state/action byte
+
+当前直接观察到的写值至少包括：
+
+- `0`
+- `1`
+- `2`
+- `4`
+- `5`
+- `6`
+- `0x0B`
+- `0x0C`
+- `0x0E`
+
+而且 `0x0808492C..0x08084B46` 一整段会把它当成 frontend state/action byte 参与 switch/dispatch，而不是只当 boolean dirty 位。
+
+> **registration frontend state/action byte**
+
+### `0x0808458C()`
+
+这颗函数仍然只有一个 direct caller：`0x08089CE8`。
+
+- 它开头会把 current/mirror 两对 work-object 全部 reset 到 blank default
+- 调 `0x0808428C()` 恢复 / rebind registered custom officers
+- 然后对 `293..400` 这批 registered officer 做 profile-binding / slice sync
+- 后面还会落到 `0x080751AC()`，也就是 secondary registered-officer bank commit family
+
+因此它现在最稳的工程读法是：
+
+> **title-side registered-officer root/init + bank-sync dispatcher**
+
+#### registration root menu and correction flows
+
+核心新增结论：
+
+- `0x080848F8..0x08084BB6` 现在可稳写成
+  **title-side registered-officer main-menu root over explicit save / 新君主作成 / 新君主修正 / 新武将作成 / 新武将修正 / exit-back**
+- `0x08084318()` 现在是
+  **explicit registered-officer bank save-all path**,
+  其 exact flow 是：
+  - 全 108 槽 `0x08007210(id, 7)` pre-pass
+  - `0x080751AC()` commit registered-officer bank
+  - 全 108 槽 `0x08007210(id, 4)` post-pass
+  - `武将データのセーブが\n終了しました`
+- `0x080843BC()` 现在是
+  **dirty-on-exit save prompt**，会显示
+  `武将データの入力^変更が\nありました`，并询问 `セーブして`。
+- `0x0201BE3A` 已可 exact：
+  - `1 = 新君主`
+  - `0 = 新武将`
+- `0x08082388()` 已闭到
+  **registered 新君主 correction/edit flow**：
+  - selected slot -> officer id `293..300`
+  - commit current primary work-object into selected slot
+  - 写 `0x0201BE3C = selected_id`
+  - 写 `0x0201BE38 = 1`, `0x0201BE42 = 1`
+  - 7-way correction submenu
+  - cancel item 直显 `新君主修正を\n中止します`
+  - common cancel tail 会在确认后 reload selected officer back into primary edit buffers
+- `0x08083D4C()` 已闭到
+  **registered 新武将 correction/edit flow**：
+  - selected slot -> officer id `301..400`
+  - commit current primary work-object into selected slot
+  - 写 `0x0201BE3C = selected_id`
+  - 写 `0x0201BE38 = 1`, `0x0201BE42 = 1`
+  - 7-way correction submenu
+  - cancel item 直显 `新武将修正を\n中止します`
+  - common cancel tail 同样是 reload selected officer back into primary edit buffers
+- `0x0201BE38 / 0x0201BE42` 这对 halfword 还不能最终拆名，但 create/correction 分层已 exact：
+  - create entry = `0 / 0`
+  - correction entry = `1 / 1`
+
+`GBA_REGISTRATION_ROOT_MENU_AND_CORRECTION_FLOWS_2026-03-14.md`
+
+#### registration 年龄 / 性别 frontend
+
+对相关 global 的边界如下：
+
+### `0x0201BE40`
+
+> **current registration public-age byte**
+
+- `0x08081F98()` 使用 public prompt
+  `年齢を入力%s(20-49)`
+  也就是 `新君主` 年龄输入 chooser。
+- `0x0808397C()` 使用 public prompt
+  `年齢を入力%s(1-49)`
+  也就是 `新武将` 年龄输入 chooser。
+- 这两颗 chooser 在确认后都会把玩家输入的 **public age** 写到 `0x0201BE40`。
+- 同时它们还会把 profile side 的 byte 编成：
+  `profile[0x19] = 0x59 - public_age`
+
+因此现在已经可以稳定写成：
+
+- `0x0201BE40 = current registration public age`
+- `0x0201BDD0[0x19] = age-encoding byte = 0x59 - public_age`
+
+### `0x08080760()`: age encoding
+
+> **rebuild current registration public-age byte from profile age encoding,
+> and derive coarse age band**
+
+它会从 `profile[0x19]` 反推出：
+
+```text
+0x0201BE40 = 0x59 - profile[0x19]
+```
+
+同时还会按 public age 落一个三段式 coarse band：
+
+- `<= 29`
+- `30..39`
+- `>= 40`
+
+> **public age <-> profile encoded age byte**
+
+### `0x0201BE44`
+
+> **current registration male flag**
+>
+> - `1 = 男性`
+> - `0 = 女性`
+
+- `0x081F7BF4` 是一张 4-entry public string table：
+  - `0x080EED7C = 男性`
+  - `0x080EED84 = 女性`
+  - `0x080EEE24 = 君主`
+  - `0x080EEE2C = 武将`
+- `0x08080278(index)` 会从这张 table 中取一项并做 label render。
+- registration summary redraw 一带（当前 caller-side 证据最强的是 `0x0808048C` 附近）会按 `0x0201BE44` 分支：
+  - `!= 0` -> render `男性`
+  - `== 0` -> render `女性`
+
+### `0x08008944 / 0x08008978` 的关系也进一步收紧了
+
+- `0x08008944(officer_id)`：
+  - resolve officer runtime object
+  - 读 `+0x1C` halfword
+  - 测 bit `0x1000`
+- `0x08008978(officer_id)`：
+  - exact inverse boolean wrapper over `0x08008944`
+
+结合 correction-entry path：
+
+- `0x0808241A..0x08082446`
+- `0x08083E1C..0x08083E46`
+
+可以稳定看到：
+
+```text
+0x0201BE44 = 0x08008978(selected_id)
+```
+
+再结合 summary redraw 的 `男性 / 女性` 分支，
+
+- `0x08008944 = is_female_flag_set`（工程别名）
+- `0x08008978 = is_male_flag`
+- `0x0201BE44 = current registration male flag`
+
+### `0x08080278()`
+
+工程别名：
+
+> **shared registration/public label renderer over**
+> `男性 / 女性 / 君主 / 武将`
+
+因为它直接索引 `0x081F7BF4` 这张 4-entry table，
+而这张表正好构成 registration summary / correction shell 里
+最稳定的一组 public facet labels。
+
+### `0x0201BE36 / 0x0201BE38 / 0x0201BE42`
+
+这三颗目前还不能 final 命名。
+
+- 在 native code 侧，当前直接观察到的 xref 仍然主要是 **write-side entry writes**
+- 而且它们同时还出现在 registration frontend 的 **data-driven descriptor blocks** 里，
+  典型就是：
+  - `0x080EEF80` 一带
+  - `0x080EF2BC` 一带
+
+而更像是：
+
+> **frontend entry-mode / selector halfwords consumed indirectly by generic UI/script runner**
+
+#### registration create flows and summary redraw
+
+- `新君主作成`
+- `新武将作成`
+- registration summary redraw
+- 以及 `0x0201BE36` 这颗一直悬着的 frontend state
+
+现在这几块都已经不只是 caller-side 归纳，而是能按 native flow 直接复刻。
+
+### `0x0808206C()` registered `新君主作成 / append` flow
+
+开头直接做：
+
+```text
+selected_id = 293 + registered_ruler_count
+0x0201BE3C = selected_id
+0x0201BE38 = 0
+0x0201BE36 = 0
+0x0201BE42 = 0
+0x0201BE3A = 1   # 新君主
+```
+
+随后显示：
+
+- `新君主を作成します`
+
+并进入 create-side 7-way submenu shell。
+
+```text
+0x08008D28(0x0201BDBC, selected_id)      # copy runtime-A slice into primary small edit buffer
+0x08008E3C(selected_id, selected_id+0xA9) # runtime-A[+0x12] = profile_index
+0x08008D80(0x0201BDD0, selected_id)      # copy profile slice into primary big edit buffer
+0x0201BE2E = 1
+0x0201BE2C++
+```
+
+工程别名：
+
+> **registered `新君主作成 / append` flow over primary edit buffers**
+
+- `新君主作成を\n中止します`
+
+### `0x08083A28()` registered `新武将作成 / append` flow
+
+它和 `新君主作成` 的外壳同构，但 selected id 的计算改成：
+
+```text
+selected_id = 301 + registered_officer_count
+0x0201BE3C = selected_id
+0x0201BE38 = 0
+0x0201BE42 = 0
+0x0201BE36 = 0
+0x0201BE3A = 0   # 新武将
+```
+
+随后显示：
+
+- `新武将を作成します`
+
+并进入对应的 create-side 7-way submenu。
+
+```text
+0x08008D28(0x0201BDBC, selected_id)
+0x08008E3C(selected_id, selected_id+0xA9)
+0x08008D80(0x0201BDD0, selected_id)
+0x0201BE2E = 0x0B
+0x0201BE2D++
+```
+
+工程别名：
+
+> **registered `新武将作成 / append` flow over primary edit buffers**
+
+对应 create cancel public text：
+
+- `新武将作成を\n中止します`
+
+### `0x0808048C()`：summary redraw
+
+```text
+render age from 0x0201BE40                  -> 0x080802F0
+render gender from 0x0201BE44              -> 0x08080278(男性/女性)
+render profile public bytes [0x1E..0x22]   -> repeated 0x080B3AF4
+render selected officer identity/name      -> 0x08080248(0x0201BE3C)
+render class facet from 0x0201BE3A         -> 0x08080170 / 0x0808007C -> 0x080B2AC0
+```
+
+其中最关键的 class branch 现在也已经硬了：
+
+- `0x0201BE3A != 0` -> `君主`
+- `0x0201BE3A == 0` -> `武将`
+
+工程别名：
+
+> **registration summary redraw over age / gender / profile public bytes / selected-id name / class label**
+
+### `0x0201BE36`
+
+- `0x08082E94()` 会显式写
+  `0x0201BE36 = 1`
+
+- `能力値を決定%s`
+- `これで`
+
+再结合两条 create-entry flow 在进入 create shell 前都会写：
+
+- `0x0201BE36 = 0`
+
+> **`0x0201BE36 = current registration ability-decision / stat-allocation frontend state halfword`**
+
+`0x0201BE36` 的边界如下：
+
+- 它不是 create/correction class byte（那是 `0x0201BE3A`）
+- 它不是 selected id（那是 `0x0201BE3C`）
+
+它更像是：
+
+- create/correction 前端内部某个 **能力决定 / 参数分配** 子状态
+
+更细粒度的公开名牌仍待 descriptor runner 层证据。
+
+### `0x0201BE38 / 0x0201BE42`
+
+create flow 现在已经可以稳定看到：
+
+- `0x0201BE38 = 0`
+- `0x0201BE42 = 0`
+
+而 correction flow 则仍保持：
+
+- `0x0201BE38 = 1`
+- `0x0201BE42 = 1`
+
+所以它们目前仍最像一对：
+
+> **frontend entry-mode / correction-context paired halfwords**
+
+更细粒度命名未定。
+
+### registration root/init + hidden clear-data hotkey
+
+### `0x0808458C()`
+
+工程别名：
+
+> **title-side registered-officer root/init + hidden clear-data hotkey dispatcher**
+
+它的主流程现在可以直接写成：
+
+```text
+# blank-init current/mirror work-objects
+inline reset 0x0201BDBC / 0x0201BDD0 / 0x0201BDF4 / 0x0201BE08
+# 与 0x08084404() 的 default layout 对齐
+
+# save current text object position and move it
+saved_text_x = 0x080B3CA4(0x0201CE48)
+saved_text_y = 0x080B3C78(0x0201CE48)
+0x080B29A8(0x0201CE48, 45, 97)
+
+# restore registered custom officers from persistent bank
+if 0x0808428C() == 0:
+    return
+
+# rebind all 108 registered officer ids to custom profile indices
+for idx in 0..107:
+    officer_id    = 293 + idx
+    profile_index = 462 + idx
+    0x08008E3C(officer_id, profile_index)
+
+# hidden clear-data hotkey gate
+if 0x080010CC(2, 0, 0) == 0x0300:
+    # raw L|R
+    if 0x0808A8A0("新武将データのクリア", "する", "しない", 0) == 0:
+        for officer_id in 293..400:
+            0x0201BDBC[0x12] = officer_id
+            0x08008D28(0x0201BDBC, ?, officer_id)   # commit blank small buffer -> runtime-A
+            0x08008D80(?, 0x0201BDD0, officer_id)   # commit blank big buffer  -> profile
+        0x080751AC()                                # commit secondary registered-officer bank
+        return
+
+# recount occupied registered slots
+0x0201BE2C = 0
+0x0201BE2D = 0
+for officer_id in 293..400:
+    charm = 0x08006C38(officer_id)   # exact = 0x08006728(officer_id)[+0x22]
+    if 1 <= charm <= 100:
+        if officer_id <= 300:
+            0x0201BE2C++
+        else:
+            0x0201BE2D++
+
+# 6-way root chooser + jump-table dispatch
+case = 0x080906F0(...)
+switch case:
+    0: 0x08084318(); 0x0201BE2E = 0
+    1: if 0x0201BE2C == *(u8*)0x081F7BE8: show "新君主は８人までです"
+       else: 0x0808206C()
+    2: if 0x0201BE2C == 0: show "新君主は１人も\n登録されて%s" + "いません"
+       else: 0x08082388()
+    3: if 0x0201BE2D == *(u8*)0x081F7BE9: show "新武将は%d人までです"
+       else: 0x08083A28()
+    4: if 0x0201BE2D == 0: show "新武将は１人も\n登録されて%s" + "いません"
+       else: 0x08083D4C()
+    5/back:
+       0x080840D8()
+       if 0x0201BE2E != 0:
+           0x080843BC()
+       for officer_id in 293..400:
+           0x08007210(officer_id, 7)
+       0x080B29A8(0x0201CE48, saved_text_x, saved_text_y)
+       return
+```
+
+### `0x08006C38(officer_id)` exact source
+
+现在它已经能稳定写成：
+
+> **`0x08006C38(officer_id) = 0x08006728(officer_id)[+0x22]`**
+
+`0x08006728(officer_id)` 对应：
+
+> **profile pointer resolver over ROM/static bank + custom profile bank**
+
+结合已知 profile layout：
+
+- `profile +0x22 = 魅力`
+
+> **用 registered officer 的 profile `魅力` byte (`1..100`) 当 occupied predicate 来重数 `新君主 / 新武将` 槽位。**
+
+### `新武将データのクリア` exact hidden subflow
+
+- `新武将データのクリア`
+- `する / しない`
+
+- root/init 阶段先读 `0x080010CC(2,0,0)`
+- 命中 raw event `0x0300` 才进入 clear prompt
+
+```text
+for officer_id in 293..400:
+    commit blank small runtime-A edit buffer into runtime-A(officer)
+    commit blank big profile edit buffer  into profile(officer)
+0x080751AC()
+```
+
+> **registered-officer bank full clear + immediate secondary-bank commit**
+
+### registration 相关补充结论
+
+- title-side root/init
+- occupied-slot recount exact predicate
+- hidden clear-data hotkey
+- explicit save-all case
+- exit/back common tail
+
+- `0x0201BE36 / 0x0201BE38 / 0x0201BE42` 的最后 naming
+- correction/create submenu descriptor archaeology
+- 全工程最后一层零散 label 收尾
+
+#### registration descriptor 与 gender/face/relation submenu
+
+- `0x08080B98`
+- `0x08082DA8`
+- `0x08082A80`
+- 以及 `0x0201BE38 / 0x0201BE42` 这对半 word 在 code-side / descriptor-side 的真实边界
+
+> **`0x08080B98` 不是 generic chooser / template picker，**
+> **而是 shared registration gender chooser。**
+
+### `0x08080B98()`
+
+> **shared registration gender chooser with family-specific gender-cap validator**
+
+证据链已经闭了：
+
+- 直挂 public text：
+  - `0x080EEE78 = 性別を入力%s`
+  - `0x080EEE88 = 性別を入力して下さい`
+- chooser result 只接受两项：
+  - `choice = 0 -> 0x0201BE44 = 1`
+  - `choice = 1 -> 0x0201BE44 = 0`
+  - `0x0201BE44 = current registration male flag`
+  - `1 = 男性`
+  - `0 = 女性`
+  完整对上。
+- 选择后不会直接结束，而会按 family flag 落到两颗 validator：
+  - `0x08080950(BE44, selected_id)`：`新君主` family
+  - `0x08080A64(BE44, selected_id)`：`新武将` family
+
+```text
+show 性別 input chooser
+
+choice 0 -> BE44 = 1  # 男性
+choice 1 -> BE44 = 0  # 女性
+
+if family_flag != 0:
+    ok = 0x08080950(BE44, selected_id)   # 293..300 family
+else:
+    ok = 0x08080A64(BE44, selected_id)   # 301..400 family
+
+if ok == 0:
+    retry
+else:
+    return current gender-index
+```
+
+### `0x08080950 / 0x08080A64`
+
+- `0x08080950` =
+  **registered 新君主 family gender-cap validator**
+- `0x08080A64` =
+  **registered 新武将 family gender-cap validator**
+
+共同边界：
+
+- 都会扫描对应 registered slot family
+- correction path 会排除 current selected id
+- occupied predicate 仍是 `0x08006C38(id) != 0`
+- 并按 `0x08008944(id)`（female bit test）分出 male/female 计数
+
+更关键的是，这两颗失败时都直显：
+
+- `0x080EEE48 = 性別の変更はできません`
+
+- `新君主` family（`293..300`）：
+  - chosen male / female 两边都要满足 `count <= 5`
+- `新武将` family（`301..400`）：
+  - total occupied 要满足 `male_count + female_count <= 0x63`
+  - chosen male 要满足 `male_count <= 0x45`
+  - chosen female 要满足 `female_count <= 0x1D`
+
+这些阈值已经可按 native flow 直接实现。
+
+### `0x08082DA8()` exact wrapper
+
+> **shared registered-officer face chooser wrapper**
+
+这颗函数的 caller-side / string-side 证据现在已经足够硬：
+
+- current registration male flag `0x0201BE44` 会直接决定 mode：
+  - `BE44 != 0 -> mode = 2`
+  - `BE44 == 0 -> mode = 3`
+- 然后调：
+  - `0x0808FE3C(mode, ...)`
+- 成功返回的 halfword 会被直接写入：
+  - `0x0201BDD0[0x14]`
+
+- `0x080F2470 = 顔を選択して下さい(ＬＲ切替)`
+- `0x080F2490 = その顔は既に選択されています`
+
+它们的 xref 分别稳定落在：
+
+- `0x0808FF44`
+- `0x08090370`
+
+也就是 `0x0808FE3C` 下面那串 face-selection family 内。
+
+而应直接实现为：
+
+> **按当前性别选择男/女脸谱族，再把结果提交到 profile edit buffer 的 face byte/halfword wrapper**
+
+### `0x08082A80()`
+
+> **shared registered-officer blood-relation / parent-child relation editor**
+
+- `0x080EF1A4 = 親子関係を結びますか？`
+- `0x080EF1BC = どちらと関係を結びますか？`
+
+它们的 code xref 直接就在：
+
+- `0x08082B1C`
+- `0x08082B24`
+
+所以 `0x08082A80()` 现在已经不是 caller-side 猜测，
+
+- `0x080F02D8 = 子供の%sを\n配下武将にします`
+- `0x080F02F4 = %s人まで選択できます`
+- `0x080F030C = %sはまだ未成年なので\n配下武将に出来ません`
+
+它们分别 xref 到：
+
+- `0x080878C8`
+- `0x080879C0`
+- `0x08087A5C`
+
+这说明 `0x08082A80()` 下面那条 relation family
+还继续连到了 **child -> retainer selection / eligibility** 子流程。
+
+所以这颗函数目前最稳的工程写法应该升级成：
+
+> **shared registered-officer blood-relation editor, with child-retainer eligibility/selection subflow downstream**
+
+### `新武将作成` 的 pre-submenu boot sequence 完全排顺
+
+```text
+0x08083A28()  # registered 新武将作成 / append
+
+selected_id = 301 + 0x0201BE2D
+BE3C = selected_id
+BE38 = 0
+BE42 = 0
+BE36 = 0
+BE3A = 0   # 新武将
+
+show 新武将を作成します
+
+# pre-submenu boot sequence
+0x08080D30()                              # 名前を入力%s
+0x08080CE4()                              # 読み仮名を入力%s
+age_band   = 0x0808397C()                 # 年齢を入力%s(1-49)
+gender_idx = 0x08080B98(0, 0xFFFF, selected_id)
+0x08082E94(gender_idx, age_band)          # full interactive officer ability allocator
+0x08082DA8(0x0201BE2D, 1)                 # face chooser
+0x08082A80(0x0201BE2D)                    # 親子 / 血縁 relation editor
+0x080826F8(gender_idx)
+confirm with すべて
+```
+
+### `新武将修正`：7-way correction submenu
+
+- case 0:
+  - `0x08080D30()` = `名前を入力%s`
+  - `0x08080CE4()` = `読み仮名を入力%s`
+  - `0x0201BE2E = 0x0C`
+  - `0x080826F8(current_gender_idx)`
+  - = **name/kana re-entry + hidden-field reseed case**
+- case 1:
+  - `0x080813F4(selected_id)` gate
+  - `0x0808397C()` age input
+  - `0x08082A80(...)`
+  - `0x0201BE2E = 0x0E`
+  - = **age change path with relation re-entry**
+- case 2:
+  - `0x08080B98(0, current_gender_idx, selected_id)`
+  - `0x080807AC(gender_idx, selected_id)`
+  - `0x08082DA8(..., 1)`
+  - `0x08082A80(...)`
+  - `0x0201BE2E = 0x0F`
+  - = **gender change path + face chooser + relation editor**
+- case 3:
+  - `0x08082E94(current_gender_idx, age_band)`
+  - `0x0201BE2E = 0x10`
+  - = **rerun full seeded 5-stat officer ability allocator**
+- case 4:
+  - `0x080813F4(selected_id)` gate
+  - `0x08082DA8(..., 0)`
+  - `0x0201BE2E = 0x11`
+  - = **face-only correction**
+- case 5:
+  - `0x080813F4(selected_id)` gate
+  - `0x08082A80(...)`
+  - `0x0201BE2E = 0x12`
+  - = **relation-only correction**
+- case 6:
+  - cancel prompt
+  - `0x080EF30C = 新武将修正を\n中止します`
+
+未定项：
+
+- case 3 对应的公开菜单词牌未定
+
+### `0x0201BE38 / 0x0201BE42` 几乎纯属 descriptor-consumed frontend fields
+
+#### `0x0201BE38`
+code-side hits 只有：
+
+- `0x080820D0`
+- `0x080824D8`
+- `0x08083A9C`
+- `0x08083EC4`
+
+descriptor/data hits 则是：
+
+- `0x080EF028`
+- `0x080EF0A4`
+- `0x080EF2C8`
+- `0x080EF358`
+
+#### `0x0201BE42`
+code-side hits 只有：
+
+- `0x080820D8`
+- `0x080824DC`
+- `0x08083AA0`
+- `0x08083EC8`
+
+descriptor/data hits 则是：
+
+- `0x080EF030`
+- `0x080EF0A8`
+- `0x080EF2CC`
+- `0x080EF35C`
+
+- code-side 它们只在四条 create/correction entry 上被写
+- 真正的消费几乎都在 descriptor blocks / generic UI runner 那边
+
+> **它们对应 registration frontend 的 descriptor-consumed mode / selector fields。**
+
+individual offset-name 仍待 descriptor runner 层证据；
+
+### Registration Ability-Editor / Hidden-Field Seed
+
+### `0x080813F4(selected_id)`：relation-clear confirm gate
+
+这颗函数的 direct public text 直挂：
+
+- `0x080EEEFC = 血縁関係がすべて解除されます`
+
+完整行为现在可以直接写成：
+
+```text
+0x080813F4(selected_id)
+
+show "血縁関係がすべて解除されます"
+
+if confirm == no:
+    return 0
+
+0x0807FB74(selected_id)      # clear all current blood-relation links for this registered officer
+0x080B25F0(0x0201CE48, 7, 0, 4)
+0x0807FE8C(0xFFFF)
+return 1
+```
+
+所以 `新武将修正 / 新君主修正` 里那些先过 `0x080813F4(selected_id)` 的 age / face / relation path，
+现在应直接读成：
+
+> **shared blood-relation clear-all confirm prerequisite**
+
+不再是 generic 未命名 guard。
+
+### `0x0201BE36` : ability-point editor active flag
+
+`0x08082E94()` 开头直接：
+
+```text
+0x0201BE36 = 1
+```
+
+而成功 commit 之后又直接：
+
+```text
+0x0201BE36 = 0
+```
+
+所以这颗 halfword 现在最稳的精确名已经可以升级成：
+
+> **`0x0201BE36 = current registration ability-point editor active flag`**
+
+而只是是否还要再压到更短的单词牌。
+
+### `0x08082E94(gender_idx, age_band)` interactive 5-stat point-allocation editor
+
+- `能力値を決定%s`
+- `これで`
+
+#### 3.1 初始化阶段
+
+函数会在 stack 上准备：
+
+- `u16 current_stats[5]`
+- `u16 baseline_stats[5]`
+- `u16 selected_stat_idx` 的镜像/临时变量
+- `u16 remaining_points`
+- `u16 initial_point_pool`
+- `u16 current_total`
+
+初始化过程：
+
+```text
+remaining_points = 70
+
+0x0806AB30(0x0201BDD0, "主人公") 返回 nonzero 时，point pool 额外 +29。该 helper 的更细命名未定。
+if 0x0806AB30(0x0201BDD0, 0x080EEED4 /* "主人公" */) != 0:
+    remaining_points += 29       # 70 -> 99
+
+initial_point_pool = remaining_points
+BE36 = 1
+```
+
+#### 3.2 5 项能力 seed / reroll 阶段
+
+函数会先不断 reroll 五项值，直到总和落在固定窗口内：
+
+```text
+do:
+    current_total = 0
+    for i in 0..4:
+        value = 10 + rand_u16_mod(61)   # 10..70
+        current_stats[i]  = value
+        baseline_stats[i] = value
+        current_total    += value
+while current_total <= 249 or current_total > 300
+```
+
+也就是说，`0x08082E94` 不是直接从零开始空表分配，
+而是：
+
+> **先生成五项 seed 值，要求总和在 `250..300` 之间，再进入手工 point-allocation editor。**
+
+#### 3.3 editor 内部的真实状态
+
+这颗函数内部当前已能稳认出两颗关键 state：
+
+- `0x0201BE32 = current selected stat index (0..4, wrap)`
+- `0x0201BE30 = fixed editor-side cursor/layout field`
+
+#### 3.4 输入分支 exact
+
+结合 `0x080010CC` 返回值和原生 GBA key mask，这颗 editor 的真实操作现在已能按行为写成：
+
+```text
+UP(0x40):
+    selected_stat_idx = (selected_stat_idx == 0 ? 4 : selected_stat_idx - 1)
+
+DOWN(0x80):
+    selected_stat_idx = (selected_stat_idx == 4 ? 0 : selected_stat_idx + 1)
+
+A(0x0001):
+    if remaining_points != 0 and current_stats[idx] != 99:
+        remaining_points -= 1
+        current_stats[idx] += 1
+
+B(0x0002):
+    if remaining_points < initial_point_pool and current_stats[idx] != baseline_stats[idx]:
+        remaining_points += 1
+        current_stats[idx] -= 1
+
+R(0x0100):
+    if remaining_points > 9 and current_stats[idx] <= 89:
+        remaining_points -= 10
+        current_stats[idx] += 10
+
+L(0x0200):
+    if remaining_points + 10 <= initial_point_pool and current_stats[idx] - 10 >= baseline_stats[idx]:
+        remaining_points += 10
+        current_stats[idx] -= 10
+```
+
+这里最重要的新边界是：
+
+- 单步减点不能跌破 `baseline_stats[idx]`
+- 十步减点同样不能跌破 `baseline_stats[idx]`
+- 加点上限是 `99`
+
+> **对一组 seed 能力做 capped redistribution**
+
+#### 3.5 commit 条件 / apply tail
+
+只有当：
+
+```text
+remaining_points == 0
+```
+
+而且 `これで` 确认通过，函数才会真正 commit。
+
+commit 时会把五项结果逐字节写回：
+
+```text
+0x0201BDD0[0x1E] = current_stats[0]
+0x0201BDD0[0x1F] = current_stats[1]
+0x0201BDD0[0x20] = current_stats[2]
+0x0201BDD0[0x21] = current_stats[3]
+0x0201BDD0[0x22] = current_stats[4]
+0x0201BE36       = 0
+```
+
+> **shared registration interactive ability-point allocator over seeded 5-stat baseline**
+
+### `0x080826F8(gender_idx)` new registered-officer hidden-field seed path
+
+> randomized builder / hidden-trait seed path
+
+#### 4.1 随机源
+
+```text
+a = rand_u16_mod(3) + 5
+b = rand_u16_mod(8)
+c = rand_u16_mod(8)
+d = rand_u16_mod(8)
+```
+
+#### 4.2 profile-side write
+
+函数会先读当前 public ability bytes：
+
+```text
+sum_public = 0x0201BDD0[0x1F] + 0x0201BDD0[0x20]
+```
+
+然后写：
+
+```text
+0x0201BDD0[0x18] = (sum_public % 150) + 1
+
+0x0201BDD0[0x1C] =
+      (b << 3)
+    | (c << 6)
+    | (d << 9)
+    | (gender_idx << 12)
+```
+
+所以它不是泛化“随机一些 hidden 值”，
+而是：
+
+- 一颗 `sum_public` 驱动的 byte (`+0x18`)
+- 外加一颗 exact packed word (`+0x1C`)
+
+#### 4.3 runtime-A-side write
+
+函数还会写当前 primary runtime-A work buffer：
+
+```text
+0x0201BDBC[0x0C/4] = 0x080810E0(0)
+0x0201BDBC[0x10/2] = (a << 4) | 0x0004
+```
+
+因此 `0x080826F8()` 现在最稳的工程名已可升级成：
+
+> **new registered-officer hidden-field seed/apply path**
+
+### `0x080807AC(gender_idx, selected_existing_id)` 也从 generic projector 升到了 exact family
+
+这颗函数现在也不该只写成：
+
+> existing officer -> custom work buffer projector
+
+> **existing-officer hidden-field projector into current registration buffers, with requested gender override**
+
+它会从 selected existing officer 上取一组 hidden/public derived bytes，
+然后精确写入 current profile/runtime-A work object：
+
+```text
+0x0201BDD0[0x18] = (0x0201BDD0[0x1F] + 0x0201BDD0[0x20]) % 150 + 1
+
+0x0201BDD0[0x1A] =
+      byte10
+    | (byte4 << 8)
+    | (byte5 << 12)
+
+0x0201BDD0[0x1C] =
+      (byte7 << 3)
+    | (byte8 << 6)
+    | (byte9 << 9)
+    | (gender_idx << 12)
+
+0x0201BDBC[0x10/2] = (byte6 << 4)
+```
+
+这和 `0x080826F8()` 的差别现在已经很清楚：
+
+- `0x080826F8()` = **new slot 的随机 seed**
+- `0x080807AC()` = **existing officer 的投影/覆写 path**
+
+### Registration Ruler Correction / Face-Chooser / Hidden-Seed
+
+没有再去补 generic prose，而是直接用 raw Thumb disassembly 把 `0x08081280 / 0x08081464 / 0x08082388`
+压到了 **exact flow**。
+
+### `0x08081280(gender_idx)` exact 的 registered-`新君主` hidden-field seed/apply path
+
+> **registered-ruler hidden-field seed/apply path into current primary work buffers**
+
+```text
+rand4_a = rand_u16_mod(0x10)        # 0..15
+rand4_b = rand_u16_mod(0x10)        # 0..15
+rand3   = rand_u16_mod(3) + 5       # 5..7
+rand8_a = rand_u16_mod(8)           # 0..7
+rand8_b = rand_u16_mod(8)           # 0..7
+rand8_c = rand_u16_mod(8)           # 0..7
+```
+
+然后精确写 current primary profile/runtime-A edit buffer：
+
+```text
+profile[0x18] = ((profile[0x1F] + profile[0x20]) % 0x96) + 1
+profile[0x1A] = 0x005B | (rand4_b << 8) | (rand4_a << 12)
+profile[0x1C] = (rand8_a << 3) | (rand8_b << 6) | (rand8_c << 9) | (gender_idx << 12)
+
+runtimeA[+0x0C] = 0x080810E0(1)
+runtimeA[+0x10] = rand3 << 4
+```
+
+所以它和 `0x080826F8()` 虽然是 sibling family，
+但并不是同一套打包：
+
+- `0x080826F8()` 是 `新武将` create family 的 hidden seed/apply path
+- `0x08081280()` 则是 `新君主` correction/create family 的另一套 exact packed layout
+
+### `0x08081464(slot_idx, retry_on_cancel)` exact 的 registered-ruler face chooser wrapper
+
+> **registered-ruler face chooser wrapper over fixed `0x0125 + slot_idx` face family**
+
+它的 exact flow 现在可以直接写成：
+
+```text
+initial_face = 0x0125 + slot_idx
+mode = (0x0201BE44 == 0 ? 1 : 0)   # BE44: 1=男性, 0=女性
+
+while True:
+    face = 0x0808FE3C(mode, initial_face)
+    if face != 0xFFFF:
+        break
+    if retry_on_cancel == 0:
+        return
+
+0x0201BDBC[0x14/2] = face
+0x0806FA9C(... preview redraw ...)
+return
+```
+
+这里最重要的新边界有两条：
+
+- 它不是 generic face chooser，而是 **`新君主` family 专用**，base id 固定从 `0x0125 + slot_idx` 起跳
+  - `0`：chooser cancel 直接返回
+  - `!= 0`：chooser cancel 会继续重进 face chooser loop
+
+但 caller + string + table 侧证已经足够把它从 generic helper 收紧成：
+
+> **shared registered-ruler derived ability-sheet projector / redraw helper**
+
+理由已经很硬：
+
+- 它直接挂着 `0x080EEF38 = 能力値を決定%s`
+- 并会配合 `0x080EEF48 / 0x080EEF50` 那组 remaining-count 文本碎片重画 sheet
+- 输入明确就是 `gender_idx, age_band`
+- 它会从 `0x081F7C38 / 0x081F7C3B` 两张表生成一组派生展示值，再刷新 registration ruler side 的能力显示页
+
+内部 5 项 table projector 的命名仍待进一步证据；
+
+```text
+0x08082388()  # registered 新君主 correction/edit flow
+
+BE36 = 0
+BE3A = 1
+
+slot = (registered_ruler_count <= 1) ? 1 : 0x08087398(registered_ruler_count)
+selected_id = 292 + slot            # 293..300
+
+0x08008DB4(selected_id, 0x0201BDBC, 0x0201BDD0)
+0x08008D58(selected_id, 0x0201BDBC, 0x0201BDD0)
+
+current_age_band  = 0x08080738(selected_id)
+current_gender_ix = is_female_flag_set(selected_id) ? 1 : 0
+0x0201BE44        = (current_gender_ix == 0 ? 1 : 0)
+0x0201BE3C        = selected_id
+0x0201BE38        = 1
+0x0201BE42        = 1
+
+run 7-way correction submenu
+```
+
+#### case 0
+
+```text
+0x08080D30()                              # 名前を入力%s
+0x08080CE4()                              # 読み仮名を入力%s
+0x0201BE2E = 2
+0x08081280(current_gender_ix)
+```
+
+最稳读法：
+
+> **registered-ruler name/kana re-entry + hidden-field reseed case**
+
+#### case 1
+
+若 `0x080813F4(selected_id) != 0`：
+
+```text
+new_age_band = 0x08081F98()
+0x08081534(current_gender_ix, new_age_band)
+0x08081464(slot - 1, 0)
+0x0201BE2E = 4
+```
+
+最稳读法：
+
+> **age-change path with derived-sheet redraw + non-retrying ruler-face chooser**
+
+#### case 2
+
+若 `0x080813F4(selected_id) != 0`：
+
+```text
+gender_ix = 0x08080B98(1, current_gender_ix, selected_id)
+0x080807AC(gender_ix, selected_id)
+0x08081534(gender_ix, current_age_band)
+0x08081464(slot - 1, 1)
+0x0201BE2E = 5
+```
+
+最稳读法：
+
+> **gender-change path + existing-officer hidden-field projector + retrying ruler-face chooser**
+
+#### case 3
+
+```text
+0x08081534(current_gender_ix, current_age_band)
+0x0201BE2E = 6
+```
+
+最稳读法：
+
+> **projector-only derived ability-sheet redraw case**
+
+#### case 4
+
+若 `0x080813F4(selected_id) != 0`：
+
+```text
+0x08081464(slot - 1, 0)
+0x0201BE2E = 7
+```
+
+最稳读法：
+
+> **face-only correction**
+
+#### case 5
+
+若 `0x080813F4(selected_id) != 0`：
+
+```text
+0x0201BE2E = 7
+```
+
+这里虽然 action byte 和 case 4 一样落到 `7`，
+但行为级已经可以收口成：
+
+> **blood-relation clear-only correction**
+
+因为真正的关系清除动作已经在 `0x080813F4(selected_id)` 里完成了。
+
+#### case 6
+
+```text
+show 0x080EF070 = 新君主修正を
+中止します
+```
+
+然后进入 common confirm/cancel tail。
+
+#### `0x08081534` registered-ruler full interactive allocator
+
+> **`0x08081534(gender_idx, age_band)` 不是 projector / redraw helper。**
+>
+> 它实际是 **registered-ruler interactive ability-point allocator over deterministic age/gender baselines**。
+
+它本身就已经包含了：
+
+- age/gender baseline table 装载
+- 5-stat interactive allocation loop
+- `A/B/L/R/UP/DOWN` 输入分支
+- `これで` commit prompt
+- `0x0201BDD0[0x1E..0x22]` apply tail
+
+### `0x081F7C38 / 0x081F7C3B` 两张表
+
+`0x08081534` 开头先按 `age_band` 取两张 3-entry table：
+
+```text
+base_stat_seed_table = [0x37, 0x3C, 0x46]   # 55 / 60 / 70
+remaining_pool_table = [0x46, 0x3C, 0x28]   # 70 / 60 / 40
+```
+
+其中 `age_band` 沿用 registration 侧既有三段式：
+
+- `0 = <= 29`
+- `1 = 30..39`
+- `2 = >= 40`
+
+随后函数会构造 ruler family 的初始能力页：
+
+```text
+base = base_stat_seed_table[age_band]
+rem  = remaining_pool_table[age_band]
+
+if gender_idx == 1:          # female branch
+    base -= 5
+    rem  += 0x14             # +20
+
+current_stats[0..4] = [base, base, base, base, base]
+remaining_points    = rem
+initial_pool        = rem
+common_baseline     = base
+```
+
+> **从 age/gender 决定的一张 deterministic ruler baseline sheet 出发，再做交互式再分配。**
+
+### editor state machine
+
+- `0x0201BE32 = current selected stat index (0..4, wrap)`
+- `0x0201BE30 = fixed cursor/layout x-field`, 在本 family 内初始化为 `10`
+- `0x0201BEBE = current ruler ability-sheet dirty/redraw latch`（工程别名）
+
+- editor init 写 `0`
+- 每次 stat 成功变化后统一写 `1`
+
+所以它现在已经不再像 random spare byte，更接近一颗 **ability-sheet dirty flag / redraw latch**。
+
+### 输入分支
+
+```text
+UP(0x40):
+    selected_stat_idx = (selected_stat_idx == 0 ? 4 : selected_stat_idx - 1)
+
+DOWN(0x80):
+    selected_stat_idx = (selected_stat_idx == 4 ? 0 : selected_stat_idx + 1)
+
+A(0x0001):
+    plus_action  = 1
+    minus_action = 0
+    if remaining_points != 0 and current_stats[idx] != 100:
+        remaining_points -= 1
+        current_stats[idx] += 1
+        dirty = 1
+
+B(0x0002):
+    plus_action  = 0
+    minus_action = 1
+    if remaining_points < initial_pool and current_stats[idx] != common_baseline:
+        remaining_points += 1
+        current_stats[idx] -= 1
+        dirty = 1
+
+R(0x0100):
+    plus_action  = 1
+    minus_action = 0
+    if remaining_points > 9 and current_stats[idx] <= 90:
+        remaining_points -= 10
+        current_stats[idx] += 10
+        dirty = 1
+
+L(0x0200):
+    plus_action  = 0
+    minus_action = 1
+    if remaining_points + 10 <= initial_pool and current_stats[idx] - 10 >= common_baseline:
+        remaining_points += 10
+        current_stats[idx] -= 10
+        dirty = 1
+```
+
+因此 ruler family 这颗 allocator 的硬边界现在很清楚：
+
+- 所有 5 项初值都相同
+- 不能跌破 `common_baseline`
+- 不能升过 `100`
+- 允许 `±1 / ±10` 两种调节粒度
+
+### `これで` commit gate / apply tail
+
+- 条件是：
+
+```text
+plus_action != 0
+minus_action == 0
+remaining_points == 0
+0x0201BE30 != 2        # observed guard; in this family current init value is 10
+```
+
+满足后会弹：
+
+```text
+0x080EF58 = これで
+```
+
+若确认通过，apply tail 现在已经是 exact：
+
+```text
+0x0201BDD0[0x1E] = current_stats[0]
+0x0201BDD0[0x1F] = current_stats[1]
+0x0201BDD0[0x20] = current_stats[2]
+0x0201BDD0[0x21] = current_stats[3]
+0x0201BDD0[0x22] = current_stats[4]
+
+0x0201BE36 = 0
+```
+
+然后再走页面 redraw / restore text position / return。
+
+它实际已经包含了 **完整 interactive allocate + confirm + commit**。
+
+### `新君主`：family case map
+
+- case 1：
+  - 不是“age change + derived redraw”
+  - 而是 **age change + rerun full ruler ability allocator + face chooser**
+- case 2：
+  - 不是“gender change + projector + redraw”
+  - 而是 **gender change + hidden-field projector + rerun full ruler ability allocator + face chooser**
+- case 3：
+  - 不是“projector-only redraw”
+  - 而是 **rerun full ruler ability allocator with current gender/age band**
+
+同理，`新君主作成` 主线中：
+
+```text
+name input -> kana input -> age chooser -> gender chooser -> 0x08081534 -> face chooser -> hidden-field seed
+```
+
+其中前两步分别就是 `0x08080D30 = 名前を入力%s` 与 `0x08080CE4 = 読み仮名を入力%s`，
+而第三步也应明确写成 **full interactive allocator**，不是轻量 redraw helper。
+
+#### registration 姓名 / 読み仮名 prelude + correction case0
+
+把 registration create/correction 里一直当成匿名 prelude 的两步真正钉成了 public-text exact，
+并顺手纠正了两条 case-level 旧读法。
+
+### `0x08080D30()`
+
+最直接的证据链是：
+
+```text
+0x08080D30
+  -> local 0x0C-byte buffer zero-init
+  -> 0x08086480(local_buf)
+       prompt = 名前を入力%s
+       suffix = して下さい
+  -> if success:
+       copy local_buf -> 0x0201BDD0
+       0x0807F860(0, 1)
+       return 1
+     else:
+       return 0
+```
+
+> **shared registration public-name input wrapper**
+
+同时也拿到了一个新的 profile-side exact write：
+
+- `0x0201BDD0 + 0x00` 起始处承接当前 registration public name string
+
+### `0x08080CE4()` 也shared registration 読み仮名 input wrapper
+
+证据链同样是 caller + callee + public text 三点闭合：
+
+```text
+0x08080CE4
+  -> local buffer <- "          "
+  -> 0x08086898(local_buf)
+       prompt = 読み仮名を入力%s
+       suffix = して下さい
+  -> if success:
+       copy local_buf -> 0x0201BDD9
+       0x0807FA40(0, 0)
+       return 1
+     else:
+       return 0
+```
+
+因此这颗现在最稳工程名是：
+
+> **shared registration reading/furigana input wrapper**
+
+并且 profile edit buffer 又多了一条 exact write：
+
+- `0x0201BDD0 + 0x09` 起始处承接当前 registration 読み仮名 string
+
+### `新君主作成` / `新武将作成` exact flow
+
+#### `新君主作成`
+
+```text
+show 新君主を作成します
+
+0x08080D30()                              # 名前を入力%s
+0x08080CE4()                              # 読み仮名を入力%s
+age_band   = 0x08081F98()                 # 年齢を入力%s(20-49)
+gender_idx = 0x08080B98(1, 0xFFFF, selected_id)
+0x08081534(gender_idx, age_band)          # full interactive ruler ability allocator
+0x08081464(slot-1, 0)                     # face chooser
+0x08081280(gender_idx)                    # hidden-field seed/apply
+confirm with すべて
+```
+
+#### `新武将作成`
+
+```text
+show 新武将を作成します
+
+0x08080D30()                              # 名前を入力%s
+0x08080CE4()                              # 読み仮名を入力%s
+age_band   = 0x0808397C()                 # 年齢を入力%s(1-49)
+gender_idx = 0x08080B98(0, 0xFFFF, selected_id)
+0x08082E94(gender_idx, age_band)          # full interactive officer ability allocator
+0x08082DA8(0x0201BE2D, 1)                 # face chooser
+0x08082A80(0x0201BE2D)                    # relation editor
+0x080826F8(gender_idx)                    # hidden-field seed/apply
+confirm with すべて
+```
+
+### `新君主修正 / 新武将修正`：case 0
+
+raw Thumb recheck 后，真正的 case 0 都是：
+
+#### ruler family (`0x080824F0` case 0)
+
+```text
+0x08080D30()                              # 名前を入力%s
+0x08080CE4()                              # 読み仮名を入力%s
+0x0201BE2E = 2
+0x08081280(current_gender_ix)
+```
+
+#### officer family (`0x08083ED8` case 0)
+
+```text
+0x08080D30()                              # 名前を入力%s
+0x08080CE4()                              # 読み仮名を入力%s
+0x0201BE2E = 0x0C
+0x080826F8(current_gender_idx)
+```
+
+所以 case 0 现在应统一改读为：
+
+> **name/kana re-entry + hidden-field reseed case**
+
+行为逻辑已切开。
+
+### officer correction case 3
+
+`0x08083ED8` 的 case 3 不是 projector-only redraw。
+它实际是：
+
+```text
+0x08082E94(current_gender_idx, age_band)
+0x0201BE2E = 0x10
+```
+
+所以这里也应改读为：
+
+> **rerun full seeded 5-stat officer ability allocator**
+
+#### registration descriptor master-block atlas + selector-pair
+
+### `0x080EF000` shared registration final-confirm master block
+
+现在 direct callers 已经闭了：
+
+```text
+0x0808215C  -> 0x080B0138(0x080EF000, 1)   # 新君主作成 final confirm
+0x0808267A  -> 0x080B0138(0x080EF000, 1)   # 新君主修正 root tail
+0x08083B30  -> 0x080B0138(0x080EF000, 1)   # 新武将作成 final confirm
+0x0808405E  -> 0x080B0138(0x080EF000, 1)   # 新武将修正 root tail
+```
+
+而 `0x080EF000` 本体开头就是：
+
+```text
+0x080EF000 = "すべて"
+```
+
+所以这颗现在最稳的工程读法已经可以升级成：
+
+> **shared registration `すべて` / final-confirm master block**
+
+它是两大家族 **create / correction 共用的最后确认块**。
+
+### registration 四个 descriptor block exact word map
+
+#### 2.1 `新君主作成` descriptor @ `0x080EF020`
+
+```text
++00  0x0201BE2C   # registered 新君主 count
++04  0x0201BE3C   # selected registered officer id
++08  0x0201BE38   # descriptor-consumed selector A
++0C  0x0201BE36   # ability-point editor state / related selector
++10  0x0201BE42   # descriptor-consumed selector B
++14  0x0201BE3A   # class byte (1 = 新君主)
++18  0x080EEFEC   # "新君主を作成します"
++1C  0x0201BDD0   # current profile edit buffer
++20  0x080EF000   # shared final-confirm master block
++24  0x0201BDBC   # current runtime-A edit buffer
++28  0x0201BE2E   # frontend state/action byte
++2C  0x0201BDA8   # current selector/work object
++30  0x0807F8A5   # shared runner callback
++34  0x0202207C   # UI/global state
++38  0x0201059C   # UI/global state
++3C  0x081F7C40   # ruler-family table/data
+```
+
+#### 2.2 `新君主修正` descriptor @ `0x080EF088`
+
+```text
++00  0x0201BE36
++04  0x0201BE3A
++08  0x0201BE2C
++0C  0x0201BDBC
++10  0x0201BDD0
++14  0x0201BE44   # current registration male flag
++18  0x0201BE3C   # selected registered officer id
++1C  0x0201BE38   # selector A
++20  0x0201BE42   # selector B
++24  0x02022624   # family-specific runtime/global
++28  0x0201BDA8
++2C  0x0807F8A5
++30  0x0201BE2E
++34  0x080EF070   # "新君主修正を\n中止します"
++38  0x080824F0   # ruler correction submenu dispatcher
++3C  0x080EF000   # shared final-confirm master block
+```
+
+#### 2.3 `新武将作成` descriptor @ `0x080EF2BC`
+
+```text
++00  0x0201BE2D   # registered 新武将 count
++04  0x081F7BE8   # 8 / 100 / 108 table
++08  0x0201BE3C   # selected registered officer id
++0C  0x0201BE38   # selector A
++10  0x0201BE42   # selector B
++14  0x0201BE36   # ability-point editor state / related selector
++18  0x0201BE3A   # class byte (0 = 新武将)
++1C  0x080EF290   # "新武将を作成します"
++20  0x080EF000   # shared final-confirm master block
++24  0x0201BDBC
++28  0x0201BDD0
++2C  0x0201BE2E
++30  0x0201BDA8
++34  0x0807F8A5
++38  0x080EF2A4   # "新武将作成を\n中止します"
++3C  0x08083C34   # officer create submenu/runner
+```
+
+#### 2.4 `新武将修正` descriptor @ `0x080EF324`
+
+```text
++00  0x0201BE36
++04  0x0201BE3A
++08  0x0201BE2D
++0C  0x0202207C
++10  0x0201059C
++14  0x080EF2FC   # "武将を選択%s"
++18  0x081E1AD4   # shared chooser text table
++1C  0x0201CE48   # text x/y or similar UI state
++20  0x081F7BE8   # count table
++24  0x0201BDBC
++28  0x0201BDD0
++2C  0x0201BE44
++30  0x0201BE3C
++34  0x0201BE38   # selector A
++38  0x0201BE42   # selector B
++3C  0x0201BDA8
++40  0x0807F8A5
++44  0x0201BE2E
++48  0x080EF30C   # "新武将修正を\n中止します"
++4C  0x08083ED8   # officer correction submenu dispatcher
++50  0x080EF000   # shared final-confirm master block
+```
+
+### `0x0201BE38 / 0x0201BE42`
+
+#### 3.1 `0x0201BE38` 的所有 literal xref
+
+```text
+code:
+  0x080820D0   # 新君主作成 entry write
+  0x080824D8   # 新君主修正 entry write
+  0x08083A9C   # 新武将作成 entry write
+  0x08083EC4   # 新武将修正 entry write
+
+data:
+  0x080EF028   # ruler create descriptor
+  0x080EF0A4   # ruler correction descriptor
+  0x080EF2C8   # officer create descriptor
+  0x080EF358   # officer correction descriptor
+```
+
+#### 3.2 `0x0201BE42` 的所有 literal xref
+
+```text
+code:
+  0x080820D8   # 新君主作成 entry write
+  0x080824DC   # 新君主修正 entry write
+  0x08083AA0   # 新武将作成 entry write
+  0x08083EC8   # 新武将修正 entry write
+
+data:
+  0x080EF030   # ruler create descriptor
+  0x080EF0A8   # ruler correction descriptor
+  0x080EF2CC   # officer create descriptor
+  0x080EF35C   # officer correction descriptor
+```
+
+- code-side **只有四个 entry 写入**
+- create path 一律写：
+  - `0x0201BE38 = 0`
+  - `0x0201BE42 = 0`
+- correction path 一律写：
+  - `0x0201BE38 = 1`
+  - `0x0201BE42 = 1`
+- 其余所有命中都只剩 **descriptor block 消费**
+
+> **duplicated descriptor-consumed create/correction selector pair**
+
+也就是：
+
+- 它们确实是 registration frontend state
+- 但它们主要服务于 descriptor/template runner
+- 当前没有足够证据把两者拆成两个不同的最终 public 单词牌
+
+- `0x0201BE38 = registration descriptor selector A`
+- `0x0201BE42 = registration descriptor selector B`
+
+### `0x080EF290` “泛 officer master block”收紧了
+
+```text
+0x080EF290 = "新武将を作成します"
+
+xref:
+  0x08083AAC   # 新武将作成 entry 的 intro display
+  0x080EF2D8   # officer create descriptor
+```
+
+> **registered officer create-intro block/string**
+
+### 几条 public-label atlas 一并钉实
+
+- `0x080EEFEC = 新君主を作成します`
+  - xref:
+    - `0x080820A6`
+    - `0x080EF038`
+- `0x080EF008 = 新君主作成を\n中止します`
+  - xref:
+    - `0x0808236C`
+    - `0x080EF068`
+- `0x080EF070 = 新君主修正を\n中止します`
+  - xref:
+    - `0x08082660`
+    - `0x080EF0BC`
+- `0x080EF2A4 = 新武将作成を\n中止します`
+  - xref:
+    - `0x08083D2C`
+    - `0x080EF2F4`
+- `0x080EF2FC = 武将を選択%s`
+  - xref:
+    - `0x08083DBC`
+    - `0x080EF338`
+- `0x080EF30C = 新武将修正を\n中止します`
+  - xref:
+    - `0x08084044`
+    - `0x080EF36C`
+
+###：registration 边界
+
+现在更真实的状态是：
+
+- create/correction 的行为流：已 exact
+- name / kana / age / gender / ability allocator / face / relation：已 exact
+- hidden-field seed/apply：已 exact
+- root/init / clear hotkey / persistent bank：已 exact
+- descriptor atlas：
+  - shared final-confirm master block 已 exact
+  - `BE38 / BE42` 已收紧成 **descriptor-only selector pair**
+
+未定项主要包括：
+
+- `0x0201BE38 / 0x0201BE42` 的 **individual** final single-word naming
+- `0x080B0138 / 0x080B4FEC / 0x080B3578` 这层 template/descriptor parser 的更细粒度语义
+- 全工程最后零散的一层 label archaeology
+
+---
+
+#### registration formatter / confirm family raw trace
+
+`0x080B0138 / 0x080B4FEC / 0x080B3578` 的 parser/template runner
+已经按 raw Thumb 拆开到 formatter family。
+
+> **`0x080B3578 / 0x080B4FEC` 根本不是 registration descriptor parser。**
+>
+> 它们实际是一套 **Shift-JIS aware custom `printf` / `vsprintf` formatter family**。
+
+这会直接影响对 `BE38 / BE42` 剩余边界的理解：
+
+- 它们当前确实还没 individual final name
+  **最后命名问题不在 `0x080B3578` 这层 formatter 里**
+- 真正还值得继续追的是 descriptor consumer / frontend runner。
+
+### `0x080B2DC4 / 0x080B2F24 / 0x080B2FA8 / 0x080B2FF0`
+
+#### 1.1 `0x080B2DC4` = `FORMAT_PARSE_FLAGS`
+
+它是标准 `printf` flags parser，不是 registration descriptor switch。
+
+```text
+' ' -> bit 0x08
+'#' -> bit 0x10
+'+' -> bit 0x02
+'-' -> bit 0x01
+'0' -> bit 0x04
+```
+
+> **left-justify / plus / zero-pad / space-sign / alt-form flag parser**
+
+Python helper `gba_format_parse_flags_080b2dc4` 已按 ROM 跳表和最终 `0x00C0`
+mask 清理语义执行，并固定审计 `-+0 #` 组合样例。
+
+#### 1.2 `0x080B2F24` = `FORMAT_PARSE_WIDTH`
+
+- 直接读十进制 width
+- 遇到 `*` 时返回 `-1`
+- caller (`0x080B3578`) 看到 `-1` 后会从 vararg stream 再取一颗 `int`
+
+Python helper `gba_format_parse_width_080b2f24` 已覆盖普通数字和 `*` 分支。
+
+#### 1.3 `0x080B2FA8` = `FORMAT_PARSE_PRECISION`
+
+- 只有遇到 `.` 才继续解析
+- 解析器内部复用 `0x080B2F24`
+- 因此 precision 也支持 `.*`
+- 返回 `-1` 时同样由 caller 从 vararg stream 取值
+
+Python helper `gba_format_parse_precision_080b2fa8` 已覆盖 absent 与 `.digits`
+分支，并记录内部 `0x080B2F24` 调用。
+
+#### 1.4 `0x080B2FF0` = `FORMAT_PARSE_LENGTH_MODIFIER`
+
+- `h -> 1`
+- `l -> 1`
+- none -> 0
+
+Python helper `gba_format_parse_length_080b2ff0` 已覆盖 `h`、`l` 和 absent
+分支。GBA 当前这些 caller 的 numeric consume path 没有出现明显的 16/32-bit
+分流收益。
+
+### `0x080B3578` custom `vsprintf`-like formatter
+
+```text
+0x080B3578(obj, fmt, va_ptr)
+```
+
+它的真实流程是：
+
+- 先把 literal chunk 累进一个本地小 buffer
+- 遇到 `%`：
+  - 先把 literal chunk 用 `0x080B2B84` flush 出去
+  - `%%` 输出字面 `%`
+  - 否则走完整的
+    `flags -> width -> precision -> length -> conversion`
+- 末尾再 flush 一次剩余 literal chunk
+
+当前支持的 conversion set 也已经 exact：
+
+```text
+%X
+%c
+%d
+%i
+%o
+%s
+%u
+%x
+%%
+```
+
+所以它更稳的工程名现在应是：
+
+> **`FORMAT_VPRINTF_SJIS_AWARE`**
+
+### `0x080B2B84 / 0x080B303C / 0x080B3220 / 0x080B3498` 这组 formatter helper
+
+#### 3.1 `0x080B2B84` = `FORMAT_EMIT_SJIS_CHUNK_CAPPED`
+
+它会：
+
+- 逐字节/双字节扫当前 chunk
+- 区分 ASCII / half-width / Shift-JIS 双字节字符
+- 控制 **character-count cap**
+- 然后把字形码经 object writer callback 发出去
+
+> **SJIS-aware capped emit helper**
+
+当前 Python 侧对应为 `gba_format_emit_sjis_chunk_capped_080b2b84`：已按 ROM
+`0x080B2B84` 覆盖 ASCII、half-width、`0x80..0x9F`/`0xE0..0xFC`
+双字节 lead byte、tab count 调整、cap-blocked 双字节退出、`0xFD..0xFF`
+invalid lead 退出，以及通过 `0x080CBB38` (`bx r2`) 进入 writer callback
+的调用计划。writer callback 的实际执行仍由调用方显式提供状态。
+
+这条文字输出链的主字形表也已经收口：`0x080B2B84` 把 Shift-JIS/半角/ASCII 解析出的 glyph code 交给 object writer callback，常规文本 writer 进入 `0x080B219C`。`0x080B219C` 先调用 `0x080B20EC(code)` 在 `0x081F584C` 的有序 u16 编码表里查 glyph id，然后执行 `glyph_id << 5` 加到 `0x081E5EAC`，所以 `0x081E5EAC` 是主文本 8×8 / 4bpp 字形表，单字 `0x20` 字节。writer tail 也已经按 ROM 收口：config 值大于 2 时 tile attribute 加 `0x1000`，随后把四个连续 halfword 写到 callback 第三参指向的输出缓冲，并调用 `0x080B2A14(text_object,4)` 递进 `text_object+0`，若 signed `text_object+0` 已达到 signed `text_object+4` 则回卷到 `text_object+2`。`0x081F584C - 0x081E5EAC = 0xF9A0`，刚好是 `0x07CD` 个 glyph，编码表也正好有 `0x07CD` 项；素材提取器据此导出 `font/main_text_glyphs/` 下的原始字形表、编码表、1997 个单字 raw/PGM/BMP/PNG、TSV/JSON 索引，以及原尺寸 `256×504` 和 4 倍 `1024×2016` 字形总览图。除空白 glyph 0 外，1996 个单字还会各自写出 `_x4` PGM/BMP/PNG，把 8×8 放大为 32×32，避免单字文件只能依赖总览图查看。当前 1997 项全部可命名：1945 项为普通 CP932，52 项为游戏 gaiji，其中 `0xEBAA/0xEBC3/0xEBC8/0xEBC9/0xEBF6/0xEBF8/0xEBF9/0xEBFA/0xEBFB/0xEBFC` 已按同码位 JIS X 0213 字符补齐为 `橅/歷/每/毖/渴/湜/湞/溫/溱/滁`。
+
+`0x080B2648` 现在收口到 char-write 控制门这一层：它读取全局
+`0x0201DD72` control word。control 为 1 时，输入 code 在 `0x42..0x43`
+会把 control word 置为 2，其它 code 清零；control 为 2 时，`'0'..'9'`
+映射为 `code - 0x30`，`'A'..'F'` 映射为 `code - 0x37`，再通过
+`0x080B25F0` 写入 text-object config 后清零，其它 code 只清零。
+control 为 0 时，入口 `0x080B2084` 也已闭合为 cursor wrap helper：它先用
+signed compare 判断 `cursor_x(+0x08) > right(+0x10)`，满足时把 x 写回
+`+0x0C` 且 y 加 `+0x14`；随后判断 `cursor_y(+0x0A) > bottom(+0x12)`，
+满足时把 y 写回 `+0x0E` 并返回 1，否则返回 0。cursor wrap 之后的 mode 0
+dispatch 也已闭合不依赖 writer 的控制码：`0x08` backspace 按 ROM 做
+cursor_x--、跨左边界时 y 减 `+0x14`、必要时用 `0x080CBB6C` 计算回卷 y；
+`0x09` tab 执行 `(cursor_x + 8) & ~7`；`0x0A` newline 执行 y 加 `+0x14`
+且 x 回 `+0x0C`；`0x0D` carriage return 只把 x 回 `+0x0C`；`0x1B` 把
+`0x0201DD72` 置为 1。half-width writer `0x080B2504` 本体也已闭合：
+它只取低字节，`0xA5..0xDF` 映射为 `code - 0xA5 + 0x80` 并写到输出
+halfword，范围外写 0。ASCII writer `0x080B2440` 本体已闭合：它先把
+code 截到低字节，只有 `0x20..0x5F` 进入有效分支；`0x0806C07C` 用
+`0x081F71E0` 的 20 字节表（`0-9`、`-/:()^_[]`, `0x5C`）查 index，并用
+`floor((text_object+0x16) / 3)` 计算 `base = (index + div3 * 20 + 1) * 2`，
+space 和表 miss 返回 0；随后 `0x080B2440` 写两个 halfword
+`(base, base + 1)`，若 `s16(text_object+0x16) > 2` 则先对 `base` 加
+`0x1000`，范围 miss 写 `(0, 0)`。writer 后的 `0x080D0E68` pair-store
+已按 ROM 写两个 halfword，mode0 writer call plan 会记录 double-byte `(2,2)`、
+half-width `(1,1)`、ASCII `(1,2)` 的 trace。`0x080B4654` render-update
+wrapper 也已闭合：它读取 cursor pair 与 extent pair，调用 `0x080D1460`
+生成 8 字节 rect，再调用 `0x080B1F7C`。`0x080B1F7C` 在 `0x02022078`
+非零时按 `0x0201D572 + y*0x40 + x*2` 起点、32 halfword 行 pitch 写入
+shadow tile-source；在 `0x02022078 == 0` 时按 ROM 参数计划 `0x080014C4`
+tilemap-copy。render 返回后的 cursor advance 也已闭合：double-byte 分支
+`0x080B2786` 把 `text_object+0x08` 加 2，half-width/ASCII 共享分支
+`0x080B2986` 把 `text_object+0x08` 加 1。double-byte writer handoff 和完整
+native frame/VRAM integration 仍是 native boundary，未误标成已复刻。
+
+`0x080B3578` format-loop 的扫描和调度计划已按 ROM 执行：literal 字节累进 `0x02021D78`，遇到 `%` 前和格式串末尾分别按 call site `0x080B35DA`/`0x080B3AA8` 计划调用 `0x080B2B84`，`%%` 作为字面 `%` 回填；`0x080B2DC4` 解析 `-`、`+`、`0`、空格、`#` flags，`0x080B2F24` 解析 width 数字并把 `*` 作为 signed `-1` 返回，`0x080B2FA8` 在看到 `.` 后复用 width parser 解析 precision，`0x080B2FF0` 消费一个 `h` 或 `l` length modifier 并返回 1，absent 返回 0。`gba_format_vprintf_sjis_core_plan_080b3578` 已记录 `*` width/precision 的 vararg 消费，并对 `%X/%d/%i/%o/%u/%x` 计划调用 `0x080B3220`、对 `%s` 计划调用 `0x080B3498`、对 `%c` 计划经 `0x080CBB38` 进入 writer callback；不支持的 conversion 只记录 ROM unsupported branch，不补兼容 fallback。writer callback 的真实执行、格式化结果对 `0x0201CE48` text-object/输出指针/VRAM/frame state 的物化副作用仍是显式 native boundary。
+
+`0x080B3578` 的 wrapper 入口已经按 ROM 参数转发闭合：`0x080B3B38` 固定使用全局 `0x0201CE48` text-object，忽略原始 `r0`，以原始 `r1` 为 format 指针、原始 `r2/r3...` 为 varargs；`0x080B3ACC` 是显式 text-object 的同类 vararg wrapper；`0x080B3AF4` 和 `0x080B3B64` 先通过 `0x080B2568` 写 cursor，再把 format/varargs 转交 `0x080B3578`。
+
+#### 3.2 `0x080B303C` = `FORMAT_ITOA_RADIX_RECURSIVE`
+
+它已经不是 generic helper。
+当前可以稳定写成：
+
+- 递归做 `quotient / remainder`
+- base 由 caller 给定（8 / 10 / 16）
+- 对 `digit >= 10` 时：
+  - `+7` 进入 `A..F`
+  - 若 caller 传 `case_offset = 0x20`，则再落 `a..f`
+
+也就是：
+
+> **radix integer-to-string recursive digit builder**
+
+当前 Python 侧对应为 `gba_format_itoa_radix_recursive_080b303c`：已按 ROM
+`0x080B303C` 覆盖 `0x080CBB6C` signed quotient、`0x080CBEE0` signed
+remainder、递归写高位到低位、`digit > '9'` 时加 `case_offset + 7`、
+返回更新后的输出指针，以及写入 `NUL` 终止符。调用方若提供显式
+output buffer 和 base address，也会按 ROM 指针写入 materialized raw。
+
+#### 3.3 `0x080B3220` = `FORMAT_PRINT_INTEGER`
+
+这颗现在已经是 exact numeric formatter 了。
+
+它会完整实现：
+
+- signed / unsigned / octal / hex 的 shared formatting
+- `-` 号、`+` 号、space-sign
+- `#` alt-form：
+  - octal -> leading `0`
+  - hex   -> leading `0x / 0X`
+- width / precision / left-justify / zero-pad
+- precision priority 高于 zero-pad
+
+因此它最稳工程名已经可以写成：
+
+> **shared integer formatter over `%d/%i/%u/%o/%x/%X`**
+
+当前 Python 侧对应为 `gba_format_print_integer_080b3220`：已按 ROM
+`0x080B3220` 覆盖 sign/prefix flag 处理、调用 `0x080B303C` 生成 digit
+buffer、`0x0806AC00` 长度计算、precision zeroes、width padding、
+left-justify / zero-pad / space-pad 三种阶段顺序，以及 `0x080B315C`
+prefix、`0x080B3104` zeroes+digits、`0x080B31D4` padding 的 helper
+调用。`0x080B315C` 已解码为 sign byte 非零时经 `0x080CBB38` 直接调用
+writer callback，且 `flags&0x20` 时再发出 `0x58 + case_offset`；
+`0x080B3104` 已解码为 signed zero-count 循环发出 `'0'`，随后调用
+`0x080B2B84(context, chunk, 0x7FFF)`；`0x080B31D4` 已解码为 signed count
+循环发出指定 pad char。实际 writer callback side effects 仍由调用方显式执行。
+
+#### 3.4 `0x080B3498` = `FORMAT_PRINT_STRING`
+
+该函数边界如下：
+
+- 先取实际字符串长度
+- precision 非零时按 precision 截断
+- `pad = width - visible_len`
+- `flag&1` -> string first, trailing spaces
+- 否则先 pad，再出 string
+- `flag&4` 时 pad char 用 `0`，否则用空格
+
+因此现在可直接收口成：
+
+> **shared `%s` formatter over width / precision / left / zero-pad**
+
+当前 Python 侧对应为 `gba_format_print_string_080b3498`：已按 ROM
+`0x080B3498` 覆盖 precision 为 0 / 非 0 / 大于实际长度三条 `strlen`
+路径、visible-length cap、width padding、left-justify、right zero-pad、
+right space-pad，以及 `0x080B2B84` chunk emit 和 `0x080B31D4` padding 的
+phase order；在提供显式 text-object raw 和 writer descriptor raw 时，
+`0x080B31D4` padding helper trace 与 `0x080B2B84` chunk trace 会挂到 phase
+里。实际 writer callback side effects 仍由调用方显式执行。
+
+### `0x080B4FEC` vararg formatting wrapper
+
+```text
+0x080B4FEC(obj, outbuf, fmt, ...):
+    obj[0x20] = outbuf
+    if outbuf != 0:
+        outbuf[0] = 0
+
+    va_ptr = &first_vararg
+    0x080B3578(obj, fmt, va_ptr)
+
+    obj[0x20] = 0
+    return
+```
+
+所以这颗现在应稳定改写成：
+
+> **`FORMAT_TO_BUFFER_WRAPPER` over `0x080B3578`**
+
+它当前 whole-ROM direct BL caller 数也已经复核过：
+
+```text
+0x080B4FEC <- 21 direct BL callers whole-ROM
+```
+
+Python 侧对应为 `gba_format_to_buffer_wrapper_080b4fec`：已按 ROM 执行
+`text_object+0x20` 的 output-buffer pointer 写入与返回前清零，`outbuf != 0`
+时清 `outbuf[0]`，并按 wrapper 栈布局把保存的原始 `r2` 作为 format 指针、
+`r7+0x18` 指向保存的原始 `r3` 作为 vararg pointer 传给 `0x080B3578`。
+当调用方提供 `format_raw` 时，它会直接挂接
+`gba_format_vprintf_sjis_core_plan_080b3578` 的 dispatch trace；否则只记录
+core call pending。审计同时固定 `0x080B5014 -> 0x080B3578` 的 BL target、
+关键 halfword anchor，以及 21 个 direct BL caller 的完整地址集合。这进一步说明它是通用 formatter wrapper，不是 registration 专属 parser。
+
+### `0x080B0138`
+
+```text
+0x080B0138 <- 29 direct BL callers whole-ROM
+```
+
+raw flow 现已可直接写成：
+
+```text
+0x080B0138(message, inline_layout_flag):
+    if message != 0:
+        if inline_layout_flag != 0:
+            0x080B4FEC(0x0202207C, localbuf, "%s%s", message, 0x081E1A64)
+        else:
+            0x080B4FEC(0x0202207C, localbuf, "%s\n%s", message, 0x081E1A64)
+    else:
+        strcpy(localbuf, 0x081E1A64)   # よろしいですか？
+
+    return 0x080B00D8(localbuf, inline_layout_flag)
+```
+
+其中：
+
+- `0x081E1A64 = よろしいですか？`
+- `0x080FB9E4 = "%s%s"`
+- `0x080FB9EC = "%s\n%s"`
+
+因此这颗现在应稳定改名为：
+
+> **shared formatted confirm-yes/no wrapper over `message + よろしいですか？`**
+
+registration 的 final confirm 只是它的一个 caller family，而不是全部语义。
+
+### 16.4 START 五项
+
+START popup wrapper：`0x080760F8`
+
+handler 表 `0x080EAE20`：
+
+- セーブ：`0x08075DD8`
+- ロード：`0x080760B4`
+- ウェイト：`0x08074DE4`
+- 戦争：`0x08074E90`
+- 終了：`0x08075010`
+
+- START 里的 `ウェイト` 是 **表示时间设置**，不是结束回合
+- START 里的 `戦争` 是 **战争显示/观看开关**，不是直接开战
+
+- `0x08075C5C`：
+  - exact flow：
+    - 若 `0x02010DA4 != 0` 或 `0x0201CE70 == 1`，会把 caller 给的 `0x10-byte` summary packet 拷到本地后直调 `0x0807584C`
+    - 否则走 compact summary path：
+      - `0x080EAD18 = セーブデータ`
+      - `0x080EACBC = シナリオ%s`
+      - `0x080EAD28 = %3d年%2d月`
+      - `flags bit7 == 0` 时显示 `0x080EAD44 = 君主`
+      - `flags bit7 != 0` 时改调 `0x08075D20(flags & 0x40)`，直接显示 `0x080EAD34 = 野戦` 或 `0x080EAD3C = 攻城戦`
+      - 尾部统一显示 `0x080EAD4C = レベル` 与 `0x080EACAC / 0x080EACB4 = 上級 / 通常`
+- `0x08075D20(flag)`：
+  - 现在已可 exact 到：
+    - **save/load slot summary type-label renderer over `野戦 / 攻城戦`**
+
+```text
+if flag != 0:
+    print(8, 8, "野戦")
+else:
+    print(7, 8, "攻城戦")
+```
+
+- `0x0807584C`：
+  - 是 **full save/load slot detail-card renderer over the same `0x10-byte` summary packet**
+- 当前已能稳定落下来的 shared slot-summary packet 布局：
+
+```text
++0x00 u16 save_year
++0x02 u8  save_month
++0x03 u8  summary_flags
+           bit 0x80 = battle-context summary
+           bit 0x40 = 野戦(1) / 攻城戦(0) when bit 0x80 set
++0x04 u8  renderer-opaque / not consumed here
++0x05 u8  scenario_index_for_シナリオ%s
++0x06 u8  difficulty (0 = 通常, nonzero = 上級)
++0x07 ..  short slot name string (compact card 在 non-battle path 下会以 `君主` 标签显示)
+```
+
+- 先前 battle 章节里那句“`0x08075AC0 / 0x08075D20` 是 battle pre-scene presenter 直证 `野戦 / 攻城戦 / 君主 / レベル`”并不准确
+- 它们实际属于 **START -> セーブ / ロード 的 slot metadata renderer family**
+- 但它们依然给出了直接 public label 证据：
+  - 游戏确实把 `野戦 / 攻城戦` 作为公开 battle family 写进 save/load summary packet，而不是只存在于内部 map-class 推断里
+
+#### START save/load SRAM backend
+
+### staging bank 与 4KB page helper
+
+- `0x080004E4(page, offset)`：
+  - **main SRAM staging pointer helper**
+  - exact:
+    - `return 0x02000850 + page*0x1000 + offset`
+- `0x08000564(page, offset)`：
+  - **secondary SRAM staging pointer helper**
+  - exact:
+    - `return 0x0200B850 + page*0x1000 + offset`
+
+据此可以直接落成两套独立 RAM staging bank：
+
+```text
+main staging bank      = 0x02000850 .. 0x0200B84F   (11 x 0x1000 pages)
+secondary staging bank = 0x0200B850 .. 0x0200D84F   ( 2 x 0x1000 pages)
+```
+
+- `0x0800051C()` = `0x080004E4(10, 0x0FF4)` = main checksum footer pointer
+- `0x08000540()` = `0x080004E4(10, 0x0FF8)` = main signature footer pointer
+- `0x0800059C()` = `0x08000564(1, 0x0FF4)` = secondary checksum footer pointer
+- `0x080005C0()` = `0x08000564(1, 0x0FF8)` = secondary signature footer pointer
+
+### footer / checksum / signature family
+
+`0x081E1718` 的前 8 bytes 是固定 footer signature：
+
+```text
+"SAN_AGB\0"
+```
+
+对应 helper：
+
+- `0x08000660()`：
+  - 从 **SRAM page 10 + 0x0FF8** 读 8 bytes
+  - 与 `SAN_AGB\0` 比较
+  - **main signature verifier**
+- `0x080006D8()`：
+  - 从 **SRAM page 12 + 0x0FF8** 读 8 bytes
+  - 与 `SAN_AGB\0` 比较
+  - **secondary signature verifier**
+
+byte-sum checksum family：
+
+- `0x08000750()`：
+  - 从 `0x080004E4(0, 0)` 累加到 `< 0x0800051C()`
+  - **main staged-bank byte-sum checksum**
+- `0x08000794()`：
+  - 先把 `0x08000750()` 的结果写到 `*0x0800051C()`
+  - 再把 `SAN_AGB\0` 写到 `0x08000540()`
+  - **stamp main staged-bank checksum + signature**
+- `0x080007C8()` / `0x0800080C()`：
+  - 对 secondary staging bank 做完全同型的 checksum + signature stamp
+
+非常关键的一点：
+
+- 所以 unused slack bytes 也是 checksum 的真实组成部分；这里不能用“写 payload 后再自动补零”的现代实现去替代。
+
+### 低层 read / write / verify wrapper
+
+- `0x080005E4(page, page_offset, dst, size)`：
+  - 参数原样透传到 `0x080CB280`
+  - **low-level SRAM page read wrapper**
+- `0x08000610(page, src_ptr)`：
+  - 先过 `0x080CBB3C(0x03001274[0], page, src_ptr)`
+  - success 后再过 `0x080CB32C(page, src_ptr)`
+  - 只有两步都过才回 `1`
+  - **low-level SRAM page write + verify wrapper**
+
+上层 verify/commit runner：
+
+- `0x0800085C()`：
+  - 先用 `0x08000660()` 验 main footer signature
+  - signature 不符直接 return `1`
+  - 否则进入 SRAM critical section，逐页把 **page 0..10** 读到 `0x02000850 + i*0x1000`
+  - 读完后算 `0x08000750()`，与 `*0x0800051C()` 比较
+  - mismatch return `2`
+  - success return `0`
+  - **read + verify main SRAM staged bank**
+- `0x08000904()`：
+  - 完全同型，但对象是 **page 11..12 / secondary bank**
+  - return code 同样是：
+    - `0 = success`
+    - `1 = signature missing/invalid`
+    - `2 = checksum mismatch`
+- `0x080009B4()`：
+  - 先 `0x08000794()` stamp main checksum + signature
+  - 然后逐页把 `0x02000850 + i*0x1000` 写回 **SRAM page 0..10**
+  - 每页最多 retry `5` 次
+  - 任一页五次全失败则 return `0`
+  - 全部成功 return `1`
+  - **commit main staged bank to SRAM**
+- `0x08000A68()`：
+  - 完全同型，但对象是 **secondary bank -> SRAM page 11..12**
+  - **commit secondary staged bank to SRAM**
+
+### `0x08075214`: main slot snapshot writer / builder
+
+> **main slot snapshot builder + staged writer over summary packet and runtime blocks**
+
+builder 侧 exact packet 逻辑：
+
+```text
+packet[+0x00..+0x01] = *(u16*)(0x0201345C + 0x00)   # year
+packet[+0x02]        = *(u8 *)(0x0201345C + 0x02)   # month
+packet[+0x03]        = 0
+
+if 0x020106A4 != 0x4000:
+    packet[+0x03] |= 0x80                            # battle-context summary
+    if *(u8*)(0x0200F3EC + 0x10) != 0:
+        packet[+0x03] |= 0x40                        # 野戦(1) / 攻城戦(0)
+
+packet[+0x05] = *(u8*)(0x02013500 + 0x05)           # scenario
+packet[+0x06] = 0x08070CE4()                        # difficulty
+```
+
+`packet[+0x07..]` 的 string source 也已 exact 到 caller-side：
+
+- normal / strategic path（`0x020106A4 == 0x4000`）：
+  - `packet[+0x07..] <- 0x08061CCC(0x0201069C)`
+  - 同时 `packet[+0x04] = 0`
+- battle-context path（`0x020106A4 != 0x4000`）：
+  - `packet[+0x07..] <- 0x08075124(0x0200F3EC[0x10], 0x0200F3EC[0x0C], 0x0200F450[7])`
+  - 同时 `packet[+0x04] = 0x0200F450[7]`
+
+这里也就是说，上一轮只能保守写成 “renderer-opaque / not consumed here” 的 `packet[+0x04]`，现在更准确的边界是：
+
+> **normal path 固定清 0；battle-context path 写当前 battle-side byte `0x0200F450[7]`**
+
+payload staging 侧 exact copy order 也已封口：
+
+```text
+offset 0x000000  size 0x0010  <- local 16-byte summary packet
+offset 0x000010  size 0x00A4  <- 0x0201345C
+offset 0x0000B4  size 0x0F74  <- 0x02018588
+offset 0x001028  size 0x0578  <- 0x020194FC
+offset 0x0015A0  size 0x1F40  <- 0x02013A88
+offset 0x0034E0  size 0x2BC0  <- 0x020159C8
+offset 0x0060A0  size 0x0588  <- 0x02013500
+offset 0x006628  size 0x0F30  <- 0x02019A74
+offset 0x007558  size 0x10CC  <- 0x0201A9A4
+offset 0x008624  size 0x0097  <- 0x0201BA70
+offset 0x0086BB  size 0x0010  <- 0x0201BB07
+offset 0x0086CB  size 0x0008  <- 0x0201BB17
+offset 0x0086D3  size 0x0064  <- 0x0200F3EC
+offset 0x008737  size 0x01F8  <- 0x0200F450
+offset 0x00892F  size 0x00DC  <- 0x0200F648
+offset 0x008A0B  size 0x0007  <- 0x0200F724
+offset 0x008A12  size 0x0001  <- 0x0200F72B
+```
+
+随后直调 `0x080009B4()` commit main bank。
+
+### `0x080755CC`: main snapshot apply exact flow
+
+`0x080755CC` 现在可以稳定落成：
+
+> **apply main staged bank back to runtime blocks + post-load rebuild tail**
+
+exact flow：
+
+1. 从 `0x080004E4(0, 0)` 读 main staged bank
+2. 先把前 `0x10` bytes 读到 local summary packet
+3. 然后按与 `0x08075214` 完全一致的 block order，把 payload 回写到：
+   - `0x0201345C`
+   - `0x02018588`
+   - `0x020194FC`
+   - `0x02013A88`
+   - `0x020159C8`
+   - `0x02013500`
+   - `0x02019A74`
+   - `0x0201A9A4`
+   - `0x0201BA70`
+   - `0x0201BB07`
+   - `0x0201BB17`
+   - `0x0200F3EC`
+   - `0x0200F450`
+   - `0x0200F648`
+   - `0x0200F724`
+   - `0x0200F72B`
+4. 尾部 exact side-effects：
+   - `0x0201069E = 0xFFFF`
+   - `0x020101B8 = 0xFF`
+   - `0x08061B4C()`
+   - `0x080C1648()`
+   - `0x08062ABC()`
+   - `0x02013500 |= 0x20`
+   - 若 `(0x02013500 & 0x7000) <= 0x3FFF`，则：
+     - `0x02013500 &= 0xFFFF8FFF`
+     - `0x02013500 |= 0x4000`
+
+- `0x080755CC` 当前只确认 1 个 direct caller：
+  - `0x0807F4BA`
+- 也就是说，manual `ロード` menu 自身并不直接把 staged image apply 到 runtime；
+  - menu path 先通过 `0x080757EC -> 0x0800085C` 做 **stage + verify**
+
+### `0x080751AC / 0x08075540`
+
+- `0x080751AC` / `0x08075540` 虽然也走同一套 SRAM checksum / signature backend
+- 但它们**不是** manual `セーブ / ロード` 的 main slot snapshot 本体
+
+理由现在已经很硬：
+
+- `0x080751AC` direct callers 目前只见：
+  - `0x0808435C`
+  - `0x080848F8`
+- `0x08075540` direct caller 目前只见：
+  - `0x08089C42`
+- 而 START save menu path 真正调用的是：
+  - `0x08075E6C -> 0x08075214`
+- START load menu path 真正调用的是：
+  - `0x08075FB0 -> 0x080757EC -> 0x0800085C`
+
+因此更准确的工程分层应是：
+
+- `0x08075214 / 0x080755CC / 0x0800085C / 0x080009B4`
+  - **manual slot snapshot family**
+- `0x080751AC / 0x08075540 / 0x08000904 / 0x08000A68`
+  - **secondary persistent-bank family (outside manual slot save/load path)**
+
+`0x080751AC` 本身的 exact flow 也已经闭合：
+
+```text
+buf = 0x08000564(0, 0)
+
+copy 0x02019A74, size 0x0F30
+copy 0x0201BB20, size 0x01B0
+copy 0x0201BCD0, size 0x00D8
+
+0x08000A68()   # commit secondary bank
+```
+
+`0x08075540` 则是它的 inverse：
+
+```text
+if 0x08000904() != 0:
+    return 0
+
+buf = 0x08000564(0, 0)
+
+load 0x02019A74, size 0x0F30
+load 0x0201BB20, size 0x01B0
+load 0x0201BCD0, size 0x00D8
+
+return 1
+```
+
+### 6.1) secondary persistent bank：secondary persistent bank payload
+
+> **registered-officer persistent bank family**
+
+三段 payload 现在都能直接对回运行时对象：
+
+- `0x02019A74`，size `0x0F30 = 108 * 0x24`
+  - 精确等于 `profile bank` editable custom slice
+  - `0x0201597C + 462 * 0x24 = 0x02019A74`
+  - 因而对应的 profile index 范围应修正为 **`462..569`**，不是旧文档里的 `462..570`
+- `0x0201BB20`，size `0x01B0 = 108 * 4`
+  - **custom officer runtime-A `+0x0C` dword table**
+  - 即 officer id `293..400` 的 `battle-side capability dword` 持久化切片
+- `0x0201BCD0`，size `0x00D8 = 108 * 2`
+  - **custom officer runtime-A `+0x10` word table**
+  - 即 officer id `293..400` 的 `flag / office word` 持久化切片
+
+相关 helper 也已经能串成 exact flow：
+
+- `0x080840D8()`：
+  - 遍历 `slot_idx = 0..107`
+  - 取 `profile = 0x02019A74 + slot_idx * 0x24`
+  - 对应 `officer_id = 0x125 + slot_idx`（即 `293..400`）
+  - 若 `profile[+0x14] == 0xFFFF`（blank slot），则把两张 side-table 对应项清零
+  - 否则把 `runtime-A(officer_id)[+0x0C] / [+0x10]` 分别写到 `0x0201BB20[idx] / 0x0201BCD0[idx]`
+- `0x080841A8()`：
+  - 反向把 `0x0201BB20[idx] / 0x0201BCD0[idx]` 写回 `runtime-A(officer_id)[+0x0C] / [+0x10]`
+  - occupied slot 还会额外把 `runtime-A(officer_id)[+0x08] = 0x64`
+  - 也就是说 registered custom officer 在 activation path 上会统一落 `忠誠度 = 100`
+- `0x0808428C()`：
+  - 先调 `0x080841A8()` 恢复 runtime-A side tables
+  - 再遍历全部 `108` 槽，把 `officer_id -> profile_index` 重新绑成 `profile_index = officer_id + 0xA9`
+  - 对应关系因此精确为：
+    - `officer_id 293..400`
+    - `profile_idx 462..569`
+
+- `0x0201BE2C` = `新君主` registered count
+- `0x0201BE2D` = `新武将` registered count
+- `0x0201BE2E` = registration frontend state/action byte（不是 simple dirty flag）
+- ROM 常量 `0x081F7BE8..0x081F7BEA = 8 / 100 / 108`
+  - 因而 slot split 现在可以明确写成：
+    - `293..300` = `新君主` 8 槽
+    - `301..400` = `新武将` 100 槽
+
+- `新君主は８人までです`
+- `新武将は%d人までです`
+- `新君主は１人も\n登録されて%s`
+- `新武将は１人も\n登録されて%s`
+
+而在 title side，`0x08089C42` 现在也可以更硬地说成：
+
+> **title main-menu root over `新しくゲームを始める / データをロードする / 新武将を登録する`, with mandatory registered-officer bank preload**
+
+它开头总是先 `0x08075540()` 读 secondary bank；之后三路分流才分别去：
+
+- 新游戏
+- 读主存档
+- 新武将注册 frontend
+
+> **registered custom/new officer persistent state**
+
+### 16.5 SELECT 切城
+
+handler：`0x080ACF70`
+
+流程：
+
+1. 构建“可命令城市列表”
+2. 若只有 1 个则报 `他に命令できる都市がありません`
+3. 选 next city
+4. 写 `0x020101B8`
+5. 重载当前城市显示
+
+### 16.6 本国 quick-jump
+
+`0x080ACD28`
+
+- 跳到当前 force 的 valid head-officer city / 本国
+- 若 valid head-officer city 不可用，则退到另一 owned city
+- 长期开战时有专门 guard 文案
+
+### 16.7 主菜单地图
+
+- 顶层 wrapper：`0x080190DC`
+- 上层 normal chooser binding：`0x080197F0`
+- alternate / wandering chooser binding：`0x08019A5C`
+- confirm core special-case branch：`0x08019B4C`
+
+`0x080190DC` 语义：
+
+- 进入 map-mode city picker
+- 从 43 城中选一座
+- 取消返回 `0xFF`
+- 确认返回 `0..42` 的 `city_id`
+
+上层 `0x08019B4C` 再 special-case：
+
+- 若是本势力且可切换，直接切当前观察城市
+- 若是外势力城或特殊状态，走 foreign-city/report 路线
+- 同时会对 `0x0202261C` 当前城市 tracker 做 rebind / close 处理
+
+```python
+city_id = choose_city_from_all_cities(...)
+if city_id is not None:
+    handle_main_map_city_pick(city_id)
+```
+
+---
+
+---
+- Part V: 军事与战争
+
+## 军事（战争之外，战争入口到进图初始化已切开）
+
+### 17.1 顶层
+
+- 军事 wrapper：`0x08095519`
+- 7 项 handler 表：`0x081F8374`
+
+映射：
+
+- 移動：`0x0809280D`
+- 輸送：`0x08092D8D`
+- 戦争：`0x08093C09`
+- 徴兵：`0x08094619`
+- 訓練：`0x08094969`
+- 製造：`0x08094E51`
+- 密偵：`0x08095475`
+
+### 17.2 战争之外的 exact 命令链
+
+#### shared timed-task 编码
+
+- `0x0801C87C(officer, task_type, months)`：
+  - 先经 `0x0800727C(officer, task_type)` 取对应 task byte
+  - 再把 `months` 同时写入 low/high nibble
+  - 最终等价于 `task_byte = months | ((months << 4) & 0xF0)`
+- `0x0801C7B0(officer, task_type)`：
+  - low nibble 视作 remaining months
+  - high nibble 视作 initial months
+  - 每月只减 low nibble
+  - remaining 归零时走 `0x0801C754(officer, task_type)` 清空 task byte
+  - return = 新的 remaining months
+- `0x0801C754(officer, task_type)`：清空该 task byte
+
+因此军事里所有“按月执行”的命令，其 runtime 编码边界现在都是：
+
+```text
+task_byte.low_nibble  = remaining_months
+task_byte.high_nibble = initial_months
+```
+
+#### 移動
+
+- 共享 transfer packet：`0x0200EA94`
+- `0x080959E8(target_city)`：
+  - 以 **当前城市 `0x020101B8`** 为 source、`target_city` 为 target
+  - 逐项构造 packet max：
+
+```text
+packet.gold     = min(src_gold,     cap(0x10) - dst_gold)
+packet.food     = min(src_food,     cap(0x11) - dst_food)
+packet.soldiers = min(src_soldiers, cap(0x12) - dst_soldiers)
+packet.crossbow = min(src_crossbow, cap(0x14) - dst_crossbow)
+packet.strong   = min(src_strong,   cap(0x15) - dst_strong)
+packet.horse    = min(src_horse,    cap(0x13) - dst_horse)
+packet.repeat   = min(src_repeat,   cap(0x16) - dst_repeat)
+packet.catapult = min(src_catapult, cap(0x08) - dst_catapult)
+packet.ram      = min(src_ram,      cap(0x09) - dst_ram)
+packet.byte10   = src_city.byte20
+packet.byte11   = src_city.byte1F
+```
+
+  - `byte10 / byte11` 不做 target-cap 截断，直接镜像 source 当前值
+- `0x08095D48(target_city, mode)`：
+  - 逐项对 packet max 做手动输入
+  - `mode=0` 是 `移動` 路径
+  - `mode=1` 是 `輸送` 路径
+- `0x08092564(target_city, officer_list, officer_markers, prisoner_list, prisoner_markers)`：
+  - `移動` 的 final apply helper
+  - 第一轮循环处理普通官员：
+    - 仅当 marker 非 0 且 `0x08007CBC(officer) == 0` 时才处理
+    - `0x08009D94(officer, target_city)`：迁移 officer / captive-chain 城市上下文
+    - `0x08008EB0(officer)`：置 `bit 0x4000`
+    - `0x0800727C(officer, 0xFF)`：清 task byte
+    - `0x08007470(officer, 0)`：清 task/status byte
+  - 第二轮循环处理俘虏列表：
+    - `owner_force = 0x08006F48(officer)`
+    - 若 `rand(10) != 0`、`owner_force != 0xFF` 且 source city 的 `0x080ABC34(current_city)` selected-special-force gate 为真：
+      - 显示 `0x080F3B70` 逃亡消息
+      - `0x080B1540(0x0201059C, 3, 0x15)`
+      - `0x0800ADE8(officer)`：俘虏逃回原 owner 一侧
+    - 否则直接 `0x08009D94(officer, target_city)`
+  - 刷新 source / target 的 representative / viewer cache 后，尾部固定执行：
+    - `0x08095664(current_city)`：从 source 扣除 packet payload
+    - `0x08095734(target_city)`：向 destination 加入 packet payload
+    - `0x08095880()`：清 packet
+
+`0x08095664(source_city)` 与 `0x08095734(target_city)` 的 exact 语义：
+
+- `0x08095664`：
+  - 对金、粮、各类军资逐项做 subtract
+  - 以 source 当前 `city+0x20 / city+0x1F` 覆盖 packet `byte10 / byte11`，作为本次搬运士兵的质量/属性镜像
+  - 对士兵走 `0x080A8850` subtract helper；source 士兵归零时会顺带把 `city+0x20 / city+0x1F` 清零
+- `0x08095734`：
+  - 对金、粮、各类军资逐项做 capped add
+  - 若 packet 士兵量非 0，则用
+    `weighted_avg(packet.byte10, packet.soldiers, dst.byte20, dst.soldiers)`
+    与
+    `weighted_avg(packet.byte11, packet.soldiers, dst.byte1F, dst.soldiers)`
+    重算目标城 `city+0x20 / city+0x1F`
+  - 最后对士兵走 `0x080A87C4` add helper
+
+- 不是单纯换城市
+- 是城市级资源 / 士兵 / 军资整体搬运 packet apply
+- `0x080A9218 / 0x080A910C` 这两颗 byte stat 在军事公式里直接参与征兵、训练、搬运；实现阶段更安全的做法是先按 raw `city+0x20 / city+0x1F` 使用，而不是在军事代码里依赖 page-side标签词
+
+#### 輸送
+
+- 目标城市复用 shared city-list builder
+- actor 预选位：`0x0801EC94(current_city, 0)`
+- 底层也落到 shared transfer packet family
+
+`0x0801B10C(src_city, dst_city, officer)` 已 exact 为 **输送保留率百分比**：
+
+```text
+attr_term  = 0x08006D3C(officer)
+route_term = 0x080AC57C(src_city, dst_city)
+percent    = 2 * attr_term - 10 * route_term
+
+if 0x08008F78(officer) != 0:
+    percent = min(100, (3 * percent) // 2)
+```
+
+- `0x08096240(percent)`：
+  - 把 shared transfer packet 的全部 payload 按 `percent/100` 缩放
+  - 覆盖字段：
+    - `+0x0A/+0x0C/+0x0E`
+    - `+0x12/+0x14/+0x16/+0x18`
+    - `+0x1A/+0x1B`
+- `0x08092C6C(target_city, officer)`：
+  - 是 `輸送` 的 final apply tail
+  - exact 顺序仍是：先 `0x08095664(current_city)` 从 source 扣 packet，再按 `percent` 缩放/清 packet，最后 `0x08095734(target_city)` 写入 destination
+
+```text
+if percent > 89:
+    packet unchanged
+    message = 0x080F3C60  # 無事に届きました
+elif percent > 59:
+    packet = scale_packet(packet, percent)
+    message = 0x080F3C74  # 一部を山賊に...
+elif percent > 19:
+    packet = scale_packet(packet, percent)
+    message = 0x080F3C88  # 輸送したもののほとんどを...
+else:
+    clear_packet()
+    message = 0x080F3CA8  # 輸送中にすべてのものを...
+```
+
+> exact `percent` 公式 + exact packet 缩放 helper + exact 4 档结果阈值
+
+#### 戦争
+
+- `0x08093C09` 所在的 battle/local-war 链按已恢复 surface 分层实现：战前命令链、编成 packet、进图模板与初始化位置、battle scene COM、天气/风向、移动/目标选择、战术命令、结算/退却分别由运行时和审计固定。
+- 当前战争模块分成三层：
+  - 战前命令/UI：选择目标城、编成、副将、兵数/兵科、携带金粮、攻城兵器分配、确认出征
+  - 进图初始化：terrain map、init-entry template、officer runtime-B 坐标/兵科投影
+  - battle/local-war 本体：回合、移动、目标选择、伤害、AI、环境漂移、结算/退却
+
+#### 战前命令链
+
+最稳的工程顺序是：
+
+```text
+choose target city
+-> 0x080971F4(packet_ptr=local+0x1C, src_city=current_city, ...)
+-> 0x080B8E10(packet head copied to local+0x68)
+-> choose carried gold / food
+-> choose siege-engine remainder split
+-> confirm attack / reinforcement
+-> 0x08093388(...)
+```
+
+其中 `0x08093F14` 之后的链路已经足够直接复刻：
+
+- `0x080971F4(packet_ptr=local+0x1C, src_city=current_city, arg3=local+6, arg4=local+8, arg5=local+0xA, arg6=local+0x64)`：
+  - 构造战前 packet
+  - 建 candidate officer list
+  - 带入当前城库存、可出征人数上限、单位数上限、以及“是否援军”语义位
+- `0x080B8E10`：
+  - 消费 packet
+  - 进入编成 editor
+  - 返回 `0xFFFF` 时整条 `戦争` 命令取消
+- `0x08093F68..0x080942BA`：
+  - 读当前城库存
+  - 决定 `衝車 / 発石車` remainder split
+  - 输入随军 gold / food
+  - 选择最终确认文案
+- `0x0801EFE4`：
+  - `local+0x64 != 0` 时提示 `応援部隊を送りますか？`
+  - 否则提示 `攻め込みますか？`
+- 确认后调用：
+
+```text
+0x08093388(
+    current_city,
+    target_city,
+    editor_ret,
+    carried_gold,
+    carried_food,
+    remaining_発石車,
+    remaining_衝車,
+    reinforcement_flag,
+)
+```
+
+`0x08093C09` 在 confirm 前已经把以下值整理好：
+
+- `local+0x0C` = 本次随军携带后的 `発石車` 余量
+- `local+0x0E` = 本次随军携带后的 `衝車` 余量
+- `local+0x10` = carried gold，来自 `0x0801AD90`
+- `local+0x12` = carried food，来自 `0x0801AE14`
+- `local+0x14` = confirm prompt selector，`0x36B5` 或 `0x36C4`
+- `local+0x16` = current city gold
+- `local+0x18` = current city food
+
+#### `0x020220E8` 战前 packet
+
+`0x080B8E10` 不直接在 caller stack 上改 packet，而是先把 caller packet 拷到 global work area `0x020220E8`。
+`0x080B64EC` 是这一步的 copy helper。
+
+```text
++0x00 u8  flags
++0x01 u8  source_city
++0x02 u8  mode/type selector
++0x04     officer_triplets[5][3]   ; u16 x 15
++0x22     unit_type[5]             ; u8  x 5
++0x28     troop_count[5]           ; u16 x 5
++0x32 u16 city_soldiers_stock
++0x34 u16 city_horses_stock
++0x36 u16 city_弩_stock
++0x38 u16 city_強弩_stock
++0x3A u16 city_連弩_stock
++0x3C u8  city_発石車_stock_if_relevant_else_0
++0x3D u8  city_衝車_stock_if_relevant_else_0
++0x3E u8  city_土木
++0x3F u8  city_山賊
++0x40 u8  officer_cap
++0x41 u8  unit_cap
++0x42 u16 candidate_count
++0x44 u32 candidate_list_ptr       ; 固定指向 0x020106A8
+```
+
+`0x080971F4` 的 candidate-list builder 也已经 exact：
+
+- 若 `flags & 0x04 != 0`：
+  - `count = 0x0800A9E4(0x20, city, 0x020106A8)`
+- 若 `flags & (0x08 | 0x10 | 0x02) != 0`：
+  - `count = 0x08096738(city, 0x020106A8)`
+- 否则：
+  - `count = 0x0800A9E4(0x10, city, 0x020106A8)`
+
+写回：
+
+```text
+packet.candidate_count    = count
+packet.candidate_list_ptr = 0x020106A8
+```
+
+`flags / mode selector` 目前已切到 jump-table 级，但尚未全部人话命名：
+
+- mode 0 -> `0x080972DE`
+- mode 1 -> `0x0809735C`
+- mode 2 -> `0x08097322`
+- mode 3 -> `0x0809727C`
+- mode 4 -> `0x0809735C`
+- mode 5 -> `0x08097322`
+
+#### `0x080B8E10` 编成 editor
+
+`0x080B8E10` 是战前编成 editor runner。
+它把 mutable packet 绑到 `0x020220E8`，同时挂接 UI object `0x0201CE48`。
+
+当前已切开的 exact 阶段：
+
+1. `0x080B87DC`
+   - 条件：`packet+0x44` 指向的 candidate list 首项不是 `0xFFFF`
+   - 作用：`部隊を編成` 阶段
+   - 相关可见文本：
+     - `0x080FDF50 = 部隊を編成%s`
+     - `0x080FDEEC = %sを選んで下さい`
+     - `0x080FDF08 = 大将`
+     - `0x080FDF00 = 副将`
+     - `0x080FDF10 = 太守は副将に%s`
+   - 其内的 `0x080B8580` 是 commander/deputy picker
+2. `0x080B8BD4`
+   - 作用：`兵数・兵科` 阶段
+   - 可见文本：`0x080FDFB0 = 兵数・兵科を選んで下さい`
+3. `0x080B8DD8`
+   - 作用：最终编成确认
+   - 可见文本：`0x080FDFF4 = 編成はこれで`
+   - 使用 `0x080B0138` 做 yes/no confirm
+
+返回约定：
+
+- `0xFFFF` = cancel
+- `0xFFFE` = 第二条 sentinel path
+- 其他值 = 已 resolve 的出征主 officer / formation subject
+
+另外，攻城兵器分配的两条提示文案也已对上：
+
+- `0x080FE088 = 誰に攻城兵器を配備しますか？`
+- `0x080FE0C8 = どちらを持たせますか？\n        衝車   発石車`
+- `0x080FE0A8 = 残りの兵器分配を中止しますか`
+
+#### launch 前 side-effect / final apply
+
+`0x08093388` 是最终 launch wrapper。
+它把 caller 已确认的输入打包后，串起“出征前 side-effect -> source city 扣减 -> immediate battle handoff 或 deferred/pending return”。
+
+其本地 frame 的高层语义是：
+
+```text
+byte0  = src_city
+byte1  = dst_city
+half2  = editor_ret
+half4  = carried_gold
+half6  = carried_food
+byte8  = remaining_発石車
+byte9  = remaining_衝車
+halfA  = reinforcement_flag
+byteC  = src_force
+byteD  = dst_force
+```
+
+调用顺序：
+
+```text
+0x08096678(src_force, dst_force)
+-> 0x08097734(src_city)
+-> 0x080969F0(src_city, dst_city, editor_ret, gold, food, rem_catapult, rem_ram, reinforcement_flag, 0)
+-> if reinforcement_flag == 0:
+       0x080930C0(src_force, dst_force, src_city, dst_city)
+   else:
+       0x080932F0(src_force, dst_force, src_city, dst_city)
+```
+
+这里必须额外记一条边界：
+
+> `戦争` 不是“确认后必定当回合立即切进 battle scene”。
+
+当前静态证据已能确认：
+
+- `0x080930C0` 是 attack launch tail
+  - 其公共尾部会调用 `0x080B9EC8`
+  - 然后置 `0x02013500 bit 0x00020000`
+  - 因此它属于 **immediate battle-scene handoff** 路径
+- `0x080932F0` 是 reinforcement / support launch tail
+  - 若 `dst_city.owner_force != src_force` 且 `current_city_work[0x10] == 0`：
+    - 追加文本 `城に立て篭りました`
+    - 调用 `0x080B9EC8`
+    - 置 `0x02013500 bit 0x00020000`
+    - 这时同样属于 **immediate battle-scene handoff**
+  - 若 `current_city_work[0x10] != 0`：
+    - 只追加文本 `軍は\n迎撃してきました`
+    - **不调用** `0x080B9EC8`
+    - 直接返回
+  - 若 `dst_city.owner_force == src_force`：
+    - 也不会走 immediate battle handoff
+
+因此从工程上必须把战争 launch 分成两类：
+
+- immediate battle-scene handoff
+- deferred / pending war-state return
+
+不能把 `0x08093388` 之后统一建模成“本回合立即进图”。
+
+当前 Python 的 immediate handoff 默认只 materialize active battlefield 并返回
+`battle_scene_ready=True`，供玩家手动或从军事菜单恢复指挥。COM 或自动结算调用会显式传
+`auto_resolve_battle=True` 进入 `gba_battle_scene_main_loop()`；战斗结束后由
+`gba_battle_apply_strategic_settlement()` 写回战略层：
+
+- 目标城 owner 改写后同步攻守双方 `Force.cities`、`head_city_id`、`capital_city_id`。
+- 败方无城且没有放浪 pending city 时，清空势力 runtime head/capital/ruler/target descriptor 与 `force+0x08/+0x09` COM 目标槽，并移除其他势力指向它的联盟、战争、通商和共同作战目标引用。
+- 被俘武将仍保留原 `force_id`，用于 city `+0x08` captive overlay 和 捕虏外交扫描；他们不再计入在职武将列表。
+- 已决战斗清空 `state.battle`，并同步清掉 raw `0x02013500 bit 0x00020000`；未决 ready launch 保留该 handoff flag 供战场恢复。
+- CLI 手动 `戦争` 命令以该 GBA handoff 结果为准；ready launch 进入战场指挥，不再调用旧 `BattleEngine`。
+- `game_loop._main_turn_loop()` 在载入月初、每个势力行动后、月末事件后都会调用 `_handle_victory_if_any()`；玩家侧 `_human_turn()`、`_city_management()`、`_manage_city()` 嵌套菜单与手动 `戦争` 返回点也会检查同一入口。一旦 GBA 战后结算留下单一存活势力，CLI 立即显示统一画面并停止，不再执行后续菜单、后续势力或统一后的月末事件。
+- 新游戏的 `TurnManager` 会在玩家势力选择完成后创建，并使用最终 `player_force_ids`；显式传入 `[]` 会保留为空列表供全 COM autorun 使用，只有省略参数时才默认 `[0]`。
+- `TurnManager.process_turn()` 在生成行动顺序前和月末事件后会同步势力 runtime：无城且没有放浪 pending city 的势力清空 head/capital/ruler/target descriptor；有城但没有活动在职武将的势力会把所辖城市转为中立并清空同一组 runtime / 外交引用。月推进后还会复位 `Officer.has_acted` 与 `Force.turn_days_used`，普通行动留下的 runtime-A `0x4000` 通过已解码的 `0x08007A70` clear helper 清除，并同步 `Officer.item_flags`、单武将 runtime-A raw record 和 live `0x02013A88` 表；带 `0x8000` assignment、`0x1000` timed-task、`0x0100` strategy guard 或非零 `status_b04` 的记录保留忙碌状态，保证全 COM 连续运行的每月行动预算不会被上月命令卡住。
+- `execute_strategic_com_turn(... allow_war=True)` 在提供 ROM RNG 时会先按 `0x08019FA8` caller gate 运行 `0x08015E20` 已确认路径：当前势力非特殊且 `0x02013500 bit 0x20` 未置位时，写 `0x0200E26C=0xFF` 和 `0x0200E26E..0x0200E276` profile 系数，扫描 `0x0200E278` 异民族记录并按 `relation/2` 概率降低异民族对当前势力的关系；若 `force+0x09` 指向仍有同盟期限的目标，则执行 `0x0809FAF4` 破弃同盟低层副作用，并在原关系值 `<=59` 时调用 `0x0809F850(source, target, 0, 0)` 沿 source force owned-city 链下调城 `+0x1E` 民忠、`+0x1F` 土木和非 head officer 的 runtime-A `+0x08` 忠诚。之后运行 `0x0800FF0C` force target planner，再经 `0x08019B4C` 内 `0x08019BDE` 的 `0x08071468(0x1E)` caller gate，命中后才进入 `0x0808F630`；直接 BL 扫描显示 `0x0808F630` 唯一 caller 是 `0x08019BF0`，`0x08019B4C` 唯一 caller 是上层 COM turn path 的 `0x0801A426`，因此 runtime 每个 COM force turn 只尝试一次该 selector。ROM 中 `0x08060AAC(force, value)` 写同盟目标槽 `+0x08`，`0x08060AFC(force, value)` 写主动攻击目标槽 `+0x09`；`0x0801012E` 位于 `0x0800FF0C`，attack-target 分支通过 `0x08061D6C`、`0x08061604`、`0x0800DCEC` gate，先经 `0x08062D18` priority target，失败时先经 `0x080D0658` relation-scan gate（ROM 中 `0x0800DE98` 返回 `0`，因此允许扫描），再经 `0x0806252C`/`0x02010BD8` bit0 与 `0x08062BE8` 关系评分扫描正常势力后写 `force+0x09`，并在新攻击目标等于 `force+0x08` 时经 `0x08060AAC` 清掉同盟目标槽。`0x0800FF0C` 后半同盟目标子规划已按 ROM 分支实现：`0x08070F40` 读取 `0x02013500+5`、`0x0201345C` 和 ROM 表 `0x081F7538`，early gate 使用 `0x08071590`/`0x08071468`，未提前清槽时按 `0x08061D6C`、`0x08061604`、`0x08062344`、`0x080627F8`、`0x08060AD8`、`0x08062BE8`、`0x0806252C`、`0x080615D0`、`0x08061A08`、`0x08061DA0` 条件与评分写 `force+0x08`。`0x08015E20` 后续的 `0x0800D130` 自动同盟包装、`0x0800CF40` 自动进物包装已接入前置分流和初始 scratch/candidate staging，`0x080A0C98` result setup 已可执行：mode `0/1/2/6/default` 读取 `0x0200EA94+0x01/+0x08/+0x1D`，按 ROM 关系/政治/随机公式计算结果，并执行 `0x08062D18` priority target 与 `0x080615D0` special-force 尾部调整；surface 继续审计 scratch 字段、mode cases、BL 目标、scratch literal 和分支半字；`0x080A140C` payload selector 也已固定为 ROM 审计 surface，覆盖完整 `0x080A140C..0x080A1854` 函数范围、BL 目标、scratch/result-byte literal、`0x081F8528/0x081F8532` 表 literal、分支半字与返回序列；其内部 `0x080A13C4` helper 已闭合为可执行 scratch 读取并委托 `0x080A0F84`；普通势力目标的自动 wrapper 已接入 `0x0800FC0C -> 0x0200E890` materialization、`0x0809C488(0)` 和关系/同盟尾部；special-force 目标的 `0x0809DCCC -> 0x0809CB98` UI 依赖分支仍记录为 native boundary，不用启发式替代。普通剧本构建已按 `0x08086D6C` 初始化 `0x02013500` raw mirror：从 `game_data/runtime/global_02013500_template.csv` 读取素材化的 ROM `0x08219238` 模板、恢复 flags word 与 `+0x04`、写 `+0x05` 1-based 剧本号，并在已建模 runtime flags 改变时同步 raw word；`0x0201345C` 年月同步到 `GameState.current_year/current_month`。Python 已复刻 `0x02010BD8` bit0/bit1 matrix、`0x0804140C`→`0x0200F72C` city-summary cache rebuild、`0x08061B4C` force summary rebuild、`0x08061A08` composite-summary getter、`0x08062D18` priority selector、`0x080658D4` stale target 清理、`0x0809FC28` 同盟后 attack slot 清理、active war launch、同盟分流、mode=3 COM auto-row 编成和 0x48 packet。`0x0808937C` 受 `0x02013500 bit 0x10` 控制，是 scenario random setup，用于初始化/洗牌 runtime mapping table 并在该 setup path 写随机关系和攻击槽，不是候选表逻辑。
+- `0x0800D130` 自动同盟包装和 `0x0800CF40` 自动进物包装的 ROM 边界已固定审计：`0x0800D130` 由 `0x080160B6` 调用，`0x0800CF40` 由 `0x0800D200/0x0801616E` 调用。当前实现已接入 `0x0800D130` 前置分流：当前势力 head-officer city 先经 `0x08062344`，target->current 关系 `<=59` 时进入自动同盟 packet；关系更差时要求 target summary 不小于 current summary 的一半，并且一到两次 `0x08071468(current->target relation)` 未命中后才委托 `0x0800CF40` 自动进物。两条 wrapper 已按初始段 staging `0x0200EA94`：`+0x28` command marker、`+0x01` target force、`+0x00` target head-officer city。`0x0800DBC8` 记录 `0x08060A40` head city、`0x080A821C` owned-city 链和逐城 `0x0801AA80(city, 0x10, 0x12, dst)` 追加到 `0x020106A8` 的 pre-sort halfword 候选；`0x0800DB3C` 已接入该 wrapper 的 `0x0800BE30(list, mode=3, flag=0)`：`0x0800DBC8` 把 `r0=3` 作为 `0x0800DB3C` sort selector，把 `r3=1` 作为 selector limit；`0x08008B60(mode=3)` 分发到 `0x08006D3C` effective politics，`0x0800BAD0` 按分数降序稳定排序，再执行 `min(1, count)` 截断。后续 selector/result negotiation path 的 `0x080A0C98` result setup 已可执行：mode `0/1/2/6/default` 读取 `0x0200EA94+0x01/+0x08/+0x1D`，按 ROM 关系/政治/随机公式计算结果，并执行 `0x08062D18` priority target 与 `0x080615D0` special-force 尾部调整；surface 继续审计 scratch 字段、mode cases、BL 目标、`0x0200EA94` literal 和分支半字；`0x080A140C` 也已固定为 ROM 审计 surface，覆盖完整 `0x080A140C..0x080A1854` 函数范围、BL 目标、scratch/result-byte literal、`0x081F8528/0x081F8532` 表 literal、分支半字与返回序列；其内部 `0x080A13C4` helper 已闭合为可执行 scratch 读取并委托 `0x080A0F84`；普通势力目标的自动 wrapper 已接入 `0x0800FC0C -> 0x0200E890` materialization、`0x0809C488(0)` 和关系/同盟尾部；special-force 目标的 `0x0809DCCC -> 0x0809CB98` UI 依赖分支仍记录为 native boundary，不以手动同盟/进物命令代替；其中 `0x0809C488(0)` 已固定为 ROM 审计 surface：读取 `0x0200EA94+0x1D/+0x20/+0x26/+0x28`、`0x0200EA94+0x08` 和 `0x0201069C`，返回码仅 `0`、`5`、`0xFF`，precheck 依赖已闭合到 `0x080A095C` mode-3 helper；`0x0809BB38` 已闭合为 mode `0/1/5` precheck，其中 `0x0809B844` 已闭合为五项 effective stat 降序组合 helper，`0x0809B9FC` 已闭合为 mode 5 stat-blend 比较 helper；`0x08060A88`、`0x08061170`、`0x08061250`、`0x08061A08`、`0x0806252C`、`0x08071468` 和 `0x0809BDE4` 已闭合为可执行 raw getter / matrix gate / RNG gate / resource precheck helper；`0x0809BEE8` 已闭合为三字节参数 precheck，mode `0/1/2/6` 分别走关系/同盟随机门、硬通过、`0x080A0F84` 进物阈值比较、force `+0x23` 与 city-selector 门，其中 `0x08060EFC`、`0x08060AD8`、`0x08061DA0`、`0x08061D44`、`0x08060C44`、`0x080A8434`、`0x08060B34/0x08062BE8` 以及 `0x080A0F84` 已闭合为 raw-record getter/gate、关系评分 helper 与 present payload value helper；`0x0809C08C` 已闭合为 mode `0/1/2/4/5/6/7` precheck，包含 `0x08070FB0` 整数平方根、`0x08071194` capped subtract、`0x080CBB6C` signed quotient，以及 mode 7 对 `0x0200EA94+0x1C` 的 marker 写入，mode `3` 委托可执行的 `0x080A095C`；`0x080A10DC` 已闭合为可执行 switch，case 0/1 分别返回金/粮的请求上限，case 2/3/5 使用 ROM 表 `0x081F8514=(15,25,35,20,2500,3500)` 和 `0x081F8520=(20,21,255,19,0,0)` 计算 `min(arg2 // ratioA[index] + 1, report_level(city, ratioB[index]) 或其半值)`，case 4 与大于 5 的值进入 ROM sentinel 并在 Python 中显式拒绝，其中 `0x080A8564/0x080A8644/0x080A8724` 已闭合为 city raw record `+0x12/+0x14/+0x16` halfword getter，`0x0800F1F4/0x0800F278` report-value helper 链已闭合到可执行分支体，内部 `0x0800E828/0x0800EA60` 及共享 `0x0800E4F4/0x0800E340` 按 ROM `0x0200E890` work row、`0x0201345C` 剧本年月、report-cache metrics、profile coefficient 和默认值表执行，调用方仍必须先按 ROM 调用路径 materialize `0x0200E890` scratch，`0x080AAC68` 已固定为 selector/table surface，其中 `0x080A9E70` runtime-halfword branch 已闭合为 city raw record `+0x32/+0x34/+0x36/+0x38` halfword getter，`0x080AA710` flag-param branch 已闭合为 city raw record `+0x56` bit test，`0x081F8758` direct callback branch 已闭合为固定 offset/width 的 city raw record getter 表；成功同盟落账 `0x0809FC68` 已由共享 helper 建模。
+- `StrategicAI` 的 GBA COM 战争/同盟上层路径对应每 turn 一次的 `0x08019BDE -> 0x0808F630` 分流。`0x08019BDE` 先调用 `0x08071468(0x1E)`；未命中时不读取 `+0x08/+0x09`。命中后 `0x0808F630` 读取 force runtime `+0x09` 主动攻击目标势力槽和 `+0x08` COM 同盟提案目标势力槽；两槽同时存在时调用 `0x08071500(2)`，roll `0` 选 `+0x09`，roll `1` 选 `+0x08`。target_mode `0` 对应 active path `0x0808F630 -> 0x0808E2AC -> 0x0808F528 -> 0x0808F1D8`：它要求 force `+0x02` 当前城有效且当前势力没有任意战争标志；`0x0808E2AC` 先经 `0x08015DEC/0x08015C50` 解析目标城，解析失败时 active branch 在进入 `0x0808F528` 前返回。解析成功后 `0x0808F528` 再执行 `0x08062260(current_force, 0x30) > 1`，其 `0x0806202C` 过滤要求候选势力有效、未同盟且没有 `0x08061604` 放浪 pending city。通过后继续要求目标势力仍存活、双方无同盟期限和既有战争标志、`0x0808F100` 至少产出一座源城候选，最后才要求 `0x08062BE8` 关系值大于 49；通过后进入 `0x0808F1D8`。target_mode `1` 对应 alliance proposal path `0x0808F630 -> 0x0808F480 -> 0x0808F064`：共享 `0x08062260(...,0x30)>1`、同盟、存活和战争标志 gate，但要求关系 `0x08062BE8 <= 0x32`，并要求 `0x0801AA80(target_city=0x0201C248, selector=0x10, kind=0x12)` 至少产出一名同盟使者候选武将；`0x0201C248` 在上层已写为当前势力 head city。runtime 将该分支作为 `StrategicAction.ALLIANCE` 执行，语义对应 `0x0809DF74 -> 0x0809DA84 -> 0x0809DCCC`，同盟成功时由 `0x0809FC68` 写入同盟月数和双向关系；target_mode `1` 不进入 `0x08093388` 战争 launch packet。直接 BL 扫描确认 `0x0808F528/0x0808F1D8` active path 与 `0x0808F480/0x0808F064` alliance path 不调用 `0x0808E2F0`；runtime 将 `0x0808E2F0` 保留为单独已建模 helper，不作为这两条 action path 的前置 gate。
+- `0x080A095C` 已闭合为可执行 helper：读取 `0x0200EA94+0x08` selected envoy，经 source/target head city、`0x080AC2FC(1, city)`、`0x080AC458(4, city)`、contact bit0、force summary、relation、selected-envoy politics 和 profile distance 逐层判定；`0x080082AC`、`0x080A0888`、`0x080AC2FC`、`0x080AC458` 已分别闭合为 profile halfword getter、邻接势力强度累计、全城 selector count 和邻城 selector count。
+- COM 目标城由 `0x08015DEC/0x08015C50` 形态的 owned-city 链和邻城扫描选择。每座源城先经 `0x080130DC(source, buffer, mode=3, max=10, threshold)` 候选计数，`threshold = 0x08013080(0x0201069E) = ((hidden_slot1 + hidden_slot2 + 7 - hidden_slot0) * 4) + 10`；计数使用 `0x0800A9E4/0x0800A5CC` 的 `0x20` 或 `0x1020` selector，包含 `0x08008E84` 排除和 linked-root commander 排除。`0x08008E84` 按 ROM `0x080079CC(officer, 0x4000)` 读取 runtime-A status word，live raw record 已物化时以 raw 为准，`item_flags` 只作为无 raw 合成对象的镜像。`mode != 0` 分支会按 `min(count, max(resident_count - 1, 0))` 截断，因此 COM 前线调动/接收空城逻辑会在有敌邻且有兵源或可征兵的城市保留至少两名武将。候选目标再经 `0x08015694` 形态评分；其中百分比缩放调用 `0x080710A0`，即 `0x0807104C(value, percent, 100)` 的 low-u16 包装；source-shape 加成先由 `0x0800DAE8` 按 `0x081E4E2A` 表长 clamp 后读取 `0x081E4E2C`，再由 `0x0800DAAC` 按 Thumb `mul` 的 low32 乘积调用 `0x080CBB6C(product, 0xFFFF)` 有符号除法并返回低 16 位；shape 加成调用 `0x08071544`，即 `value + min(0xFFFF - value, addend)` 的 low-u16 饱和加法；target-shape 权重位于 `0x08015B52`，先将 `candidate_count * row0 * 10` 经 `0x080CBB6C` 除以 category row sum，再经 `0x0806AC84` 封顶 100，读取 `0x080A8EC4` city class 后返回 `(weight + city_class * 25 + 25) >> 1`。最终源城候选由 `0x0808F100` 过滤，包含 `0x080AA790(city)` 的 city+0x56 `0x0300` 阻塞位、`0x080A8724(city)` 兵士字段，以及 `0x080D058C(0x20, city)` 的 owned-officer 链计数。
+- active path 的 `0x0808F1D8` 生成源城、编成和携行资源，交给 `gba_war_launch_apply(..., auto_resolve_battle=True)` 进入本地战斗主循环。多源城选择 `0x080AFA4C -> 0x080C50D8` 已按 COM 自动确认路径接入：`0x080C3C20(0)` 清空 selector cursor，初始 index 保持 `0`，`0x080C50D8` 返回 `list[0]`。主动战争 packet 由 `0x08096CC0(mode=3)` 设置 `flags=0x49`、officer cap `10`、unit cap `5`，candidate list 由 `0x08096738` 从 `0x0800A9E4(0x20, city, list)` 结果中过滤 `0x08009040` linked-root commander 和 `0x08007B9C` runtime `0x0100` 条目。
+- `0x080B8E10` 的 mode 3 编成使用固定 raw-key auto-input 表面，并逐步记录 `0x080C609C -> 0x080C6478` selector、`0x080010CC(0, 0x0F, input_mode)` input wrapper、`0x08002104` repeat gate、`0x0200DCE0/DCE2/DCE4/DCE8/DCDC` 输入缓存字段；方向键和确认键按 GBA raw key 位记录。commander selector `0x080B87DC`、callback `0x080B673C`、officer write helper `0x080B8424`、commander cells `0,3,6,9,12`、confirm cell `0x0F`；troop selector `0x080B8BD4`、callback `0x080B6888`、逐 row 确认兵数 cell、troop numeric input `0x080B7288 -> 0x080B1064` 选择 row 最大值，最后确认 row `col=2` 的 done gate `0x080B7068`。这些 raw-key selector input 和 row input 状态写入 launch packet；`0x080B8E10` 返回后的携行资源初始值为金 `0`、粮 `1`、投石车 `0`、冲车 `0`，该资源块没有 ROM RNG 调用，mode 3 成功确认的 editor return 为 `0xFFFE`。当前 runtime 由 `gba_war_formation_editor_state_machine()` 闭合 mode 3 editor states 与 0x48-byte prebattle packet，`strategic_ai_audit.py` 覆盖候选过滤、selector raw-key/input cache 地址记录、numeric input、done gate 和 `0xFFFE` 返回。
+- 战争之外，ROM-backed COM 主路径执行 `0x08019FA8` 的 city-buffer tail、`0x08012968/0x08012B74` 城市缓冲分派和 `0x0801A084` inline city-command loop。旧 `cmd_gba_move()` 相邻中立城接收、同势力空城迁移和单势力清图逻辑只属于外部/兼容策略 surface，不作为 `allow_war=True` 的 GBA COM 通过证据。
+- `gba_strict_verify.py` 覆盖了无模拟器、无 UI 输入的 `SangokushiGame._main_turn_loop()` 全 COM smoke：COM 通过 `execute_strategic_com_turn(... allow_war=True)` 发起 `戦争`，进入 GBA battle scene main loop，结算到单一存活势力后主循环立即停机且不推进到统一后的月末。
+- player-force selection wiring smoke 会脚本化新游戏剧本选择、等待与输入，选择非 0 号势力后确认 `SangokushiGame.player_force_ids` 与 `TurnManager.player_force_ids` 完全一致；同一 smoke 也确认全 COM 的空玩家列表不会被隐式改成 `[0]`。
+- `run()` new-game victory smoke 会从标题菜单入口开始，脚本化「新游戏 → 剧本选择 → 选择非 0 号玩家势力 → 城市管理 → 军事 → 戦争」，随后由真实 `_main_turn_loop()` 完成 GBA battle scene handoff、战后势力崩溃与统一停机，覆盖可执行程序入口到胜利画面的无模拟器链路。
+- `run()` load-game victory smoke 会先用真实 `save_game()` 写出当前 strict schema 存档，再从标题菜单「继续游戏」分支用真实 `list_saves()` / `load_game()` 读回；读回后继续走城市管理、军事、手动 `戦争`，确认入口读取存档、玩家势力集合、RNG seed、GBA 战后结算与统一停机完整贯通。
+- `scenario_data.py` 现在提供真实 `SCENARIOS/build_scenario()`：剧本年月与 `gba_scenario_header_raw` 来自 `0x21C34C` header，城市/势力来自 GBA scenario runtime 表，城市名、坐标、商人静态标志与 156 条有向邻接来自 static city 表，武将槽位来自每剧本 officer runtime-A 表 `0x20D6B8 + scenario_id * 0x1F40`（400×0x14）。城市驻将链按 `city.head_owned_officer_id` 起步并沿 runtime-A `next_officer_id` 连接；势力君主按 `force.head_officer_id` 的 runtime slot 映射到 runtime-A `profile_index` 后再读取 GBA profile 姓名和五维，避免把 runtime slot 当成 profile id。若 `GBA_SANGOKUSHI_ASSET_DIR` 指向的目录或默认 `gba_extracted_assets/` 中存在 `manifest.json`，则剧本 header、profile bank、static city table、scenario city/force init 表和 scenario officer runtime-A 表直接从提取素材目录读取，不再访问 ROM；素材目录存在但缺少必需文件时视为数据错误并立即失败。`scenario_data_surface_smoke` 覆盖 header 年月、gaiji 名称、真实城市名、slot 60=孔融、slot 87=曹操、force 1=袁術、force 2=袁紹；`run()` real-scenario smoke 会从标题菜单选择真实剧本 0、选玩家势力、结束首轮，确认 43 城、25 势力、可玩武将、邻接图、月度商人种子和 `TurnManager` 玩家集合都能从程序入口贯通。
+- `gba_turn_regression.py` 的 all-scenario monthly/annual 回归现在直接使用 `scenario_data.build_scenario()` 构建六个真实 GBA 剧本，不再用独立合成城/势力/武将替换剧本面；每个剧本按玩家可见开局月份起跑，所有活跃势力都作为 COM 执行，连续推进 12 个月并确认每个剧本都跨一次年度处理，同时锁定最终 GBA snapshot 拼接、月度 trace 和 RNG 摘要。`build_gba_turn_regression_manifest(..., forbid_rom=True)` 或命令行 `--forbid-rom` 会在子进程内强制禁止 ROM loader；配合 `GBA_SANGOKUSHI_ASSET_DIR` 可证明同一全剧本年度回归完全由素材包驱动。`python -S gba_turn_regression.py --full-game --forbid-rom` 是单独的完局 gate：去掉旧 neutral/redeploy 兼容 fallback 和合成年寿字段后，当前 ROM-backed COM 主路径仍不能在 600 个月内稳定统一全部 43 城；whole-ROM BL xref 显示 `0x08092564` 只有 `0x08012946`、`0x08015338`、`0x08092C3A` 三个 caller，其中当前 COM 路径接入的是 `0x08012946` 的同势力城市调动，`0x08015338/0x08092C3A` 属于命令/UI移动链；尚未定位到 GBA COM 无主城接收 caller，该 gate 继续暴露 COM 战争/空城处理差距。
+- `gba_one_year_play_log.py` 是真实剧本一年游玩日志入口：`python -S gba_one_year_play_log.py --forbid-rom --out play_logs/gba_one_year_play_log.json` 使用资产包构建剧本 5、玩家势力 0，禁止 ROM loader 后从 235 年 2 月推进到 236 年 2 月。脚本在玩家方按真实驻城武将执行城政策四项、交易、市场买卖、开发、治水、筑城、施米、征兵、训练、制造、投石车建造、战争发起和 battle scene 预览，同时让非玩家势力按月走真实 `TurnManager` COM 处理；JSON 日志保存每月起止状态、26 个玩家动作、COM 月度摘要、coverage 位、最终 snapshot hash 与 log hash。`battle_scene_logs` 会保存每场 modeled battle scene 的逐动作复盘，包括回合、攻守方、武将名、移动/待机/攻击、坐标、目标、双方损失、剩余兵力、胜负原因和战后结算摘要。
+- `gba_extract_assets.py` 是独立素材提取入口：默认从当前 ROM 提取到 `gba_extracted_assets/`，也可用 `--rom` / `--out` 指定来源与输出目录；写入前会重建素材目录，避免保留旧提取文件，非默认的非空输出目录若没有 `manifest.json` 会拒绝覆盖。输出包含 `manifest.json`、原始数据表、可读 JSON 索引、每剧本 city/force/officer runtime-A 原始表、带城名/武将名/势力初始归属的剧本 JSON、搜索区域城市表、ROM 文本窗口、font-glyph code 窗口、ROM 指针引用的 1415 条 CP932/ASCII 字符串、92 组连续字符串指针表、17 组二次引用 ROM 指针表、26 个二次 ROM 指针表目标块、7 组二级数据指针表与 153 个目标块、音频 song table/header/track bytecode/tone bank、battle command label 图集与 PGM 切片、40 个 battle resource 解压 payload 与原始 KOEI-LZ 压缩流，其中 39 个 4bpp payload 会导出可视 tile sheet，`resource_25` 是 120 字节 BG screen-entry tilemap、全部 compact/direct 战斗地图所需的 272 个 terrain/visual 解压资源、147 个战斗地图索引、147 组 terrain raw/low/high 层及摘要、147 个 visual payload，其中 131 个完整 10×11 4bpp 背景会导出背景图，16 个 220-byte visual payload 会按 `20×11` 战场格子导出 visual-layer 可视图，不强行解释为背景图；城市信息页 `0x08272380` 表的 13 个 4bpp 资源、`0x082723B4` 起的 4 组城市信息页 BGR555 palette、脸谱选择链 `0x0806F8EC -> 0x0806F9A4 -> 0x0806FA08` 使用的 `0x08219DDC` face code 表、`0x08280CC8` 指针表和 592 个 `0x3E0` 字节头像块、native display loader 使用的 `0x08281608` 嵌入 palette 4bpp 表、`0x08263714 / 0x0826524C` 两组代码直接加载的 native tile pointer table、`0x0823BB00 / 0x08281B6C / 0x08281F98 / 0x082829BC / 0x08285430 / 0x0828633C / 0x08286618` 七组 native screen pointer table、15 组静态 `0x080014C4` BG tilemap-copy 源数据、对应 BGR555 palette window 与 30×20 screen-map、battle setup / visual decode 链引用的 5 组 BGR555 palette 也会作为独立素材导出。`--common-formats` 会在不改变运行时原始素材的前提下额外写出 BMP/PNG 图像：city-info `0x2000` 字节大页拆成两张 `256×32` 游戏显示页，每页按内部 `16×1` 个 `2×4 tiles` 大块顺序导出，文件名带 `page_00/01`，小条带按 16 列导出；face portrait 使用每个头像块内置的 16 色 BGR555 palette 按 `5×6 tiles` 导出为 `40×48`；native embedded 4bpp 资源按 `5×5 tiles` 导出为 `40×40`；native tile pointer table 按 ROM tile 顺序导出 PGM 和同名 PNG/BMP，并按代码确认的 BGR555 palette window 生成 palette PNG/BMP，索引也记录 PNG/BMP 路径；`0x0826524C` 表中 `0x080014C4` 复制的局部 BG tilemap 另按游戏实参导出 `30×6 tiles / 240×48` 与 `20×6 tiles / 160×48` 的 display map，使用 palette bank 7 的原生 BGR555 颜色；所有静态 ROM 来源的 `0x080014C4` copy 另输出 raw `.bgmap.bin`、按 8×8 展开的 tile-index/palette-bank 可视图，已能配回 tile/palette 的 `0x0822B940`、`0x0823B650`、`0x08247188`、`0x08248608` 会额外渲染为游戏像素尺寸 PNG/BMP；native pointer table 背景按游戏 screen-map 还原为 `240×160`，其中 4bpp 资源使用 screen-entry palette bank，8bpp 资源使用代码复制到 palette index `0x60/0xA0` 或表内 256 色 palette 的原生 BGR555 window；battle command label 和完整 battle background 也使用 ROM 原生 BGR555 palette 写入 PNG PLTE/BMP palette；battle resource `resource_25` 按 `10×6 tiles / 80×48` 导出 tile-index/palette-bank 可视图，并用 resource `0x21` 的 command-label atlas、tile base `0xD0` 和 `0x08280748` OBJ palette bank 10 渲染出原尺寸彩色 PNG/BMP 与 4 倍可读图；terrain raw/low/high 层和 220-byte visual-layer payload 都按每格 8×8 放大成 `160×88` PNG/BMP/PGM，仍作为数据层可视化图。文字会额外导出原始 CP932 `.bin`、UTF-8 `.txt`、JSON 与 TSV 索引，固定覆盖 `金`、`弩`、`%2d`、`%d`、`○`、`×`、`晴`、`０`、`---`、`未`、`兵糧`、`強弩`、`君主`、`虚報`、`物資輸送`、`させますか？`、义勇兵事件等已知指针字符串；已知 `text/windows` 里的 19 个 CP932 文本窗口会写同名 `.txt`，`advice_message_id_table` 会写同名 `.tsv`，8 个 code-head window 会写 Thumb halfword TSV，2 个 raw pointer/data window 会写逐字节 TSV，`font/windows` 下 4 个 font-glyph code window 也会写 halfword TSV。音频额外写出 63 首 Standard MIDI (`audio/midi/song_XX.mid`) 与逐曲解析摘要，MIDI 转换会展开 M4A/Sappy 的 wait、tempo、voice、volume、pan、bend、note、tie/eot、pattern、repeat 和有限循环；同时保留 `audio/m4a_native/*.m4a` GBA M4A/Sappy 原生 song header / track event stream 副本，这些 `.m4a` 不是 MPEG-4/AAC 播放器文件；tone bank 内 72 个 DirectSound wave pointer 会继续导出为 `audio/samples/*.gba_wave.bin`、signed PCM、逐样本 JSON，并在 `--common-formats` 下写成普通 8-bit mono WAV。`gba_assets.py` 负责运行时定位、读取和 manifest 校验。profile、scenario city/force、scenario officer runtime-A、static city、scenario header、搜索区域、城市商人静态 flag、text/message window、font-glyph window、audio song/track/tone bank、face portrait 与 battle resource helper 都会在素材包存在时直接从素材目录读取。`gba_battle_resource_regression.py` 也可在 `include_rom=False` 时使用素材包跑完 147 个 compact/direct 战场地图资源与 4 个聚合 hash。`asset_extraction_smoke` 会先完整提取素材，再强制禁止这些 helper 读 ROM，确认真实剧本、战斗模板、指令标签、地形层、背景 visual、display 图像、文本窗口、1415 条引用文字、92 组字符串指针表、17 组二次引用 ROM 指针表、26 个二次 ROM 指针表目标块、7 组二级数据指针表与 153 个目标块、font-glyph 窗口、音频 song table/header/track/tone bank、63 首 Standard MIDI 的 MThd/MTrk、format、division 和 track 摘要、72 个 DirectSound WAV sample、city-info native-layout 图像、face portrait 图像、native display 40×40 / 240×160 图像、native tile table 图像、battle resource tilemap 图像、`0x0826524C` 局部 display map 与 `0x080014C4` tilemap-copy 图像、全战场地图资源聚合和静态数据 helper 都可以完全从提取目录构建；同一 smoke 还会从 `SangokushiGame.run()` 标题菜单进入真实剧本 0、选择玩家势力、执行一个月回合，并从真实剧本中选择相邻敌城走手动 `戦争`，验证 GBA prebattle packet、battle scene、战后城市转属和武将移动都能在素材包存在且 ROM loader 被禁止时完成。另一路会在素材包环境下以 `forbid_rom=True` 跑完整 all-scenario turn regression：六个真实 GBA 剧本各连续 12 个月、全活跃势力 COM、每剧本跨一次年度处理，且子进程中任何 ROM loader 调用都会失败；完整完局验证由 `gba_turn_regression.py --full-game --forbid-rom` 在同一素材包模式下覆盖六个真实剧本。快速素材格式审计由 `python -S gba_asset_common_format_audit.py` 执行，它只检查当前素材目录，不跑整局回归，会验证 manifest 自哈希、每个条目的文件存在性/大小/SHA256、无重复路径、无未索引素材文件、PNG/BMP/PGM/MIDI/WAV/text 结构、manifest 尺寸一致性、代表性总览 PNG 的像素多样性、全量单色 PNG/BMP 白名单、MIDI event stream 与 note/duration 摘要、WAV 波形变化，以及所有 PGM 是否有 PNG/BMP 变体。
+- 去重后的 272 个 battle terrain resource 本体会写入 `graphics/battle_terrain_resources.json` 并各自生成通用图像：184 个 220-byte grid 资源按 `20×11` 战场格子放大为 `160×88` PNG/BMP/PGM，88 个 `0xDC0` 字节 4bpp visual/background 资源按 `10×11 tiles` 与战斗 BG palette 渲染为 `80×88` PNG/BMP/PGM。快速审计固定检查 `resource_000_grid.png` 与 `resource_0B0_background.png` 的尺寸、资源总数和两类布局计数。
+- 素材包根目录和主要目录都会导出 README：`README.txt`、`graphics/README.txt`、`font/README.txt`、`text/README.txt`、`data/README.txt`、`audio/README.txt`。这些说明文件直接区分通用可读文件（PNG/BMP、MIDI/WAV、TXT/TSV/JSON）和 runtime parity raw 数据（`.bin/.4bpp/.bgr555/.bgmap/.gba_wave/.pcm8s/.portrait`），并列出常用 contact sheet、索引 JSON/TSV 和可播放音频入口；快速审计固定检查这些 README 已登记进 manifest 且包含关键入口短语。
+- 音频素材除 raw song table/header/track/tone bank、GBA M4A/Sappy native 副本、63 首 Standard MIDI 和 72 个 WAV sample 外，还会在音频根目录导出 `audio/README.txt`，明确列出可播放的 `audio/midi/song_XX.mid` 与 `audio/samples/sample_XX_XXXXXXXX.wav`，并把 `audio/songs/*.bin`、`audio/m4a_native/*.m4a`、tone bank、GBA wave/PCM 标为 native/raw engine data；同时导出四个可读 TSV：`audio/song_table.tsv`、`audio/samples.tsv`、`audio/tone_banks.tsv`、`audio/tone_bank_voices.tsv`。`audio/m4a_native/*.m4a` 是原生 GBA M4A/Sappy 序列副本，不是 MPEG-4/AAC 播放器文件，也不计入通用可播放音频数量；这些表直接列出 MIDI/WAV/native 路径、track 数、note 数、采样率、loop、tone voice 和 sample 绑定；快速审计固定检查 README 提示和 TSV 表头/行数，并逐项确认 63 首歌的 raw header/track、native M4A 副本、MIDI 与 MIDI summary 互相一致，72 个 sample 的 GBA wave、PCM、WAV 与 sample JSON 互相一致，tone-bank voice 行引用的 sample/WAV 与 samples TSV 中的反向引用一致；asset smoke 固定检查 TSV 表头和行数。
+- 脸谱头像除 592 张单独 `40×48` PNG/BMP/PGM 外，还会为最终显示非单色的 591 张头像按自身 BGR555 palette 额外导出 `160×192` 的 `_x4` PNG/BMP/PGM，单独打开也能看清；最终显示为单色的 face 591 不写无意义放大图。`graphics/face_portraits/contact_sheet.png` (`1280×912`) 和 `contact_sheet_x2.png` (`2560×1824`) 仍然保留；总览图不是套用单一 palette，而是把每张头像先按自身 BGR555 palette 渲染为 RGB 后按 face index 32 列 row-major 拼接，最后一行空格为黑底。快速审计固定检查 kind 计数、代表性 `_x4` 和尺寸，逐格比对总览图的 592 个头像格与对应单图，并确认 `contact_sheet_x2.png` 是严格 2 倍像素放大；asset smoke 检查索引、代表性 `_x4` 与 x2 PNG 尺寸。
+- 城市信息页图形除 13 个资源各自的 palette PNG/BMP 外，还会导出 `graphics/city_info/contact_sheet.png` (`4864×128`) 和 `contact_sheet_x2.png` (`9728×256`)。`0x2000` 字节大页拆成两张游戏显示页，每页按内部 `16×1` 个 `2×4 tiles` 大块顺序导出为 `256×32`，文件名带 `page_00/01`，不再把两页合成 `256×64`；这些大页和 resource 06..12 的 `128×8/128×16` 短条带都会为每套 palette 额外写出 `_x4` PNG/BMP，放大为 `1024×128`、`512×32/512×64`，单独打开也能看清。总览按 19 个游戏显示页列、4 行 palette 排列，每格 `256×32`，短条带保持原尺寸不拉伸；快速审计固定检查 kind、尺寸、76 个 `_x4` 路径，逐像素检查 6 个大页的 12 张 PGM 与实际 palette PNG 都是 `16×1` 游戏页顺序，并显式确认这些页不等于 raw tile 流简单按 `32×4` tile 直排的旧图，再逐格比对总览图的 palette/display-page 排列和 `contact_sheet_x2.png` 的 2 倍像素放大，asset smoke 检查索引、短条 `_x4` 与 x2 PNG 尺寸。
+- 大批图形资源除逐项 PNG/BMP/PGM 外，还会导出可直接浏览的总览图：39 个 battle resource tile sheet 固定单元格总览为 `graphics/battle_resources/tile_sheets_contact.png` (`1024×1360`)，其中 35 个任一轴小于等于 96 像素且非单色的 tile sheet 额外导出 `_x4` PNG/BMP/PGM；131 张完整战场背景除单图外额外写出 `_x4`，总览为 `graphics/battle_backgrounds/contact_sheet_full_backgrounds.png` (`960×968`)；16 张 visual-layer 除单图外额外写出 `_x4`，总览为 `contact_sheet_visual_layers.png` (`640×352`)；compact/direct 的 raw/low/high 地形层每张都额外写出 `_x4`，总览分别为 `1280×616` 与 `1280×1056`；184 个 terrain byte-grid 每项额外写出 `_x4`，总览为 `graphics/battle_terrain_resources/contact_sheet_grids.png` (`1280×2024`)；88 个 terrain 4bpp background 每项额外写出 `_x4`，总览为 `contact_sheet_backgrounds.png` (`880×704`)；25 个 native embedded palette 图块按各自 palette 导出 `40×40` 单图，除最终显示为单色的 resource 24 外，其余 24 项额外导出 `160×160` `_x4` PNG/BMP/PGM，整表总览为 `graphics/native_display/embedded_4bpp_08281608/contact_sheet.png` (`200×200`)，并按 resource id 5 列 row-major 逐格比对到对应单图；`0x08246C08` 的 152 个 referenced 4bpp 资源按 `128×128` 固定单元格生成 `2048×1280` 总览，并额外输出 2 倍浏览总览 `4096×2560`；`0x0827DD28` 的 10 个 referenced battle 4bpp 资源按两个 palette window 生成 `1280×256` truecolor 总览，排列为 palette-window 行、resource-id 列，其中 9 个小图和对应 18 张 palette 图额外导出 `_x4` PNG/BMP。快速审计固定检查这些总览的 kind、索引、资源计数和尺寸，battle resource tile sheet 总览会按 resource id 8 列 row-major 逐格比对到对应单图并确认最后空白格为黑底，战场完整背景、visual-layer、compact/direct raw/low/high 地形层、terrain byte-grid 和 terrain 4bpp background 总览都会按各自索引顺序逐格比对到对应单图并确认最后空白格为黑底，`0x08246C08` 总览还会按 resource id 16 列 row-major 逐格比对到对应单图并确认最后 8 个空白格为黑底、2 倍总览为严格像素放大，`0x0827DD28` 总览会逐格比对每个 palette window/resource 单图；审计同时扫描所有小 PNG：除显式允许的单色/空白图外，任一轴小于等于 96 像素的单图都必须有同名 `_x4`。asset smoke 固定检查代表性 PNG 与 `_x4` 尺寸。
+- 主文本字库作为 `font/main_text_glyphs/` 独立导出：`glyph_table_081E5EAC.4bpp.bin` 保存 `0x081E5EAC` 起的 1997 个 `0x20` 字节 8×8/4bpp glyph，`code_table_081F584C.u16le.bin` 保存与之同序的 1997 项 Shift-JIS/gaiji code；`resources.json` 和 `resources.tsv` 记录 glyph id、code、可解码文本、source address、单字文件路径与 `_x4` 可读单字路径。`--common-formats` 下每个 glyph 都有 PGM/BMP/PNG，除空白 glyph 0 外另有 1996 个 32×32 `_x4` PGM/BMP/PNG；同时保留原尺寸 `contact_sheet.png` (`256×504`) 和 4 倍可读总览 `contact_sheet_x4.png` (`1024×2016`)。`gba_assets.py` 提供 `read_main_text_glyph_table()`、`read_main_text_glyph_code_table()` 和 `read_main_text_glyph_index()`，素材 smoke 和快速审计固定检查表大小、首尾 code、代表性 PNG、代表性 `_x4` 与总览尺寸；快速审计还会把原尺寸总览按 glyph id 32 列 row-major 逐格比对到 1997 张单字 PNG，确认最后空白格为黑底，并确认 `contact_sheet_x4.png` 是严格 4 倍像素放大。
+- 数据表的可读格式不再只依赖大型 JSON：profile、static city、scenario headers、battle terrain cost、deployment template、non-naval mirror、battle resource offset、`0x080474BC` battle template payload summary/bytes、battle terrain resource offset、search area city table，以及六个剧本各自的 city/force/officer 初始表都会导出 TSV。TSV 保留城名、武将名、势力首城、城池归属、资源数值、部队/武将链等已解码字段；battle template payload 逐字节 TSV 固定覆盖 resource `0x04/0x05/0x1C/0x1D/0x1E/0x1F` 共 13440 字节；快速审计固定检查 29 个 data TSV 的行数和代表性表头/内容。
+- `0x08246C08` 引用 4bpp 指针表会导出到 `graphics/referenced_4bpp_pointer_table_08246c08/`：保留 pointer table 和 152 个 `.4bpp.bin` 资源，并在 `--common-formats` 下为每个资源写出 PGM/BMP/PNG。线性 tile sheet 按已确认的 `16` tile VRAM 行宽展开，小条带不会为了浏览被改排；151 个任一轴小于等于 96 像素且非单色的资源还会额外写出 `_x4` PNG/BMP/PGM，例如 `resource_036_src_083BAF5C.png` 保持 `128×8`，`resource_036_src_083BAF5C_x4.png` 为 `512×32`；`resource_000_src_0823F348` 与 native direct-load `0x0823F348` 共用源地址，因此会用紧邻的 direct-loaded BGR555 palette `0x0823F328` 输出 `*_adjacent_palette_0823f328.png`、BMP 与 `_x4`；`resource_151_src_083C1D5C` 与 `0x0827DD28` 战场 4bpp resource 00 共用源地址，因此还会用 `0x0827DD54` 的两组 16 色 palette window 输出 `*_battle_palette_window_00/01.png` 和 BMP。整表还会写出 `contact_sheet.png` (`2048×1280`) 和 `contact_sheet_x2.png` (`4096×2560`) 方便人工浏览；审计固定检查 `0x0823F348` 与 `0x083BAF5C` 等条带为 `128×8`、代表性 `_x4` 尺寸、索引中的 `readable_x4_paths` 和 exact palette 变体元数据，并逐格比对 contact sheet 的 152 个资源格、8 个空白格和 x2 严格放大。8bpp native tile sheet 的拼接也按当前确认的行 stride 写出，审计固定检查 `native_bg_table_082829bc/resource_00.png` 为 `128×256`。
+- `graphics/native_direct_loads/` 会从 ROM 代码静态解析 `0x08001368 palette_copy`、`0x080013C8 tile_load` 和 `0x08000ECC memcpy` 的固定实参，导出所有能解析出 ROM 源地址和尺寸的直接加载素材。palette load 写出 BGR555 与 JSON；tile load 写出 `.4bpp.bin`、PGM、BMP 和 PNG；memcpy load 保留原始 `.bin`，payload 是 4bpp tile 倍数时额外写出可视图；任一轴小于等于 96 像素且不是单色的 tile/memcpy 可视图还会额外写出 4 倍 `_x4` PNG/BMP/PGM，保留原游戏内部行宽和 tile 顺序，只放大像素便于直接查看。已确认是数据表的 payload 会额外写出通用可读格式：`0x081E1718` 写成 `SAN_AGB` UTF-8 txt，`0x081E2E40` 写成 `7×6` TSV 和 `96×112` 矩阵 PNG/BMP/PGM，`0x0823BC20` 与 `0x08247B78` 写成 u16le TSV。`asset_extraction_smoke` 固定检查 `graphics/native_direct_loads/resources.json`、`src_0827F948_count_004.pgm`、`src_0823F348_count_016_x4.png`、`src_0827F7E8_count_032_x4.png`、`src_081E2E40_count_042.png` 和 `src_0827DCE8_count_032.bgr555.bin`，确认这层不会被遗漏。
+- native/direct 线性 tile sheet 的通用格式图像按已确认的游戏内部行宽输出；已经确认是 30×20 screen tiles、20×20 块或 5×5 图标的资源仍保留自身显示尺寸。`native_tile_table_08263714` 的 resource 08/09 以及代码直接加载的 `0x08261714`、`0x08262714`、`0x0825D714`、`0x0825F714` 是 `16×1` 个 `2×4` tile 大块，导出为 `32×4` 个 8×8 tile，也就是 `256×32`。这类资源不是把 raw tile 流简单设成 32 列铺平，而是先按每 8 个 tile 还原一个 `2×4` metatile，再把 16 个 metatile 横向排成游戏内部 `16×1` strip；索引会记录 `metatile_columns=16`、`metatile_rows=1`、`tile_stream_order=2x4 metatile-major row-major`，快速审计会从 raw 4bpp 重新还原并逐像素比对 PGM，同时显式确认它不等于 raw tile 流简单按 32 列铺平的图，防止再次退回成 `8×2` 或其他浏览矩阵。它们也不再排成 `16×8` tiles 的 `128×64`；同表 24 个 140/280 字节小块是 BG screen-entry 局部 map，会按资源 ID 显式布局导出为 `10×7 tiles / 80×56` 或 `20×7 tiles / 160×56` 的 tile-index 与 palette-bank PNG/BMP/PGM。native pointer table 的单独 tile sheet 也会写出同名 PNG/BMP，避免只有 PGM 或只有 screen-map 合成图；任一轴小于等于 96 像素且非单色的 native pointer tile sheet 还会写出 `_x4` PNG/BMP/PGM，带原生 palette 的小 tile sheet 写出 `_x4` PNG/BMP，当前快速审计固定要求 52 张 tile-sheet `_x4` PNG 和 73 张 palette tile-sheet `_x4` PNG。七组 native BG pointer table 中 71 个 `1200` 字节 BG screen map 会按 `30×20 tiles / 240×160` 单独写出 tile-index 与 palette-bank PNG/BMP/PGM，避免 raw map 只能依赖合成背景图间接查看。`native_bg_table_0828633c` 的 55 项指针覆盖 `0x0844C4F2..0x084A2442`，其中 27 组 4bpp tile + `30×20` map 以两套 BGR555 palette 渲染为 54 张 `240×160` screen 图。`native_bg_table_08285430` 中不符合整屏 1200 字节的 BG map 已按资源证据显式配对：`resource_06+07`、`resource_08+09` 是 `30×35 tiles / 240×280` 的 8bpp screen，`resource_34..55` 范围内的小 map 按 `15×6 tiles / 120×48` 输出且另有 `480×192` `_x4`，`resource_64..73` 范围内的小 map 按 `9×5 tiles / 72×40` 输出且另有 `288×160` `_x4`；其中实际是 4bpp tile payload 的资源按 4bpp 解码并使用 screen-entry palette bank 渲染，不再按表级 8bpp 默认误排。`native_bg_table_0823bb00` 的 `resource_06+07` 不再走 table-wide `0x0823BB60/0x0823BB80` palette，而是按代码在 `0x08077A64/0x08077A72/0x08077A8C` 加载的 `0x0823BB20` palette、`0x0823AD70` tile 和 `0x0823B650` map 显式渲染为 `240×160` screen 图。`0x0826524C` 中已经确认由 `0x080014C4` 作为局部 tilemap 使用的 `resource_02 + resource_03` 和 `resource_00 + resource_01` 另输出到 `display_maps/`，尺寸分别为 `240×48` 与 `160×48`，并额外写出 `960×192` 与 `640×192` `_x4`；其中 raw map 资源 `resource_03` / `resource_01` 也会单独按 `30×6` / `20×6` tiles 输出 tile-index 与 palette-bank PNG/BMP/PGM，不再把这些画面只当线性 tile sheet 看。`graphics/native_tilemap_copies/` 还会保存 15 组静态 `0x080014C4` BG tilemap copy：每组都有 raw `.bgmap.bin`、JSON、tile-index/palette-bank PNG/BMP；4 组静态 render spec 的 tile source 另保存 `.4bpp.bin`、原尺寸 tile sheet 与 4 倍可读 PNG/BMP/PGM，其中 `0x0822B940`、`0x0823B650`、`0x08247188`、`0x08248608` 已能按对应 tile source 和 BGR555 palette 渲染成 `240×160`、`240×160`、`240×160`、`152×144`。`asset_extraction_smoke` 会检查 `src_0823F348_count_016.pgm` 为 `128×8`、`src_0827EC38_count_064.pgm` 为 `128×32`，并固定检查 native pointer table `resource_08.png` 为 `256×32`、`resource_08_x4.png` 为 `1024×128`、`native_tile_table_08263714/tilemaps/resource_11_tile_indices.png` 为 `80×56`、`resource_02_map_03_palette_08265260.png` 为 `240×48`、`resource_02_map_03_palette_08265260_x4.png` 为 `960×192`、`native_tile_table_0826524c/tilemaps/resource_03_tile_indices.png` 为 `240×48`、`native_bg_table_0823bb00/tilemaps/resource_01_tile_indices.png` 为 `240×160`、`native_bg_table_0823bb00/screens_explicit/pair_06_map_07_4bpp_30x20_palette_0823bb20.png` 为 `240×160`、`native_bg_table_08285430/screens_explicit/pair_06_map_07_8bpp_30x35_palette_0828555c.png` 为 `240×280`、`native_bg_table_08285430/screens_explicit/pair_34_map_35_4bpp_15x6_palette_0828555c.png` 为 `120×48`、`native_bg_table_08285430/screens_explicit/pair_34_map_35_4bpp_15x6_palette_0828555c_x4.png` 为 `480×192`、`native_bg_table_08285430/screens_explicit/pair_66_map_67_4bpp_9x5_palette_0828555c.png` 为 `72×40`、`native_bg_table_08285430/screens_explicit/pair_66_map_67_4bpp_9x5_palette_0828555c_x4.png` 为 `288×160`、`src_0822B940_chr_0822A680.png` 和 `src_0823B650_chr_0823AD70.png` 为 `240×160`，避免把一行 tile 错排成方块或多行拼接图。
+- `0x0827DD28` 是 11 项图形指针表，后续紧跟 `0x0827DD54` 的 32 色 BGR555 palette。提取器会把前 10 个独立 4bpp payload 写到 `graphics/referenced_battle_4bpp_table_0827dd28/`，保留 `.4bpp.bin`、PGM/BMP/PNG，并按 palette window 0/1 输出彩色 PNG/BMP；其中 9 个任一轴小于等于 96 像素且非单色的小图额外写出 `_x4` PNG/BMP/PGM，对应两套 palette 的 18 张小图额外写出 `_x4` PNG/BMP。总览图 `contact_sheet.png` 是两行十列：行是 palette window 0/1，列是 resource id，不把不同 palette 的同一资源错排成浏览矩阵。最后一个目标 `0x083CBADC` 已由 `native_bg_table_08285430` 覆盖，索引只记录复用关系，不按错误 bit-depth 重复导出。快速审计固定检查该表 11 个资源、10 个渲染资源、`0x083C1D5C` 的 `128×128` palette PNG、`0x083C775C` 的 `512×96` `_x4`、总览逐格匹配和 `0x083CBADC` 的 native 覆盖标记。
+- `0x081F7B10` 是 5 项 BGR555 palette pointer table，目标为 `0x0828166C..0x08281A6C`，每项 `0x100` 字节 / 128 色。由于这些 palette 不以透明紫开头，不能依赖通用 transparent-color palette 扫描；提取器显式写入 `graphics/referenced_bgr555_pointer_tables/referenced_palette_table_081f7b10/`，每项都有 `.bgr555.bin`、JSON 和 `256×128` swatch PNG/BMP/PGM。
+- `0x081E24A4` 与 `0x081F77D8` 是代码通过 `0x08001368 palette_copy` 使用的变长 BGR555 palette pointer table，不是 4bpp 图块或 BG tilemap。提取器会把它们写入 `graphics/referenced_bgr555_variable_pointer_tables/`：`0x081E24A4` 覆盖 27 项，其中 21 项为 16 色、6 项为 240 色；`0x081F77D8` 覆盖 50 项，其中 20 项为 16 色、28 项为 240 色、2 项为 256 色。每项保留 `.bgr555.bin`、JSON 和 swatch PNG/BMP/PGM；240 色块的 swatch 是 `256×240`，256 色块是 `256×256`。快速审计和 `asset_extraction_smoke` 固定检查两张表的 pointer count、unique target count、color-count histogram 与代表性 swatch 尺寸。
+- `--common-formats` 还会为所有已知 BGR555 palette（包括 `0x0827FDC8`、`0x0827FEE8`、`0x0827FF68`、`0x0827FF88`、`0x0827FFC8` 这些低地址 code/table referenced blocks，以及 `0x08280B48` 的 192 色 code/table referenced palette block；`0x0827A034` 容器另保存前 2 个 tilemap 指针，并把 `0x0827A03C` 起 1088 色拆成 17 组 64 色 swatch）写出 `.swatch.png/.swatch.bmp/.swatch.pgm`，色块直接使用同一个 GBA BGR555 palette 写入 PNG PLTE/BMP palette，不经过猜色或替代 palette。`asset_extraction_smoke` 以 `export_common_formats=True` 提取临时素材包，并固定检查 direct palette `src_0827DCE8_count_032.swatch.png` 为 `256×32`。
+- 所有 PNG/BMP/PGM 条目的 manifest metadata 都会标出颜色来源：能追到原生调色板的图写 `palette_color_format = GBA BGR555`、palette address 和 palette role；没有固定 BGR555 palette 的图只作为索引/数据层预览，写 `palette_color_format = indexed grayscale visualization`，避免把灰度预览误认成已恢复 palette。快速审计固定检查所有 PNG/BMP/PGM 都带这类颜色来源 metadata，并读取 PNG PLTE/BMP palette 与 manifest 中的 `palette_rgb888_sha256` 比对；所有同名 BMP/PNG 还会逐像素比对底层 RGB，PNG 的透明 alpha 不参与这项比较，因为 BMP 没有 alpha 通道。
+- `gba_asset_common_format_audit.py` 现在还包含 manifest 级 raw 覆盖合同：当前 87 类 `.bin/.4bpp.bin/.bgr555.bin/.pcm8s.bin/.gba_wave.bin/.portrait.bin/.u16le.bin/.bgmap.bin` 原始备份都必须登记到 `RAW_KIND_COVERAGE`，并为每一类指定足够的 PNG/BMP/PGM、MIDI/WAV、TXT/TSV 或 JSON 索引证据；direct tile/memcpy 和 native pointer table 里已能配回代码 palette 的资源，其 exact palette PNG 与可读 `_x4` 变体也属于合同必需项。审计会在 manifest 自哈希不一致、manifest 条目缺文件/大小/SHA256 不符、素材文件未登记、新增 raw kind 未登记、已有 raw kind 的通用格式数量不足、索引路径断链、或覆盖合同已经过期时失败；这层检查用来证明原始备份不是孤立文件，而是能回到可读或可浏览的通用格式；审计还会递归读取 manifest 中的 1398 个 JSON 索引，固定检查其中 38797 个非空素材路径引用全部登记在 manifest 且磁盘文件存在；同时读取所有 TSV 索引中的 `path/paths/*_path/*_paths` 字段，固定检查 14634 个非空素材路径引用全部登记且存在，防止图形、字库、文字、数据、音频索引指向缺失或未登记文件；审计还会解码代表性总览 PNG 的像素内容，校验全量 28618 个 PNG/BMP/PGM 图像条目的 manifest width/height metadata 与实际文件头尺寸一致，要求每个 PGM 都有同名 PNG/BMP，只有 city-info 13 个基础 PGM 和 `native_tile_table_0826524c` 的 2 个 display map PGM 可以用显式登记的 palette PNG/BMP 变体替代，逐项校验带 GBA BGR555 元数据的 PNG PLTE/BMP palette 哈希，要求 PNG/BMP 只能使用已登记的精确 BGR555、已知 BGR555 渲染 RGB888 总览或显式允许的灰度索引可视化 kind；所有 `_x2.png` / `_x4.png` 必须有同名基础 PNG，并逐像素严格等于 2 倍或 4 倍放大，避免可读放大图被重新采样、错位或套错来源；所有同名 BMP/PNG 必须逐像素 RGB 一致，防止 BMP 通道、palette 或行顺序和 PNG 不一致。审计还会按最终显示颜色扫描全量 PNG/BMP 的单色图白名单，逐 track 解析 MIDI event stream、对齐 note/duration 摘要、检查 WAV 是否有实际波形变化，并交叉核对 audio TSV、raw/native 路径、MIDI/WAV/JSON 元数据和 tone-bank voice 引用，防止尺寸正确但画面全空、全同色、调色板退化、音频空壳或音频索引指向错误文件。
+- `gba_asset_source_coverage_audit.py` 会反向读取 ROM，确认已识别的素材来源入口都被当前素材包索引覆盖。它不重新提取文件，而是比对 ROM 中的 1415 条引用文字、92 组字符串指针表、17 组二次 ROM 指针表、26 个二次 ROM 指针表目标块、7 组二级数据指针表、153 个二级数据指针表目标块、主文字 glyph 表、战场数字 glyph 表、63 首 M4A/Sappy song header 与 track 指针、2 个 tone bank、72 个 DirectSound sample、119 个 native direct load、15 个 `0x080014C4` tilemap copy、9 组 native pointer table、25 个 embedded 4bpp 指针、592 个 face 资源、13 个 city-info 资源及 6 个大页的 `16×1` 显示布局、`0x08246C08` 的 152 个 4bpp 指针、`0x0827DD28` 的 11 个战斗 4bpp 指针、134 段 code/table referenced data candidate、41 组 code/table referenced BGR555 palette、1 个 `0x0827A034` BGR555 palette container、40 个 battle resource 及其原始 KOEI-LZ 压缩流、147 个战场地图与 272 个 battle terrain resource 索引及其原始 KOEI-LZ 压缩流。profile、static city、scenario header、搜索区域、战斗模板，以及 6 个剧本的 city/force/officer runtime-A 原始表都会校验 manifest 中的 `source_addr/source_offset/byte_count`，并把导出 `.bin` 与 ROM 对应区间逐字节比对；40 个 battle resource 解压 payload、battle command label atlas、272 个 battle terrain 解压 payload、147 个 battle background payload 和 147 组 terrain raw/low/high 层都会校验 compressed/derived provenance，避免把派生 `.bin` 误标成 ROM 连续切片。当前 source coverage 为 2423 项检查。审计还会把已导出的 KOEI-LZ 压缩流按 ROM 区间合并，固定要求 battle terrain 压缩 blob 无空洞覆盖 `0x084A2442..0x084BA43D`（98299 字节），battle resource 压缩 blob 无空洞覆盖 `0x084BA43D..0x084C6120`（48355 字节），防止 blob 中间存在未索引压缩素材。该审计用于证明当前 extractor 已识别的 ROM 来源没有只存在于 ROM 而没进入素材包；它和 common-format 审计一起作为素材完整性验证入口。
+- `gba_asset_unclassified_scan.py` 会在 common/source 审计之后生成 `gba_extracted_assets/audits/unclassified_rom_sources.json` 与 `.tsv`，用于继续收敛 ROM 中还没有被 manifest 覆盖的 ROM 指针目标。它会先从 manifest 元数据还原已覆盖 ROM 区间，只把真实 raw 源文件的地址范围计入覆盖，避免用 PNG/PGM/JSON 预览文件大小误覆盖 ROM 空间；报告还会列出每个候选指针值的 source contexts，便于区分代码引用和已提取二进制 payload 内的偶然值。当前严格报告为 318 个未归属唯一目标，高置信 review 队列为 0；剩余项全部是低置信类别，其中 241 个来自已提取非指针 payload 内部值，25 个是 Thumb code pointer 值，16 个是未对齐值，36 个是空白/擦除区。
+- `gba_asset_full_audit.py` 是当前素材包完整门禁入口：`python -S gba_asset_full_audit.py` 会依次运行 common-format 审计、source coverage 审计和 unclassified ROM pointer 扫描，并重写 `gba_extracted_assets/audits/unclassified_rom_sources.json/.tsv`。它会在任一通用格式问题、已识别 ROM 来源缺失、高置信未提取指针目标非 0、低置信分类出现未知类别，或低置信数量超过已审计上限时失败；命令行执行时会打印 common/source/unclassified/low-ROM 阶段进度，便于定位长耗时审计。完整门禁还会额外从 `0x08000000` 探测整段 ROM 指针目标，用来证明 `0x080D0000` 之前的代码/跳转表区域没有把高置信候选漏进素材扫描区；当前低地址探测为 2232 个未归属目标，高置信 review 队列为 0，分类为 401 个 low-ROM code/literal、42 个 low-ROM code pointer table、470 个 Thumb code pointer 值、1152 个已提取非指针 payload 内偶然值、131 个未对齐值和 36 个空白/擦除区。当前重新提取的素材包为 `entries=41066`，`manifest_sha256=75e53fd4615b8e026e8ee398fe6633fed5ee73cc8d5ba98e9fe43001ed680eab`，完整审计通过，未分类计数为 318 个唯一目标且高置信 review 队列为 0。
+- native direct-load 的 tile/memcpy 可视图现在还会做 exact palette 变体：只有当 ROM 源地址精确等于 city-info 指针表资源、带 `render_tile_sheet_palette_variants` 的 native tile pointer table 资源、已由静态 `0x080014C4` tilemap render spec 证明 tile/palette 配对，或 ROM 中 direct-loaded BGR555 palette 数据正好紧邻在 direct-loaded tile 数据前方时，才写出额外 palette PNG/BMP。当前会生成 50 张 direct tile palette PNG 与 38 张 direct memcpy palette PNG；其中非单色小尺寸 palette 变体还会写出 49 张 direct tile `_x4` PNG/BMP 与 38 张 direct memcpy `_x4` PNG/BMP；`0x0823F348/0x0823F328`、`0x0827C0E4/0x0827C0C4` 和 `0x0827DD94/0x0827DD54` 三组 direct tile 会按紧邻 BGR555 palette 输出彩色 PNG/BMP，`0x0827DD54` 的 32 色 palette 会拆成两个 16 色 window；`0x0827F7E8..0x0827F928` 的 11 个战场数字 glyph direct memcpy 命中会按 `0x0827DD54` 两组 palette window 输出彩色 PNG/BMP 与 `_x4`。`asset_extraction_smoke` 固定检查 `src_0826512C_count_009_native_tile_table_0826524c_palette_08265260.png`、`src_0826512C_count_009_native_tile_table_0826524c_palette_08265260_x4.png`、`src_0823AD70_count_072_tilemap_copy_render_src_0823B650_chr_0823AD70_palette_00.png`、`src_0823AD70_count_072_tilemap_copy_render_src_0823B650_chr_0823AD70_palette_00_x4.png`、`src_0826D2C0_count_128_city_info_palette_00.png` 与 `src_0826D2C0_count_128_city_info_palette_00_x4.png` 的尺寸和 PNG 头。
+- battle command label 除了 30 张 `24×24` 单独标签图，也会为每张标签导出 `96×96` 的 `_x4` PNG/BMP/PGM；另生成 `graphics/battle_command_labels/atlas_contact.png/.bmp/.pgm`，以 5 列 × 6 行排布完整标签集，总尺寸 `120×144`，使用同一组 `battle_setup_obj_palette_0x1A0`。battle resource `resource_21` 也会在 `graphics/battle_resources/command_label_atlas/` 下输出同一 palette 的 `120×144` 彩色 contact 图和 `480×576` `_x4` 可读图，并在 `graphics/battle_resources/tile_sheets/` 下输出完整 `128×136` atlas 的 `resource_21_battle_setup_obj_palette_0x1a0.png/.bmp`；索引记录 `resource_21` 到原始 atlas、palette、完整彩色 tile sheet 和解码标签总览的路径。快速审计逐格比对总览和 30 张单图，并确认每张 `_x4` 与 resource_21 contact `_x4` 都是严格像素放大；`asset_extraction_smoke` 会固定检查代表性单图 `_x4` 和总览 PNG 的尺寸。
+- 战场数字字形也会作为字库素材导出：ROM 链 `0x08021682` 加载 `0x0827DD54` 的 32 色 palette，随后 11 个 `0x20` 字节 glyph 记录位于 `0x0827F7E8..0x0827F928`，运行时对应 `0x0203B580 + digit * 0x20`。提取器写出每个 glyph 的 `.4bpp.bin`、两组 16 色 palette 窗口下的 PNG/BMP/PGM；除单色 glyph 04 外，每个 palette 窗口单字还会写出 `32×32` `_x4` PNG/BMP/PGM。另有 `contact_palette_window_00/01.png` 原尺寸总览和 `contact_palette_window_00/01_x4.png` 4 倍可读总览；快速审计逐格比对两套 palette window 的原尺寸总览和 11 张单字 PNG，并确认总览 `_x4` 与每个非单色单字 `_x4` 都是严格 4 倍像素放大，且单色 glyph 04 不写无意义 `_x4`；`asset_extraction_smoke` 固定检查单字 `8×8`、单字 `_x4` `32×32`、原尺寸总览 `88×8` 和 4 倍总览 `352×32` PNG。
+- `run()` real-scenario manual-war smoke 会在真实剧本 0 中动态寻找一个有相邻敌城和本城武将的势力/城市，从标题菜单进入新游戏后选择该势力，走真实城市管理、军事、`戦争` 菜单，验证真实 static adjacency、GBA prebattle packet、battle scene handoff、active battlefield materialize 和战场指挥入口可以贯通。
+- 同一严格验证还覆盖 scripted human smoke：脚本化 `display_menu` / `display_city_select` / `input()` 从 `_human_turn()` 进入城市管理、军事、手动 `戦争`，调用真实 `_initiate_attack()` 与 `gba_war_launch_apply()`；ready launch 保留 active battlefield，后续战斗结算仍由 battle command/resolve 路径应用。
+- strict-save resume smoke 会先用真实 `save_game()` 写出当前 GBA schema 存档，再用 `load_game()` 读回 `GameState` 与玩家势力列表；读回状态随后进入同一 scripted human `戦争` handoff，确认保存/读取后的城市、武将、RNG seed 和 active battlefield 仍可贯通。
+- 战场移动、接触、攻撃 presenter、天气/风向、情報 viewer、助言/訪問等玩家可见 CLI surface 现在使用 `*_modeled` / `*_closed` 状态描述；内部 `native_*_pending` 旗标只保留在返回 packet 和审计脚本里，不再作为玩家菜单的完成状态文案。同士討ち/連環传播目标列表 `0x0804D5A8` 已按 `0x0802E0D4` 方向乱序、`0x0804D2F0` projected occupant 查询、`0x0805BD18` battle-class side 筛选和 `0x0804D368` 去重规则执行。
+
+其中：
+
+- `0x08097734`：
+  - 对 `packet.officer_triplets[5][3]` 做一次逐 officer prelaunch scan
+  - 会调用：
+    - `0x08007B9C`
+    - `0x08008EB0`
+    - `0x08007A0C(officer, 0x0800)`
+    - `0x080097AC` 或 `0x08009640`
+  - 若命中特定条件，还会走：
+    - `0x080D058C(src_city, 0x10)`
+    - `0x08096488(src_city)`
+    - 或 `0x0800AF34 / 0x080098D0 / 0x080C0F04`
+- `0x080969F0`：
+  - 是 source city 扣减 / remaining stock sync / target-city mirror 的 finalizer
+  - exact 扣减字段：
+    - 兵士 `0x080A8850`
+    - 軍馬 `0x080A9864`
+    - 弩 `0x080A93D4`
+    - 強弩 `0x080A94B4`
+    - 連弩 `0x080A9594`
+    - 金 `0x080A8608`
+    - 兵糧 `0x080A86E8`
+    - 発石車 `0x080A9688`
+    - 衝車 `0x080A9780`
+  - 并把 target city 写入 `0x0200F450[7]`
+
+#### 战场地形图三层编码
+
+- `0x08047140`：战场 terrain-grid loader
+- `0x08046F24`：三层 grid unpacker
+- `0x0803EC88(x, y)`：terrain low-layer getter
+- `0x0803ECDE(index)`：terrain low-layer linear getter
+- `0x0803EDA0(x, y)`：terrain high-layer getter
+- `0x0803DEC0 / 0x0803DF60`：raw-layer special-marker probes
+- `0x081E3648`：terrain code -> movement cost / blocked 判定表
+
+`0x08046F24` 的 exact 结构：
+
+- `0x0200F960`：raw layer，`220` bytes
+- `0x0200F648`：terrain low layer，`220` bytes
+- `0x0200F884`：terrain high layer，`220` bytes
+- movement / terrain 判断走的是 low layer；`0x0803EC88` 返回 `terrain_lo[y*20 + x] & 0x0F`
+- `0x081E3648` 的 cost table 中，cost = `0x00FF` 的 code 视为 blocked
+- 当前提取出的 `terrain_lo` 全部已经 `<= 0x0F`；low layer 运行时没有再塞第二个 nibble
+
+```text
+terrain_code = terrain_lo[y * 20 + x] & 0x0F
+move_cost    = terrain_cost_table[terrain_code]
+blocked      = (move_cost == 0x00FF)
+```
+
+更低层的 accessor / helper 边界现在也已经够直接复刻：
+
+- `0x0803ECDE(index)`：`terrain_lo[index] & 0x0F`
+- `0x0803ED08(x, y, code)`：`get_lo(x, y) == code`
+- `0x0803ED4C(x, y, value)`：full-byte write 到 `0x0200F648`
+- `0x0803EDA0(x, y)`：读 `terrain_hi[y*20 + x]`
+- `0x0803DEC0`：包含 `terrain_raw[x, y] == 0x0A` 的 direct branch
+- `0x0803DF60`：包含 `terrain_raw[x, y] == 0x0B` 的 direct branch
+
+因此三层的工程语义可以直接先固定成：
+
+- `terrain_lo`：移动 cost / blocked source
+- `terrain_hi`：secondary terrain variant byte
+- `terrain_raw`：战斗逻辑直接探测的 special-marker layer，不是纯显示资源
+
+#### Loader family
+
+`0x08047140` 的 terrain-grid family 与 `0x08046EAC / 0x08046EE0` 的 companion visual family 是两条不同索引链。
+
+terrain-grid family `0x08047140`：
+
+```text
+map_class = current_city_work[0x0C]
+mode_flag = current_city_work[0x10]
+
+if mode_flag != 0:
+    load(table[map_class + 0x00], dst=0x02030000)
+    load(table[map_class + 0x58], dst=0x020300DC)
+else:
+    load(table[map_class + 0x2D], dst=0x02030000)
+    load(table[map_class + 0x85], dst=0x020300DC)
+
+unpack_0x08046F24()
+```
+
+companion visual family `0x08046EAC / 0x08046EE0`：
+
+```text
+if mode_flag != 0:
+    bg_entry = map_class + 0xB0
+else:
+    bg_entry = map_class + 0xDD
+
+load(table[bg_entry], dst=0x02030000)
+copy 0xDC0 bytes -> 0x02039BC0
+run 0x08046E64 / 0x08046E18 decode chain
+```
+
+因此 war-side 资源现在至少已分成：
+
+- background / visual page family
+- terrain-grid raw/lo/hi family
+
+#### 两种地形图家族
+
+通过 Unicorn 直接执行 `0x08047140`，目前已 exact 得到两种 `map_class` 家族：
+
+- compact family：`mode_flag == 0`
+  - valid `map_class = 0..50`
+  - 共 `51` 个 runtime 变体
+- direct family：`mode_flag != 0`
+  - valid `map_class = 0..95`
+  - 共 `96` 个 runtime 变体
+
+两者的 exact overlap：
+
+- `direct 45..95` 基本等于 `compact 0..50`
+- 唯一例外是：
+  - `direct 71`
+  - `compact 26`
+
+这两者 **low/high layer 完全相同**，但 full runtime output 不同。
+差异来自 `0x080470A8 / 0x08047118` 的 special patch，它只在：
+
+```text
+mode_flag == 0 and map_class == 0x1A
+```
+
+时触发，并修改：
+
+- `0x0200F960 + 0x64` -> cell `(x=0, y=5)` 置 `0xFF`
+- `0x0200F648 + 0xC2/+0xC3` -> cells `(14,9)` / `(15,9)` 的 low code 置 `3`
+- `0x0200F884 + 0xC2/+0xC3` -> 同两格的 high code 置 `4`
+
+所以目前更保守也更正确的说法是：
+
+- **unique runtime terrain outputs = 97**
+- 若忽略 `compact[26]` 的 runtime patch，只看 base terrain family，则是 `96` 份 base outputs
+
+从 extracted palette / blocked 分布看，两套 family 的差异也已经非常明确：
+
+- `direct 0..44` 的 low-layer palette 只有 `0x0..0xA` 加 `0xD`
+  - 不出现 `0xB / 0xC / 0xE / 0xF`
+  - blocked cells 平均只有约 `24.98 / 220`
+- overlap / compact 一侧的 low-layer palette 覆盖完整 `0x0..0xF`
+  - `lo=0xC` 出现 `1705` 次
+  - `lo=0xF` 出现 `415` 次
+  - blocked cells 平均约 `85~86 / 220`
+
+raw-layer 证据也站得住：
+
+- `raw == 0x0A` / `0x0B` 只出现在 compact `0..42` 那一侧；`direct 0..44` 完全不用这两类 marker
+- `raw == 0x0A` 的格子 `(lo, hi)` 永远是 `(1, 2)`
+- `raw == 0x0B` 的格子 `(lo, hi)` 永远是 `(10, 6)`
+- 反过来，`raw == 0x05 / 0x06 / 0x07` 只出现在 `direct 0..44`
+
+- `direct 0..44`：更像 **野战** family
+- `compact 0..50` 与 `direct 45..95`：更像 **攻城战** family
+
+但对“先做移动/地形可通行复刻”这一步来说，已经足够安全：
+
+- 直接用 `20x11` 三层编码
+- 直接用 low-layer + `0x081E3648` 判 blocked
+- 直接按 compact/direct 两套 class range 管理战场目录
+
+另外还要明确一层边界：战斗里至少存在七种兵科，ROM 文本已经能直读到
+
+- `歩兵 / 騎兵 / 弩兵 / 強弩 / 連弩 / 衝車 / 発石車`
+
+- `0x0803EC88` 只吃 `(x, y)`
+- `0x081E3648` 只是单张 `16-entry` terrain cost table，不是显式 `7 x 16` 矩阵
+
+- battlefield map decoder 负责输出公共 terrain catalog 与 baseline passability
+
+#### 进图 template 与初始化位置
+
+terrain map 之外，进图初始化还存在一条独立的 ROM-backed template 链。
+
+- `0x080474F0`：
+  - 根据 `0x0803F050()` 在 `0x0827E138` 中选择 index `0x1C` 或 `0x1D`
+  - 经 `0x08034DB0` 解压/搬运到 `0x02030000`
+  - 再由 `0x080BAEFC(0x020221FC)` 把 `0x280` bytes 拷到 battle init work area
+- `0x080BAEFC(dst)`：
+- `0x020221FC`：
+  - 是 battle init-entry table 的 runtime copy
+
+- `0x020221FC` 是整块 `0x280-byte` 的 battle init work block
+- `base+0x10 .. base+0x160` 是其中 **22 条 officer-id-addressable init-entry**
+- 这 22 条 officer-entry 的 stride = `0x10`
+- `0x080BB660 / 0x080BB714 / 0x080BB390` 这类按 officer id 搜索的 helper，只会在这 22 条 officer-entry 里扫描
+- `0x080BAF68(base)` 负责遍历并 materialize 这块 init work area 里的 placement entry
+
+单条 entry 目前可按下面实现：
+
+```text
++0x00 u16 base_slot_or_anchor
++0x02 u16 packed_placement_descriptor
++0x04 u32 placement_aux_or_ptr
++0x08 u16 officer_id
++0x0A u16 active_or_materialized_flag
++0x0C u16 processed_flag
++0x10 next entry
+```
+
+accessor family：
+
+- `0x080BA3E8 / 0x080BA410` = officer id setter / getter
+- `0x080BA424 / 0x080BA478 / 0x080BA464` = active flag set / get / clear
+- `0x080BA48C` = processed flag getter
+- `0x080BA914 / 0x080BA958` = processed/materialized clear helper with / without `0x0201CE48` scene-active gate
+  - `0x080BA914(entry)` exact flow：
+
+```text
+if 0x080B3BD8(0x0201CE48) == 1:
+    0x080015B0(entry->u16[0], 2)
+    0x080015B0(entry->u16[0] - 0x2C, 2)
+    entry->u16[0x0C/2] = 0
+```
+
+`0x080BA04C(entry, packed_desc, aux)` 的 exact 作用是：
+
+```text
+entry+0x02 = packed_desc
+entry+0x04 = aux
+0x080B9F44(entry)
+```
+
+其内部最终调用 `0x08003090` 两次，写入 `0x0200D854 + slot*8` 这组 tile-descriptor scratch。
+
+#### 初始坐标与 officer runtime-B
+
+- `0x0805A68C(officer)` = runtime-B base
+- `0x0805A6B8(officer)` = `runtime-B +0x10` getter
+- `0x0805A6DC(officer, value)` = `runtime-B +0x10` setter
+- `0x0805A738(officer)` = battle x = `runtime-B +0x0A`
+- `0x0805A75C(officer)` = battle y = `runtime-B +0x0B`
+- `0x0805A780(officer, out_x, out_y)` = battle `(x, y)` getter from `runtime-B +0x0A/+0x0B`
+- `0x0805A7C4(officer, x, y)` = battle `(x, y)` setter to `runtime-B +0x0A/+0x0B`
+- `0x0805A890(officer)` = `runtime-B +0x0C`
+- `0x0805AB40 / 0x0805AB64` = linked-root chain `next officer` at `runtime-B +0x0E`
+
+`runtime-B +0x1A` 也已经明确进入 battle 语义：
+
+- low 3 bits = `unit_type_code`
+- `0x0805BA08(officer)` = `unit_type_code = (runtime-B+0x1A) & 7`
+- `0x0805BA38(officer)` = `unit_type == 0`，即 `歩兵`
+- `0x0805BB14(officer)` = `unit_type == 5`，即 `衝車`
+- `0x0805BB40(officer)` = `unit_type == 6`，即 `発石車`
+- `0x0805BB6C(officer)` = `unit_type in {5,6}`
+- `0x0805BA64(officer)` = `unit_type == 1`，即 `騎兵`
+- `0x0805BA90(officer)` = `unit_type == 2`，即 `弩兵`
+- `0x0805BABC(officer)` = `unit_type == 3`，即 `強弩`
+- `0x0805BAE8(officer)` = `unit_type == 4`，即 `連弩`
+- `0x081E3F94` = current-mode unit-type predicate table：
+  - `[騎兵, 弩兵, 強弩, 連弩, 衝車, 発石車]`
+  - 即 `[0x0805BA64, 0x0805BA90, 0x0805BABC, 0x0805BAE8, 0x0805BB14, 0x0805BB40]`
+- `0x08040404(mode, unit_type_idx)` = **shared current-mode unit-type aggregate counter**
+  - exact flow：
+
+```text
+unit = 0x0803FE9C(mode)
+total = 0
+
+while unit != 0xFFFF:
+    next = 0x0805A890(unit)
+
+    if 0x081E3F94[unit_type_idx](unit) != 0:
+        if unit_type_idx <= 3:
+            total += floor(get_runtimeB_12(unit) / 100)
+        else:
+            total += 1
+
+    unit = next
+
+return total
+```
+
+- `0x080404C4(mode)` = `0x08040404(mode, 0)` = current-mode `騎兵` aggregate
+- `0x080404EC(mode)` = `0x08040404(mode, 1)` = current-mode `弩兵` aggregate
+- `0x08040514(mode)` = `0x08040404(mode, 2)` = current-mode `強弩` aggregate
+- `0x0804053C(mode)` = `0x08040404(mode, 3)` = current-mode `連弩` aggregate
+- `0x08040564(mode)` = `0x08040404(mode, 4)` = current-mode `衝車` unit count
+- `0x0804058C(mode)` = `0x08040404(mode, 5)` = current-mode `発石車` unit count
+- `0x080405B4(mode, field_idx)` = **troop-weighted current-mode average over fire-side bytes**
+  - exact flow：
+
+```text
+unit = 0x0803FE9C(mode)
+weighted = 0
+total    = 0
+
+while unit != 0xFFFF:
+    next   = 0x0805A890(unit)
+    troops = get_runtimeB_12(unit)
+    total += troops
+
+    getter = [0x0805AF48, 0x0805AEE8][field_idx]
+    weighted += getter(unit) * troops
+
+    unit = next
+
+if total == 0:
+    return 0
+return floor(weighted / total)
+```
+
+- `0x08040674(mode)` = `0x080405B4(mode, 0)` = troop-weighted current-mode average `runtime-B +0x15`
+- `0x0804069C(mode)` = `0x080405B4(mode, 1)` = troop-weighted current-mode average `runtime-B +0x14`
+- bits `8..10` 经 `0x0805BC24` 解释为 `battle_class = (((runtime-B+0x1A) & 0x0700) >> 8) - 1`
+- `0x0805BD18(officer)` = `0x0803FF80(0x0805BC24(officer))`
+- `0x0805BD98` = test **linked-root head** `runtime-B +0x1A bit 0x08`
+- `0x0805BEA8` = test **current officer** `runtime-B +0x1A bit 0x20`
+- `0x0805ACF8 / 0x0805AD1C / 0x0805AD9C` = `runtime-B +0x12` getter / setter / capped subtract
+  - `0x0805ACF8(officer)` exact：
+
+```text
+return runtimeB(officer)->u16[0x12/2]
+```
+
+  - `0x0805AD1C(officer, value)` exact：
+
+```text
+runtimeB(officer)->u16[0x12/2] = value
+```
+
+  - `0x0805AD9C(officer, amount)` exact：
+
+```text
+new_value = runtimeB(officer)->u16[0x12/2]
+new_value -= min(new_value, amount)     # via 0x08071194
+runtimeB(officer)->u16[0x12/2] = new_value
+
+if new_value == 0:
+    set_runtimeB_14(officer, 0)
+    set_runtimeB_15(officer, 0)
+
+return new_value
+```
+- `0x0805AF0C` = `runtime-B +0x14` setter
+- `0x0805AF48 / 0x0805AF6C` = `runtime-B +0x15` getter / setter
+- `0x0805B044 / 0x0805B070` = `runtime-B +0x16` getter / setter
+  - `0x0805B044(officer)` exact：
+
+```text
+linked_root = 0x0805A6B8(officer)
+return runtimeB(linked_root)->u8[0x16]
+```
+
+  - `0x0805B070(officer, value)` exact：
+
+```text
+linked_root = 0x0805A6B8(officer)
+runtimeB(linked_root)->u8[0x16] = value
+```
+- `0x0805B6F8(officer)` = linked-root **battle mobility / initial readiness seed**
+  - 先取 `linked_root = 0x0805A6B8(officer)`
+  - 若 `0x0803EF78() != 0`，直接返回 `0x0C`
+  - 若 `0x0805BA64(linked_root) != 0`，直接返回 `0x0F`
+  - 若 `0x0805BB6C(linked_root) != 0`，直接返回 `0x06`
+  - 否则 exact 走 `runtime-B +0x14/+0x15` 两颗 byte：
+
+```text
+b14 = get_runtimeB_14(linked_root)
+b15 = get_runtimeB_15(linked_root)
+
+seed = 6 if b14 <= 0x1E else 7 + floor((b14 - 0x1F) / 0x14)
+
+if b15 <= 0x1E:
+    seed -= 1
+else:
+    seed += floor((b15 - 0x1F) / 0x1E)
+
+return seed
+```
+
+- `0x0805B0B4 / 0x0805B200` = `runtime-B +0x17` getter / setter
+- `0x0805B23C / 0x0805B298` = `runtime-B +0x17` capped add / capped subtract
+- `0x0805B180(officer)` = linked-root chain 上 `runtime-B +0x17` 的 max byte
+- `0x08007F54` = `runtime-B +0x07` capped add / setter
+- `0x0805B0D8(officer)` = follow linked-root chain by `+0x0E` and return average `runtime-B +0x17`
+- `0x0805B380(officer)` = linked-root chain 上 `0x08006AF4(officer)` 的 unsigned floor average
+- `0x0805B420(officer)` = linked-root chain 上 `0x08006AF4(officer)` 的 max byte
+- `0x0805B4A4(officer)` = linked-root chain 上 `0x080084B0(officer)` 的 max byte
+- `0x0805B88C(officer, amount)` = follow linked-root chain by `+0x0E` and apply `0x08007F54(each, amount)`
+- `0x0805B820(officer)` = linked-root `runtime-B +0x18` raw capability byte getter
+- `0x0805B84C(officer, bit_index)` = set capability bit inside the same linked-root `runtime-B +0x18` byte
+- `0x0805C10C(officer, onoff)` = set/clear linked-root unit `+0x1A bit 0x80`
+- `0x0805C15C(officer)` = test unit `+0x1A bit 0x80`
+- `0x0805C194(officer, amount)` = capped subtract `runtime-B +0x16` over linked-root unit and force-set `bit 0x80`
+  - exact：
+
+```text
+new_readiness = get_runtimeB_16(officer)
+new_readiness -= min(new_readiness, amount)   # via 0x08071194
+
+set_runtimeB_16(officer, new_readiness)
+0x0805C10C(officer, 1)
+
+return new_readiness
+```
+- `0x0805C1F0(officer)` = `runtime-B +0x16 == 0`
+- `0x0805C21C(officer, onoff)` = set/clear linked-root head `+0x1A bit 0x0800`
+- `0x0805C290(officer)` = test linked-root head `+0x1A bit 0x0800`
+- `0x0805C2CC(officer, onoff)` = set/clear linked-root head `+0x1A bit 0x1000`
+- `0x0805C340(officer)` = test linked-root head `+0x1A bit 0x1000`
+- `0x0805C37C(officer, onoff)` = set/clear linked-root head `+0x1A bit 0x2000`
+- `0x0805C3F0(officer)` = test linked-root head `+0x1A bit 0x2000`
+- `0x0805C42C(officer, onoff)` = set/clear current officer `+0x1A bit 0x4000`
+- `0x0805C0DC(officer)` = test unit `+0x1A bit 0x40`
+- `0x0805C558(officer, mode)` = `0x0805BC24(officer) == mode`
+- `0x0805C598(officer)` = `battle_class in {0, 3}`
+- `0x0805C5DC(officer)` = `officer != 0xFFFF && 0x08009070(officer) != 0`
+- `0x0805BD48(officer)` = thin wrapper over `0x0805BD18(officer)`
+- `0x0805C614(officer)` = 读当前 `(battle_x, battle_y)` 后过 `0x0803E8EC(x, y)` 的 shared battle-cell effect / fire-bit predicate
+- `0x0803E028(x, y)` = shared battle occupancy predicate over `0x0200F466 + 2*(x + 20*y)`；`!= 0xFFFF` 时返回 `1`
+- `0x0803E8EC(x, y)` = 通过 `0x0803E800` 读取 `0x0200F3EC + 0x46` 这张 shared battle-cell bit map 上的当前 cell bit
+- `0x0803E968(x, y, onoff)` = 对同一张 `0x0200F3EC + 0x46` battle-cell bit map 做 set / clear
+
+- `runtime-B +0x12` = battle strength / troop gauge
+- `runtime-B +0x14/+0x15` = paired fire-side byte state
+- `runtime-B +0x16` = readiness / action gauge, seeded by `0x0805B6F8`
+- `runtime-B +0x17` = wait-recovery gauge
+
+- `0x0805C194(actor, 0x0805B044(actor))` 会把 actor 所在 linked-root unit 的 readiness gauge 一次性清到 `0`
+- 并立即置 `bit 0x80`
+- 这正是战场上“消耗本步行动并进入等待态”的统一 apply
+- `0x0805B0D8(officer)` 则会沿同一 linked-root chain 取 `runtime-B +0x17` 平均值
+- 所以 `TAIKI_KAIFUKU` / `TAIKI_FIRE` 那组 phase 应直接围绕 `+0x16/+0x17` 建模，而不是把它们当匿名 raw byte
+- `0x0805C68C(a, b)` = 比较 `0x0805BD18(a)` 与 `0x0805BD18(b)`；只要不同就返回 `1`
+
+- `bit 0x80` family 不是一般 persistent-status，而是会沿 `0x0805A6B8` 指向的 linked-root officer 写入/查询的 battle-side gate bit
+
+初始 placement descriptor 的构造器是 `0x080BA194(entry, side_flag)`。
+
+非攻城兵器 unit_type `<= 4` 时：
+
+```text
+if (current_city_work[0x10] != 0 and 0x0200FD20 == 0) or battle_class > 2:
+    base = 0x280 + unit_type * 8
+else:
+    base = 0x2B0 + unit_type * 8
+
+packed_desc = base | table_0x081F9260[battle_class]
+packed_desc |= (side_flag != 0) ? 0xC000 : 0x8000
+```
+
+其中 `0x081F9260[battle_class]` 当前已确认：
+
+- index 0 = `0x1000`
+- index 1 = `0x1000`
+- index 2 = `0x3000`
+
+攻城兵器 unit_type `> 4` 时：
+
+```text
+base = 0x2E0 + (unit_type - 5) * 0x20
+packed_desc = base | ((side_flag != 0) ? 0x4C00 : 0x4800)
+```
+
+随后统一走：
+
+```text
+0x080BA04C(entry, packed_desc, 0)
+```
+
+```text
+terrain map load
+-> init-entry template load to 0x020221FC
+-> 0x080BA194 build packed placement descriptor
+-> 0x080BAF68 materialize entries
+-> officer runtime-B +0x0A/+0x0B 成为战场坐标
+```
+
+`0x080BDBD0` 则是这一整套 materialization 的 battle-scene-side caller。
+它会先调用 `0x080BAF68(0x020221FC)`，然后继续进入 scene/runtime setup。
+
+#### 战场内选中部队与命令入口
+
+进入地图后，战场内“点一支部队 -> 打开命令入口”的主链已经可以单独实现：
+
+```text
+candidate-unit chooser
+-> 0x0804C088(validate / activate selected unit)
+-> 0x0200FA3C = selected officer
+-> 0x0804C200(selected-unit loop)
+-> 0x0804BD8C(selected-unit target-resolution / context-sensitive battle command wrapper)
+```
+
+- `0x0804BB40`：
+  - 构造 battle-side candidate unit list
+  - 输出落在 shared scratch `0x020106A8`
+  - 若为空，会报：
+    - `0x080DF31C = 出陣できる武将が%s`
+  - 非空时交给 `0x0804B7F4` 跑 unit chooser UI
+- `0x0804B7F4`：
+  - 是 battle-side unit chooser / prelaunch editor bridge
+  - exact flow：
+
+```text
+candidate_list_ptr = r0
+active_count = r1
+mode0_count = r2
+
+0x080B6350(local_editor_obj)
+
+current_battle_city = 0x0200F450[7]
+local_editor_obj[0x48] = current_battle_city
+local_editor_obj[0x44] = candidate_list_ptr
+local_editor_obj[0x00] = 0xE0
+local_editor_obj[0x01] = current_battle_city
+local_editor_obj[0x02] = 0
+
+local_editor_obj[0x32] = 0x080A8724(current_battle_city)
+local_editor_obj[0x34] = 0
+local_editor_obj[0x36] = 0x080A9330(current_battle_city)
+local_editor_obj[0x38] = 0x080A9410(current_battle_city)
+local_editor_obj[0x3A] = 0x080A94F0(current_battle_city)
+local_editor_obj[0x3C] = 0
+local_editor_obj[0x3D] = 0
+local_editor_obj[0x3E] = 0x080A910C(current_battle_city)
+local_editor_obj[0x3F] = 0x080A9218(current_battle_city)
+local_editor_obj[0x40] = 0x0A - active_count
+local_editor_obj[0x41] = 0x05 - mode0_count
+
+0x0806CC2C(...)
+0x080BBD6C(0x020221FC)
+0x080B66A8(0)
+
+memcpy(stack+0x54, local_editor_obj, 0x48)
+memcpy(sp, stack+0x64, 0x38)
+
+ret = 0x080B8E10(*(stack+0x54), *(stack+0x58), *(stack+0x5C), *(stack+0x60))
+if ret == 0xFFFF:
+    0x0804B774()
+    return
+
+current_force = 0x08040110(0)
+0x080B7FAC(current_battle_city, current_force, 0, 1)
+
+0x080A8850(current_battle_city, 0x080A8724(current_battle_city) - 0x020220E8[0x32/2])
+0x080A93D4(current_battle_city, 0x080A9330(current_battle_city) - 0x020220E8[0x36/2])
+0x080A94B4(current_battle_city, 0x080A9410(current_battle_city) - 0x020220E8[0x38/2])
+0x080A9594(current_battle_city, 0x080A94F0(current_battle_city) - 0x020220E8[0x3A/2])
+
+0x0804B774()
+0x0200FD22 = 1
+0x08049100(0)
+0x0200FD22 = 0
+```
+
+    - **battle-side exact bridge into the same `0x080B8E10` force-comp editor family**
+  - `0x0804B774()`：
+    - `0x0804B7F4` 的 shared cleanup / scene restore tail
+    - exact flow：
+
+```text
+0x080B1ED4(0x0201CE48, 1)
+0x080015B0(0, 0x80)
+0x080B6044(0x020133FC, 1, 1)
+0x08000EAC(0)
+0x080BDC34(0x020223D8)
+0x0804754C()
+0x08040F20(0)
+0x080BDB2C(0x020223D8)
+0x080BB2AC(0x020221FC)
+0x0803D228()
+0x0803D2E8()
+0x080BB7C8(0x020221FC)
+0x08000EAC(1)
+0x08052B7C()
+0x0802ECD4(1)
+```
+
+  - `0x080B7FAC(city, force, arg2, arg3)`：
+    - `0x0804B7F4` success tail 里的 packet -> runtime materialize family
+    - exact flow：
+
+```text
+leader_city = city
+leader_force = force
+param2 = arg2
+param3 = arg3
+
+city_head = 0x080ABC90(city)
+
+for row in 0..4:
+    for col in 0..2:
+        officer = 0x020220E8.officer_triplets[row][col]
+        if officer == 0xFFFF:
+            continue
+
+        0x0805CD38(officer)
+        0x0805A6DC(officer, 0x020220E8.officer_triplets[row][0])
+        0x0805BC70(officer, leader_force)
+
+        if param3 != 0:
+            0x08008EB0(officer)
+            0x08007A0C(officer, 0x0800)
+            0x080097AC(leader_city, officer)
+
+        if col != 0:
+            0x0805AB90(0x020220E8.officer_triplets[row][0], officer)
+```
+
+    - 它至少固定了三件 raw 语义：
+      - 每个 row 的 `triplets[row][0]` 是该 row 的 linked-root leader id
+      - 全 row officers 都会被 `0x0805A6DC(officer, leader_id)` 绑回该 leader
+      - `arg3 != 0` 时，才会走 `0x08008EB0 / 0x08007A0C(0x0800) / 0x080097AC` 这组 city-side materialize tail
+- `0x0804C088(officer)`：
+  - battle-side selected-unit validation / activation helper
+  - exact flow：
+
+```text
+mode = 0x0200F450[2]
+
+if 0x0805C558(officer, mode) == 0:
+    return 0
+
+if 0x0805C1F0(officer) != 0:
+    return 0
+
+if 0x0805BE20(officer) != 0:
+    show `0x080DF3AC = そのユニットは委任中です`
+    return 0
+
+if 0x0805C290(officer) != 0 or 0x0805C3F0(officer) != 0:
+    reason_code = *(u16*)(0x081E4790 + (0x0805C290(officer) == 0 ? 2 : 0))
+    msg = 0x0807738C(officer, reason_code)
+    0x080B01C0(officer, msg)
+    0x0805C194(officer, 0x0805B044(officer))
+    return 0
+
+if 0x0805C614(officer) != 0:
+    reason_code = *(u16*)(0x081E4794 + (0x0805BEA8(officer) == 0 ? 2 : 0))
+    msg = 0x080773B4(reason_code, officer)
+    0x080B01C0(officer, msg)
+
+0x0200FA3C = officer
+return 1
+```
+
+    - participation-mode / zero-readiness / delegated 失败：直接 reject
+    - `0x0805C290 / 0x0805C3F0` 命中：先报 reason message，再清空当前 readiness 并 reject
+    - `0x0805C614` 命中：只报 reason message，但仍 accept 并激活当前 officer
+- `0x0804C200 -> 0x0804BD8C`：
+  - 构成 selected-unit command loop
+  - `0x0200F450[2]` 现在至少已能 exact 到 battle participation mode label selector：
+    - `0 = 正規`
+    - `1 = 応援`
+    - `2 = 共同`
+  - `0x0804BD8C` 会用：
+    - `0x081E4784 -> 0x080DF364 = %s%s`
+    - `0x081E4788 -> 0x080DF36C = %s様、%s%s`
+    - `0x081E478C -> 0x080DF378 = の部隊に\nご命令を？`
+    - 先把 prompt 文本 format 到 `0x0201059C`
+    - 再经 `0x080BC7CC` 进入 map-cell / target chooser
+    - 最后按 chosen cell 的 occupancy / terrain / linked-root relation 做 **context-sensitive dispatch**
+  - prompt 组装 exact 为：
+    - `0x08009040(selected_officer)` = selected officer 是否就是 linked-root commander
+    - `0x0805C8F0(selected_officer)` = linked-root commander display-name getter
+    - 若 `0x08009040 != 0`，走 `%s%s`
+    - 否则走 `%s様、%s%s`
+    - 两条都再接 `の部隊に\nご命令を？`
+  - `0x0201059C` 是 formatted prompt buffer，不是 command-id table
+    - `0xFFFF`：不会直接 `0x0804BC0C(); return 0`，而是先共用 `0x0804AF68()`：
+      - confirm accept：清空 current mode ring 上所有 non-delegated unit 的 linked-root readiness，并 clear officer-entry active set / rebuild aggregate active summary；随后 `return 0`
+      - confirm reject：回到 chooser loop，继续当前 selected-unit flow
+    - `!= 0`：直接跳 shared tail
+    - `== 0`：继续解释当前选中的 `(x, y)`
+  - chosen cell dispatcher exact flow：
+
+```text
+if 0x0805C15C(0x0200FA3C) != 0 or 0x0805BE20(0x0200FA3C) != 0:
+    0x0804BC0C()
+    return 0
+
+retry_seed = 1
+
+while True:
+    skip_init_entry_rebuild = 0
+
+    if 0x08009040(0x0200FA3C) != 0:
+        format `0x080DF364 = %s%s`
+    else:
+        format `0x080DF36C = %s様、%s%s`
+
+    0x0804BBF0(retry_seed)
+    retry_seed = 0
+
+    chooser_rc = 0x080BC7CC(&x, &y, 0x0201059C, 2, stack_arg = 1)
+    if chooser_rc == 0xFFFF:
+        if 0x0804AF68() != 0:
+            return 0
+        continue
+
+    if chooser_rc != 0:
+        goto shared_tail
+
+    chosen_officer = 0x0803DF98(x, y)
+
+    if chosen_officer != 0xFFFF:
+        if chosen_officer == 0x0200FA3C and
+           0x0805A738(chosen_officer) != x and
+           0x0805BB6C(chosen_officer) != 0 and
+           0x080300E0(x, y) != 0:
+            0x0804BC0C()
+            0x0803090C(x, y)
+            goto shared_tail
+
+        occupied_rc = 0x0804BC54(chosen_officer)
+        if occupied_rc == 0:
+            goto shared_tail
+        if occupied_rc == 2:
+            0x0804BC0C()
+            retry_seed = 1
+        goto retry_loop
+
+    if 0x080300E0(x, y) != 0:
+        0x0804BC0C()
+        0x0803090C(x, y)
+        goto shared_tail
+
+    if 0x0803ED08(x, y, 0x0D) != 0:
+        0x0804BC0C()
+        if 0x0802BF6C(x, y) == 0:
+            skip_init_entry_rebuild = 1
+        goto shared_tail
+
+    0x080B60D0(0x02013400, 0x23)
+    skip_init_entry_rebuild = 1
+    goto shared_tail
+
+retry_loop:
+    continue
+```
+  - shared tail exact 为：
+    - 若 `skip_init_entry_rebuild == 0`：
+      - `0x080BB714(0x020221FC, selected_officer)`
+      - `0x080BB7C8(0x020221FC)`
+    - 然后统一执行 `0x0804AE20()`
+    - 若 `0x0804AE20 != 0`，`return 1`
+    - 否则 `0x0804BC0C()`，`return 0`
+  - `0x0804BC0C()` 也已能单独 exact：
+    - **selected-unit candidate / chooser overlay clear wrapper**
+    - exact flow：
+
+```text
+if 0x0200FB0C == 0 and 0x0200FB0E == 0:
+    return
+
+0x080BDFCC(0x020223D8)
+0x0200FB0E = 0
+0x0200FB0C = 0
+```
+
+    - 它不是 generic scene clear，而只是把 `0x0803C5CC(mode == 0)` 建过的 candidate / chooser overlay state 关掉，并清掉两颗 paired active latch
+  - `0x0804BD64()` 也已能单独 exact：
+    - **selected-unit occupied-target shared tail predicate**
+    - exact flow：
+
+```text
+if 0x0805C15C(0x0200FA3C) != 0:
+    return 0
+return 1
+```
+
+    - 也就是说，shared tail 最后的 accept/reject 并不再依赖 caller-local 临时变量，而只看当前 selected unit 是否命中 `0x0805C15C`
+    - **selected-unit target-resolution / context-sensitive battle command wrapper**
+  - `0x0804C200` 内部还包含一条 lazy secondary-widget branch：
+    - `0x0200FD5C` = widget-created latch
+    - `0x0200FD48` = selected-unit secondary command widget object
+    - 首次进入时会经 `0x0804AC8C / 0x080CFD14 / 0x080C6478 / 0x0804AD28` 建 widget、pump widget state、再读 selection result
+    - 当 selection result 落在 `0x07D0..0x07D4` 时，会经 `+0x30 -> low8` 映射成 `0..4`，再交给 `0x0804C00C` 做 5-entry secondary command dispatch
+
+#### selected-unit secondary command widget
+
+`0x0804C00C(index)` 现在已经不是黑盒。
+它是 `0x0804C200` secondary-widget 的 exact 5-entry command dispatcher：
+
+```text
+0 -> 0x0804AF68
+1 -> 0x0804B338
+2 -> 0x0804B5FC
+3 -> 0x0804B614
+4 -> 0x0804BAC4
+```
+
+- `index 0 / 0x0804AF68`：
+  - direct text：
+    - `0x080DF18C = すべての命令を終了します`
+    - `0x081E1A64 = よろしいですか？`
+  - exact flow：
+
+```text
+show_message_pair(0x080DF18C, 0x081E1A64)
+if confirm_yes_no(0x0201059C) == 0:
+    return 0
+
+mode = 0x0200F450[2]
+unit = 0x0803FE9C(mode)
+
+while unit != 0xFFFF:
+    next = 0x0805A890(unit)
+    if 0x0805BE20(unit) == 0:
+        0x0805B070(unit, 0)
+        0x080BB714(0x020221FC, unit)
+    unit = next
+
+0x080BB7C8(0x020221FC)
+return 1
+```
+
+    - `0x0804C00C(index 0)` = secondary-widget 明示的 “结束全部命令” 入口
+  - 因而它现在更准确的工程边界应是：
+    - **current-mode end-all-commands confirm/apply over non-delegated unit ring**
+- `index 1 / 0x0804B338`：
+  - 顶层 prompt：
+    - `0x080DF20C = どの部隊の情報を...`
+  - 选中目标 unit 后走：
+    - `0x0804B2FC -> 0x0804B01C / 0x0804B0F4`
+    - **unit-info viewer family**
+- `index 2 / 0x0804B5FC -> 0x0804B554`：
+  - 顶层 prompt：
+    - `0x080DF24C = どの部隊を...`
+  - 它只接受与当前 selected unit 同 battle participation mode 的目标：
+    - `0x0805BC24(target) == 0x0200F450[2]`
+  - 其 target-side exact raw bit family 现在已经清楚：
+    - `0x0805BE20(target)` = test unit `+0x1A bit 0x10`
+    - `0x0805BE58(target, onoff)` = set/clear unit `+0x1A bit 0x10`
+    - `0x0805BEA8(target)` = test unit `+0x1A bit 0x20`
+  - caller-side visible prompts也已接回：
+    - `0x081E4730 = %sの部隊は現在...`
+    - `0x081E4754 = %sの部隊を委任します...`
+    - `0x081E476C = 全委任になりますが、...`
+  - `0x0804B3C4(mode)` 则会沿当前 mode 的 unit ring 迭代，逐个 `0x0805BE58(target, 1)`，因此它不是单单位 toggle，而是：
+    - **all-delegate apply helper over current mode**
+  - 因而 `index 2` 现在可以 final 落成：
+    - **委任 / 解除委任 / 全委任 family**
+- `index 3 / 0x0804B614`：
+  - 它直接读 `0x0200F3EC + 0x3C/+0x3D` nearby-hint presenter list
+  - 与已确认的：
+    - `0x080DF270 = 落し穴はこの辺りと...`
+    - `0x080DF290 = 柴草を仕掛けた場所です`
+    - `0x080DF2A8 = 落し穴を仕掛けた場所です`
+    - `0x0804B615` tooltip family
+    完整吻合
+    - **trap / straw info command family**
+- `index 4 / 0x0804BAC4`：
+  - exact gate strings 现在已接回：
+    - `0x080DF2F8 = これ以上出陣...`
+    - `0x080DF308 = 配置できる場所が...`
+    - `0x080DF31C = 出陣できる武将が...`
+  - exact flow：
+
+```text
+active_count = 0x08040AC0(0, 0, 0)
+mode0_count  = 0x08040834(0, 0, 0)
+
+if active_count > 9 or mode0_count > 4:
+    show `0x080DF2F8 = これ以上出陣...` + `0x081E1AA0 = できません`
+    return 0
+
+primary = 0x0803FE9C(0)
+if 0x0803DD7C(primary) == 0:
+    show `0x080DF308 = 配置できる場所が...` + `0x081E1A94 = ありません`
+    return 0
+
+0x0800A9E4(0x10, current_battle_city, 0x020106A8)
+
+read_ptr  = 0x020106A8
+write_ptr = 0x020106A8
+while *read_ptr != 0xFFFF:
+    if 0x08007AB4(*read_ptr, 0x80) == 0:
+        *write_ptr++ = *read_ptr
+    read_ptr++
+*write_ptr = 0xFFFF
+
+if 0x020106A8[0] == 0xFFFF:
+    show `0x080DF31C = 出陣できる武将が...` + `0x081E1AB8 = いません`
+    return 0
+
+return 0x0804B7F4(0x020106A8, active_count, mode0_count)
+```
+
+    - `active_count = 0x08040AC0(0, 0, 0)` = `0x0803FE9C(0)` 起步、沿 `0x0805AB40` 扫描、只计 `0x0805BD98(current) != 0` 的条目
+    - `mode0_count = 0x08040834(0, 0, 0)` = `0x0803FE9C(0)` 起步、沿 `0x0805A890` 扫描、只计 `0x0805BD98(current) != 0` 的条目
+
+```text
+if unit == 0xFFFF:
+    return 0
+
+count = 0
+table_ptr = 0x081E3780
+for y in 0..10:
+    for x in 0..19:
+        cell_tag = *table_ptr++
+        if cell_tag == 0 and 0x0803DCB4(x, y, unit) != 0:
+            count += 1
+
+return count
+```
+
+  - `0x0802D12C(mode, target_x, target_y, &out_x, &out_y)` 现在也可直接 exact：
+
+```text
+unit = 0x0803FE9C(mode)
+*out_x = 0xFFFF
+*out_y = 0xFFFF
+if unit == 0xFFFF:
+    return
+
+best_dist = 0xFF
+table_ptr = 0x081E3780
+for y in 0..10:
+    for x in 0..19:
+        cell_tag = *table_ptr++
+        if cell_tag != 0:
+            continue
+        if 0x0803DCB4(x, y, unit) == 0:
+            continue
+        dist = 0x0802CA2C(x, y, target_x, target_y)
+        if dist < best_dist or (dist == best_dist and 0x08071468(0x32) != 0):
+            best_dist = dist
+            *out_x = x
+            *out_y = y
+```
+
+    - **fixed `0x081E3780` deployment-template nearest accepted-slot picker for `0x0803FE9C(mode)`**
+
+```text
+proj_ok = 1
+
+if 0x0805BB6C(unit) != 0:
+    proj_ok = 0
+    proj_dir = (0x0803F050() != 0) ? 2 : 6
+    (proj_x, proj_y) = (x, y)
+    if 0x0803F7B8(&proj_x, &proj_y, proj_dir) != 0:
+        proj_ok = 0x0803DAFC(proj_x, proj_y, unit)
+
+return (0x0803DAFC(x, y, unit) != 0) && (proj_ok != 0)
+```
+
+  - `0x0803DAFC(x, y, unit)` 的 exact 边界当前也已足够写实：
+
+```text
+if 0x0803E8EC(x, y) != 0:
+    return 0
+if 0x0803E028(x, y) != 0:
+    return 0
+if 0x0803ED08(x, y, 0x0A) != 0 and 0x0805BA64(unit) == 0:
+    return 0
+
+terrain_lo   = 0x0200F960[y * 20 + x]
+battle_class = 0x0805BC24(unit)
+
+if 0x0803F000() != 0:
+    switch battle_class:
+        case 0: return terrain_lo == 0 or terrain_lo == 0x0B
+        case 1:
+        case 2: return terrain_lo == 1
+        case 3: return terrain_lo == 2
+        case 4:
+        case 5: return terrain_lo == 3
+
+if battle_class == 0:
+    return terrain_lo == 6
+
+return terrain_lo == 0x0803FAD0(current_battle_city, 0x08006DC8(unit))
+```
+
+    - **battle-side reinforcement placement-slot count over the fixed `0x081E3780` deployment template**
+  - `0x0804BC54(chosen_officer)` 不只是 `index 4` 的 placement helper，而是 **shared occupied-target resolver**，同时被 reinforcement placement 与 `0x0804BD8C` 的 occupied-cell path 复用：
+    - `return 0` = reject / 保持当前 flow，不切 selected root
+    - `return 1` = accept，但继续沿当前 selected-unit flow 返回
+    - `return 2` = rebind `0x0200FA3C` 到 `0x0805A6B8(chosen_officer)`，并切换 selected-unit root
+    - exact flow：
+
+```text
+chosen_root = 0x0805A6B8(chosen_officer)
+
+if chosen_root == 0x0200FA3C:
+    0x0804BC0C()
+    0x08032EF0()
+    if 0x0804AE20() != 0:
+        return 0
+    goto shared_tail
+
+if 0x0805C68C(0x0200FA3C, chosen_officer) != 0:
+    menu_count = 0x0802C658(0x0200FA3C, chosen_officer, &tmp_flags)
+    if menu_count != 0:
+        0x0804BC0C()
+        0x0802C85C(chosen_officer)
+        if 0x0804AE20() != 0:
+            return 0
+    goto shared_tail
+
+if 0x0805C558(chosen_officer, 0x0200F450[2]) == 0:
+    goto shared_tail
+if 0x0805C15C(chosen_officer) != 0:
+    goto shared_tail
+if 0x0805BE20(chosen_officer) != 0:
+    goto shared_tail
+if 0x0805C290(chosen_officer) != 0:
+    goto shared_tail
+if 0x0805C3F0(chosen_officer) != 0:
+    goto shared_tail
+
+0x0804BC0C()
+0x0200FA3C = chosen_root
+return 2
+
+shared_tail:
+if 0x0805C15C(0x0200FA3C) != 0:
+    return 0
+return 1
+```
+
+    - **battle-side reinforcement deployment / occupied-target resolver**
+
+#### enemy-target interaction menu
+
+`0x0804BC54` 的 path B 现在已经足够单独成节。
+
+- `0x0805BD18(officer) = 0x0803FF80(0x0805BC24(officer))`
+- `0x0803FF80(battle_class)` 的 exact 语义非常简单：
+  - `battle_class <= 2` -> `0`
+  - `battle_class >= 3` -> `1`
+- 因此 `0x0805C68C(a, b)` 就是：
+  - **比较两 unit 是否处于相反 battle side**
+
+`0x0802C658(current_selected, enemy_officer, out_flags)` 会建立一张 7-entry availability table。
+它会先求 `relation = 0x0802CB60(current_selected, enemy_officer)`，再按 exact 顺序填 7 个 halfword flag：
+
+```text
+index 0 -> out_flags[0x00] -> handler 0x08028CF1
+index 1 -> out_flags[0x02] -> handler 0x08029BD5
+index 2 -> out_flags[0x04] -> handler 0x0802A539
+index 3 -> out_flags[0x06] -> handler 0x0802A8F1
+index 4 -> out_flags[0x08] -> handler 0x0802975D
+index 5 -> out_flags[0x0A] -> handler 0x0802B3B9
+index 6 -> out_flags[0x0C] -> handler 0x0802B621
+```
+
+- `0x0802CA2C(ax, ay, bx, by)` 现在也已 exact 到 battle grid 上的 shared hex-distance helper：
+
+```text
+dx = abs(ax - bx)
+dy = abs(ay - by)
+
+if ((ax & 1) != 0 and ay < by) or ((ax & 1) == 0 and ay > by):
+    diag = floor((dx + 1) / 2)
+else:
+    diag = floor(dx / 2)
+
+return dx + max(0, dy - diag)
+```
+
+- `0x0802CB60(actor, target)` 则是这张 enemy-target menu 的 shared contact-distance helper：
+  - 先取 actor / target 当前 `(battle_x, battle_y)` 的 `hex_distance`
+  - 若 actor 或 target 是 `衝車 / 発石車`，则再经 `0x0803F7F0(xy, proj_mode)` 计算 extended / siege-subcell projection
+  - `proj_mode = 2` 当 `0x0803F050() != 0`，否则 `6`
+  - 最终返回：
+
+```text
+min(
+  hex_distance(actor_xy, target_xy),
+  hex_distance(actor_proj_xy, target_xy)      if actor is siege else INF,
+  hex_distance(actor_xy, target_proj_xy)      if target is siege else INF,
+  hex_distance(actor_proj_xy, target_proj_xy) if both are siege else INF,
+)
+```
+
+- `0x0802C658` 的返回值是 available entry count
+- `0x0802C85C(enemy_officer)` 则会：
+  - 用 `0x080BF360(0x020223A8, ..., out_flags, 0x081E361C, ..., 7)` 建 7-slot enemy-target menu
+  - 选中后按 `0x081E362C[index]` 取 handler pointer
+  - 再经 `0x080CBB3C(current_selected, enemy_officer, handler_ptr)` 分发
+- `0x080BF360` 本身现在也已可再收紧一层：
+  - 它不只是 generic menu builder
+  - 在 visible-slot loop 里会直接读取 `command_id = *(u16*)(descriptor_table + slot*2)`
+  - 然后执行：
+
+```text
+tile_label_base = 0x272 + command_id * 9
+0x0806B1E0(tile_label_base, 9, 0x8000, tmp_3x3_tile_buf)
+0x0806B320(dst_x, dst_y, 3, 3, tmp_3x3_tile_buf)
+```
+
+  - 同时把 visible command id 写进 `0x02022450 + visible_idx*2`
+  - 以及把对应坐标写进 `0x02022462 / 0x02022464`
+  - shared command-label atlas 的装载链也已 exact：
+    - `0x080473E8` 会先跑 `0x08034DB0(0x02030000, 0xA803)`
+    - 解出的 raw payload 长度是 `0x21C0` bytes = `0x10E` 个 4bpp tiles
+    - 然后整页搬到 runtime tile base `0x272`
+    - 因而 battle menu label atlas 精确是 `30` 个 `3x3` tile label
+  - 当前四组 `command_id` slice 也已 exact：
+    - `0x081E373E = 0..10` = top-level battle command menu
+    - `0x081E4A14 = 11..19` = battle stratagem menu
+    - `0x081E361C = 20..26` = enemy-target interaction menu
+    - `0x081E4B48 = 27..29` = `停戦` submenu
+    - **command-id -> shared 3x3 tile-label atlas blit**
+- 再结合 Nintendo 官方 VC《三國志IV》说明页 `vc_sg4_09.html` 的 `09_data_a.gif` attack-command 表 OCR，这张 7-entry enemy-target menu 的 public short label 现在也可收紧到：
+  - `index 0 / 0x08028CF1 = 通常`
+  - `index 1 / 0x08029BD5 = 一斉`
+  - `index 4 / 0x0802975D = 突撃`
+  - `index 5 / 0x0802B3B9 = 一騎`
+  - `index 3 / 0x0802A8F1 = 火矢`
+  - 其中 `0x081E368C = 攻撃%s` 是 shared confirm/apply prompt，不应再误当成 `index 0` 的菜单词
+- exact availability / family binding 现可写成：
+  - `index 0 / 0x08028CF1`：
+    - availability = `0x0802BFC4(current_selected) = !0x0805BB6C(current_selected)`
+    - 也就是 actor 不是 `衝車 / 発石車`
+    - 这里要区分两层地址语义：
+      - `0x08028CF1` = enemy-target menu handler table 里的 Thumb entry
+      - `0x08028CF0` = 同一条 `通常` apply family 的 direct-call code entry；manual/local-contact callers 走的是这颗 even code addr
+    - `0x08028CF0(actor, target)` 的 exact flow 已可固定成：
+
+```text
+save actor / target to local stack
+
+0x0803BB48(actor, target)
+0x08028990(actor, target, 1, 0)
+0x0805C194(actor, get_runtimeB_16(actor))
+0x0805B88C(actor, rand(3) + 1)
+0x080377D8(actor, target)
+
+if get_runtimeB_12(target) == 0:
+    0x0805E788(target, 0x0805BC24(actor), 1, 0)
+elif get_runtimeB_12(actor) == 0:
+    0x0805E788(actor, 0x0805BC24(target), 1, 0)
+```
+
+    - 其中：
+      - `0x0803BB48(actor, target)` = shared contact / pre-result presenter helper
+
+```text
+0x0805A780(actor,  &actor_x,  &actor_y)
+0x0805A780(target, &target_x, &target_y)
+0x0803BA50(actor_x, actor_y, target_x, target_y)
+```
+
+      - `0x0803BA50(actor_x, actor_y, target_x, target_y)` 的 exact flow：
+
+```text
+0x080BF204(0x020223D8)
+0x0803B79C(actor_x, actor_y, target_x, target_y, &proj_x, &proj_y)
+
+for outer in 0..5:
+    0x080B60D0(0x02013400, 9)
+    for inner in 0..1:
+        0x0803BA0C(proj_x, proj_y, inner + 1)
+        0x08036544(3)
+    0x08036544(2)
+
+0x080B60F8(0x02013400)
+0x0803B9DC(proj_x, proj_y)
+```
+
+      - `0x0803B79C(actor_x, actor_y, target_x, target_y, &proj_x, &proj_y)` = exact local-anchor picker for contact / hit effect
+
+```text
+(actor_lx,  actor_ly)  = (actor_x,  actor_y)
+(target_lx, target_ly) = (target_x, target_y)
+
+0x080363A8(&actor_lx,  &actor_ly)
+0x080363A8(&target_lx, &target_ly)
+
+if actor_lx == target_lx:
+    proj_x = actor_lx * 8
+    proj_y = min(actor_ly, target_ly) * 8 + 8
+else:
+    proj_x = min(actor_lx, target_lx) * 8 + 8
+    proj_y = min(actor_ly, target_ly) * 8 + 4
+```
+
+        - 这里的 `min` raw helper 就是 `0x0806AC84(a, b)`
+
+      - `0x0803B89C(actor, target, &proj_x, &proj_y)` = thin wrapper over `get_unit_xy(actor/target) -> 0x0803B79C(...)`
+
+      - `0x080377D8(actor, target)` = shared 2-entry result presenter wrapper：
+
+```text
+officer_list[0] = actor
+officer_list[1] = target
+
+value_list[0] = 0x080CBFB0(get_runtimeB_12(actor),  0x64)
+value_list[1] = 0x080CBFB0(get_runtimeB_12(target), 0x64)
+
+0x080375E4(officer_list, value_list, 2, 1)
+```
+
+      - `0x0805B88C` 在这里不是 abstract side-effect，而是：
+        - **沿 linked-root chain 给每名 officer 累加一次 `runtime-B +0x07` battle-side cost byte**
+    - 公开 short label 现可 final 成：
+      - **`通常` = single-target non-follow-up offensive apply**
+  - `index 1 / 0x08029BD5`：
+    - availability = `!0x0803F000() && effective_leadership(linked_root(current_selected)) > 0x45`
+    - `0x0805B670(current_selected)` 现已 exact 到：
+      - `linked_root = 0x0805A6B8(current_selected)`
+      - `effective_leadership = 0x0805B528(linked_root) = 0x080069D8(linked_root)`
+      - `0x08006968` 直读 `profile +0x1E = 统率`
+      - `0x080069D8` 在 `0x0800698C` 的 base 统率上叠加 `0x0805FF2C(officer, 0)`；若 additive 已达 `100` 则直接返回 `100`
+    - top-level 先经 `0x08029784(current_selected, enemy_officer, list)` 建 **same-side local-neighbor co-attacker list**
+    - `0x08029784` 的 list source 是 `0x0804D658(target, out_list)`
+    - `0x0804D658(unit, out_list)` = around-unit opposite-side local-neighbor count/list wrapper
+      - exact flow：
+
+```text
+(x, y) = get_unit_xy(unit)
+side = 0x0805BD18(unit)
+0x0804D368(x, y, side ^ 1, 0, out_list)
+```
+
+    - `0x0804D368(x, y, wanted_side, mode, out_list)` = shared local-neighbor unit collector
+      - exact flow：
+
+```text
+mode_bit = mode & 1
+
+if out_list == NULL:
+    list_base = stack+0x28                # local 7-slot halfword scratch
+    dir_code_list = 0x081E47EC            # fixed [1,2,3,4,5,6]
+else:
+    list_base = out_list
+    dir_code_list = 0x0802E0D4(stack+8)   # shuffled [1,2,3,4,5,6]
+
+prefill list_base[0..6] = 0xFFFF
+write_ptr = list_base
+
+for i in 0..5:
+    dir_code = dir_code_list[i]
+    unit = 0x0804D2F0(x, y, dir_code)
+    if unit == 0xFFFF:
+        continue
+
+    if mode_bit != 0 and 0x0805AF48(unit) <= 0x1E:
+        continue
+
+    dup = 0
+    for prev in (i - 1) down to 0:
+        if list_base[prev] == unit:
+            dup = 1
+            break
+
+    if dup == 0 and 0x0805BD18(unit) == wanted_side:
+        *write_ptr++ = unit
+
+return (write_ptr - list_base) >> 1
+```
+
+      - `0x0804D2F0(x, y, dir_code)` = one-step projected occupant lookup
+        - exact flow：
+
+```text
+proj_x = x
+proj_y = y
+
+if 0x0803F7B8(&proj_x, &proj_y, dir_code) == 0:
+    return 0xFFFF
+
+return 0x0803DF98(proj_x, proj_y)
+```
+      - `0x0804D55C(x, y, out_list)` = current-turn same-side local-neighbor count/list wrapper：
+
+```text
+current_side = 0x0803FF80(0x0200F450[2])
+0x0804D368(x, y, current_side, 0, out_list)
+```
+
+      - `0x0804D5A8(unit, out_list)` = around-unit same-side local-neighbor count/list wrapper：
+
+```text
+(x, y) = get_unit_xy(unit)
+side = 0x0805BD18(unit)
+0x0804D368(x, y, side, 0, out_list)
+```
+
+      - `0x0804D5F8(x, y, out_list)` = current-turn opposite-side local-neighbor count/list wrapper：
+
+```text
+current_side = 0x0803FF80(0x0200F450[2])
+0x0804D368(x, y, current_side ^ 1, 0, out_list)
+```
+
+      - `0x0804D6BC(x, y, out_list)` = current-turn opposite-side local-neighbor count/list wrapper + `mode_bit = 1`
+      - `0x0804D724(unit, out_list)` = around-unit opposite-side local-neighbor count/list wrapper + `mode_bit = 1`
+    - 若 count `== 1` 直接回落到 `index 0 / 0x08028CF1`
+    - 若 count `> 1` 则进入 cooperative / surrounding assault family；公开 short label 现可 final 成 `一斉`
+    - `0x08029BD5` 的 exact apply 现已可固定成：
+
+```text
+first pass over helper_list:
+    total_helper_strength += get_runtimeB_12(helper)
+    0x0805C194(helper, 0x0805B044(helper))
+    0x080BB714(0x020221FC, helper)
+    0x0805B88C(helper, rand(3) + 1)
+
+0x0803BC54(target, helper_list, helper_count)
+
+second pass over helper_list:
+    helper_loss = 0x08029880(helper, target, total_helper_strength, helper_count)
+    record helper_loss into the parallel halfword list
+    if get_runtimeB_12(target) == 0:
+        break
+
+prepend target + target_loss to the same presenter list
+0x080375E4(...)
+0x080378D4(target, target_loss, 1)
+sweep helper_list again and route any zeroed helper through 0x0805E788(...)
+```
+
+      - `0x0803BC54(target, helper_list, helper_count)` = cooperative-assault staging / presenter wrapper
+        - exact flow：
+
+```text
+0x080B60F8(0x02013400)
+0x080BF204(0x020223D8)
+alloc scratch from 0x08280708
+
+target_lx = battle_x(target)
+target_ly = battle_y(target)
+0x080363A8(&target_lx, &target_ly)
+
+for i in 0 .. helper_count-1:
+    helper = helper_list[i]
+    0x0803B89C(target, helper, &anchor_x[i], &anchor_y[i])
+
+for phase in 0 .. 0x13:
+    if 0x080B6118(0x02013400) == 0:
+        0x080B60D0(0x02013400, 0x0A)
+
+    frame_code = ((phase >> 1) & 1) + 1
+    0x0803BBB0(anchor_x, anchor_y, helper_count, 0x00FF, frame_code)
+
+0x0803BBB0(anchor_x, anchor_y, helper_count, 0x00FF, 0)
+0x080015B0(0, 1)
+```
+
+      - `0x0803BBB0(x_list, y_list, count, unused_r3, frame_code)` = phased pairwise-anchor presenter loop
+
+```text
+for i in 0 .. count-1:
+    encoded = frame_code | (i << 4)
+    0x0803B918(x_list[i], y_list[i], encoded)
+    0x08036544(1)
+```
+
+        - 这颗 `unused_r3` 当前 caller 里固定传 `0x00FF`，本体未消费
+
+      - `0x0803B918(local_x8, local_y8, encoded)` = exact cooperative-anchor sprite materialize / clear helper
+
+```text
+slot_group = 0x080CC028(encoded >> 4, 3)   # (encoded >> 4) % 3
+phase_nibble = encoded & 0x0F
+
+if phase_nibble in {1, 2}:
+    tile_attr = 0x6528 + (phase_nibble - 1) * 4
+    0x08001630(local_x8, local_y8, tile_attr, 0x40000000)
+elif phase_nibble == 0:
+    0x080015B0(slot_group, 1)
+else:
+    no-op
+```
+      - `0x080375E4(officer_list, value_list, count, mode)` = shared battle-result presenter dispatcher
+        - exact flow：
+
+```text
+for i in 0 .. count-1:
+    officer = officer_list[i]
+    local_x[i] = battle_x(officer)
+    local_y[i] = battle_y(officer)
+    0x080363A8(&local_x[i], &local_y[i])
+
+if mode != 0:
+    0x08036A4C(local_x, local_y, value_list, count)
+else:
+    0x08037424(local_x, count, value_list, local_y)   # reorder the three parallel lists in-place
+
+    for i in 0 .. count-1:
+        sign_list[i] = (-1 if i < (count >> 1) else 1)
+
+    if count == 3 and local_x[0] == local_x[1]:
+        sign_list[1] = sign_list[0]
+
+    0x08036E74(local_x, local_y, sign_list, value_list, count)
+
+0x08036544(3)
+```
+
+        - 也就是：
+          - `mode != 0` 直接走 value-only result presenter
+          - `mode == 0` 会先把 `local_x / local_y / value_list` 三张并行表做一次 in-place reorder，再按位置构造 `sign_list`
+      - `0x08037424(primary_list, count, secondary_a, secondary_b)` = shared 3-list in-place reorder helper
+
+```text
+for outer in 0 .. count-1:
+    for inner in count-1 down to outer+1:
+        if primary_list[inner] < primary_list[inner - 1]:
+            swap(primary_list[inner],   primary_list[inner - 1])
+            swap(secondary_b[inner],   secondary_b[inner - 1])
+            swap(secondary_a[inner],   secondary_a[inner - 1])
+```
+
+        - **以 `primary_list` 升序为主键、并镜像交换另外两张 halfword 表的 bubble-sort helper**
+      - `0x080378D4(officer, value, clamp_mode)` = shared cell-value write helper
+
+```text
+if clamp_mode == 0:
+    value = min(value, get_runtimeB_12(officer))
+
+x = battle_x(officer)   # via 0x0805A738
+y = battle_y(officer)   # via 0x0805A75C
+0x08037330(x, y, value, 0)
+```
+
+        - 当前 direct 证据还能再收紧到：
+          - `clamp_mode != 0` 时不会再对 `value` 做任何截断
+          - 最终固定走 `mode = 0` 的 signed floating-number presenter，而不是 `0x08036A4C` 那条 value-only path
+
+      - `0x08037880(officer)` = shared single-unit percent-value presenter/write wrapper
+
+```text
+x = battle_x(officer)
+y = battle_y(officer)
+value = 0x080CBFB0(get_runtimeB_12(officer), 0x64)
+0x08037330(x, y, value, 1)
+```
+
+      - `0x08037330(x, y, value, mode)` = shared 1-entry battle-cell value presenter wrapper
+
+```text
+alloc scratch from 0x08280708
+
+local_x = x
+local_y = y
+0x080363A8(&local_x, &local_y)
+
+if mode != 0:
+    0x08036A4C(&local_x, &local_y, &value, 1)
+else:
+    sign = (-1 if 0x0803F050() != 0 else 1)
+    0x08036E74(&local_x, &local_y, &sign, &value, 1)
+
+0x08036544(3)
+```
+
+      - `0x08036A4C(local_x, local_y, value_list, count)` = shared value-only staged numeric presenter
+        - exact flow：
+
+```text
+count_u8 = count
+min_x = 0x100
+max_x = 0
+min_y = 0x100
+max_y = 0
+
+for i in 0 .. count-1:
+    abs_x[i] = local_x[i] * 8
+    abs_y[i] = local_y[i] * 8 + 8
+    min_x = min(min_x, abs_x[i])
+    max_x = max(max_x, abs_x[i])
+    min_y = min(min_y, abs_y[i])
+    max_y = max(max_y, abs_y[i])
+
+for i in 0 .. count-1:
+    0x080365A4(i, abs_x[i], abs_y[i] - min_y, value_list[i], 1)
+
+for tick in 0 .. 7:
+    for i in 0 .. count-1:
+        0x08036984(i, abs_x[i], abs_y[i] + (tick - 8))
+    0x08036544(1)
+
+0x08036544(count * 60)
+
+while True:
+    poll = 0x0807F5F0()
+    if poll == 0:
+        break
+    if 0x0807F5F0() & 0x2000:
+        break
+
+for i in 0 .. count-1:
+    0x080369BC(i)
+```
+
+          - **value-only battle floating-number family with absolute-grid staging, 8-step vertical drift, and count-scaled linger**
+      - `0x08036E74(local_x, local_y, sign_list, value_list, count)` = shared signed staged numeric presenter
+        - exact flow：
+
+```text
+count_u8 = count
+min_x = 0x100
+max_x = 0
+min_y = 0x100
+max_y = 0
+
+for i in 0 .. count-1:
+    abs_x[i] = local_x[i] * 8 - sign_list[i] * 2
+    abs_y[i] = local_y[i] * 8 + 8
+    min_x = min(min_x, abs_x[i])
+    max_x = max(max_x, abs_x[i])
+    min_y = min(min_y, abs_y[i])
+    max_y = max(max_y, abs_y[i])
+
+for i in 0 .. count-1:
+    shown_value = 0x080CBFB0(value_list[i], 0x64)
+    0x080365A4(i, abs_x[i], abs_y[i] - min_y, shown_value, 0)
+
+for tick in 0 .. 7:
+    step = 0x080CBB6C(tick + 8, 3)
+    for i in 0 .. count-1:
+        drift_x = abs_x[i] + sign_list[i] * step
+        drift_y = abs_y[i] + (tick - 8)
+        0x08036984(i, drift_x, drift_y)
+    0x08036544(1)
+
+0x08036544(0x3C)
+
+while True:
+    poll = 0x0807F5F0()
+    if poll == 0:
+        break
+    if 0x0807F5F0() & 0x2000:
+        break
+
+for i in 0 .. count-1:
+    0x080369BC(i)
+```
+
+        - 也就是：
+      - `0x080365A4(slot_idx, local_x, local_y, value, style_flag)` = shared battle numeric-glyph materializer
+
+```text
+hundreds = 0x080CBFB0(0x080CC028(value, 1000), 100)
+tens     = 0x080CBFB0(0x080CC028(value, 100), 10)
+ones     = 0x080CC028(value, 10)
+
+digit_ptr_h = 0x0803657C(hundreds)
+digit_ptr_t = 0x0803657C(tens)
+digit_ptr_o = 0x0803657C(ones)
+
+staging = 0x02030000
+copy 1/2/3 digit records into staging with digit-count-dependent alignment
+0x080013C8(slot_idx * 2, staging, 4, 2)
+
+tile_attr =
+    (0x5400 | (slot_idx * 2)) if style_flag != 0
+    else (0xB400 | (slot_idx * 2))
+
+0x08001630(local_x, local_y, tile_attr, 0x400000)
+```
+
+        - 当前 direct 证据还能再收紧到：
+          - digit record base = `0x0203B580`
+          - digit record stride = `0x20`
+          - `style_flag != 0` 与 `style_flag == 0` 的两条 tile-attr family 分别走 `0x5400` 与 `0xB400`
+      - `0x0803657C(digit)` = shared digit-record pointer getter
+
+```text
+return 0x0203B580 + digit * 0x20
+```
+
+      - `0x08036544(frames)` = thin frame-wait wrapper
+
+```text
+while (--frames) != 0xFFFF:
+    0x0807F658(0)
+```
+
+      - `0x08036984(slot_idx, local_x, local_y)` = shared numeric-sprite relocate/apply wrapper
+
+```text
+0x08001700(slot_idx, local_x, local_y, 1, 0, 1)
+```
+
+      - `0x080369BC(slot_idx)` = thin numeric-sprite clear wrapper
+
+```text
+0x080015B0(slot_idx, 1)
+```
+
+    - `0x08029880(helper, target, total_helper_strength, helper_count)` 的 exact core 可直接写成：
+
+```text
+helper_pool = total_helper_strength + 1
+
+lhs =
+  0x080288D4(
+    helper,
+    target,
+    floor(0x080284DC(target, 0) * get_runtimeB_12(helper) / helper_pool)
+  )
+
+rhs =
+  0x080288D4(
+    target,
+    helper,
+    0x080284DC(helper, 0)
+  )
+
+ratio = 0x08071278(lhs, rhs)              ; 100*lhs/(lhs+rhs), both zero -> 50
+comp  = 100 - ratio
+
+sq_ratio = ratio * ratio
+sq_comp  = comp * comp
+sq_sum   = sq_ratio + sq_comp
+
+shared_block = floor(get_runtimeB_12(target) * get_runtimeB_12(helper) / helper_pool)
+target_block = floor(shared_block / 12) + 1
+helper_block = floor(get_runtimeB_12(helper) / 12) + 1
+
+target_loss_pre =
+  0x0802892C(target_block, sq_comp, sq_sum)
+  + floor(helper_block * (rand(10) + 10) / target_block)
+
+helper_loss_pre =
+  0x0802892C(helper_block, sq_ratio, sq_sum)
+  + floor(target_block * (rand(15) + 5) / helper_block)
+
+helper_loss_pre -= floor(helper_loss_pre * (helper_count - 1) / 20)
+
+target_loss = min(get_runtimeB_12(target), target_loss_pre)
+helper_loss = min(get_runtimeB_12(helper), helper_loss_pre)
+
+0x0805AD9C(target, target_loss)
+0x0805AD9C(helper, helper_loss)
+
+return helper_loss
+```
+
+    - 其中 `0x0802892C(base, num, den)` 本身也已可直接实现成：
+
+```text
+floor(floor(base * (rand(0x29) + 0x50) / 100) * num / den) + rand(0x32) + 1
+```
+  - `index 2 / 0x0802A539`：
+    - availability 只接受 `弩兵 / 強弩 / 連弩`
+    - `0x0802C1E4(actor, target, relation)` 现在也已 exact：
+
+```text
+if actor not in {弩兵, 強弩, 連弩}:
+    return 0
+
+actor_tag  = 0x0805C470(actor)
+target_tag = 0x0805C470(target)
+
+if actor_tag == 15:
+    return 0
+
+if !0x0803F000():                                  # naval
+    return (
+        (actor is 弩兵 or actor is 連弩) and relation <= 3
+    ) or (
+        actor is 強弩 and relation <= 4
+    )
+
+if (actor_tag == 10 and target_tag == 10) or (
+    actor_tag not in {10, 15} and target_tag not in {10, 15}
+):
+    return (
+        (actor is 弩兵 or actor is 連弩) and relation <= 3
+    ) or (
+        actor is 強弩 and relation <= 4
+    )
+
+terrain_mix = 0x0805C4F0(actor, target)
+dist2 = relation * relation + terrain_mix * terrain_mix
+
+if actor is 弩兵:
+    return dist2 <= 0x3D
+if actor is 強弩:
+    return dist2 <= 0x55
+return dist2 <= 0x48                           # 連弩
+```
+
+    - 属于 **弓/弩系 ranged damage family**
+      - `0x08029F04(unit, mode)` = **shared ranged / bombard score core**
+        - `mode == 0` 给 `弩 / 強弩 / 連弩`
+        - `mode == 1` 给 `発石`
+        - exact core：
+
+```text
+officer_count = max(1, 0x08040BC0(unit, 0))
+
+if mode == 0:
+    stat_term = 225 * 0x0804DB1C(unit, 0)
+else:
+    stat_term = 0
+
+morale_term = 0x0805B550(unit) + floor(0x0805B580(unit) / 2)
+group_term = floor(floor(0x0805B8EC(unit) / officer_count) / 3)
+status_term = 0x0805AEE8(unit) + 0x0805AF48(unit)
+
+avg_term = floor((morale_term + stat_term + group_term + status_term) / 2)
+return floor(avg_term * get_runtimeB_12(unit) / 1600) + 1
+```
+
+      - `0x0802A06C(actor, target)` = **shared ranged damage core**
+
+```text
+terrain_seed = 0x0802CB60(actor, target)
+
+if 0x0803F000() == 0:
+    base = 225 * (terrain_seed + 1)
+else:
+    actor_tag = 0x0805C470(actor)
+    target_tag = 0x0805C470(target)
+
+    if (actor_tag == 10 and target_tag == 10) or (
+        actor_tag not in {10, 15} and target_tag not in {10, 15}
+    ):
+        base = 225 * (terrain_seed + 1)
+    else:
+        terrain_mix = 0x0805C4F0(actor, target)
+        base = 225 * (floor((terrain_seed * terrain_seed + terrain_mix * terrain_mix) / 11) + 1)
+
+actor_score = 0x08029F04(actor, 0)
+target_score = 0x08029F04(target, 0)
+
+temp =
+    floor(
+        actor_score * base
+        / 0x08070FB0(get_runtimeB_12(target) - target_score)
+    )
+
+temp = floor(temp * 6 / (0x08028820(target, actor) + 2))
+
+if actor passes 0x0805BABC(actor) != 0:
+    temp = floor(temp * 3 / 2)
+if actor passes 0x0805BAE8(actor) != 0:
+    temp *= 3
+
+damage = floor(temp * (rand(40) + 80) / 100) + 10
+```
+
+      - `0x0802A539(actor, target)` 的 apply tail 也已 exact：
+
+```text
+0x0803C3C8(actor, target, 0)
+damage = 0x0802A06C(actor, target)
+0x0802A4E0(target, damage)      ; presenter only
+0x0805AD9C(target, damage)
+0x08037880(target)
+
+if get_runtimeB_12(target) == 0:
+    0x0805E788(target, 0x0805BC24(actor), 1, 0)
+else:
+    0x0802A2D0(actor, target, 0, 0)
+
+0x0805C194(actor, get_runtimeB_16(actor))
+0x0805B88C(actor, rand(3) + 1)
+```
+  - `index 3 / 0x0802A8F1`：
+    - availability = `0x0805B820(current_selected) != 0 && !0x0803F000() && battle_work[0x0D] not in {3,4}`
+    - 也就是：
+      - actor 的 linked-root `runtime-B +0x18` raw capability byte 非零
+      - 必须是海戦
+      - `0x0200F3EC[0x0D]` 不能是 `3 / 4`
+    - success tail `0x0802A764 -> 0x0802A674 -> 0x0803E968(x, y, 1)` 会向邻接格写 fire bit
+    - 属于 **incendiary / 火矢 family**
+  - `index 4 / 0x0802975D`：
+    - availability = `0x0802C028(actor, target)`，现已 exact：
+
+```text
+if 0x0803F000() != 0:                           # non-naval
+    return (
+        !is_siege(actor)
+        and !is_siege(target)
+        and 0x0805C614(target) == 0
+        and 0x0805C470(actor) != 15
+        and 0x0805C470(target) != 15
+    )
+
+return 0x0803EF78() == 0                        # naval
+```
+
+    - 属于 **enemy-target direct attack family**
+    - `0x0802975D` 自身只是 wrapper，直接落到 `0x08029354(actor, target)`
+    - `0x08029354` 下面现已可拆出五条 exact subfamily：
+      - `0x08028DC8(unit)` = **rare post-assault wounded-officer chooser inside the unit chain**
+        - 它会先用 `0x08040BC0(unit, officer_list)` 取 unit 内 officer list
+        - 过滤 `0x08007D5C(candidate) != 0` 的候选
+        - 其余候选按 `0x08006AF4(candidate) = effective martial` 取最小值优先
+        - 同值时若已有 current best，则用 `rand100() < 50` 做 tie-break
+        - 无候选时返回 `0xFFFF`
+      - `0x080290C8(actor, target)` = **rare post-assault wounded-officer side chooser**
+
+```text
+if rand100() < 98:
+    return 0xFFFF
+
+a15 = get_runtimeB_15(actor)
+t15 = get_runtimeB_15(target)
+a_troops = get_runtimeB_12(actor)
+t_troops = get_runtimeB_12(target)
+diff15 = abs(a15 - t15)
+
+if diff15 > 0x13:
+    return actor if a15 < t15 else target
+
+if diff15 >= 2 * min(a_troops, t_troops):
+    return actor if a_troops < t_troops else target
+
+return actor if rand100() < 0x46 else target
+```
+
+      - `0x080291E0(actor, target, chosen_unit)` = **rare officer-wound apply / presenter family**
+        - `chosen_officer = 0x08028DC8(chosen_unit)`；若回 `0xFFFF` 直接退出
+        - `roll = rand(100)` 后分三档：
+
+```text
+if roll <= 0x3B:
+    wound_tier = 1
+elif roll <= 0x59:
+    wound_tier = 2
+else:
+    wound_tier = 3
+
+wound_level = floor(wound_tier / 3) + 1   ; 1 / 1 / 2
+```
+
+        - exact apply：
+
+```text
+0x08007D8C(chosen_officer, wound_level)
+0x0805B298(chosen_officer, wound_level * 5)
+```
+
+        - message family 已有 direct string / table 直证：
+          - `0x081E356C` -> `0x080DA54C / 0x080DA55C / 0x080DA564`
+          - `0x081E3558 = に\n傷を負わせました`
+          - `0x081E1B04 = しました`
+          - `0x080DA54C = %sが怪我を%s`
+          - `0x080DA564 = 今の突撃で%s%s`
+      - `0x08028F08(actor, target)` = **direct-attack follow-up chance gate**
+
+```text
+lhs =
+    sum_effective_martial_over_unit_chain(actor)
+  + get_runtimeB_14(actor)
+  + get_runtimeB_15(actor)
+  + floor(sum_effective_martial_over_unit_chain(actor) / 3)
+
+rhs =
+    sum_effective_martial_over_unit_chain(target)
+  + get_runtimeB_15(target)
+  + floor(get_runtimeB_14(target) / 2)
+
+lhs = max(0, lhs - rhs)
+chance = lhs + rand(10)
+success = rand100() < chance
+```
+
+        - 其中 `sum_effective_martial_over_unit_chain(officer)` 由 `0x0805B310` 计算：
+          - 从 `linked_root = 0x0805A6B8(officer)` 开始
+          - 沿 `0x0805AB40 = runtime-B +0x0E next` 扫整条 chain
+          - 对每个 officer 累加 `0x08006AF4(officer) = effective martial`
+      - `0x08028FF0(actor, target)` = **direct-attack follow-up placement gate**
+
+```text
+if !0x08028F08(actor, target):
+    return 0
+
+x, y = get_unit_xy(target)
+dir  = 0x0803F8D0(actor, target)
+
+if 0x0803F7B8(&x, &y, dir) == 0:
+    return 0
+if 0x0803E028(x, y) != 0:
+    return 0
+if 0x0803E8EC(x, y) != 0:
+    return 0
+if dir == 0x0F:
+    return 0
+if 0x0805BA64(actor) != 0 and dir == 5:
+    return 0
+return 1
+```
+
+        - 其中这里的 `0x0803E8EC(x, y)` 已不再按 placeable gate 解释，而是：
+          - **shared battle-cell effect / fire-bit gate**
+        - `0x0803F8D0(actor, target)`：
+          - exact 到：
+            - **battle-grid relation-direction code between actor and target**
+          - exact flow：
+
+```python
+actor_x = get_unit_x(actor)
+actor_y = get_unit_y(actor)
+target_x = get_unit_x(target)
+target_y = get_unit_y(target)
+
+return 0x0803F828(actor_x, actor_y, target_x, target_y)
+```
+
+          - 其中 `0x0803F828(actor_x, actor_y, target_x, target_y)` 的 exact flow：
+
+```text
+for dir_code in 0..6:
+    x = actor_x
+    y = actor_y
+    0x0803F7B8(&x, &y, dir_code)
+    if x == target_x and y == target_y:
+        return dir_code
+
+return 0xFF
+```
+        - 因而 `0x08029354` 不只是“打一轮伤害”，而是：
+          - **enemy-target direct assault family with repeat-count, rare officer-wound side effect, and follow-up placement gate**
+  - `index 5 / 0x0802B3B9`：
+    - availability = `0x0802C500(actor, target, relation)`，现已 exact：
+
+```text
+if !0x0803F000():                               # naval
+    return (
+        0x0803EF78() == 0
+        and relation == 1
+        and 0x0805C290(target) == 0
+        and !(
+            0x0805C470(actor) == 10 and 0x0805C470(target) == 10
+        )
+    )
+
+if 0x0805C290(target) != 0:
+    return 0
+if 0x0805C470(actor) == 15 or 0x0805C470(target) == 15:
+    return 0
+if 0x0805C470(actor) == 10 and 0x0805C470(target) == 10:
+    return 0
+
+if 0x0805C470(actor) == 10 or 0x0805C470(target) == 10:
+    return relation == 1
+
+terrain_mix = 0x0805C4F0(actor, target)
+return relation * relation + terrain_mix * terrain_mix <= 0x3D
+```
+
+    - `0x0802AFBC` 用 `0x081E3594` 直接弹 `誰が一騎討ちを\n仕掛けますか？ / 誰が一騎討ちを\n受けますか？`
+    - `0x081E35AB = 一騎討ちを挑んできました`
+    - 属于 **一騎討ち family**
+  - `index 6 / 0x0802B621`：
+    - availability = `0x0802C560(actor, target, relation)`，现已 exact：
+
+```text
+if !0x0803F000() or actor is not 発石車:
+    return 0
+
+target_tag = 0x0805C470(target)
+
+if target_tag not in {10, 15}:
+    return 3 <= relation <= 6
+
+terrain_mix = 0x0805C4F0(actor, target)
+dist2 = relation * relation + terrain_mix * terrain_mix
+return 9 < dist2 <= 0x62
+```
+
+    - 属于 **発石 / catapult-only bombardment family**
+    - `0x0802B4F8(actor, target)` 现在也已 exact 到 direct-hit damage core：
+
+```text
+base = 300
+target_tag = 0x0805C470(target)
+
+if target_tag == 10:
+    base += 50
+elif target_tag == 15:
+    base -= 50
+
+actor_score = 0x08029F04(actor, 1)
+target_score = 0x08029F04(target, 1)
+
+temp =
+    floor(
+        actor_score * base
+        / 0x08070FB0(get_runtimeB_12(target) - target_score)
+    )
+
+temp = floor(temp * 6 / (0x08028820(target, actor) + 1))
+damage_core = floor(temp * (rand(40) + 80) / 100) + 10
+```
+
+    - `0x0802B621(actor, target)` 的 direct-hit apply 也已 exact：
+
+```text
+damage = 0x0802B4F8(actor, target) + 200
+
+0x0802B464(actor, get_unit_x(target), get_unit_y(target))   ; impact-cell effect / presenter family
+0x080378D4(target, damage, 0)
+0x0805AD9C(target, damage)
+0x08037880(target)
+
+if get_runtimeB_12(target) == 0:
+    0x0805E788(target, 0x0805BC24(actor), 1, 0)
+else:
+    0x0802A2D0(actor, target, 1, 1)
+
+0x0805C194(actor, get_runtimeB_16(actor))
+0x0805B88C(actor, rand(3) + 1)
+```
+
+其中已锁定的一条是：
+
+- `index 4 / 0x0802975D -> 0x08029354`：
+  - 属于 **enemy-target direct attack family**
+      - `0x080284DC(unit, mode)` = **shared combat power core**
+        - exact flow：
+
+```text
+officer_count = 0x08040BC0(unit, 0)
+troops = get_runtimeB_12(unit)
+
+if officer_count == 0:
+    scale_base = 0x08070FB0(troops)
+else:
+    scale_base = floor(troops / 3)
+    avg_troops = floor(troops / officer_count)
+    if avg_troops > 10000:
+        scale_base -= floor((avg_troops - 10000) / 4)
+    scale_base = 0x08070FB0(scale_base)
+
+extra_term = 0
+if mode != 0:
+    if 0x0803EF78() != 0:
+        extra_term = 300 * 0x0804DB48(unit, 0)
+    elif unit is 歩兵:
+        extra_term = 150 * 0x0804DAC4(unit, 0)
+    elif unit is 騎兵:
+        extra_term = 300 * 0x0804DAF0(unit, 0)
+
+morale_term = 0x0805B550(unit) + floor(0x0805B580(unit) / 2)
+status_term = 0x0805AEE8(unit) + 0x0805AF48(unit)
+
+if officer_count == 0:
+    group_term = 0
+    extra_term = 0
+else:
+    group_term = floor(floor(0x0805B8EC(unit) / officer_count) / 3)
+    extra_term = floor(extra_term / officer_count)
+
+return floor((morale_term + group_term + extra_term + status_term) * scale_base / 5)
+```
+
+    - `0x0802876C(x, y)` = **shared battle-cell positional base byte**
+      - exact flow：
+
+```text
+terrain_lo = 0x0803EC88(x, y)
+base = [0xFF, 6, 5, 9, 11, 13, 6, 5, 4, 6, 6, 6, 0xFF, 0xFF, 0xFF, 5][terrain_lo]
+
+if 0x0803E8EC(x, y) != 0:
+    base = max(0, base - 2)
+
+weather = 0x0200F3EC[0x0D]
+if weather == 3:
+    base = max(0, base - (0x0803F000() != 0 ? 1 : 2))
+elif weather == 4:
+    base = max(0, base - (0x0803F000() != 0 ? 2 : 4))
+
+return base
+```
+
+    - `0x08028820(side_a, side_b)` = **shared battle-side position / matchup modifier byte**
+      - exact flow：
+
+```text
+metric_a = 0x0805C4A4(side_a)
+metric_b = 0x0805C4A4(side_b)
+pos_term = 0x0802876C(get_unit_x(side_a), get_unit_y(side_a))
+gap = abs(metric_a - metric_b)
+
+if metric_a > metric_b:
+    return pos_term + gap
+if metric_a < metric_b:
+    return max(0, pos_term - gap)
+return pos_term
+```
+
+    - `0x080288D4(side_a, side_b, base)` = **shared position-adjusted combat power**
+
+```text
+modifier = 0x08028820(side_a, side_b)
+return floor(base * (modifier + 1) / 10) + 1
+```
+
+    - `0x08028990(actor, target, mode, presenter_or_accum)` = **shared mutual-damage resolver**
+        - `mode == 1` = `index 0 / 0x08028CF1` / direct-call `0x08028CF0`
+        - `mode == 2` = `index 4 / 0x08029354`
+        - `mode == 3` = `slot2 / 0x08053610` repeated-injury apply family
+      - exact core：
+
+```text
+target_side_power =
+    0x080288D4(target, actor, 0x080284DC(target, 0))
+
+actor_side_power =
+    0x080288D4(actor, target, 0x080284DC(actor, 0))
+
+target_ratio = 0x08071278(target_side_power, actor_side_power)
+actor_ratio = 100 - target_ratio
+
+sq_target = target_ratio * target_ratio
+sq_actor  = actor_ratio * actor_ratio
+sq_sum    = sq_target + sq_actor
+
+target_troops = get_runtimeB_12(target)
+actor_troops  = get_runtimeB_12(actor)
+
+if mode == 2:
+    target_block = floor(target_troops / 28) + 1
+else:
+    target_block = floor(target_troops / 16) + 1
+
+actor_block = floor(actor_troops / 16) + 1
+
+target_loss_pre =
+    0x0802892C(target_block, sq_actor, sq_sum)
+    + floor(actor_block * (rand(10) + 5) / target_block)
+
+if target passes 0x0805BB6C(target) != 0:
+    target_loss_pre >>= 1
+
+target_loss = min(target_troops, target_loss_pre)
+0x0805AD9C(target, target_loss)
+
+actor_loss_pre =
+    0x0802892C(actor_block, sq_target, sq_sum)
+    + floor(target_block * (rand(15) + 5) / actor_block)
+
+actor_loss = min(actor_troops, actor_loss_pre)
+
+if mode == 2 or mode == 3:
+    presenter_or_accum[0] += target_loss
+    presenter_or_accum[2] += actor_loss
+else:
+    local_ids    = [target, actor]
+    local_losses = [target_loss, actor_loss]
+    0x080375E4(local_ids, local_losses, 2, 0)
+
+0x0805AD9C(actor, actor_loss)
+```
+
+      - raw flow 上还要注意一处顺序细节：
+        - target writeback 是先做的
+        - actor_loss 先算出来并暂存
+
+    - `index 0` = **single-target non-follow-up offensive apply**
+    - `index 4` = **direct assault / attack apply with repeat-count, optional wound side-effect, and follow-up placement gate**
+    - `slot2 / 同士討ち` success tail = **repeated-injury apply built on the same mutual-damage core**
+- `0x0803090C(x, y)`：
+    - **selected-unit empty-cell / siege-subcell one-step move family with optional post-step local attack**
+  - 相关 exact helper 现已可先固定三条：
+    - `0x08030194(x, y)` = direct selected-unit move apply
+
+```text
+selected = 0x0200FA3C
+old_xy = 0x0805A780(selected)
+
+0x0803E078(selected, 0)
+0x08035E50(old_xy)
+0x0805A7C4(selected, x, y)
+0x0803E078(selected, 1)
+0x08035E90(selected)
+0x0805C194(selected, 0x0805B044(selected))
+```
+
+    - `0x0803E078(officer, present_flag)`：
+      - exact 到：
+        - **shared battle occupancy-grid write helper over `0x0200F466`**
+      - exact flow：
+
+```text
+(x, y) = get_unit_xy(officer)
+if x > 0x13 or y > 0x0A:
+    return
+
+value = (present_flag != 0) ? officer : 0xFFFF
+cell_ptr = 0x0200F466 + 2 * (x + 20 * y)
+
+*cell_ptr = value
+
+if 0x0805BB6C(officer) != 0:
+    (proj_x, proj_y) = (x, y)
+    proj_mode = 0x0803F050() != 0 ? 2 : 6
+    0x0803F7F0(&proj_x, &proj_y, proj_mode)
+    proj_ptr = 0x0200F466 + 2 * (proj_x + 20 * proj_y)
+    *proj_ptr = value
+```
+
+    - `0x0805A780(officer, out_x, out_y)`：
+      - exact 到：
+        - **battle `(x, y)` getter from `runtime-B +0x0A/+0x0B`**
+      - exact flow：
+
+```text
+runtime_b = 0x0805A68C(officer)
+*out_x = runtime_b->u8[0x0A]
+*out_y = runtime_b->u8[0x0B]
+```
+
+    - `0x0805A7C4(officer, x, y)`：
+      - exact 到：
+        - **battle `(x, y)` setter to `runtime-B +0x0A/+0x0B`**
+      - exact flow：
+
+```text
+if x != 0x00FF:
+    if (x & 1) != 0 and y == 0x0A:
+        0x0803FEC4()   # raw side path
+
+    terrain_lo = 0x0803EC88(x, y)
+    if terrain_lo == 0 or terrain_lo == 0x0C or terrain_lo == 0x0D:
+        0x0803FEC4()   # raw side path
+
+runtime_b = 0x0805A68C(officer)
+runtime_b->u8[0x0A] = (u8)x
+runtime_b->u8[0x0B] = (u8)y
+```
+
+    - `0x08035DD4(x, y)`：
+      - exact 到：
+        - **shared battle-cell active refresh wrapper over `0x020223D8`**
+      - exact flow：
+
+```text
+0x080BE790(0x020223D8, x * 2, y * 2)
+0x0803576C(x, y, 0)
+```
+
+    - `0x08035E50(x, y)`：
+      - exact 到：
+        - **active-gated `0x08035DD4` wrapper**
+      - exact flow：
+
+```text
+obj = 0x020223D8
+if 0x080D0B78(obj) == 0:
+    return
+
+0x08035DD4(x, y)
+```
+
+    - `0x08035E90(officer)`：
+      - exact 到：
+        - **shared `get_unit_xy -> 0x08035E50` current-cell redraw wrapper**
+      - exact flow：
+
+```text
+if officer == 0xFFFF:
+    return
+
+(x, y) = get_unit_xy(officer)
+0x08035E50(x, y)
+```
+
+    - `0x0803576C(x, y, flags)`：
+      - exact 到：
+        - **shared battle-cell redraw dispatcher under `0x020223D8`**
+      - exact flow：
+
+```text
+occupant = 0x0803DF98(x, y)
+if occupant != 0xFFFF:
+    flags |= 0x08
+
+if 0x0803E8EC(x, y) != 0:
+    if 0x0803EF78() != 0 and occupant == 0xFFFF:
+        0x0803E968(x, y, 0)
+    else:
+        flags |= 0x01
+
+0x080355B4(x, y, flags)
+```
+
+        - 也就是：
+          - `0x0803576C` 本体只负责按 `occupant / firebit / 0x0803EF78 / 0x0803E968` 修正 `flags`
+          - terrain / occupant / overlay / flush 的真正 materialize 顺序都落在 `0x080355B4`
+
+    - `0x080355B4(x, y, flags)`：
+      - exact 到：
+        - **shared battle-cell redraw / materialize dispatcher under `0x020223D8`**
+      - exact flow：
+
+```text
+if 0x080D0B78(0x020223D8) == 0:
+    return
+
+(tmp_x, tmp_y) = (x, y)
+0x08036444(&tmp_x, &tmp_y)
+0x08034E98(tmp_x, tmp_y)
+
+terrain_lo = 0x0803EC88(x, y)
+if terrain_lo == 0x0F:
+    0x08034F94(x, y)
+elif (flags & 0x04) != 0:
+    0x080353E4()
+
+if (flags & 0x08) != 0:
+    occupant = 0x0803DF98(x, y)
+    if 0x0805C290(occupant) != 0 or 0x0805C3F0(occupant) != 0:
+        0x080BB040(0x020221FC, occupant)
+    else:
+        0x080BB24C(0x020221FC, occupant)
+
+if (flags & 0x01) != 0:
+    0x08035468()
+
+if (flags & 0x32) != 0:
+    0x080BEF04(0x020223D8, tmp_x, tmp_y)
+else:
+    0x080BEDF8(0x020223D8, tmp_x, tmp_y)
+
+0x080BDC84(0x020223D8, 0)
+```
+
+    - `0x08035818(x, y, occupant_or_ffff)`：
+      - exact 到：
+        - **shared `0x080355B4` flag-wrapper fed by firebit + optional occupant**
+      - exact flow：
+
+```text
+flags = 0
+if 0x0803E8EC(x, y) != 0:
+    flags |= 1
+if occupant_or_ffff != 0xFFFF:
+    flags |= 8
+
+0x080355B4(x, y, flags)
+```
+
+    - `0x08034E98(overlay_x, overlay_y)`：
+      - exact 到：
+        - **battle overlay-grid pointer getter plus current overlay/subcell snapshot seed into `0x020223D8`**
+      - exact flow：
+
+```text
+packed = overlay_x + overlay_y * 0x50
+
+0x080BED8C(0x020223D8, 0x08034E30(1, packed))
+0x080BED20(0x020223D8, 0x08034E30(0, packed))
+
+return 0x02039BC0 + packed * 2
+```
+
+    - `0x08034F44(x, y)`：
+      - exact 到：
+        - **shared battle overlay/subcell materialize + flush wrapper**
+      - exact flow：
+
+```text
+(overlay_x, overlay_y) = (x, y)
+0x08036444(&overlay_x, &overlay_y)
+0x080BEAF4(0x020223D8, x, y)
+0x080BDC84(0x020223D8, 0)
+```
+
+    - `0x08035ED8(officer)`：
+      - exact 到：
+        - **shared current-cell occupancy snapshot / clear / redraw / restore helper**
+      - exact flow：
+
+```text
+(x, y) = get_unit_xy(officer)
+saved_primary = 0x0803DF98(x, y)
+saved_proj = 0xFFFF
+
+0x0803E078(officer, 0)
+
+if 0x0805BB6C(officer) != 0:
+    (proj_x, proj_y) = (x, y)
+    dir = (0x0803F050() != 0) ? 2 : 6
+    0x0803F7F0(&proj_x, &proj_y, dir)
+    saved_proj = 0x0803DF98(proj_x, proj_y)
+
+0x08035E50(x, y)
+
+if saved_primary != 0xFFFF:
+    0x0803E078(saved_primary, 1)
+if saved_proj != 0xFFFF:
+    0x0803E078(saved_proj, 1)
+```
+
+    - `0x08035FCC(officer)`：
+      - exact 到：
+        - **shared current-cell occupancy pulse / redraw / restore helper**
+      - exact flow：
+
+```text
+(x, y) = get_unit_xy(officer)
+saved_primary = 0x0803DF98(x, y)
+saved_proj = 0xFFFF
+
+0x0803E078(officer, 1)
+
+if 0x0805BB6C(officer) != 0:
+    dir = 0x0803F050() != 0 ? 2 : 6
+    (proj_x, proj_y) = (x, y)
+    0x0803F7F0(&proj_x, &proj_y, dir)
+    saved_proj = 0x0803DF98(proj_x, proj_y)
+
+0x08035E50(x, y)
+0x0803E078(officer, 0)
+
+if saved_primary != 0xFFFF:
+    0x0803E078(saved_primary, 1)
+if saved_proj != 0xFFFF:
+    0x0803E078(saved_proj, 1)
+```
+
+      - 两条 helper 的唯一区别就是：
+        - `0x08035ED8` = `clear self -> redraw -> restore others`
+        - `0x08035FCC` = `show self -> redraw -> clear self -> restore others`
+
+    - `0x080363A8(ptr_x, ptr_y)`：
+      - exact 到：
+        - **battle-grid -> current `0x020223D8` local coordinate transform**
+      - exact flow：
+
+```text
+grid_x = *ptr_x
+grid_y = *ptr_y
+
+local_x = 0x080BECA8(0x020223D8, grid_x * 2)
+local_y = 0x080BEC7C(0x020223D8, grid_y * 2) + 2 + (grid_x & 1)
+
+*ptr_x = local_x
+*ptr_y = local_y
+```
+
+    - `0x080BF0F8(obj)`：
+      - exact 到：
+        - **cursor-subobject materialize wrapper over `0x080C0D48(obj + 0x38)`**
+      - exact flow：
+
+```text
+cursor = obj + 0x38
+0x080C0D48(cursor)
+```
+
+      - 也就是：
+        - `0x080BF0F8` 自身不做坐标投影；真正的 `battle-grid -> local` transform 与固定 `0x08001630(..., 0x7560, 0x80000000)` materialize call 都落在下游 `0x080C0D48`
+      - 其中：
+        - `0x080C0D48(cursor)`：
+
+```text
+(tmp_x, tmp_y) = (cursor->u16[0], cursor->u16[1])
+0x080363A8(&tmp_x, &tmp_y)
+
+if 0 <= tmp_x <= 0xF0:
+    0x08001630(
+        0,
+        (tmp_x - 1) * 8,
+        (tmp_y - 1) * 8,
+        0x7560,
+        0x80000000,
+    )
+```
+    - `0x080BF204(obj)`：
+      - 当前 exact 可写成：
+        - **paired cursor/presenter reset wrapper over `0x080C0E9C(obj + 0x38)` plus `0x080BC254(0x0202237C)`**
+      - exact flow：
+
+```text
+0x080C0E9C(obj + 0x38)
+0x080BC254(0x0202237C)
+```
+
+      - 其中：
+        - `0x080C0E9C(cursor)`：
+
+```text
+0x08001A30(0, 0xFF, 0xFF, 0xFF, 0, 0)
+0x080C0DB8(cursor)   # thin wrapper to 0x080015B0(0, 1)
+```
+
+          - 即：
+            - 先发一笔 fixed clear/setup call
+            - 再 clear cursor-side sprite slot `0`
+        - `0x080BC254(helper)`：
+
+```text
+if helper->u16[0x28/2] != 0:
+    helper->u16[0x28/2] = 0
+    0x080C8CDC(helper)
+
+if helper->u16[0x2A/2] == 1:
+    helper->u16[0x2A/2] = 0
+    0x08001700(0x24, 0xB0, 0, 1, 1, 0)
+    0x08001700(0x25, 0xD8, 0, 1, 1, 0)
+```
+
+      - 因而工程上最稳的读法是：
+        - `0x080BF204` 先跑 cursor-side fixed clear/setup，再把 `0x0202237C` helper object 的 `0x28 / 0x2A` 两颗 runtime flag 做 exact reset/apply tail
+    - `0x080BF110(obj, x, y)`：
+      - 当前 exact 可写成：
+        - **shared battle cursor seed / relocate wrapper**
+      - exact flow：
+
+```text
+0x080BE790(obj, x * 2, y * 2)
+0x080C0DCC(obj + 0x38, x, y)
+```
+
+      - 其中：
+        - `0x080C0DCC(cursor, x, y)`：
+
+```text
+0x080C0CEC(cursor, x, y)
+0x080C0D48(cursor)
+```
+
+        - `0x080C0CEC(cursor, x, y)`：
+
+```text
+if x > 0x13:
+    0x0803FEC4()
+if y > 0x0A:
+    0x0803FEC4()
+
+cursor->u16[0] = x
+cursor->u16[1] = y
+```
+
+      - 也就是：
+        - 它会先把 `0x020223D8` anchor 朝 `(x * 2, y * 2)` 对齐，再把 `obj + 0x38` 那颗 cursor-subobject 写到新 battle-grid 坐标，并立即走 `0x080C0D48` materialize
+    - `0x080BE790(obj, target_x2, target_y2)`：
+      - exact 到：
+        - **shared `0x020223D8` viewport / anchor clamp runner with optional step-scroll apply**
+      - exact flow：
+
+```text
+if obj->0x24 == 0 or obj->0x26 == 0:
+    return 0
+
+left   = target_x2 - 2
+right  = target_x2 + 2
+top    = target_y2 - 2
+bottom = target_y2 + 2
+
+flags = 0
+desired_x = 0
+desired_y = 0
+
+cur_x = 0x080D15E8(obj)
+if left < cur_x:
+    flags |= 1
+    desired_x = left
+elif cur_x + 0x1E <= right:
+    flags |= 1
+    desired_x = right - 0x1C
+
+cur_y = 0x080D15A0(obj)
+if top < cur_y:
+    flags |= 2
+    desired_y = top
+elif cur_y + 0x12 <= bottom:
+    flags |= 2
+    desired_y = bottom - 0x10
+
+if flags != 0:
+    0x080BE448(obj, desired_x, desired_y, flags)
+
+return flags
+```
+
+      - raw flag meanings：
+        - `bit0 = x-anchor changed`
+        - `bit1 = y-anchor changed`
+    - `0x080BB390(base, officer, old_x, old_y, new_x, new_y)`：
+      - exact 到：
+        - **shared `0x020221FC` init-entry movement tween runner for one officer**
+      - exact flow：
+
+```text
+0x080BAF1C(base, officer)
+
+entry = base + 0x10
+while 0x080BA410(entry) != officer:
+    entry += 0x20
+
+if 0x080BAF44(base, entry) == 0:
+    return
+
+0x080363A8(&old_x, &old_y)
+0x080363A8(&new_x, &new_y)
+
+dx = new_x - old_x
+dy = new_y - old_y
+
+for tick in 0..7:
+    0x080BA8A0(entry, dx, dy)
+    0x08036544(1)
+```
+
+    - `0x0802FFD0(x, y)` = direct move accept predicate over clicked cell
+
+```text
+if 0x0803E8EC(x, y) != 0:
+    return 0
+if 0x0803E028(x, y) != 0:
+    return 0
+
+if 0x0803EFBC() == 0:
+    return 1
+
+if 0x0804D92C(x, y) == 0:
+    return 0
+if 0x0804D9A0(selected) == 0:
+    return 0
+
+tag = 0x0805C4A4(selected)
+hi  = 0x0803EDA0(x, y)
+
+if tag == 5 and hi == 1:
+    return 1
+if tag == 1 and hi == 5 and 0x0803EEA8() != 0 and 0x0805BD6C(selected) == 0:
+    return 1
+return 0
+```
+
+    - `0x0804D724(selected, out_list)` = post-step local enemy-neighbor count/list builder
+      - exact flow：
+
+```text
+(current_x, current_y) = get_unit_xy(selected)
+side = 0x0805BD18(selected)
+0x0804D368(current_x, current_y, side ^ 1, 1, out_list)
+```
+
+      - 这里的 `mode = 1` 不是换 side，而是额外要求候选 unit 满足 `0x0805AF48(unit) > 0x1E`
+    - `0x080300E0(x, y)` = selected-unit move-target reachability predicate
+      - exact flow：
+
+```text
+(cur_x, cur_y) = 0x0805A780(0x0200FA3C)
+if (x, y) == (cur_x, cur_y):
+    return 0
+
+if 0x0802FFD0(x, y) != 0:
+    return 1
+
+readiness = 0x0805B044(0x0200FA3C)
+route_score = 0x0200F03C[y * 20 + x]
+return route_score <= readiness
+```
+
+        - **selected-unit clicked-cell move reachability over direct-move gate or prebuilt `0x0200F03C` route-score entry**
+
+  - `0x0803090C(x, y)` 本体的 exact flow 现在可写成：
+
+```text
+selected = 0x0200FA3C
+
+if 0x0802FFD0(x, y) != 0:
+    0x08030194(x, y)
+    return
+
+initial_readiness = 0x0805B044(selected)
+(current_x, current_y) = 0x0805A780(selected)
+0x0802E7E4(current_x, current_y, 2, initial_readiness)
+step_index = 0x0802F9A4(target_x, target_y, current_x, current_y)
+
+while initial_readiness != 0 and step_index != 0xFFFF:
+    dir_code = 0x0200F3C4[step_index]
+    if dir_code == 0x00FF:
+        break
+
+    (next_x, next_y) = (current_x, current_y)
+    current_lo = 0x0803EC88(current_x, current_y)
+    next_lo = 0x0803F7B8(&next_x, &next_y, dir_code)
+    if next_lo == 0:
+        break
+
+    step_cost = 0x0802E2A4(next_x, next_y)
+    occupant = 0x0803DF98(next_x, next_y)
+
+    if occupant != 0xFFFF:
+        if 0x0805C68C(selected, occupant) != 0:
+            break
+        if occupant != selected:
+            step_cost += 1
+
+    if initial_readiness < step_cost:
+        break
+
+    remaining = initial_readiness - step_cost
+    carry_cell_bit = 0
+
+    if 0x0803E8EC(current_x, current_y) != 0 and 0x0803EF78() != 0:
+        0x0803E968(current_x, current_y, 0)
+        carry_cell_bit = 1
+
+    0x08035ED8(selected)
+    if 0x0803DF98(current_x, current_y) == selected:
+        0x0803E078(selected, 0)
+    0x08035E50(current_x, current_y)
+
+    if carry_cell_bit != 0:
+        0x0803E968(next_x, next_y, 1)
+
+    0x0805A7C4(selected, next_x, next_y)
+    0x080BE790(0x020223D8, next_x * 2, next_y * 2)
+    0x080BB390(0x020221FC, selected, current_x, current_y, next_x, next_y)
+    0x08035FCC(selected)
+
+    if 0x0802EF64(current_x, current_y, current_lo, next_x, next_y, next_lo, &aux_x, &aux_y) != 0:
+        0x0802F318(aux_x, aux_y)
+
+    if 0x0803E7A8() != 0 and 0x0803E728(next_x, next_y) != 0 and 0x0805BD48(selected) != 0:
+        0x0803E770(next_x, next_y, 0)
+
+    if 0x0802F754(next_x, next_y, selected) != 0:
+        0x0805C194(selected, 0x0805B044(selected))
+        break
+
+    local_enemy_count = 0x0804D724(selected, &local_enemy_list)
+    if local_enemy_count != 0 and 0x0803E028(next_x, next_y) == 0 and remaining != 0:
+        if 0x0805BB6C(selected) == 0:
+            show confirm `0x081E368C = 攻撃%s`
+            if accepted:
+                move_ctx = 0x0804D658(selected, &local_enemy_list)
+                0x0803E078(selected, 1)
+                0x0802F7B4(selected, move_ctx, &local_enemy_list)
+
+        0x0805C194(selected, 0x0805B044(selected))
+        break
+
+    step_index -= 1
+
+0x0803E078(selected, 1)
+0x08035E50(next_x, next_y)
+0x08040F20(1)
+
+if 0x0805B044(selected) == initial_readiness:
+    return
+
+if 0x0805B044(selected) != 0 and 0x0805BB6C(selected) == 0:
+    move_ctx = 0x0804D658(selected, &local_enemy_list)
+    if move_ctx != 0:
+        show confirm `0x081E368C = 攻撃%s`
+        if accepted:
+            0x0802F7B4(selected, move_ctx, &local_enemy_list)
+
+0x0805C194(selected, 0x0805B044(selected))
+
+if 0x0802EE18(selected) != 0:
+    (tail_x, tail_y) = 0x0805A780(selected)
+    0x0802EE9C(tail_x, tail_y - 1)
+```
+
+    - `0x0802F754(x, y, selected)` = post-step immediate local-contact resolver
+
+```text
+if 0x0803E398(x, y) != 0 and 0x0805BD48(selected) != 0:
+    0x0802F690(selected, x, y)
+    return 1
+return 0
+```
+
+        - `0x0803E398(x, y)` = gated query wrapper over `0x0803E1F4(x, y, 0, 0, 0, 0)`
+          - 先拒绝 `0x0803F000() != 0`
+          - 再拒绝 `0x0803EF78() != 0`
+          - 再拒绝 `0x0803FE74() != 0`
+        - `0x0805BD48(selected)` 在这里不是泛化布尔，而只是 `battle_side(selected)`
+      - 因而 `0x0802F754()` 的 caller-side exact 条件其实是：
+
+    - `0x0802F7B4(selected, mode, id_list)` = local target chooser / direct-or-weakest-target attack apply family
+
+```text
+if mode == 1:
+    0x08028CF0(selected, id_list[0])
+    return
+
+if 0x0805C5DC(selected) != 0 and 0x0805BE20(selected) == 0:
+    while True:
+        0x0803CAF0()
+        canceled, pick_x, pick_y = chooser("どの部隊ですか？")
+        if canceled != 0:
+            0x0803CB00()
+            return
+
+        target = 0x0803DF98(pick_x, pick_y)
+        if target == 0xFFFF:
+            continue
+
+        for idx in 0..5:
+            if id_list[idx] == target:
+                0x0803CB00()
+                0x08028CF0(selected, target)
+                return
+        # chosen cell is not one of the offered local targets; reopen chooser
+
+if 0x0805ACF8(selected) <= 0x05DC:
+    return
+
+best_target = 0xFFFF
+best_strength = 0xFFFF
+for idx in 0..mode-1:
+    target = id_list[idx]
+    strength = 0x0805ACF8(target)
+    if best_strength >= strength:
+        best_strength = strength
+        best_target = target
+
+0x08028CF0(selected, best_target)
+```
+
+        - `mode == 1` = direct-first-target branch
+        - `mode != 1` 且 actor 过 `0x0805C5DC(selected)` 且未委任时，走 manual chooser
+        - 否则 `mode` 作为 candidate count，被 weakest-target auto-pick branch 消费
+    - `0x0802F41C(unit)` = random unwounded-officer chooser inside the same unit
+
+```text
+count = 0x08040BC0(unit, officer_list)
+
+repeat 100 times:
+    i = 0x08071500(count)
+    j = 0x08071500(count)
+    swap(officer_list[i], officer_list[j])
+
+for idx in 0..count-1:
+    if 0x08007D5C(officer_list[idx]) == 0:
+        return officer_list[idx]
+
+return 0xFFFF
+```
+
+    - `0x0802F544(unit)` = rare post-trigger officer-wound side-effect on the same unit
+
+```text
+candidate = 0x0802F41C(unit)
+
+if 0x08071468(3) != 0 and candidate != 0xFFFF:    # rand100() < 3
+    if 0x0805C5DC(candidate) != 0:
+        show `0x081E3674 -> 0x080DB208 = %s様、%sが怪我を%s`
+        commander_name = 0x0805C8F0(candidate)
+        officer_name   = 0x08008034(candidate)
+        suffix         = 0x081E1B04
+
+    wound_level = 0x08071500(4) + 1                # 1..4
+    0x0805B298(candidate, wound_level * 7)
+    0x08007D8C(candidate, wound_level)
+```
+
+    - `0x0802F5F8(unit)` = post-trigger troop-damage core on the same unit
+
+```text
+troops = get_runtimeB_12(unit)
+fire_term = floor((runtimeB_14(unit) + runtimeB_15(unit)) / 7)
+seed = floor(troops * (50 - fire_term) / 100) + 0x08071500(100)
+damage = min(troops, seed)
+
+0x080378D4(unit, damage, 0)
+0x0805AD9C(unit, damage)
+0x08037880(unit)
+```
+
+    - `0x0802F690(selected, x, y)` = shared post-step engineering-hazard trigger / apply / clear family
+      - caller-side 已可 exact 锁到：
+        - `0x0803E398(x, y)` 是对 family-0 的 gated query
+        - `0x0803E3FC(x, y, 0)` = clear wrapper over `0x0803E1F4(x, y, 0, 1, 0, 0)`
+
+```text
+0x0803E078(selected, 1)
+0x0802F358(x, y)
+0x0802F5F8(selected)
+
+other = 0x0803FE9C(0x0805BD18(selected) == 1 ? 0 : 3)
+msg_selected = 0x080773B4(0x1F48, selected)
+0x080B01C0(selected, msg_selected)
+if other != 0xFFFF:
+    msg_other = 0x080773FC(0x1F49, other, selected)
+    0x080B01C0(other, msg_other)
+
+0x0802F544(selected)
+0x0803E3FC(x, y, 0)
+```
+
+      - 再结合 `0x0802F754()` 的 side gate，这里运行时实际固定成：
+        - `other = 0x0803FE9C(0)`
+        - set selected hidden cell/state
+        - 播放 triggered-cell effect / timing loop
+        - 结算 same-unit troop damage
+        - 先发 selected-side `0x1F48` message，再按 `other != 0xFFFF` 发对侧 `0x1F49`
+        - 再结算 rare same-unit officer wound
+        - 最后 clear family-0 slot0 entry
+
+    - `0x0802F358(x, y)` 本体不是数值函数，而是 exact 的 triggered-cell effect / timing loop
+
+```text
+for tick in 0..5:
+    0x08035CF4(x, y)
+    0x0807F658(6 - tick)
+    0x08035E50(x, y)
+    0x0807F658(3)
+    0x08035C90(x, y)
+    0x0807F658(tick + 1)
+
+0x08035C90(x, y)
+0x0803D0C0(x, y, 6)
+0x0807F6FC(3)
+0x08035E50(x, y)
+```
+
+    - `0x0802EE18(selected)` = late post-step terrain-tag gate
+
+```text
+if 0x0803F000() == 0:
+    return 0
+if 0x0805BB6C(selected) != 0:
+    return 0
+if selected is 騎兵:
+    return 0
+
+(cur_x, cur_y) = 0x0805A780(selected)
+return 0x0803F7F0(&cur_x, &cur_y, 1) == 0x0C
+```
+
+    - `0x0802EE9C(x, y)` = exact terrain-tag `0x0C` chain clear / redraw family
+
+```text
+0x080BDEBC(0x020223D8)
+
+(cur_x, cur_y) = (x, y)
+while True:
+    0x0803ED4C(cur_x, cur_y, 0x0F)
+    0x08035E50(cur_x, cur_y)
+    if 0x0803F7F0(&cur_x, &cur_y, 1) != 0x0C:
+        break
+
+(cur_x, cur_y) = (x, y)
+if 0x0803F7F0(&cur_x, &cur_y, 4) != 0:
+    0x08035E50(cur_x, cur_y)
+
+0x080BDED0(0x020223D8)
+0x080BE790(0x020223D8, x * 2, y * 2)
+```
+
+    - `0x0803F660(ptr_x, ptr_y, dir, mode)` = parity-aware projected-neighbor resolver
+      - exact delta tables：
+        - x-delta table `0x081E3EA8 = [0, 0, +1, +1, 0, -1, -1, 0]`
+        - even-column y-delta table `0x081E3EF2 = [0, -1, -1, 0, +1, 0, -1, -2]`
+        - odd-column y-delta table  `0x081E3F3C = [0, -1, 0, +1, +1, +1, 0, -2]`
+      - 因而 `dir_code 0..6` 的 exact battle hex mapping 为：
+        - `0 = self`
+        - `1 = 上`
+        - `2 = 右上`
+        - `3 = 右下`
+        - `4 = 下`
+        - `5 = 左下`
+        - `6 = 左上`
+      - 只有 `0 <= new_x <= 0x13`、`0 <= new_y <= 0x0A` 时才继续
+      - 并且存在一条额外 hard reject：
+        - `new_y == 0x0A` 且 `new_x` 为奇数时直接失败
+        - 因而 battle board 的有效格更准确是 **20×11 staggered hex field with bottom-row odd columns invalid**（有效格总数 = `210`）
+      - 然后读 `terrain_lo = 0x0803EC88(new_x, new_y)`
+      - `mode == 0` 时会额外拒绝 `terrain_lo == 0 / 0x0C / 0x0D`
+      - 两种 mode 都要求 `terrain_lo <= 0x0F`
+      - 成功时写回 `(new_x, new_y)` 并返回 `terrain_lo`；失败返回 `0`
+    - `0x0803F7B8(ptr_x, ptr_y, dir)` = `0x0803F660(ptr_x, ptr_y, dir, 0)`
+      - 即 ordinary move / route projection wrapper
+    - `0x0803F7F0(ptr_x, ptr_y, dir)` = `0x0803F660(ptr_x, ptr_y, dir, 1)`
+      - 即 raw projection wrapper；不额外拒绝 `0 / 0x0C / 0x0D`
+    - `0x0802EF64(cur_x, cur_y, cur_lo, next_x, next_y, next_lo, &out_x, &out_y)` = complementary special-terrain `0x0C <-> 0x0F` chain trigger-anchor picker / predicate
+
+```text
+if cur_lo == 0x0F:
+    out_x = cur_x
+    out_y = cur_y
+
+    if next_lo == 0x0F:
+        return cur_x != next_x
+
+    return !(
+        cur_x == next_x and
+        cur_y + 1 == next_y
+    )
+
+if cur_y == 0:
+    return 0
+if 0x0803EC88(cur_x, cur_y - 1) != 0x0F:
+    return 0
+
+out_x = cur_x
+out_y = cur_y - 1
+
+if next_lo == 0x0F:
+    return !(
+        cur_x == next_x and
+        next_y + 1 == cur_y
+    )
+
+return 1
+```
+
+        - **在当前 cell 或其上方 `0x0F` anchor 之间挑触发点，并决定是否进入 special-terrain apply**
+    - `0x0802F318(anchor_x, anchor_y)` = special-terrain `0x0F` chain trigger wrapper
+
+```text
+if 0x0802F06C(anchor_x, anchor_y) != 0:
+    0x0802F1A4(anchor_x, anchor_y)
+```
+
+    - `0x0802F06C(anchor_x, anchor_y)` = exact contiguous-`0x0F` chain predicate
+
+```text
+if 0x0803EC88(anchor_x, anchor_y) != 0x0F:
+    return 0
+
+(x, y) = (anchor_x, anchor_y)
+while 0x0803E028(x, y) == 0 and 0x0803F7F0(&x, &y, 1) == 0x0F:
+    pass
+
+(x, y) = (anchor_x, anchor_y)
+while 0x0803F7F0(&x, &y, 4) == 0x0F:
+    if 0x0803E028(x, y) != 0:
+        return 0
+
+occupant = 0x0803DF98(x, y)
+if occupant == 0xFFFF:
+    return 1
+if 0x0805C6D0(occupant) == 0:
+    return 1
+
+return !(
+    0x0805A738(occupant) == x and
+    0x0805A75C(occupant) == y
+)
+```
+
+    - `0x0805C6D0(unit)` = special-terrain `0x0F` occupant gate
+
+```text
+if 0x0803F000() == 0:
+    return 0
+if 0x0805BB6C(unit) != 0:
+    return 0
+if unit is 騎兵:
+    return 0
+return 1
+```
+
+    - `0x0802F1A4(anchor_x, anchor_y)` = exact `terrain_lo 0x0F -> 0x0C` chain rewrite / redraw family
+
+```text
+0x080BDEBC(0x020223D8)
+
+(x, y) = (anchor_x, anchor_y)
+do:
+    0x0803ED4C(x, y, 0x0C)
+    0x08035E50(x, y)
+while 0x0803F7F0(&x, &y, 1) == 0x0F
+
+(x, y) = (anchor_x, anchor_y)
+last_proj = 0x0803F7F0(&x, &y, 4)
+while last_proj == 0x0F:
+    0x0803ED4C(x, y, 0x0C)
+    0x08035E50(x, y)
+    last_proj = 0x0803F7F0(&x, &y, 4)
+
+if last_proj != 0:
+    tmp_x = x
+    tmp_y = y
+    0x08036444(&tmp_x, &tmp_y)
+    overlay_ptr = 0x08034DDC(0, tmp_x, tmp_y)
+    overlay_ptr[0x0803F050() != 0 ? 1 : 0] = 0
+    0x08035E50(x, y)
+
+0x080BDED0(0x020223D8)
+0x080BE790(0x020223D8, anchor_x * 2, anchor_y * 2)
+```
+
+    - `0x08036444(&x, &y)` = battle-cell -> overlay-subcell coordinate transform
+      - `x = x * 2`
+      - `y = (x_original & 1) ? (y * 2 + 1) : (y * 2)`
+    - `0x08034DDC(layer, x, y)` = pointer into `0x02039BC0` battle overlay grid
+      - `0x0802F1A4` 这里只用 `layer = 0`
+      - 再按 `0x0803F050() != 0 ? 1 : 0` 选择同一 overlay entry 的 halfword slot
+    - `0x08030F44(x, y)` = shared auto/delegated target-normalization + route-build + move-execute wrapper
+
+```text
+occupant = 0x0803DF98(x, y)
+
+if occupant != 0xFFFF:
+    (cur_x, cur_y) = 0x0805A780(current_selected)
+
+    if 0x0803F828(x, y, cur_x, cur_y) != 0xFF:
+        return 0
+    if 0x0805CC10(occupant) == 0:
+        return 0
+
+    if 0x0803DE50(cur_x, cur_y) != 0:
+        count = 0x0802D850(current_selected, x_list, y_list, 0)
+        if count == 0:
+            goto generic_path
+
+        idx = 0x08071500(count)
+        x = x_list[idx]
+        y = y_list[idx]
+        if 0x0802FFD0(x, y) != 0:
+            0x08030194(x, y)
+            return 1
+        return 0
+
+    side_flag = 0x0805CBA4(current_selected) == 0 ? 1 : 0
+    count = 0x0802D6D8(x_list, y_list, side_flag, 0)
+    if count != 0:
+        idx = 0x08071500(count)
+        x = x_list[idx]
+        y = y_list[idx]
+
+generic_path:
+move = 0x0805B044(current_selected)
+if 0x0802E7E4(x, y, 1, move) == 0:
+    return 0
+
+return 0x08030218(x, y)
+```
+
+        - current cell 已在 special gate-map `terrain_hi in {1,5}` 上时，先尝试 **随机同-family hi-tag cell的 direct move**
+        - 若该 direct move candidate 不可直接执行，则 **当场返回 `0`**，不会再落回 generic path
+        - current cell 不在这类 hi-tag 上时，才会先经 `0x0802D6D8` 随机挑一个 family cell，再走共享 `0x0802E7E4 -> 0x08030218`
+
+        - **shared auto/delegated battle move wrapper over occupied-target normalization, path build, and multi-step execute**
+    - `0x0805CC10(target)` = special gate-map cross-family occupant predicate
+
+```text
+if 0x0803EFBC() == 0:
+    return 0
+
+if 0x0805CBA4(current_selected) != 0:
+    return 0x0805CBE4(target)
+
+return 0x0805CBA4(target)
+```
+
+      - `0x0805CBA4(unit)` = `0x0803EFBC() != 0 && 0x0805C4A4(unit) > 4`
+      - `0x0805CBE4(unit)` = same predicate 的 inverse
+      - 工程上最稳的读法是：
+        - **special gate-map 下，当前 selected 与 target 是否分属 `unit_type_tag <= 4` / `> 4` 两个 family**
+    - `0x0803DE50(x, y)` = special gate-map and `terrain_hi in {1, 5}` predicate
+
+```text
+if 0x0803EFBC() == 0:
+    return 0
+
+hi = 0x0803EDA0(x, y)
+return hi == 1 or hi == 5
+```
+
+    - `0x0802D850(selected, out_x, out_y, ignore_blockers)` = special gate-map hi-tag cell collector wrapper
+      - 先按 `0x0805CBA4(selected)` 决定 hi family：
+        - `selected_tag > 4` 时收 `terrain_hi == 5`
+        - 否则收 `terrain_hi == 1`
+      - 再直接委托 `0x0802D6D8(out_x, out_y, side_flag, ignore_blockers)`
+    - `0x0802D6D8(out_x, out_y, side_flag, ignore_blockers)` = exact `20x11` scan over special gate-map hi-tag cells
+      - 只有 `0x0803EFBC() != 0` 时才会工作
+      - 扫描时要求 ROM-side mask table 对应格为 `0`
+      - 目标 `terrain_hi = (side_flag == 0 ? 5 : 1)`
+      - `ignore_blockers != 1` 时还要求：
+        - `0x0803E8EC(x, y) == 0`
+        - `0x0803E028(x, y) == 0`
+      - 通过的格按 `(x, y)` 平行写入输出列表并返回 count
+    - `0x08030218(x, y)` = shared auto/delegated multi-step move / contact executor over the current `0x0802E7E4(..., mode = 1, ...)` route work
+
+```text
+selected  = current_selected
+is_siege  = 0x0805BB6C(selected)
+remaining = 0x0805B044(selected)
+entry_remaining_mirror = remaining
+
+while remaining != 0:
+    dir = 0x0802FF9C(selected)
+    if dir == 0xFF:
+        break
+
+    (cur_x, cur_y) = 0x0805A780(selected)
+    (next_x, next_y) = (cur_x, cur_y)
+    cur_lo = 0x0803EC88(cur_x, cur_y)
+    next_lo = 0x0803F7B8(&next_x, &next_y, dir)
+    if next_lo == 0:
+        break
+
+    if is_siege:
+        (proj_x, proj_y) = (next_x, next_y)
+        proj_mode = 0x0803F050() != 0 ? 2 : 6
+        if 0x0803F7B8(&proj_x, &proj_y, proj_mode) == 0:
+            break
+
+    step_cost = 0x0802E2A4(next_x, next_y)
+    occupant = 0x0803DF98(next_x, next_y)
+
+    if occupant != 0xFFFF:
+        if 0x0805C68C(selected, occupant) != 0:
+            break
+        if occupant != selected:
+            detour_dir = 0x0802FC28(next_x, next_y)
+            if detour_dir == 0xFF:
+                break
+            if 0x0803F7B8(&next_x, &next_y, detour_dir) == 0:
+                break
+            if 0x0803E028(next_x, next_y) != 0:
+                break
+            detour_cost = 0x0802E2A4(next_x, next_y)
+            if remaining < step_cost + detour_cost + 1:
+                break
+            step_cost += detour_cost + 1
+
+    if is_siege:
+        (proj_x, proj_y) = (next_x, next_y)
+        proj_mode = 0x0803F050() != 0 ? 2 : 6
+        if 0x0803F7F0(&proj_x, &proj_y, proj_mode) != 0 and 0x0803DF98(proj_x, proj_y) != 0xFFFF:
+            break
+
+    if remaining < step_cost:
+        break
+    remaining -= step_cost
+
+    carry_cell_bit = 0
+    if 0x0803E8EC(cur_x, cur_y) != 0 and 0x0803EF78() != 0:
+        0x0803E968(cur_x, cur_y, 0)
+        carry_cell_bit = 1
+
+    0x08035ED8(selected)
+    if 0x0803DF98(cur_x, cur_y) == selected:
+        0x0803E078(selected, 0)
+    0x08035E50(cur_x, cur_y)
+    if carry_cell_bit != 0:
+        0x0803E968(next_x, next_y, 1)
+
+    0x0805A7C4(selected, next_x, next_y)
+    0x080BF204(0x020223D8)
+    0x080BF0F8(0x020223D8)
+    0x080BE790(0x020223D8, next_x * 2, next_y * 2)
+    0x080BB390(0x020221FC, selected, cur_x, cur_y, next_x, next_y)
+    0x08035FCC(selected)
+
+    if 0x0802EF64(cur_x, cur_y, cur_lo, next_x, next_y, next_lo, &aux_x, &aux_y) != 0:
+        0x0802F318(aux_x, aux_y)
+
+    if 0x0803E7A8() != 0 and 0x0803E728(next_x, next_y) != 0 and 0x0805BD48(selected) != 0:
+        0x0803E770(next_x, next_y, 0)
+
+    if 0x0802F754(next_x, next_y, selected) != 0:
+        0x0805C194(selected, 0x0805B044(selected))
+        goto finalize
+
+    if 0x0804D724(selected, &local_enemy_list) != 0 and !is_siege and remaining != 0:
+        if 0x0804D658(selected, 0) != 0:
+            0x0802F7B4(selected, 0x0804D658(selected, 0), &local_enemy_list)
+        0x0805C194(selected, 0x0805B044(selected))
+        goto finalize
+
+finalize:
+0x0803E078(selected, 1)
+0x08040F20(1)
+
+if 0x0805B044(selected) == remaining:
+    return 0
+
+if 0x0805B044(selected) != 0 and !is_siege:
+    if 0x0804D724(selected, &local_enemy_list) != 0:
+        if 0x0804D658(selected, 0) != 0:
+            0x0802F7B4(selected, 0x0804D658(selected, 0), &local_enemy_list)
+
+0x0805C194(selected, 0x0805B044(selected))
+
+if 0x0802EE18(selected) != 0:
+    (x, y) = 0x0805A780(selected)
+    0x0802EE9C(x, y - 1)
+
+return 1
+```
+
+      - 因而 `0x08030218` 的返回值现在也可直接按：
+        - `return 0` = 本次 auto/delegated runner 没有消费任何 readiness
+        - `return 1` = 至少完成了一步 movement / contact / finalize
+
+        - **current `0x0200F03C` route-score work 上的 shared current-cell next-dir chooser**
+      - 因而 auto/delegated movement 现在已经不能再写成“直接 `0x08030194` 到目标格”：
+        - 它会复用 path work、逐步 consume movement、在步后插入 local-contact / optional attack，并在 finalize 时一次性清空 remaining readiness
+      - **20-byte reverse-path dir buffer for `0x0802F9A4`**
+      - `0x0802F9A4(target_x, target_y, current_x, current_y)` 当前已可实现成：
+        - 先把 `0x0200F3C4[0x14]` 全部清成 `0xFF`
+        - 若 `(target_x, target_y) == (current_x, current_y)`，直接返回 `0xFFFF`
+        - 从 `(target_x, target_y)` 开始，沿现有 `0x0200F03C` score map 反向回溯到 `(current_x, current_y)`
+        - 每轮枚举 6 邻居，选 `0x0200F03C[next_idx]` 最小的一格
+        - 同 score 时会过 exact tie-break：
+          - `0x0803E728(best_x, best_y)` = query wrapper over family-1 hidden marker pair
+        - 一旦命中 `(current_x, current_y)`，就把当前 `dir` 记为 best dir
+        - `0x0200F3C4[count] = ((best_dir + 2) % 6) + 1`
+          - 也就是把 reverse walk 的 `best_dir` 反写成从 current 指向 target 的 forward dir code
+        - 然后再按 `best_dir` 真正推进 reverse cursor，并继续下一轮
+        - 返回值 = `count - 1`
+      - 因而 `0x0803090C` 里那条：
+        - `step_index = 0x0802F9A4(target_x, target_y, current_x, current_y)`
+        - `dir_code = 0x0200F3C4[step_index]`
+    - `0x0802E7E4(x, y, mode, move_budget)` 现在也不能再只写成 generic reachability flood；最稳工程语义应是：
+      - **shared battle route-work / scored flood-fill builder over `0x0200F03C`**
+      - caller 边界当前已可安全固定：
+        - `0x08031138(..., mode = 1, move_budget = 0x0805B044(selected))` = auto/delegated movement side 的 reverse route-build / reachability probe
+        - `0x0803099E / 0x0803C666(..., mode = 2, move_budget = readiness/range scalar)` = battle-side candidate / one-step move family 的 forward scored flood
+        - 第三参数 = **caller-side route family selector**
+        - 第四参数 = **route threshold / move budget scalar**
+      - 它会先初始化一整组 movement work bytes：
+        - `0x0200F1F6 = 0x0805BB6C(current_selected)` = current selected 的 siege-engine projection flag
+        - `0x0200F1FA = 0x0805C470(current_selected)` = current selected 的 unit-type/tag raw byte
+        - `0x0200F1FC = 0x0805B6F8(current_selected)` = current selected 的 mobility / terrain-cost ceiling seed
+        - `0x0200F1FE = 0x0805BA64(current_selected)` = current selected 的 cavalry flag
+        - `0x0200F200 = 0x0805BD18(current_selected)` = current selected 的 side
+        - `0x0200F202` = mode-1 siege projected-contact flag
+        - `0x0200F204` = current route-score / expansion base
+        - `0x0200F206 / 0x0200F208` = projected-contact `(x, y)`
+        - `0x0200F20A` = frontier queue slot0 / seed cell index
+        - `0x0200F20C` = frontier queue slot1 / initial next-free slot
+      - 同时会把 `0x0200F03C[20 * 11]` 全部初始化成 `0xFFFE`
+        - local `queue_read_ptr` 初值 = `&0x0200F20A`
+        - local `queue_write_ptr` 初值 = `&0x0200F20C`
+        - 先执行 `0x0200F20A = seed_cell_index`
+        - 再执行 `0x0200F03C[seed_cell_index] = 0`
+        - 每轮取 `*queue_read_ptr` 作为当前 cell，按 `x = cell % 20`、`y = cell // 20` 还原坐标
+        - 当 `queue_read_ptr == queue_write_ptr` 时，函数返回 `0`
+      - 若 `mode & 1 != 0 && 0x0805BB6C(current_selected) != 0`，还会额外跑一轮 siege projected-contact probe：
+        - 先按 `0x0803F050() != 0 ? 5 : 3` 做 projection
+        - 若 projected cell 上是 opposite-side occupant，则置 `0x0200F202 = 1`，并写 `0x0200F206 / 0x0200F208`
+        - 若 seed `(x, y)` 本身已等于 current selected `(battle_x, battle_y)`，则直接返回 `1`
+        - `0x0802E0D4(out_dir_list)` = six-direction shuffled worklist builder
+          - exact flow：
+
+```text
+out_dir_list[0..5] = [1, 2, 3, 4, 5, 6]
+
+repeat 10 times:
+    a = rand(6)
+    b = rand(6)
+    swap(out_dir_list[a], out_dir_list[b])
+
+return out_dir_list
+```
+        - `0x0802E250(ptr_x, ptr_y, dir)` = shared route-step projection wrapper
+        - `0x0802E19C(ptr_x, ptr_y, dir)` = siege-engine route-step projection wrapper
+        - `0x0802E6D0(x, y)` = siege projected-neighbor route score wrapper
+          - 先按 `0x0803F050() != 0 ? 2 : 6` 做一轮 projected-neighbor move
+          - 再把 projected `(x, y)` 直接委托给 `0x0802E420`
+        - `0x0802E2E4(x, y)` = route-target accept predicate；要求 `0x0804D6BC(x, y, 0) != 0`，并拒绝 same-side occupant
+          - `0x0804D6BC(x, y, 0)` = current-turn opposite-side local-neighbor count wrapper：
+
+```text
+current_side = 0x0803FF80(0x0200F450[2])
+0x0804D368(x, y, current_side ^ 1, 1, 0)
+```
+
+          - 因而它只统计 `mode = 1` 过滤后的 enemy local-neighbor count
+        - `0x0802E420(x, y)` = exact per-cell route score core
+          - `terrain_lo = 0x0200F648[idx] & 0x0F`
+          - `base_cost = 0x081E3648[terrain_lo]`
+          - `base_cost == 0x00FF` 时直接 reject，并把 helper return 提升成 `0xFFFF`
+          - `base_cost > 0x0200F1FC` 时也直接 reject
+          - 当 `0x0200F1FE == 0 && 0x0200F1F6 == 0 && terrain_lo in {0x05, 0x0A, 0x0F}` 时直接 reject
+          - `0x0803E930(idx) != 0` 时直接 reject
+          - same-side occupant 走 `0x0802E35C(occupant)` penalty / compatibility scorer；返回 `0xFFFF` 则 reject
+            - `occupant == current_selected` 时返回 `0`
+            - `0x0200F1F6 != 0` 时直接返回 `0xFFFF`
+            - 否则先取 `tag = 0x0805C470(occupant)`
+            - `0x0200F1F8 == 0` 或 `tag != 0x0F` 时，penalty = `1`
+            - `0x0200F1F8 != 0 && tag == 0x0F` 时：
+              - 若 current selected 的 `0x0200F1FA` 不在 `{0x0F, 0x0A}`，直接返回 `0xFFFF`
+              - 否则 penalty = `0x0805ACF8(occupant) // 500`
+          - opposite-side occupant 只有在 `0x0200F1F8 != 0` 时才可继续，并额外叠加 `0x0805ACF8(occupant) // 500`
+          - late tail 还会再过一层 `0x0804D6BC(x, y, 0)`：
+            - 返回 `0` 时直接保留当前 `route_score`
+            - `0x0200F1F8 != 0` 时先 `route_score += 2`
+            - 若 `0x0200F202 != 0` 且 occupant 为 same-side、且 `0x0803F828(0x0200F206, 0x0200F208, x, y) != 0xFF`，再额外 `+ 0x11`
+            - `0x0200F1F8 == 0` 且 occupant 为空时，若 `route_score + 0x0200F204 <= move_budget`，则返回 `0xFFFA`
+        - `0x0802E730(x, y)` = mode-1 / reverse-projection-aware route cell score wrapper
+          - `0x0200F1F6 != 0` 时先跑 `0x0802E6D0(x, y)`；若结果为 `0xFFFF`，直接返回 `0xFFFD`
+          - 否则取 `base_cost = 0x0802E420(x, y)`
+          - `0x0200F1F8 != 0` 时再经 `0x08071148(&projected_cost, base_cost, 0xFFFD)` 做 exact capped add
+            - `0x08071148(ptr, addend, cap)` = `*ptr = min(cap, *ptr + addend)`，并返回新值
+          - `0x0200F1F8 == 0` 时直接返回 `base_cost`
+        - `0x0200F1F8 == 0` 且 `0x0200F204 >= move_budget` 时，直接返回 `1`
+        - 否则枚举 `dir = 1..6`：
+          - 先从当前 cell 复制 `(next_x, next_y)`
+          - `0x0802E250(&next_x, &next_y, dir) == 0` 时跳过
+          - `0x0200F1F8 != 0` 且 `(next_x, next_y) == current_selected_xy` 时直接返回 `1`
+          - `next_idx = next_y * 20 + next_x`
+          - 只在 `0x0200F03C[next_idx] == 0xFFFE` 时继续
+          - `score = 0x0802E730(next_x, next_y)`
+          - `score == 0xFFFF` 时，把该格改写成 `0xFFFF`
+          - `score == 0xFFFA` 时，把该格改写成 `move_budget`
+          - 其余情况写成 `score + 0x0200F204`
+          - 然后把 `next_idx` 插入 `0x0200F20A..` frontier queue，按 `0x0200F03C[cell_idx]` 升序保持 insertion-sorted
+        - 所有方向处理完后，`queue_read_ptr += 2`
+      - 因而 `0x0802E7E4` 的参数边界现在至少应修正为：
+        - 第四参数才是 movement / threshold scalar
+        - `0x0200F1F8` 也不能再误读成 generic battle flag；它只是 `mode & 1`
+      - 它会围绕当前 `0x0200F03C` score map 和 `0x0200F204` base score，配合 `0x0802E0D4 + 0x0803F7B8` 枚举六方向 next-step candidate
+      - helper path 会透出 `0xFFFA / 0xFFFF / 0xFFFD` 这类 route-state sentinel
+      - final return 仍可安全实现成：best next-step `dir_code`，找不到则 `0xFF`
+    - `0x0802FF9C(selected)` 也已足够 exact：
+      - `0x0805A780(selected)` 取当前 `(battle_x, battle_y)`
+      - 再直接委托 `0x0802FC28(current_x, current_y)`
+      - 因而它不是独立 path finder，而只是 current selected 上的 shared next-step-dir wrapper
+  - 因而 `0x0802EE18 / 0x0802EE9C` 和 `0x0802EF64 / 0x0802F318 / 0x0802F1A4` 现在应作为同一条 complementary special-terrain family 实现：
+    - 一侧是 `0x0C -> 0x0F` 的 clear / redraw
+    - 另一侧是 `0x0F -> 0x0C` 的 trigger / rewrite
+    - **先判 direct move；否则只推进一格，并在步后挂 local-contact / optional attack subchain**
+  - 已有 direct string xref：
+    - `0x081E368C = 攻撃%s`
+
+- `0x081E1C54 .. 0x081E1CF0` 现已可 final 成一整张 **short-label master table**，至少包含以下 40 项：
+
+```text
+00..07 = 君主 / 将軍 / 軍師 / 侍中 / 一般 / 在野 / 未発 / 死亡
+08..15 = 待機 / 太守 / 捕虜 / 皇帝 / 開発 / 治水 / 商業 / 技術
+16..24 = 外交 / 情報 / 人材 / 製造 / 作敵 / 駆虎 / 流言 / 焼討 / 誑報
+25..28 = 歩兵 / 騎兵 / 弓兵 / 海戦
+29..39 = 火計 / 落石 / 同討 / 天変 / 風変 / 混乱 / 連環 / 落雷 / 修復 / 罵声 / 虚報
+```
+
+- 但 battle core `0x0802xxxx .. 0x0805xxxx` 这段目前并没有 direct literal xref 到：
+  - `0x081E1C54`
+  - `0x081E1C74`
+  - `0x081E1CC8`
+  - `0x081E1CE8`
+- 也就是说，battle public label 的真正取表点更像是在 UI layer / menu renderer，而不是具体 handler family 里直接写死字符串。
+- battle short-label / command-label resources 现已至少确认存在以下几簇：
+  - `0x081E1C40` = `発石 / 君主 / 将軍 / 軍師 / 侍中 / 一般 / 在野 / 未発`
+  - `0x081E1C74` = `待機 / 太守 / 捕虜 / 皇帝 / 開発 / 治水 / 商業 / 技術`
+  - `0x081E1CE8` = `修復 / 罵声 / 虚報`
+- 但 battle command menu 本身并不要求直接从这些 Shift-JIS short-label table 取词：
+  - `0x080BF360` 已证明会按 `command_id * 9 + 0x272` 去 blit **3x3 tile label**
+  - 所以 top-level / enemy-target menu 的公开命令名，更像是落在图形 atlas，而不是普通字符串表
+    - `0x080473E8 -> 0x08034DB0(0x02030000, 0xA803) -> tile base 0x272`
+    - 输出长度 = `0x21C0` bytes = `0x10E` tiles = `30` 个 `3x3` labels
+    - `0..10` = top-level battle command
+    - `11..19` = battle stratagem menu
+    - `20..26` = enemy-target interaction menu
+    - `27..29` = `停戦` submenu `降伏勧告 / 開城 / 和議`
+- `0x081E3BAC` 邻近 mixed cluster = `攻撃 / 応援 / 共同` 加 battle presenter strings
+- `0x081E3C3C .. 0x081E3C58` 这一小簇也可单独收口成：
+  - `0x081E3C3C .. 0x081E3C50` = `連環 / 火計 / 落雷 / 修復 / 罵声 / 虚報`
+  - `0x081E3C54 = %sの%s力が上がりました`
+  - `0x081E3C58 = %sに%s能力が\n備わりました`
+- 其中 `0x081E3BA4 .. 0x081E3BCC` 这簇现在还能再校正一层：
+  - `0x081E3BA4 = "%s側の兵士の士気が\n低下して%s"`
+  - `0x081E3BA8 = 守備`
+  - `0x081E3BAC = 攻撃`
+  - `0x081E3BC4 = "%s(%s)軍が\n到着%s"`
+  - `0x081E3BC8 = 応援`
+  - `0x081E3BCC = 共同`
+  - 后面还直接挂着 `0x081E3BD0 .. 0x081E3C04` 的 bitmask table
+    - **battle strategy-state / morale-arrival message family**
+  - battle/public short labels 本身并不缺失
+
+#### 战场 scene root / turn-order loop
+
+- `0x0804D17C()`：
+  - `0x08052BAC()`
+  - `0x02010BD2 = 1`
+  - `0x02010BD4 = 8`
+  - `0x0806E390(0, 1)`
+  - `0x080B1ED4(0x0201CE48, 1)`
+- `0x0804D1B4()`：
+  - `0x02010BD2 = 5`
+  - `0x02010BD4 = 9`
+- `0x0804D1D4()` = battle-scene environment seed / round-entry dispatcher
+  - exact flow：
+
+```text
+if !(0x02013500 & 0x20):
+    clear 0x0200F3EC[0x0D]
+
+0x0804D17C()
+0x08022290()
+0x08023C08()
+0x0803C4F4()
+0x0804AA38()
+
+if 0x0804CD3C() == 0:
+    0x0804E354()
+    goto finalize
+
+if 0x02013500 & 0x04:
+    goto finalize
+
+if 0x0200F3EC[0x10] != 0 and 0x0200F450[5] == 1 and 0x0200F450[6] != 0:
+    if 0x0803FE9C(0) != 0xFFFF or 0x080D058C(0x10, current_battle_city) != 0:
+        if 0x0804D124() == 0:
+            0x08058BAC(0x0803FE9C(0))
+            0x0804CE8C()
+            0x0804CEB4()
+        else:
+            0x0804A894()
+            if 0x0804CD3C() == 0:
+                0x0804E354()
+            else:
+                if 0x02013500 & 0x04:
+                    goto finalize
+                0x080506E4()
+                0x0804CE8C()
+                0x0804CEB4()
+    else:
+        0x080506E4()
+        0x0804CE8C()
+        0x0804CEB4()
+else:
+    0x080506E4()
+    0x0804CE8C()
+    0x0804CEB4()
+
+finalize:
+0x0804D1B4()
+```
+
+- `0x0804A894()`：
+    - **accepted `抗戦` / battle-stage transition rebuild tail**
+  - exact flow：
+
+```text
+0x080406C4(0)
+format 0x081E4728[0] through 0x0807F5B0(...)
+0x080B1590()
+
+0x0200FD20 = 1
+0x0805CEEC()
+0x0200FD20 = 0
+
+current_battle_city = 0x0200F450[7]
+
+saved_gold = 0x0803D854(0)
+saved_food = 0x0803DA04(0)
+0x080A85C4(current_battle_city, saved_gold)
+0x080A86A4(current_battle_city, saved_food)
+0x0803D800(0, 0)
+0x0803D9B0(0, 0)
+
+clear current_city_work[0x10]
+0x0803EEC4(0x081E3938[current_battle_city])   # write raw current_city_work[0x11]
+0x0803D800(0, saved_gold)
+0x0803D9B0(0, saved_food)
+
+0x08040DE8(0)
+0x0200F450[5] = 0xFF
+0x0200F450[6] = 0xFF
+
+0x0803F160()                                  # clear 0x0200F3EC[0x46..0x61]
+0x0803F1B0()                                  # clear 0x0200F3EC[0x3C..0x45] and [0x32..0x3B]
+current_city_work[0x0C] = current_battle_city
+
+0x08052BAC()
+0x080BDC34(0x020223D8)
+0x08049C88()
+0x0804A844()
+0x0804754C()
+0x080BDB2C(0x020223D8)
+0x0803D2E8()
+0x0803D228()
+
+rebuild selector/presenter state through:
+  0x0802E094(1, 1)
+  0x0802E094(0, 1)
+  0x080B6044(0x020133FC, 2, 1)
+  0x0802EBCC(...)
+  0x0802EC30(...)
+  0x0802ECD4(1)
+  0x08052B7C()
+
+0x0200FA3C = 0xFFFF
+0x0804822C(0)
+0x0804822C(1)
+0x08034604(0)
+```
+
+    - **把战果/携行资源/当前城 work block 回灌到 current battle city，再重建下一段 local-war scene**
+
+- `0x0804E354()`：
+  - 是 `0x0804A894()` 之后、或 `0x0804CD3C()` 直接掉空时的：
+    - **post-battle city-work restore / summary-flag normalize tail**
+  - exact flow：
+
+```text
+0x0200F450[6] = 0xFF
+current_battle_city = 0x0200F450[7]
+
+0x080414B0(current_battle_city)               # reload 0x64-byte city work block into 0x0200F3EC
+if 0x080AA514(current_battle_city, 0x0200) == 0:
+    0x080AA558(current_battle_city, 0x0100)
+
+0x0804E304()
+0x08062ABC()
+0x080AB080(current_battle_city, 0x0021)
+0x080AB0DC(current_battle_city, 0x0020)
+```
+
+  - `0x0804E304()` 本身的 exact flow：
+
+```text
+0x080BDC34(0x020223D8)
+0x080BAE44(0x020221FC)
+0x0806CC84()
+0x08084C00(0, 1)
+0x080B3B64(1, 9, 0x080DFBE0)
+0x0806CC1C()
+0x0807F768(2)
+0x0806CC2C()
+0x0806E2F0(0)
+```
+
+- `0x0804D124()`：
+  - exact flow：
+
+```text
+current_battle_city = 0x0200F450[7]
+
+if 0x080AC458(5, current_battle_city) == 0:
+    return 1
+
+if 0x080ABC04(current_battle_city) != 0:
+    return 0x0804CFF8()
+
+return 0x0804D0BC()
+```
+- `0x0804CFF8()`：
+  - 是 `抗戦 / 退却` top split 的 interactive runner
+  - 使用 `0x081E47E0` top prompt 和 `0x081E47E4` option table
+    - menu result `== 0` 时返回 `1`
+    - menu result `!= 0` 时返回 `0`
+    - **return 1 iff player picks `抗戦`**
+- `0x0804D0BC()`：
+  - exact flow：
+
+```text
+lhs = 0x0802E094(1, 1)
+rhs = 0x0802E094(0, 1) + 0x080A8724(0x0200F450[7])
+ratio = 0x08071278(lhs, rhs)
+
+if ratio > 0x50:
+    if 0x08071468(0x5F) != 0:
+        return 0
+return 1
+```
+
+  - 其中 `0x080A8724(city)` 直读 `city +0x16`
+    - **city-side metric + force-percent comparison based decisive / result-transition predicate**
+
+- `0x0804CD3C()` 当前已能 exact 到 turn-order loop：
+- 它本身还直接挂着 internal label：
+  - `0x080DF504 = HCOM_SYORI`
+- `0x0804CBD4()` 则已能 final 叫作：
+  - **SET_TURNTBL**
+  - 它挂着 internal label `0x080DF4F0 = SET_TURNTBL`
+  - exact builder 形态是：
+    - 外层两轮 `group = 0..1`
+    - 内层六轮 `slot = 0..5`
+    - source table = `0x081E47D4 = [0,1,2,3,4,5,3,4,5,0,1,2]`
+    - 每轮取出 `mode_byte = table[group * 6 + slot]`
+    - 用 `0x0803FE9C(mode_byte)` 取 mode ring 的 first officer；若 `0xFFFF` 则跳过
+    - 若 `0x0805BD98(first_officer) == 0`，直接接纳该 `mode_byte`
+    - 否则要求 `0x0805BD18(first_officer) == group`，再沿 ring 继续检查并重写 current pointer
+    - 一旦接纳该 `mode_byte`，还会从 current pointer 开始沿 `0x0805A890 = runtime-B +0x0C next` 扫整条 mode ring，并逐名执行：
+      - `next_officer = 0x0805A890(officer)`
+      - `0x0805B070(officer, 0x0805B6F8(officer))`
+      - `officer = next_officer`
+    - 接纳项会依次写入 output byte list，最后以 `0xFF` 终止
+- `0x0804CD3C` 挂着的三条 subrunner 现在也能用 internal labels 区分：
+  - `0x0804C818`：early per-step command gate；其中会进入 `0x0804C3FC = HUCOM_MAINユーザー`
+  - `0x0804C990`：`TAIKI_KAIFUKU`
+  - `0x0804CB40`：`TAIKI_FIRE`
+- `0x0804C3FC = HUCOM_MAINユーザー` 现在已可直接按 exact flow 建模：
+
+```text
+0x08070924("HUCOM_MAINユーザー")
+
+if (0x02013500 & 0x20) == 0:
+    if 0x08040340(0x0200F450[2], 0) == 0:
+        x = 0
+        y = 0
+        0x080B60D0(0x02013400, 0x22)
+        0x0805F5B4(&x, &y, 4, 0)
+        0x080B60D0(0x02013400, 0x22)
+        0x080BF110(0x020223D8, x, y)
+else:
+    0x02013500 &= 0xFFFF8FDF
+    if 0x08040340(0x0200F450[2], 0) == 0:
+        x = 0
+        y = 0
+        0x0805F5B4(&x, &y, 4, 0)
+        0x080BF110(0x020223D8, x, y)
+
+while 0x08040340(current_mode, 0) == 0:
+    if !0x0804C200():
+        return (0x02013500 & 0x04) ? 1 : 0
+    if 0x0804BD8C():
+        return 1
+
+return 0
+```
+
+  - 其中 `0x20` special-mode raw flag 命中时，会先清掉 `0x02013500` 的 `0x7020` family，再重做 cursor seed
+    - **player-side battle-step wrapper from cursor seeding into `0x0804C200 / 0x0804BD8C`**
+- `0x08040340(mode, scan_mode)`：
+    - **current-mode no-eligible-unit predicate**
+  - exact flow：
+
+```text
+unit = 0x0803FE9C(mode)
+if unit == 0xFFFF:
+    return 1
+
+while unit != 0xFFFF:
+    next = 0x0805A890(unit)
+
+    if (
+        0x0805BD98(unit) != 0
+        and 0x0805C1F0(unit) == 0
+        and 0x0805C290(unit) == 0
+        and 0x0805C3F0(unit) == 0
+    ):
+        if scan_mode == 1:
+            return 0
+        if scan_mode == 0 and 0x0805BE20(unit) == 0:
+            return 0
+
+    unit = next
+
+return 1
+```
+
+  - caller-side 语义：
+    - `scan_mode = 0`：当前 mode ring 是否还存在可由人控继续操作的 unit
+    - `scan_mode = 1`：当前 mode ring 是否还存在任意 status-clean / readiness-nonzero 的 linked-root head
+- `0x0804C534(mode)` 当前也已 exact：
+  - 它会从 `0x0803FE9C(mode)` 取得 mode ring 首单位，再沿 `0x0805A890` 逐个遍历
+  - 只要发现任一单位 `0x0805BE20(unit) == 0`，就立即返回 `0`
+  - 只有“无单位”或“整条 mode ring 全员 `bit 0x10` 已置位”时，才返回 `1`
+    - **current-mode all-delegated predicate**
+- `0x0804C594(officer)` 现在已能 final 到 exact polling / restore flow：
+  - 它挂着：
+    - `0x080DF444 = %s軍の\n委任解除が出来ます\nＢボタンで受付中 %d`
+    - `0x080DF494 = %s軍の委任を\n解除%s`
+  - 且只在 `0x0804C534(current_mode) != 0` 时才会被 `0x0804C818` 调用
+  - exact flow：
+
+```text
+accepted = 0
+
+0x080BBECC(&stack+0x10)
+format current officer name into 0x02030000 through 0x0807F5B0(..., 5)
+
+(base_w, base_h) = 0x0806ACEC(&stack+4, 0x080DF444)
+win_w = base_h + 2
+win_h = base_w * 2 + 2
+center_x = (0x0202237C.u16[0] - win_w) / 2
+center_y = (0x0202237C.u16[1] - win_h) / 2
+
+0x080BF204(0x020223D8)
+0x080BBF94(&stack+0x10, center_x, center_y, win_w, win_h)
+
+stack[0x3C] = 0x080B3CA4(...)
+stack[0x3E] = 0x080B3C78(...)
+stack[0x40] = *0x080B4DCC(...)
+stack[0x44], stack[0x48] = *0x080B3D18(...)
+
+0x080B2A60(...)
+0x080B1B98(&stack+0x10+0x0C, 1)
+0x080B19F4(&stack+0x10+0x0C, 1, 1, 0x080DF494)
+0x080B2AC0(...)
+
+while (0x0807F5F0() & 1) != 0:
+    continue
+
+tick = 0
+while tick <= 0x12C:
+    poll = 0x0807F5F0()
+    if poll == 2:
+        accepted = 1
+        break
+    if poll == 1 or poll == 0x2000:
+        break
+
+    if 0x080CC028(tick, 0x3C) == 0x3B:
+        remain = 4 - 0x080CBFB0(tick, 0x3C)
+        format remain into 0x02030000 through 0x0807F5B0(..., 5)
+        0x080B19F4(&stack+0x10+0x0C, 1, 1, 0x02030000)
+
+    0x08036544(1)
+    tick += 1
+
+0x080B3D2C(..., &stack[0x44])
+0x080B4DE4(..., &stack[0x40])
+0x080B29A8(..., stack[0x3C], stack[0x3E])
+0x080BC254(&stack+0x10)
+return accepted
+```
+
+    - **all-delegated mode waiting / 4-second delegate-cancel acceptance window**
+
+```text
+mode = 0x0200F450[2]
+unit = 0x0803FE9C(mode)
+
+while unit != 0xFFFF:
+    if 0x0805B044(unit) != 0:
+        0x080BB660(0x020221FC, unit)
+    unit = 0x0805A890(unit)
+
+0x080BB7C8(0x020221FC)
+first = 0x0803FE9C(mode)
+
+if 0x0805C5DD(first) == 0:
+    if 0x0200F450[0] == 0:
+        return 0x08023780()
+    if 0x0807F5F0() != 0x030C:
+        return 0x08023780()
+
+if (*(u32*)0x02013500 & 0x20) == 0 and 0x0804C534(mode) != 0 and 0x0804C594(first) != 0:
+    unit = first
+    while unit != 0xFFFF:
+        0x0805BE58(unit, 0)
+        unit = 0x0805A890(unit)
+
+if 0x0804C3FC() != 0:
+    return 1
+return 0x08023780()
+```
+  - input-core addendum for the `0x0807F5F0() == 0x030C` gate:
+    - `0x0200DCE0 = (~REG_KEYINPUT) & 0x03FF`
+    - bit `0..9` map to `A / B / Select / Start / Right / Left / Up / Down / R / L`
+    - `0x030C = 0x0200 | 0x0100 | 0x0008 | 0x0004 = L + R + Start + Select`
+    - this compare is therefore a raw current-key bitmask check, not a menu-state enum
+
+  - 这里的 `0x0807F5F0() == 0x030C` 现在也应按 input-core exact 语义理解：
+    - 它比较的是 `0x0200DCE0` 这颗 raw cached input code
+    - 不是 menu-object 层的单独状态 enum
+
+- 其中：
+  - `0x080BB660(base, officer)`：
+    - 是 officer-entry active set helper
+    - exact flow：
+
+```text
+0x080BAF1C(base, officer)
+
+entry = base + 0x10
+while 0x080BA410(entry) != officer:
+    entry += 0x10
+
+if 0x080BAF44(base, entry) != 0:
+    0x080BA424(entry)
+```
+
+  - `0x080BB714(base, officer)`：
+    - exact flow：
+
+```text
+0x080BAF1C(base, officer)
+
+entry = base + 0x10
+while 0x080BA410(entry) != officer:
+    entry += 0x10
+
+if 0x080BAF44(base, entry) != 0:
+    0x080BA464(entry)
+```
+
+  - `0x080BB7C8(base)`：
+    - 是 header-side aggregate active bitfield rebuild helper
+    - exact flow：
+
+```text
+entry = base + 0x10
+header = base + 0x04
+
+bits = *(u16*)header & 0x00FF
+if 0x080BA478(entry) != 0: bits |= 0xC000; entry += 0x10
+if 0x080BA478(entry) != 0: bits |= 0x3000; entry += 0x10
+if 0x080BA478(entry) != 0: bits |= 0x0C00; entry += 0x10
+if 0x080BA478(entry) != 0: bits |= 0x0300; entry += 0x10
+*(u16*)header = bits
+header += 2
+
+repeat 2 times:
+    bits = 0
+    if 0x080BA478(entry) != 0: bits |= 0x00C0; entry += 0x10
+    if 0x080BA478(entry) != 0: bits |= 0x0030; entry += 0x10
+    if 0x080BA478(entry) != 0: bits |= 0x000C; entry += 0x10
+    if 0x080BA478(entry) != 0: bits |= 0x0003; entry += 0x10
+    if 0x080BA478(entry) != 0: bits |= 0xC000; entry += 0x10
+    if 0x080BA478(entry) != 0: bits |= 0x3000; entry += 0x10
+    if 0x080BA478(entry) != 0: bits |= 0x0C00; entry += 0x10
+    if 0x080BA478(entry) != 0: bits |= 0x0300; entry += 0x10
+    *(u16*)header = bits
+    header += 2
+
+repeat 2 times:
+    bits = 0
+    if 0x080BA478(entry) != 0: bits |= 0x00C0; entry += 0x10
+    if 0x080BA478(entry) != 0: bits |= 0x0030; entry += 0x10
+    if 0x080BA478(entry) != 0: bits |= 0x000C; entry += 0x10
+    if 0x080BA478(entry) != 0: bits |= 0x0003; entry += 0x10
+    if 0x080BA478(entry) != 0: bits |= 0xC000; entry += 0x10
+    if 0x080BA478(entry) != 0: bits |= 0x3000; entry += 0x10
+    if 0x080BA478(entry) != 0: bits |= 0x0C00; entry += 0x10
+    if 0x080BA478(entry) != 0: bits |= 0x0300; entry += 0x10
+    *(u16*)header = bits
+    header += 2
+
+0x08001BD8(1, 0x10, 0xFFFF, 4, base)
+```
+
+    - 因而 `base+0x04/+0x06/+0x08/+0x0A/+0x0C` 这五个 header halfword 都属于 aggregate active summary 区
+  - 因而 `0x0804C818` 开头那条 `0x0805B044(unit) != 0 -> 0x080BB660(...)` 链，已经可以安全理解为：
+    - **用当前 mode ring 上 readiness gauge 非零的 unit 去激活 battle init-entry active set，然后重建 aggregate active summary**
+  - `0x08023708(mode)`：
+    - 从 `0x0803FE9C(mode)` 开始沿 `0x0805A890 = runtime-B +0x0C next` 扫整条 mode ring
+    - 只要发现任一单位同时满足：
+      - `0x0805BD98(unit) != 0`
+      - `0x08023690(unit) != 0`
+    - 就直接返回 `1`；否则返回 `0`
+  - `0x08023690(unit)`：
+    - exact gate 已可写成：
+
+```text
+x, y = get_unit_xy(unit)
+
+if 0x0803E8EC(x, y) == 0:
+    return 0
+
+if 0x0804D8C8(unit, 0) == 0:
+    return 1
+if 0x0805C290(unit) != 0:
+    return 1
+if 0x0805C3F0(unit) != 0:
+    return 1
+
+return 0
+```
+
+      - **current-cell effect bit + no-escape/status-locked predicate for the auto-strategy phase**
+    - 其中新增切开的 helper 是：
+      - `0x0804D8C8(unit, out_dir_list)` = unit wrapper over `0x0804D790`
+        - exact flow：
+
+```text
+x = 0x0805A738(unit)
+y = 0x0805A75C(unit)
+unit_type_code = 0x0805BA08(unit)
+side = 0x0805BD18(unit)
+
+return 0x0804D790(x, y, unit_type_code, side, out_dir_list)
+```
+
+      - `0x0804D790(x, y, unit_type_code, side, out_dir_list)` = six-direction projected-neighbor accept/count builder
+        - exact flow：
+
+```text
+base_ptr = out_dir_list
+write_ptr = out_dir_list
+
+for dir in 1..6:
+    proj_x = x
+    proj_y = y
+
+    if 0x0803F7B8(&proj_x, &proj_y, dir) == 0:
+        continue
+    if 0x0803E8EC(proj_x, proj_y) != 0:
+        continue
+    if 0x0803E028(proj_x, proj_y) != 0:
+        continue
+
+    terrain_lo = 0x0200F648[proj_y*20 + proj_x] & 0x0F
+
+    if unit_type_code in {1, 5, 6} and terrain_lo == 0x0F:
+        continue
+    if unit_type_code == 1 and terrain_lo == 0x05:
+        continue
+
+    if out_dir_list != NULL:
+        *write_ptr = dir
+    write_ptr++
+
+if out_dir_list != NULL:
+    *write_ptr = 0xFF
+
+return write_ptr - base_ptr
+```
+
+        - 当前 raw 实现中 `side` 参数未被消费
+  - `0x08040184(mode)`：
+    - 直接读取 `0x0200F450 + 0x0A + mode*2` 的 cached current-officer slot
+  - `0x08009070(officer)`：
+    - exact flow：
+
+```python
+owner_force = 0x08006F48(officer)
+if owner_force == 0xFF:
+    return 0
+return 0x080615D0(owner_force)
+```
+
+    - 其中 `0x080615D0(force)` 的 exact 行为是：
+
+```python
+if force == 0xFF:
+    return 0
+return 1 if *(0x02013500 + 0x1D + force) != 0 else 0
+```
+
+      - **owner force is player-controlled / human-side predicate**
+  - `0x080401F4(mode)`：
+    - exact 行为就是：
+
+```text
+current = 0x08040184(mode)
+if current == 0xFFFF:
+    return 0
+return 0x08009070(current)
+```
+
+      - **current mode belongs to player-controlled side predicate**
+  - `0x0804D9EC(unit, category_idx, out_ptr)`：
+    - 当前已可 exact 到：
+      - **shared linked-root member collector over runtime-A `+0x0C` battle-capability predicates**
+    - exact flow：
+
+```text
+write_ptr = out_ptr
+current = 0x0805A6B8(unit)
+
+while current != 0xFFFF:
+    next = 0x0805AB40(current)
+
+    if *(u16*)0x0200FD60 != 0 or predicate_table_0x081E47F8[category_idx](current) != 0:
+        if out_ptr != NULL:
+            *write_ptr = current
+        write_ptr++
+
+    current = next
+
+if out_ptr != NULL:
+    *write_ptr = 0xFFFF
+
+return (write_ptr - out_ptr) / 2
+```
+
+    - `0x081E47F8` 这张 predicate table 现在也已 exact 到 category-level：
+      - `0 = bit12`
+      - `1 = bit13`
+      - `2 = bit14`
+      - `3 = bit15`
+      - `4 = bit17`
+      - `5 = bit18`
+      - `6 = bit19 OR item 0x22`
+      - `7 = bit20 OR item 0x23`
+      - `8 = bit21`
+      - `9 = bit22`
+      - `10 = bit16`
+      - `11 = bit23`
+      - `12 = bit24`
+      - `13 = bit25`
+      - `14 = bit26`
+    - thin wrapper family 也已可直接列出：
+      - `0x0804DAC4 = idx0`
+      - `0x0804DAF0 = idx1`
+      - `0x0804DB1C = idx2`
+      - `0x0804DB48 = idx3`
+      - `0x0804DB74 = idx4`
+      - `0x0804DBA0 = idx5`
+      - `0x0804DBCC = idx6`
+      - `0x0804DBF8 = idx7`
+      - `0x0804DDC0 = idx8`
+      - `0x0804DDEC = idx9`
+      - `0x0804DE18 = idx10`
+      - `0x0804DC24 = idx11`
+      - `0x0804DE44 = idx12`
+      - `0x0804DE70 = idx13`
+      - `0x0804DE9C = idx14`
+    - 当前 caller-side 已可 final 绑定的 family 有：
+      - `0x0804DBA0` = `同士討ち`
+      - `0x0804DDC0` = `混乱`
+      - `0x0804DDEC` = `連環`
+      - `0x0804DE44` = `修復`
+      - `0x0804DE70` = `罵声`
+      - `0x0804DE9C` = `落雷`
+  - `0x0804DC50(unit, sub_idx, out_ptr)`：
+    - 当前已可 exact 到：
+      - **shared secondary battle-capability collector with wait-gauge threshold**
+    - `0x080CBB3C` 在这里不是普通 helper，而只是 `bx r3` trampoline；真正的 handler 来自 `0x081E4834[sub_idx]`
+    - exact flow：
+
+```text
+handler = 0x081E4834[sub_idx]         # [0x0804DBCC, 0x0804DBF8, 0x0804DC24, 0x0804DB74]
+handler(unit, stack_tmp)
+
+write_ptr = out_ptr
+scan_ptr = stack_tmp
+
+while *scan_ptr != 0xFFFF:
+    officer = *scan_ptr
+
+    if *(u16*)0x0200FD60 != 0 or 0x0805B0B4(officer) > 0x4F:
+        if out_ptr != NULL:
+            *write_ptr = officer
+        write_ptr++
+
+    scan_ptr++
+
+if out_ptr != NULL:
+    *write_ptr = 0xFFFF
+
+return (write_ptr - out_ptr) / 2
+```
+
+    - 因而 `sub_idx 0..3` 的真实 category 映射也已 exact：
+      - `0 -> 0x0804DBCC = idx6`
+      - `1 -> 0x0804DBF8 = idx7`
+      - `2 -> 0x0804DC24 = idx11`
+      - `3 -> 0x0804DB74 = idx4`
+    - thin wrapper family：
+      - `0x0804DD10 = sub_idx0`
+      - `0x0804DD3C = sub_idx1`
+      - `0x0804DD68 = sub_idx2`
+      - `0x0804DD94 = sub_idx3`
+    - caller-side 已可 final 绑定的 family：
+      - `0x0804DD10` = `天候変化` selector / auto-strategy first-pass gate 复用
+      - `0x0804DD3C` = `風向き変化` selector family
+      - `0x0804DD68` = `連環` availability side
+      - `0x0804DD94` = shared map-target stratagem side helper，caller 现落在 `0x08053E48 / 0x0805495C`
+  - `0x08023594(unit)`：
+    - 只被 `0x08023780` 通过 `0x0800BEF4(list, 0x08023595, 0)` 间接使用
+    - 当前 exact score 已可写成：
+
+```text
+base = floor(0x080284DC(unit, 0) / 10)
+if 0x0804D658(unit, local_list) != 0:
+    score = base
+    for helper in local_list until 0xFFFF:
+        score += floor(0x080284DC(helper, 0) / 10)
+    return score
+return max(base, 0x0805BF44(unit) * 50)
+```
+
+      - **auto-strategy candidate ordering score callback**
+  - `0x08023780()`：
+      `if 0x08023708(mode) == 0: return 0`
+      是旧误差；真实结构是：
+      - `0x08023708(mode) == 0` 时，**只会跳过 preview/pass1，直接进入 pass2**
+      - `0x08040340(mode, 1)` 也不在 pass1 和 pass2 之间，而是在 **pass2 exhausted 之后** 决定是否继续重扫当前 mode ring
+    - 因而当前 exact flow 应写成：
+
+```text
+mode = 0x0200F450[2]
+
+if 0x08023708(mode) != 0:
+    list = 0x08040834(mode, 0, out)
+    0x0800BEF4(out, 0x08023595, 0)
+
+    pass1:
+    for unit in out until count:
+        if 0x0805C1F0(unit) != 0: continue
+        if 0x0805BD98(unit) == 0: continue
+        if 0x0805C3F0(unit) != 0: continue
+        if 0x0805C290(unit) != 0: continue
+        if 0x080401F4(mode) != 0 and 0x0805BE20(unit) == 0: continue
+        if 0x0804DD10(unit, 0) == 0: continue
+        0x0200FA3C = unit
+        0x08055464(unit, 4)
+        0x080BB714(0x020221FC, unit)
+        0x080BB7C8(0x020221FC)
+        if 0x0200F3EC[0x0D] == 4:
+            break
+
+while True:
+    list = 0x08040834(mode, 0, out)
+    0x0800BEF4(out, 0x08023595, 0)
+
+    pass2:
+    for unit in out until count:
+        if 0x0805C1F0(unit) != 0: continue
+        if 0x0805BD98(unit) == 0: continue
+        if 0x0805C3F0(unit) != 0: continue
+        if 0x0805C290(unit) != 0: continue
+        if 0x080401F4(mode) != 0 and 0x0805BE20(unit) == 0: continue
+        0x0200FA3C = unit
+        if 0x08023354() != 0:
+            return 1
+
+    if 0x08040340(mode, 1) != 0:
+        return 0
+```
+
+      - **shared current-mode auto/delegated strategy runner**
+    - caller-side 语义现在也已明确：
+  - `0x08023354()`：
+    - 只从 `0x080239F0` 被 `0x08023780` 第二阶段调用
+    - 当前 exact flow 已可写成：
+
+```text
+selected = 0x0200FA3C
+
+0x08023050()
+
+title = format(0x080D8F6C, selected_unit_name)
+title_w = 0x0806ACEC(title, 0x0201059C)
+
+(grid_x, grid_y) = get_unit_xy(selected)
+if occupancy_grid[grid_x, grid_y] != selected:
+    0x0803FEC4()
+
+0x08035E24(grid_x, grid_y)
+(local_x, local_y) = 0x080363A8(grid_x, grid_y)
+
+win_w = title_w + 2
+win_h = 4
+win_x = clamp(local_x - floor(title_w / 2), 0, 0x02010BCE - win_w)
+if local_y + 2 < 0x02010BD0 - win_h:
+    win_y = local_y + 2
+else:
+    win_y = local_y - win_h
+
+0x080BBF94(0x0202237C, win_x, win_y, win_w, win_h)
+0x080B1AF0(0x02022388, 0x0F, 0)
+0x080B1B68(0x02022388, 4)
+
+saved_text_x = 0x080B3CA4(0x0201CE48)
+saved_text_y = 0x080B3C78(0x0201CE48)
+0x080B29A8(0x0201CE48, 0x28, 0x49)
+0x080B2A60(0x0201CE48)
+saved_text_payload = *0x080B4DCC(0x0201CE48)
+0x080B19F4(0x02022388, 1, 1, 0x0201059C)
+0x080B4DE4(0x0201CE48, &saved_text_payload)
+0x080B2AC0(0x0201CE48)
+0x080B29A8(0x0201CE48, saved_text_x, saved_text_y)
+
+0x0802ECD4(0)
+0x08022FA8()
+
+0x0805B070(selected, 0)
+0x080BF204(0x020223D8)
+0x080BB714(0x020221FC, selected)
+0x080BB7C8(0x020221FC)
+return 0x0804AE20()
+```
+
+    - 标题字符串 `0x080D8F6C = %sの戦略` 已直证
+    - 因而它现在可以直接落成：
+      - **per-unit battle strategy presenter / resolve runner**
+  - `0x08023050()`：
+    - 当前已能 exact 到：
+      - **shared battle-strategy scratch refresh**
+    - exact flow 现在可直接写成：
+
+```text
+current_side = 0x0803FF80(0x0200F450[2])
+
+0x0200EFBC = 0x08040110(current_side)
+0x0200EFBE = 0x08040110(current_side ^ 1)
+0x0200EFC0 = 0x08009040(0x0200EFBC)
+
+0x0200EFB2 = 0
+0x0200EFB4 = 0
+for mode in 0..5:
+    if 0x0803FE9C(mode) == 0xFFFF:
+        continue
+    count = 0x08040834(mode, 0, 0)
+    if count == 0:
+        continue
+    if 0x0803FF80(mode) == current_side:
+        0x0200EFB2 += count
+    else:
+        0x0200EFB4 += count
+
+cur_agg = 0x0802E014(current_side, 0) + 1
+opp_agg = 0x0802E014(current_side ^ 1, 0)
+
+if cur_agg < (opp_agg // 100):
+    0x0200EFB0 = 0x2710
+else:
+    0x0200EFB0 = (opp_agg * 100) // cur_agg
+
+if current_side == 0 and (0x0803F000() != 0 || 0x0803EFBC() != 0):
+    0x0200EFB0 >>= 1
+
+0x0200EFB6 = 0x08023AB8(current_side)
+0x0200EFB7 = 0x08023AB8(current_side ^ 1)
+0x0200EFB8 = 0x0805ACF8(0x0200FA3C) + 1
+0x0200EFBA = min(100, (0x0200EFB8 * 100) // cur_agg)
+
+0x0200EFC4 = 0xFFFF
+if 0x0200EFB6 < 0x0200EFB7:
+    threshold = ((0x1E - 0x0200F450[0]) * 9) // 10
+    if 0x0200EFB6 < threshold:
+        0x0200EFC4 = current_side
+else:
+    threshold = ((0x1E - 0x0200F450[0]) * 4) // 5
+    if 0x0200EFB7 < threshold:
+        0x0200EFC4 = current_side ^ 1
+
+0x0200EFC2 = 0
+if 0x0200EFC4 == 0xFFFF and 0x0803EFBC() != 0 and 0x0803EEA8() <= 0x3B:
+    0x0200EFC4 = 0
+    0x0200EFC2 = 1
+
+0x080408F4(current_side ^ 1, 0, 0x020106A8)
+```
+
+    - 其中各 scratch field 现在最稳的工程命名边界是：
+      - `0x0200EFBC / 0x0200EFBE` = current-side / opposite-side cached primary active officer
+      - `0x0200EFC0` = `0x0200EFBC` active predicate
+      - `0x0200EFB2 / 0x0200EFB4` = same-side / opposite-side mode-ring member counts over mode `0..5`
+      - `0x0200EFB0` = opposite-over-current aggregate ratio `* 100`，带 `0x2710` saturation 和 side-0 `city-battle / special-gate-map` halve
+      - `0x0200EFB6 / 0x0200EFB7` = `0x08023AB8(side)` 的 byte score
+      - `0x0200EFB8` = selected-unit strength `+ 1`
+      - `0x0200EFBA` = selected-unit share of current-side aggregate，clamped to `100`
+      - `0x0200EFC4` = below-threshold weaker-side selector，默认 `0xFFFF`
+      - `0x0200EFC2` = special-gate-map forced-selector flag
+      - `0x0200EFC8` = `0x08023B54` 最近一次 candidate-pass 的 best callback score
+      - `0x0200FA42` = `0x08023B54` 最近一次 candidate-pass 的 total callback score accumulator，cap = `0xEA60`
+      - `0x08040110(side)` = 从 mode `0 / 3` 的 primary ring 起步，沿 `0x0805A890` 顺链查找首个 `0x0805BEA8(unit) != 0` 的 officer；无则回 `0xFFFF`
+      - `0x08040834(mode, include_non_heads, out_ptr)` = shared `0x0803FE9C(mode)` + `0x0805A890` chain collector
+
+```text
+write_ptr = out_ptr
+current = 0x0803FE9C(mode)
+
+while current != 0xFFFF:
+    next = 0x0805A890(current)
+
+    if 0x0805BD98(current) != 0 or include_non_heads != 0:
+        if out_ptr != NULL:
+            *write_ptr = current
+        write_ptr++
+
+    current = next
+
+if out_ptr != NULL:
+    *write_ptr = 0xFFFF
+
+return (write_ptr - out_ptr) >> 1
+```
+
+      - `0x08040AC0(mode, include_non_heads, out_ptr)` = shared `0x0803FE9C(mode)` + `0x0805AB40` chain collector
+
+```text
+write_ptr = out_ptr
+current = 0x0803FE9C(mode)
+
+while current != 0xFFFF:
+    next = 0x0805AB40(current)
+
+    if 0x0805BD98(current) != 0 or include_non_heads != 0:
+        if out_ptr != NULL:
+            *write_ptr = current
+        write_ptr++
+
+    current = next
+
+if out_ptr != NULL:
+    *write_ptr = 0xFFFF
+
+return (write_ptr - out_ptr) >> 1
+```
+
+      - 也就是说，这两颗 helper 当前都已可直接实现成：
+        - **同一 `accept if head-bit or include_non_heads` 规则**
+        - 只差在扫描的 next-link 不同：`0x0805A890` vs `0x0805AB40`
+      - `0x0802E014(side, kind)` = 遍历 mode `0..5`，对 `0x0803FF80(mode) == side` 的条目累加 `0x0802DF38(mode, kind)`
+      - `0x08023B54(callback_ptr)` = shared candidate argmax / score-accumulator runner over prebuilt `0x020106A8`
+
+```text
+best_candidate = 0xFFFF
+best_score = 0
+0x0200FA42 = 0
+
+for candidate in halfword_list(0x020106A8) until 0xFFFF:
+    score = callback_ptr(candidate)
+    0x0200FA42 = min(0xEA60, 0x0200FA42 + score)
+    if score > best_score:
+        best_score = score
+        best_candidate = candidate
+
+0x0200EFC8 = best_score
+return best_candidate
+```
+
+      - `0x08023AB8(side)` 现在已可直接按 exact flow 建模：
+
+```text
+acc = 0x0802E094(side, 0)
+if side == 0 and 0x0803F000() != 0:
+    acc += 0x080A8724(0x0200F450[7])
+
+        denom = 0x080CBFB0(acc, 3) + 1
+        score = 0x080CBB6C(0x0803DA04(side), denom)
+        return min(0x1E, score)
+        ```
+  - `0x08022FA8()`：
+    - 现在已能 exact 到 `%sの戦略` 下面的 **strategy selection ladder**：
+
+```text
+if 0x08022B60() != 0:
+    return 1
+if 0x08022E78() != 0:
+    return 1
+if 0x08022EE4() != 0:
+    return 1
+
+if 0x0805C598(selected) == 0:
+    return 0x08022A7C()
+
+if battle_side_of_mode(0x0200F450[2]) == 0:
+    if selected != 0x0200EFBC:
+        return 0x08022570()
+    return 0x0802231C()
+else:
+    if selected != 0x0200EFBC:
+        return 0x080228F8()
+    return 0x080227EC()
+```
+
+      - 开头前三个 direct `BL` 确实就是 `0x08022B60 / 0x08022E78 / 0x08022EE4`
+      - 任一返回非 `0` 都直接 short-circuit `return 1`
+      - `0x08022B60` 当前仍只在这里看到 direct caller 证据；因此它更稳的边界仍是 root ladder 下的 unlabeled sibling runner，而不是某个已丢失 UI 词的独立单技能名
+    - 这组 preserved internal label 必须按 tail literal-pool xref 校正，不能按函数顺排硬猜：
+      - `0x0802231C` tail `0x08022558 -> 0x080D8DD0` = `DEF_TOP_LAST_WAIT_CHANCE`
+      - `0x08022570` tail `0x080227D4 -> 0x080D8E08` = `DEF_ZAKO_LAST_WAIT_CHANCE`
+      - `0x080227EC` tail `0x080228E0 -> 0x080D8E48` = `OFF_TOP_LAST_WAIT_CHANCE`
+      - `0x080228F8` tail `0x08022A64 -> 0x080D8E80` = `OFF_ZAKO_LAST_WAIT_CHANCE`
+      - `0x08022A7C` tail `0x08022B48 -> 0x080D8EBC` = `SUP_OTHER_LAST_WAIT_CHANCE`
+
+```text
+current_side = battle_side_of_mode(0x0200F450[2])
+
+if !0x0803F000() and 0x0803EFBC() == 0:
+    if 0x0200EFC4 == (current_side ^ 1):
+        if 0x08025F30() != 0:
+            return 1
+        0x08027B3C()
+        return
+
+    if 0x08027960() != 0:
+        return 1
+
+    threshold = 0x0805B4A4(0x0200FA3C) * 8 + 0xC8
+    if 0x0200EFB0 > threshold:
+        if 0x08071468(0x19) != 0:
+            if 0x08025F30() != 0:
+                return 1
+
+    if 0x08026BA0(0x0200EFBE) != 0:
+        return 1
+
+    if 0x0802709C(1) != 0:
+        return 1
+
+    goto wait_tail
+
+if 0x080277E4() != 0:
+    return 1
+
+if 0x0200EFB0 > 0x78:
+    if 0x08026590() != 0:
+        return 1
+
+if 0x0200EFC4 == current_side and 0x0200EFB4 == 1:
+    if 0x0802CB60(0x0200FA3C, 0x0200EFBE) <= 2:
+        if 0x08026BA0(0x0200EFBE) != 0:
+            return 1
+
+if 0x0803EEA8() <= 0x14:
+    if 0x08071468(0x32) != 0:
+        if 0x0802542C(0x0200FA3C) != 0:
+            0x080323C4()
+            return 1
+
+if 0x08027960() != 0:
+    return 1
+
+if 0x0802709C(0) != 0:
+    return 1
+
+if 0x080266E8() != 0:
+    return 1
+
+threshold = 0x0805B4A4(0x0200FA3C) * 8 + 0x96
+if 0x0200EFB0 > threshold:
+    if 0x08071468(0x4B) != 0:
+        if 0x08025F30() != 0:
+            return 1
+
+if 0x08026BA0(0x0200EFBE) != 0:
+    return 1
+
+wait_tail:
+if 0x08026944(1) != 0:
+    return 1
+
+show_label("DEF_TOP_LAST_WAIT_CHANCE")
+0x08027B3C()
+return
+```
+      - `0x080277E4()` = `APPEAR_BUSHOU` reinforcement selector over `city +0x02` resident chain
+
+```text
+if !0x0803F000():
+    return 0
+if 0x0200F450[2] != 0:
+    return 0
+if 0x08040AC0(0, 0, 0) > 9:
+    return 0
+if 0x08040834(0, 0, 0) > 4:
+    return 0
+if 0x0803DD7C(0x0200FA3C) == 0:
+    return 0
+if 0x080A8724(current_battle_city) <= 9:
+    return 0
+
+if 0x0200EFB0 <= 0x63:
+    if 0x0200EFB6 > 5:
+        return 0
+    loyalty_floor = 0
+else:
+    loyalty_floor = 0x080CBB6C(0x0200EFB0, 0x1388) + 0x2D
+
+officer = 0x080A827C(current_battle_city)
+while officer != 0xFFFF:
+    if 0x08009040(officer) == 0 and 0x08007D5C(officer) == 0 and 0x08007AB4(officer, 0x80) == 0:
+        if 0x08006FC8(officer) >= loyalty_floor:
+            show_label("APPEAR_BUSHOU")
+            0x080BF204(0x020223D8)
+            0x080273A8(officer)
+            return 1
+    officer = 0x08006880(officer)
+
+return 0
+```
+      - `0x08026590()` = `MAKE_AWAY` current-city resident move-away runner
+
+```text
+if 0x0200F450[2] != 0:
+    return 0
+if !0x0803F000():
+    return 0
+if 0x0200FA3C != 0x0200EFBC:
+    return 0
+if 0x080A827C(current_battle_city) == 0xFFFF:
+    return 0
+
+target_city = 0x08058948(0x0200FA3C, current_battle_city)
+if target_city == 0xFF:
+    return 0
+
+show_label("MAKE_AWAY")
+resident = 0x080A827C(current_battle_city)
+if resident != 0xFFFF:
+    0x080588EC(resident, target_city)
+return 1
+```
+      - `0x0802542C(officer)` = exact auto gate-repair chance gate
+
+```text
+if 0x08032334(officer) == 0:
+    return 0
+
+gate_state = 0x0803EEA8()
+if gate_state > 0x64:
+    return 0
+
+if 0x0200EFB4 == 1:
+    target = 0x0200EFBE
+    if 0x0803DEA8(0x0805A738(target), 0x0805A75C(target)) == 0:
+        return 0
+
+return rand100() < (0x64 - gate_state)
+```
+      - 也就是 gate_state 越低，自動 `修復` 越容易触发；若对侧 mode-ring 只剩 1 支 unit，还额外要求它当前正处在 `0x0803DEA8(x, y)` 命中的 gate-contact cell 上
+
+    - `0x08022570()` = `DEF_ZAKO_LAST_WAIT_CHANCE`
+
+```text
+side = battle_side_of_mode(0x0200F450[2])
+
+if 0x0803EEA8() <= 0x14:
+    if 0x08071468(0x32) != 0:
+        if 0x0802542C(0x0200FA3C) != 0:
+            0x080323C4()
+            return 1
+
+if 0x0200EFC4 == (side ^ 1):
+    if 0x08026EC4(0x0200EFBC) != 0:
+        return 1
+    0x08027B3C()
+    return
+
+if 0x08027960() != 0:
+    return 1
+
+candidate = 0x080248E4(0x0200FA3C)
+if candidate != 0xFFFF:
+    if 0x0805ACF8(candidate) < (0x0200EFB8 >> 2) or 0x0200EFC4 == side:
+        if 0x080267EC() != 0:
+            return 1
+    if 0x08026A84() != 0:
+        return 1
+    if 0x080266E8() != 0:
+        return 1
+    if 0x08026944(1) != 0:
+        return 1
+
+if 0x0200EFC4 == side:
+    if 0x08026BA0(0x0200EFBE) != 0:
+        return 1
+
+if 0x0200EFB0 <= 0x50:
+    if 0x080267EC() != 0:
+        return 1
+    if 0x08026BA0(0x0200EFBE) != 0:
+        return 1
+    goto wait_tail
+
+if 0x0200EFB0 > 0x96:
+    if 0x0200EFC0 != 0:
+        if 0x08026EC4(0x0200EFBC) != 0:
+            return 1
+    if 0x0805B4A4(0x0200FA3C) > 5:
+        if 0x08026BA0(0x0200EFBE) != 0:
+            return 1
+        goto wait_tail
+    if 0x08026EC4(0x0200EFBC) != 0:
+        return 1
+    goto wait_tail
+
+if 0x0805B4A4(0x0200FA3C) > 4:
+    if 0x08026BA0(0x0200EFBE) != 0:
+        return 1
+    goto wait_tail
+
+if 0x0803F000() != 0:
+    if 0x08071468(0x50) != 0:
+        if 0x08026EC4(0x0200EFBC) != 0:
+            return 1
+
+wait_tail:
+show_label("DEF_ZAKO_LAST_WAIT_CHANCE")
+0x08027B3C()
+return
+```
+
+    - `0x080227EC()` = `OFF_TOP_LAST_WAIT_CHANCE`
+
+```text
+side = battle_side_of_mode(0x0200F450[2])
+
+if 0x0200EFC4 == (side ^ 1) and 0x0200EFC2 == 0:
+    if 0x08040674(0) > 0x14:
+        if 0x08025F30() != 0:
+            return 1
+        0x08027B3C()
+        return
+
+if 0x0802709C(1) != 0:
+    return 1
+
+if 0x08027960() != 0:
+    return 1
+
+threshold = 0x3C
+if 0x0200EFB2 != 0:
+    threshold = 0x080CBB6C(0x3C, 0x0200EFB2)
+if 0x0200EFBA > threshold:
+    if 0x08026BA0(0x0200EFBE) != 0:
+        return 1
+
+if 0x080266E8() != 0:
+    return 1
+
+if 0x08026A84() != 0:
+    return 1
+
+if 0x0802709C(0) != 0:
+    return 1
+
+show_label("OFF_TOP_LAST_WAIT_CHANCE")
+0x08027B3C()
+return
+```
+
+    - `0x080228F8()` = `OFF_ZAKO_LAST_WAIT_CHANCE`
+
+```text
+side = battle_side_of_mode(0x0200F450[2])
+
+if 0x0200EFC4 == (side ^ 1) and 0x0200EFC2 == 0:
+    if 0x08026EC4(0x0200EFBC) != 0:
+        return 1
+    0x08027B3C()
+    return
+
+if 0x08027960() != 0:
+    return 1
+
+if 0x080266E8() != 0:
+    return 1
+
+if 0x0802709C(1) != 0:
+    return 1
+
+if 0x08026A84() != 0:
+    return 1
+
+if 0x080267EC() != 0:
+    return 1
+
+if !0x0803F000():
+    if 0x08026BA0(0x0200EFBE) != 0:
+        return 1
+    goto wait_tail
+
+if 0x0805B4A4(0x0200FA3C) <= 4:
+    candidate = 0x08024A5C(0x0200EFBC)
+    if candidate != 0xFFFF:
+        if distance(0x0200FA3C, 0x0200EFBE) > distance(0x0200FA3C, candidate):
+            if 0x0200EFB6 > 5 and 0x08026BA0(candidate) != 0:
+                return 1
+
+if 0x08026BA0(0x0200EFBE) != 0:
+    return 1
+
+wait_tail:
+if 0x0802709C(0) != 0:
+    return 1
+
+show_label("OFF_ZAKO_LAST_WAIT_CHANCE")
+0x08027B3C()
+return
+```
+
+    - `0x08022A7C()` 也已能写成 exact strategy ladder：
+
+```text
+side = battle_side_of_mode(0x0200F450[2])
+
+if 0x0200EFC4 == (side ^ 1) and 0x0200EFC2 == 0:
+    if 0x08026EC4(0x0200EFBC) != 0:
+        return 1
+
+if 0x080266E8() != 0:
+    return 1
+
+if 0x0802709C(1) != 0:
+    return 1
+
+if 0x08026A84() != 0:
+    return 1
+
+if 0x080267EC() != 0:
+    return 1
+
+if 0x08026944(1) != 0:
+    return 1
+
+if 0x08026BA0(0x0200EFBE) != 0:
+    return 1
+
+if 0x0802709C(0) != 0:
+    return 1
+
+show_label("SUP_OTHER_LAST_WAIT_CHANCE")
+0x08027B3C()
+return
+```
+
+      - **exact auto-strategy priority ladders over `strong-target move-and-contact / trick / fire / charge / duel / cooperative assault / wait`**
+      - `TRICK_ENEMY_RAKURAI / KYOHOU / DOUSHIUCHI / RAKUSEKI / KONRAN / RENKAN / BASEI`
+      - direct BL xref 现在稳定落在 `0x08027960` branch family 及其 `_LAST_WAIT_CHANCE` 侧 callers 上
+      - `0x08027960()` 现在也已可直接按 exact flow 建模：
+
+```text
+selected = 0x0200FA3C
+
+if 0x08071468(5) != 0:         # rand100() < 5
+    return 0
+
+if !(0x0200EFB0 > 0x63 or 0x0200EFB8 <= 0x4650):
+    return 0
+
+if 0x08024F18(selected) != 0:
+    show_label("TRICK_ENEMY_RAKURAI")
+    0x080562D4(selected)
+    return 1
+
+target = 0x080251FC(selected)
+if target != 0xFFFF:
+    show_label("TRICK_ENEMY_KYOHOU")
+    0x08056858(selected, target)
+    return 1
+
+target = 0x08025028(selected)
+if target != 0xFFFF:
+    show_label("TRICK_ENEMY_DOUSHIUCHI")
+    0x08053610(selected, target)
+    return 1
+
+dir_code = 0x08025340(selected)
+if dir_code != 0:
+    show_label("TRICK_ENEMY_RAKUSEKI")
+    0x080549A0(selected, dir_code)
+    return 1
+
+target = 0x080250C4(selected)
+if target != 0xFFFF:
+    show_label("TRICK_ENEMY_KONRAN")
+    0x08053094(selected, target)
+    return 1
+
+target = 0x08025160(selected)
+if target != 0xFFFF:
+    show_label("TRICK_ENEMY_RENKAN")
+    0x08055B3C(selected, target)
+    return 1
+
+target = 0x0802528C(selected)
+if target != 0xFFFF:
+    show_label("TRICK_ENEMY_BASEI")
+    0x08032A54(selected, target)
+    return 1
+
+return 0
+```
+
+        - `0x08024F18(officer)` = auto `落雷` boolean gate：
+          - raw top gate = `0x08055CBC(officer) != 0 && 0x0200EFB0 > 0x46`
+          - `0x08055CBC(officer)` exact 到：
+            - `0x0200FD60 != 0` 时：`!0x0803F000()`
+            - 否则：`!0x0803F000() && current_weather == 4 && 0x0804DD68(officer, 0) != 0`
+        - `0x0805BFE8(officer)` = linked-root unit-chain 上 `0x0800842C(officer)` 的 max byte
+        - `0x08024550(candidate)` = shared auto-trick score core：
+
+```text
+score_base = max_effective_int_on_unit(candidate)
+if score_base > 100:
+    return 0
+
+score = floor(
+    0x0200EFFC * (101 - isqrt(score_base * 100))
+  / 25
+)
+score = clamp(score, 2, 30)
+return score
+```
+
+        - `0x08024F50(officer, ratio_limit)` = shared auto enemy-trick prefilter：
+
+```text
+eff_int = max_effective_int_on_unit(officer)
+0x0200EFFC = eff_int
+
+if eff_int <= 0x45:
+    reject_seed = 100 - (eff_int + 4 * max_soft_persuasion_trait_on_unit(officer))
+    if rand100() < reject_seed:
+        return 0
+
+chance = trunc(7 * (max_coercive_trait_on_unit(officer) - max_soft_persuasion_trait_on_unit(officer) + 7) / 2)
+if 0x0200EFB0 < ratio_limit:
+    return 0
+return 0 if rand100() < chance else 1
+```
+
+        - `0x080251FC(officer)` = auto `虚報` target picker：
+          - `0x08056388(officer)` exact 到：
+            - require `0x0803F000() != 0`
+            - require `0x0805C598(officer) != 0`
+            - require `0x0804DE9C(officer, 0) != 0`
+            - 再从 `battle_class + 4 / + 5` 那两条 category ring head 中，至少命中一条 `linked-root head && 0x0805CB4C(unit) != 0`
+          - `0x0200EFFA = officer`
+          - require `0x08024F50(officer, 0xC8) != 0`
+          - require `rand100() < (0x0200F450[0] + 5)`
+          - callback = `0x08024729`
+        - `0x08024728(candidate)` = auto `虚報` callback score：
+
+```text
+if 0x080564B0(0x0200EFFA, candidate) == 0:
+    return 0
+
+core = floor(max_effective_int_on_unit(candidate) / 3)
+core += 10 * max_soft_persuasion_trait_on_unit(candidate)
+if core > 100:
+    return 0
+return 100 - core
+```
+
+        - `0x08025028(officer)` = auto `同士討ち` target picker：
+          - `0x08053454(officer)` exact 到：
+            - reject siege-engine unit
+            - require `0x0804DBA0(officer, 0) != 0`
+            - require `0x08053224(officer, 0) != 0`
+          - `0x0200EFFA = officer`
+          - require `rand100() < (7 * max_soft_persuasion_trait_on_unit(officer) + 5)`
+          - require `0x08024F50(officer, 0x5A) != 0`
+          - callback = `0x080246A1`
+        - `0x080246A0(candidate)` = auto `同士討ち` callback score：
+
+```text
+if 0x0805342C(candidate) == 0:
+    return 0
+
+threshold = 0x14 if 0x0200FA3C != 0x0200EFBC else 0x0F
+if 0x0200EFB0 > 0x78:
+    threshold >>= 1
+
+score = 0x08024550(candidate)
+return score if score >= threshold else 0
+```
+
+        - `0x08025340(officer)` = auto `落石` map-target picker：
+          - require `0x08053E04(officer) != 0`
+          - `dir_code_list = 0x0802E0D4(...)`
+          - 依序扫描最多 `6` 个 candidate `dir_code`
+          - 每项都必须先过 `0x08054A1C(dir_code)`
+          - `0x0803F000() != 0` 时还要过 `0x08054530(officer, dir_code)`：
+            - 先从 actor cell 按 `dir_code` 走到第一落点
+            - 然后沿固定 `dir = 4` 继续下坠
+            - 只要当前落点 `terrain_lo in {0x0C, 0x0D, 0x0F}` 且 empty，就继续下坠
+            - 一旦当前落点出现 occupant，且 `battle_side(actor) != battle_side(occupant)`，才 accept
+          - `0x0803F000() == 0` 时改过 `0x08054614(officer, dir_code)`：
+            - 先从 actor cell 按 `dir_code` 走到第一落点
+            - 再用 `0x0804DEC8(first_x, first_y, out_dir_buf)` 取 continuation dir list
+            - 取首个 continuation dir 后，只有终点有 occupant 且 `battle_side(actor) != battle_side(occupant)`，才 accept
+          - success return 是首个 accepted byte-sized `dir_code`；否则回 `0`
+        - `0x080250C4(officer)` = auto `混乱` target picker：
+          - `0x08052D90(officer)` exact 到：
+            - require `0x0803F000() != 0`
+            - require `0x0803EF78() == 0`
+            - require `0x0804DDC0(officer, 0) != 0`
+            - `0x0804D658(officer, list)` 产出的 local enemy list 中，至少要有一名 target 满足 `0x0805C614(target) == 0`
+          - `0x0200EFFA = officer`
+          - require `rand100() < (7 * max_soft_persuasion_trait_on_unit(officer) + 5)`
+          - require `0x08024F50(officer, 0x78) != 0`
+          - callback = `0x080245E1`
+        - `0x080245E0(candidate)` = auto `混乱` callback score：
+
+```text
+if 0x08052D68(candidate) == 0:
+    return 0
+if 0x0805C290(candidate) != 0:
+    return 0
+
+score = 0x08024550(candidate)
+return score if score > 0x13 else 0
+```
+
+        - `0x08025160(officer)` = auto `連環` target picker：
+          - `0x080558FC(officer)` exact 到：
+            - require `0x0803EF78() != 0`
+            - require `0x0804DDEC(officer, 0) != 0`
+            - require `0x08053224(officer, 1) != 0`
+          - `0x0200EFFA = officer`
+          - require `rand100() < (7 * max_soft_persuasion_trait_on_unit(officer) + 5)`
+          - require `0x08024F50(officer, 0x78) != 0`
+          - callback = `0x08024641`
+        - `0x08024640(candidate)` = auto `連環` callback score：
+
+```text
+if 0x0805588C(candidate) == 0:
+    return 0
+if 0x0805C3F0(candidate) != 0:
+    return 0
+
+score = 0x08024550(candidate)
+return score if score > 0x13 else 0
+```
+
+        - `0x0802528C(officer)` = auto `罵声` target picker：
+          - require `0x0803F000() != 0`
+          - require `0x0804DE70(officer, 0) != 0`
+          - `0x0200EFFA = officer`
+          - `0x0200EFFC = 0x0805BD18(officer)`
+          - require `0x08024F50(officer, 0x96) != 0`
+          - require `rand100() < (0x0200F450[0] >> 1)`
+          - callback = `0x080247B9`
+        - `0x080247B8(candidate)` = auto `罵声` callback score：
+
+```text
+if 0x0805BD18(candidate) == 0x0200EFFC:
+    return 0
+
+core = floor(max_effective_int_on_unit(candidate) / 3)
+core += 10 * max_soft_persuasion_trait_on_unit(candidate)
+if core > 100:
+    return 0
+return 100 - core
+```
+
+        - **exact enemy-trick priority selector over `落雷 / 虚報 / 同士討ち / 落石 / 混乱 / 連環 / 罵声`**
+        - `0x080D8DD0..0x080D8EBC` 只覆盖五条 `_LAST_WAIT_CHANCE`
+        - 下一批有意义的 preserved ASCII label 直接跳到 `0x080D9654 = MOVEFORHASHIGO_CHKMOVE`
+        - 这中间不存在额外 battle AI preserved label；因此 `0x08022B60` 仍无 ROM 侧公开命名证据，不是文档漏补，而是 binary 里确实没再给一张更直接的名牌
+      - 当前 direct probe 里能稳定读到的 runtime literal 仍是 `0x0200F450 / 0x0200FA3C / 0x0200EFBC`，所以这里继续保留 unlabeled 是更稳的做法。
+
+```text
+side = battle_side_of_mode(0x0200F450[2])
+step = *(u16 *)(0x0200F450 + 0)
+
+if 0x080AA790(0x0200F450[7]) == 0:
+    if side == 0:
+        if !0x0803F000() && !0x0803EFBC():
+            if step <= 3:
+                return 0
+        else:
+            if step <= 5:
+                return 0
+    else:
+        if step <= 3:
+            return 0
+else:
+    if step <= 1:
+        return 0
+
+if 0x0803EFBC():
+    if current_selected == 0x0200EFBC && side == 0 && 0x0803EEA8() <= 0x13:
+        return 0x0802646C()                     # RUN_AWAY
+
+if 0x0803DA04(side) == 0 && 0x0805AF48(current_selected) <= 0x1D:
+    return 0x0802646C()
+
+if 0x0802E014(side ^ 1, 0) < 0x0200EFB8:
+    return 0
+
+if 0x0200EFC4 != (side ^ 1) && 0x0200EFBA > 0x5F && 0x0200EFB0 > 0x320:
+    return 0x0802646C()
+
+if 0x0200EFB8 > 0xFA0:
+    return 0
+
+candidate = 0x08024ACC(current_selected)
+if candidate == 0xFFFF:
+    return 0
+
+if 0x08009040(current_selected):
+    0x0200FA42 = min(0xFFFF, 0x0200FA42 * 2)
+
+limit = min(0x0200FA42, 500)
+if 0x0200EFB8 < limit:
+    if 0x0804D658(current_selected, 0) && 0x0200EFB8 > (0x0200FA42 >> 3):
+        if side == 1:
+            if current_selected == 0x0200EFBC && 0x08025F30():
+                return 1
+        else:
+            if 0x08025F30():
+                return 1
+    if 0x0802646C():
+        return 1
+    if 0x0200EFB0 <= 0xC7:
+        return 0x08025F30()
+    return 0
+
+if !0x0805C0DC(current_selected) && current_selected != 0x0200EFBC:
+    if side != 0 && 0x0200EFB0 > 0x96:
+        return 0x0802646C()
+    return 0
+
+if side == 0:
+    if 0x0200EFBA <= 0x50:
+        return 0x08025F30()
+    return 0
+
+if 0x0200EFBA <= 0x32:
+    if 0x08025F30():
+        return 1
+    if 0x08026BA0(0x0200EFBE):
+        return 1
+    return 0x0802646C()
+
+return 0
+```
+
+      - **shared unlabeled `AUTO_SELF_PRESERVATION_PRECHECK` (engineering alias) over `RUN_AWAY / move-to-escape / move-and-contact`**
+      - `0x0803DA04(...)` 这里读的是 `side-local supply`，参数是 `side`，不是 `side ^ 1`
+      - `0x08024ACC` 的 callback 只接受 relation `<= 4` 的 nearby candidate；score core 是
+        - relation `<= 1`：`100 + floor(troops / 8)`
+        - relation `2..4`：`100 + floor(floor(troops / 8) / 8)`
+      - `0x08023B54` 会把这批 score 全量累加进 `0x0200FA42`
+      - 若 `0x08009040(current_selected) != 0`（linked-root commander），`0x08022B60` 还会把 `0x0200FA42` 翻倍
+      - 紧接着 low-strength 分支直接做 `selected_strength < min(0x0200FA42, 500)`
+    - 其中已锁定的 helper 边界有：
+      - `0x08024ACC(officer)` = mode-4 candidate picker over prebuilt `0x020106A8`
+        - exact scratch write：
+          - `0x0200EFFA = officer`
+          - `0x0200EFFC = 0x0200EFB8`
+          - `0x0200EFFE = 4`
+          - callback = `0x080240C5`
+        - exact callback score core `0x080240C4(candidate)`：
+
+```text
+relation = 0x0802CB60(0x0200EFFA, candidate)
+if relation > 0x0200EFFE:
+    return 0
+
+score = floor(get_runtimeB_12(candidate) / 8)
+if relation > 1:
+    score = floor(score / 8)
+
+return score + 100
+```
+
+          - **relation `<= 4` 内的 troop-weighted nearby candidate argmax**
+      - `0x08024A5C(officer)` = `0x080228F8 / OFF_ZAKO_LAST_WAIT_CHANCE` 下的 nearby strong-target picker
+        - exact scratch write：
+          - `0x0200EFFA = officer`
+          - `0x0200EFFC = 3 * 0x0200EFB8`
+          - `0x0200EFFE = (battle_side_of_mode(0x0200F450[2]) == 1 ? 4 : 3)`
+          - callback = `0x08024055`
+        - exact callback score core `0x08024054(candidate)`：
+
+```text
+relation = 0x0802CB60(0x0200EFFA, candidate)
+if relation > 0x0200EFFE:
+    return 0
+
+troops = get_runtimeB_12(candidate)
+if troops < 0x0200EFFC:
+    return 0
+
+return troops
+```
+
+          - **relation `<= 3/4` 内、兵力至少达到 actor `3x` 的 strong-target argmax**
+      - `0x08024EC8(officer)` = auto `火計` target picker
+        - direct callers 现已至少确认：
+          - `0x0802709C`
+        - exact scratch write：
+          - `0x0200EFFA = officer`
+          - `0x0200EFFC = 0x0200EFB8 >> 1`
+          - `0x0200EFFE = 1`
+          - callback = `0x08024455`
+        - exact callback score core `0x08024454(candidate)`：
+
+```text
+relation = 0x0802CB60(candidate, 0x0200FA3C)
+if relation > 1:
+    return 0
+
+troops = get_runtimeB_12(candidate)
+if troops < (0x0200EFB8 >> 1):
+    return 0
+
+score = 0x080CBFB0(
+    max_effective_int_on_unit(candidate)
+  + get_runtimeB15(0x0805A6B8(candidate)),
+    0x14,
+)
+score = 0x14 - score
+
+if 0x0805C290(candidate) != 0 or 0x0805C3F0(candidate) != 0:
+    score += 0x0A
+
+score += troops >> 10
+return score
+```
+
+          - **relation `<= 1` 内、兵力至少达到 self `1/2`，并偏向低 `INT+runtime-B+0x15` 与 `bit 0x0800/0x2000` 命中的 fire-vulnerable target argmax**
+      - `0x08025F30()` = auto-strategy `MOVE_TO_ESC_CHKMOVE` family
+        - exact flow：
+
+```text
+if 0x0803EF78() != 0 and 0x0805C614(current_selected) != 0:
+    return 0
+
+0x08023A4C()
+(x, y) = get_unit_xy(current_selected)
+
+best_move_code = 0
+remaining_move = get_runtimeB_16(current_selected)
+
+while True:
+    found = 0
+    candidate_ptr = 0x0200EFD0 + best_move_code * 6
+
+    for i in 0..5:
+        move_code = candidate_ptr[i]
+        step_cost = 0x080259EC(x, y, move_code, remaining_move)
+        if step_cost == 0xFF:
+            continue
+
+        0x0803F7B8(&x, &y, move_code)
+        0x08071194(&remaining_move, step_cost)
+
+        if best_move_code == 0:
+            best_move_code = move_code
+        found = 1
+        break
+
+    if found == 0 or remaining_move <= 1:
+        break
+
+if (x, y) == get_unit_xy(current_selected):
+    return 0
+
+show_label("MOVE_TO_ESC_CHKMOVE")
+return 0x08030F44(x, y)
+```
+
+        - 也就是说：
+      - `0x080259EC(cur_x, cur_y, move_code, remain_cap)` = escape-move step-cost / accept gate
+        - exact flow：
+
+```text
+(next_x, next_y) = (cur_x, cur_y)
+occupied_penalty = 0
+
+if 0x0803F7B8(&next_x, &next_y, move_code) == 0:
+    return 0xFF
+
+if (next_x, next_y) == get_unit_xy(current_selected):
+    return 0xFF
+
+if 0x0803E8EC(next_x, next_y) != 0:
+    return 0xFF
+
+occupant = 0x0803DF98(next_x, next_y)
+if occupant != 0xFFFF:
+    if 0x0805C68C(current_selected, occupant) != 0:
+        return 0xFF
+    occupied_penalty = 1
+
+terrain_lo = 0x0803EC88(next_x, next_y)
+if terrain_lo == 5 and 0x0805BA64(current_selected) != 0:
+    return 0xFF
+if terrain_lo == 0x0F and 0x0805C6D0(current_selected) == 0:
+    return 0xFF
+
+step_cost = 0x0802E2A4(next_x, next_y)
+if step_cost == 0xFF:
+    return 0xFF
+
+step_cost += occupied_penalty
+if step_cost > remain_cap:
+    return 0xFF
+
+if 0x0804D5F8(next_x, next_y, 0) != 0:
+    return 0xFF
+
+return step_cost
+```
+      - `0x08025BC0(target, move_ctx)` = shared `MOVE_TO_ATACK_CHKMOVE` chooser
+        - 目前已确认的 direct callers 有：
+          - `0x08026A20`
+          - `0x08026E82`
+          - `0x0802705C`
+          - `0` = 成功挑到更优接敌格并完成移动，当前策略被消费
+        - exact flow：
+          - 先用 `0x0803F8D0(current_selected, target)` 取单一 `wanted_dir`
+          - 再以 `0x0200EFD1 + wanted_dir * 6` 作为 candidate move-code list base
+          - 对这 6 个候选 move-code 依序扫描：
+            - 用 `0x0803F7B8(x, y, move_code)` 投影候选格
+            - 要求 `0x0803E8EC(x, y) == 0`
+            - 要求 `0x0803E028(x, y) == 0`
+            - terrain-type `5` 时额外过 `0x0805BA64(current_selected)`
+            - terrain-type `0x0F` 时额外过 `0x0805C6D0(current_selected)`
+            - `0x0802E2A4(x, y)` 不得大于当前 move byte
+          - 候选通过后按三层 score / tie-break 挑 best cell：
+            - `0x0804D5F8(x, y, 0)` 低者优先
+              - 即 current-turn opposite-side local-neighbor count：
+
+```text
+current_side = 0x0803FF80(0x0200F450[2])
+0x0804D368(x, y, current_side ^ 1, 0, 0)
+```
+
+            - 同分时按 `terrain_base_table[terrain_type] + 0x0803EDA0(x, y)` 高者优先
+            - 再同分时按 `0x0804D55C(x, y, 0)` 与 caller-side baseline 比较；相等时还会经过一次 `0x19` RNG tie-break
+              - `0x0804D55C(x, y, 0)` = current-turn same-side local-neighbor count：
+
+```text
+current_side = 0x0803FF80(0x0200F450[2])
+0x0804D368(x, y, current_side, 0, 0)
+```
+          - 若最终 best candidate 存在且 `(best_x, best_y) != current_xy`，就打印 preserved internal label `MOVE_TO_ATACK_CHKMOVE`，再用 `0x08030F44(best_x, best_y)` 真正执行移动
+      - `0x08026BA0(target)` = shared auto-strategy move-and-contact family
+        - 但 downstream 现已能继续拆成 preserved internal label families：
+          - pre-contact move checks：`MOVEFORHASHIGO / MOVEFORHASHIGO2 / MOVEFORRAKUSEKI / MOVEFORMONATK / MOVEFORTOUSEKI`
+          - enemy-contact branch：`MVATK_ENEMY_WAIT_CHANCE / MVATK_ENEMYISSEI / MVATK_ENEMYNORMAL`
+          - friend-side mirrored branch：`MVDEF_FRIEND_WAIT_CHANCE / MVDEF_FRIENDISSEI / MVDEF_FRIENDNORMAL`
+        - 其中 `MVATK_ENEMY_* / MVDEF_FRIEND_*` 两条 mirrored branch 现在都已证实会在 direct attack 前先尝试：
+          - `0x0804D658(current_selected, 0)` 取 move-context
+          - `0x08025BC0(target, move_ctx)` 走 `MOVE_TO_ATACK_CHKMOVE`
+      - `0x08026944(flag)` = shared `ATACK_ENEMY_ISSEI / MOVE_TO_ATACK_CHKMOVE / ATACK_ENEMY_NORMAL` wrapper
+        - 先经 `0x080248E4(current_selected)` 取 candidate；无 candidate 直返 `0`
+        - `0x080248E4(officer)` 本体现在也可 exact 到：
+          - `0x0200EFFA = officer`
+          - `0x0200EFFC = get_runtimeB_12(officer)`
+          - `0x0200EFFE = 1`
+          - callback = `0x08023E35`
+        - exact callback score core `0x08023E34(candidate)`：
+
+```text
+relation = 0x0802CB60(0x0200EFFA, candidate)
+if relation > 0x0200EFFE:
+    return 0
+
+score = 0x080CBB6C(0x7724 - get_runtimeB_12(candidate), 500)
+if 0x0805BEA8(candidate) != 0:
+    score *= 5
+
+return score
+```
+
+          - **relation `<= 1` 内优先弱兵力且 `0x0805BEA8` 命中的 candidate argmax**
+        - `flag != 0` 时若满足 high-leadership + propagated-helper-count 条件，会先打印 preserved internal label `ATACK_ENEMY_ISSEI`，再走 `一斉`
+        - 否则若 `0x0805BB6C(current_selected) == 0`，会先尝试 `0x08025BC0(candidate, 0x0804D658(current_selected, 0))`
+
+      - `0x0802484C(officer)` = auto `SHOOT_ENEMY` target picker
+        - exact scratch write：
+          - `0x0200EFFA = officer`
+          - `0x0200EFFC = 500`
+          - 先跑 `0x0804E200(officer)`
+          - callback = `0x08023C55`
+        - exact callback score core `0x08023C54(candidate)`：
+
+```text
+(cx, cy) = get_unit_xy(candidate)
+if 0x0803F560(cx, cy) == 0:
+    return 0
+
+troops = get_runtimeB_12(candidate)
+if troops < 500:
+    return 0
+
+return troops
+```
+
+          - **shared ranged-cell prepass 之后，优先兵力最高且通过 `0x0803F560` spatial-fire gate 的 `SHOOT_ENEMY` target argmax；并且带 `500` 兵力 floor**
+      - `0x08024898(officer)` = auto `TOUSEKI_ENEMY` target picker
+        - exact scratch write：
+          - `0x0200EFFA = officer`
+          - `0x0200EFFC = 500`
+          - 同样先跑 `0x0804E200(officer)`
+          - callback = `0x08023CC5`
+        - exact callback score core `0x08023CC4(candidate)`：
+
+```text
+(cx, cy) = get_unit_xy(candidate)
+if 0x0803F560(cx, cy) == 0:
+    return 0
+
+return get_runtimeB_12(candidate) + 10
+```
+
+        - 也就是说：
+            - **shared ranged-cell prepass 之后，按 `troops + 10` 做 argmax 的 auto `TOUSEKI_ENEMY` target picker；实际等价于偏向最高兵力的可轰击目标**
+      - `0x08026638()` = shared auto `TOUSEKI_ENEMY` wrapper
+        - direct string xref 现在已锁到：
+          - `0x080266D8 -> 0x080D97C8 = TOUSEKI_ENEMY`
+        - exact flow：
+
+```text
+selected = 0x0200FA3C
+if 0x0805BB40(selected) == 0:
+    return 0
+
+if 0x0803EEA8() <= 0x1E:
+    if 0x08026294() != 0:
+        return 1
+
+candidate = 0x08024898(selected)
+if candidate == 0xFFFF:
+    return 0
+
+relation = 0x0802CB60(selected, candidate)
+if 0x0802C560(selected, candidate, relation) == 0:
+    return 0
+
+show_label("TOUSEKI_ENEMY")
+0x0802B620(selected, candidate)
+return 1
+```
+
+        - 因而工程上最稳的读法是：
+          - **发石车优先试 gate-assault；若未消费，再按 `0x08024898 -> 0x0802C560 -> 0x0802B620` 走 enemy catapult bombardment 的 shared auto wrapper**
+      - `0x080266E8()` = shared auto ranged-attack wrapper over `TOUSEKI_ENEMY / SHOOT_ENEMY`
+        - direct string xref 现在已锁到：
+          - `0x080267C4 -> 0x080D97E0 = SHOOT_ENEMY`
+        - exact flow：
+
+```text
+selected = 0x0200FA3C
+
+if 0x0805BB40(selected) != 0:
+    return 0x08026638()
+
+if !(0x0805BA90(selected) || 0x0805BABC(selected) || 0x0805BAE8(selected)):
+    return 0
+
+if 0x0805C470(selected) == 0x0F:
+    return 0
+if rand(30) != 0:
+    return 0
+
+candidate = 0x0802484C(selected)
+if candidate == 0xFFFF:
+    return 0
+
+show_label("SHOOT_ENEMY")
+if 0x0802C31C(selected) != 0:
+    0x0802A8F0(selected, candidate)
+else:
+    0x0802A538(selected, candidate)
+return 1
+```
+
+        - 这里的 `0x0802C31C(selected)` 已可直接借用前面 top-level `index 3` 的 exact availability：
+          - `0x0805B820(selected) != 0 && !0x0803F000() && battle_work[0x0D] not in {3,4}`
+          - **shared auto ranged-attack consumer：`発石車` 走 `TOUSEKI_ENEMY`，`弩兵 / 強弩 / 連弩` 则在 `火矢 / 通常弩射` 之间分流**
+      - `0x08024934(officer)` = auto `CHARGE_ENEMY` target picker
+        - direct caller 现已至少确认：
+          - `0x0802680E`；success tail 会打印 preserved internal label `CHARGE_ENEMY` 并落到 `0x0802975C`
+        - exact scratch write：
+          - `0x0200EFFA = officer`
+          - `0x0200EFFC = get_runtimeB_12(officer)`
+          - `0x0200EFFE = 1`
+          - callback = `0x08023D2D`
+        - exact callback score core `0x08023D2C(candidate)`：
+
+```text
+relation = 0x0802CB60(0x0200EFFA, candidate)
+if relation > 1:
+    return 0
+
+if 0x0802C028(0x0200EFFA, candidate) == 0:
+    return 0
+
+lhs = 0x080288D4(
+    0x0200FA3C,
+    candidate,
+    0x080284DC(0x0200FA3C, 0),
+)
+rhs = 0x080288D4(
+    candidate,
+    0x0200FA3C,
+    0x080284DC(candidate, 0),
+)
+
+score = 0x08071278(lhs, rhs)
+
+if 0x0805BEA8(candidate) != 0:
+    score = (score * 3) >> 1
+
+if score <= 0x31:
+    return 0
+
+return score
+```
+
+          - **relation `<= 1` 且 direct-assault gate 已通过时，以 shared assault-ratio score 做 argmax 的 `突撃` target picker**
+      - `0x080267EC()` = shared auto `CHARGE_ENEMY` wrapper
+        - exact flow：
+
+```text
+if 0x0200EFB8 <= 0x07FF:
+    return 0
+
+candidate = 0x08024934(0x0200FA3C)
+if candidate == 0xFFFF:
+    return 0
+
+consume = 0
+move_ctx = 0x0804D658(0x0200FA3C, 0)
+
+if move_ctx > 4:
+    consume = 1
+elif move_ctx > 2 and rand(3 * 0x0805B4A4(0x0200FA3C)) != 0:
+    consume = 1
+
+if 0x0200EFC8 > 0x45:
+    consume = 1
+
+if 0x0805C614(0x0200FA3C) != 0:
+    consume = 1
+
+if 0x0200EFB6 < (0x1E - 0x0200F450[0]):
+    consume = 1
+
+if consume != 0:
+    show_label("CHARGE_ENEMY")
+    0x0802975C(0x0200FA3C, candidate)
+
+return consume
+```
+
+        - 因而工程上最稳的读法是：
+          - **shared auto `突撃` consume wrapper over `0x08024934`，再叠 move-context / best-score / fire-state / round-pressure gates**
+      - `0x08024984(officer)` = auto-strategy duel-target root picker
+        - direct caller 现已至少确认：
+          - `0x08026AF6`；success tail 会打印 preserved internal label `FIGHT_ENEMY` 并落到 `0x0802B3B8`
+        - exact scratch write：
+          - `0x0200EFFA = officer`
+          - `0x0200EFFC = 0x08006AF4(officer)`
+        - exact pre-callback rejects：
+
+```text
+if 0x0200EFB0 <= 0x77 and 0x0200EFFC <= 0x4F:
+    return 0xFFFF
+
+if 0x0200EFFC < (0x50 - (0x0805B4A4(officer) << 3)):
+    return 0xFFFF
+
+0x0200EFFE = 0x0805B180(officer)
+if 0x0200EFFE <= 0x55:
+    return 0xFFFF
+```
+
+        - callback = `0x08023EC5`
+        - `0x08023B54(0x08023EC5)` 若回 `0xFFFF` 则直返 `0xFFFF`
+        - 否则 return `0x0805A6B8(candidate)`，也就是把 chosen officer 归一化到 linked-root head
+      - `0x08023EC4(candidate)` = exact duel-target suitability scorer under `0x08024984`
+
+```text
+relation = 0x0802CB60(0x0200EFFA, candidate)
+if 0x0802C500(0x0200EFFA, candidate, relation) == 0:
+    return 0
+
+unit_count = 0x08040BC0(candidate, 0)
+if (0x0805BEA8(candidate) != 0 or 0x0805C0DC(0x0805A6B8(candidate)) != 0) and unit_count == 1:
+    return 0
+
+if unit_count == 1 and rand(0x46) != 0:
+    return 0
+
+if get_runtimeB_12(0x0805A6B8(candidate)) < 0x0200EFB8:
+    return 0
+
+if 0x0805B380(candidate) > (0x0805B420(0x0200EFFA) + rand(10)):
+    return 0
+
+score = 0x0802AA98(0x0200EFFA, candidate)
+
+if 0x0200EFB0 <= 0x77:
+    if !(0x1193 < score and score <= 0x16A8):
+        return 0
+elif 0x0200EFB0 <= 0x95:
+    if !(0x1193 < score and score <= 0x1964):
+        return 0
+else:
+    if !(0x0F9F < score and score <= 0x1964):
+        return 0
+
+return score
+```
+
+          - **`一騎討ち` gate 通过后的 duel-target suitability scorer；按 unit-size / troop / effective-martial / `0x0802AA98` score band 过滤 candidate，并返回非零 score 供 `0x08023B54` 做 argmax**
+      - `0x08026A84()` = shared auto `FIGHT_ENEMY` wrapper
+        - exact flow：
+
+```text
+if 0x0200EFB8 > 0x1D4C:
+    return 0
+
+selected = 0x0200FA3C
+if 0x08008F4C(selected) != 0 or 0x08008F24(selected) != 0:
+    return 0
+
+if !(0x0200EFB0 > 0x63 and 0x0200EFBA <= 0x32):
+    return 0
+
+candidate = 0x08024984(selected)
+if candidate == 0xFFFF:
+    return 0
+
+relation = 0x0802CB60(selected, candidate)
+if 0x0802C500(selected, candidate, relation) == 0:
+    return 0
+
+if relation != 1 and rand(0x41) != 0 and 0x0805BD48(selected) != 0:
+    return 0
+
+show_label("FIGHT_ENEMY")
+0x0802B3B8(selected, candidate)
+return 1
+```
+
+        - 因而工程上最稳的读法是：
+          - **shared auto `一騎討ち` consume wrapper over `0x08024984`，再叠 relation / RNG / side gate**
+      - `0x08026EC4(officer)` = shared friend-side mirrored `MVDEF_FRIEND_*` wrapper
+        - exact flow：
+
+```text
+candidate = 0x08024ACC(0x0200EFBC)
+if candidate != 0xFFFF and 0x08026BA0(candidate) != 0:
+    return 1
+
+(x, y) = get_unit_xy(officer)
+if 0x08030F44(x, y) != 0:
+    show_label("MVDEF_FRIEND_CHKMOVE")
+    return 1
+
+if 0x08026294() != 0:
+    return 1
+
+if 0x080266E8() != 0:
+    return 1
+
+candidate = 0x080248E4(0x0200FA3C)
+if candidate == 0xFFFF:
+    show_label("MVDEF_FRIEND_WAIT_CHANCE")
+    0x08027B3C()
+    return 1
+
+if 0x080267EC() != 0:
+    return 1
+
+if !0x0803F000() and 0x0805B670(0x0200FA3C) > 0x45:
+    if 0x08029784(0x0200FA3C, candidate, 0) > 1:
+        show_label("MVDEF_FRIENDISSEI")
+        0x08029BD4(0x0200FA3C, candidate)
+        return 1
+
+side = 0x0803FF80(0x0200F450[2]) ^ 1
+0x080408F4(side, 0, 0x020106A8)
+
+if 0x0805BB6C(0x0200FA3C) != 0:
+    return 0
+
+move_ctx = 0x0804D658(0x0200FA3C, 0)
+if 0x08025BC0(candidate, move_ctx) == 0:
+    return 1
+
+show_label("MVDEF_FRIENDNORMAL")
+0x08028CF0(0x0200FA3C, candidate)
+return 1
+```
+
+        - 因而工程上最稳的读法是：
+          - **shared friend-side mirrored wrapper over `move-to-friend / gate-attack / misc tactical family / charge / cooperative assault / normal contact`**
+      - `0x0802709C(mode)` = shared auto `火計` placement wrapper
+        - exact flow：
+
+```text
+selected = 0x0200FA3C
+if 0x08054B10(selected) == 0:
+    return 0
+
+if mode != 0:
+    if 0x0200EFB8 > 0x57E3:
+        return 0
+else:
+    if 0x0200EFB8 > 0x2BF1:
+        return 0
+
+intel = max_effective_int_on_unit(selected)
+if mode == 0:
+    if intel <= (0x46 - 0x0200F450[0]):
+        return 0
+else:
+    if intel <= 0x59:
+        return 0
+
+if 0x0200F450[4] == 2:
+    dir_seed = 0
+    0x08023A4C()
+else:
+    dir_seed = 0x0200F450[3] + 1
+
+target = 0x08024EC8(selected)
+if target != 0xFFFF:
+    (tx, ty) = get_unit_xy(target)
+    dir_accept_count = 6 if (get_runtimeB_12(target) >> 1) > 0x0200EFB8 else 3
+    wanted_dir = 0x0803F8D0(selected, target)
+    dir_list = 0x0200EFD0 + dir_seed * 6
+
+    for i in range(dir_accept_count):
+        if dir_list[i] != wanted_dir:
+            continue
+        if 0x08054CFC(selected, tx, ty) == 0:
+            continue
+        show_label("FIRE_TRICK_FORUNIT")
+        0x08054F10(selected, tx, ty)
+        return 1
+
+if mode != 0 or 0x0200EFB0 <= 0xC8:
+    return 0
+
+(mid_x, mid_y) = get_unit_xy(selected)
+if 0x0803F7B8(&mid_x, &mid_y, dir_seed) == 0:
+    return 0
+if 0x0803E028(mid_x, mid_y) != 0:
+    return 0
+
+(probe_x, probe_y) = (mid_x, mid_y)
+if 0x0803F7B8(&probe_x, &probe_y, dir_seed) == 0:
+    return 0
+
+occupant = 0x0803DF98(probe_x, probe_y)
+if occupant == 0xFFFF:
+    return 0
+if 0x0805BD18(occupant) == 0x0805BD18(selected):
+    return 0
+if 0x08054CFC(selected, mid_x, mid_y) == 0:
+    return 0
+
+show_label("FIRE_TRICK_FORNOUNIT")
+0x08054F10(selected, mid_x, mid_y)
+return 1
+```
+
+        - 因而工程上最稳的读法是：
+          - **shared auto `火計` wrapper over direct target-cell burn and front-of-enemy empty-cell fallback burn**
+      - `0x08026294()` = shared gate-attack wrapper over `ATACK_GATEHASSEKI / ATACK_GATESHOUSYA / ATACK_GATE`
+        - direct callers 已确认有：
+          - `0x08026664`
+          - `0x08026D50`
+          - `0x08026F3C`
+        - exact flow：
+
+```text
+current_side = 0x0803FF80(0x0200F450[2])
+if current_side == 0:
+    return 0
+
+gate_state = 0x0803EEA8()
+if gate_state == 0:
+    return 0
+
+(ax, ay) = 0x0805A780(0x0200FA3C)
+if 0x0805BB6C(0x0200FA3C) != 0:
+    proj_dir = 0x0803F050() != 0 ? 2 : 6
+    0x0803F7F0(&ax, &ay, proj_dir)
+
+0x0802D350(ax, ay, &gate_x, &gate_y)
+if gate_x == 0:
+    return 0
+
+if 0x0805BB40(0x0200FA3C) != 0 and 0x0802BDB4(0x0200FA3C, gate_x, gate_y) != 0:
+    show_label("ATACK_GATEHASSEKI")
+    0x0802BB14(0x0200FA3C, gate_x, gate_y)
+    return 1
+
+if 0x0805BB14(0x0200FA3C) != 0 and 0x0802BDB4(0x0200FA3C, gate_x, gate_y) != 0:
+    show_label("ATACK_GATESHOUSYA")
+    0x0802BB14(0x0200FA3C, gate_x, gate_y)
+    return 1
+
+if 0x0803DEA8(ax, ay) == 0:
+    return 0
+
+if 0x0805BA64(0x0200FA3C) == 0:
+    if gate_state > 0x13 and 0x0803F000() != 0:
+        return 0
+
+if 0x0802CA2C(ax, ay, gate_x, gate_y) != 1:
+    return 0
+if 0x0802BDB4(0x0200FA3C, gate_x, gate_y) == 0:
+    return 0
+
+        show_label("ATACK_GATE")
+        0x0802BB14(0x0200FA3C, gate_x, gate_y)
+        return 1
+```
+
+          - **从 actor 当前（或 siege projected）cell 反解同侧 gate cell**
+
+```text
+if 0x0803F000() != 0:
+    return 0x0200F960[y * 20 + x] == 0x0A
+
+if 0x0803EFBC() == 0:
+    return 0
+if 0x0804D92C(x, y) == 0:
+    return 0
+return 0x0803EDA0(x, y) == 1
+```
+
+          - 也就是：
+            - 非海戦时，它直接看 raw battle-map tag `0x0A`
+            - 海戦 special gate-map 时，则切到 `0x0804D92C / 0x0803EDA0` 那组专用 gate-contact 判定
+        - `0x0802BDB4(actor, gate_x, gate_y)` 的 exact predicate 现也能固定成：
+
+```text
+if 0x0805BD6C(actor) != 0:
+    return 0
+if 0x0803ED08(gate_x, gate_y, 0x0D) == 0:
+    return 0
+if 0x0803EEA8() == 0:
+    return 0
+if 0x0805C470(actor) == 0x0F:
+    return 0
+
+if actor is 発石車:
+    (ax, ay) = 0x0805A780(actor)
+    d0 = hex_distance(ax, ay, gate_x, gate_y)
+    d1 = 0x0803F3A0(ax, ay, gate_x, gate_y)
+    score = d0 * d0 + d1 * d1
+    return (0x18 < score <= 0x34)
+
+(ax, ay) = 0x0805A780(actor)
+
+if actor is 衝車:
+    proj_mode = 2 if 0x0803F050() != 0 else 6
+    (ax, ay) = 0x0803F7F0((ax, ay), proj_mode)
+
+return hex_distance(ax, ay, gate_x, gate_y) == 1
+```
+
+          - `0x0805BD18(actor) == 0`
+          - 因而 gate assault 只会从 `0x0805BD18(actor) != 0` 的那一侧成立
+        - `0x0802BB14(actor, gate_x, gate_y)` 的 exact apply 现已可直接写成：
+
+```text
+power = 0x080284DC(actor, 1)
+
+if actor is 発石車 or actor is 衝車:
+    gate_state = 0x0803EEA8()
+    seed = floor(power * (power + gate_state * 200) / 100)
+    divisor = 8 if actor is 発石車 else 4
+    damage = 2 * (floor(seed / divisor) + 0x08071500(2) + 1)
+else:
+    if 0x0803EFBC() == 0:
+        damage = floor(power / 3000) + 0x08071500(3) + 1
+    else:
+        damage = floor(power / 2000) + 0x08071500(3) + 2
+
+if actor is 発石車:
+    0x0802B464(actor, gate_x, gate_y)
+elif actor is 衝車:
+    0x0802B750(actor)
+else:
+    0x0803BA50(get_unit_x(actor), get_unit_y(actor), gate_x, gate_y)
+
+shown = min(damage, 0x0803EEA8()) * 100
+0x08037330(gate_x, gate_y, shown, 0)
+
+0x0803EEF8(damage)
+0x08037330(gate_x, gate_y, 0x0803EEA8(), 1)
+
+0x0805C194(actor, 0x0805B044(actor))
+0x0805B88C(actor, 0x08071500(3) + 1)
+
+if 0x0803EEA8() == 0:
+    0x0802B8C4()
+    0x080B156C("門が開きました")
+    0x0802B800()
+    0x0802B858()
+```
+
+          - **selected-unit clicked gate-cell gate-assault wrapper**
+          - exact flow：
+
+```text
+selected = 0x0200FA3C
+if 0x0802BDB4(selected, gate_x, gate_y) == 0:
+    return 0
+
+0x0802BB14(selected, gate_x, gate_y)
+return 1
+```
+
+          - 因而 `0x0804BD8C` empty-cell path 里那条 `terrain_lo == 0x0D -> 0x0802BF6C(x, y)`，实际就是：
+            - **若当前 selected 能对点击到的 gate cell 发起 gate assault，则立即 apply 并返回 success**
+
+          - **full gate-assault predicate/apply family with exact damage branches**
+          - **auto-strategy siege-gate assault wrapper with three preserved-label variants**
+  - `0x08022E78()`：
+    - 现在已能 exact 到 `0x080311A4` 的 auto-strategy fire/effect branch：
+
+```text
+if 0x0805C614(selected) == 0:
+    return 0
+
+if 0x0803EF78() != 0:
+    0x080311A4()
+    return 1
+
+if 0x080260CC() != 0xFF:
+    return 1
+
+if current_side <= 1:
+    return 0x0802646C()
+return 0
+```
+
+    - 因而 `0x080311A4` 现在不只是在 player-side top-level menu 里出现，也明确进入了 auto/delegated strategy 选择链
+    - `0x0802646C()`：
+      - preserved internal ASCII label：
+        - `0x0802648E / 0x08026506 / 0x08026548 -> 0x080D9790 = RUN_AWAY`
+      - exact flow：
+
+```python
+mode = 0x0200F450[2]
+
+if 0x0803F000() == 0 and mode == 0:
+    show_label("RUN_AWAY")
+    0x08057008()
+    return 1
+
+if 0x0805CAA8(current_selected) != 0:
+    show_label("RUN_AWAY")
+    if current_selected == 0x0200EFBC:
+        0x08058E88(mode)
+    else:
+        0x0805815C(current_selected)
+    return 1
+
+if current_selected == 0x0200EFBC:
+    return 0
+if mode != 0:
+    return 0
+if 0x0803F000() == 0:
+    return 0
+
+threshold = 0x08006AF4(current_selected)
+0x08071238(&threshold, 0x5A)
+if rand(threshold) == 0:
+    return 0
+
+show_label("RUN_AWAY")
+0x0805C194(current_selected, 0x0805B044(current_selected))
+0x0805ECA4(current_selected, 0)
+return 1
+```
+
+        - **exact auto-strategy `RUN_AWAY` wrapper over immediate naval retreat / shared retreat-tail / self-retreat**
+      - `0x0805CAA8(current_selected)` exact 到 retreat-destination predicate：
+
+```python
+tmp_city_list = 0x080AC36C(0x80, 0x0200F450[7])
+idx = 0
+while tmp_city_list[idx] != 0xFF:
+    city = tmp_city_list[idx]
+    if 0x080AA7C8(city) != 0:          # 0x080A8960(city) == 0xFF
+        return 1
+    if 0x080A8960(city) == 0x08006F48(current_selected):
+        return 1
+    idx += 1
+return 0
+```
+
+        - Python runtime uses the already materialized current battle city and
+          its adjacent city chain for the `0x80` city-list shell, preserving the
+          native owner-force / neutral-force tests and recording the scan trace.
+  - `0x080260CC()`：
+      - **auto-strategy movement / relocation selector returning `0xFF` on no-consume**
+    - exact flow：
+      - `battle_work[4] == 2` 时先跑 `0x08023A4C()`，再把 candidate list base 指到 `0x0200EFD0`
+      - 其他情况按 `battle_work[3]` 取 `0x0200EFD6 + mode * 6`
+      - 顺序扫描 6 个候选格；逐项要求：
+        - `0x0803F7B8(x, y, move_code) != 0`
+        - `0x0803E8EC(x, y) == 0`
+        - `0x0803E028(x, y) == 0`
+        - terrain type `5` 时还要过 `0x0805BA64(current_selected)`
+        - terrain type `0x0F` 时还要过 `0x0805C6D0(current_selected)`
+        - `0x0802E2A4(x, y) <= current_move_byte`
+      - 移动失败时会回 `0x08026944(0)`；caller `0x08022E78()` 只把它当成 sentinel family：`ret != 0xFF`
+    - 目前最稳的 preserved-label 边界是：
+      - `0x08025F30` = `MOVE_TO_ESC_CHKMOVE`
+      - `0x08026BA0` downstream = `MVATK_ENEMY_* / MVDEF_FRIEND_*` move-and-contact family
+      - **auto-strategy movement / relocation selector feeding shared move executors such as `0x08030F44`**
+  - `0x08022EE4()`：
+    - 当前已能 exact 到 **targeted strategy selector**：
+
+```text
+target = 0x08024B18()
+if target != 0xFFFF:
+    0x08031CA8(selected, target)
+    return 1
+
+target = 0x08024C40()
+if target != 0xFFFF:
+    0x08031CA8(selected, target)
+    return 1
+
+if 0x0803D854(current_side) > 0x64:
+    target = 0x08024D68()
+    if target != 0xFFFF:
+        0x08031CA8(selected, target)
+        return 1
+
+return 0
+```
+
+      - `0x08024B18(actor)` = first auto-targeted `寝返り` picker
+        - 开头固定写：
+          - `0x0200EFFA = actor`
+          - `0x0200EFFC = 0`
+          - `0x0200EFFE = 0`
+        - 然后依次 early reject：
+          - `0x0803EF78() != 0`
+          - `0x0805C598(actor) == 0`
+          - `0x0803F000() == 0 && 0x08040834(0x0805BC24(actor), 0, 0) == 5`
+        - 之后 `0x08023B54(0x0802414D)` 从 opposite-side prebuilt candidate list 上找首个 callback-positive unit
+        - exact flow：
+
+```text
+unit = 0x08023B54(0x0802414D)
+if unit == 0xFFFF:
+    return 0xFFFF
+
+side = 0x08006F48(actor)
+member = 0x0805A6B8(unit)
+while member != 0xFFFF:
+    if 0x0805CA08(member, side) != 0 and 0x08032020(actor, member) != 0:
+        return member
+    member = 0x0805AB40(member)
+
+return 0xFFFF
+```
+
+        - exact flow：
+
+```text
+side = 0x08006F48(0x0200EFFA)
+member = 0x0805A6B8(unit)
+while member != 0xFFFF:
+    if 0x0805CA08(member, side) != 0 and 0x08032020(0x0200EFFA, member) != 0:
+        return 1
+    member = 0x0805AB40(member)
+return 0
+```
+
+      - `0x08024C40(actor)` = second auto-targeted `寝返り` picker
+        - 开头三项 scratch write 与 early reject 完全同 `0x08024B18`
+        - 只把 callback / member flag gate 换成了 `0x080241D9 / 0x0805CA58`
+        - exact flow：
+
+```text
+unit = 0x08023B54(0x080241D9)
+if unit == 0xFFFF:
+    return 0xFFFF
+
+side = 0x08006F48(actor)
+member = 0x0805A6B8(unit)
+while member != 0xFFFF:
+    if 0x0805CA58(member, side) != 0 and 0x08032020(actor, member) != 0:
+        return member
+    member = 0x0805AB40(member)
+
+return 0xFFFF
+```
+
+      - `0x080241D8(unit)` 同样是 boolean callback；与 `0x0802414C` 的唯一区别就是 `0x0805CA08 -> 0x0805CA58`
+      - `0x08024D68(actor)` = third auto-targeted `寝返り` picker
+        - 开头会先过额外 RNG gate：`if 0x08071468(0x42) != 0: return 0xFFFF`
+        - 其他 early reject 与前两条相同
+        - 然后固定写：
+          - `0x0200EFFA = actor`
+          - `0x0200EFFC = (0x0200EFB0 > 0x96 ? 0x28 : 0x32)`
+          - `0x0200EFFE = 1`
+        - exact flow：
+
+```text
+unit = 0x08023B54(0x080243C9)
+if unit == 0xFFFF:
+    return 0xFFFF
+
+best_score = 0
+best_target = 0xFFFF
+
+member = 0x0805A6B8(unit)
+while member != 0xFFFF:
+    score = 0x08024264(member)
+    if score > best_score and 0x08032020(actor, member) != 0:
+        best_score = score
+        best_target = member
+    member = 0x0805AB40(member)
+
+return best_target
+```
+
+      - `0x080243C8(unit)` = `0x08024D68` 的 score callback
+        - exact flow：
+
+```text
+best = 0
+member = 0x0805A6B8(unit)
+while member != 0xFFFF:
+    score = 0x08024264(member)
+    if score > best and 0x08032020(0x0200EFFA, member) != 0:
+        best = score
+    member = 0x0805AB40(member)
+return best
+```
+
+      - `0x08024264(member)` = third picker 的 generic free-target score callback
+        - exact gate：
+          - require `0x0805C598(member) != 0`
+          - reject `0x08009040(member) != 0`
+          - reject `0x08008F24(member) != 0`
+          - require `officer_loyalty(member) <= 0x59`
+          - require `0x080090AC(member, 0x08009000(0x0200EFFA)) <= 0x080090AC(member, 0x08009000(member))`
+        - exact score core：
+
+```text
+assoc_actor = 0x08009000(0x0200EFFA)
+compat     = 0x080090AC(member, assoc_actor)
+giri_term  = 7 * 0x080082F4(member)
+base_score = 0x50 + floor(0x08006C64(assoc_actor) / 3)
+base_score += floor((0x4B - compat) / 3)
+score = max(0, base_score - giri_term)
+
+return score if score > 0x0200EFFC else 0
+```
+
+        - `0x0805CA08(officer, side)` = `0x08008F24(officer) != 0 && 0x08007110(officer) == side`
+        - `0x0805CA58(officer, side)` = `0x08008F4C(officer) != 0 && 0x08007110(officer) == side`
+      - `0x08032020(actor, target)` 现在也可以直接按 exact flow 落成：
+        - 真实只是 `0x08031F3C(actor, 0x0805A6B8(target)) == 0` 的 boolean wrapper
+        - 也就是说，auto-targeted `寝返り` 三条 picker 现在与 manual chooser 共享同一颗 hard-fail classifier；只要会命中 manual `klass 1..4` reject，这里就不会把 target 交给 `0x08031CA8`
+
+  - `0x08031CA8(actor, target)`：
+    - 当前已可直接按 exact flow 建模：
+      - **auto-strategy targeted `寝返り` resolve helper**
+    - direct strings 现在已直连：
+      - `0x081E36A4 = %sが%s！`
+      - `0x081E3694 = 寝返りました`
+    - exact flow：
+
+```text
+success = 0
+
+if 0x08031268(target) != 0:
+    show("%sが%s！", target_name, "寝返りました")
+    success = 1
+    0x0805B88C(actor, 3)
+    0x080B1590()
+elif 0x08008F4C(target) != 0:
+    0x08007144(target, 0xFF)
+    0x08007B58(target, 0x100)
+    0x08007D24(target, 0)
+
+0x0805B88C(actor, 1)
+0x0805C194(actor, 0x0805B044(actor))
+
+if success:
+    0x08031B1C(target)
+```
+
+      - success = `+3` 后仍会落到公共尾项，再额外 `+1`，所以总 actor cost = `4`
+      - promise-broken / no-promise path = 只走公共尾项，总 actor cost = `1`
+      - `0x08031CA8` 本体没有 generic fail presenter；那一支只是不触发 success，也不走 promise-broken clear
+
+  - `0x08027B3C()`：
+      - **shared `_LAST_WAIT_CHANCE` wait tail**
+    - exact flow：
+
+```text
+selected = 0x0200FA3C
+
+if 0x0802542C(selected) != 0:
+    0x080323C4()
+
+0x0805B070(selected, 0)
+return
+```
+
+  - 第一阶段会先 `0x080BBECC(&stack+0x10)` 建本地 presenter object，并用 `0x080DF444 / 0x080DF494` 两条文案布出 `委任解除` 窗口
+  - 然后先 pump 一轮 input release，直到 `0x0807F5F0() & 1 == 0`
+  - 第二阶段是最长 `0x12C = 300` tick 的 polling loop：
+    - `poll == 2` 时：
+      - `return 1`
+    - `poll == 1` 或 `poll == 0x2000` 时：
+      - 直接退出并保持 `return 0`
+    - 其他输入则继续等待
+  - loop 内每 `60` tick 会刷新一次 `%d`，实际显示：
+    - `4 - floor(tick / 60)`
+  - 因而结合文案，最稳的工程读法是：
+    - **4-second delegate-cancel acceptance window**
+  - exact input naming for this polling loop:
+    - `poll == 2` = `B`
+    - `poll == 1` = `A`
+    - `poll == 0x2000` remains in code, but is unreachable on the current raw-input path
+    - `B = accept`
+    - `A = cancel`
+    - retained `0x2000` compare = unreachable cancel-side dead branch
+    - `0x0807F5F0()` = raw current cached input code getter
+      - exact body 只是 `0x08071500(1)` 后再调 `0x080010CC(0, 0, 0)`
+      - `0x080010CC(0, 0, 0)` 又直接落到 `0x08002104(0, 0)`，因此 `0x0807F5F0()` 本身**不做 repeat 过滤**，只是读取 `0x0200DCE0`
+    - `0x08002104(first_delay, next_delay)` = shared cached-input repeat gate over:
+      - direct sampler exact body before this repeat gate:
+
+      ```text
+      current = (~REG_KEYINPUT) & 0x03FF
+      0x0200DCE2 = current & (current ^ 0x0200DCE0)
+      0x0200DCE0 = current
+      ```
+
+      - `0x0200DCE0` = current cached input code
+      - `0x0200DCE2` = newly pressed edge mask
+      - `0x0200DCE4` = last repeated input code
+      - `0x0200DCE8` = current repeat threshold
+      - `0x0200DCDC` = repeat counter
+    - exact flow：
+
+```text
+if first_delay == 0:
+    return 0x0200DCE0
+
+if 0x0200DCE0 == 0 or 0x0200DCE0 != 0x0200DCE4:
+    0x0200DCE8 = first_delay
+    0x0200DCDC = 0
+    0x0200DCE4 = 0x0200DCE0
+    return 0x0200DCE0
+
+if 0x0200DCDC < 0x0200DCE8:
+    return 0
+
+0x0200DCE8 = next_delay
+0x0200DCDC = 0
+0x0200DCE4 = 0x0200DCE0
+return 0x0200DCE0
+```
+  - exact key naming under this GBA input core:
+    - `0x0001 = A`
+    - `0x0002 = B`
+    - `0x0004 = Select`
+    - `0x0008 = Start`
+    - `0x0010 = Right`
+    - `0x0020 = Left`
+    - `0x0040 = Up`
+    - `0x0080 = Down`
+    - `0x0100 = R`
+    - `0x0200 = L`
+    - `0x030C = L + R + Start + Select`
+    - `0x2000` is retained in code as a compare target, but unreachable on the current raw-input path because `0x0200DCE0` is capped at `0x03FF`
+    - this is also consistent with other `0x0807F5F0` callers such as `0x08036E02/0x08036E10`, `0x080372C2/0x080372D0`, and `0x08034C70`, which still test `0x2000` against the same raw key source
+
+  - 因而 `0x0804C594 / 0x0804C818` 里比较的 `1 / 2 / 0x2000 / 0x030C` 都应理解为：
+    - **raw cached input codes from `0x0200DCE0`**
+    - 不是 menu-object 的高层 enum，也不是 `0x08002104` 的 repeat-filtered output
+
+```text
+if !(0x02013500 & 0x20):
+    0x08034CF8()      # EVERYTURN
+    0x0804CBD4(0x0200F724)
+    0x0200F72B = 0
+
+loop:
+    if 0x0200F450[0] > 0x1E:
+        0x08034C1C(1)
+        return 0
+
+    entry = 0x0200F724[0x0200F72B]
+    if entry == 0xFF:
+        0x08034D8C()   # EVERYTURN2
+        0x0200F450[0] += 1
+        goto loop
+
+    0x0200F450[2] = entry
+    if special-mode path requires:
+        clear 0x0200F450[0x1CE]
+
+    0x0200FA3C = 0xFFFF
+    if 0x0804C818():
+        return 1
+
+    0x0804C990()
+    0x0804CB40()
+    if 0x0804AE20():
+        return 1
+
+    0x0200F72B += 1
+    goto loop
+```
+
+- 这说明：
+  - `0x0200F724` = battle-side turn-order / mode-order byte list
+  - `0x0200F72B` = 当前 index
+  - `0x0200F450[0]` = outer step / round counter，硬上限 `0x1E`
+  - `0x0804C818 / 0x0804C990 / 0x0804CB40` 是挂在单个 turn-order entry 下的三段 per-step subrunner
+  - 这三段当前可直接按 exact 名义处理：
+    - user-command gate / `HUCOM_MAINユーザー`
+    - wait-recovery phase / `TAIKI_KAIFUKU`
+    - wait-fire phase / `TAIKI_FIRE`
+
+- `0x08034CF8()`：
+  - 挂着 preserved internal label：
+    - `0x080DC1C8 = EVERYTURN`
+    - `0x080DC1D4 = TAIKI_HAIC`
+    - `0x080DC1E0 = ENGUN_HAIC`
+  - exact flow：
+
+```text
+0x08070924(0x080DC1C8)                        # mark("EVERYTURN")
+
+if 0x0200F450[0] != 1:
+    0x0803499C()
+    0x08033D98()
+    0x08033CA8()
+else:
+    current_battle_city = 0x0200F450[7]
+    if 0x080AA790(current_battle_city) == 0:
+        0x08034B60()
+
+0x08033100()
+0x08034310()
+0x080331C0()
+0x080338FC()
+0x080331C0()
+0x080338FC()
+0x08033E50()
+0x080346EC()
+
+0x08070924(0x080DC1D4)                        # mark("TAIKI_HAIC")
+0x08034604(1)
+0x08070924(0x080DC1E0)                        # mark("ENGUN_HAIC")
+```
+
+    - **turn-order round-start global runner (`EVERYTURN`)**
+
+  - `0x08033100()` 现在已能 exact 到：
+    - **natural weather drift / weather-lock expiry runner**
+  - exact flow：
+
+```text
+if (0x0200F3EC[0x12] & 0x0040) != 0:
+    if 0x08033038(0) == 0:
+        return
+
+old_weather = 0x0200F3EC[0x0D]
+roll = rand(10)
+thresholds = 0x081E3AF8 + old_weather * 5
+
+for new_weather in 0..4:
+    if roll < thresholds[new_weather]:
+        0x0200F3EC[0x0D] = new_weather
+        break
+
+if old_weather != 0x0200F3EC[0x0D]:
+    0x08047268()
+    0x0803D228()
+```
+
+  - 其中：
+    - `0x0803FDA8()` = `(0x0200F3EC[0x12] & 0x0040) != 0`
+    - `0x08047268()` = weather visual refresh over `0x02030000` / `0x0827E138[8]`
+    - `0x0803D228()` = weather-side scene redraw tail
+    - `0x08033038(kind)` 是 shared weather/wind lock-expiry helper：
+      - `kind == 0` 用 `0x0200F3FA`
+      - `kind == 1` 用 `0x0200F3FB`
+      - 每次先把对应 counter `+1`
+      - 若 expiry roll 命中，则清对应 lock bit，并显示 unlock/result message；否则返回 `0`
+
+  - `0x080331C0()` 现在也已能 exact 到：
+    - **natural wind drift / wind-lock expiry runner**
+  - exact flow：
+
+```text
+if (0x0200F3EC[0x12] & 0x0080) != 0:
+    if 0x08033038(1) == 0:
+        return
+
+old_wind_state = 0x0200F450[4]
+old_dir = 0x0200F450[3]
+
+roll = rand(10)
+state_thresholds = 0x081E3B35 + old_wind_state * 3
+for new_wind_state in 0..2:
+    if roll < state_thresholds[new_wind_state]:
+        0x0200F450[4] = new_wind_state
+        break
+
+if 0x0200F450[4] == 2:        # 無風 / calm
+    0x0200F450[3] = rand(6)
+else:
+    roll = rand(10)
+    dir_thresholds = 0x081E3B11 + old_dir * 6
+    for new_dir in 0..5:
+        if roll < dir_thresholds[new_dir]:
+            0x0200F450[3] = new_dir
+            break
+
+if old_wind_state != 0x0200F450[4] or old_dir != 0x0200F450[3]:
+    0x08047200()
+    0x0803D2E8()
+```
+
+  - 其中：
+    - `0x0803FDE8()` = `(0x0200F3EC[0x12] & 0x0080) != 0`
+    - `0x08047200()` = wind visual refresh over `0x081E467C[dir][state]`
+    - `0x0803D2E8()` = wind-side scene redraw tail
+    - 当前更稳的变量名应是 `wind state` 而不是 `wind strength`；其中 `state == 2` 已由 `風向き変化 -> 無風` success tail 直接证实为 **calm / no-wind**
+
+    - **arrival-activation / placement runner for `応援 / 共同` battle groups**
+  - exact flow：
+
+```text
+if 0x080344F4() == 0:
+    return
+
+for category in [1, 2, 4, 5]:
+    if 0x0803FC94(category) == 0:
+        continue
+    if 0x0803441C(category) == 0:
+        continue
+
+    if show_message != 0:
+        side_name = 0x08008034(0x08040184(category))
+        arrival_name = [ "応援", "共同" ][category >> 1]
+        show("%s(%s)軍が\\n到着%s", side_name, arrival_name, "しました")
+```
+
+  - 其中：
+    - `0x080344F4()` = arrival activation/count helper over categories `[1, 2, 4, 5]`
+      - 若 category ring 存在且 `0x0200F450[0] > 2`：
+        - 已 active 则 count `+1`
+        - 未 active 则以 `5 * (0x0200F450[0] - 3) + 0x14` 为上限做 RNG activate；命中后 `0x0803FCE4(category, 1)` 并 count `+1`
+    - `0x0803441C(category)` = arrival placement runner
+      - 沿该 category ring 遍历
+      - 对每个单位要求：
+        - `0x0805BD98(unit) == 0`
+        - `0x0803DD7C(unit) != 0`
+      - 命中后经 `0x08034320 -> 0x08047770 -> 0x080BF110 -> 0x08035E50` 完成投影坐标选择、落位、cursor/object refresh
+
+- `0x08034D8C()`：
+  - 挂着 preserved internal label：
+    - `0x080DC1FC = EVERYTURN2`
+  - exact flow：
+
+```text
+0x08070924(0x080DC1FC)                        # mark("EVERYTURN2")
+0x08033AEC()   # side-local supply round consumption refresh
+0x08033F44()   # current battle city per-round tick, only when current_city_work[0x10] == 0
+0x08034270()   # persistent-status decay over 混乱 / 連環 families
+```
+
+  - caller-side 位置也已 fixed：
+    - 它只在 `0x0200F724[current_index] == 0xFF` 时触发
+    - 返回后立刻执行 `0x0200F450[0] += 1`
+    - **end-of-turnlist round-advance tail (`EVERYTURN2`)**
+  - `0x08033AEC()` 当前也已能 exact 到：
+    - **per-round side-local supply consumption refresh**
+  - exact flow：
+
+```text
+for side in 0..1:
+    acc = 0x0802E094(side, 0)
+    if side == 0 and 0x0803F000() != 0:
+        acc += 0x080A8724(current_battle_city)   # city +0x16 = 兵士
+    0x0803DAB0(side, floor(acc / 3) + 1)
+```
+
+  - 其中：
+    - `0x0802E014(side, kind)` = 遍历 mode `0..5`，对该 side 的 mode 累加 `0x0802DF38(mode, kind)`
+    - `0x0802DF38(mode, kind)` = 沿 `0x0803FE9C(mode)` 起始 ring 扫描 `runtime-B +0x12`
+      - `kind == 0` 时，只计入 `0x0805BD98(unit) != 0` 的 linked-root unit
+      - `kind != 0` 时，计入该 side ring 上的全部 linked-root unit
+    - `0x0802E094(side, kind)` = `floor(0x0802E014(side, kind) / 100)`
+    - 注意这里有两层不同 gate，不能混成一条：
+      - `0x08033AEC / 0x08023AB8` 里对 `city +0x16 = 兵士` 的 additive gate 是 `side == 0 && 0x0803F000() != 0`
+      - 但 `0x0803DA04 / 0x0803D9B0 / 0x0803D854 / 0x0803D79C` 的 city resource mirror gate 是 `current_city_work[0x10] == 0 && side == 0`
+    - `0x0803DA04(side)` = side-local supply getter
+      - 若 `current_city_work[0x10] == 0 && side == 0`，直接映射到 `0x080A8644(current_battle_city)`，也就是 city food
+      - 否则读 `current_city_work + 0x2E + side*2`
+    - `0x0803DAB0(side, amount)` = 先取 `0x0803DA04(side)`，再经 `0x08071194` 做 capped subtract，然后写回同一 side-local supply family
+    - `0x0803D9B0(side, value)` = side-local supply setter；在 `current_city_work[0x10] == 0 && side == 0` 时还会同步写 city food
+    - `0x0803D854(side)` = side-local gold getter；在 `current_city_work[0x10] == 0 && side == 0` 时直接映射到 `0x080A8564(current_battle_city)`
+    - 对称地，`0x0803D800 / 0x0803D79C` 是同结构的 side-local gold family；在 `current_city_work[0x10] == 0 && side == 0` 时同步写 city gold
+  - `0x08033F44()` 当前已能 exact 到：
+    - **current-battle-city per-round city-field tick gated by `current_city_work[0x10] == 0`**
+  - exact flow：
+
+```text
+if current_city_work[0x10] != 0:
+    return
+
+current_battle_city = 0x0200F450[7]
+pop100 = city_population_100(current_battle_city)
+
+if rand100() < 30 and pop100 > 500:
+    delta = floor(isqrt(pop100) / 5)
+    sub_city_population_100(current_battle_city, delta)
+
+if rand100() < 20:
+    add_city_loyalty(current_battle_city, 1)
+
+if rand100() < 30:
+    add_city_development(current_battle_city, 1)
+
+if rand100() < 20:
+    add_city_flood_control(current_battle_city, 1)
+
+add_city_commerce(current_battle_city, 1)
+
+if rand100() < 25:
+    add_city_technology(current_battle_city, 1)
+```
+
+  - 其中：
+    - `city_population_100 = 0x080A8484(city)`
+    - `sub_city_population_100 = 0x080A8528(city, delta)`
+    - `add_city_loyalty = 0x080A90B4(city, 1)`，对应 `city +0x1E = 民忠`
+    - `add_city_development = 0x080A8B00(city, 1)`，对应 `city +0x19 = 開発`
+    - `add_city_flood_control = 0x080A8C24(city, 1)`，对应 `city +0x1A = 治水`
+    - `add_city_commerce = 0x080A8D48(city, 1)`，对应 `city +0x1B = 商業`
+    - `add_city_technology = 0x080A8E6C(city, 1)`，对应 `city +0x1C = 技術`
+    - `0x08070FB0(value)` = `isqrt(value)`
+  - `0x08034270()` 当前已能 exact 到：
+    - **per-round persistent-status decay runner over `混乱 / 連環`**
+  - exact flow：
+
+```text
+for mode in 0..5:
+    unit = 0x0803FE9C(mode)
+    while unit != 0xFFFF:
+        if 0x0805C290(unit) != 0:
+            0x080340C4(unit)
+        elif 0x0805C340(unit) != 0:
+            0x080341F4(unit)
+        unit = 0x0805AB40(unit)
+```
+
+  - 其中：
+    - `0x08034028(unit)` = shared round-recovery chance over these persistent states：
+
+```text
+divisor = 4
+if 0x0805C5DC(unit) != 0:
+    divisor += rand(4)
+
+chance =
+    floor((get_runtimeB_14(unit) + get_runtimeB_15(unit)) / 15)
+  + floor(max_effective_int_on_unit(unit) / divisor)
+
+return rand100() < chance
+```
+
+    - `0x0805AEE8(unit)` = `runtime-B +0x14`
+    - `0x0805AF48(unit)` = `runtime-B +0x15`
+    - `0x0805BF44(unit)` = `max_effective_int_on_unit(unit)`
+    - `0x0805BFE8(unit)` = `max_soft_persuasion_trait_on_unit(unit)`
+    - `0x080340C4(unit)` = `混乱` round decay / recovery：
+
+```text
+if 0x08034028(unit) != 0:
+    0x0805C21C(unit, 0)      # clear bit 0x0800
+    show_round_message(0x1F51, unit)
+else:
+    0x0805AFA8(unit, 1)      # add 1 to runtime-B +0x15
+```
+
+    - `0x0804D5A8(unit, list)` = around-unit same-side local-neighbor count/list wrapper：
+
+```text
+(x, y) = get_unit_xy(unit)
+side = 0x0805BD18(unit)
+0x0804D368(x, y, side, 0, list)
+```
+
+    - `0x08034120(unit)` = scan the shared `0x0804D5A8(unit, list)` list and return whether any listed unit still has `0x0805C340(listed_unit) != 0`
+    - `0x08034178(unit)` = propagated `連環` list maintenance：
+
+```text
+for each listed_unit in 0x0804D5A8(unit, list):
+    if 0x0805C3F0(listed_unit) == 0:
+        continue
+    if 0x08034120(listed_unit) != 0:
+        0x0805AFA8(listed_unit, 2)   # add 2 to runtime-B +0x15
+    else:
+        0x0805C37C(listed_unit, 0)   # clear propagated bit 0x2000
+```
+
+    - `0x080341F4(unit)` = `連環` round decay / recovery：
+
+```text
+if 0x08034028(unit) != 0:
+    0x0805C2CC(unit, 0)      # clear root bit 0x1000
+    0x0805C37C(unit, 0)      # clear propagated bit 0x2000 on root
+    0x08034178(unit)         # clear remaining propagated entries
+    show_round_message(0x1F55, unit)
+else:
+    0x0805AFA8(unit, 2)      # add 2 to runtime-B +0x15
+    0x08034178(unit)
+```
+
+- `0x08034C1C(wait_mode)`：
+  - 不是战斗状态更新器，而是围绕 `0x020220BC` 的：
+    - **modal round/overflow wait wrapper**
+  - exact flow：
+
+```text
+0x080B62BC(0x020220BC)      # open/init modal widget
+
+if wait_mode != 0:
+    while 0x0807F5F0() != 0:
+        pass                # wait for raw input release
+
+    threshold = 0x0168
+    0x08001970(0)           # reset 0x0200DCD4-backed timer
+    while 0x08001970(1) < threshold:
+        poll = 0x0807F5F0()
+        if poll != 0:
+            threshold = 0x00B4
+            if poll == 0x2000:
+                threshold = 0
+                0x080B60D0(0x02013400, 0x22)
+else:
+    counter = 0x1388
+    while counter != 0xFFFF and 0x0807F5F0() == 0:
+        counter -= 1
+
+0x080B61A8(0x020220BC)      # close modal widget
+```
+
+  - 这里的 `0x08001970(arg)` 也已经不是黑盒：
+    - 它是 `0x08003880(arg)` 的 thin wrapper
+    - `arg == 0` 会把 `0x0200DCD4` 清零
+    - `arg != 0` 只返回当前 `0x0200DCD4`
+    - **当前 raw-input path 下不可达**
+  - 因而 `0x08034C1C(1)` 现在应理解为：
+    - **outer-round overflow / transition pause with input-shortened timeout**
+
+- `0x0804C990 = TAIKI_KAIFUKU` 现在已可直接按 exact flow 建模：
+
+```text
+0x08070924("TAIKI_KAIFUKU")
+
+current = 0x0803FE9C(0x0200F450[2])
+while current != 0xFFFF:
+    next_mode = 0x0805A890(current)
+    if 0x0805C15C(current) == 0:
+        member_count = 0
+        iter = current
+        while iter != 0xFFFF:
+            member_count += 1
+            iter = 0x0805AB40(iter)
+        repeat member_count times:
+            0x0805B23C(current, 5)
+    current = next_mode
+```
+
+    - **对每个未命中 `bit 0x80` 的 linked-root head，把其 `runtime-B +0x17` 以 `+5 * member_count` 做 capped add**
+  - 其中 `0x0805B23C(current, 5)` 的 cap 也已能直接写成：
+    - `cap = 100 - 5 * 0x08007D5C(current)`
+    - 即该 gauge 的上限会按 current head 的负伤等级降低
+
+- `0x0804CB40 = TAIKI_FIRE` 现在也已可直接按 exact flow 建模：
+
+```text
+processed = 0
+0x08070924("TAIKI_FIRE")
+
+current = 0x0803FE9C(0x0200F450[2])
+while current != 0xFFFF:
+    next_mode = 0x0805A890(current)
+    if 0x0805C614(current) != 0 and 0x0805C15C(current) == 0:
+        0x0804CA7C(current)
+        processed = 1
+    current = next_mode
+
+return processed
+```
+
+    - **whether any unit consumed TAIKI_FIRE processing in this phase**
+
+```text
+amount = 500 + ((get_runtimeB_12(unit) * 35) // 100)
+new_12 = capped_sub_runtimeB_12(unit, amount)
+
+if new_12 <= 99:
+    set_runtimeB_12(unit, 0)
+    set_runtimeB_14(unit, 0)
+    set_runtimeB_15(unit, 0)
+    if 0x0805C0DC(unit) != 0:
+        0x803D9B0(0x0805BD18(unit), 0)
+else:
+    if 0x0805C0DC(unit) != 0:
+        0x0804CA38(0x0805BD18(unit))
+```
+
+- `0x0804CA38(mode_or_class)` 的 exact flow 是：
+
+```text
+shared = 0x0803DA04(mode_or_class)
+shared = (shared * 30) // 100
+0x0803DAB0(mode_or_class, shared)
+```
+
+- per-unit `runtime-B +0x12/+0x14/+0x15` fire-family state decay
+- optional shared `mode_or_class` fire-state decay through `0x0804CA38`
+
+- `0x0804CE8C()`：
+  - 直接执行 `0x0200F450[5] ^= 1`
+  - 然后调用 `0x08057F54(0x0200F450[5])`
+  - `0x08057F54` 在这里不是返回胜方，而是：
+    - **对 toggled side 的 non-primary battle rings 执行 same-side retreat-city follow-up**
+- `0x0804CEB4()`：
+  - 先按 `0x0200F450[5]` 取双方名字/阵营 presenter
+  - 再按 `0x0200F450[6]` 走 7-case outcome switch
+  - 关键 suffix strings 已能直接对上：
+    - `0x080DF540 = が倒され`
+    - `0x080DF54C = を全滅させ`
+    - `0x080DF558 = が全滅し`
+    - `0x080DF564 = は退却し`
+    - `0x080DF570 = の門が開いてしまい`
+    - `0x080DF584 = は降伏し`
+    - `0x080DF590 = は決戦の末、...`
+  - 之后统一接：
+    - `0x080DF5A8`
+    - `0x080B1590`
+  - case table 现在也可直接按 index 落成：
+    - `[6] = 0` -> `の君主 / を倒し`
+    - `[6] = 1` -> `を全滅させ / が全滅し`
+    - `[6] = 2` -> `は退却し`
+    - `[6] = 3` -> `は降伏し`
+    - `[6] = 4` -> `の門が開いてしまい`
+    - `[6] = 5` -> `は決戦の末、敗れ去り`
+    - `[6] = 6` -> retreat-family alias（与 `[6] = 2` 共用同一 presenter tail）
+    - **battle-result / side-switch report family**
+
+当前实现边界已经足够安全：
+
+- 先按 `0x0804D1D4` 建 battle-scene root dispatcher
+- 再按 `0x0804CD3C` 的 `0x0200F724` byte list 驱动 per-step loop
+- `決戦 / 结果切换 / side switch` 则挂在 `0x0804D124 / 0x0804CE8C / 0x0804CEB4` 这组 tail family 上
+
+#### `0x0200F03C` 候选格 / route-score 共享层
+
+> battle-side command / target candidate-map builder over `0x0200F03C`
+
+`0x0804BBF0(mode)` 现在也可直接 exact：
+
+```text
+return 0x0803C5CC(mode)
+```
+
+- **selected-unit chooser / candidate-overlay rebuild wrapper over `0x0803C5CC(mode)`**
+
+其 exact flow 如下：
+
+- 若 `0x0200FB0C != 0 && 0x0200FB0E != 0`，直接早退
+- 当 `mode == 0` 时：
+  - 先走 `0x080BE184`
+  - 再把 `0x0200FB0C = 1`
+  - 再把 `0x0200FB0E = 1`
+- 主体会从 `0x0200FA3C` 取得当前 selected officer，然后：
+  - `0x0805A780` 读 `(battle_x, battle_y)`
+  - `0x0805B044` 取 route threshold / move-like scalar
+  - `0x0805BD18` 取第二颗 command-side scalar
+  - `0x0802E7E4(x, y, 2, scalar)` 做第一轮 route / reachability flood over `0x0200F03C`
+- 第一轮 full-grid scan：
+  - 外层 `y = 0..10`
+  - 内层 `x = 0..19`
+  - 维护一对 `min_x / max_x` visible-range bound
+  - 每格按 raw 顺序分三支：
+
+```text
+if 0x0803C514(x, y, wanted_side) != 0:
+    0x080358AC(x, y)
+    update_minmax_x(x)
+    continue
+
+entry = 0x0200F03C[y * 20 + x]
+if entry != 0xFFFE:
+    if entry <= route_threshold or 0x0802FFD0(x, y) != 0:
+        occupant = 0x0803DF98(x, y)
+        if occupant != 0xFFFF and occupant != 0x0200FA3C:
+            0x0200F03C[y * 20 + x] = 0xFFFE
+        else:
+            0x08035884(x, y)
+            update_minmax_x(x)
+```
+
+- special gate-map second pass：
+  - 只有 `0x0803EFBC() != 0 && 0x0804D9A0(0x0200FA3C) != 0` 时才执行
+  - 再扫一遍 `20x11` grid
+  - 只处理 `0x0200F03C[y * 20 + x] == 0xFFFE` 且 `0x0802FFD0(x, y) != 0` 的格子
+  - 命中后执行 `0x08035884(x, y)`，并继续更新 `min_x / max_x`
+- common finalize：
+
+```text
+(cur_x, cur_y) = 0x0805A780(0x0200FA3C)
+0x0200F03C[cur_y * 20 + cur_x] = 0
+
+0x080BDEFC(0x020223D8)
+0x080BDED0(0x020223D8)
+
+if min_x <= max_x:
+    0x080BE6A8(0x020223D8, min_x * 2)
+    0x080BE6A8(0x020223D8, max_x * 2)
+
+0x0200FB0C = 1
+0x0200FB0E = 1
+0x080BE114(0x020223D8)
+```
+  - `0x0803C514(x, y, wanted_side)` = candidate-cell accept helper
+
+```text
+occupant = 0x0803DF98(x, y)
+
+if occupant != 0xFFFF:
+    if 0x0805BD18(occupant) != wanted_side:
+        if 0x0802C658(0x0200FA3C, occupant, tmp_flags) != 0:
+            return 1
+    return 0
+
+if 0x0802BDB4(0x0200FA3C, x, y) != 0:
+    return 1
+return 0
+```
+
+      - **有可执行 enemy-target menu 的敌军格**
+      - 或 **可执行 gate assault 的 gate cell**
+  - `0x08035884(x, y)` 与 `0x080358AC(x, y)` 当前 raw body 完全一致：
+    - 都只是 `0x08034F44(x, y)` 的 thin wrapper
+    - 在 `0x0803C5CC` 里，`0x080358AC` 对应 `0x0803C514` 命中的 command-target overlay 分支；`0x08035884` 对应普通 reachable / empty overlay 分支
+  - `0x080BE184(0x020223D8)` = candidate-overlay build wrapper
+    - exact flow：
+
+```text
+if 0x020223D8->u16[0x18/2] == 0:
+    return
+
+0x080BDEFC(0x020223D8)
+copy 0x06E0 bytes from 0x0203BDA0 to odd bytes of 0x02038000
+0x080BDC84(0x020223D8, 0)
+```
+
+  - `0x080BE114(0x020223D8)` = candidate-overlay snapshot wrapper
+    - exact flow：
+
+```text
+if 0x020223D8->u16[0x18/2] == 0:
+    return
+
+copy high byte of each halfword from 0x02038000 to sequential bytes in 0x0203BDA0
+```
+
+  - `0x080BE048(obj, mode)` = candidate-overlay snapshot + clear/rebuild wrapper
+    - exact flow：
+
+```text
+if obj->u16[0x18/2] == 0:
+    return
+
+0x080BDEBC(obj)
+
+if mode == 0:
+    0x080BDFCC(obj)
+else:
+    occ_ptr = 0x0200F466
+    template_ptr = 0x081E3780
+    for y in 0..10:
+        for x in 0..19:
+            cell_tag = *template_ptr++
+            if cell_tag == 0:
+                0x08035818(x, y, *occ_ptr)
+            occ_ptr += 2
+
+0x080BDED0(obj)
+```
+
+  - `0x080BDED0(0x020223D8)` = candidate-overlay visible-range latch / flush helper
+    - exact flow：
+
+```text
+if 0x020223D8->u16[0x24/2] == 0:
+    0x020223D8->u16[0x24/2] |= 1
+    0x080BDC84(0x020223D8, 0)
+```
+
+  - `0x080BDEFC(0x020223D8)` = candidate-overlay staging wrapper
+    - exact flow：
+
+```text
+select one of two fixed asset sources by 0x0200F3EC[0x10]
+stage 0x30 * 0x10 bytes from the chosen source into 0x0203C520
+0x08001C24(...)
+0x08001C74(1, 4)
+```
+
+  - `0x080BDFCC(0x020223D8)` = candidate-overlay clear wrapper
+    - exact flow：
+
+```text
+copy 0x06E0 bytes from 0x0203B6C0 to odd bytes of 0x02038000
+0x08001C74(0, 4)
+0x080BDC84(0x020223D8, 0)
+```
+
+- `0x0200F03C` = shared battle candidate-map / route-score grid
+- `0x0803C5CC` = 为当前选中单位建立候选格与可作用区域的 two-pass builder
+- `0x0802E7E4` family 也会复用这张 `20x11` grid 写 route score；`0xFFFE` 在不同 caller 里既可表示“尚未 settle”的 score 初始化值，也可在 higher-level menu builder 里表现成 accepted / reachable sentinel
+- `0x0200FB0C / 0x0200FB0E` = paired candidate / chooser overlay active latch
+  - `mode == 0` 的 builder 会把两颗 latch 都置成 `1`
+  - `0x0804BC0C()` 则负责在 selected-unit chooser / occupied-target path 结束时 clear 这组 overlay state
+  - `0x080BE114()` 则负责把 final overlay 的高字节快照回 `0x0203BDA0`
+
+- `0x080BC7CC(x_ptr, y_ptr, prompt_ptr, mode, stack_arg)`：
+  - 当前也已可直接 exact：
+    - **battle map-cell / target chooser widget runner**
+  - 它会把：
+    - 当前 `(x, y)` 的 `cell_index`
+    - prompt 几何
+    - `0x02022414` chooser object
+    - `0x020223D8` viewport / cursor presenter
+    - `0x080BC2B5` local chooser callback
+    - `0x080C6478 / 0x080C609C` chooser-runner core
+    - 这几层明确串起来
+  - exact flow：
+
+```text
+cell_index = *x_ptr + 0x14 * *y_ptr
+
+prompt_span = 0x0806ACEC(&stack[0x14], prompt_ptr)
+prompt_w = prompt_span + 2
+center_x = floor((0x02010BCE - prompt_w) / 2)
+
+if *y_ptr <= 4:
+    0x080D0E68(&stack[0x1C], center_x, 0x14)
+else:
+    0x080D0E68(&stack[0x1C], center_x, 2)
+
+0x080BCCC4(0x02022414, &stack[0x1C])
+0x02022414->u16[0x3A/2] = mode
+
+0x080BE790(0x020223D8, *x_ptr * 2, *y_ptr * 2)
+0x080BF204(0x020223D8)
+0x080BD7C8(0x02022414, prompt_ptr, 0)
+
+chooser_flags = ((mode & 1) != 0) ? 0x33FD : 0x33FF
+if (mode & 4) == 0:
+    chooser_flags &= 0xFFF7
+
+0x080C5E80(
+    &stack[0x24],
+    0,
+    2,
+    0x14,
+    0x16,
+    0x14,
+    0x0B,
+    1,
+    2,
+    chooser_flags,
+    stack_arg | 0x0200
+)
+
+0x080CFD14(cell_index, &stack[0x24], &stack[0x38], 0x14)
+result = 0x080C6478(
+    cell_index,
+    stack[0x38],
+    stack[0x3C],
+    stack[0x40],
+    stack[0x44],
+    stack[0x48],
+    0x080BC2B5
+)
+
+if 0x03E8 <= result <= 0x04C3:
+    packed = result - 0x03E8
+    *x_ptr = 0x080CC028(packed, 0x14)
+    *y_ptr = 0x080CBFB0(packed, 0x14)
+    result = 0
+
+0x080BDA24(0x02022414)
+return result
+```
+
+    - `0x03E8..0x04C3` 这段 callback raw code 不会向 caller 透出；它会先翻成 `(*x_ptr, *y_ptr)`，再归一成 `0`
+    - 其余非零返回值则原样透传给 caller
+  - `0x080C5E80(chooser_desc, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10)`：
+    - 当前也已可直接 exact：
+      - **shared chooser descriptor seed helper**
+    - exact flow：
+
+```text
+stage arg1..arg10 into local halfword pack
+
+0x080D0868(chooser_desc)
+
+chooser_desc->u16[0x08/2] = arg5
+chooser_desc->u16[0x0A/2] = arg6
+
+0x080C7850(&tmp_rect, arg1, arg2, arg3, arg4)
+
+chooser_desc->u32[0] = tmp_rect.word0
+chooser_desc->u32[1] = tmp_rect.word1
+
+chooser_desc->u16[0x0C/2] = arg7
+chooser_desc->u16[0x0E/2] = arg8
+chooser_desc->u16[0x10/2] = arg9
+chooser_desc->u16[0x12/2] = arg10
+
+return chooser_desc
+```
+
+      - `grid_w = 0x14`
+      - `grid_h = 0x0B`
+      - `chooser_flags`
+      - `stack_arg | 0x0200`
+      这组参数 materialize 成可直接喂给 `0x080C6478 / 0x080C609C` 的 chooser descriptor
+  - `0x080C6478(seed_cell, arg1, arg2, arg3, arg4, arg5, callback)`：
+    - 当前也已可直接 exact：
+      - **thin chooser-runner wrapper over `0x080C609C`**
+    - exact flow：
+
+```text
+0x080CFD14(seed_cell, &stack_arg_pack, &stack_seed_state, 0x14)
+
+stack[0] = arg4
+stack[4] = arg5
+stack[8] = callback
+
+return low16(
+    0x080C609C(
+        seed_cell,
+        arg1,
+        arg2,
+        arg3,
+        arg4,
+        arg5,
+        callback
+    )
+)
+```
+
+  - `0x080CFD14(dst, src, size)`：
+    - 当前也已可直接 exact：
+      - **shared memcpy helper**
+    - raw 行为就是：
+      - 尽量走 16-byte 与 4-byte block copy
+      - 尾部再按 byte 补齐
+    - 因而在 battle chooser family 里，它只承担：
+      - `0x080BC7CC` 侧的 `stack[0x24] -> stack[0x38]` seed-state copy
+      - `0x080C6478` 侧的 `stack_arg_pack -> stack_seed_state` copy
+
+  - `0x080C609C(seed_cell, arg1, arg2, arg3, arg4, arg5, callback)`：
+    - 当前也已可直接 exact：
+      - **battle chooser local state runner**
+    - 它只被 `0x080C6478` 调用。
+    - exact flow：
+
+```text
+triple = {arg1, arg2, arg3}
+
+flags  = 0x080D17F0(&triple)
+grid_w = 0x080D182C(&triple)
+grid_h = 0x080D1818(&triple)
+0x080D1840(&triple, &seed_xy)
+
+0x080C5FD0(
+    &local_state,
+    seed_xy.x,
+    seed_xy.y,
+    seed_cell,
+    seed_cell,
+    0,
+    flags
+)
+
+0x080CBB34(&local_state, callback)
+
+if flags & 0x0100:
+    input_mode = flags & 0x00FF
+else:
+    input_mode = (0x0201C2C0 != 0) ? 6 : 8
+
+if flags & 0x0200:
+    local_state.u16[0x0A/2] &= 0xFDFF
+    input_mode = 6
+else:
+    wait until 0x0807F5F0() == 0
+
+loop:
+    0x08071500(1)
+    0x08001950(0)
+
+    if 0x0201C2C0 != 0:
+        0x0201C2C0 = min(0x3C, 0x0201C2C0 + 1)
+        0x08091C04(0x0201C2C0)
+
+    raw_event = 0x080010CC(0, 0x0F, input_mode)
+    local_state.u16[0x08/2] = raw_event & 0x080D1804(&triple)
+
+    switch local_state.u16[0x08/2]:
+        case 1:
+            0x0807F804()
+            0x080CBB34(&local_state, callback)
+            0x02022618 = local_state.u16[0x04/2]
+            return local_state.u16[0x04/2]
+
+        case 2:
+            0x0807F7EC()
+            0x02022618 = local_state.u16[0x04/2]
+            return 0xFFFF
+
+        case 0x40:
+            # row-up with wrap
+            local_state.u16[0x06/2] =
+                (0x080CBFB0(local_state.u16[0x04/2], grid_w) != 0)
+                ? local_state.u16[0x04/2] - grid_w
+                : local_state.u16[0x04/2] + grid_w * (grid_h - 1)
+            goto callback_phase
+
+        case 0x80:
+            # row-down with wrap
+            local_state.u16[0x06/2] =
+                (0x080CBFB0(local_state.u16[0x04/2], grid_w) == grid_h - 1)
+                ? 0x080CC028(local_state.u16[0x04/2], grid_w)
+                : local_state.u16[0x04/2] + grid_w
+            goto callback_phase
+
+        case 0x20:
+            # col-left with wrap
+            local_state.u16[0x06/2] =
+                (0x080CC028(local_state.u16[0x04/2], grid_w) != 0)
+                ? local_state.u16[0x04/2] - 1
+                : local_state.u16[0x04/2] + grid_w - 1
+            goto callback_phase
+
+        case 0x10:
+            # col-right with wrap
+            local_state.u16[0x06/2] =
+                (0x080CC028(local_state.u16[0x04/2], grid_w) == grid_w - 1)
+                ? local_state.u16[0x04/2] - (grid_w - 1)
+                : local_state.u16[0x04/2] + 1
+            goto callback_phase
+
+        case 4, 8, 0x0100, 0x0200, 0x0400, 0x1000, 0x2000:
+            goto callback_phase
+
+        default:
+            continue loop
+
+callback_phase:
+    if 0x080CBB34(&local_state, callback) != 0:
+        0x02022618 = local_state.u16[0x04/2]
+        return local_state.u16[0x04/2]
+
+    local_state.u16[0x04/2] = local_state.u16[0x06/2]
+    continue loop
+```
+
+  - `0x080C5FD0(local_state, seed_x, seed_y, current_cell, next_cell, event_code, aux_word)`：
+    - 当前也已可直接 exact：
+      - **battle chooser local-state seed helper**
+    - exact flow：
+
+```text
+local_state->u16[0] = seed_x
+local_state->u16[1] = seed_y
+local_state->u16[2] = current_cell
+local_state->u16[3] = next_cell
+local_state->u16[4] = event_code
+local_state->u16[5] = aux_word
+return local_state
+```
+
+      - `+0x00` = current cursor x
+      - `+0x02` = current cursor y
+      - `+0x04` = current packed cell / callback result code
+      - `+0x06` = pending packed cell
+      - `+0x08` = masked raw event code
+      - `+0x0A` = callback-side auxiliary parameter / flag word
+    - **battle chooser local callback over `0x080C609C` local chooser-state**
+  - exact flow：
+
+```text
+event = local_state->u16[8]
+
+if event == 1:
+    local_state->u16[4] = local_state->u16[4] + 0x03E8
+    return 0
+
+if event == 8:
+    local_state->u16[4] = 1
+    return 1
+
+x = 0x080CC028(local_state->u16[6], 0x14)
+y = 0x080CBFB0(local_state->u16[6], 0x14)
+changed = 0
+
+if event == 0x0100:
+    x = x + 1
+    if y == 10:
+        x = x + 1
+    if x > 0x13:
+        x = 0
+        y = y + 1
+    if y > 0x0A:
+        y = 0
+    0x080B60D0(0x02013400, 0x24)
+    0x0805F5B4(&x, &y, local_state->u16[0x0A/2], 0)
+    local_state->u16[6] = x + 0x14 * y
+    changed = 1
+
+elif event == 0x0200:
+    x = x - 1
+    if y == 10:
+        x = x - 1
+    0x080B60D0(0x02013400, 0x24)
+    0x0805F5B4(&x, &y, local_state->u16[0x0A/2], 1)
+    local_state->u16[6] = x + 0x14 * y
+    changed = 1
+
+elif event == 4:
+    0x080B60D0(0x02013400, 0x22)
+    0x080BDA24(0x02022414)
+    0x080B62BC(0x020220BC)
+    wait until 0x0807F5F0() != 0
+    wait until 0x0807F5F0() == 0
+    wait until 0x0807F5F0() != 0
+    0x080B61A8(0x020220BC)
+    0x080BF0F8(0x020223D8)
+    return 0
+
+else:
+    if event & 0x00F0:
+        0x080B60D0(0x02013400, 0x24)
+
+    if (y == 4 and event == 0x40) or \
+       (y == 0 and event == 0x80) or \
+       (y == 5 and event == 0x80) or \
+       (y == 10 and event == 0x40):
+        changed = 1
+
+    if y == 10 and (x & 1) != 0:
+        if event == 0x10:
+            local_state->u16[6] = local_state->u16[6] + 1
+            x = x + 1
+            if x > 0x13:
+                x = 0
+                local_state->u16[6] = 0x00C8
+            changed = 1
+
+        elif event == 0x20:
+            local_state->u16[6] = local_state->u16[6] - 1
+            x = x - 1
+            changed = 1
+
+        elif event == 0x80:
+            local_state->u16[6] = 0x080CC028(local_state->u16[6], 0x14)
+            y = 0
+            changed = 1
+
+        elif event == 0x40:
+            local_state->u16[6] =
+                0x080CC028(local_state->u16[6], 0x14) + 0x00B4
+            y = 9
+            changed = 1
+
+if changed != 0:
+    0x080BDA24(0x02022414)
+
+0x080BF110(0x020223D8, x, y)
+
+debounce = 0
+if event == 0x0080:
+    debounce = ((x & 1) != 0 and y == 9) or ((x & 1) == 0 and y == 10)
+elif event == 0x0040:
+    debounce = (y == 0)
+elif event == 0x0010:
+    debounce = (y == 10 and x in {0x12, 0x13})
+elif event == 0x0020:
+    debounce = (x == 0)
+
+if debounce:
+    while 0x0807F5F0() == event:
+        pass
+
+return 0
+```
+
+  - 另外，`0x080BC2B5` 里 `event == 0x0200` 分支后面那两段：
+    - `0x080BC428 .. 0x080BC440`
+    - `0x080BC444 .. 0x080BC450`
+    当前 binary 中都没有 incoming branch，因而不属于 reachable raw flow；工程实现不应把它们当 active underflow-wrap 分支。
+
+    - `event == 1` = ordinary map-cell confirm，写 `0x03E8 + packed_cell_index`
+    - `event == 8` = special non-cell exit，写 `1`
+    - 其余路径都只负责更新 chooser cursor / packed cell，并最终返回 `0`
+
+#### 戦場計略 / 工兵 / 退却 / 決戦
+
+战场内可见命令目前至少已经切成下面四个家族。
+
+##### 工兵 / 设施布置
+
+- `0x08048C61(mode)`：
+  - 是 shared battle-side engineering dispatcher
+  - `0x08048D09 -> 0x08048C61(0)` 走 **落し穴**
+  - `0x08048D19 -> 0x08048C61(1)` 走 **柴草**
+  - common gate 会先过：
+    - `0x0803F000`
+    - `0x0803EF78`
+    - `0x0803E6FC() == 0`，也就是 family-0 hidden exact/trigger pair 当前无 occupied slot
+    - `0x08040748`
+    - `0x08048981`
+  - 先从当前 battle-side candidate list 里挑出可执行 officer，再按 `mode` 分发到 `0x08048899` 或 `0x08048BC5`
+
+- `落し穴` family：
+  - `0x08048899(officer)` 是 top-level handler
+  - caller-side 提示：
+    - `0x081E46DC = 落し穴を造りますか？`
+  - `0x08006BAC(officer)` 会先被压成四档 placement count：
+    - `== 100 -> 5`
+    - `98..99 -> 4`
+    - `94..97 -> 3`
+    - `<= 93 -> 2`
+  - 若 `0x08009070(officer) != 0 && 0x0805BE21(officer) == 0`，走人控放置链 `0x080484F9(count)`
+  - 否则走 AI 放置链 `0x080485B1(count)`
+
+- `0x080484F9(count)`：
+  - 是人控 **落し穴** placement runner
+  - 用 `0x08036391 + 0x080BED01(0x020223D8, &x, &y)` 取 battle-side coordinate picker
+  - 每次选中格子都先过 `0x0803E63D(x, y)`：
+    - 先要求 fixed placement-template byte `== 7`
+    - 再要求 `0x0803E398(x, y) == 0`
+    - 再要求 `0x0803ED08(x, y, tag)` 在 `tag in {1, 6, 2, 3}` 里至少命中一项
+  - 成功后执行：
+    - `0x0803E3FC(x, y, 1)`
+    - `0x08035C91(x, y)`
+  - 然后 `count -= 1`，直到 count 用完
+  - `0x08035C90(x, y)` 现在也可直接 exact：
+    - `occupant = 0x0803DF98(x, y)`
+    - 若 `occupant != 0xFFFF`，先 `0x080BB540(0x020221FC, occupant)`
+    - 再统一 `0x080355B4(x, y, 4)`
+
+- `0x080485B1(count)`：
+  - 是 AI **落し穴** placement runner
+  - exact flow：
+```python
+current = 0x08040110(0)
+cur_x, cur_y = get_unit_xy(current)
+0x0802D12D(3, cur_x, cur_y, &ref_x, &ref_y)
+table_ptr = 0x081E3780
+
+for y in range(11):
+    for x in range(20):
+        idx = y * 20 + x
+        if table_ptr[idx] != 0 or 0x0803E63D(x, y) == 0:
+            0x0200F03C[idx] = 0xFFFF
+            continue
+        d_ref = 0x0802CA2C(x, y, ref_x, ref_y)
+        d_cur = 0x0802CA2C(x, y, cur_x, cur_y)
+        base_score = d_cur + 2 * d_ref
+        rand_term = 0x08071500(6) + 0x0A
+        0x0200F03C[idx] = 0x0807104C(base_score, rand_term, 0x0A)
+
+while count != 0:
+    best_idx = argmin_non_ffff(0x0200F03C[0:220])
+    if best_idx == 0xFFFF:
+        break
+    best_x = best_idx % 20
+    best_y = best_idx // 20
+    0x0803E3FC(best_x, best_y, 1)
+    0x0200F03C[best_idx] = 0xFFFF
+    count -= 1
+```
+
+- `柴草` family：
+  - `0x08048BC5(officer)` 是 top-level handler
+  - caller-side 提示：
+    - `0x081E46F8 = 柴草を仕掛けますか？`
+  - 若 `0x0805C5DD(officer) != 0 && 0x0805BE21(officer) == 0` 且确认接受，走人控链 `0x08048A29`
+  - 否则走 AI 链 `0x08048B25`
+
+- `0x08048A29`：
+  - 是人控 **柴草** placement runner
+  - exact flow：
+```python
+0x08001368(0x160, 0x08280008, 0x10)
+0x08036390()
+
+while True:
+    x, y = 0x080BED00(0x020223D8)
+    chooser_rc = 0x080BC7CC(&x, &y, 0x081E46F4, 3, stack_arg=1)
+    if 0x0803E63D(x, y) == 0:
+        continue
+
+    0x0803E5D1(x, y, 1)
+    0x080BE048(0x020223D8, 0)
+
+    for idx in range(7):
+        proj_x, proj_y = x, y
+        if 0x0803F7B8(&proj_x, &proj_y, idx) != 0:
+            0x08035D20(proj_x, proj_y, idx)
+
+    0x0807F6E0()
+    0x0807F768(2)
+    break
+
+0x08035D98()
+0x080BE048(0x020223D8, 0)
+```
+    - `0x08035D20(x, y, idx)` = local-coordinate straw-pattern materializer：
+      - 先经 `0x080363A8` 把 `(x, y)` 转成 `0x020223D8` local 坐标
+      - 然后用 `tile_attr = idx + 0x21` 固定落 `0x08001630(local_x * 8, local_y * 8, 0x6400, tile_attr, 0x04000000)`
+    - `0x08035D98()` = fixed clear wrapper：`0x080015B0(0x21, 7)`
+
+- `0x08048B25`：
+  - 是 AI **柴草** placement runner
+  - exact flow：
+```python
+table_ptr = 0x081E3780
+for y in range(11):
+    for x in range(20):
+        idx = y * 20 + x
+        if table_ptr[idx] != 0:
+            continue
+        if 0x0803E63D(x, y) == 0:
+            continue
+        if 0x08071468(0x0A) == 0:
+            continue
+        0x0803E5D1(x, y, 1)
+        return
+```
+  - 其中实际扫描顺序也已写死：
+    - 外层 `y = 0..10`
+    - 内层 `x = 0..19`
+    - 每格先消费 `0x081E3780[idx]`
+
+- shared trap / straw state helpers：
+  - `0x0803E1F5` 现在已可 final 到 **two-family interleaved five-slot pair helper**：
+    - `family_flag == 0`：
+      - `x_base = 0x0200F41E`
+      - `y_base = 0x0200F41F`
+      - 实际按 `idx = 0..4` 访问 `x_slot[idx] / y_slot[idx]`
+    - `family_flag != 0`：
+      - `x_base = 0x0200F428`
+      - `y_base = 0x0200F429`
+      - 同样按 `idx = 0..4` 访问 interleaved five-slot pair
+    - `action == 0` = query exact `(x, y)` match
+    - `action == 1 && submode == 0` = clear first matching slot
+    - `action == 1 && submode != 0` = add into first empty slot
+    - `action == 2` = return occupied-slot count
+    - `action == 3 || action == 4` = early-return `1` iff any occupied slot exists
+  - exact flow：
+
+```text
+occupied = 0
+for idx in 0..4:
+    if family_flag == 0:
+        px = 0x0200F41E + idx*2
+        py = 0x0200F41F + idx*2
+    else:
+        px = 0x0200F428 + idx*2
+        py = 0x0200F429 + idx*2
+
+    if *px != 0xFF:
+        occupied += 1
+
+        if action == 3 or action == 4:
+            return 1
+
+        if *px == x and *py == y:
+            if action == 0:
+                return 1
+            if action == 1 and submode == 0:
+                *px = 0xFF
+                *py = 0xFF
+    else:
+        if action == 1 and submode != 0:
+            *px = x
+            *py = y
+            break
+
+if action == 0 or action == 3 or action == 4:
+    return 0
+return occupied
+```
+
+  - wrapper family 现在也已能直接并回：
+    - `0x0803E398(x, y)` = family-0 gated query wrapper
+
+```text
+if 0x0803F000() != 0:
+    return 0
+if 0x0803EF78() != 0:
+    return 0
+if 0x0803FE74() != 0:
+    return 0
+return 0x0803E1F4(x, y, 0, 0, 0)
+```
+
+    - `0x0803E3FC(x, y, submode)` = family-0 add/clear wrapper
+
+```text
+return 0x0803E1F4(x, y, 1, submode, 0)
+```
+
+    - `0x0803E6FC()` = family-0 occupied-slot count wrapper
+
+```text
+return 0x0803E1F4(0, 0, 2, 0, 0)
+```
+
+    - `0x0803E728(x, y)` = family-1 query wrapper
+
+```text
+if x == 0xFF:
+    return 0
+return 0x0803E1F4(x, y, 0, 0, 1)
+```
+
+    - `0x0803E771(x, y, submode)` = family-1 add/clear wrapper
+
+```text
+return 0x0803E1F4(x, y, 1, submode, 1)
+```
+
+    - `0x0803E7A8()` = family-1 any-occupied predicate
+
+```text
+return 0x0803E1F4(0, 0, 3, 0, 1)
+```
+
+    - `0x0803E7D4()` = family-0 any-occupied predicate
+
+```text
+return 0x0803E1F4(0, 0, 4, 0, 0)
+```
+  - `0x0803E5D1(x, y, submode)` 仍是 family-0 slot0 的 direct writer/clearer：
+    - `submode != 0` 时：`0x0803FE28(1)` 后写 `slot0 = (x, y)`
+    - `submode == 0` 时：`0x0803FE28(0)` 后清 `slot0 = (0xFF, 0xFF)`
+
+```text
+if fixed_placement_template[y * 20 + x] != 7:
+    return 0
+if 0x0803E398(x, y) != 0:
+    return 0
+if 0x0803ED08(x, y, 1) != 0:
+    return 1
+if 0x0803ED08(x, y, 6) != 0:
+    return 1
+if 0x0803ED08(x, y, 2) != 0:
+    return 1
+if 0x0803ED08(x, y, 3) != 0:
+    return 1
+return 0
+```
+
+    - **fixed-template tag `7` + no exact trap marker + terrain-tag family `{1,6,2,3}` 的 engineering placement predicate**
+    - `0x0200F41E .. 0x0200F427` = family-0 hidden interleaved five-slot pair
+    - `0x0200F428 .. 0x0200F431` = family-1 hidden interleaved five-slot pair
+    - family-0 的 slot0 (`0x0200F41E / +0x1F`) = direct engineering-center / exact trigger slot
+    - `0x0200F3EC + 0x32 / +0x33` = presenter-side exact-location byte list
+    - `0x0200F3EC + 0x3C / +0x3D` = presenter-side nearby-hint byte list
+  - 其中前两组是 helper family 的 hidden work slots，后两组是 battle tooltip / overlay presenter arrays
+  - `0x0803CB11(mode)` 已直接证明 presenter 分层：
+    - `mode == 0` 读 `0x0200F3EC + 0x32 / +0x33`
+    - `mode != 0` 读 `0x0200F3EC + 0x3C / +0x3D`
+  - `0x0803FE48()` = exact 的 raw battle-work bit predicate：
+    - `return (((0x0200F3EC.u16[0x12/2] >> 8) ^ 1) & 1)`
+  - `0x0803FE74()` = exact 的 raw battle-work bit predicate：
+    - `return (0x0200F3EC.u16[0x12/2] & 0x0100)`
+  - `0x0803E4C4(out_x, out_y)` = presenter-side exact-location slot0 getter：
+    - 若 `0x0803FE48() != 0`，则写 `(0xFF, 0xFF)`
+    - 否则写 `0x0200F3EC + 0x32 / +0x33`
+  - `0x08048D29(x, y, attr)` 会把 real trap coordinate 投影成“附近疑似位置”：
+    - 若 `rand(attr - 10) != 0`，直接落回原格
+    - 否则经 `0x0802E0D5 / 0x0803F7F1 / 0x0803DAFC / 0x0803E029` 搜附近可用格
+    - 最终用 `0x0803E771(out_x, out_y, 1)` 写 hint marker
+  - 因此最稳的高层读法是：
+    - `0x0200F3EC + 0x32 / +0x33` 保存 **落し穴 exact-location presenter list**
+    - `0x0200F3EC + 0x3C / +0x3D` 保存 **落し穴 nearby-hint presenter list**
+    - family-1 (`0x0200F428 .. 0x0200F431`) 很高概率是 `0x08048D29` 产出的 hidden nearby-hint source list
+    - family-0 (`0x0200F41E .. 0x0200F427`) 是 `落し穴 / 柴草` 共用的 hidden exact/trigger work family；其中 slot0 才是直接被 `0x0803E5D1` 写入的 engineering-center slot
+
+- `0x0804B615`：
+  - 是 battle cursor / tooltip side 的 trap-info family
+  - 若 `0x0200F450[2] > 2`：
+    - 先 `0x0803CCD9`
+    - 再扫描 `0x0200F3EC + 0x3C / +0x3D` 的 nearby-hint 五项坐标
+    - 通过 `0x080BC7CD(..., 0x080DF270)` + `0x0803CCED`
+    - 文案是：`落し穴はこの辺りと...`
+  - 否则：
+    - 先走 `0x0803FE74 / 0x0803E4C4 / 0x0803CE79 / 0x0803CE89`
+    - 文案是：`0x080DF290 = 柴草を仕掛けた場所です`
+    - 再走 `0x0803CD01 / 0x0803CD15`
+    - 扫描 `0x0200F3EC + 0x32 / +0x33` 的 exact-location 五项坐标
+    - 文案是：`0x080DF2A8 = 落し穴を仕掛けた場所です`
+  - 这说明 `落し穴 / 柴草` 在 battle scene 内还有独立的 info / tooltip families，不只是 placement apply-tail
+
+- shared engineering dispatcher
+- human placement runner
+- AI placement runner
+- trap-state / tooltip overlay family
+
+- `門の修復` 也属于 outside-menu family：
+  - `0x080323C4`：
+    - 是 top-level confirm / gate / apply wrapper
+    - 直证文本：
+      - `0x081E36DC = 門を修復します\n%s`
+      - `0x081E1A64 = よろしいですか？`
+    - exact gate 现已收紧到：
+      - `!0x0805BE20(actor)`
+      - `0x0805C5DC(actor)`
+      - `0x0201059C` confirm runner 未被取消
+  - `0x0803241C`：
+    - 是 `0x02013400` message-id `0x17` gate presenter / pre-apply quote runner
+  - success path `0x0803247E..0x0803252A`：
+    - 用 `0x0805BF44(actor) >> 1` 作为 random gate
+    - `tier = 0x08071500(3) + 1`
+    - `0x0803EF30(tier)` 不是什么黑盒派生，而是：
+      - `gate_state = min(0x081E3938[current_battle_city], gate_state + tier)`
+    - `0x0805B88C(actor, tier + 2)` 记 actor-side battle cost
+    - `0x081E36F0 = 門の防御度が%dに%s`
+    - `0x0802D350(ax, ay, &gate_x, &gate_y)` 现在也可直接 exact：
+      - 它只是 `0x0802CEFC(ax, ay, &gate_x, &gate_y, callback = 0x0802D31D)` 的 thin wrapper
+      - `0x0802D31D(x, y)` 的 callback 语义就是 `0x0803ED08(x, y, 0x0D) != 0`
+      - `0x0802CEFC` 会 full-scan `20x11` grid，筛出 callback 接受的格，并取 **hex-distance 最小** 的一格写回 `(gate_x, gate_y)`；同距离时以 `0x08071468(0x32)` 做 50% tie-break
+    - 最终由 `0x08037330(..., 1)` 写回 gate-state
+  - failure path：
+    - `0x081E3704 = 門の修復に失敗%s`
+
+##### 战场主命令表
+
+- `0x081E373E` 现在已可 final 落成 **11-entry battle command descriptor table**。
+- exact layout：
+
+```text
+halfword command_ids[11] = 0,1,2,3,4,5,6,7,8,9,10
+thumb_dispatch_entries[11] =
+  0x08056E5D
+  0x08058EE9
+  0x0805A529
+  0x080311A5
+  0x08032239
+  0x080323C5
+  0x08032A95
+  0x0804B339
+  0x0804B5FD
+  0x0804B615
+  0x0804BAC5
+```
+
+- `0x081E3754` 就是这张 descriptor table 的 pointer half；`0x08032EF0` 取出的 `dispatch_ptr` 直接来自这里。
+- 后文若写成 even code-entry（如 `0x080311A4`、`0x08032238`、`0x080323C4`），那只是把对应 Thumb entry 做了 `& ~1`；**odd Thumb entry / even code entry 指向的是同一条 family，不是两条不同命令。**
+- 因而 top-level battle command 的 unified binding 现在可直接一次性写死为：
+
+```text
+index 0  = 計略  dispatch=0x08056E5D  code=0x08056E5C
+index 1  = 退却  dispatch=0x08058EE9  code=0x08058EE8
+index 2  = 停戦  dispatch=0x0805A529  code=0x0805A528
+index 3  = 消火  dispatch=0x080311A5  code=0x080311A4
+index 4  = 寝返  dispatch=0x08032239  code=0x08032238
+index 5  = 修復  dispatch=0x080323C5  code=0x080323C4
+index 6  = 罵声  dispatch=0x08032A95  code=0x08032A94
+index 7  = 情報  dispatch=0x0804B339  code=0x0804B338
+index 8  = 委任  dispatch=0x0804B5FD  code=0x0804B5FC
+index 9  = 罠    dispatch=0x0804B615  code=0x0804B614
+index 10 = 出陣  dispatch=0x0804BAC5  code=0x0804BAC4
+```
+
+- `0x08032EF0` 会用 `count = 11` 整张表建 battle command menu。
+- `0x0802C85C` 不复用 `0x081E373E`；它自己的 command-id table 已 exact 为 `0x081E361C = 20,21,22,23,24,25,26`，dispatch 仍走独立的 `0x081E362C` handler table。
+- 因而工程上应把它理解成：
+  - **shared battle command-label atlas**
+  - 而不是“primary menu 与 enemy-target menu 共用同一张 `command_id` 表”或“共用同一组 handler”
+- `0x08032C24(current_selected, out_flags)` 现在也已 exact 到 11-slot availability builder：
+
+```text
+slot 0  = index 0 / 0x08056E5D  = always 1
+slot 1  = index 1 / 0x08058EE9  = always 1
+slot 2  = index 2 / 0x0805A529  = 0x0803F000() != 0 && 0x0805BEA8(current_selected) != 0
+slot 3  = index 3 / 0x080311A5  = 0x0803EF78() != 0 && 0x0805C614(current_selected) != 0
+slot 4  = index 4 / 0x08032239  = !0x0803EF78() && 0x0805C598(current_selected) != 0
+                                     && !(0x0803F000() == 0 && 0x08040834(0x0805BC24(current_selected), 0, 0) == 5)
+slot 5  = index 5 / 0x080323C5  = 0x08032334(current_selected) != 0
+slot 6  = index 6 / 0x08032A95  = 0x0803F000() != 0 && 0x0804DE70(current_selected, 0) != 0
+slot 7  = index 7 / 0x0804B339  = always 1
+slot 8  = index 8 / 0x0804B5FD  = always 1
+slot 9  = index 9 / 0x0804B615  = !0x0803EF78() &&
+                                     (
+                                       (0x0200F3EC[0x10] != 0
+                                        && 0x0803FF80(0x0200F450[2]) == 1
+                                        && 0x0803E7A8() != 0)
+                                       ||
+                                       (0x0200F3EC[0x10] == 0
+                                        && (
+                                             0x0803E7D4() != 0
+                                             ||
+                                             (0x0803FE74() != 0 && 0x0803E4C4(tmp_x, tmp_y) != 0 && tmp_x != 0xFF)
+                                           ))
+                                     )
+slot 10 = index 10 / 0x0804BAC5 = 0x0803F000() != 0 && 0x0200F450[2] == 0
+```
+
+- top-level battle command menu 的 visibility matrix 已切开；剩余重点转向 battle runtime / movement / damage 公式。
+- `0x08032EF0` 的 post-select flow 现在也已 exact：
+
+```text
+visible_choice = 0x080BF360(...)
+if visible_choice == 0xFFFF:
+    return
+
+command_id = first enabled slot whose visible order matches visible_choice
+if !0x08032B44(command_id):
+    goto rebuild_menu
+
+dispatch_ptr = 0x081E3754[command_id]
+return dispatch_ptr()
+```
+
+- `0x08032B44(command_id)`：
+  - exact 到：
+    - **top-level command-id `1` pre-dispatch reject gate**
+  - exact flow：
+
+```python
+if command_id != 1:
+    return 1
+
+count, tmp_city_list = build_city_candidate_list(0x80, current_battle_city)
+
+while count != 0:
+    city = tmp_city_list[count - 1]
+    if get_city_owner_force(city) == get_officer_owner_force(current_selected):
+        return 1
+    if 0x080AA7C8(city) != 0:
+        return 1
+    count -= 1
+
+if 0x0805C558(current_selected, 0) != 0:
+    return 1
+
+show_message_pair(
+    0x081E3724,  # %s様、\n退却できる都市が%s
+    0x081E1A94,  # ありません
+    0x0805C8F0(current_selected),
+)
+0x080B1590()
+return 0
+```
+
+  - raw notes：
+    - `build_city_candidate_list` 实际是 `0x080AC36C(0x80, 0x0200F450[7], tmp_list)`
+    - `get_city_owner_force` 实际是 `0x080A8960(city)`
+    - `get_officer_owner_force` 实际是 `0x08006F48(current_selected)`
+    - `tmp_list` 是栈上 `sp+4` 的 byte list，扫描顺序是 reverse
+  - index 0 / `0x08056E5C` = top-level `計略` menu family
+  - index 1 / `0x08058EE8` = top-level `退却` / decisive wrapper family
+  - index 2 / `0x0805A528` = top-level `停戦` wrapper family
+    - `0x080E28DC = 停戦は今、行うことが\n%s`
+    - 内部 3-slot submenu 现在已 exact：
+      - `0x081E4B48 = 27, 28, 29`
+      - `0x081E4B50 = 0x08059655 / 0x08059C65 / 0x0805A245`
+      - `0x080E274C = 降伏勧告`
+      - `0x080E2758 = 開城`
+      - `0x080E2760 = 和議`
+      - `command_id 27 / 0x08059655` = `降伏勧告`
+      - `command_id 28 / 0x08059C65` = `開城`
+      - `command_id 29 / 0x0805A245` = `和議`
+    - shared negotiation chooser 也已 exact：
+      - `0x08059239(mode)` = `誰を使者に%s` envoy chooser
+      - `0x08059109(side, mode)` / `0x080592B1(side, mode)` = shared negotiation-envoy resolve family
+      - `0x080E274C / 0x080E2758 / 0x080E2760` 直接给出 `mode 0/1/2 = 降伏勧告 / 開城 / 和議`
+    - submenu 内部还拿到了两条 direct response/prompt：
+      - `0x080E2800 = 開城の申出を\n受け入れますか？`
+      - `0x080E28AC = 和議の申し出を\n受け入れますか？`
+      - `0x080E2838 / 0x080E2854` = `金をいくら支払いますか？ / 兵糧をいくら支払いますか？`，属于 `和議` pay-off branch
+  - index 3 / `0x080311A4` = top-level `消火`
+    - `0x0805B670(selected)` 现已可直接落成 linked-root commander effective leadership / 统率
+    - exact flow：
+
+```text
+avg =
+  (
+    effective_leadership(linked_root(selected))
+  + 0x0805BF44(selected)
+  + 0x0805AEE8(selected)
+  + 0x0805AF48(selected)
+  ) // 4
+
+if 0x08071468(avg) != 0:        ; rand100() < avg
+    0x0803116C(selected)
+
+0x0805C194(selected, 0x0805B044(selected))
+return 0
+```
+
+    - `0x0803116C(selected)` 的 exact 行为是：
+
+```text
+x, y = get_unit_xy(selected)
+0x0803E968(x, y, 0)
+0x08035E90(selected)
+```
+
+    - 其中：
+      - `0x0805C614(selected)` 现在已校正为 current cell shared effect / fire-bit predicate，而不是 generic placeable gate
+      - `0x0803E968(x, y, 0)` 是 clear battle-cell bit；与 `0x0802A674` 的 `0x0803E968(x, y, 1)` fire-bit set 形成直对
+    - 因而工程上最稳的解释是：success branch 会清 actor 所在格的 fire-state / 同位 effect bit；无论 success / fail 都会清 actor readiness
+    - battle short-label 资源层这边仍只读到了：
+      - `0x081E1C74 = 待機 / 太守 / 捕虜 / 皇帝 / 開発 / 治水 / 商業 / 技術`
+      - `0x081E1CE8 = 修復 / 罵声 / 虚報`
+      - `0x081E1C40 = 発石 / 君主 / 将軍 / 軍師 / 侍中 / 一般 / 在野 / 未発`
+      - `0x081E3BAC` 邻近 mixed cluster 还挂着 `攻撃 / 応援 / 共同`
+    - 因而这里不再把 `待機` 当候选；最终工程解释改为：
+      - **`index 3 = 消火` = top-level self-cell fire-clear family**
+  - index 4 / `0x08032238` = top-level `寝返` chooser family
+    - `0x080321F8 = 0x080320EC(side, 1)` 会扫描整张 `20x11` battle grid，并把可选 target list 写进 `0x020223D8`
+    - top prompt = `0x081E3678 = どの部隊ですか？`
+    - final apply tail = `0x080322D6 -> 0x08031D80`
+    - reject path 现在也已经接到 classifier / message-helper 级：
+      - `0x08031F3C(actor, target)` = targeted-`寝返` reject classifier
+
+```text
+if 0x0805C598(target) != 0 or 0x0805BB6C(target) != 0:
+    return 1
+
+if 0x08009040(target) != 0 and 0x08040BC0(target, 0) == 1:
+    return 2
+
+if 0x0805C470(target) == 0x0F:
+    return 3
+
+if (0x0804D8C8(target, 0) == 0 and 0x08040BC0(target, 0) != 1) or 0x0805C290(target) != 0:
+    return 4
+
+return 0
+```
+
+      - `0x08032064(actor, target)` = targeted-`寝返` reject message helper
+        - 先取 `klass = 0x08031F3C(actor, target)`
+        - 若 `klass == 0`，直接返回 `1`
+        - 若 `0x0805C5DC(actor) == 0` 或 `0x0805BE20(actor) != 0`，也直接返回 `1`
+        - 否则显示 `0x081E36CC[klass - 1] + 0x081E1AA0`
+          - 即：
+            - `klass 1` -> `%sは忠義の者でした`
+            - `klass 2` -> `%sは我々の説得には\n応じませんでした`
+            - `klass 3` -> `その部隊を\n寝返らせることはできません`
+            - `klass 4` -> `その部隊には\n寝返りはできません`
+        - 显示后返回 `0`
+    - `0x08031D80` 也已可直接按 exact flow 建模：
+      - 先用 `0x08040BC0(target_unit, officer_buf)` 拉出 unit 内 officer list
+      - 若 `0x08009040(target_unit) != 0`，则从列表里跳过 linked-root commander
+      - 再以 `0x081E36BC = 誰を寝返らせますか？` 调 `0x080BFAB8(...)` 让玩家在该 unit 内选具体 target officer
+      - `0x080BFAB8(officer_list, count, prompt_ptr, initial_index)` 当前也已可直接 exact：
+        - **unit-inside officer chooser helper**
+        - 它会按 `officer_list[0..count-1]` 建本地 8-item chooser text table
+        - `0x0200F03A != 0` 时走 centered-name build path；否则走 `0x080FEC78` 文本模板 path
+        - `0x080BFF08(chooser_obj, initial_index, prompt_ptr, text_table, ...)` 当前也已至少 exact 到 helper 级：
+          - **shared text chooser widget builder / runner**
+          - 它会先经 `0x080D0888 / 0x080B4DCC / 0x080B3CA4 / 0x080B3C78 / 0x080B29A8` seed chooser widget
+          - exact prefix/writeback 现在也已可直接写死：
+
+```text
+stage local halfword pack from r1/r2/r3 + stack args
+0x080D0888(&local_pack_0x18)
+
+chooser_ctx = 0x080B4DCC(0x0201CE48)
+metric_a    = 0x080B3CA4(0x0201CE48)
+metric_b    = 0x080B3C78(0x0201CE48)
+0x080B29A8(prompt_ptr, 0x28, 0x49)
+
+chooser_obj->u8 [0x2D] = 0xFF
+chooser_obj->u16[0x3C/2] = local_pack.arg8
+chooser_obj->u8 [0x2C]   = (local_pack.arg7 != 0) ? local_pack.arg7 : 1
+chooser_obj->u16[0x38/2] = local_pack.seed_h
+chooser_obj->u16[0x3A/2] = local_pack.seed_w
+chooser_obj->u16[0x2E/2] = 0
+chooser_obj->u16[0x30/2] = chooser_obj->u8[0x2C] * 2 + 2
+
+if width_bias_ptr == NULL:
+    chooser_obj->u16[0x32/2] = 0
+    chooser_obj->u16[0x34/2] =
+        chooser_obj->u16[0x38/2] * chooser_obj->u16[0x3A/2] + 2
+else:
+    bias = 0x0806ACEC(&local_pack.seed_w, width_bias_ptr)
+    chooser_obj->u16[0x32/2] = bias * 2 + 1
+    chooser_obj->u16[0x34/2] =
+        0x080C64D4(
+            chooser_obj->u16[0x38/2] * chooser_obj->u16[0x3A/2],
+            bias
+        ) + 2
+    0x080BF204(0x020223D8)
+```
+
+          - optional width-bias pointer 非空时，还会走 `0x0806ACEC -> 0x080C64D4 -> 0x080BF204(0x020223D8)` 的 width/offset adjust 路径
+          - 之后按两段 `0x080C7850 -> 0x080B18A0 / 0x080BBF68` build chooser panes，再进入 item loop
+        - 最终经 `0x080BFF08(...)` 跑 chooser，并在 `0x080D0BC8(...)` cleanup 后：
+          - 若 chosen index = `0xFFFF`，返回 `0xFFFF`
+          - 否则返回 `officer_list[chosen_index]`
+      - 若 chooser 返回 `0xFFFF`，整条 family 直接结束
+      - 命中 target officer 后，真实是三分支 exact flow：
+
+```text
+success = 0
+
+if 0x08031268(chosen_officer) != 0:
+    show(0x081E36B0[result - 1], officer_name, 0x081E3694)
+    success = 1
+    0x0805B88C(actor, 3)
+elif 0x08008F4C(chosen_officer) != 0:
+    show(*0x081E36C0, chosen_officer_name)
+    0x08007144(chosen_officer, 0xFF)
+    0x08007B58(chosen_officer, 0x100)
+    0x08007D24(chosen_officer, 0)
+else:
+    show(0x081E36C4[rand(2)], chosen_officer_name)
+
+0x0805B88C(actor, 1)
+0x080B1590()
+0x0805C194(actor, 0x0805B044(actor))
+if success:
+    0x08031B1C(chosen_officer)
+```
+
+      - 这里的 actor cost 也与 auto-targeted `0x08031CA8` 同形：
+        - success = `+3` branch cost + 公共尾项 `+1` = total `4`
+        - promise-broken / generic fail = only 公共尾项 `+1`
+
+      - direct 文本直证已全部对上：
+        - `誰を寝返らせますか？`
+        - `寝返りました`
+        - `約束は破られました！\n%sは寝返りませんでした`
+  - index 5 / `0x080323C4` = top-level `修復`
+    - family 本体仍是城门修复：
+      - `門を修復します`
+      - `門の修復に失敗%s`
+    - top-level availability / auto gate 都共享同一颗 exact predicate `0x08032334(officer)`：
+
+```text
+if 0x0803F000() == 0:
+    return 0
+if 0x0805BC24(officer) != 0:
+    return 0
+if 0x0805BA38(officer) == 0:
+    return 0
+
+gate_state = 0x0803EEA8()
+gate_cap = 0x081E3938[current_battle_city]
+if gate_state >= gate_cap:
+    return 0
+
+if 0x0805C470(officer) != 0x0A:
+    return 0
+if 0x0804DE44(officer, 0) == 0:
+    return 0
+
+return 1
+```
+
+      - 非海戦
+      - `battle_class == 0`
+      - actor 是 `歩兵`
+      - 当前 gate_state 尚未满 cap
+      - actor_tag `== 0x0A`
+      - linked-root member collector `idx12` 命中
+    - 其中 `0x0804DE44(officer, out_ptr)` 本体只是 `0x0804D9EC(officer, 0x0C, out_ptr)` 的薄包装，因此这里最后一层也应直接按 **runtime-A `+0x0C` capability idx12 present** 理解
+  - index 6 / `0x08032A94` = top-level `罵声` chooser family
+    - `0x08032A08 = 0x08032924(side, 1)` 会构全图 target list
+    - top prompt 同样是 `どの部隊ですか？`
+    - `0x080328EC(target, side)` 要求 chosen target 落在 enemy side
+    - final apply tail = `0x08032A54(current_selected, chosen_target) -> 0x08032588`
+    - `0x08032588` 的 direct 文本直证：
+      - `0x080DB418 = %sの部隊は\n士気が下がりました`
+      - `0x080DB438 = 逆に、%sの部隊は\n士気が上がりました`
+  - index 7 / `0x0804B339` = top-level `情報`
+    - direct prompt `0x080DF20C = どの部隊の情報を...`
+  - index 8 / `0x0804B5FD` = top-level `委任`
+    - direct strings `0x081E4754 = %sの部隊を委任します...`、`0x081E476C = 全委任になりますが、...`
+  - index 9 / `0x0804B615`：
+    - 仍是 top-level / selected-unit 共用的 trap-info viewer family
+    - 官方 VC 说明页 `09_komidasi_n.gif` 的正文是“野戦で守備側が罠を仕掛けているとき実行できるコマンドで、罠の位置を確認できます”
+    - 再结合 ROM atlas 这里确实是 single-kanji command，因此这里现在可 final 成：
+      - **`index 9 = 罠`**
+  - index 10 / `0x0804BAC5`：
+    - top-level public short label 现可 final 成 `出陣`
+    - top-level / selected-unit 共用的是 siege-defense waiting-officer sortie / placement family
+
+##### 对敌部队计略
+
+- `0x081E4934 = どの部隊に仕掛けますか？`
+  - `0x080531A0`
+  - `0x080538F0`
+  - `0x08055C60`
+  - `0x08056C20`
+- 四条都会先用 `0x0803DF98 / 0x0803DF99` 把 `(x, y)` 反解成 target unit，再各自走 gate / apply helper
+- 其中一条家族已能明确读到：
+  - `0x080E18B8 = 部隊は既に\nこの計略に陥っています`
+  - 说明 battle-side 存在“重复施加同类异常状态”的 reject path
+  - short-name table `0x080D6280..0x080D62D0`：
+    - `火計 / 落石 / 同討 / 天変 / 風変 / 混乱 / 連環 / 落雷 / 修復 / 罵声 / 虚報`
+  - long-name table `0x080DC110..0x080DC16C`：
+    - `落石 / 同士討ち / 天候変化 / 風向き変化 / 混乱 / 連環 / 火計 / 落雷 / 修復 / 罵声 / 虚報`
+  - `slot0 = 火計`
+  - `slot1 = 落石`
+  - `slot3 = 天候変化`
+  - `slot4 = 風向き変化`
+  - `slot7 = 落雷`
+  - `修復 = 0x080323C4 / 0x0803241C / 0x08032578` outside-menu family
+- 当前对四条 unit-target family 的最终工程绑定是：
+  - `slot2 / 0x080538C0 = 同士討ち`
+    - top-level：`0x080531FC` show overlay，`0x08053210` hide overlay，`0x0805342C` target gate，`0x08053610` apply
+    - `0x08053454(target)` 会先拒绝 siege unit，再要求 target 通过 local propagated-list gate
+    - `0x080534B0(actor, target)` 的 exact 成功式是：
+
+```text
+weather_term = 5 - current_weather
+if actor passes engineer/weather-family gate:
+    weather_term -= 1
+
+pen_a = max_effective_int_on_target_unit(target)
+pen_b = floor((target.runtimeB_14 + target.runtimeB_15) / weather_term)
+chance = max(0, 50 - (pen_a + pen_b))
+success = rand100() < chance
+```
+
+    - `0x08053610(actor, target)` success 后会：
+      - `0x0803D03C(actor, 2)`
+      - `0x0805C194(actor, get_runtimeB_16(actor))`
+      - `0x0805B88C(actor, 3)`
+      - 经 `0x0804D5A8(target, list)` 扫 propagated victim list
+      - 对每个 victim 执行 `0x0803BB48 / 0x08028990` 伤害或负伤处理
+      - 并做 `0x0805AFA8(..., 5)` 的 battle-side byte penalty
+    - 关键直证：`0x080E1758` 同块里存在 `(%d)回行います`、`%sが\n怪我を%s`、`%sが\n大怪我を%s`
+  - `slot5 / 0x08053170 = 混乱`
+    - top-level：`0x08052D40` show overlay，`0x08052D54` hide overlay，`0x08052D68` target gate，`0x08053094` apply
+    - `0x08052EF4(actor, target)` 的 exact 成功式是：
+
+```text
+best_actor_int = max_effective_int_on_actor_side(mode8_list(actor))
+weather_div = 1
+if target passes engineer/weather-family gate and current_weather == 2:
+    weather_div = 2
+
+pen_a = floor(max_effective_int_on_target_unit(target) / weather_div)
+pen_b = floor((target.runtimeB_14 + target.runtimeB_15) / 5)
+chance = max(0, pen_a + pen_b - best_actor_int)
+success = rand100() < chance
+```
+
+    - `0x08053094(actor, target)` success 后会：
+      - `0x0803D03C(actor, 2)`
+      - `0x0805C194(actor, get_runtimeB_16(actor))`
+      - `0x0805AFEC(actor, 3)`
+      - `0x0805AFA8(target, 2)`
+      - `0x0805C21C(target, 1)` set target-unit persistent bit
+      - `0x0805B88C(actor, 3)`
+      - `0x08035E90(target)` refresh runtime / movement
+    - failure path 仍会消耗 readiness，并只做 `0x0805B88C(actor, 1)`
+    - 因而它现在已是 exact 的 single persistent-status family，而不是靠“9-slot 扣除法”命名
+  - `slot6 / 0x08055C30 = 連環`
+    - top-level：`0x08055864` show overlay，`0x08055878` hide overlay，`0x0805588C` target gate，`0x08055C30` apply
+    - `0x0805588C(target)` exact gate：
+      - target 必须已过 `0x0805C3F0(target)`，即 `bit 0x2000`
+      - actor 必须过 `0x0805C5DC(actor)` shared engineer/weather-family gate
+      - actor 不得处于 delegated 状态
+    - `0x080559AC(actor, target)` 的 exact 成功式是：
+
+```text
+best_actor_int = max_effective_int_on_actor_side(mode9_list(actor))
+base = 2 * max_effective_int_on_target_unit(target)
+base += target.runtimeB_14 + target.runtimeB_15
+chance = max(0, base - best_actor_int)
+success = rand100() < chance
+```
+
+    - `0x08055AC0(target)` success 后会：
+      - `0x0805C2CC(target, 1)` set `bit 0x1000`
+      - `0x0805C37C(target, 1)` set `bit 0x2000`
+      - `0x08035E90(target)` refresh runtime / movement
+      - 经 `0x0804D5A8(target, list)` 对 propagated list 全部追加 `bit 0x2000`
+  - `slot8 / 0x08056BE4 = 虚報`
+    - top-level：`0x08056BA4` show overlay，`0x08056BC4` hide overlay，`0x080564B0` target gate，`0x08056858` apply
+    - `0x080564B0(actor, target)` exact gate：
+      - target 的 `battle_class` 不得落在 `0` 或 `3`
+      - actor 与 target 不得属于同阵营
+      - target 还必须通过 `0x0805CB4C(target)`
+    - `0x08056858(actor, target)` 的 exact 成功式是：
+
+```text
+best_actor = actor-side mode14 list member with minimum effective_int
+base = effective_int(best_actor)
+pen_a = floor(max_effective_int_on_target_unit(target) / 3)
+pen_b = 10 * max_soft_persuasion_trait_on_target_unit(target)
+pen = pen_a + pen_b
+if actor passes engineer/weather-family gate:
+    pen += 8 * current_weather
+chance = max(0, base - pen)
+success = rand100() < chance
+```
+
+    - success 后会按 `10% / 90%` 两支分流到 `0x080565DC` 或 `0x080566DC`
+    - 两支都是 distinct misinformation apply family，并都会在 actor 侧追加更重的 `0x0805B88C` battle-side cost
+    - 同一 battle text cluster 里还能直接读到：
+      - `異民族が攻めてくるという\n情報は敵の計略でした！`
+  - top-level exact 入口已经收口为：
+    - `0x08032A94 -> 0x08032A08 / 0x08032A34 / 0x08032A54 -> 0x08032588`
+  - 它会先以 `どの部隊ですか？` 从全图 enemy-side target list 中选 unit
+  - 然后按 `0x08032588` 的 morale-down / reverse-morale-up 两支做 apply
+  - direct text 直证是：
+    - `%sの部隊は\n士気が下がりました`
+    - `逆に、%sの部隊は\n士気が上がりました`
+
+##### 地形 / 天候 / 方位类计略
+
+- `0x08056C84(officer, out_flags)`：
+  - 是 battle-side stratagem availability-table builder
+  - 会顺序调用 9 条 predicate，把可执行项写成 9 槽表
+- `0x08056E5C`：
+  - 是 battle-side stratagem menu runner
+  - 若当前 selected unit 没有任何可执行项，会报：
+    - `0x080E1980 = 現在実行できる計略は...`
+  - 否则在当前 selected unit 坐标附近拉起 9-slot menu
+  - 菜单使用的 command-id table = `0x081E4A14`
+  - 最终通过 9-entry handler table `0x081E4A28` 分发
+
+`0x081E4A28` 当前已能 exact 到 handler-family 级：
+
+```text
+slot 0 -> 0x08055084  ; 火計
+slot 1 -> 0x08054A48  ; 落石
+slot 2 -> 0x080538C0  ; 同士討ち
+slot 3 -> 0x080554F8  ; 天候変化
+slot 4 -> 0x0805582C  ; 風向き変化
+slot 5 -> 0x08053170  ; 混乱
+slot 6 -> 0x08055C30  ; 連環
+slot 7 -> 0x08056340  ; 落雷
+slot 8 -> 0x08056BE4  ; 虚報
+```
+
+- `落し穴`
+- `柴草`
+- `門の修復`
+
+- `0x08054A48`：
+  - caller-side prompt：
+    - `0x081E4958 = どこに石を落%s`
+    - **top-level `落石` map-target family**
+- `0x08053B04(officer)`：
+  - exact 到：
+    - **top-level `落石` branch-value-2 direction-cache builder**
+  - exact flow：
+
+```text
+if 0x0803F000() != 0:
+    return 0
+
+actor_tag    = 0x0805C470(officer)
+actor_metric = 0x0805C4A4(officer)
+if actor_tag < 3 or actor_tag > 5:
+    return 0
+
+(ox, oy) = get_unit_xy(officer)
+available = 0
+
+for dir1 in 1..6:
+    (x1, y1) = (ox, oy)
+    terrain1 = 0x0803F7B8(&x1, &y1, dir1)
+    hi1      = 0x0803EDA0(x1, y1)
+
+    if 0x0803E028(x1, y1) != 0:
+        continue
+    if terrain1 < 3 or terrain1 > 5:
+        continue
+    if actor_metric <= hi1:
+        continue
+    if abs(actor_metric - hi1) > 3:
+        continue
+
+    for dir2 in 1..6:
+        (x2, y2) = (x1, y1)
+        terrain2 = 0x0803F7B8(&x2, &y2, dir2)
+        hi2      = 0x0803EDA0(x2, y2)
+
+        if terrain2 == 0 or terrain2 > 7:
+            continue
+        if actor_metric <= hi2:
+            continue
+        if abs(actor_metric - hi2) > 3:
+            continue
+
+        0x0200FD90[dir1 - 1] = 2
+        available = 1
+        break
+
+return available
+```
+
+- `0x08053D1C(officer)`：
+  - exact 到：
+    - **top-level `落石` branch-value-1 direction-cache builder**
+  - exact flow：
+
+```text
+if 0x0803F000() == 0:
+    return 0
+if 0x0805C470(officer) != 0x0A:
+    return 0
+
+available = 0
+for dir in 3..5:
+    (x, y) = get_unit_xy(officer)
+    terrain = 0x0803F7F0(&x, &y, dir)
+
+    if terrain not in {0x0C, 0x0D, 0x0F}:
+        continue
+    if 0x0803E028(x, y) != 0:
+        continue
+
+    0x0200FD90[dir - 1] = 1
+    available = 1
+
+return available
+```
+
+- `0x08053E04`：
+  - 是 `0x08056C84` slot 1 的 availability helper，但现在已经 exact 到：
+    - **top-level `落石` scratch-builder / availability helper**
+  - exact gate：
+    - 先清 `0x0200FD90[6]`
+    - require `get_runtimeB_12(officer) > 0x03E7`
+    - require `0x0804DD94(officer, 0) != 0`
+    - 只要 `0x08053B04(officer) != 0` 或 `0x08053D1C(officer) != 0`，就返回 `1`
+  - 其中：
+    - `0x0200FD90[6]` = top-level `落石` direction-accept / branch-type scratch
+    - scratch value `1` 来自 `0x08053D1C`
+    - scratch value `2` 来自 `0x08053B04`
+- `0x08054A1C(dir_code)`：
+  - exact 到：
+    - **top-level `落石` direction predicate over `0x0200FD90`**
+  - exact flow：
+
+```text
+slot = 0x0200FD90[dir_code - 1]
+return 1 if slot != 0 else 0
+```
+
+- `0x08054A48(officer)`：
+  - exact 到：
+    - **top-level `落石` prompt / chooser / direction-resolve wrapper**
+  - exact flow：
+
+```text
+0x08053AC4(officer)    # 0x08053954(officer, 1, 1)
+choice = 0x080BCC28(
+    &target_x,
+    &target_y,
+    0x0201059C,
+    2,
+    stack_arg = 1,
+)                         # prompt = 0x081E4958 + 0x081E1A88
+0x08053AE4(officer)    # 0x08053954(officer, 1, 0)
+
+if choice == 0:
+    actor_x = 0x0805A738(officer)
+    actor_y = 0x0805A75C(officer)
+    dir = relation_direction_code(actor_x, actor_y, target_x, target_y)
+    if dir != 0 and dir != 0xFF and 0x08054A1C(dir) != 0:
+        0x080549A0(officer, dir)
+```
+
+  - 其中 `relation_direction_code = 0x0803F93C(...)`
+      - **raw geometric adjacent relation code**
+    - 它直接按 `actor_x & 1` 选 `0x081E3EF2 / 0x081E3F3C`，顺扫 `dir_code = 0..6`
+    - 不经过 `0x0803F7B8` / terrain gate，因此 `dir0 = same cell`
+- `0x08054948(officer)`：
+  - exact 到：
+    - **top-level `落石` pre-apply random-member penalty tail**
+  - exact flow：
+
+```text
+member_list = 0x0804DD94(officer, out_list)
+chosen = member_list[0x08071500(member_count)]
+0x0805B298(chosen, 0x32)    # subtract 50 from runtime-B +0x17
+```
+- `0x08054920(actor, dir_code)`：
+  - 是 thin wrapper：
+    - `0x080546C0(actor, dir_code)`
+- `0x080549A0(actor, dir_code)`：
+  - exact 到：
+    - **top-level `落石` map-target apply dispatcher**
+  - exact flow：
+
+```text
+0x080BF204(0x020223D8)
+0x08054948(actor)
+
+if 0x0200FD90[dir_code - 1] == 1:
+    0x080544E0(actor, dir_code)
+else:
+    0x08054920(actor, dir_code)
+
+0x0805C194(actor, 0x0805B044(actor))
+```
+
+- `0x080544E0(actor, dir_code)`：
+  - exact 到：
+    - **top-level `落石` branch-value-1 apply wrapper**
+  - exact flow：
+
+```text
+(target_x, target_y) = get_unit_xy(actor)
+0x0803F7F0(&target_x, &target_y, dir_code)
+0x08054278(target_x, target_y, actor)
+0x0805B88C(actor, 3)
+```
+- `0x08054278(target_x, target_y, actor)`：
+  - 现在已能 exact 到 damage/writeback 级：
+    - **adjacent-chain `落石` apply family**
+  - exact flow：
+
+```text
+cur_x = target_x
+cur_y = target_y
+phase_flag = 1
+
+while True:
+    0x08035AEC(cur_x, cur_y, 0 if phase_flag != 0 else 1)
+    0x08035E50(cur_x, cur_y)
+
+    phase_flag = 0
+    terrain = step((cur_x, cur_y), dir = 4)
+    target  = occupant(cur_x, cur_y)
+
+    if terrain not in {0x0C, 0x0D, 0x0F} or target == 0xFFFF:
+        break
+
+0x080B60D0(0x02013400, 0x19)
+0x08035AEC(cur_x, cur_y, 4)
+0x08036544(0x18)
+0x08035AEC(cur_x, cur_y, 0xFF)
+
+if target == 0xFFFF:
+    return
+
+factor = 0x0F
+if 0x0805C470(target) == 0x0F:
+    factor += 5
+
+damage = floor(get_runtimeB_12(target) * factor / 100) + 100
+
+0x080378D4(target, damage, 0)
+0x0805AD9C(target, damage)
+0x0805AFA8(target, 5)
+
+drop_x = cur_x
+drop_y = cur_y
+step((drop_x, drop_y), dir = 4)
+if occupant(drop_x, drop_y) == 0 and 0x0805C470(target) == 0x0F:
+    0x0805412C(drop_x, drop_y, target)
+
+0x08037880(target)
+
+if battle_side(actor) != battle_side(target):
+    0x0805AFEC(actor, 3)
+    if get_runtimeB_12(target) == 0:
+        0x0805E788(target, 0x0805BC24(actor), 1, 0)
+else:
+    0x08053E98(target)
+```
+
+  - 其中：
+    - `0x0805412C(new_x, new_y, target)` = `tag == 0x0F` target 的 exact displacement / redraw family：
+
+```text
+(old_x, old_y) = get_unit_xy(target)
+
+for tick in 0..9:
+    0x080BB540(0x020221FC, target)
+    0x08035ED8(target)
+    0x0807F658(1)
+    0x08035E50(old_x, old_y)
+    0x0807F658(1)
+
+0x080BB540(0x020221FC, target)
+0x0803E078(target, 0)
+0x0805A7C4(target, new_x, new_y)
+0x08035E50(old_x, old_y)
+0x0807F658(2)
+0x0803E078(target, 1)
+
+for tick in 0..9:
+    0x08035E50(new_x, new_y)
+    0x0807F658(1)
+    0x080BB540(0x020221FC, target)
+    0x08035ED8(target)
+    0x0807F658(1)
+
+0x08035E50(new_x, new_y)
+```
+- `0x080BB540(0x020221FC, target)` 也已并回 exact：
+
+```text
+0x080BAF1C(base, target)
+
+entry = base + 0x10
+while 0x080BA410(entry) != target:
+    entry += 0x10
+
+if 0x080BAF44(base, entry) != 0:
+    0x080BA914(entry)
+```
+
+- `0x08053E98(target)`：
+  - exact 到：
+    - **same-side `落石` officer-wound side-effect tail**
+  - exact flow：
+
+```text
+if 0x08071468(0x5F) != 0:
+    return
+
+officer_list[0..3] = [0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF]
+count = 0x08040BC0(target, officer_list)
+alive_count = count
+
+for i in 0 .. alive_count - 1:
+    if 0x08007D5C(officer_list[i]) != 0:
+        officer_list[i] = 0xFFFF
+        alive_count -= 1
+
+if alive_count == 0:
+    return
+
+for _ in 0..49:
+    i = 0x08071500(3)
+    j = 0x08071500(3)
+    swap(officer_list[i], officer_list[j])
+
+chosen = 0xFFFF
+for i in 0..2:
+    chosen = officer_list[i]
+    if chosen != 0xFFFF:
+        break
+
+if chosen == 0xFFFF:
+    return
+
+roll = 0x08071500(100)
+if roll <= 0x3B:
+    severity = 1
+elif roll <= 0x5E:
+    severity = 2
+elif roll <= 0x62:
+    severity = 3
+else:
+    severity = 4
+
+0x0805B298(chosen, severity * 7)
+0x08007D8C(chosen, (severity << 1) - 1)
+
+msg = 0x081E4950[0 if severity <= 2 else 1]
+0x0807F5B0(msg, 0x08008034(chosen), 0x081E1B04)
+0x080B1590()
+```
+- `0x0804DEC8(x, y, out_dir_buf)`：
+  - exact 到：
+    - **top-level `落石` downhill continuation-dir builder**
+  - exact flow：
+
+```text
+current_hi = 0x0803EDA0(x, y)
+dir_list   = 0x0802E0D4(...)
+write_ptr  = out_dir_buf
+
+for dir in dir_list:
+    (nx, ny) = (x, y)
+    terrain_lo = 0x0803F7B8(&nx, &ny, dir)
+    next_hi    = 0x0803EDA0(nx, ny)
+
+    if (
+        1 <= terrain_lo <= 7
+        and current_hi > next_hi
+        and 0x0802C9E0(current_hi, next_hi) <= 3
+    ):
+        if out_dir_buf != NULL:
+            *write_ptr = dir
+        write_ptr += 1
+
+if out_dir_buf != NULL:
+    *write_ptr = 0xFF
+return write_ptr - out_dir_buf
+```
+
+- `0x080546C0(actor, dir_code)`：
+  - 现在已能 exact 到 damage/writeback 级：
+    - **top-level `落石` branch-value-2 continuation-dir apply family**
+  - exact flow：
+
+```text
+0x0803D03C(actor, 1)
+
+(first_x, first_y) = get_unit_xy(actor)
+step((first_x, first_y), dir_code)
+0x080358D4(first_x, first_y, 0, 0, 0)
+0x08036544(8)
+
+target = 0xFFFF
+while True:
+    dir_count = 0x0804DEC8(first_x, first_y, out_dir_buf)
+    if dir_count == 0:
+        break
+
+    0x080B60D0(0x02013400, 0x18)
+    0x08035E50(first_x, first_y)
+
+    prev_x = first_x
+    prev_y = first_y
+    step((first_x, first_y), out_dir_buf[0])
+    0x080358D4(first_x, first_y, prev_x, prev_y, 1)
+
+    target = occupant(first_x, first_y)
+    if target != 0xFFFF:
+        break
+
+0x080358D4(first_x, first_y, 0, 0, 3)
+0x08036544(0x18)
+0x080358D4(first_x, first_y, 0xFF, 0, 0)
+
+0x0805B88C(actor, 1)
+if target == 0xFFFF:
+    return
+
+0x080B60D0(0x02013400, 0x19)
+0x0805B88C(actor, 4)
+
+relation = 0x0802CB60(actor, target)
+damage = floor(get_runtimeB_12(target) * (12 * relation) / 100) + 100
+
+0x080378D4(target, damage, 0)
+0x0805AD9C(target, damage)
+0x0805AFA8(target, 0x0A)
+0x08037880(target)
+
+if battle_side(actor) != battle_side(target):
+    0x0805AFEC(actor, 5)
+    if get_runtimeB_12(target) == 0:
+        0x0805E788(target, 0x0805BC24(actor), 1, 0)
+```
+- `0x08054530(actor, dir_code)`：
+  - exact 到：
+    - **top-level `落石` non-naval auto-pick accept gate**
+  - exact flow：
+
+```text
+(fall_x, fall_y) = get_unit_xy(actor)
+step((fall_x, fall_y), dir_code)
+
+while True:
+    terrain_lo = step((fall_x, fall_y), 4)
+    occupant = get_unit_at(fall_x, fall_y)
+
+    if terrain_lo in {0x0C, 0x0D, 0x0F} and occupant == 0xFFFF:
+        continue
+    break
+
+if occupant == 0xFFFF:
+    return 0
+
+return 1 if battle_side(actor) != battle_side(occupant) else 0
+```
+- `0x08054614(actor, dir_code)`：
+  - exact 到：
+    - **top-level `落石` naval auto-pick accept gate**
+  - exact flow：
+
+```text
+(target_x, target_y) = get_unit_xy(actor)
+step((target_x, target_y), dir_code)
+
+dir_count = 0x0804DEC8(target_x, target_y, out_dir_buf)
+if dir_count == 0:
+    return 0
+
+step((target_x, target_y), out_dir_buf[0])
+occupant = get_unit_at(target_x, target_y)
+if occupant == 0xFFFF:
+    return 0
+
+return 1 if battle_side(actor) != battle_side(occupant) else 0
+```
+- `0x08055084`：
+  - caller-side prompt：
+    - `0x081E4968 = どこに火を掛けますか？`
+  - 可直接视为 **火計** 的 top-level / map-target family
+- `0x08054B10`：
+    - **top-level `火計` map-target availability / direction-cache helper**
+  - exact flow：
+
+```text
+if current_weather in {3, 4}:
+    return 0
+
+if 0x0804DE18(officer, 0) == 0:
+    return 0
+
+(ox, oy) = get_unit_xy(officer)
+available = 0
+
+for dir in 1..6:
+    0x0200FD88[dir - 1] = 0
+
+    (tx, ty) = (ox, oy)
+    terrain_lo = 0x0803F7B8(&tx, &ty, dir)
+    occupant = 0x0803DF98(tx, ty)
+
+    if (
+        terrain_lo == 0x09
+        and 0x0803EF78() != 0
+        and occupant != 0xFFFF
+        and 0x0805C68C(officer, occupant) != 0
+    ):
+        0x0200FD88[dir - 1] = 1
+        available = 1
+
+    if (
+        1 <= terrain_lo <= 6
+        and (
+            occupant == 0xFFFF
+            or 0x0805C68C(officer, occupant) != 0
+        )
+    ):
+        0x0200FD88[dir - 1] = 1
+        available = 1
+
+return available
+```
+
+  - 其中：
+    - `0x0200FD88[6]` = top-level `火計` direction-accept scratch over actor-adjacent `dir = 1..6`
+    - `0x0804DE18` 在这里不是 generic helper，而是 `idx10 = bit16` capability collector；actor 至少要有 1 个命中成员
+- `0x08054CFC(actor, target_x, target_y)`：
+  - exact 到：
+    - **top-level `火計` clicked-cell direction predicate over `0x0200FD88`**
+  - exact flow：
+
+```text
+dir = relation_direction_code(
+    get_unit_xy(actor),
+    (target_x, target_y),
+)
+
+if dir == 0xFF or dir == 0:
+    return 0
+
+return 1 iff 0x0200FD88[dir - 1] == 1
+```
+
+  - 其中 `relation_direction_code = 0x0803F828(...)`
+      - **terrain-gated ordinary projected relation code**
+    - 它会顺扫 `dir_code = 0..6`，每次先复制 actor 坐标，再调用 `0x0803F7B8(&x, &y, dir_code)`
+    - 只有 ordinary move projection 能落到 target 时才返回该 `dir_code`；否则 `0xFF`
+- `0x08054D7C(target_x, target_y, actor, target_unit)`：
+  - exact 到：
+    - **top-level `火計` success-chance core**
+  - exact flow：
+
+```text
+if 0x0803EF78() != 0:
+    terrain_base = 9
+else:
+    terrain_base = fire_base_table_0x081E3AE2[terrain_lo(target_x, target_y)]
+    if terrain_base == 0:
+        return 0
+
+if target_unit == 0xFFFF:
+    actor_bonus = max(
+        effective_int(member)
+        for member in 0x0804DE18(actor, member_list)
+    )
+    penalty = 100
+else:
+    actor_bonus = 0
+    penalty = (
+        max_effective_int_on_unit(target_unit)
+        + runtimeB_14(target_unit)
+        + runtimeB_15(target_unit)
+    ) // 3
+
+chance = terrain_base * 10 + actor_bonus
+chance = max(0, chance - penalty)
+return chance
+```
+
+  - `fire_base_table_0x081E3AE2[terrain_lo]` 当前已 exact 到前 16 项：
+    - `[0, 8, 10, 6, 5, 3, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0]`
+- `0x08054F10(actor, target_x, target_y)`：
+  - exact 到：
+    - **top-level `火計` map-target apply family**
+  - exact flow：
+
+```text
+0x0805C194(actor, get_runtimeB_16(actor))
+0x0803D03C(actor, 0)
+
+target_unit = 0x0803DF98(target_x, target_y)
+chance = 0x08054D7C(target_x, target_y, actor, target_unit)
+
+0x0805B88C(actor, 1)
+
+success = 0
+if 0x0803E518(target_x, target_y) != 0:
+    0x0803D2A4()
+    0x0802A6D0()
+    success = 1
+elif rand100() < chance:
+    0x0803D2A4()
+    0x0802A674(target_x, target_y)
+    success = 1
+
+if success:
+    show_round_message(0x1F4A, actor)
+
+    if target_unit != 0xFFFF and 0x0805C68C(actor, target_unit) != 0:
+        0x0805AFEC(actor, 3)
+
+    0x0805B88C(actor, 1)
+    0x0803369C(target_x, target_y, 1)
+else:
+    show_round_message(0x1F4B, actor)
+```
+
+  - 其中：
+    - `0x0803E518(target_x, target_y)` = naval-only adjacent-fire / existing-burn predicate；命中时会直接走 `0x0802A6D0`，不再过 RNG
+    - `0x0802A674(target_x, target_y)` = same fire-bit family 的 ordinary set / spread tail
+    - `0x0805AFEC(actor, 3)` = capped add `3` to `runtime-B +0x15`
+- `0x08056368`：
+  - caller-side 文案：
+    - `0x080E1944 = 落雷を起こします`
+  - 属于 **落雷** family
+- `0x08056340`：
+  - 是 `落雷` 的 top-level handler family
+- `0x081E4980..0x081E4994`：
+  - `晴 / 曇 / 雨雲 / 雨 / 豪雨`
+  - `0x081E4994 = どの天候に%s`
+- `0x081E4998..0x081E49B4`：
+  - `上 / 右上 / 右下 / 下 / 左下 / 左上 / 無風`
+  - `0x081E49B4 = どの風向きに%s`
+- `0x080551F0(kind)`：
+  - 现在可直接写成：
+    - **shared weather/wind selector chooser runner**
+  - `kind == 0`：
+    - item_count = `5`
+    - text table = `0x081E4980`
+    - prompt = `0x081E4994`
+  - `kind != 0`：
+    - item_count = `7`
+    - text table = `0x081E4998`
+    - prompt = `0x081E49B4`
+  - chooser return `0xFFFF` 表示 cancel
+- `0x08055348()`：
+  - `0x080551F0(0)`；即 **天候変化 selector wrapper**
+- `0x08055568()`：
+  - `0x080551F0(1)`；即 **風向き変化 selector wrapper**
+- `0x080550F4(officer, kind)`：
+  - 现在已能 exact 到：
+    - **shared weather/wind success RNG gate over capable-member max effective-int**
+  - `kind == 0` 时用 `0x0804DD10(officer, out_list)`
+  - `kind != 0` 时用 `0x0804DD3C(officer, out_list)`
+  - chance = `max(0, max_effective_int(member_list) - 10)`
+  - best member 还会被 `0x0805B200(best, 0x32)`，并写入 `0x0200FDC4`
+  - 若 `*(u16*)0x0200FD60 != 0`，chance 被强制成 `100`
+- `0x08055394(officer)`：
+  - `0x080550F4(officer, 0)`；即 **weather-change success gate wrapper**
+- `0x08055580(officer)`：
+  - `0x080550F4(officer, 1)`；即 **wind-change success gate wrapper**
+- `0x08055464(officer, weather_idx)`：
+  - **top-level 天候変化 apply family**
+  - success：
+    - `0x080553BC(officer, weather_idx)`
+  - fail：
+    - `0x0805B88C(officer, 1)`
+    - msg id = `0x1F6B`
+- `0x080553BC(officer, weather_idx)`：
+  - **weather-change success apply tail**
+  - `0x0200F3EC[0x0D] = weather_idx`
+  - `0x08047268()` + `0x0803D228()` + `0x080338FC()`
+  - success msg id = `0x1F6A`
+  - `0x0803FDCC(1)` -> set `0x0200F3EC[0x12]` bit `0x0040`
+  - `0x0200F3EC[0x0E] = 0`
+- `0x080554F8(officer)`：
+  - `choice = 0x08055348()`
+  - `choice != 0xFFFF` 时转 `0x08055464(officer, choice)`
+- `0x08055798(officer, dir_idx)`：
+  - **top-level 風向き変化 apply family**
+  - success：
+    - `0x08055698(officer, dir_idx)`
+  - fail：
+    - `0x0805B88C(officer, 1)`
+    - msg id = `0x1F6E`
+- `0x08055698(officer, dir_idx)`：
+  - **wind-change success apply tail**
+  - `dir_idx != 6` 时：
+    - `0x0200F450[3] = dir_idx`
+    - `0x0200F450[4] = 1`
+  - `dir_idx == 6`（`無風`）时：
+    - `0x0200F450[4] = 2`
+  - `0x08047200()` + `0x0803D2E8()` + `0x080338FC()`
+  - success msg id = `0x1F6D`
+  - `0x0803FE0C(1)` -> set `0x0200F3EC[0x12]` bit `0x0080`
+  - `0x0200F3EC[0x0F] = 0`
+- `0x0805582C(officer)`：
+  - `choice = 0x08055568()`
+  - `choice != 0xFFFF` 时转 `0x08055798(officer, choice)`
+  - `0x0200F450[4] == 2` 不是 strong wind
+  - 而是 **`無風 / calm`**
+  - 因而 section 21 那条 randomized `row0` 现在应改读成：
+    - **calm/no-wind randomized row**
+
+- 9-slot stratagem availability table
+- 9-entry handler dispatch table
+- outside-menu engineering / repair families
+- unit-target stratagems
+- map-target stratagems
+- weather selector
+- wind-direction selector
+
+##### 退却
+
+- `0x081E47E0`：
+  - top prompt：
+    - `0x080DF5E4 = %s様、\nどうなさいますか？`
+  - 两项选择：
+    - `0x080DF600 = 抗戦`
+    - `0x080DF608 = 退却`
+- `0x0804CFF8`：
+  - return `1` iff selected index = `0`，也就是 `抗戦`
+  - return `0` 则落到 `退却` / result-transition tail
+- `0x081E4A60`：
+  - retreat-submenu string family
+  - 当前已对上的关键文本有：
+    - `%sの部隊は追撃を受け\n%d人の兵士を失いました`
+    - `%sの部隊を追撃し\n%d人の被害を与えました`
+    - `%sの部隊を\nどこへ退却%s`
+    - `退却できる都市が%s`
+    - `どの退却を%sか？`
+    - `城内 / 隣接都市 / 全軍退却 / 待機武将`
+- `0x08057928`：
+  - retreat target / retreat-city selector family
+- `0x08058BAC(officer)`：
+  - 是 shared retreat-result apply family
+  - 外部 caller 目前已锁到：
+    - `0x0804D28C` result-transition tail
+    - `0x080506E4` decisive pre-confirm reject path
+  - 它直接引用 `0x081E4A60` 那整张 retreat string table
+  - 现在已可直接按 exact flow 建模：
+
+```text
+selected_city = 0xFF
+
+wait_count = 0x0800A9E4(0x10, current_battle_city, 0x020106A8)
+if wait_count != 0:
+    0x08056FC0(local_city_list, 7)
+    0x080AC36C(5, current_battle_city, local_city_list)
+    selected_city = 0x080583D0(current_officer, city_list, 1)
+    if selected_city != 0xFF:
+        for i in range(wait_count):
+            0x080588EC(wait_list[i], selected_city)
+
+prisoner_count = 0x0800A9E4(0x80, current_battle_city, 0x020106A8)
+if prisoner_count != 0 and 0x080A830C(current_battle_city) != 0xFFFF:
+    0x08056FC0(local_city_list, 7)
+    0x080AC36C(5, current_battle_city, local_city_list)
+    0x08058B30(current_officer, city_list)
+
+if current_officer == 0xFFFF:
+    if selected_city == 0xFF:
+        selected_city = current_battle_city
+
+    gold = 0x080A8564(current_battle_city)
+    0x080A8608(current_battle_city, gold)
+    food = 0x080A8644(current_battle_city)
+    0x080A86E8(current_battle_city, food)
+
+    0x080A85C4(selected_city, gold)
+    0x080A86A4(selected_city, food)
+else:
+    0x08056FC0(local_city_list, 7)
+    0x080AC36C(5, current_battle_city, local_city_list)
+    0x08058064(current_officer, city_list, 0)
+```
+
+  - 其中：
+    - `0x080583D0(officer, city_list, mode)` = waiting-officer retreat target selector family
+      - `mode == 0/1` 分别挂 `0x081E4A7C[0/1]`
+      - 也就是：
+        - `待機武将をどの都市に退却%s`
+        - `捕虜武将をどの都市に移動%s`
+      - 不走 interactive picker 时，最终会落到 `0x08057944`
+    - `0x08058B30(officer, city_list)` = prisoner-transfer target apply family
+      - `target = 0x08058760(officer, city_list)`
+      - `target == 0xFF` 时直接返回
+      - 否则在 `0x080ABC04(current_battle_city) != 0` 时先显示：
+        - `0x081E4A88[0] = 捕虜武将を%sへ移動させます`
+      - 然后统一走 `0x080411FC(current_battle_city, target)`
+    - `0x08058D70(officer)` = `全軍退却 / 待機武将` follow-up runner
+      - 若 `!0x080AC458(5, current_battle_city)`，只显示 `0x081E4A6C`
+      - 否则先经 `0x08058294(0x081E4A8C)` 跑二选一：
+        - `全軍退却`
+        - `待機武将`
+      - 选 `全軍退却` 时：
+        - 先经 `0x080585C0(officer, city_list)` 选目标城市
+        - 成功后再落到 `0x08058BAC(officer)`
+      - 选 `待機武将` 时：
+        - 改走 `0x0805899C(officer)`
+    - `0x0805899C(officer)` = waiting-officer subset retreat family
+      - `wait_count = build_list(type=0x10, current_battle_city, 0x020106A8)`
+      - `wait_count == 0` 时只显示 `0x080E2110 = 待機武将は%s`
+      - 否则先经 `0x080583D0(officer, city_list, 0)` 选目标城市
+      - 然后清空 `0x02010A10` marker table
+      - 再经 `0x080AF9BC(..., 0x081E4A84, ..., 0x020106A8, 0x02010A10, 0x0201059C)` 让玩家在：
+        - `どの武将を退却%s`
+      - 对每个 `0x02010A10[i] != 0` 的条目，执行 `0x080588EC(wait_list[i], target_city)`
+    - `0x080588EC(officer, city)` = concrete-officer retreat/move apply
+      - 先跑 `0x080097AC` / `0x0805CD38` / `0x0805BC70(officer, 0)` / `0x0805A924`
+      - 最终统一经 `0x0805746C(officer, city, 1)` 落地
+    - `0x0805746C(officer, city, flag)` = retreat-city writeback + pursuit tail
+      - 沿 `0x0805AB40` linked-next chain 扫描退却相关 officer
+      - linked-root head 会先取 `0x0804D658(0x0805A6B8(officer))` 周围敌军数；若为 0，再取 `0x0802CED4/0x0802CB60` 最近敌军距离
+      - `flag == 1` 时追击率：`min(100, max(0, floor((0x08006AF4 + 0x08006BAC) * 3 / 2) - 120))`
+      - `flag == 0 && linked-root head` 时追击率：`min(100, max(0, floor((max(武力,知力)*4 + min(武力,知力)) / 2) - pressure))`
+      - `0x08071468(chance)` 命中后设置追击标志，并在尾部执行 `0x08057130` 与 `0x080571C8`
+      - `0x08057130` 在 `0x0805C0DC && 0x0803F000 && 0x0805BEA8` 成立时，把 `0x0803DA04(0x0805BD18(officer))` 的 side-local food 转入退却城市，并清 `0x0805C08C(officer, 0)`
+      - `0x080571C8` 损失率：`loss_percent = 100 - min(100, max(0, u8(0x0805AF48 + 0x0805AEE8 + 50) - (pressure >> 1)))`；损失兵力为 `floor(0x0805ACF8(officer) * loss_percent / 100)`，再经 `0x0805AD1C` 写回
+      - 损失非 0 时按 `0x0805C5DC(officer)` 选择 `0x081E4A60[0/1]`：被追击损失 / 追击造成伤害
+    - `0x08057F54(side)` = same-side non-primary ring retreat follow-up runner
+      - 会先经 `0x080AC36C(0x80, current_battle_city, local+8)` 建 `city_list`
+      - 然后扫描 `idx = 0..5`
+      - 只处理同时满足：
+        - `0x0803FF80(idx) == side`
+        - `idx != 0`
+        - `idx != 3`
+      - 对每个命中的 mode：
+
+```text
+officer = 0x0803FE9C(idx)
+while officer != 0xFFFF:
+    next_officer = 0x0805A890(officer)
+    if 0x0805BD98(officer) != 0:
+        show 0x081E4A68 first prompt family
+        0x08057AA8(officer, city_list, 0x0201059C, 1)
+    officer = next_officer
+```
+
+        - **result-side same-side support/sub-ring retreat-city runner**
+      - caller 不消费它的返回值；工程上应按 side-scoped apply helper 实现，而不是 side-return helper
+    - `0x08058064(officer, city_list, flag)` = concrete-unit retreat loop / result-state writer
+      - 它会先取：
+        - `mode = 0x0805BD18(officer)`
+        - `battle_class = 0x0805BC24(officer)`
+      - 然后循环：
+
+```text
+while True:
+    leader = 0x0803FE9C(battle_class)
+    if leader == 0xFFFF:
+        0x08057F54(mode)
+        0x0200F450[5] = 0 if mode == 1 else 1
+        0x0200F450[6] = 2
+        return
+
+    show 0x081E4A68:
+      - %sの部隊をどこへ退却%s
+      - 退却できる都市が%s
+      - どの退却を%sか？
+      - 城内 / 隣接都市
+
+    if 0x08057AA8(leader, city_list, 0x0201059C, 1 if flag == 0 else 0) == 0:
+        return
+    flag = 0
+```
+
+    - `0x08058E88(mode)` 则是这组 tail 的 outer dispatcher：
+      - `mode == 3` 时，取 `0x0803FE9C(3)` 后直接走 `0x08058064(officer, city_list, 0)`
+      - 其余 mode 时，取 `0x0803FE9C(mode)` 后走 `0x08058BAC(officer)`
+    - `0x08057944(count, city_ids, tag_bytes)` = non-interactive city auto-picker
+      - `count == 1` 时直接返回唯一城市
+      - 否则若存在 `tag == 0x0A` 的条目，直接返回该城市
+      - 否则返回 `0x080A8724(city)` 最大的一项
+      - 也就是：**自动优先“tag 0x0A 候选”；否则选 city metric 最大的候选**
+
+工程上已经可以把 `退却` 单独建模成：
+
+- `抗戦 / 退却` top split
+- retreat-city / retreat-mode selector
+- shared retreat-result apply tail `0x08058BAC`（待機武将、捕虜移動、金糧搬運、mode 0/1/2 current-officer 退却）
+- `0x0805746C -> 0x08057130/0x080571C8 -> 0x081E4A60` pursuer / casualty post-message family
+
+##### 決戦
+
+- `0x0804AE20`：
+  - 负责建立 `0x0200F450[5] / [6]` 这两颗 battle-state bytes
+  - exact flow：
+
+```text
+if 0x0804ADB4(1):
+    [5] = 0
+    [6] = 0
+elif 0x0804ADB4(0):
+    [5] = 1
+    [6] = 0
+elif [5] != 0xFF:
+    keep current state
+elif !0x0804ADD8(1):
+    [5] = 0
+    [6] = 1
+elif !0x0804ADD8(0):
+    [5] = 1
+    [6] = 1
+elif 0x0803F000() && 0x0803EEA8() == 0:
+    [5] = 1
+    [6] = 4
+else:
+    fail
+```
+
+- 其中：
+  - `0x0804ADB4(side)` = thin wrapper over `0x0803EE64(side)`
+    - exact flow：
+
+```text
+return 0x0803EE64(side)
+```
+
+  - `0x0803EE64(side)` = side-local ruler-defeat bit predicate
+    - exact flow：
+
+```text
+mask = (side != 0) ? 2 : 1
+return 0x0200F450[8] & mask
+```
+
+  - `0x0804ADD8(side)` = side-local annihilation / empty-ring predicate
+    - exact flow：
+
+```text
+mode = (side != 0) ? 3 : 0
+return 0x08040834(mode, 0, 0) != 0
+```
+
+  - `0x0803F000()` = `0x0200F3EC[0x10] == 0`
+      - `!0x0803F000()` = 海戦-mode
+      - `0x0803F000() != 0` = 非海戦 battle-mode
+  - `0x0803EEA8()` = raw gate_state getter
+    - exact flow：
+
+```text
+return 0x0200F3EC[0x11]
+```
+
+  - `0x0803EEC4(value)` = raw set `0x0200F3EC[0x11]`
+  - `0x0803EEF8(delta)` = capped subtract on `0x0200F3EC[0x11]`
+    - 入口实际经 `0x0200F3FD` 这颗 byte-pointer alias
+    - helper `0x08071238(ptr, delta)` 的 exact 行为是 `*ptr = max(0, *ptr - delta)`
+  - `0x0803EF30(delta)` = capped add on `0x0200F3EC[0x11]`
+    - cap = `0x081E3938[current_battle_city]`
+    - helper `0x080711D4(ptr, delta, cap)` 的 exact 行为是 `*ptr = min(cap, *ptr + delta)`
+  - `0x0803EFBC()` = `!0x0803F000() && 0x16 <= current_city_work[0x0C] <= 0x1C`
+    - 也就是海戦 且命中一段 special gate-map-class range 的 predicate
+  - `0x0807104C(a, b, c)` = `c == 0 ? 0xFFFF : floor(a * b / c)`
+  - `0x08071500(n)` = `n == 0 ? 0 : (0x08071498() % n)`
+  - `0x080CBB6C(a, b)` = signed quotient helper（当前 battle callers 全是正数输入时，可直接按 `floor(a / b)` 理解）
+  - `0x080CBFB0(a, b)` = unsigned floor quotient
+  - `0x080CC028(a, b)` = unsigned remainder
+  - `0x0200F450[6] == 4` = **決戦 state selector**
+- `0x080506E4`：
+  - 只在 `[6] == 4` 时走 decisive-battle path
+  - exact flow 现在是：
+
+```text
+if [6] != 4:
+    return
+
+if 0x080AC458(5, current_battle_city) != 0:
+    if 0x080506B4() == 0:
+        0x08058BAC(0x0803FE9C(0))
+        return
+
+[6] = 0xFF
+[5] = 0xFF
+0x080015B0(0x24, 1)
+0x080015B0(0x25, 1)
+0x080504BC()
+```
+
+  - 也就是说，`[6] == 4` 只是进入 decisive family 的 selector
+  - 真正落到 confirm wrapper 前，还会经过一层 `0x080506B4` 的 pre-confirm resolve
+- `0x080506B4`：
+  - 是 decisive pre-confirm resolve wrapper
+  - 若 `0x080401F5(0) != 0`，走 `0x08050514`
+  - 否则走 `0x080505D0`
+- `0x08050514`：
+  - 是 player-facing gate-break response menu
+  - 挂着：
+    - `0x080E0300 = %s様、門を破られました\nどうなさいますか？`
+    - option table `0x081E48E0 = 決戦 / 退却 / 撃退 / 金と兵糧`
+  - 内部还会把 `0x0200F450[6] = 5`
+    - menu result `== 0` 时返回 `1`
+    - menu result `!= 0` 时返回 `0`
+- `0x080505D0`：
+  - 是 AI-side resolver for the same `決戦 / 退却 / 撃退 / 金と兵糧` menu family
+  - 现在已可直接按 exact flow 建模：
+
+```text
+ratio = 0x08071278(0x0802DFD4(0, 0), 0x0802DFD4(3, 0))
+if ratio > 0x46:
+    return 1
+
+pick = 0x08040AC0(0, 1)
+shortlist = 0x020106A8
+0x0800BE30(shortlist, 1, 0)
+
+if pick > 4 and 0x08006AF4(shortlist[4]) > 0x59:
+    return 1
+if 2 < pick <= 4 and 0x08006AF4(shortlist[2]) > 0x5E:
+    return 1
+
+chance = 100
+chance = max(0, chance - 0x08006BAC(0x08040110(0)))
+chance >>= 2
+return 0x08071468(chance)
+```
+
+  - 也就是说，这里不是在测 `0x020106A8 +4/+8` 的 raw field，而是在测 sorted shortlist 第 `2 / 4` 名 officer 的 `effective martial`
+    - 它就是 `0x0803FE9C(0)` 起步、沿 `0x0805AB40` 扫描的 collector count
+    - `include_non_heads = 1` 时不会再过 `0x0805BD98(current)` head-bit 过滤
+- `0x080504BC`：
+  - 是 decisive-battle confirm wrapper
+  - 它直接挂着：
+    - `0x081E48C8 = この地での決戦を%s`
+    - `0x081E4891 = 決戦に臨みますか？`
+  - 在这句确认之后，还会再分出两条 decisive-setup subfamily：
+    - 若 `0x080401F5(3) != 0`，走 `0x0804EA70`
+    - 否则走 `0x0804EAB8`
+  - 两条返回 `1` 时进入 `0x08050425`
+  - 返回非 `1` 时进入 `0x0804FBF5`
+- `0x0804EA70`：
+  - 是 player-facing decisive setup menu
+  - 直接挂着：
+    - `0x081E4868 = %s様、\n何番勝負を%sか？`
+    - option table `0x081E4848 = １番勝負 / ３番勝負 / ５番勝負 / 先鋒 / 次鋒 / 中堅 / 副将 / 大将`
+- `0x0804E4F5(seed)`：
+  - 是 player-facing `seed -> setup_code` normalizer
+  - exact 规则现已可直接实现：
+
+```text
+prompt("%s様、何番勝負を%sか？")
+visible_count = (seed >> 1) + 1
+menu_idx = menu(first visible_count entries of 0x081E4848)
+return (menu_idx << 1) + 1
+```
+
+  - 也就是说：
+    - `seed = 3` 时只给 `１番 / ３番`
+    - `seed = 5` 时给 `１番 / ３番 / ５番`
+- `0x0804EAB8`：
+  - 是 AI-side decisive setup predicate
+  - 现在已可直接按 exact flow 建模：
+
+```text
+ratio = 0x08071278(0x0802DFD4(3, 1), 0x0802DFD4(0, 1))
+
+if ratio > 0x3B and 0x08071468(0x5A) != 0 and 0x0802DFD4(3, 1) > 1:
+    return 1
+if ratio > 0x27 and 0x08071468(0x55) != 0:
+    return 1
+return 0
+```
+- `0x0804E9FD(seed)`：
+  - 是 AI-side `seed -> setup_code` normalizer
+  - exact flow 现在是：
+
+```text
+load/sort side-3 candidate list into 0x020106A8
+load/sort current_battle_city candidate list into 0x020106A8
+
+if seed == 3:
+    return 0x0804E598(lhs_candidates, rhs_candidates)
+return 0x0804E774(lhs_candidates, rhs_candidates)
+```
+
+  - 其中 `0x0804E598` 与 `0x0804E774` 都会先把候选 officer ids 过一遍 `0x08006AF4`
+  - `0x0804E568(a, b)` 的 exact 条件也已经拿到：
+
+```text
+return a >= (b + 5)
+```
+
+```text
+*ptr -= min(*ptr, value)
+```
+
+  - `0x0804E598(lhs, rhs)` 的 exact 规则现已可写成：
+
+```text
+lhs3 = [0x08006AF4(lhs[i]) for i in 0..2]
+rhs3 = [0x08006AF4(rhs[i]) for i in 0..2]
+
+if lhs3[0] >= rhs3[0] + 5:
+    return 1
+if lhs3[1] >= rhs3[1] + 5:
+    return 3
+if lhs3[2] >= rhs3[2] + 5 and lhs3[0] >= rhs3[1] + 5:
+    return 3
+
+rhs_adv = sum(rhs3)
+rhs_adv -= min(rhs_adv, sum(lhs3))
+chance = 100
+chance -= min(chance, rhs_adv)
+return 3 if 0x08071468(chance) != 0 else 1
+```
+
+  - `0x0804E774(lhs, rhs)` 的 exact 规则现已可写成：
+
+```text
+lhs5 = [0x08006AF4(lhs[i]) for i in 0..4]
+rhs5 = [0x08006AF4(rhs[i]) for i in 0..4]
+
+if lhs5[0] >= rhs5[0] + 5:
+    return 1
+if lhs5[1] >= rhs5[1] + 5:
+    return 3
+if lhs5[2] >= rhs5[2] + 5:
+    if lhs5[0] >= rhs5[1] + 5:
+        return 3
+    return 5
+
+rhs_adv = sum(rhs5)
+rhs_adv -= min(rhs_adv, sum(lhs5))
+
+if rhs_adv <= 0x18:
+    chance = 100 - rhs_adv
+    if 0x08071468(chance) != 0:
+        return 5
+    if 0x08071468(chance) != 0:
+        return 3
+    return 1
+
+if rhs_adv <= 0x31:
+    chance = 100 - rhs_adv
+    if 0x08071468(chance) != 0:
+        return 3
+    if 0x08071468(chance) != 0:
+        return 5
+    return 1
+
+if 0x08071468(rhs_adv) != 0:
+    return 1
+if 0x08071468(rhs_adv) != 0:
+    return 3
+return 5
+```
+- `0x08050425`：
+  - 是 decisive confirm 之后的 accepted branch
+  - 当前已能 exact 到：
+
+```text
+open 0x020223D8 presenter
+show current_battle_city side
+0x0804FD81()
+0x0805040D()
+current = 0x08040111(1)
+message(current, 0x080E02D4 = "城内に突入するぞ！")
+0x0200F450[6] = 5
+refresh / rebuild battle scene
+```
+
+  - 其中前两步现在已经可以再展开成 exact 的 siege-prep family：
+    - `0x0804FD80()`：
+      - 从 `0x0803FE9C(3)` 开始沿 `0x0805A890 = runtime-B +0x0C next` 扫整条 side-3 chain
+      - 对每个 `(runtime-B +0x1A) & 0x0007` 命中 `5 / 6` 的单位：
+        - `0x0805BBAC(officer, 0)` 会沿 `runtime-B +0x10` 指向的 linked-root chain，把 low-3-bit `unit_type` 清成 `0`
+        - 然后分别执行：
+          - `0x0804001C(1)` -> `0x0200F3EC[0x14] += 1`
+          - `0x080400D4(1)` -> `0x0200F3EC[0x15] += 1`
+      - 结合 GBA 兵科顺序 `歩兵 / 騎兵 / 弩兵 / 強弩 / 連弩 / 衝車 / 発石車`，这两颗 byte 现在可以保守落成：
+        - `0x0200F3EC[0x14] = 衝車 carryover count into siege-inside phase`
+        - `0x0200F3EC[0x15] = 発石車 carryover count into siege-inside phase`
+    - `0x0805040C()`：
+      - 只是顺序调用 `0x0804FE00(1)` 和 `0x0804FE00(2)`
+        - **pre-siege per-mode quote runner over battle mode `1 / 2`**
+- `0x0804FE00(mode)`：
+  - `current = 0x0803FE9C(mode)`；`current == 0xFFFF` 直接返回
+  - 先过 `0x0805BD98(current)`；它直接测试 **linked-root head** `runtime-B +0x1A bit 0x08`
+  - 若 `0x0805CAA8(current) != 0`：
+        - 会沿 `0x0805A890(current)` 链寻找第一个满足 `0x0805C5DC(officer) != 0 && 0x0805BE20(officer) == 0` 的单位
+        - 再从 `0x08040834(mode, 0, ...)` 生成的同 mode ring 里随机取一员
+        - 最终显示 `0x081E48C0 = 勝ち目がないようなので\n退却します`
+      - 否则：
+        - 若 `0x0805C5DC(current) != 0`，同样从 `0x08040834(mode, 0, ...)` 随机取一员
+        - 显示 `0x081E48C4 = 逃げ場がなくては\n仕方あるまい、\n助勢いたすぞ`
+        - **storm-inside prelude dialogue family over mode `1 / 2`**
+  - 若 `0x0200F450[5] == 0`，tail 还会额外走：
+    - `0x08058E88(3)`
+    - **decisive accepted `storm inside` branch**
+- `0x0804FBF5`：
+  - 是 decisive setup 的 alternative branch，不是普通 reject
+  - exact flow：
+
+```text
+arr_a[6] = [0xFFFF] * 6
+arr_b[6] = [0xFFFF] * 6
+
+0x080BDC34(0x020223D8)
+0x0806E1C0()
+0x080701B0(0x0200F450[7], 1)
+0x0806CC1C()
+
+0x0804EB38()    # shared pre-bracket normalize runner; return is ignored
+menu_pick = 0x08040AC0(3, 0, 0)
+count_10 = 0x080D058C(0x10, current_battle_city)
+setup_code = 0x0804EC48(menu_pick, count_10)
+
+prompt("%sを%s", 0x081E4848[setup_code >> 1], "行います")
+
+0x0804F52D(3, setup_code, arr_a)
+0x0804F52D(0, setup_code, arr_b)
+0x0804F959(arr_a, arr_b, setup_code)
+
+0x0804754C()
+0x080BDB2C(0x020223D8)
+0x0802B8C4()
+if 0x0200F450[5] == 1:
+    0x080BB5A0(0x020221FC)
+else:
+    0x080BBD6C(0x020221FC)
+0x0803D228()
+0x0803D2E8()
+0x08052B7C()
+0x0802ECD4(1)
+
+0x0200F450[6] = 5
+if 0x0200F450[5] == 0:
+    0x08058E88(3)
+```
+
+```text
+entry = base + 0x10
+for idx in 0..21:
+    if 0x080BA410(entry) != 0:
+        0x080BA914(entry)
+    entry += 0x10
+```
+
+  - `0x0804F959` 还会直接挂标题：
+    - `0x080E0230 = 決勝戦`
+    - **decisive alternative setup / bracket branch**
+- `0x0804F52D(side, setup_code, out)`：
+  - 是 decisive bracket lineup builder wrapper
+  - 若 `0x080401F5(side) != 0`，走 player-facing `0x0804EED8`
+  - 否则走 AI-side `0x0804F450`
+- `0x0804F450(side, setup_code, out)`：
+  - 是 AI-side lineup auto-builder
+  - 若 `side == 3`，先经 `0x08040AC0(side, 0, 0x020106A8)` 挑当前侧候选，强度 gate 取 `0x0805BED8`
+  - 否则：
+    - `0x0800A9E4(0x10, current_battle_city, 0x020106A8)`
+    - `0x080ABD14(current_battle_city)`
+  - 两路都会把 shortlist 过 `0x0800BE30`
+  - exact apply 规则现已可写成：
+
+```text
+if setup_code == 1:
+    out[0] = shortlist[0]
+elif 0x08006BAC(strength_metric) > 0x46 or 0x080069D8(strength_metric) > 0x5A:
+    0x0804F184(setup_code, out)
+else:
+    0x0804F330(setup_code, out)
+```
+
+- `0x0804F184(setup_code, out)`：
+  - 是 biased bracket seeder
+  - exact 行为现已可写成：
+
+```text
+assert out[0:setup_code] are prefilled with 0xFFFF
+
+if setup_code == 3:
+    slot0 = rand(2)              # 0..1
+    out[slot0] = shortlist[0]
+
+    do:
+        slot1 = rand(3)          # 0..2
+    while slot1 == slot0
+    out[slot1] = shortlist[1]
+
+    for slot in 0..2:
+        if out[slot] == 0xFFFF:
+            out[slot] = shortlist[2]
+else:
+    slot0 = rand(3)              # 0..2
+    out[slot0] = shortlist[0]
+
+    do:
+        slot1 = rand(4)          # 0..3
+    while slot1 == slot0
+    out[slot1] = shortlist[1]
+
+    for src_idx in 2..4:
+        do:
+            slot = rand(5)       # 0..4
+        while out[slot] != 0xFFFF
+        out[slot] = shortlist[src_idx]
+```
+
+- `0x0804F330(setup_code, out)`：
+  - 是 unbiased shortlist shuffler
+  - exact 行为现已可写成：
+
+```text
+for _ in 0..99:
+    i = rand(setup_code)
+    j = rand(setup_code)
+    shortlist[i], shortlist[j] = shortlist[j], shortlist[i]
+
+for idx in 0..setup_code-1:
+    out[idx] = shortlist[idx]
+```
+
+- `0x0804F814(winner_officer, lhs_status_ptr, rhs_status_ptr, duel_winner)`：
+  - 是 `決勝戦` 的 single-pair result mapper
+  - exact 行为现已可写成：
+
+```text
+if duel_winner == 0xFFFF:
+    lhs = 3   # ▲
+    rhs = 3   # ▲
+elif duel_winner == winner_officer:
+    lhs = 1   # ○
+    rhs = 2   # ×
+else:
+    lhs = 2   # ×
+    rhs = 1   # ○
+```
+
+- `0x0804F878(status5)`：
+  - 是 `決勝戦` score tally helper
+  - exact 规则：
+
+```text
+score = 0
+for v in status5[0:5]:
+    if v == 1:
+        score += 2
+    elif v == 3:
+        score += 1
+return score
+```
+
+- `0x0804F8EC(lhs_status5, rhs_status5, setup_code)`：
+  - 是 decisive bracket early-stop gate
+  - exact 规则：
+
+```text
+return 1 if 0x0804F878(lhs_status5) > setup_code or 0x0804F878(rhs_status5) > setup_code else 0
+```
+
+- `0x0804F959(arr_a, arr_b, setup_code)`：
+  - 是 `決勝戦` presenter + bracket resolver
+  - exact 规则现已可写成：
+
+```text
+lhs_status5 = [0] * 5
+rhs_status5 = [0] * 5
+
+for i in range(setup_code):
+    duel_winner = 0x08046C5C(arr_a[i], arr_b[i], 0)
+    0x0804F814(arr_a[i], &lhs_status5[i], &rhs_status5[i], duel_winner)
+    if 0x0804F8EC(lhs_status5, rhs_status5, setup_code):
+        break
+
+render "決勝戦" board with:
+  - 0x081E4854 = 先鋒 / 次鋒 / 中堅 / 副将 / 大将
+  - 0x081E48B0 = ＶＳ
+  - 0x081E48B4 = ○ / × / ▲
+  - 0x080E0208 = %8s
+  - 0x080E020C = %s
+```
+- `0x0804EC48(a, b)`：
+  - 是 decisive setup code classifier
+  - 目前 exact 规则是：
+
+```text
+if a > 4 and b > 4:
+    seed = 5
+elif a > 2 and b > 2:
+    seed = 3
+else:
+    return 1
+
+if 0x080401F5(3) != 0:
+    return 0x0804E4F5(seed)
+return 0x0804E9FD(seed)
+```
+
+- 另外还有一条明确文案：
+  - `0x080DEB84 = %s軍は決戦の場を\n攻城戦へ持ち込みました`
+
+所以更稳的工程边界是：
+
+- `野戦`
+- `攻城戦`
+- `決戦`
+
+这三者在高层语义上应视为并列 battle family。
+
+- `0x08075AC0 / 0x08075D20` 确实会直接显示：
+  - `野戦`
+  - `攻城戦`
+  - `君主`
+  - `レベル`
+- 但它们属于 **START -> セーブ / ロード 的 slot metadata renderer family**，不是 battle pre-scene presenter
+- 也就是说，这里给出的直证是：
+  - save/load summary packet 明确持久化并公开展示 `野戦 / 攻城戦` 这组 battle family label
+
+而 `決戦` 则由独立的 state-selector + confirm wrapper 驱动。
+
+#### 徴兵
+
+- validator：`0x08098B84`
+- amount 输入单位：`何百人`
+  - 本月已做过
+  - 金不足
+  - 粮不足
+  - 兵超人口
+  - 人口太少
+
+`徴兵` amount input 的上限现在也已 exact：
+
+```text
+max_amount =
+    min(
+        isqrt(min(city_population_100(city), 30000)),
+        max(0, city_population_100(city) - city_soldiers(city)) // 2,
+        max(0, city_population_100(city) - 500),
+        city_gold(city) // 10,
+        city_food(city) // 10,
+    )
+```
+
+- `0x08070FB0` = `isqrt`
+- `0x08071590(a, b)` = `max(0, a - b)`
+- amount UI 返回 `0xFFFF` 视为取消
+
+`0x080942D4(city, actor, amount, max_amount)` 的 exact apply：
+
+```text
+city_people_loyalty =
+    (12 * amount) // (max_amount + 1)
+
+rand_byte20_seed = rand(10) + 6
+rand_byte1f_seed = rand(10) + 6
+
+new_byte20 =
+    weighted_avg(rand_byte20_seed, amount, old_byte20, old_soldiers)
+new_byte1f =
+    weighted_avg(rand_byte1f_seed, amount, old_byte1f, old_soldiers)
+
+gold_cost = amount * 10
+food_cost = amount * 10
+
+city_gold        -= gold_cost
+city_food        -= food_cost
+city_population  -= amount
+city_soldiers    += amount
+city_byte20       = new_byte20
+city_byte1f       = new_byte1f
+actor.flag_4000   = 1
+city.flag_0x0400  = 1
+```
+
+其中：
+
+- `weighted_avg(a, wa, b, wb) = 0 if wa == 0 and wb == 0 else (a*wa + b*wb) // (wa + wb)`
+- `city_people_loyalty` 写回 helper = `0x080A90B4`
+- `city_population` 的 subtract helper = `0x080A8528`
+- `city_soldiers` 的 add helper = `0x080A87C4`
+- 若 `0x080ABC34(city)` selected-special-force gate 为真，apply 结束时还会拼 `0x080F41BC` completion message
+
+#### 訓練
+
+- shared validator：`0x08098CD0`
+- 选月数执行
+- cost preview 已明确
+
+apply helper：`0x080947F4(city, officer_list, marker_list, months)`
+
+- 对 marker 非 0 的 officer：
+  - `0x0801C87C(officer, 4, months)`
+- 然后：
+  - `0x080AA638(city, 2)`
+
+月结算 helper：`0x0801C9F8(city, officer_list)`
+
+```text
+for each officer in officer_list:
+    remaining = dec_task_month(officer, 4)
+
+count         = len(officer_list)
+initial_month = get_task_initial_month(first_officer, 4)
+remaining     = remaining_of_last_processed_officer
+
+sum_attr0 = sum_attr(count, 0, officer_list)
+sum_attr1 = sum_attr(count, 1, officer_list)
+s_old     = get_city_soldiers(city)
+
+if s_old != 0:
+    gain =
+        1
+      + (
+            ((sum_attr0 + sum_attr1) // 10)
+          + count * (initial_month - remaining)
+        ) // isqrt(s_old)
+else:
+    gain = 0
+
+if 0x08070CE4() == 2 and 0x080ABC04(city) == 0:
+    gain *= 2
+
+if gain > 0x10:
+    gain = 0x0E + rand(5)
+
+if get_city_byte20(city) <= 0x63:
+    add_city_byte20(city, gain)
+    if gain != 0:
+        add_city_byte1F(city, (gain >> 1) + 1)
+
+if remaining == 0:
+    clear_city_flag(city, 2)
+    if viewer_active(city):
+        build_completion_message(...)
+```
+
+raw helper 映射：
+
+- `get_task_initial_month` = `0x0801C6F8(officer, 4)`
+- `get_city_soldiers` = `0x080A8724(city)`
+- `get_city_byte20` / `add_city_byte20` = `0x080A9218 / 0x080A9284`
+- `get_city_byte1F` / `add_city_byte1F` = `0x080A910C / 0x080A9170`
+- `clear_city_flag(city, 2)` = `0x080AA684(city, 2)`
+
+因此 `訓練` 已可直接按 exact numeric formula 复刻。
+
+#### 製造
+
+- actor 预选位：`0x0801EC94(current_city, 1)`
+- 5 类可制造对象：
+  - 弩
+  - 強弩
+  - 連弩
+  - 衝車
+  - 発石車
+
+```text
+available_choice_count =
+    count(tech >= 20, 40, 60, 80, 100)
+```
+
+- `tech < 20` 时直接报 `技術力が足りません`
+- 也就是说 choice `0..4` 分别对应 tech 门槛 `20 / 40 / 60 / 80 / 100`
+
+- `弩 / 強弩 / 連弩`：当前库存 `>= 9999` 则报 `これ以上、製造できません`
+- `衝車 / 発石車`：当前库存 `>= 100` 则报 `これ以上、製造できません`
+
+`0x0801CC20(city, choice)` = 标准化后的 **每月产能**：
+
+```text
+弩     : tech > 19 ? tech // 5 : 0
+強弩   : tech > 39 ? tech // 6 : 0
+連弩   : tech > 59 ? tech // 7 : 0
+衝車   : tech > 79 ? 1 : 0
+発石車 : tech > 99 ? 1 : 0
+```
+
+`0x0801CCF8(city, choice, actor)` = **单件金成本**。先取：
+
+```text
+pol_term = eff_pol(actor)
+if 0x08008F78(actor) != 0:
+    pol_term *= 2
+```
+
+然后：
+
+```text
+弩     : max(0, 35 - (isqrt(pol_term) + tech // 10))
+強弩   : max(0, 45 - (isqrt(pol_term) + tech // 10))
+連弩   : max(0, 50 - (isqrt(pol_term) + tech // 10))
+衝車   : 2800 - (4 * tech + pol_term)
+発石車 : 3000 - (4 * tech + pol_term)
+```
+
+`0x0801CE9C(city, choice, qty)` = **所需月数**：
+
+```text
+弩 / 強弩 / 連弩 :
+    months = (qty // capacity_per_month) + 1
+
+衝車 :
+    months = 17 - (tech // 14)
+
+発石車 :
+    months = 17 - (tech // 18)
+```
+
+因此 `製造` 的数量与成本链为：
+
+```text
+if choice in {弩, 強弩, 連弩}:
+    max_qty =
+        min(
+            city_gold // unit_gold_cost    if unit_gold_cost != 0 else 0xFFFF,
+            9999 - current_stock,
+            11 * capacity_per_month,
+        )
+    qty = input(1..max_qty)
+else:
+    qty = 1
+
+total_gold_cost = unit_gold_cost * qty
+months          = manufacture_months(city, choice, qty)
+```
+
+- 标准武器的 `11 * capacity_per_month` 上限，直接来自 UI/任务月数边界；它保证前三类不会被挂成超过 12 个月的制造任务
+- 当 `unit_gold_cost == 0` 时，金不再约束 `max_qty`；因为 `0x0807104C(city_gold, 1, 0)` 会回 `0xFFFF`
+
+`0x08094E51` 的 exact apply：
+
+```text
+city.manufacture_choice = choice
+city.manufacture_count  = qty
+stamp_task(actor, 5, months)
+city_gold              -= total_gold_cost
+```
+
+对应 helper：
+
+- `city.manufacture_choice` getter / setter = `0x080AA7F4 / 0x080AA828`
+- `city.manufacture_count` getter / setter = `0x080AA864 / 0x080AA890`
+- cost/month confirm prompt = `0x08094AC8`
+
+> exact tech gate + exact 单件成本公式 + exact 数量上限 + exact 月数公式 + exact apply
+
+#### 密偵
+
+- actor 预选位：`0x0801EC94(current_city, 2)`
+- 复用前面搜索已确定的 area-based infiltration family
+- `0x0809543E` 的 apply 已 exact：
+  - `0x08008EB0(officer)`：置 `bit 0x4000`
+  - `0x0801C87C(officer, 6, months)`：stamp `type 6`
+  - `0x08006EFC(officer, area_id)`：写 assigned area
+- `type 6` 的月结算 helper = `0x0801D1FC`
+  - 按 officer 读取 assigned area
+  - 若 area 对应状态已失效，则直接 completion/clear
+  - 否则 `0x0801C7B0(officer, 6)` 递减 remaining months
+  - remaining 归零时清 `0x0200` flag，并用 `0x0801C954(officer, 6)` 走完成消息
+
+#### shared ranged-cell prepass / bitset helpers
+
+- `0x0803F428()` = clear shared ranged-cell bitset
+  - exact 行为：清 `0x0200F450 + 0x1DA .. +0x1F5` 这 `28` 字节 bitset
+  - `20 * 11 = 220` 个 battle cell 正好压成 `ceil(220 / 8) = 28` 字节
+- `0x0803F478(x, y, &out_byte, &out_mask)` = shared ranged-cell bitset accessor by `(x, y)`
+  - exact：
+    - `cell_index = x + 20 * y`
+    - `*out_byte = bitset[cell_index >> 3]`
+    - `*out_mask = 0x80 >> (cell_index & 7)`
+- `0x0803F500(cell_index, &out_byte, &out_mask)` = 同一 bitset accessor 的 linear-index 版本
+- `0x0803F560(x, y)` = ranged-cell bitset test
+  - exact：`return out_byte & out_mask`
+- `0x0803F5A4(x, y, set_flag)` = ranged-cell bitset set/clear helper
+  - `set_flag != 0` 时置位
+  - `set_flag == 0` 时清位
+
+  - exact：`abs(0x0803EDA0(ax, ay) - 0x0803EDA0(bx, by))`
+  - 也就是 battle map `terrain_hi` 的 absolute delta helper
+  - `all args == 0xFF` 的 sentinel 特例返回 `0x0F`
+
+- `0x0804E00C(officer, x, y, relation)` = shared ranged target-cell predicate
+  - catapult branch：
+
+```text
+terrain_lo = 0x0803EC88(x, y)
+
+if actor is 発石車:
+    if terrain_lo not in {0x0A, 0x0F}:
+        return (3 <= relation <= 6)
+
+    height_delta = 0x0803F3A0(actor_x, actor_y, x, y)
+    dist2 = relation * relation + height_delta * height_delta
+    return (9 < dist2 <= 0x62)
+```
+
+  - bow/xbow branch：
+
+```text
+if 0x0803F000() == 0:                       # 海戦
+    return 0x0802C0C4(officer, relation)
+
+actor_tag  = 0x0805C470(officer)
+terrain_lo = 0x0803EC88(x, y)
+
+same_band = (
+    (actor_tag == 0x0A and terrain_lo == 0x0A)
+    or
+    (actor_tag not in {0x0A, 0x0F} and terrain_lo not in {0x0A, 0x0F})
+)
+
+if same_band:
+    return 0x0802C0C4(officer, relation)
+
+height_delta = 0x0803F3A0(actor_x, actor_y, x, y)
+return 0x0802C138(officer, relation, height_delta)
+```
+
+  - 其中两条 leaf helper 当前也已能直接按：
+    - `0x0802C0C4(actor, relation)`：
+      - `弩兵 / 連弩 -> relation <= 3`
+      - `強弩 -> relation <= 4`
+    - `0x0802C138(actor, relation, height_delta)`：
+      - `弩兵 -> relation^2 + height_delta^2 <= 0x3D`
+      - `強弩 -> <= 0x55`
+      - `連弩 -> <= 0x48`
+
+- `0x0804E200(officer)` = shared ranged target-cell prepass / bitset builder
+  - exact：
+
+```text
+0x0803F428()                       # clear bitset
+count = 0
+
+for y in 0..10:
+    for x in 0..19:
+        if 0x081E3780[y * 20 + x] != 0:
+            continue
+
+        relation = 0x0802CA2C(actor_x, actor_y, x, y)
+        if 0x0804E00C(officer, x, y, relation) == 0:
+            continue
+
+        0x0803F5A4(x, y, 1)
+        count += 1
+
+return count
+```
+
+    - **把当前 actor 可轰击 / 可弩射的 battle cell 编成一张 220-cell bitset**
+
+  - `0x0804E200(officer)` 先构 `可射 / 可轰击 cell bitset`
+  - callback 再只接受 `0x0803F560(cx, cy) != 0` 的 candidate
+  - 最后交给 `0x08023B54(callback)` 做 argmax
+
+#### `0x08022B60 / 0x08023780` 与 battle debug-string cluster
+
+- `0x08022FA8`：
+    - `0x08022B60`
+    - `0x08022E78`
+    - `0x08022EE4`
+  - 任一返回非 `0` 都直接 short-circuit 整条 `%sの戦略` root ladder
+  - 这进一步坐实了 `0x08022B60` 只是 root ladder 下面的 unlabeled sibling runner，而不是另有 preserved label 但被文档漏掉
+
+- `0x08022B60`：
+  - raw `0x08022B60..0x08022E78` 与正文 pseudocode 现已逐分支对上
+    - `0x0803DA04(...)` 这里读取的是 `side-local supply(side)`，不是 `side ^ 1`
+    - low-strength 分支里 `0x0804D658(...)` 命中后，`side != 1` 也会先试一次 `0x08025F30()`
+    - 尾段 `side == 1 && 0x0200EFBA <= 0x32` 才会按 `MOVE_TO_ESC -> 0x08026BA0(0x0200EFBE) -> RUN_AWAY` 这个次序收尾
+
+- `0x08023780`：
+  - 原先文档里那条 `0x08023708(mode) == 0 -> return 0` 已被 raw 纠正
+  - 真实行为是：
+    - `0x08023708(mode) != 0` 时先跑 preview/pass1
+    - `0x08023708(mode) == 0` 时直接跳到 pass2
+    - `0x08040340(mode, 1)` 也不在 pass1 和 pass2 之间，而是在 pass2 exhausted 后决定是否继续重扫当前 mode ring
+    - **shared current-mode auto/delegated strategy runner with optional preview pass**
+
+- `0x080D8DD0 = DEF_TOP_LAST_WAIT_CHANCE`
+- `0x080D8E08 = DEF_ZAKO_LAST_WAIT_CHANCE`
+- `0x080D8E48 = OFF_TOP_LAST_WAIT_CHANCE`
+- `0x080D8E80 = OFF_ZAKO_LAST_WAIT_CHANCE`
+- `0x080D8EBC = SUP_OTHER_LAST_WAIT_CHANCE`
+- `0x080D9654 = MOVEFORHASHIGO_CHKMOVE`
+- `0x080D9670 = MOVEFORHASHIGO2_CHKMOVE`
+- `0x080D9690 = MOVEFORRAKUSEKI_CHKMOVE`
+- `0x080D96B0 = MOVEFORMONATK_CHKMOVE`
+- `0x080D96CC = MOVEFORTOUSEKI_CHKMOVE`
+- `0x080D96EC = MOVE_TO_ATACK_CHKMOVE`
+- `0x080D9714 = MOVE_TO_ESC_CHKMOVE`
+- `0x080D9790 = RUN_AWAY`
+
+#### `0x0804AF68` 与 player-side chooser cancel / end-all-commands family
+
+- `0x0804AF68()`：
+  - 当前已可直接按 exact flow 建模：
+    - **current-mode end-all-commands confirm/apply over non-delegated unit ring**
+  - direct text：
+    - `0x080DF18C = すべての命令を終了します`
+    - `0x081E1A64 = よろしいですか？`
+  - raw body 已确认：
+    - 先显示 confirm prompt
+    - reject 时直接 `return 0`
+    - accept 后从 `mode = 0x0200F450[2]` 取 `0x0803FE9C(mode)` 起点，沿 `0x0805A890` 顺链扫描 current mode ring
+    - 对每名 **`0x0805BE20(unit) == 0` 的 non-delegated unit**：
+      - `0x0805B070(unit, 0)` 清 linked-root readiness byte
+      - `0x080BB714(0x020221FC, unit)` clear officer-entry active bit
+    - 全环结束后统一 `0x080BB7C8(0x020221FC)` rebuild aggregate active summary
+    - 最终 `return 1`
+
+  - `0x0804C00C(index 0)` = secondary-widget 的显式 “结束全部命令” 入口
+  - `0x0804C200()` 中 `0x080BC7CC(...) == 0xFFFF` 的 cancel path
+    - 这里原先最容易写错成：
+      - `chooser_rc == 0xFFFF -> 0x0804BC0C(); return 0`
+    - raw disassembly 证明真实不是这样：
+      - cancel 后会先跑 `0x0804AF68()`
+      - accept 才 `return 0`
+      - reject 则回到 chooser loop，继续当前 selected-unit flow
+
+- 因而 player-side manual family 这块当前至少可以更硬地收成：
+  - `攻撃`：`0x08028CF0` 等 offensive apply family 已 exact
+  - `移動`：`0x0803090C` one-step move family 已 exact
+  - `结束全部命令 / wait-tail`：`0x0804AF68` 已 exact 到 current-mode non-delegated ring clear + active-summary rebuild
+
+#### `0x08022B60` 工程别名闭合
+
+  - relation `<= 1`：`score = 100 + floor(troops / 8)`
+  - relation `2..4`：`score = 100 + floor(floor(troops / 8) / 8)`
+  - `0x0200FA42 = sum(score)`，cap = `0xEA60`
+  - 若 `0x08009040(current_selected) != 0`（linked-root commander），`0x08022B60` 还会把 `0x0200FA42` 翻倍
+- low-strength 分支的真实阈值因此可直接读成：
+
+```text
+selected_strength < min(nearby_enemy_pressure(commander_adjusted), 500)
+```
+
+- 再结合它其余 outer gate 全都围绕：
+  - `side-local supply`
+  - `enemy aggregate vs self strength`
+  - `opp/current aggregate ratio`
+  - `selected share of own-side aggregate`
+  - `current_selected == primary`
+  - `side 0 = DEF / side 1 = OFF`
+  - `selected_strength <= 0xFA0`
+- 而它的 consume 集合始终只落到：
+  - `MOVE_TO_ESC_CHKMOVE`
+  - `RUN_AWAY`
+  - 以及少量 `0x08026BA0(0x0200EFBE)` fallback
+
+所以 `0x08022B60` 现在已经可以稳定收口成：
+
+> **shared unlabeled `AUTO_SELF_PRESERVATION_PRECHECK` (engineering alias) over `RUN_AWAY / MOVE_TO_ESC_CHKMOVE / move-and-contact`**
+
+#### battle root-prelude label atlas / text-silent cluster
+
+- `0x080D8EBC = SUP_OTHER_LAST_WAIT_CHANCE` 到 `0x080D9654 = MOVEFORHASHIGO_CHKMOVE` 之间，当前能扫到的可打印 ASCII run 只有一条 filler ` !"#$%&'()*+,-./01`；**没有隐藏 battle AI preserved label**。
+- `0x08022B60..0x08022E78`、`0x08022E78..0x08022EE4`、`0x08022EE4..0x08022FA8`、`0x08022FA8..0x08023050` 这四段按 4-byte literal-pool 扫描，对 battle preserved ASCII cluster `0x080D8DD0..0x080D9A80` 与 public text region `0x080E0000..0x08200000` 都是 **0 hit**。
+
+- `0x08022B60` 本体没有自己的 preserved/public label literal
+- `0x08022E78` 本体也没有
+- `0x08022EE4` 本体也没有
+- 连 root ladder `0x08022FA8` 本体都没有；`%sの戦略` 标题真正挂在 caller `0x08023354`
+
+- `0x08023468 -> 0x080D8F6C = %sの戦略`
+- `0x080264A4 / 0x08026540 / 0x08026568 -> 0x080D9790 = RUN_AWAY`
+- `0x080260BC -> 0x080D9714 = MOVE_TO_ESC_CHKMOVE`
+- `0x08031D00 / 0x08031D04 / 0x08031E10 / 0x08031E70 -> %sが%s！ / 寝返りました / 誰を寝返らせますか？`
+
+因此 `%sの戦略` 根部当前更稳的结构性收口应直接写成：
+
+```text
+0x08022B60 = AUTO_SELF_PRESERVATION_PRECHECK
+0x08022E78 = AUTO_CURRENT_CELL_EFFECT_ESCAPE_PRECHECK
+0x08022EE4 = AUTO_TARGETED_NEGAERI_PRECHECK
+0x08022FA8 = root strategy ladder over prelude cluster + _LAST_WAIT_CHANCE family
+```
+
+- **没有自带 label/text 的 internal prelude cluster**
+- 真正的 public/preserved name 都挂在 downstream apply/helper 上
+
+- `0x08022B60` 仍然是这组里最难拿 public-family 词牌的那颗钉子
+- 但它现在的“无名”已被确认是 **整组 prelude cluster 的 binary 现状**
+- 这不再构成行为级逻辑缺口，只剩 label archaeology 与总文档收尾
+
+### battle direction-priority atlas / scratch family
+
+目标对象是：
+
+- `0x08023A4C`
+- `0x08023C08`
+- `0x081E2E40`
+- `0x0200EFD0..0x0200EFFE`
+
+它们直接被：
+
+- `0x080260CC()`（auto-strategy movement / relocation selector）
+- `0x0802709C(mode)`（auto 火計 placement wrapper）
+
+消费；一旦切开，就能把“按风向/风力取 6 方向候选序”的来源彻底钉死。
+
+### 21.1 `0x08023C08()` = shared battle direction-priority atlas reload + strategy-candidate scratch reset
+
+raw disasm（`0x08023C08..0x08023C34`）现已可直接写成：
+
+```text
+r0 = 0x081E2E40
+r1 = 0x0200EFD0
+r2 = 0x2A
+bl  0x08000ECC
+
+0x0200EFC8 = 0
+0x0200EFFA = 0xFFFF
+0x0200EFFC = 0
+0x0200EFFE = 0
+return
+```
+
+> source, destination, byte_count 形式的 memcpy / byte-copy helper
+
+因为这里若按反向解释，就会尝试向 ROM 源表写入，不成立。
+
+> **shared battle direction-priority atlas reload + strategy-candidate scratch reset**
+
+它会：
+
+1. 把 `0x081E2E40` 的 `0x2A = 42` 字节拷到 `0x0200EFD0`
+2. 同时清 strategy candidate / score scratch：
+   - `0x0200EFC8 = 0`
+   - `0x0200EFFA = 0xFFFF`
+   - `0x0200EFFC = 0`
+   - `0x0200EFFE = 0`
+
+### 21.2 `0x081E2E40` = exact 7×6 direction-priority atlas
+
+直接从 ROM 提取 `0x081E2E40 .. +0x29`，42 字节内容现已 exact：
+
+```text
+row0 = [1, 2, 3, 4, 5, 6]
+row1 = [1, 2, 6, 3, 5, 4]
+row2 = [2, 1, 3, 4, 6, 5]
+row3 = [3, 2, 4, 1, 5, 6]
+row4 = [4, 3, 5, 2, 6, 1]
+row5 = [5, 4, 6, 1, 3, 2]
+row6 = [6, 1, 5, 2, 4, 3]
+```
+
+因此 `0x0200EFD0..0x0200EFF9` 不是散乱 scratch，而是一整张：
+
+> **7 rows × 6 entries 的 direction-priority atlas**
+
+其中：
+
+- `row0 @ 0x0200EFD0`：special row
+- `row1..row6 @ 0x0200EFD6 + n*6`：fixed rows
+
+- `row1..row6` = wind-direction keyed deterministic direction priorities
+- `row0` = special row；默认是 `[1,2,3,4,5,6]`，但会被 `0x08023A4C()` 改写成随机排列
+
+### 21.3 `0x08023A4C()` = row0 random permutation builder over `0x0200EFD0[0..5]`
+
+raw disasm（`0x08023A4C..0x08023AB6`）现已可直接写成：
+
+```text
+fill_bytes(0x0200EFD0, 6, 0xFF)
+
+value = 1
+while value <= 6:
+    slot = rand(6)
+    if 0x0200EFD0[slot] == 0xFF:
+        0x0200EFD0[slot] = value
+        value += 1
+```
+
+> **把 atlas row0 (`0x0200EFD0[0..5]`) 改写成 `1..6` 的随机无重复排列**
+
+结论非常硬：
+
+- row0 在使用前会先清成 `FF FF FF FF FF FF`
+- 最终一定落成 `1..6` 的 permutation
+- 不存在重复值
+- 不会改写 `row1..row6`
+
+### 21.4 与 `battle_work[3] / [4]` 的 exact 绑定
+
+- `0x0200F450[3]` = wind direction index `0..5`
+- `0x0200F450[4]` = wind state index `0..2`（其中 `2 = 無風 / calm`）
+
+结合 `0x08055698()` 的 success apply tail，两条 caller 现在都能写死。
+
+#### `0x080260CC()`（auto-strategy movement / relocation selector）
+
+```text
+if battle_work[4] == 2:          # 無風 / calm
+    0x08023A4C()
+    dir_list_base = 0x0200EFD0   # randomized row0
+else:
+    dir_list_base = 0x0200EFD6 + battle_work[3] * 6
+```
+
+#### `0x0802709C(mode)`（auto 火計 placement wrapper）
+
+```text
+if 0x0200F450[4] == 2:           # 無風 / calm
+    dir_seed = 0
+    0x08023A4C()
+else:
+    dir_seed = 0x0200F450[3] + 1
+
+dir_list = 0x0200EFD0 + dir_seed * 6
+```
+
+- `wind_state == 2`（`無風 / calm`）时，两条 family 都会走 **randomized row0**
+- 其余情况下，两条 family 都按 **`wind_dir + 1`** 选固定 row
+
+- `1 = 上`
+- `2 = 右上`
+- `3 = 右下`
+- `4 = 下`
+- `5 = 左下`
+- `6 = 左上`
+
+那么 `row1..row6` 也能直接转成人类可读的优先序：
+
+- `row1 / 上风` = `[上, 右上, 左上, 右下, 左下, 下]`
+- `row2 / 右上风` = `[右上, 上, 右下, 下, 左上, 左下]`
+- `row3 / 右下风` = `[右下, 右上, 下, 上, 左下, 左上]`
+- `row4 / 下风` = `[下, 右下, 左下, 右上, 左上, 上]`
+- `row5 / 左下风` = `[左下, 下, 左上, 上, 右下, 右上]`
+- `row6 / 左上风` = `[左上, 上, 左下, 右上, 下, 右下]`
+
+> exact row selection over a concrete 7×6 atlas
+
+### battle hex-direction exact mapping + weather/wind apply correction
+
+1. **battle hex grid 的 exact 邻接 / relation code**
+2. **天候変化 / 風向き変化 的 shared selector + success/apply tail**
+3. 并顺手纠正了上一轮 section 21 的一处真实误判：
+   - `0x0200F450[4] == 2` 不是 strong wind
+   - 而是 **`無風 / calm`**
+
+### 22.1 `0x0803F660 / 0x0803F7B8 / 0x0803F7F0` = exact battle hex neighbor resolver family
+
+raw Thumb disasm 现已能直接落成：
+
+- x-delta table：
+  - `0x081E3EA8 = [0, 0, +1, +1, 0, -1, -1, 0]`
+- y-delta tables：
+  - even-column：`0x081E3EF2 = [0, -1, -1, 0, +1, 0, -1, -2]`
+  - odd-column： `0x081E3F3C = [0, -1, 0, +1, +1, +1, 0, -2]`
+
+因此 `dir_code` 的 human-readable meaning 现在已可直接写死：
+
+- `0 = self`
+- `1 = 上`
+- `2 = 右上`
+- `3 = 右下`
+- `4 = 下`
+- `5 = 左下`
+- `6 = 左上`
+
+- 若 projected `(new_x, new_y)` 满足：
+  - `new_y == 10`
+  - 且 `new_x` 为奇数
+- 则直接失败
+
+> **20×11 staggered hex field with bottom-row odd columns invalid**
+
+也就是 nominal `220` 个坐标位里，底行奇数列 `10` 格无效，**有效格总数 = `210`**。
+
+### 22.2 `0x0803F828 / 0x0803F8D0 / 0x0803F93C` 的 exact split
+
+#### `0x0803F828(actor_x, actor_y, target_x, target_y)`
+
+- exact flow：
+
+```text
+for dir_code in 0..6:
+    x = actor_x
+    y = actor_y
+    0x0803F7B8(&x, &y, dir_code)
+    if x == target_x and y == target_y:
+        return dir_code
+
+return 0xFF
+```
+
+- 因而它更准确的是：
+
+> **terrain-gated ordinary projected relation code**
+
+只有 ordinary move projection 真能落到 target 时，才返回 `dir_code`。
+
+#### `0x0803F8D0(actor, target)`
+
+- 只是：
+  - `get actor/target battle xy -> 0x0803F828(...)`
+
+#### `0x0803F93C(actor_x, actor_y, target_x, target_y)`
+
+- 它不走 `0x0803F7B8`，而是直接按 `actor_x & 1` 选 `0x081E3EF2 / 0x081E3F3C`，顺扫 `dir_code = 0..6` 比较几何邻接。
+
+所以更准确应写成：
+
+> **raw geometric adjacent relation code**
+
+- `落石` prompt resolve 走 `0x0803F93C`
+  - caller 自己额外拒绝 `dir == 0 / 0xFF`
+- `火計` clicked-cell predicate 走 `0x0803F828`
+  - 因为它要 obey ordinary move / terrain gate
+
+### 22.3 `0x080551F0 / 0x08055348 / 0x08055568` = shared weather/wind selector chooser family
+
+#### `0x080551F0(kind)`
+
+- `kind == 0`：
+  - item_count = `5`
+  - text table = `0x081E4980` = `晴 / 曇 / 雨雲 / 雨 / 豪雨`
+  - prompt = `0x081E4994 = どの天候に%s`
+- `kind != 0`：
+  - item_count = `7`
+  - text table = `0x081E4998` = `上 / 右上 / 右下 / 下 / 左下 / 左上 / 無風`
+  - prompt = `0x081E49B4 = どの風向きに%s`
+
+chooser return `0xFFFF` 表示 cancel。
+
+#### wrappers
+
+- `0x08055348()` = `0x080551F0(0)` = weather selector wrapper
+- `0x08055568()` = `0x080551F0(1)` = wind selector wrapper
+
+### 22.4 `0x080550F4 / 0x08055394 / 0x08055580` = shared success RNG gate over capable-member max effective-int
+
+> **shared weather/wind success RNG gate over capable-member max effective-int**
+
+exact flow：
+
+- `kind == 0`：
+  - member list 来自 `0x0804DD10(officer, out_list)`
+- `kind != 0`：
+  - member list 来自 `0x0804DD3C(officer, out_list)`
+
+随后：
+
+```text
+best = argmax(effective_int(member))
+chance = max(0, effective_int(best) - 10)
+
+0x0805B200(best, 0x32)
+0x0200FDC4 = best
+
+if *(u16*)0x0200FD60 != 0:
+    chance = 100
+
+return rand100() < chance
+```
+
+wrappers：
+
+- `0x08055394(officer)` = `0x080550F4(officer, 0)`
+- `0x08055580(officer)` = `0x080550F4(officer, 1)`
+
+### 22.5 weather apply family：`0x080553BC / 0x08055464 / 0x080554F8`
+
+#### `0x080554F8(officer)`
+
+```text
+choice = 0x08055348()
+if choice != 0xFFFF:
+    0x08055464(officer, choice)
+```
+
+#### `0x08055464(officer, weather_idx)`
+
+- 先走 readiness / action-consume family
+- 再跑 `0x08055394(officer)` success gate
+- fail：
+  - `0x0805B88C(officer, 1)`
+  - failure msg id = `0x1F6B`
+- success：
+  - 转 `0x080553BC(officer, weather_idx)`
+
+#### `0x080553BC(officer, weather_idx)`
+
+- `0x0805B88C(officer, 3)`
+- `0x0200F3EC[0x0D] = weather_idx`
+- `0x08047268()` + `0x0803D228()` + `0x080338FC()`
+- success msg id = `0x1F6A`
+- `0x0803FDCC(1)` -> set `0x0200F3EC[0x12]` bit `0x0040`
+- `0x0200F3EC[0x0E] = 0`
+
+### 22.6 wind apply family：`0x08055698 / 0x08055798 / 0x0805582C`
+
+#### `0x0805582C(officer)`
+
+```text
+choice = 0x08055568()
+if choice != 0xFFFF:
+    0x08055798(officer, choice)
+```
+
+#### `0x08055798(officer, dir_idx)`
+
+- 先走 readiness / action-consume family
+- 再跑 `0x08055580(officer)` success gate
+- fail：
+  - `0x0805B88C(officer, 1)`
+  - failure msg id = `0x1F6E`
+- success：
+  - 转 `0x08055698(officer, dir_idx)`
+
+#### `0x08055698(officer, dir_idx)`
+
+- `0x0805B88C(officer, 3)`
+- `dir_idx != 6` 时：
+  - `0x0200F450[3] = dir_idx`
+  - `0x0200F450[4] = 1`
+- `dir_idx == 6`（`無風`）时：
+  - `0x0200F450[4] = 2`
+- `0x08047200()` + `0x0803D2E8()` + `0x080338FC()`
+- success msg id = `0x1F6D`
+- `0x0803FE0C(1)` -> set `0x0200F3EC[0x12]` bit `0x0080`
+- `0x0200F3EC[0x0F] = 0`
+
+> **`0x0200F450[4] == 2` = `無風 / calm`，不是 strong wind**
+
+### 22.7：section 21 atlas row
+
+所以现在 `0x081E2E40` 那张 7×6 atlas 应改读为：
+
+- `row0` = **calm/no-wind randomized row**
+- `row1..row6` = wind-direction keyed deterministic rows
+
+再结合刚刚钉死的 `dir_code` human labels，可直接把 fixed rows 展开成人类可读顺序：
+
+- `row1 / 上风` = `[上, 右上, 左上, 右下, 左下, 下]`
+- `row2 / 右上风` = `[右上, 上, 右下, 下, 左上, 左下]`
+- `row3 / 右下风` = `[右下, 右上, 下, 上, 左下, 左上]`
+- `row4 / 下风` = `[下, 右下, 左下, 右上, 左上, 上]`
+- `row5 / 左下风` = `[左下, 下, 左上, 上, 右下, 右上]`
+- `row6 / 左上风` = `[左上, 上, 左下, 右上, 下, 右下]`
+
+- “strong-wind randomization”
+
+纠正成了：
+
+- **no-wind fallback randomization**
+
+该结论直接影响 movement / relocation / fire-placement 的精确复刻。
+
+### battle canonical implementation alias atlas
+
+### 23.2 `%sの戦略` 根部 canonical alias atlas
+
+| 地址 | canonical alias | exact role |
+|---|---|---|
+| `0x08023050` | `BATTLE_STRATEGY_SCRATCH_REFRESH` | 刷新 `0x0200EFB0..0x0200EFC8` 这组 battle-strategy ratio / threshold / cached-head / weaker-side scratch |
+| `0x08023354` | `BATTLE_STRATEGY_PRESENTER_AND_RESOLVE` | 显示 `%sの戦略`，seed presenter state，调用 root ladder，随后统一 cleanup / redraw / finalize |
+| `0x08023780` | `CURRENT_MODE_AUTO_STRATEGY_RUNNER` | 对当前 mode ring 的 eligible unit 逐个运行 auto/delegated strategy |
+| `0x08022FA8` | `BATTLE_ROOT_STRATEGY_LADDER` | `%sの戦略` 根部 dispatcher；先跑三条 precheck sibling，再分流到五条 `_LAST_WAIT_CHANCE` |
+| `0x08022B60` | `AUTO_SELF_PRESERVATION_PRECHECK` | 围绕 `RUN_AWAY / MOVE_TO_ESC_CHKMOVE / move-and-contact` 的 self-preservation early runner |
+| `0x08022E78` | `AUTO_CURRENT_CELL_EFFECT_ESCAPE_PRECHECK` | 当前格 hazard / effect / relocation / retreat 相关 early runner |
+| `0x08022EE4` | `AUTO_TARGETED_NEGAERI_PRECHECK` | targeted `寝返り` picker / resolve early runner |
+| `0x0802231C` | `DEF_TOP_LAST_WAIT_CHANCE` | defending commander late fallback ladder |
+| `0x08022570` | `DEF_ZAKO_LAST_WAIT_CHANCE` | defending subordinate late fallback ladder |
+| `0x080227EC` | `OFF_TOP_LAST_WAIT_CHANCE` | attacking commander late fallback ladder |
+| `0x080228F8` | `OFF_ZAKO_LAST_WAIT_CHANCE` | attacking subordinate late fallback ladder |
+| `0x08022A7C` | `SUP_OTHER_LAST_WAIT_CHANCE` | support / other late fallback ladder |
+
+- 以下别名仅作为工程命名使用，不代表已恢复公开 UI 名牌
+
+### 17.3：已验证覆盖的 battle root precheck / retreat 分支
+
+- battle/local-war 本体的资源、地形、主命令、`_LAST_WAIT_CHANCE` 行动梯子与 root precheck sibling 均已接入；`battle_gameplay_audit.py` 使用 ROM 字节锚点和 live battle 行为审计覆盖以下消费分支：
+  - `0x08023050` battle-strategy scratch refresh 已在 live battle path 记录 `0x0200EFB0..0x0200EFC4` 关键字段，当前 mode ring 来源为 runtime-B `0x0805A890` mode-next 链，并记录 `0x08040834` mode collector trace
+  - `0x08022B60 -> 0x08024ACC -> 0x08025F30` 低兵力压力逃离
+  - `0x08022B60 -> 0x0802646C` 低兵力无逃格战场撤出
+  - `0x08022E78 -> 0x080311A4` 当前格消火
+  - `0x08022E78 -> 0x080260CC -> 0x08030F44` 当前格 relocation selector / move executor
+  - `0x08022E78 -> 0x0802646C` 当前格 effect fallback `RUN_AWAY`
+  - `0x0802646C -> 0x0805CAA8` retreat-destination predicate 与最终 `0x08006AF4 - 0x5A` 随机自退分支
+  - `0x0805815C / 0x08058E88(mode=3) -> 0x08057AA8 -> 0x08057944 -> 0x0805746C` 退却目标城自动选择与武将城市写回
+  - `0x0805746C -> 0x08057130/0x080571C8 -> 0x081E4A60` 追击粮草转移、退却方兵力损失与追击/被追击 post-message
+  - `0x08058E88(mode=0/1/2) -> 0x08058BAC` shared retreat-result apply：`0x0800A9E4(0x10/0x80)` 待機/捕虜列表、`0x080AC36C(5)` 同势力或中立邻城列表、`0x08058760/0x080583D0 -> 0x08057944` 目标城自动选择、`0x080411FC` 捕虜迁移、金粮 subtract/add、current-officer `0x08057AA8 -> 0x0805746C`
+  - `0x08058D70` 全軍退却外层后续：`0x080AC458(5)` 退却城存在检查、`0x08058294` 二选一菜单、`0x080585C0` 全軍退却目标城市选择、成功后落到 `0x08058BAC`
+  - `0x08057F54` same-side non-primary ring retreat：按 runtime-B mode-next 链扫 mode `0..5`，跳过 primary mode `0/3`，对同 side linked-root head 走 `0x08057AA8 -> 0x0805746C`
+  - `0x08022EE4 -> 0x08024B18/0x08024C40/0x08024D68 -> 0x08031CA8` targeted `寝返り`
+
+---
+
+本文其余未恢复 public label 的局部节点，均已在对应章节以内以“工程别名”形式标明。
+
+---
+
+## 2026-03-18 addendum: exact battle ROM-backed resource loader now live
+
+This addendum records the exact battle pieces that are now implemented from the
+GBA ROM instead of Python-side procedural shells.
+
+### Exact resource family now recovered and wired
+
+- `0x08034DB0(dst, offset)`
+  - exact decompression wrapper over the battle resource blob at `0x084BA43D`
+  - now exposed in live code through `gba_battle_rom.decompress_battle_resource_exact()`
+- `0x080474BC()`
+  - exact battle-template selector
+  - naval: index `4/5`
+  - non-naval: prelude `0x1E`, then selected template `0x1C/0x1D`
+- `0x08047140()`
+  - exact terrain-grid loader
+  - live outputs:
+    - `0x0200F960` raw layer
+    - `0x0200F648` low layer
+    - `0x0200F884` high layer
+- `0x08033038(kind)`
+  - exact weather/wind lock-expiry helper
+  - `kind == 0` -> weather lock counter / bit `0x0040`
+  - `kind != 0` -> wind lock counter / bit `0x0080`
+
+### Exact constants now fixed in code
+
+- terrain cost table `0x081E3648`
+  - `(0x00FF, 3, 4, 4, 5, 5, 3, 5, 7, 3, 3, 5, 0x00FF, 0x00FF, 0x00FF, 4)`
+- fixed deployment template `0x081E3780`
+  - current ROM payload = 220 little-endian halfwords / 440 bytes
+  - nonzero halfwords mark bottom-row odd columns `(1,10)..(19,10)`
+- non-naval mirror/template table `0x081E3E9C`
+  - halfwords: `0x00D7, 0x0040, 0x00D8, 0x0057, 0x002D, 0x0020`
+- exact battle resource offsets from `0x0827E138`
+  - index `4  -> 0x4BD1`
+  - index `5  -> 0x4E1C`
+  - index `0x1C -> 0x9703`
+  - index `0x1D -> 0x9B7F`
+  - index `0x1E -> 0x9FE5`
+  - index `0x1F -> 0xA372`
+
+### Live Python battle path changes
+
+- battle no longer builds a procedural field map in the live path
+- `BattleState` now holds the exact selected template payload and the exact
+  `raw/low/high` terrain layers
+- per-turn environment drift now runs through the traced weather/wind helpers
+  instead of the old ad-hoc `30%` random shell
+- battle-entry initial environment seeding now records and applies the
+  `0x0804D1D4` weather clear/preserve branch: unless `0x02013500 bit 0x20` is
+  set, current-city-work weather byte `0x0200F3EC[0x0D]` and weather/wind lock
+  bits are cleared; when the bit is set, the weather byte and lock bit are
+  preserved. `battle_gameplay_audit.py` covers both branches.
+- movement reachability now consumes the exact terrain-cost table over the exact
+  low-layer grid instead of hex-distance-only scanning
+- initial live unit deployment mirrors `0x08047FCC -> 0x08047F40`:
+  `0x08047A58` fixed selector, `0x08047CD4` weighted selector,
+  `0x08047EA8` random selector, `0x08047990` grid builder,
+  `0x0803DAFC/0x0803DCB4` placement predicates, `0x0802D028`
+  distance scoring, and `0x08047770` runtime-B XY write. The fixed template is
+  read as 220 halfwords / 440 bytes from `0x081E3780`; city lane terrain uses
+  the raw static city `+0x0C..+0x11` slots exposed as `City.static_neighbor_slots`.
+  `0x0804822C/0x08049100` deployment bias is initialized with ROM default `1`
+  and applies the traced troop, unit-type, food, city-metric, and battle-work
+  gates before calling `0x08047F40`.
+- invalid AI decisions no longer execute a Python-invented move/attack fallback;
+  they now wait
+- `0x08023050` battle-strategy scratch refresh records the live `0x0200EFB0`
+  ratio, side counts, pressure bytes, selected-unit share, and weaker-side
+  selector fields before each COM unit strategy run. The current mode-ring input
+  is sourced from runtime-B `0x0805A890` mode-next chains, with `0x08040834`
+  collector traces recorded in the scratch payload.
+- battle-scene COM actions now route through `0x08022FA8` and the five
+  `_LAST_WAIT_CHANCE` ladders. The live path records the selected ladder address
+  and the wrapper address for `0x08027960`, `0x080266E8`, `0x0802709C`,
+  `0x08026A84`, `0x080267EC`, `0x08026944`, `0x08026EC4`, `0x0802542C`,
+  `0x08026BA0`, and `0x08027B3C`.
+- root precheck coverage now includes `0x08022B60 -> 0x08024ACC -> 0x08025F30`
+  low-strength move-to-escape, `0x08022B60 -> 0x0802646C` low-strength
+  no-escape run-away, `0x08022E78 -> 0x080311A4` current-cell fire clear,
+  `0x08022E78 -> 0x080260CC -> 0x08030F44` current-cell relocation,
+  `0x08022E78 -> 0x0802646C` current-cell run-away,
+  `0x08057AA8 -> 0x08057944 -> 0x0805746C` retreat-city auto-select/apply,
+  `0x0805746C -> 0x08057130/0x080571C8 -> 0x081E4A60` pursuit supply-transfer,
+  casualty, and post-message tail,
+  `0x08058BAC` shared retreat-result apply for waiting officers, prisoners,
+  resource transfer, and mode `0/1/2` current-officer retreat,
+  `0x08058D70` all-army retreat follow-up through `0x080AC458`,
+  `0x08058294`, `0x080585C0`, and `0x08058BAC`,
+  `0x08057F54` same-side non-primary ring retreat follow-up, and
+  `0x08022EE4 -> 0x08024B18/0x08024C40/0x08024D68 -> 0x08031CA8` targeted
+  `寝返り`; all are covered by
+  `battle_gameplay_audit.py`.
+- unit-target battle COM candidate lists now require a live `BattleUnit`; global
+  strategic officer records that are not on the battle map cannot be selected as
+  tactic targets.
+- GBA war-launch triplet rows now preserve all three
+  `0x020220E8.officer_triplets[row][0..2]` members. `0x080B7FAC` linked-root
+  semantics are mirrored into runtime-B ownership: row leader is the visible
+  `BattleUnit`, every row member points `+0x10` back to the leader, `+0x0E`
+  linked-next chains the helpers, and linked-root stat/capability collectors
+  select skills from helper members. `battle_gameplay_audit.py` covers packet
+  triplet preservation, one visible unit, linked-next chain, combat-power group
+  collection, and helper-only skill capability selection.
+- fire-arrow menu/runtime flow now records enemy-target menu index `3`,
+  out-flag offset `0x06`, `0x0805B820` linked-root runtime-B `+0x18`
+  capability-byte reads, and the `0x0802A8F1 -> 0x0802A764 -> 0x0802A674`
+  fire-bit tail. The `+0x18` byte is treated as a capability byte and is not
+  decremented by 火矢; the consumed resource is the battle action-cost byte.
+  `battle_gameplay_audit.py` covers success, weather rejection, non-naval
+  rejection, menu index/out-flag metadata, and unchanged `+0x18` before/after.
+
+### Live Initial Deployment Coverage
+
+The resource-loader gap and live initial XY deployment path are closed for the
+current Python battle runtime. `0x08047FCC -> 0x08047F40` now consumes the traced
+fixed / weighted / random selector family, the 220-halfword deployment template,
+raw city lane slots, runtime-B linked-root rows, and the `0x0804822C/0x08049100`
+deployment-bias gate. The `0x080481D0` special probe inside that gate now uses
+`0x0804DB74 -> 0x0804D9EC`: linked-root member collection over runtime-A `+0x0C`
+bit17, with `0x0200FD60` force-success scratch honored.
+
+
+
+---
+
+## Python alignment addendum (2026-04-13)
+
+本轮已把 **製造 family 的 exact submit-side shell** 真接进当前 Python 树，并且把 city-side raw storage 钉到已确认的 GBA 落点：
+
+- `city.manufacture_choice` = **`city+0x58 bits 8..10`**
+  - getter / setter = `0x080AA7F4 / 0x080AA828`
+- `city.manufacture_count` = **`city+0x4A`**
+  - getter / setter = `0x080AA864 / 0x080AA890`
+
+当前代码已接入：
+
+- exact tech gate
+- exact 单件金成本公式
+- exact 数量上限
+- exact 月数公式
+- exact submit apply：
+
+```text
+city.manufacture_choice = choice
+city.manufacture_count  = qty
+stamp_task(actor, 5, months)
+city_gold              -= total_gold_cost
+```
+
+并新增了一个**保守 monthly completion shell**：
+
+- 每月递减 actor 的 kind-5 remaining counter
+- remaining 归零时，把 `manufacture_count` 落到对应库存
+- 然后清 `manufacture_choice / manufacture_count`
+
+注意：
+
+> 这颗 month-end completion caller **仍不宣称 byte-by-byte exact**；当前只把 city-side submit/raw storage 接成 exact，并提供保守月结算壳。

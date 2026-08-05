@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Local environments and editors
+.venv/
+venv/
+.idea/
+.vscode/
+
+# Original game and emulator material
+*.gba
+*.agb
+*.sfc
+*.smc
+*.sav
+*.srm
+*.state
+*.State
+*.bk2
+*.tasproj
+
+# Extracted or generated binary assets
+gba_extracted_assets/
+gba_game_data/
+graphics/
+audio/
+screenshots/
+
+# Runtime saves and logs
+saves/
+play_logs/
+*.log
+
+# Generated comparisons and diagnostics
+strategy_reports*/
+_diag*/
+_planner_check*/
+_fire_check*/
+_econ_check*/
+_mapcheck*/
+_kongzhou*/
+_tmp*/
+
+# Local ROM-backed fixtures and corpus outputs
+*_fixture_local.*
+*_snapshot_local.*

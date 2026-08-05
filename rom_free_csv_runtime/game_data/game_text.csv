@@ -1,0 +1,1345 @@
+﻿string_id,text_type,text_ja,text_chs,text_cht,text_en,format_signature,control_signature
+3,battle,撃退%s,击退%s,擊退%s,Repelled %s,%s,
+4,battle,%s軍は迎撃%s,%s军迎击%s,%s軍迎擊%s,%s army intercepts %s,%s %s,
+6,battle,%s様、%sに%s族が\n侵攻してきました,%s大人，%s遭到%s族\n入侵,%s大人，%s遭到%s族\n入侵,"Lord %s, %s was invaded by\nthe %s tribe",%s %s %s,\n
+8,battle,%s族が%sへ\n攻め込んだ模様です,%s族似乎\n进攻了%s,%s族似乎\n進攻了%s,The %s tribe seems\nto have attacked %s,%s %s,\n
+18,battle,%s族を見事撃退%s,成功击退了%s族%s,成功擊退了%s族%s,Successfully repelled the %s tribe %s,%s %s,
+19,battle,%s軍は%s族を\n見事撃退したようです,%s军似乎成功\n击退了%s族,%s軍似乎成功\n擊退了%s族,The %s army appears to have\nsuccessfully repelled the %s tribe,%s %s,\n
+24,battle,%s軍が%sから%sへ\n兵を進めました,%s军从%s向%s进军\n,%s軍從%s向%s進軍\n,%s forces advanced from %s to %s\n,%s %s %s,\n
+26,battle,兵糧,兵粮,兵糧,Provisions,,
+34,battle,兵士,兵士,兵士,Soldiers,,
+37,battle,歩兵,步兵,步兵,Infantry,,
+38,battle,騎兵,骑兵,騎兵,Cavalry,,
+39,battle,弩兵,弩兵,弩兵,Archers,,
+50,battle,太守,太守,太守,Prefect,,
+66,battle,弓兵,弓兵,弓兵,Archery,,
+67,battle,海戦,海战,海戰,Naval,,
+128,battle,%sの戦略,%s的战略,%s的戰略,%s's Strategy,%s,
+174,battle,%sが応戦%s,%s应战%s,%s應戰%s,%s engaged in battle %s,%s %s,
+184,battle,その部隊を\n寝返らせることは%s,使该部队\n倒戈%s,使該部隊\n倒戈%s,Making that unit \n defect is %s,%s,\n
+185,battle,その部隊には\n寝返りは%s,该部队\n倒戈%s,該部隊\n倒戈%s,That unit \n defecting is %s,%s,\n
+188,battle,%sの部隊は\n士気が下がりました,%s的部队\n士气下降了,%s的部隊\n士氣下降了,%s's troops'\nmorale has fallen,%s,\n
+189,battle,逆に、%sの部隊は\n士気が上がりました,相反，%s的部队\n士气上升了,相反，%s的部隊\n士氣上升了,"Conversely, %s's troops'\nmorale has risen",%s,\n
+219,battle,%s側の兵士の士気が\n低下して%s,%s方的士兵士气\n降低到%s,%s方的士兵士氣\n降低到%s,%s side's soldiers' morale has\ndropped to %s,%s %s,\n
+220,battle,守備,守备,守備,Defend,,
+221,battle,攻撃,攻击,攻擊,Attack,,
+222,battle,%s軍の兵士が\n逃亡して%s,%s军的士兵\n逃跑到%s,%s軍的士兵\n逃跑到%s,%s army's soldiers have\ndeserted to %s,%s %s,\n
+229,battle,歩兵,步兵,步兵,Infantry,,
+230,battle,弓兵,弓兵,弓兵,Archers,,
+232,battle,海戦,水战,水戰,Naval,,
+261,battle,%sの部隊を\n配置%s,部署%s的部队\n配置%s,部署%s的部隊\n配置%s,Deploy %s's troops \nposition %s,%s %s,\n
+266,battle,%s軍は決戦の場を\n攻城戦へ持ち込みました,%s军将决战\n转为攻城战,%s軍將決戰\n轉為攻城戰,%s army shifted the decisive battle \nto a siege,%s,\n
+271,battle,どの部隊を\n委任%s,委任哪支\n部队%s,委任哪支\n部隊%s,Which unit to \ndelegate %s,%s,\n
+300,battle,は退却し,撤退了,撤退了,retreated,,
+306,battle,抗戦,抗战,抗戰,Fight,,
+307,battle,退却,撤退,撤退,Retreat,,
+309,battle,１番勝負,一局定胜负,一局定勝负,Best of 1,,
+310,battle,３番勝負,三局两胜,三局兩勝,Best of 3,,
+311,battle,５番勝負,五局三胜,五局三勝,Best of 5,,
+319,battle,兵力,兵力,兵力,Troops,,
+333,battle,決勝戦,决赛,決賽,Final,,
+339,battle,決戦,决战,決戰,Fight,,
+340,battle,退却,撤退,撤退,Retreat,,
+341,battle,%sは現在長期戦中です\n戦の終結を待つほかありません,%s目前正处于长期战\n只能等待战事结束,%s目前正處於长期戰\n只能等待戰事結束,%s is currently in a prolonged war\nWe must wait for the war to end,%s,\n
+347,battle,撃退,击退,擊退,Repel,,
+348,battle,金と兵糧,金钱和粮食,金錢和糧食,Gold and supplies,,
+353,battle,撃退%sでした\n移動は諦め引き返しましょう,击退了%s，\n放弃移动，撤退吧,擊退了%s，\n放棄移動，撤退吧,We repelled %s.\nLet's abandon movement and withdraw.,%s,\n
+362,battle,%sは現在長期戦中です\n移動することは%s,%s目前正在长期作战中，\n移动是%s,%s目前正在长期作戰中，\n移動是%s,%s is currently in a prolonged battle.\nMovement is %s,%s %s,\n
+390,battle,%s軍の兵糧が\n焼けて%s,%s军的兵粮\n被烧毁%s,%s軍的兵糧\n被燒毀%s,%s army's provisions\nburned %s,%s %s,\n
+393,battle,%sの部隊を\n城内に退却%s,%s的部队\n撤退至城内%s,%s的部隊\n撤退至城内%s,%s's unit\nretreat to castle %s,%s %s,\n
+394,battle,\n城内に退却%s,\n撤回城内%s,\n撤回城内%s,\nretreat to castle %s,%s,\n
+395,battle,%s様、\n城内へ全軍退却%s,%s大人，\n全军撤退至城内%s,%s大人，\n全軍撤退至城内%s,"Lord %s, \nall troops retreat into the castle %s",%s %s,\n
+396,battle,%sの部隊は追撃を受け\n%d人の兵士を失いました,%s的部队遭到追击损失了\n%d名士兵,%s的部隊遭到追擊損失了\n%d名士兵,%s's forces were pursued and lost \n%d soldiers,%s %d,\n
+397,battle,%sの部隊を追撃し\n%d人の被害を与えました,追击了%s的部队造成了\n%d名伤亡,追擊了%s的部隊造成了\n%d名傷亡,Pursued %s's forces and inflicted \n%d casualties,%s %d,\n
+398,battle,%s様、\n全軍退却%s,%s大人，\n全军撤退%s,%s大人，\n全軍撤退%s,"Lord %s, \nFull retreat %s",%s %s,\n
+399,battle,退却可能都市,可撤退城市,可撤退城市,Available Cities,,
+401,battle,退却できる都市が%s,没有可撤退的城市%s,沒有可撤退的城市%s,No cities available for retreat %s,%s,
+405,battle,待機武将をどの都市に\n退却%s,待命武将撤往\n哪座城市%s,待命武將撤往\n哪座城市%s,To which city will\nreserve officers retreat %s,%s,\n
+407,battle,どの武将を退却%s,撤退哪位武将%s,撤退哪位武將%s,Which officer will retreat %s,%s,
+410,battle,全軍退却,全军撤退,全軍撤退,Full Retreat,,
+412,battle,%s様、全軍を\nどの都市に退却%s,%s大人，全军\n撤退到哪座城市%s,%s大人，全軍\n撤退到哪座城市%s,"Lord %s, all forces \nRetreat to which city %s",%s %s,\n
+425,battle,%s軍の兵糧を\n奪いました！,夺取了%s军\n的粮食！,奪取了%s軍\n的糧食！,Seized provisions from\n%s army!,%s,\n
+426,battle,%s軍に兵糧を\n奪われました！,粮食被%s军\n夺取了！,糧食被%s軍\n奪取了！,Provisions seized by\n%s army!,%s,\n
+427,battle,%sの部隊は、\n城内に退却%s,%s的部队\n撤退至城内%s,%s的部隊\n撤退至城内%s,%s's troops \nretreat into the castle %s,%s %s,\n
+440,battle,退却確率,撤退概率,撤退概率,Retreat Rate,,
+476,battle,%s様、%sは兵糧不足で,%s大人，%s因兵粮不足,%s大人，%s因兵糧不足,"Lord %s, %s due to lack of supplies",%s %s,
+509,battle,交戦中の都市は%s%s,交战中的都市为%s%s,交戰中的都市為%s%s,City in battle is %s%s,%s %s,
+516,battle,太守,太守,太守,Governor,,
+521,battle,本国に太守は\n任命%s,本国未任命\n太守%s,本國未任命\n太守%s,No governor appointed \nin capital %s,%s,\n
+524,battle,本国に太守は任命%s,本国无法任命太守%s,本國無法任命太守%s,Cannot appoint governor in capital %s,%s,
+536,battle,太守は解雇できません,无法解雇太守,無法解雇太守,Cannot dismiss the governor,,
+545,battle,戦争,战争,戰爭,War,,
+567,battle,野戦  %s,野战  %s,野戰  %s,Field Battle  %s,%s,
+568,battle, 攻城戦  %s, 攻城战  %s, 攻城戰  %s, Siege  %s,%s,
+572,battle,野戦,野战,野戰,Field Battle,,
+573,battle,攻城戦,攻城战,攻城戰,Siege Battle,,
+592,battle,兵士,士兵,士兵,Soldiers,,
+599,battle,\x1BC7%sでの戦いを再開します,在\x1BC7%s重新开始战斗,在\x1BC7%s重新開始戰斗,Resume battle at \x1BC7%s,%s,\x1BC7
+696,battle,戦争　:%s,战争:%s,戰爭:%s,War: %s,%s,
+745,battle,兵糧,军粮,軍糧,Provisions,,
+768,battle,戦争,战争,戰爭,War,,
+775,battle,を攻略します,将进攻,將進攻,will attack,,
+797,battle,兵士,兵士,兵士,Soldiers,,
+828,battle,%sの%sも\n攻め込んだようです,%s的%s也\n发起了进攻,%s的%s也\n發起了進攻,%s's %s also \nattacked,%s %s,\n
+829,battle,%sの%sは\n参戦を見合わせたようです,%s的%s似乎\n决定不参战,%s的%s似乎\n決定不參戰,%s's %s \nseems to have decided not to join the battle,%s %s,\n
+831,battle,迎撃してきました,发起了迎击,發起了迎擊,has launched a counterattack,,
+833,battle,軍の応援部隊,军的援军,軍的援軍,Army Reinforcements,,
+834,battle,兵糧庫,粮仓,糧倉,Granary,,
+847,battle,%sを攻める前に\n%sに%s\nを仕掛けましょう,攻打%s前\n对%s发动%s\n吧,攻打%s前\n對%s發動%s\n吧,"Before attacking %s\nagainst %s, launch %s\n",%s %s %s,\n \n
+848,battle,%sを攻める前に\n%sを\n仕掛けましょう,在攻打%s之前，\n让我们先\n施展%s,在攻打%s之前，\n讓我們先\n施展%s,"Before attacking %s,\nlet us\nemploy %s",%s %s,\n \n
+854,battle,戦争できる都市が%s,可以开战的都市是%s,可以開戰的都市是%s,Cities that can wage war: %s,%s,
+855,battle,兵が%s,兵力%s,兵力%s,Troops %s,%s,
+860,battle,%sの戦争には既に\n%sが参戦しています,在%s的战争中\n%s已经参战,在%s的戰爭中\n%s已經參戰,In %s's war\n%s has already joined,%s %s,\n
+862,battle,５部隊,5支部队,5支部隊,5 units,,
+863,battle,これ以上、応援部隊を\n送ることは%s,无法再派遣更多\n支援部队%s,無法再派遣更多\n支援部隊%s,Cannot send any more\nreinforcement troops %s,%s,\n
+865,battle,%sの兵士数が%u00人に\n%s,%s的士兵数为%u00人\n%s,%s的士兵數為%u00人\n%s,%s's troop count is %u00\n%s,%s %u %s,\n
+894,battle,しかし、出兵できる都市が\n%s,"但是,可以出兵的城市\n%s","但是,可以出兵的城市\n%s","However, cities available for deployment \n%s",%s,\n
+897,battle,属領から%sを\n参戦%s,从属领派遣%s参战\n%s,從屬領派遣%s參戰\n%s,"From vassal territory, dispatched %s to join the battle \n%s",%s %s,\n
+899,battle,、委任中の%sが\n%sへ攻め込みました,，委任中的%s向\n%s发起了进攻,，委任中的%s向\n%s發起了進攻,", the delegated %s invaded \n%s",%s %s,\n
+912,battle,、%sが\n%s軍に攻め込まれました,，%s\n遭到%s军进攻,，%s\n遭到%s軍進攻,", %s\nwas attacked by %s forces",%s %s,\n
+913,battle,、%sに%sの\n%s軍が攻めて来ました！,，%s遭到%s的\n%s军进攻！,，%s遭到%s的\n%s軍進攻！,", to %s, %s's\n%s army is attacking!",%s %s %s,\n
+915,battle,徴兵できません,无法征兵,無法征兵,Cannot recruit,,
+920,battle,兵士が人口を超えてしまうので,士兵数会超过人口,士兵數會超過人口,Soldiers would exceed population,,
+922,battle,兵が%s,兵力%s,兵力%s,Troops%s,%s,
+947,battle,兵糧が足りません,粮草不足,糧草不足,Insufficient provisions,,
+1007,battle,兵士士気%s,士兵士气%s,士兵士氣%s,Troop Morale %s,%s,
+1015,battle,兵糧,兵粮,兵糧,Rations,,
+1040,battle,兵糧,兵粮,兵糧,Food,,
+1056,battle,%s兵糧の%sを致して%s,%s兵粮进行%s%s,%s兵糧進行%s%s,"%s provisions, carry out %s%s",%s %s %s,
+1057,battle,兵糧が足りません,粮食不足,糧食不足,Insufficient food,,
+1058,battle,これ以上兵糧は売れません,无法卖出更多粮食,無法賣出更多糧食,Cannot sell more food,,
+1060,battle,金%u、兵糧%uに\n%s,金%u、兵粮%u到\n%s,金%u、兵糧%u到\n%s,"Gold %u, provisions %u to \n%s",%u %u %s,\n
+1061,battle,%s%sする兵糧がござ%s,%s没有%s的兵粮%s,%s沒有%s的兵糧%s,%s do not have provisions to %s %s,%s %s %s,
+1063,battle,これ以上兵糧は買えません,无法买入更多粮食,無法買入更多糧食,Cannot buy more food,,
+1122,battle,君主は現在長期戦中です,君主当前正在长期战中,君主當前正在长期戰中,The ruler is currently in an extended campaign,,
+1123,battle,本国 %s は\n現在長期戦中です,本国 %s 当前\n正在长期战中,本國 %s 當前\n正在长期戰中,Home nation %s is currently\nin an extended campaign,%s,\n
+1169,battle,兵士数を入力%s,输入士兵数%s,輸入士兵數%s,Enter troop count%s,%s,
+1174,battle,太守は必ず参戦します,太守必须参战,太守必須參戰,Prefect must participate,,
+1178,battle,太守は副将に%s,太守任命副将为%s,太守任命副將為%s,The Governor appoints a Lieutenant as %s,%s,
+1179,battle,       部隊を編成%s,       编成部队%s,       編成部隊%s,       Form Unit %s,%s,
+1191,battle,兵糧部隊,兵粮部队,兵糧部隊,Supply Unit,,
+1192,battle,正規部隊,正规部队,正規部隊,Regular Unit,,
+1193,battle,応援部隊,应援部队,應援部隊,Support Unit,,
+1205,battle,(長期戦中),(长期战中),(长期戰中),(Extended Battle),,
+1321,battle,%sが%sの部隊に\n一騎討ちを挑んできました,%s向%s的部队\n发起了单挑,%s向%s的部隊\n發起了單挑,%s challenged %s's unit\nto a duel,%s %s,\n
+1326,battle,攻撃%s,攻击%s,攻擊%s,Attack %s,%s,
+1331,battle,門の修復に失敗%s,城门修复失败%s,城門修復失敗%s,Gate repair failed %s,%s,
+1332,battle,%s様、\n退却できる都市が%s,%s大人，\n可以撤退的都市是%s,%s大人，\n可以撤退的都市是%s,"Lord %s,\nthe city to retreat to is %s",%s %s,\n
+1342,battle,%sの部隊は現在\n委任中ですが、解除%s,%s的部队目前\n处于委任中，是否解除%s,%s的部隊目前\n處於委任中，是否解除%s,"%s's unit is currently \ndelegated, will you cancel %s",%s %s,\n
+1343,battle,%sの部隊を委任します\n%s,将%s的部队设为委任\n%s,將%s的部隊設為委任\n%s,Delegate %s's unit \n%s,%s %s,\n
+1345,battle,%s様、%s軍の\nどの部隊に命令を出%s,%s大人，%s军的\n哪支部队要下达命令%s,%s大人，%s軍的\n哪支部隊要下達命令%s,"Lord %s, which unit of %s's army \nwill you give orders to %s",%s %s %s,\n
+1348,battle,この地での決戦を%s,在此地进行决战%s,在此地進行決戰%s,Engage in decisive battle here?%s,%s,
+1354,battle,%sは退却%s,%s已撤退%s,%s已撤退%s,%s has retreated %s,%s %s,
+1367,battle,%s太守の後任を\n選択%s,选择%s太守的\n继任者%s,選擇%s太守的\n繼任者%s,Select the successor for %s Governor \n %s,%s %s,\n
+1370,battle,%s太守の職は、\n%sが引き継ぎます,"%s太守的职务,\n由%s继承","%s太守的職務,\n由%s繼承","The position of %s Governor, \n %s will succeed",%s %s,\n
+1373,battle,謀反は失敗し、\n%sらは逃亡%s,"谋反失败,\n %s等人逃走%s","謀反失敗,\n %s等人逃走%s","Rebellion failed, \n %s and others fled %s",%s %s,\n
+1374,battle,%s様、謀反軍が勝利し\n%sで%sが独立%s,"%s大人,叛军胜利\n在%s,%s独立%s","%s大人,叛軍勝利\n在%s,%s獨立%s","Lord %s, the rebels have won\nat %s, %s declared independence%s",%s %s %s %s,\n
+1380,battle,住民や兵士が続々と\n病に倒れて%s,居民和士兵接连\n病倒%s,居民和士兵接連\n病倒%s,Residents and soldiers are falling \nill one after another %s,%s,\n
+1393,battle,%s様を慕って、%sに\n%d00人の義勇兵が集まりました,"仰慕%s大人,在%s\n集结了%d00名义勇兵","仰慕%s大人,在%s\n集結了%d00名義勇兵","Admiring Lord %s, at %s\n%d00 volunteer soldiers gathered",%s %s %d,\n
+1394,battle,%sの善政が評判となり\n%sに義勇兵が集まっています,%s的善政广受好评，\n义勇兵正在向%s集结,%s的善政廣受好評，\n義勇兵正在向%s集結,"%s's good governance has gained a reputation, and \nvolunteer soldiers are gathering in %s",%s %s,\n
+1407,battle,%s%s%sが\n%sへ攻め込みました,%s%s%s向\n%s发起进攻,%s%s%s向\n%s發起進攻,%s %s %s attacked \n%s,%s %s %s %s,\n
+7,diplomacy,%s族が約束通り\n%sへ攻め込んだ様子です,%s族按照约定\n进攻了%s,%s族按照約定\n進攻了%s,The %s tribe attacked %s\nas promised,%s %s,\n
+20,diplomacy,%sと%sが\n同盟を結んだようです,%s与%s似乎\n结成了同盟,%s與%s似乎\n結成了同盟,%s and %s have\nformed an alliance,%s %s,\n
+21,diplomacy,%sは、%sに\n援軍を要請しました,%s向%s请求\n援军,%s向%s請求\n援軍,%s requested reinforcements from\n%s,%s %s,\n
+22,diplomacy,%sは%sへの\n援軍の要請を拒絶しました,%s拒绝了向%s的\n援军请求,%s拒絕了向%s的\n援軍請求,%s refused the request for\nreinforcements to %s,%s %s,\n
+23,diplomacy,%sが%sから%sへ\n援軍を派遣しました,%s从%s向%s派遣了\n援军,%s從%s向%s派遣了\n援軍,%s dispatched reinforcements from %s to %s\n,%s %s %s,\n
+57,diplomacy,外交,外交,外交,Diplomacy,,
+108,diplomacy,外交,外交,外交,Diplomacy,,
+178,diplomacy,%sは\n約束通り%s,%s按照\n约定%s,%s按照\n約定%s,%s as \npromised %s,%s %s,\n
+181,diplomacy,約束は破られました！\n%sは寝返りませんでした,约定被打破了！\n%s没有倒戈,約定被打破了！\n%s沒有倒戈,The promise was broken! \n%s did not defect,%s,\n
+225,diplomacy,共同,联合,聯合,Joint,,
+284,diplomacy,共同,共同,共同,Joint,,
+423,diplomacy,停戦は今、行うことが\n%s,现在无法%s\n停战,現在無法%s\n停戰,Cannot cease fire\n%s now,%s,\n
+753,diplomacy,を進呈致しました,作为谢礼,作為謝禮,as thanks,,
+754,diplomacy,が進呈されました,已赠送,已贈送,has been presented,,
+758,diplomacy,金 %u、\n兵糧 %uを進呈致しました,奉上金%u、\n粮食%u,奉上金%u、\n糧食%u,"Presented %u gold, \n %u provisions",%u %u,\n
+760,diplomacy,金 %u、\n兵糧 %uが進呈されました,获赠金%u、\n粮食%u,獲贈金%u、\n糧食%u,"Received %u gold, \n %u provisions",%u %u,\n
+761,diplomacy,協力してくれた%s軍に\n対し、約束通り支払えないので,无法按约定向协助我方的%s军支付\n,無法按約定向協助我方的%s軍支付\n,Cannot pay the %s forces as promised\n for their assistance,%s,\n
+763,diplomacy,本国の国力から\n %u％を進呈致%s,从本国国力中\n进献%u％%s,從本國國力中\n進獻%u％%s,From our home country's strength\npresent %u percent%s,%u %s,\n
+764,diplomacy,国力から\n %u％を進呈致%s,从国力中\n进献%u％%s,從國力中\n進獻%u％%s,From national strength\npresent %u percent%s,%u %s,\n
+765,diplomacy,%sは、約束通りの\n謝礼を払うことが出来ず,%s无法支付\n约定的酬劳,%s無法支付\n約定的酬勞,%s cannot pay the \n promised reward,%s,\n
+766,diplomacy,別の物を進呈してきました,进呈了其他物品,進呈了其他物品,has presented another item instead,,
+767,diplomacy,同盟,同盟,同盟,Alliance,,
+825,diplomacy,共同作戦軍,联合作战军,聯合作戰軍,Allied Forces,,
+836,diplomacy,共同作戦,联合作战,聯合作戰,Joint Operation,,
+888,diplomacy,共同作戦軍,联合作战军,聯合作戰軍,Joint Operation Forces,,
+889,diplomacy,援軍,援军,援軍,Reinforcements,,
+893,diplomacy,共同作戦を約した%s軍が\n%sに攻め込みました,约定共同作战的%s军向\n%s发起了进攻,約定共同作戰的%s軍向\n%s發起了進攻,"The %s forces, who promised joint operations, invaded \n%s",%s %s,\n
+895,diplomacy,約束通り%sを\n派遣%s,按照约定派遣%s前往\n%s,按照約定派遣%s前往\n%s,Dispatched %s to \n%s as promised,%s %s,\n
+901,diplomacy,%s様、%sが%sに\n%sへの援軍を求めてきました,%s大人，%s在%s请求向\n%s派遣援军,%s大人，%s在%s請求向\n%s派遣援軍,"Lord %s, %s at %s is requesting reinforcements to \n%s",%s %s %s %s,\n
+906,diplomacy,%s殿は我が軍の\n要請に応え、兵を出して\nくれるそうです,"%s大人答应了我军的\n请求,将派兵\n支援","%s大人答應了我軍的\n請求,將派兵\n支援",Lord %s has responded to our army's \n request and will send troops \n to help,%s,\n \n
+907,diplomacy,使者　,使者　,使者　,Envoy　,,
+910,diplomacy,敵の兵力はおよそ%d00です\n%sを要請%s,敌军兵力约%d00\n请求%s%s,敵軍兵力約%d00\n請求%s%s,Enemy strength is about %d00\nRequest %s%s,%d %s %s,\n
+973,diplomacy,使者:,使者:,使者:,Envoy:,,
+974,diplomacy,同盟を結んでいる君主,已结盟的君主,已結盟的君主,Allied ruler,,
+977,diplomacy,同盟を結ぶ君主,缔结同盟的君主,締結同盟的君主,Lord to form alliance with,,
+978,diplomacy,共同作戦可能な君主,可以共同作战的君主,可以共同作戰的君主,Lord available for joint operation,,
+982,diplomacy,%s殿と%sを共同で\n攻める約束を取り消%s,取消与%s殿共同\n进攻%s的约定%s,取消與%s殿共同\n進攻%s的約定%s,"With Lord %s, jointly attack %s\ncancel that promise%s",%s %s %s,\n
+983,diplomacy,共同作戦可能な都市が\n%s,可以共同作战的城市为\n%s,可以共同作戰的城市為\n%s,Cities available for joint operations are \n%s,%s,\n
+985,diplomacy,共同作戦可能な君主が\n%s,可共同作战的君主\n%s,可共同作戰的君主\n%s,No lords available for joint operations\n%s,%s,\n
+990,diplomacy,同盟を破棄,废除同盟,廢除同盟,Break alliance,,
+1002,diplomacy,どの異民族に要請%s,向哪个异民族请求%s,向哪個異民族請求%s,Request which tribe%s,%s,
+1004,diplomacy,君主が交戦中なので\n外交は%s,君主正在交战\n无法外交%s,君主正在交戰\n無法外交%s,Lord is at war\nDiplomacy unavailable%s,%s,\n
+1008,diplomacy,、%sが\n同盟を破棄して参りました,，%s已经\n废除了同盟,，%s已經\n廢除了同盟,", %s has \nBROKEN the alliance",%s,\n
+1143,diplomacy,同盟,同盟,同盟,Alliance,,
+1144,diplomacy,共同作戦,共同作战,共同作戰,Joint Campaign,,
+1148,diplomacy,侵略要請,侵略请求,侵略請求,Invasion Request,,
+1150,diplomacy,要請:%s侵攻,请求:进攻%s,請求:進攻%s,Request: Invade %s,%s,
+1151,diplomacy,要請:%s,请求:%s,請求:%s,Request: %s,%s,
+1152,diplomacy,同盟%2d年,同盟%2d年,同盟%2d年,Alliance %2d years,%2d,
+1194,diplomacy,共同部隊,共同部队,共同部隊,Joint Unit,,
+1211,diplomacy,応援%6ld      %-6ld共同,支援%6ld      %-6ld共同,支援%6ld      %-6ld共同,Support %6ld      %-6ld Joint,%6l %-6l,
+1356,diplomacy,%sを使者に\n任命%s,任命%s为使者\n，%s,任命%s為使者\n，%s,Appoint %s as envoy\n%s,%s %s,\n
+1364,diplomacy,%s様、%sとの\n同盟期間が終了しました,%s大人，与%s的\n同盟期限已结束,%s大人，與%s的\n同盟期限已結束,"Lord %s, the alliance period with %s\nhas ended",%s %s,\n
+25,domestic, 金 ,金,金,Gold,,
+35,domestic,金,金,金,Gold,,
+53,domestic,開発,开发,開發,Develop,,
+54,domestic,治水,治水,治水,Irrigation,,
+55,domestic,商業,商业,商業,Commerce,,
+60,domestic,製造,制造,制造,Manufacture,,
+98,domestic,その都市は選べません,无法选择该城市,無法選擇該城市,That city cannot be selected,,
+103,domestic,武器製造,武器制造,武器制造,Manufacture,,
+268,domestic,金100かかりますが\n%s,需要花费100金\n%s,需要花費100金\n%s,It will cost 100 gold \n%s,%s,\n
+269,domestic,軍資金が足りません,军资金不足,軍資金不足,Insufficient funds,,
+369,domestic,%sの統治都市です\n旗揚げは%s,这是%s统治的都市\n起兵为%s,這是%s統治的都市\n起兵為%s,This is %s's city\nRaise army: %s,%s %s,\n
+404,domestic,隣接都市,邻近城市,鄰近城市,Adjacent City,,
+406,domestic,捕虜武将をどの都市に\n移動%s,俘虏武将移往\n哪座城市%s,俘虜武將移往\n哪座城市%s,To which city will\nprisoner officers be moved %s,%s,\n
+587,domestic,金が足りません,金钱不足,金錢不足,Insufficient funds,,
+588,domestic,資金を変更%s 残%5u,变更资金%s 余%5u,變更資金%s 餘%5u,Change funds %s Remaining %5u,%s %5u,
+746,domestic,金,金,金,Gold,,
+791,domestic,土地開発,土地开发,土地開發,Land Development,,
+792,domestic,治水,治水,治水,Flood Control,,
+793,domestic,商業,商业,商業,Commerce,,
+794,domestic,技術開発,技术开发,技術開發,Technology,,
+795,domestic,訓練,训练,訓練,Training,,
+796,domestic,武器製造,武器制造,武器制造,Weapon Production,,
+800,domestic,%s製造中,制造中%s,制造中%s,Producing %s,%s,
+802,domestic,残資金  %4u,剩余资金  %4u,剩餘資金  %4u,Remaining funds  %4u,%4u,
+809,domestic,移動できる都市が%s,没有可移动的都市%s,沒有可移動的都市%s,No cities available to move to %s,%s,
+810,domestic,どの都市に移動%s,移动到哪个都市%s,移動到哪個都市%s,Move to which city %s,%s,
+820,domestic,輸送できる都市が\n%s,没有可以运输的都市\n%s,沒有可以運輸的都市\n%s,no city to transport to \n%s,%s,\n
+822,domestic,どの都市に輸送%s,运输到哪个都市%s,運輸到哪個都市%s,Transport to which city %s,%s,
+871,domestic,訓練を,训练,訓練,Training,,
+872,domestic,金%u、%dカ月掛かります,金%u，需要%d个月,金%u，需要%d個月,"Gold %u, will take %d months",%u %d,
+875,domestic,どの武器を製造%s,制造哪种武器%s,制造哪種武器%s,Which weapon to produce?%s,%s,
+876,domestic,これ以上、製造できません,无法再制造了,無法再制造了,Cannot produce any more,,
+877,domestic,金が足りません,金钱不足,金錢不足,Insufficient gold,,
+878,domestic,%sをいくつ製造%s,制造多少个%s %s,制造多少個%s %s,How many %s will you manufacture %s,%s %s,
+918,domestic,金が,金钱,金錢,Gold,,
+919,domestic,米が,粮食,糧食,Food,,
+923,domestic,現在訓練を実行中です,当前正在执行训练,當前正在執行訓練,Currently training,,
+926,domestic,製造中です,制造中,制造中,In production,,
+938,domestic,金が%s,金钱%s,金錢%s,Gold %s,%s,
+951,domestic,%sの民忠誠度が%dに\n%s,%s的民众忠诚度对%d\n%s,%s的民眾忠誠度對%d\n%s,%s's public loyalty to %d \n %s,%s %d %s,\n
+964,domestic,金が足りません,金钱不足,金錢不足,Insufficient gold,,
+965,domestic,金を一人,给一人金钱,給一人金錢,Give gold to one,,
+966,domestic,金を,给金钱,給金錢,Give gold,,
+997,domestic,金が%s,金%s,金%s,Gold%s,%s,
+1001,domestic,どの都市を侵略%s,侵略哪座城市%s,侵略哪座城市%s,Which city to invade%s,%s,
+1003,domestic,侵略させる都市が%s,没有可侵略的城市%s,沒有可侵略的城市%s,No cities to invade%s,%s,
+1014,domestic,金,金,金,Gold,,
+1039,domestic,その都市は委任中です,该都市正在委任中,該都市正在委任中,That city is currently delegated,,
+1062,domestic,金が足りません,金钱不足,金錢不足,Insufficient gold,,
+1065,domestic,%s武器の%sを致して%s,%s已%s武器%s,%s已%s武器%s,%s have %s weapons %s,%s %s %s,
+1073,domestic,計略を仕掛ける都市が\n%s,策略目标城市为\n%s,策略目標城市為\n%s,The city to deploy the stratagem is \n%s,%s,\n
+1083,domestic,%sの都市開発計画の文書を\n発見%s,发现了%s的\n城市开发计划文件%s,發現了%s的\n城市開發計划文件%s,Discovered %s's\nurban development plan documents %s,%s %s,\n
+1084,domestic,%sの開発度が%2d上昇%s,%s的开发度上升了%2d。%s,%s的開發度上升了%2d。%s,%s's development increased by %2d.%s,%s %2d %s,
+1086,domestic,%sの治水度が%2d上昇%s,%s的治水度上升了%2d。%s,%s的治水度上升了%2d。%s,%s's flood control increased by %2d.%s,%s %2d %s,
+1088,domestic,%sの商業値が%2d上昇%s,%s的商业值上升了%2d。%s,%s的商業值上升了%2d。%s,%s's commerce increased by %2d.%s,%s %2d %s,
+1091,domestic,開発技術,开发技术,開發技術,Development,,
+1092,domestic,治水技術,治水技术,治水技術,Flood Control,,
+1093,domestic,商業知識,商业知识,商業知識,Commerce,,
+1095,domestic,開発力,开发力,開發力,Development,,
+1096,domestic,治水度,治水度,治水度,Flood Control,,
+1097,domestic,商業値,商业值,商業值,Commerce,,
+1127,domestic,製造,制造,制造,Produce,,
+1128,domestic,訓練,训练,訓練,Train,,
+1155,domestic,金:%4d 糧:%4d,金:%4d 粮:%4d,金:%4d 糧:%4d,Gold:%4d Food:%4d,%4d %4d,
+1161,domestic,金%8u,金%8u,金%8u,Gold %8u,%8u,
+1224,domestic,製造,制造,制造,Produce,,
+1225,domestic,訓練,训练,訓練,Train,,
+1390,domestic,%s流域に洪水が発生し\n周辺都市で被害が出ています,%s流域发生洪水，\n周边都市受到损害,%s流域發生洪水，\n周邊都市受到損害,Flooding has occurred in the %s basin \n and surrounding cities are suffering damage,%s,\n
+1395,domestic,%s様、%sは資金不足で俸禄が支給%sでした,%s大人，%s因资金不足无法支付%s俸禄,%s大人，%s因資金不足無法支付%s俸禄,"Lord %s, %s was unable to pay %s salaries due to insufficient funds",%s %s %s,
+80,format_fragment,%s\n%s,%s\n%s,%s\n%s,%s\n%s,%s %s,\n
+86,format_fragment,%8s、,"%8s,","%8s,","%8s,",%8s,
+92,format_fragment,期間を入力%s,输入期间%s,輸入期間%s,Enter duration %s,%s,
+94,format_fragment,その方面には既に\n密偵が潜入して%s,该地区已有\n密探潜入%s,該地區已有\n密探潛入%s,That region already has\na spy infiltrated%s,%s,\n
+96,format_fragment,どの方面を捜索%s,搜索哪个方面%s,搜索哪個方面%s,Which region to search %s,%s,
+99,format_fragment,\x1BC0%2d/%2d,\x1BC0%2d/%2d,\x1BC0%2d/%2d,\x1BC0%2d/%2d,%2d %2d,\x1BC0
+118,format_fragment,%s  %s,%s  %s,%s  %s,%s  %s,%s %s,
+121,format_fragment,%s  ,%s  ,%s  ,%s  ,%s,
+122,format_fragment,%s%s,%s%s,%s%s,%s%s,%s %s,
+165,format_fragment,%sが怪我を%s,%s受伤%s,%s受傷%s,%s was injured %s,%s %s,
+166,format_fragment,%s%s,%s%s,%s%s,%s%s,%s %s,
+167,format_fragment,今の突撃で%s%s,本次冲锋%s%s,本次衝鋒%s%s,In this charge %s%s,%s %s,
+177,format_fragment,埋伏していた%sが\n%s,埋伏的%s进行了\n%s,埋伏的%s進行了\n%s,%s who was lying in ambush \n%s,%s %s,\n
+179,format_fragment,%sは我々の説得に応じ\n%s,%s响应了我们的劝说\n%s,%s響應了我們的勸說\n%s,%s responded to our persuasion \n%s,%s %s,\n
+182,format_fragment,%sは忠義の者でした,%s是忠义之士,%s是忠義之士,%s is a loyal warrior,%s,
+183,format_fragment,%sは我々の説得には\n応じませんでした,%s没有\n接受我方的劝说,%s沒有\n接受我方的勸說,%s did not \n respond to our persuasion,%s,\n
+186,format_fragment,このような場所で\n寝返りは%s,在这种地方\n倒戈%s,在這種地方\n倒戈%s,In such a place \n defection is %s,%s,\n
+187,format_fragment,このような状況で\n寝返りは%s,在这种情况下\n叛变是%s,在這種情況下\n叛變是%s,In this situation\ndefection is %s,%s,\n
+223,format_fragment,%s(%s)軍が\n到着%s,%s(%s)军\n到达%s,%s(%s)軍\n到達%s,%s (%s) army has\narrived %s,%s %s %s,\n
+251,format_fragment,%-3d,%-3d,%-3d,%-3d,%-3d,
+252,format_fragment,%2d,%2d,%2d,%2d,%2d,
+253,format_fragment,%-8s,%-8s,%-8s,%-8s,%-8s,
+254,format_fragment,%s軍,%s军,%s軍,%s Army,%s,
+255,format_fragment,%6lu,%6lu,%6lu,%6lu,%6l,
+256,format_fragment,%5u,%5u,%5u,%5u,%5u,
+258,format_fragment,%8s,%8s,%8s,%8s,%8s,
+259,format_fragment,%-8s,%-8s,%-8s,%-8s,%-8s,
+260,format_fragment,%-3d,%-3d,%-3d,%-3d,%-3d,
+267,format_fragment,すべての命令を終了します\n%s,结束所有命令\n%s,結束所有命令\n%s,End all commands \n%s,%s,\n
+275,format_fragment,これ以上出陣%s,无法再出阵%s,無法再出陣%s,Cannot deploy %s,%s,
+276,format_fragment,配置できる場所が%s,没有可配置的位置%s,沒有可配置的位置%s,No deployable positions %s,%s,
+278,format_fragment,%s%s,%s%s,%s%s,%s%s,%s %s,
+286,format_fragment,%s軍の\n委任解除が出来ます\nＢボタンで受付中 %d,%s军的\n可以解除委任\n按B键受理中 %d,%s軍的\n可以解除委任\n按B鍵受理中 %d,%s army's\ncan cancel delegation\nPress B to accept %d,%s %d,\n \n
+287,format_fragment,%d,%d,%d,%d,%d,
+288,format_fragment,%s軍の委任を\n解除%s,%s军的委任\n解除%s,%s軍的委任\n解除%s,%s army's delegation\ncancel %s,%s %s,\n
+320,format_fragment,代表　%s,代表　%s,代表　%s,Rep. %s,%s,
+321,format_fragment,%s　%s,%s　%s,%s　%s,%s　%s,%s %s,
+328,format_fragment,\x1BC0%8s軍 %s %s軍,\x1BC0%8s军 %s %s军,\x1BC0%8s軍 %s %s軍,\x1BC0%8s army %s %s army,%8s %s %s,\x1BC0
+329,format_fragment,0%8s軍 %s %s軍,%8s军 %s %s军,%8s軍 %s %s軍,%8s Army %s %s Army,%8s %s %s,
+330,format_fragment,%s %s軍,%s %s军,%s %s軍,%s %s Army,%s %s,
+331,format_fragment,%8s,%8s,%8s,%8s,%8s,
+332,format_fragment,%s,%s,%s,%s,%s,
+334,format_fragment,%sを%s,%s至%s,%s至%s,%s to %s,%s %s,
+342,format_fragment,、%sが\n%sして%s,，%s在\n%s了%s,，%s在\n%s了%s,", %s \n%s %s",%s %s %s,\n
+361,format_fragment,%s,%s,%s,%s,%s,
+363,format_fragment,%sで,%s中,%s中,in %s,%s,
+366,format_fragment,援助を求められる人物が\n%s,没有可以请求援助的人物\n%s,沒有可以請求援助的人物\n%s,No one available to request aid from\n%s,%s,\n
+368,format_fragment,%sが\n%sで旗揚げ%s,%s\n在%s起兵%s,%s\n在%s起兵%s,%s\nraised an army at %s%s,%s %s %s,\n
+370,format_fragment,%sで旗揚げ%s,在%s起兵%s,在%s起兵%s,Raise army at %s %s,%s %s,
+371,format_fragment,(%d)回行います,(%d)次执行,(%d)次執行,Execute (%d) times,%d,
+372,format_fragment,%sが\n怪我を%s,%s\n受伤了%s,%s\n受傷了%s,%s\nwas injured%s,%s %s,\n
+373,format_fragment,%sが\n大怪我を%s,%s\n受了重伤%s,%s\n受了重傷%s,%s\nwas severely injured%s,%s %s,\n
+379,format_fragment,どの天候に%s,选择哪种天气%s,選擇哪種天氣%s,Which weather %s,%s,
+387,format_fragment,どの風向きに%s,选择哪个风向%s,選擇哪個風向%s,Which wind direction %s,%s,
+391,format_fragment,落雷を起こします\n%s,引发落雷\n%s,引發落雷\n%s,Summon lightning\n%s,%s,\n
+416,format_fragment,この状況で\n降伏は%s,这种情况下\n无法投降%s,這種情況下\n無法投降%s,Cannot surrender\nin this situation%s,%s,\n
+417,format_fragment,降伏%s,投降%s,投降%s,Surrender%s,%s,
+418,format_fragment,開城を承知%s,同意开城%s,同意開城%s,Accept surrender%s,%s,
+428,format_fragment,%sが\n死亡%s！,%s已\n阵亡%s！,%s已\n陣亡%s！,%s has \ndied %s!,%s %s,\n
+454,format_fragment,%sがその遺志を継ぎ、\n%sと%s,%s继承其遗志，\n与%s和%s,%s繼承其遺志，\n與%s和%s,"%s inherits their will,\nwith %s and %s",%s %s %s,\n
+457,format_fragment,世に聞こえし%s、\n今ここに散る・・・,闻名天下的%s，\n如今在此陨落……,聞名天下的%s，\n如今在此隕落……,"The renowned %s,\nnow falls here...",%s,\n
+458,format_fragment,%sの一族は歴史から、\nその姿を消した,%s一族从历史中，\n消失了身影,%s一族從歷史中，\n消失了身影,The %s clan has\nvanished from history,%s,\n
+460,format_fragment,%sで,在%s,在%s,In %s,%s,
+497,format_fragment,%3d %2d,%3d %2d,%3d %2d,%3d %2d,%3d %2d,
+498,format_fragment,%8s,%8s,%8s,%8s,%8s,
+506,format_fragment,%sを%s型で%sします,将%s设为%s型%s,將%s設為%s型%s,Set %s as %s type %s,%s %s %s,
+507,format_fragment,%sを%s地に戻します,将%s送回%s地,將%s送回%s地,Return %s to %s territory,%s %s,
+512,format_fragment,属領が%s,属领%s,屬領%s,Vassal %s,%s,
+519,format_fragment,%s%s担当%sに%s,%s由%s负责的%s被%s,%s由%s负責的%s被%s,%s %s in charge %s was %s,%s %s %s %s,
+520,format_fragment,%s%s担当%sに\n%s,%s%s负责%s在\n%s,%s%s负責%s在\n%s,%s%s in charge of %s at \n%s,%s %s %s %s,\n
+525,format_fragment,%sは既に%s職に就いて%s,%s已经担任%s职务%s,%s已經擔任%s職務%s,%s already holds %s position %s,%s %s %s,
+532,format_fragment,%s%s%s%s,%s %s %s %s,%s %s %s %s,%s %s %s %s,%s %s %s %s,
+534,format_fragment,%s%s\n%s%s%s,%s %s \n%s %s %s,%s %s \n%s %s %s,%s %s \n%s %s %s,%s %s %s %s %s,\n
+537,format_fragment,%sが\n野に下って%s,%s已\n下野%s,%s已\n下野%s,%s has \nbecome a wanderer %s,%s %s,\n
+538,format_fragment,どのアイテムを没収%s,没收哪个道具%s,沒收哪個道具%s,Which item to confiscate%s,%s,
+540,format_fragment,本当に放浪%s,真的要流浪%s,真的要流浪%s,Really wander%s,%s,
+550,format_fragment,%s%sは%sです\n%s,%s%s为%s\n%s,%s%s為%s\n%s,%s%s is %s\n%s,%s %s %s %s,\n
+559,format_fragment,%sはコンピュータが\n担当します,%s由电脑\n控制,%s由電腦\n控制,%s will be\ncomputer-controlled,%s,\n
+563,format_fragment,%3d[%2d\\ %s,%3d[%2d\\ %s,%3d[%2d\\ %s,%3d[%2d \ \ %s,%3d %2d %s,
+566,format_fragment,シナリオ%s,剧本%s,劇本%s,Scenario %s,%s,
+569,format_fragment,%s,%s,%s,%s,%s,
+577,format_fragment,このデータに上書きします\n%s,覆盖此数据\n%s,覆蓋此數據\n%s,Overwrite this data\n%s,%s,\n
+581,format_fragment,%s,%s,%s,%s,%s,
+584,format_fragment,\x1BC1%3u,\x1BC1%3u,\x1BC1%3u,\x1BC1%3u,%3u,\x1BC1
+585,format_fragment,\x1BC0%4u\x1BC7,\x1BC0%4u\x1BC7,\x1BC0%4u\x1BC7,\x1BC0%4u\x1BC7,%4u,\x1BC0 \x1BC7
+590,format_fragment,%s,%s,%s,%s,%s,
+602,format_fragment,%3d,%3d,%3d,%3d,%3d,
+603,format_fragment,%2d,%2d,%2d,%2d,%2d,
+604,format_fragment,親^%s,父%s,父%s,Father %s,%s,
+606,format_fragment,子^%s,子%s,子%s,Son %s,%s,
+610,format_fragment,%2d歳,%2d岁,%2d歲,%2d yrs,%2d,
+611,format_fragment,%-10s,%-10s,%-10s,%-10s,%-10s,
+612,format_fragment,%-8s,%-8s,%-8s,%-8s,%-8s,
+617,format_fragment,性別を入力%s,输入性别%s,輸入性別%s,Enter gender%s,%s,
+623,format_fragment,\x1BC7%2d,\x1BC7%2d,\x1BC7%2d,\x1BC7%2d,%2d,\x1BC7
+631,format_fragment,血縁者が多すぎます\n親子関係設定は行な%s,血缘者过多\n无法设定亲子关系%s,血緣者過多\n無法設定親子關系%s,Too many relatives\nCannot set parent-child relation %s,%s,\n
+657,format_fragment,%d/%d,%d/%d,%d/%d,%d/%d,%d %d,
+658,format_fragment,%-9s,%-9s,%-9s,%-9s,%-9s,
+659,format_fragment,%-11s,%-11s,%-11s,%-11s,%-11s,
+660,format_fragment,名前を入力%s,输入名字%s,輸入名字%s,Enter Name%s,%s,
+662,format_fragment,読み仮名を入力%s,输入假名读音%s,輸入假名讀音%s,Enter Reading%s,%s,
+671,format_fragment,%2d歳,%2d岁,%2d歲,%2d,%2d,
+672,format_fragment,%3d,%3d,%3d,%3d,%3d,
+677,format_fragment,%s人まで選択できます,最多可选择%s人,最多可選擇%s人,Select up to %s,%s,
+679,format_fragment,\x1BC0%-10s,\x1BC0%-10s,\x1BC0%-10s,\x1BC0%-10s,%-10s,\x1BC0
+680,format_fragment,%-8s,%-8s,%-8s,%-8s,%-8s,
+683,format_fragment,%sで,通过%s,通過%s,With %s,%s,
+687,format_fragment,\x1BC2%d/%d\x1BC7,\x1BC2%d/%d\x1BC7,\x1BC2%d/%d\x1BC7,\x1BC2%d/%d\x1BC7,%d %d,\x1BC2 \x1BC7
+694,format_fragment,シナリオ:%s,剧本:%s,劇本:%s,Scenario: %s,%s,
+699,format_fragment,モード :%s,模式:%s,模式:%s,Mode: %s,%s,
+705,format_fragment,レベル :%s,等级:%s,等級:%s,Level: %s,%s,
+720,format_fragment,%s,%s,%s,%s,%s,
+733,format_fragment,%sは逃がされて\n放浪の身と%s,%s被放走\n成为流浪者%s,%s被放走\n成為流浪者%s,%s was released \n and became a wanderer %s,%s %s,\n
+743,format_fragment,協力してくれた%s軍に\n,给协助我们的%s军\n,給協助我們的%s軍\n,To the %s army that helped us \n,%s,\n
+744,format_fragment,%s殿より謝礼として\n,%s殿赠予\n,%s殿贈予\n,Lord %s presented \n,%s,\n
+755,format_fragment,%s %u%s,%s %u%s,%s %u%s,%s %u%s,%s %u %s,
+756,format_fragment,%s%s,%s%s,%s%s,%s%s,%s %s,
+757,format_fragment,協力してくれた\n%s軍に対し、,"对协助我方的\n%s军,","對協助我方的\n%s軍,","To the %s forces who assisted us,\n",%s,\n
+759,format_fragment,%sより\n協力の謝礼として\n,%s为答谢\n协助而赠送了\n,%s為答謝\n協助而贈送了\n,%s presented as thanks for\n cooperation:\n,%s,\n \n
+769,format_fragment,%sとの%s\x1BC7,与%s的%s\x1BC7,與%s的%s\x1BC7,With %s: %s\x1BC7,%s %s,\x1BC7
+779,format_fragment,  %2d ,  %2d ,  %2d ,  %2d ,%2d,
+780,format_fragment,済%2d ,已%2d ,已%2d ,Done %2d ,%2d,
+789,format_fragment,、%sに\n%s殿が参って%s,，%s处\n%s大人前来拜访%s,，%s處\n%s大人前來拜訪%s,"At %s, \n%s has come to visit %s",%s %s %s,\n
+801,format_fragment,%s度   %3d,%s度   %3d,%s度   %3d,%s度   %3d,%s %3d,
+805,format_fragment,%u,%u,%u,%u,%u,
+806,format_fragment,%d,%d,%d,%d,%d,
+811,format_fragment,すべてのものを\n移動%s,移动所有物品\n%s,移動所有物品\n%s,Move all items \n%s,%s,\n
+814,format_fragment,移動%s,移动%s,移動%s,Move %s,%s,
+817,format_fragment,一部を山賊に\n%s%s,一部分被山贼\n%s%s,一部分被山賊\n%s%s,A portion was \n%s%s by bandits,%s %s,\n
+818,format_fragment,輸送したもののほとんどを\n%s%s,运输的大部分被\n%s%s,運輸的大部分被\n%s%s,Most of what was transported was \n%s%s,%s %s,\n
+819,format_fragment,輸送中にすべてのものを\n%s%s,运输途中所有物品被\n%s%s,運輸途中所有物品被\n%s%s,All goods were \n%s%s during transport,%s %s,\n
+821,format_fragment,輸送できる物資が\n%s,没有可以运输的物资\n%s,沒有可以運輸的物資\n%s,no supplies to transport \n%s,%s,\n
+846,format_fragment,この%sが\n%sに%sへの\n%sを頼んできます,在下%s\n将请求%s对%s\n执行%s,在下%s\n將請求%s對%s\n執行%s,"I, %s,\nwill ask %s about %s\nto carry out %s",%s %s %s %s,\n \n
+849,format_fragment,%sの%sに\n%sを行いましょう,对%s的%s\n执行%s吧,對%s的%s\n執行%s吧,On %s's %s\nlet's carry out %s,%s %s %s,\n
+851,format_fragment,この%sが\n%sとして\n%sに参りましょう,在下%s\n将以%s身份\n前往%s,在下%s\n將以%s身份\n前往%s,"I, %s,\nwill go as %s\nto %s",%s %s %s,\n \n
+866,format_fragment,%u00,%u00,%u00,%u00,%u,
+891,format_fragment,%s%s,%s%s,%s%s,%s%s,%s %s,
+892,format_fragment,%sを派遣%s,派遣%s%s,派遣%s%s,Deploy %s%s,%s %s,
+904,format_fragment,%sで,在%s,在%s,At %s,%s,
+908,format_fragment,%sからの%sが\nこちらに向かっています,来自%s的%s\n正在向这边来,來自%s的%s\n正在向這邊來,"From %s, %s\nis heading this way",%s %s,\n
+909,format_fragment,残念ながら%sからの%sは\n%s,"很遗憾,来自%s的%s\n%s","很遺憾,來自%s的%s\n%s","Unfortunately, from %s, %s\n%s",%s %s %s,\n
+925,format_fragment,%u,%u,%u,%u,%u,
+932,format_fragment,%sで,用%s,用%s,With%s,%s,
+939,format_fragment,アイテムが%s,道具%s,道具%s,Item %s,%s,
+940,format_fragment,どれを%s,%s哪个,%s哪個,Which %s,%s,
+941,format_fragment,%sを%s,%s%s,%s%s,%s %s,%s %s,
+942,format_fragment,%u,%u,%u,%u,%u,
+943,format_fragment,%d,%d,%d,%d,%d,
+958,format_fragment,%sに囚われていた\n%sを解放%s,解放被%s囚禁的\n%s%s,解放被%s囚禁的\n%s%s,Held captive by %s\nrelease %s%s,%s %s %s,\n
+959,format_fragment,%u,%u,%u,%u,%u,
+968,format_fragment,援助することは%s,援助%s,援助%s,Provide aid%s,%s,
+969,format_fragment,%u,%u,%u,%u,%u,
+970,format_fragment,%d,%d,%d,%d,%d,
+979,format_fragment,%sが\n%s,%s正在\n%s,%s正在\n%s,%s is \n%s,%s %s,\n
+987,format_fragment,進物する物が%s,没有可赠送的物品%s,沒有可贈送的物品%s,No gifts available%s,%s,
+992,format_fragment,%sとの%s%s,与%s的%s%s,與%s的%s%s,With %s: %s%s,%s %s %s,
+996,format_fragment,%sとの交換で,与%s交换,與%s交換,In exchange for %s,%s,
+999,format_fragment,敵に囚われている者は\n%s,被敌方俘虏的人\n%s,被敵方俘虜的人\n%s,Captives held by the enemy\n%s,%s,\n
+1006,format_fragment,民%s%s,民%s%s,民%s%s,People %s%s,%s %s,
+1010,format_fragment,この条件を提示することは\n%s,提出此条件\n%s,提出此條件\n%s,Proposing this condition \n%s,%s,\n
+1013,format_fragment,どのアイテムに%s,哪个物品%s,哪個物品%s,Which item %s,%s,
+1025,format_fragment,どの条件に%s\n,哪个条件%s\n,哪個條件%s\n,Which condition?%s\n,%s,\n
+1034,format_fragment,%s条件を提示%s,%s提出条件%s,%s提出條件%s,%s Present terms %s,%s %s,
+1052,format_fragment,%d,%d,%d,%d,%d,
+1053,format_fragment,%u,%u,%u,%u,%u,
+1068,format_fragment,%sの数が%uに\n%s,%s的数量%u不足\n%s,%s的數量%u不足\n%s,The number of %s is %u insufficient \n%s,%s %u %s,\n
+1069,format_fragment,%s軍馬の%sを致して%s,%s已%s军马%s,%s已%s軍马%s,%s have %s horses %s,%s %s %s,
+1072,format_fragment,軍馬の数が%uに\n%s,军马数量%u不足\n%s,軍马數量%u不足\n%s,The number of horses is %u insufficient \n%s,%u %s,\n
+1075,format_fragment,どうやら%sは%sの\n%s,看来%s是%s的\n%s,看來%s是%s的\n%s,It seems %s is %s's \n%s,%s %s %s,\n
+1076,format_fragment,察するに%sは\n%s,推测%s是\n%s,推測%s是\n%s,I surmise %s is \n%s,%s %s,\n
+1078,format_fragment,%s殿を%sへ\n埋伏させます,将%s大人埋伏派往%s\n,將%s大人埋伏派往%s\n,Infiltrating Lord %s into %s\n,%s %s,\n
+1079,format_fragment,%sにて流言飛語を%s,在%s散布谣言%s,在%s散布謠言%s,Spread rumors in %s %s,%s %s,
+1080,format_fragment,%sで、%sの悪い噂が\n流れて%s……,在%s，关于%s的坏谣言\n已经流传开%s……,在%s，關於%s的壞謠言\n已經流傳開%s……,"In %s, bad rumors about %s have\nspread %s...",%s %s %s,\n
+1081,format_fragment,%sにて焼き討ちを%s,在%s进行纵火%s,在%s進行縱火%s,Set fires in %s %s,%s %s,
+1085,format_fragment,間者が%sの水路図面を\n入手いた%s,间谍已取得%s的水路图纸。\n%s,間諜已取得%s的水路圖紙。\n%s,The spy has obtained the waterway plans of %s.\n%s,%s %s,\n
+1087,format_fragment,%sの大商人の帳簿を\n極秘に入手%s,已秘密取得%s大商人的账簿。\n%s,已秘密取得%s大商人的賬簿。\n%s,Secretly obtained the ledger of %s's great merchant.\n%s,%s %s,\n
+1089,format_fragment,%sで一、二の腕の職工を\n招聘%s,在%s招聘一流工匠\n招聘%s,在%s招聘一流工匠\n招聘%s,Recruit skilled craftsmen at %s招聘\n%s,%s %s,\n
+1090,format_fragment,%sの技術値が%2d上昇%s,%s的技术值上升%2d上升%s,%s的技術值上升%2d上升%s,%s's technology value increased by %2d上升%s,%s %2d %s,
+1099,format_fragment,%sの%sを探らせます,让他调查%s的%s,讓他調查%s的%s,Investigate %s's %s,%s %s,
+1100,format_fragment,調査の結果、%sの%sは,调查结果显示，%s的%s为,調查結果显示，%s的%s為,Investigation reveals that %s's %s is,%s %s,
+1102,format_fragment,%sに劣ることが判明%s,判明不如%s %s,判明不如%s %s,Found to be inferior to %s %s,%s %s,
+1105,format_fragment,%sの%s%s,%s的%s%s,%s的%s%s,%s's %s%s,%s %s %s,
+1106,format_fragment,それぞれの%s%s,各自的%s%s,各自的%s%s,Each %s%s,%s %s,
+1113,format_fragment,訪問するべき人物が%s,没有可访问的人物%s,沒有可訪問的人物%s,No one to visit %s,%s,
+1114,format_fragment,%s殿%s%s,%s大人%s%s,%s大人%s%s,Lord %s %s %s,%s %s %s,
+1129,format_fragment,%-6s,%-6s,%-6s,%-6s,%-6s,
+1131,format_fragment,%3d,%3d,%3d,%3d,%3d,
+1134,format_fragment,\x1BC0%2d/%2d,\x1BC0%2d/%2d,\x1BC0%2d/%2d,\x1BC0%2d/%2d,%2d %2d,\x1BC0
+1137,format_fragment,%s%s,%s%s,%s%s,%s %s,%s %s,
+1138,format_fragment,%s\n%s,%s\n%s,%s\n%s,%s \n %s,%s %s,\n
+1153,format_fragment,%s,%s,%s,%s,%s,
+1154,format_fragment,%8s,%8s,%8s,%8s,%8s,
+1159,format_fragment,%s:,%s:,%s:,%s:,%s,
+1160,format_fragment,%-10s,%-10s,%-10s,%-10s,%-10s,
+1162,format_fragment,%-15s,%-15s,%-15s,%-15s,%-15s,
+1163,format_fragment,%-6s %3u,%-6s %3u,%-6s %3u,%-6s %3u,%-6s %3u,
+1164,format_fragment,%-4s %5u,%-4s %5u,%-4s %5u,%-4s %5u,%-4s %5u,
+1167,format_fragment,%4d,%4d,%4d,%4d,%4d,
+1170,format_fragment,\x1BC0%3d,\x1BC0%3d,\x1BC0%3d,\x1BC0%3d,%3d,\x1BC0
+1171,format_fragment,\x1BC0%s,\x1BC0%s,\x1BC0%s,\x1BC0%s,%s,\x1BC0
+1172,format_fragment,%s,%s,%s,%s,%s,
+1173,format_fragment,出陣可能人数は%u人です,可出战人数为%u人,可出戰人數為%u人,%u officers available,%u,
+1183,format_fragment,%3d %s,%3d %s,%3d %s,%3d %s,%3d %s,
+1185,format_fragment,%d,%d,%d,%d,%d,
+1186,format_fragment,%u,%u,%u,%u,%u,
+1190,format_fragment,%s軍,%s军,%s軍,%sArmy,%s,
+1195,format_fragment,%d,%d,%d,%d,%d,
+1196,format_fragment,%s,%s,%s,%s,%s,
+1197,format_fragment,%3d,%3d,%3d,%3d,%3d,
+1199,format_fragment,%s,%s,%s,%s,%s,
+1200,format_fragment,%-8s,%-8s,%-8s,%-8s,%-8s,
+1203,format_fragment,%u00,%u00,%u00,%u00,%u,
+1204,format_fragment,%u,%u,%u,%u,%u,
+1206,format_fragment,%8s軍 対 %s軍,%8s军 对 %s军,%8s軍 對 %s軍,%8s Army vs %s Army,%8s %s,
+1207,format_fragment,%8s    %-8s,%8s    %-8s,%8s    %-8s,%8s    %-8s,%8s %-8s,
+1208,format_fragment,%5u      %-5u,%5u      %-5u,%5u      %-5u,%5u      %-5u,%5u %-5u,
+1209,format_fragment,%2d      %-2d,%2d      %-2d,%2d      %-2d,%2d      %-2d,%2d %-2d,
+1210,format_fragment,%6ld      %-6ld,%6ld      %-6ld,%6ld      %-6ld,%6ld      %-6ld,%6l %-6l,
+1212,format_fragment,\x1BC0%s,\x1BC0%s,\x1BC0%s,\x1BC0%s,%s,\x1BC0
+1213,format_fragment,%-4s,%-4s,%-4s,%-4s,%-4s,
+1215,format_fragment,%3d,%3d,%3d,%3d,%3d,
+1217,format_fragment,  %2d_\\,  %2d_\\,  %2d_\\,  %2d_\\,%2d,
+1218,format_fragment,%1d[    ,%1d[    ,%1d[    ,%1d[    ,%1d,
+1219,format_fragment,%1d[%2d_\\,%1d[%2d_\\,%1d[%2d_\\,%1d[%2d_\\,%1d %2d,
+1221,format_fragment,%d,%d,%d,%d,%d,
+1227,format_fragment,%s  --,%s  --,%s  --,%s  --,%s,
+1230,format_fragment,%s%2d,%s%2d,%s%2d,%s%2d,%s %2d,
+1234,format_fragment,%-10s,%-10s,%-10s,%-10s,%-10s,
+1235,format_fragment,\x1BC0%2d/%2d,\x1BC0%2d/%2d,\x1BC0%2d/%2d,\x1BC0%2d/%2d,%2d %2d,\x1BC0
+1236,format_fragment,%5u,%5u,%5u,%5u,%5u,
+1237,format_fragment,%5u00,%5u00,%5u00,%5u00,%5u,
+1238,format_fragment,%4d,%4d,%4d,%4d,%4d,
+1239,format_fragment,%2d/%2d,%2d/%2d,%2d/%2d,%2d/%2d,%2d %2d,
+1252,format_fragment,%-7lu   %-3u,%-7lu   %-3u,%-7lu   %-3u,%-7lu   %-3u,%-7l %-3u,
+1253,format_fragment,%-5u     %-3u,%-5u     %-3u,%-5u     %-3u,%-5u     %-3u,%-5u %-3u,
+1254,format_fragment,%-3u       %-3u,%-3u       %-3u,%-3u       %-3u,%-3u       %-3u,%-3u %-3u,
+1255,format_fragment,%-3u    %-4u,%-3u    %-4u,%-3u    %-4u,%-3u    %-4u,%-3u %-4u,
+1256,format_fragment,%-4u    %-4u,%-4u    %-4u,%-4u    %-4u,%-4u    %-4u,%-4u %-4u,
+1257,format_fragment,%-5u   %-5u,%-5u   %-5u,%-5u   %-5u,%-5u   %-5u,%-5u %-5u,
+1258,format_fragment,%-5d,%-5d,%-5d,%-5d,%-5d,
+1259,format_fragment,%3d %2d,%3d %2d,%3d %2d,%3d %2d,%3d %2d,
+1261,format_fragment,%-5u,%-5u,%-5u,%-5u,%-5u,
+1262,format_fragment,%-3u,%-3u,%-3u,%-3u,%-3u,
+1263,format_fragment,%s軍,%s軍,%s軍,%s Army,%s,
+1264,format_fragment,%5u   %5ld,%5u   %5ld,%5u   %5ld,%5u   %5ld,%5u %5l,
+1320,format_fragment,%s%s\n%s%s,%s%s\n%s%s,%s%s\n%s%s,%s%s\n%s%s,%s %s %s %s,\n
+1328,format_fragment,%sが%s！,%s发动了%s！,%s發動了%s！,%s used %s!,%s %s,
+1329,format_fragment,門を修復します\n%s,修复城门\n%s,修復城門\n%s,Repair gate \n%s,%s,\n
+1330,format_fragment,門の防御度が%dに%s,城门的防御度%d至%s,城門的防御度%d至%s,Gate defense %d to %s,%d %s,
+1344,format_fragment,全委任になりますが、\n%s,将变为全委任，\n%s,將變為全委任，\n%s,"Will become full delegation,\n%s",%s,\n
+1352,format_fragment,落雷で%sが大怪我を%s,%s因雷击而受重伤%s,%s因雷擊而受重傷%s,%s was severely injured by lightning %s,%s %s,
+1369,format_fragment,%sの%s、%sが\n死亡したそうです,"听说%s的%s,%s已\n去世","聽說%s的%s,%s已\n去世","It is reported that %s's %s, %s has \n died",%s %s %s,\n
+1387,format_fragment,突如、いなごの大群が襲来し\n%sの住民は混乱しています,突然遭到大量蝗虫袭击，\n%s的居民陷入混乱,突然遭到大量蝗蟲襲擊，\n%s的居民陷入混亂,A massive locust swarm suddenly attacked \n and the residents of %s are in chaos,%s,\n
+1404,format_fragment,これ以上%sの%sは\n作成できません,无法再制作更多\n%s的%s,無法再制作更多\n%s的%s,Cannot create any more %s's\n%s,%s %s,\n
+1408,format_fragment,%sの派遣を\n中止%s,取消\n派遣%s %s,取消\n派遣%s %s,Cancel dispatch of %s \n%s,%s %s,\n
+656,menu,決定,确定,確定,Confirm,,
+5,message,に\n出なかった様子です,似乎没有\n出现,似乎沒有\n出現,It seems they did not\nappear,,\n
+9,message,%s族は%s\n引き上げて行きました,%s族已从%s\n撤退了,%s族已從%s\n撤退了,The %s tribe has withdrawn from %s\n,%s %s,\n
+10,message,%s被害は\nなかったようです,%s似乎没有遭受\n损失,%s似乎沒有遭受\n損失,%s appears to have suffered no \n damage,%s,\n
+11,message,%s軍が%s族に受けた\n被害は甚大な模様です,%s军遭到%s族\n的重大损失,%s軍遭到%s族\n的重大損失,%s forces suffered severe \n damage from the %s tribe,%s %s,\n
+12,message,早々に,迅速地,迅速地,Swiftly,,
+13,message,容赦なく荒らし回り,无情地肆意破坏,無情地肆意破壞,Ravaged mercilessly,,
+14,message,被害らしい,似乎损失,似乎損失,Damage appears,,
+15,message,あまり大きな,不太大的,不太大的,Not very significant,,
+16,message,被害は深刻です,损失很严重,損失很嚴重,Damage is severe,,
+17,message,%s族は手強く、我が軍も\n大きな被害を受けました,%s族非常强悍，我军也遭受了\n重大损失,%s族非常強悍，我軍也遭受了\n重大損失,The %s tribe was formidable and our forces also suffered \n heavy damage,%s,\n
+33,message,ｱｲﾃﾑ,道具,道具,Item,,
+85,message,現在、長期戦中です\nこのコマンドは実行できません,当前处于长期战中\n无法执行此命令,當前處於长期戰中\n無法執行此命令,Currently in prolonged war\nThis command cannot be executed,,\n
+88,message,実行可能な,可执行的,可執行的,available,,
+89,message,武将が\n,武将\n,武將\n,Officer\n,,\n
+100,message,、武将のかわりに\n,，代替武将\n,，代替武將\n,", in place of the officer \n",,\n
+101,message,が見つかりました,找到了,找到了,was found,,
+107,message,民への施し,施舍民众,施舍民眾,Charity,,
+112,message,焼き討ち,火攻,火攻,Arson,,
+139,message,RUN_AWAY ,逃跑 ,逃跑 ,RUN AWAY ,,
+168,message,が矢に当たり,被箭射中,被箭射中,was struck by an arrow,,
+169,message,が,受了,受了,suffered,,
+170,message,怪我を,轻伤,輕傷,minor injuries,,
+171,message,大怪我を,重伤,重傷,severe injuries,,
+175,message,門が開きました,城门已打开,城門已打開,The gate has opened,,
+176,message,%s様、%sが怪我を%s,%s大人，%s受伤了%s,%s大人，%s受傷了%s,"Lord %s, %s was injured %s",%s %s %s,
+234,message,同士討ち,同士讨,同士討,Confuse,,
+236,message,風向き変化,风向变化,風向變化,Wind,,
+244,message,%sの%s力が上がりました,%s的%s力上升了,%s的%s力上升了,%s's %s has increased,%s %s,
+264,message,落し穴はこの辺りと\n予想されます,陷阱预计在\n此处附近,陷阱預計在\n此處附近,Pitfalls are expected \nin this area,,\n
+265,message,%s様、\n再編成を%s,%s大人，\n请重新编组%s,%s大人，\n請重新編組%s,"Lord %s, \nreorganize %s",%s %s,\n
+272,message,落し穴はこの辺りと\n予想されます,陷阱估计在这一带\n,陷阱估計在這一帶\n,Traps are estimated to be in this area \n,,\n
+273,message,柴草を仕掛けた場所です,设置柴草的地点,設置柴草的地點,Location of kindling,,
+274,message,落し穴を仕掛けた場所です,设置陷阱的地点,設置陷阱的地點,Location of pitfall,,
+279,message,%s様、%s%s,%s大人，%s%s,%s大人，%s%s,"Lord %s, %s%s",%s %s %s,
+281,message,そのユニットは委任中です,该单位处于委任状态,該單位處於委任狀態,That unit is delegated,,
+292,message,URNTBL,URNTBL,URNTBL,URNTBL,,
+296,message,を倒し,击败了,擊敗了,defeated,,
+297,message,が倒され,被击败,被擊敗,was defeated,,
+298,message,を全滅させ,全歼了,全殲了,annihilated,,
+299,message,が全滅し,被全歼,被全殲,was annihilated,,
+301,message,の門が開いてしまい,的城门被打开了,的城門被打開了,'s gates were breached,,
+302,message,は降伏し,投降了,投降了,surrendered,,
+303,message,は決戦の末、\n敗れ去り,"在决战中,\n战败了","在決戰中,\n戰敗了",was defeated\nin the final battle,,\n
+304,message,ました,了,了,ed,,
+308,message,\x1BC7勝敗は来月にもつれこみました,\x1BC7胜负延续到下个月,\x1BC7勝负延續到下個月,\x1BC7The battle continues next month,,\x1BC7
+324,message,ＶＳ,对,對,VS,,
+325,message,○,○,○,○,,
+326,message,×,×,×,×,,
+327,message,▲,▲,▲,▲,,
+335,message,勝ち目がないようなので\n退却します,看来毫无胜算，\n撤退,看來毫無勝算，\n撤退,"No chance of victory,\nretreating",,\n
+336,message,逃げ場がなくては\n仕方あるまい、\n助勢いたすぞ,没有退路的话\n也没办法，\n我来支援,沒有退路的話\n也沒辦法，\n我來支援,"If there's no escape,\nit can't be helped.\nI'll provide reinforcements",,\n \n
+337,message,城内に突入するぞ！\n,突入城内！\n,突入城内！\n,Storm the castle!\n,,\n
+344,message,怪我を,受伤,受傷,was injured,,
+345,message,山賊の頭領をしていた\n%sを捕らえました,抓获了曾任山贼头目的\n%s,抓獲了曾任山賊頭目的\n%s,Captured \n%s who was a bandit leader,%s,\n
+349,message,%s様、行く手に\n%sが現れました！,%s大人，前方\n出现了%s！,%s大人，前方\n出現了%s！,"Lord %s, \n%s appeared ahead!",%s %s,\n
+350,message,%s様、移動中に\n%sが現れました！,%s大人，移动途中\n出现了%s！,%s大人，移動途中\n出現了%s！,"Lord %s, \n%s appeared during movement!",%s %s,\n
+351,message,黄巾賊の残党,黄巾贼残党,黃巾賊殘黨,Yellow Turban remnants,,
+354,message,%sは%sが、\nわが軍にも多少被害がでました,%s是%s，\n但我军也受到了一些损失,%s是%s，\n但我軍也受到了一些損失,"%s was %s,\nbut our army also suffered some damage.",%s %s,\n
+355,message,%s%s！敵は%sを置いて逃げて行きました,%s%s！敌军丢下%s逃走了,%s%s！敵軍丢下%s逃走了,%s%s! The enemy fled leaving %s behind,%s %s %s,
+356,message,ました,了,了,been,,
+357,message,%s%s！敵は%sを持って投降してきました,%s%s！敌军带着%s投降了,%s%s！敵軍帶著%s投降了,%s%s! The enemy surrendered bringing %s,%s %s %s,
+358,message,%s様、領内を放浪中の\n%sを捕らえました,%s大人，俘获了\n在领内流浪的%s,%s大人，俘獲了\n在領内流浪的%s,"Lord %s, we captured \n%s wandering in our territory.",%s %s,\n
+388,message,部隊は既に\nこの計略に陥っています,部队已经\n中了此计,部隊已經\n中了此計,Unit is already\naffected by this tactic,,\n
+389,message,、,、,、,", ",,
+424,message,、,、,、,", ",,
+429,message,＋５,＋５,＋５,+5,,
+430,message,＋８,＋８,＋８,+8,,
+431,message,＋３,＋３,＋３,+3,,
+432,message,＋２,＋２,＋２,+2,,
+433,message,病・ケガ,疾病·负伤,疾病·负傷,Illness/Injury,,
+434,message,の回復,的恢复,的恢復,Recovery,,
+435,message,＋９,＋９,＋９,＋９,,
+436,message,＋10,＋10,＋10,＋10,,
+437,message,＋６,＋６,＋６,＋６,,
+438,message,＋７,＋７,＋７,＋７,,
+439,message,＋４,＋４,＋４,＋４,,
+442,message,100,100,100,100,,
+449,message,が\n埋伏先から戻ってきました,从\n埋伏地点返回了,從\n埋伏地點返回了,returned from \nthe ambush location,,\n
+450,message,は\n埋伏先で登用されませんでした,在\n埋伏地点未被登用,在\n埋伏地點未被登用,was not recruited at \nthe ambush location,,\n
+451,message,%s様、%sで埋伏中の\n%sからの報告です,"%s大人,在%s埋伏\n%s发来报告","%s大人,在%s埋伏\n%s發來報告","Lord %s, at %s\nreport from %s in ambush",%s %s %s,\n
+465,message,住民の反乱が起きました,发生了民众起义,發生了民眾起義,A peasant uprising has occurred,,
+466,message,各地で住民の反乱が\n起こっています,各地发生民众叛乱\n,各地發生民眾叛亂\n,Peasant revolts are breaking\nout across the land,,\n
+467,message,%s様、台風の通過により\n領内に大きな被害が出ています,"%s大人,台风过境导致\n领地遭受重大损失","%s大人,台風過境導致\n領地遭受重大損失","Lord %s, a typhoon has caused\nsevere damage to your territory",%s,\n
+468,message,%s様、台風の通過により領内に大きな被害が出ています,"%s陛下,台风过境领内遭受了严重损失","%s陛下,台風過境領内遭受了嚴重損失","Lord %s, a typhoon has passed through, causing heavy damage to your domain",%s,
+475,message,遼・濡水,辽水·濡水,遼水·濡水,Liao & Ru Rivers,,
+477,message,俸禄を支給できませんでした,无法支付俸禄,無法支付俸禄,could not pay salaries,,
+487,message,０,0,0,0,,
+488,message,１,1,1,1,,
+489,message,２,2,2,2,,
+490,message,３,3,3,3,,
+491,message,４,4,4,4,,
+492,message,５,5,5,5,,
+493,message,６,６,６,6,,
+494,message,７,７,７,7,,
+495,message,８,８,８,8,,
+496,message,９,９,９,9,,
+511,message,直轄地に,直辖地,直轄地,Direct territory,,
+531,message,、%sで埋伏していた\n%sが戻って参りました,"%s,埋伏在\n%s的部队已返回","%s,埋伏在\n%s的部隊已返回","%s, the ambush force at \n%s has returned",%s %s,\n
+539,message,交戦中の配下を見捨てて\n放浪するわけには参りません,不能抛下交战中的部下\n而流浪,不能拋下交戰中的部下\n而流浪,Cannot abandon subordinates in battle \nand wander,,\n
+541,message,%sは放浪の旅に出ました,%s踏上了流浪之旅,%s踏上了流浪之旅,%s has set out to wander,%s,
+543,message,ＢＧＭ,BGM,BGM,BGM,,
+546,message,ステレオ,立体声,立體聲,Stereo,,
+547,message,モノラル,单声道,單聲道,Mono,,
+552,message,長期戦中の都市があるので\n切り替えできません,有都市正在长期战中\n无法切换,有都市正在长期戰中\n無法切換,Cannot switch due to cities in prolonged battle\n,,\n
+553,message,「見る」,「观看」,「觀看」,"""Watch""",,
+554,message,「見ない」,「不观看」,「不觀看」,"""Don't Watch""",,
+555,message,おつかれさまでした,辛苦了,辛苦了,Good work,,
+575,message,レベル,等级,等級,Level,,
+586,message,中止して,中止,中止,Cancel,,
+605,message,なし,无,無,None,,
+607,message,ほか,其他,其他,Other,,
+616,message,性別の変更はできません,无法更改性别,無法更改性別,Cannot change gender,,
+620,message,血縁関係がすべて解除されます\n,所有血缘关系将被解除\n,所有血緣關系將被解除\n,All blood relations will be removed\n,,\n
+622,message,\x1BC7残,\x1BC7剩余,\x1BC7剩餘,\x1BC7remaining,,\x1BC7
+624,message,これで,完成,完成,Done,,
+628,message,すべて,全部,全部,All,,
+629,message,新君主作成を\n中止します,取消\n新君主创建,取消\n新君主創建,Cancel \nnew ruler creation,,\n
+630,message,新君主修正を\n中止します,取消\n新君主修改,取消\n新君主修改,Cancel \nnew ruler editing,,\n
+632,message,親と子を同時に\n選択は出来ません,不能同时\n选择父母和子女,不能同時\n選擇父母和子女,Cannot select \nparent and child simultaneously,,\n
+640,message,新武将作成を\n中止します,取消\n新武将创建,取消\n新武將創建,Cancel\nnew officer creation,,\n
+642,message,新武将修正を\n中止します,取消\n新武将修改,取消\n新武將修改,Cancel\nnew officer edit,,\n
+643,message,武将データのセーブが\n終了しました,武将数据保存\n已完成,武將數據保存\n已完成,Officer data save\ncomplete,,\n
+644,message,武将データの入力^変更が\nありました,武将数据的输入^更改\n已完成,武將數據的輸入^更改\n已完成,Officer data input^changes\nmade,,\n
+647,message,　する,　执行,　執行,　Yes,,
+648,message,しない,不执行,不執行,No,,
+654,message,かな,假名,假名,Kana,,
+655,message,カナ,片假名,片假名,Katakana,,
+661,message,これで,确定吗,確定吗,OK?,,
+663,message,189[12\\ 董卓、都洛陽を制す,189[12\\ 董卓控制都城洛阳,189[12\\ 董卓控制都城洛陽,189[12\\ Dong Zhuo seizes Luoyang,,
+664,message,194[11\\ 飛将軍、中原に舞う,194[11\\ 飞将军驰骋中原,194[11\\ 飛將軍驰骋中原,194[11\\ The Flying General soars over the heartland,,
+665,message,201[10\\ 劉備、新野に雌伏す,201[10\\ 刘备蛰伏新野,201[10\\ 劉備蟄伏新野,201[10\\ Liu Bei bides his time in Xinye,,
+666,message,208[ 9\\ 臥龍、赤壁に飛翔す,208[ 9\\ 卧龙腾飞于赤壁,208[ 9\\ 卧龍騰飛於赤壁,208[ 9\\ The Sleeping Dragon rises at Red Cliffs,,
+667,message,08[ 9\\ 臥龍、赤壁に飛翔す,08[ 9\\ 卧龙腾飞于赤壁,08[ 9\\ 卧龍騰飛於赤壁,08[ 9\\ The Sleeping Dragon rises at Red Cliffs,,
+668,message,221[ 4\\ 漢朝滅び三國鼎立す,221[ 4\\ 汉朝灭亡三国鼎立,221[ 4\\ 漢朝滅亡三國鼎立,"221[ 4\\ The Han falls, Three Kingdoms rise",,
+669,message, 4\\ 漢朝滅び三國鼎立す, 4\\ 汉朝灭亡三国鼎立, 4\\ 漢朝滅亡三國鼎立," 4\\ The Han falls, Three Kingdoms rise",,
+670,message,235[ 2\\ 巨星、五丈原に墜つ,235[ 2\\ 巨星陨落于五丈原,235[ 2\\ 巨星隕落於五丈原,235[ 2\\ A star falls at Wuzhang Plains,,
+681,message,\x1BC2選択配下\x1BC0\n,\x1BC2选择麾下武将\x1BC0\n,\x1BC2選擇麾下武將\x1BC0\n,\x1BC2Select Retainer\x1BC0\n,,\x1BC2 \x1BC0 \n
+682,message, なし, 无, 無, None,,
+688,message,それでは\nゲームスタートです,那么\n游戏开始,那么\n游戲開始,Now \n the game begins,,\n
+697,message,見ない,不看,不看,Skip,,
+698,message,見る,观看,觀看,View,,
+703,message,登場しない,不登场,不登場,Do not appear,,
+704,message,登場する,登场,登場,Appear,,
+713,message, 見  る ,查看,查看,View,,
+715,message, す  る ,执行,執行,Execute,,
+716,message, 見ない ,不看,不看,Skip,,
+718,message, しない ,不执行,不執行,Cancel,,
+722,message,・,·,·,·,,
+724,message,の\n勝利です,\n胜利了,\n勝利了,\nvictory,,\n
+725,message,は\n敗れました,\n败北了,\n敗北了,\ndefeated,,\n
+726,message,sれました,被击败了,被擊敗了,was defeated,,
+727,message,ました,了,了,ed,,
+728,message,した,了,了,ed,,
+729,message,た,了,了,ed,,
+731,message,%sはアイテムを\n持っていました！,%s持有\n个道具!,%s持有\n個道具!,%s had \nitems!,%s,\n
+734,message,%sは逃がされました,%s逃脱了,%s逃脫了,%s escaped,%s,
+735,message,がされました,被执行了,被執行了,was executed,,
+736,message,されました,执行了,執行了,executed,,
+738,message,れました,行了,行了,completed,,
+739,message,ました,了,了,done,,
+741,message,解き放す,释放,釋放,Release,,
+742,message,首を斬る,处斩,處斬,Execute,,
+770,message,この,此,此,this,,
+771,message,について\n皆の意見を聞きたい,关于\n想听听大家的意见,關於\n想聽聽大家的意見,Regarding \n I want to hear everyone's opinions,,\n
+774,message,との\n同盟交渉に入ります,与\n进行同盟交涉,與\n進行同盟交涉,Enter alliance negotiations with \n,,\n
+777,message,一度採用した意見を\n無にするわけには参りません,不能将已经采纳的意见\n作废,不能將已經采納的意見\n作廢,Cannot discard \nan opinion that has already been adopted,,\n
+782,message,その顔は既に選択されています,该头像已被选择,該頭像已被選擇,Portrait already selected,,
+804,message,密偵はどうやら\nうまく潜り込んだようです,密探似乎\n成功潜入了,密探似乎\n成功潛入了,The spy \nsuccessfully infiltrated,,\n
+815,message,奪われて,被夺走了,被奪走了,were stolen,,
+816,message,無事に届きました,平安送达,平安送達,arrived safely,,
+827,message,から,从,從,from,,
+830,message,軍は\n,军队\n,軍隊\n,The army \n,,\n
+832,message,城に立て篭りました,退守城内,退守城内,has fortified in the castle,,
+838,message,敵中作敵の計,敌中作敌之计,敵中作敵之計,Sow Discord,,
+839,message,駆虎呑狼の計,驱虎吞狼之计,驱虎吞狼之計,"Drive Tiger, Swallow Wolf",,
+841,message,焼き討ち,火攻,火攻,Arson,,
+843,message,埋伏の毒,埋伏之毒,埋伏之毒,Ambush Trap,,
+850,message,まず%sに%sを放ち\n様子を探りましょう,首先向%s派遣%s\n探查情况吧,首先向%s派遣%s\n探查情況吧,"First, toward %s send %s\nand scout the situation",%s %s,\n
+857,message,他国同士の争いです,这是他国之间的战争,這是他國之間的戰爭,This is a war between other nations,,
+858,message,援軍として派遣できる武将が\nおりません,没有可以作为援军派遣的\n武将,沒有可以作為援軍派遣的\n武將,There are no generals\navailable to dispatch as reinforcements,,\n
+873,message,技術力が足りません,技术力不足,技術力不足,Insufficient tech level,,
+880,message,移動し,移动,移動,Move,,
+881,message,輸送し,运输,運輸,Transport,,
+882,message,与え,给予,給予,Give,,
+883,message,一人あたり,每人,每人,Per person,,
+916,message,足りません,不足,不足,Insufficient,,
+921,message,人口が少なすぎるので\n,人口太少\n,人口太少\n,Population too low\n,,\n
+937,message,効果がありませんでした,没有效果,沒有效果,No effect,,
+950,message,施しを,施舍,施舍,Distribute,,
+957,message,%s様、%sが\n%sについてしまいました,"%s大人,%s\n投靠了%s","%s大人,%s\n投靠了%s","Lord %s, %s\nhas joined %s",%s %s %s,\n
+961,message,持って行き,携带,攜帶,Take,,
+972,message,交渉を,交涉,交涉,Negotiate,,
+975,message,進物を贈る相手,赠送礼物的对象,贈送禮物的對象,Gift recipient,,
+998,message,支払い,支付,支付,Pay,,
+1009,message,あのような者を\n二度と信用してはなりません！,绝不能再相信\n那样的人了！,絕不能再相信\n那樣的人了！,You must never trust \n such a person again!,,\n
+1011,message,贈り,赠送,贈送,Give,,
+1012,message,要求し,要求,要求,Demand,,
+1022,message,アイテム,道具,道具,Items,,
+1033,message,この条件で,以此条件,以此條件,On these terms,,
+1036,message,新しい,新,新,New,,
+1037,message,命令を出せる国が\nありません,没有可以发布\n命令的国家,沒有可以發布\n命令的國家,There are no states \n that can issue orders,,\n
+1044,message,売り,卖出,賣出,Sell,,
+1045,message,買い,购买,購買,Buy,,
+1046,message,お買い上げ,购入,購入,Purchase,,
+1047,message,お売り,出售,出售,Sell,,
+1050,message,お取り引き,交易,交易,Trade,,
+1051,message,\x1BC7相場,\x1BC7行情,\x1BC7行情,\x1BC7Price,,\x1BC7
+1066,message,これ以上買えません,无法再购买了,無法再購買了,Cannot purchase any more,,
+1070,message,これ以上軍馬は買えません,无法再购买军马了,無法再購買軍马了,Cannot purchase any more horses,,
+1074,message,「埋伏の毒」だったようです,看来是「埋伏之毒」,看來是「埋伏之毒」,It was an Ambush Trap,,
+1077,message,埋伏の毒として送るには\n信用できる武将がおりません,没有可信赖的武将\n可作为埋伏间谍派遣,沒有可信賴的武將\n可作為埋伏間諜派遣,There are no trustworthy officers \nto send as an infiltrator,,\n
+1082,message,%sの街に、火の手が\n上がりました！,%s的街道\n燃起了火焰！,%s的街道\n燃起了火焰！,Flames have risen in\nthe streets of %s!,%s,\n
+1101,message,%sに応用できないようです,无法应用于%s,無法應用於%s,cannot be applied to %s,%s,
+1103,message,%sは%sを\n手に入れました,%s获得了%s\n,%s獲得了%s\n,%s obtained %s\n,%s %s,\n
+1104,message,体調が回復,体力恢复,體力恢復,Health recovered,,
+1108,message,%sの寿命が伸びました,%s的寿命延长了,%s的壽命延长了,%s's lifespan increased,%s,
+1109,message,%sの技術力が上がりました,%s的技术力提升了,%s的技術力提升了,%s's technology increased,%s,
+1110,message,を訪問,访问,訪問,Visit,,
+1118,message,×,×,×,×,,
+1119,message,▲,▲,▲,▲,,
+1120,message,●,●,●,●,,
+1121,message,休養します,休养,休養,Rest,,
+1124,message,他に命令できる都市が\nありません,没有其他可以\n命令的都市,沒有其他可以\n命令的都市,No other cities can\nbe commanded,,\n
+1130,message,---,---,---,---,,
+1132,message,○,○,○,○,,
+1133,message,×,×,×,×,,
+1165,message,一度採用した意見を\n無にするわけには参りません,不能将已采纳的意见\n作废,不能將已采納的意見\n作廢,Cannot discard \nan adopted opinion,,\n
+1166,message,\x1BC7残り,\x1BC7剩余,\x1BC7剩餘,\x1BC7Remaining,,\x1BC7
+1182,message,編成はこれで,编成完毕,編成完畢,Formation complete,,
+1184,message,残り,剩余,剩餘,Remaining,,
+1201,message,－－－－,－－－－,－－－－,----,,
+1202,message,----,----,----,----,,
+1216,message,---,---,---,---,,
+1220,message,------,------,------,------,,
+1226,message,--  --,--  --,--  --,--  --,,
+1240,message,いなご,蝗灾,蝗災,Locusts,,
+1247,message,その都市の武将の情報は\n見られません,无法查看该都市的\n武将信息,無法查看該都市的\n武將信息,Cannot view officer information\nfor that city,,\n
+1260,message, 空  白  地, 空  白  地, 空  白  地, Empty Land,,
+1265,message,CANNOT DRAW TDATA  ,CANNOT DRAW TDATA  ,CANNOT DRAW TDATA  ,CANNOT DRAW TDATA  ,,
+1270,message,8bad_cast,8bad_cast,8bad_cast,8bad_cast,,
+1271,message,9type_info,9type_info,9type_info,9type_info,,
+1272,message,13bad_exception,13bad_exception,13bad_exception,13bad_exception,,
+1273,message,9exception,9exception,9exception,9exception,,
+1274,message,v,v,v,v,,
+1275,message,x,x,x,x,,
+1276,message,l,l,l,l,,
+1277,message,i,i,i,i,,
+1278,message,s,s,s,s,,
+1279,message,b,b,b,b,,
+1280,message,c,c,c,c,,
+1281,message,w,w,w,w,,
+1282,message,r,r,r,r,,
+1283,message,d,d,d,d,,
+1284,message,f,f,f,f,,
+1285,message,Ui,Ui,Ui,Ui,,
+1286,message,Ul,Ul,Ul,Ul,,
+1287,message,Ux,Ux,Ux,Ux,,
+1288,message,Us,Us,Us,Us,,
+1289,message,Uc,Uc,Uc,Uc,,
+1290,message,Sc,Sc,Sc,Sc,,
+1295,message,19__builtin_type_info,19__builtin_type_info,19__builtin_type_info,19__builtin_type_info,,
+1297,message,19__pointer_type_info,19__pointer_type_info,19__pointer_type_info,19__pointer_type_info,,
+1298,message,C,C,C,C,,
+1299,message,:tt,:tt,:tt,:tt,,
+1300,message,_sbrk: Heap and stack collision\n,_sbrk: Heap and stack collision\n,_sbrk: Heap and stack collision\n,_sbrk: Heap and stack collision\n,,\n
+1301,message,SAN_AGB,SAN_AGB,SAN_AGB,SAN_AGB,,
+1305,message,ありません,没有,沒有,None,,
+1306,message,できません,无法执行,無法執行,Cannot,,
+1307,message,おりません,不在,不在,is not present,,
+1308,message,いません,不在,不在,is absent,,
+1309,message,しまいました,已经,已經,has,,
+1311,message,なりました,已成为,已成為,has become,,
+1312,message,おります,在,在,is present,,
+1313,message,行います,执行,執行,execute,,
+1314,message,しました,已完成,已完成,completed,,
+1317,message,aFcFeFEJGJIJ,aFcFeFEJGJIJ,aFcFeFEJGJIJ,aFcFeFEJGJIJ,,
+1318,message,jFhFfFNJLJJJ/N+N,jFhFfFNJLJJJ/N+N,jFhFfFNJLJJJ/N+N,jFhFfFNJLJJJ/N+N,,
+1319,message,に\n傷を負わせました,使\n受伤,使\n受傷,inflicted injuries on\n,,\n
+1323,message,が勝手に\n受けました,擅自\n接受了,擅自\n接受了,Accepted without\npermission,,\n
+1327,message,寝返りました,叛变了,叛變了,Defected,,
+1333,message,YBZB[B\\BYBZBYBZBWBXBYBZBYB`B_BaB^BXBYBZB,YBZB[B\\BYBZBYBZBWBXBYBZBYB`B_BaB^BXBYBZB,YBZB[B\\BYBZBYBZBWBXBYBZBYB`B_BaB^BXBYBZB,YBZB[B\\BYBZBYBZBWBXBYBZBYB`B_BaB^BXBYBZB,,
+1335,message,彳憩ｬuｼuﾔeﾐeﾌeﾘuﾜu炒臚,彳憩ｬuｼuﾔeﾐeﾌeﾘuﾜu炒臚,彳憩ｬuｼuﾔeﾐeﾌeﾘuﾜu炒臚,彳憩ｬuｼuﾔeﾐeﾌeﾘuﾜu炒臚,,
+1336,message,ｬuｼuﾔeﾐeﾌeﾘuﾜu炒臚,ｬuｼuﾔeﾐeﾌeﾘuﾜu炒臚,ｬuｼuﾔeﾐeﾌeﾘuﾜu炒臚,ｬuｼuﾔeﾐeﾌeﾘuﾜu炒臚,,
+1337,message,ﾔeﾐeﾌeﾘuﾜu炒臚,ﾔeﾐeﾌeﾘuﾜu炒臚,ﾔeﾐeﾌeﾘuﾜu炒臚,ﾔeﾐeﾌeﾘuﾜu炒臚,,
+1353,message,異民族が攻めてくるという\n情報は敵の計略でした！,异族即将进攻的\n情报是敌人的计谋！,異族即將進攻的\n情報是敵人的計謀！,The intel about barbarian invasion\nwas an enemy ploy!,,\n
+1360,message,を捕らえました,已捕获,已捕獲,has been captured,,
+1361,message,が捕まりました,被捕获了,被捕獲了,was captured,,
+1363,message,%s様、%s,%s大人，%s,%s大人，%s,"Lord %s, %s",%s %s,
+1365,message,00kﾄ,00kﾄ,00kﾄ,00kﾄ,,
+1366,message,%s様、%sの%s\nが野に下って%s,"%s大人,%s的%s\n已经下野%s","%s大人,%s的%s\n已經下野%s","Lord %s, %s's %s\nhas gone into the field%s",%s %s %s %s,\n
+1368,message,%s様、急使が\n悲報を告げて%s,"%s大人,紧急传令\n报告噩耗%s","%s大人,緊急傳令\n報告噩耗%s","Lord %s, urgent messenger \n brings tragic news %s",%s %s,\n
+1372,message,%sで内紛が\n発生した様子です,%s似乎发生了\n内乱,%s似乎發生了\n内亂,%sInternal strife appears to have broken out in \n,%s,\n
+1376,message,%s様、%sで\n住民たちが蜂起いた%s,%s大人，%s的\n居民发起了起义%s,%s大人，%s的\n居民發起了起義%s,"Lord %s, the residents of %s have \nrisen up %s",%s %s %s,\n
+1377,message,%s様、%sが\n病に倒れた様子です,%s大人，%s似乎\n病倒了,%s大人，%s似乎\n病倒了,"Lord %s, %s appears to have \nfallen ill",%s %s,\n
+1378,message,%s様が…\n病に倒れました,%s大人…\n病倒了,%s大人…\n病倒了,%sMy lord... you have \nfallen ill,%s,\n
+1379,message,%s様、%sで\n疫病が発生%s,%s大人，%s发生了\n瘟疫%s,%s大人，%s發生了\n瘟疫%s,"Lord %s, a plague has broken out at %s \n%s",%s %s %s,\n
+1381,message,疫病は周囲の都市にも\n蔓延しています,瘟疫已蔓延至\n周围都市,瘟疫已蔓延至\n周圍都市,The plague has spread\nto surrounding cities,,\n
+1382,message,各地で悪性の疫病が\n流行しています,各地流行\n恶性瘟疫,各地流行\n惡性瘟疫,Virulent plagues are raging\nin various regions,,\n
+1383,message,%sでは疫病が\n発生した模様です,%s似乎\n爆发了瘟疫,%s似乎\n爆發了瘟疫,A plague appears to have\nbroken out in %s,%s,\n
+1384,message,%s様、%sに\n大量のいなごが出現%s,"%s大人,%s出现了\n大量蝗虫%s","%s大人,%s出現了\n大量蝗蟲%s","Lord %s, a massive locust swarm\nhas appeared in %s%s",%s %s %s,\n
+1385,message,周囲一帯の土地を\n荒し回っています,正在破坏\n周边一带的土地,正在破壞\n周邊一帶的土地,They are devastating\nthe surrounding land,,\n
+1386,message,いなごの群れは隣接都市に\n移動し、被害を拡大しています,蝗虫群正在向邻近都市\n移动，受灾范围不断扩大,蝗蟲群正在向鄰近都市\n移動，受災范圍不斷擴大,The locust swarm is moving to adjacent cities \n and the damage is spreading,,\n
+1388,message,各地でいなごが発生し、\n猛威をふるっています,各地出现蝗虫灾害，\n正在猛烈肆虐,各地出現蝗蟲災害，\n正在猛烈肆虐,Locusts have appeared in various regions \n and are ravaging the land,,\n
+1389,message,台風が上陸し、進路上の\n各都市で被害が出ています,台风登陆，沿途的\n各都市均受到损害,台風登陸，沿途的\n各都市均受到損害,A typhoon has made landfall \n and cities along its path are suffering damage,,\n
+1391,message,今年は好天が続いたため、\n各地で豊作のようです,今年天气持续晴好，\n各地似乎都获得了丰收,今年天氣持續晴好，\n各地似乎都獲得了豐收,"This year's favorable weather has continued, and \nit appears to be a bountiful harvest everywhere",,\n
+1392,message,この秋は、各地で\n凶作になっている様子です,今秋各地\n似乎都遭遇了歉收,今秋各地\n似乎都遭遇了歉收,"This autumn, it seems there are \npoor harvests everywhere",,\n
+1398,message,0123456789-/:()^_[]\\,0123456789-/:()^_[]\\,0123456789-/:()^_[]\\,0123456789-/:()^_[]\\,,
+1401,message,から,从,從,from,,
+1402,message,本当に,真的,真的,Really,,
+1403,message,叩BDFHュ㍍,叩BDFHュ㍍,叩BDFHュ㍍,叩BDFHュ㍍,,
+1405,message,7<FF<(,7<FF<(,7<FF<(,7<FF<(,,
+1406,message,6'8'7',6'8'7',6'8'7',6'8'7',,
+1409,message,が下がりました,下降了,下降了,has decreased,,
+1411,message,%sの街を調査してきました\n%sの%sが%2d上昇%s,调查了%s的城市\n%s的%s提升了%2d %s,調查了%s的城市\n%s的%s提升了%2d %s,Surveyed the city of %s \n%s's %s increased %2d %s,%s %s %s %2d %s,\n
+1413,message,－－－－,－－－－,－－－－,----,,
+27,name, 弩 ,弩,弩,Crossbow,,
+28,name,強弩,强弩,強弩,Heavy Crossbow,,
+29,name,連弩,连弩,連弩,Repeating Crossbow,,
+30,name,軍馬,军马,軍马,Warhorses,,
+31,name,発石車,发石车,發石車,Catapult,,
+32,name,衝車,冲车,衝車,Battering Ram,,
+36,name,弩,弩,弩,Crossbow,,
+40,name,発石,发石,發石,Catapult,,
+42,name,将軍,将军,將軍,General,,
+44,name,侍中,侍中,侍中,Attendant,,
+45,name,一般,一般,一般,General,,
+46,name,在野,在野,在野,Free,,
+47,name,未発,未发,未發,Unborn,,
+48,name,死亡,死亡,死亡,Dead,,
+49,name,待機,待机,待機,Standby,,
+52,name,皇帝,皇帝,皇帝,Emperor,,
+56,name,技術,技术,技術,Technology,,
+58,name,情報,情报,情報,Intelligence,,
+59,name,人材,人材,人材,Recruit,,
+61,name,作敵,作敌,作敵,Alienate,,
+62,name,駆虎,驱虎,驱虎,Instigate,,
+63,name,流言,流言,流言,Rumor,,
+64,name,焼討,烧讨,燒討,Arson,,
+65,name,諜報,谍报,諜報,Espionage,,
+68,name,火計,火计,火計,Fire Attack,,
+69,name,落石,落石,落石,Rockslide,,
+70,name,同討,同讨,同討,Joint Strike,,
+71,name,天変,天变,天變,Heaven,,
+72,name,風変,风变,風變,Wind,,
+73,name,混乱,混乱,混亂,Confuse,,
+74,name,連環,连环,連環,Chain,,
+75,name,落雷,落雷,落雷,Lightning,,
+76,name,修復,修复,修復,Repair,,
+77,name,罵声,骂声,骂聲,Taunt,,
+78,name,虚報,虚报,虛報,False Report,,
+81,name, 空白地 , 空白地 , 空白地 , Vacant ,,
+83,name,内政,内政,内政,Domestic,,
+84,name,軍事,军事,軍事,Military,,
+102,name,物資輸送,物资运输,物資運輸,Transport,,
+104,name,密偵,密探,密探,Spy,,
+109,name,敵中作敵,敌中作敌,敵中作敵,Sow Discord,,
+110,name,駆虎呑狼,驱虎吞狼,驱虎吞狼,Incite War,,
+111,name,流言飛語,流言飞语,流言飛語,Spread Rumor,,
+113,name,諜報活動,谍报活动,諜報活動,Espionage,,
+190,name,白狼山,白狼山,白狼山,Mt. Bailang,,
+191,name,祁山,祁山,祁山,Mt. Qi,,
+192,name,西塞山,西塞山,西塞山,Mt. Xisai,,
+193,name,定軍山,定军山,定軍山,Mt. Dingjun,,
+194,name,易京,易京,易京,Yijing,,
+195,name,界橋,界桥,界橋,Jieqiao,,
+196,name,官渡,官渡,官渡,Guandu,,
+197,name,定陶,定陶,定陶,Dingtao,,
+198,name,五丈原,五丈原,五丈原,Wuzhang Plains,,
+199,name,街亭,街亭,街亭,Jieting,,
+200,name,狄道,狄道,狄道,Didao,,
+201,name,淮陰,淮阴,淮陰,Huaiyin,,
+202,name,長坂,长坂,长坂,Changban,,
+203,name,合肥,合肥,合肥,Hefei,,
+204,name,華容,华容,華容,Huarong,,
+205,name,烏林,乌林,烏林,Wulin,,
+206,name,博望坡,博望坡,博望坡,Bowang Slope,,
+207,name,壇渓,檀溪,檀溪,Tanxi,,
+208,name,夷陵,夷陵,夷陵,Yiling,,
+209,name,濡須口,濡须口,濡須口,Ruxu Ford,,
+210,name,赤壁,赤壁,赤壁,Red Cliffs,,
+211,name,虎牢関,虎牢关,虎牢關,Tiger Trap Pass,,
+212,name,潼関,潼关,潼關,Tong Pass,,
+213,name,武関,武关,武關,Wu Pass,,
+214,name,壷関,壶关,壺關,Hu Pass,,
+215,name,陽平関,阳平关,陽平關,Yangping Pass,,
+216,name,綿竹関,绵竹关,綿竹關,Mianzhu Pass,,
+217,name,剣閣,剑阁,劍閣,Jiange,,
+224,name,応援,援军,援軍,Reinforce,,
+226,name,統率,统率,統率,Leadership,,
+227,name,武,武力,武力,WAR,,
+228,name,知,智力,智力,INT,,
+231,name,騎馬,骑兵,騎兵,Cavalry,,
+233,name,落石,落石,落石,Boulder,,
+235,name,天候変化,天候变化,天候變化,Weather,,
+237,name,混乱,混乱,混亂,Panic,,
+238,name,連環,连环,連環,Chain,,
+239,name,火計,火计,火計,Fire,,
+240,name,落雷,落雷,落雷,Lightning,,
+241,name,修復,修复,修復,Repair,,
+242,name,罵声,骂阵,骂陣,Taunt,,
+243,name,虚報,虚报,虛報,False Report,,
+257,name,付近,附近,附近,Nearby,,
+282,name,正規,正规,正規,Regular,,
+283,name,応援,支援,支援,Support,,
+294,name,軍,军,軍,Army,,
+312,name,負,负,负,Loss,,
+313,name,先鋒,先锋,先鋒,Vanguard,,
+314,name,次鋒,次锋,次鋒,2nd,,
+315,name,中堅,中坚,中堅,Center,,
+316,name,副将,副将,副將,Lieutenant,,
+317,name,大将,大将,大將,General,,
+318,name,武力,武力,武力,WAR,,
+323,name,代表,代表,代表,Rep.,,
+343,name,死亡,死亡,死亡,died,,
+352,name,山賊,山贼,山賊,bandits,,
+374,name,晴,晴,晴,Clear,,
+375,name,曇,阴,陰,Cloudy,,
+376,name,雨雲,雨云,雨雲,Storm Clouds,,
+377,name,雨,雨,雨,Rain,,
+378,name,豪雨,暴雨,暴雨,Heavy Rain,,
+380,name,上,北,北,North,,
+381,name,右上,东北,東北,Northeast,,
+382,name,右下,东南,東南,Southeast,,
+383,name,下,南,南,South,,
+384,name,左下,西南,西南,Southwest,,
+385,name,左上,西北,西北,Northwest,,
+386,name,無風,无风,無風,No Wind,,
+403,name,城内,城内,城内,Inside Castle,,
+413,name,降伏勧告,劝降,勸降,Offer Surrender,,
+414,name,開城,开城,開城,Surrender City,,
+415,name,和議,和议,和議,Peace Treaty,,
+441,name,上昇,上升,上升,Increase,,
+443,name,通常,正常,正常,Normal,,
+444,name,在野,在野,在野,Free,,
+446,name,異民族,异民族,異民族,Barbarian,,
+447,name,未発見,未发现,未發現,Undiscovered,,
+448,name,放浪,流浪,流浪,Wandering,,
+455,name,皇帝,皇帝,皇帝,Emperor,,
+469,name,黄河上,黄河上游,黃河上游,Upper Yellow River,,
+470,name,黄河下,黄河下游,黃河下游,Lower Yellow River,,
+471,name,長江上,长江上游,长江上游,Upper Yangtze,,
+472,name,長江中,长江中游,长江中游,Middle Yangtze,,
+473,name,長江下,长江下游,长江下游,Lower Yangtze,,
+474,name,淮河,淮河,淮河,Huai River,,
+478,name,孫堅,孙坚,孫堅,Sun Jian,,
+479,name,華佗,华佗,華佗,Hua Tuo,,
+480,name,司馬徽,司马徽,司马徽,Sima Hui,,
+481,name,許子将,许子将,許子將,Xu Zijiang,,
+482,name,干吉,干吉,干吉,Gan Ji,,
+483,name,左慈,左慈,左慈,Zuo Ci,,
+484,name,管輅,管辂,管輅,Guan Lu,,
+485,name,普浄,普净,普淨,Pu Jing,,
+486,name,馬鈞,马钧,马鈞,Ma Jun,,
+499,name,様,大人,大人,Lord,,
+500,name,  軍  事,  军  事,  軍  事,  Military,,
+501,name,  内  政,  内  政,  内  政,  Domestic,,
+502,name,軍事,军事,軍事,Military,,
+503,name,内政,内政,内政,Domestic,,
+504,name,直轄,直辖,直轄,Direct,,
+505,name,委任,委任,委任,Delegate,,
+514,name,侍中,侍中,侍中,Imperial Counselor,,
+515,name,将軍,将军,將軍,General,,
+517,name,担当,担当,擔當,Assignment,,
+528,name,解任,解任,解任,Dismiss,,
+529,name,解雇,解雇,解雇,Release,,
+530,name,没収,没收,沒收,Confiscate,,
+542,name,表示時間,显示时间,显示時間,Display Time,,
+544,name,効果音,音效,音效,Sound Effects,,
+560,name,付近,附近,附近,Nearby,,
+564,name,上級,高级,高級,Advanced,,
+565,name,通常,普通,普通,Normal,,
+580,name,将軍,将军,將軍,General,,
+593,name,密偵,密探,密探,Spy,,
+594,name,司馬徽,司马徽,司马徽,Sima Hui,,
+595,name,童子,童子,童子,Child,,
+596,name,臥龍先生,卧龙先生,卧龍先生,Master Wolong,,
+597,name,貂蝉,貂蝉,貂蟬,Diaochan,,
+598,name,献帝,献帝,獻帝,Emperor Xian,,
+608,name,男性,男性,男性,Male,,
+609,name,女性,女性,女性,Female,,
+619,name,主人公,主人公,主人公,Protagonist,,
+653,name,漢字,汉字,漢字,Kanji,,
+673,name,女性,女性,女性,Female,,
+674,name,男性,男性,男性,Male,,
+700,name,仮想,虚拟,虛擬,Virtual,,
+701,name,通常,通常,通常,Normal,,
+706,name,上級,高级,高級,Advanced,,
+714,name, 通  常 ,通常,通常,Normal,,
+717,name, 仮  想 ,假想,假想,Simulation,,
+719,name, 上　級 ,上级,上級,Advanced,,
+723,name,連合,联盟,聯盟,Alliance,,
+730,name,軍,军,軍,Army,,
+747,name,弩,弩,弩,Crossbow,,
+748,name,強弩,强弩,強弩,Heavy Crossbow,,
+749,name,連弩,连弩,連弩,Repeating Crossbow,,
+750,name,発石車,投石车,投石車,Catapult,,
+751,name,衝車,冲车,衝車,Battering Ram,,
+752,name,軍馬,战马,戰马,Warhorses,,
+787,name, 内容変更 , 修改内容 , 修改内容 , Modify Entry ,,
+798,name,担当:,负责人:,负責人:,Assigned:,,
+812,name,移動,移动,移動,Move,,
+824,name,輸送,运输,運輸,Transport,,
+826,name,軍,军,軍,Army,,
+835,name,武具庫,武器库,武器庫,Armory,,
+837,name,侵略,侵略,侵略,Invasion,,
+840,name,流言飛語,流言飞语,流言飛語,Spread Rumors,,
+842,name,密偵,密探,密探,Spy,,
+927,name,捜索,搜索,搜索,Search,,
+952,name,強硬,强硬,強硬,Forceful,,
+953,name,懇願,恳求,懇求,Plead,,
+954,name,丁寧,礼貌,禮貌,Polite,,
+955,name,魅惑,魅惑,魅惑,Charm,,
+1016,name,弩,弩,弩,Crossbow,,
+1017,name,強弩,强弩,強弩,Heavy Crossbow,,
+1018,name,連弩,连弩,連弩,Repeating Crossbow,,
+1019,name,軍馬,军马,軍马,Horses,,
+1020,name,発石車,发石车,發石車,Catapult,,
+1021,name,衝車,冲车,衝車,Battering Ram,,
+1041,name,弩,弩,弩,Crossbow,,
+1042,name,強弩,强弩,強弩,Heavy Crossbow,,
+1043,name,軍馬,军马,軍马,Horses,,
+1094,name,武具技術,武具技术,武具技術,Armaments,,
+1098,name,技術力,技术力,技術力,Technology,,
+1125,name,捜索,搜索,搜索,Search,,
+1126,name,密偵,密探,密探,Spy,,
+1135,name,並替,排序,排序,Sort,,
+1142,name,皇帝,皇帝,皇帝,Emperor,,
+1145,name,進物,进贡,進貢,Tribute,,
+1146,name,降伏勧告,劝降,勸降,Persuade Surrender,,
+1149,name,援助,援助,援助,Aid,,
+1157,name,条件,条件,條件,Terms,,
+1158,name,返答,回答,回答,Reply,,
+1176,name,副将,副将,副將,Lieutenant,,
+1177,name,大将,大将,大將,Commander,,
+1214,name,空白地,空白地,空白地,Vacant,,
+1222,name,捜索,搜索,搜索,Search,,
+1223,name,密偵,密探,密探,Spy,,
+1228,name,未,未,未,No,,
+1229,name,済,済,済,Done,,
+1231,name,良好,良好,良好,Good,,
+1232,name,不調,不调,不調,Poor,,
+1233,name,重体,重体,重體,Critical,,
+1241,name, 疫病,瘟疫,瘟疫,Plague,,
+1242,name, 洪水,洪水,洪水,Flood,,
+1243,name, 台風,台风,台風,Typhoon,,
+1244,name, 豊作,丰收,豐收,Abundant Harvest,,
+1245,name, 凶作,歉收,歉收,Poor Harvest,,
+1316,name,南蛮,南蛮,南蠻,Nanman,,
+1399,name,全属領,全部领地,全部領地,All Territories,,
+1414,name,張飛,张飞,張飛,Zhang Fei,,
+41,officer,君主,君主,君主,Ruler,,
+43,officer,軍師,军师,軍師,Strategist,,
+51,officer,捕虜,俘虏,俘虜,Captive,,
+79,officer,どの君主でプレイ%s,选择扮演哪位君主%s,選擇扮演哪位君主%s,Select a ruler to play%s,%s,
+87,officer,%sの能力を持った,拥有%s能力的,擁有%s能力的,with %s ability,%s,
+105,officer,武将捜索,武将搜索,武將搜索,Search,,
+106,officer,武将登用,武将登用,武將登用,Recruit,,
+120,officer,%sに%s能力が\n備わりました,%s获得了%s能力\n,%s獲得了%s能力\n,%s has acquired %s ability\n,%s %s,\n
+245,officer,%sに%s能力が\n備わりました,%s获得了%s能力\n,%s獲得了%s能力\n,%s has acquired %s ability\n,%s %s,\n
+277,officer,出陣できる武将が%s,没有可出阵的武将%s,沒有可出陣的武將%s,No available officers %s,%s,
+295,officer,の君主,的君主,的君主,'s ruler,,
+346,officer,登用%s,招揽%s,招攬%s,Recruit%s,%s,
+359,officer,%s様、%sが\n%sの配下に捕まりました,%s大人，%s被\n%s的部下俘获了,%s大人，%s被\n%s的部下俘獲了,"Lord %s, %s was \ncaptured by %s's forces.",%s %s %s,\n
+364,officer,登用できる武将が%s,没有可招揽的武将%s,沒有可招攬的武將%s,Officers available to recruit: %s,%s,
+408,officer,待機武将は%s,没有待命武将%s,沒有待命武將%s,No reserve officers %s,%s,
+409,officer,捕虜武将を%sへ移動させます,将俘虏武将移往%s,將俘虜武將移往%s,Move prisoner officers to %s,%s,
+411,officer,待機武将,待命武将,待命武將,Reserve Officers,,
+445,officer,捕虜,俘虏,俘虜,Captive,,
+456,officer,君主,君主,君主,Ruler,,
+461,officer,武将,武将,武將,Officer,,
+462,officer,在野武将,在野武将,在野武將,Unaligned Officer,,
+463,officer,%s様、%sが%sで\n反旗を翻し、独立%s,%s大人，%s在%s举起\n反旗，宣告独立%s,%s大人，%s在%s舉起\n反旗，宣告獨立%s,"Lord %s, %s has raised the\nrebellion banner at %s, declaring independence %s",%s %s %s %s,\n
+464,officer,%s配下の%sが\n%sで謀反し、独立%s,%s麾下的%s在\n%s发动叛乱，宣布独立%s,%s麾下的%s在\n%s發動叛亂，宣布獨立%s,%s's subordinate %s rebelled at\n%s and declared independence%s,%s %s %s %s,\n
+513,officer,軍師,军师,軍師,Strategist,,
+518,officer,担当%sになれる\n武将がおりません,没有武将能担任%s\n,沒有武將能擔任%s\n,No officer available for %s\n,%s,\n
+522,officer,%sになれる武将が%s,能够成为%s的武将%s,能夠成為%s的武將%s,Officers who can become %s %s,%s %s,
+523,officer,%s%s%sに任命%s,%s将%s任命为%s %s,%s將%s任命為%s %s,%s %s %s appointed %s,%s %s %s %s,
+526,officer,%sを\n%sに任命%s,任命%s为\n%s %s,任命%s為\n%s %s,Appoint %s as \n%s %s,%s %s %s,\n
+533,officer,%sするべき武将が%s,应%s的武将为%s,應%s的武將為%s,Officers to %s are %s,%s %s,
+535,officer,%sの忠誠度が\n下がりました,%s的忠诚度\n下降了,%s的忠誠度\n下降了,%s's loyalty \ndecreased,%s,\n
+574,officer,君主,君主,君主,Ruler,,
+582,officer,担当官になれる武将が\n%s,没有可以担任官职的武将\n%s,沒有可以擔任官職的武將\n%s,No officers available\n%s,%s,\n
+600,officer, 新君主 , 新君主 , 新君主 , New Ruler ,,
+601,officer, 新武将 , 新武将 , 新武將 , New Officer ,,
+614,officer,君主,君主,君主,Ruler,,
+615,officer,武将,武将,武將,Officer,,
+621,officer,能力値を決定%s,确定能力值%s,確定能力值%s,Confirm ability values%s,%s,
+626,officer,血縁武将はまだ\n設定されて%s,尚未设定\n血缘武将%s,尚未設定\n血緣武將%s,No blood relations\nset yet %s,%s,\n
+627,officer,新君主を作成します,创建新君主,創建新君主,Create new ruler,,
+639,officer,新武将を作成します,创建新武将,創建新武將,Create new officer,,
+641,officer,武将を選択%s,选择武将%s,選擇武將%s,Select officer%s,%s,
+646,officer,新武将データのクリア,新武将数据清除,新武將數據清除,Clear custom officer data,,
+649,officer,新君主は８人までです,新君主最多8人,新君主最多8人,Max 8 custom rulers,,
+650,officer,新君主は１人も\n登録されて%s,没有\n登录新君主%s,沒有\n登錄新君主%s,No custom rulers\nregistered%s,%s,\n
+651,officer,新武将は%d人までです,新武将最多%d人,新武將最多%d人,Max %d custom officers,%d,
+652,officer,新武将は１人も\n登録されて%s,没有\n登录新武将%s,沒有\n登錄新武將%s,No custom officers\nregistered%s,%s,\n
+676,officer,子供の%sを\n配下武将にします,将子嗣%s设为\n麾下武将,將子嗣%s設為\n麾下武將,Assign child %s as\nretainer,%s,\n
+678,officer,%sはまだ未成年なので\n配下武将に出来ません,%s尚未成年，无法\n设为麾下武将,%s尚未成年，無法\n設為麾下武將,%s is still a minor and cannot\nbe assigned as a retainer,%s,\n
+684,officer,新君主1,新君主1,新君主1,New Ruler 1,,
+685,officer,新君主2,新君主2,新君主2,New Ruler 2,,
+686,officer,新君主3,新君主3,新君主3,New Ruler 3,,
+692,officer,  新武将を登録する  ,注册新武将,註冊新武將,Register New Officer,,
+695,officer,選択君主:,选择君主:,選擇君主:,Select Ruler:,,
+702,officer,登録武将:%s,登录武将:%s,登錄武將:%s,Registered Officers: %s,%s,
+740,officer,登用する,招募,招募,Recruit,,
+783,officer,  新君主  ,  新君主  ,  新君主  ,  New Ruler  ,,
+784,officer, 一般武将 , 一般武将 , 一般武將 , Officer ,,
+807,officer,捕虜武将の%sに\n逃げられて%s,俘虏武将%s已\n逃走%s,俘虜武將%s已\n逃走%s,Captured officer %s has \nescaped %s,%s %s,\n
+813,officer,捕虜武将を移動%s,移动俘虏武将%s,移動俘虜武將%s,Move captive officer %s,%s,
+861,officer,１０人の武将,10名武将,10名武將,10 officers,,
+887,officer,出陣できる武将が,可以出阵的武将,可以出陣的武將,Officers available for deployment,,
+929,officer,登用できる武将が%s,没有可登用的武将%s,沒有可登用的武將%s,No officers available to recruit%s,%s,
+935,officer,%sの忠誠度は%dに\n%s,%s的忠诚度对%d\n%s,%s的忠誠度對%d\n%s,%s's loyalty to %d \n %s,%s %d %s,\n
+936,officer,それぞれの忠誠が上がりました,各自的忠诚度都上升了,各自的忠誠度都上升了,Everyone's loyalty increased,,
+944,officer,褒美を与えられる\n武将が%s,可以给予奖赏的\n武将%s,可以給予獎賞的\n武將%s,Officers available for reward \n%s,%s,\n
+962,officer,登用を,登用,登用,Recruit,,
+976,officer,降伏を勧める君主,劝降的君主,勸降的君主,Lord to persuade to surrender,,
+1005,officer,配下の%s%s,麾下的%s%s,麾下的%s%s,Subordinate %s%s,%s %s,
+1107,officer,%sに%s能力が\n備わりました,%s习得了%s能力\n,%s習得了%s能力\n,%s learned %s ability\n,%s %s,\n
+1112,officer,実行可能な武将が%s,没有可执行的武将%s,沒有可執行的武將%s,No officers available %s,%s,
+1141,officer,君主,君主,君主,Ruler,,
+1147,officer,捕虜交換,交换俘虏,交換俘虜,Exchange Prisoners,,
+1315,officer,配下の%sが野に下って%s,麾下的%s已下野成为%s,麾下的%s已下野成為%s,Your officer %s has left service and become %s,%s %s,
+1358,officer,捕虜武将を%sに移動させます,将俘虏武将移动到%s,將俘虜武將移動到%s,Move captured officers to %s,%s,
+1362,officer,%s様、\nこの者を登用%s,%s大人，\n录用此人%s,%s大人，\n錄用此人%s,"Lord %s,\nrecruit this person%s",%s %s,\n
+1371,officer,%sで%sが\n謀反を起こ%s,"在%s,%s\n发动叛乱%s","在%s,%s\n發動叛亂%s","At %s, %s\nhas rebelled%s",%s %s %s,\n
+1375,officer,%s配下の%sが\n%sで謀反し、独立%s,%s麾下的%s在\n%s谋反，独立%s,%s麾下的%s在\n%s謀反，獨立%s,%s's subordinate %s rebelled at \n%s and became independent %s,%s %s %s %s,\n
+1397,officer,%sは%sで\n我が軍の配下に加わりました,%s以%s的身份\n加入了我军麾下,%s以%s的身份\n加入了我軍麾下,%s joined our forces as\n%s,%s %s,\n
+1410,officer,忠誠度,忠诚度,忠誠度,Loyalty,,
+90,prompt,%sをいくら%sますか？,%s要%s多少?,%s要%s多少?,How much %s to %s?,%s %s,
+91,prompt,持っていく%sの数は？,携带%s的数量?,攜帶%s的數量?,Amount of %s to bring?,%s,
+95,prompt,どこに密偵を送り込みますか？,要向哪里派遣密探?,要向哪裡派遣密探?,Where to send a spy?,,
+97,prompt,%s方面でいいですか？,%s方面可以吗?,%s方面可以吗?,Is %s region acceptable?,%s,
+114,prompt,であれば\nこの私にお任せ下さい,如果是这样的话\n请交给我吧,如果是這樣的話\n請交給我吧,If that is the case \n please leave it to me,,\n
+115,prompt,ちょっとお待ち下さい\n,请稍等\n,請稍等\n,Please wait a moment \n,,\n
+116,prompt,などより\nこの私に命じて下さい,请您向在下\n下达命令吧,請您向在下\n下達命令吧,Please give me your orders\n,,\n
+117,prompt,\x1BC0どちらに任せますか？,\x1BC0委任给谁？,\x1BC0委任給誰？,\x1BC0Entrust to whom?,,\x1BC0
+119,prompt,%sに任せますか？,委派给%s?,委派給%s?,Assign to %s?,%s,
+172,prompt,誰が一騎討ちを\n仕掛けますか？,谁要发起\n单挑？,誰要發起\n單挑？,Who will challenge\nto a duel?,,\n
+173,prompt,誰が一騎討ちを\n受けますか？,谁来应战\n单挑？,誰來應戰\n單挑？,Who will accept\nthe duel?,,\n
+180,prompt,誰を寝返らせますか？,劝说谁叛变?,勸說誰叛變?,Who to persuade to defect?,,
+262,prompt,どこに造りますか？\n残り%s,要在哪里建造？\n剩余%s,要在哪裡建造？\n剩餘%s,Where will you build? \nRemaining %s,%s,\n
+263,prompt,どこに仕掛けますか？,设置在哪里?,設置在哪裡?,Where to set?,,
+270,prompt,どの部隊の情報を\n見ますか？,查看哪支部队的\n情报？,查看哪支部隊的\n情報？,Which unit's \ninformation to view?,,\n
+280,prompt,の部隊に\nご命令を？,对部队\n下达什么命令？,對部隊\n下達什么命令？,What orders for the unit?\n,,\n
+305,prompt,%s様、\nどうなさいますか？,"%s大人,\n您要怎么做?","%s大人,\n您要怎么做?","Lord %s,\nwhat are your orders?",%s,\n
+322,prompt,%sを誰に%s,%s给谁%s,%s給誰%s,%s to whom %s,%s %s,
+338,prompt,%s様、門を破られました\nどうなさいますか？,%s大人，城门被攻破了\n您打算怎么办？,%s大人，城門被攻破了\n您打算怎么辦？,"Lord %s, the gate has been breached!\nWhat will you do?",%s,\n
+360,prompt,どこへ移動%s,移动到哪里%s,移動到哪裡%s,Move where%s,%s,
+365,prompt,誰を登用%s,招揽谁%s,招攬誰%s,Recruit whom%s,%s,
+367,prompt,%s殿の城を訪問し\n援助を求めますか？,是否访问%s殿的城池\n请求援助？,是否訪問%s殿的城池\n請求援助？,Visit %s's castle and\nrequest aid?,%s,\n
+400,prompt,%sの部隊を\nどこへ退却%s,%s的部队\n撤退到哪里%s,%s的部隊\n撤退到哪裡%s,%s's forces \nRetreat to where %s,%s %s,\n
+402,prompt,どの退却を%sか？,执行哪种撤退%s,執行哪種撤退%s,Which retreat option %s,%s,
+419,prompt,開城の申出を\n受け入れますか？,是否接受\n开城提议？,是否接受\n開城提議？,Accept the offer to\nsurrender the city?,,\n
+420,prompt,金をいくら支払いますか？,支付多少金？,支付多少金？,How much gold to pay?,,
+421,prompt,兵糧をいくら支払いますか？,支付多少兵粮？,支付多少兵糧？,How much provisions to pay?,,
+422,prompt,和議の申し出を\n受け入れますか？,是否接受\n和议提议？,是否接受\n和議提議？,Accept the offer for\na peace treaty?,,\n
+452,prompt,%sの情報を\nお送りします\nのちほどご確認ください,%s的情报\n已送达\n请稍后确认,%s的情報\n已送達\n請稍后確認,Information on %s has\nbeen sent\nPlease check later,%s,\n \n
+453,prompt,後継者を選んで下さい,请选择继承人,請選擇繼承人,Select a Successor,,
+459,prompt,%s太守を選択して下さい,请选择%s太守,請選擇%s太守,Select Governor of %s,%s,
+508,prompt,どの都市ですか？,哪个都市?,哪個都市?,Which city?,,
+527,prompt,どの都市の武将ですか？,哪个都市的武将?,哪個都市的武將?,Officer from which city?,,
+549,prompt,切り替えますか？,是否切换?,是否切換?,Switch?,,
+551,prompt,いくつにしますか？　現在 \x1BC2%d\x1BC0,设为多少? 当前 \x1BC2%d\x1BC0,設為多少? 當前 \x1BC2%d\x1BC0,Set to how many? Current: \x1BC2%d\x1BC0,%d,\x1BC2 \x1BC0
+557,prompt,今後の成りゆきを\n見守りますか？,是否\n观看今后的进展？,是否\n觀看今后的進展？,Watch future\ndevelopments?,,\n
+558,prompt,全員終了して\n最初からやり直しますか？,是否让全员结束\n并从头开始？,是否讓全員結束\n並從頭開始？,End all players\nand restart?,,\n
+583,prompt,担当官を決めて下さい,请决定负责官员,請決定负責官員,Select an officer,,
+589,prompt,いくら投資%s 残%5u,投资多少%s 余%5u,投資多少%s 餘%5u,How much to invest %s Remaining %5u,%s %5u,
+613,prompt,新武将を選択して下さい,请选择新武将,請選擇新武將,Select a new officer,,
+618,prompt,性別を入力して下さい,请输入性别,請輸入性別,Please enter gender,,
+635,prompt,親子関係を結びますか？,是否建立亲子关系?,是否建立親子關系?,Establish parent-child relationship?,,
+636,prompt,どちらと関係を結びますか？,要与哪一方建立关系?,要與哪一方建立關系?,Which one to establish relationship with?,,
+675,prompt,新君主を選んで下さい,请选择新君主,請選擇新君主,Select new ruler,,
+693,prompt,シナリオを選択して下さい,请选择剧本,請選擇劇本,Select a scenario,,
+707,prompt,すべてよろしいですか？,确定全部设置吗?,確定全部設置吗?,Confirm all settings?,,
+708,prompt,しいですか？,确定吗?,確定吗?,Confirm?,,
+709,prompt,他国の戦争を見ますか？,观看其他国家的战争吗?,觀看其他國家的戰爭吗?,Watch other nations' wars?,,
+710,prompt,モードはどちらにしますか？,选择哪种模式?,選擇哪種模式?,Which mode?,,
+711,prompt,登録武将を登場させますか？,让登录武将登场吗?,讓登錄武將登場吗?,Include registered officers?,,
+712,prompt,ゲームレベルはどちらですか？,选择哪个游戏等级?,選擇哪個游戲等級?,Which difficulty level?,,
+721,prompt,よろしいですか？,确定吗?,確定吗?,Are you sure?,,
+732,prompt,どのアイテムを見ますか？,查看哪个道具?,查看哪個道具?,Which item?,,
+772,prompt,評定を中止しますか？,要中止评定吗?,要中止評定吗?,Cancel council?,,
+773,prompt,この意見を採用しますか？,要采纳这个意见吗?,要采納這個意見吗?,Adopt this proposal?,,
+776,prompt,お聞きになりますか？,要听取吗?,要聽取吗?,Listen?,,
+778,prompt,どの都市から攻め込みますか？,从哪个都市进攻?,從哪個都市進攻?,Attack from which city?,,
+781,prompt,顔を選択して下さい(ＬＲ切替),选择头像(LR切换),選擇頭像(LR切換),Select portrait (L/R to switch),,
+785,prompt,\x1BC7どちらを登録しますか？,\x1BC7请选择登记方式？,\x1BC7請選擇登記方式？,\x1BC7Which would you like to register?,,\x1BC7
+788,prompt,\x1BC7 どちらを行いますか？  ,\x1BC7 请选择操作？  ,\x1BC7 請選擇操作？  ,\x1BC7 Which action will you take?  ,,\x1BC7
+790,prompt,%sに\nお会いになりますか？,要会见%s\n吗？,要會見%s\n吗？,Will you meet %s\n?,%s,\n
+803,prompt,密偵に何カ月探らせますか？,让密探侦查几个月?,讓密探偵查几個月?,How many months for spy mission?,,
+808,prompt,誰を移動%s,移动谁%s,移動誰%s,Who to move %s,%s,
+823,prompt,誰に輸送を%s,让谁负责运输%s,讓誰负責運輸%s,Who will transport %s,%s,
+844,prompt,%s様、\nお待ち下さい\n私に策がございます,%s大人，\n请稍等\n我有一计,%s大人，\n請稍等\n我有一計,"Lord %s,\nplease wait\nI have a plan",%s,\n \n
+845,prompt,%s様、%sの\n進言をお聞きになりますか？,%s大人，请问您愿意\n听取%s的进言吗？,%s大人，請問您願意\n聽取%s的進言吗？,"Lord %s, will you listen to\n%s's counsel?",%s %s,\n
+852,prompt,%sの策を採用しますか？,采纳%s的计策吗？,采納%s的計策吗？,Accept %s's plan?,%s,
+853,prompt,結果を待ちますか？,等待结果吗？,等待結果吗？,Wait for results?,,
+856,prompt,どの都市に攻め込みますか？,要攻击哪个城市?,要攻擊哪個城市?,Which city will you attack?,,
+859,prompt,応援部隊を送りますか？,是否派遣援军?,是否派遣援軍?,Send reinforcements?,,
+864,prompt,攻め込みますか？,是否进攻?,是否進攻?,Attack?,,
+867,prompt,誰に徴兵%s,由谁征兵%s,由誰征兵%s,Who will recruit %s,%s,
+868,prompt,何百人徴兵しますか？,征兵多少百人？,征兵多少百人？,How many hundreds to recruit?,,
+869,prompt,誰に訓練%s,由谁训练%s,由誰訓練%s,Who will train %s,%s,
+870,prompt,何カ月実行%s,执行几个月%s,執行几個月%s,How many months %s,%s,
+874,prompt,誰に製造を%s,由谁制造%s,由誰制造%s,Who will produce %s,%s,
+879,prompt,誰を送り込みますか？,派遣谁?,派遣誰?,Who to send?,,
+884,prompt,をいくら,给多少,給多少,How much,,
+885,prompt,ますか？,吗?,吗?,?,,
+886,prompt,%sの太守を決めて下さい,请决定%s的太守,請決定%s的太守,Please appoint a Governor for %s,%s,
+890,prompt,どこから部隊を派遣%s,从哪里派遣部队%s,從哪裡派遣部隊%s,Deploy troops from where %s,%s,
+896,prompt,約束を破るのですか？,要违背约定吗?,要違背約定吗?,Break the promise?,,
+898,prompt,どこから部隊を出%s,从哪里出兵%s,從哪裡出兵%s,From where to dispatch troops?%s,%s,
+900,prompt,援軍の派遣を取りやめますか？,要取消派遣援军吗?,要取消派遣援軍吗?,Cancel sending reinforcements?,,
+902,prompt,援軍の要請を諦めますか？,要放弃援军请求吗?,要放棄援軍請求吗?,Abandon the request for reinforcements?,,
+903,prompt,どこに%sを要請%s,向哪里请求%s%s,向哪裡請求%s%s,Where to request %s %s,%s %s,
+905,prompt,誰を使者として送りますか？,派遣谁作为使者？,派遣誰作為使者？,Who will you send as envoy?,,
+911,prompt,どこから%sを派遣%s,从哪里派遣%s支援%s,從哪裡派遣%s支援%s,From where will you dispatch %s %s,%s %s,
+914,prompt,迎撃に出ますか？,是否出兵迎击？,是否出兵迎擊？,Sortie to intercept?,,
+928,prompt,誰に捜索%s,由谁搜索%s,由誰搜索%s,Who will search%s,%s,
+930,prompt,どの都市の武将ですか？,哪个都市的武将?,哪個都市的武將?,Which city's officer?,,
+931,prompt,誰を登用%s,登用谁%s,登用誰%s,Recruit whom%s,%s,
+933,prompt,誰に登用%s,由谁登用%s,由誰登用%s,Who will recruit%s,%s,
+934,prompt,与えますか？,要给予吗?,要給予吗?,Give it?,,
+945,prompt,誰に%s,给谁%s,給誰%s,To whom?%s,%s,
+946,prompt,何を%s,做什么%s,做什么%s,What action?%s,%s,
+948,prompt,誰に施しを%s,施舍给谁%s,施舍給誰%s,Distribute to whom?%s,%s,
+949,prompt,兵糧をいくら施%s,施舍多少粮草%s,施舍多少糧草%s,How much to distribute?%s,%s,
+956,prompt,どのような態度で臨みますか？,您要采取何种态度？,您要采取何種態度？,What approach will you take?,,
+960,prompt,金を持って行きますか？,是否携带金钱？,是否攜帶金錢？,Take gold?,,
+963,prompt,登用を%sか？,是否登用%s？,是否登用%s？,Recruit %s?,%s,
+967,prompt,いくら与えますか？,给多少？,給多少？,How much?,,
+971,prompt,条件をつけますか？,附加条件吗？,附加條件吗？,Add conditions?,,
+980,prompt,同盟期間は何年に%s,同盟期限为多少年%s,同盟期限為多少年%s,How many years for the alliance %s,%s,
+981,prompt,誰と同盟を結びますか？,要与谁缔结同盟?,要與誰締結同盟?,With whom will you form an alliance?,,
+984,prompt,どこを共同して攻めますか？,要共同进攻哪里?,要共同進攻哪裡?,Which location will you jointly attack?,,
+986,prompt,誰に申し込みますか？,向谁提出？,向誰提出？,Propose to whom?,,
+988,prompt,誰に進物を%s,向谁赠送%s,向誰贈送%s,Give gift to whom%s,%s,
+989,prompt,誰に降伏を勧めますか？,劝谁投降？,勸誰投降？,Persuade whom to surrender?,,
+991,prompt,どの君主ですか？,哪位君主？,哪位君主？,Which lord?,,
+993,prompt,誰の返還を求めますか？,要求归还谁？,要求歸還誰？,Demand whose return?,,
+994,prompt,%sの返還を求めますか？,要求归还%s吗？,要求歸還%s吗？,Demand the return of %s?,%s,
+995,prompt,誰と交換%s,与谁交换%s,與誰交換%s,Exchange with%s,%s,
+1000,prompt,誰に申し入れますか？,向谁提出?,向誰提出?,Propose to whom?,,
+1023,prompt,さて、\n何を要求するかな,"那么,\n要求什么呢?","那么,\n要求什么呢?","Now then,\nwhat will you demand?",,\n
+1024,prompt,どの条件にしようか？\n,要选哪个条件呢?\n,要選哪個條件呢?\n,Which condition will you choose?\n,,\n
+1026,prompt,何を贈ろうか？\n,赠送什么？\n,贈送什么？\n,What will you give?\n,,\n
+1027,prompt,何を贈りますか？\n,赠送什么？\n,贈送什么？\n,What will you offer?\n,,\n
+1028,prompt,何を要求しますか？\n,要求什么？\n,要求什么？\n,What do you demand?\n,,\n
+1029,prompt,\x1BC0%s:%uでいいですか？,\x1BC0%s:%u可以吗？,\x1BC0%s:%u可以吗？,\x1BC0%s:%u Is that acceptable?,%s %u,\x1BC0
+1030,prompt,\x1BC0%sでいいですか？,\x1BC0%s可以吗？,\x1BC0%s可以吗？,\x1BC0%s. Is that acceptable?,%s,\x1BC0
+1031,prompt,誰を使者に%s,派谁作为使者？%s,派誰作為使者？%s,Who will be the envoy?%s,%s,
+1032,prompt,交渉を諦めますか？,放弃交涉吗？,放棄交涉吗？,Abandon negotiations?,,
+1035,prompt,何か別の,其他,其他,Other,,
+1038,prompt,どの都市への命令ですか？,要对哪个都市下达命令?,要對哪個都市下達命令?,Which city do you want to give orders to?,,
+1048,prompt,誰に取り引きさせますか？,由谁进行交易?,由誰進行交易?,Who will trade?,,
+1055,prompt,%sをいくら%sますか？,%s要%s多少?,%s要%s多少?,"For %s, how much will you %s?",%s %s,
+1059,prompt,兵糧を売りますか？,是否出售粮食？,是否出售糧食？,Sell food?,,
+1064,prompt,兵糧を買いますか？,是否购买粮食？,是否購買糧食？,Buy food?,,
+1067,prompt,武器を買いますか？,要购买武器吗？,要購買武器吗？,Purchase weapons?,,
+1071,prompt,軍馬を買いますか？,要购买军马吗？,要購買軍马吗？,Purchase horses?,,
+1115,prompt,誰%s%s,谁%s%s,誰%s%s,Who %s %s,%s %s,
+1116,prompt,誰を使者に%s,派遣谁为使者%s,派遣誰為使者%s,Who will be the envoy%s,%s,
+1117,prompt,何も申し上げることは\n有りません,没有什么要\n禀报的,沒有什么要\n稟報的,Nothing to\nreport,,\n
+1156,prompt,援助を行いますか？,要进行援助吗?,要進行援助吗?,Provide aid?,,
+1168,prompt,捕虜が逃亡してしまいますが？,"俘虏会逃走,确定吗?","俘虜會逃走,確定吗?",The prisoners will escape. Continue?,,
+1175,prompt,%sを選んで下さい,请选择%s,請選擇%s,Select %s,%s,
+1180,prompt,出陣をやめますか？,取消出征吗?,取消出征吗?,Cancel deployment?,,
+1181,prompt,兵数・兵科を選んで下さい,请选择兵数·兵种,請選擇兵數·兵種,Select troop count and type,,
+1187,prompt,誰に攻城兵器を配備しますか？,为谁配备攻城兵器?,為誰配備攻城兵器?,Assign siege weapons to whom?,,
+1188,prompt,残りの兵器分配を中止しますか,是否中止剩余兵器的分配,是否中止剩餘兵器的分配,Cancel remaining weapon allocation?,,
+1189,prompt,どちらを持たせますか？\n        衝車   発石車,要携带哪个?\n        冲车   发石车,要攜帶哪個?\n        衝車   發石車,Which to carry?\n        Ram   Catapult,,\n
+1198,prompt,誰を大将に%s,将谁设为大将%s,將誰設為大將%s,Assign Commander %s,%s,
+1246,prompt,どの都市の様子を見ますか？,要查看哪个都市的情况?,要查看哪個都市的情況?,Which city would you like to view?,,
+1248,prompt,誰を見ますか？,查看哪位人物？,查看哪位人物？,Who do you want to view?,,
+1249,prompt,どれを見ますか？,查看哪项？,查看哪項？,Which do you want to view?,,
+1250,prompt,どの都市を見ますか？,查看哪座城市？,查看哪座城市？,Which city do you want to view?,,
+1251,prompt,どの都市の情報を見ますか？,查看哪座城市的情报？,查看哪座城市的情報？,Which city's information do you want to view?,,
+1302,prompt,よろしいですか？,确定吗?,確定吗?,Are you sure?,,
+1303,prompt,させますか？,要执行吗?,要執行吗?,Execute?,,
+1304,prompt,しますか？,进行吗?,進行吗?,Proceed?,,
+1310,prompt,して下さい,请,請,please,,
+1322,prompt,%sの挑戦に\n応じますか？,是否接受%s的\n挑战？,是否接受%s的\n挑戰？,Will you accept\n%s's challenge?,%s,\n
+1325,prompt,どの部隊ですか？,哪个部队？,哪個部隊？,Which unit?,,
+1339,prompt,どの部隊に\n兵糧の管理を任せますか？,委派哪支部队\n管理粮草？,委派哪支部隊\n管理糧草？,Which unit will \nmanage supplies?,,\n
+1340,prompt,落し穴を造りますか？,要建造陷阱吗?,要建造陷阱吗?,Build pitfall trap?,,
+1341,prompt,柴草を仕掛けますか？,要设置柴草吗?,要設置柴草吗?,Set brushwood trap?,,
+1346,prompt,%s様、\n何番勝負を%sか？,%s大人，\n决定几番胜负%s？,%s大人，\n決定几番勝负%s？,"Lord %s,\nhow many rounds will you %s?",%s %s,\n
+1347,prompt,%s様、どの方法で\n決戦に臨みますか？,%s大人，您想用什么方法\n进行决战？,%s大人，您想用什么方法\n進行決戰？,"Lord %s, which method will you use\nfor the decisive battle?",%s,\n
+1349,prompt,どの部隊に仕掛けますか？,要向哪支部队发动攻击?,要向哪支部隊發動攻擊?,Which unit will you target?,,
+1350,prompt,どこに石を落%s,在哪里投下石头%s,在哪裡投下石頭%s,Where will you drop the rocks %s,%s,
+1351,prompt,どこに火を掛けますか？,在哪里放火?,在哪裡放火?,Where will you set the fire?,,
+1355,prompt,%sの交渉であれば\n私にお任せ下さいませ,如果是与%s的交涉，\n请交给我吧,如果是與%s的交涉，\n請交給我吧,"If it's negotiations with %s,\nplease leave it to me",%s,\n
+1357,prompt,誰を使者に%s,任命谁为使者%s,任命誰為使者%s,Who will you appoint as envoy %s,%s,
+1359,prompt,誰を総大将に%s,任命谁为总大将%s,任命誰為總大將%s,Who will you appoint as commander %s,%s,
+1400,prompt,どこの武将,哪位武将,哪位武將,Which officer,,
+1412,prompt,誰を総大将に%s,任命谁为总大将%s,任命誰為總大將%s,Who will be Commander-in-Chief?%s,%s,
+82,system,現在、委任中（%s型）です\nこのコマンドは実行できません,当前处于委任状态(%s型)\n无法执行此命令,當前處於委任狀態(%s型)\n無法執行此命令,Currently delegated (%s type)\nThis command cannot be executed,%s,\n
+93,system,その方面は現在捜索中です,该方面当前正在搜索中,該方面當前正在搜索中,That region is currently being searched,,
+392,system,現在実行できる計略は\n%s,当前可用的计略\n%s,當前可用的計略\n%s,Currently available tactics\n%s,%s,\n
+510,system,現在%s中です\n%s%s,当前正在%s中\n%s%s,當前正在%s中\n%s%s,Currently in %s\n%s%s,%s %s %s,\n
+548,system,現在、,当前为,當前為,Currently,,
+556,system,ゲームを終了%s,结束游戏%s,結束游戲%s,End Game%s,%s,
+561,system,セーブが終了しました,保存完成,保存完成,Save complete,,
+562,system,セーブデータが壊れています,存档数据已损坏,存檔數據已損壞,Save data corrupted,,
+570,system,セーブデータ,存档数据,存檔數據,Save Data,,
+571,system,%3d年%2d月,%3d年%2d月,%3d年%2d月,Year %3d Month %2d,%3d %2d,
+576,system,セーブを%s\n%s,存档%s\n%s,存檔%s\n%s,Save %s\n%s,%s %s,\n
+578,system,ロードを%s\n%s,加载%s\n失败%s,加載%s\n失敗%s,Load %s\n%s,%s %s,\n
+579,system,セーブデータがありません,没有保存数据,沒有保存數據,No save data,,
+591,system,%sは%d年\n中国全土を統一した,%s在%d年\n统一了全中国,%s在%d年\n統一了全中國,%s unified all of China in %d \n,%s %d,\n
+625,system,年齢を入力%s(20-49),输入年龄%s(20-49),輸入年齡%s(20-49),Enter age %s(20-49),%s,
+633,system,年齢差に問題があります\n親子関係設定は行な%s,年龄差有问题\n无法设定亲子关系%s,年齡差有問题\n無法設定親子關系%s,Age difference is problematic\nCannot set parent-child relationship%s,%s,\n
+634,system,親となる%sは登録されて%s,父%s未登记%s,父%s未登記%s,Parent %s is not registered %s,%s %s,
+637,system,%sは登録されて%s,%s已被登记%s,%s已被登記%s,%s has been registered %s,%s %s,
+638,system,年齢を入力%s(1-49),请输入年龄%s(1-49),請輸入年齡%s(1-49),Enter age%s(1-49),%s,
+645,system,セーブして,保存,保存,Save,,
+689,system,セーブデータがありません,没有存档数据,沒有存檔數據,No save data,,
+690,system,新しくゲームを始める,开始新游戏,開始新游戲,Start New Game,,
+691,system, データをロードする ,读取数据,讀取數據,Load Data,,
+786,system, 新規登録 , 新规登记 , 新規登記 , New Registration ,,
+799,system,残り  %2dカ月,剩余  %2d个月,剩餘  %2d個月,%2d months remaining,%2d,
+917,system,今月はもう,本月已经,本月已經,Already this month,,
+924,system,現在、%sを,"当前,%s","當前,%s","Currently, %s",%s,
+1049,system,今月は,本月,本月,This month,,
+1054,system,今月はこれ以上、%sを%sすることは%s,本月再把%s进行%s是%s,本月再把%s進行%s是%s,"This month, any more %s to %s is %s",%s %s %s,
+1111,system,今月は既に訪問を行っています,本月已经进行过访问了,本月已經進行過訪問了,Already visited this month,,
+1396,system,%s様、%sの子\n%sが成年に達しました,%s大人，%s之子\n%s已成年,%s大人，%s之子\n%s已成年,"Lord %s, %s's child \n%s has come of age",%s %s %s,\n
