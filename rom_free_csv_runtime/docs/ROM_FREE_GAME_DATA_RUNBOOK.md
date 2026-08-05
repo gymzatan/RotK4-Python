@@ -11,7 +11,7 @@
 在 PowerShell 里进入本目录：
 
 ```powershell
-cd D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\rom_free_csv_runtime
+Set-Location .\rom_free_csv_runtime
 ```
 
 启动游戏：
@@ -107,11 +107,14 @@ python -S battle_gameplay_audit.py
 python -S battle_save_load_audit.py
 ```
 
+其中 `battle_gameplay_audit.py` 需要协作者自备并由 Git 忽略的
+`Sangokushi (Japan).gba`；它不属于干净克隆可直接通过的审计。
+
 当前通过结果：
 
 ```text
 CSV game data audit OK
-asset_dir=D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\rom_free_csv_runtime\game_data
+asset_dir=<repository-root>\rom_free_csv_runtime\game_data
 entries=32 manifest_sha256=4af0f8c7ba64ffb3c67a01cfd7525082fc9c66309b2a2e5ec6fccd251bd92aea
 reference_texts=1344
 scenario=0 date=189/12 cities=43 active_forces=18 officers=108
@@ -125,6 +128,6 @@ war flow UI audit OK
 war launch matrix audit OK: checked=210
 battle UI audit OK
 battle interactive flow audit OK
-battle gameplay audit OK
+battle gameplay audit: requires a contributor-provided ROM
 battle save/load audit OK
 ```

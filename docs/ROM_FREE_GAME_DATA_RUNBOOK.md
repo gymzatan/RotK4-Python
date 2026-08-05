@@ -27,7 +27,7 @@
 在 PowerShell 里进入目录：
 
 ```powershell
-cd D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4
+Set-Location <repository-root>
 ```
 
 直接运行：
@@ -84,7 +84,7 @@ asset_format = sangokushi_csv_game_data
 每个报告文件名包含剧本、主角名、策略和难度；`summary.md` 与 `summary.json` 汇总胜率、超时、平均月数、战斗数和动作数。详细规则见 `rom_free_csv_runtime/docs/STRATEGY_COMPARISON.md`。
 
 ```powershell
-cd D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\rom_free_csv_runtime
+Set-Location .\rom_free_csv_runtime
 python -S strategy_comparison.py --out-dir strategy_reports --max-months 420 --resume
 ```
 
@@ -105,7 +105,7 @@ rom_free_csv_runtime/game_data/
 独立运行包的入口：
 
 ```powershell
-cd D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\rom_free_csv_runtime
+Set-Location .\rom_free_csv_runtime
 python -S run_game.py
 ```
 
@@ -129,12 +129,15 @@ python -S battle_gameplay_audit.py
 python -S battle_save_load_audit.py
 ```
 
+其中 `battle_gameplay_audit.py` 需要协作者自备并由 Git 忽略的
+`Sangokushi (Japan).gba`；它不属于干净克隆可直接通过的审计。
+
 当前通过输出：
 
 ```text
 CSV game data audit OK
-asset_dir=D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\rom_free_csv_runtime\game_data
-entries=30 manifest_sha256=38ae19358202e5956e3f2cef18b2dcc1e8f1bad530573a850ce120bb9a6eb156
+asset_dir=<repository-root>\rom_free_csv_runtime\game_data
+entries=32 manifest_sha256=4af0f8c7ba64ffb3c67a01cfd7525082fc9c66309b2a2e5ec6fccd251bd92aea
 reference_texts=1344
 scenario=0 date=189/12 cities=43 active_forces=18 officers=108
 scenario=1 date=194/11 cities=43 active_forces=16 officers=138
@@ -144,7 +147,7 @@ scenario=4 date=221/4 cities=43 active_forces=3 officers=169
 scenario=5 date=235/2 cities=43 active_forces=3 officers=147
 battle UI audit OK
 battle interactive flow audit OK
-battle gameplay audit OK
+battle gameplay audit: requires a contributor-provided ROM
 battle save/load audit OK
 war flow UI audit OK
 player text source audit OK
@@ -161,12 +164,12 @@ rom_free_csv_runtime/game_data/
 当前运行包 CSV 审计结果：
 
 ```text
-entries=30
-manifest_sha256=38ae19358202e5956e3f2cef18b2dcc1e8f1bad530573a850ce120bb9a6eb156
+entries=32
+manifest_sha256=4af0f8c7ba64ffb3c67a01cfd7525082fc9c66309b2a2e5ec6fccd251bd92aea
 reference_texts=1344
 ```
 
-磁盘上共有 31 个文件，其中 `manifest.json` 本身不计入 manifest entries。
+磁盘上共有 33 个文件，其中 `manifest.json` 本身不计入 manifest entries。
 
 当前文件：
 
@@ -240,7 +243,7 @@ rom_free_csv_runtime/game_data/
 运行：
 
 ```powershell
-cd D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\rom_free_csv_runtime
+Set-Location .\rom_free_csv_runtime
 python -S csv_game_data_audit.py
 ```
 
@@ -248,8 +251,8 @@ python -S csv_game_data_audit.py
 
 ```text
 CSV game data audit OK
-asset_dir=D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\rom_free_csv_runtime\game_data
-entries=30 manifest_sha256=38ae19358202e5956e3f2cef18b2dcc1e8f1bad530573a850ce120bb9a6eb156
+asset_dir=<repository-root>\rom_free_csv_runtime\game_data
+entries=32 manifest_sha256=4af0f8c7ba64ffb3c67a01cfd7525082fc9c66309b2a2e5ec6fccd251bd92aea
 reference_texts=1344
 scenario=0 date=189/12 cities=43 active_forces=18 officers=108
 scenario=1 date=194/11 cities=43 active_forces=16 officers=138
@@ -262,7 +265,7 @@ scenario=5 date=235/2 cities=43 active_forces=3 officers=147
 玩家文本源审计命令：
 
 ```powershell
-cd D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\rom_free_csv_runtime
+Set-Location .\rom_free_csv_runtime
 python -S player_text_source_audit.py
 ```
 
@@ -371,7 +374,7 @@ cd ..
 战争流程 UI 审计命令：
 
 ```powershell
-cd D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\rom_free_csv_runtime
+Set-Location .\rom_free_csv_runtime
 python -S war_flow_ui_audit.py
 ```
 
@@ -380,7 +383,7 @@ python -S war_flow_ui_audit.py
 战场 UI 审计命令：
 
 ```powershell
-cd D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\rom_free_csv_runtime
+Set-Location .\rom_free_csv_runtime
 python -S battle_ui_audit.py
 ```
 
@@ -389,7 +392,7 @@ python -S battle_ui_audit.py
 战场交互写回审计命令：
 
 ```powershell
-cd D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\rom_free_csv_runtime
+Set-Location .\rom_free_csv_runtime
 python -S battle_interactive_flow_audit.py
 ```
 
@@ -398,7 +401,7 @@ python -S battle_interactive_flow_audit.py
 未决战场存档审计命令：
 
 ```powershell
-cd D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\rom_free_csv_runtime
+Set-Location .\rom_free_csv_runtime
 python -S battle_save_load_audit.py
 ```
 
@@ -407,7 +410,7 @@ python -S battle_save_load_audit.py
 战场玩法写回审计命令：
 
 ```powershell
-cd D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\rom_free_csv_runtime
+Set-Location .\rom_free_csv_runtime
 python -S battle_gameplay_audit.py
 ```
 
@@ -454,9 +457,9 @@ python -S run_game.py
 
 如果通过非交互管道运行，程序可能在 `请选择>` 处收到 EOF，然后选择最后一个菜单项退出。请在普通 PowerShell 窗口直接运行。
 
-## 已验证
+## 验证范围
 
-已经验证：
+干净克隆当前可直接验证：
 
 ```powershell
 python -S gba_build_referenced_text_translations.py --model sonnet
@@ -467,10 +470,12 @@ python -S player_text_source_audit.py
 python -S war_flow_ui_audit.py
 python -S battle_ui_audit.py
 python -S battle_interactive_flow_audit.py
-python -S battle_gameplay_audit.py
 python -S battle_save_load_audit.py
 cd ..
 python -S run_game.py
 ```
+
+`battle_gameplay_audit.py` 需要协作者自备本地 ROM，不能通过复制 ROM 或添加
+fallback 让它在干净克隆中通过。
 
 还验证了新游戏初始化路径：默认 `rom_free_csv_runtime/game_data/`，选择剧本 0，选择刘繇后可以建立 `GameState` 和 `TurnManager`。
