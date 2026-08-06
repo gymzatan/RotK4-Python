@@ -1,148 +1,144 @@
-# Contributing
+# 参与贡献
 
-Contributions are welcome for address tracing, runtime reconstruction, tests,
-documentation, clean logging, and reproducible GBA comparison.
+欢迎提交地址追踪、runtime 重建、测试、文档、干净日志和可复现的 GBA 对比。
 
-## Evidence standard
+## 唯一技术事实源
 
-A behavior change must identify its evidence level:
+`docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md` 是唯一的逆向
+技术事实源。任何涉及 ROM 地址、字段、公式、调用链、状态机和战争规则的贡献，
+都必须与该文档一致；新证据改变结论时，必须同步修正它。
 
-- **ROM exact**: exact address range, branch behavior, fields, sentinels,
-  call targets, and RNG use are known.
-- **Runtime observed**: emulator or snapshot behavior is reproducible, but the
-  complete instruction path is not yet decoded.
-- **Project policy**: behavior belongs to the external automated player or
-  runtime presentation and is not claimed as original GBA logic.
-- **Compatibility model**: temporary non-exact behavior. Compatibility models
-  must remain explicitly marked and must not enter a faithful path as fallback
-  behavior without maintainer approval.
+## 证据等级
 
-Only the first category may be described as exact ROM reconstruction. A local
-helper may be closed while its parent planner remains open.
+行为变化必须明确证据等级：
 
-## Pull request scope
+- **ROM 精确**：已知准确地址范围、分支行为、字段、sentinel、call target 和
+  RNG 使用。
+- **运行时观察**：模拟器或 snapshot 行为可复现，但完整指令路径尚未解码。
+- **项目策略**：属于外部自动玩家或 runtime 呈现，不宣称是原始 GBA 逻辑。
+- **兼容模型**：临时的非精确行为。未经维护者批准，不得把兼容模型作为
+  fallback 放进 faithful 路径。
 
-Prefer one reconstruction boundary per pull request. A good boundary is small
-enough to describe with:
+只有第一类可以描述为精确 ROM 重建。局部 helper 闭合时，其上级 planner 仍可
+保持开放。
 
-- ROM entry and end addresses.
-- Direct callers and lower calls.
-- Runtime inputs and outputs.
-- Raw structure fields and sentinel values.
-- Branch and tie-breaking behavior.
-- RNG call count and order.
-- Focused tests.
-- Updated current documentation.
+## Pull request 范围
 
-Do not combine unrelated cleanup, formatting, generated reports, and behavior
-changes.
+每个 pull request 最好只处理一个重建边界。合适的边界应能清楚说明：
 
-## Required pull request content
+- ROM 入口和结束地址。
+- 直接 caller 与下层 call。
+- 运行时输入和输出。
+- raw structure 字段与 sentinel。
+- 分支与 tie-break 行为。
+- RNG 调用次数和顺序。
+- focused test。
+- 已同步的当前文档。
 
-Describe:
+不要把无关 cleanup、formatting、生成报告和行为变化混在一起。
 
-1. The previously open boundary.
-2. ROM or runtime evidence.
-3. Exact Python behavior added or corrected.
-4. Explicit exclusions that remain open.
-5. Tests run and their actual output.
-6. Documentation updated.
-7. Any RNG call-count impact.
+## Pull request 必填内容
 
-Do not claim a full subsystem is complete when only a local chain was changed.
+必须说明：
 
-## Documentation discipline
+1. 原先开放的边界。
+2. ROM 或运行时证据。
+3. 新增或修正的准确 Python 行为。
+4. 仍然开放的明确排除项。
+5. 实际运行的测试及其输出。
+6. 已更新的文档。
+7. 是否影响 RNG 调用次数。
 
-Every accepted implementation must update the relevant documentation.
+局部调用链修正后，不得声称整个子系统已经完成。
 
-At minimum:
+## 文档纪律
 
-- Update `TASKS.md` every iteration.
-- Update `PROJECT_STATUS.md` when a boundary changes state.
-- Update a technical document when addresses, fields, formulas, event schemas,
-  test commands, or strategy behavior change.
+每次确认实现后都必须更新相关文档。
 
-Documentation represents current state only. Remove obsolete statements. Do
-not append a change history. Do not introduce version labels or numbered
-priority shorthand.
+最低要求：
 
-## Fidelity rules
+- 每轮迭代更新 `TASKS.md`。
+- 边界状态改变时更新 `PROJECT_STATUS.md`。
+- 地址、字段、公式、事件 schema、测试命令或策略行为改变时，更新相关技术文档
+  和唯一技术事实源。
 
-- Do not add fallback behavior unless maintainers explicitly designed it.
-- Do not invent constants or probability formulas.
-- Do not reorder or add RNG calls without ROM evidence.
-- Use structured parsers and raw-record helpers instead of ad hoc byte/string
-  manipulation when a project helper exists.
-- Preserve sentinels and integer width/wrap behavior.
-- Keep raw mirrors and high-level state synchronized.
-- Keep the external automated player separate from GBA COM.
-- Mark omniscient external policy explicitly if it reads hidden enemy state.
+文档只表示当前状态。删除过时说法，不追加变更历史，不引入版本号或数字优先级
+简称。除代码标识、ROM 地址、原作文本和必须原样保留的输出外，协作文档使用
+中文。
 
-## Test expectations
+## 忠实度规则
 
-Run focused tests for the changed boundary, then a broader test proportional to
-the blast radius. See `docs/TESTING.md`.
+- 未经维护者明确设计，不添加 fallback。
+- 不发明常数、概率公式或评分。
+- 没有 ROM 证据，不重排或增加 RNG 调用。
+- 项目已有结构化 parser 和 raw-record helper 时，不使用临时 byte/string
+  操作代替。
+- 保持 sentinel、整数宽度和 wrap 行为。
+- raw mirror 与 high-level state 必须同步。
+- 外部自动玩家必须与 GBA COM 分离。
+- 外部策略读取隐藏敌方状态时，必须明确标为 omniscient。
 
-Typical minimums:
+## 测试要求
 
-- Strategic COM change: strategic smoke, fixed diagnostic, turn regression.
-- Battle AI change: tactical regression plus relevant battle smoke.
-- Command change: command smoke and command-surface regression.
-- Save or raw-state change: save/schema, snapshot, RNG, and source-entrypoint
-  regressions.
-- Data change: regenerate the manifest and run `csv_game_data_audit.py`.
-- Logging change: event fixtures plus one-year clean-log audit.
+先运行改动边界的 focused test，再运行与影响范围相称的广泛回归。具体命令见
+`docs/TESTING.md`。
 
-Never report an intended or partially started test as passed.
+常见最低要求：
 
-## Data manifest rule
+- 战略 COM 改动：strategic smoke、fixed diagnostic、turn regression。
+- 战场 AI 改动：tactical regression 和相关 battle smoke。
+- 命令改动：command smoke 和 command-surface regression。
+- save/raw-state 改动：save/schema、snapshot、RNG 和 source-entrypoint
+  regression。
+- 数据改动：重新生成 manifest 并运行 `csv_game_data_audit.py`。
+- 日志改动：event fixture 和一年 clean-log audit。
 
-When a file under `rom_free_csv_runtime/game_data/` changes:
+不得把预期结果、正在运行或只完成一部分的测试写成通过。
 
-1. Regenerate `game_data/manifest.json` using the project format.
-2. Include per-entry size and SHA-256.
-3. Recompute `manifest_sha256` over the canonical JSON payload without its own
-   `manifest_sha256` field.
-4. Run `python -S csv_game_data_audit.py`.
-5. Commit the data, manifest, and documentation together.
+## 数据 manifest 规则
 
-## Repository hygiene
+修改 `rom_free_csv_runtime/game_data/` 下的文件时：
 
-Do not commit:
+1. 使用项目格式重新生成 `game_data/manifest.json`。
+2. 每个 entry 包含 size 和 SHA-256。
+3. 对不含自身 `manifest_sha256` 字段的 canonical JSON payload 重新计算
+   `manifest_sha256`。
+4. 运行 `python -S csv_game_data_audit.py`。
+5. 数据、manifest 和文档一起提交。
 
-- ROM, SFC, save, state, or emulator movie files.
-- Extracted graphics, audio, or binary ROM tables.
-- `__pycache__`, editor files, virtual environments, or local caches.
-- Full strategy matrices, play logs, ad hoc `_diag` directories, or one-off
-  result dumps.
-- Private absolute paths or personal data.
+## 仓库卫生
 
-Promote a useful one-off diagnostic into a maintained audit or regression with
-deterministic input before committing it.
+不得提交：
 
-## ROM use
+- ROM、SFC、存档、状态或模拟器 movie。
+- 提取的图像、音频或二进制 ROM table。
+- `__pycache__`、编辑器文件、虚拟环境或本地缓存。
+- 完整策略矩阵、play log、临时 `_diag` 目录或一次性结果 dump。
+- 私人绝对路径或个人数据。
 
-Contributors must obtain their own lawful copy. The expected local Japanese ROM
-name used by some audit scripts is `Sangokushi (Japan).gba`, placed outside Git
-tracking. The repository `.gitignore` excludes it.
+一次性诊断只有在整理成使用确定性输入、长期维护的 audit/regression 后，才能
+进入仓库。
 
-Do not publish ROM bytes, large disassembly dumps, extracted copyrighted assets,
-or patches that contain the original game data beyond the project's documented
-text/CSV research boundary.
+## ROM 使用
 
-## Commit hygiene
+协作者必须自行取得合法 ROM。部分 audit 脚本预期本地日版 ROM 文件名为
+`Sangokushi (Japan).gba`；该文件必须放在 Git 忽略范围内。
 
-- Stage only files related to the boundary.
-- Review `git diff --cached` before committing.
-- Verify `git status --short` contains no generated or forbidden files.
-- Use a concise commit message describing the reconstructed boundary.
-- Do not rewrite or discard another contributor's uncommitted work.
+不得发布 ROM byte、大型反汇编 dump、提取的受版权保护资产，或超出项目已记录
+文本/CSV 研究边界、包含原始游戏数据的 patch。
 
-## Collaboration ownership
+## Commit 纪律
 
-Before starting a long task, claim one open boundary in the issue or pull
-request discussion. State dependencies and expected fixtures so multiple people
-do not decode the same chain with incompatible assumptions.
+- 只 stage 与本轮边界相关的文件。
+- commit 前检查 `git diff --cached`。
+- 确认 `git status --short` 没有生成文件或禁入材料。
+- commit message 简洁说明被重建的边界。
+- 不 rewrite 或丢弃其他协作者的未提交工作。
 
-Parallel work is appropriate only when the tasks do not modify the same state
-model, RNG path, fixture, or documentation section.
+## 协作认领
+
+开始长任务前，在 issue 或 pull request 讨论中认领一个开放边界，并注明依赖和
+所需 fixture，避免多人用不兼容假设重复解码同一条链。
+
+只有在任务不修改相同 state model、RNG path、fixture 或文档章节时，才适合并行
+工作。

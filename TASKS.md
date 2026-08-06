@@ -1,294 +1,268 @@
-# Current Closure Tasks
-
-This file is the live task ledger. It describes current state only; it is not a
-change log. Every implementation iteration must update it before the final
-report for that iteration.
-
-## Required iteration workflow
-
-At the start of each iteration:
-
-1. Read `PROJECT_STATUS.md`, this file, and the relevant technical document.
-2. Select exactly one primary closure boundary.
-3. Replace the “Current iteration” section with that boundary, expected
-   evidence, intended files, and verification commands.
-4. Confirm that any concurrently started jobs are mutually independent.
-
-During the iteration:
-
-1. Collect ROM-address or runtime-state evidence before changing behavior.
-2. Do not add guessed fallback logic.
-3. Preserve RNG call count and order unless ROM evidence proves a change.
-4. Add focused fixtures for every newly closed branch.
-5. Update the relevant documentation when implementation changes.
-
-Before ending the iteration:
-
-1. Record actual pass/fail output, not an intended result.
-2. Move a task to “Closed boundaries” only if its explicit acceptance criteria
-   are met.
-3. Remove obsolete statements instead of appending history.
-4. Ensure no stale “in progress” state remains.
-5. Update `PROJECT_STATUS.md` if a subsystem status changed.
-
-## Current iteration
-
-- Boundary: publish the clean collaboration repository to GitHub.
-- State: complete. The private collaboration repository is published at
-  `https://github.com/gymzatan/RotK-GBA-Decompilation`; local `main` and
-  `origin/main` contain the clean reconstruction tree. The collaborator
-  invitation for `madeye` has been sent and is pending acceptance.
-- Expected artifacts: public README, progress document, task ledger, handoff,
-  collaboration guide, architecture, testing, logging, and ROM-research docs;
-  selected source, tests, and CSV runtime data; no ROM or generated output.
-- Current content audit: 164 files, approximately 14.6 MiB, 68 root Python
-  files, 42 runtime Python files, and 33 runtime data files; forbidden-file
-  count 0 and generated/junk-directory count 0.
-- Direct passes: CSV game-data audit; player-text audit; war-flow UI audit;
-  war-launch matrix audit with 210 cases; battle UI audit; battle interactive
-  flow audit; battle save/load audit.
-- Local prerequisite result: `battle_gameplay_audit.py` was not run because the
-  clean repository intentionally has no `Sangokushi (Japan).gba`.
-- Regression state: source-only py_compile and package import are 68/68; only
-  12/19 entrypoints currently pass. The failing entrypoints are
-  `gba_save_schema_regression.py`, `gba_quality_corpus.py`,
-  `gba_playthrough_regression.py`, `gba_rng_fixture_regression.py`,
-  `gba_wram_snapshot_corpus.py`, `gba_save_payload_corpus.py`, and
-  `gba_manual_parity_regression.py`; they expose missing local fixtures and an
-  expected source-entrypoint matrix size/hash drift that must be reviewed
-  before any rebaseline.
-- Focused strategic result: not run in the clean repository because local
-  extracted `range_039_src_081E192C_u16le.tsv` is absent; no fallback or
-  extracted asset was added.
-- Git state: `main` tracks `origin/main`, the published tree contains the full
-  selected reconstruction source, and the worktree is clean before this ledger
-  update.
-- Remaining collaboration action: `madeye` must accept the pending private
-  repository invitation.
-- Next primary closure boundary after collaboration setup: prove COM neutral or
-  empty-city behavior without restoring `_decide_neutral_expansion`.
-
-## Open tasks
+# 当前闭合任务清单
 
-### Prove COM neutral or empty-city behavior
-
-State: open.
-
-Known evidence:
-
-- Direct callers of `0x08092564`: `0x08012946`, `0x08015338`, `0x08092C3A`.
-- The first belongs to a COM same-owner transfer path.
-- The latter two belong to player/command/UI movement paths.
-- No proven global COM neutral-city receive path has been identified.
-
-Work required:
-
-- Trace owner writes, force city-chain append/remove calls, and callers around
-  the COM city-buffer tail.
-- Instrument long runs to classify every owned-to-neutral and
-  neutral-to-owned transition by caller and event.
-- Produce either an executable original COM path or a bounded proof that no
-  such path exists in the relevant strategic dispatcher.
-
-Forbidden solution:
-
-- Do not re-enable `_decide_neutral_expansion` in the faithful
-  `allow_war=True` COM path without ROM evidence.
+本文件是实时任务账本，只描述当前状态，不记录变更历史。每轮实现结束前都必须
+更新本文件。
 
-Acceptance:
+## 每轮必须遵守的流程
 
-- Address-level documentation.
-- Deterministic focused fixture.
-- Strategic smoke passes.
-- Long-run transition report has no unexplained neutral claims.
+开始时：
 
-### Reconstruct `0x0808937C` candidate table
+1. 阅读 `PROJECT_STATUS.md`、本文件和相关技术文档。
+2. 只选择一个主要闭合边界。
+3. 用该边界、预期证据、预计修改文件和验证命令替换“当前迭代”。
+4. 确认同时启动的作业相互独立。
 
-State: open.
+进行中：
 
-Work required:
+1. 改变行为前先取得 ROM 地址或运行时状态证据。
+2. 不添加猜测的 fallback。
+3. 除非 ROM 证据证明需要修改，否则保持 RNG 调用次数和顺序。
+4. 每个新闭合分支都要有 focused fixture。
+5. 实现变化时同步更新相关文档和唯一技术事实源。
 
-- Identify row width, field types, sentinels, owner, and lifetime.
-- Identify all producers and consumers.
-- Explain mask interaction with `0x08062260` and `0x0806202C`.
-- Identify exactly how `force+0x08/+0x09` are selected and written.
-- Preserve tie-breaking and RNG order.
+结束前：
 
-Acceptance:
+1. 记录实际通过/失败输出，不记录预期结果。
+2. 只有明确验收条件全部满足后，才能把任务移入“已闭合边界”。
+3. 删除过时说法，不追加历史。
+4. 不留下失真的“进行中”状态。
+5. 子系统状态改变时更新 `PROJECT_STATUS.md`。
 
-- Field-by-field table model.
-- ROM xref evidence for every field and write.
-- Fixtures for empty, one-candidate, multi-candidate, alliance, active-war,
-  wandering, and force-collapse cases.
-- Runtime diagnostics can explain every target-slot change.
+## 当前迭代
 
-### Close strategic target planning
+- 边界：修正协作入口、明确唯一技术事实源，并把核心协作文档改为中文。
+- 状态：完成。
+- 技术事实源：
+  `docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md`。
+- 实际文件：`AGENTS.md`、`README.md`、`HANDOFF.md`、`TASKS.md`、
+  `CONTRIBUTING.md`、`PROJECT_STATUS.md`、`docs/ARCHITECTURE.md`。
+- 实际验证：12 个必读文件全部存在；README 与 HANDOFF 的 12 项顺序一致；
+  两个入口文档的相对链接缺失数为 0；Markdown whitespace 检查通过；禁入
+  tracked file 和私人路径文档计数均为 0。
+- 明确不包含：本轮不改变 Python 行为、ROM 公式、地址结论、RNG 或 fixture。
+- 下一主要逆向边界：证明 COM 中立/空城行为，不恢复
+  `_decide_neutral_expansion`。
 
-State: open; depends on the candidate table.
+## 协作仓库状态
 
-Work required:
+- 私有仓库：`https://github.com/gymzatan/RotK-GBA-Decompilation`
+- 工作分支：`main`
+- `madeye` 的 collaborator 邀请已经发送，当前等待接受。
+- 当前干净树包含完整选定 Python 重建源码、测试、CSV 数据和当前文档。
+- 禁止把旧工作区批量复制进本仓库。
 
-- Connect candidate generation, target scoring, target modes, diplomacy state,
-  contact/war flags, relations, alliances, geography, and slot writes.
-- Determine update cadence and all early-return gates.
-- Verify that stale scenario-load targets are replaced under changing borders.
+## 开放任务
 
-Acceptance:
+### 证明 COM 中立/空城行为
 
-- `slot_first`, `slot_last`, `slot_uniques`, `target_modes`, and
-  `selected_targets` are fully explainable in fixed-seed diagnostics.
-- No invented repointing heuristic exists in `com_builtin`.
-- Multi-year runs show behavior driven by the reconstructed planner.
+状态：开放。
 
-### Close battlefield COM decisions
+已知证据：
 
-State: open at subsystem level.
+- `0x08092564` 的直接 caller：`0x08012946`、`0x08015338`、
+  `0x08092C3A`。
+- 第一处属于 COM 同归属转移路径。
+- 后两处属于玩家/命令/UI 移动路径。
+- 尚未找到明确的全局 COM 中立城接收路径。
 
-Work required:
+所需工作：
 
-- Identify the battlefield COM dispatch root and per-unit iteration order.
-- Reconstruct action class selection and priority.
-- Reconstruct movement destination and route scoring.
-- Reconstruct attack and strategy target selection and tie-breaking.
-- Reconstruct retreat, wait, failure, and battle-end branches.
-- Verify RNG consumption for each branch.
+- 追踪 COM city-buffer tail 周围的 owner 写入、force 城市链 append/remove
+  调用及其 caller。
+- 对长时间运行中的每次 owned-to-neutral 和 neutral-to-owned 转换按 caller
+  与事件分类。
+- 找到可执行的原始 COM 路径，或有界证明相关战略 dispatcher 中不存在该
+  路径。
 
-Acceptance:
+禁止方案：
 
-- Every emitted COM action carries an address-backed decision trace.
-- Fixed snapshots produce deterministic action sequences.
-- Tactical regression covers contact, ranged, siege, strategy, retreat, and
-  no-action states.
-- Emulator comparison has no unexplained action-class or target mismatch for
-  the covered fixtures.
+- 没有 ROM 证据，不得在 faithful `allow_war=True` COM 路径中重新启用
+  `_decide_neutral_expansion`。
 
-### Complete player-visible event logging
+验收条件：
 
-State: open at subsystem level.
+- 有地址级文档。
+- 有确定性的 focused fixture。
+- strategic smoke 通过。
+- 长期转换报告中没有无法解释的中立城接收。
 
-Work required:
+### 重建 `0x0808937C` candidate table
 
-- Use the schema in `docs/LOGGING_REQUIREMENTS.md`.
-- Route visible events from annual, strategic, diplomacy, city, officer,
-  battle, capture, and force-lifecycle code.
-- Keep simulation input and game-visible output in the clean log.
-- Keep diagnostics in a separate debug artifact.
+状态：开放。
 
-Required event families:
+所需工作：
 
-- Disasters and annual events.
-- Other-force alliances, peace, declarations, and diplomacy.
-- Force collapse, succession, ruler/officer death.
-- Capture, release, recruitment, surrender, movement.
-- City ownership and governor changes.
-- War launch, tactical actions, retreat, result, and prisoners.
-- Timed-task completion and visible reports.
+- 确定 row width、字段类型、sentinel、owner 和生命周期。
+- 找到全部 producer 和 consumer。
+- 解释它与 `0x08062260`、`0x0806202C` mask 的关系。
+- 精确确定 `force+0x08/+0x09` 如何被选择和写入。
+- 保持 tie-break 和 RNG 顺序。
 
-Acceptance:
+验收条件：
 
-- Event-family fixtures include text and structured records.
-- No truncated actor or target names.
-- No internal scores, raw state, Python field names, or ROM addresses in the
-  player log.
-- A one-year and a complete-run log pass the log audit.
+- 逐字段 table model。
+- 每个字段和写入都有 ROM xref 证据。
+- 覆盖空表、单候选、多候选、同盟、交战、放浪和 force collapse 的 fixture。
+- runtime diagnostics 能解释每次 target-slot 变化。
 
-### Complete normal and advanced difficulty reconstruction
+### 闭合战略目标规划
 
-State: open.
+状态：开放；依赖 candidate table。
 
-Work required:
+所需工作：
 
-- Find every read of the difficulty byte.
-- Classify all effects on economy, training, commands, strategic COM,
-  battlefield COM, events, and presentation.
-- Add fixed-state paired fixtures.
+- 连接候选生成、目标评分、目标模式、外交状态、接触/战争 flag、关系、同盟、
+  地理和 slot 写入。
+- 确定更新节奏和全部 early-return gate。
+- 验证随边境变化，剧本加载时的陈旧目标会被替换。
 
-Acceptance:
+验收条件：
 
-- Every known difficulty-dependent branch is documented by address.
-- Paired tests show the expected difference and unchanged unrelated state.
-- Equivalent strategy matrices are produced for both difficulties.
+- fixed-seed diagnostics 中的 `slot_first`、`slot_last`、`slot_uniques`、
+  `target_modes` 和 `selected_targets` 全部可解释。
+- `com_builtin` 中不存在发明的 repointing heuristic。
+- 多年运行由已重建 planner 驱动。
 
-### Finish the external automated player policy
+### 闭合战场 COM 决策
 
-State: open; do after GBA COM boundaries above are stable.
+状态：子系统级开放。
 
-Work required:
+所需工作：
 
-- Declare and enforce either player-visible or omniscient information access.
-- Document the war score and every policy module.
-- Cover supply, neutral reception, city rotation, training, manufacturing,
-  flood control, defense, and route planning.
-- Keep external decisions visibly separate from GBA COM traces.
+- 找到战场 COM dispatch root 和逐单位迭代顺序。
+- 重建 action class 的选择与优先级。
+- 重建移动目的地与路线评分。
+- 重建攻击、计略目标选择和 tie-break。
+- 重建撤退、待机、失败和 battle-end 分支。
+- 验证每个分支的 RNG 消耗。
 
-Acceptance:
+验收条件：
 
-- Information boundary is tested.
-- Scoring inputs appear in a debug artifact, not the player log.
-- All scenarios and initial rulers finish under the defined policy or produce
-  a classified, reproducible failure.
+- 每个 COM action 都带地址支持的 decision trace。
+- 固定 snapshot 产生确定性 action sequence。
+- tactical regression 覆盖接触、远程、攻城、计略、撤退和无行动状态。
+- 已覆盖 fixture 与模拟器比较时，没有无法解释的 action class 或目标差异。
 
-### Run the final strategy comparison matrix
+### 完成玩家可见事件日志
 
-State: waiting on COM, logging, difficulty, and external-policy closure.
+状态：子系统级开放。
 
-Required matrix:
+所需工作：
 
-- Every scenario.
-- Every initial ruler.
-- `com_builtin` and `player_fast_unify`.
-- Normal and advanced difficulty.
-- Historical and hypothetical modes when the scenario supports both.
+- 使用 `docs/LOGGING_REQUIREMENTS.md` 的 schema。
+- 接入年结、战略、外交、城市、武将、战斗、俘虏和 force lifecycle 的可见
+  事件。
+- 干净日志只保留 simulation input 与玩家可见输出。
+- diagnostics 写入独立 debug artifact。
 
-Required output:
+必须覆盖的事件族：
 
-- One Markdown and one structured report per run.
-- File name contains scenario, ruler, strategy, difficulty, and history mode.
-- Aggregate win rate, timeout rate, months, battles, actions, cities, and event
-  counts.
-- Explicit statement that the external strategy is not GBA COM.
+- 灾害和年度事件。
+- 其他势力的同盟、停战、宣战和外交。
+- force collapse、继承、君主/武将死亡。
+- 俘虏、释放、登用、投降和移动。
+- 城市归属和太守变化。
+- 战争发起、战场行动、撤退、结果和俘虏处理。
+- 定时任务完成和玩家可见报告。
 
-Generated reports remain release artifacts or local output; do not commit the
-entire matrix to the source repository unless maintainers explicitly choose a
-small canonical fixture set.
+验收条件：
 
-### Close remaining UI and hardware-facing boundaries
+- 每个事件族都有文本和结构化记录 fixture。
+- actor 或 target 名称不截断。
+- 玩家日志不含内部评分、raw state、Python 字段名或 ROM 地址。
+- 一年日志和完整运行日志都通过 log audit。
 
-State: open beyond the current strategic/war stage.
+### 完成通常/上级难度重建
 
-Work required:
+状态：开放。
 
-- Input callbacks and retry/cancel state machines.
-- Tilemap, text-object, OAM, palette, DMA, VRAM, and frame timing effects.
-- Registration, startup, storage, and transition flows.
-- Emulator differential fixtures.
+所需工作：
 
-Acceptance:
+- 找到 difficulty byte 的每次读取。
+- 分类它对经济、训练、命令、战略 COM、战场 COM、事件和呈现的影响。
+- 添加固定状态的 paired fixture。
 
-- Each boundary is closed separately with explicit raw-state inputs.
-- No generic presenter fallback substitutes for undecoded state.
+验收条件：
 
-## Closed boundaries
+- 每个已知难度分支都有地址文档。
+- paired test 显示预期差异，且无关状态保持不变。
+- 两种难度生成等价口径的策略矩阵。
 
-The authoritative detailed list and exclusions are in `PROJECT_STATUS.md`.
-Current closed or locally closed items include:
+### 完成外部自动玩家策略
 
-- Shared strategic COM turn entry.
-- Force target-field reading and force-collapse target cleanup.
-- `0x0808E2AC -> 0x08015DEC` target-city resolution.
-- `0x0808F100` source-city filtering.
-- Exclusion of the legacy neutral expansion shell from faithful COM.
-- `0x0808ACD4` wandering flag-raise target selection.
-- `0x0808AE54` wandering landing selection.
-- CITY four-domain editor behavior within its stated scope.
-- Local active-war launch gates, formation staging, and carried-resource
-  initialization within their stated scopes.
+状态：开放；等待上述 GBA COM 边界稳定后再做。
 
-Do not shorten this list to “strategic AI complete” or “battle complete.”
+所需工作：
 
-## Verification record
+- 明确并强制执行 player-visible 或 omniscient 信息边界。
+- 记录战争评分和每个 policy module。
+- 覆盖补给、中立城接收、城市轮换、训练、制造、治水、防御和路线规划。
+- 外部决策与 GBA COM trace 必须清楚分离。
 
-Known focused source-workspace results, where local extracted fixtures exist:
+验收条件：
+
+- 信息边界有测试。
+- 评分输入只进入 debug artifact，不进入玩家日志。
+- 所有剧本和初始君主在既定策略下完成，或产生可分类、可复现的失败。
+
+### 运行最终策略比较矩阵
+
+状态：等待 COM、日志、难度和外部策略闭合。
+
+矩阵必须包含：
+
+- 全部剧本。
+- 全部初始君主。
+- `com_builtin` 与 `player_fast_unify`。
+- 通常与上级难度。
+- 剧本支持时同时覆盖史实与假想模式。
+
+输出要求：
+
+- 每次运行各有一份 Markdown 和结构化报告。
+- 文件名包含剧本、君主、策略、难度和历史模式。
+- 汇总胜率、timeout、月份、战斗、行动、城市和事件数量。
+- 明确声明外部策略不是 GBA COM。
+
+生成报告属于 release artifact 或本地输出。除非维护者明确选择少量 canonical
+fixture，否则不得把完整矩阵提交到源码仓库。
+
+### 闭合剩余 UI 与硬件边界
+
+状态：超出当前战略/战争阶段，仍然开放。
+
+所需工作：
+
+- 输入 callback 和 retry/cancel 状态机。
+- tilemap、text-object、OAM、palette、DMA、VRAM 和 frame timing 副作用。
+- 注册、启动、存储和 transition 流程。
+- emulator differential fixture。
+
+验收条件：
+
+- 每个边界分别闭合，并给出明确 raw-state input。
+- 不用 generic presenter fallback 代替未解码状态。
+
+## 已闭合边界
+
+详细范围和排除项以 `PROJECT_STATUS.md` 为准。当前已闭合或局部闭合内容包括：
+
+- 共享 strategic COM turn entry。
+- force target-field 读取和 force-collapse target cleanup。
+- `0x0808E2AC -> 0x08015DEC` target-city resolution。
+- `0x0808F100` source-city filtering。
+- faithful COM 排除旧 neutral expansion shell。
+- `0x0808ACD4` 放浪 flag-raise target selection。
+- `0x0808AE54` 放浪 landing selection。
+- CITY 四领域 editor 在声明范围内闭合。
+- active-war launch gate、formation staging 和 carried-resource initialization
+  在声明范围内局部闭合。
+
+不得把这份列表缩写成“战略 AI 完成”或“战斗完成”。
+
+## 当前验证记录
+
+具有本地提取 fixture 的源码工作区已知结果：
 
 ```text
 strategic and ruler-command focused smoke: problem_count 0
@@ -296,7 +270,7 @@ all-scenario turn regression: ok=True, scenarios=6, months=72,
 entries=5, expected=5/5, rng_call_count=161116
 ```
 
-Clean-repository direct results:
+干净协作仓库直接结果：
 
 ```text
 forbidden files: 0
@@ -313,16 +287,15 @@ source-only package import: 68/68
 source-only entrypoints: 12/19
 ```
 
-Tests requiring a local ROM or extracted fixtures are not claimed as passing in
-the clean repository. Hash-regression mismatches are current open baseline work;
-do not update expected hashes until the corresponding state change is reviewed.
+干净仓库不宣称需要本地 ROM 或提取 fixture 的测试通过。hash regression mismatch
+仍是开放的 baseline 工作；对应状态变化审核前，不得直接更新 expected hash。
 
-## Claims that are currently prohibited
+## 当前禁止的结论
 
-- Strategic COM is fully reconstructed.
-- Battlefield COM is fully reconstructed.
-- All player-visible events are logged.
-- Normal and advanced difficulty are fully explained.
-- Current strategy matrices satisfy unification acceptance.
-- A locally closed helper means its full subsystem is complete.
-- The project is a complete reconstruction of the entire GBA ROM.
+- 战略 COM 已完整重建。
+- 战场 COM 已完整重建。
+- 所有玩家可见事件已经记录。
+- 通常与上级难度已经完全解释。
+- 当前策略矩阵满足天下统一验收。
+- 局部 helper 闭合等于整个子系统完成。
+- 项目已经完整重建整部 GBA ROM。

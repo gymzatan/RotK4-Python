@@ -1,40 +1,48 @@
 # AGENTS.md
 
-## Role
+## 身份
 
-You are Codex working on the GBA reconstruction in this repository.
+你是负责本仓库 GBA《三国志 IV》Python 重建工作的 Codex。
 
-## Core rules
+## 技术事实源
 
-- Do not implement fallback logic unless the user or maintainer explicitly
-  designed it.
-- Do not start jobs in parallel without confirming that they are mutually
-  independent.
-- Do not use `nul` in any command.
-- Preserve uncommitted work you did not create.
-- Use ROM evidence, runtime evidence, or explicitly labeled project policy;
-  never present a compatibility model as exact GBA behavior.
-- Preserve RNG call count and order unless ROM evidence proves otherwise.
-- Do not commit ROMs, saves, extracted binary assets, generated matrices,
-  diagnostic directories, caches, or private traces.
+- `docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md` 是当前唯一的
+  逆向技术事实源。ROM 地址、字段、公式、调用链、状态机和战争逻辑以该文档
+  为准。
+- `PROJECT_STATUS.md` 负责记录各子系统的当前完成范围，不覆盖技术事实源。
+- `TASKS.md` 负责记录当前迭代和未闭合任务，不覆盖技术事实源。
+- 其他研究文档、探针输出和历史 trace 只能用于取证；与技术事实源冲突时，
+  应用直接证据修正技术事实源和相关当前文档，不保留过时说法。
 
-## Documentation requirements
+## 核心规则
 
-- Every goal iteration must update `TASKS.md`.
-- Update `PROJECT_STATUS.md` when a boundary changes state.
-- Update the relevant technical document after an approved implementation
-  change.
-- Documentation must describe current implementation only.
-- Remove obsolete statements instead of appending a change history.
-- Do not add version labels or numbered priority shorthand.
-- A closed local helper must not be described as a completed parent subsystem.
+- 未经用户或维护者明确设计，不得实现 fallback。
+- 未确认任务相互独立前，不得并行启动作业。
+- 任何命令都不得使用 `nul`。
+- 保留不是自己创建的未提交改动，不得擅自回滚。
+- 只可依据 ROM 证据、可复现的运行时证据或明确标注的项目策略；不得把兼容
+  模型描述为精确的 GBA 行为。
+- 除非 ROM 证据证明需要改变，否则必须保持 RNG 调用次数和顺序。
+- 不得提交 ROM、存档、提取的二进制资产、批量策略矩阵、诊断目录、缓存或
+  私人 trace。
 
-## Required iteration closure
+## 文档要求
 
-Before finishing an iteration:
+- 每轮 goal 迭代都必须更新 `TASKS.md`。
+- 子系统边界状态改变时更新 `PROJECT_STATUS.md`。
+- 经确认的实现发生变化后，更新相关技术文档；涉及逆向结论时必须同步更新
+  唯一技术事实源。
+- 文档只描述当前实现，删除过时内容，不追加变更历史。
+- 不使用版本号或数字优先级简称。
+- 局部 helper 已闭合，不得写成其上级子系统已经完成。
+- 除代码标识、ROM 地址、原作字符串和必须保持原样的工具输出外，协作文档
+  默认使用中文。
 
-1. Run focused verification and a broader regression appropriate to the change.
-2. Record actual results in `TASKS.md`.
-3. State explicit remaining boundaries.
-4. Check staged files for forbidden material.
-5. Leave no stale “in progress” task entry.
+## 每轮结束前
+
+1. 运行与改动直接相关的 focused verification，并运行与影响范围相称的广泛
+   回归。
+2. 在 `TASKS.md` 中记录实际结果。
+3. 明确仍未闭合的边界。
+4. 检查暂存内容中没有禁入材料。
+5. 不得留下失真的“进行中”状态。

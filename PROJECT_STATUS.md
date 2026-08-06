@@ -1,8 +1,9 @@
-# Reconstruction Progress
+# 重建进度
 
-This document is the authoritative current progress statement for the public
-collaboration repository. Detailed reverse-engineering notes may contain more
-addresses, but they do not override the status classifications here.
+本文件是协作仓库各子系统完成范围的当前状态源。详细逆向技术事实以
+`docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md` 为准；其他研究
+笔记可以包含更多取证细节，但不得覆盖本文件的范围分类，也不得覆盖唯一技术
+事实源。
 
 ## Scope and completion language
 

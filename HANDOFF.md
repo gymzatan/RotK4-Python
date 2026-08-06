@@ -1,18 +1,16 @@
-# New Session Handoff
+# 新会话交接说明
 
-Use this document to start a new Codex or human reconstruction session.
+本文档用于启动新的 Codex 会话或人工协作者工作。
 
-## Repository
+## 仓库
 
-- Private repository:
-  `https://github.com/gymzatan/RotK-GBA-Decompilation`
-- Working branch: `main`
-- Accept the GitHub collaborator invitation before cloning.
-- Work only inside a clone of this repository. Do not continue development in
-  an older source workspace and do not bulk-copy an older tree into the clean
-  clone.
+- 私有仓库：`https://github.com/gymzatan/RotK-GBA-Decompilation`
+- 工作分支：`main`
+- 克隆前先接受 GitHub collaborator 邀请。
+- 只在本仓库的干净 clone 中工作。不要回到旧源码目录继续开发，也不要把旧目录
+  批量复制进干净 clone。
 
-Initial checkout:
+首次检出：
 
 ```powershell
 git clone https://github.com/gymzatan/RotK-GBA-Decompilation.git
@@ -22,176 +20,174 @@ git pull --ff-only
 git status --short --branch
 ```
 
-## Objective
+## 持续目标
 
-Continue the address-backed Python reconstruction until the selected boundary
-is genuinely closed. Do not treat playable behavior, a passing smoke test, or a
-compatible model as proof of complete GBA parity.
+请建立并持续维护以下 goal：
 
-Maintain this long-running goal:
+> 把当前战略 COM、战场 COM、玩家可见事件日志、难度差异和策略比较阶段完整
+> 收口；每轮迭代更新任务清单、实现文档和实际验证结果，同时保持 GitHub 协作
+> 仓库干净可复现。
 
-> Close the current strategic COM, battlefield COM, player-visible event log,
-> difficulty differences, and strategy-comparison stage completely. Update the
-> task ledger, implementation documentation, and actual verification results
-> during every iteration while keeping the GitHub collaboration repository
-> clean and reproducible.
+不要把可玩、某个 smoke test 通过或兼容模型可运行，当作完整 GBA 对等已经成立。
 
-## Mandatory first reads
+## 唯一技术事实源
 
-Read these files in order:
+`docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md` 是当前唯一的
+逆向技术事实源。ROM 地址、字段、公式、调用链、状态机和战争逻辑必须以它为准。
+
+- `PROJECT_STATUS.md` 只记录各子系统的当前完成范围。
+- `TASKS.md` 只记录当前迭代、验收条件和开放任务。
+- 其他研究文档、探针、trace 和诊断输出只用于取证。
+- 新证据推翻旧结论时，直接修正技术事实源和相关当前文档，不保留过时说法或
+  变更历史。
+
+## 开始前必须完整阅读
+
+严格按以下顺序阅读：
 
 1. `AGENTS.md`
 2. `README.md`
-3. `PROJECT_STATUS.md`
-4. `TASKS.md`
-5. `HANDOFF.md`
-6. `CONTRIBUTING.md`
-7. `docs/ARCHITECTURE.md`
-8. `docs/STRATEGY_AND_BATTLE_STATUS.md`
-9. `docs/TESTING.md`
-10. `docs/ROM_RESEARCH_GUIDE.md`
-11. `docs/LOGGING_REQUIREMENTS.md`
+3. `docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md`
+4. `PROJECT_STATUS.md`
+5. `TASKS.md`
+6. `HANDOFF.md`
+7. `CONTRIBUTING.md`
+8. `docs/ARCHITECTURE.md`
+9. `docs/STRATEGY_AND_BATTLE_STATUS.md`
+10. `docs/TESTING.md`
+11. `docs/ROM_RESEARCH_GUIDE.md`
+12. `docs/LOGGING_REQUIREMENTS.md`
 
-Do not start implementation before completing this reading sequence.
+未完成上述阅读前，不得修改行为。
 
-## Non-negotiable rules
+## 不可违反的规则
 
-- Do not implement fallback behavior unless the user or maintainer explicitly
-  designed it.
-- Do not invent balance constants, target scores, RNG calls, or tie-breakers.
-- Do not start concurrent jobs until their mutual independence is confirmed.
-- Do not use `nul` in commands.
-- Do not add ROMs, emulator saves, extracted binary assets, generated reports,
-  caches, or private traces to Git.
-- Preserve existing work. Do not reset or revert changes you did not create.
-- Use `apply_patch` for manual edits.
-- Update documentation after approved implementation changes.
-- Keep current documentation current; remove obsolete statements and do not
-  append a change history.
-- Do not use version labels or numbered priority shorthand in code or docs.
+- 未经用户或维护者明确设计，不实现 fallback。
+- 不猜测平衡常数、目标评分、候选顺序、RNG 调用或 tie-break。
+- 未确认任务相互独立前，不启动并行作业。
+- 任何命令都不得使用 `nul`。
+- 不向 Git 添加 ROM、模拟器存档、提取的二进制资产、生成报告、缓存或私人
+  trace。
+- 保留他人已有工作，不 reset、revert 或覆盖不是自己创建的改动。
+- 手工编辑文件使用 `apply_patch`。
+- 经确认的实现变化必须同步到相关文档；逆向结论变化必须同步到唯一技术事实源。
+- 文档只保留当前状态，删除过时内容，不追加变更历史。
+- 不在代码或文档中使用版本号、数字优先级简称。
+- 除代码标识、ROM 地址、原作文本和必须原样保留的输出外，协作文档使用中文。
 
-## Required iteration loop
+## 每轮迭代流程
 
-Before implementation:
+开始实现前：
 
-1. Select one primary open boundary from `TASKS.md`.
-2. Update `TASKS.md` “Current iteration” with the boundary, evidence target,
-   expected files, and verification commands.
-3. Locate the relevant Python entry points and existing tests.
-4. Locate ROM evidence using the contributor's own ROM without copying the ROM
-   into this repository.
+1. 从 `TASKS.md` 选择一个主要闭合边界。
+2. 用本轮边界、所需证据、预计修改文件和验证命令替换 `Current iteration`。
+3. 找到相关 Python 入口和已有测试。
+4. 使用协作者自备 ROM 定位证据，不把 ROM 复制进仓库。
 
-During implementation:
+实现期间：
 
-1. Record exact addresses, callers, callees, raw fields, sentinels, branch
-   conditions, and RNG calls.
-2. Implement only the evidenced boundary.
-3. Add deterministic tests for success, failure, ties, sentinels, and raw-state
-   synchronization where applicable.
-4. Keep player output separate from diagnostic traces.
+1. 记录准确 ROM 地址、caller、callee、原始字段、sentinel、分支条件和 RNG 调用。
+2. 只实现已有证据支持的边界。
+3. 为成功、失败、tie、sentinel 和原始状态同步添加确定性测试。
+4. 玩家输出和诊断 trace 必须分离。
 
-Before finishing:
+结束前：
 
-1. Run focused tests.
-2. Run the broader regression appropriate to the blast radius.
-3. Update `PROJECT_STATUS.md` if status changed.
-4. Update `TASKS.md` with actual results and the next open boundary.
-5. Update the relevant technical document.
-6. Verify no forbidden files are staged.
-7. Report what is closed, what remains open, and the exact test evidence.
+1. 运行 focused test。
+2. 运行与影响范围相称的广泛回归。
+3. 子系统状态改变时更新 `PROJECT_STATUS.md`。
+4. 在 `TASKS.md` 记录实际结果、剩余边界和下一步。
+5. 更新相关技术文档和唯一技术事实源。
+6. 检查暂存区没有禁入文件。
+7. 明确报告本轮闭合内容、仍未闭合内容和实际测试证据。
 
-## Recommended next boundary
+## 建议的下一边界
 
-Start with COM neutral or empty-city behavior unless new evidence makes another
-task a dependency.
+除非新证据证明存在前置依赖，先调查 COM 中立/空城处理路径。
 
-Known starting evidence:
+当前起点证据：
 
-- Direct callers of `0x08092564`: `0x08012946`, `0x08015338`, `0x08092C3A`.
-- `0x08012946` is associated with the COM same-owner transfer chain.
-- `0x08015338` and `0x08092C3A` are associated with player/command/UI movement.
-- No proven global COM neutral-city receive path has been found.
-- The faithful `allow_war=True` COM path intentionally does not call the old
-  `_decide_neutral_expansion` compatibility shell.
+- `0x08092564` 的直接 caller：`0x08012946`、`0x08015338`、
+  `0x08092C3A`。
+- `0x08012946` 属于 COM 同归属转移链。
+- `0x08015338` 和 `0x08092C3A` 属于玩家/命令/UI 移动路径。
+- 尚未找到明确的全局 COM 中立城接收路径。
+- faithful `allow_war=True` COM 路径明确不调用旧的
+  `_decide_neutral_expansion` 兼容 shell。
 
-Expected next-session output:
+下一轮应交付：
 
-- Bounded xref evidence around city-owner writes and force city-chain changes.
-- Runtime transition instrumentation for neutral ownership changes.
-- Either the original COM path and a focused implementation, or a defensible
-  proof that the path is absent in the relevant dispatcher.
-- Updated `TASKS.md`, `PROJECT_STATUS.md`, and technical notes.
+- 城市 owner 写入和 force 城市链增删附近的有界 xref 证据。
+- 对全部 neutral ownership transition 的运行时分类。
+- 找到原始 COM 路径并实现，或用有界证据证明相关 dispatcher 中不存在该路径。
+- 更新 `TASKS.md`、`PROJECT_STATUS.md`、唯一技术事实源和相关测试。
 
-## Important module identity
+## 重要模块身份
 
-The runtime package shell loads strategic AI as:
+runtime package shell 以以下名称加载战略 AI：
 
 ```text
 rotk_game.data.strategic_ai
 ```
 
-Instrumentation must patch that module object. Patching
-`rotk_game.game.strategic_ai` creates a separate module object and will not
-observe the turn-manager path.
+探针必须 patch 这个模块对象。patch `rotk_game.game.strategic_ai` 会创建另一个
+模块对象，无法观察 turn-manager 实际路径。
 
-## Common commands
+## 常用命令
 
-Run the standalone runtime:
+运行纯 CSV runtime：
 
 ```powershell
 Set-Location .\rom_free_csv_runtime
 python -S run_game.py
 ```
 
-Run CSV data audit:
+运行 CSV 数据审计：
 
 ```powershell
 Set-Location .\rom_free_csv_runtime
 python -S csv_game_data_audit.py
 ```
 
-Run focused strategic COM instrumentation with a locally supplied ROM:
+使用本地 ROM 运行战略 COM focused instrumentation：
 
 ```powershell
 Set-Location .\rom_free_csv_runtime
 python -S _diag_com_war_current_codex.py
 ```
 
-The diagnostic helper is not part of the clean repository unless deliberately
-promoted into a maintained test. Prefer a maintained audit module over adding
-new one-off `_diag` files.
+该诊断 helper 不是干净仓库的一部分，除非它被整理成长期维护的确定性审计。
+不要新增一次性 `_diag` 文件来代替正式测试。
 
-Run strict verification:
+运行严格验证：
 
 ```powershell
 Set-Location ..
 python -S .\gba_strict_verify.py
 ```
 
-Run the turn regression:
+运行 turn regression：
 
 ```powershell
 Set-Location ..
 python -S .\gba_turn_regression.py
 ```
 
-Run a short COM strategy case:
+运行一个短期 COM 策略案例：
 
 ```powershell
 Set-Location .\rom_free_csv_runtime
 python -S strategy_comparison.py --out-dir _local_diag --scenario 0 --force 11 --strategy com_builtin --difficulty advanced --history-mode shijitsu --max-months 36 --progress-months 0
 ```
 
-The `_local_diag` directory is ignored and must not be committed.
+`_local_diag` 已被忽略，不得提交。
 
-## Current truth that must survive context loss
+## 上下文丢失后仍必须保留的事实
 
-- The playable external strategy is not the GBA COM.
-- The modeled GBA COM is not fully reconstructed.
-- Target city and source city local chains are substantially closed, but target
-  planning is not.
-- Battlefield mechanics are playable and regression covered, but battlefield
-  COM parity is not closed.
-- Some events are implemented, but player-visible event logging is not complete.
-- Difficulty affects some paths, but its full ROM behavior is not inventoried.
-- The current strategy matrix does not demonstrate successful unification.
+- 可玩的外部策略不是 GBA COM。
+- 当前建模的 GBA COM 尚未整体重建完成。
+- 目标城市和源城市局部链大体闭合，但战略目标规划没有闭合。
+- 战场机制可玩且有回归覆盖，但战场 COM 对等没有闭合。
+- 部分事件已实现，但玩家可见事件日志没有全覆盖。
+- 难度已经影响部分路径，但完整 ROM 难度行为尚未盘点。
+- 当前策略矩阵没有证明天下统一。

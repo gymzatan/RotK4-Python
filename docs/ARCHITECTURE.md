@@ -1,4 +1,12 @@
-# Architecture
+# 架构说明
+
+## 文档层级
+
+- `GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md` 是 ROM 地址、字段、
+  公式、调用链和状态机的唯一技术事实源。
+- `PROJECT_STATUS.md` 记录各子系统的当前完成范围。
+- `TASKS.md` 记录当前迭代和开放任务。
+- 本文件只说明仓库布局和模块责任，不覆盖上述文档。
 
 ## Repository layout
 
