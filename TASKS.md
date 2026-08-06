@@ -34,34 +34,39 @@ Before ending the iteration:
 ## Current iteration
 
 - Boundary: publish the clean collaboration repository to GitHub.
-- State: public documentation, selected source, and the CSV runtime data pack
-  are exported and locally committed on `main`. Direct runtime audits are
-  verified; ROM/extracted-fixture and stale-hash regression baselines remain
-  explicitly unresolved.
+- State: complete. The private collaboration repository is published at
+  `https://github.com/gymzatan/RotK-GBA-Decompilation`; local `main` and
+  `origin/main` both point to `0e9c97a`. Collaborator access for `madeye`
+  remains pending until the GitHub invitation is sent.
 - Expected artifacts: public README, progress document, task ledger, handoff,
   collaboration guide, architecture, testing, logging, and ROM-research docs;
   selected source, tests, and CSV runtime data; no ROM or generated output.
-- Current content audit: 163 files, approximately 15.4 MB, 68 root Python
+- Current content audit: 164 files, approximately 14.6 MiB, 68 root Python
   files, 42 runtime Python files, and 33 runtime data files; forbidden-file
   count 0 and generated/junk-directory count 0.
 - Direct passes: CSV game-data audit; player-text audit; war-flow UI audit;
   war-launch matrix audit with 210 cases; battle UI audit; battle interactive
   flow audit; battle save/load audit.
-- Local prerequisite result: `battle_gameplay_audit.py` stops because the clean
-  repository intentionally has no `Sangokushi (Japan).gba`.
+- Local prerequisite result: `battle_gameplay_audit.py` was not run because the
+  clean repository intentionally has no `Sangokushi (Japan).gba`.
 - Regression state: source-only py_compile and package import are 68/68; only
-  12/19 entrypoints currently pass. The remaining entrypoints expose missing
-  local extracted/static fixtures and expected-hash drift that must be
-  rebaselined only after behavior review.
-- Focused strategic result: one failure caused by missing local extracted
-  `range_039_src_081E192C_u16le.tsv`; no fallback or extracted asset was added.
-- Local Git state: collaboration content is committed; documentation links and
-  staged whitespace checks pass.
-- Publication blocker: this repository has no remote, the source workspace has
-  no remote, the GitHub CLI is unavailable, and the current tool session has no
-  GitHub connector.
-- Remaining completion condition: configure an explicit maintainer-approved
-  GitHub repository URL and push `main`.
+  12/19 entrypoints currently pass. The failing entrypoints are
+  `gba_save_schema_regression.py`, `gba_quality_corpus.py`,
+  `gba_playthrough_regression.py`, `gba_rng_fixture_regression.py`,
+  `gba_wram_snapshot_corpus.py`, `gba_save_payload_corpus.py`, and
+  `gba_manual_parity_regression.py`; they expose missing local fixtures and an
+  expected source-entrypoint matrix size/hash drift that must be reviewed
+  before any rebaseline.
+- Focused strategic result: not run in the clean repository because local
+  extracted `range_039_src_081E192C_u16le.tsv` is absent; no fallback or
+  extracted asset was added.
+- Git state: `main` tracks `origin/main`, the published tree contains the full
+  selected reconstruction source, and the worktree is clean before this ledger
+  update.
+- Remaining collaboration action: invite `madeye` to the private repository and
+  record the resulting GitHub invitation state.
+- Next primary closure boundary after collaboration setup: prove COM neutral or
+  empty-city behavior without restoring `_decide_neutral_expansion`.
 
 ## Open tasks
 
