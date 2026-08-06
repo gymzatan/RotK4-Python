@@ -2,31 +2,57 @@
 
 Use this document to start a new Codex or human reconstruction session.
 
+## Repository
+
+- Private repository:
+  `https://github.com/gymzatan/RotK-GBA-Decompilation`
+- Working branch: `main`
+- Accept the GitHub collaborator invitation before cloning.
+- Work only inside a clone of this repository. Do not continue development in
+  an older source workspace and do not bulk-copy an older tree into the clean
+  clone.
+
+Initial checkout:
+
+```powershell
+git clone https://github.com/gymzatan/RotK-GBA-Decompilation.git
+Set-Location .\RotK-GBA-Decompilation
+git switch main
+git pull --ff-only
+git status --short --branch
+```
+
 ## Objective
 
 Continue the address-backed Python reconstruction until the selected boundary
 is genuinely closed. Do not treat playable behavior, a passing smoke test, or a
 compatible model as proof of complete GBA parity.
 
+Maintain this long-running goal:
+
+> Close the current strategic COM, battlefield COM, player-visible event log,
+> difficulty differences, and strategy-comparison stage completely. Update the
+> task ledger, implementation documentation, and actual verification results
+> during every iteration while keeping the GitHub collaboration repository
+> clean and reproducible.
+
 ## Mandatory first reads
 
 Read these files in order:
 
-1. `README.md`
-2. `PROJECT_STATUS.md`
-3. `TASKS.md`
-4. `CONTRIBUTING.md`
-5. The technical document associated with the selected task.
+1. `AGENTS.md`
+2. `README.md`
+3. `PROJECT_STATUS.md`
+4. `TASKS.md`
+5. `HANDOFF.md`
+6. `CONTRIBUTING.md`
+7. `docs/ARCHITECTURE.md`
+8. `docs/STRATEGY_AND_BATTLE_STATUS.md`
+9. `docs/TESTING.md`
+10. `docs/ROM_RESEARCH_GUIDE.md`
+11. `docs/LOGGING_REQUIREMENTS.md`
 
-For strategic or battlefield work also read:
-
-- `docs/STRATEGY_AND_BATTLE_STATUS.md`
-- `docs/ROM_RESEARCH_GUIDE.md`
-- `docs/TESTING.md`
-
-For logging work also read:
-
-- `docs/LOGGING_REQUIREMENTS.md`
+Do not start implementation before completing this reading sequence.
 
 ## Non-negotiable rules
 
