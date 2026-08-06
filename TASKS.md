@@ -36,8 +36,8 @@ Before ending the iteration:
 - Boundary: publish the clean collaboration repository to GitHub.
 - State: complete. The private collaboration repository is published at
   `https://github.com/gymzatan/RotK-GBA-Decompilation`; local `main` and
-  `origin/main` both point to `0e9c97a`. Collaborator access for `madeye`
-  remains pending until the GitHub invitation is sent.
+  `origin/main` contain the clean reconstruction tree. The collaborator
+  invitation for `madeye` has been sent and is pending acceptance.
 - Expected artifacts: public README, progress document, task ledger, handoff,
   collaboration guide, architecture, testing, logging, and ROM-research docs;
   selected source, tests, and CSV runtime data; no ROM or generated output.
@@ -63,8 +63,8 @@ Before ending the iteration:
 - Git state: `main` tracks `origin/main`, the published tree contains the full
   selected reconstruction source, and the worktree is clean before this ledger
   update.
-- Remaining collaboration action: invite `madeye` to the private repository and
-  record the resulting GitHub invitation state.
+- Remaining collaboration action: `madeye` must accept the pending private
+  repository invitation.
 - Next primary closure boundary after collaboration setup: prove COM neutral or
   empty-city behavior without restoring `_decide_neutral_expansion`.
 
