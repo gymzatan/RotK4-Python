@@ -1,79 +1,74 @@
-# Strategic and Battlefield Reconstruction Status
+# 战略与战场重建状态
 
-This document answers two separate questions:
+本文件分别回答两个问题：
 
-1. How the project-authored external automated player operates.
-2. How much of the original GBA COM strategic and battlefield behavior is
-   reconstructed.
+1. 项目自建的外部自动玩家如何运行。
+2. 原始 GBA COM 的战略和战场行为已经重建到什么程度。
 
-They must never be conflated.
+二者绝不能混为一谈。
 
-## Strategy identities
+## 策略身份
 
 ### `player_fast_unify`
 
-Ownership: project-authored external automation.
+归属：项目自建的外部 automation。
 
-Purpose: play the same strategic runtime toward unification and provide a
-comparison baseline.
+用途：在同一战略 runtime 中以统一为目标运行，并提供比较 baseline。
 
-It is not reverse-engineered GBA COM. Its choices may include project policy for
-neutral reception, development, conscription, supply, redeployment, front-line
-reinforcement, breakthrough, training, and war scoring.
+它不是逆向得到的 GBA COM。它可以对空城接收、开发、征兵、补给、调动、前线
+增援、突破、训练和战争评分使用项目策略。
 
-Open requirement: declare whether it is omniscient or restricted to
-player-visible information. Direct access to global enemy troops or hidden
-officer ability must be labeled and tested.
+开放要求：明确它是 omniscient，还是只允许使用 player-visible 信息。直接读取
+全局敌军兵力或隐藏武将能力时，必须标注并测试。
 
 ### `com_builtin`
 
-Ownership: Python reconstruction of GBA COM paths.
+归属：GBA COM 路径的 Python 重建。
 
-Purpose: execute non-player force turns through address-backed city-command,
-diplomacy, target, alliance, and war-launch logic.
+用途：通过有地址证据的城市命令、外交、目标、同盟和战争发起逻辑，执行非玩家
+势力回合。
 
-It is not yet a complete reconstruction. The strategic target planner and
-battlefield COM remain open at subsystem level.
+它尚未完整重建。战略 target planner 和战场 COM 在子系统级仍然开放。
 
-## Strategic COM call flow
+## 战略 COM 调用流程
 
-The shared COM world runs:
+shared COM world 运行：
 
 ```text
 TurnManager.process_turn
   -> execute_strategic_com_turn(state, force, rng, allow_war=True)
 ```
 
-The executor stages current-force globals, runs upper city-buffer and diplomacy
-surfaces, executes the decoded city-buffer tail, and attempts the active
-war/alliance selector once in the current modeled turn path.
+executor 暂存当前势力 global，运行上层 city-buffer 和 diplomacy surface，执行
+已解码的 city-buffer tail，并在当前模型回合路径中尝试一次 active war/alliance
+selector。
 
-The exact imported module identity is:
+准确导入模块身份是：
 
 ```text
 rotk_game.data.strategic_ai
 ```
 
-Diagnostics must patch that object.
+diagnostic 必须 patch 该对象。
 
-## Closed strategic sub-boundaries
+## 已闭合的战略局部边界
 
-### Force target fields
+### 势力目标字段
 
-| Field | Meaning in current reconstruction | Helper |
+| 字段 | 当前重建中的含义 | Helper |
 |---|---|---|
-| `force+0x02` | head city | `_force_head_city_08060a40` |
-| `force+0x08` | alliance target | `_force_com_alliance_target_08060a88` |
-| `force+0x09` | attack target | `_force_com_attack_target_08060ad8` |
+| `force+0x02` | 本城 | `_force_head_city_08060a40` |
+| `force+0x08` | 同盟目标 | `_force_com_alliance_target_08060a88` |
+| `force+0x09` | 攻击目标 | `_force_com_attack_target_08060ad8` |
 
-References to a collapsed/cityless force are cleared from other forces' target
-slots, including raw-byte synchronization.
+势力崩溃或失去全部城市时，其他势力 target slot 中对它的引用会被清除，并同步
+raw byte。
 
-The planner that writes valid targets over time remains open.
+随时间写入有效目标的 planner 仍然开放。
 
-### Active-war entry gates
+### Active-war 入口 gate
 
-Current local path:
+当前局部路径：
 
 ```text
 0x08019BDE
@@ -83,106 +78,103 @@ Current local path:
   -> 0x0808F1D8
 ```
 
-Mode selection reads the alliance and attack slots. The current model then
-checks force validity, head city, alliance term, war/contact state, candidate
-count, target city, source city, relation threshold, soldier threshold, and
-formation availability.
+mode selection 读取同盟和攻击 slot。当前模型随后检查势力有效性、本城、同盟
+期限、战争/接触状态、candidate count、目标城、源城、关系 threshold、兵力
+threshold 和 formation availability。
 
-This is locally closed only. A valid target slot is an upstream dependency.
+这里只是局部闭合；有效 target slot 仍是上游依赖。
 
-### Target-city resolution
+### 目标城解析
 
-Addresses:
+地址：
 
-- Wrapper: `0x0808E2AC`.
-- Resolver: `0x08015DEC`.
-- Neighbor slots: `0x080AAACC`.
+- wrapper：`0x0808E2AC`。
+- resolver：`0x08015DEC`。
+- neighbor slot：`0x080AAACC`。
 
-The resolver walks ordered owned source cities, applies source gates, scans
-neighbors owned by the target force, computes `0x08015694` target score, and
-stores the best source/target work bytes.
+resolver 按顺序遍历己方源城，应用 source gate，扫描目标势力拥有的邻城，计算
+`0x08015694` target score，并保存最佳 source/target work byte。
 
-Python:
+Python：
 
 - `_resolve_gba_com_attack_target_city_0808e2ac`
 - `_resolve_gba_com_attack_target_city_08015dec`
 
-### Source-city candidates
+### 源城候选
 
-Address: `0x0808F100`.
+地址：`0x0808F100`。
 
-Requirements:
+条件：
 
-- Adjacent to selected target city.
-- Owned by current force.
-- Not blocked by `0x080AA790`.
-- Positive `0x080A8724` soldiers.
-- Pass `0x080D058C(0x20)`.
+- 与所选目标城相邻。
+- 归当前势力所有。
+- 未被 `0x080AA790` 阻塞。
+- `0x080A8724` 兵力为正。
+- 通过 `0x080D058C(0x20)`。
 
-Python:
+Python：
 
 - `_source_candidates_0808f100`
 
-### Formation and carried resources
+### 编成和携带资源
 
-Locally implemented:
+局部实现：
 
-- `0x080AFA4C -> 0x080C50D8`: COM auto-confirm source selection.
-- `0x080B8E10`: COM unit-row formation surface.
-- `0x0808F1D8`: carried-resource initialization.
+- `0x080AFA4C -> 0x080C50D8`：COM 自动确认源城选择。
+- `0x080B8E10`：COM unit-row formation surface。
+- `0x0808F1D8`：携带资源初始化。
 
-Current decoded resource values are gold 0, food 1 when source food exists,
-ram 0, and catapult 0. The resource block does not consume ROM RNG.
+当前解码结果：金 0；源城有粮时粮 1；冲车 0；投石车 0。该资源 block 不消耗
+ROM RNG。
 
-## Open strategic COM boundaries
+## 开放的战略 COM 边界
 
-### Neutral or empty-city reception
+### 中立/空城接收
 
-The old compatibility `_decide_neutral_expansion` logic is intentionally not
-used in the faithful `allow_war=True` path.
+faithful `allow_war=True` 路径明确不使用旧 compatibility
+`_decide_neutral_expansion` 逻辑。
 
-Known `0x08092564` direct callers:
+已知 `0x08092564` 直接 caller：
 
-- `0x08012946`: associated with COM same-owner transfer.
-- `0x08015338`: player/command/UI movement family.
-- `0x08092C3A`: player/command/UI movement family.
+- `0x08012946`：与 COM 同归属转移有关。
+- `0x08015338`：玩家/命令/UI 移动族。
+- `0x08092C3A`：玩家/命令/UI 移动族。
 
-No proven global COM neutral-city receive path is currently identified.
+目前没有找到明确的全局 COM 中立城接收路径。
 
-Required outcome: implement the original path or prove absence within the
-relevant dispatcher. Do not add a best-neighbor claim heuristic.
+要求：实现原始路径，或在相关 dispatcher 内证明它不存在。不得添加
+best-neighbor claim heuristic。
 
 ### `0x0808937C` candidate table
 
-The exact candidate-table implementation is open. Needed information includes:
+准确 candidate-table 实现仍然开放，需要确定：
 
-- Row structure and sentinel.
-- Producer and update cadence.
-- Candidate ordering.
-- Field meanings and masks.
-- Relationship to `0x08062260` and `0x0806202C`.
-- Consumers and writes to `force+0x08/+0x09`.
-- Tie-breaking and RNG use.
+- row structure 和 sentinel。
+- producer 和 update cadence。
+- candidate order。
+- field meaning 和 mask。
+- 与 `0x08062260`、`0x0806202C` 的关系。
+- consumer 和对 `force+0x08/+0x09` 的写入。
+- tie-break 和 RNG 使用。
 
-### Long-term target planner
+### 长期 target planner
 
-The current runtime can observe target slots change, but the complete planning
-chain is not yet explained. Until it is, apparent activity does not prove exact
-target selection.
+当前 runtime 可以观察 target slot 变化，但完整 planning chain 尚未解释。因此，
+看似活跃不能证明 target selection 精确。
 
-The diagnostic should record at minimum:
+diagnostic 至少应记录：
 
-- `_decide_war` call count.
-- Action and reason counters.
-- First, last, and unique target slots by force.
-- Selected slot, target force, and target mode.
-- Candidate counts and source-soldier gates.
-- Resolver score calls and selected city.
-- Relation and alliance gates.
+- `_decide_war` call count。
+- action 和 reason counter。
+- 每个势力 target slot 的 first、last 和 unique value。
+- selected slot、target force 和 target mode。
+- candidate count 和 source-soldier gate。
+- resolver score call 和 selected city。
+- relation 和 alliance gate。
 
-## Battlefield architecture
+## 战场架构
 
-Strategic war launch produces a battle packet and enters:
+战略战争发起产生 battle packet，随后进入：
 
 ```text
 resource/terrain load
@@ -195,116 +187,113 @@ resource/terrain load
   -> strategic settlement
 ```
 
-The runtime provides a playable battlefield with terrain, movement, attacks,
-strategies, siege/engineering commands, retreat, capture, ownership settlement,
-and save/resume.
+runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城/工程命令、撤退、
+俘虏、归属结算和 save/resume。
 
-## Implemented battlefield areas
+## 已实现的战场区域
 
-Implemented and regression-covered areas include:
+已实现并有回归覆盖：
 
-- Terrain layer loading and 20-by-11 map representation.
-- Initial attacker/defender placement and unit construction.
-- Route generation and movement validation.
-- Contact behavior and movement-triggered effects.
-- Action/move availability state.
-- Ordinary and special attack commands.
-- Strategy and engineering command surfaces.
-- Weather and wind state.
-- Persistent battle status.
-- Round progression and immediate battle-end checks.
-- Strategic settlement, capture, and city ownership.
-- Battle display text and unit labels.
-- Tactical regression fixtures for modeled battle AI.
+- 地形 layer 加载和 20×11 地图表示。
+- 攻守双方初始放置和 unit construction。
+- route generation 和 movement validation。
+- contact behavior 和移动触发效果。
+- action/move availability state。
+- 普通和特殊攻击命令。
+- 计略和工程 command surface。
+- 天气和风状态。
+- persistent battle status。
+- round progression 和即时 battle-end check。
+- 战略结算、俘虏和城市归属。
+- 战斗显示文本和 unit label。
+- modeled battle AI 的 tactical regression fixture。
 
-These facts establish a useful runtime and safety net. They do not establish
-complete GBA battlefield COM parity.
+这些事实证明 runtime 有用并提供安全网，但不能证明完整 GBA 战场 COM 对等。
 
-## Open battlefield COM boundaries
+## 开放的战场 COM 边界
 
-### Dispatch and unit order
+### Dispatch 与单位顺序
 
-Need exact proof for:
+需要精确证明：
 
-- Side initialization.
-- Candidate unit scan order.
-- Skipped, dead, acted, moved, confused, or chained units.
-- Re-entry after failed actions.
+- side initialization。
+- candidate unit scan order。
+- skipped、dead、acted、moved、confused 或 chained unit。
+- action 失败后的 re-entry。
 
-### Action-class selection
+### Action-class 选择
 
-Need exact priority and gates among:
+需要精确确定下列行动之间的优先级和 gate：
 
-- Move.
-- Ordinary attack.
-- Group attack.
-- Charge.
-- Fire arrow, crossbow, catapult, and siege actions.
-- Fire, rockfall, confusion, chain, misinformation, provocation, and other
-  strategies.
-- Firefighting, gate repair, traps, weather, and wind.
-- Duel.
-- Wait.
-- Retreat or final battle.
+- 移动。
+- 普通攻击。
+- 群攻。
+- 突击。
+- 火矢、弩、投石和攻城行动。
+- 火计、落石、混乱、连环、伪报、挑衅和其他计略。
+- 灭火、修门、陷阱、天气和风。
+- 单挑。
+- 待机。
+- 撤退或最终决战。
 
-### Movement and route scoring
+### 移动与路线评分
 
-Need exact reconstruction of:
+需要精确重建：
 
-- Reachable-cell candidate construction.
-- Terrain and occupancy gates.
-- Objective/target distance.
-- Direction-priority atlas and tie-breaking.
-- Contact preference.
-- Fire, trap, gate, and wall handling.
-- Destination selection RNG.
+- reachable-cell candidate construction。
+- terrain 和 occupancy gate。
+- objective/target distance。
+- direction-priority atlas 和 tie-break。
+- contact preference。
+- 火、陷阱、门和墙处理。
+- destination selection RNG。
 
-### Target selection
+### 目标选择
 
-Need exact reconstruction of:
+需要精确重建：
 
-- Eligible target list.
-- Officer/unit ability filters.
-- Soldier, morale, training, status, range, and terrain inputs.
-- Score arithmetic and integer widths.
-- Ties and RNG consumption.
+- eligible target list。
+- officer/unit ability filter。
+- 兵力、士气、训练、状态、射程和地形输入。
+- score arithmetic 和 integer width。
+- tie 与 RNG 消耗。
 
-### Retreat and action failure
+### 撤退与 action failure
 
-Need exact reconstruction of:
+需要精确重建：
 
-- Retreat eligibility and trigger.
-- Whether failed movement/strategy consumes action.
-- Fallback among action classes, if the ROM explicitly has one.
-- Wait behavior when no legal action exists.
-- Battle-end timing after an action.
+- 撤退资格和 trigger。
+- 移动/计略失败是否消耗 action。
+- ROM 明确存在时，action class 之间的 fallback。
+- 没有合法行动时的待机行为。
+- action 后的 battle-end timing。
 
-No project-authored fallback may be inserted to make COM appear active.
+不得插入项目自建 fallback 来让 COM 看起来活跃。
 
-## Current strategy matrix
+## 当前策略矩阵
 
-Current source-workspace evidence for scenario 0, advanced, historical mode:
+源码工作区对剧本 0、上级难度、史实模式的当前证据：
 
-| Strategy | Runs | Player-ruler wins | Timeouts | Average months | Average battles |
+| 策略 | 运行数 | 玩家君主统一 | Timeout | 平均月份 | 平均战斗数 |
 |---|---:|---:|---:|---:|---:|
 | `com_builtin` | 18 | 0 | 18 | 420.0 | 48.0 |
 | `player_fast_unify` | 18 | 0 | 16 | 411.4 | 40.6 |
 
-The shared COM world can launch wars, but this result is not acceptable as a
-completed strategic model. The external policy also fails many starts.
+shared COM world 可以发起战争，但该结果不能作为战略模型完成的验收。外部策略
+也在许多开局失败。
 
-## Closure order
+## 闭合顺序
 
-Recommended dependency order:
+建议依赖顺序：
 
-1. Neutral/empty-city COM boundary.
-2. `0x0808937C` candidate table.
-3. Target-slot planning.
-4. Battlefield COM dispatch and action priority.
-5. Battlefield move and target scoring.
-6. Clean visible-event logging.
-7. Difficulty inventory.
-8. External policy finalization.
-9. Complete matrices.
+1. 中立/空城 COM 边界。
+2. `0x0808937C` candidate table。
+3. target-slot planning。
+4. 战场 COM dispatch 和 action priority。
+5. 战场 move 和 target scoring。
+6. 干净的玩家可见事件日志。
+7. 难度盘点。
+8. 外部策略最终化。
+9. 完整矩阵。
 
-Update `TASKS.md` after every iteration; do not wait until all items finish.
+每轮迭代都更新 `TASKS.md`，不要等全部项目结束后再写。

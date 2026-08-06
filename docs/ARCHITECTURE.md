@@ -8,7 +8,7 @@
 - `TASKS.md` 记录当前迭代和开放任务。
 - 本文件只说明仓库布局和模块责任，不覆盖上述文档。
 
-## Repository layout
+## 仓库布局
 
 ```text
 .
@@ -37,143 +37,139 @@
 `-- gba_*_regression.py and audit helpers
 ```
 
-The root regression/audit scripts assume `rom_free_csv_runtime/` is a sibling
-directory. Preserve this layout unless all import and path fixtures are updated
-together.
+根级 regression/audit 脚本假定 `rom_free_csv_runtime/` 是同级目录。除非同时
+更新全部 import 和 path fixture，否则保持该布局。
 
-## Runtime boot flow
+## Runtime 启动流程
 
 ```text
 rom_free_csv_runtime/run_game.py
-  -> validates game_data/ manifest and required CSV files
-  -> installs the rotk_game package shell
-  -> imports runtime modules as rotk_game.data.*
-  -> creates SangokushiGame
-  -> title/scenario/force selection
+  -> 验证 game_data/ manifest 和 required CSV file
+  -> 安装 rotk_game package shell
+  -> 以 rotk_game.data.* 导入 runtime module
+  -> 创建 SangokushiGame
+  -> 标题/剧本/势力选择
   -> GameState + TurnManager
-  -> strategic turns and battles
+  -> 战略回合与战斗
 ```
 
-The runtime is deliberately ROM-free. Audit scripts may use a locally supplied
-ROM to verify addresses, but normal gameplay must not read it.
+runtime 特意设计为不依赖 ROM。audit 脚本可以用本地 ROM 验证地址，但正常游戏
+不得读取 ROM。
 
-## Main module ownership
+## 主要模块责任
 
 ### `rom_free_csv_runtime/run_game.py`
 
-- CLI entrypoint.
-- CSV data-pack validation.
-- Dynamic package shell installation.
-- Language and asset-directory selection.
+- CLI entrypoint。
+- CSV data-pack 验证。
+- dynamic package shell 安装。
+- 语言和 asset-directory 选择。
 
 ### `rom_free_csv_runtime/scenario_data.py`
 
-- Scenario metadata and loading.
-- Converts CSV records into runtime state.
-- Applies historical/hypothetical setup through normalized runtime structures.
+- 剧本 metadata 和加载。
+- 把 CSV record 转换成 runtime state。
+- 通过 normalized runtime structure 应用史实/假想设置。
 
 ### `rom_free_csv_runtime/structures.py`
 
-- High-level city, officer, force, battle, and game-state objects.
-- Must stay synchronized with raw record mirrors used by exact helpers.
+- high-level city、officer、force、battle 和 game-state object。
+- 必须与精确 helper 使用的 raw record mirror 同步。
 
 ### `rom_free_csv_runtime/runtime_codec.py`
 
-- Raw runtime encode/decode behavior.
-- Width, endianness, sentinel, and schema boundaries.
+- raw runtime encode/decode 行为。
+- width、endianness、sentinel 和 schema 边界。
 
 ### `rom_free_csv_runtime/turn_manager.py`
 
-- Strategic turn sequencing.
-- Player and COM force dispatch.
-- Monthly/annual/timed-task integration.
-- Force lifecycle and victory checks.
+- 战略回合顺序。
+- 玩家与 COM 势力 dispatch。
+- 月结/年结/定时任务整合。
+- 势力 lifecycle 和胜利检查。
 
 ### `rom_free_csv_runtime/commands.py`
 
-- Player strategic commands and many decoded low-level helper surfaces.
-- City policy, personnel, military, diplomacy, information, request, visit,
-  registration, selector, formatter, and presenter-related behavior.
-- This file is large; contributions should name the address family and avoid
-  broad refactors.
+- 玩家战略命令和许多已解码 low-level helper surface。
+- 城市 policy、人事、军事、外交、情报、请求、访问、注册、selector、formatter
+  和 presenter 行为。
+- 文件较大；贡献必须标明地址族，并避免宽泛 refactor。
 
 ### `rom_free_csv_runtime/strategic_ai.py`
 
-- GBA COM city-command, diplomacy, target, alliance, and war-launch surfaces.
-- Faithful `allow_war=True` path and compatibility-only direct AI surface.
-- Target planning remains a major open boundary.
+- GBA COM 城市命令、外交、目标、同盟和战争发起 surface。
+- faithful `allow_war=True` 路径和仅用于兼容的 direct AI surface。
+- target planning 仍是主要开放边界。
 
 ### `rom_free_csv_runtime/auto_player_strategy.py`
 
-- Project-authored external automated player.
-- Not GBA COM.
-- Its policy and information boundary must remain explicit.
+- 项目自建的外部自动玩家。
+- 不是 GBA COM。
+- 必须明确其 policy 和信息边界。
 
 ### `rom_free_csv_runtime/annual.py`
 
-- Annual economy, timed work, and annual event processing.
+- 年度经济、定时工作和年度事件处理。
 
 ### `rom_free_csv_runtime/strategic_events.py`
 
-- Strategic event processors such as rebellion and desertion.
+- 反叛、出奔等战略事件 processor。
 
-### Battle modules
+### 战斗模块
 
-- `battle_data.py`: battle records and constants.
-- `battle_terrain.py`: map layers and terrain semantics.
-- `battle_init.py`: unit/deployment initialization.
-- `battle_route.py`: route and candidate generation.
-- `battle_move.py`: move validation and application.
-- `battle_contact.py`: contact and movement-triggered effects.
-- `battle_loop.py`: tactical commands, COM actions, rounds, and settlement.
-- `battle_display.py`: player-facing tactical presentation.
+- `battle_data.py`：战斗 record 和常数。
+- `battle_terrain.py`：地图 layer 和地形语义。
+- `battle_init.py`：单位/部署初始化。
+- `battle_route.py`：路线和候选生成。
+- `battle_move.py`：移动验证和 apply。
+- `battle_contact.py`：接触和移动触发效果。
+- `battle_loop.py`：战场命令、COM action、round 和结算。
+- `battle_display.py`：玩家可见战术呈现。
 
-### Save and RNG
+### Save 与 RNG
 
-- `save_load.py`: standalone runtime persistence.
-- `rom_rng.py`: ROM-style RNG provider used by runtime logic.
-- Save state must preserve RNG continuation.
+- `save_load.py`：独立 runtime persistence。
+- `rom_rng.py`：runtime 逻辑使用的 ROM 风格 RNG provider。
+- save state 必须保存 RNG continuation。
 
-### Text and localization
+### 文本与 localization
 
-- `localization.py`: runtime language selection and player text.
-- `reference_text.py` and CSV text: source/reference mapping.
-- Internal diagnostic addresses and Python field names must not leak into normal
-  player output.
+- `localization.py`：runtime 语言选择和玩家文本。
+- `reference_text.py` 与 CSV 文本：source/reference mapping。
+- 内部诊断地址和 Python 字段名不得泄漏到正常玩家输出。
 
-## Data layout
+## 数据布局
 
-`rom_free_csv_runtime/game_data/` is the only normal runtime data root.
+`rom_free_csv_runtime/game_data/` 是正常 runtime 唯一的数据根目录。
 
-Important entries include:
+重要内容：
 
-- `scenarios.csv`: scenario list.
-- `static_cities.csv`: city topology and static metadata.
-- `game_text.csv`: runtime source and translated text.
-- `ui_text.csv`: project-authored interface text.
-- `battle_terrain_layers.csv`: tactical map layers.
-- `scenarios/`: per-scenario city, force, officer, and runtime records.
-- `runtime/`: raw templates and runtime tables serialized as readable CSV.
-- `manifest.json`: canonical entry size/hash inventory.
+- `scenarios.csv`：剧本列表。
+- `static_cities.csv`：城市 topology 和静态 metadata。
+- `game_text.csv`：runtime source 和翻译文本。
+- `ui_text.csv`：项目自建界面文本。
+- `battle_terrain_layers.csv`：战场地图 layer。
+- `scenarios/`：逐剧本 city、force、officer 和 runtime record。
+- `runtime/`：以可读 CSV 保存的 raw template 和 runtime table。
+- `manifest.json`：canonical entry size/hash inventory。
 
-Do not add binary runtime tables as a shortcut.
+不得用二进制 runtime table 作为捷径。
 
-## State synchronization rule
+## 状态同步规则
 
-Many exact helpers operate on raw bytes while the playable runtime uses Python
-attributes and collections. A mutation is complete only when all owned views
-are synchronized:
+许多精确 helper 操作 raw byte，而可玩 runtime 使用 Python attribute 和
+collection。只有全部 owned view 同步，mutation 才算完成：
 
-- High-level object attribute.
-- Raw city/officer/force record.
-- Force city and officer chains.
-- Global work bytes or contact matrices.
-- Cached selector or current-city state.
-- Save payload, when persistent.
+- high-level object attribute。
+- raw city/officer/force record。
+- force city 和 officer chain。
+- global work byte 或 contact matrix。
+- cached selector 或 current-city state。
+- 持久化时的 save payload。
 
-Tests should assert both views after mutation.
+测试应在 mutation 后同时断言两种 view。
 
-## Strategic COM data flow
+## 战略 COM 数据流
 
 ```text
 TurnManager
@@ -191,10 +187,9 @@ TurnManager
   -> battle scene
 ```
 
-The missing target planner is upstream of the locally closed target-city and
-source-city helpers.
+尚未重建的 target planner 位于局部闭合的 target-city 和 source-city helper 上游。
 
-## Battle data flow
+## 战斗数据流
 
 ```text
 war launch packet
@@ -207,16 +202,15 @@ war launch packet
   -> strategic settlement, capture, and city ownership
 ```
 
-Battle mechanics and battlefield COM share state. Preserve action/route/RNG
-order when changing either side.
+战斗机制和战场 COM 共享状态。修改任何一侧时，都要保持 action/route/RNG 顺序。
 
-## Test layers
+## 测试层级
 
-- Static source checks: expected entry points, addresses, and documentation.
-- Focused smoke: small synthetic state for one boundary.
-- Regression fixture: deterministic scenario or snapshot.
-- Playthrough: command flow from startup through strategic/battle behavior.
-- Long-run matrix: multi-month emergent strategic behavior.
-- Emulator differential: compare GBA raw or visible output for a fixed fixture.
+- 静态源码检查：expected entrypoint、地址和文档。
+- focused smoke：针对单一边界的小型 synthetic state。
+- regression fixture：确定性剧本或 snapshot。
+- playthrough：从启动到战略/战斗行为的命令流程。
+- long-run matrix：多月 emergent strategic behavior。
+- emulator differential：固定 fixture 下比较 GBA raw 或可见输出。
 
-Passing a lower layer does not replace a higher-layer acceptance check.
+低层测试通过不能替代高层验收。

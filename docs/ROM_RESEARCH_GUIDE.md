@@ -1,98 +1,95 @@
-# ROM Reconstruction Guide
+# ROM 重建指南
 
-## Purpose
+## 目的
 
-This guide defines how to turn a suspected GBA behavior into a reviewable
-Python reconstruction without distributing the original ROM.
+本文规定如何在不分发原始 ROM 的前提下，把一个疑似 GBA 行为整理成可审查的
+Python 重建边界。
 
-## Local ROM boundary
+## 本地 ROM 边界
 
-Contributors supply their own lawful ROM. Keep it outside Git tracking. Some
-existing audits expect the local name:
+协作者自行提供合法 ROM，并确保它不受 Git 跟踪。部分现有 audit 预期本地文件
+名为：
 
 ```text
 Sangokushi (Japan).gba
 ```
 
-Never commit ROM bytes, emulator saves, bulk disassembly, extracted images,
-audio, or binary table dumps.
+不得提交 ROM byte、模拟器存档、大批量反汇编、提取图像/音频或二进制 table
+dump。
 
-## Evidence packet for one boundary
+## 单一边界的证据包
 
-Every reconstructed boundary should record:
+每个重建边界都应记录：
 
-- Entry address and end address.
-- Thumb/ARM mode.
-- Direct callers.
-- Direct lower calls and call sites.
-- Literal pools and referenced global addresses.
-- Input registers and stack arguments.
-- Return value and output fields.
-- Raw record offsets, widths, signedness, and sentinels.
-- Branch conditions and early returns.
-- Loop order and termination.
-- Candidate order and tie-breaking.
-- RNG entry, argument, number of calls, and call order.
-- Persistent versus transient side effects.
-- Python function that owns the reconstruction.
-- Focused fixture that proves each branch.
-- Explicit upper/lower boundaries that remain open.
+- 入口地址和结束地址。
+- Thumb/ARM mode。
+- 直接 caller。
+- 直接下层 call 及 call site。
+- literal pool 和引用的 global address。
+- input register 和 stack argument。
+- return value 和 output field。
+- raw record offset、width、signedness 和 sentinel。
+- 分支条件和 early return。
+- loop 顺序和结束条件。
+- candidate 顺序和 tie-break。
+- RNG 入口、参数、调用次数和调用顺序。
+- persistent 与 transient side effect。
+- 负责该重建的 Python 函数。
+- 证明每个分支的 focused fixture。
+- 仍然开放的明确上/下边界。
 
-## Address workflow
+## 地址调查流程
 
-1. Identify the visible or runtime behavior to explain.
-2. Locate the nearest known address or string xref.
-3. Decode a bounded call window.
-4. Enumerate direct callers and lower calls.
-5. Trace raw fields to stable structure helpers.
-6. Establish candidate order, sentinels, and RNG behavior.
-7. Compare against a controlled emulator state when available.
-8. Implement a narrowly named Python helper.
-9. Add a deterministic fixture.
-10. Update current status and technical documentation.
+1. 确定需要解释的可见行为或运行时行为。
+2. 找到最近的已知地址或字符串 xref。
+3. 解码一个有界 call window。
+4. 枚举直接 caller 和下层 call。
+5. 把 raw field 追到稳定 structure helper。
+6. 确定 candidate 顺序、sentinel 和 RNG 行为。
+7. 条件允许时，与受控模拟器状态比较。
+8. 实现名称边界明确的 Python helper。
+9. 添加确定性 fixture。
+10. 更新当前状态、唯一技术事实源和相关技术文档。
 
-## Whole-ROM xref discipline
+## 整部 ROM xref 纪律
 
-When claiming no caller or no behavior exists:
+声称不存在 caller 或行为时：
 
-- Search normalized Thumb pointers and direct BL targets.
-- Consider jump tables and indirect callback thunks.
-- Consider data pointers to Thumb addresses with bit zero set.
-- Search all relevant owner-write and chain-mutation helpers, not only one
-  high-level command.
-- Bound the claim to a subsystem or dispatcher. “No direct caller in the ROM”
-  is stronger than “not found in the current strategic dispatcher,” and must
-  be supported accordingly.
+- 搜索规范化 Thumb pointer 和直接 BL target。
+- 考虑 jump table 和 indirect callback thunk。
+- 考虑最低位为 1 的 Thumb 地址 data pointer。
+- 搜索所有相关 owner-write 和 chain-mutation helper，不能只查某个上层命令。
+- 把结论限制在明确子系统或 dispatcher 中。“ROM 中没有直接 caller”强于
+  “当前战略 dispatcher 中未找到”，必须提供相应强度的证据。
 
-Absence of a located caller is not permission to invent fallback behavior.
+没有找到 caller，不代表可以发明 fallback。
 
-## Raw-state rules
+## Raw-state 规则
 
-- Use fixed-width arithmetic matching the instruction sequence.
-- Preserve byte/halfword/word truncation and wrapping.
-- Preserve `0xFF` and `0xFFFF` sentinels.
-- Distinguish signed comparisons from unsigned comparisons.
-- Preserve table iteration order.
-- Synchronize Python attributes and raw record mirrors.
-- Do not normalize malformed values unless the ROM does so at that boundary.
+- 使用与指令序列一致的定宽算术。
+- 保持 byte/halfword/word 截断和 wrap。
+- 保持 `0xFF` 和 `0xFFFF` sentinel。
+- 区分 signed 与 unsigned comparison。
+- 保持 table 迭代顺序。
+- 同步 Python attribute 和 raw record mirror。
+- 除非 ROM 在该边界明确执行 normalize，否则不修正 malformed value。
 
-## RNG rules
+## RNG 规则
 
-For every RNG call record:
+每次 RNG 调用都要记录：
 
-- ROM address.
-- Input bound or chance.
-- Whether the bound may be zero.
-- Exact branch where it occurs.
-- Whether candidate count affects the call.
-- Whether failed branches consume RNG.
+- ROM 地址。
+- input bound 或 chance。
+- bound 是否可能为 0。
+- 出现调用的准确分支。
+- candidate count 是否影响调用。
+- 失败分支是否消耗 RNG。
 
-Tests should use a recording/fixed RNG that asserts both returned values and
-the sequence of requested bounds.
+测试应使用 recording/fixed RNG，同时断言返回值和请求 bound 的完整顺序。
 
-## Naming conventions
+## 命名约定
 
-Prefer names that include the behavior and address:
+名称应包含行为和地址：
 
 ```text
 gba_wander_random_fallback_select_city_0808ae54
@@ -100,56 +97,55 @@ _source_candidates_0808f100
 _resolve_gba_com_attack_target_city_08015dec
 ```
 
-Avoid names that claim a broader subsystem than the decoded function owns.
+不要用超出已解码函数范围的子系统级名称。
 
-## Documentation classification
+## 文档状态分类
 
-Use one of these labels in technical prose:
+技术说明只使用以下状态：
 
-- Closed within stated scope.
-- Locally closed; upper boundary open.
-- Implemented and regression covered; ROM parity unproved.
-- Static surface only; side effects require explicit state.
-- Open.
+- 在声明范围内闭合。
+- 局部闭合；上层边界开放。
+- 已实现并有回归覆盖；尚未证明 ROM 对等。
+- 只有静态 surface；side effect 需要显式 state。
+- 开放。
 
-State exclusions immediately next to the closure claim.
+闭合结论旁必须立即写出排除项。
 
-## Strategic COM research checklist
+## 战略 COM 调查清单
 
-- Force runtime target slots and head fields.
-- Candidate table producer/consumer.
-- Relations, alliances, contact/war matrix.
-- Border and neighbor topology.
-- City blocked/task state.
-- Officer and soldier candidate lists.
-- Random gates and tie-breaking.
-- Target city and source city.
-- Formation and carried resources.
-- War flag and force lifecycle cleanup.
+- force runtime target slot 和 head field。
+- candidate table producer/consumer。
+- relation、alliance、contact/war matrix。
+- border 和 neighbor topology。
+- city blocked/task state。
+- officer 和 soldier candidate list。
+- random gate 和 tie-break。
+- target city 和 source city。
+- formation 和 carried resource。
+- war flag 和 force lifecycle cleanup。
 
-## Battlefield COM research checklist
+## 战场 COM 调查清单
 
-- Scene root and side/round loop.
-- Unit candidate order.
-- Action-state bytes.
-- Move/attack/strategy dispatch.
-- Route and destination scoring.
-- Target and ability filters.
-- Strategy success gates.
-- Retreat and end conditions.
-- Failure behavior and whether action is consumed.
-- RNG sequence.
+- scene root 和 side/round loop。
+- unit candidate 顺序。
+- action-state byte。
+- move/attack/strategy dispatch。
+- route 和 destination scoring。
+- target 和 ability filter。
+- strategy success gate。
+- retreat 和结束条件。
+- failure behavior，以及 action 是否被消耗。
+- RNG sequence。
 
-## Review standard
+## 审查标准
 
-A reviewer should be able to answer these questions from the contribution:
+审查者应能从贡献中回答：
 
-- What exact GBA boundary is reconstructed?
-- What inputs reproduce each branch?
-- What state changes?
-- How many RNG calls occur?
-- What remains outside the boundary?
-- Which test fails if the implementation drifts?
+- 重建的是哪个准确 GBA 边界？
+- 哪些输入能复现每个分支？
+- 哪些状态发生变化？
+- RNG 调用了多少次？
+- 哪些内容仍在边界之外？
+- 实现漂移时，哪个测试会失败？
 
-If those answers are missing, the work is research notes or a compatibility
-model, not a closed reconstruction boundary.
+如果无法回答，这份工作仍是研究笔记或兼容模型，不能算闭合的重建边界。

@@ -5,241 +5,227 @@
 笔记可以包含更多取证细节，但不得覆盖本文件的范围分类，也不得覆盖唯一技术
 事实源。
 
-## Scope and completion language
+## 范围与完成用语
 
-The project has two distinct objectives:
+项目有两个不同目标：
 
-1. Reconstruct a playable, ROM-free Python runtime whose behavior is backed by
-   GBA code and data.
-2. Reconstruct all internally observable GBA logic, including strategic COM,
-   battlefield COM, commands, events, save/load, UI state machines, and runtime
-   data structures.
+1. 重建可玩的纯 Python runtime，其行为由 GBA 代码和数据支持，并且正常运行
+   不依赖 ROM。
+2. 重建全部可观察的 GBA 内部逻辑，包括战略 COM、战场 COM、命令、事件、
+   save/load、UI 状态机和运行时数据结构。
 
-The first objective is substantially implemented. The second is not complete.
+第一个目标已经大体实现；第二个目标尚未完成。
 
-Status terms in this repository have strict meanings:
+本仓库严格使用以下状态：
 
-- **Closed**: the stated boundary has an identified source or address chain, an
-  executable Python path, focused verification, and no currently known gap
-  inside the explicitly stated scope.
-- **Locally closed**: a helper or sub-chain is closed, but an upstream planner,
-  downstream consumer, presenter, or integration path remains open.
-- **Implemented and covered**: Python behavior exists and has tests, but exact
-  ROM parity has not been proved for the whole behavior.
-- **Open**: evidence, implementation, integration, or verification is missing.
+- **闭合**：声明范围具有已识别 source/address chain、可执行 Python 路径、
+  focused verification，且该明确范围内没有当前已知缺口。
+- **局部闭合**：helper 或局部 chain 已闭合，但上游 planner、下游 consumer、
+  presenter 或 integration path 仍然开放。
+- **已实现并有覆盖**：Python 行为存在且有测试，但尚未证明完整 ROM 对等。
+- **开放**：证据、实现、integration 或 verification 仍有缺失。
 
-“Closed” never propagates automatically to a parent subsystem. A closed target
-resolver does not make the strategic AI complete; a passing battle scenario
-does not make the battlefield COM exact.
+“闭合”不会自动向上级子系统传播。target resolver 闭合不代表战略 AI 完成；
+某个 battle scenario 通过也不代表战场 COM 精确。
 
-## Current project snapshot
+## 当前项目快照
 
-The repository contains:
+仓库包含：
 
-- A standalone CSV-only runtime in `rom_free_csv_runtime/`.
-- Six scenario data sets and 43-city runtime data in readable CSV form.
-- Python models for city, officer, force, scenario, annual, command, diplomacy,
-  military, battle, save/load, localization, and presentation state.
-- ROM-address audit helpers and regression programs.
-- A strategy-comparison driver for the external automated player and modeled
-  GBA COM.
-- Large address-oriented research notes under `docs/`.
+- `rom_free_csv_runtime/` 中的独立纯 CSV runtime。
+- 六个剧本和 43 城市的可读 CSV runtime 数据。
+- city、officer、force、scenario、annual、command、diplomacy、military、
+  battle、save/load、localization 和 presentation state 的 Python model。
+- ROM 地址 audit helper 和 regression program。
+- 用于比较外部自动玩家与 modeled GBA COM 的 strategy-comparison driver。
+- `docs/` 下的大型地址级研究文档。
 
-The repository does not contain and must not receive:
+仓库不包含且不得加入：
 
-- The original ROM or other cartridge dumps.
-- Emulator saves or save states.
-- Extracted graphics, audio, or binary asset packages.
-- Generated strategy matrices, play logs, diagnostic directories, caches, or
-  local one-off traces.
+- 原始 ROM 或其他卡带 dump。
+- 模拟器存档或 save state。
+- 提取的图像、音频或二进制 asset package。
+- 生成的策略矩阵、play log、诊断目录、缓存或本地一次性 trace。
 
-## Status matrix
+## 状态矩阵
 
-| Area | Status | What is usable now | Main remaining boundary |
+| 区域 | 状态 | 当前可用内容 | 主要剩余边界 |
 |---|---|---|---|
-| CSV runtime and scenario loading | Implemented and covered | Standalone launch, six scenarios, readable game data | Whole-ROM fidelity is broader than runtime loading |
-| Runtime structures and raw mirrors | Implemented and covered | City/officer/force/profile fields and many raw helpers | Full structure ownership and every transient work area |
-| City and personnel commands | Implemented and covered | Playable command surface and many address-backed formulas | Full UI/presenter parity and unresolved command-specific edges |
-| CITY four-domain policy editor | Closed within stated editor scope | Agriculture, flood control, commerce, technology investment/officer editing | COM and external-policy choice of domains |
-| Annual economy and timed work | Implemented and covered | Annual processors and task completion paths | Complete event presentation and difficulty audit |
-| Diplomacy and strategy commands | Locally closed in many command paths | Native-address packets and executable command surfaces | Full COM planner and all presentation state machines |
-| Strategic COM turn entry | Closed as an orchestration boundary | Shared COM world invokes faithful COM entry | Internal planner remains incomplete |
-| Strategic COM war launch chain | Locally closed | Target slots, gates, target city, source city, formation staging | Candidate-table and target-slot planning |
-| Neutral or empty-city COM behavior | Open | Legacy guessed fallback is disabled | Find or disprove the original COM receive/claim path |
-| Battle terrain/init/route/move | Implemented and regression covered | Playable tactical map and movement | Emulator parity for every transient/UI state |
-| Battle commands and resolution | Implemented and regression covered | Attacks, tactics, engineering, retreat, settlement | Complete address-level coverage for every branch |
-| Battlefield COM | Open at subsystem level | Tactical scenario model and regression fixtures exist | Exact action ordering, scoring, targets, retreat, and RNG parity |
-| Save/load and RNG continuation | Implemented and regression covered | Runtime save/load and RNG seed restoration | Full cartridge storage/UI parity |
-| Text/localization/UI presenters | Implemented with many local closures | Multilingual runtime and many decoded presenter helpers | Complete frame/input/DMA/VRAM equivalence |
-| Player-visible event log | Open at subsystem level | Some annual and strategic events are recorded | Every visible event, clean schema, no diagnostics |
-| Difficulty behavior | Partially implemented | Difficulty byte affects some economy/training paths | Complete normal/advanced behavioral inventory and comparison |
-| Automated strategy comparison | Implemented as a tool | Per-force Markdown/JSON and summary generation | Full scenario matrix after AI and logging closure |
-| Whole-ROM reconstruction | Open | Large address-backed coverage exists | Many planners, presenters, UI, battle AI, and transient state paths |
+| CSV runtime 与剧本加载 | 已实现并有覆盖 | 独立启动、六剧本、可读游戏数据 | 整部 ROM 忠实度远大于 runtime loading |
+| Runtime structure 与 raw mirror | 已实现并有覆盖 | city/officer/force/profile 字段和许多 raw helper | 完整 structure ownership 和全部 transient work area |
+| 城市与人事命令 | 已实现并有覆盖 | 可玩 command surface 和许多地址公式 | 完整 UI/presenter 对等和剩余命令边界 |
+| CITY 四领域 policy editor | 在声明 editor 范围内闭合 | 开发、治水、商业、技术的投资/武将编辑 | COM 和外部策略如何选择领域 |
+| 年度经济与定时工作 | 已实现并有覆盖 | annual processor 和任务完成路径 | 完整事件呈现和难度盘点 |
+| 外交与计略命令 | 许多 command path 局部闭合 | native-address packet 和可执行命令面 | 完整 COM planner 和全部 presentation state machine |
+| 战略 COM turn entry | 作为 orchestration boundary 闭合 | shared COM world 调用 faithful COM entry | 内部 planner 仍不完整 |
+| 战略 COM war launch chain | 局部闭合 | target slot、gate、target city、source city、formation staging | candidate table 和 target-slot planning |
+| 中立/空城 COM 行为 | 开放 | 旧 guessed fallback 已禁用 | 找到或排除原始 COM 接收/占领路径 |
+| 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map 和移动 | 每个 transient/UI state 的模拟器对等 |
+| 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、撤退、结算 | 每个分支的完整地址覆盖 |
+| 战场 COM | 子系统级开放 | tactical scenario model 和 regression fixture 已存在 | 精确行动顺序、评分、目标、撤退和 RNG 对等 |
+| Save/load 与 RNG continuation | 已实现并有回归覆盖 | runtime save/load 和 RNG seed 恢复 | 完整卡带 storage/UI 对等 |
+| 文本/localization/UI presenter | 已实现且许多局部闭合 | 多语言 runtime 和许多已解码 presenter helper | 完整 frame/input/DMA/VRAM 等价 |
+| 玩家可见事件日志 | 子系统级开放 | 部分 annual 和 strategic event 已记录 | 全部可见事件、干净 schema、无诊断泄漏 |
+| 难度行为 | 部分实现 | difficulty byte 影响部分经济/训练路径 | 完整通常/上级行为盘点与比较 |
+| 自动策略比较 | 工具已实现 | 每势力 Markdown/JSON 和 summary generation | AI 与日志闭合后的完整剧本矩阵 |
+| 整部 ROM 重建 | 开放 | 已有大量地址覆盖 | 多个 planner、presenter、UI、battle AI 和 transient state path |
 
-## Closed boundaries
+## 已闭合边界
 
-### Strategic COM execution entry
+### 战略 COM 执行入口
 
-Scope:
+范围：
 
-- `com_builtin` means all non-player forces run in one shared world.
-- The turn path invokes
-  `execute_strategic_com_turn(state, force, rng, allow_war=True)`.
-- The runtime imports the strategic module through
-  `rotk_game.data.strategic_ai`; instrumentation must patch that exact module
-  object.
+- `com_builtin` 表示所有非玩家势力在同一个 shared world 中运行。
+- 回合路径调用
+  `execute_strategic_com_turn(state, force, rng, allow_war=True)`。
+- runtime 通过 `rotk_game.data.strategic_ai` 导入战略模块；instrumentation 必须
+  patch 这个准确模块对象。
 
-Evidence:
+证据：
 
-- `turn_manager.py` and `game_loop.py` contain the shared entry.
-- `gba_strict_verify.strategic_com_smoke()` checks the active-war entry path.
+- `turn_manager.py` 与 `game_loop.py` 包含 shared entry。
+- `gba_strict_verify.strategic_com_smoke()` 检查 active-war entry path。
 
-Exclusion:
+排除项：
 
-- This closes only the orchestration boundary. It does not close the internal
-  COM planner.
+- 这里只闭合 orchestration boundary，不闭合内部 COM planner。
 
-### Force target fields and collapse cleanup
+### 势力目标字段与崩溃 cleanup
 
-Scope:
+范围：
 
-- `force+0x08`: COM alliance target.
-- `force+0x09`: COM attack target.
-- `force+0x02`: head city.
-- Helpers:
-  `_force_com_alliance_target_08060a88`,
-  `_force_com_attack_target_08060ad8`, and
-  `_force_head_city_08060a40`.
-- When a force loses all cities or collapses, references to it in other
-  forces' `+0x08/+0x09` slots are cleared and raw bytes are synchronized.
+- `force+0x08`：COM alliance target。
+- `force+0x09`：COM attack target。
+- `force+0x02`：head city。
+- helper：`_force_com_alliance_target_08060a88`、
+  `_force_com_attack_target_08060ad8`、`_force_head_city_08060a40`。
+- 势力失去全部城市或崩溃时，其他势力 `+0x08/+0x09` 中对它的引用被清除，
+  并同步 raw byte。
 
-Evidence:
+证据：
 
-- Focused strategic smoke coverage.
-- The latest recorded all-scenario turn regression passed for six scenarios
-  and 72 months with the expected five manifest entries.
+- focused strategic smoke coverage。
+- 已记录的全剧本 turn regression 在六个剧本、72 个月上通过，得到预期 5 个
+  manifest entry。
 
-Exclusion:
+排除项：
 
-- The routine that fully plans and periodically rewrites these fields remains
-  open.
+- 完整规划和周期性重写这些字段的 routine 仍然开放。
 
-### Strategic COM target-city resolver
+### 战略 COM 目标城 resolver
 
-Scope:
+范围：
 
-- Wrapper `0x0808E2AC` and resolver `0x08015DEC`.
-- Iterates the current force's ordered cities.
-- Reads neighbor slots through `0x080AAACC`.
-- Filters for the selected target force.
-- Records source rows, candidate counts, positive scores, best score,
-  `0x020101B8`, and `0x0200E26C` selection state.
+- wrapper `0x0808E2AC` 和 resolver `0x08015DEC`。
+- 遍历当前势力按顺序拥有的城市。
+- 通过 `0x080AAACC` 读取 neighbor slot。
+- 过滤所选目标势力。
+- 记录 source row、candidate count、positive score、best score、
+  `0x020101B8` 和 `0x0200E26C` selection state。
 
-Python entry points:
+Python 入口：
 
 - `_resolve_gba_com_attack_target_city_0808e2ac`
 - `_resolve_gba_com_attack_target_city_08015dec`
 
-Exclusion:
+排除项：
 
-- The resolver does not repair an unsuitable upstream target-force slot.
+- resolver 不修复不合适的上游 target-force slot。
 
-### Strategic COM source-city filter
+### 战略 COM 源城 filter
 
-Scope:
+范围：
 
-- `0x0808F100` source candidates are adjacent to the target city.
-- A source must belong to the current force.
-- It must pass the `0x080AA790` blocked-state check.
-- It must have valid `0x080A8724` soldiers.
-- It must satisfy the `0x080D058C(0x20)` selector gate.
+- `0x0808F100` source candidate 与目标城相邻。
+- source 属于当前势力。
+- 通过 `0x080AA790` blocked-state check。
+- `0x080A8724` soldiers 有效。
+- 满足 `0x080D058C(0x20)` selector gate。
 
-Python entry point:
+Python 入口：
 
 - `_source_candidates_0808f100`
 
-Exclusion:
+排除项：
 
-- This does not close later battlefield decisions.
+- 不闭合后续战场决策。
 
-### Legacy neutral expansion is excluded from faithful COM
+### Faithful COM 排除旧 neutral expansion
 
-Scope:
+范围：
 
-- The `allow_war=True` COM path does not use the old
-  `_decide_neutral_expansion` compatibility shell.
-- It does not fabricate a neutral-city officer move or silently claim a city.
+- `allow_war=True` COM 路径不使用旧 `_decide_neutral_expansion`
+  compatibility shell。
+- 不伪造空城 officer move，也不静默占领城市。
 
-Evidence:
+证据：
 
-- `gba_strict_verify.strategic_com_smoke()` asserts that the neutral target is
-  unchanged and no legacy `move_officer` action is recorded.
+- `gba_strict_verify.strategic_com_smoke()` 断言 neutral target 不变，且没有记录
+  legacy `move_officer` action。
 
-Exclusion:
+排除项：
 
-- This is not proof that the original game has no other neutral-city path.
-  Locating or disproving that path is still an open task.
+- 这不能证明原作不存在其他 neutral-city path；定位或排除它仍是开放任务。
 
-### Wandering flag-raise target selector `0x0808ACD4`
+### 放浪 flag-raise target selector `0x0808ACD4`
 
-Scope and order:
+范围与顺序：
 
-1. Use the original pending city if it is unowned.
-2. Otherwise choose an adjacent same-force city with the most food.
-3. Otherwise choose an adjacent unowned city.
-4. Otherwise fail.
+1. 原 pending city 无主时使用它。
+2. 否则选择相邻同势力且粮最多的城市。
+3. 否则选择相邻无主城市。
+4. 否则失败。
 
-Python entry points:
+Python 入口：
 
 - `commands.gba_wander_select_flag_raise_city`
 - `commands.cmd_gba_wander_flag_raise_apply`
 
-The obsolete global-neutral fallback is excluded and must not be restored.
+过时的 global-neutral fallback 已被排除，不得恢复。
 
-### Wandering landing selector `0x0808AE54`
+### 放浪 landing selector `0x0808AE54`
 
-Scope:
+范围：
 
-- Scans the base city and `0x080AAACC` neighbor slots.
-- First random pool: owner differs from the subject force.
-- Second random pool: all scanned cities.
-- Final ROM branch: `0x08071500(0x2B)`.
+- 扫描 base city 和 `0x080AAACC` neighbor slot。
+- 第一 random pool：owner 与 subject force 不同。
+- 第二 random pool：全部扫描城市。
+- 最终 ROM branch：`0x08071500(0x2B)`。
 
-Python entry point:
+Python 入口：
 
 - `commands.gba_wander_random_fallback_select_city_0808ae54`
 
-Exclusion:
+排除项：
 
-- Upper callers `0x0808B064` and `0x0808C812` still have side effects outside
-  this selector's boundary.
+- 上层 caller `0x0808B064`、`0x0808C812` 仍有 selector 边界以外的副作用。
 
-### CITY four-domain editor
+### CITY 四领域 editor
 
-Scope:
+范围：
 
-- Agriculture, flood control, commerce, and technology domains.
-- Investment editing.
-- Zero to two assigned officers per domain.
-- Duplicate and city-membership checks.
-- Staging, dirty check, confirmation, cancellation, and commit.
+- 开发、治水、商业和技术领域。
+- 投资编辑。
+- 每个领域分配 0 至 2 名武将。
+- 重复和城市成员检查。
+- staging、dirty check、确认、取消和 commit。
 
-Python entry points:
+Python 入口：
 
 - `commands.gba_city_policy_editor_state_machine`
 - `commands.cmd_city_policy_set_officers`
 - `commands.cmd_city_policy_set_investment`
 
-Exclusion:
+排除项：
 
-- This does not prove that either automated strategy chooses flood control at
-  the same times as the original COM.
+- 不能证明自动策略选择治水的时机与原始 COM 相同。
 
-## Locally closed or implemented strategic paths
+## 局部闭合或已实现的战略路径
 
-### Active-war and alliance entry chain
+### Active-war 与 alliance entry chain
 
-The executable local chain covers parts of:
+可执行局部链覆盖：
 
 ```text
 0x08019BDE -> 0x08071468(0x1E)
@@ -248,269 +234,249 @@ The executable local chain covers parts of:
              -> 0x0808F1D8
 ```
 
-Covered gates include:
+已覆盖 gate：
 
-- Current force has a head city.
-- Current force does not already have the active-war flag.
-- The 30-percent upper random gate succeeds.
-- `force+0x08/+0x09` produces a target.
-- Target force exists and differs from the current force.
-- Target force has a head city.
-- Alliance term and contact/war flags permit the selected mode.
-- Target city resolver produces a city.
-- Source candidate filter produces a source.
-- Directed relation and source-soldier gates pass.
+- 当前势力有 head city。
+- 当前势力没有 active-war flag。
+- 30-percent upper random gate 成功。
+- `force+0x08/+0x09` 产生 target。
+- target force 存在且不同于当前势力。
+- target force 有 head city。
+- alliance term 和 contact/war flag 允许所选 mode。
+- target city resolver 产生城市。
+- source candidate filter 产生源城。
+- directed relation 和 source-soldier gate 通过。
 
-The chain also has local implementation for:
+局部实现还包括：
 
-- `0x080AFA4C -> 0x080C50D8` COM auto-confirm source selection.
-- `0x080B8E10` COM unit-row formation surface.
-- `0x0808F1D8` carried-resource initialization currently decoded as gold 0,
-  food 1 when available, ram 0, and catapult 0, without an RNG call in that
-  resource block.
+- `0x080AFA4C -> 0x080C50D8` COM auto-confirm source selection。
+- `0x080B8E10` COM unit-row formation surface。
+- `0x0808F1D8` carried-resource initialization：当前解码为金 0、可用时粮 1、
+  冲车 0、投石车 0，且该资源 block 不调用 RNG。
 
-This chain remains locally closed because target-slot planning and battlefield
-COM behavior are open.
+target-slot planning 和战场 COM 行为仍然开放，因此这条链只算局部闭合。
 
-### Force candidate count and filter
+### Force candidate count 与 filter
 
-`_force_candidate_count_08062260` and
-`_force_candidate_filter_0806202c` are executable and used by the active-war
-gate. Their local mask behavior is modeled. The broader `0x0808937C`
-candidate-table producer/consumer relationship is not fully reconstructed, so
-the subsystem remains open.
+`_force_candidate_count_08062260` 和 `_force_candidate_filter_0806202c`
+已经可执行，并用于 active-war gate。局部 mask 行为已建模。更广的
+`0x0808937C` candidate-table producer/consumer 关系尚未完整重建，因此子系统
+保持开放。
 
-### Annual and strategic events
+### Annual 与 strategic event
 
-Implemented and smoke-covered local processors include:
+已实现且有 smoke coverage 的局部 processor：
 
-- Rebellion with the D0 native anchor.
-- Desertion/wandering with the D0 native anchor.
-- The `CE:8505/D3:8E7C` annual special-event processor surface.
-- Storage of annual event records on game state.
+- 使用 D0 native anchor 的 rebellion。
+- 使用 D0 native anchor 的 desertion/wandering。
+- `CE:8505/D3:8E7C` annual special-event processor surface。
+- 在 game state 上保存 annual event record。
 
-These do not close presentation or logging for every event visible in the GBA
-game.
+这些内容没有闭合全部 GBA 玩家可见事件的呈现或日志。
 
-## Implemented and regression-covered runtime areas
+## 已实现并有回归覆盖的 runtime 区域
 
-The following areas have executable behavior and focused tests. They are not
-declared whole-ROM exact unless a narrower closed boundary above says so.
+以下区域具有可执行行为和 focused test；除非上文较窄的边界明确写为闭合，否则
+不宣称整部 ROM 精确。
 
-### Data and structures
+### 数据与 structure
 
-- CSV scenario loading for six scenarios.
-- City, force, officer, profile, and battle records.
-- Raw runtime mirrors and encode/decode helpers.
-- Runtime game-data manifest checks.
-- Scenario normalization and ownership chains.
+- 六个剧本的 CSV scenario loading。
+- city、force、officer、profile 和 battle record。
+- raw runtime mirror 和 encode/decode helper。
+- runtime game-data manifest check。
+- scenario normalization 和 ownership chain。
 
-### Commands
+### 命令
 
-- City policy editing and timed-task assignment.
-- Recruitment, conscription, training, manufacturing, rewards, and food grants.
-- Military move, transport, formation, and war launch surfaces.
-- Diplomacy, intelligence, visit, request, information, and ruler commands.
-- Merchant/market branch and assignment reports.
+- city policy 编辑和 timed-task assignment。
+- 登用、征兵、训练、制造、褒美和施し。
+- 军事移动、运输、编成和战争发起 surface。
+- 外交、情报、访问、请求、信息和君主命令。
+- 商人/市场分支和 assignment report。
 
-### Battle
+### 战斗
 
-- Terrain layers and battle resource loading.
-- Initial deployment and unit construction.
-- Route generation and movement acceptance.
-- Contact handling, persistent status, weather, and wind state.
-- Battle scene loop, player commands, settlement, and save/resume.
-- Tactical scenario regression fixtures for battle AI.
-- Display labels, OAM-oriented surfaces, and text message regression.
+- terrain layer 和 battle resource loading。
+- 初始部署和 unit construction。
+- route generation 和 movement acceptance。
+- contact handling、persistent status、weather 和 wind state。
+- battle scene loop、玩家命令、结算和 save/resume。
+- battle AI tactical scenario regression fixture。
+- display label、OAM-oriented surface 和 text message regression。
 
-### Save, replay, and integrity
+### Save、replay 与完整性
 
-- Runtime save/load schema.
-- RNG seed persistence and sequence-alignment fixtures.
-- Save-payload and WRAM snapshot corpora.
-- Source-only entrypoint and command playthrough regressions.
-- Package manifest and ROM-integrity fixture checks.
+- runtime save/load schema。
+- RNG seed persistence 和 sequence-alignment fixture。
+- save-payload 和 WRAM snapshot corpus。
+- source-only entrypoint 和 command playthrough regression。
+- package manifest 和 ROM-integrity fixture check。
 
-### UI and text
+### UI 与文本
 
-- Multilingual runtime text.
-- Command and battle text-source audits.
-- Many decoded selector, formatter, tilemap, text-object, and presenter helpers.
-- Player-facing runtime suppresses internal addresses and diagnostic reason
-  fields in normal command output.
+- 多语言 runtime 文本。
+- command 和 battle text-source audit。
+- 多个已解码 selector、formatter、tilemap、text-object 和 presenter helper。
+- 正常玩家输出不显示内部地址和 diagnostic reason field。
 
-## Open reconstruction boundaries
+## 开放的重建边界
 
-### COM neutral or empty-city behavior
+### COM 中立/空城行为
 
-Known evidence:
+已知证据：
 
-- Direct callers of `0x08092564` were found at `0x08012946`, `0x08015338`,
-  and `0x08092C3A`.
-- `0x08012946` is associated with a COM same-owner transfer chain.
-- `0x08015338` and `0x08092C3A` are associated with player/command/UI movement.
-- No proven global COM neutral-city receive path has been identified.
+- `0x08092564` 的直接 caller 位于 `0x08012946`、`0x08015338`、
+  `0x08092C3A`。
+- `0x08012946` 与 COM 同归属转移 chain 有关。
+- `0x08015338`、`0x08092C3A` 与玩家/命令/UI 移动有关。
+- 尚未找到明确的全局 COM 中立城接收路径。
 
-Required closure:
+闭合要求：
 
-- Find the original COM path and implement it, or produce a bounded xref and
-  behavior proof that the original COM does not have such a path.
-- Do not substitute a guessed fallback.
+- 找到原始 COM 路径并实现，或用有界 xref/行为证据证明原始 COM 在相关
+  dispatcher 中没有该路径。
+- 不得用猜测 fallback 代替。
 
-### `0x0808937C` candidate table and target planner
+### `0x0808937C` candidate table 与 target planner
 
-Open questions:
+开放问题：
 
-- Exact row structure and field meanings.
-- Producer and update cadence.
-- Mask/filter relationship.
-- Consumers that write `force+0x08/+0x09`.
-- Relationship to diplomacy, alliances, wars, force collapse, and geography.
+- 准确 row structure 和字段含义。
+- producer 和 update cadence。
+- mask/filter 关系。
+- 写入 `force+0x08/+0x09` 的 consumer。
+- 与 diplomacy、alliance、war、force collapse 和 geography 的关系。
 
-Required closure:
+闭合要求：
 
-- Field-by-field executable model.
-- Address-backed documentation.
-- Deterministic fixtures for table construction and slot writes.
-- Runtime diagnostics showing explainable slot changes.
+- 逐字段可执行 model。
+- 地址证据文档。
+- table construction 和 slot write 的确定性 fixture。
+- runtime diagnostics 显示可解释的 slot change。
 
-### Battlefield COM
+### 战场 COM
 
-Open subsystem behavior includes:
+开放的子系统行为：
 
-- Unit ordering and per-unit turn state.
-- Move-versus-attack-versus-strategy priority.
-- Route and destination scoring.
-- Ordinary attack, group attack, charge, ranged, and siege selection.
-- Fire, rockfall, confusion, chain, misinformation, provocation, and other
-  strategy choice.
-- Target selection and tie-breaking.
-- Retreat, final battle, waiting, and failed-action behavior.
-- Exact RNG consumption and ordering.
-- Day/round termination and interaction with battle settlement.
+- unit ordering 和 per-unit turn state。
+- move/attack/strategy priority。
+- route 和 destination scoring。
+- 普通攻击、群攻、突击、远程和攻城选择。
+- 火计、落石、混乱、连环、伪报、挑衅及其他计略选择。
+- target selection 和 tie-break。
+- retreat、final battle、wait 和 failed-action behavior。
+- 准确 RNG 消耗和顺序。
+- day/round termination 及其与 battle settlement 的交互。
 
-The existing tactical scenario regression is a safety net, not proof of full
-GBA parity.
+已有 tactical scenario regression 是安全网，不是完整 GBA 对等证明。
 
-### Player-visible event logging
+### 玩家可见事件日志
 
-The final clean log must record every event the player could see in the GBA
-game, including at minimum:
+最终 clean log 至少必须记录 GBA 玩家可见的：
 
-- Disasters and annual special events.
-- Alliances, peace, war declarations, and other-force diplomacy messages.
-- Force collapse, ruler death, officer death, and succession.
-- Captures, releases, recruitment, surrender, and officer movement.
-- City ownership and governor changes.
-- Battle launch, tactical actions, retreats, settlement, and prisoner results.
-- Timed-task completion and visible monthly/annual reports.
+- 灾害和 annual special event。
+- 同盟、停战、宣战和其他势力外交消息。
+- force collapse、君主死亡、武将死亡和继承。
+- 俘虏、释放、登用、投降和武将移动。
+- 城市归属和太守变化。
+- 战争发起、战场行动、撤退、结算和俘虏结果。
+- timed-task completion 和月度/年度可见报告。
 
-Internal scoring, raw state dumps, Python field names, and diagnostic addresses
-must not appear in the player log.
+玩家日志不得出现内部评分、raw state dump、Python 字段名和诊断地址。
 
-### Difficulty behavior
+### 难度行为
 
-Known implementation:
+已知实现：
 
-- Runtime difficulty values include normal `0` and advanced `2`.
-- The difficulty byte is connected to some annual economy and training paths.
+- runtime difficulty 值包括通常 `0` 和上级 `2`。
+- difficulty byte 已连接部分 annual economy 和 training path。
 
-Open work:
+开放工作：
 
-- Inventory every ROM read of the difficulty field.
-- Classify economic, training, command, strategic COM, and battlefield effects.
-- Add deterministic normal-versus-advanced fixtures.
-- Run and publish equivalent strategy matrices for both difficulties.
+- 盘点 difficulty field 的每次 ROM 读取。
+- 分类经济、训练、命令、战略 COM 和战场影响。
+- 添加确定性的通常/上级 paired fixture。
+- 为两种难度运行并发布同口径策略矩阵。
 
-### External automated player
+### 外部自动玩家
 
-`player_fast_unify` is a project-authored automated player, not GBA COM.
+`player_fast_unify` 是项目编写的自动玩家，不是 GBA COM。
 
-Open work:
+开放工作：
 
-- State whether it is omniscient or restrict it to player-visible information.
-- Document its war score and all policy modules.
-- Cover front-line supply, neutral reception, rotation, training,
-  manufacturing, flood control, and planned unification routes.
-- Do not tune it as a substitute for reconstructing GBA COM.
+- 明确 omniscient，或限制为 player-visible 信息。
+- 记录战争评分和全部 policy module。
+- 覆盖前线补给、空城接收、轮换、训练、制造、治水和计划统一路线。
+- 不得通过调整它来替代 GBA COM 重建。
 
-### UI, presenter, and hardware-facing state
+### UI、presenter 与硬件状态
 
-Many local helpers are decoded, but full parity still requires:
+许多局部 helper 已解码，但完整对等还需要：
 
-- Complete input state machines and retry/cancel loops.
-- Text-object, tilemap, OAM, palette, DMA, VRAM, and frame timing side effects.
-- Registration and correction screens as complete interactive flows.
-- Startup/menu state, storage presentation, and all transition effects.
-- Emulator differential fixtures for visually observable state.
+- 完整 input state machine 和 retry/cancel loop。
+- text-object、tilemap、OAM、palette、DMA、VRAM 和 frame timing 副作用。
+- 注册和修正 screen 的完整 interactive flow。
+- startup/menu state、storage presentation 和全部 transition effect。
+- visually observable state 的 emulator differential fixture。
 
-## Current strategy-comparison evidence
+## 当前策略比较证据
 
-The current authoritative generated matrix in the source workspace covers
-scenario 0, advanced difficulty, historical mode, 18 initial rulers, and two
-strategies, for 36 runs total.
+源码工作区当前 authoritative generated matrix 覆盖剧本 0、上级难度、史实模式、
+18 个初始君主和两个策略，共 36 次运行。
 
-| Strategy | Runs | Player-ruler unifications | Timeouts | Average months | Average battles |
+| 策略 | 运行数 | 玩家君主统一 | Timeout | 平均月份 | 平均战斗数 |
 |---|---:|---:|---:|---:|---:|
 | `com_builtin` | 18 | 0 | 18 | 420.0 | 48.0 |
 | `player_fast_unify` | 18 | 0 | 16 | 411.4 | 40.6 |
 
-This is failure evidence, not an acceptance result. Generated matrices are not
-committed to this clean collaboration repository. Reproduce them locally with
-`strategy_comparison.py` after relevant behavior changes.
+这是失败证据，不是验收结果。生成矩阵不提交到干净协作仓库。相关行为变化后使用
+`strategy_comparison.py` 在本地重现。
 
-## Verification baseline
+## 验证 baseline
 
-Known recent focused results from the source workspace:
+源码工作区已知最近 focused 结果：
 
-- Strategic and ruler-command focused smoke: `problem_count 0`.
-- All-scenario turn regression: six scenarios, 72 months, expected five of five
-  entries, RNG call count 161116.
-- CSV runtime documentation records passing data, player-text, war-flow,
-  launch-matrix, battle-UI, battle-interactive-flow, gameplay, and save/load
-  audits.
+- strategic 和 ruler-command focused smoke：`problem_count 0`。
+- all-scenario turn regression：六剧本、72 个月、预期 5/5 entry、RNG call count
+  161116。
+- CSV runtime 文档记录 data、player-text、war-flow、launch-matrix、battle-UI、
+  battle-interactive-flow、gameplay 和 save/load audit 通过。
 
-The full `gba_strict_verify.py` suite is not claimed as a completed baseline for
-this clean export until it is run to completion here. Contributors must record
-the actual result in `TASKS.md`; a focused pass does not imply the complete
-suite passed.
+在干净 export 中完整运行结束前，不宣称 `gba_strict_verify.py` 已建立完整通过
+baseline。协作者必须在 `TASKS.md` 记录实际结果；focused pass 不代表整个 suite
+通过。
 
-The clean collaboration directory itself currently verifies as follows:
+干净协作目录当前验证：
 
-- No ROM/save/state/movie extensions and no generated diagnostic directories.
-- CSV data audit passes for 32 manifest entries and all six scenarios.
-- Player-text, war-flow UI, 210-case war launch, battle UI, battle interactive
-  flow, and battle save/load audits pass.
-- Root source py_compile and package import pass for 68 of 68 scripts.
-- Seven source-only entrypoints remain red because local extracted/static
-  fixtures are intentionally absent and several expected hashes no longer match
-  current state.
-- ROM-anchored battle gameplay and one strategic focused path require the
-  contributor's local ROM/extracted fixture and are not claimed as clean-clone
-  passes.
+- 无 ROM/save/state/movie 扩展名和生成诊断目录。
+- CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
+- player-text、war-flow UI、210-case war launch、battle UI、battle interactive
+  flow 和 battle save/load audit 通过。
+- 68 个根级脚本的 source py_compile 和 package import 均通过。
+- 七个 source-only entrypoint 仍为红色，因为本地 extracted/static fixture 刻意
+  缺失，且数个 expected hash 与当前状态不符。
+- ROM-anchored battle gameplay 和一条战略 focused path 需要协作者的本地
+  ROM/extracted fixture，不宣称是 clean-clone pass。
 
-These red prerequisites and stale baselines are collaboration tasks, not a
-reason to distribute copyrighted binary fixtures.
+这些红色 prerequisite 和 stale baseline 是协作任务，不是分发受版权保护 binary
+fixture 的理由。
 
-## Stage acceptance criteria
+## 当前阶段验收条件
 
-The current strategic/war/logging stage is closed only when all of the
-following are true:
+只有以下全部成立，当前战略/战争/日志阶段才能闭合：
 
-- Neutral/empty-city COM behavior is proved and implemented or proved absent.
-- `0x0808937C` and target-slot planning are field-by-field executable.
-- Strategic COM can progress across all scenarios without unexplained target
-  freezes caused by missing planner behavior.
-- Battlefield COM decisions are address-backed and deterministic under fixed
-  RNG fixtures.
-- Every player-visible event is represented in clean logs.
-- Normal and advanced difficulty behavior is documented and compared.
-- Both automated strategies are rerun for every scenario and initial ruler.
-- Focused tests, full strict verification, and long-run matrices pass their
-  stated acceptance checks.
-- `PROJECT_STATUS.md`, `TASKS.md`, and relevant technical docs describe the
-  final implementation without obsolete claims.
+- 中立/空城 COM 行为已证明并实现，或证明不存在。
+- `0x0808937C` 与 target-slot planning 逐字段可执行。
+- 战略 COM 在全部剧本中推进，不出现由缺失 planner 导致且无法解释的 target
+  freeze。
+- 战场 COM 决策有地址证据，且 fixed RNG fixture 下确定。
+- 每个玩家可见事件都进入 clean log。
+- 通常和上级难度行为已有文档与比较。
+- 两个自动策略对全部剧本和初始君主重新运行。
+- focused test、full strict verification 和 long-run matrix 通过各自验收检查。
+- `PROJECT_STATUS.md`、`TASKS.md`、唯一技术事实源和相关文档只描述最终当前
+  实现，不含过时结论。
 
-Even after this stage closes, whole-ROM completion must be assessed separately
-against UI, presenter, startup, save hardware, registration, and all remaining
-runtime boundaries.
+即使该阶段闭合，整部 ROM 完成度仍需另行检查 UI、presenter、startup、save
+hardware、registration 和全部剩余 runtime boundary。

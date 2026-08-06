@@ -30,15 +30,14 @@
 
 ## 当前迭代
 
-- 边界：修正协作入口、明确唯一技术事实源，并把核心协作文档改为中文。
+- 边界：把剩余必读状态和技术说明文档改为中文，同时保持全部技术标识不变。
 - 状态：完成。
-- 技术事实源：
-  `docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md`。
-- 实际文件：`AGENTS.md`、`README.md`、`HANDOFF.md`、`TASKS.md`、
-  `CONTRIBUTING.md`、`PROJECT_STATUS.md`、`docs/ARCHITECTURE.md`。
-- 实际验证：12 个必读文件全部存在；README 与 HANDOFF 的 12 项顺序一致；
-  两个入口文档的相对链接缺失数为 0；Markdown whitespace 检查通过；禁入
-  tracked file 和私人路径文档计数均为 0。
+- 实际文件：`PROJECT_STATUS.md`、`docs/ARCHITECTURE.md`、
+  `docs/STRATEGY_AND_BATTLE_STATUS.md`、`docs/TESTING.md`、
+  `docs/ROM_RESEARCH_GUIDE.md`、`docs/LOGGING_REQUIREMENTS.md`。
+- 实际验证：逐文件比较翻译前后的 ROM 地址、Python/脚本名称和数值 token，
+  未丢失任何项目；所有 code fence 成对；必读文档 Markdown 链接缺失数为 0；
+  Markdown whitespace、禁入 tracked file 和私人路径检查均通过。
 - 明确不包含：本轮不改变 Python 行为、ROM 公式、地址结论、RNG 或 fixture。
 - 下一主要逆向边界：证明 COM 中立/空城行为，不恢复
   `_decide_neutral_expansion`。
