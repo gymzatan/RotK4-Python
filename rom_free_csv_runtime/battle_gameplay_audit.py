@@ -429,9 +429,60 @@ GBA_BATTLE_MODE_DISPATCH_ROM_BODY_SHA256 = {
     "08023708_mode_preview_scan": (0x08023708, 0x08023780, "e564fc7de2199193b51727d9bab91074eba979fe3517053c9871d57e58fec568"),
     "08023780_current_mode_auto_strategy": (0x08023780, 0x08023A4C, "6a22574fba09fabb928ef50efda1bab154cb4c623b4085fae9fce63f05147d45"),
     "0804C818_early_per_step_command_gate": (0x0804C818, 0x0804C990, "42b65bc191a90d7889aea7d7d6ab074c966d347dd5bf1cafd35f675031a8f95f"),
+    "0804C990_taiki_kaifuku": (0x0804C990, 0x0804CA38, "79c0663a5e61736570ebe59816cd177b9bde57078b30c248ad828c03028ecb98"),
+    "0804CA38_taiki_fire_supply_decay": (0x0804CA38, 0x0804CA7C, "96290543f785bda3447e9426fe42ccdfb1206824a95c881900d8351d097f94cf"),
+    "0804CA7C_taiki_fire_unit_apply": (0x0804CA7C, 0x0804CB40, "e757de06eed6a7b1a0e93d00c1000872b1d3a63a55ecf3644b82d2f44f128cb3"),
+    "0804CB40_taiki_fire": (0x0804CB40, 0x0804CBD4, "61c381234ca43e78c8136f37f7a3a40c9420539a64eca5a96dcfed09705aadca"),
     "0804CBD4_set_turn_table": (0x0804CBD4, 0x0804CD3C, "477c232721a2eee8c15ca6ccb025fe327ec4496866f41739e410a979f785d64c"),
     "0804CD3C_turn_order_loop": (0x0804CD3C, 0x0804CE8C, "01b728d7cc516e883833073312d5b2be2c93af70873dc856a20d2686bfb7d450"),
+    "0805B23C_wait_recovery_capped_add": (0x0805B23C, 0x0805B298, "b32dad689e0edc6507a4af1cca3be8703d8600a322577cc7d894668ca981a6de"),
 }
+
+GBA_BATTLE_TAIKI_0804C990_BL_CALLS = (
+    (0x0804C99A, 0x08070924),
+    (0x0804C9A4, 0x0803FE9C),
+    (0x0804C9CA, 0x0805A890),
+    (0x0804C9F2, 0x0805AB40),
+    (0x0804CA00, 0x0805C15C),
+    (0x0804CA14, 0x0805B23C),
+)
+
+GBA_BATTLE_TAIKI_0804CA38_BL_CALLS = (
+    (0x0804CA48, 0x0803DA04),
+    (0x0804CA5A, 0x0807104C),
+    (0x0804CA6C, 0x0803DAB0),
+)
+
+GBA_BATTLE_TAIKI_0804CA7C_BL_CALLS = (
+    (0x0804CA90, 0x0805ACF8),
+    (0x0804CA9E, 0x0807104C),
+    (0x0804CAB0, 0x0805AD9C),
+    (0x0804CAC8, 0x0805AD1C),
+    (0x0804CAD4, 0x0805AF0C),
+    (0x0804CAE0, 0x0805AF6C),
+    (0x0804CAEA, 0x0805C0DC),
+    (0x0804CAFC, 0x0805BD18),
+    (0x0804CB08, 0x0803D9B0),
+    (0x0804CB14, 0x0805C0DC),
+    (0x0804CB26, 0x0805BD18),
+    (0x0804CB30, 0x0804CA38),
+)
+
+GBA_BATTLE_TAIKI_0804CB40_BL_CALLS = (
+    (0x0804CB50, 0x08070924),
+    (0x0804CB5A, 0x0803FE9C),
+    (0x0804CB82, 0x0805A890),
+    (0x0804CB90, 0x0805C614),
+    (0x0804CBA2, 0x0805C15C),
+    (0x0804CBB4, 0x0804CA7C),
+)
+
+GBA_BATTLE_TAIKI_0805B23C_BL_CALLS = (
+    (0x0805B256, 0x08007E10),
+    (0x0805B264, 0x0805B0B4),
+    (0x0805B276, 0x080711D4),
+    (0x0805B284, 0x0805B200),
+)
 
 GBA_BATTLE_INIT_ACTIVE_ROM_BODY_SHA256 = {
     "080BA424_init_entry_active_set": (0x080BA424, 0x080BA464, "9d63cc2c8924f410434546c88af131762cdcf88e6326146085047871caac2bef"),
@@ -750,6 +801,44 @@ def audit_battle_com_rom_function_anchors() -> None:
         actual = hashlib.sha256(blob).hexdigest()
         if actual != expected_sha:
             raise AssertionError(f"{name}: ROM body mismatch {actual} != {expected_sha}")
+    taiki_call_ranges = (
+        (0x0804C990, 0x0804CA38, GBA_BATTLE_TAIKI_0804C990_BL_CALLS),
+        (0x0804CA38, 0x0804CA7C, GBA_BATTLE_TAIKI_0804CA38_BL_CALLS),
+        (0x0804CA7C, 0x0804CB40, GBA_BATTLE_TAIKI_0804CA7C_BL_CALLS),
+        (0x0804CB40, 0x0804CBD4, GBA_BATTLE_TAIKI_0804CB40_BL_CALLS),
+        (0x0805B23C, 0x0805B298, GBA_BATTLE_TAIKI_0805B23C_BL_CALLS),
+    )
+    for start_addr, end_addr, expected_calls in taiki_call_ranges:
+        actual_calls = _thumb_bl_calls_in_range(rom, start_addr, end_addr)
+        if actual_calls != expected_calls:
+            raise AssertionError(
+                f"0x{start_addr:08X} BL call order mismatch: {actual_calls} != {expected_calls}"
+            )
+    taiki_targets = {0x0804C990, 0x0804CA38, 0x0804CA7C, 0x0804CB40, 0x0805B23C}
+    taiki_callers: dict[int, list[int]] = {target: [] for target in taiki_targets}
+    for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2):
+        target = _thumb_bl_target(rom, call_site)
+        if target in taiki_callers:
+            taiki_callers[int(target)].append(int(call_site))
+    expected_callers = {
+        0x0804C990: (0x0804CE28,),
+        0x0804CA38: (0x0804CB30,),
+        0x0804CA7C: (0x0804CBB4,),
+        0x0804CB40: (0x0804CE2C,),
+        0x0805B23C: (0x08033F0E, 0x0804CA14),
+    }
+    for target, expected in expected_callers.items():
+        actual = tuple(taiki_callers[target])
+        if actual != expected:
+            raise AssertionError(f"0x{target:08X} direct BL callers mismatch: {actual} != {expected}")
+    saved_lr_epilogue = bytes.fromhex("02b080bc01bc0047")
+    for epilogue_addr in (0x0804CA30, 0x0804CBCC):
+        offset = epilogue_addr - GBA_ROM_BASE
+        actual = rom[offset:offset + len(saved_lr_epilogue)]
+        if actual != saved_lr_epilogue:
+            raise AssertionError(
+                f"0x{epilogue_addr:08X} saved-LR-in-r0 epilogue mismatch: {actual.hex()}"
+            )
     table_addr, expected_table, expected_table_sha = GBA_BATTLE_TURN_TABLE_ROM_SHA256
     table_start = int(table_addr) - GBA_ROM_BASE
     actual_table = rom[table_start:table_start + len(expected_table)]
@@ -1038,6 +1127,29 @@ def _new_fixture(
         if int(getattr(unit, "officer_id", -1)) in keep_ids:
             continue
         _place_unit(state, officer, unit, -1, -1, troops=0, unit_type=0)
+    battle.units = [
+        unit for unit in list(battle.units)
+        if int(getattr(unit, "officer_id", -1)) in keep_ids
+    ]
+
+    # The focused fixture removes otherwise materialized units.  Keep the
+    # runtime-B +0x0C mode chains consistent with that explicit fixture cut;
+    # production materialization keeps every row and does not use this rewrite.
+    kept_by_mode: dict[int, list[Any]] = {}
+    for unit in list(battle.units):
+        officer = state.get_officer(int(getattr(unit, "officer_id", -1)))
+        if officer is None or int(getattr(unit, "officer_id", -1)) not in keep_ids:
+            if officer is not None:
+                officer.battle_runtime_mode_next_officer_id = -1
+            unit.mode_next_officer_id = -1
+            continue
+        mode = int(getattr(unit, "entry_battle_class", -1))
+        kept_by_mode.setdefault(mode, []).append((officer, unit))
+    for rows_in_mode in kept_by_mode.values():
+        for index, (officer, unit) in enumerate(rows_in_mode):
+            next_id = int(rows_in_mode[index + 1][0].id) if index + 1 < len(rows_in_mode) else -1
+            officer.battle_runtime_mode_next_officer_id = next_id
+            unit.mode_next_officer_id = next_id
 
     attackers = [(state.get_officer(int(unit.officer_id)), unit) for unit in attacker_units]
     defenders = [(state.get_officer(int(unit.officer_id)), unit) for unit in defender_units]
@@ -1423,6 +1535,258 @@ def audit_battle_mode_dispatch_order_0804cbd4_08023780() -> None:
         pass
     else:
         raise AssertionError("missing linked-root state was converted into a readiness fallback")
+
+
+def audit_battle_taiki_kaifuku_fire_0804c990_0804cb40() -> None:
+    fx = _new_fixture()
+    root, root_unit = fx.attackers[0]
+    root_id = int(root.id)
+    helper = _prepare_waiting_resident(
+        fx,
+        int(getattr(fx.state, "gba_last_war_src_city_id", 22)),
+        force_id=int(fx.battle.attacker_force_id),
+        soldiers=500,
+    )
+    root.linked_root_officer_id = root_id
+    root_unit.linked_root_officer_id = root_id
+    root.linked_next_officer_id = int(helper.id)
+    helper.linked_root_officer_id = root_id
+    helper.linked_next_officer_id = -1
+    root.battle_runtime_mode_next_officer_id = -1
+    root_unit.mode_next_officer_id = -1
+
+    def sync_runtime_b() -> None:
+        record = bytearray(bytes(getattr(root, "gba_runtime_b_raw_record", b"") or bytes(0x1C)))
+        if len(record) < 0x1C:
+            raise AssertionError("TAIKI fixture root runtime-B record is short")
+        record[0x12:0x14] = (int(root.battle_runtime_b12) & 0xFFFF).to_bytes(2, "little")
+        record[0x14] = int(root.battle_runtime_b14) & 0xFF
+        record[0x15] = int(root.battle_runtime_b15) & 0xFF
+        record[0x16] = int(root.battle_runtime_b16) & 0xFF
+        record[0x17] = int(root.battle_runtime_b17) & 0xFF
+        record[0x1A:0x1C] = (int(root.battle_runtime_flags1a) & 0xFFFF).to_bytes(2, "little")
+        root.gba_runtime_b_raw_record = bytes(record[:0x1C])
+        table = bytearray(bytes(getattr(fx.state, "gba_officer_runtime_b_table_raw", b"") or b""))
+        offset = (root_id - 1) * 0x1C
+        if offset < 0 or len(table) < offset + 0x1C:
+            raise AssertionError("TAIKI fixture runtime-B table is short")
+        table[offset:offset + 0x1C] = record[:0x1C]
+        fx.state.gba_officer_runtime_b_table_raw = bytes(table)
+
+    root.runtime_flags = (int(getattr(root, "runtime_flags", 0)) & ~0x07) | 2
+    root.battle_runtime_b17 = 60
+    root_unit.wait_recovery = 60
+    root.battle_runtime_flags1a = int(root.battle_runtime_flags1a) & ~0x80
+    root_unit.battle_runtime_flags1a = int(root.battle_runtime_flags1a)
+    sync_runtime_b()
+    seed_before = rng.get_seed32()
+    recovery = battle_loop_module.gba_battle_taiki_kaifuku_0804c990(
+        fx.state,
+        fx.battle,
+        mode=0,
+    )
+    if int(recovery.get("runner_addr", 0)) != battle_loop_module.GBA_BATTLE_TAIKI_KAIFUKU_ADDR:
+        raise AssertionError(f"TAIKI_KAIFUKU runner address mismatch: {recovery}")
+    steps = tuple(recovery["unit_rows"][0]["member_steps"])
+    if tuple(int(step["iter_officer_id"]) for step in steps) != (root_id, int(helper.id)):
+        raise AssertionError(f"TAIKI_KAIFUKU linked-member order mismatch: {recovery}")
+    if int(root.battle_runtime_b17) != 70 or int(root_unit.wait_recovery) != 70:
+        raise AssertionError(f"TAIKI_KAIFUKU +5/member mismatch: {recovery}")
+    record_after = bytes(root.gba_runtime_b_raw_record)
+    table_after = bytes(fx.state.gba_officer_runtime_b_table_raw)
+    table_offset = (root_id - 1) * 0x1C + 0x17
+    if record_after[0x17] != 70 or table_after[table_offset] != 70:
+        raise AssertionError(f"TAIKI_KAIFUKU raw +0x17 mirror mismatch: {recovery}")
+    if rng.get_seed32() != seed_before or int(recovery.get("rng_calls", -1)) != 0:
+        raise AssertionError(f"TAIKI_KAIFUKU consumed RNG: {recovery}")
+    native_return = dict(recovery.get("native_return", {}) or {})
+    if (
+        native_return.get("kind") != "saved_lr_in_r0_not_business_value"
+        or int(native_return.get("only_direct_caller_return_thumb", 0))
+        != battle_loop_module.GBA_BATTLE_TAIKI_KAIFUKU_RETURN_THUMB
+    ):
+        raise AssertionError(f"TAIKI_KAIFUKU native return semantics mismatch: {recovery}")
+
+    root.battle_runtime_b17 = 88
+    root_unit.wait_recovery = 88
+    sync_runtime_b()
+    capped = battle_loop_module.gba_battle_taiki_kaifuku_0804c990(fx.state, fx.battle, mode=0)
+    if int(root.battle_runtime_b17) != 90:
+        raise AssertionError(f"TAIKI_KAIFUKU wound cap mismatch: {capped}")
+
+    root.battle_runtime_b17 = 77
+    root_unit.wait_recovery = 77
+    root.battle_runtime_flags1a |= 0x80
+    root_unit.battle_runtime_flags1a = int(root.battle_runtime_flags1a)
+    sync_runtime_b()
+    ended = battle_loop_module.gba_battle_taiki_kaifuku_0804c990(fx.state, fx.battle, mode=0)
+    if int(root.battle_runtime_b17) != 77:
+        raise AssertionError(f"TAIKI_KAIFUKU action-ended branch wrote +0x17: {ended}")
+    if any(dict(step.get("write_0805b23c", {}) or {}) for step in ended["unit_rows"][0]["member_steps"]):
+        raise AssertionError(f"TAIKI_KAIFUKU action-ended branch called 0x0805B23C: {ended}")
+    empty = battle_loop_module.gba_battle_taiki_kaifuku_0804c990(fx.state, fx.battle, mode=2)
+    if tuple(empty.get("mode_officer_ids", ())) or tuple(empty.get("unit_rows", ())):
+        raise AssertionError(f"TAIKI_KAIFUKU empty mode ring was not a no-op: {empty}")
+
+    root.linked_next_officer_id = 0x7FFF
+    try:
+        battle_loop_module.gba_battle_taiki_kaifuku_0804c990(fx.state, fx.battle, mode=0)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("TAIKI_KAIFUKU missing linked member was converted into a fallback")
+    root.linked_next_officer_id = int(helper.id)
+
+    current_work = bytearray(bytes(getattr(fx.battle, "gba_current_city_work_raw", b"") or bytes(0x64)))
+    if len(current_work) < 0x64:
+        raise AssertionError("TAIKI_FIRE fixture current-city-work raw is short")
+    current_work[0x10] = 1
+    current_work[0x2E:0x30] = (1000).to_bytes(2, "little")
+    fx.battle.gba_current_city_work_raw = bytes(current_work)
+    fx.battle.terrain_mode_flag = 1
+    fx.battle.side_local_food_by_side = {0: 1000, 1: 1000}
+    root.battle_runtime_b12 = 1000
+    root_unit.soldiers = 1000
+    root.battle_runtime_b14 = 100
+    root_unit.morale = 100
+    root.battle_runtime_b15 = 100
+    root_unit.training = 100
+    root.battle_runtime_flags1a = (int(root.battle_runtime_flags1a) | 0x40) & ~0x80
+    root_unit.battle_runtime_flags1a = int(root.battle_runtime_flags1a)
+    sync_runtime_b()
+    bitmap = bytearray((battle_loop_module.GBA_BATTLE_CELL_COUNT + 7) // 8)
+    cell_index = int(root_unit.y) * battle_loop_module.GBA_BATTLE_WIDTH + int(root_unit.x)
+    bitmap[cell_index // 8] |= 1 << (cell_index % 8)
+    fx.battle.battle_cell_bitmap = bytes(bitmap)
+    seed_before = rng.get_seed32()
+    fire = battle_loop_module.gba_battle_taiki_fire_0804cb40(fx.state, fx.battle, mode=0)
+    if int(fire.get("runner_addr", 0)) != battle_loop_module.GBA_BATTLE_TAIKI_FIRE_ADDR:
+        raise AssertionError(f"TAIKI_FIRE runner address mismatch: {fire}")
+    if not bool(fire.get("processed_local", False)):
+        raise AssertionError(f"TAIKI_FIRE did not process marked cell: {fire}")
+    if int(root.battle_runtime_b12) != 150 or int(root_unit.soldiers) != 150:
+        raise AssertionError(f"TAIKI_FIRE nonterminal troop formula mismatch: {fire}")
+    if int(root.battle_runtime_b14) != 100 or int(root.battle_runtime_b15) != 100:
+        raise AssertionError(f"TAIKI_FIRE nonterminal branch cleared +0x14/+0x15: {fire}")
+    if int(fx.battle.side_local_food_by_side[0]) != 700:
+        raise AssertionError(f"TAIKI_FIRE 30% side-food decay mismatch: {fire}")
+    current_work_after = bytes(fx.battle.gba_current_city_work_raw)
+    if int.from_bytes(current_work_after[0x2E:0x30], "little") != 700:
+        raise AssertionError(f"TAIKI_FIRE current-city-work +0x2E raw mismatch: {fire}")
+    record_after = bytes(root.gba_runtime_b_raw_record)
+    table_after = bytes(fx.state.gba_officer_runtime_b_table_raw)
+    if int.from_bytes(record_after[0x12:0x14], "little") != 150:
+        raise AssertionError(f"TAIKI_FIRE officer raw +0x12 mismatch: {fire}")
+    if int.from_bytes(table_after[(root_id - 1) * 0x1C + 0x12:(root_id - 1) * 0x1C + 0x14], "little") != 150:
+        raise AssertionError(f"TAIKI_FIRE table raw +0x12 mismatch: {fire}")
+    if rng.get_seed32() != seed_before or int(fire.get("rng_calls", -1)) != 0:
+        raise AssertionError(f"TAIKI_FIRE consumed RNG: {fire}")
+    native_return = dict(fire.get("native_return", {}) or {})
+    if (
+        native_return.get("kind") != "saved_lr_in_r0_not_processed_local"
+        or int(native_return.get("only_direct_caller_return_thumb", 0))
+        != battle_loop_module.GBA_BATTLE_TAIKI_FIRE_RETURN_THUMB
+    ):
+        raise AssertionError(f"TAIKI_FIRE native return semantics mismatch: {fire}")
+    if tuple(fire.get("route_work_writes", ())) != ():
+        raise AssertionError(f"TAIKI_FIRE unexpectedly wrote route-work: {fire}")
+
+    root.battle_runtime_b12 = 1000
+    root_unit.soldiers = 1000
+    root.battle_runtime_b14 = 90
+    root_unit.morale = 90
+    root.battle_runtime_b15 = 90
+    root_unit.training = 90
+    root.battle_runtime_flags1a = (int(root.battle_runtime_flags1a) | 0x40) & ~0x80
+    root_unit.battle_runtime_flags1a = int(root.battle_runtime_flags1a)
+    current_work = bytearray(fx.battle.gba_current_city_work_raw)
+    current_work[0x10] = 0
+    fx.battle.gba_current_city_work_raw = bytes(current_work)
+    current_city = fx.state.get_city(int(fx.battle.current_battle_city_id))
+    if current_city is None:
+        raise AssertionError("TAIKI_FIRE city-food branch has no current battle city")
+    current_city.food = 1000
+    city_record = bytearray(bytes(current_city.gba_runtime_raw_record))
+    city_record[0x14:0x16] = (1000).to_bytes(2, "little")
+    current_city.gba_runtime_raw_record = bytes(city_record)
+    city_table = bytearray(bytes(fx.state.gba_city_runtime_table_raw))
+    city_food_offset = int(current_city.id) * 0x5C + 0x14
+    city_table[city_food_offset:city_food_offset + 2] = (1000).to_bytes(2, "little")
+    fx.state.gba_city_runtime_table_raw = bytes(city_table)
+    sync_runtime_b()
+    city_food = battle_loop_module.gba_battle_taiki_fire_0804cb40(fx.state, fx.battle, mode=0)
+    if int(current_city.food) != 700:
+        raise AssertionError(f"TAIKI_FIRE current-city food decay mismatch: {city_food}")
+    if int.from_bytes(bytes(current_city.gba_runtime_raw_record)[0x14:0x16], "little") != 700:
+        raise AssertionError(f"TAIKI_FIRE city-record +0x14 mirror mismatch: {city_food}")
+    if int.from_bytes(bytes(fx.state.gba_city_runtime_table_raw)[city_food_offset:city_food_offset + 2], "little") != 700:
+        raise AssertionError(f"TAIKI_FIRE city-table +0x14 mirror mismatch: {city_food}")
+
+    current_work = bytearray(fx.battle.gba_current_city_work_raw)
+    current_work[0x10] = 1
+    fx.battle.gba_current_city_work_raw = bytes(current_work)
+    root.battle_runtime_b12 = 800
+    root_unit.soldiers = 800
+    root.battle_runtime_b14 = 80
+    root_unit.morale = 80
+    root.battle_runtime_b15 = 70
+    root_unit.training = 70
+    fx.battle.side_local_food_by_side[0] = 900
+    current_work = bytearray(fx.battle.gba_current_city_work_raw)
+    current_work[0x2E:0x30] = (900).to_bytes(2, "little")
+    fx.battle.gba_current_city_work_raw = bytes(current_work)
+    sync_runtime_b()
+    terminal = battle_loop_module.gba_battle_taiki_fire_0804cb40(fx.state, fx.battle, mode=0)
+    if (
+        int(root.battle_runtime_b12) != 0
+        or int(root.battle_runtime_b14) != 0
+        or int(root.battle_runtime_b15) != 0
+        or int(root_unit.soldiers) != 0
+        or int(root_unit.morale) != 0
+        or int(root_unit.training) != 0
+        or int(fx.battle.side_local_food_by_side[0]) != 0
+    ):
+        raise AssertionError(f"TAIKI_FIRE <=99 zero tail mismatch: {terminal}")
+    terminal_raw = bytes(root.gba_runtime_b_raw_record)
+    if terminal_raw[0x12:0x16] != bytes(4):
+        raise AssertionError(f"TAIKI_FIRE terminal raw +0x12/+0x14/+0x15 mismatch: {terminal}")
+
+    root.battle_runtime_b12 = 1000
+    root_unit.soldiers = 1000
+    root.battle_runtime_b14 = 90
+    root_unit.morale = 90
+    root.battle_runtime_b15 = 90
+    root_unit.training = 90
+    root.battle_runtime_flags1a = int(root.battle_runtime_flags1a) & ~0x40
+    root_unit.battle_runtime_flags1a = int(root.battle_runtime_flags1a)
+    fx.battle.side_local_food_by_side[0] = 640
+    current_work = bytearray(fx.battle.gba_current_city_work_raw)
+    current_work[0x2E:0x30] = (640).to_bytes(2, "little")
+    fx.battle.gba_current_city_work_raw = bytes(current_work)
+    sync_runtime_b()
+    no_carry = battle_loop_module.gba_battle_taiki_fire_0804cb40(fx.state, fx.battle, mode=0)
+    if int(fx.battle.side_local_food_by_side[0]) != 640:
+        raise AssertionError(f"TAIKI_FIRE no-carry branch changed side food: {no_carry}")
+
+    root.battle_runtime_b12 = 1000
+    root_unit.soldiers = 1000
+    root.battle_runtime_flags1a |= 0x80
+    root_unit.battle_runtime_flags1a = int(root.battle_runtime_flags1a)
+    sync_runtime_b()
+    ended_fire = battle_loop_module.gba_battle_taiki_fire_0804cb40(fx.state, fx.battle, mode=0)
+    if bool(ended_fire.get("processed_local", True)) or int(root.battle_runtime_b12) != 1000:
+        raise AssertionError(f"TAIKI_FIRE action-ended branch applied damage: {ended_fire}")
+
+    root.battle_runtime_flags1a &= ~0x80
+    root_unit.battle_runtime_flags1a = int(root.battle_runtime_flags1a)
+    fx.battle.battle_cell_bitmap = bytes(len(bitmap))
+    sync_runtime_b()
+    no_cell = battle_loop_module.gba_battle_taiki_fire_0804cb40(fx.state, fx.battle, mode=0)
+    if bool(no_cell.get("processed_local", True)) or int(root.battle_runtime_b12) != 1000:
+        raise AssertionError(f"TAIKI_FIRE no-cell branch applied damage: {no_cell}")
+    empty_fire = battle_loop_module.gba_battle_taiki_fire_0804cb40(fx.state, fx.battle, mode=2)
+    if bool(empty_fire.get("processed_local", True)) or tuple(empty_fire.get("unit_rows", ())):
+        raise AssertionError(f"TAIKI_FIRE empty mode ring was not a no-op: {empty_fire}")
 
 
 def audit_battle_init_active_writeback_080bb660_080bb7c8() -> None:
@@ -3675,6 +4039,7 @@ def audit_move_occupant_side_from_battle_class_0805c68c() -> None:
     unknown_xy = (int(unknown_unit.x), int(unknown_unit.y))
     unknown_unit.force_id = -1
     unknown_unit.entry_battle_class = -1
+    unknown_unit.battle_runtime_flags1a = -1
     unknown_unit.runtime_shell_snapshot = {}
     unknown_occ = _occupants_from_state(unknown.state, int(unknown.actor.id)).get(unknown_xy)
     if unknown_occ is None:
@@ -4601,6 +4966,10 @@ def audit_root_precheck_primary_dispatch_shared_retreat_tail() -> None:
     support.battle_entry_battle_class = 1
     support_unit.linked_root_officer_id = int(getattr(support, "id", -1))
     support.linked_root_officer_id = int(getattr(support, "id", -1))
+    actor.battle_runtime_mode_next_officer_id = -1
+    actor_unit.mode_next_officer_id = -1
+    support.battle_runtime_mode_next_officer_id = -1
+    support_unit.mode_next_officer_id = -1
     current_city = fx.state.get_city(int(getattr(fx.battle, "current_battle_city_id", -1)))
     neighbors = [int(cid) for cid in list(getattr(current_city, "connected_cities", []) or []) if fx.state.get_city(int(cid)) is not None]
     if not neighbors:
@@ -5417,6 +5786,19 @@ def audit_end_round_enemy_action_log() -> None:
     mode_runs = tuple(dict(row) for row in tuple(round_trace.get("mode_runs", ()) or ()) if isinstance(row, dict))
     if not any(int(row.get("runner_addr", 0)) == battle_loop_module.GBA_BATTLE_CURRENT_MODE_AUTO_RUNNER_ADDR for row in mode_runs):
         raise AssertionError(f"end round did not enter 0x08023780 current-mode runner\n{round_trace}\n{output}")
+    for row in mode_runs:
+        recovery = dict(row.get("taiki_kaifuku_0804c990", {}) or {})
+        fire = dict(row.get("taiki_fire_0804cb40", {}) or {})
+        result_conversion = dict(row.get("result_conversion_0804ae20", {}) or {})
+        if int(recovery.get("runner_addr", 0)) != battle_loop_module.GBA_BATTLE_TAIKI_KAIFUKU_ADDR:
+            raise AssertionError(f"end round omitted TAIKI_KAIFUKU after one mode run\n{row}")
+        if int(fire.get("runner_addr", 0)) != battle_loop_module.GBA_BATTLE_TAIKI_FIRE_ADDR:
+            raise AssertionError(f"end round omitted TAIKI_FIRE after one mode run\n{row}")
+        if (
+            int(result_conversion.get("addr", 0)) != battle_loop_module.GBA_BATTLE_RESULT_CONVERSION_ADDR
+            or bool(result_conversion.get("modeled_here", True))
+        ):
+            raise AssertionError(f"end round lost the explicit open 0x0804AE20 boundary\n{row}")
     if tuple(round_trace.get("order", ()) or ()) != tuple(getattr(fx.battle, "turn_order", ()) or ()):
         raise AssertionError(f"end round flat execution order is not the recorded mode-run order\n{round_trace}")
     actions = tuple(dict(action) for action in tuple(record.get("actions", ()) or ()) if isinstance(action, dict))
@@ -6059,6 +6441,7 @@ def audit_war_launch_records_keep_visible_history() -> None:
 AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_com_rom_function_anchors", audit_battle_com_rom_function_anchors),
     ("battle_mode_dispatch_order_0804cbd4_08023780", audit_battle_mode_dispatch_order_0804cbd4_08023780),
+    ("battle_taiki_kaifuku_fire_0804c990_0804cb40", audit_battle_taiki_kaifuku_fire_0804c990_0804cb40),
     ("battle_init_active_writeback_080bb660_080bb7c8", audit_battle_init_active_writeback_080bb660_080bb7c8),
     ("battle_early_gate_input_and_delegate_0804c818", audit_battle_early_gate_input_and_delegate_0804c818),
     ("battle_player_entry_selection_end_all_08040340_0804c3fc", audit_battle_player_entry_selection_end_all_08040340_0804c3fc),

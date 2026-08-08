@@ -1451,13 +1451,21 @@ while current != 0xFFFF:
         processed = 1
     current = next_mode
 
-return processed
+# processed 仅为局部观测量
+# 0x0804CBD0 pop {r0}; 0x0804CBD2 bx r0
 ```
 
 `0x0804CA7C(unit)` 处理的是战斗 runtime-B `+0x12/+0x14/+0x15`
 火状态族，并可经 `0x0804CA38(mode_or_class)` 衰减共享火状态。这个
 GBA 流程不遍历战略城市，不读取城市治水作为月度火灾触发条件，也不在战略
 月处理中扣除驻军兵力。
+
+`processed` 不会装回 `r0`。函数 epilogue 把保存的 LR 装入 `r0` 后直接跳回；
+唯一 caller `0x0804CE2C` 下的返回值是 Thumb return `0x0804CE31`，不能作为
+“是否处理过火格”的业务返回。`0x0804CA7C` 的兵力扣减量为
+`500 + floor(runtimeB_12 * 35 / 100)`；扣减后不大于 99 时清零
+`+0x12/+0x14/+0x15`，否则携粮单位把 side-local food 的
+`floor(30%)` 做 capped subtract。
 
 ---
 

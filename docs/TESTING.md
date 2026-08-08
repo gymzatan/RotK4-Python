@@ -105,7 +105,12 @@ saved-LR return、BC54 executable call、raw-state 不变与缺失/不一致输�
 direct caller 与 `0x081E362C` table pointer；执行覆盖双方存活、target 归零、actor
 归零、双方归零的目标优先级、严格七次 RNG upper 顺序、击破四参数、
 runtime-B `+0x07/+0x12/+0x14/+0x15/+0x16/+0x1A` 允许写入集合，以及
-runtime-A、battle global、位置、朝向和 route-work 不变。当前实际结果为 `72/72`。
+runtime-A、battle global、位置、朝向和 route-work 不变。TAIKI fixture 另固定
+`0x0804C990/0x0804CA38/0x0804CA7C/0x0804CB40/0x0805B23C` 五段完整 body、
+五段 BL 顺序、direct callers 和 saved-LR epilogue；执行覆盖空 ring、linked member、
+负伤 cap、action-ended、fire-cell/non-fire-cell、`<=99` 清零、携粮/不携粮、
+runtime-B record/table、current-city-work side-food、city record/table food、
+turn-order 接入和零 RNG 消耗。当前实际结果为 `73/73`。
 其他 runtime audit 可先用于验证不带 ROM 的干净 clone。
 
 `battle_save_load_audit.py` 必须覆盖 unresolved battle 保存、载入、继续手动攻击和

@@ -10221,8 +10221,8 @@ while True:
       但 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
       `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler、
       普通移动/待机 apply tail 与下层结果本体仍开放；
-      `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
-      `0x0804AE20` 的完整 battle-result 转换也仍开放，因此不能把整个
+      `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE` 已按当前
+      mode ring 接入；`0x0804AE20` 的完整 battle-result 转换仍开放，因此不能把整个
       `HCOM_SYORI` 标为完成
   - `0x08023354()`：
     - 只从 `0x080239F0` 被 `0x08023780` 第二阶段调用
@@ -12647,21 +12647,38 @@ else:
 current = 0x0803FE9C(0x0200F450[2])
 while current != 0xFFFF:
     next_mode = 0x0805A890(current)
-    if 0x0805C15C(current) == 0:
-        member_count = 0
-        iter = current
-        while iter != 0xFFFF:
-            member_count += 1
-            iter = 0x0805AB40(iter)
-        repeat member_count times:
+    iter = current
+    while iter != 0xFFFF:
+        next_linked = 0x0805AB40(iter)
+        if 0x0805C15C(current) == 0:
             0x0805B23C(current, 5)
+        iter = next_linked
     current = next_mode
+
+# epilogue: pop saved LR into r0; bx r0
 ```
 
-    - **对每个未命中 `bit 0x80` 的 linked-root head，把其 `runtime-B +0x17` 以 `+5 * member_count` 做 capped add**
-  - 其中 `0x0805B23C(current, 5)` 的 cap 也已能直接写成：
-    - `cap = 100 - 5 * 0x08007D5C(current)`
-    - 即该 gauge 的上限会按 current head 的负伤等级降低
+  - `0x0805C15C(current)` 位于 linked-member 内循环，不是在进入内循环前只调用一次；
+    它每次都检查同一个 current 的 linked-root `+0x1A bit 0x80`。由于
+    `0x0805B23C` 只改 `+0x17`，正常状态下等价于：
+    **对每个未 action-ended 的 current，按 linked-chain 成员数重复执行 `+5`**。
+  - `0x0805B23C(current, 5)` 先调用 `0x08007E10(current)`；后者经
+    `0x08007D5C(current)` 取得 `runtime_flags +0x08` 的低三位，并返回：
+    - `cap = 100 - 5 * wound_bucket`
+  - `0x080711D4(&b17, 5, cap)` 是 capped u8 add，随后 `0x0805B200` 把结果写回
+    current 的 runtime-B `+0x17`。
+  - 函数没有业务返回值：`0x0804CA34 pop {r0}` 把保存的 LR 装入 `r0`，
+    `0x0804CA36 bx r0` 返回；唯一 direct caller 是 `0x0804CE28`，因此该 caller
+    观察到的 `r0` 为 Thumb return `0x0804CE2D`，不是恢复量或成功标志。
+  - ROM 证据：
+    - `0x0804C990..0x0804CA38`，168 bytes，SHA-256 =
+      `79c0663a5e61736570ebe59816cd177b9bde57078b30c248ad828c03028ecb98`
+    - BL 顺序为：`0x0804C99A -> 0x08070924`、`0x0804C9A4 -> 0x0803FE9C`、
+      `0x0804C9CA -> 0x0805A890`、`0x0804C9F2 -> 0x0805AB40`、
+      `0x0804CA00 -> 0x0805C15C`、`0x0804CA14 -> 0x0805B23C`
+    - `0x0805B23C..0x0805B298`，92 bytes，SHA-256 =
+      `b32dad689e0edc6507a4af1cca3be8703d8600a322577cc7d894668ca981a6de`
+    - `0x0805B23C` 的 direct callers 只有 `0x08033F0E` 与 `0x0804CA14`
 
 - `0x0804CB40 = TAIKI_FIRE` 现在也已可直接按 exact flow 建模：
 
@@ -12677,10 +12694,13 @@ while current != 0xFFFF:
         processed = 1
     current = next_mode
 
-return processed
+# processed 不会装入 r0
+# epilogue: pop saved LR into r0; bx r0
 ```
 
-    - **whether any unit consumed TAIKI_FIRE processing in this phase**
+  - `processed` 是栈上局部观测量，只能表示本次扫描是否执行过 `0x0804CA7C`；
+    它不是 native return。`0x0804CBD0 pop {r0}` / `0x0804CBD2 bx r0` 返回保存的
+    LR；唯一 direct caller 为 `0x0804CE2C`，caller 下 `r0 = 0x0804CE31`。
 
 ```text
 amount = 500 + ((get_runtimeB_12(unit) * 35) // 100)
@@ -12707,6 +12727,39 @@ shared = (shared * 30) // 100
 
 - per-unit `runtime-B +0x12/+0x14/+0x15` fire-family state decay
 - optional shared `mode_or_class` fire-state decay through `0x0804CA38`
+- 更精确地说，`0x0804CA7C(current)` 的状态转换为：
+  - `amount = 500 + floor(runtimeB_12 * 35 / 100)`
+  - `new_12 = max(0, runtimeB_12 - amount)`，先经 `0x0805AD9C` 写回
+  - `new_12 <= 99` 时再把 `+0x12/+0x14/+0x15` 全清零；若
+    `+0x1A bit 0x40` 置位，则把 `0x0805BD18(current)` 对应 side-local food 清零
+  - `new_12 > 99` 且 `bit 0x40` 置位时，`0x0804CA38` 取当前 side-local food 的
+    `floor(30%)` 做 capped subtract，因而剩余值为原值的约 70%，所有除法均向下取整
+  - `0x0805C614` 仍只读 `0x0803E8EC` 的 shared battle-cell bitmap；不从
+    `fire_cells` 或 `fire_bitmap` 补值
+- ROM 证据：
+  - `0x0804CA38..0x0804CA7C`，68 bytes，SHA-256 =
+    `96290543f785bda3447e9426fe42ccdfb1206824a95c881900d8351d097f94cf`
+  - `0x0804CA7C..0x0804CB40`，196 bytes，SHA-256 =
+    `e757de06eed6a7b1a0e93d00c1000872b1d3a63a55ecf3644b82d2f44f128cb3`
+  - `0x0804CB40..0x0804CBD4`，148 bytes，SHA-256 =
+    `61c381234ca43e78c8136f37f7a3a40c9420539a64eca5a96dcfed09705aadca`
+  - `0x0804CA38` 的唯一 caller 是 `0x0804CB30`；`0x0804CA7C` 的唯一 caller 是
+    `0x0804CBB4`；`0x0804CB40` 的唯一 caller 是 `0x0804CE2C`
+  - 三段 BL 的 call-site/target 顺序已由 ROM-anchored audit 逐项固定
+- Python 可执行桥现状：
+  - `gba_battle_taiki_kaifuku_0804c990` 与
+    `gba_battle_taiki_fire_0804cb40` 严格遍历已物化的 mode-next/linked-next 图；
+    缺 officer、断链、分叉或 cycle 直接报错，不补造 ring 或待机动作
+  - wait-recovery 同步 Officer、BattleUnit alias、officer raw record 与完整
+    runtime-B table 的 `+0x17`
+  - fire apply 同步 `+0x12/+0x14/+0x15` 的 decoded/unit/raw mirrors；携粮分支还会
+    同步 `current_city_work +0x2E + side*2`，或 mode 0 / side 0 下城市 runtime
+    record/table 的 food `+0x14`
+  - 两段均记录 RNG seed 前后且调用数为零；不写坐标、朝向、runtime-A、battle
+    global 或 route-work
+  - 自动 battle scene 和手动回合的每个 mode entry 都按
+    `0x0804C818 -> mode action -> 0x0804C990 -> 0x0804CB40` 顺序记录；随后
+    `0x0804AE20` 仍保留为明确的未闭合结果转换边界
 
 - `0x0804CE8C()`：
   - 直接执行 `0x0200F450[5] ^= 1`

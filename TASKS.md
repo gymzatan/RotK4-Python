@@ -30,17 +30,19 @@
 
 ## 当前迭代
 
-- 下一边界：闭合 turn-order 中 `0x0804C990 = TAIKI_KAIFUKU` 与
-  `0x0804CB40 = TAIKI_FIRE` 两段 per-step subrunner 的可执行状态桥。
-- 现有总文档已给出两段地址级 flow；本轮先逐项复核函数边界、BL、mode-ring 输入、
-  runtime-B `+0x12/+0x14/+0x15/+0x16/+0x17/+0x1A` 读写、RNG 调用和返回，再与
-  `0x0804CD3C` turn-order 顺序对接。
-- 实现只消费已物化的 mode ring、runtime-B raw mirror 和显式环境输入；无 eligible
-  unit、无 fire cell、状态拒绝或 RNG 未命中均保持 ROM 原分支，不补造待机行为。
-- focused fixture 需要覆盖空 ring、普通恢复、cap、状态阻断、火格处理、未处理、
-  linked-root/member、raw mirror 差分、RNG 顺序和两段返回。
-- 明确不包含：普通移动最终 tail、`0x0804AE20` 完整结果转换、其余六个 enemy
-  handler、11 个 primary handler 和完整战场 COM action priority。
+- 下一边界：把总文档中已取证的 `0x0804AE20` battle-result 转换接入可执行
+  turn-order 和玩家行动链。
+- 先复核 `0x0804AE20` 函数体、全部直接 caller、`0x0804ADB4`、`0x0804ADD8`、
+  `0x0803EE64`、`0x0803F000`、`0x0803EEA8` 参数和返回，再固定
+  `0x0200F450[5]/[6]`
+  与 ruler-defeat、side ring、海战和 gate-state 的 raw 对应关系。
+- 实现必须只读取已物化的 battle globals、side ring 和显式 lower state；
+  `[5] != 0xFF` 的保持分支以及所有 fail 分支均按 ROM 原样执行，不推导胜方或
+  补造结算。
+- focused fixture 覆盖双方 ruler-defeat、双方 empty-ring、既有结果保持、决战条件、
+  无结果、raw byte 差分、返回值、RNG 与 route-work 不变，并验证各 caller 的返回转换。
+- 明确不包含：普通移动/待机最终 apply tail、其余六个 enemy handler、11 个 primary
+  handler、完整战场 COM action priority 和 `0x080506E4` 决战后续本体。
 
 ## 协作仓库状态
 
@@ -292,6 +294,11 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   13 个 BL、七个 direct caller、`0x081E362C` table pointer、actor/target 参数、
   严格 RNG、双方互伤、linked-root action-end、linked-member cost、target-first
   击破与 saved-LR return 都有 ROM/Unicorn/raw fixture；slot 0 已接入 2C85C。
+- `0x0804C990/0x0804CA38/0x0804CA7C/0x0804CB40` 的待机恢复与火格处理已闭合：
+  函数体、BL、唯一 caller、saved-LR 返回、mode-next/linked-next 遍历、每成员恢复、
+  伤兵 cap、兵力归零、runtime-B `+0x12/+0x14/+0x15/+0x1A`、side-local 粮与
+  raw mirror 差分均有直接证据；两段零 RNG、零 route-work 写入，并已按
+  `0x0804C818 -> mode action -> 0x0804C990 -> 0x0804CB40` 接入每个 mode step。
 
 不得把这份列表缩写成“战略 AI 完成”或“战斗完成”。
 
@@ -308,7 +315,8 @@ alliance candidate head preappend 0x0801AA80: OK
 strategic audit: 226/226 OK
 strategic smoke: problem_count 0
 battle selected/occupied/primary/enemy-menu/normal-handler ROM/body/BL/raw-diff focused audit: OK
-battle gameplay audit: 72/72 OK
+battle TAIKI_KAIFUKU/TAIKI_FIRE ROM/body/BL/raw-diff focused audit: OK
+battle gameplay audit: 73/73 OK
 battle AI regression: FAILED, scene-loop battle init-work raw mirror not materialized
 target-slot long-run: OK, scenarios=6, months=216, expected=4/4
 target-slot long-run: planner=4114, decisions=2188, RNG requests=772647

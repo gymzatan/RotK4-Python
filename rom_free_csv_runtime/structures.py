@@ -1441,6 +1441,7 @@ class BattleUnit:
     is_defending: bool = False     # CB:3B6A wait → defending stance
     wait_recovery: int = 0         # Internal wait-recovery gauge (runtime-B +0x17 semantic alias)
     fire_arrow_uses_byte: int = 0  # Exact runtime-B +0x18 raw byte
+    battle_runtime_flags1a: int = -1  # Exact runtime-B +0x1A halfword mirror
     # GBA local-war persistent-status shell.  Kept in sync with the owning
     # officer where possible so CLI battle units survive strict save/load.
     battle_status_flags: int = 0

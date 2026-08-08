@@ -512,6 +512,21 @@ GBA_BATTLE_SIDE_LOCAL_FOOD_SETTER_ADDR = 0x0803D9B0
 GBA_BATTLE_SIDE_LOCAL_GOLD_GETTER_ADDR = 0x0803D854
 GBA_BATTLE_SIDE_LOCAL_GOLD_SUBTRACT_ADDR = 0x0803D800
 GBA_BATTLE_SIDE_LOCAL_GOLD_SETTER_ADDR = 0x0803D79C
+GBA_BATTLE_TAIKI_KAIFUKU_ADDR = 0x0804C990
+GBA_BATTLE_TAIKI_KAIFUKU_RETURN_THUMB = 0x0804CE2D
+GBA_BATTLE_TAIKI_FIRE_SUPPLY_DECAY_ADDR = 0x0804CA38
+GBA_BATTLE_TAIKI_FIRE_UNIT_APPLY_ADDR = 0x0804CA7C
+GBA_BATTLE_TAIKI_FIRE_ADDR = 0x0804CB40
+GBA_BATTLE_TAIKI_FIRE_RETURN_THUMB = 0x0804CE31
+GBA_BATTLE_WAIT_RECOVERY_CAPPED_ADD_ADDR = 0x0805B23C
+GBA_BATTLE_WAIT_RECOVERY_CAP_ADDR = 0x08007E10
+GBA_BATTLE_RUNTIME_B_WAIT_GETTER_ADDR = 0x0805B0B4
+GBA_BATTLE_RUNTIME_B_WAIT_SETTER_ADDR = 0x0805B200
+GBA_BATTLE_RUNTIME_B_TROOP_SUBTRACT_ADDR = 0x0805AD9C
+GBA_BATTLE_RUNTIME_B_MORALE_SETTER_ADDR = 0x0805AF0C
+GBA_BATTLE_RUNTIME_B_TRAINING_SETTER_ADDR = 0x0805AF6C
+GBA_BATTLE_CURRENT_CITY_WORK_SIDE_FOOD_OFFSET = 0x2E
+GBA_BATTLE_CITY_RUNTIME_FOOD_OFFSET = 0x14
 
 def _clear_battle_scene_handoff_flag_02013500(state: Any) -> None:
     flags = int(getattr(state, 'runtime_flags_02013500', 0)) & 0xFFFFFFFF
@@ -1618,17 +1633,106 @@ def _supply_dict(battle: Any, attr: str) -> dict[int, int]:
     return {}
 
 
+def _battle_sync_side_local_food_raw_mirrors(
+    state: Any,
+    battle: Any,
+    side: int,
+    mode_flag: int,
+    city: Any,
+    value: int,
+) -> dict[str, Any]:
+    """Write the exact u16 food lane into every already-materialized raw mirror."""
+    side_i = int(side) & 1
+    value_i = int(value) & 0xFFFF
+    trace: dict[str, Any] = {
+        'branch': 'current_battle_city_food' if int(mode_flag) == 0 and side_i == 0 else 'current_city_work_side_food',
+        'value_u16': int(value_i),
+        'current_city_work_present': False,
+        'current_city_work_patched': False,
+        'city_record_present': False,
+        'city_record_patched': False,
+        'city_table_present': False,
+        'city_table_patched': False,
+    }
+    if int(mode_flag) != 0 or side_i != 0:
+        raw = getattr(battle, 'gba_current_city_work_raw', b'') if battle is not None else b''
+        if isinstance(raw, memoryview):
+            raw = raw.tobytes()
+        elif isinstance(raw, bytearray):
+            raw = bytes(raw)
+        if raw:
+            if not isinstance(raw, bytes):
+                raise ValueError('0x0803D9B0 current-city-work mirror must be bytes')
+            offset = GBA_BATTLE_CURRENT_CITY_WORK_SIDE_FOOD_OFFSET + side_i * 2
+            if len(raw) < offset + 2:
+                raise ValueError(f'0x0803D9B0 current-city-work mirror is too short: {len(raw)}')
+            buf = bytearray(raw)
+            trace['current_city_work_present'] = True
+            trace['current_city_work_offset'] = int(offset)
+            trace['current_city_work_before_u16'] = int.from_bytes(buf[offset:offset + 2], 'little')
+            buf[offset:offset + 2] = value_i.to_bytes(2, 'little')
+            battle.gba_current_city_work_raw = bytes(buf)
+            trace['current_city_work_patched'] = True
+        return trace
+
+    if city is None:
+        raise ValueError('0x0803D9B0 mode 0 side 0 requires the current battle city')
+    city_id = int(getattr(city, 'id', -1))
+    trace['city_id'] = int(city_id)
+    record = getattr(city, 'gba_runtime_raw_record', b'')
+    if isinstance(record, memoryview):
+        record = record.tobytes()
+    elif isinstance(record, bytearray):
+        record = bytes(record)
+    if record:
+        if not isinstance(record, bytes) or len(record) < 0x5C:
+            raise ValueError(
+                f'0x080A86E8 city runtime record must be at least 0x5C bytes, got '
+                f'{len(record) if hasattr(record, "__len__") else "non-bytes"}'
+            )
+        buf = bytearray(record)
+        offset = GBA_BATTLE_CITY_RUNTIME_FOOD_OFFSET
+        trace['city_record_present'] = True
+        trace['city_record_offset'] = int(offset)
+        trace['city_record_before_u16'] = int.from_bytes(buf[offset:offset + 2], 'little')
+        buf[offset:offset + 2] = value_i.to_bytes(2, 'little')
+        city.gba_runtime_raw_record = bytes(buf)
+        trace['city_record_patched'] = True
+
+    table = getattr(state, 'gba_city_runtime_table_raw', b'') if state is not None else b''
+    if isinstance(table, memoryview):
+        table = table.tobytes()
+    elif isinstance(table, bytearray):
+        table = bytes(table)
+    if table:
+        if not isinstance(table, bytes):
+            raise ValueError('0x080A86E8 city runtime table mirror must be bytes')
+        if not 0 <= city_id < 43:
+            raise ValueError(f'0x080A86E8 cannot address city {city_id} in the 43-row runtime table')
+        offset = city_id * 0x5C + GBA_BATTLE_CITY_RUNTIME_FOOD_OFFSET
+        if len(table) < offset + 2:
+            raise ValueError(f'0x080A86E8 city runtime table is too short for city {city_id}: {len(table)}')
+        buf = bytearray(table)
+        trace['city_table_present'] = True
+        trace['city_table_offset'] = int(offset)
+        trace['city_table_before_u16'] = int.from_bytes(buf[offset:offset + 2], 'little')
+        buf[offset:offset + 2] = value_i.to_bytes(2, 'little')
+        state.gba_city_runtime_table_raw = bytes(buf)
+        trace['city_table_patched'] = True
+    return trace
+
+
 def gba_battle_side_local_food_getter(state: Any, side: int) -> dict[str, Any]:
     battle = _battle(state)
     side_i = int(side) & 1
     mode_flag = _battle_mode_flag(battle)
     city = _current_battle_city(state, battle)
     if mode_flag == 0 and side_i == 0 and city is not None:
-        value = max(0, int(getattr(city, 'food', 0)))
+        value = max(0, int(getattr(city, 'food', 0))) & 0xFFFF
         source = 'current_battle_city_food_0x080A8644'
     else:
         supplies = _supply_dict(battle, 'side_local_food_by_side')
-        value = max(0, int(supplies.get(side_i, 0)))
+        value = max(0, int(supplies.get(side_i, 0))) & 0xFFFF
         source = 'current_city_work_plus_0x2E_side_local_food'
     return {'side': side_i, 'value': value, 'source': source, 'mode_flag': mode_flag, 'getter_addr': GBA_BATTLE_SIDE_LOCAL_FOOD_GETTER_ADDR}
 
@@ -1636,7 +1740,7 @@ def gba_battle_side_local_food_getter(state: Any, side: int) -> dict[str, Any]:
 def gba_battle_side_local_food_setter(state: Any, side: int, value: int) -> dict[str, Any]:
     battle = _battle(state)
     side_i = int(side) & 1
-    value_i = max(0, int(value))
+    value_i = max(0, int(value)) & 0xFFFF
     mode_flag = _battle_mode_flag(battle)
     city = _current_battle_city(state, battle)
     supplies = _supply_dict(battle, 'side_local_food_by_side')
@@ -1654,7 +1758,22 @@ def gba_battle_side_local_food_setter(state: Any, side: int, value: int) -> dict
             mirrored_city = True
         except Exception:
             pass
-    return {'side': side_i, 'before': before, 'after': value_i, 'mirrored_current_battle_city': mirrored_city, 'setter_addr': GBA_BATTLE_SIDE_LOCAL_FOOD_SETTER_ADDR}
+    raw_sync = _battle_sync_side_local_food_raw_mirrors(
+        state,
+        battle,
+        side_i,
+        mode_flag,
+        city,
+        value_i,
+    )
+    return {
+        'side': side_i,
+        'before': before,
+        'after': value_i,
+        'mirrored_current_battle_city': mirrored_city,
+        'setter_addr': GBA_BATTLE_SIDE_LOCAL_FOOD_SETTER_ADDR,
+        'raw_mirror_write': dict(raw_sync),
+    }
 
 
 def gba_battle_side_local_food_subtract(state: Any, side: int, amount: int) -> dict[str, Any]:
@@ -2071,6 +2190,8 @@ def gba_battle_materialize_units_from_war_context(
                     training=int(getattr(off, 'training', 75)),
                     movement=5 if unit_type == GBA_BATTLE_UNIT_CAVALRY else 3,
                     unit_type=unit_type,
+                    wait_recovery=int(getattr(off, 'battle_runtime_b17', 0)) & 0xFF,
+                    battle_runtime_flags1a=int(flags1a) & 0xFFFF,
                     battle_status_flags=int(getattr(off, 'battle_status_flags', 0)) & 0xFFFF,
                     runtime_capability_byte=int(getattr(off, 'runtime_capability_byte', 0)) & 0xFF,
                     runtime_readiness_byte=int(getattr(off, 'battle_runtime_b16', 0)) & 0xFF,
@@ -2100,6 +2221,8 @@ def gba_battle_materialize_units_from_war_context(
                 unit.soldiers = troops
                 unit.max_soldiers = troops
                 unit.unit_type = unit_type
+                unit.wait_recovery = int(getattr(off, 'battle_runtime_b17', 0)) & 0xFF
+                unit.battle_runtime_flags1a = int(flags1a) & 0xFFFF
                 unit.mode_next_officer_id = mode_next
                 unit.linked_root_officer_id = linked_root
                 unit.linked_member_officer_ids = list(linked_member_ids)
@@ -4141,6 +4264,479 @@ def _battle_ai_set_linked_root_readiness_0805b070(
         'after': int(after),
         'synced_root_battle_unit_id': int(root_unit_id),
         'raw_mirror_write': dict(raw_sync),
+    }
+
+
+def _battle_taiki_mode_next_strict_0805a890(officer: Any, unit: Any | None) -> int:
+    values: list[tuple[str, int]] = []
+    if unit is not None and hasattr(unit, 'mode_next_officer_id'):
+        raw = int(getattr(unit, 'mode_next_officer_id'))
+        values.append(('BattleUnit.mode_next_officer_id', raw if raw >= 0 else 0xFFFF))
+    if officer is not None and hasattr(officer, 'battle_runtime_mode_next_officer_id'):
+        raw = int(getattr(officer, 'battle_runtime_mode_next_officer_id'))
+        values.append(('Officer.battle_runtime_mode_next_officer_id', raw if raw >= 0 else 0xFFFF))
+    if not values:
+        raise ValueError('0x0805A890 requires a materialized runtime-B +0x0C mode-next field')
+    if len({value for _source, value in values}) != 1:
+        raise ValueError(f'0x0805A890 decoded mode-next mirrors diverged: {values}')
+    return int(values[0][1]) & 0xFFFF
+
+
+def _battle_taiki_mode_ring_rows_strict_0803fe9c(
+    state: Any,
+    battle: Any,
+    mode: int,
+) -> tuple[tuple[Any, Any], ...]:
+    """Resolve one materialized mode ring without accepting broken chains."""
+    mode_i = int(mode) & 0xFF
+    candidate_rows: list[tuple[Any, Any]] = []
+    for unit in list(getattr(battle, 'units', []) or []):
+        officer_id = int(getattr(unit, 'officer_id', getattr(unit, 'id', -1)))
+        officer = _get_officer(state, officer_id)
+        if officer is None:
+            raise ValueError(f'0x0803FE9C mode {mode_i} has a battle unit without officer {officer_id}')
+        if _battle_ai_battle_class_0805bc24(officer, unit) == mode_i:
+            candidate_rows.append((officer, unit))
+    candidates = tuple(candidate_rows)
+    if not candidates:
+        return ()
+    by_id: dict[int, tuple[Any, Any]] = {}
+    next_by_id: dict[int, int] = {}
+    referenced: set[int] = set()
+    for officer, unit in candidates:
+        officer_id = int(getattr(officer, 'id', -1))
+        if officer_id < 0 or officer_id in by_id:
+            raise ValueError(f'0x0803FE9C mode {mode_i} has an invalid/duplicate officer id {officer_id}')
+        by_id[officer_id] = (officer, unit)
+    for officer_id, (officer, unit) in by_id.items():
+        next_id = _battle_taiki_mode_next_strict_0805a890(officer, unit)
+        next_by_id[officer_id] = int(next_id)
+        if next_id != 0xFFFF:
+            if next_id not in by_id:
+                raise ValueError(
+                    f'0x0805A890 mode {mode_i} officer {officer_id} points outside the '
+                    f'materialized ring to {next_id}'
+                )
+            referenced.add(int(next_id))
+    heads = tuple(officer_id for officer_id in by_id if officer_id not in referenced)
+    if len(heads) != 1:
+        raise ValueError(f'0x0803FE9C mode {mode_i} requires one materialized head, got {heads}')
+    out: list[tuple[Any, Any]] = []
+    seen: set[int] = set()
+    current = int(heads[0])
+    while current != 0xFFFF:
+        if current in seen:
+            raise ValueError(f'0x0805A890 mode {mode_i} cycle at officer {current}')
+        seen.add(current)
+        row = by_id.get(current)
+        if row is None:
+            raise ValueError(f'0x0805A890 mode {mode_i} omits officer {current}')
+        out.append(row)
+        current = int(next_by_id[current])
+    if seen != set(by_id):
+        missing = tuple(sorted(set(by_id) - seen))
+        raise ValueError(f'0x0803FE9C mode {mode_i} has disconnected materialized officers {missing}')
+    return tuple(out)
+
+
+def _battle_taiki_linked_chain_strict_0805ab40(
+    state: Any,
+    battle: Any,
+    officer: Any,
+    unit: Any | None,
+) -> tuple[tuple[Any, Any | None], ...]:
+    root_id = int(getattr(officer, 'linked_root_officer_id', getattr(officer, 'id', -1)))
+    if root_id < 0:
+        raise ValueError('0x0805AB40 requires a materialized linked-root id')
+    current = officer
+    current_unit = unit
+    out: list[tuple[Any, Any | None]] = []
+    seen: set[int] = set()
+    while current is not None:
+        officer_id = int(getattr(current, 'id', -1))
+        if officer_id < 0 or officer_id in seen:
+            raise ValueError(f'0x0805AB40 linked chain cycle/invalid id at {officer_id}')
+        member_root = int(getattr(current, 'linked_root_officer_id', officer_id))
+        if member_root != root_id:
+            raise ValueError(
+                f'0x0805AB40 linked-root mismatch: officer {officer_id} has {member_root}, expected {root_id}'
+            )
+        seen.add(officer_id)
+        out.append((current, current_unit))
+        next_id = _battle_ai_linked_next_0805ab40(current, current_unit)
+        if next_id == 0xFFFF:
+            break
+        current = _get_officer(state, int(next_id))
+        if current is None:
+            raise ValueError(f'0x0805AB40 linked officer {next_id} is not materialized')
+        current_unit = _battle_ai_live_unit_by_officer_id(battle, int(next_id))
+    return tuple(out)
+
+
+def _battle_taiki_runtime_b_value(officer: Any, offset: int) -> int:
+    attrs = {
+        0x12: ('battle_runtime_b12', 0xFFFF),
+        0x14: ('battle_runtime_b14', 0xFF),
+        0x15: ('battle_runtime_b15', 0xFF),
+        0x17: ('battle_runtime_b17', 0xFF),
+    }
+    if int(offset) not in attrs or officer is None:
+        raise ValueError(f'unsupported TAIKI runtime-B field +0x{int(offset):X}')
+    attr, mask = attrs[int(offset)]
+    value = int(getattr(officer, attr, -1))
+    if value < 0 or value > int(mask):
+        raise ValueError(
+            f'TAIKI requires materialized Officer.{attr} for officer '
+            f'{int(getattr(officer, "id", -1))}: {value}'
+        )
+    return int(value) & int(mask)
+
+
+def _battle_taiki_set_runtime_b_field(
+    state: Any,
+    battle: Any,
+    officer: Any,
+    unit: Any | None,
+    *,
+    offset: int,
+    size: int,
+    value: int,
+    label: str,
+) -> dict[str, Any]:
+    officer_id = int(getattr(officer, 'id', -1))
+    before = _battle_taiki_runtime_b_value(officer, int(offset))
+    mask = (1 << (int(size) * 8)) - 1
+    after = int(value) & mask
+    raw_sync = _battle_ai_patch_runtime_b_raw_field(
+        state,
+        officer,
+        officer_id,
+        offset=int(offset),
+        size=int(size),
+        value=int(after),
+        label=str(label),
+    )
+    officer_attr = {
+        0x12: 'battle_runtime_b12',
+        0x14: 'battle_runtime_b14',
+        0x15: 'battle_runtime_b15',
+        0x17: 'battle_runtime_b17',
+    }[int(offset)]
+    setattr(officer, officer_attr, int(after))
+    unit_before: dict[str, int] = {}
+    unit_attrs = {
+        0x12: ('soldiers', 'troop_count', 'battle_runtime_b12'),
+        0x14: ('morale', 'battle_runtime_b14'),
+        0x15: ('training', 'battle_runtime_b15'),
+        0x17: ('wait_recovery',),
+    }[int(offset)]
+    if unit is not None:
+        for attr in unit_attrs:
+            if hasattr(unit, attr):
+                unit_before[attr] = int(getattr(unit, attr))
+                setattr(unit, attr, int(after))
+    return {
+        'label': str(label),
+        'officer_id': int(officer_id),
+        'offset': int(offset),
+        'size': int(size),
+        'before': int(before),
+        'after': int(after),
+        'unit_mirror_before': dict(unit_before),
+        'unit_mirror_after': {attr: int(getattr(unit, attr)) for attr in unit_before} if unit is not None else {},
+        'raw_mirror_write': dict(raw_sync),
+    }
+
+
+def gba_battle_taiki_kaifuku_0804c990(
+    state: Any,
+    battle: Any | None = None,
+    *,
+    mode: int | None = None,
+) -> dict[str, Any]:
+    """Execute the exact per-mode wait-recovery subrunner at ``0x0804C990``."""
+    battle = battle if battle is not None else _battle(state)
+    if battle is None:
+        raise ValueError('0x0804C990 requires a materialized BattleState')
+    if mode is None:
+        mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
+        if not bool(mode_info.get('ok', False)):
+            raise ValueError('0x0804C990 requires current mode 0x0200F450+2')
+        mode_i = int(mode_info['mode'])
+    else:
+        mode_i = int(mode) & 0xFF
+        mode_info = {'ok': True, 'mode': int(mode_i), 'source': 'explicit_turn_order_entry'}
+    if not 0 <= mode_i <= 5:
+        raise ValueError(f'0x0804C990 mode must be 0..5, got {mode_i}')
+    seed_before = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    rows = _battle_taiki_mode_ring_rows_strict_0803fe9c(state, battle, mode_i)
+    unit_rows: list[dict[str, Any]] = []
+    for current, current_unit in rows:
+        current_id = int(getattr(current, 'id', -1))
+        next_mode = _battle_taiki_mode_next_strict_0805a890(current, current_unit)
+        linked = _battle_taiki_linked_chain_strict_0805ab40(
+            state,
+            battle,
+            current,
+            current_unit,
+        )
+        cap = max(0, 100 - 5 * _battle_ai_officer_status_bucket_08007d5c(current))
+        member_steps: list[dict[str, Any]] = []
+        for member, _member_unit in linked:
+            ended = _battle_ai_linked_root_action_ended_0805c15c(
+                state,
+                battle,
+                current,
+                current_unit,
+            )
+            step: dict[str, Any] = {
+                'iter_officer_id': int(getattr(member, 'id', -1)),
+                'linked_next_0805ab40': int(_battle_ai_linked_next_0805ab40(member, _member_unit)),
+                'action_ended_0805c15c': dict(ended),
+                'write_0805b23c': {},
+            }
+            if not bool(ended['value']):
+                before = _battle_taiki_runtime_b_value(current, 0x17)
+                after = min(int(cap), int(before) + 5)
+                write = _battle_taiki_set_runtime_b_field(
+                    state,
+                    battle,
+                    current,
+                    current_unit,
+                    offset=0x17,
+                    size=1,
+                    value=after,
+                    label='0x0805B23C',
+                )
+                write.update({
+                    'capped_add_addr': GBA_BATTLE_WAIT_RECOVERY_CAPPED_ADD_ADDR,
+                    'cap_addr': GBA_BATTLE_WAIT_RECOVERY_CAP_ADDR,
+                    'getter_addr': GBA_BATTLE_RUNTIME_B_WAIT_GETTER_ADDR,
+                    'setter_addr': GBA_BATTLE_RUNTIME_B_WAIT_SETTER_ADDR,
+                    'amount_u8': 5,
+                    'wound_bucket_08007d5c': _battle_ai_officer_status_bucket_08007d5c(current),
+                    'cap_u8': int(cap),
+                })
+                step['write_0805b23c'] = dict(write)
+            member_steps.append(step)
+        unit_rows.append({
+            'officer_id': int(current_id),
+            'mode_next_0805a890': int(next_mode),
+            'linked_member_ids_0805ab40': tuple(int(getattr(row[0], 'id', -1)) for row in linked),
+            'member_steps': tuple(member_steps),
+            'wait_recovery_after': _battle_taiki_runtime_b_value(current, 0x17),
+        })
+    seed_after = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    return {
+        'runner_addr': GBA_BATTLE_TAIKI_KAIFUKU_ADDR,
+        'mark_addr': 0x08070924,
+        'mark_text': 'TAIKI_KAIFUKU',
+        'mode': int(mode_i),
+        'mode_source': dict(mode_info),
+        'mode_head_getter_addr': GBA_BATTLE_MODE_RING_HEAD_GETTER_ADDR,
+        'mode_next_getter_addr': GBA_BATTLE_MODE_RING_NEXT_GETTER_ADDR,
+        'linked_next_getter_addr': GBA_BATTLE_LINKED_NEXT_GETTER_ADDR,
+        'mode_officer_ids': tuple(int(getattr(row[0], 'id', -1)) for row in rows),
+        'unit_rows': tuple(unit_rows),
+        'rng_seed_before': seed_before,
+        'rng_seed_after': seed_after,
+        'rng_calls': 0,
+        'native_return': {
+            'kind': 'saved_lr_in_r0_not_business_value',
+            'pop_saved_lr_into_r0_addr': 0x0804CA34,
+            'bx_r0_addr': 0x0804CA36,
+            'only_direct_caller_return_thumb': GBA_BATTLE_TAIKI_KAIFUKU_RETURN_THUMB,
+        },
+        'route_work_writes': (),
+    }
+
+
+def _battle_taiki_fire_supply_decay_0804ca38(state: Any, side: int) -> dict[str, Any]:
+    before = gba_battle_side_local_food_getter(state, int(side))
+    amount = _battle_mul_div_floor_0807104c(int(before['value']), 30, 100)
+    subtract = gba_battle_side_local_food_subtract(state, int(side), int(amount))
+    return {
+        'runner_addr': GBA_BATTLE_TAIKI_FIRE_SUPPLY_DECAY_ADDR,
+        'side': int(side) & 1,
+        'getter_0803da04': dict(before),
+        'mul_div_0807104c': {'a': int(before['value']), 'b': 30, 'c': 100, 'result_u16': int(amount)},
+        'subtract_0803dab0': dict(subtract),
+    }
+
+
+def _battle_taiki_fire_unit_apply_0804ca7c(
+    state: Any,
+    battle: Any,
+    officer: Any,
+    unit: Any,
+) -> dict[str, Any]:
+    officer_id = int(getattr(officer, 'id', -1))
+    troops_before = _battle_taiki_runtime_b_value(officer, 0x12)
+    percent = _battle_mul_div_floor_0807104c(troops_before, 35, 100)
+    amount = _battle_u16(500 + int(percent))
+    after_subtract = _battle_capped_halfword_subtract_08071194(troops_before, amount)
+    subtract_write = _battle_taiki_set_runtime_b_field(
+        state,
+        battle,
+        officer,
+        unit,
+        offset=0x12,
+        size=2,
+        value=after_subtract,
+        label='0x0805AD9C',
+    )
+    subtract_write['subtract_addr'] = GBA_BATTLE_RUNTIME_B_TROOP_SUBTRACT_ADDR
+    troop_write = dict(subtract_write)
+    carry = _battle_ai_supply_carry_0805c0dc(officer, unit)
+    side = _battle_ai_side_from_mode_0803ff80(_battle_ai_battle_class_0805bc24(officer, unit))
+    morale_write: dict[str, Any] = {}
+    training_write: dict[str, Any] = {}
+    supply_write: dict[str, Any] = {}
+    terminal = int(after_subtract) <= 99
+    if terminal:
+        troop_write = _battle_taiki_set_runtime_b_field(
+            state,
+            battle,
+            officer,
+            unit,
+            offset=0x12,
+            size=2,
+            value=0,
+            label='0x0805AD1C',
+        )
+        troop_write.update({
+            'subtract_addr': GBA_BATTLE_RUNTIME_B_TROOP_SUBTRACT_ADDR,
+            'subtract_result_before_zero': int(after_subtract),
+            'terminal_zero_setter_addr': GBA_BATTLE_RUNTIME_B_TROOP_SETTER_ADDR,
+        })
+        morale_write = _battle_taiki_set_runtime_b_field(
+            state,
+            battle,
+            officer,
+            unit,
+            offset=0x14,
+            size=1,
+            value=0,
+            label='0x0805AF0C',
+        )
+        morale_write['setter_addr'] = GBA_BATTLE_RUNTIME_B_MORALE_SETTER_ADDR
+        training_write = _battle_taiki_set_runtime_b_field(
+            state,
+            battle,
+            officer,
+            unit,
+            offset=0x15,
+            size=1,
+            value=0,
+            label='0x0805AF6C',
+        )
+        training_write['setter_addr'] = GBA_BATTLE_RUNTIME_B_TRAINING_SETTER_ADDR
+        if carry:
+            supply_write = gba_battle_side_local_food_setter(state, side, 0)
+    elif carry:
+        supply_write = _battle_taiki_fire_supply_decay_0804ca38(state, side)
+    return {
+        'runner_addr': GBA_BATTLE_TAIKI_FIRE_UNIT_APPLY_ADDR,
+        'officer_id': int(officer_id),
+        'troops_before_0805acf8': int(troops_before),
+        'mul_div_0807104c': {'a': int(troops_before), 'b': 35, 'c': 100, 'result_u16': int(percent)},
+        'subtract_amount_u16': int(amount),
+        'subtract_result_u16': int(after_subtract),
+        'terminal_le_99': bool(terminal),
+        'subtract_write_0805ad9c': dict(subtract_write),
+        'troop_write': dict(troop_write),
+        'morale_write': dict(morale_write),
+        'training_write': dict(training_write),
+        'supply_carry_0805c0dc': bool(carry),
+        'side_0805bd18': int(side),
+        'supply_write': dict(supply_write),
+        'runtime_b_after': {
+            'b12': _battle_taiki_runtime_b_value(officer, 0x12),
+            'b14': _battle_taiki_runtime_b_value(officer, 0x14),
+            'b15': _battle_taiki_runtime_b_value(officer, 0x15),
+        },
+    }
+
+
+def gba_battle_taiki_fire_0804cb40(
+    state: Any,
+    battle: Any | None = None,
+    *,
+    mode: int | None = None,
+) -> dict[str, Any]:
+    """Execute the exact per-mode fire-cell subrunner at ``0x0804CB40``."""
+    battle = battle if battle is not None else _battle(state)
+    if battle is None:
+        raise ValueError('0x0804CB40 requires a materialized BattleState')
+    if mode is None:
+        mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
+        if not bool(mode_info.get('ok', False)):
+            raise ValueError('0x0804CB40 requires current mode 0x0200F450+2')
+        mode_i = int(mode_info['mode'])
+    else:
+        mode_i = int(mode) & 0xFF
+        mode_info = {'ok': True, 'mode': int(mode_i), 'source': 'explicit_turn_order_entry'}
+    if not 0 <= mode_i <= 5:
+        raise ValueError(f'0x0804CB40 mode must be 0..5, got {mode_i}')
+    seed_before = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    rows = _battle_taiki_mode_ring_rows_strict_0803fe9c(state, battle, mode_i)
+    unit_rows: list[dict[str, Any]] = []
+    processed_local = False
+    for current, current_unit in rows:
+        next_mode = _battle_taiki_mode_next_strict_0805a890(current, current_unit)
+        cell_effect = _battle_ai_current_cell_effect_predicate_0805c614(
+            state,
+            battle,
+            current,
+            current_unit,
+        )
+        ended: dict[str, Any] = {}
+        apply: dict[str, Any] = {}
+        if bool(cell_effect['allowed']):
+            ended = _battle_ai_linked_root_action_ended_0805c15c(
+                state,
+                battle,
+                current,
+                current_unit,
+            )
+            if not bool(ended['value']):
+                apply = _battle_taiki_fire_unit_apply_0804ca7c(
+                    state,
+                    battle,
+                    current,
+                    current_unit,
+                )
+                processed_local = True
+        unit_rows.append({
+            'officer_id': int(getattr(current, 'id', -1)),
+            'mode_next_0805a890': int(next_mode),
+            'current_cell_effect_0805c614': dict(cell_effect),
+            'action_ended_0805c15c': dict(ended),
+            'apply_0804ca7c': dict(apply),
+        })
+    seed_after = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    return {
+        'runner_addr': GBA_BATTLE_TAIKI_FIRE_ADDR,
+        'mark_addr': 0x08070924,
+        'mark_text': 'TAIKI_FIRE',
+        'mode': int(mode_i),
+        'mode_source': dict(mode_info),
+        'mode_head_getter_addr': GBA_BATTLE_MODE_RING_HEAD_GETTER_ADDR,
+        'mode_next_getter_addr': GBA_BATTLE_MODE_RING_NEXT_GETTER_ADDR,
+        'mode_officer_ids': tuple(int(getattr(row[0], 'id', -1)) for row in rows),
+        'unit_rows': tuple(unit_rows),
+        'processed_local': bool(processed_local),
+        'processed_local_is_not_native_return': True,
+        'rng_seed_before': seed_before,
+        'rng_seed_after': seed_after,
+        'rng_calls': 0,
+        'native_return': {
+            'kind': 'saved_lr_in_r0_not_processed_local',
+            'pop_saved_lr_into_r0_addr': 0x0804CBD0,
+            'bx_r0_addr': 0x0804CBD2,
+            'only_direct_caller_return_thumb': GBA_BATTLE_TAIKI_FIRE_RETURN_THUMB,
+        },
+        'route_work_writes': (),
     }
 
 
@@ -10480,15 +11076,45 @@ def gba_battle_manual_end_player_round(
         head, head_unit = _battle_ai_mode_ring_head_0803fe9c(state, battle, int(mode))
         force_id = int(getattr(head_unit, 'force_id', -1)) if head_unit is not None else -1
         if head is None:
-            mode_runs.append({'mode': int(mode), 'skipped': True, 'reason': 'mode_ring_empty_after_set_turn_table'})
+            mode_write = _battle_ai_set_current_mode_byte_0200f450_2(battle, int(mode))
+            mode_runs.append({
+                'mode': int(mode),
+                'skipped': True,
+                'reason': 'mode_ring_empty_after_set_turn_table',
+                'mode_write_0200f450_2': dict(mode_write),
+                'taiki_kaifuku_0804c990': gba_battle_taiki_kaifuku_0804c990(
+                    state, battle, mode=int(mode),
+                ),
+                'taiki_fire_0804cb40': gba_battle_taiki_fire_0804cb40(
+                    state, battle, mode=int(mode),
+                ),
+                'result_conversion_0804ae20': {
+                    'addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
+                    'modeled_here': False,
+                    'reason': 'full_result_conversion_boundary_remains_open',
+                },
+            })
             continue
         if force_id in commandable:
+            mode_write = _battle_ai_set_current_mode_byte_0200f450_2(battle, int(mode))
             mode_runs.append({
                 'mode': int(mode),
                 'skipped': True,
                 'reason': 'commandable_force_mode',
                 'head_officer_id': int(getattr(head, 'id', -1)),
                 'force_id': int(force_id),
+                'mode_write_0200f450_2': dict(mode_write),
+                'taiki_kaifuku_0804c990': gba_battle_taiki_kaifuku_0804c990(
+                    state, battle, mode=int(mode),
+                ),
+                'taiki_fire_0804cb40': gba_battle_taiki_fire_0804cb40(
+                    state, battle, mode=int(mode),
+                ),
+                'result_conversion_0804ae20': {
+                    'addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
+                    'modeled_here': False,
+                    'reason': 'full_result_conversion_boundary_remains_open',
+                },
             })
             continue
         early_prefix = _battle_ai_early_per_step_active_prefix_0804c818(
@@ -10506,6 +11132,17 @@ def gba_battle_manual_end_player_round(
             max_rounds=999,
         )
         mode_run['early_per_step_active_prefix_0804c818'] = dict(early_prefix)
+        mode_run['taiki_kaifuku_0804c990'] = gba_battle_taiki_kaifuku_0804c990(
+            state, battle, mode=int(mode),
+        )
+        mode_run['taiki_fire_0804cb40'] = gba_battle_taiki_fire_0804cb40(
+            state, battle, mode=int(mode),
+        )
+        mode_run['result_conversion_0804ae20'] = {
+            'addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
+            'modeled_here': False,
+            'reason': 'full_result_conversion_boundary_remains_open',
+        }
         mode_runs.append(dict(mode_run))
         executed_order.extend(int(v) for v in tuple(mode_run.get('executed_officer_ids', ()) or ()))
         finished, _winner_side, _resolution = _battle_resolution(state, battle, round_no - 1, 999)
@@ -11496,6 +12133,21 @@ def gba_battle_scene_main_loop(
                 max_rounds=int(max_rounds),
             )
             mode_run['early_per_step_active_prefix_0804c818'] = dict(early_prefix)
+            mode_run['taiki_kaifuku_0804c990'] = gba_battle_taiki_kaifuku_0804c990(
+                state,
+                battle,
+                mode=int(mode),
+            )
+            mode_run['taiki_fire_0804cb40'] = gba_battle_taiki_fire_0804cb40(
+                state,
+                battle,
+                mode=int(mode),
+            )
+            mode_run['result_conversion_0804ae20'] = {
+                'addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
+                'modeled_here': False,
+                'reason': 'full_result_conversion_boundary_remains_open',
+            }
             mode_runs.append(dict(mode_run))
             executed_order.extend(int(v) for v in tuple(mode_run.get('executed_officer_ids', ()) or ()))
         battle.turn_order = tuple(executed_order)

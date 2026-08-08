@@ -381,6 +381,12 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   同步写回；缺失 officer 依 ROM sentinel no-op，损坏长度或 mirror 分叉直接报错。
 - runtime 已按 mode order 执行自动战斗和手动回合的敌方阶段，并保留每项输入、
   score、skip、selected officer 与 readiness 前后值。
+- `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE` 已接入每个
+  turn-order mode entry。前者按 linked-member 数对未 action-ended current 的
+  runtime-B `+0x17` 重复 capped `+5`，上限为 `100 - 5 * wound_bucket`；后者只在
+  shared battle-cell bitmap 命中且未 action-ended 时执行 `+0x12/+0x14/+0x15`
+  火格衰减及可选 side-local food 衰减。两函数的 `r0` 均为保存的 LR，不是业务
+  返回值；raw mirrors 与零 RNG 消耗已有 ROM/hash/状态差分 fixture。
 
 仍需精确证明并接入：
 
@@ -389,7 +395,6 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `0x0802BF6C` 门攻击本体、普通移动/待机和最终 apply tail；C200/C3FC/BD8C/
   BC54/32EF0/2C85C 连续控制桥已接入，不能据此宣称普通玩家行动或战场 COM
   已闭合。
-- `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE`。
 - `0x0804AE20` 的完整返回/结果转换，以及上述尾部与 round/battle end 的关系。
 
 ### Action-class 选择

@@ -487,6 +487,11 @@ runtime 结果。
   同步均有确定性 fixture；损坏 raw 或分叉 mirror 不进入 fallback。
 - 自动 battle scene 与手动回合敌方阶段不再使用 side/武将编号临时排序，也不再把
   mode 猜成 `0/3`。
+- `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE` 已作为每个
+  turn-order mode entry 的后置 subrunner 接入。wait-recovery 的 linked-member
+  重复 capped add、fire-cell 的兵力/士气/训练/携粮分支、两类 side-local food raw
+  lane、保存 LR 的 native return 和零 RNG 消耗均有 ROM body/BL/direct-caller 与
+  focused 状态差分证据。
 
 开放的子系统行为：
 
@@ -494,8 +499,7 @@ runtime 结果。
   `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler、
   `0x0802BF6C` 门攻击本体、普通移动/待机和最终 apply tail；C3FC 的 executable
   C200/BD8C/BC54/32EF0/2C85C 桥已接入，但这些下层未因此闭合。
-- `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
-  `0x0804AE20` battle-result return；整个 `HCOM_SYORI` 尚未闭合。
+- `0x0804AE20` battle-result return；整个 `HCOM_SYORI` 尚未闭合。
 - move/attack/strategy priority。
 - route 和 destination scoring。
 - 群攻、突击、远程和攻城选择，以及战场 COM 何时选择已闭合的普通攻击 apply。
