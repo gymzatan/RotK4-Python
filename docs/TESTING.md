@@ -112,11 +112,22 @@ visual、performance 和 post-boundary 检查，可能需要数分钟。必须�
 ## Turn regression
 
 ```powershell
-python -S .\gba_turn_regression.py
+python -S .\gba_turn_regression.py --forbid-rom
+python -S .\gba_turn_regression.py --target-slots
+python -S .\gba_turn_regression.py --full-game --forbid-rom
 ```
 
 修改 strategic state、annual processing、force lifecycle、target slot 或 RNG 后
-使用。记录 scenario count、month count、manifest result 和 RNG call count。
+使用。第一条验证六剧本 72 个月年度路径；第二条固定六剧本各 36 个月的 planner
+调用、slot 写入/消费/清理、完整 RNG 请求和 owned-officer raw 链不变量；第三条是
+600 个月完局 gate。记录 scenario count、month count、manifest result 和 RNG call
+count。完局 gate 正常执行但没有统一仍是失败，不得用兼容 neutral-claim fallback
+改变结果。
+
+target-slot fixture 必须同时满足：unexplained change、raw mismatch、stale slot、
+initial chain issue 和 runtime chain issue 均为 0。运行时链检查直接读取 live city
+table 的 `+0x02/+0x03` head 与 live runtime-A table 的 `+0x00/+0x01` next，检测
+cycle、越界和跨城重复，不能只检查 Python 对象列表。
 
 ## Battle AI regression
 

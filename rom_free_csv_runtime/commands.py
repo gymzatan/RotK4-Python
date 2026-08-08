@@ -270,6 +270,9 @@ GBA_WAR_PREBATTLE_PACKET_BASE = 0x020220E8
 GBA_WAR_PACKET_BUILDER_ADDR = 0x080971F4
 GBA_WAR_COM_PACKET_BUILDER_ADDR = 0x08096CC0
 GBA_WAR_COM_CANDIDATE_BUILDER_ADDR = 0x08096738
+GBA_WAR_PRELAUNCH_SELECTED_SCAN_ADDR = 0x08097734
+GBA_WAR_PRELAUNCH_MODE_ZERO_REMOVE_ADDR = 0x080097AC
+GBA_WAR_PRELAUNCH_NONZERO_REMOVE_ADDR = 0x08009640
 GBA_WAR_PACKET_COPY_HELPER_ADDR = 0x080B64EC
 GBA_WAR_FORMATION_EDITOR_ADDR = 0x080B8E10
 GBA_WAR_FORMATION_STAGE_COMMANDER_ADDR = 0x080B87DC
@@ -9273,6 +9276,62 @@ def gba_war_launch_apply(
 
     if not bool(packet.get('ok', False)):
         return {'ok': False, 'error_key': 'battle.launch.reason.invalid_packet', 'packet': packet, 'formation_editor': {k: v for k, v in formation_editor.items() if k != 'packet'}}
+
+    # `0x08097734` removes every selected officer from the source city's
+    # owned-officer chain before the battle handoff.  Its packet +0x02 branch
+    # uses `0x08009640` for nonzero modes (reinforcement and COM mode 3) and
+    # the distinct `0x080097AC` remover for mode zero.
+    prelaunch_remove_calls: list[dict[str, object]] = []
+    packet_mode_u8 = int(packet.get('mode_selector', packet_mode_selector)) & 0xFF
+    prelaunch_remove_pending = False
+    try:
+        from .strategic_ai import (
+            gba_recruit_relocate_owned_remove_surface_08009640,
+            gba_recruit_relocate_simple_owned_remove_surface_080097ac,
+        )
+    except Exception:  # pragma: no cover - standalone uploaded-file layout
+        from strategic_ai import (  # type: ignore
+            gba_recruit_relocate_owned_remove_surface_08009640,
+            gba_recruit_relocate_simple_owned_remove_surface_080097ac,
+        )
+    remove_addr = GBA_WAR_PRELAUNCH_MODE_ZERO_REMOVE_ADDR if packet_mode_u8 == 0 else GBA_WAR_PRELAUNCH_NONZERO_REMOVE_ADDR
+    remove_call_site = 0x08097808 if packet_mode_u8 == 0 else 0x08097822
+    remove_helper = (
+        gba_recruit_relocate_simple_owned_remove_surface_080097ac
+        if packet_mode_u8 == 0
+        else gba_recruit_relocate_owned_remove_surface_08009640
+    )
+    for off in selected:
+        oid = int(getattr(off, 'id', -1))
+        remove_trace = remove_helper(
+            state,
+            int(getattr(src_city, 'id', -1)),
+            oid,
+        )
+        src_city.stationed_officers = [
+            int(existing)
+            for existing in list(getattr(src_city, 'stationed_officers', []) or [])
+            if int(existing) != oid
+        ]
+        setattr(off, 'battle_runtime_prelaunch_owned_chain_removed_08097734', True)
+        setattr(off, 'battle_runtime_strategic_chain_removed_pending_insert', True)
+        setattr(off, 'battle_runtime_origin_city_id_08097734', int(getattr(src_city, 'id', -1)))
+        setattr(off, 'battle_runtime_strategic_chain_remove_addr', int(remove_addr))
+        prelaunch_remove_calls.append({
+            'call_site': remove_call_site,
+            'target': remove_addr,
+            'source_city_id': int(getattr(src_city, 'id', -1)),
+            'officer_id': oid,
+            'trace': dict(remove_trace),
+        })
+    prelaunch_scan_08097734 = {
+        'addr': GBA_WAR_PRELAUNCH_SELECTED_SCAN_ADDR,
+        'packet_mode_selector_plus02': packet_mode_u8,
+        'selected_officer_ids': tuple(int(getattr(off, 'id', -1)) for off in selected),
+        'remove_branch_addr': GBA_WAR_PRELAUNCH_MODE_ZERO_REMOVE_ADDR if packet_mode_u8 == 0 else GBA_WAR_PRELAUNCH_NONZERO_REMOVE_ADDR,
+        'remove_calls': tuple(prelaunch_remove_calls),
+        'native_remove_pending': bool(prelaunch_remove_pending),
+    }
     before = gba_war_available_stock(src_city)
     resource_cost = dict(packet.get('resource_cost', {}) if isinstance(packet.get('resource_cost', {}), dict) else {})
     _set_gba_city_payload_soldiers_100(src_city, max(0, int(before.get('soldiers', 0)) - int(resource_cost.get('soldiers', 0))))
@@ -9367,6 +9426,7 @@ def gba_war_launch_apply(
     _store_gba_war_launch_snapshot(state, packet, src_city, target_city, force, carried_gold_i, carried_food_i, reinforcement, handoff_kind, battle_resource_surface)
     state.gba_last_war_launch['ok'] = True
     state.gba_last_war_launch['formation_editor'] = {k: v for k, v in formation_editor.items() if k != 'packet'}
+    state.gba_last_war_launch['prelaunch_scan_08097734'] = dict(prelaunch_scan_08097734)
     state.gba_last_war_launch['native_formation_editor_pending'] = False
     state.gba_last_war_launch['current_city_work_mode_flag'] = int(launch_mode_flag)
     if battle_init_work:
@@ -9437,6 +9497,7 @@ def gba_war_launch_apply(
         'native_formation_editor_pending': False,
         'launch_addr': GBA_WAR_LAUNCH_WRAPPER_ADDR,
         'prelaunch_scan_addr': GBA_WAR_PRELAUNCH_SCAN_ADDR,
+        'prelaunch_scan_08097734': dict(prelaunch_scan_08097734),
         'source_finalizer_addr': GBA_WAR_SOURCE_FINALIZER_ADDR,
         'handoff_addr': GBA_WAR_REINFORCEMENT_TAIL_ADDR if reinforcement else GBA_WAR_IMMEDIATE_ATTACK_TAIL_ADDR,
         'battle_scene_handoff_addr': GBA_WAR_BATTLE_HANDOFF_HELPER_ADDR,
@@ -53483,9 +53544,25 @@ def _sync_force_com_attack_target_raw(force: Force) -> None:
     force.gba_runtime_raw_record = bytes(buf)
 
 
+def _force_com_attack_target_raw_or_attr(force: Force) -> int:
+    target = int(getattr(force, 'com_attack_target_force_slot', -1))
+    if target >= 0:
+        return target
+    raw = getattr(force, 'gba_runtime_raw_record', b'')
+    if isinstance(raw, str):
+        try:
+            raw = bytes.fromhex(raw)
+        except ValueError:
+            raw = b''
+    if isinstance(raw, (bytes, bytearray, memoryview)) and len(raw) > 0x09:
+        value = int(bytes(raw)[0x09]) & 0xFF
+        return -1 if value == 0xFF else value
+    return -1
+
+
 def _clear_com_attack_target_if_matches_0809fc28(force: Force, target_force: Force) -> bool:
     """Mirror GBA `0x0809FC28`: clear force+0x09 when it points at target."""
-    if int(getattr(force, 'com_attack_target_force_slot', -1)) != int(target_force.id):
+    if _force_com_attack_target_raw_or_attr(force) != int(target_force.id):
         return False
     force.com_attack_target_force_slot = -1
     _sync_force_com_attack_target_raw(force)
@@ -53515,7 +53592,8 @@ def gba_alliance_apply_0809fc68(
     target_force: Force,
     years: int = 1,
 ) -> dict[str, object]:
-    del state
+    source_attack_slot_before = _force_com_attack_target_raw_or_attr(our_force)
+    target_attack_slot_before = _force_com_attack_target_raw_or_attr(target_force)
     years_i = max(1, min(GBA_ALLIANCE_MAX_YEARS, int(years)))
     raw = gba_alliance_raw_from_years(years_i)
     months = gba_alliance_remaining_months(raw)
@@ -53526,8 +53604,14 @@ def gba_alliance_apply_0809fc68(
     new_ba = _force_relation_sub_floored(target_force, our_force.id, 20)
     cleared_ab = _clear_com_attack_target_if_matches_0809fc28(our_force, target_force)
     cleared_ba = _clear_com_attack_target_if_matches_0809fc28(target_force, our_force)
-    return {
+    source_raw_after = bytes(getattr(our_force, 'gba_runtime_raw_record', b''))
+    target_raw_after = bytes(getattr(target_force, 'gba_runtime_raw_record', b''))
+    detail: dict[str, object] = {
         'addr': GBA_AUTO_DIPLOMACY_ALLIANCE_APPLY_ADDR,
+        'year': int(getattr(state, 'current_year', -1)),
+        'month': int(getattr(state, 'current_month', -1)),
+        'source_force_id': int(our_force.id),
+        'target_force_id': int(target_force.id),
         'alliance_term_raw': int(raw),
         'alliance_months': int(months),
         'alliance_years': int(years_i),
@@ -53538,9 +53622,26 @@ def gba_alliance_apply_0809fc68(
         'new_relation_source_to_target': int(new_ab),
         'new_relation_target_to_source': int(new_ba),
         'slot_clear_addr': GBA_AUTO_DIPLOMACY_ATTACK_SLOT_CLEAR_ADDR,
+        'source_attack_slot_before': int(source_attack_slot_before),
+        'target_attack_slot_before': int(target_attack_slot_before),
         'source_attack_slot_cleared': bool(cleared_ab),
         'target_attack_slot_cleared': bool(cleared_ba),
+        'source_attack_slot_after': int(getattr(our_force, 'com_attack_target_force_slot', -1)),
+        'target_attack_slot_after': int(getattr(target_force, 'com_attack_target_force_slot', -1)),
+        'source_attack_slot_raw_after': int(source_raw_after[0x09]) if len(source_raw_after) > 0x09 else -1,
+        'target_attack_slot_raw_after': int(target_raw_after[0x09]) if len(target_raw_after) > 0x09 else -1,
     }
+    try:
+        history_index = int(getattr(state, 'gba_alliance_apply_history_index', 0) or 0)
+        detail['history_index'] = int(history_index)
+        history = list(getattr(state, 'gba_alliance_apply_history', []) or [])
+        history.append(dict(detail))
+        setattr(state, 'gba_last_alliance_apply_0809fc68', dict(detail))
+        setattr(state, 'gba_alliance_apply_history', history[-96:])
+        setattr(state, 'gba_alliance_apply_history_index', history_index + 1)
+    except Exception:
+        pass
+    return detail
 
 
 
@@ -54296,6 +54397,10 @@ def gba_city_report_value_shared_internal_0800e340(state: GameState, city_id: in
     cid = int(city_id) & 0xFF
     owner = gba_city_owner_force_080a8960(state, cid)
     valid_head = _gba_force_valid_word_080609b0(state.get_force(owner) if state is not None and owner != 0xFF else None)
+    if int(valid_head) == 0xFFFF:
+        raise ValueError(
+            f"0x0800E340 city {cid} owner {owner} has no valid force head officer"
+        )
     ambition = gba_profile_table_value_0800837c(state, valid_head)
     giri = gba_profile_table_value_080082f4(state, valid_head)
     profile_weight = _gba_div_toward_zero((int(ambition) + 15 - int(giri)) * 100, 30) & 0xFFFF
@@ -54961,8 +55066,16 @@ def gba_auto_diplomacy_payload_selector_080a140c(
     )
     scratch = _gba_mutable_scratch_0200ea94(scratch_0200ea94, min_size, "0x080A140C")
 
-    selected_officer = state.get_officer(_gba_scratch_0200ea94_u16(scratch, 0x08, "0x080A140C selected officer")) if state is not None else None
+    selected_officer_id = _gba_scratch_0200ea94_u16(scratch, 0x08, "0x080A140C selected officer")
+    selected_officer = state.get_officer(selected_officer_id) if state is not None else None
     selected_city = _gba_officer_city_lane_08006dc8(selected_officer)
+    selected_city_owner = gba_city_owner_force_080a8960(state, selected_city)
+    if int(selected_city_owner) == 0xFF:
+        raise ValueError(
+            f"0x080A140C selected officer {selected_officer_id} raw city lane {selected_city} "
+            f"is neutral; high-level city_id={int(getattr(selected_officer, 'city_id', -1))} "
+            f"force_id={int(getattr(selected_officer, 'force_id', -1))}"
+        )
     limit = _gba_scratch_0200ea94_u16(scratch, GBA_AUTO_DIPLOMACY_RESULT_CAP_THRESHOLD_OFFSET, "0x080A140C cap threshold")
 
     if arg1_i == 1:
@@ -59650,6 +59763,12 @@ def _sync_gba_city_owned_officer_chain(state: GameState | None, city: Optional[C
     if owner < 0:
         city.head_owned_officer_id = -1
         _gba_write_city_raw_u16(city, GBA_CITY_RT_HEAD_OWNED_OFFICER_OFFSET, 0xFFFF)
+        if state is not None and hasattr(state, 'gba_city_runtime_table_raw') and 0 <= city_id < 43:
+            city_table = bytearray(getattr(state, 'gba_city_runtime_table_raw', b'') or b'')
+            head_pos = city_id * 0x5C + GBA_CITY_RT_HEAD_OWNED_OFFICER_OFFSET
+            if head_pos + 1 < len(city_table):
+                city_table[head_pos:head_pos + 2] = b'\xFF\xFF'
+                state.gba_city_runtime_table_raw = bytes(city_table)
         return {'city_id': city_id, 'owned_chain': tuple()}
     for oid in list(getattr(city, 'stationed_officers', []) or []):
         oid_i = int(oid)
@@ -59689,6 +59808,29 @@ def _sync_gba_city_owned_officer_chain(state: GameState | None, city: Optional[C
             GBA_OFFICER_RT_A_NEXT_OFFSET,
             next_id if next_id >= 0 else 0xFFFF,
         )
+    if state is not None:
+        city_table = bytearray(getattr(state, 'gba_city_runtime_table_raw', b'') or b'')
+        head_pos = city_id * 0x5C + GBA_CITY_RT_HEAD_OWNED_OFFICER_OFFSET
+        if 0 <= city_id < 43 and head_pos + 1 < len(city_table):
+            head_u16 = int(city.head_owned_officer_id) & 0xFFFF if int(city.head_owned_officer_id) >= 0 else 0xFFFF
+            city_table[head_pos:head_pos + 2] = bytes((head_u16 & 0xFF, (head_u16 >> 8) & 0xFF))
+            state.gba_city_runtime_table_raw = bytes(city_table)
+        runtime_a_table = bytearray(getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b'')
+        runtime_a_changed = False
+        for oid in chain:
+            off = state.get_officer(int(oid))
+            if off is None:
+                continue
+            start = (int(oid) - 1) * 0x14
+            if start < 0 or start + 0x09 >= len(runtime_a_table):
+                continue
+            next_id = int(getattr(off, 'gba_runtime_a_next_officer_id', -1))
+            next_u16 = 0xFFFF if next_id < 0 else (next_id & 0xFFFF)
+            runtime_a_table[start:start + 2] = bytes((next_u16 & 0xFF, (next_u16 >> 8) & 0xFF))
+            runtime_a_table[start + 0x09] = city_id & 0xFF
+            runtime_a_changed = True
+        if runtime_a_changed:
+            state.gba_officer_runtime_a_table_raw = bytes(runtime_a_table)
     return {'city_id': city_id, 'owned_chain': tuple(chain)}
 
 

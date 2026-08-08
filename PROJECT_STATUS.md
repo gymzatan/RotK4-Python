@@ -58,7 +58,7 @@
 | 年度经济与定时工作 | 已实现并有覆盖 | annual processor 和任务完成路径 | 完整事件呈现和难度盘点 |
 | 外交与计略命令 | 许多 command path 局部闭合 | native-address packet 和可执行命令面 | 完整 COM planner 和全部 presentation state machine |
 | 战略 COM turn entry | 作为 orchestration boundary 闭合 | shared COM world 调用 faithful COM entry | 内部 planner 仍不完整 |
-| 战略 COM war launch chain | 局部闭合 | target-slot caller/cadence、gate、target city、source city、formation staging | 多年 target-slot 变化与模拟器逐月对比 |
+| 战略 COM war launch chain | 局部闭合 | target-slot caller/cadence、长期 fixed-seed 变化、gate、target city、source city、formation staging | 模拟器逐月 target-slot 差分与完整战争选择 |
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map 和移动 | 每个 transient/UI state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、撤退、结算 | 每个分支的完整地址覆盖 |
@@ -111,8 +111,8 @@
 
 排除项：
 
-- caller、月度刷新和单势力双次 planner 调用已闭合；多年运行中的周期性重写结果
-  与模拟器逐月对比仍然开放。
+- caller、月度刷新、单势力双次 planner 调用和 fixed-seed 多年周期性重写结果
+  已闭合；模拟器逐月对比仍然开放。
 
 ### 战略 COM 目标城 resolver
 
@@ -272,7 +272,8 @@ Python 入口：
 - `0x0808F1D8` carried-resource initialization：当前解码为金 0、可用时粮 1、
   冲车 0、投石车 0，且该资源 block 不调用 RNG。
 
-target-slot planning 和战场 COM 行为仍然开放，因此这条链只算局部闭合。
+target-slot 的 Python 长期验证已闭合，模拟器差分和战场 COM 行为仍然开放，因此
+这条链只算局部闭合。
 
 ### Force candidate count、月度顺序与 planner cadence
 
@@ -285,8 +286,9 @@ target-slot planning 和战场 COM 行为仍然开放，因此这条链只算局
 
 `0x0806202C` 的参数方向、六个 mask 位，以及 `0x08062260/0x0806212C/
 0x08062234` 全部固定 mask caller 已闭合。`0x0808937C` 仍是 scenario random
-setup，不是 candidate table。排除项是多年 target-slot 变化和模拟器逐月对比，
-不是 caller/cadence 或 mask/filter。
+setup，不是 candidate table。Python 多年变化已由六剧本 36 个月 fixture 锁定；
+当前排除项只剩模拟器逐月对比，不是 caller/cadence、mask/filter 或 fixed-seed
+runtime 结果。
 
 ### Annual 与 strategic event
 
@@ -368,18 +370,37 @@ setup，不是 candidate table。排除项是多年 target-slot 变化和模拟�
 
 ### Target planner 长期验证
 
+已闭合范围：
+
+- fixed-seed 六剧本各 36 个月的 `force+0x08/+0x09` first、last、unique、写入
+  时点和消费结果。
+- 边境、同盟、战争、势力崩溃和载入后的 slot/raw 同步与陈旧槽清理。
+- planner 4114 次、决策 2188 次、RNG 请求 772647 次；unexplained change、
+  raw mismatch、stale slot、初始链异常和运行中链异常全部为 0。
+- summary/monthly/RNG/load-check 四项确定性 fixture 为 `4/4`，manifest SHA-256
+  `78b064914d7487a7d7d7e06cca9bc8a8e598493181697f4a84d1ad1c9b4777ec`。
+
 开放问题：
 
-- fixed-seed 多年运行中 `force+0x08/+0x09` 的 first、last、unique 与重写时点。
-- 边境、同盟、战争、势力崩溃和剧本载入变化后的逐月 slot 差分。
-- 与模拟器相同初态、相同 RNG 序列下的 target mode、目标势力和目标城市对比。
+- 与模拟器相同初态、相同 RNG 序列下逐月比较 target mode、目标势力、目标城市
+  和 RNG 消费。
 
-闭合要求：
+### 战争武将链与攻城 owner apply
 
-- 完整可执行 planning model。
-- 地址证据文档。
-- slot construction 和写入的确定性 fixture。
-- runtime diagnostics 显示可解释的 slot change。
+已接入实际结算：
+
+- `0x08097734` 对选中武将逐个执行 mode `0` 的 `0x080097AC` 或非零 mode 的
+  `0x08009640`，先从 source city raw owned-officer 链移出。
+- `0x0805746C` 只负责退却城市与追击写回；战后 `0x0805EA54 -> 0x08009924`
+  才把武将重新插入战略城市链。
+- 攻方胜利先经 `0x0808B7C4 -> 0x0805EE54 -> 0x080097AC` 清目标城旧链，
+  再经 `0x0808B794 -> 0x080AC004` 更新旧/新势力城市链与 city owner raw byte，
+  随后才安置参战武将。
+- city head 与 runtime-A next/city lane 同步 object record 和 live central table；
+  六剧本长期 fixture 每月检查 cycle、越界和跨城重复，问题数为 0。
+
+排除项：俘虏和战后每名武将的全部上层命运分支仍按各自边界调查；这不等于整个
+战斗结算或战场 COM 已闭合。
 
 ### 战场 COM
 
@@ -463,18 +484,20 @@ setup，不是 candidate table。排除项是多年 target-slot 变化和模拟�
 
 本轮实际 focused 结果：
 
-- ROM-anchored recruit relocate wrapper `0x0800A2AC`、resource-balance neighbor
-  helper `0x08010B08` 和 cross-owner recruit/apply tail
-  `0x08010BA4/0x0809ACA0` audit 全部通过。
-- 受版本控制 Python 源码 in-memory compile：`110/110`。
-- 战略 smoke：`problem_count 1`，停止在仓库刻意不包含的
-  `range_039_src_081E192C_u16le.tsv`。
-- all-scenario turn regression：停止在仓库刻意不包含的 pre-extracted static
-  city table。
+- ROM-anchored strategic audit：`226/226`。
+- ROM-anchored battle gameplay audit：`65/65`。
+- strategic COM focused smoke：`problem_count 0`；受版本控制 Python in-memory
+  compile：`110/110`。
+- fixed-seed target-slot long-run：六剧本、216 个月、`4/4` fixture；planner
+  `4114`、决策 `2188`、RNG 请求 `772647`，全部 slot/raw/chain invariant 为 0。
+- all-scenario turn regression：六剧本、72 个月、`5/5` fixture，RNG 调用
+  `154109`。
+- all-scenario full-game regression：`0/6` 在 600 个月内完成；六剧本最终
+  owned/neutral 分别为 `4/39`、`3/40`、`2/41`、`3/40`、`0/43`、`18/25`。
+  这是中立/空城 COM 路径仍开放的失败证据。
 
-在干净 export 中完整运行结束前，不宣称 `gba_strict_verify.py` 已建立完整通过
-baseline。协作者必须在 `TASKS.md` 记录实际结果；focused pass 不代表整个 suite
-通过。
+这些 focused/长期结果不等于 `gba_strict_verify.py` 的全部入口已经建立完整通过
+baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 干净协作目录当前验证：
 

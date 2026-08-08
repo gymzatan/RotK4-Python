@@ -103,8 +103,8 @@ git status --short --branch
 
 ## 建议的下一边界
 
-先完成长期 target-slot 矩阵验证；该验证通过后进入战场 COM root、行动顺序和
-action priority。
+下一边界从战场 COM root、逐单位行动顺序和 action priority 开始；target-slot
+另保留相同初态、相同 RNG 序列的模拟器逐月差分。
 
 当前已闭合起点：
 
@@ -128,16 +128,22 @@ action priority。
   mask caller 已有 ROM 审计。
 - `0x0801AA80` 已闭合 owner 主将条件预加入、`0x1030` city-chain capability
   过滤、不去重拼接和 `0x0800BE30` 稳定排序；不能再按旧断言去重主将。
-- 当前 strategic audit `226/226`、strategic smoke `problem_count 0`；六剧本
-  72 个月 turn regression 为 `5/5`，RNG 调用数 `152892`。
+- fixed-seed 六剧本 36 个月 target-slot 回归为 `4/4`：planner `4114`、决策
+  `2188`、RNG 请求 `772647`，unexplained/raw mismatch/stale slot/chain issue
+  均为 0。
+- `0x08097734 -> 0x080097AC/0x08009640` 战前移出、
+  `0x0805EA54 -> 0x08009924` 战后插城，以及攻方胜利
+  `0x0808B7C4 -> 0x0805EE54 -> 0x080097AC` 清旧链后
+  `0x0808B794 -> 0x080AC004` owner 转属已经接入。
+- 当前 strategic audit `226/226`、battle gameplay audit `65/65`；六剧本
+  72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 
 下一轮应交付：
 
-- 用 fixed-seed 多年 fixture 解释 `slot_first/slot_last/slot_uniques/target_modes` 和
-  `selected_targets`，不得发明 repointing heuristic。
-- 与模拟器相同初态、相同 RNG 序列逐月对比 slot 重写、目标模式、目标势力和
-  目标城市；明确边境、同盟、战争、势力崩溃与载入后的陈旧目标处理。
-- 若这些结果闭合，下一迭代转入战场 COM dispatch root 与逐单位行动顺序。
+- 闭合战场 COM dispatch root、逐单位行动顺序和 action priority，保留每条失败
+  分支与 RNG 消费，不实现 fallback。
+- 继续以并列证据任务完成模拟器相同初态、相同 RNG 序列的逐月 target-slot
+  对比。
 - 更新 `TASKS.md`、`PROJECT_STATUS.md`、唯一技术事实源和相关测试。
 
 ## 重要模块身份
@@ -204,8 +210,8 @@ python -S strategy_comparison.py --out-dir _local_diag --scenario 0 --force 11 -
 
 - 可玩的外部策略不是 GBA COM。
 - 当前建模的 GBA COM 尚未整体重建完成。
-- 目标城市、源城市、target planner caller/cadence 与 mask/filter 已闭合；多年
-  target-slot 结果和模拟器逐月对比没有闭合。
+- 目标城市、源城市、target planner caller/cadence、mask/filter 和 fixed-seed
+  多年 target-slot 结果已闭合；模拟器逐月对比没有闭合。
 - 战场机制可玩且有回归覆盖，但战场 COM 对等没有闭合。
 - 部分事件已实现，但玩家可见事件日志没有全覆盖。
 - 难度已经影响部分路径，但完整 ROM 难度行为尚未盘点。

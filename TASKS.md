@@ -30,31 +30,29 @@
 
 ## 当前迭代
 
-- 边界：闭合 `0x080635F0 -> 0x08062EA0/0x08062F74 -> 0x0801A11C`
-  月度势力调度、`0x0800FF0C` 全部 caller 与单势力双次调用，以及
-  `0x0806202C/0x08062260/0x0806212C/0x08062234` 的参数方向和固定 mask surface。
-- 状态：在声明范围内闭合；长期 target-slot 矩阵仍开放。
-- 实际证据：`0x0800FF0C` 的 direct caller 仅 `0x0801A2AE/0x0801A06E`；
-  fresh 月度路径刷新 `0x020106A0`、生成 `0x02013507` 并固定消耗 200 次 RNG，
-  resume 路径从 `0x02013506` 继续；普通势力执行外层与嵌套 planner，特殊势力和
-  已确认 UI early-return 只执行外层；`0x0801A4B8/0x0801A4E0` 已按 raw index
-  与 sentinel epilogue 接入。
-- 实际纠正：`0x0800DCEC` 读取缓存而不重算 count；`rank > roll` 才跳过；
-  `0x0806202C` 参数为 `(mask, base_or_excluded, candidate)`；mask `0x01` 选无效
-  势力槽并跳过滤器。完整战略审计还确认 `0x0801AA80` 会在 selector `0x3000`
-  gate、owner 主将所在城和 `0x08008E84` gate 通过时先加入主将，再追加受 kind
-  capability 过滤的 city-chain；两段不去重，最后统一稳定排序。
-- 实际修改：战略 Python、TurnManager、战略 audit、strict smoke、唯一事实源、
-  `PROJECT_STATUS.md`、`HANDOFF.md`、`docs/STRATEGY_AND_BATTLE_STATUS.md`、
-  `docs/TRACED_FORMULAS.md`、turn regression 基准和本文件。
-- 实际验证：caller/mask/sweep focused audit、完整 `0x0800FF0C` audit、实际
-  `0x08019FA8/0x08012968` tail、legacy-policy exclusion、`0x0801AA80` 主将预加入、
-  战略审计 226 项和战略 smoke 均通过；六剧本 72 个月 turn regression 在隔离
-  旧/新对照确认漂移来源后以当前 ROM 行为基准通过。详细结果见“当前验证记录”。
-- 下一步：用相同 ROM/RNG 初态运行多年 target-slot diagnostics，解释
-  `slot_first/slot_last/slot_uniques/target_modes/selected_targets`，再进入战场 COM。
-- 明确不包含：不把 `0x0808937C` 重新解释为 candidate table；不发明 target
-  repointing heuristic；本轮不宣称整个战略 COM 已完成。
+- 边界：闭合 fixed-seed 多年运行中 `force+0x08/+0x09` 的重写、消费、清理和
+  原始表一致性；同时闭合战争发起移出武将、战后重新插城及攻方胜利城市转属的
+  已确认 raw apply 链。
+- 状态：已完成当前 Python/ROM 地址边界；模拟器逐月差分与整个战略 COM 仍开放。
+- ROM 证据：`0x08097734` 在 mode `0` 经 `0x08097808 -> 0x080097AC`、非零 mode
+  经 `0x08097822 -> 0x08009640` 移出选中武将；`0x0805EC7C -> 0x08009924`
+  在 `0x0805EA54` 战后结算重新插城；攻方胜利按
+  `0x0808DC1C -> 0x0808B7C4 -> 0x0805EE54 -> 0x080097AC` 清目标城旧链，
+  再经 `0x0808DC20 -> 0x0808B6CC -> 0x0808B794 -> 0x080AC004` 转移 owner。
+  相关完整函数体
+  SHA-256 已锁定为 `e91971af...`、`7516f928...`、`b8ba5264...`、
+  `2662c73a...` 和 `1a79612d...`。
+- 实际验证：六剧本各 36 个月，共 `216` 月、planner `4114` 次、决策 `2188`
+  次、RNG 请求 `772647` 次；unexplained/raw mismatch/stale slot/初始链异常/
+  运行链异常全部为 `0`，四项 target-slot fixture 为 `4/4`，manifest SHA-256
+  `78b064914d7487a7d7d7e06cca9bc8a8e598493181697f4a84d1ad1c9b4777ec`。
+  ROM-anchored strategic audit `226/226`、battle gameplay audit `65/65`；六剧本
+  72 个月年度回归 `5/5`、RNG `154109`。
+- 失败边界：六剧本 600 个月完局 gate 为 `0/6`；最终非中立城数依次为
+  `4/3/2/3/0/18`，中立城数为 `39/40/41/40/43/25`。这证明中立/空城 COM
+  路径仍未闭合，不得恢复 guessed neutral-claim fallback。
+- 下一步：从战场 COM dispatch root、逐单位行动顺序和 action priority 开始；
+  另保留相同初态、相同 RNG 序列的模拟器逐月 target-slot 差分任务。
 
 ## 协作仓库状态
 
@@ -105,14 +103,12 @@
 
 ### 闭合战略目标规划的长期验证
 
-状态：caller、月度 cadence、mask/filter 与单势力 planner 调用已闭合；多年
-target-slot 结果和模拟器逐月对比开放。`0x0808937C` 是 scenario random setup，
-不是 candidate table。
+状态：caller、月度 cadence、mask/filter、单势力 planner 调用和 fixed-seed
+多年 Python target-slot 结果已闭合；模拟器逐月对比开放。`0x0808937C` 是
+scenario random setup，不是 candidate table。
 
 所需工作：
 
-- 用 fixed-seed 多年 diagnostics 解释全部 slot 重写时点和消费结果。
-- 验证边境、同盟、战争、势力崩溃和剧本载入变化后的陈旧目标处理。
 - 与模拟器相同初态、相同 RNG 序列逐月比较 target mode、目标势力和目标城市。
 
 验收条件：
@@ -268,7 +264,14 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   `0x020106A0` 缓存、`0x02013506/0x02013507` resume/order、200 次洗牌 RNG、
   `0x0800FF0C` 外层/嵌套 caller 和 `0x0801A4B8/0x0801A4E0` 进度尾。
 - `0x0806202C/0x08062260/0x0806212C/0x08062234` 的参数方向、mask 位和全部
-  固定 mask caller；排除项是多年 target-slot 结果，不是调用链或 mask surface。
+  固定 mask caller。
+- fixed-seed 六剧本 36 个月 target-slot 回归已锁定 planner、decision、完整 RNG
+  请求序列、slot 写入/消费/清理、载入同步及 owned-officer raw 链不变量；排除项
+  是模拟器逐月差分，不是 Python 长期结果。
+- `0x08097734 -> 0x080097AC/0x08009640` 战前移出、
+  `0x0805EA54 -> 0x08009924` 战后插城，以及攻方胜利
+  `0x0808B7C4 -> 0x0805EE54 -> 0x080097AC` 清旧链后
+  `0x0808B794 -> 0x080AC004` 转属已进入战斗结算。
 
 不得把这份列表缩写成“战略 AI 完成”或“战斗完成”。
 
@@ -284,8 +287,13 @@ legacy faithful-COM policy exclusions: OK
 alliance candidate head preappend 0x0801AA80: OK
 strategic audit: 226/226 OK
 strategic smoke: problem_count 0
+battle gameplay audit: 65/65 OK
+target-slot long-run: OK, scenarios=6, months=216, expected=4/4
+target-slot long-run: planner=4114, decisions=2188, RNG requests=772647
+target-slot long-run: unexplained=0, raw_mismatches=0, stale_slots=0, chain_issues=0
 all-scenario turn regression: OK, scenarios=6, months=72, expected=5/5
-all-scenario turn regression RNG calls: 152892
+all-scenario turn regression RNG calls: 154109
+all-scenario full-game regression: FAILED, completed=0/6, max_months=600
 tracked Python in-memory compile: 110/110
 ```
 

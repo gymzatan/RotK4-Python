@@ -206,6 +206,14 @@ GBA_BATTLE_SAME_SIDE_NON_PRIMARY_RETREAT_FOLLOWUP_ADDR = 0x08057F54
 GBA_BATTLE_RETREAT_CITY_APPLY_SELECTOR_ADDR = 0x08057AA8
 GBA_BATTLE_RETREAT_CITY_AUTO_PICKER_ADDR = 0x08057944
 GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR = 0x0805746C
+GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_ADDR = 0x0805EA54
+GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_CITY_INSERT_CALL_SITE = 0x0805EC7C
+GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_CITY_INSERT_ADDR = 0x08009924
+GBA_BATTLE_CAPTURE_CITY_OWNED_CHAIN_CLEAR_ADDR = 0x0808B7C4
+GBA_BATTLE_CAPTURE_CITY_OWNED_CHAIN_CLEAR_CALL_SITE = 0x0808DC1C
+GBA_BATTLE_CAPTURE_CITY_OFFICER_REMOVE_ADDR = 0x0805EE54
+GBA_BATTLE_CAPTURE_CITY_OFFICER_REMOVE_CALL_SITE = 0x0808B802
+GBA_BATTLE_CAPTURE_CITY_SIMPLE_REMOVE_ADDR = 0x080097AC
 GBA_BATTLE_RETREAT_WAITING_TARGET_SELECTOR_ADDR = 0x080583D0
 GBA_BATTLE_RETREAT_WAITING_OFFICER_APPLY_ADDR = 0x080588EC
 GBA_BATTLE_RETREAT_PRISONER_TARGET_SELECTOR_ADDR = 0x08058760
@@ -3602,13 +3610,12 @@ def _battle_ai_move_single_officer_to_city_0805746c(state: Any, actor: Any, targ
     actor.city_id = int(getattr(target_city, 'id', target_city_id))
     actor.force_id = actor_force_id if actor_force_id != 0xFF else int(getattr(actor, 'force_id', -1))
     actor.is_captured = False
+    # `0x08057AA8 -> 0x0805746C` only selects the retreat destination, updates
+    # battle readiness and applies the pursuit tail.  Full-ROM BL scans show no
+    # `0x08009924`, `0x080A8990` or `0x080AC004` call here.  Strategic city
+    # insertion (and a possible neutral-city owner transfer) is deferred to
+    # `0x0805EA54 -> 0x08009924` during battle settlement.
     neutral_claimed = False
-    if target_owner_before == 0xFF and actor_force_id != 0xFF:
-        target_city.force_id = int(actor_force_id)
-        force = _get_force(state, int(actor_force_id))
-        if force is not None:
-            _append_unique(getattr(force, 'cities', []), int(getattr(target_city, 'id', target_city_id)))
-        neutral_claimed = True
     return {
         'ok': True,
         'apply_addr': GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR,
@@ -3619,6 +3626,7 @@ def _battle_ai_move_single_officer_to_city_0805746c(state: Any, actor: Any, targ
         'target_owner_before_080a8960': int(target_owner_before),
         'target_owner_after': int(getattr(target_city, 'force_id', -1)),
         'neutral_city_claimed': bool(neutral_claimed),
+        'strategic_city_insert_pending_0805ea54': True,
     }
 
 
@@ -6872,6 +6880,31 @@ def _sync_battle_force_target_descriptor_raw(force: Any) -> None:
     force.gba_runtime_raw_record = bytes(buf)
 
 
+def _sync_battle_force_com_target_slots_raw(force: Any) -> None:
+    sync = getattr(force, 'sync_com_target_slots_raw_record', None)
+    if callable(sync):
+        sync()
+        return
+    raw = getattr(force, 'gba_runtime_raw_record', b'')
+    if isinstance(raw, str):
+        try:
+            raw = bytes.fromhex(raw)
+        except ValueError:
+            raw = b''
+    elif isinstance(raw, bytearray):
+        raw = bytes(raw)
+    elif isinstance(raw, memoryview):
+        raw = raw.tobytes()
+    elif not isinstance(raw, bytes):
+        raw = b''
+    buf = bytearray(raw[:0x38] + bytes(max(0, 0x38 - len(raw))))
+    alliance = int(getattr(force, 'com_alliance_target_force_slot', -1))
+    attack = int(getattr(force, 'com_attack_target_force_slot', -1))
+    buf[0x08] = 0xFF if alliance < 0 else (alliance & 0xFF)
+    buf[0x09] = 0xFF if attack < 0 else (attack & 0xFF)
+    force.gba_runtime_raw_record = bytes(buf)
+
+
 def _battle_force_owned_city_ids(state: Any, force: Any) -> list[int]:
     fid = int(getattr(force, 'id', -1))
     out: list[int] = []
@@ -6928,6 +6961,17 @@ def _battle_cleanup_collapsed_force_refs(state: Any, collapsed_force: Any) -> in
             force.diplomacy_descriptor_field = 0
             _sync_battle_force_target_descriptor_raw(force)
             changed += 1
+        sync_com_slots = False
+        if int(getattr(force, 'com_alliance_target_force_slot', -1)) == target_id:
+            force.com_alliance_target_force_slot = -1
+            changed += 1
+            sync_com_slots = True
+        if int(getattr(force, 'com_attack_target_force_slot', -1)) == target_id:
+            force.com_attack_target_force_slot = -1
+            changed += 1
+            sync_com_slots = True
+        if sync_com_slots:
+            _sync_battle_force_com_target_slots_raw(force)
     return changed
 
 
@@ -6974,6 +7018,8 @@ def _battle_rebuild_force_runtime_after_city_change(state: Any, force: Any) -> d
                     released_officers.append(oid)
             force.officers = []
             force.ruler_id = -1
+            force.com_alliance_target_force_slot = -1
+            force.com_attack_target_force_slot = -1
             force.target_force_slot = -1
             force.target_city_id = -1
             force.diplomacy_descriptor_field = 0
@@ -6983,6 +7029,7 @@ def _battle_rebuild_force_runtime_after_city_change(state: Any, force: Any) -> d
             force.city_report_levels = {}
             force.at_war_with = []
             force.trade_partners = []
+            _sync_battle_force_com_target_slots_raw(force)
             _sync_battle_force_target_descriptor_raw(force)
             cleaned_refs = _battle_cleanup_collapsed_force_refs(state, force)
 
@@ -7141,10 +7188,89 @@ def _battle_runtime_retreat_city(state: Any, battle: Any, officer_id: int):
     return None
 
 
-def _move_battle_settlement_officer_to_city(state: Any, officer: Any, city: Any, force_id: int) -> None:
+def _battle_capture_clear_city_owned_chain_0808b7c4(state: Any, city: Any) -> dict[str, Any]:
+    """Execute the attacker-victory city-chain clear before owner transfer."""
+    if city is None:
+        return {'ok': False, 'reason': 'city_missing'}
+    try:
+        from ..game.strategic_ai import gba_recruit_relocate_simple_owned_remove_surface_080097ac
+    except Exception:  # pragma: no cover - standalone uploaded-file layout
+        from strategic_ai import gba_recruit_relocate_simple_owned_remove_surface_080097ac  # type: ignore
+
+    city_id = int(getattr(city, 'id', -1))
+    calls: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    while True:
+        head_id = int(getattr(city, 'head_owned_officer_id', -1))
+        if head_id < 0 or head_id == 0xFFFF:
+            break
+        if head_id in seen:
+            raise ValueError(f'0x0808B7C4 city {city_id} repeated head officer {head_id}')
+        seen.add(head_id)
+        officer = _get_officer(state, head_id)
+        if officer is None:
+            raise ValueError(f'0x0808B7C4 city {city_id} head officer {head_id} is missing')
+        runtime_a = bytes(getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b'')
+        lane_offset = (head_id - 1) * 0x14 + 0x09
+        if lane_offset < 0 or lane_offset >= len(runtime_a):
+            raise ValueError(f'0x0805EE54 officer {head_id} runtime-A lane is missing')
+        lane_city_id = int(runtime_a[lane_offset]) & 0xFF
+        trace = dict(gba_recruit_relocate_simple_owned_remove_surface_080097ac(
+            state,
+            lane_city_id,
+            head_id,
+        ))
+        remove_trace = dict(trace.get('remove_trace_080093c8', {}) or {})
+        if not bool(remove_trace.get('removed', False)):
+            raise ValueError(
+                f'0x0808B7C4 -> 0x0805EE54 could not remove head officer {head_id} '
+                f'from runtime lane city {lane_city_id}'
+            )
+        setattr(officer, 'battle_runtime_strategic_chain_removed_pending_insert', True)
+        setattr(officer, 'battle_runtime_strategic_chain_remove_addr', GBA_BATTLE_CAPTURE_CITY_SIMPLE_REMOVE_ADDR)
+        setattr(officer, 'battle_runtime_origin_city_id_0808b7c4', lane_city_id)
+        calls.append({
+            'head_officer_id': head_id,
+            'runtime_lane_city_id_08006dc8': lane_city_id,
+            'officer_remove_addr': GBA_BATTLE_CAPTURE_CITY_OFFICER_REMOVE_ADDR,
+            'officer_remove_call_site': GBA_BATTLE_CAPTURE_CITY_OFFICER_REMOVE_CALL_SITE,
+            'simple_remove_addr': GBA_BATTLE_CAPTURE_CITY_SIMPLE_REMOVE_ADDR,
+            'simple_remove_call_site': 0x0805EE7A,
+            'trace_080097ac': trace,
+        })
+    detail = {
+        'ok': True,
+        'addr': GBA_BATTLE_CAPTURE_CITY_OWNED_CHAIN_CLEAR_ADDR,
+        'call_site': GBA_BATTLE_CAPTURE_CITY_OWNED_CHAIN_CLEAR_CALL_SITE,
+        'city_id': city_id,
+        'remove_calls': tuple(calls),
+        'removed_officer_ids': tuple(int(row['head_officer_id']) for row in calls),
+        'native_call_pending': False,
+    }
+    setattr(state, 'gba_last_battle_capture_city_owned_chain_clear_0808b7c4', dict(detail))
+    history = list(getattr(state, 'gba_battle_capture_city_owned_chain_clear_history_0808b7c4', []) or [])
+    history.append(dict(detail))
+    setattr(state, 'gba_battle_capture_city_owned_chain_clear_history_0808b7c4', history[-64:])
+    return detail
+
+
+def _move_battle_settlement_officer_to_city(state: Any, officer: Any, city: Any, force_id: int) -> dict[str, Any]:
     if officer is None or city is None:
-        return
+        return {'applied': False, 'reason': 'officer_or_city_missing'}
     oid = int(getattr(officer, 'id', -1))
+    insert_trace: dict[str, Any] = {}
+    prelaunch_removed = bool(getattr(officer, 'battle_runtime_prelaunch_owned_chain_removed_08097734', False))
+    strategic_chain_removed = bool(getattr(officer, 'battle_runtime_strategic_chain_removed_pending_insert', False)) or prelaunch_removed
+    if strategic_chain_removed:
+        try:
+            from ..game.strategic_ai import gba_recruit_relocate_city_insert_surface_08009924
+        except Exception:  # pragma: no cover - standalone uploaded-file layout
+            from strategic_ai import gba_recruit_relocate_city_insert_surface_08009924  # type: ignore
+        insert_trace = dict(gba_recruit_relocate_city_insert_surface_08009924(
+            state,
+            int(getattr(city, 'id', -1)),
+            oid,
+        ))
     for existing_city in list(getattr(state, 'cities', []) or []):
         if existing_city is not None:
             _remove_from_list_once(getattr(existing_city, 'stationed_officers', []), oid)
@@ -7152,6 +7278,27 @@ def _move_battle_settlement_officer_to_city(state: Any, officer: Any, city: Any,
     officer.city_id = int(getattr(city, 'id', -1))
     officer.force_id = int(force_id)
     officer.is_captured = False
+    setattr(officer, 'battle_runtime_prelaunch_owned_chain_removed_08097734', False)
+    setattr(officer, 'battle_runtime_strategic_chain_removed_pending_insert', False)
+    detail = {
+        'applied': True,
+        'settlement_addr': GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_ADDR,
+        'city_insert_call_site': GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_CITY_INSERT_CALL_SITE,
+        'city_insert_addr': GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_CITY_INSERT_ADDR,
+        'officer_id': oid,
+        'target_city_id': int(getattr(city, 'id', -1)),
+        'force_id': int(force_id),
+        'prelaunch_owned_chain_removed_08097734': prelaunch_removed,
+        'strategic_chain_removed_pending_insert': strategic_chain_removed,
+        'strategic_chain_remove_addr': int(getattr(officer, 'battle_runtime_strategic_chain_remove_addr', 0) or 0),
+        'city_insert_08009924': insert_trace,
+        'native_city_insert_pending': not strategic_chain_removed,
+    }
+    setattr(officer, 'gba_last_battle_officer_settlement_0805ea54', dict(detail))
+    history = list(getattr(state, 'gba_battle_officer_settlement_history_0805ea54', []) or [])
+    history.append(dict(detail))
+    setattr(state, 'gba_battle_officer_settlement_history_0805ea54', history[-256:])
+    return detail
 
 
 def _write_battle_city_raw_u16(city: Any, offset: int, value: int) -> None:
@@ -7218,6 +7365,15 @@ def gba_battle_apply_strategic_settlement(
         'reason': 'not_evaluated',
         'transferred_city_ids': (),
     }
+    capture_city_chain_clear_0808b7c4: dict[str, Any] = {
+        'ok': True,
+        'executed': False,
+        'reason': 'attacker_did_not_capture_target_city',
+    }
+    city_owner_transfer_080ac004: dict[str, Any] = {
+        'executed': False,
+        'reason': 'attacker_did_not_capture_target_city',
+    }
 
     attacker_active_ids = [int(getattr(off, 'id', -1)) for off, unit, _side in _alive_unit_rows(state, battle, 0)]
     defender_active_ids = [int(getattr(off, 'id', -1)) for off, unit, _side in _alive_unit_rows(state, battle, 1)]
@@ -7244,9 +7400,19 @@ def gba_battle_apply_strategic_settlement(
     attacker_active_participant_ids = _unique_ints(attacker_active_ids + attacker_defeated_ids)
 
     if target_city is not None and attacker_won:
-        target_city.force_id = attacker_force_id
+        capture_city_chain_clear_0808b7c4 = _battle_capture_clear_city_owned_chain_0808b7c4(state, target_city)
+        capture_city_chain_clear_0808b7c4['executed'] = True
+        try:
+            from ..game.strategic_ai import gba_city_owner_transfer_surface_080ac004
+        except Exception:  # pragma: no cover - standalone uploaded-file layout
+            from strategic_ai import gba_city_owner_transfer_surface_080ac004  # type: ignore
+        city_owner_transfer_080ac004 = dict(gba_city_owner_transfer_surface_080ac004(
+            state,
+            int(target_city.id),
+            attacker_force_id,
+        ))
+        city_owner_transfer_080ac004['executed'] = True
         changed_owner = True
-        _sync_force_city_lists(attacker_force, defender_force, int(target_city.id), True)
         # Move active attacking participants into the captured city.  Units that
         # already ran away keep their troops and stay at the source city.
         for oid in attacker_active_participant_ids:
@@ -7279,10 +7445,7 @@ def gba_battle_apply_strategic_settlement(
             if retreat_city_id >= 0 and oid in defender_ids:
                 retreat_city = _get_city(state, retreat_city_id)
                 if retreat_city is not None:
-                    _append_unique(getattr(retreat_city, 'stationed_officers', []), oid)
-                    off.city_id = int(retreat_city.id)
-                    off.force_id = defender_force_id
-                    off.is_captured = False
+                    _move_battle_settlement_officer_to_city(state, off, retreat_city, defender_force_id)
             else:
                 _move_battle_settlement_officer_to_city(state, off, target_city, defender_force_id)
                 off.is_captured = True
@@ -7448,6 +7611,8 @@ def gba_battle_apply_strategic_settlement(
         'force_target_descriptor_events_count': len(descriptor_events),
         'native_force_target_descriptor_event_pending': False,
         'force_absorption_event': dict(force_absorption_event),
+        'capture_city_chain_clear_0808b7c4': dict(capture_city_chain_clear_0808b7c4),
+        'city_owner_transfer_080ac004': dict(city_owner_transfer_080ac004),
         'absorbed_force_city_ids': tuple(int(cid) for cid in tuple(force_absorption_event.get('transferred_city_ids', ()) or ())),
         'force_runtime_events': tuple(dict(e) for e in force_runtime_events),
         'force_contact_matrix_event': dict(force_contact_matrix_event),

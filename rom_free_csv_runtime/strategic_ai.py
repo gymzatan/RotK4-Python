@@ -480,6 +480,8 @@ GBA_RECRUIT_RELOCATE_REPLACEMENT_SELECT_08009590_ADDR = 0x08009590
 GBA_RECRUIT_RELOCATE_REPLACEMENT_SELECT_08009590_END_ADDR = 0x08009640
 GBA_RECRUIT_RELOCATE_OWNED_REMOVE_08009640_ADDR = 0x08009640
 GBA_RECRUIT_RELOCATE_OWNED_REMOVE_08009640_END_ADDR = 0x080097AC
+GBA_RECRUIT_RELOCATE_SIMPLE_OWNED_REMOVE_080097AC_ADDR = 0x080097AC
+GBA_RECRUIT_RELOCATE_SIMPLE_OWNED_REMOVE_080097AC_END_ADDR = 0x080098D0
 GBA_OFFICER_CITY_CHAIN_INSERT_080092FC_ADDR = 0x080092FC
 GBA_OFFICER_CITY_CHAIN_REMOVE_080093C8_ADDR = 0x080093C8
 GBA_OFFICER_CITY_SLOT5_REMOVE_WRAPPER_08009AF8_ADDR = 0x08009AF8
@@ -1814,6 +1816,22 @@ GBA_RECRUIT_RELOCATE_OWNED_REMOVE_CALL_WINDOW_08009640: tuple[tuple[int, int], .
     (0x08009786, GBA_OFFICER_TASK_KIND_SETTER_0800727C_ADDR),
     (0x08009792, 0x080AB080),
     (0x0800979E, GBA_CITY_NEIGHBOR_FLAG_CLEAR_080AB0DC_ADDR),
+)
+GBA_RECRUIT_RELOCATE_SIMPLE_OWNED_REMOVE_CALL_WINDOW_080097AC: tuple[tuple[int, int], ...] = (
+    (0x080097C4, 0x080A82A0),
+    (0x080097CE, GBA_OFFICER_CITY_CHAIN_REMOVE_080093C8_ADDR),
+    (0x080097D8, GBA_CITY_RUNTIME_HALFWORD_0C_GETTER_080A8434_ADDR),
+    (0x080097F4, GBA_CITY_RUNTIME_HALFWORD_0C_SETTER_080A8458_ADDR),
+    (0x080097FE, GBA_CITY_RUNTIME_HALFWORD_0E_GETTER_080A83E4_ADDR),
+    (0x0800981A, GBA_CITY_RUNTIME_HALFWORD_0E_SETTER_080A8408_ADDR),
+    (0x08009824, 0x08007B9C),
+    (0x08009836, GBA_OFFICER_RUNTIME_A_0100_CLEAR_08007C00_ADDR),
+    (0x08009840, 0x08007344),
+    (0x08009870, GBA_STRATEGIC_COM_CITY_POLICY_OFFICER_SLOT_GETTER_080A9F98_ADDR),
+    (0x0800988E, GBA_STRATEGIC_COM_CITY_POLICY_OFFICER_SLOT_CLEAR_080AA070_ADDR),
+    (0x080098AC, GBA_OFFICER_TASK_KIND_SETTER_0800727C_ADDR),
+    (0x080098B8, 0x080AB080),
+    (0x080098C4, GBA_CITY_NEIGHBOR_FLAG_CLEAR_080AB0DC_ADDR),
 )
 GBA_RECRUIT_APPLY_TAIL_CALL_WINDOW_0809ACA0: tuple[tuple[int, int], ...] = (
     (0x0809ACBC, 0x08007C38),
@@ -4784,13 +4802,15 @@ def gba_recruit_relocate_captive_remove_surface_08009c04(
     status_after = (status_before & (~0x0200 & 0xFFFF)) & 0xFFFF
     runtime_a_table[status_start] = status_after & 0xFF
     runtime_a_table[status_start + 1] = (status_after >> 8) & 0xFF
+    previous_officer_id = int(remove_trace.get("previous_officer_id", 0xFFFF)) & 0xFFFF
+    changed_officer_ids = (oid,) if previous_officer_id == 0xFFFF else (oid, previous_officer_id)
     _commit_relocate_tables_0800a0bc(
         state,
         city_runtime_table,
         runtime_a_table,
         runtime_b_table,
         city_ids=(city_u8,),
-        officer_ids=(oid,),
+        officer_ids=changed_officer_ids,
     )
     detail = {
         "addr": GBA_RECRUIT_RELOCATE_CAPTIVE_REMOVE_08009C04_ADDR,
@@ -4963,13 +4983,15 @@ def gba_recruit_relocate_owned_remove_surface_08009640(
         head_offset,
         oid,
     )
+    previous_officer_id = int(remove_trace.get("previous_officer_id", 0xFFFF)) & 0xFFFF
+    changed_officer_ids = (oid,) if previous_officer_id == 0xFFFF else (oid, previous_officer_id)
     _commit_relocate_tables_0800a0bc(
         state,
         city_runtime_table,
         runtime_a_table,
         runtime_b_table,
         city_ids=(city_u8,),
-        officer_ids=(oid,),
+        officer_ids=changed_officer_ids,
     )
     lower_calls: list[dict[str, Any]] = [
         {"call_site": 0x08009658, "target": 0x080A82A0, "args": (city_u8,), "result": head_offset},
@@ -5166,6 +5188,186 @@ def gba_recruit_relocate_owned_remove_surface_08009640(
         "native_call_pending": False,
     }
     setattr(state, "gba_last_recruit_relocate_owned_remove_08009640", detail)
+    return detail
+
+
+def gba_recruit_relocate_simple_owned_remove_surface_080097ac(
+    state: Any,
+    city_id: int,
+    officer_id: int,
+) -> dict[str, Any]:
+    """Execute GBA ``0x080097AC(city, officer)`` owned-chain removal path."""
+    city_u8 = int(city_id) & 0xFF
+    oid = int(officer_id) & 0xFFFF
+    city = _state_get_city(state, city_u8)
+    officer = _state_get_officer(state, oid)
+    if city is None or officer is None:
+        raise ValueError(f"0x080097AC requires city {city_u8} and officer {oid}")
+    city_runtime_table = _city_runtime_table_raw_for_write_02018588(state)
+    runtime_a_table = _officer_runtime_a_table_raw_for_write_02013a88(state)
+    runtime_b_table = _officer_runtime_b_table_raw_for_write_020159c8(state)
+    head_offset = _city_runtime_table_offset_080a8188(city_u8) + GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET
+    remove_trace = _scenario_data_module()._remove_officer_from_city_chain_080093c8(
+        city_runtime_table,
+        runtime_a_table,
+        runtime_b_table,
+        head_offset,
+        oid,
+    )
+    previous_officer_id = int(remove_trace.get("previous_officer_id", 0xFFFF)) & 0xFFFF
+    changed_officer_ids = (oid,) if previous_officer_id == 0xFFFF else (oid, previous_officer_id)
+    _commit_relocate_tables_0800a0bc(
+        state,
+        city_runtime_table,
+        runtime_a_table,
+        runtime_b_table,
+        city_ids=(city_u8,),
+        officer_ids=changed_officer_ids,
+    )
+    lower_calls: list[dict[str, Any]] = [
+        {"call_site": 0x080097C4, "target": 0x080A82A0, "args": (city_u8,), "result": head_offset},
+        {
+            "call_site": 0x080097CE,
+            "target": GBA_OFFICER_CITY_CHAIN_REMOVE_080093C8_ADDR,
+            "args": (head_offset, oid),
+            "trace": remove_trace,
+        },
+    ]
+
+    office_slot_rows: list[dict[str, Any]] = []
+    for offset, getter_addr, setter_addr, getter_site, setter_site in (
+        (0x0C, GBA_CITY_RUNTIME_HALFWORD_0C_GETTER_080A8434_ADDR, GBA_CITY_RUNTIME_HALFWORD_0C_SETTER_080A8458_ADDR, 0x080097D8, 0x080097F4),
+        (0x0E, GBA_CITY_RUNTIME_HALFWORD_0E_GETTER_080A83E4_ADDR, GBA_CITY_RUNTIME_HALFWORD_0E_SETTER_080A8408_ADDR, 0x080097FE, 0x0800981A),
+    ):
+        getter = _city_runtime_halfword_get_surface_080a83e4_080a8434(
+            state,
+            city_u8,
+            offset=offset,
+            addr=getter_addr,
+            call_site=getter_site,
+        )
+        lower_calls.append(getter)
+        before = int(getter["return_value"]) & 0xFFFF
+        row: dict[str, Any] = {"offset": offset, "before": before}
+        if before == oid:
+            setter = _city_runtime_halfword_set_surface_080a8408_080a8458(
+                state,
+                city_u8,
+                0xFFFF,
+                offset=offset,
+                addr=setter_addr,
+                call_site=setter_site,
+            )
+            lower_calls.append(setter)
+            row.update({"branch": "removed_officer_cleared", "after": 0xFFFF})
+        else:
+            row.update({"branch": "different_officer_unchanged", "after": before})
+        office_slot_rows.append(row)
+
+    old_0100 = int(bool(_officer_runtime_a_0100_test_08007b9c(_state_get_officer(state, oid))))
+    lower_calls.append({"call_site": 0x08009824, "target": 0x08007B9C, "args": (oid,), "result": old_0100})
+    clear_0100 = None
+    if old_0100:
+        clear_0100 = gba_officer_runtime_a_0100_clear_surface_08007c00(state, oid)
+        lower_calls.append(
+            {
+                "call_site": 0x08009836,
+                "target": GBA_OFFICER_RUNTIME_A_0100_CLEAR_08007C00_ADDR,
+                "args": (oid,),
+                "trace": clear_0100,
+            }
+        )
+
+    _, officer_b = _officer_runtime_b_raw_buffer_for_write_0800680c(state, oid)
+    task_nibble = (int(officer_b[GBA_OFFICER_RUNTIME_B_TASK_KIND_OFFSET]) >> 4) & 0x0F
+    task_domain = 0xFF if task_nibble == 0x0F else task_nibble
+    lower_calls.append({"call_site": 0x08009840, "target": 0x08007344, "args": (oid,), "result": task_domain})
+    policy_rows: list[dict[str, Any]] = []
+    if task_domain != 0xFF:
+        for slot in range(2):
+            slot_trace = gba_strategic_com_city_policy_officer_slot_getter_surface_080a9f98(
+                state, city_u8, task_domain, slot
+            )
+            lower_calls.append(
+                {
+                    "call_site": 0x08009870,
+                    "target": GBA_STRATEGIC_COM_CITY_POLICY_OFFICER_SLOT_GETTER_080A9F98_ADDR,
+                    "args": (city_u8, task_domain, slot),
+                    "trace": slot_trace,
+                    "result": int(slot_trace["return_value"]) & 0xFFFF,
+                }
+            )
+            row = {"slot_index": slot, "officer_id": int(slot_trace["return_value"]) & 0xFFFF}
+            if int(slot_trace["return_value"]) == oid:
+                clear_trace = gba_strategic_com_city_policy_officer_slot_clear_surface_080aa070(
+                    state, city_u8, task_domain, slot
+                )
+                lower_calls.append(
+                    {
+                        "call_site": 0x0800988E,
+                        "target": GBA_STRATEGIC_COM_CITY_POLICY_OFFICER_SLOT_CLEAR_080AA070_ADDR,
+                        "args": (city_u8, task_domain, slot),
+                        "trace": clear_trace,
+                    }
+                )
+                row.update({"branch": "matching_slot_cleared_break", "clear_trace_080aa070": clear_trace})
+                policy_rows.append(row)
+                break
+            row["branch"] = "different_officer_continue"
+            policy_rows.append(row)
+
+    task_clear = gba_officer_task_kind_setter_surface_0800727c(state, oid, 0xFF)
+    lower_calls.append(
+        {
+            "call_site": 0x080098AC,
+            "target": GBA_OFFICER_TASK_KIND_SETTER_0800727C_ADDR,
+            "args": (oid, 0xFF),
+            "trace": task_clear,
+        }
+    )
+    city_flags_before = _city_flag_table_raw_0201c44c(state)
+    _clear_city_flags_080ab080(state, city_u8, 0x002C)
+    city_flags_after = _city_flag_table_raw_0201c44c(state)
+    neighbor_clear = gba_city_neighbor_flag_clear_surface_080ab0dc(state, city_u8, 0x0020)
+    lower_calls.extend(
+        (
+            {
+                "call_site": 0x080098B8,
+                "target": GBA_CITY_FLAG_CLEAR_080AB080_ADDR,
+                "args": (city_u8, 0x002C),
+                "city_flag_table_before": city_flags_before,
+                "city_flag_table_after": city_flags_after,
+            },
+            {
+                "call_site": 0x080098C4,
+                "target": GBA_CITY_NEIGHBOR_FLAG_CLEAR_080AB0DC_ADDR,
+                "args": (city_u8, 0x0020),
+                "trace": neighbor_clear,
+            },
+        )
+    )
+    detail = {
+        "addr": GBA_RECRUIT_RELOCATE_SIMPLE_OWNED_REMOVE_080097AC_ADDR,
+        "end_addr": GBA_RECRUIT_RELOCATE_SIMPLE_OWNED_REMOVE_080097AC_END_ADDR,
+        "python_helper": "gba_recruit_relocate_simple_owned_remove_surface_080097ac",
+        "call_window": tuple(GBA_RECRUIT_RELOCATE_SIMPLE_OWNED_REMOVE_CALL_WINDOW_080097AC),
+        "city_id": city_u8,
+        "officer_id": oid,
+        "owned_head_offset_080a82a0": head_offset,
+        "remove_trace_080093c8": remove_trace,
+        "office_slot_rows": tuple(office_slot_rows),
+        "old_0100_test_08007b9c": old_0100,
+        "old_0100_clear_08007c00": clear_0100,
+        "task_domain_08007344": task_domain,
+        "policy_slot_rows": tuple(policy_rows),
+        "task_clear_0800727c": task_clear,
+        "neighbor_clear_080ab0dc": neighbor_clear,
+        "lower_calls": tuple(lower_calls),
+        "return_value": None,
+        "control_flow_executable": True,
+        "native_call_pending": False,
+    }
+    setattr(state, "gba_last_recruit_relocate_simple_owned_remove_080097ac", detail)
     return detail
 
 
@@ -5494,13 +5696,15 @@ def gba_recruit_relocate_city_insert_surface_08009924(
     status_after = status_before & (~0x0800 & 0xFFFF)
     runtime_a_table[status_start] = status_after & 0xFF
     runtime_a_table[status_start + 1] = (status_after >> 8) & 0xFF
+    tail_officer_id = int(insert_trace.get("tail_before", 0xFFFF)) & 0xFFFF
+    changed_officer_ids = (oid,) if tail_officer_id == 0xFFFF else (oid, tail_officer_id)
     _commit_relocate_tables_0800a0bc(
         state,
         city_runtime_table,
         runtime_a_table,
         runtime_b_table,
         city_ids=(city_u8,),
-        officer_ids=(oid,),
+        officer_ids=changed_officer_ids,
     )
     city_flag_before = _city_flag_table_raw_0201c44c(state)
     _clear_city_flags_080ab080(state, city_u8, 0x002C)
@@ -5566,6 +5770,20 @@ def gba_recruit_relocate_city_insert_surface_08009924(
         "native_call_pending": bool(nested_native_pending),
     }
     setattr(state, "gba_last_recruit_relocate_city_insert_08009924", detail)
+    history = list(getattr(state, "gba_recruit_relocate_city_insert_history_08009924", []) or [])
+    history.append({
+        "history_index": int(getattr(state, "gba_recruit_relocate_city_insert_history_index_08009924", 0) or 0),
+        "city_id": city_u8,
+        "officer_id": oid,
+        "linked_root_08009040": linked_root,
+        "insert_mode": str(insert_trace.get("insert_mode", "")),
+        "head_before": int(insert_trace.get("head_before", 0xFFFF)) & 0xFFFF,
+        "head_after": int(insert_trace.get("head_after", 0xFFFF)) & 0xFFFF,
+        "tail_before": int(insert_trace.get("tail_before", 0xFFFF)) & 0xFFFF,
+        "target_next_after": int(insert_trace.get("target_next_after", 0xFFFF)) & 0xFFFF,
+    })
+    state.gba_recruit_relocate_city_insert_history_08009924 = history[-512:]
+    state.gba_recruit_relocate_city_insert_history_index_08009924 = history[-1]["history_index"] + 1
     return detail
 
 
@@ -5618,13 +5836,15 @@ def gba_recruit_relocate_core_surface_0800a0bc(
             old_city,
             oid,
         )
+        previous_officer_id = int(remove_trace.get("previous_officer_id", 0xFFFF)) & 0xFFFF
+        changed_officer_ids = (oid,) if previous_officer_id == 0xFFFF else (oid, previous_officer_id)
         _commit_relocate_tables_0800a0bc(
             state,
             city_runtime_table,
             runtime_a_table,
             runtime_b_table,
             city_ids=(old_city,),
-            officer_ids=(oid,),
+            officer_ids=changed_officer_ids,
         )
         lower_calls.append(
             {
@@ -25098,7 +25318,6 @@ def _sync_officer_runtime_a_record_from_table_080067c4(state: Any, officer_id: i
     setattr(officer, "force_id", -1 if owner == 0xFF else owner)
     setattr(officer, "city_id", -1 if lane == 0xFF else lane)
     setattr(officer, "status_b09", lane)
-    setattr(officer, "status_b09_lane_value", lane)
 
 
 def _sync_officer_runtime_b_record_from_table_0800680c(state: Any, officer_id: int, runtime_b_table: bytes | bytearray) -> None:
@@ -28204,13 +28423,38 @@ def _force_target_relation_scan_gate_080d0658(current_force_id: int) -> dict[str
     }
 
 
-def _record_force_target_planner_0800ff0c(state: Any, detail: Mapping[str, Any]) -> None:
+def _diagnostic_rng_call_index(rng: Any) -> int:
+    calls = getattr(rng, "calls", None)
+    if calls is None:
+        return -1
+    try:
+        return len(calls)
+    except (TypeError, AttributeError):
+        return int(calls) if isinstance(calls, int) else -1
+
+
+def _record_force_target_planner_0800ff0c(
+    state: Any,
+    detail: Mapping[str, Any],
+    rng: Any | None = None,
+) -> None:
     record = dict(detail)
     try:
+        history_index = int(getattr(state, "gba_force_target_planner_history_index", 0) or 0)
+        record["history_index"] = int(history_index)
+        record["rng_call_index_after"] = _diagnostic_rng_call_index(rng)
+        if isinstance(detail, dict):
+            detail.update(
+                {
+                    "history_index": int(history_index),
+                    "rng_call_index_after": int(record["rng_call_index_after"]),
+                }
+            )
         setattr(state, "gba_last_force_target_planner_0800ff0c", record)
         history = list(getattr(state, "gba_force_target_planner_history", []) or [])
         history.append(record)
         setattr(state, "gba_force_target_planner_history", history[-96:])
+        setattr(state, "gba_force_target_planner_history_index", history_index + 1)
     except Exception:
         pass
 
@@ -28337,10 +28581,25 @@ def _force_target_alliance_subplanner_0800ff0c(
     return detail
 
 
-def _force_target_planner_0800ff0c(state: Any, force: Any, rng: Any) -> Mapping[str, Any]:
+def _force_target_planner_0800ff0c(
+    state: Any,
+    force: Any,
+    rng: Any,
+    *,
+    caller_addr: int | None = None,
+) -> Mapping[str, Any]:
     current_force_id = _int_attr(force, "id", -1)
+    caller_kind = {
+        0x0801A2AE: "outer_0801a2ae",
+        0x0801A06E: "nested_0801a06e",
+    }.get(int(caller_addr) if caller_addr is not None else -1, "direct_surface")
     detail: dict[str, Any] = {
         "addr": GBA_FORCE_TARGET_PLANNER_0800FF0C_ADDR,
+        "caller_addr": int(caller_addr) if caller_addr is not None else 0,
+        "caller_kind": str(caller_kind),
+        "year": _int_attr(state, "current_year", -1),
+        "month": _int_attr(state, "current_month", -1),
+        "rng_call_index_before": _diagnostic_rng_call_index(rng),
         "current_force_id": int(current_force_id),
         "valid_missing_gate_addr": GBA_FORCE_VALID_MISSING_GATE_08061D6C_ADDR,
         "status_gate_addr": GBA_FORCE_STATUS_GATE_08061604_ADDR,
@@ -28370,15 +28629,15 @@ def _force_target_planner_0800ff0c(state: Any, force: Any, rng: Any) -> Mapping[
     }
     if force is None or not (0 <= int(current_force_id) <= 0x14):
         detail["reason"] = "0x0800FF0C skipped invalid current force"
-        _record_force_target_planner_0800ff0c(state, detail)
+        _record_force_target_planner_0800ff0c(state, detail, rng)
         return detail
     if _force_missing_valid_word_08061d6c(state, int(current_force_id)):
         detail["reason"] = "0x08061D6C valid-word gate returned nonzero"
-        _record_force_target_planner_0800ff0c(state, detail)
+        _record_force_target_planner_0800ff0c(state, detail, rng)
         return detail
     if _force_status_gate_08061604(force):
         detail["reason"] = "0x08061604 force status gate returned nonzero"
-        _record_force_target_planner_0800ff0c(state, detail)
+        _record_force_target_planner_0800ff0c(state, detail, rng)
         return detail
 
     category_raw = _materialize_city_category_work_0200e890(state, int(current_force_id))
@@ -28397,7 +28656,7 @@ def _force_target_planner_0800ff0c(state: Any, force: Any, rng: Any) -> Mapping[
     detail["gate"] = dict(gate)
     if bool(gate.get("skip", True)):
         detail["reason"] = str(gate.get("reason", "0x0800DCEC skipped target planning"))
-        _record_force_target_planner_0800ff0c(state, detail)
+        _record_force_target_planner_0800ff0c(state, detail, rng)
         return detail
 
     priority = _force_priority_target_08062d18(state, int(current_force_id))
@@ -28466,7 +28725,7 @@ def _force_target_planner_0800ff0c(state: Any, force: Any, rng: Any) -> Mapping[
     detail["alliance_target_after"] = int(_force_com_alliance_target_08060a88(force))
     detail["executed"] = True
     detail["reason"] = "0x0800FF0C attack target planner executed"
-    _record_force_target_planner_0800ff0c(state, detail)
+    _record_force_target_planner_0800ff0c(state, detail, rng)
     return detail
 
 
@@ -32769,7 +33028,14 @@ def _execute_strategic_com_city_buffer_tail_08012968(
     if nested_reachable:
         summary_raw = _force_summary_rebuild_08061b4c(state)
         _materialize_city_category_work_0200e890(state, int(current_force_id))
-        target_planner = dict(_force_target_planner_0800ff0c(state, force, rng))
+        target_planner = dict(
+            _force_target_planner_0800ff0c(
+                state,
+                force,
+                rng,
+                caller_addr=0x0801A06E,
+            )
+        )
     work_0200e890 = _raw_bytes_value(getattr(state, "gba_city_report_value_work_0200e890_raw", b""))
     if not work_0200e890:
         raise ValueError("0x08019FA8 requires 0x0200E890 work from the outer 0x0801A2AE planner")
@@ -32885,7 +33151,14 @@ def execute_strategic_com_turn(
             except Exception:
                 pass
             return history
-        outer_target_planner = dict(_force_target_planner_0800ff0c(state, force, rng))
+        outer_target_planner = dict(
+            _force_target_planner_0800ff0c(
+                state,
+                force,
+                rng,
+                caller_addr=0x0801A2AE,
+            )
+        )
         city_buffer_build = gba_strategic_com_upper_turn_city_buffer_build_surface_0801a2b2(
             state,
             current_force_id=_int_attr(force, "id", -1),
@@ -32929,10 +33202,16 @@ def execute_strategic_com_turn(
             state,
             {
                 "addr": GBA_FORCE_TARGET_PLANNER_0800FF0C_ADDR,
+                "caller_addr": 0x0801A2AE,
+                "caller_kind": "outer_0801a2ae",
+                "year": _int_attr(state, "current_year", -1),
+                "month": _int_attr(state, "current_month", -1),
+                "rng_call_index_before": -1,
                 "current_force_id": _int_attr(force, "id", -1),
                 "executed": False,
                 "reason": "0x0800FF0C requires ROM RNG",
             },
+            rng,
         )
         if not allow_war:
             try:
@@ -32945,7 +33224,60 @@ def execute_strategic_com_turn(
     for _ in range(max(1, int(max_actions))):
         if ai.remaining_days <= 0:
             break
+        rng_call_index_before = _diagnostic_rng_call_index(rng)
         decision = ai.decide_next()
+        if allow_war:
+            selector_target_force_id = int(
+                dict(decision.war_target_selector or {}).get("selected_target_force_id", -1)
+            )
+            selector_target_force = _state_get_force(state, selector_target_force_id)
+            decision_target_city = _state_get_city(state, int(decision.target_city_id))
+            decision_record = {
+                "caller_addr": GBA_STRATEGIC_COM_UPPER_CALLER_ADDR,
+                "year": _int_attr(state, "current_year", -1),
+                "month": _int_attr(state, "current_month", -1),
+                "force_id": _int_attr(force, "id", -1),
+                "alliance_target_force_slot": _force_com_alliance_target_08060a88(force),
+                "attack_target_force_slot": _force_com_attack_target_08060ad8(force),
+                "selector_target_force_id": int(selector_target_force_id),
+                "selector_target_force_head_city_id": (
+                    _force_head_city_08060a40(selector_target_force)
+                    if selector_target_force is not None
+                    else -1
+                ),
+                "decision_target_city_owner_id": (
+                    _int_attr(decision_target_city, "force_id", -1)
+                    if decision_target_city is not None
+                    else -1
+                ),
+                "rng_call_index_before": int(rng_call_index_before),
+                "rng_call_index_after": _diagnostic_rng_call_index(rng),
+                "decision": decision.as_dict(),
+            }
+            try:
+                decision_history_index = int(
+                    getattr(state, "gba_strategic_com_decision_history_index", 0) or 0
+                )
+                decision_record["history_index"] = int(decision_history_index)
+                state_history = list(
+                    getattr(state, "gba_strategic_com_decision_history", []) or []
+                )
+                state_history.append(dict(decision_record))
+                setattr(state, "gba_last_strategic_com_decision_08019b4c", dict(decision_record))
+                setattr(state, "gba_strategic_com_decision_history", state_history[-96:])
+                setattr(
+                    state,
+                    "gba_strategic_com_decision_history_index",
+                    decision_history_index + 1,
+                )
+                force_history = list(
+                    getattr(force, "gba_strategic_com_decision_history", []) or []
+                )
+                force_history.append(dict(decision_record))
+                setattr(force, "gba_last_strategic_com_decision_08019b4c", dict(decision_record))
+                setattr(force, "gba_strategic_com_decision_history", force_history[-96:])
+            except Exception:
+                pass
         if allow_war and decision.action is StrategicAction.PASS_:
             break
         execution = execute_strategic_decision(state, force, decision)
@@ -33091,6 +33423,7 @@ __all__ = [
     "gba_recruit_relocate_captive_remove_surface_08009c04",
     "gba_recruit_relocate_city_insert_surface_08009924",
     "gba_recruit_relocate_owned_remove_surface_08009640",
+    "gba_recruit_relocate_simple_owned_remove_surface_080097ac",
     "gba_recruit_relocate_core_surface_0800a0bc",
     "gba_recruit_apply_tail_surface_0809aca0",
     "gba_strategic_com_resource_balance_recruit_relocate_wrapper_surface_0800a2ac",

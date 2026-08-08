@@ -1491,6 +1491,15 @@ def build_scenario(scenario_id: int) -> GameState:
         except Exception:
             from csv_game_data import load_scenario_from_csv, read_global_runtime_template_02013500, read_runtime_raw_table  # type: ignore
         state = load_scenario_from_csv(sid)
+        for force in list(getattr(state, "forces", []) or []):
+            raw_record = getattr(force, "gba_runtime_raw_record", b"")
+            if isinstance(raw_record, str):
+                try:
+                    raw_record = bytes.fromhex(raw_record)
+                except ValueError:
+                    raw_record = b""
+            if isinstance(raw_record, (bytes, bytearray)) and len(raw_record) == int(_force_runtime.GBA_FORCE_RUNTIME_STRIDE):
+                _force_runtime.hydrate_force_from_gba_force_runtime_record(force, raw_record)
         state.gba_officer_runtime_a_table_raw = _materialize_scenario_officer_runtime_a_padding(read_runtime_raw_table(
             f"scenario_{sid}_officer_runtime_a",
             int(_officer_runtime.GBA_OFFICER_RUNTIME_A_TABLE_SIZE),

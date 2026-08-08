@@ -64,8 +64,9 @@ diagnostic 必须 patch 该对象。
 势力崩溃或失去全部城市时，其他势力 target slot 中对它的引用会被清除，并同步
 raw byte。
 
-随时间写入目标的直接 caller、月度刷新节奏和单势力双次 planner 调用已经在声明
-范围内闭合；多年运行中的目标变化仍需矩阵验证。
+随时间写入目标的直接 caller、月度刷新节奏、单势力双次 planner 调用和
+fixed-seed 六剧本 36 个月目标变化已在声明范围内闭合；只剩相同初态和 RNG 序列
+的模拟器逐月差分。
 
 ### Active-war 入口 gate
 
@@ -176,8 +177,8 @@ focused audit 固定 direct caller、上层 xref、参数 bridge、函数体哈�
 洗牌 runtime mapping，并在该 setup path 写随机关系和攻击槽。它不是 candidate
 table，也不与 `0x08062260/0x0806202C` 合并成候选表任务。
 
-`0x0808937C` 之外的 target planner caller、更新节奏和 mask/filter 已按下节
-闭合；`force+0x08/+0x09` 的长期变化仍需完整矩阵验证。
+`0x0808937C` 之外的 target planner caller、更新节奏、mask/filter 和 Python
+长期矩阵已按下节闭合；`force+0x08/+0x09` 仍需模拟器逐月差分。
 
 ### 目标规划与月度调度
 
@@ -209,8 +210,11 @@ table，也不与 `0x08062260/0x0806202C` 合并成候选表任务。
 审计。
 
 当前 Python 已按这一 cadence 执行外层/嵌套 planner、月度计数缓存、势力表洗牌、
-resume index 和 sentinel epilogue。仍未闭合的是多年运行中的 target slot 变化与
-模拟器逐月对比，不能据此宣称整个战略 COM 完成。
+resume index 和 sentinel epilogue。fixed-seed 六剧本 36 个月回归记录完整 slot
+写入、消费、清理、载入同步和 RNG 请求序列：216 个月内 planner 4114 次、决策
+2188 次、RNG 请求 772647 次，unexplained change、raw mismatch、stale slot 和
+owned-officer chain issue 全部为 0，四项 fixture 为 4/4。模拟器逐月对比仍未
+闭合，不能据此宣称整个战略 COM 完成。
 
 diagnostic 至少应记录：
 
@@ -221,6 +225,36 @@ diagnostic 至少应记录：
 - candidate count 和 source-soldier gate。
 - resolver score call 和 selected city。
 - relation 和 alliance gate。
+
+### 战争武将链与攻城转属 apply
+
+战争发起、退却和结算不能只修改 `City.stationed_officers` 或 `Officer.city_id`：
+
+```text
+0x08097734 selected 5x3 scan
+  mode 0    -> 0x08097808 -> 0x080097AC(source_city, officer)
+  mode != 0 -> 0x08097822 -> 0x08009640(source_city, officer)
+
+0x0805746C retreat-city / pursuit writeback
+  -> 不插入战略 owned-officer 链
+0x0805EA54 battle officer settlement
+  -> 0x0805EC7C -> 0x08009924(city, officer)
+
+attacker victory:
+0x0808DC1C -> 0x0808B7C4
+  -> 0x0805EE54 -> 0x080097AC，逐个清目标城旧武将链
+0x0808DC20 -> 0x0808B6CC
+  -> 0x0808B794 -> 0x080AC004(city, winner_force)
+```
+
+`0x080097AC` 同时清匹配的 city `+0x0C/+0x0E` 任官槽、runtime-A `0x0100`、
+CITY policy slot、task kind 和相关 city flags；没有替补人选 fallback。攻城 owner
+转移必须发生在战后武将 `0x08009924` 插入前，否则插入 helper 会从旧 live raw
+city table 把旧 owner 重新物化。玩家和 COM 共用这套 settlement apply。
+
+owned-officer 链的 object record 与 live central table 必须同步相同字段：city
+`+0x02/+0x03` head、runtime-A `+0x00/+0x01` next 和 `+0x09` city lane。长期
+fixture 每月检查循环、越界和跨城重复，六剧本初始与运行中问题均为 0。
 
 ## 战场架构
 
@@ -336,12 +370,13 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 
 建议依赖顺序：
 
-1. target-slot planning。
-2. 战场 COM dispatch 和 action priority。
-3. 战场 move 和 target scoring。
-4. 独立城市转属事件本体与干净的玩家可见事件日志。
-5. 难度盘点。
-6. 外部策略最终化。
-7. 完整矩阵。
+1. 战场 COM dispatch 和 action priority。
+2. 战场 move 和 target scoring。
+3. 独立城市转属事件本体与干净的玩家可见事件日志。
+4. 难度盘点。
+5. 外部策略最终化。
+6. 完整矩阵。
+
+target-slot 的模拟器逐月差分作为并列证据任务保留，不阻塞战场 COM 地址调查。
 
 每轮迭代都更新 `TASKS.md`，不要等全部项目结束后再写。

@@ -115,6 +115,12 @@ from rotk_game.data.battle_loop import (  # noqa: E402
     GBA_BATTLE_RETREAT_CITY_APPLY_SELECTOR_ADDR,
     GBA_BATTLE_RETREAT_CITY_AUTO_PICKER_ADDR,
     GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR,
+    GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_ADDR,
+    GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_CITY_INSERT_CALL_SITE,
+    GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_CITY_INSERT_ADDR,
+    GBA_BATTLE_CAPTURE_CITY_OWNED_CHAIN_CLEAR_ADDR,
+    GBA_BATTLE_CAPTURE_CITY_OFFICER_REMOVE_ADDR,
+    GBA_BATTLE_CAPTURE_CITY_SIMPLE_REMOVE_ADDR,
     GBA_BATTLE_RETREAT_PURSUIT_DAMAGE_APPLY_ADDR,
     GBA_BATTLE_RETREAT_PURSUIT_SUPPLY_TRANSFER_ADDR,
     GBA_BATTLE_RETREAT_PURSUIT_INFLICTED_TEXT_PTR,
@@ -143,6 +149,7 @@ from rotk_game.data.battle_loop import (  # noqa: E402
     _try_battle_ai_off_top_ladder_080227ec,
     _try_battle_ai_off_zako_ladder_080228f8,
     _battle_ai_move_officer_to_city_0805746c,
+    _move_battle_settlement_officer_to_city,
     gba_battle_apply_strategic_settlement,
 )
 from rotk_game.game.commands import (  # noqa: E402
@@ -204,6 +211,11 @@ GBA_BATTLE_COM_ROM_ANCHOR_SHA256 = {
     "08057AA8_retreat_city_apply_selector": (GBA_BATTLE_RETREAT_CITY_APPLY_SELECTOR_ADDR, "bc0b88ef30fb1666d8ddf71991f2432c7a85c4d3c2225da44348dcd4b395168c"),
     "08057944_retreat_city_auto_picker": (GBA_BATTLE_RETREAT_CITY_AUTO_PICKER_ADDR, "6abe77f3189ec2d18a3ae4dd3700f3be8c546e106f1d5f2e074c78c1b612a7da"),
     "0805746C_retreat_officer_city_apply": (GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR, "e338161b2ae0dc676a98091accb036d3a6f181485b9b162906aac6d4674202d4"),
+    "0805EA54_battle_officer_strategic_settlement": (GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_ADDR, "fe17981c8a4d37876d163b4a51d6a246386acb809ec543c06a1440710ca50ae6"),
+    "0808B7C4_capture_city_owned_chain_clear": (GBA_BATTLE_CAPTURE_CITY_OWNED_CHAIN_CLEAR_ADDR, "3cd8b55892960e9b6cf0646b2c0e7636a6a017d9a527812f4a368805f42c322c"),
+    "0805EE54_capture_city_officer_remove": (GBA_BATTLE_CAPTURE_CITY_OFFICER_REMOVE_ADDR, "39939492d983a49ee855bb19b9b8ea05fa47ed1eaf5fb746813672c56495d505"),
+    "080097AC_simple_owned_chain_remove": (GBA_BATTLE_CAPTURE_CITY_SIMPLE_REMOVE_ADDR, "eda265c254a8978309769a4141b90af84fa5ad68096ae690a189c2bb92d3ae83"),
+    "08097734_war_prelaunch_selected_scan": (commands_module.GBA_WAR_PRELAUNCH_SELECTED_SCAN_ADDR, "47259f70a1402329a6a2a3173d9fa7537d487ea29fa8ddebf0353c31860cebe1"),
     "08057130_retreat_pursuit_supply_transfer": (GBA_BATTLE_RETREAT_PURSUIT_SUPPLY_TRANSFER_ADDR, "6930a10672eb0089080dbd774ec4ba85ba1f7a96ce7fca297daab03574de0d28"),
     "080571C8_retreat_pursuit_damage_apply": (GBA_BATTLE_RETREAT_PURSUIT_DAMAGE_APPLY_ADDR, "351aee1943c77b68a144f13b8d0bab4fe9919aa0281809fc8c9a7d1054b3d20f"),
     "0805CAA8_retreat_destination_predicate": (GBA_BATTLE_RETREAT_DESTINATION_PREDICATE_ADDR, "f3e66d62418caba00a541d66a2794bcc784fa07e37104c357349f243b157e436"),
@@ -402,6 +414,15 @@ GBA_BATTLE_COM_ROM_ANCHOR_SHA256 = {
     "0805ECA4_run_away_status_clear_tail": (battle_loop_module.GBA_BATTLE_RUN_AWAY_STATUS_CLEAR_TAIL_ADDR, "37c2061714ae877cb905200e55d9298ca71bb11d6aa8b8be03b76e9fe8f4062a"),
 }
 
+GBA_BATTLE_SETTLEMENT_ROM_BODY_SHA256 = {
+    "080097AC_simple_owned_chain_remove": (0x080097AC, 0x080098D0, "e91971afcf23e2c8414b965a4e9e073e43462034784a135ecdaf1469f96434c8"),
+    "0805EA54_battle_officer_strategic_settlement": (0x0805EA54, 0x0805ECA4, "2662c73af0930c78da4755971130c05299c739cf4d9ee1761d6400c34ff97978"),
+    "08097734_war_prelaunch_selected_scan": (0x08097734, 0x080978CC, "1a79612d51b4d5f09ac5fadec2aabf7803d367eb718ffc2cce06418a8681fce9"),
+    "0808B7C4_capture_city_owned_chain_clear": (0x0808B7C4, 0x0808B814, "7516f928808b301e8b0672f90941d2541a9337ef23845a03407105a5f85d250a"),
+    "0805EE54_capture_city_officer_remove": (0x0805EE54, 0x0805EEA0, "b8ba5264c8569c60a5aef4c9be4a2e3b9aa0181b9d25c5ce35ff4c5ab0b61503"),
+}
+
+
 CAPABILITY_FLAGS = (
     (1 << 16) | (1 << 18) | (1 << 19) | (1 << 20) |
     (1 << 21) | (1 << 22) | (1 << 24) | (1 << 25) | (1 << 26)
@@ -421,6 +442,15 @@ def audit_battle_com_rom_function_anchors() -> None:
         actual = hashlib.sha256(blob).hexdigest()
         if actual != expected_sha:
             raise AssertionError(f"{name}: ROM anchor mismatch {actual} != {expected_sha}")
+    for name, (start_addr, end_addr, expected_sha) in GBA_BATTLE_SETTLEMENT_ROM_BODY_SHA256.items():
+        start = (int(start_addr) & ~1) - GBA_ROM_BASE
+        end = (int(end_addr) & ~1) - GBA_ROM_BASE
+        blob = rom[start:end]
+        if len(blob) != end - start:
+            raise AssertionError(f"{name}: truncated ROM body at 0x{int(start_addr):08X}")
+        actual = hashlib.sha256(blob).hexdigest()
+        if actual != expected_sha:
+            raise AssertionError(f"{name}: ROM body mismatch {actual} != {expected_sha}")
 
 
 class BattleFixture:
@@ -2574,6 +2604,12 @@ def audit_settlement_collapses_last_city_force() -> None:
     defender_force.cities = [target_city_id]
     attacker_force.at_war_with = [defender_force_id]
     defender_force.at_war_with = [attacker_force_id]
+    attacker_force.com_alliance_target_force_slot = defender_force_id
+    attacker_force.com_attack_target_force_slot = defender_force_id
+    defender_force.com_alliance_target_force_slot = attacker_force_id
+    defender_force.com_attack_target_force_slot = attacker_force_id
+    attacker_force.sync_com_target_slots_raw_record()
+    defender_force.sync_com_target_slots_raw_record()
 
     for attacker, unit in fx.attackers:
         _place_unit(fx.state, attacker, unit, int(unit.x), int(unit.y), troops=9000, unit_type=0)
@@ -2598,6 +2634,14 @@ def audit_settlement_collapses_last_city_force() -> None:
         raise AssertionError(f"collapsed defender ruler not cleared: {getattr(defender_force, 'ruler_id', None)}")
     if defender_force_id in list(getattr(attacker_force, "at_war_with", []) or []):
         raise AssertionError(f"attacker still references collapsed defender war state: {attacker_force.at_war_with}")
+    if int(getattr(attacker_force, "com_alliance_target_force_slot", -2)) != -1 or int(getattr(attacker_force, "com_attack_target_force_slot", -2)) != -1:
+        raise AssertionError("attacker still references collapsed defender in COM target slots")
+    if int(getattr(defender_force, "com_alliance_target_force_slot", -2)) != -1 or int(getattr(defender_force, "com_attack_target_force_slot", -2)) != -1:
+        raise AssertionError("collapsed defender COM target slots were not cleared")
+    attacker_raw = bytes(getattr(attacker_force, "gba_runtime_raw_record", b"") or b"")
+    defender_raw = bytes(getattr(defender_force, "gba_runtime_raw_record", b"") or b"")
+    if attacker_raw[0x08:0x0A] != b"\xFF\xFF" or defender_raw[0x08:0x0A] != b"\xFF\xFF":
+        raise AssertionError("last-city collapse did not sync-clear raw force+0x08/+0x09")
     _assert_no_true_pending("settlement_collapses_last_city_force", settlement)
 
 
@@ -2976,6 +3020,109 @@ def audit_linked_root_triplet_materialization() -> None:
         raise AssertionError(f"skill capability collector did not select helper member only: {taunt}")
 
 
+def audit_com_prelaunch_remove_and_neutral_retreat_settlement() -> None:
+    _reset_rng()
+    set_language("chs")
+    state = build_scenario(1)
+    apply_language_to_state(state, "chs")
+    force = state.get_force(10)
+    source_city = state.get_city(37)
+    target_city = state.get_city(39)
+    neutral_city = state.get_city(38)
+    commands_module._set_gba_city_payload_soldiers_100(source_city, 100)
+    auto_surface = commands_module.gba_war_com_auto_unit_rows_080b8e10(
+        state,
+        force,
+        source_city,
+        target_city,
+    )
+    auto_rows = [dict(row) for row in tuple(auto_surface.get("rows", ()) or ())]
+    if not auto_rows:
+        raise AssertionError(f"scenario 1 force 10 has no mode-3 auto formation row: {auto_surface}")
+    attacker_ids = [
+        int(oid)
+        for row in auto_rows
+        for oid in tuple(row.get("officer_ids", ()) or ())
+    ]
+    actor_id = int(tuple(auto_rows[0].get("officer_ids", ()) or ())[0])
+    actor = state.get_officer(actor_id)
+
+    def raw_owned_chain(city) -> tuple[int, ...]:
+        city_raw = bytes(getattr(city, "gba_runtime_raw_record", b"") or b"")
+        current = (int(city_raw[2]) | (int(city_raw[3]) << 8)) if len(city_raw) >= 4 else 0xFFFF
+        table = bytes(getattr(state, "gba_officer_runtime_a_table_raw", b"") or b"")
+        rows: list[int] = []
+        seen: set[int] = set()
+        while current != 0xFFFF:
+            if current in seen:
+                raise AssertionError(f"owned-officer chain cycle at {current}")
+            seen.add(current)
+            rows.append(current)
+            start = (current - 1) * 0x14
+            if start < 0 or start + 1 >= len(table):
+                raise AssertionError(f"owned-officer chain record missing for {current}")
+            current = int(table[start]) | (int(table[start + 1]) << 8)
+        return tuple(rows)
+
+    if actor_id not in raw_owned_chain(source_city):
+        raise AssertionError(f"prelaunch fixture actor {actor_id} is not in city 37 raw owned chain")
+    launch = gba_war_launch_apply(
+        state,
+        force,
+        source_city,
+        target_city,
+        attacker_ids,
+        unit_rows=auto_rows,
+        carried_gold=0,
+        carried_food=0,
+        carried_catapults=0,
+        carried_rams=0,
+        reinforcement=False,
+        mode_selector=commands_module.GBA_WAR_COM_ACTIVE_MODE_SELECTOR,
+    )
+    if not bool(launch.get("battle_scene_ready", False)):
+        raise AssertionError(f"mode-3 prelaunch fixture failed: {launch}")
+    prelaunch = dict(launch.get("prelaunch_scan_08097734", {}) or {})
+    if int(prelaunch.get("addr", 0) or 0) != commands_module.GBA_WAR_PRELAUNCH_SELECTED_SCAN_ADDR:
+        raise AssertionError(f"0x08097734 prelaunch record missing: {prelaunch}")
+    if int(prelaunch.get("remove_branch_addr", 0) or 0) != commands_module.GBA_WAR_PRELAUNCH_NONZERO_REMOVE_ADDR:
+        raise AssertionError(f"mode-3 prelaunch did not select 0x08009640: {prelaunch}")
+    if bool(prelaunch.get("native_remove_pending", True)):
+        raise AssertionError(f"mode-3 0x08009640 removal remained pending: {prelaunch}")
+    if actor_id in raw_owned_chain(source_city):
+        raise AssertionError(f"0x08097734 did not remove actor {actor_id} from source raw chain")
+
+    neutral_raw_before = bytes(getattr(neutral_city, "gba_runtime_raw_record", b"") or b"")
+    if len(neutral_raw_before) <= 0x18 or neutral_raw_before[0x18] != 0xFF:
+        raise AssertionError("scenario 1 city 38 is not neutral in raw runtime data")
+    retreat = _battle_ai_move_officer_to_city_0805746c(state, actor, int(neutral_city.id), battle=state.battle, flag=1)
+    if not bool(retreat.get("ok", False)):
+        raise AssertionError(f"0x0805746C retreat projection failed: {retreat}")
+    neutral_raw_after_retreat = bytes(getattr(neutral_city, "gba_runtime_raw_record", b"") or b"")
+    if neutral_raw_after_retreat[0x18] != 0xFF or int(getattr(neutral_city, "force_id", -1)) != -1:
+        raise AssertionError(f"0x0805746C incorrectly claimed neutral city before settlement: {retreat}")
+    if not bool(retreat.get("strategic_city_insert_pending_0805ea54", False)):
+        raise AssertionError(f"0x0805746C did not expose deferred 0x0805EA54 insertion: {retreat}")
+
+    settlement = _move_battle_settlement_officer_to_city(state, actor, neutral_city, int(force.id))
+    neutral_raw_after = bytes(getattr(neutral_city, "gba_runtime_raw_record", b"") or b"")
+    actor_raw_after = bytes(getattr(actor, "gba_runtime_a_raw_record", b"") or b"")
+    if int(settlement.get("settlement_addr", 0) or 0) != GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_ADDR:
+        raise AssertionError(f"0x0805EA54 settlement trace missing: {settlement}")
+    if int(settlement.get("city_insert_call_site", 0) or 0) != GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_CITY_INSERT_CALL_SITE:
+        raise AssertionError(f"0x0805EC7C insertion call site missing: {settlement}")
+    if int(settlement.get("city_insert_addr", 0) or 0) != GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_CITY_INSERT_ADDR:
+        raise AssertionError(f"0x08009924 insertion target missing: {settlement}")
+    if bool(settlement.get("native_city_insert_pending", True)):
+        raise AssertionError(f"0x0805EA54 city insertion remained pending: {settlement}")
+    if neutral_raw_after[0x18] != int(force.id) or int(getattr(neutral_city, "force_id", -1)) != int(force.id):
+        raise AssertionError(f"0x08009924 -> 0x080AC004 did not claim neutral city: {settlement}")
+    if len(actor_raw_after) <= 9 or actor_raw_after[9] != int(neutral_city.id):
+        raise AssertionError(f"0x08009924 did not write actor city lane: {settlement}")
+    if actor_id not in raw_owned_chain(neutral_city):
+        raise AssertionError(f"0x08009924 did not insert actor {actor_id} into city 38 raw chain")
+
+
 def audit_war_launch_records_keep_visible_history() -> None:
     state = SimpleNamespace()
     force = SimpleNamespace(id=1)
@@ -3016,6 +3163,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("deployment_passable_cells", audit_deployment_passable_cells),
     ("deployment_special_probe_0804db74", audit_deployment_special_probe_0804db74),
     ("linked_root_triplet_materialization", audit_linked_root_triplet_materialization),
+    ("com_prelaunch_remove_and_neutral_retreat_settlement", audit_com_prelaunch_remove_and_neutral_retreat_settlement),
     ("war_launch_records_keep_visible_history", audit_war_launch_records_keep_visible_history),
     ("move", audit_move),
     ("direct_move_08030194", audit_direct_move_08030194),

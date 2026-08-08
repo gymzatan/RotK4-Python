@@ -25110,6 +25110,7 @@ def audit_alliance_attack_slot_clear_0809fc28() -> None:
 
 
 def audit_alliance_apply_0809fc68() -> None:
+    state = SimpleNamespace(current_year=190, current_month=3)
     source = SimpleNamespace(
         id=1,
         name="source",
@@ -25128,7 +25129,7 @@ def audit_alliance_apply_0809fc68() -> None:
         com_attack_target_force_slot=1,
         gba_runtime_raw_record=bytes(0x38),
     )
-    detail = commands.gba_alliance_apply_0809fc68(SimpleNamespace(), source, target, 1)
+    detail = commands.gba_alliance_apply_0809fc68(state, source, target, 1)
     raw = commands.gba_alliance_raw_from_years(1)
     _assert(detail["addr"] == commands.GBA_AUTO_DIPLOMACY_ALLIANCE_APPLY_ADDR, "0x0809FC68 addr mismatch")
     _assert(detail["alliance_term_raw"] == raw, "0x0809FC68 alliance raw mismatch")
@@ -25150,6 +25151,12 @@ def audit_alliance_apply_0809fc68() -> None:
     _assert(int(target.com_attack_target_force_slot) == -1, "0x0809FC68 target attack slot value mismatch")
     _assert(bytes(source.gba_runtime_raw_record)[0x09] == 0xFF, "0x0809FC68 source raw +0x09 mismatch")
     _assert(bytes(target.gba_runtime_raw_record)[0x09] == 0xFF, "0x0809FC68 target raw +0x09 mismatch")
+    _assert(detail["source_attack_slot_before"] == 2 and detail["target_attack_slot_before"] == 1, "0x0809FC68 slot-before diagnostic mismatch")
+    _assert(detail["source_attack_slot_after"] == -1 and detail["target_attack_slot_after"] == -1, "0x0809FC68 slot-after diagnostic mismatch")
+    _assert(detail["source_attack_slot_raw_after"] == 0xFF and detail["target_attack_slot_raw_after"] == 0xFF, "0x0809FC68 raw slot diagnostic mismatch")
+    _assert(detail["year"] == 190 and detail["month"] == 3, "0x0809FC68 date diagnostic mismatch")
+    _assert(dict(getattr(state, "gba_last_alliance_apply_0809fc68", {}) or {}) == detail, "0x0809FC68 last diagnostic mismatch")
+    _assert(list(getattr(state, "gba_alliance_apply_history", []) or []) == [detail], "0x0809FC68 history diagnostic mismatch")
 
 
 def audit_officer_runtime_low_helpers_08006880_08006dfc_08007b34() -> None:
@@ -26514,6 +26521,17 @@ def audit_global_runtime_work_header_sync_02013500() -> None:
 
 
 def audit_force_target_planner_0800ff0c() -> None:
+    class RecordingPlannerRng:
+        def __init__(self, values: list[int]) -> None:
+            self.values = list(values)
+            self.calls: list[int] = []
+
+        def rand(self, n: int) -> int:
+            self.calls.append(int(n))
+            if not self.values:
+                return 0
+            return int(self.values.pop(0)) % max(1, int(n))
+
     forces = [_planner_force(i, 20 + i) for i in range(21)]
     forces[0] = _planner_force(0, 0, alliance=6)
     forces[5].cities = [5]
@@ -26534,7 +26552,15 @@ def audit_force_target_planner_0800ff0c() -> None:
     _force_contact_matrix_set_bit0_pair_0806258c(state, 0, 5)
     _force_contact_matrix_set_bit0_pair_0806258c(state, 0, 6)
 
-    detail = dict(_force_target_planner_0800ff0c(state, forces[0], FixedRng([0, 1])))
+    planner_rng = RecordingPlannerRng([0, 1])
+    detail = dict(
+        _force_target_planner_0800ff0c(
+            state,
+            forces[0],
+            planner_rng,
+            caller_addr=0x0801A2AE,
+        )
+    )
     _assert(detail.get("addr") == GBA_FORCE_TARGET_PLANNER_0800FF0C_ADDR, "0x0800FF0C planner addr mismatch")
     gate = dict(detail.get("gate", {}))
     _assert(gate.get("addr") == GBA_FORCE_TARGET_PLANNER_GATE_0800DCEC_ADDR, "0x0800DCEC gate addr mismatch")
@@ -26559,6 +26585,9 @@ def audit_force_target_planner_0800ff0c() -> None:
     _assert(raw[0x08] == int(sub.get("selected_alliance_target", -1)) and raw[0x09] == 6, "0x0800FF0C raw +0x08/+0x09 mismatch")
     _assert(bool(getattr(state, "gba_last_force_target_planner_0800ff0c", {})), "planner last record missing")
     _assert(len(list(getattr(state, "gba_force_target_planner_history", []) or [])) == 1, "planner history missing")
+    _assert(detail.get("caller_addr") == 0x0801A2AE and detail.get("caller_kind") == "outer_0801a2ae", f"planner caller diagnostic mismatch: {detail}")
+    _assert(detail.get("rng_call_index_before") == 0 and detail.get("rng_call_index_after") == len(planner_rng.calls), f"planner RNG range diagnostic mismatch: {detail}")
+    _assert(detail.get("history_index") == 0, f"planner history index mismatch: {detail}")
 
     raw_special_forces = [_planner_force(i, 120 + i) for i in range(21)]
     raw_special_global = bytearray(GBA_GLOBAL_RUNTIME_02013500_SIZE)
@@ -34289,6 +34318,20 @@ def audit_strategic_com_runtime_city_buffer_tail_08019fa8_08012968() -> None:
     moved = tuple(row for row in process_traces if row.get("branch") == "move_apply_executed")
     _assert(moved, f"runtime 0x08012968 should execute at least one 0x0801256C move apply: {dispatch}")
     _assert(any(int(row.get("city_id", -1)) == 32 and int(row.get("selected_neighbor_city_id", -1)) == 31 for row in moved), f"runtime 0x0801256C moved city mismatch: {moved}")
+    planner_history = tuple(
+        dict(row) for row in tuple(getattr(state, "gba_force_target_planner_history", ()) or ())
+        if int(dict(row).get("current_force_id", -1)) == int(getattr(force, "id", -1))
+    )
+    _assert(len(planner_history) >= 2, f"runtime planner caller history missing: {planner_history}")
+    caller_rows = planner_history[-2:]
+    _assert(tuple(row.get("caller_addr") for row in caller_rows) == (0x0801A2AE, 0x0801A06E), f"runtime planner caller order mismatch: {caller_rows}")
+    _assert(tuple(row.get("caller_kind") for row in caller_rows) == ("outer_0801a2ae", "nested_0801a06e"), f"runtime planner caller kinds mismatch: {caller_rows}")
+    decision_record = dict(getattr(state, "gba_last_strategic_com_decision_08019b4c", {}) or {})
+    _assert(decision_record.get("caller_addr") == GBA_STRATEGIC_COM_UPPER_CALLER_ADDR, f"0x08019B4C decision diagnostic missing: {decision_record}")
+    _assert(int(decision_record.get("force_id", -1)) == int(getattr(force, "id", -1)), f"0x08019B4C decision force mismatch: {decision_record}")
+    _assert(isinstance(decision_record.get("decision"), dict), f"0x08019B4C decision payload missing: {decision_record}")
+    _assert(list(getattr(state, "gba_strategic_com_decision_history", []) or [])[-1:] == [decision_record], f"0x08019B4C state decision history mismatch: {decision_record}")
+    _assert(list(getattr(force, "gba_strategic_com_decision_history", []) or [])[-1:] == [decision_record], f"0x08019B4C force decision history mismatch: {decision_record}")
 
 
 def audit_allow_war_com_turn_skips_legacy_python_nonwar_policy() -> None:
@@ -38710,6 +38753,59 @@ def audit_active_war_slot_launch_decision_0808f1d8() -> None:
         gba_force_contact_matrix_02010bd8_raw=bytes(GBA_FORCE_CONTACT_MATRIX_SIZE),
         gba_global_02013500_raw=bytes(GBA_GLOBAL_RUNTIME_02013500_SIZE),
     )
+
+    # This audit executes the mode-3 launch, so its synthetic state must carry
+    # the same raw tables consumed by 0x08097734 -> 0x08009640.  Keeping only
+    # object-level city/officer fields would make the fixture less complete
+    # than the path it is intended to validate.
+    city_runtime_table = bytearray(strategic_ai_module.GBA_CITY_RUNTIME_TABLE_SIZE)
+    for city in cities:
+        city_id = int(city.id)
+        city_base = city_id * strategic_ai_module.GBA_CITY_RUNTIME_STRIDE
+        city_record = bytearray(bytes(getattr(city, "gba_runtime_raw_record", b"") or b""))
+        if len(city_record) < strategic_ai_module.GBA_CITY_RUNTIME_STRIDE:
+            city_record.extend(bytes(strategic_ai_module.GBA_CITY_RUNTIME_STRIDE - len(city_record)))
+        for offset in (
+            strategic_ai_module.GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET,
+            strategic_ai_module.GBA_CITY_RUNTIME_HEAD_SLOT5_OFFSET,
+            strategic_ai_module.GBA_CITY_RUNTIME_HEAD_SLOT6_OFFSET,
+            strategic_ai_module.GBA_CITY_RUNTIME_HEAD_CAPTIVE_OFFSET,
+            strategic_ai_module.GBA_CITY_RUNTIME_OFFICE_CODE2_OFFSET,
+            strategic_ai_module.GBA_CITY_RUNTIME_OFFICE_CODE3_OFFSET,
+        ):
+            city_record[offset:offset + 2] = b"\xFF\xFF"
+        head_id = int(getattr(city, "head_owned_officer_id", -1))
+        head_u16 = 0xFFFF if head_id < 0 else (head_id & 0xFFFF)
+        head_offset = strategic_ai_module.GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET
+        city_record[head_offset:head_offset + 2] = bytes((head_u16 & 0xFF, (head_u16 >> 8) & 0xFF))
+        city_record[strategic_ai_module.GBA_CITY_RUNTIME_NEXT_CITY_OFFSET] = 0xFF
+        city_record[strategic_ai_module.GBA_CITY_RUNTIME_OWNER_FORCE_OFFSET] = int(city.force_id) & 0xFF
+        city_runtime_table[city_base:city_base + strategic_ai_module.GBA_CITY_RUNTIME_STRIDE] = city_record[:strategic_ai_module.GBA_CITY_RUNTIME_STRIDE]
+        city.gba_runtime_raw_record = bytes(city_record[:strategic_ai_module.GBA_CITY_RUNTIME_STRIDE])
+
+    runtime_a_table = bytearray(strategic_ai_module.GBA_OFFICER_RUNTIME_A_TABLE_SIZE)
+    runtime_b_table = bytearray(strategic_ai_module.GBA_OFFICER_RUNTIME_B_TABLE_SIZE)
+    for officer in officers:
+        officer_id = int(officer.id)
+        a_base = (officer_id - 1) * strategic_ai_module.GBA_OFFICER_RUNTIME_A_STRIDE
+        b_base = (officer_id - 1) * strategic_ai_module.GBA_OFFICER_RUNTIME_B_STRIDE
+        next_id = int(getattr(officer, "gba_runtime_a_next_officer_id", -1))
+        next_u16 = 0xFFFF if next_id < 0 else (next_id & 0xFFFF)
+        runtime_a_table[a_base:a_base + 2] = bytes((next_u16 & 0xFF, (next_u16 >> 8) & 0xFF))
+        runtime_a_table[a_base + 0x09] = int(officer.city_id) & 0xFF
+        runtime_a_table[a_base + strategic_ai_module.GBA_OFFICER_RUNTIME_A_OWNER_OFFSET] = int(officer.force_id) & 0xFF
+        runtime_a_table[a_base + strategic_ai_module.GBA_OFFICER_RUNTIME_A_LOYALTY_OFFSET] = int(getattr(officer, "loyalty", 0)) & 0xFF
+        status = (int(getattr(officer, "item_flags", 0)) & 0xFFF0) | (int(getattr(officer, "profile_category_080071e0", 0)) & 0x0F)
+        status_offset = a_base + strategic_ai_module.GBA_OFFICER_RUNTIME_A_STATUS_OFFSET
+        runtime_a_table[status_offset:status_offset + 2] = bytes((status & 0xFF, (status >> 8) & 0xFF))
+        runtime_b_table[b_base + strategic_ai_module.GBA_OFFICER_RUNTIME_B_TASK_KIND_OFFSET] = 0xF0
+        officer.gba_runtime_a_raw_record = bytes(runtime_a_table[a_base:a_base + strategic_ai_module.GBA_OFFICER_RUNTIME_A_STRIDE])
+        officer.gba_runtime_b_raw_record = bytes(runtime_b_table[b_base:b_base + strategic_ai_module.GBA_OFFICER_RUNTIME_B_STRIDE])
+
+    state.gba_city_runtime_table_raw = bytes(city_runtime_table)
+    state.gba_officer_runtime_a_table_raw = bytes(runtime_a_table)
+    state.gba_officer_runtime_b_table_raw = bytes(runtime_b_table)
+    state.gba_city_flag_table_0201c44c_raw = bytes(GBA_CITY_FLAG_TABLE_0201C44C_SIZE)
     state.get_force = lambda fid: force_by_id.get(int(fid))
     state.get_city = lambda cid: city_by_id.get(int(cid))
     state.get_officer = lambda oid: officer_by_id.get(int(oid))
