@@ -315,6 +315,19 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `0x080BB660`，随后由 `0x080BB7C8` 重建五个 aggregate halfword；pass1 天候
   命令和 `0x08023354` action-end 均经 `0x080BB714 -> 0x080BB7C8` 清 active 并
   重建 summary。
+- `0x0804C818` active-summary 后的控制流已接入：`0x0805C5DC` 通过
+  `0x08009070 -> 0x08006F48 -> 0x080615D0` 读取 owner force 对应的
+  `0x0201351D+force` 人控 byte；非人控时按 `0x0200FD28` 和 raw chord
+  `0x030C = L+R+Start+Select` 决定是否直接转 `0x08023780`。
+- 全委任分支按 `0x0804C534` 遍历 mode ring；`0x0804C594` 先等待 A 释放，再对
+  tick `0..300` 逐帧 poll，exact B 接受、exact A 拒绝，并在
+  `59/119/179/239/299` 更新倒计时。`0x080B00D8(0x0201059C,0)` 非零后才沿
+  ring 调 `0x0805BE58(unit,0)`。
+- `0x0805BE20/0x0805BE58` 均先定位 linked root；Unicorn 差分确认 setter 只改
+  root runtime-B `+0x1A bit 0x10`，不改 member record。Python 同步 decoded
+  root、root battle-unit mirror、单 officer raw record 和 full runtime-B table raw。
+- gate 要求调用者显式提供 raw input、confirm 返回以及已经解析的
+  `0x0804C3FC/0x08023780` 返回；缺失或非法输入直接报错，不合成 UI 行为。
 - `0x020221FC` raw block、BattleState/GameState mirror 和 decoded entry mirror
   同步写回；缺失 officer 依 ROM sentinel no-op，损坏长度或 mirror 分叉直接报错。
 - runtime 已按 mode order 执行自动战斗和手动回合的敌方阶段，并保留每项输入、
@@ -322,8 +335,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0804C818` 在 active-summary 之后的 `0x0805C5DC/0x0200FD28/0x030C` 输入
-  分支、`0x080B00D8` 确认窗口、玩家输入和委任解除 gate。
+- `0x0804C3FC -> 0x0804C200 -> 0x0804BD8C` 内的玩家选中单位、移动、接触、
+  攻击、待机和最终 apply tail；当前只桥接调用者显式提供的 `0x0804C3FC`
+  返回，不能据此宣称普通玩家行动已闭合。
 - `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE`。
 - `0x0804AE20` 的完整返回/结果转换，以及上述尾部与 round/battle end 的关系。
 

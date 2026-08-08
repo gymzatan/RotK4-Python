@@ -30,29 +30,38 @@
 
 ## 当前迭代
 
-- 边界：闭合 `0x080BB660/0x080BB714/0x080BB7C8` init-entry active
-  set/clear/aggregate summary raw 写回，并接入 `0x0804C818` early per-step gate 中
-  不依赖真实按键/UI presenter 的确定性状态转换。
-- 状态：已闭合本段确定性 raw-state 边界；整个 `0x0804C818` 与 `HCOM_SYORI`
-  仍开放。
-- 直接证据：已锁定 `0x080BA424`、`0x080BAF1C`、`0x080BAF44`、
-  `0x080BB660`、`0x080BB714`、`0x080BB7C8`、`0x0804C818` 整段 ROM 哈希；
-  确认 22 条真实 entry 后的
-  `base+0x170` sentinel、缺失 officer no-op、set 的两个 linked-root status guard、
-  五 halfword 的完整 slot/mask 投影和 `0x08001BD8(1,0x10,0xFFFF,4,base)` 参数。
-- 实现结果：Python 严格同步 BattleState/GameState 的 `0x280` raw 与 decoded entry
-  mirrors；`0x0804C818` 前缀按 readiness set active，pass1 和 action-end 按 ROM
-  clear active 并重建 summary。raw 长度错误或 mirror 分叉直接报错，不补造。
-- 实际验证：ROM-anchored battle gameplay `67/67`；22 个 one-hot、全 active、
-  sentinel no-op、status guard、early prefix 和 shared action-end focused fixture 均
-  通过；四语言 battle UI、interactive flow、unresolved save/load/resolve 通过；
-  strict save/schema 与 package reproducibility 均 `4/4`。
-- 现存非本轮红项：`war_flow_ui_audit.py` 的 chs reinforcement writeback fixture
-  期望金 `880`、实际 `3280`；未含本轮改动的只读 HEAD archive 也独立复现，故不
-  归因于 init-active 实现，也不改期望值掩盖。
-- 明确不包含：不模拟未经证据闭合的按键等待或 UI 对象；不把
-  `TAIKI_KAIFUKU`、`TAIKI_FIRE`、`0x0804AE20` 结果转换自行并入本轮；不为缺失
-  init-entry 设计 fallback。
+- 边界：闭合 `0x0804C818` 在 active-summary 前缀之后、进入
+  `0x0804C3FC` 之前的 raw-input 与全委任解除控制流，包括
+  `0x0805C5DC`、`0x0200FD28`、`0x030C`、`0x0804C534`、
+  `0x0804C594`、`0x080B00D8` 和 `0x0805BE58` 的参数与状态桥接。
+- 状态：本段 control/data bridge 已闭合；下一边界是
+  `0x0804C3FC -> 0x0804C200 -> 0x0804BD8C` 的实际玩家行动 resolve。
+- 直接证据：已固定 `0x08009070`、`0x080615D0`、`0x0805BE20`、
+  `0x0805BE58`、`0x0805C5DC`、`0x0804C534`、`0x0804C594`、
+  `0x0804C818`、`0x0807F5F0` 和 `0x080B00D8` 的整段 ROM SHA-256；
+  disassembly 确认 owner-force human byte、10-bit raw input、tick `0..300`、
+  exact A/B 分支和 prompt 参数。
+- 运行时证据：Unicorn 以 member `7 -> root 3`、root flags `0x1250` 执行
+  `0x0805BE20/0x0805BE58`；getter 返回 `1`，clear 只把 root runtime-B
+  `+0x1A` 写为 `0x1240`，member 0x1C-byte record 无变化，set 恢复 `0x1250`。
+- 实现结果：`gba_battle_early_per_step_command_gate_0804c818` 要求显式提供
+  per-force human bytes、`0x0200FD28`、global flags、raw input trace、confirm
+  返回和 `0x0804C3FC/0x08023780` 返回；精确执行 early-auto、隐藏 chord、
+  全委任窗口和 linked-root 委任清除。输入耗尽、raw 越过 `0x03FF` 或所需返回
+  缺失直接报错，不合成 UI 行为。
+- 状态写入：`0x0805BE58` 只修改 linked root，并同步 decoded officer、root
+  battle-unit mirror、单 officer runtime-B raw record 和 full runtime-B table raw；
+  member record 不写。
+- 实际验证：ROM-anchored battle gameplay `68/68`；覆盖空 ring、部分/全委任、
+  work-zero、chord mismatch、A-release、exact A/B、301-tick timeout、global
+  bit `0x20`、prompt 接受/拒绝、root/member raw diff 和缺失输入拒绝。四语言
+  battle UI、interactive flow、unresolved save/load/resolve 全通过；strict
+  save/schema 与 package reproducibility 均 `4/4`；tracked Python compile
+  `110/110`。
+- 现存非本轮红项：`war_flow_ui_audit.py` 仍在 chs reinforcement writeback
+  fixture 报金期望 `880`、实际 `3280`；本轮未修改该路径，也不改期望值掩盖。
+- 明确不包含：不模拟 presenter/OAM/frame timing；不猜测 `0x0200FD28` 的上游
+  写入；显式 `0x0804C3FC` 返回桥接不等于普通攻击、移动或待机 apply tail 完成。
 
 ## 协作仓库状态
 
@@ -276,6 +285,9 @@ fixture，否则不得把完整矩阵提交到源码仓库。
 - `0x080BAF1C -> 0x080BB660/0x080BB714 -> 0x080BB7C8` 的 sentinel 搜索、
   active set/clear、五 halfword raw summary 写回已接入；`0x0804C818` 的
   readiness-to-active 前缀和 `0x08023354` 共用 active action-end 有 focused fixture。
+- `0x0804C818` active-summary 后的 owner-human、`0x0200FD28/0x030C`、
+  全委任 timed window、confirm 返回与 linked-root `bit 0x10` 清除已接入；
+  `0x0804C3FC` 的实际玩家行动仍单独开放。
 
 不得把这份列表缩写成“战略 AI 完成”或“战斗完成”。
 
@@ -291,7 +303,7 @@ legacy faithful-COM policy exclusions: OK
 alliance candidate head preappend 0x0801AA80: OK
 strategic audit: 226/226 OK
 strategic smoke: problem_count 0
-battle gameplay audit: 67/67 OK
+battle gameplay audit: 68/68 OK
 target-slot long-run: OK, scenarios=6, months=216, expected=4/4
 target-slot long-run: planner=4114, decisions=2188, RNG requests=772647
 target-slot long-run: unexplained=0, raw_mismatches=0, stale_slots=0, chain_issues=0

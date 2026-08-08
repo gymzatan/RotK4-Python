@@ -69,8 +69,11 @@ python -S battle_save_load_audit.py
 上传。该 audit 当前还校验 `0x081E47D4` mode 表、dispatch/score/preview/turn、
 `0x0804C818`、init-active sentinel/set/clear/summary 函数整段哈希、`SET_TURNTBL`
 readiness 写入、`0x08023594` 两个评分分支、稳定降序、五项 skip gate、22 个
-one-hot aggregate 投影、缺失 officer no-op、early active prefix 以及共用 action-end。
-当前实际结果为 `67/67`。
+one-hot aggregate 投影、缺失 officer no-op、early active prefix、共用 action-end，
+以及 `0x0805C5DC/0x0804C534/0x0804C594/0x0805BE20/0x0805BE58` 的 input/委任
+桥接。后者覆盖 work-zero、隐藏 chord、A-release、exact A/B、301-tick 超时、
+全局 bit `0x20` 抑制、confirm 接受/拒绝、linked-root runtime-B 差分和缺失输入拒绝。
+当前实际结果为 `68/68`。
 其他 runtime audit 可先用于验证不带 ROM 的干净 clone。
 
 `battle_save_load_audit.py` 必须覆盖 unresolved battle 保存、载入、继续手动攻击和

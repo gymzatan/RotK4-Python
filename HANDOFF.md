@@ -103,9 +103,9 @@ git status --short --branch
 
 ## 建议的下一边界
 
-下一边界从 `0x0804C818` 已闭合 init-active 前缀之后的
-`0x0805C5DC/0x0200FD28/0x030C` 输入分支、`0x080B00D8` 委任确认窗口和
-`0x0804C3FC` 玩家 gate、
+下一边界从已经桥接的 `0x0804C818` input/委任 gate 继续进入
+`0x0804C3FC -> 0x0804C200 -> 0x0804BD8C` 玩家选中单位、移动、接触、攻击、
+待机和最终 apply tail，再调查
 `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
 `0x0804AE20` result return 开始，再继续 action priority；target-slot 另保留相同
 初态、相同 RNG 序列的模拟器逐月差分。
@@ -145,7 +145,11 @@ git status --short --branch
 - `0x080BAF1C/0x080BAF44` sentinel 搜索、`0x080BB660/0x080BB714` active
   set/clear、`0x080BB7C8` 五 halfword raw summary，以及 `0x0804C818` 的
   readiness-to-active 前缀和共用 action-end 已接入；损坏 raw/mirror 不走 fallback。
-- 当前 strategic audit `226/226`、battle gameplay audit `67/67`；六剧本
+- `0x0804C818` 的 owner-force 人控 byte、`0x0200FD28/0x030C` 分支、
+  `0x0804C534/0x0804C594` 全委任窗口、`0x080B00D8` 返回和
+  `0x0805BE58` linked-root runtime-B 写入已经桥接；raw input 与尚未执行的
+  native return 必须显式提供。
+- 当前 strategic audit `226/226`、battle gameplay audit `68/68`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
   battle save/load 均通过；`war_flow_ui_audit.py` 当前在 chs reinforcement
@@ -154,8 +158,8 @@ git status --short --branch
 
 下一轮应交付：
 
-- 闭合 `0x0804C818` 剩余 input/UI/player gate、`TAIKI_*`、`0x0804AE20` 和
-  action priority，保留每条失败分支与 RNG 消费，
+- 闭合 `0x0804C3FC -> 0x0804C200 -> 0x0804BD8C` 的实际玩家行动、
+  `TAIKI_*`、`0x0804AE20` 和 action priority，保留每条失败分支与 RNG 消费，
   不实现 fallback。
 - 继续以并列证据任务完成模拟器相同初态、相同 RNG 序列的逐月 target-slot
   对比。

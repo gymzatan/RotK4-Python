@@ -446,6 +446,18 @@ GBA_BATTLE_INIT_ACTIVE_ROM_BODY_SHA256 = {
     "080BB7C8_init_active_summary_rebuild": (0x080BB7C8, 0x080BBD6C, "b9dd87e9e804f0ee2dbe4f716cd3523dfc3822042b3c4e6df19ca40971668954"),
 }
 
+GBA_BATTLE_EARLY_GATE_ROM_BODY_SHA256 = {
+    "08009070_owner_human_predicate": (0x08009070, 0x080090AC, "eeceb091b531b241a4b0ec2a4e40c1d1ad14509ed703ab39d04f6a489ec290c5"),
+    "080615D0_force_human_flag_getter": (0x080615D0, 0x08061604, "291dcd3dddde9b41b1271b17206ae55ddf5fdf3d15078a870ecae14023f7d804"),
+    "0805BE20_delegated_bit_getter": (0x0805BE20, 0x0805BE58, "9b308ba352a752a2e60d685d0b6e591285dffebc6bf3e14dc1a42dc7af6c4541"),
+    "0805BE58_delegated_bit_setter": (0x0805BE58, 0x0805BEA8, "e53c5cb6cbd99f9943e2729de40e1aacd70673305a97f4fd66cc4b217b14524e"),
+    "0805C5DC_current_officer_human_gate": (0x0805C5DC, 0x0805C612, "87702f3993f4e155406f61296721edc727de058d3d0cb989496bea5e3e520295"),
+    "0804C534_all_delegated_predicate": (0x0804C534, 0x0804C594, "2e52b601cc12e9e1760842a8fe2b7de46d81370cb92efe98790ec1c307cbe52f"),
+    "0804C594_delegate_cancel_window": (0x0804C594, 0x0804C818, "69f5e86bf9893764d9f1d04beceaab69fc67122669491d9a1395dca490857a8d"),
+    "0807F5F0_raw_input_getter": (0x0807F5F0, 0x0807F61C, "95d8e37c4da5ff43ea99aa806ca8806bbeabd1385eaf01e851685c89258ebde2"),
+    "080B00D8_confirm_prompt": (0x080B00D8, 0x080B0108, "3243cfd72fe02083ff37cc75730cd9f4b11c5241741fe29618116db79c1d7793"),
+}
+
 GBA_BATTLE_TURN_TABLE_ROM_SHA256 = (
     0x081E47D4,
     bytes((0, 1, 2, 3, 4, 5, 3, 4, 5, 0, 1, 2)),
@@ -476,6 +488,7 @@ def audit_battle_com_rom_function_anchors() -> None:
         **GBA_BATTLE_SETTLEMENT_ROM_BODY_SHA256,
         **GBA_BATTLE_MODE_DISPATCH_ROM_BODY_SHA256,
         **GBA_BATTLE_INIT_ACTIVE_ROM_BODY_SHA256,
+        **GBA_BATTLE_EARLY_GATE_ROM_BODY_SHA256,
     }
     for name, (start_addr, end_addr, expected_sha) in body_ranges.items():
         start = (int(start_addr) & ~1) - GBA_ROM_BASE
@@ -968,6 +981,7 @@ def audit_battle_mode_dispatch_order_0804cbd4_08023780() -> None:
     first.battle_status_flags = 0
     if battle_loop_module._battle_ai_current_mode_skip_reason_08023780(fx.state, fx.battle, first, first_unit, mode_player_controlled=True) != "0x080401f4_player_mode_requires_0x0805be20_delegated":
         raise AssertionError("0x08023780 player/delegated skip mismatch")
+    first.battle_runtime_flags1a = int(getattr(first, "battle_runtime_flags1a", 0) or 0) | 0x10
     first_unit.battle_runtime_flags1a = int(getattr(first_unit, "battle_runtime_flags1a", 0) or 0) | 0x10
     if battle_loop_module._battle_ai_current_mode_skip_reason_08023780(fx.state, fx.battle, first, first_unit, mode_player_controlled=True):
         raise AssertionError("0x08023780 delegated player unit was incorrectly skipped")
@@ -1183,6 +1197,291 @@ def audit_battle_init_active_writeback_080bb660_080bb7c8() -> None:
         or int(tail.get("summary_rebuild_addr", 0)) != 0x080BB7C8
     ):
         raise AssertionError(f"shared action-end active tail addresses mismatch: {tail}")
+
+
+def audit_battle_early_gate_input_and_delegate_0804c818() -> None:
+    fx = _new_fixture(attacker_count=2, defender_count=1)
+    first, first_unit = fx.attackers[0]
+    second, second_unit = fx.attackers[1]
+    for officer, unit in fx.attackers:
+        officer.entry_battle_class = 0
+        officer.battle_entry_battle_class = 0
+        unit.entry_battle_class = 0
+        unit.battle_entry_battle_class = 0
+        officer.linked_root_officer_id = int(officer.id)
+        unit.linked_root_officer_id = int(officer.id)
+        officer.battle_status_flags = 0
+        unit.battle_status_flags = 0
+        officer.battle_runtime_b16 = 8
+        unit.runtime_readiness_byte = 8
+    first.battle_runtime_mode_next_officer_id = int(second.id)
+    first_unit.mode_next_officer_id = int(second.id)
+    second.battle_runtime_mode_next_officer_id = -1
+    second_unit.mode_next_officer_id = -1
+
+    def align_flags(officer: Any, unit: Any, value: int) -> None:
+        value_i = int(value) & 0xFFFF
+        officer.battle_runtime_flags1a = value_i
+        unit.battle_runtime_flags1a = value_i
+        record = bytearray(bytes(getattr(officer, "gba_runtime_b_raw_record", b"") or bytes(0x1C)))
+        if len(record) < 0x1C:
+            raise AssertionError("runtime-B officer record fixture is truncated")
+        record[0x1A:0x1C] = value_i.to_bytes(2, "little")
+        officer.gba_runtime_b_raw_record = bytes(record)
+        table = bytearray(bytes(getattr(fx.state, "gba_officer_runtime_b_table_raw", b"") or b""))
+        if table:
+            start = (int(officer.id) - 1) * 0x1C + 0x1A
+            if start < 0 or start + 2 > len(table):
+                raise AssertionError("runtime-B state table fixture cannot address officer")
+            table[start:start + 2] = value_i.to_bytes(2, "little")
+            fx.state.gba_officer_runtime_b_table_raw = bytes(table)
+
+    # 0x0805BE58(member, 0) must resolve member -> linked root and touch only
+    # root runtime-B +0x1A.  This mirrors the Unicorn before/after probe.
+    first_flags = 0x1250
+    member_flags = 0x7777
+    align_flags(first, first_unit, first_flags)
+    align_flags(second, second_unit, member_flags)
+    second.linked_root_officer_id = int(first.id)
+    second_unit.linked_root_officer_id = int(first.id)
+    table_before = bytes(fx.state.gba_officer_runtime_b_table_raw)
+    member_record_before = bytes(second.gba_runtime_b_raw_record)
+    write = battle_loop_module._battle_ai_set_linked_root_delegated_0805be58(
+        fx.state, fx.battle, second, second_unit, 0,
+    )
+    if int(write.get("root_officer_id", -1)) != int(first.id):
+        raise AssertionError(f"0x0805BE58 did not resolve linked root: {write}")
+    if int(first.battle_runtime_flags1a) != 0x1240:
+        raise AssertionError(f"0x0805BE58 clear result mismatch: {write}")
+    if int(second.battle_runtime_flags1a) != member_flags:
+        raise AssertionError(f"0x0805BE58 modified member runtime-B instead of root: {write}")
+    if bytes(second.gba_runtime_b_raw_record) != member_record_before:
+        raise AssertionError("0x0805BE58 modified member runtime-B raw record")
+    table_after = bytes(fx.state.gba_officer_runtime_b_table_raw)
+    changed = tuple(index for index, pair in enumerate(zip(table_before, table_after)) if pair[0] != pair[1])
+    expected_changed = ((int(first.id) - 1) * 0x1C + 0x1A,)
+    if changed != expected_changed:
+        raise AssertionError(f"0x0805BE58 runtime-B table diff mismatch: {changed} != {expected_changed}")
+    set_write = battle_loop_module._battle_ai_set_linked_root_delegated_0805be58(
+        fx.state, fx.battle, second, second_unit, 1,
+    )
+    if int(first.battle_runtime_flags1a) != 0x1250 or not bool(set_write.get("after_value", False)):
+        raise AssertionError(f"0x0805BE58 set result mismatch: {set_write}")
+
+    second.linked_root_officer_id = int(second.id)
+    second_unit.linked_root_officer_id = int(second.id)
+    align_flags(first, first_unit, 0x0110)
+    align_flags(second, second_unit, 0x0210)
+
+    attacker_force = int(fx.battle.attacker_force_id)
+    defender_force = int(fx.battle.defender_force_id)
+    force_flag_count = max(attacker_force, defender_force) + 1
+    human_flags = [0] * force_flag_count
+    human_flags[attacker_force] = 1
+    fx.state.active_force_id = defender_force
+    human_gate = battle_loop_module._battle_ai_current_officer_gate_0805c5dc(
+        fx.state,
+        fx.battle,
+        first,
+        human_force_flags_0201351d=human_flags,
+    )
+    if not bool(human_gate.get("value", False)):
+        raise AssertionError(f"0x0805C5DC ignored exact force human flag: {human_gate}")
+    if "active_force" in str(human_gate.get("source", "")):
+        raise AssertionError(f"0x0805C5DC retained active-force approximation: {human_gate}")
+    global_raw_before = bytes(fx.state.gba_global_02013500_raw)
+    global_raw = bytearray(global_raw_before)
+    global_raw[0x1D + attacker_force] = 1
+    fx.state.gba_global_02013500_raw = bytes(global_raw)
+    raw_human_gate = battle_loop_module._battle_ai_current_officer_gate_0805c5dc(
+        fx.state, fx.battle, first,
+    )
+    fx.state.gba_global_02013500_raw = global_raw_before
+    if not bool(raw_human_gate.get("value", False)):
+        raise AssertionError(f"0x0805C5DC did not read 0x0201351D+force raw byte: {raw_human_gate}")
+    if dict(raw_human_gate.get("force_human_flag_080615d0", {}) or {}).get("read_addr") != 0x0201351D + attacker_force:
+        raise AssertionError(f"0x080615D0 raw read address mismatch: {raw_human_gate}")
+
+    empty_mode = battle_loop_module._battle_ai_all_delegated_0804c534(fx.state, fx.battle, 2)
+    if not bool(empty_mode.get("value", False)) or not bool(empty_mode.get("empty_ring_returns_one", False)):
+        raise AssertionError(f"0x0804C534 empty mode did not return one: {empty_mode}")
+
+    align_flags(first, first_unit, 0x0100)
+    align_flags(second, second_unit, 0x0210)
+    partial = battle_loop_module.gba_battle_early_per_step_command_gate_0804c818(
+        fx.state,
+        fx.battle,
+        0,
+        human_force_flags_0201351d=human_flags,
+        work_0200fd28_u16=0,
+        global_flags_02013500_u32=0,
+        raw_input_codes_0807f5f0=(),
+        delegate_prompt_result_080b00d8=None,
+        player_gate_result_0804c3fc=1,
+        auto_runner_result_08023780=None,
+    )
+    if bool(dict(partial.get("all_delegated_0804c534", {}) or {}).get("value", True)):
+        raise AssertionError(f"0x0804C534 partial-delegation branch mismatch: {partial}")
+    if dict(partial.get("delegate_cancel_window_0804c594", {}) or {}):
+        raise AssertionError(f"partial-delegation branch incorrectly opened 0x0804C594: {partial}")
+    align_flags(first, first_unit, 0x0110)
+    align_flags(second, second_unit, 0x0210)
+
+    # A non-human first officer dispatches immediately when 0x0200FD28 is zero.
+    nonhuman_flags = [0] * force_flag_count
+    early_auto = battle_loop_module.gba_battle_early_per_step_command_gate_0804c818(
+        fx.state,
+        fx.battle,
+        0,
+        human_force_flags_0201351d=nonhuman_flags,
+        work_0200fd28_u16=0,
+        global_flags_02013500_u32=0,
+        raw_input_codes_0807f5f0=(),
+        delegate_prompt_result_080b00d8=None,
+        player_gate_result_0804c3fc=None,
+        auto_runner_result_08023780=0x1234,
+    )
+    if int(early_auto.get("return_value", -1)) != 0x1234:
+        raise AssertionError(f"0x0804C818 work-zero auto dispatch mismatch: {early_auto}")
+    if tuple(early_auto.get("raw_input_codes_consumed_0807f5f0", ())) != ():
+        raise AssertionError(f"0x0804C818 work-zero branch consumed input: {early_auto}")
+
+    chord_miss = battle_loop_module.gba_battle_early_per_step_command_gate_0804c818(
+        fx.state,
+        fx.battle,
+        0,
+        human_force_flags_0201351d=nonhuman_flags,
+        work_0200fd28_u16=1,
+        global_flags_02013500_u32=0,
+        raw_input_codes_0807f5f0=(0x0308,),
+        delegate_prompt_result_080b00d8=None,
+        player_gate_result_0804c3fc=None,
+        auto_runner_result_08023780=7,
+    )
+    if tuple(chord_miss.get("raw_input_codes_consumed_0807f5f0", ())) != (0x0308,):
+        raise AssertionError(f"0x0804C818 chord mismatch poll trace mismatch: {chord_miss}")
+
+    # Human mode + all delegated: B accepts the timed window, but a zero
+    # 0x080B00D8 result leaves both root bits intact.
+    prompt_reject = battle_loop_module.gba_battle_early_per_step_command_gate_0804c818(
+        fx.state,
+        fx.battle,
+        0,
+        human_force_flags_0201351d=human_flags,
+        work_0200fd28_u16=0,
+        global_flags_02013500_u32=0,
+        raw_input_codes_0807f5f0=(0, 2),
+        delegate_prompt_result_080b00d8=0,
+        player_gate_result_0804c3fc=1,
+        auto_runner_result_08023780=None,
+    )
+    if int(prompt_reject.get("return_value", -1)) != 1:
+        raise AssertionError(f"0x0804C818 player nonzero return bridge mismatch: {prompt_reject}")
+    if not bool(int(first.battle_runtime_flags1a) & 0x10) or not bool(int(second.battle_runtime_flags1a) & 0x10):
+        raise AssertionError(f"0x080B00D8 zero incorrectly cleared delegation: {prompt_reject}")
+
+    # A held during entry is consumed until release.  Tick 0 advances one
+    # frame, tick 1 sees exact B; nonzero prompt then clears every mode-ring
+    # root through 0x0805BE58.
+    prompt_accept = battle_loop_module.gba_battle_early_per_step_command_gate_0804c818(
+        fx.state,
+        fx.battle,
+        0,
+        human_force_flags_0201351d=human_flags,
+        work_0200fd28_u16=0,
+        global_flags_02013500_u32=0,
+        raw_input_codes_0807f5f0=(1, 0, 0, 2),
+        delegate_prompt_result_080b00d8=1,
+        player_gate_result_0804c3fc=0,
+        auto_runner_result_08023780=9,
+    )
+    if int(prompt_accept.get("return_value", -1)) != 9:
+        raise AssertionError(f"0x0804C818 player-zero auto return bridge mismatch: {prompt_accept}")
+    window = dict(prompt_accept.get("delegate_cancel_window_0804c594", {}) or {})
+    if tuple(window.get("initial_a_release_polls", ())) != (1, 0):
+        raise AssertionError(f"0x0804C594 A-release loop mismatch: {window}")
+    if tuple(window.get("tick_polls", ())) != (0, 2) or int(window.get("frame_advance_count_08036544", -1)) != 1:
+        raise AssertionError(f"0x0804C594 B acceptance timing mismatch: {window}")
+    if int(first.battle_runtime_flags1a) & 0x10 or int(second.battle_runtime_flags1a) & 0x10:
+        raise AssertionError(f"0x0805BE58 mode-ring clear did not apply: {prompt_accept}")
+    clear_writes = tuple(prompt_accept.get("delegate_clear_writes_0805be58", ()) or ())
+    if tuple(int(row.get("root_officer_id", -1)) for row in clear_writes) != (int(first.id), int(second.id)):
+        raise AssertionError(f"0x0804C818 delegate-clear order mismatch: {clear_writes}")
+
+    # A exact rejects; global bit 0x20 suppresses the whole delegate window.
+    align_flags(first, first_unit, 0x0110)
+    align_flags(second, second_unit, 0x0210)
+    a_reject = battle_loop_module.gba_battle_early_per_step_command_gate_0804c818(
+        fx.state,
+        fx.battle,
+        0,
+        human_force_flags_0201351d=human_flags,
+        work_0200fd28_u16=0,
+        global_flags_02013500_u32=0,
+        raw_input_codes_0807f5f0=(0, 1),
+        delegate_prompt_result_080b00d8=None,
+        player_gate_result_0804c3fc=1,
+        auto_runner_result_08023780=None,
+    )
+    if dict(a_reject.get("delegate_cancel_window_0804c594", {}) or {}).get("end_reason") != "a_exact_reject":
+        raise AssertionError(f"0x0804C594 A rejection mismatch: {a_reject}")
+    suppressed = battle_loop_module.gba_battle_early_per_step_command_gate_0804c818(
+        fx.state,
+        fx.battle,
+        0,
+        human_force_flags_0201351d=human_flags,
+        work_0200fd28_u16=0,
+        global_flags_02013500_u32=0x20,
+        raw_input_codes_0807f5f0=(),
+        delegate_prompt_result_080b00d8=None,
+        player_gate_result_0804c3fc=1,
+        auto_runner_result_08023780=None,
+    )
+    if not bool(suppressed.get("delegate_gate_suppressed_by_bit_0x20", False)):
+        raise AssertionError(f"0x02013500 bit 0x20 delegate suppression mismatch: {suppressed}")
+
+    # Timeout polls ticks 0..300 inclusive and refreshes at 59,119,...,299.
+    timeout = battle_loop_module.gba_battle_early_per_step_command_gate_0804c818(
+        fx.state,
+        fx.battle,
+        0,
+        human_force_flags_0201351d=human_flags,
+        work_0200fd28_u16=0,
+        global_flags_02013500_u32=0,
+        raw_input_codes_0807f5f0=(0,) + (0,) * 301,
+        delegate_prompt_result_080b00d8=None,
+        player_gate_result_0804c3fc=1,
+        auto_runner_result_08023780=None,
+    )
+    timeout_window = dict(timeout.get("delegate_cancel_window_0804c594", {}) or {})
+    updates = tuple((int(row["tick"]), int(row["remaining"])) for row in timeout_window.get("countdown_updates", ()))
+    if updates != ((59, 4), (119, 3), (179, 2), (239, 1), (299, 0)):
+        raise AssertionError(f"0x0804C594 countdown refresh mismatch: {updates}")
+    if len(tuple(timeout_window.get("tick_polls", ()))) != 301 or int(timeout_window.get("frame_advance_count_08036544", -1)) != 301:
+        raise AssertionError(f"0x0804C594 timeout polling mismatch: {timeout_window}")
+
+    # Missing/invalid native inputs must remain explicit failures, not UI or
+    # command fallbacks.
+    for label, kwargs in (
+        ("input_exhausted", dict(raw_input_codes_0807f5f0=(0,), delegate_prompt_result_080b00d8=None, player_gate_result_0804c3fc=1)),
+        ("invalid_raw", dict(raw_input_codes_0807f5f0=(0x400,), delegate_prompt_result_080b00d8=None, player_gate_result_0804c3fc=1)),
+        ("prompt_missing", dict(raw_input_codes_0807f5f0=(0, 2), delegate_prompt_result_080b00d8=None, player_gate_result_0804c3fc=1)),
+    ):
+        try:
+            battle_loop_module.gba_battle_early_per_step_command_gate_0804c818(
+                fx.state,
+                fx.battle,
+                0,
+                human_force_flags_0201351d=human_flags,
+                work_0200fd28_u16=0,
+                global_flags_02013500_u32=0,
+                auto_runner_result_08023780=None,
+                **kwargs,
+            )
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"0x0804C818 {label} selected a fallback")
 
 
 def audit_move() -> None:
@@ -3551,6 +3850,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_com_rom_function_anchors", audit_battle_com_rom_function_anchors),
     ("battle_mode_dispatch_order_0804cbd4_08023780", audit_battle_mode_dispatch_order_0804cbd4_08023780),
     ("battle_init_active_writeback_080bb660_080bb7c8", audit_battle_init_active_writeback_080bb660_080bb7c8),
+    ("battle_early_gate_input_and_delegate_0804c818", audit_battle_early_gate_input_and_delegate_0804c818),
     ("deployment_passable_cells", audit_deployment_passable_cells),
     ("deployment_special_probe_0804db74", audit_deployment_special_probe_0804db74),
     ("linked_root_triplet_materialization", audit_linked_root_triplet_materialization),

@@ -6419,9 +6419,12 @@ return 1
   - 它只接受与当前 selected unit 同 battle participation mode 的目标：
     - `0x0805BC24(target) == 0x0200F450[2]`
   - 其 target-side exact raw bit family 现在已经清楚：
-    - `0x0805BE20(target)` = test unit `+0x1A bit 0x10`
-    - `0x0805BE58(target, onoff)` = set/clear unit `+0x1A bit 0x10`
-    - `0x0805BEA8(target)` = test unit `+0x1A bit 0x20`
+    - `0x0805BE20(target)` = 先解析 `0x0805A6B8(target)`，再测试 linked-root
+      runtime-B `+0x1A bit 0x10`
+    - `0x0805BE58(target, onoff)` = 先解析相同 linked root，再 set/clear root
+      runtime-B `+0x1A bit 0x10`
+    - `0x0805BEA8(target)` = 直接测试 target runtime-B `+0x1A bit 0x20`；这颗不走
+      `0x0805A6B8`
   - caller-side visible prompts也已接回：
     - `0x081E4730 = %sの部隊は現在...`
     - `0x081E4754 = %sの部隊を委任します...`
@@ -9406,7 +9409,7 @@ while unit != 0xFFFF:
 0x080BB7C8(0x020221FC)
 first = 0x0803FE9C(mode)
 
-if 0x0805C5DD(first) == 0:
+if 0x0805C5DC(first) == 0:
     if *(u16*)0x0200FD28 == 0:
         return 0x08023780()
     if 0x0807F5F0() != 0x030C:
@@ -9434,6 +9437,65 @@ return 0x08023780()
   - 这里的 `0x0807F5F0() == 0x030C` 现在也应按 input-core exact 语义理解：
     - 它比较的是 `0x0200DCE0` 这颗 raw cached input code
     - 不是 menu-object 层的单独状态 enum
+
+  - 这段 gate 的函数级 ROM 边界已经固定：
+    - `0x08009070..0x080090AC` SHA-256 = `eeceb091b531b241a4b0ec2a4e40c1d1ad14509ed703ab39d04f6a489ec290c5`
+    - `0x080615D0..0x08061604` SHA-256 = `291dcd3dddde9b41b1271b17206ae55ddf5fdf3d15078a870ecae14023f7d804`
+    - `0x0805BE20..0x0805BE58` SHA-256 = `9b308ba352a752a2e60d685d0b6e591285dffebc6bf3e14dc1a42dc7af6c4541`
+    - `0x0805BE58..0x0805BEA8` SHA-256 = `e53c5cb6cbd99f9943e2729de40e1aacd70673305a97f4fd66cc4b217b14524e`
+    - `0x0805C5DC..0x0805C612` SHA-256 = `87702f3993f4e155406f61296721edc727de058d3d0cb989496bea5e3e520295`
+    - `0x0804C534..0x0804C594` SHA-256 = `2e52b601cc12e9e1760842a8fe2b7de46d81370cb92efe98790ec1c307cbe52f`
+    - `0x0804C594..0x0804C818` SHA-256 = `69f5e86bf9893764d9f1d04beceaab69fc67122669491d9a1395dca490857a8d`
+    - `0x0804C818..0x0804C990` SHA-256 = `42b65bc191a90d7889aea7d7d6ab074c966d347dd5bf1cafd35f675031a8f95f`
+    - `0x0807F5F0..0x0807F61C` SHA-256 = `95d8e37c4da5ff43ea99aa806ca8806bbeabd1385eaf01e851685c89258ebde2`
+    - `0x080B00D8..0x080B0108` SHA-256 = `3243cfd72fe02083ff37cc75730cd9f4b11c5241741fe29618116db79c1d7793`
+
+  - `0x0805C5DC(first)` 不能实现为“first owner 等于当前 active force”：
+    - `first == 0xFFFF` 时直接返回 `0`
+    - 否则调用 `0x08009070(first)`
+    - `0x08009070` 先用 `0x08006F48(first)` 取得 owner force；owner 为 `0xFF`
+      时返回 `0`，否则调用 `0x080615D0(owner)`
+    - `0x080615D0(force)` 精确读取 `*(u8*)(0x02013500 + 0x1D + force)`；非零
+      才表示该势力由玩家控制
+    - 因此 Python 读取 full global raw mirror，probe 也可显式提供从
+      `0x0201351D` 开始的逐势力 byte；不得用 `active_force_id` 或攻方 id 代替
+
+  - `0x0805BE20 / 0x0805BE58` 的 `target` 参数也不是直接访问 target 自己的
+    runtime-B record：
+    - 两者都先调用 `0x0805A6B8(target)` 取得 linked-root officer
+    - 再经 `0x0805A68C(root)` 定位 root 的 0x1C-byte runtime-B record
+    - getter 对 root `+0x1A` 调 `0x080713A8(..., 0x10)`
+    - setter 的 `onoff != 0` 分支调用 `0x0805B95C(root, 0x10)`，零分支调用
+      `0x0805B99C(root, 0x10)`
+    - Unicorn 最小差分以 member `7 -> root 3`、root flags `0x1250` 为输入：
+      `0x0805BE20(7)` 返回 `1`；`0x0805BE58(7,0)` 只把 root record
+      `+0x1A` 从 `0x1250` 写为 `0x1240`，member 的 0x1C bytes 完全不变；随后
+      `0x0805BE58(7,1)` 恢复为 `0x1250`
+
+  - `0x0804C594` 的 input-only 状态转换可进一步精确为：
+    - 先反复 poll，直到 `(raw & A) == 0`；使其退出的那次 poll 不复用于 tick 0
+    - tick 范围是 `0..300`，共 301 次可能的 tick poll
+    - 只有 raw **恰等于** `2` 才接受；恰等于 `1` 才按 A 拒绝；组合键
+      `A|其他键` 在 tick loop 中不等于 `1`，会继续等待
+    - 未提前退出时每个 tick 调一次 `0x08036544(1)`；所以完整超时是 301 次
+      frame advance
+    - countdown 在 tick `59/119/179/239/299` 更新为 `4/3/2/1/0`
+    - binary 中保留 `raw == 0x2000` 的拒绝比较，但当前 `0x03FF` input mask 下不可达
+
+  - Python 的 `gba_battle_early_per_step_command_gate_0804c818` 已执行这段完整
+    control/data bridge：
+    - 先执行 readiness-to-active 与五 halfword summary rebuild
+    - 显式读取 per-force human bytes、`0x0200FD28`、`0x02013500` flags 和 raw key trace
+    - 精确执行隐藏组合键、全委任 predicate、A-release/timed polling、确认返回和
+      linked-root `bit 0x10` 清除
+    - `0x080B00D8` 的调用参数固定为格式化后的 `0x0201059C, 0`；其 UI 返回必须
+      由调用者显式提供，非零才沿 mode ring 清委任
+    - `0x0804C3FC` 与 `0x08023780` 的已解析返回也必须显式提供；前者非零时 wrapper
+      固定返回 `1`，前者为零或 early-auto 分支时返回后者的 u16
+    - 输入耗尽、raw 超出 `0x0000..0x03FF`、需要的 native return 缺失或 runtime-B
+      root 未 materialize 时直接报错，不合成按键、不自动确认、不选择 fallback
+    - presenter/OAM/frame draw 副作用和 `0x0804C3FC` 内的实际玩家行动仍不在该
+      helper 的声明范围内
 
 - 其中 `base+0x170` 是专供这组线性搜索使用的 sentinel entry：
   - `0x080BAF1C(base, officer)` 把 requested officer id 写到
@@ -9804,11 +9866,14 @@ while True:
       每轮保留 mode 表、active raw 写回、候选分值、跳过原因、selected officer 和
       readiness 前后值
     - mode ring 指向未 materialize 的 linked-root 时直接报错，不把损坏状态转换成 readiness `0` 或其他 fallback
-    - 这里闭合的是 `0x0804C818` 到 `0x080BB7C8` 为止的确定性 init-work 前缀，
-      不是整个 early gate；其 `0x0805C5DC/0x0200FD28/0x030C` 输入分支、
-      `0x080B00D8` 确认窗口、`0x0804C3FC` 玩家输入链，以及
-      `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 与
-      `0x0804AE20` 的完整 battle-result 转换仍开放，因此不能把整个
+    - `0x0804C818` 从 init-work 前缀到 `0x0804C3FC / 0x08023780` 返回桥接现已闭合：
+      `0x0805C5DC/0x08009070/0x080615D0` 人控判定、`0x0200FD28/0x030C`
+      raw-input 分支、`0x0804C534/0x0804C594` 全委任窗口、`0x080B00D8`
+      确认结果和 `0x0805BE58` linked-root raw 写入均有 focused fixture
+    - 这仍不是普通玩家行动链闭合：`0x0804C3FC -> 0x0804C200 -> 0x0804BD8C`
+      内的选择、移动、接触、攻击、待机与 apply tail 仍开放；
+      `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
+      `0x0804AE20` 的完整 battle-result 转换也仍开放，因此不能把整个
       `HCOM_SYORI` 标为完成
   - `0x08023354()`：
     - 只从 `0x080239F0` 被 `0x08023780` 第二阶段调用
