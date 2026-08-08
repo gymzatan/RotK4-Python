@@ -48,6 +48,9 @@ GBA_BATTLE_INIT_ENTRY_ACTIVE_CLEAR_ADDR = 0x080BA464
 GBA_BATTLE_INIT_ENTRY_PROCESSED_GET_ADDR = 0x080BA48C
 GBA_BATTLE_INIT_ENTRY_CLEAR_SCENE_ADDR = 0x080BA914
 GBA_BATTLE_INIT_ENTRY_CLEAR_NO_SCENE_ADDR = 0x080BA958
+GBA_BATTLE_INIT_WORK_CLEAR_ADDR = 0x080BAEA0
+GBA_BATTLE_INIT_ENTRY_VISUAL_CLEAR_ADDR = 0x080BA95C
+GBA_BATTLE_INIT_ENTRY_RESET_ADDR = 0x080BA990
 GBA_BATTLE_INIT_ENTRY_DESCRIPTOR_APPLY_ADDR = 0x080BA04C
 GBA_BATTLE_INIT_ENTRY_TILE_MATERIALIZE_ADDR = 0x080B9F44
 GBA_BATTLE_INIT_ENTRY_MOVEMENT_TWEEN_ADDR = 0x080BB390
@@ -480,6 +483,65 @@ def gba_battle_sync_init_work_raw(
         init_work['officer_ids'] = tuple(int(v) for v in summary.officer_ids)
         state.gba_last_battle_init_work = init_work
     return entries
+
+
+def gba_battle_clear_init_work_080baea0(
+    state: GameState,
+    battle: BattleState,
+) -> dict[str, Any]:
+    """Replay the load-success ``0x080BAEA0(0x020221FC)`` reset."""
+    raw, mirror_source = _resolve_gba_battle_init_work_mirror(state, battle)
+    out = bytearray(raw)
+    header_before = bytes(out[:8])
+    rows: list[dict[str, Any]] = []
+    for slot in range(GBA_BATTLE_INIT_ENTRY_COUNT):
+        entry_offset = gba_battle_init_entry_offset(slot)
+        before = bytes(out[entry_offset:entry_offset + GBA_BATTLE_INIT_ENTRY_STRIDE])
+        _write_u16(out, entry_offset + 0x02, 0)
+        _write_u32(out, entry_offset + 0x04, 0)
+        _write_u16(out, entry_offset + 0x08, 0)
+        _write_u16(out, entry_offset + 0x0A, 0)
+        _write_u16(out, entry_offset + 0x0C, 0)
+        after = bytes(out[entry_offset:entry_offset + GBA_BATTLE_INIT_ENTRY_STRIDE])
+        rows.append({
+            'slot': int(slot),
+            'entry_offset': int(entry_offset),
+            'before_raw': before,
+            'after_raw': after,
+            'anchor_plus00_preserved': before[0:2] == after[0:2],
+            'tail_plus0e_preserved': before[0x0E:0x10] == after[0x0E:0x10],
+            'visual_clear_080ba95c': {
+                'addr': GBA_BATTLE_INIT_ENTRY_VISUAL_CLEAR_ADDR,
+                'native_visual_side_effects_excluded': True,
+            },
+            'entry_reset_080ba990': {
+                'addr': GBA_BATTLE_INIT_ENTRY_RESET_ADDR,
+                'descriptor_apply_addr': GBA_BATTLE_INIT_ENTRY_DESCRIPTOR_APPLY_ADDR,
+                'active_clear_addr': GBA_BATTLE_INIT_ENTRY_ACTIVE_CLEAR_ADDR,
+                'officer_setter_addr': GBA_BATTLE_INIT_ENTRY_OFFICER_SETTER_ADDR,
+            },
+        })
+    sentinel_before = _read_u16(out, GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET)
+    _write_u16(out, GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET, 0)
+    out[:8] = bytes(8)
+    entries = gba_battle_sync_init_work_raw(state, battle, bytes(out))
+    return {
+        'clear_addr': GBA_BATTLE_INIT_WORK_CLEAR_ADDR,
+        'work_base': GBA_BATTLE_INIT_WORK_BASE,
+        'mirror_source': str(mirror_source),
+        'entry_count': GBA_BATTLE_INIT_ENTRY_COUNT,
+        'entry_rows': tuple(rows),
+        'sentinel_officer_offset': GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET,
+        'sentinel_before': int(sentinel_before),
+        'sentinel_after': 0,
+        'header_before_raw': header_before,
+        'header_after_raw': bytes(out[:8]),
+        'header_memset_addr': 0x080010A0,
+        'decoded_active_after': tuple(
+            int(row.get('active_or_materialized_flag', 0)) for row in entries
+        ),
+        'raw': bytes(out),
+    }
 
 
 def gba_battle_apply_init_entry_active_write(

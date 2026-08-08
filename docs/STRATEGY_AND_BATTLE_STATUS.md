@@ -333,13 +333,22 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `0x0200FA3C`；`0x0804AF68` 在 confirm 后只清 current-mode non-delegated
   root readiness/active；`0x0804C3FC` 执行 global `0x7020` mask、cursor 外层和
   返回转换。
+- `0x0804C200` selected-unit loop 已按主 chooser 的四组返回闭合：cancel、
+  `1` 的 lazy save/load widget、`0x07D0..0x07D4` 的 direct C00C command code，
+  以及 `0x0803E028 -> 0x0803DF98 -> 0x0804C088` cell activation。widget 返回
+  只解释 save/load/retry；command code 不从 widget 返回猜测。
+- `0x0804C00C` 已按五项 jump table 和返回桥接入；load-success 的
+  `0x080BAEA0` 会同步清 `0x020221FC` header、22 entries 的已确认字段和 sentinel，
+  并保留 entry `+0/+E`。C3FC 可直接执行 C200，再在 return `1` 时执行 BD8C；
+  return `0` 时读取 live global bit，不再需要伪造整段下层返回。
 - `0x0804BD8C` 已作为严格 context target bridge 接入：entry reject、chooser
   `0/非零/0xFFFF`、retry、empty move/gate、occupied resolver `0/1/2`、active
   clear/rebuild 和 `0x0804AE20` 返回转换保持 ROM 顺序；未闭合下层的返回必须
   显式提供，缺失时直接报错。
 - `0x0804BC0C` 清 `0x0200FB0C/+0x0E` paired latch，`0x0804BD64` 只按
-  selected linked-root action-ended bit 返回；完整 body hash、`0x0804BD8C`
-  30 个 Thumb BL 顺序和 focused raw diff 已进入 ROM-anchored audit。
+  selected linked-root action-ended bit 返回；完整 body hash、`0x0804C00C` 的 5 个、
+  `0x0804C200` 的 20 个和 `0x0804BD8C` 的 30 个 Thumb BL 顺序，以及 focused raw
+  diff 已进入 ROM-anchored audit。
 - `0x0805C194` 的 linked-root `+0x16` 清零及 `+0x1A bit 0x80`、
   `0x0805B070` readiness raw mirror、`0x081E4790/0x081E4794` reason table 均有
   ROM body/table hash 和逐字节 fixture。`0x0805C614` 只读 shared battle-cell
@@ -354,10 +363,10 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0804C200` secondary-widget loop、`0x0804BC54` 敌我命令 apply、
-  `0x0802BF6C` 门攻击本体、普通攻击/待机和最终 apply tail；当前
-  `0x0804C3FC` wrapper 仍要求调用者显式提供未闭合的 C200 返回与其后 global
-  flags，不能据此宣称普通玩家行动已闭合。
+- `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
+  `0x0804BC54` 敌我命令 apply、`0x0802BF6C` 门攻击本体、普通攻击/待机和最终
+  apply tail；C200/C3FC/BD8C 外层连续执行已接入，不能据此宣称普通玩家行动
+  或战场 COM 已闭合。
 - `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE`。
 - `0x0804AE20` 的完整返回/结果转换，以及上述尾部与 round/battle end 的关系。
 

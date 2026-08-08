@@ -472,6 +472,17 @@ GBA_BATTLE_PLAYER_ENTRY_ROM_BODY_SHA256 = {
     "0805BEA8_current_officer_head_active": (0x0805BEA8, 0x0805BED8, "2fa49b988b4c1f6e880a364341a1509958bc7dbc51293b99aeb04421d133b2a9"),
 }
 
+GBA_BATTLE_PLAYER_SELECTED_STEP_ROM_BODY_SHA256 = {
+    "0804C00C_secondary_command_dispatch": (0x0804C00C, 0x0804C088, "77b18899a5b0e16f953e0de15c06ff85191fdaf62b98b211241f8c7e7f167058"),
+    "0804C200_selected_unit_step": (0x0804C200, 0x0804C3FC, "f422ca46da357ea7c03d4978c59b65591f46b3081420cb598fdb4ceeb0493956"),
+    "0804AD28_secondary_widget_close": (0x0804AD28, 0x0804AD50, "ef805cb16f0d5cee3a15ba6df3d4dcf2e0e5084f1536c1ad49eb4170256ec1df"),
+    "080C5E80_secondary_widget_descriptor_setup": (0x080C5E80, 0x080C5FD0, "52ea9494a0dfc04e7ff30a1b743cd61e6aa0952a5c65b4687e8bedf6c9163168"),
+    "080C7850_secondary_widget_pair_packet": (0x080C7850, 0x080C78B8, "aa1983fdd4d6b895c03d638347c4d1084314767d9a1b576f62b810fc08f0a776"),
+    "080BA95C_init_entry_visual_clear": (0x080BA95C, 0x080BA990, "89573616e887b6a4d311e8bf53bcc87f925160754b41e591a187b870b2093676"),
+    "080BA990_init_entry_reset": (0x080BA990, 0x080BA9D0, "92c974d72fe4a0c63c98ad5afb0f1c97d65dbe62afede3002635d358343a25f2"),
+    "080BAEA0_init_work_clear": (0x080BAEA0, 0x080BAEFC, "40eca95eb015606178963659a1198c22ba8d77fe4bf813c5dc2ec7f4e6293164"),
+}
+
 GBA_BATTLE_PLAYER_TARGET_ROM_BODY_SHA256 = {
     "08030194_direct_selected_move": (0x08030194, 0x08030218, "53539f685b24760bea80b69a13be94e778a362b8ec25cc21e84cf99a35b77eff"),
     "0804BC0C_selected_overlay_clear": (0x0804BC0C, 0x0804BC54, "f1e38a025a0546911f05a0611dc70f032469367eb46814345411165c4d1f9d29"),
@@ -480,6 +491,37 @@ GBA_BATTLE_PLAYER_TARGET_ROM_BODY_SHA256 = {
     "0804BD8C_context_target_resolution": (0x0804BD8C, 0x0804C00C, "b713384c56fa26a8e9b5d200312699cb39a7a8a3099ad6d1bf71e6ce5be60486"),
     "0805C15C_action_ended_predicate": (0x0805C15C, 0x0805C194, "713566abb592156581cd467a596da9cd992ebed0871f34d75c19186c240afad6"),
 }
+
+GBA_BATTLE_PLAYER_SELECTED_STEP_0804C00C_BL_CALLS = (
+    (0x0804C040, 0x0804AF68),
+    (0x0804C052, 0x0804B338),
+    (0x0804C058, 0x0804B5FC),
+    (0x0804C06A, 0x0804B614),
+    (0x0804C070, 0x0804BAC4),
+)
+
+GBA_BATTLE_PLAYER_SELECTED_STEP_0804C200_BL_CALLS = (
+    (0x0804C218, 0x080BDF5C),
+    (0x0804C22C, 0x080406F0),
+    (0x0804C246, 0x0807F5B0),
+    (0x0804C24A, 0x0804113C),
+    (0x0804C254, 0x080BED00),
+    (0x0804C264, 0x080BC7CC),
+    (0x0804C26C, 0x080411AC),
+    (0x0804C27A, 0x0804AF68),
+    (0x0804C2E0, 0x080C5E80),
+    (0x0804C2EA, 0x0804AC8C),
+    (0x0804C2F8, 0x080CFD14),
+    (0x0804C316, 0x080C6478),
+    (0x0804C320, 0x0804AD28),
+    (0x0804C32E, 0x08075DD8),
+    (0x0804C34A, 0x080760B4),
+    (0x0804C35A, 0x080BAEA0),
+    (0x0804C390, 0x0804C00C),
+    (0x0804C3B8, 0x0803E028),
+    (0x0804C3CE, 0x0803DF98),
+    (0x0804C3DC, 0x0804C088),
+)
 
 GBA_BATTLE_PLAYER_TARGET_0804BD8C_BL_CALLS = (
     (0x0804BDA2, 0x0805A780),
@@ -574,6 +616,7 @@ def audit_battle_com_rom_function_anchors() -> None:
         **GBA_BATTLE_INIT_ACTIVE_ROM_BODY_SHA256,
         **GBA_BATTLE_EARLY_GATE_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_ENTRY_ROM_BODY_SHA256,
+        **GBA_BATTLE_PLAYER_SELECTED_STEP_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_TARGET_ROM_BODY_SHA256,
     }
     for name, (start_addr, end_addr, expected_sha) in body_ranges.items():
@@ -606,6 +649,18 @@ def audit_battle_com_rom_function_anchors() -> None:
         raise AssertionError(
             f"0x0804BD8C BL call order mismatch: {actual_target_calls} != "
             f"{GBA_BATTLE_PLAYER_TARGET_0804BD8C_BL_CALLS}"
+        )
+    actual_dispatch_calls = _thumb_bl_calls_in_range(rom, 0x0804C00C, 0x0804C088)
+    if actual_dispatch_calls != GBA_BATTLE_PLAYER_SELECTED_STEP_0804C00C_BL_CALLS:
+        raise AssertionError(
+            f"0x0804C00C BL call order mismatch: {actual_dispatch_calls} != "
+            f"{GBA_BATTLE_PLAYER_SELECTED_STEP_0804C00C_BL_CALLS}"
+        )
+    actual_selected_step_calls = _thumb_bl_calls_in_range(rom, 0x0804C200, 0x0804C3FC)
+    if actual_selected_step_calls != GBA_BATTLE_PLAYER_SELECTED_STEP_0804C200_BL_CALLS:
+        raise AssertionError(
+            f"0x0804C200 BL call order mismatch: {actual_selected_step_calls} != "
+            f"{GBA_BATTLE_PLAYER_SELECTED_STEP_0804C200_BL_CALLS}"
         )
 
 
@@ -1859,6 +1914,356 @@ def audit_battle_player_entry_selection_end_all_08040340_0804c3fc() -> None:
     )
     if int(no_eligible_wrapper.get("return_value", -1)) != 0 or str(no_eligible_wrapper.get("return_reason", "")) != "0x08040340_no_eligible_unit":
         raise AssertionError(f"0x0804C3FC no-eligible return mismatch: {no_eligible_wrapper}")
+
+
+def audit_battle_player_selected_unit_step_0804c00c_0804c200() -> None:
+    def new_step_fixture() -> BattleFixture:
+        fx = _new_fixture(attacker_count=2, defender_count=1)
+        fx.battle.current_mode_byte = 0
+        fx.battle.current_battle_gate_active = True
+        fx.battle.current_selected_officer_id = 0xFFFF
+        for officer, unit in fx.attackers:
+            officer.entry_battle_class = 0
+            officer.battle_entry_battle_class = 0
+            unit.entry_battle_class = 0
+            unit.battle_entry_battle_class = 0
+            officer.linked_root_officer_id = int(officer.id)
+            unit.linked_root_officer_id = int(officer.id)
+            officer.battle_runtime_b16 = 8
+            unit.runtime_readiness_byte = 8
+            officer.battle_runtime_flags1a = 0x0100
+            unit.battle_runtime_flags1a = 0x0100
+            record = bytearray(bytes(getattr(officer, "gba_runtime_b_raw_record", b"") or bytes(0x1C)))
+            if len(record) < 0x1C:
+                raise AssertionError("selected-step runtime-B officer record is truncated")
+            record[0x0A] = int(unit.x) & 0xFF
+            record[0x0B] = int(unit.y) & 0xFF
+            record[0x16] = 8
+            record[0x1A:0x1C] = (0x0100).to_bytes(2, "little")
+            officer.gba_runtime_b_raw_record = bytes(record)
+            table = bytearray(bytes(fx.state.gba_officer_runtime_b_table_raw))
+            start = (int(officer.id) - 1) * 0x1C
+            if start < 0 or start + 0x1C > len(table):
+                raise AssertionError("selected-step runtime-B table cannot address officer")
+            table[start:start + 0x1C] = record[:0x1C]
+            fx.state.gba_officer_runtime_b_table_raw = bytes(table)
+            battle_init_module.gba_battle_apply_init_entry_active_write(
+                fx.state, fx.battle, int(officer.id), active=True,
+            )
+        battle_init_module.gba_battle_apply_init_active_summary_rebuild(fx.state, fx.battle)
+        raw_global = bytearray(bytes(fx.state.gba_global_02013500_raw))
+        if len(raw_global) < 4:
+            raise AssertionError("selected-step fixture lacks the 0x02013500 raw mirror")
+        raw_global[:4] = bytes(4)
+        fx.state.gba_global_02013500_raw = bytes(raw_global)
+        fx.state.runtime_flags_02013500 = 0
+        return fx
+
+    def chooser_row(
+        fx: BattleFixture,
+        return_value: int,
+        *,
+        xy: tuple[int, int] | None = None,
+        occupied_result: int | None = None,
+        occupant_id: int | None = None,
+    ) -> dict[str, Any]:
+        if xy is None:
+            xy = (int(fx.actor_unit.x), int(fx.actor_unit.y))
+        row: dict[str, Any] = {
+            "cursor_xy_080bed00": tuple(xy),
+            "return_value": int(return_value),
+            "x": int(xy[0]),
+            "y": int(xy[1]),
+        }
+        if occupied_result is not None:
+            row["occupied_result_0803e028"] = int(occupied_result)
+        if occupant_id is not None:
+            row["occupant_id_0803df98"] = int(occupant_id)
+        return row
+
+    def actor_row(fx: BattleFixture) -> dict[str, Any]:
+        return chooser_row(
+            fx,
+            0,
+            occupied_result=1,
+            occupant_id=int(fx.actor.id),
+        )
+
+    def run_step(
+        fx: BattleFixture,
+        chooser: tuple[dict[str, Any], ...],
+        *,
+        confirms: tuple[int, ...] = (),
+        widgets: tuple[int, ...] = (),
+        command_results: tuple[int, ...] = (),
+        loads: tuple[int, ...] = (),
+    ) -> dict[str, Any]:
+        return battle_loop_module.gba_battle_selected_unit_step_0804c200(
+            fx.state,
+            fx.battle,
+            chooser_steps_080bc7cc=chooser,
+            end_all_confirm_results_080b0108=confirms,
+            secondary_widget_results_080c6478=widgets,
+            secondary_command_lower_results_0804c00c=command_results,
+            load_results_080760b4=loads,
+        )
+
+    # 0x0804C00C stores the input as u8.  Only index 0 and 2 bridge a
+    # nonzero lower return to dispatcher return zero; the other lower returns
+    # are called but ignored.
+    fx = new_step_fixture()
+    if int(battle_loop_module.gba_battle_secondary_command_dispatch_0804c00c(
+        fx.state, fx.battle, 0x0105,
+    ).get("return_value", -1)) != 1:
+        raise AssertionError("0x0804C00C u8 out-of-range default mismatch")
+    for index in (1, 3, 4):
+        dispatch = battle_loop_module.gba_battle_secondary_command_dispatch_0804c00c(
+            fx.state, fx.battle, index, lower_result_u16=0x1234,
+        )
+        if int(dispatch.get("return_value", -1)) != 1 or not bool(dispatch.get("lower_return_ignored_by_dispatcher", False)):
+            raise AssertionError(f"0x0804C00C ignored-return index {index} mismatch: {dispatch}")
+    delegate_reject = battle_loop_module.gba_battle_secondary_command_dispatch_0804c00c(
+        fx.state, fx.battle, 2, lower_result_u16=0,
+    )
+    delegate_accept = battle_loop_module.gba_battle_secondary_command_dispatch_0804c00c(
+        fx.state, fx.battle, 2, lower_result_u16=1,
+    )
+    if int(delegate_reject.get("return_value", -1)) != 1 or int(delegate_accept.get("return_value", -1)) != 0:
+        raise AssertionError(f"0x0804C00C index-2 return bridge mismatch: {delegate_reject} / {delegate_accept}")
+    before_runtime = bytes(fx.state.gba_officer_runtime_b_table_raw)
+    end_reject = battle_loop_module.gba_battle_secondary_command_dispatch_0804c00c(
+        fx.state, fx.battle, 0, end_all_confirm_result_080b0108=0,
+    )
+    if int(end_reject.get("return_value", -1)) != 1 or bytes(fx.state.gba_officer_runtime_b_table_raw) != before_runtime:
+        raise AssertionError(f"0x0804C00C index-0 reject mismatch: {end_reject}")
+    end_accept = battle_loop_module.gba_battle_secondary_command_dispatch_0804c00c(
+        fx.state, fx.battle, 0, end_all_confirm_result_080b0108=1,
+    )
+    if int(end_accept.get("return_value", -1)) != 0 or int(fx.actor.battle_runtime_b16) != 0:
+        raise AssertionError(f"0x0804C00C index-0 accept mismatch: {end_accept}")
+
+    # Empty cell, rejected unit and rejected cancel all loop.  A later valid
+    # occupied cell activates the exact officer through 0x0804C088 and returns 1.
+    fx = new_step_fixture()
+    empty_xy = next(
+        (xy for xy in ((x, y) for y in range(11) for x in range(20))
+         if battle_route_module.gba_battle_route_valid_cell(*xy)
+         and xy not in {(int(unit.x), int(unit.y)) for _officer, unit in fx.attackers + fx.defenders}),
+        None,
+    )
+    if empty_xy is None:
+        raise AssertionError("0x0804C200 fixture has no valid empty cell")
+    selected = run_step(
+        fx,
+        (
+            chooser_row(fx, 0, xy=empty_xy, occupied_result=0),
+            actor_row(fx),
+        ),
+    )
+    selected_rows = tuple(selected.get("rows", ()) or ())
+    if (
+        int(selected.get("return_value", -1)) != 1
+        or tuple(str(row.get("branch", "")) for row in selected_rows) != ("cell_empty_retry", "cell_occupied_activate")
+        or int(fx.battle.current_selected_officer_id) != int(fx.actor.id)
+        or bool(selected.get("route_work_cleanup_called_by_c200", True))
+        or bool(selected.get("direct_runtime_a_or_b_write_called_by_c200", True))
+    ):
+        raise AssertionError(f"0x0804C200 empty retry/unit activation mismatch: {selected}")
+
+    fx = new_step_fixture()
+    cancel_retry = run_step(
+        fx,
+        (chooser_row(fx, 0xFFFF), actor_row(fx)),
+        confirms=(0,),
+    )
+    if int(cancel_retry.get("return_value", -1)) != 1 or len(tuple(cancel_retry.get("rows", ()))) != 2:
+        raise AssertionError(f"0x0804C200 cancel-reject retry mismatch: {cancel_retry}")
+    fx = new_step_fixture()
+    cancel_accept = run_step(fx, (chooser_row(fx, 0xFFFF),), confirms=(1,))
+    if int(cancel_accept.get("return_value", -1)) != 0 or str(cancel_accept.get("return_reason", "")) != "chooser_cancel_end_all_accepted":
+        raise AssertionError(f"0x0804C200 cancel-accept mismatch: {cancel_accept}")
+
+    # Chooser return 1 owns the lazy save/load widget.  Its selector result is
+    # only 0/save, 1/load or retry; even 0x07D2 must not enter 0x0804C00C.
+    expected_descriptor = b"".join(
+        int(value).to_bytes(2, "little")
+        for value in (0, 0x12, 3, 3, 2, 1, 3, 0, 0x33, 0)
+    )
+    fx = new_step_fixture()
+    widget_retry = run_step(
+        fx,
+        (chooser_row(fx, 1), actor_row(fx)),
+        widgets=(0x07D2,),
+    )
+    widget_rows = tuple(widget_retry.get("rows", ()) or ())
+    first_widget = dict(widget_rows[0].get("secondary_widget", {}) or {})
+    if (
+        str(widget_rows[0].get("branch", "")) != "secondary_widget_other_result_retry"
+        or dict(widget_rows[0].get("secondary_dispatch_0804c00c", {}) or {})
+        or bytes(fx.battle.selected_secondary_widget_descriptor_0200fd48_raw) != expected_descriptor
+        or int(fx.battle.selected_secondary_widget_created_0200fd5c) != 1
+        or not bool(dict(first_widget.get("setup_080c5e80", {}) or {}).get("created", False))
+    ):
+        raise AssertionError(f"0x0804C200 lazy-widget/retry split mismatch: {widget_retry}")
+    widget_save = run_step(
+        fx,
+        (chooser_row(fx, 1), actor_row(fx)),
+        widgets=(0,),
+    )
+    save_rows = tuple(widget_save.get("rows", ()) or ())
+    if (
+        str(save_rows[0].get("branch", "")) != "secondary_widget_save"
+        or bool(dict(dict(save_rows[0].get("secondary_widget", {})).get("setup_080c5e80", {})).get("created", True))
+    ):
+        raise AssertionError(f"0x0804C200 save/latch reuse mismatch: {widget_save}")
+    fx = new_step_fixture()
+    load_reject = run_step(
+        fx,
+        (chooser_row(fx, 1), actor_row(fx)),
+        widgets=(1,),
+        loads=(0,),
+    )
+    if int(load_reject.get("return_value", -1)) != 1 or str(tuple(load_reject.get("rows", ()))[0].get("branch", "")) != "secondary_widget_load":
+        raise AssertionError(f"0x0804C200 load-zero retry mismatch: {load_reject}")
+
+    # A successful load executes the exact 0x080BAEA0 init-work reset: header,
+    # +2/+4/+8/+A/+C and sentinel +8 clear; entry +0/+E remain byte-identical.
+    fx = new_step_fixture()
+    raw = bytearray(bytes(fx.battle.battle_template_init_block))
+    raw[:8] = bytes.fromhex("1122334455667788")
+    preserved: list[tuple[bytes, bytes]] = []
+    for slot in range(battle_init_module.GBA_BATTLE_INIT_ENTRY_COUNT):
+        offset = battle_init_module.gba_battle_init_entry_offset(slot)
+        raw[offset:offset + 2] = (0x4000 + slot).to_bytes(2, "little")
+        raw[offset + 2:offset + 0x0E] = bytes((slot + index + 1) & 0xFF for index in range(0x0C))
+        raw[offset + 0x0E:offset + 0x10] = (0x7000 + slot).to_bytes(2, "little")
+        preserved.append((bytes(raw[offset:offset + 2]), bytes(raw[offset + 0x0E:offset + 0x10])))
+    sentinel_offset = battle_init_module.GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET
+    raw[sentinel_offset:sentinel_offset + 2] = (0x5A5A).to_bytes(2, "little")
+    battle_init_module.gba_battle_sync_init_work_raw(fx.state, fx.battle, bytes(raw))
+    before = bytes(fx.battle.battle_template_init_block)
+    load_accept = run_step(
+        fx,
+        (chooser_row(fx, 1),),
+        widgets=(1,),
+        loads=(1,),
+    )
+    after = bytes(fx.battle.battle_template_init_block)
+    if int(load_accept.get("return_value", -1)) != 0 or str(load_accept.get("return_reason", "")) != "secondary_widget_load_success":
+        raise AssertionError(f"0x0804C200 load-success return mismatch: {load_accept}")
+    if after[:8] != bytes(8) or int.from_bytes(after[sentinel_offset:sentinel_offset + 2], "little") != 0:
+        raise AssertionError("0x080BAEA0 header/sentinel clear mismatch")
+    expected_changed: set[int] = set(range(8))
+    expected_changed.update((sentinel_offset, sentinel_offset + 1))
+    for slot in range(battle_init_module.GBA_BATTLE_INIT_ENTRY_COUNT):
+        offset = battle_init_module.gba_battle_init_entry_offset(slot)
+        if after[offset:offset + 2] != preserved[slot][0] or after[offset + 0x0E:offset + 0x10] != preserved[slot][1]:
+            raise AssertionError(f"0x080BAEA0 slot {slot} did not preserve +0/+E")
+        if after[offset + 2:offset + 0x0E] != bytes(0x0C):
+            raise AssertionError(f"0x080BAEA0 slot {slot} confirmed reset fields mismatch")
+        expected_changed.update(range(offset + 2, offset + 0x0E))
+    changed = {index for index, pair in enumerate(zip(before, after)) if pair[0] != pair[1]}
+    if not changed.issubset(expected_changed):
+        raise AssertionError(f"0x080BAEA0 wrote outside confirmed offsets: {sorted(changed - expected_changed)}")
+
+    # 0x07D0..0x07D4 are direct 0x080BC7CC return codes.  Index 1/3/4 and
+    # rejected 0/2 loop; accepted 0/2 return zero immediately.
+    for code, command_results, confirms in (
+        (0x07D0, (), (0,)),
+        (0x07D1, (0x1111,), ()),
+        (0x07D2, (0,), ()),
+        (0x07D3, (0x3333,), ()),
+        (0x07D4, (0x4444,), ()),
+    ):
+        fx = new_step_fixture()
+        command_retry = run_step(
+            fx,
+            (chooser_row(fx, code), actor_row(fx)),
+            confirms=confirms,
+            command_results=command_results,
+        )
+        first_row = dict(tuple(command_retry.get("rows", ()) or ())[0])
+        expected_index = int(code - 0x07D0)
+        dispatch = dict(first_row.get("secondary_dispatch_0804c00c", {}) or {})
+        if (
+            int(command_retry.get("return_value", -1)) != 1
+            or str(first_row.get("branch", "")) != f"chooser_secondary_command_{expected_index}"
+            or int(dispatch.get("index_u8", -1)) != expected_index
+            or int(dispatch.get("return_value", -1)) != 1
+        ):
+            raise AssertionError(f"0x0804C200 chooser command 0x{code:04X} retry mismatch: {command_retry}")
+    for code, command_results, confirms in (
+        (0x07D0, (), (1,)),
+        (0x07D2, (1,), ()),
+    ):
+        fx = new_step_fixture()
+        command_accept = run_step(
+            fx,
+            (chooser_row(fx, code),),
+            confirms=confirms,
+            command_results=command_results,
+        )
+        if int(command_accept.get("return_value", -1)) != 0:
+            raise AssertionError(f"0x0804C200 chooser command 0x{code:04X} accept mismatch: {command_accept}")
+
+    # The executable C3FC bridge now invokes C200 and then BD8C in sequence;
+    # the move/action-end writes must come from BD8C, not C200.
+    fx = new_step_fixture()
+    candidates = tuple(battle_move_module.gba_battle_move_target_candidates(fx.state, int(fx.actor.id)).get("candidates", ()))
+    target = next((dict(row) for row in candidates if int(row.get("occupant_id", -1)) < 0), None)
+    if target is None:
+        raise AssertionError("0x0804C3FC executable bridge has no empty reachable target")
+    wrapper = battle_loop_module.gba_battle_player_step_wrapper_0804c3fc(
+        fx.state,
+        fx.battle,
+        cursor_seed_xy_0805f5b4=(int(fx.actor_unit.x), int(fx.actor_unit.y)),
+        selected_unit_step_calls_0804c200=({
+            "chooser_steps_080bc7cc": (actor_row(fx),),
+            "end_all_confirm_results_080b0108": (),
+            "secondary_widget_results_080c6478": (),
+            "secondary_command_lower_results_0804c00c": (),
+            "load_results_080760b4": (),
+        },),
+        target_resolution_calls_0804bd8c=({
+            "chooser_steps_080bc7cc": ({
+                "return_value": 0,
+                "x": int(target["x"]),
+                "y": int(target["y"]),
+                "occupant_id_0803df98": 0xFFFF,
+            },),
+            "end_all_confirm_results_080b0108": (),
+            "occupied_resolver_results_0804bc54": (),
+            "gate_assault_results_0802bf6c": (),
+            "battle_result_results_0804ae20": (1,),
+        },),
+    )
+    wrapper_row = dict(tuple(wrapper.get("loop_rows", ()) or ())[0])
+    selected_trace = dict(wrapper_row.get("selected_unit_step_trace", {}) or {})
+    target_trace = dict(dict(wrapper_row.get("target_resolution", {}) or {}).get("trace", {}) or {})
+    if (
+        int(wrapper.get("return_value", -1)) != 1
+        or str(wrapper.get("return_reason", "")) != "0x0804bd8c_nonzero"
+        or int(selected_trace.get("return_value", -1)) != 1
+        or bool(selected_trace.get("context_target_resolution_called_by_c200", True))
+        or int(target_trace.get("return_value", -1)) != 1
+        or (int(fx.actor_unit.x), int(fx.actor_unit.y)) != (int(target["x"]), int(target["y"]))
+        or int(fx.actor.battle_runtime_b16) != 0
+        or not (int(fx.actor.battle_runtime_flags1a) & 0x80)
+    ):
+        raise AssertionError(f"0x0804C3FC executable C200->BD8C bridge mismatch: {wrapper}")
+
+    # Missing occupancy or lower-command results remain hard failures.
+    for label, return_value in (
+        ("occupancy_missing", 0),
+        ("command_result_missing", 0x07D1),
+    ):
+        fx = new_step_fixture()
+        try:
+            run_step(fx, (chooser_row(fx, return_value),))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"0x0804C200 {label} selected a fallback")
 
 
 def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
@@ -4497,6 +4902,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_init_active_writeback_080bb660_080bb7c8", audit_battle_init_active_writeback_080bb660_080bb7c8),
     ("battle_early_gate_input_and_delegate_0804c818", audit_battle_early_gate_input_and_delegate_0804c818),
     ("battle_player_entry_selection_end_all_08040340_0804c3fc", audit_battle_player_entry_selection_end_all_08040340_0804c3fc),
+    ("battle_player_selected_unit_step_0804c00c_0804c200", audit_battle_player_selected_unit_step_0804c00c_0804c200),
     ("battle_player_target_resolution_0804bc0c_0804bd8c", audit_battle_player_target_resolution_0804bc0c_0804bd8c),
     ("deployment_passable_cells", audit_deployment_passable_cells),
     ("deployment_special_probe_0804db74", audit_deployment_special_probe_0804db74),

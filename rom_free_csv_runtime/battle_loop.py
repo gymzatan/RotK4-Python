@@ -68,6 +68,7 @@ try:
         gba_battle_project_runtime_b,
         gba_battle_apply_init_entry_active_write,
         gba_battle_apply_init_active_summary_rebuild,
+        gba_battle_clear_init_work_080baea0,
     )
 except Exception:  # pragma: no cover
     from battle_init import (  # type: ignore
@@ -86,6 +87,7 @@ except Exception:  # pragma: no cover
         gba_battle_project_runtime_b,
         gba_battle_apply_init_entry_active_write,
         gba_battle_apply_init_active_summary_rebuild,
+        gba_battle_clear_init_work_080baea0,
     )
 
 try:
@@ -192,6 +194,25 @@ GBA_BATTLE_CURRENT_MODE_NO_ELIGIBLE_PREDICATE_ADDR = 0x08040340
 GBA_BATTLE_SELECTED_UNIT_ACTIVATE_ADDR = 0x0804C088
 GBA_BATTLE_END_ALL_COMMANDS_ADDR = 0x0804AF68
 GBA_BATTLE_SELECTED_UNIT_STEP_ADDR = 0x0804C200
+GBA_BATTLE_SECONDARY_COMMAND_DISPATCH_ADDR = 0x0804C00C
+GBA_BATTLE_SECONDARY_WIDGET_PRESENTER_OPEN_ADDR = 0x0804AC8C
+GBA_BATTLE_SECONDARY_WIDGET_PRESENTER_CLOSE_ADDR = 0x0804AD28
+GBA_BATTLE_SECONDARY_WIDGET_CALLBACK_ADDR = 0x0804AD89
+GBA_BATTLE_SECONDARY_WIDGET_DESCRIPTOR_ADDR = 0x0200FD48
+GBA_BATTLE_SECONDARY_WIDGET_CREATED_ADDR = 0x0200FD5C
+GBA_BATTLE_SECONDARY_WIDGET_SELECTOR_ADDR = 0x080C6478
+GBA_BATTLE_SECONDARY_WIDGET_SETUP_ADDR = 0x080C5E80
+GBA_BATTLE_SECONDARY_WIDGET_LOCAL_COPY_ADDR = 0x080CFD14
+GBA_BATTLE_SECONDARY_SAVE_ADDR = 0x08075DD8
+GBA_BATTLE_SECONDARY_LOAD_ADDR = 0x080760B4
+GBA_BATTLE_SECONDARY_LOAD_SUCCESS_INIT_CLEAR_ADDR = 0x080BAEA0
+GBA_BATTLE_SECONDARY_COMMAND_TARGETS: tuple[int, ...] = (
+    0x0804AF68,
+    0x0804B338,
+    0x0804B5FC,
+    0x0804B614,
+    0x0804BAC4,
+)
 GBA_BATTLE_CONTEXT_TARGET_RESOLUTION_ADDR = 0x0804BD8C
 GBA_BATTLE_SELECTED_OVERLAY_CLEAR_ADDR = 0x0804BC0C
 GBA_BATTLE_OCCUPIED_TARGET_RESOLVER_ADDR = 0x0804BC54
@@ -6668,6 +6689,363 @@ def gba_battle_context_target_resolution_0804bd8c(
         return _battle_player_persist_target_resolution(battle, trace)
 
 
+def _battle_player_secondary_widget_setup_080c5e80(battle: Any) -> dict[str, Any]:
+    if battle is None:
+        raise ValueError('0x0804C200 secondary widget requires a materialized BattleState')
+    latch_before = int(getattr(battle, 'selected_secondary_widget_created_0200fd5c', -1))
+    if not 0 <= latch_before <= 0xFFFFFFFF:
+        raise ValueError('0x0200FD5C selected secondary-widget latch must be u32')
+    descriptor_before = bytes(
+        getattr(battle, 'selected_secondary_widget_descriptor_0200fd48_raw', b'') or b''
+    )
+    if len(descriptor_before) != 0x14:
+        raise ValueError(
+            f'0x0200FD48 selected secondary-widget descriptor must be 0x14 bytes, '
+            f'got 0x{len(descriptor_before):X}'
+        )
+    created = latch_before == 0
+    descriptor_after = descriptor_before
+    if created:
+        setup_halfwords = (0, 0x12, 3, 3, 2, 1, 3, 0, 0x33, 0)
+        descriptor_after = b''.join(
+            int(value).to_bytes(2, 'little') for value in setup_halfwords
+        )
+        battle.selected_secondary_widget_descriptor_0200fd48_raw = descriptor_after
+        battle.selected_secondary_widget_created_0200fd5c = 1
+    return {
+        'setup_addr': GBA_BATTLE_SECONDARY_WIDGET_SETUP_ADDR,
+        'descriptor_addr': GBA_BATTLE_SECONDARY_WIDGET_DESCRIPTOR_ADDR,
+        'created_latch_addr': GBA_BATTLE_SECONDARY_WIDGET_CREATED_ADDR,
+        'latch_before_u32': int(latch_before),
+        'latch_after_u32': int(
+            getattr(battle, 'selected_secondary_widget_created_0200fd5c')
+        ),
+        'created': bool(created),
+        'setup_args_u16': (0, 0x12, 3, 3, 2, 1, 3, 0, 0x33, 0),
+        'pair_touch_addr': 0x080D0868,
+        'pair_packet_init_addr': 0x080C7850,
+        'descriptor_before_raw': descriptor_before,
+        'descriptor_after_raw': descriptor_after,
+    }
+
+
+def gba_battle_secondary_command_dispatch_0804c00c(
+    state: Any,
+    battle: Any,
+    index: int,
+    *,
+    end_all_confirm_result_080b0108: int | None = None,
+    lower_result_u16: int | None = None,
+) -> dict[str, Any]:
+    """Execute the exact five-entry return bridge at ``0x0804C00C``."""
+    index_raw = _battle_ai_required_u16(index, '0x0804C00C index')
+    index_u8 = int(index_raw) & 0xFF
+    trace: dict[str, Any] = {
+        'dispatcher_addr': GBA_BATTLE_SECONDARY_COMMAND_DISPATCH_ADDR,
+        'index_input_u16': int(index_raw),
+        'index_u8': int(index_u8),
+        'jump_table_targets': GBA_BATTLE_SECONDARY_COMMAND_TARGETS,
+        'lower_call': {},
+        'lower_side_effects_excluded': False,
+    }
+    if index_u8 > 4:
+        trace['branch'] = 'index_out_of_range_default'
+        trace['return_value'] = 1
+        return trace
+    target = int(GBA_BATTLE_SECONDARY_COMMAND_TARGETS[index_u8])
+    if index_u8 == 0:
+        confirm = _battle_ai_required_u16(
+            end_all_confirm_result_080b0108,
+            '0x0804C00C index 0 0x0804AF68 confirmation',
+        )
+        lower = gba_battle_end_all_commands_0804af68(
+            state,
+            battle,
+            confirm_result_080b0108=confirm,
+        )
+        lower_result = int(lower['return_value']) & 0xFFFF
+        trace['lower_call'] = dict(lower)
+        trace['branch'] = 'index_0_end_all_commands'
+        trace['return_value'] = 0 if lower_result != 0 else 1
+        return trace
+    lower_result = _battle_ai_required_u16(
+        lower_result_u16,
+        f'0x0804C00C index {index_u8} lower 0x{target:08X} return',
+    )
+    trace['lower_call'] = {
+        'target': int(target),
+        'return_value_u16': int(lower_result),
+    }
+    trace['lower_side_effects_excluded'] = True
+    if index_u8 == 2:
+        trace['branch'] = 'index_2_delegate_family'
+        trace['return_value'] = 0 if lower_result != 0 else 1
+    else:
+        trace['branch'] = {
+            1: 'index_1_unit_info',
+            3: 'index_3_trap_straw_info',
+            4: 'index_4_reinforcement_placement',
+        }[index_u8]
+        trace['lower_return_ignored_by_dispatcher'] = True
+        trace['return_value'] = 1
+    return trace
+
+
+def _battle_player_persist_selected_unit_step(
+    battle: Any,
+    trace: Mapping[str, Any],
+) -> dict[str, Any]:
+    record = dict(trace)
+    battle.last_player_selected_unit_step = record
+    history = list(getattr(battle, 'player_selected_unit_step_history', []) or [])
+    history.append(record)
+    battle.player_selected_unit_step_history = history[-32:]
+    return record
+
+
+def gba_battle_selected_unit_step_0804c200(
+    state: Any,
+    battle: Any,
+    *,
+    chooser_steps_080bc7cc: Iterable[Mapping[str, Any]],
+    end_all_confirm_results_080b0108: Iterable[int],
+    secondary_widget_results_080c6478: Iterable[int],
+    secondary_command_lower_results_0804c00c: Iterable[int],
+    load_results_080760b4: Iterable[int],
+) -> dict[str, Any]:
+    """Execute the strict selected-unit/secondary-widget loop at ``0x0804C200``."""
+    required_inputs = {
+        'chooser_steps_080bc7cc': chooser_steps_080bc7cc,
+        'end_all_confirm_results_080b0108': end_all_confirm_results_080b0108,
+        'secondary_widget_results_080c6478': secondary_widget_results_080c6478,
+        'secondary_command_lower_results_0804c00c': secondary_command_lower_results_0804c00c,
+        'load_results_080760b4': load_results_080760b4,
+    }
+    for label, value in required_inputs.items():
+        if value is None:
+            raise ValueError(f'0x0804C200 requires explicit {label}')
+    chooser_iter = iter(chooser_steps_080bc7cc)
+    confirm_iter = iter(end_all_confirm_results_080b0108)
+    widget_iter = iter(secondary_widget_results_080c6478)
+    secondary_lower_iter = iter(secondary_command_lower_results_0804c00c)
+    load_iter = iter(load_results_080760b4)
+    mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
+    if not bool(mode_info.get('ok', False)):
+        raise ValueError('0x0804C200 requires materialized 0x0200F450+2 current mode')
+    trace: dict[str, Any] = {
+        'wrapper_addr': GBA_BATTLE_SELECTED_UNIT_STEP_ADDR,
+        'mode_0200f450_2': dict(mode_info),
+        'viewport_prepare_080bdf5c': {
+            'addr': 0x080BDF5C,
+            'object_addr': GBA_BATTLE_CURSOR_OBJECT_ADDR,
+            'native_presenter_side_effects_excluded': True,
+        },
+        'rows': (),
+        'global_flags_written_by_c200': False,
+        'context_target_resolution_called_by_c200': False,
+        'route_work_cleanup_called_by_c200': False,
+        'direct_runtime_a_or_b_write_called_by_c200': False,
+        'runtime_write_side_effects_only_through_nested_helpers': True,
+        'native_prompt_presenter_side_effects_excluded': True,
+        'native_save_side_effects_excluded': True,
+    }
+    rows: list[dict[str, Any]] = []
+    while True:
+        try:
+            chooser_step = next(chooser_iter)
+        except StopIteration as exc:
+            raise ValueError('0x0804C200 requires another explicit 0x080BC7CC chooser step') from exc
+        if not isinstance(chooser_step, Mapping):
+            raise ValueError('0x0804C200 chooser step must be a mapping')
+        cursor_xy_raw = chooser_step.get('cursor_xy_080bed00')
+        if not isinstance(cursor_xy_raw, Sequence) or isinstance(cursor_xy_raw, (str, bytes, bytearray)):
+            raise ValueError('0x0804C200 chooser step requires cursor_xy_080bed00 pair')
+        cursor_xy = tuple(int(value) for value in cursor_xy_raw)
+        if len(cursor_xy) != 2 or not gba_battle_route_valid_cell(*cursor_xy):
+            raise ValueError(f'0x0804C200 0x080BED00 cursor xy is invalid: {cursor_xy!r}')
+        if 'x' not in chooser_step or 'y' not in chooser_step:
+            raise ValueError('0x0804C200 chooser step requires post-0x080BC7CC x/y')
+        x = int(chooser_step['x'])
+        y = int(chooser_step['y'])
+        if not gba_battle_route_valid_cell(x, y):
+            raise ValueError(f'0x0804C200 chooser returned invalid cell ({x}, {y})')
+        chooser_rc = _battle_ai_required_u16(
+            chooser_step.get('return_value'),
+            '0x0804C200 0x080BC7CC return',
+        )
+        row: dict[str, Any] = {
+            'prompt_mode_name_getter_addr': 0x080406F0,
+            'prompt_mode_table_addr': 0x081E47BC,
+            'prompt_format_addr': 0x081E4798,
+            'prompt_suffix_addr': 0x081E1A88,
+            'prompt_buffer_addr': GBA_BATTLE_DELEGATE_CONFIRM_BUFFER_ADDR,
+            'prompt_begin_addr': 0x0804113C,
+            'prompt_end_addr': 0x080411AC,
+            'cursor_xy_080bed00': {
+                'addr': 0x080BED00,
+                'object_addr': GBA_BATTLE_CURSOR_OBJECT_ADDR,
+                'xy_u16': tuple(cursor_xy),
+            },
+            'chooser_080bc7cc': {
+                'return_value_u16': int(chooser_rc),
+                'x_u16': int(x),
+                'y_u16': int(y),
+                'mode_u16': 4,
+                'stack_arg_u32': 0,
+            },
+            'branch': '',
+            'secondary_widget': {},
+            'secondary_dispatch_0804c00c': {},
+            'activation_0804c088': {},
+        }
+        if chooser_rc == 0xFFFF:
+            confirm = _battle_player_required_result(
+                confirm_iter,
+                '0x0804C200 cancel 0x0804AF68 confirmation',
+            )
+            end_all = gba_battle_end_all_commands_0804af68(
+                state,
+                battle,
+                confirm_result_080b0108=confirm,
+            )
+            row['branch'] = 'chooser_cancel_0xffff_end_all'
+            row['end_all_0804af68'] = dict(end_all)
+            rows.append(row)
+            if int(end_all['return_value']) != 0:
+                trace['rows'] = tuple(rows)
+                trace['return_reason'] = 'chooser_cancel_end_all_accepted'
+                trace['return_value'] = 0
+                return _battle_player_persist_selected_unit_step(battle, trace)
+            continue
+
+        if chooser_rc == 1:
+            setup = _battle_player_secondary_widget_setup_080c5e80(battle)
+            descriptor = bytes(
+                getattr(battle, 'selected_secondary_widget_descriptor_0200fd48_raw', b'') or b''
+            )
+            widget_result = _battle_player_required_result(
+                widget_iter,
+                '0x0804C200 0x080C6478 secondary-widget result',
+            )
+            row['secondary_widget'] = {
+                'setup_080c5e80': dict(setup),
+                'presenter_open_addr': GBA_BATTLE_SECONDARY_WIDGET_PRESENTER_OPEN_ADDR,
+                'local_copy_080cfd14': {
+                    'addr': GBA_BATTLE_SECONDARY_WIDGET_LOCAL_COPY_ADDR,
+                    'source_addr': GBA_BATTLE_SECONDARY_WIDGET_DESCRIPTOR_ADDR,
+                    'byte_count': 0x14,
+                    'copied_raw': descriptor,
+                    'aligned_copy16_count': 1,
+                    'aligned_copy4_count': 1,
+                },
+                'selector_080c6478': {
+                    'addr': GBA_BATTLE_SECONDARY_WIDGET_SELECTOR_ADDR,
+                    'initial_value_u16': 0,
+                    'callback_addr': GBA_BATTLE_SECONDARY_WIDGET_CALLBACK_ADDR,
+                    'return_value_u16': int(widget_result),
+                    'lower_input_state_side_effects_excluded': True,
+                },
+                'presenter_close_addr': GBA_BATTLE_SECONDARY_WIDGET_PRESENTER_CLOSE_ADDR,
+            }
+            if widget_result == 0:
+                row['branch'] = 'secondary_widget_save'
+                row['save_08075dd8'] = {
+                    'addr': GBA_BATTLE_SECONDARY_SAVE_ADDR,
+                    'return_ignored': True,
+                    'native_storage_ui_side_effects_excluded': True,
+                }
+                rows.append(row)
+                continue
+            if widget_result == 1:
+                load_result = _battle_player_required_result(
+                    load_iter,
+                    '0x0804C200 0x080760B4 load result',
+                )
+                row['branch'] = 'secondary_widget_load'
+                row['load_080760b4'] = {
+                    'addr': GBA_BATTLE_SECONDARY_LOAD_ADDR,
+                    'return_value_u16': int(load_result),
+                    'native_storage_ui_side_effects_excluded': True,
+                }
+                rows.append(row)
+                if load_result != 0:
+                    row['load_success_init_clear_080baea0'] = (
+                        gba_battle_clear_init_work_080baea0(state, battle)
+                    )
+                    trace['rows'] = tuple(rows)
+                    trace['return_reason'] = 'secondary_widget_load_success'
+                    trace['return_value'] = 0
+                    return _battle_player_persist_selected_unit_step(battle, trace)
+                continue
+            row['branch'] = 'secondary_widget_other_result_retry'
+            rows.append(row)
+            continue
+
+        if 0x07D0 <= chooser_rc <= 0x07D4:
+            index_u8 = (int(chooser_rc) + 0x30) & 0xFF
+            confirm: int | None = None
+            lower_result: int | None = None
+            if index_u8 == 0:
+                confirm = _battle_player_required_result(
+                    confirm_iter,
+                    '0x0804C200 chooser command index 0 0x0804AF68 confirmation',
+                )
+            else:
+                lower_result = _battle_player_required_result(
+                    secondary_lower_iter,
+                    f'0x0804C200 chooser command index {index_u8} lower result',
+                )
+            dispatch = gba_battle_secondary_command_dispatch_0804c00c(
+                state,
+                battle,
+                index_u8,
+                end_all_confirm_result_080b0108=confirm,
+                lower_result_u16=lower_result,
+            )
+            row['branch'] = f'chooser_secondary_command_{index_u8}'
+            row['secondary_dispatch_0804c00c'] = dict(dispatch)
+            rows.append(row)
+            if int(dispatch['return_value']) == 0:
+                trace['rows'] = tuple(rows)
+                trace['return_reason'] = f'secondary_command_{index_u8}_completed'
+                trace['return_value'] = 0
+                return _battle_player_persist_selected_unit_step(battle, trace)
+            continue
+
+        occupied_result = _battle_ai_required_u16(
+            chooser_step.get('occupied_result_0803e028'),
+            '0x0804C200 cell path 0x0803E028 result',
+        )
+        row['cell_occupancy'] = {
+            'occupancy_predicate_addr': 0x0803E028,
+            'return_value_u16': int(occupied_result),
+            'occupied': occupied_result != 0,
+        }
+        if occupied_result == 0:
+            row['branch'] = 'cell_empty_retry'
+            rows.append(row)
+            continue
+        occupant_id = _battle_ai_required_u16(
+            chooser_step.get('occupant_id_0803df98'),
+            '0x0804C200 cell path 0x0803DF98 occupant',
+        )
+        row['cell_occupancy']['occupant_getter_addr'] = GBA_BATTLE_CELL_OCCUPANT_GETTER_ADDR
+        row['cell_occupancy']['occupant_id_u16'] = int(occupant_id)
+        activation = gba_battle_validate_activate_selected_unit_0804c088(
+            state,
+            battle,
+            occupant_id,
+        )
+        row['branch'] = 'cell_occupied_activate'
+        row['activation_0804c088'] = dict(activation)
+        rows.append(row)
+        if int(activation['return_value']) != 0:
+            trace['rows'] = tuple(rows)
+            trace['return_reason'] = 'selected_unit_activated'
+            trace['return_value'] = 1
+            return _battle_player_persist_selected_unit_step(battle, trace)
+
+
 def _battle_ai_read_global_flags_02013500(state: Any, label: str) -> int:
     raw = getattr(state, 'gba_global_02013500_raw', b'') if state is not None else b''
     if isinstance(raw, memoryview):
@@ -6707,18 +7085,41 @@ def gba_battle_player_step_wrapper_0804c3fc(
     battle: Any,
     *,
     cursor_seed_xy_0805f5b4: Sequence[int] | None,
-    selected_unit_step_results_0804c200: Iterable[int],
-    target_resolution_results_0804bd8c: Iterable[int],
-    global_flags_after_c200_02013500: Iterable[int],
+    selected_unit_step_results_0804c200: Iterable[int] | None = None,
+    target_resolution_results_0804bd8c: Iterable[int] | None = None,
+    global_flags_after_c200_02013500: Iterable[int] | None = None,
+    selected_unit_step_calls_0804c200: Iterable[Mapping[str, Any]] | None = None,
+    target_resolution_calls_0804bd8c: Iterable[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Execute the strict player-step wrapper around unresolved lower calls."""
-    if selected_unit_step_results_0804c200 is None or target_resolution_results_0804bd8c is None:
-        raise ValueError('0x0804C3FC requires explicit lower-call result iterables')
-    if global_flags_after_c200_02013500 is None:
-        raise ValueError('0x0804C3FC requires explicit post-0x0804C200 global-flag iterable')
-    selected_iter = iter(selected_unit_step_results_0804c200)
-    target_iter = iter(target_resolution_results_0804bd8c)
-    post_global_iter = iter(global_flags_after_c200_02013500)
+    """Execute ``0x0804C3FC`` with strict explicit or executable lower calls."""
+    if (selected_unit_step_results_0804c200 is None) == (selected_unit_step_calls_0804c200 is None):
+        raise ValueError(
+            '0x0804C3FC requires exactly one of explicit 0x0804C200 results or executable calls'
+        )
+    if (target_resolution_results_0804bd8c is None) == (target_resolution_calls_0804bd8c is None):
+        raise ValueError(
+            '0x0804C3FC requires exactly one of explicit 0x0804BD8C results or executable calls'
+        )
+    selected_call_mode = selected_unit_step_calls_0804c200 is not None
+    target_call_mode = target_resolution_calls_0804bd8c is not None
+    if selected_call_mode and global_flags_after_c200_02013500 is not None:
+        raise ValueError(
+            '0x0804C3FC executable 0x0804C200 calls read live 0x02013500; '
+            'do not provide post-call global values'
+        )
+    if not selected_call_mode and global_flags_after_c200_02013500 is None:
+        raise ValueError('0x0804C3FC explicit 0x0804C200 results require post-call global values')
+    selected_iter = (
+        iter(selected_unit_step_calls_0804c200)
+        if selected_call_mode
+        else iter(selected_unit_step_results_0804c200 or ())
+    )
+    target_iter = (
+        iter(target_resolution_calls_0804bd8c)
+        if target_call_mode
+        else iter(target_resolution_results_0804bd8c or ())
+    )
+    post_global_iter = iter(global_flags_after_c200_02013500 or ())
     initial_global = _battle_ai_read_global_flags_02013500(state, '0x0804C3FC entry')
     mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
     if not bool(mode_info.get('ok', False)):
@@ -6734,8 +7135,10 @@ def gba_battle_player_step_wrapper_0804c3fc(
         'cursor_seed': {},
         'loop_rows': (),
         'native_debug_cursor_presenter_excluded': True,
-        'selected_unit_step_side_effects_excluded': True,
-        'target_resolution_side_effects_excluded': True,
+        'selected_unit_step_call_mode': 'executable' if selected_call_mode else 'explicit_result',
+        'target_resolution_call_mode': 'executable' if target_call_mode else 'explicit_result',
+        'selected_unit_step_side_effects_excluded': not selected_call_mode,
+        'target_resolution_side_effects_excluded': not target_call_mode,
     }
     if initial_global & 0x20:
         masked = int(initial_global & 0xFFFF8FDF)
@@ -6790,43 +7193,81 @@ def gba_battle_player_step_wrapper_0804c3fc(
             trace['return_reason'] = '0x08040340_no_eligible_unit'
             trace['return_value'] = 0
             return trace
+        selected_trace: dict[str, Any] = {}
         try:
-            selected_result = int(next(selected_iter))
+            selected_input = next(selected_iter)
         except StopIteration as exc:
-            raise ValueError('0x0804C3FC requires another explicit 0x0804C200 result') from exc
-        if not 0 <= selected_result <= 0xFFFF:
-            raise ValueError(f'0x0804C200 result must be u16, got {selected_result!r}')
+            raise ValueError('0x0804C3FC requires another 0x0804C200 result/call') from exc
+        if selected_call_mode:
+            if not isinstance(selected_input, Mapping):
+                raise ValueError('0x0804C3FC executable 0x0804C200 call must be a mapping')
+            selected_trace = gba_battle_selected_unit_step_0804c200(
+                state,
+                battle,
+                **dict(selected_input),
+            )
+            selected_result = int(selected_trace['return_value'])
+        else:
+            selected_result = int(selected_input)
+            if not 0 <= selected_result <= 0xFFFF:
+                raise ValueError(f'0x0804C200 result must be u16, got {selected_result!r}')
         row: dict[str, Any] = {
             'eligibility_08040340': dict(eligibility),
             'selected_unit_step_addr': GBA_BATTLE_SELECTED_UNIT_STEP_ADDR,
             'selected_unit_step_result_u16': int(selected_result),
+            'selected_unit_step_trace': dict(selected_trace),
             'target_resolution': {},
             'post_c200_global_write': {},
         }
         if selected_result == 0:
-            try:
-                post_global = int(next(post_global_iter))
-            except StopIteration as exc:
-                raise ValueError('0x0804C3FC requires explicit 0x02013500 after zero 0x0804C200 result') from exc
-            row['post_c200_global_write'] = _battle_ai_write_global_flags_02013500(
-                state,
-                post_global,
-                '0x0804C3FC post-0x0804C200 return-zero flags',
-            )
+            if selected_call_mode:
+                post_global = _battle_ai_read_global_flags_02013500(
+                    state,
+                    '0x0804C3FC live post-0x0804C200 return-zero flags',
+                )
+                row['post_c200_global_read'] = {
+                    'addr': GBA_BATTLE_GLOBAL_FLAGS_ADDR,
+                    'value_u32': int(post_global),
+                }
+            else:
+                try:
+                    post_global = int(next(post_global_iter))
+                except StopIteration as exc:
+                    raise ValueError(
+                        '0x0804C3FC requires explicit 0x02013500 after zero 0x0804C200 result'
+                    ) from exc
+                row['post_c200_global_write'] = _battle_ai_write_global_flags_02013500(
+                    state,
+                    post_global,
+                    '0x0804C3FC post-0x0804C200 return-zero flags',
+                )
             loops.append(row)
             trace['loop_rows'] = tuple(loops)
             trace['return_reason'] = '0x0804c200_zero_global_bit_0x04' if post_global & 4 else '0x0804c200_zero'
             trace['return_value'] = 1 if post_global & 4 else 0
             return trace
+        target_trace: dict[str, Any] = {}
         try:
-            target_result = int(next(target_iter))
+            target_input = next(target_iter)
         except StopIteration as exc:
-            raise ValueError('0x0804C3FC requires another explicit 0x0804BD8C result') from exc
-        if not 0 <= target_result <= 0xFFFF:
-            raise ValueError(f'0x0804BD8C result must be u16, got {target_result!r}')
+            raise ValueError('0x0804C3FC requires another 0x0804BD8C result/call') from exc
+        if target_call_mode:
+            if not isinstance(target_input, Mapping):
+                raise ValueError('0x0804C3FC executable 0x0804BD8C call must be a mapping')
+            target_trace = gba_battle_context_target_resolution_0804bd8c(
+                state,
+                battle,
+                **dict(target_input),
+            )
+            target_result = int(target_trace['return_value'])
+        else:
+            target_result = int(target_input)
+            if not 0 <= target_result <= 0xFFFF:
+                raise ValueError(f'0x0804BD8C result must be u16, got {target_result!r}')
         row['target_resolution'] = {
             'addr': GBA_BATTLE_CONTEXT_TARGET_RESOLUTION_ADDR,
             'result_u16': int(target_result),
+            'trace': dict(target_trace),
         }
         loops.append(row)
         if target_result != 0:

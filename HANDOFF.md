@@ -103,9 +103,10 @@ git status --short --branch
 
 ## 建议的下一边界
 
-下一边界从已经桥接的 `0x0804C818` input/委任 gate 继续进入
-`0x0804C3FC -> 0x0804C200 -> 0x0804BD8C` 玩家选中单位、移动、接触、攻击、
-待机和最终 apply tail，再调查
+下一边界从已经可执行的
+`0x0804C3FC -> 0x0804C200 -> 0x0804BD8C` 外层继续进入 `0x0804BC54`
+occupied-target resolver 的敌我命令 apply、普通攻击/移动/待机参数桥和最终 apply
+tail，再调查
 `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
 `0x0804AE20` result return 开始，再继续 action priority；target-slot 另保留相同
 初态、相同 RNG 序列的模拟器逐月差分。
@@ -149,7 +150,11 @@ git status --short --branch
   `0x0804C534/0x0804C594` 全委任窗口、`0x080B00D8` 返回和
   `0x0805BE58` linked-root runtime-B 写入已经桥接；raw input 与尚未执行的
   native return 必须显式提供。
-- 当前 strategic audit `226/226`、battle gameplay audit `68/68`；六剧本
+- `0x0804C00C/0x0804C200` 的完整 ROM body、5/20 个 BL 顺序、主 chooser、
+  lazy save/load widget、五项 command return bridge、cell activation 与
+  load-success `0x080BAEA0` init-work clear 已接入；C3FC 可直接执行 C200，再在
+  return `1` 时执行 BD8C。
+- 当前 strategic audit `226/226`、battle gameplay audit `71/71`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
   battle save/load 均通过；`war_flow_ui_audit.py` 当前在 chs reinforcement
@@ -158,9 +163,9 @@ git status --short --branch
 
 下一轮应交付：
 
-- 闭合 `0x0804C3FC -> 0x0804C200 -> 0x0804BD8C` 的实际玩家行动、
+- 闭合 `0x0804BC54` 的实际敌我命令 apply、普通攻击/移动/待机最终 tail、
   `TAIKI_*`、`0x0804AE20` 和 action priority，保留每条失败分支与 RNG 消费，
-  不实现 fallback。
+  不实现 fallback；不得把已闭合的 C200/BD8C 外层误报成这些下层已经完成。
 - 继续以并列证据任务完成模拟器相同初态、相同 RNG 序列的逐月 target-slot
   对比。
 - 更新 `TASKS.md`、`PROJECT_STATUS.md`、唯一技术事实源和相关测试。

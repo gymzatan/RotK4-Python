@@ -78,12 +78,18 @@ one-hot aggregate 投影、缺失 officer no-op、early active prefix、共用 a
 `0x0805C558/0x0805C614/0x0805BEA8` 的完整 ROM body 和两张 reason table；fixture 覆盖两种 scan mode、
 linked member、status/delegated/readiness reject、selected officer、runtime-B
 `+0x16/+0x1A` 差分、end-all accept/reject、global `0x7020` mask 与缺失下层返回拒绝。
+同一 audit 还固定 `0x0804C00C`、`0x0804C200`、`0x0804AD28`、`0x080C5E80`、
+`0x080C7850`、`0x080BA95C`、`0x080BA990`、`0x080BAEA0` 完整 body，以及 C00C 的 5 个和 C200 的 20 个 Thumb
+BL 顺序；fixture 覆盖主 chooser cancel/empty/occupied、lazy descriptor/latch、
+widget save/load/other、direct `0x07D0..0x07D4` command mapping、dispatcher
+success/retry、load-success init-work 逐字节差分和可执行 `C3FC -> C200 -> BD8C`
+状态写回。
 同一 audit 还固定 `0x08030194`、`0x0804BC0C`、`0x0804BC54`、`0x0804BD64`、
 `0x0804BD8C`、`0x0805C15C` 完整 body 和 `0x0804BD8C` 的 30 个 Thumb BL 顺序；
 fixture 覆盖 chooser cancel/retry、empty move、gate、occupied return `0/1/2`、
 paired-latch clear、active rebuild/skip、battle-result return、runtime-B 坐标/
 readiness/action-ended raw 差分和未提供下层返回时的严格拒绝。当前实际结果为
-`70/70`。
+`71/71`。
 其他 runtime audit 可先用于验证不带 ROM 的干净 clone。
 
 `battle_save_load_audit.py` 必须覆盖 unresolved battle 保存、载入、继续手动攻击和

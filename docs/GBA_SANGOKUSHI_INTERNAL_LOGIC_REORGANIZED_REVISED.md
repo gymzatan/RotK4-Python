@@ -6077,7 +6077,8 @@ candidate-unit chooser
 -> 0x0804C088(validate / activate selected unit)
 -> 0x0200FA3C = selected officer
 -> 0x0804C200(selected-unit loop)
--> 0x0804BD8C(selected-unit target-resolution / context-sensitive battle command wrapper)
+-> C200 return 1 后由 0x0804C3FC 调 0x0804BD8C
+   (selected-unit target-resolution / context-sensitive battle command wrapper)
 ```
 
 - `0x0804BB40`：
@@ -6236,8 +6237,10 @@ return 1
     - participation-mode / zero-readiness / delegated 失败：直接 reject
     - `0x0805C290 / 0x0805C3F0` 命中：先报 reason message，再清空当前 readiness 并 reject
     - `0x0805C614` 命中：只报 reason message，但仍 accept 并激活当前 officer
-- `0x0804C200 -> 0x0804BD8C`：
-  - 构成 selected-unit command loop
+- `0x0804C3FC` 中的 `0x0804C200 -> 0x0804BD8C` 返回桥：
+  - 两段共同构成 selected-unit command loop，但不是 C200 直接调用 BD8C；
+    C200 返回 `1` 后才由 C3FC 调 BD8C，C200 返回 `0` 时 C3FC 只读取
+    `0x02013500 bit 0x04` 并转换 wrapper 返回
   - `0x0200F450[2]` 现在至少已能 exact 到 battle participation mode label selector：
     - `0 = 正規`
     - `1 = 応援`
@@ -6360,16 +6363,75 @@ return 1
 
     - 也就是说，shared tail 最后的 accept/reject 并不再依赖 caller-local 临时变量，而只看当前 selected unit 是否命中 `0x0805C15C`
     - **selected-unit target-resolution / context-sensitive battle command wrapper**
-  - `0x0804C200` 内部还包含一条 lazy secondary-widget branch：
-    - `0x0200FD5C` = widget-created latch
-    - `0x0200FD48` = selected-unit secondary command widget object
-    - 首次进入时会经 `0x0804AC8C / 0x080CFD14 / 0x080C6478 / 0x0804AD28` 建 widget、pump widget state、再读 selection result
-    - 当 selection result 落在 `0x07D0..0x07D4` 时，会经 `+0x30 -> low8` 映射成 `0..4`，再交给 `0x0804C00C` 做 5-entry secondary command dispatch
+  - `0x0804C200` 本体已经按 ROM 分支闭合。入口先读取
+    `0x0200F450[2]`，调用 `0x080BDF5C(0x020223D8)`，随后循环执行：
+
+```text
+mode_name = 0x080406F0(0x0200F450[2])
+format 0x0201059C through 0x081E4798 / 0x081E47BC / 0x081E1A88
+0x0804113C()
+0x080BED00(0x020223D8, &x, &y)
+chooser_rc = 0x080BC7CC(&x, &y, 0x0201059C, 4, stack_arg = 0)
+0x080411AC()
+
+if chooser_rc == 0xFFFF:
+    if 0x0804AF68() != 0:
+        return 0
+    continue
+
+if chooser_rc == 1:
+    if *(u32*)0x0200FD5C == 0:
+        0x080C5E80(0, 0x12, 3, 3, 2, 1, 3, 0, 0x33, 0)
+        *(u32*)0x0200FD5C = 1
+    0x0804AC8C()
+    copy 0x14 bytes from 0x0200FD48 to local through 0x080CFD14
+    widget_rc = 0x080C6478(0, local..., callback = 0x0804AD89)
+    0x0804AD28()
+    if widget_rc == 0:
+        0x08075DD8()
+        continue
+    if widget_rc == 1:
+        if 0x080760B4() != 0:
+            0x080BAEA0(0x020221FC)
+            return 0
+        continue
+    continue
+
+if 0x07D0 <= chooser_rc <= 0x07D4:
+    index = low8(chooser_rc + 0x30)  # 0..4
+    if 0x0804C00C(index) == 0:
+        return 0
+    continue
+
+if 0x0803E028(x, y) == 0:
+    continue
+officer = 0x0803DF98(x, y)
+if 0x0804C088(officer) == 0:
+    continue
+return 1
+```
+
+    - `0x0200FD5C` 是 widget-created u32 latch；`0x0200FD48` 是精确
+      `0x14` 字节 descriptor。首次建立后的十个 halfword 为
+      `[0, 0x12, 3, 3, 2, 1, 3, 0, 0x33, 0]`
+    - `0x080C6478` 的返回只解释为 `0 = save`、`1 = load`、其他值重试；
+      **`0x07D0..0x07D4` 来自主 chooser `0x080BC7CC`，不是 widget 返回**
+    - load 成功后的 `0x080BAEA0(0x020221FC)` 对 22 个 `0x10` 字节 entry 依次
+      调 `0x080BA95C / 0x080BA990`，清 entry `+0x02/+0x04/+0x08/+0x0A/+0x0C`，
+      保留 `+0x00/+0x0E`；随后清 sentinel entry `+0x08`，并通过
+      `0x080010A0` 清 work header 前 8 字节
+    - cell path 必须先读 `0x0803E028(x,y)`；只有非零才调用
+      `0x0803DF98 -> 0x0804C088`，不能用 occupant id 猜测 occupancy predicate
+    - C200 本体既不调用 `0x0804BD8C`，也不写 `0x02013500`；这两项分别由
+      C3FC 的 return-1 和 return-0 分支处理
+    - C200 的 20 个 BL 中没有 route-work cleanup 或直接 runtime-A/runtime-B
+      setter；readiness/action-ended/init-entry/selected-officer 写入只可能来自嵌套的
+      `0x0804AF68 / 0x0804C00C` 下层或 `0x0804C088`，并保留在对应 nested trace
 
 #### selected-unit secondary command widget
 
 `0x0804C00C(index)` 现在已经不是黑盒。
-它是 `0x0804C200` secondary-widget 的 exact 5-entry command dispatcher：
+它是 `0x0804C200` 主 chooser secondary-command code 的 exact 5-entry dispatcher：
 
 ```text
 0 -> 0x0804AF68
@@ -6378,6 +6440,13 @@ return 1
 3 -> 0x0804B614
 4 -> 0x0804BAC4
 ```
+
+- 输入先写为 u8；大于 `4` 时直接返回 `1`
+- index `0`：`0x0804AF68` 返回非零时 dispatcher 返回 `0`，否则返回 `1`
+- index `2`：`0x0804B5FC` 返回非零时 dispatcher 返回 `0`，否则返回 `1`
+- index `1/3/4`：下层调用仍会发生，但下层返回被忽略，dispatcher 固定返回 `1`
+- 因而 C200 只在 index `0/2` 的下层成功时返回 `0`；其余 index 执行后回到
+  C200 chooser loop
 
 - `index 0 / 0x0804AF68`：
   - direct text：
@@ -6404,7 +6473,7 @@ while unit != 0xFFFF:
 return 1
 ```
 
-    - `0x0804C00C(index 0)` = secondary-widget 明示的 “结束全部命令” 入口
+    - `0x0804C00C(index 0)` = secondary chooser 明示的 “结束全部命令” 入口
   - 因而它现在更准确的工程边界应是：
     - **current-mode end-all-commands confirm/apply over non-delegated unit ring**
 - `index 1 / 0x0804B338`：
@@ -9350,9 +9419,18 @@ return 1
     沿 current mode ring 清 non-delegated unit 的 linked-root `+0x16` 和该 officer
     init-entry active，最后只调用一次 `0x080BB7C8`；confirm 为零不写状态
   - `gba_battle_player_step_wrapper_0804c3fc` 已执行 `0x02013500 bit 0x20` 命中时的
-    `& 0xFFFF8FDF` 写回、两种 cursor seed 外层与返回桥接；未接入的
-    `0x0804C200` secondary-widget 返回和该调用后的 global flags 必须由调用者
-    显式提供，缺失即报错
+    `& 0xFFFF8FDF` 写回、两种 cursor seed 外层与返回桥接；既可使用显式下层
+    返回做隔离验证，也可直接执行 `gba_battle_selected_unit_step_0804c200`，并在其
+    返回 `1` 后直接执行 `gba_battle_context_target_resolution_0804bd8c`。执行 C200
+    返回 `0` 时读取 live `0x02013500`；显式返回模式仍要求提供对应 post-call
+    global 值，缺失即报错
+  - `gba_battle_selected_unit_step_0804c200` 已接入主 chooser 的 cancel、widget、
+    `0x07D0..0x07D4` command-code 与 cell activation 分支；widget descriptor/latch、
+    save/load 返回、`0x0803E028` occupancy、`0x0803DF98` occupant 和未闭合 command
+    下层返回都必须显式或由严格 raw mirror 提供，不生成 UI、目标或返回 fallback
+  - load-success 分支通过 `gba_battle_clear_init_work_080baea0` 同步写
+    BattleState/GameState 的 `0x020221FC` raw/decoded mirrors；逐字节 fixture 固定
+    header、22 entries、sentinel 的写入范围及 entry `+0/+E` 保留
   - `gba_battle_context_target_resolution_0804bd8c` 已按本节 raw flow 接入严格
     chooser loop：entry action-ended/delegated reject、`0xFFFF` 结束全部命令确认、
     chooser 非零 shared tail、empty-cell move/gate、occupied resolver 返回 `0/1/2`、
@@ -9376,8 +9454,16 @@ return 1
 - 该入口族的整段 ROM 证据：
   - `0x08040340..0x08040404` SHA-256 = `f8a6c74fd01598fd31213da92a473c7ee7eea429df6b07c380ec43b6dbf82461`
   - `0x0804AF68..0x0804B01C` SHA-256 = `de68ef4ca35592b62bd1f8c4db86dd9528c7c9c507e2ecbf2ff52227f11aa9e9`
+  - `0x0804C00C..0x0804C088` SHA-256 = `77b18899a5b0e16f953e0de15c06ff85191fdaf62b98b211241f8c7e7f167058`
   - `0x0804C088..0x0804C200` SHA-256 = `248406f842a685dcf505d9dc3b9a2e899ad714b6d85de1442a83cdead0ee8f36`
+  - `0x0804C200..0x0804C3FC` SHA-256 = `f422ca46da357ea7c03d4978c59b65591f46b3081420cb598fdb4ceeb0493956`
   - `0x0804C3FC..0x0804C534` SHA-256 = `2b69247a51ada4dbd1638f74b93344498ce6dfe6e9d04487dbc02b483b1af766`
+  - `0x0804AD28..0x0804AD50` SHA-256 = `ef805cb16f0d5cee3a15ba6df3d4dcf2e0e5084f1536c1ad49eb4170256ec1df`
+  - `0x080C5E80..0x080C5FD0` SHA-256 = `52ea9494a0dfc04e7ff30a1b743cd61e6aa0952a5c65b4687e8bedf6c9163168`
+  - `0x080C7850..0x080C78B8` SHA-256 = `aa1983fdd4d6b895c03d638347c4d1084314767d9a1b576f62b810fc08f0a776`
+  - `0x080BA95C..0x080BA990` SHA-256 = `89573616e887b6a4d311e8bf53bcc87f925160754b41e591a187b870b2093676`
+  - `0x080BA990..0x080BA9D0` SHA-256 = `92c974d72fe4a0c63c98ad5afb0f1c97d65dbe62afede3002635d358343a25f2`
+  - `0x080BAEA0..0x080BAEFC` SHA-256 = `40eca95eb015606178963659a1198c22ba8d77fe4bf813c5dc2ec7f4e6293164`
   - `0x0805B044..0x0805B070` SHA-256 = `968becacc3f00a826fcc09bf3d59f426f7132d408601e7049f0bbf628f94106d`
   - `0x0805B070..0x0805B0B4` SHA-256 = `127b58b8ab2e7fe534f47fbc012667926770a49a44838a73dec192e70cf8c0db`
   - `0x0805C10C..0x0805C15C` SHA-256 = `4fd6504815d507db2dabaee8fb5fa540c824b653dbb864ed2ae01a2cbac7e695`
@@ -9393,6 +9479,25 @@ return 1
   - `0x0805C15C..0x0805C194` SHA-256 = `713566abb592156581cd467a596da9cd992ebed0871f34d75c19186c240afad6`
   - `0x081E4790` 原始字节 `501f541f`，SHA-256 = `78d50a486893f674daf7f1557fc7a0ebee257dd3912842226839006abdd94e07`
   - `0x081E4794` 原始字节 `441f451f`，SHA-256 = `01594e2036e985c9436ac7d5faf2e4e8df69a78ec222374abb7322e42a4156b1`
+- `0x0804C00C..0x0804C088` 的 Thumb BL 顺序固定为：
+
+```text
+0804C040->0804AF68  0804C052->0804B338  0804C058->0804B5FC
+0804C06A->0804B614  0804C070->0804BAC4
+```
+
+- `0x0804C200..0x0804C3FC` 的 Thumb BL 顺序固定为：
+
+```text
+0804C218->080BDF5C  0804C22C->080406F0  0804C246->0807F5B0
+0804C24A->0804113C  0804C254->080BED00  0804C264->080BC7CC
+0804C26C->080411AC  0804C27A->0804AF68  0804C2E0->080C5E80
+0804C2EA->0804AC8C  0804C2F8->080CFD14  0804C316->080C6478
+0804C320->0804AD28  0804C32E->08075DD8  0804C34A->080760B4
+0804C35A->080BAEA0  0804C390->0804C00C  0804C3B8->0803E028
+0804C3CE->0803DF98  0804C3DC->0804C088
+```
+
 - `0x0804BD8C..0x0804C00C` 的 Thumb BL 顺序固定为：
 
 ```text
@@ -9954,10 +10059,11 @@ while True:
       `0x0805C5DC/0x08009070/0x080615D0` 人控判定、`0x0200FD28/0x030C`
       raw-input 分支、`0x0804C534/0x0804C594` 全委任窗口、`0x080B00D8`
       确认结果和 `0x0805BE58` linked-root raw 写入均有 focused fixture
-    - 这仍不是普通玩家行动链闭合：`0x0804C3FC` wrapper、`0x08040340`、
-      `0x0804C088`、`0x0804AF68`、`0x0804BC0C/0x0804BD64` 和
-      `0x0804BD8C` context target bridge 已接入，但 `0x0804C200` secondary-widget
-      loop、`0x0804BC54` 敌我命令 apply、攻击/待机 apply tail 与下层结果本体仍开放；
+    - 这仍不是普通玩家行动链整体闭合：`0x0804C3FC` wrapper、`0x08040340`、
+      `0x0804C088`、`0x0804AF68`、`0x0804C00C/0x0804C200`、
+      `0x0804BC0C/0x0804BD64` 和 `0x0804BD8C` context target bridge 已接入，
+      但 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
+      `0x0804BC54` 敌我命令 apply、攻击/待机 apply tail 与下层结果本体仍开放；
       `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
       `0x0804AE20` 的完整 battle-result 转换也仍开放，因此不能把整个
       `HCOM_SYORI` 标为完成
