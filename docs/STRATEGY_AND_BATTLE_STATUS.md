@@ -383,6 +383,19 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   work、reverse-direction buffer 在执行后驻留而不清理，runtime-A 与朝向不变。
   `0x08027B3C` 的完整 caller 集仅属于 COM ladder，玩家普通链不存在独立待机 handler；
   空格移动统一由 `0x0805C194` 结束行动。
+- `0x0802F7B4` 已按 `r0=selected/r1=mode/r2=id_list` 接入三条 target dispatch：
+  mode `1` 直取首项、human 且 nondelegated 的六项 cursor chooser、以及兵力大于
+  `1500` 后的 later-equal weakest 自动选择。496-byte body、13 个 BL、四个 direct
+  caller、chooser 取消/重试、三条内部 return 和 normal-attack raw diff 都有 fixture；
+  可选攻击确认或 target chooser 拒绝不会改选默认目标，移动外层仍结束动作。
+- `0x0802BF6C -> 0x0802BDB4 -> 0x0802BB14` 已接入 BD8C gate path。side `0`、
+  非门格、门值零、tag `0x0F` 和范围失败原样返回 `0`，不耗 RNG、不写状态；成功
+  严格执行 ordinary normal/special-map、冲车或发石车公式，两次 RNG、门值/action-end/
+  cost 写回和 mode `3/0` 开门 tails。三段主体、开门三段、BL、caller 和 raw diff
+  均已固定。
+- `0x0805AFA8` 的真实语义是 `runtime-B +0x15` 饱和减；`0x0805AFEC` 仅对
+  非零兵力单位做 capped-to-100 加法。状态、落石和开门路径已改用相同语义，wrapper/
+  下层 helper 的 ROM hash 与 runtime-B table 写入均有 focused fixture。
 - `0x020221FC` raw block、BattleState/GameState mirror 和 decoded entry mirror
   同步写回；缺失 officer 依 ROM sentinel no-op，损坏长度或 mirror 分叉直接报错。
 - runtime 已按 mode order 执行自动战斗和手动回合的敌方阶段，并保留每项输入、
@@ -403,8 +416,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 仍需精确证明并接入：
 
 - `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
-  `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler、
-  `0x0802F7B4` optional-contact 攻击 chooser 与 `0x0802BF6C` 门攻击本体；
+  `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥已接入，不能据此宣称其余普通玩家
   行动或战场 COM 已闭合。
 - `0x080506E4` decisive continuation，以及 selector `4` 之后与 presenter、

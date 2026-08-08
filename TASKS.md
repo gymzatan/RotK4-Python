@@ -30,17 +30,19 @@
 
 ## 当前迭代
 
-- 当前边界：闭合 `0x0803090C -> 0x0802F7B4` optional-contact 攻击 chooser 与
-  `0x0804BD8C -> 0x0802BF6C` 城门攻击 apply，补齐移动后接触和城门目标的最终状态写回。
-- 分别固定两个函数的完整 body、BL 顺序、direct caller、输入寄存器和 native return；
-  记录 chooser 接受/拒绝、无目标、门值不足或归零、命中/伤害、readiness、action-ended、
-  runtime-A/B、battle global、route-work 与 RNG 前后差分。
-- 明确 `0x0802F7B4` 如何桥接已闭合的 `0x08028CF0` 普通攻击，确认接触拒绝后是否仍由
-  `0x0803090C` 结束行动；门攻击失败不得改走普通攻击或移动 fallback。
-- 先复用现有 contact/gate fixture，再为未覆盖分支增加最小 ROM/Unicorn/状态差分；
-  不重写已闭合的空格移动 route builder、普通攻击 apply 或 battle-result converter。
-- 明确不包含：其余 enemy/primary handler、完整战场 COM action priority 和
-  `0x080506E4` 决战 continuation。
+- 当前边界：闭合 `0x0802C85C` 的六个非 `通常` enemy-target handler：
+  `0x08029BD5`、`0x0802A539`、`0x0802A8F1`、`0x0802975D`、`0x0802B3B9`、
+  `0x0802B621`，把既有 command apply 与 dispatcher 的真实参数/返回桥逐项对齐。
+- 每个 handler 固定完整 body、BL 顺序、direct caller、`r0=selected/r1=target`
+  入口、saved-LR/native return，以及 `0x081E361C/0x081E362C` raw slot 对应。
+- 分别记录 availability、无目标、资源不足、命中/失败、伤害、readiness、
+  action-ended、runtime-A/B、battle global、route-work 和 RNG 前后差分；ROM 没有
+  fallback 的分支不得改走相邻 handler。
+- 预计修改 `battle_contact.py`、`battle_loop.py`、`battle_gameplay_audit.py` 和对应
+  中文技术文档；先跑逐 handler focused fixture，再跑 gameplay、UI、interactive、
+  save/load、battle-AI 与 source/package regression。
+- 明确不包含：`0x08032EF0` 其余 primary handler、完整战场 COM action priority、
+  mid-step `0x08030DE2` 独立 UI 调度和 `0x080506E4` 决战 continuation。
 
 ## 协作仓库状态
 
@@ -273,7 +275,7 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   move/gate、occupied return 和 shared tail 也已接入。`0x0804BC54` 的同 root、
   敌方 menu、友军 gate/rebind 控制和 BD8C executable bridge 已闭合；其调用的
   `0x08032EF0/0x0802C85C` 两个 dispatcher 已闭合；两张表的具体 handler 与
-  optional-contact、门攻击和其余普通行动 handler 仍开放。
+  其余普通行动 handler 仍开放。
 - `0x0804BC54..0x0804BD64` 完整 body、17 个 Thumb BL 顺序、三类 target、五个
   friendly reject gate、shared-tail `0/1` 和 return `2` selected-root 写入已闭合；
   focused diff 证明 BC54 自身不改 runtime-A/B、init-work、`0x02013500` 或
@@ -308,6 +310,16 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   `rand(6)`、direct executor 零 RNG、route score/work/reverse-direction 驻留、
   runtime-A/朝向不变和 linked-root action-end 均有 ROM/raw fixture。`0x08027B3C`
   的完整 caller 集只属于 COM ladder，玩家普通链不存在独立待机 handler。
+- `0x0802F7B4` local-target dispatcher 已闭合：496-byte body、13 个 BL、四个
+  direct caller、mode-1、human/nondelegated 六项 chooser、取消/重试、兵力阈值、
+  later-equal weakest 和三条内部 return 均有 ROM/raw fixture；确认或 chooser 拒绝
+  不选默认目标，移动外层仍结束 linked-root action。
+- `0x0802BF6C -> 0x0802BDB4 -> 0x0802BB14` clicked-gate path 已闭合：三段
+  body、BL/caller、side/tag/gate/range reject、普通/特殊地图、冲车/发石车、严格
+  RNG、门值/action-end/cost 和开门 mode `3/0` tails 均有 ROM/raw fixture。
+- `0x0805AFA8` 已校正为 `runtime-B +0x15` 饱和减，`0x0805AFEC` 为活单位
+  capped-to-100 加法；wrapper 和 `0x080711D4/0x08071238` helper body/BL/hash、
+  runtime-B record/table 写回均已固定。
 
 不得把这份列表缩写成“战略 AI 完成”或“战斗完成”。
 
@@ -327,7 +339,10 @@ battle selected/occupied/primary/enemy-menu/normal-handler ROM/body/BL/raw-diff 
 battle TAIKI_KAIFUKU/TAIKI_FIRE ROM/body/BL/raw-diff focused audit: OK
 battle result 0x0804AE20 ROM/body/BL/caller/raw-diff focused audit: OK
 battle empty-cell move 0x0803090C ROM/body/BL/caller/RNG/route/raw-diff focused audit: OK
-battle gameplay audit: 74/74 OK
+battle local target 0x0802F7B4 ROM/body/BL/caller/native-return/raw-diff focused audit: OK
+battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit: OK
+battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
+battle gameplay audit: 76/76 OK
 battle AI regression: FAILED, scene-loop battle init-work raw mirror not materialized
 target-slot long-run: OK, scenarios=6, months=216, expected=4/4
 target-slot long-run: planner=4114, decisions=2188, RNG requests=772647
@@ -350,6 +365,7 @@ source-only package import: 68/68
 source-only entrypoints: 12/19
 war-flow UI audit: FAILED, chs reinforcement gold expected=880 actual=3280
 battle UI / four-language interactive flow / four-language battle save-load: OK
+modified-file py_compile: OK, 8 files
 strict save/schema regression: 4/4
 package manifest regression: 4/4, scripts=68
 ```

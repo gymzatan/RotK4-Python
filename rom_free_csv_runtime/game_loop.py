@@ -2364,7 +2364,33 @@ class SangokushiGame:
         target_x, target_y = self._select_battle_move_target(int(oid))
         if target_x is None or target_y is None:
             return
-        msg = cmd_gba_battle_selected_move(self.state, int(oid), target_x, target_y)
+
+        def decide_optional_attack(_prompt):
+            if not confirm(t("battle.move.attack_confirm")):
+                return {'confirm_result_080b0108': 0}
+            target_id = self._select_battle_officer_target(
+                int(oid),
+                "normal_attack",
+                gba_battle_local_enemy_list,
+                no_target_key="battle.attack.no_local_targets",
+            )
+            if target_id is None:
+                return {
+                    'confirm_result_080b0108': 1,
+                    'chooser_steps_080bcc28': ({'return_value': 1},),
+                }
+            return {
+                'confirm_result_080b0108': 1,
+                'manual_target_id': int(target_id),
+            }
+
+        msg = cmd_gba_battle_selected_move(
+            self.state,
+            int(oid),
+            target_x,
+            target_y,
+            post_step_contact_decision_0803090c=decide_optional_attack,
+        )
         self._consume_battle_unit_turn_flag(int(oid), move=True)
         self._display_battle_command_message(msg)
         wait_for_key()

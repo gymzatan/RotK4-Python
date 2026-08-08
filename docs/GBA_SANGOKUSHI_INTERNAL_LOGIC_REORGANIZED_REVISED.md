@@ -8655,8 +8655,39 @@ for idx in 0..mode-1:
 ```
 
         - `mode == 1` = direct-first-target branch
-        - `mode != 1` 且 actor 过 `0x0805C5DC(selected)` 且未委任时，走 manual chooser
-        - 否则 `mode` 作为 candidate count，被 weakest-target auto-pick branch 消费
+        - `r0 = selected u16`、`r1 = mode u8`、`r2 = id_list`；`mode` 必须非零，
+          automatic 分支只扫描前 `mode` 个 u16，manual 分支固定核对前六个 u16
+        - `mode != 1` 且 actor 过 `0x0805C5DC(selected)` 且 linked-root
+          `0x0805BE20(selected) == 0` 时，走 manual chooser
+        - `0x080BCC28` 返回 `0` 表示坐标有效、非零表示取消；空格、`0xFFFF` 或不在
+          前六个 id 内都重新打开 chooser，显式输入耗尽不是 ROM 分支而是验证错误
+        - 否则 `mode` 作为 candidate count；actor 的 `runtime-B +0x12 <= 0x05DC`
+          时原样返回，不攻击；超过阈值才挑兵力最少目标，兵力相等时后出现者覆盖前者
+        - 三条攻击调用后的内部 Thumb return 分别是 `0x0802F7E1`、`0x0802F8B1`、
+          `0x0802F99B`；函数 epilogue 把保存的 caller LR 还给 `r0` 后 `bx r0`，所以
+          caller 看见的是原 caller return address，不是动作成败布尔值
+    - ROM 固定证据：
+      - `0x0802F7B4..0x0802F9A4`，496 bytes，SHA-256 =
+        `11ef31814b4976674508d492c1eb73a1900aeb397f5d1c8d14f284c0e7ada935`
+      - 13 个 Thumb BL 的 call-site/target 顺序为：
+        `F7DC->28CF0, F7EA->5C5DC, F7FE->5BE20, F80A->3CAF0,
+        F81E->BCC28, F832->3CB00, F84C->3DF98, F892->3CB00,
+        F8AC->28CF0, F8D2->5ACF8, F932->5ACF8, F954->5ACF8,
+        F996->28CF0`
+      - 全 ROM direct BL caller 为 `0x080307C6`、`0x08030892`、`0x08030DE2`、
+        `0x08030EC2`
+    - Python `gba_battle_local_target_dispatch_0802f7b4` 保留上述三条分支和 native
+      return ownership，并把选中的目标交给已闭合的 `0x08028CF0`；chooser 取消和
+      `<= 1500` automatic reject 不消耗 RNG、不写 runtime-A/B、battle global、位置、
+      朝向或 route-work。攻击成立后的命中、互伤、伤害、击破、readiness/action-ended
+      和 cost 全由 `0x08028CF0` 写入；focused raw diff 证明 F7B4 没有另加 runtime-A、
+      battle-global、位置、朝向或 route-work 写入
+    - `0x0803090C` 的可选攻击提示也是显式输入：只有 local target 非空、linked-root
+      readiness 非零且 actor 不是 siege 时才调用 `0x080B0108`；返回非零才进入
+      F7B4，返回零只拒绝攻击。manual chooser 随后取消时同样不改走其他目标。无论
+      提示拒绝还是 chooser 取消，外层移动 tail 仍按 `0x0805C194` 结束该 linked-root
+      动作。当前 Python 交互入口执行最终 `0x08030EC2` surface；`0x08030DE2` 中途
+      call-site 已由 ROM anchor 固定，但其逐步调度仍未单独拆成第二个 UI 时点
     - `0x0802F41C(unit)` = random unwounded-officer chooser inside the same unit
 
 ```text
@@ -9633,13 +9664,14 @@ return 1
     不调用 presenter。`0x0804BD64` 只读取当前 selected linked-root 的
     `+0x1A bit 0x80`，命中返回 `0`，否则返回 `1`
   - chooser 与未闭合下层返回必须显式提供：`0x080BC7CC` 的返回和坐标/
-    occupant、`0x0804AF68` confirm、隔离模式的 `0x0804BC54` 返回、
-    `0x0802BF6C` 任一输入耗尽都会报错；AE20 则要求 live 0x1F8/0x64 raw work，
+    occupant、`0x0804AF68` confirm、隔离模式的 `0x0804BC54` 返回；gate path
+    必须二选一提供隔离返回或执行真实 `0x0802BF6C`，两者同时提供或可执行输入耗尽
+    都会报错；AE20 则要求 live 0x1F8/0x64 raw work，
     缺失或 alias 分叉直接报错，不生成目标、结果或失败 fallback。BD8C 也可执行真实 BC54 control bridge；此模式下由 BC54 自身完成
     side/mode/status 判定和 selected-root 写入，同-root path 还可继续执行
     `0x08032EF0` exact menu dispatcher，enemy path 也可执行 `0x0802C85C` exact
-    dispatcher；两者的 availability/UI choice/具体 handler 仍显式，AE20 本体直接
-    执行，`0x0802BF6C` 门攻击本体仍排除
+    dispatcher；两者的 availability/UI choice/具体 handler 仍显式，AE20 与
+    `0x0802BF6C -> 0x0802BDB4 -> 0x0802BB14` 本体均可直接执行
   - empty reachable 与 siege self-subcell 分支调用真实 Python `0x0803090C`：
     坐标同时写 decoded officer、battle-unit、单 officer runtime-B raw record 和
     full runtime-B table 的 `+0x0A/+0x0B`；route 消耗后的 readiness 另存为
@@ -10281,9 +10313,9 @@ while True:
       `0x0804C088`、`0x0804AF68`、`0x0804C00C/0x0804C200`、
       `0x0804BC0C/0x0804BD64` 和 `0x0804BD8C` context target bridge 已接入，
       但 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
-      `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler、
-      `0x0802F7B4` optional-contact chooser、`0x0802BF6C` 门攻击和其余下层结果
-      本体仍开放；`0x0803090C` 空格移动 apply tail 已闭合，且 full-ROM caller 集
+      `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler
+      和其余下层结果本体仍开放；`0x0802F7B4` optional-contact chooser、
+      `0x0802BF6C` 门攻击与 `0x0803090C` 空格移动 apply tail 已闭合，且 full-ROM caller 集
       排除独立玩家待机 handler；
       `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE` 已按当前
       mode ring 接入；`0x0804AE20` 的完整短路、raw 写入和 caller 返回转换已接入，
@@ -11898,18 +11930,27 @@ if actor is 衝車:
 return hex_distance(ax, ay, gate_x, gate_y) == 1
 ```
 
-          - `0x0805BD18(actor) == 0`
+          - `0x0803F050` 在 current-city-work `+0x10 != 0` 时固定返回零；否则用
+            `index = (raw[0x0C] >> 3) & 0x1F` 和 mask
+            `0x80 >> (raw[0x0C] & 7)` 查询 `0x0827E138`。当前 ROM 表为
+            `(00D7,0040,00D8,0057,002D,0020,0,0,1,1,0,FFFF,FFFF,0,1,2)`
+          - ordinary damage 使用的 `0x0803EFBC` 只在 current-city-work
+            `+0x10 != 0` 且 `0x16 <= raw[0x0C] <= 0x1C` 时返回非零
+
+          - `0x0805BD6C(actor) != 0` 对应 `0x0805BD18(actor) == 0`，在入口直接拒绝
           - 因而 gate assault 只会从 `0x0805BD18(actor) != 0` 的那一侧成立
         - `0x0802BB14(actor, gate_x, gate_y)` 的 exact apply 现已可直接写成：
 
 ```text
-power = 0x080284DC(actor, 1)
+power = 0x080284DC(actor, 1) & 0xFFFF
 
 if actor is 発石車 or actor is 衝車:
     gate_state = 0x0803EEA8()
-    seed = floor(power * (power + gate_state * 200) / 100)
+    gate_term = (gate_state * 200) & 0xFFFF
+    summed = (power + gate_term) & 0xFFFF
+    seed = floor(power * summed / 100) & 0xFFFF
     divisor = 8 if actor is 発石車 else 4
-    damage = 2 * (floor(seed / divisor) + 0x08071500(2) + 1)
+    damage = 2 * (floor(seed / divisor) + 0x08071500(2) + 1) & 0xFFFF
 else:
     if 0x0803EFBC() == 0:
         damage = floor(power / 3000) + 0x08071500(3) + 1
@@ -11939,6 +11980,19 @@ if 0x0803EEA8() == 0:
     0x0802B858()
 ```
 
+          - damage 之后固定再调用一次 `0x08071500(3) + 1` 写 actor 的 linked-unit
+            cost，因此成功 apply 的 RNG upper 顺序严格为 siege `(2, 3)`、ordinary
+            `(3, 3)`；predicate reject 为零次 RNG
+          - `0x0803EEF8(damage)` 对 current-city-work `+0x11` 做减法并饱和到零；
+            presenter 第一笔显示 `min(damage, old_gate) * 100`，第二笔显示剩余门值
+          - `0x0805C194(actor, 0x0805B044(actor))` 清 linked-root readiness 并置
+            action-ended；apply 不改 runtime-A、battle global、route-work、位置或朝向
+          - 门值归零后，`0x0802B800` 只处理 mode `3` ring 的 linked root：活单位
+            `runtime-B +0x15 += 15` 并 cap `100`；`0x0802B858` 只处理 mode `0` ring
+            的 linked root：减去原值 `>> 1`，所以保留向上取整的一半。两条 tail
+            要求 battle-class/runtime-flags 和 mode-next mirrors 一致；分叉或断链直接
+            报错，不改按单位列表顺序遍历
+
           - **selected-unit clicked gate-cell gate-assault wrapper**
           - exact flow：
 
@@ -11953,6 +12007,30 @@ return 1
 
           - 因而 `0x0804BD8C` empty-cell path 里那条 `terrain_lo == 0x0D -> 0x0802BF6C(x, y)`，实际就是：
             - **若当前 selected 能对点击到的 gate cell 发起 gate assault，则立即 apply 并返回 success**
+
+          - ROM 固定证据：
+            - `0x0802BF6C..0x0802BFC4` SHA-256 =
+              `123fb7dfed392867ae0bc64e5ce91fad95bfb0c304a02fd7c3662adcb104ae7a`
+            - `0x0802BDB4..0x0802BF6C` SHA-256 =
+              `be6458f453f8ea039a7cac0dfee6a5639129296d04de0584294397ba0a09533b`
+            - `0x0802BB14..0x0802BDB4` SHA-256 =
+              `f5be0a552bbe6a6534760ade4fb0d61bed3c8641f1270d6ebb62f1efc3faa757`
+            - 开门三段 `0x0802B800..0x0802B858`、`0x0802B858..0x0802B8C4`、
+              `0x0802B8C4..0x0802BB14` 的 SHA-256 分别为
+              `8b6fb957f38425afc0fbfa7a314425b4d6df731f75631430b80660a40d902e9b`、
+              `fb3b47b9aac17452b8e494dec7e8db48546a012565e4c597115556ba7195bb63`、
+              `eb68e603e01461728724a3a1cedf7bd35d303fe48f948a8e9e69254b7e8ecefa`
+            - BF6C 的两个 BL 是 `0x0802BF8A->0x0802BDB4`、
+              `0x0802BFAE->0x0802BB14`；全 ROM direct caller 只有 `0x0804BF94`
+            - BDB4 的 direct caller 为 `0x0802633C`、`0x08026390`、`0x08026430`、
+              `0x0802BF8A`、`0x0803C5A0`；BB14 的 direct caller 为
+              `0x0802635C`、`0x080263B0`、`0x08026450`、`0x0802BFAE`
+          - Python `gba_battle_gate_cell_assault_0802bf6c` 已接入 BD8C executable
+            gate path：side `0`、非 `0x0D`、门值零、actor raw tag `0x0F`、范围失败
+            均原样返回 `0`，不攻击、不耗 RNG、不写 raw state；成功返回 `1` 并执行
+            BB14。focused fixture 覆盖 ordinary normal/special-map 两套公式、冲车
+            `0x0803F050` 投影、发石车严格平方范围、门值归零两条 mode tail，以及
+            runtime-A/B、battle global、current-city-work、route-work、位置与朝向差分
 
           - **full gate-assault predicate/apply family with exact damage branches**
           - **auto-strategy siege-gate assault wrapper with three preserved-label variants**
@@ -12623,6 +12701,19 @@ return rand100() < chance
     - `0x0805AF48(unit)` = `runtime-B +0x15`
     - `0x0805BF44(unit)` = `max_effective_int_on_unit(unit)`
     - `0x0805BFE8(unit)` = `max_soft_persuasion_trait_on_unit(unit)`
+    - `0x0805AFA8(unit, amount)` 不是加法或“累积 penalty”：它读取 `+0x15`，经
+      `0x08071238` 做 `max(0, old - amount)`，再由 `0x0805AF6C` 写回
+    - `0x0805AFEC(unit, amount)` 先要求 `runtime-B +0x12` 兵力非零，再经
+      `0x080711D4` 做 `min(100, old + amount)`；兵力为零时不写 `+0x15`
+    - ROM 固定证据：`0x0805AFA8..0x0805AFEC` SHA-256 =
+      `4ec927a7e215adcebd62e1d8e05e48396ab6a415359ed51bccd49c05e09c791a`，
+      BL 为 `AFC0->5AF48 / AFD0->71238 / AFDE->5AF6C`；
+      `0x0805AFEC..0x0805B044` SHA-256 =
+      `775c6a0912730a84191e80548a565c4d4cbe78d67a6036d3f9d0ed27d8db4067`，
+      BL 为 `B004->5ACF8 / B018->5AF48 / B02A->711D4 / B038->5AF6C`。
+      下层 `0x080711D4..0x08071238` 与 `0x08071238..0x08071278` 的 SHA-256
+      分别为 `987ce375f5817be635c9aef78c3ab55dac18d97b2e9fc370248b4419f3189fe7`、
+      `521177ac5bb7db6ade10a5a0a7810084705151c18e56cfa851519a39bf736305`
     - `0x080340C4(unit)` = `混乱` round decay / recovery：
 
 ```text
@@ -12630,7 +12721,7 @@ if 0x08034028(unit) != 0:
     0x0805C21C(unit, 0)      # clear bit 0x0800
     show_round_message(0x1F51, unit)
 else:
-    0x0805AFA8(unit, 1)      # add 1 to runtime-B +0x15
+    0x0805AFA8(unit, 1)      # saturating subtract 1 from runtime-B +0x15
 ```
 
     - `0x0804D5A8(unit, list)` = around-unit same-side local-neighbor count/list wrapper：
@@ -12649,7 +12740,7 @@ for each listed_unit in 0x0804D5A8(unit, list):
     if 0x0805C3F0(listed_unit) == 0:
         continue
     if 0x08034120(listed_unit) != 0:
-        0x0805AFA8(listed_unit, 2)   # add 2 to runtime-B +0x15
+        0x0805AFA8(listed_unit, 2)   # saturating subtract 2 from runtime-B +0x15
     else:
         0x0805C37C(listed_unit, 0)   # clear propagated bit 0x2000
 ```
@@ -12663,7 +12754,7 @@ if 0x08034028(unit) != 0:
     0x08034178(unit)         # clear remaining propagated entries
     show_round_message(0x1F55, unit)
 else:
-    0x0805AFA8(unit, 2)      # add 2 to runtime-B +0x15
+    0x0805AFA8(unit, 2)      # saturating subtract 2 from runtime-B +0x15
     0x08034178(unit)
 ```
 
@@ -14209,7 +14300,8 @@ success = rand100() < chance
       - `0x0805B88C(actor, 3)`
       - 经 `0x0804D5A8(target, list)` 扫 propagated victim list
       - 对每个 victim 执行 `0x0803BB48 / 0x08028990` 伤害或负伤处理
-      - 并做 `0x0805AFA8(..., 5)` 的 battle-side byte penalty
+      - 并对每个对应 victim 执行 `0x0805AFA8(..., 5)`，即把
+        `runtime-B +0x15` 饱和减 `5`
     - 关键直证：`0x080E1758` 同块里存在 `(%d)回行います`、`%sが\n怪我を%s`、`%sが\n大怪我を%s`
   - `slot5 / 0x08053170 = 混乱`
     - top-level：`0x08052D40` show overlay，`0x08052D54` hide overlay，`0x08052D68` target gate，`0x08053094` apply
@@ -14230,8 +14322,8 @@ success = rand100() < chance
     - `0x08053094(actor, target)` success 后会：
       - `0x0803D03C(actor, 2)`
       - `0x0805C194(actor, get_runtimeB_16(actor))`
-      - `0x0805AFEC(actor, 3)`
-      - `0x0805AFA8(target, 2)`
+      - `0x0805AFEC(actor, 3)`：actor 存活时把 `runtime-B +0x15` 加 `3`，cap `100`
+      - `0x0805AFA8(target, 2)`：target 的 `runtime-B +0x15` 饱和减 `2`
       - `0x0805C21C(target, 1)` set target-unit persistent bit
       - `0x0805B88C(actor, 3)`
       - `0x08035E90(target)` refresh runtime / movement

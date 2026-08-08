@@ -13,7 +13,7 @@ route-score work layer:
 Cell-bit carry/hidden marker transfer, optional attack prompt, and the
 init-entry tween runner are modeled around the documented
 0x0803E8EC/0x0803E968, 0x0804D724/0x0802F7B4, and 0x080BB390 presenter
-surfaces.  Post-step engineering-hazard auto-integration is delegated to the
+surfaces.  Post-step engineering-hazard integration is delegated to the
 contact module, and the special-terrain 0x0C/0x0F rewrite tails are modeled
 around ``0x0802EE18`` / ``0x0802EE9C`` / ``0x0802F1A4``.
 """
@@ -216,7 +216,6 @@ class GbaBattleMoveResult:
     post_step_contact: dict[str, Any] = field(default_factory=dict)
     post_step_contact_triggered: bool = False
     engineering_hazard_auto_triggered: bool = False
-    auto_contact_executed: bool = False
     special_terrain_rewrite: dict[str, Any] = field(default_factory=dict)
     cell_bit_carry: dict[str, Any] = field(default_factory=dict)
     hidden_marker_transfer: dict[str, Any] = field(default_factory=dict)
@@ -268,7 +267,6 @@ class GbaBattleMoveResult:
             'post_step_contact': dict(self.post_step_contact),
             'post_step_contact_triggered': bool(self.post_step_contact_triggered),
             'engineering_hazard_auto_triggered': bool(self.engineering_hazard_auto_triggered),
-            'auto_contact_executed': bool(self.auto_contact_executed),
             'special_terrain_rewrite': dict(self.special_terrain_rewrite),
             'cell_bit_carry': dict(self.cell_bit_carry),
             'hidden_marker_transfer': dict(self.hidden_marker_transfer),
@@ -1225,38 +1223,26 @@ def _optional_attack_prompt_from_contact(contact: Mapping[str, Any]) -> dict[str
 # ---------------------------------------------------------------------------
 
 
-def _auto_post_step_contact(state: Any, selected_officer_id: int, *, move_ok: bool) -> dict[str, Any]:
-    """Invoke the modeled ``0x0802F754`` tail after ``0x0803090C`` movement.
-
-    Earlier builds left this as a pending boundary even though the contact module
-    already models the state-mutating local attack and engineering-hazard tails.
-    The import is local so the move/route helpers remain usable in isolation.
-    """
+def _explicit_post_step_contact(
+    state: Any,
+    selected_officer_id: int,
+    *,
+    move_ok: bool,
+    decision_0803090c: Mapping[str, Any] | Any | None,
+) -> dict[str, Any]:
+    """Invoke ``0x0802F754`` without inventing an optional-attack decision."""
     if not bool(move_ok) or state is None:
-        return {
-            'ok': False,
-            'auto_invoked': False,
-            'reason': 'move_not_completed' if not bool(move_ok) else 'state_missing',
-            'post_step_contact_addr': GBA_BATTLE_POST_STEP_CONTACT_ADDR,
-            'local_target_chooser_addr': GBA_BATTLE_LOCAL_TARGET_CHOOSER_ADDR,
-            'engineering_hazard_apply_addr': GBA_BATTLE_ENGINEERING_HAZARD_CONTACT_ADDR,
-        }
+        raise ValueError('0x0802F754 requires a completed move and materialized state')
     try:
-        try:
-            from battle_contact import gba_battle_post_step_contact_shell  # type: ignore
-        except Exception:
-            from .battle_contact import gba_battle_post_step_contact_shell  # type: ignore
-        record = dict(gba_battle_post_step_contact_shell(state, int(selected_officer_id)))
-    except Exception as exc:
-        return {
-            'ok': False,
-            'auto_invoked': False,
-            'reason': f'post_step_contact_import_or_execute_failed:{exc}',
-            'post_step_contact_addr': GBA_BATTLE_POST_STEP_CONTACT_ADDR,
-            'local_target_chooser_addr': GBA_BATTLE_LOCAL_TARGET_CHOOSER_ADDR,
-            'engineering_hazard_apply_addr': GBA_BATTLE_ENGINEERING_HAZARD_CONTACT_ADDR,
-        }
-    record['auto_invoked'] = True
+        from battle_contact import gba_battle_post_step_contact_shell  # type: ignore
+    except Exception:
+        from .battle_contact import gba_battle_post_step_contact_shell  # type: ignore
+    record = dict(gba_battle_post_step_contact_shell(
+        state,
+        int(selected_officer_id),
+        decision_0803090c=decision_0803090c,
+    ))
+    record['explicitly_invoked'] = True
     record.setdefault('post_step_contact_addr', GBA_BATTLE_POST_STEP_CONTACT_ADDR)
     record.setdefault('local_target_chooser_addr', GBA_BATTLE_LOCAL_TARGET_CHOOSER_ADDR)
     record.setdefault('engineering_hazard_apply_addr', GBA_BATTLE_ENGINEERING_HAZARD_CONTACT_ADDR)
@@ -1317,10 +1303,19 @@ def _move_result_with_init_entry_tween(result: GbaBattleMoveResult) -> GbaBattle
         return result
     return replace(result, init_entry_tween=gba_battle_build_init_entry_tween_trace(result), native_init_entry_tween_pending=False)
 
-def _move_result_with_auto_contact(result: GbaBattleMoveResult, state: Any) -> GbaBattleMoveResult:
+def _move_result_with_explicit_contact(
+    result: GbaBattleMoveResult,
+    state: Any,
+    decision_0803090c: Mapping[str, Any] | Any | None,
+) -> GbaBattleMoveResult:
     if not bool(result.ok):
         return result
-    contact = _auto_post_step_contact(state, int(result.selected_officer_id), move_ok=True)
+    contact = _explicit_post_step_contact(
+        state,
+        int(result.selected_officer_id),
+        move_ok=True,
+        decision_0803090c=decision_0803090c,
+    )
     triggered = str(contact.get('triggered_family', '') or '')
     hazard = contact.get('hazard', {}) if isinstance(contact.get('hazard', {}), dict) else {}
     optional_prompt = _optional_attack_prompt_from_contact(contact)
@@ -1351,7 +1346,6 @@ def _move_result_with_auto_contact(result: GbaBattleMoveResult, state: Any) -> G
         post_step_contact=contact,
         post_step_contact_triggered=bool(triggered),
         engineering_hazard_auto_triggered=bool(hazard.get('triggered', False)) or triggered.startswith('engineering_hazard'),
-        auto_contact_executed=True,
         special_terrain_rewrite=dict(result.special_terrain_rewrite),
         cell_bit_carry=dict(result.cell_bit_carry),
         hidden_marker_transfer=dict(result.hidden_marker_transfer),
@@ -1681,6 +1675,7 @@ def gba_battle_execute_selected_move(
     move_budget: int | None = None,
     mode: int = 2,
     allow_direct_move: bool = False,
+    post_step_contact_decision_0803090c: Mapping[str, Any] | Any | None = None,
 ) -> dict[str, Any]:
     """Execute the safe subset of selected-unit move ``0x0803090C``.
 
@@ -1935,7 +1930,11 @@ def gba_battle_execute_selected_move(
         native_optional_attack_prompt_pending=False,
     )
     result = _move_result_with_init_entry_tween(result)
-    result = _move_result_with_auto_contact(result, state)
+    result = _move_result_with_explicit_contact(
+        result,
+        state,
+        post_step_contact_decision_0803090c,
+    )
     if bool(result.ok):
         action_end = _apply_selected_move_action_end_0805c194(state, selected, unit)
         result = replace(

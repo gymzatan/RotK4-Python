@@ -595,6 +595,7 @@ def default_ui_text_rows() -> list[dict[str, str]]:
         _row("battle.map.marker_hint", "地图数字表示当前可选项；数字贴着攻/守标记时表示该部队所在格。", "地圖數字表示目前可選項；數字貼著攻/守標記時表示該部隊所在格。", "地図上の数字は選択できる項目です。数字が攻/守記号に付く場合はその部隊のいるマスです。", "Numbers mark selectable choices; when attached to A/D markers, they mark that unit's cell."),
         _row("battle.move.selected", "{name} 当前坐标:({x},{y}) 行动力:{action}", "{name} 目前座標:({x},{y}) 行動力:{action}", "{name} 現在位置:({x},{y}) 行動力:{action}", "{name} current position:({x},{y}) Action:{action}"),
         _row("battle.move.select_target", "选择移动目标格", "選擇移動目標格", "移動先マスを選択", "Select Move Destination"),
+        _row("battle.move.attack_confirm", "移动后发动攻击吗？", "移動後發動攻擊嗎？", "移動後に攻撃しますか？", "Attack after moving?"),
         _row("battle.move.no_targets", "没有可移动到的格子。", "沒有可移動到的格子。", "移動できるマスがありません。", "No reachable movement destination."),
         _row("battle.move.success", "{name}从({start_x},{start_y})移动到({final_x},{final_y})。", "{name}從({start_x},{start_y})移動到({final_x},{final_y})。", "{name}は({start_x},{start_y})から({final_x},{final_y})へ移動しました。", "{name} moved from ({start_x},{start_y}) to ({final_x},{final_y})."),
         _row("battle.move.failed", "{name}无法移动到({target_x},{target_y})。", "{name}無法移動到({target_x},{target_y})。", "{name}は({target_x},{target_y})へ移動できません。", "{name} cannot move to ({target_x},{target_y})."),

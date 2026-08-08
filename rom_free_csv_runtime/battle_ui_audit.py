@@ -240,6 +240,8 @@ def _shape_battle_for_command(state, handler_name: str) -> None:
                 defender_officer.battle_runtime_x = int(defender.x)
                 defender_officer.battle_runtime_y = int(defender.y)
                 defender_officer.battle_runtime_b12 = int(defender.soldiers)
+                defender_officer.battle_runtime_b14 = 100
+                defender_officer.battle_runtime_b15 = 100
                 defender_officer.battle_runtime_b16 = 6
                 defender_officer.battle_runtime_b17 = 90
                 defender_officer.battle_runtime_b18 = 3
@@ -262,6 +264,8 @@ def _shape_battle_for_command(state, handler_name: str) -> None:
         officer.battle_runtime_x = x
         officer.battle_runtime_y = y
         officer.battle_runtime_b12 = 700
+        officer.battle_runtime_b14 = 100
+        officer.battle_runtime_b15 = 100
         officer.battle_runtime_b16 = 6
         officer.battle_runtime_b17 = 90
         officer.battle_runtime_b18 = 3
@@ -284,6 +288,9 @@ def _shape_battle_for_command(state, handler_name: str) -> None:
         officer.loyalty_base = 0
         officer.compatibility = int(getattr(actor, "compatibility", 75)) if actor is not None else 75
         officer.item_flags = int(getattr(officer, "item_flags", 0)) & ~0x0008
+        owning_unit = actor_unit if officer is actor else target_unit
+        owning_unit.morale = 100
+        owning_unit.training = 100
 
     if handler_name == "defection" and target is not None:
         target.loyalty = 50
@@ -311,10 +318,14 @@ def _shape_battle_for_command(state, handler_name: str) -> None:
             victim.battle_runtime_x = 6
             victim.battle_runtime_y = 4
             victim.battle_runtime_b12 = int(victim_unit.soldiers)
+            victim.battle_runtime_b14 = 100
+            victim.battle_runtime_b15 = 100
             victim.battle_runtime_b16 = 6
             victim.battle_runtime_b17 = 90
             victim.battle_runtime_b18 = 3
             victim.gba_runtime_a_capability_flags = int(getattr(victim, "gba_runtime_a_capability_flags", 0)) | (1 << 18) | (1 << 22)
+            victim_unit.morale = 100
+            victim_unit.training = 100
 
     if handler_name == "move_no_targets":
         state.battle.current_battle_gate_active = True
@@ -343,6 +354,8 @@ def _shape_battle_for_command(state, handler_name: str) -> None:
             target.battle_runtime_x = int(second["x"])
             target.battle_runtime_y = int(second["y"])
             target.battle_runtime_b12 = 700
+            target.battle_runtime_b14 = 100
+            target.battle_runtime_b15 = 100
 
     actor_unit.unit_type = actor_unit_type
     actor_unit.battle_runtime_unit_type_code = actor_unit_type
@@ -361,10 +374,14 @@ def _shape_battle_for_command(state, handler_name: str) -> None:
                 helper.battle_runtime_x = hx
                 helper.battle_runtime_y = hy
                 helper.battle_runtime_b12 = 700
+                helper.battle_runtime_b14 = 100
+                helper.battle_runtime_b15 = 100
                 helper.battle_runtime_b16 = 6
                 helper.battle_runtime_b17 = 90
                 helper.battle_runtime_b18 = 3
                 helper.battle_runtime_unit_type_code = 2
+                helper_unit.morale = 100
+                helper_unit.training = 100
 
 
 def _run_handler(game: SangokushiGame, handler_name: str, handler: Callable[[SangokushiGame], None]) -> str:

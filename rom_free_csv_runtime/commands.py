@@ -7386,7 +7386,14 @@ def _ensure_city_owned_by_force(state: GameState, force: Force, city: City) -> N
 
 
 
-def cmd_gba_battle_selected_move(state: GameState | None, selected_officer_id: int, target_x: int, target_y: int) -> str:
+def cmd_gba_battle_selected_move(
+    state: GameState | None,
+    selected_officer_id: int,
+    target_x: int,
+    target_y: int,
+    *,
+    post_step_contact_decision_0803090c: Any | None = None,
+) -> str:
     """GBA battle selected-unit move shell around `0x0803090C`.
 
     This is the CLI-facing wrapper over the exact route/reverse-dir movement
@@ -7394,7 +7401,13 @@ def cmd_gba_battle_selected_move(state: GameState | None, selected_officer_id: i
     contact, optional prompt, special-terrain, and init-tween tails through the
     modeled Python surfaces.
     """
-    result = gba_battle_execute_selected_move(state, int(selected_officer_id), int(target_x), int(target_y))
+    result = gba_battle_execute_selected_move(
+        state,
+        int(selected_officer_id),
+        int(target_x),
+        int(target_y),
+        post_step_contact_decision_0803090c=post_step_contact_decision_0803090c,
+    )
     return format_gba_battle_move_result(result)
 
 
@@ -7786,7 +7799,17 @@ def cmd_gba_battle_settle_if_decided(state: GameState | None) -> str:
 
 def cmd_gba_battle_post_step_contact(state: GameState | None, selected_officer_id: int, target_officer_id: int | None = None) -> str:
     """CLI wrapper for GBA `0x0802F754` post-step contact resolver shell."""
-    result = gba_battle_post_step_contact_shell(state, int(selected_officer_id), manual_target_id=target_officer_id)
+    decision = None
+    if target_officer_id is not None:
+        decision = {
+            'confirm_result_080b0108': 1,
+            'manual_target_id': int(target_officer_id),
+        }
+    result = gba_battle_post_step_contact_shell(
+        state,
+        int(selected_officer_id),
+        decision_0803090c=decision,
+    )
     return format_gba_battle_contact_result(result)
 
 

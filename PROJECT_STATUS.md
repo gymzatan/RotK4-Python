@@ -60,9 +60,9 @@
 | 战略 COM turn entry | 作为 orchestration boundary 闭合 | shared COM world 调用 faithful COM entry | 内部 planner 仍不完整 |
 | 战略 COM war launch chain | 局部闭合 | target-slot caller/cadence、长期 fixed-seed 变化、gate、target city、source city、formation staging | 模拟器逐月 target-slot 差分与完整战争选择 |
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
-| 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map 和移动 | 每个 transient/UI state 的模拟器对等 |
-| 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、撤退、结算 | 每个分支的完整地址覆盖 |
-| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C` 空格移动及 action-end、`0x08032EF0` primary-menu dispatcher、`0x0802C85C` enemy-target dispatcher及其 `通常` handler、`0x08023780` 稳定候选顺序、TAIKI 与结果转换已接入并有 ROM fixture | 其余菜单 handler、接触/门攻击、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
+| 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map、移动、显式可选接触确认与目标选择 | mid-step 接触 UI 时点和每个 transient state 的模拟器对等 |
+| 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、精确攻门、撤退、结算 | 其余 handler 的完整地址覆盖 |
+| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher、`0x0802C85C` enemy-target dispatcher及其 `通常` handler、`0x08023780` 稳定候选顺序、TAIKI 与结果转换已接入并有 ROM fixture | 其余菜单 handler、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
 | Save/load 与 RNG continuation | 已实现并有回归覆盖 | runtime save/load 和 RNG seed 恢复 | 完整卡带 storage/UI 对等 |
 | 文本/localization/UI presenter | 已实现且许多局部闭合 | 多语言 runtime 和许多已解码 presenter helper | 完整 frame/input/DMA/VRAM 等价 |
 | 玩家可见事件日志 | 子系统级开放 | 部分 annual 和 strategic event 已记录 | 全部可见事件、干净 schema、无诊断泄漏 |
@@ -487,6 +487,21 @@ runtime 结果。
   score grid、route work 和 reverse-direction buffer 原样驻留、不做清理；两支均保持
   runtime-A 与朝向不变。`0x08027B3C` 的完整 caller 集只来自 COM ladder，因此玩家
   普通链没有独立待机 handler，空格移动的 `0x0805C194` 即统一 action-end。
+- `0x0802F7B4` local-target dispatcher 已闭合：496-byte body、13 个 Thumb BL、
+  四个 direct caller、mode-1 直取、human/nondelegated 六项 manual chooser、取消/
+  重试、`<=1500` 自动拒绝、later-equal weakest tie-break 和三条 native return 均有
+  ROM/raw fixture。`0x0803090C` 的 attack confirm 与 target cancel 都是显式输入，
+  拒绝不触发默认目标；外层移动仍按 ROM 结束 linked-root action。当前交互执行最终
+  `0x08030EC2` surface，`0x08030DE2` mid-step UI 调度仍未拆成独立时点。
+- `0x0802BF6C -> 0x0802BDB4 -> 0x0802BB14` 已作为 BD8C executable gate path
+  接入：side/tag/gate/range reject、普通与特殊地图公式、冲车投影、发石车范围、
+  严格两次 RNG、门值写回、action-end、cost 和开门 mode `3/0` tails 均有整段
+  body/BL/caller/raw-diff 证据。predicate reject 零 RNG/零写入；apply 不改
+  runtime-A、battle global、route-work、位置或朝向。
+- `0x0805AFA8` 已校正为 `runtime-B +0x15` 饱和减，`0x0805AFEC` 为活单位
+  `+0x15` 加法并 cap `100`；两段 wrapper 与 `0x080711D4/0x08071238` 下层 helper
+  都有 ROM hash/BL 和 raw-table focused fixture。状态、落石与开门调用不再沿用旧的
+  相反语义。
 - `0x0805C614` 只按 `0x0803E8EC` 的 shared battle-cell bitmap 判断，不使用
   `fire_cells` fallback；`0x081E4790/0x081E4794` 四个 reason code 已由 ROM 表固定。
 - `0x080BAF1C` sentinel 写入、`0x080BAF44` 缺失 officer no-op、
@@ -510,9 +525,8 @@ runtime 结果。
 开放的子系统行为：
 
 - `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
-  `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler、
-  `0x0802F7B4` optional-contact 攻击 chooser 与 `0x0802BF6C` 门攻击本体；C3FC 的
-  executable C200/BD8C/BC54/32EF0/2C85C 桥已接入，但这些下层未因此闭合。
+  `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler；
+  C3FC 的 executable C200/BD8C/BC54/32EF0/2C85C 桥已接入，但这些下层未因此闭合。
 - `0x080506E4` decisive-battle continuation、结果 presenter/side-switch 的完整上层
   结束语义；整个 `HCOM_SYORI` 尚未闭合。
 - move/attack/strategy priority。
@@ -593,7 +607,7 @@ runtime 结果。
 本轮实际 focused 结果：
 
 - ROM-anchored strategic audit：`226/226`。
-- ROM-anchored battle gameplay audit：`74/74`；其中 C00C/C200 focused fixture 覆盖
+- ROM-anchored battle gameplay audit：`76/76`；其中 C00C/C200 focused fixture 覆盖
   body/BL、chooser/widget/command、load-success init-work raw diff 和 executable
   C3FC→C200→BD8C bridge；BC54 fixture 覆盖 17 个 BL、三类 target、五个 reject
   gate、shared tail、root rebind 和 BD8C executable call；32EF0 fixture 覆盖
@@ -603,7 +617,9 @@ runtime 结果。
   availability、count-zero/cancel、target sentinel、稀疏映射、七个 pointer、
   寄存器/return 和 BC54 executable integration；AE20 fixture 覆盖完整 body/BL、
   五个 caller、gate-cap/reset 证据、全部短路优先级、raw diff、alias 分叉和零 RNG/
-  route-work。
+  route-work；新增 F7B4 fixture 覆盖三类 target dispatch、confirm/cancel、native
+  return 和 raw diff，BF6C fixture 覆盖 predicate/apply、两种 ordinary 公式、siege
+  范围、开门 tails、RNG 与 raw diff。
 - unresolved-battle 四语言 save/load/resolve 通过；strict save/schema regression
   `4/4`，package reproducibility `4/4`；新增 raw mirror 字段的
   encode/decode/re-encode 闭合。
@@ -624,15 +640,16 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- player-text、210-case war launch、battle UI、battle interactive flow 和 battle
-  save/load audit 通过。
+- battle gameplay `76/76`、四语言 battle UI、四语言 interactive flow 和四语言
+  battle save/load audit 通过；本轮直接修改的八个 Python 文件 `py_compile` 通过。
 - `gba_battle_ai_regression.py` 当前在 scene-loop fixture 因 battle init-work raw
   mirror 未物化而被 `0x0804C818` 严格路径拒绝；target-resolution 边界不负责
   合成该 mirror，也不添加 fallback 掩盖。
 - `war_flow_ui_audit.py` 当前在 chs reinforcement writeback fixture 失败：期望金
   `880`，实际 `3280`；未含当前工作树改动的 `8d444c3` 只读 archive 独立复现
   同一失败，因而不是 init-active 改动引入，也不能继续列为通过。
-- 68 个根级脚本的 source py_compile 和 package import 均通过。
+- 68 个根级脚本的 source py_compile 和 package import 均通过；package manifest
+  `scripts=68, expected=4/4`。
 - source-only entrypoint 为 `12/19`；七个红项是 quality-corpus、playthrough、
   RNG-fixture、WRAM-snapshot、save-payload、battle-AI 和 manual-parity；其中
   battle-AI 是上述 init-work raw mirror 缺失，save-schema 为 `4/4`。

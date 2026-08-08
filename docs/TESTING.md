@@ -116,11 +116,16 @@ turn-order 接入和零 RNG 消耗。
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
 海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前实际
-结果为 `74/74`。空格移动 fixture 还固定 `0x0803090C..0x08030F44` 的完整 body、
+结果为 `76/76`。空格移动 fixture 还固定 `0x0803090C..0x08030F44` 的完整 body、
 57 个 BL、两个 direct caller，以及 `0x08027B3C` COM-only wait tail 的完整 body、
 三个 BL 和全部 direct caller；执行覆盖 chooser overlay 与 normal executor 各 20 次
 `rand(6)`、direct executor 零 RNG、route score/work/reverse-direction 驻留不清理、
 runtime-A/朝向不变和最终 linked-root action-end。
+新增 local-target/gate fixture 固定 `0x0802F7B4`、`0x0802BF6C`、
+`0x0802BDB4`、`0x0802BB14`、`0x0805AFA8`、`0x0805AFEC` 及下层
+`0x080711D4/0x08071238` 的完整 body、BL 顺序和 caller；执行覆盖显式确认/取消、
+六项 chooser、兵力阈值/tie-break、普通/特殊地图攻门、冲车/发石车、开门 tails、
+严格 RNG 顺序和 runtime-A/B/global/city/route/position raw diff。
 其他 runtime audit 可先用于验证不带 ROM 的干净 clone。
 
 `battle_save_load_audit.py` 必须覆盖 unresolved battle 保存、载入、继续手动攻击和

@@ -604,6 +604,124 @@ GBA_BATTLE_PLAYER_MOVE_ROM_BODY_SHA256 = {
     ),
 }
 
+GBA_BATTLE_PLAYER_APPLY_ROM_BODY_SHA256 = {
+    "0802F7B4_local_target_dispatch": (
+        0x0802F7B4,
+        0x0802F9A4,
+        "11ef31814b4976674508d492c1eb73a1900aeb397f5d1c8d14f284c0e7ada935",
+    ),
+    "0802BF6C_gate_cell_assault": (
+        0x0802BF6C,
+        0x0802BFC4,
+        "123fb7dfed392867ae0bc64e5ce91fad95bfb0c304a02fd7c3662adcb104ae7a",
+    ),
+    "0802BDB4_gate_assault_predicate": (
+        0x0802BDB4,
+        0x0802BF6C,
+        "be6458f453f8ea039a7cac0dfee6a5639129296d04de0584294397ba0a09533b",
+    ),
+    "0802BB14_gate_assault_apply": (
+        0x0802BB14,
+        0x0802BDB4,
+        "f5be0a552bbe6a6534760ade4fb0d61bed3c8641f1270d6ebb62f1efc3faa757",
+    ),
+    "0802B800_gate_open_side3_tail": (
+        0x0802B800,
+        0x0802B858,
+        "8b6fb957f38425afc0fbfa7a314425b4d6df731f75631430b80660a40d902e9b",
+    ),
+    "0802B858_gate_open_side0_tail": (
+        0x0802B858,
+        0x0802B8C4,
+        "fb3b47b9aac17452b8e494dec7e8db48546a012565e4c597115556ba7195bb63",
+    ),
+    "0802B8C4_gate_open_visual": (
+        0x0802B8C4,
+        0x0802BB14,
+        "eb68e603e01461728724a3a1cedf7bd35d303fe48f948a8e9e69254b7e8ecefa",
+    ),
+    "0805AFA8_runtime_b15_subtract": (
+        0x0805AFA8,
+        0x0805AFEC,
+        "4ec927a7e215adcebd62e1d8e05e48396ab6a415359ed51bccd49c05e09c791a",
+    ),
+    "0805AFEC_runtime_b15_capped_add": (
+        0x0805AFEC,
+        0x0805B044,
+        "775c6a0912730a84191e80548a565c4d4cbe78d67a6036d3f9d0ed27d8db4067",
+    ),
+    "080711D4_capped_add_helper": (
+        0x080711D4,
+        0x08071238,
+        "987ce375f5817be635c9aef78c3ab55dac18d97b2e9fc370248b4419f3189fe7",
+    ),
+    "08071238_saturating_subtract_helper": (
+        0x08071238,
+        0x08071278,
+        "521177ac5bb7db6ade10a5a0a7810084705151c18e56cfa851519a39bf736305",
+    ),
+}
+
+GBA_BATTLE_LOCAL_TARGET_0802F7B4_BL_CALLS = (
+    (0x0802F7DC, 0x08028CF0), (0x0802F7EA, 0x0805C5DC),
+    (0x0802F7FE, 0x0805BE20), (0x0802F80A, 0x0803CAF0),
+    (0x0802F81E, 0x080BCC28), (0x0802F832, 0x0803CB00),
+    (0x0802F84C, 0x0803DF98), (0x0802F892, 0x0803CB00),
+    (0x0802F8AC, 0x08028CF0), (0x0802F8D2, 0x0805ACF8),
+    (0x0802F932, 0x0805ACF8), (0x0802F954, 0x0805ACF8),
+    (0x0802F996, 0x08028CF0),
+)
+GBA_BATTLE_GATE_WRAPPER_0802BF6C_BL_CALLS = (
+    (0x0802BF8A, 0x0802BDB4),
+    (0x0802BFAE, 0x0802BB14),
+)
+GBA_BATTLE_GATE_PREDICATE_0802BDB4_BL_CALLS = (
+    (0x0802BDD0, 0x0805BD6C), (0x0802BDE8, 0x0803ED08),
+    (0x0802BDF4, 0x0803EEA8), (0x0802BE06, 0x0805C470),
+    (0x0802BE1E, 0x0805BB40), (0x0802BE36, 0x0805A780),
+    (0x0802BE4E, 0x0802CA2C), (0x0802BE6C, 0x0803F3A0),
+    (0x0802BEDC, 0x0805A780), (0x0802BEF4, 0x0802CA2C),
+    (0x0802BF04, 0x0805BB14), (0x0802BF18, 0x0803F050),
+    (0x0802BF2E, 0x0803F7F0), (0x0802BF46, 0x0802CA2C),
+)
+GBA_BATTLE_GATE_APPLY_0802BB14_BL_CALLS = (
+    (0x0802BB32, 0x080284DC), (0x0802BB40, 0x0805BB6C),
+    (0x0802BB50, 0x0803EEA8), (0x0802BB88, 0x0807104C),
+    (0x0802BB9C, 0x0805BB40), (0x0802BBB6, 0x08071500),
+    (0x0802BBC8, 0x080CBFB0), (0x0802BBF4, 0x080CBFB0),
+    (0x0802BC02, 0x08071500), (0x0802BC16, 0x0803EFBC),
+    (0x0802BC30, 0x080CBFB0), (0x0802BC3E, 0x08071500),
+    (0x0802BC58, 0x0805BB40), (0x0802BC7C, 0x0802B464),
+    (0x0802BC8E, 0x0805BB14), (0x0802BCA0, 0x0802B750),
+    (0x0802BCAC, 0x0805A738), (0x0802BCBC, 0x0805A75C),
+    (0x0802BCDC, 0x0803BA50), (0x0802BCEC, 0x0803EEA8),
+    (0x0802BD00, 0x0803EEA8), (0x0802BD2C, 0x08037330),
+    (0x0802BD38, 0x0803EEF8), (0x0802BD44, 0x0803EEA8),
+    (0x0802BD52, 0x08037330), (0x0802BD60, 0x0805B044),
+    (0x0802BD6A, 0x0805C194), (0x0802BD74, 0x08071500),
+    (0x0802BD82, 0x0805B88C), (0x0802BD86, 0x0803EEA8),
+    (0x0802BD92, 0x0802B8C4), (0x0802BD9A, 0x080B156C),
+    (0x0802BD9E, 0x0802B800), (0x0802BDA2, 0x0802B858),
+)
+GBA_BATTLE_RUNTIME_B15_SUB_0805AFA8_BL_CALLS = (
+    (0x0805AFC0, 0x0805AF48),
+    (0x0805AFD0, 0x08071238),
+    (0x0805AFDE, 0x0805AF6C),
+)
+GBA_BATTLE_RUNTIME_B15_ADD_0805AFEC_BL_CALLS = (
+    (0x0805B004, 0x0805ACF8),
+    (0x0805B018, 0x0805AF48),
+    (0x0805B02A, 0x080711D4),
+    (0x0805B038, 0x0805AF6C),
+)
+
+GBA_BATTLE_PLAYER_APPLY_DIRECT_CALLERS = {
+    0x0802F7B4: (0x080307C6, 0x08030892, 0x08030DE2, 0x08030EC2),
+    0x0802BF6C: (0x0804BF94,),
+    0x0802BDB4: (0x0802633C, 0x08026390, 0x08026430, 0x0802BF8A, 0x0803C5A0),
+    0x0802BB14: (0x0802635C, 0x080263B0, 0x08026450, 0x0802BFAE),
+}
+
 GBA_BATTLE_PLAYER_MOVE_0803090C_BL_CALLS = (
     (0x08030936, 0x0802FFD0), (0x08030956, 0x08030194),
     (0x0803096C, 0x0805B044), (0x08030986, 0x0805A780),
@@ -894,6 +1012,7 @@ def audit_battle_com_rom_function_anchors() -> None:
         **GBA_BATTLE_PLAYER_SELECTED_STEP_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_TARGET_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_MOVE_ROM_BODY_SHA256,
+        **GBA_BATTLE_PLAYER_APPLY_ROM_BODY_SHA256,
     }
     for name, (start_addr, end_addr, expected_sha) in body_ranges.items():
         start = (int(start_addr) & ~1) - GBA_ROM_BASE
@@ -941,6 +1060,32 @@ def audit_battle_com_rom_function_anchors() -> None:
             raise AssertionError(
                 f"0x{start_addr:08X} move/wait BL call order mismatch: "
                 f"{actual_calls} != {expected_calls}"
+            )
+    apply_call_ranges = (
+        (0x0802F7B4, 0x0802F9A4, GBA_BATTLE_LOCAL_TARGET_0802F7B4_BL_CALLS),
+        (0x0802BF6C, 0x0802BFC4, GBA_BATTLE_GATE_WRAPPER_0802BF6C_BL_CALLS),
+        (0x0802BDB4, 0x0802BF6C, GBA_BATTLE_GATE_PREDICATE_0802BDB4_BL_CALLS),
+        (0x0802BB14, 0x0802BDB4, GBA_BATTLE_GATE_APPLY_0802BB14_BL_CALLS),
+        (0x0805AFA8, 0x0805AFEC, GBA_BATTLE_RUNTIME_B15_SUB_0805AFA8_BL_CALLS),
+        (0x0805AFEC, 0x0805B044, GBA_BATTLE_RUNTIME_B15_ADD_0805AFEC_BL_CALLS),
+    )
+    for start_addr, end_addr, expected_calls in apply_call_ranges:
+        actual_calls = _thumb_bl_calls_in_range(rom, start_addr, end_addr)
+        if actual_calls != expected_calls:
+            raise AssertionError(
+                f"0x{start_addr:08X} player-apply BL call order mismatch: "
+                f"{actual_calls} != {expected_calls}"
+            )
+    for target, expected_callers in GBA_BATTLE_PLAYER_APPLY_DIRECT_CALLERS.items():
+        actual_callers = tuple(
+            call_site
+            for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+            if _thumb_bl_target(rom, call_site) == target
+        )
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} player-apply direct BL callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
             )
     move_wait_targets = {
         0x0803090C: GBA_BATTLE_PLAYER_MOVE_0803090C_DIRECT_CALLERS,
@@ -4374,7 +4519,7 @@ def audit_direct_move_08030194() -> None:
         or bool(route_state.get("route_work_cleanup_executed", True))
     ):
         raise AssertionError(f"0x08030194 action-end tail mismatch\n{record}")
-    if bool(record.get("post_step_contact_triggered", False)) or bool(record.get("auto_contact_executed", False)):
+    if bool(record.get("post_step_contact_triggered", False)):
         raise AssertionError(f"0x08030194 direct move should not run post-step contact\n{record}")
     if (
         tuple(fx.battle.route_score_grid) != before_route_score
@@ -4385,7 +4530,7 @@ def audit_direct_move_08030194() -> None:
         raise AssertionError(f"0x08030194 changed route-work or runtime-A/facing state\n{record}")
 
 
-def audit_move_auto_contact_output() -> None:
+def audit_move_optional_contact_output() -> None:
     fx = _new_fixture()
     fx.battle.current_battle_gate_active = True
     actor, actor_unit = fx.actor, fx.actor_unit
@@ -4400,16 +4545,100 @@ def audit_move_auto_contact_output() -> None:
             picked = cand
             break
     if picked is None:
-        raise AssertionError("move auto-contact audit has no empty adjacent target cell")
+        raise AssertionError("move optional-contact audit has no empty adjacent target cell")
     before_troops = _troops(target_unit)
-    output = cmd_gba_battle_selected_move(fx.state, int(actor.id), int(picked["x"]), int(picked["y"]))
-    _assert_no_true_pending("move_auto_contact_output", getattr(fx.battle, "last_battle_move", {}))
+    output = cmd_gba_battle_selected_move(
+        fx.state,
+        int(actor.id),
+        int(picked["x"]),
+        int(picked["y"]),
+        post_step_contact_decision_0803090c={
+            "confirm_result_080b0108": 1,
+            "manual_target_id": int(target.id),
+        },
+    )
+    _assert_no_true_pending("move_optional_contact_output", getattr(fx.battle, "last_battle_move", {}))
     if t("battle.move.success", name=actor.name, start_x=start_x, start_y=start_y, final_x=int(picked["x"]), final_y=int(picked["y"])) not in output:
-        raise AssertionError(f"move auto-contact output missing movement line\n{output}")
+        raise AssertionError(f"move optional-contact output missing movement line\n{output}")
     if t("battle.attack.success", actor=actor.name, target=target.name) not in output:
-        raise AssertionError(f"move auto-contact output missing attack line\n{output}")
+        raise AssertionError(f"move optional-contact output missing attack line\n{output}")
     if _troops(target_unit) >= before_troops:
-        raise AssertionError(f"move auto-contact did not damage target: {before_troops}->{_troops(target_unit)}\n{output}")
+        raise AssertionError(f"move optional-contact did not damage target: {before_troops}->{_troops(target_unit)}\n{output}")
+    move_record = dict(getattr(fx.battle, "last_battle_move", {}) or {})
+    prompt = dict(move_record.get("optional_attack_prompt", {}) or {})
+    contact = dict(move_record.get("post_step_contact", {}) or {})
+    exact_prompt = dict(contact.get("optional_attack_prompt_0803090c", {}) or {})
+    if (
+        not bool(prompt.get("shown", False))
+        or not bool(exact_prompt.get("accepted", False))
+        or int(exact_prompt.get("dispatch_return_thumb", 0)) != 0x08030EC7
+    ):
+        raise AssertionError(f"0x0803090C explicit optional-attack trace mismatch: {move_record}")
+
+    # Rejection still reaches the outer 0x0805C194 action end, but performs no
+    # target damage and consumes no normal-attack RNG calls.
+    rejected = _new_fixture()
+    rejected.battle.current_battle_gate_active = True
+    candidates = tuple(gba_battle_move_target_candidates(rejected.state, int(rejected.actor.id)).get("candidates", ()))
+    reject_pick = next(
+        (
+            dict(cand) for cand in candidates
+            if int(cand.get("occupant_id", -1) or -1) < 0
+            and int(gba_battle_hex_distance(int(cand["x"]), int(cand["y"]), int(rejected.target_unit.x), int(rejected.target_unit.y))) == 1
+        ),
+        None,
+    )
+    if reject_pick is None:
+        raise AssertionError("move rejection fixture has no adjacent empty cell")
+    target_before = _troops(rejected.target_unit)
+    cmd_gba_battle_selected_move(
+        rejected.state,
+        int(rejected.actor.id),
+        int(reject_pick["x"]),
+        int(reject_pick["y"]),
+        post_step_contact_decision_0803090c={"confirm_result_080b0108": 0},
+    )
+    rejected_move = dict(getattr(rejected.battle, "last_battle_move", {}) or {})
+    rejected_contact = dict(rejected_move.get("post_step_contact", {}) or {})
+    rejected_prompt = dict(rejected_contact.get("optional_attack_prompt_0803090c", {}) or {})
+    if (
+        _troops(rejected.target_unit) != target_before
+        or int(rejected.actor.battle_runtime_b16) != 0
+        or not (int(rejected.actor.battle_runtime_flags1a) & 0x80)
+        or bool(rejected_prompt.get("accepted", True))
+        or str(dict(rejected_contact.get("attack", {}) or {}).get("blocked_reason", "")) != "0x080b0108_confirmation_rejected"
+    ):
+        raise AssertionError(f"0x0803090C confirmation rejection mismatch: {rejected_move}")
+
+    # A qualifying prompt without an explicit lower result is an error, not an
+    # implicit accept/reject fallback.
+    missing = _new_fixture()
+    missing.battle.current_battle_gate_active = True
+    candidates = tuple(gba_battle_move_target_candidates(missing.state, int(missing.actor.id)).get("candidates", ()))
+    missing_pick = next(
+        (
+            dict(cand) for cand in candidates
+            if int(cand.get("occupant_id", -1) or -1) < 0
+            and int(gba_battle_hex_distance(int(cand["x"]), int(cand["y"]), int(missing.target_unit.x), int(missing.target_unit.y))) == 1
+        ),
+        None,
+    )
+    if missing_pick is None:
+        raise AssertionError("move missing-decision fixture has no adjacent empty cell")
+    missing_target_before = _troops(missing.target_unit)
+    try:
+        cmd_gba_battle_selected_move(
+            missing.state,
+            int(missing.actor.id),
+            int(missing_pick["x"]),
+            int(missing_pick["y"]),
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("0x0803090C missing confirmation selected a fallback")
+    if _troops(missing.target_unit) != missing_target_before:
+        raise AssertionError("0x0803090C missing confirmation applied an attack")
 
 
 def audit_move_enemy_occupant_0805c68c_block() -> None:
@@ -4468,6 +4697,150 @@ def audit_move_occupant_side_from_battle_class_0805c68c() -> None:
         raise AssertionError(f"unknown-side target occupant missing: {unknown_xy}")
     if int(unknown_occ.side) != -1:
         raise AssertionError(f"unknown-side occupant should stay -1 instead of falling back to side 0: {unknown_occ}")
+
+
+def audit_local_target_dispatch_0802f7b4() -> None:
+    def shaped_fixture(*, human: bool, actor_troops: int = 2000) -> tuple[BattleFixture, tuple[dict[str, Any], ...], tuple[int, ...]]:
+        fx = _new_fixture(attacker_count=1, defender_count=2)
+        actor, actor_unit = fx.actor, fx.actor_unit
+        target_a, target_unit_a = fx.defenders[0]
+        target_b, target_unit_b = fx.defenders[1]
+        cells = _neighbor_cells(fx.battle, 5, 5)
+        if len(cells) < 2:
+            raise AssertionError("0x0802F7B4 fixture lacks two neighbor cells")
+        _place_unit(fx.state, actor, actor_unit, 5, 5, troops=actor_troops, unit_type=2)
+        _place_unit(fx.state, target_a, target_unit_a, cells[0][0], cells[0][1], troops=500, unit_type=1)
+        _place_unit(fx.state, target_b, target_unit_b, cells[1][0], cells[1][1], troops=500, unit_type=1)
+        raw = bytearray(bytes(fx.state.gba_global_02013500_raw))
+        force_id = int(actor.force_id)
+        if len(raw) <= 0x1D + force_id:
+            raise AssertionError("0x0802F7B4 fixture global raw is truncated")
+        raw[0x1D + force_id] = 1 if human else 0
+        fx.state.gba_global_02013500_raw = bytes(raw)
+        actor.battle_runtime_flags1a = int(actor.battle_runtime_flags1a) & ~0x10
+        actor_unit.battle_runtime_flags1a = int(actor_unit.battle_runtime_flags1a) & ~0x10
+        listing = battle_contact_module.gba_battle_local_enemy_list(fx.state, int(actor.id))
+        candidates = tuple(dict(row) for row in tuple(listing.get("candidates", ())) or ())
+        if len(candidates) != 2:
+            raise AssertionError(f"0x0802F7B4 fixture candidate count mismatch: {listing}")
+        ids = tuple(int(row["officer_id"]) for row in candidates) + (0xFFFF,) * 4
+        return fx, candidates, ids
+
+    # mode==1 bypasses human/delegated gates and directly applies id_list[0].
+    fx, candidates, ids = shaped_fixture(human=True)
+    direct = battle_contact_module.gba_battle_local_target_dispatch_0802f7b4(
+        fx.state,
+        int(fx.actor.id),
+        1,
+        ids,
+        caller_return_thumb=0x08030EC7,
+    )
+    if (
+        not bool(direct.get("applied", False))
+        or str(direct.get("branch", "")) != "mode_1_direct_first_target"
+        or int(direct.get("target_officer_id", -1)) != int(ids[0])
+        or int(direct.get("internal_attack_return_thumb", 0)) != 0x0802F7E1
+        or int(dict(direct.get("native_return", {})).get("caller_return_thumb", 0)) != 0x08030EC7
+    ):
+        raise AssertionError(f"0x0802F7B4 direct branch mismatch: {direct}")
+
+    # Manual accept, invalid-cell retry, and nonzero cancel preserve the cursor
+    # loop's exact first-six validation and overlay cleanup semantics.
+    fx, candidates, ids = shaped_fixture(human=True)
+    picked = candidates[1]
+    manual = battle_contact_module.gba_battle_local_target_dispatch_0802f7b4(
+        fx.state,
+        int(fx.actor.id),
+        2,
+        ids,
+        chooser_steps_080bcc28=({
+            "return_value": 0,
+            "x": int(picked["x"]),
+            "y": int(picked["y"]),
+            "occupant_id_0803df98": int(picked["officer_id"]),
+        },),
+    )
+    if (
+        str(manual.get("branch", "")) != "manual_cursor_loop"
+        or int(manual.get("target_officer_id", -1)) != int(picked["officer_id"])
+        or int(manual.get("internal_attack_return_thumb", 0)) != 0x0802F8B1
+    ):
+        raise AssertionError(f"0x0802F7B4 manual accept mismatch: {manual}")
+
+    fx, candidates, ids = shaped_fixture(human=True)
+    picked = candidates[0]
+    retry = battle_contact_module.gba_battle_local_target_dispatch_0802f7b4(
+        fx.state,
+        int(fx.actor.id),
+        2,
+        ids,
+        chooser_steps_080bcc28=(
+            {"return_value": 0, "x": int(fx.actor_unit.x), "y": int(fx.actor_unit.y)},
+            {
+                "return_value": 0,
+                "x": int(picked["x"]),
+                "y": int(picked["y"]),
+                "occupant_id_0803df98": int(picked["officer_id"]),
+            },
+        ),
+    )
+    retry_rows = tuple(retry.get("chooser_trace", ()) or ())
+    if (
+        len(retry_rows) != 2
+        or str(retry_rows[0].get("result", "")) != "retry_not_in_first_six_ids"
+        or str(retry_rows[1].get("result", "")) != "accepted"
+    ):
+        raise AssertionError(f"0x0802F7B4 manual retry mismatch: {retry}")
+
+    fx, _candidates, ids = shaped_fixture(human=True)
+    seed_before = int(rng.get_seed32())
+    canceled = battle_contact_module.gba_battle_local_target_dispatch_0802f7b4(
+        fx.state,
+        int(fx.actor.id),
+        2,
+        ids,
+        chooser_steps_080bcc28=({"return_value": 1},),
+    )
+    diff = dict(canceled.get("state_diff", {}) or {})
+    if (
+        not bool(canceled.get("canceled", False))
+        or tuple(diff.get("runtime_a_changed_offsets", ()))
+        or tuple(diff.get("runtime_b_changed_offsets", ()))
+        or tuple(diff.get("battle_global_changed_offsets", ()))
+        or not bool(diff.get("route_work_unchanged", False))
+        or int(rng.get_seed32()) != seed_before
+    ):
+        raise AssertionError(f"0x0802F7B4 cancel state diff mismatch: {canceled}")
+
+    # Nonhuman/delegated auto path gates at <=1500 troops and otherwise picks
+    # the later candidate on equal runtime-B +0x12 values.
+    fx, _candidates, ids = shaped_fixture(human=False, actor_troops=1500)
+    seed_before = int(rng.get_seed32())
+    blocked = battle_contact_module.gba_battle_local_target_dispatch_0802f7b4(
+        fx.state,
+        int(fx.actor.id),
+        2,
+        ids,
+    )
+    if (
+        bool(blocked.get("applied", False))
+        or str(blocked.get("blocked_reason", "")) != "actor_runtime_b12_le_0x05dc"
+        or int(rng.get_seed32()) != seed_before
+    ):
+        raise AssertionError(f"0x0802F7B4 <=1500 gate mismatch: {blocked}")
+    fx, candidates, ids = shaped_fixture(human=False, actor_troops=1501)
+    weakest = battle_contact_module.gba_battle_local_target_dispatch_0802f7b4(
+        fx.state,
+        int(fx.actor.id),
+        2,
+        ids,
+    )
+    if (
+        int(weakest.get("target_officer_id", -1)) != int(candidates[1]["officer_id"])
+        or int(weakest.get("internal_attack_return_thumb", 0)) != 0x0802F99B
+        or not bool(tuple(weakest.get("chooser_trace", ()) or ())[-1].get("replaced_on_less_or_equal", False))
+    ):
+        raise AssertionError(f"0x0802F7B4 later-equal weakest mismatch: {weakest}")
 
 
 def audit_normal_attack() -> None:
@@ -5857,6 +6230,261 @@ def audit_battle_ai_off_top_forced_escape_order_080227ec() -> None:
         raise AssertionError(f"OFF_TOP wait did not keep ladder addr\n{detail}")
 
 
+def audit_gate_assault_0802bf6c() -> None:
+    def set_city_work(fx: BattleFixture, *, map_class: int = 0, mode_flag: int = 0, gate_state: int = 20) -> None:
+        raw = bytearray(bytes(fx.battle.gba_current_city_work_raw))
+        if len(raw) != 0x64:
+            raise AssertionError("gate-assault current-city-work fixture is truncated")
+        raw[0x0C] = int(map_class) & 0xFF
+        raw[0x10] = int(mode_flag) & 0xFF
+        raw[0x11] = int(gate_state) & 0xFF
+        fx.battle.gba_current_city_work_raw = bytes(raw)
+        fx.battle.terrain_map_class = int(map_class) & 0xFF
+        fx.battle.terrain_mode_flag = int(mode_flag) & 0xFF
+        fx.battle.gate_state_0200f3ec11 = int(gate_state) & 0xFF
+
+    def sync_b15(fx: BattleFixture, officer: Any, unit: Any, value: int) -> None:
+        officer.battle_runtime_b15 = int(value) & 0xFF
+        unit.training = int(value) & 0xFF
+        battle_contact_module._patch_runtime_b_raw_field(
+            fx.state,
+            officer,
+            offset=0x15,
+            size=1,
+            value=int(value),
+            label="gate-assault focused fixture runtime-B +0x15",
+        )
+
+    # Correct the old inverted helper semantics directly: AFA8 subtracts to
+    # zero, AFEC adds only for live units and caps at 100.
+    fx = _new_fixture()
+    sync_b15(fx, fx.actor, fx.actor_unit, 9)
+    before, after = battle_contact_module._subtract_runtime_b15_0805afa8(
+        fx.state, fx.actor, 15,
+    )
+    if (before, after) != (9, 0):
+        raise AssertionError(f"0x0805AFA8 saturating subtract mismatch: {(before, after)}")
+    start = (int(fx.actor.id) - 1) * 0x1C + 0x15
+    if int(bytes(fx.state.gba_officer_runtime_b_table_raw)[start]) != 0:
+        raise AssertionError("0x0805AFA8 did not patch runtime-B table +0x15")
+    sync_b15(fx, fx.actor, fx.actor_unit, 93)
+    before, after = battle_contact_module._add_runtime_b15_capped100_0805afec(
+        fx.state, fx.actor, 15,
+    )
+    if (before, after) != (93, 100):
+        raise AssertionError(f"0x0805AFEC capped add mismatch: {(before, after)}")
+    _place_unit(fx.state, fx.actor, fx.actor_unit, int(fx.actor_unit.x), int(fx.actor_unit.y), troops=0, unit_type=2)
+    sync_b15(fx, fx.actor, fx.actor_unit, 70)
+    before, after = battle_contact_module._add_runtime_b15_capped100_0805afec(
+        fx.state, fx.actor, 15,
+    )
+    if (before, after) != (70, 70):
+        raise AssertionError(f"0x0805AFEC zero-troop gate mismatch: {(before, after)}")
+
+    # Side 0 and gate-state zero reject before RNG or any runtime/global/route write.
+    for label, actor_side_one, gate_state in (
+        ("side0", False, 20),
+        ("gate_zero", True, 0),
+    ):
+        fx = _new_fixture()
+        actor, unit = (fx.target, fx.target_unit) if actor_side_one else (fx.actor, fx.actor_unit)
+        _place_unit(fx.state, actor, unit, 5, 5, troops=700, unit_type=0)
+        gate = gba_battle_project_neighbor(fx.battle.terrain_low_layer, 5, 5, 1, mode=1)
+        gx, gy = int(gate["x"]), int(gate["y"])
+        _set_low_tag(fx.battle, gx, gy, 0x0D)
+        set_city_work(fx, gate_state=gate_state)
+        fx.battle.current_selected_officer_id = int(actor.id)
+        seed_before = int(rng.get_seed32())
+        wrapper = battle_contact_module.gba_battle_gate_cell_assault_0802bf6c(
+            fx.state, gx, gy,
+        )
+        diff = dict(wrapper.get("state_diff", {}) or {})
+        if (
+            int(wrapper.get("return_value", -1)) != 0
+            or bool(wrapper.get("applied", True))
+            or int(rng.get_seed32()) != seed_before
+            or tuple(diff.get("runtime_a_changed_offsets", ()))
+            or tuple(diff.get("runtime_b_changed_offsets", ()))
+            or tuple(diff.get("battle_global_changed_offsets", ()))
+            or tuple(diff.get("current_city_work_changed_offsets", ()))
+            or not bool(diff.get("route_work_unchanged", False))
+        ):
+            raise AssertionError(f"0x0802BF6C {label} rejection mismatch: {wrapper}")
+
+    # Ordinary success consumes exactly rand(3), rand(3), subtracts the gate,
+    # ends the linked-root action, and leaves runtime-A/global/route/position intact.
+    fx = _new_fixture()
+    actor, unit = fx.target, fx.target_unit
+    _place_unit(fx.state, actor, unit, 5, 5, troops=700, unit_type=0)
+    gate = gba_battle_project_neighbor(fx.battle.terrain_low_layer, 5, 5, 1, mode=1)
+    gx, gy = int(gate["x"]), int(gate["y"])
+    _set_low_tag(fx.battle, gx, gy, 0x0D)
+    set_city_work(fx, gate_state=20)
+    fx.battle.current_selected_officer_id = int(actor.id)
+    ordinary = battle_contact_module.gba_battle_gate_cell_assault_0802bf6c(fx.state, gx, gy)
+    apply = dict(ordinary.get("apply_0802bb14", {}) or {})
+    diff = dict(ordinary.get("state_diff", {}) or {})
+    expected_damage = int(apply["combat_power_u16"]) // 3000 + int(apply["damage_random_08071500"]["roll"]) + 1
+    if (
+        int(ordinary.get("return_value", -1)) != 1
+        or str(apply.get("damage_branch", "")) != "ordinary_normal_map"
+        or int(apply.get("damage", -1)) != expected_damage
+        or tuple(apply.get("rng_call_uppers", ())) != (3, 3)
+        or int(apply.get("gate_state_after", -1)) != max(0, 20 - expected_damage)
+        or int(actor.battle_runtime_b16) != 0
+        or not (int(actor.battle_runtime_flags1a) & 0x80)
+        or tuple(diff.get("runtime_a_changed_offsets", ()))
+        or tuple(diff.get("battle_global_changed_offsets", ()))
+        or not bool(diff.get("route_work_unchanged", False))
+        or not bool(diff.get("position_facing_unchanged", False))
+        or not set(diff.get("current_city_work_changed_offsets", ())).issubset({0x11})
+    ):
+        raise AssertionError(f"0x0802BB14 ordinary apply mismatch: {ordinary}")
+
+    # The city-work 0x10 flag plus map class 0x16..0x1C switches only the
+    # ordinary-unit divisor/base pair: power/2000 + rand(3) + 2.
+    fx = _new_fixture()
+    actor, unit = fx.target, fx.target_unit
+    _place_unit(fx.state, actor, unit, 5, 5, troops=700, unit_type=0)
+    gate = gba_battle_project_neighbor(fx.battle.terrain_low_layer, 5, 5, 1, mode=1)
+    gx, gy = int(gate["x"]), int(gate["y"])
+    _set_low_tag(fx.battle, gx, gy, 0x0D)
+    set_city_work(fx, map_class=0x16, mode_flag=1, gate_state=20)
+    fx.battle.current_selected_officer_id = int(actor.id)
+    special = battle_contact_module.gba_battle_gate_cell_assault_0802bf6c(fx.state, gx, gy)
+    special_apply = dict(special.get("apply_0802bb14", {}) or {})
+    expected_special_damage = (
+        int(special_apply["combat_power_u16"]) // 2000
+        + int(special_apply["damage_random_08071500"]["roll"])
+        + 2
+    )
+    if (
+        int(special.get("return_value", -1)) != 1
+        or str(special_apply.get("damage_branch", "")) != "ordinary_special_map"
+        or int(special_apply.get("damage", -1)) != expected_special_damage
+        or tuple(special_apply.get("rng_call_uppers", ())) != (3, 3)
+    ):
+        raise AssertionError(f"0x0802BB14 special-map ordinary apply mismatch: {special}")
+
+    # BD8C executable-call mode supplies the clicked coordinates and selected
+    # officer, then observes BF6C's live return and state-mutating apply tail.
+    fx = _new_fixture()
+    actor, unit = fx.target, fx.target_unit
+    _place_unit(fx.state, actor, unit, 5, 5, troops=700, unit_type=0)
+    actor.battle_runtime_flags1a = int(actor.battle_runtime_flags1a) & ~0x90
+    unit.battle_runtime_flags1a = int(actor.battle_runtime_flags1a)
+    actor.battle_runtime_b16 = 8
+    unit.runtime_readiness_byte = 8
+    fx.battle.current_selected_officer_id = int(actor.id)
+    fx.battle.selected_unit_overlay_latch_0200fb0c = 1
+    fx.battle.selected_unit_overlay_latch_0200fb0e = 1
+    gate = gba_battle_project_neighbor(fx.battle.terrain_low_layer, 5, 5, 1, mode=1)
+    gx, gy = int(gate["x"]), int(gate["y"])
+    _set_low_tag(fx.battle, gx, gy, 0x0D)
+    set_city_work(fx, gate_state=20)
+    bridged = battle_loop_module.gba_battle_context_target_resolution_0804bd8c(
+        fx.state,
+        fx.battle,
+        chooser_steps_080bc7cc=({
+            "return_value": 0,
+            "x": gx,
+            "y": gy,
+            "occupant_id_0803df98": 0xFFFF,
+        },),
+        end_all_confirm_results_080b0108=(),
+        occupied_resolver_results_0804bc54=(),
+        gate_assault_calls_0802bf6c=({},),
+    )
+    bridge_row = dict(tuple(bridged.get("rows", ()) or ())[0])
+    bridge_gate = dict(bridge_row.get("gate_assault_0802bf6c", {}) or {})
+    bridge_trace = dict(bridge_gate.get("trace", {}) or {})
+    if (
+        str(bridged.get("gate_assault_call_mode", "")) != "executable"
+        or str(bridge_row.get("branch", "")) != "empty_gate_cell_assault"
+        or str(bridge_gate.get("call_mode", "")) != "executable"
+        or int(bridge_gate.get("return_value_u16", -1)) != 1
+        or not bool(bridge_trace.get("applied", False))
+        or bool(bridged.get("gate_assault_side_effects_excluded", True))
+    ):
+        raise AssertionError(f"0x0802BF6C -> 0x0804BD8C executable bridge mismatch: {bridged}")
+
+    # A one-point gate reaches the exact B8C4 -> message -> B800 -> B858 tail:
+    # mode 3 linked roots gain 15 capped at 100; mode 0 roots lose floor(b15/2).
+    fx = _new_fixture()
+    actor, unit = fx.target, fx.target_unit
+    _place_unit(fx.state, actor, unit, 5, 5, troops=700, unit_type=0)
+    sync_b15(fx, fx.actor, fx.actor_unit, 81)
+    sync_b15(fx, actor, unit, 70)
+    gate = gba_battle_project_neighbor(fx.battle.terrain_low_layer, 5, 5, 1, mode=1)
+    gx, gy = int(gate["x"]), int(gate["y"])
+    _set_low_tag(fx.battle, gx, gy, 0x0D)
+    set_city_work(fx, gate_state=1)
+    fx.battle.current_selected_officer_id = int(actor.id)
+    opened = battle_contact_module.gba_battle_gate_cell_assault_0802bf6c(fx.state, gx, gy)
+    apply = dict(opened.get("apply_0802bb14", {}) or {})
+    tail = dict(apply.get("gate_open_tail", {}) or {})
+    if (
+        not bool(apply.get("gate_opened", False))
+        or int(apply.get("gate_state_after", -1)) != 0
+        or int(apply.get("gate_open_visual_addr", 0)) != 0x0802B8C4
+        or int(apply.get("gate_open_message_addr", 0)) != 0x080B156C
+        or int(actor.battle_runtime_b15) != 85
+        or int(fx.actor.battle_runtime_b15) != 41
+        or len(tuple(tail.get("side3_rows", ()))) != 1
+        or len(tuple(tail.get("side0_rows", ()))) != 1
+    ):
+        raise AssertionError(f"gate-open B800/B858 tail mismatch: {opened}")
+
+    # Ram projects by the exact 0x0803F050 table bit; catapult accepts only the
+    # strict 0x18 < d^2+h^2 <= 0x34 band.
+    fx = _new_fixture()
+    actor, unit = fx.target, fx.target_unit
+    _place_unit(fx.state, actor, unit, 5, 5, troops=700, unit_type=5)
+    set_city_work(fx, map_class=0, mode_flag=0, gate_state=20)
+    projected = gba_battle_project_neighbor(fx.battle.terrain_low_layer, 5, 5, 2, mode=1)
+    gate = gba_battle_project_neighbor(
+        fx.battle.terrain_low_layer,
+        int(projected["x"]),
+        int(projected["y"]),
+        1,
+        mode=1,
+    )
+    gx, gy = int(gate["x"]), int(gate["y"])
+    _set_low_tag(fx.battle, gx, gy, 0x0D)
+    ram = battle_contact_module.gba_battle_gate_assault_predicate_0802bdb4(
+        fx.state, int(actor.id), gx, gy,
+    )
+    ram_projection = dict(dict(ram.get("contact_range", {})).get("projected_actor", {}))
+    if not bool(ram.get("allowed", False)) or int(ram_projection.get("direction", -1)) != 2:
+        raise AssertionError(f"0x0802BDB4 ram projection mismatch: {ram}")
+
+    fx = _new_fixture()
+    actor, unit = fx.target, fx.target_unit
+    _place_unit(fx.state, actor, unit, 2, 5, troops=700, unit_type=6)
+    set_city_work(fx, gate_state=20)
+    catapult_cell = next(
+        (
+            (x, y) for y in range(11) for x in range(20)
+            if battle_route_module.gba_battle_route_valid_cell(x, y)
+            and 0x18 < int(gba_battle_hex_distance(2, 5, x, y)) ** 2 <= 0x34
+            and (x, y) != (int(fx.actor_unit.x), int(fx.actor_unit.y))
+        ),
+        None,
+    )
+    if catapult_cell is None:
+        raise AssertionError("catapult gate-range fixture has no valid cell")
+    gx, gy = catapult_cell
+    _set_low_tag(fx.battle, gx, gy, 0x0D)
+    _set_high_metric(fx.battle, 2, 5, 0)
+    _set_high_metric(fx.battle, gx, gy, 0)
+    catapult = battle_contact_module.gba_battle_gate_assault_predicate_0802bdb4(
+        fx.state, int(actor.id), gx, gy,
+    )
+    score = int(dict(catapult.get("catapult_range", {})).get("score", -1))
+    if not bool(catapult.get("allowed", False)) or not 0x18 < score <= 0x34:
+        raise AssertionError(f"0x0802BDB4 catapult range mismatch: {catapult}")
+
+
 def audit_gate_repair() -> None:
     fx = _new_fixture()
     _place_unit(fx.state, fx.actor, fx.actor_unit, 5, 5, troops=700, unit_type=0)
@@ -6197,8 +6825,11 @@ def audit_end_round_status_decay() -> None:
         raise AssertionError(f"end round status decay output missing\n{output}")
     after_status = int(getattr(fx.target, "battle_status_flags", 0))
     after_b15 = int(getattr(fx.target, "battle_runtime_b15", 0))
-    if after_status == before_status and after_b15 <= before_b15:
-        raise AssertionError(f"status decay did not recover or increase burden\n{record}\n{output}")
+    if after_status == before_status and after_b15 > before_b15:
+        raise AssertionError(f"status decay increased runtime-B +0x15 instead of subtracting\n{record}\n{output}")
+    event = dict(tuple(record.get("events", ()) or ())[0])
+    if after_status == before_status and int(event.get("runtime_b15_subtract", 0)) <= 0:
+        raise AssertionError(f"status decay omitted exact 0x0805AFA8 subtract trace\n{record}\n{output}")
 
 
 def audit_end_round_enemy_action_log() -> None:
@@ -6886,9 +7517,10 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("war_launch_records_keep_visible_history", audit_war_launch_records_keep_visible_history),
     ("move", audit_move),
     ("direct_move_08030194", audit_direct_move_08030194),
-    ("move_auto_contact_output", audit_move_auto_contact_output),
+    ("move_optional_contact_output", audit_move_optional_contact_output),
     ("move_enemy_occupant_0805c68c_block", audit_move_enemy_occupant_0805c68c_block),
     ("move_occupant_side_from_battle_class_0805c68c", audit_move_occupant_side_from_battle_class_0805c68c),
+    ("local_target_dispatch_0802f7b4", audit_local_target_dispatch_0802f7b4),
     ("normal_attack", audit_normal_attack),
     ("cooperative_attack", audit_cooperative_attack),
     ("assault", audit_assault),
@@ -6924,6 +7556,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_ai_off_zako_forced_defection_order_080228f8", audit_battle_ai_off_zako_forced_defection_order_080228f8),
     ("battle_ai_def_zako_forced_defection_order_08022570", audit_battle_ai_def_zako_forced_defection_order_08022570),
     ("battle_ai_off_top_forced_escape_order_080227ec", audit_battle_ai_off_top_forced_escape_order_080227ec),
+    ("gate_assault_0802bf6c", audit_gate_assault_0802bf6c),
     ("gate_repair", audit_gate_repair),
     ("fire_stratagem", audit_fire_stratagem),
     ("rockfall", audit_rockfall),

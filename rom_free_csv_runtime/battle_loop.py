@@ -119,6 +119,7 @@ try:
         gba_battle_fire_stratagem_targets,
         gba_battle_friendly_fire_shell,
         gba_battle_friendly_fire_targets,
+        gba_battle_gate_cell_assault_0802bf6c,
         gba_battle_gate_repair_shell,
         gba_battle_attack_apply_normal,
         gba_battle_combat_power_core,
@@ -154,6 +155,7 @@ except Exception:  # pragma: no cover
         gba_battle_fire_stratagem_targets,
         gba_battle_friendly_fire_shell,
         gba_battle_friendly_fire_targets,
+        gba_battle_gate_cell_assault_0802bf6c,
         gba_battle_gate_repair_shell,
         gba_battle_attack_apply_normal,
         gba_battle_combat_power_core,
@@ -2932,7 +2934,15 @@ def _try_battle_ai_move_to_escape_08025f30(
     nx, ny, dir_code, escaped_distance = step
     troops_before = _troops(actor, actor_unit)
     _refresh_readiness(actor, actor_unit, minimum=9)
-    move = gba_battle_execute_selected_move(state, actor_id, nx, ny, move_budget=9, allow_direct_move=True)
+    move = gba_battle_execute_selected_move(
+        state,
+        actor_id,
+        nx,
+        ny,
+        move_budget=9,
+        allow_direct_move=True,
+        post_step_contact_decision_0803090c={'confirm_result_080b0108': 1},
+    )
     if not bool(move.get('ok', False)):
         return False
     detail = {
@@ -5902,7 +5912,15 @@ def _try_battle_ai_relocation_080260cc(state: Any, battle: Any, actor: Any, acto
     ax, ay = _unit_xy(actor, actor_unit)
     nx, ny = int(selector.get('target_x', -1)), int(selector.get('target_y', -1))
     _refresh_readiness(actor, actor_unit, minimum=max(9, int(selector.get('current_move_byte', 0) or 0)))
-    move = gba_battle_execute_selected_move(state, actor_id, nx, ny, move_budget=max(9, int(selector.get('current_move_byte', 0) or 0)), allow_direct_move=True)
+    move = gba_battle_execute_selected_move(
+        state,
+        actor_id,
+        nx,
+        ny,
+        move_budget=max(9, int(selector.get('current_move_byte', 0) or 0)),
+        allow_direct_move=True,
+        post_step_contact_decision_0803090c={'confirm_result_080b0108': 1},
+    )
     if not bool(move.get('ok', False)):
         return False
     detail = {
@@ -8331,13 +8349,14 @@ def gba_battle_context_target_resolution_0804bd8c(
     end_all_confirm_results_080b0108: Iterable[int],
     occupied_resolver_results_0804bc54: Iterable[int] | None = None,
     occupied_resolver_calls_0804bc54: Iterable[Mapping[str, Any]] | None = None,
-    gate_assault_results_0802bf6c: Iterable[int],
+    gate_assault_results_0802bf6c: Iterable[int] | None = None,
+    gate_assault_calls_0802bf6c: Iterable[Mapping[str, Any]] | None = None,
+    post_step_contact_decisions_0803090c: Iterable[Mapping[str, Any] | Any] | None = None,
 ) -> dict[str, Any]:
     """Execute the strict ``0x0804BD8C`` target-resolution control/data bridge."""
     required_inputs = {
         'chooser_steps_080bc7cc': chooser_steps_080bc7cc,
         'end_all_confirm_results_080b0108': end_all_confirm_results_080b0108,
-        'gate_assault_results_0802bf6c': gate_assault_results_0802bf6c,
     }
     for label, value in required_inputs.items():
         if value is None:
@@ -8349,7 +8368,13 @@ def gba_battle_context_target_resolution_0804bd8c(
             '0x0804BD8C requires exactly one of explicit 0x0804BC54 results '
             'or executable 0x0804BC54 calls'
         )
+    if (gate_assault_results_0802bf6c is None) == (gate_assault_calls_0802bf6c is None):
+        raise ValueError(
+            '0x0804BD8C requires exactly one of explicit 0x0802BF6C results '
+            'or executable 0x0802BF6C calls'
+        )
     occupied_call_mode = occupied_resolver_calls_0804bc54 is not None
+    gate_call_mode = gate_assault_calls_0802bf6c is not None
     chooser_iter = iter(chooser_steps_080bc7cc)
     end_all_iter = iter(end_all_confirm_results_080b0108)
     occupied_iter = iter(
@@ -8357,7 +8382,26 @@ def gba_battle_context_target_resolution_0804bd8c(
         if occupied_call_mode
         else occupied_resolver_results_0804bc54
     )
-    gate_iter = iter(gate_assault_results_0802bf6c)
+    gate_iter = iter(
+        gate_assault_calls_0802bf6c
+        if gate_call_mode else
+        gate_assault_results_0802bf6c
+    )
+    contact_decision_iter = (
+        None
+        if post_step_contact_decisions_0803090c is None
+        else iter(post_step_contact_decisions_0803090c)
+    )
+
+    def next_move_contact_decision() -> Mapping[str, Any] | Any | None:
+        if contact_decision_iter is None:
+            return None
+        try:
+            return next(contact_decision_iter)
+        except StopIteration as exc:
+            raise ValueError(
+                '0x0804BD8C requires another explicit 0x0803090C contact decision'
+            ) from exc
 
     selected_id = int(getattr(battle, 'current_selected_officer_id', 0xFFFF))
     selected = _get_officer(state, selected_id)
@@ -8392,7 +8436,8 @@ def gba_battle_context_target_resolution_0804bd8c(
             'executable' if occupied_call_mode else 'explicit_result'
         ),
         'occupied_resolver_side_effects_excluded': not occupied_call_mode,
-        'gate_assault_side_effects_excluded': True,
+        'gate_assault_call_mode': 'executable' if gate_call_mode else 'explicit_result',
+        'gate_assault_side_effects_excluded': not gate_call_mode,
         'battle_result_side_effects_excluded': False,
     }
     if bool(entry_ended['value']) or bool(entry_delegated['value']):
@@ -8525,7 +8570,13 @@ def gba_battle_context_target_resolution_0804bd8c(
                 if self_siege_move:
                     row['branch'] = 'occupied_self_siege_subcell_move'
                     row['overlay_clear'] = gba_battle_clear_selected_unit_overlay_0804bc0c(battle)
-                    move_apply = gba_battle_execute_selected_move(state, selected_id, x, y)
+                    move_apply = gba_battle_execute_selected_move(
+                        state,
+                        selected_id,
+                        x,
+                        y,
+                        post_step_contact_decision_0803090c=next_move_contact_decision(),
+                    )
                     if not bool(move_apply.get('ok', False)):
                         raise ValueError(f'0x0804BD8C accepted siege-subcell move failed: {move_apply}')
                     row['move_apply_0803090c'] = dict(move_apply)
@@ -8605,7 +8656,13 @@ def gba_battle_context_target_resolution_0804bd8c(
             elif reachable:
                 row['branch'] = 'empty_reachable_move'
                 row['overlay_clear'] = gba_battle_clear_selected_unit_overlay_0804bc0c(battle)
-                move_apply = gba_battle_execute_selected_move(state, selected_id, x, y)
+                move_apply = gba_battle_execute_selected_move(
+                    state,
+                    selected_id,
+                    x,
+                    y,
+                    post_step_contact_decision_0803090c=next_move_contact_decision(),
+                )
                 if not bool(move_apply.get('ok', False)):
                     raise ValueError(f'0x0804BD8C accepted empty-cell move failed: {move_apply}')
                 row['move_apply_0803090c'] = dict(move_apply)
@@ -8620,15 +8677,44 @@ def gba_battle_context_target_resolution_0804bd8c(
                 if terrain_lo == 0x0D:
                     row['branch'] = 'empty_gate_cell_assault'
                     row['overlay_clear'] = gba_battle_clear_selected_unit_overlay_0804bc0c(battle)
-                    gate_rc = _battle_player_required_result(
-                        gate_iter,
-                        '0x0804BD8C 0x0802BF6C gate assault',
-                    )
+                    try:
+                        gate_input = next(gate_iter)
+                    except StopIteration as exc:
+                        raise ValueError(
+                            '0x0804BD8C requires another explicit 0x0802BF6C result/call'
+                        ) from exc
+                    gate_trace: dict[str, Any] = {}
+                    if gate_call_mode:
+                        if not isinstance(gate_input, Mapping):
+                            raise ValueError('0x0802BF6C executable call input must be a mapping')
+                        call_args = dict(gate_input)
+                        forbidden = {'gate_x', 'gate_y', 'selected_officer_id'} & set(call_args)
+                        if forbidden:
+                            raise ValueError(
+                                f'0x0804BD8C supplies 0x0802BF6C coordinates/selected: {sorted(forbidden)}'
+                            )
+                        gate_trace = gba_battle_gate_cell_assault_0802bf6c(
+                            state,
+                            x,
+                            y,
+                            selected_officer_id=selected_id,
+                            **call_args,
+                        )
+                        gate_rc = int(gate_trace['return_value'])
+                    else:
+                        gate_rc = _battle_ai_required_u16(
+                            gate_input,
+                            '0x0804BD8C 0x0802BF6C gate assault result',
+                        )
+                    if gate_rc not in (0, 1):
+                        raise ValueError(f'0x0802BF6C return must be 0 or 1, got {gate_rc}')
                     row['gate_assault_0802bf6c'] = {
                         'addr': GBA_BATTLE_GATE_CELL_ASSAULT_ADDR,
                         'x_u16': int(x),
                         'y_u16': int(y),
                         'return_value_u16': int(gate_rc),
+                        'call_mode': 'executable' if gate_call_mode else 'explicit_result',
+                        'trace': dict(gate_trace),
                     }
                     if gate_rc == 0:
                         skip_init_entry_rebuild = True
@@ -10159,7 +10245,15 @@ def _try_battle_ai_move_contact_08026ba0(
         return False
     nx, ny, dir_code = step
     _refresh_readiness(actor, actor_unit, minimum=GBA_BATTLE_AI_MOVE_BUDGET)
-    move = gba_battle_execute_selected_move(state, actor_id, nx, ny, move_budget=GBA_BATTLE_AI_MOVE_BUDGET, allow_direct_move=True)
+    move = gba_battle_execute_selected_move(
+        state,
+        actor_id,
+        nx,
+        ny,
+        move_budget=GBA_BATTLE_AI_MOVE_BUDGET,
+        allow_direct_move=True,
+        post_step_contact_decision_0803090c={'confirm_result_080b0108': 1},
+    )
     if not bool(move.get('ok', False)):
         return False
     detail = {
