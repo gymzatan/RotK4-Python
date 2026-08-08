@@ -591,6 +591,64 @@ GBA_BATTLE_PLAYER_TARGET_ROM_BODY_SHA256 = {
     "0805C15C_action_ended_predicate": (0x0805C15C, 0x0805C194, "713566abb592156581cd467a596da9cd992ebed0871f34d75c19186c240afad6"),
 }
 
+GBA_BATTLE_PLAYER_MOVE_ROM_BODY_SHA256 = {
+    "0803090C_selected_move_full": (
+        0x0803090C,
+        0x08030F44,
+        "6f141f154378f128e32675e68331907a2fba92a36f6bf67666333e03bcb9321b",
+    ),
+    "08027B3C_com_wait_tail": (
+        0x08027B3C,
+        0x08027B68,
+        "8a544c16fde08c0c45292b8673542b6af19b3ac5c73a12c74399dd83b6f58370",
+    ),
+}
+
+GBA_BATTLE_PLAYER_MOVE_0803090C_BL_CALLS = (
+    (0x08030936, 0x0802FFD0), (0x08030956, 0x08030194),
+    (0x0803096C, 0x0805B044), (0x08030986, 0x0805A780),
+    (0x0803099E, 0x0802E7E4), (0x080309BA, 0x0802F9A4),
+    (0x08030A12, 0x0805A780), (0x08030A3C, 0x0803EC88),
+    (0x08030A54, 0x0803F7B8), (0x08030A78, 0x0802E2A4),
+    (0x08030A90, 0x0803DF98), (0x08030AAC, 0x0805C68C),
+    (0x08030B1C, 0x0803E8EC), (0x08030B28, 0x0803EF78),
+    (0x08030B44, 0x0803E968), (0x08030B58, 0x08035ED8),
+    (0x08030B6A, 0x0803DF98), (0x08030B88, 0x0803E078),
+    (0x08030B9A, 0x08035E50), (0x08030BB8, 0x0803E968),
+    (0x08030BCE, 0x0805A7C4), (0x08030BF4, 0x080BE790),
+    (0x08030C34, 0x080BB390), (0x08030C40, 0x08035FCC),
+    (0x08030C78, 0x0802EF64), (0x08030C9C, 0x0802F318),
+    (0x08030CA0, 0x0803E7A8), (0x08030CBA, 0x0803E728),
+    (0x08030CCE, 0x0805BD48), (0x08030CEA, 0x0803E770),
+    (0x08030D00, 0x0802F754), (0x08030D1A, 0x0805B044),
+    (0x08030D24, 0x0805C194), (0x08030D44, 0x0804D724),
+    (0x08030D62, 0x0803E028), (0x08030D80, 0x0805BB6C),
+    (0x08030D90, 0x0807F5B0), (0x08030D9A, 0x080B0108),
+    (0x08030DB4, 0x0804D658), (0x08030DC8, 0x0803E078),
+    (0x08030DE2, 0x0802F7B4), (0x08030DF4, 0x0805B044),
+    (0x08030DFE, 0x0805C194), (0x08030E30, 0x0803E078),
+    (0x08030E42, 0x08035E50), (0x08030E48, 0x08040F20),
+    (0x08030E54, 0x0805B044), (0x08030E68, 0x0805BB6C),
+    (0x08030E82, 0x0804D658), (0x08030E96, 0x0807F5B0),
+    (0x08030EA0, 0x080B0108), (0x08030EC2, 0x0802F7B4),
+    (0x08030ED4, 0x0805B044), (0x08030EDE, 0x0805C194),
+    (0x08030EEA, 0x0802EE18), (0x08030F04, 0x0805A780),
+    (0x08030F2A, 0x0802EE9C),
+)
+
+GBA_BATTLE_COM_WAIT_08027B3C_BL_CALLS = (
+    (0x08027B46, 0x0802542C),
+    (0x08027B52, 0x080323C4),
+    (0x08027B5E, 0x0805B070),
+)
+
+GBA_BATTLE_PLAYER_MOVE_0803090C_DIRECT_CALLERS = (0x0804BF04, 0x0804BF68)
+GBA_BATTLE_COM_WAIT_08027B3C_DIRECT_CALLERS = (
+    0x0802236C, 0x08022560, 0x080225E8, 0x080227DC,
+    0x08022830, 0x080228E8, 0x08022934, 0x08022A6C,
+    0x08022B50, 0x08026D8E, 0x08026F7A,
+)
+
 GBA_BATTLE_PLAYER_SELECTED_STEP_0804C00C_BL_CALLS = (
     (0x0804C040, 0x0804AF68),
     (0x0804C052, 0x0804B338),
@@ -835,6 +893,7 @@ def audit_battle_com_rom_function_anchors() -> None:
         **GBA_BATTLE_PLAYER_ENTRY_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_SELECTED_STEP_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_TARGET_ROM_BODY_SHA256,
+        **GBA_BATTLE_PLAYER_MOVE_ROM_BODY_SHA256,
     }
     for name, (start_addr, end_addr, expected_sha) in body_ranges.items():
         start = (int(start_addr) & ~1) - GBA_ROM_BASE
@@ -871,6 +930,32 @@ def audit_battle_com_rom_function_anchors() -> None:
             raise AssertionError(
                 f"0x{start_addr:08X} result BL call order mismatch: "
                 f"{actual_calls} != {expected_calls}"
+            )
+    move_call_ranges = (
+        (0x0803090C, 0x08030F44, GBA_BATTLE_PLAYER_MOVE_0803090C_BL_CALLS),
+        (0x08027B3C, 0x08027B68, GBA_BATTLE_COM_WAIT_08027B3C_BL_CALLS),
+    )
+    for start_addr, end_addr, expected_calls in move_call_ranges:
+        actual_calls = _thumb_bl_calls_in_range(rom, start_addr, end_addr)
+        if actual_calls != expected_calls:
+            raise AssertionError(
+                f"0x{start_addr:08X} move/wait BL call order mismatch: "
+                f"{actual_calls} != {expected_calls}"
+            )
+    move_wait_targets = {
+        0x0803090C: GBA_BATTLE_PLAYER_MOVE_0803090C_DIRECT_CALLERS,
+        0x08027B3C: GBA_BATTLE_COM_WAIT_08027B3C_DIRECT_CALLERS,
+    }
+    for target, expected_callers in move_wait_targets.items():
+        actual_callers = tuple(
+            call_site
+            for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+            if _thumb_bl_target(rom, call_site) == target
+        )
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} direct BL callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
             )
     result_callers = tuple(
         call_site
@@ -1116,6 +1201,13 @@ class BattleFixture:
 
 def _reset_rng() -> None:
     rng.set_seed32(0x13579BDF)
+
+
+def _rng_seed_after_calls(seed: int, calls: int) -> int:
+    value = int(seed) & 0xFFFFFFFF
+    for _ in range(int(calls)):
+        value = (1103515245 * value + 12345) & 0x7FFFFFFF
+    return int(value)
 
 
 class _SeqRng:
@@ -3114,7 +3206,20 @@ def audit_battle_player_selected_unit_step_0804c00c_0804c200() -> None:
     # the move/action-end writes must come from BD8C, not C200.
     fx = new_step_fixture()
     candidates = tuple(battle_move_module.gba_battle_move_target_candidates(fx.state, int(fx.actor.id)).get("candidates", ()))
-    target = next((dict(row) for row in candidates if int(row.get("occupant_id", -1)) < 0), None)
+    target = next(
+        (
+            dict(row)
+            for row in candidates
+            if int(row.get("occupant_id", -1)) < 0
+            and int(gba_battle_hex_distance(
+                int(row.get("x", -1)),
+                int(row.get("y", -1)),
+                int(fx.target_unit.x),
+                int(fx.target_unit.y),
+            )) > 1
+        ),
+        None,
+    )
     if target is None:
         raise AssertionError("0x0804C3FC executable bridge has no empty reachable target")
     _set_battle_result_work_bytes(fx, winner=0, selector=0)
@@ -4073,6 +4178,8 @@ def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
     if target is None:
         raise AssertionError("0x0804BD8C focused fixture has no empty reachable cell")
     before_table = bytes(fx.state.gba_officer_runtime_b_table_raw)
+    before_runtime_a = bytes(fx.state.gba_officer_runtime_a_table_raw)
+    before_seed = int(rng.get_seed32())
     _set_battle_result_work_bytes(fx, winner=0, selector=0)
     move_resolve = resolve(
         fx,
@@ -4080,6 +4187,11 @@ def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
     )
     move_row = dict(tuple(move_resolve.get("rows", ()) or ())[0])
     move_apply = dict(move_row.get("move_apply_0803090c", {}) or {})
+    overlay_trace = dict(move_row.get("overlay_rebuild_0804bbf0", {}) or {})
+    overlay_rng = dict(overlay_trace.get("route_rng_trace", {}) or {})
+    move_route_write = dict(move_apply.get("route_state_write", {}) or {})
+    overlay_seed_after = _rng_seed_after_calls(before_seed, 20)
+    move_seed_after = _rng_seed_after_calls(overlay_seed_after, 20)
     if (
         int(move_resolve.get("return_value", -1)) != 1
         or str(move_row.get("branch", "")) != "empty_reachable_move"
@@ -4088,6 +4200,13 @@ def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
         or not (int(fx.actor.battle_runtime_flags1a) & 0x80)
         or int(move_apply.get("remaining_readiness", -1)) != 0
         or active_value(fx, int(fx.actor.id)) != 0
+        or int(overlay_rng.get("seed_before", -1)) != before_seed
+        or int(overlay_rng.get("seed_after", -1)) != overlay_seed_after
+        or int(overlay_rng.get("rand6_calls", -1)) != 20
+        or int(move_route_write.get("rng_seed_before", -1)) != overlay_seed_after
+        or int(move_route_write.get("rng_seed_after", -1)) != move_seed_after
+        or int(move_route_write.get("rand6_calls", -1)) != 20
+        or bool(move_route_write.get("route_work_cleanup_executed", True))
     ):
         raise AssertionError(f"0x0804BD8C empty-cell move/shared tail mismatch: {move_resolve}")
     after_table = bytes(fx.state.gba_officer_runtime_b_table_raw)
@@ -4096,6 +4215,14 @@ def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
     changed_offsets = {index for index, pair in enumerate(zip(before_table, after_table)) if pair[0] != pair[1]}
     if not changed_offsets.issubset(expected_offsets) or start + 0x16 not in changed_offsets or start + 0x1A not in changed_offsets:
         raise AssertionError(f"0x0803090C runtime-B raw diff mismatch: {sorted(changed_offsets)}")
+    if bytes(fx.state.gba_officer_runtime_a_table_raw) != before_runtime_a:
+        raise AssertionError("0x0803090C unexpectedly changed runtime-A/facing state")
+    if tuple(fx.battle.route_score_grid) != tuple(dict(move_apply.get("route_build", {})).get("score_grid", ())):
+        raise AssertionError("0x0803090C did not persist 0x0200F03C route-score grid")
+    if dict(fx.battle.route_work_snapshot) != dict(dict(move_apply.get("route_build", {})).get("work", {})):
+        raise AssertionError("0x0803090C did not persist 0x0200F1F6 route-work")
+    if tuple(fx.battle.route_reverse_dir_buffer) != tuple(dict(move_apply.get("reverse_path", {})).get("reverse_dir_buffer", ())):
+        raise AssertionError("0x0803090C did not persist 0x0200F3C4 reverse-dir buffer")
 
     # Gate failure skips the init-entry rebuild; gate success performs it.
     for gate_rc, expected_active, expected_skip in ((0, 1, True), (1, 0, False)):
@@ -4213,6 +4340,11 @@ def audit_direct_move_08030194() -> None:
     if direct is None:
         raise AssertionError("direct move audit has no 0x08030194 target")
     target_x, target_y = int(direct["x"]), int(direct["y"])
+    before_seed = int(rng.get_seed32())
+    before_route_score = tuple(fx.battle.route_score_grid)
+    before_route_work = dict(fx.battle.route_work_snapshot)
+    before_reverse = tuple(fx.battle.route_reverse_dir_buffer)
+    before_runtime_a = bytes(fx.state.gba_officer_runtime_a_table_raw)
     cmd_gba_battle_selected_move(fx.state, int(actor.id), target_x, target_y)
     record = dict(getattr(fx.battle, "last_battle_move", {}) or {})
     _assert_no_true_pending("direct_move_08030194", record)
@@ -4229,14 +4361,28 @@ def audit_direct_move_08030194() -> None:
     ):
         raise AssertionError(f"direct move record mismatch\n{record}")
     action_end = dict(record.get("action_end_tail", {}) or {})
+    route_state = dict(record.get("route_state_write", {}) or {})
     if (
         int(action_end.get("apply_addr", 0)) != 0x0805C194
         or int(action_end.get("amount_u16", -1)) != before_ready
         or not (int(action_end.get("after_flags1a", 0)) & 0x80)
+        or bool(route_state.get("route_builder_called", True))
+        or bool(route_state.get("reverse_path_called", True))
+        or int(route_state.get("rand6_calls", -1)) != 0
+        or int(route_state.get("rng_seed_before", -1)) != before_seed
+        or int(route_state.get("rng_seed_after", -1)) != before_seed
+        or bool(route_state.get("route_work_cleanup_executed", True))
     ):
         raise AssertionError(f"0x08030194 action-end tail mismatch\n{record}")
     if bool(record.get("post_step_contact_triggered", False)) or bool(record.get("auto_contact_executed", False)):
         raise AssertionError(f"0x08030194 direct move should not run post-step contact\n{record}")
+    if (
+        tuple(fx.battle.route_score_grid) != before_route_score
+        or dict(fx.battle.route_work_snapshot) != before_route_work
+        or tuple(fx.battle.route_reverse_dir_buffer) != before_reverse
+        or bytes(fx.state.gba_officer_runtime_a_table_raw) != before_runtime_a
+    ):
+        raise AssertionError(f"0x08030194 changed route-work or runtime-A/facing state\n{record}")
 
 
 def audit_move_auto_contact_output() -> None:

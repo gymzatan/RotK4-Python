@@ -8553,6 +8553,50 @@ if 0x0802EE18(selected) != 0:
     0x0802EE9C(tail_x, tail_y - 1)
 ```
 
+  - 这条玩家空格移动链的边界证据已补齐：
+    - `0x0803090C..0x08030F44`，1592 bytes，SHA-256 =
+      `6f141f154378f128e32675e68331907a2fba92a36f6bf67666333e03bcb9321b`
+    - 全 ROM 只有两个 direct caller：`0x0804BF04` 与 `0x0804BF68`，都在
+      `0x0804BD8C`；不存在第三条玩家移动入口
+    - 全函数 57 个 Thumb BL 已按完整 call-site/target 顺序写入 ROM-anchored audit；
+      最终状态关键点依次为：
+      `0x0803099E->0x0802E7E4`、`0x080309BA->0x0802F9A4`、
+      `0x08030BCE->0x0805A7C4`、`0x08030D24/0x08030DFE/0x08030EDE->0x0805C194`
+    - native epilogue 是 `pop saved LR into r0; bx r0`，因此 BF04/BF68 caller 看到的
+      `r0` 分别是 Thumb return address，不是 move success/failure；`0x0804BD8C` 不读取
+      该值，随后直接进入 shared tail
+  - `0x0804BD8C` 每轮在 chooser 前先执行
+    `0x0804BBF0 -> 0x0803C5CC -> 0x0802E7E4`；选中普通 reachable 空格后，
+    `0x0803090C` 内又独立执行一次 `0x0802E7E4`。两次不能合并：
+    - 每次 `0x0802E7E4` 都调用 `0x0802E0D4`
+    - `0x0802E0D4` 固定做 10 轮 `rand(6), rand(6)`，即每次 route build 消耗
+      20 次 RNG；普通空格移动从 overlay 到执行共消耗两组 20 次
+    - `0x0802FFD0(x,y) != 0` 的 direct-move 分支直接进入 `0x08030194`，
+      `0x0803090C` 本体不再调用 route builder，因而该执行分支额外 RNG 为 0
+  - route-work 的实际状态语义为“覆盖并保留”，不是 command-end cleanup：
+    - `0x0802E7E4` 覆盖 `0x0200F03C[220]` 与 `0x0200F1F6` work family
+    - `0x0802F9A4` 先把 `0x0200F3C4[20]` 写成 `0xFF`，再写 reverse dir
+    - `0x0803090C`、`0x0804BD8C` shared tail、`0x080BB714/0x080BB7C8` 和
+      `0x0804BC0C` 都没有 route-work clear call；完成后保留最后一次 grid/work/dir buffer
+  - 最终 apply 与写入范围：
+    - 位置只经 `0x0805A7C4` 写 runtime-B `+0x0A/+0x0B`；runtime-A 不写
+    - `0x08035FCC` 只是 occupancy pulse/redraw/restore，不写 facing；该链没有已证明的
+      朝向字段写入
+    - 成功结束时 `0x0805C194(selected, current_readiness)` 清 linked-root
+      runtime-B `+0x16` 并置 `+0x1A bit 0x80`
+    - 回到 `0x0804BD8C` shared tail 后再清当前 selected init-entry active、重建 active
+      summary、执行 `0x0804AE20`；AE20 为零时清 overlay 并返回 `0`，非零时返回 `1`
+
+  - 现有“普通玩家待机”口径必须校正：
+    - `0x081E1C74` 的 `待機` 是武将状态标签，不是本链 battle command
+    - 已知 wait-tail `0x08027B3C..0x08027B68`，44 bytes，SHA-256 =
+      `8a544c16fde08c0c45292b8673542b6af19b3ac5c73a12c74399dd83b6f58370`
+    - 它的三个 BL 只有 `0x0802542C / 0x080323C4 / 0x0805B070`；全 ROM 11 个
+      direct caller 全在 `0x0802231C..0x08022B60` COM ladder 或
+      `0x08026BA0` auto move/contact family，没有 `0x0804C3FC/C200/BD8C` caller
+    - 因而当前可实现玩家语义是“移动后的统一 action-end”与
+      `0x0804AF68`“结束当前 mode 全部命令”，不得补造独立玩家待机 handler
+
     - `0x0802F754(x, y, selected)` = post-step immediate local-contact resolver
 
 ```text
@@ -9604,6 +9648,12 @@ return 1
     `+0x1A bit 0x80`。因此 direct `0x08030194` 也不会在动作完成后保留 readiness
   - runtime-B 写回同时修改 linked-root decoded officer、root battle-unit、单 officer
     raw record 与 full runtime-B table；member raw record 不随 root readiness 写入
+  - BD8C 的每次 `0x0804BBF0` overlay rebuild 与 `0x0803090C` 内 route rebuild 现在
+    分别推进 20 次 `rand(6)`；两次 seed before/after 独立记录。route-score grid、
+    route-work snapshot 与 reverse-dir buffer 会同步写回 BattleState，并明确记录没有
+    cleanup。direct `0x08030194` 分支则固定 0 次 RNG、三块 route state 均不变
+  - focused fixture 同时固定 runtime-A 全表不变，因而该玩家移动链不再推导或补写朝向；
+    `0x08035FCC` 只保留 occupancy/redraw 语义
 - 该入口族的整段 ROM 证据：
   - `0x08040340..0x08040404` SHA-256 = `f8a6c74fd01598fd31213da92a473c7ee7eea429df6b07c380ec43b6dbf82461`
   - `0x0804AF68..0x0804B01C` SHA-256 = `de68ef4ca35592b62bd1f8c4db86dd9528c7c9c507e2ecbf2ff52227f11aa9e9`
@@ -10232,7 +10282,9 @@ while True:
       `0x0804BC0C/0x0804BD64` 和 `0x0804BD8C` context target bridge 已接入，
       但 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
       `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler、
-      普通移动/待机 apply tail 与下层结果本体仍开放；
+      `0x0802F7B4` optional-contact chooser、`0x0802BF6C` 门攻击和其余下层结果
+      本体仍开放；`0x0803090C` 空格移动 apply tail 已闭合，且 full-ROM caller 集
+      排除独立玩家待机 handler；
       `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE` 已按当前
       mode ring 接入；`0x0804AE20` 的完整短路、raw 写入和 caller 返回转换已接入，
       但 `0x080506E4` 决战 continuation 与其余行动链仍开放，因此不能把整个
@@ -16090,7 +16142,7 @@ return count
 - 因而 player-side manual family 这块当前至少可以更硬地收成：
   - `攻撃`：`0x08028CF0` 等 offensive apply family 已 exact
   - `移動`：`0x0803090C` one-step move family 已 exact
-  - `结束全部命令 / wait-tail`：`0x0804AF68` 已 exact 到 current-mode non-delegated ring clear + active-summary rebuild
+  - `结束全部命令`：`0x0804AF68` 已 exact 到 current-mode non-delegated ring clear + active-summary rebuild；玩家普通链没有独立 wait handler
 
 #### `0x08022B60` 工程别名闭合
 

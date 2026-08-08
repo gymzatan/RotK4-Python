@@ -24,6 +24,11 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Mapping, Sequence
 
 try:
+    from .rom_rng import rng
+except Exception:  # pragma: no cover - standalone uploaded-file layout
+    from rom_rng import rng  # type: ignore
+
+try:
     from .localization import t
 except Exception:  # pragma: no cover - standalone uploaded-file layout
     from localization import t  # type: ignore
@@ -207,6 +212,7 @@ class GbaBattleMoveResult:
     steps: tuple[GbaBattleMoveStep, ...] = field(default_factory=tuple)
     route_build: dict[str, Any] = field(default_factory=dict)
     reverse_path: dict[str, Any] = field(default_factory=dict)
+    route_state_write: dict[str, Any] = field(default_factory=dict)
     post_step_contact: dict[str, Any] = field(default_factory=dict)
     post_step_contact_triggered: bool = False
     engineering_hazard_auto_triggered: bool = False
@@ -258,6 +264,7 @@ class GbaBattleMoveResult:
             'steps': tuple(step.as_dict() for step in self.steps),
             'route_build': dict(self.route_build),
             'reverse_path': dict(self.reverse_path),
+            'route_state_write': dict(self.route_state_write),
             'post_step_contact': dict(self.post_step_contact),
             'post_step_contact_triggered': bool(self.post_step_contact_triggered),
             'engineering_hazard_auto_triggered': bool(self.engineering_hazard_auto_triggered),
@@ -778,12 +785,93 @@ def gba_battle_move_reachability(
     return {'ok': bool(ok), 'reason': 'route_score_le_readiness' if ok else 'route_score_unreachable_or_too_expensive', 'route_score': score, 'readiness': int(readiness), 'reachability_predicate_addr': GBA_BATTLE_MOVE_REACHABILITY_PREDICATE_ADDR}
 
 
+def _persist_route_work_0802e7e4(
+    battle: Any,
+    route_build: Mapping[str, Any],
+    *,
+    source: str,
+) -> dict[str, Any]:
+    """Persist the native ``0x0200F03C``/``0x0200F1F6`` route-build outputs."""
+    if battle is None:
+        raise ValueError(f'{source} -> 0x0802E7E4 requires a materialized BattleState')
+    score_after = tuple(int(value) & 0xFFFF for value in tuple(route_build.get('score_grid', ()) or ()))
+    if len(score_after) != GBA_BATTLE_CELL_COUNT:
+        raise ValueError(
+            f'{source} -> 0x0802E7E4 route-score grid must contain '
+            f'{GBA_BATTLE_CELL_COUNT} u16 entries, got {len(score_after)}'
+        )
+    work_after = dict(route_build.get('work', {}) or {})
+    if not work_after:
+        raise ValueError(f'{source} -> 0x0802E7E4 route-work snapshot is missing')
+    score_before = tuple(int(value) & 0xFFFF for value in tuple(getattr(battle, 'route_score_grid', ()) or ()))
+    work_before = dict(getattr(battle, 'route_work_snapshot', {}) or {})
+    changed = tuple(
+        index
+        for index in range(GBA_BATTLE_CELL_COUNT)
+        if len(score_before) != GBA_BATTLE_CELL_COUNT or score_before[index] != score_after[index]
+    )
+    battle.route_score_grid = score_after
+    battle.route_work_snapshot = work_after
+    battle.last_route_build = dict(route_build)
+    return {
+        'route_builder_addr': GBA_BATTLE_ROUTE_BUILDER_ADDR,
+        'route_score_grid_base': 0x0200F03C,
+        'route_score_grid_count': GBA_BATTLE_CELL_COUNT,
+        'route_work_base': 0x0200F1F6,
+        'source': str(source),
+        'score_grid_materialized_before': len(score_before) == GBA_BATTLE_CELL_COUNT,
+        'score_grid_changed_indices': changed,
+        'route_work_before': work_before,
+        'route_work_after': work_after,
+        'route_work_cleanup_calls': (),
+        'route_work_cleanup_executed': False,
+    }
+
+
+def _persist_reverse_dir_work_0802f9a4(
+    battle: Any,
+    reverse_path: Mapping[str, Any],
+    *,
+    source: str,
+) -> dict[str, Any]:
+    """Persist the native ``0x0200F3C4[0x14]`` reverse-direction output."""
+    if battle is None:
+        raise ValueError(f'{source} -> 0x0802F9A4 requires a materialized BattleState')
+    dirs_after = tuple(int(value) & 0xFF for value in tuple(reverse_path.get('reverse_dir_buffer', ()) or ()))
+    if len(dirs_after) != GBA_BATTLE_ROUTE_REVERSE_DIR_BUFFER_SIZE:
+        raise ValueError(
+            f'{source} -> 0x0802F9A4 reverse-dir buffer must contain '
+            f'{GBA_BATTLE_ROUTE_REVERSE_DIR_BUFFER_SIZE} bytes, got {len(dirs_after)}'
+        )
+    dirs_before = tuple(int(value) & 0xFF for value in tuple(getattr(battle, 'route_reverse_dir_buffer', ()) or ()))
+    changed = tuple(
+        index
+        for index in range(GBA_BATTLE_ROUTE_REVERSE_DIR_BUFFER_SIZE)
+        if len(dirs_before) != GBA_BATTLE_ROUTE_REVERSE_DIR_BUFFER_SIZE
+        or dirs_before[index] != dirs_after[index]
+    )
+    battle.route_reverse_dir_buffer = dirs_after
+    battle.last_reverse_path = dict(reverse_path)
+    return {
+        'reverse_path_addr': GBA_BATTLE_ROUTE_REVERSE_PATH_ADDR,
+        'reverse_dir_buffer_base': 0x0200F3C4,
+        'reverse_dir_buffer_size': GBA_BATTLE_ROUTE_REVERSE_DIR_BUFFER_SIZE,
+        'source': str(source),
+        'reverse_dir_materialized_before': len(dirs_before) == GBA_BATTLE_ROUTE_REVERSE_DIR_BUFFER_SIZE,
+        'reverse_dir_changed_indices': changed,
+        'route_work_cleanup_calls': (),
+        'route_work_cleanup_executed': False,
+    }
+
+
 def gba_battle_move_target_candidates(
     state: Any,
     selected_officer_id: int,
     *,
     move_budget: int | None = None,
     mode: int = 2,
+    rng_like: Any | None = None,
+    persist_route_work: bool = False,
 ) -> dict[str, Any]:
     """Build the CLI-visible list of cells the selected unit can move to."""
     selected = _find_officer(state, int(selected_officer_id))
@@ -810,6 +898,7 @@ def gba_battle_move_target_candidates(
     selected_tag = int(getattr(selected, 'battle_runtime_unit_type_code', getattr(unit, 'unit_type', 0)))
     occupants = _occupants_from_state(state, int(selected_officer_id))
     work = gba_battle_build_route_work_from_officer(selected, mode=mode, move_budget=readiness)
+    route_rng_before = int(rng_like.get_seed32()) if rng_like is not None and hasattr(rng_like, 'get_seed32') else None
     route = gba_battle_build_route_score_grid(
         low,
         sx,
@@ -819,6 +908,13 @@ def gba_battle_move_target_candidates(
         move_budget=readiness,
         occupants=occupants,
         fire_cells=fire,
+        rng=rng_like,
+    )
+    route_rng_after = int(rng_like.get_seed32()) if rng_like is not None and hasattr(rng_like, 'get_seed32') else None
+    route_state_write = (
+        _persist_route_work_0802e7e4(battle, route.as_dict(), source='0x0804BBF0')
+        if bool(persist_route_work)
+        else {}
     )
     grid = tuple(int(v) & 0xFFFF for v in tuple(route.score_grid or ()))
     candidates: list[dict[str, Any]] = []
@@ -887,6 +983,13 @@ def gba_battle_move_target_candidates(
         'readiness': int(readiness),
         'candidates': tuple(candidates),
         'route_build': route.as_dict(),
+        'route_state_write': dict(route_state_write),
+        'route_rng_trace': {
+            'seed_before': route_rng_before,
+            'seed_after': route_rng_after,
+            'rand6_calls': 20 if rng_like is not None else 0,
+            'direction_shuffle_addr': 0x0802E0D4,
+        },
     }
 
 
@@ -1244,6 +1347,7 @@ def _move_result_with_auto_contact(result: GbaBattleMoveResult, state: Any) -> G
         steps=result.steps,
         route_build=result.route_build,
         reverse_path=result.reverse_path,
+        route_state_write=dict(result.route_state_write),
         post_step_contact=contact,
         post_step_contact_triggered=bool(triggered),
         engineering_hazard_auto_triggered=bool(hazard.get('triggered', False)) or triggered.startswith('engineering_hazard'),
@@ -1599,6 +1703,10 @@ def gba_battle_execute_selected_move(
     tx, ty = int(target_x), int(target_y)
     name = str(getattr(selected, 'name', selected_officer_id))
     readiness = _selected_readiness(selected, unit, move_budget)
+    route_score_entry = tuple(int(value) & 0xFFFF for value in tuple(getattr(battle, 'route_score_grid', ()) or ()))
+    route_work_entry = dict(getattr(battle, 'route_work_snapshot', {}) or {})
+    reverse_dir_entry = tuple(int(value) & 0xFF for value in tuple(getattr(battle, 'route_reverse_dir_buffer', ()) or ()))
+    rng_seed_entry = int(rng.get_seed32())
     if not gba_battle_route_valid_cell(sx, sy):
         result = GbaBattleMoveResult(False, int(selected_officer_id), name, sx, sy, tx, ty, sx, sy, readiness, readiness, 0, blocked_reason='selected officer has invalid battle xy')
         return result.as_dict()
@@ -1630,6 +1738,18 @@ def gba_battle_execute_selected_move(
         _set_selected_readiness(selected, unit, readiness)
         step = GbaBattleMoveStep(0, 0, sx, sy, tx, ty, terrain_lo, 0, step_cost=0, readiness_before=readiness, readiness_after=readiness)
         action_end = _apply_selected_move_action_end_0805c194(state, selected, unit)
+        route_state_write = {
+            'route_builder_called': False,
+            'reverse_path_called': False,
+            'rng_seed_before': int(rng_seed_entry),
+            'rng_seed_after': int(rng.get_seed32()),
+            'rand6_calls': 0,
+            'route_score_grid_unchanged': tuple(getattr(battle, 'route_score_grid', ()) or ()) == route_score_entry,
+            'route_work_unchanged': dict(getattr(battle, 'route_work_snapshot', {}) or {}) == route_work_entry,
+            'reverse_dir_buffer_unchanged': tuple(getattr(battle, 'route_reverse_dir_buffer', ()) or ()) == reverse_dir_entry,
+            'route_work_cleanup_calls': (),
+            'route_work_cleanup_executed': False,
+        }
         result = GbaBattleMoveResult(
             True, int(selected_officer_id), name, sx, sy, tx, ty, tx, ty,
             readiness, 0, readiness,
@@ -1637,6 +1757,7 @@ def gba_battle_execute_selected_move(
             path_consumed_readiness=0,
             action_end_tail=dict(action_end),
             runtime_xy_write=dict(xy_write),
+            route_state_write=route_state_write,
             direct_move=True, reachable=True,
             steps=(step,), direct_move_gate=dict(direct),
             native_cell_bit_carry_pending=False,
@@ -1651,11 +1772,36 @@ def gba_battle_execute_selected_move(
         return result_dict
 
     work = gba_battle_build_route_work_from_officer(selected, mode=mode, move_budget=readiness)
-    route = gba_battle_build_route_score_grid(low, sx, sy, work, mode=mode, move_budget=readiness, occupants=occupants, fire_cells=fire)
+    route_rng_before = int(rng.get_seed32())
+    route = gba_battle_build_route_score_grid(
+        low,
+        sx,
+        sy,
+        work,
+        mode=mode,
+        move_budget=readiness,
+        occupants=occupants,
+        fire_cells=fire,
+        rng=rng,
+    )
+    route_rng_after = int(rng.get_seed32())
     reach = gba_battle_move_reachability(low, route.score_grid, sx, sy, tx, ty, readiness, direct_info=direct)
     reverse = gba_battle_reverse_path_dirs(route.score_grid, tx, ty, sx, sy, low_layer=low)
     route_dict = route.as_dict()
     reverse_dict = reverse.as_dict()
+    route_write = _persist_route_work_0802e7e4(battle, route_dict, source='0x0803090C')
+    reverse_write = _persist_reverse_dir_work_0802f9a4(battle, reverse_dict, source='0x0803090C')
+    route_state_write = {
+        'route_builder_called': True,
+        'reverse_path_called': True,
+        'rng_seed_before': int(route_rng_before),
+        'rng_seed_after': int(route_rng_after),
+        'rand6_calls': 20,
+        'route_build_write': dict(route_write),
+        'reverse_dir_write': dict(reverse_write),
+        'route_work_cleanup_calls': (),
+        'route_work_cleanup_executed': False,
+    }
 
     if not bool(reach.get('ok', False)) or bool(reverse.unreachable) or int(reverse.step_index) == 0xFFFF:
         result = GbaBattleMoveResult(
@@ -1663,6 +1809,7 @@ def gba_battle_execute_selected_move(
             readiness, readiness, 0, direct_move=False, reachable=bool(reach.get('ok', False)),
             blocked_reason=str(reach.get('reason', 'reverse_path_unreachable')) if not bool(reverse.unreachable) else 'reverse_path_unreachable',
             route_build=route_dict, reverse_path=reverse_dict,
+            route_state_write=route_state_write,
         )
         _persist_battle_move_result(state, battle, result.as_dict())
         return result.as_dict()
@@ -1780,6 +1927,7 @@ def gba_battle_execute_selected_move(
         steps=tuple(steps),
         route_build=route_dict,
         reverse_path=reverse_dict,
+        route_state_write=route_state_write,
         cell_bit_carry=cell_carry_summary,
         hidden_marker_transfer=hidden_marker_summary,
         direct_move_gate=dict(direct),

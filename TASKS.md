@@ -30,17 +30,17 @@
 
 ## 当前迭代
 
-- 下一边界：闭合普通玩家 `移動 / 待機` 的最终 apply tail 与参数桥，避免重复调查
-  已闭合的 `0x0803090C` 子段和 `0x0804AE20`。
-- 从 `0x0804C3FC -> 0x0804C200 -> 0x0804BD8C` 的真实入口分别追到移动与待机
-  handler，建立完整 CFG，记录输入/返回、readiness、action-ended、坐标、朝向、
-  target、runtime-A/B、battle global 和 route-work 清理。
-- 先核对现有文档、probe JSON 和 focused fixture；只对尚未闭合的 final tail 增加最小
-  ROM/Unicorn/内存前后差分，不把已知 helper 重写成推测路径。
-- 无路径、取消、资源不足和 apply 失败必须保持 ROM 原始分支；不得补造移动、待机、
-  action-end 或 fallback。
-- 明确不包含：其余六个 enemy handler、11 个 primary handler 的完整副作用、完整
-  战场 COM action priority 和 `0x080506E4` 决战 continuation。
+- 当前边界：闭合 `0x0803090C -> 0x0802F7B4` optional-contact 攻击 chooser 与
+  `0x0804BD8C -> 0x0802BF6C` 城门攻击 apply，补齐移动后接触和城门目标的最终状态写回。
+- 分别固定两个函数的完整 body、BL 顺序、direct caller、输入寄存器和 native return；
+  记录 chooser 接受/拒绝、无目标、门值不足或归零、命中/伤害、readiness、action-ended、
+  runtime-A/B、battle global、route-work 与 RNG 前后差分。
+- 明确 `0x0802F7B4` 如何桥接已闭合的 `0x08028CF0` 普通攻击，确认接触拒绝后是否仍由
+  `0x0803090C` 结束行动；门攻击失败不得改走普通攻击或移动 fallback。
+- 先复用现有 contact/gate fixture，再为未覆盖分支增加最小 ROM/Unicorn/状态差分；
+  不重写已闭合的空格移动 route builder、普通攻击 apply 或 battle-result converter。
+- 明确不包含：其余 enemy/primary handler、完整战场 COM action priority 和
+  `0x080506E4` 决战 continuation。
 
 ## 协作仓库状态
 
@@ -273,7 +273,7 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   move/gate、occupied return 和 shared tail 也已接入。`0x0804BC54` 的同 root、
   敌方 menu、友军 gate/rebind 控制和 BD8C executable bridge 已闭合；其调用的
   `0x08032EF0/0x0802C85C` 两个 dispatcher 已闭合；两张表的具体 handler 与
-  普通行动最终 tail 仍开放。
+  optional-contact、门攻击和其余普通行动 handler 仍开放。
 - `0x0804BC54..0x0804BD64` 完整 body、17 个 Thumb BL 顺序、三类 target、五个
   friendly reject gate、shared-tail `0/1` 和 return `2` selected-root 写入已闭合；
   focused diff 证明 BC54 自身不改 runtime-A/B、init-work、`0x02013500` 或
@@ -303,6 +303,11 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   ruler/ring 短路顺序严格读取 0x1F8/0x64 raw work，只写 `[5]/[6]`，零 RNG、零
   route-work，并接入 `0x08023562`、BC54、BD8C、`0x0804CE30`。selector `4` 只标记
   `0x080506E4` continuation pending。
+- `0x0804BD8C -> 0x0803090C` 空格移动最终 tail 已闭合：1592-byte body、57 个
+  Thumb BL、两个 direct caller、chooser overlay 与 normal executor 各 20 次
+  `rand(6)`、direct executor 零 RNG、route score/work/reverse-direction 驻留、
+  runtime-A/朝向不变和 linked-root action-end 均有 ROM/raw fixture。`0x08027B3C`
+  的完整 caller 集只属于 COM ladder，玩家普通链不存在独立待机 handler。
 
 不得把这份列表缩写成“战略 AI 完成”或“战斗完成”。
 
@@ -321,6 +326,7 @@ strategic smoke: problem_count 0
 battle selected/occupied/primary/enemy-menu/normal-handler ROM/body/BL/raw-diff focused audit: OK
 battle TAIKI_KAIFUKU/TAIKI_FIRE ROM/body/BL/raw-diff focused audit: OK
 battle result 0x0804AE20 ROM/body/BL/caller/raw-diff focused audit: OK
+battle empty-cell move 0x0803090C ROM/body/BL/caller/RNG/route/raw-diff focused audit: OK
 battle gameplay audit: 74/74 OK
 battle AI regression: FAILED, scene-loop battle init-work raw mirror not materialized
 target-slot long-run: OK, scenarios=6, months=216, expected=4/4

@@ -105,10 +105,11 @@ git status --short --branch
 
 下一边界从已经可执行的
 `0x0804C3FC -> 0x0804C200 -> 0x0804BD8C -> 0x0804BC54` 控制桥继续闭合
-普通移动/待机的参数桥和最终 apply tail，逐项记录 readiness、action-ended、坐标、
-朝向、目标、route-work 清理与失败返回。`0x08028CF0` 通常攻击、
-`TAIKI_KAIFUKU / TAIKI_FIRE` 和 `0x0804AE20` 已接入；下一步不能重复把这些已闭合
-helper 当成待办。随后继续其余 2C85C/32EF0 handler 和 action priority。
+`0x0802F7B4` optional-contact 攻击 chooser 与 `0x0802BF6C` 门攻击 apply，逐项记录
+目标、命中、伤害、城门值、readiness、action-ended、route-work 和失败返回。
+`0x0803090C` 空格移动最终 tail、`0x08028CF0` 通常攻击、`TAIKI_KAIFUKU /
+TAIKI_FIRE` 和 `0x0804AE20` 已接入；下一步不能重复把这些已闭合 helper 当成待办。
+随后继续其余 2C85C/32EF0 handler 和 action priority。
 selector `4` 的 `0x080506E4` decisive continuation 仍单独开放；target-slot 另保留
 相同初态、相同 RNG 序列的模拟器逐月差分。
 
@@ -164,6 +165,11 @@ selector `4` 的 `0x080506E4` decisive continuation 仍单独开放；target-slo
 - `0x0802C85C` enemy-target dispatcher 已接入：固定 7 项 command/pointer、
   internal second availability、target/sentinel 坐标、visible mapping、bx-r3 寄存器桥
   和 handler 完整返回；BC54 outer/inner 两次 builder 独立，七个具体 handler 仍开放。
+- `0x0803090C` 空格移动最终 tail 已闭合：完整 body、57 个 BL、两个 direct caller、
+  chooser overlay 与 normal executor 两个独立 20-call RNG block、direct executor
+  零 RNG、route score/work/reverse-direction 驻留、runtime-A/朝向不变及最终
+  linked-root action-end 均有 ROM/raw fixture。`0x08027B3C` 的完整 caller 集证明其
+  只属于 COM ladder，玩家普通链没有独立待机 handler。
 - 当前 strategic audit `226/226`、battle gameplay audit `74/74`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
@@ -173,10 +179,11 @@ selector `4` 的 `0x080506E4` decisive continuation 仍单独开放；target-slo
 
 下一轮应交付：
 
-- 从普通移动/待机最终 tail 开始，继续 2C85C 其余六个具体 handler、32EF0 的
-  11 个具体 handler 和 action priority；保留每条失败分支与 RNG 消费，不实现
-  fallback。`0x0804AE20` 已闭合，但 `0x080506E4` 未闭合；不得把 C200/BD8C/
-  BC54/32EF0/2C85C 控制桥误报成这些下层已经完成。
+- 从 `0x0802F7B4` optional-contact 攻击 chooser 与 `0x0802BF6C` 门攻击 apply
+  开始，继续 2C85C 其余六个具体 handler、32EF0 的 11 个具体 handler 和 action
+  priority；保留每条失败分支与 RNG 消费，不实现 fallback。`0x0804AE20` 和
+  `0x0803090C` 已闭合，但 `0x080506E4` 未闭合；不得把 C200/BD8C/BC54/32EF0/
+  2C85C 控制桥误报成这些下层已经完成。
 - 继续以并列证据任务完成模拟器相同初态、相同 RNG 序列的逐月 target-slot
   对比。
 - 更新 `TASKS.md`、`PROJECT_STATUS.md`、唯一技术事实源和相关测试。

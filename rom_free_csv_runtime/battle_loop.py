@@ -8430,6 +8430,22 @@ def gba_battle_context_target_resolution_0804bd8c(
             'active_summary_rebuild_080bb7c8': {},
             'battle_result_0804ae20': {},
         }
+        move_candidates = gba_battle_move_target_candidates(
+            state,
+            selected_id,
+            rng_like=rng,
+            persist_route_work=True,
+        )
+        if not bool(move_candidates.get('ok', False)):
+            raise ValueError(
+                f'0x0804BD8C -> 0x0804BBF0 route overlay rebuild failed: {move_candidates}'
+            )
+        row['overlay_rebuild_0804bbf0'].update({
+            'lower_0803c5cc_side_effects_excluded': False,
+            'route_builder_0802e7e4': dict(move_candidates.get('route_build', {}) or {}),
+            'route_state_write': dict(move_candidates.get('route_state_write', {}) or {}),
+            'route_rng_trace': dict(move_candidates.get('route_rng_trace', {}) or {}),
+        })
         retry_seed = 0
         try:
             chooser_step = next(chooser_iter)
@@ -8483,7 +8499,6 @@ def gba_battle_context_target_resolution_0804bd8c(
                 'occupant_getter_addr': GBA_BATTLE_CELL_OCCUPANT_GETTER_ADDR,
                 'occupant_id_u16': int(occupant_id),
             })
-            move_candidates = gba_battle_move_target_candidates(state, selected_id)
             matching_move = next(
                 (
                     dict(candidate)

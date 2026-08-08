@@ -377,6 +377,12 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 - direct/normal successful move 均在坐标 raw `+0x0A/+0x0B` 写回后进入
   `0x0805C194` action-end；route path 的剩余/消耗 readiness 单独记录，最终
   linked-root readiness 为零并置 `+0x1A bit 0x80`。
+- `0x0803090C..0x08030F44` 完整 body、57 个 Thumb BL 和两个 direct caller 已固定。
+  chooser overlay 与 normal executor 各调用一次 `0x0802E7E4`，每次严格消耗
+  10 轮双 `rand(6)`；direct `0x08030194` executor 零 RNG。route score grid、route
+  work、reverse-direction buffer 在执行后驻留而不清理，runtime-A 与朝向不变。
+  `0x08027B3C` 的完整 caller 集仅属于 COM ladder，玩家普通链不存在独立待机 handler；
+  空格移动统一由 `0x0805C194` 结束行动。
 - `0x020221FC` raw block、BattleState/GameState mirror 和 decoded entry mirror
   同步写回；缺失 officer 依 ROM sentinel no-op，损坏长度或 mirror 分叉直接报错。
 - runtime 已按 mode order 执行自动战斗和手动回合的敌方阶段，并保留每项输入、
@@ -398,9 +404,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 - `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
   `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler、
-  `0x0802BF6C` 门攻击本体、普通移动/待机和最终 apply tail；C200/C3FC/BD8C/
-  BC54/32EF0/2C85C 连续控制桥已接入，不能据此宣称普通玩家行动或战场 COM
-  已闭合。
+  `0x0802F7B4` optional-contact 攻击 chooser 与 `0x0802BF6C` 门攻击本体；
+  C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥已接入，不能据此宣称其余普通玩家
+  行动或战场 COM 已闭合。
 - `0x080506E4` decisive continuation，以及 selector `4` 之后与 presenter、
   side-switch、round/battle end 的完整关系。
 

@@ -62,7 +62,7 @@
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map 和移动 | 每个 transient/UI state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、撤退、结算 | 每个分支的完整地址覆盖 |
-| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x08032EF0` primary-menu dispatcher、`0x0802C85C` enemy-target dispatcher及其 `通常` handler、`0x08023780` 稳定候选顺序及 action-end 已接入并有 ROM fixture | 其余菜单 handler、普通移动/待机/TAIKI/结果尾部、完整 action class/目标/撤退/RNG 对等 |
+| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C` 空格移动及 action-end、`0x08032EF0` primary-menu dispatcher、`0x0802C85C` enemy-target dispatcher及其 `通常` handler、`0x08023780` 稳定候选顺序、TAIKI 与结果转换已接入并有 ROM fixture | 其余菜单 handler、接触/门攻击、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
 | Save/load 与 RNG continuation | 已实现并有回归覆盖 | runtime save/load 和 RNG seed 恢复 | 完整卡带 storage/UI 对等 |
 | 文本/localization/UI presenter | 已实现且许多局部闭合 | 多语言 runtime 和许多已解码 presenter helper | 完整 frame/input/DMA/VRAM 等价 |
 | 玩家可见事件日志 | 子系统级开放 | 部分 annual 和 strategic event 已记录 | 全部可见事件、干净 schema、无诊断泄漏 |
@@ -481,6 +481,12 @@ runtime 结果。
 - 成功移动现在区分 route path 的剩余/消耗 readiness 与最终动作状态；坐标写回
   runtime-B raw `+0x0A/+0x0B` 后，direct/normal move 均经 `0x0805C194` 把
   linked-root readiness 清零并置 action-ended bit，不再保留旧的 direct-move 偏差。
+- `0x0803090C..0x08030F44` 完整 body、57 个 Thumb BL 和两个 direct caller 已固定。
+  `0x0804BBF0 -> 0x0803C5CC -> 0x0802E7E4` chooser overlay 与 normal executor
+  各自执行一次 10 轮双 `rand(6)`；direct `0x08030194` executor 不再建路且零 RNG。
+  score grid、route work 和 reverse-direction buffer 原样驻留、不做清理；两支均保持
+  runtime-A 与朝向不变。`0x08027B3C` 的完整 caller 集只来自 COM ladder，因此玩家
+  普通链没有独立待机 handler，空格移动的 `0x0805C194` 即统一 action-end。
 - `0x0805C614` 只按 `0x0803E8EC` 的 shared battle-cell bitmap 判断，不使用
   `fire_cells` fallback；`0x081E4790/0x081E4794` 四个 reason code 已由 ROM 表固定。
 - `0x080BAF1C` sentinel 写入、`0x080BAF44` 缺失 officer no-op、
@@ -505,8 +511,8 @@ runtime 结果。
 
 - `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
   `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler、
-  `0x0802BF6C` 门攻击本体、普通移动/待机和最终 apply tail；C3FC 的 executable
-  C200/BD8C/BC54/32EF0/2C85C 桥已接入，但这些下层未因此闭合。
+  `0x0802F7B4` optional-contact 攻击 chooser 与 `0x0802BF6C` 门攻击本体；C3FC 的
+  executable C200/BD8C/BC54/32EF0/2C85C 桥已接入，但这些下层未因此闭合。
 - `0x080506E4` decisive-battle continuation、结果 presenter/side-switch 的完整上层
   结束语义；整个 `HCOM_SYORI` 尚未闭合。
 - move/attack/strategy priority。

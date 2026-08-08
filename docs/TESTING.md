@@ -116,7 +116,11 @@ turn-order 接入和零 RNG 消耗。
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
 海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前实际
-结果为 `74/74`。
+结果为 `74/74`。空格移动 fixture 还固定 `0x0803090C..0x08030F44` 的完整 body、
+57 个 BL、两个 direct caller，以及 `0x08027B3C` COM-only wait tail 的完整 body、
+三个 BL 和全部 direct caller；执行覆盖 chooser overlay 与 normal executor 各 20 次
+`rand(6)`、direct executor 零 RNG、route score/work/reverse-direction 驻留不清理、
+runtime-A/朝向不变和最终 linked-root action-end。
 其他 runtime audit 可先用于验证不带 ROM 的干净 clone。
 
 `battle_save_load_audit.py` 必须覆盖 unresolved battle 保存、载入、继续手动攻击和
