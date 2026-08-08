@@ -548,10 +548,17 @@ runtime 结果。
   接受概率、支付、城市 selector `1/5/6`、资源转移、runtime-B action-end/bit8、
   `[5]/[6]=01 03 / 01 02 / 00 06` 和 `0x080572A0` 延迟战略插城边界均有 raw-diff
   fixture；取消、拒绝、无城市、资源不足和缺失输入都不选 fallback。
+- `0x08058EE8 -> 0x08057008` 即时撤退分支已接入 executable handler：两段完整
+  ROM body、逐段 BL、全部 direct caller 与 saved-LR epilogue 已固定；human 且
+  nondelegated 的确认取消零写，接受时按 root-active 整 mode ring 或非 active 单
+  selected 分流，依次执行 readiness/action-end 与
+  `0x0805ECA4 -> 0x0805EA54 -> 0x08009924`。linked member 先于 root 插入当前战斗
+  城市，runtime-A/B、城市、battle work/global、route-work、位置、朝向与 RNG 差分
+  均有 fixture；不读取撤退城市或目标 fallback，也不提前结束 mode、round 或 battle。
 
 开放的子系统行为：
 
-- `0x08057008/0x0805815C/0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
+- `0x0805815C/0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
   executable C200/BD8C/BC54/32EF0/2C85C 桥、32EF0 的 11 个顶层 wrapper、落雷
   raw slot 7 与 2C85C 七个 handler 已接入，但 primary 下层未因此整体闭合。
@@ -635,7 +642,7 @@ runtime 结果。
 本轮实际 focused 结果：
 
 - ROM-anchored strategic audit：`226/226`。
-- ROM-anchored battle gameplay audit：`78/78`；其中 C00C/C200 focused fixture 覆盖
+- ROM-anchored battle gameplay audit：`79/79`；其中 C00C/C200 focused fixture 覆盖
   body/BL、chooser/widget/command、load-success init-work raw diff 和 executable
   C3FC→C200→BD8C bridge；BC54 fixture 覆盖 17 个 BL、三类 target、五个 reject
   gate、shared tail、root rebind 和 BD8C executable call；32EF0 fixture 覆盖
@@ -655,6 +662,9 @@ runtime 结果。
   body、BL/caller、自动/手动/空候选使者、三套概率与 RNG 顺序、支付/城市选择、
   成功/拒绝/取消/无城市/资源不足，以及 runtime-A/B、battle/current-city work、
   city table、global、位置和 route-work 前后差分。
+- 即时撤退 fixture 覆盖 `0x08057008/0x0805ECA4` 两段 body、BL/caller、saved-LR、
+  玩家取消零写、整 mode-ring、单 selected、members-first/root-last 城市结算、
+  action-end、无 RNG/route/坐标写入及缺失或多余输入硬失败。
 - 32EF0 的 11 个 primary 顶层 wrapper fixture 逐项覆盖完整 body hash、BL 顺序、
   direct caller、两组 nested menu table、`0x080CBB34` thunk、native return、稀疏
   visible mapping、retreat 三分支、停战三 subslot、情報 loop、委任 raw mirror 写回和
@@ -680,7 +690,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `78/78`、四语言 battle UI、四语言 interactive flow 和四语言
+- battle gameplay `79/79`、四语言 battle UI、四语言 interactive flow 和四语言
   battle save/load audit 通过；本轮直接修改的两个 Python 文件 `py_compile` 通过；
   battle command-label regression 为 `34/34`，command-surface regression 为 `28/28`。
 - `gba_battle_ai_regression.py` 当前在 scene-loop fixture 因 battle init-work raw

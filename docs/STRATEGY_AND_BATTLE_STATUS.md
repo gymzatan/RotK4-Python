@@ -432,10 +432,15 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   BL/caller、使者 10% gate 与空列表陈旧栈读取、三套概率、支付、selector
   `1/5/6`、结果字节、runtime-B/action-end、资源和延迟战略插城边界均有 focused
   raw diff；取消、拒绝、无城市、资源不足和缺失输入不走 fallback。
+- `0x08058EE8 -> 0x08057008` 的 class-0 即时撤退已接入 executable handler。
+  human/nondelegated 确认零写返回；接受后按 head-active 整 mode ring 或单 selected
+  分流，执行 `0x0805C194` action-end，再由 `0x0805ECA4` 以 linked member 先、root
+  后的顺序经 `0x0805EA54 -> 0x08009924` 结算到当前战斗城市。两段完整 body、
+  BL/caller/saved-LR 与 runtime-A/B、城市、battle/global/route/位置/RNG 差分均已固定。
 
 仍需精确证明并接入：
 
-- `0x08057008/0x0805815C/0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
+- `0x0805815C/0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper、
   落雷 raw slot 7 与 2C85C 七个 handler 已接入，不能据此宣称 primary 行动选择或

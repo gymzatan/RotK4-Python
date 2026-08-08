@@ -30,24 +30,28 @@
 
 ## 当前迭代
 
-- 已闭合边界：`0x0805A528` 停战 wrapper 下 raw command `27/28/29` 的三条
-  谈判本体 `0x08059654/0x08059C64/0x0805A244` 已接入
-  `0x0805A528 -> 0x080CBB34` executable path。
-- 实际证据：固定相关 21 段 ROM body 与 SHA-256、完整 Thumb BL 顺序、全 ROM
-  direct caller 集、table-indirect dispatch、native return 和
-  `0x08059108/0x08059238/0x080592B0` 使者桥；确认 `0x08071468(10)` 内部执行
-  `0x08071500(100)`，自动使者空候选时 `0x08071500(0)` 不推进 RNG 并读取陈旧栈半字。
-- 实际实现与差分：三套概率、取消/拒绝/接受/无城市/资源不足分支、支付与城市选择、
-  runtime-A/B、battle/current-city work、city table、battle global、route-work、位置、
-  action-end、mode/round/battle 不变项均已按地址实现或显式审计；未证明的确认、支付、
-  城市和陈旧栈输入均严格报错，不改选谈判、目标或命令。
-- 实际验证：ROM-anchored battle gameplay `78/78`；四语言 battle UI、interactive
+- 已闭合边界：`0x08058EE8` 的 current-city work `+0x10 != 0`、
+  `0x0805C558(selected,0) != 0`、battle class `0` 分支，以及
+  `0x08057008 -> 0x0805C194/0x0805ECA4 -> 0x0805EA54 -> 0x08009924`。
+- 实际证据：固定 `0x08057008..0x08057130` 与 `0x0805ECA4..0x0805ED5C`
+  完整 body SHA-256、`14/9` 个 Thumb BL、两段全部 direct caller、
+  `0x08057122/0x0805ED48` saved-LR epilogue 和 direct-caller Thumb 返回；确认
+  human/nondelegated 确认门、root-active 整 mode-ring、单 selected，以及 linked
+  members-first/root-last 的战略城市结算顺序。
+- 实际实现与差分：取消路径零写；接受路径依 ROM 顺序耗尽各 linked-root
+  readiness、设置 action-ended，并经已有 `0x0805EA54 -> 0x08009924` 结算到
+  `0x0200F450[7]`。runtime-A/B、city table/成员、battle/current-city work、battle
+  global、route-work、位置、朝向和 RNG 差分均已记录；仅 human/nondelegated 读取
+  显式 `0x080B0108`，缺少前置战略链或提供城市/目标 fallback 时严格报错且不部分写入。
+- 实际验证：ROM-anchored battle gameplay `79/79`；四语言 battle UI、interactive
   flow、save/load 全部通过；battle command-label `34/34`、command-surface `28/28`、
-  package reproducibility `4/4`；两个受影响 Python 文件 `py_compile` 通过。
-- 下一边界：`0x08058EE8` 分出的三条玩家撤退深层 tail
-  `0x08057008/0x0805815C/0x08058E28`。`0x0804B7F4` 出阵 editor、
-  `0x08030DE2` 中途接触 UI、`0x080506E4` decisive continuation、完整战场 COM
-  action priority 和上层 round/battle end 仍开放。
+  package reproducibility `4/4`（68 个脚本）；两个修改 Python 文件以 `python -S`
+  编译通过，`git diff --check` 通过。
+- 下一边界：`0x0805815C`。先拆清它调用的
+  `0x08057A20 -> 0x0805E788 -> 0x0805E3FC/0x0805E6D0` 退场/击破族，再决定可执行
+  apply 边界；`0x08058E28`、`0x0804B7F4` 出阵 editor、`0x08030DE2` 中途接触 UI、
+  `0x080506E4` decisive continuation、完整战场 COM action priority 和上层
+  round/battle end 仍开放。
 
 ## 协作仓库状态
 
@@ -290,7 +294,8 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   table、`8/7` 个 BL、visible mapping、command-1 rebuild 和 saved-LR epilogue
   均有 ROM/raw fixture；cancel 内部值与 handler `r0` 都被覆盖，唯一 caller 下返回
   `0x0804BC7F`。11 个顶层 wrapper 的完整 body/BL/caller/nested table/native return
-  与 executable state diff 已固定；开放项收窄为三条玩家撤退深层 tail、出阵
+  与 executable state diff 已固定；开放项收窄为 `0x0805815C/0x08058E28` 两条
+  玩家撤退深层 tail、出阵
   editor/materialize 和其余 primary 下层本体。
 - `0x08055CBC..0x08056388` 落雷九段主体、BL/direct caller、确认、天气与能力 gate、
   caster、目标 scratch/RNG、gameplay apply、presenter 边界和 saved-LR return 已闭合；
@@ -301,6 +306,11 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   `0x08071500(0)` 和显式陈旧栈、三套概率、支付、selector `1/5/6`、资源/结果/
   action-end 与 `0x080572A0` 延迟插城边界均有 focused raw diff。取消、拒绝、
   无城市、资源不足和缺失输入不选 fallback。
+- `0x08058EE8 -> 0x08057008` 即时撤退已接入 executable handler；
+  `0x08057008/0x0805ECA4` 两段完整 body、BL、全部 caller、saved-LR、human/
+  nondelegated 确认、root-active mode-ring、单 selected、`0x0805C194` action-end、
+  members-first/root-last 的 `0x0805EA54 -> 0x08009924` 战略插城和全状态差分均有
+  focused fixture。取消零写，不读取城市/目标 fallback，不结束 mode/round/battle。
 - `0x0802C85C` enemy-target dispatcher 已闭合：388-byte body、9 个 BL、唯一
   caller、`0x081E361C/0x081E362C` 两张 7-entry table、`0x080CBB3C` thunk、
   outer/inner availability、target sentinel、visible mapping、七个 pointer、寄存器
@@ -369,7 +379,7 @@ battle empty-cell move 0x0803090C ROM/body/BL/caller/RNG/route/raw-diff focused 
 battle local target 0x0802F7B4 ROM/body/BL/caller/native-return/raw-diff focused audit: OK
 battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit: OK
 battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
-battle gameplay audit: 78/78 OK
+battle gameplay audit: 79/79 OK
 battle AI regression: FAILED, command corpus reaches scene loop after exact 0x64-byte current-city-work fixture; scene-loop battle init-work raw mirror not materialized
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK

@@ -5522,6 +5522,283 @@ def _battle_ai_city_candidate_exists_080ac458_selector5(state: Any, battle: Any)
     }
 
 
+def _battle_run_away_status_settlement_0805eca4(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    *,
+    presenter_mode: int,
+    apply_writes: bool = True,
+) -> dict[str, Any]:
+    """Execute the gameplay writes below ``0x0805ECA4(actor, mode)``.
+
+    The native body walks the selected officer's linked root from the first
+    member onward, settles every member through ``0x0805EA54``, and settles
+    the root last.  ``mode == 0`` only adds the native message/presenter tail;
+    it does not change this write order.
+    """
+    if state is None or battle is None or actor is None:
+        raise ValueError('0x0805ECA4 requires state, battle and actor')
+    work = getattr(battle, 'gba_current_battle_work_raw', b'')
+    if not isinstance(work, (bytes, bytearray, memoryview)) or len(work) != GBA_BATTLE_CURRENT_WORK_SIZE:
+        raise ValueError('0x0805ECA4 requires exact 0x1F8-byte 0x0200F450 battle work')
+    current_city_id = int(bytes(work)[7]) & 0xFF
+    current_city = _get_city(state, current_city_id)
+    if current_city_id == 0xFF or current_city is None:
+        raise ValueError(f'0x0805ECA4 current battle city {current_city_id} is not materialized')
+    actor_unit = _battle_ai_live_unit_by_officer_id(battle, int(getattr(actor, 'id', -1)))
+    root, root_unit, root_id = _battle_ai_linked_root_0805a6b8(state, actor, actor_unit)
+    if root is None or int(root_id) == 0xFFFF:
+        raise ValueError(f'0x0805ECA4 linked root {int(root_id)} is not materialized')
+
+    member_ids: list[int] = []
+    seen = {int(root_id)}
+    next_id = _battle_ai_linked_next_0805ab40(root, root_unit)
+    while int(next_id) != 0xFFFF:
+        next_i = int(next_id) & 0xFFFF
+        if next_i in seen:
+            raise ValueError(f'0x0805ECA4 linked-next cycle at officer {next_i}')
+        seen.add(next_i)
+        member = _get_officer(state, next_i)
+        member_unit = _battle_ai_live_unit_by_officer_id(battle, next_i)
+        if member is None:
+            raise ValueError(f'0x0805ECA4 linked member {next_i} is not materialized')
+        member_ids.append(next_i)
+        next_id = _battle_ai_linked_next_0805ab40(member, member_unit)
+
+    settle_order = tuple(member_ids) + (int(root_id),)
+    for officer_id in settle_order:
+        officer = _get_officer(state, int(officer_id))
+        if officer is None:
+            raise ValueError(f'0x0805ECA4 settlement officer {officer_id} is not materialized')
+        removed = bool(
+            getattr(officer, 'battle_runtime_prelaunch_owned_chain_removed_08097734', False)
+            or getattr(officer, 'battle_runtime_strategic_chain_removed_pending_insert', False)
+        )
+        if not removed:
+            raise ValueError(
+                f'0x0805ECA4 officer {officer_id} lacks the proved pre-settlement '
+                'strategic-chain removal marker'
+            )
+    if not bool(apply_writes):
+        return {
+            'ok': True,
+            'apply_addr': GBA_BATTLE_RUN_AWAY_STATUS_CLEAR_TAIL_ADDR,
+            'actor_officer_id': int(getattr(actor, 'id', 0xFFFF)) & 0xFFFF,
+            'linked_root_officer_id': int(root_id) & 0xFFFF,
+            'settlement_order_members_then_root': tuple(settle_order),
+            'current_battle_city_id_0200f450_7': int(current_city_id),
+            'preflight_only': True,
+        }
+    settlements: list[dict[str, Any]] = []
+    for officer_id in settle_order:
+        officer = _get_officer(state, int(officer_id))
+        force_id = _battle_ai_officer_owner_force_08006f48(officer)
+        settlement = _move_battle_settlement_officer_to_city(
+            state,
+            officer,
+            current_city,
+            int(force_id),
+        )
+        if bool(settlement.get('native_city_insert_pending', True)):
+            raise AssertionError(f'0x0805ECA4 officer {officer_id} city insertion remained pending')
+        settlements.append(settlement)
+
+    mode_i = int(presenter_mode) & 0xFF
+    return {
+        'ok': True,
+        'apply_addr': GBA_BATTLE_RUN_AWAY_STATUS_CLEAR_TAIL_ADDR,
+        'linked_root_getter_addr': 0x0805A6B8,
+        'linked_next_getter_addr': GBA_BATTLE_LINKED_NEXT_GETTER_ADDR,
+        'settlement_addr': GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_ADDR,
+        'actor_officer_id': int(getattr(actor, 'id', 0xFFFF)) & 0xFFFF,
+        'linked_root_officer_id': int(root_id) & 0xFFFF,
+        'linked_member_ids_first': tuple(member_ids),
+        'settlement_order_members_then_root': tuple(settle_order),
+        'current_battle_city_id_0200f450_7': int(current_city_id),
+        'presenter_mode_u8': int(mode_i),
+        'presenter_called': mode_i == 0,
+        'settlements_0805ea54': tuple(settlements),
+        'native_return': {
+            'semantic_result': False,
+            'saved_lr_epilogue': True,
+        },
+    }
+
+
+def gba_battle_immediate_naval_retreat_08057008(
+    state: GameState,
+    battle: BattleState | None = None,
+    *,
+    actor_officer_id: int | None = None,
+    confirm_result_080b0108: bool | None = None,
+) -> dict[str, Any]:
+    """Execute the closed ``0x08057008`` player retreat tail.
+
+    The only external input is the confirmation result read by the
+    human/nondelegated branch.  Automatic/delegated calls reject that input as
+    unused, and the native function never asks for a retreat city.
+    """
+    if state is None:
+        raise ValueError('0x08057008 requires GameState')
+    if battle is None:
+        battle = getattr(state, 'battle', None)
+    if battle is None:
+        raise ValueError('0x08057008 requires BattleState')
+    selected_id = int(getattr(battle, 'current_selected_officer_id', 0xFFFF)) & 0xFFFF
+    if actor_officer_id is not None and (int(actor_officer_id) & 0xFFFF) != selected_id:
+        raise ValueError(
+            f'0x08057008 actor {int(actor_officer_id) & 0xFFFF} does not match '
+            f'0x0200FA3C selected {selected_id}'
+        )
+    actor = _get_officer(state, selected_id)
+    actor_unit = _battle_ai_live_unit_by_officer_id(battle, selected_id)
+    if actor is None or actor_unit is None:
+        raise ValueError(f'0x08057008 selected officer/unit {selected_id} is not materialized')
+
+    head_active = _battle_ai_head_active_0805bea8(actor, actor_unit)
+    human = _battle_ai_current_officer_gate_0805c5dc(state, battle, actor)
+    delegated = _battle_ai_linked_root_delegated_0805be20(state, battle, actor, actor_unit)
+    confirm_required = bool(human.get('value', False)) and not bool(delegated.get('value', False))
+    if confirm_required:
+        if not isinstance(confirm_result_080b0108, bool):
+            raise ValueError('0x08057008 human/nondelegated branch requires boolean confirm_result_080b0108')
+        confirmed = bool(confirm_result_080b0108)
+    else:
+        if confirm_result_080b0108 is not None:
+            raise ValueError('0x08057008 automatic/delegated branch does not read confirm_result_080b0108')
+        confirmed = True
+
+    before = _battle_enemy_handler_state_snapshot(state, battle)
+    base = {
+        'ok': True,
+        'handler_addr': GBA_BATTLE_RUN_AWAY_IMMEDIATE_NAVAL_TAIL_ADDR,
+        'actor_officer_id_0200fa3c': int(selected_id),
+        'head_active_0805bea8': bool(head_active),
+        'current_officer_gate_0805c5dc': dict(human),
+        'delegated_0805be20': dict(delegated),
+        'confirm_required': bool(confirm_required),
+        'confirm_result_080b0108': bool(confirmed) if confirm_required else None,
+        'native_return': {
+            'semantic_result': False,
+            'saved_lr_epilogue': True,
+            'direct_caller_return_thumb': {
+                0x08026496: 0x0802649B,
+                0x08058F08: 0x08058F0D,
+            },
+        },
+    }
+    if not confirmed:
+        after = _battle_enemy_handler_state_snapshot(state, battle)
+        return {
+            **base,
+            'applied': False,
+            'branch': 'human_confirmation_zero_return',
+            'mode_ring_rows': (),
+            'apply_rows': (),
+            'state_diff': _battle_enemy_handler_snapshot_diff(before, after),
+        }
+
+    apply_rows: list[dict[str, Any]] = []
+    if head_active:
+        mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
+        if not bool(mode_info.get('ok', False)) or not 0 <= int(mode_info.get('mode', -1)) <= 5:
+            raise ValueError('0x08057008 root-active branch requires materialized 0x0200F450[2] mode')
+        mode = int(mode_info['mode'])
+        rows = list(_battle_ai_mode_ring_rows_0803fe9c(
+            state,
+            battle,
+            mode,
+            include_non_heads=True,
+        ))
+        mode_ring_ids = tuple(int(getattr(officer, 'id', 0xFFFF)) for officer, _unit in rows)
+        for current, _current_unit in rows:
+            _battle_run_away_status_settlement_0805eca4(
+                state,
+                battle,
+                current,
+                presenter_mode=0,
+                apply_writes=False,
+            )
+        for current, current_unit in rows:
+            current_id = int(getattr(current, 'id', 0xFFFF)) & 0xFFFF
+            readiness = _battle_ai_linked_root_readiness_0805b044(
+                state,
+                battle,
+                current,
+                current_unit,
+            )
+            action_end = _battle_ai_consume_linked_root_readiness_0805c194(
+                state,
+                battle,
+                current,
+                current_unit,
+                readiness,
+            )
+            settlement = _battle_run_away_status_settlement_0805eca4(
+                state,
+                battle,
+                current,
+                presenter_mode=0,
+            )
+            apply_rows.append({
+                'officer_id': int(current_id),
+                'saved_next_mode_officer_id_0805a890': (
+                    int(mode_ring_ids[len(apply_rows) + 1])
+                    if len(apply_rows) + 1 < len(mode_ring_ids)
+                    else 0xFFFF
+                ),
+                'readiness_before_0805b044': int(readiness),
+                'action_end_0805c194': dict(action_end),
+                'settlement_0805eca4': dict(settlement),
+            })
+        branch = 'head_active_entire_current_mode_ring'
+        mode_trace: dict[str, Any] = {
+            **dict(mode_info),
+            'mode_ring_officer_ids_0803fe9c_0805a890': tuple(mode_ring_ids),
+        }
+    else:
+        _battle_run_away_status_settlement_0805eca4(
+            state,
+            battle,
+            actor,
+            presenter_mode=0,
+            apply_writes=False,
+        )
+        readiness = _battle_ai_linked_root_readiness_0805b044(state, battle, actor, actor_unit)
+        action_end = _battle_ai_consume_linked_root_readiness_0805c194(
+            state,
+            battle,
+            actor,
+            actor_unit,
+            readiness,
+        )
+        settlement = _battle_run_away_status_settlement_0805eca4(
+            state,
+            battle,
+            actor,
+            presenter_mode=0,
+        )
+        apply_rows.append({
+            'officer_id': int(selected_id),
+            'readiness_before_0805b044': int(readiness),
+            'action_end_0805c194': dict(action_end),
+            'settlement_0805eca4': dict(settlement),
+        })
+        branch = 'head_inactive_selected_only'
+        mode_trace = {}
+
+    after = _battle_enemy_handler_state_snapshot(state, battle)
+    return {
+        **base,
+        'applied': True,
+        'branch': str(branch),
+        'mode_ring_rows': dict(mode_trace),
+        'apply_rows': tuple(apply_rows),
+        'state_diff': _battle_enemy_handler_snapshot_diff(before, after),
+    }
+
+
 def _battle_ai_all_army_retreat_target_selector_080585c0(
     state: Any,
     battle: Any,
@@ -8738,7 +9015,7 @@ def _battle_primary_retreat_handler_08058ee8(
     battle_class = _battle_ai_battle_class_0805bc24(selected, selected_unit)
     if special != 0:
         if battle_class == 0:
-            key = 'immediate_naval_tail_trace_08057008'
+            key = 'executable_immediate_naval_tail_08057008'
             tail_addr = 0x08057008
             branch = 'current_city_work_10_nonzero_and_0x0805c558_class0'
         else:
@@ -8751,7 +9028,25 @@ def _battle_primary_retreat_handler_08058ee8(
         branch = 'current_city_work_10_zero'
     if set(call_args) != {key}:
         raise ValueError(f'0x08058EE8 branch {branch} requires only {key}')
-    lower = _battle_player_explicit_lower_trace(call_args.get(key), f'0x08058EE8 {key}')
+    executable = key == 'executable_immediate_naval_tail_08057008'
+    if executable:
+        child_args = call_args.get(key)
+        if not isinstance(child_args, Mapping):
+            raise ValueError(f'0x08058EE8 {key} must be a mapping')
+        allowed = {'confirm_result_080b0108'}
+        unknown = set(child_args) - allowed
+        if unknown:
+            raise ValueError(
+                f'0x08057008 unsupported explicit inputs: {tuple(sorted(unknown))}'
+            )
+        lower = gba_battle_immediate_naval_retreat_08057008(
+            state,
+            battle,
+            actor_officer_id=int(actor_id),
+            confirm_result_080b0108=child_args.get('confirm_result_080b0108'),
+        )
+    else:
+        lower = _battle_player_explicit_lower_trace(call_args.get(key), f'0x08058EE8 {key}')
     return {
         'handler_addr': 0x08058EE8,
         'actor_officer_id': int(actor_id),
@@ -8760,12 +9055,13 @@ def _battle_primary_retreat_handler_08058ee8(
         'branch': str(branch),
         'lower_tail': {
             'addr': int(tail_addr),
-            'explicit_trace': dict(lower),
-            'side_effects_excluded': True,
+            'call_mode': 'executable_handler' if executable else 'explicit_trace',
+            'trace': dict(lower),
+            'side_effects_excluded': not executable,
         },
         'native_return': {'source': GBA_BATTLE_PRIMARY_HANDLER_NATIVE_RETURN_SOURCES[1], 'return_value': 0},
         'return_value': 0,
-        'nested_handler_side_effects_excluded': True,
+        'nested_handler_side_effects_excluded': not executable,
     }
 
 
@@ -10627,9 +10923,22 @@ def _battle_enemy_handler_state_snapshot(state: Any, battle: Any) -> dict[str, A
         )
     rng_seed_getter = getattr(rng, 'get_seed32', None)
     rng_seed = int(rng_seed_getter()) if callable(rng_seed_getter) else None
+    city_state: dict[int, tuple[bytes, tuple[int, ...]]] = {}
+    for city in list(getattr(state, 'cities', ()) or ()):
+        if city is None:
+            continue
+        city_id = int(getattr(city, 'id', -1))
+        if city_id < 0:
+            continue
+        city_state[city_id] = (
+            bytes(getattr(city, 'gba_runtime_raw_record', b'') or b''),
+            tuple(int(value) for value in list(getattr(city, 'stationed_officers', ()) or ())),
+        )
     return {
         'runtime_a': bytes(getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b''),
         'runtime_b': bytes(getattr(state, 'gba_officer_runtime_b_table_raw', b'') or b''),
+        'city_table': bytes(getattr(state, 'gba_city_runtime_table_raw', b'') or b''),
+        'city_state': city_state,
         'battle_global': bytes(getattr(state, 'gba_global_02013500_raw', b'') or b''),
         'current_city_work': bytes(getattr(battle, 'gba_current_city_work_raw', b'') or b''),
         'current_battle_work': bytes(getattr(battle, 'gba_current_battle_work_raw', b'') or b''),
@@ -10658,6 +10967,13 @@ def _battle_enemy_handler_snapshot_diff(
 
     before_units = dict(before['unit_state'])
     after_units = dict(after['unit_state'])
+    before_cities = dict(before['city_state'])
+    after_cities = dict(after['city_state'])
+    changed_city_ids = tuple(
+        city_id
+        for city_id in sorted(set(before_cities) | set(after_cities))
+        if before_cities.get(city_id) != after_cities.get(city_id)
+    )
     changed_units = tuple(
         officer_id
         for officer_id in sorted(set(before_units) | set(after_units))
@@ -10666,6 +10982,17 @@ def _battle_enemy_handler_snapshot_diff(
     return {
         'runtime_a_changed_offsets': changed_offsets(before['runtime_a'], after['runtime_a']),
         'runtime_b_changed_offsets': changed_offsets(before['runtime_b'], after['runtime_b']),
+        'city_table_changed_offsets': changed_offsets(before['city_table'], after['city_table']),
+        'changed_city_ids': changed_city_ids,
+        'changed_city_state': {
+            city_id: {
+                'raw_before': before_cities.get(city_id, (b'', ()))[0],
+                'raw_after': after_cities.get(city_id, (b'', ()))[0],
+                'stationed_officer_ids_before': before_cities.get(city_id, (b'', ()))[1],
+                'stationed_officer_ids_after': after_cities.get(city_id, (b'', ()))[1],
+            }
+            for city_id in changed_city_ids
+        },
         'battle_global_changed_offsets': changed_offsets(before['battle_global'], after['battle_global']),
         'current_city_work_changed_offsets': changed_offsets(before['current_city_work'], after['current_city_work']),
         'current_battle_work_changed_offsets': changed_offsets(before['current_battle_work'], after['current_battle_work']),

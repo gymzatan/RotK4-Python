@@ -126,7 +126,11 @@ turn-order 接入和零 RNG 消耗。
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
 海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前实际
-结果为 `78/78`。落雷 fixture 固定 `0x08055CBC..0x08056388` 九段完整 body、
+结果为 `79/79`。即时撤退 fixture 固定 `0x08057008/0x0805ECA4` 两段完整 body、
+BL 顺序、全部 direct caller 与 saved-LR epilogue；执行覆盖玩家取消零写、
+root-active 整 mode-ring、非 active 单 selected、members-first/root-last 战略插城、
+action-end、无 RNG/route/坐标写入，以及缺失或多余输入硬失败。落雷 fixture 固定
+`0x08055CBC..0x08056388` 九段完整 body、
 每段 BL 顺序、全部 direct caller 与 saved-LR return；执行覆盖 availability、天气、
 runtime-A bit 23 与 wait gate、确认取消、caster tie、自身/同 side/敌 side RNG、
 `rand(0)` 不推进、显式陈旧 `0x020106A8[0]`、玩家 raw slot 7、COM 首选分支，

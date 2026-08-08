@@ -746,6 +746,48 @@ GBA_BATTLE_PLAYER_APPLY_ROM_BODY_SHA256 = {
     ),
 }
 
+GBA_BATTLE_IMMEDIATE_RETREAT_ROM_BODY_SHA256 = {
+    "08057008_immediate_player_retreat": (
+        0x08057008,
+        0x08057130,
+        "4a9b9eb133e1920ebb3b8a078bc2fc0d612fe68820312a7a24923e7d84ba4a23",
+    ),
+    "0805ECA4_linked_settlement": (
+        0x0805ECA4,
+        0x0805ED5C,
+        "55cc3b51198cb7af905241191b586adfb625ff31e9776d582b1c84e8c11acfa6",
+    ),
+}
+
+GBA_BATTLE_IMMEDIATE_RETREAT_BL_CALLS = {
+    0x08057008: (
+        (0x08057016, 0x0805BEA8), (0x08057030, 0x0805C5DC),
+        (0x08057042, 0x0805BE20), (0x08057062, 0x08008034),
+        (0x0805706C, 0x0807F5B0), (0x08057076, 0x080B0108),
+        (0x080570A2, 0x0803FE9C), (0x080570C6, 0x0805A890),
+        (0x080570D8, 0x0805B044), (0x080570E2, 0x0805C194),
+        (0x080570EE, 0x0805ECA4), (0x08057108, 0x0805B044),
+        (0x08057112, 0x0805C194), (0x0805711E, 0x0805ECA4),
+    ),
+    0x0805ECA4: (
+        (0x0805ECBC, 0x0805A6B8), (0x0805ECC6, 0x0805AB40),
+        (0x0805ECE6, 0x0805AB40), (0x0805ECF8, 0x0805EA54),
+        (0x0805ED12, 0x0805A6B8), (0x0805ED20, 0x0805EA54),
+        (0x0805ED36, 0x08008034), (0x0805ED40, 0x0807F5B0),
+        (0x0805ED44, 0x080B1590),
+    ),
+}
+
+GBA_BATTLE_IMMEDIATE_RETREAT_DIRECT_CALLERS = {
+    0x08057008: (0x08026496, 0x08058F08),
+    0x0805ECA4: (0x0802652E, 0x080570EE, 0x0805711E, 0x08058382, 0x08059848),
+}
+
+GBA_BATTLE_IMMEDIATE_RETREAT_SAVED_LR_EPILOGUES = (
+    (0x08057122, bytes.fromhex("02b090bc01bc0047")),
+    (0x0805ED48, bytes.fromhex("02b090bc01bc0047")),
+)
+
 GBA_BATTLE_LOCAL_TARGET_0802F7B4_BL_CALLS = (
     (0x0802F7DC, 0x08028CF0), (0x0802F7EA, 0x0805C5DC),
     (0x0802F7FE, 0x0805BE20), (0x0802F80A, 0x0803CAF0),
@@ -1380,6 +1422,7 @@ def audit_battle_com_rom_function_anchors() -> None:
         **GBA_BATTLE_CEASEFIRE_NEGOTIATION_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_MOVE_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_APPLY_ROM_BODY_SHA256,
+        **GBA_BATTLE_IMMEDIATE_RETREAT_ROM_BODY_SHA256,
     }
     for name, (start_addr, end_addr, expected_sha) in body_ranges.items():
         start = (int(start_addr) & ~1) - GBA_ROM_BASE
@@ -1569,6 +1612,40 @@ def audit_battle_com_rom_function_anchors() -> None:
             raise AssertionError(
                 f"0x{target:08X} player-apply direct BL callers mismatch: "
                 f"{actual_callers} != {expected_callers}"
+            )
+    immediate_retreat_ends = {
+        0x08057008: 0x08057130,
+        0x0805ECA4: 0x0805ED5C,
+    }
+    for start_addr, expected_calls in GBA_BATTLE_IMMEDIATE_RETREAT_BL_CALLS.items():
+        actual_calls = _thumb_bl_calls_in_range(
+            rom,
+            int(start_addr),
+            int(immediate_retreat_ends[int(start_addr)]),
+        )
+        if actual_calls != expected_calls:
+            raise AssertionError(
+                f"0x{start_addr:08X} immediate-retreat BL order mismatch: "
+                f"{actual_calls} != {expected_calls}"
+            )
+    for target, expected_callers in GBA_BATTLE_IMMEDIATE_RETREAT_DIRECT_CALLERS.items():
+        actual_callers = tuple(
+            call_site
+            for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+            if _thumb_bl_target(rom, call_site) == target
+        )
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} immediate-retreat direct BL callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
+            )
+    for epilogue_addr, expected_bytes in GBA_BATTLE_IMMEDIATE_RETREAT_SAVED_LR_EPILOGUES:
+        offset = int(epilogue_addr) - GBA_ROM_BASE
+        actual = rom[offset:offset + len(expected_bytes)]
+        if actual != expected_bytes:
+            raise AssertionError(
+                f"0x{epilogue_addr:08X} immediate-retreat saved-LR epilogue mismatch: "
+                f"{actual.hex()} != {expected_bytes.hex()}"
             )
     move_wait_targets = {
         0x0803090C: GBA_BATTLE_PLAYER_MOVE_0803090C_DIRECT_CALLERS,
@@ -4405,7 +4482,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
 
     retreat_branches = (
         (0, 0, "normal_retreat_tail_trace_08058e28", "current_city_work_10_zero"),
-        (1, 0, "immediate_naval_tail_trace_08057008", "current_city_work_10_nonzero_and_0x0805c558_class0"),
+        (1, 0, "executable_immediate_naval_tail_08057008", "current_city_work_10_nonzero_and_0x0805c558_class0"),
         (1, 1, "unit_retreat_tail_trace_0805815c", "current_city_work_10_nonzero_and_0x0805c558_not_class0"),
     )
     for work10, battle_class, lower_key, expected_branch in retreat_branches:
@@ -4416,11 +4493,16 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
         for obj in (fx.actor, fx.actor_unit):
             obj.entry_battle_class = battle_class
             obj.battle_entry_battle_class = battle_class
+        lower_args = (
+            {}
+            if lower_key == "executable_immediate_naval_tail_08057008"
+            else {"fixture": expected_branch}
+        )
         retreat = battle_loop_module._battle_primary_handler_080cbb40(
             fx.state,
             fx.battle,
             1,
-            {lower_key: {"fixture": expected_branch}},
+            {lower_key: lower_args},
         )
         if str(retreat.get("branch", "")) != expected_branch:
             raise AssertionError(f"0x08058EE8 branch mismatch: {retreat}")
@@ -6784,6 +6866,307 @@ def audit_ceasefire_negotiation_08059108_0805a528() -> None:
         battle_loop_module.rng = original_rng
     if sequence._index != 1:
         raise AssertionError("0x08071500(0) advanced the negotiation RNG sequence")
+
+
+def audit_player_immediate_retreat_08057008() -> None:
+    def sync_runtime_b(
+        fx: BattleFixture,
+        officer: Any,
+        unit: Any,
+        *,
+        readiness: int,
+        head_active: bool,
+    ) -> None:
+        flags = int(getattr(officer, "battle_runtime_flags1a", -1))
+        if not 0 <= flags <= 0xFFFF:
+            raise AssertionError("0x08057008 fixture lacks runtime-B +0x1A")
+        flags = (flags & ~0xB0) | (0x20 if head_active else 0)
+        officer.battle_runtime_b16 = int(readiness) & 0xFF
+        officer.battle_runtime_flags1a = int(flags)
+        unit.runtime_readiness_byte = int(readiness) & 0xFF
+        unit.battle_runtime_flags1a = int(flags)
+        record = bytearray(bytes(getattr(officer, "gba_runtime_b_raw_record", b"") or b""))
+        if len(record) < 0x1C:
+            raise AssertionError("0x08057008 fixture runtime-B record is truncated")
+        record[0x16] = int(readiness) & 0xFF
+        record[0x1A:0x1C] = int(flags).to_bytes(2, "little")
+        officer.gba_runtime_b_raw_record = bytes(record)
+        table = bytearray(bytes(getattr(fx.state, "gba_officer_runtime_b_table_raw", b"") or b""))
+        start = (int(officer.id) - 1) * 0x1C
+        if start < 0 or start + 0x1C > len(table):
+            raise AssertionError("0x08057008 fixture runtime-B table cannot address officer")
+        table[start:start + 0x1C] = record[:0x1C]
+        fx.state.gba_officer_runtime_b_table_raw = bytes(table)
+
+    def shape_entry(fx: BattleFixture, *, human: bool) -> None:
+        fx.battle.current_selected_officer_id = int(fx.actor.id)
+        city_work = bytearray(bytes(fx.battle.gba_current_city_work_raw))
+        battle_work = bytearray(bytes(fx.battle.gba_current_battle_work_raw))
+        global_raw = bytearray(bytes(fx.state.gba_global_02013500_raw))
+        if len(city_work) != 0x64 or len(battle_work) != 0x1F8:
+            raise AssertionError("0x08057008 fixture battle work is not materialized")
+        force_id = int(fx.actor.force_id)
+        if 0x1D + force_id >= len(global_raw):
+            raise AssertionError("0x08057008 fixture battle global is truncated")
+        city_work[0x10] = 1
+        battle_work[2] = 0
+        global_raw[0x1D + force_id] = 1 if human else 0
+        fx.battle.gba_current_city_work_raw = bytes(city_work)
+        fx.battle.gba_current_battle_work_raw = bytes(battle_work)
+        fx.battle.terrain_mode_flag = 1
+        fx.battle.current_mode_byte = -1
+        fx.state.gba_global_02013500_raw = bytes(global_raw)
+        for officer, unit in fx.attackers:
+            officer.battle_entry_battle_class = 0
+            unit.entry_battle_class = 0
+            unit.battle_entry_battle_class = 0
+
+    def top_call(fx: BattleFixture, child: Mapping[str, Any]) -> dict[str, Any]:
+        return battle_loop_module._battle_primary_handler_080cbb40(
+            fx.state,
+            fx.battle,
+            1,
+            {"executable_immediate_naval_tail_08057008": dict(child)},
+        )
+
+    # Human/nondelegated cancellation returns before every gameplay write.
+    cancelled_fx = _new_fixture()
+    shape_entry(cancelled_fx, human=True)
+    sync_runtime_b(
+        cancelled_fx,
+        cancelled_fx.actor,
+        cancelled_fx.actor_unit,
+        readiness=7,
+        head_active=True,
+    )
+    cancelled = top_call(cancelled_fx, {"confirm_result_080b0108": False})
+    cancelled_tail = dict(dict(cancelled.get("lower_tail", {})).get("trace", {}))
+    cancelled_diff = dict(cancelled_tail.get("state_diff", {}))
+    if (
+        str(cancelled.get("branch", ""))
+        != "current_city_work_10_nonzero_and_0x0805c558_class0"
+        or str(dict(cancelled.get("lower_tail", {})).get("call_mode", ""))
+        != "executable_handler"
+        or bool(cancelled_tail.get("applied", True))
+        or str(cancelled_tail.get("branch", "")) != "human_confirmation_zero_return"
+        or tuple(cancelled_diff.get("runtime_a_changed_offsets", ()) or ())
+        or tuple(cancelled_diff.get("runtime_b_changed_offsets", ()) or ())
+        or tuple(cancelled_diff.get("city_table_changed_offsets", ()) or ())
+        or tuple(cancelled_diff.get("changed_city_ids", ()) or ())
+        or tuple(cancelled_diff.get("battle_global_changed_offsets", ()) or ())
+        or tuple(cancelled_diff.get("current_city_work_changed_offsets", ()) or ())
+        or tuple(cancelled_diff.get("current_battle_work_changed_offsets", ()) or ())
+        or tuple(cancelled_diff.get("changed_unit_ids", ()) or ())
+        or not bool(cancelled_diff.get("route_work_unchanged", False))
+        or bool(cancelled_diff.get("rng_changed", True))
+    ):
+        raise AssertionError(f"0x08057008 cancellation was not a zero-write return: {cancelled}")
+
+    # The head-active branch saves each mode-next pointer before settlement.
+    # Root A owns one linked member; root B is the next visible mode entry.
+    active_fx = _new_fixture(attacker_count=3)
+    shape_entry(active_fx, human=True)
+    root, root_unit = active_fx.attackers[0]
+    member, member_unit = active_fx.attackers[1]
+    other, other_unit = active_fx.attackers[2]
+    root.linked_root_officer_id = int(root.id)
+    root_unit.linked_root_officer_id = int(root.id)
+    root.linked_next_officer_id = int(member.id)
+    root_unit.linked_next_officer_id = int(member.id)
+    member.linked_root_officer_id = int(root.id)
+    member_unit.linked_root_officer_id = int(root.id)
+    member.linked_next_officer_id = -1
+    member_unit.linked_next_officer_id = -1
+    other.linked_root_officer_id = int(other.id)
+    other_unit.linked_root_officer_id = int(other.id)
+    other.linked_next_officer_id = -1
+    other_unit.linked_next_officer_id = -1
+    root.battle_runtime_mode_next_officer_id = int(other.id)
+    root_unit.mode_next_officer_id = int(other.id)
+    member.battle_runtime_mode_next_officer_id = -1
+    member_unit.mode_next_officer_id = -1
+    other.battle_runtime_mode_next_officer_id = -1
+    other_unit.mode_next_officer_id = -1
+    sync_runtime_b(active_fx, root, root_unit, readiness=7, head_active=True)
+    sync_runtime_b(active_fx, member, member_unit, readiness=5, head_active=False)
+    sync_runtime_b(active_fx, other, other_unit, readiness=9, head_active=True)
+    active = top_call(active_fx, {"confirm_result_080b0108": True})
+    active_tail = dict(dict(active.get("lower_tail", {})).get("trace", {}))
+    active_rows = tuple(active_tail.get("apply_rows", ()) or ())
+    active_diff = dict(active_tail.get("state_diff", {}))
+    applied_ids = tuple(int(row.get("officer_id", -1)) for row in active_rows)
+    settlement_orders = tuple(
+        tuple(
+            int(value)
+            for value in tuple(
+                dict(row.get("settlement_0805eca4", {})).get(
+                    "settlement_order_members_then_root",
+                    (),
+                )
+                or ()
+            )
+        )
+        for row in active_rows
+    )
+    settlement_rows = tuple(
+        dict(settlement)
+        for row in active_rows
+        for settlement in tuple(
+            dict(row.get("settlement_0805eca4", {})).get("settlements_0805ea54", ())
+            or ()
+        )
+    )
+    current_city_id = int(bytes(active_fx.battle.gba_current_battle_work_raw)[7])
+    current_city = active_fx.state.get_city(current_city_id)
+    changed_city_state = dict(active_diff.get("changed_city_state", {}))
+    current_city_change = dict(changed_city_state.get(current_city_id, {}))
+    if (
+        str(active_tail.get("branch", "")) != "head_active_entire_current_mode_ring"
+        or applied_ids != (int(root.id), int(other.id))
+        or tuple(
+            int(value)
+            for value in tuple(
+                dict(active_tail.get("mode_ring_rows", {})).get(
+                    "mode_ring_officer_ids_0803fe9c_0805a890",
+                    (),
+                )
+                or ()
+            )
+        ) != applied_ids
+        or settlement_orders != ((int(member.id), int(root.id)), (int(other.id),))
+        or any(bool(row.get("native_city_insert_pending", True)) for row in settlement_rows)
+        or any(int(row.get("target_city_id", -1)) != current_city_id for row in settlement_rows)
+        or any(int(officer.city_id) != current_city_id for officer in (root, member, other))
+        or any(int(officer.id) not in current_city.stationed_officers for officer in (root, member, other))
+        or int(root.battle_runtime_b16) != 0
+        or int(other.battle_runtime_b16) != 0
+        or (int(root.battle_runtime_flags1a) & 0x80) == 0
+        or (int(other.battle_runtime_flags1a) & 0x80) == 0
+        or not tuple(active_diff.get("runtime_a_changed_offsets", ()) or ())
+        or not tuple(active_diff.get("runtime_b_changed_offsets", ()) or ())
+        or tuple(active_diff.get("battle_global_changed_offsets", ()) or ())
+        or tuple(active_diff.get("current_city_work_changed_offsets", ()) or ())
+        or tuple(active_diff.get("current_battle_work_changed_offsets", ()) or ())
+        or not bool(active_diff.get("route_work_unchanged", False))
+        or not bool(active_diff.get("position_facing_unchanged", False))
+        or bool(active_diff.get("rng_changed", True))
+        or tuple(active_diff.get("changed_city_ids", ()) or ()) != (current_city_id,)
+        or not {
+            int(root.id),
+            int(member.id),
+            int(other.id),
+        }.issubset(
+            set(current_city_change.get("stationed_officer_ids_after", ()) or ())
+        )
+    ):
+        raise AssertionError(f"0x08057008 head-active apply mismatch: {active}")
+    native_return = dict(active_tail.get("native_return", {}))
+    if (
+        bool(native_return.get("semantic_result", True))
+        or not bool(native_return.get("saved_lr_epilogue", False))
+        or dict(native_return.get("direct_caller_return_thumb", {}))
+        != {0x08026496: 0x0802649B, 0x08058F08: 0x08058F0D}
+    ):
+        raise AssertionError(f"0x08057008 native return mismatch: {active_tail}")
+
+    # A non-head automatic call settles only 0x0200FA3C selected.
+    selected_fx = _new_fixture(attacker_count=2)
+    shape_entry(selected_fx, human=False)
+    sync_runtime_b(
+        selected_fx,
+        selected_fx.actor,
+        selected_fx.actor_unit,
+        readiness=6,
+        head_active=False,
+    )
+    sync_runtime_b(
+        selected_fx,
+        selected_fx.attackers[1][0],
+        selected_fx.attackers[1][1],
+        readiness=8,
+        head_active=True,
+    )
+    selected = top_call(selected_fx, {})
+    selected_tail = dict(dict(selected.get("lower_tail", {})).get("trace", {}))
+    selected_rows = tuple(selected_tail.get("apply_rows", ()) or ())
+    if (
+        str(selected_tail.get("branch", "")) != "head_inactive_selected_only"
+        or tuple(int(row.get("officer_id", -1)) for row in selected_rows)
+        != (int(selected_fx.actor.id),)
+        or int(selected_fx.actor.battle_runtime_b16) != 0
+        or (int(selected_fx.actor.battle_runtime_flags1a) & 0x80) == 0
+        or int(selected_fx.attackers[1][0].battle_runtime_b16) != 8
+        or (int(selected_fx.attackers[1][0].battle_runtime_flags1a) & 0x80) != 0
+        or bool(dict(selected_tail.get("state_diff", {})).get("rng_changed", True))
+    ):
+        raise AssertionError(f"0x08057008 selected-only apply mismatch: {selected}")
+
+    # No branch may synthesize, ignore, or reinterpret confirmation inputs.
+    missing_fx = _new_fixture()
+    shape_entry(missing_fx, human=True)
+    sync_runtime_b(missing_fx, missing_fx.actor, missing_fx.actor_unit, readiness=7, head_active=False)
+    try:
+        top_call(missing_fx, {})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("0x08057008 human branch invented a confirmation fallback")
+    extra_fx = _new_fixture()
+    shape_entry(extra_fx, human=False)
+    sync_runtime_b(extra_fx, extra_fx.actor, extra_fx.actor_unit, readiness=7, head_active=False)
+    try:
+        top_call(extra_fx, {"confirm_result_080b0108": True})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("0x08057008 automatic branch consumed an unused confirmation")
+    unknown_fx = _new_fixture()
+    shape_entry(unknown_fx, human=False)
+    sync_runtime_b(unknown_fx, unknown_fx.actor, unknown_fx.actor_unit, readiness=7, head_active=False)
+    try:
+        top_call(unknown_fx, {"retreat_city_id": 22})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("0x08057008 accepted a retreat-city fallback")
+    missing_chain_fx = _new_fixture()
+    shape_entry(missing_chain_fx, human=False)
+    sync_runtime_b(
+        missing_chain_fx,
+        missing_chain_fx.actor,
+        missing_chain_fx.actor_unit,
+        readiness=7,
+        head_active=False,
+    )
+    missing_chain_fx.actor.battle_runtime_prelaunch_owned_chain_removed_08097734 = False
+    missing_chain_fx.actor.battle_runtime_strategic_chain_removed_pending_insert = False
+    before_missing_chain = battle_loop_module._battle_enemy_handler_state_snapshot(
+        missing_chain_fx.state,
+        missing_chain_fx.battle,
+    )
+    try:
+        top_call(missing_chain_fx, {})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("0x08057008 invented an unproved strategic-chain insertion fallback")
+    after_missing_chain = battle_loop_module._battle_enemy_handler_state_snapshot(
+        missing_chain_fx.state,
+        missing_chain_fx.battle,
+    )
+    missing_chain_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
+        before_missing_chain,
+        after_missing_chain,
+    )
+    if (
+        tuple(missing_chain_diff.get("runtime_a_changed_offsets", ()) or ())
+        or tuple(missing_chain_diff.get("runtime_b_changed_offsets", ()) or ())
+        or tuple(missing_chain_diff.get("changed_city_ids", ()) or ())
+        or tuple(missing_chain_diff.get("changed_unit_ids", ()) or ())
+    ):
+        raise AssertionError(
+            f"0x08057008 failed settlement preflight after partial writes: {missing_chain_diff}"
+        )
 
 
 def audit_normal_attack() -> None:
@@ -9636,6 +10019,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("local_target_dispatch_0802f7b4", audit_local_target_dispatch_0802f7b4),
     ("lightning_08055cbc_08056340", audit_lightning_08055cbc_08056340),
     ("ceasefire_negotiation_08059108_0805a528", audit_ceasefire_negotiation_08059108_0805a528),
+    ("player_immediate_retreat_08057008", audit_player_immediate_retreat_08057008),
     ("normal_attack", audit_normal_attack),
     ("cooperative_attack", audit_cooperative_attack),
     ("assault", audit_assault),
