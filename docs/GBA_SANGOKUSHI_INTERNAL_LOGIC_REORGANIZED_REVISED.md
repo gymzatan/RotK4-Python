@@ -9351,8 +9351,26 @@ return 1
     init-entry active，最后只调用一次 `0x080BB7C8`；confirm 为零不写状态
   - `gba_battle_player_step_wrapper_0804c3fc` 已执行 `0x02013500 bit 0x20` 命中时的
     `& 0xFFFF8FDF` 写回、两种 cursor seed 外层与返回桥接；未接入的
-    `0x0804C200/0x0804BD8C` 返回和 `0x0804C200` 后 global flags 必须由调用者
+    `0x0804C200` secondary-widget 返回和该调用后的 global flags 必须由调用者
     显式提供，缺失即报错
+  - `gba_battle_context_target_resolution_0804bd8c` 已按本节 raw flow 接入严格
+    chooser loop：entry action-ended/delegated reject、`0xFFFF` 结束全部命令确认、
+    chooser 非零 shared tail、empty-cell move/gate、occupied resolver 返回 `0/1/2`、
+    retry seed、active clear/rebuild、`0x0804AE20` 返回转换均保持 ROM 分支顺序
+  - `0x0804BC0C` 同步清 `0x0200FB0C/+0x0E` 两个 u16 latch；两者原本都为零时
+    不调用 presenter。`0x0804BD64` 只读取当前 selected linked-root 的
+    `+0x1A bit 0x80`，命中返回 `0`，否则返回 `1`
+  - chooser 与未闭合下层返回必须显式提供：`0x080BC7CC` 的返回和坐标/
+    occupant、`0x0804AF68` confirm、`0x0804BC54`、`0x0802BF6C`、
+    `0x0804AE20` 任一输入耗尽都会报错，不生成目标、结果或失败 fallback。
+    `0x0804BC54` 敌我命令副作用、`0x0802BF6C` 门攻击本体和 `0x0804AE20`
+    结果本体仍排除在当前可执行边界外
+  - empty reachable 与 siege self-subcell 分支调用真实 Python `0x0803090C`：
+    坐标同时写 decoded officer、battle-unit、单 officer runtime-B raw record 和
+    full runtime-B table 的 `+0x0A/+0x0B`；route 消耗后的 readiness 另存为
+    `path_remaining_readiness/path_consumed_readiness`，成功尾部再按
+    `0x0805C194(selected, current_readiness)` 把 linked-root `+0x16` 清零并置
+    `+0x1A bit 0x80`。因此 direct `0x08030194` 也不会在动作完成后保留 readiness
   - runtime-B 写回同时修改 linked-root decoded officer、root battle-unit、单 officer
     raw record 与 full runtime-B table；member raw record 不随 root readiness 写入
 - 该入口族的整段 ROM 证据：
@@ -9367,11 +9385,36 @@ return 1
   - `0x0805C558..0x0805C598` SHA-256 = `e584c4462e6e0f7f804418be9fef385acf1008bc327b7157b48bd952fbde21e4`
   - `0x0805C614..0x0805C648` SHA-256 = `892c6d36d03bbfc6a61ae652f5a0953bcb723e63ef5c4261cf390866bc4ec450`
   - `0x0805BEA8..0x0805BED8` SHA-256 = `2fa49b988b4c1f6e880a364341a1509958bc7dbc51293b99aeb04421d133b2a9`
+  - `0x08030194..0x08030218` SHA-256 = `53539f685b24760bea80b69a13be94e778a362b8ec25cc21e84cf99a35b77eff`
+  - `0x0804BC0C..0x0804BC54` SHA-256 = `f1e38a025a0546911f05a0611dc70f032469367eb46814345411165c4d1f9d29`
+  - `0x0804BC54..0x0804BD64` SHA-256 = `fb3d0401a64827849913e1159d6f04306b17a716b7c5294e76c5dcb9e9fac862`
+  - `0x0804BD64..0x0804BD8C` SHA-256 = `63db817444ac77ad7a985a7048feedc9429271f8c7600ca313dd6ba1fa214cab`
+  - `0x0804BD8C..0x0804C00C` SHA-256 = `b713384c56fa26a8e9b5d200312699cb39a7a8a3099ad6d1bf71e6ce5be60486`
+  - `0x0805C15C..0x0805C194` SHA-256 = `713566abb592156581cd467a596da9cd992ebed0871f34d75c19186c240afad6`
   - `0x081E4790` 原始字节 `501f541f`，SHA-256 = `78d50a486893f674daf7f1557fc7a0ebee257dd3912842226839006abdd94e07`
   - `0x081E4794` 原始字节 `441f451f`，SHA-256 = `01594e2036e985c9436ac7d5faf2e4e8df69a78ec222374abb7322e42a4156b1`
+- `0x0804BD8C..0x0804C00C` 的 Thumb BL 顺序固定为：
+
+```text
+0804BDA2->0805A780  0804BDAC->0805C15C  0804BDBE->0805BE20
+0804BDE0->08009040  0804BDF6->08008034  0804BE02->0807F5B0
+0804BE1E->0805C8F0  0804BE2A->08008034  0804BE38->0807F5B0
+0804BE44->0804BBF0  0804BE5C->080BC7CC  0804BE9A->0803DF98
+0804BEBC->0805A738  0804BED4->0805BB6C  0804BEEA->080300E0
+0804BEF6->0804BC0C  0804BF04->0803090C  0804BF1A->0804BC54
+0804BF34->0804BC0C  0804BF4E->080300E0  0804BF5A->0804BC0C
+0804BF68->0803090C  0804BF7A->0803ED08  0804BF86->0804BC0C
+0804BF94->0802BF6C  0804BFB2->080B60D0  0804BFD0->080BB714
+0804BFD8->080BB7C8  0804BFDC->0804AE20  0804BFFC->0804BC0C
+```
+
+  审计按完整 32-bit 地址逐项比较，不只检查函数中是否出现这些 target
 - focused raw diff 以两个 current-mode root 验证：status reject 只改变目标 root
   `+0x16` 与 `+0x1A` 低字节；“结束全部命令”只改变 non-delegated root `+0x16`
   和对应 init-entry active，delegated root 的 readiness 与 active 均保持原值
+- target-resolution focused raw diff 另验证 reachable empty-cell move 只在目标
+  officer runtime-B row 的 `+0x0A/+0x0B/+0x16/+0x1A` 已确认字段写入；坐标、
+  readiness、action-ended bit 与 init-entry active 的 decoded/raw mirror 一致
 - `0x0804C534(mode)` 当前也已 exact：
   - 它会从 `0x0803FE9C(mode)` 取得 mode ring 首单位，再沿 `0x0805A890` 逐个遍历
   - 只要发现任一单位 `0x0805BE20(unit) == 0`，就立即返回 `0`
@@ -9912,8 +9955,9 @@ while True:
       raw-input 分支、`0x0804C534/0x0804C594` 全委任窗口、`0x080B00D8`
       确认结果和 `0x0805BE58` linked-root raw 写入均有 focused fixture
     - 这仍不是普通玩家行动链闭合：`0x0804C3FC` wrapper、`0x08040340`、
-      `0x0804C088` 与 `0x0804AF68` 已接入，但 `0x0804C200 -> 0x0804BD8C`
-      内的 command/target dispatch、移动、接触、攻击、待机与 apply tail 仍开放；
+      `0x0804C088`、`0x0804AF68`、`0x0804BC0C/0x0804BD64` 和
+      `0x0804BD8C` context target bridge 已接入，但 `0x0804C200` secondary-widget
+      loop、`0x0804BC54` 敌我命令 apply、攻击/待机 apply tail 与下层结果本体仍开放；
       `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
       `0x0804AE20` 的完整 battle-result 转换也仍开放，因此不能把整个
       `HCOM_SYORI` 标为完成

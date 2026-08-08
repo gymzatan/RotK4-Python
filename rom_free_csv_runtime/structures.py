@@ -1710,6 +1710,10 @@ class BattleState:
     current_mode_byte: int = -1    # Current 0x0200F450+2 mode byte (0..5)
     current_mode_order_index: int = 0
     current_selected_officer_id: int = 0xFFFF
+    selected_unit_overlay_latch_0200fb0c: int = 0
+    selected_unit_overlay_latch_0200fb0e: int = 0
+    last_player_target_resolution: dict = field(default_factory=dict)
+    player_target_resolution_history: list = field(default_factory=list)
     last_set_turn_table: dict = field(default_factory=dict)
     last_current_mode_auto_strategy: dict = field(default_factory=dict)
     current_mode_auto_strategy_history: list = field(default_factory=list)

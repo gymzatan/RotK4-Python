@@ -193,6 +193,18 @@ GBA_BATTLE_SELECTED_UNIT_ACTIVATE_ADDR = 0x0804C088
 GBA_BATTLE_END_ALL_COMMANDS_ADDR = 0x0804AF68
 GBA_BATTLE_SELECTED_UNIT_STEP_ADDR = 0x0804C200
 GBA_BATTLE_CONTEXT_TARGET_RESOLUTION_ADDR = 0x0804BD8C
+GBA_BATTLE_SELECTED_OVERLAY_CLEAR_ADDR = 0x0804BC0C
+GBA_BATTLE_OCCUPIED_TARGET_RESOLVER_ADDR = 0x0804BC54
+GBA_BATTLE_SELECTED_SHARED_TAIL_PREDICATE_ADDR = 0x0804BD64
+GBA_BATTLE_SELECTED_OVERLAY_REBUILD_ADDR = 0x0804BBF0
+GBA_BATTLE_SELECTED_OVERLAY_LATCH_A_ADDR = 0x0200FB0C
+GBA_BATTLE_SELECTED_OVERLAY_LATCH_B_ADDR = 0x0200FB0E
+GBA_BATTLE_ACTION_ENDED_PREDICATE_ADDR = 0x0805C15C
+GBA_BATTLE_CELL_OCCUPANT_GETTER_ADDR = 0x0803DF98
+GBA_BATTLE_MOVE_REACHABILITY_PREDICATE_ADDR = 0x080300E0
+GBA_BATTLE_GATE_CELL_ASSAULT_ADDR = 0x0802BF6C
+GBA_BATTLE_LOW_TERRAIN_PREDICATE_ADDR = 0x0803ED08
+GBA_BATTLE_RESULT_CONVERSION_ADDR = 0x0804AE20
 GBA_BATTLE_SELECTED_OFFICER_ADDR = 0x0200FA3C
 GBA_BATTLE_END_ALL_CONFIRM_ADDR = 0x080B0108
 GBA_BATTLE_CURSOR_SEED_ADDR = 0x0805F5B4
@@ -6273,6 +6285,387 @@ def gba_battle_end_all_commands_0804af68(
     trace['reason'] = 'confirmation_accepted_current_mode_non_delegated_units_cleared'
     trace['return_value'] = 1
     return trace
+
+
+def gba_battle_clear_selected_unit_overlay_0804bc0c(battle: Any) -> dict[str, Any]:
+    """Clear the paired ``0x0200FB0C/+0x0E`` selected-unit overlay latches."""
+    if battle is None:
+        raise ValueError('0x0804BC0C requires a materialized BattleState')
+    before_a = int(getattr(battle, 'selected_unit_overlay_latch_0200fb0c', -1))
+    before_b = int(getattr(battle, 'selected_unit_overlay_latch_0200fb0e', -1))
+    if not 0 <= before_a <= 0xFFFF or not 0 <= before_b <= 0xFFFF:
+        raise ValueError('0x0804BC0C requires materialized u16 overlay latches')
+    presenter_called = bool(before_a != 0 or before_b != 0)
+    if presenter_called:
+        battle.selected_unit_overlay_latch_0200fb0c = 0
+        battle.selected_unit_overlay_latch_0200fb0e = 0
+    return {
+        'clear_addr': GBA_BATTLE_SELECTED_OVERLAY_CLEAR_ADDR,
+        'overlay_presenter_clear_addr': 0x080BDFCC,
+        'overlay_object_addr': GBA_BATTLE_CURSOR_OBJECT_ADDR,
+        'latch_a_addr': GBA_BATTLE_SELECTED_OVERLAY_LATCH_A_ADDR,
+        'latch_b_addr': GBA_BATTLE_SELECTED_OVERLAY_LATCH_B_ADDR,
+        'before': (int(before_a), int(before_b)),
+        'after': (
+            int(getattr(battle, 'selected_unit_overlay_latch_0200fb0c')),
+            int(getattr(battle, 'selected_unit_overlay_latch_0200fb0e')),
+        ),
+        'presenter_called': bool(presenter_called),
+        'early_return_both_zero': not presenter_called,
+    }
+
+
+def _battle_ai_linked_root_action_ended_0805c15c(
+    state: Any,
+    battle: Any,
+    officer: Any,
+    unit: Any | None,
+) -> dict[str, Any]:
+    root, root_unit, root_id = _battle_ai_linked_root_0805a6b8(state, officer, unit)
+    if root is None:
+        raise ValueError(f'0x0805C15C requires linked-root officer {int(root_id)}')
+    root_flags = int(getattr(root, 'battle_runtime_flags1a', -1))
+    if not 0 <= root_flags <= 0xFFFF:
+        raise ValueError(f'0x0805C15C requires linked-root +0x1A for officer {int(root_id)}')
+    unit_flags: int | None = None
+    if root_unit is not None:
+        unit_flags = int(getattr(root_unit, 'battle_runtime_flags1a', -1))
+        if not 0 <= unit_flags <= 0xFFFF:
+            raise ValueError(f'0x0805C15C requires root battle-unit +0x1A for officer {int(root_id)}')
+        if bool(unit_flags & 0x80) != bool(root_flags & 0x80):
+            raise ValueError(f'0x0805C15C root decoded/unit bit 0x80 mirrors diverged for officer {int(root_id)}')
+    return {
+        'predicate_addr': GBA_BATTLE_ACTION_ENDED_PREDICATE_ADDR,
+        'linked_root_getter_addr': 0x0805A6B8,
+        'root_officer_id': int(root_id),
+        'root_flags1a_u16': int(root_flags),
+        'root_unit_flags1a_u16': unit_flags,
+        'value': bool(root_flags & 0x80),
+    }
+
+
+def gba_battle_selected_shared_tail_predicate_0804bd64(
+    state: Any,
+    battle: Any,
+) -> dict[str, Any]:
+    """Return zero only when selected linked-root ``+0x1A bit 0x80`` is set."""
+    selected_id = int(getattr(battle, 'current_selected_officer_id', 0xFFFF))
+    selected = _get_officer(state, selected_id)
+    unit = _battle_ai_live_unit_by_officer_id(battle, selected_id)
+    if selected is None or unit is None:
+        raise ValueError(f'0x0804BD64 requires selected officer/unit {selected_id}')
+    ended = _battle_ai_linked_root_action_ended_0805c15c(state, battle, selected, unit)
+    return {
+        'predicate_addr': GBA_BATTLE_SELECTED_SHARED_TAIL_PREDICATE_ADDR,
+        'selected_officer_addr': GBA_BATTLE_SELECTED_OFFICER_ADDR,
+        'selected_officer_id': int(selected_id),
+        'action_ended_0805c15c': dict(ended),
+        'return_value': 0 if bool(ended['value']) else 1,
+    }
+
+
+def _battle_player_required_result(iterator: Any, label: str) -> int:
+    try:
+        value = next(iterator)
+    except StopIteration as exc:
+        raise ValueError(f'{label} requires another explicit result') from exc
+    return _battle_ai_required_u16(value, label)
+
+
+def _battle_player_persist_target_resolution(battle: Any, trace: Mapping[str, Any]) -> dict[str, Any]:
+    record = dict(trace)
+    battle.last_player_target_resolution = record
+    history = list(getattr(battle, 'player_target_resolution_history', []) or [])
+    history.append(record)
+    battle.player_target_resolution_history = history[-32:]
+    return record
+
+
+def gba_battle_context_target_resolution_0804bd8c(
+    state: Any,
+    battle: Any,
+    *,
+    chooser_steps_080bc7cc: Iterable[Mapping[str, Any]],
+    end_all_confirm_results_080b0108: Iterable[int],
+    occupied_resolver_results_0804bc54: Iterable[int],
+    gate_assault_results_0802bf6c: Iterable[int],
+    battle_result_results_0804ae20: Iterable[int],
+) -> dict[str, Any]:
+    """Execute the strict ``0x0804BD8C`` target-resolution control/data bridge."""
+    required_inputs = {
+        'chooser_steps_080bc7cc': chooser_steps_080bc7cc,
+        'end_all_confirm_results_080b0108': end_all_confirm_results_080b0108,
+        'occupied_resolver_results_0804bc54': occupied_resolver_results_0804bc54,
+        'gate_assault_results_0802bf6c': gate_assault_results_0802bf6c,
+        'battle_result_results_0804ae20': battle_result_results_0804ae20,
+    }
+    for label, value in required_inputs.items():
+        if value is None:
+            raise ValueError(f'0x0804BD8C requires explicit {label}')
+    chooser_iter = iter(chooser_steps_080bc7cc)
+    end_all_iter = iter(end_all_confirm_results_080b0108)
+    occupied_iter = iter(occupied_resolver_results_0804bc54)
+    gate_iter = iter(gate_assault_results_0802bf6c)
+    result_iter = iter(battle_result_results_0804ae20)
+
+    selected_id = int(getattr(battle, 'current_selected_officer_id', 0xFFFF))
+    selected = _get_officer(state, selected_id)
+    selected_unit = _battle_ai_live_unit_by_officer_id(battle, selected_id)
+    if selected is None or selected_unit is None:
+        raise ValueError(f'0x0804BD8C requires selected officer/unit {selected_id}')
+    selected_xy = _unit_xy(selected, selected_unit)
+    if not gba_battle_route_valid_cell(*selected_xy):
+        raise ValueError(f'0x0804BD8C selected officer has invalid xy {selected_xy}')
+    entry_ended = _battle_ai_linked_root_action_ended_0805c15c(
+        state, battle, selected, selected_unit,
+    )
+    entry_delegated = _battle_ai_linked_root_delegated_0805be20(
+        state, battle, selected, selected_unit,
+    )
+    trace: dict[str, Any] = {
+        'wrapper_addr': GBA_BATTLE_CONTEXT_TARGET_RESOLUTION_ADDR,
+        'selected_officer_addr': GBA_BATTLE_SELECTED_OFFICER_ADDR,
+        'selected_officer_id_entry': int(selected_id),
+        'selected_xy_entry_0805a780': tuple(int(v) for v in selected_xy),
+        'entry_action_ended_0805c15c': dict(entry_ended),
+        'entry_delegated_0805be20': dict(entry_delegated),
+        'prompt_buffer_addr': GBA_BATTLE_DELEGATE_CONFIRM_BUFFER_ADDR,
+        'prompt_format_commander_addr': 0x080DF364,
+        'prompt_format_member_addr': 0x080DF36C,
+        'prompt_suffix_addr': 0x080DF378,
+        'chooser_addr': 0x080BC7CC,
+        'rows': (),
+        'entry_overlay_clear': {},
+        'native_prompt_presenter_excluded': True,
+        'occupied_resolver_side_effects_excluded': True,
+        'gate_assault_side_effects_excluded': True,
+        'battle_result_side_effects_excluded': True,
+    }
+    if bool(entry_ended['value']) or bool(entry_delegated['value']):
+        trace['entry_overlay_clear'] = gba_battle_clear_selected_unit_overlay_0804bc0c(battle)
+        trace['return_reason'] = (
+            '0x0805c15c_action_ended_entry_reject'
+            if bool(entry_ended['value'])
+            else '0x0805be20_delegated_entry_reject'
+        )
+        trace['return_value'] = 0
+        return _battle_player_persist_target_resolution(battle, trace)
+
+    rows: list[dict[str, Any]] = []
+    retry_seed = 1
+    while True:
+        selected_id = int(getattr(battle, 'current_selected_officer_id', 0xFFFF))
+        selected = _get_officer(state, selected_id)
+        selected_unit = _battle_ai_live_unit_by_officer_id(battle, selected_id)
+        if selected is None or selected_unit is None:
+            raise ValueError(f'0x0804BD8C retry requires selected officer/unit {selected_id}')
+        row: dict[str, Any] = {
+            'selected_officer_id': int(selected_id),
+            'overlay_rebuild_0804bbf0': {
+                'addr': GBA_BATTLE_SELECTED_OVERLAY_REBUILD_ADDR,
+                'mode_u16': int(retry_seed),
+                'lower_0803c5cc_side_effects_excluded': True,
+            },
+            'chooser': {},
+            'branch': '',
+            'overlay_clear': {},
+            'move_apply_0803090c': {},
+            'occupied_resolver_0804bc54': {},
+            'gate_assault_0802bf6c': {},
+            'active_clear_080bb714': {},
+            'active_summary_rebuild_080bb7c8': {},
+            'battle_result_0804ae20': {},
+        }
+        retry_seed = 0
+        try:
+            chooser_step = next(chooser_iter)
+        except StopIteration as exc:
+            raise ValueError('0x0804BD8C requires another explicit 0x080BC7CC chooser step') from exc
+        if not isinstance(chooser_step, Mapping):
+            raise ValueError('0x0804BD8C chooser step must be a mapping')
+        chooser_rc = _battle_ai_required_u16(
+            chooser_step.get('return_value'),
+            '0x0804BD8C 0x080BC7CC return',
+        )
+        row['chooser'] = {'return_value_u16': int(chooser_rc)}
+        if chooser_rc == 0xFFFF:
+            confirm = _battle_player_required_result(
+                end_all_iter,
+                '0x0804BD8C cancel 0x080B0108 confirmation',
+            )
+            end_all = gba_battle_end_all_commands_0804af68(
+                state,
+                battle,
+                confirm_result_080b0108=confirm,
+            )
+            row['branch'] = 'chooser_cancel_0xffff_end_all'
+            row['end_all_0804af68'] = dict(end_all)
+            rows.append(row)
+            if int(end_all['return_value']) != 0:
+                row['overlay_clear'] = gba_battle_clear_selected_unit_overlay_0804bc0c(battle)
+                trace['rows'] = tuple(rows)
+                trace['return_reason'] = 'chooser_cancel_end_all_accepted'
+                trace['return_value'] = 0
+                return _battle_player_persist_target_resolution(battle, trace)
+            continue
+
+        skip_init_entry_rebuild = False
+        if chooser_rc != 0:
+            row['branch'] = 'chooser_nonzero_shared_tail'
+        else:
+            if 'x' not in chooser_step or 'y' not in chooser_step or 'occupant_id_0803df98' not in chooser_step:
+                raise ValueError('0x0804BD8C chooser return zero requires x, y and occupant_id_0803df98')
+            x = int(chooser_step['x'])
+            y = int(chooser_step['y'])
+            if not gba_battle_route_valid_cell(x, y):
+                raise ValueError(f'0x0804BD8C chooser returned invalid cell ({x}, {y})')
+            occupant_id = _battle_ai_required_u16(
+                chooser_step['occupant_id_0803df98'],
+                '0x0804BD8C 0x0803DF98 occupant',
+            )
+            row['chooser'].update({
+                'x_u16': int(x),
+                'y_u16': int(y),
+                'occupant_getter_addr': GBA_BATTLE_CELL_OCCUPANT_GETTER_ADDR,
+                'occupant_id_u16': int(occupant_id),
+            })
+            move_candidates = gba_battle_move_target_candidates(state, selected_id)
+            matching_move = next(
+                (
+                    dict(candidate)
+                    for candidate in tuple(move_candidates.get('candidates', ()) or ())
+                    if int(candidate.get('x', -1)) == x and int(candidate.get('y', -1)) == y
+                ),
+                None,
+            )
+            reachable = matching_move is not None
+            row['move_reachability_080300e0'] = {
+                'predicate_addr': GBA_BATTLE_MOVE_REACHABILITY_PREDICATE_ADDR,
+                'value': bool(reachable),
+                'candidate': {} if matching_move is None else dict(matching_move),
+            }
+            if occupant_id != 0xFFFF:
+                selected_x, _selected_y = _unit_xy(selected, selected_unit)
+                selected_type = _battle_ai_unit_type(selected, selected_unit)
+                self_siege_move = bool(
+                    occupant_id == selected_id
+                    and int(selected_x) != x
+                    and selected_type in (GBA_BATTLE_UNIT_RAM, GBA_BATTLE_UNIT_CATAPULT)
+                    and reachable
+                )
+                if self_siege_move:
+                    row['branch'] = 'occupied_self_siege_subcell_move'
+                    row['overlay_clear'] = gba_battle_clear_selected_unit_overlay_0804bc0c(battle)
+                    move_apply = gba_battle_execute_selected_move(state, selected_id, x, y)
+                    if not bool(move_apply.get('ok', False)):
+                        raise ValueError(f'0x0804BD8C accepted siege-subcell move failed: {move_apply}')
+                    row['move_apply_0803090c'] = dict(move_apply)
+                else:
+                    occupied_rc = _battle_player_required_result(
+                        occupied_iter,
+                        '0x0804BD8C 0x0804BC54 occupied resolver',
+                    )
+                    if occupied_rc not in (0, 1, 2):
+                        raise ValueError(f'0x0804BC54 return must be 0, 1 or 2, got {occupied_rc}')
+                    row['occupied_resolver_0804bc54'] = {
+                        'addr': GBA_BATTLE_OCCUPIED_TARGET_RESOLVER_ADDR,
+                        'chosen_officer_id': int(occupant_id),
+                        'return_value_u16': int(occupied_rc),
+                    }
+                    row['branch'] = f'occupied_resolver_return_{occupied_rc}'
+                    if occupied_rc == 2:
+                        chosen = _get_officer(state, occupant_id)
+                        chosen_unit = _battle_ai_live_unit_by_officer_id(battle, occupant_id)
+                        if chosen is None or chosen_unit is None:
+                            raise ValueError(f'0x0804BC54 return 2 requires chosen officer/unit {occupant_id}')
+                        chosen_root, _chosen_root_unit, chosen_root_id = _battle_ai_linked_root_0805a6b8(
+                            state, chosen, chosen_unit,
+                        )
+                        if chosen_root is None:
+                            raise ValueError(f'0x0804BC54 return 2 requires chosen root {chosen_root_id}')
+                        before_selected = int(getattr(battle, 'current_selected_officer_id', 0xFFFF))
+                        row['overlay_clear'] = gba_battle_clear_selected_unit_overlay_0804bc0c(battle)
+                        battle.current_selected_officer_id = int(chosen_root_id)
+                        row['occupied_resolver_0804bc54']['selected_officer_write'] = {
+                            'addr': GBA_BATTLE_SELECTED_OFFICER_ADDR,
+                            'before': int(before_selected),
+                            'after': int(chosen_root_id),
+                        }
+                        retry_seed = 1
+                        rows.append(row)
+                        continue
+                    if occupied_rc == 1:
+                        rows.append(row)
+                        continue
+            elif reachable:
+                row['branch'] = 'empty_reachable_move'
+                row['overlay_clear'] = gba_battle_clear_selected_unit_overlay_0804bc0c(battle)
+                move_apply = gba_battle_execute_selected_move(state, selected_id, x, y)
+                if not bool(move_apply.get('ok', False)):
+                    raise ValueError(f'0x0804BD8C accepted empty-cell move failed: {move_apply}')
+                row['move_apply_0803090c'] = dict(move_apply)
+            else:
+                terrain_lo = int(gba_battle_low_code_at(getattr(battle, 'terrain_low_layer', b''), x, y))
+                row['terrain_predicate_0803ed08'] = {
+                    'addr': GBA_BATTLE_LOW_TERRAIN_PREDICATE_ADDR,
+                    'code': 0x0D,
+                    'terrain_lo': int(terrain_lo),
+                    'value': terrain_lo == 0x0D,
+                }
+                if terrain_lo == 0x0D:
+                    row['branch'] = 'empty_gate_cell_assault'
+                    row['overlay_clear'] = gba_battle_clear_selected_unit_overlay_0804bc0c(battle)
+                    gate_rc = _battle_player_required_result(
+                        gate_iter,
+                        '0x0804BD8C 0x0802BF6C gate assault',
+                    )
+                    row['gate_assault_0802bf6c'] = {
+                        'addr': GBA_BATTLE_GATE_CELL_ASSAULT_ADDR,
+                        'x_u16': int(x),
+                        'y_u16': int(y),
+                        'return_value_u16': int(gate_rc),
+                    }
+                    if gate_rc == 0:
+                        skip_init_entry_rebuild = True
+                else:
+                    row['branch'] = 'empty_unreachable_non_gate_cursor_layer'
+                    row['cursor_layer_call'] = {
+                        'addr': 0x080B60D0,
+                        'object_addr': GBA_BATTLE_CURSOR_LAYER_ADDR,
+                        'layer': 0x23,
+                    }
+                    skip_init_entry_rebuild = True
+
+        if not skip_init_entry_rebuild:
+            current_selected = int(getattr(battle, 'current_selected_officer_id', 0xFFFF))
+            active_write = gba_battle_apply_init_entry_active_write(
+                state,
+                battle,
+                current_selected,
+                active=False,
+            )
+            summary = gba_battle_apply_init_active_summary_rebuild(state, battle)
+            row['active_clear_080bb714'] = _battle_ai_compact_init_work_trace(active_write)
+            row['active_summary_rebuild_080bb7c8'] = _battle_ai_compact_init_work_trace(summary)
+        battle_result = _battle_player_required_result(
+            result_iter,
+            '0x0804BD8C 0x0804AE20 battle-result conversion',
+        )
+        row['skip_init_entry_rebuild'] = bool(skip_init_entry_rebuild)
+        row['battle_result_0804ae20'] = {
+            'addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
+            'return_value_u16': int(battle_result),
+        }
+        rows.append(row)
+        trace['rows'] = tuple(rows)
+        if battle_result != 0:
+            trace['return_reason'] = '0x0804ae20_nonzero'
+            trace['return_value'] = 1
+            return _battle_player_persist_target_resolution(battle, trace)
+        row['overlay_clear'] = gba_battle_clear_selected_unit_overlay_0804bc0c(battle)
+        trace['return_reason'] = '0x0804ae20_zero_overlay_clear'
+        trace['return_value'] = 0
+        return _battle_player_persist_target_resolution(battle, trace)
 
 
 def _battle_ai_read_global_flags_02013500(state: Any, label: str) -> int:

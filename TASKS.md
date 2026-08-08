@@ -30,35 +30,39 @@
 
 ## 当前迭代
 
-- 边界：闭合玩家普通行动入口中可独立验证的选择与整轮结束段：
-  `0x0804C3FC` wrapper、`0x08040340` 当前 mode 可行动判定、
-  `0x0804C088` 单位选择激活，以及 `0x0804AF68` “结束全部命令”写入。
-- 状态：上述局部边界已闭合；下一边界是 `0x0804C200 -> 0x0804BD8C` 的
-  command/target dispatch、移动、接触、攻击、待机和最终 apply tail。
-- 直接证据：已固定 `0x08040340..0x08040404`、`0x0804AF68..0x0804B01C`、
-  `0x0804C088..0x0804C200`、`0x0804C3FC..0x0804C534`、
-  `0x0805B044..0x0805B0B4`、`0x0805C10C..0x0805C1F0`、
-  `0x0805C558..0x0805C648` 和 `0x0805BEA8..0x0805BED8` 的 ROM SHA-256；
-  `0x081E4790/0x081E4794` 的原始表项分别为 `501f541f/441f451f`。
-- 实现结果：`rom_free_csv_runtime/battle_loop.py` 已接入两种 mode scan、
-  linked-root/readiness/status/delegated gate、selected officer、current-cell 判定、
-  end-all confirm/apply 和 `0x0804C3FC` 的 global `0x7020` mask/cursor/返回 wrapper。
-  `0x0804C200/0x0804BD8C` 返回及 C200 后 global flags 必须由调用者显式提供；
-  缺失时直接拒绝执行，不生成 UI、选择器或失败 fallback。
-- 状态写入：status reject 经 `0x0805C194` 清 linked-root runtime-B `+0x16` 并置
-  `+0x1A bit 0x80`；end-all 只清 current-mode non-delegated root readiness 和
-  对应 init-entry active；所有已确认写入同步 decoded mirror、officer raw record 和
-  full runtime-B table raw。current-cell predicate 只读 shared battle-cell bitmap。
-- focused fixture：`battle_player_entry_selection_end_all_08040340_0804c3fc` 覆盖空 ring、
-  非当前 mode、无 readiness、status `0x0800/0x2000`、委任过滤、linked member、
-  global bit 清理、选择成功/拒绝和“结束全部命令”接受/拒绝的原始表差分。
-- 实际验证：ROM-anchored battle gameplay `69/69`；四语言 battle UI、interactive
-  flow 和 unresolved battle save/load/resolve 全通过；strict save/schema 与 package
-  reproducibility 均 `4/4`；tracked Python compile `110/110`。
-- 现存非本轮红项：`war_flow_ui_audit.py` 仍在 chs reinforcement writeback fixture
-  报金期望 `880`、实际 `3280`；本轮未修改该路径，也不改期望值掩盖。
-- 明确不包含：本轮不把 `0x0804C200 -> 0x0804BD8C` 的目标选择、攻击、移动、
-  待机 apply tail 宣称为闭合，也不扩大为战场 COM 完成。
+- 边界：闭合玩家普通行动的 context target wrapper：`0x0804BC0C` overlay clear、
+  `0x0804BD64` selected-unit shared-tail predicate，以及 `0x0804BD8C` chooser loop、
+  empty-cell move/gate 分派、occupied-cell return 解释和 shared tail。
+- 状态：上述边界已闭合。`battle_loop.py` 已执行 entry action-ended/delegated gate、
+  chooser `0/非零/0xFFFF`、cancel confirm/retry、empty move/gate、occupied return
+  `0/1/2`、selected-root rebind、active clear/rebuild/skip 和 shared result tail。
+- 直接证据：已固定 `0x08030194..0x08030218`、`0x0804BC0C..0x0804BC54`、
+  `0x0804BC54..0x0804BD64`、`0x0804BD64..0x0804BD8C`、
+  `0x0804BD8C..0x0804C00C`、`0x0805C15C..0x0805C194` 完整 ROM body 的
+  SHA-256；`0x0804BD8C` 的 30 个 Thumb BL call-site/target 顺序逐项核对。
+- 状态写入：`0x0804BC0C` 成对清 `0x0200FB0C/+0x0E`；reachable move 同步
+  decoded officer、battle-unit、单 officer raw record 和 full runtime-B table 的
+  `+0x0A/+0x0B`，随后 `0x0805C194` 清 linked-root `+0x16` 并置
+  `+0x1A bit 0x80`。route path 剩余/消耗 readiness 与最终 action-end 分开记录。
+- 严格边界：`0x080BC7CC` chooser、`0x0804AF68` confirm、`0x0804BC54`、
+  `0x0802BF6C` 和 `0x0804AE20` 的未闭合结果必须显式提供；输入耗尽、非法 u16、
+  缺 officer/unit 或 raw mirror 分叉均直接报错，不生成 fallback。
+- focused fixture：覆盖 entry reject、cancel accept/reject、retry seed、chooser 非零、
+  empty reachable move、gate success/failure、occupied return `0/1/2` 和 rebind、
+  overlay paired-latch、active rebuild/skip、battle-result `0/非零`、runtime-B raw
+  差分和缺失下层返回拒绝；ROM-anchored battle gameplay 为 `70/70`。
+- 广泛回归：四语言 battle UI、interactive flow、unresolved battle save/load、
+  strict save/schema `4/4`、package reproducibility `4/4` 和 tracked Python compile
+  `110/110` 均通过。
+- 当前红项：`gba_battle_ai_regression.py` 的 scene-loop fixture 未物化 battle
+  init-work raw mirror，在既有 `0x0804C818` 严格 gate 处失败；本轮没有修改该
+  gate/caller，也不添加 fallback。`war_flow_ui_audit.py` 的 chs reinforcement
+  仍为期望金 `880`、实际 `3280`。
+- 下一边界：`0x0804C200` secondary-widget loop 与 `0x0804BC54` occupied-target
+  敌我命令 apply；完成前继续把普通攻击、待机、门攻击本体和结果转换列为开放。
+- 明确不包含：本轮不宣称 `0x0804C200` secondary-widget loop、`0x0804BC54`
+  敌我命令 apply、`0x0802BF6C` 门攻击本体或 `0x0804AE20` battle-result 转换已闭合，
+  也不扩大为普通行动链或战场 COM 完成。
 
 ## 协作仓库状态
 
@@ -285,7 +289,9 @@ fixture，否则不得把完整矩阵提交到源码仓库。
 - `0x0804C818` active-summary 后的 owner-human、`0x0200FD28/0x030C`、
   全委任 timed window、confirm 返回与 linked-root `bit 0x10` 清除已接入；
   `0x08040340/0x0804C088/0x0804AF68/0x0804C3FC` 的玩家选择、整轮结束和
-  wrapper 已闭合，`0x0804C200 -> 0x0804BD8C` 的实际行动 resolve 仍开放。
+  wrapper 已闭合；`0x0804BC0C/0x0804BD64/0x0804BD8C` 的 overlay、chooser、
+  empty move/gate、occupied return 和 shared tail 也已接入。`0x0804C200`
+  secondary-widget 与 `0x0804BC54` 敌我命令 apply 仍开放。
 
 不得把这份列表缩写成“战略 AI 完成”或“战斗完成”。
 
@@ -301,7 +307,8 @@ legacy faithful-COM policy exclusions: OK
 alliance candidate head preappend 0x0801AA80: OK
 strategic audit: 226/226 OK
 strategic smoke: problem_count 0
-battle gameplay audit: 69/69 OK
+battle gameplay audit: 70/70 OK
+battle AI regression: FAILED, scene-loop battle init-work raw mirror not materialized
 target-slot long-run: OK, scenarios=6, months=216, expected=4/4
 target-slot long-run: planner=4114, decisions=2188, RNG requests=772647
 target-slot long-run: unexplained=0, raw_mismatches=0, stale_slots=0, chain_issues=0

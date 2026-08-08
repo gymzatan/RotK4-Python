@@ -197,6 +197,10 @@ class GbaBattleMoveResult:
     initial_readiness: int
     remaining_readiness: int
     consumed_readiness: int
+    path_remaining_readiness: int = 0
+    path_consumed_readiness: int = 0
+    action_end_tail: dict[str, Any] = field(default_factory=dict)
+    runtime_xy_write: dict[str, Any] = field(default_factory=dict)
     direct_move: bool = False
     reachable: bool = False
     blocked_reason: str = ''
@@ -244,6 +248,10 @@ class GbaBattleMoveResult:
             'initial_readiness': int(self.initial_readiness),
             'remaining_readiness': int(self.remaining_readiness),
             'consumed_readiness': int(self.consumed_readiness),
+            'path_remaining_readiness': int(self.path_remaining_readiness),
+            'path_consumed_readiness': int(self.path_consumed_readiness),
+            'action_end_tail': dict(self.action_end_tail),
+            'runtime_xy_write': dict(self.runtime_xy_write),
             'direct_move': bool(self.direct_move),
             'reachable': bool(self.reachable),
             'blocked_reason': str(self.blocked_reason),
@@ -388,26 +396,173 @@ def _set_selected_readiness(selected: Any, unit: Any, value: int) -> None:
                     pass
 
 
-def _set_selected_xy(selected: Any, unit: Any, x: int, y: int) -> None:
+def _apply_selected_move_action_end_0805c194(
+    state: Any,
+    selected: Any,
+    unit: Any,
+) -> dict[str, Any]:
+    """Apply the successful-move ``0x0805C194(selected, current)`` tail."""
+    root_ids: list[int] = []
+    for obj in (unit, selected):
+        if obj is None or not hasattr(obj, 'linked_root_officer_id'):
+            continue
+        root_id = int(getattr(obj, 'linked_root_officer_id'))
+        if root_id >= 0:
+            root_ids.append(root_id)
+    if not root_ids:
+        raise ValueError('0x0805C194 move tail requires a materialized linked-root id')
+    if len(set(root_ids)) != 1:
+        raise ValueError(f'0x0805C194 move tail linked-root mirrors diverged: {tuple(root_ids)}')
+    root_id = int(root_ids[0])
+    root = _find_officer(state, root_id)
+    battle = getattr(state, 'battle', None) if state is not None else None
+    root_unit = _find_battle_unit(battle, root_id)
+    if root is None:
+        raise ValueError(f'0x0805C194 move tail requires linked-root officer {root_id}')
+
+    before_readiness = _selected_readiness(root, root_unit)
+    before_flags = int(getattr(root, 'battle_runtime_flags1a', -1))
+    if not 0 <= before_flags <= 0xFFFF:
+        raise ValueError(f'0x0805C194 move tail requires root +0x1A for officer {root_id}')
+    after_flags = (before_flags | 0x80) & 0xFFFF
+    root.battle_runtime_b16 = 0
+    root.battle_runtime_flags1a = int(after_flags)
+    if root_unit is not None:
+        root_unit.runtime_readiness_byte = 0
+        root_unit.battle_runtime_flags1a = int(after_flags)
+
+    record_before_readiness: int | None = None
+    record_before_flags: int | None = None
+    record_patched = False
+    record_raw = getattr(root, 'gba_runtime_b_raw_record', b'')
+    if isinstance(record_raw, memoryview):
+        record_raw = record_raw.tobytes()
+    elif isinstance(record_raw, bytearray):
+        record_raw = bytes(record_raw)
+    if record_raw:
+        if not isinstance(record_raw, bytes) or len(record_raw) < 0x1C:
+            raise ValueError('0x0805C194 move tail root runtime-B raw record is truncated')
+        record = bytearray(record_raw)
+        record_before_readiness = int(record[0x16])
+        record_before_flags = int.from_bytes(record[0x1A:0x1C], 'little')
+        record[0x16] = 0
+        record[0x1A:0x1C] = int(after_flags).to_bytes(2, 'little')
+        root.gba_runtime_b_raw_record = bytes(record)
+        record_patched = True
+
+    table_before_readiness: int | None = None
+    table_before_flags: int | None = None
+    table_patched = False
+    table_write_offset: int | None = None
+    table_raw = getattr(state, 'gba_officer_runtime_b_table_raw', b'') if state is not None else b''
+    if isinstance(table_raw, memoryview):
+        table_raw = table_raw.tobytes()
+    elif isinstance(table_raw, bytearray):
+        table_raw = bytes(table_raw)
+    if table_raw:
+        if not isinstance(table_raw, bytes) or not 1 <= root_id <= 400:
+            raise ValueError('0x0805C194 move tail runtime-B table mirror is invalid')
+        table_write_offset = (root_id - 1) * 0x1C
+        if len(table_raw) < table_write_offset + 0x1C:
+            raise ValueError('0x0805C194 move tail runtime-B table mirror is truncated')
+        table = bytearray(table_raw)
+        table_before_readiness = int(table[table_write_offset + 0x16])
+        table_before_flags = int.from_bytes(
+            table[table_write_offset + 0x1A:table_write_offset + 0x1C],
+            'little',
+        )
+        table[table_write_offset + 0x16] = 0
+        table[table_write_offset + 0x1A:table_write_offset + 0x1C] = int(after_flags).to_bytes(2, 'little')
+        state.gba_officer_runtime_b_table_raw = bytes(table)
+        table_patched = True
+
+    return {
+        'apply_addr': GBA_BATTLE_READINESS_SET_ADDR,
+        'readiness_get_addr': GBA_BATTLE_READINESS_GET_ADDR,
+        'linked_root_getter_addr': 0x0805A6B8,
+        'action_ended_setter_addr': 0x0805C10C,
+        'root_officer_id': int(root_id),
+        'before_readiness': int(before_readiness),
+        'amount_u16': int(before_readiness),
+        'after_readiness': 0,
+        'before_flags1a': int(before_flags),
+        'after_flags1a': int(after_flags),
+        'record_before_readiness': record_before_readiness,
+        'record_before_flags1a': record_before_flags,
+        'record_patched': bool(record_patched),
+        'table_before_readiness': table_before_readiness,
+        'table_before_flags1a': table_before_flags,
+        'table_write_offset': table_write_offset,
+        'table_patched': bool(table_patched),
+    }
+
+
+def _set_selected_xy(state: Any, selected: Any, unit: Any, x: int, y: int) -> dict[str, Any]:
     xi, yi = int(x), int(y)
+    if not gba_battle_route_valid_cell(xi, yi):
+        raise ValueError(f'0x0805A7C4 target cell is invalid: ({xi}, {yi})')
+    selected_id = int(getattr(selected, 'id', -1))
+    if not 1 <= selected_id <= 400:
+        raise ValueError(f'0x0805A7C4 requires a 1..400 officer id, got {selected_id}')
+    before_xy = _selected_xy(selected, getattr(state, 'battle', None) if state is not None else None)
     for attr in ('battle_runtime_x', 'battle_x', 'x'):
         if hasattr(selected, attr):
-            try:
-                setattr(selected, attr, xi)
-            except Exception:
-                pass
+            setattr(selected, attr, xi)
     for attr in ('battle_runtime_y', 'battle_y', 'y'):
         if hasattr(selected, attr):
-            try:
-                setattr(selected, attr, yi)
-            except Exception:
-                pass
+            setattr(selected, attr, yi)
     if unit is not None:
-        try:
-            unit.x = xi
-            unit.y = yi
-        except Exception:
-            pass
+        unit.x = xi
+        unit.y = yi
+
+    record_before_xy: tuple[int, int] | None = None
+    record_patched = False
+    record_raw = getattr(selected, 'gba_runtime_b_raw_record', b'')
+    if isinstance(record_raw, memoryview):
+        record_raw = record_raw.tobytes()
+    elif isinstance(record_raw, bytearray):
+        record_raw = bytes(record_raw)
+    if record_raw:
+        if not isinstance(record_raw, bytes) or len(record_raw) < 0x1C:
+            raise ValueError('0x0805A7C4 selected runtime-B raw record is truncated')
+        record = bytearray(record_raw)
+        record_before_xy = (int(record[0x0A]), int(record[0x0B]))
+        record[0x0A] = xi & 0xFF
+        record[0x0B] = yi & 0xFF
+        selected.gba_runtime_b_raw_record = bytes(record)
+        record_patched = True
+
+    table_before_xy: tuple[int, int] | None = None
+    table_patched = False
+    table_write_offset: int | None = None
+    table_raw = getattr(state, 'gba_officer_runtime_b_table_raw', b'') if state is not None else b''
+    if isinstance(table_raw, memoryview):
+        table_raw = table_raw.tobytes()
+    elif isinstance(table_raw, bytearray):
+        table_raw = bytes(table_raw)
+    if table_raw:
+        if not isinstance(table_raw, bytes):
+            raise ValueError('0x0805A7C4 runtime-B table mirror must be bytes')
+        table_write_offset = (selected_id - 1) * 0x1C
+        if len(table_raw) < table_write_offset + 0x1C:
+            raise ValueError('0x0805A7C4 runtime-B table mirror is truncated')
+        table = bytearray(table_raw)
+        table_before_xy = (int(table[table_write_offset + 0x0A]), int(table[table_write_offset + 0x0B]))
+        table[table_write_offset + 0x0A] = xi & 0xFF
+        table[table_write_offset + 0x0B] = yi & 0xFF
+        state.gba_officer_runtime_b_table_raw = bytes(table)
+        table_patched = True
+    return {
+        'setter_addr': GBA_BATTLE_RUNTIME_XY_WRITE_ADDR,
+        'officer_id': int(selected_id),
+        'before_xy': tuple(int(v) for v in before_xy),
+        'after_xy': (int(xi), int(yi)),
+        'record_before_xy': record_before_xy,
+        'record_patched': bool(record_patched),
+        'table_before_xy': table_before_xy,
+        'table_write_offset': table_write_offset,
+        'table_patched': bool(table_patched),
+    }
 
 
 def _battle_side_for_unit(battle: Any, unit: Any) -> int:
@@ -1079,6 +1234,10 @@ def _move_result_with_auto_contact(result: GbaBattleMoveResult, state: Any) -> G
         initial_readiness=result.initial_readiness,
         remaining_readiness=result.remaining_readiness,
         consumed_readiness=result.consumed_readiness,
+        path_remaining_readiness=result.path_remaining_readiness,
+        path_consumed_readiness=result.path_consumed_readiness,
+        action_end_tail=dict(result.action_end_tail),
+        runtime_xy_write=dict(result.runtime_xy_write),
         direct_move=result.direct_move,
         reachable=result.reachable,
         blocked_reason=result.blocked_reason,
@@ -1467,12 +1626,18 @@ def gba_battle_execute_selected_move(
         direct = {**dict(direct), **dict(gate_args)}
         step_info = gba_battle_step_cost(low, tx, ty)
         terrain_lo = int(step_info.get('terrain_lo', 0))
-        _set_selected_xy(selected, unit, tx, ty)
+        xy_write = _set_selected_xy(state, selected, unit, tx, ty)
         _set_selected_readiness(selected, unit, readiness)
         step = GbaBattleMoveStep(0, 0, sx, sy, tx, ty, terrain_lo, 0, step_cost=0, readiness_before=readiness, readiness_after=readiness)
+        action_end = _apply_selected_move_action_end_0805c194(state, selected, unit)
         result = GbaBattleMoveResult(
             True, int(selected_officer_id), name, sx, sy, tx, ty, tx, ty,
-            readiness, readiness, 0, direct_move=True, reachable=True,
+            readiness, 0, readiness,
+            path_remaining_readiness=readiness,
+            path_consumed_readiness=0,
+            action_end_tail=dict(action_end),
+            runtime_xy_write=dict(xy_write),
+            direct_move=True, reachable=True,
             steps=(step,), direct_move_gate=dict(direct),
             native_cell_bit_carry_pending=False,
             native_init_entry_tween_pending=False,
@@ -1584,13 +1749,14 @@ def gba_battle_execute_selected_move(
             )
             cell_carry_summary = _combine_tail_records(cell_carry_summary, cell_rec, key='events')
             hidden_marker_summary = _combine_tail_records(hidden_marker_summary, hidden_rec, key='events')
-        _set_selected_xy(selected, unit, cur_x, cur_y)
+        xy_write = _set_selected_xy(state, selected, unit, cur_x, cur_y)
         _set_selected_readiness(selected, unit, remaining)
     else:
         cur_x, cur_y = sx, sy
         remaining = readiness
         cell_carry_summary = {}
         hidden_marker_summary = {}
+        xy_write = {}
     consumed = max(0, readiness - remaining)
     result = GbaBattleMoveResult(
         ok=ok,
@@ -1605,6 +1771,9 @@ def gba_battle_execute_selected_move(
         initial_readiness=readiness,
         remaining_readiness=remaining,
         consumed_readiness=consumed,
+        path_remaining_readiness=remaining,
+        path_consumed_readiness=consumed,
+        runtime_xy_write=dict(xy_write),
         direct_move=False,
         reachable=bool(reach.get('ok', False)),
         blocked_reason=blocked_reason,
@@ -1619,6 +1788,14 @@ def gba_battle_execute_selected_move(
     )
     result = _move_result_with_init_entry_tween(result)
     result = _move_result_with_auto_contact(result, state)
+    if bool(result.ok):
+        action_end = _apply_selected_move_action_end_0805c194(state, selected, unit)
+        result = replace(
+            result,
+            remaining_readiness=0,
+            consumed_readiness=int(result.initial_readiness),
+            action_end_tail=dict(action_end),
+        )
     result = _move_result_with_special_terrain_rewrite(result, state, selected, unit)
     result_dict = result.as_dict()
     _persist_battle_move_result(state, battle, result_dict)
