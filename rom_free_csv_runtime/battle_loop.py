@@ -120,6 +120,7 @@ try:
         gba_battle_friendly_fire_shell,
         gba_battle_friendly_fire_targets,
         gba_battle_gate_repair_shell,
+        gba_battle_attack_apply_normal,
         gba_battle_combat_power_core,
         gba_battle_local_attack_shell,
         gba_battle_ranged_or_bombard_attack_shell,
@@ -154,6 +155,7 @@ except Exception:  # pragma: no cover
         gba_battle_friendly_fire_shell,
         gba_battle_friendly_fire_targets,
         gba_battle_gate_repair_shell,
+        gba_battle_attack_apply_normal,
         gba_battle_combat_power_core,
         gba_battle_local_attack_shell,
         gba_battle_ranged_or_bombard_attack_shell,
@@ -222,6 +224,8 @@ GBA_BATTLE_ENEMY_TARGET_AVAILABILITY_ADDR = 0x0802C658
 GBA_BATTLE_ENEMY_TARGET_COORD_X_ADDR = 0x0805A738
 GBA_BATTLE_ENEMY_TARGET_COORD_Y_ADDR = 0x0805A75C
 GBA_BATTLE_ENEMY_TARGET_INDIRECT_CALL_ADDR = 0x080CBB3C
+GBA_BATTLE_NORMAL_HANDLER_MENU_RETURN_THUMB = 0x0802C9CF
+GBA_BATTLE_ENEMY_TARGET_DISPATCHER_RETURN_THUMB = 0x0804BCD1
 GBA_BATTLE_ENEMY_TARGET_COMMAND_ID_TABLE_ADDR = 0x081E361C
 GBA_BATTLE_ENEMY_TARGET_DISPATCH_TABLE_ADDR = 0x081E362C
 GBA_BATTLE_ENEMY_TARGET_COMMAND_IDS: tuple[int, ...] = tuple(range(20, 27))
@@ -240,6 +244,7 @@ GBA_BATTLE_PRIMARY_COMMAND_MENU_ADDR = 0x080BF360
 GBA_BATTLE_PRIMARY_COMMAND_MENU_CLOSE_ADDR = 0x080BC254
 GBA_BATTLE_PRIMARY_COMMAND_LOCAL_XY_ADDR = 0x080363A8
 GBA_BATTLE_PRIMARY_COMMAND_INDIRECT_CALL_ADDR = 0x080CBB40
+GBA_BATTLE_PRIMARY_COMMAND_DISPATCHER_RETURN_THUMB = 0x0804BC7F
 GBA_BATTLE_PRIMARY_COMMAND_MENU_OBJECT_ADDR = 0x020223A8
 GBA_BATTLE_PRIMARY_COMMAND_ID_TABLE_ADDR = 0x081E373E
 GBA_BATTLE_PRIMARY_COMMAND_DISPATCH_TABLE_ADDR = 0x081E3754
@@ -6567,12 +6572,13 @@ def gba_battle_primary_command_dispatcher_08032ef0(
     visible_choices_080bf360: Iterable[int],
     handler_call_trace_080cbb40: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Execute ``0x08032EF0`` menu mapping, rebuild and indirect return bridge.
+    """Execute ``0x08032EF0`` menu mapping, rebuild and indirect-call bridge.
 
     Availability and UI selection remain explicit lower inputs.  The exact
     command-id ``1`` reject gate executes from state.  Individual command
     handlers are outside this dispatcher boundary and therefore require one
-    explicit trace only when dispatch is reached.
+    explicit trace only when dispatch is reached.  The dispatcher epilogue
+    pops its saved LR into ``r0``; handler ``r0`` is not a semantic return.
     """
     if battle is None:
         raise ValueError('0x08032EF0 requires a materialized BattleState')
@@ -6653,6 +6659,12 @@ def gba_battle_primary_command_dispatcher_08032ef0(
         'direct_runtime_a_or_b_write_called': False,
         'direct_battle_global_write_called': False,
         'handler_side_effects_excluded': True,
+        'native_return': {
+            'semantic_result': False,
+            'source': 'saved_lr_popped_into_r0_at_0x0803302e',
+            'only_direct_call_site': 0x0804BC7A,
+            'return_value': GBA_BATTLE_PRIMARY_COMMAND_DISPATCHER_RETURN_THUMB,
+        },
     }
     rows: list[dict[str, Any]] = []
     visible_seed = 0
@@ -6691,7 +6703,7 @@ def gba_battle_primary_command_dispatcher_08032ef0(
             rows.append(row)
             trace['rows'] = tuple(rows)
             trace['return_reason'] = 'menu_cancel_0xffff'
-            trace['return_value'] = 0xFFFF
+            trace['return_value'] = GBA_BATTLE_PRIMARY_COMMAND_DISPATCHER_RETURN_THUMB
             return _battle_player_persist_primary_command_dispatch(battle, trace)
 
         scan: list[dict[str, Any]] = []
@@ -6742,10 +6754,6 @@ def gba_battle_primary_command_dispatcher_08032ef0(
                 f'0x08032EF0 handler pointer mismatch: {handler["dispatch_ptr"]!r} != '
                 f'0x{expected_ptr:08X}'
             )
-        handler_result = _battle_player_required_u32(
-            handler.get('return_value'),
-            '0x08032EF0 selected handler return',
-        )
         row['branch'] = 'handler_indirect_dispatch_return'
         row['handler_dispatch'] = {
             'dispatch_table_addr': GBA_BATTLE_PRIMARY_COMMAND_DISPATCH_TABLE_ADDR,
@@ -6753,14 +6761,18 @@ def gba_battle_primary_command_dispatcher_08032ef0(
             'dispatch_ptr_thumb': int(expected_ptr),
             'indirect_call_addr': GBA_BATTLE_PRIMARY_COMMAND_INDIRECT_CALL_ADDR,
             'explicit_trace': handler,
-            'return_value_u32': int(handler_result),
+            'handler_r0_ignored_by_dispatcher_epilogue': True,
+            'handler_return_value_if_recorded': (
+                int(handler['return_value']) & 0xFFFFFFFF
+                if 'return_value' in handler else None
+            ),
         }
         rows.append(row)
         trace['rows'] = tuple(rows)
         trace['selected_command_id'] = int(command_id)
         trace['selected_dispatch_ptr_thumb'] = int(expected_ptr)
-        trace['return_reason'] = 'selected_handler_return_passthrough'
-        trace['return_value'] = int(handler_result)
+        trace['return_reason'] = 'saved_lr_popped_into_r0_at_0x0803302e'
+        trace['return_value'] = GBA_BATTLE_PRIMARY_COMMAND_DISPATCHER_RETURN_THUMB
         return _battle_player_persist_primary_command_dispatch(battle, trace)
 
 
@@ -6785,13 +6797,15 @@ def gba_battle_enemy_target_menu_dispatcher_0802c85c(
     menu_local_xy_080363a8: Sequence[int] | None = None,
     visible_choice_080bf360: int | None = None,
     handler_call_trace_080cbb3c: Mapping[str, Any] | None = None,
+    normal_handler_call_08028cf0: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Execute the exact ``0x0802C85C`` enemy-target menu dispatch bridge.
 
     The internal ``0x0802C658`` call, local-coordinate transform and UI choice
-    remain explicit lower inputs.  A selected handler remains an explicit
-    trace; this boundary only performs the ROM-confirmed visible-slot mapping,
-    fixed-pointer lookup and register/return bridge.
+    remain explicit lower inputs.  A selected nonzero slot remains an explicit
+    trace; slot zero may execute the closed ``0x08028CF0`` apply.  The native
+    epilogue pops the dispatcher's saved LR into ``r0`` on every exit, so the
+    selected handler's ``r0`` is recorded but never passed through.
     """
     if battle is None:
         raise ValueError('0x0802C85C requires a materialized BattleState')
@@ -6881,14 +6895,16 @@ def gba_battle_enemy_target_menu_dispatcher_0802c85c(
         'direct_rng_called': False,
         'ui_object_side_effects_excluded': True,
         'handler_side_effects_excluded': True,
+        'native_return': {
+            'semantic_result': False,
+            'source': 'saved_lr_popped_into_r0_at_0x0802c9d2',
+            'only_direct_call_site': 0x0804BCCC,
+            'return_value': GBA_BATTLE_ENEMY_TARGET_DISPATCHER_RETURN_THUMB,
+        },
     }
     if count == 0:
         trace['return_reason'] = 'internal_availability_count_zero'
-        trace['native_return'] = {
-            'stable_value_available': False,
-            'source': 'stack_local_address_r7_plus_2',
-            'ignored_by_only_direct_caller': True,
-        }
+        trace['return_value'] = GBA_BATTLE_ENEMY_TARGET_DISPATCHER_RETURN_THUMB
         return _battle_player_persist_enemy_target_menu_dispatch(battle, trace)
 
     coordinate_officer_id = selected_id if target_id == 0xFFFF else target_id
@@ -6958,11 +6974,7 @@ def gba_battle_enemy_target_menu_dispatcher_0802c85c(
     }
     if choice == 0xFFFF:
         trace['return_reason'] = 'menu_cancel_0xffff'
-        trace['native_return'] = {
-            'stable_value_available': False,
-            'source': '0x080BC254_r0',
-            'ignored_by_only_direct_caller': True,
-        }
+        trace['return_value'] = GBA_BATTLE_ENEMY_TARGET_DISPATCHER_RETURN_THUMB
         return _battle_player_persist_enemy_target_menu_dispatch(battle, trace)
 
     visible_index = 0
@@ -7002,10 +7014,30 @@ def gba_battle_enemy_target_menu_dispatcher_0802c85c(
         )
     command_id = int(GBA_BATTLE_ENEMY_TARGET_COMMAND_IDS[raw_slot])
     expected_ptr = int(GBA_BATTLE_ENEMY_TARGET_DISPATCH[raw_slot])
-    handler = _battle_player_explicit_lower_trace(
-        handler_call_trace_080cbb3c,
-        '0x0802C85C selected enemy-target handler',
-    )
+    if handler_call_trace_080cbb3c is not None and normal_handler_call_08028cf0 is not None:
+        raise ValueError('0x0802C85C accepts either an explicit handler trace or executable 0x08028CF0 call')
+    handler_mode = 'explicit_trace'
+    if normal_handler_call_08028cf0 is not None:
+        if raw_slot != 0 or expected_ptr != 0x08028CF1:
+            raise ValueError('0x0802C85C executable 0x08028CF0 call is valid only for raw slot 0')
+        if not isinstance(normal_handler_call_08028cf0, Mapping):
+            raise ValueError('0x0802C85C executable 0x08028CF0 call must be a mapping')
+        call_args = dict(normal_handler_call_08028cf0)
+        if call_args:
+            raise ValueError(f'0x08028CF0 executable call has unsupported explicit inputs: {tuple(call_args)}')
+        handler = gba_battle_attack_apply_normal(
+            state,
+            selected_dispatch_id,
+            target_id,
+            caller_return_thumb=GBA_BATTLE_NORMAL_HANDLER_MENU_RETURN_THUMB,
+        )
+        handler_mode = 'executable_normal_handler_08028cf0'
+        trace['handler_side_effects_excluded'] = False
+    else:
+        handler = _battle_player_explicit_lower_trace(
+            handler_call_trace_080cbb3c,
+            '0x0802C85C selected enemy-target handler',
+        )
     consistency = (
         ('slot_index', raw_slot),
         ('command_id', command_id),
@@ -7018,10 +7050,18 @@ def gba_battle_enemy_target_menu_dispatcher_0802c85c(
             raise ValueError(
                 f'0x0802C85C handler {key} mismatch: {handler[key]!r} != {expected}'
             )
-    handler_result = _battle_player_required_u32(
-        handler.get('return_value'),
-        '0x0802C85C selected handler return',
-    )
+    handler_native_r0: int | None = None
+    native_handler_record = handler.get('native_return')
+    if isinstance(native_handler_record, Mapping) and native_handler_record.get('return_value') is not None:
+        handler_native_r0 = _battle_player_required_u32(
+            native_handler_record.get('return_value'),
+            '0x0802C85C selected handler native r0',
+        )
+    elif 'return_value' in handler:
+        handler_native_r0 = _battle_player_required_u32(
+            handler.get('return_value'),
+            '0x0802C85C selected handler recorded r0',
+        )
     trace['selected_raw_slot'] = int(raw_slot)
     trace['selected_command_id'] = int(command_id)
     trace['selected_dispatch_ptr_thumb'] = int(expected_ptr)
@@ -7039,11 +7079,13 @@ def gba_battle_enemy_target_menu_dispatcher_0802c85c(
             'r2_residual_target_officer_id': int(target_id),
             'r3_dispatch_ptr_thumb': int(expected_ptr),
         },
+        'call_mode': str(handler_mode),
         'explicit_trace': handler,
-        'return_value_u32': int(handler_result),
+        'handler_native_r0_if_recorded': handler_native_r0,
+        'handler_r0_ignored_by_dispatcher_epilogue': True,
     }
-    trace['return_reason'] = 'selected_handler_return_passthrough'
-    trace['return_value'] = int(handler_result)
+    trace['return_reason'] = 'saved_lr_popped_into_r0_at_0x0802c9d2'
+    trace['return_value'] = GBA_BATTLE_ENEMY_TARGET_DISPATCHER_RETURN_THUMB
     return _battle_player_persist_enemy_target_menu_dispatch(battle, trace)
 
 

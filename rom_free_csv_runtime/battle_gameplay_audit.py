@@ -484,6 +484,7 @@ GBA_BATTLE_PLAYER_SELECTED_STEP_ROM_BODY_SHA256 = {
 }
 
 GBA_BATTLE_PLAYER_TARGET_ROM_BODY_SHA256 = {
+    "08028CF0_normal_attack_handler": (0x08028CF0, 0x08028DC8, "0fc7895badb4c24fc1b44801d1f38c195866c726e13c085f41583bca71eac9af"),
     "08030194_direct_selected_move": (0x08030194, 0x08030218, "53539f685b24760bea80b69a13be94e778a362b8ec25cc21e84cf99a35b77eff"),
     "0802C85C_enemy_target_menu_dispatcher": (0x0802C85C, 0x0802C9E0, "c25e966fee78c20be7b4f35d1ae3f8c870b9caf4bb168884187e7bf6567210cc"),
     "08032B44_primary_command_predispatch": (0x08032B44, 0x08032C24, "a34efd43eb2c122377ccf087f201a272d538ae69a6a470187b28541f2775162b"),
@@ -601,6 +602,32 @@ GBA_BATTLE_PLAYER_ENEMY_TARGET_0802C85C_BL_CALLS = (
     (0x0802C908, 0x080BF360),
     (0x0802C916, 0x080BC254),
     (0x0802C9CA, 0x080CBB3C),
+)
+
+GBA_BATTLE_NORMAL_ATTACK_08028CF0_BL_CALLS = (
+    (0x08028D0C, 0x0803BB48),
+    (0x08028D1E, 0x08028990),
+    (0x08028D2C, 0x0805B044),
+    (0x08028D36, 0x0805C194),
+    (0x08028D40, 0x08071500),
+    (0x08028D4E, 0x0805B88C),
+    (0x08028D5C, 0x080377D8),
+    (0x08028D66, 0x0805ACF8),
+    (0x08028D7C, 0x0805BC24),
+    (0x08028D8A, 0x0805E788),
+    (0x08028D96, 0x0805ACF8),
+    (0x08028DAC, 0x0805BC24),
+    (0x08028DBA, 0x0805E788),
+)
+
+GBA_BATTLE_NORMAL_ATTACK_DIRECT_CALLERS = (
+    0x08026A6A,
+    0x08026EAA,
+    0x08027082,
+    0x08029C22,
+    0x0802F7DC,
+    0x0802F8AC,
+    0x0802F996,
 )
 
 GBA_BATTLE_PLAYER_ENEMY_TARGET_TABLES = (
@@ -826,6 +853,29 @@ def audit_battle_com_rom_function_anchors() -> None:
         raise AssertionError(
             f"0x0802C85C BL call order mismatch: {actual_enemy_target_calls} != "
             f"{GBA_BATTLE_PLAYER_ENEMY_TARGET_0802C85C_BL_CALLS}"
+        )
+    actual_normal_attack_calls = _thumb_bl_calls_in_range(rom, 0x08028CF0, 0x08028DC8)
+    if actual_normal_attack_calls != GBA_BATTLE_NORMAL_ATTACK_08028CF0_BL_CALLS:
+        raise AssertionError(
+            f"0x08028CF0 BL call order mismatch: {actual_normal_attack_calls} != "
+            f"{GBA_BATTLE_NORMAL_ATTACK_08028CF0_BL_CALLS}"
+        )
+    normal_attack_callers = tuple(
+        call_site
+        for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+        if _thumb_bl_target(rom, call_site) == 0x08028CF0
+    )
+    if normal_attack_callers != GBA_BATTLE_NORMAL_ATTACK_DIRECT_CALLERS:
+        raise AssertionError(
+            f"0x08028CF0 direct BL callers mismatch: {normal_attack_callers}"
+        )
+    normal_handler_pointer = int.from_bytes(
+        rom[0x081E362C - GBA_ROM_BASE:0x081E3630 - GBA_ROM_BASE],
+        "little",
+    )
+    if normal_handler_pointer != 0x08028CF1:
+        raise AssertionError(
+            f"0x081E362C normal handler pointer mismatch: 0x{normal_handler_pointer:08X}"
         )
     enemy_target_callers = tuple(
         call_site
@@ -2575,6 +2625,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
         choice: int | None = 0xFFFF,
         local_xy: tuple[int, int] | None = (12, 8),
         handler: dict[str, Any] | None = None,
+        normal_call: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         target_id = int(fx.target.id) if target_officer_id is None else int(target_officer_id)
         return battle_loop_module.gba_battle_enemy_target_menu_dispatcher_0802c85c(
@@ -2590,10 +2641,12 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
             menu_local_xy_080363a8=local_xy,
             visible_choice_080bf360=choice,
             handler_call_trace_080cbb3c=handler,
+            normal_handler_call_08028cf0=normal_call,
         )
 
     # 0x08032EF0 itself only maps the visible menu index to one of the fixed
-    # 11 handlers.  Cancel returns 0xFFFF and touches no battle/raw state.
+    # 11 handlers.  Its saved-LR epilogue returns 0x0804BC7F on every exit;
+    # cancel touches no battle/raw state.
     fx = new_occupied_fixture()
     before_primary = {
         "runtime_a": bytes(fx.state.gba_officer_runtime_a_table_raw),
@@ -2607,7 +2660,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
     }
     cancelled = primary(fx)
     if (
-        int(cancelled.get("return_value", -1)) != 0xFFFF
+        int(cancelled.get("return_value", -1)) != 0x0804BC7F
         or str(cancelled.get("return_reason", "")) != "menu_cancel_0xffff"
         or bytes(fx.state.gba_officer_runtime_a_table_raw) != before_primary["runtime_a"]
         or bytes(fx.state.gba_officer_runtime_b_table_raw) != before_primary["runtime_b"]
@@ -2622,7 +2675,8 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
         raise AssertionError(f"0x08032EF0 cancel/raw diff mismatch: {cancelled}")
 
     # Sparse visibility maps the visible order, not the raw slot number.  The
-    # indirect thunk returns the selected handler's full r0 unchanged.
+    # indirect thunk reaches the selected handler, but the dispatcher epilogue
+    # overwrites handler r0 with its saved LR.
     fx = new_occupied_fixture()
     sparse_flags = (1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0)
     dispatched = primary(
@@ -2639,7 +2693,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
     if (
         int(dispatched.get("selected_command_id", -1)) != 2
         or int(dispatched.get("selected_dispatch_ptr_thumb", 0)) != 0x0805A529
-        or int(dispatched.get("return_value", -1)) != 0x12345678
+        or int(dispatched.get("return_value", -1)) != 0x0804BC7F
         or int(dispatch_row.get("command_id_u16", -1)) != 2
         or int(dict(dispatch_row.get("handler_dispatch", {})).get("indirect_call_addr", 0)) != 0x080CBB40
     ):
@@ -2663,7 +2717,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
     retreat_row = dict(tuple(retreat_dispatch.get("rows", ()) or ())[0])
     retreat_gate = dict(retreat_row.get("predispatch_08032b44", {}) or {})
     if (
-        int(retreat_dispatch.get("return_value", -1)) != 7
+        int(retreat_dispatch.get("return_value", -1)) != 0x0804BC7F
         or int(retreat_gate.get("return_value", -1)) != 1
         or str(retreat_gate.get("return_reason", "")) != "retreat_city_same_owner"
     ):
@@ -2683,7 +2737,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
     rebuilt_rows = tuple(rebuilt.get("rows", ()) or ())
     first_gate = dict(dict(rebuilt_rows[0]).get("predispatch_08032b44", {}) or {})
     if (
-        int(rebuilt.get("return_value", -1)) != 0xFFFF
+        int(rebuilt.get("return_value", -1)) != 0x0804BC7F
         or len(rebuilt_rows) != 2
         or int(first_gate.get("return_value", -1)) != 0
         or str(dict(rebuilt_rows[0]).get("branch", "")) != "command_1_predispatch_reject_rebuild"
@@ -2715,7 +2769,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
     if (
         int(executable_primary.get("return_value", -1)) != 1
         or str(nested_primary.get("call_mode", "")) != "executable"
-        or int(dict(nested_primary.get("trace", {})).get("return_value", -1)) != 0xFFFF
+        or int(dict(nested_primary.get("trace", {})).get("return_value", -1)) != 0x0804BC7F
         or fx.battle.selected_unit_overlay_latch_0200fb0c != 0
     ):
         raise AssertionError(f"0x08032EF0 -> 0x0804BC54 executable bridge mismatch: {executable_primary}")
@@ -2767,8 +2821,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
             raise AssertionError(f"0x08032EF0 {label} selected a fallback")
 
     # 0x0802C85C performs a second 0x0802C658 call.  A zero result exits
-    # before coordinate/UI work; its native r0 is a local stack address and is
-    # not assigned a guessed stable value.
+    # before coordinate/UI work; every exit returns its only caller's saved LR.
     fx = new_occupied_fixture()
     enemy_zero = enemy_dispatch(
         fx,
@@ -2778,14 +2831,16 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
     )
     if (
         str(enemy_zero.get("return_reason", "")) != "internal_availability_count_zero"
+        or int(enemy_zero.get("return_value", -1)) != 0x0804BCD1
         or dict(enemy_zero.get("coordinate_source", {}))
         or dict(enemy_zero.get("menu_080bf360", {}))
-        or bool(dict(enemy_zero.get("native_return", {})).get("stable_value_available", True))
+        or str(dict(enemy_zero.get("native_return", {})).get("source", ""))
+        != "saved_lr_popped_into_r0_at_0x0802c9d2"
     ):
         raise AssertionError(f"0x0802C85C internal count-zero mismatch: {enemy_zero}")
 
     # Cancel always closes the menu, touches no materialized action/raw state,
-    # and leaves native r0 owned by 0x080BC254.  Target 0xFFFF changes only the
+    # and returns saved LR 0x0804BCD1.  Target 0xFFFF changes only the
     # coordinate source to current-selected.
     fx = new_occupied_fixture()
     before_enemy = {
@@ -2801,8 +2856,10 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
     enemy_cancel = enemy_dispatch(fx)
     if (
         str(enemy_cancel.get("return_reason", "")) != "menu_cancel_0xffff"
+        or int(enemy_cancel.get("return_value", -1)) != 0x0804BCD1
         or str(dict(enemy_cancel.get("coordinate_source", {})).get("branch", "")) != "target_officer"
-        or str(dict(enemy_cancel.get("native_return", {})).get("source", "")) != "0x080BC254_r0"
+        or str(dict(enemy_cancel.get("native_return", {})).get("source", ""))
+        != "saved_lr_popped_into_r0_at_0x0802c9d2"
         or bytes(fx.state.gba_officer_runtime_a_table_raw) != before_enemy["runtime_a"]
         or bytes(fx.state.gba_officer_runtime_b_table_raw) != before_enemy["runtime_b"]
         or bytes(fx.battle.battle_template_init_block) != before_enemy["init"]
@@ -2826,7 +2883,8 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
 
     # Sparse flags map visible index 1 to raw slot 2 / command id 22.  The
     # 0x080CBB3C bx-r3 thunk receives selected/target in r0/r1, retains target
-    # in r2, and passes the handler's full r0 through unchanged.
+    # in r2.  The handler r0 is visible only in the trace and is overwritten by
+    # the dispatcher's saved-LR epilogue.
     fx = new_occupied_fixture()
     sparse_enemy = enemy_dispatch(
         fx,
@@ -2846,13 +2904,39 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
         int(sparse_enemy.get("selected_raw_slot", -1)) != 2
         or int(sparse_enemy.get("selected_command_id", -1)) != 22
         or int(sparse_enemy.get("selected_dispatch_ptr_thumb", 0)) != 0x0802A539
-        or int(sparse_enemy.get("return_value", -1)) != 0x89ABCDEF
+        or int(sparse_enemy.get("return_value", -1)) != 0x0804BCD1
+        or int(sparse_call.get("handler_native_r0_if_recorded", -1)) != 0x89ABCDEF
         or int(sparse_regs.get("r0_selected_officer_id", -1)) != int(fx.actor.id)
         or int(sparse_regs.get("r1_target_officer_id", -1)) != int(fx.target.id)
         or int(sparse_regs.get("r2_residual_target_officer_id", -1)) != int(fx.target.id)
         or int(sparse_regs.get("r3_dispatch_ptr_thumb", 0)) != 0x0802A539
     ):
         raise AssertionError(f"0x0802C85C sparse/register return mismatch: {sparse_enemy}")
+
+    # Raw slot zero can execute the closed 0x08028CF0 body.  The handler sees
+    # LR 0x0802C9CF from the bx-r3 thunk, while 0x0802C85C itself returns its
+    # own saved LR 0x0804BCD1 to BC54.
+    fx = new_occupied_fixture()
+    normal_enemy = enemy_dispatch(
+        fx,
+        flags=(1, 0, 0, 0, 0, 0, 0),
+        choice=0,
+        normal_call={},
+    )
+    normal_dispatch = dict(normal_enemy.get("handler_dispatch", {}) or {})
+    normal_apply = dict(normal_dispatch.get("explicit_trace", {}) or {})
+    normal_native = dict(normal_apply.get("native_return", {}) or {})
+    if (
+        int(normal_enemy.get("return_value", -1)) != 0x0804BCD1
+        or str(normal_dispatch.get("call_mode", "")) != "executable_normal_handler_08028cf0"
+        or int(normal_dispatch.get("handler_native_r0_if_recorded", -1)) != 0x0802C9CF
+        or int(normal_native.get("return_value", -1)) != 0x0802C9CF
+        or int(fx.actor.battle_runtime_b16) != 0
+        or (int(fx.actor.battle_runtime_flags1a) & 0x80) == 0
+        or int(normal_apply.get("actor_cost_delta", 0)) not in (1, 2, 3)
+        or not bool(dict(normal_apply.get("mutual_damage", {}) or {}).get("ok", False))
+    ):
+        raise AssertionError(f"0x0802C85C executable normal handler mismatch: {normal_enemy}")
 
     # Every table entry is bound to its exact command id and odd Thumb pointer.
     enemy_ptrs = tuple(battle_loop_module.GBA_BATTLE_ENEMY_TARGET_DISPATCH)
@@ -2873,7 +2957,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
             int(dispatched_enemy.get("selected_raw_slot", -1)) != slot
             or int(dispatched_enemy.get("selected_command_id", -1)) != 20 + slot
             or int(dispatched_enemy.get("selected_dispatch_ptr_thumb", 0)) != int(expected_ptr)
-            or int(dispatched_enemy.get("return_value", -1)) != 0xA0000000 + slot
+            or int(dispatched_enemy.get("return_value", -1)) != 0x0804BCD1
         ):
             raise AssertionError(
                 f"0x0802C85C handler table slot {slot} mismatch: {dispatched_enemy}"
@@ -3067,7 +3151,13 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
     if (
         int(executable_enemy.get("return_value", -1)) != 1
         or str(nested_enemy.get("call_mode", "")) != "executable"
-        or int(nested_enemy_trace.get("return_value", -1)) != 0xDEADBEEF
+        or int(nested_enemy_trace.get("return_value", -1)) != 0x0804BCD1
+        or int(
+            dict(nested_enemy_trace.get("handler_dispatch", {}) or {}).get(
+                "handler_native_r0_if_recorded",
+                -1,
+            )
+        ) != 0xDEADBEEF
         or str(outer_availability.get("call_instance", "")) != "outer_bc54"
         or str(inner_availability.get("call_instance", "")) != "inner_2c85c"
         or fx.battle.selected_unit_overlay_latch_0200fb0c != 0
@@ -3606,6 +3696,142 @@ def audit_normal_attack() -> None:
     if not bool(damage.get("ok", False)):
         raise AssertionError(f"normal attack damage detail was not successful\n{record}")
     _assert_no_true_pending("normal_attack_damage", damage)
+
+    class RecordingRng(_SeqRng):
+        def __init__(self) -> None:
+            super().__init__((0, 0, 0, 0, 0, 0, 1))
+            self.uppers: list[int] = []
+
+        def rand(self, upper: int) -> int:
+            self.uppers.append(int(upper))
+            return super().rand(upper)
+
+    def sync_runtime_b(fx: BattleFixture, officer: Any, unit: Any, troops: int) -> None:
+        troops_i = max(0, int(troops))
+        officer.battle_runtime_b12 = troops_i
+        officer.battle_runtime_b14 = 80
+        officer.battle_runtime_b15 = 90
+        officer.battle_runtime_b16 = 8
+        officer.battle_side_cost_byte = 10
+        unit.soldiers = troops_i
+        unit.runtime_readiness_byte = 8
+        flags_raw = int(getattr(officer, "battle_runtime_flags1a", -1))
+        if not 0 <= flags_raw <= 0xFFFF:
+            raise AssertionError("normal-handler fixture lacks runtime-B +0x1A")
+        flags = flags_raw & ~0x80
+        officer.battle_runtime_flags1a = flags
+        unit.battle_runtime_flags1a = flags
+        record = bytearray(bytes(getattr(officer, "gba_runtime_b_raw_record", b"") or bytes(0x1C)))
+        if len(record) < 0x1C:
+            raise AssertionError("normal-handler runtime-B record is truncated")
+        record[0x07] = 10
+        record[0x12:0x14] = troops_i.to_bytes(2, "little")
+        record[0x14] = 80
+        record[0x15] = 90
+        record[0x16] = 8
+        record[0x1A:0x1C] = flags.to_bytes(2, "little")
+        officer.gba_runtime_b_raw_record = bytes(record)
+        table = bytearray(bytes(fx.state.gba_officer_runtime_b_table_raw))
+        start = (int(officer.id) - 1) * 0x1C
+        if start < 0 or start + 0x1C > len(table):
+            raise AssertionError("normal-handler runtime-B table cannot address officer")
+        table[start:start + 0x1C] = record
+        fx.state.gba_officer_runtime_b_table_raw = bytes(table)
+
+    expected_common = (
+        0x0803BB48,
+        0x08028990,
+        0x0805B044,
+        0x0805C194,
+        0x08071500,
+        0x0805B88C,
+        0x080377D8,
+        0x0805ACF8,
+    )
+    cases = (
+        ("both_alive", 700, 700, "", expected_common + (0x0805ACF8,)),
+        ("target_zero", 700, 1, "target", expected_common + (0x0805BC24, 0x0805E788)),
+        ("actor_zero", 1, 700, "actor", expected_common + (0x0805ACF8, 0x0805BC24, 0x0805E788)),
+        ("both_zero", 1, 1, "target", expected_common + (0x0805BC24, 0x0805E788)),
+    )
+    for label, actor_troops, target_troops, defeat_subject, expected_order in cases:
+        fx = _new_fixture()
+        sync_runtime_b(fx, fx.actor, fx.actor_unit, actor_troops)
+        sync_runtime_b(fx, fx.target, fx.target_unit, target_troops)
+        runtime_a_before = bytes(fx.state.gba_officer_runtime_a_table_raw)
+        runtime_b_before = bytes(fx.state.gba_officer_runtime_b_table_raw)
+        global_before = bytes(getattr(fx.state, "gba_global_02013500_raw", b"") or b"")
+        original_rng = battle_contact_module.rng
+        sequence = RecordingRng()
+        battle_contact_module.rng = sequence
+        try:
+            applied = battle_contact_module.gba_battle_attack_apply_normal(
+                fx.state,
+                int(fx.actor.id),
+                int(fx.target.id),
+                caller_return_thumb=0x0802C9CF,
+            )
+        finally:
+            battle_contact_module.rng = original_rng
+        if tuple(sequence.uppers) != (0x29, 0x32, 10, 0x29, 0x32, 15, 3):
+            raise AssertionError(f"0x08028CF0 {label} RNG order mismatch: {sequence.uppers}")
+        action_end = dict(applied.get("action_end_0805c194", {}) or {})
+        native_return = dict(applied.get("native_return", {}) or {})
+        state_diff = dict(applied.get("state_diff", {}) or {})
+        defeat_call = dict(applied.get("defeat_tail_call", {}) or {})
+        runtime_b_after = bytes(fx.state.gba_officer_runtime_b_table_raw)
+        changed_offsets = tuple(state_diff.get("runtime_b_changed_offsets", ()) or ())
+        actor_start = (int(fx.actor.id) - 1) * 0x1C
+        target_start = (int(fx.target.id) - 1) * 0x1C
+        allowed_offsets = {
+            *(actor_start + offset for offset in (0x07, 0x12, 0x13, 0x14, 0x15, 0x16, 0x1A, 0x1B)),
+            *(target_start + offset for offset in (0x12, 0x13, 0x14, 0x15)),
+        }
+        required_offsets = {
+            actor_start + 0x07,
+            actor_start + 0x16,
+            actor_start + 0x1A,
+        }
+        if not ({actor_start + 0x12, actor_start + 0x13} & set(changed_offsets)):
+            raise AssertionError(f"0x08028CF0 {label} actor +0x12 did not change: {changed_offsets}")
+        if not ({target_start + 0x12, target_start + 0x13} & set(changed_offsets)):
+            raise AssertionError(f"0x08028CF0 {label} target +0x12 did not change: {changed_offsets}")
+        if (
+            tuple(applied.get("call_order", ()) or ()) != tuple(expected_order)
+            or str(applied.get("defeat_tail_subject", "")) != defeat_subject
+            or int(action_end.get("readiness_before", -1)) != 8
+            or int(action_end.get("readiness_after", -1)) != 0
+            or not bool(action_end.get("action_ended_after", False))
+            or int(native_return.get("return_value", 0)) != 0x0802C9CF
+            or int(dict(applied.get("cost_rng_08071500", {}) or {}).get("handler_local_rng_call_count", 0)) != 1
+            or int(dict(applied.get("cost_rng_08071500", {}) or {}).get("delta", 0)) != 2
+            or int(fx.actor.battle_runtime_b16) != 0
+            or (int(fx.actor.battle_runtime_flags1a) & 0x80) == 0
+            or bytes(fx.state.gba_officer_runtime_a_table_raw) != runtime_a_before
+            or bytes(getattr(fx.state, "gba_global_02013500_raw", b"") or b"") != global_before
+            or tuple(state_diff.get("runtime_a_changed_offsets", ()) or ())
+            or tuple(state_diff.get("battle_global_changed_offsets", ()) or ())
+            or not bool(state_diff.get("route_work_unchanged", False))
+            or not bool(state_diff.get("position_facing_unchanged", False))
+            or not required_offsets.issubset(set(changed_offsets))
+            or not set(changed_offsets).issubset(allowed_offsets)
+            or changed_offsets != tuple(
+                index for index, pair in enumerate(zip(runtime_b_before, runtime_b_after))
+                if pair[0] != pair[1]
+            )
+        ):
+            raise AssertionError(f"0x08028CF0 {label} apply mismatch: {applied}")
+        if defeat_subject:
+            expected_id = int(fx.target.id) if defeat_subject == "target" else int(fx.actor.id)
+            opponent = fx.actor if defeat_subject == "target" else fx.target
+            opponent_class = int(getattr(opponent, "battle_entry_battle_class", -1)) & 0xFF
+            defeat_args = tuple(defeat_call.get("args", ()) or ())
+            if defeat_args != (expected_id, opponent_class, 1, 0):
+                raise AssertionError(f"0x08028CF0 {label} defeat subject mismatch: {defeat_call}")
+        elif bool(defeat_call.get("called", True)):
+            raise AssertionError(f"0x08028CF0 {label} unexpectedly called defeat tail: {defeat_call}")
+        if label == "both_zero" and not bool(applied.get("both_zero_target_branch_wins", False)):
+            raise AssertionError(f"0x08028CF0 both-zero branch priority mismatch: {applied}")
 
 
 def audit_cooperative_attack() -> None:

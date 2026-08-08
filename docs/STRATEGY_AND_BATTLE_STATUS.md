@@ -352,13 +352,20 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   不重复写入。
 - 同-root path 的 `0x08032EF0` 已作为 strict primary-menu dispatcher 接入：
   11-slot visibility、visible choice 到 raw command id 的映射、command `1` 的
-  `0x08032B44` reject/rebuild、固定 pointer dispatch、cancel `0xFFFF` 与 handler
-  `r0` 透传保持 ROM 顺序。availability/UI input 和具体 handler 仍显式。
+  `0x08032B44` reject/rebuild 和固定 pointer dispatch 保持 ROM 顺序。cancel 的
+  `0xFFFF` 与 handler `r0` 都会被 epilogue 的 saved LR 覆盖；唯一 caller 下三类
+  退出均返回 `0x0804BC7F`。availability/UI input 和具体 handler 仍显式。
 - enemy path 的 `0x0802C85C` 已作为 strict 7-slot dispatcher 接入：internal
   `0x0802C658`、target/selected 坐标分支、visible choice 到 raw slot、固定
-  handler table、`0x080CBB3C = bx r3` 的 `r0/r1/r2/r3` 桥和完整 handler `r0`
-  透传均保持 ROM 顺序。BC54 与 2C85C 的两次 availability 独立显式；count-zero
-  与 cancel 不伪造稳定 native return。
+  handler table 与 `0x080CBB3C = bx r3` 的 `r0/r1/r2/r3` 桥保持 ROM 顺序；
+  count-zero、cancel 和 handler 三类退出均由 epilogue 返回 saved LR
+  `0x0804BCD1`。BC54 与 2C85C 的两次 availability 独立显式。
+- enemy raw slot 0 的 `0x08028CF1/0x08028CF0` `通常` handler 已接入：完整
+  216-byte body、13 个 BL、七个 direct caller、table pointer、saved-LR return、
+  严格 RNG 顺序和四种存亡分支均由 ROM/fixture 固定。它执行双方 runtime-B
+  `+0x12` 互伤、归零 `+0x14/+0x15` 清理、linked-root `+0x16/+0x1A`
+  action-end、linked member `+0x07` cost，并保持 runtime-A、battle global、位置、
+  朝向和 route-work 不变；双方同时归零时先执行 target 击破分支。
 - `0x0804BC0C` 清 `0x0200FB0C/+0x0E` paired latch，`0x0804BD64` 只按
   selected linked-root action-ended bit 返回；完整 body hash、`0x0804C00C` 的 5 个、
   `0x0804C200` 的 20 个、`0x0804BC54` 的 17 个和 `0x0804BD8C` 的 30 个 Thumb
@@ -378,8 +385,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 仍需精确证明并接入：
 
 - `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
-  `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 的 7 个具体 handler、
-  `0x0802BF6C` 门攻击本体、普通攻击/待机和最终 apply tail；C200/C3FC/BD8C/
+  `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler、
+  `0x0802BF6C` 门攻击本体、普通移动/待机和最终 apply tail；C200/C3FC/BD8C/
   BC54/32EF0/2C85C 连续控制桥已接入，不能据此宣称普通玩家行动或战场 COM
   已闭合。
 - `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE`。

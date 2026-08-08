@@ -1152,11 +1152,16 @@ def _unit_strength(state: Any, officer: Any, unit: Any | None = None) -> int:
 
 
 def _rand(n: int) -> int:
-    n = max(1, int(n))
-    try:
-        return int(rng.rand(n)) % n
-    except Exception:
-        return 0
+    upper = int(n)
+    if upper <= 0:
+        raise ValueError(f'0x08071500 upper bound must be positive, got {upper}')
+    rand_fn = getattr(rng, 'rand', None)
+    if not callable(rand_fn):
+        raise ValueError('0x08071500 requires the ROM RNG rand() surface')
+    value = int(rand_fn(upper))
+    if not 0 <= value < upper:
+        raise ValueError(f'0x08071500 returned out-of-range value {value} for {upper}')
+    return value
 
 
 def _ratio100(a: int, b: int) -> int:
@@ -1628,16 +1633,106 @@ def gba_battle_damage_random_block(base: int, num: int, den: int) -> dict[str, A
     }
 
 
+def _patch_runtime_b_raw_field(
+    state: Any,
+    officer: Any,
+    *,
+    offset: int,
+    size: int,
+    value: int,
+    label: str,
+) -> dict[str, Any]:
+    """Write one confirmed runtime-B field to every materialized raw mirror."""
+    if officer is None:
+        raise ValueError(f'{label} requires a materialized officer')
+    officer_id = int(getattr(officer, 'id', -1))
+    offset_i = int(offset)
+    size_i = int(size)
+    if size_i not in (1, 2) or offset_i < 0 or offset_i + size_i > 0x1C:
+        raise ValueError(f'{label} invalid runtime-B field +0x{offset_i:X}/0x{size_i:X}')
+    mask = (1 << (size_i * 8)) - 1
+    value_i = int(value) & mask
+
+    record_raw = getattr(officer, 'gba_runtime_b_raw_record', b'')
+    if isinstance(record_raw, memoryview):
+        record_raw = record_raw.tobytes()
+    elif isinstance(record_raw, bytearray):
+        record_raw = bytes(record_raw)
+    record_before: int | None = None
+    record_patched = False
+    if record_raw:
+        if not isinstance(record_raw, bytes) or len(record_raw) < 0x1C:
+            raise ValueError(f'{label} runtime-B officer record is truncated')
+        record_buf = bytearray(record_raw)
+        record_before = int.from_bytes(record_buf[offset_i:offset_i + size_i], 'little')
+        record_buf[offset_i:offset_i + size_i] = value_i.to_bytes(size_i, 'little')
+        officer.gba_runtime_b_raw_record = bytes(record_buf)
+        record_patched = True
+
+    table_raw = getattr(state, 'gba_officer_runtime_b_table_raw', b'') if state is not None else b''
+    if isinstance(table_raw, memoryview):
+        table_raw = table_raw.tobytes()
+    elif isinstance(table_raw, bytearray):
+        table_raw = bytes(table_raw)
+    table_before: int | None = None
+    table_write_offset: int | None = None
+    table_patched = False
+    if table_raw:
+        if not isinstance(table_raw, bytes):
+            raise ValueError(f'{label} runtime-B table mirror must be bytes')
+        if not 1 <= officer_id <= 400:
+            raise ValueError(f'{label} cannot address officer {officer_id} in runtime-B table')
+        table_write_offset = (officer_id - 1) * 0x1C + offset_i
+        if len(table_raw) < table_write_offset + size_i:
+            raise ValueError(f'{label} runtime-B table mirror is truncated for officer {officer_id}')
+        table_buf = bytearray(table_raw)
+        table_before = int.from_bytes(
+            table_buf[table_write_offset:table_write_offset + size_i],
+            'little',
+        )
+        table_buf[table_write_offset:table_write_offset + size_i] = value_i.to_bytes(size_i, 'little')
+        state.gba_officer_runtime_b_table_raw = bytes(table_buf)
+        table_patched = True
+    return {
+        'label': str(label),
+        'officer_id': int(officer_id),
+        'field_offset': int(offset_i),
+        'field_size': int(size_i),
+        'value': int(value_i),
+        'record_before': record_before,
+        'record_patched': bool(record_patched),
+        'table_before': table_before,
+        'table_write_offset': table_write_offset,
+        'table_patched': bool(table_patched),
+    }
+
+
 def _subtract_runtime_b12(state: Any, officer: Any, unit: Any | None, amount: int) -> tuple[int, int]:
     before = _troops(state, officer, unit)
     loss = min(before, max(0, int(amount)))
     after = max(0, before - loss)
     _set_troops(state, officer, unit, after)
+    _patch_runtime_b_raw_field(
+        state,
+        officer,
+        offset=0x12,
+        size=2,
+        value=after,
+        label='0x0805AD9C runtime-B +0x12',
+    )
     if after == 0:
-        for attr in ('battle_runtime_b14', 'battle_runtime_b15'):
+        for field_offset, attr in ((0x14, 'battle_runtime_b14'), (0x15, 'battle_runtime_b15')):
             if hasattr(officer, attr):
                 try: setattr(officer, attr, 0)
                 except Exception: pass
+            _patch_runtime_b_raw_field(
+                state,
+                officer,
+                offset=field_offset,
+                size=1,
+                value=0,
+                label=f'0x0805AD9C runtime-B +0x{field_offset:02X} zero tail',
+            )
     return loss, after
 
 
@@ -1735,9 +1830,9 @@ def gba_battle_mutual_damage_resolver(state: Any, actor_id: int, target_id: int,
     return rec
 
 
-def _add_battle_cost_byte_to_linked_unit(state: Any, officer: Any, amount: int) -> list[dict[str, int]]:
+def _add_battle_cost_byte_to_linked_unit(state: Any, officer: Any, amount: int) -> list[dict[str, Any]]:
     amount_i = max(0, int(amount))
-    out: list[dict[str, int]] = []
+    out: list[dict[str, Any]] = []
     for member in _linked_member_officers(state, officer):
         before = max(0, int(getattr(member, 'battle_side_cost_byte', 0))) & 0xFF
         after = min(0xFA, before + amount_i)
@@ -1745,7 +1840,20 @@ def _add_battle_cost_byte_to_linked_unit(state: Any, officer: Any, amount: int) 
             member.battle_side_cost_byte = after
         except Exception:
             pass
-        out.append({'officer_id': int(getattr(member, 'id', -1)), 'before': before, 'after': after})
+        raw_write = _patch_runtime_b_raw_field(
+            state,
+            member,
+            offset=0x07,
+            size=1,
+            value=after,
+            label='0x0805B88C -> 0x08007F54 runtime-B +0x07',
+        )
+        out.append({
+            'officer_id': int(getattr(member, 'id', -1)),
+            'before': before,
+            'after': after,
+            'raw_write': raw_write,
+        })
     return out
 
 
@@ -1756,6 +1864,74 @@ def _refresh_readiness_identity(officer: Any) -> int:
     except Exception:
         pass
     return value
+
+
+def _consume_linked_root_action_0805c194(state: Any, officer: Any) -> dict[str, Any]:
+    """Apply ``0x0805C194(officer, 0x0805B044(officer))`` exactly."""
+    if officer is None:
+        raise ValueError('0x0805C194 requires a materialized actor')
+    actor_id = int(getattr(officer, 'id', -1))
+    actor_unit = _find_battle_unit(state, actor_id)
+    root_ids = [
+        int(getattr(obj, 'linked_root_officer_id'))
+        for obj in (officer, actor_unit)
+        if obj is not None and hasattr(obj, 'linked_root_officer_id')
+    ]
+    if not root_ids or any(root_id < 0 for root_id in root_ids):
+        raise ValueError('0x0805C194 requires a materialized linked-root id')
+    if len(set(root_ids)) != 1:
+        raise ValueError(f'0x0805C194 linked-root mirrors diverged: {tuple(root_ids)}')
+    root_id = int(root_ids[0])
+    root = _find_officer(state, root_id)
+    if root is None:
+        raise ValueError(f'0x0805C194 requires linked-root officer {root_id}')
+    root_unit = _find_battle_unit(state, root_id)
+    readiness_before = int(getattr(root, 'battle_runtime_b16', -1))
+    flags_before = int(getattr(root, 'battle_runtime_flags1a', -1))
+    if not 0 <= readiness_before <= 0xFF:
+        raise ValueError(f'0x0805B044 requires materialized root readiness for officer {root_id}')
+    if not 0 <= flags_before <= 0xFFFF:
+        raise ValueError(f'0x0805C10C requires materialized root +0x1A for officer {root_id}')
+    readiness_after = 0
+    flags_after = (flags_before | 0x80) & 0xFFFF
+    root.battle_runtime_b16 = readiness_after
+    root.battle_runtime_flags1a = flags_after
+    if root_unit is not None:
+        root_unit.runtime_readiness_byte = readiness_after
+        root_unit.battle_runtime_flags1a = flags_after
+    readiness_raw = _patch_runtime_b_raw_field(
+        state,
+        root,
+        offset=0x16,
+        size=1,
+        value=readiness_after,
+        label='0x0805C194 -> 0x0805B070 runtime-B +0x16',
+    )
+    flags_raw = _patch_runtime_b_raw_field(
+        state,
+        root,
+        offset=0x1A,
+        size=2,
+        value=flags_after,
+        label='0x0805C194 -> 0x0805C10C runtime-B +0x1A',
+    )
+    return {
+        'apply_addr': GBA_BATTLE_RUNTIME_B16_SETTER_ADDR,
+        'readiness_getter_addr': GBA_BATTLE_RUNTIME_B16_GETTER_ADDR,
+        'readiness_setter_addr': 0x0805B070,
+        'action_ended_setter_addr': 0x0805C10C,
+        'linked_root_officer_id': int(root_id),
+        'amount_u8_from_0805b044': int(readiness_before),
+        'readiness_before': int(readiness_before),
+        'readiness_after': int(readiness_after),
+        'flags1a_before': int(flags_before),
+        'flags1a_after': int(flags_after),
+        'action_ended_before': bool(flags_before & 0x80),
+        'action_ended_after': True,
+        'readiness_raw_write': readiness_raw,
+        'flags1a_raw_write': flags_raw,
+        'return_value': int(readiness_after),
+    }
 
 
 def gba_battle_attack_presenter_packet(record: Mapping[str, Any], *, phase: str = 'result') -> dict[str, Any]:
@@ -8470,32 +8646,152 @@ def gba_battle_local_attack_shell(
     return record
 
 
-def gba_battle_attack_apply_normal(state: Any, actor_id: int, target_id: int) -> dict[str, Any]:
-    """Modeled ``0x08028CF0(actor,target)`` single-target ``通常`` apply.
+def gba_battle_attack_apply_normal(
+    state: Any,
+    actor_id: int,
+    target_id: int,
+    *,
+    caller_return_thumb: int | None = None,
+) -> dict[str, Any]:
+    """Execute ``0x08028CF0(actor,target)`` single-target ``通常`` apply.
 
-    Confirmed native order:
-    pre-result presenter -> mutual damage mode 1 -> readiness identity setter
-    -> linked-root battle-cost add ``rand(3)+1`` -> result presenter -> defeat
-    tail check.  Only numeric damage and cost byte are mutated here.
+    The function is native-``void`` in practice: its epilogue pops the saved LR
+    into ``r0`` and branches through it.  ``caller_return_thumb`` therefore
+    describes the observable native ``r0`` for a concrete caller; it is never a
+    damage or defeat result.
     """
+    actor_id_i = int(actor_id)
+    target_id_i = int(target_id)
+    if not 0 <= actor_id_i <= 0xFFFF or not 0 <= target_id_i <= 0xFFFF:
+        raise ValueError('0x08028CF0 requires u16 actor and target ids')
     actor = _find_officer(state, int(actor_id))
     target = _find_officer(state, int(target_id))
     if actor is None or target is None:
-        return {'ok': False, 'reason': 'actor_or_target_not_found', 'attack_apply_addr': GBA_BATTLE_ATTACK_APPLY_ADDR}
+        raise ValueError(f'0x08028CF0 requires materialized actor/target {actor_id_i}/{target_id_i}')
+    actor_unit = _find_battle_unit(state, actor_id_i)
+    target_unit = _find_battle_unit(state, target_id_i)
+    if actor_unit is None or target_unit is None:
+        raise ValueError(f'0x08028CF0 requires materialized battle units {actor_id_i}/{target_id_i}')
+    native_return_value: int | None = None
+    if caller_return_thumb is not None:
+        native_return_value = int(caller_return_thumb)
+        if not 0 <= native_return_value <= 0xFFFFFFFF or (native_return_value & 1) == 0:
+            raise ValueError('0x08028CF0 caller return must be an odd Thumb u32 address')
+
+    runtime_a_before = bytes(getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b'')
+    runtime_b_before = bytes(getattr(state, 'gba_officer_runtime_b_table_raw', b'') or b'')
+    global_before = bytes(getattr(state, 'gba_global_02013500_raw', b'') or b'')
+    battle = _battle(state)
+    route_before = (
+        tuple(getattr(battle, 'route_score_grid', ()) or ()),
+        tuple(getattr(battle, 'route_reverse_dir_buffer', ()) or ()),
+        dict(getattr(battle, 'route_work_snapshot', {}) or {}),
+        dict(getattr(battle, 'last_route_build', {}) or {}),
+    ) if battle is not None else ((), (), {}, {})
+    position_before = {
+        'actor_xy': _unit_xy(state, actor, actor_unit),
+        'target_xy': _unit_xy(state, target, target_unit),
+        'actor_facing': int(getattr(actor_unit, 'facing', getattr(actor, 'battle_facing', -1))),
+        'target_facing': int(getattr(target_unit, 'facing', getattr(target, 'battle_facing', -1))),
+    }
+
+    pre_presenter = gba_battle_attack_presenter_packet(
+        {
+            'actor_officer_id': actor_id_i,
+            'target_officer_id': target_id_i,
+            'family': 'normal_attack_0x08028CF0',
+        },
+        phase='pre_attack',
+    )
     damage = gba_battle_mutual_damage_resolver(state, int(actor_id), int(target_id), mode=GBA_BATTLE_ATTACK_MODE_NORMAL)
     if not bool(damage.get('ok', False)):
-        return {'ok': False, 'reason': damage.get('reason', 'mutual_damage_failed'), 'damage': damage, 'attack_apply_addr': GBA_BATTLE_ATTACK_APPLY_ADDR}
-    readiness = _refresh_readiness_identity(actor)
-    cost_delta = _rand(3) + 1
+        raise ValueError(f'0x08028990 failed inside 0x08028CF0: {damage.get("reason", "unknown")}')
+    action_end = _consume_linked_root_action_0805c194(state, actor)
+    cost_roll = _rand(3)
+    cost_delta = cost_roll + 1
     cost_trace = _add_battle_cost_byte_to_linked_unit(state, actor, cost_delta)
     target_defeated = int(damage.get('target_troops_after', 0) or 0) == 0
     actor_defeated = int(damage.get('actor_troops_after', 0) or 0) == 0
     defeat_tail_subject = 'target' if target_defeated else 'actor' if actor_defeated else ''
+    result_presenter = gba_battle_attack_presenter_packet(
+        {
+            'actor_officer_id': actor_id_i,
+            'target_officer_id': target_id_i,
+            'target_loss': int(damage.get('target_loss', 0) or 0),
+            'actor_loss': int(damage.get('actor_loss', 0) or 0),
+            'target_defeated': target_defeated,
+            'actor_defeated': actor_defeated,
+            'family': 'normal_attack_0x08028CF0',
+        },
+        phase='result',
+    )
+    defeat_tail: dict[str, Any]
+    defeat_call: dict[str, Any]
+    if target_defeated:
+        opponent_class = _battle_unit_class_0805bc24(actor, actor_unit)
+        if opponent_class < 0:
+            raise ValueError('0x08028CF0 target defeat branch requires actor battle class')
+        defeat_call = {
+            'branch': 'target_zero_checked_first',
+            'call_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR,
+            'args': (target_id_i, int(opponent_class) & 0xFF, 1, 0),
+        }
+        defeat_tail = gba_battle_defeat_apply_tail_shell(
+            state,
+            target_id_i,
+            reason='normal_attack',
+            family='normal_attack_0x08028CF0',
+        )
+    elif actor_defeated:
+        opponent_class = _battle_unit_class_0805bc24(target, target_unit)
+        if opponent_class < 0:
+            raise ValueError('0x08028CF0 actor defeat branch requires target battle class')
+        defeat_call = {
+            'branch': 'actor_zero_after_target_nonzero',
+            'call_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR,
+            'args': (actor_id_i, int(opponent_class) & 0xFF, 1, 0),
+        }
+        defeat_tail = gba_battle_defeat_apply_tail_shell(
+            state,
+            actor_id_i,
+            reason='normal_attack',
+            family='normal_attack_0x08028CF0',
+        )
+    else:
+        defeat_call = {'branch': 'both_nonzero', 'call_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR, 'called': False}
+        defeat_tail = {
+            'ok': True,
+            'defeated': False,
+            'defeat_apply_tail_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR,
+            'native_defeat_apply_presenter_pending': False,
+        }
+
+    runtime_a_after = bytes(getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b'')
+    runtime_b_after = bytes(getattr(state, 'gba_officer_runtime_b_table_raw', b'') or b'')
+    global_after = bytes(getattr(state, 'gba_global_02013500_raw', b'') or b'')
+    route_after = (
+        tuple(getattr(battle, 'route_score_grid', ()) or ()),
+        tuple(getattr(battle, 'route_reverse_dir_buffer', ()) or ()),
+        dict(getattr(battle, 'route_work_snapshot', {}) or {}),
+        dict(getattr(battle, 'last_route_build', {}) or {}),
+    ) if battle is not None else ((), (), {}, {})
+    position_after = {
+        'actor_xy': _unit_xy(state, actor, actor_unit),
+        'target_xy': _unit_xy(state, target, target_unit),
+        'actor_facing': int(getattr(actor_unit, 'facing', getattr(actor, 'battle_facing', -1))),
+        'target_facing': int(getattr(target_unit, 'facing', getattr(target, 'battle_facing', -1))),
+    }
+
+    def changed_offsets(before: bytes, after: bytes) -> tuple[int, ...]:
+        if len(before) != len(after):
+            return tuple(range(max(len(before), len(after))))
+        return tuple(index for index, pair in enumerate(zip(before, after)) if pair[0] != pair[1])
+
     return {
         'ok': True,
-        'actor_officer_id': int(actor_id),
+        'actor_officer_id': actor_id_i,
         'actor_name': str(getattr(actor, 'name', actor_id)),
-        'target_officer_id': int(target_id),
+        'target_officer_id': target_id_i,
         'target_name': str(getattr(target, 'name', target_id)),
         'mode': GBA_BATTLE_ATTACK_MODE_NORMAL,
         'target_loss': int(damage.get('target_loss', 0) or 0),
@@ -8507,14 +8803,61 @@ def gba_battle_attack_apply_normal(state: Any, actor_id: int, target_id: int) ->
         'target_defeated': target_defeated,
         'actor_defeated': actor_defeated,
         'defeat_tail_subject': defeat_tail_subject,
-        'readiness_after_identity_set': readiness,
+        'both_zero_target_branch_wins': bool(target_defeated and actor_defeated),
+        'action_end_0805c194': dict(action_end),
+        'readiness_after_action_end': int(action_end['readiness_after']),
         'actor_cost_delta': cost_delta,
+        'cost_rng_08071500': {
+            'addr': 0x08071500,
+            'upper': 3,
+            'roll': int(cost_roll),
+            'delta': int(cost_delta),
+            'handler_local_rng_call_count': 1,
+        },
         'actor_cost_trace': tuple(cost_trace),
         'mutual_damage': dict(damage),
-        'pre_attack_presenter_packet': gba_battle_attack_presenter_packet({'actor_officer_id': int(actor_id), 'target_officer_id': int(target_id), 'family': 'normal_attack_0x08028CF0'}, phase='pre_attack'),
-        'result_presenter_packet': gba_battle_attack_presenter_packet({'actor_officer_id': int(actor_id), 'target_officer_id': int(target_id), 'target_loss': int(damage.get('target_loss', 0) or 0), 'actor_loss': int(damage.get('actor_loss', 0) or 0), 'target_defeated': target_defeated, 'actor_defeated': actor_defeated, 'family': 'normal_attack_0x08028CF0'}, phase='result'),
-        'defeat_tail': gba_battle_defeat_apply_tail_shell(state, int(target_id if target_defeated else actor_id), reason='normal_attack', family='normal_attack_0x08028CF0') if (target_defeated or actor_defeated) else {'ok': True, 'defeated': False, 'defeat_apply_tail_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR, 'native_defeat_apply_presenter_pending': False},
-        'command_prompt_packet': gba_battle_command_prompt_packet('normal_attack_0x08028CF0', int(actor_id), int(target_id)),
+        'pre_attack_presenter_packet': pre_presenter,
+        'result_presenter_packet': result_presenter,
+        'defeat_tail_call': defeat_call,
+        'defeat_tail': defeat_tail,
+        'call_order': (
+            0x0803BB48,
+            0x08028990,
+            0x0805B044,
+            0x0805C194,
+            0x08071500,
+            0x0805B88C,
+            0x080377D8,
+            0x0805ACF8,
+            *(
+                (0x0805BC24, 0x0805E788)
+                if target_defeated else
+                (0x0805ACF8, 0x0805BC24, 0x0805E788)
+                if actor_defeated else
+                (0x0805ACF8,)
+            ),
+        ),
+        'native_return': {
+            'semantic_result': False,
+            'source': 'saved_lr_popped_into_r0_at_0x08028dc2',
+            'caller_return_thumb': native_return_value,
+            'return_value': native_return_value,
+            'menu_dispatch_call_site': 0x0802C9CA,
+            'menu_dispatch_return_thumb': 0x0802C9CF,
+            'direct_call_sites': (0x08026A6A, 0x08026EAA, 0x08027082, 0x08029C22, 0x0802F7DC, 0x0802F8AC, 0x0802F996),
+        },
+        'state_diff': {
+            'runtime_a_changed_offsets': changed_offsets(runtime_a_before, runtime_a_after),
+            'runtime_b_changed_offsets': changed_offsets(runtime_b_before, runtime_b_after),
+            'battle_global_changed_offsets': changed_offsets(global_before, global_after),
+            'route_work_unchanged': route_before == route_after,
+            'position_facing_unchanged': position_before == position_after,
+            'position_before': position_before,
+            'position_after': position_after,
+            'direct_route_work_cleanup_called': False,
+            'direct_battle_global_write_called': False,
+            'direct_runtime_a_write_called': False,
+        },
         'attack_apply_addr': GBA_BATTLE_ATTACK_APPLY_ADDR,
         'contact_presenter_addr': GBA_BATTLE_CONTACT_PRESENTER_ADDR,
         'mutual_damage_resolver_addr': GBA_BATTLE_MUTUAL_DAMAGE_RESOLVER_ADDR,

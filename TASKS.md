@@ -30,17 +30,17 @@
 
 ## 当前迭代
 
-- 下一边界：闭合 `0x08028CF1/0x08028CF0` enemy-target `通常` handler 的 exact
-  actor/target 参数桥、确认/取消、命中与伤害下层、接触/动作结束和 native return。
-- 预期证据：固定准确函数边界、完整 body hash、全部 Thumb BL 与 direct/table
-  caller；逐项追踪 `0x0803BB48`、`0x08028990` 及后续 lower calls 的参数、返回、
-  RNG 顺序和 runtime-A/B、battle-global、route-work 前后差分。
-- 预计实现：只执行已由 ROM 证据闭合的 handler 控制与 apply 顺序；尚未闭合的
-  confirm、命中、伤害、动画或 presenter 必须显式输入，不使用现有玩法 API 猜测。
-- focused fixture：覆盖确认取消、失败/命中/击破、目标或资源无效、完整返回类别、
-  readiness/action-ended、目标/接触/伤害写入和 2C85C executable handler integration。
-- 明确不包含：`一斉/火矢/突撃/一騎` 等其余六个 enemy handler、32EF0 其余
-  handler、普通移动/待机最终 tail、`0x0804AE20` 全体和完整战场 COM。
+- 下一边界：闭合 turn-order 中 `0x0804C990 = TAIKI_KAIFUKU` 与
+  `0x0804CB40 = TAIKI_FIRE` 两段 per-step subrunner 的可执行状态桥。
+- 现有总文档已给出两段地址级 flow；本轮先逐项复核函数边界、BL、mode-ring 输入、
+  runtime-B `+0x12/+0x14/+0x15/+0x16/+0x17/+0x1A` 读写、RNG 调用和返回，再与
+  `0x0804CD3C` turn-order 顺序对接。
+- 实现只消费已物化的 mode ring、runtime-B raw mirror 和显式环境输入；无 eligible
+  unit、无 fire cell、状态拒绝或 RNG 未命中均保持 ROM 原分支，不补造待机行为。
+- focused fixture 需要覆盖空 ring、普通恢复、cap、状态阻断、火格处理、未处理、
+  linked-root/member、raw mirror 差分、RNG 顺序和两段返回。
+- 明确不包含：普通移动最终 tail、`0x0804AE20` 完整结果转换、其余六个 enemy
+  handler、11 个 primary handler 和完整战场 COM action priority。
 
 ## 协作仓库状态
 
@@ -280,12 +280,18 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   route-work。
 - `0x08032EF0` 已校正并闭合为 primary-menu dispatcher，而不是动作 apply 本体：
   唯一 caller、`0x08032B44/0x08032C24/0x08032EF0` 三段 body、两张 11-entry
-  table、`8/7` 个 BL、visible mapping、command-1 rebuild、cancel `0xFFFF` 和
-  handler `r0` 透传均有 ROM/raw fixture；11 个 handler 的状态副作用仍开放。
+  table、`8/7` 个 BL、visible mapping、command-1 rebuild 和 saved-LR epilogue
+  均有 ROM/raw fixture；cancel 内部值与 handler `r0` 都被覆盖，唯一 caller 下返回
+  `0x0804BC7F`；11 个 handler 的状态副作用仍开放。
 - `0x0802C85C` enemy-target dispatcher 已闭合：388-byte body、9 个 BL、唯一
   caller、`0x081E361C/0x081E362C` 两张 7-entry table、`0x080CBB3C` thunk、
   outer/inner availability、target sentinel、visible mapping、七个 pointer、寄存器
-  bridge 和完整 handler `r0` 透传均有 ROM/raw fixture；七个 handler 副作用仍开放。
+  bridge 和 saved-LR epilogue 均有 ROM/raw fixture；count-zero、cancel、handler 三类
+  退出都返回 `0x0804BCD1`；除 `通常` 外的六个 handler 副作用仍开放。
+- `0x08028CF1/0x08028CF0` enemy-target `通常` handler 已闭合：216-byte body、
+  13 个 BL、七个 direct caller、`0x081E362C` table pointer、actor/target 参数、
+  严格 RNG、双方互伤、linked-root action-end、linked-member cost、target-first
+  击破与 saved-LR return 都有 ROM/Unicorn/raw fixture；slot 0 已接入 2C85C。
 
 不得把这份列表缩写成“战略 AI 完成”或“战斗完成”。
 
@@ -301,7 +307,7 @@ legacy faithful-COM policy exclusions: OK
 alliance candidate head preappend 0x0801AA80: OK
 strategic audit: 226/226 OK
 strategic smoke: problem_count 0
-battle selected/occupied/primary/enemy-menu ROM/body/BL/raw-diff focused audit: OK
+battle selected/occupied/primary/enemy-menu/normal-handler ROM/body/BL/raw-diff focused audit: OK
 battle gameplay audit: 72/72 OK
 battle AI regression: FAILED, scene-loop battle init-work raw mirror not materialized
 target-slot long-run: OK, scenarios=6, months=216, expected=4/4

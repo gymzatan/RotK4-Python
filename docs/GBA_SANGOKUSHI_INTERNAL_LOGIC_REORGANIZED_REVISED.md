@@ -6763,7 +6763,7 @@ target = enemy_officer
 selected_entry = *(u16*)0x0200FA3C
 count = 0x0802C658(selected_entry, target, local_flags[7])
 if count == 0:
-    return r7 + 2                 # 栈内局部地址，不是稳定业务返回值
+    goto epilogue
 
 coord_officer = *(u16*)0x0200FA3C if target == 0xFFFF else target
 x = 0x0805A738(coord_officer)
@@ -6782,27 +6782,33 @@ visible_choice = 0x080BF360(
 )
 close_r0 = 0x080BC254(0x020223A8)
 if visible_choice == 0xFFFF:
-    return close_r0              # 取消值不是固定 0xFFFF；唯一 caller 不消费
+    goto epilogue                # close_r0 会在 epilogue 被覆盖
 
 raw_slot = 第 visible_choice 个 nonzero local_flags slot
 handler = *(u32*)(0x081E362C + raw_slot * 4)
 selected_dispatch = *(u16*)0x0200FA3C
-return 0x080CBB3C(
+handler_r0 = 0x080CBB3C(
     r0=selected_dispatch,
     r1=target,
     r2=target,                   # 前序 load 的残留值
     r3=handler,
 )
+
+epilogue:
+    pop saved_lr into r0
+    bx r0
 ```
 
   - `count` 起初保存在 `r7+2`；找到 visible choice 后，该 halfword 被 raw slot
     覆盖，再作为 `0x081E362C` 的索引。Python 对越界 visible choice 直接报错，
     不模拟 UI 契约被破坏后的表外读取，也不选择相邻/default handler
-  - `0x080CBB3C..0x080CBB40 = bx r3; nop`，handler 的完整 `r0` 原样成为
-    2C85C 返回值
-  - 唯一 direct caller 是 `0x0804BCCC`。随后 `0x0804BCD0` 进入无参数
-    `0x0804AE20`，而 AE20 在 `0x0804AE24` 先写 `r0=1`；因此 handler、cancel
-    或 count-zero 的 native `r0` 均不影响 battle-result 转换
+  - `0x080CBB3C..0x080CBB40 = bx r3; nop` 只把控制交给 handler；handler 返回到
+    `0x0802C9CF` 后，`0x0802C9D2 pop {r0}; 0x0802C9D4 bx r0` 会把 handler `r0`
+    覆盖为 2C85C 保存的 LR
+  - 唯一 direct caller 是 `0x0804BCCC`，所以 count-zero、cancel 和 handler 三类
+    退出都以 `r0=0x0804BCD1` 回到 caller。随后 `0x0804BCD0` 进入无参数
+    `0x0804AE20`，AE20 在 `0x0804AE24` 先写 `r0=1`；2C85C 的 native `r0`
+    不参与 battle-result 转换
   - BC54 在 `0x0804BCB6` 先调用一次 `0x0802C658` 只作“是否显示菜单”判定；
     清 overlay 后，2C85C 在 `0x0802C870` 再调用一次相同 builder。Python 保留
     两次独立 trace，不把第一次结果自动当成第二次结果
@@ -6812,9 +6818,10 @@ return 0x080CBB3C(
 - Python `gba_battle_enemy_target_menu_dispatcher_0802c85c` 已按上面控制流可执行：
   - internal availability、local 坐标、visible choice 和具体 handler 都是显式下层输入
   - 校验 7 项 count/table、availability 的 selected/target、raw slot、command id、
-    handler pointer、handler selected/target 与完整 u32 return
-  - count-zero 和 cancel 不伪造稳定返回；BC54 executable mode 记录并忽略该 r0，
-    再消费显式 `0x0804AE20` 结果
+    handler pointer 与 handler selected/target；handler `r0` 只作 trace，不作为
+    dispatcher 返回
+  - 三类退出均返回唯一 caller 的 saved-LR 值 `0x0804BCD1`；BC54 executable mode
+    记录并忽略该值，再消费显式 `0x0804AE20` 结果
 - ROM 固定证据：
   - `0x0802C85C..0x0802C9E0`，388 bytes，SHA-256 =
     `c25e966fee78c20be7b4f35d1ae3f8c870b9caf4bb168884187e7bf6567210cc`
@@ -6886,6 +6893,46 @@ if get_runtimeB_12(target) == 0:
 elif get_runtimeB_12(actor) == 0:
     0x0805E788(actor, 0x0805BC24(target), 1, 0)
 ```
+
+    - `actor`、`target` 分别由入口 `r0/r1` 截成 u16；`0x08028990` 的 `r2/r3`
+      固定为 `1/0`。该 handler 没有确认、取消、命中或无目标分支，进入后必定按上述
+      顺序执行；若双方在互伤后同时为零，先检查 target 的分支胜出
+    - `0x0805C194(actor, 0x0805B044(actor))` 先取得 actor 所属 linked-root 的
+      runtime-B `+0x16`，以 capped subtract 清为零，再经 `0x0805C10C` 置同一 root
+      `+0x1A bit 0x80`。`0x0805B88C` 对 linked member 的 runtime-B `+0x07`
+      增加唯一一次 `0x08071500(3)+1`
+    - `0x08028990` 写双方 runtime-B `+0x12`；归零一方再清 `+0x14/+0x15`。
+      handler 本体不直接写 runtime-A、`0x02013500`、位置、朝向或 route-work，也不
+      清 route-work；结果展示与击破处理分别委托 `0x080377D8/0x0805E788`
+    - `0x08028DC2 pop {r0}; 0x08028DC4 bx r0` 把保存的 LR 装进 `r0`，所以此函数
+      实际没有业务返回值。经 `0x0802C9CA -> 0x080CBB3C` 间接调用时 native `r0`
+      为 `0x0802C9CF`；七个 direct BL caller 分别得到调用点后的 Thumb 返回地址
+      `0x08026A6F/0x08026EAF/0x08027087/0x08029C27/0x0802F7E1/
+      0x0802F8B1/0x0802F99B`
+    - Python `gba_battle_attack_apply_normal` 已按该顺序执行严格 RNG、互伤、linked-root
+      action-end、cost、target-first defeat branch 和 raw runtime-B 同步；
+      `gba_battle_enemy_target_menu_dispatcher_0802c85c` 的 raw slot 0 可直接执行它，
+      其余六个 slot 仍要求显式下层 trace，不选择相邻或默认 handler
+    - ROM 固定证据：
+      - even code body `0x08028CF0..0x08028DC8`，216 bytes，SHA-256 =
+        `0fc7895badb4c24fc1b44801d1f38c195866c726e13c085f41583bca71eac9af`
+      - `0x081E362C = 0x08028CF1`；这是同一 body 的 odd Thumb table pointer
+      - direct BL caller：`0x08026A6A/0x08026EAA/0x08027082/0x08029C22/
+        0x0802F7DC/0x0802F8AC/0x0802F996`
+      - 完整 13 个 Thumb BL 顺序：
+
+```text
+08028D0C->0803BB48  08028D1E->08028990  08028D2C->0805B044
+08028D36->0805C194  08028D40->08071500  08028D4E->0805B88C
+08028D5C->080377D8  08028D66->0805ACF8  08028D7C->0805BC24
+08028D8A->0805E788  08028D96->0805ACF8  08028DAC->0805BC24
+08028DBA->0805E788
+```
+
+    - 最小 Unicorn 前后差分以 stubbed lower calls 覆盖双方存活、target 归零、actor
+      归零和双方归零：四条 call sequence 与上表一致，击破参数分别为
+      `(target, class(actor), 1, 0)` 或 `(actor, class(target), 1, 0)`，双方归零走
+      target 分支；LR sentinel 在四条路径都由 epilogue 写入 `r0`
 
     - 其中：
       - `0x0803BB48(actor, target)` = shared contact / pre-result presenter helper
@@ -10172,8 +10219,8 @@ while True:
       `0x0804C088`、`0x0804AF68`、`0x0804C00C/0x0804C200`、
       `0x0804BC0C/0x0804BD64` 和 `0x0804BD8C` context target bridge 已接入，
       但 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
-      `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 的 7 个具体 handler、
-      攻击/待机 apply tail 与下层结果本体仍开放；
+      `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler、
+      普通移动/待机 apply tail 与下层结果本体仍开放；
       `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
       `0x0804AE20` 的完整 battle-result 转换也仍开放，因此不能把整个
       `HCOM_SYORI` 标为完成
@@ -13666,14 +13713,18 @@ slot 10 = index 10 / 0x0804BAC5 = 0x0803F000() != 0 && 0x0200F450[2] == 0
 ```text
 visible_choice = 0x080BF360(...)
 if visible_choice == 0xFFFF:
-    return
+    goto epilogue
 
 command_id = first enabled slot whose visible order matches visible_choice
 if !0x08032B44(command_id):
     goto rebuild_menu
 
 dispatch_ptr = 0x081E3754[command_id]
-return dispatch_ptr()
+handler_r0 = dispatch_ptr()
+
+epilogue:
+    pop saved_lr into r0
+    bx r0
 ```
 
 - 指令级复核补齐了以下实现细节：
@@ -13683,11 +13734,12 @@ return dispatch_ptr()
     起扫描 enabled flag，把第 `visible_choice` 个 enabled slot 转成 command id
   - `0x08032B44` 返回 `0` 时跳回 `0x08032F2C`，不重跑 availability builder；
     下一次 `0x080BF360` 的 seed 是刚被拒绝的 visible choice
-  - menu cancel 走 `0x08032F6C` 装入的 literal `0xFFFF`，因此 32EF0 自身返回
-    `0x0000FFFF`
+  - menu cancel 在 `0x08032F6C` 装入 literal `0xFFFF` 作为内部分支值，但最终
+    epilogue 会覆盖它
   - accepted command 通过 `0x080CBB40 = bx r4` 调用 table 中的 odd Thumb pointer，
-    handler 的完整 `r0` 原样成为 32EF0 的返回；BC54 不使用这个返回，再调用
-    `0x0804AE20`
+    handler 返回到 `0x0803302B` 后，`0x0803302E pop {r0}; 0x08033030 bx r0`
+    用 saved LR 覆盖 handler `r0`。唯一 caller 是 `0x0804BC7A`，所以 cancel 和
+    handler 路径都以 `r0=0x0804BC7F` 返回；BC54 不使用该值，再调用 `0x0804AE20`
 - Python `gba_battle_primary_command_dispatcher_08032ef0` 已按上述规则可执行，
   `gba_battle_primary_command_predispatch_08032b44` 也直接执行 command `1` 的
   reverse city-list scan、owner/neutral gate、battle-class `0` gate和拒绝分支。

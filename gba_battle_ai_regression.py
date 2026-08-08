@@ -233,6 +233,8 @@ def _new_unit(idx: int, off: Officer, unit_type: int, troops: int) -> BattleUnit
     )
     unit.runtime_readiness_byte = 9
     unit.runtime_capability_byte = int(getattr(off, "battle_runtime_b18", 0)) & 0xFF
+    unit.linked_root_officer_id = int(off.id)
+    unit.battle_runtime_flags1a = int(getattr(off, "battle_runtime_flags1a", 0)) & 0xFFFF
     unit.entry_battle_class = 0 if int(off.force_id) == 0 else 3
     return unit
 
