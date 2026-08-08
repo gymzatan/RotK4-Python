@@ -1030,6 +1030,92 @@ GBA_BATTLE_PRIMARY_HANDLER_ROM_BODY_SHA256 = {
     "sortie_0804bac4": (0x0804BAC4, 0x0804BBF0, "179091e50b0a21c6b45b24b1671d25ef1597bcc6aa4d904b5a6c05573cd87029"),
 }
 
+GBA_BATTLE_LIGHTNING_ROM_BODY_SHA256 = {
+    "availability_08055cbc": (0x08055CBC, 0x08055D24, "70302af6aca7ddf3f94e6742ef59f9203a3ed956eb428398449fad3e73503494"),
+    "target_list_08055d24": (0x08055D24, 0x08055E4C, "75c5eaefedc2292cec25a4c77f5d98356ab5f2f6d679d769e2c1891921a02c35"),
+    "target_chooser_08055e4c": (0x08055E4C, 0x08055EE4, "960ee50124e5a7c0fc3a9768c7216d9a07b27f96302b2380bf78b7f5b2fb6fe3"),
+    "caster_selector_08055ee4": (0x08055EE4, 0x08055F88, "fa5b54d0e430fbb4182d9aa27f4b714bed49dd530a79a1777654a47027bc8d1e"),
+    "member_wound_08055f88": (0x08055F88, 0x080560A0, "6f82dda489b6e368738d8458ba4279852b3efe25b75cc9bfc84f28e619a15e55"),
+    "gameplay_apply_080560a0": (0x080560A0, 0x080561F0, "2695c227dd611eb18436ef7a9b3b87dd3a06861ff1f865b4e8906033f5c470fe"),
+    "presenter_080561f0": (0x080561F0, 0x080562D4, "fe5f8e9ac3359658d5489d9925e157ccb518e9fbdad3b8fa8de7126fa4a6d2df"),
+    "shared_apply_080562d4": (0x080562D4, 0x08056340, "5df6dc43e9d73fa5e67ea794966b76323943ac7aeb65588635f91f8bb37f8871"),
+    "confirm_08056340": (0x08056340, 0x08056388, "389934d54391f0e40ddf6ab477d117676503b5788d99345eb8cd21bd67752fa9"),
+}
+
+GBA_BATTLE_LIGHTNING_BL_CALLS = {
+    0x08055CBC: (
+        (0x08055CCE, 0x0803F000), (0x08055CEA, 0x0803F000),
+        (0x08055D06, 0x0804DD68),
+    ),
+    0x08055D24: (
+        (0x08055D8E, 0x0803EBB0), (0x08055DB4, 0x0803EC40),
+        (0x08055DD8, 0x0803DF98),
+    ),
+    0x08055E4C: (
+        (0x08055E58, 0x08071500), (0x08055E82, 0x08055D24),
+        (0x08055E92, 0x08071500), (0x08055EB4, 0x08055D24),
+        (0x08055EC4, 0x08071500),
+    ),
+    0x08055EE4: (
+        (0x08055EF8, 0x0804DD68), (0x08055F2E, 0x08006BAC),
+        (0x08055F6E, 0x0805B200),
+    ),
+    0x08055F88: (
+        (0x08055F98, 0x0805A6B8), (0x08055FAA, 0x08008034),
+        (0x08055FB2, 0x0806AB70), (0x08055FD6, 0x0805B0B4),
+        (0x08055FE4, 0x08071238), (0x08055FFE, 0x0805B200),
+        (0x0805600A, 0x08007D8C), (0x08056028, 0x0805A708),
+        (0x0805603A, 0x0806ABB0), (0x0805604E, 0x0806ABB0),
+        (0x0805605C, 0x08008034), (0x08056064, 0x0806ABB0),
+        (0x0805606E, 0x0805AB40), (0x08056088, 0x0807F5B0),
+        (0x0805608C, 0x080B1590),
+    ),
+    0x080560A0: (
+        (0x080560BC, 0x0805ACF8), (0x080560C8, 0x080710A0),
+        (0x080560D4, 0x080378D4), (0x080560E2, 0x0805ACF8),
+        (0x080560EE, 0x080710A0), (0x080560F8, 0x0805AD1C),
+        (0x08056102, 0x08037880), (0x0805610C, 0x08055F88),
+        (0x08056116, 0x0805BD18), (0x08056124, 0x0805C0DC),
+        (0x08056136, 0x0803DA04), (0x0805614C, 0x0803DA04),
+        (0x0805615E, 0x0803D9B0), (0x0805616C, 0x080406C4),
+        (0x08056176, 0x0807F5B0), (0x0805617A, 0x080B1590),
+        (0x08056186, 0x0805AFA8), (0x08056190, 0x0805BD18),
+        (0x0805619C, 0x0805BD18), (0x080561B4, 0x0805AFA8),
+        (0x080561C0, 0x0805B88C), (0x080561D8, 0x0805AFEC),
+        (0x080561E4, 0x0805B88C),
+    ),
+    0x080561F0: (
+        (0x08056202, 0x08052934), (0x0805620C, 0x080399C4),
+        (0x08056218, 0x080D0D20), (0x08056222, 0x080387B8),
+        (0x08056230, 0x0806AF04), (0x080562A0, 0x08001274),
+        (0x080562A6, 0x0807F658), (0x080562AA, 0x08038798),
+        (0x080562B0, 0x0807F658), (0x080562C4, 0x08052B3C),
+        (0x080562C8, 0x08052920),
+    ),
+    0x080562D4: (
+        (0x080562E8, 0x0805B044), (0x080562F2, 0x0805C194),
+        (0x080562FC, 0x08055EE4), (0x08056306, 0x08055E4C),
+        (0x08056316, 0x0803D03C), (0x08056324, 0x080561F0),
+        (0x08056332, 0x080560A0),
+    ),
+    0x08056340: (
+        (0x0805634E, 0x0807F5B0), (0x08056358, 0x080B0108),
+        (0x0805637A, 0x080562D4),
+    ),
+}
+
+GBA_BATTLE_LIGHTNING_DIRECT_CALLERS = {
+    0x08055CBC: (0x08024F2A, 0x08056DF0),
+    0x08055D24: (0x08055E82, 0x08055EB4),
+    0x08055E4C: (0x08056306,),
+    0x08055EE4: (0x080562FC,),
+    0x08055F88: (0x0805610C,),
+    0x080560A0: (0x08056332,),
+    0x080561F0: (0x08056324,),
+    0x080562D4: (0x080279BC, 0x0805637A),
+    0x08056340: (),
+}
+
 GBA_BATTLE_PRIMARY_HANDLER_BL_CALLS = {
     0x08056E5C: (
         (0x08056E6C, 0x08056C84), (0x08056E80, 0x0807F5B0),
@@ -1218,6 +1304,7 @@ def audit_battle_com_rom_function_anchors() -> None:
         **GBA_BATTLE_PLAYER_TARGET_ROM_BODY_SHA256,
         **GBA_BATTLE_ENEMY_HANDLER_ROM_BODY_SHA256,
         **GBA_BATTLE_PRIMARY_HANDLER_ROM_BODY_SHA256,
+        **GBA_BATTLE_LIGHTNING_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_MOVE_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_APPLY_ROM_BODY_SHA256,
     }
@@ -1286,6 +1373,35 @@ def audit_battle_com_rom_function_anchors() -> None:
         if actual_callers != expected_callers:
             raise AssertionError(
                 f"0x{target:08X} primary-handler direct callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
+            )
+    lightning_ends = {
+        int(start): int(end)
+        for start, end, _sha in GBA_BATTLE_LIGHTNING_ROM_BODY_SHA256.values()
+    }
+    for start_addr, expected_calls in GBA_BATTLE_LIGHTNING_BL_CALLS.items():
+        actual_calls = _thumb_bl_calls_in_range(
+            rom,
+            int(start_addr),
+            int(lightning_ends[int(start_addr)]),
+        )
+        if actual_calls != expected_calls:
+            raise AssertionError(
+                f"0x{start_addr:08X} lightning BL order mismatch: "
+                f"{actual_calls} != {expected_calls}"
+            )
+    lightning_callers: dict[int, list[int]] = {
+        target: [] for target in GBA_BATTLE_LIGHTNING_DIRECT_CALLERS
+    }
+    for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2):
+        target = _thumb_bl_target(rom, call_site)
+        if target in lightning_callers:
+            lightning_callers[int(target)].append(int(call_site))
+    for target, expected_callers in GBA_BATTLE_LIGHTNING_DIRECT_CALLERS.items():
+        actual_callers = tuple(lightning_callers[target])
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} lightning direct callers mismatch: "
                 f"{actual_callers} != {expected_callers}"
             )
     taiki_call_ranges = (
@@ -5516,6 +5632,390 @@ def audit_local_target_dispatch_0802f7b4() -> None:
         raise AssertionError(f"0x0802F7B4 later-equal weakest mismatch: {weakest}")
 
 
+def audit_lightning_08055cbc_08056340() -> None:
+    def new_lightning_fixture() -> BattleFixture:
+        fx = _new_fixture(attacker_count=2, defender_count=1)
+        raw = bytearray(bytes(fx.battle.gba_current_city_work_raw))
+        if len(raw) != 0x64:
+            raise AssertionError("lightning fixture lacks 0x0200F3EC raw work")
+        raw[0x0D] = 4
+        raw[0x10] = 1
+        fx.battle.gba_current_city_work_raw = bytes(raw)
+        fx.battle.terrain_mode_flag = 1
+        fx.battle.side_local_food_by_side = {0: 1000, 1: 1000}
+        fx.battle.current_selected_officer_id = int(fx.actor.id)
+        fx.actor.gba_runtime_a_capability_flags = (
+            int(fx.actor.gba_runtime_a_capability_flags) | (1 << 23)
+        )
+        return fx
+
+    class NoRng:
+        def rand(self, upper: int) -> int:
+            raise AssertionError(f"cancel branch consumed RNG({upper})")
+
+    fx = new_lightning_fixture()
+    availability = battle_loop_module.gba_battle_lightning_availability_08055cbc(
+        fx.state,
+        int(fx.actor.id),
+    )
+    if (
+        not bool(availability.get("allowed", False))
+        or int(availability.get("weather_0200f3ec_0d", -1)) != 4
+        or int(dict(availability.get("capability_0804dd68", {})).get("return_value", 0)) != 1
+    ):
+        raise AssertionError(f"0x08055CBC availability mismatch: {availability}")
+
+    # Confirmation zero returns without action-end, gameplay state or RNG.
+    fx = new_lightning_fixture()
+    before_cancel = (
+        bytes(fx.state.gba_officer_runtime_a_table_raw),
+        bytes(fx.state.gba_officer_runtime_b_table_raw),
+        bytes(fx.battle.gba_current_city_work_raw),
+        int(fx.actor.battle_runtime_b16),
+        int(fx.actor.battle_runtime_flags1a),
+        int(fx.actor_unit.soldiers),
+    )
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = NoRng()
+    try:
+        canceled = battle_loop_module.gba_battle_lightning_confirm_wrapper_08056340(
+            fx.state,
+            int(fx.actor.id),
+            confirm_result_080b0108=False,
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    after_cancel = (
+        bytes(fx.state.gba_officer_runtime_a_table_raw),
+        bytes(fx.state.gba_officer_runtime_b_table_raw),
+        bytes(fx.battle.gba_current_city_work_raw),
+        int(fx.actor.battle_runtime_b16),
+        int(fx.actor.battle_runtime_flags1a),
+        int(fx.actor_unit.soldiers),
+    )
+    if (
+        str(canceled.get("branch", "")) != "confirmation_zero_no_apply"
+        or dict(canceled.get("shared_apply_080562d4", {}))
+        or before_cancel != after_cancel
+    ):
+        raise AssertionError(f"0x08056340 cancel state mismatch: {canceled}")
+
+    # 0..9 selects self with one RNG call.  Native state order is action-end,
+    # caster wait=50, then the struck linked chain loses 35 and gains one.
+    fx = new_lightning_fixture()
+    fx.actor.battle_runtime_flags1a |= 0x40
+    fx.actor_unit.battle_runtime_flags1a |= 0x40
+    before_self = {
+        "runtime_a": bytes(fx.state.gba_officer_runtime_a_table_raw),
+        "runtime_b": bytes(fx.state.gba_officer_runtime_b_table_raw),
+        "global": bytes(getattr(fx.state, "gba_global_02013500_raw", b"") or b""),
+        "city_work": bytes(fx.battle.gba_current_city_work_raw),
+        "battle_work": bytes(fx.battle.gba_current_battle_work_raw),
+        "init_work": bytes(fx.battle.battle_template_init_block),
+        "route": repr((
+            getattr(fx.battle, "route_score_grid", ()),
+            getattr(fx.battle, "route_reverse_dir_buffer", ()),
+            getattr(fx.battle, "route_work_snapshot", {}),
+            getattr(fx.battle, "last_route_build", {}),
+        )),
+        "xy_facing": (
+            int(fx.actor_unit.x),
+            int(fx.actor_unit.y),
+            int(getattr(fx.actor_unit, "facing", -1)),
+        ),
+        "fire": repr(getattr(fx.battle, "fire_cells", ())),
+        "terrain_low": bytes(fx.battle.terrain_low_layer),
+        "terrain_high": bytes(fx.battle.terrain_high_layer),
+    }
+    sequence = _SeqRng((5,))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        self_hit = battle_loop_module.gba_battle_lightning_shared_apply_080562d4(
+            fx.state,
+            int(fx.actor.id),
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    after_city_work = bytes(fx.battle.gba_current_city_work_raw)
+    city_work_changed = tuple(
+        index
+        for index, pair in enumerate(zip(before_self["city_work"], after_city_work))
+        if pair[0] != pair[1]
+    )
+    if (
+        int(self_hit.get("target_officer_id", -1)) != int(fx.actor.id)
+        or int(self_hit.get("rng_call_count", -1)) != 1
+        or sequence._index != 1
+        or int(fx.actor_unit.soldiers) != 70
+        or int(fx.actor.battle_runtime_b15) != 85
+        or int(fx.actor.battle_runtime_b17) != 16
+        or (int(fx.actor.runtime_flags) & 7) != 7
+        or int(fx.actor.battle_runtime_b16) != 0
+        or (int(fx.actor.battle_runtime_flags1a) & 0x80) == 0
+        or int(fx.actor.battle_side_cost_byte) != 5
+        or int(fx.battle.side_local_food_by_side[0]) != 500
+        or bool(dict(self_hit.get("gameplay_apply_080560a0", {})).get("route_work_write_called", True))
+        or bytes(fx.state.gba_officer_runtime_a_table_raw) != before_self["runtime_a"]
+        or bytes(fx.state.gba_officer_runtime_b_table_raw) == before_self["runtime_b"]
+        or bytes(getattr(fx.state, "gba_global_02013500_raw", b"") or b"") != before_self["global"]
+        or bytes(fx.battle.gba_current_battle_work_raw) != before_self["battle_work"]
+        or bytes(fx.battle.battle_template_init_block) != before_self["init_work"]
+        or not city_work_changed
+        or not set(city_work_changed).issubset({0x2E, 0x2F})
+        or repr((
+            getattr(fx.battle, "route_score_grid", ()),
+            getattr(fx.battle, "route_reverse_dir_buffer", ()),
+            getattr(fx.battle, "route_work_snapshot", {}),
+            getattr(fx.battle, "last_route_build", {}),
+        )) != before_self["route"]
+        or (
+            int(fx.actor_unit.x),
+            int(fx.actor_unit.y),
+            int(getattr(fx.actor_unit, "facing", -1)),
+        ) != before_self["xy_facing"]
+        or repr(getattr(fx.battle, "fire_cells", ())) != before_self["fire"]
+        or bytes(fx.battle.terrain_low_layer) != before_self["terrain_low"]
+        or bytes(fx.battle.terrain_high_layer) != before_self["terrain_high"]
+    ):
+        raise AssertionError(f"0x080562D4 self-hit state mismatch: {self_hit}")
+
+    # 10..29 selects the same-side y-major scratch list; 30..99 selects the
+    # enemy list.  Both consume exactly one extra rand(count).
+    fx = new_lightning_fixture()
+    same_list = battle_loop_module.gba_battle_lightning_target_list_08055d24(
+        fx.state,
+        int(fx.actor.id),
+        0,
+    )
+    same_ids = tuple(int(value) for value in same_list["target_officer_ids"])
+    sequence = _SeqRng((15, 1))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        ally = battle_loop_module.gba_battle_lightning_target_chooser_08055e4c(
+            fx.state,
+            int(fx.actor.id),
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    if (
+        len(same_ids) != 2
+        or int(ally.get("target_officer_id", -1)) != same_ids[1]
+        or int(ally.get("rng_call_count", -1)) != 2
+        or sequence._index != 2
+    ):
+        raise AssertionError(f"0x08055E4C same-side branch mismatch: {ally}")
+
+    fx = new_lightning_fixture()
+    sequence = _SeqRng((50, 0))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        enemy_hit = battle_loop_module.gba_battle_lightning_shared_apply_080562d4(
+            fx.state,
+            int(fx.actor.id),
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    enemy_apply = dict(enemy_hit.get("gameplay_apply_080560a0", {}) or {})
+    if (
+        int(enemy_hit.get("target_officer_id", -1)) != int(fx.target.id)
+        or int(enemy_hit.get("rng_call_count", -1)) != 2
+        or sequence._index != 2
+        or int(fx.target_unit.soldiers) != 70
+        or int(fx.actor.battle_runtime_b15) != 100
+        or int(fx.actor.battle_side_cost_byte) != 10
+        or bool(enemy_apply.get("same_side", True))
+    ):
+        raise AssertionError(f"0x080562D4 enemy-hit state mismatch: {enemy_hit}")
+
+    # A zero-sized list still executes rand(0) without advancing RNG and reads
+    # stale 0x020106A8[0].  Python requires that stale halfword explicitly.
+    fx = new_lightning_fixture()
+    _place_unit(fx.state, fx.target, fx.target_unit, -1, -1, troops=0, unit_type=1)
+    sequence = _SeqRng((50,))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        try:
+            battle_loop_module.gba_battle_lightning_target_chooser_08055e4c(
+                fx.state,
+                int(fx.actor.id),
+            )
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("0x08055E4C zero-count branch invented a target fallback")
+    finally:
+        battle_loop_module.rng = original_rng
+    if sequence._index != 1:
+        raise AssertionError("0x08071500(0) consumed a deterministic RNG value")
+    sequence = _SeqRng((50,))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        stale = battle_loop_module.gba_battle_lightning_target_chooser_08055e4c(
+            fx.state,
+            int(fx.actor.id),
+            stale_target_scratch_020106a8_u16=int(fx.actor.id),
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    if (
+        int(stale.get("target_officer_id", -1)) != int(fx.actor.id)
+        or not bool(stale.get("stale_target_scratch_read", False))
+        or int(stale.get("rng_call_count", -1)) != 1
+        or sequence._index != 1
+    ):
+        raise AssertionError(f"0x08055E4C stale scratch branch mismatch: {stale}")
+
+    # Raw strategy slot 7 and the COM selector both reach 0x080562D4.
+    fx = new_lightning_fixture()
+    sequence = _SeqRng((50, 0))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        manual = battle_loop_module._battle_primary_handler_080cbb40(
+            fx.state,
+            fx.battle,
+            0,
+            {
+                "availability_trace_08056c84": {
+                    "return_value": 1,
+                    "availability_flags_u16": (0, 0, 0, 0, 0, 0, 0, 1, 0),
+                },
+                "menu_local_xy_080363a8": (10, 6),
+                "visible_choice_080bf360": 0,
+                "executable_subhandler_call_080cbb34": {
+                    "confirm_result_080b0108": True,
+                },
+            },
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    manual_child = dict(dict(manual.get("nested_handler", {})).get("trace", {}) or {})
+    manual_apply = dict(manual_child.get("shared_apply_080562d4", {}) or {})
+    if (
+        int(manual.get("selected_raw_slot", -1)) != 7
+        or int(manual.get("selected_command_id", -1)) != 18
+        or int(manual.get("selected_dispatch_ptr_thumb", 0)) != 0x08056341
+        or int(manual_child.get("handler_addr", 0)) != 0x08056340
+        or int(manual_apply.get("shared_apply_addr", 0)) != 0x080562D4
+        or int(fx.target_unit.soldiers) != 70
+        or int(fx.actor.battle_runtime_b16) != 0
+    ):
+        raise AssertionError(f"0x08056E5C slot-7 executable bridge mismatch: {manual}")
+
+    fx = new_lightning_fixture()
+    fx.battle.last_ai_strategy_scratch = {
+        "efb0": 100,
+        "efb8_selected_strength_plus1_0805acf8": 700,
+    }
+    actions = []
+    sequence = _SeqRng((4,))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        early_rejected = battle_loop_module._try_battle_ai_tricks_08027960(
+            fx.state,
+            fx.battle,
+            fx.actor,
+            fx.actor_unit,
+            0,
+            1,
+            actions,
+            ladder_name="LIGHTNING_AUDIT",
+            ladder_addr=0x08022570,
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    early_gate = dict(getattr(fx.battle, "last_ai_trick_root_gate_08027960", {}) or {})
+    if (
+        early_rejected
+        or actions
+        or sequence._index != 1
+        or str(early_gate.get("branch", "")) != "0x08071468_5_nonzero_return_zero"
+    ):
+        raise AssertionError(f"0x08027960 five-percent reject mismatch: {early_gate}")
+
+    fx = new_lightning_fixture()
+    fx.battle.last_ai_strategy_scratch = {
+        "efb0": 50,
+        "efb8_selected_strength_plus1_0805acf8": 0x4651,
+    }
+    actions = []
+    sequence = _SeqRng((5,))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        ratio_rejected = battle_loop_module._try_battle_ai_tricks_08027960(
+            fx.state,
+            fx.battle,
+            fx.actor,
+            fx.actor_unit,
+            0,
+            1,
+            actions,
+            ladder_name="LIGHTNING_AUDIT",
+            ladder_addr=0x08022570,
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    ratio_gate = dict(getattr(fx.battle, "last_ai_trick_root_gate_08027960", {}) or {})
+    if (
+        ratio_rejected
+        or actions
+        or sequence._index != 1
+        or str(ratio_gate.get("branch", "")) != "ratio_gate_rejected"
+    ):
+        raise AssertionError(f"0x08027960 ratio reject mismatch: {ratio_gate}")
+
+    fx = new_lightning_fixture()
+    fx.battle.last_ai_strategy_scratch = {
+        "efb0": 100,
+        "efb8_selected_strength_plus1_0805acf8": 700,
+    }
+    actions: list[dict[str, Any]] = []
+    sequence = _SeqRng((5, 50, 0))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        ai_applied = battle_loop_module._try_battle_ai_tricks_08027960(
+            fx.state,
+            fx.battle,
+            fx.actor,
+            fx.actor_unit,
+            0,
+            1,
+            actions,
+            ladder_name="LIGHTNING_AUDIT",
+            ladder_addr=0x08022570,
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    if (
+        not ai_applied
+        or len(actions) != 1
+        or str(actions[0].get("action", "")) != "lightning"
+        or int(dict(actions[0].get("detail", {})).get("shared_apply_addr", 0)) != 0x080562D4
+        or int(dict(getattr(fx.battle, "last_ai_lightning_gate_08024f18", {})).get("return_value", 0)) != 1
+        or sequence._index != 3
+    ):
+        raise AssertionError(f"0x08027960 lightning-first COM branch mismatch: {actions}")
+    for language, expected_label in (
+        ("chs", "落雷"),
+        ("cht", "落雷"),
+        ("ja", "落雷"),
+        ("en", "Lightning"),
+    ):
+        set_language(language)
+        rendered = battle_loop_module._format_gba_battle_scene_action(actions[0])
+        if expected_label not in rendered or "battle.action.lightning" in rendered:
+            raise AssertionError(f"{language} lightning action log mismatch: {rendered}")
+    set_language("chs")
+
+
 def audit_normal_attack() -> None:
     fx = _new_fixture()
     before_troops = _troops(fx.target_unit)
@@ -6128,6 +6628,13 @@ def audit_defection() -> None:
     if int(getattr(fx.target_unit, "force_id", -1)) != int(getattr(fx.actor, "force_id", -2)):
         raise AssertionError("defection did not change visible unit force")
     _assert_cost_increased("defection", fx.actor, before_cost)
+    if (
+        int(record.get("readiness_after", -1)) != 0
+        or int(dict(record.get("action_end_0805c194", {})).get("apply_addr", 0)) != 0x0805C194
+        or int(fx.actor.battle_runtime_b16) != 0
+        or (int(fx.actor.battle_runtime_flags1a) & 0x80) == 0
+    ):
+        raise AssertionError(f"defection action-end mismatch: {record}")
 
 
 def audit_defection_promise_broken() -> None:
@@ -6147,6 +6654,12 @@ def audit_defection_promise_broken() -> None:
     if int(getattr(fx.target, "force_id", 0)) != -1 or int(getattr(fx.target, "city_id", 0)) != -1:
         raise AssertionError("defection broken-promise path did not detach target")
     _assert_cost_increased("defection promise broken", fx.actor, before_cost)
+    if (
+        int(record.get("readiness_after", -1)) != 0
+        or int(fx.actor.battle_runtime_b16) != 0
+        or (int(fx.actor.battle_runtime_flags1a) & 0x80) == 0
+    ):
+        raise AssertionError(f"defection broken-promise action-end mismatch: {record}")
 
 
 def audit_false_report() -> None:
@@ -6321,6 +6834,13 @@ def audit_fire_clear() -> None:
     after_fire = set(tuple(cell) for cell in getattr(fx.battle, "fire_cells", ()))
     if before_fire == after_fire:
         raise AssertionError("fire clear did not clear the actor cell")
+    if (
+        int(record.get("readiness_after", -1)) != 0
+        or int(dict(record.get("action_end_0805c194", {})).get("apply_addr", 0)) != 0x0805C194
+        or int(fx.actor.battle_runtime_b16) != 0
+        or (int(fx.actor.battle_runtime_flags1a) & 0x80) == 0
+    ):
+        raise AssertionError(f"fire clear action-end mismatch: {record}")
 
 
 def audit_root_precheck_self_preservation_escape() -> None:
@@ -7314,6 +7834,13 @@ def audit_gate_repair() -> None:
     if int(record.get("gate_state_after", 0)) <= int(record.get("gate_state_before", 0)):
         raise AssertionError("gate repair did not increase gate state")
     _assert_cost_increased("gate repair", fx.actor, before_cost)
+    if (
+        int(record.get("readiness_after", -1)) != 0
+        or int(dict(record.get("action_end_0805c194", {})).get("apply_addr", 0)) != 0x0805C194
+        or int(fx.actor.battle_runtime_b16) != 0
+        or (int(fx.actor.battle_runtime_flags1a) & 0x80) == 0
+    ):
+        raise AssertionError(f"gate repair action-end mismatch: {record}")
 
     fx_missing = _new_fixture()
     _place_unit(fx_missing.state, fx_missing.actor, fx_missing.actor_unit, 5, 5, troops=700, unit_type=0)
@@ -8337,6 +8864,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("move_enemy_occupant_0805c68c_block", audit_move_enemy_occupant_0805c68c_block),
     ("move_occupant_side_from_battle_class_0805c68c", audit_move_occupant_side_from_battle_class_0805c68c),
     ("local_target_dispatch_0802f7b4", audit_local_target_dispatch_0802f7b4),
+    ("lightning_08055cbc_08056340", audit_lightning_08055cbc_08056340),
     ("normal_attack", audit_normal_attack),
     ("cooperative_attack", audit_cooperative_attack),
     ("assault", audit_assault),

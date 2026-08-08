@@ -728,6 +728,7 @@ battle.action.fire_clear,灭火,滅火,消火,Extinguish Fire
 battle.action.gate_repair,城门修复,城門修復,門の修復,Gate Repair
 battle.action.fire_stratagem,火计,火計,火計,Fire Stratagem
 battle.action.rockfall,落石,落石,落石,Rockfall
+battle.action.lightning,落雷,落雷,落雷,Lightning
 battle.action.duel,一骑讨,一騎討,一騎討ち,Duel
 battle.action.ranged,弩射,弩射,弩射,Crossbow Shot
 battle.action.catapult,投石,投石,発石,Catapult

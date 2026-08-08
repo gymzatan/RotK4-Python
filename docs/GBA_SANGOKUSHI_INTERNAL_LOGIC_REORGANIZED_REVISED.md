@@ -6700,8 +6700,8 @@ return 1
         地形或 route-work；直接状态写入只有 overlay latch，以及友军成功切换时的
         `0x0200FA3C`。`0x08032EF0/0x0802C85C` 两个 dispatcher 本体也不拥有这些
         动作写入。2C85C 的七个 table handler 已分别接入并把副作用归属到 handler；
-        32EF0 的 11 个 primary 顶层 wrapper 也已可执行。其明确开放边界只保留为
-        `0x08056340` 落雷、三条停战谈判、`0x08057008/0x0805815C/0x08058E28`
+        32EF0 的 11 个 primary 顶层 wrapper 与落雷 raw slot 7 已可执行。其明确开放
+        边界只保留为三条停战谈判、`0x08057008/0x0805815C/0x08058E28`
         玩家撤退深层 tail 和 `0x0804B7F4` 出阵 editor/materialize。AE20 只拥有已闭合的
         `[5]/[6]` 结果转换
 
@@ -10367,7 +10367,7 @@ return (write_ptr - out_ptr) / 2
       - `0x0804DDEC` = `連環`
       - `0x0804DE44` = `修復`
       - `0x0804DE70` = `罵声`
-      - `0x0804DE9C` = `落雷`
+      - `0x0804DE9C` = `虚報`
   - `0x0804DC50(unit, sub_idx, out_ptr)`：
     - 当前已可 exact 到：
       - **shared secondary battle-capability collector with wait-gauge threshold**
@@ -10410,7 +10410,7 @@ return (write_ptr - out_ptr) / 2
     - caller-side 已可 final 绑定的 family：
       - `0x0804DD10` = `天候変化` selector / auto-strategy first-pass gate 复用
       - `0x0804DD3C` = `風向き変化` selector family
-      - `0x0804DD68` = `連環` availability side
+      - `0x0804DD68` = `落雷` availability / caster collector
       - `0x0804DD94` = shared map-target stratagem side helper，caller 现落在 `0x08053E48 / 0x0805495C`
   - `0x08023594(unit)`：
     - 只被 `0x08023780` 通过 `0x0800BEF4(list, 0x08023595, 0)` 间接使用
@@ -10499,7 +10499,7 @@ while True:
       `0x0804C088`、`0x0804AF68`、`0x0804C00C/0x0804C200`、
       `0x0804BC0C/0x0804BD64` 和 `0x0804BD8C` context target bridge 已接入，
       其中 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 与 `0x08032EF0`
-      11 个 primary 顶层 wrapper 已接入；仍开放的是 `0x08056340` 落雷、三条停战谈判、
+      11 个 primary 顶层 wrapper 与 `0x08056340` 落雷已接入；仍开放的是三条停战谈判、
       三条玩家撤退深层 tail、`0x0804B7F4` 出阵 editor/materialize 和其余 primary
       下层结果本体；
       `0x0802C85C` 的七个具体 handler 已可执行，但这只闭合 enemy-target apply
@@ -14251,8 +14251,9 @@ epilogue:
   - `0x081E4B48 = 27,28,29`
   - `0x081E4B50 = 0x08059655,0x08059C65,0x0805A245`
 - 两张表都经 `0x080CBB34 = bx r1; mov r8,r8` 间接调用。Python 对稀疏
-  availability 使用 visible order 映射；`計略` 已可执行当前已有精确 shell，唯独
-  `0x08056340` 落雷本体仍要求显式 trace；`停戦` 三条谈判本体仍要求显式 trace。
+  availability 使用 visible order 映射；`計略` 九个 raw slot 均已可执行，其中
+  `0x08056340` 落雷要求显式确认结果，且只在 ROM 会读取陈旧目标 scratch 的零候选
+  分支要求显式提供 `0x020106A8[0]`；`停戦` 三条谈判本体仍要求显式 trace。
 
 - 11 个顶层 wrapper 的 native `r0`：
   - `委任 / 0x0804B5FC` 原样返回 `0x0804B554` 的 `0/1`
@@ -14260,8 +14261,10 @@ epilogue:
   - 这些值随后仍被 `0x08032EF0` 的 saved-LR epilogue 覆盖，不会传给
     `0x0804BC54`
 - 顶层 Python 行为边界：
-  - `消火 / 寝返 / 修復 / 罵声` 执行现有精确 apply shell；`寝返` 的
-    `0x08031D80` 和 `修復` 的 `0x08032562..0x0803256C` 公共行动结束写回已接回
+  - `消火 / 寝返 / 修復 / 罵声` 执行现有精确 apply shell；`消火` 的
+    `0x0803124A -> 0x0805B044`、`0x08031254 -> 0x0805C194`，`寝返` 的
+    `0x08031D80` 下层，以及 `修復` 的 `0x08032562..0x0803256C` 都结束
+    linked-root 行动：runtime-B `+0x16 = 0`，`+0x1A bit 0x80 = 1`
   - `情報 / 罠` 只记录 viewer/presenter 控制流，不写 gameplay state
   - `委任` 执行 same-mode gate、单单位 set/clear、`0x0804B3C4` 全委任以及
     `0x08040340(mode,0)` 退出判定，并同步 runtime-B raw mirror
@@ -14271,9 +14274,9 @@ epilogue:
   - `出陣` 执行 `0x08040AC0 / 0x08040834` 容量、`0x0803DD7C` 配置格、
     `0x0800A9E4` 显式候选及 `0x08007AB4(...,0x80)` 过滤；非空时
     `0x0804B7F4` editor 结果仍必须显式提供
-- 因而这里闭合的是 **11 个 primary 顶层 wrapper 与 32EF0 executable bridge**；
-  不是落雷、三条停战谈判、三条玩家撤退 tail 或出阵 editor/materialize 本体的重新
-  宣告。缺少这些明确下层结果时 Python 直接报错，不会另选命令或补默认结果。
+- 因而这里闭合的是 **11 个 primary 顶层 wrapper、落雷 raw slot 7 与 32EF0
+  executable bridge**；三条停战谈判、三条玩家撤退 tail 和出阵 editor/materialize
+  仍未闭合。缺少这些明确下层结果时 Python 直接报错，不会另选命令或补默认结果。
 
 - `0x08032B44(command_id)`：
   - exact 到：
@@ -15292,12 +15295,80 @@ else:
     - `0x0803E518(target_x, target_y)` = naval-only adjacent-fire / existing-burn predicate；命中时会直接走 `0x0802A6D0`，不再过 RNG
     - `0x0802A674(target_x, target_y)` = same fire-bit family 的 ordinary set / spread tail
     - `0x0805AFEC(actor, 3)` = capped add `3` to `runtime-B +0x15`
-- `0x08056368`：
-  - caller-side 文案：
-    - `0x080E1944 = 落雷を起こします`
-  - 属于 **落雷** family
-- `0x08056340`：
-  - 是 `落雷` 的 top-level handler family
+- `0x08056340` 落雷链已闭合。完整 ROM 主体与 SHA-256：
+
+```text
+08055CBC..08055D24  70302af6aca7ddf3f94e6742ef59f9203a3ed956eb428398449fad3e73503494
+08055D24..08055E4C  75c5eaefedc2292cec25a4c77f5d98356ab5f2f6d679d769e2c1891921a02c35
+08055E4C..08055EE4  960ee50124e5a7c0fc3a9768c7216d9a07b27f96302b2380bf78b7f5b2fb6fe3
+08055EE4..08055F88  fa5b54d0e430fbb4182d9aa27f4b714bed49dd530a79a1777654a47027bc8d1e
+08055F88..080560A0  6f82dda489b6e368738d8458ba4279852b3efe25b75cc9bfc84f28e619a15e55
+080560A0..080561F0  2695c227dd611eb18436ef7a9b3b87dd3a06861ff1f865b4e8906033f5c470fe
+080561F0..080562D4  fe5f8e9ac3359658d5489d9925e157ccb518e9fbdad3b8fa8de7126fa4a6d2df
+080562D4..08056340  5df6dc43e9d73fa5e67ea794966b76323943ac7aeb65588635f91f8bb37f8871
+08056340..08056388  389934d54391f0e40ddf6ab477d117676503b5788d99345eb8cd21bd67752fa9
+```
+
+  - `0x08056340(actor)` 用 `0x080E1944 = 落雷を起こします` 与
+    `0x081E1A64` 建立确认文案，调用 `0x080B0108(0x0201059C, 0)`；返回零时不结束
+    行动、不写 gameplay state、也不耗 RNG，非零才调用 `0x080562D4(actor)`。
+  - 玩家经 `0x08056E5C -> 0x080CBB34 -> 0x08056340` 到达；COM 在
+    `0x080279BC` 直接调用 `0x080562D4`。`0x080562D4` 的完整 direct caller 集只有
+    `0x080279BC, 0x0805637A`，所以玩家和 COM 共用同一 apply tail。
+  - `0x08055CBC(actor)` 的 availability：
+    - `0x0200FD60 != 0`：只要求 `0x0803F000() == 0`；
+    - 否则要求 `0x0803F000() == 0`、`0x0200F3EC[0x0D] == 4`，并且
+      `0x0804DD68(actor, 0) != 0`；
+    - `0x0804DD68` 是 `0x081E47F8` 的 category `11`，即 runtime-A capability
+      bit `23`，并要求 linked member 的 runtime-B `+0x17 > 0x4F`；force-success
+      scratch 非零时跳过 capability/wait 条件。
+  - `0x08055D24(actor, selector)` 按 `y=0..10, x=0..19` 扫描
+    `0x081E3780`，只处理 template halfword 为零且 `0x0803DF98(x,y)` 有单位的格。
+    `selector=0` 经 `0x0803EC40` 收集同 side，`selector=1` 经 `0x0803EBB0`
+    收集敌 side；结果按扫描顺序写入 `0x020106A8`。
+  - `0x08055E4C(actor)` 的目标 RNG 顺序：
+
+```text
+roll = rand(100)
+0..9   -> actor，自身目标；总计一次 RNG
+10..29 -> 建同 side list，再 rand(count)
+30..99 -> 建敌 side list，再 rand(count)
+```
+
+    `0x08071500(0)` 返回零且不推进 RNG；随后 ROM 仍读取陈旧的
+    `0x020106A8[0]`。Python 不设计目标 fallback：零候选时必须显式提供该陈旧 halfword，
+    否则报错。
+  - `0x08055EE4(actor)` 从 `0x0804DD68` 结果中选 effective intelligence 最大者；
+    相等时后出现的 member 覆盖前者。选中 caster 的 runtime-B `+0x17` 先写 `50`，
+    officer id 写入 `0x0200FDC4`。
+  - `0x080562D4` 的写入顺序固定为：读取 linked-root readiness，调用
+    `0x0805C194(actor, readiness)` 清 `+0x16` 并置 `+0x1A bit 0x80`；选择 caster；
+    选择目标；调用 `0x0803D03C(actor,4)`；调用 presenter `0x080561F0`；最后调用
+    gameplay apply `0x080560A0(actor,target)`。
+  - `0x08055F88(target)` 对目标 linked chain 的每个 member 执行
+    `runtime-B +0x17 = max(0, old - 35) + 1`，再经 `0x08007D8C(member,7)` 把
+    runtime-B word `+0x08` 的低三位置为 `7`；其下层调用链是
+    `0x08007D8C -> 0x0800680C -> 0x08071414(ptr+8, value, 7)`，不调用 HP setter。
+  - `0x080560A0(actor,target)`：
+    - 目标兵力写为 `floor(before * 10 / 100)`；presenter casualty 参数为
+      `floor(before * 90 / 100)`；
+    - 目标携粮且所属 side-local food 非零时，粮写为 `floor(food / 2)`；
+    - 目标 runtime-B `+0x15` 饱和减 `10`；
+    - 同 side 时 actor `+0x15` 再饱和减 `5`，actor linked chain 的 `+0x07`
+      cost 加 `5`；异 side 时，actor 兵力非零才把 `+0x15` capped-to-100 加 `5`，
+      linked-chain cost 加 `10`；cost cap 为 `250`；
+    - actor 与 target 相同时仍按上述原始写入顺序执行，因此 target 减 `10` 后，actor
+      分支再减 `5`；caster 若也是被击目标，则 `+0x17` 从 `50` 变为 `16`。
+  - 该 apply 不写 runtime-A，不改位置、朝向、fire/terrain 或 route-work；写入范围是
+    runtime-B、目标兵力镜像和可选 side-local food/raw lane。`0x080561F0` 是 presenter，
+    不拥有 gameplay 写入。
+  - `0x080562D4` 与 `0x08056340` 都以 `pop r0; bx r0` 返回保存 LR；对应 native
+    `r0` 分别是调用点后的 `0x080279C1 / 0x0805637F` 和间接 wrapper 后的
+    `0x08056FAD`，不是业务成功布尔值。外层 `0x08056E5C` 最终仍固定返回零。
+  - `0x08027960` 在 5% early reject 与
+    `0x0200EFB0 > 0x63 || 0x0200EFB8 <= 0x4650` 总 gate 后，先尝试
+    `0x08024F18` 落雷；该 gate 等于 `0x08055CBC(actor) != 0 && EFB0 > 0x46`。
+    成功后直接调用共用 `0x080562D4` 并返回 `1`，不会继续虚报等后续分支。
 - `0x081E4980..0x081E4994`：
   - `晴 / 曇 / 雨雲 / 雨 / 豪雨`
   - `0x081E4994 = どの天候に%s`

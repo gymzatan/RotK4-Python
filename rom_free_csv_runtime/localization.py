@@ -790,6 +790,7 @@ def default_ui_text_rows() -> list[dict[str, str]]:
         _row("battle.action.gate_repair", "城门修复", "城門修復", "門の修復", "Gate Repair"),
         _row("battle.action.fire_stratagem", "火计", "火計", "火計", "Fire Stratagem"),
         _row("battle.action.rockfall", "落石", "落石", "落石", "Rockfall"),
+        _row("battle.action.lightning", "落雷", "落雷", "落雷", "Lightning"),
         _row("battle.action.duel", "一骑讨", "一騎討", "一騎討ち", "Duel"),
         _row("battle.action.ranged", "弩射", "弩射", "弩射", "Crossbow Shot"),
         _row("battle.action.catapult", "投石", "投石", "発石", "Catapult"),

@@ -305,6 +305,31 @@ GBA_BATTLE_CEASEFIRE_DISPATCH: tuple[int, ...] = (
     0x0805A245,
 )
 GBA_BATTLE_NESTED_MENU_INDIRECT_CALL_ADDR = 0x080CBB34
+GBA_BATTLE_LIGHTNING_AVAILABILITY_ADDR = 0x08055CBC
+GBA_BATTLE_LIGHTNING_TARGET_LIST_ADDR = 0x08055D24
+GBA_BATTLE_LIGHTNING_TARGET_CHOOSER_ADDR = 0x08055E4C
+GBA_BATTLE_LIGHTNING_CASTER_SELECTOR_ADDR = 0x08055EE4
+GBA_BATTLE_LIGHTNING_MEMBER_WOUND_ADDR = 0x08055F88
+GBA_BATTLE_LIGHTNING_GAMEPLAY_APPLY_ADDR = 0x080560A0
+GBA_BATTLE_LIGHTNING_PRESENTER_ADDR = 0x080561F0
+GBA_BATTLE_LIGHTNING_SHARED_APPLY_ADDR = 0x080562D4
+GBA_BATTLE_LIGHTNING_CONFIRM_WRAPPER_ADDR = 0x08056340
+GBA_BATTLE_LIGHTNING_CAPABILITY_COLLECTOR_ADDR = 0x0804DD68
+GBA_BATTLE_LIGHTNING_CAPABILITY_IDX = 11
+GBA_BATTLE_LIGHTNING_CAPABILITY_BIT = 23
+GBA_BATTLE_LIGHTNING_WAIT_THRESHOLD = 0x4F
+GBA_BATTLE_LIGHTNING_TARGET_SCRATCH_ADDR = 0x020106A8
+GBA_BATTLE_LIGHTNING_BEST_CASTER_ADDR = 0x0200FDC4
+GBA_BATTLE_LIGHTNING_CONFIRM_BUFFER_ADDR = 0x0201059C
+GBA_BATTLE_LIGHTNING_CONFIRM_TEXT_ADDR = 0x080E1944
+GBA_BATTLE_LIGHTNING_CONFIRM_SUFFIX_ADDR = 0x081E1A64
+GBA_BATTLE_LIGHTNING_AUTO_GATE_ADDR = 0x08024F18
+GBA_BATTLE_LIGHTNING_RANDOM_ADDR = 0x08071500
+GBA_BATTLE_LIGHTNING_WOUND_SETTER_ADDR = 0x08007D8C
+GBA_BATTLE_LIGHTNING_SHARED_APPLY_DIRECT_CALLERS: tuple[int, int] = (
+    0x080279BC,
+    0x0805637A,
+)
 GBA_BATTLE_PRIMARY_HANDLER_NATIVE_RETURN_SOURCES: tuple[str, ...] = (
     'zero_at_0x08056fac',
     'zero_at_0x08058f2c',
@@ -2810,8 +2835,81 @@ def _try_battle_ai_tricks_08027960(state: Any, battle: Any, actor: Any, actor_un
     actor_id = int(getattr(actor, 'id', -1))
     if actor_id < 0:
         return False
-    if hasattr(rng, 'rand') and int(rng.rand(100)) < 5:
+    if not hasattr(rng, 'rand'):
+        raise ValueError('0x08027960 requires a materialized RNG')
+    early_roll = int(rng.rand(100))
+    if not 0 <= early_roll < 100:
+        raise ValueError(f'0x08071468(5) returned invalid roll {early_roll}')
+    root_gate = {
+        'selector_addr': GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR,
+        'random_chance_addr': GBA_BATTLE_RANDOM_CHANCE_ADDR,
+        'early_reject_chance': 5,
+        'early_reject_roll': int(early_roll),
+        'early_rejected': bool(early_roll < 5),
+    }
+    if early_roll < 5:
+        battle.last_ai_trick_root_gate_08027960 = {
+            **root_gate,
+            'branch': '0x08071468_5_nonzero_return_zero',
+            'return_value': 0,
+        }
         return False
+    efb0 = _battle_ai_scratch_int(battle, 'efb0')
+    efb8 = _battle_ai_scratch_int(
+        battle,
+        'efb8_selected_strength_plus1_0805acf8',
+    )
+    ratio_passed = bool(efb0 > 0x63 or efb8 <= 0x4650)
+    root_gate = {
+        **root_gate,
+        'efb0_opposite_over_current_ratio': int(efb0),
+        'efb8_selected_strength_plus1_0805acf8': int(efb8),
+        'ratio_gate_passed': bool(ratio_passed),
+        'branch': 'ratio_gate_passed' if ratio_passed else 'ratio_gate_rejected',
+        'return_value': 1 if ratio_passed else 0,
+    }
+    battle.last_ai_trick_root_gate_08027960 = dict(root_gate)
+    if not ratio_passed:
+        return False
+    lightning_gate = gba_battle_lightning_availability_08055cbc(
+        state,
+        int(actor_id),
+    )
+    lightning_gate = {
+        **dict(lightning_gate),
+        'auto_gate_addr': GBA_BATTLE_LIGHTNING_AUTO_GATE_ADDR,
+        'efb0_opposite_over_current_ratio': int(efb0),
+        'efb0_gt_0x46': bool(efb0 > 0x46),
+        'return_value': 1
+        if bool(lightning_gate.get('allowed', False)) and efb0 > 0x46
+        else 0,
+    }
+    battle.last_ai_lightning_gate_08024f18 = dict(lightning_gate)
+    if int(lightning_gate['return_value']) != 0:
+        record = gba_battle_lightning_shared_apply_080562d4(
+            state,
+            int(actor_id),
+        )
+        record = {
+            **dict(record),
+            'gba_auto_trick_root_gate_08027960': dict(root_gate),
+            'gba_auto_lightning_gate_08024f18': dict(lightning_gate),
+            'gba_strategy_ladder_addr': int(ladder_addr),
+            'gba_strategy_ladder_name': str(ladder_name),
+            'gba_strategy_function_addr': GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR,
+        }
+        _record_ai_command_action(
+            state,
+            battle,
+            actions,
+            round_no=round_no,
+            actor=actor,
+            actor_unit=actor_unit,
+            side=side,
+            action_key='lightning',
+            record=record,
+        )
+        return True
     for action_key, target_builder, command_runner in (
         ('false_report', gba_battle_false_report_targets, gba_battle_false_report_shell),
         ('friendly_fire', gba_battle_friendly_fire_targets, gba_battle_friendly_fire_shell),
@@ -7611,6 +7709,721 @@ def _battle_primary_nested_handler_consistency(
     return result
 
 
+def _battle_lightning_current_weather_0200f3ec_0d(battle: Any) -> int:
+    raw = getattr(battle, 'gba_current_city_work_raw', b'') if battle is not None else b''
+    if not isinstance(raw, (bytes, bytearray, memoryview)) or len(raw) <= 0x0D:
+        raise ValueError('0x08055CBC requires materialized 0x0200F3EC+0x0D weather')
+    return int(bytes(raw)[0x0D]) & 0xFF
+
+
+def _battle_lightning_linked_chain_0805a6b8_0805ab40(
+    state: Any,
+    battle: Any,
+    officer: Any,
+    unit: Any | None,
+) -> tuple[Any, Any | None, tuple[tuple[Any, Any | None], ...]]:
+    root, root_unit, root_id = _battle_ai_linked_root_0805a6b8(state, officer, unit)
+    if root is None:
+        raise ValueError(f'lightning requires materialized linked-root officer {int(root_id)}')
+    chain = _battle_taiki_linked_chain_strict_0805ab40(
+        state,
+        battle,
+        root,
+        root_unit,
+    )
+    if not chain:
+        raise ValueError(f'lightning linked-root {int(root_id)} has an empty chain')
+    return root, root_unit, tuple(chain)
+
+
+def gba_battle_lightning_capability_members_0804dd68(
+    state: Any,
+    actor_id: int,
+) -> dict[str, Any]:
+    battle = _battle(state)
+    actor = _get_officer(state, int(actor_id))
+    actor_unit = _battle_ai_live_unit_by_officer_id(battle, int(actor_id))
+    if battle is None or actor is None or actor_unit is None:
+        raise ValueError(f'0x0804DD68 requires battle officer/unit {int(actor_id)}')
+    root, _root_unit, chain = _battle_lightning_linked_chain_0805a6b8_0805ab40(
+        state,
+        battle,
+        actor,
+        actor_unit,
+    )
+    force_success = _battle_force_success_gate_0200fd60(battle)
+    mask = 1 << GBA_BATTLE_LIGHTNING_CAPABILITY_BIT
+    rows: list[dict[str, Any]] = []
+    capable: list[Any] = []
+    for member, _member_unit in chain:
+        flags = _battle_runtime_a_capability_flags_080067c4_0c(member)
+        wait_value = _battle_taiki_runtime_b_value(member, 0x17)
+        accepted = bool(
+            force_success
+            or ((flags & mask) != 0 and wait_value > GBA_BATTLE_LIGHTNING_WAIT_THRESHOLD)
+        )
+        rows.append({
+            'officer_id': int(getattr(member, 'id', 0xFFFF)),
+            'runtime_a_capability_flags_0c': int(flags),
+            'capability_bit_23': bool(flags & mask),
+            'runtime_b17': int(wait_value),
+            'wait_gt_0x4f': bool(wait_value > GBA_BATTLE_LIGHTNING_WAIT_THRESHOLD),
+            'force_success_0200fd60': bool(force_success),
+            'accepted': bool(accepted),
+        })
+        if accepted:
+            capable.append(member)
+    return {
+        'collector_addr': GBA_BATTLE_LIGHTNING_CAPABILITY_COLLECTOR_ADDR,
+        'actor_officer_id': int(actor_id),
+        'linked_root_officer_id_0805a6b8': int(getattr(root, 'id', 0xFFFF)),
+        'capability_idx': GBA_BATTLE_LIGHTNING_CAPABILITY_IDX,
+        'capability_bit': GBA_BATTLE_LIGHTNING_CAPABILITY_BIT,
+        'wait_threshold_exclusive': GBA_BATTLE_LIGHTNING_WAIT_THRESHOLD,
+        'force_success_scratch_addr': GBA_BATTLE_FORCE_SUCCESS_SCRATCH_ADDR,
+        'force_success_0200fd60': bool(force_success),
+        'scan_rows': tuple(rows),
+        'member_ids': tuple(int(getattr(member, 'id', 0xFFFF)) for member in capable),
+        'return_value': len(capable),
+    }
+
+
+def gba_battle_lightning_availability_08055cbc(state: Any, actor_id: int) -> dict[str, Any]:
+    battle = _battle(state)
+    if battle is None:
+        raise ValueError('0x08055CBC requires a materialized BattleState')
+    special_gate = int(_battle_ai_special_terrain_global_gate_0803f000(battle))
+    force_success = _battle_force_success_gate_0200fd60(battle)
+    capability: dict[str, Any] = {}
+    weather: int | None = None
+    if force_success:
+        allowed = special_gate == 0
+        branch = '0x0200fd60_nonzero_requires_not_0x0803f000'
+    elif special_gate != 0:
+        allowed = False
+        branch = '0x0803f000_nonzero_reject'
+    else:
+        weather = _battle_lightning_current_weather_0200f3ec_0d(battle)
+        if weather != 4:
+            allowed = False
+            branch = 'weather_not_4_reject'
+        else:
+            capability = gba_battle_lightning_capability_members_0804dd68(
+                state,
+                int(actor_id),
+            )
+            allowed = int(capability['return_value']) != 0
+            branch = 'capable_member_found' if allowed else 'no_0x0804dd68_member'
+    return {
+        'availability_addr': GBA_BATTLE_LIGHTNING_AVAILABILITY_ADDR,
+        'actor_officer_id': int(actor_id),
+        'special_terrain_gate_addr': GBA_BATTLE_SPECIAL_TERRAIN_GLOBAL_GATE_ADDR,
+        'special_terrain_gate_0803f000': int(special_gate),
+        'force_success_scratch_addr': GBA_BATTLE_FORCE_SUCCESS_SCRATCH_ADDR,
+        'force_success_0200fd60': bool(force_success),
+        'weather_0200f3ec_0d': weather,
+        'capability_0804dd68': dict(capability),
+        'branch': str(branch),
+        'allowed': bool(allowed),
+        'return_value': 1 if allowed else 0,
+    }
+
+
+def _battle_lightning_side_0805bd18(officer: Any, unit: Any | None) -> tuple[int, int]:
+    battle_class = _battle_ai_battle_class_0805bc24(officer, unit)
+    if battle_class < 0:
+        raise ValueError(
+            f'0x0805BD18 requires materialized battle class for officer '
+            f'{int(getattr(officer, "id", 0xFFFF))}'
+        )
+    return int(_battle_ai_side_from_mode_0803ff80(battle_class)), int(battle_class)
+
+
+def gba_battle_lightning_target_list_08055d24(
+    state: Any,
+    actor_id: int,
+    selector: int,
+) -> dict[str, Any]:
+    battle = _battle(state)
+    actor = _get_officer(state, int(actor_id))
+    actor_unit = _battle_ai_live_unit_by_officer_id(battle, int(actor_id))
+    selector_i = int(selector)
+    if battle is None or actor is None or actor_unit is None:
+        raise ValueError(f'0x08055D24 requires battle officer/unit {int(actor_id)}')
+    if selector_i not in (0, 1):
+        raise ValueError(f'0x08055D24 selector must be 0 or 1, got {selector!r}')
+    actor_side, actor_class = _battle_lightning_side_0805bd18(actor, actor_unit)
+    occupants: dict[tuple[int, int], tuple[Any, Any, int, int]] = {}
+    for occupant, occupant_unit, _side_hint in _alive_unit_rows(state, battle):
+        x, y = _unit_xy(occupant, occupant_unit)
+        if not gba_battle_route_valid_cell(x, y):
+            continue
+        key = (int(x), int(y))
+        if key in occupants:
+            raise ValueError(f'0x0803DF98 has duplicate materialized occupants at {key}')
+        occupant_side, occupant_class = _battle_lightning_side_0805bd18(
+            occupant,
+            occupant_unit,
+        )
+        occupants[key] = (occupant, occupant_unit, occupant_side, occupant_class)
+    template = _battle_deploy_template_halfwords_081e3780(battle)
+    ids: list[int] = []
+    scan: list[dict[str, Any]] = []
+    for index, marker in enumerate(template):
+        if int(marker) != 0:
+            continue
+        x, y = index % GBA_BATTLE_WIDTH, index // GBA_BATTLE_WIDTH
+        row = occupants.get((x, y))
+        if row is None:
+            continue
+        occupant, _occupant_unit, occupant_side, occupant_class = row
+        enemy = int(occupant_side) != int(actor_side)
+        accepted = bool(enemy) if selector_i == 1 else not bool(enemy)
+        packet = {
+            'x': int(x),
+            'y': int(y),
+            'template_halfword': int(marker),
+            'officer_id_0803df98': int(getattr(occupant, 'id', 0xFFFF)),
+            'battle_class_0805bc24': int(occupant_class),
+            'side_0805bd18': int(occupant_side),
+            'enemy_predicate_0803ebb0': bool(enemy),
+            'same_side_predicate_0803ec40': not bool(enemy),
+            'accepted': bool(accepted),
+        }
+        scan.append(packet)
+        if accepted:
+            ids.append(int(packet['officer_id_0803df98']))
+    if ids:
+        battle.lightning_target_scratch_020106a8_u16 = tuple(ids)
+        battle.lightning_target_scratch_count_020106a8 = len(ids)
+    return {
+        'builder_addr': GBA_BATTLE_LIGHTNING_TARGET_LIST_ADDR,
+        'actor_officer_id': int(actor_id),
+        'actor_battle_class_0805bc24': int(actor_class),
+        'actor_side_0805bd18': int(actor_side),
+        'selector': int(selector_i),
+        'selector_meaning': 'enemy' if selector_i == 1 else 'same_side',
+        'template_addr': 0x081E3780,
+        'target_scratch_addr': GBA_BATTLE_LIGHTNING_TARGET_SCRATCH_ADDR,
+        'scan_rows': tuple(scan),
+        'target_officer_ids': tuple(ids),
+        'return_value': len(ids),
+    }
+
+
+def _battle_lightning_rand_08071500(
+    upper: int,
+    trace: list[dict[str, Any]],
+) -> int:
+    upper_i = int(upper)
+    if not 0 <= upper_i <= 0xFFFF:
+        raise ValueError(f'0x08071500 upper must be u16, got {upper!r}')
+    if upper_i == 0:
+        trace.append({
+            'addr': GBA_BATTLE_LIGHTNING_RANDOM_ADDR,
+            'upper': 0,
+            'return_value': 0,
+            'rng_consumed': False,
+        })
+        return 0
+    if not hasattr(rng, 'rand'):
+        raise ValueError('0x08071500 requires a materialized RNG')
+    value = int(rng.rand(upper_i))
+    if not 0 <= value < upper_i:
+        raise ValueError(f'0x08071500 returned {value} outside 0..{upper_i - 1}')
+    trace.append({
+        'addr': GBA_BATTLE_LIGHTNING_RANDOM_ADDR,
+        'upper': int(upper_i),
+        'return_value': int(value),
+        'rng_consumed': True,
+    })
+    return int(value)
+
+
+def gba_battle_lightning_target_chooser_08055e4c(
+    state: Any,
+    actor_id: int,
+    *,
+    stale_target_scratch_020106a8_u16: int | None = None,
+) -> dict[str, Any]:
+    battle = _battle(state)
+    actor = _get_officer(state, int(actor_id))
+    if battle is None or actor is None:
+        raise ValueError(f'0x08055E4C requires battle actor {int(actor_id)}')
+    rng_trace: list[dict[str, Any]] = []
+    roll = _battle_lightning_rand_08071500(100, rng_trace)
+    target_list: dict[str, Any] = {}
+    stale_read = False
+    if roll <= 9:
+        branch = 'roll_0_9_self'
+        target_id = int(actor_id)
+        target_index: int | None = None
+    else:
+        selector = 0 if roll <= 29 else 1
+        branch = 'roll_10_29_same_side' if selector == 0 else 'roll_30_99_enemy'
+        target_list = gba_battle_lightning_target_list_08055d24(
+            state,
+            int(actor_id),
+            selector,
+        )
+        ids = tuple(int(value) for value in target_list['target_officer_ids'])
+        target_index = _battle_lightning_rand_08071500(len(ids), rng_trace)
+        if ids:
+            target_id = int(ids[target_index])
+        else:
+            if stale_target_scratch_020106a8_u16 is None:
+                raise ValueError(
+                    '0x08055E4C zero-count list reads stale 0x020106A8[0]; '
+                    'supply stale_target_scratch_020106a8_u16'
+                )
+            target_id = _battle_ai_required_u16(
+                stale_target_scratch_020106a8_u16,
+                '0x08055E4C stale 0x020106A8[0]',
+            )
+            stale_read = True
+    record = {
+        'chooser_addr': GBA_BATTLE_LIGHTNING_TARGET_CHOOSER_ADDR,
+        'actor_officer_id': int(actor_id),
+        'roll_08071500_100': int(roll),
+        'branch': str(branch),
+        'target_list_08055d24': dict(target_list),
+        'target_index': target_index,
+        'stale_target_scratch_read': bool(stale_read),
+        'target_scratch_addr': GBA_BATTLE_LIGHTNING_TARGET_SCRATCH_ADDR,
+        'target_officer_id': int(target_id),
+        'rng_calls': tuple(rng_trace),
+        'rng_call_count': sum(1 for row in rng_trace if bool(row['rng_consumed'])),
+        'return_value': int(target_id),
+    }
+    battle.last_lightning_target_selection_08055e4c = dict(record)
+    return record
+
+
+def gba_battle_lightning_caster_selector_08055ee4(
+    state: Any,
+    actor_id: int,
+) -> dict[str, Any]:
+    battle = _battle(state)
+    if battle is None:
+        raise ValueError('0x08055EE4 requires a materialized BattleState')
+    capability = gba_battle_lightning_capability_members_0804dd68(state, int(actor_id))
+    member_ids = tuple(int(value) for value in capability['member_ids'])
+    if not member_ids:
+        raise ValueError('0x08055EE4 has no 0x0804DD68 capable caster')
+    rows: list[dict[str, Any]] = []
+    best: Any | None = None
+    best_int = -1
+    for member_id in member_ids:
+        member = _get_officer(state, member_id)
+        if member is None:
+            raise ValueError(f'0x08055EE4 capable caster {member_id} is not materialized')
+        effective_int = int(_battle_ai_effective_intelligence_08006bac(member))
+        selected = best is None or best_int <= effective_int
+        rows.append({
+            'officer_id': int(member_id),
+            'effective_intelligence_08006bac': int(effective_int),
+            'selected_on_max_le_current': bool(selected),
+        })
+        if selected:
+            best = member
+            best_int = int(effective_int)
+    if best is None:
+        raise ValueError('0x08055EE4 failed to select a caster')
+    best_id = int(getattr(best, 'id', 0xFFFF))
+    best_unit = _battle_ai_live_unit_by_officer_id(battle, best_id)
+    wait_write = _battle_taiki_set_runtime_b_field(
+        state,
+        battle,
+        best,
+        best_unit,
+        offset=0x17,
+        size=1,
+        value=0x32,
+        label='0x08055EE4 -> 0x0805B200 caster runtime-B +0x17',
+    )
+    battle.lightning_best_member_0200fdc4 = int(best_id)
+    record = {
+        'selector_addr': GBA_BATTLE_LIGHTNING_CASTER_SELECTOR_ADDR,
+        'actor_officer_id': int(actor_id),
+        'capability_0804dd68': dict(capability),
+        'scan_rows': tuple(rows),
+        'tie_rule': 'later_member_wins_when_max_le_current',
+        'selected_caster_id': int(best_id),
+        'selected_effective_intelligence_08006bac': int(best_int),
+        'wait_write_0805b200': dict(wait_write),
+        'best_caster_scratch_addr': GBA_BATTLE_LIGHTNING_BEST_CASTER_ADDR,
+        'return_value': int(best_id),
+    }
+    battle.last_lightning_caster_selection_08055ee4 = dict(record)
+    return record
+
+
+def _battle_lightning_wound_setter_08007d8c(
+    state: Any,
+    member: Any,
+    value: int,
+) -> dict[str, Any]:
+    member_id = int(getattr(member, 'id', -1))
+    before = int(getattr(member, 'runtime_flags', -1))
+    if not 0 <= before <= 0xFFFF:
+        raise ValueError(f'0x08007D8C requires runtime-B +0x08 for officer {member_id}')
+    value_i = int(value) & 0xFFFF
+    after = ((before & ~0x0007) | (value_i & 0x0007)) & 0xFFFF
+    raw_write = _battle_ai_patch_runtime_b_raw_field(
+        state,
+        member,
+        member_id,
+        offset=0x08,
+        size=2,
+        value=after,
+        label='0x08007D8C masked runtime-B +0x08 low-three-bit write',
+    )
+    member.runtime_flags = int(after)
+    return {
+        'setter_addr': GBA_BATTLE_LIGHTNING_WOUND_SETTER_ADDR,
+        'officer_id': int(member_id),
+        'mask': 0x0007,
+        'value': int(value_i),
+        'before_word08': int(before),
+        'after_word08': int(after),
+        'raw_mirror_write': dict(raw_write),
+    }
+
+
+def gba_battle_lightning_member_wound_08055f88(
+    state: Any,
+    target_id: int,
+) -> dict[str, Any]:
+    battle = _battle(state)
+    target = _get_officer(state, int(target_id))
+    target_unit = _battle_ai_live_unit_by_officer_id(battle, int(target_id))
+    if battle is None or target is None or target_unit is None:
+        raise ValueError(f'0x08055F88 requires battle target {int(target_id)}')
+    root, _root_unit, chain = _battle_lightning_linked_chain_0805a6b8_0805ab40(
+        state,
+        battle,
+        target,
+        target_unit,
+    )
+    rows: list[dict[str, Any]] = []
+    for member, member_unit in chain:
+        before = _battle_taiki_runtime_b_value(member, 0x17)
+        after = max(0, int(before) - 35) + 1
+        wait_write = _battle_taiki_set_runtime_b_field(
+            state,
+            battle,
+            member,
+            member_unit,
+            offset=0x17,
+            size=1,
+            value=after,
+            label='0x08055F88 runtime-B +0x17 subtract 35 then add 1',
+        )
+        wound_write = _battle_lightning_wound_setter_08007d8c(state, member, 7)
+        rows.append({
+            'officer_id': int(getattr(member, 'id', 0xFFFF)),
+            'runtime_b17_before': int(before),
+            'runtime_b17_after': int(after),
+            'runtime_b17_write': dict(wait_write),
+            'wound_08007d8c': dict(wound_write),
+            'hp_write_called': False,
+        })
+    return {
+        'apply_addr': GBA_BATTLE_LIGHTNING_MEMBER_WOUND_ADDR,
+        'target_officer_id': int(target_id),
+        'linked_root_officer_id_0805a6b8': int(getattr(root, 'id', 0xFFFF)),
+        'linked_next_getter_addr': GBA_BATTLE_LINKED_NEXT_GETTER_ADDR,
+        'member_rows': tuple(rows),
+        'subtract_08071238': 35,
+        'post_subtract_add': 1,
+        'wound_value_08007d8c': 7,
+        'hp_setter_0805b298_called': False,
+        'return_value': None,
+    }
+
+
+def _battle_lightning_linked_cost_add_0805b88c(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+    amount: int,
+) -> tuple[dict[str, Any], ...]:
+    _root, _root_unit, chain = _battle_lightning_linked_chain_0805a6b8_0805ab40(
+        state,
+        battle,
+        actor,
+        actor_unit,
+    )
+    amount_i = int(amount)
+    if amount_i < 0:
+        raise ValueError('0x0805B88C amount must be nonnegative')
+    rows: list[dict[str, Any]] = []
+    for member, _member_unit in chain:
+        member_id = int(getattr(member, 'id', -1))
+        before = int(getattr(member, 'battle_side_cost_byte', -1))
+        if not 0 <= before <= 0xFF:
+            raise ValueError(f'0x0805B88C requires runtime-B +0x07 for officer {member_id}')
+        after = min(0xFA, before + amount_i)
+        raw_write = _battle_ai_patch_runtime_b_raw_field(
+            state,
+            member,
+            member_id,
+            offset=0x07,
+            size=1,
+            value=after,
+            label='0x0805B88C linked-chain capped runtime-B +0x07 add',
+        )
+        member.battle_side_cost_byte = int(after)
+        rows.append({
+            'officer_id': int(member_id),
+            'before': int(before),
+            'amount': int(amount_i),
+            'after': int(after),
+            'cap': 0xFA,
+            'raw_mirror_write': dict(raw_write),
+        })
+    return tuple(rows)
+
+
+def gba_battle_lightning_gameplay_apply_080560a0(
+    state: Any,
+    actor_id: int,
+    target_id: int,
+) -> dict[str, Any]:
+    battle = _battle(state)
+    actor = _get_officer(state, int(actor_id))
+    target = _get_officer(state, int(target_id))
+    actor_unit = _battle_ai_live_unit_by_officer_id(battle, int(actor_id))
+    target_unit = _battle_ai_live_unit_by_officer_id(battle, int(target_id))
+    if battle is None or actor is None or target is None or actor_unit is None or target_unit is None:
+        raise ValueError(
+            f'0x080560A0 requires actor/target battle units {int(actor_id)}/{int(target_id)}'
+        )
+    actor_side, actor_class = _battle_lightning_side_0805bd18(actor, actor_unit)
+    target_side, target_class = _battle_lightning_side_0805bd18(target, target_unit)
+    troops_before = _battle_taiki_runtime_b_value(target, 0x12)
+    presenter_casualties = (int(troops_before) * 90) // 100
+    troops_after = (int(troops_before) * 10) // 100
+    troop_write = _battle_taiki_set_runtime_b_field(
+        state,
+        battle,
+        target,
+        target_unit,
+        offset=0x12,
+        size=2,
+        value=troops_after,
+        label='0x080560A0 -> 0x0805AD1C target troops ten percent',
+    )
+    wound = gba_battle_lightning_member_wound_08055f88(state, int(target_id))
+    carry = _battle_ai_supply_carry_0805c0dc(target, target_unit)
+    food_before = int(gba_battle_side_local_food_getter(state, int(target_side))['value'])
+    food_write: dict[str, Any] = {}
+    if carry and food_before > 0:
+        food_write = gba_battle_side_local_food_setter(
+            state,
+            int(target_side),
+            int(food_before) // 2,
+        )
+    target_b15_before = _battle_taiki_runtime_b_value(target, 0x15)
+    target_b15_write = _battle_taiki_set_runtime_b_field(
+        state,
+        battle,
+        target,
+        target_unit,
+        offset=0x15,
+        size=1,
+        value=max(0, int(target_b15_before) - 10),
+        label='0x080560A0 -> 0x0805AFA8 target runtime-B +0x15 subtract 10',
+    )
+    actor_b15_before = _battle_taiki_runtime_b_value(actor, 0x15)
+    same_side = int(actor_side) == int(target_side)
+    if same_side:
+        actor_b15_after = max(0, int(actor_b15_before) - 5)
+        actor_b15_branch = 'same_side_subtract_5'
+        cost_delta = 5
+    else:
+        actor_b15_after = (
+            min(100, int(actor_b15_before) + 5)
+            if _battle_taiki_runtime_b_value(actor, 0x12) != 0
+            else int(actor_b15_before)
+        )
+        actor_b15_branch = 'opposite_side_capped_add_5_if_troops_nonzero'
+        cost_delta = 10
+    actor_b15_write = _battle_taiki_set_runtime_b_field(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        offset=0x15,
+        size=1,
+        value=actor_b15_after,
+        label='0x080560A0 actor runtime-B +0x15 side branch',
+    )
+    cost_trace = _battle_lightning_linked_cost_add_0805b88c(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        cost_delta,
+    )
+    tx, ty = _unit_xy(target, target_unit)
+    return {
+        'ok': True,
+        'family': 'lightning_0x080560A0',
+        'apply_addr': GBA_BATTLE_LIGHTNING_GAMEPLAY_APPLY_ADDR,
+        'actor_officer_id': int(actor_id),
+        'actor_name': _officer_name(actor, actor_id),
+        'target_officer_id': int(target_id),
+        'target_name': _officer_name(target, target_id),
+        'target_x': int(tx),
+        'target_y': int(ty),
+        'actor_battle_class_0805bc24': int(actor_class),
+        'actor_side_0805bd18': int(actor_side),
+        'target_battle_class_0805bc24': int(target_class),
+        'target_side_0805bd18': int(target_side),
+        'same_side': bool(same_side),
+        'target_troops_before': int(troops_before),
+        'presenter_casualties_floor_90_percent': int(presenter_casualties),
+        'target_troops_after': int(troops_after),
+        'target_loss': max(0, int(troops_before) - int(troops_after)),
+        'troop_write_0805ad1c': dict(troop_write),
+        'member_wound_08055f88': dict(wound),
+        'target_supply_carry_0805c0dc': bool(carry),
+        'target_side_food_before_0803da04': int(food_before),
+        'target_side_food_write_0803d9b0': dict(food_write),
+        'target_b15_write_0805afa8': dict(target_b15_write),
+        'actor_b15_branch': str(actor_b15_branch),
+        'actor_b15_write': dict(actor_b15_write),
+        'cost_delta_0805b88c': int(cost_delta),
+        'cost_trace_0805b88c': tuple(cost_trace),
+        'fire_or_terrain_write_called': False,
+        'route_work_write_called': False,
+        'return_value': None,
+    }
+
+
+def gba_battle_lightning_shared_apply_080562d4(
+    state: Any,
+    actor_id: int,
+    *,
+    stale_target_scratch_020106a8_u16: int | None = None,
+) -> dict[str, Any]:
+    battle = _battle(state)
+    actor = _get_officer(state, int(actor_id))
+    actor_unit = _battle_ai_live_unit_by_officer_id(battle, int(actor_id))
+    if battle is None or actor is None or actor_unit is None:
+        raise ValueError(f'0x080562D4 requires battle actor {int(actor_id)}')
+    readiness = _battle_ai_linked_root_readiness_0805b044(
+        state,
+        battle,
+        actor,
+        actor_unit,
+    )
+    action_end = _battle_ai_consume_linked_root_readiness_0805c194(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        readiness,
+    )
+    caster = gba_battle_lightning_caster_selector_08055ee4(state, int(actor_id))
+    target = gba_battle_lightning_target_chooser_08055e4c(
+        state,
+        int(actor_id),
+        stale_target_scratch_020106a8_u16=stale_target_scratch_020106a8_u16,
+    )
+    target_id = int(target['target_officer_id'])
+    apply = gba_battle_lightning_gameplay_apply_080560a0(
+        state,
+        int(actor_id),
+        int(target_id),
+    )
+    record = {
+        'ok': True,
+        'family': 'lightning_0x080562D4',
+        'shared_apply_addr': GBA_BATTLE_LIGHTNING_SHARED_APPLY_ADDR,
+        'actor_officer_id': int(actor_id),
+        'target_officer_id': int(target_id),
+        'target_name': str(apply.get('target_name', '')),
+        'target_x': int(apply.get('target_x', -1)),
+        'target_y': int(apply.get('target_y', -1)),
+        'target_troops_before': int(apply.get('target_troops_before', 0)),
+        'target_troops_after': int(apply.get('target_troops_after', 0)),
+        'target_loss': int(apply.get('target_loss', 0)),
+        'action_end_0805c194': dict(action_end),
+        'caster_selector_08055ee4': dict(caster),
+        'target_chooser_08055e4c': dict(target),
+        'round_message_marker_0803d03c': {
+            'addr': 0x0803D03C,
+            'args': (int(actor_id), 4),
+            'presentation_only': True,
+        },
+        'lightning_presenter_080561f0': {
+            'addr': GBA_BATTLE_LIGHTNING_PRESENTER_ADDR,
+            'args': (int(actor_id), int(target_id)),
+            'gameplay_write_called': False,
+        },
+        'gameplay_apply_080560a0': dict(apply),
+        'rng_calls': tuple(target['rng_calls']),
+        'rng_call_count': int(target['rng_call_count']),
+        'direct_call_sites': tuple(GBA_BATTLE_LIGHTNING_SHARED_APPLY_DIRECT_CALLERS),
+        'native_return': {
+            'semantic_result': False,
+            'saved_lr_return_values_by_call_site': {
+                0x080279BC: 0x080279C1,
+                0x0805637A: 0x0805637F,
+            },
+        },
+        'return_value': None,
+    }
+    battle.last_lightning_apply_080562d4 = dict(record)
+    history = list(getattr(battle, 'lightning_apply_history_080562d4', ()) or ())
+    history.append(dict(record))
+    battle.lightning_apply_history_080562d4 = history
+    return record
+
+
+def gba_battle_lightning_confirm_wrapper_08056340(
+    state: Any,
+    actor_id: int,
+    *,
+    confirm_result_080b0108: bool,
+    stale_target_scratch_020106a8_u16: int | None = None,
+) -> dict[str, Any]:
+    if not isinstance(confirm_result_080b0108, bool):
+        raise ValueError('0x08056340 requires boolean confirm_result_080b0108')
+    if not confirm_result_080b0108 and stale_target_scratch_020106a8_u16 is not None:
+        raise ValueError('0x08056340 cancel branch cannot read stale target scratch')
+    apply: dict[str, Any] = {}
+    if confirm_result_080b0108:
+        apply = gba_battle_lightning_shared_apply_080562d4(
+            state,
+            int(actor_id),
+            stale_target_scratch_020106a8_u16=stale_target_scratch_020106a8_u16,
+        )
+    return {
+        'ok': True,
+        'family': 'lightning_0x08056340',
+        'handler_addr': GBA_BATTLE_LIGHTNING_CONFIRM_WRAPPER_ADDR,
+        'actor_officer_id': int(actor_id),
+        'confirm_text_addr': GBA_BATTLE_LIGHTNING_CONFIRM_TEXT_ADDR,
+        'confirm_suffix_addr': GBA_BATTLE_LIGHTNING_CONFIRM_SUFFIX_ADDR,
+        'confirm_buffer_addr': GBA_BATTLE_LIGHTNING_CONFIRM_BUFFER_ADDR,
+        'confirm_addr': GBA_BATTLE_END_ALL_CONFIRM_ADDR,
+        'confirm_result_080b0108': bool(confirm_result_080b0108),
+        'branch': 'confirmed_to_0x080562d4' if confirm_result_080b0108 else 'confirmation_zero_no_apply',
+        'shared_apply_080562d4': dict(apply),
+        'native_return': {
+            'semantic_result': False,
+            'source': 'saved_lr_popped_into_r0_at_0x08056382',
+            'indirect_wrapper_call_site': 0x08056FA8,
+            'return_value': 0x08056FAD,
+        },
+        'return_value': 0x08056FAD,
+    }
+
+
 def _battle_primary_strategy_handler_08056e5c(
     state: Any,
     battle: Any,
@@ -7725,7 +8538,21 @@ def _battle_primary_strategy_handler_08056e5c(
             shell = gba_battle_weather_change_shell if raw_slot == 3 else gba_battle_wind_change_shell
             child = shell(state, int(actor_id), int(child_args[expected_key]))
         elif raw_slot == 7:
-            raise ValueError('0x08056340 lightning body is not executable; supply explicit nested trace')
+            allowed = {'confirm_result_080b0108', 'stale_target_scratch_020106a8_u16'}
+            unknown_lightning = set(child_args) - allowed
+            if unknown_lightning or 'confirm_result_080b0108' not in child_args:
+                raise ValueError(
+                    '0x08056340 requires confirm_result_080b0108 and only optional '
+                    'stale_target_scratch_020106a8_u16'
+                )
+            child = gba_battle_lightning_confirm_wrapper_08056340(
+                state,
+                int(actor_id),
+                confirm_result_080b0108=child_args['confirm_result_080b0108'],
+                stale_target_scratch_020106a8_u16=child_args.get(
+                    'stale_target_scratch_020106a8_u16'
+                ),
+            )
         else:  # pragma: no cover - table is fixed above
             raise ValueError(f'0x08056E5C invalid nested raw slot {raw_slot}')
         child = dict(child)
@@ -14077,6 +14904,7 @@ def _format_gba_battle_scene_action(action: Mapping[str, Any]) -> str:
         'chain',
         'false_report',
         'taunt',
+        'lightning',
     }:
         action_label = t(f"battle.action.{kind}")
         if int(action.get('target_loss', 0) or 0) or int(action.get('actor_loss', 0) or 0):

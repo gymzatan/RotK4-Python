@@ -191,12 +191,12 @@
     {
       "kind": "csv_ui_text",
       "path": "ui_text.csv",
-      "sha256": "c37999fd4adcc3f9901a8408565f45342c2e0a12f2bc3f86d72128d7a2374f1d",
-      "size": 107917
+      "sha256": "d0af2815f85cd95b96785411d25d3cce42c8779ed2ac42140b1e3fb64c53462d",
+      "size": 107969
     }
   ],
   "entry_count": 32,
-  "manifest_sha256": "4af0f8c7ba64ffb3c67a01cfd7525082fc9c66309b2a2e5ec6fccd251bd92aea",
+  "manifest_sha256": "a4411ff58fafae214eed2e87770a25b5943e6e49518a60ad2cfb1abca37d0b30",
   "media_exports_included": false,
   "rom_file_included": false
 }

@@ -115,7 +115,7 @@ python -S battle_save_load_audit.py
 ```text
 CSV game data audit OK
 asset_dir=<repository-root>\rom_free_csv_runtime\game_data
-entries=32 manifest_sha256=4af0f8c7ba64ffb3c67a01cfd7525082fc9c66309b2a2e5ec6fccd251bd92aea
+entries=32 manifest_sha256=a4411ff58fafae214eed2e87770a25b5943e6e49518a60ad2cfb1abca37d0b30
 reference_texts=1344
 scenario=0 date=189/12 cities=43 active_forces=18 officers=108
 scenario=1 date=194/11 cities=43 active_forces=16 officers=138

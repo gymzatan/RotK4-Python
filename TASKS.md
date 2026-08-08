@@ -30,19 +30,24 @@
 
 ## 当前迭代
 
-- 当前边界：`0x08032EF0` 的 11 个 primary-menu 顶层 wrapper 与 executable bridge
-  已按 ROM 证据闭合；`0x081E373E/0x081E3754` 每个 raw slot 已对齐真实 handler、
-  native return 和当前已证明的状态副作用。
-- 11 个完整 body hash、BL 顺序、direct caller、入口参数、nested table、saved-LR/
-  native return 已固定；command `1` 的 `0x08032B44` predispatch 与 handler 副作用分离。
-- executable dispatcher 记录 runtime-A/B、battle-global、current-city/current-battle
-  work、init/route/unit/RNG 前后差分；`寝返` 与 `修復` 的共同行动结束/readiness tail
-  已按现有 handler 直接证据补齐。缺失下层结果一律报错，不改走相邻 handler。
-- 本边界不宣称闭合 `0x08056340` 落雷、三条停战谈判、三条玩家撤退深层 tail、
-  `0x0804B7F4` 出阵 editor/materialize、完整战场 COM action priority、mid-step
-  `0x08030DE2`、`0x080506E4` 或尚未证明的 round/battle end 上层语义。
-- 下一步：从上述明确开放的 primary 下层结果中选择一条有完整 ROM/caller/运行时
-  差分证据的边界，或继续追 `0x080506E4`；不得把当前顶层桥闭合写成战场 COM 完成。
+- 本轮边界已闭合：`計略` raw slot `7` / command id `18` 的
+  `0x08056340` 落雷已接入 `0x08056E5C -> 0x080CBB34`，COM
+  `0x08027960` 也按原始优先级从 `0x08024F18` 进入同一 `0x080562D4` apply tail。
+- 已固定 `0x08055CBC..0x08056388` 九段完整函数体、SHA-256、Thumb BL 顺序、
+  direct caller、入口参数、saved-LR return、天气/capability/caster/target 参数桥、
+  三段 RNG、零候选陈旧 scratch、runtime-B/兵力/粮/action-end 和 route-work 差分。
+- ROM 的 `rand(0)` 不推进 RNG、随后读取陈旧 `0x020106A8[0]`；Python 只接受显式
+  stale halfword，不设计默认目标。确认取消零 RNG、零 gameplay 写入。
+- 同轮校正 `消火/寝返/修復` 的公共 action-end：成功 apply 后 linked-root
+  runtime-B `+0x16 = 0` 且 `+0x1A bit 0x80 = 1`。
+- 实测：focused 落雷与三条 action-end audit 通过；ROM-anchored battle gameplay
+  `77/77` 通过；battle UI、四语言 interactive flow、四语言 battle save/load、
+  command label `34/34`、command surface `28/28`、CSV game data `32` entries 与
+  package reproducibility `4/4`（`68` 个脚本）通过；CSV manifest 为
+  `a4411ff58fafae214eed2e87770a25b5943e6e49518a60ad2cfb1abca37d0b30`。
+- 下一轮从战场 COM 剩余边界中选择一个独立闭环；三条停战谈判、三条玩家撤退深层
+  tail、`0x0804B7F4` 出阵 editor、`0x08030DE2`、`0x080506E4` 和上层
+  round/battle end 仍开放。
 
 ## 协作仓库状态
 
@@ -285,8 +290,12 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   table、`8/7` 个 BL、visible mapping、command-1 rebuild 和 saved-LR epilogue
   均有 ROM/raw fixture；cancel 内部值与 handler `r0` 都被覆盖，唯一 caller 下返回
   `0x0804BC7F`。11 个顶层 wrapper 的完整 body/BL/caller/nested table/native return
-  与 executable state diff 已固定；开放项收窄为落雷、三条停战谈判、三条玩家撤退
-  深层 tail、出阵 editor/materialize 和其余 primary 下层本体。
+  与 executable state diff 已固定；开放项收窄为三条停战谈判、三条玩家撤退深层
+  tail、出阵 editor/materialize 和其余 primary 下层本体。
+- `0x08055CBC..0x08056388` 落雷九段主体、BL/direct caller、确认、天气与能力 gate、
+  caster、目标 scratch/RNG、gameplay apply、presenter 边界和 saved-LR return 已闭合；
+  玩家 raw slot 7 与 COM `0x08027960` 共用 `0x080562D4`。零候选只接受显式陈旧
+  `0x020106A8[0]`，不实现 fallback。
 - `0x0802C85C` enemy-target dispatcher 已闭合：388-byte body、9 个 BL、唯一
   caller、`0x081E361C/0x081E362C` 两张 7-entry table、`0x080CBB3C` thunk、
   outer/inner availability、target sentinel、visible mapping、七个 pointer、寄存器
@@ -345,6 +354,8 @@ strategic audit: 226/226 OK
 strategic smoke: problem_count 0
 battle selected/occupied/primary/enemy-menu/seven-handler ROM/body/BL/caller/native-return/raw-diff focused audit: OK
 battle 11 primary wrapper complete-body/BL/caller/nested-table/native-return/executable-state-diff focused audit: OK
+battle lightning 0x08055CBC..0x08056388 body/BL/caller/RNG/raw-diff/player+COM focused audit: OK
+battle fire-clear/defection/gate-repair shared action-end focused audit: OK
 battle fire-arrow u16/weather/marker-spread ROM/hash/RNG/raw-diff focused audit: OK
 battle TAIKI_KAIFUKU/TAIKI_FIRE ROM/body/BL/raw-diff focused audit: OK
 battle result 0x0804AE20 ROM/body/BL/caller/raw-diff focused audit: OK
@@ -352,7 +363,7 @@ battle empty-cell move 0x0803090C ROM/body/BL/caller/RNG/route/raw-diff focused 
 battle local target 0x0802F7B4 ROM/body/BL/caller/native-return/raw-diff focused audit: OK
 battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit: OK
 battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
-battle gameplay audit: 76/76 OK
+battle gameplay audit: 77/77 OK
 battle AI regression: FAILED, command corpus reaches scene loop after exact 0x64-byte current-city-work fixture; scene-loop battle init-work raw mirror not materialized
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
@@ -378,7 +389,7 @@ source-only package import: 68/68
 source-only entrypoints: 12/19
 war-flow UI audit: FAILED, chs reinforcement gold expected=880 actual=3280
 battle UI / four-language interactive flow / four-language battle save-load: OK
-modified-file py_compile: OK, 3 Python files
+modified-file py_compile: OK, 4 Python files
 strict save/schema regression: 4/4
 package manifest regression: 4/4, scripts=68
 ```

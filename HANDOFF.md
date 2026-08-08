@@ -103,15 +103,19 @@ git status --short --branch
 
 ## 建议的下一边界
 
-下一边界从已经可执行的 `0x0804BC54 -> 0x0802C85C` 七个 enemy-target handler
-继续闭合 `0x08032EF0` 的 11 个 primary handler。先按 `0x081E373E/0x081E3754`
-逐 slot 固定 handler body、完整 BL、direct caller、`r0` 参数与 saved-LR/native return，
-再逐项记录取消/无目标/资源不足/失败分支、runtime-A/B、init/global/route、位置/朝向、
-RNG 与 action-end。已有 command shell 只有在 body/caller/raw-diff 对上后才能接入，
-不得把其他 slot 当作 fallback。`0x0803090C` 空格移动、`0x0802F7B4` local contact、
-`0x0802BF6C` 攻门和 2C85C 七个 handler 已接入，不能重复列为待办。
-selector `4` 的 `0x080506E4` decisive continuation 仍单独开放；target-slot 另保留
-相同初态、相同 RNG 序列的模拟器逐月差分。
+下一边界优先闭合 `0x0805A528` 停战 wrapper 下的三条谈判本体：raw command
+`27/28/29` 对应 `0x08059654/0x08059C64/0x0805A244`。先逐条固定完整函数体、
+Thumb BL、direct caller、入口参数和 native return，再记录取消、无目标、资源不足、
+谈判失败与成功时的 RNG、runtime-A/B、battle global、current-city work、route-work、
+action-end 和 battle/mode 变化。缺少原始下层结果时继续显式报错，不得另选谈判、
+命令或目标作为 fallback。
+
+`0x08032EF0` 十一个 primary 顶层 wrapper、`0x0802C85C` 七个 enemy-target
+handler、`0x08056340` 落雷、`0x0803090C` 空格移动、`0x0802F7B4` local contact
+和 `0x0802BF6C` 攻门已接入，不能重复列为待办。三条玩家撤退深层 tail、
+`0x0804B7F4` 出阵 editor/materialize、`0x08030DE2` 中途接触 UI 时点、
+selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐月差分
+仍分别开放。
 
 当前已闭合起点：
 
@@ -180,7 +184,10 @@ selector `4` 的 `0x080506E4` decisive continuation 仍单独开放；target-slo
   和开门 mode tails 有 ROM/raw fixture。
 - `0x0805AFA8` 已校正为 `runtime-B +0x15` 饱和减，`0x0805AFEC` 为活单位
   capped-to-100 加法；旧的相反解释已从当前文档和 Python 调用点删除。
-- 当前 strategic audit `226/226`、battle gameplay audit `76/76`；六剧本
+- 落雷 `0x08055CBC..0x08056388` 已按九段 ROM body/BL/caller 接入玩家 raw slot 7
+  与 COM `0x08027960`；两者共用 `0x080562D4`，零候选只接受显式陈旧 scratch，
+  不实现 fallback。
+- 当前 strategic audit `226/226`、battle gameplay audit `77/77`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
   battle save/load 均通过；`war_flow_ui_audit.py` 当前在 chs reinforcement
@@ -193,10 +200,11 @@ selector `4` 的 `0x080506E4` decisive continuation 仍单独开放；target-slo
 
 下一轮应交付：
 
-- 闭合 32EF0 的 11 个 primary handler executable bridge；保留每条取消、无目标、
-  资源不足与行动失败分支及 RNG 消费，不实现 fallback。2C85C 七个 handler、
-  `0x0804AE20`、`0x0803090C`、`0x0802F7B4` 和 `0x0802BF6C` 已闭合，但完整 action
-  priority 与 `0x080506E4` 仍未闭合；不得把局部 apply bridge 误报成战场 COM 完成。
+- 从战场 COM 的剩余独立边界中选择一个完整闭环：三条停战谈判、三条玩家撤退深层
+  tail、出阵 editor/materialize、完整 action priority 或 `0x080506E4` continuation。
+  2C85C 七个 handler、32EF0 十一个 wrapper、落雷、`0x0804AE20`、`0x0803090C`、
+  `0x0802F7B4` 和 `0x0802BF6C` 已闭合，但不得把这些局部 apply bridge 误报成
+  战场 COM 完成。
 - 继续以并列证据任务完成模拟器相同初态、相同 RNG 序列的逐月 target-slot
   对比。
 - 更新 `TASKS.md`、`PROJECT_STATUS.md`、唯一技术事实源和相关测试。
