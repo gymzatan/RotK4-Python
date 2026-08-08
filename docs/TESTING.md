@@ -92,7 +92,11 @@ battle-result return、runtime-B 坐标/readiness/action-ended raw 差分和未�
 返回时的严格拒绝。BC54 focused fixture 另覆盖 same-root、enemy menu count
 `0/nonzero`、五个 friendly reject gate、shared-tail `0/1`、friend-root rebind、
 BD8C executable call，以及 runtime-A/B、init-work、`0x02013500` 的逐字节不变
-断言。当前实际结果为 `72/72`。
+断言。该 fixture 现在还固定 `0x08032B44/0x08032C24/0x08032EF0` 三段 body、
+`0x081E373E/0x081E3754` 两张 table、32B44/32EF0 的 `8/7` 个 BL 和 32EF0
+唯一 direct caller；执行覆盖 cancel `0xFFFF`、稀疏 visible-index mapping、
+command-1 accept/rebuild/seed 保留、handler pointer/return、BC54 executable call、
+raw-state 不变和所有缺失输入拒绝。当前实际结果为 `72/72`。
 其他 runtime audit 可先用于验证不带 ROM 的干净 clone。
 
 `battle_save_load_audit.py` 必须覆盖 unresolved battle 保存、载入、继续手动攻击和

@@ -6685,16 +6685,19 @@ return 1
       - `0x0805A6B8` linked-root、`0x0805C68C` side、`0x0805C558` mode、
         `0x0805C15C` action-ended、`0x0805BE20` delegated 和
         `0x0805C290/0x0805C3F0` status predicate 直接读取 materialized state
-      - 同 root 与敌方 menu path 分别强制显式提供 `0x08032EF0` call trace、
-        `0x0802C658` 的 7-entry table、`0x0802C85C` call trace，以及实际到达时的
-        `0x0804AE20` 返回；缺失、非 u16 或 count/table 不一致均报错
+      - 同 root 的 `0x08032EF0` 既可隔离提供 call trace，也可执行 exact primary-menu
+        dispatcher；executable 模式仍要求显式提供 `0x08032C24` 的 11-entry table、
+        `0x080363A8` local 坐标、`0x080BF360` choice 和实际 dispatch 时的 handler
+        trace。敌方 path 继续显式提供 `0x0802C658` 的 7-entry table、
+        `0x0802C85C` call trace，以及实际到达时的 `0x0804AE20` 返回；缺失、
+        非法整数或 count/table 不一致均报错
       - 友军通过全部 gate 后由 BC54 自身清 overlay、再次调用 `0x0805A6B8`，写
         `0x0200FA3C` 并返回 `2`；BD8C executable-call mode 只消费该返回和写入，
         不再重复 rebind
       - BC54 本体不读写 readiness，不改当前位置、朝向、目标、命中、伤害、接触、
         地形或 route-work；直接状态写入只有 overlay latch，以及友军成功切换时的
-        `0x0200FA3C`。`0x08032EF0/0x0802C85C/0x0804AE20` 内部副作用仍由各自
-        未闭合边界负责
+        `0x0200FA3C`。`0x08032EF0` 本体也不拥有这些动作写入；其 11 个 handler、
+        `0x0802C85C` 和 `0x0804AE20` 的副作用仍由各自未闭合边界负责
 
     - **battle-side reinforcement deployment / occupied-target resolver**
 
@@ -9457,8 +9460,9 @@ return 1
     occupant、`0x0804AF68` confirm、隔离模式的 `0x0804BC54` 返回、
     `0x0802BF6C`、`0x0804AE20` 任一输入耗尽都会报错，不生成目标、结果或失败
     fallback。BD8C 也可执行真实 BC54 control bridge；此模式下由 BC54 自身完成
-    side/mode/status 判定和 selected-root 写入，但 `0x08032EF0`、`0x0802C85C`
-    及 `0x0804AE20` 结果本体仍显式，`0x0802BF6C` 门攻击本体仍排除
+    side/mode/status 判定和 selected-root 写入，同-root path 还可继续执行
+    `0x08032EF0` exact menu dispatcher；32EF0 的 availability/UI choice/具体 handler、
+    `0x0802C85C` 及 `0x0804AE20` 结果本体仍显式，`0x0802BF6C` 门攻击本体仍排除
   - empty reachable 与 siege self-subcell 分支调用真实 Python `0x0803090C`：
     坐标同时写 decoded officer、battle-unit、单 officer runtime-B raw record 和
     full runtime-B table 的 `+0x0A/+0x0B`；route 消耗后的 readiness 另存为
@@ -10094,8 +10098,8 @@ while True:
       `0x0804C088`、`0x0804AF68`、`0x0804C00C/0x0804C200`、
       `0x0804BC0C/0x0804BD64` 和 `0x0804BD8C` context target bridge 已接入，
       但 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
-      BC54 调用的 `0x08032EF0/0x0802C85C` apply 本体、攻击/待机 apply tail 与
-      下层结果本体仍开放；
+      `0x08032EF0` 的 11 个具体 handler、BC54 调用的 `0x0802C85C`、攻击/待机
+      apply tail 与下层结果本体仍开放；
       `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
       `0x0804AE20` 的完整 battle-result 转换也仍开放，因此不能把整个
       `HCOM_SYORI` 标为完成
@@ -13596,6 +13600,56 @@ if !0x08032B44(command_id):
 
 dispatch_ptr = 0x081E3754[command_id]
 return dispatch_ptr()
+```
+
+- 指令级复核补齐了以下实现细节：
+  - `0x08032C24` 的 available count 写到栈上 `sp+0x12`，32EF0 后续映射只遍历
+    11 个 flags；Python 会校验 count 等于非零 flag 数，且 slot `0/1` 必须非零
+  - `0x080BF360` 返回的是 **visible order**，不是 raw command id；32EF0 从 slot 0
+    起扫描 enabled flag，把第 `visible_choice` 个 enabled slot 转成 command id
+  - `0x08032B44` 返回 `0` 时跳回 `0x08032F2C`，不重跑 availability builder；
+    下一次 `0x080BF360` 的 seed 是刚被拒绝的 visible choice
+  - menu cancel 走 `0x08032F6C` 装入的 literal `0xFFFF`，因此 32EF0 自身返回
+    `0x0000FFFF`
+  - accepted command 通过 `0x080CBB40 = bx r4` 调用 table 中的 odd Thumb pointer，
+    handler 的完整 `r0` 原样成为 32EF0 的返回；BC54 不使用这个返回，再调用
+    `0x0804AE20`
+- Python `gba_battle_primary_command_dispatcher_08032ef0` 已按上述规则可执行，
+  `gba_battle_primary_command_predispatch_08032b44` 也直接执行 command `1` 的
+  reverse city-list scan、owner/neutral gate、battle-class `0` gate和拒绝分支。
+  availability、UI local 坐标、visible choice 和具体 handler 继续是显式下层输入；
+  choice 越界、表计数不一致、handler id/pointer 不一致或输入耗尽均报错。
+- 32EF0 本体没有 readiness/action-ended、位置、朝向、目标、命中、伤害、接触、
+  地形、route-work、runtime-A/B 或 battle-global 写入；这些状态只可能由被选中的
+  handler 改变。focused raw diff 对 cancel/显式无副作用 handler 固定
+  runtime-A、runtime-B、init-work、`0x02013500`、selected、XY、readiness 与
+  `flags1a` 全部不变。
+- ROM 证据：
+  - direct BL caller 只有 `0x0804BC7A -> 0x08032EF0`
+  - `0x08032B44..0x08032C24` SHA-256 =
+    `a34efd43eb2c122377ccf087f201a272d538ae69a6a470187b28541f2775162b`
+  - `0x08032C24..0x08032EF0` SHA-256 =
+    `1d076d5453886edc1086ed18c506e23f704b59443da4a394033a35c81b078497`
+  - `0x08032EF0..0x08033038` SHA-256 =
+    `82ecb3d6d8e5228e6a4dc7e30698c495ed1e5a143f8891b337f8d9fd71e743fc`
+  - `0x081E373E..0x081E3754` SHA-256 =
+    `88a381d1dbffb097497f610d58fd3d8b22c4cf4ff5357d9194e1f3e7accf2597`
+  - `0x081E3754..0x081E3780` SHA-256 =
+    `64598203401791b307c84c68955bd9771ff06642241a33b8f24c70b230e0a219`
+- `0x08032B44` 的 8 个 Thumb BL 顺序：
+
+```text
+08032B5E->080AC36C  08032B82->080A8960  08032B8E->08006F48
+08032BAC->080AA7C8  08032BE2->0805C558  08032BF6->0805C8F0
+08032C00->0807F5B0  08032C04->080B1590
+```
+
+- `0x08032EF0` 的 7 个 Thumb BL 顺序：
+
+```text
+08032F0A->0805A780  08032F16->080363A8  08032F24->08032C24
+08032F54->080BF360  08032F62->080BC254  08033008->08032B44
+08033026->080CBB40
 ```
 
 - `0x08032B44(command_id)`：

@@ -350,6 +350,10 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   shared tail 与 friend-root rebind 均保持 ROM 顺序。BD8C 可选择隔离返回码或直接
   调用 BC54；executable 模式的 return `2` 由 BC54 自身写 `0x0200FA3C`，BD8C
   不重复写入。
+- 同-root path 的 `0x08032EF0` 已作为 strict primary-menu dispatcher 接入：
+  11-slot visibility、visible choice 到 raw command id 的映射、command `1` 的
+  `0x08032B44` reject/rebuild、固定 pointer dispatch、cancel `0xFFFF` 与 handler
+  `r0` 透传保持 ROM 顺序。availability/UI input 和具体 handler 仍显式。
 - `0x0804BC0C` 清 `0x0200FB0C/+0x0E` paired latch，`0x0804BD64` 只按
   selected linked-root action-ended bit 返回；完整 body hash、`0x0804C00C` 的 5 个、
   `0x0804C200` 的 20 个、`0x0804BC54` 的 17 个和 `0x0804BD8C` 的 30 个 Thumb
@@ -369,9 +373,10 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 仍需精确证明并接入：
 
 - `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
-  BC54 下层的 `0x08032EF0/0x0802C85C` apply、`0x0802BF6C` 门攻击本体、
-  普通攻击/待机和最终 apply tail；C200/C3FC/BD8C/BC54 连续控制桥已接入，
-  不能据此宣称普通玩家行动或战场 COM 已闭合。
+  `0x08032EF0` 的 11 个具体 handler、BC54 下层的 `0x0802C85C` enemy-menu
+  dispatcher/handler、`0x0802BF6C` 门攻击本体、普通攻击/待机和最终 apply tail；
+  C200/C3FC/BD8C/BC54/32EF0 连续控制桥已接入，不能据此宣称普通玩家行动或
+  战场 COM 已闭合。
 - `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE`。
 - `0x0804AE20` 的完整返回/结果转换，以及上述尾部与 round/battle end 的关系。
 

@@ -105,8 +105,8 @@ git status --short --branch
 
 下一边界从已经可执行的
 `0x0804C3FC -> 0x0804C200 -> 0x0804BD8C -> 0x0804BC54` 控制桥继续进入
-BC54 同 linked-root 的 `0x08032EF0` apply 与敌方 `0x0802C85C` handler dispatch，
-再接普通攻击/移动/待机参数桥和最终 apply tail，并调查
+敌方 `0x0802C85C` handler dispatch，再接普通攻击/移动/待机参数桥和最终 apply
+tail，并调查
 `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
 `0x0804AE20` result return 开始，再继续 action priority；target-slot 另保留相同
 初态、相同 RNG 序列的模拟器逐月差分。
@@ -157,6 +157,9 @@ BC54 同 linked-root 的 `0x08032EF0` apply 与敌方 `0x0802C85C` handler dispa
 - `0x0804BC54` 的三类 target、五个 friendly reject gate、enemy 7-entry table、
   shared-tail `0/1` 和 friend-root rebind 已可执行；17 个 BL 顺序与 runtime-A/B、
   init-work、global raw diff 已固定，BD8C executable mode 不重复 selected-root 写入。
+- `0x08032EF0` primary-menu dispatcher 已接入：固定 11 项 descriptor/pointer、
+  visible mapping、command-1 predispatch/rebuild、cancel 和 handler return；它自身
+  不拥有 readiness、action-end、位置、route 或伤害写入，具体 handler 仍开放。
 - 当前 strategic audit `226/226`、battle gameplay audit `72/72`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
@@ -166,10 +169,10 @@ BC54 同 linked-root 的 `0x08032EF0` apply 与敌方 `0x0802C85C` handler dispa
 
 下一轮应交付：
 
-- 闭合 BC54 下层 `0x08032EF0/0x0802C85C` 的实际 apply、普通攻击/移动/待机
-  最终 tail、`TAIKI_*`、`0x0804AE20` 和 action priority，保留每条失败分支与
-  RNG 消费，不实现 fallback；不得把已闭合的 C200/BD8C/BC54 控制桥误报成
-  这些下层已经完成。
+- 闭合 BC54 下层 `0x0802C85C` 的 enemy-menu dispatcher、32EF0 的 11 个具体
+  handler、普通攻击/移动/待机最终 tail、`TAIKI_*`、`0x0804AE20` 和 action
+  priority，保留每条失败分支与 RNG 消费，不实现 fallback；不得把已闭合的
+  C200/BD8C/BC54/32EF0 控制桥误报成这些下层已经完成。
 - 继续以并列证据任务完成模拟器相同初态、相同 RNG 序列的逐月 target-slot
   对比。
 - 更新 `TASKS.md`、`PROJECT_STATUS.md`、唯一技术事实源和相关测试。

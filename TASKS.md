@@ -30,19 +30,18 @@
 
 ## 当前迭代
 
-- 下一边界：闭合 `0x08032EF0` same-linked-root apply 的 exact dispatcher、参数桥、
-  返回/动作结束位置和直接状态写入，并把已证实路径接入 BC54 executable mode。
-- 预期证据：固定 `0x08032EF0` 的准确函数边界、完整 body hash、全部 Thumb BL
-  顺序、相关 jump/data table、直接 caller 和 runtime 前后差分；分别标明它对
-  当前 selected、readiness、action-ended、位置、朝向、目标、route-work 和
-  `0x0804AE20` 的所有权。
-- 预计实现：只执行已由 ROM 证据闭合的分支；任何尚未解码的 chooser、handler、
-  presenter 或结果返回继续要求显式输入，不从已有玩法 API 推断默认命令。
-- focused fixture：覆盖每个可达 return class、取消/无可用项/失败分支、成功 apply、
-  动作结束与 raw/runtime 差分，以及 BC54 same-root executable integration。
-- 明确不包含：`0x0802C85C` 的七项敌方 handler 本体、`0x0802BF6C` 门攻击、
-  `0x0804AE20` 结果本体、完整普通攻击/移动/待机 apply tail 和完整战场 COM；
-  只有取得相应直接证据后才扩大边界。
+- 下一边界：闭合 `0x0802C85C(enemy_officer)` enemy-target menu dispatcher 的
+  exact visible-index 映射、参数桥、handler pointer/return 和 BC54 executable call。
+- 预期证据：固定准确函数边界、完整 body hash、全部 Thumb BL、直接 caller、
+  `0x081E361C/0x081E362C` command/handler table 原始字节，以及 current-selected/
+  enemy 参数如何送入 `0x080CBB3C`；用 raw diff 区分 dispatcher 与 handler 写入。
+- 预计实现：复用 BC54 已校验的 7-entry availability table，只执行 dispatcher
+  自身已证实的 menu/mapping/call bridge；具体攻击/计略 handler 继续要求显式 trace，
+  不生成默认目标、命中、伤害或 RNG。
+- focused fixture：覆盖 cancel、稀疏 visibility、每个 handler pointer、返回透传、
+  visible choice 越界、表/handler mismatch、缺失输入和 BC54 enemy path integration。
+- 明确不包含：七个 handler 的实际命中/伤害/计略副作用、`0x0802BF6C` 门攻击、
+  `0x0804AE20` 结果本体、普通移动/待机最终 apply tail 和完整战场 COM。
 
 ## 协作仓库状态
 
@@ -274,11 +273,16 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   已接入；`0x0804BC0C/0x0804BD64/0x0804BD8C` 的 overlay、chooser、empty
   move/gate、occupied return 和 shared tail 也已接入。`0x0804BC54` 的同 root、
   敌方 menu、友军 gate/rebind 控制和 BD8C executable bridge 已闭合；其调用的
-  `0x08032EF0/0x0802C85C` apply 本体与普通行动最终 tail 仍开放。
+  `0x08032EF0` dispatcher 已闭合，`0x0802C85C` dispatcher/handler、32EF0 的
+  11 个 handler 与普通行动最终 tail 仍开放。
 - `0x0804BC54..0x0804BD64` 完整 body、17 个 Thumb BL 顺序、三类 target、五个
   friendly reject gate、shared-tail `0/1` 和 return `2` selected-root 写入已闭合；
   focused diff 证明 BC54 自身不改 runtime-A/B、init-work、`0x02013500` 或
   route-work。
+- `0x08032EF0` 已校正并闭合为 primary-menu dispatcher，而不是动作 apply 本体：
+  唯一 caller、`0x08032B44/0x08032C24/0x08032EF0` 三段 body、两张 11-entry
+  table、`8/7` 个 BL、visible mapping、command-1 rebuild、cancel `0xFFFF` 和
+  handler `r0` 透传均有 ROM/raw fixture；11 个 handler 的状态副作用仍开放。
 
 不得把这份列表缩写成“战略 AI 完成”或“战斗完成”。
 
@@ -294,7 +298,7 @@ legacy faithful-COM policy exclusions: OK
 alliance candidate head preappend 0x0801AA80: OK
 strategic audit: 226/226 OK
 strategic smoke: problem_count 0
-battle selected/occupied-step ROM/body/BL/raw-diff focused audit: OK
+battle selected/occupied/primary-menu ROM/body/BL/raw-diff focused audit: OK
 battle gameplay audit: 72/72 OK
 battle AI regression: FAILED, scene-loop battle init-work raw mirror not materialized
 target-slot long-run: OK, scenarios=6, months=216, expected=4/4

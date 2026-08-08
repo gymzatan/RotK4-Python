@@ -485,6 +485,9 @@ GBA_BATTLE_PLAYER_SELECTED_STEP_ROM_BODY_SHA256 = {
 
 GBA_BATTLE_PLAYER_TARGET_ROM_BODY_SHA256 = {
     "08030194_direct_selected_move": (0x08030194, 0x08030218, "53539f685b24760bea80b69a13be94e778a362b8ec25cc21e84cf99a35b77eff"),
+    "08032B44_primary_command_predispatch": (0x08032B44, 0x08032C24, "a34efd43eb2c122377ccf087f201a272d538ae69a6a470187b28541f2775162b"),
+    "08032C24_primary_command_availability": (0x08032C24, 0x08032EF0, "1d076d5453886edc1086ed18c506e23f704b59443da4a394033a35c81b078497"),
+    "08032EF0_primary_command_dispatcher": (0x08032EF0, 0x08033038, "82ecb3d6d8e5228e6a4dc7e30698c495ed1e5a143f8891b337f8d9fd71e743fc"),
     "0804BC0C_selected_overlay_clear": (0x0804BC0C, 0x0804BC54, "f1e38a025a0546911f05a0611dc70f032469367eb46814345411165c4d1f9d29"),
     "0804BC54_occupied_target_resolver": (0x0804BC54, 0x0804BD64, "fb3d0401a64827849913e1159d6f04306b17a716b7c5294e76c5dcb9e9fac862"),
     "0804BD64_selected_shared_tail_predicate": (0x0804BD64, 0x0804BD8C, "63db817444ac77ad7a985a7048feedc9429271f8c7600ca313dd6ba1fa214cab"),
@@ -576,6 +579,43 @@ GBA_BATTLE_PLAYER_OCCUPIED_TARGET_0804BC54_BL_CALLS = (
     (0x0804BD6A, 0x0805C15C),
 )
 
+GBA_BATTLE_PLAYER_PRIMARY_COMMAND_08032B44_BL_CALLS = (
+    (0x08032B5E, 0x080AC36C),
+    (0x08032B82, 0x080A8960),
+    (0x08032B8E, 0x08006F48),
+    (0x08032BAC, 0x080AA7C8),
+    (0x08032BE2, 0x0805C558),
+    (0x08032BF6, 0x0805C8F0),
+    (0x08032C00, 0x0807F5B0),
+    (0x08032C04, 0x080B1590),
+)
+
+GBA_BATTLE_PLAYER_PRIMARY_COMMAND_08032EF0_BL_CALLS = (
+    (0x08032F0A, 0x0805A780),
+    (0x08032F16, 0x080363A8),
+    (0x08032F24, 0x08032C24),
+    (0x08032F54, 0x080BF360),
+    (0x08032F62, 0x080BC254),
+    (0x08033008, 0x08032B44),
+    (0x08033026, 0x080CBB40),
+)
+
+GBA_BATTLE_PLAYER_PRIMARY_COMMAND_TABLES = (
+    (
+        0x081E373E,
+        bytes.fromhex("00000100020003000400050006000700080009000a00"),
+        "88a381d1dbffb097497f610d58fd3d8b22c4cf4ff5357d9194e1f3e7accf2597",
+    ),
+    (
+        0x081E3754,
+        bytes.fromhex(
+            "5d6e0508e98e050829a50508a511030839220308c5230308"
+            "952a030839b30408fdb5040815b60408c5ba0408"
+        ),
+        "64598203401791b307c84c68955bd9771ff06642241a33b8f24c70b230e0a219",
+    ),
+)
+
 GBA_BATTLE_PLAYER_ENTRY_REASON_TABLES = (
     (0x081E4790, bytes.fromhex("501f541f"), "78d50a486893f674daf7f1557fc7a0ebee257dd3912842226839006abdd94e07"),
     (0x081E4794, bytes.fromhex("441f451f"), "01594e2036e985c9436ac7d5faf2e4e8df69a78ec222374abb7322e42a4156b1"),
@@ -664,6 +704,34 @@ def audit_battle_com_rom_function_anchors() -> None:
         actual_sha = hashlib.sha256(actual).hexdigest()
         if actual_sha != expected_sha:
             raise AssertionError(f"0x{table_addr:08X}: player-entry reason table hash mismatch {actual_sha} != {expected_sha}")
+    primary_tables: list[bytes] = []
+    for table_addr, expected_bytes, expected_sha in GBA_BATTLE_PLAYER_PRIMARY_COMMAND_TABLES:
+        table_start = int(table_addr) - GBA_ROM_BASE
+        actual = rom[table_start:table_start + len(expected_bytes)]
+        if actual != expected_bytes:
+            raise AssertionError(
+                f"0x{table_addr:08X}: primary-command table mismatch "
+                f"{actual.hex()} != {expected_bytes.hex()}"
+            )
+        actual_sha = hashlib.sha256(actual).hexdigest()
+        if actual_sha != expected_sha:
+            raise AssertionError(
+                f"0x{table_addr:08X}: primary-command table hash mismatch "
+                f"{actual_sha} != {expected_sha}"
+            )
+        primary_tables.append(actual)
+    command_ids = tuple(
+        int.from_bytes(primary_tables[0][offset:offset + 2], "little")
+        for offset in range(0, len(primary_tables[0]), 2)
+    )
+    dispatch_ptrs = tuple(
+        int.from_bytes(primary_tables[1][offset:offset + 4], "little")
+        for offset in range(0, len(primary_tables[1]), 4)
+    )
+    if command_ids != tuple(battle_loop_module.GBA_BATTLE_PRIMARY_COMMAND_IDS):
+        raise AssertionError(f"0x081E373E command ids mismatch: {command_ids}")
+    if dispatch_ptrs != tuple(battle_loop_module.GBA_BATTLE_PRIMARY_COMMAND_DISPATCH):
+        raise AssertionError(f"0x081E3754 dispatch pointers mismatch: {dispatch_ptrs}")
     actual_target_calls = _thumb_bl_calls_in_range(rom, 0x0804BD8C, 0x0804C00C)
     if actual_target_calls != GBA_BATTLE_PLAYER_TARGET_0804BD8C_BL_CALLS:
         raise AssertionError(
@@ -675,6 +743,27 @@ def audit_battle_com_rom_function_anchors() -> None:
         raise AssertionError(
             f"0x0804BC54 BL call order mismatch: {actual_occupied_target_calls} != "
             f"{GBA_BATTLE_PLAYER_OCCUPIED_TARGET_0804BC54_BL_CALLS}"
+        )
+    actual_primary_predispatch_calls = _thumb_bl_calls_in_range(rom, 0x08032B44, 0x08032C24)
+    if actual_primary_predispatch_calls != GBA_BATTLE_PLAYER_PRIMARY_COMMAND_08032B44_BL_CALLS:
+        raise AssertionError(
+            f"0x08032B44 BL call order mismatch: {actual_primary_predispatch_calls} != "
+            f"{GBA_BATTLE_PLAYER_PRIMARY_COMMAND_08032B44_BL_CALLS}"
+        )
+    actual_primary_dispatch_calls = _thumb_bl_calls_in_range(rom, 0x08032EF0, 0x08033038)
+    if actual_primary_dispatch_calls != GBA_BATTLE_PLAYER_PRIMARY_COMMAND_08032EF0_BL_CALLS:
+        raise AssertionError(
+            f"0x08032EF0 BL call order mismatch: {actual_primary_dispatch_calls} != "
+            f"{GBA_BATTLE_PLAYER_PRIMARY_COMMAND_08032EF0_BL_CALLS}"
+        )
+    primary_dispatch_callers = tuple(
+        call_site
+        for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+        if _thumb_bl_target(rom, call_site) == 0x08032EF0
+    )
+    if primary_dispatch_callers != (0x0804BC7A,):
+        raise AssertionError(
+            f"0x08032EF0 direct BL callers mismatch: {primary_dispatch_callers}"
         )
     actual_dispatch_calls = _thumb_bl_calls_in_range(rom, 0x0804C00C, 0x0804C088)
     if actual_dispatch_calls != GBA_BATTLE_PLAYER_SELECTED_STEP_0804C00C_BL_CALLS:
@@ -2367,6 +2456,199 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
             **kwargs,
         )
 
+    def primary(
+        fx: BattleFixture,
+        *,
+        flags: tuple[int, ...] = (1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+        choices: tuple[int, ...] = (0xFFFF,),
+        handler: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        return battle_loop_module.gba_battle_primary_command_dispatcher_08032ef0(
+            fx.state,
+            fx.battle,
+            availability_trace_08032c24={
+                "return_value": sum(1 for value in flags if value != 0),
+                "availability_flags_u16": flags,
+            },
+            menu_local_xy_080363a8=(12, 8),
+            visible_choices_080bf360=choices,
+            handler_call_trace_080cbb40=handler,
+        )
+
+    # 0x08032EF0 itself only maps the visible menu index to one of the fixed
+    # 11 handlers.  Cancel returns 0xFFFF and touches no battle/raw state.
+    fx = new_occupied_fixture()
+    before_primary = {
+        "runtime_a": bytes(fx.state.gba_officer_runtime_a_table_raw),
+        "runtime_b": bytes(fx.state.gba_officer_runtime_b_table_raw),
+        "init": bytes(fx.battle.battle_template_init_block),
+        "global": bytes(getattr(fx.state, "gba_global_02013500_raw", b"") or b""),
+        "selected": int(fx.battle.current_selected_officer_id),
+        "xy": (int(fx.actor_unit.x), int(fx.actor_unit.y)),
+        "readiness": int(fx.actor.battle_runtime_b16),
+        "flags": int(fx.actor.battle_runtime_flags1a),
+    }
+    cancelled = primary(fx)
+    if (
+        int(cancelled.get("return_value", -1)) != 0xFFFF
+        or str(cancelled.get("return_reason", "")) != "menu_cancel_0xffff"
+        or bytes(fx.state.gba_officer_runtime_a_table_raw) != before_primary["runtime_a"]
+        or bytes(fx.state.gba_officer_runtime_b_table_raw) != before_primary["runtime_b"]
+        or bytes(fx.battle.battle_template_init_block) != before_primary["init"]
+        or bytes(getattr(fx.state, "gba_global_02013500_raw", b"") or b"") != before_primary["global"]
+        or int(fx.battle.current_selected_officer_id) != before_primary["selected"]
+        or (int(fx.actor_unit.x), int(fx.actor_unit.y)) != before_primary["xy"]
+        or int(fx.actor.battle_runtime_b16) != before_primary["readiness"]
+        or int(fx.actor.battle_runtime_flags1a) != before_primary["flags"]
+        or bool(cancelled.get("direct_route_work_cleanup_called", True))
+    ):
+        raise AssertionError(f"0x08032EF0 cancel/raw diff mismatch: {cancelled}")
+
+    # Sparse visibility maps the visible order, not the raw slot number.  The
+    # indirect thunk returns the selected handler's full r0 unchanged.
+    fx = new_occupied_fixture()
+    sparse_flags = (1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0)
+    dispatched = primary(
+        fx,
+        flags=sparse_flags,
+        choices=(2,),
+        handler={
+            "command_id": 2,
+            "dispatch_ptr": 0x0805A529,
+            "return_value": 0x12345678,
+        },
+    )
+    dispatch_row = dict(tuple(dispatched.get("rows", ()) or ())[0])
+    if (
+        int(dispatched.get("selected_command_id", -1)) != 2
+        or int(dispatched.get("selected_dispatch_ptr_thumb", 0)) != 0x0805A529
+        or int(dispatched.get("return_value", -1)) != 0x12345678
+        or int(dispatch_row.get("command_id_u16", -1)) != 2
+        or int(dict(dispatch_row.get("handler_dispatch", {})).get("indirect_call_addr", 0)) != 0x080CBB40
+    ):
+        raise AssertionError(f"0x08032EF0 sparse visible-index dispatch mismatch: {dispatched}")
+
+    # Command 1 executes 0x08032B44.  A same-owner retreat city permits direct
+    # dispatch; all-enemy candidates plus nonzero battle class reject and
+    # rebuild with the previous visible choice as the next selector seed.
+    fx = new_occupied_fixture()
+    city_info = battle_loop_module._battle_ai_current_battle_city_id_0200f450_7(fx.battle)
+    current_city = fx.state.get_city(int(city_info["city_id"]))
+    source_city = fx.state.get_city(22)
+    if current_city is None or source_city is None:
+        raise AssertionError("0x08032B44 fixture lacks current/source city")
+    current_city.connected_cities = [int(source_city.id)]
+    retreat_dispatch = primary(
+        fx,
+        choices=(1,),
+        handler={"command_id": 1, "dispatch_ptr": 0x08058EE9, "return_value": 7},
+    )
+    retreat_row = dict(tuple(retreat_dispatch.get("rows", ()) or ())[0])
+    retreat_gate = dict(retreat_row.get("predispatch_08032b44", {}) or {})
+    if (
+        int(retreat_dispatch.get("return_value", -1)) != 7
+        or int(retreat_gate.get("return_value", -1)) != 1
+        or str(retreat_gate.get("return_reason", "")) != "retreat_city_same_owner"
+    ):
+        raise AssertionError(f"0x08032B44 same-owner accept mismatch: {retreat_dispatch}")
+
+    fx = new_occupied_fixture()
+    city_info = battle_loop_module._battle_ai_current_battle_city_id_0200f450_7(fx.battle)
+    current_city = fx.state.get_city(int(city_info["city_id"]))
+    if current_city is None:
+        raise AssertionError("0x08032B44 reject fixture lacks current city")
+    current_city.connected_cities = [int(current_city.id)]
+    fx.actor.entry_battle_class = 1
+    fx.actor.battle_entry_battle_class = 1
+    fx.actor_unit.entry_battle_class = 1
+    fx.actor_unit.battle_entry_battle_class = 1
+    rebuilt = primary(fx, choices=(1, 0xFFFF))
+    rebuilt_rows = tuple(rebuilt.get("rows", ()) or ())
+    first_gate = dict(dict(rebuilt_rows[0]).get("predispatch_08032b44", {}) or {})
+    if (
+        int(rebuilt.get("return_value", -1)) != 0xFFFF
+        or len(rebuilt_rows) != 2
+        or int(first_gate.get("return_value", -1)) != 0
+        or str(dict(rebuilt_rows[0]).get("branch", "")) != "command_1_predispatch_reject_rebuild"
+        or int(dict(rebuilt_rows[1].get("menu_080bf360", {})).get("visible_seed_u16", -1)) != 1
+        or not dict(first_gate.get("reject_message", {}) or {})
+    ):
+        raise AssertionError(f"0x08032B44 reject/rebuild mismatch: {rebuilt}")
+
+    # BC54 can now execute 0x08032EF0 rather than consuming only an isolated
+    # trace.  Its handler/cancel r0 remains ignored before 0x0804AE20.
+    fx = new_occupied_fixture()
+    chosen, chosen_unit = fx.attackers[1]
+    chosen.linked_root_officer_id = int(fx.actor.id)
+    chosen_unit.linked_root_officer_id = int(fx.actor.id)
+    executable_primary = call(
+        fx,
+        chosen,
+        same_root_dispatch_call_08032ef0={
+            "availability_trace_08032c24": {
+                "return_value": 2,
+                "availability_flags_u16": (1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            },
+            "menu_local_xy_080363a8": (12, 8),
+            "visible_choices_080bf360": (0xFFFF,),
+        },
+        battle_result_0804ae20=0,
+    )
+    nested_primary = dict(executable_primary.get("same_root_dispatch_08032ef0", {}) or {})
+    if (
+        int(executable_primary.get("return_value", -1)) != 1
+        or str(nested_primary.get("call_mode", "")) != "executable"
+        or int(dict(nested_primary.get("trace", {})).get("return_value", -1)) != 0xFFFF
+        or fx.battle.selected_unit_overlay_latch_0200fb0c != 0
+    ):
+        raise AssertionError(f"0x08032EF0 -> 0x0804BC54 executable bridge mismatch: {executable_primary}")
+
+    # Explicit lower state is always required; invalid visible indexes and
+    # table/handler mismatches do not select a fallback command.
+    primary_failures: list[tuple[str, Callable[[], Any]]] = []
+    fx = new_occupied_fixture()
+    primary_failures.append(("visible_index", lambda fx=fx: primary(fx, choices=(2,))))
+    fx = new_occupied_fixture()
+    primary_failures.append(("handler_missing", lambda fx=fx: primary(fx, choices=(0,))))
+    fx = new_occupied_fixture()
+    primary_failures.append((
+        "handler_mismatch",
+        lambda fx=fx: primary(
+            fx,
+            choices=(0,),
+            handler={"command_id": 1, "return_value": 0},
+        ),
+    ))
+    fx = new_occupied_fixture()
+    primary_failures.append((
+        "always_available_slot_missing",
+        lambda fx=fx: primary(
+            fx,
+            flags=(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+        ),
+    ))
+    fx = new_occupied_fixture()
+    primary_failures.append((
+        "availability_count_mismatch",
+        lambda fx=fx: battle_loop_module.gba_battle_primary_command_dispatcher_08032ef0(
+            fx.state,
+            fx.battle,
+            availability_trace_08032c24={
+                "return_value": 3,
+                "availability_flags_u16": (1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            },
+            menu_local_xy_080363a8=(12, 8),
+            visible_choices_080bf360=(0xFFFF,),
+        ),
+    ))
+    for label, invoke in primary_failures:
+        try:
+            invoke()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"0x08032EF0 {label} selected a fallback")
+
     # Same linked-root always clears the overlay, calls 0x08032EF0, then uses
     # 0x0804AE20.  Nonzero returns 0 directly; zero reaches shared BD64.
     for result, expected in ((1, 0), (0, 1)):
@@ -2377,7 +2659,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
         trace = call(
             fx,
             chosen,
-            same_root_apply_trace_08032ef0={"fixture": "explicit_no_native_apply"},
+            same_root_dispatch_trace_08032ef0={"fixture": "explicit_no_native_dispatch"},
             battle_result_0804ae20=result,
         )
         if (
@@ -2394,7 +2676,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
     ended_shared = call(
         fx,
         chosen,
-        same_root_apply_trace_08032ef0={"fixture": "explicit_no_native_apply"},
+        same_root_dispatch_trace_08032ef0={"fixture": "explicit_no_native_dispatch"},
         battle_result_0804ae20=0,
     )
     if int(ended_shared.get("return_value", -1)) != 0 or not dict(
@@ -2528,7 +2810,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
     chosen, chosen_unit = fx.attackers[1]
     chosen.linked_root_officer_id = int(fx.actor.id)
     chosen_unit.linked_root_officer_id = int(fx.actor.id)
-    missing_cases.append(("same_root_apply", lambda fx=fx, chosen=chosen: call(fx, chosen)))
+    missing_cases.append(("same_root_dispatch", lambda fx=fx, chosen=chosen: call(fx, chosen)))
     fx = new_occupied_fixture()
     missing_cases.append(("enemy_menu_build", lambda fx=fx: call(fx, fx.target)))
     fx = new_occupied_fixture()
