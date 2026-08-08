@@ -862,6 +862,19 @@ GBA_WAR_GLOBAL_IMMEDIATE_BATTLE_FLAG = 0x00020000
 # weather byte to survive into the battle scene.
 GBA_BATTLE_INITIAL_WEATHER_SEED_ADDR = 0x0804D1D4
 GBA_BATTLE_RUNTIME_FLAG_PRESERVE_INITIAL_WEATHER = 0x00000020
+GBA_BATTLE_STAGE_TRANSITION_ADDR = 0x0804A894
+GBA_BATTLE_STAGE_RESULT_RESET_WINNER_ADDR = 0x0804A940
+GBA_BATTLE_STAGE_RESULT_RESET_STATE_ADDR = 0x0804A94C
+GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET = 0x05
+GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET = 0x06
+GBA_BATTLE_CURRENT_WORK_RULER_DEFEAT_OFFSET = 0x08
+GBA_BATTLE_CURRENT_WORK_SIZE = 0x1F8
+GBA_BATTLE_GATE_STATE_OFFSET = 0x11
+GBA_BATTLE_GATE_CAP_TABLE_ADDR = 0x081E3938
+GBA_BATTLE_GATE_CAP_TABLE = bytes.fromhex(
+    '825a6e64785a645046508246965a788c463c82643c5a467850506e46643c3c46'
+    '8c6e4650468c5064783c5a'
+)
 GBA_WAR_PACKET_OFFICER_CAP = 5
 GBA_WAR_PACKET_UNIT_CAP = 5
 GBA_WAR_UNIT_INFANTRY = 0
@@ -7779,6 +7792,103 @@ def cmd_gba_battle_post_step_contact(state: GameState | None, selected_officer_i
 
 
 
+def gba_battle_stage_transition_state_0804a894(
+    battle,
+    target_city_id: int,
+    current_city_work: bytes | bytearray | memoryview,
+    current_battle_work: bytes | bytearray | memoryview | None = None,
+) -> dict[str, object]:
+    """Materialize the result/gate bytes written by the battle-stage transition.
+
+    This is the narrow executable subset at ``0x0804A922`` and
+    ``0x0804A940..0x0804A956`` required before ``0x0804AE20`` can run.  It
+    creates the native-sized battle-work block only when launch has not yet
+    materialized one; a non-empty malformed block is rejected.
+    """
+    city_id = int(target_city_id)
+    if not 0 <= city_id < len(GBA_BATTLE_GATE_CAP_TABLE):
+        raise ValueError(
+            f'0x0804A894 target city must index 0x081E3938, got {target_city_id!r}'
+        )
+    if isinstance(current_city_work, memoryview):
+        city_raw = current_city_work.tobytes()
+    elif isinstance(current_city_work, bytearray):
+        city_raw = bytes(current_city_work)
+    else:
+        city_raw = current_city_work
+    if not isinstance(city_raw, bytes) or len(city_raw) != int(GBA_BATTLE_CURRENT_CITY_WORK_SIZE):
+        raise ValueError(
+            f'0x0804A894 current-city-work must be exactly '
+            f'0x{int(GBA_BATTLE_CURRENT_CITY_WORK_SIZE):X} bytes'
+        )
+
+    if current_battle_work is None:
+        battle_raw = getattr(battle, 'gba_current_battle_work_raw', b'') if battle is not None else b''
+    else:
+        battle_raw = current_battle_work
+    if isinstance(battle_raw, memoryview):
+        battle_raw = battle_raw.tobytes()
+    elif isinstance(battle_raw, bytearray):
+        battle_raw = bytes(battle_raw)
+    if battle_raw:
+        if not isinstance(battle_raw, bytes) or len(battle_raw) != GBA_BATTLE_CURRENT_WORK_SIZE:
+            raise ValueError(
+                f'0x0804A894 current-battle-work must be exactly '
+                f'0x{GBA_BATTLE_CURRENT_WORK_SIZE:X} bytes, got '
+                f'{len(battle_raw) if hasattr(battle_raw, "__len__") else "non-bytes"}'
+            )
+    else:
+        battle_raw = bytes(GBA_BATTLE_CURRENT_WORK_SIZE)
+
+    city_buf = bytearray(city_raw)
+    battle_buf = bytearray(battle_raw)
+    gate_cap = int(GBA_BATTLE_GATE_CAP_TABLE[city_id]) & 0xFF
+    before_gate = int(city_buf[GBA_BATTLE_GATE_STATE_OFFSET])
+    before_winner = int(battle_buf[GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET])
+    before_state = int(battle_buf[GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET])
+    city_buf[GBA_BATTLE_GATE_STATE_OFFSET] = gate_cap
+    battle_buf[GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET] = 0xFF
+    battle_buf[GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET] = 0xFF
+
+    if battle is not None:
+        battle.gba_current_city_work_raw = bytes(city_buf)
+        battle.gba_current_battle_work_raw = bytes(battle_buf)
+        battle.gate_cap_081e3938 = int(gate_cap)
+        battle.gate_state_0200f3ec11 = int(gate_cap)
+        battle.battle_result_winner_side_0200f450_5 = 0xFF
+        battle.battle_result_state_0200f450_6 = 0xFF
+        battle.battle_ruler_defeat_bits_0200f450_8 = int(
+            battle_buf[GBA_BATTLE_CURRENT_WORK_RULER_DEFEAT_OFFSET]
+        )
+
+    trace = {
+        'transition_addr': GBA_BATTLE_STAGE_TRANSITION_ADDR,
+        'gate_setter_call_addr': 0x0804A922,
+        'gate_cap_table_addr': GBA_BATTLE_GATE_CAP_TABLE_ADDR,
+        'target_city_id': int(city_id),
+        'gate_state_offset': GBA_BATTLE_GATE_STATE_OFFSET,
+        'gate_state_before': int(before_gate),
+        'gate_state_after': int(gate_cap),
+        'winner_reset_write_addr': GBA_BATTLE_STAGE_RESULT_RESET_WINNER_ADDR,
+        'state_reset_write_addr': GBA_BATTLE_STAGE_RESULT_RESET_STATE_ADDR,
+        'winner_offset': GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET,
+        'state_offset': GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET,
+        'winner_before': int(before_winner),
+        'state_before': int(before_state),
+        'winner_after': 0xFF,
+        'state_after': 0xFF,
+        'current_city_work_raw': bytes(city_buf),
+        'current_battle_work_raw': bytes(battle_buf),
+    }
+    if battle is not None:
+        battle.last_battle_stage_transition_0804a894 = {
+            key: value
+            for key, value in trace.items()
+            if key not in ('current_city_work_raw', 'current_battle_work_raw')
+        }
+    return trace
+
+
 def build_gba_war_launch_current_city_work(
     state: GameState | None,
     src_city: City,
@@ -7810,8 +7920,19 @@ def build_gba_war_launch_current_city_work(
     raw[int(GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET)] = int(getattr(target_city, 'city_class', 0)) & 0xFF
     staged_weather = int(getattr(battle, 'weather', getattr(state, 'gba_initial_weather', 0) if state is not None else 0)) if battle is not None or state is not None else 0
     raw[int(GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET)] = max(0, min(4, staged_weather)) & 0xFF
+    battle_stage = gba_battle_stage_transition_state_0804a894(
+        battle,
+        int(getattr(target_city, 'id', -1)),
+        raw,
+    )
+    raw = bytearray(bytes(battle_stage['current_city_work_raw']))
     weather_seed = battle_initial_environment_seed(
-        state, battle, raw, target_city_id=int(getattr(target_city, 'id', -1)), source='war_launch_current_city_work'
+        state,
+        battle,
+        raw,
+        bytes(battle_stage['current_battle_work_raw']),
+        target_city_id=int(getattr(target_city, 'id', -1)),
+        source='war_launch_current_city_work',
     )
     seeded_ccw = weather_seed.get('current_city_work_raw', b'') if isinstance(weather_seed, dict) else b''
     if isinstance(seeded_ccw, (bytes, bytearray, memoryview)) and len(seeded_ccw) >= len(raw):
@@ -7849,6 +7970,9 @@ def build_gba_war_launch_current_city_work(
             state.battle.terrain_mode_flag = raw[int(GBA_BATTLE_CURRENT_CITY_WORK_MODE_FLAG_OFFSET)]
             state.battle.weather = raw[int(GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET)]
             state.battle.current_battle_city_id = int(getattr(target_city, 'id', -1))
+            state.battle.gba_current_city_work_raw = bytes(raw)
+            state.battle.gate_cap_081e3938 = int(GBA_BATTLE_GATE_CAP_TABLE[int(getattr(target_city, 'id', -1))])
+            state.battle.gate_state_0200f3ec11 = int(raw[GBA_BATTLE_GATE_STATE_OFFSET])
         except Exception:
             pass
         state.gba_last_battle_current_city_work = bytes(raw)
@@ -7862,6 +7986,10 @@ def build_gba_war_launch_current_city_work(
             'env_flags': env_flags & 0xFFFF,
             'source_city_id': int(getattr(src_city, 'id', -1)),
             'target_city_id': int(getattr(target_city, 'id', -1)),
+            'battle_stage_transition_0804a894': {
+                key: value for key, value in battle_stage.items()
+                if key not in ('current_city_work_raw', 'current_battle_work_raw')
+            },
             'native_launch_current_city_work_seed_pending': False,
         }
     return bytes(raw)
@@ -62442,6 +62570,16 @@ def battle_initial_environment_seed(
             battle.wind_lock_turns = int(ccw[GBA_BATTLE_WIND_LOCK_COUNTER_OFFSET]) & 0xFF
             battle.gba_current_city_work_raw = bytes(ccw)
             battle.gba_current_battle_work_raw = bytes(cbw)
+            battle.gate_state_0200f3ec11 = int(ccw[GBA_BATTLE_GATE_STATE_OFFSET]) & 0xFF
+            battle.battle_result_winner_side_0200f450_5 = int(
+                cbw[GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET]
+            ) & 0xFF
+            battle.battle_result_state_0200f450_6 = int(
+                cbw[GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET]
+            ) & 0xFF
+            battle.battle_ruler_defeat_bits_0200f450_8 = int(
+                cbw[GBA_BATTLE_CURRENT_WORK_RULER_DEFEAT_OFFSET]
+            ) & 0xFF
             battle.current_battle_city_id = int(target_city_id) if int(target_city_id) >= 0 else int(getattr(battle, 'current_battle_city_id', -1))
         except Exception:
             pass
@@ -62491,12 +62629,16 @@ def battle_initial_environment_seed(
                 'weather': int(new_weather),
                 'mode_flag': int(ccw[0x10]) if len(ccw) > 0x10 else 0,
                 'map_class': int(ccw[0x0C]) if len(ccw) > 0x0C else 0,
+                'gate_state': int(ccw[GBA_BATTLE_GATE_STATE_OFFSET]),
                 'env_flags': env_flags & 0xFFFF,
                 'initial_weather_seed_pending': False,
             }
             battle.gba_current_battle_work_summary = {
                 'wind_direction': int(new_wind_dir),
                 'wind_state': int(new_wind_state),
+                'winner_side': int(cbw[GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET]),
+                'state_byte_6': int(cbw[GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET]),
+                'ruler_defeat_bits': int(cbw[GBA_BATTLE_CURRENT_WORK_RULER_DEFEAT_OFFSET]),
                 'current_battle_city': int(cbw[0x07]) if len(cbw) > 0x07 else -1,
                 'initial_weather_seed_pending': False,
             }

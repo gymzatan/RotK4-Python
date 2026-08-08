@@ -1570,6 +1570,12 @@ class BattleState:
     gba_current_city_work_summary: dict = field(default_factory=dict)
     gba_current_battle_work_raw: bytes = b''     # Full 0x0200F450 current battle-work block
     gba_current_battle_work_summary: dict = field(default_factory=dict)
+    battle_result_winner_side_0200f450_5: int = -1
+    battle_result_state_0200f450_6: int = -1
+    battle_ruler_defeat_bits_0200f450_8: int = -1
+    last_battle_stage_transition_0804a894: dict = field(default_factory=dict)
+    last_battle_result_conversion_0804ae20: dict = field(default_factory=dict)
+    battle_result_conversion_history: list = field(default_factory=list)
     gba_battle_terrain_snapshot_summary: dict = field(default_factory=dict)
     linked_root_groups: dict = field(default_factory=dict)          # current alive linked-root -> live unit ids
     linked_packet_rows: dict = field(default_factory=dict)          # current alive linked rows by side

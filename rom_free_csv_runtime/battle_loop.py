@@ -277,6 +277,18 @@ GBA_BATTLE_MOVE_REACHABILITY_PREDICATE_ADDR = 0x080300E0
 GBA_BATTLE_GATE_CELL_ASSAULT_ADDR = 0x0802BF6C
 GBA_BATTLE_LOW_TERRAIN_PREDICATE_ADDR = 0x0803ED08
 GBA_BATTLE_RESULT_CONVERSION_ADDR = 0x0804AE20
+GBA_BATTLE_RESULT_RULER_PREDICATE_ADDR = 0x0804ADB4
+GBA_BATTLE_RESULT_RING_PREDICATE_ADDR = 0x0804ADD8
+GBA_BATTLE_RULER_DEFEAT_BITS_GETTER_ADDR = 0x0803EE64
+GBA_BATTLE_MODE_ROOT_COLLECTOR_ADDR = 0x08040834
+GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET = 0x05
+GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET = 0x06
+GBA_BATTLE_CURRENT_WORK_RULER_DEFEAT_OFFSET = 0x08
+GBA_BATTLE_CURRENT_WORK_SIZE = 0x1F8
+GBA_BATTLE_CURRENT_CITY_WORK_BASE_ADDR = 0x0200F3EC
+GBA_BATTLE_CURRENT_CITY_WORK_MODE_OFFSET = 0x10
+GBA_BATTLE_CURRENT_CITY_WORK_GATE_OFFSET = 0x11
+GBA_BATTLE_CURRENT_CITY_WORK_SIZE = 0x64
 GBA_BATTLE_SELECTED_OFFICER_ADDR = 0x0200FA3C
 GBA_BATTLE_END_ALL_CONFIRM_ADDR = 0x080B0108
 GBA_BATTLE_CURSOR_SEED_ADDR = 0x0805F5B4
@@ -6160,6 +6172,278 @@ def _battle_ai_current_work_result_state_0200f450_6(battle: Any) -> dict[str, An
     }
 
 
+def _battle_result_exact_raw_work(
+    battle: Any,
+    attr: str,
+    size: int,
+    label: str,
+) -> bytes:
+    raw = getattr(battle, attr, b'') if battle is not None else b''
+    if not isinstance(raw, (bytes, bytearray, memoryview)) or len(raw) != int(size):
+        actual = len(raw) if isinstance(raw, (bytes, bytearray, memoryview)) else -1
+        raise ValueError(
+            f'0x0804AE20 requires exact {label} raw mirror: '
+            f'expected 0x{int(size):X} bytes, got {actual}'
+        )
+    return bytes(raw)
+
+
+def _battle_result_require_decoded_alias(
+    battle: Any,
+    attr: str,
+    raw_value: int,
+    label: str,
+) -> None:
+    try:
+        decoded = int(getattr(battle, attr))
+    except Exception as exc:
+        raise ValueError(
+            f'0x0804AE20 requires materialized decoded alias {attr} ({label})'
+        ) from exc
+    if decoded < 0:
+        raise ValueError(
+            f'0x0804AE20 requires materialized decoded alias {attr} ({label}), got {decoded}'
+        )
+    if (decoded & 0xFF) != (int(raw_value) & 0xFF):
+        raise ValueError(
+            f'0x0804AE20 {label} raw/decoded divergence: '
+            f'{int(raw_value) & 0xFF} != {decoded & 0xFF}'
+        )
+
+
+def _battle_result_persist_0804ae20(battle: Any, trace: Mapping[str, Any]) -> dict[str, Any]:
+    record = dict(trace)
+    battle.last_battle_result_conversion_0804ae20 = record
+    history = list(getattr(battle, 'battle_result_conversion_history', []) or [])
+    history.append(record)
+    battle.battle_result_conversion_history = history[-64:]
+    return record
+
+
+def gba_battle_result_conversion_0804ae20(
+    state: Any,
+    battle: Any | None = None,
+) -> dict[str, Any]:
+    """Execute the exact battle-result byte converter at ``0x0804AE20``.
+
+    The converter is intentionally strict: both native work blocks and their
+    decoded aliases must already be materialized and agree.  Only
+    ``0x0200F450[5:7]`` may be written; it consumes no RNG and does not touch
+    route work.
+    """
+    battle = battle if battle is not None else _battle(state)
+    if battle is None:
+        raise ValueError('0x0804AE20 requires a materialized BattleState')
+    battle_raw_before = _battle_result_exact_raw_work(
+        battle,
+        'gba_current_battle_work_raw',
+        GBA_BATTLE_CURRENT_WORK_SIZE,
+        '0x0200F450 current-battle-work',
+    )
+    city_raw = _battle_result_exact_raw_work(
+        battle,
+        'gba_current_city_work_raw',
+        GBA_BATTLE_CURRENT_CITY_WORK_SIZE,
+        '0x0200F3EC current-city-work',
+    )
+    winner_before = int(battle_raw_before[GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET])
+    state_before = int(battle_raw_before[GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET])
+    ruler_bits = int(battle_raw_before[GBA_BATTLE_CURRENT_WORK_RULER_DEFEAT_OFFSET])
+    mode_flag = int(city_raw[GBA_BATTLE_CURRENT_CITY_WORK_MODE_OFFSET])
+    gate_state = int(city_raw[GBA_BATTLE_CURRENT_CITY_WORK_GATE_OFFSET])
+    _battle_result_require_decoded_alias(
+        battle,
+        'battle_result_winner_side_0200f450_5',
+        winner_before,
+        'winner byte +5',
+    )
+    _battle_result_require_decoded_alias(
+        battle,
+        'battle_result_state_0200f450_6',
+        state_before,
+        'result-state byte +6',
+    )
+    _battle_result_require_decoded_alias(
+        battle,
+        'battle_ruler_defeat_bits_0200f450_8',
+        ruler_bits,
+        'ruler-defeat byte +8',
+    )
+    _battle_result_require_decoded_alias(
+        battle,
+        'gate_state_0200f3ec11',
+        gate_state,
+        'gate-state byte +0x11',
+    )
+    try:
+        decoded_mode = int(getattr(battle, 'terrain_mode_flag'))
+    except Exception as exc:
+        raise ValueError(
+            '0x0804AE20 requires materialized decoded alias terrain_mode_flag '
+            '(battle-mode byte +0x10)'
+        ) from exc
+    if decoded_mode < 0:
+        raise ValueError(
+            '0x0804AE20 requires materialized decoded alias terrain_mode_flag '
+            f'(battle-mode byte +0x10), got {decoded_mode}'
+        )
+    if (decoded_mode & 0xFF) != mode_flag:
+        raise ValueError(
+            f'0x0804AE20 battle-mode raw/decoded divergence: '
+            f'{mode_flag} != {decoded_mode & 0xFF}'
+        )
+
+    seed_before = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    route_before = repr(getattr(battle, 'route_work_snapshot', {}))
+    ruler_predicates: list[dict[str, Any]] = []
+    ring_predicates: list[dict[str, Any]] = []
+    terrain_gate: dict[str, Any] = {'called': False}
+    gate_getter: dict[str, Any] = {'called': False}
+    writes: list[dict[str, Any]] = []
+    winner_after = int(winner_before)
+    state_after = int(state_before)
+    branch = ''
+    return_value = 0
+
+    def ruler_predicate(side: int) -> int:
+        mask = 2 if int(side) != 0 else 1
+        value = int(ruler_bits & mask)
+        ruler_predicates.append({
+            'wrapper_addr': GBA_BATTLE_RESULT_RULER_PREDICATE_ADDR,
+            'getter_addr': GBA_BATTLE_RULER_DEFEAT_BITS_GETTER_ADDR,
+            'side': int(side) & 1,
+            'mask': int(mask),
+            'ruler_defeat_bits_0200f450_8': int(ruler_bits),
+            'return_value': int(value),
+        })
+        return value
+
+    def nonempty_root_predicate(side: int) -> int:
+        mode = 3 if int(side) != 0 else 0
+        collector = _battle_ai_mode_ring_trace_08040834(
+            state,
+            battle,
+            mode,
+            include_non_heads=False,
+        )
+        value = 1 if int(collector.get('count', 0)) != 0 else 0
+        ring_predicates.append({
+            'wrapper_addr': GBA_BATTLE_RESULT_RING_PREDICATE_ADDR,
+            'collector_addr': GBA_BATTLE_MODE_ROOT_COLLECTOR_ADDR,
+            'side': int(side) & 1,
+            'mode': int(mode),
+            'collector': dict(collector),
+            'return_value': int(value),
+            'meaning': 'side_local_linked_root_ring_nonempty',
+        })
+        return value
+
+    if ruler_predicate(1) != 0:
+        winner_after, state_after = 0, 0
+        branch, return_value = 'side_1_ruler_defeated', 1
+    elif ruler_predicate(0) != 0:
+        winner_after, state_after = 1, 0
+        branch, return_value = 'side_0_ruler_defeated', 1
+    elif winner_before != 0xFF:
+        branch, return_value = 'existing_result_preserved', 1
+    elif nonempty_root_predicate(1) == 0:
+        winner_after, state_after = 0, 1
+        branch, return_value = 'side_1_linked_root_ring_empty', 1
+    elif nonempty_root_predicate(0) == 0:
+        winner_after, state_after = 1, 1
+        branch, return_value = 'side_0_linked_root_ring_empty', 1
+    else:
+        terrain_return = 1 if mode_flag == 0 else 0
+        terrain_gate = {
+            'called': True,
+            'predicate_addr': 0x0803F000,
+            'current_city_work_addr': GBA_BATTLE_CURRENT_CITY_WORK_BASE_ADDR,
+            'offset': GBA_BATTLE_CURRENT_CITY_WORK_MODE_OFFSET,
+            'mode_flag': int(mode_flag),
+            'return_value': int(terrain_return),
+        }
+        if terrain_return != 0:
+            gate_getter = {
+                'called': True,
+                'getter_addr': 0x0803EEA8,
+                'current_city_work_addr': GBA_BATTLE_CURRENT_CITY_WORK_BASE_ADDR,
+                'offset': GBA_BATTLE_CURRENT_CITY_WORK_GATE_OFFSET,
+                'return_value': int(gate_state),
+            }
+        if terrain_return != 0 and gate_state == 0:
+            winner_after, state_after = 1, 4
+            branch, return_value = 'gate_zero_decisive_selector', 1
+        else:
+            branch, return_value = 'no_result', 0
+
+    battle_buf = bytearray(battle_raw_before)
+    if winner_after != winner_before:
+        battle_buf[GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET] = int(winner_after)
+        writes.append({
+            'work_addr': GBA_BATTLE_CURRENT_WORK_BASE_ADDR,
+            'offset': GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET,
+            'before': int(winner_before),
+            'after': int(winner_after),
+        })
+    if state_after != state_before:
+        battle_buf[GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET] = int(state_after)
+        writes.append({
+            'work_addr': GBA_BATTLE_CURRENT_WORK_BASE_ADDR,
+            'offset': GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET,
+            'before': int(state_before),
+            'after': int(state_after),
+        })
+    battle_raw_after = bytes(battle_buf)
+    battle.gba_current_battle_work_raw = battle_raw_after
+    battle.battle_result_winner_side_0200f450_5 = int(winner_after)
+    battle.battle_result_state_0200f450_6 = int(state_after)
+    battle.battle_ruler_defeat_bits_0200f450_8 = int(ruler_bits)
+    summary = dict(getattr(battle, 'gba_current_battle_work_summary', {}) or {})
+    summary.update({
+        'winner_side': int(winner_after),
+        'state_byte_6': int(state_after),
+        'ruler_defeat_bits': int(ruler_bits),
+    })
+    battle.gba_current_battle_work_summary = summary
+    seed_after = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    route_after = repr(getattr(battle, 'route_work_snapshot', {}))
+    changed_offsets = tuple(
+        index
+        for index, (before, after) in enumerate(zip(battle_raw_before, battle_raw_after))
+        if before != after
+    )
+    trace = {
+        'converter_addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
+        'battle_work_addr': GBA_BATTLE_CURRENT_WORK_BASE_ADDR,
+        'current_city_work_addr': GBA_BATTLE_CURRENT_CITY_WORK_BASE_ADDR,
+        'winner_before': int(winner_before),
+        'winner_after': int(winner_after),
+        'state_before': int(state_before),
+        'state_after': int(state_after),
+        'ruler_defeat_bits': int(ruler_bits),
+        'mode_flag': int(mode_flag),
+        'gate_state': int(gate_state),
+        'ruler_predicates_0804adb4': tuple(ruler_predicates),
+        'side_nonempty_root_predicates_0804add8': tuple(ring_predicates),
+        'terrain_mode_predicate_0803f000': dict(terrain_gate),
+        'gate_state_getter_0803eea8': dict(gate_getter),
+        'branch': str(branch),
+        'writes': tuple(writes),
+        'changed_battle_work_offsets': tuple(int(value) for value in changed_offsets),
+        'current_city_work_writes': (),
+        'runtime_a_writes': (),
+        'runtime_b_writes': (),
+        'route_work_writes': (),
+        'route_work_unchanged': route_before == route_after,
+        'rng_seed_before': seed_before,
+        'rng_seed_after': seed_after,
+        'rng_calls': 0,
+        'return_value': int(return_value),
+        'decisive_continuation_080506e4_pending': int(state_after) == 4,
+    }
+    return _battle_result_persist_0804ae20(battle, trace)
+
+
 def _battle_ai_current_battle_city_id_0200f450_7(battle: Any) -> dict[str, Any]:
     raw = getattr(battle, 'gba_current_battle_work_raw', b'') if battle is not None else b''
     if isinstance(raw, (bytes, bytearray, memoryview)) and len(raw) > GBA_BATTLE_CURRENT_WORK_CITY_OFFSET:
@@ -7715,15 +7999,14 @@ def gba_battle_occupied_target_resolver_0804bc54(
     enemy_menu_build_trace_0802c658: Mapping[str, Any] | None = None,
     enemy_menu_dispatch_trace_0802c85c: Mapping[str, Any] | None = None,
     enemy_menu_dispatch_call_0802c85c: Mapping[str, Any] | None = None,
-    battle_result_0804ae20: int | None = None,
 ) -> dict[str, Any]:
     """Execute the exact ``0x0804BC54`` occupied-target control bridge.
 
     The linked-root, side, mode, action-ended, delegated and status predicates
     execute against materialized battle state.  The ``0x08032EF0`` primary
     dispatcher and ``0x0802C85C`` enemy-target dispatcher may execute from
-    their explicit lower inputs.  The downstream ``0x0804AE20`` result is
-    likewise mandatory only on paths that actually call it.
+    their explicit lower inputs.  The downstream ``0x0804AE20`` converter
+    executes directly against the materialized battle work.
     """
     if battle is None:
         raise ValueError('0x0804BC54 requires a materialized BattleState')
@@ -7826,14 +8109,9 @@ def gba_battle_occupied_target_resolver_0804bc54(
             'explicit_trace': lower if lower_mode == 'explicit_trace' else {},
             'return_value_ignored_by_0804bc54': True,
         }
-        result = _battle_ai_required_u16(
-            battle_result_0804ae20,
-            '0x0804BC54 same-root 0x0804AE20 result',
-        )
-        trace['battle_result_0804ae20'] = {
-            'addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
-            'return_value_u16': int(result),
-        }
+        result_trace = gba_battle_result_conversion_0804ae20(state, battle)
+        result = int(result_trace['return_value'])
+        trace['battle_result_0804ae20'] = dict(result_trace)
         if result != 0:
             trace['return_reason'] = 'same_root_0x0804ae20_nonzero'
             trace['return_value'] = 0
@@ -7930,14 +8208,9 @@ def gba_battle_occupied_target_resolver_0804bc54(
             'return_value_ignored_by_0804bc54': True,
             'next_0804ae20_overwrites_r0_before_first_lower_call': True,
         }
-        result = _battle_ai_required_u16(
-            battle_result_0804ae20,
-            '0x0804BC54 enemy-menu 0x0804AE20 result',
-        )
-        trace['battle_result_0804ae20'] = {
-            'addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
-            'return_value_u16': int(result),
-        }
+        result_trace = gba_battle_result_conversion_0804ae20(state, battle)
+        result = int(result_trace['return_value'])
+        trace['battle_result_0804ae20'] = dict(result_trace)
         if result != 0:
             trace['return_reason'] = 'enemy_menu_0x0804ae20_nonzero'
             trace['return_value'] = 0
@@ -8059,14 +8332,12 @@ def gba_battle_context_target_resolution_0804bd8c(
     occupied_resolver_results_0804bc54: Iterable[int] | None = None,
     occupied_resolver_calls_0804bc54: Iterable[Mapping[str, Any]] | None = None,
     gate_assault_results_0802bf6c: Iterable[int],
-    battle_result_results_0804ae20: Iterable[int],
 ) -> dict[str, Any]:
     """Execute the strict ``0x0804BD8C`` target-resolution control/data bridge."""
     required_inputs = {
         'chooser_steps_080bc7cc': chooser_steps_080bc7cc,
         'end_all_confirm_results_080b0108': end_all_confirm_results_080b0108,
         'gate_assault_results_0802bf6c': gate_assault_results_0802bf6c,
-        'battle_result_results_0804ae20': battle_result_results_0804ae20,
     }
     for label, value in required_inputs.items():
         if value is None:
@@ -8087,7 +8358,6 @@ def gba_battle_context_target_resolution_0804bd8c(
         else occupied_resolver_results_0804bc54
     )
     gate_iter = iter(gate_assault_results_0802bf6c)
-    result_iter = iter(battle_result_results_0804ae20)
 
     selected_id = int(getattr(battle, 'current_selected_officer_id', 0xFFFF))
     selected = _get_officer(state, selected_id)
@@ -8123,7 +8393,7 @@ def gba_battle_context_target_resolution_0804bd8c(
         ),
         'occupied_resolver_side_effects_excluded': not occupied_call_mode,
         'gate_assault_side_effects_excluded': True,
-        'battle_result_side_effects_excluded': True,
+        'battle_result_side_effects_excluded': False,
     }
     if bool(entry_ended['value']) or bool(entry_delegated['value']):
         trace['entry_overlay_clear'] = gba_battle_clear_selected_unit_overlay_0804bc0c(battle)
@@ -8367,15 +8637,10 @@ def gba_battle_context_target_resolution_0804bd8c(
             summary = gba_battle_apply_init_active_summary_rebuild(state, battle)
             row['active_clear_080bb714'] = _battle_ai_compact_init_work_trace(active_write)
             row['active_summary_rebuild_080bb7c8'] = _battle_ai_compact_init_work_trace(summary)
-        battle_result = _battle_player_required_result(
-            result_iter,
-            '0x0804BD8C 0x0804AE20 battle-result conversion',
-        )
+        battle_result_trace = gba_battle_result_conversion_0804ae20(state, battle)
+        battle_result = int(battle_result_trace['return_value'])
         row['skip_init_entry_rebuild'] = bool(skip_init_entry_rebuild)
-        row['battle_result_0804ae20'] = {
-            'addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
-            'return_value_u16': int(battle_result),
-        }
+        row['battle_result_0804ae20'] = dict(battle_result_trace)
         rows.append(row)
         trace['rows'] = tuple(rows)
         if battle_result != 0:
@@ -10791,8 +11056,10 @@ def _execute_actor_turn(state: Any, battle: Any, actor: Any, actor_unit: Any, si
     actor_id = int(getattr(actor, 'id', -1))
     battle.current_selected_officer_id = int(actor_id)
     _battle_ai_strategy_scratch_refresh_08023050(state, battle, actor, actor_unit, side)
-    target_pack = _nearest_enemy(state, battle, actor, actor_unit, side)
-    if target_pack is None:
+
+    def finish_actor_step(executed: bool) -> bool:
+        # 0x08023354 always ends through 0x0805B070(selected, 0), then the
+        # init-entry active clear/rebuild tail, then returns 0x0804AE20.
         battle.last_action_readiness_write = _battle_ai_set_linked_root_readiness_0805b070(
             state,
             battle,
@@ -10805,7 +11072,15 @@ def _execute_actor_turn(state: Any, battle: Any, actor: Any, actor_unit: Any, si
             battle,
             actor_id,
         )
-        return False
+        battle.last_action_result_conversion_0804ae20 = gba_battle_result_conversion_0804ae20(
+            state,
+            battle,
+        )
+        return bool(executed)
+
+    target_pack = _nearest_enemy(state, battle, actor, actor_unit, side)
+    if target_pack is None:
+        return finish_actor_step(False)
     target, target_unit, tx, ty = target_pack
     ax, ay = _unit_xy(actor, actor_unit)
     dist = int(gba_battle_hex_distance(ax, ay, tx, ty)) if gba_battle_route_valid_cell(ax, ay) else 999
@@ -10823,22 +11098,8 @@ def _execute_actor_turn(state: Any, battle: Any, actor: Any, actor_unit: Any, si
         ty=ty,
         dist=dist,
     ))
-    # 0x08023354 always ends through 0x0805B070(selected, 0), including a
-    # normal no-command result.  Python exceptions are not converted into a
-    # ROM action-end write.
-    battle.last_action_readiness_write = _battle_ai_set_linked_root_readiness_0805b070(
-        state,
-        battle,
-        actor,
-        actor_unit,
-        0,
-    )
-    battle.last_action_init_entry_active_tail = _battle_ai_init_entry_active_clear_and_rebuild(
-        state,
-        battle,
-        actor_id,
-    )
-    return bool(executed)
+    # Python exceptions are not converted into a ROM action-end write.
+    return finish_actor_step(executed)
 
 
 def _battle_ai_current_mode_auto_strategy_runner_08023780(
@@ -10941,6 +11202,7 @@ def _battle_ai_current_mode_auto_strategy_runner_08023780(
                 'strategy_command_executed': False,
                 'readiness_write_0805b070': {},
                 'init_entry_active_tail': {},
+                'result_conversion_0804ae20': {},
             }
             if skip:
                 scan_rows.append(row)
@@ -10965,11 +11227,16 @@ def _battle_ai_current_mode_auto_strategy_runner_08023780(
             row['init_entry_active_tail'] = dict(
                 getattr(battle, 'last_action_init_entry_active_tail', {}) or {}
             )
+            result_conversion = dict(
+                getattr(battle, 'last_action_result_conversion_0804ae20', {}) or {}
+            )
+            if int(result_conversion.get('converter_addr', 0)) != GBA_BATTLE_RESULT_CONVERSION_ADDR:
+                raise ValueError('0x08023354 omitted executable 0x0804AE20 result conversion')
+            row['result_conversion_0804ae20'] = result_conversion
             readiness_writes.append(readiness_write)
             executed_ids.append(int(officer_id))
             scan_rows.append(row)
-            finished, winner_side, resolution = _battle_resolution(state, battle, int(round_no) - 1, int(max_rounds))
-            if finished:
+            if int(result_conversion.get('return_value', 0)) != 0:
                 cycle['scan_rows'] = tuple(scan_rows)
                 cycle['eligible_count'] = int(eligible_count)
                 pass2_cycles.append(cycle)
@@ -10985,8 +11252,10 @@ def _battle_ai_current_mode_auto_strategy_runner_08023780(
                     'executed_officer_ids': tuple(executed_ids),
                     'readiness_writes_0805b070': tuple(readiness_writes),
                     'return_value': 1,
-                    'end_reason': str(resolution),
-                    'winner_side': int(winner_side),
+                    'end_reason': '0x08023354_result_conversion_nonzero',
+                    'winner_side_byte_0200f450_5': int(result_conversion['winner_after']),
+                    'result_state_byte_0200f450_6': int(result_conversion['state_after']),
+                    'result_conversion_0804ae20': dict(result_conversion),
                 }
                 battle.last_current_mode_auto_strategy = trace
                 history = list(getattr(battle, 'current_mode_auto_strategy_history', []) or [])
@@ -11034,6 +11303,40 @@ def _battle_ai_current_mode_auto_strategy_runner_08023780(
     return trace
 
 
+def _battle_turn_order_post_mode_tail_0804ce28(
+    state: Any,
+    battle: Any,
+    mode: int,
+) -> dict[str, Any]:
+    """Run the exact ``0x0804CE28 -> 0x0804CE30`` post-mode call order."""
+    recovery = gba_battle_taiki_kaifuku_0804c990(state, battle, mode=int(mode))
+    fire = gba_battle_taiki_fire_0804cb40(state, battle, mode=int(mode))
+    result = gba_battle_result_conversion_0804ae20(state, battle)
+    return {
+        'taiki_kaifuku_0804c990': dict(recovery),
+        'taiki_fire_0804cb40': dict(fire),
+        'result_conversion_0804ae20': dict(result),
+        'return_value': int(result['return_value']),
+    }
+
+
+def _battle_result_scene_projection_0804ae20(
+    result_trace: Mapping[str, Any],
+) -> tuple[bool, int, str]:
+    """Project only proven selectors into the Python scene result surface."""
+    if int(result_trace.get('return_value', 0)) == 0:
+        return False, -1, 'unresolved'
+    selector = int(result_trace.get('state_after', 0xFF)) & 0xFF
+    winner = int(result_trace.get('winner_after', 0xFF)) & 0xFF
+    if selector in (0, 1) and winner in (0, 1):
+        return True, int(winner), (
+            'attacker_victory' if winner == 0 else 'defender_victory'
+        )
+    if selector == 4:
+        return True, -1, 'decisive_battle_pending'
+    return True, -1, 'unresolved'
+
+
 def _set_battle_unit_turn_flags(unit: Any, *, can_act: bool, can_move: bool) -> None:
     for attr, value in (('can_act', bool(can_act)), ('can_move', bool(can_move))):
         if hasattr(unit, attr):
@@ -11071,51 +11374,45 @@ def gba_battle_manual_end_player_round(
     set_turn = gba_battle_set_turn_table_0804cbd4(state, battle)
     mode_runs: list[dict[str, Any]] = []
     executed_order: list[int] = []
+    turn_stopped = False
+    final_result_conversion: dict[str, Any] = {}
     for mode_index, mode in enumerate(tuple(set_turn.get('mode_order', ()) or ())):
         battle.current_mode_order_index = int(mode_index)
         head, head_unit = _battle_ai_mode_ring_head_0803fe9c(state, battle, int(mode))
         force_id = int(getattr(head_unit, 'force_id', -1)) if head_unit is not None else -1
         if head is None:
             mode_write = _battle_ai_set_current_mode_byte_0200f450_2(battle, int(mode))
-            mode_runs.append({
+            post_mode = _battle_turn_order_post_mode_tail_0804ce28(state, battle, int(mode))
+            mode_run = {
                 'mode': int(mode),
                 'skipped': True,
                 'reason': 'mode_ring_empty_after_set_turn_table',
                 'mode_write_0200f450_2': dict(mode_write),
-                'taiki_kaifuku_0804c990': gba_battle_taiki_kaifuku_0804c990(
-                    state, battle, mode=int(mode),
-                ),
-                'taiki_fire_0804cb40': gba_battle_taiki_fire_0804cb40(
-                    state, battle, mode=int(mode),
-                ),
-                'result_conversion_0804ae20': {
-                    'addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
-                    'modeled_here': False,
-                    'reason': 'full_result_conversion_boundary_remains_open',
-                },
-            })
+                **dict(post_mode),
+            }
+            mode_runs.append(mode_run)
+            if int(post_mode['return_value']) != 0:
+                turn_stopped = True
+                final_result_conversion = dict(post_mode['result_conversion_0804ae20'])
+                break
             continue
         if force_id in commandable:
             mode_write = _battle_ai_set_current_mode_byte_0200f450_2(battle, int(mode))
-            mode_runs.append({
+            post_mode = _battle_turn_order_post_mode_tail_0804ce28(state, battle, int(mode))
+            mode_run = {
                 'mode': int(mode),
                 'skipped': True,
                 'reason': 'commandable_force_mode',
                 'head_officer_id': int(getattr(head, 'id', -1)),
                 'force_id': int(force_id),
                 'mode_write_0200f450_2': dict(mode_write),
-                'taiki_kaifuku_0804c990': gba_battle_taiki_kaifuku_0804c990(
-                    state, battle, mode=int(mode),
-                ),
-                'taiki_fire_0804cb40': gba_battle_taiki_fire_0804cb40(
-                    state, battle, mode=int(mode),
-                ),
-                'result_conversion_0804ae20': {
-                    'addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
-                    'modeled_here': False,
-                    'reason': 'full_result_conversion_boundary_remains_open',
-                },
-            })
+                **dict(post_mode),
+            }
+            mode_runs.append(mode_run)
+            if int(post_mode['return_value']) != 0:
+                turn_stopped = True
+                final_result_conversion = dict(post_mode['result_conversion_0804ae20'])
+                break
             continue
         early_prefix = _battle_ai_early_per_step_active_prefix_0804c818(
             state,
@@ -11132,25 +11429,27 @@ def gba_battle_manual_end_player_round(
             max_rounds=999,
         )
         mode_run['early_per_step_active_prefix_0804c818'] = dict(early_prefix)
-        mode_run['taiki_kaifuku_0804c990'] = gba_battle_taiki_kaifuku_0804c990(
-            state, battle, mode=int(mode),
-        )
-        mode_run['taiki_fire_0804cb40'] = gba_battle_taiki_fire_0804cb40(
-            state, battle, mode=int(mode),
-        )
-        mode_run['result_conversion_0804ae20'] = {
-            'addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
-            'modeled_here': False,
-            'reason': 'full_result_conversion_boundary_remains_open',
-        }
-        mode_runs.append(dict(mode_run))
         executed_order.extend(int(v) for v in tuple(mode_run.get('executed_officer_ids', ()) or ()))
-        finished, _winner_side, _resolution = _battle_resolution(state, battle, round_no - 1, 999)
-        if finished:
+        if int(mode_run.get('return_value', 0)) != 0:
+            mode_run['post_mode_tail_skipped'] = '0x0804c818_return_nonzero'
+            final_result_conversion = dict(mode_run.get('result_conversion_0804ae20', {}) or {})
+            turn_stopped = True
+            mode_runs.append(dict(mode_run))
+            break
+        post_mode = _battle_turn_order_post_mode_tail_0804ce28(state, battle, int(mode))
+        mode_run.update(dict(post_mode))
+        mode_runs.append(dict(mode_run))
+        if int(post_mode['return_value']) != 0:
+            final_result_conversion = dict(post_mode['result_conversion_0804ae20'])
+            turn_stopped = True
             break
     battle.turn_order = tuple(executed_order)
     _sync_defeated_flags(state, battle)
-    round_tail = gba_battle_everyturn2_round_tail_08034d8c(state, battle, round_no)
+    round_tail = (
+        {}
+        if turn_stopped
+        else gba_battle_everyturn2_round_tail_08034d8c(state, battle, round_no)
+    )
     try:
         runtime_orders = dict(getattr(battle, 'round_runtime_mode_orders', {}) or {})
         runtime_orders[round_no] = {
@@ -11164,14 +11463,14 @@ def gba_battle_manual_end_player_round(
         battle.round_runtime_mode_orders = runtime_orders
     except Exception:
         pass
-    finished, winner_side, resolution = _battle_resolution(state, battle, round_no, 999)
-    if not finished:
-        winner_side = -1
-        resolution = 'unresolved'
-    for unit in list(getattr(battle, 'units', []) or []):
-        if bool(getattr(unit, 'is_alive', False)):
-            _refresh_battle_unit_turn(state, unit, readiness=7)
-    battle.turn_number = round_no + 1
+    _finished, winner_side, resolution = _battle_result_scene_projection_0804ae20(
+        final_result_conversion
+    )
+    if not turn_stopped:
+        for unit in list(getattr(battle, 'units', []) or []):
+            if bool(getattr(unit, 'is_alive', False)):
+                _refresh_battle_unit_turn(state, unit, readiness=7)
+        battle.turn_number = round_no + 1
     attacker_after = _total_troops(state, battle, 0)
     defender_after = _total_troops(state, battle, 1)
     result = GbaBattleSceneResult(
@@ -11202,6 +11501,8 @@ def gba_battle_manual_end_player_round(
         native_retreat_prompt_pending=False,
     ).as_dict()
     result['round_tail'] = round_tail
+    result['turn_order_stopped_by_result_conversion'] = bool(turn_stopped)
+    result['result_conversion_0804ae20'] = dict(final_result_conversion)
     battle.last_battle_scene_loop = result
     battle.battle_scene_history = (list(getattr(battle, 'battle_scene_history', []) or []) + [result])[-16:]
     if state is not None:
@@ -12105,6 +12406,8 @@ def gba_battle_scene_main_loop(
     winner_side = -1
     resolution = ''
     round_count = 0
+    turn_order_stopped = False
+    final_result_conversion: dict[str, Any] = {}
     for round_no in range(1, max(1, int(max_rounds)) + 1):
         round_count = round_no
         setattr(battle, 'turn_number', round_no)
@@ -12114,9 +12417,6 @@ def gba_battle_scene_main_loop(
         mode_runs: list[dict[str, Any]] = []
         executed_order: list[int] = []
         for mode_index, mode in enumerate(tuple(set_turn.get('mode_order', ()) or ())):
-            finished, winner_side, resolution = _battle_resolution(state, battle, round_no - 1, max_rounds)
-            if finished:
-                break
             battle.current_mode_order_index = int(mode_index)
             early_prefix = _battle_ai_early_per_step_active_prefix_0804c818(
                 state,
@@ -12133,26 +12433,33 @@ def gba_battle_scene_main_loop(
                 max_rounds=int(max_rounds),
             )
             mode_run['early_per_step_active_prefix_0804c818'] = dict(early_prefix)
-            mode_run['taiki_kaifuku_0804c990'] = gba_battle_taiki_kaifuku_0804c990(
-                state,
-                battle,
-                mode=int(mode),
-            )
-            mode_run['taiki_fire_0804cb40'] = gba_battle_taiki_fire_0804cb40(
-                state,
-                battle,
-                mode=int(mode),
-            )
-            mode_run['result_conversion_0804ae20'] = {
-                'addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
-                'modeled_here': False,
-                'reason': 'full_result_conversion_boundary_remains_open',
-            }
-            mode_runs.append(dict(mode_run))
             executed_order.extend(int(v) for v in tuple(mode_run.get('executed_officer_ids', ()) or ()))
+            if int(mode_run.get('return_value', 0)) != 0:
+                mode_run['post_mode_tail_skipped'] = '0x0804c818_return_nonzero'
+                final_result_conversion = dict(
+                    mode_run.get('result_conversion_0804ae20', {}) or {}
+                )
+                turn_order_stopped = True
+                mode_runs.append(dict(mode_run))
+                break
+            post_mode = _battle_turn_order_post_mode_tail_0804ce28(
+                state,
+                battle,
+                int(mode),
+            )
+            mode_run.update(dict(post_mode))
+            mode_runs.append(dict(mode_run))
+            if int(post_mode['return_value']) != 0:
+                final_result_conversion = dict(post_mode['result_conversion_0804ae20'])
+                turn_order_stopped = True
+                break
         battle.turn_order = tuple(executed_order)
         _sync_defeated_flags(state, battle)
-        round_tail = gba_battle_everyturn2_round_tail_08034d8c(state, battle, round_no)
+        round_tail = (
+            {}
+            if turn_order_stopped
+            else gba_battle_everyturn2_round_tail_08034d8c(state, battle, round_no)
+        )
         try:
             runtime_orders = dict(getattr(battle, 'round_runtime_mode_orders', {}) or {})
             runtime_orders[round_no] = {
@@ -12166,8 +12473,20 @@ def gba_battle_scene_main_loop(
             battle.round_runtime_mode_orders = runtime_orders
         except Exception:
             pass
-        finished, winner_side, resolution = _battle_resolution(state, battle, round_no, max_rounds)
-        if finished:
+        if turn_order_stopped:
+            _finished, winner_side, resolution = _battle_result_scene_projection_0804ae20(
+                final_result_conversion
+            )
+            break
+        finished, timeout_winner, timeout_resolution = _battle_resolution(
+            state,
+            battle,
+            round_no,
+            max_rounds,
+        )
+        if finished and int(round_no) >= int(max_rounds):
+            winner_side = int(timeout_winner)
+            resolution = str(timeout_resolution)
             break
 
     attacker_after = _total_troops(state, battle, 0)
@@ -12222,7 +12541,12 @@ def gba_battle_scene_main_loop(
     result['native_current_battle_city_tick_pending'] = False
     result['native_side_local_supply_pending'] = False
     result['round_grids'] = round_grids
-    if state is not None and str(result.get('resolution', 'unresolved') or 'unresolved') != 'unresolved':
+    result['turn_order_stopped_by_result_conversion'] = bool(turn_order_stopped)
+    result['result_conversion_0804ae20'] = dict(final_result_conversion)
+    result['native_decisive_battle_continuation_080506e4_pending'] = (
+        int(final_result_conversion.get('state_after', 0xFF)) == 4
+    )
+    if state is not None and int(result.get('winner_side', -1)) in (0, 1):
         _clear_battle_scene_handoff_flag_02013500(state)
 
     battle.last_battle_scene_loop = result

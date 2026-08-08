@@ -2251,6 +2251,15 @@ def _set_battle_gate_state(state: Any, value: int) -> int:
     battle = _battle(state)
     val = max(0, min(255, int(value)))
     if battle is not None:
+        raw = getattr(battle, 'gba_current_city_work_raw', b'')
+        if not isinstance(raw, (bytes, bytearray, memoryview)) or len(raw) != 0x64:
+            raise ValueError(
+                '0x0803EEC4 gate-state setter requires exact 0x64-byte '
+                'current-city-work raw mirror'
+            )
+        work = bytearray(bytes(raw))
+        work[0x11] = int(val)
+        battle.gba_current_city_work_raw = bytes(work)
         for attr in ('gate_state_0200f3ec11', 'gate_state', 'battle_gate_state'):
             try:
                 setattr(battle, attr, val)

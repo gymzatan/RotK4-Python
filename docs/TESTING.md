@@ -88,8 +88,8 @@ success/retry、load-success init-work 逐字节差分和可执行 `C3FC -> C200
 `0x0804BD8C`、`0x0805C15C` 完整 body，以及 `0x0804BC54` 的 17 个和
 `0x0804BD8C` 的 30 个 Thumb BL 顺序；fixture 覆盖 chooser cancel/retry、empty
 move、gate、occupied return `0/1/2`、paired-latch clear、active rebuild/skip、
-battle-result return、runtime-B 坐标/readiness/action-ended raw 差分和未提供下层
-返回时的严格拒绝。BC54 focused fixture 另覆盖 same-root、enemy menu count
+可执行 battle-result return、runtime-B 坐标/readiness/action-ended raw 差分、
+缺失 raw work 和未提供下层返回时的严格拒绝。BC54 focused fixture 另覆盖 same-root、enemy menu count
 `0/nonzero`、五个 friendly reject gate、shared-tail `0/1`、friend-root rebind、
 BD8C executable call，以及 runtime-A/B、init-work、`0x02013500` 的逐字节不变
 断言。该 fixture 现在还固定 `0x08032B44/0x08032C24/0x08032EF0` 三段 body、
@@ -110,7 +110,13 @@ runtime-A、battle global、位置、朝向和 route-work 不变。TAIKI fixture
 五段 BL 顺序、direct callers 和 saved-LR epilogue；执行覆盖空 ring、linked member、
 负伤 cap、action-ended、fire-cell/non-fire-cell、`<=99` 清零、携粮/不携粮、
 runtime-B record/table、current-city-work side-food、city record/table food、
-turn-order 接入和零 RNG 消耗。当前实际结果为 `73/73`。
+turn-order 接入和零 RNG 消耗。
+同一 audit 还固定 `0x0804AE20` 328-byte body、六个 BL、五个 direct caller、
+`0x0804ADB4/0x0804ADD8/0x0803EE64/0x0803EEA8/0x0803F000/0x08040834`
+完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
+ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
+海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前实际
+结果为 `74/74`。
 其他 runtime audit 可先用于验证不带 ROM 的干净 clone。
 
 `battle_save_load_audit.py` 必须覆盖 unresolved battle 保存、载入、继续手动攻击和

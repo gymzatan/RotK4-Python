@@ -450,7 +450,8 @@ runtime 结果。
 - `0x0804BC54` 已接入同 linked-root、opposite-side menu、friendly switch gate、
   shared tail 和 selected-root rebind；`0x0805A6B8/0x0805C68C/0x0805C558/
   0x0805C15C/0x0805BE20/0x0805C290/0x0805C3F0` 直接执行。敌方 7-entry
-  availability table、被实际调用的 `0x0804AE20` 返回仍必须显式提供；同-root
+  availability table 仍必须显式提供；被实际调用的 `0x0804AE20` 直接读取严格
+  raw battle globals；同-root
   `0x08032EF0` 与敌方 `0x0802C85C` 都可隔离提供 trace，也可执行 strict
   dispatcher。BC54 与 2C85C 的两次 `0x0802C658` 结果分别显式，不静默复用。
 - `0x08032EF0` primary-menu dispatcher 已按 11-slot availability、visible-order
@@ -492,6 +493,13 @@ runtime 结果。
   重复 capped add、fire-cell 的兵力/士气/训练/携粮分支、两类 side-local food raw
   lane、保存 LR 的 native return 和零 RNG 消耗均有 ROM body/BL/direct-caller 与
   focused 状态差分证据。
+- `0x0804AE20` battle-result converter 已闭合：328-byte body、六个 BL、五个
+  direct caller、`0x0804ADB4/0x0804ADD8/0x0803EE64/0x0803F000/0x0803EEA8/
+  0x08040834` 下层 body/BL、`0x081E3938` 43-byte gate-cap table 和 battle-stage
+  `[5]/[6]=0xFF` 初始化窗口均有 ROM hash。Python 严格读取 0x1F8/0x64 raw work，
+  按 side-1-first 的 ruler/ring 优先级只写 `[5]/[6]`，保持零 RNG、零 route-work，
+  并已接入 `0x08023562`、BC54、BD8C 和 `0x0804CE30`。selector `4` 只标记
+  `0x080506E4` continuation pending，不提前结算。
 
 开放的子系统行为：
 
@@ -499,7 +507,8 @@ runtime 结果。
   `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler、
   `0x0802BF6C` 门攻击本体、普通移动/待机和最终 apply tail；C3FC 的 executable
   C200/BD8C/BC54/32EF0/2C85C 桥已接入，但这些下层未因此闭合。
-- `0x0804AE20` battle-result return；整个 `HCOM_SYORI` 尚未闭合。
+- `0x080506E4` decisive-battle continuation、结果 presenter/side-switch 的完整上层
+  结束语义；整个 `HCOM_SYORI` 尚未闭合。
 - move/attack/strategy priority。
 - route 和 destination scoring。
 - 群攻、突击、远程和攻城选择，以及战场 COM 何时选择已闭合的普通攻击 apply。
@@ -578,7 +587,7 @@ runtime 结果。
 本轮实际 focused 结果：
 
 - ROM-anchored strategic audit：`226/226`。
-- ROM-anchored battle gameplay audit：`72/72`；其中 C00C/C200 focused fixture 覆盖
+- ROM-anchored battle gameplay audit：`74/74`；其中 C00C/C200 focused fixture 覆盖
   body/BL、chooser/widget/command、load-success init-work raw diff 和 executable
   C3FC→C200→BD8C bridge；BC54 fixture 覆盖 17 个 BL、三类 target、五个 reject
   gate、shared tail、root rebind 和 BD8C executable call；32EF0 fixture 覆盖
@@ -586,7 +595,9 @@ runtime 结果。
   command-1 rebuild、handler return 和 BC54 executable integration；2C85C fixture
   覆盖 388-byte body、9 个 BL、唯一 caller、两张表、bx-r3 thunk、outer/inner
   availability、count-zero/cancel、target sentinel、稀疏映射、七个 pointer、
-  寄存器/return 和 BC54 executable integration。
+  寄存器/return 和 BC54 executable integration；AE20 fixture 覆盖完整 body/BL、
+  五个 caller、gate-cap/reset 证据、全部短路优先级、raw diff、alias 分叉和零 RNG/
+  route-work。
 - unresolved-battle 四语言 save/load/resolve 通过；strict save/schema regression
   `4/4`，package reproducibility `4/4`；新增 raw mirror 字段的
   encode/decode/re-encode 闭合。

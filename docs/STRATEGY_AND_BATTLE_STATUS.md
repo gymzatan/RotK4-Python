@@ -343,8 +343,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   return `0` 时读取 live global bit，不再需要伪造整段下层返回。
 - `0x0804BD8C` 已作为严格 context target bridge 接入：entry reject、chooser
   `0/非零/0xFFFF`、retry、empty move/gate、occupied resolver `0/1/2`、active
-  clear/rebuild 和 `0x0804AE20` 返回转换保持 ROM 顺序；未闭合下层的返回必须
-  显式提供，缺失时直接报错。
+  clear/rebuild 和可执行 `0x0804AE20` 返回转换保持 ROM 顺序；未闭合下层的返回
+  必须显式提供，AE20 则要求已物化且一致的 raw battle globals，缺失时直接报错。
 - `0x0804BC54` occupied resolver 的控制流和参数桥已可执行：同 linked-root、
   opposite-side 7-entry menu、同 side 的 mode/action-ended/delegated/status gate、
   shared tail 与 friend-root rebind 均保持 ROM 顺序。BD8C 可选择隔离返回码或直接
@@ -387,6 +387,12 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   shared battle-cell bitmap 命中且未 action-ended 时执行 `+0x12/+0x14/+0x15`
   火格衰减及可选 side-local food 衰减。两函数的 `r0` 均为保存的 LR，不是业务
   返回值；raw mirrors 与零 RNG 消耗已有 ROM/hash/状态差分 fixture。
+- `0x0804AE20` 已按 ROM 短路顺序接入：先判 side 1/0 ruler-defeat，再保持已有
+  `[5]`，再判 side 1/0 primary linked-root ring 是否为空，最后判非海战且 gate 为零。
+  0x1F8/0x64 raw work、decoded alias、`0x081E3938` gate cap 和 battle-stage
+  `[5]/[6]=0xFF` 初始化均严格物化；只写 `[5]/[6]`，零 RNG、零 route-work。
+  五个 direct caller 的返回转换已接入；selector `4` 不提前结算，继续保留
+  `0x080506E4` 明确边界。
 
 仍需精确证明并接入：
 
@@ -395,7 +401,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `0x0802BF6C` 门攻击本体、普通移动/待机和最终 apply tail；C200/C3FC/BD8C/
   BC54/32EF0/2C85C 连续控制桥已接入，不能据此宣称普通玩家行动或战场 COM
   已闭合。
-- `0x0804AE20` 的完整返回/结果转换，以及上述尾部与 round/battle end 的关系。
+- `0x080506E4` decisive continuation，以及 selector `4` 之后与 presenter、
+  side-switch、round/battle end 的完整关系。
 
 ### Action-class 选择
 

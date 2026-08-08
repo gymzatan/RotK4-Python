@@ -104,12 +104,13 @@ git status --short --branch
 ## 建议的下一边界
 
 下一边界从已经可执行的
-`0x0804C3FC -> 0x0804C200 -> 0x0804BD8C -> 0x0804BC54` 控制桥继续进入
-敌方 `0x0802C85C -> 0x08028CF1` 的 `通常` handler，闭合 actor/target、确认、
-命中/伤害/接触、动作结束与最终返回桥；再接移动/待机参数桥和最终 apply tail，并调查
-`0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
-`0x0804AE20` result return 开始，再继续 action priority；target-slot 另保留相同
-初态、相同 RNG 序列的模拟器逐月差分。
+`0x0804C3FC -> 0x0804C200 -> 0x0804BD8C -> 0x0804BC54` 控制桥继续闭合
+普通移动/待机的参数桥和最终 apply tail，逐项记录 readiness、action-ended、坐标、
+朝向、目标、route-work 清理与失败返回。`0x08028CF0` 通常攻击、
+`TAIKI_KAIFUKU / TAIKI_FIRE` 和 `0x0804AE20` 已接入；下一步不能重复把这些已闭合
+helper 当成待办。随后继续其余 2C85C/32EF0 handler 和 action priority。
+selector `4` 的 `0x080506E4` decisive continuation 仍单独开放；target-slot 另保留
+相同初态、相同 RNG 序列的模拟器逐月差分。
 
 当前已闭合起点：
 
@@ -163,7 +164,7 @@ git status --short --branch
 - `0x0802C85C` enemy-target dispatcher 已接入：固定 7 项 command/pointer、
   internal second availability、target/sentinel 坐标、visible mapping、bx-r3 寄存器桥
   和 handler 完整返回；BC54 outer/inner 两次 builder 独立，七个具体 handler 仍开放。
-- 当前 strategic audit `226/226`、battle gameplay audit `72/72`；六剧本
+- 当前 strategic audit `226/226`、battle gameplay audit `74/74`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
   battle save/load 均通过；`war_flow_ui_audit.py` 当前在 chs reinforcement
@@ -172,10 +173,10 @@ git status --short --branch
 
 下一轮应交付：
 
-- 从 `0x08028CF1` 的 `通常` handler 开始闭合 2C85C 的七个具体 handler，并继续
-  32EF0 的 11 个具体 handler、普通攻击/移动/待机最终 tail、`TAIKI_*`、
-  `0x0804AE20` 和 action priority；保留每条失败分支与 RNG 消费，不实现 fallback。
-  不得把已闭合的 C200/BD8C/BC54/32EF0/2C85C 控制桥误报成这些下层已经完成。
+- 从普通移动/待机最终 tail 开始，继续 2C85C 其余六个具体 handler、32EF0 的
+  11 个具体 handler 和 action priority；保留每条失败分支与 RNG 消费，不实现
+  fallback。`0x0804AE20` 已闭合，但 `0x080506E4` 未闭合；不得把 C200/BD8C/
+  BC54/32EF0/2C85C 控制桥误报成这些下层已经完成。
 - 继续以并列证据任务完成模拟器相同初态、相同 RNG 序列的逐月 target-slot
   对比。
 - 更新 `TASKS.md`、`PROJECT_STATUS.md`、唯一技术事实源和相关测试。

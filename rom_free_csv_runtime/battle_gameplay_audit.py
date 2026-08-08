@@ -438,6 +438,49 @@ GBA_BATTLE_MODE_DISPATCH_ROM_BODY_SHA256 = {
     "0805B23C_wait_recovery_capped_add": (0x0805B23C, 0x0805B298, "b32dad689e0edc6507a4af1cca3be8703d8600a322577cc7d894668ca981a6de"),
 }
 
+GBA_BATTLE_RESULT_ROM_BODY_SHA256 = {
+    "0803EE64_ruler_defeat_bits_getter": (0x0803EE64, 0x0803EEA8, "0ed77b8d786799c6bb124721388025013929992124077f41b47ce7e0ac0fc417"),
+    "0803EEA8_gate_state_getter": (0x0803EEA8, 0x0803EEC4, "19d5a008d772dd175bee1cddc645f4258694c500d1c83deddba05c69eba9c648"),
+    "0803F000_battle_mode_predicate": (0x0803F000, 0x0803F024, "d3f30d21053ae1d1401d9c7b86caef6de309a9a8f1402f57161677f02e9cd95a"),
+    "08040834_mode_root_collector": (0x08040834, 0x080408F4, "aecc8b9661ee14b30fd9fbcf75e59433dc0ad937588bd8f280f395bf31e765a7"),
+    "0804A93A_battle_stage_result_reset_window": (0x0804A93A, 0x0804A958, "84905bcd9533c0b4b460fbdf39696842104c3562af598c5d9d230442599b7534"),
+    "0804ADB4_ruler_defeat_wrapper": (0x0804ADB4, 0x0804ADD8, "86fd121a59e6d76fba36bc8e28675a4826a3dcdcc5f233ac69a510560b8f90d8"),
+    "0804ADD8_side_nonempty_root_predicate": (0x0804ADD8, 0x0804AE20, "aafdb98c0e0f8e7f2c0262cb39bd503950771fae811362be024927f1de283506"),
+    "0804AE20_battle_result_conversion": (0x0804AE20, 0x0804AF68, "6b932897bcea4a8a9c22d7b5fba6508869fd0120519d6d73fae405dae6f62ba1"),
+}
+
+GBA_BATTLE_RESULT_0804AE20_BL_CALLS = (
+    (0x0804AE26, 0x0804ADB4),
+    (0x0804AE56, 0x0804ADB4),
+    (0x0804AE9E, 0x0804ADD8),
+    (0x0804AED6, 0x0804ADD8),
+    (0x0804AF14, 0x0803F000),
+    (0x0804AF20, 0x0803EEA8),
+)
+GBA_BATTLE_RESULT_0804ADB4_BL_CALLS = ((0x0804ADC4, 0x0803EE64),)
+GBA_BATTLE_RESULT_0804ADD8_BL_CALLS = ((0x0804AE04, 0x08040834),)
+GBA_BATTLE_RESULT_08040834_BL_CALLS = (
+    (0x08040854, 0x0803FE9C),
+    (0x08040878, 0x0805A890),
+    (0x0804088A, 0x0805BD98),
+)
+GBA_BATTLE_RESULT_0804A93A_BL_CALLS = ((0x0804A93C, 0x08040DE8),)
+GBA_BATTLE_RESULT_0804AE20_DIRECT_CALLERS = (
+    0x08023562,
+    0x0804BC7E,
+    0x0804BCD0,
+    0x0804BFDC,
+    0x0804CE30,
+)
+GBA_BATTLE_GATE_CAP_TABLE_ROM = (
+    0x081E3938,
+    bytes.fromhex(
+        "825a6e64785a645046508246965a788c463c82643c5a467850506e46643c3c46"
+        "8c6e4650468c5064783c5a"
+    ),
+    "6cd9171bbbd7ae9e52a921f590fa788050af1526536bc008632c2b104132f6be",
+)
+
 GBA_BATTLE_TAIKI_0804C990_BL_CALLS = (
     (0x0804C99A, 0x08070924),
     (0x0804C9A4, 0x0803FE9C),
@@ -786,6 +829,7 @@ def audit_battle_com_rom_function_anchors() -> None:
     body_ranges = {
         **GBA_BATTLE_SETTLEMENT_ROM_BODY_SHA256,
         **GBA_BATTLE_MODE_DISPATCH_ROM_BODY_SHA256,
+        **GBA_BATTLE_RESULT_ROM_BODY_SHA256,
         **GBA_BATTLE_INIT_ACTIVE_ROM_BODY_SHA256,
         **GBA_BATTLE_EARLY_GATE_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_ENTRY_ROM_BODY_SHA256,
@@ -814,6 +858,42 @@ def audit_battle_com_rom_function_anchors() -> None:
             raise AssertionError(
                 f"0x{start_addr:08X} BL call order mismatch: {actual_calls} != {expected_calls}"
             )
+    result_call_ranges = (
+        (0x0804AE20, 0x0804AF68, GBA_BATTLE_RESULT_0804AE20_BL_CALLS),
+        (0x0804ADB4, 0x0804ADD8, GBA_BATTLE_RESULT_0804ADB4_BL_CALLS),
+        (0x0804ADD8, 0x0804AE20, GBA_BATTLE_RESULT_0804ADD8_BL_CALLS),
+        (0x08040834, 0x080408F4, GBA_BATTLE_RESULT_08040834_BL_CALLS),
+        (0x0804A93A, 0x0804A958, GBA_BATTLE_RESULT_0804A93A_BL_CALLS),
+    )
+    for start_addr, end_addr, expected_calls in result_call_ranges:
+        actual_calls = _thumb_bl_calls_in_range(rom, start_addr, end_addr)
+        if actual_calls != expected_calls:
+            raise AssertionError(
+                f"0x{start_addr:08X} result BL call order mismatch: "
+                f"{actual_calls} != {expected_calls}"
+            )
+    result_callers = tuple(
+        call_site
+        for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+        if _thumb_bl_target(rom, call_site) == 0x0804AE20
+    )
+    if result_callers != GBA_BATTLE_RESULT_0804AE20_DIRECT_CALLERS:
+        raise AssertionError(
+            f"0x0804AE20 direct BL callers mismatch: {result_callers} != "
+            f"{GBA_BATTLE_RESULT_0804AE20_DIRECT_CALLERS}"
+        )
+    gate_table_addr, expected_gate_table, expected_gate_table_sha = GBA_BATTLE_GATE_CAP_TABLE_ROM
+    gate_table_start = int(gate_table_addr) - GBA_ROM_BASE
+    actual_gate_table = rom[gate_table_start:gate_table_start + len(expected_gate_table)]
+    if actual_gate_table != expected_gate_table:
+        raise AssertionError(
+            f"0x{gate_table_addr:08X} gate-cap table mismatch: "
+            f"{actual_gate_table.hex()} != {expected_gate_table.hex()}"
+        )
+    if hashlib.sha256(actual_gate_table).hexdigest() != expected_gate_table_sha:
+        raise AssertionError(f"0x{gate_table_addr:08X} gate-cap table hash mismatch")
+    if actual_gate_table != commands_module.GBA_BATTLE_GATE_CAP_TABLE:
+        raise AssertionError("Python gate-cap table diverges from 0x081E3938")
     taiki_targets = {0x0804C990, 0x0804CA38, 0x0804CA7C, 0x0804CB40, 0x0805B23C}
     taiki_callers: dict[int, list[int]] = {target: [] for target in taiki_targets}
     for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2):
@@ -1159,6 +1239,209 @@ def _new_fixture(
 
     _shape_basic_positions(state, attackers, defenders)
     return BattleFixture(state, attackers, defenders)
+
+
+def _set_battle_result_work_bytes(
+    fx: BattleFixture,
+    *,
+    winner: int = 0xFF,
+    selector: int = 0xFF,
+    ruler_bits: int = 0,
+    mode_flag: int | None = None,
+    gate_state: int | None = None,
+) -> None:
+    battle_raw = bytearray(bytes(fx.battle.gba_current_battle_work_raw))
+    city_raw = bytearray(bytes(fx.battle.gba_current_city_work_raw))
+    if len(battle_raw) != 0x1F8 or len(city_raw) != 0x64:
+        raise AssertionError("battle-result fixture raw work is not materialized")
+    battle_raw[5] = int(winner) & 0xFF
+    battle_raw[6] = int(selector) & 0xFF
+    battle_raw[8] = int(ruler_bits) & 0xFF
+    if mode_flag is not None:
+        city_raw[0x10] = int(mode_flag) & 0xFF
+        fx.battle.terrain_mode_flag = int(mode_flag) & 0xFF
+    if gate_state is not None:
+        city_raw[0x11] = int(gate_state) & 0xFF
+        fx.battle.gate_state_0200f3ec11 = int(gate_state) & 0xFF
+    fx.battle.gba_current_battle_work_raw = bytes(battle_raw)
+    fx.battle.gba_current_city_work_raw = bytes(city_raw)
+    fx.battle.battle_result_winner_side_0200f450_5 = int(winner) & 0xFF
+    fx.battle.battle_result_state_0200f450_6 = int(selector) & 0xFF
+    fx.battle.battle_ruler_defeat_bits_0200f450_8 = int(ruler_bits) & 0xFF
+
+
+def audit_battle_result_conversion_0804ae20() -> None:
+    # Launch must execute the stage-transition writes before the first result
+    # check: exact gate cap from 0x081E3938 and FF/FF result sentinels.
+    fx = _new_fixture()
+    battle_raw = bytes(fx.battle.gba_current_battle_work_raw)
+    city_raw = bytes(fx.battle.gba_current_city_work_raw)
+    city_id = int(fx.battle.current_battle_city_id)
+    expected_gate = int(commands_module.GBA_BATTLE_GATE_CAP_TABLE[city_id])
+    stage = dict(getattr(fx.battle, "last_battle_stage_transition_0804a894", {}) or {})
+    if (
+        len(battle_raw) != 0x1F8
+        or len(city_raw) != 0x64
+        or tuple(battle_raw[5:7]) != (0xFF, 0xFF)
+        or int(city_raw[0x11]) != expected_gate
+        or int(stage.get("gate_cap_table_addr", 0)) != 0x081E3938
+        or int(stage.get("winner_after", -1)) != 0xFF
+        or int(stage.get("state_after", -1)) != 0xFF
+    ):
+        raise AssertionError(f"battle-stage result/gate initialization mismatch: {stage}")
+
+    def run_case(
+        *,
+        winner: int = 0xFF,
+        selector: int = 0xFF,
+        ruler_bits: int = 0,
+        mode_flag: int = 0,
+        gate_state: int = 1,
+        attacker_alive: bool = True,
+        defender_alive: bool = True,
+    ) -> tuple[BattleFixture, dict[str, Any], bytes, bytes]:
+        case_fx = _new_fixture()
+        if not attacker_alive:
+            _place_unit(case_fx.state, case_fx.actor, case_fx.actor_unit, -1, -1, troops=0, unit_type=0)
+        if not defender_alive:
+            _place_unit(case_fx.state, case_fx.target, case_fx.target_unit, -1, -1, troops=0, unit_type=0)
+        _set_battle_result_work_bytes(
+            case_fx,
+            winner=winner,
+            selector=selector,
+            ruler_bits=ruler_bits,
+            mode_flag=mode_flag,
+            gate_state=gate_state,
+        )
+        case_fx.battle.route_work_snapshot = {"sentinel": (3, 1, 4)}
+        before_raw = bytes(case_fx.battle.gba_current_battle_work_raw)
+        before_runtime_a = bytes(case_fx.state.gba_officer_runtime_a_table_raw)
+        before_runtime_b = bytes(case_fx.state.gba_officer_runtime_b_table_raw)
+        before_route = repr(case_fx.battle.route_work_snapshot)
+        before_seed = int(rng.get_seed32())
+        trace = battle_loop_module.gba_battle_result_conversion_0804ae20(
+            case_fx.state,
+            case_fx.battle,
+        )
+        after_raw = bytes(case_fx.battle.gba_current_battle_work_raw)
+        if (
+            int(rng.get_seed32()) != before_seed
+            or bytes(case_fx.state.gba_officer_runtime_a_table_raw) != before_runtime_a
+            or bytes(case_fx.state.gba_officer_runtime_b_table_raw) != before_runtime_b
+            or repr(case_fx.battle.route_work_snapshot) != before_route
+            or tuple(trace.get("runtime_a_writes", ()))
+            or tuple(trace.get("runtime_b_writes", ()))
+            or tuple(trace.get("route_work_writes", ()))
+        ):
+            raise AssertionError(f"0x0804AE20 mutated RNG/runtime/route state: {trace}")
+        changed = tuple(
+            index
+            for index, pair in enumerate(zip(before_raw, after_raw))
+            if pair[0] != pair[1]
+        )
+        if changed != tuple(trace.get("changed_battle_work_offsets", ())):
+            raise AssertionError(f"0x0804AE20 raw diff trace mismatch: {changed} / {trace}")
+        if not set(changed).issubset({5, 6}):
+            raise AssertionError(f"0x0804AE20 wrote outside +5/+6: {changed}")
+        return case_fx, trace, before_raw, after_raw
+
+    cases = (
+        ({"ruler_bits": 2}, "side_1_ruler_defeated", 0, 0, 1),
+        ({"ruler_bits": 1}, "side_0_ruler_defeated", 1, 0, 1),
+        ({"ruler_bits": 3}, "side_1_ruler_defeated", 0, 0, 1),
+        ({"winner": 0, "selector": 2}, "existing_result_preserved", 0, 2, 1),
+        ({"defender_alive": False}, "side_1_linked_root_ring_empty", 0, 1, 1),
+        ({"attacker_alive": False}, "side_0_linked_root_ring_empty", 1, 1, 1),
+        ({"attacker_alive": False, "defender_alive": False}, "side_1_linked_root_ring_empty", 0, 1, 1),
+        ({"mode_flag": 0, "gate_state": 0}, "gate_zero_decisive_selector", 1, 4, 1),
+        ({"mode_flag": 0, "gate_state": 7}, "no_result", 0xFF, 0xFF, 0),
+        ({"mode_flag": 1, "gate_state": 0}, "no_result", 0xFF, 0xFF, 0),
+    )
+    traces: dict[str, dict[str, Any]] = {}
+    for args, branch, winner_after, selector_after, return_value in cases:
+        _case_fx, trace, before_raw, after_raw = run_case(**args)
+        if (
+            str(trace.get("branch", "")) != branch
+            or int(trace.get("winner_after", -1)) != winner_after
+            or int(trace.get("state_after", -1)) != selector_after
+            or int(trace.get("return_value", -1)) != return_value
+        ):
+            raise AssertionError(f"0x0804AE20 branch mismatch for {args}: {trace}")
+        if branch == "existing_result_preserved" and before_raw != after_raw:
+            raise AssertionError(f"existing-result branch wrote result bytes: {trace}")
+        traces[f"{branch}:{len(traces)}"] = trace
+    both_rulers = traces["side_1_ruler_defeated:2"]
+    if len(tuple(both_rulers.get("ruler_predicates_0804adb4", ()))) != 1:
+        raise AssertionError(f"both-ruler priority evaluated side 0: {both_rulers}")
+    decisive = next(
+        trace for trace in traces.values()
+        if str(trace.get("branch", "")) == "gate_zero_decisive_selector"
+    )
+    if not bool(decisive.get("decisive_continuation_080506e4_pending", False)):
+        raise AssertionError(f"selector 4 lost explicit 0x080506E4 boundary: {decisive}")
+    naval = list(traces.values())[-1]
+    if bool(dict(naval.get("gate_state_getter_0803eea8", {})).get("called", False)):
+        raise AssertionError(f"naval short circuit called gate getter: {naval}")
+
+    # The native gate setter used by repair must update the same raw byte read
+    # by 0x0803EEA8/0x0804AE20.
+    fx = _new_fixture()
+    gate_after = battle_contact_module._set_battle_gate_state(fx.state, 9)
+    if gate_after != 9 or int(bytes(fx.battle.gba_current_city_work_raw)[0x11]) != 9:
+        raise AssertionError("0x0803EEC4 gate setter did not patch current-city-work +0x11")
+
+    # Missing work and raw/decoded divergence are hard failures, not inferred
+    # defaults.
+    for label, mutate in (
+        ("missing_battle_work", lambda case_fx: setattr(case_fx.battle, "gba_current_battle_work_raw", b"")),
+        ("missing_city_work", lambda case_fx: setattr(case_fx.battle, "gba_current_city_work_raw", b"")),
+        (
+            "winner_alias_divergence",
+            lambda case_fx: setattr(case_fx.battle, "battle_result_winner_side_0200f450_5", 0),
+        ),
+        (
+            "gate_alias_divergence",
+            lambda case_fx: setattr(case_fx.battle, "gate_state_0200f3ec11", 0),
+        ),
+    ):
+        fx = _new_fixture()
+        mutate(fx)
+        try:
+            battle_loop_module.gba_battle_result_conversion_0804ae20(fx.state, fx.battle)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"0x0804AE20 {label} selected a fallback")
+
+    # Direct caller 0x08023562 returns the converter result after its action-end
+    # tail; 0x0804CE30 runs recovery/fire first and returns the same result.
+    fx = _new_fixture()
+    _set_battle_result_work_bytes(fx, winner=0, selector=0)
+    actions: list[dict[str, Any]] = []
+    battle_loop_module._execute_actor_turn(
+        fx.state,
+        fx.battle,
+        fx.actor,
+        fx.actor_unit,
+        0,
+        1,
+        actions,
+    )
+    actor_result = dict(getattr(fx.battle, "last_action_result_conversion_0804ae20", {}) or {})
+    if int(actor_result.get("return_value", 0)) != 1:
+        raise AssertionError(f"0x08023562 caller did not expose nonzero result: {actor_result}")
+    fx = _new_fixture()
+    _set_battle_result_work_bytes(fx, winner=0, selector=0)
+    post_mode = battle_loop_module._battle_turn_order_post_mode_tail_0804ce28(
+        fx.state,
+        fx.battle,
+        0,
+    )
+    if (
+        int(post_mode.get("return_value", 0)) != 1
+        or int(dict(post_mode.get("result_conversion_0804ae20", {})).get("return_value", 0)) != 1
+    ):
+        raise AssertionError(f"0x0804CE30 caller conversion mismatch: {post_mode}")
 
 
 def _shape_basic_positions(state: Any, attackers: list[Any], defenders: list[Any]) -> None:
@@ -2834,6 +3117,7 @@ def audit_battle_player_selected_unit_step_0804c00c_0804c200() -> None:
     target = next((dict(row) for row in candidates if int(row.get("occupant_id", -1)) < 0), None)
     if target is None:
         raise AssertionError("0x0804C3FC executable bridge has no empty reachable target")
+    _set_battle_result_work_bytes(fx, winner=0, selector=0)
     wrapper = battle_loop_module.gba_battle_player_step_wrapper_0804c3fc(
         fx.state,
         fx.battle,
@@ -2855,7 +3139,6 @@ def audit_battle_player_selected_unit_step_0804c00c_0804c200() -> None:
             "end_all_confirm_results_080b0108": (),
             "occupied_resolver_results_0804bc54": (),
             "gate_assault_results_0802bf6c": (),
-            "battle_result_results_0804ae20": (1,),
         },),
     )
     wrapper_row = dict(tuple(wrapper.get("loop_rows", ()) or ())[0])
@@ -3127,7 +3410,6 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
             "menu_local_xy_080363a8": (12, 8),
             "visible_choices_080bf360": (0xFFFF,),
         },
-        battle_result_0804ae20=0,
     )
     nested_primary = dict(executable_primary.get("same_root_dispatch_08032ef0", {}) or {})
     if (
@@ -3399,6 +3681,8 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
     # 0x0804AE20.  Nonzero returns 0 directly; zero reaches shared BD64.
     for result, expected in ((1, 0), (0, 1)):
         fx = new_occupied_fixture()
+        if result != 0:
+            _set_battle_result_work_bytes(fx, winner=0, selector=0)
         chosen, chosen_unit = fx.attackers[1]
         chosen.linked_root_officer_id = int(fx.actor.id)
         chosen_unit.linked_root_officer_id = int(fx.actor.id)
@@ -3406,7 +3690,6 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
             fx,
             chosen,
             same_root_dispatch_trace_08032ef0={"fixture": "explicit_no_native_dispatch"},
-            battle_result_0804ae20=result,
         )
         if (
             int(trace.get("return_value", -1)) != expected
@@ -3423,7 +3706,6 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
         fx,
         chosen,
         same_root_dispatch_trace_08032ef0={"fixture": "explicit_no_native_dispatch"},
-        battle_result_0804ae20=0,
     )
     if int(ended_shared.get("return_value", -1)) != 0 or not dict(
         ended_shared.get("shared_tail_0804bd64", {})
@@ -3451,6 +3733,8 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
         raise AssertionError(f"0x0804BC54 enemy count-zero mismatch: {no_menu}")
     for result, expected in ((1, 0), (0, 1)):
         fx = new_occupied_fixture()
+        if result != 0:
+            _set_battle_result_work_bytes(fx, winner=0, selector=0)
         menu_trace = call(
             fx,
             fx.target,
@@ -3459,7 +3743,6 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
                 "availability_flags_u16": (1, 0, 1, 0, 0, 0, 0),
             },
             enemy_menu_dispatch_trace_0802c85c={"selected_index": 0},
-            battle_result_0804ae20=result,
         )
         if (
             int(menu_trace.get("return_value", -1)) != expected
@@ -3496,7 +3779,6 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
                 "return_value": 0xDEADBEEF,
             },
         },
-        battle_result_0804ae20=0,
     )
     nested_enemy = dict(executable_enemy.get("enemy_menu_dispatch_0802c85c", {}) or {})
     nested_enemy_trace = dict(nested_enemy.get("trace", {}) or {})
@@ -3579,8 +3861,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
         raise AssertionError(f"0x0804BC54 friendly root rebind/raw diff mismatch: {rebound}")
 
     # BD8C executable-call mode consumes BC54's own rebind exactly once, then
-    # retries with overlay seed 1.  The isolated return-code mode remains
-    # available for callers testing BD8C alone.
+    # retries with overlay seed 1; the shared result tail reads live raw work.
     fx = new_occupied_fixture()
     chosen, chosen_unit = fx.attackers[1]
     bridged = battle_loop_module.gba_battle_context_target_resolution_0804bd8c(
@@ -3598,7 +3879,6 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
         end_all_confirm_results_080b0108=(),
         occupied_resolver_calls_0804bc54=({},),
         gate_assault_results_0802bf6c=(),
-        battle_result_results_0804ae20=(0,),
     )
     bridged_rows = tuple(bridged.get("rows", ()) or ())
     nested = dict(dict(bridged_rows[0]).get("occupied_resolver_0804bc54", {}) or {})
@@ -3717,7 +3997,6 @@ def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
         confirms: tuple[int, ...] = (),
         occupied: tuple[int, ...] = (),
         gates: tuple[int, ...] = (),
-        results: tuple[int, ...] = (),
     ) -> dict[str, Any]:
         return battle_loop_module.gba_battle_context_target_resolution_0804bd8c(
             fx.state,
@@ -3726,7 +4005,6 @@ def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
             end_all_confirm_results_080b0108=confirms,
             occupied_resolver_results_0804bc54=occupied,
             gate_assault_results_0802bf6c=gates,
-            battle_result_results_0804ae20=results,
         )
 
     def active_value(fx: BattleFixture, officer_id: int) -> int:
@@ -3772,7 +4050,6 @@ def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
         fx,
         ({"return_value": 0xFFFF}, {"return_value": 1}),
         confirms=(0,),
-        results=(0,),
     )
     retry_rows = tuple(cancel_retry.get("rows", ()) or ())
     if (
@@ -3796,10 +4073,10 @@ def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
     if target is None:
         raise AssertionError("0x0804BD8C focused fixture has no empty reachable cell")
     before_table = bytes(fx.state.gba_officer_runtime_b_table_raw)
+    _set_battle_result_work_bytes(fx, winner=0, selector=0)
     move_resolve = resolve(
         fx,
         ({"return_value": 0, "x": int(target["x"]), "y": int(target["y"]), "occupant_id_0803df98": 0xFFFF},),
-        results=(1,),
     )
     move_row = dict(tuple(move_resolve.get("rows", ()) or ())[0])
     move_apply = dict(move_row.get("move_apply_0803090c", {}) or {})
@@ -3840,7 +4117,6 @@ def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
             fx,
             ({"return_value": 0, "x": gate_xy[0], "y": gate_xy[1], "occupant_id_0803df98": 0xFFFF},),
             gates=(gate_rc,),
-            results=(0,),
         )
         gate_row = dict(tuple(gate_resolve.get("rows", ()) or ())[0])
         if (
@@ -3861,13 +4137,9 @@ def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
             "y": int(chosen_unit.y),
             "occupant_id_0803df98": int(chosen.id),
         },)
-        results: tuple[int, ...]
-        if occupied_rc == 0:
-            results = (0,)
-        else:
+        if occupied_rc != 0:
             chooser = chooser + ({"return_value": 1},)
-            results = (0,)
-        occupied_resolve = resolve(fx, chooser, occupied=(occupied_rc,), results=results)
+        occupied_resolve = resolve(fx, chooser, occupied=(occupied_rc,))
         rows = tuple(occupied_resolve.get("rows", ()) or ())
         if str(dict(rows[0]).get("branch", "")) != f"occupied_resolver_return_{occupied_rc}":
             raise AssertionError(f"0x0804BD8C occupied return {occupied_rc} branch mismatch: {occupied_resolve}")
@@ -3886,23 +4158,27 @@ def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
             ):
                 raise AssertionError(f"0x0804BD8C occupied return 2 rebind mismatch: {occupied_resolve}")
 
-    # Required lower results cannot silently select a command or result fallback.
+    # Required lower results and native raw work cannot silently select a
+    # command or result fallback.
     fx = new_target_fixture()
     chosen, chosen_unit = fx.attackers[1]
-    for label, chooser, kwargs in (
-        (
-            "occupied_result_missing",
+    try:
+        resolve(
+            fx,
             ({"return_value": 0, "x": int(chosen_unit.x), "y": int(chosen_unit.y), "occupant_id_0803df98": int(chosen.id)},),
-            {},
-        ),
-        ("battle_result_missing", ({"return_value": 1},), {}),
-    ):
-        try:
-            resolve(fx, chooser, **kwargs)
-        except ValueError:
-            pass
-        else:
-            raise AssertionError(f"0x0804BD8C {label} selected a fallback")
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("0x0804BD8C missing occupied result selected a fallback")
+    fx = new_target_fixture()
+    fx.battle.gba_current_battle_work_raw = b""
+    try:
+        resolve(fx, ({"return_value": 1},))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("0x0804BD8C missing battle raw work selected a fallback")
 
 
 def audit_move() -> None:
@@ -4854,7 +5130,10 @@ def audit_root_precheck_relocation_selector() -> None:
         (2, 3, 4, 5, 6, 1),
         (2, 3, 4, 5, 6, 1),
     )
-    fx.battle.gba_current_battle_work_raw = b""
+    battle_work = bytearray(bytes(fx.battle.gba_current_battle_work_raw))
+    battle_work[3] = 0
+    battle_work[4] = 0
+    fx.battle.gba_current_battle_work_raw = bytes(battle_work)
     fx.battle.wind_state = 0
     fx.battle.wind_direction = 0
     before_xy = (tx, ty)
@@ -4912,7 +5191,9 @@ def audit_root_precheck_current_cell_run_away_tail() -> None:
         (2, 3, 4, 5, 6, 1),
         (2, 3, 4, 5, 6, 1),
     )
-    fx.battle.gba_current_battle_work_raw = b""
+    battle_work = bytearray(bytes(fx.battle.gba_current_battle_work_raw))
+    battle_work[2] = 0
+    fx.battle.gba_current_battle_work_raw = bytes(battle_work)
     fx.battle.current_mode_byte = 0
     fx.battle.terrain_mode_flag = 0
     output = cmd_gba_battle_end_round(fx.state, [int(fx.battle.defender_force_id)])
@@ -4993,7 +5274,9 @@ def audit_root_precheck_primary_dispatch_shared_retreat_tail() -> None:
         (2, 3, 4, 5, 6, 1),
         (2, 3, 4, 5, 6, 1),
     )
-    fx.battle.gba_current_battle_work_raw = b""
+    battle_work = bytearray(bytes(fx.battle.gba_current_battle_work_raw))
+    battle_work[2] = 0
+    fx.battle.gba_current_battle_work_raw = bytes(battle_work)
     fx.battle.current_mode_byte = 0
     fx.battle.terrain_mode_flag = 0
     old_city_id = int(getattr(actor, "city_id", -1))
@@ -5795,10 +6078,11 @@ def audit_end_round_enemy_action_log() -> None:
         if int(fire.get("runner_addr", 0)) != battle_loop_module.GBA_BATTLE_TAIKI_FIRE_ADDR:
             raise AssertionError(f"end round omitted TAIKI_FIRE after one mode run\n{row}")
         if (
-            int(result_conversion.get("addr", 0)) != battle_loop_module.GBA_BATTLE_RESULT_CONVERSION_ADDR
-            or bool(result_conversion.get("modeled_here", True))
+            int(result_conversion.get("converter_addr", 0))
+            != battle_loop_module.GBA_BATTLE_RESULT_CONVERSION_ADDR
+            or int(result_conversion.get("return_value", -1)) != 0
         ):
-            raise AssertionError(f"end round lost the explicit open 0x0804AE20 boundary\n{row}")
+            raise AssertionError(f"end round omitted executable 0x0804AE20 conversion\n{row}")
     if tuple(round_trace.get("order", ()) or ()) != tuple(getattr(fx.battle, "turn_order", ()) or ()):
         raise AssertionError(f"end round flat execution order is not the recorded mode-run order\n{round_trace}")
     actions = tuple(dict(action) for action in tuple(record.get("actions", ()) or ()) if isinstance(action, dict))
@@ -6440,6 +6724,7 @@ def audit_war_launch_records_keep_visible_history() -> None:
 
 AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_com_rom_function_anchors", audit_battle_com_rom_function_anchors),
+    ("battle_result_conversion_0804ae20", audit_battle_result_conversion_0804ae20),
     ("battle_mode_dispatch_order_0804cbd4_08023780", audit_battle_mode_dispatch_order_0804cbd4_08023780),
     ("battle_taiki_kaifuku_fire_0804c990_0804cb40", audit_battle_taiki_kaifuku_fire_0804c990_0804cb40),
     ("battle_init_active_writeback_080bb660_080bb7c8", audit_battle_init_active_writeback_080bb660_080bb7c8),

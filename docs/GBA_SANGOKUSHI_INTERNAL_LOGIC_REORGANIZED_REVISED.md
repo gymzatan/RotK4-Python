@@ -6690,15 +6690,16 @@ return 1
         `0x080363A8` local 坐标、`0x080BF360` choice 和实际 dispatch 时的 handler
         trace。敌方 path 的 `0x0802C85C` 既可隔离提供 call trace，也可执行 exact
         enemy-target dispatcher；BC54 和 2C85C 各自调用一次 `0x0802C658`，两次
-        7-entry 结果分别显式提供，不能静默复用。实际到达时的 `0x0804AE20` 返回
-        仍显式；缺失、非法整数或 count/table 不一致均报错
+        7-entry 结果分别显式提供，不能静默复用。实际到达时直接执行严格的
+        `0x0804AE20` raw-state 转换；缺失 raw work、非法整数或 count/table 不一致均报错
       - 友军通过全部 gate 后由 BC54 自身清 overlay、再次调用 `0x0805A6B8`，写
         `0x0200FA3C` 并返回 `2`；BD8C executable-call mode 只消费该返回和写入，
         不再重复 rebind
       - BC54 本体不读写 readiness，不改当前位置、朝向、目标、命中、伤害、接触、
         地形或 route-work；直接状态写入只有 overlay latch，以及友军成功切换时的
         `0x0200FA3C`。`0x08032EF0/0x0802C85C` 两个 dispatcher 本体也不拥有这些
-        动作写入；它们的具体 handler 和 `0x0804AE20` 副作用仍由未闭合边界负责
+        动作写入；具体 handler 副作用仍由各自未闭合边界负责，AE20 只拥有已闭合的
+        `[5]/[6]` 转换
 
     - **battle-side reinforcement deployment / occupied-target resolver**
 
@@ -6821,7 +6822,7 @@ epilogue:
     handler pointer 与 handler selected/target；handler `r0` 只作 trace，不作为
     dispatcher 返回
   - 三类退出均返回唯一 caller 的 saved-LR 值 `0x0804BCD1`；BC54 executable mode
-    记录并忽略该值，再消费显式 `0x0804AE20` 结果
+    记录并忽略该值，再执行 live raw-state `0x0804AE20` 转换
 - ROM 固定证据：
   - `0x0802C85C..0x0802C9E0`，388 bytes，SHA-256 =
     `c25e966fee78c20be7b4f35d1ae3f8c870b9caf4bb168884187e7bf6567210cc`
@@ -9377,6 +9378,17 @@ rebuild selector/presenter state through:
 ```
 
     - **把战果/携行资源/当前城 work block 回灌到 current battle city，再重建下一段 local-war scene**
+    - 战斗初次进入同样必须先物化这组状态；Python 的 launch-stage bridge 已执行：
+      - `current_city_work[0x11] = 0x081E3938[current_battle_city]`
+      - `0x0200F450[5] = 0xFF`
+      - `0x0200F450[6] = 0xFF`
+    - `0x081E3938` 共 43 字节：
+      `82 5A 6E 64 78 5A 64 50 46 50 82 46 96 5A 78 8C 46 3C 82 64 3C 5A 46 78 50 50 6E 46 64 3C 3C 46 8C 6E 46 50 46 8C 50 64 78 3C 5A`，
+      SHA-256 = `6cd9171bbbd7ae9e52a921f590fa788050af1526536bc008632c2b104132f6be`
+    - `0x0804A93A..0x0804A958` 的 gate-setter 调用与 `[5]/[6]` reset 写入窗口共
+      30 bytes，SHA-256 =
+      `84905bcd9533c0b4b460fbdf39696842104c3562af598c5d9d230442599b7534`；
+      唯一 BL 为 `0x0804A93C -> 0x08040DE8`
 
 - `0x0804E354()`：
   - 是 `0x0804A894()` 之后、或 `0x0804CD3C()` 直接掉空时的：
@@ -9578,12 +9590,12 @@ return 1
     `+0x1A bit 0x80`，命中返回 `0`，否则返回 `1`
   - chooser 与未闭合下层返回必须显式提供：`0x080BC7CC` 的返回和坐标/
     occupant、`0x0804AF68` confirm、隔离模式的 `0x0804BC54` 返回、
-    `0x0802BF6C`、`0x0804AE20` 任一输入耗尽都会报错，不生成目标、结果或失败
-    fallback。BD8C 也可执行真实 BC54 control bridge；此模式下由 BC54 自身完成
+    `0x0802BF6C` 任一输入耗尽都会报错；AE20 则要求 live 0x1F8/0x64 raw work，
+    缺失或 alias 分叉直接报错，不生成目标、结果或失败 fallback。BD8C 也可执行真实 BC54 control bridge；此模式下由 BC54 自身完成
     side/mode/status 判定和 selected-root 写入，同-root path 还可继续执行
     `0x08032EF0` exact menu dispatcher，enemy path 也可执行 `0x0802C85C` exact
-    dispatcher；两者的 availability/UI choice/具体 handler 与 `0x0804AE20` 结果
-    本体仍显式，`0x0802BF6C` 门攻击本体仍排除
+    dispatcher；两者的 availability/UI choice/具体 handler 仍显式，AE20 本体直接
+    执行，`0x0802BF6C` 门攻击本体仍排除
   - empty reachable 与 siege self-subcell 分支调用真实 Python `0x0803090C`：
     坐标同时写 decoded officer、battle-unit、单 officer runtime-B raw record 和
     full runtime-B table 的 `+0x0A/+0x0B`；route 消耗后的 readiness 另存为
@@ -10222,7 +10234,8 @@ while True:
       `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler、
       普通移动/待机 apply tail 与下层结果本体仍开放；
       `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE` 已按当前
-      mode ring 接入；`0x0804AE20` 的完整 battle-result 转换仍开放，因此不能把整个
+      mode ring 接入；`0x0804AE20` 的完整短路、raw 写入和 caller 返回转换已接入，
+      但 `0x080506E4` 决战 continuation 与其余行动链仍开放，因此不能把整个
       `HCOM_SYORI` 标为完成
   - `0x08023354()`：
     - 只从 `0x080239F0` 被 `0x08023780` 第二阶段调用
@@ -12759,7 +12772,8 @@ shared = (shared * 30) // 100
     global 或 route-work
   - 自动 battle scene 和手动回合的每个 mode entry 都按
     `0x0804C818 -> mode action -> 0x0804C990 -> 0x0804CB40` 顺序记录；随后
-    `0x0804AE20` 仍保留为明确的未闭合结果转换边界
+    执行 `0x0804AE20`。若 C818 内的 `0x08023562 -> 0x0804AE20` 已返回非零，
+    则按 ROM 直接退出，不执行 TAIKI；TAIKI 后 AE20 非零时也不进入 EVERYTURN2
 
 - `0x0804CE8C()`：
   - 直接执行 `0x0200F450[5] ^= 1`
@@ -15113,6 +15127,7 @@ while True:
 
 - `0x0804AE20`：
   - 负责建立 `0x0200F450[5] / [6]` 这两颗 battle-state bytes
+  - 每个命中分支和 `[5] != 0xFF` 保持分支返回 `1`；末尾无结果分支返回 `0`
   - exact flow：
 
 ```text
@@ -15153,13 +15168,16 @@ mask = (side != 0) ? 2 : 1
 return 0x0200F450[8] & mask
 ```
 
-  - `0x0804ADD8(side)` = side-local annihilation / empty-ring predicate
+  - `0x0804ADD8(side)` = side-local **non-empty linked-root ring predicate**
     - exact flow：
 
 ```text
 mode = (side != 0) ? 3 : 0
 return 0x08040834(mode, 0, 0) != 0
 ```
+
+    - 因此调用方使用 `!0x0804ADD8(side)` 才表示该 side 的 primary linked-root
+      ring 为空；不能把 helper 自身命名为空 ring predicate
 
   - `0x0803F000()` = `0x0200F3EC[0x10] == 0`
       - `!0x0803F000()` = 海戦-mode
@@ -15186,6 +15204,40 @@ return 0x0200F3EC[0x11]
   - `0x080CBFB0(a, b)` = unsigned floor quotient
   - `0x080CC028(a, b)` = unsigned remainder
   - `0x0200F450[6] == 4` = **決戦 state selector**
+  - 固定 ROM 证据：
+    - `0x0804AE20..0x0804AF68`，328 bytes，SHA-256 =
+      `6b932897bcea4a8a9c22d7b5fba6508869fd0120519d6d73fae405dae6f62ba1`
+    - `0x0804ADB4..0x0804ADD8`，36 bytes，SHA-256 =
+      `86fd121a59e6d76fba36bc8e28675a4826a3dcdcc5f233ac69a510560b8f90d8`
+    - `0x0804ADD8..0x0804AE20`，72 bytes，SHA-256 =
+      `aafdb98c0e0f8e7f2c0262cb39bd503950771fae811362be024927f1de283506`
+    - `0x0803EE64..0x0803EEA8`、`0x0803EEA8..0x0803EEC4`、
+      `0x0803F000..0x0803F024`、`0x08040834..0x080408F4` 的 SHA-256 依次为：
+      `0ed77b8d786799c6bb124721388025013929992124077f41b47ce7e0ac0fc417`、
+      `19d5a008d772dd175bee1cddc645f4258694c500d1c83deddba05c69eba9c648`、
+      `d3f30d21053ae1d1401d9c7b86caef6de309a9a8f1402f57161677f02e9cd95a`、
+      `aecc8b9661ee14b30fd9fbcf75e59433dc0ad937588bd8f280f395bf31e765a7`
+    - AE20 的六个 BL 顺序为
+      `AE26->ADB4, AE56->ADB4, AE9E->ADD8, AED6->ADD8, AF14->3F000, AF20->3EEA8`
+    - 全 ROM 扫描得到五个直接 caller：`0x08023562`、`0x0804BC7E`、
+      `0x0804BCD0`、`0x0804BFDC`、`0x0804CE30`
+  - Python `gba_battle_result_conversion_0804ae20` 已按上述短路顺序执行：
+    - 强制要求 0x1F8-byte current-battle-work、0x64-byte current-city-work 和
+      `[5]/[6]/[8]`、mode、gate 的 decoded alias 已物化且一致；缺失或分叉直接报错
+    - 只允许写 `0x0200F450[5]/[6]`，不写 runtime-A/B、current-city-work 或
+      route-work，RNG 调用数为零
+    - 双方 ruler bit 同时存在时先判 side 1；双方 primary ring 同时为空时也先判
+      side 1；`[5] != 0xFF` 时不改任何 byte
+    - `0x08023562` 在 readiness/active clear-rebuild 后直接返回 AE20 结果；
+      `0x0804BC7E/BCD0` 将非零结果转换为 BC54 的 `return 0`；
+      `0x0804BFDC` 将非零结果转换为 BD8C 的 `return 1`；
+      `0x0804CE30` 位于 `TAIKI_KAIFUKU -> TAIKI_FIRE` 之后
+    - `0x0804C818` 内的自动 unit step 若 AE20 返回非零，会直接结束 mode/turn，
+      不再执行 TAIKI；只有 C818 返回零时才执行 TAIKI 后的第二次 AE20。结果非零时
+      不进入 `EVERYTURN2`
+    - selector `0/1` 可由 `[5]` 投影为已证明的胜方；selector `4` 只记录
+      `0x080506E4` continuation pending，不结算、不推导最终胜方；其他既有 selector
+      不由本 helper 猜测解释
 - `0x080506E4`：
   - 只在 `[6] == 4` 时走 decisive-battle path
   - exact flow 现在是：
