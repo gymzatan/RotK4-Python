@@ -556,6 +556,26 @@ GBA_BATTLE_PLAYER_TARGET_0804BD8C_BL_CALLS = (
     (0x0804BFFC, 0x0804BC0C),
 )
 
+GBA_BATTLE_PLAYER_OCCUPIED_TARGET_0804BC54_BL_CALLS = (
+    (0x0804BC66, 0x0805A6B8),
+    (0x0804BC76, 0x0804BC0C),
+    (0x0804BC7A, 0x08032EF0),
+    (0x0804BC7E, 0x0804AE20),
+    (0x0804BCA0, 0x0805C68C),
+    (0x0804BCB6, 0x0802C658),
+    (0x0804BCC2, 0x0804BC0C),
+    (0x0804BCCC, 0x0802C85C),
+    (0x0804BCD0, 0x0804AE20),
+    (0x0804BCF0, 0x0805C558),
+    (0x0804BD02, 0x0805C15C),
+    (0x0804BD14, 0x0805BE20),
+    (0x0804BD26, 0x0805C290),
+    (0x0804BD38, 0x0805C3F0),
+    (0x0804BD44, 0x0804BC0C),
+    (0x0804BD4E, 0x0805A6B8),
+    (0x0804BD6A, 0x0805C15C),
+)
+
 GBA_BATTLE_PLAYER_ENTRY_REASON_TABLES = (
     (0x081E4790, bytes.fromhex("501f541f"), "78d50a486893f674daf7f1557fc7a0ebee257dd3912842226839006abdd94e07"),
     (0x081E4794, bytes.fromhex("441f451f"), "01594e2036e985c9436ac7d5faf2e4e8df69a78ec222374abb7322e42a4156b1"),
@@ -649,6 +669,12 @@ def audit_battle_com_rom_function_anchors() -> None:
         raise AssertionError(
             f"0x0804BD8C BL call order mismatch: {actual_target_calls} != "
             f"{GBA_BATTLE_PLAYER_TARGET_0804BD8C_BL_CALLS}"
+        )
+    actual_occupied_target_calls = _thumb_bl_calls_in_range(rom, 0x0804BC54, 0x0804BD8C)
+    if actual_occupied_target_calls != GBA_BATTLE_PLAYER_OCCUPIED_TARGET_0804BC54_BL_CALLS:
+        raise AssertionError(
+            f"0x0804BC54 BL call order mismatch: {actual_occupied_target_calls} != "
+            f"{GBA_BATTLE_PLAYER_OCCUPIED_TARGET_0804BC54_BL_CALLS}"
         )
     actual_dispatch_calls = _thumb_bl_calls_in_range(rom, 0x0804C00C, 0x0804C088)
     if actual_dispatch_calls != GBA_BATTLE_PLAYER_SELECTED_STEP_0804C00C_BL_CALLS:
@@ -2264,6 +2290,278 @@ def audit_battle_player_selected_unit_step_0804c00c_0804c200() -> None:
             pass
         else:
             raise AssertionError(f"0x0804C200 {label} selected a fallback")
+
+
+def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
+    def new_occupied_fixture() -> BattleFixture:
+        fx = _new_fixture(attacker_count=2, defender_count=1)
+        fx.battle.current_mode_byte = 0
+        fx.battle.current_battle_gate_active = True
+        fx.battle.selected_unit_overlay_latch_0200fb0c = 1
+        fx.battle.selected_unit_overlay_latch_0200fb0e = 1
+        table = bytearray(bytes(fx.state.gba_officer_runtime_b_table_raw))
+        for side, rows in ((0, fx.attackers), (1, fx.defenders)):
+            battle_class = 0 if side == 0 else 3
+            flags = 0x0100 if side == 0 else 0x0400
+            for officer, unit in rows:
+                officer.entry_battle_class = battle_class
+                officer.battle_entry_battle_class = battle_class
+                unit.entry_battle_class = battle_class
+                unit.battle_entry_battle_class = battle_class
+                officer.linked_root_officer_id = int(officer.id)
+                unit.linked_root_officer_id = int(officer.id)
+                officer.battle_runtime_b16 = 8
+                unit.runtime_readiness_byte = 8
+                officer.battle_runtime_flags1a = flags
+                unit.battle_runtime_flags1a = flags
+                officer.battle_status_flags = 0
+                unit.battle_status_flags = 0
+                record = bytearray(
+                    bytes(getattr(officer, "gba_runtime_b_raw_record", b"") or bytes(0x1C))
+                )
+                if len(record) < 0x1C:
+                    raise AssertionError("occupied-target runtime-B officer record is truncated")
+                record[0x0A] = int(unit.x) & 0xFF
+                record[0x0B] = int(unit.y) & 0xFF
+                record[0x16] = 8
+                record[0x1A:0x1C] = int(flags).to_bytes(2, "little")
+                officer.gba_runtime_b_raw_record = bytes(record)
+                start = (int(officer.id) - 1) * 0x1C
+                if start < 0 or start + 0x1C > len(table):
+                    raise AssertionError("occupied-target runtime-B table cannot address officer")
+                table[start:start + 0x1C] = record[:0x1C]
+                battle_init_module.gba_battle_apply_init_entry_active_write(
+                    fx.state,
+                    fx.battle,
+                    int(officer.id),
+                    active=True,
+                )
+        fx.state.gba_officer_runtime_b_table_raw = bytes(table)
+        fx.battle.current_selected_officer_id = int(fx.actor.id)
+        battle_init_module.gba_battle_apply_init_active_summary_rebuild(fx.state, fx.battle)
+        return fx
+
+    def set_flags(fx: BattleFixture, officer: Any, unit: Any, flags: int) -> None:
+        flags_i = int(flags) & 0xFFFF
+        officer.battle_runtime_flags1a = flags_i
+        unit.battle_runtime_flags1a = flags_i
+        officer.battle_status_flags = flags_i & 0x3800
+        unit.battle_status_flags = flags_i & 0x3800
+        record = bytearray(bytes(officer.gba_runtime_b_raw_record))
+        record[0x1A:0x1C] = flags_i.to_bytes(2, "little")
+        officer.gba_runtime_b_raw_record = bytes(record)
+        table = bytearray(bytes(fx.state.gba_officer_runtime_b_table_raw))
+        start = (int(officer.id) - 1) * 0x1C
+        table[start + 0x1A:start + 0x1C] = flags_i.to_bytes(2, "little")
+        fx.state.gba_officer_runtime_b_table_raw = bytes(table)
+
+    def call(
+        fx: BattleFixture,
+        chosen: Any,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        return battle_loop_module.gba_battle_occupied_target_resolver_0804bc54(
+            fx.state,
+            fx.battle,
+            int(chosen.id),
+            **kwargs,
+        )
+
+    # Same linked-root always clears the overlay, calls 0x08032EF0, then uses
+    # 0x0804AE20.  Nonzero returns 0 directly; zero reaches shared BD64.
+    for result, expected in ((1, 0), (0, 1)):
+        fx = new_occupied_fixture()
+        chosen, chosen_unit = fx.attackers[1]
+        chosen.linked_root_officer_id = int(fx.actor.id)
+        chosen_unit.linked_root_officer_id = int(fx.actor.id)
+        trace = call(
+            fx,
+            chosen,
+            same_root_apply_trace_08032ef0={"fixture": "explicit_no_native_apply"},
+            battle_result_0804ae20=result,
+        )
+        if (
+            int(trace.get("return_value", -1)) != expected
+            or str(trace.get("branch", "")) != "chosen_linked_root_is_current_selected"
+            or tuple(dict(trace.get("overlay_clear_0804bc0c", {})).get("after", ())) != (0, 0)
+        ):
+            raise AssertionError(f"0x0804BC54 same-root result {result} mismatch: {trace}")
+    fx = new_occupied_fixture()
+    chosen, chosen_unit = fx.attackers[1]
+    chosen.linked_root_officer_id = int(fx.actor.id)
+    chosen_unit.linked_root_officer_id = int(fx.actor.id)
+    set_flags(fx, fx.actor, fx.actor_unit, 0x0180)
+    ended_shared = call(
+        fx,
+        chosen,
+        same_root_apply_trace_08032ef0={"fixture": "explicit_no_native_apply"},
+        battle_result_0804ae20=0,
+    )
+    if int(ended_shared.get("return_value", -1)) != 0 or not dict(
+        ended_shared.get("shared_tail_0804bd64", {})
+    ):
+        raise AssertionError(f"0x0804BC54 same-root ended shared tail mismatch: {ended_shared}")
+
+    # Opposite-side availability count zero leaves the overlay untouched and
+    # skips menu apply/result conversion.  A nonzero table executes both.
+    fx = new_occupied_fixture()
+    enemy = fx.target
+    no_menu = call(
+        fx,
+        enemy,
+        enemy_menu_build_trace_0802c658={
+            "return_value": 0,
+            "availability_flags_u16": (0, 0, 0, 0, 0, 0, 0),
+        },
+    )
+    if (
+        int(no_menu.get("return_value", -1)) != 1
+        or fx.battle.selected_unit_overlay_latch_0200fb0c != 1
+        or dict(no_menu.get("enemy_menu_apply_0802c85c", {}))
+        or dict(no_menu.get("battle_result_0804ae20", {}))
+    ):
+        raise AssertionError(f"0x0804BC54 enemy count-zero mismatch: {no_menu}")
+    for result, expected in ((1, 0), (0, 1)):
+        fx = new_occupied_fixture()
+        menu_trace = call(
+            fx,
+            fx.target,
+            enemy_menu_build_trace_0802c658={
+                "return_value": 2,
+                "availability_flags_u16": (1, 0, 1, 0, 0, 0, 0),
+            },
+            enemy_menu_apply_trace_0802c85c={"selected_index": 0},
+            battle_result_0804ae20=result,
+        )
+        if (
+            int(menu_trace.get("return_value", -1)) != expected
+            or fx.battle.selected_unit_overlay_latch_0200fb0c != 0
+            or not dict(menu_trace.get("enemy_menu_apply_0802c85c", {}))
+        ):
+            raise AssertionError(f"0x0804BC54 enemy result {result} mismatch: {menu_trace}")
+
+    # Friendly switch gates are short-circuited in ROM order and return the
+    # current selected unit's shared-tail predicate without clearing overlay.
+    reject_cases = (
+        ("mode", 1, 0x0100),
+        ("action_ended", 0, 0x0180),
+        ("delegated", 0, 0x0110),
+        ("status_0800", 0, 0x0900),
+        ("status_2000", 0, 0x2100),
+    )
+    for label, battle_class, flags in reject_cases:
+        fx = new_occupied_fixture()
+        chosen, chosen_unit = fx.attackers[1]
+        chosen.entry_battle_class = battle_class
+        chosen.battle_entry_battle_class = battle_class
+        chosen_unit.entry_battle_class = battle_class
+        chosen_unit.battle_entry_battle_class = battle_class
+        set_flags(fx, chosen, chosen_unit, flags)
+        rejected = call(fx, chosen)
+        if (
+            int(rejected.get("return_value", -1)) != 1
+            or int(fx.battle.current_selected_officer_id) != int(fx.actor.id)
+            or fx.battle.selected_unit_overlay_latch_0200fb0c != 1
+        ):
+            raise AssertionError(f"0x0804BC54 friendly reject {label} mismatch: {rejected}")
+
+    # The accepted friendly path is BC54's only direct battle-global write:
+    # overlay latches clear and 0x0200FA3C changes; runtime-A/B, init-work and
+    # 0x02013500 raw mirrors stay byte-identical.
+    fx = new_occupied_fixture()
+    chosen, _chosen_unit = fx.attackers[1]
+    before_a = bytes(fx.state.gba_officer_runtime_a_table_raw)
+    before_b = bytes(fx.state.gba_officer_runtime_b_table_raw)
+    before_init = bytes(fx.battle.battle_template_init_block)
+    before_global = bytes(getattr(fx.state, "gba_global_02013500_raw", b"") or b"")
+    rebound = call(fx, chosen)
+    if (
+        int(rebound.get("return_value", -1)) != 2
+        or int(fx.battle.current_selected_officer_id) != int(chosen.id)
+        or int(dict(rebound.get("selected_officer_write", {})).get("addr", 0)) != 0x0200FA3C
+        or fx.battle.selected_unit_overlay_latch_0200fb0c != 0
+        or bytes(fx.state.gba_officer_runtime_a_table_raw) != before_a
+        or bytes(fx.state.gba_officer_runtime_b_table_raw) != before_b
+        or bytes(fx.battle.battle_template_init_block) != before_init
+        or bytes(getattr(fx.state, "gba_global_02013500_raw", b"") or b"") != before_global
+        or bool(rebound.get("route_work_cleanup_called_by_bc54", True))
+    ):
+        raise AssertionError(f"0x0804BC54 friendly root rebind/raw diff mismatch: {rebound}")
+
+    # BD8C executable-call mode consumes BC54's own rebind exactly once, then
+    # retries with overlay seed 1.  The isolated return-code mode remains
+    # available for callers testing BD8C alone.
+    fx = new_occupied_fixture()
+    chosen, chosen_unit = fx.attackers[1]
+    bridged = battle_loop_module.gba_battle_context_target_resolution_0804bd8c(
+        fx.state,
+        fx.battle,
+        chooser_steps_080bc7cc=(
+            {
+                "return_value": 0,
+                "x": int(chosen_unit.x),
+                "y": int(chosen_unit.y),
+                "occupant_id_0803df98": int(chosen.id),
+            },
+            {"return_value": 1},
+        ),
+        end_all_confirm_results_080b0108=(),
+        occupied_resolver_calls_0804bc54=({},),
+        gate_assault_results_0802bf6c=(),
+        battle_result_results_0804ae20=(0,),
+    )
+    bridged_rows = tuple(bridged.get("rows", ()) or ())
+    nested = dict(dict(bridged_rows[0]).get("occupied_resolver_0804bc54", {}) or {})
+    if (
+        str(bridged.get("occupied_resolver_call_mode", "")) != "executable"
+        or int(nested.get("return_value_u16", -1)) != 2
+        or int(dict(nested.get("trace", {})).get("return_value", -1)) != 2
+        or int(fx.battle.current_selected_officer_id) != int(chosen.id)
+        or int(dict(bridged_rows[1].get("overlay_rebuild_0804bbf0", {})).get("mode_u16", -1)) != 1
+    ):
+        raise AssertionError(f"0x0804BC54 -> 0x0804BD8C executable bridge mismatch: {bridged}")
+
+    # Every unresolved lower body is branch-local and mandatory; a table-count
+    # disagreement is rejected instead of silently selecting a command.
+    missing_cases: list[tuple[str, Callable[[], Any]]] = []
+    fx = new_occupied_fixture()
+    chosen, chosen_unit = fx.attackers[1]
+    chosen.linked_root_officer_id = int(fx.actor.id)
+    chosen_unit.linked_root_officer_id = int(fx.actor.id)
+    missing_cases.append(("same_root_apply", lambda fx=fx, chosen=chosen: call(fx, chosen)))
+    fx = new_occupied_fixture()
+    missing_cases.append(("enemy_menu_build", lambda fx=fx: call(fx, fx.target)))
+    fx = new_occupied_fixture()
+    missing_cases.append((
+        "enemy_menu_apply",
+        lambda fx=fx: call(
+            fx,
+            fx.target,
+            enemy_menu_build_trace_0802c658={
+                "return_value": 1,
+                "availability_flags_u16": (1, 0, 0, 0, 0, 0, 0),
+            },
+        ),
+    ))
+    fx = new_occupied_fixture()
+    missing_cases.append((
+        "enemy_menu_count_mismatch",
+        lambda fx=fx: call(
+            fx,
+            fx.target,
+            enemy_menu_build_trace_0802c658={
+                "return_value": 2,
+                "availability_flags_u16": (1, 0, 0, 0, 0, 0, 0),
+            },
+        ),
+    ))
+    for label, invoke in missing_cases:
+        try:
+            invoke()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"0x0804BC54 {label} selected a fallback")
 
 
 def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
@@ -4903,6 +5201,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_early_gate_input_and_delegate_0804c818", audit_battle_early_gate_input_and_delegate_0804c818),
     ("battle_player_entry_selection_end_all_08040340_0804c3fc", audit_battle_player_entry_selection_end_all_08040340_0804c3fc),
     ("battle_player_selected_unit_step_0804c00c_0804c200", audit_battle_player_selected_unit_step_0804c00c_0804c200),
+    ("battle_player_occupied_target_resolver_0804bc54", audit_battle_player_occupied_target_resolver_0804bc54),
     ("battle_player_target_resolution_0804bc0c_0804bd8c", audit_battle_player_target_resolution_0804bc0c_0804bd8c),
     ("deployment_passable_cells", audit_deployment_passable_cells),
     ("deployment_special_probe_0804db74", audit_deployment_special_probe_0804db74),

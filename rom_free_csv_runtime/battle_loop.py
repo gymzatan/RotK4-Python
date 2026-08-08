@@ -216,6 +216,13 @@ GBA_BATTLE_SECONDARY_COMMAND_TARGETS: tuple[int, ...] = (
 GBA_BATTLE_CONTEXT_TARGET_RESOLUTION_ADDR = 0x0804BD8C
 GBA_BATTLE_SELECTED_OVERLAY_CLEAR_ADDR = 0x0804BC0C
 GBA_BATTLE_OCCUPIED_TARGET_RESOLVER_ADDR = 0x0804BC54
+GBA_BATTLE_OCCUPIED_SAME_ROOT_APPLY_ADDR = 0x08032EF0
+GBA_BATTLE_OCCUPIED_SIDE_PREDICATE_ADDR = 0x0805C68C
+GBA_BATTLE_OCCUPIED_ENEMY_MENU_BUILDER_ADDR = 0x0802C658
+GBA_BATTLE_OCCUPIED_ENEMY_MENU_APPLY_ADDR = 0x0802C85C
+GBA_BATTLE_OCCUPIED_MODE_MATCH_ADDR = 0x0805C558
+GBA_BATTLE_OCCUPIED_STATUS_0800_PREDICATE_ADDR = 0x0805C290
+GBA_BATTLE_OCCUPIED_STATUS_2000_PREDICATE_ADDR = 0x0805C3F0
 GBA_BATTLE_SELECTED_SHARED_TAIL_PREDICATE_ADDR = 0x0804BD64
 GBA_BATTLE_SELECTED_OVERLAY_REBUILD_ADDR = 0x0804BBF0
 GBA_BATTLE_SELECTED_OVERLAY_LATCH_A_ADDR = 0x0200FB0C
@@ -6385,6 +6392,310 @@ def gba_battle_selected_shared_tail_predicate_0804bd64(
     }
 
 
+def _battle_player_persist_occupied_target_resolution(
+    battle: Any,
+    trace: Mapping[str, Any],
+) -> dict[str, Any]:
+    record = dict(trace)
+    battle.last_player_occupied_target_resolution = record
+    history = list(getattr(battle, 'player_occupied_target_resolution_history', []) or [])
+    history.append(record)
+    battle.player_occupied_target_resolution_history = history[-32:]
+    return record
+
+
+def _battle_player_explicit_lower_trace(value: Any, label: str) -> dict[str, Any]:
+    if value is None:
+        raise ValueError(f'{label} requires an explicit lower-call trace')
+    if not isinstance(value, Mapping):
+        raise ValueError(f'{label} explicit lower-call trace must be a mapping')
+    return dict(value)
+
+
+def gba_battle_occupied_target_resolver_0804bc54(
+    state: Any,
+    battle: Any,
+    chosen_officer_id: int,
+    *,
+    same_root_apply_trace_08032ef0: Mapping[str, Any] | None = None,
+    enemy_menu_build_trace_0802c658: Mapping[str, Any] | None = None,
+    enemy_menu_apply_trace_0802c85c: Mapping[str, Any] | None = None,
+    battle_result_0804ae20: int | None = None,
+) -> dict[str, Any]:
+    """Execute the exact ``0x0804BC54`` occupied-target control bridge.
+
+    The linked-root, side, mode, action-ended, delegated and status predicates
+    execute against materialized battle state.  The still-open ``0x08032EF0``
+    and enemy-menu apply bodies must be represented by explicit call traces;
+    the downstream ``0x0804AE20`` result is likewise mandatory only on paths
+    that actually call it.
+    """
+    if battle is None:
+        raise ValueError('0x0804BC54 requires a materialized BattleState')
+    chosen_id = _battle_ai_required_u16(
+        chosen_officer_id,
+        '0x0804BC54 chosen officer id',
+    )
+    selected_id = int(getattr(battle, 'current_selected_officer_id', 0xFFFF))
+    selected = _get_officer(state, selected_id)
+    selected_unit = _battle_ai_live_unit_by_officer_id(battle, selected_id)
+    if selected is None or selected_unit is None:
+        raise ValueError(f'0x0804BC54 requires selected officer/unit {selected_id}')
+    chosen = _get_officer(state, chosen_id)
+    chosen_unit = _battle_ai_live_unit_by_officer_id(battle, chosen_id)
+    if chosen is None or chosen_unit is None:
+        raise ValueError(f'0x0804BC54 requires chosen officer/unit {chosen_id}')
+
+    chosen_root, chosen_root_unit, chosen_root_id = _battle_ai_linked_root_0805a6b8(
+        state,
+        chosen,
+        chosen_unit,
+    )
+    if chosen_root is None:
+        raise ValueError(f'0x0804BC54 requires chosen linked-root officer {chosen_root_id}')
+    trace: dict[str, Any] = {
+        'resolver_addr': GBA_BATTLE_OCCUPIED_TARGET_RESOLVER_ADDR,
+        'selected_officer_addr': GBA_BATTLE_SELECTED_OFFICER_ADDR,
+        'selected_officer_id_entry': int(selected_id),
+        'chosen_officer_id': int(chosen_id),
+        'chosen_root_0805a6b8': {
+            'getter_addr': 0x0805A6B8,
+            'chosen_officer_id': int(chosen_id),
+            'root_officer_id': int(chosen_root_id),
+            'root_battle_unit_id': (
+                int(getattr(chosen_root_unit, 'id', -1))
+                if chosen_root_unit is not None else -1
+            ),
+        },
+        'same_root_apply_08032ef0': {},
+        'side_predicate_0805c68c': {},
+        'enemy_menu_build_0802c658': {},
+        'enemy_menu_apply_0802c85c': {},
+        'mode_match_0805c558': {},
+        'chosen_action_ended_0805c15c': {},
+        'chosen_delegated_0805be20': {},
+        'chosen_status_0805c290': {},
+        'chosen_status_0805c3f0': {},
+        'overlay_clear_0804bc0c': {},
+        'battle_result_0804ae20': {},
+        'shared_tail_0804bd64': {},
+        'selected_officer_write': {},
+        'readiness_read_or_write_called_by_bc54': False,
+        'position_or_facing_write_called_by_bc54': False,
+        'target_hit_damage_or_contact_called_directly_by_bc54': False,
+        'terrain_effect_called_directly_by_bc54': False,
+        'route_work_cleanup_called_by_bc54': False,
+        'runtime_a_or_b_write_called_directly_by_bc54': False,
+        'unresolved_lower_side_effects_explicit': True,
+    }
+
+    def finish_shared(reason: str) -> dict[str, Any]:
+        shared = gba_battle_selected_shared_tail_predicate_0804bd64(state, battle)
+        trace['shared_tail_0804bd64'] = dict(shared)
+        trace['return_reason'] = str(reason)
+        trace['return_value'] = int(shared['return_value'])
+        return _battle_player_persist_occupied_target_resolution(battle, trace)
+
+    if int(chosen_root_id) == int(selected_id):
+        trace['branch'] = 'chosen_linked_root_is_current_selected'
+        trace['overlay_clear_0804bc0c'] = gba_battle_clear_selected_unit_overlay_0804bc0c(
+            battle,
+        )
+        lower = _battle_player_explicit_lower_trace(
+            same_root_apply_trace_08032ef0,
+            '0x0804BC54 same-root 0x08032EF0',
+        )
+        trace['same_root_apply_08032ef0'] = {
+            'addr': GBA_BATTLE_OCCUPIED_SAME_ROOT_APPLY_ADDR,
+            'args': (),
+            'explicit_trace': lower,
+            'return_value_ignored_by_0804bc54': True,
+        }
+        result = _battle_ai_required_u16(
+            battle_result_0804ae20,
+            '0x0804BC54 same-root 0x0804AE20 result',
+        )
+        trace['battle_result_0804ae20'] = {
+            'addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
+            'return_value_u16': int(result),
+        }
+        if result != 0:
+            trace['return_reason'] = 'same_root_0x0804ae20_nonzero'
+            trace['return_value'] = 0
+            return _battle_player_persist_occupied_target_resolution(battle, trace)
+        return finish_shared('same_root_0x0804ae20_zero_shared_tail')
+
+    selected_class = _battle_ai_battle_class_0805bc24(selected, selected_unit)
+    chosen_class = _battle_ai_battle_class_0805bc24(chosen, chosen_unit)
+    if selected_class < 0 or chosen_class < 0:
+        raise ValueError(
+            '0x0805C68C requires materialized battle classes for selected and chosen officers'
+        )
+    selected_side = _battle_ai_side_from_mode_0803ff80(selected_class)
+    chosen_side = _battle_ai_side_from_mode_0803ff80(chosen_class)
+    opposite_side = selected_side != chosen_side
+    trace['side_predicate_0805c68c'] = {
+        'predicate_addr': GBA_BATTLE_OCCUPIED_SIDE_PREDICATE_ADDR,
+        'selected_officer_id': int(selected_id),
+        'chosen_officer_id': int(chosen_id),
+        'selected_battle_class_0805bc24': int(selected_class),
+        'chosen_battle_class_0805bc24': int(chosen_class),
+        'selected_side_0805bd18': int(selected_side),
+        'chosen_side_0805bd18': int(chosen_side),
+        'return_value': 1 if opposite_side else 0,
+    }
+    if opposite_side:
+        trace['branch'] = 'opposite_side_enemy_interaction_menu'
+        menu = _battle_player_explicit_lower_trace(
+            enemy_menu_build_trace_0802c658,
+            '0x0804BC54 enemy 0x0802C658',
+        )
+        count = _battle_ai_required_u16(
+            menu.get('return_value'),
+            '0x0802C658 available-entry count',
+        )
+        flags_value = menu.get('availability_flags_u16')
+        if not isinstance(flags_value, Sequence) or isinstance(
+            flags_value,
+            (str, bytes, bytearray, memoryview),
+        ):
+            raise ValueError('0x0802C658 explicit trace requires seven availability_flags_u16')
+        flags = tuple(
+            _battle_ai_required_u16(value, '0x0802C658 availability flag')
+            for value in tuple(flags_value)
+        )
+        if len(flags) != 7:
+            raise ValueError(f'0x0802C658 availability table must have seven entries, got {len(flags)}')
+        available_count = sum(1 for value in flags if value != 0)
+        if count != available_count:
+            raise ValueError(
+                f'0x0802C658 count/table mismatch: return {count}, nonzero flags {available_count}'
+            )
+        trace['enemy_menu_build_0802c658'] = {
+            'addr': GBA_BATTLE_OCCUPIED_ENEMY_MENU_BUILDER_ADDR,
+            'args': (int(selected_id), int(chosen_id), 'tmp_flags[7]'),
+            'availability_flags_u16': tuple(int(value) for value in flags),
+            'return_value_u16': int(count),
+            'explicit_trace': menu,
+        }
+        if count == 0:
+            return finish_shared('enemy_menu_no_available_entry_shared_tail')
+        trace['overlay_clear_0804bc0c'] = gba_battle_clear_selected_unit_overlay_0804bc0c(
+            battle,
+        )
+        apply_trace = _battle_player_explicit_lower_trace(
+            enemy_menu_apply_trace_0802c85c,
+            '0x0804BC54 enemy 0x0802C85C',
+        )
+        trace['enemy_menu_apply_0802c85c'] = {
+            'addr': GBA_BATTLE_OCCUPIED_ENEMY_MENU_APPLY_ADDR,
+            'args': (int(chosen_id),),
+            'explicit_trace': apply_trace,
+            'return_value_ignored_by_0804bc54': True,
+        }
+        result = _battle_ai_required_u16(
+            battle_result_0804ae20,
+            '0x0804BC54 enemy-menu 0x0804AE20 result',
+        )
+        trace['battle_result_0804ae20'] = {
+            'addr': GBA_BATTLE_RESULT_CONVERSION_ADDR,
+            'return_value_u16': int(result),
+        }
+        if result != 0:
+            trace['return_reason'] = 'enemy_menu_0x0804ae20_nonzero'
+            trace['return_value'] = 0
+            return _battle_player_persist_occupied_target_resolution(battle, trace)
+        return finish_shared('enemy_menu_0x0804ae20_zero_shared_tail')
+
+    trace['branch'] = 'same_side_switch_candidate'
+    mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
+    if not bool(mode_info.get('ok', False)):
+        raise ValueError('0x0804BC54 requires materialized 0x0200F450+2 current mode')
+    mode = int(mode_info['mode'])
+    trace['mode_match_0805c558'] = {
+        'predicate_addr': GBA_BATTLE_OCCUPIED_MODE_MATCH_ADDR,
+        'chosen_officer_id': int(chosen_id),
+        'chosen_battle_class_0805bc24': int(chosen_class),
+        'mode_0200f450_2': dict(mode_info),
+        'return_value': 1 if chosen_class == mode else 0,
+    }
+    if chosen_class != mode:
+        return finish_shared('friendly_mode_mismatch_shared_tail')
+
+    ended = _battle_ai_linked_root_action_ended_0805c15c(
+        state,
+        battle,
+        chosen,
+        chosen_unit,
+    )
+    trace['chosen_action_ended_0805c15c'] = dict(ended)
+    if bool(ended['value']):
+        return finish_shared('friendly_action_ended_shared_tail')
+
+    delegated = _battle_ai_linked_root_delegated_0805be20(
+        state,
+        battle,
+        chosen,
+        chosen_unit,
+    )
+    trace['chosen_delegated_0805be20'] = dict(delegated)
+    if bool(delegated['value']):
+        return finish_shared('friendly_delegated_shared_tail')
+
+    status_flags = _battle_ai_linked_root_status_flags(state, battle, chosen, chosen_unit)
+    status_0800 = bool(status_flags & 0x0800)
+    trace['chosen_status_0805c290'] = {
+        'predicate_addr': GBA_BATTLE_OCCUPIED_STATUS_0800_PREDICATE_ADDR,
+        'chosen_officer_id': int(chosen_id),
+        'linked_root_flags_u16': int(status_flags),
+        'mask': 0x0800,
+        'return_value': 1 if status_0800 else 0,
+    }
+    if status_0800:
+        return finish_shared('friendly_status_0x0800_shared_tail')
+
+    status_2000 = bool(status_flags & 0x2000)
+    trace['chosen_status_0805c3f0'] = {
+        'predicate_addr': GBA_BATTLE_OCCUPIED_STATUS_2000_PREDICATE_ADDR,
+        'chosen_officer_id': int(chosen_id),
+        'linked_root_flags_u16': int(status_flags),
+        'mask': 0x2000,
+        'return_value': 1 if status_2000 else 0,
+    }
+    if status_2000:
+        return finish_shared('friendly_status_0x2000_shared_tail')
+
+    trace['overlay_clear_0804bc0c'] = gba_battle_clear_selected_unit_overlay_0804bc0c(
+        battle,
+    )
+    rebound_root, rebound_root_unit, rebound_root_id = _battle_ai_linked_root_0805a6b8(
+        state,
+        chosen,
+        chosen_unit,
+    )
+    if rebound_root is None:
+        raise ValueError(f'0x0804BC54 second 0x0805A6B8 requires root {rebound_root_id}')
+    before_selected = int(getattr(battle, 'current_selected_officer_id', 0xFFFF))
+    battle.current_selected_officer_id = int(rebound_root_id)
+    trace['chosen_root_recheck_0805a6b8'] = {
+        'getter_addr': 0x0805A6B8,
+        'chosen_officer_id': int(chosen_id),
+        'root_officer_id': int(rebound_root_id),
+        'root_battle_unit_id': (
+            int(getattr(rebound_root_unit, 'id', -1))
+            if rebound_root_unit is not None else -1
+        ),
+    }
+    trace['selected_officer_write'] = {
+        'addr': GBA_BATTLE_SELECTED_OFFICER_ADDR,
+        'before': int(before_selected),
+        'after': int(rebound_root_id),
+    }
+    trace['return_reason'] = 'friendly_switch_selected_root'
+    trace['return_value'] = 2
+    return _battle_player_persist_occupied_target_resolution(battle, trace)
+
+
 def _battle_player_required_result(iterator: Any, label: str) -> int:
     try:
         value = next(iterator)
@@ -6408,7 +6719,8 @@ def gba_battle_context_target_resolution_0804bd8c(
     *,
     chooser_steps_080bc7cc: Iterable[Mapping[str, Any]],
     end_all_confirm_results_080b0108: Iterable[int],
-    occupied_resolver_results_0804bc54: Iterable[int],
+    occupied_resolver_results_0804bc54: Iterable[int] | None = None,
+    occupied_resolver_calls_0804bc54: Iterable[Mapping[str, Any]] | None = None,
     gate_assault_results_0802bf6c: Iterable[int],
     battle_result_results_0804ae20: Iterable[int],
 ) -> dict[str, Any]:
@@ -6416,16 +6728,27 @@ def gba_battle_context_target_resolution_0804bd8c(
     required_inputs = {
         'chooser_steps_080bc7cc': chooser_steps_080bc7cc,
         'end_all_confirm_results_080b0108': end_all_confirm_results_080b0108,
-        'occupied_resolver_results_0804bc54': occupied_resolver_results_0804bc54,
         'gate_assault_results_0802bf6c': gate_assault_results_0802bf6c,
         'battle_result_results_0804ae20': battle_result_results_0804ae20,
     }
     for label, value in required_inputs.items():
         if value is None:
             raise ValueError(f'0x0804BD8C requires explicit {label}')
+    if (occupied_resolver_results_0804bc54 is None) == (
+        occupied_resolver_calls_0804bc54 is None
+    ):
+        raise ValueError(
+            '0x0804BD8C requires exactly one of explicit 0x0804BC54 results '
+            'or executable 0x0804BC54 calls'
+        )
+    occupied_call_mode = occupied_resolver_calls_0804bc54 is not None
     chooser_iter = iter(chooser_steps_080bc7cc)
     end_all_iter = iter(end_all_confirm_results_080b0108)
-    occupied_iter = iter(occupied_resolver_results_0804bc54)
+    occupied_iter = iter(
+        occupied_resolver_calls_0804bc54
+        if occupied_call_mode
+        else occupied_resolver_results_0804bc54
+    )
     gate_iter = iter(gate_assault_results_0802bf6c)
     result_iter = iter(battle_result_results_0804ae20)
 
@@ -6458,7 +6781,10 @@ def gba_battle_context_target_resolution_0804bd8c(
         'rows': (),
         'entry_overlay_clear': {},
         'native_prompt_presenter_excluded': True,
-        'occupied_resolver_side_effects_excluded': True,
+        'occupied_resolver_call_mode': (
+            'executable' if occupied_call_mode else 'explicit_result'
+        ),
+        'occupied_resolver_side_effects_excluded': not occupied_call_mode,
         'gate_assault_side_effects_excluded': True,
         'battle_result_side_effects_excluded': True,
     }
@@ -6582,36 +6908,72 @@ def gba_battle_context_target_resolution_0804bd8c(
                         raise ValueError(f'0x0804BD8C accepted siege-subcell move failed: {move_apply}')
                     row['move_apply_0803090c'] = dict(move_apply)
                 else:
-                    occupied_rc = _battle_player_required_result(
-                        occupied_iter,
-                        '0x0804BD8C 0x0804BC54 occupied resolver',
-                    )
+                    try:
+                        occupied_input = next(occupied_iter)
+                    except StopIteration as exc:
+                        raise ValueError(
+                            '0x0804BD8C requires another explicit 0x0804BC54 result/call'
+                        ) from exc
+                    occupied_trace: dict[str, Any] = {}
+                    if occupied_call_mode:
+                        if not isinstance(occupied_input, Mapping):
+                            raise ValueError(
+                                '0x0804BD8C executable 0x0804BC54 call must be a mapping'
+                            )
+                        call_args = dict(occupied_input)
+                        if 'chosen_officer_id' in call_args:
+                            raise ValueError(
+                                '0x0804BD8C supplies the occupied chosen officer to 0x0804BC54'
+                            )
+                        occupied_trace = gba_battle_occupied_target_resolver_0804bc54(
+                            state,
+                            battle,
+                            int(occupant_id),
+                            **call_args,
+                        )
+                        occupied_rc = int(occupied_trace['return_value'])
+                    else:
+                        occupied_rc = _battle_ai_required_u16(
+                            occupied_input,
+                            '0x0804BD8C 0x0804BC54 occupied resolver result',
+                        )
                     if occupied_rc not in (0, 1, 2):
                         raise ValueError(f'0x0804BC54 return must be 0, 1 or 2, got {occupied_rc}')
                     row['occupied_resolver_0804bc54'] = {
                         'addr': GBA_BATTLE_OCCUPIED_TARGET_RESOLVER_ADDR,
                         'chosen_officer_id': int(occupant_id),
                         'return_value_u16': int(occupied_rc),
+                        'call_mode': 'executable' if occupied_call_mode else 'explicit_result',
+                        'trace': dict(occupied_trace),
                     }
                     row['branch'] = f'occupied_resolver_return_{occupied_rc}'
                     if occupied_rc == 2:
-                        chosen = _get_officer(state, occupant_id)
-                        chosen_unit = _battle_ai_live_unit_by_officer_id(battle, occupant_id)
-                        if chosen is None or chosen_unit is None:
-                            raise ValueError(f'0x0804BC54 return 2 requires chosen officer/unit {occupant_id}')
-                        chosen_root, _chosen_root_unit, chosen_root_id = _battle_ai_linked_root_0805a6b8(
-                            state, chosen, chosen_unit,
-                        )
-                        if chosen_root is None:
-                            raise ValueError(f'0x0804BC54 return 2 requires chosen root {chosen_root_id}')
-                        before_selected = int(getattr(battle, 'current_selected_officer_id', 0xFFFF))
-                        row['overlay_clear'] = gba_battle_clear_selected_unit_overlay_0804bc0c(battle)
-                        battle.current_selected_officer_id = int(chosen_root_id)
-                        row['occupied_resolver_0804bc54']['selected_officer_write'] = {
-                            'addr': GBA_BATTLE_SELECTED_OFFICER_ADDR,
-                            'before': int(before_selected),
-                            'after': int(chosen_root_id),
-                        }
+                        if occupied_call_mode:
+                            write = dict(occupied_trace.get('selected_officer_write', {}) or {})
+                            if int(write.get('after', 0xFFFF)) != int(
+                                getattr(battle, 'current_selected_officer_id', 0xFFFF)
+                            ):
+                                raise ValueError(
+                                    '0x0804BC54 executable return 2 omitted its selected-root write'
+                                )
+                        else:
+                            chosen = _get_officer(state, occupant_id)
+                            chosen_unit = _battle_ai_live_unit_by_officer_id(battle, occupant_id)
+                            if chosen is None or chosen_unit is None:
+                                raise ValueError(f'0x0804BC54 return 2 requires chosen officer/unit {occupant_id}')
+                            chosen_root, _chosen_root_unit, chosen_root_id = _battle_ai_linked_root_0805a6b8(
+                                state, chosen, chosen_unit,
+                            )
+                            if chosen_root is None:
+                                raise ValueError(f'0x0804BC54 return 2 requires chosen root {chosen_root_id}')
+                            before_selected = int(getattr(battle, 'current_selected_officer_id', 0xFFFF))
+                            row['overlay_clear'] = gba_battle_clear_selected_unit_overlay_0804bc0c(battle)
+                            battle.current_selected_officer_id = int(chosen_root_id)
+                            row['occupied_resolver_0804bc54']['selected_officer_write'] = {
+                                'addr': GBA_BATTLE_SELECTED_OFFICER_ADDR,
+                                'before': int(before_selected),
+                                'after': int(chosen_root_id),
+                            }
                         retry_seed = 1
                         rows.append(row)
                         continue

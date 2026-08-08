@@ -6681,6 +6681,21 @@ if 0x0805C15C(0x0200FA3C) != 0:
 return 1
 ```
 
+    - Python `gba_battle_occupied_target_resolver_0804bc54` 已按上面顺序可执行：
+      - `0x0805A6B8` linked-root、`0x0805C68C` side、`0x0805C558` mode、
+        `0x0805C15C` action-ended、`0x0805BE20` delegated 和
+        `0x0805C290/0x0805C3F0` status predicate 直接读取 materialized state
+      - 同 root 与敌方 menu path 分别强制显式提供 `0x08032EF0` call trace、
+        `0x0802C658` 的 7-entry table、`0x0802C85C` call trace，以及实际到达时的
+        `0x0804AE20` 返回；缺失、非 u16 或 count/table 不一致均报错
+      - 友军通过全部 gate 后由 BC54 自身清 overlay、再次调用 `0x0805A6B8`，写
+        `0x0200FA3C` 并返回 `2`；BD8C executable-call mode 只消费该返回和写入，
+        不再重复 rebind
+      - BC54 本体不读写 readiness，不改当前位置、朝向、目标、命中、伤害、接触、
+        地形或 route-work；直接状态写入只有 overlay latch，以及友军成功切换时的
+        `0x0200FA3C`。`0x08032EF0/0x0802C85C/0x0804AE20` 内部副作用仍由各自
+        未闭合边界负责
+
     - **battle-side reinforcement deployment / occupied-target resolver**
 
 #### enemy-target interaction menu
@@ -9439,10 +9454,11 @@ return 1
     不调用 presenter。`0x0804BD64` 只读取当前 selected linked-root 的
     `+0x1A bit 0x80`，命中返回 `0`，否则返回 `1`
   - chooser 与未闭合下层返回必须显式提供：`0x080BC7CC` 的返回和坐标/
-    occupant、`0x0804AF68` confirm、`0x0804BC54`、`0x0802BF6C`、
-    `0x0804AE20` 任一输入耗尽都会报错，不生成目标、结果或失败 fallback。
-    `0x0804BC54` 敌我命令副作用、`0x0802BF6C` 门攻击本体和 `0x0804AE20`
-    结果本体仍排除在当前可执行边界外
+    occupant、`0x0804AF68` confirm、隔离模式的 `0x0804BC54` 返回、
+    `0x0802BF6C`、`0x0804AE20` 任一输入耗尽都会报错，不生成目标、结果或失败
+    fallback。BD8C 也可执行真实 BC54 control bridge；此模式下由 BC54 自身完成
+    side/mode/status 判定和 selected-root 写入，但 `0x08032EF0`、`0x0802C85C`
+    及 `0x0804AE20` 结果本体仍显式，`0x0802BF6C` 门攻击本体仍排除
   - empty reachable 与 siege self-subcell 分支调用真实 Python `0x0803090C`：
     坐标同时写 decoded officer、battle-unit、单 officer runtime-B raw record 和
     full runtime-B table 的 `+0x0A/+0x0B`；route 消耗后的 readiness 另存为
@@ -9498,6 +9514,17 @@ return 1
 0804C3CE->0803DF98  0804C3DC->0804C088
 ```
 
+- `0x0804BC54..0x0804BD8C` 的 17 个 Thumb BL 按 call-site 顺序固定为：
+
+```text
+0804BC66->0805A6B8  0804BC76->0804BC0C  0804BC7A->08032EF0
+0804BC7E->0804AE20  0804BCA0->0805C68C  0804BCB6->0802C658
+0804BCC2->0804BC0C  0804BCCC->0802C85C  0804BCD0->0804AE20
+0804BCF0->0805C558  0804BD02->0805C15C  0804BD14->0805BE20
+0804BD26->0805C290  0804BD38->0805C3F0  0804BD44->0804BC0C
+0804BD4E->0805A6B8  0804BD6A->0805C15C
+```
+
 - `0x0804BD8C..0x0804C00C` 的 Thumb BL 顺序固定为：
 
 ```text
@@ -9520,6 +9547,10 @@ return 1
 - target-resolution focused raw diff 另验证 reachable empty-cell move 只在目标
   officer runtime-B row 的 `+0x0A/+0x0B/+0x16/+0x1A` 已确认字段写入；坐标、
   readiness、action-ended bit 与 init-entry active 的 decoded/raw mirror 一致
+- occupied-target focused raw diff 另验证友军 rebind 只清 paired overlay latch 并把
+  decoded battle-global selected officer 从旧 root 改为新 root；runtime-A table、
+  runtime-B table、init-work 和 `0x02013500` raw mirror 保持逐字节不变，且 BC54
+  不清 route-work
 - `0x0804C534(mode)` 当前也已 exact：
   - 它会从 `0x0803FE9C(mode)` 取得 mode ring 首单位，再沿 `0x0805A890` 逐个遍历
   - 只要发现任一单位 `0x0805BE20(unit) == 0`，就立即返回 `0`
@@ -10063,7 +10094,8 @@ while True:
       `0x0804C088`、`0x0804AF68`、`0x0804C00C/0x0804C200`、
       `0x0804BC0C/0x0804BD64` 和 `0x0804BD8C` context target bridge 已接入，
       但 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
-      `0x0804BC54` 敌我命令 apply、攻击/待机 apply tail 与下层结果本体仍开放；
+      BC54 调用的 `0x08032EF0/0x0802C85C` apply 本体、攻击/待机 apply tail 与
+      下层结果本体仍开放；
       `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
       `0x0804AE20` 的完整 battle-result 转换也仍开放，因此不能把整个
       `HCOM_SYORI` 标为完成

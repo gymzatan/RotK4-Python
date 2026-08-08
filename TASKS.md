@@ -30,26 +30,19 @@
 
 ## 当前迭代
 
-- 状态：玩家 selected-unit step wrapper `0x0804C200` 与 secondary dispatcher
-  `0x0804C00C` 已在声明边界内闭合；C3FC 已能直接执行 C200，并在其返回 `1`
-  后执行已闭合的 BD8C target bridge。
-- ROM 证据：固定 C00C/C200 完整 body SHA-256 和分别 `5/20` 个 Thumb BL
-  call-site/target 顺序；另固定 widget close、init-entry visual/reset 与
-  `0x080BAEA0` init-work clear body。逐指令复核确认 `0x07D0..0x07D4` 是
-  `0x080BC7CC` 主 chooser 返回，不是 `0x080C6478` widget 返回。
-- 实现：C200 严格执行 cancel、lazy descriptor/latch、save/load/retry、五项 direct
-  command code、`0x0803E028 -> 0x0803DF98 -> 0x0804C088` cell activation；
-  load success 同步写 `0x020221FC` raw/decoded mirrors。C200 不调用 BD8C，也不写
-  `0x02013500`。
-- 实际验证：ROM anchor 与 selected-step focused audit 通过；battle gameplay
-  `71/71`、四语言 battle UI/interactive/save-load、strict save/schema `4/4` 和
-  package manifest `4/4`（68 scripts）通过。既有 battle-AI init-work fixture 与
-  reinforcement gold 两项失败保持原样，没有增加 fallback。
-- 下一边界：`0x0804BC54` occupied-target resolver 的敌我命令 apply、返回 `0/1/2`
-  与普通攻击/移动/待机尾部的参数桥；需要先固定其下层调用、raw 写入和失败分支。
-- 明确不包含：`0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令
-  副作用、`0x0804BC54` apply、门攻击、`0x0804AE20` 结果本体、普通行动最终
-  apply tail 和完整战场 COM 仍开放。
+- 下一边界：闭合 `0x08032EF0` same-linked-root apply 的 exact dispatcher、参数桥、
+  返回/动作结束位置和直接状态写入，并把已证实路径接入 BC54 executable mode。
+- 预期证据：固定 `0x08032EF0` 的准确函数边界、完整 body hash、全部 Thumb BL
+  顺序、相关 jump/data table、直接 caller 和 runtime 前后差分；分别标明它对
+  当前 selected、readiness、action-ended、位置、朝向、目标、route-work 和
+  `0x0804AE20` 的所有权。
+- 预计实现：只执行已由 ROM 证据闭合的分支；任何尚未解码的 chooser、handler、
+  presenter 或结果返回继续要求显式输入，不从已有玩法 API 推断默认命令。
+- focused fixture：覆盖每个可达 return class、取消/无可用项/失败分支、成功 apply、
+  动作结束与 raw/runtime 差分，以及 BC54 same-root executable integration。
+- 明确不包含：`0x0802C85C` 的七项敌方 handler 本体、`0x0802BF6C` 门攻击、
+  `0x0804AE20` 结果本体、完整普通攻击/移动/待机 apply tail 和完整战场 COM；
+  只有取得相应直接证据后才扩大边界。
 
 ## 协作仓库状态
 
@@ -279,8 +272,13 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   wrapper 已闭合；`0x0804C00C/0x0804C200` 的主 chooser、lazy widget、五项
   secondary command return bridge、cell activation 与 load-success init-work clear
   已接入；`0x0804BC0C/0x0804BD64/0x0804BD8C` 的 overlay、chooser、empty
-  move/gate、occupied return 和 shared tail 也已接入。`0x0804BC54` 敌我命令
-  apply 与普通行动最终 tail 仍开放。
+  move/gate、occupied return 和 shared tail 也已接入。`0x0804BC54` 的同 root、
+  敌方 menu、友军 gate/rebind 控制和 BD8C executable bridge 已闭合；其调用的
+  `0x08032EF0/0x0802C85C` apply 本体与普通行动最终 tail 仍开放。
+- `0x0804BC54..0x0804BD64` 完整 body、17 个 Thumb BL 顺序、三类 target、五个
+  friendly reject gate、shared-tail `0/1` 和 return `2` selected-root 写入已闭合；
+  focused diff 证明 BC54 自身不改 runtime-A/B、init-work、`0x02013500` 或
+  route-work。
 
 不得把这份列表缩写成“战略 AI 完成”或“战斗完成”。
 
@@ -296,8 +294,8 @@ legacy faithful-COM policy exclusions: OK
 alliance candidate head preappend 0x0801AA80: OK
 strategic audit: 226/226 OK
 strategic smoke: problem_count 0
-battle selected-step ROM/body/BL/raw-diff focused audit: OK
-battle gameplay audit: 71/71 OK
+battle selected/occupied-step ROM/body/BL/raw-diff focused audit: OK
+battle gameplay audit: 72/72 OK
 battle AI regression: FAILED, scene-loop battle init-work raw mirror not materialized
 target-slot long-run: OK, scenarios=6, months=216, expected=4/4
 target-slot long-run: planner=4114, decisions=2188, RNG requests=772647
@@ -317,17 +315,18 @@ CSV game data audit: OK, entries=32, six scenarios
 package manifest regression: OK, scripts=68, expected=4/4
 source-only py_compile: 68/68
 source-only package import: 68/68
-source-only entrypoints: 13/19
+source-only entrypoints: 12/19
 war-flow UI audit: FAILED, chs reinforcement gold expected=880 actual=3280
 battle UI / four-language interactive flow / four-language battle save-load: OK
 strict save/schema regression: 4/4
 package manifest regression: 4/4, scripts=68
 ```
 
-source-only entrypoint 的六个失败仍是 quality-corpus、playthrough、RNG-fixture、
-WRAM-snapshot、save-payload 和 manual-parity；save-schema 已通过 `4/4`。matrix
-JSON 当前为
-`2409` bytes / `f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15`，
+source-only entrypoint 的七个失败是 quality-corpus、playthrough、RNG-fixture、
+WRAM-snapshot、save-payload、battle-AI 和 manual-parity；battle-AI 仍因 scene-loop
+fixture 未物化 init-work raw mirror 失败，save-schema 已通过 `4/4`。matrix JSON
+当前为
+`2524` bytes / `664795207e2e1e8eb02ecb32046208b6dd5c6c6d466b6d0c3b648a6a2ab0cc2d`，
 与 expected `2403` bytes / `65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a`
 不符。战略 turn regression 的五项基准已在相同 fixture 下隔离重放旧提交，确认旧实现
 精确重现旧基准，并确认新旧 scenario/month/annual/COM 顶层不变量一致后更新；这不改变

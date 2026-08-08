@@ -345,10 +345,15 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `0/非零/0xFFFF`、retry、empty move/gate、occupied resolver `0/1/2`、active
   clear/rebuild 和 `0x0804AE20` 返回转换保持 ROM 顺序；未闭合下层的返回必须
   显式提供，缺失时直接报错。
+- `0x0804BC54` occupied resolver 的控制流和参数桥已可执行：同 linked-root、
+  opposite-side 7-entry menu、同 side 的 mode/action-ended/delegated/status gate、
+  shared tail 与 friend-root rebind 均保持 ROM 顺序。BD8C 可选择隔离返回码或直接
+  调用 BC54；executable 模式的 return `2` 由 BC54 自身写 `0x0200FA3C`，BD8C
+  不重复写入。
 - `0x0804BC0C` 清 `0x0200FB0C/+0x0E` paired latch，`0x0804BD64` 只按
   selected linked-root action-ended bit 返回；完整 body hash、`0x0804C00C` 的 5 个、
-  `0x0804C200` 的 20 个和 `0x0804BD8C` 的 30 个 Thumb BL 顺序，以及 focused raw
-  diff 已进入 ROM-anchored audit。
+  `0x0804C200` 的 20 个、`0x0804BC54` 的 17 个和 `0x0804BD8C` 的 30 个 Thumb
+  BL 顺序，以及 focused raw diff 已进入 ROM-anchored audit。
 - `0x0805C194` 的 linked-root `+0x16` 清零及 `+0x1A bit 0x80`、
   `0x0805B070` readiness raw mirror、`0x081E4790/0x081E4794` reason table 均有
   ROM body/table hash 和逐字节 fixture。`0x0805C614` 只读 shared battle-cell
@@ -364,9 +369,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 仍需精确证明并接入：
 
 - `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
-  `0x0804BC54` 敌我命令 apply、`0x0802BF6C` 门攻击本体、普通攻击/待机和最终
-  apply tail；C200/C3FC/BD8C 外层连续执行已接入，不能据此宣称普通玩家行动
-  或战场 COM 已闭合。
+  BC54 下层的 `0x08032EF0/0x0802C85C` apply、`0x0802BF6C` 门攻击本体、
+  普通攻击/待机和最终 apply tail；C200/C3FC/BD8C/BC54 连续控制桥已接入，
+  不能据此宣称普通玩家行动或战场 COM 已闭合。
 - `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE`。
 - `0x0804AE20` 的完整返回/结果转换，以及上述尾部与 round/battle end 的关系。
 
