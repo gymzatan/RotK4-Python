@@ -30,24 +30,24 @@
 
 ## 当前迭代
 
-- 本轮边界已闭合：`計略` raw slot `7` / command id `18` 的
-  `0x08056340` 落雷已接入 `0x08056E5C -> 0x080CBB34`，COM
-  `0x08027960` 也按原始优先级从 `0x08024F18` 进入同一 `0x080562D4` apply tail。
-- 已固定 `0x08055CBC..0x08056388` 九段完整函数体、SHA-256、Thumb BL 顺序、
-  direct caller、入口参数、saved-LR return、天气/capability/caster/target 参数桥、
-  三段 RNG、零候选陈旧 scratch、runtime-B/兵力/粮/action-end 和 route-work 差分。
-- ROM 的 `rand(0)` 不推进 RNG、随后读取陈旧 `0x020106A8[0]`；Python 只接受显式
-  stale halfword，不设计默认目标。确认取消零 RNG、零 gameplay 写入。
-- 同轮校正 `消火/寝返/修復` 的公共 action-end：成功 apply 后 linked-root
-  runtime-B `+0x16 = 0` 且 `+0x1A bit 0x80 = 1`。
-- 实测：focused 落雷与三条 action-end audit 通过；ROM-anchored battle gameplay
-  `77/77` 通过；battle UI、四语言 interactive flow、四语言 battle save/load、
-  command label `34/34`、command surface `28/28`、CSV game data `32` entries 与
-  package reproducibility `4/4`（`68` 个脚本）通过；CSV manifest 为
-  `a4411ff58fafae214eed2e87770a25b5943e6e49518a60ad2cfb1abca37d0b30`。
-- 下一轮从战场 COM 剩余边界中选择一个独立闭环；三条停战谈判、三条玩家撤退深层
-  tail、`0x0804B7F4` 出阵 editor、`0x08030DE2`、`0x080506E4` 和上层
-  round/battle end 仍开放。
+- 已闭合边界：`0x0805A528` 停战 wrapper 下 raw command `27/28/29` 的三条
+  谈判本体 `0x08059654/0x08059C64/0x0805A244` 已接入
+  `0x0805A528 -> 0x080CBB34` executable path。
+- 实际证据：固定相关 21 段 ROM body 与 SHA-256、完整 Thumb BL 顺序、全 ROM
+  direct caller 集、table-indirect dispatch、native return 和
+  `0x08059108/0x08059238/0x080592B0` 使者桥；确认 `0x08071468(10)` 内部执行
+  `0x08071500(100)`，自动使者空候选时 `0x08071500(0)` 不推进 RNG 并读取陈旧栈半字。
+- 实际实现与差分：三套概率、取消/拒绝/接受/无城市/资源不足分支、支付与城市选择、
+  runtime-A/B、battle/current-city work、city table、battle global、route-work、位置、
+  action-end、mode/round/battle 不变项均已按地址实现或显式审计；未证明的确认、支付、
+  城市和陈旧栈输入均严格报错，不改选谈判、目标或命令。
+- 实际验证：ROM-anchored battle gameplay `78/78`；四语言 battle UI、interactive
+  flow、save/load 全部通过；battle command-label `34/34`、command-surface `28/28`、
+  package reproducibility `4/4`；两个受影响 Python 文件 `py_compile` 通过。
+- 下一边界：`0x08058EE8` 分出的三条玩家撤退深层 tail
+  `0x08057008/0x0805815C/0x08058E28`。`0x0804B7F4` 出阵 editor、
+  `0x08030DE2` 中途接触 UI、`0x080506E4` decisive continuation、完整战场 COM
+  action priority 和上层 round/battle end 仍开放。
 
 ## 协作仓库状态
 
@@ -290,12 +290,17 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   table、`8/7` 个 BL、visible mapping、command-1 rebuild 和 saved-LR epilogue
   均有 ROM/raw fixture；cancel 内部值与 handler `r0` 都被覆盖，唯一 caller 下返回
   `0x0804BC7F`。11 个顶层 wrapper 的完整 body/BL/caller/nested table/native return
-  与 executable state diff 已固定；开放项收窄为三条停战谈判、三条玩家撤退深层
-  tail、出阵 editor/materialize 和其余 primary 下层本体。
+  与 executable state diff 已固定；开放项收窄为三条玩家撤退深层 tail、出阵
+  editor/materialize 和其余 primary 下层本体。
 - `0x08055CBC..0x08056388` 落雷九段主体、BL/direct caller、确认、天气与能力 gate、
   caster、目标 scratch/RNG、gameplay apply、presenter 边界和 saved-LR return 已闭合；
   玩家 raw slot 7 与 COM `0x08027960` 共用 `0x080562D4`。零候选只接受显式陈旧
   `0x020106A8[0]`，不实现 fallback。
+- `0x0805A528 -> 0x080CBB34` 的 `降伏勧告/開城/和議` 已接入三条 executable
+  handler。21 段 body、逐段 BL、全 ROM caller、使者 10% `rand(100)` gate、
+  `0x08071500(0)` 和显式陈旧栈、三套概率、支付、selector `1/5/6`、资源/结果/
+  action-end 与 `0x080572A0` 延迟插城边界均有 focused raw diff。取消、拒绝、
+  无城市、资源不足和缺失输入不选 fallback。
 - `0x0802C85C` enemy-target dispatcher 已闭合：388-byte body、9 个 BL、唯一
   caller、`0x081E361C/0x081E362C` 两张 7-entry table、`0x080CBB3C` thunk、
   outer/inner availability、target sentinel、visible mapping、七个 pointer、寄存器
@@ -355,6 +360,7 @@ strategic smoke: problem_count 0
 battle selected/occupied/primary/enemy-menu/seven-handler ROM/body/BL/caller/native-return/raw-diff focused audit: OK
 battle 11 primary wrapper complete-body/BL/caller/nested-table/native-return/executable-state-diff focused audit: OK
 battle lightning 0x08055CBC..0x08056388 body/BL/caller/RNG/raw-diff/player+COM focused audit: OK
+battle ceasefire negotiation 0x08059108..0x0805A528 body/BL/caller/RNG/raw-diff focused audit: OK
 battle fire-clear/defection/gate-repair shared action-end focused audit: OK
 battle fire-arrow u16/weather/marker-spread ROM/hash/RNG/raw-diff focused audit: OK
 battle TAIKI_KAIFUKU/TAIKI_FIRE ROM/body/BL/raw-diff focused audit: OK
@@ -363,7 +369,7 @@ battle empty-cell move 0x0803090C ROM/body/BL/caller/RNG/route/raw-diff focused 
 battle local target 0x0802F7B4 ROM/body/BL/caller/native-return/raw-diff focused audit: OK
 battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit: OK
 battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
-battle gameplay audit: 77/77 OK
+battle gameplay audit: 78/78 OK
 battle AI regression: FAILED, command corpus reaches scene loop after exact 0x64-byte current-city-work fixture; scene-loop battle init-work raw mirror not materialized
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK

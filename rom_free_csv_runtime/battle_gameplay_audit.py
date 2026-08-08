@@ -1042,6 +1042,78 @@ GBA_BATTLE_LIGHTNING_ROM_BODY_SHA256 = {
     "confirm_08056340": (0x08056340, 0x08056388, "389934d54391f0e40ddf6ab477d117676503b5788d99345eb8cd21bd67752fa9"),
 }
 
+GBA_BATTLE_CEASEFIRE_NEGOTIATION_ROM_BODY_SHA256 = {
+    "envoy_auto_08059108": (0x08059108, 0x08059238, "d9056ba2835bc79a07bc830b2c6f20f11a32e55c368871edc4ab94f97a385481"),
+    "envoy_manual_08059238": (0x08059238, 0x080592B0, "c469937b520f8bbf82779fcbd5bcc5d992a8aa7d495fe3f43904a6c8b500cae9"),
+    "envoy_resolve_080592b0": (0x080592B0, 0x08059300, "ca380457f6a9d1c436b4ab7dd788927cce907dbffdba3909e646fd33783ca4c2"),
+    "present_frame_08059300": (0x08059300, 0x08059354, "7d5d5e7be6296c3f8f369f9444d46e87b1b13fe6bfec4c483bad11048efbe7b8"),
+    "present_outcome_08059354": (0x08059354, 0x0805940C, "4f62cb79d16a5a606548c61a67eaf1311c9f1374df4aa7e88663d7a1820285c1"),
+    "present_envoy_0805940c": (0x0805940C, 0x080594C4, "fbb82d9c8d6d42a4cfe63900a6d9a5729be16e13b568a430ae552e4d9f1a0fc2"),
+    "surrender_city_gate_080594c4": (0x080594C4, 0x080594F0, "7f2452b40314342fa1b4a9b785143381c530bed91b033b1a2e83ca3007cce8fb"),
+    "surrender_chance_080594f0": (0x080594F0, 0x08059654, "827327fe654aab8ff358c56bd277938120b9daeb978febe458ea91f2008da555"),
+    "surrender_main_08059654": (0x08059654, 0x08059860, "8be06d19adff3566c8ba46dac902140e720c1fcbe54474e4f5a34c9dba2ae72d"),
+    "open_pred_a_08059860": (0x08059860, 0x08059960, "1e390be9e23c22b1a6f29eb4f127a61be528c09a284a3c060aa22d72b0864374"),
+    "open_pred_b_08059960": (0x08059960, 0x080599E4, "b9559b804d15bf59365e31f9afb136a183255be7ba915663f932141cd355dc38"),
+    "open_dispatch_080599e4": (0x080599E4, 0x08059A28, "640e1678665ba09716ed0e0d995b3dee868c5dc0f1e0e7e0730740e796e8eb0b"),
+    "surrender_open_apply_08059a28": (0x08059A28, 0x08059C64, "26eeb0d359d7a238b54ec2ad3bd46525609c0c84829989550f4b589ce6a5c64c"),
+    "open_main_08059c64": (0x08059C64, 0x08059E54, "2dc407fa12cfdf57282287a3db21043e74b182d54c47bf5e0f133e864f921427"),
+    "payment_08059e58": (0x08059E58, 0x08059F30, "4b9d2e4e29d999972cd0d0fe5799e8ff50fdf24f0f364bb3e27facda63e7c089"),
+    "peace_chance_08059f30": (0x08059F30, 0x0805A010, "82735de233093a206ee9bdb8904f0f5b8fbca78fb98e74af7ac558829c69d1f1"),
+    "peace_apply_0805a010": (0x0805A010, 0x0805A244, "9fdd6b7b36efd1cc12a2805669bc69c94c99967c9efffed8fd822dbec2692f03"),
+    "peace_main_0805a244": (0x0805A244, 0x0805A3B8, "86d339908455b49b6e27c3c8933ae7125552e8de02a4424d540fed0faa98ab27"),
+    "availability_0805a3b8": (0x0805A3B8, 0x0805A528, "062746157ab52b1db7503f69fbe3e0fae37a86bc510737d8ff8791806055d26b"),
+    "settle_modes_08058f38": (0x08058F38, 0x08058FB0, "a8813cf4a6e71c2b7b2637ced1bc3b82496dec55111fe636fe42e46b3cab0add"),
+    "settle_move_08058fb0": (0x08058FB0, 0x08059108, "c7a6a39d3b9035e590fd91530b5eeb51427f1ddf218eda65bd7630da5c55edcf"),
+}
+
+GBA_BATTLE_CEASEFIRE_NEGOTIATION_DIRECT_CALLERS = {
+    0x08059108: (0x080592CC,),
+    0x08059238: (0x080592E2,),
+    0x080592B0: (0x0805967A, 0x08059C98, 0x0805A278),
+    0x08059300: (0x080593C4, 0x080593FC, 0x0805947C, 0x080594B4),
+    0x08059354: (0x080597B4, 0x08059DEA, 0x0805A354),
+    0x0805940C: (0x080597C4, 0x08059DFA, 0x0805A362),
+    0x080594C4: (0x080595DA, 0x08059748),
+    0x080594F0: (0x08059796,),
+    0x08059654: (),
+    0x08059860: (0x08059A04,),
+    0x08059960: (0x08059A14,),
+    0x080599E4: (0x08059DBE,),
+    0x08059A28: (0x08059E08,),
+    0x08059C64: (),
+    0x08059E58: (0x0805A258,),
+    0x08059F30: (0x0805A338,),
+    0x0805A010: (0x0805A38E,),
+    0x0805A244: (),
+    0x0805A3B8: (0x0805A538,),
+    0x08058F38: (0x08059C48, 0x0805A22C),
+    0x08058FB0: (0x08059C54, 0x0805A238),
+}
+
+GBA_BATTLE_CEASEFIRE_NEGOTIATION_BL_CALLS = {
+    0x08059108: ((0x08059120, 0x080BBECC), (0x0805912E, 0x080409BC), (0x0805913E, 0x08071468), (0x08059154, 0x08071500), (0x08059180, 0x0805BEA8), (0x080591A6, 0x0807F5B0), (0x080591BC, 0x080BC1FC), (0x080591C2, 0x0807F768), (0x080591D0, 0x08008034), (0x080591DA, 0x0807F5B0), (0x080591E4, 0x080B00D8), (0x080591F4, 0x080BC254)),
+    0x08059238: ((0x0805924C, 0x08040AC0), (0x08059254, 0x0807F5B0), (0x08059264, 0x080C7850), (0x0805927C, 0x080AF800), (0x0805928A, 0x080473E8)),
+    0x080592B0: ((0x080592CC, 0x08059108), (0x080592E2, 0x08059238)),
+    0x08059300: ((0x08059312, 0x080BBECC), (0x08059326, 0x080BC1FC), (0x0805932C, 0x0807F768), (0x08059336, 0x080BC254), (0x0805933A, 0x0807F6A8)),
+    0x08059354: ((0x08059370, 0x08040110), (0x0805938A, 0x08040110), (0x080593BC, 0x080773FC), (0x080593C4, 0x08059300), (0x080593F4, 0x080773FC), (0x080593FC, 0x08059300)),
+    0x0805940C: ((0x08059428, 0x0805BD18), (0x08059438, 0x08040110), (0x0805944E, 0x0805BD18), (0x08059474, 0x080773FC), (0x0805947C, 0x08059300), (0x080594AC, 0x080773FC), (0x080594B4, 0x08059300)),
+    0x080594C4: ((0x080594CE, 0x080AC458),),
+    0x080594F0: ((0x080594FC, 0x0803FD2C), (0x0805950E, 0x08040110), (0x0805951E, 0x0800837C), (0x0805952E, 0x080084B0), (0x08059556, 0x080402A0), (0x08059564, 0x08006F48), (0x0805956E, 0x08060B34), (0x08059582, 0x0802E094), (0x0805958E, 0x0802E094), (0x080595AC, 0x0807104C), (0x080595DA, 0x080594C4), (0x0805960A, 0x0806AC84), (0x08059614, 0x08071468), (0x0805962E, 0x0806AC84), (0x08059640, 0x08071468)),
+    0x08059654: ((0x08059664, 0x080BBECC), (0x0805966E, 0x0805BC24), (0x0805967A, 0x080592B0), (0x0805969A, 0x0805B044), (0x080596A4, 0x0805C194), (0x080596AE, 0x0805BD18), (0x080596BE, 0x08040110), (0x080596D0, 0x080773FC), (0x080596E4, 0x080BC1FC), (0x080596EA, 0x0807F768), (0x080596F4, 0x080BC254), (0x080596FA, 0x080401F4), (0x08059708, 0x08040110), (0x08059712, 0x0805BE20), (0x0805972A, 0x0807F5B0), (0x08059734, 0x080B0108), (0x08059748, 0x080594C4), (0x0805975E, 0x0807F5B0), (0x08059762, 0x080B1590), (0x08059796, 0x080594F0), (0x080597B4, 0x08059354), (0x080597C4, 0x0805940C), (0x080597FC, 0x0803FE9C), (0x0805981E, 0x0805A890), (0x08059832, 0x0805B044), (0x0805983C, 0x0805C194), (0x08059848, 0x0805ECA4)),
+    0x08059860: ((0x0805986C, 0x080402A0), (0x0805987A, 0x08006F48), (0x08059884, 0x08060B34), (0x08059898, 0x0802E094), (0x080598A4, 0x0802E094), (0x080598C2, 0x0807104C), (0x080598D4, 0x08040110), (0x080598E4, 0x0800837C), (0x080598F4, 0x080084B0), (0x0805993C, 0x0806AC84), (0x0805994C, 0x08071468)),
+    0x08059960: ((0x0805996C, 0x0803FD2C), (0x0805997E, 0x080402A0), (0x0805998C, 0x08006F48), (0x08059996, 0x08060B34), (0x080599A8, 0x08040110), (0x080599B2, 0x080084B0), (0x080599D0, 0x08071468)),
+    0x080599E4: ((0x08059A04, 0x08059860), (0x08059A14, 0x08059960)),
+    0x08059A28: ((0x08059A36, 0x080AC36C), (0x08059A76, 0x080A8960), (0x08059A84, 0x080A8960), (0x08059B42, 0x08040110), (0x08059B54, 0x0805C5DC), (0x08059B68, 0x0805BE20), (0x08059B80, 0x08008034), (0x08059B8A, 0x0807F5B0), (0x08059BA2, 0x080BF7D8), (0x08059BB2, 0x080A830C), (0x08059BCA, 0x080AA960), (0x08059BD2, 0x0807F5B0), (0x08059BD6, 0x080B1590), (0x08059BFE, 0x08057944), (0x08059C14, 0x080411FC), (0x08059C1A, 0x0803D854), (0x08059C24, 0x0803D8A8), (0x08059C2C, 0x0803D800), (0x08059C32, 0x0803DA04), (0x08059C3C, 0x0803DA58), (0x08059C44, 0x0803D9B0), (0x08059C48, 0x08058F38), (0x08059C54, 0x08058FB0)),
+    0x08059C64: ((0x08059C74, 0x080BBECC), (0x08059C7E, 0x0805BD18), (0x08059C8C, 0x0805BC24), (0x08059C98, 0x080592B0), (0x08059CC2, 0x08040110), (0x08059CE0, 0x080773FC), (0x08059CF4, 0x080BC1FC), (0x08059CFA, 0x0807F768), (0x08059D04, 0x080BC254), (0x08059D28, 0x080401F4), (0x08059D46, 0x08040110), (0x08059D50, 0x0805BE20), (0x08059D6E, 0x0807F5B0), (0x08059D82, 0x08018EA0), (0x08059D90, 0x080B0108), (0x08059DBE, 0x080599E4), (0x08059DEA, 0x08059354), (0x08059DFA, 0x0805940C), (0x08059E08, 0x08059A28), (0x08059E3E, 0x0805B044), (0x08059E48, 0x0805C194)),
+    0x08059E58: ((0x08059E62, 0x080B62BC), (0x08059E68, 0x0803D854), (0x08059E7E, 0x080B1064), (0x08059E94, 0x080B61A8), (0x08059E9C, 0x080BF1A0), (0x08059EBA, 0x0803DA04), (0x08059ED0, 0x080B1064), (0x08059EE6, 0x080B61A8), (0x08059EEE, 0x080BF1A0), (0x08059F10, 0x080B61A8), (0x08059F18, 0x080BF1A0)),
+    0x08059F30: ((0x08059F3C, 0x0803FD2C), (0x08059F4E, 0x080402A0), (0x08059F5C, 0x08006F48), (0x08059F66, 0x08060B34), (0x08059F7A, 0x08040110), (0x08059F84, 0x0800837C), (0x08059F90, 0x08040110), (0x08059F9A, 0x080084B0), (0x08059FD8, 0x080CBFB0), (0x08059FE6, 0x0806AC84), (0x08059FF4, 0x08071468)),
+    0x0805A010: ((0x0805A01C, 0x0803D900), (0x0805A026, 0x0803D8A8), (0x0805A030, 0x0803DAB0), (0x0805A03A, 0x0803DA58), (0x0805A046, 0x080AC36C), (0x0805A04C, 0x08040110), (0x0805A09C, 0x080AA7C8), (0x0805A100, 0x080A8960), (0x0805A108, 0x080402A0), (0x0805A140, 0x08006DC8), (0x0805A1B0, 0x0805C5DC), (0x0805A1C4, 0x0805BE20), (0x0805A1DC, 0x08008034), (0x0805A1E6, 0x0807F5B0), (0x0805A1FE, 0x080BF7D8), (0x0805A222, 0x08057944), (0x0805A22C, 0x08058F38), (0x0805A238, 0x08058FB0)),
+    0x0805A244: ((0x0805A254, 0x080BBECC), (0x0805A258, 0x08059E58), (0x0805A26C, 0x0805BC24), (0x0805A278, 0x080592B0), (0x0805A296, 0x0805BD18), (0x0805A2A6, 0x08040110), (0x0805A2B8, 0x080773FC), (0x0805A2CC, 0x080BC1FC), (0x0805A2D2, 0x0807F768), (0x0805A2DC, 0x080BC254), (0x0805A2E2, 0x080401F4), (0x0805A2F0, 0x08040110), (0x0805A2FA, 0x0805BE20), (0x0805A310, 0x080B0108), (0x0805A338, 0x08059F30), (0x0805A354, 0x08059354), (0x0805A362, 0x0805940C), (0x0805A38E, 0x0805A010), (0x0805A39C, 0x0805B044), (0x0805A3A6, 0x0805C194)),
+    0x0805A3B8: ((0x0805A3CC, 0x080010A0), (0x0805A3DE, 0x0805BD48), (0x0805A3F0, 0x080ABCD4), (0x0805A3FA, 0x08006DC8), (0x0805A42C, 0x080AC458), (0x0805A462, 0x0805BD6C), (0x0805A476, 0x080AC36C), (0x0805A482, 0x0803FE9C), (0x0805A4BE, 0x080A8960), (0x0805A4CC, 0x08006F48)),
+    0x08058F38: ((0x08058F54, 0x0803FF10), (0x08058F72, 0x0805A890), (0x08058F8A, 0x0805ED5C)),
+    0x08058FB0: ((0x08058FC8, 0x0803FE9C), (0x08058FE6, 0x0805A890), (0x08059052, 0x0805AB40), (0x080590A4, 0x080572A0), (0x080590C8, 0x0800A9E4), (0x080590F2, 0x08009D94)),
+}
+
 GBA_BATTLE_LIGHTNING_BL_CALLS = {
     0x08055CBC: (
         (0x08055CCE, 0x0803F000), (0x08055CEA, 0x0803F000),
@@ -1305,6 +1377,7 @@ def audit_battle_com_rom_function_anchors() -> None:
         **GBA_BATTLE_ENEMY_HANDLER_ROM_BODY_SHA256,
         **GBA_BATTLE_PRIMARY_HANDLER_ROM_BODY_SHA256,
         **GBA_BATTLE_LIGHTNING_ROM_BODY_SHA256,
+        **GBA_BATTLE_CEASEFIRE_NEGOTIATION_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_MOVE_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_APPLY_ROM_BODY_SHA256,
     }
@@ -1402,6 +1475,35 @@ def audit_battle_com_rom_function_anchors() -> None:
         if actual_callers != expected_callers:
             raise AssertionError(
                 f"0x{target:08X} lightning direct callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
+            )
+    negotiation_ends = {
+        int(start): int(end)
+        for start, end, _sha in GBA_BATTLE_CEASEFIRE_NEGOTIATION_ROM_BODY_SHA256.values()
+    }
+    for start_addr, expected_calls in GBA_BATTLE_CEASEFIRE_NEGOTIATION_BL_CALLS.items():
+        actual_calls = _thumb_bl_calls_in_range(
+            rom,
+            int(start_addr),
+            int(negotiation_ends[int(start_addr)]),
+        )
+        if actual_calls != expected_calls:
+            raise AssertionError(
+                f"0x{start_addr:08X} ceasefire-negotiation BL order mismatch: "
+                f"{actual_calls} != {expected_calls}"
+            )
+    negotiation_callers: dict[int, list[int]] = {
+        target: [] for target in GBA_BATTLE_CEASEFIRE_NEGOTIATION_DIRECT_CALLERS
+    }
+    for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2):
+        target = _thumb_bl_target(rom, call_site)
+        if target in negotiation_callers:
+            negotiation_callers[int(target)].append(int(call_site))
+    for target, expected_callers in GBA_BATTLE_CEASEFIRE_NEGOTIATION_DIRECT_CALLERS.items():
+        actual_callers = tuple(negotiation_callers[target])
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} ceasefire-negotiation direct callers mismatch: "
                 f"{actual_callers} != {expected_callers}"
             )
     taiki_call_ranges = (
@@ -4145,8 +4247,8 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
             raise AssertionError(f"0x08032EF0 {label} selected a fallback")
 
     # Every 0x081E3754 slot now reaches an executable top-level wrapper.  The
-    # three still-deeper families (retreat, ceasefire negotiation and sortie
-    # editor) require their exact lower result as explicit input rather than
+    # The two still-deeper families (retreat and sortie editor) require their
+    # exact lower result as explicit input rather than
     # inventing a gameplay fallback.
     handler_cases: dict[int, tuple[BattleFixture, dict[str, Any]]] = {}
     fx = new_occupied_fixture()
@@ -6014,6 +6116,674 @@ def audit_lightning_08055cbc_08056340() -> None:
         if expected_label not in rendered or "battle.action.lightning" in rendered:
             raise AssertionError(f"{language} lightning action log mismatch: {rendered}")
     set_language("chs")
+
+
+def audit_ceasefire_negotiation_08059108_0805a528() -> None:
+    def human_flags(*force_ids: int) -> tuple[int, ...]:
+        values = [0] * 256
+        for force_id in force_ids:
+            values[int(force_id) & 0xFF] = 1
+        return tuple(values)
+
+    def route_snapshot(fx: BattleFixture) -> str:
+        return repr((
+            getattr(fx.battle, "route_score_grid", ()),
+            getattr(fx.battle, "route_reverse_dir_buffer", ()),
+            getattr(fx.battle, "route_work_snapshot", {}),
+            getattr(fx.battle, "last_route_build", {}),
+        ))
+
+    def raw_snapshot(fx: BattleFixture) -> dict[str, Any]:
+        return {
+            "runtime_a": bytes(getattr(fx.state, "gba_officer_runtime_a_table_raw", b"") or b""),
+            "runtime_b": bytes(getattr(fx.state, "gba_officer_runtime_b_table_raw", b"") or b""),
+            "global": bytes(getattr(fx.state, "gba_global_02013500_raw", b"") or b""),
+            "city_table": bytes(getattr(fx.state, "gba_city_runtime_table_raw", b"") or b""),
+            "city_work": bytes(fx.battle.gba_current_city_work_raw),
+            "battle_work": bytes(fx.battle.gba_current_battle_work_raw),
+            "route": route_snapshot(fx),
+            "positions": tuple(
+                (
+                    int(getattr(unit, "officer_id", -1)),
+                    int(getattr(unit, "x", -1)),
+                    int(getattr(unit, "y", -1)),
+                    int(getattr(unit, "facing", -1)),
+                )
+                for unit in tuple(fx.battle.units)
+            ),
+        }
+
+    def changed_offsets(before: bytes, after: bytes) -> tuple[int, ...]:
+        if len(before) != len(after):
+            raise AssertionError(f"raw mirror length changed: {len(before)} != {len(after)}")
+        return tuple(index for index, pair in enumerate(zip(before, after)) if pair[0] != pair[1])
+
+    def sync_runtime_b_fixture(fx: BattleFixture) -> None:
+        for officer, _unit in tuple(fx.attackers) + tuple(fx.defenders):
+            battle_loop_module._battle_ai_patch_runtime_b_raw_field(
+                fx.state,
+                officer,
+                int(officer.id),
+                offset=0x16,
+                size=1,
+                value=int(officer.battle_runtime_b16),
+                label="ceasefire negotiation audit readiness seed",
+            )
+            battle_loop_module._battle_ai_patch_runtime_b_raw_field(
+                fx.state,
+                officer,
+                int(officer.id),
+                offset=0x1A,
+                size=2,
+                value=int(officer.battle_runtime_flags1a),
+                label="ceasefire negotiation audit flag seed",
+            )
+
+    def run_wrapper(
+        fx: BattleFixture,
+        actor: Any,
+        raw_slot: int,
+        child_args: dict[str, Any],
+        rng_values: tuple[int, ...],
+    ) -> tuple[dict[str, Any], _SeqRng]:
+        fx.battle.current_selected_officer_id = int(actor.id)
+        sequence = _SeqRng(rng_values)
+        original_rng = battle_loop_module.rng
+        battle_loop_module.rng = sequence
+        try:
+            result = battle_loop_module._battle_primary_handler_080cbb40(
+                fx.state,
+                fx.battle,
+                2,
+                {
+                    "availability_trace_0805a3b8": {
+                        "return_value": 3,
+                        "availability_flags_u16": (1, 1, 1),
+                    },
+                    "menu_local_xy_080363a8": (10, 6),
+                    "visible_choice_080bf360": int(raw_slot),
+                    "executable_subhandler_call_080cbb34": dict(child_args),
+                },
+            )
+        finally:
+            battle_loop_module.rng = original_rng
+        return dict(result), sequence
+
+    def nested_trace(wrapper: dict[str, Any]) -> dict[str, Any]:
+        nested = dict(wrapper.get("nested_handler", {}) or {})
+        if (
+            str(nested.get("call_mode", "")) != "executable_handler"
+            or bool(wrapper.get("nested_handler_side_effects_excluded", True))
+            or int(nested.get("indirect_call_addr", 0)) != 0x080CBB34
+        ):
+            raise AssertionError(f"0x0805A528 executable nested bridge mismatch: {wrapper}")
+        return dict(nested.get("trace", {}) or {})
+
+    # 0x08059108 always calls 0x08071468(10), hence rand(100), first.  A
+    # nonzero result then rolls
+    # rand(candidate_count); accepted auto envoys do not enter 0x08059238.
+    fx = _new_fixture()
+    fx.actor.gba_runtime_a_capability_flags = int(fx.actor.gba_runtime_a_capability_flags) | 1
+    fx.actor.battle_runtime_flags1a = int(fx.actor.battle_runtime_flags1a) & ~0x20
+    fx.actor_unit.battle_runtime_flags1a = int(fx.actor_unit.battle_runtime_flags1a) & ~0x20
+    sequence = _SeqRng((0, 0))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        envoy = battle_loop_module.gba_battle_negotiation_envoy_resolver_080592b0(
+            fx.state,
+            fx.battle,
+            0,
+            0,
+            {"auto_confirm_result_080b00d8": 1},
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    envoy_rng = tuple(dict(row) for row in tuple(envoy.get("rng_calls", ()) or ()))
+    if (
+        int(envoy.get("return_value_u16", 0xFFFF)) != int(fx.actor.id)
+        or int(envoy.get("rng_call_count", -1)) != 2
+        or sequence._index != 2
+        or tuple(int(row.get("argument_u16", -1)) for row in envoy_rng) != (10, 1)
+        or tuple(int(row.get("rng_upper", -1)) for row in envoy_rng) != (100, 1)
+        or dict(envoy.get("manual_chooser_08059238", {}))
+    ):
+        raise AssertionError(f"0x08059108 auto-envoy RNG order mismatch: {envoy}")
+
+    # With an empty 0x080409BC list, the ROM still calls 0x08071500(0), which
+    # returns zero without advancing RNG, then reads the stale sp+8 halfword.
+    # The reconstruction requires that stale value explicitly.
+    fx = _new_fixture()
+    sequence = _SeqRng((0,))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        stale_envoy = battle_loop_module.gba_battle_negotiation_envoy_resolver_080592b0(
+            fx.state,
+            fx.battle,
+            0,
+            0,
+            {
+                "stale_auto_candidate_stack_u16": int(fx.actor.id),
+                "auto_confirm_result_080b00d8": 1,
+            },
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    stale_rng = tuple(dict(row) for row in tuple(stale_envoy.get("rng_calls", ()) or ()))
+    if (
+        int(stale_envoy.get("return_value_u16", 0xFFFF)) != int(fx.actor.id)
+        or not bool(stale_envoy.get("stale_auto_candidate_stack_sp_plus_8_read", False))
+        or tuple(int(row.get("argument_u16", -1)) for row in stale_rng) != (10, 0)
+        or tuple(int(row.get("rng_upper", -1)) for row in stale_rng) != (100, 0)
+        or bool(stale_rng[1].get("rng_consumed", True))
+        or sequence._index != 1
+    ):
+        raise AssertionError(f"0x08059108 empty-list stale-stack branch mismatch: {stale_envoy}")
+
+    # The manual branch consumes only the rand(100) inside 0x08071468(10),
+    # accepts FFFF as cancellation,
+    # and does not end an action or touch any native raw mirror.
+    fx = _new_fixture()
+    sync_runtime_b_fixture(fx)
+    before = raw_snapshot(fx)
+    canceled, sequence = run_wrapper(
+        fx,
+        fx.actor,
+        0,
+        {"envoy_resolution_080592b0": {"manual_envoy_officer_id_080af800": 0xFFFF}},
+        (50,),
+    )
+    after = raw_snapshot(fx)
+    canceled_child = nested_trace(canceled)
+    if (
+        str(canceled_child.get("branch", "")) != "envoy_cancel_0xffff"
+        or bool(canceled_child.get("action_consumed", True))
+        or sequence._index != 1
+        or before != after
+    ):
+        raise AssertionError(f"0x08059654 envoy-cancel/raw-diff mismatch: {canceled}")
+
+    # 降伏勧告: the side-1 envoy spends its action immediately after envoy
+    # selection.  Acceptance writes 0200F450[5:7]=01 03, ends every mode-0
+    # linked group and settles that group into the current battle city.
+    fx = _new_fixture()
+    sync_runtime_b_fixture(fx)
+    before = raw_snapshot(fx)
+    result, sequence = run_wrapper(
+        fx,
+        fx.target,
+        0,
+        {
+            "envoy_resolution_080592b0": {
+                "manual_envoy_officer_id_080af800": int(fx.target.id),
+            },
+            "acceptance_confirm_result_080b0108": 1,
+            "human_force_flags_0201351d": human_flags(int(fx.battle.attacker_force_id)),
+        },
+        (50,),
+    )
+    after = raw_snapshot(fx)
+    child = nested_trace(result)
+    result_diff = changed_offsets(before["battle_work"], after["battle_work"])
+    runtime_b_diff = changed_offsets(before["runtime_b"], after["runtime_b"])
+    attacker_b16 = (int(fx.actor.id) - 1) * 0x1C + 0x16
+    attacker_b1a = (int(fx.actor.id) - 1) * 0x1C + 0x1A
+    envoy_b16 = (int(fx.target.id) - 1) * 0x1C + 0x16
+    envoy_b1a = (int(fx.target.id) - 1) * 0x1C + 0x1A
+    if (
+        int(result.get("selected_raw_slot", -1)) != 0
+        or int(result.get("selected_command_id", -1)) != 27
+        or int(result.get("selected_dispatch_ptr_thumb", 0)) != 0x08059655
+        or str(child.get("branch", "")) != "success_apply"
+        or not bool(child.get("applied", False))
+        or tuple(after["battle_work"][5:7]) != (1, 3)
+        or result_diff != (5, 6)
+        or sequence._index != 1
+        or not {attacker_b16, attacker_b1a, envoy_b16, envoy_b1a}.issubset(set(runtime_b_diff))
+        or bytes(after["runtime_a"]) == bytes(before["runtime_a"])
+        or after["global"] != before["global"]
+        or after["city_work"] != before["city_work"]
+        or after["route"] != before["route"]
+        or int(fx.actor.battle_runtime_b16) != 0
+        or int(fx.target.battle_runtime_b16) != 0
+        or (int(fx.actor.battle_runtime_flags1a) & 0x80) == 0
+        or (int(fx.target.battle_runtime_flags1a) & 0x80) == 0
+    ):
+        raise AssertionError(
+            "0x08059654 success apply/raw-diff mismatch: "
+            f"result_diff={result_diff}, runtime_b_diff={runtime_b_diff}, "
+            f"runtime_a_changed={after['runtime_a'] != before['runtime_a']}, "
+            f"global_changed={after['global'] != before['global']}, "
+            f"city_work_changed={after['city_work'] != before['city_work']}, "
+            f"route_changed={after['route'] != before['route']}, "
+            f"actor_b16={fx.actor.battle_runtime_b16}, target_b16={fx.target.battle_runtime_b16}, "
+            f"actor_flags=0x{int(fx.actor.battle_runtime_flags1a):04X}, "
+            f"target_flags=0x{int(fx.target.battle_runtime_flags1a):04X}"
+        )
+
+    # A rejection still consumes the selected envoy's action, but leaves the
+    # result bytes, strategic placement and resources unchanged.
+    fx = _new_fixture()
+    sync_runtime_b_fixture(fx)
+    before = raw_snapshot(fx)
+    rejected, sequence = run_wrapper(
+        fx,
+        fx.target,
+        0,
+        {
+            "envoy_resolution_080592b0": {
+                "manual_envoy_officer_id_080af800": int(fx.target.id),
+            },
+            "acceptance_confirm_result_080b0108": 0,
+            "human_force_flags_0201351d": human_flags(int(fx.battle.attacker_force_id)),
+        },
+        (50,),
+    )
+    after = raw_snapshot(fx)
+    rejected_child = nested_trace(rejected)
+    if (
+        str(rejected_child.get("branch", "")) != "negotiation_failed"
+        or bool(rejected_child.get("applied", True))
+        or after["battle_work"] != before["battle_work"]
+        or after["runtime_a"] != before["runtime_a"]
+        or after["city_table"] != before["city_table"]
+        or after["city_work"] != before["city_work"]
+        or after["route"] != before["route"]
+        or sequence._index != 1
+        or int(fx.target.battle_runtime_b16) != 0
+        or (int(fx.target.battle_runtime_flags1a) & 0x80) == 0
+    ):
+        raise AssertionError(f"0x08059654 rejection timing mismatch: {rejected_child}")
+
+    # Accepting 降伏勧告 with no selector-5 city converts to the native failed
+    # outcome after action-end; it does not invent a destination.
+    fx = _new_fixture()
+    sync_runtime_b_fixture(fx)
+    current_city = fx.state.get_city(int(fx.battle.current_battle_city_id))
+    current_city.connected_cities = []
+    before = raw_snapshot(fx)
+    no_city, sequence = run_wrapper(
+        fx,
+        fx.target,
+        0,
+        {
+            "envoy_resolution_080592b0": {
+                "manual_envoy_officer_id_080af800": int(fx.target.id),
+            },
+            "acceptance_confirm_result_080b0108": 1,
+            "human_force_flags_0201351d": human_flags(int(fx.battle.attacker_force_id)),
+        },
+        (50,),
+    )
+    after = raw_snapshot(fx)
+    no_city_child = nested_trace(no_city)
+    no_city_outcome = dict(no_city_child.get("outcome", {}) or {})
+    if (
+        str(no_city_child.get("branch", "")) != "negotiation_failed"
+        or str(no_city_outcome.get("branch", "")) != "player_confirm_accept_but_no_selector5_city"
+        or int(dict(no_city_outcome.get("city_gate_080594c4", {})).get("value", -1)) != 0
+        or after["battle_work"] != before["battle_work"]
+        or after["runtime_a"] != before["runtime_a"]
+        or after["city_table"] != before["city_table"]
+        or after["route"] != before["route"]
+        or sequence._index != 1
+        or int(fx.target.battle_runtime_b16) != 0
+    ):
+        raise AssertionError(f"0x080594C4 no-city failure mismatch: {no_city_child}")
+
+    # 開城: acceptance applies 0x08059A28 before the final action-end.  It
+    # empties side 0's local gold/food into side 1, writes 01 02, and moves
+    # the mode-0 linked group to the exact selector-1 destination.
+    fx = _new_fixture()
+    sync_runtime_b_fixture(fx)
+    before_gold = tuple(
+        int(battle_loop_module.gba_battle_side_local_gold_getter(fx.state, side)["value"])
+        for side in (0, 1)
+    )
+    before_food = tuple(
+        int(battle_loop_module.gba_battle_side_local_food_getter(fx.state, side)["value"])
+        for side in (0, 1)
+    )
+    before = raw_snapshot(fx)
+    opened, sequence = run_wrapper(
+        fx,
+        fx.actor,
+        1,
+        {
+            "envoy_resolution_080592b0": {
+                "manual_envoy_officer_id_080af800": int(fx.actor.id),
+            },
+            "acceptance_confirm_result_080b0108": 1,
+            "human_force_flags_0201351d": human_flags(int(fx.battle.defender_force_id)),
+        },
+        (50,),
+    )
+    after = raw_snapshot(fx)
+    opened_child = nested_trace(opened)
+    opened_apply = dict(opened_child.get("apply_08059a28", {}) or {})
+    opened_destination = int(dict(opened_apply.get("chooser", {}) or {}).get("selected_city_id", 0xFF))
+    after_gold = tuple(
+        int(battle_loop_module.gba_battle_side_local_gold_getter(fx.state, side)["value"])
+        for side in (0, 1)
+    )
+    after_food = tuple(
+        int(battle_loop_module.gba_battle_side_local_food_getter(fx.state, side)["value"])
+        for side in (0, 1)
+    )
+    if (
+        int(opened.get("selected_raw_slot", -1)) != 1
+        or int(opened.get("selected_command_id", -1)) != 28
+        or int(opened.get("selected_dispatch_ptr_thumb", 0)) != 0x08059C65
+        or str(opened_child.get("branch", "")) != "success_apply"
+        or tuple(after["battle_work"][5:7]) != (1, 2)
+        or changed_offsets(before["battle_work"], after["battle_work"]) != (5, 6)
+        or sequence._index != 1
+        or after_gold[0] != 0
+        or after_food[0] != 0
+        or after_gold[1] != min(9999, before_gold[0] + before_gold[1])
+        or after_food[1] != min(9999, before_food[0] + before_food[1])
+        or opened_destination not in tuple(
+            int(value)
+            for value in tuple(dict(opened_apply.get("city_list_080ac36c", {})).get("candidate_city_ids", ()) or ())
+        )
+        or int(getattr(fx.actor, "city_id", -1)) != opened_destination
+        or bytes(after["runtime_a"]) != bytes(before["runtime_a"])
+        or bytes(after["runtime_b"]) == bytes(before["runtime_b"])
+        or bytes(after["city_table"]) == bytes(before["city_table"])
+        or after["route"] != before["route"]
+        or int(fx.actor.battle_runtime_b16) != 0
+        or (int(fx.actor.battle_runtime_flags1a) & 0x88) != 0x88
+    ):
+        raise AssertionError(f"0x08059C64 success apply/raw-diff mismatch: {opened_child}")
+
+    # 和議: canceling either payment precedes envoy selection and action-end.
+    fx = _new_fixture()
+    sync_runtime_b_fixture(fx)
+    before = raw_snapshot(fx)
+    sequence = _SeqRng(())
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        payment_cancel = battle_loop_module.gba_battle_peace_handler_0805a244(
+            fx.state,
+            int(fx.actor.id),
+            {"payment_gold_080e2838": 0xFFFF},
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    if (
+        str(payment_cancel.get("branch", "")) != "gold_payment_cancel_0xffff"
+        or bool(payment_cancel.get("action_consumed", True))
+        or sequence._index != 0
+        or raw_snapshot(fx) != before
+    ):
+        raise AssertionError(f"0x08059E58 payment cancel mismatch: {payment_cancel}")
+
+    # Successful peace transfers only the selected payment, writes 00 06,
+    # settles mode 3, and consumes the actor action at the end.
+    fx = _new_fixture()
+    sync_runtime_b_fixture(fx)
+    battle_loop_module.gba_battle_side_local_gold_setter(fx.state, 0, 100)
+    battle_loop_module.gba_battle_side_local_food_setter(fx.state, 0, 200)
+    battle_loop_module.gba_battle_side_local_gold_setter(fx.state, 1, 300)
+    battle_loop_module.gba_battle_side_local_food_setter(fx.state, 1, 400)
+    before = raw_snapshot(fx)
+    peace, sequence = run_wrapper(
+        fx,
+        fx.actor,
+        2,
+        {
+            "payment_gold_080e2838": 10,
+            "payment_food_080e2854": 20,
+            "envoy_resolution_080592b0": {
+                "manual_envoy_officer_id_080af800": int(fx.actor.id),
+            },
+            "acceptance_confirm_result_080b0108": 1,
+            "destination_city_id_080bf7d8": 24,
+            "human_force_flags_0201351d": human_flags(int(fx.battle.defender_force_id)),
+        },
+        (50,),
+    )
+    after = raw_snapshot(fx)
+    peace_child = nested_trace(peace)
+    peace_apply = dict(peace_child.get("apply_0805a010", {}) or {})
+    if (
+        int(peace.get("selected_raw_slot", -1)) != 2
+        or int(peace.get("selected_command_id", -1)) != 29
+        or int(peace.get("selected_dispatch_ptr_thumb", 0)) != 0x0805A245
+        or str(peace_child.get("branch", "")) != "success_apply"
+        or tuple(after["battle_work"][5:7]) != (0, 6)
+        or changed_offsets(before["battle_work"], after["battle_work"]) != (5, 6)
+        or sequence._index != 1
+        or int(battle_loop_module.gba_battle_side_local_gold_getter(fx.state, 0)["value"]) != 90
+        or int(battle_loop_module.gba_battle_side_local_food_getter(fx.state, 0)["value"]) != 180
+        or int(battle_loop_module.gba_battle_side_local_gold_getter(fx.state, 1)["value"]) != 310
+        or int(battle_loop_module.gba_battle_side_local_food_getter(fx.state, 1)["value"]) != 420
+        or int(dict(peace_apply.get("chooser", {})).get("selected_city_id", -1)) != 24
+        or int(getattr(fx.target, "city_id", -1)) != 24
+        or bytes(after["runtime_a"]) != bytes(before["runtime_a"])
+        or bytes(after["runtime_b"]) == bytes(before["runtime_b"])
+        or bytes(after["city_table"]) == bytes(before["city_table"])
+        or after["route"] != before["route"]
+        or int(fx.actor.battle_runtime_b16) != 0
+        or (int(fx.actor.battle_runtime_flags1a) & 0x80) == 0
+        or (int(fx.target.battle_runtime_flags1a) & 0x08) == 0
+    ):
+        raise AssertionError(f"0x0805A244 success apply/raw-diff mismatch: {peace_child}")
+
+    # Rejected peace spends the actor action after presentation but does not
+    # transfer the proposed resources or write the result bytes.
+    fx = _new_fixture()
+    sync_runtime_b_fixture(fx)
+    battle_loop_module.gba_battle_side_local_gold_setter(fx.state, 0, 100)
+    battle_loop_module.gba_battle_side_local_food_setter(fx.state, 0, 200)
+    battle_loop_module.gba_battle_side_local_gold_setter(fx.state, 1, 300)
+    battle_loop_module.gba_battle_side_local_food_setter(fx.state, 1, 400)
+    before = raw_snapshot(fx)
+    peace_reject, sequence = run_wrapper(
+        fx,
+        fx.actor,
+        2,
+        {
+            "payment_gold_080e2838": 10,
+            "payment_food_080e2854": 20,
+            "envoy_resolution_080592b0": {
+                "manual_envoy_officer_id_080af800": int(fx.actor.id),
+            },
+            "acceptance_confirm_result_080b0108": 0,
+            "human_force_flags_0201351d": human_flags(int(fx.battle.defender_force_id)),
+        },
+        (50,),
+    )
+    after = raw_snapshot(fx)
+    peace_reject_child = nested_trace(peace_reject)
+    if (
+        str(peace_reject_child.get("branch", "")) != "negotiation_failed"
+        or bool(peace_reject_child.get("applied", True))
+        or after["battle_work"] != before["battle_work"]
+        or after["runtime_a"] != before["runtime_a"]
+        or after["city_table"] != before["city_table"]
+        or after["city_work"] != before["city_work"]
+        or after["route"] != before["route"]
+        or sequence._index != 1
+        or int(fx.actor.battle_runtime_b16) != 0
+        or (int(fx.actor.battle_runtime_flags1a) & 0x80) == 0
+    ):
+        raise AssertionError(f"0x0805A244 rejection timing mismatch: {peace_reject_child}")
+
+    def patch_profile(officer: Any, ambition: int, aggressive: int) -> None:
+        raw = bytearray(bytes(getattr(officer, "gba_profile_raw_record", b"") or b""))
+        if len(raw) < 0x1E:
+            raise AssertionError("negotiation probability fixture lacks profile raw bytes")
+        word_1a = int.from_bytes(raw[0x1A:0x1C], "little")
+        word_1c = int.from_bytes(raw[0x1C:0x1E], "little")
+        word_1a = (word_1a & ~0xF000) | ((int(ambition) & 0x0F) << 12)
+        word_1c = (word_1c & ~0x01C0) | ((int(aggressive) & 0x07) << 6)
+        raw[0x1A:0x1C] = int(word_1a).to_bytes(2, "little")
+        raw[0x1C:0x1E] = int(word_1c).to_bytes(2, "little")
+        officer.gba_profile_raw_record = bytes(raw)
+
+    def patch_relation(fx: BattleFixture, source_force: int, target_force: int, value: int) -> None:
+        force = fx.state.get_force(int(source_force))
+        raw = bytearray(bytes(getattr(force, "gba_runtime_raw_record", b"") or b""))
+        offset = 0x0E + (int(target_force) & 0xFF)
+        if len(raw) <= offset:
+            raise AssertionError("negotiation probability fixture lacks force-relation raw bytes")
+        raw[offset] = int(value) & 0xFF
+        force.gba_runtime_raw_record = bytes(raw)
+
+    # The probability helpers preserve their ROM order: every deterministic
+    # gate precedes RNG; surrender uses two 0x08071468 calls, while each open
+    # predicate and peace use one.
+    fx = _new_fixture()
+    _place_unit(fx.state, fx.actor, fx.actor_unit, fx.actor_unit.x, fx.actor_unit.y, troops=100, unit_type=0)
+    _place_unit(fx.state, fx.target, fx.target_unit, fx.target_unit.x, fx.target_unit.y, troops=3000, unit_type=0)
+    patch_profile(fx.actor, 0, 0)
+    patch_relation(fx, int(fx.battle.attacker_force_id), int(fx.battle.defender_force_id), 0)
+    sequence = _SeqRng((0, 0))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        surrender_chance = battle_loop_module.gba_battle_surrender_chance_080594f0(
+            fx.state,
+            fx.battle,
+            int(fx.target.id),
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    if (
+        not bool(surrender_chance.get("success", False))
+        or str(surrender_chance.get("branch", "")) != "second_random_accept"
+        or int(surrender_chance.get("ratio_0807104c", -1)) != 30
+        or len(tuple(surrender_chance.get("rng_calls", ()) or ())) != 2
+        or sequence._index != 2
+    ):
+        raise AssertionError(f"0x080594F0 probability/RNG mismatch: {surrender_chance}")
+
+    fx = _new_fixture()
+    _place_unit(fx.state, fx.actor, fx.actor_unit, fx.actor_unit.x, fx.actor_unit.y, troops=100, unit_type=0)
+    _place_unit(fx.state, fx.target, fx.target_unit, fx.target_unit.x, fx.target_unit.y, troops=3000, unit_type=0)
+    patch_profile(fx.actor, 1, 0)
+    patch_relation(fx, int(fx.battle.attacker_force_id), int(fx.battle.defender_force_id), 0)
+    sequence = _SeqRng((0,))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        open_side1 = battle_loop_module.gba_battle_open_city_chance_080599e4(
+            fx.state,
+            fx.battle,
+            int(fx.target.id),
+            1,
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    if (
+        not bool(open_side1.get("success", False))
+        or int(open_side1.get("predicate_addr", 0)) != 0x08059860
+        or int(open_side1.get("ratio_0807104c", -1)) != 30
+        or int(open_side1.get("trait_score", -1)) != 6
+        or sequence._index != 1
+    ):
+        raise AssertionError(f"0x08059860 probability/RNG mismatch: {open_side1}")
+
+    fx = _new_fixture()
+    patch_profile(fx.target, 0, 0)
+    patch_relation(fx, int(fx.battle.defender_force_id), int(fx.battle.attacker_force_id), 0)
+    sequence = _SeqRng((0,))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        open_other = battle_loop_module.gba_battle_open_city_chance_080599e4(
+            fx.state,
+            fx.battle,
+            int(fx.actor.id),
+            0,
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    if (
+        not bool(open_other.get("success", False))
+        or int(open_other.get("predicate_addr", 0)) != 0x08059960
+        or int(open_other.get("chance_threshold", -1)) != 80
+        or sequence._index != 1
+    ):
+        raise AssertionError(f"0x08059960 probability/RNG mismatch: {open_other}")
+
+    fx = _new_fixture()
+    patch_profile(fx.target, 0, 0)
+    patch_relation(fx, int(fx.battle.defender_force_id), int(fx.battle.attacker_force_id), 0)
+    sequence = _SeqRng((0,))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        peace_chance = battle_loop_module.gba_battle_peace_chance_08059f30(
+            fx.state,
+            fx.battle,
+            int(fx.actor.id),
+            90,
+            0,
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    if (
+        not bool(peace_chance.get("success", False))
+        or int(peace_chance.get("payment_score", -1)) != 450
+        or int(peace_chance.get("chance_threshold", -1)) != 1
+        or sequence._index != 1
+    ):
+        raise AssertionError(f"0x08059F30 probability/RNG mismatch: {peace_chance}")
+
+    # Missing lower UI results are errors.  They never select a default envoy,
+    # payment, confirmation, or destination.
+    no_fallback_cases = (
+        ("surrender_envoy", battle_loop_module.gba_battle_surrender_handler_08059654),
+        ("open_envoy", battle_loop_module.gba_battle_open_city_handler_08059c64),
+        ("peace_payment", battle_loop_module.gba_battle_peace_handler_0805a244),
+    )
+    for label, handler in no_fallback_cases:
+        fx = _new_fixture()
+        try:
+            handler(fx.state, int(fx.actor.id), {})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"{label} invented a negotiation fallback")
+
+    fx = _new_fixture()
+    available_gold = int(battle_loop_module.gba_battle_side_local_gold_getter(fx.state, 0)["value"])
+    try:
+        battle_loop_module.gba_battle_peace_handler_0805a244(
+            fx.state,
+            int(fx.actor.id),
+            {"payment_gold_080e2838": available_gold + 1},
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("0x08059E58 accepted a payment above the exact side-0 resource lane")
+
+    fx = _new_fixture()
+    sequence = _SeqRng((1,))
+    original_rng = battle_loop_module.rng
+    battle_loop_module.rng = sequence
+    try:
+        try:
+            battle_loop_module.gba_battle_negotiation_envoy_resolver_080592b0(
+                fx.state,
+                fx.battle,
+                0,
+                0,
+                {"auto_confirm_result_080b00d8": 1},
+            )
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("0x08059108 empty list invented a stale-stack envoy fallback")
+    finally:
+        battle_loop_module.rng = original_rng
+    if sequence._index != 1:
+        raise AssertionError("0x08071500(0) advanced the negotiation RNG sequence")
 
 
 def audit_normal_attack() -> None:
@@ -8865,6 +9635,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("move_occupant_side_from_battle_class_0805c68c", audit_move_occupant_side_from_battle_class_0805c68c),
     ("local_target_dispatch_0802f7b4", audit_local_target_dispatch_0802f7b4),
     ("lightning_08055cbc_08056340", audit_lightning_08055cbc_08056340),
+    ("ceasefire_negotiation_08059108_0805a528", audit_ceasefire_negotiation_08059108_0805a528),
     ("normal_attack", audit_normal_attack),
     ("cooperative_attack", audit_cooperative_attack),
     ("assault", audit_assault),

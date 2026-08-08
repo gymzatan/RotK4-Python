@@ -126,11 +126,17 @@ turn-order 接入和零 RNG 消耗。
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
 海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前实际
-结果为 `77/77`。落雷 fixture 固定 `0x08055CBC..0x08056388` 九段完整 body、
+结果为 `78/78`。落雷 fixture 固定 `0x08055CBC..0x08056388` 九段完整 body、
 每段 BL 顺序、全部 direct caller 与 saved-LR return；执行覆盖 availability、天气、
 runtime-A bit 23 与 wait gate、确认取消、caster tie、自身/同 side/敌 side RNG、
 `rand(0)` 不推进、显式陈旧 `0x020106A8[0]`、玩家 raw slot 7、COM 首选分支，
-以及 runtime-B/兵力/粮/action-end/route-work 前后差分。空格移动 fixture 还固定
+以及 runtime-B/兵力/粮/action-end/route-work 前后差分。停战谈判 fixture 固定
+`0x08059108..0x0805A528` 的 21 段完整 body、逐段 BL、全 ROM direct caller、
+`0x081E4B48/0x081E4B50` 与 `0x080CBB34`；执行覆盖 10% `rand(100)` gate、
+有/无候选使者、`0x08071500(0)` 不推进和显式陈旧栈 halfword、三套概率、支付、
+城市 selector `1/5/6`、三种成功结果、拒绝/取消/无城市/资源不足/缺失输入，以及
+runtime-A/B、battle/current-city work、city table、global、位置和 route-work 差分。
+空格移动 fixture 还固定
 `0x0803090C..0x08030F44` 的完整 body、
 57 个 BL、两个 direct caller，以及 `0x08027B3C` COM-only wait tail 的完整 body、
 三个 BL 和全部 direct caller；执行覆盖 chooser overlay 与 normal executor 各 20 次

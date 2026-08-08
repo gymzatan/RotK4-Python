@@ -427,11 +427,16 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `[5]/[6]=0xFF` 初始化均严格物化；只写 `[5]/[6]`，零 RNG、零 route-work。
   五个 direct caller 的返回转换已接入；selector `4` 不提前结算，继续保留
   `0x080506E4` 明确边界。
+- `0x0805A528 -> 0x080CBB34` 的 raw command `27/28/29` 已接入
+  `0x08059654/0x08059C64/0x0805A244` executable handler。21 段 ROM body、
+  BL/caller、使者 10% gate 与空列表陈旧栈读取、三套概率、支付、selector
+  `1/5/6`、结果字节、runtime-B/action-end、资源和延迟战略插城边界均有 focused
+  raw diff；取消、拒绝、无城市、资源不足和缺失输入不走 fallback。
 
 仍需精确证明并接入：
 
-- 三条停战谈判、`0x08057008/0x0805815C/0x08058E28` 玩家撤退深层 tail、
-  `0x0804B7F4` 出阵 editor/materialize 和其余 primary 下层结果本体；
+- `0x08057008/0x0805815C/0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
+  出阵 editor/materialize 和其余 primary 下层结果本体；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper、
   落雷 raw slot 7 与 2C85C 七个 handler 已接入，不能据此宣称 primary 行动选择或
   战场 COM 已闭合。

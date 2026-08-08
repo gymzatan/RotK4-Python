@@ -304,6 +304,31 @@ GBA_BATTLE_CEASEFIRE_DISPATCH: tuple[int, ...] = (
     0x08059C65,
     0x0805A245,
 )
+GBA_BATTLE_ENVOY_AUTO_SELECTOR_ADDR = 0x08059108
+GBA_BATTLE_ENVOY_MANUAL_SELECTOR_ADDR = 0x08059238
+GBA_BATTLE_ENVOY_RESOLVER_ADDR = 0x080592B0
+GBA_BATTLE_NEGOTIATION_PRESENTER_FRAME_ADDR = 0x08059300
+GBA_BATTLE_NEGOTIATION_OUTCOME_PRESENTER_ADDR = 0x08059354
+GBA_BATTLE_NEGOTIATION_ENVOY_PRESENTER_ADDR = 0x0805940C
+GBA_BATTLE_SURRENDER_CITY_GATE_ADDR = 0x080594C4
+GBA_BATTLE_SURRENDER_CHANCE_ADDR = 0x080594F0
+GBA_BATTLE_SURRENDER_HANDLER_ADDR = 0x08059654
+GBA_BATTLE_OPEN_CITY_SIDE1_CHANCE_ADDR = 0x08059860
+GBA_BATTLE_OPEN_CITY_OTHER_CHANCE_ADDR = 0x08059960
+GBA_BATTLE_OPEN_CITY_CHANCE_DISPATCH_ADDR = 0x080599E4
+GBA_BATTLE_SURRENDER_OPEN_CITY_APPLY_ADDR = 0x08059A28
+GBA_BATTLE_OPEN_CITY_HANDLER_ADDR = 0x08059C64
+GBA_BATTLE_PEACE_PAYMENT_CHOOSER_ADDR = 0x08059E58
+GBA_BATTLE_PEACE_CHANCE_ADDR = 0x08059F30
+GBA_BATTLE_PEACE_APPLY_ADDR = 0x0805A010
+GBA_BATTLE_PEACE_HANDLER_ADDR = 0x0805A244
+GBA_BATTLE_NEGOTIATION_SETTLE_MODES_ADDR = 0x08058F38
+GBA_BATTLE_NEGOTIATION_SETTLE_MOVE_ADDR = 0x08058FB0
+GBA_BATTLE_NEGOTIATION_MODE_RECLASSIFY_ADDR = 0x0805ED5C
+GBA_BATTLE_NEGOTIATION_PAYMENT_FOOD_ADDR = 0x0200FDD4
+GBA_BATTLE_NEGOTIATION_PAYMENT_GOLD_ADDR = 0x0200FDD6
+GBA_BATTLE_NEGOTIATION_LINKED_GROUP_FLAGS_ADDR = 0x081E4A98
+GBA_BATTLE_NEGOTIATION_LINKED_GROUP_FLAGS: tuple[int, ...] = (1, 1, 1)
 GBA_BATTLE_NESTED_MENU_INDIRECT_CALL_ADDR = 0x080CBB34
 GBA_BATTLE_LIGHTNING_AVAILABILITY_ADDR = 0x08055CBC
 GBA_BATTLE_LIGHTNING_TARGET_LIST_ADDR = 0x08055D24
@@ -620,6 +645,10 @@ GBA_BATTLE_RUNTIME_B_MORALE_SETTER_ADDR = 0x0805AF0C
 GBA_BATTLE_RUNTIME_B_TRAINING_SETTER_ADDR = 0x0805AF6C
 GBA_BATTLE_CURRENT_CITY_WORK_SIDE_FOOD_OFFSET = 0x2E
 GBA_BATTLE_CITY_RUNTIME_FOOD_OFFSET = 0x14
+GBA_BATTLE_CURRENT_CITY_WORK_SIDE_GOLD_OFFSET = 0x2A
+GBA_BATTLE_CITY_RUNTIME_GOLD_OFFSET = 0x12
+GBA_BATTLE_LOCAL_GOLD_CAP = 9999
+GBA_BATTLE_LOCAL_FOOD_CAP = 9999
 
 def _clear_battle_scene_handoff_flag_02013500(state: Any) -> None:
     flags = int(getattr(state, 'runtime_flags_02013500', 0)) & 0xFFFFFFFF
@@ -1726,6 +1755,95 @@ def _supply_dict(battle: Any, attr: str) -> dict[int, int]:
     return {}
 
 
+def _battle_sync_side_local_gold_raw_mirrors(
+    state: Any,
+    battle: Any,
+    side: int,
+    mode_flag: int,
+    city: Any,
+    value: int,
+) -> dict[str, Any]:
+    """Write the exact u16 gold lane into every already-materialized raw mirror."""
+    side_i = int(side) & 1
+    value_i = int(value) & 0xFFFF
+    trace: dict[str, Any] = {
+        'branch': 'current_battle_city_gold' if int(mode_flag) == 0 and side_i == 0 else 'current_city_work_side_gold',
+        'value_u16': int(value_i),
+        'current_city_work_present': False,
+        'current_city_work_patched': False,
+        'city_record_present': False,
+        'city_record_patched': False,
+        'city_table_present': False,
+        'city_table_patched': False,
+    }
+    if int(mode_flag) != 0 or side_i != 0:
+        raw = getattr(battle, 'gba_current_city_work_raw', b'') if battle is not None else b''
+        if isinstance(raw, memoryview):
+            raw = raw.tobytes()
+        elif isinstance(raw, bytearray):
+            raw = bytes(raw)
+        if raw:
+            if not isinstance(raw, bytes):
+                raise ValueError('0x0803D79C current-city-work mirror must be bytes')
+            offset = GBA_BATTLE_CURRENT_CITY_WORK_SIDE_GOLD_OFFSET + side_i * 2
+            if len(raw) < offset + 2:
+                raise ValueError(f'0x0803D79C current-city-work mirror is too short: {len(raw)}')
+            buf = bytearray(raw)
+            trace['current_city_work_present'] = True
+            trace['current_city_work_offset'] = int(offset)
+            trace['current_city_work_before_u16'] = int.from_bytes(buf[offset:offset + 2], 'little')
+            buf[offset:offset + 2] = value_i.to_bytes(2, 'little')
+            battle.gba_current_city_work_raw = bytes(buf)
+            trace['current_city_work_patched'] = True
+        return trace
+
+    if city is None:
+        raise ValueError('0x0803D79C mode 0 side 0 requires the current battle city')
+    city_id = int(getattr(city, 'id', -1))
+    trace['city_id'] = int(city_id)
+    record = getattr(city, 'gba_runtime_raw_record', b'')
+    if isinstance(record, memoryview):
+        record = record.tobytes()
+    elif isinstance(record, bytearray):
+        record = bytes(record)
+    if record:
+        if not isinstance(record, bytes) or len(record) < 0x5C:
+            raise ValueError(
+                f'0x080A8608 city runtime record must be at least 0x5C bytes, got '
+                f'{len(record) if hasattr(record, "__len__") else "non-bytes"}'
+            )
+        buf = bytearray(record)
+        offset = GBA_BATTLE_CITY_RUNTIME_GOLD_OFFSET
+        trace['city_record_present'] = True
+        trace['city_record_offset'] = int(offset)
+        trace['city_record_before_u16'] = int.from_bytes(buf[offset:offset + 2], 'little')
+        buf[offset:offset + 2] = value_i.to_bytes(2, 'little')
+        city.gba_runtime_raw_record = bytes(buf)
+        trace['city_record_patched'] = True
+
+    table = getattr(state, 'gba_city_runtime_table_raw', b'') if state is not None else b''
+    if isinstance(table, memoryview):
+        table = table.tobytes()
+    elif isinstance(table, bytearray):
+        table = bytes(table)
+    if table:
+        if not isinstance(table, bytes):
+            raise ValueError('0x080A8608 city runtime table mirror must be bytes')
+        if not 0 <= city_id < 43:
+            raise ValueError(f'0x080A8608 cannot address city {city_id} in the 43-row runtime table')
+        offset = city_id * 0x5C + GBA_BATTLE_CITY_RUNTIME_GOLD_OFFSET
+        if len(table) < offset + 2:
+            raise ValueError(f'0x080A8608 city runtime table is too short for city {city_id}: {len(table)}')
+        buf = bytearray(table)
+        trace['city_table_present'] = True
+        trace['city_table_offset'] = int(offset)
+        trace['city_table_before_u16'] = int.from_bytes(buf[offset:offset + 2], 'little')
+        buf[offset:offset + 2] = value_i.to_bytes(2, 'little')
+        state.gba_city_runtime_table_raw = bytes(buf)
+        trace['city_table_patched'] = True
+    return trace
+
+
 def _battle_sync_side_local_food_raw_mirrors(
     state: Any,
     battle: Any,
@@ -1914,7 +2032,22 @@ def gba_battle_side_local_gold_setter(state: Any, side: int, value: int) -> dict
             mirrored_city = True
         except Exception:
             pass
-    return {'side': side_i, 'before': before, 'after': value_i, 'mirrored_current_battle_city': mirrored_city, 'setter_addr': GBA_BATTLE_SIDE_LOCAL_GOLD_SETTER_ADDR}
+    raw_sync = _battle_sync_side_local_gold_raw_mirrors(
+        state,
+        battle,
+        side_i,
+        mode_flag,
+        city,
+        value_i,
+    )
+    return {
+        'side': side_i,
+        'before': before,
+        'after': value_i,
+        'mirrored_current_battle_city': mirrored_city,
+        'setter_addr': GBA_BATTLE_SIDE_LOCAL_GOLD_SETTER_ADDR,
+        'raw_mirror_write': dict(raw_sync),
+    }
 
 
 def gba_battle_side_local_gold_subtract(state: Any, side: int, amount: int) -> dict[str, Any]:
@@ -8636,6 +8769,957 @@ def _battle_primary_retreat_handler_08058ee8(
     }
 
 
+def _battle_negotiation_command_helpers():
+    try:
+        from ..game.commands import (
+            gba_force_relation_raw_08060b34,
+            gba_profile_table_value_0800837c,
+            gba_profile_table_value_080084b0,
+        )
+    except Exception:  # pragma: no cover - standalone uploaded-file layout
+        from commands import (  # type: ignore
+            gba_force_relation_raw_08060b34,
+            gba_profile_table_value_0800837c,
+            gba_profile_table_value_080084b0,
+        )
+    return (
+        gba_force_relation_raw_08060b34,
+        gba_profile_table_value_0800837c,
+        gba_profile_table_value_080084b0,
+    )
+
+
+def _battle_negotiation_runtime_a_flag0_08007548(officer: Any) -> bool:
+    flags = int(getattr(officer, 'gba_runtime_a_capability_flags', -1)) if officer is not None else -1
+    if flags < 0:
+        raw = getattr(officer, 'gba_runtime_a_raw_record', b'') if officer is not None else b''
+        if isinstance(raw, memoryview):
+            raw = raw.tobytes()
+        elif isinstance(raw, bytearray):
+            raw = bytes(raw)
+        if not isinstance(raw, bytes) or len(raw) < 0x10:
+            raise ValueError('0x08007548 requires materialized runtime-A +0x0C capability flags')
+        flags = int.from_bytes(raw[0x0C:0x10], 'little')
+    return bool(int(flags) & 1)
+
+
+def _battle_negotiation_envoy_candidates_080409bc(
+    state: Any,
+    battle: Any,
+    mode: int,
+) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = []
+    accepted: list[int] = []
+    for root, root_unit in _battle_ai_mode_ring_rows_0803fe9c(
+        state,
+        battle,
+        int(mode),
+        include_non_heads=False,
+    ):
+        for member in _battle_ai_linked_member_officers(state, root):
+            member_id = int(getattr(member, 'id', -1))
+            flag0 = _battle_negotiation_runtime_a_flag0_08007548(member)
+            rows.append({
+                'officer_id': int(member_id),
+                'linked_root_officer_id': int(getattr(root, 'id', -1)),
+                'runtime_a_flag0_08007548': bool(flag0),
+                'accepted': bool(flag0),
+            })
+            if flag0 and member_id >= 0 and member_id not in accepted:
+                accepted.append(member_id)
+    return {
+        'collector_addr': 0x080409BC,
+        'mode': int(mode) & 0xFF,
+        'runtime_a_flag0_addr': 0x08007548,
+        'officer_ids': tuple(accepted),
+        'count': len(accepted),
+        'scan_rows': tuple(rows),
+    }
+
+
+def _battle_negotiation_rng_call(bound: int, addr: int) -> dict[str, Any]:
+    bound_i = int(bound)
+    if bound_i < 0:
+        raise ValueError(f'0x{int(addr):08X} RNG bound must be nonnegative, got {bound_i}')
+    seed_before = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else -1
+    if int(addr) == GBA_BATTLE_RANDOM_CHANCE_ADDR:
+        chance_i = min(100, int(bound_i))
+        roll = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+        value = 1 if int(roll) < int(chance_i) else 0
+        rng_upper = 100
+        consumed = True
+    elif bound_i == 0:
+        roll = 0
+        value = 0
+        rng_upper = 0
+        consumed = False
+    else:
+        roll = int(rng.rand(bound_i)) if hasattr(rng, 'rand') else 0
+        value = int(roll)
+        rng_upper = int(bound_i)
+        consumed = True
+    seed_after = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else -1
+    return {
+        'addr': int(addr),
+        'argument_u16': int(bound_i),
+        'rng_upper': int(rng_upper),
+        'roll': int(roll),
+        'value': int(value),
+        'seed_before': int(seed_before),
+        'seed_after': int(seed_after),
+        'rng_consumed': bool(consumed),
+    }
+
+
+def gba_battle_negotiation_envoy_resolver_080592b0(
+    state: Any,
+    battle: Any,
+    mode: int,
+    negotiation_kind: int,
+    explicit: Mapping[str, Any],
+) -> dict[str, Any]:
+    if not isinstance(explicit, Mapping):
+        raise ValueError('0x080592B0 requires an explicit envoy-resolution mapping')
+    args = dict(explicit)
+    allowed = {
+        'auto_confirm_result_080b00d8',
+        'manual_envoy_officer_id_080af800',
+        'stale_auto_candidate_stack_u16',
+    }
+    unknown = set(args) - allowed
+    if unknown:
+        raise ValueError(f'0x080592B0 unsupported explicit inputs: {tuple(sorted(unknown))}')
+    candidates = _battle_negotiation_envoy_candidates_080409bc(state, battle, int(mode))
+    candidate_ids = tuple(int(v) for v in tuple(candidates.get('officer_ids', ()) or ()))
+    rng_calls: list[dict[str, Any]] = []
+    auto_gate = _battle_negotiation_rng_call(10, GBA_BATTLE_RANDOM_CHANCE_ADDR)
+    rng_calls.append(auto_gate)
+    proposed = 0xFFFF
+    proposal_rejected_by_active_bit = False
+    auto_confirm: int | None = None
+    stale_auto_candidate_stack_read = False
+    if int(auto_gate['value']) != 0:
+        pick = _battle_negotiation_rng_call(len(candidate_ids), 0x08071500)
+        rng_calls.append(pick)
+        if candidate_ids:
+            if 'stale_auto_candidate_stack_u16' in args:
+                raise ValueError('0x08059108 nonempty auto-envoy list does not read stale stack candidate data')
+            proposed = int(candidate_ids[int(pick['value'])]) & 0xFFFF
+        else:
+            if 'stale_auto_candidate_stack_u16' not in args:
+                raise ValueError(
+                    '0x08059108 empty auto-envoy list requires explicit '
+                    'stale_auto_candidate_stack_u16 for native sp+8 halfword'
+                )
+            proposed = _battle_ai_required_u16(
+                args['stale_auto_candidate_stack_u16'],
+                '0x08059108 stale sp+8 auto-envoy candidate',
+            )
+            stale_auto_candidate_stack_read = True
+        proposed_officer = _get_officer(state, proposed)
+        proposed_unit = _battle_ai_live_unit_by_officer_id(battle, proposed)
+        root, root_unit, root_id = _battle_ai_linked_root_0805a6b8(
+            state,
+            proposed_officer,
+            proposed_unit,
+        )
+        if root is None:
+            raise ValueError(f'0x0805BEA8 requires proposed envoy linked root {int(root_id)}')
+        proposal_rejected_by_active_bit = _battle_ai_head_active_0805bea8(root, root_unit)
+        if proposal_rejected_by_active_bit:
+            proposed = 0xFFFF
+        else:
+            if 'auto_confirm_result_080b00d8' not in args:
+                raise ValueError('0x08059108 proposed envoy requires auto_confirm_result_080b00d8')
+            auto_confirm = _battle_ai_required_u16(
+                args['auto_confirm_result_080b00d8'],
+                '0x08059108 envoy proposal confirmation',
+            )
+            if auto_confirm == 0:
+                proposed = 0xFFFF
+    elif 'auto_confirm_result_080b00d8' in args or 'stale_auto_candidate_stack_u16' in args:
+        raise ValueError('0x08059108 0x08071468(10)==0 branch does not read auto-envoy confirmation or stale candidate')
+
+    manual_trace: dict[str, Any] = {}
+    envoy_id = int(proposed)
+    if envoy_id == 0xFFFF:
+        manual = _battle_ai_mode_linked_root_count_08040ac0(
+            state,
+            battle,
+            int(mode),
+            include_non_heads=False,
+        )
+        manual_ids = tuple(int(v) for v in tuple(manual.get('officer_ids', ()) or ()))
+        if 'manual_envoy_officer_id_080af800' not in args:
+            raise ValueError('0x08059238 manual envoy branch requires manual_envoy_officer_id_080af800')
+        envoy_id = _battle_ai_required_u16(
+            args['manual_envoy_officer_id_080af800'],
+            '0x08059238 manual envoy selection',
+        )
+        if envoy_id != 0xFFFF and envoy_id not in manual_ids:
+            raise ValueError(
+                f'0x08059238 manual envoy {envoy_id} is not in 0x08040AC0 candidates {manual_ids}'
+            )
+        manual_trace = {
+            'selector_addr': GBA_BATTLE_ENVOY_MANUAL_SELECTOR_ADDR,
+            'collector_08040ac0': dict(manual),
+            'candidate_officer_ids': tuple(manual_ids),
+            'return_value_u16': int(envoy_id),
+        }
+    elif 'manual_envoy_officer_id_080af800' in args:
+        raise ValueError('0x080592B0 auto-envoy accepted branch does not call the manual chooser')
+
+    return {
+        'resolver_addr': GBA_BATTLE_ENVOY_RESOLVER_ADDR,
+        'auto_selector_addr': GBA_BATTLE_ENVOY_AUTO_SELECTOR_ADDR,
+        'manual_selector_addr': GBA_BATTLE_ENVOY_MANUAL_SELECTOR_ADDR,
+        'mode': int(mode) & 0xFF,
+        'negotiation_kind': int(negotiation_kind) & 0xFFFF,
+        'auto_candidates_080409bc': dict(candidates),
+        'rng_calls': tuple(rng_calls),
+        'rng_call_count': len(rng_calls),
+        'proposed_officer_id': int(proposed) if not proposal_rejected_by_active_bit else 0xFFFF,
+        'proposal_rejected_by_0805bea8': bool(proposal_rejected_by_active_bit),
+        'stale_auto_candidate_stack_sp_plus_8_read': bool(stale_auto_candidate_stack_read),
+        'stale_auto_candidate_stack_u16': int(proposed) if stale_auto_candidate_stack_read else None,
+        'auto_confirm_result_080b00d8': auto_confirm,
+        'manual_chooser_08059238': dict(manual_trace),
+        'return_value_u16': int(envoy_id) & 0xFFFF,
+    }
+
+
+def _battle_negotiation_ruler_flag_0803fd2c(battle: Any, side: int) -> dict[str, Any]:
+    raw = getattr(battle, 'gba_current_city_work_raw', b'') if battle is not None else b''
+    if not isinstance(raw, (bytes, bytearray, memoryview)) or len(raw) <= 0x12:
+        raise ValueError('0x0803FD2C requires exact 0x0200F3EC+0x12 ruler flags')
+    mask = 0x10 if (int(side) & 1) == 0 else 0x20
+    byte = int(bytes(raw)[0x12]) & 0xFF
+    return {
+        'getter_addr': 0x0803FD2C,
+        'side': int(side) & 1,
+        'mask': int(mask),
+        'raw_byte_0200f3ec_12': int(byte),
+        'value': int(byte & mask),
+    }
+
+
+def _battle_negotiation_force_for_mode_080402a0(battle: Any, mode: int) -> int:
+    mode_i = int(mode) & 0xFF
+    value = int(
+        getattr(
+            battle,
+            'attacker_force_id' if mode_i <= 2 else 'defender_force_id',
+            -1,
+        )
+    )
+    if not 0 <= value <= 0xFF:
+        raise ValueError(f'0x080402A0 requires materialized force for mode {mode_i}')
+    return int(value)
+
+
+def _battle_negotiation_profile_values(state: Any, officer_id: int) -> tuple[int, int]:
+    _relation, ambition_getter, aggressive_getter = _battle_negotiation_command_helpers()
+    oid = int(officer_id) & 0xFFFF
+    return int(ambition_getter(state, oid)), int(aggressive_getter(state, oid))
+
+
+def _battle_negotiation_relation_08060b34(
+    state: Any,
+    source_force_id: int,
+    target_force_id: int,
+) -> int:
+    relation_getter, _ambition, _aggressive = _battle_negotiation_command_helpers()
+    return int(relation_getter(state, int(source_force_id), int(target_force_id))) & 0xFF
+
+
+def _battle_negotiation_chance_08071468(chance: int) -> dict[str, Any]:
+    return dict(_battle_ai_random_chance_08071468(min(100, max(0, int(chance)))))
+
+
+def gba_battle_surrender_chance_080594f0(state: Any, battle: Any, envoy_id: int) -> dict[str, Any]:
+    ruler_flag = _battle_negotiation_ruler_flag_0803fd2c(battle, 0)
+    if int(ruler_flag['value']) != 0:
+        return {'addr': GBA_BATTLE_SURRENDER_CHANCE_ADDR, 'success': False, 'branch': 'side0_ruler_flag_nonzero', 'ruler_flag_0803fd2c': ruler_flag, 'rng_calls': ()}
+    target_id = _battle_ai_primary_active_officer_08040110(state, battle, 0)
+    if target_id == 0xFFFF:
+        raise ValueError('0x080594F0 requires side-0 primary officer')
+    ambition, aggressive = _battle_negotiation_profile_values(state, target_id)
+    trait_score = 5 * ambition + 3 * aggressive
+    if trait_score > 60:
+        return {'addr': GBA_BATTLE_SURRENDER_CHANCE_ADDR, 'success': False, 'branch': 'trait_score_gt_60', 'target_officer_id': target_id, 'ambition_0800837c': ambition, 'aggressive_080084b0': aggressive, 'trait_score': trait_score, 'rng_calls': ()}
+    current_force = _battle_negotiation_force_for_mode_080402a0(battle, 0)
+    envoy = _get_officer(state, int(envoy_id))
+    if envoy is None:
+        raise ValueError(f'0x080594F0 envoy not found: {envoy_id}')
+    envoy_force = _battle_ai_officer_owner_force_08006f48(envoy)
+    relation = _battle_negotiation_relation_08060b34(state, current_force, envoy_force)
+    if relation > 59:
+        return {'addr': GBA_BATTLE_SURRENDER_CHANCE_ADDR, 'success': False, 'branch': 'relation_gt_59', 'relation_08060b34': relation, 'rng_calls': ()}
+    side0 = _battle_ai_side_aggregate_0802e014(state, battle, 0, 0) // 100
+    side1 = _battle_ai_side_aggregate_0802e014(state, battle, 1, 0) // 100
+    if side0 != 0:
+        ratio = side1 // side0
+        if ratio <= 20:
+            return {'addr': GBA_BATTLE_SURRENDER_CHANCE_ADDR, 'success': False, 'branch': 'strength_ratio_le_20', 'side0_hundreds': side0, 'side1_hundreds': side1, 'ratio_0807104c': ratio, 'rng_calls': ()}
+    elif side1 == 0:
+        return {'addr': GBA_BATTLE_SURRENDER_CHANCE_ADDR, 'success': False, 'branch': 'both_side_aggregates_zero', 'side0_hundreds': side0, 'side1_hundreds': side1, 'rng_calls': ()}
+    else:
+        ratio = 100
+    city_gate = _battle_ai_city_candidate_exists_080ac458_selector5(state, battle)
+    if int(city_gate.get('value', 0)) == 0:
+        return {'addr': GBA_BATTLE_SURRENDER_CHANCE_ADDR, 'success': False, 'branch': 'no_selector5_city', 'city_gate_080594c4': city_gate, 'rng_calls': ()}
+    first = _battle_negotiation_chance_08071468(min(100, 8 * ambition + 6 * aggressive))
+    if bool(first['passed']):
+        return {'addr': GBA_BATTLE_SURRENDER_CHANCE_ADDR, 'success': False, 'branch': 'first_random_rejection', 'ratio_0807104c': ratio, 'city_gate_080594c4': city_gate, 'rng_calls': (first,)}
+    second = _battle_negotiation_chance_08071468(min(100, ratio))
+    return {
+        'addr': GBA_BATTLE_SURRENDER_CHANCE_ADDR,
+        'success': bool(second['passed']),
+        'branch': 'second_random_accept' if bool(second['passed']) else 'second_random_reject',
+        'target_officer_id': int(target_id),
+        'ambition_0800837c': int(ambition),
+        'aggressive_080084b0': int(aggressive),
+        'trait_score': int(trait_score),
+        'relation_08060b34': int(relation),
+        'side0_hundreds': int(side0),
+        'side1_hundreds': int(side1),
+        'ratio_0807104c': int(ratio),
+        'city_gate_080594c4': dict(city_gate),
+        'rng_calls': (first, second),
+    }
+
+
+def gba_battle_open_city_chance_080599e4(
+    state: Any,
+    battle: Any,
+    envoy_id: int,
+    actor_side: int,
+) -> dict[str, Any]:
+    side_i = int(actor_side) & 1
+    envoy = _get_officer(state, int(envoy_id))
+    if envoy is None:
+        raise ValueError(f'0x080599E4 envoy not found: {envoy_id}')
+    envoy_force = _battle_ai_officer_owner_force_08006f48(envoy)
+    if side_i == 1:
+        current_force = _battle_negotiation_force_for_mode_080402a0(battle, 0)
+        relation = _battle_negotiation_relation_08060b34(state, current_force, envoy_force)
+        if relation > 69:
+            return {'addr': GBA_BATTLE_OPEN_CITY_CHANCE_DISPATCH_ADDR, 'predicate_addr': GBA_BATTLE_OPEN_CITY_SIDE1_CHANCE_ADDR, 'success': False, 'branch': 'relation_gt_69', 'relation_08060b34': relation, 'rng_calls': ()}
+        side0 = _battle_ai_side_aggregate_0802e014(state, battle, 0, 0) // 100
+        side1 = _battle_ai_side_aggregate_0802e014(state, battle, 1, 0) // 100
+        ratio = None if side0 == 0 else side1 // side0
+        if ratio is not None and ratio <= 10:
+            return {'addr': GBA_BATTLE_OPEN_CITY_CHANCE_DISPATCH_ADDR, 'predicate_addr': GBA_BATTLE_OPEN_CITY_SIDE1_CHANCE_ADDR, 'success': False, 'branch': 'strength_ratio_le_10', 'ratio_0807104c': ratio, 'rng_calls': ()}
+        target_id = _battle_ai_primary_active_officer_08040110(state, battle, 0)
+        ambition, aggressive = _battle_negotiation_profile_values(state, target_id)
+        trait_score = 6 * ambition + 4 * aggressive
+        if trait_score > 60:
+            return {'addr': GBA_BATTLE_OPEN_CITY_CHANCE_DISPATCH_ADDR, 'predicate_addr': GBA_BATTLE_OPEN_CITY_SIDE1_CHANCE_ADDR, 'success': False, 'branch': 'trait_score_gt_60', 'trait_score': trait_score, 'rng_calls': ()}
+        chance = _battle_negotiation_chance_08071468(min(100, 7 * ambition + 5 * aggressive))
+        return {'addr': GBA_BATTLE_OPEN_CITY_CHANCE_DISPATCH_ADDR, 'predicate_addr': GBA_BATTLE_OPEN_CITY_SIDE1_CHANCE_ADDR, 'success': bool(chance['passed']), 'branch': 'random_accept' if bool(chance['passed']) else 'random_reject', 'relation_08060b34': relation, 'side0_hundreds': side0, 'side1_hundreds': side1, 'ratio_0807104c': ratio, 'target_officer_id': target_id, 'ambition_0800837c': ambition, 'aggressive_080084b0': aggressive, 'trait_score': trait_score, 'rng_calls': (chance,)}
+
+    ruler_flag = _battle_negotiation_ruler_flag_0803fd2c(battle, 1)
+    if int(ruler_flag['value']) != 0:
+        return {'addr': GBA_BATTLE_OPEN_CITY_CHANCE_DISPATCH_ADDR, 'predicate_addr': GBA_BATTLE_OPEN_CITY_OTHER_CHANCE_ADDR, 'success': True, 'branch': 'side1_ruler_flag_nonzero_forced_accept', 'ruler_flag_0803fd2c': ruler_flag, 'rng_calls': ()}
+    current_force = _battle_negotiation_force_for_mode_080402a0(battle, 3)
+    relation = _battle_negotiation_relation_08060b34(state, current_force, envoy_force)
+    if relation > 79:
+        return {'addr': GBA_BATTLE_OPEN_CITY_CHANCE_DISPATCH_ADDR, 'predicate_addr': GBA_BATTLE_OPEN_CITY_OTHER_CHANCE_ADDR, 'success': False, 'branch': 'relation_gt_79', 'relation_08060b34': relation, 'rng_calls': ()}
+    target_id = _battle_ai_primary_active_officer_08040110(state, battle, 1)
+    _ambition, aggressive = _battle_negotiation_profile_values(state, target_id)
+    threshold = 80 - 6 * aggressive
+    chance = _battle_negotiation_chance_08071468(threshold)
+    return {'addr': GBA_BATTLE_OPEN_CITY_CHANCE_DISPATCH_ADDR, 'predicate_addr': GBA_BATTLE_OPEN_CITY_OTHER_CHANCE_ADDR, 'success': bool(chance['passed']), 'branch': 'random_accept' if bool(chance['passed']) else 'random_reject', 'relation_08060b34': relation, 'target_officer_id': target_id, 'aggressive_080084b0': aggressive, 'chance_threshold': threshold, 'rng_calls': (chance,)}
+
+
+def gba_battle_peace_chance_08059f30(
+    state: Any,
+    battle: Any,
+    envoy_id: int,
+    gold: int,
+    food: int,
+) -> dict[str, Any]:
+    ruler_flag = _battle_negotiation_ruler_flag_0803fd2c(battle, 1)
+    if int(ruler_flag['value']) != 0:
+        return {'addr': GBA_BATTLE_PEACE_CHANCE_ADDR, 'success': False, 'branch': 'side1_ruler_flag_nonzero', 'ruler_flag_0803fd2c': ruler_flag, 'rng_calls': ()}
+    envoy = _get_officer(state, int(envoy_id))
+    if envoy is None:
+        raise ValueError(f'0x08059F30 envoy not found: {envoy_id}')
+    relation = _battle_negotiation_relation_08060b34(
+        state,
+        _battle_negotiation_force_for_mode_080402a0(battle, 3),
+        _battle_ai_officer_owner_force_08006f48(envoy),
+    )
+    if relation > 59:
+        return {'addr': GBA_BATTLE_PEACE_CHANCE_ADDR, 'success': False, 'branch': 'relation_gt_59', 'relation_08060b34': relation, 'rng_calls': ()}
+    target_id = _battle_ai_primary_active_officer_08040110(state, battle, 1)
+    ambition, aggressive = _battle_negotiation_profile_values(state, target_id)
+    trait_score = 6 * ambition + 4 * aggressive
+    if trait_score > 60:
+        return {'addr': GBA_BATTLE_PEACE_CHANCE_ADDR, 'success': False, 'branch': 'trait_score_gt_60', 'trait_score': trait_score, 'rng_calls': ()}
+    score = 5 * (int(gold) & 0xFFFF) + (int(food) & 0xFFFF)
+    threshold = min(100, score // 450)
+    chance = _battle_negotiation_chance_08071468(threshold)
+    return {'addr': GBA_BATTLE_PEACE_CHANCE_ADDR, 'success': bool(chance['passed']), 'branch': 'random_accept' if bool(chance['passed']) else 'random_reject', 'relation_08060b34': relation, 'target_officer_id': target_id, 'ambition_0800837c': ambition, 'aggressive_080084b0': aggressive, 'trait_score': trait_score, 'payment_score': score, 'signed_divisor_080cbfb0': 450, 'chance_threshold': threshold, 'rng_calls': (chance,)}
+
+
+def _battle_negotiation_mode_human_gate_080401f4(
+    state: Any,
+    battle: Any,
+    mode: int,
+    *,
+    human_force_flags_0201351d: Sequence[int] | None,
+) -> dict[str, Any]:
+    rows = _battle_ai_mode_ring_rows_0803fe9c(state, battle, int(mode), include_non_heads=False)
+    officer = rows[0][0] if rows else None
+    if officer is None:
+        return {'addr': 0x080401F4, 'mode': int(mode), 'current_officer_id': 0xFFFF, 'value': False}
+    gate = _battle_ai_current_officer_gate_0805c5dc(
+        state,
+        battle,
+        officer,
+        human_force_flags_0201351d=human_force_flags_0201351d,
+    )
+    return {'addr': 0x080401F4, 'mode': int(mode), 'current_officer_id': int(getattr(officer, 'id', 0xFFFF)), 'gate_0805c5dc': dict(gate), 'value': bool(gate['value'])}
+
+
+def _battle_negotiation_primary_not_delegated(
+    state: Any,
+    battle: Any,
+    side: int,
+) -> dict[str, Any]:
+    primary_id = _battle_ai_primary_active_officer_08040110(state, battle, int(side))
+    officer = _get_officer(state, primary_id)
+    unit = _battle_ai_live_unit_by_officer_id(battle, primary_id)
+    if officer is None:
+        return {'primary_officer_id_08040110': 0xFFFF, 'delegated_0805be20': {}, 'not_delegated': False}
+    delegated = _battle_ai_linked_root_delegated_0805be20(state, battle, officer, unit)
+    return {'primary_officer_id_08040110': int(primary_id), 'delegated_0805be20': dict(delegated), 'not_delegated': not bool(delegated['value'])}
+
+
+def _battle_negotiation_consume_action_0805c194(
+    state: Any,
+    battle: Any,
+    officer: Any,
+) -> dict[str, Any]:
+    unit = _battle_ai_live_unit_by_officer_id(battle, int(getattr(officer, 'id', -1)))
+    amount = _battle_ai_linked_root_readiness_0805b044(state, battle, officer, unit)
+    return _battle_ai_consume_linked_root_readiness_0805c194(
+        state,
+        battle,
+        officer,
+        unit,
+        amount,
+    )
+
+
+def _battle_negotiation_write_result_bytes(
+    battle: Any,
+    winner_side: int,
+    result_state: int,
+    label: str,
+) -> dict[str, Any]:
+    raw = getattr(battle, 'gba_current_battle_work_raw', b'') if battle is not None else b''
+    if not isinstance(raw, (bytes, bytearray, memoryview)) or len(raw) != GBA_BATTLE_CURRENT_WORK_SIZE:
+        raise ValueError(f'{label} requires exact 0x1F8-byte 0x0200F450 battle work')
+    buf = bytearray(bytes(raw))
+    before = (
+        int(buf[GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET]),
+        int(buf[GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET]),
+    )
+    winner_i = int(winner_side) & 0xFF
+    state_i = int(result_state) & 0xFF
+    buf[GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET] = winner_i
+    buf[GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET] = state_i
+    battle.gba_current_battle_work_raw = bytes(buf)
+    battle.battle_result_winner_side_0200f450_5 = int(winner_i)
+    battle.battle_result_state_0200f450_6 = int(state_i)
+    return {
+        'work_addr': GBA_BATTLE_CURRENT_WORK_BASE_ADDR,
+        'offsets': (
+            GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET,
+            GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET,
+        ),
+        'before': tuple(before),
+        'after': (int(winner_i), int(state_i)),
+        'raw_mirror_written': True,
+    }
+
+
+def _battle_negotiation_set_root_bit_0805bdd0(
+    state: Any,
+    battle: Any,
+    officer: Any,
+) -> dict[str, Any]:
+    unit = _battle_ai_live_unit_by_officer_id(battle, int(getattr(officer, 'id', -1)))
+    root, root_unit, root_id = _battle_ai_linked_root_0805a6b8(state, officer, unit)
+    if root is None:
+        raise ValueError(f'0x0805BDD0 requires linked root {int(root_id)}')
+    before = int(getattr(root, 'battle_runtime_flags1a', -1))
+    if not 0 <= before <= 0xFFFF:
+        raise ValueError(f'0x0805BDD0 requires runtime-B +0x1A for root {int(root_id)}')
+    after = before | 0x08
+    root.battle_runtime_flags1a = int(after)
+    if root_unit is not None:
+        root_unit.battle_runtime_flags1a = int(after)
+    raw_sync = _battle_ai_patch_runtime_b_raw_field(
+        state,
+        root,
+        int(root_id),
+        offset=0x1A,
+        size=2,
+        value=after,
+        label='0x0805BDD0',
+    )
+    return {'setter_addr': 0x0805BDD0, 'root_officer_id': int(root_id), 'mask': 0x08, 'before': int(before), 'after': int(after), 'raw_mirror_write': dict(raw_sync)}
+
+
+def _battle_negotiation_settle_modes_08058f38(state: Any, battle: Any) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = []
+    seen_roots: set[int] = set()
+    for mode in range(6):
+        mode_rows = _battle_ai_mode_ring_rows_0803fe9c(state, battle, mode, include_non_heads=True)
+        for officer, _unit in mode_rows:
+            root, _root_unit, root_id = _battle_ai_linked_root_0805a6b8(
+                state,
+                officer,
+                _battle_ai_live_unit_by_officer_id(battle, int(getattr(officer, 'id', -1))),
+            )
+            if root is None or int(root_id) in seen_roots:
+                continue
+            seen_roots.add(int(root_id))
+            rows.append({
+                'mode': int(mode),
+                'officer_id': int(getattr(officer, 'id', -1)),
+                'mode_reclassify_addr': GBA_BATTLE_NEGOTIATION_MODE_RECLASSIFY_ADDR,
+                'active_membership_clear_set_mask': 0x0400,
+                'root_bit_write_0805bdd0': _battle_negotiation_set_root_bit_0805bdd0(state, battle, officer),
+            })
+    return {'addr': GBA_BATTLE_NEGOTIATION_SETTLE_MODES_ADDR, 'mode_reclassify_addr': GBA_BATTLE_NEGOTIATION_MODE_RECLASSIFY_ADDR, 'rows': tuple(rows)}
+
+
+def _battle_negotiation_move_waiting_officer_08009d94(
+    state: Any,
+    officer: Any,
+    target_city: Any,
+) -> dict[str, Any]:
+    if officer is None or target_city is None:
+        raise ValueError('0x08009D94 requires materialized officer and target city')
+    oid = int(getattr(officer, 'id', -1))
+    old_city = _get_city(state, int(getattr(officer, 'city_id', -1)))
+    if old_city is not None:
+        _remove_from_list_once(getattr(old_city, 'stationed_officers', []), oid)
+    _append_unique(getattr(target_city, 'stationed_officers', []), oid)
+    officer.city_id = int(getattr(target_city, 'id', -1))
+    return {'apply_addr': 0x08009D94, 'officer_id': int(oid), 'old_city_id': int(getattr(old_city, 'id', -1)) if old_city is not None else -1, 'target_city_id': int(getattr(target_city, 'id', -1))}
+
+
+def _battle_negotiation_settle_move_08058fb0(
+    state: Any,
+    battle: Any,
+    mode: int,
+    target_city_id: int,
+) -> dict[str, Any]:
+    target_city = _get_city(state, int(target_city_id))
+    if target_city is None:
+        raise ValueError(f'0x08058FB0 target city not found: {target_city_id}')
+    group_rows: list[dict[str, Any]] = []
+    roots = _battle_ai_mode_ring_rows_0803fe9c(state, battle, int(mode), include_non_heads=False)
+    for root, _root_unit in roots:
+        members = _battle_ai_linked_member_officers(state, root)[:3]
+        moves = tuple(
+            _battle_ai_move_single_officer_to_city_0805746c(
+                state,
+                member,
+                int(target_city_id),
+            )
+            for member in members
+        )
+        group_rows.append({
+            'root_officer_id': int(getattr(root, 'id', -1)),
+            'member_officer_ids': tuple(int(getattr(member, 'id', -1)) for member in members),
+            'flags_table_addr': GBA_BATTLE_NEGOTIATION_LINKED_GROUP_FLAGS_ADDR,
+            'flags_u16': tuple(GBA_BATTLE_NEGOTIATION_LINKED_GROUP_FLAGS),
+            'writeback_addr': GBA_BATTLE_RETREAT_PURSUIT_WRITEBACK_ADDR,
+            'writeback_moves_080572a0': moves,
+            'strategic_city_insert_pending_0805ea54': True,
+        })
+    waiting: dict[str, Any] = {}
+    waiting_moves: list[dict[str, Any]] = []
+    if int(mode) == 0:
+        waiting = _battle_ai_officer_list_0800a9e4(state, battle, 0x10)
+        for oid in tuple(waiting.get('officer_ids', ()) or ()):
+            waiting_moves.append(_battle_negotiation_move_waiting_officer_08009d94(
+                state,
+                _get_officer(state, int(oid)),
+                target_city,
+            ))
+    return {
+        'addr': GBA_BATTLE_NEGOTIATION_SETTLE_MOVE_ADDR,
+        'mode': int(mode) & 0xFF,
+        'target_city_id': int(target_city_id) & 0xFF,
+        'group_rows': tuple(group_rows),
+        'waiting_officers_0800a9e4': dict(waiting),
+        'waiting_moves_08009d94': tuple(waiting_moves),
+    }
+
+
+def _battle_negotiation_choose_city(
+    state: Any,
+    battle: Any,
+    candidates: Sequence[Mapping[str, Any]],
+    primary_side: int,
+    explicit_city_id: Any,
+    *,
+    human_force_flags_0201351d: Sequence[int] | None,
+    label: str,
+) -> dict[str, Any]:
+    rows = tuple(dict(row) for row in candidates)
+    primary_id = _battle_ai_primary_active_officer_08040110(state, battle, int(primary_side))
+    primary = _get_officer(state, primary_id)
+    primary_unit = _battle_ai_live_unit_by_officer_id(battle, primary_id)
+    if primary is None:
+        raise ValueError(f'{label} requires side-{int(primary_side)} primary officer')
+    human_gate = _battle_ai_current_officer_gate_0805c5dc(
+        state,
+        battle,
+        primary,
+        human_force_flags_0201351d=human_force_flags_0201351d,
+    )
+    delegated = _battle_ai_linked_root_delegated_0805be20(
+        state,
+        battle,
+        primary,
+        primary_unit,
+    )
+    manual = bool(human_gate['value']) and not bool(delegated['value'])
+    candidate_ids = tuple(int(row.get('city_id', 0xFF)) & 0xFF for row in rows)
+    if manual:
+        if explicit_city_id is None:
+            raise ValueError(f'{label} manual 0x080BF7D8 branch requires destination_city_id_080bf7d8')
+        selected = _battle_ai_required_u16(explicit_city_id, f'{label} destination city')
+        if selected > 0xFF:
+            raise ValueError(f'{label} destination city must be u8, got {selected}')
+        if selected not in candidate_ids:
+            raise ValueError(f'{label} manual destination {selected} is not in {candidate_ids}')
+        reason = 'manual_080bf7d8'
+        picker: dict[str, Any] = {}
+    else:
+        if explicit_city_id is not None:
+            raise ValueError(f'{label} auto 0x08057944 branch cannot take destination_city_id_080bf7d8')
+        picker = _battle_ai_retreat_city_auto_picker_08057944(rows)
+        selected = int(picker.get('selected_city_id', 0xFF)) & 0xFF
+        reason = 'auto_08057944'
+    if selected == 0xFF:
+        raise ValueError(f'{label} native destination chooser produced 0xFF')
+    return {'primary_officer_id_08040110': int(primary_id), 'human_gate_0805c5dc': dict(human_gate), 'delegated_0805be20': dict(delegated), 'manual_080bf7d8': bool(manual), 'auto_picker_08057944': dict(picker), 'candidate_city_ids': tuple(candidate_ids), 'selected_city_id': int(selected), 'reason': reason}
+
+
+def _battle_negotiation_apply_open_08059a28(
+    state: Any,
+    battle: Any,
+    *,
+    destination_city_id_080bf7d8: Any,
+    human_force_flags_0201351d: Sequence[int] | None,
+) -> dict[str, Any]:
+    city_list = _battle_ai_city_candidates_080ac36c(state, battle, 1)
+    current_city = _current_battle_city(state, battle)
+    current_owner = _battle_ai_city_owner_force_080a8960(current_city)
+    candidates = []
+    for cid in tuple(city_list.get('candidate_city_ids', ()) or ()):
+        city = _get_city(state, int(cid))
+        owner = _battle_ai_city_owner_force_080a8960(city)
+        candidates.append({'city_id': int(cid), 'tag': 0x0D if owner == current_owner else 0x0F, 'metric_080a8724': _battle_ai_city_metric_080a8724(city), 'city_owner_force_080a8960': int(owner)})
+    chooser = _battle_negotiation_choose_city(
+        state,
+        battle,
+        candidates,
+        0,
+        destination_city_id_080bf7d8,
+        human_force_flags_0201351d=human_force_flags_0201351d,
+        label='0x08059A28',
+    )
+    selected = int(chooser['selected_city_id'])
+    prisoners = _battle_ai_officer_list_0800a9e4(state, battle, 0x80)
+    prisoner_transfer = _battle_ai_transfer_prisoners_080411fc(
+        state,
+        battle,
+        tuple(prisoners.get('officer_ids', ()) or ()),
+        selected,
+    )
+    gold0 = int(gba_battle_side_local_gold_getter(state, 0)['value'])
+    food0 = int(gba_battle_side_local_food_getter(state, 0)['value'])
+    gold1 = int(gba_battle_side_local_gold_getter(state, 1)['value'])
+    food1 = int(gba_battle_side_local_food_getter(state, 1)['value'])
+    resource_writes = {
+        'gold_side1_add_0803d8a8': gba_battle_side_local_gold_setter(state, 1, min(GBA_BATTLE_LOCAL_GOLD_CAP, gold1 + gold0)),
+        'gold_side0_set_zero_0803d800': gba_battle_side_local_gold_setter(state, 0, 0),
+        'food_side1_add_0803da58': gba_battle_side_local_food_setter(state, 1, min(GBA_BATTLE_LOCAL_FOOD_CAP, food1 + food0)),
+        'food_side0_set_zero_0803d9b0': gba_battle_side_local_food_setter(state, 0, 0),
+    }
+    settle_modes = _battle_negotiation_settle_modes_08058f38(state, battle)
+    settle_move = _battle_negotiation_settle_move_08058fb0(state, battle, 0, selected)
+    return {'addr': GBA_BATTLE_SURRENDER_OPEN_CITY_APPLY_ADDR, 'city_list_080ac36c': dict(city_list), 'candidates': tuple(candidates), 'chooser': dict(chooser), 'prisoner_list_0800a9e4': dict(prisoners), 'prisoner_transfer_080411fc': dict(prisoner_transfer), 'resource_writes': resource_writes, 'settle_modes_08058f38': dict(settle_modes), 'settle_move_08058fb0': dict(settle_move)}
+
+
+def _battle_negotiation_apply_peace_0805a010(
+    state: Any,
+    battle: Any,
+    gold: int,
+    food: int,
+    *,
+    destination_city_id_080bf7d8: Any,
+    human_force_flags_0201351d: Sequence[int] | None,
+) -> dict[str, Any]:
+    gold_i = int(gold) & 0xFFFF
+    food_i = int(food) & 0xFFFF
+    gold1 = int(gba_battle_side_local_gold_getter(state, 1)['value'])
+    food1 = int(gba_battle_side_local_food_getter(state, 1)['value'])
+    resource_writes = {
+        'gold_side0_subtract_0803d900': gba_battle_side_local_gold_subtract(state, 0, gold_i),
+        'gold_side1_add_0803d8a8': gba_battle_side_local_gold_setter(state, 1, min(GBA_BATTLE_LOCAL_GOLD_CAP, gold1 + gold_i)),
+        'food_side0_subtract_0803dab0': gba_battle_side_local_food_subtract(state, 0, food_i),
+        'food_side1_add_0803da58': gba_battle_side_local_food_setter(state, 1, min(GBA_BATTLE_LOCAL_FOOD_CAP, food1 + food_i)),
+    }
+    city_list = _battle_ai_city_candidates_080ac36c(state, battle, 6)
+    target_force = _battle_negotiation_force_for_mode_080402a0(battle, 3)
+    primary_id = _battle_ai_primary_active_officer_08040110(state, battle, 1)
+    primary = _get_officer(state, primary_id)
+    lane = _battle_ai_officer_lane_08006dc8(primary)
+    candidates = []
+    filter_rows = []
+    for cid in tuple(city_list.get('candidate_city_ids', ()) or ()):
+        city = _get_city(state, int(cid))
+        owner = _battle_ai_city_owner_force_080a8960(city)
+        neutral = owner == 0xFF
+        accepted = neutral or owner == target_force
+        row = {'city_id': int(cid), 'city_owner_force_080a8960': int(owner), 'neutral_080aa7c8': bool(neutral), 'target_force_080402a0_mode3': int(target_force), 'accepted': bool(accepted)}
+        if accepted:
+            tag = 0x0F if neutral else (0x0A if lane == int(cid) else 0x0D)
+            candidate = {**row, 'tag': int(tag), 'metric_080a8724': _battle_ai_city_metric_080a8724(city)}
+            candidates.append(candidate)
+            row = candidate
+        filter_rows.append(row)
+    chooser = _battle_negotiation_choose_city(
+        state,
+        battle,
+        candidates,
+        1,
+        destination_city_id_080bf7d8,
+        human_force_flags_0201351d=human_force_flags_0201351d,
+        label='0x0805A010',
+    )
+    settle_modes = _battle_negotiation_settle_modes_08058f38(state, battle)
+    settle_move = _battle_negotiation_settle_move_08058fb0(state, battle, 3, int(chooser['selected_city_id']))
+    return {'addr': GBA_BATTLE_PEACE_APPLY_ADDR, 'payment_gold': gold_i, 'payment_food': food_i, 'resource_writes': resource_writes, 'city_list_080ac36c': dict(city_list), 'filter_rows': tuple(filter_rows), 'candidates': tuple(candidates), 'chooser': dict(chooser), 'settle_modes_08058f38': dict(settle_modes), 'settle_move_08058fb0': dict(settle_move)}
+
+
+def _battle_negotiation_presenter_trace(kind: int, result: bool, envoy_id: int, target_side: int) -> dict[str, Any]:
+    return {
+        'frame_addr': GBA_BATTLE_NEGOTIATION_PRESENTER_FRAME_ADDR,
+        'outcome_addr': GBA_BATTLE_NEGOTIATION_OUTCOME_PRESENTER_ADDR,
+        'envoy_addr': GBA_BATTLE_NEGOTIATION_ENVOY_PRESENTER_ADDR,
+        'kind': int(kind),
+        'result': 1 if bool(result) else 0,
+        'envoy_officer_id': int(envoy_id) & 0xFFFF,
+        'target_side': int(target_side) & 1,
+    }
+
+
+def _battle_negotiation_persist(battle: Any, record: Mapping[str, Any]) -> dict[str, Any]:
+    result = dict(record)
+    battle.last_ceasefire_negotiation = dict(result)
+    history = list(getattr(battle, 'ceasefire_negotiation_history', []) or [])
+    history.append(dict(result))
+    battle.ceasefire_negotiation_history = history[-64:]
+    return result
+
+
+def gba_battle_surrender_handler_08059654(
+    state: Any,
+    actor_id: int,
+    explicit: Mapping[str, Any],
+) -> dict[str, Any]:
+    battle = _battle(state)
+    actor = _get_officer(state, int(actor_id))
+    if battle is None or actor is None:
+        raise ValueError('0x08059654 requires materialized battle and actor')
+    args = dict(explicit)
+    allowed = {'envoy_resolution_080592b0', 'acceptance_confirm_result_080b0108', 'human_force_flags_0201351d'}
+    unknown = set(args) - allowed
+    if unknown:
+        raise ValueError(f'0x08059654 unsupported explicit inputs: {tuple(sorted(unknown))}')
+    mode = _battle_ai_battle_class_0805bc24(actor, _battle_ai_live_unit_by_officer_id(battle, int(actor_id)))
+    envoy = gba_battle_negotiation_envoy_resolver_080592b0(state, battle, mode, 0, args.get('envoy_resolution_080592b0'))
+    envoy_id = int(envoy['return_value_u16'])
+    if envoy_id == 0xFFFF:
+        if set(args) != {'envoy_resolution_080592b0'}:
+            raise ValueError('0x08059654 envoy-cancel branch accepts only envoy_resolution_080592b0')
+        return _battle_negotiation_persist(battle, {'ok': True, 'applied': False, 'handler_addr': GBA_BATTLE_SURRENDER_HANDLER_ADDR, 'branch': 'envoy_cancel_0xffff', 'envoy_resolution_080592b0': envoy, 'action_consumed': False, 'return_value': 0})
+    action = _battle_negotiation_consume_action_0805c194(state, battle, actor)
+    human_flags = args.get('human_force_flags_0201351d')
+    human_gate = _battle_negotiation_mode_human_gate_080401f4(state, battle, 0, human_force_flags_0201351d=human_flags)
+    delegated = _battle_negotiation_primary_not_delegated(state, battle, 0)
+    prompt_branch = bool(human_gate['value']) and bool(delegated['not_delegated'])
+    if prompt_branch:
+        if 'acceptance_confirm_result_080b0108' not in args:
+            raise ValueError('0x08059654 player acceptance branch requires acceptance_confirm_result_080b0108')
+        confirm = _battle_ai_required_u16(args['acceptance_confirm_result_080b0108'], '0x08059654 acceptance confirmation')
+        success = confirm != 0
+        city_gate = _battle_ai_city_candidate_exists_080ac458_selector5(state, battle) if success else {}
+        if success and int(city_gate.get('value', 0)) == 0:
+            success = False
+            outcome = {'branch': 'player_confirm_accept_but_no_selector5_city', 'success': False, 'confirm_result': int(confirm), 'city_gate_080594c4': city_gate, 'rng_calls': ()}
+        else:
+            outcome = {'branch': 'player_confirm_accept' if success else 'player_confirm_reject', 'success': bool(success), 'confirm_result': int(confirm), 'city_gate_080594c4': city_gate, 'rng_calls': ()}
+    else:
+        if 'acceptance_confirm_result_080b0108' in args:
+            raise ValueError('0x08059654 probability branch cannot take acceptance_confirm_result_080b0108')
+        outcome = gba_battle_surrender_chance_080594f0(state, battle, envoy_id)
+        success = bool(outcome['success'])
+    presenter = _battle_negotiation_presenter_trace(0, success, envoy_id, 0)
+    result_write: dict[str, Any] = {}
+    settlement_rows: list[dict[str, Any]] = []
+    if success:
+        result_write = _battle_negotiation_write_result_bytes(battle, 1, 3, '0x08059654')
+        current_city = _current_battle_city(state, battle)
+        if current_city is None:
+            raise ValueError('0x08059654 success requires current battle city')
+        for officer, _unit in _battle_ai_mode_ring_rows_0803fe9c(state, battle, 0, include_non_heads=False):
+            member_actions = []
+            member_moves = []
+            for member in _battle_ai_linked_member_officers(state, officer):
+                member_actions.append(_battle_negotiation_consume_action_0805c194(state, battle, member))
+                member_moves.append(_move_battle_settlement_officer_to_city(state, member, current_city, _battle_ai_officer_owner_force_08006f48(member)))
+            settlement_rows.append({'root_officer_id': int(getattr(officer, 'id', -1)), 'status_clear_tail_addr': GBA_BATTLE_RUN_AWAY_STATUS_CLEAR_TAIL_ADDR, 'member_action_consumes': tuple(member_actions), 'member_settlement_moves_0805ea54': tuple(member_moves)})
+    return _battle_negotiation_persist(battle, {'ok': True, 'applied': bool(success), 'handler_addr': GBA_BATTLE_SURRENDER_HANDLER_ADDR, 'branch': 'success_apply' if success else 'negotiation_failed', 'actor_officer_id': int(actor_id), 'envoy_resolution_080592b0': envoy, 'action_consume_0805c194': action, 'human_gate_080401f4': human_gate, 'primary_delegated_gate': delegated, 'outcome': outcome, 'presenter': presenter, 'result_write': result_write, 'settlement_rows_0805eca4': tuple(settlement_rows), 'return_value': 0})
+
+
+def gba_battle_open_city_handler_08059c64(
+    state: Any,
+    actor_id: int,
+    explicit: Mapping[str, Any],
+) -> dict[str, Any]:
+    battle = _battle(state)
+    actor = _get_officer(state, int(actor_id))
+    if battle is None or actor is None:
+        raise ValueError('0x08059C64 requires materialized battle and actor')
+    args = dict(explicit)
+    allowed = {'envoy_resolution_080592b0', 'acceptance_confirm_result_080b0108', 'destination_city_id_080bf7d8', 'human_force_flags_0201351d'}
+    unknown = set(args) - allowed
+    if unknown:
+        raise ValueError(f'0x08059C64 unsupported explicit inputs: {tuple(sorted(unknown))}')
+    actor_unit = _battle_ai_live_unit_by_officer_id(battle, int(actor_id))
+    actor_side = _battle_ai_side_from_mode_0803ff80(_battle_ai_battle_class_0805bc24(actor, actor_unit))
+    mode = _battle_ai_battle_class_0805bc24(actor, actor_unit)
+    envoy = gba_battle_negotiation_envoy_resolver_080592b0(state, battle, mode, 1, args.get('envoy_resolution_080592b0'))
+    envoy_id = int(envoy['return_value_u16'])
+    if envoy_id == 0xFFFF:
+        if set(args) != {'envoy_resolution_080592b0'}:
+            raise ValueError('0x08059C64 envoy-cancel branch accepts only envoy_resolution_080592b0')
+        return _battle_negotiation_persist(battle, {'ok': True, 'applied': False, 'handler_addr': GBA_BATTLE_OPEN_CITY_HANDLER_ADDR, 'branch': 'envoy_cancel_0xffff', 'envoy_resolution_080592b0': envoy, 'action_consumed': False, 'return_value': 0})
+    target_side = int(actor_side) ^ 1
+    control_mode = 0 if int(actor_side) == 1 else 3
+    human_flags = args.get('human_force_flags_0201351d')
+    human_gate = _battle_negotiation_mode_human_gate_080401f4(state, battle, control_mode, human_force_flags_0201351d=human_flags)
+    delegated = _battle_negotiation_primary_not_delegated(state, battle, target_side)
+    prompt_branch = bool(human_gate['value']) and bool(delegated['not_delegated'])
+    if prompt_branch:
+        if 'acceptance_confirm_result_080b0108' not in args:
+            raise ValueError('0x08059C64 player acceptance branch requires acceptance_confirm_result_080b0108')
+        confirm = _battle_ai_required_u16(args['acceptance_confirm_result_080b0108'], '0x08059C64 acceptance confirmation')
+        success = confirm != 0
+        outcome = {'branch': 'player_confirm_accept' if success else 'player_confirm_reject', 'success': bool(success), 'confirm_result': int(confirm), 'rng_calls': ()}
+    else:
+        if 'acceptance_confirm_result_080b0108' in args:
+            raise ValueError('0x08059C64 probability branch cannot take acceptance_confirm_result_080b0108')
+        outcome = gba_battle_open_city_chance_080599e4(state, battle, envoy_id, actor_side)
+        success = bool(outcome['success'])
+    presenter = _battle_negotiation_presenter_trace(1, success, envoy_id, target_side)
+    apply: dict[str, Any] = {}
+    result_write: dict[str, Any] = {}
+    if success:
+        apply = _battle_negotiation_apply_open_08059a28(state, battle, destination_city_id_080bf7d8=args.get('destination_city_id_080bf7d8'), human_force_flags_0201351d=human_flags)
+        result_write = _battle_negotiation_write_result_bytes(battle, 1, 2, '0x08059C64')
+    elif 'destination_city_id_080bf7d8' in args:
+        raise ValueError('0x08059C64 failure branch does not choose a destination city')
+    action = _battle_negotiation_consume_action_0805c194(state, battle, actor)
+    return _battle_negotiation_persist(battle, {'ok': True, 'applied': bool(success), 'handler_addr': GBA_BATTLE_OPEN_CITY_HANDLER_ADDR, 'branch': 'success_apply' if success else 'negotiation_failed', 'actor_officer_id': int(actor_id), 'actor_side': int(actor_side), 'envoy_resolution_080592b0': envoy, 'human_gate_080401f4': human_gate, 'primary_delegated_gate': delegated, 'outcome': outcome, 'presenter': presenter, 'apply_08059a28': apply, 'result_write': result_write, 'action_consume_0805c194': action, 'return_value': 0})
+
+
+def gba_battle_peace_handler_0805a244(
+    state: Any,
+    actor_id: int,
+    explicit: Mapping[str, Any],
+) -> dict[str, Any]:
+    battle = _battle(state)
+    actor = _get_officer(state, int(actor_id))
+    if battle is None or actor is None:
+        raise ValueError('0x0805A244 requires materialized battle and actor')
+    args = dict(explicit)
+    allowed = {'payment_gold_080e2838', 'payment_food_080e2854', 'envoy_resolution_080592b0', 'acceptance_confirm_result_080b0108', 'destination_city_id_080bf7d8', 'human_force_flags_0201351d'}
+    unknown = set(args) - allowed
+    if unknown:
+        raise ValueError(f'0x0805A244 unsupported explicit inputs: {tuple(sorted(unknown))}')
+    if 'payment_gold_080e2838' not in args:
+        raise ValueError('0x08059E58 requires payment_gold_080e2838')
+    gold = _battle_ai_required_u16(args['payment_gold_080e2838'], '0x08059E58 gold payment')
+    battle.negotiation_payment_gold_0200fdd6 = int(gold)
+    if gold == 0xFFFF:
+        if set(args) != {'payment_gold_080e2838'}:
+            raise ValueError('0x08059E58 gold-cancel branch accepts only payment_gold_080e2838')
+        return _battle_negotiation_persist(battle, {'ok': True, 'applied': False, 'handler_addr': GBA_BATTLE_PEACE_HANDLER_ADDR, 'branch': 'gold_payment_cancel_0xffff', 'payment_chooser_addr': GBA_BATTLE_PEACE_PAYMENT_CHOOSER_ADDR, 'action_consumed': False, 'return_value': 0})
+    available_gold = int(gba_battle_side_local_gold_getter(state, 0)['value'])
+    if gold > available_gold:
+        raise ValueError(f'0x08059E58 gold payment {gold} exceeds side-0 gold {available_gold}')
+    if 'payment_food_080e2854' not in args:
+        raise ValueError('0x08059E58 requires payment_food_080e2854 after gold selection')
+    food = _battle_ai_required_u16(args['payment_food_080e2854'], '0x08059E58 food payment')
+    battle.negotiation_payment_food_0200fdd4 = int(food)
+    if food == 0xFFFF:
+        allowed_cancel = {'payment_gold_080e2838', 'payment_food_080e2854'}
+        if set(args) != allowed_cancel:
+            raise ValueError('0x08059E58 food-cancel branch accepts only the two payment inputs')
+        return _battle_negotiation_persist(battle, {'ok': True, 'applied': False, 'handler_addr': GBA_BATTLE_PEACE_HANDLER_ADDR, 'branch': 'food_payment_cancel_0xffff', 'payment_chooser_addr': GBA_BATTLE_PEACE_PAYMENT_CHOOSER_ADDR, 'payment_gold': int(gold), 'action_consumed': False, 'return_value': 0})
+    available_food = int(gba_battle_side_local_food_getter(state, 0)['value'])
+    if food > available_food:
+        raise ValueError(f'0x08059E58 food payment {food} exceeds side-0 food {available_food}')
+    actor_unit = _battle_ai_live_unit_by_officer_id(battle, int(actor_id))
+    mode = _battle_ai_battle_class_0805bc24(actor, actor_unit)
+    envoy = gba_battle_negotiation_envoy_resolver_080592b0(state, battle, mode, 2, args.get('envoy_resolution_080592b0'))
+    envoy_id = int(envoy['return_value_u16'])
+    if envoy_id == 0xFFFF:
+        allowed_cancel = {'payment_gold_080e2838', 'payment_food_080e2854', 'envoy_resolution_080592b0'}
+        if set(args) != allowed_cancel:
+            raise ValueError('0x0805A244 envoy-cancel branch contains inputs for unreachable later calls')
+        return _battle_negotiation_persist(battle, {'ok': True, 'applied': False, 'handler_addr': GBA_BATTLE_PEACE_HANDLER_ADDR, 'branch': 'envoy_cancel_0xffff', 'payment_gold': int(gold), 'payment_food': int(food), 'envoy_resolution_080592b0': envoy, 'action_consumed': False, 'return_value': 0})
+    human_flags = args.get('human_force_flags_0201351d')
+    human_gate = _battle_negotiation_mode_human_gate_080401f4(state, battle, 3, human_force_flags_0201351d=human_flags)
+    delegated = _battle_negotiation_primary_not_delegated(state, battle, 1)
+    prompt_branch = bool(human_gate['value']) and bool(delegated['not_delegated'])
+    if prompt_branch:
+        if 'acceptance_confirm_result_080b0108' not in args:
+            raise ValueError('0x0805A244 player acceptance branch requires acceptance_confirm_result_080b0108')
+        confirm = _battle_ai_required_u16(args['acceptance_confirm_result_080b0108'], '0x0805A244 acceptance confirmation')
+        success = confirm != 0
+        outcome = {'branch': 'player_confirm_accept' if success else 'player_confirm_reject', 'success': bool(success), 'confirm_result': int(confirm), 'rng_calls': ()}
+    else:
+        if 'acceptance_confirm_result_080b0108' in args:
+            raise ValueError('0x0805A244 probability branch cannot take acceptance_confirm_result_080b0108')
+        outcome = gba_battle_peace_chance_08059f30(state, battle, envoy_id, gold, food)
+        success = bool(outcome['success'])
+    presenter = _battle_negotiation_presenter_trace(2, success, envoy_id, 1)
+    apply: dict[str, Any] = {}
+    result_write: dict[str, Any] = {}
+    if success:
+        result_write = _battle_negotiation_write_result_bytes(battle, 0, 6, '0x0805A244')
+        apply = _battle_negotiation_apply_peace_0805a010(state, battle, gold, food, destination_city_id_080bf7d8=args.get('destination_city_id_080bf7d8'), human_force_flags_0201351d=human_flags)
+    elif 'destination_city_id_080bf7d8' in args:
+        raise ValueError('0x0805A244 failure branch does not choose a destination city')
+    action = _battle_negotiation_consume_action_0805c194(state, battle, actor)
+    return _battle_negotiation_persist(battle, {'ok': True, 'applied': bool(success), 'handler_addr': GBA_BATTLE_PEACE_HANDLER_ADDR, 'branch': 'success_apply' if success else 'negotiation_failed', 'actor_officer_id': int(actor_id), 'payment_chooser_addr': GBA_BATTLE_PEACE_PAYMENT_CHOOSER_ADDR, 'payment_gold': int(gold), 'payment_food': int(food), 'envoy_resolution_080592b0': envoy, 'human_gate_080401f4': human_gate, 'primary_delegated_gate': delegated, 'outcome': outcome, 'presenter': presenter, 'result_write': result_write, 'apply_0805a010': apply, 'action_consume_0805c194': action, 'return_value': 0})
+
+
 def _battle_primary_ceasefire_handler_0805a528(
     state: Any,
     battle: Any,
@@ -8674,6 +9758,7 @@ def _battle_primary_ceasefire_handler_0805a528(
         'menu_local_xy_080363a8',
         'visible_choice_080bf360',
         'subhandler_call_trace_080cbb34',
+        'executable_subhandler_call_080cbb34',
     }
     if set(args) - expected_keys:
         raise ValueError(f'0x0805A528 unsupported explicit inputs: {tuple(sorted(set(args) - expected_keys))}')
@@ -8690,15 +9775,41 @@ def _battle_primary_ceasefire_handler_0805a528(
         'visible_scan': tuple(scan),
     }
     if raw_slot is None:
-        if args.get('subhandler_call_trace_080cbb34') is not None:
-            raise ValueError('0x0805A528 cancel branch cannot include nested handler trace')
+        if args.get('subhandler_call_trace_080cbb34') is not None or args.get('executable_subhandler_call_080cbb34') is not None:
+            raise ValueError('0x0805A528 cancel branch cannot include a nested handler call')
         return {**base, 'branch': 'menu_cancel_0xffff'}
-    lower = _battle_player_explicit_lower_trace(
-        args.get('subhandler_call_trace_080cbb34'),
-        '0x0805A528 selected negotiation handler',
-    )
     command_id = int(GBA_BATTLE_CEASEFIRE_COMMAND_IDS[raw_slot])
     dispatch_ptr = int(GBA_BATTLE_CEASEFIRE_DISPATCH[raw_slot])
+    supplied = sum(
+        value is not None
+        for value in (
+            args.get('subhandler_call_trace_080cbb34'),
+            args.get('executable_subhandler_call_080cbb34'),
+        )
+    )
+    if supplied != 1:
+        raise ValueError('0x0805A528 selected slot requires exactly one explicit or executable nested handler')
+    mode = 'explicit_trace'
+    side_effects_excluded = True
+    if args.get('executable_subhandler_call_080cbb34') is not None:
+        child_args = args['executable_subhandler_call_080cbb34']
+        if not isinstance(child_args, Mapping):
+            raise ValueError('0x0805A528 executable nested handler call must be a mapping')
+        handlers = {
+            0: gba_battle_surrender_handler_08059654,
+            1: gba_battle_open_city_handler_08059c64,
+            2: gba_battle_peace_handler_0805a244,
+        }
+        lower = dict(handlers[int(raw_slot)](state, int(actor_id), child_args))
+        if not bool(lower.get('ok', False)):
+            raise ValueError(f'0x0805A528 nested negotiation handler rejected explicit inputs: {lower}')
+        mode = 'executable_handler'
+        side_effects_excluded = False
+    else:
+        lower = _battle_player_explicit_lower_trace(
+            args.get('subhandler_call_trace_080cbb34'),
+            '0x0805A528 selected negotiation handler',
+        )
     lower = _battle_primary_nested_handler_consistency(
         lower,
         raw_slot=int(raw_slot),
@@ -8714,10 +9825,11 @@ def _battle_primary_ceasefire_handler_0805a528(
         'selected_dispatch_ptr_thumb': int(dispatch_ptr),
         'nested_handler': {
             'indirect_call_addr': GBA_BATTLE_NESTED_MENU_INDIRECT_CALL_ADDR,
-            'call_mode': 'explicit_trace',
+            'call_mode': str(mode),
             'trace': dict(lower),
             'handler_r0_ignored': True,
         },
+        'nested_handler_side_effects_excluded': bool(side_effects_excluded),
     }
 
 
@@ -11734,6 +12846,14 @@ def _battle_ai_city_candidate_filter_080ac090(state: Any, current_city: Any, can
         elif selector_i & 0x01 and same_owner:
             accepted = True
             reason = 'selector_0x01_accepts_same_owner'
+        elif (
+            selector_i & 0x02
+            and current_owner != 0xFF
+            and candidate_owner != 0xFF
+            and candidate_owner != current_owner
+        ):
+            accepted = True
+            reason = 'selector_0x02_accepts_different_non_neutral_owner'
     return {
         'filter_addr': GBA_BATTLE_CITY_CANDIDATE_FILTER_ADDR,
         'selector': selector_i,
@@ -11748,7 +12868,8 @@ def _battle_ai_city_candidate_filter_080ac090(state: Any, current_city: Any, can
     }
 
 
-def _battle_ai_retreat_city_candidates_080ac36c_selector5(state: Any, battle: Any) -> dict[str, Any]:
+def _battle_ai_city_candidates_080ac36c(state: Any, battle: Any, selector: int) -> dict[str, Any]:
+    selector_i = int(selector) & 0xFFFF
     city_info = _battle_ai_current_battle_city_id_0200f450_7(battle)
     city = _get_city(state, int(city_info.get('city_id', -1) or -1))
     ids: list[int] = []
@@ -11762,19 +12883,28 @@ def _battle_ai_retreat_city_candidates_080ac36c_selector5(state: Any, battle: An
             candidate = _get_city(state, cid)
             if cid < 0 or cid == 0xFF or candidate is None:
                 continue
-            rec = _battle_ai_city_candidate_filter_080ac090(state, city, candidate, 5)
+            rec = _battle_ai_city_candidate_filter_080ac090(
+                state,
+                city,
+                candidate,
+                selector_i,
+            )
             trace.append(rec)
             if bool(rec.get('accepted', False)) and cid not in ids:
                 ids.append(cid)
     return {
         'builder_addr': GBA_BATTLE_RETREAT_CITY_LIST_BUILDER_ADDR,
-        'selector': 5,
+        'selector': int(selector_i),
         'filter_addr': GBA_BATTLE_CITY_CANDIDATE_FILTER_ADDR,
         'current_city': dict(city_info),
         'candidate_city_ids': tuple(ids),
         'scan_city_ids': tuple(ids),
         'scan_trace': tuple(trace),
     }
+
+
+def _battle_ai_retreat_city_candidates_080ac36c_selector5(state: Any, battle: Any) -> dict[str, Any]:
+    return _battle_ai_city_candidates_080ac36c(state, battle, 5)
 
 
 def _battle_ai_active_battle_officer_ids(battle: Any) -> tuple[int, ...]:

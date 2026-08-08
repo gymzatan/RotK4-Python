@@ -541,11 +541,18 @@ runtime 结果。
   按 side-1-first 的 ruler/ring 优先级只写 `[5]/[6]`，保持零 RNG、零 route-work，
   并已接入 `0x08023562`、BC54、BD8C 和 `0x0804CE30`。selector `4` 只标记
   `0x080506E4` continuation pending，不提前结算。
+- `0x0805A528` 下 `降伏勧告 / 開城 / 和議` 三条谈判已闭合并接入 executable
+  nested handler：21 段完整 ROM body、逐段 Thumb BL、全 ROM direct caller、
+  `0x081E4B48/0x081E4B50` 表和 `0x080CBB34` 间接桥均有固定证据。使者自动/手动
+  选择、10% gate 的 `rand(100)`、空候选 `0x08071500(0)` 与显式陈旧栈值、三套
+  接受概率、支付、城市 selector `1/5/6`、资源转移、runtime-B action-end/bit8、
+  `[5]/[6]=01 03 / 01 02 / 00 06` 和 `0x080572A0` 延迟战略插城边界均有 raw-diff
+  fixture；取消、拒绝、无城市、资源不足和缺失输入都不选 fallback。
 
 开放的子系统行为：
 
-- 三条停战谈判、`0x08057008/0x0805815C/0x08058E28` 玩家撤退深层 tail、
-  `0x0804B7F4` 出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
+- `0x08057008/0x0805815C/0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
+  出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
   executable C200/BD8C/BC54/32EF0/2C85C 桥、32EF0 的 11 个顶层 wrapper、落雷
   raw slot 7 与 2C85C 七个 handler 已接入，但 primary 下层未因此整体闭合。
 - `0x080506E4` decisive-battle continuation、结果 presenter/side-switch 的完整上层
@@ -628,7 +635,7 @@ runtime 结果。
 本轮实际 focused 结果：
 
 - ROM-anchored strategic audit：`226/226`。
-- ROM-anchored battle gameplay audit：`77/77`；其中 C00C/C200 focused fixture 覆盖
+- ROM-anchored battle gameplay audit：`78/78`；其中 C00C/C200 focused fixture 覆盖
   body/BL、chooser/widget/command、load-success init-work raw diff 和 executable
   C3FC→C200→BD8C bridge；BC54 fixture 覆盖 17 个 BL、三类 target、五个 reject
   gate、shared tail、root rebind 和 BD8C executable call；32EF0 fixture 覆盖
@@ -644,12 +651,15 @@ runtime 结果。
   return 和 raw diff，BF6C fixture 覆盖 predicate/apply、两种 ordinary 公式、siege
   范围、开门 tails、RNG 与 raw diff；落雷 fixture 覆盖九段 body/BL/caller、
   availability、确认、caster、三段目标 RNG、陈旧 scratch、玩家/COM 共用 apply 和
-  runtime-B/兵力/粮/action-end/route-work 差分。
+  runtime-B/兵力/粮/action-end/route-work 差分；停战谈判 fixture 覆盖 21 段
+  body、BL/caller、自动/手动/空候选使者、三套概率与 RNG 顺序、支付/城市选择、
+  成功/拒绝/取消/无城市/资源不足，以及 runtime-A/B、battle/current-city work、
+  city table、global、位置和 route-work 前后差分。
 - 32EF0 的 11 个 primary 顶层 wrapper fixture 逐项覆盖完整 body hash、BL 顺序、
   direct caller、两组 nested menu table、`0x080CBB34` thunk、native return、稀疏
   visible mapping、retreat 三分支、停战三 subslot、情報 loop、委任 raw mirror 写回和
-  消火 executable state diff；落雷 raw slot 7 已执行；缺失谈判/撤退深层 tail/出阵
-  editor 结果均严格报错。
+  消火 executable state diff；落雷 raw slot 7 与三条停战 handler 已执行；缺失撤退
+  深层 tail/出阵 editor 结果均严格报错。
 - unresolved-battle 四语言 save/load/resolve 通过；strict save/schema regression
   `4/4`，package reproducibility `4/4`；新增 raw mirror 字段的
   encode/decode/re-encode 闭合。
@@ -670,8 +680,8 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `77/77`、四语言 battle UI、四语言 interactive flow 和四语言
-  battle save/load audit 通过；当前直接修改的四个 Python 文件 `py_compile` 通过；
+- battle gameplay `78/78`、四语言 battle UI、四语言 interactive flow 和四语言
+  battle save/load audit 通过；本轮直接修改的两个 Python 文件 `py_compile` 通过；
   battle command-label regression 为 `34/34`，command-surface regression 为 `28/28`。
 - `gba_battle_ai_regression.py` 当前在 scene-loop fixture 因 battle init-work raw
   mirror 未物化而被 `0x0804C818` 严格路径拒绝；command corpus 的 0x64-byte

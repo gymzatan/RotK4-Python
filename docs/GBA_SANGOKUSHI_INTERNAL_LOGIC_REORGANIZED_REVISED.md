@@ -6701,8 +6701,9 @@ return 1
         `0x0200FA3C`。`0x08032EF0/0x0802C85C` 两个 dispatcher 本体也不拥有这些
         动作写入。2C85C 的七个 table handler 已分别接入并把副作用归属到 handler；
         32EF0 的 11 个 primary 顶层 wrapper 与落雷 raw slot 7 已可执行。其明确开放
-        边界只保留为三条停战谈判、`0x08057008/0x0805815C/0x08058E28`
-        玩家撤退深层 tail 和 `0x0804B7F4` 出阵 editor/materialize。AE20 只拥有已闭合的
+        边界只保留为 `0x08057008/0x0805815C/0x08058E28` 玩家撤退深层 tail 和
+        `0x0804B7F4` 出阵 editor/materialize。三条停战谈判已经由同一 executable
+        bridge 进入精确 handler；AE20 只拥有已闭合的
         `[5]/[6]` 结果转换
 
     - **battle-side reinforcement deployment / occupied-target resolver**
@@ -10499,7 +10500,7 @@ while True:
       `0x0804C088`、`0x0804AF68`、`0x0804C00C/0x0804C200`、
       `0x0804BC0C/0x0804BD64` 和 `0x0804BD8C` context target bridge 已接入，
       其中 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 与 `0x08032EF0`
-      11 个 primary 顶层 wrapper 与 `0x08056340` 落雷已接入；仍开放的是三条停战谈判、
+      11 个 primary 顶层 wrapper、`0x08056340` 落雷与三条停战谈判已接入；仍开放的是
       三条玩家撤退深层 tail、`0x0804B7F4` 出阵 editor/materialize 和其余 primary
       下层结果本体；
       `0x0802C85C` 的七个具体 handler 已可执行，但这只闭合 enemy-target apply
@@ -14253,7 +14254,8 @@ epilogue:
 - 两张表都经 `0x080CBB34 = bx r1; mov r8,r8` 间接调用。Python 对稀疏
   availability 使用 visible order 映射；`計略` 九个 raw slot 均已可执行，其中
   `0x08056340` 落雷要求显式确认结果，且只在 ROM 会读取陈旧目标 scratch 的零候选
-  分支要求显式提供 `0x020106A8[0]`；`停戦` 三条谈判本体仍要求显式 trace。
+  分支要求显式提供 `0x020106A8[0]`；`停戦` 三条谈判本体均已进入 executable
+  handler，仍允许显式 trace 作为隔离取证模式。
 
 - 11 个顶层 wrapper 的 native `r0`：
   - `委任 / 0x0804B5FC` 原样返回 `0x0804B554` 的 `0/1`
@@ -14274,9 +14276,9 @@ epilogue:
   - `出陣` 执行 `0x08040AC0 / 0x08040834` 容量、`0x0803DD7C` 配置格、
     `0x0800A9E4` 显式候选及 `0x08007AB4(...,0x80)` 过滤；非空时
     `0x0804B7F4` editor 结果仍必须显式提供
-- 因而这里闭合的是 **11 个 primary 顶层 wrapper、落雷 raw slot 7 与 32EF0
-  executable bridge**；三条停战谈判、三条玩家撤退 tail 和出阵 editor/materialize
-  仍未闭合。缺少这些明确下层结果时 Python 直接报错，不会另选命令或补默认结果。
+- 因而这里闭合的是 **11 个 primary 顶层 wrapper、落雷 raw slot 7、三条停战谈判
+  与 32EF0 executable bridge**；三条玩家撤退 tail 和出阵 editor/materialize
+  仍未闭合。缺少尚未闭合边界的明确下层结果时 Python 直接报错，不会另选命令或补默认结果。
 
 - `0x08032B44(command_id)`：
   - exact 到：
@@ -14335,6 +14337,163 @@ return 0
       - `0x080E2800 = 開城の申出を\n受け入れますか？`
       - `0x080E28AC = 和議の申し出を\n受け入れますか？`
       - `0x080E2838 / 0x080E2854` = `金をいくら支払いますか？ / 兵糧をいくら支払いますか？`，属于 `和議` pay-off branch
+    - 三条谈判本体、共享使者桥和结算 helper 的完整 ROM body 已固定：
+
+```text
+08059108..08059238  d9056ba2835bc79a07bc830b2c6f20f11a32e55c368871edc4ab94f97a385481
+08059238..080592B0  c469937b520f8bbf82779fcbd5bcc5d992a8aa7d495fe3f43904a6c8b500cae9
+080592B0..08059300  ca380457f6a9d1c436b4ab7dd788927cce907dbffdba3909e646fd33783ca4c2
+08059300..08059354  7d5d5e7be6296c3f8f369f9444d46e87b1b13fe6bfec4c483bad11048efbe7b8
+08059354..0805940C  4f62cb79d16a5a606548c61a67eaf1311c9f1374df4aa7e88663d7a1820285c1
+0805940C..080594C4  fbb82d9c8d6d42a4cfe63900a6d9a5729be16e13b568a430ae552e4d9f1a0fc2
+080594C4..080594F0  7f2452b40314342fa1b4a9b785143381c530bed91b033b1a2e83ca3007cce8fb
+080594F0..08059654  827327fe654aab8ff358c56bd277938120b9daeb978febe458ea91f2008da555
+08059654..08059860  8be06d19adff3566c8ba46dac902140e720c1fcbe54474e4f5a34c9dba2ae72d
+08059860..08059960  1e390be9e23c22b1a6f29eb4f127a61be528c09a284a3c060aa22d72b0864374
+08059960..080599E4  b9559b804d15bf59365e31f9afb136a183255be7ba915663f932141cd355dc38
+080599E4..08059A28  640e1678665ba09716ed0e0d995b3dee868c5dc0f1e0e7e0730740e796e8eb0b
+08059A28..08059C64  26eeb0d359d7a238b54ec2ad3bd46525609c0c84829989550f4b589ce6a5c64c
+08059C64..08059E54  2dc407fa12cfdf57282287a3db21043e74b182d54c47bf5e0f133e864f921427
+08059E58..08059F30  4b9d2e4e29d999972cd0d0fe5799e8ff50fdf24f0f364bb3e27facda63e7c089
+08059F30..0805A010  82735de233093a206ee9bdb8904f0f5b8fbca78fb98e74af7ac558829c69d1f1
+0805A010..0805A244  9fdd6b7b36efd1cc12a2805669bc69c94c99967c9efffed8fd822dbec2692f03
+0805A244..0805A3B8  86d339908455b49b6e27c3c8933ae7125552e8de02a4424d540fed0faa98ab27
+0805A3B8..0805A528  062746157ab52b1db7503f69fbe3e0fae37a86bc510737d8ff8791806055d26b
+08058F38..08058FB0  a8813cf4a6e71c2b7b2637ced1bc3b82496dec55111fe636fe42e46b3cab0add
+08058FB0..08059108  c7a6a39d3b9035e590fd91530b5eeb51427f1ddf218eda65bd7630da5c55edcf
+```
+
+    - 三个主 handler 没有直接 `BL` caller，而是由 `0x081E4B50` 经
+      `0x0805A528 -> 0x080CBB34` 间接进入。完整 ROM 扫描得到的关键直接 caller 为：
+
+```text
+080592B0 <- 0805967A, 08059C98, 0805A278
+08059354 <- 080597B4, 08059DEA, 0805A354
+0805940C <- 080597C4, 08059DFA, 0805A362
+080594C4 <- 080595DA, 08059748
+080594F0 <- 08059796
+08059860 <- 08059A04
+08059960 <- 08059A14
+080599E4 <- 08059DBE
+08059A28 <- 08059E08
+08059E58 <- 0805A258
+08059F30 <- 0805A338
+0805A010 <- 0805A38E
+0805A3B8 <- 0805A538
+08058F38 <- 08059C48, 0805A22C
+08058FB0 <- 08059C54, 0805A238
+```
+
+    - 主体中的 Thumb `BL` 顺序也由 ROM 固定；下面列出拥有 gameplay 写回的五段，
+      `battle_gameplay_audit.py` 逐地址校验全部 21 段而不是只检查这份摘要：
+
+```text
+08059654:
+  BBECC,5BC24,592B0,5B044,5C194,5BD18,40110,773FC,BC1FC,7F768,
+  BC254,401F4,40110,5BE20,7F5B0,B0108,594C4,7F5B0,B1590,594F0,
+  59354,5940C,3FE9C,5A890,5B044,5C194,5ECA4
+08059A28:
+  AC36C,A8960,A8960,40110,5C5DC,5BE20,08034,7F5B0,BF7D8,A830C,
+  AA960,7F5B0,B1590,57944,411FC,3D854,3D8A8,3D800,3DA04,3DA58,
+  3D9B0,58F38,58FB0
+08059C64:
+  BBECC,5BD18,5BC24,592B0,40110,773FC,BC1FC,7F768,BC254,401F4,
+  40110,5BE20,7F5B0,18EA0,B0108,599E4,59354,5940C,59A28,5B044,5C194
+0805A010:
+  3D900,3D8A8,3DAB0,3DA58,AC36C,40110,AA7C8,A8960,402A0,06DC8,
+  5C5DC,5BE20,08034,7F5B0,BF7D8,57944,58F38,58FB0
+0805A244:
+  BBECC,59E58,5BC24,592B0,5BD18,40110,773FC,BC1FC,7F768,BC254,
+  401F4,40110,5BE20,B0108,59F30,59354,5940C,5A010,5B044,5C194
+```
+
+    - `0x08059108 -> 0x080592B0` 的使者选择顺序如下：
+      1. `0x080409BC(mode)` 收集 runtime-A `+0x0C bit 0` 命中的 linked members。
+      2. `0x0805913E` 调 `0x08071468(10)`；该 helper 内部是
+         `0x08071500(100)`，即一次 `rand(100) < 10`，不是 `rand(10)`。
+      3. 若返回非零，`0x08059154` 再调 `0x08071500(candidate_count)`，按索引读取
+         栈上 `r7+4` 的 halfword 候选。若 count 为零，`0x08071500(0)` 返回零且不推进
+         RNG，`0x08059160..0x08059162` 仍读取栈上陈旧 halfword；Python 只接受显式
+         `stale_auto_candidate_stack_u16`，不猜该值。
+      4. 候选经 `0x0805BEA8`；linked-root `+0x1A bit 0x20` 非零时改成 `0xFFFF`。
+         否则显示 `0x080B00D8` 确认；确认零同样改成 `0xFFFF`。
+      5. `0x08059108` 返回 `0xFFFF` 时，`0x08059238` 用 `0x08040AC0(mode,0)`
+         的 root 列表进入手动 chooser；chooser `0xFFFF` 是原样取消，不结束行动。
+
+    - `降伏勧告 / 0x08059654`：
+      - 使者确定后立即执行
+        `0x0805C194(actor, 0x0805B044(actor))`，即 runtime-B `+0x16=0`、
+        `+0x1A bit 0x80=1`。使者取消发生在此前，所以不消耗行动。
+      - side 0 主将属于人控且未委任时，成功条件是显式确认非零，并且
+        `0x080594C4 -> 0x080AC458(selector=5)` 至少存在一个城市；确认接受但无城市
+        转为谈判失败，不选择默认城市。
+      - 非上述人控分支走 `0x080594F0`：side-0 ruler flag 非零失败；side-0 主将的
+        `ambition=0x0800837C`、`aggressive=0x080084B0` 必须满足
+        `5*ambition + 3*aggressive <= 60`；mode-0 force 与使者 force 的
+        `0x08060B34` 关系必须 `<=59`。随后令
+        `a=side0_troops//100`、`b=side1_troops//100`；`a!=0` 时
+        `ratio=b//a` 且必须 `>20`，`a=b=0` 失败，只有 `a=0,b!=0` 时
+        `ratio=100`。selector-5 城市存在后，先调用
+        `chance(min(8*ambition+6*aggressive,100))`，该调用命中反而失败；未命中才调用
+        `chance(min(ratio,100))`，第二次命中才成功。
+      - 成功写 `0x0200F450[5:7]=01 03`，再由 `0x0805ECA4` 遍历 mode-0 linked
+        group：每个成员结束行动并经 `0x0805EA54 -> 0x08009924` 插入当前战斗城市。
+        因而本分支会写 runtime-A 战略城市链；battle global、route-work、战场坐标和
+        朝向不变。失败不写 `[5]/[6]`，但已选使者的行动仍结束。
+
+    - `開城 / 0x08059C64`：
+      - 使者取消不结束行动；使者确定后，目标侧人控且未委任时以显式确认决定，
+        否则 `0x080599E4` 按 actor side 分发。
+      - actor side 为 `1` 时走 `0x08059860`：mode-0 force 与使者 force 关系
+        `<=69`；若 side-0 百人兵力非零，`side1//side0 > 10`；side-0 主将满足
+        `6*ambition+4*aggressive<=60`；最后
+        `chance(min(7*ambition+5*aggressive,100))`。
+      - actor side 为 `0` 时走 `0x08059960`：side-1 ruler flag 非零直接接受；否则
+        mode-3 force 与使者 force 关系 `<=79`，最后按 side-1 主将的
+        `chance(80-6*aggressive)` 决定。
+      - 成功先执行 `0x08059A28`：`0x080AC36C(selector=1)` 建城市候选，side-0
+        主将人控且未委任时用 `0x080BF7D8`，否则 `0x08057944`；
+        `0x080411FC` 转移 `0x0800A9E4(selector=0x80)` 俘虏；side 0 的全部金粮加到
+        side 1 并 cap `9999`，side 0 清零；随后 `0x08058F38` 和
+        `0x08058FB0(mode=0,destination)`。成功结果字节为 `01 02`。
+      - 无论接受还是拒绝，已经选定使者后都在末尾执行一次 actor action-end。战场
+        坐标、朝向、battle global 和 route-work 不变。
+
+    - `和議 / 0x0805A244`：
+      - `0x08059E58` 先选金、再选粮；任一 chooser 返回 `0xFFFF` 都在选使者和
+        action-end 之前返回。支付值必须来自 side-0 精确资源 lane，超出资源的输入不被
+        Python 接受，也不会截断或改选。
+      - 使者取消同样不结束行动。目标 side 1 人控且未委任时以显式确认决定；否则
+        `0x08059F30` 先拒绝 side-1 ruler flag，要求 mode-3 force 与使者 force 关系
+        `<=59`，side-1 主将满足 `6*ambition+4*aggressive<=60`，再计算
+        `score=5*gold+food`、`threshold=min(score//450,100)`，调用一次 chance。
+      - 成功写 `0x0200F450[5:7]=00 06`，再由 `0x0805A010` 从 side 0 扣所选金粮、
+        给 side 1 加同量并 cap `9999`；`0x080AC36C(selector=6)` 先收集无主城或异
+        owner 非空城，再只保留无主城或 mode-3 force 的城市。tag 为：无主 `0x0F`；
+        主将 lane 等于该城 `0x0A`；其余 `0x0D`。side-1 主将决定手动
+        `0x080BF7D8` 或自动 `0x08057944`，最后执行 `0x08058F38` 与
+        `0x08058FB0(mode=3,destination)`。
+      - 接受或拒绝都在 presentation/apply 后结束 actor 行动；拒绝不转移金粮、不写
+        结果字节。支付取消和使者取消都不结束行动。
+
+    - 两条共享结算 helper 的持久写回边界：
+      - `0x08058F38` 的 BL 顺序是 `0x0803FF10 -> 0x0805A890 -> 0x0805ED5C`；
+        它逐 mode 重分类 active membership，并由 `0x0805BDD0` 给各 linked root 的
+        runtime-B `+0x1A` 置 `bit 0x08`。active `0x0400` clear/set 的最终值不变，
+        因而 focused final-state diff 不伪造一次净 runtime-A 变化。
+      - `0x08058FB0` 的 BL 顺序是
+        `0x0803FE9C,0x0805A890,0x0805AB40,0x080572A0,0x0800A9E4,0x08009D94`；
+        `0x081E4A98` 三个 linked-member flag 精确为 `1,1,1`。这里直接调用的是
+        `0x080572A0`，不是 `0x0805EA54`；所以 handler 层只写战略撤离目标/高层城市
+        归属镜像，runtime-A owned-officer 链插入继续由已有 battle settlement 的
+        `0x0805EA54 -> 0x08009924` 完成。mode 0 另把
+        `0x0800A9E4(selector=0x10)` 的 waiting officers 经 `0x08009D94` 移到目标城。
+      - 三个 handler 自身都固定返回 `0`，不切 current mode、不推进 round，也不直接
+        调 `0x0804AE20`；它们只写上述结果字节，实际 unit/mode/round/battle 结束仍由
+        `0x08032EF0 -> 0x0804BC54 -> 0x0804BD8C` 后续 result converter/scene loop 决定。
+      - focused raw diff 覆盖成功、拒绝、使者取消、支付取消、selector-5 无城市、
+        空使者候选的陈旧栈值、资源不足与缺失显式输入；三条路径均保持 route-work，
+        不另选使者、城市、支付、谈判或动作。
   - index 3 / `0x080311A4` = top-level `消火`
     - `0x0805B670(selected)` 现已可直接落成 linked-root commander effective leadership / 统率
     - exact flow：
