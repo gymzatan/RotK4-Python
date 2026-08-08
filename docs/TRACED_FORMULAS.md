@@ -3443,11 +3443,15 @@ shell，`0x08011838` 已执行为 prisoner-return/exchange packet：它通过
 `0x08010814`、邻城目标 helper `0x08010B08`、招募 helper `0x080108DC`、招募解析核心
 `0x0809A560`、以及 mole 概率 helper `0x0800C244(target)`
 已闭合为可执行 surface；recruit-used 迁移 wrapper
-`0x0800A2AC -> 0x0800A0BC` 的 mode `1`/`3` 路径已执行到
-`0x08009AF8`/`0x08009C04` 移除、owner/loyalty/runtime-B 清理、以及
-`0x08009924` 非 root 城市插入。其它 `0x0800A2AC` 调用/mode，以及
-`0x08009924` invalid-city / linked-root 插入分支仍在此 recruit surface
-之外。资源平衡 child path 中的本地俘虏随机
+`0x0800A2AC -> 0x0800A0BC` 的 mode `0/1/3` 路径已执行到
+`0x08009640`/`0x08009AF8`/`0x08009C04` 移除、owner/loyalty/runtime-B 清理、
+以及 `0x08009924` 城市插入；mode `0` 包含 `0x08009590` 链头职类替代选择。
+`0x08009F88` 的 mode `0` 分数为
+`min(u16(100 - ((loyalty >> 2) + profile_distance)), 100)`，mode `1/2/3` 为
+`min(u16(100 - ((profile_distance + 20) // 2)), 100)`；ROM jump table
+`0x08009FE8..0x08009FF4` 分别指向 `0x0800A004/0x0800A020/0x0800A020/0x0800A020`。
+当前 wrapper 未授权 mode
+`2`，Python 明确拒绝。资源平衡 child path 中的本地俘虏随机
 selector helper 也已闭合：`0x080116A4` 和 `0x08011744` 从城市链俘虏候选表
 `0x020106A8` 选择武将，`0x080117E4` 从 `0x020109F6` 选择候选势力。
 
@@ -3520,12 +3524,19 @@ max5 分和 `0x0800827C(target)` profile family：family 非零或 max5 大于 `
 `0x08008EB0(target)` 标记目标并返回 `1`；
 非零结果则按 `0x08007C38(actor)` 选择 `0x0800A2AC(actor, city, mode)` 的 mode
 `3` 或 `1`；这两条 recruit-used 迁移路径直接执行 `0x0800A2AC -> 0x0800A0BC`。
-非 recruit 调用、非 mode `1`/`3`，以及 `0x08009924` 的 invalid-city /
-linked-root 插入分支仍是显式边界。
 `0x08010B08(city)` 也已闭合为可执行 helper：依次扫描六个
 `0x080AAACC(city, slot)` 邻城槽，跳过 `0xFF`、`0x080AA7C8` 判定为无效的
 城市、`0x080A8960` 判定为同势力的城市，以及 `0x080ACA08` 居民数不大于
 `1` 的城市；命中时返回第一个邻城 ID，没有命中则返回 `0xFF`。
+跨归属 COM 入口 `0x08015E20 -> 0x0801621C -> 0x08010BA4` 也已闭合：它先从
+本城候选取得发起武将和 current city，再由 `0x08010B08` 选择异 owner 且驻将数
+大于一的邻城，由 `0x08010814(current, selected, 1)` 选择邻城被登用武将，按
+`min(0x0800F244(current) >> 1, 1000)` 取携金上限，并调用
+`0x0809A560(本城发起武将, 邻城被登用武将, mode, 1, carry_gold)`。成功时调用
+`0x0809ACA0(selected, 邻城被登用武将, current)`、扣本城金并做 bitmask；失败时
+跳过三者，但两者最终都 action-mark 本城发起武将并返回 `1`。`0x0809ACA0` 的
+城市转属特例要求 selected city selector count 等于一，与 `0x08010B08` 的驻将数
+大于一 gate 互斥，因此该 COM 入口只迁移武将，不取得该城。
 `0x08011568` 已闭合为 child-D shell：读取 `0x0201069E` 后通过
 `0x080085C0(head, 0x32)` 计算入口概率，并用 `0x08071468` gate；命中后
 扫描武将 id `1..400`，逐个执行 `0x08006F48`、`0x080071E0`、

@@ -29056,6 +29056,18 @@ def audit_recruit_relocate_wrapper_0800a2ac() -> None:
             "0x08009C04",
         ),
         (
+            strategic_ai_module.GBA_RECRUIT_RELOCATE_REPLACEMENT_SELECT_08009590_ADDR,
+            strategic_ai_module.GBA_RECRUIT_RELOCATE_REPLACEMENT_SELECT_08009590_END_ADDR,
+            strategic_ai_module.GBA_RECRUIT_RELOCATE_REPLACEMENT_SELECT_CALL_WINDOW_08009590,
+            "0x08009590",
+        ),
+        (
+            strategic_ai_module.GBA_RECRUIT_RELOCATE_OWNED_REMOVE_08009640_ADDR,
+            strategic_ai_module.GBA_RECRUIT_RELOCATE_OWNED_REMOVE_08009640_END_ADDR,
+            strategic_ai_module.GBA_RECRUIT_RELOCATE_OWNED_REMOVE_CALL_WINDOW_08009640,
+            "0x08009640",
+        ),
+        (
             strategic_ai_module.GBA_CITY_FLAGS56_CLEAR_SETTER_080AA5A4_ADDR,
             strategic_ai_module.GBA_CITY_FLAGS56_CLEAR_SETTER_080AA5A4_END_ADDR,
             strategic_ai_module.GBA_CITY_FLAGS56_CLEAR_SETTER_CALL_WINDOW_080AA5A4,
@@ -29109,6 +29121,11 @@ def audit_recruit_relocate_wrapper_0800a2ac() -> None:
         (0x0800A26A, 0x2805),
     ):
         _assert(_rom_u16_at(rom, addr) == expected, f"0x0800A0BC halfword changed at {addr:#010x}")
+    _assert(
+        tuple(_rom_u32_at(rom, addr) for addr in (0x08009FE8, 0x08009FEC, 0x08009FF0, 0x08009FF4))
+        == (0x0800A004, 0x0800A020, 0x0800A020, 0x0800A020),
+        "0x08009F88 mode 0/1/2/3 jump-table targets changed",
+    )
 
     def _put_u16(raw: bytearray, offset: int, value: int) -> None:
         raw[int(offset)] = int(value) & 0xFF
@@ -29346,8 +29363,15 @@ def audit_recruit_relocate_wrapper_0800a2ac() -> None:
     _assert(_get_u16(invalid_a, _runtime_a_offset(100)) == 0xFFFF, "0x080092FC empty-head path should clear recruited officer next pointer")
     _assert((_get_u16(invalid_city_after, invalid_city_base + 0x56) & 0x0800) == 0, "0x080AC004 should clear city +0x56 mask 0x0800")
 
-    score = strategic_ai_module.gba_recruit_relocate_loyalty_score_surface_08009f88(_state(mode=1), 100, 2, 1)
-    _assert(score["return_value"] == 90 and score["branch"] == "mode_1_2_3_distance_plus_20_half", f"0x08009F88 loyalty score mismatch: {score}")
+    score_state = _state(mode=1)
+    score_runtime_a = bytearray(score_state.gba_officer_runtime_a_table_raw)
+    score_runtime_a[_runtime_a_offset(100) + strategic_ai_module.GBA_OFFICER_RUNTIME_A_LOYALTY_OFFSET] = 80
+    score_state.gba_officer_runtime_a_table_raw = bytes(score_runtime_a)
+    score_state.get_officer(100).loyalty = 80
+    score_mode0 = strategic_ai_module.gba_recruit_relocate_loyalty_score_surface_08009f88(score_state, 100, 2, 0)
+    score_mode1 = strategic_ai_module.gba_recruit_relocate_loyalty_score_surface_08009f88(score_state, 100, 2, 1)
+    _assert(score_mode0["return_value"] == 80 and score_mode0["branch"] == "mode_0_loyalty_quarter_and_distance", f"0x08009F88 mode-0 loyalty score mismatch: {score_mode0}")
+    _assert(score_mode1["return_value"] == 90 and score_mode1["branch"] == "mode_1_2_3_distance_plus_20_half", f"0x08009F88 mode-1 distance score mismatch: {score_mode1}")
 
     mode3_state = _state(mode=3)
     mode3 = strategic_ai_module.gba_strategic_com_resource_balance_recruit_relocate_wrapper_surface_0800a2ac(mode3_state, 100, 1, 3)
@@ -29371,12 +29395,389 @@ def audit_recruit_relocate_wrapper_0800a2ac() -> None:
     _assert(helper["branch"] == "nonzero_resolve_relocated_marked_return_one" and helper["native_call_pending"] is False, f"0x080108DC relocate integration mismatch: {helper}")
     _assert(dict(helper["relocate_call_0800a2ac"]["trace"]).get("addr") == GBA_STRATEGIC_COM_RESOURCE_BALANCE_RECRUIT_RELOCATE_WRAPPER_0800A2AC_ADDR, f"0x080108DC relocate trace missing: {helper}")
 
+    mode0_state = _state(mode=1)
+    mode0 = strategic_ai_module.gba_strategic_com_resource_balance_recruit_relocate_wrapper_surface_0800a2ac(
+        mode0_state, 10, 1, 0
+    )
+    mode0_core = dict(mode0["core_trace_0800a0bc"])
+    mode0_remove = dict(next(call["trace"] for call in tuple(mode0_core["lower_calls"]) if int(call["target"]) == strategic_ai_module.GBA_RECRUIT_RELOCATE_OWNED_REMOVE_08009640_ADDR))
+    _assert(mode0_core["initial_branch"] == "mode0_owned_remove", f"0x0800A2AC mode0 branch mismatch: {mode0}")
+    _assert(mode0_remove["remove_trace_080093c8"]["removed"] is True, f"0x08009640 should remove officer from owned chain: {mode0_remove}")
+    _assert(mode0_state.get_city(1).head_owned_officer_id == 10, f"0x0800A0BC mode0 should reinsert officer into target city: {mode0_state.get_city(1)}")
+
     try:
-        strategic_ai_module.gba_strategic_com_resource_balance_recruit_relocate_wrapper_surface_0800a2ac(_state(mode=1), 100, 1, 0)
+        strategic_ai_module.gba_strategic_com_resource_balance_recruit_relocate_wrapper_surface_0800a2ac(_state(mode=1), 100, 1, 2)
     except ValueError as exc:
-        _assert("supports only mode 1/3" in str(exc), f"0x0800A2AC unsupported-mode error changed: {exc}")
+        _assert("supports only decoded modes 0/1/3" in str(exc), f"0x0800A2AC unsupported-mode error changed: {exc}")
     else:
         raise AssertionError("0x0800A2AC unsupported mode should not silently fall back")
+
+
+def audit_strategic_com_cross_owner_recruit_08010ba4_0809aca0() -> None:
+    _assert(GBA_ROM_PATH.is_file(), f"ROM fixture missing: {GBA_ROM_PATH}")
+    rom = GBA_ROM_PATH.read_bytes()
+    for start, end, expected, label in (
+        (
+            strategic_ai_module.GBA_RECRUIT_APPLY_TAIL_0809ACA0_ADDR,
+            strategic_ai_module.GBA_RECRUIT_APPLY_TAIL_0809ACA0_END_ADDR,
+            strategic_ai_module.GBA_RECRUIT_APPLY_TAIL_CALL_WINDOW_0809ACA0,
+            "0x0809ACA0",
+        ),
+        (
+            strategic_ai_module.GBA_STRATEGIC_COM_CROSS_OWNER_RECRUIT_08010BA4_ADDR,
+            strategic_ai_module.GBA_STRATEGIC_COM_CROSS_OWNER_RECRUIT_08010BA4_END_ADDR,
+            strategic_ai_module.GBA_STRATEGIC_COM_CROSS_OWNER_RECRUIT_CALL_WINDOW_08010BA4,
+            "0x08010BA4",
+        ),
+    ):
+        _assert(
+            _thumb_bl_targets_in_range(rom, int(start), int(end)) == tuple(expected),
+            f"{label} BL window changed",
+        )
+    for target, expected_code_callers in (
+        (strategic_ai_module.GBA_STRATEGIC_COM_CROSS_OWNER_RECRUIT_08010BA4_ADDR, (0x0801621C,)),
+        (strategic_ai_module.GBA_STRATEGIC_COM_RESOURCE_BALANCE_NEIGHBOR_TARGET_HELPER_08010B08_ADDR, (0x08010C4C,)),
+        (strategic_ai_module.GBA_RECRUIT_APPLY_TAIL_0809ACA0_ADDR, (0x08010D06, 0x0809B232, 0x0809B2DA)),
+    ):
+        code_callers = tuple(site for site in _thumb_bl_call_sites(rom, int(target)) if int(site) < 0x080D0000)
+        _assert(code_callers == tuple(expected_code_callers), f"{target:#010x} executable-region direct callers changed: {code_callers}")
+
+    whole_rom_calls = _thumb_bl_targets_in_range(rom, GBA_ROM_BASE, GBA_ROM_BASE + len(rom))
+    for target, expected_callers in (
+        (0x08092564, (0x08012946, 0x08015338, 0x08092C3A)),
+        (0x080AC004, (0x0800997E, 0x08051FC2, 0x080666DA, 0x0806712E, 0x0808B794, 0x0809AD7E, 0x080A0764)),
+        (0x080A8990, (0x08063294, 0x080632CA, 0x080ABF72, 0x080AC052)),
+        (0x080ABFA4, (0x080AC036,)),
+        (0x080ABFD4, (0x080AC044,)),
+    ):
+        callers = tuple(addr for addr, called in whole_rom_calls if int(called) == int(target))
+        _assert(callers == tuple(expected_callers), f"{target:#010x} whole-ROM direct callers changed: {callers}")
+        _assert(
+            ((int(target) | 1) & 0xFFFFFFFF).to_bytes(4, "little") not in rom,
+            f"{target:#010x} gained a raw Thumb callback pointer occurrence",
+        )
+
+    def put_u16(raw: bytearray, offset: int, value: int) -> None:
+        raw[int(offset)] = int(value) & 0xFF
+        raw[int(offset) + 1] = (int(value) >> 8) & 0xFF
+
+    def get_u16(raw: bytes | bytearray, offset: int) -> int:
+        return (int(raw[int(offset)]) | (int(raw[int(offset) + 1]) << 8)) & 0xFFFF
+
+    def city_base(city_id: int) -> int:
+        return (int(city_id) & 0xFF) * strategic_ai_module.GBA_CITY_RUNTIME_STRIDE
+
+    def a_base(officer_id: int) -> int:
+        return (int(officer_id) - 1) * strategic_ai_module.GBA_OFFICER_RUNTIME_A_STRIDE
+
+    def b_base(officer_id: int) -> int:
+        return (int(officer_id) - 1) * strategic_ai_module.GBA_OFFICER_RUNTIME_B_STRIDE
+
+    current_city_id = 0
+    selected_city_id = 1
+    current_force_id = 2
+    old_force_id = 1
+    recruiter_id = 100
+    excluded_head_id = 201
+    recruited_id = 200
+
+    city_table = bytearray(strategic_ai_module.GBA_CITY_RUNTIME_TABLE_SIZE)
+    for cid in (current_city_id, selected_city_id):
+        base = city_base(cid)
+        city_table[base + strategic_ai_module.GBA_CITY_RUNTIME_NEXT_CITY_OFFSET] = 0xFF
+        for offset in (
+            strategic_ai_module.GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET,
+            strategic_ai_module.GBA_CITY_RUNTIME_HEAD_SLOT5_OFFSET,
+            strategic_ai_module.GBA_CITY_RUNTIME_HEAD_SLOT6_OFFSET,
+            strategic_ai_module.GBA_CITY_RUNTIME_HEAD_CAPTIVE_OFFSET,
+            strategic_ai_module.GBA_CITY_RUNTIME_OFFICE_CODE2_OFFSET,
+            strategic_ai_module.GBA_CITY_RUNTIME_OFFICE_CODE3_OFFSET,
+        ):
+            put_u16(city_table, base + offset, 0xFFFF)
+        for domain in range(strategic_ai_module.GBA_STRATEGIC_COM_CITY_POLICY_DOMAIN_COUNT):
+            row = base + strategic_ai_module.GBA_STRATEGIC_COM_CITY_POLICY_OFFICER_SLOT_BASE_OFFSET + domain * strategic_ai_module.GBA_STRATEGIC_COM_CITY_POLICY_OFFICER_SLOT_DOMAIN_STRIDE
+            put_u16(city_table, row, 0xFFFF)
+            put_u16(city_table, row + 2, 0xFFFF)
+    current_base = city_base(current_city_id)
+    selected_base = city_base(selected_city_id)
+    city_table[current_base + strategic_ai_module.GBA_CITY_RUNTIME_OWNER_FORCE_OFFSET] = current_force_id
+    city_table[selected_base + strategic_ai_module.GBA_CITY_RUNTIME_OWNER_FORCE_OFFSET] = old_force_id
+    put_u16(city_table, current_base + strategic_ai_module.GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET, recruiter_id)
+    put_u16(city_table, selected_base + strategic_ai_module.GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET, excluded_head_id)
+    put_u16(city_table, current_base + 0x12, 1000)
+    put_u16(city_table, selected_base + 0x12, 400)
+
+    runtime_a = bytearray(strategic_ai_module.GBA_OFFICER_RUNTIME_A_TABLE_SIZE)
+    runtime_b = bytearray(strategic_ai_module.GBA_OFFICER_RUNTIME_B_TABLE_SIZE)
+
+    def put_officer(officer_id: int, *, city_id: int, force_id: int, status: int, next_id: int) -> None:
+        abase = a_base(officer_id)
+        bbase = b_base(officer_id)
+        put_u16(runtime_a, abase, next_id)
+        runtime_a[abase + 0x09] = int(city_id) & 0xFF
+        runtime_a[abase + strategic_ai_module.GBA_OFFICER_RUNTIME_A_OWNER_OFFSET] = int(force_id) & 0xFF
+        runtime_a[abase + strategic_ai_module.GBA_OFFICER_RUNTIME_A_LOYALTY_OFFSET] = 50
+        put_u16(runtime_a, abase + strategic_ai_module.GBA_OFFICER_RUNTIME_A_STATUS_OFFSET, status)
+        runtime_b[bbase + strategic_ai_module.GBA_OFFICER_RUNTIME_B_BYTE1_OFFSET] = int(force_id) & 0xFF
+        runtime_b[bbase + strategic_ai_module.GBA_OFFICER_RUNTIME_B_TASK_KIND_OFFSET] = 0xFF
+
+    put_officer(recruiter_id, city_id=current_city_id, force_id=current_force_id, status=4, next_id=0xFFFF)
+    put_officer(excluded_head_id, city_id=selected_city_id, force_id=old_force_id, status=7, next_id=recruited_id)
+    put_officer(recruited_id, city_id=selected_city_id, force_id=old_force_id, status=0x0104, next_id=0xFFFF)
+
+    def officer(officer_id: int) -> SimpleNamespace:
+        abase = a_base(officer_id)
+        bbase = b_base(officer_id)
+        status = get_u16(runtime_a, abase + strategic_ai_module.GBA_OFFICER_RUNTIME_A_STATUS_OFFSET)
+        force_id = int(runtime_a[abase + strategic_ai_module.GBA_OFFICER_RUNTIME_A_OWNER_OFFSET]) & 0xFF
+        city_id = int(runtime_a[abase + 0x09]) & 0xFF
+        profile_raw = bytearray(0x24)
+        profile_raw[0x10] = status & 0x0F
+        return SimpleNamespace(
+            id=officer_id,
+            is_alive=True,
+            is_captured=False,
+            city_id=city_id,
+            status_b09_lane_value=city_id,
+            force_id=force_id,
+            loyalty=50,
+            leadership=1,
+            martial=1,
+            intelligence=1,
+            politics=1,
+            effective_leadership=1,
+            effective_martial=1,
+            effective_intelligence=1,
+            effective_politics=1,
+            charm=1,
+            effective_charm=1,
+            compatibility=50,
+            profile_family_id=0,
+            item_flags=status,
+            status_b03=0xFF,
+            profile_category_080071e0=status & 0x0F,
+            gba_runtime_a_next_officer_id=get_u16(runtime_a, abase),
+            gba_runtime_a_raw_record=bytes(runtime_a[abase:abase + strategic_ai_module.GBA_OFFICER_RUNTIME_A_STRIDE]),
+            gba_runtime_b_raw_record=bytes(runtime_b[bbase:bbase + strategic_ai_module.GBA_OFFICER_RUNTIME_B_STRIDE]),
+            gba_profile_raw_record=bytes(profile_raw),
+        )
+
+    def force(force_id: int, head_city: int, head_officer: int, cities: list[int], officers: list[int]) -> SimpleNamespace:
+        raw = bytearray(0x38)
+        raw[0x02] = int(head_city) & 0xFF
+        return SimpleNamespace(
+            id=force_id,
+            is_alive=True,
+            is_frontier_tribe=False,
+            head_officer_id=head_officer,
+            ruler_id=head_officer,
+            head_city_id=head_city,
+            cities=list(cities),
+            officers=list(officers),
+            gba_runtime_raw_record=bytes(raw),
+        )
+
+    force1 = force(old_force_id, selected_city_id, excluded_head_id, [selected_city_id], [excluded_head_id, recruited_id])
+    force2 = force(current_force_id, current_city_id, recruiter_id, [current_city_id], [recruiter_id])
+    city0 = SimpleNamespace(
+        id=current_city_id,
+        force_id=current_force_id,
+        next_owned_city_id=-1,
+        head_owned_officer_id=recruiter_id,
+        head_slot5_ff_officer_id=-1,
+        head_slot6_ff_officer_id=-1,
+        head_captive_officer_id=-1,
+        static_neighbor_slots=[selected_city_id, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF],
+        gba_runtime_raw_record=bytes(city_table[current_base:current_base + strategic_ai_module.GBA_CITY_RUNTIME_STRIDE]),
+    )
+    city1 = SimpleNamespace(
+        id=selected_city_id,
+        force_id=old_force_id,
+        next_owned_city_id=-1,
+        head_owned_officer_id=excluded_head_id,
+        head_slot5_ff_officer_id=-1,
+        head_slot6_ff_officer_id=-1,
+        head_captive_officer_id=-1,
+        static_neighbor_slots=[current_city_id, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF],
+        gba_runtime_raw_record=bytes(city_table[selected_base:selected_base + strategic_ai_module.GBA_CITY_RUNTIME_STRIDE]),
+    )
+    force_summary = bytearray(strategic_ai_module.GBA_FORCE_SUMMARY_TABLE_0200FE8C_SIZE)
+    put_u16(force_summary, old_force_id * strategic_ai_module.GBA_FORCE_SUMMARY_TABLE_0200FE8C_STRIDE + 0x00, 2)
+    put_u16(force_summary, old_force_id * strategic_ai_module.GBA_FORCE_SUMMARY_TABLE_0200FE8C_STRIDE + 0x02, 1)
+    put_u16(force_summary, current_force_id * strategic_ai_module.GBA_FORCE_SUMMARY_TABLE_0200FE8C_STRIDE + 0x00, 1)
+    put_u16(force_summary, current_force_id * strategic_ai_module.GBA_FORCE_SUMMARY_TABLE_0200FE8C_STRIDE + 0x02, 1)
+    city_flags = bytearray(GBA_CITY_FLAG_TABLE_0201C44C_SIZE)
+    state = SimpleNamespace(
+        gba_city_runtime_table_raw=bytes(city_table),
+        gba_officer_runtime_a_table_raw=bytes(runtime_a),
+        gba_officer_runtime_b_table_raw=bytes(runtime_b),
+        gba_force_summary_table_0200fe8c_raw=bytes(force_summary),
+        gba_city_flag_table_0201c44c_raw=bytes(city_flags),
+        gba_global_02013500_raw=bytes(GBA_GLOBAL_RUNTIME_02013500_SIZE),
+        forces=[force1, force2],
+        cities=[city0, city1],
+        officers=[officer(recruiter_id), officer(excluded_head_id), officer(recruited_id)],
+    )
+    state.get_officer = lambda oid: next((off for off in state.officers if int(off.id) == int(oid)), None)
+    state.get_force = lambda fid: next((entry for entry in state.forces if int(entry.id) == int(fid)), None)
+    state.get_city = lambda cid: next((entry for entry in state.cities if int(entry.id) == int(cid)), None)
+
+    import copy
+
+    special_state = copy.deepcopy(state)
+    special_state.get_officer = lambda oid: next((off for off in special_state.officers if int(off.id) == int(oid)), None)
+    special_state.get_force = lambda fid: next((entry for entry in special_state.forces if int(entry.id) == int(fid)), None)
+    special_state.get_city = lambda cid: next((entry for entry in special_state.cities if int(entry.id) == int(cid)), None)
+    failure_state = copy.deepcopy(state)
+    failure_state.get_officer = lambda oid: next((off for off in failure_state.officers if int(off.id) == int(oid)), None)
+    failure_state.get_force = lambda fid: next((entry for entry in failure_state.forces if int(entry.id) == int(fid)), None)
+    failure_state.get_city = lambda cid: next((entry for entry in failure_state.cities if int(entry.id) == int(cid)), None)
+    empty_neighbor_state = copy.deepcopy(state)
+    empty_neighbor_state.get_officer = lambda oid: next((off for off in empty_neighbor_state.officers if int(off.id) == int(oid)), None)
+    empty_neighbor_state.get_force = lambda fid: next((entry for entry in empty_neighbor_state.forces if int(entry.id) == int(fid)), None)
+    empty_neighbor_state.get_city = lambda cid: next((entry for entry in empty_neighbor_state.cities if int(entry.id) == int(cid)), None)
+
+    target_builder_zero = strategic_ai_module.gba_strategic_com_cross_owner_recruit_surface_08010ba4(
+        empty_neighbor_state,
+        FixedRng([]),
+        initial_candidate_ids_after_sort_0800bef4=(),
+        target_candidate_ids_0800dbc8=(),
+    )
+    _assert(target_builder_zero["branch"] == "target_builder_zero_return_0" and target_builder_zero["return_value"] == 0, f"0x08010BA4 empty target-builder branch mismatch: {target_builder_zero}")
+    _assert(tuple(target_builder_zero["lower_calls"])[-1]["call_site"] == 0x08010BF2, f"0x08010BA4 empty target-builder branch should stop before RNG: {target_builder_zero}")
+
+    empty_neighbor = empty_neighbor_state.get_city(selected_city_id)
+    empty_neighbor_raw = bytearray(empty_neighbor.gba_runtime_raw_record)
+    put_u16(empty_neighbor_raw, strategic_ai_module.GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET, 0xFFFF)
+    empty_neighbor_raw[strategic_ai_module.GBA_CITY_RUNTIME_OWNER_FORCE_OFFSET] = 0xFF
+    empty_neighbor.gba_runtime_raw_record = bytes(empty_neighbor_raw)
+    empty_neighbor.head_owned_officer_id = -1
+    empty_neighbor.force_id = -1
+    no_neighbor = strategic_ai_module.gba_strategic_com_cross_owner_recruit_surface_08010ba4(
+        empty_neighbor_state,
+        FixedRng([]),
+        initial_candidate_ids_after_sort_0800bef4=(),
+        target_candidate_ids_0800dbc8=(recruiter_id,),
+        random_results_08071500={0x08010C24: 0},
+    )
+    _assert(no_neighbor["branch"] == "neighbor_target_ff_return_0" and no_neighbor["return_value"] == 0, f"0x08010BA4 empty-neighbor branch mismatch: {no_neighbor}")
+    _assert((get_u16(empty_neighbor_state.gba_officer_runtime_a_table_raw, a_base(recruiter_id) + strategic_ai_module.GBA_OFFICER_RUNTIME_A_STATUS_OFFSET) & 0x4000) == 0, "0x08010BA4 empty-neighbor branch should not action-mark the current-city candidate")
+    special_city_table = bytearray(special_state.gba_city_runtime_table_raw)
+    put_u16(
+        special_city_table,
+        selected_base + strategic_ai_module.GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET,
+        recruited_id,
+    )
+    special_state.gba_city_runtime_table_raw = bytes(special_city_table)
+    special_city = special_state.get_city(selected_city_id)
+    special_city.head_owned_officer_id = recruited_id
+    special_city.gba_runtime_raw_record = bytes(
+        special_city_table[selected_base:selected_base + strategic_ai_module.GBA_CITY_RUNTIME_STRIDE]
+    )
+    special_runtime_a = bytearray(special_state.gba_officer_runtime_a_table_raw)
+    put_u16(special_runtime_a, a_base(recruited_id), 0xFFFF)
+    special_state.gba_officer_runtime_a_table_raw = bytes(special_runtime_a)
+    special_recruited = special_state.get_officer(recruited_id)
+    special_recruited.gba_runtime_a_next_officer_id = 0xFFFF
+    special_recruited.gba_runtime_a_raw_record = bytes(
+        special_runtime_a[
+            a_base(recruited_id):a_base(recruited_id) + strategic_ai_module.GBA_OFFICER_RUNTIME_A_STRIDE
+        ]
+    )
+    special_apply = strategic_ai_module.gba_recruit_apply_tail_surface_0809aca0(
+        special_state,
+        selected_city_id,
+        recruited_id,
+        current_city_id,
+        nonwar_view_control_02010da4=0,
+    )
+    special_after_city = bytes(special_state.gba_city_runtime_table_raw)
+    special_after_a = bytes(special_state.gba_officer_runtime_a_table_raw)
+    _assert(special_apply["branch"] == "old0100_selector_count_one_city_transfer", f"0x0809ACA0 direct special branch mismatch: {special_apply}")
+    _assert(special_after_city[selected_base + strategic_ai_module.GBA_CITY_RUNTIME_OWNER_FORCE_OFFSET] == current_force_id, "0x0809ACA0 direct special branch should transfer selected-city owner")
+    _assert(special_after_a[a_base(recruited_id) + strategic_ai_module.GBA_OFFICER_RUNTIME_A_OWNER_OFFSET] == current_force_id, "0x0809ACA0 direct special branch should transfer recruited officer owner")
+    _assert(special_after_a[a_base(recruited_id) + 0x09] == selected_city_id, "0x0809ACA0 direct special branch should keep recruited officer in selected city")
+
+    failure_before_city = bytes(failure_state.gba_city_runtime_table_raw)
+    failure_before_a = bytes(failure_state.gba_officer_runtime_a_table_raw)
+    failure_before_b = bytes(failure_state.gba_officer_runtime_b_table_raw)
+    failure = strategic_ai_module.gba_strategic_com_cross_owner_recruit_surface_08010ba4(
+        failure_state,
+        FixedRng([]),
+        initial_candidate_ids_after_sort_0800bef4=(),
+        target_candidate_ids_0800dbc8=(recruiter_id,),
+        actor_random_result_08071500=0,
+        random_results_08071500={0x08010C24: 0, 0x08010CC6: 20, 0x08010CD2: 0},
+        recruit_resolve_result_0809a560=0,
+        gold_available_0800f244=200,
+        apply_nonwar_view_control_02010da4=0,
+    )
+    failure_after_a = bytes(failure_state.gba_officer_runtime_a_table_raw)
+    _assert(
+        failure["return_value"] == 1
+        and failure["branch"] == "resolve_zero_skip_apply_target_marked_return_1",
+        f"0x08010BA4 resolve-zero branch mismatch: {failure}",
+    )
+    _assert(failure["recruit_apply_0809aca0"] is None and failure["gold_sub_080a8608"] is None and failure["officer_bitmask_080103b4"] is None, f"0x08010BA4 resolve-zero branch should skip apply/gold/bitmask: {failure}")
+    _assert(bytes(failure_state.gba_city_runtime_table_raw) == failure_before_city, "0x08010BA4 resolve-zero branch should not mutate city runtime")
+    _assert(bytes(failure_state.gba_officer_runtime_b_table_raw) == failure_before_b, "0x08010BA4 resolve-zero branch should not mutate runtime-B")
+    _assert(failure_after_a[a_base(recruited_id):a_base(recruited_id) + strategic_ai_module.GBA_OFFICER_RUNTIME_A_STRIDE] == failure_before_a[a_base(recruited_id):a_base(recruited_id) + strategic_ai_module.GBA_OFFICER_RUNTIME_A_STRIDE], "0x08010BA4 resolve-zero branch should not mutate the selected actor")
+    _assert((get_u16(failure_after_a, a_base(recruiter_id) + strategic_ai_module.GBA_OFFICER_RUNTIME_A_STATUS_OFFSET) & 0x4000) != 0, "0x08010BA4 resolve-zero branch should still action-mark the current-city candidate")
+    _assert(get_u16(failure_state.get_city(current_city_id).gba_runtime_raw_record, 0x12) == 1000, "0x08010BA4 resolve-zero branch should not subtract gold")
+
+    before_city_table = bytes(state.gba_city_runtime_table_raw)
+    before_runtime_a = bytes(state.gba_officer_runtime_a_table_raw)
+    before_runtime_b = bytes(state.gba_officer_runtime_b_table_raw)
+    success = strategic_ai_module.gba_strategic_com_cross_owner_recruit_surface_08010ba4(
+        state,
+        FixedRng([]),
+        initial_candidate_ids_after_sort_0800bef4=(),
+        target_candidate_ids_0800dbc8=(recruiter_id,),
+        actor_random_result_08071500=0,
+        random_results_08071500={0x08010C24: 0, 0x08010CC6: 20, 0x08010CD2: 0},
+        recruit_resolve_result_0809a560=1,
+        gold_available_0800f244=200,
+        apply_nonwar_view_control_02010da4=0,
+    )
+    after_city_table = bytes(state.gba_city_runtime_table_raw)
+    after_runtime_a = bytes(state.gba_officer_runtime_a_table_raw)
+    after_runtime_b = bytes(state.gba_officer_runtime_b_table_raw)
+    _assert("recruit_apply_0809aca0" in success, f"0x08010BA4 did not reach resolve/apply tail: {success}")
+    apply = dict(success["recruit_apply_0809aca0"])
+    _assert(success["return_value"] == 1 and success["native_call_pending"] is False, f"0x08010BA4 success branch mismatch: {success}")
+    _assert(success["selected_target_officer_id"] == recruiter_id and success["selected_actor_officer_id"] == recruited_id, f"0x08010BA4 parameter bridge mismatch: {success}")
+    _assert(success["carry_bound_0806ac84"] == 100 and success["carry_gold"] == 20 and success["recruit_mode"] == 0, f"0x08010BA4 random bounds/results mismatch: {success}")
+    _assert(apply["branch"] == "common_relocate_to_current_city" and apply["selected_city_selector_count_080d058c_10"] == 2, f"0x0809ACA0 COM-reachable common branch mismatch: {apply}")
+    _assert(before_city_table[selected_base + strategic_ai_module.GBA_CITY_RUNTIME_OWNER_FORCE_OFFSET] == old_force_id, "fixture selected-city owner mismatch")
+    _assert(after_city_table[selected_base + strategic_ai_module.GBA_CITY_RUNTIME_OWNER_FORCE_OFFSET] == old_force_id, "0x08010BA4 must not transfer a >1-resident selected city")
+    _assert(state.get_force(old_force_id).cities == [selected_city_id] and state.get_force(old_force_id).head_city_id == selected_city_id, f"0x08010BA4 should leave old force city chain unchanged: {state.get_force(old_force_id)}")
+    _assert(state.get_force(current_force_id).cities == [current_city_id], f"0x08010BA4 should leave current force city chain unchanged: {state.get_force(current_force_id)}")
+    recruited_a = a_base(recruited_id)
+    recruiter_a = a_base(recruiter_id)
+    _assert(before_runtime_a[recruited_a + strategic_ai_module.GBA_OFFICER_RUNTIME_A_OWNER_OFFSET] == old_force_id, "fixture recruited owner mismatch")
+    _assert(after_runtime_a[recruited_a + strategic_ai_module.GBA_OFFICER_RUNTIME_A_OWNER_OFFSET] == current_force_id, "0x0800A0BC should set recruited officer owner")
+    _assert(after_runtime_a[recruited_a + 0x09] == current_city_id, "0x08010BA4 common branch should move recruited officer to current city")
+    _assert((get_u16(after_runtime_a, recruited_a + strategic_ai_module.GBA_OFFICER_RUNTIME_A_STATUS_OFFSET) & 0x4100) == 0x4000, "0x08010BA4 common branch should clear old 0x0100 and set action 0x4000")
+    _assert((get_u16(after_runtime_a, recruiter_a + strategic_ai_module.GBA_OFFICER_RUNTIME_A_STATUS_OFFSET) & 0x4000) != 0, "0x08010BA4 should action-mark the current-city candidate")
+    _assert(
+        get_u16(state.get_city(current_city_id).gba_runtime_raw_record, 0x12) == 980,
+        "0x08010BA4 should subtract carried gold only after recruit success",
+    )
+    _assert(before_runtime_b != after_runtime_b, "0x08009640/0x0800A0BC should update runtime-B removal/task fields")
+
+    empty_city = state.get_city(selected_city_id)
+    empty_raw = bytearray(empty_city.gba_runtime_raw_record)
+    put_u16(empty_raw, strategic_ai_module.GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET, 0xFFFF)
+    empty_raw[strategic_ai_module.GBA_CITY_RUNTIME_OWNER_FORCE_OFFSET] = 0xFF
+    empty_city.gba_runtime_raw_record = bytes(empty_raw)
+    empty_city.head_owned_officer_id = -1
+    empty_city.force_id = -1
+    no_target = strategic_ai_module.gba_strategic_com_resource_balance_neighbor_target_surface_08010b08(
+        state, current_city_id
+    )
+    _assert(no_target["return_value"] == 0xFF, f"0x08010B08 should reject unowned empty neighbor: {no_target}")
+    rejected_row = tuple(no_target["neighbor_rows"])[0]
+    _assert(rejected_row["branch"] in ("neighbor_invalid_skip", "resident_count_at_most_one_skip"), f"0x08010B08 empty-neighbor branch mismatch: {rejected_row}")
 
 
 def audit_strategic_com_resource_balance_child_a_08011838() -> None:
@@ -34191,6 +34592,28 @@ def audit_strategic_com_city_buffer_process_0801256c() -> None:
     _assert(process["move_apply_08092564"]["args"][:3] == (1, GBA_STRATEGIC_COM_CANDIDATE_LIST_020106A8_ADDR, GBA_STRATEGIC_COM_CITY_BUFFER_PROCESS_MOVE_WORK_02010A10_ADDR), f"0x0801256C move apply args mismatch: {process}")
     _assert(tuple(process["move_apply_08092564"]["trace"]["moved_officer_ids"]) == (11, 12, 10), f"0x0801256C auto setup/apply moved officers mismatch: {process}")
 
+    neutral_state = _make_city_buffer_candidate_state_for_audit()
+    for neutral_city in neutral_state.cities[1:3]:
+        neutral_raw = bytearray(neutral_city.gba_runtime_raw_record)
+        neutral_raw[strategic_ai_module.GBA_CITY_RUNTIME_OWNER_FORCE_OFFSET] = 0xFF
+        neutral_city.gba_runtime_raw_record = bytes(neutral_raw)
+        neutral_city.force_id = -1
+    neutral_reject = gba_strategic_com_city_buffer_process_surface_0801256c(
+        neutral_state,
+        FixedRng([0]),
+        0,
+        city_category_work_0200e890=bytes(work),
+        selector_count_080d058c_result=4,
+        resident_counts_080aca08={0: 5, 1: 0, 2: 0},
+        neighbor_pressure_080aba80={0: 100, 1: 0, 2: 0},
+    )
+    _assert(neutral_reject["branch"] == "no_selected_neighbor_return_zero" and neutral_reject["return_value"] == 0, f"0x0801256C neutral-neighbor branch mismatch: {neutral_reject}")
+    _assert(
+        tuple(row.get("reject") for row in neutral_reject["neighbor_scan_rows"][:2]) == ("owner mismatch", "owner mismatch"),
+        f"0x0801256C should reject unowned neighbors before move setup/apply: {neutral_reject}",
+    )
+    _assert("move_setup_08011ecc" not in neutral_reject and "move_apply_08092564" not in neutral_reject, f"0x0801256C neutral-neighbor rejection should not reach move setup/apply: {neutral_reject}")
+
     apply_state = _make_city_buffer_candidate_state_for_audit()
     apply_cities = apply_state.cities
     apply_officers = apply_state.officers
@@ -38338,6 +38761,7 @@ AUDITS = (
     audit_recruit_target_mole_chance_0800c244,
     audit_recruit_resolve_core_0809a560,
     audit_recruit_relocate_wrapper_0800a2ac,
+    audit_strategic_com_cross_owner_recruit_08010ba4_0809aca0,
     audit_strategic_com_resource_balance_child_a_08011838,
     audit_strategic_com_resource_balance_recruit_helper_080108dc,
     audit_strategic_com_resource_balance_child_b_080109b0,

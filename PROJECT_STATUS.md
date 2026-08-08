@@ -58,8 +58,8 @@
 | 年度经济与定时工作 | 已实现并有覆盖 | annual processor 和任务完成路径 | 完整事件呈现和难度盘点 |
 | 外交与计略命令 | 许多 command path 局部闭合 | native-address packet 和可执行命令面 | 完整 COM planner 和全部 presentation state machine |
 | 战略 COM turn entry | 作为 orchestration boundary 闭合 | shared COM world 调用 faithful COM entry | 内部 planner 仍不完整 |
-| 战略 COM war launch chain | 局部闭合 | target slot、gate、target city、source city、formation staging | candidate table 和 target-slot planning |
-| 中立/空城 COM 行为 | 开放 | 旧 guessed fallback 已禁用 | 找到或排除原始 COM 接收/占领路径 |
+| 战略 COM war launch chain | 局部闭合 | target slot、gate、target city、source city、formation staging | 完整 target-slot planning caller coverage |
+| 中立/空城 COM 行为 | 已审计正常路径局部闭合 | 普通 COM 调动和跨归属登用均排除中立/空城；旧 guessed fallback 已禁用 | 分类其余 owner-transfer caller 与长期事件来源 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map 和移动 | 每个 transient/UI state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、撤退、结算 | 每个分支的完整地址覆盖 |
 | 战场 COM | 子系统级开放 | tactical scenario model 和 regression fixture 已存在 | 精确行动顺序、评分、目标、撤退和 RNG 对等 |
@@ -151,22 +151,32 @@ Python 入口：
 
 - 不闭合后续战场决策。
 
-### Faithful COM 排除旧 neutral expansion
+### Faithful COM 中立/空城正常路径边界
 
 范围：
 
 - `allow_war=True` COM 路径不使用旧 `_decide_neutral_expansion`
   compatibility shell。
 - 不伪造空城 officer move，也不静默占领城市。
+- 普通 COM 调动 `0x0801A072 -> 0x08012968 -> 0x0801256C ->
+  0x08012946 -> 0x08092564` 在 owner 不同时跳过邻城。
+- 跨归属登用 `0x08015E20 -> 0x0801621C -> 0x08010BA4` 只接受驻将数
+  大于一的异归属邻城；空城被排除。
+- `0x08010BA4` 的目标计数大于一与 `0x0809ACA0` 城市转属特例要求的
+  selector count 等于一互斥，因此这条 COM 路径只迁移被登用武将。
 
 证据：
 
 - `gba_strict_verify.strategic_com_smoke()` 断言 neutral target 不变，且没有记录
   legacy `move_officer` action。
+- focused ROM audit 固定 `0x08092564`、`0x080AC004`、`0x080A8990`、
+  `0x080ABFA4`、`0x080ABFD4` 的直接 caller 集合，并覆盖普通调动的
+  owner-mismatch、跨归属登用成功、失败、空城拒绝和独立 apply 转属特例。
 
 排除项：
 
-- 这不能证明原作不存在其他 neutral-city path；定位或排除它仍是开放任务。
+- 其余 `0x080AC004` 上层 caller 的事件族与长期归属转换仍需逐一分类；上述结论
+  只覆盖已审计的正常 COM 调动和跨归属登用路径。
 
 ### 放浪 flag-raise target selector `0x0808ACD4`
 
@@ -259,9 +269,10 @@ target-slot planning 和战场 COM 行为仍然开放，因此这条链只算局
 ### Force candidate count 与 filter
 
 `_force_candidate_count_08062260` 和 `_force_candidate_filter_0806202c`
-已经可执行，并用于 active-war gate。局部 mask 行为已建模。更广的
-`0x0808937C` candidate-table producer/consumer 关系尚未完整重建，因此子系统
-保持开放。
+已经可执行，并用于 active-war gate，局部 mask 行为已建模。`0x0808937C` 已确认
+是受 `0x02013500 bit 0x10` 控制的 scenario random setup，用于初始化/洗牌
+runtime mapping 并在该 setup path 写随机关系和攻击槽，不是 candidate table。
+长期 target-slot planning 的剩余 caller 和更新节奏仍保持开放。
 
 ### Annual 与 strategic event
 
@@ -322,37 +333,35 @@ target-slot planning 和战场 COM 行为仍然开放，因此这条链只算局
 
 ## 开放的重建边界
 
-### COM 中立/空城行为
+### 其余城市归属转换与中立/空城事件来源
 
 已知证据：
 
-- `0x08092564` 的直接 caller 位于 `0x08012946`、`0x08015338`、
-  `0x08092C3A`。
-- `0x08012946` 与 COM 同归属转移 chain 有关。
-- `0x08015338`、`0x08092C3A` 与玩家/命令/UI 移动有关。
-- 尚未找到明确的全局 COM 中立城接收路径。
+- 已审计的 `0x0801256C -> 0x08092564` 正常 COM 调动只接受同 owner 邻城。
+- 已审计的 `0x08010BA4` 跨归属登用排除空城，且不能触发城市转属特例。
+- `0x080AC004` 的直接 caller 是 `0x0800997E`、`0x08051FC2`、
+  `0x080666DA`、`0x0806712E`、`0x0808B794`、`0x0809AD7E`、
+  `0x080A0764`；它们尚未全部按上层事件族完成分类。
 
 闭合要求：
 
-- 找到原始 COM 路径并实现，或用有界 xref/行为证据证明原始 COM 在相关
-  dispatcher 中没有该路径。
+- 对剩余 owner-transfer caller 和长期运行中的每次归属变化按调用链与事件分类。
 - 不得用猜测 fallback 代替。
 
-### `0x0808937C` candidate table 与 target planner
+### Target planner
 
 开放问题：
 
-- 准确 row structure 和字段含义。
-- producer 和 update cadence。
-- mask/filter 关系。
+- planner 的完整 caller 和 update cadence。
+- `0x08062260/0x0806202C` mask/filter 在全部 planning branch 的作用。
 - 写入 `force+0x08/+0x09` 的 consumer。
 - 与 diplomacy、alliance、war、force collapse 和 geography 的关系。
 
 闭合要求：
 
-- 逐字段可执行 model。
+- 完整可执行 planning model。
 - 地址证据文档。
-- table construction 和 slot write 的确定性 fixture。
+- slot construction 和写入的确定性 fixture。
 - runtime diagnostics 显示可解释的 slot change。
 
 ### 战场 COM
@@ -435,13 +444,16 @@ target-slot planning 和战场 COM 行为仍然开放，因此这条链只算局
 
 ## 验证 baseline
 
-源码工作区已知最近 focused 结果：
+本轮实际 focused 结果：
 
-- strategic 和 ruler-command focused smoke：`problem_count 0`。
-- all-scenario turn regression：六剧本、72 个月、预期 5/5 entry、RNG call count
-  161116。
-- CSV runtime 文档记录 data、player-text、war-flow、launch-matrix、battle-UI、
-  battle-interactive-flow、gameplay 和 save/load audit 通过。
+- ROM-anchored recruit relocate wrapper `0x0800A2AC`、resource-balance neighbor
+  helper `0x08010B08` 和 cross-owner recruit/apply tail
+  `0x08010BA4/0x0809ACA0` audit 全部通过。
+- 受版本控制 Python 源码 in-memory compile：`110/110`。
+- 战略 smoke：`problem_count 1`，停止在仓库刻意不包含的
+  `range_039_src_081E192C_u16le.tsv`。
+- all-scenario turn regression：停止在仓库刻意不包含的 pre-extracted static
+  city table。
 
 在干净 export 中完整运行结束前，不宣称 `gba_strict_verify.py` 已建立完整通过
 baseline。协作者必须在 `TASKS.md` 记录实际结果；focused pass 不代表整个 suite
@@ -454,20 +466,26 @@ baseline。协作者必须在 `TASKS.md` 记录实际结果；focused pass 不�
 - player-text、war-flow UI、210-case war launch、battle UI、battle interactive
   flow 和 battle save/load audit 通过。
 - 68 个根级脚本的 source py_compile 和 package import 均通过。
-- 七个 source-only entrypoint 仍为红色，因为本地 extracted/static fixture 刻意
-  缺失，且数个 expected hash 与当前状态不符。
-- ROM-anchored battle gameplay 和一条战略 focused path 需要协作者的本地
-  ROM/extracted fixture，不宣称是 clean-clone pass。
+- source-only entrypoint 为 `12/19`；七个红项是 save-schema、quality-corpus、
+  playthrough、RNG-fixture、WRAM-snapshot、save-payload 和 manual-parity。
+- source entrypoint matrix 当前为 `2410` bytes /
+  `721902518396bb4d01cd33c7a948d2e67130d2c4dbbb6394c0496404cf942ad6`，与
+  expected `2403` bytes /
+  `65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a` 不符；
+  在行为变化审核前不直接更新 expected hash。
+- ROM-anchored battle gameplay 需要协作者自备本地 ROM；`0x0801256C` 的完整
+  dispatch audit 在本轮新增 owner-mismatch 断言之后还需要本地
+  `range_122_src_08219238_u16le.tsv`，不宣称它们是 clean-clone pass。
 
-这些红色 prerequisite 和 stale baseline 是协作任务，不是分发受版权保护 binary
-fixture 的理由。
+这些红色 prerequisite 和当前 expected-hash mismatch 是协作任务，不是分发受
+版权保护 binary fixture 的理由。
 
 ## 当前阶段验收条件
 
 只有以下全部成立，当前战略/战争/日志阶段才能闭合：
 
-- 中立/空城 COM 行为已证明并实现，或证明不存在。
-- `0x0808937C` 与 target-slot planning 逐字段可执行。
+- 已审计 COM 路径之外的城市归属转换已按事件族分类，没有猜测的 neutral claim。
+- target-slot planning 完整可执行；`0x0808937C` 只按 scenario random setup 验收。
 - 战略 COM 在全部剧本中推进，不出现由缺失 planner 导致且无法解释的 target
   freeze。
 - 战场 COM 决策有地址证据，且 fixed RNG fixture 下确定。

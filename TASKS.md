@@ -30,17 +30,24 @@
 
 ## 当前迭代
 
-- 边界：把剩余必读状态和技术说明文档改为中文，同时保持全部技术标识不变。
-- 状态：完成。
-- 实际文件：`PROJECT_STATUS.md`、`docs/ARCHITECTURE.md`、
-  `docs/STRATEGY_AND_BATTLE_STATUS.md`、`docs/TESTING.md`、
-  `docs/ROM_RESEARCH_GUIDE.md`、`docs/LOGGING_REQUIREMENTS.md`。
-- 实际验证：逐文件比较翻译前后的 ROM 地址、Python/脚本名称和数值 token，
-  未丢失任何项目；所有 code fence 成对；必读文档 Markdown 链接缺失数为 0；
-  Markdown whitespace、禁入 tracked file 和私人路径检查均通过。
-- 明确不包含：本轮不改变 Python 行为、ROM 公式、地址结论、RNG 或 fixture。
-- 下一主要逆向边界：证明 COM 中立/空城行为，不恢复
-  `_decide_neutral_expansion`。
+- 边界：证明 faithful 战略 COM 的普通调动与跨归属登用是否会接收中立/空城。
+- 状态：本轮有界调查、实现、focused 验证和广泛回归记录均已完成。
+- 已取得证据：`0x08092564`、`0x080AC004`、`0x080A8990`、`0x080ABFA4`、
+  `0x080ABFD4` 的整部 ROM 直接 caller；`0x0801256C` owner-mismatch branch；
+  `0x08010BA4 -> 0x08010B08/0x08010814/0x0809A560/0x0809ACA0` 参数桥接和
+  成功、失败、空城拒绝分支。
+- 已修改：战略 Python 补齐 mode `0` owned-chain remove、`0x0809ACA0` apply tail
+  和 `0x08010BA4` 控制流；focused audit 覆盖 runtime-A/runtime-B/city/force/gold
+  写入；唯一事实源和状态文档已同步。
+- 当前验证：三项 ROM-anchored focused audit 通过；受版本控制 Python 源码
+  `110/110` 编译通过；source-only regression 为 py_compile `68/68`、package
+  import `68/68`、entrypoint `12/19`。战略 smoke 和全剧本 turn regression 分别
+  在仓库刻意不包含的 `range_039_src_081E192C_u16le.tsv` 与 pre-extracted static
+  city table 处停止，没有复制 fixture 或添加 fallback。
+- 明确不包含：不恢复 `_decide_neutral_expansion`，不新增空城占领 fallback，
+  不把玩家/命令/UI 移动路径归入 faithful COM；其余 owner-transfer caller 留在
+  下一个独立边界逐一分类；首候选非空时的 `0x080A3E64` 流言 apply 仍作为独立
+  native boundary，不影响本轮 owner/空城结论。
 
 ## 协作仓库状态
 
@@ -52,26 +59,29 @@
 
 ## 开放任务
 
-### 证明 COM 中立/空城行为
+### 分类其余城市归属转换与中立/空城事件
 
-状态：开放。
+状态：开放；普通 COM 调动和跨归属登用已完成有界排除。
 
 已知证据：
 
 - `0x08092564` 的直接 caller：`0x08012946`、`0x08015338`、
   `0x08092C3A`。
-- 第一处属于 COM 同归属转移路径。
+- 第一处属于普通 COM 同归属转移路径，并在 `0x0801256C` 拒绝 owner mismatch。
 - 后两处属于玩家/命令/UI 移动路径。
-- 尚未找到明确的全局 COM 中立城接收路径。
+- `0x08010BA4` 通过 `0x08010B08` 排除驻将数小于等于一的异 owner 城，并且
+  不能到达 `0x0809ACA0` 的 selector-count-one 城市转属特例。
+- `0x080AC004` 其余直接 caller 是 `0x0800997E`、`0x08051FC2`、
+  `0x080666DA`、`0x0806712E`、`0x0808B794`、`0x0809AD7E`、
+  `0x080A0764`。
 
 所需工作：
 
-- 追踪 COM city-buffer tail 周围的 owner 写入、force 城市链 append/remove
-  调用及其 caller。
+- 对 `0x080AC004` 的剩余 caller 追到上层事件入口。
 - 对长时间运行中的每次 owned-to-neutral 和 neutral-to-owned 转换按 caller
   与事件分类。
-- 找到可执行的原始 COM 路径，或有界证明相关战略 dispatcher 中不存在该
-  路径。
+- 区分战争结算、放浪、登用、初始化、玩家命令和 COM 调度，不把非 COM 路径
+  误归为 COM 占领。
 
 禁止方案：
 
@@ -85,33 +95,15 @@
 - strategic smoke 通过。
 - 长期转换报告中没有无法解释的中立城接收。
 
-### 重建 `0x0808937C` candidate table
-
-状态：开放。
-
-所需工作：
-
-- 确定 row width、字段类型、sentinel、owner 和生命周期。
-- 找到全部 producer 和 consumer。
-- 解释它与 `0x08062260`、`0x0806202C` mask 的关系。
-- 精确确定 `force+0x08/+0x09` 如何被选择和写入。
-- 保持 tie-break 和 RNG 顺序。
-
-验收条件：
-
-- 逐字段 table model。
-- 每个字段和写入都有 ROM xref 证据。
-- 覆盖空表、单候选、多候选、同盟、交战、放浪和 force collapse 的 fixture。
-- runtime diagnostics 能解释每次 target-slot 变化。
-
 ### 闭合战略目标规划
 
-状态：开放；依赖 candidate table。
+状态：开放。`0x0808937C` 已确认是 scenario random setup，不是 candidate table。
 
 所需工作：
 
 - 连接候选生成、目标评分、目标模式、外交状态、接触/战争 flag、关系、同盟、
   地理和 slot 写入。
+- 解释 `0x08062260/0x0806202C` mask/filter 在每个 planning branch 的作用。
 - 确定更新节奏和全部 early-return gate。
 - 验证随边境变化，剧本加载时的陈旧目标会被替换。
 
@@ -251,6 +243,11 @@ fixture，否则不得把完整矩阵提交到源码仓库。
 - `0x0808E2AC -> 0x08015DEC` target-city resolution。
 - `0x0808F100` source-city filtering。
 - faithful COM 排除旧 neutral expansion shell。
+- 普通 COM 调动 `0x0801A072 -> 0x08012968 -> 0x0801256C -> 0x08012946
+  -> 0x08092564` 在 owner mismatch 时拒绝目标，不接收中立/空城。
+- 跨归属 COM 登用 `0x08015E20 -> 0x0801621C -> 0x08010BA4` 的候选、邻城、
+  携带资源、成功/失败 apply tail 与 action-mark 已闭合；该入口不能到达
+  `0x0809ACA0` 的 selector-count-one 城市转属特例。
 - `0x0808ACD4` 放浪 flag-raise target selection。
 - `0x0808AE54` 放浪 landing selection。
 - CITY 四领域 editor 在声明范围内闭合。
@@ -261,19 +258,20 @@ fixture，否则不得把完整矩阵提交到源码仓库。
 
 ## 当前验证记录
 
-具有本地提取 fixture 的源码工作区已知结果：
+本轮 ROM-anchored focused 结果：
 
 ```text
-strategic and ruler-command focused smoke: problem_count 0
-all-scenario turn regression: ok=True, scenarios=6, months=72,
-entries=5, expected=5/5, rng_call_count=161116
+recruit relocate wrapper 0x0800A2AC: OK
+resource-balance neighbor helper 0x08010B08: OK
+cross-owner recruit/apply tail 0x08010BA4/0x0809ACA0: OK
+tracked Python in-memory compile: 110/110
 ```
 
 干净协作仓库直接结果：
 
 ```text
-forbidden files: 0
-generated/junk directories: 0
+tracked forbidden files: 0
+tracked generated/junk directories: 0
 CSV game data audit: OK, entries=32, six scenarios
 player text source audit: OK
 war flow UI audit: OK
@@ -284,10 +282,16 @@ battle save/load audit: OK
 source-only py_compile: 68/68
 source-only package import: 68/68
 source-only entrypoints: 12/19
+strategic smoke: problem_count 1, missing range_039_src_081E192C_u16le.tsv
+all-scenario turn regression: missing pre-extracted static city table
 ```
 
-干净仓库不宣称需要本地 ROM 或提取 fixture 的测试通过。hash regression mismatch
-仍是开放的 baseline 工作；对应状态变化审核前，不得直接更新 expected hash。
+source-only entrypoint 的七个失败仍是 save-schema、quality-corpus、playthrough、
+RNG-fixture、WRAM-snapshot、save-payload 和 manual-parity；matrix JSON 当前为
+`2410` bytes / `721902518396bb4d01cd33c7a948d2e67130d2c4dbbb6394c0496404cf942ad6`，
+与 expected `2403` bytes / `65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a`
+不符。干净仓库不宣称需要本地 ROM 或提取 fixture 的测试通过；对应行为变化审核前，
+不得直接更新 expected hash。
 
 ## 当前禁止的结论
 

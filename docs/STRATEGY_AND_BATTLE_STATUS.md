@@ -129,33 +129,38 @@ ROM RNG。
 
 ## 开放的战略 COM 边界
 
-### 中立/空城接收
+### 中立/空城正常路径边界
 
 faithful `allow_war=True` 路径明确不使用旧 compatibility
 `_decide_neutral_expansion` 逻辑。
 
-已知 `0x08092564` 直接 caller：
+`0x08092564` 的整部 ROM 直接 caller：
 
-- `0x08012946`：与 COM 同归属转移有关。
+- `0x08012946`：普通 COM 调动链。
 - `0x08015338`：玩家/命令/UI 移动族。
 - `0x08092C3A`：玩家/命令/UI 移动族。
 
-目前没有找到明确的全局 COM 中立城接收路径。
+普通 COM 链 `0x0801256C -> 0x08012946 -> 0x08092564` 在
+`0x0801265A/0x08012666` 比较 source/neighbor owner，不同即跳过，不能接收
+中立城。
 
-要求：实现原始路径，或在相关 dispatcher 内证明它不存在。不得添加
+跨归属登用链 `0x08015E20 -> 0x0801621C -> 0x08010BA4` 的邻城选择器
+`0x08010B08` 要求异 owner 且 `0x080ACA08(city) > 1`，因此排除空城；其成功
+apply `0x0809ACA0` 的城市转属特例又要求同一 owned-officer 链的 selector count
+等于一，在该调用点不可达。成功只迁移被登用武将，resolve 失败也不扣金或调用
+apply，但仍给本城发起武将写行动标记并返回已处理。
+
+其余 `0x080AC004` owner-transfer caller 仍需按事件族分类。不得添加
 best-neighbor claim heuristic。
 
-### `0x0808937C` candidate table
+### `0x0808937C` 剧本随机初始化
 
-准确 candidate-table 实现仍然开放，需要确定：
+`0x0808937C` 受 `0x02013500 bit 0x10` 控制，是 scenario random setup：初始化或
+洗牌 runtime mapping，并在该 setup path 写随机关系和攻击槽。它不是 candidate
+table，也不与 `0x08062260/0x0806202C` 合并成候选表任务。
 
-- row structure 和 sentinel。
-- producer 和 update cadence。
-- candidate order。
-- field meaning 和 mask。
-- 与 `0x08062260`、`0x0806202C` 的关系。
-- consumer 和对 `force+0x08/+0x09` 的写入。
-- tie-break 和 RNG 使用。
+剩余开放项是长期 target planner 的完整 caller、更新节奏、mask/filter 作用和
+`force+0x08/+0x09` 写入解释。
 
 ### 长期 target planner
 
@@ -286,14 +291,13 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 
 建议依赖顺序：
 
-1. 中立/空城 COM 边界。
-2. `0x0808937C` candidate table。
-3. target-slot planning。
-4. 战场 COM dispatch 和 action priority。
-5. 战场 move 和 target scoring。
-6. 干净的玩家可见事件日志。
-7. 难度盘点。
-8. 外部策略最终化。
-9. 完整矩阵。
+1. 其余 owner-transfer caller 与长期城市归属事件分类。
+2. target-slot planning。
+3. 战场 COM dispatch 和 action priority。
+4. 战场 move 和 target scoring。
+5. 干净的玩家可见事件日志。
+6. 难度盘点。
+7. 外部策略最终化。
+8. 完整矩阵。
 
 每轮迭代都更新 `TASKS.md`，不要等全部项目结束后再写。
