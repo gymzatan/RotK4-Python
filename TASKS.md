@@ -30,38 +30,35 @@
 
 ## 当前迭代
 
-- 边界：闭合 `0x0804C818` 在 active-summary 前缀之后、进入
-  `0x0804C3FC` 之前的 raw-input 与全委任解除控制流，包括
-  `0x0805C5DC`、`0x0200FD28`、`0x030C`、`0x0804C534`、
-  `0x0804C594`、`0x080B00D8` 和 `0x0805BE58` 的参数与状态桥接。
-- 状态：本段 control/data bridge 已闭合；下一边界是
-  `0x0804C3FC -> 0x0804C200 -> 0x0804BD8C` 的实际玩家行动 resolve。
-- 直接证据：已固定 `0x08009070`、`0x080615D0`、`0x0805BE20`、
-  `0x0805BE58`、`0x0805C5DC`、`0x0804C534`、`0x0804C594`、
-  `0x0804C818`、`0x0807F5F0` 和 `0x080B00D8` 的整段 ROM SHA-256；
-  disassembly 确认 owner-force human byte、10-bit raw input、tick `0..300`、
-  exact A/B 分支和 prompt 参数。
-- 运行时证据：Unicorn 以 member `7 -> root 3`、root flags `0x1250` 执行
-  `0x0805BE20/0x0805BE58`；getter 返回 `1`，clear 只把 root runtime-B
-  `+0x1A` 写为 `0x1240`，member 0x1C-byte record 无变化，set 恢复 `0x1250`。
-- 实现结果：`gba_battle_early_per_step_command_gate_0804c818` 要求显式提供
-  per-force human bytes、`0x0200FD28`、global flags、raw input trace、confirm
-  返回和 `0x0804C3FC/0x08023780` 返回；精确执行 early-auto、隐藏 chord、
-  全委任窗口和 linked-root 委任清除。输入耗尽、raw 越过 `0x03FF` 或所需返回
-  缺失直接报错，不合成 UI 行为。
-- 状态写入：`0x0805BE58` 只修改 linked root，并同步 decoded officer、root
-  battle-unit mirror、单 officer runtime-B raw record 和 full runtime-B table raw；
-  member record 不写。
-- 实际验证：ROM-anchored battle gameplay `68/68`；覆盖空 ring、部分/全委任、
-  work-zero、chord mismatch、A-release、exact A/B、301-tick timeout、global
-  bit `0x20`、prompt 接受/拒绝、root/member raw diff 和缺失输入拒绝。四语言
-  battle UI、interactive flow、unresolved save/load/resolve 全通过；strict
-  save/schema 与 package reproducibility 均 `4/4`；tracked Python compile
-  `110/110`。
-- 现存非本轮红项：`war_flow_ui_audit.py` 仍在 chs reinforcement writeback
-  fixture 报金期望 `880`、实际 `3280`；本轮未修改该路径，也不改期望值掩盖。
-- 明确不包含：不模拟 presenter/OAM/frame timing；不猜测 `0x0200FD28` 的上游
-  写入；显式 `0x0804C3FC` 返回桥接不等于普通攻击、移动或待机 apply tail 完成。
+- 边界：闭合玩家普通行动入口中可独立验证的选择与整轮结束段：
+  `0x0804C3FC` wrapper、`0x08040340` 当前 mode 可行动判定、
+  `0x0804C088` 单位选择激活，以及 `0x0804AF68` “结束全部命令”写入。
+- 状态：上述局部边界已闭合；下一边界是 `0x0804C200 -> 0x0804BD8C` 的
+  command/target dispatch、移动、接触、攻击、待机和最终 apply tail。
+- 直接证据：已固定 `0x08040340..0x08040404`、`0x0804AF68..0x0804B01C`、
+  `0x0804C088..0x0804C200`、`0x0804C3FC..0x0804C534`、
+  `0x0805B044..0x0805B0B4`、`0x0805C10C..0x0805C1F0`、
+  `0x0805C558..0x0805C648` 和 `0x0805BEA8..0x0805BED8` 的 ROM SHA-256；
+  `0x081E4790/0x081E4794` 的原始表项分别为 `501f541f/441f451f`。
+- 实现结果：`rom_free_csv_runtime/battle_loop.py` 已接入两种 mode scan、
+  linked-root/readiness/status/delegated gate、selected officer、current-cell 判定、
+  end-all confirm/apply 和 `0x0804C3FC` 的 global `0x7020` mask/cursor/返回 wrapper。
+  `0x0804C200/0x0804BD8C` 返回及 C200 后 global flags 必须由调用者显式提供；
+  缺失时直接拒绝执行，不生成 UI、选择器或失败 fallback。
+- 状态写入：status reject 经 `0x0805C194` 清 linked-root runtime-B `+0x16` 并置
+  `+0x1A bit 0x80`；end-all 只清 current-mode non-delegated root readiness 和
+  对应 init-entry active；所有已确认写入同步 decoded mirror、officer raw record 和
+  full runtime-B table raw。current-cell predicate 只读 shared battle-cell bitmap。
+- focused fixture：`battle_player_entry_selection_end_all_08040340_0804c3fc` 覆盖空 ring、
+  非当前 mode、无 readiness、status `0x0800/0x2000`、委任过滤、linked member、
+  global bit 清理、选择成功/拒绝和“结束全部命令”接受/拒绝的原始表差分。
+- 实际验证：ROM-anchored battle gameplay `69/69`；四语言 battle UI、interactive
+  flow 和 unresolved battle save/load/resolve 全通过；strict save/schema 与 package
+  reproducibility 均 `4/4`；tracked Python compile `110/110`。
+- 现存非本轮红项：`war_flow_ui_audit.py` 仍在 chs reinforcement writeback fixture
+  报金期望 `880`、实际 `3280`；本轮未修改该路径，也不改期望值掩盖。
+- 明确不包含：本轮不把 `0x0804C200 -> 0x0804BD8C` 的目标选择、攻击、移动、
+  待机 apply tail 宣称为闭合，也不扩大为战场 COM 完成。
 
 ## 协作仓库状态
 
@@ -287,7 +284,8 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   readiness-to-active 前缀和 `0x08023354` 共用 active action-end 有 focused fixture。
 - `0x0804C818` active-summary 后的 owner-human、`0x0200FD28/0x030C`、
   全委任 timed window、confirm 返回与 linked-root `bit 0x10` 清除已接入；
-  `0x0804C3FC` 的实际玩家行动仍单独开放。
+  `0x08040340/0x0804C088/0x0804AF68/0x0804C3FC` 的玩家选择、整轮结束和
+  wrapper 已闭合，`0x0804C200 -> 0x0804BD8C` 的实际行动 resolve 仍开放。
 
 不得把这份列表缩写成“战略 AI 完成”或“战斗完成”。
 
@@ -303,7 +301,7 @@ legacy faithful-COM policy exclusions: OK
 alliance candidate head preappend 0x0801AA80: OK
 strategic audit: 226/226 OK
 strategic smoke: problem_count 0
-battle gameplay audit: 68/68 OK
+battle gameplay audit: 69/69 OK
 target-slot long-run: OK, scenarios=6, months=216, expected=4/4
 target-slot long-run: planner=4114, decisions=2188, RNG requests=772647
 target-slot long-run: unexplained=0, raw_mismatches=0, stale_slots=0, chain_issues=0

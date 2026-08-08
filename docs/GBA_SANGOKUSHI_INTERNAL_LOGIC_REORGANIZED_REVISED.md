@@ -9331,6 +9331,47 @@ return 1
   - caller-side 语义：
     - `scan_mode = 0`：当前 mode ring 是否还存在可由人控继续操作的 unit
     - `scan_mode = 1`：当前 mode ring 是否还存在任意 status-clean / readiness-nonzero 的 linked-root head
+- Python 可执行边界现在与这段 raw flow 对齐：
+  - `gba_battle_current_mode_no_eligible_08040340` 按 ring 原顺序和 ROM 短路顺序记录
+    `next / linked-root head / readiness / 0x0800 / 0x2000 / delegated`；linked member
+    不继续读取 readiness/status，readiness 为零时不继续读取 status。空 ring 与无合格
+    root 都返回 `1`；`scan_mode` 既不是 `0` 也不是 `1` 时不会生成可行动单位
+  - `gba_battle_validate_activate_selected_unit_0804c088` 已接入 mode-class、readiness、
+    delegated、`0x0800/0x2000` 和 current-cell bit 分支：status reject 会通过
+    `0x0805C194 -> 0x0805B070 / 0x0805C10C` 把 linked-root runtime-B `+0x16`
+    清零并置 `+0x1A bit 0x80`；普通 accept 只写 `0x0200FA3C`
+  - `0x0805C614` 的 Python predicate 只读 `0x0805A780 -> 0x0803E8EC` 对应的
+    shared battle-cell bitmap；`fire_cells` 或其他展示 mirror 不再作为判断 fallback
+  - 两张 reason table 固定为：
+    - `0x081E4790 = [0x1F50, 0x1F54]`，分别对应 `0x0800` 与仅 `0x2000`
+    - `0x081E4794 = [0x1F44, 0x1F45]`，分别对应 current officer
+      `0x0805BEA8 bit 0x20` 非零与为零
+  - `gba_battle_end_all_commands_0804af68` 只在显式 `0x080B0108` confirm 非零时，
+    沿 current mode ring 清 non-delegated unit 的 linked-root `+0x16` 和该 officer
+    init-entry active，最后只调用一次 `0x080BB7C8`；confirm 为零不写状态
+  - `gba_battle_player_step_wrapper_0804c3fc` 已执行 `0x02013500 bit 0x20` 命中时的
+    `& 0xFFFF8FDF` 写回、两种 cursor seed 外层与返回桥接；未接入的
+    `0x0804C200/0x0804BD8C` 返回和 `0x0804C200` 后 global flags 必须由调用者
+    显式提供，缺失即报错
+  - runtime-B 写回同时修改 linked-root decoded officer、root battle-unit、单 officer
+    raw record 与 full runtime-B table；member raw record 不随 root readiness 写入
+- 该入口族的整段 ROM 证据：
+  - `0x08040340..0x08040404` SHA-256 = `f8a6c74fd01598fd31213da92a473c7ee7eea429df6b07c380ec43b6dbf82461`
+  - `0x0804AF68..0x0804B01C` SHA-256 = `de68ef4ca35592b62bd1f8c4db86dd9528c7c9c507e2ecbf2ff52227f11aa9e9`
+  - `0x0804C088..0x0804C200` SHA-256 = `248406f842a685dcf505d9dc3b9a2e899ad714b6d85de1442a83cdead0ee8f36`
+  - `0x0804C3FC..0x0804C534` SHA-256 = `2b69247a51ada4dbd1638f74b93344498ce6dfe6e9d04487dbc02b483b1af766`
+  - `0x0805B044..0x0805B070` SHA-256 = `968becacc3f00a826fcc09bf3d59f426f7132d408601e7049f0bbf628f94106d`
+  - `0x0805B070..0x0805B0B4` SHA-256 = `127b58b8ab2e7fe534f47fbc012667926770a49a44838a73dec192e70cf8c0db`
+  - `0x0805C10C..0x0805C15C` SHA-256 = `4fd6504815d507db2dabaee8fb5fa540c824b653dbb864ed2ae01a2cbac7e695`
+  - `0x0805C194..0x0805C1F0` SHA-256 = `acb4a3906876792cc34c76176d254e301532be6bb1807ad300da4c8b51c2047b`
+  - `0x0805C558..0x0805C598` SHA-256 = `e584c4462e6e0f7f804418be9fef385acf1008bc327b7157b48bd952fbde21e4`
+  - `0x0805C614..0x0805C648` SHA-256 = `892c6d36d03bbfc6a61ae652f5a0953bcb723e63ef5c4261cf390866bc4ec450`
+  - `0x0805BEA8..0x0805BED8` SHA-256 = `2fa49b988b4c1f6e880a364341a1509958bc7dbc51293b99aeb04421d133b2a9`
+  - `0x081E4790` 原始字节 `501f541f`，SHA-256 = `78d50a486893f674daf7f1557fc7a0ebee257dd3912842226839006abdd94e07`
+  - `0x081E4794` 原始字节 `441f451f`，SHA-256 = `01594e2036e985c9436ac7d5faf2e4e8df69a78ec222374abb7322e42a4156b1`
+- focused raw diff 以两个 current-mode root 验证：status reject 只改变目标 root
+  `+0x16` 与 `+0x1A` 低字节；“结束全部命令”只改变 non-delegated root `+0x16`
+  和对应 init-entry active，delegated root 的 readiness 与 active 均保持原值
 - `0x0804C534(mode)` 当前也已 exact：
   - 它会从 `0x0803FE9C(mode)` 取得 mode ring 首单位，再沿 `0x0805A890` 逐个遍历
   - 只要发现任一单位 `0x0805BE20(unit) == 0`，就立即返回 `0`
@@ -9870,8 +9911,9 @@ while True:
       `0x0805C5DC/0x08009070/0x080615D0` 人控判定、`0x0200FD28/0x030C`
       raw-input 分支、`0x0804C534/0x0804C594` 全委任窗口、`0x080B00D8`
       确认结果和 `0x0805BE58` linked-root raw 写入均有 focused fixture
-    - 这仍不是普通玩家行动链闭合：`0x0804C3FC -> 0x0804C200 -> 0x0804BD8C`
-      内的选择、移动、接触、攻击、待机与 apply tail 仍开放；
+    - 这仍不是普通玩家行动链闭合：`0x0804C3FC` wrapper、`0x08040340`、
+      `0x0804C088` 与 `0x0804AF68` 已接入，但 `0x0804C200 -> 0x0804BD8C`
+      内的 command/target dispatch、移动、接触、攻击、待机与 apply tail 仍开放；
       `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
       `0x0804AE20` 的完整 battle-result 转换也仍开放，因此不能把整个
       `HCOM_SYORI` 标为完成

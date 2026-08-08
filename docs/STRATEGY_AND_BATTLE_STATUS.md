@@ -328,6 +328,15 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   root、root battle-unit mirror、单 officer raw record 和 full runtime-B table raw。
 - gate 要求调用者显式提供 raw input、confirm 返回以及已经解析的
   `0x0804C3FC/0x08023780` 返回；缺失或非法输入直接报错，不合成 UI 行为。
+- 玩家 wrapper 内部的局部边界也已接入：`0x08040340` 精确区分 scan mode `0/1`；
+  `0x0804C088` 执行 mode/readiness/delegated/status/current-cell gate 并写
+  `0x0200FA3C`；`0x0804AF68` 在 confirm 后只清 current-mode non-delegated
+  root readiness/active；`0x0804C3FC` 执行 global `0x7020` mask、cursor 外层和
+  返回转换。
+- `0x0805C194` 的 linked-root `+0x16` 清零及 `+0x1A bit 0x80`、
+  `0x0805B070` readiness raw mirror、`0x081E4790/0x081E4794` reason table 均有
+  ROM body/table hash 和逐字节 fixture。`0x0805C614` 只读 shared battle-cell
+  bitmap，不从 `fire_cells` 补值。
 - `0x020221FC` raw block、BattleState/GameState mirror 和 decoded entry mirror
   同步写回；缺失 officer 依 ROM sentinel no-op，损坏长度或 mirror 分叉直接报错。
 - runtime 已按 mode order 执行自动战斗和手动回合的敌方阶段，并保留每项输入、
@@ -335,9 +344,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0804C3FC -> 0x0804C200 -> 0x0804BD8C` 内的玩家选中单位、移动、接触、
-  攻击、待机和最终 apply tail；当前只桥接调用者显式提供的 `0x0804C3FC`
-  返回，不能据此宣称普通玩家行动已闭合。
+- `0x0804C200 -> 0x0804BD8C` 内的 command/target dispatch、移动、接触、攻击、
+  待机和最终 apply tail；当前 `0x0804C3FC` wrapper 要求调用者显式提供这两个
+  未闭合下层的返回与 C200 后 global flags，不能据此宣称普通玩家行动已闭合。
 - `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE`。
 - `0x0804AE20` 的完整返回/结果转换，以及上述尾部与 round/battle end 的关系。
 

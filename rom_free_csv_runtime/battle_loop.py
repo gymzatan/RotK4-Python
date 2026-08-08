@@ -188,6 +188,21 @@ GBA_BATTLE_TURN_TABLE_BUILDER_ADDR = 0x0804CBD4
 GBA_BATTLE_TURN_ORDER_LOOP_ADDR = 0x0804CD3C
 GBA_BATTLE_EARLY_PER_STEP_COMMAND_GATE_ADDR = 0x0804C818
 GBA_BATTLE_PLAYER_STEP_WRAPPER_ADDR = 0x0804C3FC
+GBA_BATTLE_CURRENT_MODE_NO_ELIGIBLE_PREDICATE_ADDR = 0x08040340
+GBA_BATTLE_SELECTED_UNIT_ACTIVATE_ADDR = 0x0804C088
+GBA_BATTLE_END_ALL_COMMANDS_ADDR = 0x0804AF68
+GBA_BATTLE_SELECTED_UNIT_STEP_ADDR = 0x0804C200
+GBA_BATTLE_CONTEXT_TARGET_RESOLUTION_ADDR = 0x0804BD8C
+GBA_BATTLE_SELECTED_OFFICER_ADDR = 0x0200FA3C
+GBA_BATTLE_END_ALL_CONFIRM_ADDR = 0x080B0108
+GBA_BATTLE_CURSOR_SEED_ADDR = 0x0805F5B4
+GBA_BATTLE_CURSOR_DRAW_ADDR = 0x080BF110
+GBA_BATTLE_CURSOR_LAYER_ADDR = 0x02013400
+GBA_BATTLE_CURSOR_OBJECT_ADDR = 0x020223D8
+GBA_BATTLE_STATUS_REASON_TABLE_ADDR = 0x081E4790
+GBA_BATTLE_CELL_EFFECT_REASON_TABLE_ADDR = 0x081E4794
+GBA_BATTLE_STATUS_REASON_TABLE: tuple[int, int] = (0x1F50, 0x1F54)
+GBA_BATTLE_CELL_EFFECT_REASON_TABLE: tuple[int, int] = (0x1F44, 0x1F45)
 GBA_BATTLE_ALL_DELEGATED_PREDICATE_ADDR = 0x0804C534
 GBA_BATTLE_DELEGATE_CANCEL_WINDOW_ADDR = 0x0804C594
 GBA_BATTLE_DELEGATED_BIT_GETTER_ADDR = 0x0805BE20
@@ -3931,6 +3946,84 @@ def _battle_ai_linked_root_readiness_0805b044(state: Any, battle: Any, officer: 
         return int(getattr(root_unit, 'runtime_readiness_byte', 0) if root_unit is not None else 0) & 0xFF
 
 
+def _battle_ai_patch_runtime_b_raw_field(
+    state: Any,
+    root: Any,
+    root_id: int,
+    *,
+    offset: int,
+    size: int,
+    value: int,
+    label: str,
+) -> dict[str, Any]:
+    """Patch one confirmed runtime-B field in both available raw mirrors."""
+    offset_i = int(offset)
+    size_i = int(size)
+    if size_i not in (1, 2) or offset_i < 0 or offset_i + size_i > 0x1C:
+        raise ValueError(f'{label} invalid runtime-B field +0x{offset_i:X}/0x{size_i:X}')
+    mask = (1 << (size_i * 8)) - 1
+    after = int(value) & mask
+
+    record_raw = getattr(root, 'gba_runtime_b_raw_record', b'')
+    if isinstance(record_raw, memoryview):
+        record_raw = record_raw.tobytes()
+    elif isinstance(record_raw, bytearray):
+        record_raw = bytes(record_raw)
+    record_before: int | None = None
+    record_patched = False
+    if record_raw:
+        if not isinstance(record_raw, bytes) or len(record_raw) < 0x1C:
+            raise ValueError(
+                f'{label} root runtime-B raw record must be at least 0x1C bytes, got '
+                f'{len(record_raw) if hasattr(record_raw, "__len__") else "non-bytes"}'
+            )
+        record_buf = bytearray(record_raw)
+        record_before = int.from_bytes(record_buf[offset_i:offset_i + size_i], 'little')
+        record_buf[offset_i:offset_i + size_i] = after.to_bytes(size_i, 'little')
+        root.gba_runtime_b_raw_record = bytes(record_buf)
+        record_patched = True
+
+    table_raw = getattr(state, 'gba_officer_runtime_b_table_raw', b'') if state is not None else b''
+    if isinstance(table_raw, memoryview):
+        table_raw = table_raw.tobytes()
+    elif isinstance(table_raw, bytearray):
+        table_raw = bytes(table_raw)
+    table_before: int | None = None
+    table_patched = False
+    table_write_offset: int | None = None
+    if table_raw:
+        if not isinstance(table_raw, bytes):
+            raise ValueError(f'{label} runtime-B table mirror must be bytes')
+        if not 1 <= int(root_id) <= 400:
+            raise ValueError(f'{label} cannot address root officer {int(root_id)} in the 1..400 runtime-B table')
+        table_write_offset = (int(root_id) - 1) * 0x1C + offset_i
+        if len(table_raw) < table_write_offset + size_i:
+            raise ValueError(
+                f'{label} runtime-B table mirror is too short for officer {int(root_id)}: {len(table_raw)}'
+            )
+        table_buf = bytearray(table_raw)
+        table_before = int.from_bytes(
+            table_buf[table_write_offset:table_write_offset + size_i], 'little'
+        )
+        table_buf[table_write_offset:table_write_offset + size_i] = after.to_bytes(size_i, 'little')
+        state.gba_officer_runtime_b_table_raw = bytes(table_buf)
+        table_patched = True
+
+    return {
+        'root_officer_id': int(root_id),
+        'offset': int(offset_i),
+        'size': int(size_i),
+        'after_value': int(after),
+        'officer_record_present': bool(record_raw),
+        'officer_record_before_value': record_before,
+        'officer_record_patched': bool(record_patched),
+        'state_table_present': bool(table_raw),
+        'state_table_before_value': table_before,
+        'state_table_write_offset': table_write_offset,
+        'state_table_patched': bool(table_patched),
+    }
+
+
 def _battle_ai_set_linked_root_readiness_0805b070(
     state: Any,
     battle: Any,
@@ -3943,28 +4036,27 @@ def _battle_ai_set_linked_root_readiness_0805b070(
     after = int(value) & 0xFF
     if root is not None:
         root.battle_runtime_b16 = after
-    synced_unit_ids: list[int] = []
-    for live_unit in list(getattr(battle, 'units', []) or []):
-        live_root = int(getattr(live_unit, 'linked_root_officer_id', getattr(live_unit, 'officer_id', -1)))
-        if live_root != int(root_id):
-            continue
-        try:
-            live_unit.runtime_readiness_byte = after
-            synced_unit_ids.append(int(getattr(live_unit, 'id', -1)))
-        except Exception:
-            pass
-    if root_unit is not None and int(getattr(root_unit, 'id', -1)) not in synced_unit_ids:
-        try:
-            root_unit.runtime_readiness_byte = after
-        except Exception:
-            pass
+    root_unit_id = -1
+    if root_unit is not None:
+        root_unit.runtime_readiness_byte = after
+        root_unit_id = int(getattr(root_unit, 'id', -1))
+    raw_sync = _battle_ai_patch_runtime_b_raw_field(
+        state,
+        root,
+        int(root_id),
+        offset=0x16,
+        size=1,
+        value=after,
+        label='0x0805B070',
+    )
     return {
         'setter_addr': 0x0805B070,
         'getter_addr': 0x0805B044,
         'root_officer_id': int(root_id),
         'before': int(before),
         'after': int(after),
-        'synced_battle_unit_ids': tuple(synced_unit_ids),
+        'synced_root_battle_unit_id': int(root_unit_id),
+        'raw_mirror_write': dict(raw_sync),
     }
 
 
@@ -4974,15 +5066,15 @@ def _battle_ai_fire_cell_probe_0805c614(state: Any, battle: Any, x: int, y: int)
 
 def _battle_ai_current_cell_effect_predicate_0805c614(state: Any, battle: Any, actor: Any, actor_unit: Any) -> dict[str, Any]:
     x, y = _unit_xy(actor, actor_unit)
-    fire = _battle_ai_fire_cell_probe_0805c614(state, battle, x, y)
     cell_bit = _battle_ai_cell_bitmap_probe_0803e8ec(battle, x, y)
     return {
         'predicate_addr': GBA_BATTLE_CURRENT_CELL_EFFECT_PREDICATE_ADDR,
+        'xy_getter_addr': 0x0805A780,
+        'cell_bitmap_probe_addr': 0x0803E8EC,
         'x': int(x),
         'y': int(y),
-        'fire_bit': bool(fire),
         'battle_cell_bit': bool(cell_bit),
-        'allowed': bool(fire or cell_bit),
+        'allowed': bool(cell_bit),
     }
 
 
@@ -5811,6 +5903,89 @@ def _battle_ai_set_linked_root_delegated_0805be58(
     }
 
 
+def _battle_ai_set_linked_root_action_ended_0805c10c(
+    state: Any,
+    battle: Any,
+    officer: Any,
+    unit: Any | None,
+    onoff: int,
+) -> dict[str, Any]:
+    """Set/clear linked-root runtime-B ``+0x1A bit 0x80``."""
+    root, root_unit, root_id = _battle_ai_linked_root_0805a6b8(state, officer, unit)
+    if root is None:
+        raise ValueError(f'0x0805C10C requires linked-root officer {int(root_id)}')
+    before = int(getattr(root, 'battle_runtime_flags1a', -1))
+    if not 0 <= before <= 0xFFFF:
+        raise ValueError(f'0x0805C10C requires materialized root runtime-B +0x1A for officer {int(root_id)}')
+    after = ((before | 0x80) if int(onoff) != 0 else (before & ~0x80)) & 0xFFFF
+    root.battle_runtime_flags1a = int(after)
+    if root_unit is not None:
+        root_unit.battle_runtime_flags1a = int(after)
+    raw_sync = _battle_ai_patch_runtime_b_raw_field(
+        state,
+        root,
+        int(root_id),
+        offset=0x1A,
+        size=2,
+        value=after,
+        label='0x0805C10C',
+    )
+    return {
+        'setter_addr': 0x0805C10C,
+        'linked_root_getter_addr': 0x0805A6B8,
+        'bit_setter_addr': 0x0805B95C if int(onoff) != 0 else 0x0805B99C,
+        'root_officer_id': int(root_id),
+        'mask': 0x80,
+        'onoff_u16': int(onoff) & 0xFFFF,
+        'before_flags1a': int(before),
+        'after_flags1a': int(after),
+        'raw_mirror_write': dict(raw_sync),
+    }
+
+
+def _battle_ai_consume_linked_root_readiness_0805c194(
+    state: Any,
+    battle: Any,
+    officer: Any,
+    unit: Any | None,
+    amount: int,
+) -> dict[str, Any]:
+    """Apply capped readiness subtraction and the action-ended bit tail."""
+    amount_i = int(amount)
+    if not 0 <= amount_i <= 0xFFFF:
+        raise ValueError(f'0x0805C194 amount must be u16, got {amount!r}')
+    before = _battle_ai_linked_root_readiness_0805b044(state, battle, officer, unit)
+    after = _battle_capped_halfword_subtract_08071194(before, amount_i) & 0xFF
+    readiness_write = _battle_ai_set_linked_root_readiness_0805b070(
+        state,
+        battle,
+        officer,
+        unit,
+        after,
+    )
+    action_ended_write = _battle_ai_set_linked_root_action_ended_0805c10c(
+        state,
+        battle,
+        officer,
+        unit,
+        1,
+    )
+    return {
+        'apply_addr': 0x0805C194,
+        'readiness_getter_addr': 0x0805B044,
+        'capped_subtract_addr': 0x08071194,
+        'readiness_setter_addr': 0x0805B070,
+        'action_ended_setter_addr': 0x0805C10C,
+        'officer_id': int(getattr(officer, 'id', 0xFFFF)) if officer is not None else 0xFFFF,
+        'before': int(before),
+        'amount_u16': int(amount_i),
+        'after': int(after),
+        'readiness_write': dict(readiness_write),
+        'action_ended_write': dict(action_ended_write),
+        'return_value': int(after),
+    }
+
+
 def _battle_ai_all_delegated_0804c534(state: Any, battle: Any, mode: int) -> dict[str, Any]:
     rows: list[dict[str, Any]] = []
     all_delegated = True
@@ -5841,6 +6016,431 @@ def _battle_ai_required_u16(value: int | None, label: str) -> int:
     if not 0 <= result <= 0xFFFF:
         raise ValueError(f'{label} must be u16, got {value!r}')
     return result
+
+
+def gba_battle_current_mode_no_eligible_08040340(
+    state: Any,
+    battle: Any,
+    mode: int,
+    scan_mode: int,
+) -> dict[str, Any]:
+    """Evaluate the exact current-mode eligible-unit scan."""
+    mode_i = int(mode)
+    scan_mode_i = int(scan_mode)
+    if not 0 <= mode_i <= 0xFF:
+        raise ValueError(f'0x08040340 mode must be u8, got {mode!r}')
+    if not 0 <= scan_mode_i <= 0xFF:
+        raise ValueError(f'0x08040340 scan_mode must be u8, got {scan_mode!r}')
+    rows: list[dict[str, Any]] = []
+    eligible_officer_id = 0xFFFF
+    for officer, unit in _battle_ai_mode_ring_rows_0803fe9c(
+        state,
+        battle,
+        mode_i,
+        include_non_heads=True,
+    ):
+        officer_id = int(getattr(officer, 'id', 0xFFFF)) & 0xFFFF
+        next_id = int(_battle_ai_mode_next_0805a890(officer, unit)) & 0xFFFF
+        root_head = _battle_ai_linked_root_head_0805bd98(officer, unit)
+        readiness: int | None = None
+        status: int | None = None
+        delegated: dict[str, Any] = {}
+        accepted = False
+        if root_head:
+            readiness = _battle_ai_linked_root_readiness_0805b044(state, battle, officer, unit)
+        if readiness is not None and readiness != 0:
+            status = _battle_ai_linked_root_status_flags(state, battle, officer, unit)
+            accepted = bool((status & 0x0800) == 0 and (status & 0x2000) == 0)
+        if accepted:
+            if scan_mode_i == 1:
+                pass
+            elif scan_mode_i == 0:
+                delegated = _battle_ai_linked_root_delegated_0805be20(
+                    state,
+                    battle,
+                    officer,
+                    unit,
+                )
+                accepted = not bool(delegated['value'])
+            else:
+                accepted = False
+        row = {
+            'officer_id': int(officer_id),
+            'next_officer_id_0805a890': int(next_id),
+            'linked_root_head_0805bd98': bool(root_head),
+            'readiness_0805b044': None if readiness is None else int(readiness),
+            'status_flags1a_u16': None if status is None else int(status),
+            'status_0805c290_bit_0x0800': None if status is None else bool(status & 0x0800),
+            'status_0805c3f0_bit_0x2000': None if status is None else bool(status & 0x2000),
+            'delegated_0805be20': dict(delegated),
+            'eligible': bool(accepted),
+        }
+        rows.append(row)
+        if accepted:
+            eligible_officer_id = int(officer_id)
+            break
+    return {
+        'predicate_addr': GBA_BATTLE_CURRENT_MODE_NO_ELIGIBLE_PREDICATE_ADDR,
+        'mode_head_getter_addr': GBA_BATTLE_MODE_RING_HEAD_GETTER_ADDR,
+        'mode_next_getter_addr': GBA_BATTLE_MODE_RING_NEXT_GETTER_ADDR,
+        'linked_root_head_test_addr': GBA_BATTLE_LINKED_ROOT_HEAD_TEST_ADDR,
+        'readiness_zero_predicate_addr': 0x0805C1F0,
+        'status_0800_predicate_addr': 0x0805C290,
+        'status_2000_predicate_addr': 0x0805C3F0,
+        'delegated_predicate_addr': GBA_BATTLE_DELEGATED_BIT_GETTER_ADDR,
+        'mode_u8': int(mode_i),
+        'scan_mode_u8': int(scan_mode_i),
+        'scan_rows': tuple(rows),
+        'eligible_officer_id': int(eligible_officer_id),
+        'return_value': 0 if eligible_officer_id != 0xFFFF else 1,
+        'no_eligible_unit': eligible_officer_id == 0xFFFF,
+    }
+
+
+def gba_battle_validate_activate_selected_unit_0804c088(
+    state: Any,
+    battle: Any,
+    officer_id: int,
+) -> dict[str, Any]:
+    """Validate one player-selected unit and apply only confirmed writes."""
+    officer_id_i = int(officer_id)
+    if not 0 <= officer_id_i <= 0xFFFF:
+        raise ValueError(f'0x0804C088 officer id must be u16, got {officer_id!r}')
+    officer = _get_officer(state, officer_id_i)
+    unit = _battle_ai_live_unit_by_officer_id(battle, officer_id_i)
+    if officer is None or unit is None:
+        raise ValueError(f'0x0804C088 requires a materialized battle officer/unit: {officer_id_i}')
+    mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
+    if not bool(mode_info.get('ok', False)):
+        raise ValueError('0x0804C088 requires materialized 0x0200F450+2 current mode')
+    mode_i = int(mode_info['mode'])
+    battle_class = _battle_ai_battle_class_0805bc24(officer, unit)
+    readiness = _battle_ai_linked_root_readiness_0805b044(state, battle, officer, unit)
+    trace: dict[str, Any] = {
+        'validator_addr': GBA_BATTLE_SELECTED_UNIT_ACTIVATE_ADDR,
+        'officer_id': int(officer_id_i),
+        'mode_0200f450_2': dict(mode_info),
+        'battle_class_0805bc24': int(battle_class),
+        'mode_match_0805c558': bool(battle_class == mode_i),
+        'readiness_0805b044': int(readiness),
+        'readiness_zero_0805c1f0': bool(readiness == 0),
+        'delegated_0805be20': {},
+        'linked_root_status_flags1a_u16': 0,
+        'current_cell_effect_0805c614': {},
+        'message_event': {},
+        'readiness_consume_0805c194': {},
+        'selected_officer_write': {},
+        'native_message_presenter_excluded': True,
+    }
+    if battle_class != mode_i:
+        trace['reason'] = '0x0805c558_battle_class_mode_mismatch'
+        trace['return_value'] = 0
+        return trace
+    if readiness == 0:
+        trace['reason'] = '0x0805c1f0_linked_root_readiness_zero'
+        trace['return_value'] = 0
+        return trace
+    delegated = _battle_ai_linked_root_delegated_0805be20(state, battle, officer, unit)
+    trace['delegated_0805be20'] = dict(delegated)
+    if bool(delegated['value']):
+        trace['reason'] = '0x0805be20_delegated_message_and_reject'
+        trace['message_event'] = {
+            'presenter_addr': 0x080B1540,
+            'text_addr': 0x080DF3AC,
+            'x': 0x14,
+            'y': 0x15,
+        }
+        trace['return_value'] = 0
+        return trace
+    status = _battle_ai_linked_root_status_flags(state, battle, officer, unit)
+    trace['linked_root_status_flags1a_u16'] = int(status)
+    if status & (0x0800 | 0x2000):
+        table_index = 0 if status & 0x0800 else 1
+        reason_code = int(GBA_BATTLE_STATUS_REASON_TABLE[table_index])
+        trace['reason'] = '0x0805c290_or_0x0805c3f0_message_consume_and_reject'
+        trace['message_event'] = {
+            'reason_table_addr': GBA_BATTLE_STATUS_REASON_TABLE_ADDR,
+            'reason_table_index': int(table_index),
+            'reason_code_u16': int(reason_code),
+            'message_builder_addr': 0x0807738C,
+            'presenter_addr': 0x080B01C0,
+            'presenter_officer_id': int(officer_id_i),
+        }
+        trace['readiness_consume_0805c194'] = _battle_ai_consume_linked_root_readiness_0805c194(
+            state,
+            battle,
+            officer,
+            unit,
+            readiness,
+        )
+        trace['return_value'] = 0
+        return trace
+    cell_effect = _battle_ai_current_cell_effect_predicate_0805c614(
+        state,
+        battle,
+        officer,
+        unit,
+    )
+    trace['current_cell_effect_0805c614'] = dict(cell_effect)
+    if bool(cell_effect['allowed']):
+        head_active = _battle_ai_head_active_0805bea8(officer, unit)
+        table_index = 0 if head_active else 1
+        reason_code = int(GBA_BATTLE_CELL_EFFECT_REASON_TABLE[table_index])
+        trace['message_event'] = {
+            'reason_table_addr': GBA_BATTLE_CELL_EFFECT_REASON_TABLE_ADDR,
+            'reason_table_index': int(table_index),
+            'reason_code_u16': int(reason_code),
+            'head_active_0805bea8': bool(head_active),
+            'message_builder_addr': 0x080773B4,
+            'presenter_addr': 0x080B01C0,
+            'presenter_officer_id': int(officer_id_i),
+        }
+    before_selected = int(getattr(battle, 'current_selected_officer_id', 0xFFFF))
+    battle.current_selected_officer_id = int(officer_id_i)
+    trace['selected_officer_write'] = {
+        'addr': GBA_BATTLE_SELECTED_OFFICER_ADDR,
+        'before': int(before_selected),
+        'after': int(officer_id_i),
+    }
+    trace['reason'] = 'accepted_with_cell_effect_message' if bool(cell_effect['allowed']) else 'accepted'
+    trace['return_value'] = 1
+    return trace
+
+
+def gba_battle_end_all_commands_0804af68(
+    state: Any,
+    battle: Any,
+    *,
+    confirm_result_080b0108: int | None,
+) -> dict[str, Any]:
+    """Apply the confirmed end-all-commands current-mode tail."""
+    confirm = _battle_ai_required_u16(
+        confirm_result_080b0108,
+        '0x0804AF68 0x080B0108 confirmation return',
+    )
+    trace: dict[str, Any] = {
+        'apply_addr': GBA_BATTLE_END_ALL_COMMANDS_ADDR,
+        'confirm_addr': GBA_BATTLE_END_ALL_CONFIRM_ADDR,
+        'confirm_result_u16': int(confirm),
+        'accepted': bool(confirm != 0),
+        'scan_rows': (),
+        'active_summary_rebuild': {},
+        'native_prompt_presenter_excluded': True,
+    }
+    if confirm == 0:
+        trace['return_value'] = 0
+        trace['reason'] = 'confirmation_rejected'
+        return trace
+    mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
+    if not bool(mode_info.get('ok', False)):
+        raise ValueError('0x0804AF68 requires materialized 0x0200F450+2 current mode')
+    mode_i = int(mode_info['mode'])
+    scans: list[dict[str, Any]] = []
+    for officer, unit in _battle_ai_mode_ring_rows_0803fe9c(
+        state,
+        battle,
+        mode_i,
+        include_non_heads=True,
+    ):
+        delegated = _battle_ai_linked_root_delegated_0805be20(state, battle, officer, unit)
+        row: dict[str, Any] = {
+            'officer_id': int(getattr(officer, 'id', 0xFFFF)) & 0xFFFF,
+            'next_officer_id_0805a890': int(_battle_ai_mode_next_0805a890(officer, unit)) & 0xFFFF,
+            'delegated_0805be20': dict(delegated),
+            'readiness_write_0805b070': {},
+            'active_clear_080bb714': {},
+        }
+        if not bool(delegated['value']):
+            row['readiness_write_0805b070'] = _battle_ai_set_linked_root_readiness_0805b070(
+                state,
+                battle,
+                officer,
+                unit,
+                0,
+            )
+            active_write = gba_battle_apply_init_entry_active_write(
+                state,
+                battle,
+                int(getattr(officer, 'id', 0xFFFF)),
+                active=False,
+            )
+            row['active_clear_080bb714'] = _battle_ai_compact_init_work_trace(active_write)
+        scans.append(row)
+    summary = gba_battle_apply_init_active_summary_rebuild(state, battle)
+    trace['mode_0200f450_2'] = dict(mode_info)
+    trace['scan_rows'] = tuple(scans)
+    trace['active_summary_rebuild'] = _battle_ai_compact_init_work_trace(summary)
+    trace['reason'] = 'confirmation_accepted_current_mode_non_delegated_units_cleared'
+    trace['return_value'] = 1
+    return trace
+
+
+def _battle_ai_read_global_flags_02013500(state: Any, label: str) -> int:
+    raw = getattr(state, 'gba_global_02013500_raw', b'') if state is not None else b''
+    if isinstance(raw, memoryview):
+        raw = raw.tobytes()
+    elif isinstance(raw, bytearray):
+        raw = bytes(raw)
+    if not isinstance(raw, bytes) or len(raw) < 4:
+        raise ValueError(f'{label} requires the materialized 0x02013500 raw global mirror')
+    raw_value = int.from_bytes(raw[:4], 'little')
+    decoded_value = int(getattr(state, 'runtime_flags_02013500', raw_value)) & 0xFFFFFFFF
+    if decoded_value != raw_value:
+        raise ValueError(
+            f'{label} 0x02013500 decoded/raw mirrors diverged: 0x{decoded_value:08X} != 0x{raw_value:08X}'
+        )
+    return int(raw_value)
+
+
+def _battle_ai_write_global_flags_02013500(state: Any, value: int, label: str) -> dict[str, Any]:
+    before = _battle_ai_read_global_flags_02013500(state, label)
+    after = int(value)
+    if not 0 <= after <= 0xFFFFFFFF:
+        raise ValueError(f'{label} 0x02013500 value must be u32, got {value!r}')
+    raw = bytearray(bytes(getattr(state, 'gba_global_02013500_raw')))
+    raw[:4] = int(after).to_bytes(4, 'little')
+    state.gba_global_02013500_raw = bytes(raw)
+    state.runtime_flags_02013500 = int(after)
+    return {
+        'addr': GBA_BATTLE_GLOBAL_FLAGS_ADDR,
+        'before_u32': int(before),
+        'after_u32': int(after),
+        'raw_write_offsets': (0, 1, 2, 3),
+    }
+
+
+def gba_battle_player_step_wrapper_0804c3fc(
+    state: Any,
+    battle: Any,
+    *,
+    cursor_seed_xy_0805f5b4: Sequence[int] | None,
+    selected_unit_step_results_0804c200: Iterable[int],
+    target_resolution_results_0804bd8c: Iterable[int],
+    global_flags_after_c200_02013500: Iterable[int],
+) -> dict[str, Any]:
+    """Execute the strict player-step wrapper around unresolved lower calls."""
+    if selected_unit_step_results_0804c200 is None or target_resolution_results_0804bd8c is None:
+        raise ValueError('0x0804C3FC requires explicit lower-call result iterables')
+    if global_flags_after_c200_02013500 is None:
+        raise ValueError('0x0804C3FC requires explicit post-0x0804C200 global-flag iterable')
+    selected_iter = iter(selected_unit_step_results_0804c200)
+    target_iter = iter(target_resolution_results_0804bd8c)
+    post_global_iter = iter(global_flags_after_c200_02013500)
+    initial_global = _battle_ai_read_global_flags_02013500(state, '0x0804C3FC entry')
+    mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
+    if not bool(mode_info.get('ok', False)):
+        raise ValueError('0x0804C3FC requires materialized 0x0200F450+2 current mode')
+    mode_i = int(mode_info['mode'])
+    trace: dict[str, Any] = {
+        'wrapper_addr': GBA_BATTLE_PLAYER_STEP_WRAPPER_ADDR,
+        'debug_label_addr': 0x080DF41C,
+        'global_flags_addr': GBA_BATTLE_GLOBAL_FLAGS_ADDR,
+        'global_flags_entry_u32': int(initial_global),
+        'mode_0200f450_2': dict(mode_info),
+        'special_bit_0x20_clear_write': {},
+        'cursor_seed': {},
+        'loop_rows': (),
+        'native_debug_cursor_presenter_excluded': True,
+        'selected_unit_step_side_effects_excluded': True,
+        'target_resolution_side_effects_excluded': True,
+    }
+    if initial_global & 0x20:
+        masked = int(initial_global & 0xFFFF8FDF)
+        trace['special_bit_0x20_clear_write'] = _battle_ai_write_global_flags_02013500(
+            state,
+            masked,
+            '0x0804C3FC special bit 0x20 clear',
+        )
+        cursor_layer_calls = ()
+    else:
+        cursor_layer_calls = (
+            (GBA_BATTLE_CURSOR_LAYER_ADDR, 0x22),
+            (GBA_BATTLE_CURSOR_LAYER_ADDR, 0x22),
+        )
+    initial_eligibility = gba_battle_current_mode_no_eligible_08040340(
+        state,
+        battle,
+        mode_i,
+        0,
+    )
+    if int(initial_eligibility['return_value']) == 0:
+        if cursor_seed_xy_0805f5b4 is None or len(tuple(cursor_seed_xy_0805f5b4)) != 2:
+            raise ValueError('0x0804C3FC requires explicit 0x0805F5B4 cursor x/y when a unit is eligible')
+        cursor_xy = tuple(int(value) for value in tuple(cursor_seed_xy_0805f5b4))
+        if any(value < 0 or value > 0xFFFF for value in cursor_xy):
+            raise ValueError(f'0x0805F5B4 cursor x/y must be u16, got {cursor_xy!r}')
+        trace['cursor_seed'] = {
+            'eligibility_08040340': dict(initial_eligibility),
+            'cursor_seed_addr': GBA_BATTLE_CURSOR_SEED_ADDR,
+            'cursor_seed_args': (4, 0),
+            'cursor_xy_u16': cursor_xy,
+            'cursor_layer_calls_080b60d0': tuple(cursor_layer_calls),
+            'cursor_draw_addr': GBA_BATTLE_CURSOR_DRAW_ADDR,
+            'cursor_object_addr': GBA_BATTLE_CURSOR_OBJECT_ADDR,
+        }
+    else:
+        trace['cursor_seed'] = {
+            'eligibility_08040340': dict(initial_eligibility),
+            'skipped': True,
+        }
+
+    loops: list[dict[str, Any]] = []
+    while True:
+        eligibility = gba_battle_current_mode_no_eligible_08040340(
+            state,
+            battle,
+            mode_i,
+            0,
+        )
+        if int(eligibility['return_value']) != 0:
+            trace['loop_rows'] = tuple(loops)
+            trace['return_reason'] = '0x08040340_no_eligible_unit'
+            trace['return_value'] = 0
+            return trace
+        try:
+            selected_result = int(next(selected_iter))
+        except StopIteration as exc:
+            raise ValueError('0x0804C3FC requires another explicit 0x0804C200 result') from exc
+        if not 0 <= selected_result <= 0xFFFF:
+            raise ValueError(f'0x0804C200 result must be u16, got {selected_result!r}')
+        row: dict[str, Any] = {
+            'eligibility_08040340': dict(eligibility),
+            'selected_unit_step_addr': GBA_BATTLE_SELECTED_UNIT_STEP_ADDR,
+            'selected_unit_step_result_u16': int(selected_result),
+            'target_resolution': {},
+            'post_c200_global_write': {},
+        }
+        if selected_result == 0:
+            try:
+                post_global = int(next(post_global_iter))
+            except StopIteration as exc:
+                raise ValueError('0x0804C3FC requires explicit 0x02013500 after zero 0x0804C200 result') from exc
+            row['post_c200_global_write'] = _battle_ai_write_global_flags_02013500(
+                state,
+                post_global,
+                '0x0804C3FC post-0x0804C200 return-zero flags',
+            )
+            loops.append(row)
+            trace['loop_rows'] = tuple(loops)
+            trace['return_reason'] = '0x0804c200_zero_global_bit_0x04' if post_global & 4 else '0x0804c200_zero'
+            trace['return_value'] = 1 if post_global & 4 else 0
+            return trace
+        try:
+            target_result = int(next(target_iter))
+        except StopIteration as exc:
+            raise ValueError('0x0804C3FC requires another explicit 0x0804BD8C result') from exc
+        if not 0 <= target_result <= 0xFFFF:
+            raise ValueError(f'0x0804BD8C result must be u16, got {target_result!r}')
+        row['target_resolution'] = {
+            'addr': GBA_BATTLE_CONTEXT_TARGET_RESOLUTION_ADDR,
+            'result_u16': int(target_result),
+        }
+        loops.append(row)
+        if target_result != 0:
+            trace['loop_rows'] = tuple(loops)
+            trace['return_reason'] = '0x0804bd8c_nonzero'
+            trace['return_value'] = 1
+            return trace
 
 
 def _battle_ai_next_raw_input_0807f5f0(

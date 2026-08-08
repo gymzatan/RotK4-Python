@@ -62,7 +62,7 @@
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map 和移动 | 每个 transient/UI state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、撤退、结算 | 每个分支的完整地址覆盖 |
-| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` init-active 与 input/委任返回桥接、`0x08023780` 稳定候选顺序及 active/readiness action-end 已接入并有 ROM fixture | `0x0804C3FC` 实际玩家行动、UI/TAIKI/结果尾部、完整 action class/目标/撤退/RNG 对等 |
+| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束写入、`0x08023780` 稳定候选顺序及 action-end 已接入并有 ROM fixture | `0x0804C200 -> 0x0804BD8C` 普通行动 apply、UI/TAIKI/结果尾部、完整 action class/目标/撤退/RNG 对等 |
 | Save/load 与 RNG continuation | 已实现并有回归覆盖 | runtime save/load 和 RNG seed 恢复 | 完整卡带 storage/UI 对等 |
 | 文本/localization/UI presenter | 已实现且许多局部闭合 | 多语言 runtime 和许多已解码 presenter helper | 完整 frame/input/DMA/VRAM 等价 |
 | 玩家可见事件日志 | 子系统级开放 | 部分 annual 和 strategic event 已记录 | 全部可见事件、干净 schema、无诊断泄漏 |
@@ -427,6 +427,15 @@ runtime 结果。
   decoded state、unit mirror、officer raw record 和 full runtime-B table raw。
 - raw input、confirm 返回和已解析的 `0x0804C3FC/0x08023780` 返回必须显式提供；
   输入耗尽、10-bit 越界或需要的返回缺失均直接报错。
+- 玩家入口已接入 `0x08040340` 两种 scan mode、`0x0804C088` mode/readiness/
+  delegated/status/current-cell 选择 gate、`0x0804AF68` end-all confirm/apply 和
+  `0x0804C3FC` 的 `0x7020` mask/cursor/返回 wrapper。
+- status reject 经 `0x0805C194` 清 linked-root runtime-B `+0x16` 并置
+  `+0x1A bit 0x80`；end-all 只清 current-mode non-delegated root readiness 与
+  当前 officer init-entry active。两条路径都同步 raw record/full table，且有逐字节
+  差分 fixture。
+- `0x0805C614` 只按 `0x0803E8EC` 的 shared battle-cell bitmap 判断，不使用
+  `fire_cells` fallback；`0x081E4790/0x081E4794` 四个 reason code 已由 ROM 表固定。
 - `0x080BAF1C` sentinel 写入、`0x080BAF44` 缺失 officer no-op、
   `0x080BA424` 的 `0x0805C290/0x0805C3F0` guard，以及 raw/decoded 双 mirror
   同步均有确定性 fixture；损坏 raw 或分叉 mirror 不进入 fallback。
@@ -435,8 +444,9 @@ runtime 结果。
 
 开放的子系统行为：
 
-- `0x0804C3FC -> 0x0804C200 -> 0x0804BD8C` 的实际玩家选中单位、移动、接触、
-  攻击、待机和最终 apply tail；当前 `0x0804C818` 只桥接显式返回。
+- `0x0804C200 -> 0x0804BD8C` 的 command/target dispatch、移动、接触、攻击、
+  待机和最终 apply tail；`0x0804C3FC` 目前只执行已闭合 wrapper，并要求调用者
+  显式提供两个未闭合下层的返回与 `0x0804C200` 后 global flags。
 - `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
   `0x0804AE20` battle-result return；整个 `HCOM_SYORI` 尚未闭合。
 - move/attack/strategy priority。
@@ -517,7 +527,7 @@ runtime 结果。
 本轮实际 focused 结果：
 
 - ROM-anchored strategic audit：`226/226`。
-- ROM-anchored battle gameplay audit：`68/68`。
+- ROM-anchored battle gameplay audit：`69/69`。
 - unresolved-battle 四语言 save/load/resolve 通过；strict save/schema regression
   `4/4`，新增 raw mirror 字段的 encode/decode/re-encode 闭合。
 - strategic COM focused smoke：`problem_count 0`；受版本控制 Python in-memory
