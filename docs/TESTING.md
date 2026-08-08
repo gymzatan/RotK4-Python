@@ -96,7 +96,12 @@ BD8C executable call，以及 runtime-A/B、init-work、`0x02013500` 的逐字�
 `0x081E373E/0x081E3754` 两张 table、32B44/32EF0 的 `8/7` 个 BL 和 32EF0
 唯一 direct caller；执行覆盖 cancel `0xFFFF`、稀疏 visible-index mapping、
 command-1 accept/rebuild/seed 保留、handler pointer/return、BC54 executable call、
-raw-state 不变和所有缺失输入拒绝。当前实际结果为 `72/72`。
+raw-state 不变和所有缺失输入拒绝。2C85C fixture 另固定 388-byte body、9 个 BL、
+唯一 caller、`0x081E361C/0x081E362C` 两张 table 和 `0x080CBB3C` thunk；执行覆盖
+outer/inner 两次 availability、count-zero、cancel native-return ownership、target
+`0xFFFF`、稀疏 visible mapping、全部七个 handler pointer、寄存器/完整 `r0` 返回、
+BC54 executable call、raw-state 不变与缺失/不一致输入拒绝。当前实际结果为
+`72/72`。
 其他 runtime audit 可先用于验证不带 ROM 的干净 clone。
 
 `battle_save_load_audit.py` 必须覆盖 unresolved battle 保存、载入、继续手动攻击和

@@ -217,6 +217,23 @@ GBA_BATTLE_CONTEXT_TARGET_RESOLUTION_ADDR = 0x0804BD8C
 GBA_BATTLE_SELECTED_OVERLAY_CLEAR_ADDR = 0x0804BC0C
 GBA_BATTLE_OCCUPIED_TARGET_RESOLVER_ADDR = 0x0804BC54
 GBA_BATTLE_PRIMARY_COMMAND_DISPATCHER_ADDR = 0x08032EF0
+GBA_BATTLE_ENEMY_TARGET_MENU_DISPATCHER_ADDR = 0x0802C85C
+GBA_BATTLE_ENEMY_TARGET_AVAILABILITY_ADDR = 0x0802C658
+GBA_BATTLE_ENEMY_TARGET_COORD_X_ADDR = 0x0805A738
+GBA_BATTLE_ENEMY_TARGET_COORD_Y_ADDR = 0x0805A75C
+GBA_BATTLE_ENEMY_TARGET_INDIRECT_CALL_ADDR = 0x080CBB3C
+GBA_BATTLE_ENEMY_TARGET_COMMAND_ID_TABLE_ADDR = 0x081E361C
+GBA_BATTLE_ENEMY_TARGET_DISPATCH_TABLE_ADDR = 0x081E362C
+GBA_BATTLE_ENEMY_TARGET_COMMAND_IDS: tuple[int, ...] = tuple(range(20, 27))
+GBA_BATTLE_ENEMY_TARGET_DISPATCH: tuple[int, ...] = (
+    0x08028CF1,
+    0x08029BD5,
+    0x0802A539,
+    0x0802A8F1,
+    0x0802975D,
+    0x0802B3B9,
+    0x0802B621,
+)
 GBA_BATTLE_PRIMARY_COMMAND_PREDISPATCH_ADDR = 0x08032B44
 GBA_BATTLE_PRIMARY_COMMAND_AVAILABILITY_ADDR = 0x08032C24
 GBA_BATTLE_PRIMARY_COMMAND_MENU_ADDR = 0x080BF360
@@ -241,8 +258,7 @@ GBA_BATTLE_PRIMARY_COMMAND_DISPATCH: tuple[int, ...] = (
     0x0804BAC5,
 )
 GBA_BATTLE_OCCUPIED_SIDE_PREDICATE_ADDR = 0x0805C68C
-GBA_BATTLE_OCCUPIED_ENEMY_MENU_BUILDER_ADDR = 0x0802C658
-GBA_BATTLE_OCCUPIED_ENEMY_MENU_APPLY_ADDR = 0x0802C85C
+GBA_BATTLE_OCCUPIED_ENEMY_MENU_BUILDER_ADDR = GBA_BATTLE_ENEMY_TARGET_AVAILABILITY_ADDR
 GBA_BATTLE_OCCUPIED_MODE_MATCH_ADDR = 0x0805C558
 GBA_BATTLE_OCCUPIED_STATUS_0800_PREDICATE_ADDR = 0x0805C290
 GBA_BATTLE_OCCUPIED_STATUS_2000_PREDICATE_ADDR = 0x0805C3F0
@@ -6748,6 +6764,289 @@ def gba_battle_primary_command_dispatcher_08032ef0(
         return _battle_player_persist_primary_command_dispatch(battle, trace)
 
 
+def _battle_player_persist_enemy_target_menu_dispatch(
+    battle: Any,
+    trace: Mapping[str, Any],
+) -> dict[str, Any]:
+    record = dict(trace)
+    battle.last_player_enemy_target_menu_dispatch = record
+    history = list(getattr(battle, 'player_enemy_target_menu_dispatch_history', []) or [])
+    history.append(record)
+    battle.player_enemy_target_menu_dispatch_history = history[-32:]
+    return record
+
+
+def gba_battle_enemy_target_menu_dispatcher_0802c85c(
+    state: Any,
+    battle: Any,
+    target_officer_id: int,
+    *,
+    availability_trace_0802c658: Mapping[str, Any],
+    menu_local_xy_080363a8: Sequence[int] | None = None,
+    visible_choice_080bf360: int | None = None,
+    handler_call_trace_080cbb3c: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Execute the exact ``0x0802C85C`` enemy-target menu dispatch bridge.
+
+    The internal ``0x0802C658`` call, local-coordinate transform and UI choice
+    remain explicit lower inputs.  A selected handler remains an explicit
+    trace; this boundary only performs the ROM-confirmed visible-slot mapping,
+    fixed-pointer lookup and register/return bridge.
+    """
+    if battle is None:
+        raise ValueError('0x0802C85C requires a materialized BattleState')
+    target_id = _battle_ai_required_u16(
+        target_officer_id,
+        '0x0802C85C target officer id',
+    )
+    selected_id = int(getattr(battle, 'current_selected_officer_id', 0xFFFF))
+    selected = _get_officer(state, selected_id)
+    selected_unit = _battle_ai_live_unit_by_officer_id(battle, selected_id)
+    if selected is None or selected_unit is None:
+        raise ValueError(f'0x0802C85C requires selected officer/unit {selected_id}')
+    target = None
+    target_unit = None
+    if target_id != 0xFFFF:
+        target = _get_officer(state, target_id)
+        target_unit = _battle_ai_live_unit_by_officer_id(battle, target_id)
+        if target is None or target_unit is None:
+            raise ValueError(f'0x0802C85C requires target officer/unit {target_id}')
+    if not isinstance(availability_trace_0802c658, Mapping):
+        raise ValueError('0x0802C85C requires explicit internal 0x0802C658 trace')
+    availability = dict(availability_trace_0802c658)
+    for key, expected in (
+        ('selected_officer_id', selected_id),
+        ('target_officer_id', target_id),
+    ):
+        if key in availability and _battle_ai_required_u16(
+            availability[key],
+            f'0x0802C658 {key}',
+        ) != expected:
+            raise ValueError(
+                f'0x0802C85C internal 0x0802C658 {key} mismatch: '
+                f'{availability[key]!r} != {expected}'
+            )
+    count = _battle_ai_required_u16(
+        availability.get('return_value'),
+        '0x0802C658 available-entry count',
+    )
+    flags_value = availability.get('availability_flags_u16')
+    if not isinstance(flags_value, Sequence) or isinstance(
+        flags_value,
+        (str, bytes, bytearray, memoryview),
+    ):
+        raise ValueError('0x0802C658 explicit trace requires seven availability_flags_u16')
+    flags = tuple(
+        _battle_ai_required_u16(value, '0x0802C658 availability flag')
+        for value in tuple(flags_value)
+    )
+    if len(flags) != len(GBA_BATTLE_ENEMY_TARGET_COMMAND_IDS):
+        raise ValueError(f'0x0802C658 availability table must have seven entries, got {len(flags)}')
+    available_count = sum(1 for value in flags if value != 0)
+    if count != available_count:
+        raise ValueError(
+            f'0x0802C658 count/table mismatch: return {count}, nonzero flags {available_count}'
+        )
+
+    trace: dict[str, Any] = {
+        'dispatcher_addr': GBA_BATTLE_ENEMY_TARGET_MENU_DISPATCHER_ADDR,
+        'direct_caller_addr': GBA_BATTLE_OCCUPIED_TARGET_RESOLVER_ADDR,
+        'selected_officer_addr': GBA_BATTLE_SELECTED_OFFICER_ADDR,
+        'selected_officer_id_entry': int(selected_id),
+        'target_officer_id': int(target_id),
+        'availability_0802c658': {
+            'builder_addr': GBA_BATTLE_ENEMY_TARGET_AVAILABILITY_ADDR,
+            'call_index_within_0802c85c': 1,
+            'args': (int(selected_id), int(target_id), 'local_flags[7]'),
+            'return_value_u16': int(count),
+            'availability_flags_u16': tuple(int(value) for value in flags),
+            'explicit_trace': availability,
+        },
+        'coordinate_source': {},
+        'menu_local_xy_080363a8': {},
+        'menu_080bf360': {},
+        'menu_close_080bc254': {},
+        'visible_scan': (),
+        'command_id_table_addr': GBA_BATTLE_ENEMY_TARGET_COMMAND_ID_TABLE_ADDR,
+        'command_ids_u16': tuple(GBA_BATTLE_ENEMY_TARGET_COMMAND_IDS),
+        'dispatch_table_addr': GBA_BATTLE_ENEMY_TARGET_DISPATCH_TABLE_ADDR,
+        'dispatch_ptrs_thumb': tuple(GBA_BATTLE_ENEMY_TARGET_DISPATCH),
+        'handler_dispatch': {},
+        'direct_selected_readiness_or_action_end_write_called': False,
+        'direct_position_facing_or_target_write_called': False,
+        'direct_hit_damage_contact_or_terrain_apply_called': False,
+        'direct_route_work_cleanup_called': False,
+        'direct_runtime_a_or_b_write_called': False,
+        'direct_battle_global_write_called': False,
+        'direct_rng_called': False,
+        'ui_object_side_effects_excluded': True,
+        'handler_side_effects_excluded': True,
+    }
+    if count == 0:
+        trace['return_reason'] = 'internal_availability_count_zero'
+        trace['native_return'] = {
+            'stable_value_available': False,
+            'source': 'stack_local_address_r7_plus_2',
+            'ignored_by_only_direct_caller': True,
+        }
+        return _battle_player_persist_enemy_target_menu_dispatch(battle, trace)
+
+    coordinate_officer_id = selected_id if target_id == 0xFFFF else target_id
+    coordinate_officer = selected if target_id == 0xFFFF else target
+    coordinate_unit = selected_unit if target_id == 0xFFFF else target_unit
+    if coordinate_officer is None or coordinate_unit is None:
+        raise ValueError(f'0x0802C85C lacks coordinate source {coordinate_officer_id}')
+    coordinate_xy = _unit_xy(coordinate_officer, coordinate_unit)
+    if not gba_battle_route_valid_cell(*coordinate_xy):
+        raise ValueError(
+            f'0x0802C85C coordinate source {coordinate_officer_id} has invalid xy {coordinate_xy}'
+        )
+    trace['coordinate_source'] = {
+        'branch': (
+            'selected_when_target_0xffff'
+            if target_id == 0xFFFF else 'target_officer'
+        ),
+        'officer_id': int(coordinate_officer_id),
+        'x_getter_addr': GBA_BATTLE_ENEMY_TARGET_COORD_X_ADDR,
+        'y_getter_addr': GBA_BATTLE_ENEMY_TARGET_COORD_Y_ADDR,
+        'grid_xy': tuple(int(value) for value in coordinate_xy),
+    }
+    if not isinstance(menu_local_xy_080363a8, Sequence) or isinstance(
+        menu_local_xy_080363a8,
+        (str, bytes, bytearray, memoryview),
+    ):
+        raise ValueError('0x0802C85C requires explicit 0x080363A8 local coordinates')
+    local_xy_values = tuple(menu_local_xy_080363a8)
+    if len(local_xy_values) != 2:
+        raise ValueError('0x0802C85C requires exactly two 0x080363A8 local coordinates')
+    local_xy = (
+        _battle_player_required_s16(local_xy_values[0], '0x080363A8 local x'),
+        _battle_player_required_s16(local_xy_values[1], '0x080363A8 local y'),
+    )
+    trace['menu_local_xy_080363a8'] = {
+        'transform_addr': GBA_BATTLE_PRIMARY_COMMAND_LOCAL_XY_ADDR,
+        'input_grid_xy': tuple(int(value) for value in coordinate_xy),
+        'output_local_xy_s16': tuple(int(value) for value in local_xy),
+        'explicit_lower_input': True,
+    }
+    choice = _battle_ai_required_u16(
+        visible_choice_080bf360,
+        '0x080BF360 visible choice',
+    )
+    trace['menu_080bf360'] = {
+        'addr': GBA_BATTLE_PRIMARY_COMMAND_MENU_ADDR,
+        'call_registers': {
+            'r0_menu_object': GBA_BATTLE_PRIMARY_COMMAND_MENU_OBJECT_ADDR,
+            'r1_local_x_s16': int(local_xy[0]),
+            'r2_local_y_s16': int(local_xy[1]),
+            'r3_slot_count': 7,
+        },
+        'stack_arguments': (
+            'local_flags[7]',
+            GBA_BATTLE_ENEMY_TARGET_COMMAND_ID_TABLE_ADDR,
+            0,
+            0,
+        ),
+        'availability_flags_u16': tuple(int(value) for value in flags),
+        'return_value_u16': int(choice),
+        'explicit_lower_input': True,
+    }
+    trace['menu_close_080bc254'] = {
+        'addr': GBA_BATTLE_PRIMARY_COMMAND_MENU_CLOSE_ADDR,
+        'args': (GBA_BATTLE_PRIMARY_COMMAND_MENU_OBJECT_ADDR,),
+        'native_r0_not_materialized': True,
+    }
+    if choice == 0xFFFF:
+        trace['return_reason'] = 'menu_cancel_0xffff'
+        trace['native_return'] = {
+            'stable_value_available': False,
+            'source': '0x080BC254_r0',
+            'ignored_by_only_direct_caller': True,
+        }
+        return _battle_player_persist_enemy_target_menu_dispatch(battle, trace)
+
+    visible_index = 0
+    raw_slot: int | None = None
+    scan: list[dict[str, Any]] = []
+    for slot, flag in enumerate(flags):
+        enabled = flag != 0
+        row = {
+            'slot': int(slot),
+            'enabled': bool(enabled),
+            'visible_index': int(visible_index) if enabled else None,
+            'selected': bool(enabled and visible_index == choice),
+        }
+        scan.append(row)
+        if enabled and visible_index == choice:
+            raw_slot = int(slot)
+            break
+        if enabled:
+            visible_index += 1
+    trace['visible_scan'] = tuple(scan)
+    if raw_slot is None:
+        raise ValueError(
+            f'0x080BF360 visible choice {choice} has no enabled enemy command '
+            f'among {available_count}'
+        )
+    selected_dispatch_id = _battle_ai_required_u16(
+        int(getattr(battle, 'current_selected_officer_id', 0xFFFF)),
+        '0x0802C85C dispatch-time selected officer id',
+    )
+    if (
+        _get_officer(state, selected_dispatch_id) is None
+        or _battle_ai_live_unit_by_officer_id(battle, selected_dispatch_id) is None
+    ):
+        raise ValueError(
+            f'0x0802C85C requires dispatch-time selected officer/unit '
+            f'{selected_dispatch_id}'
+        )
+    command_id = int(GBA_BATTLE_ENEMY_TARGET_COMMAND_IDS[raw_slot])
+    expected_ptr = int(GBA_BATTLE_ENEMY_TARGET_DISPATCH[raw_slot])
+    handler = _battle_player_explicit_lower_trace(
+        handler_call_trace_080cbb3c,
+        '0x0802C85C selected enemy-target handler',
+    )
+    consistency = (
+        ('slot_index', raw_slot),
+        ('command_id', command_id),
+        ('dispatch_ptr', expected_ptr),
+        ('selected_officer_id', selected_dispatch_id),
+        ('target_officer_id', target_id),
+    )
+    for key, expected in consistency:
+        if key in handler and int(handler[key]) != expected:
+            raise ValueError(
+                f'0x0802C85C handler {key} mismatch: {handler[key]!r} != {expected}'
+            )
+    handler_result = _battle_player_required_u32(
+        handler.get('return_value'),
+        '0x0802C85C selected handler return',
+    )
+    trace['selected_raw_slot'] = int(raw_slot)
+    trace['selected_command_id'] = int(command_id)
+    trace['selected_dispatch_ptr_thumb'] = int(expected_ptr)
+    trace['selected_officer_id_dispatch'] = int(selected_dispatch_id)
+    trace['handler_dispatch'] = {
+        'dispatch_table_addr': GBA_BATTLE_ENEMY_TARGET_DISPATCH_TABLE_ADDR,
+        'dispatch_table_index_source': 'raw_enabled_slot_overwrites_local_count',
+        'raw_slot': int(raw_slot),
+        'command_id': int(command_id),
+        'dispatch_ptr_thumb': int(expected_ptr),
+        'indirect_call_addr': GBA_BATTLE_ENEMY_TARGET_INDIRECT_CALL_ADDR,
+        'call_registers_at_080cbb3c': {
+            'r0_selected_officer_id': int(selected_dispatch_id),
+            'r1_target_officer_id': int(target_id),
+            'r2_residual_target_officer_id': int(target_id),
+            'r3_dispatch_ptr_thumb': int(expected_ptr),
+        },
+        'explicit_trace': handler,
+        'return_value_u32': int(handler_result),
+    }
+    trace['return_reason'] = 'selected_handler_return_passthrough'
+    trace['return_value'] = int(handler_result)
+    return _battle_player_persist_enemy_target_menu_dispatch(battle, trace)
+
+
 def _battle_player_persist_occupied_target_resolution(
     battle: Any,
     trace: Mapping[str, Any],
@@ -6776,15 +7075,16 @@ def gba_battle_occupied_target_resolver_0804bc54(
     same_root_dispatch_trace_08032ef0: Mapping[str, Any] | None = None,
     same_root_dispatch_call_08032ef0: Mapping[str, Any] | None = None,
     enemy_menu_build_trace_0802c658: Mapping[str, Any] | None = None,
-    enemy_menu_apply_trace_0802c85c: Mapping[str, Any] | None = None,
+    enemy_menu_dispatch_trace_0802c85c: Mapping[str, Any] | None = None,
+    enemy_menu_dispatch_call_0802c85c: Mapping[str, Any] | None = None,
     battle_result_0804ae20: int | None = None,
 ) -> dict[str, Any]:
     """Execute the exact ``0x0804BC54`` occupied-target control bridge.
 
     The linked-root, side, mode, action-ended, delegated and status predicates
     execute against materialized battle state.  The ``0x08032EF0`` primary
-    dispatcher may execute from its explicit lower inputs; the enemy-menu body
-    remains an explicit trace.  The downstream ``0x0804AE20`` result is
+    dispatcher and ``0x0802C85C`` enemy-target dispatcher may execute from
+    their explicit lower inputs.  The downstream ``0x0804AE20`` result is
     likewise mandatory only on paths that actually call it.
     """
     if battle is None:
@@ -6827,7 +7127,7 @@ def gba_battle_occupied_target_resolver_0804bc54(
         'same_root_dispatch_08032ef0': {},
         'side_predicate_0805c68c': {},
         'enemy_menu_build_0802c658': {},
-        'enemy_menu_apply_0802c85c': {},
+        'enemy_menu_dispatch_0802c85c': {},
         'mode_match_0805c558': {},
         'chosen_action_ended_0805c15c': {},
         'chosen_delegated_0805be20': {},
@@ -6960,15 +7260,37 @@ def gba_battle_occupied_target_resolver_0804bc54(
         trace['overlay_clear_0804bc0c'] = gba_battle_clear_selected_unit_overlay_0804bc0c(
             battle,
         )
-        apply_trace = _battle_player_explicit_lower_trace(
-            enemy_menu_apply_trace_0802c85c,
-            '0x0804BC54 enemy 0x0802C85C',
-        )
-        trace['enemy_menu_apply_0802c85c'] = {
-            'addr': GBA_BATTLE_OCCUPIED_ENEMY_MENU_APPLY_ADDR,
+        if (enemy_menu_dispatch_trace_0802c85c is None) == (
+            enemy_menu_dispatch_call_0802c85c is None
+        ):
+            raise ValueError(
+                '0x0804BC54 enemy path requires exactly one explicit 0x0802C85C '
+                'trace or executable call'
+            )
+        if enemy_menu_dispatch_call_0802c85c is not None:
+            if not isinstance(enemy_menu_dispatch_call_0802c85c, Mapping):
+                raise ValueError('0x0804BC54 executable 0x0802C85C call must be a mapping')
+            lower = gba_battle_enemy_target_menu_dispatcher_0802c85c(
+                state,
+                battle,
+                chosen_id,
+                **dict(enemy_menu_dispatch_call_0802c85c),
+            )
+            lower_mode = 'executable'
+        else:
+            lower = _battle_player_explicit_lower_trace(
+                enemy_menu_dispatch_trace_0802c85c,
+                '0x0804BC54 enemy 0x0802C85C',
+            )
+            lower_mode = 'explicit_trace'
+        trace['enemy_menu_dispatch_0802c85c'] = {
+            'addr': GBA_BATTLE_ENEMY_TARGET_MENU_DISPATCHER_ADDR,
             'args': (int(chosen_id),),
-            'explicit_trace': apply_trace,
+            'call_mode': str(lower_mode),
+            'trace': lower,
+            'explicit_trace': lower if lower_mode == 'explicit_trace' else {},
             'return_value_ignored_by_0804bc54': True,
+            'next_0804ae20_overwrites_r0_before_first_lower_call': True,
         }
         result = _battle_ai_required_u16(
             battle_result_0804ae20,

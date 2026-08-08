@@ -1718,6 +1718,8 @@ class BattleState:
     selected_unit_overlay_latch_0200fb0e: int = 0
     last_player_primary_command_dispatch: dict = field(default_factory=dict)
     player_primary_command_dispatch_history: list = field(default_factory=list)
+    last_player_enemy_target_menu_dispatch: dict = field(default_factory=dict)
+    player_enemy_target_menu_dispatch_history: list = field(default_factory=list)
     last_player_occupied_target_resolution: dict = field(default_factory=dict)
     player_occupied_target_resolution_history: list = field(default_factory=list)
     last_player_target_resolution: dict = field(default_factory=dict)

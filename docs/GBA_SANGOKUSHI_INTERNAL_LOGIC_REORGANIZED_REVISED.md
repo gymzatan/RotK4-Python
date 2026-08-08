@@ -6688,16 +6688,17 @@ return 1
       - 同 root 的 `0x08032EF0` 既可隔离提供 call trace，也可执行 exact primary-menu
         dispatcher；executable 模式仍要求显式提供 `0x08032C24` 的 11-entry table、
         `0x080363A8` local 坐标、`0x080BF360` choice 和实际 dispatch 时的 handler
-        trace。敌方 path 继续显式提供 `0x0802C658` 的 7-entry table、
-        `0x0802C85C` call trace，以及实际到达时的 `0x0804AE20` 返回；缺失、
-        非法整数或 count/table 不一致均报错
+        trace。敌方 path 的 `0x0802C85C` 既可隔离提供 call trace，也可执行 exact
+        enemy-target dispatcher；BC54 和 2C85C 各自调用一次 `0x0802C658`，两次
+        7-entry 结果分别显式提供，不能静默复用。实际到达时的 `0x0804AE20` 返回
+        仍显式；缺失、非法整数或 count/table 不一致均报错
       - 友军通过全部 gate 后由 BC54 自身清 overlay、再次调用 `0x0805A6B8`，写
         `0x0200FA3C` 并返回 `2`；BD8C executable-call mode 只消费该返回和写入，
         不再重复 rebind
       - BC54 本体不读写 readiness，不改当前位置、朝向、目标、命中、伤害、接触、
         地形或 route-work；直接状态写入只有 overlay latch，以及友军成功切换时的
-        `0x0200FA3C`。`0x08032EF0` 本体也不拥有这些动作写入；其 11 个 handler、
-        `0x0802C85C` 和 `0x0804AE20` 的副作用仍由各自未闭合边界负责
+        `0x0200FA3C`。`0x08032EF0/0x0802C85C` 两个 dispatcher 本体也不拥有这些
+        动作写入；它们的具体 handler 和 `0x0804AE20` 副作用仍由未闭合边界负责
 
     - **battle-side reinforcement deployment / occupied-target resolver**
 
@@ -6754,11 +6755,83 @@ min(
 )
 ```
 
-- `0x0802C658` 的返回值是 available entry count
-- `0x0802C85C(enemy_officer)` 则会：
-  - 用 `0x080BF360(0x020223A8, ..., out_flags, 0x081E361C, ..., 7)` 建 7-slot enemy-target menu
-  - 选中后按 `0x081E362C[index]` 取 handler pointer
-  - 再经 `0x080CBB3C(current_selected, enemy_officer, handler_ptr)` 分发
+- `0x0802C658` 的返回值是 available entry count。
+- `0x0802C85C..0x0802C9E0(enemy_officer)` 的 exact dispatcher flow 为：
+
+```text
+target = enemy_officer
+selected_entry = *(u16*)0x0200FA3C
+count = 0x0802C658(selected_entry, target, local_flags[7])
+if count == 0:
+    return r7 + 2                 # 栈内局部地址，不是稳定业务返回值
+
+coord_officer = *(u16*)0x0200FA3C if target == 0xFFFF else target
+x = 0x0805A738(coord_officer)
+y = 0x0805A75C(coord_officer)
+0x080363A8(&x, &y)
+
+visible_choice = 0x080BF360(
+    r0=0x020223A8,
+    r1=(s16)x,
+    r2=(s16)y,
+    r3=7,
+    stack0=&local_flags[0],
+    stack4=0x081E361C,
+    stack8=0,
+    stackC=0,
+)
+close_r0 = 0x080BC254(0x020223A8)
+if visible_choice == 0xFFFF:
+    return close_r0              # 取消值不是固定 0xFFFF；唯一 caller 不消费
+
+raw_slot = 第 visible_choice 个 nonzero local_flags slot
+handler = *(u32*)(0x081E362C + raw_slot * 4)
+selected_dispatch = *(u16*)0x0200FA3C
+return 0x080CBB3C(
+    r0=selected_dispatch,
+    r1=target,
+    r2=target,                   # 前序 load 的残留值
+    r3=handler,
+)
+```
+
+  - `count` 起初保存在 `r7+2`；找到 visible choice 后，该 halfword 被 raw slot
+    覆盖，再作为 `0x081E362C` 的索引。Python 对越界 visible choice 直接报错，
+    不模拟 UI 契约被破坏后的表外读取，也不选择相邻/default handler
+  - `0x080CBB3C..0x080CBB40 = bx r3; nop`，handler 的完整 `r0` 原样成为
+    2C85C 返回值
+  - 唯一 direct caller 是 `0x0804BCCC`。随后 `0x0804BCD0` 进入无参数
+    `0x0804AE20`，而 AE20 在 `0x0804AE24` 先写 `r0=1`；因此 handler、cancel
+    或 count-zero 的 native `r0` 均不影响 battle-result 转换
+  - BC54 在 `0x0804BCB6` 先调用一次 `0x0802C658` 只作“是否显示菜单”判定；
+    清 overlay 后，2C85C 在 `0x0802C870` 再调用一次相同 builder。Python 保留
+    两次独立 trace，不把第一次结果自动当成第二次结果
+  - 2C85C 本体不写 readiness/action-ended、位置、朝向、目标、命中、伤害、接触、
+    地形、route-work、runtime-A/B 或 `0x02013500`；UI object 写入属于
+    `0x080BF360/0x080BC254`，动作状态写入属于具体 handler
+- Python `gba_battle_enemy_target_menu_dispatcher_0802c85c` 已按上面控制流可执行：
+  - internal availability、local 坐标、visible choice 和具体 handler 都是显式下层输入
+  - 校验 7 项 count/table、availability 的 selected/target、raw slot、command id、
+    handler pointer、handler selected/target 与完整 u32 return
+  - count-zero 和 cancel 不伪造稳定返回；BC54 executable mode 记录并忽略该 r0，
+    再消费显式 `0x0804AE20` 结果
+- ROM 固定证据：
+  - `0x0802C85C..0x0802C9E0`，388 bytes，SHA-256 =
+    `c25e966fee78c20be7b4f35d1ae3f8c870b9caf4bb168884187e7bf6567210cc`
+  - `0x081E361C..0x081E362A` command ids `20..26`，SHA-256 =
+    `bf29b41853170124c7a3d16370246b8f650ae48d051cb05c16cb1b935bcd45bc`
+  - `0x081E362C..0x081E3648` 七个 odd Thumb pointer，SHA-256 =
+    `c8208cdafce03b137c4dd78382b06cadc3310b84ea0c0d4ba9717ab0d6aaa3a1`
+  - `0x080CBB3C..0x080CBB40`，SHA-256 =
+    `37621e9c1582594d06380bfb47f5e8e55f76186af57d8455c5cae1d89bfe7742`
+  - 9 个 Thumb BL 顺序：
+
+```text
+0802C870->0802C658  0802C89C->0805A738  0802C8AC->0805A75C
+0802C8C2->0805A738  0802C8D2->0805A75C  0802C8E0->080363A8
+0802C908->080BF360  0802C916->080BC254  0802C9CA->080CBB3C
+```
+
 - `0x080BF360` 本身现在也已可再收紧一层：
   - 它不只是 generic menu builder
   - 在 visible-slot loop 里会直接读取 `command_id = *(u16*)(descriptor_table + slot*2)`
@@ -9461,8 +9534,9 @@ return 1
     `0x0802BF6C`、`0x0804AE20` 任一输入耗尽都会报错，不生成目标、结果或失败
     fallback。BD8C 也可执行真实 BC54 control bridge；此模式下由 BC54 自身完成
     side/mode/status 判定和 selected-root 写入，同-root path 还可继续执行
-    `0x08032EF0` exact menu dispatcher；32EF0 的 availability/UI choice/具体 handler、
-    `0x0802C85C` 及 `0x0804AE20` 结果本体仍显式，`0x0802BF6C` 门攻击本体仍排除
+    `0x08032EF0` exact menu dispatcher，enemy path 也可执行 `0x0802C85C` exact
+    dispatcher；两者的 availability/UI choice/具体 handler 与 `0x0804AE20` 结果
+    本体仍显式，`0x0802BF6C` 门攻击本体仍排除
   - empty reachable 与 siege self-subcell 分支调用真实 Python `0x0803090C`：
     坐标同时写 decoded officer、battle-unit、单 officer runtime-B raw record 和
     full runtime-B table 的 `+0x0A/+0x0B`；route 消耗后的 readiness 另存为
@@ -10098,8 +10172,8 @@ while True:
       `0x0804C088`、`0x0804AF68`、`0x0804C00C/0x0804C200`、
       `0x0804BC0C/0x0804BD64` 和 `0x0804BD8C` context target bridge 已接入，
       但 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
-      `0x08032EF0` 的 11 个具体 handler、BC54 调用的 `0x0802C85C`、攻击/待机
-      apply tail 与下层结果本体仍开放；
+      `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 的 7 个具体 handler、
+      攻击/待机 apply tail 与下层结果本体仍开放；
       `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
       `0x0804AE20` 的完整 battle-result 转换也仍开放，因此不能把整个
       `HCOM_SYORI` 标为完成
