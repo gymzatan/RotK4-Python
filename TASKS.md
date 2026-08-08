@@ -30,24 +30,31 @@
 
 ## 当前迭代
 
-- 边界：证明 faithful 战略 COM 的普通调动与跨归属登用是否会接收中立/空城。
-- 状态：本轮有界调查、实现、focused 验证和广泛回归记录均已完成。
-- 已取得证据：`0x08092564`、`0x080AC004`、`0x080A8990`、`0x080ABFA4`、
-  `0x080ABFD4` 的整部 ROM 直接 caller；`0x0801256C` owner-mismatch branch；
-  `0x08010BA4 -> 0x08010B08/0x08010814/0x0809A560/0x0809ACA0` 参数桥接和
-  成功、失败、空城拒绝分支。
-- 已修改：战略 Python 补齐 mode `0` owned-chain remove、`0x0809ACA0` apply tail
-  和 `0x08010BA4` 控制流；focused audit 覆盖 runtime-A/runtime-B/city/force/gold
-  写入；唯一事实源和状态文档已同步。
-- 当前验证：三项 ROM-anchored focused audit 通过；受版本控制 Python 源码
-  `110/110` 编译通过；source-only regression 为 py_compile `68/68`、package
-  import `68/68`、entrypoint `12/19`。战略 smoke 和全剧本 turn regression 分别
-  在仓库刻意不包含的 `range_039_src_081E192C_u16le.tsv` 与 pre-extracted static
-  city table 处停止，没有复制 fixture 或添加 fallback。
-- 明确不包含：不恢复 `_decide_neutral_expansion`，不新增空城占领 fallback，
-  不把玩家/命令/UI 移动路径归入 faithful COM；其余 owner-transfer caller 留在
-  下一个独立边界逐一分类；首候选非空时的 `0x080A3E64` 流言 apply 仍作为独立
-  native boundary，不影响本轮 owner/空城结论。
+- 边界：把 `0x080AC004` 的七个直接 caller 全部追到上层事件入口，并分类每条
+  城市归属转换路径的触发条件、旧/新 owner 参数和玩家/COM 身份。
+- 状态：direct-caller 分类已闭合；独立事件本体与长期日志保持开放。
+- 实际证据：整部 ROM 的七个 direct caller、`0x08009924` 的 17 个 direct
+  caller、十二组上层 xref、七条参数 bridge、九段完整函数体 SHA-256、叛乱
+  文本指针/正文，以及 `0x080AC004` 的旧链移除、新链追加、owner byte、city
+  `+0x56` 和双 refresh 状态差分。
+- 实际分类：共享首将插入无主空城、旗揚げ、周期叛乱立即独立、周期叛乱战斗
+  胜利、mode-3 攻方胜利、单驻将登用转属特例、劝告成功吞并。
+- 实际修改：`rom_free_csv_runtime/strategic_ai.py`、
+  `rom_free_csv_runtime/strategic_ai_audit.py`、唯一事实源、`PROJECT_STATUS.md`、
+  `HANDOFF.md`、`docs/STRATEGY_AND_BATTLE_STATUS.md`、
+  `docs/TRACED_FORMULAS.md` 和本文件。
+- 实际验证：四个相关 ROM-anchored focused audit 全部通过；受版本控制 Python
+  编译 `110/110`。完整 strategic audit 在既有本地 TSV
+  `range_074_src_081E4E28_u16le.tsv` 缺失处停止；strategic smoke 仍在
+  `range_039_src_081E192C_u16le.tsv` 缺失处报告一个问题；source-only 回归仍为
+  `py_compile 68/68`、`package import 68/68`、entrypoints `12/19`，七个既有
+  entrypoint failure 和 matrix expected-hash mismatch 未改写。package manifest
+  regression 通过（scripts `68`、expected `4/4`）；turn regression 仍在既有
+  pre-extracted static city table 缺失处停止。
+- 明确边界：不把任一 owner-transfer caller 自动归为 COM 占领；不恢复
+  `_decide_neutral_expansion`；caller 分类不代执行尚未 Python 化的周期事件。
+- 下一步：进入 `0x0800FF0C` 长期 target-slot planning 的完整 caller、更新节奏、
+  mask/filter、状态输入与 `force+0x08/+0x09` 写入闭环。
 
 ## 协作仓库状态
 
@@ -59,9 +66,9 @@
 
 ## 开放任务
 
-### 分类其余城市归属转换与中立/空城事件
+### 实现独立城市转属事件与干净日志
 
-状态：开放；普通 COM 调动和跨归属登用已完成有界排除。
+状态：direct-caller 分类已闭合；独立事件执行与长期日志开放。
 
 已知证据：
 
@@ -73,15 +80,17 @@
   不能到达 `0x0809ACA0` 的 selector-count-one 城市转属特例。
 - `0x080AC004` 其余直接 caller 是 `0x0800997E`、`0x08051FC2`、
   `0x080666DA`、`0x0806712E`、`0x0808B794`、`0x0809AD7E`、
-  `0x080A0764`。
+  `0x080A0764`；已分别分类为共享首将插城、旗揚げ、两种周期叛乱、攻方胜利、
+  单驻将登用特例和劝告吞并。
+- `0x08009924` 的 17 个 direct caller 已按迁移、登用、俘虏、旗揚げ、战后、
+  周期事件、剧本设置/读取和外交上层族划分。
 
 所需工作：
 
-- 对 `0x080AC004` 的剩余 caller 追到上层事件入口。
-- 对长时间运行中的每次 owned-to-neutral 和 neutral-to-owned 转换按 caller
-  与事件分类。
-- 区分战争结算、放浪、登用、初始化、玩家命令和 COM 调度，不把非 COM 路径
-  误归为 COM 占领。
+- 按各自地址边界实现尚未 Python 化的周期叛乱等独立事件本体。
+- 对长时间运行中的每次城市归属转换写入 caller/event 身份明确的干净日志。
+- 保持战争结算、放浪、登用、初始化、玩家命令和 COM 调度的事件身份，不把
+  非 COM 路径误归为 COM 占领。
 
 禁止方案：
 
@@ -90,10 +99,9 @@
 
 验收条件：
 
-- 有地址级文档。
-- 有确定性的 focused fixture。
-- strategic smoke 通过。
-- 长期转换报告中没有无法解释的中立城接收。
+- 每个尚未实现的独立事件有地址级文档和确定性 focused fixture。
+- strategic smoke 在合法本地 fixture 齐备时通过。
+- 长期玩家日志中的每次城市转属均能映射到已分类事件，不泄漏内部地址。
 
 ### 闭合战略目标规划
 
@@ -248,6 +256,9 @@ fixture，否则不得把完整矩阵提交到源码仓库。
 - 跨归属 COM 登用 `0x08015E20 -> 0x0801621C -> 0x08010BA4` 的候选、邻城、
   携带资源、成功/失败 apply tail 与 action-mark 已闭合；该入口不能到达
   `0x0809ACA0` 的 selector-count-one 城市转属特例。
+- `0x080AC004` 的七个 direct caller 与共享 `0x08009924` 的 17 个 direct
+  caller 已按真实事件族、参数 bridge 和 early gate 分类；公共 owner-transfer
+  状态写入已有确定性差分，但独立上层事件本体不因此视为全部实现。
 - `0x0808ACD4` 放浪 flag-raise target selection。
 - `0x0808AE54` 放浪 landing selection。
 - CITY 四领域 editor 在声明范围内闭合。
@@ -262,9 +273,11 @@ fixture，否则不得把完整矩阵提交到源码仓库。
 
 ```text
 recruit relocate wrapper 0x0800A2AC: OK
+city owner-transfer caller families 0x080AC004: OK
 resource-balance neighbor helper 0x08010B08: OK
 cross-owner recruit/apply tail 0x08010BA4/0x0809ACA0: OK
 tracked Python in-memory compile: 110/110
+full strategic audit: blocked by missing local range_074_src_081E4E28_u16le.tsv
 ```
 
 干净协作仓库直接结果：
@@ -279,6 +292,7 @@ war launch matrix audit: OK, checked=210
 battle UI audit: OK
 battle interactive flow audit: OK
 battle save/load audit: OK
+package manifest regression: OK, scripts=68, expected=4/4
 source-only py_compile: 68/68
 source-only package import: 68/68
 source-only entrypoints: 12/19

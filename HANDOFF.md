@@ -103,29 +103,30 @@ git status --short --branch
 
 ## 建议的下一边界
 
-除非新证据证明存在前置依赖，先分类剩余城市 owner-transfer caller；普通 COM
-调动和跨归属登用的中立/空城边界已经局部闭合。
+除非新证据证明存在前置依赖，下一轮进入长期 target-slot planning。
 
-当前起点证据：
+当前已闭合起点：
 
-- `0x08092564` 的直接 caller：`0x08012946`、`0x08015338`、
-  `0x08092C3A`。
-- `0x08012946` 属于普通 COM 同归属转移链，`0x0801256C` 在 owner 不同时
-  跳过邻城。
-- `0x08015338` 和 `0x08092C3A` 属于玩家/命令/UI 移动路径。
-- `0x08015E20 -> 0x0801621C -> 0x08010BA4` 排除驻将数小于等于一的异归属
-  邻城；其 `0x0809ACA0` 城市转属特例在该调用点因计数条件互斥而不可达。
-- `0x080AC004` 的剩余直接 caller 是 `0x0800997E`、`0x08051FC2`、
-  `0x080666DA`、`0x0806712E`、`0x0808B794`、`0x0809AD7E`、
-  `0x080A0764`。
-- faithful `allow_war=True` COM 路径明确不调用旧的
-  `_decide_neutral_expansion` 兼容 shell。
+- 普通 COM 调动 `0x0801256C -> 0x08092564` 只接受同 owner 邻城。
+- 跨归属登用 `0x08010BA4` 排除驻将数小于等于一的异归属邻城，且不能触发
+  `0x0809ACA0` 的单驻将城市转属特例。
+- `0x080AC004` 的七个 direct caller 已分类为共享首将插入无主空城、旗揚げ、
+  两种周期叛乱、攻方胜利、单驻将登用特例和劝告吞并；共享 `0x08009924`
+  的 17 个上层 caller 也已按迁移、俘虏、战后、周期事件、剧本初始化/读取和
+  外交等族划分。
+- `gba_city_owner_transfer_caller_families_surface_080ac004()` 与 focused audit
+  固定 direct caller、上层 xref、参数 bridge、函数体哈希、叛乱文本和公共状态
+  写入。该 surface 不执行尚未 Python 化的独立事件本体。
+- faithful `allow_war=True` COM 路径不调用旧 `_decide_neutral_expansion`
+  兼容 shell。
 
 下一轮应交付：
 
-- 把 `0x080AC004` 的剩余 caller 追到上层事件入口并分类。
-- 对全部 neutral ownership transition 的运行时分类。
-- 区分战争结算、放浪、登用、初始化、玩家命令和 COM 调度。
+- 从 `0x0800FF0C` 的完整 caller、更新节奏和 early return 开始，连接
+  `0x08062260/0x0806202C` mask/filter、目标模式、外交/接触/战争状态、地理与
+  `force+0x08/+0x09` 写入。
+- 用 fixed-seed fixture 解释 `slot_first/slot_last/slot_uniques/target_modes` 和
+  `selected_targets`，不得发明 repointing heuristic。
 - 更新 `TASKS.md`、`PROJECT_STATUS.md`、唯一技术事实源和相关测试。
 
 ## 重要模块身份

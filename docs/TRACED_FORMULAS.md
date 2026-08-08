@@ -62,7 +62,7 @@
 | GBA strict 总门禁 | root/runtime 实现、素材包、回归 fixture、post-boundary ledger | gba_strict_verify.py | ✅ 当前 smoke 覆盖 root runtime codec/profile/snapshot、严格存档、命令面、战斗地形/初始化/移动/接触/场景主循环、COM 战略、GameLoop、真实剧本、资产抽取、年度处理、外交/内政/市场、RNG、quality corpus、全剧本 turn 年度 fixture、WRAM/save/text/battle AI/visual-OAM/performance/package/manual parity/emulator diff ledger。strict verifier 在 root 回归导入前重置 root/runtime import 状态，避免 runtime package shell 把 `rom_free_csv_runtime` 显示模块泄漏为 root `gba_*` 回归模块。完整完局 gate 仍需按 ROM-backed COM 行为继续封口。 |
 | GBA 真实剧本一年游玩日志 | `scenario_data.build_scenario(5)` / 资产包 | gba_one_year_play_log.py / commands.py / turn_manager.py / gba_battle_rom.py | ✅ `python -S gba_one_year_play_log.py --forbid-rom --out play_logs/gba_one_year_play_log.json` 禁止 ROM loader 后运行剧本 5、玩家势力 0，从 235 年 2 月到 236 年 2 月完整推进 12 个月；日志记录每月开始/结束、26 个玩家动作、COM 月度处理、最终 snapshot/RNG hash，并覆盖城政策四项、交易、市场买卖、开发、治水、筑城、施米、征兵、训练、制造、投石车建造、战争发起和 battle scene；`battle_scene_logs` 额外记录每场战斗的逐回合移动/待机/攻击、坐标、武将名、伤亡、剩余兵力、胜负原因和战后结算 |
 | GBA 真实剧本全 COM 年度回归 | `scenario_data.build_scenario()` 六剧本 | gba_turn_regression.py / turn_manager.py | ✅ 六个真实 GBA 剧本各跑 12 个月、全活跃势力交给 COM、每剧本跨一次年度处理并锁定 snapshot/RNG 摘要；`forbid_rom=True` 时可验证资产包存在时不读 ROM |
-| GBA 真实剧本全 COM 完局回归 | `scenario_data.build_scenario()` 六剧本 | gba_turn_regression.py --full-game --forbid-rom / turn_manager.py / strategic_ai.py | 待封口：去掉旧 neutral/redeploy 兼容 fallback 和合成年寿字段后，当前 ROM-backed COM 主路径不会在 600 个月内稳定统一全部 43 城。whole-ROM BL xref 显示 `08092564` 只有 `08012946`、`08015338`、`08092C3A` 三个 caller；当前 COM 已接入的 `08012946` 来自 `0801256C` 同势力城市调动，`08015338`/`08092C3A` 属于命令/UI移动链。尚未定位到 GBA COM 无主城接收 caller，因此该 gate 应继续用于暴露 COM 战争/空城处理差距，不能用旧 fallback 结果作为通过证据。 |
+| GBA 真实剧本全 COM 完局回归 | `scenario_data.build_scenario()` 六剧本 | gba_turn_regression.py --full-game --forbid-rom / turn_manager.py / strategic_ai.py | 待封口：去掉旧 neutral/redeploy 兼容 fallback 和合成年寿字段后，当前 ROM-backed COM 主路径不会在 600 个月内稳定统一全部 43 城。whole-ROM BL xref 显示 `08092564` 只有 `08012946`、`08015338`、`08092C3A` 三个 caller；当前 COM 已接入的 `08012946` 来自 `0801256C` 同势力城市调动，后二者属于命令/UI移动链。`080AC004` 的七个 direct caller 已分类为共享首将插入无主空城、旗揚げ、两种周期叛乱、攻方胜利、单驻将登用特例和劝告吞并；没有一条可改写为普通 COM 通用中立城 fallback。该 gate 继续暴露 target planner、战争选择、独立事件和战场 COM 差距，不能用旧 fallback 结果作为通过证据。 |
 | GBA boundary 证明链 | `rotk4_remaining_boundaries_v*.csv`、manual parity matrix、emulator diff ledger、package manifest | gba_post_boundary_audit.py / gba_manual_parity_regression.py / gba_emulator_diff_ledger.py / gba_package_manifest_regression.py | `rotk4_remaining_boundaries_v1.csv` 现在只保留表头；`0x0809C488` result check、`0x0809CE94` result-code dispatcher、`0x0809D490` result setup、`0x0809DCCC` shared wrapper，以及提供显式 choice result 或脚本化 selector-runner 输入时的 `0x0800CF40/0x0800D130 -> 0x0809CB98` special-result 子路径已闭合为可执行路径。缺少显式 shared-core presenter/tail 输入时仍会报告 UI pending state；当 shared-core presenter/tail 输入也显式提供时 aggregate 闭合。`gba_post_boundary_audit.py` 会把任何 remaining-boundary CSV 数据行作为失败报告，避免误判为全闭合。战斗 runtime surfaces 不暴露 `*_pending=True`；manual parity source-token matrix 指向当前 `rom_free_csv_runtime` 实现并全命中；emulator diff ledger 的 reopened boundary 数为 0，仅保留外部 emulator fixture / 逐帧呈现 / 音频 / 输入节奏等非玩法差异；package manifest 固定当前源码入口清单和 deterministic zip 重建 |
 
 ### 已完成追踪并更新Python ✅ (经济/内政)
@@ -3537,6 +3537,36 @@ max5 分和 `0x0800827C(target)` profile family：family 非零或 max5 大于 `
 跳过三者，但两者最终都 action-mark 本城发起武将并返回 `1`。`0x0809ACA0` 的
 城市转属特例要求 selected city selector count 等于一，与 `0x08010B08` 的驻将数
 大于一 gate 互斥，因此该 COM 入口只迁移武将，不取得该城。
+
+城市 owner 公共写入 `0x080AC004(city, new_owner)` 已闭合到完整 direct-caller
+surface。公共顺序是 `0x080A8960` 取旧 owner；有效旧 owner 经 `0x080ABFA4`
+移除旧势力城市链；再经 `0x080ABFD4` 追加新势力城市链、`0x080A8990` 写 city
+`+0x18`、`0x080AA5A4(city, 0x0800)` 清 `+0x56`，最后对旧/新 owner 各调用一次
+`0x080C0F04(owner, city, 1)`。七个 direct caller 为：
+
+- `0x0800997E`：共享 `0x08009924(city, officer)` 首将插入无主空城分支；先要求
+  `0x080A827C(city) == 0xFFFF` 与 `0x080AA7C8(city) != 0`，new owner 来自
+  `0x08006F48(officer)`。`0x08009924` 的 17 个 direct caller 分属武将迁移、
+  登用、俘虏逃亡/交换、旗揚げ、战后安置、周期事件、剧本设置/读取和俘虏外交。
+- `0x08051FC2`：旗揚げ pending city，new owner 为 `0x0201069C` 当前势力。
+- `0x080666DA`：周期叛乱立即独立；city 为 `0x08066680` arg0，new owner 为
+  `0x020109F6[0]` 经 local `+0x14`。
+- `0x0806712E`：周期叛乱战斗胜利；city 来自
+  `0x08006DC8(rebellious_officer)`，new owner 为 `0x020109F6[0]` 经 local
+  `+0x34`；失败文本进入逃亡分支且不调用 `0x080AC004`。
+- `0x0808B794`：战后 `0x0200F450[5] == 1` 的 mode-3 攻方胜利；city/new owner
+  分别从 `0x0201C201/0x0201C1FC` 取得，二者由 `0x0808DA40` 按 battle result
+  staging。守方胜利不转属。
+- `0x0809AD7E`：`0x0809ACA0` 的旧 `0x0100`、selector-count-one 登用特例；
+  new owner 为 `0x080A8960(current_city)`。此分支在 `0x08010BA4` COM 入口因
+  目标驻将数大于一而不可达。
+- `0x080A0764`：`0x0809E87C -> 0x080A0560` 劝告成功后的逐城吞并 apply。
+
+`gba_city_owner_transfer_caller_families_surface_080ac004()` 只物化上述地址、参数、
+gate 与事件身份，不替尚未实现的上层事件执行默认行为。focused audit 固定七个
+caller、共享 `0x08009924` 的 17 个 caller、上层 xref、九段函数体哈希、叛乱文本
+以及 owned-to-owned 的旧链移除、新链追加、owner byte、`+0x56` 和 refresh
+状态差分。
 `0x08011568` 已闭合为 child-D shell：读取 `0x0201069E` 后通过
 `0x080085C0(head, 0x32)` 计算入口概率，并用 `0x08071468` gate；命中后
 扫描武将 id `1..400`，逐个执行 `0x08006F48`、`0x080071E0`、

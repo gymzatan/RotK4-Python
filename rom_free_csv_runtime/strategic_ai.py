@@ -858,6 +858,45 @@ GBA_CITY_OWNER_TRANSFER_CALL_WINDOW_080AC004: tuple[tuple[int, int], ...] = (
     (0x080AC072, 0x080C0F04),
     (0x080AC082, 0x080C0F04),
 )
+GBA_CITY_OWNER_TRANSFER_DIRECT_CALLERS_080AC004: tuple[int, ...] = (
+    0x0800997E,
+    0x08051FC2,
+    0x080666DA,
+    0x0806712E,
+    0x0808B794,
+    0x0809AD7E,
+    0x080A0764,
+)
+GBA_RECRUIT_RELOCATE_CITY_INSERT_DIRECT_CALLERS_08009924: tuple[int, ...] = (
+    0x08009E2C,
+    0x08009F3C,
+    0x08009F7C,
+    0x0800A29A,
+    0x0800AEEE,
+    0x08011AF0,
+    0x08011B60,
+    0x08051FEC,
+    0x0805202C,
+    0x0805EC7C,
+    0x0806A024,
+    0x08088EEE,
+    0x080890DA,
+    0x0808B140,
+    0x0808BBCE,
+    0x0809F1C8,
+    0x0809F252,
+)
+GBA_CITY_OWNER_TRANSFER_CALLER_BODY_SHA256_080AC004: tuple[tuple[int, int, str], ...] = (
+    (0x08009924, 0x08009AF8, "13a0f1ed2992a0f639d915527ef0562d8336490e324c403de6345f53c7e6257b"),
+    (0x08051F80, 0x0805213C, "2679c51b93821b8f273b7baf71257f1c19f3d02913ee902ab76da0076e9013c5"),
+    (0x08066680, 0x08066944, "39c9556d5466f0e115ea18462e2404896646a97fb02982213af1183f4ca63f4c"),
+    (0x08066D8C, 0x08067474, "9ee2445c5e10b7b23d23349b570ddd3dc91fc9bd365d7a609e3e57307fd2a1e8"),
+    (0x0808B6CC, 0x0808B7C4, "ce808a7c940e9833124c3cd191b0bcce4fbea699d2cfb7734f966f641c688589"),
+    (0x0809ACA0, 0x0809AF78, "5d4bfcc1140fb92ea1faa44620bf91e10678e86b5110033d553d3127a2f396f9"),
+    (0x080A0560, 0x080A0798, "0501d4b8fdab2b464835a4bfd562067de61f46c7b06a805c781ca6288a27a817"),
+    (0x0808DA40, 0x0808DB50, "efc8dd84372b051ee07d4f068bcd0cd6273adccaf0d9c7f754a522172d6b932d"),
+    (0x0808DB50, 0x0808DC6C, "1f1f203722f1468b6b219d38051c643cff870bc2b62eb88079e4ca682b279a5b"),
+)
 GBA_POST_CITY_OWNER_REFRESH_CALL_WINDOW_080C0F04: tuple[tuple[int, int], ...] = (
     (0x080C0F86, 0x080615D0),
     (0x080C0F9A, 0x080A8960),
@@ -25421,6 +25460,193 @@ def gba_city_owner_byte_setter_surface_080a8990(state: Any, city_id: int, force_
     return detail
 
 
+def gba_city_owner_transfer_caller_families_surface_080ac004() -> dict[str, Any]:
+    """Return the complete direct-caller classification for ``0x080AC004``.
+
+    This surface records only address-backed dispatch and parameter bridges.  It
+    deliberately does not turn any event family into a generic strategic-COM
+    neutral-city acquisition rule.
+    """
+    shared_insert_callers = (
+        {
+            "entry_addr": 0x08009D94,
+            "call_sites": (0x08009E2C,),
+            "event_family": "generic_officer_city_context_relocation",
+        },
+        {
+            "entry_addr": 0x08009EE4,
+            "call_sites": (0x08009F3C,),
+            "event_family": "officer_city_context_relocation_helper",
+        },
+        {
+            "entry_addr": 0x08009F48,
+            "call_sites": (0x08009F7C,),
+            "event_family": "officer_city_context_relocation_helper",
+        },
+        {
+            "entry_addr": 0x0800A0BC,
+            "call_sites": (0x0800A29A,),
+            "event_family": "recruit_relocation",
+        },
+        {
+            "entry_addr": 0x0800ADE8,
+            "call_sites": (0x0800AEEE,),
+            "event_family": "captive_escape",
+        },
+        {
+            "entry_addr": 0x08011838,
+            "call_sites": (0x08011AF0, 0x08011B60),
+            "event_family": "strategic_com_prisoner_return_or_exchange",
+        },
+        {
+            "entry_addr": 0x08051F80,
+            "call_sites": (0x08051FEC, 0x0805202C),
+            "event_family": "wandering_flag_raise_officer_settlement",
+        },
+        {
+            "entry_addr": 0x0805EA54,
+            "call_sites": (0x0805EC7C,),
+            "event_family": "battle_unit_officer_settlement",
+        },
+        {
+            "entry_addr": 0x08069F8C,
+            "call_sites": (0x0806A024,),
+            "event_family": "periodic_officer_force_event",
+        },
+        {
+            "entry_addr": 0x08088E60,
+            "call_sites": (0x08088EEE,),
+            "event_family": "scenario_setup",
+        },
+        {
+            "entry_addr": 0x08089014,
+            "call_sites": (0x080890DA,),
+            "event_family": "scenario_load",
+        },
+        {
+            "entry_addr": 0x0808B064,
+            "call_sites": (0x0808B140,),
+            "event_family": "battle_post_result_officer_handling",
+        },
+        {
+            "entry_addr": 0x0808BB48,
+            "call_sites": (0x0808BBCE,),
+            "event_family": "battle_post_result_retreat_handling",
+        },
+        {
+            "entry_addr": 0x0809EDC0,
+            "call_sites": (0x0809F1C8, 0x0809F252),
+            "event_family": "captive_diplomacy_apply",
+        },
+    )
+    families = (
+        {
+            "call_site": 0x0800997E,
+            "parent_addr": 0x08009924,
+            "parent_end_addr": 0x08009AF8,
+            "event_family": "shared_first_officer_insert_into_unowned_empty_city",
+            "initiator_scope": "shared_event_command_battle_scenario_and_com_helpers",
+            "city_arg_source": "0x08009924 arg0 city",
+            "new_owner_arg_source": "0x08006F48(0x08009924 arg1 officer)",
+            "transfer_gate": "0x080A827C(city)==0xFFFF and 0x080AA7C8(city)!=0",
+            "old_owner_at_transfer": 0xFF,
+            "direct_parent_callers": tuple(GBA_RECRUIT_RELOCATE_CITY_INSERT_DIRECT_CALLERS_08009924),
+            "upper_caller_families": shared_insert_callers,
+            "ordinary_strategic_com_neutral_claim_reachable": False,
+            "ordinary_strategic_com_boundary": "0x0801256C rejects owner mismatch; 0x08010B08 requires resident_count>1",
+        },
+        {
+            "call_site": 0x08051FC2,
+            "parent_addr": 0x08051F80,
+            "parent_end_addr": 0x0805213C,
+            "event_family": "wandering_flag_raise",
+            "initiator_scope": "wandering_force_event_not_ordinary_city_command",
+            "city_arg_source": "0x08051F80 arg0 pending city",
+            "new_owner_arg_source": "0x0201069C current force byte",
+            "transfer_gate": "target city is unowned or already belongs to the pending force; foreign owner is rejected upstream",
+            "direct_parent_callers": (0x0805220A, 0x080526EA),
+            "upper_chain": (0x0805213C, 0x08051F80, 0x08051FC2),
+            "ordinary_strategic_com_neutral_claim_reachable": False,
+        },
+        {
+            "call_site": 0x080666DA,
+            "parent_addr": 0x08066680,
+            "parent_end_addr": 0x08066944,
+            "event_family": "periodic_rebellion_immediate_independence",
+            "initiator_scope": "periodic_event_scheduler",
+            "city_arg_source": "0x08066680 arg0 city via local+0x00",
+            "new_owner_arg_source": "0x020109F6[0] via local+0x14",
+            "transfer_gate": "0x08066944 candidate build nonzero, shuffled candidate selected, then 0x0800A468 creates the force",
+            "direct_parent_callers": (0x08066CC4,),
+            "upper_chain": (0x08062F52, 0x08069A9C, 0x08066C54, 0x08066680, 0x080666DA),
+            "ordinary_strategic_com_neutral_claim_reachable": False,
+        },
+        {
+            "call_site": 0x0806712E,
+            "parent_addr": 0x08066D8C,
+            "parent_end_addr": 0x08067474,
+            "event_family": "periodic_rebellion_battle_victory",
+            "initiator_scope": "periodic_event_scheduler",
+            "city_arg_source": "0x08006DC8(rebellious officer) via local+0x02",
+            "new_owner_arg_source": "0x020109F6[0] via local+0x34",
+            "transfer_gate": "rebellion battle victory branch only; failure sends rebels to escape handling without 0x080AC004",
+            "direct_parent_callers": (0x080675F2,),
+            "upper_chain": (0x08062F52, 0x08069A9C, 0x080675AC, 0x08066D8C, 0x0806712E),
+            "ordinary_strategic_com_neutral_claim_reachable": False,
+        },
+        {
+            "call_site": 0x0808B794,
+            "parent_addr": 0x0808B6CC,
+            "parent_end_addr": 0x0808B7C4,
+            "event_family": "battle_attacker_victory_city_capture",
+            "initiator_scope": "shared_player_or_com_battle_result",
+            "city_arg_source": "0x0201C201 current battle city staged by 0x0808DA40",
+            "new_owner_arg_source": "0x0201C1FC winner force staged by 0x0808DA40",
+            "transfer_gate": "0x0200F450[5]==1 (mode-3 attacker wins); mode-0 defender victory keeps owner",
+            "direct_parent_callers": (0x0808DBFA, 0x0808DC20),
+            "upper_chain": (0x0808DB50, 0x0808DA40, 0x0808B6CC, 0x0808B794),
+            "ordinary_strategic_com_neutral_claim_reachable": False,
+        },
+        {
+            "call_site": 0x0809AD7E,
+            "parent_addr": 0x0809ACA0,
+            "parent_end_addr": 0x0809AF78,
+            "event_family": "recruit_apply_single_resident_city_transfer",
+            "initiator_scope": "shared_recruit_apply_with_com_and_command_callers",
+            "city_arg_source": "0x0809ACA0 selected city via local+0x00",
+            "new_owner_arg_source": "0x080A8960(current city) via local+0x0E",
+            "transfer_gate": "target old runtime-A has 0x0100 and 0x080D058C(0x10, selected city)==1",
+            "direct_parent_callers": (0x08010D06, 0x0809B232, 0x0809B2DA),
+            "ordinary_strategic_com_neutral_claim_reachable": False,
+            "ordinary_strategic_com_boundary": "0x08010BA4 requires selected-city resident_count>1, mutually exclusive with selector count 1",
+        },
+        {
+            "call_site": 0x080A0764,
+            "parent_addr": 0x080A0560,
+            "parent_end_addr": 0x080A0798,
+            "event_family": "recommend_surrender_success_force_annex",
+            "initiator_scope": "diplomacy_result_apply_not_ordinary_city_command",
+            "city_arg_source": "target-force owned-city iteration via local+0x03",
+            "new_owner_arg_source": "current force via local+0x01",
+            "transfer_gate": "0x0809E87C recommend/surrender success apply",
+            "direct_parent_callers": (0x0809E96E,),
+            "upper_chain": (0x0809E87C, 0x080A0560, 0x080A0764),
+            "ordinary_strategic_com_neutral_claim_reachable": False,
+        },
+    )
+    return {
+        "addr": GBA_CITY_OWNER_TRANSFER_080AC004_ADDR,
+        "end_addr": GBA_CITY_OWNER_TRANSFER_080AC004_END_ADDR,
+        "direct_callers": tuple(GBA_CITY_OWNER_TRANSFER_DIRECT_CALLERS_080AC004),
+        "caller_body_sha256": tuple(GBA_CITY_OWNER_TRANSFER_CALLER_BODY_SHA256_080AC004),
+        "families": families,
+        "direct_caller_classification_complete": True,
+        "generic_strategic_com_neutral_claim_defined": False,
+        "upper_event_bodies_all_executable": False,
+        "reason": "all direct owner-transfer call sites are classified; some upper event bodies remain separate reconstruction boundaries",
+    }
+
+
 def gba_city_owner_transfer_surface_080ac004(state: Any, city_id: int, force_id: int) -> dict[str, Any]:
     """Execute GBA ``0x080AC004(city, force)`` owned-city transfer data path."""
     city_u8 = int(city_id) & 0xFF
@@ -32260,6 +32486,7 @@ __all__ = [
     "gba_city_owner_byte_setter_surface_080a8990",
     "gba_force_city_chain_remove_surface_080abfa4",
     "gba_force_city_chain_append_surface_080abfd4",
+    "gba_city_owner_transfer_caller_families_surface_080ac004",
     "gba_city_owner_transfer_surface_080ac004",
     "gba_post_city_owner_refresh_surface_080c0f04",
     "gba_city_flags58_masked_index_surface_080aa7f4",

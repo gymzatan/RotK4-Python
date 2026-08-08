@@ -29413,6 +29413,201 @@ def audit_recruit_relocate_wrapper_0800a2ac() -> None:
         raise AssertionError("0x0800A2AC unsupported mode should not silently fall back")
 
 
+def audit_city_owner_transfer_caller_families_080ac004() -> None:
+    _assert(GBA_ROM_PATH.is_file(), f"ROM fixture missing: {GBA_ROM_PATH}")
+    rom = GBA_ROM_PATH.read_bytes()
+    _assert(
+        _thumb_bl_call_sites(rom, strategic_ai_module.GBA_CITY_OWNER_TRANSFER_080AC004_ADDR)
+        == strategic_ai_module.GBA_CITY_OWNER_TRANSFER_DIRECT_CALLERS_080AC004,
+        "0x080AC004 direct caller set changed",
+    )
+    _assert(
+        _thumb_bl_call_sites(rom, strategic_ai_module.GBA_RECRUIT_RELOCATE_CITY_INSERT_08009924_ADDR)
+        == strategic_ai_module.GBA_RECRUIT_RELOCATE_CITY_INSERT_DIRECT_CALLERS_08009924,
+        "0x08009924 direct caller set changed",
+    )
+    for start_addr, end_addr, expected_sha256 in strategic_ai_module.GBA_CITY_OWNER_TRANSFER_CALLER_BODY_SHA256_080AC004:
+        start = int(start_addr) - GBA_ROM_BASE
+        end = int(end_addr) - GBA_ROM_BASE
+        actual_sha256 = hashlib.sha256(rom[start:end]).hexdigest()
+        _assert(
+            actual_sha256 == str(expected_sha256),
+            f"owner-transfer caller body changed at {int(start_addr):#010x}: {actual_sha256}",
+        )
+    for target, expected_callers in (
+        (0x08051F80, (0x0805220A, 0x080526EA)),
+        (0x08066680, (0x08066CC4,)),
+        (0x08066C54, (0x08069AA4,)),
+        (0x08069A9C, (0x08062F52,)),
+        (0x08066D8C, (0x080675F2,)),
+        (0x080675AC, (0x08069AB0,)),
+        (0x0808B6CC, (0x0808DBFA, 0x0808DC20)),
+        (0x0808DA40, (0x0808DBEA,)),
+        (0x0808DB50, (0x080064CC, 0x0807F0D8, 0x0807F1E0, 0x0807F1FA, 0x0807F208)),
+        (0x0809ACA0, (0x08010D06, 0x0809B232, 0x0809B2DA)),
+        (0x080A0560, (0x0809E96E,)),
+        (0x0809E87C, (0x0809EA6A,)),
+    ):
+        _assert(_thumb_bl_call_sites(rom, target) == expected_callers, f"{target:#010x} upper caller set changed")
+
+    for addr, expected in (
+        (0x08009952, 0x490F),
+        (0x08009956, 0xD11D),
+        (0x08009966, 0x2800),
+        (0x0800996A, 0x1C38),
+        (0x0800996C, 0x7804),
+        (0x08009970, 0x8801),
+        (0x08009978, 0x0602),
+        (0x0800997A, 0x0E11),
+        (0x0800997C, 0x1C20),
+        (0x08051FB8, 0x1C39),
+        (0x08051FBA, 0x7808),
+        (0x08051FBC, 0x4912),
+        (0x08051FBE, 0x780A),
+        (0x08051FC0, 0x1C11),
+        (0x080666CE, 0x1C39),
+        (0x080666D0, 0x7808),
+        (0x080666D4, 0x3114),
+        (0x080666D6, 0x780A),
+        (0x080666D8, 0x1C11),
+        (0x08067122, 0x1CB9),
+        (0x08067124, 0x7808),
+        (0x08067128, 0x3134),
+        (0x0806712A, 0x780A),
+        (0x0806712C, 0x1C11),
+        (0x0808B782, 0x480B),
+        (0x0808B784, 0x7941),
+        (0x0808B786, 0x2901),
+        (0x0808B788, 0xD10B),
+        (0x0808B78A, 0x490A),
+        (0x0808B78C, 0x7808),
+        (0x0808B78E, 0x490A),
+        (0x0808B790, 0x780A),
+        (0x0808B792, 0x1C11),
+        (0x0809AD30, 0xF76C),
+        (0x0809AD3A, 0xD100),
+        (0x0809AD42, 0x2010),
+        (0x0809AD4C, 0x2801),
+        (0x0809AD4E, 0xD000),
+        (0x0809AD72, 0x1C39),
+        (0x0809AD74, 0x7808),
+        (0x0809AD78, 0x310E),
+        (0x0809AD7A, 0x780A),
+        (0x0809AD7C, 0x1C11),
+        (0x080A075A, 0x1CF9),
+        (0x080A075C, 0x7808),
+        (0x080A075E, 0x1C79),
+        (0x080A0760, 0x780A),
+        (0x080A0762, 0x1C11),
+    ):
+        _assert(_rom_u16_at(rom, addr) == expected, f"owner-transfer parameter bridge changed at {addr:#010x}")
+    for addr, expected in (
+        (0x08052008, 0x0201069C),
+        (0x0806670C, 0x020109F6),
+        (0x080670D4, 0x020109F6),
+        (0x0808B7B0, 0x0200F450),
+        (0x0808B7B4, 0x0201C201),
+        (0x0808B7B8, 0x0201C1FC),
+        (0x0808DA90, 0x0201C201),
+        (0x0808DA94, 0x0200F450),
+        (0x0808DAC8, 0x0201C200),
+        (0x0808DAD0, 0x0201C1FC),
+        (0x0808DAD4, 0x0201C1FD),
+        (0x0808DAD8, 0x0201C1FE),
+        (0x0808DADC, 0x0201C1FF),
+    ):
+        _assert(_rom_u32_at(rom, addr) == expected, f"owner-transfer literal changed at {addr:#010x}")
+
+    def _rom_cstring(addr: int) -> str:
+        start = int(addr) - GBA_ROM_BASE
+        end = rom.index(0, start)
+        return rom[start:end].decode("cp932")
+
+    _assert(
+        (_rom_u32_at(rom, 0x081F6878), _rom_u32_at(rom, 0x081F687C))
+        == (0x080E66C8, 0x080E66EC),
+        "0x081F6878 rebellion message pointer table changed",
+    )
+    _assert(
+        _rom_cstring(0x080E66C8) == "%s様、%sが%sで\n反旗を翻し、独立%s"
+        and _rom_cstring(0x080E66EC) == "%s配下の%sが\n%sで謀反し、独立%s"
+        and _rom_cstring(0x081F68C4) == "謀反は失敗し、\n%sらは逃亡%s"
+        and _rom_cstring(0x081F68E0) == "%s様、謀反軍が勝利し\n%sで%sが独立%s"
+        and _rom_cstring(0x081F6904) == "%s配下の%sが\n%sで謀反し、独立%s",
+        "rebellion branch message anchors changed",
+    )
+
+    surface = strategic_ai_module.gba_city_owner_transfer_caller_families_surface_080ac004()
+    _assert(surface["addr"] == strategic_ai_module.GBA_CITY_OWNER_TRANSFER_080AC004_ADDR, f"0x080AC004 caller surface addr mismatch: {surface}")
+    _assert(tuple(surface["direct_callers"]) == strategic_ai_module.GBA_CITY_OWNER_TRANSFER_DIRECT_CALLERS_080AC004, f"0x080AC004 caller surface set mismatch: {surface}")
+    _assert(surface["direct_caller_classification_complete"] is True and surface["generic_strategic_com_neutral_claim_defined"] is False, f"0x080AC004 classification flags mismatch: {surface}")
+    families = tuple(dict(row) for row in tuple(surface["families"]))
+    _assert(tuple(int(row["call_site"]) for row in families) == strategic_ai_module.GBA_CITY_OWNER_TRANSFER_DIRECT_CALLERS_080AC004, f"0x080AC004 family order mismatch: {surface}")
+    _assert(
+        tuple(str(row["event_family"]) for row in families)
+        == (
+            "shared_first_officer_insert_into_unowned_empty_city",
+            "wandering_flag_raise",
+            "periodic_rebellion_immediate_independence",
+            "periodic_rebellion_battle_victory",
+            "battle_attacker_victory_city_capture",
+            "recruit_apply_single_resident_city_transfer",
+            "recommend_surrender_success_force_annex",
+        ),
+        f"0x080AC004 event family classification mismatch: {surface}",
+    )
+    shared = families[0]
+    shared_upper = tuple(dict(row) for row in tuple(shared["upper_caller_families"]))
+    shared_sites = tuple(site for row in shared_upper for site in tuple(row["call_sites"]))
+    _assert(shared_sites == strategic_ai_module.GBA_RECRUIT_RELOCATE_CITY_INSERT_DIRECT_CALLERS_08009924, f"0x08009924 upper family partition mismatch: {shared}")
+    _assert(shared["old_owner_at_transfer"] == 0xFF, f"0x08009924 transfer old-owner boundary mismatch: {shared}")
+    _assert(all(row["ordinary_strategic_com_neutral_claim_reachable"] is False for row in families), f"owner-transfer caller incorrectly classified as ordinary COM neutral claim: {families}")
+
+    state = build_scenario(0)
+    city = next(city for city in state.cities if int(getattr(city, "force_id", -1)) >= 0)
+    city_id = int(city.id) & 0xFF
+    old_owner = int(city.force_id) & 0xFF
+    new_force = next(
+        force
+        for force in state.forces
+        if int(force.id) != old_owner and tuple(int(cid) for cid in getattr(force, "cities", ()))
+    )
+    new_owner = int(new_force.id) & 0xFF
+    old_force = state.get_force(old_owner)
+    old_cities_before = tuple(int(cid) for cid in old_force.cities)
+    new_cities_before = tuple(int(cid) for cid in new_force.cities)
+    city_table = bytearray(state.gba_city_runtime_table_raw)
+    city_base = city_id * strategic_ai_module.GBA_CITY_RUNTIME_STRIDE
+    flags56_before = int.from_bytes(city_table[city_base + 0x56:city_base + 0x58], "little") | 0x0800
+    city_table[city_base + 0x56:city_base + 0x58] = flags56_before.to_bytes(2, "little")
+    state.gba_city_runtime_table_raw = bytes(city_table)
+    city.gba_runtime_raw_record = bytes(
+        city_table[city_base:city_base + strategic_ai_module.GBA_CITY_RUNTIME_STRIDE]
+    )
+    trace = strategic_ai_module.gba_city_owner_transfer_surface_080ac004(state, city_id, new_owner)
+    city_table_after = bytes(state.gba_city_runtime_table_raw)
+    lower_targets = tuple(int(call["target"]) for call in tuple(trace["lower_calls"]))
+    _assert(trace["old_owner_080a8960"] == old_owner and trace["new_owner"] == new_owner, f"0x080AC004 state-diff owner bridge mismatch: {trace}")
+    _assert(trace["native_call_pending"] is False, f"0x080AC004 state-diff left native refresh pending: {trace}")
+    _assert(city_table_after[city_base + strategic_ai_module.GBA_CITY_RUNTIME_OWNER_FORCE_OFFSET] == new_owner, "0x080AC004 did not write city owner byte")
+    _assert((int.from_bytes(city_table_after[city_base + 0x56:city_base + 0x58], "little") & 0x0800) == 0, "0x080AC004 did not clear city +0x56 mask 0x0800")
+    _assert(tuple(int(cid) for cid in old_force.cities) == tuple(cid for cid in old_cities_before if cid != city_id), "0x080AC004 did not remove city from old force chain")
+    _assert(tuple(int(cid) for cid in new_force.cities) == new_cities_before + (city_id,), "0x080AC004 did not append city to new force chain")
+    _assert(
+        lower_targets
+        == (
+            strategic_ai_module.GBA_CITY_OWNER_FORCE_GETTER_080A8960_ADDR,
+            strategic_ai_module.GBA_FORCE_CITY_CHAIN_REMOVE_080ABFA4_ADDR,
+            strategic_ai_module.GBA_FORCE_CITY_CHAIN_APPEND_080ABFD4_ADDR,
+            strategic_ai_module.GBA_CITY_OWNER_BYTE_SETTER_080A8990_ADDR,
+            strategic_ai_module.GBA_CITY_FLAGS56_CLEAR_SETTER_080AA5A4_ADDR,
+            strategic_ai_module.GBA_POST_CITY_OWNER_REFRESH_080C0F04_ADDR,
+            strategic_ai_module.GBA_POST_CITY_OWNER_REFRESH_080C0F04_ADDR,
+        ),
+        f"0x080AC004 lower-call order mismatch: {trace}",
+    )
+
+
 def audit_strategic_com_cross_owner_recruit_08010ba4_0809aca0() -> None:
     _assert(GBA_ROM_PATH.is_file(), f"ROM fixture missing: {GBA_ROM_PATH}")
     rom = GBA_ROM_PATH.read_bytes()
@@ -38761,6 +38956,7 @@ AUDITS = (
     audit_recruit_target_mole_chance_0800c244,
     audit_recruit_resolve_core_0809a560,
     audit_recruit_relocate_wrapper_0800a2ac,
+    audit_city_owner_transfer_caller_families_080ac004,
     audit_strategic_com_cross_owner_recruit_08010ba4_0809aca0,
     audit_strategic_com_resource_balance_child_a_08011838,
     audit_strategic_com_resource_balance_recruit_helper_080108dc,

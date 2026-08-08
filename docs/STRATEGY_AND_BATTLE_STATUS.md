@@ -150,8 +150,24 @@ apply `0x0809ACA0` 的城市转属特例又要求同一 owned-officer 链的 sel
 等于一，在该调用点不可达。成功只迁移被登用武将，resolve 失败也不扣金或调用
 apply，但仍给本城发起武将写行动标记并返回已处理。
 
-其余 `0x080AC004` owner-transfer caller 仍需按事件族分类。不得添加
-best-neighbor claim heuristic。
+`0x080AC004` 的七个 direct caller 已按事件族闭合：
+
+- `0x0800997E`：`0x08009924(city, officer)` 在 owned-officer head 为
+  `0xFFFF` 且 `0x080AA7C8(city) != 0` 时，以武将 owner 建立无主城 owner；
+  其 17 个上层 caller 覆盖迁移、登用、俘虏、旗揚げ、战后、周期事件、剧本
+  设置/读取和俘虏外交，不是独立 COM 占城命令。
+- `0x08051FC2`：放浪势力旗揚げ。
+- `0x080666DA/0x0806712E`：周期叛乱的立即独立与叛乱军胜利分支；失败分支逃亡，
+  不改 owner。
+- `0x0808B794`：`0x0200F450[5] == 1` 的 mode-3 攻方胜利占城；守方胜利不改
+  owner，玩家与 COM 共用结算。
+- `0x0809AD7E`：旧 `0x0100` 武将所在单驻将城的登用转属特例；在
+  `0x08010BA4` COM 入口因驻将计数条件互斥而不可达。
+- `0x080A0764`：劝告成功吞并目标势力的逐城 apply。
+
+focused audit 固定 direct caller、上层 xref、参数 bridge、函数体哈希、叛乱文本和
+公共 `0x080AC004` 状态差分。分类 surface 不代执行尚未 Python 化的独立事件，
+也不定义 best-neighbor claim heuristic。
 
 ### `0x0808937C` 剧本随机初始化
 
@@ -291,13 +307,12 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 
 建议依赖顺序：
 
-1. 其余 owner-transfer caller 与长期城市归属事件分类。
-2. target-slot planning。
-3. 战场 COM dispatch 和 action priority。
-4. 战场 move 和 target scoring。
-5. 干净的玩家可见事件日志。
-6. 难度盘点。
-7. 外部策略最终化。
-8. 完整矩阵。
+1. target-slot planning。
+2. 战场 COM dispatch 和 action priority。
+3. 战场 move 和 target scoring。
+4. 独立城市转属事件本体与干净的玩家可见事件日志。
+5. 难度盘点。
+6. 外部策略最终化。
+7. 完整矩阵。
 
 每轮迭代都更新 `TASKS.md`，不要等全部项目结束后再写。

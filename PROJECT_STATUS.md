@@ -59,7 +59,7 @@
 | 外交与计略命令 | 许多 command path 局部闭合 | native-address packet 和可执行命令面 | 完整 COM planner 和全部 presentation state machine |
 | 战略 COM turn entry | 作为 orchestration boundary 闭合 | shared COM world 调用 faithful COM entry | 内部 planner 仍不完整 |
 | 战略 COM war launch chain | 局部闭合 | target slot、gate、target city、source city、formation staging | 完整 target-slot planning caller coverage |
-| 中立/空城 COM 行为 | 已审计正常路径局部闭合 | 普通 COM 调动和跨归属登用均排除中立/空城；旧 guessed fallback 已禁用 | 分类其余 owner-transfer caller 与长期事件来源 |
+| 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map 和移动 | 每个 transient/UI state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、撤退、结算 | 每个分支的完整地址覆盖 |
 | 战场 COM | 子系统级开放 | tactical scenario model 和 regression fixture 已存在 | 精确行动顺序、评分、目标、撤退和 RNG 对等 |
@@ -172,11 +172,18 @@ Python 入口：
 - focused ROM audit 固定 `0x08092564`、`0x080AC004`、`0x080A8990`、
   `0x080ABFA4`、`0x080ABFD4` 的直接 caller 集合，并覆盖普通调动的
   owner-mismatch、跨归属登用成功、失败、空城拒绝和独立 apply 转属特例。
+- `gba_city_owner_transfer_caller_families_surface_080ac004()` 与 focused audit
+  把七个 caller 固定为：`0x0800997E` 共享首将插入无主空城、`0x08051FC2`
+  旗揚げ、`0x080666DA/0x0806712E` 两种周期叛乱、`0x0808B794` 攻方胜利、
+  `0x0809AD7E` 单驻将登用特例、`0x080A0764` 劝告吞并。
+- 同一审计固定 `0x08009924` 的 17 个 direct caller、七条参数桥接、九段完整
+  函数体哈希、叛乱 ROM 文本，以及旧链移除、新链追加、owner byte、city
+  `+0x56` 和双 refresh 的确定性状态差分。
 
 排除项：
 
-- 其余 `0x080AC004` 上层 caller 的事件族与长期归属转换仍需逐一分类；上述结论
-  只覆盖已审计的正常 COM 调动和跨归属登用路径。
+- caller 分类不等于七个上层事件本体全部 Python 化，也不等于 target planner、
+  战争选择或玩家可见事件日志已经闭合。
 
 ### 放浪 flag-raise target selector `0x0808ACD4`
 
@@ -333,7 +340,7 @@ runtime mapping 并在该 setup path 写随机关系和攻击槽，不是 candid
 
 ## 开放的重建边界
 
-### 其余城市归属转换与中立/空城事件来源
+### 城市归属转换后的独立事件实现与日志
 
 已知证据：
 
@@ -341,12 +348,16 @@ runtime mapping 并在该 setup path 写随机关系和攻击槽，不是 candid
 - 已审计的 `0x08010BA4` 跨归属登用排除空城，且不能触发城市转属特例。
 - `0x080AC004` 的直接 caller 是 `0x0800997E`、`0x08051FC2`、
   `0x080666DA`、`0x0806712E`、`0x0808B794`、`0x0809AD7E`、
-  `0x080A0764`；它们尚未全部按上层事件族完成分类。
+  `0x080A0764`；它们已经分别归入共享首将插城、旗揚げ、两种周期叛乱、攻方
+  胜利、单驻将登用特例和劝告吞并。
+- `0x08009924` 的共享上层还包括武将迁移、俘虏逃亡/交换、战后安置、剧本
+  设置/读取和俘虏外交；它不构成普通 COM 通用占空城入口。
 
 闭合要求：
 
-- 对剩余 owner-transfer caller 和长期运行中的每次归属变化按调用链与事件分类。
-- 不得用猜测 fallback 代替。
+- 把尚未 Python 化的周期叛乱等独立事件本体按各自地址边界实现。
+- 长期运行中的每次归属变化写入干净的玩家可见事件日志，并保留 caller/event
+  身份；不得用猜测 fallback 代替。
 
 ### Target planner
 
