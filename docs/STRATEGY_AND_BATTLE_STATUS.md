@@ -354,7 +354,12 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   11-slot visibility、visible choice 到 raw command id 的映射、command `1` 的
   `0x08032B44` reject/rebuild 和固定 pointer dispatch 保持 ROM 顺序。cancel 的
   `0xFFFF` 与 handler `r0` 都会被 epilogue 的 saved LR 覆盖；唯一 caller 下三类
-  退出均返回 `0x0804BC7F`。availability/UI input 和具体 handler 仍显式。
+  退出均返回 `0x0804BC7F`。availability/UI input 仍显式。
+- 表中的 11 个 primary 顶层 wrapper 已可执行：完整 body hash、BL 顺序、direct
+  caller、nested table、native return 和 runtime-A/B、battle-global、current-city/
+  current-battle work、init/route/unit/RNG 差分均有 fixture。`消火/寝返/修復/罵声`
+  进入精确 apply shell，`情報/罠` 保持 presenter-only，`委任` 同步 runtime-B raw
+  mirror；`計略/停戦/退却/出陣` 只在已证明的顶层控制边界内执行。
 - enemy path 的 `0x0802C85C` 已作为 strict 7-slot dispatcher 接入：internal
   `0x0802C658`、target/selected 坐标分支、visible choice 到 raw slot、固定
   handler table 与 `0x080CBB3C = bx r3` 的 `r0/r1/r2/r3` 桥保持 ROM 顺序；
@@ -420,8 +425,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用和
-  `0x08032EF0` 的 11 个具体 handler；C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥
+- `0x08056340` 落雷、三条停战谈判、`0x08057008/0x0805815C/0x08058E28`
+  玩家撤退深层 tail、`0x0804B7F4` 出阵 editor/materialize 和其余 primary 下层结果
+  本体；C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper
   与 2C85C 七个 handler 已接入，不能据此宣称 primary 行动选择或战场 COM 已闭合。
 - `0x080506E4` decisive continuation，以及 selector `4` 之后与 presenter、
   side-switch、round/battle end 的完整关系。

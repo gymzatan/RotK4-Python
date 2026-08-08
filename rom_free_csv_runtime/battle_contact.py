@@ -2398,6 +2398,9 @@ def gba_battle_gate_repair_shell(state: Any, actor_id: int) -> dict[str, Any]:
         tier = _rand(3) + 1
         after = _set_battle_gate_state(state, min(cap, before + tier))
         cost_trace = _add_battle_cost_byte_to_linked_unit(state, actor, tier + 2)
+    else:
+        cost_trace = _add_battle_cost_byte_to_linked_unit(state, actor, 1)
+    readiness_after = _refresh_readiness_identity(actor)
     gate_coord = gba_battle_gate_coordinate_resolver(state, int(actor_id))
     overlay_packet = _v82_presenter_packet('gate_repair_overlay_0x08037330', stage='coordinate_state_write', addr=GBA_BATTLE_GATE_STATE_DISPLAY_WRITE_ADDR, gate_coord=gate_coord, before=before, after=after)
     presenter_packet = _v82_presenter_packet('gate_repair_0x080323C4', stage='confirm_apply_result', addr=GBA_BATTLE_GATE_REPAIR_PRESENTER_ADDR, success=success, tier=tier, gate_state_before=before, gate_state_after=after)
@@ -2414,8 +2417,9 @@ def gba_battle_gate_repair_shell(state: Any, actor_id: int) -> dict[str, Any]:
         'gate_state_after': int(after),
         'gate_cap': int(cap),
         'tier': int(tier),
-        'cost_delta': int(tier + 2) if success else 0,
+        'cost_delta': int(tier + 2) if success else 1,
         'cost_trace': tuple(cost_trace),
+        'readiness_after_identity_writeback': int(readiness_after),
         'availability': dict(availability),
         'wrapper_addr': GBA_BATTLE_GATE_REPAIR_WRAPPER_ADDR,
         'dispatch_addr': GBA_BATTLE_GATE_REPAIR_DISPATCH_ADDR,
@@ -5323,6 +5327,7 @@ def gba_battle_defection_shell(
             pass
     cost_delta = 4 if success else 1
     actor.battle_side_cost_byte = int(getattr(actor, 'battle_side_cost_byte', 0)) + cost_delta
+    readiness_after = _refresh_readiness_identity(actor)
     tx, ty = _unit_xy(state, target, target_unit)
     record = {
         'ok': True,
@@ -5340,6 +5345,7 @@ def gba_battle_defection_shell(
         'score': int(score.get('score', 0) or 0),
         'result_branch': 'success_0x08031268' if success else 'promise_broken_0x08008F4C' if broken else 'failed_no_promise',
         'cost_delta': int(cost_delta),
+        'readiness_after_identity_writeback': int(readiness_after),
         'apply': apply,
         'score_detail': score,
         'selected_by': selected_by,

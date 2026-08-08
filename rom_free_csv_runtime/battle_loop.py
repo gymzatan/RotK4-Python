@@ -274,6 +274,50 @@ GBA_BATTLE_PRIMARY_COMMAND_DISPATCH: tuple[int, ...] = (
     0x0804B615,
     0x0804BAC5,
 )
+GBA_BATTLE_PRIMARY_COMMAND_CODE_ENTRIES: tuple[int, ...] = tuple(
+    value & ~1 for value in GBA_BATTLE_PRIMARY_COMMAND_DISPATCH
+)
+GBA_BATTLE_PRIMARY_COMMAND_NAMES: tuple[str, ...] = (
+    '計略', '退却', '停戦', '消火', '寝返', '修復', '罵声', '情報', '委任', '罠', '出陣',
+)
+GBA_BATTLE_STRATAGEM_AVAILABILITY_ADDR = 0x08056C84
+GBA_BATTLE_STRATAGEM_COMMAND_ID_TABLE_ADDR = 0x081E4A14
+GBA_BATTLE_STRATAGEM_DISPATCH_TABLE_ADDR = 0x081E4A28
+GBA_BATTLE_STRATAGEM_COMMAND_IDS: tuple[int, ...] = tuple(range(11, 20))
+GBA_BATTLE_STRATAGEM_DISPATCH: tuple[int, ...] = (
+    0x08055085,
+    0x08054A49,
+    0x080538C1,
+    0x080554F9,
+    0x0805582D,
+    0x08053171,
+    0x08055C31,
+    0x08056341,
+    0x08056BE5,
+)
+GBA_BATTLE_CEASEFIRE_AVAILABILITY_ADDR = 0x0805A3B8
+GBA_BATTLE_CEASEFIRE_COMMAND_ID_TABLE_ADDR = 0x081E4B48
+GBA_BATTLE_CEASEFIRE_DISPATCH_TABLE_ADDR = 0x081E4B50
+GBA_BATTLE_CEASEFIRE_COMMAND_IDS: tuple[int, ...] = (27, 28, 29)
+GBA_BATTLE_CEASEFIRE_DISPATCH: tuple[int, ...] = (
+    0x08059655,
+    0x08059C65,
+    0x0805A245,
+)
+GBA_BATTLE_NESTED_MENU_INDIRECT_CALL_ADDR = 0x080CBB34
+GBA_BATTLE_PRIMARY_HANDLER_NATIVE_RETURN_SOURCES: tuple[str, ...] = (
+    'zero_at_0x08056fac',
+    'zero_at_0x08058f2c',
+    'zero_at_0x0805a678',
+    'zero_at_0x08031258',
+    'zero_at_0x08032326',
+    'zero_at_0x08032570',
+    'zero_at_0x08032b34_or_0x08032b36',
+    'zero_at_0x0804b3b2',
+    '0x0804b554_return_forwarded_by_0x0804b604',
+    'zero_at_0x0804b764',
+    'zero_at_0x0804bb04_0x0804bb38_0x0804bbba_or_0x0804bbde',
+)
 GBA_BATTLE_OCCUPIED_SIDE_PREDICATE_ADDR = 0x0805C68C
 GBA_BATTLE_OCCUPIED_ENEMY_MENU_BUILDER_ADDR = GBA_BATTLE_ENEMY_TARGET_AVAILABILITY_ADDR
 GBA_BATTLE_OCCUPIED_MODE_MATCH_ADDR = 0x0805C558
@@ -7471,6 +7515,864 @@ def gba_battle_primary_command_predispatch_08032b44(
     return trace
 
 
+def _battle_primary_availability_trace(
+    value: Mapping[str, Any] | None,
+    *,
+    label: str,
+    slot_count: int,
+) -> tuple[dict[str, Any], int, tuple[int, ...]]:
+    if not isinstance(value, Mapping):
+        raise ValueError(f'{label} requires an explicit availability trace')
+    trace = dict(value)
+    count = _battle_ai_required_u16(trace.get('return_value'), f'{label} return value')
+    raw_flags = trace.get('availability_flags_u16')
+    if not isinstance(raw_flags, Sequence) or isinstance(
+        raw_flags,
+        (str, bytes, bytearray, memoryview),
+    ):
+        raise ValueError(f'{label} requires availability_flags_u16[{slot_count}]')
+    flags = tuple(
+        _battle_ai_required_u16(item, f'{label} availability flag')
+        for item in tuple(raw_flags)
+    )
+    if len(flags) != int(slot_count):
+        raise ValueError(f'{label} requires {slot_count} flags, got {len(flags)}')
+    actual_count = sum(1 for item in flags if item != 0)
+    if count != actual_count:
+        raise ValueError(
+            f'{label} count/table mismatch: return {count}, nonzero flags {actual_count}'
+        )
+    return trace, int(count), tuple(flags)
+
+
+def _battle_primary_visible_raw_slot(
+    flags: Sequence[int],
+    visible_choice: int,
+    *,
+    label: str,
+) -> tuple[int | None, tuple[dict[str, Any], ...]]:
+    choice = _battle_ai_required_u16(visible_choice, f'{label} visible choice')
+    if choice == 0xFFFF:
+        return None, ()
+    visible_index = 0
+    scan: list[dict[str, Any]] = []
+    selected_slot: int | None = None
+    for slot, raw_flag in enumerate(tuple(flags)):
+        enabled = int(raw_flag) != 0
+        selected = bool(enabled and visible_index == choice)
+        scan.append({
+            'slot': int(slot),
+            'enabled': bool(enabled),
+            'visible_index': int(visible_index) if enabled else None,
+            'selected': bool(selected),
+        })
+        if selected:
+            selected_slot = int(slot)
+            break
+        if enabled:
+            visible_index += 1
+    if selected_slot is None:
+        raise ValueError(f'{label} visible choice {choice} has no enabled raw slot')
+    return int(selected_slot), tuple(scan)
+
+
+def _battle_primary_require_local_xy(value: Any, label: str) -> tuple[int, int]:
+    if not isinstance(value, Sequence) or isinstance(value, (str, bytes, bytearray, memoryview)):
+        raise ValueError(f'{label} requires an explicit two-value local coordinate')
+    items = tuple(value)
+    if len(items) != 2:
+        raise ValueError(f'{label} requires exactly two local coordinates')
+    return (
+        _battle_player_required_s16(items[0], f'{label} local x'),
+        _battle_player_required_s16(items[1], f'{label} local y'),
+    )
+
+
+def _battle_primary_nested_handler_consistency(
+    handler: Mapping[str, Any],
+    *,
+    raw_slot: int,
+    command_id: int,
+    dispatch_ptr: int,
+    label: str,
+) -> dict[str, Any]:
+    result = dict(handler)
+    expected = (
+        ('slot_index', int(raw_slot)),
+        ('command_id', int(command_id)),
+        ('dispatch_ptr', int(dispatch_ptr)),
+    )
+    for key, expected_value in expected:
+        if key in result and int(result[key]) != expected_value:
+            raise ValueError(
+                f'{label} {key} mismatch: {result[key]!r} != {expected_value}'
+            )
+        result.setdefault(key, int(expected_value))
+    return result
+
+
+def _battle_primary_strategy_handler_08056e5c(
+    state: Any,
+    battle: Any,
+    actor_id: int,
+    call_args: Mapping[str, Any],
+) -> dict[str, Any]:
+    args = dict(call_args)
+    availability, count, flags = _battle_primary_availability_trace(
+        args.get('availability_trace_08056c84'),
+        label='0x08056C84',
+        slot_count=9,
+    )
+    base = {
+        'handler_addr': 0x08056E5C,
+        'actor_officer_id': int(actor_id),
+        'availability_08056c84': {
+            'addr': GBA_BATTLE_STRATAGEM_AVAILABILITY_ADDR,
+            'return_value_u16': int(count),
+            'availability_flags_u16': tuple(flags),
+            'explicit_trace': availability,
+        },
+        'command_id_table_addr': GBA_BATTLE_STRATAGEM_COMMAND_ID_TABLE_ADDR,
+        'dispatch_table_addr': GBA_BATTLE_STRATAGEM_DISPATCH_TABLE_ADDR,
+        'command_ids_u16': tuple(GBA_BATTLE_STRATAGEM_COMMAND_IDS),
+        'dispatch_ptrs_thumb': tuple(GBA_BATTLE_STRATAGEM_DISPATCH),
+        'native_return': {'source': GBA_BATTLE_PRIMARY_HANDLER_NATIVE_RETURN_SOURCES[0], 'return_value': 0},
+        'return_value': 0,
+    }
+    if count == 0:
+        if set(args) != {'availability_trace_08056c84'}:
+            raise ValueError('0x08056E5C no-available branch accepts only 0x08056C84 trace')
+        return {**base, 'branch': 'no_available_stratagem_message', 'nested_handler_side_effects_excluded': True}
+    allowed_keys = {
+        'availability_trace_08056c84',
+        'menu_local_xy_080363a8',
+        'visible_choice_080bf360',
+        'subhandler_call_trace_080cbb34',
+        'executable_subhandler_call_080cbb34',
+    }
+    unknown = set(args) - allowed_keys
+    if unknown:
+        raise ValueError(f'0x08056E5C unsupported explicit inputs: {tuple(sorted(unknown))}')
+    local_xy = _battle_primary_require_local_xy(
+        args.get('menu_local_xy_080363a8'),
+        '0x08056E5C/0x080363A8',
+    )
+    choice = _battle_ai_required_u16(args.get('visible_choice_080bf360'), '0x08056E5C visible choice')
+    raw_slot, scan = _battle_primary_visible_raw_slot(flags, choice, label='0x08056E5C')
+    base['menu_080bf360'] = {
+        'addr': GBA_BATTLE_PRIMARY_COMMAND_MENU_ADDR,
+        'local_xy_s16': tuple(local_xy),
+        'slot_count': 9,
+        'availability_flags_u16': tuple(flags),
+        'command_id_table_addr': GBA_BATTLE_STRATAGEM_COMMAND_ID_TABLE_ADDR,
+        'return_value_u16': int(choice),
+        'visible_scan': tuple(scan),
+    }
+    if raw_slot is None:
+        if args.get('subhandler_call_trace_080cbb34') is not None or args.get('executable_subhandler_call_080cbb34') is not None:
+            raise ValueError('0x08056E5C cancel branch cannot include a nested handler call')
+        return {**base, 'branch': 'menu_cancel_0xffff', 'nested_handler_side_effects_excluded': True}
+    supplied = sum(
+        value is not None
+        for value in (
+            args.get('subhandler_call_trace_080cbb34'),
+            args.get('executable_subhandler_call_080cbb34'),
+        )
+    )
+    if supplied != 1:
+        raise ValueError('0x08056E5C selected slot requires exactly one explicit or executable nested handler')
+    command_id = int(GBA_BATTLE_STRATAGEM_COMMAND_IDS[raw_slot])
+    dispatch_ptr = int(GBA_BATTLE_STRATAGEM_DISPATCH[raw_slot])
+    mode = 'explicit_trace'
+    side_effects_excluded = True
+    if args.get('executable_subhandler_call_080cbb34') is not None:
+        executable = args['executable_subhandler_call_080cbb34']
+        if not isinstance(executable, Mapping):
+            raise ValueError('0x08056E5C executable nested handler call must be a mapping')
+        child_args = dict(executable)
+        if raw_slot in (0, 1):
+            if set(child_args) != {'target_x', 'target_y'}:
+                raise ValueError('0x08056E5C map-target stratagem requires target_x and target_y')
+            shell = gba_battle_fire_stratagem_shell if raw_slot == 0 else gba_battle_rockfall_shell
+            child = shell(
+                state,
+                int(actor_id),
+                target_x=int(child_args['target_x']),
+                target_y=int(child_args['target_y']),
+            )
+        elif raw_slot in (2, 5, 6, 8):
+            if set(child_args) != {'target_officer_id'}:
+                raise ValueError('0x08056E5C unit-target stratagem requires target_officer_id')
+            shells = {
+                2: gba_battle_friendly_fire_shell,
+                5: gba_battle_confusion_shell,
+                6: gba_battle_chain_shell,
+                8: gba_battle_false_report_shell,
+            }
+            child = shells[raw_slot](
+                state,
+                int(actor_id),
+                target_id=int(child_args['target_officer_id']),
+            )
+        elif raw_slot in (3, 4):
+            expected_key = 'weather_idx' if raw_slot == 3 else 'dir_idx'
+            if set(child_args) != {expected_key}:
+                raise ValueError(f'0x08056E5C slot {raw_slot} requires only {expected_key}')
+            try:
+                from .commands import gba_battle_weather_change_shell, gba_battle_wind_change_shell
+            except Exception:  # pragma: no cover
+                from commands import gba_battle_weather_change_shell, gba_battle_wind_change_shell  # type: ignore
+            shell = gba_battle_weather_change_shell if raw_slot == 3 else gba_battle_wind_change_shell
+            child = shell(state, int(actor_id), int(child_args[expected_key]))
+        elif raw_slot == 7:
+            raise ValueError('0x08056340 lightning body is not executable; supply explicit nested trace')
+        else:  # pragma: no cover - table is fixed above
+            raise ValueError(f'0x08056E5C invalid nested raw slot {raw_slot}')
+        child = dict(child)
+        if not bool(child.get('ok', False)):
+            raise ValueError(f'0x08056E5C nested handler rejected explicit target: {child}')
+        mode = 'executable_handler'
+        side_effects_excluded = False
+    else:
+        child = _battle_player_explicit_lower_trace(
+            args.get('subhandler_call_trace_080cbb34'),
+            '0x08056E5C selected stratagem handler',
+        )
+    child = _battle_primary_nested_handler_consistency(
+        child,
+        raw_slot=int(raw_slot),
+        command_id=int(command_id),
+        dispatch_ptr=int(dispatch_ptr),
+        label='0x08056E5C nested handler',
+    )
+    return {
+        **base,
+        'branch': 'nested_handler_indirect_dispatch_return_zero',
+        'selected_raw_slot': int(raw_slot),
+        'selected_command_id': int(command_id),
+        'selected_dispatch_ptr_thumb': int(dispatch_ptr),
+        'nested_handler': {
+            'indirect_call_addr': GBA_BATTLE_NESTED_MENU_INDIRECT_CALL_ADDR,
+            'call_mode': str(mode),
+            'trace': dict(child),
+            'handler_r0_ignored': True,
+        },
+        'nested_handler_side_effects_excluded': bool(side_effects_excluded),
+    }
+
+
+def _battle_primary_retreat_handler_08058ee8(
+    state: Any,
+    battle: Any,
+    actor_id: int,
+    call_args: Mapping[str, Any],
+) -> dict[str, Any]:
+    raw = getattr(battle, 'gba_current_city_work_raw', b'')
+    if not isinstance(raw, (bytes, bytearray, memoryview)) or len(raw) != 0x64:
+        raise ValueError('0x08058EE8 requires exact 0x64-byte 0x0200F3EC current-city work')
+    selected = _get_officer(state, int(actor_id))
+    selected_unit = _battle_ai_live_unit_by_officer_id(battle, int(actor_id))
+    if selected is None or selected_unit is None:
+        raise ValueError(f'0x08058EE8 requires selected officer/unit {actor_id}')
+    special = int(bytes(raw)[0x10])
+    battle_class = _battle_ai_battle_class_0805bc24(selected, selected_unit)
+    if special != 0:
+        if battle_class == 0:
+            key = 'immediate_naval_tail_trace_08057008'
+            tail_addr = 0x08057008
+            branch = 'current_city_work_10_nonzero_and_0x0805c558_class0'
+        else:
+            key = 'unit_retreat_tail_trace_0805815c'
+            tail_addr = 0x0805815C
+            branch = 'current_city_work_10_nonzero_and_0x0805c558_not_class0'
+    else:
+        key = 'normal_retreat_tail_trace_08058e28'
+        tail_addr = 0x08058E28
+        branch = 'current_city_work_10_zero'
+    if set(call_args) != {key}:
+        raise ValueError(f'0x08058EE8 branch {branch} requires only {key}')
+    lower = _battle_player_explicit_lower_trace(call_args.get(key), f'0x08058EE8 {key}')
+    return {
+        'handler_addr': 0x08058EE8,
+        'actor_officer_id': int(actor_id),
+        'current_city_work_0200f3ec_10': int(special),
+        'battle_class_0805c558_arg0': int(battle_class),
+        'branch': str(branch),
+        'lower_tail': {
+            'addr': int(tail_addr),
+            'explicit_trace': dict(lower),
+            'side_effects_excluded': True,
+        },
+        'native_return': {'source': GBA_BATTLE_PRIMARY_HANDLER_NATIVE_RETURN_SOURCES[1], 'return_value': 0},
+        'return_value': 0,
+        'nested_handler_side_effects_excluded': True,
+    }
+
+
+def _battle_primary_ceasefire_handler_0805a528(
+    state: Any,
+    battle: Any,
+    actor_id: int,
+    call_args: Mapping[str, Any],
+) -> dict[str, Any]:
+    args = dict(call_args)
+    availability, count, flags = _battle_primary_availability_trace(
+        args.get('availability_trace_0805a3b8'),
+        label='0x0805A3B8',
+        slot_count=3,
+    )
+    base = {
+        'handler_addr': 0x0805A528,
+        'actor_officer_id': int(actor_id),
+        'availability_0805a3b8': {
+            'addr': GBA_BATTLE_CEASEFIRE_AVAILABILITY_ADDR,
+            'return_value_u16': int(count),
+            'availability_flags_u16': tuple(flags),
+            'explicit_trace': availability,
+        },
+        'command_id_table_addr': GBA_BATTLE_CEASEFIRE_COMMAND_ID_TABLE_ADDR,
+        'dispatch_table_addr': GBA_BATTLE_CEASEFIRE_DISPATCH_TABLE_ADDR,
+        'command_ids_u16': tuple(GBA_BATTLE_CEASEFIRE_COMMAND_IDS),
+        'dispatch_ptrs_thumb': tuple(GBA_BATTLE_CEASEFIRE_DISPATCH),
+        'native_return': {'source': GBA_BATTLE_PRIMARY_HANDLER_NATIVE_RETURN_SOURCES[2], 'return_value': 0},
+        'return_value': 0,
+        'nested_handler_side_effects_excluded': True,
+    }
+    if count == 0:
+        if set(args) != {'availability_trace_0805a3b8'}:
+            raise ValueError('0x0805A528 no-available branch accepts only 0x0805A3B8 trace')
+        return {**base, 'branch': 'no_available_ceasefire_message'}
+    expected_keys = {
+        'availability_trace_0805a3b8',
+        'menu_local_xy_080363a8',
+        'visible_choice_080bf360',
+        'subhandler_call_trace_080cbb34',
+    }
+    if set(args) - expected_keys:
+        raise ValueError(f'0x0805A528 unsupported explicit inputs: {tuple(sorted(set(args) - expected_keys))}')
+    local_xy = _battle_primary_require_local_xy(args.get('menu_local_xy_080363a8'), '0x0805A528/0x080363A8')
+    choice = _battle_ai_required_u16(args.get('visible_choice_080bf360'), '0x0805A528 visible choice')
+    raw_slot, scan = _battle_primary_visible_raw_slot(flags, choice, label='0x0805A528')
+    base['menu_080bf360'] = {
+        'addr': GBA_BATTLE_PRIMARY_COMMAND_MENU_ADDR,
+        'local_xy_s16': tuple(local_xy),
+        'slot_count': 3,
+        'availability_flags_u16': tuple(flags),
+        'command_id_table_addr': GBA_BATTLE_CEASEFIRE_COMMAND_ID_TABLE_ADDR,
+        'return_value_u16': int(choice),
+        'visible_scan': tuple(scan),
+    }
+    if raw_slot is None:
+        if args.get('subhandler_call_trace_080cbb34') is not None:
+            raise ValueError('0x0805A528 cancel branch cannot include nested handler trace')
+        return {**base, 'branch': 'menu_cancel_0xffff'}
+    lower = _battle_player_explicit_lower_trace(
+        args.get('subhandler_call_trace_080cbb34'),
+        '0x0805A528 selected negotiation handler',
+    )
+    command_id = int(GBA_BATTLE_CEASEFIRE_COMMAND_IDS[raw_slot])
+    dispatch_ptr = int(GBA_BATTLE_CEASEFIRE_DISPATCH[raw_slot])
+    lower = _battle_primary_nested_handler_consistency(
+        lower,
+        raw_slot=int(raw_slot),
+        command_id=int(command_id),
+        dispatch_ptr=int(dispatch_ptr),
+        label='0x0805A528 nested handler',
+    )
+    return {
+        **base,
+        'branch': 'nested_negotiation_indirect_dispatch_return_zero',
+        'selected_raw_slot': int(raw_slot),
+        'selected_command_id': int(command_id),
+        'selected_dispatch_ptr_thumb': int(dispatch_ptr),
+        'nested_handler': {
+            'indirect_call_addr': GBA_BATTLE_NESTED_MENU_INDIRECT_CALL_ADDR,
+            'call_mode': 'explicit_trace',
+            'trace': dict(lower),
+            'handler_r0_ignored': True,
+        },
+    }
+
+
+def _battle_primary_delegate_all_0804b3c4(
+    state: Any,
+    battle: Any,
+    mode: int,
+) -> dict[str, Any]:
+    writes: list[dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
+    for officer, unit in _battle_ai_mode_ring_rows_0803fe9c(
+        state,
+        battle,
+        int(mode),
+        include_non_heads=True,
+    ):
+        write = _battle_ai_set_linked_root_delegated_0805be58(
+            state,
+            battle,
+            officer,
+            unit,
+            True,
+        )
+        rows.append({
+            'officer_id': int(getattr(officer, 'id', 0xFFFF)),
+            'next_officer_id_0805a890': int(_battle_ai_mode_next_0805a890(officer, unit)),
+            'write_0805be58': dict(write),
+        })
+        writes.append(dict(write))
+    return {
+        'apply_addr': 0x0804B3C4,
+        'mode': int(mode),
+        'scan_rows': tuple(rows),
+        'writes_0805be58': tuple(writes),
+    }
+
+
+def _battle_primary_delegate_handler_0804b5fc(
+    state: Any,
+    battle: Any,
+    actor_id: int,
+    call_args: Mapping[str, Any],
+) -> dict[str, Any]:
+    if set(call_args) != {'attempts_080bcc28'}:
+        raise ValueError('0x0804B5FC requires only explicit attempts_080BCC28')
+    attempts_value = call_args.get('attempts_080bcc28')
+    if not isinstance(attempts_value, Iterable) or isinstance(
+        attempts_value,
+        (str, bytes, bytearray, memoryview, Mapping),
+    ):
+        raise ValueError('0x0804B5FC attempts_080BCC28 must be an iterable of mappings')
+    rows: list[dict[str, Any]] = []
+    for attempt_value in attempts_value:
+        if not isinstance(attempt_value, Mapping):
+            raise ValueError('0x0804B5FC each chooser attempt must be a mapping')
+        attempt = dict(attempt_value)
+        chooser_return = _battle_ai_required_u16(
+            attempt.get('chooser_return_u16'),
+            '0x0804B5FC 0x080BCC28 return',
+        )
+        row: dict[str, Any] = {'chooser_return_u16': int(chooser_return)}
+        if chooser_return != 0:
+            if set(attempt) != {'chooser_return_u16'}:
+                raise ValueError('0x0804B5FC cancel attempt accepts only chooser_return_u16')
+            row['branch'] = 'coordinate_chooser_cancel'
+            rows.append(row)
+            return {
+                'handler_addr': 0x0804B5FC,
+                'lower_addr': 0x0804B554,
+                'actor_officer_id': int(actor_id),
+                'attempts': tuple(rows),
+                'branch': '0x0804b554_return_zero',
+                'native_return': {'source': GBA_BATTLE_PRIMARY_HANDLER_NATIVE_RETURN_SOURCES[8], 'return_value': 0},
+                'return_value': 0,
+                'nested_handler_side_effects_excluded': False,
+            }
+        target_id = _battle_ai_required_u16(
+            attempt.get('target_officer_id_0803df98'),
+            '0x0804B5FC resolved target officer',
+        )
+        row['target_officer_id_0803df98'] = int(target_id)
+        if target_id == 0xFFFF:
+            if set(attempt) != {'chooser_return_u16', 'target_officer_id_0803df98'}:
+                raise ValueError('0x0804B5FC sentinel target attempt has unsupported inputs')
+            row['branch'] = 'resolved_target_0xffff'
+            rows.append(row)
+            return {
+                'handler_addr': 0x0804B5FC,
+                'lower_addr': 0x0804B554,
+                'actor_officer_id': int(actor_id),
+                'attempts': tuple(rows),
+                'branch': '0x0804b554_return_zero',
+                'native_return': {'source': GBA_BATTLE_PRIMARY_HANDLER_NATIVE_RETURN_SOURCES[8], 'return_value': 0},
+                'return_value': 0,
+                'nested_handler_side_effects_excluded': False,
+            }
+        target = _get_officer(state, int(target_id))
+        target_unit = _battle_ai_live_unit_by_officer_id(battle, int(target_id))
+        if target is None or target_unit is None:
+            raise ValueError(f'0x0804B5FC target officer/unit {target_id} is not materialized')
+        mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
+        mode = int(mode_info.get('mode', -1))
+        target_mode = _battle_ai_battle_class_0805bc24(target, target_unit)
+        row['current_mode_0200f450_2'] = dict(mode_info)
+        row['target_mode_0805bc24'] = int(target_mode)
+        if target_mode != mode:
+            if set(attempt) != {'chooser_return_u16', 'target_officer_id_0803df98'}:
+                raise ValueError('0x0804B5FC mode-mismatch attempt has unsupported inputs')
+            row['branch'] = 'target_mode_mismatch_return_zero_and_rebuild'
+            rows.append(row)
+            continue
+        delegated = _battle_ai_linked_root_delegated_0805be20(
+            state,
+            battle,
+            target,
+            target_unit,
+        )
+        head_active = _battle_ai_head_active_0805bea8(target, target_unit)
+        row['delegated_0805be20'] = dict(delegated)
+        row['head_active_0805bea8'] = bool(head_active)
+        if 'confirm_result_080b0108' not in attempt or not isinstance(attempt['confirm_result_080b0108'], bool):
+            raise ValueError('0x0804B5FC actionable target requires boolean confirm_result_080b0108')
+        if set(attempt) != {
+            'chooser_return_u16',
+            'target_officer_id_0803df98',
+            'confirm_result_080b0108',
+        }:
+            raise ValueError('0x0804B5FC actionable target has unsupported explicit inputs')
+        confirmed = bool(attempt['confirm_result_080b0108'])
+        row['confirm_result_080b0108'] = bool(confirmed)
+        if bool(delegated['value']):
+            row['branch'] = 'delegated_cancel_prompt'
+            if confirmed:
+                row['write_0805be58'] = _battle_ai_set_linked_root_delegated_0805be58(
+                    state,
+                    battle,
+                    target,
+                    target_unit,
+                    False,
+                )
+            rows.append(row)
+            continue
+        if bool(head_active):
+            row['branch'] = 'head_active_all_delegate_prompt'
+            if confirmed:
+                row['all_delegate_0804b3c4'] = _battle_primary_delegate_all_0804b3c4(
+                    state,
+                    battle,
+                    int(target_mode),
+                )
+                rows.append(row)
+                return {
+                    'handler_addr': 0x0804B5FC,
+                    'lower_addr': 0x0804B554,
+                    'actor_officer_id': int(actor_id),
+                    'attempts': tuple(rows),
+                    'branch': '0x0804b410_return_one_after_all_delegate',
+                    'native_return': {'source': GBA_BATTLE_PRIMARY_HANDLER_NATIVE_RETURN_SOURCES[8], 'return_value': 1},
+                    'return_value': 1,
+                    'nested_handler_side_effects_excluded': False,
+                }
+            rows.append(row)
+            continue
+        row['branch'] = 'single_delegate_prompt_then_0x08040340'
+        if confirmed:
+            row['write_0805be58'] = _battle_ai_set_linked_root_delegated_0805be58(
+                state,
+                battle,
+                target,
+                target_unit,
+                True,
+            )
+        no_eligible = gba_battle_current_mode_no_eligible_08040340(
+            state,
+            battle,
+            int(mode),
+            0,
+        )
+        row['no_eligible_08040340'] = dict(no_eligible)
+        rows.append(row)
+        result = int(no_eligible['return_value'])
+        if result != 0:
+            return {
+                'handler_addr': 0x0804B5FC,
+                'lower_addr': 0x0804B554,
+                'actor_officer_id': int(actor_id),
+                'attempts': tuple(rows),
+                'branch': '0x08040340_nonzero_return_one',
+                'native_return': {'source': GBA_BATTLE_PRIMARY_HANDLER_NATIVE_RETURN_SOURCES[8], 'return_value': 1},
+                'return_value': 1,
+                'nested_handler_side_effects_excluded': False,
+            }
+    raise ValueError('0x0804B5FC explicit chooser attempts exhausted before a native return')
+
+
+def _battle_primary_trap_pairs(raw: bytes, start: int) -> tuple[tuple[int, int], ...]:
+    pairs: list[tuple[int, int]] = []
+    for index in range(5):
+        x = int(raw[int(start) + index * 2])
+        if x == 0xFF:
+            continue
+        y = int(raw[int(start) + index * 2 + 1])
+        pairs.append((int(x), int(y)))
+    return tuple(pairs)
+
+
+def _battle_primary_handler_080cbb40(
+    state: Any,
+    battle: Any,
+    command_id: int,
+    call_args: Mapping[str, Any],
+) -> dict[str, Any]:
+    actor_id = int(getattr(battle, 'current_selected_officer_id', 0xFFFF))
+    if command_id == 0:
+        return _battle_primary_strategy_handler_08056e5c(state, battle, actor_id, call_args)
+    if command_id == 1:
+        return _battle_primary_retreat_handler_08058ee8(state, battle, actor_id, call_args)
+    if command_id == 2:
+        return _battle_primary_ceasefire_handler_0805a528(state, battle, actor_id, call_args)
+    if command_id == 3:
+        if call_args:
+            raise ValueError(f'0x080311A4 accepts no explicit inputs: {tuple(call_args)}')
+        result = dict(gba_battle_fire_clear_shell(state, actor_id))
+        if not bool(result.get('ok', False)):
+            raise ValueError(f'0x080311A4 selected despite failed availability: {result}')
+    elif command_id == 4:
+        expected = {'chooser_return_080bcc28'}
+        if not expected.issubset(call_args):
+            raise ValueError('0x08032238 requires chooser_return_080bcc28')
+        chooser_return = _battle_ai_required_u16(call_args.get('chooser_return_080bcc28'), '0x08032238 chooser return')
+        if chooser_return != 0:
+            if set(call_args) != expected:
+                raise ValueError('0x08032238 cancel branch has unsupported explicit inputs')
+            result = {'ok': True, 'branch': 'coordinate_chooser_cancel', 'chooser_return_u16': int(chooser_return)}
+        else:
+            required = expected | {'target_unit_officer_id_0803df98'}
+            target_id = _battle_ai_required_u16(call_args.get('target_unit_officer_id_0803df98'), '0x08032238 target unit')
+            if target_id == 0xFFFF:
+                if set(call_args) != required:
+                    raise ValueError('0x08032238 sentinel target branch has unsupported inputs')
+                result = {'ok': True, 'branch': 'resolved_target_0xffff', 'target_unit_officer_id': 0xFFFF}
+            else:
+                required.add('target_member_officer_id_080bfab8')
+                if set(call_args) != required:
+                    raise ValueError('0x08032238 apply branch requires target unit and target member only')
+                result = dict(gba_battle_defection_shell(
+                    state,
+                    actor_id,
+                    target_unit_officer_id=int(target_id),
+                    target_member_id=_battle_ai_required_u16(
+                        call_args.get('target_member_officer_id_080bfab8'),
+                        '0x08032238 target member',
+                    ),
+                ))
+                if not bool(result.get('ok', False)):
+                    raise ValueError(f'0x08032238 selected target does not reach 0x08031D80 apply: {result}')
+    elif command_id == 5:
+        actor = _get_officer(state, actor_id)
+        actor_unit = _battle_ai_live_unit_by_officer_id(battle, actor_id)
+        delegated = _battle_ai_linked_root_delegated_0805be20(state, battle, actor, actor_unit)
+        gate = _battle_ai_current_officer_gate_0805c5dc(state, battle, actor)
+        needs_confirm = not bool(delegated['value']) and bool(gate.get('value', False))
+        if needs_confirm:
+            if set(call_args) != {'confirm_result_080b0108'} or not isinstance(call_args.get('confirm_result_080b0108'), bool):
+                raise ValueError('0x080323C4 confirmation branch requires one boolean confirm_result_080b0108')
+            if not bool(call_args['confirm_result_080b0108']):
+                result = {
+                    'ok': True,
+                    'branch': '0x080b0108_confirmation_zero',
+                    'delegated_0805be20': dict(delegated),
+                    'current_officer_gate_0805c5dc': dict(gate),
+                }
+            else:
+                result = dict(gba_battle_gate_repair_shell(state, actor_id))
+        else:
+            if call_args:
+                raise ValueError('0x080323C4 no-confirmation branch accepts no explicit inputs')
+            result = dict(gba_battle_gate_repair_shell(state, actor_id))
+        if not bool(result.get('ok', False)):
+            raise ValueError(f'0x080323C4 selected despite failed availability: {result}')
+    elif command_id == 6:
+        if 'chooser_return_080bcc28' not in call_args:
+            raise ValueError('0x08032A94 requires chooser_return_080bcc28')
+        chooser_return = _battle_ai_required_u16(call_args.get('chooser_return_080bcc28'), '0x08032A94 chooser return')
+        if chooser_return != 0:
+            if set(call_args) != {'chooser_return_080bcc28'}:
+                raise ValueError('0x08032A94 cancel branch has unsupported explicit inputs')
+            result = {'ok': True, 'branch': 'coordinate_chooser_cancel', 'chooser_return_u16': int(chooser_return)}
+        else:
+            if set(call_args) != {'chooser_return_080bcc28', 'target_officer_id_0803df98'}:
+                raise ValueError('0x08032A94 apply branch requires one resolved target officer')
+            target_id = _battle_ai_required_u16(call_args.get('target_officer_id_0803df98'), '0x08032A94 target officer')
+            if target_id == 0xFFFF:
+                result = {'ok': True, 'branch': 'resolved_target_0xffff', 'target_officer_id': 0xFFFF}
+            else:
+                result = dict(gba_battle_taunt_shell(state, actor_id, target_id=int(target_id)))
+                if not bool(result.get('ok', False)):
+                    raise ValueError(f'0x08032A94 selected target does not reach 0x08032A54 apply: {result}')
+    elif command_id == 7:
+        if set(call_args) != {'attempts_080bcc28'}:
+            raise ValueError('0x0804B338 requires only attempts_080bcc28')
+        attempts = call_args.get('attempts_080bcc28')
+        if not isinstance(attempts, Iterable) or isinstance(attempts, (str, bytes, bytearray, memoryview, Mapping)):
+            raise ValueError('0x0804B338 attempts must be an iterable of mappings')
+        rows: list[dict[str, Any]] = []
+        for attempt_value in attempts:
+            if not isinstance(attempt_value, Mapping):
+                raise ValueError('0x0804B338 each attempt must be a mapping')
+            attempt = dict(attempt_value)
+            chooser_return = _battle_ai_required_u16(attempt.get('chooser_return_u16'), '0x0804B338 chooser return')
+            row = {'chooser_return_u16': int(chooser_return)}
+            if chooser_return != 0:
+                if set(attempt) != {'chooser_return_u16'}:
+                    raise ValueError('0x0804B338 cancel attempt has unsupported inputs')
+                row['branch'] = 'coordinate_chooser_cancel'
+                rows.append(row)
+                break
+            target_id = _battle_ai_required_u16(attempt.get('target_officer_id_0803df98'), '0x0804B338 target officer')
+            row['target_officer_id_0803df98'] = int(target_id)
+            if target_id == 0xFFFF:
+                if set(attempt) != {'chooser_return_u16', 'target_officer_id_0803df98'}:
+                    raise ValueError('0x0804B338 sentinel attempt has unsupported inputs')
+                row['branch'] = 'resolved_target_0xffff'
+                rows.append(row)
+                break
+            if set(attempt) != {'chooser_return_u16', 'target_officer_id_0803df98', 'viewer_return_0804b2fc'}:
+                raise ValueError('0x0804B338 selected target requires viewer_return_0804b2fc')
+            viewer_return = _battle_ai_required_u16(attempt.get('viewer_return_0804b2fc'), '0x0804B338 viewer return')
+            row['viewer_return_0804b2fc'] = int(viewer_return)
+            row['branch'] = 'viewer_nonzero_exit' if viewer_return != 0 else 'viewer_zero_rebuild'
+            rows.append(row)
+            if viewer_return != 0:
+                break
+        else:
+            raise ValueError('0x0804B338 attempts exhausted before native exit')
+        result = {'ok': True, 'branch': rows[-1]['branch'], 'attempts': tuple(rows), 'presentation_only': True}
+    elif command_id == 8:
+        return _battle_primary_delegate_handler_0804b5fc(state, battle, actor_id, call_args)
+    elif command_id == 9:
+        raw = getattr(battle, 'gba_current_city_work_raw', b'')
+        if not isinstance(raw, (bytes, bytearray, memoryview)) or len(raw) != 0x64:
+            raise ValueError('0x0804B614 requires exact 0x64-byte current-city work')
+        raw_b = bytes(raw)
+        mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
+        mode = int(mode_info.get('mode', -1))
+        side = _battle_ai_side_from_mode_0803ff80(mode)
+        if side == 1:
+            if call_args:
+                raise ValueError('0x0804B614 side-1 nearby-hint branch accepts no explicit inputs')
+            result = {
+                'ok': True,
+                'branch': '0x0803ff80_return_one_current_city_work_3c_3d',
+                'mode_0200f450_2': dict(mode_info),
+                'side_0803ff80': int(side),
+                'hint_pairs': _battle_primary_trap_pairs(raw_b, 0x3C),
+                'presentation_only': True,
+            }
+        else:
+            if 'predicate_return_0803fe74' not in call_args:
+                raise ValueError('0x0804B614 non-side-1 branch requires predicate_return_0803fe74')
+            predicate = _battle_ai_required_u16(call_args.get('predicate_return_0803fe74'), '0x0804B614 0x0803FE74 return')
+            if predicate != 0:
+                if set(call_args) != {'predicate_return_0803fe74', 'coordinate_0803e4c4'}:
+                    raise ValueError('0x0804B614 0x0803FE74 nonzero branch requires coordinate_0803e4c4')
+                coordinate = _battle_primary_require_local_xy(call_args.get('coordinate_0803e4c4'), '0x0804B614/0x0803E4C4')
+                result = {
+                    'ok': True,
+                    'branch': '0x0803fe74_nonzero_single_coordinate',
+                    'mode_0200f450_2': dict(mode_info),
+                    'side_0803ff80': int(side),
+                    'predicate_return_0803fe74': int(predicate),
+                    'hint_pairs': () if int(coordinate[0]) == 0xFF else (tuple(coordinate),),
+                    'presentation_only': True,
+                }
+            else:
+                if set(call_args) != {'predicate_return_0803fe74'}:
+                    raise ValueError('0x0804B614 0x0803FE74 zero branch has unsupported inputs')
+                result = {
+                    'ok': True,
+                    'branch': '0x0803fe74_zero_current_city_work_32_33',
+                    'mode_0200f450_2': dict(mode_info),
+                    'side_0803ff80': int(side),
+                    'predicate_return_0803fe74': 0,
+                    'hint_pairs': _battle_primary_trap_pairs(raw_b, 0x32),
+                    'presentation_only': True,
+                }
+    elif command_id == 10:
+        active = _battle_ai_mode_linked_root_count_08040ac0(state, battle, 0, include_non_heads=False)
+        mode0 = _battle_ai_mode_ring_trace_08040834(state, battle, 0, include_non_heads=False)
+        active_count = int(active.get('count', 0))
+        mode0_count = int(mode0.get('count', 0))
+        base = {
+            'ok': True,
+            'active_count_08040ac0': dict(active),
+            'mode0_count_08040834': dict(mode0),
+        }
+        if active_count > 9 or mode0_count > 4:
+            if call_args:
+                raise ValueError('0x0804BAC4 capacity reject branch accepts no explicit inputs')
+            result = {**base, 'branch': 'capacity_gt_9_or_mode0_gt_4_message'}
+        else:
+            city = _current_battle_city(state, battle)
+            primary, _primary_unit = _battle_ai_mode_ring_head_0803fe9c(state, battle, 0)
+            if city is None or primary is None:
+                raise ValueError('0x0804BAC4 requires current city and mode-0 primary officer')
+            plan = _battle_ai_appear_plan(state, battle, primary, city, 0)
+            placement = _battle_ai_deploy_available_0803dd7c(
+                state,
+                battle,
+                primary,
+                plan,
+                _occupied_cells(state, battle),
+            )
+            base['primary_officer_id_0803fe9c'] = int(getattr(primary, 'id', 0xFFFF))
+            base['primary_placement_0803dd7c'] = dict(placement)
+            if not bool(placement.get('available', False)):
+                if call_args:
+                    raise ValueError('0x0804BAC4 no-placement reject branch accepts no explicit inputs')
+                result = {**base, 'branch': '0x0803dd7c_zero_no_placement_message'}
+            else:
+                if 'waiting_officer_ids_0800a9e4' not in call_args:
+                    raise ValueError('0x0804BAC4 candidate branch requires waiting_officer_ids_0800a9e4')
+                raw_candidates = call_args.get('waiting_officer_ids_0800a9e4')
+                if not isinstance(raw_candidates, Sequence) or isinstance(raw_candidates, (str, bytes, bytearray, memoryview)):
+                    raise ValueError('0x0804BAC4 waiting officer ids must be an explicit sequence')
+                candidates = tuple(
+                    _battle_ai_required_u16(value, '0x0804BAC4 waiting officer id')
+                    for value in tuple(raw_candidates)
+                )
+                scan: list[dict[str, Any]] = []
+                filtered: list[int] = []
+                for officer_id in candidates:
+                    officer = _get_officer(state, int(officer_id))
+                    if officer is None:
+                        raise ValueError(f'0x0804BAC4 waiting officer {officer_id} is not materialized')
+                    rejected = _battle_ai_officer_flag_08007ab4(officer, 0x80)
+                    scan.append({'officer_id': int(officer_id), 'flag_0x80_08007ab4': bool(rejected), 'accepted': not bool(rejected)})
+                    if not rejected:
+                        filtered.append(int(officer_id))
+                base['waiting_list_0800a9e4'] = {
+                    'selector': 0x10,
+                    'city_id': int(getattr(city, 'id', 0xFF)),
+                    'explicit_officer_ids': tuple(candidates),
+                    'filter_scan_08007ab4': tuple(scan),
+                    'filtered_officer_ids': tuple(filtered),
+                }
+                if not filtered:
+                    if set(call_args) != {'waiting_officer_ids_0800a9e4'}:
+                        raise ValueError('0x0804BAC4 empty-candidate branch has unsupported inputs')
+                    result = {**base, 'branch': 'filtered_candidate_list_empty_message'}
+                else:
+                    if set(call_args) != {'waiting_officer_ids_0800a9e4', 'editor_call_trace_0804b7f4'}:
+                        raise ValueError('0x0804BAC4 nonempty branch requires explicit editor_call_trace_0804b7f4')
+                    editor = _battle_player_explicit_lower_trace(
+                        call_args.get('editor_call_trace_0804b7f4'),
+                        '0x0804BAC4 0x0804B7F4 editor',
+                    )
+                    result = {
+                        **base,
+                        'branch': 'candidate_list_to_0x0804b7f4_return_zero',
+                        'editor_0804b7f4': {
+                            'addr': 0x0804B7F4,
+                            'args': (tuple(filtered), int(active_count), int(mode0_count)),
+                            'explicit_trace': dict(editor),
+                            'side_effects_excluded': True,
+                        },
+                        'nested_handler_side_effects_excluded': True,
+                    }
+    else:
+        raise ValueError(f'0x08032EF0 primary command id out of range: {command_id}')
+    result = dict(result)
+    result.setdefault('handler_addr', int(GBA_BATTLE_PRIMARY_COMMAND_CODE_ENTRIES[command_id]))
+    result.setdefault('actor_officer_id', int(actor_id))
+    result.setdefault('native_return', {
+        'source': GBA_BATTLE_PRIMARY_HANDLER_NATIVE_RETURN_SOURCES[command_id],
+        'return_value': 0,
+    })
+    result.setdefault('return_value', 0)
+    result.setdefault('nested_handler_side_effects_excluded', False)
+    return result
+
+
 def gba_battle_primary_command_dispatcher_08032ef0(
     state: Any,
     battle: Any,
@@ -7479,14 +8381,15 @@ def gba_battle_primary_command_dispatcher_08032ef0(
     menu_local_xy_080363a8: Sequence[int],
     visible_choices_080bf360: Iterable[int],
     handler_call_trace_080cbb40: Mapping[str, Any] | None = None,
+    executable_handler_call_080cbb40: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Execute ``0x08032EF0`` menu mapping, rebuild and indirect-call bridge.
 
     Availability and UI selection remain explicit lower inputs.  The exact
     command-id ``1`` reject gate executes from state.  Individual command
-    handlers are outside this dispatcher boundary and therefore require one
-    explicit trace only when dispatch is reached.  The dispatcher epilogue
-    pops its saved LR into ``r0``; handler ``r0`` is not a semantic return.
+    handlers may be supplied as one explicit trace or execute their closed
+    top-level wrapper.  The dispatcher epilogue pops its saved LR into ``r0``;
+    handler ``r0`` is recorded but is not a dispatcher semantic return.
     """
     if battle is None:
         raise ValueError('0x08032EF0 requires a materialized BattleState')
@@ -7648,11 +8551,47 @@ def gba_battle_primary_command_dispatcher_08032ef0(
             rows.append(row)
             continue
 
-        handler = _battle_player_explicit_lower_trace(
-            handler_call_trace_080cbb40,
-            '0x08032EF0 selected command handler',
-        )
         expected_ptr = int(GBA_BATTLE_PRIMARY_COMMAND_DISPATCH[command_id])
+        supplied_modes = sum(
+            value is not None
+            for value in (
+                handler_call_trace_080cbb40,
+                executable_handler_call_080cbb40,
+            )
+        )
+        if supplied_modes != 1:
+            raise ValueError(
+                '0x08032EF0 selected command requires exactly one explicit trace '
+                'or executable handler call'
+            )
+        handler_before: dict[str, Any] | None = None
+        handler_after: dict[str, Any] | None = None
+        if executable_handler_call_080cbb40 is not None:
+            if not isinstance(executable_handler_call_080cbb40, Mapping):
+                raise ValueError('0x08032EF0 executable handler call must be a mapping')
+            handler_before = _battle_enemy_handler_state_snapshot(state, battle)
+            handler = _battle_primary_handler_080cbb40(
+                state,
+                battle,
+                int(command_id),
+                dict(executable_handler_call_080cbb40),
+            )
+            handler_after = _battle_enemy_handler_state_snapshot(state, battle)
+            handler_mode = 'executable_handler_080cbb40'
+            trace['handler_side_effects_excluded'] = bool(
+                dict(handler).get('nested_handler_side_effects_excluded', False)
+            )
+        else:
+            handler = _battle_player_explicit_lower_trace(
+                handler_call_trace_080cbb40,
+                '0x08032EF0 selected command handler',
+            )
+            handler_mode = 'explicit_trace'
+        handler = dict(handler)
+        handler.setdefault('slot_index', int(command_id))
+        handler.setdefault('command_id', int(command_id))
+        handler.setdefault('dispatch_ptr', int(expected_ptr))
+        handler.setdefault('selected_officer_id', int(selected_id))
         if 'command_id' in handler and int(handler['command_id']) != command_id:
             raise ValueError(
                 f'0x08032EF0 handler command mismatch: {handler["command_id"]} != {command_id}'
@@ -7662,13 +8601,48 @@ def gba_battle_primary_command_dispatcher_08032ef0(
                 f'0x08032EF0 handler pointer mismatch: {handler["dispatch_ptr"]!r} != '
                 f'0x{expected_ptr:08X}'
             )
+        if handler_before is not None and handler_after is not None:
+            state_diff = _battle_enemy_handler_snapshot_diff(handler_before, handler_after)
+            handler['state_diff'] = dict(state_diff)
+            before_units = dict(state_diff['unit_state_before'])
+            after_units = dict(state_diff['unit_state_after'])
+            unit_ids = set(before_units) | set(after_units)
+            readiness_or_end_changed = any(
+                before_units.get(officer_id, (-1, -1, -1, -1, -1, -1))[4:6]
+                != after_units.get(officer_id, (-1, -1, -1, -1, -1, -1))[4:6]
+                for officer_id in unit_ids
+            )
+            troops_changed = any(
+                before_units.get(officer_id, (-1, -1, -1, -1, -1, -1))[3]
+                != after_units.get(officer_id, (-1, -1, -1, -1, -1, -1))[3]
+                for officer_id in unit_ids
+            )
+            trace['direct_selected_readiness_or_action_end_write_called'] = bool(
+                readiness_or_end_changed
+            )
+            trace['direct_position_facing_or_target_write_called'] = not bool(
+                state_diff['position_facing_unchanged']
+            )
+            trace['direct_hit_damage_contact_or_terrain_apply_called'] = bool(
+                troops_changed or state_diff['current_city_work_changed_offsets']
+            )
+            trace['direct_route_work_cleanup_called'] = not bool(state_diff['route_work_unchanged'])
+            trace['direct_runtime_a_or_b_write_called'] = bool(
+                state_diff['runtime_a_changed_offsets'] or state_diff['runtime_b_changed_offsets']
+            )
+            trace['direct_battle_global_write_called'] = bool(
+                state_diff['battle_global_changed_offsets']
+            )
+            trace['direct_rng_called'] = bool(state_diff['rng_changed'])
         row['branch'] = 'handler_indirect_dispatch_return'
         row['handler_dispatch'] = {
             'dispatch_table_addr': GBA_BATTLE_PRIMARY_COMMAND_DISPATCH_TABLE_ADDR,
             'command_id': int(command_id),
             'dispatch_ptr_thumb': int(expected_ptr),
             'indirect_call_addr': GBA_BATTLE_PRIMARY_COMMAND_INDIRECT_CALL_ADDR,
-            'explicit_trace': handler,
+            'call_mode': str(handler_mode),
+            'trace': dict(handler),
+            'explicit_trace': dict(handler) if handler_mode == 'explicit_trace' else {},
             'handler_r0_ignored_by_dispatcher_epilogue': True,
             'handler_return_value_if_recorded': (
                 int(handler['return_value']) & 0xFFFFFFFF

@@ -6686,9 +6686,10 @@ return 1
         `0x0805C15C` action-ended、`0x0805BE20` delegated 和
         `0x0805C290/0x0805C3F0` status predicate 直接读取 materialized state
       - 同 root 的 `0x08032EF0` 既可隔离提供 call trace，也可执行 exact primary-menu
-        dispatcher；executable 模式仍要求显式提供 `0x08032C24` 的 11-entry table、
-        `0x080363A8` local 坐标、`0x080BF360` choice 和实际 dispatch 时的 handler
-        trace。敌方 path 的 `0x0802C85C` 既可隔离提供 call trace，也可执行 exact
+        dispatcher；两种模式都要求显式提供 `0x08032C24` 的 11-entry table、
+        `0x080363A8` local 坐标和 `0x080BF360` choice；实际 dispatch 时必须在 handler
+        trace 与 11 个顶层 wrapper 的 executable 参数中二选一。敌方 path 的
+        `0x0802C85C` 既可隔离提供 call trace，也可执行 exact
         enemy-target dispatcher；BC54 和 2C85C 各自调用一次 `0x0802C658`，两次
         7-entry 结果分别显式提供，不能静默复用。实际到达时直接执行严格的
         `0x0804AE20` raw-state 转换；缺失 raw work、非法整数或 count/table 不一致均报错
@@ -6699,7 +6700,9 @@ return 1
         地形或 route-work；直接状态写入只有 overlay latch，以及友军成功切换时的
         `0x0200FA3C`。`0x08032EF0/0x0802C85C` 两个 dispatcher 本体也不拥有这些
         动作写入。2C85C 的七个 table handler 已分别接入并把副作用归属到 handler；
-        32EF0 的 11 个 primary handler 仍是独立开放边界。AE20 只拥有已闭合的
+        32EF0 的 11 个 primary 顶层 wrapper 也已可执行。其明确开放边界只保留为
+        `0x08056340` 落雷、三条停战谈判、`0x08057008/0x0805815C/0x08058E28`
+        玩家撤退深层 tail 和 `0x0804B7F4` 出阵 editor/materialize。AE20 只拥有已闭合的
         `[5]/[6]` 结果转换
 
     - **battle-side reinforcement deployment / occupied-target resolver**
@@ -10495,8 +10498,10 @@ while True:
     - 这仍不是普通玩家行动链整体闭合：`0x0804C3FC` wrapper、`0x08040340`、
       `0x0804C088`、`0x0804AF68`、`0x0804C00C/0x0804C200`、
       `0x0804BC0C/0x0804BD64` 和 `0x0804BD8C` context target bridge 已接入，
-      但 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
-      `0x08032EF0` 的 11 个具体 handler 和其余 primary 下层结果本体仍开放；
+      其中 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 与 `0x08032EF0`
+      11 个 primary 顶层 wrapper 已接入；仍开放的是 `0x08056340` 落雷、三条停战谈判、
+      三条玩家撤退深层 tail、`0x0804B7F4` 出阵 editor/materialize 和其余 primary
+      下层结果本体；
       `0x0802C85C` 的七个具体 handler 已可执行，但这只闭合 enemy-target apply
       bridge，不代表其选择优先级或 full battle AI 已闭合。`0x0802F7B4` optional-contact chooser、
       `0x0802BF6C` 门攻击与 `0x0803090C` 空格移动 apply tail 已闭合，且 full-ROM caller 集
@@ -14027,6 +14032,16 @@ return 0
     - 最终由 `0x08037330(..., 1)` 写回 gate-state
   - failure path：
     - `0x081E3704 = 門の修復に失敗%s`
+    - `0x08032548 -> 0x0805B88C(actor, 1)` 仍会记录一次 actor-side battle cost
+  - success / failure 的公共尾部都是：
+
+```text
+0x08032562  0x0805B044(actor)
+0x0803256C  0x0805C194(actor, current_readiness)
+0x08032570  return 0
+```
+
+    - 因而 `修復` 失败不是无消费返回；两支都会结束本单位本次行动
 
 ##### 战场主命令表
 
@@ -14137,8 +14152,12 @@ epilogue:
 - Python `gba_battle_primary_command_dispatcher_08032ef0` 已按上述规则可执行，
   `gba_battle_primary_command_predispatch_08032b44` 也直接执行 command `1` 的
   reverse city-list scan、owner/neutral gate、battle-class `0` gate和拒绝分支。
-  availability、UI local 坐标、visible choice 和具体 handler 继续是显式下层输入；
-  choice 越界、表计数不一致、handler id/pointer 不一致或输入耗尽均报错。
+  availability、UI local 坐标和 visible choice 仍是显式下层输入；选中后可以在
+  `handler_call_trace_080cbb40` 与 `executable_handler_call_080cbb40` 中二选一。
+  executable 模式会执行 11 个真实顶层 wrapper，并记录 runtime-A、runtime-B、
+  battle-global、current-city/current-battle work、init-work、route-work、单位坐标/朝向/
+  兵力/readiness/flags 与 RNG 的前后差分。choice 越界、表计数不一致、handler
+  id/pointer 不一致、分支所需的显式下层结果缺失或输入耗尽均报错。
 - 32EF0 本体没有 readiness/action-ended、位置、朝向、目标、命中、伤害、接触、
   地形、route-work、runtime-A/B 或 battle-global 写入；这些状态只可能由被选中的
   handler 改变。focused raw diff 对 cancel/显式无副作用 handler 固定
@@ -14171,6 +14190,90 @@ epilogue:
 08032F54->080BF360  08032F62->080BC254  08033008->08032B44
 08033026->080CBB40
 ```
+
+##### 11 个 primary handler 的顶层可执行边界
+
+- `0x081E3754` 的 11 个 odd Thumb pointer 均已固定到完整函数体，不再只记录首段
+  `0x40` byte anchor。以下区间使用“入口到下一函数入口”的完整 ROM bytes；末尾对齐
+  `mov r0,r0` 也包含在区间内：
+
+```text
+計略  08056E5C..08056FC0  sha256=790b9a2b87c1d0c2f84aa11926d4d71bf8a22911012e277440604d65b5c6d94e
+退却  08058EE8..08058F38  sha256=53d5d32534de5869ca8674584a2c181aba30760d8978eb9dc1e45e6f4cfecbc6
+停戦  0805A528..0805A68C  sha256=4292b74c1f97c5c84306262d953d72f3dfcec579a53600f8bba8e0c29289e6f0
+消火  080311A4..08031268  sha256=73a94c807155e9661077572599ecf11680cd5a66dd3343234dfb98498b885691
+寝返  08032238..08032334  sha256=d8f805332bfa3cce1d56e2ed6d9a5acb3a138338df6c660abc1cbe23d6cfc3e0
+修復  080323C4..08032588  sha256=7049551e82e280303c8c912da1394749592b094adc3fb296fd626a58f472de0f
+罵声  08032A94..08032B44  sha256=dd15729d6cfb56df585bce4554854fc1712aacfe27605825f93fc92832fe9933
+情報  0804B338..0804B3C4  sha256=e4aa998eb3d1971f48cf7426a51cb3c9c7ad9a284c93abc211283b0be0deb516
+委任  0804B5FC..0804B614  sha256=8c5968492bbbd3a07aacfde75b7fc25d0dbafa0603af1b79322072de4c1e8c18
+罠    0804B614..0804B774  sha256=beed353db436133cd1448f5fcb578aeee74c1b3c0ab459890256be470b95fee1
+出陣  0804BAC4..0804BBF0  sha256=179091e50b0a21c6b45b24b1671d25ef1597bcc6aa4d904b5a6c05573cd87029
+```
+
+- full-ROM direct BL caller 集也已固定；空集表示只有 table/indirect 入口，不表示函数
+  不可到达：
+
+```text
+08056E5C: none                    08058EE8: none
+0805A528: none                    080311A4: 08022EA4
+08032238: none                    080323C4: 080224A8,080225B0,08027B52
+08032A94: none                    0804B338: 0804C052
+0804B5FC: 0804C058               0804B614: 0804C06A
+0804BAC4: 0804C070
+```
+
+- 每个完整函数体的 Thumb BL 顺序由 `battle_gameplay_audit.py` 逐项校验。关键顶层链为：
+
+```text
+08056E5C: 56C84,7F5B0,B1590,5A738,5A75C,363A8,BF360,BC254,CBB34
+08058EE8: 5C558,57008,5815C,58E28
+0805A528: 5A3B8,7F5B0,B1590,5A738,5A75C,363A8,BF360,BC254,CBB34
+080311A4: 5B670,5BF44,5AEE8,5AF48,71468,3116C,5B044,5C194
+08032238: 5BD18,321F8,BCC28,32218,3DF98,5BD18,32218,32064,32218,31D80,32218
+080323C4: 7F5B0,5BE20,5C5DC,B0108,B60D0,5BF44,B6118,7F6A8,B60F8,
+           71468,71500,3EF30,5B88C,3EEA8,7F5B0,B1540,5A738,5A75C,2D350,
+           BF204,3EEA8,37330,5B88C,7F5B0,B15D0,5B044,5C194
+08032A94: 5BD18,32A08,BCC28,32A34,3DF98,328EC,32A34,32A54
+0804B338: D0888,BCC28,3DF98,4B2FC,473E8
+0804B5FC: 4B554
+0804B614: 3FF80,3CCD8,BC7CC,3CCEC,3FE74,3E4C4,3CE78,BC7CC,3CE88,
+           3CD00,BC7CC,3CD14
+0804BAC4: 40AC0,40834,7F5B0,B1590,3FE9C,3DD7C,7F5B0,B1590,A9E4,
+           07AB4,7F5B0,B1590,4B7F4
+```
+
+- `計略` 的嵌套表已由 ROM bytes 固定为：
+  - `0x081E4A14 = 11..19`
+  - `0x081E4A28 = 0x08055085, 0x08054A49, 0x080538C1, 0x080554F9,
+    0x0805582D, 0x08053171, 0x08055C31, 0x08056341, 0x08056BE5`
+- `停戦` 的嵌套表已由 ROM bytes 固定为：
+  - `0x081E4B48 = 27,28,29`
+  - `0x081E4B50 = 0x08059655,0x08059C65,0x0805A245`
+- 两张表都经 `0x080CBB34 = bx r1; mov r8,r8` 间接调用。Python 对稀疏
+  availability 使用 visible order 映射；`計略` 已可执行当前已有精确 shell，唯独
+  `0x08056340` 落雷本体仍要求显式 trace；`停戦` 三条谈判本体仍要求显式 trace。
+
+- 11 个顶层 wrapper 的 native `r0`：
+  - `委任 / 0x0804B5FC` 原样返回 `0x0804B554` 的 `0/1`
+  - 其余十条在各自 epilogue 前都固定为 `0`
+  - 这些值随后仍被 `0x08032EF0` 的 saved-LR epilogue 覆盖，不会传给
+    `0x0804BC54`
+- 顶层 Python 行为边界：
+  - `消火 / 寝返 / 修復 / 罵声` 执行现有精确 apply shell；`寝返` 的
+    `0x08031D80` 和 `修復` 的 `0x08032562..0x0803256C` 公共行动结束写回已接回
+  - `情報 / 罠` 只记录 viewer/presenter 控制流，不写 gameplay state
+  - `委任` 执行 same-mode gate、单单位 set/clear、`0x0804B3C4` 全委任以及
+    `0x08040340(mode,0)` 退出判定，并同步 runtime-B raw mirror
+  - `退却` 会按 current-city work `+0x10` 与 `0x0805C558(selected,0)` 精确选择
+    `0x08057008 / 0x0805815C / 0x08058E28`，但三条更深 retreat tail 的调用结果
+    仍必须显式提供
+  - `出陣` 执行 `0x08040AC0 / 0x08040834` 容量、`0x0803DD7C` 配置格、
+    `0x0800A9E4` 显式候选及 `0x08007AB4(...,0x80)` 过滤；非空时
+    `0x0804B7F4` editor 结果仍必须显式提供
+- 因而这里闭合的是 **11 个 primary 顶层 wrapper 与 32EF0 executable bridge**；
+  不是落雷、三条停战谈判、三条玩家撤退 tail 或出阵 editor/materialize 本体的重新
+  宣告。缺少这些明确下层结果时 Python 直接报错，不会另选命令或补默认结果。
 
 - `0x08032B44(command_id)`：
   - exact 到：
