@@ -105,7 +105,17 @@ saved-LR return、BC54 executable call、raw-state 不变与缺失/不一致输�
 direct caller 与 `0x081E362C` table pointer；执行覆盖双方存活、target 归零、actor
 归零、双方归零的目标优先级、严格七次 RNG upper 顺序、击破四参数、
 runtime-B `+0x07/+0x12/+0x14/+0x15/+0x16/+0x1A` 允许写入集合，以及
-runtime-A、battle global、位置、朝向和 route-work 不变。TAIKI fixture 另固定
+runtime-A、battle global、位置、朝向和 route-work 不变。新增 fixture 固定
+`0x08029BD4/0x0802A538/0x0802A8F0/0x0802975C/0x0802B3B8/0x0802B620`
+六个非常规 enemy-target handler 的完整 body、`24/13/17/1/7/15` 个 BL、全部
+direct caller 和 saved-LR return；2C85C executable fixture 覆盖六个 raw slot、
+一斉 count `0/1/>1`、四类伤害/action-end/cost、决斗接受/拒绝、init-active refresh、
+runtime-A/B/global/current-city/init/route/unit/RNG 前后差分及无 fallback 输入拒绝。
+火矢 fixture 另固定 `0x0802A60C/0x0802A674/0x0802A6D0/0x0802A764`、
+`0x0803E434/0x0803E4C4/0x0803E518/0x0803E5D0/0x0803EF78/0x0803FE28/
+0x0803FE48/0x08070FB0` 的整段 hash；执行覆盖 u16 isqrt/mul-div/除零、天气 `3/4`
+零概率 RNG、special/terrain/marker chance、目标格起火、七方向 marker spread、
+marker 清除和 `+0x18` capability 不变。TAIKI fixture 另固定
 `0x0804C990/0x0804CA38/0x0804CA7C/0x0804CB40/0x0805B23C` 五段完整 body、
 五段 BL 顺序、direct callers 和 saved-LR epilogue；执行覆盖空 ring、linked member、
 负伤 cap、action-ended、fire-cell/non-fire-cell、`<=99` 清零、携粮/不携粮、
@@ -126,6 +136,10 @@ runtime-A/朝向不变和最终 linked-root action-end。
 `0x080711D4/0x08071238` 的完整 body、BL 顺序和 caller；执行覆盖显式确认/取消、
 六项 chooser、兵力阈值/tie-break、普通/特殊地图攻门、冲车/发石车、开门 tails、
 严格 RNG 顺序和 runtime-A/B/global/city/route/position raw diff。
+`gba_battle_ai_regression.py` 的 synthetic state 现在显式物化 exact 0x64-byte
+current-city-work，火矢 command corpus 不再依赖缺省 work；当前仍在 scene-loop 的
+battle init-work raw mirror 未物化处被严格拒绝。该剩余 fixture 必须单独补齐，不能
+通过恢复 fallback 让回归变绿。
 其他 runtime audit 可先用于验证不带 ROM 的干净 clone。
 
 `battle_save_load_audit.py` 必须覆盖 unresolved battle 保存、载入、继续手动攻击和

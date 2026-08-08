@@ -103,16 +103,19 @@ try:
         gba_battle_confusion_shell,
         gba_battle_confusion_targets,
         gba_battle_cooperative_attack_shell,
+        gba_battle_cooperative_handler_08029bd4,
         gba_battle_cooperative_targets,
         gba_battle_defection_shell,
         gba_battle_defection_score,
         gba_battle_defection_targets,
         gba_battle_direct_assault_shell,
+        gba_battle_apply_direct_assault,
         gba_battle_duel_challenge_shell,
         gba_battle_duel_targets,
         gba_battle_false_report_shell,
         gba_battle_false_report_targets,
         gba_battle_fire_arrow_shell,
+        gba_battle_apply_fire_arrow,
         gba_battle_fire_arrow_targets,
         gba_battle_fire_clear_shell,
         gba_battle_fire_stratagem_shell,
@@ -125,6 +128,8 @@ try:
         gba_battle_combat_power_core,
         gba_battle_local_attack_shell,
         gba_battle_ranged_or_bombard_attack_shell,
+        gba_battle_apply_ranged_attack,
+        gba_battle_apply_catapult_bombard,
         gba_battle_ranged_targets,
         gba_battle_rockfall_shell,
         gba_battle_rockfall_targets,
@@ -139,16 +144,19 @@ except Exception:  # pragma: no cover
         gba_battle_confusion_shell,
         gba_battle_confusion_targets,
         gba_battle_cooperative_attack_shell,
+        gba_battle_cooperative_handler_08029bd4,
         gba_battle_cooperative_targets,
         gba_battle_defection_shell,
         gba_battle_defection_score,
         gba_battle_defection_targets,
         gba_battle_direct_assault_shell,
+        gba_battle_apply_direct_assault,
         gba_battle_duel_challenge_shell,
         gba_battle_duel_targets,
         gba_battle_false_report_shell,
         gba_battle_false_report_targets,
         gba_battle_fire_arrow_shell,
+        gba_battle_apply_fire_arrow,
         gba_battle_fire_arrow_targets,
         gba_battle_fire_clear_shell,
         gba_battle_fire_stratagem_shell,
@@ -161,6 +169,8 @@ except Exception:  # pragma: no cover
         gba_battle_combat_power_core,
         gba_battle_local_attack_shell,
         gba_battle_ranged_or_bombard_attack_shell,
+        gba_battle_apply_ranged_attack,
+        gba_battle_apply_catapult_bombard,
         gba_battle_ranged_targets,
         gba_battle_rockfall_shell,
         gba_battle_rockfall_targets,
@@ -4139,12 +4149,12 @@ def _battle_ai_readiness_seed_0805b6f8(state: Any, battle: Any, officer: Any, un
     map_class, map_class_source = _battle_ai_current_city_map_class_0200f3ec_0c(battle)
     naval_special = (
         _battle_ai_special_terrain_global_gate_0803f000(battle) == 0
-        and 0x12 <= int(map_class) <= 0x15
+        and 0x13 <= int(map_class) <= 0x15
     )
     unit_type = _battle_ai_unit_type(root, root_unit)
     if naval_special:
         seed = 0x0C
-        reason = '0x0803ef78_naval_map_class_0x12_0x15'
+        reason = '0x0803ef78_special_map_class_0x13_0x15'
     elif unit_type == GBA_BATTLE_UNIT_CAVALRY:
         seed = 0x0F
         reason = '0x0805ba64_cavalry'
@@ -7686,6 +7696,166 @@ def _battle_player_persist_enemy_target_menu_dispatch(
     return record
 
 
+def _battle_enemy_handler_state_snapshot(state: Any, battle: Any) -> dict[str, Any]:
+    unit_state: dict[int, tuple[int, int, int, int, int, int]] = {}
+    for unit in list(getattr(battle, 'units', ()) or ()):
+        officer_id = int(getattr(unit, 'officer_id', getattr(unit, 'id', -1)))
+        officer = _get_officer(state, officer_id)
+        if officer is None:
+            continue
+        x, y = _unit_xy(officer, unit)
+        unit_state[officer_id] = (
+            x,
+            y,
+            int(getattr(unit, 'facing', getattr(officer, 'battle_facing', -1))),
+            _troops(officer, unit),
+            int(getattr(officer, 'battle_runtime_b16', -1)),
+            int(getattr(officer, 'battle_runtime_flags1a', -1)),
+        )
+    rng_seed_getter = getattr(rng, 'get_seed32', None)
+    rng_seed = int(rng_seed_getter()) if callable(rng_seed_getter) else None
+    return {
+        'runtime_a': bytes(getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b''),
+        'runtime_b': bytes(getattr(state, 'gba_officer_runtime_b_table_raw', b'') or b''),
+        'battle_global': bytes(getattr(state, 'gba_global_02013500_raw', b'') or b''),
+        'current_city_work': bytes(getattr(battle, 'gba_current_city_work_raw', b'') or b''),
+        'current_battle_work': bytes(getattr(battle, 'gba_current_battle_work_raw', b'') or b''),
+        'init_work': bytes(getattr(battle, 'battle_template_init_block', b'') or b''),
+        'route_work': (
+            tuple(getattr(battle, 'route_score_grid', ()) or ()),
+            tuple(getattr(battle, 'route_reverse_dir_buffer', ()) or ()),
+            dict(getattr(battle, 'route_work_snapshot', {}) or {}),
+            dict(getattr(battle, 'last_route_build', {}) or {}),
+        ),
+        'unit_state': unit_state,
+        'rng_seed': rng_seed,
+    }
+
+
+def _battle_enemy_handler_snapshot_diff(
+    before: Mapping[str, Any],
+    after: Mapping[str, Any],
+) -> dict[str, Any]:
+    def changed_offsets(left: Any, right: Any) -> tuple[int, ...]:
+        left_b = bytes(left)
+        right_b = bytes(right)
+        if len(left_b) != len(right_b):
+            return tuple(range(max(len(left_b), len(right_b))))
+        return tuple(index for index, pair in enumerate(zip(left_b, right_b)) if pair[0] != pair[1])
+
+    before_units = dict(before['unit_state'])
+    after_units = dict(after['unit_state'])
+    changed_units = tuple(
+        officer_id
+        for officer_id in sorted(set(before_units) | set(after_units))
+        if before_units.get(officer_id) != after_units.get(officer_id)
+    )
+    return {
+        'runtime_a_changed_offsets': changed_offsets(before['runtime_a'], after['runtime_a']),
+        'runtime_b_changed_offsets': changed_offsets(before['runtime_b'], after['runtime_b']),
+        'battle_global_changed_offsets': changed_offsets(before['battle_global'], after['battle_global']),
+        'current_city_work_changed_offsets': changed_offsets(before['current_city_work'], after['current_city_work']),
+        'current_battle_work_changed_offsets': changed_offsets(before['current_battle_work'], after['current_battle_work']),
+        'init_work_changed_offsets': changed_offsets(before['init_work'], after['init_work']),
+        'route_work_unchanged': before['route_work'] == after['route_work'],
+        'unit_state_before': before_units,
+        'unit_state_after': after_units,
+        'changed_unit_ids': changed_units,
+        'position_facing_unchanged': {
+            key: value[:3] for key, value in before_units.items()
+        } == {
+            key: value[:3] for key, value in after_units.items()
+        },
+        'rng_seed_before': before['rng_seed'],
+        'rng_seed_after': after['rng_seed'],
+        'rng_changed': (
+            before['rng_seed'] is not None
+            and after['rng_seed'] is not None
+            and before['rng_seed'] != after['rng_seed']
+        ),
+    }
+
+
+def _battle_enemy_duel_handler_0802b3b8(
+    state: Any,
+    battle: Any,
+    actor_id: int,
+    target_id: int,
+    *,
+    challenge_accepted_0802afbc: bool,
+) -> dict[str, Any]:
+    if not bool(challenge_accepted_0802afbc):
+        return {
+            'ok': True,
+            'family': 'duel_0x0802B3B9',
+            'actor_officer_id': int(actor_id),
+            'target_officer_id': int(target_id),
+            'branch': '0x0802afbc_return_zero',
+            'challenge_accepted_0802afbc': False,
+            'init_active_writes_080bb660': (),
+            'init_summary_rebuild_080bb7c8': {},
+        }
+    result = dict(
+        gba_battle_duel_challenge_shell(
+            state,
+            int(actor_id),
+            target_id=int(target_id),
+        )
+    )
+    if not bool(result.get('ok', False)):
+        raise ValueError(
+            '0x0802B3B8 explicit nonzero 0x0802AFBC result conflicts with '
+            f'Python duel resolver: {result.get("blocked_reason", "unknown")}'
+        )
+    mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
+    mode = int(mode_info.get('mode', -1))
+    if not 0 <= mode <= 5:
+        raise ValueError('0x0802B3B8 requires current battle mode 0..5 after accepted duel')
+    mode_rows = _battle_ai_mode_ring_rows_0803fe9c(
+        state,
+        battle,
+        mode,
+        include_non_heads=True,
+    )
+    writes: list[dict[str, Any]] = []
+    scans: list[dict[str, Any]] = []
+    for officer, unit in mode_rows:
+        delegated = _battle_ai_linked_root_delegated_0805be20(state, battle, officer, unit)
+        root, _root_unit, root_id = _battle_ai_linked_root_0805a6b8(state, officer, unit)
+        if root is None:
+            raise ValueError(f'0x0802B3B8 mode row lacks linked root {root_id}')
+        readiness = int(getattr(root, 'battle_runtime_b16', -1))
+        apply_active = not bool(delegated['value']) and readiness != 0
+        scan = {
+            'officer_id': int(getattr(officer, 'id', -1)),
+            'next_officer_id_0805a890': _battle_ai_mode_next_0805a890(officer, unit),
+            'delegated_0805be20': delegated,
+            'linked_root_officer_id': int(root_id),
+            'readiness_0805b044': readiness,
+            'apply_active_080bb660': bool(apply_active),
+        }
+        scans.append(scan)
+        if apply_active:
+            writes.append(
+                gba_battle_apply_init_entry_active_write(
+                    state,
+                    battle,
+                    int(getattr(officer, 'id', -1)),
+                    active=True,
+                )
+            )
+    summary = gba_battle_apply_init_active_summary_rebuild(state, battle)
+    result.update({
+        'branch': '0x0802afbc_nonzero_then_mode_ring_refresh',
+        'challenge_accepted_0802afbc': True,
+        'current_mode_0200f450_2': mode_info,
+        'mode_ring_scan': tuple(scans),
+        'init_active_writes_080bb660': tuple(writes),
+        'init_summary_rebuild_080bb7c8': summary,
+    })
+    return result
+
+
 def gba_battle_enemy_target_menu_dispatcher_0802c85c(
     state: Any,
     battle: Any,
@@ -7696,12 +7866,13 @@ def gba_battle_enemy_target_menu_dispatcher_0802c85c(
     visible_choice_080bf360: int | None = None,
     handler_call_trace_080cbb3c: Mapping[str, Any] | None = None,
     normal_handler_call_08028cf0: Mapping[str, Any] | None = None,
+    executable_handler_call_080cbb3c: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Execute the exact ``0x0802C85C`` enemy-target menu dispatch bridge.
 
     The internal ``0x0802C658`` call, local-coordinate transform and UI choice
-    remain explicit lower inputs.  A selected nonzero slot remains an explicit
-    trace; slot zero may execute the closed ``0x08028CF0`` apply.  The native
+    remain explicit lower inputs.  A selected slot may be supplied as an
+    explicit trace or execute its closed handler body.  The native
     epilogue pops the dispatcher's saved LR into ``r0`` on every exit, so the
     selected handler's ``r0`` is recorded but never passed through.
     """
@@ -7912,9 +8083,22 @@ def gba_battle_enemy_target_menu_dispatcher_0802c85c(
         )
     command_id = int(GBA_BATTLE_ENEMY_TARGET_COMMAND_IDS[raw_slot])
     expected_ptr = int(GBA_BATTLE_ENEMY_TARGET_DISPATCH[raw_slot])
-    if handler_call_trace_080cbb3c is not None and normal_handler_call_08028cf0 is not None:
-        raise ValueError('0x0802C85C accepts either an explicit handler trace or executable 0x08028CF0 call')
+    supplied_modes = sum(
+        value is not None
+        for value in (
+            handler_call_trace_080cbb3c,
+            normal_handler_call_08028cf0,
+            executable_handler_call_080cbb3c,
+        )
+    )
+    if supplied_modes != 1:
+        raise ValueError(
+            '0x0802C85C requires exactly one explicit trace, executable '
+            '0x08028CF0 call, or executable selected-handler call'
+        )
     handler_mode = 'explicit_trace'
+    handler_before: dict[str, Any] | None = None
+    handler_after: dict[str, Any] | None = None
     if normal_handler_call_08028cf0 is not None:
         if raw_slot != 0 or expected_ptr != 0x08028CF1:
             raise ValueError('0x0802C85C executable 0x08028CF0 call is valid only for raw slot 0')
@@ -7923,19 +8107,153 @@ def gba_battle_enemy_target_menu_dispatcher_0802c85c(
         call_args = dict(normal_handler_call_08028cf0)
         if call_args:
             raise ValueError(f'0x08028CF0 executable call has unsupported explicit inputs: {tuple(call_args)}')
+        handler_before = _battle_enemy_handler_state_snapshot(state, battle)
         handler = gba_battle_attack_apply_normal(
             state,
             selected_dispatch_id,
             target_id,
             caller_return_thumb=GBA_BATTLE_NORMAL_HANDLER_MENU_RETURN_THUMB,
         )
+        handler_after = _battle_enemy_handler_state_snapshot(state, battle)
         handler_mode = 'executable_normal_handler_08028cf0'
+        trace['handler_side_effects_excluded'] = False
+    elif executable_handler_call_080cbb3c is not None:
+        if raw_slot == 0:
+            raise ValueError(
+                '0x0802C85C raw slot 0 must use normal_handler_call_08028cf0'
+            )
+        if not isinstance(executable_handler_call_080cbb3c, Mapping):
+            raise ValueError('0x0802C85C executable selected-handler call must be a mapping')
+        call_args = dict(executable_handler_call_080cbb3c)
+        handler_before = _battle_enemy_handler_state_snapshot(state, battle)
+        if raw_slot == 1:
+            if call_args:
+                raise ValueError(
+                    f'0x08029BD4 executable call has unsupported explicit inputs: {tuple(call_args)}'
+                )
+            handler = gba_battle_cooperative_handler_08029bd4(
+                state,
+                selected_dispatch_id,
+                target_id,
+                caller_return_thumb=GBA_BATTLE_NORMAL_HANDLER_MENU_RETURN_THUMB,
+            )
+        elif raw_slot == 2:
+            if call_args:
+                raise ValueError(
+                    f'0x0802A538 executable call has unsupported explicit inputs: {tuple(call_args)}'
+                )
+            handler = gba_battle_apply_ranged_attack(
+                state,
+                selected_dispatch_id,
+                target_id,
+            )
+        elif raw_slot == 3:
+            if call_args:
+                raise ValueError(
+                    f'0x0802A8F0 executable call has unsupported explicit inputs: {tuple(call_args)}'
+                )
+            handler = gba_battle_apply_fire_arrow(
+                state,
+                selected_dispatch_id,
+                target_id,
+            )
+        elif raw_slot == 4:
+            if call_args:
+                raise ValueError(
+                    f'0x0802975C executable call has unsupported explicit inputs: {tuple(call_args)}'
+                )
+            handler = gba_battle_apply_direct_assault(
+                state,
+                selected_dispatch_id,
+                target_id,
+            )
+        elif raw_slot == 5:
+            accepted_key = 'duel_challenge_accepted_0802afbc'
+            if set(call_args) != {accepted_key} or not isinstance(call_args[accepted_key], bool):
+                raise ValueError(
+                    '0x0802B3B8 executable call requires only boolean '
+                    'duel_challenge_accepted_0802afbc'
+                )
+            handler = _battle_enemy_duel_handler_0802b3b8(
+                state,
+                battle,
+                selected_dispatch_id,
+                target_id,
+                challenge_accepted_0802afbc=bool(call_args[accepted_key]),
+            )
+        elif raw_slot == 6:
+            if call_args:
+                raise ValueError(
+                    f'0x0802B620 executable call has unsupported explicit inputs: {tuple(call_args)}'
+                )
+            handler = gba_battle_apply_catapult_bombard(
+                state,
+                selected_dispatch_id,
+                target_id,
+            )
+        else:
+            raise ValueError(f'0x0802C85C executable raw slot is invalid: {raw_slot}')
+        handler = dict(handler)
+        native_sources = {
+            1: 'saved_lr_popped_into_r0_at_0x08029efc',
+            2: 'saved_lr_popped_into_r0_at_0x0802a608',
+            3: 'saved_lr_popped_into_r0_at_0x0802a9f4',
+            4: 'saved_lr_popped_into_r0_at_0x08029780',
+            5: 'saved_lr_popped_into_r0_at_0x0802b45c',
+            6: 'saved_lr_popped_into_r0_at_0x0802b71c',
+        }
+        handler['native_return'] = {
+            'source': native_sources[raw_slot],
+            'return_value': GBA_BATTLE_NORMAL_HANDLER_MENU_RETURN_THUMB,
+            'semantic_result': False,
+        }
+        handler['return_value'] = GBA_BATTLE_NORMAL_HANDLER_MENU_RETURN_THUMB
+        handler_after = _battle_enemy_handler_state_snapshot(state, battle)
+        handler_mode = 'executable_selected_handler_080cbb3c'
         trace['handler_side_effects_excluded'] = False
     else:
         handler = _battle_player_explicit_lower_trace(
             handler_call_trace_080cbb3c,
             '0x0802C85C selected enemy-target handler',
         )
+    handler = dict(handler)
+    handler.setdefault('slot_index', int(raw_slot))
+    handler.setdefault('command_id', int(command_id))
+    handler.setdefault('dispatch_ptr', int(expected_ptr))
+    handler.setdefault('selected_officer_id', int(selected_dispatch_id))
+    handler.setdefault('target_officer_id', int(target_id))
+    if handler_before is not None and handler_after is not None:
+        state_diff = _battle_enemy_handler_snapshot_diff(handler_before, handler_after)
+        handler['state_diff'] = state_diff
+        before_units = dict(state_diff['unit_state_before'])
+        after_units = dict(state_diff['unit_state_after'])
+        readiness_or_end_changed = any(
+            before_units.get(officer_id, (-1, -1, -1, -1, -1, -1))[4:6]
+            != after_units.get(officer_id, (-1, -1, -1, -1, -1, -1))[4:6]
+            for officer_id in set(before_units) | set(after_units)
+        )
+        troops_changed = any(
+            before_units.get(officer_id, (-1, -1, -1, -1, -1, -1))[3]
+            != after_units.get(officer_id, (-1, -1, -1, -1, -1, -1))[3]
+            for officer_id in set(before_units) | set(after_units)
+        )
+        trace['direct_selected_readiness_or_action_end_write_called'] = bool(
+            readiness_or_end_changed
+        )
+        trace['direct_position_facing_or_target_write_called'] = not bool(
+            state_diff['position_facing_unchanged']
+        )
+        trace['direct_hit_damage_contact_or_terrain_apply_called'] = bool(
+            troops_changed or state_diff['current_city_work_changed_offsets']
+        )
+        trace['direct_route_work_cleanup_called'] = not bool(state_diff['route_work_unchanged'])
+        trace['direct_runtime_a_or_b_write_called'] = bool(
+            state_diff['runtime_a_changed_offsets'] or state_diff['runtime_b_changed_offsets']
+        )
+        trace['direct_battle_global_write_called'] = bool(
+            state_diff['battle_global_changed_offsets']
+        )
+        trace['direct_rng_called'] = bool(state_diff['rng_changed'])
     consistency = (
         ('slot_index', raw_slot),
         ('command_id', command_id),

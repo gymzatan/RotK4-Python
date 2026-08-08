@@ -103,15 +103,13 @@ git status --short --branch
 
 ## 建议的下一边界
 
-下一边界从已经可执行的 `0x0804BC54 -> 0x0802C85C` enemy-target dispatcher
-继续闭合 `0x081E362C` 的六个非 `通常` handler：`0x08029BD5`、`0x0802A539`、
-`0x0802A8F1`、`0x0802975D`、`0x0802B3B9`、`0x0802B621`。逐项固定参数桥、native
-return、availability 对应、命中/伤害、readiness/action-ended、RNG 和失败分支；
-已有 command shell 只有在 body/caller/raw-diff 对上后才能直接接入 dispatcher。
-`0x0803090C` 空格移动最终 tail、`0x0802F7B4` optional-contact chooser、
-`0x0802BF6C` 攻门、`0x08028CF0` 通常攻击、`TAIKI_KAIFUKU`、`TAIKI_FIRE` 和
-`0x0804AE20` 已接入；下一步不能重复把这些已闭合 helper 当成待办。之后继续
-32EF0 的具体 handler 和 action priority。
+下一边界从已经可执行的 `0x0804BC54 -> 0x0802C85C` 七个 enemy-target handler
+继续闭合 `0x08032EF0` 的 11 个 primary handler。先按 `0x081E373E/0x081E3754`
+逐 slot 固定 handler body、完整 BL、direct caller、`r0` 参数与 saved-LR/native return，
+再逐项记录取消/无目标/资源不足/失败分支、runtime-A/B、init/global/route、位置/朝向、
+RNG 与 action-end。已有 command shell 只有在 body/caller/raw-diff 对上后才能接入，
+不得把其他 slot 当作 fallback。`0x0803090C` 空格移动、`0x0802F7B4` local contact、
+`0x0802BF6C` 攻门和 2C85C 七个 handler 已接入，不能重复列为待办。
 selector `4` 的 `0x080506E4` decisive continuation 仍单独开放；target-slot 另保留
 相同初态、相同 RNG 序列的模拟器逐月差分。
 
@@ -166,7 +164,9 @@ selector `4` 的 `0x080506E4` decisive continuation 仍单独开放；target-slo
   不拥有 readiness、action-end、位置、route 或伤害写入，具体 handler 仍开放。
 - `0x0802C85C` enemy-target dispatcher 已接入：固定 7 项 command/pointer、
   internal second availability、target/sentinel 坐标、visible mapping、bx-r3 寄存器桥
-  和 handler 完整返回；BC54 outer/inner 两次 builder 独立，七个具体 handler 仍开放。
+  和 handler 完整返回；BC54 outer/inner 两次 builder 独立。七个具体 handler 已全部
+  可执行：`通常/一斉/弩射/火矢/突撃/一騎/発石` 的 body、BL、caller、native return、
+  RNG 与 raw diff 均有 fixture；这不包含命令选择优先级。
 - `0x0803090C` 空格移动最终 tail 已闭合：完整 body、57 个 BL、两个 direct caller、
   chooser overlay 与 normal executor 两个独立 20-call RNG block、direct executor
   零 RNG、route score/work/reverse-direction 驻留、runtime-A/朝向不变及最终
@@ -186,13 +186,17 @@ selector `4` 的 `0x080506E4` decisive continuation 仍单独开放；target-slo
   battle save/load 均通过；`war_flow_ui_audit.py` 当前在 chs reinforcement
   writeback fixture 失败（期望金 `880`、实际 `3280`），未含本轮改动的只读 HEAD
   archive 同样复现。
+- battle command-label regression 为 `34/34`，package reproducibility 为 `4/4`
+  且包含 68 个脚本。battle AI command corpus 已补齐 exact 0x64-byte current-city-work
+  fixture，当前仍在 scene-loop 的 init-work raw mirror 未物化处失败；battle resource
+  regression 仍需协作者自备 `data/battle_terrain_resources/resource_02D.bin` 等提取素材。
 
 下一轮应交付：
 
-- 闭合 2C85C 其余六个具体 handler，再继续 32EF0 的具体 handler 和 action
-  priority；保留每条失败分支与 RNG 消费，不实现 fallback。`0x0804AE20`、
-  `0x0803090C`、`0x0802F7B4` 和 `0x0802BF6C` 已闭合，但 `0x080506E4` 未闭合；
-  不得把 C200/BD8C/BC54/32EF0/2C85C 控制桥误报成未调查 handler 已完成。
+- 闭合 32EF0 的 11 个 primary handler executable bridge；保留每条取消、无目标、
+  资源不足与行动失败分支及 RNG 消费，不实现 fallback。2C85C 七个 handler、
+  `0x0804AE20`、`0x0803090C`、`0x0802F7B4` 和 `0x0802BF6C` 已闭合，但完整 action
+  priority 与 `0x080506E4` 仍未闭合；不得把局部 apply bridge 误报成战场 COM 完成。
 - 继续以并列证据任务完成模拟器相同初态、相同 RNG 序列的逐月 target-slot
   对比。
 - 更新 `TASKS.md`、`PROJECT_STATUS.md`、唯一技术事实源和相关测试。

@@ -136,10 +136,17 @@ GBA_BATTLE_FIRE_ARROW_OUT_FLAG_OFFSET = 0x06
 GBA_BATTLE_FIRE_ARROW_APPLY_ADDR = 0x0802A8F1
 GBA_BATTLE_FIRE_ARROW_SUCCESS_TAIL_ADDR = 0x0802A764
 GBA_BATTLE_FIRE_ARROW_SET_FIRE_TAIL_ADDR = 0x0802A674
+GBA_BATTLE_FIRE_ARROW_UNIT_SCORE_ADDR = 0x0802A60C
+GBA_BATTLE_FIRE_ARROW_MARKER_SPREAD_ADDR = 0x0802A6D0
+GBA_BATTLE_FIRE_ARROW_MARKER_ADJACENCY_ADDR = 0x0803E518
+GBA_BATTLE_FIRE_ARROW_MARKER_SETTER_ADDR = 0x0803E5D0
+GBA_BATTLE_FIRE_ARROW_SPECIAL_MAP_GATE_ADDR = 0x0803EF78
 GBA_BATTLE_FIRE_BIT_SETTER_ADDR = 0x0803E968
 GBA_BATTLE_FIRE_ARROW_CAPABILITY_GETTER_ADDR = 0x0805B820
 GBA_BATTLE_FIRE_ARROW_WEATHER_WORK_OFFSET = 0x0D
 GBA_BATTLE_FIRE_ARROW_FORBIDDEN_WEATHERS = (3, 4)
+GBA_BATTLE_U16_ISQRT_ADDR = 0x08070FB0
+GBA_BATTLE_U16_MULDIV_ADDR = 0x0807104C
 # Top-level battle command descriptor table and v58 outside-menu commands.
 GBA_BATTLE_TOP_COMMAND_DESCRIPTOR_TABLE_ADDR = 0x081E373E
 GBA_BATTLE_TOP_COMMAND_PTR_TABLE_ADDR = 0x081E3754
@@ -676,6 +683,18 @@ class GbaBattleFireArrowRecord:
     naval: bool = False
     fire_before: bool = False
     fire_after: bool = False
+    damage_core: int = 0
+    damage: int = 0
+    target_troops_before: int = 0
+    target_troops_after: int = 0
+    target_loss: int = 0
+    target_defeated: bool = False
+    chance: int = 0
+    chance_roll: int = -1
+    success: bool = False
+    actor_cost_delta: int = 0
+    fire_cells_written: tuple[tuple[int, int], ...] = field(default_factory=tuple)
+    action_end_detail: dict[str, Any] = field(default_factory=dict)
     selected_by: str = ''
     blocked_reason: str = ''
     candidates: tuple[dict[str, Any], ...] = field(default_factory=tuple)
@@ -697,6 +716,7 @@ class GbaBattleFireArrowRecord:
         data = asdict(self)
         data['candidates'] = tuple(dict(v) for v in self.candidates)
         data['availability_detail'] = dict(self.availability_detail)
+        data['action_end_detail'] = dict(self.action_end_detail)
         return data
 
 
@@ -3292,9 +3312,19 @@ def gba_battle_catapult_availability(state: Any, actor_id: int, target_id: int) 
     }
 
 
-def _safe_floor_div_for_positive_den(value: int) -> int:
-    """Conservative denominator shell for native ``0x08070FB0`` users."""
-    return max(1, int(value))
+def _u16_isqrt_08070fb0(value: int) -> int:
+    """Exact numeric result of ``0x08070FB0(u16)``."""
+    return math.isqrt(int(value) & 0xFFFF) & 0xFFFF
+
+
+def _u16_muldiv_0807104c(value: int, multiplier: int, divisor: int) -> int:
+    """Exact ``0x0807104C(u16,u16,u16)`` multiply/divide result."""
+    value_i = int(value) & 0xFFFF
+    multiplier_i = int(multiplier) & 0xFFFF
+    divisor_i = int(divisor) & 0xFFFF
+    if divisor_i == 0:
+        return 0xFFFF
+    return ((value_i * multiplier_i) // divisor_i) & 0xFFFF
 
 
 def gba_battle_ranged_score_core(state: Any, officer_id: int, *, mode: int = 0) -> dict[str, Any]:
@@ -3370,19 +3400,26 @@ def gba_battle_ranged_damage_core(state: Any, actor_id: int, target_id: int) -> 
     actor_score = gba_battle_ranged_score_core(state, int(actor_id), mode=0)
     target_score = gba_battle_ranged_score_core(state, int(target_id), mode=0)
     target_troops = _troops(state, target, target_unit)
-    den = _safe_floor_div_for_positive_den(target_troops - int(target_score.get('score', 0) or 0))
-    temp = (int(actor_score.get('score', 1) or 1) * base) // den
+    denominator_input_u16 = (
+        int(target_troops) - int(target_score.get('score', 0) or 0)
+    ) & 0xFFFF
+    den = _u16_isqrt_08070fb0(denominator_input_u16)
+    temp = _u16_muldiv_0807104c(
+        int(actor_score.get('score', 1) or 1),
+        int(base),
+        den,
+    )
     matchup = int(gba_battle_matchup_modifier(state, int(target_id), int(actor_id)).get('modifier', 0) or 0)
-    temp = (temp * 6) // (matchup + 2)
+    temp = _u16_muldiv_0807104c(temp, 6, matchup + 2)
     actor_unit_code = _unit_type_code(actor, actor_unit)
     strong_bonus = actor_unit_code == GBA_BATTLE_UNIT_TYPE_STRONG_XBOW
     auto_bonus = actor_unit_code == GBA_BATTLE_UNIT_TYPE_AUTO_XBOW
     if strong_bonus:
-        temp = (temp * 3) // 2
+        temp = _u16_muldiv_0807104c(temp, 3, 2)
     if auto_bonus:
-        temp *= 3
+        temp = (temp * 3) & 0xFFFF
     rand40 = _rand(40) + 80
-    damage = (temp * rand40) // 100 + 10
+    damage = (_u16_muldiv_0807104c(temp, rand40, 100) + 10) & 0xFFFF
     return {
         'ok': True,
         'damage': max(0, int(damage)),
@@ -3395,6 +3432,7 @@ def gba_battle_ranged_damage_core(state: Any, actor_id: int, target_id: int) -> 
         'actor_score': actor_score,
         'target_score': target_score,
         'target_troops': target_troops,
+        'denominator_input_u16': denominator_input_u16,
         'denominator': den,
         'matchup_modifier': matchup,
         'temp_after_modifiers': int(temp),
@@ -3402,6 +3440,8 @@ def gba_battle_ranged_damage_core(state: Any, actor_id: int, target_id: int) -> 
         'strong_xbow_bonus': strong_bonus,
         'auto_xbow_bonus': auto_bonus,
         'damage_core_addr': GBA_BATTLE_RANGED_DAMAGE_CORE_ADDR,
+        'u16_isqrt_addr': GBA_BATTLE_U16_ISQRT_ADDR,
+        'u16_muldiv_addr': GBA_BATTLE_U16_MULDIV_ADDR,
     }
 
 
@@ -3421,12 +3461,19 @@ def gba_battle_catapult_damage_core(state: Any, actor_id: int, target_id: int) -
     actor_score = gba_battle_ranged_score_core(state, int(actor_id), mode=1)
     target_score = gba_battle_ranged_score_core(state, int(target_id), mode=1)
     target_troops = _troops(state, target, target_unit)
-    den = _safe_floor_div_for_positive_den(target_troops - int(target_score.get('score', 0) or 0))
-    temp = (int(actor_score.get('score', 1) or 1) * base) // den
+    denominator_input_u16 = (
+        int(target_troops) - int(target_score.get('score', 0) or 0)
+    ) & 0xFFFF
+    den = _u16_isqrt_08070fb0(denominator_input_u16)
+    temp = _u16_muldiv_0807104c(
+        int(actor_score.get('score', 1) or 1),
+        int(base),
+        den,
+    )
     matchup = int(gba_battle_matchup_modifier(state, int(target_id), int(actor_id)).get('modifier', 0) or 0)
-    temp = (temp * 6) // (matchup + 1)
+    temp = _u16_muldiv_0807104c(temp, 6, matchup + 1)
     rand40 = _rand(40) + 80
-    damage_core = (temp * rand40) // 100 + 10
+    damage_core = (_u16_muldiv_0807104c(temp, rand40, 100) + 10) & 0xFFFF
     return {
         'ok': True,
         'damage_core': max(0, int(damage_core)),
@@ -3435,11 +3482,14 @@ def gba_battle_catapult_damage_core(state: Any, actor_id: int, target_id: int) -
         'actor_score': actor_score,
         'target_score': target_score,
         'target_troops': target_troops,
+        'denominator_input_u16': denominator_input_u16,
         'denominator': den,
         'matchup_modifier': matchup,
         'temp_after_modifiers': int(temp),
         'rand40_plus_80': rand40,
         'damage_core_addr': GBA_BATTLE_CATAPULT_DAMAGE_CORE_ADDR,
+        'u16_isqrt_addr': GBA_BATTLE_U16_ISQRT_ADDR,
+        'u16_muldiv_addr': GBA_BATTLE_U16_MULDIV_ADDR,
     }
 
 
@@ -3596,13 +3646,11 @@ def gba_battle_apply_ranged_attack(state: Any, actor_id: int, target_id: int) ->
     if actor is None or target is None:
         return {'ok': False, 'reason': 'actor_or_target_not_found', 'apply_addr': GBA_BATTLE_RANGED_APPLY_ADDR}
     av = gba_battle_ranged_availability(state, int(actor_id), int(target_id))
-    if not bool(av.get('allowed', False)):
-        return {'ok': False, 'reason': av.get('reason', 'ranged_not_allowed'), 'availability': av, 'apply_addr': GBA_BATTLE_RANGED_APPLY_ADDR}
     damage_d = gba_battle_ranged_damage_core(state, int(actor_id), int(target_id))
     target_unit = _find_battle_unit(state, int(target_id))
     target_before = _troops(state, target, target_unit)
     loss, target_after = _subtract_runtime_b12(state, target, target_unit, int(damage_d.get('damage', 0) or 0))
-    readiness = _refresh_readiness_identity(actor)
+    action_end = _consume_linked_root_action_0805c194(state, actor)
     cost_delta = _rand(3) + 1
     cost_trace = _add_battle_cost_byte_to_linked_unit(state, actor, cost_delta)
     defeat_tail = gba_battle_defeat_apply_tail_shell(state, int(target_id), reason='ranged_after_hit', family='ranged_xbow_0x0802A539')
@@ -3627,8 +3675,8 @@ def gba_battle_apply_ranged_attack(state: Any, actor_id: int, target_id: int) ->
         target_defeated=target_after == 0,
         actor_cost_delta=cost_delta,
         score_detail=dict(damage_d.get('actor_score', {}) or {}),
-        damage_detail={**dict(damage_d), 'readiness_after_identity_set': readiness, 'actor_cost_trace': tuple(cost_trace), 'after_hit_tail': {'after_hit_tail_addr': GBA_BATTLE_RANGED_AFTER_HIT_TAIL_ADDR, 'defeat_tail': defeat_tail}},
-        availability_detail=dict(av),
+        damage_detail={**dict(damage_d), 'action_end_0805c194': action_end, 'actor_cost_trace': tuple(cost_trace), 'after_hit_tail': {'after_hit_tail_addr': GBA_BATTLE_RANGED_AFTER_HIT_TAIL_ADDR, 'defeat_tail': defeat_tail}},
+        availability_detail={**dict(av), 'handler_does_not_repeat_availability_gate': True},
         apply_addr=GBA_BATTLE_RANGED_APPLY_ADDR,
         damage_core_addr=GBA_BATTLE_RANGED_DAMAGE_CORE_ADDR,
         availability_addr=GBA_BATTLE_RANGED_AVAILABILITY_ADDR,
@@ -3648,15 +3696,13 @@ def gba_battle_apply_catapult_bombard(state: Any, actor_id: int, target_id: int)
     if actor is None or target is None:
         return {'ok': False, 'reason': 'actor_or_target_not_found', 'apply_addr': GBA_BATTLE_CATAPULT_APPLY_ADDR}
     av = gba_battle_catapult_availability(state, int(actor_id), int(target_id))
-    if not bool(av.get('allowed', False)):
-        return {'ok': False, 'reason': av.get('reason', 'catapult_not_allowed'), 'availability': av, 'apply_addr': GBA_BATTLE_CATAPULT_APPLY_ADDR}
     damage_d = gba_battle_catapult_damage_core(state, int(actor_id), int(target_id))
     damage_core = int(damage_d.get('damage_core', 0) or 0)
-    damage = damage_core + 200
+    damage = (damage_core + 200) & 0xFFFF
     target_unit = _find_battle_unit(state, int(target_id))
     target_before = _troops(state, target, target_unit)
     loss, target_after = _subtract_runtime_b12(state, target, target_unit, damage)
-    readiness = _refresh_readiness_identity(actor)
+    action_end = _consume_linked_root_action_0805c194(state, actor)
     cost_delta = _rand(3) + 1
     cost_trace = _add_battle_cost_byte_to_linked_unit(state, actor, cost_delta)
     defeat_tail = gba_battle_defeat_apply_tail_shell(state, int(target_id), reason='catapult_after_hit', family='catapult_bombard_0x0802B621')
@@ -3681,8 +3727,8 @@ def gba_battle_apply_catapult_bombard(state: Any, actor_id: int, target_id: int)
         target_defeated=target_after == 0,
         actor_cost_delta=cost_delta,
         score_detail=dict(damage_d.get('actor_score', {}) or {}),
-        damage_detail={**dict(damage_d), 'damage_plus_200': damage, 'readiness_after_identity_set': readiness, 'actor_cost_trace': tuple(cost_trace), 'after_hit_tail': {'impact_presenter_addr': GBA_BATTLE_CATAPULT_IMPACT_PRESENTER_ADDR, 'defeat_tail': defeat_tail}},
-        availability_detail=dict(av),
+        damage_detail={**dict(damage_d), 'damage_plus_200_u16': damage, 'action_end_0805c194': action_end, 'actor_cost_trace': tuple(cost_trace), 'after_hit_tail': {'impact_presenter_addr': GBA_BATTLE_CATAPULT_IMPACT_PRESENTER_ADDR, 'defeat_tail': defeat_tail}},
+        availability_detail={**dict(av), 'handler_does_not_repeat_availability_gate': True},
         apply_addr=GBA_BATTLE_CATAPULT_APPLY_ADDR,
         damage_core_addr=GBA_BATTLE_CATAPULT_DAMAGE_CORE_ADDR,
         availability_addr=GBA_BATTLE_CATAPULT_AVAILABILITY_ADDR,
@@ -4190,17 +4236,6 @@ def gba_battle_apply_direct_assault(state: Any, actor_id: int, target_id: int) -
     if actor is None or target is None:
         return GbaBattleAssaultRecord(False, 'direct_assault_0x0802975D', int(actor_id), '').as_dict() | {'blocked_reason': 'actor_or_target_not_found'}
     av = gba_battle_assault_availability(state, int(actor_id), int(target_id))
-    if not bool(av.get('allowed', False)):
-        return GbaBattleAssaultRecord(
-            ok=False,
-            family='direct_assault_0x0802975D',
-            actor_officer_id=int(actor_id),
-            actor_name=str(getattr(actor, 'name', actor_id)),
-            target_officer_id=int(target_id),
-            target_name=str(getattr(target, 'name', target_id)),
-            blocked_reason=str(av.get('reason', 'assault_not_allowed')),
-            availability_detail=dict(av),
-        ).as_dict()
     actor_unit = _find_battle_unit(state, int(actor_id))
     target_unit = _find_battle_unit(state, int(target_id))
     actor_before = _troops(state, actor, actor_unit)
@@ -4215,7 +4250,7 @@ def gba_battle_apply_direct_assault(state: Any, actor_id: int, target_id: int) -
     followup = {**dict(followup_gate), 'move_apply': dict(followup_move), 'native_followup_move_apply_pending': False}
     actor_after = _troops(state, actor, actor_unit)
     target_after = _troops(state, target, target_unit)
-    readiness = _refresh_readiness_identity(actor)
+    action_end = _consume_linked_root_action_0805c194(state, actor)
     cost_delta = _rand(3) + 1
     cost_trace = _add_battle_cost_byte_to_linked_unit(state, actor, cost_delta)
     record = GbaBattleAssaultRecord(
@@ -4240,10 +4275,10 @@ def gba_battle_apply_direct_assault(state: Any, actor_id: int, target_id: int) -
         actor_cost_delta=cost_delta,
         target_defeated=target_after == 0,
         actor_defeated=actor_after == 0,
-        availability_detail=dict(av),
+        availability_detail={**dict(av), 'handler_does_not_repeat_availability_gate': True},
         damage_detail={
             **dict(damage),
-            'readiness_after_identity_set': readiness,
+            'action_end_0805c194': action_end,
             'actor_cost_trace': tuple(cost_trace),
         },
         wound_detail=dict(wound),
@@ -4437,53 +4472,267 @@ def _choose_fire_arrow_target(candidates: tuple[dict[str, Any], ...], manual_tar
     return best, 'auto_0802484c_argmax', ''
 
 
-def gba_battle_apply_fire_arrow(state: Any, actor_id: int, target_id: int) -> dict[str, Any]:
-    """Apply the modeled ``0x0802A8F1`` fire-bit shell.
+def _battle_fire_arrow_special_map_gate_0803ef78(state: Any) -> dict[str, Any]:
+    """Exact ``0x0803EF78`` current-city-work predicate."""
+    _battle_obj, raw = _strict_current_city_work_0200f3ec(state)
+    mode_flag = int(raw[0x10])
+    map_class = int(raw[0x0C])
+    value = mode_flag != 0 and 0x13 <= map_class <= 0x15
+    return {
+        'addr': GBA_BATTLE_FIRE_ARROW_SPECIAL_MAP_GATE_ADDR,
+        'value': bool(value),
+        'mode_flag_0200f3fc': mode_flag,
+        'map_class_0200f3f8': map_class,
+        'accepted_map_class_range': (0x13, 0x15),
+    }
 
-    The documented success tail ends at ``0x0803E968(x, y, 1)``.  The Python
-    runtime uses the selected target cell as the deterministic fire-bit anchor
-    and records the selected cell in the result packet.
-    """
+
+def _battle_fire_arrow_fe48_0803fe48(raw: bytes) -> int:
+    return ((int(raw[0x13]) ^ 1) & 1)
+
+
+def _battle_fire_arrow_marker_adjacency_0803e518(
+    state: Any,
+    target_x: int,
+    target_y: int,
+) -> dict[str, Any]:
+    """Exact marker-neighborhood predicate used twice by ``0x0802A764``."""
+    _battle_obj, raw = _strict_current_city_work_0200f3ec(state)
+    special_gate = _battle_fire_arrow_special_map_gate_0803ef78(state)
+    fe48 = _battle_fire_arrow_fe48_0803fe48(raw)
+    gate_allowed = (
+        int(raw[0x10]) != 0
+        and not bool(special_gate['value'])
+        and fe48 == 0
+    )
+    marker_x = int(raw[0x32])
+    marker_y = int(raw[0x33])
+    scans: list[dict[str, Any]] = []
+    matched = False
+    if gate_allowed and marker_x != 0xFF:
+        low = _low_layer(state)
+        for direction in range(7):
+            projected = gba_battle_project_neighbor(
+                low,
+                int(target_x),
+                int(target_y),
+                direction,
+                mode=1,
+            )
+            row = dict(projected)
+            row['marker_match_0803e434'] = bool(
+                projected.get('ok', False)
+                and int(projected.get('x', -1)) == marker_x
+                and int(projected.get('y', -1)) == marker_y
+            )
+            scans.append(row)
+            if row['marker_match_0803e434']:
+                matched = True
+                break
+    return {
+        'addr': GBA_BATTLE_FIRE_ARROW_MARKER_ADJACENCY_ADDR,
+        'value': bool(matched),
+        'target_xy': (int(target_x), int(target_y)),
+        'marker_xy_0200f41e': (marker_x, marker_y),
+        'mode_flag_0200f3fc': int(raw[0x10]),
+        'fe48_value': int(fe48),
+        'special_map_gate': special_gate,
+        'gate_allowed': bool(gate_allowed),
+        'direction_scan_0_through_6': tuple(scans),
+    }
+
+
+def _battle_fire_arrow_unit_score_0802a60c(
+    state: Any,
+    officer: Any,
+    divisor: int,
+) -> dict[str, Any]:
+    divisor_i = int(divisor) & 0xFFFF
+    if divisor_i == 0:
+        raise ValueError('0x0802A60C divisor must be nonzero')
+    unit = _find_battle_unit(state, int(getattr(officer, 'id', -1)))
+    troops_u16 = _troops(state, officer, unit) & 0xFFFF
+    sqrt_term = _u16_isqrt_08070fb0(troops_u16)
+    term_a, term_b = _status_terms(officer)
+    stat_sum_u16 = ((int(term_a) & 0xFF) + (int(term_b) & 0xFF)) & 0xFFFF
+    quotient = _signed_quotient_080cbb6c(stat_sum_u16, divisor_i)
+    value = (sqrt_term + quotient) & 0xFFFF
+    return {
+        'addr': GBA_BATTLE_FIRE_ARROW_UNIT_SCORE_ADDR,
+        'officer_id': int(getattr(officer, 'id', -1)),
+        'divisor_u16': divisor_i,
+        'troops_u16': troops_u16,
+        'sqrt_term_08070fb0': sqrt_term,
+        'runtime_b14_term_0805aee8': int(term_a) & 0xFF,
+        'runtime_b15_term_0805af48': int(term_b) & 0xFF,
+        'stat_sum_u16': stat_sum_u16,
+        'quotient_080cbb6c': quotient,
+        'value_u16': value,
+    }
+
+
+def _battle_fire_arrow_marker_spread_0802a6d0(state: Any) -> dict[str, Any]:
+    battle, raw = _strict_current_city_work_0200f3ec(state)
+    marker_x = int(raw[0x32]) if _battle_fire_arrow_fe48_0803fe48(raw) == 0 else 0xFF
+    marker_y = int(raw[0x33]) if _battle_fire_arrow_fe48_0803fe48(raw) == 0 else 0xFF
+    writes: list[dict[str, Any]] = []
+    low = _low_layer(state)
+    for direction in range(7):
+        projected = gba_battle_project_neighbor(low, marker_x, marker_y, direction, mode=1)
+        if not bool(projected.get('ok', False)):
+            continue
+        x = int(projected['x'])
+        y = int(projected['y'])
+        writes.append({
+            'direction': direction,
+            'x': x,
+            'y': y,
+            'set_fire_result': _set_fire_cell(state, x, y, True),
+        })
+    work = bytearray(raw)
+    work[0x13] &= 0xFE
+    work[0x32] = 0xFF
+    work[0x33] = 0xFF
+    battle.gba_current_city_work_raw = bytes(work)
+    return {
+        'addr': GBA_BATTLE_FIRE_ARROW_MARKER_SPREAD_ADDR,
+        'marker_getter_addr': 0x0803E4C4,
+        'marker_setter_addr': GBA_BATTLE_FIRE_ARROW_MARKER_SETTER_ADDR,
+        'marker_xy_before': (marker_x, marker_y),
+        'fire_writes': tuple(writes),
+        'marker_xy_after': (0xFF, 0xFF),
+        'current_city_work_0x13_before': int(raw[0x13]),
+        'current_city_work_0x13_after': int(work[0x13]),
+    }
+
+
+def _battle_fire_arrow_success_tail_0802a764(
+    state: Any,
+    actor: Any,
+    target: Any,
+) -> dict[str, Any]:
+    _battle_obj, raw = _strict_current_city_work_0200f3ec(state)
+    weather = int(raw[GBA_BATTLE_FIRE_ARROW_WEATHER_WORK_OFFSET])
+    target_unit = _find_battle_unit(state, int(getattr(target, 'id', -1)))
+    target_x, target_y = _unit_xy(state, target, target_unit)
+    if weather in GBA_BATTLE_FIRE_ARROW_FORBIDDEN_WEATHERS:
+        return {
+            'addr': GBA_BATTLE_FIRE_ARROW_SUCCESS_TAIL_ADDR,
+            'branch': 'weather_3_or_4_return',
+            'weather': weather,
+            'rng_called': False,
+            'success': False,
+            'fire_writes': (),
+        }
+
+    special_gate = _battle_fire_arrow_special_map_gate_0803ef78(state)
+    marker_gate = _battle_fire_arrow_marker_adjacency_0803e518(
+        state,
+        target_x,
+        target_y,
+    )
+    actor_score: dict[str, Any] = {}
+    target_score: dict[str, Any] = {}
+    terrain_lo = -1
+    if bool(special_gate['value']):
+        actor_score = _battle_fire_arrow_unit_score_0802a60c(state, actor, 2)
+        target_score = _battle_fire_arrow_unit_score_0802a60c(state, target, 2)
+        chance_raw = int(actor_score['value_u16']) + 0x10
+        chance = max(0, chance_raw - int(target_score['value_u16']))
+        chance_branch = 'special_map_score_divisor_2'
+    elif bool(marker_gate['value']):
+        chance_raw = 100
+        chance = 100
+        chance_branch = 'marker_adjacency_forces_100'
+    else:
+        terrain_lo = int(_low_layer(state)[gba_battle_cell_index(target_x, target_y)]) & 0x0F
+        actor_score = _battle_fire_arrow_unit_score_0802a60c(state, actor, 8)
+        target_score = _battle_fire_arrow_unit_score_0802a60c(state, target, 8)
+        terrain_base = int(GBA_BATTLE_FIRE_STRATAGEM_FIRE_BASE_TABLE[terrain_lo])
+        chance_raw = int(actor_score['value_u16']) + terrain_base * 8
+        penalty = (int(target_score['value_u16']) >> 1) + 90
+        chance = max(0, chance_raw - penalty)
+        chance_branch = 'terrain_table_and_score_divisor_8'
+    chance = min(int(chance), 100)
+    roll = _rand(100)
+    success = roll < chance
+    spread: dict[str, Any] = {}
+    writes: tuple[dict[str, Any], ...] = ()
+    if success:
+        marker_gate_after = _battle_fire_arrow_marker_adjacency_0803e518(
+            state,
+            target_x,
+            target_y,
+        )
+        if bool(marker_gate_after['value']):
+            spread = _battle_fire_arrow_marker_spread_0802a6d0(state)
+            writes = tuple(spread.get('fire_writes', ()) or ())
+            success_branch = 'marker_spread_0802a6d0'
+        else:
+            one = _set_fire_cell(state, target_x, target_y, True)
+            writes = ({'direction': None, 'x': target_x, 'y': target_y, 'set_fire_result': one},)
+            success_branch = 'target_cell_0802a674'
+    else:
+        marker_gate_after = {}
+        success_branch = 'chance_failed_no_fire_write'
+    return {
+        'addr': GBA_BATTLE_FIRE_ARROW_SUCCESS_TAIL_ADDR,
+        'branch': chance_branch,
+        'success_branch': success_branch,
+        'weather': weather,
+        'target_xy': (target_x, target_y),
+        'special_map_gate': special_gate,
+        'marker_adjacency_before': marker_gate,
+        'marker_adjacency_after_success': marker_gate_after,
+        'terrain_lo_0803ec88': terrain_lo,
+        'fire_base_table_addr': GBA_BATTLE_FIRE_STRATAGEM_FIRE_BASE_TABLE_ADDR,
+        'actor_score': actor_score,
+        'target_score': target_score,
+        'chance_raw': int(chance_raw),
+        'chance': int(chance),
+        'roll': int(roll),
+        'rng_called': True,
+        'success': bool(success),
+        'fire_writes': writes,
+        'marker_spread': spread,
+    }
+
+
+def gba_battle_apply_fire_arrow(state: Any, actor_id: int, target_id: int) -> dict[str, Any]:
+    """Execute ``0x0802A8F0(actor,target)`` damage, fire and action tail."""
     actor = _find_officer(state, int(actor_id))
     target = _find_officer(state, int(target_id))
     if actor is None or target is None:
         return GbaBattleFireArrowRecord(False, 'fire_arrow_0x0802A8F1', int(actor_id), '').as_dict() | {'blocked_reason': 'actor_or_target_not_found'}
     av = gba_battle_fire_arrow_availability(state, int(actor_id), int(target_id))
-    if not bool(av.get('allowed', False)):
-        runtime_b18 = int(av.get('actor_capability_byte', 0) or 0)
-        return GbaBattleFireArrowRecord(
-            ok=False,
-            family='fire_arrow_0x0802A8F1',
-            actor_officer_id=int(actor_id),
-            actor_name=str(getattr(actor, 'name', actor_id)),
-            target_officer_id=int(target_id),
-            target_name=str(getattr(target, 'name', target_id)),
-            blocked_reason=str(av.get('reason', 'fire_arrow_not_allowed')),
-            availability_detail=dict(av),
-            actor_capability_byte=runtime_b18,
-            actor_runtime_b18_before=runtime_b18,
-            actor_runtime_b18_after=runtime_b18,
-            runtime_b18_consumed=False,
-            weather=int(av.get('weather', 0) or 0),
-            naval=bool(av.get('naval', False)),
-        ).as_dict()
     runtime_b18_before = int(av.get('actor_capability_byte', 0) or 0)
     target_unit = _find_battle_unit(state, int(target_id))
     tx, ty = _unit_xy(state, target, target_unit)
-    selector = gba_battle_fire_arrow_adjacent_selector(state, int(actor_id), int(target_id))
-    selected_cell = dict(selector.get('selected', {}) or {})
-    fire_x, fire_y = int(selected_cell.get('x', tx)), int(selected_cell.get('y', ty))
-    before = _fire_cell_active(state, fire_x, fire_y)
-    success_packet = gba_battle_fire_arrow_success_probability(state, int(actor_id), int(target_id), av)
-    set_result = _set_fire_cell(state, fire_x, fire_y, True) if bool(success_packet.get('success', False)) else {'ok': False, 'reason': 'success_probability_failed', 'fire_bit_setter_addr': GBA_BATTLE_FIRE_BIT_SETTER_ADDR}
-    after = _fire_cell_active(state, fire_x, fire_y)
-    action_cost_delta = 2 if bool(success_packet.get('success', False)) else 1
+    fire_before = _fire_cell_active(state, tx, ty)
+    target_before = _troops(state, target, target_unit)
+    damage_core_detail = gba_battle_ranged_damage_core(state, int(actor_id), int(target_id))
+    damage_core = int(damage_core_detail.get('damage', 0) or 0) & 0xFFFF
+    damage = _u16_muldiv_0807104c(damage_core, 8, 5)
+    target_loss, target_after = _subtract_runtime_b12(state, target, target_unit, damage)
+    fire_tail = _battle_fire_arrow_success_tail_0802a764(state, actor, target)
+    action_end = _consume_linked_root_action_0805c194(state, actor)
+    action_cost_delta = _rand(3) + 1
     action_cost_trace = _add_battle_cost_byte_to_linked_unit(state, actor, action_cost_delta)
     runtime_after_packet = _fire_arrow_capability_byte(state, actor)
     runtime_b18_after = int(runtime_after_packet.get('value', runtime_b18_before) or 0)
-    presenter_packet = _v82_presenter_packet('fire_arrow_0x0802A8F1', stage='selector_success_firebit', addr=GBA_BATTLE_RANGED_PRESENTER_ADDR, selector=selector, success=success_packet, action_cost_delta=action_cost_delta)
+    writes = tuple(dict(value) for value in tuple(fire_tail.get('fire_writes', ()) or ()))
+    fire_cells = tuple((int(value['x']), int(value['y'])) for value in writes)
+    fire_after = _fire_cell_active(state, tx, ty)
+    presenter_packet = _v82_presenter_packet(
+        'fire_arrow_0x0802A8F1',
+        stage='damage_then_fire_tail',
+        addr=GBA_BATTLE_RANGED_PRESENTER_ADDR,
+        damage=damage,
+        fire_tail=fire_tail,
+        action_cost_delta=action_cost_delta,
+    )
     record = GbaBattleFireArrowRecord(
-        ok=bool(set_result.get('ok', False)),
+        ok=True,
         family='fire_arrow_0x0802A8F1',
         actor_officer_id=int(actor_id),
         actor_name=str(getattr(actor, 'name', actor_id)),
@@ -4491,25 +4740,45 @@ def gba_battle_apply_fire_arrow(state: Any, actor_id: int, target_id: int) -> di
         target_name=str(getattr(target, 'name', target_id)),
         target_x=tx,
         target_y=ty,
-        fire_x=fire_x,
-        fire_y=fire_y,
+        fire_x=fire_cells[0][0] if fire_cells else tx,
+        fire_y=fire_cells[0][1] if fire_cells else ty,
         relation=int(av.get('relation', 0) or 0),
         actor_capability_byte=runtime_b18_before,
         actor_runtime_b18_before=runtime_b18_before,
         actor_runtime_b18_after=runtime_b18_after,
         runtime_b18_consumed=False,
-        weather=int(av.get('weather', 0) or 0),
+        weather=int(fire_tail.get('weather', 0) or 0),
         naval=bool(av.get('naval', False)),
-        fire_before=before,
-        fire_after=after,
-        availability_detail={**dict(av), 'set_fire_result': set_result, 'selector': selector, 'success_probability': success_packet, 'action_cost_trace': tuple(action_cost_trace), 'presenter_packet': presenter_packet, 'runtime_b18_after': runtime_after_packet},
+        fire_before=fire_before,
+        fire_after=fire_after,
+        damage_core=damage_core,
+        damage=damage,
+        target_troops_before=target_before,
+        target_troops_after=target_after,
+        target_loss=target_loss,
+        target_defeated=target_after == 0,
+        chance=int(fire_tail.get('chance', 0) or 0),
+        chance_roll=int(fire_tail.get('roll', -1)),
+        success=bool(fire_tail.get('success', False)),
+        actor_cost_delta=action_cost_delta,
+        fire_cells_written=fire_cells,
+        action_end_detail=action_end,
+        availability_detail={
+            **dict(av),
+            'handler_does_not_repeat_availability_gate': True,
+            'damage_core_detail': damage_core_detail,
+            'damage_muldiv_8_5_addr': GBA_BATTLE_U16_MULDIV_ADDR,
+            'fire_tail': fire_tail,
+            'action_cost_trace': tuple(action_cost_trace),
+            'presenter_packet': presenter_packet,
+            'runtime_b18_after': runtime_after_packet,
+        },
         native_adjacent_cell_selector_pending=False,
         native_fire_arrow_presenter_pending=False,
         native_success_probability_pending=False,
         native_action_cost_tail_pending=False,
     ).as_dict()
-    record['selector_packet'] = selector
-    record['success_probability_packet'] = success_packet
+    record['fire_tail_0802a764'] = fire_tail
     record['presenter_packet'] = presenter_packet
     record['actor_cost_delta'] = int(action_cost_delta)
     record['action_cost_trace'] = tuple(action_cost_trace)
@@ -7325,81 +7594,6 @@ def gba_battle_assault_followup_move_apply(state: Any, actor_id: int, target_id:
     }
 
 
-def gba_battle_fire_arrow_adjacent_selector(state: Any, actor_id: int, target_id: int) -> dict[str, Any]:
-    """Modeled native adjacent-cell selector for 火矢.
-
-    The selector enumerates the target cell plus the six neighboring cells,
-    rejects invalid/occupied same-side cells, and prefers a non-burning cell
-    closest to the shooter.  The first entry remains the target cell, matching
-    the common direct-hit path when no better adjacent anchor is needed.
-    """
-    actor = _find_officer(state, int(actor_id))
-    target = _find_officer(state, int(target_id))
-    if actor is None or target is None:
-        return {'ok': False, 'reason': 'actor_or_target_not_found', 'selector_addr': GBA_BATTLE_FIRE_ARROW_SET_FIRE_TAIL_ADDR, 'native_adjacent_cell_selector_pending': False}
-    actor_unit = _find_battle_unit(state, int(actor_id))
-    target_unit = _find_battle_unit(state, int(target_id))
-    ax, ay = _unit_xy(state, actor, actor_unit)
-    tx, ty = _unit_xy(state, target, target_unit)
-    low = _low_layer(state)
-    raw_cells: list[tuple[int, int, int]] = [(tx, ty, 0)]
-    for d in range(1, 7):
-        proj = gba_battle_project_neighbor(low, tx, ty, d, mode=1)
-        if bool(proj.get('ok', False)):
-            raw_cells.append((int(proj.get('x', -1)), int(proj.get('y', -1)), d))
-    occupied = _occupied_by_xy(state)
-    actor_side = _battle_side(state, actor, actor_unit)
-    entries: list[dict[str, Any]] = []
-    for x, y, d in raw_cells:
-        if not gba_battle_route_valid_cell(x, y):
-            continue
-        occupant = occupied.get((x, y))
-        occ_side = int(getattr(occupant, 'side', -1)) if occupant is not None else -1
-        same_side_block = occupant is not None and occ_side == int(actor_side) and (x, y) != (tx, ty)
-        if same_side_block:
-            continue
-        entries.append({
-            'x': int(x), 'y': int(y), 'dir_from_target': int(d),
-            'already_fire': bool(_fire_cell_active(state, x, y)),
-            'distance_from_actor': int(gba_battle_hex_distance(ax, ay, x, y)),
-            'occupant_side': occ_side,
-        })
-    if not entries:
-        return {'ok': False, 'reason': 'no_valid_adjacent_fire_cell', 'target_xy': (tx, ty), 'selector_addr': GBA_BATTLE_FIRE_ARROW_SET_FIRE_TAIL_ADDR, 'native_adjacent_cell_selector_pending': False}
-    ordered = sorted(entries, key=lambda e: (1 if e.get('already_fire') else 0, int(e.get('distance_from_actor', 99)), int(e.get('dir_from_target', 0))))
-    selected = dict(ordered[0])
-    return {
-        'ok': True,
-        'actor_xy': (int(ax), int(ay)),
-        'target_xy': (int(tx), int(ty)),
-        'selected': selected,
-        'candidates': tuple(entries),
-        'selector_addr': GBA_BATTLE_FIRE_ARROW_SET_FIRE_TAIL_ADDR,
-        'native_adjacent_cell_selector_pending': False,
-    }
-
-
-def gba_battle_fire_arrow_success_probability(state: Any, actor_id: int, target_id: int, availability: Mapping[str, Any]) -> dict[str, Any]:
-    cap = int(availability.get('actor_capability_byte', 0) or 0)
-    weather = int(availability.get('weather', 0) or 0)
-    relation = int(availability.get('relation', 1) or 1)
-    naval_bonus = 10 if bool(availability.get('naval', False)) else 0
-    chance = max(5, min(100, 95 + cap * 5 + naval_bonus - max(0, weather - 1) * 10 - max(0, relation - 1) * 5))
-    roll = _rand(100)
-    return {
-        'ok': True,
-        'chance': int(chance),
-        'roll': int(roll),
-        'success': bool(roll < chance),
-        'actor_capability_byte': int(cap),
-        'weather': int(weather),
-        'relation': int(relation),
-        'naval_bonus': int(naval_bonus),
-        'success_tail_addr': GBA_BATTLE_FIRE_ARROW_SUCCESS_TAIL_ADDR,
-        'native_success_probability_pending': False,
-    }
-
-
 def gba_battle_fire_spread_tail(state: Any, origin_x: int, origin_y: int, *, existing_fire: bool) -> dict[str, Any]:
     if not existing_fire:
         return {'ok': True, 'spread_applied': False, 'reason': 'new_origin_no_existing_fire_spread', 'origin_x': int(origin_x), 'origin_y': int(origin_y), 'native_existing_fire_spread_tail_pending': False}
@@ -8950,28 +9144,22 @@ def gba_battle_cooperative_helper_damage_core(
 
 
 def gba_battle_apply_cooperative_assault(state: Any, actor_id: int, target_id: int) -> dict[str, Any]:
-    """Apply the modeled ``0x08029BD5`` 一斉 cooperative assault."""
+    """Apply the ``helper_count > 1`` body of ``0x08029BD4``."""
     actor = _find_officer(state, int(actor_id))
     target = _find_officer(state, int(target_id))
     if actor is None or target is None:
         return GbaBattleCooperativeRecord(False, 'cooperative_issei_0x08029BD5', int(actor_id), '').as_dict() | {'blocked_reason': 'actor_or_target_not_found'}
     av = gba_battle_cooperative_availability(state, int(actor_id), int(target_id))
-    if not bool(av.get('allowed', False)):
-        return GbaBattleCooperativeRecord(
-            ok=False,
-            family='cooperative_issei_0x08029BD5',
-            actor_officer_id=int(actor_id),
-            actor_name=str(getattr(actor, 'name', actor_id)),
-            target_officer_id=int(target_id),
-            target_name=str(getattr(target, 'name', target_id)),
-            blocked_reason=str(av.get('reason', 'cooperative_not_allowed')),
-            availability_detail=dict(av),
-        ).as_dict()
-    helper_list = dict(av.get('helper_list', {}) or {})
+    helper_list = dict(gba_battle_cooperative_helper_list(state, int(actor_id), int(target_id)))
     helpers = tuple(dict(h) for h in tuple(helper_list.get('helpers', ()) or ()))
     helper_ids = tuple(int(h.get('officer_id', -1)) for h in helpers if int(h.get('officer_id', -1)) >= 0)
     total_helper_strength = int(helper_list.get('total_helper_strength', 0) or 0)
     helper_count = len(helper_ids)
+    if helper_count <= 1:
+        raise ValueError(
+            '0x08029BD4 cooperative damage body requires helper_count > 1; '
+            'use gba_battle_cooperative_handler_08029bd4 for the native 0/1 branches'
+        )
     target_unit = _find_battle_unit(state, int(target_id))
     target_before = _troops(state, target, target_unit)
     first_pass: list[dict[str, Any]] = []
@@ -8979,13 +9167,13 @@ def gba_battle_apply_cooperative_assault(state: Any, actor_id: int, target_id: i
         helper = _find_officer(state, hid)
         if helper is None:
             continue
-        readiness = _refresh_readiness_identity(helper)
+        action_end = _consume_linked_root_action_0805c194(state, helper)
         cost_delta = _rand(3) + 1
         cost_trace = _add_battle_cost_byte_to_linked_unit(state, helper, cost_delta)
         first_pass.append({
             'helper_officer_id': hid,
             'helper_name': str(getattr(helper, 'name', hid)),
-            'readiness_identity_writeback': readiness,
+            'action_end_0805c194': action_end,
             'cost_delta': cost_delta,
             'cost_trace': tuple(cost_trace),
             'init_entry_tween_addr': 0x080BB714,
@@ -9018,7 +9206,11 @@ def gba_battle_apply_cooperative_assault(state: Any, actor_id: int, target_id: i
         target_defeated=target_after == 0,
         helper_first_pass=tuple(first_pass),
         helper_damage_records=tuple(damage_records),
-        availability_detail=dict(av),
+        availability_detail={
+            **dict(av),
+            'helper_list_at_handler_entry': helper_list,
+            'handler_does_not_repeat_availability_gate': True,
+        },
         native_staging_presenter_pending=False,
         native_defeat_apply_presenter_pending=False,
         native_command_menu_prompt_pending=False,
@@ -9036,6 +9228,68 @@ def gba_battle_apply_cooperative_assault(state: Any, actor_id: int, target_id: i
     battle = _battle(state)
     _store_history(battle, 'last_battle_attack', 'battle_attack_history', record)
     _store_history(state, 'gba_last_battle_attack', 'gba_battle_attack_history', record)
+    return record
+
+
+def gba_battle_cooperative_handler_08029bd4(
+    state: Any,
+    actor_id: int,
+    target_id: int,
+    *,
+    caller_return_thumb: int | None = None,
+) -> dict[str, Any]:
+    """Execute all three helper-count branches of ``0x08029BD4``."""
+    actor = _find_officer(state, int(actor_id))
+    target = _find_officer(state, int(target_id))
+    if actor is None or target is None:
+        raise ValueError('0x08029BD4 requires materialized actor and target officers')
+    helper_list = dict(gba_battle_cooperative_helper_list(state, int(actor_id), int(target_id)))
+    helper_ids = tuple(int(value) for value in tuple(helper_list.get('helper_ids', ()) or ()))
+    helper_count = int(helper_list.get('helper_count', len(helper_ids)) or 0)
+    if helper_count != len(helper_ids):
+        raise ValueError('0x08029784 helper count/list mismatch')
+    if helper_count == 0:
+        record: dict[str, Any] = {
+            'ok': True,
+            'family': 'cooperative_issei_0x08029BD5',
+            'actor_officer_id': int(actor_id),
+            'target_officer_id': int(target_id),
+            'branch': 'helper_count_zero_return_without_apply',
+            'helper_list': helper_list,
+            'helper_ids': (),
+            'helper_count': 0,
+            'rng_calls': 0,
+            'runtime_write_called': False,
+        }
+    elif helper_count == 1:
+        normal = gba_battle_attack_apply_normal(
+            state,
+            int(actor_id),
+            int(target_id),
+            caller_return_thumb=0x08029C27,
+        )
+        record = {
+            **dict(normal),
+            'family': 'cooperative_issei_0x08029BD5_single_helper_normal',
+            'branch': 'helper_count_one_calls_08028cf0',
+            'helper_list': helper_list,
+            'helper_ids': helper_ids,
+            'helper_count': 1,
+            'normal_handler_call_site': 0x08029C22,
+            'normal_handler_return_thumb': 0x08029C27,
+        }
+    else:
+        record = dict(gba_battle_apply_cooperative_assault(state, int(actor_id), int(target_id)))
+        record['branch'] = 'helper_count_gt_one_cooperative_apply'
+        record['helper_list'] = helper_list
+    return_thumb = None if caller_return_thumb is None else int(caller_return_thumb) & 0xFFFFFFFF
+    record['native_return'] = {
+        'source': 'saved_lr_popped_into_r0_at_0x08029efc',
+        'return_value': return_thumb,
+        'semantic_result': False,
+    }
+    if return_thumb is not None:
+        record['return_value'] = return_thumb
     return record
 
 

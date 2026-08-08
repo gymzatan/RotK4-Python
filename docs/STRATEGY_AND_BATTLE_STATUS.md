@@ -366,6 +366,11 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `+0x12` 互伤、归零 `+0x14/+0x15` 清理、linked-root `+0x16/+0x1A`
   action-end、linked member `+0x07` cost，并保持 runtime-A、battle global、位置、
   朝向和 route-work 不变；双方同时归零时先执行 target 击破分支。
+- enemy raw slot `1..6` 的 `一斉/弩射/火矢/突撃/一騎/発石` 也已逐项接入：
+  六段完整 body、`24/13/17/1/7/15` 个 BL、direct caller、saved-LR return 与
+  `r0=selected/r1=target` 参数桥均有 ROM anchor。focused diff 覆盖一斉 count
+  `0/1/>1`、四类伤害 action-end、火矢天气/marker、决斗接受/拒绝及 init summary；
+  所有路径保持 route-work，不实现相邻命令或默认目标 fallback。
 - `0x0804BC0C` 清 `0x0200FB0C/+0x0E` paired latch，`0x0804BD64` 只按
   selected linked-root action-ended bit 返回；完整 body hash、`0x0804C00C` 的 5 个、
   `0x0804C200` 的 20 个、`0x0804BC54` 的 17 个和 `0x0804BD8C` 的 30 个 Thumb
@@ -415,10 +420,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
-  `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler；
-  C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥已接入，不能据此宣称其余普通玩家
-  行动或战场 COM 已闭合。
+- `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用和
+  `0x08032EF0` 的 11 个具体 handler；C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥
+  与 2C85C 七个 handler 已接入，不能据此宣称 primary 行动选择或战场 COM 已闭合。
 - `0x080506E4` decisive continuation，以及 selector `4` 之后与 presenter、
   side-switch、round/battle end 的完整关系。
 

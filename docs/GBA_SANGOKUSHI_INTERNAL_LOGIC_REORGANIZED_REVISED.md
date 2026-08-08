@@ -6698,8 +6698,9 @@ return 1
       - BC54 本体不读写 readiness，不改当前位置、朝向、目标、命中、伤害、接触、
         地形或 route-work；直接状态写入只有 overlay latch，以及友军成功切换时的
         `0x0200FA3C`。`0x08032EF0/0x0802C85C` 两个 dispatcher 本体也不拥有这些
-        动作写入；具体 handler 副作用仍由各自未闭合边界负责，AE20 只拥有已闭合的
-        `[5]/[6]` 转换
+        动作写入。2C85C 的七个 table handler 已分别接入并把副作用归属到 handler；
+        32EF0 的 11 个 primary handler 仍是独立开放边界。AE20 只拥有已闭合的
+        `[5]/[6]` 结果转换
 
     - **battle-side reinforcement deployment / occupied-target resolver**
 
@@ -6817,10 +6818,17 @@ epilogue:
     地形、route-work、runtime-A/B 或 `0x02013500`；UI object 写入属于
     `0x080BF360/0x080BC254`，动作状态写入属于具体 handler
 - Python `gba_battle_enemy_target_menu_dispatcher_0802c85c` 已按上面控制流可执行：
-  - internal availability、local 坐标、visible choice 和具体 handler 都是显式下层输入
+  - internal availability、local 坐标和 visible choice 是显式下层输入；选中后必须
+    三选一：显式 handler trace、slot 0 的可执行 `0x08028CF0`、或 slot 1..6 的
+    可执行具体 handler。缺项、重复提供或向非对应 slot 注入参数均直接报错
   - 校验 7 项 count/table、availability 的 selected/target、raw slot、command id、
     handler pointer 与 handler selected/target；handler `r0` 只作 trace，不作为
     dispatcher 返回
+  - slot `1/2/3/4/6` 不接收额外行为输入；slot `5` 只接收布尔值
+    `duel_challenge_accepted_0802afbc`，不从玩法或状态推断接受结果
+  - 可执行 handler 前后统一快照 runtime-A、runtime-B、battle global、current-city
+    work、init-work、route-work、全部 unit 的坐标/朝向/兵力/readiness/flags 和 RNG；
+    dispatcher 的 direct-write 标志由真实差分生成，不把 handler 写入误归给 2C85C
   - 三类退出均返回唯一 caller 的 saved-LR 值 `0x0804BCD1`；BC54 executable mode
     记录并忽略该值，再执行 live raw-state `0x0804AE20` 转换
 - ROM 固定证据：
@@ -6839,6 +6847,51 @@ epilogue:
 0802C8C2->0805A738  0802C8D2->0805A75C  0802C8E0->080363A8
 0802C908->080BF360  0802C916->080BC254  0802C9CA->080CBB3C
 ```
+
+#### enemy-target 七个具体 handler 的可执行桥
+
+`0x081E362C` 的七个 handler 现已全部在 dispatcher 下可执行。共同入口是
+`r0=selected_officer`、`r1=target_officer`；`0x080CBB3C` 令 handler 的 LR 为
+`0x0802C9CF`。六个非常规 handler 都在各自 epilogue 把保存 LR 装入 `r0`，没有业务
+返回值；随后 2C85C 再把自己的保存 LR 装入 `r0=0x0804BCD1`。body、完整 BL 表和
+direct caller 的固定证据如下：
+
+| slot | body 与 SHA-256 | BL 数 | direct BL caller |
+|---|---|---:|---|
+| `1 / 一斉` | `0x08029BD4..0x08029F04`, `705dae7096350dc919ab67d51faae5c54b079a9b4ecb1c542acaa89ffa41acff` | 24 | `0x080269C0/0x08026E10/0x08026FE8` |
+| `2 / 弩射` | `0x0802A538..0x0802A60C`, `986efcb3169e1102002b0136b3bd5d308dfe795d2ba88b3b91a3557b9d910b87` | 13 | `0x080267B6` |
+| `3 / 火矢` | `0x0802A8F0..0x0802A9F8`, `fcb4185f9519d44195c7d4a25e71c7edf0b49df33eb760fb70abe7da7f842530` | 17 | `0x080267D2` |
+| `4 / 突撃` | `0x0802975C..0x08029784`, `6ae6a5ae1282c4e62c041b8e4666ef70d863dd3b0695e8636ec9532e7c887ddc` | 1 | `0x0802691A` |
+| `5 / 一騎` | `0x0802B3B8..0x0802B464`, `bb9052d9eca0e8c077341525267686a20e2681edc522f387068166a56698975e` | 7 | `0x08026B82` |
+| `6 / 発石` | `0x0802B620..0x0802B720`, `8fa1e21050c0f90210257044baf5986ad285fa1d891f8ff68cac8e3fcf26d202` | 15 | `0x080266C8` |
+
+handler 与 availability builder 的职责必须分开：`0x0802C658` 决定 slot 是否可见；
+一旦 2C85C 已经 dispatch，弩射、火矢、突撃、発石和 `一斉 count>1` body 不再执行
+第二套 availability reject，也不在失败时改选别的命令。Python 为说明 trace 读取同一
+predicate 的字段，但不把它当作 apply gate。缺失 actor/target/raw mirror 属于不完整
+调用环境并直接报错，不构造 ROM 中不存在的无目标或资源 fallback。
+
+各 slot 的状态归属为：
+
+- `一斉` 先由 `0x08029784` 建 helper list。count `0` 原样返回且零 RNG/零写入；
+  count `1` 在 `0x08029C22` 调 `0x08028CF0`，该内层 native return 是
+  `0x08029C27`；count `>1` 对每个 helper 调 `0x0805C194`、`0x080BB714`、
+  `rand(3)+1 -> 0x0805B88C`，再按 helper 顺序伤害双方。count `>1` 结束的是所有
+  helper 的 linked root，不额外结束一个抽象 actor。
+- `弩射`、`火矢`、`突撃`、`発石` 的成功 apply 都在各自伤害/击破 tail 后调用
+  `0x0805C194(actor, get_runtimeB_16(actor))`，把 linked-root `+0x16` 清零并置
+  `+0x1A bit 0x80`，最后仅一次 `rand(3)+1` 增加 linked-member `+0x07` cost。
+  位置、朝向和 route-work 不变；route-work 不清理。
+- `一騎` 的 `0x0802AFBC` 返回 `0` 时立即退出，零 RNG且 runtime-A/B、init-work、
+  battle global、current-city work 和 route-work 均不变。返回非零时先执行已闭合的
+  duel resolver，再取 `0x0803FE9C()` 当前 mode，沿 `0x0805A890` ring 扫描；每个
+  nondelegated 且 readiness 非零的 row 经 `0x080BB660` 重新置 active，最后调用
+  `0x080BB7C8` 重建五 halfword summary。该 wrapper 的七个 BL 中没有
+  `0x0805C194`，不能把 duel 接受误写成普通攻击的 action-end tail。
+- focused 前后差分覆盖 runtime-A/B、`0x02013500`、current-city work、init-work、
+  所有 unit 的坐标/朝向/兵力/readiness/flags、route-work 与 RNG。普通伤害 handler
+  写 runtime-B，duel 接受 tail 可写 init-work；fixture 证明所有六个 handler 均保持
+  route-work，dispatcher 本体不执行 route cleanup。
 
 - `0x080BF360` 本身现在也已可再收紧一层：
   - 它不只是 generic menu builder
@@ -6913,7 +6966,8 @@ elif get_runtimeB_12(actor) == 0:
     - Python `gba_battle_attack_apply_normal` 已按该顺序执行严格 RNG、互伤、linked-root
       action-end、cost、target-first defeat branch 和 raw runtime-B 同步；
       `gba_battle_enemy_target_menu_dispatcher_0802c85c` 的 raw slot 0 可直接执行它，
-      其余六个 slot 仍要求显式下层 trace，不选择相邻或默认 handler
+      raw slot 1..6 也已绑定各自 exact executable handler；调用者仍可选择显式 trace
+      做隔离取证，但任何缺失或不一致输入都不会选择相邻/default handler
     - ROM 固定证据：
       - even code body `0x08028CF0..0x08028DC8`，216 bytes，SHA-256 =
         `0fc7895badb4c24fc1b44801d1f38c195866c726e13c085f41583bca71eac9af`
@@ -7089,8 +7143,10 @@ current_side = 0x0803FF80(0x0200F450[2])
 
       - `0x0804D6BC(x, y, out_list)` = current-turn opposite-side local-neighbor count/list wrapper + `mode_bit = 1`
       - `0x0804D724(unit, out_list)` = around-unit opposite-side local-neighbor count/list wrapper + `mode_bit = 1`
-    - 若 count `== 1` 直接回落到 `index 0 / 0x08028CF1`
-    - 若 count `> 1` 则进入 cooperative / surrounding assault family；公开 short label 现可 final 成 `一斉`
+    - count `== 0` 直接走 epilogue：不调用攻击、不耗 RNG、不写 runtime/init/global
+    - count `== 1` 在 `0x08029C22` 直接调用 even entry `0x08028CF0`，内层返回
+      `0x08029C27` 后继续走本 handler epilogue
+    - count `> 1` 才进入 cooperative / surrounding assault family；公开 short label 现可 final 成 `一斉`
     - `0x08029BD5` 的 exact apply 现已可固定成：
 
 ```text
@@ -7113,6 +7169,13 @@ prepend target + target_loss to the same presenter list
 0x080378D4(target, target_loss, 1)
 sweep helper_list again and route any zeroed helper through 0x0805E788(...)
 ```
+
+      - handler 本体不重复 `统率>0x45` availability gate；该 gate 只属于
+        `0x0802C658` 的 slot 构造。count `>1` 第一遍对每个 helper 的 linked root
+        执行 `0x0805C194`，因此 readiness 归零/action-ended 的准确归属是 helper list，
+        不是另造一个 selected-actor tail。route-work、位置与朝向均保持不变
+      - `0x08029EFC pop {r0}; 0x08029EFE bx r0` 表明 handler 没有业务返回值；
+        2C85C 间接调用时 native `r0=0x0802C9CF`
 
       - `0x0803BC54(target, helper_list, helper_count)` = cooperative-assault staging / presenter wrapper
         - exact flow：
@@ -7522,21 +7585,25 @@ else:
 actor_score = 0x08029F04(actor, 0)
 target_score = 0x08029F04(target, 0)
 
-temp =
-    floor(
-        actor_score * base
-        / 0x08070FB0(get_runtimeB_12(target) - target_score)
-    )
-
-temp = floor(temp * 6 / (0x08028820(target, actor) + 2))
+den_input = (get_runtimeB_12(target) - target_score) & 0xFFFF
+den = 0x08070FB0(den_input)
+temp = 0x0807104C(actor_score, base, den)
+temp = 0x0807104C(temp, 6, 0x08028820(target, actor) + 2)
 
 if actor passes 0x0805BABC(actor) != 0:
-    temp = floor(temp * 3 / 2)
+    temp = 0x0807104C(temp, 3, 2)
 if actor passes 0x0805BAE8(actor) != 0:
-    temp *= 3
+    temp = (temp * 3) & 0xFFFF
 
-damage = floor(temp * (rand(40) + 80) / 100) + 10
+damage = (0x0807104C(temp, rand(40) + 80, 100) + 10) & 0xFFFF
 ```
+
+      - `0x08070FB0(value)` 的数值语义是 `isqrt(value & 0xFFFF)`；函数整段
+        `0x08070FB0..0x0807104C` 的 SHA-256 为
+        `c9b33e5f1a278ccc02b929ab008da5f70d5a689147cf072a79286426977fa905`
+      - `0x0807104C(a,b,c)` 每个参数先截成 u16；`c==0` 返回 `0xFFFF`，否则返回
+        `floor((a*b)/c) & 0xFFFF`。因此 `target_troops < target_score` 不是负数开方，
+        而是先发生 u16 下溢；denominator 为零也不允许用 Python 防零默认值替代
 
       - `0x0802A539(actor, target)` 的 apply tail 也已 exact：
 
@@ -7555,14 +7622,102 @@ else:
 0x0805C194(actor, get_runtimeB_16(actor))
 0x0805B88C(actor, rand(3) + 1)
 ```
+
+      - handler body 不重复 ranged availability；到达 apply 后固定执行一次 damage
+        RNG 和一次 cost RNG。`0x0805C194` 在 damage/击破分支之后发生，写 linked-root
+        readiness/action-ended；位置、朝向、battle global 与 route-work 不变
+      - `0x0802A608 pop {r0}; 0x0802A60A bx r0`，经 2C85C 调用时 native
+        `r0=0x0802C9CF`
   - `index 3 / 0x0802A8F1`：
     - availability = `0x0805B820(current_selected) != 0 && !0x0803F000() && battle_work[0x0D] not in {3,4}`
     - 也就是：
       - actor 的 linked-root `runtime-B +0x18` raw capability byte 非零
       - 必须是海戦
       - `0x0200F3EC[0x0D]` 不能是 `3 / 4`
-    - success tail `0x0802A764 -> 0x0802A674 -> 0x0803E968(x, y, 1)` 会向邻接格写 fire bit
     - 属于 **incendiary / 火矢 family**
+    - `0x0802A8F0(actor,target)` 的 outer apply 顺序是：
+
+```text
+0x0805A780(actor, ...)
+0x0805B84C(target)
+0x0803C3C8(actor, target, 0)
+damage_core = 0x0802A06C(actor, target)
+damage = 0x0807104C(damage_core, 8, 5)
+0x0802A4E0(target, damage)
+0x0805AD9C(target, damage)
+0x08037880(target)
+0x0802A764(actor, target)
+
+if get_runtimeB_12(target) == 0:
+    0x0805E788(target, 0x0805BC24(actor), 1, 0)
+else:
+    0x0802A2D0(actor, target, 0, 0)
+
+0x0805C194(actor, get_runtimeB_16(actor))
+0x0805B88C(actor, rand(3) + 1)
+```
+
+    - 这里 `0x0807104C` 的 u16/除零语义与弩射相同。outer body 不重复 capability、
+      海战或天气 availability gate；若它被直接调用，天气 `3/4` 仍会先做伤害，只有
+      `0x0802A764` 自身跳过起火概率 RNG。最后总会执行 linked-root action-end 和
+      一次 cost RNG；`runtime-B +0x18` capability byte 不扣减
+    - `0x0802A764(actor,target)` 的起火 tail 为：
+
+```text
+if current_city_work[0x0D] in {3, 4}:
+    return                              # 此 tail 零 RNG、零 fire 写入
+
+special = 0x0803EF78()
+marker_adjacent = 0x0803E518(target_x, target_y)
+
+if special:
+    chance = max(0, score(actor, 2) + 16 - score(target, 2))
+elif marker_adjacent:
+    chance = 100
+else:
+    terrain = 0x0803EC88(target_x, target_y) & 0x0F
+    chance = max(
+        0,
+        score(actor, 8)
+        + *(u8*)(0x081E3AE2 + terrain) * 8
+        - ((score(target, 8) >> 1) + 90),
+    )
+
+chance = min(chance, 100)
+if rand(100) < chance:
+    if 0x0803E518(target_x, target_y):
+        0x0802A6D0()                    # marker 周围 direction 0..6
+    else:
+        0x0802A674(target_x, target_y)  # 目标格 fire bit
+```
+
+    - `score(unit,divisor) = (isqrt(troops & 0xFFFF) + floor((B14+B15)/divisor))
+      & 0xFFFF`，对应 `0x0802A60C`。`0x0803EF78` 仅在 current-city-work
+      `+0x10 != 0` 且 map class `+0x0C` 落在 `0x13..0x15` 时非零；旧的
+      `0x12..0x15` 范围不成立
+    - `0x0803E518` 还要求 `+0x10 != 0`、EF78 为零、`0x0803FE48()==0`，再把
+      target 的 direction `0..6` 投影格与 marker `+0x32/+0x33` 比较。起火成功后
+      marker path 的 `0x0802A6D0` 对 marker 周围 direction `0..6` 写 fire，并经
+      `0x0803E5D0` 清 `+0x13 bit0`、把 `+0x32/+0x33` 写成 `0xFF`
+    - weather-3 fixture 的完整 RNG upper 仅为 `(40,3)`；marker 强制成功 fixture
+      为 `(40,100,3)`。前者证明 A764 不耗概率 RNG，后者证明 damage、概率、cost
+      的先后顺序以及多格 spread/current-city-work 清理
+    - tail 的独立 ROM body hash 为：`0x0802A60C..0x0802A674`
+      `e6ad052f9ed0f04873033ee6827190bd382f359179504baa381ffa4d16c11e6f`；
+      `0x0802A674..0x0802A6D0`
+      `0e7290d42127bd86badc3a368f7ec8cd7153ce4d32c39f66e23af5fef59868a1`；
+      `0x0802A6D0..0x0802A764`
+      `f7b7a1ff97a92aacf9f00db7457e97a609d3dbb1a56da66ddb1335c97edc4ad4`；
+      `0x0802A764..0x0802A8F0`
+      `457ac9abe2720b1fc60598d74e085413e100d68cf806638d0e8390b1b709e754`；
+      `0x0803E518..0x0803E5D0`
+      `6b2ccbb6fdc8b27c4f848ae127663d93022a1b72481aecf8b11f4121c164207c`；
+      `0x0803E5D0..0x0803E63C`
+      `69b28ef92432906268923fe3354aca24be8e9b5958122a010c99de6c5f85e153`；
+      `0x0803EF78..0x0803EFBC`
+      `a81e3849d6a8b4bbcb63167939b5e949b907449bf4745624dabead65729ddec6`
+    - `0x0802A9F4 pop {r0}; 0x0802A9F6 bx r0`，经 2C85C 调用时 native
+      `r0=0x0802C9CF`
   - `index 4 / 0x0802975D`：
     - availability = `0x0802C028(actor, target)`，现已 exact：
 
@@ -7712,6 +7867,13 @@ return 0xFF
 ```
         - 因而 `0x08029354` 不只是“打一轮伤害”，而是：
           - **enemy-target direct assault family with repeat-count, rare officer-wound side effect, and follow-up placement gate**
+        - `0x0802975C` 到达后不重复 `0x0802C028` availability；它唯一的 BL 是
+          `0x08029778 -> 0x08029354`。`0x08029354` 的完成 tail 执行 selected actor
+          linked-root 的 `0x0805C194` 和一次 `rand(3)+1` cost，位置/朝向/route-work
+          不变；follow-up placement 属于这颗 body 内已记录的显式分支，不是失败时
+          改选移动或通常攻击
+        - `0x08029780 pop {r0}; 0x08029782 bx r0`，经 2C85C 调用时 native
+          `r0=0x0802C9CF`
   - `index 5 / 0x0802B3B9`：
     - availability = `0x0802C500(actor, target, relation)`，现已 exact：
 
@@ -7743,6 +7905,22 @@ return relation * relation + terrain_mix * terrain_mix <= 0x3D
     - `0x0802AFBC` 用 `0x081E3594` 直接弹 `誰が一騎討ちを\n仕掛けますか？ / 誰が一騎討ちを\n受けますか？`
     - `0x081E35AB = 一騎討ちを挑んできました`
     - 属于 **一騎討ち family**
+    - `0x0802B3B8` 必须保留 `0x0802AFBC` 的原始返回分支：返回 `0` 时直接
+      epilogue，零 RNG/零状态写入；返回非零时执行 duel resolver，然后按
+      `0x0803FE9C -> 0x0805A890` 扫 current-mode ring，对 nondelegated 且 readiness
+      非零的 row 调 `0x080BB660`，最后 `0x080BB7C8` 重建 init summary。Python
+      只接受显式布尔 `duel_challenge_accepted_0802afbc`，不猜 UI 决定
+    - wrapper 的完整七个 BL 为：
+
+```text
+0802B3D4->0802AFBC  0802B3E6->0803FE9C  0802B40A->0805A890
+0802B418->0805BE20  0802B42A->0805B044  0802B43E->080BB660
+0802B454->080BB7C8
+```
+
+    - `0x0802B45C` epilogue 把保存 LR 装入 `r0`；经 2C85C 调用时 native
+      `r0=0x0802C9CF`。此 wrapper 没有 `0x0805C194`，接受决斗不能等同于普通
+      attack handler 的 readiness/action-end 写入
   - `index 6 / 0x0802B621`：
     - availability = `0x0802C560(actor, target, relation)`，现已 exact：
 
@@ -7775,20 +7953,17 @@ elif target_tag == 15:
 actor_score = 0x08029F04(actor, 1)
 target_score = 0x08029F04(target, 1)
 
-temp =
-    floor(
-        actor_score * base
-        / 0x08070FB0(get_runtimeB_12(target) - target_score)
-    )
-
-temp = floor(temp * 6 / (0x08028820(target, actor) + 1))
-damage_core = floor(temp * (rand(40) + 80) / 100) + 10
+den_input = (get_runtimeB_12(target) - target_score) & 0xFFFF
+den = 0x08070FB0(den_input)
+temp = 0x0807104C(actor_score, base, den)
+temp = 0x0807104C(temp, 6, 0x08028820(target, actor) + 1)
+damage_core = (0x0807104C(temp, rand(40) + 80, 100) + 10) & 0xFFFF
 ```
 
     - `0x0802B621(actor, target)` 的 direct-hit apply 也已 exact：
 
 ```text
-damage = 0x0802B4F8(actor, target) + 200
+damage = (0x0802B4F8(actor, target) + 200) & 0xFFFF
 
 0x0802B464(actor, get_unit_x(target), get_unit_y(target))   ; impact-cell effect / presenter family
 0x080378D4(target, damage, 0)
@@ -7803,6 +7978,14 @@ else:
 0x0805C194(actor, get_runtimeB_16(actor))
 0x0805B88C(actor, rand(3) + 1)
 ```
+
+    - denominator 的 u16 下溢、`0x08070FB0` 整数平方根、`0x0807104C` 除零返回
+      `0xFFFF` 和每步低 16 位截断均与弩射相同；`+200` 也在 u16 上回绕
+    - handler body 不重复 catapult availability；到达后严格一次 damage RNG、一次
+      cost RNG，并在 damage/defeat tail 后由 `0x0805C194` 结束 linked-root action。
+      runtime-A、battle global、位置、朝向与 route-work 不变
+    - `0x0802B71C` epilogue 把保存 LR 装入 `r0`；经 2C85C 调用时 native
+      `r0=0x0802C9CF`
 
 其中已锁定的一条是：
 
@@ -10313,8 +10496,9 @@ while True:
       `0x0804C088`、`0x0804AF68`、`0x0804C00C/0x0804C200`、
       `0x0804BC0C/0x0804BD64` 和 `0x0804BD8C` context target bridge 已接入，
       但 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
-      `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler
-      和其余下层结果本体仍开放；`0x0802F7B4` optional-contact chooser、
+      `0x08032EF0` 的 11 个具体 handler 和其余 primary 下层结果本体仍开放；
+      `0x0802C85C` 的七个具体 handler 已可执行，但这只闭合 enemy-target apply
+      bridge，不代表其选择优先级或 full battle AI 已闭合。`0x0802F7B4` optional-contact chooser、
       `0x0802BF6C` 门攻击与 `0x0803090C` 空格移动 apply tail 已闭合，且 full-ROM caller 集
       排除独立玩家待机 handler；
       `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE` 已按当前
@@ -16811,13 +16995,13 @@ GBA ROM instead of Python-side procedural shells.
   select skills from helper members. `battle_gameplay_audit.py` covers packet
   triplet preservation, one visible unit, linked-next chain, combat-power group
   collection, and helper-only skill capability selection.
-- fire-arrow menu/runtime flow now records enemy-target menu index `3`,
-  out-flag offset `0x06`, `0x0805B820` linked-root runtime-B `+0x18`
-  capability-byte reads, and the `0x0802A8F1 -> 0x0802A764 -> 0x0802A674`
-  fire-bit tail. The `+0x18` byte is treated as a capability byte and is not
-  decremented by 火矢; the consumed resource is the battle action-cost byte.
-  `battle_gameplay_audit.py` covers success, weather rejection, non-naval
-  rejection, menu index/out-flag metadata, and unchanged `+0x18` before/after.
+- 火矢已按 enemy-target slot `3` / out-flag `+0x06` 接入完整 handler：
+  `0x0802A8F0 -> 0x0802A06C -> 0x0807104C(8,5) -> 0x0802A764`，之后执行
+  击破/存活 tail、`0x0805C194` action-end 和 `rand(3)+1` cost。`0x0805B820`
+  读取的 linked-root runtime-B `+0x18` 是 availability capability byte，不因火矢
+  扣减。`0x0802A764` 已覆盖天气 `3/4` 零概率 RNG、special-map score、marker
+  邻接强制 100、`0x081E3AE2` 地形表、目标格起火、marker 七方向 spread 与 marker
+  清除；fixed RNG 和 raw diff 已进入 `battle_gameplay_audit.py`。
 
 ### Live Initial Deployment Coverage
 

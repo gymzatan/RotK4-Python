@@ -30,19 +30,19 @@
 
 ## 当前迭代
 
-- 当前边界：闭合 `0x0802C85C` 的六个非 `通常` enemy-target handler：
-  `0x08029BD5`、`0x0802A539`、`0x0802A8F1`、`0x0802975D`、`0x0802B3B9`、
-  `0x0802B621`，把既有 command apply 与 dispatcher 的真实参数/返回桥逐项对齐。
-- 每个 handler 固定完整 body、BL 顺序、direct caller、`r0=selected/r1=target`
-  入口、saved-LR/native return，以及 `0x081E361C/0x081E362C` raw slot 对应。
-- 分别记录 availability、无目标、资源不足、命中/失败、伤害、readiness、
-  action-ended、runtime-A/B、battle global、route-work 和 RNG 前后差分；ROM 没有
-  fallback 的分支不得改走相邻 handler。
+- 当前边界：闭合 `0x08032EF0` 的 11 个 primary-menu handler executable bridge，
+  把 `0x081E373E/0x081E3754` 每个 raw slot 与真实 handler 参数、返回和 apply tail
+  对齐。
+- 逐 handler 固定完整 body、BL 顺序、direct caller、入口寄存器、saved-LR/native
+  return；区分 command `1` 的 `0x08032B44` predispatch 与实际 handler 副作用。
+- 分别记录取消、无目标、无路径、资源不足和 action 失败的原始分支，以及
+  readiness/action-ended、位置/朝向、runtime-A/B、init/global/route 和 RNG 前后差分；
+  不得改走相邻 handler 或设计默认动作。
 - 预计修改 `battle_contact.py`、`battle_loop.py`、`battle_gameplay_audit.py` 和对应
-  中文技术文档；先跑逐 handler focused fixture，再跑 gameplay、UI、interactive、
-  save/load、battle-AI 与 source/package regression。
-- 明确不包含：`0x08032EF0` 其余 primary handler、完整战场 COM action priority、
-  mid-step `0x08030DE2` 独立 UI 调度和 `0x080506E4` 决战 continuation。
+  中文技术文档；先做逐 slot ROM/caller inventory，再按确认独立的 handler 顺序接入，
+  每次跑 focused fixture 与相称回归。
+- 明确不包含：完整战场 COM action priority、mid-step `0x08030DE2` 独立 UI 调度、
+  `0x080506E4` 决战 continuation 和尚未证明的 round/battle end 上层语义。
 
 ## 协作仓库状态
 
@@ -274,8 +274,8 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   已接入；`0x0804BC0C/0x0804BD64/0x0804BD8C` 的 overlay、chooser、empty
   move/gate、occupied return 和 shared tail 也已接入。`0x0804BC54` 的同 root、
   敌方 menu、友军 gate/rebind 控制和 BD8C executable bridge 已闭合；其调用的
-  `0x08032EF0/0x0802C85C` 两个 dispatcher 已闭合；两张表的具体 handler 与
-  其余普通行动 handler 仍开放。
+  `0x08032EF0/0x0802C85C` 两个 dispatcher 已闭合；2C85C 七个具体 handler 已
+  可执行，32EF0 的 11 个 primary handler 与其余普通行动选择仍开放。
 - `0x0804BC54..0x0804BD64` 完整 body、17 个 Thumb BL 顺序、三类 target、五个
   friendly reject gate、shared-tail `0/1` 和 return `2` selected-root 写入已闭合；
   focused diff 证明 BC54 自身不改 runtime-A/B、init-work、`0x02013500` 或
@@ -289,11 +289,17 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   caller、`0x081E361C/0x081E362C` 两张 7-entry table、`0x080CBB3C` thunk、
   outer/inner availability、target sentinel、visible mapping、七个 pointer、寄存器
   bridge 和 saved-LR epilogue 均有 ROM/raw fixture；count-zero、cancel、handler 三类
-  退出都返回 `0x0804BCD1`；除 `通常` 外的六个 handler 副作用仍开放。
+  退出都返回 `0x0804BCD1`。
 - `0x08028CF1/0x08028CF0` enemy-target `通常` handler 已闭合：216-byte body、
   13 个 BL、七个 direct caller、`0x081E362C` table pointer、actor/target 参数、
   严格 RNG、双方互伤、linked-root action-end、linked-member cost、target-first
   击破与 saved-LR return 都有 ROM/Unicorn/raw fixture；slot 0 已接入 2C85C。
+- `0x08029BD5/0x0802A539/0x0802A8F1/0x0802975D/0x0802B3B9/0x0802B621`
+  六个非常规 handler 已闭合并接入 2C85C：完整 body hash、`24/13/17/1/7/15`
+  个 BL、全部 direct caller、`r0=selected/r1=target`、handler `r0=0x0802C9CF`
+  和 dispatcher `r0=0x0804BCD1` 均有 ROM fixture。raw diff 覆盖一斉 count
+  `0/1/>1`、弩射/火矢/突撃/発石伤害与 action-end、火矢天气及 marker spread、
+  一騎接受/拒绝和 init-active refresh；所有路径保持 route-work，且不选择 fallback。
 - `0x0804C990/0x0804CA38/0x0804CA7C/0x0804CB40` 的待机恢复与火格处理已闭合：
   函数体、BL、唯一 caller、saved-LR 返回、mode-next/linked-next 遍历、每成员恢复、
   伤兵 cap、兵力归零、runtime-B `+0x12/+0x14/+0x15/+0x1A`、side-local 粮与
@@ -335,7 +341,8 @@ legacy faithful-COM policy exclusions: OK
 alliance candidate head preappend 0x0801AA80: OK
 strategic audit: 226/226 OK
 strategic smoke: problem_count 0
-battle selected/occupied/primary/enemy-menu/normal-handler ROM/body/BL/raw-diff focused audit: OK
+battle selected/occupied/primary/enemy-menu/seven-handler ROM/body/BL/caller/native-return/raw-diff focused audit: OK
+battle fire-arrow u16/weather/marker-spread ROM/hash/RNG/raw-diff focused audit: OK
 battle TAIKI_KAIFUKU/TAIKI_FIRE ROM/body/BL/raw-diff focused audit: OK
 battle result 0x0804AE20 ROM/body/BL/caller/raw-diff focused audit: OK
 battle empty-cell move 0x0803090C ROM/body/BL/caller/RNG/route/raw-diff focused audit: OK
@@ -343,7 +350,9 @@ battle local target 0x0802F7B4 ROM/body/BL/caller/native-return/raw-diff focused
 battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit: OK
 battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
 battle gameplay audit: 76/76 OK
-battle AI regression: FAILED, scene-loop battle init-work raw mirror not materialized
+battle AI regression: FAILED, command corpus reaches scene loop after exact 0x64-byte current-city-work fixture; scene-loop battle init-work raw mirror not materialized
+battle command-label regression: 34/34 OK
+battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
 target-slot long-run: OK, scenarios=6, months=216, expected=4/4
 target-slot long-run: planner=4114, decisions=2188, RNG requests=772647
 target-slot long-run: unexplained=0, raw_mismatches=0, stale_slots=0, chain_issues=0
@@ -365,7 +374,7 @@ source-only package import: 68/68
 source-only entrypoints: 12/19
 war-flow UI audit: FAILED, chs reinforcement gold expected=880 actual=3280
 battle UI / four-language interactive flow / four-language battle save-load: OK
-modified-file py_compile: OK, 8 files
+modified-file py_compile: OK, 4 Python files
 strict save/schema regression: 4/4
 package manifest regression: 4/4, scripts=68
 ```

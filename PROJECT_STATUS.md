@@ -62,7 +62,7 @@
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map、移动、显式可选接触确认与目标选择 | mid-step 接触 UI 时点和每个 transient state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、精确攻门、撤退、结算 | 其余 handler 的完整地址覆盖 |
-| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher、`0x0802C85C` enemy-target dispatcher及其 `通常` handler、`0x08023780` 稳定候选顺序、TAIKI 与结果转换已接入并有 ROM fixture | 其余菜单 handler、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
+| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x08023780` 稳定候选顺序、TAIKI 与结果转换已接入并有 ROM fixture | `0x08032EF0` primary handler、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
 | Save/load 与 RNG continuation | 已实现并有回归覆盖 | runtime save/load 和 RNG seed 恢复 | 完整卡带 storage/UI 对等 |
 | 文本/localization/UI presenter | 已实现且许多局部闭合 | 多语言 runtime 和许多已解码 presenter helper | 完整 frame/input/DMA/VRAM 等价 |
 | 玩家可见事件日志 | 子系统级开放 | 部分 annual 和 strategic event 已记录 | 全部可见事件、干净 schema、无诊断泄漏 |
@@ -469,6 +469,13 @@ runtime 结果。
   13 个 BL、七个 direct caller、table pointer 和 saved-LR return 均已固定；互伤、
   linked-root action-end、linked-member cost、target-first 击破分支与 runtime-B raw
   写回有四种存亡 fixture，runtime-A、battle global、位置、朝向、route-work 保持不变。
+- `0x08029BD5/0x0802A539/0x0802A8F1/0x0802975D/0x0802B3B9/0x0802B621`
+  六个非常规 enemy-target handler 已逐 slot 接入 2C85C：六段完整 body hash、
+  `24/13/17/1/7/15` 个 BL、全部 direct caller、`r0/r1` 参数、handler
+  `r0=0x0802C9CF` 与 dispatcher `r0=0x0804BCD1` 均有 ROM fixture。状态差分覆盖
+  一斉 count `0/1/>1`、弩射/火矢/突撃/発石伤害与 action-end、火矢天气及 marker
+  spread、一騎接受/拒绝和 init-active refresh；所有分支都不清 route-work，也不在
+  失败时改选 fallback 命令。
 - `0x0804BC0C` 成对清 `0x0200FB0C/+0x0E` overlay latch；`0x0804BD64`
   只按 selected linked-root `+0x1A bit 0x80` 返回。两段和 `0x0804C00C`、
   `0x0804C200`、`0x0804BC54`、`0x0804BD8C`、`0x0805C15C` 均有完整 ROM body
@@ -524,9 +531,9 @@ runtime 结果。
 
 开放的子系统行为：
 
-- `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用、
-  `0x08032EF0` 的 11 个具体 handler、`0x0802C85C` 除 `通常` 外的 6 个 handler；
-  C3FC 的 executable C200/BD8C/BC54/32EF0/2C85C 桥已接入，但这些下层未因此闭合。
+- `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 的完整命令副作用和
+  `0x08032EF0` 的 11 个具体 handler；C3FC 的 executable C200/BD8C/BC54/32EF0/
+  2C85C 桥与 2C85C 七个 handler 已接入，但 primary 下层未因此闭合。
 - `0x080506E4` decisive-battle continuation、结果 presenter/side-switch 的完整上层
   结束语义；整个 `HCOM_SYORI` 尚未闭合。
 - move/attack/strategy priority。
@@ -615,7 +622,9 @@ runtime 结果。
   command-1 rebuild、handler return 和 BC54 executable integration；2C85C fixture
   覆盖 388-byte body、9 个 BL、唯一 caller、两张表、bx-r3 thunk、outer/inner
   availability、count-zero/cancel、target sentinel、稀疏映射、七个 pointer、
-  寄存器/return 和 BC54 executable integration；AE20 fixture 覆盖完整 body/BL、
+  寄存器/return 和 BC54 executable integration；七个 handler fixture 另覆盖六个
+  非常规 body、`24/13/17/1/7/15` BL、caller/native return、一斉三分支、四类
+  damage/action-end、火矢 u16/天气/marker 和一騎拒绝/接受/init refresh；AE20 fixture 覆盖完整 body/BL、
   五个 caller、gate-cap/reset 证据、全部短路优先级、raw diff、alias 分叉和零 RNG/
   route-work；新增 F7B4 fixture 覆盖三类 target dispatch、confirm/cancel、native
   return 和 raw diff，BF6C fixture 覆盖 predicate/apply、两种 ordinary 公式、siege
@@ -641,10 +650,15 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
 - battle gameplay `76/76`、四语言 battle UI、四语言 interactive flow 和四语言
-  battle save/load audit 通过；本轮直接修改的八个 Python 文件 `py_compile` 通过。
+  battle save/load audit 通过；当前直接修改的四个 Python 文件 `py_compile` 通过；
+  battle command-label regression 为 `34/34`。
 - `gba_battle_ai_regression.py` 当前在 scene-loop fixture 因 battle init-work raw
-  mirror 未物化而被 `0x0804C818` 严格路径拒绝；target-resolution 边界不负责
-  合成该 mirror，也不添加 fallback 掩盖。
+  mirror 未物化而被 `0x0804C818` 严格路径拒绝；command corpus 的 0x64-byte
+  current-city-work raw 已显式物化，target-resolution 边界不负责合成剩余 mirror，
+  也不添加 fallback 掩盖。
+- `gba_battle_resource_regression.py` 因本地提取素材
+  `data/battle_terrain_resources/resource_02D.bin` 缺失而失败；不把该二进制素材提交
+  到协作仓库。
 - `war_flow_ui_audit.py` 当前在 chs reinforcement writeback fixture 失败：期望金
   `880`，实际 `3280`；未含当前工作树改动的 `8d444c3` 只读 archive 独立复现
   同一失败，因而不是 init-active 改动引入，也不能继续列为通过。

@@ -257,6 +257,14 @@ def _base_battle_state(*, naval: bool = False, low_layer: bytes | None = None) -
         is_naval=bool(naval),
         current_battle_city_id=1,
     )
+    current_city_work = bytearray(0x64)
+    current_city_work[0x0C] = 0
+    current_city_work[0x0D] = int(getattr(battle, "weather", 0)) & 0xFF
+    current_city_work[0x10] = 0
+    current_city_work[0x13] = 0
+    current_city_work[0x32] = 0xFF
+    current_city_work[0x33] = 0xFF
+    battle.gba_current_city_work_raw = bytes(current_city_work)
     return battle
 
 
