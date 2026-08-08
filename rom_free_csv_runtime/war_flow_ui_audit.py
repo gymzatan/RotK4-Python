@@ -22,6 +22,7 @@ runner._install_package_shell()
 runner._install_rom_forbid_hooks()
 
 from rotk_game.data.localization import apply_language_to_state, set_language, t  # noqa: E402
+from rotk_game.data.runtime_codec import encode_gba_city_runtime_record  # noqa: E402
 from rotk_game.data.scenario_data import build_scenario  # noqa: E402
 from rotk_game.game.commands import (  # noqa: E402
     GBA_WAR_UNIT_AUTO_XBOW,
@@ -87,6 +88,18 @@ def _build_game(language: str) -> tuple[SangokushiGame, object, object, list]:
     game.state = state
     game.player_force_ids = [int(force.id)]
     return game, force, city, officers
+
+
+def _sync_fixture_city_runtime(state: object, city: object) -> None:
+    """Keep synthetic object edits and the authoritative city raw table identical."""
+    record = encode_gba_city_runtime_record(city, state=state)
+    table = bytearray(getattr(state, "gba_city_runtime_table_raw", b"") or b"")
+    base = int(getattr(city, "id", -1)) * len(record)
+    if len(record) != 0x5C or base < 0 or base + len(record) > len(table):
+        raise AssertionError("war-flow fixture requires a complete city runtime table mirror")
+    table[base:base + len(record)] = record
+    city.gba_runtime_raw_record = record
+    state.gba_city_runtime_table_raw = bytes(table)
 
 
 def _capture_with_inputs(func: Callable[[], object], answers: list[str]) -> str:
@@ -671,6 +684,7 @@ def _war_launch_writeback_case(language: str, *, engine_stock: int, requested_ca
     for officer in selected:
         officer.unit_soldiers = max(1000, int(getattr(officer, "unit_soldiers", 0)))
         officer.has_acted = False
+    _sync_fixture_city_runtime(game.state, city)
 
     rows = [
         {"officer_ids": [int(selected[0].id)], "unit_type": GBA_WAR_UNIT_RAM, "troops_100": 2},
@@ -769,6 +783,7 @@ def _audit_war_launch_equipment_writeback(language: str) -> None:
     for officer in selected:
         officer.unit_soldiers = 1000
         officer.has_acted = False
+    _sync_fixture_city_runtime(game.state, city)
 
     rows = [
         {"officer_ids": [int(selected[0].id)], "unit_type": GBA_WAR_UNIT_CAVALRY, "troops_100": 2},

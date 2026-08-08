@@ -103,10 +103,11 @@ git status --short --branch
 
 ## 建议的下一边界
 
-下一边界优先处理 `0x0805815C`，但必须先拆清它调用的
-`0x08057A20 -> 0x0805E788 -> 0x0805E3FC/0x0805E6D0` 退场/击破族；不得把该大块
-依赖压成默认结算。随后再处理 `0x08058E28`。先固定完整函数体、Thumb BL、direct
-caller、入口参数和 native return，再逐条记录取消、无目标城、追击、资源搬运、等待武将、
+下一边界优先处理 `0x0805815C` 如何进入已经闭合的
+`0x08057A20 -> 0x0805E788 -> 0x0805E3FC/0x0805E6D0` 无城势力首将分支，并拆开
+仍开放的 `bit 0x0040` 资源搬运、普通 linked root、`r2/r3 != 0` 和 battle/round-end
+语义；不得把这些依赖压成默认结算。随后再处理 `0x08058E28`。先固定完整函数体、
+Thumb BL、direct caller、入口参数和 native return，再逐条记录取消、无目标城、追击、资源搬运、等待武将、
 俘虏、runtime-A/B、battle/current-city work、route-work、action-end 和结果字节变化。
 缺少原始下层结果时继续显式报错，不得另选撤退类型、城市或结果作为 fallback。
 
@@ -197,12 +198,16 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
 - `0x08058EE8 -> 0x08057008` 即时撤退已按两段完整 ROM body、BL/caller、
   saved-LR、确认取消、mode-ring/selected 分流、action-end 与 members-first/root-last
   战略插城接入；`0x0805815C/0x08058E28` 仍开放。
-- 当前 strategic audit `226/226`、battle gameplay audit `79/79`；六剧本
+- `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
+  `r2=r3=0`、兵力非零、`bit 0x0040` 未置范围内严格接入；member-first/root-last、
+  active/retired 链、runtime-B、init reset/sentinel、occupancy、side bit 和零
+  RNG/route 写入有 ROM/Unicorn/raw diff。`0x08009040` 已统一为所属势力 raw
+  `+0x00` 首将判定，不是 linked-root 判定。
+- 当前 strategic audit `226/226`、battle gameplay audit `80/80`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
-  battle save/load 均通过；`war_flow_ui_audit.py` 当前在 chs reinforcement
-  writeback fixture 失败（期望金 `880`、实际 `3280`），未含本轮改动的只读 HEAD
-  archive 同样复现。
+  battle save/load 和 war-flow UI 均通过；war-flow 的资源写回 fixture 已同步 object
+  与 authoritative city raw table，不再由战前武将移除时的 raw hydrate 覆盖测试输入。
 - battle command-label regression 为 `34/34`，package reproducibility 为 `4/4`
   且包含 68 个脚本。battle AI command corpus 已补齐 exact 0x64-byte current-city-work
   fixture，当前仍在 scene-loop 的 init-work raw mirror 未物化处失败；battle resource

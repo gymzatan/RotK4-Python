@@ -73,7 +73,7 @@ GBA_CITY_SLOT6_CHAIN_POINTER_080A8378_ADDR = 0x080A8378
 GBA_OFFICER_RUNTIME_A_WORD10_CLEAR_08007A70_ADDR = 0x08007A70
 GBA_OFFICER_RUNTIME_A_TYPE_SETTER_08007210_ADDR = 0x08007210
 GBA_OFFICER_RUNTIME_A_OWNER_BYTE_SETTER_08006F7C_ADDR = 0x08006F7C
-GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR = 0x08009040
+GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR = 0x08009040
 GBA_OFFICER_CITY_CHAIN_INSERT_080092FC_ADDR = 0x080092FC
 GBA_OFFICER_CITY_CHAIN_REMOVE_080093C8_ADDR = 0x080093C8
 GBA_OFFICER_CITY_SLOT5_INSERT_WRAPPER_08009B28_ADDR = 0x08009B28
@@ -508,7 +508,7 @@ def _insert_officer_into_city_chain_080092fc(
     head_offset: int,
     officer_id: int,
     *,
-    linked_root_08009040: bool,
+    force_head_08009040: bool,
 ) -> dict[str, object]:
     head_pos = int(head_offset)
     if head_pos < 0 or head_pos + 2 > len(city_runtime_table):
@@ -517,7 +517,7 @@ def _insert_officer_into_city_chain_080092fc(
     head_before = int(city_runtime_table[head_pos]) | (int(city_runtime_table[head_pos + 1]) << 8)
     tail_before = 0xFFFF
     trace: list[tuple[int, int]] = []
-    if bool(linked_root_08009040):
+    if bool(force_head_08009040):
         _write_u16_to_raw(city_runtime_table, head_pos, target)
         _set_runtime_a_table_next_080068a4(runtime_a_table, target, head_before)
         insert_mode = "head_08009040"
@@ -547,7 +547,7 @@ def _insert_officer_into_city_chain_080092fc(
         "addr": GBA_OFFICER_CITY_CHAIN_INSERT_080092FC_ADDR,
         "head_offset": int(head_pos),
         "target_officer_id": int(target),
-        "linked_root_08009040": bool(linked_root_08009040),
+        "force_head_08009040": bool(force_head_08009040),
         "insert_mode": insert_mode,
         "head_before": int(head_before),
         "head_after": int(head_after),
@@ -589,7 +589,7 @@ def _insert_officer_into_city_slot5_chain_08009b28(
     city_id: int,
     officer_id: int,
     *,
-    linked_root_08009040: bool,
+    force_head_08009040: bool,
 ) -> dict[str, object]:
     detail = _insert_officer_into_city_chain_080092fc(
         city_runtime_table,
@@ -597,7 +597,7 @@ def _insert_officer_into_city_slot5_chain_08009b28(
         runtime_b_table,
         _city_runtime_slot5_chain_head_offset_080a82e8(city_id),
         officer_id,
-        linked_root_08009040=linked_root_08009040,
+        force_head_08009040=force_head_08009040,
     )
     target = int(officer_id) & 0xFFFF
     _clear_runtime_a_table_word10_mask_08007a70(runtime_a_table, target, 0x0800)
@@ -650,7 +650,7 @@ def _insert_officer_into_city_slot6_chain_08009bbc(
     city_id: int,
     officer_id: int,
     *,
-    linked_root_08009040: bool,
+    force_head_08009040: bool,
 ) -> dict[str, object]:
     detail = _insert_officer_into_city_chain_080092fc(
         city_runtime_table,
@@ -658,7 +658,7 @@ def _insert_officer_into_city_slot6_chain_08009bbc(
         runtime_b_table,
         _city_runtime_slot6_chain_head_offset_080a8378(city_id),
         officer_id,
-        linked_root_08009040=linked_root_08009040,
+        force_head_08009040=force_head_08009040,
     )
     target = int(officer_id) & 0xFFFF
     _set_runtime_a_table_type_low_nibble_08007210(runtime_a_table, target, 6)
@@ -817,7 +817,7 @@ def _sync_materialized_cities_from_runtime_table(
         _runtime_codec.apply_gba_city_runtime_record(city, rec)
 
 
-def _scenario_linked_root_08009040(
+def _scenario_force_head_08009040(
     state: GameState,
     runtime_a_table: bytes | bytearray,
     officer_id: int,
@@ -1087,7 +1087,7 @@ def apply_gba_scenario_random_setup_0808937c(state: GameState, rng: object | Non
                 runtime_b_table,
                 special_lane,
                 officer_id,
-                linked_root_08009040=_scenario_linked_root_08009040(state, runtime_a_table, officer_id),
+                force_head_08009040=_scenario_force_head_08009040(state, runtime_a_table, officer_id),
             )
             slot5_insert_calls += 1
             lane_setter_calls += 1
@@ -1108,7 +1108,7 @@ def apply_gba_scenario_random_setup_0808937c(state: GameState, rng: object | Non
                 runtime_b_table,
                 special_lane,
                 officer_id,
-                linked_root_08009040=_scenario_linked_root_08009040(state, runtime_a_table, officer_id),
+                force_head_08009040=_scenario_force_head_08009040(state, runtime_a_table, officer_id),
             )
             slot6_insert_calls += 1
             _set_runtime_a_table_city_lane_08006dfc(runtime_a_table, officer_id, special_lane)
@@ -1619,7 +1619,7 @@ __all__ = [
     "GBA_OFFICER_CITY_SLOT5_REMOVE_WRAPPER_08009AF8_ADDR",
     "GBA_OFFICER_CITY_SLOT6_INSERT_WRAPPER_08009BBC_ADDR",
     "GBA_OFFICER_CITY_SLOT6_REMOVE_WRAPPER_08009B8C_ADDR",
-    "GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR",
+    "GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR",
     "GBA_OFFICER_RUNTIME_A_0100_TEST_08007B9C_ADDR",
     "GBA_OFFICER_RUNTIME_A_LANE_GETTER_08006DC8_ADDR",
     "GBA_OFFICER_RUNTIME_A_LANE_SETTER_08006DFC_ADDR",

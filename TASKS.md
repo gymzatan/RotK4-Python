@@ -30,28 +30,30 @@
 
 ## 当前迭代
 
-- 已闭合边界：`0x08058EE8` 的 current-city work `+0x10 != 0`、
-  `0x0805C558(selected,0) != 0`、battle class `0` 分支，以及
-  `0x08057008 -> 0x0805C194/0x0805ECA4 -> 0x0805EA54 -> 0x08009924`。
-- 实际证据：固定 `0x08057008..0x08057130` 与 `0x0805ECA4..0x0805ED5C`
-  完整 body SHA-256、`14/9` 个 Thumb BL、两段全部 direct caller、
-  `0x08057122/0x0805ED48` saved-LR epilogue 和 direct-caller Thumb 返回；确认
-  human/nondelegated 确认门、root-active 整 mode-ring、单 selected，以及 linked
-  members-first/root-last 的战略城市结算顺序。
-- 实际实现与差分：取消路径零写；接受路径依 ROM 顺序耗尽各 linked-root
-  readiness、设置 action-ended，并经已有 `0x0805EA54 -> 0x08009924` 结算到
-  `0x0200F450[7]`。runtime-A/B、city table/成员、battle/current-city work、battle
-  global、route-work、位置、朝向和 RNG 差分均已记录；仅 human/nondelegated 读取
-  显式 `0x080B0108`，缺少前置战略链或提供城市/目标 fallback 时严格报错且不部分写入。
-- 实际验证：ROM-anchored battle gameplay `79/79`；四语言 battle UI、interactive
-  flow、save/load 全部通过；battle command-label `34/34`、command-surface `28/28`、
-  package reproducibility `4/4`（68 个脚本）；两个修改 Python 文件以 `python -S`
-  编译通过，`git diff --check` 通过。
-- 下一边界：`0x0805815C`。先拆清它调用的
-  `0x08057A20 -> 0x0805E788 -> 0x0805E3FC/0x0805E6D0` 退场/击破族，再决定可执行
-  apply 边界；`0x08058E28`、`0x0804B7F4` 出阵 editor、`0x08030DE2` 中途接触 UI、
-  `0x080506E4` decisive continuation、完整战场 COM action priority 和上层
-  round/battle end 仍开放。
+- 当前边界：`0x08057AA8` 无可选退却城市时的
+  `0x08057A20(root) -> 0x0805E788(member/root, mode, 0, 0)` 已在“root 为所属势力
+  raw `+0x00` 首将、兵力非零、供粮搬运位未置”的范围内闭合。
+- 直接证据：已固定 `0x08057A20/0x0805E788/0x0805E3FC/0x0805E6D0` 及
+  `0x0805AA40/0x0805AC1C/0x0805C71C/0x0805CF0C/0x080BB1E4` 的完整 ROM body、
+  SHA-256、Thumb BL、direct caller 与 saved-LR；原生 Unicorn 覆盖 mode `0/3`、
+  单 root、一个/两个 member、active 链头/中段、既有 retired 链和 scene flag 两值。
+- 实现状态：Python 严格预检 raw/object/BattleUnit 镜像、linked/active/retired 链、
+  mode、兵力和供粮位；按 member-first/root-last 写 runtime-B、两套 mode 链、
+  occupancy、battle-init entry/`+0x178` sentinel、source-mode `+0x15` 和 side
+  completion bit。循环、重叠、缺失镜像和开放分支均在写入前硬失败。
+- 同步修正：`0x08009040` 已统一为
+  `0x08009040 -> 0x08009000 -> 0x08006F48/0x080609B0` 的所属势力首将比较，
+  不是 linked-root predicate。战争候选、战略 selector、外交 trace、压力翻倍、
+  `駆虎` guard 和测试字段均使用新语义；君主与首将不同的 fixture 只排除首将。
+- 实际验证：strategic audit `226/226`、battle gameplay `80/80`、strategic smoke
+  `problem_count 0`、CSV/玩家文本/war-flow/war-launch matrix `210`、四语言 battle
+  UI/interactive/save-load、strict save/schema `4/4`、package reproducibility
+  `4/4`（68 scripts）和十个修改 Python 文件编译全部通过。battle AI regression
+  仍在既有 scene-loop init-work raw mirror 未物化处严格失败。
+- 下一边界：继续拆 `0x0805815C/0x08058E28` 顶层如何进入已经闭合的 no-city
+  `0x08057A20`，并区分 `bit 0x0040` 资源搬运、普通 linked root
+  `0x0805E5AC/0x0805E618`、`r2/r3 != 0` 和 battle/round end；不得用高层 retreat
+  shell 或新 fallback 补齐。
 
 ## 协作仓库状态
 
@@ -311,6 +313,12 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   nondelegated 确认、root-active mode-ring、单 selected、`0x0805C194` action-end、
   members-first/root-last 的 `0x0805EA54 -> 0x08009924` 战略插城和全状态差分均有
   focused fixture。取消零写，不读取城市/目标 fallback，不结束 mode/round/battle。
+- `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
+  `r2=r3=0`、兵力非零、`bit 0x0040` 未置范围内闭合；member-first/root-last、
+  active/retired 链、runtime-B、init entry/sentinel、occupancy、side bit 与
+  runtime-A/global/RNG/route 不变均有原生和 focused 差分。上层接入及排除分支仍开放。
+- `0x08009040` 已闭合为 owner force raw `+0x00` 首将判定，不是 linked-root
+  判定；三段 body hash、BL 链和君主/首将分离 fixture 已固定。
 - `0x0802C85C` enemy-target dispatcher 已闭合：388-byte body、9 个 BL、唯一
   caller、`0x081E361C/0x081E362C` 两张 7-entry table、`0x080CBB3C` thunk、
   outer/inner availability、target sentinel、visible mapping、七个 pointer、寄存器
@@ -379,7 +387,8 @@ battle empty-cell move 0x0803090C ROM/body/BL/caller/RNG/route/raw-diff focused 
 battle local target 0x0802F7B4 ROM/body/BL/caller/native-return/raw-diff focused audit: OK
 battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit: OK
 battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
-battle gameplay audit: 79/79 OK
+battle force-head no-city group exit 0x08057A20/0x0805E788 native+raw diff: OK
+battle gameplay audit: 80/80 OK
 battle AI regression: FAILED, command corpus reaches scene loop after exact 0x64-byte current-city-work fixture; scene-loop battle init-work raw mirror not materialized
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
@@ -403,9 +412,9 @@ package manifest regression: OK, scripts=68, expected=4/4
 source-only py_compile: 68/68
 source-only package import: 68/68
 source-only entrypoints: 12/19
-war-flow UI audit: FAILED, chs reinforcement gold expected=880 actual=3280
+war-flow UI audit: OK, four languages; fixture object/raw city-resource mirrors synchronized
 battle UI / four-language interactive flow / four-language battle save-load: OK
-modified-file py_compile: OK, 4 Python files
+modified-file py_compile: OK, 10 Python files
 strict save/schema regression: 4/4
 package manifest regression: 4/4, scripts=68
 ```

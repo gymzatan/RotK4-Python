@@ -35,7 +35,7 @@ from rotk_game.data.scenario_data import (  # noqa: E402
     GBA_OFFICER_CITY_SLOT5_REMOVE_WRAPPER_08009AF8_ADDR,
     GBA_OFFICER_CITY_SLOT6_INSERT_WRAPPER_08009BBC_ADDR,
     GBA_OFFICER_CITY_SLOT6_REMOVE_WRAPPER_08009B8C_ADDR,
-    GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR,
+    GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR,
     GBA_OFFICER_RUNTIME_A_LANE_SETTER_08006DFC_ADDR,
     GBA_OFFICER_RUNTIME_A_0100_TEST_08007B9C_ADDR,
     GBA_OFFICER_RUNTIME_A_MASK_TEST_080079CC_ADDR,
@@ -336,7 +336,7 @@ from rotk_game.data.strategic_ai import (  # noqa: E402
     GBA_OFFICER_PROFILE_DISTANCE_080090AC_ADDR,
     GBA_OFFICER_OWNER_FORCE_GETTER_08006F48_ADDR,
     GBA_OFFICER_FORCE_VALID_WORD_GETTER_08009000_ADDR,
-    GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR,
+    GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR,
     GBA_OFFICER_SAME_FAMILY_TEST_08009120_ADDR,
     GBA_OFFICER_STATUS_LOW_NIBBLE_080071E0_ADDR,
     GBA_OFFICER_EFFECTIVE_LEADERSHIP_080069D8_ADDR,
@@ -5279,10 +5279,10 @@ def audit_city_display_name_pointer_080aa960_boundary_surface() -> None:
     _assert(city_truncated["result_ptr"] == commands.GBA_CITY_STATIC_NAME_RECORD_TABLE_0821C724_ADDR + 0x2A * 0x20, f"0x080AA960 u8 truncation mismatch: {city_truncated}")
 
 
-def audit_officer_linked_root_test_08009040_boundary_surface() -> None:
+def audit_officer_force_head_test_08009040_boundary_surface() -> None:
     _assert(GBA_ROM_PATH.is_file(), f"ROM fixture missing: {GBA_ROM_PATH}")
     rom = GBA_ROM_PATH.read_bytes()
-    surface = commands.gba_officer_linked_root_test_08009040_surface()
+    surface = commands.gba_officer_force_head_test_08009040_surface()
     _assert(surface["addr"] == commands.GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR, "0x08009040 surface addr mismatch")
     _assert(surface["force_valid_word_getter_addr"] == commands.GBA_OFFICER_FORCE_VALID_WORD_GETTER_08009000_ADDR, "0x08009040 lower addr mismatch")
     _assert(bool(surface["control_flow_executable_with_state_or_explicit_valid_word"]), "0x08009040 executable flag missing")
@@ -5307,22 +5307,35 @@ def audit_officer_linked_root_test_08009040_boundary_surface() -> None:
     for site in (0x0800A6B0, 0x0809DD7C, 0x080A030A, 0x080ABD4C, 0x080B56A8, 0x080B5B10):
         _assert(site in callers, f"0x08009040 caller missing: {site:#010x}")
 
-    pending = commands.gba_officer_linked_root_test_08009040(7)
+    pending = commands.gba_officer_force_head_test_08009040(7)
     _assert(pending["branch"] == "requires_explicit_state_or_officer_force_valid_word", f"0x08009040 pending branch mismatch: {pending}")
-    yes = commands.gba_officer_linked_root_test_08009040(7, officer_force_valid_word_08009000=7)
+    yes = commands.gba_officer_force_head_test_08009040(7, officer_force_valid_word_08009000=7)
     _assert(yes["result"] == 1 and yes["force_valid_word"] == 7, f"0x08009040 explicit true mismatch: {yes}")
-    no = commands.gba_officer_linked_root_test_08009040(7, officer_force_valid_word_08009000=8)
+    no = commands.gba_officer_force_head_test_08009040(7, officer_force_valid_word_08009000=8)
     _assert(no["result"] == 0 and no["force_valid_word"] == 8, f"0x08009040 explicit false mismatch: {no}")
 
     raw = bytearray(commands.GBA_OFFICER_RT_A_STRIDE)
     raw[0x0A] = 2
     officer = SimpleNamespace(id=7, gba_runtime_a_raw_record=bytes(raw))
-    force = SimpleNamespace(id=2, head_officer_id=7, gba_runtime_raw_record=b"")
+    force = SimpleNamespace(id=2, ruler_id=8, head_officer_id=7, gba_runtime_raw_record=b"")
     state = SimpleNamespace()
     state.get_officer = lambda oid: officer if int(oid) == 7 else None
     state.get_force = lambda fid: force if int(fid) == 2 else None
-    state_trace = commands.gba_officer_linked_root_test_08009040(7, state=state)
+    state_trace = commands.gba_officer_force_head_test_08009040(7, state=state)
     _assert(state_trace["result"] == 1 and state_trace["force_valid_word"] == 7, f"0x08009040 state true mismatch: {state_trace}")
+
+    city = SimpleNamespace(id=3, force_id=2)
+    ruler = SimpleNamespace(id=8, force_id=2, city_id=3, is_alive=True, is_captured=False, has_acted=False, item_flags=0)
+    member = SimpleNamespace(id=9, force_id=2, city_id=3, is_alive=True, is_captured=False, has_acted=False, item_flags=0)
+    officer.city_id = 3
+    officer.force_id = 2
+    officer.is_alive = True
+    officer.is_captured = False
+    officer.has_acted = False
+    officer.item_flags = 0
+    state.officers = [officer, ruler, member]
+    active_candidates = commands.gba_war_com_active_candidate_officers_08096738(state, city, force)
+    _assert([int(candidate.id) for candidate in active_candidates] == [8, 9], "0x08096738 must reject only force raw +0x00 head; a distinct ruler remains eligible")
 
 
 def audit_text_object_tile_span_set_080b29a8_080b3c2c() -> None:
@@ -5756,8 +5769,8 @@ def audit_diplomacy_special_result_text_presenter_080b550c() -> None:
     _assert(surface["city_name_pointer_addr"] == commands.GBA_CITY_DISPLAY_NAME_POINTER_080AA960_ADDR, "0x080B550C city-name surface mismatch")
     _assert(dict(surface["city_name_pointer_surface"])["addr"] == commands.GBA_CITY_DISPLAY_NAME_POINTER_080AA960_ADDR, "0x080B550C nested city-name surface mismatch")
     _assert(not bool(surface["native_080aa960_pending_without_explicit_result"]), "0x080B550C should not keep 0x080AA960 pending")
-    _assert(surface["officer_linked_root_test_addr"] == commands.GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR, "0x080B550C linked-root surface mismatch")
-    _assert(dict(surface["officer_linked_root_test_surface"])["addr"] == commands.GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR, "0x080B550C nested linked-root surface mismatch")
+    _assert(surface["officer_force_head_test_addr"] == commands.GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR, "0x080B550C force-head surface mismatch")
+    _assert(dict(surface["officer_force_head_test_surface"])["addr"] == commands.GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR, "0x080B550C nested force-head surface mismatch")
     _assert(tuple(surface["format_table_values"]) == commands.GBA_DIPLOMACY_SPECIAL_RESULT_TEXT_FORMAT_TABLE_081F9198, "0x080B550C format table surface mismatch")
     _assert(bool(surface["text_object_scene_core_format_raw_by_addr_supported"]), "0x080B550C explicit format raw surface missing")
     _assert(bool(surface["text_object_scene_core_080b3578_dispatch_executable_with_explicit_format_raw"]), "0x080B550C 0x080B3578 dispatch surface missing")
@@ -19302,7 +19315,7 @@ def audit_diplomacy_result_setup_0809d490_and_core_0809dccc_boundary_surface() -
     _assert(core_surface["packet_init_addr"] == commands.GBA_SELECTOR_INDEX_CORE_PACKET_INIT_080D0850_ADDR, "0x0809DCCC packet-init surface mismatch")
     _assert(core_surface["officer_force_valid_word_addr"] == commands.GBA_OFFICER_FORCE_VALID_WORD_GETTER_08009000_ADDR, "0x0809DCCC 0x08009000 surface mismatch")
     _assert(core_surface["force_valid_word_addr"] == commands.GBA_FORCE_VALID_WORD_GETTER_080609B0_ADDR, "0x0809DCCC 0x080609B0 surface mismatch")
-    _assert(core_surface["linked_root_test_addr"] == commands.GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR, "0x0809DCCC 0x08009040 surface mismatch")
+    _assert(core_surface["force_head_test_addr"] == commands.GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR, "0x0809DCCC 0x08009040 surface mismatch")
     _assert(core_surface["special_force_gate_addr"] == commands.GBA_OFFICER_SPECIAL_FORCE_GATE_08009070_ADDR, "0x0809DCCC 0x08009070 surface mismatch")
     _assert(tuple(core_surface["local_packet_table_values"]) == commands.GBA_SHARED_NEGOTIATION_MESSAGE_TABLE, "0x0809DCCC local table surface mismatch")
     ui_tail_surface = dict(core_surface["ui_tail_surface"])
@@ -20204,7 +20217,7 @@ def audit_diplomacy_result_setup_0809d490_and_core_0809dccc_boundary_surface() -
     core_tail = dict(core["ui_tail_trace_0809dccc"])
     _assert(dict(core_packet["packet_init_call"])["target"] == commands.GBA_SELECTOR_INDEX_CORE_PACKET_INIT_080D0850_ADDR, "0x0809DCCC local packet init trace missing")
     _assert(int(core_packet["selected_force_valid_word_08009000"]) == commands.gba_officer_force_valid_word_08009000(state, selected), "0x0809DCCC selected force-valid word mismatch")
-    _assert(dict(core_packet["pre_result_linked_root_test_08009040"])["addr"] == commands.GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR, "0x0809DCCC pre-result linked-root trace missing")
+    _assert(dict(core_packet["pre_result_force_head_test_08009040"])["addr"] == commands.GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR, "0x0809DCCC pre-result force-head trace missing")
     _assert(core_tail["branch"] == "officer_owner_not_special_return_result", f"0x0809DCCC ordinary sample should skip UI tail: {core_tail}")
     _assert(not bool(core_tail["native_ui_tail_pending"]), f"0x0809DCCC skipped tail should not be pending: {core_tail}")
     core_with_presenter = commands.gba_diplomacy_shared_negotiation_core_0809dccc(
@@ -23799,7 +23812,7 @@ def audit_city_report_value_helpers_0800f1f4_0800f278_boundary_surface() -> None
         _thumb_bl_targets_in_range(rom, commands.GBA_CITY_REPRESENTATIVE_OFFICER_080ABD14_ADDR, 0x080ABE1C) == (
             (0x080ABD24, GBA_CITY_HEAD_OFFICER_GETTER_080A827C_ADDR),
             (0x080ABD3A, GBA_OFFICER_RUNTIME_A_0100_TEST_08007B9C_ADDR),
-            (0x080ABD4C, GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR),
+            (0x080ABD4C, GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR),
             (0x080ABD96, GBA_CITY_SUMMARY_CACHE_ROW_FILL_08041268_ADDR),
             (0x080ABDA8, commands.GBA_CITY_BLOCKED_TEST_080AA790_ADDR),
             (0x080ABDE8, commands.GBA_OFFICER_RUNTIME_A_0100_CLEAR_08007BC8_ADDR),
@@ -25315,7 +25328,7 @@ def audit_city_chain_insert_remove_wrappers_08009af8_08009b28_08009b8c_08009bbc(
     _assert(
         _thumb_bl_targets_in_range(rom, GBA_OFFICER_CITY_CHAIN_INSERT_080092FC_ADDR, 0x080093C8)
         == (
-            (0x08009318, GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR),
+            (0x08009318, GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR),
             (0x08009336, GBA_OFFICER_RUNTIME_A_NEXT_SETTER_080068A4_ADDR),
             (0x08009346, GBA_OFFICER_RUNTIME_B_FLAGS_CLEAR_08007B58_ADDR),
             (0x08009352, 0x080D05D0),
@@ -25397,7 +25410,7 @@ def audit_city_chain_insert_remove_wrappers_08009af8_08009b28_08009b8c_08009bbc(
         insert_runtime_b,
         5,
         4,
-        linked_root_08009040=True,
+        force_head_08009040=True,
     )
     _assert(root_detail["addr"] == GBA_OFFICER_CITY_SLOT5_INSERT_WRAPPER_08009B28_ADDR, "0x08009B28 detail addr mismatch")
     _assert(int(insert_city_table[root_slot5]) | (int(insert_city_table[root_slot5 + 1]) << 8) == 4, "0x080092FC linked-root insert did not replace head")
@@ -25416,7 +25429,7 @@ def audit_city_chain_insert_remove_wrappers_08009af8_08009b28_08009b8c_08009bbc(
         insert_runtime_b,
         empty_slot5,
         5,
-        linked_root_08009040=False,
+        force_head_08009040=False,
     )
     _assert(int(insert_city_table[empty_slot5]) | (int(insert_city_table[empty_slot5 + 1]) << 8) == 5, "0x080092FC empty insert did not write head")
     _assert(scenario_data_module._runtime_a_table_next_08006880(insert_runtime_a, 5) == 0xFFFF, "0x080092FC empty insert did not clear target next")
@@ -25435,7 +25448,7 @@ def audit_city_chain_insert_remove_wrappers_08009af8_08009b28_08009b8c_08009bbc(
         insert_runtime_b,
         7,
         3,
-        linked_root_08009040=False,
+        force_head_08009040=False,
     )
     _assert(tail_detail["addr"] == GBA_OFFICER_CITY_SLOT6_INSERT_WRAPPER_08009BBC_ADDR, "0x08009BBC detail addr mismatch")
     _assert(int(insert_city_table[tail_slot6]) | (int(insert_city_table[tail_slot6 + 1]) << 8) == 1, "0x080092FC tail insert should preserve slot6 head")
@@ -27280,7 +27293,7 @@ def audit_force_profile_auto_diplomacy_caller_call_window_08019fa8() -> None:
     _assert(actionable_selector.get("addr") == GBA_STRATEGIC_COM_RESOURCE_BALANCE_CITY_ACTIONABLE_SELECTOR_0809B6D0_ADDR, f"0x08019FA8 nested 0x0809B6D0 addr mismatch: {surface}")
     _assert(actionable_selector.get("end_addr") == GBA_STRATEGIC_COM_RESOURCE_BALANCE_CITY_ACTIONABLE_SELECTOR_0809B6D0_END_ADDR, f"0x08019FA8 nested 0x0809B6D0 end mismatch: {surface}")
     _assert(tuple(actionable_selector.get("call_window", ())) == GBA_STRATEGIC_COM_RESOURCE_BALANCE_CITY_ACTIONABLE_SELECTOR_CALL_WINDOW_0809B6D0, f"0x08019FA8 nested 0x0809B6D0 call window mismatch: {surface}")
-    _assert(actionable_selector.get("linked_root_gate_addr") == GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR, f"0x08019FA8 nested 0x08009040 selector addr mismatch: {surface}")
+    _assert(actionable_selector.get("force_head_gate_addr") == GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR, f"0x08019FA8 nested 0x08009040 selector addr mismatch: {surface}")
     city_candidates = dict(resource_dispatch.get("resource_balance_city_candidate_helper_080111e8") or {})
     _assert(city_candidates.get("addr") == GBA_STRATEGIC_COM_RESOURCE_BALANCE_CITY_CANDIDATE_HELPER_080111E8_ADDR, f"0x08019FA8 nested 0x080111E8 addr mismatch: {surface}")
     _assert(city_candidates.get("end_addr") == GBA_STRATEGIC_COM_RESOURCE_BALANCE_CITY_CANDIDATE_HELPER_080111E8_END_ADDR, f"0x08019FA8 nested 0x080111E8 end mismatch: {surface}")
@@ -28358,7 +28371,7 @@ def audit_strategic_com_resource_balance_city_bitmask_helper_080113c0() -> None:
     root_selector = gba_strategic_com_resource_balance_city_actionable_selector_surface_0809b6d0(root_state, 1)
     root_rows = tuple(root_selector["candidate_rows"])
     _assert(root_selector["return_value"] == 1 and tuple(root_selector["candidate_buffer_after_filter"]) == (11,), f"0x0809B6D0 linked-root selector mismatch: {root_selector}")
-    _assert(root_rows[0]["branch"] == "linked_root_skip" and root_rows[1]["branch"] == "accepted", f"0x0809B6D0 linked-root branch mismatch: {root_selector}")
+    _assert(root_rows[0]["branch"] == "force_head_skip" and root_rows[1]["branch"] == "accepted", f"0x0809B6D0 force-head branch mismatch: {root_selector}")
 
     candidate_state = state_for_city_helper()
     candidate = gba_strategic_com_resource_balance_city_candidate_helper_surface_080111e8(
@@ -28785,7 +28798,7 @@ def audit_strategic_com_resource_balance_random_officer_selector_08010814() -> N
     _assert(zero_flag["branch"] == "selector_flag_zero_masks_40_80_city", f"0x08010814 zero-flag branch mismatch: {zero_flag}")
     _assert(zero_flag["candidate_officer_ids_020106a8"] == (100, 101), f"0x08010814 zero-flag candidate buffer mismatch: {zero_flag}")
     _assert(zero_flag["selected_index"] == 1 and zero_flag["return_value"] == 101, f"0x08010814 zero-flag selected officer mismatch: {zero_flag}")
-    _assert(zero_flag["linked_root_test_08009040"]["result"] == 0, f"0x08010814 zero-flag linked-root mismatch: {zero_flag}")
+    _assert(zero_flag["force_head_test_08009040"]["result"] == 0, f"0x08010814 zero-flag force-head mismatch: {zero_flag}")
 
     nonzero_flag = gba_strategic_com_resource_balance_random_officer_selector_surface_08010814(
         _state(),
@@ -28803,16 +28816,16 @@ def audit_strategic_com_resource_balance_random_officer_selector_08010814() -> N
     empty = gba_strategic_com_resource_balance_random_officer_selector_surface_08010814(_state(), 3, 2, 0)
     _assert(empty["candidate_count"] == 0 and empty["return_value"] == 0xFFFF and empty["random_call_08071500"] is None, f"0x08010814 empty branch mismatch: {empty}")
 
-    linked = gba_strategic_com_resource_balance_random_officer_selector_surface_08010814(
+    force_head_case = gba_strategic_com_resource_balance_random_officer_selector_surface_08010814(
         _state(head_officer_id=100),
         1,
         2,
         0,
         random_result_08071500=0,
     )
-    _assert(linked["selected_officer_id"] == 100 and linked["linked_root_test_08009040"]["result"] == 1, f"0x08010814 linked-root test mismatch: {linked}")
-    _assert(linked["return_value"] == 0xFFFF, f"0x08010814 linked-root should return sentinel: {linked}")
-    _assert(linked["native_call_pending"] is False and linked["control_flow_executable"] is True, f"0x08010814 flags mismatch: {linked}")
+    _assert(force_head_case["selected_officer_id"] == 100 and force_head_case["force_head_test_08009040"]["result"] == 1, f"0x08010814 force-head test mismatch: {force_head_case}")
+    _assert(force_head_case["return_value"] == 0xFFFF, f"0x08010814 force-head should return sentinel: {force_head_case}")
+    _assert(force_head_case["native_call_pending"] is False and force_head_case["control_flow_executable"] is True, f"0x08010814 flags mismatch: {force_head_case}")
 
 
 def audit_strategic_com_resource_balance_neighbor_target_helper_08010b08() -> None:
@@ -29505,28 +29518,28 @@ def audit_recruit_relocate_wrapper_0800a2ac() -> None:
     _assert(clear_trace["native_call_pending"] is False and clear_trace["flags56_after"] == 0x8000, f"0x080AA5A4 flags56 clear mismatch: {clear_trace}")
     _assert(_get_u16(clear_state.get_city(1).gba_runtime_raw_record, 0x56) == 0x8000, "0x080AA5A4 should clear city runtime record +0x56 mask")
 
-    linked_state = _state(mode=1)
-    linked_force = linked_state.get_force(2)
-    linked_force.head_officer_id = 100
-    linked_force.ruler_id = 100
-    linked_force.officers = [100, 10]
-    linked_city_table = bytearray(linked_state.gba_city_runtime_table_raw)
-    linked_city_base = _city_table_offset(1)
-    _put_u16(linked_city_table, linked_city_base + 0x56, 0xC000)
-    linked_state.gba_city_runtime_table_raw = bytes(linked_city_table)
-    linked_state.get_city(1).gba_runtime_raw_record = bytes(linked_city_table[linked_city_base:linked_city_base + strategic_ai_module.GBA_CITY_RUNTIME_STRIDE])
-    linked = strategic_ai_module.gba_recruit_relocate_city_insert_surface_08009924(linked_state, 1, 100)
-    linked_a = linked_state.gba_officer_runtime_a_table_raw
-    linked_city = linked_state.gba_city_runtime_table_raw
-    linked_calls = tuple(int(call["target"]) for call in tuple(linked["lower_calls"]))
-    _assert(linked["linked_root_08009040"] == 1, f"0x08009924 linked-root gate did not trigger: {linked}")
-    _assert(dict(linked["insert_trace_080092fc"])["insert_mode"] == "head_08009040", f"0x08009924 linked-root insert mode mismatch: {linked}")
-    _assert(_get_u16(linked_city, linked_city_base + strategic_ai_module.GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET) == 100, "0x08009924 linked-root should install recruited officer as city owned-chain head")
-    _assert(_get_u16(linked_a, _runtime_a_offset(100)) == 10, "0x08009924 linked-root should point recruited officer at previous head")
-    _assert((_get_u16(linked_city, linked_city_base + 0x56) & 0x4000) == 0, "0x08009924 linked-root should clear city +0x56 mask 0x4000")
-    _assert(strategic_ai_module.GBA_OFFICER_RUNTIME_A_0100_CLEAR_08007C00_ADDR in linked_calls, "0x08009924 linked-root should call 0x08007C00")
-    _assert(strategic_ai_module.GBA_OFFICER_RUNTIME_A_0100_SET_08007BC8_ADDR in linked_calls, "0x08009924 linked-root should call 0x08007BC8")
-    _assert(strategic_ai_module.GBA_CITY_FLAGS56_CLEAR_SETTER_080AA5A4_ADDR in linked_calls, "0x08009924 linked-root should call 0x080AA5A4")
+    force_head_state = _state(mode=1)
+    force_head_force = force_head_state.get_force(2)
+    force_head_force.head_officer_id = 100
+    force_head_force.ruler_id = 100
+    force_head_force.officers = [100, 10]
+    force_head_city_table = bytearray(force_head_state.gba_city_runtime_table_raw)
+    force_head_city_base = _city_table_offset(1)
+    _put_u16(force_head_city_table, force_head_city_base + 0x56, 0xC000)
+    force_head_state.gba_city_runtime_table_raw = bytes(force_head_city_table)
+    force_head_state.get_city(1).gba_runtime_raw_record = bytes(force_head_city_table[force_head_city_base:force_head_city_base + strategic_ai_module.GBA_CITY_RUNTIME_STRIDE])
+    force_head_case = strategic_ai_module.gba_recruit_relocate_city_insert_surface_08009924(force_head_state, 1, 100)
+    force_head_a = force_head_state.gba_officer_runtime_a_table_raw
+    force_head_city = force_head_state.gba_city_runtime_table_raw
+    force_head_calls = tuple(int(call["target"]) for call in tuple(force_head_case["lower_calls"]))
+    _assert(force_head_case["force_head_08009040"] == 1, f"0x08009924 force-head gate did not trigger: {force_head_case}")
+    _assert(dict(force_head_case["insert_trace_080092fc"])["insert_mode"] == "head_08009040", f"0x08009924 force-head insert mode mismatch: {force_head_case}")
+    _assert(_get_u16(force_head_city, force_head_city_base + strategic_ai_module.GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET) == 100, "0x08009924 force-head should install recruited officer as city owned-chain head")
+    _assert(_get_u16(force_head_a, _runtime_a_offset(100)) == 10, "0x08009924 force-head should point recruited officer at previous head")
+    _assert((_get_u16(force_head_city, force_head_city_base + 0x56) & 0x4000) == 0, "0x08009924 force-head should clear city +0x56 mask 0x4000")
+    _assert(strategic_ai_module.GBA_OFFICER_RUNTIME_A_0100_CLEAR_08007C00_ADDR in force_head_calls, "0x08009924 force-head should call 0x08007C00")
+    _assert(strategic_ai_module.GBA_OFFICER_RUNTIME_A_0100_SET_08007BC8_ADDR in force_head_calls, "0x08009924 force-head should call 0x08007BC8")
+    _assert(strategic_ai_module.GBA_CITY_FLAGS56_CLEAR_SETTER_080AA5A4_ADDR in force_head_calls, "0x08009924 force-head should call 0x080AA5A4")
 
     invalid_state = _state(mode=1)
     invalid_force = invalid_state.get_force(2)
@@ -34737,7 +34750,7 @@ def audit_move_apply_08092564() -> None:
             (0x08092748, commands.GBA_CITY_SELECTOR_COUNT_WRAPPER_080D058C_ADDR),
             (0x0809275A, 0x08096488),
             (0x0809276E, 0x080ABD14),
-            (0x08092778, GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR),
+            (0x08092778, GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR),
             (0x0809278A, commands.GBA_CITY_SELECTOR_COUNT_WRAPPER_080D058C_ADDR),
             (0x0809279C, 0x08096488),
             (0x080927A6, 0x080AA7C8),
@@ -35227,7 +35240,7 @@ def audit_post_selector_assigned_officer_0801b220() -> None:
     _assert(
         _thumb_bl_targets_in_range(rom, GBA_POST_SELECTOR_UI_REFRESH_ASSIGNED_OFFICER_PREDICATE_0801B194_ADDR, GBA_POST_SELECTOR_UI_REFRESH_ASSIGNED_OFFICER_0801B220_ADDR)
         == (
-            (0x0801B1B0, GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR),
+            (0x0801B1B0, GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR),
             (0x0801B1CA, GBA_OFFICER_RUNTIME_A_FLAG1_GETTER_08007578_ADDR),
             (0x0801B1E6, GBA_OFFICER_RUNTIME_A_FLAG2_GETTER_080075A0_ADDR),
             (0x0801B1FE, GBA_OFFICER_ASSIGNED_AREA_GETTER_08006EBC_ADDR),
@@ -37786,7 +37799,7 @@ def audit_candidate_count_080130dc_mode3_resident_cap() -> None:
     _assert(_thumb_bl_target(rom, 0x0800B348 - GBA_ROM_BASE) == GBA_OFFICER_EFFECTIVE_LEADERSHIP_080069D8_ADDR, "0x0800B290 leadership getter changed")
     _assert(_thumb_bl_target(rom, 0x0800B358 - GBA_ROM_BASE) == GBA_OFFICER_EFFECTIVE_MARTIAL_08006AF4_ADDR, "0x0800B290 martial getter changed")
     _assert(_thumb_bl_target(rom, 0x0800B368 - GBA_ROM_BASE) == GBA_OFFICER_EFFECTIVE_INTELLIGENCE_08006BAC_ADDR, "0x0800B290 intelligence getter changed")
-    _assert(_thumb_bl_target(rom, 0x0800B6F8 - GBA_ROM_BASE) == GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR, "0x0800B6E8 linked-root test changed")
+    _assert(_thumb_bl_target(rom, 0x0800B6F8 - GBA_ROM_BASE) == GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR, "0x0800B6E8 force-head test changed")
     _assert(_thumb_bl_target(rom, 0x08009010 - GBA_ROM_BASE) == GBA_OFFICER_OWNER_FORCE_GETTER_08006F48_ADDR, "0x08009000 owner-force getter changed")
     _assert(_thumb_bl_target(rom, 0x08009024 - GBA_ROM_BASE) == GBA_FORCE_VALID_WORD_GETTER_080609B0_ADDR, "0x08009000 force-valid-word getter changed")
     _assert(commands.GBA_OFFICER_FORCE_VALID_WORD_GETTER_08009000_ADDR == GBA_OFFICER_FORCE_VALID_WORD_GETTER_08009000_ADDR, "commands 0x08009000 addr mismatch")
@@ -37954,7 +37967,7 @@ def audit_selector_0800a5cc_capability_bits() -> None:
             (0x0800A612, GBA_OFFICER_RUNTIME_A_CAPABILITY_GETTER_08007518_ADDR),
             (0x0800A646, GBA_OFFICER_SELECTOR_08008E84_ADDR),
             (0x0800A680, GBA_OFFICER_SLOT_MATCH_080073D8_ADDR),
-            (0x0800A6B0, GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR),
+            (0x0800A6B0, GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR),
             (0x0800A6DE, GBA_OFFICER_RUNTIME_A_0100_TEST_08007B9C_ADDR),
             (0x0800A726, GBA_OFFICER_STATUS_LOW_NIBBLE_080071E0_ADDR),
         ),
@@ -38045,12 +38058,12 @@ def audit_selector_0800a5cc_capability_bits() -> None:
     _assert(not _selector_accepts_officer_0800a5cc(state, slot_high, 0x0400), "0x0800A5CC mask 0x0400 should reject selector arg 0xFF")
 
     force0 = SimpleNamespace(id=0, head_officer_id=9, gba_runtime_raw_record=bytes(0x38))
-    linked_root = SimpleNamespace(id=9, force_id=0, item_flags=0)
-    non_root = SimpleNamespace(id=10, force_id=0, item_flags=0)
-    state_root = SimpleNamespace(forces=[force0], cities=[], officers=[linked_root, non_root])
-    _assert(not _selector_accepts_officer_0800a5cc(state_root, linked_root, 0x0800), "0x0800A5CC mask 0x0800 should reject 0x08009040 linked-root officers")
-    _assert(_selector_accepts_officer_0800a5cc(state_root, non_root, 0x0800), "0x0800A5CC mask 0x0800 should not reject non-root officers")
-    _assert(_selector_accepts_officer_0800a5cc(state_root, linked_root, 0x1000), "0x0800A5CC mask 0x1000 should not be the linked-root gate")
+    force_head = SimpleNamespace(id=9, force_id=0, item_flags=0)
+    ordinary = SimpleNamespace(id=10, force_id=0, item_flags=0)
+    state_root = SimpleNamespace(forces=[force0], cities=[], officers=[force_head, ordinary])
+    _assert(not _selector_accepts_officer_0800a5cc(state_root, force_head, 0x0800), "0x0800A5CC mask 0x0800 should reject the 0x08009040 force-head officer")
+    _assert(_selector_accepts_officer_0800a5cc(state_root, ordinary, 0x0800), "0x0800A5CC mask 0x0800 should not reject an ordinary officer")
+    _assert(_selector_accepts_officer_0800a5cc(state_root, force_head, 0x1000), "0x0800A5CC mask 0x1000 should not be the force-head gate")
 
     status_raw = bytearray(0x14)
     status_raw[0x10:0x12] = int(0x0100).to_bytes(2, "little")
@@ -38680,12 +38693,14 @@ def audit_active_war_slot_launch_decision_0808f1d8() -> None:
     force_raw[0x2A] = 0xFF
 
     def make_force(fid: int, name: str, head_id: int, city_id: int, relations: dict[int, int] | None = None) -> SimpleNamespace:
+        force_record = bytearray(force_raw)
+        force_record[0x00:0x02] = int(head_id & 0xFFFF).to_bytes(2, "little")
         return SimpleNamespace(
             id=int(fid), name=name, is_alive=True,
             ruler_id=int(head_id), head_officer_id=int(head_id), head_city_id=int(city_id),
             cities=[int(city_id)], officers=[], directed_relations=dict(relations or {}),
             diplomacy_tier1={}, diplomacy_tier2={}, alliance_terms={}, allied_with=[], at_war_with=[],
-            turn_days_used=0, wandering_pending_city_id=0xFF, gba_runtime_raw_record=bytes(force_raw),
+            turn_days_used=0, wandering_pending_city_id=0xFF, gba_runtime_raw_record=bytes(force_record),
         )
 
     force0 = make_force(0, "attacker", 1, 0, {1: 100, 2: 120})
@@ -38733,6 +38748,8 @@ def audit_active_war_slot_launch_decision_0808f1d8() -> None:
             unit_soldiers=int(unit_soldiers), profile_category_080071e0=4,
             profile_hidden_traits_word=int(traits), compatibility=20 + int(oid),
             gba_runtime_a_capability_flags=int(traits), gba_runtime_a_next_officer_id=-1, gba_profile_raw_record=b"",
+            battle_runtime_b12=0, battle_runtime_b14=0, battle_runtime_b15=0,
+            battle_runtime_b17=0, battle_runtime_b18=0,
         )
 
     officers: list[SimpleNamespace] = []
@@ -39120,7 +39137,7 @@ AUDITS = (
     audit_officer_name_pointer_08008034_boundary_surface,
     audit_force_display_name_pointer_08061ccc_boundary_surface,
     audit_city_display_name_pointer_080aa960_boundary_surface,
-    audit_officer_linked_root_test_08009040_boundary_surface,
+    audit_officer_force_head_test_08009040_boundary_surface,
     audit_text_object_tile_span_set_080b29a8_080b3c2c,
     audit_diplomacy_text_window_setup_080b5084_080b50c4,
     audit_diplomacy_text_choice_refresh_080b510c,

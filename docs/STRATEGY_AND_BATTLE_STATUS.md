@@ -437,6 +437,16 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   分流，执行 `0x0805C194` action-end，再由 `0x0805ECA4` 以 linked member 先、root
   后的顺序经 `0x0805EA54 -> 0x08009924` 结算到当前战斗城市。两段完整 body、
   BL/caller/saved-LR 与 runtime-A/B、城市、battle/global/route/位置/RNG 差分均已固定。
+- `0x08057AA8` 无可选退却城市时的 `0x08057A20(root) -> 0x0805E788` 局部分支
+  已接入严格实现。`0x08057A20` 以 linked member 先、root 后的顺序调用
+  `0x0805E788(actor, destination_mode, 0, 0)`；member 走 `0x0805E6D0`，所属势力
+  raw `+0x00` 首将走 `0x0805E3FC`。active/retired 链、runtime-B 清理、readiness、
+  source-mode `+0x15` 饱和减 10、battle-init entry reset 与 `+0x178` sentinel、
+  occupancy scene gate、side completion bit 和零 RNG/route 写入均有 ROM/Unicorn
+  差分。`bit 0x0040` 资源分支、`r2/r3 != 0`、普通 linked root 和上层接入仍开放。
+- `0x08009040` 已按 `0x08009000 -> 0x08006F48/0x080609B0` 固定为“输入武将是否
+  等于所属势力 raw `+0x00` 首将”；它不是 linked-root 判定。战争/战略候选过滤和
+  压力翻倍均使用这一语义。
 
 仍需精确证明并接入：
 

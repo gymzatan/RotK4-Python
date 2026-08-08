@@ -61,6 +61,7 @@ GBA_BATTLE_INIT_ACTIVE_SET_ALL_ADDR = 0x080BB6C0
 GBA_BATTLE_INIT_ACTIVE_CLEAR_BY_OFFICER_ADDR = 0x080BB714
 GBA_BATTLE_INIT_ACTIVE_CLEAR_ALL_ADDR = 0x080BB774
 GBA_BATTLE_INIT_ACTIVE_SUMMARY_REBUILD_ADDR = 0x080BB7C8
+GBA_BATTLE_INIT_ENTRY_RESET_BY_OFFICER_ADDR = 0x080BB1E4
 GBA_BATTLE_INIT_ACTIVE_SUMMARY_COPY_ADDR = 0x08001BD8
 
 # ``0x080BB7C8`` projects the 22 entry-active halfwords onto five header
@@ -365,6 +366,77 @@ def gba_battle_init_entry_active_write_by_officer(
         'active_before': int(before),
         'active_after': int(after),
         'changed': bool(before != after),
+        'raw': bytes(out),
+    }
+
+
+def gba_battle_init_entry_reset_by_officer_080bb1e4(
+    raw_block: bytes | bytearray | memoryview,
+    officer_id: int,
+    *,
+    scene_active_0201ce48: int,
+) -> dict[str, Any]:
+    """Replay the persistent raw writes of ``0x080BB1E4(base, officer)``.
+
+    The native search first writes the requested officer into the sentinel at
+    ``base+0x178``.  A real match executes ``0x080BA914`` and then
+    ``0x080BA990``; the latter clears ``+0x02/+0x04/+0x08/+0x0A/+0x0C``
+    regardless of the scene gate, while preserving ``+0x00/+0x0E``.
+    Presenter/tile effects below ``0x080BA914`` are reported but not emulated.
+    """
+    scene_active = int(scene_active_0201ce48)
+    if scene_active not in (0, 1):
+        raise ValueError('0x080BB1E4 scene-active 0x0201CE48 must be 0 or 1')
+    out = bytearray(_require_exact_gba_battle_init_work_block(raw_block))
+    requested = int(officer_id) & 0xFFFF
+    sentinel_before = _read_u16(out, GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET)
+    _write_u16(out, GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET, requested)
+
+    matched_slot = GBA_BATTLE_INIT_ENTRY_COUNT
+    matched_offset = GBA_BATTLE_INIT_SENTINEL_ENTRY_OFFSET
+    for slot in range(GBA_BATTLE_INIT_ENTRY_COUNT):
+        entry_off = gba_battle_init_entry_offset(slot)
+        if _read_u16(out, entry_off + 0x08) == requested:
+            matched_slot = int(slot)
+            matched_offset = int(entry_off)
+            break
+
+    real_entry = matched_offset != GBA_BATTLE_INIT_SENTINEL_ENTRY_OFFSET
+    entry_before = (
+        bytes(out[matched_offset:matched_offset + GBA_BATTLE_INIT_ENTRY_STRIDE])
+        if real_entry else b''
+    )
+    if real_entry:
+        _write_u16(out, matched_offset + 0x02, 0)
+        _write_u32(out, matched_offset + 0x04, 0)
+        _write_u16(out, matched_offset + 0x08, 0)
+        _write_u16(out, matched_offset + 0x0A, 0)
+        _write_u16(out, matched_offset + 0x0C, 0)
+    entry_after = (
+        bytes(out[matched_offset:matched_offset + GBA_BATTLE_INIT_ENTRY_STRIDE])
+        if real_entry else b''
+    )
+    return {
+        'runner_addr': GBA_BATTLE_INIT_ENTRY_RESET_BY_OFFICER_ADDR,
+        'sentinel_setter_addr': GBA_BATTLE_INIT_SENTINEL_OFFICER_SET_ADDR,
+        'real_entry_predicate_addr': GBA_BATTLE_INIT_REAL_ENTRY_PREDICATE_ADDR,
+        'visual_clear_addr': GBA_BATTLE_INIT_ENTRY_CLEAR_SCENE_ADDR,
+        'entry_reset_addr': GBA_BATTLE_INIT_ENTRY_RESET_ADDR,
+        'requested_officer_id': int(requested),
+        'scene_active_0201ce48': int(scene_active),
+        'native_visual_clear_called': bool(real_entry and scene_active == 1),
+        'native_visual_side_effects_excluded': True,
+        'sentinel_entry_offset': GBA_BATTLE_INIT_SENTINEL_ENTRY_OFFSET,
+        'sentinel_officer_offset': GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET,
+        'sentinel_before': int(sentinel_before),
+        'sentinel_after': int(requested),
+        'matched_slot': int(matched_slot) if real_entry else -1,
+        'matched_entry_offset': int(matched_offset),
+        'real_entry': bool(real_entry),
+        'entry_before_raw': entry_before,
+        'entry_after_raw': entry_after,
+        'cleared_offsets': (0x02, 0x04, 0x08, 0x0A, 0x0C) if real_entry else (),
+        'preserved_offsets': (0x00, 0x0E) if real_entry else (),
         'raw': bytes(out),
     }
 

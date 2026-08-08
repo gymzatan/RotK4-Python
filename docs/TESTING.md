@@ -126,7 +126,7 @@ turn-order 接入和零 RNG 消耗。
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
 海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前实际
-结果为 `79/79`。即时撤退 fixture 固定 `0x08057008/0x0805ECA4` 两段完整 body、
+结果为 `80/80`。即时撤退 fixture 固定 `0x08057008/0x0805ECA4` 两段完整 body、
 BL 顺序、全部 direct caller 与 saved-LR epilogue；执行覆盖玩家取消零写、
 root-active 整 mode-ring、非 active 单 selected、members-first/root-last 战略插城、
 action-end、无 RNG/route/坐标写入，以及缺失或多余输入硬失败。落雷 fixture 固定
@@ -146,6 +146,11 @@ runtime-A/B、battle/current-city work、city table、global、位置和 route-w
 三个 BL 和全部 direct caller；执行覆盖 chooser overlay 与 normal executor 各 20 次
 `rand(6)`、direct executor 零 RNG、route score/work/reverse-direction 驻留不清理、
 runtime-A/朝向不变和最终 linked-root action-end。
+无可选退却城市 fixture 另固定 `0x08057A20/0x0805E788/0x0805E3FC/
+0x0805E6D0` 及下层清理函数的 body hash、BL/caller 和 saved-LR；执行覆盖 mode
+`0/3`、单 root、一个/两个 member、active 链头/中段、既有 retired 链、scene
+occupancy gate、init entry reset、source-mode `+0x15` 扣减、side bit、零 RNG/
+route 写入，以及供粮位已置时失败零写。
 新增 local-target/gate fixture 固定 `0x0802F7B4`、`0x0802BF6C`、
 `0x0802BDB4`、`0x0802BB14`、`0x0805AFA8`、`0x0805AFEC` 及下层
 `0x080711D4/0x08071238` 的完整 body、BL 顺序和 caller；执行覆盖显式确认/取消、

@@ -113,6 +113,10 @@ from rotk_game.data.battle_loop import (  # noqa: E402
     GBA_BATTLE_ALL_ARMY_RETREAT_TARGET_SELECTOR_ADDR,
     GBA_BATTLE_RETREAT_DESTINATION_PREDICATE_ADDR,
     GBA_BATTLE_RETREAT_CITY_APPLY_SELECTOR_ADDR,
+    GBA_BATTLE_FORCE_HEAD_NO_CITY_GROUP_EXIT_ADDR,
+    GBA_BATTLE_DEFEATED_OFFICER_APPLY_ADDR,
+    GBA_BATTLE_FORCE_HEAD_EXIT_APPLY_ADDR,
+    GBA_BATTLE_LINKED_MEMBER_EXIT_APPLY_ADDR,
     GBA_BATTLE_RETREAT_CITY_AUTO_PICKER_ADDR,
     GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR,
     GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_ADDR,
@@ -149,6 +153,7 @@ from rotk_game.data.battle_loop import (  # noqa: E402
     _try_battle_ai_off_top_ladder_080227ec,
     _try_battle_ai_off_zako_ladder_080228f8,
     _battle_ai_move_officer_to_city_0805746c,
+    gba_battle_force_head_no_city_group_exit_08057a20,
     _move_battle_settlement_officer_to_city,
     gba_battle_apply_strategic_settlement,
 )
@@ -782,6 +787,67 @@ GBA_BATTLE_IMMEDIATE_RETREAT_DIRECT_CALLERS = {
     0x08057008: (0x08026496, 0x08058F08),
     0x0805ECA4: (0x0802652E, 0x080570EE, 0x0805711E, 0x08058382, 0x08059848),
 }
+
+GBA_BATTLE_GROUP_EXIT_ROM_BODY_SHA256 = {
+    "08009000_force_head_resolver": (0x08009000, 0x08009040, "d3e4ae0739f934c14a315ad16b44daa7c4730356729100d0a6efba06a6d41be5"),
+    "08009040_force_head_predicate": (0x08009040, 0x08009070, "ba53189551be0a97f6a949830fdd480f155ffb0bf356ad2a7e0c0106e6cbe4be"),
+    "080609B0_force_head_getter": (0x080609B0, 0x080609E4, "ca5f8d94cbf2e51cd767c12a1789dbe1c6009fe00585772d623fa4c7231fa9d7"),
+    "08057A20_force_head_no_city_group_exit": (0x08057A20, 0x08057AA8, "c5c4217c368087d4274edcead35aebdb9ef7b65c53bdf6889c2ebded5a52b2f3"),
+    "0805AA40_active_mode_remove": (0x0805AA40, 0x0805AB40, "99703ea3823d781e97dd638b68b09a3a2d7be6fb802dc3cba6e4da2c78772071"),
+    "0805AC1C_linked_member_detach": (0x0805AC1C, 0x0805ACF8, "09adea92e4120e6f0f1f66f3cd3c5cd60414df783b843d4f174ef62468ecdf1d"),
+    "0805C71C_retired_list_insert": (0x0805C71C, 0x0805C7F0, "363ed48d2d32b52b8c51d9c33f2d982b463b5a2daae453a0db003bd8cd5ad798"),
+    "0805CF0C_exit_runtime_clear": (0x0805CF0C, 0x0805D044, "da99143579d8c835ca737f5de116cc14177ebfc297b521f81c2d05095e29835d"),
+    "080BB1E4_init_entry_reset_by_officer": (0x080BB1E4, 0x080BB24C, "a8b5b4efe75336d1f2c8156ba46a52b1ac333f998c43311c4eb40001973baba9"),
+    "0805E080_runtime_clear_and_retired_insert": (0x0805E080, 0x0805E0B4, "c93bc7d21e99bc8121234cd0bbe8a3a09e210008bc39f2e282258fd74f2a286d"),
+    "0805E0B4_zero_troop_tail": (0x0805E0B4, 0x0805E134, "52389cd0ea7fbb3a4425f5b6d43dbb29c65e4878ea3d71fe1dee0f3475dbec17"),
+    "0805E134_zero_troop_branch": (0x0805E134, 0x0805E1A4, "23d74961f4e19cc8e01ecd98ea186c2f583c38655202f87eec5895929316eb7c"),
+    "0805E1A4_zero_troop_presenter": (0x0805E1A4, 0x0805E280, "43d98408abc9347d261be7452d64dc95dda07c9b00474d348f79876932cf2ab7"),
+    "0805E280_exit_presenter": (0x0805E280, 0x0805E2E0, "14fc5a994b79b61e4be9732574f3646d32a1d9b84229400e5d36b94d95c3091f"),
+    "0805E2E0_supply_transfer_gate": (0x0805E2E0, 0x0805E3FC, "4cdc7fb01e3de269dde351f32f4386470ec89c7544d0b6a6dac5d7959d73e63e"),
+    "0805E3FC_force_head_exit_apply": (0x0805E3FC, 0x0805E5AC, "528c9a8b0a2e0638144f89bead9ebecbb6e9a9a0f166001fea5629b0c6447f55"),
+    "0805E5AC_non_head_tail": (0x0805E5AC, 0x0805E618, "0c6feef3a6c27a90f1d7cc3bd6da27fc2b06b51e1e21a9b79ddb064e9fd88731"),
+    "0805E618_non_head_apply": (0x0805E618, 0x0805E6D0, "2568ea818536c355db4962b22249331014c37cab7cf5a2eaa8da9a97f6586cdc"),
+    "0805E6D0_linked_member_exit_apply": (0x0805E6D0, 0x0805E788, "ace6aa64a64da57ac2c77172c7ced9cbbffbe4e8842ecf9c74c5f9585c276986"),
+    "0805E788_defeated_officer_apply": (0x0805E788, 0x0805E820, "48bd88f1a330a1cf32d8dd41e3d42d593b4e5504b6d57633eda13dc579b6bc89"),
+}
+
+GBA_BATTLE_GROUP_EXIT_BL_CALLS = {
+    0x08009000: ((0x08009010, 0x08006F48), (0x08009024, 0x080609B0)),
+    0x08009040: ((0x08009050, 0x08009000),),
+    0x08057A20: (
+        (0x08057A32, 0x0805BD18), (0x08057A4C, 0x0805AB40),
+        (0x08057A6A, 0x0805AB40), (0x08057A80, 0x0805E788),
+        (0x08057A9C, 0x0805E788),
+    ),
+    0x0805E080: ((0x0805E098, 0x0805CF0C), (0x0805E0A6, 0x0805C71C)),
+    0x0805E788: (
+        (0x0805E7B8, 0x0805BC24), (0x0805E7C4, 0x0805DBA4),
+        (0x0805E7D0, 0x0805DBD0), (0x0805E7DA, 0x08009040),
+        (0x0805E7F6, 0x0805E3FC), (0x0805E80E, 0x0805E6D0),
+        (0x0805E812, 0x08041028),
+    ),
+    0x080BB1E4: (
+        (0x080BB1F8, 0x080BAF1C), (0x080BB206, 0x080BA410),
+        (0x080BB228, 0x080BAF44), (0x080BB238, 0x080BA914),
+        (0x080BB240, 0x080BA990),
+    ),
+}
+
+GBA_BATTLE_GROUP_EXIT_DIRECT_CALLERS = {
+    0x08057A20: (0x08057CB8, 0x08057CD2),
+    0x0805E788: (
+        0x08028D8A, 0x08028DBA, 0x080295C4, 0x080295F6,
+        0x08029E96, 0x08029EE4, 0x0802A5BC, 0x0802A9A8,
+        0x0802B3A8, 0x0802B6D0, 0x080538A8, 0x080544BE,
+        0x080548FC, 0x0805744A, 0x08057A80, 0x08057A9C,
+        0x08072576,
+    ),
+}
+
+GBA_BATTLE_GROUP_EXIT_SAVED_LR_EPILOGUES = (
+    (0x08057AA0, bytes.fromhex("02b090bc01bc0047")),
+    (0x0805E816, bytes.fromhex("02b0b0bc01bc0047")),
+)
 
 GBA_BATTLE_IMMEDIATE_RETREAT_SAVED_LR_EPILOGUES = (
     (0x08057122, bytes.fromhex("02b090bc01bc0047")),
@@ -1423,6 +1489,7 @@ def audit_battle_com_rom_function_anchors() -> None:
         **GBA_BATTLE_PLAYER_MOVE_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_APPLY_ROM_BODY_SHA256,
         **GBA_BATTLE_IMMEDIATE_RETREAT_ROM_BODY_SHA256,
+        **GBA_BATTLE_GROUP_EXIT_ROM_BODY_SHA256,
     }
     for name, (start_addr, end_addr, expected_sha) in body_ranges.items():
         start = (int(start_addr) & ~1) - GBA_ROM_BASE
@@ -1645,6 +1712,40 @@ def audit_battle_com_rom_function_anchors() -> None:
         if actual != expected_bytes:
             raise AssertionError(
                 f"0x{epilogue_addr:08X} immediate-retreat saved-LR epilogue mismatch: "
+                f"{actual.hex()} != {expected_bytes.hex()}"
+            )
+    group_exit_ends = {
+        int(start): int(end)
+        for start, end, _sha in GBA_BATTLE_GROUP_EXIT_ROM_BODY_SHA256.values()
+    }
+    for start_addr, expected_calls in GBA_BATTLE_GROUP_EXIT_BL_CALLS.items():
+        actual_calls = _thumb_bl_calls_in_range(
+            rom,
+            int(start_addr),
+            int(group_exit_ends[int(start_addr)]),
+        )
+        if actual_calls != expected_calls:
+            raise AssertionError(
+                f"0x{start_addr:08X} group-exit BL order mismatch: "
+                f"{actual_calls} != {expected_calls}"
+            )
+    for target, expected_callers in GBA_BATTLE_GROUP_EXIT_DIRECT_CALLERS.items():
+        actual_callers = tuple(
+            call_site
+            for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+            if _thumb_bl_target(rom, call_site) == target
+        )
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} group-exit direct BL callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
+            )
+    for epilogue_addr, expected_bytes in GBA_BATTLE_GROUP_EXIT_SAVED_LR_EPILOGUES:
+        offset = int(epilogue_addr) - GBA_ROM_BASE
+        actual = rom[offset:offset + len(expected_bytes)]
+        if actual != expected_bytes:
+            raise AssertionError(
+                f"0x{epilogue_addr:08X} group-exit saved-LR epilogue mismatch: "
                 f"{actual.hex()} != {expected_bytes.hex()}"
             )
     move_wait_targets = {
@@ -9857,6 +9958,374 @@ def audit_linked_root_triplet_materialization() -> None:
         raise AssertionError(f"skill capability collector did not select helper member only: {taunt}")
 
 
+def audit_force_head_no_city_group_exit_08057a20() -> None:
+    def new_fixture(*, source_mode: int, supply_bit: bool = False):
+        _reset_rng()
+        set_language("chs")
+        state = build_scenario(2)
+        apply_language_to_state(state, "chs")
+        force = state.get_force(1)
+        source_city = state.get_city(22)
+        target_city = state.get_city(23)
+        officers = [
+            officer for officer in state.get_city_officers(source_city.id)
+            if officer.is_alive and not officer.is_captured
+        ][:4]
+        if len(officers) != 4:
+            raise AssertionError("0x08057A20 audit needs four source officers")
+        other, root, member1, member2 = officers
+        ids = tuple(int(officer.id) for officer in officers)
+        source_city.draft_pool = max(int(getattr(source_city, "draft_pool", 0)), 120)
+        for officer in officers:
+            officer.unit_soldiers = max(3000, int(getattr(officer, "unit_soldiers", 0)))
+        launch = gba_war_launch_apply(
+            state,
+            force,
+            source_city,
+            target_city,
+            ids,
+            unit_rows=[
+                {"officer_ids": [int(other.id)], "unit_type": 0, "troops_100": 20},
+                {
+                    "officer_ids": [int(root.id), int(member1.id), int(member2.id)],
+                    "unit_type": 0,
+                    "troops_100": 30,
+                },
+            ],
+            carried_gold=0,
+            carried_food=0,
+            carried_catapults=0,
+            carried_rams=0,
+            reinforcement=False,
+        )
+        if not bool(launch.get("battle_scene_ready", False)):
+            raise AssertionError(f"0x08057A20 launch failed: {launch}")
+        battle = state.battle
+        root_unit = next(
+            (
+                unit for unit in list(getattr(battle, "units", ()) or ())
+                if int(getattr(unit, "officer_id", -1)) == int(root.id)
+            ),
+            None,
+        )
+        if root_unit is None:
+            raise AssertionError("0x08057A20 root visible unit missing")
+        other_unit = next(
+            (
+                unit for unit in list(getattr(battle, "units", ()) or ())
+                if int(getattr(unit, "officer_id", -1)) == int(other.id)
+            ),
+            None,
+        )
+        if other_unit is None:
+            raise AssertionError("0x08057A20 predecessor visible unit missing")
+
+        force_raw = bytearray(bytes(getattr(force, "gba_runtime_raw_record", b"") or b""))
+        if len(force_raw) < 2:
+            raise AssertionError("force raw record missing in 0x08057A20 fixture")
+        force_raw[:2] = int(root.id).to_bytes(2, "little")
+        force.gba_runtime_raw_record = bytes(force_raw)
+        force.head_officer_id = int(root.id)
+
+        runtime_table = bytearray(bytes(getattr(state, "gba_officer_runtime_b_table_raw", b"") or b""))
+        if len(runtime_table) < 400 * 0x1C:
+            raise AssertionError("runtime-B table missing in 0x08057A20 fixture")
+
+        def raw_for(officer_id: int) -> bytearray:
+            start = (int(officer_id) - 1) * 0x1C
+            return bytearray(runtime_table[start:start + 0x1C])
+
+        def sync_record(officer_id: int, raw: bytes | bytearray) -> None:
+            oid = int(officer_id)
+            record = bytes(raw)
+            if len(record) != 0x1C:
+                raise AssertionError("bad focused runtime-B record")
+            start = (oid - 1) * 0x1C
+            runtime_table[start:start + 0x1C] = record
+            officer = state.get_officer(oid)
+            officer.gba_runtime_b_raw_record = record
+            officer.battle_runtime_x = int(record[0x0A])
+            officer.battle_runtime_y = int(record[0x0B])
+            mode_next = int.from_bytes(record[0x0C:0x0E], "little")
+            linked_next = int.from_bytes(record[0x0E:0x10], "little")
+            linked_root = int.from_bytes(record[0x10:0x12], "little")
+            officer.battle_runtime_mode_next_officer_id = -1 if mode_next == 0xFFFF else mode_next
+            officer.linked_next_officer_id = -1 if linked_next == 0xFFFF else linked_next
+            officer.linked_root_officer_id = linked_root
+            officer.battle_runtime_b12 = int.from_bytes(record[0x12:0x14], "little")
+            officer.unit_soldiers = officer.battle_runtime_b12
+            officer.battle_runtime_b14 = int(record[0x14])
+            officer.battle_runtime_b15 = int(record[0x15])
+            officer.battle_runtime_b16 = int(record[0x16])
+            officer.battle_runtime_b17 = int(record[0x17])
+            officer.battle_runtime_b18 = int(record[0x18])
+            flags = int.from_bytes(record[0x1A:0x1C], "little")
+            officer.battle_runtime_flags1a = flags
+            officer.battle_entry_battle_class = ((flags >> 8) & 7) - 1
+            unit = next(
+                (
+                    candidate for candidate in list(getattr(battle, "units", ()) or ())
+                    if int(getattr(candidate, "officer_id", -1)) == oid
+                ),
+                None,
+            )
+            if unit is not None:
+                unit.x = int(record[0x0A])
+                unit.y = int(record[0x0B])
+                unit.mode_next_officer_id = -1 if mode_next == 0xFFFF else mode_next
+                unit.linked_root_officer_id = linked_root
+                unit.soldiers = int.from_bytes(record[0x12:0x14], "little")
+                unit.runtime_readiness_byte = int(record[0x16])
+                unit.battle_runtime_flags1a = flags
+                unit.entry_battle_class = ((flags >> 8) & 7) - 1
+
+        mode_bits = ((int(source_mode) + 1) << 8) & 0x0700
+        group_rows = (
+            (other, int(other_unit.x), int(other_unit.y), int(root.id), 0xFFFF, int(other.id), 2000, 7),
+            (root, int(root_unit.x), int(root_unit.y), 0xFFFF, int(member1.id), int(root.id), 3000, 7),
+            (member1, int(root_unit.x), int(root_unit.y), 0xFFFF, int(member2.id), int(root.id), 0, 8),
+            (member2, int(root_unit.x), int(root_unit.y), 0xFFFF, 0xFFFF, int(root.id), 0, 9),
+        )
+        for row_index, (officer, x, y, mode_next, linked_next, linked_root, troops, readiness) in enumerate(group_rows):
+            record = raw_for(int(officer.id))
+            record[0x08:0x0A] = bytes(2)
+            record[0x0A:0x0C] = bytes((int(x), int(y)))
+            record[0x0C:0x0E] = int(mode_next).to_bytes(2, "little")
+            record[0x0E:0x10] = int(linked_next).to_bytes(2, "little")
+            record[0x10:0x12] = int(linked_root).to_bytes(2, "little")
+            record[0x12:0x14] = int(troops).to_bytes(2, "little")
+            record[0x14:0x19] = bytes((0x31 + row_index, 0x41 + row_index, readiness, 9 + row_index, 0x55 + row_index))
+            flags = mode_bits
+            if int(officer.id) == int(other.id):
+                flags |= 0x0008
+                record[0x15] = 0x32
+            if int(officer.id) == int(root.id) and supply_bit:
+                flags |= 0x0040
+            record[0x1A:0x1C] = int(flags).to_bytes(2, "little")
+            sync_record(int(officer.id), record)
+
+        battle_unit_ids = {
+            int(getattr(unit, "officer_id", -1))
+            for unit in list(getattr(battle, "units", ()) or ())
+        }
+        retired_officers = [
+            officer for officer in list(getattr(state, "officers", ()) or ())
+            if officer is not None
+            and int(getattr(officer, "id", -1)) not in battle_unit_ids
+            and int(getattr(officer, "id", -1)) not in ids
+            and int(getattr(officer, "id", -1)) > 0
+        ][:2]
+        if len(retired_officers) != 2:
+            raise AssertionError("0x08057A20 fixture needs two retired-list officers")
+        retired_ids = tuple(int(officer.id) for officer in retired_officers)
+        destination_mode = 3 if int(source_mode) == 0 else 0
+        for index, retired_id in enumerate(retired_ids):
+            record = raw_for(retired_id)
+            record[0x0A:0x0C] = bytes((0xFF, 0xFF))
+            next_id = retired_ids[index + 1] if index + 1 < len(retired_ids) else 0xFFFF
+            record[0x0C:0x0E] = int(next_id).to_bytes(2, "little")
+            record[0x0E:0x10] = (0xFFFF).to_bytes(2, "little")
+            record[0x10:0x12] = int(retired_id).to_bytes(2, "little")
+            record[0x12:0x14] = bytes(2)
+            record[0x14:0x19] = bytes(5)
+            record[0x1A:0x1C] = int(((destination_mode + 1) << 8) | 0x80).to_bytes(2, "little")
+            sync_record(retired_id, record)
+        state.gba_officer_runtime_b_table_raw = bytes(runtime_table)
+
+        current = bytearray(bytes(battle.gba_current_city_work_raw))
+        current[int(source_mode) * 2:int(source_mode) * 2 + 2] = int(other.id).to_bytes(2, "little")
+        if int(source_mode) != 0:
+            current[0:2] = (0xFFFF).to_bytes(2, "little")
+        current[0x1E + destination_mode * 2:0x20 + destination_mode * 2] = int(retired_ids[0]).to_bytes(2, "little")
+        battle.gba_current_city_work_raw = bytes(current)
+        state.gba_last_battle_current_city_work = bytes(current)
+        battle.mode_first_officers = {int(source_mode): int(other.id)}
+        battle.mode_next_by_officer = {int(other.id): int(root.id), int(root.id): -1}
+
+        battle_work = bytearray(bytes(battle.gba_current_battle_work_raw))
+        root_record = bytes(root.gba_runtime_b_raw_record)
+        root_x, root_y = int(root_record[0x0A]), int(root_record[0x0B])
+        if not (0 <= root_x < 20 and 0 <= root_y < 11):
+            raise AssertionError("0x08057A20 fixture root XY invalid")
+        root_cell_offset = 0x16 + (root_y * 20 + root_x) * 2
+        battle_work[root_cell_offset:root_cell_offset + 2] = int(root.id).to_bytes(2, "little")
+        battle.gba_current_battle_work_raw = bytes(battle_work)
+        state.gba_last_battle_current_battle_work = bytes(battle_work)
+
+        return state, battle, force, other, root, member1, member2, root_unit, retired_ids
+
+    for source_mode, scene70 in ((0, 1), (3, 0)):
+        (
+            state, battle, force, other, root, member1, member2, root_unit, retired_ids,
+        ) = new_fixture(source_mode=source_mode)
+        destination_mode = 3 if source_mode == 0 else 0
+        initial_runtime_a = bytes(state.gba_officer_runtime_a_table_raw)
+        initial_global = bytes(state.gba_global_02013500_raw)
+        initial_rng = int(rng.get_seed32())
+        initial_route = repr((
+            battle.route_score_grid,
+            battle.route_reverse_dir_buffer,
+            battle.route_work_snapshot,
+            battle.last_route_build,
+        ))
+        root_before = bytes(root.gba_runtime_b_raw_record)
+        member1_before = bytes(member1.gba_runtime_b_raw_record)
+        member2_before = bytes(member2.gba_runtime_b_raw_record)
+        init_before = bytes(battle.battle_template_init_block)
+        root_entry_offset = next(
+            0x10 + slot * 0x10
+            for slot in range(22)
+            if int.from_bytes(init_before[0x18 + slot * 0x10:0x1A + slot * 0x10], "little") == int(root.id)
+        )
+        root_cell_offset = 0x16 + (int(root_before[0x0B]) * 20 + int(root_before[0x0A])) * 2
+        occupant_before = int.from_bytes(
+            bytes(battle.gba_current_battle_work_raw)[root_cell_offset:root_cell_offset + 2],
+            "little",
+        )
+        if occupant_before != int(root.id):
+            raise AssertionError("0x08057A20 fixture root occupancy missing")
+
+        trace = gba_battle_force_head_no_city_group_exit_08057a20(
+            state,
+            battle,
+            int(root.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=scene70,
+        )
+        if tuple(trace.get("execution_order_member_first_root_last", ())) != (
+            int(member1.id), int(member2.id), int(root.id)
+        ):
+            raise AssertionError(f"0x08057A20 execution order mismatch: {trace}")
+        if tuple(trace.get("e788_calls", ())) != (
+            (int(member1.id), destination_mode, 0, 0),
+            (int(member2.id), destination_mode, 0, 0),
+            (int(root.id), destination_mode, 0, 0),
+        ):
+            raise AssertionError(f"0x08057A20 four-argument bridge mismatch: {trace}")
+        current_after = bytes(battle.gba_current_city_work_raw)
+        if int.from_bytes(current_after[source_mode * 2:source_mode * 2 + 2], "little") != int(other.id):
+            raise AssertionError("0x0805AA40 did not preserve predecessor as active head")
+        if int.from_bytes(current_after[0x1E + destination_mode * 2:0x20 + destination_mode * 2], "little") != int(root.id):
+            raise AssertionError("0x0805C71C did not insert force head at retired-list head")
+
+        expected_chain = (int(root.id), retired_ids[0], retired_ids[1], int(member1.id), int(member2.id))
+        table_after = bytes(state.gba_officer_runtime_b_table_raw)
+        actual_chain: list[int] = []
+        current_id = int(root.id)
+        while current_id != 0xFFFF:
+            if current_id in actual_chain:
+                raise AssertionError(f"retired chain cycle: {actual_chain}")
+            actual_chain.append(current_id)
+            start = (current_id - 1) * 0x1C
+            current_id = int.from_bytes(table_after[start + 0x0C:start + 0x0E], "little")
+        if tuple(actual_chain) != expected_chain:
+            raise AssertionError(f"retired chain mismatch: {actual_chain} != {expected_chain}")
+
+        expected_flags = ((source_mode + 1) << 8) | 0x80
+        for officer, before, clear_readiness in (
+            (root, root_before, True),
+            (member1, member1_before, False),
+            (member2, member2_before, False),
+        ):
+            raw = bytes(officer.gba_runtime_b_raw_record)
+            if raw[0x0A:0x0C] != bytes((0xFF, 0xFF)):
+                raise AssertionError(f"officer {officer.id} exit XY mismatch")
+            if int.from_bytes(raw[0x0E:0x10], "little") != 0xFFFF:
+                raise AssertionError(f"officer {officer.id} linked-next not cleared")
+            if int.from_bytes(raw[0x10:0x12], "little") != int(officer.id):
+                raise AssertionError(f"officer {officer.id} linked-root not self")
+            if int.from_bytes(raw[0x12:0x14], "little") != 0 or raw[0x14] != 0 or raw[0x15] != 0:
+                raise AssertionError(f"officer {officer.id} troop/b14/b15 not cleared")
+            expected_readiness = 0 if clear_readiness else int(before[0x16])
+            if int(raw[0x16]) != expected_readiness:
+                raise AssertionError(f"officer {officer.id} readiness mismatch")
+            if raw[0x17:0x19] != before[0x17:0x19]:
+                raise AssertionError(f"officer {officer.id} b17/b18 not preserved")
+            if int.from_bytes(raw[0x1A:0x1C], "little") != expected_flags:
+                raise AssertionError(f"officer {officer.id} flags1a mismatch")
+        other_after = bytes(other.gba_runtime_b_raw_record)
+        if int(other_after[0x15]) != 0x28 or int.from_bytes(other_after[0x0C:0x0E], "little") != 0xFFFF:
+            raise AssertionError("0x0805DBA4/0x0805AA40 other-root writeback mismatch")
+
+        battle_work_after = bytes(battle.gba_current_battle_work_raw)
+        expected_side_bit = 1 if source_mode == 0 else 2
+        if not (int(battle_work_after[8]) & expected_side_bit):
+            raise AssertionError("0x0803EDE0 side-completion bit missing")
+        occupant_after = int.from_bytes(
+            battle_work_after[root_cell_offset:root_cell_offset + 2], "little"
+        )
+        expected_occupant = 0xFFFF if scene70 == 1 else int(root.id)
+        if occupant_after != expected_occupant:
+            raise AssertionError(
+                f"0x0805CF0C occupancy gate mismatch: {occupant_after} != {expected_occupant}"
+            )
+
+        init_after = bytes(battle.battle_template_init_block)
+        if init_after[root_entry_offset:root_entry_offset + 2] != init_before[root_entry_offset:root_entry_offset + 2]:
+            raise AssertionError("0x080BB1E4 did not preserve init entry +0x00")
+        if init_after[root_entry_offset + 0x0E:root_entry_offset + 0x10] != init_before[root_entry_offset + 0x0E:root_entry_offset + 0x10]:
+            raise AssertionError("0x080BB1E4 did not preserve init entry +0x0E")
+        if init_after[root_entry_offset + 0x02:root_entry_offset + 0x0E] != bytes(0x0C):
+            raise AssertionError("0x080BB1E4 did not clear init entry +02/+04/+08/+0A/+0C")
+        if int.from_bytes(init_after[0x178:0x17A], "little") != int(root.id):
+            raise AssertionError("0x080BAF1C sentinel officer write missing")
+        if bytes(state.gba_officer_runtime_a_table_raw) != initial_runtime_a:
+            raise AssertionError("0x08057A20 changed runtime-A")
+        if bytes(state.gba_global_02013500_raw) != initial_global:
+            raise AssertionError("0x08057A20 changed 0x02013500 global raw")
+        if int(rng.get_seed32()) != initial_rng or bool(trace.get("rng_changed", True)):
+            raise AssertionError("0x08057A20 changed RNG")
+        if repr((
+            battle.route_score_grid,
+            battle.route_reverse_dir_buffer,
+            battle.route_work_snapshot,
+            battle.last_route_build,
+        )) != initial_route or not bool(trace.get("route_work_unchanged", False)):
+            raise AssertionError("0x08057A20 changed route work")
+        if not battle_loop_module._battle_ai_is_force_head_officer_08009040(state, root):
+            raise AssertionError("0x08009040 rejected exact owner-force head")
+        if battle_loop_module._battle_ai_is_force_head_officer_08009040(state, member1):
+            raise AssertionError("0x08009040 incorrectly treated linked member as force head")
+
+    state, battle, _force, _other, root, _m1, _m2, _root_unit, _retired = new_fixture(
+        source_mode=0,
+        supply_bit=True,
+    )
+    before = (
+        bytes(state.gba_officer_runtime_b_table_raw),
+        bytes(battle.gba_current_city_work_raw),
+        bytes(battle.gba_current_battle_work_raw),
+        bytes(battle.battle_template_init_block),
+        int(root.battle_runtime_flags1a),
+        int(rng.get_seed32()),
+        repr(battle.route_work_snapshot),
+    )
+    try:
+        gba_battle_force_head_no_city_group_exit_08057a20(
+            state,
+            battle,
+            int(root.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+        )
+    except ValueError as exc:
+        if "0x0040" not in str(exc):
+            raise AssertionError(f"unexpected 0x0805E2E0 strict failure: {exc}") from exc
+    else:
+        raise AssertionError("0x08057A20 accepted excluded supply-carry branch")
+    after = (
+        bytes(state.gba_officer_runtime_b_table_raw),
+        bytes(battle.gba_current_city_work_raw),
+        bytes(battle.gba_current_battle_work_raw),
+        bytes(battle.battle_template_init_block),
+        int(root.battle_runtime_flags1a),
+        int(rng.get_seed32()),
+        repr(battle.route_work_snapshot),
+    )
+    if after != before:
+        raise AssertionError("0x08057A20 excluded branch performed a partial write")
+
+
 def audit_com_prelaunch_remove_and_neutral_retreat_settlement() -> None:
     _reset_rng()
     set_language("chs")
@@ -10009,6 +10478,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("deployment_passable_cells", audit_deployment_passable_cells),
     ("deployment_special_probe_0804db74", audit_deployment_special_probe_0804db74),
     ("linked_root_triplet_materialization", audit_linked_root_triplet_materialization),
+    ("force_head_no_city_group_exit_08057a20", audit_force_head_no_city_group_exit_08057a20),
     ("com_prelaunch_remove_and_neutral_retreat_settlement", audit_com_prelaunch_remove_and_neutral_retreat_settlement),
     ("war_launch_records_keep_visible_history", audit_war_launch_records_keep_visible_history),
     ("move", audit_move),

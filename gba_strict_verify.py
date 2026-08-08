@@ -3603,9 +3603,12 @@ def _load_turn_manager_for_smoke():
     if data_name + '.rom_rng' not in sys.modules:
         rng_mod = types.ModuleType(data_name + '.rom_rng')
         class _SmokeRng:
+            def __init__(self): self.seed = 0
             def rand(self, n: int) -> int: return 0
             def randint(self, a: int, b: int) -> int: return int(a)
             def prob(self, pct: int) -> bool: return False
+            def get_seed32(self) -> int: return int(self.seed) & 0xFFFFFFFF
+            def set_seed32(self, value: int) -> None: self.seed = int(value) & 0xFFFFFFFF
         rng_mod.rng = _SmokeRng()  # type: ignore[attr-defined]
         sys.modules[data_name + '.rom_rng'] = rng_mod
 
@@ -6263,9 +6266,12 @@ def _load_commands_for_smoke():
 
     rng_mod = types.ModuleType(data_name + '.rom_rng')
     class _SmokeRng:
+        def __init__(self): self.seed = 0
         def rand(self, n: int) -> int: return 0
         def randint(self, a: int, b: int) -> int: return int(a)
         def prob(self, pct: int) -> bool: return int(pct) > 0
+        def get_seed32(self) -> int: return int(self.seed) & 0xFFFFFFFF
+        def set_seed32(self, value: int) -> None: self.seed = int(value) & 0xFFFFFFFF
     rng_mod.rng = _SmokeRng()  # type: ignore[attr-defined]
     sys.modules[data_name + '.rom_rng'] = rng_mod
 

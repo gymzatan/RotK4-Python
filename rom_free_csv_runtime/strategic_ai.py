@@ -225,7 +225,7 @@ GBA_OFFICER_PROFILE_FAMILY_GETTER_0800827C_ADDR = 0x0800827C
 GBA_OFFICER_PROFILE_DISTANCE_080090AC_ADDR = 0x080090AC
 GBA_OFFICER_OWNER_FORCE_GETTER_08006F48_ADDR = 0x08006F48
 GBA_OFFICER_FORCE_VALID_WORD_GETTER_08009000_ADDR = 0x08009000
-GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR = 0x08009040
+GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR = 0x08009040
 GBA_OFFICER_SAME_FAMILY_TEST_08009120_ADDR = 0x08009120
 GBA_OFFICER_EFFECTIVE_LEADERSHIP_080069D8_ADDR = 0x080069D8
 GBA_OFFICER_EFFECTIVE_CHARM_08006C64_ADDR = 0x08006C64
@@ -1702,7 +1702,7 @@ GBA_STRATEGIC_COM_RESOURCE_BALANCE_RANDOM_OFFICER_SELECTOR_CALL_WINDOW_08010814:
     (0x08010850, 0x0800A9E4),
     (0x0801086C, 0x0800A9E4),
     (0x0801089A, GBA_RANDOM_CHOICE_08071500_ADDR),
-    (0x080108B4, GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR),
+    (0x080108B4, GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR),
 )
 GBA_STRATEGIC_COM_RESOURCE_BALANCE_RECRUIT_HELPER_CALL_WINDOW_080108DC: tuple[tuple[int, int], ...] = (
     (0x080108F2, GBA_STRATEGIC_COM_RESOURCE_BALANCE_RANDOM_OFFICER_SELECTOR_08010814_ADDR),
@@ -2027,7 +2027,7 @@ GBA_STRATEGIC_COM_RESOURCE_BALANCE_CITY_ACTIONABLE_SELECTOR_CALL_WINDOW_0809B6D0
     (0x0809B71E, 0x0800A9E4),
     (0x0809B73E, 0x080D05F4),
     (0x0809B75A, GBA_CANDIDATE_SENTINEL_TEST_080D05D0_ADDR),
-    (0x0809B76E, GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR),
+    (0x0809B76E, GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR),
     (0x0809B786, GBA_OFFICER_RUNTIME_A_MASK_TEST_080079CC_ADDR),
     (0x0809B7E4, 0x080D05F4),
 )
@@ -3077,7 +3077,7 @@ def gba_force_profile_auto_diplomacy_caller_call_window_surface_08019fa8() -> di
                 "end_addr": GBA_STRATEGIC_COM_RESOURCE_BALANCE_CITY_ACTIONABLE_SELECTOR_0809B6D0_END_ADDR,
                 "call_window": tuple(GBA_STRATEGIC_COM_RESOURCE_BALANCE_CITY_ACTIONABLE_SELECTOR_CALL_WINDOW_0809B6D0),
                 "selector_mask": 0x10,
-                "linked_root_gate_addr": GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR,
+                "force_head_gate_addr": GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR,
                 "status_4000_gate_addr": GBA_OFFICER_RUNTIME_A_MASK_TEST_080079CC_ADDR,
             },
             "resource_balance_city_candidate_helper_080111e8": {
@@ -4288,8 +4288,8 @@ def gba_strategic_com_resource_balance_random_officer_selector_surface_08010814(
     A nonzero ``selector_flag`` uses ``0x0800A9E4(0x0F, alternate_city)``.
     A zero flag appends ``0x0800A9E4(0x40, city)`` and
     ``0x0800A9E4(0x80, city)`` into ``0x020106A8`` before choosing one random
-    halfword candidate and rejecting linked-root commanders through
-    ``0x08009040``.
+    halfword candidate and rejecting the owner force's raw ``+0x00`` head
+    officer through ``0x08009040``.
     """
     city_u8 = int(city_id) & 0xFF
     alternate_u8 = int(alternate_city_id) & 0xFF
@@ -4345,7 +4345,7 @@ def gba_strategic_com_resource_balance_random_officer_selector_surface_08010814(
             "candidate_count": 0,
             "builder_rows": tuple(builder_rows),
             "random_call_08071500": None,
-            "linked_root_test_08009040": None,
+            "force_head_test_08009040": None,
             "selected_index": None,
             "selected_officer_id": None,
             "lower_calls": tuple(lower_calls),
@@ -4370,15 +4370,15 @@ def gba_strategic_com_resource_balance_random_officer_selector_surface_08010814(
     officer = _state_get_officer(state, selected_officer_id)
     if officer is None:
         raise ValueError(f"0x08010814 requires selected officer runtime for officer {selected_officer_id}")
-    linked_root = int(bool(_linked_root_commander_08009040(state, officer)))
-    linked_root_call = {
+    force_head = int(bool(_force_head_officer_08009040(state, officer)))
+    force_head_call = {
         "call_site": 0x080108B4,
-        "target": GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR,
+        "target": GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR,
         "args": (selected_officer_id,),
-        "result": linked_root,
+        "result": force_head,
     }
-    lower_calls.append(linked_root_call)
-    return_value = 0xFFFF if linked_root != 0 else selected_officer_id
+    lower_calls.append(force_head_call)
+    return_value = 0xFFFF if force_head != 0 else selected_officer_id
     detail = {
         "addr": GBA_STRATEGIC_COM_RESOURCE_BALANCE_RANDOM_OFFICER_SELECTOR_08010814_ADDR,
         "end_addr": GBA_STRATEGIC_COM_RESOURCE_BALANCE_RANDOM_OFFICER_SELECTOR_08010814_END_ADDR,
@@ -4395,7 +4395,7 @@ def gba_strategic_com_resource_balance_random_officer_selector_surface_08010814(
         "random_call_08071500": random_call,
         "selected_index": selected_index,
         "selected_officer_id": selected_officer_id,
-        "linked_root_test_08009040": linked_root_call,
+        "force_head_test_08009040": force_head_call,
         "lower_calls": tuple(lower_calls),
         "return_value": return_value,
         "control_flow_executable": True,
@@ -5548,24 +5548,24 @@ def gba_recruit_relocate_city_insert_surface_08009924(
         officer_ids=(oid,),
     )
     officer = _state_get_officer(state, oid)
-    linked_root = int(bool(_linked_root_commander_08009040(state, officer)))
+    force_head = int(bool(_force_head_officer_08009040(state, officer)))
     lower_calls.append(
         {
             "call_site": 0x08009A02,
-            "target": GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR,
+            "target": GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR,
             "args": (oid,),
-            "result": linked_root,
+            "result": force_head,
         }
     )
-    linked_branch_detail = None
-    if linked_root:
+    force_head_branch_detail = None
+    if force_head:
         city_runtime_table = _city_runtime_table_raw_for_write_02018588(state)
         runtime_a_table = _officer_runtime_a_table_raw_for_write_02013a88(state)
         runtime_b_table = _officer_runtime_b_table_raw_for_write_020159c8(state)
-        linked_head = _city_runtime_table_u16(city_runtime_table, city_u8, GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET)
-        linked_branch_detail = {
-            "branch": "linked_root_insertion_setup",
-            "head_before_080a827c": linked_head,
+        force_head_chain_before = _city_runtime_table_u16(city_runtime_table, city_u8, GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET)
+        force_head_branch_detail = {
+            "branch": "force_head_insertion_setup",
+            "head_before_080a827c": force_head_chain_before,
             "office_slot_write": None,
         }
         lower_calls.append(
@@ -5573,10 +5573,10 @@ def gba_recruit_relocate_city_insert_surface_08009924(
                 "call_site": 0x08009A14,
                 "target": GBA_CITY_HEAD_OFFICER_GETTER_080A827C_ADDR,
                 "args": (city_u8,),
-                "result": linked_head,
+                "result": force_head_chain_before,
             }
         )
-        if linked_head != 0xFFFF:
+        if force_head_chain_before != 0xFFFF:
             clear_0100_trace = gba_officer_runtime_a_0100_clear_surface_08007c00(state, oid)
             lower_calls.append(
                 {
@@ -5598,7 +5598,7 @@ def gba_recruit_relocate_city_insert_surface_08009924(
                     "result": status_low,
                 }
             )
-            linked_branch_detail["status_low_nibble_080071e0"] = status_low
+            force_head_branch_detail["status_low_nibble_080071e0"] = status_low
             city_0c = _city_runtime_table_u16(city_runtime_table, city_u8, GBA_CITY_RUNTIME_OFFICE_CODE2_OFFSET)
             lower_calls.append(
                 {
@@ -5609,15 +5609,15 @@ def gba_recruit_relocate_city_insert_surface_08009924(
                 }
             )
             if city_0c == 0xFFFF and status_low == 2:
-                _write_city_runtime_table_u16(city_runtime_table, city_u8, GBA_CITY_RUNTIME_OFFICE_CODE2_OFFSET, linked_head)
+                _write_city_runtime_table_u16(city_runtime_table, city_u8, GBA_CITY_RUNTIME_OFFICE_CODE2_OFFSET, force_head_chain_before)
                 lower_calls.append(
                     {
                         "call_site": 0x08009A62,
                         "target": GBA_CITY_RUNTIME_HALFWORD_0C_SETTER_080A8458_ADDR,
-                        "args": (city_u8, linked_head),
+                        "args": (city_u8, force_head_chain_before),
                     }
                 )
-                linked_branch_detail["office_slot_write"] = {"offset": 0x0C, "value": linked_head}
+                force_head_branch_detail["office_slot_write"] = {"offset": 0x0C, "value": force_head_chain_before}
             else:
                 city_0e = _city_runtime_table_u16(city_runtime_table, city_u8, GBA_CITY_RUNTIME_OFFICE_CODE3_OFFSET)
                 lower_calls.append(
@@ -5629,15 +5629,15 @@ def gba_recruit_relocate_city_insert_surface_08009924(
                     }
                 )
                 if city_0e == 0xFFFF and status_low == 3:
-                    _write_city_runtime_table_u16(city_runtime_table, city_u8, GBA_CITY_RUNTIME_OFFICE_CODE3_OFFSET, linked_head)
+                    _write_city_runtime_table_u16(city_runtime_table, city_u8, GBA_CITY_RUNTIME_OFFICE_CODE3_OFFSET, force_head_chain_before)
                     lower_calls.append(
                         {
                             "call_site": 0x08009A92,
                             "target": GBA_CITY_RUNTIME_HALFWORD_0E_SETTER_080A8408_ADDR,
-                            "args": (city_u8, linked_head),
+                            "args": (city_u8, force_head_chain_before),
                         }
                     )
-                    linked_branch_detail["office_slot_write"] = {"offset": 0x0E, "value": linked_head}
+                    force_head_branch_detail["office_slot_write"] = {"offset": 0x0E, "value": force_head_chain_before}
             _commit_relocate_tables_0800a0bc(
                 state,
                 city_runtime_table,
@@ -5689,7 +5689,7 @@ def gba_recruit_relocate_city_insert_surface_08009924(
         runtime_b_table,
         head_offset,
         oid,
-        linked_root_08009040=bool(linked_root),
+        force_head_08009040=bool(force_head),
     )
     status_start = (oid - 1) * GBA_OFFICER_RUNTIME_A_STRIDE + GBA_OFFICER_RUNTIME_A_STATUS_OFFSET
     status_before = (int(runtime_a_table[status_start]) | (int(runtime_a_table[status_start + 1]) << 8)) & 0xFFFF
@@ -5758,8 +5758,8 @@ def gba_recruit_relocate_city_insert_surface_08009924(
         "city_id": city_u8,
         "officer_id": oid,
         "head_before_080a827c": head_before,
-        "linked_root_08009040": linked_root,
-        "linked_root_branch_08009924": linked_branch_detail,
+        "force_head_08009040": force_head,
+        "force_head_branch_08009924": force_head_branch_detail,
         "insert_trace_080092fc": insert_trace,
         "status_clear_mask_08007a70": 0x0800,
         "status_before": status_before,
@@ -5775,7 +5775,7 @@ def gba_recruit_relocate_city_insert_surface_08009924(
         "history_index": int(getattr(state, "gba_recruit_relocate_city_insert_history_index_08009924", 0) or 0),
         "city_id": city_u8,
         "officer_id": oid,
-        "linked_root_08009040": linked_root,
+        "force_head_08009040": force_head,
         "insert_mode": str(insert_trace.get("insert_mode", "")),
         "head_before": int(insert_trace.get("head_before", 0xFFFF)) & 0xFFFF,
         "head_after": int(insert_trace.get("head_after", 0xFFFF)) & 0xFFFF,
@@ -8276,11 +8276,11 @@ def gba_strategic_com_resource_balance_city_actionable_selector_surface_0809b6d0
             row["branch"] = "sentinel_skip"
             rows.append(row)
             continue
-        linked_root = int(bool(_linked_root_commander_08009040(state, _state_get_officer(state, oid))))
-        row["linked_root_08009040"] = linked_root
-        lower_calls.append({"call_site": 0x0809B76E, "target": GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR, "args": (oid,), "result": linked_root})
-        if linked_root != 0:
-            row["branch"] = "linked_root_skip"
+        force_head = int(bool(_force_head_officer_08009040(state, _state_get_officer(state, oid))))
+        row["force_head_08009040"] = force_head
+        lower_calls.append({"call_site": 0x0809B76E, "target": GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR, "args": (oid,), "result": force_head})
+        if force_head != 0:
+            row["branch"] = "force_head_skip"
             rows.append(row)
             continue
         status_4000 = _officer_runtime_a_status_mask_test_080079cc_state(state, oid, 0x4000)
@@ -20849,7 +20849,7 @@ def gba_post_selector_assigned_officer_predicate_surface_0801b194(
         lower_calls.append(
             {
                 "call_site": 0x0801B1B0,
-                "target": GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR,
+                "target": GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR,
                 "args": (oid,),
                 "native_call_pending": True,
             }
@@ -20865,23 +20865,23 @@ def gba_post_selector_assigned_officer_predicate_surface_0801b194(
             "control_flow_executable": False,
             "native_call_pending": True,
         }
-    linked_root = _linked_root_commander_08009040(state, target)
+    force_head = _force_head_officer_08009040(state, target)
     lower_calls.append(
         {
             "call_site": 0x0801B1B0,
-            "target": GBA_OFFICER_LINKED_ROOT_TEST_08009040_ADDR,
+            "target": GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR,
             "args": (oid,),
-            "result": int(bool(linked_root)),
+            "result": int(bool(force_head)),
         }
     )
-    if linked_root:
+    if force_head:
         return {
             "addr": GBA_POST_SELECTOR_UI_REFRESH_ASSIGNED_OFFICER_PREDICATE_0801B194_ADDR,
             "python_helper": "gba_post_selector_assigned_officer_predicate_surface_0801b194",
             "officer_id": oid,
             "area_id": area,
             "mode_arg_u16": mode,
-            "branch": "linked_root_rejected",
+            "branch": "force_head_rejected",
             "lower_calls": tuple(lower_calls),
             "return_value": 0,
             "control_flow_executable": True,
@@ -28818,7 +28818,7 @@ def _strategic_com_post_officer_score_0808dc90(state: Any, officer: Any | None) 
 def _strategic_com_post_officer_filter_0808dc90(state: Any, officer: Any | None, mode: int) -> bool:
     if officer is None:
         return False
-    if _linked_root_commander_08009040(state, officer):
+    if _force_head_officer_08009040(state, officer):
         return False
     score = _strategic_com_post_officer_score_0808dc90(state, officer)
     if int(mode) != 0:
@@ -28866,7 +28866,7 @@ def _strategic_com_post_related_duplicate_0808de0c(
     officer_id = _int_attr(officer, "id", 0xFFFF)
     if int(officer_id) == (int(selected_officer_id) & 0xFFFF):
         return True
-    if _linked_root_commander_08009040(state, officer):
+    if _force_head_officer_08009040(state, officer):
         return True
     return int(officer_id) in {int(x) & 0xFFFF for x in existing_ids}
 
@@ -29213,7 +29213,7 @@ def _officer_force_valid_word_08009000(state: Any, officer: Any) -> int:
     return _force_valid_word_080609b0(owner, _state_get_force(state, owner))
 
 
-def _linked_root_commander_08009040(state: Any, officer: Any) -> bool:
+def _force_head_officer_08009040(state: Any, officer: Any) -> bool:
     oid = _int_attr(officer, "id", -1)
     return oid >= 0 and _officer_force_valid_word_08009000(state, officer) == (int(oid) & 0xFFFF)
 
@@ -29533,7 +29533,7 @@ def _selector_accepts_officer_0800a5cc(
         return False
     if mask & 0x0400 and not _officer_slot_match_080073d8(officer, selector_arg):
         return False
-    if mask & 0x0800 and _linked_root_commander_08009040(state, officer):
+    if mask & 0x0800 and _force_head_officer_08009040(state, officer):
         return False
     if mask & 0x1000 and _officer_runtime_a_0100_test_08007b9c(officer):
         return False
@@ -31235,7 +31235,7 @@ def _officer_status_category_080071e0_object_mirror(officer: Any | None) -> int:
 def _candidate_sort_category_0800b6e8(state: Any, officer: Any | None) -> int:
     if officer is None:
         return 0
-    if _linked_root_commander_08009040(state, officer):
+    if _force_head_officer_08009040(state, officer):
         return 11 if ((_officer_runtime_a_flags_080074f4(officer) >> 28) & 1) else 0
     if _officer_runtime_a_capability_08007518(officer, 0x0100):
         return 9
@@ -31331,9 +31331,9 @@ def _candidate_table_080130dc_mode3(state: Any, city: Any, rng: Any) -> Mapping[
     representative = _city_representative_officer_080abd14(state, city)
     selector_mask = 0x20
     representative_id = _int_attr(representative, "id", 0xFFFF) if representative is not None else 0xFFFF
-    representative_is_linked_root = bool(representative is not None and _linked_root_commander_08009040(state, representative))
+    representative_is_force_head = bool(representative is not None and _force_head_officer_08009040(state, representative))
     random_hit = None
-    if representative is not None and _linked_root_commander_08009040(state, representative):
+    if representative is not None and _force_head_officer_08009040(state, representative):
         random_hit = bool(_rand_chance_08071468(rng, threshold))
         if not random_hit:
             selector_mask = 0x1020
@@ -31357,7 +31357,7 @@ def _candidate_table_080130dc_mode3(state: Any, city: Any, rng: Any) -> Mapping[
         "sentinel": GBA_STRATEGIC_COM_CANDIDATE_SENTINEL,
         "threshold_08013080": int(threshold) & 0xFFFF,
         "representative_officer_id_080abd14": int(representative_id) & 0xFFFF,
-        "representative_linked_root_08009040": representative_is_linked_root,
+        "representative_force_head_08009040": representative_is_force_head,
         "random_hit_08071468": random_hit,
         "selector_mask": int(selector_mask) & 0xFFFF,
         "candidate_ids_before_sort_020106a8": candidate_ids,

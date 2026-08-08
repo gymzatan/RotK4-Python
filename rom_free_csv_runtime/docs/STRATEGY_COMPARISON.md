@@ -306,8 +306,8 @@ through `0x08071500`, marks the officer through `0x08008EB0` and
 `0x08010814(city, alternate_city, selector_flag)` is executable: nonzero
 selector flag builds `0x0800A9E4(0x0F, alternate_city, 0x020106A8)`, zero
 selector flag appends `0x0800A9E4(0x40, city)` and `0x0800A9E4(0x80, city)`,
-selects `0x020106A8[0x08071500(count)]`, and rejects linked-root commanders
-through `0x08009040`. The child-B local neighbor target helper
+selects `0x020106A8[0x08071500(count)]`, and rejects the owner force's raw
+`+0x00` head officer through `0x08009040`. The child-B local neighbor target helper
 `0x08010B08(city)` is executable: it scans six `0x080AAACC(city, slot)`
 neighbor slots, skips `0xFF`, invalid `0x080AA7C8` cities, same-owner
 `0x080A8960` cities, and neighbors whose `0x080ACA08` resident count is at
@@ -327,8 +327,8 @@ recruit-used relocation wrapper `0x0800A2AC -> 0x0800A0BC` executes modes `1`
 and `3`: mode `1` removes the actor from city slot5 through `0x08009AF8`,
 mode `3` removes the actor from the captive chain through `0x08009C04`, and
 both run owner/loyalty/runtime-B cleanup plus `0x08009924` city insertion,
-including the linked-root setup through `0x08007C00`, `0x08007BC8`,
-`0x080AA5A4`, and `0x080092FC(linked_root=True)`, plus the invalid-city
+including the force-head setup through `0x08007C00`, `0x08007BC8`,
+`0x080AA5A4`, and `0x080092FC(force_head=True)`, plus the invalid-city
 owner-transfer path through `0x08006F48 -> 0x080AC004 -> 0x08007BC8`.
 `0x080AC004` now executes the data path through `0x080ABFA4`,
 `0x080ABFD4`, `0x080A8990`, and `0x080AA5A4`; its two `0x080C0F04`
@@ -365,8 +365,8 @@ thresholds, sets runtime-A type `2`/`3`/`1` through `0x08007210`,
 conditionally fills city runtime `+0x0C`/`+0x0E`, and adds loyalty through
 `0x08007028`. `0x080113C0` is executable: it calls
 `0x080111E8(city, 0x020106A8)`, whose local `0x0809B6D0` materializes
-`0x0800A9E4(0x10, city)` candidates, rejects sentinels, linked-root commanders
-through `0x08009040`, and runtime-A `0x4000`, then sorts by mode `5` and
+`0x0800A9E4(0x10, city)` candidates, rejects sentinels, owner-force raw
+`+0x00` head officers through `0x08009040`, and runtime-A `0x4000`, then sorts by mode `5` and
 applies the `0x08071500` limit plus `0x080085FC`/`0x08006FC8` loyalty
 thresholding. `0x080113C0` computes per-candidate spend from `0x0800F244`,
 `0x080CBFB0`, `0x0806AC84`, and `0x08071500`, uses `0x080ABCD4`/`0x080ABD14`
@@ -2005,7 +2005,7 @@ neighboring target-force cities through `0x08015694`. For this call site,
 `0x08015C50` passes list `0x020106A8`, mode `3`, cap `10`, and the threshold
 from `0x08013080(*(u16*)0x0201069E)`. The mode-3 candidate count starts from
 selector `0x20`, switches to `0x1020` only when the representative officer from
-`0x080ABD14` is a linked-root commander through `0x08009040` and the
+`0x080ABD14` is the owner force's raw `+0x00` head officer through `0x08009040` and the
 `0x08071468(threshold)` gate misses, then builds through
 `0x0800A9E4 -> 0x0800A7D0`. The core builder chooses the initial chain head by
 selector bits before calling `0x0800A5CC`: default city `+0x02`, `0x40` city
@@ -2173,8 +2173,8 @@ selector follows `0x080AFA4C -> 0x080C50D8`: `0x080C3C20(0)` clears the selector
 cursor, the COM auto-confirm path keeps index `0`, and `0x080C50D8` returns
 `list[0]`. For the active-war formation packet, `0x08096CC0(mode=3)` sets
 `flags=0x49`, `officer_cap=10`, and `unit_cap=5`, then builds candidates through
-`0x08096738`: start from `0x0800A9E4(0x20, city, list)`, skip linked-root
-commanders through `0x08009040`, skip runtime `0x0100` entries through
+`0x08096738`: start from `0x0800A9E4(0x20, city, list)`, skip owner-force raw
+`+0x00` head officers through `0x08009040`, skip runtime `0x0100` entries through
 `0x08007B9C`, and terminate with `0xFFFF`. The shared `0x0800A5CC` predicate has
 two inputs: an independent capability mask first walks bits `0x0001..0x400000`
 through `0x08007518(officer, bit)` against runtime-A `+0x0C`, then the selector

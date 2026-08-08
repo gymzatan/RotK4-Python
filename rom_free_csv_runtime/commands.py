@@ -8364,15 +8364,12 @@ def gba_war_candidate_officers(state: GameState, city: City, force: Force | None
     return out
 
 
-def _gba_war_linked_root_commander_08009040(state: GameState, officer: Officer) -> bool:
+def _gba_war_force_head_officer_08009040(state: GameState, officer: Officer) -> bool:
     force = state.get_force(int(getattr(officer, 'force_id', -1))) if state is not None else None
     if force is None:
         return False
     oid = int(getattr(officer, 'id', -1))
-    return oid >= 0 and oid in (
-        int(getattr(force, 'ruler_id', -2)),
-        int(getattr(force, 'head_officer_id', -3)),
-    )
+    return oid >= 0 and _gba_force_valid_word_080609b0(force) == (oid & 0xFFFF)
 
 
 def _gba_war_runtime_0100_08007b9c(officer: Officer) -> bool:
@@ -8388,12 +8385,12 @@ def gba_war_com_active_candidate_officers_08096738(
 
     `0x08096CC0` mode 3 calls this helper after setting packet flags `0x49`.
     The ROM first builds `0x0800A9E4(0x20, city, list)`, then skips the
-    linked-root commander (`0x08009040`) and runtime `0x0100`
+    owner-force head officer (`0x08009040`) and runtime `0x0100`
     (`0x08007B9C`) entries before writing the `0xFFFF` terminator.
     """
     out: list[Officer] = []
     for off in gba_war_candidate_officers(state, city, force):
-        if _gba_war_linked_root_commander_08009040(state, off):
+        if _gba_war_force_head_officer_08009040(state, off):
             continue
         if _gba_war_runtime_0100_08007b9c(off):
             continue
@@ -11217,7 +11214,7 @@ def _gba_auto_diplomacy_officer_flag_08008e84(officer: Officer) -> bool:
     return bool(int(getattr(officer, 'item_flags', 0)) & 0x4000)
 
 
-def _gba_auto_diplomacy_linked_root_08009040(state: GameState, officer: Officer) -> bool:
+def _gba_auto_diplomacy_force_head_08009040(state: GameState, officer: Officer) -> bool:
     force = state.get_force(int(getattr(officer, 'force_id', -1))) if state is not None else None
     if force is None:
         return False
@@ -11307,7 +11304,7 @@ def _gba_auto_diplomacy_selector_accepts_0800a5cc(
         return False
     if mask & 0x0400 and not _gba_auto_diplomacy_slot_match_080073d8(officer, selector_arg):
         return False
-    if mask & 0x0800 and _gba_auto_diplomacy_linked_root_08009040(state, officer):
+    if mask & 0x0800 and _gba_auto_diplomacy_force_head_08009040(state, officer):
         return False
     if mask & 0x1000 and _gba_auto_diplomacy_runtime_a_0100_08007b9c(officer):
         return False
@@ -18336,12 +18333,12 @@ def gba_diplomacy_special_result_text_presenter_080b550c(
                     'native_call_pending': False,
                 }
             else:
-                head_trace = gba_officer_linked_root_test_08009040(
+                head_trace = gba_officer_force_head_test_08009040(
                     packet2,
                     state=state,
                     officer_force_valid_word_08009000=packet2_force_valid_word_08009000,
                 )
-                head_pending = bool(head_trace.get('native_officer_linked_root_test_pending', True))
+                head_pending = bool(head_trace.get('native_officer_force_head_test_pending', True))
                 head_result = None if head_pending else int(head_trace['result']) & 0xFFFF
                 head_call = {
                     'call_site': 0x080B56A8,
@@ -18494,8 +18491,8 @@ def gba_diplomacy_special_result_text_presenter_080b550c_surface() -> dict[str, 
         'city_name_pointer_surface': gba_city_display_name_pointer_080aa960_surface(),
         'force_name_pointer_addr': GBA_FORCE_DISPLAY_NAME_POINTER_08061CCC_ADDR,
         'force_name_pointer_surface': gba_force_display_name_pointer_08061ccc_surface(),
-        'officer_linked_root_test_addr': GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR,
-        'officer_linked_root_test_surface': gba_officer_linked_root_test_08009040_surface(),
+        'officer_force_head_test_addr': GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR,
+        'officer_force_head_test_surface': gba_officer_force_head_test_08009040_surface(),
         'format_table_addr': GBA_DIPLOMACY_SPECIAL_RESULT_TEXT_FORMAT_TABLE_081F9198_ADDR,
         'format_table_values': GBA_DIPLOMACY_SPECIAL_RESULT_TEXT_FORMAT_TABLE_081F9198,
         'text_object_config_field_offset': GBA_TEXT_OBJECT_CONFIG_FIELD_OFFSET,
@@ -51964,8 +51961,8 @@ def gba_diplomacy_shared_negotiation_ui_tail_0809dccc(
         cleanup_trace = cleanup
         timing_trace = timing
     else:
-        linked_root = gba_officer_linked_root_test_08009040(selected, state=state)
-        fallback_text = GBA_SHARED_NEGOTIATION_FALLBACK_TEXT_ADDR if int(linked_root["result"]) == 0 else 0
+        force_head = gba_officer_force_head_test_08009040(selected, state=state)
+        fallback_text = GBA_SHARED_NEGOTIATION_FALLBACK_TEXT_ADDR if int(force_head["result"]) == 0 else 0
         menu_tilemap_kwargs = {} if menu_tilemap_refresh_0806cc84_kwargs is None else dict(menu_tilemap_refresh_0806cc84_kwargs)
         menu_tilemap_kwargs.setdefault('control_halfword_02010da4', control_halfword_02010da4)
         menu_tilemap_refresh = gba_menu_tilemap_refresh_0806cc84(**menu_tilemap_kwargs)
@@ -52020,7 +52017,7 @@ def gba_diplomacy_shared_negotiation_ui_tail_0809dccc(
                     or menu_refresh_zero.get('native_display_wait_lower_080caf18_pending', True)
                 ),
             },
-            {'call_site': 0x0809DE94, 'target': GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR, 'args': (selected,), 'trace': linked_root},
+            {'call_site': 0x0809DE94, 'target': GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR, 'args': (selected,), 'trace': force_head},
             {
                 'call_site': 0x0809DEC6,
                 'target': GBA_SHARED_NEGOTIATION_PROFILE_TEXT_WRAPPER_0806EC30_ADDR,
@@ -52116,7 +52113,7 @@ def gba_diplomacy_shared_negotiation_ui_tail_0809dccc_surface() -> dict[str, obj
         'addr': GBA_SHARED_NEGOTIATION_CORE_ADDR,
         'python_helper': 'gba_diplomacy_shared_negotiation_ui_tail_0809dccc',
         'special_gate_addr': GBA_OFFICER_SPECIAL_FORCE_GATE_08009070_ADDR,
-        'linked_root_test_addr': GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR,
+        'force_head_test_addr': GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR,
         'local_message_table_addr': GBA_SHARED_NEGOTIATION_LOCAL_PACKET_TABLE_ADDR,
         'local_message_table_values': GBA_SHARED_NEGOTIATION_MESSAGE_TABLE,
         'fallback_text_addr': GBA_SHARED_NEGOTIATION_FALLBACK_TEXT_ADDR,
@@ -52187,7 +52184,7 @@ def gba_diplomacy_shared_negotiation_core_0809dccc(
     scratch_10 = _gba_scratch_0200ea94_u16(scratch, 0x10, "0x0809DCCC scratch +0x10")
     selected_force_valid = gba_officer_force_valid_word_08009000(state, selected) & 0xFFFF
     target_force_valid = gba_force_valid_word_080609b0(state, target_force) & 0xFFFF
-    pre_result_linked_root = gba_officer_linked_root_test_08009040(selected, state=state)
+    pre_result_force_head = gba_officer_force_head_test_08009040(selected, state=state)
     local_packet_trace = {
         'packet_init_call': {
             'call_site': 0x0809DCDC,
@@ -52215,12 +52212,12 @@ def gba_diplomacy_shared_negotiation_core_0809dccc(
             {'stack_offset': 0x06, 'width': 2, 'value': target_force_valid, 'source': '0x080609B0(0x0200EA94+0x01)'},
             {'stack_offset': 0x0E, 'width': 2, 'value': scratch_0e, 'source': '0x0200EA94+0x0E'},
             {'stack_offset': 0x10, 'width': 2, 'value': scratch_10, 'source': '0x0200EA94+0x10'},
-            {'stack_offset': 0x14, 'width': 2, 'value': int(pre_result_linked_root["result"]) & 0xFFFF, 'source': '0x08009040(selected)'},
+            {'stack_offset': 0x14, 'width': 2, 'value': int(pre_result_force_head["result"]) & 0xFFFF, 'source': '0x08009040(selected)'},
             {'stack_offset': GBA_SHARED_NEGOTIATION_COMMAND_STACK_OFFSET, 'width': 2, 'value': int(scratch[GBA_AUTO_DIPLOMACY_SCRATCH_COMMAND_OFFSET]) & 0xFF, 'source': '0x0200EA94+0x28'},
         ),
         'selected_force_valid_word_08009000': selected_force_valid,
         'target_force_valid_word_080609b0': target_force_valid,
-        'pre_result_linked_root_test_08009040': pre_result_linked_root,
+        'pre_result_force_head_test_08009040': pre_result_force_head,
         'control_flow_executable': True,
         'native_local_packet_pending': False,
     }
@@ -52291,7 +52288,7 @@ def gba_diplomacy_shared_negotiation_core_0809dccc_surface() -> dict[str, object
         'packet_init_addr': GBA_SELECTOR_INDEX_CORE_PACKET_INIT_080D0850_ADDR,
         'officer_force_valid_word_addr': GBA_OFFICER_FORCE_VALID_WORD_GETTER_08009000_ADDR,
         'force_valid_word_addr': GBA_FORCE_VALID_WORD_GETTER_080609B0_ADDR,
-        'linked_root_test_addr': GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR,
+        'force_head_test_addr': GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR,
         'special_force_gate_addr': GBA_OFFICER_SPECIAL_FORCE_GATE_08009070_ADDR,
         'ui_tail_surface': gba_diplomacy_shared_negotiation_ui_tail_0809dccc_surface(),
         'local_packet_table_addr': GBA_SHARED_NEGOTIATION_LOCAL_PACKET_TABLE_ADDR,
@@ -56036,7 +56033,7 @@ def gba_officer_force_valid_word_08009000(state: Any, officer_id: int) -> int:
     return gba_force_valid_word_080609b0(state, owner_force) & 0xFFFF
 
 
-def gba_officer_linked_root_test_08009040(
+def gba_officer_force_head_test_08009040(
     officer_id: int,
     *,
     state: Any | None = None,
@@ -56046,11 +56043,11 @@ def gba_officer_linked_root_test_08009040(
     oid = int(officer_id) & 0xFFFF
     base: dict[str, object] = {
         'addr': GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR,
-        'python_helper': 'gba_officer_linked_root_test_08009040',
+        'python_helper': 'gba_officer_force_head_test_08009040',
         'officer_id': oid,
         'force_valid_word_getter_addr': GBA_OFFICER_FORCE_VALID_WORD_GETTER_08009000_ADDR,
         'control_flow_executable': False,
-        'native_officer_linked_root_test_pending': True,
+        'native_officer_force_head_test_pending': True,
     }
     if officer_force_valid_word_08009000 is not None:
         valid_word = int(officer_force_valid_word_08009000) & 0xFFFF
@@ -56079,19 +56076,19 @@ def gba_officer_linked_root_test_08009040(
         },
         'result': result,
         'control_flow_executable': True,
-        'native_officer_linked_root_test_pending': False,
+        'native_officer_force_head_test_pending': False,
     }
 
 
-def gba_officer_linked_root_test_08009040_surface() -> dict[str, object]:
+def gba_officer_force_head_test_08009040_surface() -> dict[str, object]:
     return {
         'addr': GBA_BREAK_ALLIANCE_FORCE_HEAD_OFFICER_TEST_ADDR,
-        'python_helper': 'gba_officer_linked_root_test_08009040',
+        'python_helper': 'gba_officer_force_head_test_08009040',
         'force_valid_word_getter_addr': GBA_OFFICER_FORCE_VALID_WORD_GETTER_08009000_ADDR,
         'call_sequence': ((0x08009050, GBA_OFFICER_FORCE_VALID_WORD_GETTER_08009000_ADDR),),
         'comparison': 'return 1 if 0x08009000(officer) == officer else 0',
         'control_flow_executable_with_state_or_explicit_valid_word': True,
-        'native_officer_linked_root_test_pending_without_state_or_explicit_input': True,
+        'native_officer_force_head_test_pending_without_state_or_explicit_input': True,
     }
 
 
@@ -60951,8 +60948,9 @@ def gba_strategy_tiger_guard(state: GameState, acting_force: Force, target_city:
     giri = _gba_strategy_giri_base(target)
     if loyalty == 100:
         reasons.append('target loyalty must not be 100')
-    if target_force is not None and int(getattr(target, 'id', -1)) == int(getattr(target_force, 'ruler_id', -2)):
-        reasons.append('target is ruler / 0x08009040(target) != 0')
+    target_id = int(getattr(target, 'id', -1))
+    if target_id >= 0 and gba_officer_force_valid_word_08009000(state, target_id) == (target_id & 0xFFFF):
+        reasons.append('target is owner-force head officer / 0x08009040(target) != 0')
     if giri > 12:
         reasons.append('target giri must be <=12')
     if loyalty > 0x59 and giri > 7:

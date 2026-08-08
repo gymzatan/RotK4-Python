@@ -260,7 +260,7 @@ ROM city-to-area 表扫描：从 `081F6D4D + row*0x14` 的 8 个 row 中逐行�
 已闭合 `0801B220(row, area, 1)` 取得当前 assignment；`0801B220` 从
 `08060A40(row)` 当前城出发，经 `080AC238` 同势力 city list、
 `0800A9A0(..., 0x0200, 6/7, 0, dst)` 候选和 `0801B194` predicate 选择
-第一个命中武将；predicate 排除 `08009040` linked-root，按 mode 检查
+第一个命中武将；predicate 排除 `08009040` 所属势力首将，按 mode 检查
 runtime-A flag1/flag2，并比较 `08006EBC(officer)` assigned area。已有 assigned officer 时用 `08006DC8`、`080AC57C`、
 已闭合 `0801C6F8`/`0801C6A4`、`08006D3C`、`08008F78` 与 `08071194` 计算当前任务
 bucket，再把已闭合 `0800C004(city, row, out)` 候选列表中各
@@ -524,6 +524,7 @@ movement、`0x4000` 行动标记/task byte 清理、俘虏 marker tail，以及
 | GBA玩家点击城门攻击 | 0804BD8C→0802BF6C→0802BDB4→0802BB14→0802B800/0802B858 | battle_loop.py / battle_contact.py / battle_gameplay_audit.py | side 0、非 0x0D、门值零、actor tag 0x0F 和范围失败原样返回 0 且零 RNG/零写；ordinary damage 为 normal `power//3000+rand(3)+1` 或 special `power//2000+rand(3)+2`，发石车/冲车按 u16 seed、divisor 8/4、rand(2) 后加倍，随后固定 rand(3)+1 cost。门归零后 mode 3 linked root 的 runtime-B +0x15 加 15 cap100，mode 0 root 减去旧值右移一位；0805AFA8 已固定为经 08071238 饱和减，0805AFEC 为活单位经 080711D4 capped-to-100 加法。主体/开门/helper body、BL、caller 和 raw diff 均有 ROM fixture |
 | GBA玩家停战谈判 | 0805A528→080CBB34→08059654/08059C64/0805A244 | battle_loop.py / battle_gameplay_audit.py | `降伏勧告/開城/和議` 三条 executable handler 已按 21 段 ROM body、逐段 BL、全 ROM caller 和 081E4B48/081E4B50 表闭合；08059108 先以 08071468(10) 消耗一次 rand(100)，命中后才以 08071500(count) 选自动使者，count=0 不推进 RNG并读取显式陈旧栈 halfword；三套接受公式、支付、selector 1/5/6、资源 cap9999、runtime-B action-end/bit8、结果字节 01 03/01 02/00 06 与 080572A0 延迟战略插城边界均有 raw diff。取消、拒绝、无城市、资源不足和缺失输入不走 fallback |
 | GBA玩家即时撤退 | 08058EE8→08057008→0805C194/0805ECA4→0805EA54→08009924 | battle_loop.py / battle_gameplay_audit.py | current-city work +0x10 非零、0805C558(selected,0) 非零且 battle class 为 0 时进入；human/nondelegated 才读取 B0108 确认，取消零写。head-active 时遍历 0200F450[2] 当前 mode ring，否则只处理 0200FA3C selected；每个 root 先清 readiness 并置 action-ended，再由 ECA4 按 linked member 先、root 后插入 0200F450[7] 当前战斗城市。两段完整 body、BL、全部 caller、saved-LR 与 runtime-A/B、城市、battle/global/route/位置/RNG 差分均有 fixture；无城市或目标 fallback，不直接结束 mode、round、battle |
+| GBA无可选退却城市的势力首将整组退场 | 08057AA8→08057A20→0805E788→0805E6D0/0805E3FC | battle_loop.py / battle_init.py / battle_gameplay_audit.py | 仅闭合 `r2=r3=0`、root 为 `08009040` 所属势力首将、兵力非零且 runtime-B `+08 bit0040` 未置的边界。57A20 按 linked-next 对 member-first、root-last 调 E788；member 经 AC1C 摘链并追加退场链尾，root 经 AA40 从 active ring 摘除并在最后插到退场链头。CF0C 清坐标/兵力/指定 raw 字段，root 清 readiness、member 保留；DBA4/AFA8 对 source-mode 中 bit8 active root 的 `+15` 饱和减10；BB1E4 重置 020221FC 中对应 init entry 并写 `+178` sentinel；scene70 等于1时清 occupancy，3EDE0 写 battle+08 side completion bit。mode0/3、单 root、1/2 member、链头/中段、既有退场链、scene gate、失败零写以及 runtime-A/global/RNG/route 不变均有原生 Unicorn/fixture 证据；bit0040、r2/r3非零、普通 linked root 和上层接入开放 |
 | GBA战场移动 direct path | 0802FFD0→080300E0→08030194→0805C194 | battle_move.py / battle_gameplay_audit.py / battle_ui_audit.py | 0802FFD0 覆盖 0803E8EC cell-bit block、0803E028 occupied-cell、0803EFBC current-map gate、0804D92C/0804D9A0 target/selected gates、0803EEA8 gate-state 和 0805BD6C selected busy gate；080300E0 对 direct target 先于 route score/readiness 返回可达；08030194 写回坐标且不进入 route-walk post-step contact，成功尾部仍以 0805C194 清空 linked-root readiness 并置 action-ended bit；Python 同步 runtime-B raw `+0x0A/+0x0B/+0x16/+0x1A` |
 | GBA战场落石 | 08053E04→08053B04/08053D1C→08054A1C→080549A0 | battle_contact.py / battle_gameplay_audit.py / battle_ui_audit.py | 08053E04 availability 清 0200FD90[6]，要求 runtime-B +0x12 > 0x03E7，要求 0804DD94 capable-member helper；08053B04 在 0803F000()==0、actor tag 3..5、0803F7B8 第一空格 terrain 3..5、0805C4A4/0803EDA0 高度差 1..3 且存在第二段 downhill 时写 branch-value 2；08053D1C 在 0803F000()!=0、actor tag 0x0A、dir 3..5、0803F7F0 rolling terrain {0x0C,0x0D,0x0F} 且第一格空时写 branch-value 1；08054A1C 按 dir-1 读取 scratch；08053954 作为 prompt marker builder 保留；低兵力和 branch1/branch2 审计均覆盖 |
 | AI撤退概率 | CB:25DC: max(stat-90,0)% | battle_ai.py | ✅ $005A threshold |
@@ -2084,8 +2085,13 @@ text-presenter call plan：它先执行 `0x080B5130(packet+6)` 资产刷新，�
 valid-word/runtime-A raw 时可执行；`0x080AA960(city)` 已闭合为 city id
 `0..0x2A` 时调用 `0x080A81C0(city)` 并返回
 `0x0821C724 + city*0x20`，否则返回 `0x081E1B10`；`0x08009040(officer)`
-已闭合为 `0x08009000(officer) == officer`，在提供 state 或显式
-`0x08009000` 结果时返回 1/0；`0x080B29A8` tile-span、`0x080B25F0` config、
+已闭合为 `0x08009000(officer) == officer`。`0x08009000` 先经
+`0x08006F48` 取 owner force，再由 `0x080609B0` 读取 force raw `+0x00`
+首将；它不是 linked-root 判定。三段 body SHA-256 为
+`d3e4ae0739f934c14a315ad16b44daa7c4730356729100d0a6efba06a6d41be5`、
+`ba53189551be0a97f6a949830fdd480f155ffb0bf356ad2a7e0c0106e6cbe4be`、
+`ca5f8d94cbf2e51cd767c12a1789dbe1c6009fe00585772d623fa4c7231fa9d7`；
+在提供 state 或显式 `0x08009000` 结果时返回 1/0；`0x080B29A8` tile-span、`0x080B25F0` config、
 `0x080B2568` cursor、`0x080B2A60` clear、`0x080B2AC0` flush 已在该
 presenter 内接入，显式提供 `0x0201CE48` text-object raw 与 `0x02022078`
 transfer flag 时会执行并写回 raw state；首段文本的 `0x080B3B64` cursor
@@ -2646,7 +2652,7 @@ hidden_slot0) * 4) + 10`。该计数使用 `0x0800A9E4/0x0800A5CC` 的 `0x20` �
 `0x1020` selector；`0x0800A5CC` 有独立 capability mask 和 selector mask，先从
 `0x0001` 到 `0x8000` 遍历 capability mask 中的每个 bit，并要求
 `0x08007518(officer, bit)` 在 runtime-A `+0x0C` 找到该 capability bit，随后才按
-selector mask 执行 `0x08008E84` 排除、linked-root commander 排除、runtime
+selector mask 执行 `0x08008E84` 排除、所属势力首将排除、runtime
 `0x0100` 排除、`0x10` 直接接受和低 4 位 profile category 匹配。`0x08008E84`
 按 ROM 的 `0x080079CC(officer, 0x4000)` 读取 runtime-A status word；live raw
 record 已物化时以 raw 为准，`item_flags` 只作为无 raw 合成对象的镜像。COM 同盟 gate 的
@@ -2679,7 +2685,7 @@ city+0x56 `0x0300` 阻塞位、`0x080A8724(city)` 兵士字段，以及
 构建已接入：packet flags 为 `0x49`，officer cap 为 `10`，unit cap 为 `5`，
 candidate list 由 `0x08096738` 构造。`0x08096738` 先调用
 `0x0800A9E4(0x20, city, list)`，再跳过 `0x08009040(officer) != 0` 的
-linked-root commander，以及 `0x08007B9C(officer) != 0` 的 runtime `0x0100`
+所属势力 raw `+0x00` 首将，以及 `0x08007B9C(officer) != 0` 的 runtime `0x0100`
 条目，最后写入 `0xFFFF` 终止。`0x080B8E10` 的 mode 3 编成使用 COM
 auto-row 表面：commander cells `0,3,6,9,12` 按 candidate-list 顺序填入，
 每个 troop row 选择 numeric maximum，formation editor 只接受与这些 auto
@@ -3520,7 +3526,7 @@ selector flag 非零时调用 `0x0800A9E4(0x000F, alternate_city, 0x020106A8)`�
 selector flag 为零时依次追加 `0x0800A9E4(0x0040, city, 0x020106A8)` 和
 `0x0800A9E4(0x0080, city, 0x020106A8)`；候选为空返回 `0xFFFF`，否则经
 `0x08071500(count)` 选择 `0x020106A8` 中的候选，并用 `0x08009040` 拒绝
-linked-root commander。
+所属势力 raw `+0x00` 首将。
 `0x080109B0()` 已闭合为可执行 scan shell：先按 ROM 公式计算 `90/50/10`
 阈值，其中第一段使用 `row0 < min(city_count, 5) * 2`，然后从
 `0x08060A40(current_force)` 开始沿 `0x080A821C(city)` 扫当前势力城市链。每座城依次
@@ -3621,7 +3627,7 @@ bitmask。`0x08010D40` 已闭合为道具选择器：读取 `0x0201069E` 主武�
 runtime `+0x0C`/`+0x0E`，并经 `0x08007028` 增加忠诚。`0x080113C0`
 已闭合为可执行 helper：它调用 `0x080111E8(city, 0x020106A8)`，其中本地
 `0x0809B6D0` 会物化 `0x0800A9E4(0x10, city)` 候选，并拒绝哨兵、
-`0x08009040` linked-root commander 和 runtime-A `0x4000`；随后按 mode `5`
+`0x08009040` 所属势力 raw `+0x00` 首将和 runtime-A `0x4000`；随后按 mode `5`
 排序，并应用 `0x08071500` 限制和 `0x080085FC`/`0x08006FC8` 忠诚门槛。
 `0x080113C0` 再从 `0x0800F244`、`0x080CBFB0`、`0x0806AC84`、
 `0x08071500` 计算每个候选的花费，用 `0x080ABCD4`/`0x080ABD14`
