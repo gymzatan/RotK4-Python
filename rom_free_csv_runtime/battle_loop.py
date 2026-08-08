@@ -60,9 +60,14 @@ try:
         GBA_BATTLE_UNIT_AUTO_XBOW,
         GBA_BATTLE_UNIT_RAM,
         GBA_BATTLE_UNIT_CATAPULT,
+        GBA_BATTLE_INIT_ACTIVE_SET_BY_OFFICER_ADDR,
+        GBA_BATTLE_INIT_ACTIVE_CLEAR_BY_OFFICER_ADDR,
+        GBA_BATTLE_INIT_ACTIVE_SUMMARY_REBUILD_ADDR,
         gba_battle_default_deploy_xy,
         gba_battle_initial_readiness_seed,
         gba_battle_project_runtime_b,
+        gba_battle_apply_init_entry_active_write,
+        gba_battle_apply_init_active_summary_rebuild,
     )
 except Exception:  # pragma: no cover
     from battle_init import (  # type: ignore
@@ -73,9 +78,14 @@ except Exception:  # pragma: no cover
         GBA_BATTLE_UNIT_AUTO_XBOW,
         GBA_BATTLE_UNIT_RAM,
         GBA_BATTLE_UNIT_CATAPULT,
+        GBA_BATTLE_INIT_ACTIVE_SET_BY_OFFICER_ADDR,
+        GBA_BATTLE_INIT_ACTIVE_CLEAR_BY_OFFICER_ADDR,
+        GBA_BATTLE_INIT_ACTIVE_SUMMARY_REBUILD_ADDR,
         gba_battle_default_deploy_xy,
         gba_battle_initial_readiness_seed,
         gba_battle_project_runtime_b,
+        gba_battle_apply_init_entry_active_write,
+        gba_battle_apply_init_active_summary_rebuild,
     )
 
 try:
@@ -176,6 +186,7 @@ GBA_BATTLE_CURRENT_MODE_AUTO_RUNNER_ADDR = 0x08023780
 GBA_BATTLE_SCORE_SORT_ADDR = 0x0800BEF4
 GBA_BATTLE_TURN_TABLE_BUILDER_ADDR = 0x0804CBD4
 GBA_BATTLE_TURN_ORDER_LOOP_ADDR = 0x0804CD3C
+GBA_BATTLE_EARLY_PER_STEP_COMMAND_GATE_ADDR = 0x0804C818
 GBA_BATTLE_TURN_TABLE_SOURCE_ADDR = 0x081E47D4
 GBA_BATTLE_TURN_TABLE_SOURCE: tuple[int, ...] = (
     0, 1, 2, 3, 4, 5,
@@ -4086,6 +4097,87 @@ def _battle_ai_linked_root_status_flags(state: Any, battle: Any, officer: Any, u
     return int(flags) & 0xFFFF
 
 
+def _battle_ai_compact_init_work_trace(record: Mapping[str, Any]) -> dict[str, Any]:
+    return {str(key): value for key, value in dict(record).items() if str(key) != 'raw'}
+
+
+def _battle_ai_init_entry_active_clear_and_rebuild(
+    state: Any,
+    battle: Any,
+    officer_id: int,
+) -> dict[str, Any]:
+    write = gba_battle_apply_init_entry_active_write(
+        state,
+        battle,
+        int(officer_id),
+        active=False,
+    )
+    summary = gba_battle_apply_init_active_summary_rebuild(state, battle)
+    return {
+        'active_clear_addr': GBA_BATTLE_INIT_ACTIVE_CLEAR_BY_OFFICER_ADDR,
+        'summary_rebuild_addr': GBA_BATTLE_INIT_ACTIVE_SUMMARY_REBUILD_ADDR,
+        'officer_id': int(officer_id) & 0xFFFF,
+        'active_write': _battle_ai_compact_init_work_trace(write),
+        'active_summary': _battle_ai_compact_init_work_trace(summary),
+    }
+
+
+def _battle_ai_early_per_step_active_prefix_0804c818(
+    state: Any,
+    battle: Any,
+    mode: int,
+) -> dict[str, Any]:
+    """Replay the deterministic init-entry prefix of ``0x0804C818`` only."""
+    mode_i = int(mode) & 0xFF
+    mode_write = _battle_ai_set_current_mode_byte_0200f450_2(battle, mode_i)
+    rows: list[dict[str, Any]] = []
+    for officer, unit in _battle_ai_mode_ring_rows_0803fe9c(
+        state,
+        battle,
+        mode_i,
+        include_non_heads=True,
+    ):
+        officer_id = int(getattr(officer, 'id', -1))
+        readiness = _battle_ai_linked_root_readiness_0805b044(state, battle, officer, unit)
+        row: dict[str, Any] = {
+            'officer_id': int(officer_id),
+            'readiness_0805b044': int(readiness),
+            'active_set_called': False,
+            'active_write': {},
+        }
+        if int(readiness) != 0:
+            status = _battle_ai_linked_root_status_flags(state, battle, officer, unit)
+            write = gba_battle_apply_init_entry_active_write(
+                state,
+                battle,
+                int(officer_id),
+                active=True,
+                guard_0805c290=bool(status & 0x0800),
+                guard_0805c3f0=bool(status & 0x2000),
+            )
+            row['linked_root_status_flags'] = int(status)
+            row['guard_0805c290'] = bool(status & 0x0800)
+            row['guard_0805c3f0'] = bool(status & 0x2000)
+            row['active_set_called'] = True
+            row['active_write'] = _battle_ai_compact_init_work_trace(write)
+        rows.append(row)
+    summary = gba_battle_apply_init_active_summary_rebuild(state, battle)
+    return {
+        'gate_addr': GBA_BATTLE_EARLY_PER_STEP_COMMAND_GATE_ADDR,
+        'mode': int(mode_i),
+        'mode_write_0200f450_2': dict(mode_write),
+        'mode_head_getter_addr': GBA_BATTLE_MODE_RING_HEAD_GETTER_ADDR,
+        'mode_next_getter_addr': GBA_BATTLE_MODE_RING_NEXT_GETTER_ADDR,
+        'readiness_getter_addr': 0x0805B044,
+        'active_set_addr': GBA_BATTLE_INIT_ACTIVE_SET_BY_OFFICER_ADDR,
+        'summary_rebuild_addr': GBA_BATTLE_INIT_ACTIVE_SUMMARY_REBUILD_ADDR,
+        'scan_rows': tuple(rows),
+        'active_summary': _battle_ai_compact_init_work_trace(summary),
+        'stops_after_0x080bb7c8': True,
+        'ui_and_player_gate_excluded': True,
+    }
+
+
 def _battle_ai_current_mode_skip_reason_08023780(
     state: Any,
     battle: Any,
@@ -7071,6 +7163,11 @@ def _execute_actor_turn(state: Any, battle: Any, actor: Any, actor_unit: Any, si
             actor_unit,
             0,
         )
+        battle.last_action_init_entry_active_tail = _battle_ai_init_entry_active_clear_and_rebuild(
+            state,
+            battle,
+            actor_id,
+        )
         return False
     target, target_unit, tx, ty = target_pack
     ax, ay = _unit_xy(actor, actor_unit)
@@ -7098,6 +7195,11 @@ def _execute_actor_turn(state: Any, battle: Any, actor: Any, actor_unit: Any, si
         actor,
         actor_unit,
         0,
+    )
+    battle.last_action_init_entry_active_tail = _battle_ai_init_entry_active_clear_and_rebuild(
+        state,
+        battle,
+        actor_id,
     )
     return bool(executed)
 
@@ -7142,6 +7244,7 @@ def _battle_ai_current_mode_auto_strategy_runner_08023780(
                 'skip_reason': str(skip),
                 'member_list_0804dd10': {},
                 'weather_change_08055464': {},
+                'init_entry_active_tail': {},
             }
             if skip:
                 preview_rows.append(row)
@@ -7155,6 +7258,11 @@ def _battle_ai_current_mode_auto_strategy_runner_08023780(
             battle.current_selected_officer_id = int(officer_id)
             weather = gba_battle_weather_change_shell(state, officer_id, 4)
             row['weather_change_08055464'] = dict(weather)
+            row['init_entry_active_tail'] = _battle_ai_init_entry_active_clear_and_rebuild(
+                state,
+                battle,
+                officer_id,
+            )
             _record_ai_command_action(
                 state,
                 battle,
@@ -7195,6 +7303,7 @@ def _battle_ai_current_mode_auto_strategy_runner_08023780(
                 'strategy_runner_08023354_called': False,
                 'strategy_command_executed': False,
                 'readiness_write_0805b070': {},
+                'init_entry_active_tail': {},
             }
             if skip:
                 scan_rows.append(row)
@@ -7216,6 +7325,9 @@ def _battle_ai_current_mode_auto_strategy_runner_08023780(
             row['action_log_delta'] = int(len(actions) - before_action_count)
             readiness_write = dict(getattr(battle, 'last_action_readiness_write', {}) or {})
             row['readiness_write_0805b070'] = readiness_write
+            row['init_entry_active_tail'] = dict(
+                getattr(battle, 'last_action_init_entry_active_tail', {}) or {}
+            )
             readiness_writes.append(readiness_write)
             executed_ids.append(int(officer_id))
             scan_rows.append(row)
@@ -7338,6 +7450,11 @@ def gba_battle_manual_end_player_round(
                 'force_id': int(force_id),
             })
             continue
+        early_prefix = _battle_ai_early_per_step_active_prefix_0804c818(
+            state,
+            battle,
+            int(mode),
+        )
         mode_run = _battle_ai_current_mode_auto_strategy_runner_08023780(
             state,
             battle,
@@ -7347,6 +7464,7 @@ def gba_battle_manual_end_player_round(
             mode_player_controlled=False,
             max_rounds=999,
         )
+        mode_run['early_per_step_active_prefix_0804c818'] = dict(early_prefix)
         mode_runs.append(dict(mode_run))
         executed_order.extend(int(v) for v in tuple(mode_run.get('executed_officer_ids', ()) or ()))
         finished, _winner_side, _resolution = _battle_resolution(state, battle, round_no - 1, 999)
@@ -8322,6 +8440,11 @@ def gba_battle_scene_main_loop(
             if finished:
                 break
             battle.current_mode_order_index = int(mode_index)
+            early_prefix = _battle_ai_early_per_step_active_prefix_0804c818(
+                state,
+                battle,
+                int(mode),
+            )
             mode_run = _battle_ai_current_mode_auto_strategy_runner_08023780(
                 state,
                 battle,
@@ -8331,6 +8454,7 @@ def gba_battle_scene_main_loop(
                 mode_player_controlled=False,
                 max_rounds=int(max_rounds),
             )
+            mode_run['early_per_step_active_prefix_0804c818'] = dict(early_prefix)
             mode_runs.append(dict(mode_run))
             executed_order.extend(int(v) for v in tuple(mode_run.get('executed_officer_ids', ()) or ()))
         battle.turn_order = tuple(executed_order)

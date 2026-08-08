@@ -311,12 +311,19 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 - `0x08023780` 依次检查 readiness、linked-root head、`0x2000`、`0x0800`、
   player/delegated gate；pass1 只在 `0x08023708` 命中时尝试豪雨，pass2 调用
   `0x08023354`，并从其统一尾部清 readiness。
+- `0x0804C818` 开头沿当前 mode ring 把 readiness 非零 unit 交给
+  `0x080BB660`，随后由 `0x080BB7C8` 重建五个 aggregate halfword；pass1 天候
+  命令和 `0x08023354` action-end 均经 `0x080BB714 -> 0x080BB7C8` 清 active 并
+  重建 summary。
+- `0x020221FC` raw block、BattleState/GameState mirror 和 decoded entry mirror
+  同步写回；缺失 officer 依 ROM sentinel no-op，损坏长度或 mirror 分叉直接报错。
 - runtime 已按 mode order 执行自动战斗和手动回合的敌方阶段，并保留每项输入、
   score、skip、selected officer 与 readiness 前后值。
 
 仍需精确证明并接入：
 
-- `0x0804C818` runtime-A active-summary、玩家输入和委任解除 gate。
+- `0x0804C818` 在 active-summary 之后的 `0x0805C5DC/0x0200FD28/0x030C` 输入
+  分支、`0x080B00D8` 确认窗口、玩家输入和委任解除 gate。
 - `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE`。
 - `0x0804AE20` 的完整返回/结果转换，以及上述尾部与 round/battle end 的关系。
 

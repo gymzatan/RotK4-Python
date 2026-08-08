@@ -1538,7 +1538,8 @@ class BattleState:
     """战斗状态 - Complete battle state.
 
     The battle system uses banks CB (AI) and CF (mechanics).
-    Turn order managed by CE:SET_TURNTBL (insertion sort by speed).
+    CE:SET_TURNTBL builds the two-group mode-byte schedule.  Per-mode COM
+    candidates are separately stable-sorted by the callback at 0x08023594.
     """
     # -- Participants --
     attacker_force_id: int = -1

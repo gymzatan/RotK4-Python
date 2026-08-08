@@ -169,6 +169,13 @@ collection。只有全部 owned view 同步，mutation 才算完成：
 
 测试应在 mutation 后同时断言两种 view。
 
+战斗 init-work 还具有一条更严格的 ownership 规则：`0x020221FC` 的精确
+`0x280` bytes 同时由 `BattleState.battle_template_init_block` 和
+`GameState.gba_last_battle_init_block_raw` 持有。active set/clear/summary 写入后必须
+同步两份 raw 与 decoded entry；非空 raw 长度错误或两份 raw 分叉时直接失败，不能
+补零、重建或任选一份作为 fallback。`base+0x170` sentinel 属于同一 raw block，
+但不属于 22 条真实 materialized entry。
+
 ## 战略 COM 数据流
 
 ```text

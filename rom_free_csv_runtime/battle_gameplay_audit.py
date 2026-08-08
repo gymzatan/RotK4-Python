@@ -428,8 +428,22 @@ GBA_BATTLE_MODE_DISPATCH_ROM_BODY_SHA256 = {
     "08023690_mode_preview_unit_gate": (0x08023690, 0x08023708, "b4d008dd4967c1e6920d3a9e6af1246990315dd3e82ac151d13eb5f670f7b084"),
     "08023708_mode_preview_scan": (0x08023708, 0x08023780, "e564fc7de2199193b51727d9bab91074eba979fe3517053c9871d57e58fec568"),
     "08023780_current_mode_auto_strategy": (0x08023780, 0x08023A4C, "6a22574fba09fabb928ef50efda1bab154cb4c623b4085fae9fce63f05147d45"),
+    "0804C818_early_per_step_command_gate": (0x0804C818, 0x0804C990, "42b65bc191a90d7889aea7d7d6ab074c966d347dd5bf1cafd35f675031a8f95f"),
     "0804CBD4_set_turn_table": (0x0804CBD4, 0x0804CD3C, "477c232721a2eee8c15ca6ccb025fe327ec4496866f41739e410a979f785d64c"),
     "0804CD3C_turn_order_loop": (0x0804CD3C, 0x0804CE8C, "01b728d7cc516e883833073312d5b2be2c93af70873dc856a20d2686bfb7d450"),
+}
+
+GBA_BATTLE_INIT_ACTIVE_ROM_BODY_SHA256 = {
+    "080BA424_init_entry_active_set": (0x080BA424, 0x080BA464, "9d63cc2c8924f410434546c88af131762cdcf88e6326146085047871caac2bef"),
+    "080BA464_init_entry_active_clear": (0x080BA464, 0x080BA478, "c2b8fbc9785c8a1c1d3bfecb84c051a62eec3b5bb2c82f864d7114244f5be648"),
+    "080BA478_init_entry_active_get": (0x080BA478, 0x080BA48C, "b6ea27c36633a2f8e82d499be3f5bbecb4a2ac9a6d52d25a9ebee5b480e26311"),
+    "080BAF1C_init_sentinel_officer_set": (0x080BAF1C, 0x080BAF44, "9d545bd8e73aa65e36e751659b86ab2b519bcf24549ee8a4049a0d6bd41ed639"),
+    "080BAF44_init_real_entry_predicate": (0x080BAF44, 0x080BAF68, "db83c57f277ff6d2f1cd22f7362920e32817eacae60e480861f718d789f74caa"),
+    "080BB660_init_active_set_by_officer": (0x080BB660, 0x080BB6C0, "e6ff6c28718cab140f461d9ce36ff6578e244f605b41e4a84f72ce74fafe88af"),
+    "080BB6C0_init_active_set_all": (0x080BB6C0, 0x080BB714, "63133de998366238051623d05fc8f2de5a6e29c9f3ccea9a4cba5a6e9e9a24b7"),
+    "080BB714_init_active_clear_by_officer": (0x080BB714, 0x080BB774, "51ca23609c6e93194edd07448771323233b7482178016b3948c0a2a8ea45998c"),
+    "080BB774_init_active_clear_all": (0x080BB774, 0x080BB7C8, "a5ff851841adce52f41d5716bc38ea294bc93ad0be353f47b78e1cfeb4fd1b99"),
+    "080BB7C8_init_active_summary_rebuild": (0x080BB7C8, 0x080BBD6C, "b9dd87e9e804f0ee2dbe4f716cd3523dfc3822042b3c4e6df19ca40971668954"),
 }
 
 GBA_BATTLE_TURN_TABLE_ROM_SHA256 = (
@@ -461,6 +475,7 @@ def audit_battle_com_rom_function_anchors() -> None:
     body_ranges = {
         **GBA_BATTLE_SETTLEMENT_ROM_BODY_SHA256,
         **GBA_BATTLE_MODE_DISPATCH_ROM_BODY_SHA256,
+        **GBA_BATTLE_INIT_ACTIVE_ROM_BODY_SHA256,
     }
     for name, (start_addr, end_addr, expected_sha) in body_ranges.items():
         start = (int(start_addr) & ~1) - GBA_ROM_BASE
@@ -982,6 +997,192 @@ def audit_battle_mode_dispatch_order_0804cbd4_08023780() -> None:
         pass
     else:
         raise AssertionError("missing linked-root state was converted into a readiness fallback")
+
+
+def audit_battle_init_active_writeback_080bb660_080bb7c8() -> None:
+    one_hot_expected = (
+        (0xC000, 0x0000, 0x0000, 0x000C, 0x0000),
+        (0x3000, 0x0000, 0x0000, 0x0003, 0x0000),
+        (0x0C00, 0x0000, 0x0000, 0xC000, 0x0000),
+        (0x0300, 0x0000, 0x0000, 0x3000, 0x0000),
+        (0x0000, 0x00C0, 0x0000, 0x0C00, 0x0000),
+        (0x0000, 0x0030, 0x0000, 0x0300, 0x0000),
+        (0x0000, 0x000C, 0x0000, 0x0000, 0x00C0),
+        (0x0000, 0x0003, 0x0000, 0x0000, 0x0030),
+        (0x0000, 0xC000, 0x0000, 0x0000, 0x000C),
+        (0x0000, 0x3000, 0x0000, 0x0000, 0x0003),
+        (0x0000, 0x0C00, 0x0000, 0x0000, 0xC000),
+        (0x0000, 0x0300, 0x0000, 0x0000, 0x3000),
+        (0x0000, 0x0000, 0x00C0, 0x0000, 0x0C00),
+        (0x0000, 0x0000, 0x0030, 0x0000, 0x0300),
+        (0x0000, 0x0000, 0x000C, 0x0000, 0x0000),
+        (0x0000, 0x0000, 0x0003, 0x0000, 0x0000),
+        (0x0000, 0x0000, 0xC000, 0x0000, 0x0000),
+        (0x0000, 0x0000, 0x3000, 0x0000, 0x0000),
+        (0x0000, 0x0000, 0x0C00, 0x0000, 0x0000),
+        (0x0000, 0x0000, 0x0300, 0x0000, 0x0000),
+        (0x0000, 0x0000, 0x0000, 0x00C0, 0x0000),
+        (0x0000, 0x0000, 0x0000, 0x0030, 0x0000),
+    )
+    for active_slot, expected in enumerate(one_hot_expected):
+        raw = bytearray(battle_init_module.GBA_BATTLE_INIT_WORK_SIZE)
+        off = battle_init_module.gba_battle_init_entry_offset(active_slot)
+        raw[off + 0x0A:off + 0x0C] = (1).to_bytes(2, "little")
+        rebuilt = battle_init_module.gba_battle_init_active_summary_rebuild(raw)
+        if tuple(rebuilt.get("summary_after", ())) != expected:
+            raise AssertionError(
+                f"0x080BB7C8 one-hot slot {active_slot} mismatch: "
+                f"{rebuilt.get('summary_after')} != {expected}"
+            )
+    raw = bytearray(battle_init_module.GBA_BATTLE_INIT_WORK_SIZE)
+    raw[0x04:0x0E] = bytes.fromhex("a5a55a5a3412dcfeefbe")
+    for slot in range(battle_init_module.GBA_BATTLE_INIT_ENTRY_COUNT):
+        off = battle_init_module.gba_battle_init_entry_offset(slot)
+        raw[off + 0x0A:off + 0x0C] = (1).to_bytes(2, "little")
+    rebuilt = battle_init_module.gba_battle_init_active_summary_rebuild(raw)
+    if tuple(rebuilt.get("summary_after", ())) != (0xFFA5, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF):
+        raise AssertionError(f"0x080BB7C8 all-active/preserved-low-byte mismatch: {rebuilt}")
+    copy_call = dict(rebuilt.get("copy_call", {}) or {})
+    if tuple(copy_call.get("args", ())) != (1, 0x10, 0xFFFF, 4, 0x020221FC):
+        raise AssertionError(f"0x08001BD8 aggregate copy arguments mismatch: {copy_call}")
+    try:
+        battle_init_module.gba_battle_init_active_summary_rebuild(
+            bytes(battle_init_module.GBA_BATTLE_INIT_WORK_SIZE - 1)
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("short init-work raw was padded or accepted")
+
+    fx = _new_fixture(attacker_count=2, defender_count=2)
+    first, first_unit = fx.attackers[0]
+    second, second_unit = fx.attackers[1]
+
+    def active_for(officer_id: int) -> int:
+        raw_now = bytes(getattr(fx.battle, "battle_template_init_block", b"") or b"")
+        rows = battle_init_module.decode_gba_battle_init_work_block(raw_now)
+        found = [row for row in rows if int(row.officer_id) == int(officer_id)]
+        if len(found) != 1:
+            raise AssertionError(f"init entry lookup for officer {officer_id} returned {len(found)} rows")
+        return int(found[0].active_or_materialized_flag)
+
+    cleared = battle_init_module.gba_battle_apply_init_entry_active_write(
+        fx.state, fx.battle, int(first.id), active=False,
+    )
+    if active_for(first.id) != 0 or int(cleared.get("runner_addr", 0)) != 0x080BB714:
+        raise AssertionError(f"0x080BB714 did not clear the real entry: {cleared}")
+    guarded = battle_init_module.gba_battle_apply_init_entry_active_write(
+        fx.state,
+        fx.battle,
+        int(first.id),
+        active=True,
+        guard_0805c290=True,
+    )
+    if active_for(first.id) != 0 or guarded.get("blocked_by") != "linked_root_status_0x0805c290":
+        raise AssertionError(f"0x080BA424 0x0805C290 guard mismatch: {guarded}")
+    guarded = battle_init_module.gba_battle_apply_init_entry_active_write(
+        fx.state,
+        fx.battle,
+        int(first.id),
+        active=True,
+        guard_0805c3f0=True,
+    )
+    if active_for(first.id) != 0 or guarded.get("blocked_by") != "linked_root_status_0x0805c3f0":
+        raise AssertionError(f"0x080BA424 0x0805C3F0 guard mismatch: {guarded}")
+    activated = battle_init_module.gba_battle_apply_init_entry_active_write(
+        fx.state, fx.battle, int(first.id), active=True,
+    )
+    if active_for(first.id) != 1 or int(activated.get("runner_addr", 0)) != 0x080BB660:
+        raise AssertionError(f"0x080BB660 did not activate the real entry: {activated}")
+    real_before_missing = tuple(
+        int(row.active_or_materialized_flag)
+        for row in battle_init_module.decode_gba_battle_init_work_block(
+            bytes(getattr(fx.battle, "battle_template_init_block", b"") or b"")
+        )
+    )
+    missing = battle_init_module.gba_battle_apply_init_entry_active_write(
+        fx.state, fx.battle, 0xFFFE, active=False,
+    )
+    real_after_missing = tuple(
+        int(row.active_or_materialized_flag)
+        for row in battle_init_module.decode_gba_battle_init_work_block(
+            bytes(getattr(fx.battle, "battle_template_init_block", b"") or b"")
+        )
+    )
+    raw_after_missing = bytes(getattr(fx.battle, "battle_template_init_block", b"") or b"")
+    sentinel_id = int.from_bytes(
+        raw_after_missing[
+            battle_init_module.GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET:
+            battle_init_module.GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET + 2
+        ],
+        "little",
+    )
+    if (
+        bool(missing.get("real_entry", True))
+        or missing.get("blocked_by") != "sentinel_match_0x080baf44"
+        or real_before_missing != real_after_missing
+        or sentinel_id != 0xFFFE
+    ):
+        raise AssertionError(f"missing-officer sentinel no-op mismatch: {missing}")
+    if bytes(fx.state.gba_last_battle_init_block_raw) != raw_after_missing:
+        raise AssertionError("GameState/BattleState init-work raw mirrors diverged after active write")
+    diverged = bytearray(raw_after_missing)
+    diverged[0x200] ^= 0x01
+    fx.state.gba_last_battle_init_block_raw = bytes(diverged)
+    try:
+        battle_init_module.gba_battle_apply_init_active_summary_rebuild(fx.state, fx.battle)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("diverged GameState/BattleState init-work mirrors selected a fallback source")
+    fx.state.gba_last_battle_init_block_raw = raw_after_missing
+
+    for officer, unit in fx.attackers:
+        officer.entry_battle_class = 0
+        officer.battle_entry_battle_class = 0
+        unit.entry_battle_class = 0
+        unit.battle_entry_battle_class = 0
+        officer.linked_root_officer_id = int(officer.id)
+        unit.linked_root_officer_id = int(officer.id)
+        officer.battle_status_flags = 0
+        unit.battle_status_flags = 0
+    first.battle_runtime_mode_next_officer_id = int(second.id)
+    first_unit.mode_next_officer_id = int(second.id)
+    second.battle_runtime_mode_next_officer_id = -1
+    second_unit.mode_next_officer_id = -1
+    first.battle_runtime_b16 = 8
+    first_unit.runtime_readiness_byte = 8
+    second.battle_runtime_b16 = 0
+    second_unit.runtime_readiness_byte = 0
+    battle_init_module.gba_battle_apply_init_entry_active_write(
+        fx.state, fx.battle, int(first.id), active=False,
+    )
+    battle_init_module.gba_battle_apply_init_entry_active_write(
+        fx.state, fx.battle, int(second.id), active=False,
+    )
+    prefix = battle_loop_module._battle_ai_early_per_step_active_prefix_0804c818(
+        fx.state, fx.battle, 0,
+    )
+    rows = tuple(prefix.get("scan_rows", ()) or ())
+    if int(prefix.get("gate_addr", 0)) != 0x0804C818 or len(rows) != 2:
+        raise AssertionError(f"0x0804C818 active-prefix scan mismatch: {prefix}")
+    if active_for(first.id) != 1 or active_for(second.id) != 0:
+        raise AssertionError(f"0x0804C818 readiness-to-active bridge mismatch: {prefix}")
+    if not bool(rows[0].get("active_set_called", False)) or bool(rows[1].get("active_set_called", False)):
+        raise AssertionError(f"0x0804C818 readiness branch record mismatch: {rows}")
+
+    actions: list[dict[str, Any]] = []
+    battle_loop_module._execute_actor_turn(
+        fx.state, fx.battle, first, first_unit, 0, 1, actions,
+    )
+    tail = dict(getattr(fx.battle, "last_action_init_entry_active_tail", {}) or {})
+    if active_for(first.id) != 0:
+        raise AssertionError(f"0x08023354 shared action-end did not clear init active: {tail}")
+    if (
+        int(tail.get("active_clear_addr", 0)) != 0x080BB714
+        or int(tail.get("summary_rebuild_addr", 0)) != 0x080BB7C8
+    ):
+        raise AssertionError(f"shared action-end active tail addresses mismatch: {tail}")
 
 
 def audit_move() -> None:
@@ -3349,6 +3550,7 @@ def audit_war_launch_records_keep_visible_history() -> None:
 AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_com_rom_function_anchors", audit_battle_com_rom_function_anchors),
     ("battle_mode_dispatch_order_0804cbd4_08023780", audit_battle_mode_dispatch_order_0804cbd4_08023780),
+    ("battle_init_active_writeback_080bb660_080bb7c8", audit_battle_init_active_writeback_080bb660_080bb7c8),
     ("deployment_passable_cells", audit_deployment_passable_cells),
     ("deployment_special_probe_0804db74", audit_deployment_special_probe_0804db74),
     ("linked_root_triplet_materialization", audit_linked_root_triplet_materialization),

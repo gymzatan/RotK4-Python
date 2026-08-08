@@ -5775,7 +5775,9 @@ terrain map 之外，进图初始化还存在一条独立的 ROM-backed template
 - `0x020221FC` 是整块 `0x280-byte` 的 battle init work block
 - `base+0x10 .. base+0x160` 是其中 **22 条 officer-id-addressable init-entry**
 - 这 22 条 officer-entry 的 stride = `0x10`
-- `0x080BB660 / 0x080BB714 / 0x080BB390` 这类按 officer id 搜索的 helper，只会在这 22 条 officer-entry 里扫描
+- 真实 officer payload 只在这 22 条 entry；`0x080BB660 / 0x080BB714` 的线性搜索
+  还会以 `base+0x170` 的第 23 条 sentinel entry 作为确定终点，但 sentinel 不参与
+  active 写入或 materialize
 - `0x080BAF68(base)` 负责遍历并 materialize 这块 init work area 里的 placement entry
 
 单条 entry 目前可按下面实现：
@@ -5794,6 +5796,10 @@ accessor family：
 
 - `0x080BA3E8 / 0x080BA410` = officer id setter / getter
 - `0x080BA424 / 0x080BA478 / 0x080BA464` = active flag set / get / clear
+  - `0x080BA424(entry)` 不是无条件 set：它先以 `entry+0x08` 的 officer id 调
+    `0x0805C290`，再调 `0x0805C3F0`；任一非零都保持 `entry+0x0A` 不变，只有
+    两者都为零才写 `1`
+  - `0x080BA464(entry)` 无条件把 `entry+0x0A` 写成 `0`
 - `0x080BA48C` = processed flag getter
 - `0x080BA914 / 0x080BA958` = processed/materialized clear helper with / without `0x0201CE48` scene-active gate
   - `0x080BA914(entry)` exact flow：
@@ -9401,16 +9407,19 @@ while unit != 0xFFFF:
 first = 0x0803FE9C(mode)
 
 if 0x0805C5DD(first) == 0:
-    if 0x0200F450[0] == 0:
+    if *(u16*)0x0200FD28 == 0:
         return 0x08023780()
     if 0x0807F5F0() != 0x030C:
         return 0x08023780()
 
 if (*(u32*)0x02013500 & 0x20) == 0 and 0x0804C534(mode) != 0 and 0x0804C594(first) != 0:
-    unit = first
-    while unit != 0xFFFF:
-        0x0805BE58(unit, 0)
-        unit = 0x0805A890(unit)
+    name = 0x08008034(first)
+    0x0807F5B0(0x0201059C, name, 0x081E1A88)
+    if 0x080B00D8(0x0201059C, 0) != 0:
+        unit = first
+        while unit != 0xFFFF:
+            0x0805BE58(unit, 0)
+            unit = 0x0805A890(unit)
 
 if 0x0804C3FC() != 0:
     return 1
@@ -9426,10 +9435,15 @@ return 0x08023780()
     - 它比较的是 `0x0200DCE0` 这颗 raw cached input code
     - 不是 menu-object 层的单独状态 enum
 
-- 其中：
-  - `0x080BB660(base, officer)`：
-    - 是 officer-entry active set helper
-    - exact flow：
+- 其中 `base+0x170` 是专供这组线性搜索使用的 sentinel entry：
+  - `0x080BAF1C(base, officer)` 把 requested officer id 写到
+    `base+0x170+0x08 = base+0x178`
+  - 搜索从 `base+0x10` 开始，每次加 `0x10`；因此即使 22 条真实 entry 都没有
+    目标，也必定在 sentinel 终止
+  - `0x080BAF44(base, entry)` 仅判断 `entry != base+0x170`；命中 sentinel 时返回
+    `0`，所以“officer 不存在”在 ROM 中是明确的无写入分支，不是异常，也不是
+    Python fallback
+  - `0x080BB660(base, officer)` 是 officer-entry active set helper：
 
 ```text
 0x080BAF1C(base, officer)
@@ -9439,11 +9453,11 @@ while 0x080BA410(entry) != officer:
     entry += 0x10
 
 if 0x080BAF44(base, entry) != 0:
-    0x080BA424(entry)
+    if 0x0805C290(officer) == 0 and 0x0805C3F0(officer) == 0:
+        entry.active = 1
 ```
 
-  - `0x080BB714(base, officer)`：
-    - exact flow：
+  - `0x080BB714(base, officer)` 是对应的 active clear helper：
 
 ```text
 0x080BAF1C(base, officer)
@@ -9453,55 +9467,47 @@ while 0x080BA410(entry) != officer:
     entry += 0x10
 
 if 0x080BAF44(base, entry) != 0:
-    0x080BA464(entry)
+    entry.active = 0
 ```
 
+  - 紧随其后的 `0x080BB6C0` / `0x080BB774` 分别遍历固定 22 条真实 entry，
+    对 officer id 非零的 entry 调 `0x080BA424` / `0x080BA464`；它们不是
+    `0x080BB660` / `0x080BB714` 的一部分
   - `0x080BB7C8(base)`：
-    - 是 header-side aggregate active bitfield rebuild helper
-    - exact flow：
+    - 是 header-side aggregate active bitfield rebuild helper；active 判定均为
+      `0x080BA478(entry) != 0`
+    - 它不是从 slot 0 到 slot 21 只连续扫描一次，而会为后两个输出半字重新从
+      slot 0 / slot 6 起扫；exact 投影为：
 
-```text
-entry = base + 0x10
-header = base + 0x04
+| 输出半字 | 初值 | active slot → OR mask |
+|---|---:|---|
+| `base+0x04` | 原值 `& 0x00FF` | `0:C000, 1:3000, 2:0C00, 3:0300` |
+| `base+0x06` | `0` | `4:00C0, 5:0030, 6:000C, 7:0003, 8:C000, 9:3000, 10:0C00, 11:0300` |
+| `base+0x08` | `0` | `12:00C0, 13:0030, 14:000C, 15:0003, 16:C000, 17:3000, 18:0C00, 19:0300` |
+| `base+0x0A` | `0` | `20:00C0, 21:0030, 0:000C, 1:0003, 2:C000, 3:3000, 4:0C00, 5:0300` |
+| `base+0x0C` | `0` | `6:00C0, 7:0030, 8:000C, 9:0003, 10:C000, 11:3000, 12:0C00, 13:0300` |
 
-bits = *(u16*)header & 0x00FF
-if 0x080BA478(entry) != 0: bits |= 0xC000; entry += 0x10
-if 0x080BA478(entry) != 0: bits |= 0x3000; entry += 0x10
-if 0x080BA478(entry) != 0: bits |= 0x0C00; entry += 0x10
-if 0x080BA478(entry) != 0: bits |= 0x0300; entry += 0x10
-*(u16*)header = bits
-header += 2
-
-repeat 2 times:
-    bits = 0
-    if 0x080BA478(entry) != 0: bits |= 0x00C0; entry += 0x10
-    if 0x080BA478(entry) != 0: bits |= 0x0030; entry += 0x10
-    if 0x080BA478(entry) != 0: bits |= 0x000C; entry += 0x10
-    if 0x080BA478(entry) != 0: bits |= 0x0003; entry += 0x10
-    if 0x080BA478(entry) != 0: bits |= 0xC000; entry += 0x10
-    if 0x080BA478(entry) != 0: bits |= 0x3000; entry += 0x10
-    if 0x080BA478(entry) != 0: bits |= 0x0C00; entry += 0x10
-    if 0x080BA478(entry) != 0: bits |= 0x0300; entry += 0x10
-    *(u16*)header = bits
-    header += 2
-
-repeat 2 times:
-    bits = 0
-    if 0x080BA478(entry) != 0: bits |= 0x00C0; entry += 0x10
-    if 0x080BA478(entry) != 0: bits |= 0x0030; entry += 0x10
-    if 0x080BA478(entry) != 0: bits |= 0x000C; entry += 0x10
-    if 0x080BA478(entry) != 0: bits |= 0x0003; entry += 0x10
-    if 0x080BA478(entry) != 0: bits |= 0xC000; entry += 0x10
-    if 0x080BA478(entry) != 0: bits |= 0x3000; entry += 0x10
-    if 0x080BA478(entry) != 0: bits |= 0x0C00; entry += 0x10
-    if 0x080BA478(entry) != 0: bits |= 0x0300; entry += 0x10
-    *(u16*)header = bits
-    header += 2
-
-0x08001BD8(1, 0x10, 0xFFFF, 4, base)
-```
-
-    - 因而 `base+0x04/+0x06/+0x08/+0x0A/+0x0C` 这五个 header halfword 都属于 aggregate active summary 区
+    - 写完后 exact call 为 `0x08001BD8(1, 0x10, 0xFFFF, 4, base)`；当前 Python
+      复刻 raw 五半字写回和调用参数，但不把该 native visual-copy 副作用冒充为已复刻
+    - 22 个 one-hot active pattern、全零、全 active、奇偶 active 已用只读 ROM +
+      Unicorn 执行 `0x080BB7C8` 验证；仅把最终 `0x08001BD8` stub 成直接返回。全 active
+      且原 `base+0x04 = 0xA5A5` 时输出严格为
+      `FFA5 FFFF FFFF FFFF FFFF`
+  - ROM 整段证据：
+    - `0x080BA424..0x080BA464` SHA-256 = `9d63cc2c8924f410434546c88af131762cdcf88e6326146085047871caac2bef`
+    - `0x080BAF1C..0x080BAF44` SHA-256 = `9d545bd8e73aa65e36e751659b86ab2b519bcf24549ee8a4049a0d6bd41ed639`
+    - `0x080BAF44..0x080BAF68` SHA-256 = `db83c57f277ff6d2f1cd22f7362920e32817eacae60e480861f718d789f74caa`
+    - `0x080BB660..0x080BB6C0` SHA-256 = `e6ff6c28718cab140f461d9ce36ff6578e244f605b41e4a84f72ce74fafe88af`
+    - `0x080BB714..0x080BB774` SHA-256 = `51ca23609c6e93194edd07448771323233b7482178016b3948c0a2a8ea45998c`
+    - `0x080BB7C8..0x080BBD6C` SHA-256 = `b9dd87e9e804f0ee2dbe4f716cd3523dfc3822042b3c4e6df19ca40971668954`
+    - `0x0804C818..0x0804C990` SHA-256 = `42b65bc191a90d7889aea7d7d6ab074c966d347dd5bf1cafd35f675031a8f95f`
+  - Python raw-mirror 规则：
+    - active set/clear 总是写回同一块精确 `0x280` bytes，并同步
+      `BattleState.battle_template_init_block` 与
+      `GameState.gba_last_battle_init_block_raw` 及其 decoded entry mirrors
+    - 任一非空 mirror 长度不是 `0x280`，或两份 mirror 内容分叉，直接报错；不补零、
+      不重建、也不选择猜测性默认来源
+    - 缺失 officer 按 sentinel no-op 原样执行，仍保留 sentinel officer-id 写入
   - 因而 `0x0804C818` 开头那条 `0x0805B044(unit) != 0 -> 0x080BB660(...)` 链，已经可以安全理解为：
     - **用当前 mode ring 上 readiness gauge 非零的 unit 去激活 battle init-entry active set，然后重建 aggregate active summary**
   - `0x08023708(mode)`：
@@ -9790,9 +9796,20 @@ while True:
       - `0x08023690..0x08023708` SHA-256 = `b4d008dd4967c1e6920d3a9e6af1246990315dd3e82ac151d13eb5f670f7b084`
       - `0x08023708..0x08023780` SHA-256 = `e564fc7de2199193b51727d9bab91074eba979fe3517053c9871d57e58fec568`
       - `0x08023780..0x08023A4C` SHA-256 = `6a22574fba09fabb928ef50efda1bab154cb4c623b4085fae9fce63f05147d45`
-    - Python 当前已按上述边界接入 `SET_TURNTBL`、mode 写入、preview/pass1 的策略调用、稳定降序、五项 skip gate、pass2 重扫和 `0x08023354 -> 0x0805B070(selected, 0)` readiness 行动结束写入；每轮保留 mode 表、候选分值、跳过原因、selected officer 和 readiness 前后值
+    - Python 当前已按上述边界接入 `SET_TURNTBL`、mode 写入、`0x0804C818` 开头
+      readiness 非零 unit 的 init-entry active set 与五半字 summary rebuild、preview/pass1
+      的策略调用、稳定降序、五项 skip gate、pass2 重扫，以及
+      `0x08023354 -> 0x0805B070(selected, 0) -> 0x080BB714 -> 0x080BB7C8`
+      行动结束写入；pass1 天候命令也在 `0x08055464` 后执行相同 active clear/rebuild。
+      每轮保留 mode 表、active raw 写回、候选分值、跳过原因、selected officer 和
+      readiness 前后值
     - mode ring 指向未 materialize 的 linked-root 时直接报错，不把损坏状态转换成 readiness `0` 或其他 fallback
-    - `0x080BB714/0x080BB7C8` init-entry active clear/summary rebuild 尚未作为 raw runtime-A 镜像接入；`0x0804C818` 的 runtime-A/UI/player gate、`0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 与 `0x0804AE20` 的完整 battle-result 转换也仍开放，因此不能把整个 `HCOM_SYORI` 标为完成
+    - 这里闭合的是 `0x0804C818` 到 `0x080BB7C8` 为止的确定性 init-work 前缀，
+      不是整个 early gate；其 `0x0805C5DC/0x0200FD28/0x030C` 输入分支、
+      `0x080B00D8` 确认窗口、`0x0804C3FC` 玩家输入链，以及
+      `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 与
+      `0x0804AE20` 的完整 battle-result 转换仍开放，因此不能把整个
+      `HCOM_SYORI` 标为完成
   - `0x08023354()`：
     - 只从 `0x080239F0` 被 `0x08023780` 第二阶段调用
     - 当前 exact flow 已可写成：

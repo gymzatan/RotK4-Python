@@ -30,28 +30,29 @@
 
 ## 当前迭代
 
-- 边界：闭合 `0x0804CBD4 = SET_TURNTBL` 到 `0x08023780` current-mode
-  auto/delegated runner 的模式表、readiness seed、稳定候选顺序、跳过条件、两阶段
-  调度和 per-unit action-end readiness 清零。
-- 状态：本边界已闭合并接入自动战斗与手动回合的敌方阶段；整个战场 COM 仍开放。
-- 直接证据：`0x081E47D4` 12 字节表；`0x0800BEF4..0x0800BFB2`、
-  `0x08023594..0x08023690`、`0x08023690..0x08023708`、
-  `0x08023708..0x08023780`、`0x08023780..0x08023A4C`、
-  `0x0804CBD4..0x0804CD3C`、`0x0804CD3C..0x0804CE8C` 的整段 ROM 哈希；
-  focused fixture 验证 mode order、`0xFF` terminator、runtime-B `+0x16` 写入、
-  `0x08023594` 两个公式分支、稳定降序和五项 skip gate。
-- 实现结果：删除按 side/武将编号排序和 mode `0/3` 猜测写入；每轮按 ROM mode
-  表执行并记录当前 mode、selected officer、score、skip、readiness 写入和 action
-  顺序。严格存档同时持久化结算所需的 runtime-B、城市 runtime 与 city-flag 原始表。
-- 实际验证：ROM-anchored battle gameplay audit `66/66`；四语言 battle
-  interactive flow 通过；四语言 unresolved-battle save/load/resolve 通过；相关
-  Python 编译通过；strict save/schema regression `4/4`，package reproducibility
-  regression `4/4`。
-- 下一边界：继续追 `0x080BB714/0x080BB7C8` init-entry active summary 写回、
-  `0x0804C818` 的 runtime-A/UI/player gate、
-  `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 与
-  `0x0804AE20` battle-result return；不得把本轮局部封口称为整个 `HCOM_SYORI`
-  或战场 COM 完成。
+- 边界：闭合 `0x080BB660/0x080BB714/0x080BB7C8` init-entry active
+  set/clear/aggregate summary raw 写回，并接入 `0x0804C818` early per-step gate 中
+  不依赖真实按键/UI presenter 的确定性状态转换。
+- 状态：已闭合本段确定性 raw-state 边界；整个 `0x0804C818` 与 `HCOM_SYORI`
+  仍开放。
+- 直接证据：已锁定 `0x080BA424`、`0x080BAF1C`、`0x080BAF44`、
+  `0x080BB660`、`0x080BB714`、`0x080BB7C8`、`0x0804C818` 整段 ROM 哈希；
+  确认 22 条真实 entry 后的
+  `base+0x170` sentinel、缺失 officer no-op、set 的两个 linked-root status guard、
+  五 halfword 的完整 slot/mask 投影和 `0x08001BD8(1,0x10,0xFFFF,4,base)` 参数。
+- 实现结果：Python 严格同步 BattleState/GameState 的 `0x280` raw 与 decoded entry
+  mirrors；`0x0804C818` 前缀按 readiness set active，pass1 和 action-end 按 ROM
+  clear active 并重建 summary。raw 长度错误或 mirror 分叉直接报错，不补造。
+- 实际验证：ROM-anchored battle gameplay `67/67`；22 个 one-hot、全 active、
+  sentinel no-op、status guard、early prefix 和 shared action-end focused fixture 均
+  通过；四语言 battle UI、interactive flow、unresolved save/load/resolve 通过；
+  strict save/schema 与 package reproducibility 均 `4/4`。
+- 现存非本轮红项：`war_flow_ui_audit.py` 的 chs reinforcement writeback fixture
+  期望金 `880`、实际 `3280`；未含本轮改动的只读 HEAD archive 也独立复现，故不
+  归因于 init-active 实现，也不改期望值掩盖。
+- 明确不包含：不模拟未经证据闭合的按键等待或 UI 对象；不把
+  `TAIKI_KAIFUKU`、`TAIKI_FIRE`、`0x0804AE20` 结果转换自行并入本轮；不为缺失
+  init-entry 设计 fallback。
 
 ## 协作仓库状态
 
@@ -272,6 +273,9 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   `0x0805EA54 -> 0x08009924` 战后插城，以及攻方胜利
   `0x0808B7C4 -> 0x0805EE54 -> 0x080097AC` 清旧链后
   `0x0808B794 -> 0x080AC004` 转属已进入战斗结算。
+- `0x080BAF1C -> 0x080BB660/0x080BB714 -> 0x080BB7C8` 的 sentinel 搜索、
+  active set/clear、五 halfword raw summary 写回已接入；`0x0804C818` 的
+  readiness-to-active 前缀和 `0x08023354` 共用 active action-end 有 focused fixture。
 
 不得把这份列表缩写成“战略 AI 完成”或“战斗完成”。
 
@@ -287,7 +291,7 @@ legacy faithful-COM policy exclusions: OK
 alliance candidate head preappend 0x0801AA80: OK
 strategic audit: 226/226 OK
 strategic smoke: problem_count 0
-battle gameplay audit: 66/66 OK
+battle gameplay audit: 67/67 OK
 target-slot long-run: OK, scenarios=6, months=216, expected=4/4
 target-slot long-run: planner=4114, decisions=2188, RNG requests=772647
 target-slot long-run: unexplained=0, raw_mismatches=0, stale_slots=0, chain_issues=0
@@ -307,6 +311,10 @@ package manifest regression: OK, scripts=68, expected=4/4
 source-only py_compile: 68/68
 source-only package import: 68/68
 source-only entrypoints: 13/19
+war-flow UI audit: FAILED, chs reinforcement gold expected=880 actual=3280
+battle UI / four-language interactive flow / four-language battle save-load: OK
+strict save/schema regression: 4/4
+package manifest regression: 4/4, scripts=68
 ```
 
 source-only entrypoint 的六个失败仍是 quality-corpus、playthrough、RNG-fixture、

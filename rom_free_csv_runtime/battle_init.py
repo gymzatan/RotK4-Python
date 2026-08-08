@@ -15,7 +15,7 @@ Grounded anchors:
 from __future__ import annotations
 
 from dataclasses import dataclass, asdict
-from typing import Iterable, Sequence, Any
+from typing import Iterable, Mapping, Sequence, Any
 
 try:  # package layout
     from .structures import GameState, BattleState, Officer
@@ -34,6 +34,8 @@ GBA_BATTLE_INIT_ENTRY_BASE_OFFSET = 0x10
 GBA_BATTLE_INIT_ENTRY_COUNT = 22
 GBA_BATTLE_INIT_ENTRY_STRIDE = 0x10
 GBA_BATTLE_INIT_ENTRY_REGION_END = GBA_BATTLE_INIT_ENTRY_BASE_OFFSET + GBA_BATTLE_INIT_ENTRY_COUNT * GBA_BATTLE_INIT_ENTRY_STRIDE
+GBA_BATTLE_INIT_SENTINEL_ENTRY_OFFSET = GBA_BATTLE_INIT_ENTRY_REGION_END
+GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET = GBA_BATTLE_INIT_SENTINEL_ENTRY_OFFSET + 0x08
 
 GBA_BATTLE_TEMPLATE_LOADER_ADDR = 0x080474F0
 GBA_BATTLE_TEMPLATE_COPY_TO_INIT_WORK_ADDR = 0x080BAEFC
@@ -49,6 +51,29 @@ GBA_BATTLE_INIT_ENTRY_CLEAR_NO_SCENE_ADDR = 0x080BA958
 GBA_BATTLE_INIT_ENTRY_DESCRIPTOR_APPLY_ADDR = 0x080BA04C
 GBA_BATTLE_INIT_ENTRY_TILE_MATERIALIZE_ADDR = 0x080B9F44
 GBA_BATTLE_INIT_ENTRY_MOVEMENT_TWEEN_ADDR = 0x080BB390
+GBA_BATTLE_INIT_SENTINEL_OFFICER_SET_ADDR = 0x080BAF1C
+GBA_BATTLE_INIT_REAL_ENTRY_PREDICATE_ADDR = 0x080BAF44
+GBA_BATTLE_INIT_ACTIVE_SET_BY_OFFICER_ADDR = 0x080BB660
+GBA_BATTLE_INIT_ACTIVE_SET_ALL_ADDR = 0x080BB6C0
+GBA_BATTLE_INIT_ACTIVE_CLEAR_BY_OFFICER_ADDR = 0x080BB714
+GBA_BATTLE_INIT_ACTIVE_CLEAR_ALL_ADDR = 0x080BB774
+GBA_BATTLE_INIT_ACTIVE_SUMMARY_REBUILD_ADDR = 0x080BB7C8
+GBA_BATTLE_INIT_ACTIVE_SUMMARY_COPY_ADDR = 0x08001BD8
+
+# ``0x080BB7C8`` projects the 22 entry-active halfwords onto five header
+# halfwords.  The repeated slots are intentional: native code restarts the
+# entry pointer while composing the fourth and fifth output words.
+GBA_BATTLE_INIT_ACTIVE_SUMMARY_SLOT_MASKS: tuple[tuple[tuple[int, int], ...], ...] = (
+    ((0, 0xC000), (1, 0x3000), (2, 0x0C00), (3, 0x0300)),
+    ((4, 0x00C0), (5, 0x0030), (6, 0x000C), (7, 0x0003),
+     (8, 0xC000), (9, 0x3000), (10, 0x0C00), (11, 0x0300)),
+    ((12, 0x00C0), (13, 0x0030), (14, 0x000C), (15, 0x0003),
+     (16, 0xC000), (17, 0x3000), (18, 0x0C00), (19, 0x0300)),
+    ((20, 0x00C0), (21, 0x0030), (0, 0x000C), (1, 0x0003),
+     (2, 0xC000), (3, 0x3000), (4, 0x0C00), (5, 0x0300)),
+    ((6, 0x00C0), (7, 0x0030), (8, 0x000C), (9, 0x0003),
+     (10, 0xC000), (11, 0x3000), (12, 0x0C00), (13, 0x0300)),
+)
 
 GBA_BATTLE_RUNTIME_B_BASE_HELPER_ADDR = 0x0805A68C
 GBA_BATTLE_RUNTIME_B_LINKED_ROOT_GETTER_ADDR = 0x0805A6B8
@@ -257,6 +282,247 @@ def decode_gba_battle_init_work_block(raw_block: bytes | bytearray | memoryview)
         off = gba_battle_init_entry_offset(slot)
         entries.append(decode_gba_battle_init_entry(raw[off:off + GBA_BATTLE_INIT_ENTRY_STRIDE], slot=slot))
     return tuple(entries)
+
+
+def _require_exact_gba_battle_init_work_block(
+    raw_block: bytes | bytearray | memoryview,
+) -> bytes:
+    raw = bytes(raw_block)
+    if len(raw) != GBA_BATTLE_INIT_WORK_SIZE:
+        raise ValueError(
+            f'battle init work block must be exactly 0x{GBA_BATTLE_INIT_WORK_SIZE:X} bytes, '
+            f'got 0x{len(raw):X}'
+        )
+    return raw
+
+
+def gba_battle_init_entry_active_write_by_officer(
+    raw_block: bytes | bytearray | memoryview,
+    officer_id: int,
+    *,
+    active: bool,
+    guard_0805c290: bool = False,
+    guard_0805c3f0: bool = False,
+) -> dict[str, Any]:
+    """Replay ``0x080BB660`` or ``0x080BB714`` on one raw init-work block.
+
+    Native code first writes the requested officer id into the sentinel entry
+    at ``base+0x170``.  The unbounded linear scan therefore always terminates;
+    ``0x080BAF44`` rejects the sentinel match, making an absent officer an exact
+    no-op rather than an error or fallback.  The set helper also preserves the
+    two status guards inside ``0x080BA424``.
+    """
+    out = bytearray(_require_exact_gba_battle_init_work_block(raw_block))
+    requested = int(officer_id) & 0xFFFF
+    _write_u16(out, GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET, requested)
+
+    matched_slot = GBA_BATTLE_INIT_ENTRY_COUNT
+    matched_offset = GBA_BATTLE_INIT_SENTINEL_ENTRY_OFFSET
+    for slot in range(GBA_BATTLE_INIT_ENTRY_COUNT):
+        entry_off = gba_battle_init_entry_offset(slot)
+        if _read_u16(out, entry_off + 0x08) == requested:
+            matched_slot = int(slot)
+            matched_offset = int(entry_off)
+            break
+
+    real_entry = matched_offset != GBA_BATTLE_INIT_SENTINEL_ENTRY_OFFSET
+    before = _read_u16(out, matched_offset + 0x0A)
+    blocked_by = ''
+    if not real_entry:
+        blocked_by = 'sentinel_match_0x080baf44'
+    elif bool(active) and bool(guard_0805c290):
+        blocked_by = 'linked_root_status_0x0805c290'
+    elif bool(active) and bool(guard_0805c3f0):
+        blocked_by = 'linked_root_status_0x0805c3f0'
+    else:
+        _write_u16(out, matched_offset + 0x0A, 1 if bool(active) else 0)
+    after = _read_u16(out, matched_offset + 0x0A)
+    return {
+        'runner_addr': (
+            GBA_BATTLE_INIT_ACTIVE_SET_BY_OFFICER_ADDR
+            if bool(active)
+            else GBA_BATTLE_INIT_ACTIVE_CLEAR_BY_OFFICER_ADDR
+        ),
+        'sentinel_setter_addr': GBA_BATTLE_INIT_SENTINEL_OFFICER_SET_ADDR,
+        'real_entry_predicate_addr': GBA_BATTLE_INIT_REAL_ENTRY_PREDICATE_ADDR,
+        'entry_active_helper_addr': (
+            GBA_BATTLE_INIT_ENTRY_ACTIVE_SET_ADDR
+            if bool(active)
+            else GBA_BATTLE_INIT_ENTRY_ACTIVE_CLEAR_ADDR
+        ),
+        'requested_officer_id': int(requested),
+        'sentinel_entry_offset': GBA_BATTLE_INIT_SENTINEL_ENTRY_OFFSET,
+        'sentinel_officer_offset': GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET,
+        'matched_slot': int(matched_slot) if real_entry else -1,
+        'matched_entry_offset': int(matched_offset),
+        'real_entry': bool(real_entry),
+        'guard_0805c290': bool(guard_0805c290),
+        'guard_0805c3f0': bool(guard_0805c3f0),
+        'blocked_by': str(blocked_by),
+        'active_before': int(before),
+        'active_after': int(after),
+        'changed': bool(before != after),
+        'raw': bytes(out),
+    }
+
+
+def gba_battle_init_active_summary_rebuild(
+    raw_block: bytes | bytearray | memoryview,
+) -> dict[str, Any]:
+    """Replay the raw five-halfword projection performed by ``0x080BB7C8``."""
+    out = bytearray(_require_exact_gba_battle_init_work_block(raw_block))
+    active_flags = tuple(
+        _read_u16(out, gba_battle_init_entry_offset(slot) + 0x0A)
+        for slot in range(GBA_BATTLE_INIT_ENTRY_COUNT)
+    )
+    before = tuple(_read_u16(out, 0x04 + index * 2) for index in range(5))
+    summary: list[int] = []
+    for word_index, slot_masks in enumerate(GBA_BATTLE_INIT_ACTIVE_SUMMARY_SLOT_MASKS):
+        bits = (before[0] & 0x00FF) if word_index == 0 else 0
+        for slot, mask in slot_masks:
+            if active_flags[int(slot)] != 0:
+                bits |= int(mask)
+        _write_u16(out, 0x04 + word_index * 2, bits)
+        summary.append(int(bits) & 0xFFFF)
+    return {
+        'runner_addr': GBA_BATTLE_INIT_ACTIVE_SUMMARY_REBUILD_ADDR,
+        'header_offsets': (0x04, 0x06, 0x08, 0x0A, 0x0C),
+        'summary_before': tuple(int(v) for v in before),
+        'summary_after': tuple(summary),
+        'active_flags': tuple(int(v) for v in active_flags),
+        'active_slots': tuple(index for index, value in enumerate(active_flags) if value != 0),
+        'slot_mask_rows': GBA_BATTLE_INIT_ACTIVE_SUMMARY_SLOT_MASKS,
+        'copy_call': {
+            'addr': GBA_BATTLE_INIT_ACTIVE_SUMMARY_COPY_ADDR,
+            'args': (1, 0x10, 0xFFFF, 4, GBA_BATTLE_INIT_WORK_BASE),
+            'native_visual_side_effect_excluded': True,
+        },
+        'raw': bytes(out),
+    }
+
+
+_GBA_BATTLE_INIT_RAW_ENTRY_FIELDS = (
+    'slot',
+    'base_slot_or_anchor',
+    'packed_placement_descriptor',
+    'placement_aux_or_ptr',
+    'officer_id',
+    'active_or_materialized_flag',
+    'processed_flag',
+)
+
+
+def _merge_gba_battle_init_entry_mirrors(
+    raw_block: bytes,
+    existing_rows: Iterable[Mapping[str, Any] | GbaBattleInitEntry],
+) -> list[dict[str, Any]]:
+    existing_by_slot: dict[int, dict[str, Any]] = {}
+    for row in list(existing_rows or []):
+        data = row.as_dict() if isinstance(row, GbaBattleInitEntry) else dict(row)
+        try:
+            existing_by_slot[int(data.get('slot', -1))] = data
+        except Exception:
+            continue
+    merged: list[dict[str, Any]] = []
+    for decoded in decode_gba_battle_init_work_block(raw_block):
+        decoded_row = decoded.as_dict()
+        row = dict(existing_by_slot.get(int(decoded.slot), {}))
+        for key in _GBA_BATTLE_INIT_RAW_ENTRY_FIELDS:
+            row[key] = int(decoded_row[key])
+        merged.append(row)
+    return merged
+
+
+def _resolve_gba_battle_init_work_mirror(state: GameState, battle: BattleState) -> tuple[bytes, str]:
+    candidates: list[tuple[str, bytes]] = []
+    for source, value in (
+        ('BattleState.battle_template_init_block', getattr(battle, 'battle_template_init_block', b'')),
+        ('GameState.gba_last_battle_init_block_raw', getattr(state, 'gba_last_battle_init_block_raw', b'')),
+    ):
+        raw = bytes(value or b'')
+        if not raw:
+            continue
+        if len(raw) != GBA_BATTLE_INIT_WORK_SIZE:
+            raise ValueError(
+                f'{source} must be exactly 0x{GBA_BATTLE_INIT_WORK_SIZE:X} bytes, got 0x{len(raw):X}'
+            )
+        candidates.append((source, raw))
+    if not candidates:
+        raise ValueError('battle init-work raw mirror is not materialized')
+    first_source, first_raw = candidates[0]
+    for source, raw in candidates[1:]:
+        if raw != first_raw:
+            raise ValueError(f'battle init-work raw mirrors diverged: {first_source} != {source}')
+    return first_raw, '+'.join(source for source, _raw in candidates)
+
+
+def gba_battle_sync_init_work_raw(
+    state: GameState,
+    battle: BattleState,
+    raw_block: bytes | bytearray | memoryview,
+) -> list[dict[str, Any]]:
+    """Synchronize the authoritative 0x280 raw block and decoded mirrors."""
+    raw = _require_exact_gba_battle_init_work_block(raw_block)
+    existing = list(getattr(battle, 'battle_template_init_entries', []) or [])
+    if not existing:
+        existing = list(getattr(state, 'gba_last_battle_init_entries', []) or [])
+    entries = _merge_gba_battle_init_entry_mirrors(raw, existing)
+    battle.battle_template_init_block = raw
+    battle.battle_template_init_entries = list(entries)
+    state.gba_last_battle_init_block_raw = raw
+    state.gba_last_battle_init_entries = list(entries)
+    init_work = dict(getattr(state, 'gba_last_battle_init_work', {}) or {})
+    if init_work:
+        summary = gba_battle_init_work_summary(entries)
+        init_work['raw'] = raw
+        init_work['entries'] = tuple(entries)
+        init_work['active_count'] = int(summary.active_count)
+        init_work['officer_ids'] = tuple(int(v) for v in summary.officer_ids)
+        state.gba_last_battle_init_work = init_work
+    return entries
+
+
+def gba_battle_apply_init_entry_active_write(
+    state: GameState,
+    battle: BattleState,
+    officer_id: int,
+    *,
+    active: bool,
+    guard_0805c290: bool = False,
+    guard_0805c3f0: bool = False,
+) -> dict[str, Any]:
+    raw, mirror_source = _resolve_gba_battle_init_work_mirror(state, battle)
+    result = gba_battle_init_entry_active_write_by_officer(
+        raw,
+        officer_id,
+        active=bool(active),
+        guard_0805c290=bool(guard_0805c290),
+        guard_0805c3f0=bool(guard_0805c3f0),
+    )
+    entries = gba_battle_sync_init_work_raw(state, battle, result['raw'])
+    result['mirror_source'] = str(mirror_source)
+    result['decoded_active_after'] = tuple(
+        int(row.get('active_or_materialized_flag', 0)) for row in entries
+    )
+    return result
+
+
+def gba_battle_apply_init_active_summary_rebuild(
+    state: GameState,
+    battle: BattleState,
+) -> dict[str, Any]:
+    raw, mirror_source = _resolve_gba_battle_init_work_mirror(state, battle)
+    result = gba_battle_init_active_summary_rebuild(raw)
+    entries = gba_battle_sync_init_work_raw(state, battle, result['raw'])
+    result['mirror_source'] = str(mirror_source)
+    result['decoded_active_after'] = tuple(
+        int(row.get('active_or_materialized_flag', 0)) for row in entries
+    )
+    init_work = dict(getattr(state, 'gba_last_battle_init_work', {}) or {})
+    if init_work:
+        init_work['aggregate_active_summary_halfwords'] = tuple(result['summary_after'])
+        state.gba_last_battle_init_work = init_work
+    return result
 
 
 # ---------------------------------------------------------------------------
