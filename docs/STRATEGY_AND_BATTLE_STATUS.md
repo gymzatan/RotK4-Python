@@ -288,6 +288,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 - 天气和风状态。
 - persistent battle status。
 - round progression 和即时 battle-end check。
+- `0x0804CBD4` mode table/readiness 初始化，以及 `0x08023780` current-mode
+  auto/delegated 候选排序、skip gate、两阶段调度和 action-end readiness 清零。
 - 战略结算、俘虏和城市归属。
 - 战斗显示文本和 unit label。
 - modeled battle AI 的 tactical regression fixture。
@@ -298,12 +300,25 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 ### Dispatch 与单位顺序
 
-需要精确证明：
+已闭合的当前边界：
 
-- side initialization。
-- candidate unit scan order。
-- skipped、dead、acted、moved、confused 或 chained unit。
-- action 失败后的 re-entry。
+- `0x081E47D4` 提供 `[0,1,2,3,4,5,3,4,5,0,1,2]`，
+  `0x0804CBD4` 按 group/side gate 输出 mode byte 并追加 `0xFF`。
+- 接纳 mode 时沿 runtime-B `+0x0C` ring，以 `0x0805B6F8 -> 0x0805B070`
+  初始化 linked-root readiness。
+- `0x08040834(mode,0)` 候选按 `0x08023594` 分值经 `0x0800BEF4` 稳定降序；
+  相等项保持 ring 原顺序。
+- `0x08023780` 依次检查 readiness、linked-root head、`0x2000`、`0x0800`、
+  player/delegated gate；pass1 只在 `0x08023708` 命中时尝试豪雨，pass2 调用
+  `0x08023354`，并从其统一尾部清 readiness。
+- runtime 已按 mode order 执行自动战斗和手动回合的敌方阶段，并保留每项输入、
+  score、skip、selected officer 与 readiness 前后值。
+
+仍需精确证明并接入：
+
+- `0x0804C818` runtime-A active-summary、玩家输入和委任解除 gate。
+- `0x0804C990 = TAIKI_KAIFUKU` 与 `0x0804CB40 = TAIKI_FIRE`。
+- `0x0804AE20` 的完整返回/结果转换，以及上述尾部与 round/battle end 的关系。
 
 ### Action-class 选择
 
@@ -370,7 +385,7 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 
 建议依赖顺序：
 
-1. 战场 COM dispatch 和 action priority。
+1. `HCOM_SYORI` 剩余 tail 和 action priority。
 2. 战场 move 和 target scoring。
 3. 独立城市转属事件本体与干净的玩家可见事件日志。
 4. 难度盘点。

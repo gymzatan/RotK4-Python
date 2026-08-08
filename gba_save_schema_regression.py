@@ -67,10 +67,10 @@ class GbaSaveSchemaRegressionReport:
 # Filled with hashes generated from the current post-boundary source bundle.
 # These are source-only, so they are checked regardless of ROM availability.
 EXPECTED_SAVE_SCHEMA_HASHES: dict[str, tuple[int, str]] = {
-    "save_schema_dataclass_fields_json": (83599, "5cc0806a4d4f66eb7082eaeae14225259cd2524f51249e71837ef0cf81935c99"),
-    "save_schema_synthetic_payload_json": (46571, "2b2bd55ca9771b66aa6517d436990841705b9c19f682bd23bf50b18ccb1fad44"),
-    "save_schema_decode_reencode_payload_json": (46571, "2b2bd55ca9771b66aa6517d436990841705b9c19f682bd23bf50b18ccb1fad44"),
-    "save_schema_decoded_snapshot_payload": (35347, "9a0b0f62b016a2f9773586220d31054caea818901230eeb64459a1af41e8d65a"),
+    "save_schema_dataclass_fields_json": (83874, "fe2070cc6bbd1453188a31e58ef4c23a6bae262156352b77e710fadb06e77a42"),
+    "save_schema_synthetic_payload_json": (46691, "cc91a57d5722c5963e2f20d0f5fcc209c83e3d79f6c055e58d13c70b73168ed3"),
+    "save_schema_decode_reencode_payload_json": (46691, "cc91a57d5722c5963e2f20d0f5fcc209c83e3d79f6c055e58d13c70b73168ed3"),
+    "save_schema_decoded_snapshot_payload": (35347, "8f72b9df655c052404e131e4dd6ad2de75b0da9f580622c46b7c18fb0259b8d4"),
 }
 
 

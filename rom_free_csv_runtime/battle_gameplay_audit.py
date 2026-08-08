@@ -176,7 +176,7 @@ from rotk_game.game.commands import (  # noqa: E402
 
 GBA_ROM_BASE = 0x08000000
 GBA_ROM_ANCHOR_SIZE = 0x40
-GBA_ROM_PATH = ROOT.parent / "Sangokushi (Japan).gba"
+GBA_ROM_PATH = ROOT.parent.parent / "Sangokushi (Japan).gba"
 GBA_BATTLE_COM_ROM_ANCHOR_SHA256 = {
     "080B9EC8_scene_main_loop": (GBA_BATTLE_SCENE_MAIN_LOOP_MODELED_ADDR, "8fd0658f28275ff56f351be54871221f93629c29d9447b77ac78ce453e7d1bba"),
     "08034270_round_runner": (GBA_BATTLE_SCENE_ROUND_RUNNER_SHELL_ADDR, "38318d287e7a42f292ec1be049e75335dc8820613b31656544f4aa4ef7b2d9f2"),
@@ -422,6 +422,22 @@ GBA_BATTLE_SETTLEMENT_ROM_BODY_SHA256 = {
     "0805EE54_capture_city_officer_remove": (0x0805EE54, 0x0805EEA0, "b8ba5264c8569c60a5aef4c9be4a2e3b9aa0181b9d25c5ce35ff4c5ab0b61503"),
 }
 
+GBA_BATTLE_MODE_DISPATCH_ROM_BODY_SHA256 = {
+    "0800BEF4_stable_score_sort_dispatch": (0x0800BEF4, 0x0800BFB2, "ed6558ef85c1bb547ad30d923736fdda21223919621e709eb8ad99e36e12e793"),
+    "08023594_current_mode_auto_order_score": (0x08023594, 0x08023690, "0853c5c1b4048492a97cfd96ff794993e27b5eb3b45ecf53020d5bf446e806f1"),
+    "08023690_mode_preview_unit_gate": (0x08023690, 0x08023708, "b4d008dd4967c1e6920d3a9e6af1246990315dd3e82ac151d13eb5f670f7b084"),
+    "08023708_mode_preview_scan": (0x08023708, 0x08023780, "e564fc7de2199193b51727d9bab91074eba979fe3517053c9871d57e58fec568"),
+    "08023780_current_mode_auto_strategy": (0x08023780, 0x08023A4C, "6a22574fba09fabb928ef50efda1bab154cb4c623b4085fae9fce63f05147d45"),
+    "0804CBD4_set_turn_table": (0x0804CBD4, 0x0804CD3C, "477c232721a2eee8c15ca6ccb025fe327ec4496866f41739e410a979f785d64c"),
+    "0804CD3C_turn_order_loop": (0x0804CD3C, 0x0804CE8C, "01b728d7cc516e883833073312d5b2be2c93af70873dc856a20d2686bfb7d450"),
+}
+
+GBA_BATTLE_TURN_TABLE_ROM_SHA256 = (
+    0x081E47D4,
+    bytes((0, 1, 2, 3, 4, 5, 3, 4, 5, 0, 1, 2)),
+    "2654391eaef7d7430cadface4c28bf0dc18a6bff9c34456b3f55750f5d426c8a",
+)
+
 
 CAPABILITY_FLAGS = (
     (1 << 16) | (1 << 18) | (1 << 19) | (1 << 20) |
@@ -442,7 +458,11 @@ def audit_battle_com_rom_function_anchors() -> None:
         actual = hashlib.sha256(blob).hexdigest()
         if actual != expected_sha:
             raise AssertionError(f"{name}: ROM anchor mismatch {actual} != {expected_sha}")
-    for name, (start_addr, end_addr, expected_sha) in GBA_BATTLE_SETTLEMENT_ROM_BODY_SHA256.items():
+    body_ranges = {
+        **GBA_BATTLE_SETTLEMENT_ROM_BODY_SHA256,
+        **GBA_BATTLE_MODE_DISPATCH_ROM_BODY_SHA256,
+    }
+    for name, (start_addr, end_addr, expected_sha) in body_ranges.items():
         start = (int(start_addr) & ~1) - GBA_ROM_BASE
         end = (int(end_addr) & ~1) - GBA_ROM_BASE
         blob = rom[start:end]
@@ -451,6 +471,14 @@ def audit_battle_com_rom_function_anchors() -> None:
         actual = hashlib.sha256(blob).hexdigest()
         if actual != expected_sha:
             raise AssertionError(f"{name}: ROM body mismatch {actual} != {expected_sha}")
+    table_addr, expected_table, expected_table_sha = GBA_BATTLE_TURN_TABLE_ROM_SHA256
+    table_start = int(table_addr) - GBA_ROM_BASE
+    actual_table = rom[table_start:table_start + len(expected_table)]
+    if actual_table != expected_table:
+        raise AssertionError(f"0x{table_addr:08X}: turn table bytes mismatch {tuple(actual_table)} != {tuple(expected_table)}")
+    actual_table_sha = hashlib.sha256(actual_table).hexdigest()
+    if actual_table_sha != expected_table_sha:
+        raise AssertionError(f"0x{table_addr:08X}: turn table hash mismatch {actual_table_sha} != {expected_table_sha}")
 
 
 class BattleFixture:
@@ -806,6 +834,154 @@ def _force_battle_work_context(fx: BattleFixture, *, city_id: int, mode: int) ->
     fx.battle.current_battle_city_id = int(city_id)
     fx.battle.current_mode_byte = int(mode)
     fx.battle.terrain_mode_flag = 0
+
+
+def audit_battle_mode_dispatch_order_0804cbd4_08023780() -> None:
+    fx = _new_fixture(attacker_count=2, defender_count=2)
+    rows = fx.attackers + fx.defenders
+    modes = (0, 1, 3, 4)
+    for (officer, unit), mode in zip(rows, modes):
+        officer.entry_battle_class = int(mode)
+        officer.battle_entry_battle_class = int(mode)
+        unit.entry_battle_class = int(mode)
+        unit.battle_entry_battle_class = int(mode)
+        officer.linked_root_officer_id = int(officer.id)
+        unit.linked_root_officer_id = int(officer.id)
+        officer.battle_runtime_mode_next_officer_id = -1
+        unit.mode_next_officer_id = -1
+        officer.battle_runtime_b16 = 0
+        unit.runtime_readiness_byte = 0
+
+    set_turn = battle_loop_module.gba_battle_set_turn_table_0804cbd4(fx.state, fx.battle)
+    if int(set_turn.get("builder_addr", 0)) != battle_loop_module.GBA_BATTLE_TURN_TABLE_BUILDER_ADDR:
+        raise AssertionError(f"SET_TURNTBL address missing: {set_turn}")
+    if int(set_turn.get("source_table_addr", 0)) != battle_loop_module.GBA_BATTLE_TURN_TABLE_SOURCE_ADDR:
+        raise AssertionError(f"SET_TURNTBL source table address missing: {set_turn}")
+    if tuple(set_turn.get("source_table", ())) != tuple(GBA_BATTLE_TURN_TABLE_ROM_SHA256[1]):
+        raise AssertionError(f"SET_TURNTBL source bytes mismatch: {set_turn}")
+    if tuple(set_turn.get("mode_order", ())) != modes:
+        raise AssertionError(f"SET_TURNTBL mode order mismatch: {set_turn.get('mode_order')}")
+    if tuple(set_turn.get("terminated_mode_order", ())) != modes + (0xFF,):
+        raise AssertionError(f"SET_TURNTBL terminator mismatch: {set_turn.get('terminated_mode_order')}")
+    accepted = [row for row in tuple(set_turn.get("scan_rows", ())) if bool(row.get("accepted", False))]
+    if len(accepted) != 4:
+        raise AssertionError(f"SET_TURNTBL accepted row count mismatch: {accepted}")
+    for rec in accepted:
+        writes = tuple(rec.get("readiness_writes", ()) or ())
+        if len(writes) != 1:
+            raise AssertionError(f"SET_TURNTBL readiness write count mismatch: {rec}")
+        seed = int(writes[0]["seed_0805b6f8"]["seed"])
+        oid = int(writes[0]["officer_id"])
+        officer = fx.state.get_officer(oid)
+        unit = next(unit for unit in fx.battle.units if int(unit.officer_id) == oid)
+        if int(getattr(officer, "battle_runtime_b16", -1)) != seed:
+            raise AssertionError(f"SET_TURNTBL officer readiness mismatch for {oid}: {rec}")
+        if int(getattr(unit, "runtime_readiness_byte", -1)) != seed:
+            raise AssertionError(f"SET_TURNTBL unit readiness mirror mismatch for {oid}: {rec}")
+
+    actor, actor_unit = fx.attackers[0]
+    local_score = battle_loop_module._battle_ai_auto_order_score_08023594(fx.state, fx.battle, actor, actor_unit)
+    if not tuple(local_score.get("local_enemy_power_rows", ())):
+        raise AssertionError(f"0x08023594 adjacent fixture did not find local enemy: {local_score}")
+    base = int(local_score["self_power_div10_080cbfb0"])
+    local_sum = 0
+    for row in tuple(local_score["local_enemy_power_rows"]):
+        local_sum = (local_sum + int(row["power_div10_080cbfb0"])) & 0xFFFF
+    max_int = int(local_score["max_effective_int_0805bf44"]["value"])
+    expected_score = (max(0, local_sum - base) + max_int * 50) & 0xFFFF
+    if int(local_score.get("score_u16", -1)) != expected_score:
+        raise AssertionError(f"0x08023594 local formula mismatch: {local_score}")
+
+    _place_unit(fx.state, actor, actor_unit, 1, 1, troops=700, unit_type=2)
+    _place_unit(fx.state, fx.target, fx.target_unit, 15, 8, troops=700, unit_type=1)
+    no_local_score = battle_loop_module._battle_ai_auto_order_score_08023594(fx.state, fx.battle, actor, actor_unit)
+    if tuple(no_local_score.get("local_enemy_power_rows", ())):
+        raise AssertionError(f"0x08023594 no-local fixture still has local enemy: {no_local_score}")
+    if int(no_local_score.get("score_u16", -1)) != int(no_local_score.get("self_power_div10_080cbfb0", -2)):
+        raise AssertionError(f"0x08023594 no-local branch did not return self power/10: {no_local_score}")
+
+    first, first_unit = fx.attackers[0]
+    second, second_unit = fx.attackers[1]
+    for officer, unit in fx.attackers:
+        officer.entry_battle_class = 0
+        officer.battle_entry_battle_class = 0
+        unit.entry_battle_class = 0
+        unit.battle_entry_battle_class = 0
+        officer.linked_root_officer_id = int(officer.id)
+        unit.linked_root_officer_id = int(officer.id)
+    first.battle_runtime_mode_next_officer_id = int(second.id)
+    first_unit.mode_next_officer_id = int(second.id)
+    second.battle_runtime_mode_next_officer_id = -1
+    second_unit.mode_next_officer_id = -1
+    original_rows = battle_loop_module._battle_ai_mode_ring_rows_0803fe9c(fx.state, fx.battle, 0, include_non_heads=False)
+    original_ids = tuple(int(off.id) for off, _unit in original_rows)
+    original_scored = tuple(
+        (off, unit, battle_loop_module._battle_ai_auto_order_score_08023594(fx.state, fx.battle, off, unit))
+        for off, unit in original_rows
+    )
+    scored = battle_loop_module._battle_ai_current_mode_sorted_rows_08023780(fx.state, fx.battle, 0)
+    expected_ids = tuple(
+        int(off.id)
+        for off, _unit, score in sorted(original_scored, key=lambda row: -int(row[2]["score_u16"]))
+    )
+    actual_ids = tuple(int(off.id) for off, _unit, _score in scored)
+    if actual_ids != expected_ids or set(actual_ids) != set(original_ids):
+        raise AssertionError(f"0x0800BEF4 stable descending order mismatch: {original_ids} -> {actual_ids}, expected {expected_ids}")
+    actual_scores = tuple(int(score["score_u16"]) for _off, _unit, score in scored)
+    if actual_scores != tuple(sorted(actual_scores, reverse=True)):
+        raise AssertionError(f"0x0800BEF4 scores are not descending: {actual_scores}")
+
+    for obj in (first, first_unit):
+        obj.battle_status_flags = 0
+        obj.battle_runtime_flags1a = int(getattr(obj, "battle_runtime_flags1a", 0) or 0) & ~0x3810
+    first.battle_runtime_b16 = 0
+    if battle_loop_module._battle_ai_current_mode_skip_reason_08023780(fx.state, fx.battle, first, first_unit, mode_player_controlled=False) != "0x0805c1f0_readiness_zero":
+        raise AssertionError("0x08023780 readiness-zero skip mismatch")
+    first.battle_runtime_b16 = 8
+    first.linked_root_officer_id = int(second.id)
+    first_unit.linked_root_officer_id = int(second.id)
+    if battle_loop_module._battle_ai_current_mode_skip_reason_08023780(fx.state, fx.battle, first, first_unit, mode_player_controlled=False) != "0x0805bd98_not_linked_root_head":
+        raise AssertionError("0x08023780 linked-root-head skip mismatch")
+    first.linked_root_officer_id = int(first.id)
+    first_unit.linked_root_officer_id = int(first.id)
+    first.battle_status_flags = 0x2000
+    if battle_loop_module._battle_ai_current_mode_skip_reason_08023780(fx.state, fx.battle, first, first_unit, mode_player_controlled=False) != "0x0805c3f0_status_0x2000":
+        raise AssertionError("0x08023780 status-0x2000 skip mismatch")
+    first.battle_status_flags = 0x0800
+    if battle_loop_module._battle_ai_current_mode_skip_reason_08023780(fx.state, fx.battle, first, first_unit, mode_player_controlled=False) != "0x0805c290_status_0x0800":
+        raise AssertionError("0x08023780 status-0x0800 skip mismatch")
+    first.battle_status_flags = 0
+    if battle_loop_module._battle_ai_current_mode_skip_reason_08023780(fx.state, fx.battle, first, first_unit, mode_player_controlled=True) != "0x080401f4_player_mode_requires_0x0805be20_delegated":
+        raise AssertionError("0x08023780 player/delegated skip mismatch")
+    first_unit.battle_runtime_flags1a = int(getattr(first_unit, "battle_runtime_flags1a", 0) or 0) | 0x10
+    if battle_loop_module._battle_ai_current_mode_skip_reason_08023780(fx.state, fx.battle, first, first_unit, mode_player_controlled=True):
+        raise AssertionError("0x08023780 delegated player unit was incorrectly skipped")
+
+    for officer, unit in fx.attackers:
+        officer.battle_status_flags = 0x2000
+        officer.battle_runtime_b16 = 8
+        unit.linked_root_officer_id = int(officer.id)
+    trace = battle_loop_module._battle_ai_current_mode_auto_strategy_runner_08023780(
+        fx.state,
+        fx.battle,
+        0,
+        1,
+        [],
+        mode_player_controlled=False,
+        max_rounds=9,
+    )
+    if int(trace.get("runner_addr", 0)) != battle_loop_module.GBA_BATTLE_CURRENT_MODE_AUTO_RUNNER_ADDR:
+        raise AssertionError(f"0x08023780 runner trace address missing: {trace}")
+    if tuple(trace.get("executed_officer_ids", ())) or int(trace.get("return_value", -1)) != 0:
+        raise AssertionError(f"0x08023780 status-skipped mode executed an action: {trace}")
+    first.linked_root_officer_id = 0x7FFF
+    first_unit.linked_root_officer_id = 0x7FFF
+    try:
+        battle_loop_module._battle_ai_linked_root_readiness_0805b044(fx.state, fx.battle, first, first_unit)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("missing linked-root state was converted into a readiness fallback")
 
 
 def audit_move() -> None:
@@ -2521,6 +2697,18 @@ def audit_end_round_enemy_action_log() -> None:
     fx = _new_fixture()
     output = cmd_gba_battle_end_round(fx.state, [int(fx.battle.attacker_force_id)])
     record = getattr(fx.state, "gba_last_battle_scene_loop", {})
+    runtime_orders = dict(getattr(fx.battle, "round_runtime_mode_orders", {}) or {})
+    round_trace = dict(runtime_orders.get(1, {}) or {})
+    set_turn = dict(round_trace.get("set_turn_table", {}) or {})
+    if int(set_turn.get("builder_addr", 0)) != battle_loop_module.GBA_BATTLE_TURN_TABLE_BUILDER_ADDR:
+        raise AssertionError(f"end round did not enter exact SET_TURNTBL\n{round_trace}\n{output}")
+    if tuple(round_trace.get("terminated_mode_order", ()) or ())[-1:] != (0xFF,):
+        raise AssertionError(f"end round mode order has no 0xFF terminator\n{round_trace}\n{output}")
+    mode_runs = tuple(dict(row) for row in tuple(round_trace.get("mode_runs", ()) or ()) if isinstance(row, dict))
+    if not any(int(row.get("runner_addr", 0)) == battle_loop_module.GBA_BATTLE_CURRENT_MODE_AUTO_RUNNER_ADDR for row in mode_runs):
+        raise AssertionError(f"end round did not enter 0x08023780 current-mode runner\n{round_trace}\n{output}")
+    if tuple(round_trace.get("order", ()) or ()) != tuple(getattr(fx.battle, "turn_order", ()) or ()):
+        raise AssertionError(f"end round flat execution order is not the recorded mode-run order\n{round_trace}")
     actions = tuple(dict(action) for action in tuple(record.get("actions", ()) or ()) if isinstance(action, dict))
     if int(record.get("action_count", 0) or 0) <= 0 or not actions:
         raise AssertionError(f"end round enemy phase did not record actions\n{record}\n{output}")
@@ -3160,6 +3348,7 @@ def audit_war_launch_records_keep_visible_history() -> None:
 
 AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_com_rom_function_anchors", audit_battle_com_rom_function_anchors),
+    ("battle_mode_dispatch_order_0804cbd4_08023780", audit_battle_mode_dispatch_order_0804cbd4_08023780),
     ("deployment_passable_cells", audit_deployment_passable_cells),
     ("deployment_special_probe_0804db74", audit_deployment_special_probe_0804db74),
     ("linked_root_triplet_materialization", audit_linked_root_triplet_materialization),

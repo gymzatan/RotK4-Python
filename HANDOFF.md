@@ -103,8 +103,11 @@ git status --short --branch
 
 ## 建议的下一边界
 
-下一边界从战场 COM root、逐单位行动顺序和 action priority 开始；target-slot
-另保留相同初态、相同 RNG 序列的模拟器逐月差分。
+下一边界从 `0x080BB714/0x080BB7C8` init-entry active summary raw 写回、
+`0x0804C818` runtime-A/UI/player gate、
+`0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
+`0x0804AE20` result return 开始，再继续 action priority；target-slot 另保留相同
+初态、相同 RNG 序列的模拟器逐月差分。
 
 当前已闭合起点：
 
@@ -135,13 +138,16 @@ git status --short --branch
   `0x0805EA54 -> 0x08009924` 战后插城，以及攻方胜利
   `0x0808B7C4 -> 0x0805EE54 -> 0x080097AC` 清旧链后
   `0x0808B794 -> 0x080AC004` owner 转属已经接入。
-- 当前 strategic audit `226/226`、battle gameplay audit `65/65`；六剧本
+- `0x0804CBD4 -> 0x08023780` 的 mode 表、readiness seed/write、
+  `0x08023594` 评分、稳定降序、preview、skip gate 和 action-end readiness 清零
+  已接入；整个 `HCOM_SYORI` 仍未闭合。
+- 当前 strategic audit `226/226`、battle gameplay audit `66/66`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 
 下一轮应交付：
 
-- 闭合战场 COM dispatch root、逐单位行动顺序和 action priority，保留每条失败
-  分支与 RNG 消费，不实现 fallback。
+- 闭合 `HCOM_SYORI` 剩余 tail 和 action priority，保留每条失败分支与 RNG 消费，
+  不实现 fallback。
 - 继续以并列证据任务完成模拟器相同初态、相同 RNG 序列的逐月 target-slot
   对比。
 - 更新 `TASKS.md`、`PROJECT_STATUS.md`、唯一技术事实源和相关测试。

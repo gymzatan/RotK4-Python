@@ -64,8 +64,16 @@ python -S battle_save_load_audit.py
 
 这些程序覆盖 runtime-facing behavior，不能替代 ROM 地址证据。
 
-`battle_gameplay_audit.py` 包含 ROM function anchor，因此需要本地 ROM。其他
-runtime audit 可先用于验证不带 ROM 的干净 clone。
+`battle_gameplay_audit.py` 包含 ROM function anchor，因此需要协作者把自备的
+`Sangokushi (Japan).gba` 放在协作仓库的上一级目录；ROM 不得复制进仓库、提交或
+上传。该 audit 当前还校验 `0x081E47D4` mode 表、七个 dispatch/score/preview/turn
+函数整段哈希、`SET_TURNTBL` readiness 写入、`0x08023594` 两个评分分支、稳定降序、
+五项 skip gate 以及手动回合敌方阶段进入 `0x08023780`。当前实际结果为 `66/66`。
+其他 runtime audit 可先用于验证不带 ROM 的干净 clone。
+
+`battle_save_load_audit.py` 必须覆盖 unresolved battle 保存、载入、继续手动攻击和
+最终结算；严格存档需保留 officer runtime-B、city runtime 与 `0x0201C44C`
+city-flag 原始表，不能在载入后重新猜测或补造这些表。
 
 ## Focused strategic smoke
 

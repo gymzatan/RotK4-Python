@@ -62,7 +62,7 @@
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map 和移动 | 每个 transient/UI state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、撤退、结算 | 每个分支的完整地址覆盖 |
-| 战场 COM | 子系统级开放 | tactical scenario model 和 regression fixture 已存在 | 精确行动顺序、评分、目标、撤退和 RNG 对等 |
+| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x08023780` 稳定候选顺序与 skip/action-end 已接入并有 ROM fixture | `HCOM_SYORI` 其余尾部、完整 action class/目标/撤退/RNG 对等 |
 | Save/load 与 RNG continuation | 已实现并有回归覆盖 | runtime save/load 和 RNG seed 恢复 | 完整卡带 storage/UI 对等 |
 | 文本/localization/UI presenter | 已实现且许多局部闭合 | 多语言 runtime 和许多已解码 presenter helper | 完整 frame/input/DMA/VRAM 等价 |
 | 玩家可见事件日志 | 子系统级开放 | 部分 annual 和 strategic event 已记录 | 全部可见事件、干净 schema、无诊断泄漏 |
@@ -404,9 +404,25 @@ runtime 结果。
 
 ### 战场 COM
 
+已闭合并接入的调度边界：
+
+- `0x0804CBD4` 按 `0x081E47D4` 两组模式表构造带 `0xFF` 终止符的 mode order。
+- 接纳 mode ring 时按 `0x0805B6F8 -> 0x0805B070` 写 linked-root readiness；
+  船战地图类、骑兵、冲车/发石车和 `runtime-B +0x14/+0x15` 分支均保留。
+- `0x08023594` 先取自身战力十分之一；有邻敌时执行邻敌和减自身的 capped subtract，
+  再加 linked-root 最大有效智力乘 50；无邻敌时只返回自身项。
+- `0x0800BEF4` 的 mode 候选为稳定降序；`0x08023780` 的 preview/pass1、五项
+  skip gate、pass2 重扫、selected officer 和 `0x08023354 -> 0x0805B070(..., 0)`
+  action-end 均进入 runtime trace。
+- 自动 battle scene 与手动回合敌方阶段不再使用 side/武将编号临时排序，也不再把
+  mode 猜成 `0/3`。
+
 开放的子系统行为：
 
-- unit ordering 和 per-unit turn state。
+- `0x0804C818` runtime-A/UI/player-control gate。
+- `0x080BB714/0x080BB7C8` init-entry active clear 与 aggregate summary raw 写回。
+- `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 和
+  `0x0804AE20` battle-result return；整个 `HCOM_SYORI` 尚未闭合。
 - move/attack/strategy priority。
 - route 和 destination scoring。
 - 普通攻击、群攻、突击、远程和攻城选择。
@@ -485,7 +501,9 @@ runtime 结果。
 本轮实际 focused 结果：
 
 - ROM-anchored strategic audit：`226/226`。
-- ROM-anchored battle gameplay audit：`65/65`。
+- ROM-anchored battle gameplay audit：`66/66`。
+- unresolved-battle 四语言 save/load/resolve 通过；strict save/schema regression
+  `4/4`，新增 raw mirror 字段的 encode/decode/re-encode 闭合。
 - strategic COM focused smoke：`problem_count 0`；受版本控制 Python in-memory
   compile：`110/110`。
 - fixed-seed target-slot long-run：六剧本、216 个月、`4/4` fixture；planner
@@ -506,10 +524,11 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 - player-text、war-flow UI、210-case war launch、battle UI、battle interactive
   flow 和 battle save/load audit 通过。
 - 68 个根级脚本的 source py_compile 和 package import 均通过。
-- source-only entrypoint 为 `12/19`；七个红项是 save-schema、quality-corpus、
-  playthrough、RNG-fixture、WRAM-snapshot、save-payload 和 manual-parity。
-- source entrypoint matrix 当前为 `2410` bytes /
-  `721902518396bb4d01cd33c7a948d2e67130d2c4dbbb6394c0496404cf942ad6`，与
+- source-only entrypoint 为 `13/19`；六个红项是 quality-corpus、playthrough、
+  RNG-fixture、WRAM-snapshot、save-payload 和 manual-parity；save-schema 为
+  `4/4`。
+- source entrypoint matrix 当前为 `2409` bytes /
+  `f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15`，与
   expected `2403` bytes /
   `65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a` 不符；
   在行为变化审核前不直接更新 expected hash。

@@ -9245,12 +9245,16 @@ return 1
     - 每轮取出 `mode_byte = table[group * 6 + slot]`
     - 用 `0x0803FE9C(mode_byte)` 取 mode ring 的 first officer；若 `0xFFFF` 则跳过
     - 若 `0x0805BD98(first_officer) == 0`，直接接纳该 `mode_byte`
-    - 否则要求 `0x0805BD18(first_officer) == group`，再沿 ring 继续检查并重写 current pointer
+    - 否则只在 `0x0805BD18(first_officer) == group` 时接纳
     - 一旦接纳该 `mode_byte`，还会从 current pointer 开始沿 `0x0805A890 = runtime-B +0x0C next` 扫整条 mode ring，并逐名执行：
       - `next_officer = 0x0805A890(officer)`
       - `0x0805B070(officer, 0x0805B6F8(officer))`
       - `officer = next_officer`
     - 接纳项会依次写入 output byte list，最后以 `0xFF` 终止
+  - ROM 证据锁定：
+    - `0x081E47D4` 的 12 字节表为 `00 01 02 03 04 05 03 04 05 00 01 02`，SHA-256 = `2654391eaef7d7430cadface4c28bf0dc18a6bff9c34456b3f55750f5d426c8a`
+    - `0x0804CBD4..0x0804CD3C` 整段 SHA-256 = `477c232721a2eee8c15ca6ccb025fe327ec4496866f41739e410a979f785d64c`
+    - `0x0804CD3C..0x0804CE8C` 整段 SHA-256 = `01b728d7cc516e883833073312d5b2be2c93af70873dc856a20d2686bfb7d450`
 - `0x0804CD3C` 挂着的三条 subrunner 现在也能用 internal labels 区分：
   - `0x0804C818`：early per-step command gate；其中会进入 `0x0804C3FC = HUCOM_MAINユーザー`
   - `0x0804C990`：`TAIKI_KAIFUKU`
@@ -9722,19 +9726,22 @@ return (write_ptr - out_ptr) / 2
 ```text
 base = floor(0x080284DC(unit, 0) / 10)
 if 0x0804D658(unit, local_list) != 0:
-    score = base
-    for helper in local_list until 0xFFFF:
-        score += floor(0x080284DC(helper, 0) / 10)
-    return score
-return max(base, 0x0805BF44(unit) * 50)
+    local_sum = u16(0)
+    for enemy in local_list until 0xFFFF:
+        local_sum = u16(local_sum + floor(0x080284DC(enemy, 0) / 10))
+    0x08071194(&local_sum, base)  # local_sum -= min(local_sum, base)
+    return u16(local_sum + 0x0805BF44(unit) * 50)
+return base
 ```
 
       - **auto-strategy candidate ordering score callback**
+    - `0x0800BEF4(list, callback, 0)` 先按原列表顺序取 callback 分值，再由 `0x0800BAD0` 排序；`0x0800BBBA` 只在左值小于右值时交换，因此结果是 **稳定降序**，相等分值不换位
+    - ROM 整段证据：
+      - `0x0800BEF4..0x0800BFB2` SHA-256 = `ed6558ef85c1bb547ad30d923736fdda21223919621e709eb8ad99e36e12e793`
+      - `0x08023594..0x08023690` SHA-256 = `0853c5c1b4048492a97cfd96ff794993e27b5eb3b45ecf53020d5bf446e806f1`
   - `0x08023780()`：
-      `if 0x08023708(mode) == 0: return 0`
-      是旧误差；真实结构是：
-      - `0x08023708(mode) == 0` 时，**只会跳过 preview/pass1，直接进入 pass2**
-      - `0x08040340(mode, 1)` 也不在 pass1 和 pass2 之间，而是在 **pass2 exhausted 之后** 决定是否继续重扫当前 mode ring
+      - `0x08023708(mode) == 0` 时，**只跳过 preview/pass1，直接进入 pass2**
+      - `0x08040340(mode, 1)` 在 **pass2 exhausted 之后** 决定是否继续重扫当前 mode ring
     - 因而当前 exact flow 应写成：
 
 ```text
@@ -9779,7 +9786,13 @@ while True:
 ```
 
       - **shared current-mode auto/delegated strategy runner**
-    - caller-side 语义现在也已明确：
+    - ROM 整段证据：
+      - `0x08023690..0x08023708` SHA-256 = `b4d008dd4967c1e6920d3a9e6af1246990315dd3e82ac151d13eb5f670f7b084`
+      - `0x08023708..0x08023780` SHA-256 = `e564fc7de2199193b51727d9bab91074eba979fe3517053c9871d57e58fec568`
+      - `0x08023780..0x08023A4C` SHA-256 = `6a22574fba09fabb928ef50efda1bab154cb4c623b4085fae9fce63f05147d45`
+    - Python 当前已按上述边界接入 `SET_TURNTBL`、mode 写入、preview/pass1 的策略调用、稳定降序、五项 skip gate、pass2 重扫和 `0x08023354 -> 0x0805B070(selected, 0)` readiness 行动结束写入；每轮保留 mode 表、候选分值、跳过原因、selected officer 和 readiness 前后值
+    - mode ring 指向未 materialize 的 linked-root 时直接报错，不把损坏状态转换成 readiness `0` 或其他 fallback
+    - `0x080BB714/0x080BB7C8` init-entry active clear/summary rebuild 尚未作为 raw runtime-A 镜像接入；`0x0804C818` 的 runtime-A/UI/player gate、`0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 与 `0x0804AE20` 的完整 battle-result 转换也仍开放，因此不能把整个 `HCOM_SYORI` 标为完成
   - `0x08023354()`：
     - 只从 `0x080239F0` 被 `0x08023780` 第二阶段调用
     - 当前 exact flow 已可写成：
@@ -15436,8 +15449,7 @@ return count
     - 尾段 `side == 1 && 0x0200EFBA <= 0x32` 才会按 `MOVE_TO_ESC -> 0x08026BA0(0x0200EFBE) -> RUN_AWAY` 这个次序收尾
 
 - `0x08023780`：
-  - 原先文档里那条 `0x08023708(mode) == 0 -> return 0` 已被 raw 纠正
-  - 真实行为是：
+  - 当前 raw 证明的行为是：
     - `0x08023708(mode) != 0` 时先跑 preview/pass1
     - `0x08023708(mode) == 0` 时直接跳到 pass2
     - `0x08040340(mode, 1)` 也不在 pass1 和 pass2 之间，而是在 pass2 exhausted 后决定是否继续重扫当前 mode ring
@@ -15938,6 +15950,7 @@ if choice != 0xFFFF:
 ### 17.3：已验证覆盖的 battle root precheck / retreat 分支
 
 - battle/local-war 本体的资源、地形、主命令、`_LAST_WAIT_CHANCE` 行动梯子与 root precheck sibling 均已接入；`battle_gameplay_audit.py` 使用 ROM 字节锚点和 live battle 行为审计覆盖以下消费分支：
+  - `0x0804CBD4 -> 0x0804CD3C -> 0x08023780` mode 调度边界：`0x081E47D4` source table、linked-root readiness seed/write、`0x08023594` u16 score、`0x0800BEF4` 稳定降序、preview/pass1、五项 skip gate、pass2 与 `0x08023354` action-end 清零；自动 battle scene 和手动回合敌方阶段均使用同一实现
   - `0x08023050` battle-strategy scratch refresh 已在 live battle path 记录 `0x0200EFB0..0x0200EFC4` 关键字段，当前 mode ring 来源为 runtime-B `0x0805A890` mode-next 链，并记录 `0x08040834` mode collector trace
   - `0x08022B60 -> 0x08024ACC -> 0x08025F30` 低兵力压力逃离
   - `0x08022B60 -> 0x0802646C` 低兵力无逃格战场撤出

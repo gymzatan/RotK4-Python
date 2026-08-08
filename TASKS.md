@@ -30,29 +30,28 @@
 
 ## 当前迭代
 
-- 边界：闭合 fixed-seed 多年运行中 `force+0x08/+0x09` 的重写、消费、清理和
-  原始表一致性；同时闭合战争发起移出武将、战后重新插城及攻方胜利城市转属的
-  已确认 raw apply 链。
-- 状态：已完成当前 Python/ROM 地址边界；模拟器逐月差分与整个战略 COM 仍开放。
-- ROM 证据：`0x08097734` 在 mode `0` 经 `0x08097808 -> 0x080097AC`、非零 mode
-  经 `0x08097822 -> 0x08009640` 移出选中武将；`0x0805EC7C -> 0x08009924`
-  在 `0x0805EA54` 战后结算重新插城；攻方胜利按
-  `0x0808DC1C -> 0x0808B7C4 -> 0x0805EE54 -> 0x080097AC` 清目标城旧链，
-  再经 `0x0808DC20 -> 0x0808B6CC -> 0x0808B794 -> 0x080AC004` 转移 owner。
-  相关完整函数体
-  SHA-256 已锁定为 `e91971af...`、`7516f928...`、`b8ba5264...`、
-  `2662c73a...` 和 `1a79612d...`。
-- 实际验证：六剧本各 36 个月，共 `216` 月、planner `4114` 次、决策 `2188`
-  次、RNG 请求 `772647` 次；unexplained/raw mismatch/stale slot/初始链异常/
-  运行链异常全部为 `0`，四项 target-slot fixture 为 `4/4`，manifest SHA-256
-  `78b064914d7487a7d7d7e06cca9bc8a8e598493181697f4a84d1ad1c9b4777ec`。
-  ROM-anchored strategic audit `226/226`、battle gameplay audit `65/65`；六剧本
-  72 个月年度回归 `5/5`、RNG `154109`。
-- 失败边界：六剧本 600 个月完局 gate 为 `0/6`；最终非中立城数依次为
-  `4/3/2/3/0/18`，中立城数为 `39/40/41/40/43/25`。这证明中立/空城 COM
-  路径仍未闭合，不得恢复 guessed neutral-claim fallback。
-- 下一步：从战场 COM dispatch root、逐单位行动顺序和 action priority 开始；
-  另保留相同初态、相同 RNG 序列的模拟器逐月 target-slot 差分任务。
+- 边界：闭合 `0x0804CBD4 = SET_TURNTBL` 到 `0x08023780` current-mode
+  auto/delegated runner 的模式表、readiness seed、稳定候选顺序、跳过条件、两阶段
+  调度和 per-unit action-end readiness 清零。
+- 状态：本边界已闭合并接入自动战斗与手动回合的敌方阶段；整个战场 COM 仍开放。
+- 直接证据：`0x081E47D4` 12 字节表；`0x0800BEF4..0x0800BFB2`、
+  `0x08023594..0x08023690`、`0x08023690..0x08023708`、
+  `0x08023708..0x08023780`、`0x08023780..0x08023A4C`、
+  `0x0804CBD4..0x0804CD3C`、`0x0804CD3C..0x0804CE8C` 的整段 ROM 哈希；
+  focused fixture 验证 mode order、`0xFF` terminator、runtime-B `+0x16` 写入、
+  `0x08023594` 两个公式分支、稳定降序和五项 skip gate。
+- 实现结果：删除按 side/武将编号排序和 mode `0/3` 猜测写入；每轮按 ROM mode
+  表执行并记录当前 mode、selected officer、score、skip、readiness 写入和 action
+  顺序。严格存档同时持久化结算所需的 runtime-B、城市 runtime 与 city-flag 原始表。
+- 实际验证：ROM-anchored battle gameplay audit `66/66`；四语言 battle
+  interactive flow 通过；四语言 unresolved-battle save/load/resolve 通过；相关
+  Python 编译通过；strict save/schema regression `4/4`，package reproducibility
+  regression `4/4`。
+- 下一边界：继续追 `0x080BB714/0x080BB7C8` init-entry active summary 写回、
+  `0x0804C818` 的 runtime-A/UI/player gate、
+  `0x0804C990 = TAIKI_KAIFUKU`、`0x0804CB40 = TAIKI_FIRE` 与
+  `0x0804AE20` battle-result return；不得把本轮局部封口称为整个 `HCOM_SYORI`
+  或战场 COM 完成。
 
 ## 协作仓库状态
 
@@ -124,7 +123,8 @@ scenario random setup，不是 candidate table。
 
 所需工作：
 
-- 找到战场 COM dispatch root 和逐单位迭代顺序。
+- `SET_TURNTBL -> current-mode auto/delegated runner` 的模式顺序、候选稳定降序、
+  skip gate 和 readiness action-end 已闭合；继续闭合其余 `HCOM_SYORI` 外层尾部。
 - 重建 action class 的选择与优先级。
 - 重建移动目的地与路线评分。
 - 重建攻击、计略目标选择和 tie-break。
@@ -287,7 +287,7 @@ legacy faithful-COM policy exclusions: OK
 alliance candidate head preappend 0x0801AA80: OK
 strategic audit: 226/226 OK
 strategic smoke: problem_count 0
-battle gameplay audit: 65/65 OK
+battle gameplay audit: 66/66 OK
 target-slot long-run: OK, scenarios=6, months=216, expected=4/4
 target-slot long-run: planner=4114, decisions=2188, RNG requests=772647
 target-slot long-run: unexplained=0, raw_mismatches=0, stale_slots=0, chain_issues=0
@@ -306,12 +306,13 @@ CSV game data audit: OK, entries=32, six scenarios
 package manifest regression: OK, scripts=68, expected=4/4
 source-only py_compile: 68/68
 source-only package import: 68/68
-source-only entrypoints: 12/19
+source-only entrypoints: 13/19
 ```
 
-source-only entrypoint 的七个失败仍是 save-schema、quality-corpus、playthrough、
-RNG-fixture、WRAM-snapshot、save-payload 和 manual-parity；matrix JSON 当前为
-`2410` bytes / `721902518396bb4d01cd33c7a948d2e67130d2c4dbbb6394c0496404cf942ad6`，
+source-only entrypoint 的六个失败仍是 quality-corpus、playthrough、RNG-fixture、
+WRAM-snapshot、save-payload 和 manual-parity；save-schema 已通过 `4/4`。matrix
+JSON 当前为
+`2409` bytes / `f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15`，
 与 expected `2403` bytes / `65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a`
 不符。战略 turn regression 的五项基准已在相同 fixture 下隔离重放旧提交，确认旧实现
 精确重现旧基准，并确认新旧 scenario/month/annual/COM 顶层不变量一致后更新；这不改变

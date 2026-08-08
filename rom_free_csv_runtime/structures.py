@@ -1699,13 +1699,19 @@ class BattleState:
     # -- Turn management --
     turn_number: int = 0
     turn_order: list = field(default_factory=list)  # Unit IDs in action order
-    mode_order: list = field(default_factory=list)  # Best-effort SET_TURNTBL mode-order shell
+    mode_order: list = field(default_factory=list)  # SET_TURNTBL output bytes before the 0xFF terminator
+    mode_order_terminated: tuple = field(default_factory=tuple)
     mode_first_officers: dict = field(default_factory=dict)  # current alive mode byte -> first officer shell
     entry_mode_first_officers: dict = field(default_factory=dict)  # entry-time first-officer provenance snapshot
     mode_next_by_officer: dict = field(default_factory=dict)  # current alive mode ring next pointers
     entry_mode_next_by_officer: dict = field(default_factory=dict)  # entry-time raw/provenance mode-next snapshot
     current_unit_index: int = 0    # Index into turn_order
-    current_mode_byte: int = -1    # Current best-effort mode byte (0..5)
+    current_mode_byte: int = -1    # Current 0x0200F450+2 mode byte (0..5)
+    current_mode_order_index: int = 0
+    current_selected_officer_id: int = 0xFFFF
+    last_set_turn_table: dict = field(default_factory=dict)
+    last_current_mode_auto_strategy: dict = field(default_factory=dict)
+    current_mode_auto_strategy_history: list = field(default_factory=list)
 
     # -- Battle type --
     is_siege: bool = False         # Siege battle (affects gate/wall mechanics)
@@ -1808,6 +1814,8 @@ class GameState:
     gba_global_02013500_raw: bytes = b''
     # Full officer/profile raw mirrors used by scenario setup and byte-diff audits.
     gba_officer_runtime_a_table_raw: bytes = b''
+    gba_officer_runtime_b_table_raw: bytes = b''
+    gba_city_runtime_table_raw: bytes = b''
     gba_profile_table_raw: bytes = b''
     gba_custom_profile_table_raw: bytes = b''
     # GBA force/city contact matrices used by force target planning.
@@ -1815,6 +1823,7 @@ class GameState:
     gba_force_contact_matrix_02010bd8_raw: bytes = b''
     gba_city_summary_cache_0200f72c_raw: bytes = b''
     gba_city_report_cache_0201c44c_raw: bytes = b''
+    gba_city_flag_table_0201c44c_raw: bytes = b''
     gba_last_force_contact_matrix_bit1_dirty_calls: list = field(default_factory=list)
     gba_last_force_contact_matrix_rebuild_08062abc: dict = field(default_factory=dict)
     gba_force_candidate_count_020106a0: int = 0
