@@ -5419,6 +5419,90 @@ byteD  = dst_force
 
 不能把 `0x08093388` 之后统一建模成“本回合立即进图”。
 
+### 战略 COM 月度顺序与目标规划调用节奏
+
+月度势力调度和 `0x0800FF0C` 的完整直接调用链如下：
+
+```text
+0x0807F4D4 -> 0x080635F0
+  if !(0x02013500 & 0x20):
+      0x0806360C -> 0x08062EA0
+          0x08062F38 -> 0x08064ECC
+              0x08064EFA -> 0x08062260(mask=0x20, excluded=0xFF)
+              -> byte 0x020106A0
+      0x08063610 -> 0x08062F74
+          -> byte 0x02013506 = 0
+          -> valid force list at 0x02013507, terminated by 0xFF
+          -> 100 rounds of two 0x08071500(count) calls and swaps
+  else:
+      preserve 0x020106A0 and resume from 0x02013506
+  -> 0x0807F504 -> 0x0801A82C -> 0x0801A83E -> 0x0801A11C
+```
+
+`0x08062F74` 按势力编号 `0..20` 扫描，只有 `0x080609B0(force) != 0xFFFF`
+且 `0x08060A40(force) != 0xFF` 才写入顺序表。fresh 分支固定进行 100 轮交换，
+每轮先后调用两次 `0x08071500(count)`；Python 不再使用 SFC 的君主能力速度排序。
+`0x080635F0` 的 bit `0x20` resume 分支不推进月份、不重建计数缓存，也不重新洗牌。
+上层 `0x0807F4D8` 在 bit `0x20` 与 bits `0x7000` 全部置位时跳过
+`0x0801A82C`；`0x0801A82C` 在 bit `0x80` 置位时跳过 `0x0801A11C`。
+
+`0x0801A11C` 从 `0x02013507[0x02013506]` 取势力，写
+`0x0201069C=current_force`，再把 `0x080609B0(current_force)` 写入
+`0x0201069E`。无效势力、`0x08061604 != 0` 或 `0x08060A40 == 0xFF`
+均直接汇入 `0x0801A4B8`。普通势力每个条目执行两次 `0x0800FF0C`：
+
+```text
+0x0801A2AE -> 0x0800FF0C                 # 外层
+0x0801A3AA/0x0801A3E0 -> 0x08019FA8
+    -> 0x0801A06E -> 0x0800FF0C          # 嵌套
+```
+
+`0x080615D0 != 0` 的特殊势力仍执行外层调用，但 `0x08019FA8` 跳过嵌套
+`0x0801A06E` 与 `0x08012968`。当 `0x02013500 bit 0x00020000` 置位时，
+`0x08019FA8` 还会经 `0x0801903C` 扫描 `0x0200F3EC` 前六个武将；若扫描结果
+非零且 global bit `0x04` 置位，也在嵌套 planner 前返回。所有正常完成和上述
+跳过分支最终在 `0x0801A4B8` 把 `0x02013506` 加一；新索引指向 `0xFF` 后，
+`0x0801A4E0` 写 `0x0201069C=0xFF`、`0x0201069E=0xFFFF`。
+
+`0x0800DCEC(force, arg=3)` 只读取缓存 byte `0x020106A0`，不调用
+`0x08062260` 重算。准确 gate 是：
+
+```text
+if 0x080615D0(force) != 0: skip
+if byte[0x020106A0] <= 9: skip              # 不消耗 RNG
+rank = 0x080068E0(0x080609B0(force))
+roll = 0x08071500(3)
+if rank > roll: skip                        # 不调用第二次 RNG
+if 0x08071500(arg) == 0: skip
+otherwise: allow
+```
+
+`0x0806202C` 的参数桥固定为
+`(mask_u16, base_or_excluded_force_u8, candidate_force_u8)`；两个直接 caller
+`0x080621D6` 与 `0x08062300` 都按此方向传参。mask 位语义为：
+
+- `0x01`：候选的 `0x080609B0` 必须为 `0xFFFF`，并跳过 `0x0806202C`。
+- `0x02`：base 到 candidate 的 `0x08061DA0` 同盟期限必须非零。
+- `0x08`：candidate 的 `0x08061604` 必须非零。
+- `0x10`：base 到 candidate 的 `0x08061DA0` 同盟期限必须为零。
+- `0x20`：candidate 的 `0x08061604` 必须为零。
+- `0x40`：`0x080627F8(candidate, 0xFF)` 整行扫描必须为零。
+
+`0x08062260` 的固定 mask caller 是：月度/载入/叛乱缓存刷新
+`0x08064EFA/0x08065C58/0x080675FC` 使用 `0x20`，COM 同盟与主动战争 gate
+`0x0808F48A/0x0808F534` 使用 `0x30`，劝告 fallback 的
+`0x080A7702/0x080A7714` 分别使用 `0x20/0x02`。`0x0806212C` 的直接固定
+mask 使用点是 `0x0809E03E:0x70`、`0x0809E0F2:0x62`、
+`0x0809E6E2:0x60`、`0x0809E9EA:0x60`、`0x0809EA96:0x22`、
+`0x0809F806:0x00`、`0x080A65AE:0x30`、`0x080A6974:0x30`；
+`0x08062234` wrapper 的固定 mask 使用点是 `0x08018FA0:0x00`、
+`0x08065B50:0x00`、`0x08066954:0x01`、`0x08067484:0x01`。
+
+Python 已把月度缓存、势力表、200 次 RNG 调用、resume index、sentinel epilogue、
+外层/嵌套 planner 和全部上述 mask caller 接入实际回合路径并由 ROM body hash、
+direct caller、BL sequence、literal、fixed RNG 与 raw-state 差分审计。排除项是
+多年 target-slot 变化与模拟器逐月对比；这不等于整个战略 COM 已闭合。
+
 当前 Python 的 immediate handoff 默认只 materialize active battlefield 并返回
 `battle_scene_ready=True`，供玩家手动或从军事菜单恢复指挥。COM 或自动结算调用会显式传
 `auto_resolve_battle=True` 进入 `gba_battle_scene_main_loop()`；战斗结束后由
@@ -5432,7 +5516,8 @@ byteD  = dst_force
 - `game_loop._main_turn_loop()` 在载入月初、每个势力行动后、月末事件后都会调用 `_handle_victory_if_any()`；玩家侧 `_human_turn()`、`_city_management()`、`_manage_city()` 嵌套菜单与手动 `戦争` 返回点也会检查同一入口。一旦 GBA 战后结算留下单一存活势力，CLI 立即显示统一画面并停止，不再执行后续菜单、后续势力或统一后的月末事件。
 - 新游戏的 `TurnManager` 会在玩家势力选择完成后创建，并使用最终 `player_force_ids`；显式传入 `[]` 会保留为空列表供全 COM autorun 使用，只有省略参数时才默认 `[0]`。
 - `TurnManager.process_turn()` 在生成行动顺序前和月末事件后只按城市当前 owner 重新同步 `Force.cities`；`_collapse_officerless_forces()` 当前不把有城无活动在职武将的势力合成为中立，也不生成城市转属事件。无城且没有放浪 pending city 的势力仍由 cityless-force cleanup 清空 head/capital/ruler/target descriptor。月推进后会复位 `Officer.has_acted` 与 `Force.turn_days_used`，普通行动留下的 runtime-A `0x4000` 通过已解码的 `0x08007A70` clear helper 清除，并同步 `Officer.item_flags`、单武将 runtime-A raw record 和 live `0x02013A88` 表；带 `0x8000` assignment、`0x1000` timed-task、`0x0100` strategy guard 或非零 `status_b04` 的记录保留忙碌状态。
-- `execute_strategic_com_turn(... allow_war=True)` 在提供 ROM RNG 时会先按 `0x08019FA8` caller gate 运行 `0x08015E20` 已确认路径：当前势力非特殊且 `0x02013500 bit 0x20` 未置位时，写 `0x0200E26C=0xFF` 和 `0x0200E26E..0x0200E276` profile 系数，扫描 `0x0200E278` 异民族记录并按 `relation/2` 概率降低异民族对当前势力的关系；若 `force+0x09` 指向仍有同盟期限的目标，则执行 `0x0809FAF4` 破弃同盟低层副作用，并在原关系值 `<=59` 时调用 `0x0809F850(source, target, 0, 0)` 沿 source force owned-city 链下调城 `+0x1E` 民忠、`+0x1F` 土木和非 head officer 的 runtime-A `+0x08` 忠诚。之后运行 `0x0800FF0C` force target planner，再经 `0x08019B4C` 内 `0x08019BDE` 的 `0x08071468(0x1E)` caller gate，命中后才进入 `0x0808F630`；直接 BL 扫描显示 `0x0808F630` 唯一 caller 是 `0x08019BF0`，`0x08019B4C` 唯一 caller 是上层 COM turn path 的 `0x0801A426`，因此 runtime 每个 COM force turn 只尝试一次该 selector。ROM 中 `0x08060AAC(force, value)` 写同盟目标槽 `+0x08`，`0x08060AFC(force, value)` 写主动攻击目标槽 `+0x09`；`0x0801012E` 位于 `0x0800FF0C`，attack-target 分支通过 `0x08061D6C`、`0x08061604`、`0x0800DCEC` gate，先经 `0x08062D18` priority target，失败时先经 `0x080D0658` relation-scan gate（ROM 中 `0x0800DE98` 返回 `0`，因此允许扫描），再经 `0x0806252C`/`0x02010BD8` bit0 与 `0x08062BE8` 关系评分扫描正常势力后写 `force+0x09`，并在新攻击目标等于 `force+0x08` 时经 `0x08060AAC` 清掉同盟目标槽。`0x0800FF0C` 后半同盟目标子规划已按 ROM 分支实现：`0x08070F40` 读取 `0x02013500+5`、`0x0201345C` 和 ROM 表 `0x081F7538`，early gate 使用 `0x08071590`/`0x08071468`，未提前清槽时按 `0x08061D6C`、`0x08061604`、`0x08062344`、`0x080627F8`、`0x08060AD8`、`0x08062BE8`、`0x0806252C`、`0x080615D0`、`0x08061A08`、`0x08061DA0` 条件与评分写 `force+0x08`。`0x08015E20` 后续的 `0x0800D130` 自动同盟包装、`0x0800CF40` 自动进物包装已接入前置分流和初始 scratch/candidate staging，`0x080A0C98` result setup 已可执行：mode `0/1/2/6/default` 读取 `0x0200EA94+0x01/+0x08/+0x1D`，按 ROM 关系/政治/随机公式计算结果，并执行 `0x08062D18` priority target 与 `0x080615D0` special-force 尾部调整；surface 继续审计 scratch 字段、mode cases、BL 目标、scratch literal 和分支半字；`0x080A140C` payload selector 也已固定为 ROM 审计 surface，覆盖完整 `0x080A140C..0x080A1854` 函数范围、BL 目标、scratch/result-byte literal、`0x081F8528/0x081F8532` 表 literal、分支半字与返回序列；其内部 `0x080A13C4` helper 已闭合为可执行 scratch 读取并委托 `0x080A0F84`；普通势力目标的自动 wrapper 已接入 `0x0800FC0C -> 0x0200E890` materialization、`0x0809C488(0)` 和关系/同盟尾部；special-force 目标的 `0x0809DCCC -> 0x0809CB98` UI 依赖分支仍记录为 native boundary，不用启发式替代。普通剧本构建已按 `0x08086D6C` 初始化 `0x02013500` raw mirror：从 `game_data/runtime/global_02013500_template.csv` 读取素材化的 ROM `0x08219238` 模板、恢复 flags word 与 `+0x04`、写 `+0x05` 1-based 剧本号，并在已建模 runtime flags 改变时同步 raw word；`0x0201345C` 年月同步到 `GameState.current_year/current_month`。Python 已复刻 `0x02010BD8` bit0/bit1 matrix、`0x0804140C`→`0x0200F72C` city-summary cache rebuild、`0x08061B4C` force summary rebuild、`0x08061A08` composite-summary getter、`0x08062D18` priority selector、`0x080658D4` stale target 清理、`0x0809FC28` 同盟后 attack slot 清理、active war launch、同盟分流、mode=3 COM auto-row 编成和 0x48 packet。`0x0808937C` 受 `0x02013500 bit 0x10` 控制，是 scenario random setup，用于初始化/洗牌 runtime mapping table 并在该 setup path 写随机关系和攻击槽，不是候选表逻辑。
+- `execute_strategic_com_turn(... allow_war=True)` 遵循上节的月度与单势力 cadence：先执行 `0x0801A2AE` 外层 `0x0800FF0C`，普通势力再经 `0x08019FA8 -> 0x0801A06E` 执行嵌套 planner；`0x08015E20` profile/自动外交前缀只在其 ROM gate 允许时执行。两个 planner 调用共享月度 `0x020106A0` 缓存但各自保持原始 RNG 分支。之后 `0x08019B4C -> 0x08019BDE -> 0x0808F630` 每势力条目只尝试一次战争/同盟 selector。`0x08060AAC(force, value)` 写 `force+0x08` 同盟目标，`0x08060AFC(force, value)` 写 `force+0x09` 主动攻击目标；目标写入、清理和消费边界见本章后续各节。
+- `0x0801AA80(city, selector, kind, dst)` 的完整候选拼接顺序已经固定。它先以 `0x080A8960(city)` 取得 owner 和 `0x080609B0(owner)` 取得主将；当原 selector 的 `0x3000` 两位均未设置、`0x08062344(owner)` 等于当前 city 且 `0x08008E84(head)` 为零时，先把主将写入候选表，这一步不套用 kind capability mask。随后才把 selector 与 `0x1020` 合并；`kind=0x12..0x29` 分别转换为 `1 << (kind-0x12)`，经 `0x0800A7D0` 追加满足能力位的 city-chain 候选。ROM 不在主将与 city-chain 两段之间去重；候选非空且 `kind != 0xFF` 时，对合并表调用 `0x0800BE30(list, kind, 0)` 稳定排序。直接调用点依次为 `0x0801AAD2 -> 0x080A8960`、`0x0801AAE4 -> 0x080609B0`、`0x0801AB0E -> 0x08062344`、`0x0801AB26 -> 0x08008E84`、`0x0801AB3A -> 0x080609B0`、`0x0801AB7C -> 0x0800A7D0`、`0x0801ABA8 -> 0x0800BE30`。因此 `selector=0x10, kind=0x12` 时，owner 主将可能在没有 capability bit `0x0001` 的情况下入表；能力位只过滤随后追加的 `0x1030` city-chain 候选。
 - `0x0800D130` 自动同盟包装和 `0x0800CF40` 自动进物包装的 ROM 边界已固定审计：`0x0800D130` 由 `0x080160B6` 调用，`0x0800CF40` 由 `0x0800D200/0x0801616E` 调用。当前实现已接入 `0x0800D130` 前置分流：当前势力 head-officer city 先经 `0x08062344`，target->current 关系 `<=59` 时进入自动同盟 packet；关系更差时要求 target summary 不小于 current summary 的一半，并且一到两次 `0x08071468(current->target relation)` 未命中后才委托 `0x0800CF40` 自动进物。两条 wrapper 已按初始段 staging `0x0200EA94`：`+0x28` command marker、`+0x01` target force、`+0x00` target head-officer city。`0x0800DBC8` 记录 `0x08060A40` head city、`0x080A821C` owned-city 链和逐城 `0x0801AA80(city, 0x10, 0x12, dst)` 追加到 `0x020106A8` 的 pre-sort halfword 候选；`0x0800DB3C` 已接入该 wrapper 的 `0x0800BE30(list, mode=3, flag=0)`：`0x0800DBC8` 把 `r0=3` 作为 `0x0800DB3C` sort selector，把 `r3=1` 作为 selector limit；`0x08008B60(mode=3)` 分发到 `0x08006D3C` effective politics，`0x0800BAD0` 按分数降序稳定排序，再执行 `min(1, count)` 截断。后续 selector/result negotiation path 的 `0x080A0C98` result setup 已可执行：mode `0/1/2/6/default` 读取 `0x0200EA94+0x01/+0x08/+0x1D`，按 ROM 关系/政治/随机公式计算结果，并执行 `0x08062D18` priority target 与 `0x080615D0` special-force 尾部调整；surface 继续审计 scratch 字段、mode cases、BL 目标、`0x0200EA94` literal 和分支半字；`0x080A140C` 也已固定为 ROM 审计 surface，覆盖完整 `0x080A140C..0x080A1854` 函数范围、BL 目标、scratch/result-byte literal、`0x081F8528/0x081F8532` 表 literal、分支半字与返回序列；其内部 `0x080A13C4` helper 已闭合为可执行 scratch 读取并委托 `0x080A0F84`；普通势力目标的自动 wrapper 已接入 `0x0800FC0C -> 0x0200E890` materialization、`0x0809C488(0)` 和关系/同盟尾部；special-force 目标的 `0x0809DCCC -> 0x0809CB98` UI 依赖分支仍记录为 native boundary，不以手动同盟/进物命令代替；其中 `0x0809C488(0)` 已固定为 ROM 审计 surface：读取 `0x0200EA94+0x1D/+0x20/+0x26/+0x28`、`0x0200EA94+0x08` 和 `0x0201069C`，返回码仅 `0`、`5`、`0xFF`，precheck 依赖已闭合到 `0x080A095C` mode-3 helper；`0x0809BB38` 已闭合为 mode `0/1/5` precheck，其中 `0x0809B844` 已闭合为五项 effective stat 降序组合 helper，`0x0809B9FC` 已闭合为 mode 5 stat-blend 比较 helper；`0x08060A88`、`0x08061170`、`0x08061250`、`0x08061A08`、`0x0806252C`、`0x08071468` 和 `0x0809BDE4` 已闭合为可执行 raw getter / matrix gate / RNG gate / resource precheck helper；`0x0809BEE8` 已闭合为三字节参数 precheck，mode `0/1/2/6` 分别走关系/同盟随机门、硬通过、`0x080A0F84` 进物阈值比较、force `+0x23` 与 city-selector 门，其中 `0x08060EFC`、`0x08060AD8`、`0x08061DA0`、`0x08061D44`、`0x08060C44`、`0x080A8434`、`0x08060B34/0x08062BE8` 以及 `0x080A0F84` 已闭合为 raw-record getter/gate、关系评分 helper 与 present payload value helper；`0x0809C08C` 已闭合为 mode `0/1/2/4/5/6/7` precheck，包含 `0x08070FB0` 整数平方根、`0x08071194` capped subtract、`0x080CBB6C` signed quotient，以及 mode 7 对 `0x0200EA94+0x1C` 的 marker 写入，mode `3` 委托可执行的 `0x080A095C`；`0x080A10DC` 已闭合为可执行 switch，case 0/1 分别返回金/粮的请求上限，case 2/3/5 使用 ROM 表 `0x081F8514=(15,25,35,20,2500,3500)` 和 `0x081F8520=(20,21,255,19,0,0)` 计算 `min(arg2 // ratioA[index] + 1, report_level(city, ratioB[index]) 或其半值)`，case 4 与大于 5 的值进入 ROM sentinel 并在 Python 中显式拒绝，其中 `0x080A8564/0x080A8644/0x080A8724` 已闭合为 city raw record `+0x12/+0x14/+0x16` halfword getter，`0x0800F1F4/0x0800F278` report-value helper 链已闭合到可执行分支体，内部 `0x0800E828/0x0800EA60` 及共享 `0x0800E4F4/0x0800E340` 按 ROM `0x0200E890` work row、`0x0201345C` 剧本年月、report-cache metrics、profile coefficient 和默认值表执行，调用方仍必须先按 ROM 调用路径 materialize `0x0200E890` scratch，`0x080AAC68` 已固定为 selector/table surface，其中 `0x080A9E70` runtime-halfword branch 已闭合为 city raw record `+0x32/+0x34/+0x36/+0x38` halfword getter，`0x080AA710` flag-param branch 已闭合为 city raw record `+0x56` bit test，`0x081F8758` direct callback branch 已闭合为固定 offset/width 的 city raw record getter 表；成功同盟落账 `0x0809FC68` 已由共享 helper 建模。
 - `StrategicAI` 的 GBA COM 战争/同盟上层路径对应每 turn 一次的 `0x08019BDE -> 0x0808F630` 分流。`0x08019BDE` 先调用 `0x08071468(0x1E)`；未命中时不读取 `+0x08/+0x09`。命中后 `0x0808F630` 读取 force runtime `+0x09` 主动攻击目标势力槽和 `+0x08` COM 同盟提案目标势力槽；两槽同时存在时调用 `0x08071500(2)`，roll `0` 选 `+0x09`，roll `1` 选 `+0x08`。target_mode `0` 对应 active path `0x0808F630 -> 0x0808E2AC -> 0x0808F528 -> 0x0808F1D8`：它要求 force `+0x02` 当前城有效且当前势力没有任意战争标志；`0x0808E2AC` 先经 `0x08015DEC/0x08015C50` 解析目标城，解析失败时 active branch 在进入 `0x0808F528` 前返回。解析成功后 `0x0808F528` 再执行 `0x08062260(current_force, 0x30) > 1`，其 `0x0806202C` 过滤要求候选势力有效、未同盟且没有 `0x08061604` 放浪 pending city。通过后继续要求目标势力仍存活、双方无同盟期限和既有战争标志、`0x0808F100` 至少产出一座源城候选，最后才要求 `0x08062BE8` 关系值大于 49；通过后进入 `0x0808F1D8`。target_mode `1` 对应 alliance proposal path `0x0808F630 -> 0x0808F480 -> 0x0808F064`：共享 `0x08062260(...,0x30)>1`、同盟、存活和战争标志 gate，但要求关系 `0x08062BE8 <= 0x32`，并要求 `0x0801AA80(target_city=0x0201C248, selector=0x10, kind=0x12)` 至少产出一名同盟使者候选武将；`0x0201C248` 在上层已写为当前势力 head city。runtime 将该分支作为 `StrategicAction.ALLIANCE` 执行，语义对应 `0x0809DF74 -> 0x0809DA84 -> 0x0809DCCC`，同盟成功时由 `0x0809FC68` 写入同盟月数和双向关系；target_mode `1` 不进入 `0x08093388` 战争 launch packet。直接 BL 扫描确认 `0x0808F528/0x0808F1D8` active path 与 `0x0808F480/0x0808F064` alliance path 不调用 `0x0808E2F0`；runtime 将 `0x0808E2F0` 保留为单独已建模 helper，不作为这两条 action path 的前置 gate。
 - `0x080A095C` 已闭合为可执行 helper：读取 `0x0200EA94+0x08` selected envoy，经 source/target head city、`0x080AC2FC(1, city)`、`0x080AC458(4, city)`、contact bit0、force summary、relation、selected-envoy politics 和 profile distance 逐层判定；`0x080082AC`、`0x080A0888`、`0x080AC2FC`、`0x080AC458` 已分别闭合为 profile halfword getter、邻接势力强度累计、全城 selector count 和邻城 selector count。

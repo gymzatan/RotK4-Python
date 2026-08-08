@@ -2,8 +2,10 @@
 Turn management and main game loop - Ported from Bank CE.
 
 Key functions:
+  0x080635F0 monthly strategic COM scheduling root
+  0x08062F74 strategic force list build and 100-round shuffle
+  0x0801A11C per-force strategic COM sweep
   CE:C00F  HUCOM_MAIN - Human+COM main loop
-  CE:C711  SET_TURNTBL - Turn order generation (insertion sort by speed)
   CE:C854  HCOM_SYORI - Human command processing
   CE:853E  Annual economy processing (9 sub-functions)
   CE:C555  TAIKI_KAIFUKU - Per-turn officer morale +5
@@ -472,11 +474,32 @@ class TurnManager:
         # Phase 2: HCOM_SYORI - Process each force
         self.state.current_phase = TurnPhase.HCOM_PROCESS
         for force_id in self.turn_order:
+            raw_before = bytes(getattr(self.state, 'gba_global_02013500_raw', b''))
+            index_before = int(raw_before[6]) if len(raw_before) > 6 else -1
             force = self.state.get_force(force_id)
-            if force is None or not force.is_alive:
-                continue
-            self.state.active_force_id = force_id
-            self._process_force_turn(force)
+            if force is not None and force.is_alive:
+                try:
+                    from ..data.strategic_ai import _stage_strategic_com_current_force_globals_0801a11c
+                except Exception:
+                    from strategic_ai import _stage_strategic_com_current_force_globals_0801a11c  # type: ignore
+                _stage_strategic_com_current_force_globals_0801a11c(self.state, force)
+                self.state.active_force_id = force_id
+                self._process_force_turn(force)
+            raw_after = bytes(getattr(self.state, 'gba_global_02013500_raw', b''))
+            index_after = int(raw_after[6]) if len(raw_after) > 6 else -1
+            flags_after = int.from_bytes(raw_after[:4], 'little') if len(raw_after) >= 4 else 0
+            if index_after == index_before and not (flags_after & 0x00040000):
+                try:
+                    from ..data.strategic_ai import gba_strategic_com_force_sweep_index_advance_surface_0801a4b8
+                except Exception:
+                    from strategic_ai import gba_strategic_com_force_sweep_index_advance_surface_0801a4b8  # type: ignore
+                gba_strategic_com_force_sweep_index_advance_surface_0801a4b8(self.state)
+
+        try:
+            from ..data.strategic_ai import gba_strategic_com_force_sweep_epilogue_surface_0801a4e0
+        except Exception:
+            from strategic_ai import gba_strategic_com_force_sweep_epilogue_surface_0801a4e0  # type: ignore
+        gba_strategic_com_force_sweep_epilogue_surface_0801a4e0(self.state)
 
         # Advance time
         self.state.advance_month()
@@ -574,66 +597,14 @@ class TurnManager:
         """
         return 0
 
-    # ================================================================
-    # Phase 1: SET_TURNTBL (CE:D933 → CE:C711)
-    # ================================================================
-
-    @staticmethod
-    def _compute_force_speed(leadership: int, martial: int) -> int:
-        """D1:6C94 speed formula for strategic force ordering.
-
-        Same formula as battle unit speed but without battle states
-        (stun/routing/gate don't apply to forces).
-
-        ROM: D1:6CE4-6D97
-          leadership >= 31: base = (leadership - 31) // 20 + 7
-          leadership <  31: base = 6
-          martial >= 31: speed = base + (martial - 31) // 30
-          martial <  31: speed = base - 1
-        Lower speed = acts FIRST (ascending sort).
-        """
-        if leadership >= 31:
-            base = (leadership - 31) // 20 + 7
-        else:
-            base = 6
-        if martial >= 31:
-            return base + (martial - 31) // 30
-        else:
-            return max(0, base - 1)
-
     def _generate_force_order(self) -> list[int]:
-        """Generate the order in which forces act this turn.
-
-        ROM: HCOM_SYORI (CE:C883) calls CE:C707 → SET_TURNTBL (CE:C711).
-        The SAME function is used for both battle unit ordering and strategic
-        force ordering. D1:6C94 computes speed from leadership/martial.
-        ROM-EXACT: Uses D1:6C94 formula with ruler's leadership + martial.
-        """
-        force_speeds = []
-        for force in self.state.forces:
-            if not force.is_alive:
-                continue
-            ruler = self.state.get_officer(force.ruler_id)
-            if ruler is None:
-                continue
-            # ROM: D1:6C94 speed from leadership + martial (CE:C707 → SET_TURNTBL)
-            speed = self._compute_force_speed(ruler.leadership, ruler.martial)
-            force_speeds.append((force.id, speed))
-
-        # Insertion sort ascending (matching CE:C7BC-C801 / SET_TURNTBL)
-        # ROM: lower speed = acts FIRST (same as battle ordering)
-        sorted_forces = []
-        for fid, speed in force_speeds:
-            inserted = False
-            for i, (existing_fid, existing_speed) in enumerate(sorted_forces):
-                if speed < existing_speed:
-                    sorted_forces.insert(i, (fid, speed))
-                    inserted = True
-                    break
-            if not inserted:
-                sorted_forces.append((fid, speed))
-
-        return [fid for fid, _ in sorted_forces]
+        """Build the GBA ``0x08062F74`` force list and preserve its RNG order."""
+        try:
+            from ..data.strategic_ai import gba_strategic_com_force_sweep_schedule_surface_080635f0
+        except Exception:
+            from strategic_ai import gba_strategic_com_force_sweep_schedule_surface_080635f0  # type: ignore
+        schedule = gba_strategic_com_force_sweep_schedule_surface_080635f0(self.state, rng)
+        return [int(force_id) for force_id in tuple(schedule.get("dispatch_order", ()))]
 
     # ================================================================
     # Diplomacy Tier Update (D0:44D8 → D0:44FD, D0:45B2 → D0:45D9)

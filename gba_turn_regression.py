@@ -49,11 +49,11 @@ FULL_GAME_REGRESSION_CITY_COUNT = 43
 # neither the extracted asset pack nor the GBA ROM is available, matching the
 # rest of the source-friendly quality corpus.
 EXPECTED_TURN_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
-    "all_scenario_turn_trace_json": (26529, "d23d05ee4a81e3e10eb0b343e91b6a1b0a0af8a72f1c5bbb5486f05b811bbad8"),
-    "all_scenario_turn_summary_json": (30114, "3833a63c7c7641d47f6f2bc81ae8203561005180485cb553d4cc8ad0dff5b655"),
-    "all_scenario_turn_snapshot_hashes_json": (481, "aecb9f3f1255f2ed3a558721aaec67f20058dfbd09608be4d0534a74447cfc63"),
-    "all_scenario_turn_final_snapshots_concat": (212082, "dbee1ae529d67e04647edac47d7e639c64225f9034402816463e64c2c9fb8400"),
-    "all_scenario_turn_rng_summary_json": (49034, "2e454f8e696e013441ea3b2499cb8ebe060ee27a71f2311657d117504fbdeed7"),
+    "all_scenario_turn_trace_json": (26575, "57dadf1d4cffe4bdb40771566a33f29ceb7632ffe5bc87fafefce33197b030b0"),
+    "all_scenario_turn_summary_json": (30164, "261ba696b18cbbe26561eaeab68ccd719efba358bfefa5d30de21001fd520416"),
+    "all_scenario_turn_snapshot_hashes_json": (481, "32fc3800199b35900e8be8bc2163ff69faa3aec1352a8e67050ae526f60294ba"),
+    "all_scenario_turn_final_snapshots_concat": (212082, "909c1ac3289192cfad0b5113abe7f5df4808d9dab6e0a6d07116ec6e257d40e0"),
+    "all_scenario_turn_rng_summary_json": (47025, "70f1a0dddc1f0ae8b24f4fd3f16a2e711fe4855b62d5e2870d33aaf0b995c6a0"),
 }
 EXPECTED_FULL_GAME_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
     "full_game_completion_summary_json": (4200, "e6501cfdbf1c01601fc91fdcc5cec6a409dec0438acb693305dd19ac97062faf"),

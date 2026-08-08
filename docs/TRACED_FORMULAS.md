@@ -32,7 +32,7 @@
 | 场景城市初始值（人口/民忠/金/兵糧/開発/治水/商業/技術） | scenario_city_init（SFC 提取表） | scenario_data.py | ✅ 8字段写入；技術→tech（base_1B） |
 | 技能标志 | C9:53D7 | constants.py | ✅ 9bit |
 | 加权比率 | C1:0C42 | combat.py:_weighted_ratio | ✅ 100*a/(a+b) |
-| 战略势力行动顺序 | CE:C711→D1:6C94 | turn_manager.py:_generate_force_order / game_loop.py | ✅ insertion sort by speed |
+| 战略势力行动顺序 | 080635F0→08062F74→0801A11C | turn_manager.py:_generate_force_order / strategic_ai.py | 已按 0x02013507 势力表、100 轮双随机交换、0x02013506 resume index 实现 |
 | GBA profile 姓名/读音/五维 | 0x082095C0, stride 0x24；scenario officer runtime-A 0x20D6B8, 6×400×0x14 | gba_profile_runtime.py / gba_officer_runtime.py / scenario_data.py | ✅ CP932+gaiji 姓名；每剧本 runtime officer slot 先经 runtime-A `profile_index` 映射，再 hydrate 真实 profile 到可玩武将 |
 | GBA 剧本 header / 显示年月 | header 0x21C34C, 6×0xA4；剧本选择文本 0x0F018C | scenario_data.py | ✅ raw header 为 189/11, 194/10, 201/9, 208/8, 221/3, 235/1；实际开局按剧本文本 +1 月：189/12, 194/11, 201/10, 208/9, 221/4, 235/2 |
 | GBA 提取素材包 | ROM 数据表/文本/字库/音频/战斗图形资源 | gba_extract_assets.py / gba_asset_common_format_audit.py / gba_assets.py / scenario_data.py / gba_battle_rom.py / gba_text_message_regression.py / gba_battle_resource_regression.py | ✅ 可提取到 `gba_extracted_assets/`，提取入口会重建素材目录以避免旧文件残留；`README.txt`、`graphics/README.txt`、`font/README.txt`、`text/README.txt`、`data/README.txt`、`audio/README.txt` 会直接说明哪些 PNG/BMP、MIDI/WAV、TXT/TSV/JSON 是通用可读文件，哪些 `.bin/.4bpp/.bgr555/.bgmap/.gba_wave/.pcm8s/.portrait` 是 runtime parity raw 数据；存在 manifest 时剧本核心数据、每剧本 city/force/officer runtime-A 原始表、带城名/武将名/势力初始归属的可读 JSON、profile/static/search 表、文本窗口、font-glyph code 窗口、ROM 指针引用的 1415 条 CP932/ASCII 字符串、92 组连续字符串指针表、17 组二次引用 ROM 指针表、26 个二次 ROM 指针表目标块、7 组二级数据指针表与 153 个目标块、音频 song table/header/track/tone bank、战斗模板、指令标签、40 个 battle resource 及其原始 KOEI-LZ 压缩流、147 个 compact/direct 战场 terrain/visual 解压资源、272 个去重后的战场 terrain resource 原始块及其原始 KOEI-LZ 压缩流、147 组地形 raw/low/high 层、131 张完整背景图、16 张 220-byte visual-layer 可视图、城市信息页 13 个 4bpp 资源、城市信息页 4 组 BGR555 palette、592 个脸谱头像块及各自 BGR555 palette、25 个嵌入 palette 的 native 4bpp 图块资源、9 组代码加载的 native pointer table、195 张按 screen-map 还原的 native 背景图、24 张按显式 tilemap 还原的 native 原生尺寸背景/局部图（`0x08285430` 的 23 张，以及 `0x0823BB00` resource 06/07 按 `0x0823BB20` palette 精确还原的 1 张）、15 组静态 `0x080014C4` BG tilemap-copy 源数据、119 个静态解析到的 native direct load 源素材、41 组 code/table referenced BGR555 palette（含低地址 `0x0827FDC8..0x0827FFC8` palette blocks 与 `0x08280B48` 的 192 色 palette block，且跳过 direct-load 已覆盖 palette），以及 `0x0827A034` 容器内 2 个 tilemap 指针和 `0x0827A03C` 起的 17 组 64 色 BGR555 palette chunk、`0x08246C08` 引用 4bpp 指针表的 152 个线性 tile 资源、battle setup 5 组 BGR555 palette、战场数字字形 11 个 8×8 4bpp glyph、`0x0827DD28` 指针表的 10 个独立 4bpp 图形资源和 1 个 native 表复用资源、`0x081E24A4 / 0x081F77D8` 变长 BGR555 palette 指针表的 77 项 palette block 直接从素材目录读取；`--common-formats` 额外导出按游戏内部 tile/screen-map 布局与原生 BGR555 palette 渲染的 BMP/PNG 图像，battle command label 额外生成 30 张标签总览 contact sheet，battle resource `resource_25` 按 `10×6 tiles / 80×48` 导出 tile-index/palette-bank 可视图，并用 resource `0x21` 的 command-label atlas、tile base `0xD0` 和 `0x08280748` OBJ palette bank 10 渲染出原尺寸彩色 PNG/BMP 与 4 倍可读图，272 个去重后的 battle terrain resource 本体也会按原生结构导出：184 个 20×11 byte-grid 放大为 `160×88`，88 个 10×11 4bpp background 用战斗 BG palette 输出为 `80×88`，147 组 terrain raw/low/high 层和 16 个小 visual-layer payload 按战场格子每格 8×8 放大成 `160×88`，战场数字 glyph 按 ROM 加载的 32 色 palette 拆成两组 16 色窗口导出单字、原尺寸总览和 4 倍可读总览，`0x0827DD28` 图形按同一 palette 拆成两组 16 色窗口导出单图，所有已知和 code/table referenced BGR555 palette 额外写出精确 swatch PNG/BMP/PGM，`0x0827A034` palette container 会把前 2 个 tilemap 指针单独保存，并把 `0x0827A03C..0x0827A8BC` 拆成 17 张 64 色 swatch，`0x081E24A4 / 0x081F77D8` 的变长 BGR555 block 按 16/240/256 色分别写出 swatch PNG/BMP/PGM，native/direct 线性 tile 与 `0x08246C08` 引用 4bpp 指针表资源会按已确认的游戏内部布局输出；其中 `0x08261714`、`0x08262714` 及 `native_tile_table_08263714` 的 resource 08/09 按游戏的 `16×1` 个 `2×4` tile 大块输出为 `256×32`，`native_bg_table_08285430` 中实为 4bpp tile + BG map 的资源按显式配对导出，30×35 map 输出 `240×280`，15×6 map 输出 `120×48`，9×5 map 输出 `72×40`，native pointer table 的单独 tile sheet 也会生成同名 PNG/BMP；`native_bg_table_0828633c` 是 55 指针表，27 组 4bpp tile + `30×20×2` map 会用两套 BGR555 palette 输出 54 张 `240×160` screen 图；`0x0826524C` 表中代码通过 `0x080014C4` 复制的局部 tilemap 另按 `30×6` / `20×6` tiles 与 palette bank 7 导出 display_maps PNG/BMP；所有静态 ROM 来源的 `0x080014C4` copy 另输出 raw `.bgmap.bin`、tile-index/palette-bank 可视图，4 组静态 render spec 的 tile source 也会单独导出 `.4bpp.bin`、原尺寸 tile sheet 和 4 倍可读 PNG/BMP/PGM，已能配回 tile/palette 的 `0x0822B940`、`0x0823B650`、`0x08247188`、`0x08248608` 会额外渲染为游戏像素尺寸 PNG/BMP，direct tile/memcpy 源地址若精确命中 city-info、native tile pointer table，或已由静态 tilemap render spec 证明 tile/palette 配对，会额外输出对应原生 palette 的 PNG/BMP 变体，文字额外生成 UTF-8 `.txt`、JSON 与 TSV 索引，63 首 Standard MIDI (`audio/midi/*.mid`) 和逐曲摘要会被 smoke 验证 MThd/MTrk、format、division 与 track 数，另保留 `audio/m4a_native/*.m4a` GBA M4A/Sappy 原生序列副本；tone bank 内 72 个 DirectSound wave 指针也会导出为原始 GBA wave、signed PCM、逐样本 JSON 和普通 WAV (`audio/samples/*.wav`)；`python -S gba_asset_common_format_audit.py` 会快速检查当前素材包的 manifest 自哈希、每个条目的文件存在性/大小/SHA256、无重复路径、无未索引素材文件、README 导览、PNG/BMP/PGM/MIDI/WAV/text 结构、manifest 尺寸一致性、PGM→PNG/BMP 覆盖，并逐项比对带 BGR555 元数据的 PNG PLTE / BMP palette 哈希；所有 `_x2.png` / `_x4.png` 还必须有同名基础 PNG，且逐像素严格等于 2 倍或 4 倍放大。审计还会解码代表性总览 PNG 像素并检查非空/非全同色，扫描所有 PNG/BMP 的单色图是否按最终显示颜色落在显式允许类别，逐 track 解析 MIDI 事件流并对齐 note/duration 摘要，检查 WAV 波形不是单值静音 |
@@ -1619,8 +1619,17 @@ city-runtime 与 officer runtime-B raw table mirror；kind `5` 走
 `0x08006DC8 -> 0x08009B8C -> 0x08009BBC -> 0x08006DFC`。`0x08009040`
 按 runtime-A owner byte 和 force raw `+0x00` head-officer word 求值；更新后的
 city/runtime-B raw mirror 会写回 `GameState`，已物化的 city/officer 从 raw table hydrate。
-`0x0801012E` 位于 `0x0800FF0C` force target planner；该 planner 由
-`0x0801A06E/0x0801A2AE` 调用；`0x0800FF0C..0x080103A8` 的直接 BL 序列、
+`0x0801012E` 位于 `0x0800FF0C` force target planner；该 planner 的全部直接
+caller 是 `0x0801A2AE` 与 `0x0801A06E`。月度根 `0x080635F0` 在 fresh 分支
+调用 `0x08062EA0`，其 `0x08064ECC` tail 以 `(mask=0x20, excluded=0xFF)`
+刷新 `0x020106A0`，随后 `0x08062F74` 生成 `0x02013507` 势力表并执行 100 轮、
+每轮两次 `0x08071500(count)` 的交换；resume 分支从 `0x02013506` 继续。
+`0x0801A11C` 对每个有效、非放浪且有本城的普通势力先到达外层
+`0x0801A2AE`，再经 `0x08019FA8 -> 0x0801A06E` 到达嵌套调用；特殊势力和
+已确认 UI early-return 只执行外层调用。每个完成或跳过分支在 `0x0801A4B8`
+增加索引，指向 `0xFF` 后由 `0x0801A4E0` 清当前势力 work。
+
+`0x0800FF0C..0x080103A8` 的直接 BL 序列、
 关键 `0x0201069C` scratch literal、`0x08070F40` 的 global/header/table literal、
 early gate 与 scan gate 半字均已由 ROM 审计固定。该 planner 先经 `0x08062D18`
 优先目标分支，再经 `0x0806252C`/`0x02010BD8` 矩阵 gate 和 `0x08062BE8` 关系评分扫描正常势力后写
@@ -1646,9 +1655,12 @@ ROM padding 当作 force 0 武将。
 也已复刻 `0x08061A08` force `+0x0C` composite-summary getter 和 `0x08062D18`
 优先目标 selector：它按正常势力的最高/次高 summary 排名，排除自身最高，再用关系值与
 君主 hidden trait slot0/slot1 算出的 ROM 阈值判断差距是否足够。
-`execute_strategic_com_turn(... allow_war=True)`
-在提供 ROM RNG 时会先运行 `0x08015E20` 已确认前半，再运行 `0x0800FF0C`
-attack-target 已确认分支：通过
+`execute_strategic_com_turn(... allow_war=True)` 在提供 ROM RNG 时先执行
+`0x0801A2AE` 外层 `0x0800FF0C`，再按 `0x08019FA8` 分支运行
+`0x08015E20` 与 `0x0801A06E` 嵌套 planner。`0x0800DCEC` 读取已由月度路径
+写入的 `0x020106A0`，不会在每次调用时重算；count `<=9` 不调用 RNG，继续时
+只有 `officer_rank <= 0x08071500(3)` 才调用第二个 `0x08071500(arg)`，且第二次
+结果非零才放行。attack-target 已确认分支通过
 `0x08061D6C`、`0x08061604`、`0x0800DCEC` gate，执行 `0x08062D18` priority
 target 分支，或先经 `0x080D0658` relation-scan gate（ROM 中
 `0x0800DE98` 返回 `0`，因此该 gate 允许扫描），再经
@@ -1666,9 +1678,11 @@ target summary 不小于 current summary 的一半，并且一到两次
 `0x0800D130`/`0x0800CF40` 已接入初始 scratch staging：按 ROM 写
 `0x0200EA94+0x28` command marker、`+0x01` target force、`+0x00` target
 head-officer city；`0x0800DBC8` 记录从 `0x08060A40` head city 出发、沿 `0x080A821C`
-owned-city 链逐城调用已建模的 `0x0801AA80(city, 0x10, 0x12, dst)`，
-该 surface 把 selector 扩成 `0x1030`，并对 city-chain 候选要求 runtime-A
-capability bit `0x0001`；随后把写入 `0x020106A8` 前的 halfword 候选表作为
+owned-city 链逐城调用已建模的 `0x0801AA80(city, 0x10, 0x12, dst)`。
+该 surface 在原 selector 的 `0x3000` 两位均未设置、owner 主将所在城等于当前城且
+`0x08008E84(head)==0` 时先写入主将；这一步不检查 kind capability。随后把 selector
+扩成 `0x1030`，并只对 city-chain 候选要求 runtime-A capability bit `0x0001`；ROM
+不在主将与 city-chain 两段之间去重。随后把写入 `0x020106A8` 前的 halfword 候选表作为
 pre-sort buffer 保存。
 `0x0800DB3C` 已接入该 wrapper 的 `0x0800BE30(list, mode=3, flag=0)`：
 `0x0800DBC8` 把 `r0=3` 作为 `0x0800DB3C` sort selector，把 `r3=1`
@@ -2623,8 +2637,10 @@ selector mask 执行 `0x08008E84` 排除、linked-root commander 排除、runtim
 `0x0100` 排除、`0x10` 直接接受和低 4 位 profile category 匹配。`0x08008E84`
 按 ROM 的 `0x080079CC(officer, 0x4000)` 读取 runtime-A status word；live raw
 record 已物化时以 raw 为准，`item_flags` 只作为无 raw 合成对象的镜像。COM 同盟 gate 的
-`0x0801AA80(city, selector=0x10, kind=0x12, dst=0x020106A8)` 会把 selector 扩成
-`0x1030`，并把 kind `0x12` 转成 capability bit `0x0001`。
+`0x0801AA80(city, selector=0x10, kind=0x12, dst=0x020106A8)` 先在 selector
+`0x3000` gate、`0x08062344(owner)==city` 和 `0x08008E84(head)==0` 同时满足时
+预加入 owner 主将；随后才把 selector 扩成 `0x1030`，并把 kind `0x12` 转成仅用于
+city-chain 候选的 capability bit `0x0001`，合并表不去重并经 `0x0800BE30` 稳定排序。
 因为 `mode != 0` 分支还会按 `min(count, max(resident_count - 1, 0))`
 截断，COM 的前线调动/接收空城逻辑不会从有敌邻且有兵源或可征兵的城市抽到
 少于两名武将；只有一名 resident 的源城在该战争规划计数中返回 0。

@@ -64,7 +64,8 @@ diagnostic 必须 patch 该对象。
 势力崩溃或失去全部城市时，其他势力 target slot 中对它的引用会被清除，并同步
 raw byte。
 
-随时间写入有效目标的 planner 仍然开放。
+随时间写入目标的直接 caller、月度刷新节奏和单势力双次 planner 调用已经在声明
+范围内闭合；多年运行中的目标变化仍需矩阵验证。
 
 ### Active-war 入口 gate
 
@@ -175,13 +176,41 @@ focused audit 固定 direct caller、上层 xref、参数 bridge、函数体哈�
 洗牌 runtime mapping，并在该 setup path 写随机关系和攻击槽。它不是 candidate
 table，也不与 `0x08062260/0x0806202C` 合并成候选表任务。
 
-剩余开放项是长期 target planner 的完整 caller、更新节奏、mask/filter 作用和
-`force+0x08/+0x09` 写入解释。
+`0x0808937C` 之外的 target planner caller、更新节奏和 mask/filter 已按下节
+闭合；`force+0x08/+0x09` 的长期变化仍需完整矩阵验证。
 
-### 长期 target planner
+### 目标规划与月度调度
 
-当前 runtime 可以观察 target slot 变化，但完整 planning chain 尚未解释。因此，
-看似活跃不能证明 target selection 精确。
+当前已确认的调用链是：
+
+```text
+0x0807F4D4 -> 0x080635F0
+  fresh: 0x08062EA0 -> 0x08064ECC -> 0x08062260(0x20, 0xFF)
+       -> 0x08062F74 生成 0x02013507 势力表并执行 100 轮双随机交换
+  resume(bit 0x20): 从 0x02013506 继续
+  -> 0x0807F504 -> 0x0801A82C -> 0x0801A83E -> 0x0801A11C
+```
+
+`0x0801A11C` 对每个有效、非放浪且有本城的普通势力，先在 `0x0801A2AE`
+调用一次 `0x0800FF0C`，随后经 `0x08019FA8 -> 0x0801A06E` 再调用一次。
+特殊势力只到达外层调用；`0x02013500 bit 0x00020000` 的 UI 状态分支也可能在
+嵌套调用前返回。所有完成和跳过分支在 `0x0801A4B8` 增加
+`0x02013506`，索引指向 `0xFF` 后由 `0x0801A4E0` 清当前势力与 head work。
+
+`0x0800DCEC` 只读取月度缓存 `0x020106A0`，不在每次 planner 调用时重新统计；
+缓存不大于 9 时不消耗 RNG。继续时先调用 `0x08071500(3)`，仅当
+`officer_rank <= roll` 才调用第二个 `0x08071500(arg)`，第二次结果非零才放行。
+
+`0x0806202C(mask, base_or_excluded_force, candidate)` 的参数方向和 mask 位已经
+固定：`0x01` 选无效势力槽且跳过滤器，`0x02/0x10` 分别要求 base 到 candidate
+同盟期限非零/为零，`0x08/0x20` 分别要求 candidate 放浪状态非零/为零，
+`0x40` 要求 candidate 的 `0x080627F8(candidate, 0xFF)` 行扫描为零。所有
+`0x08062260`、`0x0806212C` 和 `0x08062234` 直接 caller 的固定 mask 已进入 ROM
+审计。
+
+当前 Python 已按这一 cadence 执行外层/嵌套 planner、月度计数缓存、势力表洗牌、
+resume index 和 sentinel epilogue。仍未闭合的是多年运行中的 target slot 变化与
+模拟器逐月对比，不能据此宣称整个战略 COM 完成。
 
 diagnostic 至少应记录：
 

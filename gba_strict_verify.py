@@ -3022,6 +3022,7 @@ def strategic_com_smoke() -> list[str]:
         dfn = structures.Officer(id=20, name='WeakDef', force_id=0, city_id=1, unit_soldiers=500, martial=10, leadership=10, training=10, morale=10)
         war_state = structures.GameState(cities=_complete_city_roster([src, dst]), forces=[player_force, com_force, gate_dummy], officers=[head, atk, dfn])
         _seed_strict_synthetic_runtime_raw(war_state)
+        strategic_ai.gba_force_candidate_count_cache_refresh_surface_08064ef4(war_state)
         tm = tm_mod.TurnManager(war_state, player_force_ids=[0])
         tm._process_force_turn(com_force)
         war_history = list(getattr(war_state, 'gba_last_strategic_com_history', []) or [])

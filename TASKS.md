@@ -30,31 +30,31 @@
 
 ## 当前迭代
 
-- 边界：把 `0x080AC004` 的七个直接 caller 全部追到上层事件入口，并分类每条
-  城市归属转换路径的触发条件、旧/新 owner 参数和玩家/COM 身份。
-- 状态：direct-caller 分类已闭合；独立事件本体与长期日志保持开放。
-- 实际证据：整部 ROM 的七个 direct caller、`0x08009924` 的 17 个 direct
-  caller、十二组上层 xref、七条参数 bridge、九段完整函数体 SHA-256、叛乱
-  文本指针/正文，以及 `0x080AC004` 的旧链移除、新链追加、owner byte、city
-  `+0x56` 和双 refresh 状态差分。
-- 实际分类：共享首将插入无主空城、旗揚げ、周期叛乱立即独立、周期叛乱战斗
-  胜利、mode-3 攻方胜利、单驻将登用转属特例、劝告成功吞并。
-- 实际修改：`rom_free_csv_runtime/strategic_ai.py`、
-  `rom_free_csv_runtime/strategic_ai_audit.py`、唯一事实源、`PROJECT_STATUS.md`、
-  `HANDOFF.md`、`docs/STRATEGY_AND_BATTLE_STATUS.md`、
-  `docs/TRACED_FORMULAS.md` 和本文件。
-- 实际验证：四个相关 ROM-anchored focused audit 全部通过；受版本控制 Python
-  编译 `110/110`。完整 strategic audit 在既有本地 TSV
-  `range_074_src_081E4E28_u16le.tsv` 缺失处停止；strategic smoke 仍在
-  `range_039_src_081E192C_u16le.tsv` 缺失处报告一个问题；source-only 回归仍为
-  `py_compile 68/68`、`package import 68/68`、entrypoints `12/19`，七个既有
-  entrypoint failure 和 matrix expected-hash mismatch 未改写。package manifest
-  regression 通过（scripts `68`、expected `4/4`）；turn regression 仍在既有
-  pre-extracted static city table 缺失处停止。
-- 明确边界：不把任一 owner-transfer caller 自动归为 COM 占领；不恢复
-  `_decide_neutral_expansion`；caller 分类不代执行尚未 Python 化的周期事件。
-- 下一步：进入 `0x0800FF0C` 长期 target-slot planning 的完整 caller、更新节奏、
-  mask/filter、状态输入与 `force+0x08/+0x09` 写入闭环。
+- 边界：闭合 `0x080635F0 -> 0x08062EA0/0x08062F74 -> 0x0801A11C`
+  月度势力调度、`0x0800FF0C` 全部 caller 与单势力双次调用，以及
+  `0x0806202C/0x08062260/0x0806212C/0x08062234` 的参数方向和固定 mask surface。
+- 状态：在声明范围内闭合；长期 target-slot 矩阵仍开放。
+- 实际证据：`0x0800FF0C` 的 direct caller 仅 `0x0801A2AE/0x0801A06E`；
+  fresh 月度路径刷新 `0x020106A0`、生成 `0x02013507` 并固定消耗 200 次 RNG，
+  resume 路径从 `0x02013506` 继续；普通势力执行外层与嵌套 planner，特殊势力和
+  已确认 UI early-return 只执行外层；`0x0801A4B8/0x0801A4E0` 已按 raw index
+  与 sentinel epilogue 接入。
+- 实际纠正：`0x0800DCEC` 读取缓存而不重算 count；`rank > roll` 才跳过；
+  `0x0806202C` 参数为 `(mask, base_or_excluded, candidate)`；mask `0x01` 选无效
+  势力槽并跳过滤器。完整战略审计还确认 `0x0801AA80` 会在 selector `0x3000`
+  gate、owner 主将所在城和 `0x08008E84` gate 通过时先加入主将，再追加受 kind
+  capability 过滤的 city-chain；两段不去重，最后统一稳定排序。
+- 实际修改：战略 Python、TurnManager、战略 audit、strict smoke、唯一事实源、
+  `PROJECT_STATUS.md`、`HANDOFF.md`、`docs/STRATEGY_AND_BATTLE_STATUS.md`、
+  `docs/TRACED_FORMULAS.md`、turn regression 基准和本文件。
+- 实际验证：caller/mask/sweep focused audit、完整 `0x0800FF0C` audit、实际
+  `0x08019FA8/0x08012968` tail、legacy-policy exclusion、`0x0801AA80` 主将预加入、
+  战略审计 226 项和战略 smoke 均通过；六剧本 72 个月 turn regression 在隔离
+  旧/新对照确认漂移来源后以当前 ROM 行为基准通过。详细结果见“当前验证记录”。
+- 下一步：用相同 ROM/RNG 初态运行多年 target-slot diagnostics，解释
+  `slot_first/slot_last/slot_uniques/target_modes/selected_targets`，再进入战场 COM。
+- 明确不包含：不把 `0x0808937C` 重新解释为 candidate table；不发明 target
+  repointing heuristic；本轮不宣称整个战略 COM 已完成。
 
 ## 协作仓库状态
 
@@ -103,17 +103,17 @@
 - strategic smoke 在合法本地 fixture 齐备时通过。
 - 长期玩家日志中的每次城市转属均能映射到已分类事件，不泄漏内部地址。
 
-### 闭合战略目标规划
+### 闭合战略目标规划的长期验证
 
-状态：开放。`0x0808937C` 已确认是 scenario random setup，不是 candidate table。
+状态：caller、月度 cadence、mask/filter 与单势力 planner 调用已闭合；多年
+target-slot 结果和模拟器逐月对比开放。`0x0808937C` 是 scenario random setup，
+不是 candidate table。
 
 所需工作：
 
-- 连接候选生成、目标评分、目标模式、外交状态、接触/战争 flag、关系、同盟、
-  地理和 slot 写入。
-- 解释 `0x08062260/0x0806202C` mask/filter 在每个 planning branch 的作用。
-- 确定更新节奏和全部 early-return gate。
-- 验证随边境变化，剧本加载时的陈旧目标会被替换。
+- 用 fixed-seed 多年 diagnostics 解释全部 slot 重写时点和消费结果。
+- 验证边境、同盟、战争、势力崩溃和剧本载入变化后的陈旧目标处理。
+- 与模拟器相同初态、相同 RNG 序列逐月比较 target mode、目标势力和目标城市。
 
 验收条件：
 
@@ -264,6 +264,11 @@ fixture，否则不得把完整矩阵提交到源码仓库。
 - CITY 四领域 editor 在声明范围内闭合。
 - active-war launch gate、formation staging 和 carried-resource initialization
   在声明范围内局部闭合。
+- `0x080635F0 -> 0x08062EA0/0x08062F74 -> 0x0801A11C` 月度势力顺序、
+  `0x020106A0` 缓存、`0x02013506/0x02013507` resume/order、200 次洗牌 RNG、
+  `0x0800FF0C` 外层/嵌套 caller 和 `0x0801A4B8/0x0801A4E0` 进度尾。
+- `0x0806202C/0x08062260/0x0806212C/0x08062234` 的参数方向、mask 位和全部
+  固定 mask caller；排除项是多年 target-slot 结果，不是调用链或 mask surface。
 
 不得把这份列表缩写成“战略 AI 完成”或“战斗完成”。
 
@@ -272,12 +277,16 @@ fixture，否则不得把完整矩阵提交到源码仓库。
 本轮 ROM-anchored focused 结果：
 
 ```text
-recruit relocate wrapper 0x0800A2AC: OK
-city owner-transfer caller families 0x080AC004: OK
-resource-balance neighbor helper 0x08010B08: OK
-cross-owner recruit/apply tail 0x08010BA4/0x0809ACA0: OK
+target planner cadence/candidate masks 0x080635F0/0x0806202C: OK
+force target planner 0x0800FF0C: OK
+runtime city-buffer tail 0x08019FA8/0x08012968: OK
+legacy faithful-COM policy exclusions: OK
+alliance candidate head preappend 0x0801AA80: OK
+strategic audit: 226/226 OK
+strategic smoke: problem_count 0
+all-scenario turn regression: OK, scenarios=6, months=72, expected=5/5
+all-scenario turn regression RNG calls: 152892
 tracked Python in-memory compile: 110/110
-full strategic audit: blocked by missing local range_074_src_081E4E28_u16le.tsv
 ```
 
 干净协作仓库直接结果：
@@ -286,26 +295,20 @@ full strategic audit: blocked by missing local range_074_src_081E4E28_u16le.tsv
 tracked forbidden files: 0
 tracked generated/junk directories: 0
 CSV game data audit: OK, entries=32, six scenarios
-player text source audit: OK
-war flow UI audit: OK
-war launch matrix audit: OK, checked=210
-battle UI audit: OK
-battle interactive flow audit: OK
-battle save/load audit: OK
 package manifest regression: OK, scripts=68, expected=4/4
 source-only py_compile: 68/68
 source-only package import: 68/68
 source-only entrypoints: 12/19
-strategic smoke: problem_count 1, missing range_039_src_081E192C_u16le.tsv
-all-scenario turn regression: missing pre-extracted static city table
 ```
 
 source-only entrypoint 的七个失败仍是 save-schema、quality-corpus、playthrough、
 RNG-fixture、WRAM-snapshot、save-payload 和 manual-parity；matrix JSON 当前为
 `2410` bytes / `721902518396bb4d01cd33c7a948d2e67130d2c4dbbb6394c0496404cf942ad6`，
 与 expected `2403` bytes / `65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a`
-不符。干净仓库不宣称需要本地 ROM 或提取 fixture 的测试通过；对应行为变化审核前，
-不得直接更新 expected hash。
+不符。战略 turn regression 的五项基准已在相同 fixture 下隔离重放旧提交，确认旧实现
+精确重现旧基准，并确认新旧 scenario/month/annual/COM 顶层不变量一致后更新；这不改变
+source-only entrypoint 的既有 expected-hash 漂移。干净仓库不宣称需要本地 ROM 或提取
+fixture 的测试在无 fixture 环境通过。
 
 ## 当前禁止的结论
 

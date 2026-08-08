@@ -25795,6 +25795,172 @@ def audit_candidate_count_08062260() -> None:
     _assert(count == 0, f"mask 0x30 should reject wandering candidates, got {count}")
 
 
+def audit_target_planner_cadence_and_candidate_masks_080635f0_0806202c() -> None:
+    _assert(GBA_ROM_PATH.is_file(), f"ROM fixture missing: {GBA_ROM_PATH}")
+    rom = GBA_ROM_PATH.read_bytes()
+
+    _assert(
+        _thumb_bl_call_sites(rom, strategic_ai_module.GBA_FORCE_CANDIDATE_FILTER_0806202C_ADDR)
+        == strategic_ai_module.GBA_FORCE_CANDIDATE_FILTER_DIRECT_CALL_SITES,
+        "0x0806202C direct caller set changed",
+    )
+    count_calls = tuple(strategic_ai_module.GBA_FORCE_CANDIDATE_COUNT_FIXED_MASK_CALLS)
+    _assert(
+        _thumb_bl_call_sites(rom, strategic_ai_module.GBA_FORCE_CANDIDATE_COUNT_08062260_ADDR)
+        == tuple(int(row[0]) for row in count_calls),
+        "0x08062260 direct caller set changed",
+    )
+    for call_site, setup_addr, mask, _label in count_calls:
+        _assert(_thumb_bl_target(rom, int(call_site) - GBA_ROM_BASE) == strategic_ai_module.GBA_FORCE_CANDIDATE_COUNT_08062260_ADDR, f"0x08062260 target changed at {int(call_site):#010x}")
+        _assert(_rom_u16_at(rom, int(setup_addr)) == 0x2000 | int(mask), f"0x08062260 mask changed at {int(call_site):#010x}")
+
+    list_calls = tuple(strategic_ai_module.GBA_FORCE_CANDIDATE_LIST_FIXED_MASK_CALLS)
+    wrapper_calls = tuple(strategic_ai_module.GBA_FORCE_CANDIDATE_LIST_WRAPPER_FIXED_MASK_CALLS)
+    _assert(
+        _thumb_bl_call_sites(rom, strategic_ai_module.GBA_FORCE_CANDIDATE_LIST_BUILD_0806212C_ADDR)
+        == strategic_ai_module.GBA_FORCE_CANDIDATE_LIST_BUILD_DIRECT_CALL_SITES,
+        "0x0806212C direct caller set changed",
+    )
+    _assert(
+        _thumb_bl_call_sites(rom, strategic_ai_module.GBA_FORCE_CANDIDATE_LIST_WRAPPER_08062234_ADDR)
+        == tuple(int(row[0]) for row in wrapper_calls),
+        "0x08062234 direct caller set changed",
+    )
+    for call_site, setup_addr, mask, _label in list_calls + wrapper_calls:
+        _assert(_rom_u16_at(rom, int(setup_addr)) == 0x2000 | int(mask), f"candidate-list mask changed at {int(call_site):#010x}")
+
+    mask_surface = dict(strategic_ai_module.gba_force_candidate_mask_usage_surface_0806202c_08062260())
+    _assert(mask_surface["argument_order"] == ("mask_u16", "base_or_excluded_force_u8", "candidate_force_u8"), "0x0806202C argument order mismatch")
+    _assert(set(mask_surface["mask_bits"]) == {0x01, 0x02, 0x08, 0x10, 0x20, 0x40}, "0x0806202C mask bit surface mismatch")
+
+    base_force = SimpleNamespace(id=0, head_officer_id=1, alliance_terms={1: 1}, wandering_pending_city_id=-1, gba_runtime_raw_record=b"")
+    candidate_force = SimpleNamespace(id=1, head_officer_id=2, alliance_terms={}, wandering_pending_city_id=-1, gba_runtime_raw_record=b"")
+    asymmetric_state = SimpleNamespace(forces=[base_force, candidate_force], gba_force_contact_matrix_02010bd8_raw=bytes(GBA_FORCE_CONTACT_MATRIX_SIZE))
+    forward = strategic_ai_module.gba_force_candidate_list_build_0806212c(asymmetric_state, 0x02, 0)
+    _assert(tuple(forward["candidate_buffer"]) == (1, 0xFF), f"0x0806202C base->candidate alliance orientation mismatch: {forward}")
+    base_force.alliance_terms = {}
+    candidate_force.alliance_terms = {0: 1}
+    reverse_only = strategic_ai_module.gba_force_candidate_list_build_0806212c(asymmetric_state, 0x02, 0)
+    _assert(tuple(reverse_only["candidate_buffer"]) == (0xFF,), f"0x0806202C incorrectly read candidate->base alliance: {reverse_only}")
+
+    for start_addr, end_addr, expected_sha256 in (
+        (0x08019FA8, 0x0801A11C, "39c26876de2dde291be595c63dd7ee0536c0879ae45fa38a42e2a72782022a6d"),
+        (0x0801A11C, 0x0801A506, "7eb7ec5c144dafe3a2b38a0e4fe112bacab560af02c2bd51703912e6654c2958"),
+        (0x08062F74, 0x080630BC, "11561e98148a8e269d23e7d7823a3c0e1200688c5d47562451a9d5abbb4dca20"),
+        (0x0800DCEC, 0x0800DD6A, "19252e20aa911a42ea6f5a6f485a34148cb0d3b095f7a2e37e5330750886e621"),
+        (0x0807F4D8, 0x0807F508, "1f41bd7488a949afb50a89b54662a8fe16edd4ffb60b071b01643eef8dbc8c15"),
+    ):
+        actual = hashlib.sha256(rom[int(start_addr) - GBA_ROM_BASE:int(end_addr) - GBA_ROM_BASE]).hexdigest()
+        _assert(actual == expected_sha256, f"planner cadence body changed at {int(start_addr):#010x}: {actual}")
+
+    for target, callers in (
+        (strategic_ai_module.GBA_STRATEGIC_COM_MONTHLY_ROOT_080635F0_ADDR, (0x0807F4D4,)),
+        (strategic_ai_module.GBA_STRATEGIC_COM_MONTH_ADVANCE_08062EA0_ADDR, (0x0806360C,)),
+        (strategic_ai_module.GBA_STRATEGIC_COM_FORCE_ORDER_BUILD_08062F74_ADDR, (0x08063610,)),
+        (strategic_ai_module.GBA_STRATEGIC_COM_COUNT_CACHE_REFRESH_08064ECC_ADDR, (0x08062F38,)),
+        (strategic_ai_module.GBA_STRATEGIC_COM_SWEEP_GATE_0801A82C_ADDR, (0x0807F504,)),
+        (strategic_ai_module.GBA_STRATEGIC_COM_FORCE_SWEEP_0801A11C_ADDR, (0x0801A83E,)),
+        (strategic_ai_module.GBA_FORCE_PROFILE_AUTO_DIPLOMACY_CALLER_08019FA8_ADDR, (0x0801A3AA, 0x0801A3E0)),
+        (strategic_ai_module.GBA_FORCE_TARGET_PLANNER_0800FF0C_ADDR, strategic_ai_module.GBA_FORCE_TARGET_PLANNER_DIRECT_CALL_SITES),
+    ):
+        _assert(_thumb_bl_call_sites(rom, int(target)) == tuple(callers), f"planner cadence callers changed for {int(target):#010x}")
+
+    _assert(
+        _thumb_bl_targets_in_range(rom, 0x08062F74, 0x080630BC)
+        == ((0x08062F96, 0x080609B0), (0x08062FAA, 0x08060A40), (0x0806302A, 0x08071500), (0x0806303A, 0x08071500)),
+        "0x08062F74 force-order BL sequence changed",
+    )
+    _assert(
+        _thumb_bl_targets_in_range(rom, 0x0800DCEC, 0x0800DD6A)
+        == ((0x0800DD06, 0x080615D0), (0x0800DD20, 0x080609B0), (0x0800DD2A, 0x080068E0), (0x0800DD32, 0x08071500), (0x0800DD48, 0x08071500)),
+        "0x0800DCEC gate BL sequence changed",
+    )
+    _assert(_rom_u32_at(rom, 0x0800DD58) == GBA_FORCE_GLOBAL_CANDIDATE_COUNT_020106A0_ADDR, "0x0800DCEC cache literal changed")
+    _assert((_rom_u16_at(rom, 0x0800DD16), _rom_u16_at(rom, 0x0800DD3E), _rom_u16_at(rom, 0x0800DD40), _rom_u16_at(rom, 0x0800DD50), _rom_u16_at(rom, 0x0800DD52)) == (0x2909, 0x4281, 0xD80C, 0x2800, 0xD104), "0x0800DCEC comparison branches changed")
+    _assert((_rom_u16_at(rom, 0x0801A4BE), _rom_u16_at(rom, 0x0801A4C0), _rom_u16_at(rom, 0x0801A4D0)) == (0x798A, 0x1C51, 0x7181), "0x0801A4B8 index increment instructions changed")
+    _assert((_rom_u32_at(rom, 0x0801A4D4), _rom_u32_at(rom, 0x0801A4F0), _rom_u32_at(rom, 0x0801A4F4), _rom_u32_at(rom, 0x0801A4F8)) == (GBA_GLOBAL_RUNTIME_02013500_ADDR, GBA_STRATEGIC_COM_CURRENT_FORCE_BYTE_0201069C_ADDR, GBA_GLOBAL_COM_CANDIDATE_THRESHOLD_OFFICER_0201069E_ADDR, 0x0000FFFF), "0x0801A4B8/0x0801A4E0 literals changed")
+
+    class RecordingZeroRng:
+        def __init__(self) -> None:
+            self.calls: list[int] = []
+
+        def rand(self, n: int) -> int:
+            self.calls.append(int(n))
+            return 0
+
+    state = build_scenario(0)
+    zero_rng = RecordingZeroRng()
+    schedule = dict(strategic_ai_module.gba_strategic_com_force_sweep_schedule_surface_080635f0(state, zero_rng))
+    refresh = dict(schedule["count_refresh_08064ef4"])
+    order = dict(schedule["force_order_build_08062f74"])
+    _assert(refresh["args"] == (0x20, 0xFF) and refresh["count"] == 18, f"0x020106A0 opening cache mismatch: {refresh}")
+    _assert(order["rng_call_count"] == 200 and len(zero_rng.calls) == 200, "0x08062F74 must consume two RNG calls for each of 100 rounds")
+    _assert(tuple(schedule["dispatch_order"]) == tuple(order["order"]), "fresh force sweep order mismatch")
+    advance = dict(strategic_ai_module.gba_strategic_com_force_sweep_index_advance_surface_0801a4b8(state))
+    _assert((advance["index_before"], advance["index_after"]) == (0, 1), f"0x0801A4B8 index advance mismatch: {advance}")
+    raw_after_advance = bytes(state.gba_global_02013500_raw)
+    _assert(raw_after_advance[6] == 1 and state.gba_strategic_com_force_order_index_02013506 == 1, "0x0801A4B8 raw/typed index mirrors diverged")
+    raw_reset = bytearray(raw_after_advance)
+    raw_reset[6] = 0
+    state.gba_global_02013500_raw = bytes(raw_reset)
+    state.gba_strategic_com_force_order_index_02013506 = 0
+    force0 = state.get_force(0)
+    _assert(force0 is not None, "scenario 0 force 0 missing")
+    cadence = dict(strategic_ai_module.gba_force_target_planner_cadence_surface_0801a11c(state, force0))
+    _assert(tuple(cadence["planner_call_sites"]) == (0x0801A2AE, 0x0801A06E), f"normal force planner cadence mismatch: {cadence}")
+
+    resume_raw = bytearray(state.gba_global_02013500_raw)
+    resume_flags = int.from_bytes(resume_raw[:4], "little") | 0x20
+    resume_raw[:4] = int(resume_flags).to_bytes(4, "little")
+    resume_raw[6] = 2
+    state.gba_global_02013500_raw = bytes(resume_raw)
+    state.gba_force_candidate_count_020106a0 = 77
+
+    class NoRng:
+        def rand(self, n: int) -> int:
+            raise AssertionError(f"resume schedule unexpectedly called RNG({n})")
+
+    resume = dict(strategic_ai_module.gba_strategic_com_force_sweep_schedule_surface_080635f0(state, NoRng()))
+    _assert(resume["month_advance_and_order_build_branch"] == "skipped_resume", f"resume branch mismatch: {resume}")
+    _assert(resume["count_refresh_08064ef4"] is None and resume["force_order_build_08062f74"] is None, "resume branch rebuilt count/order")
+    _assert(state.gba_force_candidate_count_020106a0 == 77, "resume branch rewrote cached count")
+    _assert(tuple(resume["dispatch_order"]) == tuple(order["order"])[2:], "resume force order did not start at 0x02013506")
+
+    gate_state = SimpleNamespace(
+        forces=[SimpleNamespace(id=0, head_officer_id=0, wandering_pending_city_id=-1, gba_runtime_raw_record=bytes([0, 0, 0xFF]) + bytes(0x35))],
+        gba_global_02013500_raw=bytes(GBA_GLOBAL_RUNTIME_02013500_SIZE),
+        gba_force_candidate_count_020106a0=9,
+    )
+    no_calls = RecordingZeroRng()
+    cached_skip = dict(strategic_ai_module._force_target_planner_gate_0800dcec(gate_state, 0, no_calls, 3))
+    _assert(cached_skip["global_force_count_020106a0"] == 9 and cached_skip["skip"] is True and not no_calls.calls, f"0x0800DCEC must read cached count before RNG: {cached_skip}")
+    gate_state.forces[0].head_officer_id = 500
+    gate_state.gba_force_candidate_count_020106a0 = 21
+
+    class RankRng:
+        def __init__(self) -> None:
+            self.calls: list[int] = []
+
+        def rand(self, n: int) -> int:
+            self.calls.append(int(n))
+            return 2
+
+    rank_rng = RankRng()
+    rank_skip = dict(strategic_ai_module._force_target_planner_gate_0800dcec(gate_state, 0, rank_rng, 3))
+    _assert(rank_skip["officer_rank"] == 3 and rank_skip["random_roll_08071500_3"] == 2 and rank_skip["skip"] is True, f"0x0800DCEC rank>roll branch mismatch: {rank_skip}")
+    _assert(rank_rng.calls == [3], "0x0800DCEC rank skip consumed the second RNG call")
+
+    terminal_raw = bytearray(state.gba_global_02013500_raw)
+    terminal_index = len(tuple(order["order"]))
+    terminal_raw[6] = terminal_index
+    state.gba_global_02013500_raw = bytes(terminal_raw)
+    state.gba_strategic_com_current_force_byte_0201069c = 3
+    state.gba_global_0201069e = 42
+    epilogue = dict(strategic_ai_module.gba_strategic_com_force_sweep_epilogue_surface_0801a4e0(state))
+    _assert(epilogue["sentinel_reached"] is True and epilogue["indexed_value"] == 0xFF, f"0x0801A4E0 sentinel gate mismatch: {epilogue}")
+    _assert(state.gba_strategic_com_current_force_byte_0201069c == 0xFF and state.gba_global_0201069e == 0xFFFF, "0x0801A4E0 did not clear current force globals")
+
+
 def audit_static_neighbor_slots_080aaacc() -> None:
     state = build_scenario(0)
     city = state.get_city(6)
@@ -26339,6 +26505,7 @@ def audit_global_runtime_work_header_sync_02013500() -> None:
     planner_state = build_scenario(0)
     force = planner_state.get_force(0)
     _assert(force is not None, "scenario 0 force 0 missing")
+    strategic_ai_module.gba_force_candidate_count_cache_refresh_surface_08064ef4(planner_state)
     detail = dict(_force_target_planner_0800ff0c(planner_state, force, FixedRng([0, 1, 99])))
     sub = dict(detail.get("alliance_subplanner", {}))
     _assert(detail.get("alliance_planner_mode") == "executed", f"production planner alliance subplanner did not execute: {detail}")
@@ -26348,7 +26515,7 @@ def audit_global_runtime_work_header_sync_02013500() -> None:
 
 def audit_force_target_planner_0800ff0c() -> None:
     forces = [_planner_force(i, 20 + i) for i in range(21)]
-    forces[0] = _planner_force(0, 10, alliance=6)
+    forces[0] = _planner_force(0, 0, alliance=6)
     forces[5].cities = [5]
     forces[0].is_frontier_tribe = True
     forces[5].is_frontier_tribe = True
@@ -26361,6 +26528,7 @@ def audit_force_target_planner_0800ff0c() -> None:
         gba_force_contact_matrix_02010bd8_raw=bytes(GBA_FORCE_CONTACT_MATRIX_SIZE),
         gba_global_02013500_raw=bytes(GBA_GLOBAL_RUNTIME_02013500_SIZE),
         gba_scenario_header_raw=bytes(0xA4),
+        gba_force_candidate_count_020106a0=21,
         gba_force_target_planner_history=[],
     )
     _force_contact_matrix_set_bit0_pair_0806258c(state, 0, 5)
@@ -26402,6 +26570,7 @@ def audit_force_target_planner_0800ff0c() -> None:
         gba_force_contact_matrix_02010bd8_raw=bytes(GBA_FORCE_CONTACT_MATRIX_SIZE),
         gba_global_02013500_raw=bytes(raw_special_global),
         gba_scenario_header_raw=bytes(0xA4),
+        gba_force_candidate_count_020106a0=21,
         gba_force_target_planner_history=[],
     )
     raw_special_detail = dict(_force_target_planner_0800ff0c(raw_special_state, raw_special_forces[0], FixedRng([0, 1])))
@@ -26410,12 +26579,12 @@ def audit_force_target_planner_0800ff0c() -> None:
     _assert(raw_special_detail.get("reason") == "0x0800DCEC skipped special force", f"0x0800DCEC raw-special skip mismatch: {raw_special_detail}")
 
     officer = SimpleNamespace(
-        id=100,
+        id=0,
         profile_hidden_traits_word=(2 << 3) | (4 << 6),
         gba_profile_raw_record=b"",
     )
     priority_forces = [_planner_force(i, 40 + i) for i in range(21)]
-    priority_forces[0] = _planner_force(0, 100)
+    priority_forces[0] = _planner_force(0, 0)
     priority_forces[0].directed_relations = {8: 50}
     priority_forces[8].force_composite_summary = 5000
     priority_forces[9].force_composite_summary = 2900
@@ -26427,6 +26596,7 @@ def audit_force_target_planner_0800ff0c() -> None:
         gba_global_02013500_raw=bytes(GBA_GLOBAL_RUNTIME_02013500_SIZE),
         gba_scenario_header_raw=bytes(0xA4),
         gba_work_0201bb17_raw=bytes(range(8)),
+        gba_force_candidate_count_020106a0=21,
         gba_force_target_planner_history=[],
     )
     priority_detail = dict(_force_target_planner_0800ff0c(priority_state, priority_forces[0], FixedRng([0, 1])))
@@ -26435,7 +26605,7 @@ def audit_force_target_planner_0800ff0c() -> None:
     _assert(bytes(priority_forces[0].gba_runtime_raw_record)[0x09] == 8, "priority branch raw +0x09 mismatch")
 
     alliance_forces = [_planner_force(i, 60 + i) for i in range(21)]
-    alliance_forces[0] = _planner_force(0, 10)
+    alliance_forces[0] = _planner_force(0, 0)
     alliance_forces[5] = _planner_force(5, 65, attack=6)
     alliance_forces[5].cities = [5]
     alliance_forces[0].directed_relations = {i: 90 for i in range(21)}
@@ -26454,6 +26624,7 @@ def audit_force_target_planner_0800ff0c() -> None:
         gba_force_contact_matrix_02010bd8_raw=bytes(GBA_FORCE_CONTACT_MATRIX_SIZE),
         gba_global_02013500_raw=bytes(global_raw),
         gba_scenario_header_raw=bytes(header_raw),
+        gba_force_candidate_count_020106a0=21,
         gba_force_target_planner_history=[],
     )
     _force_contact_matrix_set_bit0_pair_0806258c(alliance_state, 0, 5)
@@ -26469,7 +26640,7 @@ def audit_force_target_planner_0800ff0c() -> None:
     _assert(bytes(alliance_forces[0].gba_runtime_raw_record)[0x08] == 5, "alliance subplanner raw +0x08 mismatch")
 
     early_forces = [_planner_force(i, 90 + i) for i in range(21)]
-    early_forces[0] = _planner_force(0, 10, alliance=5)
+    early_forces[0] = _planner_force(0, 0, alliance=5)
     early_forces[0].directed_relations = {i: 90 for i in range(21)}
     early_forces[0].directed_relations[6] = 70
     early_global = bytearray(GBA_GLOBAL_RUNTIME_02013500_SIZE)
@@ -26485,6 +26656,7 @@ def audit_force_target_planner_0800ff0c() -> None:
         gba_force_contact_matrix_02010bd8_raw=bytes(GBA_FORCE_CONTACT_MATRIX_SIZE),
         gba_global_02013500_raw=bytes(early_global),
         gba_scenario_header_raw=bytes(early_header),
+        gba_force_candidate_count_020106a0=21,
         gba_force_target_planner_history=[],
     )
     _force_contact_matrix_set_bit0_pair_0806258c(early_state, 0, 6)
@@ -26595,7 +26767,7 @@ def _make_city_buffer_dispatch_state_for_audit(
         forces.append(
             SimpleNamespace(
                 id=force_id,
-                head_officer_id=500 + force_id,
+                head_officer_id=0 if force_id == 0 else 500 + force_id,
                 is_frontier_tribe=(special and force_id == 0),
                 gba_runtime_raw_record=bytes(raw),
             )
@@ -26625,6 +26797,7 @@ def _make_city_buffer_dispatch_state_for_audit(
         gba_strategic_com_current_force_byte_0201069c=0,
         gba_global_02013500_raw=bytes(global_raw),
         gba_force_contact_matrix_02010bd8_raw=bytes(GBA_FORCE_CONTACT_MATRIX_SIZE),
+        gba_force_candidate_count_020106a0=21,
     )
 
 
@@ -34062,7 +34235,8 @@ def audit_strategic_com_runtime_city_buffer_tail_08019fa8_08012968() -> None:
         "build_scenario must initialize 0x0201C44C city flag mirror",
     )
     force = state.forces[0]
-    history = strategic_ai_module.execute_strategic_com_turn(state, force, RomRng(5), allow_war=True, max_actions=1)
+    strategic_ai_module.gba_force_candidate_count_cache_refresh_surface_08064ef4(state)
+    history = strategic_ai_module.execute_strategic_com_turn(state, force, RomRng(1), allow_war=True, max_actions=1)
     tail_rows = tuple(row for row in history if dict(row).get("action") == "gba_com_city_buffer_tail_08019fa8")
     _assert(tail_rows, f"0x08019FA8 runtime tail did not record city-buffer tail history: {history}")
     trace = dict(tail_rows[0].get("trace") or {})
@@ -34071,7 +34245,7 @@ def audit_strategic_com_runtime_city_buffer_tail_08019fa8_08012968() -> None:
     _assert(trace.get("target_planner_addr") == GBA_FORCE_TARGET_PLANNER_0800FF0C_ADDR, f"0x08019FA8 tail missing 0x0800FF0C addr: {trace}")
     _assert(trace.get("city_buffer_dispatch_addr") == GBA_STRATEGIC_COM_CITY_BUFFER_DISPATCH_08012968_ADDR, f"0x08019FA8 tail missing 0x08012968 addr: {trace}")
     _assert(trace.get("city_buffer_second_dispatch_addr") == GBA_STRATEGIC_COM_RUNTIME_CITY_BUFFER_SECOND_DISPATCH_08012B74_ADDR, f"0x08019FA8 tail missing 0x08012B74 addr: {trace}")
-    _assert(trace.get("executed") is True, f"0x08019FA8 tail should execute for scenario 0 force 0 seed 5: {trace}")
+    _assert(trace.get("executed") is True, f"0x08019FA8 tail should execute for scenario 0 force 0 seed 1: {trace}")
     _assert(trace.get("native_call_pending") is False, f"0x08019FA8 tail should close decoded native pending: {trace}")
     buffer_build = dict(trace.get("city_buffer_build_0801a2b2") or {})
     loop_trace = dict(trace.get("city_command_loop_0801a084") or {})
@@ -34120,6 +34294,7 @@ def audit_strategic_com_runtime_city_buffer_tail_08019fa8_08012968() -> None:
 def audit_allow_war_com_turn_skips_legacy_python_nonwar_policy() -> None:
     state = build_scenario(0)
     force = state.forces[0]
+    strategic_ai_module.gba_force_candidate_count_cache_refresh_surface_08064ef4(state)
     forbidden_names = (
         "_decide_neutral_expansion",
         "_decide_redeploy",
@@ -34172,6 +34347,7 @@ def audit_allow_war_com_turn_skips_legacy_python_nonwar_policy() -> None:
 def audit_public_com_turn_without_war_skips_legacy_python_nonwar_policy() -> None:
     state = build_scenario(0)
     force = state.forces[0]
+    strategic_ai_module.gba_force_candidate_count_cache_refresh_surface_08064ef4(state)
     forbidden_names = (
         "_decide_neutral_expansion",
         "_decide_redeploy",
@@ -34357,9 +34533,9 @@ def audit_strategic_com_city_buffer_candidate_build_0800dc88() -> None:
         selector_count=4,
     )
     _assert(executed["branch"] == "candidate_select_0800db3c_executed", f"0x0800DC88 executed branch mismatch: {executed}")
-    _assert(tuple(executed["candidate_ids_after_0801aa80"]) == (10, 11, 12), f"0x0800DC88 0x0801AA80 candidate ids mismatch: {executed}")
+    _assert(tuple(executed["candidate_ids_after_0801aa80"]) == (10, 10, 11, 12), f"0x0800DC88 0x0801AA80 candidate ids mismatch: {executed}")
     _assert(executed["candidate_select_0800db3c"]["target"] == GBA_STRATEGIC_COM_CITY_BUFFER_PROCESS_CANDIDATE_SELECT_0800DB3C_ADDR, f"0x0800DC88 select target mismatch: {executed}")
-    _assert(tuple(executed["candidate_buffer_after_0800db3c"]) == (10, 12, 11, 0xFFFF), f"0x0800DC88 executed buffer mismatch: {executed}")
+    _assert(tuple(executed["candidate_buffer_after_0800db3c"]) == (10, 10, 12, 11, 0xFFFF), f"0x0800DC88 executed buffer mismatch: {executed}")
     _assert(not tuple(executed["pending_native_blocks"]), f"0x0800DC88 should not leave DB3C pending: {executed}")
 
     recorded = gba_strategic_com_city_buffer_candidate_build_surface_0800dc88(
@@ -34779,7 +34955,7 @@ def audit_strategic_com_city_buffer_process_0801256c() -> None:
     _assert(process["selected_metric_0801256c"] == 4, f"0x0801256C selected metric mismatch: {process}")
     _assert(process["sort_mode_0800bef4"] == 0, f"0x0801256C sort mode mismatch: {process}")
     _assert(process["candidate_build_0800dc88"]["trace"]["addr"] == GBA_STRATEGIC_COM_CITY_BUFFER_PROCESS_CANDIDATE_BUILD_0800DC88_ADDR, f"0x0801256C missing 0x0800DC88 trace: {process}")
-    _assert(tuple(process["candidate_build_0800dc88"]["trace"]["candidate_ids_after_0801aa80"]) == (10, 11, 12), f"0x0801256C candidate builder ids mismatch: {process}")
+    _assert(tuple(process["candidate_build_0800dc88"]["trace"]["candidate_ids_after_0801aa80"]) == (10, 10, 11, 12), f"0x0801256C candidate builder ids mismatch: {process}")
     _assert(tuple(process["candidate_buffer_after_truncate_020106a8"]) == (11, 12, 10, 0xFFFF), f"0x0801256C final candidate buffer mismatch: {process}")
     _assert(process["marker_fill_0806af04"]["args"] == (GBA_STRATEGIC_COM_CITY_BUFFER_PROCESS_MOVE_WORK_02010A10_ADDR, 3, 1), f"0x0801256C marker fill args mismatch: {process}")
     _assert(process["move_setup_08011ecc"]["args"] == (0, 1, 0), f"0x0801256C move setup args mismatch: {process}")
@@ -37362,6 +37538,7 @@ def audit_force_profile_auto_diplomacy_08015e20() -> None:
         gba_scenario_header_raw=bytes(0xA4),
         gba_work_0201bb07_raw=b"",
         gba_work_0201bb17_raw=b"",
+        gba_force_candidate_count_020106a0=21,
     )
     state.get_force = lambda fid: forces[int(fid)] if 0 <= int(fid) < len(forces) else None
     state.get_city = lambda cid: city if int(cid) == 0 else None
@@ -37991,8 +38168,16 @@ def audit_city_selector_builder_0800a7d0_0800aa24() -> None:
     )
     alliance_builder_targets = _thumb_bl_targets_in_range(rom, GBA_STRATEGIC_COM_ALLIANCE_CANDIDATE_BUILDER_ADDR, 0x0801ABC0)
     _assert(
-        (0x0801AB7C, GBA_CITY_SELECTOR_BUILDER_CORE_0800A7D0_ADDR) in alliance_builder_targets,
-        "0x0801AA80 no longer appends city-chain candidates through 0x0800A7D0",
+        alliance_builder_targets == (
+            (0x0801AAD2, GBA_CITY_OWNER_FORCE_GETTER_080A8960_ADDR),
+            (0x0801AAE4, GBA_FORCE_VALID_WORD_GETTER_080609B0_ADDR),
+            (0x0801AB0E, GBA_FORCE_VALID_HEAD_OFFICER_CITY_HELPER_ADDR),
+            (0x0801AB26, GBA_OFFICER_SELECTOR_08008E84_ADDR),
+            (0x0801AB3A, GBA_FORCE_VALID_WORD_GETTER_080609B0_ADDR),
+            (0x0801AB7C, GBA_CITY_SELECTOR_BUILDER_CORE_0800A7D0_ADDR),
+            (0x0801ABA8, GBA_AUTO_DIPLOMACY_SORT_BY_MODE_0800BE30_ADDR),
+        ),
+        "0x0801AA80 owner/head preappend, city-chain append, or sort call chain changed",
     )
 
     def officer(oid: int, next_id: int = -1, status: int = 0, capability: int = 0) -> SimpleNamespace:
@@ -38095,7 +38280,9 @@ def audit_city_selector_builder_0800a7d0_0800aa24() -> None:
     _assert(mode23_sort["candidate_buffer_after_sort"] == (43, 42), "0x0800BE30 mode 0x23 descending sort mismatch")
 
     head_force = SimpleNamespace(id=1, head_officer_id=20, head_city_id=1, wandering_pending_city_id=0xFF, gba_runtime_raw_record=bytes(0x38))
-    head_city = SimpleNamespace(id=1, force_id=1, head_owned_officer_id=21, gba_runtime_raw_record=bytes(0x5C))
+    head_city_raw = bytearray(0x5C)
+    head_city_raw[0x18] = 1
+    head_city = SimpleNamespace(id=1, force_id=1, head_owned_officer_id=21, gba_runtime_raw_record=bytes(head_city_raw))
     head_officer = officer(20, capability=0)
     head_officer.status_b09 = 1
     chain_officer = officer(21, capability=1)
@@ -38103,6 +38290,11 @@ def audit_city_selector_builder_0800a7d0_0800aa24() -> None:
     sorted_alliance_ids = tuple(int(getattr(off, "id", -1)) for off in _alliance_candidate_officers_0801aa80(alliance_state, head_city, 0x10, 0x12))
     _assert(sorted_alliance_ids == (21, 20), "0x0801AA80 should sort candidates through 0x0800BE30(kind=0x12, flag=0)")
     last = dict(getattr(alliance_state, "gba_last_alliance_candidate_builder_0801aa80", {}) or {})
+    _assert(last.get("owner_force_080a8960") == 1, "0x0801AA80 owner-force read mismatch")
+    _assert(last.get("head_officer_id_080609b0") == 20, "0x0801AA80 owner head-officer read mismatch")
+    _assert(last.get("head_city_08062344") == 1 and last.get("head_busy_08008e84") == 0, "0x0801AA80 head preappend gates mismatch")
+    _assert(last.get("head_preappended") is True, "0x0801AA80 should preappend the ready owner head officer")
+    _assert(last.get("city_chain_candidate_ids_0800a7d0") == (21,), "0x0801AA80 city-chain append mismatch")
     _assert(last.get("candidate_ids_before_sort") == (20, 21), "0x0801AA80 pre-sort candidate order mismatch")
     _assert(last.get("candidate_ids_after_sort") == (21, 20), "0x0801AA80 post-sort candidate order mismatch")
 
@@ -38467,18 +38659,25 @@ def audit_active_war_slot_launch_decision_0808f1d8() -> None:
         slots = list(neighbors)[:6]
         while len(slots) < 6:
             slots.append(0xFF)
+        city_raw = bytearray(_city_raw_with_soldiers_080a8724(soldiers))
+        city_raw[0x18] = int(force_id) & 0xFF
         return SimpleNamespace(
             id=int(cid), name=name, force_id=int(force_id), head_owned_officer_id=int(head_id),
             next_owned_city_id=-1, connected_cities=list(neighbors), static_neighbor_slots=slots,
             draft_pool=int(soldiers), gold=5000, food=5000,
             horses=0, crossbows=0, strong_crossbows=0, auto_crossbows=0, battering_rams=0, catapults=0,
             sanzoku=0, toboku=0, development=100, flood_control=100, city_class=1,
-            population=5000, loyalty_people=80, merchant_bits=0, gba_runtime_raw_record=_city_raw_with_soldiers_080a8724(soldiers),
+            population=5000, loyalty_people=80, merchant_bits=0, gba_runtime_raw_record=bytes(city_raw),
         )
 
     city0 = make_city(0, "source", 0, 1, [1, 2], 80)
     city1 = make_city(1, "target", 1, 20, [0], 30)
     city2 = make_city(2, "third_city", 2, 30, [0], 10)
+    cities = [city0, city1, city2]
+    cities.extend(
+        make_city(city_id, f"unused_city{city_id}", 0xFF, 0xFFFF, [], 0)
+        for city_id in range(3, GBA_CITY_CONTACT_MATRIX_COUNT)
+    )
     city0.stationed_officers = list(range(1, 9))
     city1.stationed_officers = [20]
     city2.stationed_officers = [30]
@@ -38504,10 +38703,10 @@ def audit_active_war_slot_launch_decision_0808f1d8() -> None:
     officers.append(make_officer(30, "third30", 2, 2, 1000, 0))
 
     officer_by_id = {int(getattr(off, "id", -1)): off for off in officers}
-    city_by_id = {0: city0, 1: city1, 2: city2}
+    city_by_id = {int(getattr(city, "id", -1)): city for city in cities}
     force_by_id = {0: force0, 1: force1, 2: force2}
     state = SimpleNamespace(
-        forces=[force0, force1, force2], cities=[city0, city1, city2], officers=officers,
+        forces=[force0, force1, force2], cities=cities, officers=officers,
         gba_force_contact_matrix_02010bd8_raw=bytes(GBA_FORCE_CONTACT_MATRIX_SIZE),
         gba_global_02013500_raw=bytes(GBA_GLOBAL_RUNTIME_02013500_SIZE),
     )
@@ -38769,6 +38968,7 @@ def audit_strategic_com_post_gate_0808e2f0() -> None:
         ]
     )
     state = SimpleNamespace(forces=[force0, force1, force2], cities=[city0, city1, city2], officers=officers)
+    _seed_profile_coefficients_08015e20(state)
     _force_contact_matrix_set_bit0_pair_0806258c(state, 0, 2)
     detail = _strategic_com_post_gate_0808e2f0(state, force0, 1, 0, FixedRng([0] * 256))
     _assert(bool(detail.get("passed", False)), f"0x0808E2F0 fixture did not pass: {detail}")
@@ -38921,6 +39121,7 @@ AUDITS = (
     audit_war_entry_random_gate_08019bde,
     audit_war_entry_once_per_com_turn_08019b4c,
     audit_candidate_count_08062260,
+    audit_target_planner_cadence_and_candidate_masks_080635f0_0806202c,
     audit_city_soldier_payload_raw_sync_080a8724,
     audit_city_attack_strength_080acaec_public_order_raw_bytes,
     audit_other_enemy_neighbor_pressure_0800e0c8,

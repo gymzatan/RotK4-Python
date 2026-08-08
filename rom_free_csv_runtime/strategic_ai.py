@@ -249,6 +249,28 @@ GBA_STRATEGIC_COM_CITY_CATEGORY_ROWS_0800FC0C_ADDR = 0x0800FC0C
 GBA_STRATEGIC_COM_CITY_CATEGORY_WORK_0200E890_ADDR = 0x0200E890
 GBA_STRATEGIC_COM_CURRENT_FORCE_BYTE_0201069C_ADDR = 0x0201069C
 GBA_STRATEGIC_COM_CONTEXT_VALID_HEAD_WRITER_0801A11C_ADDR = 0x0801A11C
+GBA_STRATEGIC_COM_MONTHLY_ROOT_080635F0_ADDR = 0x080635F0
+GBA_STRATEGIC_COM_MONTH_ADVANCE_08062EA0_ADDR = 0x08062EA0
+GBA_STRATEGIC_COM_FORCE_ORDER_BUILD_08062F74_ADDR = 0x08062F74
+GBA_STRATEGIC_COM_FORCE_ORDER_BUILD_08062F74_END_ADDR = 0x080630BC
+GBA_STRATEGIC_COM_FORCE_ORDER_INDEX_02013506_ADDR = 0x02013506
+GBA_STRATEGIC_COM_FORCE_ORDER_TABLE_02013507_ADDR = 0x02013507
+GBA_STRATEGIC_COM_FORCE_ORDER_SHUFFLE_ROUNDS = 100
+GBA_STRATEGIC_COM_COUNT_CACHE_REFRESH_08064ECC_ADDR = 0x08064ECC
+GBA_STRATEGIC_COM_COUNT_CACHE_REFRESH_CALL_SITE = 0x08064EFA
+GBA_STRATEGIC_COM_MAIN_LOOP_0807F444_ADDR = 0x0807F444
+GBA_STRATEGIC_COM_MAIN_LOOP_GATE_CALL_SITE = 0x0807F504
+GBA_STRATEGIC_COM_SWEEP_GATE_0801A82C_ADDR = 0x0801A82C
+GBA_STRATEGIC_COM_SWEEP_GATE_CALL_SITE = 0x0801A83E
+GBA_STRATEGIC_COM_FORCE_SWEEP_0801A11C_ADDR = 0x0801A11C
+GBA_STRATEGIC_COM_FORCE_SWEEP_INDEX_ADVANCE_0801A4B8_ADDR = 0x0801A4B8
+GBA_STRATEGIC_COM_FORCE_SWEEP_EPILOGUE_0801A4E0_ADDR = 0x0801A4E0
+GBA_FORCE_TARGET_PLANNER_OUTER_CALL_SITE = 0x0801A2AE
+GBA_FORCE_TARGET_PLANNER_NESTED_CALL_SITE = 0x0801A06E
+GBA_FORCE_TARGET_PLANNER_DIRECT_CALL_SITES: tuple[int, ...] = (
+    GBA_FORCE_TARGET_PLANNER_NESTED_CALL_SITE,
+    GBA_FORCE_TARGET_PLANNER_OUTER_CALL_SITE,
+)
 GBA_U16_MIN_0806AC84_ADDR = 0x0806AC84
 GBA_U16_MAX_0806ACB8_ADDR = 0x0806ACB8
 GBA_DAAC_SCALE_0800DAAC_ADDR = 0x0800DAAC
@@ -2332,6 +2354,36 @@ GBA_FORCE_STATUS_GATE_08061604_ADDR = 0x08061604
 GBA_FORCE_FLAG6_GATE_08061630_ADDR = 0x08061630
 GBA_FORCE_CANDIDATE_FILTER_0806202C_ADDR = 0x0806202C
 GBA_FORCE_CANDIDATE_COUNT_08062260_ADDR = 0x08062260
+GBA_FORCE_CANDIDATE_FILTER_DIRECT_CALL_SITES: tuple[int, ...] = (0x080621D6, 0x08062300)
+GBA_FORCE_CANDIDATE_COUNT_FIXED_MASK_CALLS: tuple[tuple[int, int, int, str], ...] = (
+    (0x08064EFA, 0x08064EF6, 0x20, "monthly count-cache refresh"),
+    (0x08065C58, 0x08065C54, 0x20, "runtime load/setup count-cache refresh"),
+    (0x080675FC, 0x080675F8, 0x20, "periodic rebellion count-cache refresh"),
+    (0x0808F48A, 0x0808F488, 0x30, "COM alliance proposal gate"),
+    (0x0808F534, 0x0808F532, 0x30, "COM active-war gate"),
+    (0x080A7702, 0x080A7700, 0x20, "advice fallback force-count gate"),
+    (0x080A7714, 0x080A7712, 0x02, "advice fallback no-allied-force gate"),
+)
+GBA_FORCE_CANDIDATE_LIST_BUILD_DIRECT_CALL_SITES: tuple[int, ...] = (
+    0x0806224A, 0x0809E03E, 0x0809E0F2, 0x0809E6E2, 0x0809E9EA,
+    0x0809EA96, 0x0809F806, 0x080A65AE, 0x080A6974,
+)
+GBA_FORCE_CANDIDATE_LIST_FIXED_MASK_CALLS: tuple[tuple[int, int, int, str], ...] = (
+    (0x0809E03E, 0x0809E03C, 0x70, "manual alliance target list"),
+    (0x0809E0F2, 0x0809E0F0, 0x62, "manual joint-operation partner list"),
+    (0x0809E6E2, 0x0809E6E0, 0x60, "manual present target list"),
+    (0x0809E9EA, 0x0809E9E8, 0x60, "manual recommend-surrender target list"),
+    (0x0809EA96, 0x0809EA94, 0x22, "manual break-alliance target list"),
+    (0x0809F806, 0x0809F804, 0x00, "prisoner diplomacy force list"),
+    (0x080A65AE, 0x080A65AC, 0x30, "manual active-war target list"),
+    (0x080A6974, 0x080A6972, 0x30, "manual strategy target list"),
+)
+GBA_FORCE_CANDIDATE_LIST_WRAPPER_FIXED_MASK_CALLS: tuple[tuple[int, int, int, str], ...] = (
+    (0x08018FA0, 0x08018F9E, 0x00, "special-force selector list"),
+    (0x08065B50, 0x08065B4E, 0x00, "runtime force selector list"),
+    (0x08066954, 0x08066952, 0x01, "rebellion free-force-slot list"),
+    (0x08067484, 0x08067482, 0x01, "rebellion-battle free-force-slot list"),
+)
 GBA_SCENARIO_RANDOM_SETUP_0808937C_ADDR = 0x0808937C
 GBA_SCENARIO_RANDOM_SETUP_FLAG_02013500_ADDR = 0x02013500
 GBA_SCENARIO_RANDOM_SETUP_FLAG_MASK = 0x10
@@ -18631,26 +18683,26 @@ def gba_strategic_com_conscript_branch_surface_08018a70(
     return detail
 
 
-def _gba_force_candidate_filter_0806202c_exact(state: Any, mask: int, candidate_force_id: int, other_force_id: int) -> bool:
+def _gba_force_candidate_filter_0806202c_exact(state: Any, mask: int, base_force_id: int, candidate_force_id: int) -> bool:
     mask_i = int(mask) & 0xFFFF
+    base_id = int(base_force_id) & 0xFF
     candidate_id = int(candidate_force_id) & 0xFF
-    other_id = int(other_force_id) & 0xFF
     if mask_i & 0x02:
-        source = _state_get_force(state, candidate_id)
-        if _alliance_term_08061da0(source, other_id) == 0:
+        source = _state_get_force(state, base_id)
+        if _alliance_term_08061da0(source, candidate_id) == 0:
             return False
     if mask_i & 0x10:
-        source = _state_get_force(state, candidate_id)
-        if _alliance_term_08061da0(source, other_id) != 0:
+        source = _state_get_force(state, base_id)
+        if _alliance_term_08061da0(source, candidate_id) != 0:
             return False
     if mask_i & 0x08:
-        if not _force_status_gate_08061604(_state_get_force(state, other_id)):
+        if not _force_status_gate_08061604(_state_get_force(state, candidate_id)):
             return False
     if mask_i & 0x20:
-        if _force_status_gate_08061604(_state_get_force(state, other_id)):
+        if _force_status_gate_08061604(_state_get_force(state, candidate_id)):
             return False
     if mask_i & 0x40:
-        if _force_contact_matrix_bit1_080627f8(state, other_id, 0xFF):
+        if _force_contact_matrix_bit1_080627f8(state, candidate_id, 0xFF):
             return False
     return True
 
@@ -18686,7 +18738,7 @@ def gba_force_candidate_list_build_0806212c(state: Any, mask: int, excluded_forc
             row["reject"] = "valid word is 0xFFFF"
             rows.append(row)
             continue
-        predicate = _gba_force_candidate_filter_0806202c_exact(state, mask_u16, candidate_force_id, excluded_u8)
+        predicate = _gba_force_candidate_filter_0806202c_exact(state, mask_u16, excluded_u8, candidate_force_id)
         row["predicate_0806202c"] = int(bool(predicate))
         if not predicate:
             row["reject"] = "0x0806202C predicate"
@@ -26669,10 +26721,12 @@ def _force_status_gate_08061604(force: Any) -> bool:
 def _force_candidate_filter_0806202c(state: Any, mask: int, current_force_id: int, candidate_force_id: int) -> bool:
     current = _state_get_force(state, int(current_force_id))
     candidate = _state_get_force(state, int(candidate_force_id))
-    if current is None or candidate is None:
+    if candidate is None:
         return False
     mask_i = int(mask)
-    alliance = _alliance_term_08061da0(current, int(candidate_force_id))
+    if mask_i & (0x02 | 0x10) and current is None:
+        return False
+    alliance = 0 if current is None else _alliance_term_08061da0(current, int(candidate_force_id))
     status = _force_status_gate_08061604(candidate)
     if mask_i & 0x02 and alliance == 0:
         return False
@@ -26698,12 +26752,227 @@ def _force_candidate_count_08062260(state: Any, current_force_id: int, mask: int
         if mask_i & 0x01:
             if valid_word != 0xFFFF:
                 continue
+            count += 1
+            continue
         elif valid_word == 0xFFFF:
             continue
         if not _force_candidate_filter_0806202c(state, mask_i, int(current_force_id), candidate_force_id):
             continue
         count += 1
     return count
+
+
+def gba_force_candidate_mask_usage_surface_0806202c_08062260() -> dict[str, Any]:
+    """Expose the complete direct mask/caller surface of ``0x0806202C/0x08062260``."""
+    return {
+        "filter_addr": GBA_FORCE_CANDIDATE_FILTER_0806202C_ADDR,
+        "count_addr": GBA_FORCE_CANDIDATE_COUNT_08062260_ADDR,
+        "argument_order": ("mask_u16", "base_or_excluded_force_u8", "candidate_force_u8"),
+        "mask_bits": {
+            0x01: "candidate valid-word must be 0xFFFF; filter call is skipped",
+            0x02: "base force alliance term toward candidate must be nonzero",
+            0x08: "candidate 0x08061604 status gate must be nonzero",
+            0x10: "base force alliance term toward candidate must be zero",
+            0x20: "candidate 0x08061604 status gate must be zero",
+            0x40: "candidate 0x080627F8(candidate, 0xFF) row scan must be zero",
+        },
+        "filter_direct_call_sites": GBA_FORCE_CANDIDATE_FILTER_DIRECT_CALL_SITES,
+        "count_fixed_mask_calls": tuple(GBA_FORCE_CANDIDATE_COUNT_FIXED_MASK_CALLS),
+        "list_build_direct_call_sites": GBA_FORCE_CANDIDATE_LIST_BUILD_DIRECT_CALL_SITES,
+        "list_fixed_mask_calls": tuple(GBA_FORCE_CANDIDATE_LIST_FIXED_MASK_CALLS),
+        "list_wrapper_fixed_mask_calls": tuple(GBA_FORCE_CANDIDATE_LIST_WRAPPER_FIXED_MASK_CALLS),
+    }
+
+
+def gba_force_candidate_count_cache_refresh_surface_08064ef4(state: Any) -> dict[str, Any]:
+    """Execute the ``0x08064EF4`` tail that refreshes byte ``0x020106A0``."""
+    count = _force_candidate_count_08062260(state, 0xFF, 0x20) & 0xFF
+    setattr(state, "gba_force_candidate_count_020106a0", int(count))
+    detail = {
+        "parent_addr": GBA_STRATEGIC_COM_COUNT_CACHE_REFRESH_08064ECC_ADDR,
+        "call_site": GBA_STRATEGIC_COM_COUNT_CACHE_REFRESH_CALL_SITE,
+        "target": GBA_FORCE_CANDIDATE_COUNT_08062260_ADDR,
+        "args": (0x20, 0xFF),
+        "cache_addr": GBA_FORCE_GLOBAL_CANDIDATE_COUNT_020106A0_ADDR,
+        "count": int(count),
+        "control_flow_executable": True,
+        "native_call_pending": False,
+    }
+    setattr(state, "gba_last_force_candidate_count_cache_refresh_08064ef4", dict(detail))
+    return detail
+
+
+def gba_strategic_com_force_order_build_surface_08062f74(state: Any, rng: Any) -> dict[str, Any]:
+    """Build and shuffle the ``0x02013507`` strategic force sweep list."""
+    if rng is None or not hasattr(rng, "rand"):
+        raise ValueError("0x08062F74 requires ROM RNG")
+    raw = bytearray(_global_runtime_raw_02013500(state))
+    order: list[int] = []
+    scan_rows: list[dict[str, Any]] = []
+    for force_id in range(GBA_NORMAL_FORCE_COUNT):
+        force = _state_get_force(state, force_id)
+        valid_word = _force_valid_word_080609b0(force_id, force)
+        head_city = 0xFF if force is None else _force_head_city_08060a40(force)
+        accepted = int(valid_word) != 0xFFFF and int(head_city) != 0xFF
+        scan_rows.append(
+            {
+                "force_id": int(force_id),
+                "valid_word_080609b0": int(valid_word) & 0xFFFF,
+                "head_city_08060a40": int(head_city) & 0xFF,
+                "accepted": bool(accepted),
+            }
+        )
+        if accepted:
+            order.append(int(force_id))
+
+    raw[GBA_STRATEGIC_COM_FORCE_ORDER_INDEX_02013506_ADDR - GBA_GLOBAL_RUNTIME_02013500_ADDR] = 0
+    table_offset = GBA_STRATEGIC_COM_FORCE_ORDER_TABLE_02013507_ADDR - GBA_GLOBAL_RUNTIME_02013500_ADDR
+    for offset, force_id in enumerate(order):
+        raw[table_offset + offset] = int(force_id) & 0xFF
+    raw[table_offset + len(order)] = 0xFF
+
+    swaps: list[dict[str, int]] = []
+    for round_index in range(GBA_STRATEGIC_COM_FORCE_ORDER_SHUFFLE_ROUNDS):
+        lhs = _rng_rand_08071500(rng, len(order))
+        rhs = _rng_rand_08071500(rng, len(order))
+        before_lhs = int(order[lhs]) if order else 0xFF
+        before_rhs = int(order[rhs]) if order else 0xFF
+        if order:
+            order[lhs], order[rhs] = order[rhs], order[lhs]
+            raw[table_offset + lhs] = int(order[lhs]) & 0xFF
+            raw[table_offset + rhs] = int(order[rhs]) & 0xFF
+        swaps.append(
+            {
+                "round": int(round_index),
+                "lhs": int(lhs),
+                "rhs": int(rhs),
+                "lhs_before": int(before_lhs),
+                "rhs_before": int(before_rhs),
+            }
+        )
+
+    state.gba_global_02013500_raw = bytes(raw)
+    state.gba_strategic_com_force_order_02013507 = tuple(order)
+    state.gba_strategic_com_force_order_index_02013506 = 0
+    detail = {
+        "addr": GBA_STRATEGIC_COM_FORCE_ORDER_BUILD_08062F74_ADDR,
+        "end_addr": GBA_STRATEGIC_COM_FORCE_ORDER_BUILD_08062F74_END_ADDR,
+        "order_index_addr": GBA_STRATEGIC_COM_FORCE_ORDER_INDEX_02013506_ADDR,
+        "order_table_addr": GBA_STRATEGIC_COM_FORCE_ORDER_TABLE_02013507_ADDR,
+        "scan_rows": tuple(scan_rows),
+        "initial_order": tuple(int(row["force_id"]) for row in scan_rows if bool(row["accepted"])),
+        "order": tuple(order),
+        "sentinel": 0xFF,
+        "shuffle_rounds": GBA_STRATEGIC_COM_FORCE_ORDER_SHUFFLE_ROUNDS,
+        "rng_call_count": GBA_STRATEGIC_COM_FORCE_ORDER_SHUFFLE_ROUNDS * 2,
+        "swaps": tuple(swaps),
+        "control_flow_executable": True,
+        "native_call_pending": False,
+    }
+    state.gba_last_strategic_com_force_order_build_08062f74 = dict(detail)
+    return detail
+
+
+def gba_strategic_com_force_sweep_schedule_surface_080635f0(state: Any, rng: Any) -> dict[str, Any]:
+    """Stage the force sweep exactly at the count/order/caller boundary."""
+    raw = bytearray(_global_runtime_raw_02013500(state))
+    flags = int.from_bytes(raw[:4], "little") & 0xFFFFFFFF
+    resume = bool(flags & 0x20)
+    count_refresh: dict[str, Any] | None = None
+    order_build: dict[str, Any] | None = None
+    if not resume:
+        count_refresh = gba_force_candidate_count_cache_refresh_surface_08064ef4(state)
+        order_build = gba_strategic_com_force_order_build_surface_08062f74(state, rng)
+        raw = bytearray(_global_runtime_raw_02013500(state))
+        stored_order = tuple(int(v) for v in tuple(order_build["order"]))
+        start_index = 0
+    else:
+        start_index = int(raw[GBA_STRATEGIC_COM_FORCE_ORDER_INDEX_02013506_ADDR - GBA_GLOBAL_RUNTIME_02013500_ADDR])
+        table_offset = GBA_STRATEGIC_COM_FORCE_ORDER_TABLE_02013507_ADDR - GBA_GLOBAL_RUNTIME_02013500_ADDR
+        values: list[int] = []
+        for offset in range(start_index, GBA_NORMAL_FORCE_COUNT + 1):
+            value = int(raw[table_offset + offset]) & 0xFF
+            if value == 0xFF:
+                break
+            values.append(value)
+        else:
+            raise ValueError("0x080635F0 resume force order lacks 0xFF sentinel")
+        stored_order = tuple(values)
+
+    main_loop_gate = not (resume and (flags & 0x7000) == 0x7000)
+    sweep_gate = (flags & 0x80) == 0
+    dispatch_order = stored_order if main_loop_gate and sweep_gate else ()
+    detail = {
+        "addr": GBA_STRATEGIC_COM_MONTHLY_ROOT_080635F0_ADDR,
+        "month_advance_addr": GBA_STRATEGIC_COM_MONTH_ADVANCE_08062EA0_ADDR,
+        "flags_02013500": int(flags),
+        "resume_bit_0x20": bool(resume),
+        "month_advance_and_order_build_branch": "skipped_resume" if resume else "fresh_month",
+        "count_refresh_08064ef4": count_refresh,
+        "force_order_build_08062f74": order_build,
+        "start_index_02013506": int(start_index),
+        "stored_order": tuple(stored_order),
+        "main_loop_call_site": GBA_STRATEGIC_COM_MAIN_LOOP_GATE_CALL_SITE,
+        "main_loop_gate_allowed": bool(main_loop_gate),
+        "sweep_gate_call_site": GBA_STRATEGIC_COM_SWEEP_GATE_CALL_SITE,
+        "sweep_gate_allowed": bool(sweep_gate),
+        "dispatch_order": tuple(dispatch_order),
+        "calendar_side_effect_executed_here": False,
+        "control_flow_executable": True,
+        "native_call_pending": False,
+    }
+    state.gba_last_strategic_com_force_sweep_schedule_080635f0 = dict(detail)
+    return detail
+
+
+def gba_strategic_com_force_sweep_index_advance_surface_0801a4b8(state: Any) -> dict[str, Any]:
+    """Apply the common ``0x0801A4B8`` loop-index increment."""
+    raw = bytearray(_global_runtime_raw_02013500(state))
+    index_offset = GBA_STRATEGIC_COM_FORCE_ORDER_INDEX_02013506_ADDR - GBA_GLOBAL_RUNTIME_02013500_ADDR
+    before = int(raw[index_offset]) & 0xFF
+    after = (before + 1) & 0xFF
+    raw[index_offset] = after
+    state.gba_global_02013500_raw = bytes(raw)
+    state.gba_strategic_com_force_order_index_02013506 = int(after)
+    detail = {
+        "addr": GBA_STRATEGIC_COM_FORCE_SWEEP_INDEX_ADVANCE_0801A4B8_ADDR,
+        "index_addr": GBA_STRATEGIC_COM_FORCE_ORDER_INDEX_02013506_ADDR,
+        "index_before": int(before),
+        "index_after": int(after),
+        "control_flow_executable": True,
+        "native_call_pending": False,
+    }
+    state.gba_last_strategic_com_force_sweep_index_advance_0801a4b8 = dict(detail)
+    return detail
+
+
+def gba_strategic_com_force_sweep_epilogue_surface_0801a4e0(state: Any) -> dict[str, Any]:
+    """Clear the current-force globals when the indexed order byte is ``0xFF``."""
+    raw = _global_runtime_raw_02013500(state)
+    index_offset = GBA_STRATEGIC_COM_FORCE_ORDER_INDEX_02013506_ADDR - GBA_GLOBAL_RUNTIME_02013500_ADDR
+    table_offset = GBA_STRATEGIC_COM_FORCE_ORDER_TABLE_02013507_ADDR - GBA_GLOBAL_RUNTIME_02013500_ADDR
+    index = int(raw[index_offset]) & 0xFF
+    if index > GBA_NORMAL_FORCE_COUNT:
+        raise ValueError(f"0x0801A4E0 force-order index out of range: {index}")
+    indexed_value = int(raw[table_offset + index]) & 0xFF
+    reached = indexed_value == 0xFF
+    if reached:
+        state.gba_strategic_com_current_force_byte_0201069c = 0xFF
+        state.gba_global_0201069e = 0xFFFF
+    detail = {
+        "addr": GBA_STRATEGIC_COM_FORCE_SWEEP_EPILOGUE_0801A4E0_ADDR,
+        "index_addr": GBA_STRATEGIC_COM_FORCE_ORDER_INDEX_02013506_ADDR,
+        "order_table_addr": GBA_STRATEGIC_COM_FORCE_ORDER_TABLE_02013507_ADDR,
+        "index": int(index),
+        "indexed_value": int(indexed_value),
+        "sentinel_reached": bool(reached),
+        "current_force_byte_0201069c": 0xFF if reached else int(getattr(state, "gba_strategic_com_current_force_byte_0201069c", 0xFF)) & 0xFF,
+        "threshold_officer_0201069e": 0xFFFF if reached else int(getattr(state, "gba_global_0201069e", 0xFFFF)) & 0xFFFF,
+        "control_flow_executable": True,
+        "native_call_pending": False,
+    }
+    state.gba_last_strategic_com_force_sweep_epilogue_0801a4e0 = dict(detail)
+    return detail
 
 
 def _force_contact_matrix_raw_02010bd8(state: Any) -> bytearray:
@@ -27205,6 +27474,7 @@ def gba_strategic_com_upper_turn_post_unification_tail_surface_0801a470(
         }
     )
     setattr(state, "gba_global_02013500_raw", bytes(raw))
+    setattr(state, "gba_strategic_com_force_order_index_02013506", int(after_index))
     detail.update(
         {
             "branch": "nonunified_row_refresh" if work_0x32 != 0 else "nonunified_no_row_refresh",
@@ -27866,20 +28136,10 @@ def _force_missing_valid_word_08061d6c(state: Any, force_id: int) -> bool:
     return _force_valid_word_080609b0(int(force_id), force) == 0xFFFF
 
 
-def _force_candidate_count_020106a0_08062260(state: Any) -> int:
-    count = 0
-    for candidate_force_id in range(GBA_NORMAL_FORCE_COUNT):
-        candidate = _state_get_force(state, candidate_force_id)
-        if _force_valid_word_080609b0(candidate_force_id, candidate) == 0xFFFF:
-            continue
-        if _force_status_gate_08061604(candidate):
-            continue
-        count += 1
-    try:
-        setattr(state, "gba_force_candidate_count_020106a0", int(count))
-    except Exception:
-        pass
-    return int(count)
+def _force_candidate_count_cache_020106a0(state: Any) -> int:
+    if not hasattr(state, "gba_force_candidate_count_020106a0"):
+        raise ValueError("0x0800DCEC requires cached byte 0x020106A0")
+    return int(getattr(state, "gba_force_candidate_count_020106a0")) & 0xFF
 
 
 def _force_target_planner_gate_0800dcec(state: Any, current_force_id: int, rng: Any, arg: int = 3) -> dict[str, Any]:
@@ -27904,7 +28164,7 @@ def _force_target_planner_gate_0800dcec(state: Any, current_force_id: int, rng: 
     if detail["special_force_gate_080615d0"]:
         detail["reason"] = "0x0800DCEC skipped special force"
         return detail
-    count = _force_candidate_count_020106a0_08062260(state)
+    count = _force_candidate_count_cache_020106a0(state)
     detail["global_force_count_020106a0"] = int(count)
     if count <= 9:
         detail["reason"] = f"0x0800DCEC skipped because 0x020106A0={count}<=9"
@@ -27915,8 +28175,8 @@ def _force_target_planner_gate_0800dcec(state: Any, current_force_id: int, rng: 
     detail["officer_rank"] = int(rank)
     roll_rank = _rng_rand_08071500(rng, 3)
     detail["random_roll_08071500_3"] = int(roll_rank)
-    if int(roll_rank) > int(rank):
-        detail["reason"] = f"0x0800DCEC skipped because roll {roll_rank}>rank {rank}"
+    if int(rank) > int(roll_rank):
+        detail["reason"] = f"0x0800DCEC skipped because rank {rank}>roll {roll_rank}"
         return detail
     roll_arg = _rng_rand_08071500(rng, int(arg))
     detail["random_roll_08071500_arg"] = int(roll_arg)
@@ -29396,26 +29656,101 @@ def _alliance_candidate_officers_0801aa80(
 ) -> tuple[Any, ...]:
     if city is None:
         return ()
-    owner_force_id = _int_attr(city, "force_id", -1)
+    city_id = _int_attr(city, "id", 0xFF) & 0xFF
+    selector_u16 = int(selector_mask) & 0xFFFF
+    kind_u16 = int(kind) & 0xFFFF
+    owner_force_id = _city_owner_force_080a8960(city, city_id) & 0xFF
     owner_force = _state_get_force(state, owner_force_id)
-    if owner_force is None:
-        return ()
     candidates: list[Any] = []
-    seen: set[int] = set()
-    scan_selector_mask = (int(selector_mask) | 0x1020) & 0xFFFF
-    capability_mask = _alliance_kind_capability_mask_0801aa80(int(kind))
-    for off in _city_selector_candidates_0800a7d0(state, city, scan_selector_mask, 0xFF, capability_mask):
-        oid = _int_attr(off, "id", -1)
-        if oid in seen:
-            continue
-        candidates.append(off)
-        seen.add(oid)
+    lower_calls: list[dict[str, Any]] = [
+        {
+            "call_site": 0x0801AAD2,
+            "target": GBA_CITY_OWNER_FORCE_GETTER_080A8960_ADDR,
+            "args": (city_id,),
+            "result": owner_force_id,
+        }
+    ]
+    head_officer_id = _force_valid_word_080609b0(owner_force_id, owner_force)
+    lower_calls.append(
+        {
+            "call_site": 0x0801AAE4,
+            "target": GBA_FORCE_VALID_WORD_GETTER_080609B0_ADDR,
+            "args": (owner_force_id,),
+            "result": head_officer_id,
+        }
+    )
+    preferred_city_id = -1
+    head_busy = False
+    head_preappended = False
+    if (selector_u16 & 0x3000) == 0:
+        preferred_city_id = _force_valid_head_officer_city_id_08062344(state, owner_force)
+        lower_calls.append(
+            {
+                "call_site": 0x0801AB0E,
+                "target": GBA_FORCE_VALID_HEAD_OFFICER_CITY_HELPER_ADDR,
+                "args": (owner_force_id,),
+                "result": 0xFF if preferred_city_id < 0 else int(preferred_city_id) & 0xFF,
+            }
+        )
+        if preferred_city_id >= 0 and (int(preferred_city_id) & 0xFF) == city_id:
+            head_officer = _state_get_officer(state, head_officer_id)
+            head_busy = True if head_officer is None else _officer_selector_08008e84(head_officer)
+            lower_calls.append(
+                {
+                    "call_site": 0x0801AB26,
+                    "target": GBA_OFFICER_SELECTOR_08008E84_ADDR,
+                    "args": (head_officer_id,),
+                    "result": int(bool(head_busy)),
+                }
+            )
+            if not head_busy and head_officer is not None:
+                appended_head_id = _force_valid_word_080609b0(owner_force_id, owner_force)
+                lower_calls.append(
+                    {
+                        "call_site": 0x0801AB3A,
+                        "target": GBA_FORCE_VALID_WORD_GETTER_080609B0_ADDR,
+                        "args": (owner_force_id,),
+                        "result": appended_head_id,
+                    }
+                )
+                appended_head = _state_get_officer(state, appended_head_id)
+                if appended_head is None:
+                    raise ValueError(f"0x0801AA80 requires officer runtime for head id {appended_head_id}")
+                candidates.append(appended_head)
+                head_preappended = True
+
+    scan_selector_mask = (selector_u16 | 0x1020) & 0xFFFF
+    capability_mask = _alliance_kind_capability_mask_0801aa80(kind_u16)
+    chain_candidates = _city_selector_candidates_0800a7d0(
+        state,
+        city,
+        scan_selector_mask,
+        0xFF,
+        capability_mask,
+    )
+    lower_calls.append(
+        {
+            "call_site": 0x0801AB7C,
+            "target": GBA_CITY_SELECTOR_BUILDER_CORE_0800A7D0_ADDR,
+            "args": (scan_selector_mask, city_id, 0xFF, capability_mask),
+            "result": len(chain_candidates),
+        }
+    )
+    candidates.extend(chain_candidates)
     candidate_ids = tuple(_int_attr(off, "id", 0xFFFF) & 0xFFFF for off in candidates)
     sort_record: Mapping[str, Any] = {}
     sorted_ids = candidate_ids
-    if candidate_ids and (int(kind) & 0xFFFF) != 0x00FF:
-        sort_record = _auto_diplomacy_sort_0800be30(state, candidate_ids, score_mode=int(kind), ascending_flag=0)
+    if candidate_ids and kind_u16 != 0x00FF:
+        sort_record = _auto_diplomacy_sort_0800be30(state, candidate_ids, score_mode=kind_u16, ascending_flag=0)
         sorted_ids = tuple(int(v) for v in tuple(sort_record.get("candidate_buffer_after_sort", candidate_ids)))
+        lower_calls.append(
+            {
+                "call_site": 0x0801ABA8,
+                "target": GBA_AUTO_DIPLOMACY_SORT_BY_MODE_0800BE30_ADDR,
+                "args": (candidate_ids, kind_u16, 0),
+                "result": sorted_ids,
+            }
+        )
     sorted_candidates = tuple(off for oid in sorted_ids if (off := _state_get_officer(state, int(oid))) is not None)
     try:
         setattr(
@@ -29423,15 +29758,25 @@ def _alliance_candidate_officers_0801aa80(
             "gba_last_alliance_candidate_builder_0801aa80",
             {
                 "addr": GBA_STRATEGIC_COM_ALLIANCE_CANDIDATE_BUILDER_ADDR,
-                "city_id": _int_attr(city, "id", 0xFF),
-                "selector": int(selector_mask) & 0xFFFF,
+                "city_id": city_id,
+                "selector": selector_u16,
+                "owner_force_080a8960": owner_force_id,
+                "head_officer_id_080609b0": head_officer_id,
+                "head_preappend_gate_selector_3000": int((selector_u16 & 0x3000) == 0),
+                "head_city_08062344": 0xFF if preferred_city_id < 0 else int(preferred_city_id) & 0xFF,
+                "head_busy_08008e84": int(bool(head_busy)),
+                "head_preappended": bool(head_preappended),
                 "effective_selector_0800a7d0": int(scan_selector_mask) & 0xFFFF,
-                "kind": int(kind) & 0xFFFF,
+                "kind": kind_u16,
                 "capability_mask_0800a5cc": int(capability_mask) & 0xFFFFFFFF,
+                "city_chain_candidate_ids_0800a7d0": tuple(
+                    _int_attr(off, "id", 0xFFFF) & 0xFFFF for off in chain_candidates
+                ),
                 "candidate_ids_before_sort": candidate_ids,
-                "sort_called_0800be30": bool(candidate_ids and (int(kind) & 0xFFFF) != 0x00FF),
+                "sort_called_0800be30": bool(candidate_ids and kind_u16 != 0x00FF),
                 "sort_0800be30": sort_record,
                 "candidate_ids_after_sort": sorted_ids,
+                "lower_calls": tuple(lower_calls),
             },
         )
     except Exception:
@@ -29721,6 +30066,115 @@ def _stage_strategic_com_current_force_globals_0801a11c(state: Any, force: Any) 
             "valid_head_officer_id": int(valid_head) & 0xFFFF,
             "write_failed": True,
         }
+
+
+def gba_strategic_com_runtime_force_status_ui_surface_0801903c(state: Any) -> dict[str, Any]:
+    """Execute the non-rendering predicate body of ``0x0801903C``."""
+    raw = _raw_bytes_value(getattr(state, "gba_current_city_work_raw", b""))
+    if len(raw) < GBA_CURRENT_CITY_WORK_0200F3EC_SIZE:
+        raise ValueError("0x0801903C requires the 0x0200F3EC current city-work raw mirror")
+    flags = int.from_bytes(_global_runtime_raw_02013500(state)[:4], "little") & 0xFFFFFFFF
+    rows: list[dict[str, Any]] = []
+    special_found = False
+    for index in range(6):
+        officer_id = int(raw[index * 2]) | (int(raw[index * 2 + 1]) << 8)
+        owner_force_id = 0xFF
+        special = False
+        if officer_id != 0xFFFF:
+            owner_force_id = _officer_owner_force_08006f48(state, officer_id)
+            special = _force_global_special_flag_080615d0(state, owner_force_id)
+            if special:
+                special_found = True
+        rows.append(
+            {
+                "index": int(index),
+                "officer_id": int(officer_id),
+                "owner_force_id_08006f48": int(owner_force_id),
+                "special_force_080615d0": bool(special),
+            }
+        )
+    result = bool(special_found or (flags & 0x08))
+    return {
+        "addr": GBA_STRATEGIC_COM_RUNTIME_FORCE_STATUS_UI_0801903C_ADDR,
+        "current_city_work_addr": GBA_CURRENT_CITY_WORK_0200F3EC_ADDR,
+        "rows": tuple(rows),
+        "global_bit_0x08": bool(flags & 0x08),
+        "special_force_found": bool(special_found),
+        "return_value": int(result),
+        "control_flow_executable": True,
+        "native_call_pending": False,
+    }
+
+
+def gba_force_target_planner_cadence_surface_0801a11c(state: Any, force: Any) -> dict[str, Any]:
+    """Resolve every caller gate that decides whether ``0x0800FF0C`` runs."""
+    current_force_id = _int_attr(force, "id", -1)
+    flags = int.from_bytes(_global_runtime_raw_02013500(state)[:4], "little") & 0xFFFFFFFF
+    main_loop_gate = not ((flags & 0x20) and (flags & 0x7000) == 0x7000)
+    sweep_gate = (flags & 0x80) == 0
+    detail: dict[str, Any] = {
+        "monthly_root_addr": GBA_STRATEGIC_COM_MONTHLY_ROOT_080635F0_ADDR,
+        "main_loop_addr": GBA_STRATEGIC_COM_MAIN_LOOP_0807F444_ADDR,
+        "main_loop_call_site": GBA_STRATEGIC_COM_MAIN_LOOP_GATE_CALL_SITE,
+        "sweep_gate_addr": GBA_STRATEGIC_COM_SWEEP_GATE_0801A82C_ADDR,
+        "sweep_gate_call_site": GBA_STRATEGIC_COM_SWEEP_GATE_CALL_SITE,
+        "force_sweep_addr": GBA_STRATEGIC_COM_FORCE_SWEEP_0801A11C_ADDR,
+        "planner_addr": GBA_FORCE_TARGET_PLANNER_0800FF0C_ADDR,
+        "current_force_id": int(current_force_id),
+        "flags_02013500": int(flags),
+        "main_loop_gate_allowed": bool(main_loop_gate),
+        "sweep_gate_allowed": bool(sweep_gate),
+        "outer_call_site": GBA_FORCE_TARGET_PLANNER_OUTER_CALL_SITE,
+        "nested_call_site": GBA_FORCE_TARGET_PLANNER_NESTED_CALL_SITE,
+        "outer_reachable": False,
+        "nested_reachable": False,
+        "planner_call_sites": (),
+        "profile_prefix_reachable": False,
+        "runtime_force_status_ui_0801903c": None,
+        "reason": "",
+    }
+    if not main_loop_gate:
+        detail["reason"] = "0x0807F4D8 skipped 0x0801A82C because bit0x20 and bits0x7000 are all set"
+        return detail
+    if not sweep_gate:
+        detail["reason"] = "0x0801A82C skipped 0x0801A11C because bit0x80 is set"
+        return detail
+    if force is None or not (0 <= int(current_force_id) < GBA_NORMAL_FORCE_COUNT):
+        detail["reason"] = "0x0801A11C current force is invalid"
+        return detail
+    if _force_valid_word_080609b0(int(current_force_id), force) == 0xFFFF:
+        detail["reason"] = "0x0801A11C valid-word gate skipped the force"
+        return detail
+    if _force_status_gate_08061604(force):
+        detail["reason"] = "0x0801A11C status gate skipped the force"
+        return detail
+    if _force_head_city_08060a40(force) == 0xFF:
+        detail["reason"] = "0x0801A11C head-city gate skipped the force"
+        return detail
+
+    detail["outer_reachable"] = True
+    call_sites = [GBA_FORCE_TARGET_PLANNER_OUTER_CALL_SITE]
+    special = _force_global_special_flag_080615d0(state, int(current_force_id))
+    detail["special_force_080615d0"] = bool(special)
+    if special:
+        detail["planner_call_sites"] = tuple(call_sites)
+        detail["reason"] = "outer planner call only; 0x08019FA8 special-force branch skips 0x0801A06E"
+        return detail
+
+    detail["profile_prefix_reachable"] = (flags & 0x20) == 0
+    if flags & 0x00020000:
+        status_ui = gba_strategic_com_runtime_force_status_ui_surface_0801903c(state)
+        detail["runtime_force_status_ui_0801903c"] = status_ui
+        if int(status_ui["return_value"]) != 0 and (flags & 0x04):
+            detail["planner_call_sites"] = tuple(call_sites)
+            detail["reason"] = "outer planner call only; 0x08019FA8 returned before 0x0801A06E"
+            return detail
+
+    detail["nested_reachable"] = True
+    call_sites.append(GBA_FORCE_TARGET_PLANNER_NESTED_CALL_SITE)
+    detail["planner_call_sites"] = tuple(call_sites)
+    detail["reason"] = "0x0801A2AE outer call followed by 0x08019FA8 -> 0x0801A06E nested call"
+    return detail
 
 
 def _set_strategic_com_current_city_byte_020101b8(state: Any, city_id: int) -> int:
@@ -32250,6 +32704,7 @@ def _execute_strategic_com_city_buffer_tail_08012968(
     rng: Any,
     *,
     city_buffer_build_0801a2b2: Mapping[str, Any] | None = None,
+    planner_cadence_0801a11c: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     current_force_id = _int_attr(force, "id", -1)
     detail: dict[str, Any] = {
@@ -32275,6 +32730,12 @@ def _execute_strategic_com_city_buffer_tail_08012968(
         detail["reason"] = "0x08061D6C valid-word gate returned nonzero"
         return detail
 
+    cadence = dict(planner_cadence_0801a11c or gba_force_target_planner_cadence_surface_0801a11c(state, force))
+    detail["planner_cadence_0801a11c"] = cadence
+    if not bool(cadence.get("outer_reachable", False)):
+        detail["reason"] = str(cadence.get("reason", "0x0801A11C skipped current force"))
+        return detail
+
     if city_buffer_build_0801a2b2 is None:
         city_buffer_build = dict(
             gba_strategic_com_upper_turn_city_buffer_build_surface_0801a2b2(
@@ -32288,20 +32749,41 @@ def _execute_strategic_com_city_buffer_tail_08012968(
     if 0xFF not in city_buffer:
         raise ValueError("0x08019FA8 live tail requires the 0x0801A2B2 city buffer to contain a 0xFF sentinel")
 
-    summary_raw = _force_summary_rebuild_08061b4c(state)
-    work_0200e890 = _materialize_city_category_work_0200e890(state, int(current_force_id))
-    target_planner = dict(_force_target_planner_0800ff0c(state, force, rng))
+    special_force = bool(cadence.get("special_force_080615d0", False))
+    nested_reachable = bool(cadence.get("nested_reachable", False))
+    if not special_force and not nested_reachable:
+        detail.update(
+            {
+                "executed": True,
+                "branch": "0x08019FA8 early return before 0x0801A06E",
+                "reason": str(cadence.get("reason", "0x08019FA8 returned before nested planner")),
+                "target_planner_0800ff0c": {},
+                "native_call_pending": False,
+            }
+        )
+        return detail
+
+    summary_raw = b""
+    target_planner: dict[str, Any] = {}
+    dispatch: dict[str, Any] = {}
+    if nested_reachable:
+        summary_raw = _force_summary_rebuild_08061b4c(state)
+        _materialize_city_category_work_0200e890(state, int(current_force_id))
+        target_planner = dict(_force_target_planner_0800ff0c(state, force, rng))
     work_0200e890 = _raw_bytes_value(getattr(state, "gba_city_report_value_work_0200e890_raw", b""))
+    if not work_0200e890:
+        raise ValueError("0x08019FA8 requires 0x0200E890 work from the outer 0x0801A2AE planner")
     work_0200e2d8 = _materialize_city_policy_work_0200e2d8(state)
     _ensure_marker_buffer_02010a10(state)
     process_kwargs = {city_id: {} for city_id in range(GBA_CITY_CONTACT_MATRIX_COUNT)}
-    dispatch = gba_strategic_com_city_buffer_dispatch_surface_08012968(
-        state,
-        rng,
-        current_force_id=int(current_force_id),
-        city_category_work_0200e890=work_0200e890,
-        process_0801256c_kwargs_by_city=process_kwargs,
-    )
+    if nested_reachable:
+        dispatch = gba_strategic_com_city_buffer_dispatch_surface_08012968(
+            state,
+            rng,
+            current_force_id=int(current_force_id),
+            city_category_work_0200e890=work_0200e890,
+            process_0801256c_kwargs_by_city=process_kwargs,
+        )
     second_dispatch = gba_strategic_com_city_buffer_second_dispatch_surface_08012b74(
         state,
         rng,
@@ -32339,7 +32821,12 @@ def _execute_strategic_com_city_buffer_tail_08012968(
     detail.update(
         {
             "executed": True,
-            "reason": "0x08019FA8 tail executed through 0x08012968, 0x08012B74, and the 0x0801A084 city loop",
+            "branch": "normal_force_full_tail" if nested_reachable else "special_force_skip_0801a06e_08012968",
+            "reason": (
+                "0x08019FA8 normal-force tail executed through both planner calls and city dispatch"
+                if nested_reachable
+                else "0x08019FA8 special-force tail skipped 0x0801A06E/0x08012968 and continued at 0x0801A076"
+            ),
             "summary_rebuild_08061b4c": dict(getattr(state, "gba_last_force_summary_rebuild_08061b4c", {}) or {}),
             "force_summary_table_0200fe8c_size": len(summary_raw),
             "city_category_work_0200e890": {
@@ -32388,6 +32875,17 @@ def execute_strategic_com_turn(
     history: list[dict[str, Any]] = []
     _stage_strategic_com_current_force_globals_0801a11c(state, force)
     if rng is not None and hasattr(rng, "rand"):
+        planner_cadence = dict(gba_force_target_planner_cadence_surface_0801a11c(state, force))
+        setattr(state, "gba_last_force_target_planner_cadence_0801a11c", dict(planner_cadence))
+        if not bool(planner_cadence.get("outer_reachable", False)):
+            gba_strategic_com_force_sweep_index_advance_surface_0801a4b8(state)
+            try:
+                setattr(force, "gba_last_strategic_com_history", list(history))
+                setattr(state, "gba_last_strategic_com_history", list(history))
+            except Exception:
+                pass
+            return history
+        outer_target_planner = dict(_force_target_planner_0800ff0c(state, force, rng))
         city_buffer_build = gba_strategic_com_upper_turn_city_buffer_build_surface_0801a2b2(
             state,
             current_force_id=_int_attr(force, "id", -1),
@@ -32398,7 +32896,9 @@ def execute_strategic_com_turn(
             force,
             rng,
             city_buffer_build_0801a2b2=city_buffer_build,
+            planner_cadence_0801a11c=planner_cadence,
         )
+        city_buffer_tail["outer_target_planner_0801a2ae"] = outer_target_planner
         if bool(city_buffer_tail.get("executed", False)):
             history.append(
                 {
@@ -32566,6 +33066,14 @@ __all__ = [
     "gba_strategic_com_conscript_initial_amount_surface_08018896",
     "gba_strategic_com_conscript_route_surface_08018896",
     "gba_strategic_com_conscript_branch_surface_08018a70",
+    "gba_force_candidate_mask_usage_surface_0806202c_08062260",
+    "gba_force_candidate_count_cache_refresh_surface_08064ef4",
+    "gba_strategic_com_force_order_build_surface_08062f74",
+    "gba_strategic_com_force_sweep_schedule_surface_080635f0",
+    "gba_strategic_com_force_sweep_index_advance_surface_0801a4b8",
+    "gba_strategic_com_force_sweep_epilogue_surface_0801a4e0",
+    "gba_force_target_planner_cadence_surface_0801a11c",
+    "gba_strategic_com_runtime_force_status_ui_surface_0801903c",
     "gba_force_candidate_list_build_0806212c",
     "gba_force_candidate_list_wrapper_08062234",
     "gba_static_city_record_getter_080ac604",

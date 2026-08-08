@@ -58,7 +58,7 @@
 | 年度经济与定时工作 | 已实现并有覆盖 | annual processor 和任务完成路径 | 完整事件呈现和难度盘点 |
 | 外交与计略命令 | 许多 command path 局部闭合 | native-address packet 和可执行命令面 | 完整 COM planner 和全部 presentation state machine |
 | 战略 COM turn entry | 作为 orchestration boundary 闭合 | shared COM world 调用 faithful COM entry | 内部 planner 仍不完整 |
-| 战略 COM war launch chain | 局部闭合 | target slot、gate、target city、source city、formation staging | 完整 target-slot planning caller coverage |
+| 战略 COM war launch chain | 局部闭合 | target-slot caller/cadence、gate、target city、source city、formation staging | 多年 target-slot 变化与模拟器逐月对比 |
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map 和移动 | 每个 transient/UI state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、撤退、结算 | 每个分支的完整地址覆盖 |
@@ -111,7 +111,8 @@
 
 排除项：
 
-- 完整规划和周期性重写这些字段的 routine 仍然开放。
+- caller、月度刷新和单势力双次 planner 调用已闭合；多年运行中的周期性重写结果
+  与模拟器逐月对比仍然开放。
 
 ### 战略 COM 目标城 resolver
 
@@ -273,13 +274,19 @@ Python 入口：
 
 target-slot planning 和战场 COM 行为仍然开放，因此这条链只算局部闭合。
 
-### Force candidate count 与 filter
+### Force candidate count、月度顺序与 planner cadence
 
-`_force_candidate_count_08062260` 和 `_force_candidate_filter_0806202c`
-已经可执行，并用于 active-war gate，局部 mask 行为已建模。`0x0808937C` 已确认
-是受 `0x02013500 bit 0x10` 控制的 scenario random setup，用于初始化/洗牌
-runtime mapping 并在该 setup path 写随机关系和攻击槽，不是 candidate table。
-长期 target-slot planning 的剩余 caller 和更新节奏仍保持开放。
+`_force_candidate_count_08062260`、`_force_candidate_filter_0806202c`、
+`0x080635F0 -> 0x08062EA0/0x08062F74 -> 0x0801A11C` 已可执行并有 ROM 审计。
+`0x020106A0` 由 `0x08064ECC` 月度刷新，`0x08062F74` 生成
+`0x02013507` 并执行 100 轮双随机交换，`0x02013506` 保存恢复索引。
+普通势力通过 `0x0801A2AE` 与 `0x08019FA8 -> 0x0801A06E` 两次调用
+`0x0800FF0C`；特殊势力和已确认 UI early-return 只到达外层调用。
+
+`0x0806202C` 的参数方向、六个 mask 位，以及 `0x08062260/0x0806212C/
+0x08062234` 全部固定 mask caller 已闭合。`0x0808937C` 仍是 scenario random
+setup，不是 candidate table。排除项是多年 target-slot 变化和模拟器逐月对比，
+不是 caller/cadence 或 mask/filter。
 
 ### Annual 与 strategic event
 
@@ -359,14 +366,13 @@ runtime mapping 并在该 setup path 写随机关系和攻击槽，不是 candid
 - 长期运行中的每次归属变化写入干净的玩家可见事件日志，并保留 caller/event
   身份；不得用猜测 fallback 代替。
 
-### Target planner
+### Target planner 长期验证
 
 开放问题：
 
-- planner 的完整 caller 和 update cadence。
-- `0x08062260/0x0806202C` mask/filter 在全部 planning branch 的作用。
-- 写入 `force+0x08/+0x09` 的 consumer。
-- 与 diplomacy、alliance、war、force collapse 和 geography 的关系。
+- fixed-seed 多年运行中 `force+0x08/+0x09` 的 first、last、unique 与重写时点。
+- 边境、同盟、战争、势力崩溃和剧本载入变化后的逐月 slot 差分。
+- 与模拟器相同初态、相同 RNG 序列下的 target mode、目标势力和目标城市对比。
 
 闭合要求：
 
