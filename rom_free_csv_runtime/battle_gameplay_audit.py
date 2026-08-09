@@ -870,6 +870,9 @@ GBA_BATTLE_GROUP_EXIT_ROM_BODY_SHA256 = {
     "0805DAC4_linked_successor_selector": (0x0805DAC4, 0x0805DB20, "5873866dce4e1dbe46d4e5bc28d6201750af8bc313b8b000c17ace2cc90b1bc7"),
     "0805DD80_linked_successor_apply": (0x0805DD80, 0x0805E074, "976d5d9df06f57c6129bce3606ce4c520cfcfe90a0d482c39aaa6105c6588b9f"),
     "080BFE8C_linked_successor_manual_selector": (0x080BFE8C, 0x080BFF08, "a8b22fbb126afed009124983cd64f4a6f2bb50fc7ab4d14d99acf9e20cc0328e"),
+    "080BFAB8_linked_successor_manual_list_selector": (0x080BFAB8, 0x080BFE8C, "c07cfdf973690aeec0e99d179056bcc82d066cb4a8a3dda633fc6f453fbf66de"),
+    "080BFF08_linked_successor_manual_generic_selector": (0x080BFF08, 0x080C07D0, "927aedeed3e59e2ca2b7a96ac2815b223a5f8978fd88949a92d0a11afef1ee45"),
+    "080BD0F0_linked_successor_manual_callback": (0x080BD0F0, 0x080BD250, "07588e49972dd76a16b1224595a9b0ce4116283e839d51f765ee1c75c1e29a91"),
     "0805DBFC_ordinary_root_successor_promotion": (0x0805DBFC, 0x0805DD7C, "5726584c5357939fc8711e5334af2e5376bda436df0919f0592320ac359ad894"),
     "0805BF08_direct_head_bit_write": (0x0805BF08, 0x0805BF44, "4d0848b5f6cc5e4e618af25bd0049d7532852a8a915c61271d97c7ab34b8f24b"),
     "080BB178_init_first_empty_reinsert": (0x080BB178, 0x080BB1E4, "b2aee11b2d470a461450d6df397ea39b23ba15a812cbca8c340d1f117304f2ea"),
@@ -1074,6 +1077,38 @@ GBA_BATTLE_GROUP_EXIT_BL_CALLS = {
         (0x080BFEA0, 0x08040BC0), (0x080BFED6, 0x0807F5B0),
         (0x080BFEE6, 0x080BFAB8),
     ),
+    0x080BFAB8: (
+        (0x080BFADC, 0x080D0BDC), (0x080BFB0C, 0x0806ACEC),
+        (0x080BFB60, 0x08008034), (0x080BFB68, 0x0806AC00),
+        (0x080BFC40, 0x08008034), (0x080BFC48, 0x0806AB70),
+        (0x080BFCEE, 0x08008C3C), (0x080BFCFA, 0x0807F574),
+        (0x080BFD5A, 0x08008034), (0x080BFD62, 0x0806AB70),
+        (0x080BFE3A, 0x080BFF08), (0x080BFE4A, 0x080D0BC8),
+    ),
+    0x080BFF08: (
+        (0x080BFF7C, 0x080D0888), (0x080BFF84, 0x080B4DCC),
+        (0x080BFF96, 0x080B3CA4), (0x080BFFB0, 0x080B3C78),
+        (0x080BFFCC, 0x080B29A8), (0x080C00B6, 0x0806ACEC),
+        (0x080C00F6, 0x080C64D4), (0x080C0112, 0x080BF204),
+        (0x080C0266, 0x08001700), (0x080C028C, 0x08001700),
+        (0x080C02F0, 0x080C7850), (0x080C02FA, 0x080B18A0),
+        (0x080C0358, 0x080C7850), (0x080C0362, 0x080BBF68),
+        (0x080C036A, 0x080B2A60), (0x080C03E2, 0x0806AC00),
+        (0x080C0440, 0x080C0C44), (0x080C045A, 0x080B1AC0),
+        (0x080C048A, 0x080B1AC0), (0x080C04A2, 0x080B1AC0),
+        (0x080C04B6, 0x080B1AC0), (0x080C053C, 0x080B1A68),
+        (0x080C055E, 0x080B1AC0), (0x080C0574, 0x080B1B98),
+        (0x080C0582, 0x080B1904), (0x080C0590, 0x080B19BC),
+        (0x080C0598, 0x080B2AC0), (0x080C05AA, 0x080B29A8),
+        (0x080C05B4, 0x080B4DE4), (0x080C05C8, 0x080B0108),
+        (0x080C05F2, 0x080C0C44), (0x080C075A, 0x080C5E80),
+        (0x080C075E, 0x0806C36C), (0x080C0774, 0x080CFD14),
+        (0x080C0792, 0x080C6478), (0x080C07AA, 0x0806C714),
+    ),
+    0x080BD0F0: (
+        (0x080BD17A, 0x080B60D0), (0x080BD1D0, 0x080B60D0),
+        (0x080BD1F6, 0x080B60D0), (0x080BD240, 0x0806C3E8),
+    ),
     0x0805E6D0: (
         (0x0805E6F8, 0x08008034), (0x0805E700, 0x08018EA0),
         (0x0805E70A, 0x0805A708), (0x0805E71C, 0x0805ACF8),
@@ -1197,6 +1232,11 @@ GBA_BATTLE_GROUP_EXIT_DIRECT_CALLERS = {
         0x0805F0DE,
     ),
     0x080BFE8C: (0x0805DAF8,),
+    0x080BFAB8: (0x0802B0E6, 0x0802B232, 0x08031DFA, 0x080BFEE6),
+    0x080BFF08: (
+        0x0804D080, 0x0804E4BA, 0x08050594, 0x080552E4,
+        0x080582FC, 0x080BF8EE, 0x080BFE3A,
+    ),
     0x0805BC70: (
         0x08027694, 0x0803146A, 0x080319F0, 0x0805891E,
         0x0805BD00, 0x0805CFEC, 0x080B806A,
@@ -11939,10 +11979,207 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             f'0x0805DAC4 no-candidate native return mismatch: {no_candidate_selection}'
         )
 
-    replacement_fx = new_fixture(
+    auto_linked_fx = new_fixture(
         human_owner=False,
         bit20=True,
         delegated=True,
+        linked_member_count=2,
+    )
+    auto_first, auto_second = (
+        auto_linked_fx.defenders[1][0],
+        auto_linked_fx.defenders[2][0],
+    )
+    auto_first.loyalty = 90
+    auto_second.loyalty = 90
+    auto_first.leadership = 10
+    auto_second.leadership = 80
+    auto_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+        auto_linked_fx.state,
+        auto_linked_fx.battle,
+    )
+    auto_rng_before = int(rng.get_seed32())
+    auto_selection = battle_loop_module._battle_linked_successor_select_0805dac4(
+        auto_linked_fx.state,
+        auto_linked_fx.battle,
+        int(auto_linked_fx.target.id),
+    )
+    if (
+        auto_selection.get('branch') != 'automatic_two_candidate_leadership'
+        or tuple(
+            dict(auto_selection.get('comparison_0805d770', {}) or {}).get(
+                'scores',
+                (),
+            )
+            or ()
+        ) != (10, 80)
+        or int(auto_selection.get('return_value_u16', -1)) != int(auto_second.id)
+        or battle_loop_module._battle_enemy_handler_state_snapshot(
+            auto_linked_fx.state,
+            auto_linked_fx.battle,
+        ) != auto_before
+        or int(rng.get_seed32()) != auto_rng_before
+    ):
+        raise AssertionError(f'0x0805D770 automatic linked selector mismatch: {auto_selection}')
+
+    linked_selector_packet = bytearray(0x14)
+    linked_selector_packet[0x10:0x12] = (0x30C1).to_bytes(2, 'little')
+    linked_masked_b_then_a = commands_module.gba_selector_runner_080c609c(
+        0x12,
+        current_cell=0,
+        width=1,
+        height=2,
+        input_results_080010cc=(
+            commands_module.GBA_INPUT_KEY_B,
+            commands_module.GBA_INPUT_KEY_A,
+        ),
+        selector_packet_080c609c=bytes(linked_selector_packet),
+        callback_addr=0x080BD0F1,
+    )
+    linked_down_then_a = commands_module.gba_selector_runner_080c609c(
+        0x12,
+        current_cell=0,
+        width=1,
+        height=2,
+        input_results_080010cc=(
+            commands_module.GBA_INPUT_KEY_B,
+            commands_module.GBA_INPUT_KEY_DOWN,
+            commands_module.GBA_INPUT_KEY_A,
+        ),
+        selector_packet_080c609c=bytes(linked_selector_packet),
+        callback_results_080cbb34=(0,),
+        callback_addr=0x080BD0F1,
+    )
+    linked_first_rows = tuple(
+        row
+        for row in tuple(linked_masked_b_then_a.get('trace', ()) or ())
+        if 'effective_key' in row
+    )
+    linked_second_rows = tuple(
+        row
+        for row in tuple(linked_down_then_a.get('trace', ()) or ())
+        if 'effective_key' in row
+    )
+    if (
+        int(linked_masked_b_then_a.get('result', -1)) != 0
+        or tuple(
+            (int(row.get('effective_key', -1)), str(row.get('branch', '')))
+            for row in linked_first_rows
+        ) != ((0, 'ignored'), (commands_module.GBA_INPUT_KEY_A, 'accept'))
+        or int(linked_down_then_a.get('result', -1)) != 1
+        or tuple(
+            (int(row.get('effective_key', -1)), str(row.get('branch', '')))
+            for row in linked_second_rows
+        ) != (
+            (0, 'ignored'),
+            (commands_module.GBA_INPUT_KEY_DOWN, 'move'),
+            (commands_module.GBA_INPUT_KEY_A, 'accept'),
+        )
+    ):
+        raise AssertionError(
+            '0x080BFF08 0x30C1 B-mask/A-accept/vertical-move mismatch: '
+            f'{linked_masked_b_then_a} / {linked_down_then_a}'
+        )
+
+    for manual_index in (0, 1):
+        manual_linked_fx = new_fixture(
+            human_owner=True,
+            bit20=True,
+            delegated=False,
+            linked_member_count=2,
+        )
+        manual_candidates = tuple(
+            int(row[0].id) for row in manual_linked_fx.defenders[1:3]
+        )
+        manual_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+            manual_linked_fx.state,
+            manual_linked_fx.battle,
+        )
+        manual_rng_before = int(rng.get_seed32())
+        manual_selection = battle_loop_module._battle_linked_successor_select_0805dac4(
+            manual_linked_fx.state,
+            manual_linked_fx.battle,
+            int(manual_linked_fx.target.id),
+            manual_selector_index_080bff08=manual_index,
+        )
+        manual_widget = dict(
+            manual_selection.get(
+                'manual_widget_080bfe8c_080bfab8_080bff08',
+                {},
+            )
+            or {}
+        )
+        if (
+            manual_selection.get('branch') != 'manual_two_candidate_080bfab8'
+            or tuple(manual_selection.get('member_officer_ids', ()) or ())
+            != manual_candidates
+            or int(manual_selection.get('return_value_u16', -1))
+            != manual_candidates[manual_index]
+            or tuple(manual_widget.get('index_to_officer_id', ()) or ())
+            != manual_candidates
+            or int(manual_widget.get('selected_index_u16', -1)) != manual_index
+            or int(manual_widget.get('selector_descriptor_mask_u16', 0)) != 0x30C1
+            or tuple(manual_widget.get('selector_shape', ()) or ()) != (1, 2)
+            or int(manual_widget.get('callback_thumb', 0)) != 0x080BD0F1
+            or bool(manual_widget.get('cancel_reachable', True))
+            or bool(manual_widget.get('return_ffff_reachable', True))
+            or tuple(manual_widget.get('gameplay_state_writes', ()) or ())
+            or tuple(manual_selection.get('runtime_a_writes', ()) or ())
+            or tuple(manual_selection.get('runtime_b_writes', ()) or ())
+            or tuple(manual_selection.get('battle_global_02013500_writes', ()) or ())
+            or tuple(manual_selection.get('route_work_writes', ()) or ())
+            or battle_loop_module._battle_enemy_handler_state_snapshot(
+                manual_linked_fx.state,
+                manual_linked_fx.battle,
+            ) != manual_before
+            or int(rng.get_seed32()) != manual_rng_before
+        ):
+            raise AssertionError(
+                f'0x080BFE8C manual index {manual_index} mismatch: {manual_selection}'
+            )
+
+    for invalid_manual_index in (None, 0xFFFF, 2):
+        invalid_manual_fx = new_fixture(
+            human_owner=True,
+            bit20=True,
+            delegated=False,
+            linked_member_count=2,
+        )
+        invalid_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+            invalid_manual_fx.state,
+            invalid_manual_fx.battle,
+        )
+        invalid_rng_before = int(rng.get_seed32())
+        try:
+            battle_loop_module._battle_linked_successor_select_0805dac4(
+                invalid_manual_fx.state,
+                invalid_manual_fx.battle,
+                int(invalid_manual_fx.target.id),
+                manual_selector_index_080bff08=invalid_manual_index,
+            )
+        except ValueError as exc:
+            if '0x080BFE8C' not in str(exc):
+                raise AssertionError(
+                    f'unexpected linked manual selector failure: {exc}'
+                ) from exc
+        else:
+            raise AssertionError(
+                f'0x080BFE8C accepted invalid manual index {invalid_manual_index}'
+            )
+        if (
+            battle_loop_module._battle_enemy_handler_state_snapshot(
+                invalid_manual_fx.state,
+                invalid_manual_fx.battle,
+            ) != invalid_before
+            or int(rng.get_seed32()) != invalid_rng_before
+        ):
+            raise AssertionError(
+                f'0x080BFE8C invalid index {invalid_manual_index} performed a partial write'
+            )
+
+    replacement_fx = new_fixture(
+        human_owner=True,
+        bit20=True,
+        delegated=False,
         linked_member_count=2,
     )
     replacement_state = replacement_fx.state
@@ -12011,7 +12248,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     replacement_root_raw[0x10:0x12] = replacement_root_id.to_bytes(2, 'little')
     replacement_root_raw[0x12:0x14] = (1234).to_bytes(2, 'little')
     replacement_root_raw[0x14:0x19] = bytes((61, 72, 9, 83, 94))
-    replacement_root_raw[0x1A:0x1C] = (0x3CB8).to_bytes(2, 'little')
+    replacement_root_raw[0x1A:0x1C] = (0x3CA8).to_bytes(2, 'little')
     replacement_member_one_raw = replacement_record(replacement_member_one_id)
     replacement_member_one_raw[0x08:0x0A] = (0x0400).to_bytes(2, 'little')
     replacement_member_one_raw[0x0A:0x0C] = b'\xFF\xFF'
@@ -12043,7 +12280,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     replacement_root_unit.runtime_readiness_byte = 9
     replacement_root_unit.wait_recovery = 83
     replacement_root_unit.fire_arrow_uses_byte = 94
-    replacement_root_unit.battle_runtime_flags1a = 0x3CB8
+    replacement_root_unit.battle_runtime_flags1a = 0x3CA8
     replacement_root_unit.linked_root_officer_id = replacement_root_id
     replacement_root_unit.linked_member_officer_ids = [
         replacement_member_one_id,
@@ -12097,6 +12334,49 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         replacement_init,
     )
 
+    replacement_invalid_before = (
+        battle_loop_module._battle_enemy_handler_state_snapshot(
+            replacement_state,
+            replacement_battle,
+        ),
+        int(rng.get_seed32()),
+    )
+    for invalid_manual_index in (None, 0xFFFF, 2):
+        try:
+            battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+                replacement_state,
+                replacement_battle,
+                replacement_root_id,
+                0,
+                scene_active_0201ce48=1,
+                scene_active_0201ce70=1,
+                manual_linked_successor_selector_index_080bff08=(
+                    invalid_manual_index
+                ),
+            )
+        except ValueError as exc:
+            if '0x080BFE8C' not in str(exc):
+                raise AssertionError(
+                    f'unexpected linked replacement input failure: {exc}'
+                ) from exc
+        else:
+            raise AssertionError(
+                '0x0805E618 -> 0x0805DAC4 accepted invalid linked manual '
+                f'index {invalid_manual_index}'
+            )
+        replacement_invalid_after = (
+            battle_loop_module._battle_enemy_handler_state_snapshot(
+                replacement_state,
+                replacement_battle,
+            ),
+            int(rng.get_seed32()),
+        )
+        if replacement_invalid_after != replacement_invalid_before:
+            raise AssertionError(
+                '0x0805E618 invalid linked manual index performed a partial '
+                f'write: {invalid_manual_index}'
+            )
+
     replacement_runtime_a_before = bytes(
         replacement_state.gba_officer_runtime_a_table_raw
     )
@@ -12116,13 +12396,18 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             0,
             scene_active_0201ce48=1,
             scene_active_0201ce70=1,
+            manual_linked_successor_selector_index_080bff08=1,
         )
     )
     replacement_selection = dict(
         replacement_trace.get('selection_0805dac4', {}) or {}
     )
-    replacement_comparison = dict(
-        replacement_selection.get('comparison_0805d770', {}) or {}
+    replacement_manual_widget = dict(
+        replacement_selection.get(
+            'manual_widget_080bfe8c_080bfab8_080bff08',
+            {},
+        )
+        or {}
     )
     replacement_root_after = bytes(replacement_root.gba_runtime_b_raw_record)
     replacement_member_one_after = bytes(
@@ -12148,9 +12433,10 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     ))
     if (
         int(replacement_trace.get('entry_addr', 0)) != 0x0805DD80
-        or replacement_selection.get('branch')
-        != 'automatic_two_candidate_leadership'
-        or tuple(replacement_comparison.get('scores', ()) or ()) != (10, 80)
+        or replacement_selection.get('branch') != 'manual_two_candidate_080bfab8'
+        or int(replacement_manual_widget.get('selected_index_u16', -1)) != 1
+        or int(replacement_manual_widget.get('return_officer_id_u16', -1))
+        != replacement_member_two_id
         or int(replacement_trace.get('replacement_officer_id', -1))
         != replacement_member_two_id
         or tuple(replacement_trace.get('linked_members_after', ()) or ())
@@ -12170,7 +12456,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         != replacement_member_two_id
         or int.from_bytes(replacement_member_two_after[0x12:0x14], 'little') != 1234
         or replacement_member_two_after[0x14:0x19] != bytes((61, 72, 9, 33, 94))
-        or int.from_bytes(replacement_member_two_after[0x1A:0x1C], 'little') != 0x3CB8
+        or int.from_bytes(replacement_member_two_after[0x1A:0x1C], 'little') != 0x3CA8
         or int.from_bytes(bytes(replacement_battle.gba_current_city_work_raw)[0x06:0x08], 'little')
         != replacement_member_two_id
         or int.from_bytes(bytes(replacement_battle.gba_current_city_work_raw)[0x1E:0x20], 'little')

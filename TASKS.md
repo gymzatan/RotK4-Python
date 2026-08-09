@@ -30,21 +30,22 @@
 
 ## 当前迭代
 
-- 当前主要边界：追完 linked root 双候选手动窗口
-  `0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8`，固定 `root -> linked-next` 候选顺序、
-  widget 输入 mask、确认/取消/重试和返回 officer id 或 `0xFFFF` 的原生语义。
-- 必须确认返回值如何作为 `r1` 桥接到 `0x0805DD80(outgoing_root,replacement,r2)`，并逐项
-  记录选择前 UI scratch、runtime-A/B、battle/init/global、occupancy、active/retired/
-  linked 链、RNG 与 route-work；无候选、取消或失败时不得另选 member。
-- focused fixture 至少覆盖首项/末项、可达的确认/取消/重试、缺失或非法显式输入、
-  selector sentinel，以及成功后 replacement apply；任何未证实输入语义必须保持显式拒绝。
-- 零 active candidate 下游、replacement 后仍有 mode
-  successor、resource bit `0x0040`、`r2/r3 != 0`、class `1/2/4/5`、dynamic metric
-  后仍有 mode 后继、`0x08058E28` 与 battle/round-end 不并入本边界。
-- 当前基线：`0x0805DAC4/0x080BFE8C/0x0805D770/0x0805DD80` 的完整 body、BL、caller，
-  零/唯一候选、automatic/delegated 双候选选择和 replacement apply 已闭合；只有双候选
-  manual widget 的具体输入与返回语义未闭合。ordinary-root DBFC 手动窗口及
-  `0x08058064` 父级逐次 index/fresh-head/state-copy 重放均已闭合。
+- 当前主要边界：追完 linked root replacement 后仍有同 mode successor 的
+  `0x0805E618 -> 0x0805DAC4 -> 0x0805DD80 -> 0x0805DBFC` 深支，固定 outgoing
+  原 `+0x0C mode-next`、replacement、remaining linked member 和其他 active root 的准确
+  摘链/重插顺序。
+- 必须确认 `0x0805DD80` 调用 `0x0805DBFC(outgoing,r2)` 时采用哪个 fresh head、
+  replacement 是否参加 successor candidate table、bit `0x20` 如何转移，以及 init active、
+  occupancy、active/retired/linked 链和最终父循环 next 的准确结果。
+- focused fixture 至少覆盖 bit `0x20` 清零/置位、唯一/多个 same-mode successor、
+  automatic/delegated 与可达的 manual 选择；无 active candidate、选择失败或未证实
+  `0x0200FDD8` 分支必须在真实首写前严格拒绝，不得另选 root/member。
+- 零 active candidate 下游、resource bit `0x0040`、`r2/r3 != 0`、class `1/2/4/5`、
+  dynamic metric 后仍有 mode 后继、`0x08058E28` 与 battle/round-end 不并入本边界。
+- 当前基线：linked 双候选 manual window 已闭合。`0x080BFE8C` 以原链顺序把两名
+  member 交给 `0x080BFAB8 -> 0x080BFF08`；specific mask `0x30C1` 屏蔽 B/Left/Right，
+  A 确认，Up/Down 纵向循环，`0x080BD0F1` 恒返零，因此没有 cancel/`0xFFFF`。
+  显式 index `0/1` 已连续桥接到 `0x0805DD80`，缺失/`0xFFFF`/越界输入零写失败。
 - 当前验证：battle gameplay audit `83/83`、strategic audit `227/227`、四语言
   battle save/load、strict save/schema `4/4`、package manifest `4/4`（68 scripts）
   与受跟踪 Python in-memory compile `110/110` 全部通过。
@@ -374,7 +375,11 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   均有 ROM/Unicorn/raw fixture；没有 cancel/no-selection fallback。`0x08058064` 父循环
   也已按原生 fresh-head 顺序逐次消费显式 index：`(1,1)` 固定两次提示和
   `[middle,last,first,FFFF]`，state-copy/commit 的提示与 RNG 序列一致，缺失第二项或
-  多余第三项均在真实首写前零变化失败。supply-carry、linked 双候选 manual widget、
+  多余第三项均在真实首写前零变化失败。linked 双候选 manual window 也已按
+  `0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08` 闭合：mask `0x30C1`、B 屏蔽重试、
+  A 确认、Up/Down wrap、callback `0x080BD0F1` 恒返零、index `0/1` 到原链两 member
+  的映射、手动第二项进入共同 `0x0805DD80` apply tail，以及缺失/`0xFFFF`/越界输入
+  零写失败均有 ROM/raw fixture。supply-carry、
   replacement 后仍有 mode successor、零 active candidate 下游、`0x0200FDD8 != 0` 与 `r2/r3 != 0`
   保持开放。
 - `0x08009040` 已闭合为 owner force raw `+0x00` 首将判定，不是 linked-root
@@ -456,6 +461,7 @@ battle player retreat 0x08057130/0x080571C8/0x080572A0/0x0805746C/0x08057D54/0x0
 battle 0x0805DC8E/0x080AF800/0x0805D8B4/0x0805DBFC body/BL/caller/manual-index+B-mask+first+middle/automatic score+tie/common-reinsert/runtime-B/init-first-empty native+raw diff: OK
 battle 0x08058064 same-mode marked/ordinary-mark0 terminal+single-successor fresh-head/r3=0,1/RNG/apply/result + supply atomic reject: OK
 battle 0x08058064 manual parent prompt indexes [0]/[1,1] + middle/last/first/FFFF fresh-head + state-copy/commit prompt/RNG + missing/extra atomic reject: OK
+battle 0x080BFE8C/0x080BFAB8/0x080BFF08/0x080BD0F0 body/BL/caller + mask 0x30C1 + first/second/manual-DD80 apply + invalid-input atomic reject: OK
 battle 0x08058064 class-keyed different-owner no-city terminal+single-successor/no-action-end/no-pursuit/no-RNG + supply parent-atomic reject: OK
 battle 0x080BA194 non-siege side-mask 0x0800/0x0C00 descriptor matrix: OK
 battle 0x08058064 primary/nonempty-support/result native order + support-failure parent atomic reject: OK

@@ -109,10 +109,13 @@ git status --short --branch
 返回。首项/中间项均复用 `0x0805DCEE` 的 bit/init apply tail；`0x08058064` 父循环也已
 按每次原生提示逐项传入显式 index。三候选选择中间项以及随后两候选再次选择末项时，
 fresh-head 严格为 `middle -> last -> first -> FFFF`；state-copy trial 与 commit 的提示和
-RNG 序列相同，缺失或多余 index 都在真实首写前失败。下一边界追 linked root 双候选
-manual widget：从 `0x0805DAC4 -> 0x080BFE8C` 固定候选顺序、输入 mask、确认/取消/
-重试、返回 officer id 或 sentinel，以及返回后 `0x0805DD80` replacement apply 的准确
-参数和零写失败语义。零 active candidate 的下游失败形状、replacement 后仍有 mode successor、resource bit
+RNG 序列相同，缺失或多余 index 都在真实首写前失败。linked root 双候选 manual
+window 也已闭合：`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08` 保持
+原 linked 顺序，mask `0x30C1` 屏蔽 B/Left/Right，A 确认，Up/Down wrap，callback
+`0x080BD0F1` 恒返零，所以没有 cancel/sentinel；显式 index `0/1` 已连续进入
+`0x0805DD80`，缺失/`0xFFFF`/越界输入零写失败。下一边界追 replacement 后仍有
+mode successor 时的 `0x0805DD80 -> 0x0805DBFC` fresh-head、candidate、bit `0x20`、
+init 与父循环语义。零 active candidate 的下游失败形状、resource bit
 `0x0040`、`r2/r3 != 0`、class `1/2/4/5`、dynamic metric 后仍有后继、
 `0x08058E28` 与 battle/round-end 分开处理；缺少原始下层结果时继续显式报错，不得
 另选武将、撤退类型、城市或结果作为 fallback。
@@ -233,7 +236,7 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   也已接入。linked visible replacement 的 automatic/delegated 无 mode-next 边界已闭合；
   ordinary-root automatic/delegated 多 active-root 选择也已按 `0x0805D8B4` 完整评分
   接入；manual 多候选的父循环逐提示 index 传递、选择后 fresh-head 重排和原子预演也已
-  接入。双候选 manual widget、replacement 后仍有 mode successor、零 active candidate
+  接入。linked 双候选 manual window 已闭合；replacement 后仍有 mode successor、零 active candidate
   下游、dynamic metric 后仍有后继、manual support selector 和其他
   class 仍开放。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
@@ -256,8 +259,9 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   `u16` 评分、伤病扣减、严格大于 tie-break、count `0` 返回和三 root 重插已有
   focused raw fixture；human/nondelegated 窗口也已固定 index 映射、B 屏蔽重试、
   首项/中间项选择及共同 apply tail。`0x0805DAC4 -> 0x0805DD80` 的自动双候选选择、linked 重挂、字段
-  复制、inactive init entry、occupancy 与旧 root 退场也已闭合。资源位、linked 双候选
-  manual widget、replacement 后仍有 mode successor、零 active candidate 下游、
+  复制、inactive init entry、occupancy 与旧 root 退场也已闭合。manual 双候选另固定
+  mask `0x30C1`、无取消、index-to-member 与共同 apply tail。资源位、
+  replacement 后仍有 mode successor、零 active candidate 下游、
   `0x0200FDD8 != 0` 与
   `r2/r3 != 0` 仍是显式边界。
 - 当前 strategic audit `227/227`、battle gameplay audit `83/83`；六剧本

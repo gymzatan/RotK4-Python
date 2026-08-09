@@ -17675,8 +17675,8 @@ mode `4` 放置一名同 owner、active、非势力首将的 terminal ordinary r
 support apply 处拒绝；真实 primary/support runtime-A/B、city、battle/init/global、
 单位投影、result、route 与 RNG 全部零变化。
 
-仍未闭合的是 manual support selector、resource-carry、linked 双候选 manual widget、
-replacement 后仍有同 mode successor，以及非空 ring 零 active candidate 的失败语义；旧
+仍未闭合的是 manual support selector、resource-carry、replacement 后仍有同 mode
+successor，以及非空 ring 零 active candidate 的失败语义；旧
 `_battle_ai_same_side_non_primary_retreat_followup_08057f54` 直接移动 `city_id` 的
 broad projection 不属于本 faithful 路径。
 
@@ -17964,8 +17964,8 @@ focused raw diff 断言空 support 形态除已闭合 `0x08057A20` 的 runtime-B
 retired 链、occupancy、battle-init 与 side-completion 写入外，只新增 result bytes
 `+5/+6`；非空 support 形态另只包含 strict runner 下层已经声明的写入。父级 copy
 preflight 保证 support 的后段失败不会留下 primary 部分写入，且不改变 RNG/route
-次序。该父链中的 linked 双候选 manual widget、replacement 后仍有 mode successor、
-零 active candidate、dynamic metric 后仍有同 mode 后继、class `1/2/4/5`、
+次序。该父链中的 replacement 后仍有 mode successor、零 active candidate、
+dynamic metric 后仍有同 mode 后继、class `1/2/4/5`、
 supply-carry 和 `0x08058E28` 仍显式开放，严格实现会在第一处 gameplay 写入前拒绝
 这些边界。
 
@@ -18035,7 +18035,8 @@ mode-ring 摘除路径。`r3 != 0` 只在无 linked successor 的 `0x0805E618`
 `0xFFFF`，也可以指向已验证的同 mode self-root；零兵力固定走
 `0x0805E5AC`，正兵力固定走 `0x0805E618 -> 0x0805E2E0`。有 linked member
 时另按下文的严格 replacement-root 边界处理；该边界要求正兵力、没有同 mode
-后继、`0x0200FDD8=0`，并且不得进入两候选 manual widget。无 linked member 且
+后继、`0x0200FDD8=0`；两候选 manual/nondelegated 分支要求显式原生 index `0/1`。
+无 linked member 且
 供粮位清零时，两种兵力分支的 root 退场结果相同：
 
 - `0x0805AA40` 从 source active ring 摘除 actor；无后继时 head 写成
@@ -18270,8 +18271,10 @@ runtime-A、battle global、RNG 与 route-work 不变。Python 未收到显式�
 - 只有 root 时返回 `0xFFFF`；调用者不得把它替换为自选人选。
 - `root + 一名 member` 时直接返回该唯一 member，不调用 RNG，也不弹选择窗口。
 - `root + 两名 member` 的 manual/nondelegated 分支格式化 `0x081F92B4` 与
-  `0x081E1A88` 到 `0x0201059C`，再调用 `0x080BFAB8(list+1,2,text,0)`；当前没有
-  证据证明这个特定 widget 能否取消，因此 Python 不猜取消结果，也不代选。
+  `0x081E1A88` 到 `0x0201059C`，再调用 `0x080BFAB8(list+1,2,text,0)`。这个特定
+  `1x2` widget 的 input mask 为 `0x30C1`：B/Left/Right 被屏蔽为零并重试，A 接受
+  当前 index，Up/Down 在两项之间纵向循环；回调 `0x080BD0F1` 对 `0x1000/0x2000`
+  事件恒返零，所以取消和 `0xFFFF` 在该调用形态不可达。
 - `root + 两名 member` 的 automatic/delegated 分支进入 `0x0805D770`。
 
 `0x0805D770..0x0805D8B4` 共 `0x144` 字节，SHA-256 为
@@ -18310,6 +18313,34 @@ init、global、RNG 与 route-work 全部不变。
 为 `0x0805DAF8`，三个 BL 为 `0x080BFEA0 -> 0x08040BC0`、
 `0x080BFED6 -> 0x0807F5B0`、`0x080BFEE6 -> 0x080BFAB8`。它只在双候选时进入
 widget；唯一候选仍直接返回，因此“玩家侧”不等于必定需要 UI。
+
+manual 双候选的下层证据如下：
+
+- `0x080BFAB8..0x080BFE8C` 共 `0x3D4` 字节，SHA-256 为
+  `c07cfdf973690aeec0e99d179056bcc82d066cb4a8a3dda633fc6f453fbf66de`；全 ROM direct
+  caller 为 `0x0802B0E6/0x0802B232/0x08031DFA/0x080BFEE6`。它在
+  `0x080BFE3A` 调 `0x080BFF08`，尾部 `0x080BFE44..0x080BFE78` 将返回 index
+  映射成 `officer_list[index]`；generic `index==0xFFFF` 分支虽存在，但不代表本调用
+  可取消。
+- `0x080BFF08..0x080C07D0` 共 `0x8C8` 字节，SHA-256 为
+  `927aedeed3e59e2ca2b7a96ac2815b223a5f8978fd88949a92d0a11afef1ee45`；全 ROM direct
+  caller 为 `0x0804D080/0x0804E4BA/0x08050594/0x080552E4/0x080582FC/`
+  `0x080BF8EE/0x080BFE3A`。`0x080BFE8C` 传入的最后参数为零，故 chooser
+  `+0x3C=0`；`0x080BFF08` 的 `+0x3C & 4` 分支选择 literal `0x30C1`，再由
+  `0x080C075A -> 0x080C5E80` 写 descriptor `+0x10`，最终
+  `0x080C609C -> 0x080D1804` 读取该 mask。
+- callback body `0x080BD0F0..0x080BD250` 共 `0x160` 字节，SHA-256 为
+  `07588e49972dd76a16b1224595a9b0ce4116283e839d51f765ee1c75c1e29a91`；它以 odd
+  Thumb pointer `0x080BD0F1` 安装而非 BL 直调，末尾 `0x080BD244` 恒返 `0`。
+  通用输入执行器的 raw `0x14`-byte descriptor probe 固定
+  `[B,A] -> index 0`、`[B,Down,A] -> index 1`；两条均没有 cancel 结果。
+
+因此 Python 只接受显式原生 index `0/1`，分别映射原 linked 顺序的第一/第二 member；
+缺少 index、人工 `0xFFFF` 或越界值在任何 gameplay 写入前失败。selector 阶段只产生
+原生 UI scratch，不写 runtime-A/B、current city/battle work、battle global、RNG 或
+route-work。`0x0805E618` 不比较 sentinel，而是在 `0x0805E66A` 取得返回值后于
+`0x0805E682` 直接以 `r0=outgoing_root,r1=replacement,r2=上层控制参数` 调
+`0x0805DD80`；本特定双候选分支的 `r1` 不可能是 `0xFFFF`。
 
 `0x0805DD80..0x0805E074` 共 `0x2F4` 字节，SHA-256 为
 `976d5d9df06f57c6129bce3606ce4c520cfcfe90a0d482c39aaa6105c6588b9f`。全 ROM
@@ -18371,11 +18402,14 @@ active 为 `0`。`0x0200FDD8=1` 时不转 bit `0x20`；改为零后 outgoing 的
 
 Python 严格 apply 当前要求：正兵力、`r2=r3=0`、非势力首将 self-root、一或两名
 隐藏 member、没有同 mode 后继、hidden member 没有 real init entry、supply bit
-`0x0040` 清零、`0x0200FDD8=0`，并且两候选不得进入 manual/nondelegated widget。
+`0x0040` 清零、`0x0200FDD8=0`；manual/nondelegated 双候选还必须提供显式原生
+index `0/1`，不得默认选择。
 成功 fixture 固定 active/retired head、linked root/next、runtime-B 全字段、唯一可见
 `BattleUnit` 的 commander 替换、occupancy、唯一 inactive init entry 和 descriptor；
 runtime-A、`0x02013500`、伤害/命中/接触/目标、地形效果、RNG 与 route-work 均无写入。
-无候选和 manual 双候选都不会获得 Python 自创 replacement。
+无候选及缺失/非法 manual index 都不会获得 Python 自创 replacement；focused apply
+另固定手动选择第二 member 后进入同一 `0x0805DD80` tail，转换结果与同一 member 的
+automatic 选择一致。
 
 本路径要区分两套 current-city work 链头；二者不是同一数组：
 
@@ -18439,6 +18473,9 @@ runtime-A、`0x02013500`、伤害/命中/接触/目标、地形效果、RNG 与 
 | `0x0805DAC4..0x0805DB20` | `5873866dce4e1dbe46d4e5bc28d6201750af8bc313b8b000c17ace2cc90b1bc7` |
 | `0x0805DD80..0x0805E074` | `976d5d9df06f57c6129bce3606ce4c520cfcfe90a0d482c39aaa6105c6588b9f` |
 | `0x080BFE8C..0x080BFF08` | `a8b22fbb126afed009124983cd64f4a6f2bb50fc7ab4d14d99acf9e20cc0328e` |
+| `0x080BFAB8..0x080BFE8C` | `c07cfdf973690aeec0e99d179056bcc82d066cb4a8a3dda633fc6f453fbf66de` |
+| `0x080BFF08..0x080C07D0` | `927aedeed3e59e2ca2b7a96ac2815b223a5f8978fd88949a92d0a11afef1ee45` |
+| `0x080BD0F0..0x080BD250` | `07588e49972dd76a16b1224595a9b0ce4116283e839d51f765ee1c75c1e29a91` |
 | `0x0805BF08..0x0805BF44` | `4d0848b5f6cc5e4e618af25bd0049d7532852a8a915c61271d97c7ab34b8f24b` |
 | `0x080BB178..0x080BB1E4` | `b2aee11b2d470a461450d6df397ea39b23ba15a812cbca8c340d1f117304f2ea` |
 | `0x080BB5F4..0x080BB660` | `741ee9da7ffb4a918d9c75a29e56e904391fa07fa41f8ecc3b21c40f3c1a2325` |
@@ -18454,8 +18491,8 @@ member、active 链头/中段、既有退场链、scene flag 两值、init entry
 route-work 无变化。`0x0805815C` 中上述 class 3 无城入口及 bit `0x20` 非零时的
 primary、自动同侧 support、result-byte 父链已经接入；`0x0805815C` 其余分支、
 `0x08058E28`、runtime-B `+0x1A bit 0x0040` 资源搬运、
-`r2/r3 != 0`、普通 root 的 supply-carry、linked successor 的双候选 manual widget、
-replacement 后仍有同 mode successor、`0x0200FDD8 != 0`、零 active candidate
+`r2/r3 != 0`、普通 root 的 supply-carry、replacement 后仍有同 mode successor、
+`0x0200FDD8 != 0`、零 active candidate
 下游、class `1/2/4/5`
 与完整战场 COM 仍保持
 开放，不能把本局部闭合表述为战争整体完成。

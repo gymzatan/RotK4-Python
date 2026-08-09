@@ -513,6 +513,10 @@ GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_INPUT_WORK_ADDR = 0x0201C2C0
 GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_RESULT_WORK_ADDR = 0x02022618
 GBA_BATTLE_LINKED_SUCCESSOR_APPLY_ADDR = 0x0805DD80
 GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_SELECTOR_ADDR = 0x080BFE8C
+GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_LIST_SELECTOR_ADDR = 0x080BFAB8
+GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_GENERIC_SELECTOR_ADDR = 0x080BFF08
+GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_CALLBACK_THUMB = 0x080BD0F1
+GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_TEXT_BUFFER_ADDR = 0x0201059C
 GBA_BATTLE_EXIT_RUNTIME_CLEAR_ADDR = 0x0805CF0C
 GBA_BATTLE_EXIT_RETIRED_LIST_INSERT_ADDR = 0x0805C71C
 GBA_BATTLE_ACTIVE_MODE_REMOVE_ADDR = 0x0805AA40
@@ -4146,14 +4150,16 @@ def _battle_linked_successor_select_0805dac4(
     state: Any,
     battle: Any,
     root_officer_id: int,
+    *,
+    manual_selector_index_080bff08: int | None = None,
 ) -> dict[str, Any]:
     """Resolve the proved ``0x0805DAC4`` linked-root successor selector.
 
     A battle row contains at most the visible root plus two hidden members.
     One hidden member is selected directly.  With two hidden members the
-    human/nondelegated branch reaches the native widget and is intentionally
-    rejected here; the automatic/delegated branch mirrors ``0x0805D770`` and
-    does not consume RNG.
+    human/nondelegated branch requires the explicit index returned by the
+    non-cancellable ``0x080BFAB8 -> 0x080BFF08`` widget; the automatic or
+    delegated branch mirrors ``0x0805D770``.  Neither branch consumes RNG.
     """
     root_id = int(root_officer_id)
     if not 1 <= root_id <= 400:
@@ -4224,6 +4230,8 @@ def _battle_linked_successor_select_0805dac4(
     rng_before = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
     selected_id = 0xFFFF
     comparison: dict[str, Any] = {}
+    manual_widget: dict[str, Any] = {}
+    manual_selector_index_consumed = False
     branch = 'no_candidate'
     selector_addr = GBA_BATTLE_LINKED_SUCCESSOR_AUTO_SELECTOR_ADDR
     if len(member_ids) == 1:
@@ -4236,44 +4244,102 @@ def _battle_linked_successor_select_0805dac4(
         )
     elif len(member_ids) == 2:
         if manual:
-            raise ValueError(
-                '0x080BFE8C two-candidate manual linked-successor widget remains open; '
-                'no selection fallback is permitted'
+            if manual_selector_index_080bff08 is None:
+                raise ValueError(
+                    '0x080BFE8C two-candidate manual linked-successor widget '
+                    'requires an explicit 0x080BFF08 index; no default is permitted'
+                )
+            selected_index = int(manual_selector_index_080bff08)
+            if selected_index not in (0, 1):
+                raise ValueError(
+                    '0x080BFE8C specific 1x2 widget can only return index 0 or 1; '
+                    f'got {selected_index}'
+                )
+            manual_selector_index_consumed = True
+            selected_id = int(member_ids[selected_index])
+            branch = 'manual_two_candidate_080bfab8'
+            manual_widget = {
+                'entry_addr': GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_SELECTOR_ADDR,
+                'list_selector_addr': GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_LIST_SELECTOR_ADDR,
+                'generic_selector_addr': GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_GENERIC_SELECTOR_ADDR,
+                'formatter_call_0807f5b0': {
+                    'call_site': 0x080BFED6,
+                    'format_addr': 0x081F92B4,
+                    'format_arg_addr': 0x081E1A88,
+                    'destination_addr': GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_TEXT_BUFFER_ADDR,
+                },
+                'args_080bfab8': (
+                    tuple(member_ids),
+                    2,
+                    GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_TEXT_BUFFER_ADDR,
+                    0,
+                ),
+                'initial_index': 0,
+                'selector_shape': (1, 2),
+                'selector_descriptor_mask_u16': 0x30C1,
+                'callback_thumb': GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_CALLBACK_THUMB,
+                'callback_return_u16': 0,
+                'input_semantics': {
+                    'a_0x0001': 'accept_current_index_080c62bc',
+                    'b_0x0002': 'masked_to_zero_and_retry_080c6464',
+                    'up_0x0040': 'wrapped_vertical_move',
+                    'down_0x0080': 'wrapped_vertical_move',
+                    'left_0x0010': 'masked_to_zero_and_retry_080c6464',
+                    'right_0x0020': 'masked_to_zero_and_retry_080c6464',
+                    'callback_0x1000_0x2000': 'returns_zero_and_does_not_terminate',
+                },
+                'cancel_reachable': False,
+                'return_ffff_reachable': False,
+                'selected_index_u16': int(selected_index),
+                'index_to_officer_id': tuple(member_ids),
+                'return_officer_id_u16': int(selected_id),
+                'gameplay_state_writes': (),
+                'rng_calls': (),
+                'route_work_writes': (),
+            }
+        else:
+            first = _get_officer(state, member_ids[0])
+            second = _get_officer(state, member_ids[1])
+            loyalty_first = _battle_ai_officer_loyalty_08006fc8(first)
+            loyalty_second = _battle_ai_officer_loyalty_08006fc8(second)
+            leadership_first = max(
+                0,
+                int(getattr(first, 'effective_leadership', getattr(first, 'leadership', 0))),
             )
-        first = _get_officer(state, member_ids[0])
-        second = _get_officer(state, member_ids[1])
-        loyalty_first = _battle_ai_officer_loyalty_08006fc8(first)
-        loyalty_second = _battle_ai_officer_loyalty_08006fc8(second)
-        leadership_first = max(
-            0,
-            int(getattr(first, 'effective_leadership', getattr(first, 'leadership', 0))),
+            leadership_second = max(
+                0,
+                int(getattr(second, 'effective_leadership', getattr(second, 'leadership', 0))),
+            )
+            use_leadership = bool(
+                abs(loyalty_first - loyalty_second) <= 9
+                and min(loyalty_first, loyalty_second) > 79
+            )
+            score_first = leadership_first if use_leadership else loyalty_first
+            score_second = leadership_second if use_leadership else loyalty_second
+            selected_id = int(member_ids[1] if score_second > score_first else member_ids[0])
+            branch = 'automatic_two_candidate_leadership' if use_leadership else 'automatic_two_candidate_loyalty'
+            comparison = {
+                'candidate_ids': tuple(member_ids),
+                'loyalty_08006fc8': (int(loyalty_first), int(loyalty_second)),
+                'effective_leadership_0805b528_080069d8': (
+                    int(leadership_first),
+                    int(leadership_second),
+                ),
+                'loyalty_gap_abs': int(abs(loyalty_first - loyalty_second)),
+                'minimum_loyalty': int(min(loyalty_first, loyalty_second)),
+                'score_family': 'effective_leadership' if use_leadership else 'loyalty',
+                'scores': (int(score_first), int(score_second)),
+                'strict_greater_replacement': True,
+                'tie_keeps_first_candidate': True,
+            }
+    if (
+        manual_selector_index_080bff08 is not None
+        and not manual_selector_index_consumed
+    ):
+        raise ValueError(
+            '0x0805DAC4 received a manual selector index on a branch that does '
+            'not open the two-candidate 0x080BFAB8 widget'
         )
-        leadership_second = max(
-            0,
-            int(getattr(second, 'effective_leadership', getattr(second, 'leadership', 0))),
-        )
-        use_leadership = bool(
-            abs(loyalty_first - loyalty_second) <= 9
-            and min(loyalty_first, loyalty_second) > 79
-        )
-        score_first = leadership_first if use_leadership else loyalty_first
-        score_second = leadership_second if use_leadership else loyalty_second
-        selected_id = int(member_ids[1] if score_second > score_first else member_ids[0])
-        branch = 'automatic_two_candidate_leadership' if use_leadership else 'automatic_two_candidate_loyalty'
-        comparison = {
-            'candidate_ids': tuple(member_ids),
-            'loyalty_08006fc8': (int(loyalty_first), int(loyalty_second)),
-            'effective_leadership_0805b528_080069d8': (
-                int(leadership_first),
-                int(leadership_second),
-            ),
-            'loyalty_gap_abs': int(abs(loyalty_first - loyalty_second)),
-            'minimum_loyalty': int(min(loyalty_first, loyalty_second)),
-            'score_family': 'effective_leadership' if use_leadership else 'loyalty',
-            'scores': (int(score_first), int(score_second)),
-            'strict_greater_replacement': True,
-            'tie_keeps_first_candidate': True,
-        }
     rng_after = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
     return {
         'ok': selected_id != 0xFFFF,
@@ -4290,8 +4356,15 @@ def _battle_linked_successor_select_0805dac4(
         'manual_nondelegated': bool(manual),
         'branch': str(branch),
         'comparison_0805d770': dict(comparison),
+        'manual_widget_080bfe8c_080bfab8_080bff08': dict(manual_widget),
         'selected_officer_id': int(selected_id),
         'return_value_u16': int(selected_id),
+        'runtime_a_writes': (),
+        'runtime_b_writes': (),
+        'current_city_work_writes': (),
+        'current_battle_work_writes': (),
+        'battle_global_02013500_writes': (),
+        'route_work_writes': (),
         'rng_seed_before': rng_before,
         'rng_seed_after': rng_after,
         'rng_changed': rng_before is not None and rng_after is not None and rng_before != rng_after,
@@ -4847,7 +4920,6 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         'rng_changed': rng_before is not None and rng_after is not None and rng_before != rng_after,
         'cursor_visual_helper_08035e90_excluded_zero_cursor_object': True,
         'excluded_open_branches': (
-            '0x080BFE8C_two_candidate_manual_widget',
             '0x0200FDD8_nonzero_skip_0805dbfc',
             'same_mode_successor_after_replacement',
             '0x0805E2E0_supply_bit_0x0040',
@@ -5197,6 +5269,7 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     *,
     scene_active_0201ce48: int,
     scene_active_0201ce70: int,
+    manual_linked_successor_selector_index_080bff08: int | None = None,
     manual_successor_selector_index_080af594: int | None = None,
 ) -> dict[str, Any]:
     """Apply the proved ordinary-root branch below ``0x0805E788``.
@@ -5210,9 +5283,9 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     set, one or more remaining active roots are covered, including the
     deterministic ``0x0805D8B4`` automatic/delegated selector and init-entry
     active save/reset/first-empty rebuild/restore sequence.  The multi-root
-    manual/nondelegated widget are covered by an explicit native selector
-    index.  The resource-carry bit, two-candidate manual linked chooser, and
-    nonzero ``r2/r3`` branches remain explicit native boundaries.
+    manual/nondelegated widgets are covered by their explicit native selector
+    indices.  The resource-carry bit and nonzero ``r2/r3`` branches remain
+    explicit native boundaries.
     """
     root_id = int(root_officer_id)
     dest = int(destination_mode)
@@ -5291,6 +5364,11 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
             state,
             battle,
             root_id,
+            manual_selector_index_080bff08=(
+                None
+                if manual_linked_successor_selector_index_080bff08 is None
+                else int(manual_linked_successor_selector_index_080bff08)
+            ),
         )
         if int(selection.get('return_value_u16', 0xFFFF)) == 0xFFFF:
             raise ValueError(

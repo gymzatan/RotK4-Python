@@ -542,8 +542,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `0x0805D770/0x0805DAC4/0x0805DD80/0x080BFE8C` 的 body、BL、caller、零候选
   `0xFFFF`、automatic/delegated 双候选忠诚/统率选择、remaining member 重挂、
   replacement 字段复制与 `+0x17` 保留、active/retired head、inactive init entry 和
-  occupancy 均有 Unicorn/raw fixture。linked 双候选 manual widget、replacement 后
-  仍有 mode successor、
+  occupancy 均有 Unicorn/raw fixture。manual 双候选另固定 `0x080BFAB8 ->
+  0x080BFF08` 的 `1x2` mask `0x30C1`、无取消、显式 index `0/1` 到原链 member
+  的映射和共同 `0x0805DD80` apply tail。replacement 后仍有 mode successor、
   非空 ring 但零 active candidate 的下游失败语义、`0x0200FDD8 != 0`、资源位和
   `r2/r3 != 0` 仍开放。
 - `0x08057F54` 自动 non-primary support runner 已按原生扫描顺序严格接入。
@@ -562,8 +563,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0805815C` 父链内的 linked 双候选 manual widget、replacement 后仍有 mode
-  successor、非空 ring 零 active
+- `0x0805815C` 父链内的 replacement 后仍有 mode successor、非空 ring 零 active
   candidate 下游、dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
