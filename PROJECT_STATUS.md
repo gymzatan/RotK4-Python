@@ -584,9 +584,14 @@ runtime 结果。
   中立空城也已连续闭合：selector `[24,25,26]/[0x0F,0x0A,0x0D]` 选中 owner/head
   `0xFF/0xFFFF` 的 city `24`，经 `0x08009924 -> 0x080AC004` 追加 force-city chain、
   写 owner/head，并由 `0x080C0F04` 把可见性网格 `+0x33C` 从 `0` 写成 `5`；
-  runtime-A/B、battle work、两次 init reset、route、朝向、结果字节和一次 pursuit RNG
-  均有精确差分。异 owner 非空目标 fixture 同时断言不调用 `0x0800997E`、owner 与
-  双方 force-city chain 不变。
+  随后按进入时缓存的 neutral、反向 index `2`、mark `1` 和结算前
+  `0x0805BEA8 bit 0x20` 四项 gate 执行 `0x08057424 -> 0x0800947C(24,187)`；新城头
+  `187` 是所属势力首将，因此只调用 `0x080A827C/0x08009040` 后零写返回。
+  `0x0800947C` 的完整 body、16 个 BL、8 个 direct caller 以及非首将城头的摘链、
+  重挂链首、`0x0400/0x0100` 与官职槽替换深分支均有 ROM/raw fixture。runtime-A/B、
+  battle work、两次 init reset、route、朝向、结果字节和一次 pursuit RNG 均有精确
+  差分。异 owner 非空目标 fixture 同时断言不调用 `0x0800997E`、owner 与双方
+  force-city chain 不变。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无可选退却城市局部分支已严格接入：
   仅接受 root 为所属势力 raw `+0x00` 首将、兵力非零、`r2=r3=0` 且 runtime-B
   `+0x1A bit 0x0040` 未置的形态。member-first/root-last 顺序、active/retired 两套
@@ -717,8 +722,9 @@ runtime 结果。
   `0x08057A20` apply，以及开放分支失败零写；最小 Unicorn 覆盖两个无城 call site、
   manual 两种取消、选中同 owner 城后的 chance-0 mark 表与 `0x0805E788` 参数桥、
   chance-100 mark-1 到完整 `0x0805EA54` 的连续 apply、tag `0x0F` 中立空城经
-  `0x08009924 -> 0x080AC004` 的 owner/force-city/visibility-grid apply、异 owner
-  非空城不转属、empty ring 和 side `0/1`
+  `0x08009924 -> 0x080AC004 -> 0x08057424 -> 0x0800947C` 的 owner/force-city/
+  visibility-grid/finalize apply、`0x0800947C` 非首将城头深分支、异 owner非空城不
+  转属、empty ring 和 side `0/1`
   写回。
 - 32EF0 的 11 个 primary 顶层 wrapper fixture 逐项覆盖完整 body hash、BL 顺序、
   direct caller、两组 nested menu table、`0x080CBB34` thunk、native return、稀疏

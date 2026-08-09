@@ -210,9 +210,12 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   root/member 脱链、`0x08009924` 插城、`0x0805CD38` reset、action-ended 和
   `0x08041028` 地形扫描已按 ROM body/BL/caller/hash/raw diff 完整接入。manual
   class-3 同 owner 单 root 的 mark-1 路径已连续执行该 apply；manual tag `0x0F`
-  中立空城也已从 selector 连续执行到 `0x08009924 -> 0x080AC004`，精确验证
-  owner/head、force-city chain、`0x02013500+0x33C` 可见性 byte、runtime-A/B、
-  battle/init/route/结果和 RNG。异 owner 非空城不调用 `0x0800997E` 且不转属。
+  中立空城也已从 selector 连续执行到 `0x08009924 -> 0x080AC004 ->
+  0x08057424 -> 0x0800947C`，精确验证 owner/head、force-city chain、
+  `0x02013500+0x33C` 可见性 byte、finalize 四项 gate、势力首将 early return、
+  runtime-A/B、battle/init/route/结果和 RNG。`0x0800947C` 非势力首将城头的摘链、
+  重挂链首、flag 和官职槽替换深分支另有 focused fixture。异 owner 非空城不调用
+  `0x0800997E` 且不转属。
   linked scan、下一 root、非空 ring 和其他 class 仍开放。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
   全为敌方、所属势力首将无城分支已接入；四段 body、逐 call-site BL、caller、

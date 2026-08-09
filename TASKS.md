@@ -311,11 +311,13 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   manual preselector/city-selector 两种取消及选中同 owner 城后的单 root chance-0
   mark-0 分支也已接入；同一形态的 chance-100 mark-1 已连续执行完整
   `0x0805EA54`。manual tag `0x0F` 中立空城也已从 selector 连续执行到
-  `0x08009924 -> 0x080AC004`：owner/head `0xFF/0xFFFF -> 7/187`、force-city 尾追加、
-  可见性网格 `+0x33C: 0 -> 5`、runtime-A/B、battle/init/route/结果和一次 pursuit
-  RNG 均有 focused 差分。异 owner 非空目标固定不调用 `0x0800997E`、不改 owner
-  或双方 force-city chain。linked scan、下一 root、非空 ring、class `1/2/4/5`
-  和 `0x08058E28` 仍开放。
+  `0x08009924 -> 0x080AC004 -> 0x08057424 -> 0x0800947C`：owner/head
+  `0xFF/0xFFFF -> 7/187`、force-city 尾追加、可见性网格 `+0x33C: 0 -> 5`、
+  neutral/index-2/mark-1/结算前 bit-`0x20` gate、势力首将 early return、runtime-A/B、
+  battle/init/route/结果和一次 pursuit RNG 均有 focused 差分。`0x0800947C` 的完整
+  body、16 个 BL、8 个 caller 和非首将城头深分支也已固定。异 owner 非空目标固定
+  不调用 `0x0800997E`、不改 owner 或双方 force-city chain。linked scan、下一 root、
+  非空 ring、class `1/2/4/5` 和 `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
   `r2=r3=0`、兵力非零、runtime-B `+0x1A bit 0x0040` 未置范围内闭合；member-first/root-last、
   active/retired 链、runtime-B、init entry/sentinel、occupancy、side bit 与
@@ -397,6 +399,7 @@ battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
 battle force-head no-city group exit 0x08057A20/0x0805E788 native+raw diff: OK
 battle player retreat 0x080572A0/0x0805746C/0x08057D54/0x08057F54/0x08058064/0x0805815C native+raw diff: OK
 battle player neutral tag-0x0F selector/0x0805EA54/0x08009924/0x080AC004 state diff: OK
+battle neutral finalize 0x08057424/0x0800947C ROM/body/BL/caller/raw mirror diff: OK
 battle different-owner nonempty 0x0805EA54/0x08009924 no-transfer state diff: OK
 battle settlement 0x0805EA54/0x0805E820/0x0805CD38/0x08041028 body/BL/caller/raw diff: OK
 battle linked-root active-head 0x0805BD98/0x0805BDD0/0x08047770 body/BL/caller/materialize/raw focused audit: OK

@@ -181,7 +181,11 @@ active ring、occupancy、init reset 和相同结果字节。tag `0x0F` fixture 
 owner/head `0xFF/0xFFFF`、真实 `0x080097AC` 战前移出、一次 pursuit RNG，以及
 `0x0805EA54 -> 0x08009924 -> 0x080AC004` 的 owner/head、force-city 尾追加、
 `0x080C0F04` 可见性网格 `+0x33C: 0 -> 5`、runtime-A/B、mode/occupancy、两次
-init reset、route/朝向不变和 `[5]/[6]=00 02`。高层 post-battle city projection
+init reset、route/朝向不变和 `[5]/[6]=00 02`。同一 fixture 还必须覆盖
+`0x08057424 -> 0x0800947C` 的 neutral/index-2/mark-1/bit-`0x20` gate、势力首将
+early return 和动态 BL；独立非首将城头 fixture 覆盖摘链、重挂链首、runtime-B
+`0x0400`、runtime-A `0x0100`、`0x08009590` 官职槽替换、table/object 镜像与零 RNG。
+高层 post-battle city projection
 不再标成 `0x0805EA54`。最小 Unicorn 连续执行真实
 `0x08057AA8/0x0805746C/0x080572A0`，固定 `0x0805C194` 中间 EWRAM 差分。
 新增 local-target/gate fixture 固定 `0x0802F7B4`、`0x0802BF6C`、

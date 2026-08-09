@@ -524,6 +524,8 @@ GBA_BATTLE_RETREAT_PRISONER_CITY_TRANSFER_ADDR = 0x080411FC
 GBA_BATTLE_RETREAT_PURSUIT_SUPPLY_TRANSFER_ADDR = 0x08057130
 GBA_BATTLE_RETREAT_PURSUIT_DAMAGE_APPLY_ADDR = 0x080571C8
 GBA_BATTLE_RETREAT_PURSUIT_WRITEBACK_ADDR = 0x080572A0
+GBA_BATTLE_RETREAT_NEUTRAL_FIRST_OFFICER_FINALIZE_CALL_SITE = 0x08057424
+GBA_BATTLE_RETREAT_NEUTRAL_FIRST_OFFICER_FINALIZE_ADDR = 0x0800947C
 GBA_BATTLE_RETREAT_SPECIAL_ITEM_TEST_ADDR = 0x0805C9A8
 GBA_BATTLE_OFFICER_ITEM_BITFIELD_GETTER_ADDR = 0x080074AC
 GBA_BATTLE_RETREAT_STRING_TABLE_ADDR = 0x081E4A60
@@ -4426,6 +4428,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
     child: dict[str, Any] = {}
     action_end_apply: dict[str, Any] = {}
     marked_settlement: dict[str, Any] = {}
+    neutral_first_officer_finalize: dict[str, Any] = {}
     if manual_selected_city_id is not None and manual_candidate_marked:
         if manual_rng_seed_after is None or manual_rng_seed_before is None:
             raise RuntimeError('0x0805746C manual RNG replay was not materialized')
@@ -4454,6 +4457,21 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             scene_active_0201ce48=int(scene_active_0201ce48),
             scene_active_0201ce70=int(scene_active_0201ce70),
         )
+        if (
+            bool(manual_selected_city_row.get('neutral_080aa7c8', False))
+            and bool(bit20_nonzero)
+        ):
+            try:
+                from .strategic_ai import gba_city_first_officer_finalize_surface_0800947c
+            except Exception:  # pragma: no cover - standalone uploaded-file layout
+                from strategic_ai import gba_city_first_officer_finalize_surface_0800947c  # type: ignore
+            neutral_first_officer_finalize = dict(
+                gba_city_first_officer_finalize_surface_0800947c(
+                    state,
+                    int(manual_selected_city_id),
+                    int(actor_id),
+                )
+            )
     else:
         group_last_present = hasattr(battle, 'last_force_head_no_city_group_exit')
         group_last_before = getattr(battle, 'last_force_head_no_city_group_exit', None)
@@ -4534,6 +4552,27 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 ),
                 'settlement_0805ea54_called': bool(manual_candidate_marked),
                 'settlement_0805ea54': dict(marked_settlement),
+                'neutral_first_officer_finalize_0800947c_called': bool(
+                    neutral_first_officer_finalize
+                ),
+                'neutral_first_officer_finalize_call_site': (
+                    GBA_BATTLE_RETREAT_NEUTRAL_FIRST_OFFICER_FINALIZE_CALL_SITE
+                    if neutral_first_officer_finalize
+                    else None
+                ),
+                'neutral_first_officer_finalize_0800947c': dict(
+                    neutral_first_officer_finalize
+                ),
+                'neutral_first_officer_finalize_gate': {
+                    'reverse_writeback_index': 2,
+                    'selected_city_neutral_cached_080aa7c8': bool(
+                        manual_selected_city_row['neutral_080aa7c8']
+                    ),
+                    'mark_value': 1 if manual_candidate_marked else 0,
+                    'current_officer_head_active_0805bea8_before_0805ea54': bool(
+                        bit20_nonzero
+                    ),
+                },
                 'defeated_apply_0805e788_args': (
                     () if manual_candidate_marked else (int(actor_id), 0, 0, 0)
                 ),

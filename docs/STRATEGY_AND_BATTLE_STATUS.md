@@ -470,7 +470,11 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   active-ring/occupancy/init-work reset，并在 mode head 为空后写 `[5]/[6]=00 02`。
   tag `0x0F` 中立空城连续 fixture 选中 candidate `[24,25,26]` 的 city `24`，固定
   owner/head `0xFF/0xFFFF -> 7/187`、force-city 尾追加、`0x080C0F04` 可见性网格
-  `+0x33C: 0 -> 5`、runtime-A/B、battle/init/route/朝向/结果和一次 pursuit RNG。
+  `+0x33C: 0 -> 5`，并按 neutral/index-2/mark-1/结算前 bit-`0x20` gate 执行
+  `0x08057424 -> 0x0800947C`；新城头是势力首将，故两次 getter/predicate 后零写
+  返回。`0x0800947C` 完整 body/BL/caller 和非首将城头的摘链、重挂、flag、官职槽
+  替换深分支均有 fixture；runtime-A/B、battle/init/route/朝向/结果和一次 pursuit RNG
+  已固定。
   即时撤退的异 owner 非空城 fixture 同时固定不调用 `0x0800997E`、owner 与双方
   force-city chain 不变。
 - `0x08057AA8` 无可选退却城市时的 `0x08057A20(root) -> 0x0805E788` 局部分支

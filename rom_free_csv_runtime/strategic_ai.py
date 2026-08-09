@@ -476,6 +476,8 @@ GBA_RECRUIT_RELOCATE_CITY_INSERT_08009924_ADDR = 0x08009924
 GBA_RECRUIT_RELOCATE_CITY_INSERT_08009924_END_ADDR = 0x08009AF8
 GBA_RECRUIT_RELOCATE_CAPTIVE_REMOVE_08009C04_ADDR = 0x08009C04
 GBA_RECRUIT_RELOCATE_CAPTIVE_REMOVE_08009C04_END_ADDR = 0x08009C44
+GBA_CITY_FIRST_OFFICER_FINALIZE_0800947C_ADDR = 0x0800947C
+GBA_CITY_FIRST_OFFICER_FINALIZE_0800947C_END_ADDR = 0x08009590
 GBA_RECRUIT_RELOCATE_REPLACEMENT_SELECT_08009590_ADDR = 0x08009590
 GBA_RECRUIT_RELOCATE_REPLACEMENT_SELECT_08009590_END_ADDR = 0x08009640
 GBA_RECRUIT_RELOCATE_OWNED_REMOVE_08009640_ADDR = 0x08009640
@@ -484,6 +486,8 @@ GBA_RECRUIT_RELOCATE_SIMPLE_OWNED_REMOVE_080097AC_ADDR = 0x080097AC
 GBA_RECRUIT_RELOCATE_SIMPLE_OWNED_REMOVE_080097AC_END_ADDR = 0x080098D0
 GBA_OFFICER_CITY_CHAIN_INSERT_080092FC_ADDR = 0x080092FC
 GBA_OFFICER_CITY_CHAIN_REMOVE_080093C8_ADDR = 0x080093C8
+GBA_OFFICER_RUNTIME_A_NEXT_SETTER_080068A4_ADDR = 0x080068A4
+GBA_CITY_OWNED_OFFICER_HEAD_POINTER_080A82A0_ADDR = 0x080A82A0
 GBA_OFFICER_CITY_SLOT5_REMOVE_WRAPPER_08009AF8_ADDR = 0x08009AF8
 GBA_OFFICER_CITY_SLOT5_INSERT_WRAPPER_08009B28_ADDR = 0x08009B28
 GBA_OFFICER_CITY_SLOT6_REMOVE_WRAPPER_08009B8C_ADDR = 0x08009B8C
@@ -1796,6 +1800,24 @@ GBA_RECRUIT_RELOCATE_CAPTIVE_REMOVE_CALL_WINDOW_08009C04: tuple[tuple[int, int],
     (0x08009C1C, 0x080A8330),
     (0x08009C26, 0x080093C8),
     (0x08009C36, 0x08007A70),
+)
+GBA_CITY_FIRST_OFFICER_FINALIZE_CALL_WINDOW_0800947C: tuple[tuple[int, int], ...] = (
+    (0x08009494, GBA_CITY_HEAD_OFFICER_GETTER_080A827C_ADDR),
+    (0x080094AE, GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR),
+    (0x080094C0, GBA_OFFICER_RUNTIME_A_0100_CLEAR_08007C00_ADDR),
+    (0x080094CA, GBA_CITY_OWNED_OFFICER_HEAD_POINTER_080A82A0_ADDR),
+    (0x080094D4, GBA_OFFICER_CITY_CHAIN_REMOVE_080093C8_ADDR),
+    (0x080094E2, GBA_CITY_HEAD_OFFICER_GETTER_080A827C_ADDR),
+    (0x080094EC, GBA_OFFICER_RUNTIME_A_NEXT_SETTER_080068A4_ADDR),
+    (0x080094F6, GBA_CITY_OWNED_OFFICER_HEAD_POINTER_080A82A0_ADDR),
+    (0x0800950E, GBA_OFFICER_RUNTIME_B_FLAG_CLEAR_08007B58_ADDR),
+    (0x08009518, GBA_OFFICER_RUNTIME_A_0100_SET_08007BC8_ADDR),
+    (0x08009522, GBA_CITY_RUNTIME_HALFWORD_0C_GETTER_080A8434_ADDR),
+    (0x08009540, GBA_RECRUIT_RELOCATE_REPLACEMENT_SELECT_08009590_ADDR),
+    (0x0800954A, GBA_CITY_RUNTIME_HALFWORD_0C_SETTER_080A8458_ADDR),
+    (0x0800955A, GBA_CITY_RUNTIME_HALFWORD_0E_GETTER_080A83E4_ADDR),
+    (0x08009578, GBA_RECRUIT_RELOCATE_REPLACEMENT_SELECT_08009590_ADDR),
+    (0x08009582, GBA_CITY_RUNTIME_HALFWORD_0E_SETTER_080A8408_ADDR),
 )
 GBA_RECRUIT_RELOCATE_REPLACEMENT_SELECT_CALL_WINDOW_08009590: tuple[tuple[int, int], ...] = (
     (0x080095A8, GBA_CITY_HEAD_OFFICER_GETTER_080A827C_ADDR),
@@ -4857,6 +4879,368 @@ def gba_recruit_relocate_captive_remove_surface_08009c04(
         "native_call_pending": False,
     }
     setattr(state, "gba_last_recruit_relocate_captive_remove_08009c04", detail)
+    return detail
+
+
+def gba_city_first_officer_finalize_surface_0800947c(
+    state: Any,
+    city_id: int,
+    first_officer_id: int,
+) -> dict[str, Any]:
+    """Execute GBA ``0x0800947C(city, first_officer)`` exactly."""
+    city_u8 = int(city_id) & 0xFF
+    first_id = int(first_officer_id) & 0xFFFF
+    city = _state_get_city(state, city_u8)
+    first = _state_get_officer(state, first_id)
+    if city is None or first is None:
+        raise ValueError(
+            f"0x0800947C requires city {city_u8} and first officer {first_id}"
+        )
+    city_runtime_table = _city_runtime_table_raw_for_write_02018588(state)
+    city_start = _city_runtime_table_offset_080a8188(city_u8)
+    city_record = bytes(city_runtime_table[city_start:city_start + GBA_CITY_RUNTIME_STRIDE])
+    object_record = _raw_bytes_value(getattr(city, "gba_runtime_raw_record", b""))
+    if len(object_record) != GBA_CITY_RUNTIME_STRIDE or object_record != city_record:
+        raise ValueError(f"0x0800947C city {city_u8} raw mirrors diverged")
+    head_before = _city_runtime_table_u16(
+        city_runtime_table,
+        city_u8,
+        GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET,
+    )
+    lower_calls: list[dict[str, Any]] = [
+        {
+            "call_site": 0x08009494,
+            "target": GBA_CITY_HEAD_OFFICER_GETTER_080A827C_ADDR,
+            "args": (city_u8,),
+            "result": head_before,
+        }
+    ]
+    if head_before == 0xFFFF:
+        branch = "empty_city_return"
+        detail = {
+            "addr": GBA_CITY_FIRST_OFFICER_FINALIZE_0800947C_ADDR,
+            "end_addr": GBA_CITY_FIRST_OFFICER_FINALIZE_0800947C_END_ADDR,
+            "python_helper": "gba_city_first_officer_finalize_surface_0800947c",
+            "call_window": tuple(GBA_CITY_FIRST_OFFICER_FINALIZE_CALL_WINDOW_0800947C),
+            "city_id": city_u8,
+            "first_officer_id": first_id,
+            "head_before_080a827c": head_before,
+            "head_is_force_head_08009040": None,
+            "branch": branch,
+            "lower_calls": tuple(lower_calls),
+            "return_value": None,
+            "control_flow_executable": True,
+            "native_call_pending": False,
+        }
+        setattr(state, "gba_last_city_first_officer_finalize_0800947c", detail)
+        history = list(
+            getattr(state, "gba_city_first_officer_finalize_history_0800947c", []) or []
+        )
+        history.append(detail)
+        state.gba_city_first_officer_finalize_history_0800947c = history[-512:]
+        return detail
+
+    head_officer = _state_get_officer(state, head_before)
+    if head_officer is None:
+        raise ValueError(f"0x0800947C city head officer {head_before} is missing")
+    head_is_force_head = int(bool(_force_head_officer_08009040(state, head_officer)))
+    lower_calls.append(
+        {
+            "call_site": 0x080094AE,
+            "target": GBA_OFFICER_FORCE_HEAD_TEST_08009040_ADDR,
+            "args": (head_before,),
+            "result": head_is_force_head,
+        }
+    )
+    if head_is_force_head:
+        branch = "force_head_return"
+        detail = {
+            "addr": GBA_CITY_FIRST_OFFICER_FINALIZE_0800947C_ADDR,
+            "end_addr": GBA_CITY_FIRST_OFFICER_FINALIZE_0800947C_END_ADDR,
+            "python_helper": "gba_city_first_officer_finalize_surface_0800947c",
+            "call_window": tuple(GBA_CITY_FIRST_OFFICER_FINALIZE_CALL_WINDOW_0800947C),
+            "city_id": city_u8,
+            "first_officer_id": first_id,
+            "head_before_080a827c": head_before,
+            "head_is_force_head_08009040": True,
+            "branch": branch,
+            "lower_calls": tuple(lower_calls),
+            "return_value": None,
+            "control_flow_executable": True,
+            "native_call_pending": False,
+        }
+        setattr(state, "gba_last_city_first_officer_finalize_0800947c", detail)
+        history = list(
+            getattr(state, "gba_city_first_officer_finalize_history_0800947c", []) or []
+        )
+        history.append(detail)
+        state.gba_city_first_officer_finalize_history_0800947c = history[-512:]
+        return detail
+
+    clear_head_0100 = gba_officer_runtime_a_0100_clear_surface_08007c00(
+        state,
+        head_before,
+    )
+    lower_calls.append(
+        {
+            "call_site": 0x080094C0,
+            "target": GBA_OFFICER_RUNTIME_A_0100_CLEAR_08007C00_ADDR,
+            "args": (head_before,),
+            "trace": clear_head_0100,
+        }
+    )
+
+    city_runtime_table = _city_runtime_table_raw_for_write_02018588(state)
+    runtime_a_table = _officer_runtime_a_table_raw_for_write_02013a88(state)
+    runtime_b_table = _officer_runtime_b_table_raw_for_write_020159c8(state)
+    scenario_data = _scenario_data_module()
+    head_offset = (
+        _city_runtime_table_offset_080a8188(city_u8)
+        + GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET
+    )
+    remove_trace = scenario_data._remove_officer_from_city_chain_080093c8(
+        city_runtime_table,
+        runtime_a_table,
+        runtime_b_table,
+        head_offset,
+        first_id,
+    )
+    head_after_remove = _city_runtime_table_u16(
+        city_runtime_table,
+        city_u8,
+        GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET,
+    )
+    scenario_data._set_runtime_a_table_next_080068a4(
+        runtime_a_table,
+        first_id,
+        head_after_remove,
+    )
+    _write_city_runtime_table_u16(
+        city_runtime_table,
+        city_u8,
+        GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET,
+        first_id,
+    )
+    previous_id = int(remove_trace.get("previous_officer_id", 0xFFFF)) & 0xFFFF
+    changed_ids = (first_id,) if previous_id == 0xFFFF else (first_id, previous_id)
+    _commit_relocate_tables_0800a0bc(
+        state,
+        city_runtime_table,
+        runtime_a_table,
+        runtime_b_table,
+        city_ids=(city_u8,),
+        officer_ids=changed_ids,
+    )
+    lower_calls.extend(
+        (
+            {
+                "call_site": 0x080094CA,
+                "target": GBA_CITY_OWNED_OFFICER_HEAD_POINTER_080A82A0_ADDR,
+                "args": (city_u8,),
+                "result": head_offset,
+            },
+            {
+                "call_site": 0x080094D4,
+                "target": GBA_OFFICER_CITY_CHAIN_REMOVE_080093C8_ADDR,
+                "args": (head_offset, first_id),
+                "trace": remove_trace,
+            },
+            {
+                "call_site": 0x080094E2,
+                "target": GBA_CITY_HEAD_OFFICER_GETTER_080A827C_ADDR,
+                "args": (city_u8,),
+                "result": head_after_remove,
+            },
+            {
+                "call_site": 0x080094EC,
+                "target": GBA_OFFICER_RUNTIME_A_NEXT_SETTER_080068A4_ADDR,
+                "args": (first_id, head_after_remove),
+            },
+            {
+                "call_site": 0x080094F6,
+                "target": GBA_CITY_OWNED_OFFICER_HEAD_POINTER_080A82A0_ADDR,
+                "args": (city_u8,),
+                "result": head_offset,
+                "write_value": first_id,
+            },
+        )
+    )
+
+    flag_clear = gba_officer_runtime_b_flag_clear_surface_08007b58(
+        state,
+        first_id,
+        0x0400,
+    )
+    set_first_0100 = gba_officer_runtime_a_0100_set_surface_08007bc8(
+        state,
+        first_id,
+    )
+    lower_calls.extend(
+        (
+            {
+                "call_site": 0x0800950E,
+                "target": GBA_OFFICER_RUNTIME_B_FLAG_CLEAR_08007B58_ADDR,
+                "args": (first_id, 0x0400),
+                "trace": flag_clear,
+            },
+            {
+                "call_site": 0x08009518,
+                "target": GBA_OFFICER_RUNTIME_A_0100_SET_08007BC8_ADDR,
+                "args": (first_id,),
+                "trace": set_first_0100,
+            },
+        )
+    )
+
+    office_slot = "none"
+    replacement_trace: dict[str, Any] | None = None
+    office_get_0c = _city_runtime_halfword_get_surface_080a83e4_080a8434(
+        state,
+        city_u8,
+        offset=0x0C,
+        addr=GBA_CITY_RUNTIME_HALFWORD_0C_GETTER_080A8434_ADDR,
+        call_site=0x08009522,
+    )
+    lower_calls.append(office_get_0c)
+    if int(office_get_0c["return_value"]) == first_id:
+        office_slot = "city_plus_0x0c"
+        replacement_trace = _gba_recruit_relocate_replacement_select_surface_08009590(
+            state,
+            city_u8,
+            2,
+        )
+        lower_calls.append(
+            {
+                "call_site": 0x08009540,
+                "target": GBA_RECRUIT_RELOCATE_REPLACEMENT_SELECT_08009590_ADDR,
+                "args": (city_u8, 2),
+                "trace": replacement_trace,
+                "result": int(replacement_trace["return_value"]) & 0xFFFF,
+            }
+        )
+        office_set = _city_runtime_halfword_set_surface_080a8408_080a8458(
+            state,
+            city_u8,
+            int(replacement_trace["return_value"]),
+            offset=0x0C,
+            addr=GBA_CITY_RUNTIME_HALFWORD_0C_SETTER_080A8458_ADDR,
+            call_site=0x0800954A,
+        )
+        lower_calls.append(office_set)
+        city_runtime_table = _city_runtime_table_raw_for_write_02018588(state)
+        _write_city_runtime_table_u16(
+            city_runtime_table,
+            city_u8,
+            GBA_CITY_RUNTIME_OFFICE_CODE2_OFFSET,
+            int(replacement_trace["return_value"]),
+        )
+        _commit_city_runtime_rows_080a8188(
+            state,
+            city_runtime_table,
+            city_ids=(city_u8,),
+        )
+    else:
+        office_get_0e = _city_runtime_halfword_get_surface_080a83e4_080a8434(
+            state,
+            city_u8,
+            offset=0x0E,
+            addr=GBA_CITY_RUNTIME_HALFWORD_0E_GETTER_080A83E4_ADDR,
+            call_site=0x0800955A,
+        )
+        lower_calls.append(office_get_0e)
+        if int(office_get_0e["return_value"]) == first_id:
+            office_slot = "city_plus_0x0e"
+            replacement_trace = _gba_recruit_relocate_replacement_select_surface_08009590(
+                state,
+                city_u8,
+                3,
+            )
+            lower_calls.append(
+                {
+                    "call_site": 0x08009578,
+                    "target": GBA_RECRUIT_RELOCATE_REPLACEMENT_SELECT_08009590_ADDR,
+                    "args": (city_u8, 3),
+                    "trace": replacement_trace,
+                    "result": int(replacement_trace["return_value"]) & 0xFFFF,
+                }
+            )
+            office_set = _city_runtime_halfword_set_surface_080a8408_080a8458(
+                state,
+                city_u8,
+                int(replacement_trace["return_value"]),
+                offset=0x0E,
+                addr=GBA_CITY_RUNTIME_HALFWORD_0E_SETTER_080A8408_ADDR,
+                call_site=0x08009582,
+            )
+            lower_calls.append(office_set)
+            city_runtime_table = _city_runtime_table_raw_for_write_02018588(state)
+            _write_city_runtime_table_u16(
+                city_runtime_table,
+                city_u8,
+                GBA_CITY_RUNTIME_OFFICE_CODE3_OFFSET,
+                int(replacement_trace["return_value"]),
+            )
+            _commit_city_runtime_rows_080a8188(
+                state,
+                city_runtime_table,
+                city_ids=(city_u8,),
+            )
+
+    city_runtime_after = _city_runtime_table_raw_for_write_02018588(state)
+    runtime_a_after = _officer_runtime_a_table_raw_for_write_02013a88(state)
+    chain: list[int] = []
+    seen: set[int] = set()
+    current = _city_runtime_table_u16(
+        city_runtime_after,
+        city_u8,
+        GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET,
+    )
+    while current != 0xFFFF:
+        if not 1 <= current <= GBA_OFFICER_RUNTIME_A_COUNT or current in seen:
+            raise ValueError(f"0x0800947C produced invalid city chain at {current}")
+        seen.add(current)
+        chain.append(current)
+        officer = _state_get_officer(state, current)
+        if officer is None:
+            raise ValueError(f"0x0800947C city chain officer {current} is missing")
+        next_id = int(
+            scenario_data._runtime_a_table_next_08006880(runtime_a_after, current)
+        ) & 0xFFFF
+        officer.gba_runtime_a_next_officer_id = -1 if next_id == 0xFFFF else next_id
+        current = next_id
+    city.stationed_officers = list(chain)
+    branch = (
+        "non_force_head_relinked_office_replaced"
+        if office_slot != "none"
+        else "non_force_head_relinked_office_unchanged"
+    )
+    detail = {
+        "addr": GBA_CITY_FIRST_OFFICER_FINALIZE_0800947C_ADDR,
+        "end_addr": GBA_CITY_FIRST_OFFICER_FINALIZE_0800947C_END_ADDR,
+        "python_helper": "gba_city_first_officer_finalize_surface_0800947c",
+        "call_window": tuple(GBA_CITY_FIRST_OFFICER_FINALIZE_CALL_WINDOW_0800947C),
+        "city_id": city_u8,
+        "first_officer_id": first_id,
+        "head_before_080a827c": head_before,
+        "head_is_force_head_08009040": False,
+        "head_after_remove_080a827c": head_after_remove,
+        "head_after_relink": int(chain[0]) if chain else 0xFFFF,
+        "remove_trace_080093c8": remove_trace,
+        "runtime_b_flag_0x0400_clear_08007b58": flag_clear,
+        "runtime_a_0x0100_set_08007bc8": set_first_0100,
+        "office_slot_branch": office_slot,
+        "replacement_select_08009590": replacement_trace,
+        "final_city_chain": tuple(chain),
+        "branch": branch,
+        "lower_calls": tuple(lower_calls),
+        "return_value": None,
+        "control_flow_executable": True,
+        "native_call_pending": False,
+    }
+    setattr(state, "gba_last_city_first_officer_finalize_0800947c", detail)
+    history = list(getattr(state, "gba_city_first_officer_finalize_history_0800947c", []) or [])
+    history.append(detail)
+    state.gba_city_first_officer_finalize_history_0800947c = history[-512:]
     return detail
 
 
@@ -33534,6 +33918,7 @@ __all__ = [
     "gba_recruit_resolve_core_surface_0809a560",
     "gba_recruit_relocate_loyalty_score_surface_08009f88",
     "gba_recruit_relocate_captive_remove_surface_08009c04",
+    "gba_city_first_officer_finalize_surface_0800947c",
     "gba_recruit_relocate_city_insert_surface_08009924",
     "gba_recruit_relocate_owned_remove_surface_08009640",
     "gba_recruit_relocate_simple_owned_remove_surface_080097ac",

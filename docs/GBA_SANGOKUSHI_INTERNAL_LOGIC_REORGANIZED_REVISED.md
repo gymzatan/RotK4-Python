@@ -15912,6 +15912,8 @@ else:
       - `0x080571C8` 损失率：`loss_percent = 100 - min(100, max(0, u8(0x0805AF48 + 0x0805AEE8 + 50) - (pressure >> 1)))`；损失兵力为 `floor(0x0805ACF8(officer) * loss_percent / 100)`，再经 `0x0805AD1C` 写回
       - 损失非 0 时按 `0x0805C5DC(officer)` 选择 `0x081E4A60[0/1]`：被追击损失 / 追击造成伤害
       - 最后固定调用 `0x080572A0(ids, marks, city, 1)`；该 helper 按 index `2 -> 1 -> 0` 逆序处理，mark `1` 调 `0x0805EA54(officer, city)`，mark `0` 调 `0x0805E788(officer, 0x0805BD18(first)==1 ? 0 : 3, 0, 0)`
+      - `0x080572A0` 进入时会把 `0x080AA7C8(city) != 0` 缓存在本地 neutral flag。仅在反向 index `2`（也就是 `ids[0]` 根条目）、该条目 mark 为 `1`、neutral flag 非零、且结算前缓存的 `0x0805BEA8(officer)` runtime-B `+0x1A bit 0x20` 非零时，`0x08057424` 才在 `0x0805EA54` 之后调用 `0x0800947C(city, ids[0])`；这里的 gate 不是 `0x0805BD98` linked-root active-head bit
+      - `0x0800947C(city, first)` 先读 `0x080A827C(city)`；head 为 `FFFF` 或 `0x08009040(head)` 为真时立即返回。否则清旧 head 的 runtime-A `0x0100`，经 `0x080A82A0 -> 0x080093C8` 摘下 first，再令 `first.next = 当前 head` 并把 city head 改为 first；随后清 first runtime-B `+0x08 bit 0x0400`、置 runtime-A `0x0100`。若 city `+0x0C/+0x0E` 等于 first，则分别调用 `0x08009590(city,2/3)` 从 first 后继链选同 status kind 的替代者，找不到写 `FFFF`
     - `0x08057F54(side)` = same-side non-primary ring retreat follow-up runner
       - 会先经 `0x080AC36C(0x80, current_battle_city, local+8)` 建 `city_list`
       - 然后扫描 `idx = 0..5`
@@ -17408,7 +17410,7 @@ if choice != 0xFFFF:
   - `0x08022E78 -> 0x080260CC -> 0x08030F44` 当前格 relocation selector / move executor
   - `0x08022E78 -> 0x0802646C` 当前格 effect fallback `RUN_AWAY`
   - `0x0802646C -> 0x0805CAA8` retreat-destination predicate 与最终 `0x08006AF4 - 0x5A` 随机自退分支
-  - `0x0805815C / 0x08058E88(mode=3) -> 0x08057AA8 -> 0x08057944 -> 0x0805746C` 退却目标城选择与最多三人的 pursuit mark 构建；最终由 `0x080572A0` 按 mark 分流到 `0x0805EA54/0x0805E788`
+  - `0x0805815C / 0x08058E88(mode=3) -> 0x08057AA8 -> 0x08057944 -> 0x0805746C` 退却目标城选择与最多三人的 pursuit mark 构建；最终由 `0x080572A0` 按 mark 分流到 `0x0805EA54/0x0805E788`，中立目标的根条目另按 index/mark/`0x0805BEA8` gate 在 `0x0805EA54` 后调用 `0x0800947C`
   - `0x0805746C -> 0x08057130/0x080571C8 -> 0x081E4A60` 追击粮草转移、退却方兵力损失与追击/被追击 post-message；严格 Python 已接入 chance-0、mark-0 单 root 到 `0x0805E788`，以及 chance-100、mark-1 单 root 到完整 `0x0805EA54`；其余追击资源/伤害和 linked scan 形态仍开放
   - `0x08058E88(mode=0/1/2) -> 0x08058BAC` shared retreat-result apply：`0x0800A9E4(0x10/0x80)` 待機/捕虜列表、`0x080AC36C(5)` 同势力或中立邻城列表、`0x08058760/0x080583D0 -> 0x08057944` 目标城自动选择、`0x080411FC` 捕虜迁移、金粮 subtract/add、current-officer `0x08057AA8 -> 0x0805746C`
   - `0x08058D70` 全軍退却外层后续：`0x080AC458(5)` 退却城存在检查、`0x08058294` 二选一菜单、`0x080585C0` 全軍退却目标城市选择、成功后落到 `0x08058BAC`
@@ -17571,6 +17573,18 @@ manual 选中城市后还有一条窄分支已连续闭合。`0x080572A0..0x0805
 只有 `0x08057D3C/0x08058938`。两段分别有 12 和 32 个 BL，focused ROM audit 固定
 每个 call site 与 target。
 
+`0x0800947C..0x08009590` 的完整函数体 SHA-256 是
+`13ba1d9534aed76b1eb77c146b28e2d3cedd26722a02a05a8f540e32426e1b74`；16 个 BL 的
+call site/target 已逐项固定。全 ROM direct caller 为 `0x0804EC36`、`0x08057424`、
+`0x08065E30`、`0x08065FF6`、`0x08073952`、`0x0808B56A`、`0x0809651C`、
+`0x080965F2`。
+运行时深分支 fixture 以非势力首将 `16` 为 city `24` 链头和 `+0x0E` 官职槽：函数
+依次执行旧 head `0x0100` clear、`0x080093C8` 摘链并暂置 runtime-B `0x0400`、
+`0x080068A4` 重挂链首、`0x08007B58` 清 `0x0400`、`0x08007BC8` 置 `0x0100`，
+再由 `0x08009590(city,3)` 返回 `FFFF` 清 `+0x0E`。最终 owned 链仍为 `(16)`，
+runtime-A/B 净值不变，city table/object 镜像只有 `+0x0E/+0x0F` 改为 `FF/FF`，RNG
+零变化。
+
 原生 Unicorn 不替换 `0x08057AA8/0x0805746C/0x080572A0`，只在下层 helper 边界
 提供确定返回。actor `10`、candidate/tag `[10,11,12]/[0x0A,0x0D,0x0F]`、
 `0x080BF7D8=10` 时，连续调用为：
@@ -17632,6 +17646,9 @@ owner/head 为 `0xFF/0xFFFF`，驻将链为空；actor `187` 已先由直接 pre
   -> 0x08009924(24, 187)
   -> 0x0800995E -> 0x080AA7C8(24) != 0
   -> 0x0800997E -> 0x080AC004(24, 7)
+  -> 0x08057424 -> 0x0800947C(24, 187)
+  -> 0x080A827C(24) = 187
+  -> 0x08009040(187) != 0 -> return
 ```
 
 `0x080AC004` 不调用旧 owner 移除，因为旧 owner 是 `0xFF`；force `7` 的城市链从
@@ -17644,7 +17661,10 @@ runtime-B 坐标清为 `FF/FF`，mode-next/linked-next 清为 `FFFF`，兵力清
 `+0x1A=0x0080`。mode `3` head 与原 occupancy 格均清为 `0xFFFF`，unit 坐标变成
 `FF/FF`，朝向保持不变；root init-entry 恰 reset 两次，route-work 原样保留，
 target/hit/damage/contact 零写，最终 result `[5]/[6]=(0,2)`。除 pursuit 的一次
-`rand(100)` 外没有 RNG。异 owner 非空城则由即时撤退连续 fixture 固定为不调用
+`rand(100)` 外没有 RNG。`0x080572A0` 在进入时缓存到 neutral、反向 index `2` 的
+mark 为 `1`，且结算前 `0x0805BEA8(187)` 的 bit `0x20` 非零，所以真实执行
+`0x08057424 -> 0x0800947C`；此时新 city head `187` 正是 force `7` 首将，函数只执行
+`0x080A827C/0x08009040` 后零写返回。异 owner 非空城则由即时撤退连续 fixture固定为不调用
 `0x0800997E`、不改 owner、也不改旧/新双方 force-city chain。
 
 当前 Python 还严格接入一个会改变 gameplay 状态的 bit `0x20` 非零分支：class `3`，

@@ -819,6 +819,7 @@ GBA_BATTLE_IMMEDIATE_RETREAT_DIRECT_CALLERS = {
 }
 
 GBA_BATTLE_GROUP_EXIT_ROM_BODY_SHA256 = {
+    "0800947C_city_first_officer_finalize": (0x0800947C, 0x08009590, "13ba1d9534aed76b1eb77c146b28e2d3cedd26722a02a05a8f540e32426e1b74"),
     "080572A0_retreat_pursuit_writeback": (0x080572A0, 0x0805746C, "f2a3cbf056db5e22da9867f8b07448373a151c531518d3a42c825341e95f5083"),
     "0805746C_retreat_officer_city_apply": (0x0805746C, 0x08057944, "97969d9786c493ed9ea0b8d55e461a2c39da42df19102513f75ef4f8e5261148"),
     "08058EE8_player_retreat_handler": (0x08058EE8, 0x08058F38, "53d5d32534de5869ca8674584a2c181aba30760d8978eb9dc1e45e6f4cfecbc6"),
@@ -853,6 +854,16 @@ GBA_BATTLE_GROUP_EXIT_ROM_BODY_SHA256 = {
 }
 
 GBA_BATTLE_GROUP_EXIT_BL_CALLS = {
+    0x0800947C: (
+        (0x08009494, 0x080A827C), (0x080094AE, 0x08009040),
+        (0x080094C0, 0x08007C00), (0x080094CA, 0x080A82A0),
+        (0x080094D4, 0x080093C8), (0x080094E2, 0x080A827C),
+        (0x080094EC, 0x080068A4), (0x080094F6, 0x080A82A0),
+        (0x0800950E, 0x08007B58), (0x08009518, 0x08007BC8),
+        (0x08009522, 0x080A8434), (0x08009540, 0x08009590),
+        (0x0800954A, 0x080A8458), (0x0800955A, 0x080A83E4),
+        (0x08009578, 0x08009590), (0x08009582, 0x080A8408),
+    ),
     0x080572A0: (
         (0x080572DC, 0x0805BD18), (0x080572F8, 0x080AA7C8),
         (0x08057310, 0x080D0B78), (0x0805732A, 0x0805A780),
@@ -968,6 +979,10 @@ GBA_BATTLE_GROUP_EXIT_BL_CALLS = {
 }
 
 GBA_BATTLE_GROUP_EXIT_DIRECT_CALLERS = {
+    0x0800947C: (
+        0x0804EC36, 0x08057424, 0x08065E30, 0x08065FF6,
+        0x08073952, 0x0808B56A, 0x0809651C, 0x080965F2,
+    ),
     0x080572A0: (0x080566B4, 0x08056820, 0x080578C4, 0x080590A4),
     0x0805746C: (0x08057D3C, 0x08058938),
     0x08058EE8: (),
@@ -11218,6 +11233,12 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         or not bool(marked_score.get("random_success", False))
         or tuple(marked_apply.get("linked_scan_marks", ()) or ()) != (1, 0, 0)
         or not bool(marked_writeback.get("settlement_0805ea54_called", False))
+        or bool(
+            marked_writeback.get(
+                "neutral_first_officer_finalize_0800947c_called",
+                False,
+            )
+        )
         or int(marked_settlement.get("entry_addr", 0)) != GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_ADDR
         or tuple(marked_result.get("after", ()) or ()) != (0, 2)
         or int(rng.get_seed32()) != marked_rng_after
@@ -11414,6 +11435,19 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     neutral_settlement = dict(
         neutral_writeback.get("settlement_0805ea54", {}) or {}
     )
+    neutral_finalize = dict(
+        neutral_writeback.get("neutral_first_officer_finalize_0800947c", {}) or {}
+    )
+    neutral_finalize_gate = dict(
+        neutral_writeback.get("neutral_first_officer_finalize_gate", {}) or {}
+    )
+    neutral_finalize_calls = tuple(
+        (
+            int(call.get("call_site", 0)),
+            int(call.get("target", 0)),
+        )
+        for call in tuple(neutral_finalize.get("lower_calls", ()) or ())
+    )
     neutral_insert = dict(
         neutral_settlement.get("city_insert_08009924", {}) or {}
     )
@@ -11466,6 +11500,36 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         or int(neutral_apply.get("selected_city_owner_080a8960", 0)) != 0xFF
         or tuple(neutral_apply.get("linked_scan_marks", ()) or ()) != (1, 0, 0)
         or not bool(neutral_writeback.get("settlement_0805ea54_called", False))
+        or not bool(
+            neutral_writeback.get(
+                "neutral_first_officer_finalize_0800947c_called",
+                False,
+            )
+        )
+        or int(
+            neutral_writeback.get("neutral_first_officer_finalize_call_site", 0)
+            or 0
+        ) != 0x08057424
+        or neutral_finalize.get("branch") != "force_head_return"
+        or int(neutral_finalize.get("city_id", -1)) != neutral_target_city_id
+        or int(neutral_finalize.get("first_officer_id", -1)) != neutral_actor_id
+        or int(neutral_finalize.get("head_before_080a827c", -1)) != neutral_actor_id
+        or neutral_finalize_calls
+        != ((0x08009494, 0x080A827C), (0x080094AE, 0x08009040))
+        or int(neutral_finalize_gate.get("reverse_writeback_index", -1)) != 2
+        or not bool(
+            neutral_finalize_gate.get(
+                "selected_city_neutral_cached_080aa7c8",
+                False,
+            )
+        )
+        or int(neutral_finalize_gate.get("mark_value", -1)) != 1
+        or not bool(
+            neutral_finalize_gate.get(
+                "current_officer_head_active_0805bea8_before_0805ea54",
+                False,
+            )
+        )
         or neutral_settlement.get("target_city_owner_relation_before") != "neutral"
         or int(neutral_settlement.get("target_city_owner_before", 0)) != 0xFF
         or int(neutral_settlement.get("target_city_owner_after", -1))
@@ -11532,6 +11596,145 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         raise AssertionError(
             f"0x08057AA8 neutral 0x0F/0x08009924/0x080AC004 mismatch: {neutral_marked}"
         )
+
+    # Exercise the full non-force-head body independently of the actual
+    # neutral-retreat root, whose newly inserted city head is the force head
+    # and therefore returns at 0x080094AE.  Officer 16 is a non-head force-7
+    # officer with status kind 3; move it to empty neutral city 24, make +0x0E
+    # point at it, and verify the exact remove/relink/office-replacement tail.
+    finalize_fx = _new_fixture(attacker_count=1, defender_count=2, troops_100=7)
+    finalize_state = finalize_fx.state
+    finalize_city_id = 24
+    finalize_officer_id = int(finalize_fx.defenders[1][0].id)
+    finalize_officer = finalize_state.get_officer(finalize_officer_id)
+    finalize_city = finalize_state.get_city(finalize_city_id)
+    if finalize_officer is None or finalize_city is None:
+        raise AssertionError("0x0800947C deep fixture officer/city missing")
+    finalize_origin_city_id = raw_owned_chain_city(
+        finalize_state,
+        finalize_officer_id,
+    )
+    finalize_remove = (
+        strategic_ai_module.gba_recruit_relocate_simple_owned_remove_surface_080097ac(
+            finalize_state,
+            finalize_origin_city_id,
+            finalize_officer_id,
+        )
+    )
+    if not bool(
+        dict(finalize_remove.get("remove_trace_080093c8", {}) or {}).get(
+            "removed",
+            False,
+        )
+    ):
+        raise AssertionError(f"0x0800947C deep fixture removal failed: {finalize_remove}")
+    finalize_insert = strategic_ai_module.gba_recruit_relocate_city_insert_surface_08009924(
+        finalize_state,
+        finalize_city_id,
+        finalize_officer_id,
+    )
+    if (
+        int(finalize_insert.get("head_before_080a827c", 0)) != 0xFFFF
+        or bool(finalize_insert.get("force_head_08009040", True))
+    ):
+        raise AssertionError(f"0x0800947C deep fixture insertion mismatch: {finalize_insert}")
+    finalize_city_table = bytearray(bytes(finalize_state.gba_city_runtime_table_raw))
+    finalize_city_start = finalize_city_id * 0x5C
+    finalize_city_table[
+        finalize_city_start + 0x0E:finalize_city_start + 0x10
+    ] = finalize_officer_id.to_bytes(2, "little")
+    finalize_state.gba_city_runtime_table_raw = bytes(finalize_city_table)
+    finalize_city_raw = bytearray(bytes(finalize_city.gba_runtime_raw_record))
+    finalize_city_raw[0x0E:0x10] = finalize_officer_id.to_bytes(2, "little")
+    finalize_city.gba_runtime_raw_record = bytes(finalize_city_raw)
+
+    finalize_city_before = bytes(finalize_state.gba_city_runtime_table_raw)
+    finalize_a_before = bytes(finalize_state.gba_officer_runtime_a_table_raw)
+    finalize_b_before = bytes(finalize_state.gba_officer_runtime_b_table_raw)
+    finalize_rng_before = int(rng.get_seed32())
+    finalize_trace = (
+        strategic_ai_module.gba_city_first_officer_finalize_surface_0800947c(
+            finalize_state,
+            finalize_city_id,
+            finalize_officer_id,
+        )
+    )
+    finalize_city_after = bytes(finalize_state.gba_city_runtime_table_raw)
+    finalize_a_after = bytes(finalize_state.gba_officer_runtime_a_table_raw)
+    finalize_b_after = bytes(finalize_state.gba_officer_runtime_b_table_raw)
+    finalize_a_start = (finalize_officer_id - 1) * 0x14
+    finalize_b_start = (finalize_officer_id - 1) * 0x1C
+    finalize_dynamic_calls = tuple(
+        (
+            int(call.get("call_site", 0)),
+            int(call.get("target", 0)),
+        )
+        for call in tuple(finalize_trace.get("lower_calls", ()) or ())
+    )
+    finalize_city_changed_offsets = tuple(
+        index
+        for index, pair in enumerate(zip(finalize_city_before, finalize_city_after))
+        if pair[0] != pair[1]
+    )
+    if (
+        finalize_trace.get("branch") != "non_force_head_relinked_office_replaced"
+        or finalize_trace.get("office_slot_branch") != "city_plus_0x0e"
+        or tuple(finalize_trace.get("final_city_chain", ()) or ())
+        != (finalize_officer_id,)
+        or finalize_dynamic_calls
+        != (
+            (0x08009494, 0x080A827C),
+            (0x080094AE, 0x08009040),
+            (0x080094C0, 0x08007C00),
+            (0x080094CA, 0x080A82A0),
+            (0x080094D4, 0x080093C8),
+            (0x080094E2, 0x080A827C),
+            (0x080094EC, 0x080068A4),
+            (0x080094F6, 0x080A82A0),
+            (0x0800950E, 0x08007B58),
+            (0x08009518, 0x08007BC8),
+            (0x08009522, 0x080A8434),
+            (0x0800955A, 0x080A83E4),
+            (0x08009578, 0x08009590),
+            (0x08009582, 0x080A8408),
+        )
+        or finalize_city_changed_offsets
+        != (finalize_city_start + 0x0E, finalize_city_start + 0x0F)
+        or finalize_city_after[finalize_city_start + 0x0E:finalize_city_start + 0x10]
+        != b"\xFF\xFF"
+        or finalize_city_after[
+            finalize_city_start:finalize_city_start + 0x5C
+        ] != bytes(finalize_city.gba_runtime_raw_record)
+        or tuple(finalize_city.stationed_officers) != (finalize_officer_id,)
+        or int.from_bytes(
+            finalize_a_after[finalize_a_start:finalize_a_start + 2],
+            "little",
+        ) != 0xFFFF
+        or not (
+            int.from_bytes(
+                finalize_a_after[finalize_a_start + 0x10:finalize_a_start + 0x12],
+                "little",
+            )
+            & 0x0100
+        )
+        or int.from_bytes(
+            finalize_b_after[finalize_b_start + 0x08:finalize_b_start + 0x0A],
+            "little",
+        ) & 0x0400
+        or not (
+            int(
+                dict(finalize_trace.get("remove_trace_080093c8", {}) or {}).get(
+                    "runtime_b_flags_after",
+                    0,
+                )
+            )
+            & 0x0400
+        )
+        or finalize_a_after != finalize_a_before
+        or finalize_b_after != finalize_b_before
+        or int(rng.get_seed32()) != finalize_rng_before
+    ):
+        raise AssertionError(f"0x0800947C deep body mismatch: {finalize_trace}")
 
     manual_fx = new_fixture(
         human_owner=True,
