@@ -121,6 +121,13 @@ GBA_BATTLE_DEPLOY_SLOT_PICKER_MODELED_ADDR = 0x080BAF68
 GBA_BATTLE_ATTACKER_SLOT_BASE = 0
 GBA_BATTLE_DEFENDER_SLOT_BASE = 11
 GBA_BATTLE_SIDE_SLOT_CAPACITY = 11
+# Per-side battlefield deploy UNIT cap (5), distinct from the 11-slot init-work
+# TABLE capacity above.  This is the packet ``0x41`` unit_cap
+# (``commands.GBA_WAR_PACKET_UNIT_CAP``) and the materialize defender cap
+# (``battle_loop._city_defender_rows`` ``cap``).  Init-work entries must match
+# the materialized units so the mode-ring ``0x0805A890`` chain terminates at the
+# last deployed root instead of linking to an un-materialized garrison officer.
+GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP = 5
 
 
 @dataclass(frozen=True)
@@ -1232,7 +1239,9 @@ def gba_battle_init_entries_from_war_packet(
 
     if include_defenders:
         tgt = int(target_city_id if int(target_city_id) >= 0 else packet_d.get('target_city', -1))
-        defender_rows = _city_defender_rows_from_state(state, tgt)
+        defender_rows = _city_defender_rows_from_state(
+            state, tgt, limit=GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP
+        )
         def_side = 1 if int(battle_side) == 0 else 0
         def_class = 3 if def_side == 1 else 0
         def_entries = _entries_from_unit_rows(

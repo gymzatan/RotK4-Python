@@ -132,7 +132,7 @@ turn-order 接入和零 RNG 消耗。
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
 海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前实际
-结果为 battle `84/84`、strategic `227/227`。即时撤退 fixture 固定
+结果为 battle `85/85`、strategic `227/227`。即时撤退 fixture 固定
 `0x08057008/0x0805ECA4/0x0805EA54/0x0805E820/0x0805CD38/0x08041028` 完整 body、
 BL 顺序、全部 direct caller 与 saved-LR epilogue；执行覆盖玩家取消零写、
 root-active 整 mode-ring、非 active 单 selected、members-first/root-last 战略插城、
@@ -210,6 +210,12 @@ apply tail 在 selector 与首个 `0x0805BF08` 之间无 `0xFFFF` 守卫、`0x08
 的 `0x020159AC + officer*0x1C` 无界记录公式，以及 `0xFFFF` 越界写经 EWRAM 镜像
 落到 runtime-B 表基址减 2；严格实现在真实首写前拒绝，不代选 head/table[0]
 或恢复 active 位。
+COM `war_launch` init-work 与 materialized 单位的一致性由
+`audit_war_launch_defender_init_work_deploy_cap` 固定：defender init-work 行按每侧
+部署 unit 上限 `GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5`（packet `0x41` unit_cap）生成，
+与 materialize 的 `_city_defender_rows(cap=5)` 一致，mode-ring `0x0805A890` 链在最后
+一个已物化 root 处终止，不指向未部署驻将；该守卫可捕获旧的 11-slot 上限（会把已
+部署 head 连到未物化武将并使 `0x0803FE9C` 严格 resolver 崩溃）。
 strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 call-site BL、
 两个 direct caller 和 saved-LR；side `1` 执行 mode `0..5`，只读取 mode `4/5` head。
 有城形态以 mode `4` active→inactive 链固定 saved-next、inactive selector 零调用、

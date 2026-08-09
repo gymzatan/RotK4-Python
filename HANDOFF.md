@@ -129,10 +129,17 @@ git merge-base --is-ancestor 9339834500003ac983e4f8fba7b73c5f7334a34a HEAD
   判定，`battle_gameplay_audit.py` 新增
   `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc`。
 
-下一轮从战场 COM 的剩余独立边界中选择一个完整闭环，不并入其他分支：`0x0805815C`
-其余分支（bit `0x20` 非零/选城/class `1/2/4/5`）、`0x08058E28` 玩家撤退深层 tail、
-`0x0804B7F4` 出阵 editor/materialize、`0x080506E4` 决战 continuation、manual
-support selector，或 dynamic metric 后仍有同 mode 后继。
+本次已修复 COM `war_launch` 战场部署的 init-work<->materialized-unit 一致性：init-work
+defender 行改用每侧部署 unit 上限 `GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5`
+（`battle_init.py`），mode-ring 在最后一个已物化 root 处终止。turn regression 因此推进
+过首个 COM 战争，现于新边界崩溃 `0x080A8724 city 21 record/table mirrors diverged`
+（`0x08057AA8` retreat-city 选择读 source city 时，对象 record 与中央 city table 发散）。
+
+下一轮优先修复该 city record<->table 镜像同步边界以继续推进 turn regression；或从
+战场 COM 的其余独立边界中选择一个完整闭环，不并入其他分支：`0x0805815C` 其余分支
+（bit `0x20` 非零/选城/class `1/2/4/5`）、`0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
+出阵 editor/materialize、`0x080506E4` 决战 continuation、manual support selector，或
+dynamic metric 后仍有同 mode 后继。
 
 `0x0200FDD8 != 0`、resource bit `0x0040`、`r2/r3 != 0`、supply-carry 与
 battle/round-end 分开处理；缺少原始下层结果时继续显式报错，不得另选武将、撤退
@@ -292,7 +299,7 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   （count==0 时 `0x0805D8B4` 返回 `0xFFFF`，无守卫 `0x0805DCEE` apply tail 经
   `0x0805A68C` 越界写，`0xFFFF` 经 EWRAM 镜像落到 runtime-B 表基址减 2），严格
   实现在真实首写前拒绝。
-- 当前 battle gameplay audit `84/84`、strategic COM smoke `problem_count 0`、
+- 当前 battle gameplay audit `85/85`、strategic COM smoke `problem_count 0`、
   受跟踪 Python in-memory compile `110/110`。六剧本 72 个月 turn regression
   （`--forbid-rom`）与 target-slot（`--target-slots`）在当前 HEAD 于 war_launch
   战场 COM 及 strategic COM 未闭合路径崩溃（`0x0805A890 ... outside the

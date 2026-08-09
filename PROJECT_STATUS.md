@@ -325,7 +325,10 @@ runtime 结果。
 ### 战斗
 
 - terrain layer 和 battle resource loading。
-- 初始部署和 unit construction。
+- 初始部署和 unit construction；COM `war_launch` 的 init-work defender 行现按每侧部署
+  UNIT 上限 `GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5`（packet `0x41` unit_cap）生成，与
+  materialize 的 `_city_defender_rows(cap=5)` 一致，使 mode-ring `0x0805A890` 链在最后
+  一个已物化 root 处终止，不再指向未部署的驻将。
 - route generation 和 movement acceptance。
 - contact handling、persistent status、weather 和 wind state。
 - battle scene loop、玩家命令、结算和 save/resume。
@@ -779,10 +782,13 @@ runtime 结果。
 
 - ROM-anchored strategic audit：`227/227`，其中新增 settlement equipment helper
   固定 `0x080A9550/0x080A963C/0x080A9734` 的 body/BL、ROM 静态 cap 和饱和写回。
-- ROM-anchored battle gameplay audit：`84/84`；其中新增
+- ROM-anchored battle gameplay audit：`85/85`；其中新增
   `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc` 固定 `0x0805DBFC`
   count==0 的原生错误下游（`0x0805D8B4(0) -> 0xFFFF`、`0x0805DCEE` 无守卫、
   `0x0805A68C` 的 `0x020159AC + officer*0x1C` 越界写经 EWRAM 镜像落到表基址减 2）；
+  `audit_war_launch_defender_init_work_deploy_cap` 固定 COM `war_launch` init-work
+  defender 行按 `GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5` 生成、mode-ring 终止且不指向未
+  物化驻将（回归守卫可捕获旧的 11-slot cap）；
   C00C/C200 focused fixture 覆盖
   body/BL、chooser/widget/command、load-success init-work raw diff 和 executable
   C3FC→C200→BD8C bridge；BC54 fixture 覆盖 17 个 BL、三类 target、五个 reject
@@ -847,7 +853,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `84/84`、strategic audit `227/227`、四语言 battle UI、四语言
+- battle gameplay `85/85`、strategic audit `227/227`、四语言 battle UI、四语言
   interactive flow 和四语言 battle save/load audit 通过；全部 110 个受版本控制 Python
   文件的 in-memory compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。

@@ -30,37 +30,31 @@
 
 ## 当前迭代
 
-- 本轮工作：根因定位 turn regression 在当前 HEAD 于 COM `war_launch` 战场崩溃
-  `0x0805A890 mode 3 officer 69 points outside the materialized ring to 76`
-  （`gba_turn_regression.py --forbid-rom` scenario 0）。未实现修复，仅确证根因。
-- 复现（进程内重放）：用 `rotk_play` flat-finder + stub RNG 重放 scenario 0，
-  monkeypatch `rotk_game.data.battle_loop._battle_taiki_mode_ring_rows_strict_0803fe9c`
-  dump 崩溃态。战斗共 9 个 BattleUnit：side-0 class-0 `3,40,97,141`；side-1
-  class-3 `143,16,17,38,69`。class-3 对象层 mode-next 链为
-  `143 -> 16 -> 17 -> 38 -> 69 -> 76`，但 officer `76`（class 3、city 12）虽有
-  init-work entry 与 `gba_battle_project_runtime_b` 写入的对象 runtime-B
-  （`battle_runtime_mode_next_officer_id=121`），却未被物化成 `BattleState.units`。
-  deployed class-3 的 raw runtime-B `+0x0C` 仍为 `0`，与对象 mode-next 发散。
-- 根因链：defender 的 init-work mode-ring 由 `battle_init.py`
-  `_entries_from_unit_rows` 的 `next_commander`（取自完整 `commanders` 列表）写入
-  entry `mode_next_officer_id`；`gba_battle_materialize_units_from_war_context`
-  （`battle_loop.py:2472`）在 entry 存在时直接复制 `entry.mode_next_officer_id`
-  （`76`）到已物化 unit `69`，而不在最后一个已物化 head 处以 `0xFFFF` 终止。
-  init-work entry 集合（>=6 class-3）与 materialized `defender_rows`（5 class-3）
-  不一致，mode-ring 因而指向未物化武将。`GBA_BATTLE_SIDE_SLOT_CAPACITY=11` 未耗尽，
-  故非槽位耗尽。严格 resolver 正确拒绝，不加 fallback。
-- 未修复原因：正确修复需 ROM 证据确定 native defender 部署数量（`76` 是否应物化）、
-  init-work entry 与 materialized unit 的一一对应，以及 mode-ring 是否只链已物化
-  root 并在末位终止；也需定 `gba_battle_project_runtime_b` 的 raw/object mode-next
-  同步边界。在此之前截断 ring 至 5 会掩盖可能的欠部署（masking fallback，禁止），
-  扩充部署至 6 亦需证据。故本轮只确证并记录，不猜测。
-- 下一主要边界：以 ROM 证据闭合 COM `war_launch` 战场部署的 init-work<->unit 物化
-  一致性与 mode-ring 终止（上述），或另选一个自包含战场 COM ROM 函数边界。
-- 当前验证：本轮为诊断/文档更新，未改 runtime 行为；runtime 验证基线沿用上一提交
-  （battle gameplay audit `84/84`、strategic COM smoke `problem_count 0`、受跟踪
-  Python in-memory compile `110/110`）。turn regression `--forbid-rom` 与
-  `--target-slots` 仍在 HEAD 崩溃：前者根因见上；后者为 strategic
-  `neutral_officer_rows=[]`（scenario 0 step 5），本轮未查，仍开放。
+- 本轮已修复：COM `war_launch` 战场部署的 init-work<->materialized-unit 一致性缺陷。
+  该缺陷此前使 turn regression 在首个 COM 战争崩溃
+  `0x0805A890 mode 3 officer 69 points outside the materialized ring to 76`。
+- 根因与修复：materialize（`battle_loop._city_defender_rows`，`cap=5`）按每侧部署
+  UNIT 上限 5 生成 defender 单位；但 init-work（`battle_init`
+  `gba_battle_init_entries_from_war_packet` -> `_city_defender_rows_from_state`）此前
+  用 init-work TABLE 槽位容量 `GBA_BATTLE_SIDE_SLOT_CAPACITY=11` 作为 defender 上限，
+  为未部署的驻将（如 city 12 的 officer 76/121）也建 init-work entry 并把 mode-ring
+  链（`0x0805A890`）连到未物化单位。修复：新增 `GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5`
+  （等于 packet `0x41` `unit_cap` / `commands.GBA_WAR_PACKET_UNIT_CAP` / materialize
+  defender cap），init-work defender 行改用该 cap，使 init-work entry 集合与
+  materialized 单位一致、mode-ring 在最后一个已物化 root 处以 `0xFFFF` 终止。未改
+  部署数量（仍为已确立并受测的 5），只修一致性。
+- 证据：进程内重放 scenario 0，mode-3 ring 现为 `(143,16,17,38,69)`（5 项、终止），
+  120 次 taiki ring 调用通过；实际 `gba_turn_regression.py --forbid-rom` 不再于
+  mode-ring 崩溃。
+- 修改文件：`rom_free_csv_runtime/battle_init.py`。
+- 当前验证：battle gameplay audit `85/85`、war flow UI audit OK、battle save/load
+  audit OK、`py_compile` OK。turn regression `--forbid-rom` 现推进到新的独立边界后
+  崩溃：`0x080A8724 city 21 record/table mirrors diverged`
+  （`_battle_ai_retreat_city_candidates_08057aa8_from_list` 的 retreat city 选择读
+  source city 21 时，对象 `gba_runtime_raw_record` 与中央 `gba_city_runtime_table_raw`
+  切片发散）。`--target-slots` 仍在 strategic `neutral_officer_rows=[]` 崩溃（未查）。
+- 下一主要边界：修复 war_launch/战斗期间 source city 的 raw city record<->table 镜像
+  同步（`0x080A8724` 处发散），或另选自包含边界。
 
 ## 协作仓库状态
 
@@ -356,7 +350,7 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   父级 supply 失败保持首 root/result 零写。dynamic metric 分支每次按 live city raw
   `+0x16` 重选并以最后一个并列最大值胜出；fixture 固定预检 city `24`、首 root
   结算后实际改选 city `22`，以及 supply 失败的父链原子性；完整 battle gameplay
-  audit `84/84` 通过。non-terminal/linked
+  audit `85/85` 通过。non-terminal/linked
   mark `0`、无城或 dynamic metric 后仍有 mode 后继、class `1/2/4/5` 和
   `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
@@ -492,23 +486,25 @@ battle different-owner nonempty 0x0805EA54/0x08009924 no-transfer state diff: OK
 battle settlement 0x0805EA54/0x0805E820/0x0805CD38/0x08041028 body/BL/caller/raw diff: OK
 battle linked-root active-head 0x0805BD98/0x0805BDD0/0x08047770 body/BL/caller/materialize/raw focused audit: OK
 battle 0x0805DBFC count==0 zero-active native-error (0x0805D8B4(0)->0xFFFF, unguarded 0x0805DCEE tail, 0x0805A68C base+id*0x1C OOB, 0xFFFF mirrors to runtime-B table base-2): OK
-battle gameplay audit: 84/84 OK
+battle war_launch defender init-work deploy cap (init-work defender entries capped at deploy unit cap 5 == materialized units; mode-ring terminates; regression guard catches buggy 11-slot cap): OK
+battle gameplay audit: 85/85 OK
 battle AI regression: FAILED, command corpus reaches scene loop after exact 0x64-byte current-city-work fixture; scene-loop battle init-work raw mirror not materialized
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
 target-slot long-run (--target-slots): FAILED at HEAD, crashes scenario=0 step=5 date=190/5 (strategic COM strict path, neutral_officer_rows=[]); pre-existing, reproduced with this round's changes stashed
-all-scenario turn regression (--forbid-rom): FAILED at HEAD, crashes at war_launch 0x0805A890 mode 3 officer 69 points outside the materialized ring; root cause = war_launch init-work mode-ring links deployed defender head 69 to un-materialized officer 76 (see 当前迭代); pre-existing, reproduced with changes stashed
+all-scenario turn regression (--forbid-rom): FAILED at HEAD, but the war_launch mode-ring crash (0x0805A890 -> un-materialized 76) is now FIXED (init-work defender cap aligned to deploy unit cap 5); it now progresses past the first COM war and crashes at the next boundary: war_launch 0x080A8724 city 21 record/table mirrors diverged (source-city raw record vs central table desync in 0x08057AA8 retreat-city selection)
 all-scenario full-game regression: FAILED, completed=0/6, max_months=600
 tracked Python in-memory compile: 110/110
 ```
 
-本轮实际重跑：battle gameplay audit（`84/84`，含新增 count==0 native-error focused
-audit）、strategic COM smoke（`problem_count 0`）、受跟踪 Python in-memory compile
-（`110/110`）、两个改动文件的 `py_compile`，以及两条 turn regression（均在 HEAD
-崩溃，已用 git stash 在纯净树复现同一崩溃，确认与本轮改动无关）。其余 ROM-anchored
-focused 行沿用上一轮基线，因本轮只改动 `battle_loop.py` 的零 active 拒绝消息/常量与
-新增 battle audit，未触及 `strategic_ai.py` 或其它 focused 目标。
+本轮实际重跑：battle gameplay audit（`85/85`，含新增 war_launch defender init-work
+deploy-cap focused audit）、war flow UI audit（OK）、battle save/load audit（OK）、两个
+改动文件的 `py_compile`，以及实际 `gba_turn_regression.py --forbid-rom`（war_launch
+mode-ring 崩溃已修，现推进到 `0x080A8724` city-mirror 边界后崩溃）。strategic COM
+smoke / in-memory compile 等其余行沿用上一轮基线，因本轮只改动 `battle_init.py`
+（defender init-work deploy cap）与 `battle_gameplay_audit.py`（新增 focused audit），
+未触及 `strategic_ai.py` 或 `battle_loop.py` 行为。
 
 干净协作仓库直接结果：
 

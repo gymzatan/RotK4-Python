@@ -16821,6 +16821,76 @@ def audit_battle_ordinary_root_zero_active_native_oob_0805dbfc() -> None:
         raise AssertionError("0xFFFF mirror unexpectedly hits a valid officer record")
 
 
+def audit_war_launch_defender_init_work_deploy_cap() -> None:
+    """COM war_launch init-work defender rows must match the per-side deploy
+    unit cap so the mode-ring 0x0805A890 chain terminates at the last
+    materialized root.
+
+    Regression guard for the fix where the init-work defender builder used the
+    11-slot init-work TABLE capacity instead of the deploy UNIT cap (5), which
+    linked a deployed head to an un-materialized garrison officer and crashed
+    the strict mode-ring resolver (`0x0805A890 ... outside the materialized
+    ring`).  ROM-free: build_scenario + battle_init are CSV/model only.
+    """
+    cap = int(battle_init_module.GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP)
+    tested = 0
+    for scenario_id in range(6):
+        state = build_scenario(scenario_id)
+        for city in list(getattr(state, "cities", []) or []):
+            owner = int(getattr(city, "force_id", -1))
+            if owner < 0:
+                continue
+            cid = int(getattr(city, "id", -1))
+            garrison: list[int] = []
+            for oid in list(getattr(city, "stationed_officers", []) or []):
+                off = state.get_officer(int(oid))
+                if off is None:
+                    continue
+                if not bool(getattr(off, "is_alive", True)) or bool(getattr(off, "is_captured", False)):
+                    continue
+                if int(getattr(off, "force_id", -2)) != owner:
+                    continue
+                garrison.append(int(oid))
+            if len(garrison) <= cap:
+                continue
+            packet = {
+                "source_city": cid,
+                "target_city": cid,
+                "officer_triplets": (),
+                "unit_type": (),
+                "troop_count": (),
+            }
+            entries = battle_init_module.gba_battle_init_entries_from_war_packet(
+                state, packet, battle_side=0, include_defenders=True, target_city_id=cid,
+            )
+            def_entries = [e for e in entries if int(getattr(e, "battle_class", -1)) == 3]
+            def_ids = [int(getattr(e, "officer_id", -1)) for e in def_entries]
+            if len(def_entries) > cap:
+                raise AssertionError(
+                    f"scenario {scenario_id} city {cid}: {len(def_entries)} defender "
+                    f"init-work entries exceed deploy cap {cap} (garrison={len(garrison)})"
+                )
+            id_set = set(def_ids)
+            for e in def_entries:
+                mn = int(getattr(e, "mode_next_officer_id", -1))
+                if mn not in (-1, 0xFFFF) and mn not in id_set:
+                    raise AssertionError(
+                        f"scenario {scenario_id} city {cid}: defender "
+                        f"{int(getattr(e, 'officer_id', -1))} mode_next {mn} points "
+                        f"outside init-work entries {def_ids}"
+                    )
+            if not any(int(getattr(e, "mode_next_officer_id", -1)) in (-1, 0xFFFF) for e in def_entries):
+                raise AssertionError(
+                    f"scenario {scenario_id} city {cid}: defender mode-ring has no terminator"
+                )
+            tested += 1
+            break
+    if tested == 0:
+        raise AssertionError(
+            "no city with garrison exceeding the deploy cap found to exercise the fix"
+        )
+
+
 def audit_com_prelaunch_remove_and_neutral_city_insert_08009924() -> None:
     _reset_rng()
     set_language("chs")
@@ -16996,6 +17066,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("force_head_no_city_group_exit_08057a20", audit_force_head_no_city_group_exit_08057a20),
     ("player_unit_no_city_exit_0805815c", audit_player_unit_no_city_exit_0805815c),
     ("battle_ordinary_root_zero_active_native_oob_0805dbfc", audit_battle_ordinary_root_zero_active_native_oob_0805dbfc),
+    ("war_launch_defender_init_work_deploy_cap", audit_war_launch_defender_init_work_deploy_cap),
     ("com_prelaunch_remove_and_neutral_city_insert_08009924", audit_com_prelaunch_remove_and_neutral_city_insert_08009924),
     ("war_launch_records_keep_visible_history", audit_war_launch_records_keep_visible_history),
     ("move", audit_move),
