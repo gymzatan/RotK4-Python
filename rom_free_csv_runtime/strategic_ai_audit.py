@@ -504,6 +504,12 @@ from rotk_game.data.strategic_ai import (  # noqa: E402
     GBA_CITY_CROSSBOW_ADD_080A9390_END_ADDR,
     GBA_CITY_STRONG_XBOW_ADD_080A9470_ADDR,
     GBA_CITY_STRONG_XBOW_ADD_080A9470_END_ADDR,
+    GBA_CITY_AUTO_XBOW_ADD_080A9550_ADDR,
+    GBA_CITY_AUTO_XBOW_ADD_080A9550_END_ADDR,
+    GBA_CITY_CATAPULT_ADD_080A963C_ADDR,
+    GBA_CITY_CATAPULT_ADD_080A963C_END_ADDR,
+    GBA_CITY_BATTERING_RAM_ADD_080A9734_ADDR,
+    GBA_CITY_BATTERING_RAM_ADD_080A9734_END_ADDR,
     GBA_CITY_HORSE_ADD_080A9820_ADDR,
     GBA_CITY_HORSE_ADD_080A9820_END_ADDR,
     GBA_CITY_HORSE_QUOTA_SUB_080AA358_ADDR,
@@ -920,6 +926,9 @@ from rotk_game.data.strategic_ai import (  # noqa: E402
     gba_city_halfword_4e_sub_surface_080aa298,
     gba_city_crossbow_add_surface_080a9390,
     gba_city_strong_xbow_add_surface_080a9470,
+    gba_city_auto_xbow_add_surface_080a9550,
+    gba_city_catapult_add_surface_080a963c,
+    gba_city_battering_ram_add_surface_080a9734,
     gba_city_horse_add_surface_080a9820,
     gba_city_horse_quota_sub_surface_080aa358,
     gba_city_xbow_quota_sub_surface_080aa418,
@@ -1060,7 +1069,7 @@ from rotk_game.data import commands  # noqa: E402
 
 GBA_ROM_BASE = 0x08000000
 GBA_ROM_ANCHOR_SIZE = 0x40
-GBA_ROM_PATH = ROOT.parent / "Sangokushi (Japan).gba"
+GBA_ROM_PATH = ROOT.parent.parent / "Sangokushi (Japan).gba"
 GBA_GLOBAL_RUNTIME_TEMPLATE_08219238_ADDR = 0x08219238
 GBA_FORCE_RETIRE_CLEAR_TARGETS_080658D4_ADDR = 0x080658D4
 GBA_ALLIANCE_ATTACK_SLOT_CLEAR_0809FC28_ADDR = 0x0809FC28
@@ -32592,6 +32601,64 @@ def audit_strategic_com_weapon_supply_branch_08017308() -> None:
         _assert(read_u16(actor.gba_runtime_a_raw_record, GBA_OFFICER_RUNTIME_A_STATUS_OFFSET) & 0x4000, f"0x08017308 actor action flag mismatch: {trace}")
 
 
+def audit_battle_settlement_city_equipment_add_helpers() -> None:
+    _assert(GBA_ROM_PATH.is_file(), f"ROM fixture missing: {GBA_ROM_PATH}")
+    rom = GBA_ROM_PATH.read_bytes()
+    _assert(
+        _thumb_bl_targets_in_range(
+            rom,
+            GBA_CITY_AUTO_XBOW_ADD_080A9550_ADDR,
+            GBA_CITY_AUTO_XBOW_ADD_080A9550_END_ADDR,
+        )
+        == ((0x080A9568, 0x080A8188), (0x080A957A, 0x08071148)),
+        "0x080A9550 BL window changed",
+    )
+    _assert(
+        _thumb_bl_targets_in_range(
+            rom,
+            GBA_CITY_CATAPULT_ADD_080A963C_ADDR,
+            GBA_CITY_CATAPULT_ADD_080A963C_END_ADDR,
+        )
+        == ((0x080A9654, 0x080A8188), (0x080A9670, 0x080711D4)),
+        "0x080A963C BL window changed",
+    )
+    _assert(
+        _thumb_bl_targets_in_range(
+            rom,
+            GBA_CITY_BATTERING_RAM_ADD_080A9734_ADDR,
+            GBA_CITY_BATTERING_RAM_ADD_080A9734_END_ADDR,
+        )
+        == ((0x080A974C, 0x080A8188), (0x080A9768, 0x080711D4)),
+        "0x080A9734 BL window changed",
+    )
+    auto_cap = _rom_u16_at(rom, GBA_STATIC_CITY_LIMIT_RECORD_080FA2BC_ADDR + 0x28)
+    catapult_cap = int(rom[GBA_STATIC_CITY_LIMIT_RECORD_080FA2BC_ADDR - GBA_ROM_BASE + 0x2A])
+    ram_cap = int(rom[GBA_STATIC_CITY_LIMIT_RECORD_080FA2BC_ADDR - GBA_ROM_BASE + 0x2B])
+    _assert(auto_cap == int(commands.CITY_AUTO_CROSSBOWS_MAX), f"0x080A9550 cap mismatch: {auto_cap}")
+    _assert((catapult_cap, ram_cap) == (100, 100), f"0x080A963C/0x080A9734 caps changed: {(catapult_cap, ram_cap)}")
+
+    state = build_scenario(0)
+    city = state.get_city(1)
+    raw = bytearray(getattr(city, "gba_runtime_raw_record", b""))
+    _assert(len(raw) == 0x5C, "settlement equipment fixture lacks a full city record")
+    raw[0x28:0x2A] = (auto_cap - 4).to_bytes(2, "little")
+    raw[0x2A] = catapult_cap - 1
+    raw[0x2B] = ram_cap
+    city.gba_runtime_raw_record = bytes(raw)
+
+    auto = gba_city_auto_xbow_add_surface_080a9550(state, 1, 10)
+    catapult = gba_city_catapult_add_surface_080a963c(state, 1, 5)
+    ram = gba_city_battering_ram_add_surface_080a9734(state, 1, 1)
+    after = bytes(city.gba_runtime_raw_record)
+    _assert(int.from_bytes(after[0x28:0x2A], "little") == auto_cap, f"0x080A9550 saturation mismatch: {auto}")
+    _assert(after[0x2A] == catapult_cap, f"0x080A963C saturation mismatch: {catapult}")
+    _assert(after[0x2B] == ram_cap, f"0x080A9734 saturation mismatch: {ram}")
+    _assert(tuple(auto["lower_calls"])[1]["target"] == 0x08071148, f"0x080A9550 add helper mismatch: {auto}")
+    _assert(tuple(catapult["lower_calls"])[1]["target"] == 0x080711D4, f"0x080A963C add helper mismatch: {catapult}")
+    _assert(tuple(ram["lower_calls"])[1]["target"] == 0x080711D4, f"0x080A9734 add helper mismatch: {ram}")
+    _assert(not any(bool(row.get("native_call_pending", True)) for row in (auto, catapult, ram)), "settlement equipment helper remained pending")
+
+
 def audit_strategic_com_manufacture_branch_08017670() -> None:
     _assert(GBA_ROM_PATH.is_file(), f"ROM fixture missing: {GBA_ROM_PATH}")
     rom = GBA_ROM_PATH.read_bytes()
@@ -39286,6 +39353,7 @@ AUDITS = (
     audit_strategic_com_resource_trade_branches_08016ad0_08016df4,
     audit_strategic_com_weapon_supply_amounts_08017100_08017254,
     audit_strategic_com_weapon_supply_branch_08017308,
+    audit_battle_settlement_city_equipment_add_helpers,
     audit_strategic_com_manufacture_branch_08017670,
     audit_strategic_com_sanzoku_task_branch_08017ac4,
     audit_strategic_com_food_loyalty_branch_08017d30,

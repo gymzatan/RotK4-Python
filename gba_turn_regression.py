@@ -992,8 +992,8 @@ for step in range(month_budget):
             for value in list(issue.get('path', []) or []) + [issue.get('officer_id', -1), issue.get('repeated_officer_id', -1)]
             if int(value) >= 0
         }
-        officer_settlement_history = []
-        for row in list(getattr(state, 'gba_battle_officer_settlement_history_0805ea54', []) or []):
+        officer_projection_history = []
+        for row in list(getattr(state, 'gba_battle_officer_city_projection_history', []) or []):
             row = dict(row)
             insert = dict(row.get('city_insert_08009924', {}) or {})
             insert_trace = dict(insert.get('insert_trace_080092fc', {}) or {})
@@ -1001,7 +1001,7 @@ for step in range(month_budget):
                 continue
             if int(row.get('target_city_id', -1)) not in issue_city_ids and int(row.get('officer_id', -1)) not in issue_officer_ids:
                 continue
-            officer_settlement_history.append({
+            officer_projection_history.append({
                 'officer_id': int(row.get('officer_id', -1)),
                 'target_city_id': int(row.get('target_city_id', -1)),
                 'force_id': int(row.get('force_id', -1)),
@@ -1023,7 +1023,7 @@ for step in range(month_budget):
             f'target-slot owned chain integrity failed scenario={scenario_id} step={step} '
             f'date={process_year}/{process_month} issues={month_chain_issues} '
             f'capture_clear_history={capture_clear_history} '
-            f'officer_settlement_history={officer_settlement_history} '
+            f'officer_projection_history={officer_projection_history} '
             f'city_insert_history={city_insert_history} '
             f'last_settlement={{"source": {int(last_settlement.get("source_city_id", -1))}, '
             f'"target": {int(last_settlement.get("target_city_id", -1))}, '

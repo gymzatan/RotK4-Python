@@ -515,6 +515,7 @@ GBA_OFFICER_RUNTIME_B_FLAG0100_TEST_08008F4C_END_ADDR = 0x08008F78
 GBA_RECRUIT_TARGET_MOLE_CHANCE_0800C244_ADDR = 0x0800C244
 GBA_RECRUIT_TARGET_MOLE_CHANCE_0800C244_END_ADDR = 0x0800C450
 GBA_U16_SATURATING_ADD_08071148_ADDR = 0x08071148
+GBA_U8_SATURATING_ADD_080711D4_ADDR = 0x080711D4
 GBA_STRATEGIC_COM_AREA_TASK_HELPER_0801055C_ADDR = 0x0801055C
 GBA_STRATEGIC_COM_AREA_TASK_HELPER_0801055C_END_ADDR = 0x080106BC
 GBA_STRATEGIC_COM_CITY_RESOURCE_WORK_0200E2D8_ADDR = 0x0200E2D8
@@ -653,6 +654,12 @@ GBA_CITY_CROSSBOW_ADD_080A9390_ADDR = 0x080A9390
 GBA_CITY_CROSSBOW_ADD_080A9390_END_ADDR = 0x080A93D4
 GBA_CITY_STRONG_XBOW_ADD_080A9470_ADDR = 0x080A9470
 GBA_CITY_STRONG_XBOW_ADD_080A9470_END_ADDR = 0x080A94B4
+GBA_CITY_AUTO_XBOW_ADD_080A9550_ADDR = 0x080A9550
+GBA_CITY_AUTO_XBOW_ADD_080A9550_END_ADDR = 0x080A9594
+GBA_CITY_CATAPULT_ADD_080A963C_ADDR = 0x080A963C
+GBA_CITY_CATAPULT_ADD_080A963C_END_ADDR = 0x080A9688
+GBA_CITY_BATTERING_RAM_ADD_080A9734_ADDR = 0x080A9734
+GBA_CITY_BATTERING_RAM_ADD_080A9734_END_ADDR = 0x080A9780
 GBA_CITY_HORSE_ADD_080A9820_ADDR = 0x080A9820
 GBA_CITY_HORSE_ADD_080A9820_END_ADDR = 0x080A9864
 GBA_CITY_DEVELOPMENT_GETTER_080A8A34_ADDR = 0x080A8A34
@@ -15974,6 +15981,51 @@ def _gba_city_u16_add_surface(
     return detail
 
 
+def _gba_city_u8_add_surface(
+    state: Any,
+    city_id: int,
+    *,
+    offset: int,
+    value: int,
+    cap: int,
+    cap_offset: int,
+    addr: int,
+    end_addr: int,
+    helper_name: str,
+    pointer_call_site: int,
+    add_call_site: int,
+) -> dict[str, Any]:
+    city_u8 = int(city_id) & 0xFF
+    value_u8 = int(value) & 0xFF
+    cap_u8 = int(cap) & 0xFF
+    city, raw = _city_runtime_raw_buffer_for_write_080a8188(state, city_u8, int(offset) + 1)
+    before = int(raw[int(offset)]) & 0xFF
+    after = min(cap_u8, before + value_u8) & 0xFF
+    raw[int(offset)] = after
+    _store_city_runtime_raw_080a8188(city, raw)
+    detail = {
+        "addr": int(addr),
+        "end_addr": int(end_addr),
+        "python_helper": helper_name,
+        "city_id": city_u8,
+        "offset": int(offset),
+        "value": value_u8,
+        "static_cap_addr": GBA_STATIC_CITY_LIMIT_RECORD_080FA2BC_ADDR + int(cap_offset),
+        "static_cap_offset": int(cap_offset),
+        "static_cap": cap_u8,
+        "before": before,
+        "after": after,
+        "lower_calls": (
+            {"call_site": int(pointer_call_site), "target": GBA_CITY_RUNTIME_RECORD_POINTER_080A8188_ADDR, "args": (city_u8,), "result": "city_runtime_record"},
+            {"call_site": int(add_call_site), "target": GBA_U8_SATURATING_ADD_080711D4_ADDR, "args": (f"city+0x{int(offset):02X}", value_u8, cap_u8), "result": after},
+        ),
+        "return_value": after,
+        "control_flow_executable": True,
+        "native_call_pending": False,
+    }
+    return detail
+
+
 def gba_city_gold_add_surface_080a85c4(state: Any, city_id: int, value: int) -> dict[str, Any]:
     """Execute GBA ``0x080A85C4(city, value)`` as capped city gold add."""
     detail = _gba_city_u16_add_surface(
@@ -16117,6 +16169,64 @@ def gba_city_strong_xbow_add_surface_080a9470(state: Any, city_id: int, value: i
         add_call_site=0x080A949A,
     )
     setattr(state, "gba_last_city_strong_xbow_add_080a9470", detail)
+    return detail
+
+
+def gba_city_auto_xbow_add_surface_080a9550(state: Any, city_id: int, value: int) -> dict[str, Any]:
+    """Execute GBA ``0x080A9550(city, value)`` as capped city ``+0x28`` add."""
+    commands = _commands_module()
+    detail = _gba_city_u16_add_surface(
+        state,
+        city_id,
+        offset=0x28,
+        value=value,
+        cap=int(commands.CITY_AUTO_CROSSBOWS_MAX),
+        cap_offset=0x28,
+        addr=GBA_CITY_AUTO_XBOW_ADD_080A9550_ADDR,
+        end_addr=GBA_CITY_AUTO_XBOW_ADD_080A9550_END_ADDR,
+        helper_name="gba_city_auto_xbow_add_surface_080a9550",
+        pointer_call_site=0x080A9568,
+        add_call_site=0x080A957A,
+    )
+    setattr(state, "gba_last_city_auto_xbow_add_080a9550", detail)
+    return detail
+
+
+def gba_city_catapult_add_surface_080a963c(state: Any, city_id: int, value: int) -> dict[str, Any]:
+    """Execute GBA ``0x080A963C(city, value)`` as capped city ``+0x2A`` add."""
+    detail = _gba_city_u8_add_surface(
+        state,
+        city_id,
+        offset=0x2A,
+        value=value,
+        cap=100,
+        cap_offset=0x2A,
+        addr=GBA_CITY_CATAPULT_ADD_080A963C_ADDR,
+        end_addr=GBA_CITY_CATAPULT_ADD_080A963C_END_ADDR,
+        helper_name="gba_city_catapult_add_surface_080a963c",
+        pointer_call_site=0x080A9654,
+        add_call_site=0x080A9670,
+    )
+    setattr(state, "gba_last_city_catapult_add_080a963c", detail)
+    return detail
+
+
+def gba_city_battering_ram_add_surface_080a9734(state: Any, city_id: int, value: int) -> dict[str, Any]:
+    """Execute GBA ``0x080A9734(city, value)`` as capped city ``+0x2B`` add."""
+    detail = _gba_city_u8_add_surface(
+        state,
+        city_id,
+        offset=0x2B,
+        value=value,
+        cap=100,
+        cap_offset=0x2B,
+        addr=GBA_CITY_BATTERING_RAM_ADD_080A9734_ADDR,
+        end_addr=GBA_CITY_BATTERING_RAM_ADD_080A9734_END_ADDR,
+        helper_name="gba_city_battering_ram_add_surface_080a9734",
+        pointer_call_site=0x080A974C,
+        add_call_site=0x080A9768,
+    )
+    setattr(state, "gba_last_city_battering_ram_add_080a9734", detail)
     return detail
 
 
@@ -33340,6 +33450,9 @@ __all__ = [
     "gba_city_halfword_4e_sub_surface_080aa298",
     "gba_city_crossbow_add_surface_080a9390",
     "gba_city_strong_xbow_add_surface_080a9470",
+    "gba_city_auto_xbow_add_surface_080a9550",
+    "gba_city_catapult_add_surface_080a963c",
+    "gba_city_battering_ram_add_surface_080a9734",
     "gba_city_horse_add_surface_080a9820",
     "gba_city_horse_quota_sub_surface_080aa358",
     "gba_city_xbow_quota_sub_surface_080aa418",

@@ -59,12 +59,14 @@ python -S war_launch_matrix_audit.py
 python -S battle_ui_audit.py
 python -S battle_interactive_flow_audit.py
 python -S battle_gameplay_audit.py
+python -S strategic_ai_audit.py
 python -S battle_save_load_audit.py
 ```
 
 这些程序覆盖 runtime-facing behavior，不能替代 ROM 地址证据。
 
-`battle_gameplay_audit.py` 包含 ROM function anchor，因此需要协作者把自备的
+`battle_gameplay_audit.py` 和 `strategic_ai_audit.py` 包含 ROM function anchor，
+因此需要协作者把自备的
 `Sangokushi (Japan).gba` 放在协作仓库的上一级目录；ROM 不得复制进仓库、提交或
 上传。该 audit 当前还校验 `0x081E47D4` mode 表、dispatch/score/preview/turn、
 `0x0804C818`、init-active sentinel/set/clear/summary 函数整段哈希、`SET_TURNTBL`
@@ -130,10 +132,13 @@ turn-order 接入和零 RNG 消耗。
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
 海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前实际
-结果为 `81/81`。即时撤退 fixture 固定 `0x08057008/0x0805ECA4` 两段完整 body、
+结果为 battle `81/81`、strategic `227/227`。即时撤退 fixture 固定
+`0x08057008/0x0805ECA4/0x0805EA54/0x0805E820/0x0805CD38/0x08041028` 完整 body、
 BL 顺序、全部 direct caller 与 saved-LR epilogue；执行覆盖玩家取消零写、
 root-active 整 mode-ring、非 active 单 selected、members-first/root-last 战略插城、
-action-end、无 RNG/route/坐标写入，以及缺失或多余输入硬失败。落雷 fixture 固定
+carried 资源、百人兵/质量/七兵科装备换算、active/linked ring、occupancy、位置
+`FF/FF`、init-work、runtime-B reset/action-end，以及 battle global/route/朝向/RNG
+不变；缺失或多余输入硬失败。落雷 fixture 固定
 `0x08055CBC..0x08056388` 九段完整 body、
 每段 BL 顺序、全部 direct caller 与 saved-LR return；执行覆盖 availability、天气、
 runtime-A bit 23 与 wait gate、确认取消、caster tie、自身/同 side/敌 side RNG、
@@ -166,10 +171,14 @@ preselector cancel 与 preselector accept 后 city selector cancel，并断言 o
 候选/tag、`r3=0`、栈参数 `(4,0)`、apply helper 未调用和全部 gameplay 状态不变；
 manual 选中城市 fixture 另固定 `0x080572A0/0x0805746C` 完整 body、44 个逐 call-site
 BL 和全部 direct caller，覆盖同 owner 城、单 root、无 linked member、item/result
-特例清零、stats `1/1`、一名相邻敌军、chance `0`：断言一次 RNG、ids/marks
+特例清零和一名相邻敌军。stats `1/1`、chance `0` 断言一次 RNG、ids/marks
 `[actor,FFFF,FFFF]/[0,0,0]`、`0x0805E788(actor,0,0,0)`、所选城零写和最终
-`[5]/[6]=00 02`。最小 Unicorn 连续执行真实 `0x08057AA8/0x0805746C/0x080572A0`，
-固定 `0x0805C194` 中间 EWRAM 差分；marked `0x0805EA54` 等开放形态继续断言零写失败。
+`[5]/[6]=00 02`；stats `100/100`、chance `100` 断言一次 RNG、mark `1`、完整
+`0x0805EA54 -> 0x08009924`、兵力 `1234//100`、质量加权、弩库存、runtime-A/B、
+active ring、occupancy、init reset 和相同结果字节。中立 `0x08009924 -> 0x080AC004`
+另有真实 prelaunch raw 链移出/插入 fixture；高层 post-battle city projection 不再
+标成 `0x0805EA54`。最小 Unicorn 连续执行真实
+`0x08057AA8/0x0805746C/0x080572A0`，固定 `0x0805C194` 中间 EWRAM 差分。
 新增 local-target/gate fixture 固定 `0x0802F7B4`、`0x0802BF6C`、
 `0x0802BDB4`、`0x0802BB14`、`0x0805AFA8`、`0x0805AFEC` 及下层
 `0x080711D4/0x08071238` 的完整 body、BL 顺序和 caller；执行覆盖显式确认/取消、

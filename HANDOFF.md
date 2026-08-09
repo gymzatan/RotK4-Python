@@ -201,10 +201,16 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
 - 停战 `0x0805A528 -> 0x080CBB34` 的 `降伏勧告/開城/和議` 已接入三条
   executable handler。21 段 body、BL/caller、使者 `rand(100)` 与空列表陈旧栈、
   三套概率、支付/城市选择、结果字节、runtime-B/资源/route raw diff 均有 fixture；
-  `0x08058FB0` 直接走 `0x080572A0`，不误报为即时 `0x0805EA54` runtime-A 插城。
+  `0x08058FB0` 直接走 `0x080572A0`，再由 mark `1/0` 当场分流到完整
+  `0x0805EA54/0x0805E788`，不使用高层城市 projection 冒充原生 apply。
 - `0x08058EE8 -> 0x08057008` 即时撤退已按两段完整 ROM body、BL/caller、
   saved-LR、确认取消、mode-ring/selected 分流、action-end 与 members-first/root-last
   战略插城接入。
+- `0x0805EA54` 的 occupancy/坐标、root 粮金、`0x0805E820` 百人兵/质量/兵装、
+  root/member 脱链、`0x08009924` 插城、`0x0805CD38` reset、action-ended 和
+  `0x08041028` 地形扫描已按 ROM body/BL/caller/hash/raw diff 完整接入。manual
+  class-3 同 owner 单 root 的 mark-1 路径已连续执行该 apply；manual 中立 candidate
+  的独立连续 fixture、linked scan、下一 root、非空 ring 和其他 class 仍开放。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
   全为敌方、所属势力首将无城分支已接入；四段 body、逐 call-site BL、caller、
   saved-LR、prompt cache、两个 `0x08057A20` 落点、外层返回与失败零写均有
@@ -214,7 +220,7 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   active/retired 链、runtime-B、init reset/sentinel、occupancy、side bit 和零
   RNG/route 写入有 ROM/Unicorn/raw diff。`0x08009040` 已统一为所属势力 raw
   `+0x00` 首将判定，不是 linked-root 判定。
-- 当前 strategic audit `226/226`、battle gameplay audit `81/81`；六剧本
+- 当前 strategic audit `227/227`、battle gameplay audit `81/81`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
   battle save/load 和 war-flow UI 均通过；war-flow 的资源写回 fixture 已同步 object

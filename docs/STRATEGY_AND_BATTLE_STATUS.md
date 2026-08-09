@@ -252,6 +252,15 @@ CITY policy slot、task kind 和相关 city flags；没有替补人选 fallback�
 转移必须发生在战后武将 `0x08009924` 插入前，否则插入 helper 会从旧 live raw
 city table 把旧 owner 重新物化。玩家和 COM 共用这套 settlement apply。
 
+`0x0805EA54` 的完整 apply 已落地，不再由高层城市 projection 冒充：root-active
+先清 occupancy 并把 runtime-B 坐标置 `FF/FF`，root-only carried 粮金回灌城市，
+`0x0805E820` 将兵力按百人向下取整后写城市兵力/质量/兵装，root/member 分别由
+`0x0805AA40/0x0805AC1C` 脱离 active/linked 链，再经 `0x08009924` 插入战略链、
+`0x0805CD38` reset runtime-B、`0x0805C10C` 置 action-ended、`0x08041028` 扫描
+地形。该函数不读 city owner；中立空城转属只由 `0x08009924 -> 0x080AC004`
+完成，异 owner 非空城不自动转属。朝向、target/hit/damage/contact、battle global、
+route-work 和 RNG 不变，但位置、current-city/current-battle work 与 init-work 会改变。
+
 owned-officer 链的 object record 与 live central table 必须同步相同字段：city
 `+0x02/+0x03` head、runtime-A `+0x00/+0x01` next 和 `+0x09` city lane。长期
 fixture 每月检查循环、越界和跨城重复，六剧本初始与运行中问题均为 0。
@@ -442,7 +451,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   human/nondelegated 确认零写返回；接受后按 head-active 整 mode ring 或单 selected
   分流，执行 `0x0805C194` action-end，再由 `0x0805ECA4` 以 linked member 先、root
   后的顺序经 `0x0805EA54 -> 0x08009924` 结算到当前战斗城市。两段完整 body、
-  BL/caller/saved-LR 与 runtime-A/B、城市、battle/global/route/位置/RNG 差分均已固定。
+  BL/caller/saved-LR 与 runtime-A/B、城市、active/linked ring、occupancy、init-work、
+  battle/global/route/位置/朝向/RNG 差分均已固定。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的严格 class-3 退却入口已接入。bit `0x20`
   清零范围是 class `3`、邻城全为敌方且 actor 是所属势力 raw `+0x00` 首将；
   bit `0x20` 非零另接入自动或已委任、actor 是 class-3 唯一 root、同侧 mode
@@ -452,7 +462,10 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   ROM/Unicorn/raw-diff 证据。manual preselector 取消与接受后的 city selector 取消
   已用显式 UI 返回接入，均零 gameplay 写入。manual 选中同 owner 城后的单 root、
   stats `1/1`、一名相邻敌军、chance `0` 分支也已接入：`0x0805746C` 生成 mark `0`
-  后由 `0x080572A0 -> 0x0805E788` 退场，精确消耗一次 RNG 且不写所选城市。
+  后由 `0x080572A0 -> 0x0805E788` 退场，精确消耗一次 RNG 且不写所选城市。同一
+  形态的 stats `100/100`、chance `100` mark `1` 分支也已接入：一次 pursuit RNG
+  后由 `0x080572A0 -> 0x0805EA54` 执行完整城市兵力/兵装换算、战略插链、runtime-B/
+  active-ring/occupancy/init-work reset，并在 mode head 为空后写 `[5]/[6]=00 02`。
 - `0x08057AA8` 无可选退却城市时的 `0x08057A20(root) -> 0x0805E788` 局部分支
   已接入严格实现。`0x08057A20` 以 linked member 先、root 后的顺序调用
   `0x0805E788(actor, destination_mode, 0, 0)`；member 走 `0x0805E6D0`，所属势力
@@ -466,8 +479,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0805815C` 的 bit `0x20` manual 选城 mark `1 -> 0x0805EA54`、中立城
-  ownership tail、linked scan、selector 成功后的下一 root、非空同 mode/support
+- `0x0805815C` 的 bit `0x20` manual 中立 candidate 连续 fixture、linked scan、
+  selector 成功后的下一 root、非空同 mode/support
   ring、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；
