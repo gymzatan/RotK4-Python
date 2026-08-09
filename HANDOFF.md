@@ -105,10 +105,12 @@ git status --short --branch
 
 下一边界优先处理 `0x08057F54` 的非空同侧 non-primary mode/support ring。其原生
 mode `0..5` 扫描、side 过滤、跳过 mode `0/3`、saved mode-next、active gate 与
-`0x08057AA8` 返回值被 caller 忽略均已固定；真正阻塞是普通 root 可能进入的
-`0x0805E788 -> 0x0805E5AC/0x0805E618`。先取得有城/无城、mark `0/1`、资源位与
-`r2/r3` 的原生参数和 runtime-A/B、active/retired ring、城市、battle/init/occupancy
-差分，再接入严格 support apply。不得借用势力首将 `0x08057A20` 或宽松移动投影。
+`0x08057AA8` 返回值被 caller 忽略均已固定。普通非势力首将的 terminal root 已在
+`r2=r3=0`、linked-next/mode-next 均为 `0xFFFF`、资源位清零范围内沿
+`0x0805E788 -> 0x0805E6D0 -> 0x0805E5AC/0x0805E618` 闭合。下一步直接取得
+support ring 有城/无城、mark `0/1` 的原生参数和 runtime-A/B、active/retired ring、
+城市、battle/init/occupancy 差分，再接入严格 support apply。不得借用势力首将
+`0x08057A20` 或宽松移动投影。
 随后再拆 class `1/2/4/5` 玩家入口、`r2/r3 != 0`、battle/round-end 与
 `0x08058E28`；缺少原始下层结果时继续显式报错，不得另选撤退类型、城市或结果作为
 fallback。
@@ -235,7 +237,13 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   active/retired 链、runtime-B、init reset/sentinel、occupancy、side bit 和零
   RNG/route 写入有 ROM/Unicorn/raw diff。`0x08009040` 已统一为所属势力 raw
   `+0x00` 首将判定，不是 linked-root 判定。
-- 当前 strategic audit `227/227`、battle gameplay audit `81/81`；六剧本
+- 普通非势力首将 terminal root 已在 `r2=r3=0`、linked-next/mode-next 均为
+  `0xFFFF`、资源位清零范围内严格接入。零兵经 `0x0805E5AC`、正兵经
+  `0x0805E618`；active/retired ring、runtime-B、init reset/sentinel、occupancy、
+  不写势力首将专属 side-completion，以及 mark `0` 的 action-end 后 apply 顺序均有
+  ROM/Unicorn/focused raw diff。资源位、linked replacement、同 mode successor 与
+  `r2/r3 != 0` 仍是显式边界。
+- 当前 strategic audit `227/227`、battle gameplay audit `82/82`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
   battle save/load 和 war-flow UI 均通过；war-flow 的资源写回 fixture 已同步 object

@@ -499,14 +499,22 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   source-mode `+0x15` 饱和减 10、battle-init entry reset 与 `+0x178` sentinel、
   occupancy scene gate、side completion bit 和零 RNG/route 写入均有 ROM/Unicorn
   差分；正兵力 `0x0805E480` 与零兵力 `0x0805E4E4 -> 0x0805E2E0` 两支均已覆盖。
-  runtime-B `+0x1A bit 0x0040` 资源分支、`r2/r3 != 0` 和普通 linked root 仍开放。
+  runtime-B `+0x1A bit 0x0040` 资源分支和 `r2/r3 != 0` 仍开放。
+- 普通非势力首将 terminal root 已在 `r2=r3=0`、linked-next/mode-next 均为
+  `0xFFFF`、runtime-B `+0x1A bit 0x0040` 清零范围内严格接入。
+  `0x0805E788 -> 0x0805E6D0` 经 `0x0805A708` 区分 member/root，零兵进入
+  `0x0805E5AC`，正兵进入 `0x0805E618`；active/ordinary-retired ring、runtime-B
+  坐标/兵力/readiness/flags、init reset/sentinel、occupancy 以及不写 battle `+0x08`
+  side-completion 均有 ROM/Unicorn/focused raw diff。`0x0805746C` 的 terminal root
+  mark `0` 已严格保持 action-end 先于 apply。linked replacement、同 mode successor、
+  资源位和 `r2/r3 != 0` 仍开放。
 - `0x08009040` 已按 `0x08009000 -> 0x08006F48/0x080609B0` 固定为“输入武将是否
   等于所属势力 raw `+0x00` 首将”；它不是 linked-root 判定。战争/战略候选过滤和
   压力翻倍均使用这一语义。
 
 仍需精确证明并接入：
 
-- `0x0805815C` 的 selector 成功后 successor root mark `0`/无城/metric 选城、非空
+- `0x0805815C` 的 selector 成功后非 terminal successor root mark `0`/无城/metric 选城、非空
   同侧 non-primary support ring、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；

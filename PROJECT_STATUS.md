@@ -618,12 +618,22 @@ runtime 结果。
   battle-init entry reset/`+0x178` sentinel、battle `+0x08` side bit 以及 runtime-A/
   global/RNG/route 不变均有 ROM hash、BL/caller、Unicorn 与 focused raw diff；
   正兵力 `0x0805E480` 与零兵力 `0x0805E4E4 -> 0x0805E2E0` 两支均已覆盖。
+- 普通非势力首将 terminal root 已在 `r2=r3=0`、runtime-B linked-next/mode-next
+  均为 `0xFFFF`、supply bit `0x0040` 清零范围内严格接入：
+  `0x0805E788 -> 0x0805E6D0` 先以 `0x0805A708` 区分 member/root，零兵进入
+  `0x0805E5AC`、正兵进入 `0x0805E618`。两个 body 的唯一 caller、完整 BL 顺序和
+  Unicorn 参数桥已固定；focused raw diff 覆盖 active head 清空、ordinary retired
+  插入、runtime-B 坐标/兵力/readiness/flags、init reset/sentinel、occupancy、
+  runtime-A/global/RNG/route 不变，并确认不写势力首将专属 battle `+0x08` 完成位。
+  `0x0805746C -> 0x080572A0` 的 terminal root mark `0` 已接到该严格 apply，action-end
+  先发生；supply-carry、linked replacement、same-mode successor 和 `r2/r3 != 0`
+  均在首个写入前拒绝。
   `0x08009040` 已统一为 `0x08009000 -> 0x08006F48/0x080609B0` 势力首将比较，
   不再解释成 linked-root predicate；君主与首将不同的候选 fixture 只排除首将。
 
 开放的子系统行为：
 
-- `0x0805815C` 的 selector 成功后 successor root mark `0`/无城/metric 选城、非空
+- `0x0805815C` 的 selector 成功后非 terminal successor root mark `0`、无城/metric 选城、非空
   同侧 non-primary support ring、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
@@ -710,7 +720,7 @@ runtime 结果。
 
 - ROM-anchored strategic audit：`227/227`，其中新增 settlement equipment helper
   固定 `0x080A9550/0x080A963C/0x080A9734` 的 body/BL、ROM 静态 cap 和饱和写回。
-- ROM-anchored battle gameplay audit：`81/81`；其中 C00C/C200 focused fixture 覆盖
+- ROM-anchored battle gameplay audit：`82/82`；其中 C00C/C200 focused fixture 覆盖
   body/BL、chooser/widget/command、load-success init-work raw diff 和 executable
   C3FC→C200→BD8C bridge；BC54 fixture 覆盖 17 个 BL、三类 target、五个 reject
   gate、shared tail、root rebind 和 BD8C executable call；32EF0 fixture 覆盖
@@ -770,8 +780,9 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `81/81`、四语言 battle UI、四语言 interactive flow 和四语言
-  battle save/load audit 通过；本轮直接修改的三个 Python 文件 `py_compile` 通过；
+- battle gameplay `82/82`、四语言 battle UI、四语言 interactive flow 和四语言
+  battle save/load audit 通过；本轮直接修改的两个 Python 文件及全部 110 个受版本控制
+  Python 文件的 in-memory compile 通过；
   battle command-label regression 为 `34/34`，command-surface regression 为 `28/28`。
 - linked-root active-head focused fixture 已固定 `0x0805BD98/0x0805BDD0/0x08047770`
   的完整 body、BL、七个 setter direct caller、可见部署时点、member 继承和 manual

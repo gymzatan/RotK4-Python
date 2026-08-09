@@ -17757,7 +17757,7 @@ focused raw diff 断言这条上层链除已闭合 `0x08057A20` 的 runtime-B、
 retired 链、occupancy、battle-init 与 side-completion 写入外，只新增 result bytes
 `+5/+6`；runtime-A、city table、`0x02013500`、route-work 与 RNG 不变。同 mode
 successor 中的 root mark `0`/无城/metric 选城、同侧 support ring 非空、class
-`1/2/4/5`、普通非势力首将、supply-carry 和
+`1/2/4/5`、普通非势力首将的非 terminal root、supply-carry 和
 `0x08058E28` 仍显式开放，严格实现会在第一处 gameplay 写入前拒绝这些边界。
 
 #### 无可选退却城市时，所属势力首将整组离开战场：`0x08057A20 -> 0x0805E788`
@@ -17777,9 +17777,72 @@ runtime-B `+0x0E` 次序对每个 member 调用
 - `0x08009040(actor) != 0` 时进入 `0x0805E3FC`，不执行尾部
   `0x08041028`。这是 root 的所属势力首将路径。
 - `0x08009040(actor) == 0` 时进入 `0x0805E6D0`，再执行 `0x08041028`。
-  这是 linked member 路径；原生 trace 对零兵和正兵 member 都没有进入
-  `0x0805E5AC/0x0805E618`。
+  `0x0805A708(actor) == 0` 才是 linked member 路径；原生 trace 对零兵和正兵
+  member 都没有进入 `0x0805E5AC/0x0805E618`。`0x0805A708(actor) != 0`
+  则是普通非势力首将 root，继续按兵力、`r3` 和 linked-next 分流。
 - `r2 != 0` 的 `0x0805DBA4/0x0805DBD0` 前缀属于另一边界，不能由这里代替。
+
+#### 普通非势力首将 terminal root：`0x0805E788 -> 0x0805E6D0 -> 0x0805E5AC/0x0805E618`
+
+ROM 静态控制流与最小 Unicorn 参数矩阵固定了此前混在“member 路径”中的 root
+分流。`0x0805E788` 先以 `0x08009040(actor)` 排除所属势力首将；返回零后固定调用
+`0x0805E6D0(actor, destination_mode, r2, r3)`。`0x0805E6D0` 的完整 direct caller
+只有 `0x0805E80E`，内部顺序为：
+
+```text
+0x0805E6F8  0x08008034(actor)
+0x0805E700  0x08018EA0(name_ptr)
+0x0805E70A  0x0805A708(actor)
+
+if 0x0805A708(actor) == 0:
+    0x0805E280(actor, destination_mode)
+    0x0805AC1C(actor)
+else:
+    troops = 0x0805ACF8(actor)
+    if troops != 0 or r3 != 0:
+        0x0805E618(actor, destination_mode, r2, r3)
+    else:
+        0x0805E5AC(actor, destination_mode, r2)
+
+0x0805E080(actor, destination_mode)
+```
+
+`0x0805E5AC` 的唯一 caller 是 `0x0805E754`，六个 BL 依次为
+`0x0805E1A4`、`0x0805E280`、`0x0805E0B4`、`0x0805AA40`、
+`0x0805DBFC`、`0x0805E2E0`。`0x0805E618` 的唯一 caller 是
+`0x0805E742`，八个 BL 依次为 `0x0805E280`、`0x0805AB40`、
+`0x0805DAC4`、`0x0805DD80`、`0x0805E2E0`、`0x0805D5C8`、
+`0x0805AA40`、`0x0805DBFC`。其中 linked-next 非 `0xFFFF` 时进入
+`0x0805DAC4 -> 0x0805DD80` replacement-root 路径并跳过后面的普通
+`0x0805AA40/0x0805DBFC`；linked-next 为 `0xFFFF` 时才进入本次闭合的
+terminal root 路径。`r3 != 0` 只在无 linked successor 的 `0x0805E618`
+路径额外调用 `0x0805D5C8(actor)`；`r2 != 0` 还会在 `0x0805E788` 前缀调用
+`0x0805DBA4(0x0805BC24(actor),3)`、`0x0805DBD0(destination_mode,2)`，并原样
+传给 `0x0805E5AC/0x0805E618` 下层。
+
+当前严格 Python 闭合范围为 `r2=r3=0`、actor 是 self-root 且不是
+`0x08009040` 势力首将、runtime-B `+0x0E linked-next == 0xFFFF`、
+`+0x0C mode-next == 0xFFFF`、actor 是 source mode 唯一 head、且
+`+0x1A bit 0x0040` 清零。零兵力固定走 `0x0805E5AC`，正兵力固定走
+`0x0805E618 -> 0x0805E2E0`；在供粮位清零时二者的持久结果相同：
+
+- `0x0805AA40` 把 source active head 写成 `0xFFFF`，并通过
+  `0x080BB1E4` 重置 actor 的 init entry、把 `0x020221FC+0x178` sentinel 写成 actor；
+- `0x0805E080 -> 0x0805CF0C/0x0805C71C` 把普通 root 追加到 destination
+  retired ring；坐标写 `0xFF/0xFF`，兵力、`+0x14/+0x15/+0x16` 写零，
+  `+0x17/+0x18` 保留，`+0x08 bit 0x0400` 清零，flags 写成
+  `((source_mode+1)<<8) | 0x0080`；
+- `*(u16*)0x0201CE70 == 1` 时清 actor occupancy；runtime-A、
+  `0x02013500`、RNG 与 route-work 不变；
+- 这条普通 root 路径不调用势力首将 `0x0805E3FC` 尾部的
+  `0x0803EDE0`，所以不写 battle work `+0x08` side-completion bit。
+
+`0x0805746C -> 0x080572A0` 的 reverse `2 -> 1 -> 0` 写回现已把 terminal
+root mark `0` 接到上述严格 apply：所有 linked member 必须先由 mark `0` 的
+`0x0805E788 -> 0x0805AC1C` 或 mark `1` 的 `0x0805EA54` 摘离，root 才能最后
+进入 `0x0805E5AC/0x0805E618`。focused fixture 固定 action-end 先把 readiness
+`7 -> 0`，随后 root apply 清 active ring、写 retired ring；资源位、linked successor、
+same-mode successor 或 `r2/r3 != 0` 均在首个写入前拒绝，不改选目标城也不补 fallback。
 
 本路径要区分两套 current-city work 链头；二者不是同一数组：
 
@@ -17829,6 +17892,8 @@ runtime-B `+0x0E` 次序对每个 member 调用
 | `0x08057A20..0x08057AA8` | `c5c4217c368087d4274edcead35aebdb9ef7b65c53bdf6889c2ebded5a52b2f3` |
 | `0x0805E788..0x0805E820` | `48bd88f1a330a1cf32d8dd41e3d42d593b4e5504b6d57633eda13dc579b6bc89` |
 | `0x0805E3FC..0x0805E5AC` | `528c9a8b0a2e0638144f89bead9ebecbb6e9a9a0f166001fea5629b0c6447f55` |
+| `0x0805E5AC..0x0805E618` | `0c6feef3a6c27a90f1d7cc3bd6da27fc2b06b51e1e21a9b79ddb064e9fd88731` |
+| `0x0805E618..0x0805E6D0` | `2568ea818536c355db4962b22249331014c37cab7cf5a2eaa8da9a97f6586cdc` |
 | `0x0805E6D0..0x0805E788` | `ace6aa64a64da57ac2c77172c7ced9cbbffbe4e8842ecf9c74c5f9585c276986` |
 | `0x0805CF0C..0x0805D044` | `da99143579d8c835ca737f5de116cc14177ebfc297b521f81c2d05095e29835d` |
 | `0x0805C71C..0x0805C7F0` | `363ed48d2d32b52b8c51d9c33f2d982b463b5a2daae453a0db003bd8cd5ad798` |
@@ -17846,8 +17911,9 @@ member、active 链头/中段、既有退场链、scene flag 两值、init entry
 其他 active root `+0x15: 0x32 -> 0x28`，并逐项断言 runtime-A、全局、RNG 与
 route-work 无变化。`0x0805815C` 中上述 class 3、bit `0x20` 清零的无城入口已经
 接入；`0x0805815C` 其余分支、`0x08058E28`、runtime-B `+0x1A bit 0x0040` 资源搬运、
-`r2/r3 != 0`、普通 linked root 的 `0x0805E5AC/0x0805E618` 以及完整战场 COM
-仍保持开放，不能把本局部闭合表述为战争整体完成。
+`r2/r3 != 0`、普通 root 的 supply-carry、linked successor replacement、same-mode
+successor `0x0805DBFC` 深分支以及完整战场 COM 仍保持开放，不能把本局部闭合表述为
+战争整体完成。
 
 ---
 

@@ -132,7 +132,7 @@ turn-order 接入和零 RNG 消耗。
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
 海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前实际
-结果为 battle `81/81`、strategic `227/227`。即时撤退 fixture 固定
+结果为 battle `82/82`、strategic `227/227`。即时撤退 fixture 固定
 `0x08057008/0x0805ECA4/0x0805EA54/0x0805E820/0x0805CD38/0x08041028` 完整 body、
 BL 顺序、全部 direct caller 与 saved-LR epilogue；执行覆盖玩家取消零写、
 root-active 整 mode-ring、非 active 单 selected、members-first/root-last 战略插城、
@@ -162,6 +162,13 @@ runtime-A/朝向不变和最终 linked-root action-end。
 occupancy gate、init entry reset、source-mode `+0x15` 扣减、side bit、零 RNG/
 route 写入、正兵力 `0x0805E480`、零兵力 `0x0805E4E4 -> 0x0805E2E0`，以及供粮位
 已置时失败零写。
+普通非势力首将 terminal root fixture 固定
+`0x0805E788 -> 0x0805E6D0 -> 0x0805E5AC/0x0805E618` 的完整 body、逐 call-site
+BL 与唯一 caller；执行覆盖 `r2=r3=0`、linked-next/mode-next 均为 `0xFFFF`、零兵与
+正兵两支、active head 清空、ordinary retired 插入、坐标/兵力/readiness/flags、init
+entry reset 和 sentinel、scene occupancy gate，以及不写势力首将专属 battle `+0x08`
+完成位。资源位已置、linked replacement 和 `r2/r3 != 0` 在任何 gameplay 写入前
+严格拒绝；`0x0805746C` 的 root mark `0` 集成 fixture 另固定 action-end 先于 apply。
 玩家无城退却入口 fixture 固定 `0x08058EE8/0x0805C558/0x0805815C` 和
 `0x08057D54/0x08057F54/0x08058064/0x08057AA8` 的完整 body、逐 call-site BL、
 全部 direct caller 和 saved-LR；执行覆盖 prompt cache、human/delegated gate、manual

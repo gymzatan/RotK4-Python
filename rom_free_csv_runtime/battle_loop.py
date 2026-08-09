@@ -487,6 +487,8 @@ GBA_BATTLE_RETREAT_CITY_APPLY_SELECTOR_ADDR = 0x08057AA8
 GBA_BATTLE_FORCE_HEAD_NO_CITY_GROUP_EXIT_ADDR = 0x08057A20
 GBA_BATTLE_DEFEATED_OFFICER_APPLY_ADDR = 0x0805E788
 GBA_BATTLE_FORCE_HEAD_EXIT_APPLY_ADDR = 0x0805E3FC
+GBA_BATTLE_ORDINARY_ROOT_ZERO_TROOP_EXIT_ADDR = 0x0805E5AC
+GBA_BATTLE_ORDINARY_ROOT_POSITIVE_TROOP_EXIT_ADDR = 0x0805E618
 GBA_BATTLE_LINKED_MEMBER_EXIT_APPLY_ADDR = 0x0805E6D0
 GBA_BATTLE_EXIT_RUNTIME_CLEAR_ADDR = 0x0805CF0C
 GBA_BATTLE_EXIT_RETIRED_LIST_INSERT_ADDR = 0x0805C71C
@@ -4117,6 +4119,365 @@ def _battle_linked_member_exit_apply_0805e788_r2_r3_zero(
     }
 
 
+def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+    state: Any,
+    battle: Any,
+    root_officer_id: int,
+    destination_mode: int,
+    *,
+    scene_active_0201ce48: int,
+    scene_active_0201ce70: int,
+) -> dict[str, Any]:
+    """Apply the proved terminal ordinary-root branch below ``0x0805E788``.
+
+    The retreat callers process linked members before the root.  This strict
+    boundary therefore accepts only a self-rooted, non-force-head visible root
+    whose linked chain and same-mode successor are both already empty.  The
+    resource-carry bit and nonzero ``r2/r3`` branches remain explicit native
+    boundaries and are rejected before the first write.
+    """
+    root_id = int(root_officer_id)
+    dest = int(destination_mode)
+    scene48 = int(scene_active_0201ce48)
+    scene70 = int(scene_active_0201ce70)
+    if not 1 <= root_id <= 400:
+        raise ValueError(f'0x0805E6D0 ordinary root must be in 1..400, got {root_id}')
+    if dest not in range(6):
+        raise ValueError(f'0x0805E080 destination mode must be in 0..5, got {dest}')
+    if scene48 not in (0, 1) or scene70 not in (0, 1):
+        raise ValueError('0x0805E6D0 scene-active words 0x0201CE48/0x0201CE70 must be 0 or 1')
+    if state is None or battle is None or getattr(state, 'battle', battle) is not battle:
+        raise ValueError('0x0805E6D0 requires the active GameState/BattleState pair')
+
+    def exact_bytes(value: Any, size: int, label: str) -> bytes:
+        if not isinstance(value, (bytes, bytearray, memoryview)):
+            raise ValueError(f'{label} must be a bytes-like raw mirror')
+        raw = bytes(value)
+        if len(raw) != int(size):
+            raise ValueError(f'{label} must be exactly 0x{int(size):X} bytes, got 0x{len(raw):X}')
+        return raw
+
+    def record_offset(officer_id: int) -> int:
+        current = int(officer_id)
+        if not 1 <= current <= 400:
+            raise ValueError(f'0x0805E6D0 runtime-B officer id out of range: {current}')
+        return (current - 1) * 0x1C
+
+    def read_u16(raw: bytes | bytearray | memoryview, offset: int) -> int:
+        return int.from_bytes(raw[int(offset):int(offset) + 2], 'little')
+
+    def write_u16(raw: bytearray | memoryview, offset: int, value: int) -> None:
+        raw[int(offset):int(offset) + 2] = (int(value) & 0xFFFF).to_bytes(2, 'little')
+
+    current_before = exact_bytes(
+        getattr(battle, 'gba_current_city_work_raw', b''),
+        0x64,
+        '0x0200F3EC current-city work',
+    )
+    battle_before = exact_bytes(
+        getattr(battle, 'gba_current_battle_work_raw', b''),
+        0x1F8,
+        '0x0200F450 battle work',
+    )
+    init_before = exact_bytes(
+        getattr(battle, 'battle_template_init_block', b''),
+        0x280,
+        '0x020221FC battle init work',
+    )
+    runtime_before = exact_bytes(
+        getattr(state, 'gba_officer_runtime_b_table_raw', b''),
+        400 * 0x1C,
+        '0x020159C8 runtime-B table',
+    )
+    if bytes(getattr(state, 'gba_last_battle_current_city_work', b'') or b'') not in (b'', current_before):
+        raise ValueError('0x0805E6D0 GameState/BattleState current-city mirrors diverged')
+    if bytes(getattr(state, 'gba_last_battle_current_battle_work', b'') or b'') not in (b'', battle_before):
+        raise ValueError('0x0805E6D0 GameState/BattleState battle-work mirrors diverged')
+    if bytes(getattr(state, 'gba_last_battle_init_block_raw', b'') or b'') not in (b'', init_before):
+        raise ValueError('0x0805E6D0 GameState/BattleState init-work mirrors diverged')
+
+    root = _get_officer(state, root_id)
+    root_unit = _find_unit(battle, root_id)
+    if root is None or root_unit is None:
+        raise ValueError(f'0x0805E6D0 ordinary root {root_id} is not a visible materialized unit')
+    root_start = record_offset(root_id)
+    root_before = runtime_before[root_start:root_start + 0x1C]
+    if bytes(getattr(root, 'gba_runtime_b_raw_record', b'') or b'') != root_before:
+        raise ValueError(f'0x0805E6D0 root {root_id} runtime-B record/table mirrors diverged')
+    if read_u16(root_before, 0x10) != root_id:
+        raise ValueError(f'0x0805A708 officer {root_id} is not a self-rooted ordinary root')
+    if _battle_ai_is_force_head_officer_08009040(state, root):
+        raise ValueError(f'0x0805E788 officer {root_id} routes to force-head 0x0805E3FC')
+    if read_u16(root_before, 0x0E) != 0xFFFF:
+        raise ValueError(
+            '0x0805E6D0 terminal ordinary-root boundary requires linked members to be '
+            'processed before the root'
+        )
+    if read_u16(root_before, 0x1A) & 0x0040:
+        raise ValueError('0x0805E2E0 supply-carry bit 0x0040 branch remains outside this boundary')
+    source_mode = ((read_u16(root_before, 0x1A) >> 8) & 0x07) - 1
+    if source_mode not in range(6):
+        raise ValueError(f'0x0805BC24 ordinary root {root_id} has invalid mode {source_mode}')
+    if dest == source_mode:
+        raise ValueError('0x0805E080 destination mode must differ from the source mode')
+    if read_u16(current_before, source_mode * 2) != root_id:
+        raise ValueError(
+            f'0x0803FE9C mode {source_mode} head is not ordinary root {root_id}'
+        )
+    if read_u16(root_before, 0x0C) != 0xFFFF:
+        raise ValueError(
+            '0x0805DBFC nonempty same-mode successor branch remains outside this '
+            'terminal-root boundary'
+        )
+
+    retired_head_before = read_u16(current_before, 0x1E + dest * 2)
+    retired_ids: list[int] = []
+    retired_seen: set[int] = set()
+    retired_current = int(retired_head_before)
+    while retired_current != 0xFFFF:
+        if retired_current in retired_seen or not 1 <= retired_current <= 400:
+            raise ValueError(f'0x0805C71C invalid retired mode-{dest} chain at {retired_current}')
+        if retired_current == root_id:
+            raise ValueError(f'0x0805C71C root {root_id} already appears in retired mode {dest}')
+        retired_seen.add(retired_current)
+        retired_ids.append(retired_current)
+        retired_raw = runtime_before[
+            record_offset(retired_current):record_offset(retired_current) + 0x1C
+        ]
+        retired_current = read_u16(retired_raw, 0x0C)
+
+    runtime_after = bytearray(runtime_before)
+    current_after = bytearray(current_before)
+    battle_after = bytearray(battle_before)
+
+    def mutable_record(officer_id: int) -> memoryview:
+        start = record_offset(officer_id)
+        return memoryview(runtime_after)[start:start + 0x1C]
+
+    write_u16(current_after, source_mode * 2, 0xFFFF)
+    root_after = mutable_record(root_id)
+    write_u16(root_after, 0x0C, 0xFFFF)
+
+    if retired_ids:
+        write_u16(mutable_record(retired_ids[-1]), 0x0C, root_id)
+        retired_head_after = int(retired_head_before)
+    else:
+        write_u16(current_after, 0x1E + dest * 2, root_id)
+        retired_head_after = int(root_id)
+
+    old_x, old_y = int(root_before[0x0A]), int(root_before[0x0B])
+    root_after[0x0A] = 0xFF
+    root_after[0x0B] = 0xFF
+    write_u16(root_after, 0x0E, 0xFFFF)
+    write_u16(root_after, 0x10, root_id)
+    write_u16(root_after, 0x12, 0)
+    root_after[0x14] = 0
+    root_after[0x15] = 0
+    root_after[0x16] = 0
+    write_u16(root_after, 0x08, read_u16(root_after, 0x08) & ~0x0400)
+    write_u16(root_after, 0x1A, ((source_mode + 1) << 8) | 0x0080)
+
+    occupancy_clears: list[dict[str, int]] = []
+    if scene70 == 1 and 0 <= old_x < 20 and 0 <= old_y < 11:
+        occupancy_offset = 0x16 + (old_y * 20 + old_x) * 2
+        if read_u16(battle_after, occupancy_offset) == root_id:
+            write_u16(battle_after, occupancy_offset, 0xFFFF)
+            occupancy_clears.append({
+                'officer_id': int(root_id),
+                'x': int(old_x),
+                'y': int(old_y),
+                'battle_work_offset': int(occupancy_offset),
+            })
+
+    init_reset = gba_battle_init_entry_reset_by_officer_080bb1e4(
+        init_before,
+        root_id,
+        scene_active_0201ce48=scene48,
+    )
+    init_after = bytes(init_reset['raw'])
+
+    low_before = _low_layer_for_battle(battle)
+    if len(low_before) != GBA_BATTLE_CELL_COUNT:
+        raise ValueError('0x08041028 requires the exact 220-byte low terrain layer')
+    template = bytes(GBA_BATTLE_FIXED_DEPLOYMENT_TEMPLATE)
+    if len(template) != GBA_BATTLE_DEPLOYMENT_TEMPLATE_BYTE_COUNT:
+        raise ValueError('0x08041028 fixed deployment template size mismatch')
+    low_after = bytes(low_before)
+    map_sweep_changes: list[tuple[int, int, int, int]] = []
+    hidden_blockers = _special_terrain_hidden_blockers(battle)
+    occupants = _special_terrain_occupants(state, root_id)
+    template_index = 0
+    for x in range(20):
+        for y in range(11):
+            template_value = int.from_bytes(
+                template[template_index * 2:template_index * 2 + 2],
+                'little',
+            )
+            template_index += 1
+            terrain_value = int(gba_battle_low_code_at(low_after, x, y)) & 0x0F
+            if template_value != 0 or terrain_value == 0:
+                continue
+            predicate = _special_terrain_chain_predicate_0f(
+                low_after,
+                x,
+                y,
+                hidden_blockers=hidden_blockers,
+                occupants=occupants,
+                selected_tag=0,
+            )
+            if bool(predicate.get('ok', False)):
+                low_after, changes = _special_terrain_rewrite_0f_to_0c(low_after, x, y)
+                map_sweep_changes.extend(changes)
+
+    affected_ids = {root_id} | set(retired_ids)
+    changed_ids = tuple(
+        officer_id
+        for officer_id in sorted(affected_ids)
+        if runtime_before[record_offset(officer_id):record_offset(officer_id) + 0x1C]
+        != bytes(runtime_after[record_offset(officer_id):record_offset(officer_id) + 0x1C])
+    )
+    rng_before = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    route_before = (
+        tuple(getattr(battle, 'route_score_grid', ()) or ()),
+        tuple(getattr(battle, 'route_reverse_dir_buffer', ()) or ()),
+        dict(getattr(battle, 'route_work_snapshot', {}) or {}),
+        dict(getattr(battle, 'last_route_build', {}) or {}),
+    )
+
+    gba_battle_sync_init_work_raw(state, battle, init_after)
+    state.gba_officer_runtime_b_table_raw = bytes(runtime_after)
+    battle.gba_current_city_work_raw = bytes(current_after)
+    battle.gba_current_battle_work_raw = bytes(battle_after)
+    state.gba_last_battle_current_city_work = bytes(current_after)
+    state.gba_last_battle_current_battle_work = bytes(battle_after)
+    for officer_id in changed_ids:
+        current_officer = _get_officer(state, officer_id)
+        if current_officer is None:
+            raise RuntimeError(f'0x0805E6D0 validated officer disappeared during commit: {officer_id}')
+        raw = bytes(runtime_after[record_offset(officer_id):record_offset(officer_id) + 0x1C])
+        current_officer.gba_runtime_b_raw_record = raw
+        current_officer.battle_runtime_x = int(raw[0x0A])
+        current_officer.battle_runtime_y = int(raw[0x0B])
+        current_officer.battle_runtime_mode_next_officer_id = -1 if read_u16(raw, 0x0C) == 0xFFFF else read_u16(raw, 0x0C)
+        current_officer.linked_next_officer_id = -1 if read_u16(raw, 0x0E) == 0xFFFF else read_u16(raw, 0x0E)
+        current_officer.linked_root_officer_id = read_u16(raw, 0x10)
+        current_officer.battle_runtime_b12 = read_u16(raw, 0x12)
+        current_officer.unit_soldiers = read_u16(raw, 0x12)
+        current_officer.battle_runtime_b14 = int(raw[0x14])
+        current_officer.battle_runtime_b15 = int(raw[0x15])
+        current_officer.battle_runtime_b16 = int(raw[0x16])
+        current_officer.battle_runtime_b17 = int(raw[0x17])
+        current_officer.battle_runtime_b18 = int(raw[0x18])
+        current_officer.battle_runtime_flags1a = read_u16(raw, 0x1A)
+        current_officer.battle_entry_battle_class = ((read_u16(raw, 0x1A) >> 8) & 0x07) - 1
+        current_unit = _find_unit(battle, officer_id)
+        if current_unit is not None:
+            current_unit.x = int(raw[0x0A])
+            current_unit.y = int(raw[0x0B])
+            current_unit.mode_next_officer_id = -1 if read_u16(raw, 0x0C) == 0xFFFF else read_u16(raw, 0x0C)
+            current_unit.linked_root_officer_id = read_u16(raw, 0x10)
+            current_unit.soldiers = read_u16(raw, 0x12)
+            current_unit.runtime_readiness_byte = int(raw[0x16])
+            current_unit.battle_runtime_flags1a = read_u16(raw, 0x1A)
+            current_unit.entry_battle_class = ((read_u16(raw, 0x1A) >> 8) & 0x07) - 1
+
+    root_unit.linked_member_officer_ids = []
+    mode_heads = dict(getattr(battle, 'mode_first_officers', {}) or {})
+    mode_heads.pop(source_mode, None)
+    battle.mode_first_officers = mode_heads
+    mode_next = dict(getattr(battle, 'mode_next_by_officer', {}) or {})
+    mode_next.pop(root_id, None)
+    battle.mode_next_by_officer = mode_next
+    linked_groups = dict(getattr(battle, 'linked_root_groups', {}) or {})
+    linked_groups.pop(root_id, None)
+    battle.linked_root_groups = linked_groups
+    battle.terrain_low_layer = bytes(low_after)
+
+    active_heads_after = tuple(read_u16(current_after, mode * 2) for mode in range(6))
+    retired_heads_after = tuple(read_u16(current_after, 0x1E + mode * 2) for mode in range(6))
+    city_summary = dict(getattr(battle, 'gba_current_city_work_summary', {}) or {})
+    city_summary.update({
+        'active_mode_heads_u16': active_heads_after,
+        'retired_mode_heads_u16': retired_heads_after,
+    })
+    battle.gba_current_city_work_summary = city_summary
+    state.gba_last_battle_current_city_work_summary = dict(city_summary)
+
+    route_after = (
+        tuple(getattr(battle, 'route_score_grid', ()) or ()),
+        tuple(getattr(battle, 'route_reverse_dir_buffer', ()) or ()),
+        dict(getattr(battle, 'route_work_snapshot', {}) or {}),
+        dict(getattr(battle, 'last_route_build', {}) or {}),
+    )
+    rng_after = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    root_troops_before = read_u16(root_before, 0x12)
+    branch_addr = (
+        GBA_BATTLE_ORDINARY_ROOT_ZERO_TROOP_EXIT_ADDR
+        if root_troops_before == 0
+        else GBA_BATTLE_ORDINARY_ROOT_POSITIVE_TROOP_EXIT_ADDR
+    )
+    return {
+        'ok': True,
+        'entry_addr': GBA_BATTLE_DEFEATED_OFFICER_APPLY_ADDR,
+        'dispatch_addr': GBA_BATTLE_LINKED_MEMBER_EXIT_APPLY_ADDR,
+        'branch_addr': int(branch_addr),
+        'branch': (
+            '0x0805E5AC_zero_troops_r3_zero'
+            if root_troops_before == 0
+            else '0x0805E618_positive_troops_no_linked_successor'
+        ),
+        'args': (root_id, dest, 0, 0),
+        'source_mode': int(source_mode),
+        'destination_mode': int(dest),
+        'root_troops_before': int(root_troops_before),
+        'linked_next_required_ffff': True,
+        'same_mode_next_required_ffff': True,
+        'retired_chain_before': tuple(retired_ids),
+        'retired_mode_head_before': int(retired_head_before),
+        'retired_mode_head_after': int(retired_head_after),
+        'readiness_before': int(root_before[0x16]),
+        'readiness_after': int(root_after[0x16]),
+        'supply_transfer_0805e2e0': {
+            'supply_carry_bit_0805c0dc': False,
+            'resource_writes': (),
+        },
+        'occupancy_clears_0803e078': tuple(occupancy_clears),
+        'init_work_reset_080bb1e4': {
+            key: value for key, value in init_reset.items() if key != 'raw'
+        },
+        'runtime_a_changed_offsets': (),
+        'runtime_b_changed_offsets': tuple(
+            index for index, pair in enumerate(zip(runtime_before, runtime_after))
+            if pair[0] != pair[1]
+        ),
+        'current_city_work_changed_offsets': tuple(
+            index for index, pair in enumerate(zip(current_before, current_after))
+            if pair[0] != pair[1]
+        ),
+        'current_battle_work_changed_offsets': tuple(
+            index for index, pair in enumerate(zip(battle_before, battle_after))
+            if pair[0] != pair[1]
+        ),
+        'init_work_changed_offsets': tuple(
+            index for index, pair in enumerate(zip(init_before, init_after))
+            if pair[0] != pair[1]
+        ),
+        'battle_side_completion_bit_written': False,
+        'map_sweep_08041028_changes': tuple(map_sweep_changes),
+        'route_work_unchanged': route_before == route_after,
+        'rng_seed_before': rng_before,
+        'rng_seed_after': rng_after,
+        'rng_changed': rng_before is not None and rng_after is not None and rng_before != rng_after,
+        'saved_lr_return_no_semantic_value': True,
+        'excluded_open_branches': (
+            '0x0805DBFC_nonempty_same_mode_successor',
+            '0x0805DD80_linked_successor_promotion',
+            '0x0805E2E0_supply_bit_0x0040',
+            '0x0805E788_r2_r3_nonzero',
+        ),
+    }
+
+
 def _battle_retreat_city_writeback_from_scan_0805746c(
     state: Any,
     battle: Any,
@@ -4137,9 +4498,10 @@ def _battle_retreat_city_writeback_from_scan_0805746c(
     """Apply one proved ``0x0805746C -> 0x080572A0`` city result.
 
     This shared tail is used after the first manual root and by later automatic
-    ``0x08058064`` roots.  The ordinary non-force-head root mark-0 branch is
-    deliberately rejected before action-end because ``0x0805E5AC/0x0805E618``
-    remains a separate native boundary.
+    ``0x08058064`` roots.  Root mark 0 is accepted only for the proved terminal
+    ordinary-root boundary: no same-mode successor, no supply-carry bit, and
+    all linked members present in the reverse writeback table so they are
+    detached before the root reaches ``0x0805E5AC/0x0805E618``.
     """
     actor_id = int(getattr(actor, 'id', -1))
     class_i = int(battle_class)
@@ -4148,11 +4510,47 @@ def _battle_retreat_city_writeback_from_scan_0805746c(
     marks = tuple(int(value) for value in tuple(scan_marks))
     if len(ids) != 3 or len(marks) != 3:
         raise ValueError('0x080572A0 requires exact three-entry id/mark tables')
-    if ids[0] != actor_id or marks[0] != 1:
-        raise ValueError(
-            '0x080572A0 later-root boundary requires a root mark 1; ordinary '
-            'root mark-0 0x0805E5AC/0x0805E618 remains open'
-        )
+    if ids[0] != actor_id:
+        raise ValueError('0x080572A0 id table must begin with the selected linked root')
+    if any(mark not in (0, 1) for mark in marks):
+        raise ValueError(f'0x080572A0 mark table contains a non-binary value: {marks}')
+    if marks[0] == 0:
+        runtime_b_table = bytes(getattr(state, 'gba_officer_runtime_b_table_raw', b'') or b'')
+        if len(runtime_b_table) != 400 * 0x1C:
+            raise ValueError('0x0805E788 root mark-0 preflight requires the full runtime-B table')
+        root_start = (actor_id - 1) * 0x1C
+        root_raw = bytes(runtime_b_table[root_start:root_start + 0x1C])
+        if bytes(getattr(actor, 'gba_runtime_b_raw_record', b'') or b'') != root_raw:
+            raise ValueError('0x0805E788 root mark-0 runtime-B mirrors diverged')
+        if int.from_bytes(root_raw[0x10:0x12], 'little') != actor_id:
+            raise ValueError('0x0805E788 root mark-0 actor is not self-rooted')
+        if int.from_bytes(root_raw[0x0C:0x0E], 'little') != 0xFFFF:
+            raise ValueError(
+                '0x0805DBFC root mark-0 with a same-mode successor remains outside '
+                'the terminal-root boundary'
+            )
+        if int.from_bytes(root_raw[0x1A:0x1C], 'little') & 0x0040:
+            raise ValueError('0x0805E2E0 root mark-0 supply-carry bit 0x0040 remains open')
+        if _battle_ai_is_force_head_officer_08009040(state, actor):
+            raise ValueError('0x0805E788 root mark-0 actor routes to force-head 0x0805E3FC')
+        linked_expected: list[int] = []
+        linked_current = int(actor_id)
+        linked_seen: set[int] = set()
+        while linked_current != 0xFFFF:
+            if linked_current in linked_seen or not 1 <= linked_current <= 400:
+                raise ValueError(f'0x0805746C root mark-0 linked chain invalid at {linked_current}')
+            if len(linked_expected) >= 3:
+                raise ValueError('0x0805746C root mark-0 linked chain exceeds three-entry table')
+            linked_seen.add(linked_current)
+            linked_expected.append(linked_current)
+            start = (linked_current - 1) * 0x1C
+            linked_raw = bytes(runtime_b_table[start:start + 0x1C])
+            linked_current = int.from_bytes(linked_raw[0x0E:0x10], 'little')
+        if tuple(linked_expected) + (0xFFFF,) * (3 - len(linked_expected)) != ids:
+            raise ValueError(
+                f'0x0805746C root mark-0 id table {ids} does not cover linked chain '
+                f'{tuple(linked_expected)}'
+            )
     selected_city = _get_city(state, city_id)
     if selected_city is None:
         raise ValueError(f'0x0805EA54 selected city {city_id} is not materialized')
@@ -4196,6 +4594,7 @@ def _battle_retreat_city_writeback_from_scan_0805746c(
     destination_mode = 0 if _battle_ai_side_from_mode_0803ff80(class_i) == 1 else 3
     settlement_rows: list[dict[str, Any]] = []
     member_exit_rows: list[dict[str, Any]] = []
+    ordinary_root_exit_rows: list[dict[str, Any]] = []
     writeback_rows: list[dict[str, Any]] = []
     marked_settlement: dict[str, Any] = {}
     neutral_first_officer_finalize: dict[str, Any] = {}
@@ -4255,20 +4654,34 @@ def _battle_retreat_city_writeback_from_scan_0805746c(
                 )
         else:
             if current_id == actor_id:
-                raise RuntimeError('root mark-0 escaped 0x0805746C preflight')
-            member_exit = _battle_linked_member_exit_apply_0805e788_r2_r3_zero(
-                state,
-                battle,
-                current_id,
-                destination_mode,
-                scene_active_0201ce70=int(scene_active_0201ce70),
-            )
-            member_exit_rows.append(dict(member_exit))
-            row.update({
-                'apply_addr': GBA_BATTLE_DEFEATED_OFFICER_APPLY_ADDR,
-                'apply_args': (int(current_id), int(destination_mode), 0, 0),
-                'state_apply_0805e6d0': dict(member_exit),
-            })
+                root_exit = _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+                    state,
+                    battle,
+                    current_id,
+                    destination_mode,
+                    scene_active_0201ce48=int(scene_active_0201ce48),
+                    scene_active_0201ce70=int(scene_active_0201ce70),
+                )
+                ordinary_root_exit_rows.append(dict(root_exit))
+                row.update({
+                    'apply_addr': GBA_BATTLE_DEFEATED_OFFICER_APPLY_ADDR,
+                    'apply_args': (int(current_id), int(destination_mode), 0, 0),
+                    'state_apply_0805e5ac_0805e618': dict(root_exit),
+                })
+            else:
+                member_exit = _battle_linked_member_exit_apply_0805e788_r2_r3_zero(
+                    state,
+                    battle,
+                    current_id,
+                    destination_mode,
+                    scene_active_0201ce70=int(scene_active_0201ce70),
+                )
+                member_exit_rows.append(dict(member_exit))
+                row.update({
+                    'apply_addr': GBA_BATTLE_DEFEATED_OFFICER_APPLY_ADDR,
+                    'apply_args': (int(current_id), int(destination_mode), 0, 0),
+                    'state_apply_0805e6d0': dict(member_exit),
+                })
         writeback_rows.append(row)
 
     loss = int(pursuit_damage.get('loss', 0) or 0)
@@ -4340,6 +4753,9 @@ def _battle_retreat_city_writeback_from_scan_0805746c(
             'settlement_0805ea54': dict(marked_settlement),
             'settlements_0805ea54': tuple(settlement_rows),
             'linked_member_exits_0805e788_0805e6d0': tuple(member_exit_rows),
+            'ordinary_root_exits_0805e788_0805e5ac_0805e618': tuple(
+                ordinary_root_exit_rows
+            ),
             'neutral_first_officer_finalize_0800947c_called': bool(
                 neutral_first_officer_finalize
             ),
