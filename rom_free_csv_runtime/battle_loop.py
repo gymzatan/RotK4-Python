@@ -5397,14 +5397,18 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                         f'0x08058064 successor {mode_current} is not self-rooted'
                                     )
                                 next_owner = int(next_a_raw[0x0A]) & 0xFF
-                                if (
-                                    next_owner != actor_owner
-                                    or _battle_ai_officer_owner_force_08006f48(next_actor)
-                                    != actor_owner
-                                ):
+                                projected_next_owner = (
+                                    _battle_ai_officer_owner_force_08006f48(next_actor)
+                                )
+                                if next_owner != projected_next_owner:
                                     raise ValueError(
-                                        f'0x08058064 successor {mode_current} owner differs '
-                                        'from the first root'
+                                        f'0x08006F48 successor {mode_current} owner mirror '
+                                        f'mismatch: raw={next_owner}, '
+                                        f'projected={projected_next_owner}'
+                                    )
+                                if next_owner == 0xFF:
+                                    raise ValueError(
+                                        f'0x08058064 successor {mode_current} is unowned'
                                     )
                                 projected_mode_next = _battle_ai_mode_next_0805a890(
                                     next_actor,
@@ -5481,9 +5485,9 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                         )
                                     if (
                                         int(linked_a_raw[0x0A]) & 0xFF
-                                    ) != actor_owner or _battle_ai_officer_owner_force_08006f48(
+                                    ) != next_owner or _battle_ai_officer_owner_force_08006f48(
                                         linked_officer
-                                    ) != actor_owner:
+                                    ) != next_owner:
                                         raise ValueError(
                                             f'0x0805746C successor member {next_linked_current} '
                                             'owner differs from root'
@@ -5512,14 +5516,79 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                 )
                                 selected_id = int(selector.get('selected_city_id', 0xFF)) & 0xFF
                                 if selected_id == 0xFF:
+                                    if raw_mode_next != 0xFFFF:
+                                        raise ValueError(
+                                            f'0x08058064 successor root {mode_current} has no '
+                                            'retreat target before a later same-mode root; '
+                                            'non-terminal no-city apply remains open'
+                                        )
+                                    next_special_gate = (
+                                        _battle_ai_current_officer_gate_0805c5dc(
+                                            state,
+                                            battle,
+                                            next_actor,
+                                        )
+                                    )
+                                    next_delegated_gate: dict[str, Any] = {}
+                                    next_no_city_call_site = 0x08057CB8
+                                    if bool(next_special_gate.get('value', False)):
+                                        next_delegated_gate = (
+                                            _battle_ai_linked_root_delegated_0805be20(
+                                                state,
+                                                battle,
+                                                next_actor,
+                                                next_unit,
+                                            )
+                                        )
+                                        if not bool(
+                                            next_delegated_gate.get('value', False)
+                                        ):
+                                            next_no_city_call_site = 0x08057CD2
+                                    manual_next_root_preflights.append({
+                                        'officer_id': int(mode_current),
+                                        'unit': next_unit,
+                                        'owner_force_08006f48': int(next_owner),
+                                        'same_owner_as_first_root': bool(
+                                            next_owner == actor_owner
+                                        ),
+                                        'selected_city_id': 0xFF,
+                                        'selector_08057aa8': dict(selector),
+                                        'selector_r3': 1,
+                                        'no_city_call_site': int(
+                                            next_no_city_call_site
+                                        ),
+                                        'current_officer_gate_0805c5dc': dict(
+                                            next_special_gate
+                                        ),
+                                        'delegated_gate_0805be20': dict(
+                                            next_delegated_gate
+                                        ),
+                                        'mode_next_raw_before_apply': int(
+                                            raw_mode_next
+                                        ),
+                                        'linked_root_ids': tuple(next_linked_ids),
+                                        'rng_seed_before': int(seed_cursor),
+                                        'rng_seed_after': int(seed_cursor),
+                                        'terminal_no_city_08057a20': True,
+                                        'force_head_08009040': bool(
+                                            _battle_ai_is_force_head_officer_08009040(
+                                                state,
+                                                next_actor,
+                                            )
+                                        ),
+                                    })
+                                    mode_current = int(raw_mode_next)
+                                    continue
+                                if next_owner != actor_owner:
                                     raise ValueError(
-                                        f'0x08058064 successor root {mode_current} has no '
-                                        'retreat target; no-city apply remains open'
+                                        f'0x08058064 successor root {mode_current} with '
+                                        'different owner selected a city; cross-owner city '
+                                        'apply remains outside this boundary'
                                     )
                                 selected_next_city, selected_next_owner = checked_city_owner(
                                     selected_id
                                 )
-                                if selected_next_owner != actor_owner:
+                                if selected_next_owner != next_owner:
                                     raise ValueError(
                                         f'0x08058064 successor root {mode_current} selected '
                                         'a non-owned or neutral city; mutable ownership path '
@@ -5594,6 +5663,8 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                 manual_next_root_preflights.append({
                                     'officer_id': int(mode_current),
                                     'unit': next_unit,
+                                    'owner_force_08006f48': int(next_owner),
+                                    'same_owner_as_first_root': True,
                                     'selected_city_id': int(selected_id),
                                     'selected_city_owner_080a8960': int(selected_next_owner),
                                     'selector_08057aa8': dict(selector),
@@ -5607,6 +5678,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                     'terminal_ordinary_root_mark0': bool(
                                         terminal_ordinary_mark0
                                     ),
+                                    'terminal_no_city_08057a20': False,
                                     'selected_city_object_preflight_only': int(
                                         getattr(selected_next_city, 'id', selected_id)
                                     ),
@@ -5859,6 +5931,11 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             for row in manual_next_root_preflights
             if bool(row.get('terminal_ordinary_root_mark0', False))
         )
+        terminal_successor_no_city = tuple(
+            int(row.get('officer_id', -1))
+            for row in manual_next_root_preflights
+            if bool(row.get('terminal_no_city_08057a20', False))
+        )
         parent_preflight_reasons = tuple(
             reason
             for reason, present in (
@@ -5869,6 +5946,10 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 (
                     'terminal_same_mode_successor_mark0',
                     bool(terminal_successor_mark0),
+                ),
+                (
+                    'terminal_same_mode_successor_no_city',
+                    bool(terminal_successor_no_city),
                 ),
             )
             if present
@@ -5911,6 +5992,9 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 'support_mode_heads_before': tuple(nonempty_parent_support),
                 'terminal_successor_mark0_officer_ids': tuple(
                     terminal_successor_mark0
+                ),
+                'terminal_successor_no_city_officer_ids': tuple(
+                    terminal_successor_no_city
                 ),
                 'rng_seed_before': int(parent_seed_before),
                 'rng_seed_after_trial': int(parent_preflight_rng_seed_after),
@@ -6147,6 +6231,99 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                     f'0x08058064 successor {expected_root_id} automatic target changed '
                     f'after prior apply: expected {expected_city_id}, got {selected_now}'
                 )
+            if bool(preflight.get('terminal_no_city_08057a20', False)):
+                destination_mode = (
+                    0
+                    if _battle_ai_side_from_mode_0803ff80(battle_class) == 1
+                    else 3
+                )
+                linked_root_ids = tuple(
+                    int(value)
+                    for value in tuple(preflight.get('linked_root_ids', ()) or ())
+                )
+                if not linked_root_ids or linked_root_ids[0] != expected_root_id:
+                    raise RuntimeError(
+                        f'0x08057A20 successor {expected_root_id} linked-root '
+                        'preflight disappeared'
+                    )
+                no_city_rng_before = int(rng.get_seed32())
+                force_head_exit: dict[str, Any] = {}
+                linked_member_exits: list[dict[str, Any]] = []
+                ordinary_root_exit: dict[str, Any] = {}
+                if bool(preflight.get('force_head_08009040', False)):
+                    force_head_exit = gba_battle_force_head_no_city_group_exit_08057a20(
+                        state,
+                        battle,
+                        expected_root_id,
+                        scene_active_0201ce48=int(scene_active_0201ce48),
+                        scene_active_0201ce70=int(scene_active_0201ce70),
+                    )
+                else:
+                    for member_id in linked_root_ids[1:]:
+                        linked_member_exits.append(
+                            _battle_linked_member_exit_apply_0805e788_r2_r3_zero(
+                                state,
+                                battle,
+                                member_id,
+                                destination_mode,
+                                scene_active_0201ce70=int(scene_active_0201ce70),
+                            )
+                        )
+                    ordinary_root_exit = (
+                        _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+                            state,
+                            battle,
+                            expected_root_id,
+                            destination_mode,
+                            scene_active_0201ce48=int(scene_active_0201ce48),
+                            scene_active_0201ce70=int(scene_active_0201ce70),
+                        )
+                    )
+                no_city_rng_after = int(rng.get_seed32())
+                if no_city_rng_after != no_city_rng_before:
+                    raise RuntimeError(
+                        f'0x08057A20 successor {expected_root_id} unexpectedly '
+                        'advanced RNG'
+                    )
+                next_root_applies.append({
+                    'loop_index_after_first': int(loop_index),
+                    'fresh_head_getter_addr': GBA_BATTLE_MODE_RING_HEAD_GETTER_ADDR,
+                    'fresh_head_0803fe9c': int(fresh_head),
+                    'selector_call_site': 0x080580EE,
+                    'selector_r3': 1,
+                    'selector_08057aa8_preflight': dict(
+                        preflight.get('selector_08057aa8', {}) or {}
+                    ),
+                    'selector_08057aa8_rechecked': dict(selector_now),
+                    'mode_next_preflight_only_not_native_loop_driver': int(
+                        preflight['mode_next_raw_before_apply']
+                    ),
+                    'branch': 'no_city_08057a20',
+                    'no_city_call_site': int(preflight['no_city_call_site']),
+                    'owner_force_08006f48': int(
+                        preflight['owner_force_08006f48']
+                    ),
+                    'same_owner_as_first_root': bool(
+                        preflight.get('same_owner_as_first_root', False)
+                    ),
+                    'force_head_08009040': bool(
+                        preflight.get('force_head_08009040', False)
+                    ),
+                    'linked_root_ids': tuple(linked_root_ids),
+                    'force_head_group_exit_08057a20': dict(force_head_exit),
+                    'linked_member_exits_0805e788_0805e6d0': tuple(
+                        linked_member_exits
+                    ),
+                    'ordinary_root_exit_0805e788_0805e5ac_0805e618': dict(
+                        ordinary_root_exit
+                    ),
+                    'action_end_0805b044_0805c194_called': False,
+                    'pursuit_scan_0805746c_called': False,
+                    'rng_seed_before': int(no_city_rng_before),
+                    'rng_seed_after': int(no_city_rng_after),
+                    'rng_changed': False,
+                })
+                continue
             apply_trace = _battle_retreat_city_writeback_from_scan_0805746c(
                 state,
                 battle,

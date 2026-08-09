@@ -111,9 +111,12 @@ mode-next、active gate、ignored selector return、有城 `0x0805746C` 与无�
 先在 state copy 上从相同 seed 预演；support supply bit 失败不会留下 primary 部分写入。
 末颗 same-mode successor root 的 mark `0` terminal apply 也已闭合：限单 root、无
 linked member、非势力首将、supply bit 清零，父级 copy preflight 保证后段失败不留下
-首 root 写入；仍有下一 root 的 `0x0805DBFC` 继续显式拒绝。下一边界是用 ROM/Unicorn
-证明 same-mode successor 的 owner 关系与 no-city 可达条件，不能在同 owner 候选必然
-保留的 fixture 中伪造无城。manual support selector 仍保持显式边界。
+首 root 写入；仍有下一 root 的 `0x0805DBFC` 继续显式拒绝。`0x0805A924` 已证明
+mode ring 按 battle class 而非 owner 建链；最后一颗 different-owner successor 的
+零候选路径已按 `r3=1 -> 0x08057CB8 -> 0x08057A20 -> 0x0805E618` 接入，且零
+action-end、零 pursuit、零 RNG，supply 失败保持父链零写。下一边界是 `0x08057944`
+metric 最大值、并列顺序和首 root 结算后的 live city raw 重读。manual support selector
+仍保持显式边界。
 随后再拆 class `1/2/4/5` 玩家入口、`r2/r3 != 0`、battle/round-end 与
 `0x08058E28`；缺少原始下层结果时继续显式报错，不得另选撤退类型、城市或结果作为
 fallback。
@@ -228,9 +231,10 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   mixed `[1,0,1]` 表按 index `2,1,0` 连续执行 member/root 的
   `0x0805EA54/0x0805E788`，全部 raw 状态与 RNG 次序有 focused fixture；追击尾的
   粮草、supply bit 和兵力损失同步 current-work/city/runtime-B raw 镜像。同 mode
-  successor 在稳定同 owner 城的 mark `1` settlement 与最后单 root mark `0` terminal
-  ordinary exit 范围内已接入 fresh-head 循环；
-  successor non-terminal/linked mark `0`、无城/metric 选城、manual support selector 和其他
+  successor 在稳定同 owner 城的 mark `1` settlement、最后单 root mark `0` terminal
+  ordinary exit，以及 different-owner terminal no-city `0x08057A20 -> 0x0805E618`
+  范围内已接入 fresh-head 循环；
+  successor non-terminal/linked mark `0`、无城但仍有后继或 metric 选城、manual support selector 和其他
   class 仍开放。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
   全为敌方、所属势力首将无城分支已接入；四段 body、逐 call-site BL、caller、

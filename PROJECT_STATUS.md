@@ -601,7 +601,7 @@ runtime 结果。
   battle work、两次 init reset、route、朝向、结果字节和一次 pursuit RNG 均有精确
   差分。异 owner 非空目标 fixture 同时断言不调用 `0x0800997E`、owner 与双方
   force-city chain 不变。
-  同 mode successor-root 循环另在严格范围内接入：首 root 必须 mark `1`；后续 root
+  同 mode successor-root 循环另在严格范围内接入：首 root 必须 mark `1`；有城的后续 root
   必须同 owner/class、自 root、保持精确 runtime-A/B/linked 镜像，自动 selector 只能以
   唯一候选或首个 tag `0x0A` 稳定选中同 owner 城。后续 mark `1` 走完整
   `0x0805EA54`；最后一颗无 linked member、非势力首将、supply bit 清零的 root
@@ -613,7 +613,11 @@ runtime 结果。
   terminal mark-0 fixture 的参数为 `100/0`，首 root 结算后 successor action-end、
   ordinary exit，最后写 `00 02`。该 successor 置 supply bit 时 whole-parent copy
   preflight 保证首 root/result 零写；仍有后继的 mark `0` 继续原子拒绝。
-  successor 无城仍依赖尚未证明的 owner/reachability 分支，没有 fallback。
+  `0x0805A924` 的完整 ROM body 证明 active mode ring 按 battle class、而非 owner
+  建链。最后一颗 different-owner successor 的零候选路径已以 `r3=1` 连续执行
+  `0x08057CB8 -> 0x08057A20 -> 0x0805E618`：不 action-end、不 pursuit、不推进 RNG，
+  mode-3 head 清空并插入 ordinary retired mode 0，结果写 `00 02`。该 successor 的
+  supply bit 失败由父级预演保证首 root/result 零写。无城但仍有 mode 后继的形态保持开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无可选退却城市局部分支已严格接入：
   接受 root 为所属势力 raw `+0x00` 首将、`r2=r3=0` 且 runtime-B
   `+0x1A bit 0x0040` 未置的形态。member-first/root-last 顺序、active/retired 两套
@@ -649,7 +653,7 @@ runtime 结果。
 开放的子系统行为：
 
 - `0x0805815C` 的 selector 成功后 non-terminal/linked successor root mark `0`、
-  successor 无城/metric 选城、
+  successor 无城但仍有 mode 后继或 metric 选城、
   manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
@@ -771,7 +775,9 @@ runtime 结果。
   `0x08009924 -> 0x080AC004 -> 0x08057424 -> 0x0800947C` 的 owner/force-city/
   visibility-grid/finalize apply、`0x0800947C` 非首将城头深分支、异 owner非空城不
   转属、同 mode 双 root 的 fresh-head/selector `r3=0,1`/连续 RNG/连续城市结算、
-  第二 root terminal mark `0` apply、supply/non-terminal mark-0 原子拒绝、empty ring、非空 mode-4 terminal support、
+  第二 root terminal mark `0` apply、different-owner terminal no-city 的
+  `0x08057CB8 -> 0x08057A20 -> 0x0805E618` 零 action-end/零 pursuit/零 RNG、
+  两类 supply/non-terminal 原子拒绝、empty ring、非空 mode-4 terminal support、
   support supply-bit 父级原子拒绝和 side `0/1` 写回。
 - 32EF0 的 11 个 primary 顶层 wrapper fixture 逐项覆盖完整 body hash、BL 顺序、
   direct caller、两组 nested menu table、`0x080CBB34` thunk、native return、稀疏

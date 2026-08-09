@@ -833,9 +833,12 @@ GBA_BATTLE_GROUP_EXIT_ROM_BODY_SHA256 = {
     "08009040_force_head_predicate": (0x08009040, 0x08009070, "ba53189551be0a97f6a949830fdd480f155ffb0bf356ad2a7e0c0106e6cbe4be"),
     "080609B0_force_head_getter": (0x080609B0, 0x080609E4, "ca5f8d94cbf2e51cd767c12a1789dbe1c6009fe00585772d623fa4c7231fa9d7"),
     "08057A20_force_head_no_city_group_exit": (0x08057A20, 0x08057AA8, "c5c4217c368087d4274edcead35aebdb9ef7b65c53bdf6889c2ebded5a52b2f3"),
+    "0805A8B4_mode_next_setter": (0x0805A8B4, 0x0805A8E0, "2e1426bee89dcc0f5577de0e6b04312cb858c962547c7145a44b6c3a4556ae9b"),
+    "0805A924_active_mode_insert": (0x0805A924, 0x0805AA40, "14012d1204cf4a73a3da374fc8ea3c01d483c4f248bd464beaf58a8d67a1348e"),
     "0805AA40_active_mode_remove": (0x0805AA40, 0x0805AB40, "99703ea3823d781e97dd638b68b09a3a2d7be6fb802dc3cba6e4da2c78772071"),
     "0805AC1C_linked_member_detach": (0x0805AC1C, 0x0805ACF8, "09adea92e4120e6f0f1f66f3cd3c5cd60414df783b843d4f174ef62468ecdf1d"),
     "0805BD98_linked_root_active_head_test": (0x0805BD98, 0x0805BDD0, "818f93014294593d85ce0c2308a340b996bf51899af8c3e26d9f4d146019b6c2"),
+    "0805BC70_battle_class_setter": (0x0805BC70, 0x0805BCB2, "34ad4d673d1a810c5d9627f560b8f9e4118a049556adc94a4f4fa28c8e34d8ff"),
     "0805C71C_retired_list_insert": (0x0805C71C, 0x0805C7F0, "363ed48d2d32b52b8c51d9c33f2d982b463b5a2daae453a0db003bd8cd5ad798"),
     "0805CF0C_exit_runtime_clear": (0x0805CF0C, 0x0805D044, "da99143579d8c835ca737f5de116cc14177ebfc297b521f81c2d05095e29835d"),
     "080BB1E4_init_entry_reset_by_officer": (0x080BB1E4, 0x080BB24C, "a8b5b4efe75336d1f2c8156ba46a52b1ac333f998c43311c4eb40001973baba9"),
@@ -851,6 +854,7 @@ GBA_BATTLE_GROUP_EXIT_ROM_BODY_SHA256 = {
     "0805E6D0_linked_member_exit_apply": (0x0805E6D0, 0x0805E788, "ace6aa64a64da57ac2c77172c7ced9cbbffbe4e8842ecf9c74c5f9585c276986"),
     "0805E788_defeated_officer_apply": (0x0805E788, 0x0805E820, "48bd88f1a330a1cf32d8dd41e3d42d593b4e5504b6d57633eda13dc579b6bc89"),
     "0805EA54_battle_officer_strategic_settlement": (0x0805EA54, 0x0805ECA4, "2662c73af0930c78da4755971130c05299c739cf4d9ee1761d6400c34ff97978"),
+    "080B7FAC_battle_packet_materializer": (0x080B7FAC, 0x080B822C, "8fc66eefa798e6ac1b85de1c7cc66da7023afaf4eb761fa88907a699a991cc55"),
 }
 
 GBA_BATTLE_GROUP_EXIT_BL_CALLS = {
@@ -938,6 +942,16 @@ GBA_BATTLE_GROUP_EXIT_BL_CALLS = {
         (0x08057A6A, 0x0805AB40), (0x08057A80, 0x0805E788),
         (0x08057A9C, 0x0805E788),
     ),
+    0x0805A8B4: ((0x0805A8CC, 0x0805A68C),),
+    0x0805A924: (
+        (0x0805A934, 0x0805BC24), (0x0805A94A, 0x08007B58),
+        (0x0805A958, 0x0803FE9C), (0x0805A978, 0x0803FED0),
+        (0x0805A986, 0x0805A8B4), (0x0805A996, 0x08009040),
+        (0x0805A9A8, 0x0805BEA8), (0x0805A9C4, 0x0803FED0),
+        (0x0805A9D2, 0x0805A8B4), (0x0805A9EE, 0x0805A890),
+        (0x0805AA0A, 0x0805A8B4), (0x0805AA18, 0x0805A8B4),
+        (0x0805AA34, 0x0805A8E0),
+    ),
     0x0805E080: ((0x0805E098, 0x0805CF0C), (0x0805E0A6, 0x0805C71C)),
     0x0805E5AC: (
         (0x0805E5C8, 0x0805E1A4), (0x0805E5D6, 0x0805E280),
@@ -960,6 +974,9 @@ GBA_BATTLE_GROUP_EXIT_BL_CALLS = {
     0x0805BD98: (
         (0x0805BDA8, 0x0805A6B8), (0x0805BDB2, 0x0805A68C),
         (0x0805BDBC, 0x080713A8),
+    ),
+    0x0805BC70: (
+        (0x0805BC8E, 0x0805B99C), (0x0805BCA6, 0x0805B95C),
     ),
     0x0805E788: (
         (0x0805E7B8, 0x0805BC24), (0x0805E7C4, 0x0805DBA4),
@@ -994,6 +1011,16 @@ GBA_BATTLE_GROUP_EXIT_BL_CALLS = {
         (0x080BB228, 0x080BAF44), (0x080BB238, 0x080BA914),
         (0x080BB240, 0x080BA990),
     ),
+    0x080B7FAC: (
+        (0x080B7FD4, 0x080ABC90), (0x080B803C, 0x0805CD38),
+        (0x080B805A, 0x0805A6DC), (0x080B806A, 0x0805BC70),
+        (0x080B807E, 0x08008EB0), (0x080B8090, 0x08007A0C),
+        (0x080B80A0, 0x080097AC), (0x080B80C8, 0x0805AB90),
+        (0x080B8122, 0x0805BF08), (0x080B8174, 0x0805BE58),
+        (0x080B81A6, 0x0805AD1C), (0x080B81BE, 0x0805BBAC),
+        (0x080B81DA, 0x0805AF0C), (0x080B81EC, 0x0805AF6C),
+        (0x080B81F8, 0x0805CC94), (0x080B8204, 0x0805A924),
+    ),
 }
 
 GBA_BATTLE_GROUP_EXIT_DIRECT_CALLERS = {
@@ -1014,6 +1041,21 @@ GBA_BATTLE_GROUP_EXIT_DIRECT_CALLERS = {
     0x08057F54: (0x0804CEA2, 0x0805811A),
     0x08058064: (0x08058274, 0x08058D60, 0x08058EC2),
     0x08057A20: (0x08057CB8, 0x08057CD2),
+    0x0805A8B4: (
+        0x0805A986, 0x0805A9D2, 0x0805AA0A, 0x0805AA18,
+        0x0805AAB6, 0x0805AB02, 0x0805AB1C, 0x0805C788,
+        0x0805C7C2, 0x0805C7D0, 0x0805C84E, 0x0805C896,
+        0x0805C8A4, 0x0805CD68,
+    ),
+    0x0805A924: (
+        0x0802778A, 0x08031474, 0x080319FA, 0x08058928,
+        0x0805D236, 0x0805DD30, 0x0805E014, 0x0805ED82,
+        0x080652E2, 0x080B8204,
+    ),
+    0x0805BC70: (
+        0x08027694, 0x0803146A, 0x080319F0, 0x0805891E,
+        0x0805BD00, 0x0805CFEC, 0x080B806A,
+    ),
     0x0805E5AC: (0x0805E754,),
     0x0805E618: (0x0805E742,),
     0x0805E6D0: (0x0805E80E,),
@@ -1028,6 +1070,10 @@ GBA_BATTLE_GROUP_EXIT_DIRECT_CALLERS = {
         0x0804EBFA, 0x0804EC0E, 0x080573CE, 0x0805ECF8,
         0x0805ED20, 0x08072454, 0x0808B150, 0x0808B4F2,
         0x0808B52C,
+    ),
+    0x080B7FAC: (
+        0x08005DFC, 0x080495CA, 0x08049C4E, 0x0804A098,
+        0x0804A5D4, 0x0804BA0A, 0x080503C2, 0x08096C7C,
     ),
 }
 
@@ -12674,6 +12720,254 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     ):
         raise AssertionError(
             f"0x08058064 two-root fresh-head/apply loop mismatch: {successor_trace}"
+        )
+
+    def prepare_different_owner_no_city_successor_fixture(
+    ) -> tuple[BattleFixture, Any, Any, int, int]:
+        fixture, successor, successor_unit, target_city_id = (
+            prepare_successor_root_fixture(successor_marked=True)
+        )
+        root_owner = int(fixture.target.force_id)
+        successor_owner = int(fixture.battle.attacker_force_id)
+        if successor_owner == root_owner:
+            raise AssertionError(
+                '0x08058064 different-owner fixture has identical battle force ids'
+            )
+
+        successor_id = int(successor.id)
+        runtime_a = bytearray(bytes(fixture.state.gba_officer_runtime_a_table_raw))
+        successor_start = (successor_id - 1) * 0x14
+        successor_record = bytearray(
+            runtime_a[successor_start:successor_start + 0x14]
+        )
+        successor_record[0x0A] = successor_owner & 0xFF
+        runtime_a[successor_start:successor_start + 0x14] = successor_record
+        fixture.state.gba_officer_runtime_a_table_raw = bytes(runtime_a)
+        successor.gba_runtime_a_raw_record = bytes(successor_record)
+        successor.force_id = successor_owner
+        successor_unit.force_id = successor_owner
+
+        current_city = fixture.state.get_city(
+            int(fixture.battle.current_battle_city_id)
+        )
+        if current_city is None:
+            raise AssertionError(
+                '0x08058064 different-owner fixture current city missing'
+            )
+        city_table = bytearray(bytes(fixture.state.gba_city_runtime_table_raw))
+        for city_id in tuple(int(value) for value in current_city.connected_cities):
+            city = fixture.state.get_city(city_id)
+            if city is None:
+                raise AssertionError(
+                    f'0x08058064 different-owner adjacent city {city_id} missing'
+                )
+            raw = bytearray(bytes(city.gba_runtime_raw_record))
+            raw[0x18] = root_owner & 0xFF
+            city.gba_runtime_raw_record = bytes(raw)
+            city.force_id = root_owner
+            city_start = city_id * 0x5C
+            city_table[city_start:city_start + 0x5C] = raw
+        fixture.state.gba_city_runtime_table_raw = bytes(city_table)
+        return (
+            fixture,
+            successor,
+            successor_unit,
+            target_city_id,
+            successor_owner,
+        )
+
+    no_city_fx, no_city_successor, no_city_unit, no_city_target_id, no_city_owner = (
+        prepare_different_owner_no_city_successor_fixture()
+    )
+    no_city_root = no_city_fx.target
+    no_city_root_id = int(no_city_root.id)
+    no_city_successor_id = int(no_city_successor.id)
+    no_city_rng_before = int(rng.get_seed32())
+    no_city_route_before = repr((
+        no_city_fx.battle.route_score_grid,
+        no_city_fx.battle.route_reverse_dir_buffer,
+        no_city_fx.battle.route_work_snapshot,
+        no_city_fx.battle.last_route_build,
+    ))
+    no_city_trace = gba_battle_player_unit_no_city_exit_0805815c(
+        no_city_fx.state,
+        no_city_fx.battle,
+        no_city_root_id,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=no_city_target_id,
+    )
+    no_city_applies = tuple(
+        no_city_trace.get('successor_root_applies_08058064', ()) or ()
+    )
+    no_city_apply = dict(no_city_applies[0]) if no_city_applies else {}
+    no_city_selector = dict(
+        no_city_apply.get('selector_08057aa8_rechecked', {}) or {}
+    )
+    no_city_ordinary = dict(
+        no_city_apply.get(
+            'ordinary_root_exit_0805e788_0805e5ac_0805e618',
+            {},
+        )
+        or {}
+    )
+    no_city_parent_preflight = dict(
+        no_city_trace.get('atomic_parent_preflight_08058064', {}) or {}
+    )
+    no_city_target = no_city_fx.state.get_city(no_city_target_id)
+    no_city_target_chain = tuple(
+        getattr(no_city_target, 'stationed_officers', ()) or ()
+    )
+    no_city_route_after = repr((
+        no_city_fx.battle.route_score_grid,
+        no_city_fx.battle.route_reverse_dir_buffer,
+        no_city_fx.battle.route_work_snapshot,
+        no_city_fx.battle.last_route_build,
+    ))
+    if (
+        len(no_city_applies) != 1
+        or no_city_apply.get('branch') != 'no_city_08057a20'
+        or int(no_city_apply.get('fresh_head_0803fe9c', -1))
+        != no_city_successor_id
+        or int(no_city_apply.get('selector_r3', -1)) != 1
+        or int(no_city_apply.get('no_city_call_site', -1)) != 0x08057CB8
+        or int(no_city_apply.get('owner_force_08006f48', -1)) != no_city_owner
+        or bool(no_city_apply.get('same_owner_as_first_root', True))
+        or bool(no_city_apply.get('force_head_08009040', True))
+        or int(no_city_selector.get('selected_city_id', -1)) != 0xFF
+        or bool(no_city_apply.get('action_end_0805b044_0805c194_called', True))
+        or bool(no_city_apply.get('pursuit_scan_0805746c_called', True))
+        or bool(no_city_apply.get('rng_changed', True))
+        or not no_city_ordinary
+        or tuple(no_city_ordinary.get('args', ()) or ())[:1]
+        != (no_city_successor_id,)
+        or not bool(no_city_parent_preflight.get('performed', False))
+        or 'terminal_same_mode_successor_no_city'
+        not in tuple(no_city_parent_preflight.get('reasons', ()) or ())
+        or tuple(
+            no_city_parent_preflight.get(
+                'terminal_successor_no_city_officer_ids',
+                (),
+            )
+            or ()
+        ) != (no_city_successor_id,)
+        or not bool(
+            no_city_parent_preflight.get('preflight_commit_rng_match', False)
+        )
+        or int(no_city_root.city_id) != no_city_target_id
+        or no_city_root_id not in no_city_target_chain
+        or no_city_successor_id in no_city_target_chain
+        or (int(no_city_unit.x), int(no_city_unit.y)) != (0xFF, 0xFF)
+        or int(no_city_unit.soldiers) != 0
+        or int(no_city_unit.runtime_readiness_byte) != 0
+        or int.from_bytes(
+            bytes(no_city_fx.battle.gba_current_city_work_raw)[0x06:0x08],
+            'little',
+        ) != 0xFFFF
+        or int.from_bytes(
+            bytes(no_city_fx.battle.gba_current_city_work_raw)[0x1E:0x20],
+            'little',
+        ) != no_city_successor_id
+        or tuple(
+            dict(
+                no_city_trace.get('result_state_write_0200f450_5_6', {}) or {}
+            ).get('after', ())
+            or ()
+        ) != (0, 2)
+        or int(rng.get_seed32()) != _rng_seed_after_calls(no_city_rng_before, 1)
+        or no_city_route_after != no_city_route_before
+    ):
+        raise AssertionError(
+            '0x08058064 different-owner terminal no-city successor mismatch: '
+            f'{no_city_trace}'
+        )
+
+    (
+        no_city_supply_fx,
+        no_city_supply_successor,
+        no_city_supply_unit,
+        no_city_supply_target_id,
+        _no_city_supply_owner,
+    ) = prepare_different_owner_no_city_successor_fixture()
+    no_city_supply_id = int(no_city_supply_successor.id)
+    no_city_supply_start = (no_city_supply_id - 1) * 0x1C
+    no_city_supply_table = bytearray(
+        bytes(no_city_supply_fx.state.gba_officer_runtime_b_table_raw)
+    )
+    no_city_supply_record = bytearray(
+        no_city_supply_table[
+            no_city_supply_start:no_city_supply_start + 0x1C
+        ]
+    )
+    no_city_supply_flags = (
+        int.from_bytes(no_city_supply_record[0x1A:0x1C], 'little') | 0x0040
+    )
+    no_city_supply_record[0x1A:0x1C] = int(no_city_supply_flags).to_bytes(
+        2,
+        'little',
+    )
+    no_city_supply_table[
+        no_city_supply_start:no_city_supply_start + 0x1C
+    ] = no_city_supply_record
+    no_city_supply_fx.state.gba_officer_runtime_b_table_raw = bytes(
+        no_city_supply_table
+    )
+    no_city_supply_successor.gba_runtime_b_raw_record = bytes(
+        no_city_supply_record
+    )
+    no_city_supply_successor.battle_runtime_flags1a = int(no_city_supply_flags)
+    no_city_supply_unit.battle_runtime_flags1a = int(no_city_supply_flags)
+    no_city_supply_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+        no_city_supply_fx.state,
+        no_city_supply_fx.battle,
+    )
+    try:
+        gba_battle_player_unit_no_city_exit_0805815c(
+            no_city_supply_fx.state,
+            no_city_supply_fx.battle,
+            int(no_city_supply_fx.target.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+            manual_preselector_result_080bf948=0,
+            manual_city_selector_result_080bf7d8=no_city_supply_target_id,
+        )
+    except ValueError as exc:
+        if '0x0040' not in str(exc):
+            raise AssertionError(
+                f'unexpected different-owner no-city supply rejection: {exc}'
+            ) from exc
+    else:
+        raise AssertionError(
+            '0x08058064 accepted different-owner no-city successor supply branch'
+        )
+    no_city_supply_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+        no_city_supply_fx.state,
+        no_city_supply_fx.battle,
+    )
+    no_city_supply_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
+        no_city_supply_before,
+        no_city_supply_after,
+    )
+    if any(
+        tuple(no_city_supply_diff.get(key, ()) or ())
+        for key in (
+            'runtime_a_changed_offsets',
+            'runtime_b_changed_offsets',
+            'city_table_changed_offsets',
+            'current_city_work_changed_offsets',
+            'current_battle_work_changed_offsets',
+            'init_work_changed_offsets',
+            'battle_global_changed_offsets',
+        )
+    ) or bool(no_city_supply_diff.get('rng_changed', True)) or not bool(
+        no_city_supply_diff.get('route_work_unchanged', False)
+    ) or tuple(no_city_supply_diff.get('changed_unit_ids', ()) or ()):
+        raise AssertionError(
+            '0x08058064 different-owner no-city supply failure left primary '
+            f'partial writes: {no_city_supply_diff}'
         )
 
     mark0_fx, mark0_successor, mark0_successor_unit, mark0_city_id = (

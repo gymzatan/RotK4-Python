@@ -220,6 +220,12 @@ selector `r3=0/1`、fresh-head `[successor,FFFF]`、固定 city list 的首个 t
 `0x0805E788 -> 0x0805E618`、active/ordinary-retired ring 与相同结果。末 root
 supply bit fixture 断言 whole-parent copy preflight 令真实首 root、runtime-A/B、城市、
 battle/init、route、结果和对象投影全部零变化；仍有后继的 mark `0` 继续零写拒绝。
+different-owner terminal no-city fixture 另把 successor runtime-A/object owner 改为
+攻方 owner，并让全部邻城保持首 root owner；它必须固定 class-keyed mode ring、后续
+selector `r3=1`、candidate count 0、`0x08057CB8 -> 0x08057A20 -> 0x0805E618`、
+零 action-end、零 pursuit、零 successor RNG、ordinary retired mode-0 插入和最终
+`00 02`。给该 successor 置 supply bit 后，父级 copy preflight 必须令首 root、
+runtime-A/B、city、battle/init/global、result、单位投影、RNG 与 route 全部零变化。
 高层 post-battle city projection
 不再标成 `0x0805EA54`。最小 Unicorn 连续执行真实
 `0x08057AA8/0x0805746C/0x080572A0`，固定 `0x0805C194` 中间 EWRAM 差分。

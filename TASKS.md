@@ -30,26 +30,22 @@
 
 ## 当前迭代
 
-- 当前主要边界：调查 `0x08058064` same-mode successor 的 owner 关系和无目标城市
-  可达条件。当前同 owner、首 root mark `1` 的边界中，首 root 结算后的目标城仍是
-  successor 候选，不能人为制造 no-city；必须用 ROM/Unicorn 或真实 runtime raw
-  证明不同 owner root 是否可同处 mode ring，以及 `0x08057AA8 -> 0x08057A20`
-  对这种 root 的实际参数和退出分支。
-- 父级 `0x0805815C/0x08058064` 已在 primary mode 清空后严格调用
-  `0x08057F54`，runner 返回后才写 `[5]/[6]`。初始 support ring 非空时，完整
-  primary→support→result 链先从相同 RNG seed 在 state copy 上预演；真实提交仍按
-  原生次序重跑 selector/metric/owner 读取并校验最终 seed，不缓存 target plan。
-- 最后一颗同 owner、无 linked member、非势力首将 successor 的 mark `0` 已接入：
-  `r3=1` scan 得 `[id,FFFF,FFFF]/[0,0,0]`，action-end 后复用 terminal ordinary-root
-  `0x0805E788 -> 0x0805E5AC/0x0805E618`，再进入 support/result tail。父级先做
-  whole-state copy preflight；supply bit 深分支不会留下首 root 部分写入。
+- 当前主要边界：闭合 `0x08057944` 自动退却目标的 metric 最大值选择，重点查明
+  same-mode successor 在首 root 结算后重新读取哪些城市字段、并列值的原生候选顺序、
+  返回值以及 owner/neutral 的检查时点。
+- 必须固定 `0x08057944` 完整 body、逐 call-site BL、全部 direct caller、候选/tag/
+  metric 输入和至少一组并列 raw fixture；若首 root 写回会改变 metric，必须证明
+  successor 是按提交后的 live city raw 重选，而不是复用预检 target。
+- 实现只能接受 ROM 已证明的 metric 分支；候选消失、owner 改变、并列或无候选时
+  保持原生分支，不缓存计划、不改选城市、不补 fallback，并保持 pursuit RNG 顺序。
 - class `1/2/4/5`、manual support selector、resource bit `0x0040`、linked
-  replacement `0x0805DD80`、non-terminal same-mode successor `0x0805DBFC`、
-  `r2/r3 != 0` 和 `0x08058E28` 不并入本边界。
-- 当前实际验证：首 root mark `1`、最后 successor mark `0` 的两次
-  `0x08071468(100/0)`、action-end、`0x0805EA54/0x0805E618`、active/retired ring、
-  result 和 route/RNG 差分通过；successor supply bit 与仍有 mode 后继的首-root mark
-  `0` 均在真实首写前原子失败。battle gameplay audit `83/83` 通过。
+  replacement `0x0805DD80`、non-terminal no-city successor、non-terminal/linked
+  mark `0`、`r2/r3 != 0` 和 `0x08058E28` 不并入本边界。
+- 当前基线：different-owner terminal no-city successor 已按 class-keyed mode ring、
+  `r3=1 -> 0x08057CB8 -> 0x08057A20 -> 0x0805E618` 闭合；该 successor 零
+  action-end、零 pursuit、零 RNG，supply bit 失败在首 root 写入前保持全父链原子。
+  focused fixture 与 battle gameplay audit `83/83` 通过；受跟踪 Python 内存编译
+  `110/110`、package manifest `4/4`、禁入文件 `0`。
 
 ## 协作仓库状态
 
@@ -332,14 +328,17 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   battle/init/route/结果和一次 pursuit RNG 均有 focused 差分。`0x0800947C` 的完整
   body、16 个 BL、8 个 caller 和非首将城头深分支也已固定。异 owner 非空目标固定
   不调用 `0x0800997E`、不改 owner 或双方 force-city chain。同 mode 后续 root 在首
-  root mark `1`、后续 root 均为同 owner/class/self-root、自动 selector 由唯一候选或
+  root mark `1`、有城的后续 root 均为同 owner/class/self-root、自动 selector 由唯一候选或
   首个 tag `0x0A` 稳定选中同 owner 城的范围内已闭合：后续 mark `1` 走 settlement，
   最后一颗单 root mark `0` 走 terminal ordinary exit；
   每轮重新读取 `0x0803FE9C` head，后续 `r3=1`，连续保持 RNG 顺序，mode 空后才调用
   严格 `0x08057F54` 并写结果。自动 non-primary support 的有城/无城 apply 已由父级
   连续接入；最后一颗单 root、同 owner successor 的 mark `0` 也已接到 terminal
-  ordinary-root tail。non-terminal/linked mark `0`、successor 无城、class
-  `1/2/4/5` 和 `0x08058E28` 仍开放。
+  ordinary-root tail。`0x0805A924` 证明 active mode ring 按 class 而非 owner 建链；
+  最后一颗 different-owner successor 的零候选路径已以 `r3=1` 连续执行
+  `0x08057CB8 -> 0x08057A20 -> 0x0805E618`，不 action-end、不 pursuit、不推进 RNG，
+  父级 supply 失败保持首 root/result 零写。non-terminal/linked mark `0`、无城但仍有
+  mode 后继、metric 选城、class `1/2/4/5` 和 `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
   `r2=r3=0`、runtime-B `+0x1A bit 0x0040` 未置范围内闭合；正兵力 `0x0805E480`、
   零兵力 `0x0805E4E4 -> 0x0805E2E0`、member-first/root-last、
@@ -428,6 +427,7 @@ battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
 battle force-head no-city group exit 0x08057A20/0x0805E788 native+raw diff: OK
 battle player retreat 0x08057130/0x080571C8/0x080572A0/0x0805746C/0x08057D54/0x08057F54/0x08058064/0x0805815C native+raw diff: OK
 battle 0x08058064 same-mode marked/terminal-mark0 fresh-head/r3=0,1/RNG/apply/result + supply/nonterminal atomic reject: OK
+battle 0x08058064 class-keyed different-owner terminal-no-city successor/no-action-end/no-pursuit/no-RNG + supply parent-atomic reject: OK
 battle 0x08058064 primary/nonempty-support/result native order + support-failure parent atomic reject: OK
 battle player neutral tag-0x0F selector/0x0805EA54/0x08009924/0x080AC004 state diff: OK
 battle neutral finalize 0x08057424/0x0800947C ROM/body/BL/caller/raw mirror diff: OK
