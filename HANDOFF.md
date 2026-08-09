@@ -6,6 +6,9 @@
 
 - 私有仓库：`https://github.com/gymzatan/RotK-GBA-Decompilation`
 - 工作分支：`main`
+- 新会话检出的 `main` 必须包含功能基线提交
+  `9339834500003ac983e4f8fba7b73c5f7334a34a`（`Close linked replacement successor tail`）。
+- 以远端 `main` 当前 HEAD 为准；不要把仓库切回上述功能基线提交。
 - 克隆前先接受 GitHub collaborator 邀请。
 - 只在本仓库的干净 clone 中工作。不要回到旧源码目录继续开发，也不要把旧目录
   批量复制进干净 clone。
@@ -18,7 +21,11 @@ Set-Location .\RotK-GBA-Decompilation
 git switch main
 git pull --ff-only
 git status --short --branch
+git merge-base --is-ancestor 9339834500003ac983e4f8fba7b73c5f7334a34a HEAD
 ```
+
+最后一条命令必须以退出码 `0` 结束，且 `git status` 必须没有本地改动，才能开始
+新的行为修改。
 
 ## 持续目标
 
@@ -103,26 +110,55 @@ git status --short --branch
 
 ## 建议的下一边界
 
-`0x0805DBFC` 的 manual/nondelegated 与 automatic/delegated 多 active-root 分支都已闭合。
-手动窗口固定 `0x080AF594 index -> 0x080AF800 candidate[index]`；flags `0x11`
-生成 mask `0x00F5`，B 被屏蔽并重试，A 确认当前索引，因此没有 cancel/no-selection
-返回。首项/中间项均复用 `0x0805DCEE` 的 bit/init apply tail；`0x08058064` 父循环也已
-按每次原生提示逐项传入显式 index。三候选选择中间项以及随后两候选再次选择末项时，
-fresh-head 严格为 `middle -> last -> first -> FFFF`；state-copy trial 与 commit 的提示和
-RNG 序列相同，缺失或多余 index 都在真实首写前失败。linked root 双候选 manual
-window 也已闭合：`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08` 保持
-原 linked 顺序，mask `0x30C1` 屏蔽 B/Left/Right，A 确认，Up/Down wrap，callback
-`0x080BD0F1` 恒返零，所以没有 cancel/sentinel；显式 index `0/1` 已连续进入
-`0x0805DD80`，缺失/`0xFFFF`/越界输入零写失败。replacement 后仍有
-mode successor 时的 `0x0805DD80 -> 0x0805DBFC` 也已闭合：普通 replacement 经
-`0x0805A924` 追加在既有 successor 后，势力首将/原 bit20 时前插；DBFC 候选表包含
-active replacement，count `1` 保留 current head（可为 inactive），多个候选的
-manual/automatic 分支复用同一 bit/init tail。下一边界追非空 mode ring 但
-`0x08040834` 返回 count `0` 时的下游失败形状：`0x0805DC66` 不跳转，automatic
-`0x0805D8B4` 返回 `0xFFFF`，必须确认后续 sentinel 参数和手动零项窗口。resource bit
-`0x0040`、`r2/r3 != 0`、class `1/2/4/5`、dynamic metric 后仍有后继、
-`0x08058E28` 与 battle/round-end 分开处理；缺少原始下层结果时继续显式报错，不得
-另选武将、撤退类型、城市或结果作为 fallback。
+下一轮只追 `0x0805DBFC` 在 **mode ring 非空但 active candidate count 为 `0`**
+时的原生下游，不并入其他撤退或结果分支。
+
+已确认的静态控制流：
+
+```text
+0x0805DC22 -> 0x0803FE9C(source_mode)   ; current head 存 local+4
+0x0805DC30 -> 0x0805BEA8(outgoing)     ; outgoing bit 0x20 gate
+0x0805DC42 current head == 0xFFFF       ; 相等则早退
+0x0805DC5C -> 0x08040834(mode,0,0x020106A8)
+0x0805DC66 cmp count,1
+0x0805DC68 beq 0x0805DCEE               ; 只有 count==1 才保留 current head
+0x0805DC70 -> 0x0805C5DC(outgoing)
+0x0805DC82 -> 0x0805BE20(outgoing)
+manual/nondelegated -> 0x0805DC8E
+automatic/delegated -> 0x0805D8B4(count,0x020106A8)
+0x0805DCEE -> 0x0805BF08/0x0805AA40/0x0805A924/init rebuild
+```
+
+`0x0805D8B4(count=0)` 已独立证明返回 `0xFFFF` 且不调用下层 helper；尚未证明的是
+DBFC 接到该 sentinel 后是否真实进入 `0x0805DCEE`、`0x0805BF08(0xFFFF,1)` 等调用
+如何访问内存，以及 caller 是否保证这种状态不可达。manual/nondelegated 的零项窗口
+是否能到达、返回什么，也不能从通用 chooser 常识推断。
+
+新会话应按以下顺序闭环：
+
+1. 复核 `0x0805DBFC..0x0805DD7C`、`0x0805BF08`、`0x0805AA40`、
+   `0x0805A924` 和五个 direct caller 的反汇编，记录 count `0` 的逐指令参数流。
+2. 用最小 Unicorn 或模拟器探针分别构造 automatic、delegated、human/nondelegated
+   的非空全 inactive ring；记录返回地址、异常/循环、runtime-A/B、current-city/
+   battle work、init work、`0x02013500`、UI scratch、RNG 和 route-work 前后差分。
+3. 先判断该状态是可执行状态、caller 不变量排除状态，还是原生错误状态；没有直接
+   证据前，Python 继续在真实首写前严格拒绝。
+4. 若证据支持实现，修改 `rom_free_csv_runtime/battle_loop.py`，在
+   `rom_free_csv_runtime/battle_gameplay_audit.py` 添加 focused fixture；不得把
+   `0xFFFF` 改成 current head、第一项或任意 active 恢复逻辑。
+5. 同步更新 `TASKS.md`、`PROJECT_STATUS.md`、
+   `docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md`、
+   `docs/STRATEGY_AND_BATTLE_STATUS.md`、`docs/TESTING.md` 和
+   `docs/TRACED_FORMULAS.md`，再运行 focused 与广泛回归。
+
+`0x0200FDD8 != 0`、resource bit `0x0040`、`r2/r3 != 0`、class `1/2/4/5`、
+dynamic metric 后仍有 mode 后继、`0x08058E28` 与 battle/round-end 分开处理；缺少
+原始下层结果时继续显式报错，不得另选武将、撤退类型、城市或结果作为 fallback。
+
+当前相邻已闭合基线：manual/automatic 多 active-root、逐提示 fresh-head 父循环、
+linked 双候选 manual window，以及 replacement 后已有 mode successor 的
+`0x0805A924 -> 0x0805DBFC` append/prepend、candidate order、count-one inactive
+current head、selected bit `0x0400` 清理、bit/init 重建和非法输入原子失败。
 
 `0x08032EF0` 十一个 primary 顶层 wrapper、`0x0802C85C` 七个 enemy-target
 handler、`0x08056340` 落雷、三条停战谈判、`0x08057008` 即时撤退、
