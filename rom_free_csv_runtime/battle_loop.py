@@ -479,6 +479,13 @@ GBA_BATTLE_LINKED_MEMBER_DETACH_ADDR = 0x0805AC1C
 GBA_BATTLE_FORCE_HEAD_OFFICER_PREDICATE_ADDR = 0x08009040
 GBA_BATTLE_FORCE_HEAD_OFFICER_RESOLVER_ADDR = 0x08009000
 GBA_BATTLE_FORCE_HEAD_GETTER_ADDR = 0x080609B0
+GBA_BATTLE_PLAYER_RETREAT_HANDLER_ADDR = 0x08058EE8
+GBA_BATTLE_CLASS_EQUALS_TEST_ADDR = 0x0805C558
+GBA_BATTLE_PLAYER_UNIT_RETREAT_PROMPT_CACHE_ADDR = 0x0200FDC8
+GBA_BATTLE_PLAYER_UNIT_RETREAT_PROMPT_CACHE_READY_ADDR = 0x0200FDD0
+GBA_BATTLE_PLAYER_UNIT_RETREAT_PROMPT_TABLE_ADDR = 0x081E4A68
+GBA_BATTLE_PLAYER_UNIT_RETREAT_TEXT_BUFFER_ADDR = 0x0201059C
+GBA_BATTLE_PLAYER_UNIT_RETREAT_FORMAT_ARG_ADDR = 0x081E1A78
 GBA_BATTLE_RETREAT_CITY_AUTO_PICKER_ADDR = 0x08057944
 GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR = 0x0805746C
 GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_ADDR = 0x0805EA54
@@ -3745,13 +3752,334 @@ def gba_battle_force_head_no_city_group_exit_08057a20(
         'saved_lr_return_no_semantic_value': True,
         'excluded_open_branches': (
             '0x0805E5AC', '0x0805E618', '0x0805E788_r2_r3_nonzero',
-            '0x0805E2E0_supply_bit_0x0040', '0x0805815C', '0x08058E28',
+            '0x0805E2E0_supply_bit_0x0040',
+            '0x0805815C_other_branches',
+            '0x08058E28',
         ),
     }
     battle.last_force_head_no_city_group_exit = dict(trace)
     history = list(getattr(battle, 'force_head_no_city_group_exit_history', []) or [])
     history.append(dict(trace))
     battle.force_head_no_city_group_exit_history = history[-32:]
+    return trace
+
+
+def gba_battle_player_unit_no_city_exit_0805815c(
+    state: Any,
+    battle: Any,
+    actor_officer_id: int,
+    *,
+    scene_active_0201ce48: int,
+    scene_active_0201ce70: int,
+    prompt_cache_initialized_0200fdd0: int,
+) -> dict[str, Any]:
+    """Replay the closed player ``0x0805815C`` no-city force-head path.
+
+    This deliberately covers only the direct ``0x0805BEA8(actor)==0`` branch
+    entered from ``0x08058F1E``.  The native ``0x080AC36C(0x80, city)`` list
+    must contain no same-owner or neutral city, so ``0x08057AA8`` reaches the
+    already closed ``0x08057A20`` group exit.  Other ``0x0805815C`` branches
+    remain explicit open boundaries.
+    """
+    actor_id = int(actor_officer_id)
+    if not 1 <= actor_id <= 400:
+        raise ValueError(f'0x0805815C actor officer must be in 1..400, got {actor_id}')
+    prompt_ready = int(prompt_cache_initialized_0200fdd0)
+    if prompt_ready not in (0, 1):
+        raise ValueError('0x0805815C 0x0200FDD0 prompt-cache flag must be 0 or 1')
+    if state is None or battle is None or getattr(state, 'battle', battle) is not battle:
+        raise ValueError('0x0805815C requires the active GameState/BattleState pair')
+
+    def exact_bytes(value: Any, size: int, label: str) -> bytes:
+        if not isinstance(value, (bytes, bytearray, memoryview)):
+            raise ValueError(f'{label} must be a bytes-like raw mirror')
+        raw = bytes(value)
+        if len(raw) != int(size):
+            raise ValueError(f'{label} must be exactly 0x{int(size):X} bytes, got 0x{len(raw):X}')
+        return raw
+
+    current_city_work = exact_bytes(
+        getattr(battle, 'gba_current_city_work_raw', b''),
+        0x64,
+        '0x0200F3EC current-city work',
+    )
+    current_battle_work = exact_bytes(
+        getattr(battle, 'gba_current_battle_work_raw', b''),
+        0x1F8,
+        '0x0200F450 battle work',
+    )
+    state_current = bytes(getattr(state, 'gba_last_battle_current_city_work', b'') or b'')
+    if state_current and state_current != current_city_work:
+        raise ValueError('0x0805815C GameState/BattleState current-city work mirrors diverged')
+    state_battle = bytes(getattr(state, 'gba_last_battle_current_battle_work', b'') or b'')
+    if state_battle and state_battle != current_battle_work:
+        raise ValueError('0x0805815C GameState/BattleState battle-work mirrors diverged')
+    if int(current_city_work[0x10]) == 0:
+        raise ValueError('0x08058EE8 current-city work +0x10 zero routes to 0x08058E28')
+
+    actor = _get_officer(state, actor_id)
+    actor_unit = _find_unit(battle, actor_id)
+    if actor is None or actor_unit is None:
+        raise ValueError(f'0x0805815C requires visible actor officer/unit {actor_id}')
+
+    runtime_a_table = bytes(getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b'')
+    if len(runtime_a_table) < 400 * 0x14:
+        raise ValueError(
+            '0x0805815C requires the full 400-record runtime-A table, got '
+            f'0x{len(runtime_a_table):X} bytes'
+        )
+    runtime_a_start = (actor_id - 1) * 0x14
+    actor_runtime_a = exact_bytes(
+        getattr(actor, 'gba_runtime_a_raw_record', b''),
+        0x14,
+        f'officer {actor_id} runtime-A record',
+    )
+    if actor_runtime_a != runtime_a_table[runtime_a_start:runtime_a_start + 0x14]:
+        raise ValueError(f'0x0805815C officer {actor_id} runtime-A record/table mirrors diverged')
+    actor_owner = int(actor_runtime_a[0x0A]) & 0xFF
+    projected_owner = int(getattr(actor, 'force_id', -1))
+    projected_owner = 0xFF if projected_owner < 0 else (projected_owner & 0xFF)
+    if actor_owner != projected_owner:
+        raise ValueError(
+            f'0x08006F48 officer {actor_id} owner mirror mismatch: '
+            f'raw={actor_owner} projected={projected_owner}'
+        )
+    if actor_owner == 0xFF:
+        raise ValueError('0x0805815C closed branch requires an owned actor')
+
+    runtime_b_table = bytes(getattr(state, 'gba_officer_runtime_b_table_raw', b'') or b'')
+    if len(runtime_b_table) < 400 * 0x1C:
+        raise ValueError(
+            '0x0805815C requires the full 400-record runtime-B table, got '
+            f'0x{len(runtime_b_table):X} bytes'
+        )
+    runtime_b_start = (actor_id - 1) * 0x1C
+    actor_runtime_b = exact_bytes(
+        getattr(actor, 'gba_runtime_b_raw_record', b''),
+        0x1C,
+        f'officer {actor_id} runtime-B record',
+    )
+    if actor_runtime_b != runtime_b_table[runtime_b_start:runtime_b_start + 0x1C]:
+        raise ValueError(f'0x0805815C officer {actor_id} runtime-B record/table mirrors diverged')
+    flags1a = int.from_bytes(actor_runtime_b[0x1A:0x1C], 'little')
+    battle_class = ((flags1a >> 8) & 0x07) - 1
+    object_class = _battle_ai_battle_class_0805bc24(actor, actor_unit)
+    if object_class != battle_class:
+        raise ValueError(
+            f'0x0805BC24 officer {actor_id} class mirror mismatch: '
+            f'raw={battle_class} projected={object_class}'
+        )
+    if battle_class == 0:
+        raise ValueError('0x0805C558(actor,0) nonzero routes to 0x08057008')
+    if battle_class != 3:
+        raise ValueError(
+            f'0x0805815C closed no-city force-head branch requires battle class 3, got {battle_class}'
+        )
+    if flags1a & 0x0020:
+        raise ValueError('0x0805815C runtime-B +0x1A bit 0x20 branch is outside this boundary')
+
+    current_city_id = int(current_battle_work[0x07]) & 0xFF
+    if current_city_id == 0xFF:
+        raise ValueError('0x0805815C current battle city 0x0200F450+0x07 is 0xFF')
+    projected_city_id = int(getattr(battle, 'current_battle_city_id', -1))
+    if projected_city_id != current_city_id:
+        raise ValueError(
+            f'0x0805815C current battle city mirror mismatch: '
+            f'raw={current_city_id} projected={projected_city_id}'
+        )
+    current_city = _get_city(state, current_city_id)
+    if current_city is None:
+        raise ValueError(f'0x0805815C current battle city {current_city_id} is missing')
+
+    city_table = bytes(getattr(state, 'gba_city_runtime_table_raw', b'') or b'')
+    if len(city_table) < 0x5C or len(city_table) % 0x5C != 0:
+        raise ValueError('0x0805815C requires a complete 0x5C-stride city runtime table')
+
+    def checked_city_owner(city_id: int) -> tuple[Any, int]:
+        cid = int(city_id)
+        if cid < 0 or cid >= len(city_table) // 0x5C:
+            raise ValueError(f'0x080AC36C city id out of runtime-table range: {cid}')
+        city = _get_city(state, cid)
+        if city is None:
+            raise ValueError(f'0x080AC36C references missing city {cid}')
+        start = cid * 0x5C
+        raw = bytes(city_table[start:start + 0x5C])
+        city_raw = exact_bytes(
+            getattr(city, 'gba_runtime_raw_record', b''),
+            0x5C,
+            f'city {cid} runtime record',
+        )
+        if city_raw != raw:
+            raise ValueError(f'0x0805815C city {cid} record/table mirrors diverged')
+        owner = int(raw[0x18]) & 0xFF
+        projected = int(getattr(city, 'force_id', -1))
+        projected = 0xFF if projected < 0 else (projected & 0xFF)
+        if owner != projected:
+            raise ValueError(
+                f'0x080A8960 city {cid} owner mirror mismatch: raw={owner} projected={projected}'
+            )
+        return city, owner
+
+    checked_city_owner(current_city_id)
+    adjacent_ids: list[int] = []
+    for raw_city_id in list(getattr(current_city, 'connected_cities', ()) or ()):
+        cid = int(raw_city_id)
+        if cid == 0xFF:
+            continue
+        if not 0 <= cid <= 0xFE:
+            raise ValueError(f'0x080AC36C invalid adjacent city id: {cid}')
+        if cid in adjacent_ids:
+            raise ValueError(f'0x080AC36C duplicate adjacent city id: {cid}')
+        adjacent_ids.append(cid)
+    if len(adjacent_ids) > 6:
+        raise ValueError(
+            f'0x0805815C 7-byte city list permits at most six cities plus sentinel, got {len(adjacent_ids)}'
+        )
+
+    city_scan: list[dict[str, Any]] = []
+    for cid in adjacent_ids:
+        _city, owner = checked_city_owner(cid)
+        row = {
+            'city_id': int(cid),
+            'owner_force_080a8960': int(owner),
+            'actor_owner_force_08006f48': int(actor_owner),
+            'neutral_080aa7c8': bool(owner == 0xFF),
+            'same_owner': bool(owner == actor_owner),
+        }
+        city_scan.append(row)
+        if owner == 0xFF or owner == actor_owner:
+            raise ValueError(
+                f'0x08057AA8 city {cid} is a valid retreat candidate; '
+                'the selected-city branch is outside this no-city boundary'
+            )
+    city_list_raw = bytes(adjacent_ids + [0xFF] * (7 - len(adjacent_ids)))
+
+    special_gate = _battle_ai_current_officer_gate_0805c5dc(state, battle, actor)
+    delegated_gate: dict[str, Any] = {}
+    no_city_call_site = 0x08057CB8
+    no_city_branch = 'generic_candidate_count_zero_08057cb8'
+    if bool(special_gate.get('value', False)):
+        delegated_gate = _battle_ai_linked_root_delegated_0805be20(
+            state,
+            battle,
+            actor,
+            actor_unit,
+        )
+        if not bool(delegated_gate.get('value', False)):
+            no_city_call_site = 0x08057CD2
+            no_city_branch = 'human_nondelegated_candidate_count_zero_08057cd2'
+
+    prompt_cache_writes = () if prompt_ready else (
+        {
+            'addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_PROMPT_CACHE_ADDR,
+            'width': 4,
+            'value': 0x080E1FE0,
+            'source': '*(u32*)0x081E4A68',
+        },
+        {
+            'addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_PROMPT_CACHE_ADDR + 4,
+            'width': 4,
+            'value': 0x080E1FB0,
+            'source': 'literal@0x0805825C',
+        },
+        {
+            'addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_PROMPT_CACHE_READY_ADDR,
+            'width': 4,
+            'value': 1,
+            'source': '0x0805817E..0x08058182',
+        },
+    )
+
+    child = gba_battle_force_head_no_city_group_exit_08057a20(
+        state,
+        battle,
+        actor_id,
+        scene_active_0201ce48=int(scene_active_0201ce48),
+        scene_active_0201ce70=int(scene_active_0201ce70),
+    )
+    trace = {
+        'ok': True,
+        'applied': True,
+        'player_retreat_handler_addr': GBA_BATTLE_PLAYER_RETREAT_HANDLER_ADDR,
+        'player_retreat_call_site': 0x08058F1E,
+        'entry_addr': GBA_BATTLE_RUN_AWAY_UNIT_RETREAT_TAIL_ADDR,
+        'actor_officer_id': int(actor_id),
+        'outer_gate_08058ee8': {
+            'current_city_work_plus_0x10': int(current_city_work[0x10]),
+            'class_equals_test_addr': GBA_BATTLE_CLASS_EQUALS_TEST_ADDR,
+            'class_equals_args': (int(actor_id), 0),
+            'battle_class_0805bc24': int(battle_class),
+            'class_equals_return': 0,
+            'branch_call_site': 0x08058F1E,
+        },
+        'prompt_cache_0200fdc8': {
+            'cache_addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_PROMPT_CACHE_ADDR,
+            'ready_addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_PROMPT_CACHE_READY_ADDR,
+            'initialized_before_0200fdd0': int(prompt_ready),
+            'initialized_after_0200fdd0': 1,
+            'prompt_table_addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_PROMPT_TABLE_ADDR,
+            'writes': tuple(prompt_cache_writes),
+            'ui_scratch_writes_recorded_not_materialized': True,
+        },
+        'city_list_init_08056fc0': {
+            'addr': GBA_BATTLE_RETREAT_CITY_LIST_CLEAR_ADDR,
+            'args': ('stack+0x04', 7),
+            'initial_fill': (0xFF,) * 7,
+        },
+        'city_list_builder_080ac36c': {
+            'addr': GBA_BATTLE_RETREAT_CITY_LIST_BUILDER_ADDR,
+            'args': (0x80, int(current_city_id), 'stack+0x04'),
+            'city_ids': tuple(adjacent_ids),
+            'raw_7_bytes': city_list_raw,
+        },
+        'current_officer_bit20_0805bea8': {
+            'addr': GBA_BATTLE_RUNTIME_B_HEAD_ACTIVE_BIT_ADDR,
+            'flags1a_u16': int(flags1a),
+            'mask': 0x20,
+            'return_value': 0,
+        },
+        'retreat_prompt': {
+            'officer_name_getter_addr': 0x08008034,
+            'formatter_addr': 0x0807F5B0,
+            'format_arg_addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_FORMAT_ARG_ADDR,
+            'text_buffer_addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_TEXT_BUFFER_ADDR,
+            'gameplay_writes': (),
+        },
+        'selector_08057aa8': {
+            'addr': GBA_BATTLE_RETREAT_CITY_APPLY_SELECTOR_ADDR,
+            'args': (
+                int(actor_id),
+                'stack+0x04',
+                GBA_BATTLE_PLAYER_UNIT_RETREAT_TEXT_BUFFER_ADDR,
+                0,
+            ),
+            'city_list_raw': city_list_raw,
+            'candidate_count': 0,
+            'scan_rows': tuple(city_scan),
+            'special_gate_0805c5dc': dict(special_gate),
+            'delegated_gate_0805be20': dict(delegated_gate),
+            'branch': str(no_city_branch),
+            'group_exit_call_site': int(no_city_call_site),
+            'return_value': 1,
+        },
+        'group_exit_08057a20': dict(child),
+        'native_0805815c_return': {
+            'saved_lr_overwrites_r0': True,
+            'semantic_return_value': None,
+        },
+        'native_08058ee8_return_value': 0,
+        'excluded_open_branches': (
+            '0x0805815C_bit_0x20_nonzero',
+            '0x08057D54',
+            '0x08058064',
+            '0x08057AA8_selected_city',
+            '0x08058E28',
+        ),
+    }
+    battle.last_player_unit_no_city_exit = dict(trace)
+    history = list(getattr(battle, 'player_unit_no_city_exit_history', []) or [])
+    history.append(dict(trace))
+    battle.player_unit_no_city_exit_history = history[-32:]
     return trace
 
 
@@ -9618,13 +9946,18 @@ def _battle_primary_retreat_handler_08058ee8(
         raise ValueError(f'0x08058EE8 requires selected officer/unit {actor_id}')
     special = int(bytes(raw)[0x10])
     battle_class = _battle_ai_battle_class_0805bc24(selected, selected_unit)
+    unit_no_city_key = 'executable_unit_no_city_exit_0805815c'
     if special != 0:
         if battle_class == 0:
             key = 'executable_immediate_naval_tail_08057008'
             tail_addr = 0x08057008
             branch = 'current_city_work_10_nonzero_and_0x0805c558_class0'
         else:
-            key = 'unit_retreat_tail_trace_0805815c'
+            key = (
+                unit_no_city_key
+                if set(call_args) == {unit_no_city_key}
+                else 'unit_retreat_tail_trace_0805815c'
+            )
             tail_addr = 0x0805815C
             branch = 'current_city_work_10_nonzero_and_0x0805c558_not_class0'
     else:
@@ -9633,8 +9966,8 @@ def _battle_primary_retreat_handler_08058ee8(
         branch = 'current_city_work_10_zero'
     if set(call_args) != {key}:
         raise ValueError(f'0x08058EE8 branch {branch} requires only {key}')
-    executable = key == 'executable_immediate_naval_tail_08057008'
-    if executable:
+    executable = key in ('executable_immediate_naval_tail_08057008', unit_no_city_key)
+    if key == 'executable_immediate_naval_tail_08057008':
         child_args = call_args.get(key)
         if not isinstance(child_args, Mapping):
             raise ValueError(f'0x08058EE8 {key} must be a mapping')
@@ -9650,13 +9983,37 @@ def _battle_primary_retreat_handler_08058ee8(
             actor_officer_id=int(actor_id),
             confirm_result_080b0108=child_args.get('confirm_result_080b0108'),
         )
+    elif key == unit_no_city_key:
+        child_args = call_args.get(key)
+        if not isinstance(child_args, Mapping):
+            raise ValueError(f'0x08058EE8 {key} must be a mapping')
+        required = {
+            'scene_active_0201ce48',
+            'scene_active_0201ce70',
+            'prompt_cache_initialized_0200fdd0',
+        }
+        if set(child_args) != required:
+            raise ValueError(
+                f'0x0805815C exact no-city branch requires only {tuple(sorted(required))}'
+            )
+        lower = gba_battle_player_unit_no_city_exit_0805815c(
+            state,
+            battle,
+            int(actor_id),
+            scene_active_0201ce48=int(child_args['scene_active_0201ce48']),
+            scene_active_0201ce70=int(child_args['scene_active_0201ce70']),
+            prompt_cache_initialized_0200fdd0=int(
+                child_args['prompt_cache_initialized_0200fdd0']
+            ),
+        )
     else:
         lower = _battle_player_explicit_lower_trace(call_args.get(key), f'0x08058EE8 {key}')
     return {
         'handler_addr': 0x08058EE8,
         'actor_officer_id': int(actor_id),
         'current_city_work_0200f3ec_10': int(special),
-        'battle_class_0805c558_arg0': int(battle_class),
+        'battle_class_0805bc24': int(battle_class),
+        'class_equals_0805c558_arg0': int(battle_class == 0),
         'branch': str(branch),
         'lower_tail': {
             'addr': int(tail_addr),

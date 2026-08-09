@@ -6701,9 +6701,10 @@ return 1
         地形或 route-work；直接状态写入只有 overlay latch，以及友军成功切换时的
         `0x0200FA3C`。`0x08032EF0/0x0802C85C` 两个 dispatcher 本体也不拥有这些
         动作写入。2C85C 的七个 table handler 已分别接入并把副作用归属到 handler；
-        32EF0 的 11 个 primary 顶层 wrapper 与落雷 raw slot 7 已可执行。其明确开放
-        边界只保留为 `0x0805815C/0x08058E28` 两条玩家撤退深层 tail 和
-        `0x0804B7F4` 出阵 editor/materialize。三条停战谈判已经由同一 executable
+        32EF0 的 11 个 primary 顶层 wrapper 与落雷 raw slot 7 已可执行。
+        `0x0805815C` 中 class 3、`+0x1A bit 0x20` 清零且邻城全为敌方的无城势力首将
+        分支已经可执行；其余 `0x0805815C` 分支、`0x08058E28` 玩家撤退深层 tail 和
+        `0x0804B7F4` 出阵 editor/materialize 仍开放。三条停战谈判已经由同一 executable
         bridge 进入精确 handler；AE20 只拥有已闭合的
         `[5]/[6]` 结果转换
 
@@ -10502,8 +10503,9 @@ while True:
       `0x0804BC0C/0x0804BD64` 和 `0x0804BD8C` context target bridge 已接入，
       其中 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 与 `0x08032EF0`
       11 个 primary 顶层 wrapper、`0x08056340` 落雷、三条停战谈判与
-      `0x08057008` 即时撤退已接入；仍开放的是 `0x0805815C/0x08058E28` 两条玩家
-      撤退深层 tail、`0x0804B7F4` 出阵 editor/materialize 和其余 primary
+      `0x08057008` 即时撤退已接入；`0x0805815C` 的 class 3、bit `0x20` 清零、
+      无可选邻城势力首将分支也已接入。仍开放的是 `0x0805815C` 的其余分支、
+      `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4` 出阵 editor/materialize 和其余 primary
       下层结果本体；
       `0x0802C85C` 的七个具体 handler 已可执行，但这只闭合 enemy-target apply
       bridge，不代表其选择优先级或 full battle AI 已闭合。`0x0802F7B4` optional-contact chooser、
@@ -14273,9 +14275,11 @@ epilogue:
   - `委任` 执行 same-mode gate、单单位 set/clear、`0x0804B3C4` 全委任以及
     `0x08040340(mode,0)` 退出判定，并同步 runtime-B raw mirror
   - `退却` 会按 current-city work `+0x10` 与 `0x0805C558(selected,0)` 精确选择
-    `0x08057008 / 0x0805815C / 0x08058E28`；其中 `0x08057008` 已执行原生
-    确认门、mode-ring/selected 分流、action-end 与战略城市结算，另外两条仍必须
-    显式提供下层 trace
+    `0x08057008 / 0x0805815C / 0x08058E28`；`0x08057008` 已执行原生确认门、
+    mode-ring/selected 分流、action-end 与战略城市结算。`0x0805815C` 在 class 3、
+    current-officer `+0x1A bit 0x20` 清零、邻城全为敌方且 actor 为所属势力首将时，
+    可继续执行 `0x08057AA8 -> 0x08057A20`；其余 `0x0805815C` 分支和
+    `0x08058E28` 仍必须显式提供下层 trace
   - `出陣` 执行 `0x08040AC0 / 0x08040834` 容量、`0x0803DD7C` 配置格、
     `0x0800A9E4` 显式候选及 `0x08007AB4(...,0x80)` 过滤；非空时
     `0x0804B7F4` editor 结果仍必须显式提供
@@ -14301,14 +14305,14 @@ epilogue:
 
 ```python
 selected = MEM16[0x0200FA3C]
-head_active = 0x0805BEA8(selected)
+selected_bit20 = 0x0805BEA8(selected)  # runtime-B +0x1A bit 0x20
 
 if 0x0805C5DC(selected) != 0 and 0x0805BE20(selected) == 0:
     # 08008034 / 0807F5B0 只构造并显示确认提示
     if 0x080B0108() == 0:
         return
 
-if head_active != 0:
+if selected_bit20 != 0:
     current = 0x0803FE9C(MEM8[0x0200F452])
     while current != 0xFFFF:
         saved_next = 0x0805A890(current)
@@ -14352,8 +14356,8 @@ else:
   `battle_gameplay_audit.py` 固定。
 
 - 因而这里闭合的是 **11 个 primary 顶层 wrapper、落雷 raw slot 7、三条停战谈判、
-  `0x08057008` 即时撤退与 32EF0 executable bridge**；`0x0805815C/0x08058E28`
-  两条玩家撤退 tail 和出阵 editor/materialize
+  `0x08057008` 即时撤退、`0x0805815C` 的严格无城势力首将分支与 32EF0 executable
+  bridge**；`0x0805815C` 的其余分支、`0x08058E28` 和出阵 editor/materialize
   仍未闭合。缺少尚未闭合边界的明确下层结果时 Python 直接报错，不会另选命令或补默认结果。
 
 - `0x08032B44(command_id)`：
@@ -17293,11 +17297,96 @@ if choice != 0xFFFF:
   - `0x08057F54` same-side non-primary ring retreat：按 runtime-B mode-next 链扫 mode `0..5`，跳过 primary mode `0/3`，对同 side linked-root head 走 `0x08057AA8 -> 0x0805746C`
   - `0x08022EE4 -> 0x08024B18/0x08024C40/0x08024D68 -> 0x08031CA8` targeted `寝返り`
 
+#### 玩家退却命令进入无城势力首将整组退场：`0x08058EE8 -> 0x0805815C -> 0x08057AA8`
+
+当前可连续执行的严格上层桥是：current-city work `0x0200F3EC+0x10` 非零，
+`0x0200FA3C` 所选武将的 `0x0805BC24` battle class 为 `3`，该武将
+runtime-B `+0x1A bit 0x20` 清零，`0x080AC36C(0x80, current_battle_city)` 生成的
+相邻城市列表中没有本势力城市或中立城市，并且该武将满足下一节已经闭合的所属势力
+首将条件。这里不包含 class `1/2/4/5`、bit `0x20` 非零、选中目标城市、普通
+linked root、资源搬运或 `0x08058E28`。
+
+`0x08058EE8` 没有直接 BL caller；它由 primary command 表以 Thumb 指针间接进入。
+完整控制流为：
+
+```python
+selected = MEM16[0x0200FA3C]
+if MEM8[0x0200F3FC] == 0:
+    0x08058E28()                       # 仍开放
+elif 0x0805C558(selected, 0) != 0:    # 5C558 返回 5BC24(selected) == 0
+    0x08057008()                       # class 0 即时撤退，已闭合
+else:
+    0x0805815C(selected)
+return 0
+```
+
+`0x0805815C(actor)` 先在 `0x0200FDD0 == 0` 时初始化 UI prompt cache：
+`0x0200FDC8 = *(u32*)0x081E4A68 = 0x080E1FE0`、
+`0x0200FDCC = 0x080E1FB0`、`0x0200FDD0 = 1`。这些是 UI scratch 写入；Python
+严格实现把地址和值写入 trace，不把它们伪装成 gameplay state。随后原生顺序为：
+
+```python
+city_list = [0xFF] * 7                       # 0x08056FC0(stack+4, 7)
+0x080AC36C(0x80, MEM8[0x0200F457], city_list)
+bit20 = 0x0805BEA8(actor)                    # actor runtime-B +0x1A bit 0x20
+format_retreat_prompt(0x0201059C, actor)
+
+if bit20 == 0:
+    0x08057AA8(actor, city_list, 0x0201059C, 0)
+else:
+    # 0x0803FE9C / 0x0805C5DC / 0x0805BE20 /
+    # 0x08057D54 / 0x08058064 分支仍开放
+    ...
+```
+
+`0x08057AA8` 按 `city_list` 字节顺序扫描；owner 等于 actor owner 或
+`0x080AA7C8(city) != 0` 的中立城市会成为候选。本严格分支的 candidate count 为零，
+因此不调用 `0x08057944`，也没有无路径后的另选城市：
+
+- `0x0805C5DC(actor) == 0`，或 human gate 成立但 `0x0805BE20(actor) != 0` 时，
+  在 `0x08057CB8` 调 `0x08057A20(actor)`。
+- `0x0805C5DC(actor) != 0 && 0x0805BE20(actor) == 0` 时，在
+  `0x08057CD2` 调同一个 `0x08057A20(actor)`。
+- 两条无城路径的 `0x08057AA8` 都返回 `1`。`0x0805815C` 在
+  `0x08058288: 05 b0 90 bc 01 bc 00 47` 用保存的 LR 覆盖 `r0`，没有业务返回值；
+  最外层 `0x08058EE8` 在 `0x08058F30` 恢复 LR 后显式返回 `0`。
+
+关键 ROM body 与调用证据：
+
+| 区间 | SHA-256 | 直接 BL caller |
+|---|---|---|
+| `0x08058EE8..0x08058F38` | `53d5d32534de5869ca8674584a2c181aba30760d8978eb9dc1e45e6f4cfecbc6` | 无；primary 表间接调用 |
+| `0x0805C558..0x0805C598` | `e584c4462e6e0f7f804418be9fef385acf1008bc327b7157b48bd952fbde21e4` | `0x08032BE2/0x080480BE/0x0804BCF0/0x0804C0AA/0x08058E34/0x08058EFC/0x0805C5AC/0x0805C5C0/0x0805F26A` |
+| `0x0805815C..0x08058294` | `b61b360a7fbd54c3a72468350a7573969c8d7097b79418f948bfc2580bd1397c` | `0x0802657A/0x0804FEE2/0x080583C4/0x08058E7A/0x08058F1E` |
+| `0x08057AA8..0x08057D54` | `d7bb1a5302bf1cae1e8f33310b88a6603b10b6af0c4fde5ab38d4f5aa5f3593d` | `0x0805802A/0x080580EE/0x08058284` |
+
+`0x0805815C` 的十二个 BL 依次为
+`56FC0/AC36C/5BEA8/08034/7F5B0/5BC24/3FE9C/5C5DC/5BE20/57D54/58064/57AA8`；
+`0x08057AA8` 的十三个 BL 依次为
+`06F48/A8960/06DC8/AA7C8/5C5DC/5BE20/57944/57A20/57A20/BF7D8/5B044/5C194/5746C`。
+审计固定每一个 call site，而不是只校验目标集合。
+
+最小 Unicorn 从 `0x08058EE8` 原生执行到 `0x08057A20` 边界，分别覆盖：
+
+- prompt cache 已初始化、`0x0805C5DC=0`，落到 `0x08057CB8`；
+- prompt cache 未初始化、`0x0805C5DC=1`、`0x0805BE20=0`，发生上述三次 cache
+  写入并落到 `0x08057CD2`。
+
+两例都观察到 `0x0805C558(actor,0)` 先调用 `0x0805BC24(actor)`、
+`0x080AC36C` 接收 `(0x80, current_city, stack+4)`、`0x08057AA8` 接收
+`(actor, stack+4, 0x0201059C, 0)`，且最外层 `r0=0`。把 `0x08057A20` 作为边界
+stub 时 runtime-A/B、current-city work、battle work、global 与 route-work 不变；
+Python focused fixture 再执行下一节的完整 apply，断言只有 runtime-B、active/retired
+链、occupancy、battle-init entry 和 side completion bit 按原生规则改变。当前位置清除
+归属于 `0x0805CF0C`；本上层桥不另写朝向、目标、命中、伤害、接触、地形、
+runtime-A、城市状态、battle global、route-work 或 RNG。邻城仍为本方或中立时，
+严格实现会在任何 gameplay 写入前拒绝进入本无城边界，不会自行选择别的撤退结果。
+
 #### 无可选退却城市时，所属势力首将整组离开战场：`0x08057A20 -> 0x0805E788`
 
 当前已闭合的严格边界是 `0x08057AA8` 在无目标城分支调用的
 `0x08057A20(root)`，且 root 同时满足 `0x08009040(root) != 0`、兵力非零、
-runtime-B `+0x08 bit 0x0040` 未置。`0x08057A20` 的全 ROM direct caller 只有
+runtime-B `+0x1A bit 0x0040` 未置。`0x08057A20` 的全 ROM direct caller 只有
 `0x08057CB8`、`0x08057CD2`。它先调用 `0x0805BD18(root)`；结果等于 `1` 时
 destination mode 为 `0`，否则为 `3`。随后在调用前保存 `linked-next`，按
 runtime-B `+0x0E` 次序对每个 member 调用
@@ -17332,7 +17421,7 @@ runtime-B `+0x0E` 次序对每个 member 调用
 2. root 的 `0x0805E3FC` 先以 `0x0805BC24(root)` 取得 source mode，并经
    `0x0805DBA4(source_mode, 10)` 扫 active ring；每个 runtime-B flags
    `bit 0x0008` 的 active root 都由 `0x0805AFA8` 对 `+0x15` 做饱和减 `10`。
-   root 兵力非零且 `+0x08 bit 0x0040` 未置时不进入资源搬运分支。
+   root 兵力非零且 `+0x1A bit 0x0040` 未置时不进入资源搬运分支。
 3. `0x0805AA40` 从 active ring 通用摘除 root，并通过
    `0x080BB1E4(root, *(u16*)0x0201CE48)` 重置 battle-init entry；
    `0x0805E080(root, destination_mode)` 改 mode，`0x0805CF0C` 执行同类单位清理，
@@ -17370,11 +17459,13 @@ runtime-B `+0x0E` 次序对每个 member 调用
 Python 严格实现为
 `gba_battle_force_head_no_city_group_exit_08057a20()`；它在任何写入前验证
 raw/object/BattleUnit 镜像、linked/active/retired 链、mode、兵力、scene flag 和
-供粮位。循环、重叠、缺失镜像、`bit 0x0040` 已置或未闭合形态均硬失败且零部分写入。
+供粮位。循环、重叠、缺失镜像、runtime-B `+0x1A bit 0x0040` 已置或未闭合形态
+均硬失败且零部分写入。
 `battle_gameplay_audit.py` 的 focused fixture 覆盖 mode 0/3、单 root、一个/两个
 member、active 链头/中段、既有退场链、scene flag 两值、init entry reset、
 其他 active root `+0x15: 0x32 -> 0x28`，并逐项断言 runtime-A、全局、RNG 与
-route-work 无变化。`0x0805815C/0x08058E28` 上层接入、`bit 0x0040` 资源搬运、
+route-work 无变化。`0x0805815C` 中上述 class 3、bit `0x20` 清零的无城入口已经
+接入；`0x0805815C` 其余分支、`0x08058E28`、runtime-B `+0x1A bit 0x0040` 资源搬运、
 `r2/r3 != 0`、普通 linked root 的 `0x0805E5AC/0x0805E618` 以及完整战场 COM
 仍保持开放，不能把本局部闭合表述为战争整体完成。
 

@@ -1632,6 +1632,8 @@ class BattleState:
     battle_attack_history: list = field(default_factory=list)
     last_force_head_no_city_group_exit: dict = field(default_factory=dict)
     force_head_no_city_group_exit_history: list = field(default_factory=list)
+    last_player_unit_no_city_exit: dict = field(default_factory=dict)
+    player_unit_no_city_exit_history: list = field(default_factory=list)
     engineering_hazard_cells: tuple = field(default_factory=tuple)
 
     # Battle-runtime provenance / shell mirrors.

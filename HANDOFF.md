@@ -103,18 +103,20 @@ git status --short --branch
 
 ## 建议的下一边界
 
-下一边界优先处理 `0x0805815C` 如何进入已经闭合的
-`0x08057A20 -> 0x0805E788 -> 0x0805E3FC/0x0805E6D0` 无城势力首将分支，并拆开
-仍开放的 `bit 0x0040` 资源搬运、普通 linked root、`r2/r3 != 0` 和 battle/round-end
-语义；不得把这些依赖压成默认结算。随后再处理 `0x08058E28`。先固定完整函数体、
-Thumb BL、direct caller、入口参数和 native return，再逐条记录取消、无目标城、追击、资源搬运、等待武将、
+下一边界优先处理 `0x0805815C` 的 runtime-B `+0x1A bit 0x20` 非零分支：
+`0x0803FE9C -> 0x0805C5DC/0x0805BE20 -> 0x08057D54/0x08058064`，并继续拆开
+仍开放的选城、class `1/2/4/5`、runtime-B `+0x1A bit 0x0040` 资源搬运、普通 linked root、
+`r2/r3 != 0` 和 battle/round-end 语义；不得把这些依赖压成默认结算。随后再处理
+`0x08058E28`。先固定完整函数体、Thumb BL、direct caller、入口参数和 native return，
+再逐条记录取消、无目标城、追击、资源搬运、等待武将、
 俘虏、runtime-A/B、battle/current-city work、route-work、action-end 和结果字节变化。
 缺少原始下层结果时继续显式报错，不得另选撤退类型、城市或结果作为 fallback。
 
 `0x08032EF0` 十一个 primary 顶层 wrapper、`0x0802C85C` 七个 enemy-target
 handler、`0x08056340` 落雷、三条停战谈判、`0x08057008` 即时撤退、
+`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20` 严格无城势力首将分支、
 `0x0803090C` 空格移动、`0x0802F7B4` local contact 和 `0x0802BF6C` 攻门已接入，
-不能重复列为待办。`0x0805815C/0x08058E28` 两条玩家撤退深层 tail、
+不能重复列为待办。`0x0805815C` 的其余分支、`0x08058E28` 玩家撤退深层 tail、
 `0x0804B7F4` 出阵 editor/materialize、`0x08030DE2` 中途接触 UI 时点、
 selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐月差分
 仍分别开放。
@@ -168,8 +170,9 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
 - `0x08032EF0` primary-menu dispatcher 已接入：固定 11 项 descriptor/pointer、
   visible mapping、command-1 predispatch/rebuild、cancel 和 handler return；它自身
   不拥有 readiness、action-end、位置、route 或伤害写入；`0x08057008` 已作为
-  executable 即时撤退接入，剩余具体边界是 `0x0805815C/0x08058E28` 两条玩家
-  撤退深层 tail、出阵 editor/materialize 和其余尚未闭合的 primary 下层本体。
+  executable 即时撤退接入，`0x0805815C` 的严格无城势力首将分支也已可执行。
+  剩余具体边界是 `0x0805815C` 的其余分支、`0x08058E28`、出阵
+  editor/materialize 和其余尚未闭合的 primary 下层本体。
 - `0x0802C85C` enemy-target dispatcher 已接入：固定 7 项 command/pointer、
   internal second availability、target/sentinel 坐标、visible mapping、bx-r3 寄存器桥
   和 handler 完整返回；BC54 outer/inner 两次 builder 独立。七个具体 handler 已全部
@@ -197,13 +200,17 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   `0x08058FB0` 直接走 `0x080572A0`，不误报为即时 `0x0805EA54` runtime-A 插城。
 - `0x08058EE8 -> 0x08057008` 即时撤退已按两段完整 ROM body、BL/caller、
   saved-LR、确认取消、mode-ring/selected 分流、action-end 与 members-first/root-last
-  战略插城接入；`0x0805815C/0x08058E28` 仍开放。
+  战略插城接入。
+- `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
+  全为敌方、所属势力首将无城分支已接入；四段 body、逐 call-site BL、caller、
+  saved-LR、prompt cache、两个 `0x08057A20` 落点、外层返回与失败零写均有
+  ROM/Unicorn/raw-diff 证据。其余 `0x0805815C` 分支和 `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
-  `r2=r3=0`、兵力非零、`bit 0x0040` 未置范围内严格接入；member-first/root-last、
+  `r2=r3=0`、兵力非零、runtime-B `+0x1A bit 0x0040` 未置范围内严格接入；member-first/root-last、
   active/retired 链、runtime-B、init reset/sentinel、occupancy、side bit 和零
   RNG/route 写入有 ROM/Unicorn/raw diff。`0x08009040` 已统一为所属势力 raw
   `+0x00` 首将判定，不是 linked-root 判定。
-- 当前 strategic audit `226/226`、battle gameplay audit `80/80`；六剧本
+- 当前 strategic audit `226/226`、battle gameplay audit `81/81`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
   battle save/load 和 war-flow UI 均通过；war-flow 的资源写回 fixture 已同步 object
@@ -215,8 +222,8 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
 
 下一轮应交付：
 
-- 从战场 COM 的剩余独立边界中选择一个完整闭环：`0x0805815C/0x08058E28` 两条
-  玩家撤退深层 tail、出阵
+- 从战场 COM 的剩余独立边界中选择一个完整闭环：`0x0805815C` 的 bit `0x20`
+  非零/选城/class `1/2/4/5` 分支、`0x08058E28`、出阵
   editor/materialize、完整 action priority 或 `0x080506E4` continuation。
   2C85C 七个 handler、32EF0 十一个 wrapper、落雷、`0x0804AE20`、`0x0803090C`、
   `0x0802F7B4` 和 `0x0802BF6C` 已闭合，但不得把这些局部 apply bridge 误报成

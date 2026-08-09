@@ -126,7 +126,7 @@ turn-order 接入和零 RNG 消耗。
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
 海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前实际
-结果为 `80/80`。即时撤退 fixture 固定 `0x08057008/0x0805ECA4` 两段完整 body、
+结果为 `81/81`。即时撤退 fixture 固定 `0x08057008/0x0805ECA4` 两段完整 body、
 BL 顺序、全部 direct caller 与 saved-LR epilogue；执行覆盖玩家取消零写、
 root-active 整 mode-ring、非 active 单 selected、members-first/root-last 战略插城、
 action-end、无 RNG/route/坐标写入，以及缺失或多余输入硬失败。落雷 fixture 固定
@@ -151,6 +151,12 @@ runtime-A/朝向不变和最终 linked-root action-end。
 `0/3`、单 root、一个/两个 member、active 链头/中段、既有 retired 链、scene
 occupancy gate、init entry reset、source-mode `+0x15` 扣减、side bit、零 RNG/
 route 写入，以及供粮位已置时失败零写。
+玩家无城退却入口 fixture 固定 `0x08058EE8/0x0805C558/0x0805815C/0x08057AA8`
+四段完整 body、逐 call-site BL、全部 direct caller 和三处 saved-LR；执行覆盖
+prompt cache 已/未初始化、`0x0805C5DC` 两值、`0x08057CB8/0x08057CD2` 两个
+`0x08057A20` 落点、最外层返回 `0`、完整势力首将整组退场写回，以及本方/中立
+邻城在任何写入前严格失败。最小 Unicorn 另从 `0x08058EE8` 原生执行到两处
+`0x08057A20` 边界，固定寄存器参数和 UI scratch/runtime work 前后差分。
 新增 local-target/gate fixture 固定 `0x0802F7B4`、`0x0802BF6C`、
 `0x0802BDB4`、`0x0802BB14`、`0x0805AFA8`、`0x0805AFEC` 及下层
 `0x080711D4/0x08071238` 的完整 body、BL 顺序和 caller；执行覆盖显式确认/取消、
