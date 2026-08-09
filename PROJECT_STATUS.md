@@ -62,7 +62,7 @@
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map、移动、显式可选接触确认与目标选择 | mid-step 接触 UI 时点和每个 transient state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、精确攻门、撤退、结算 | 其余 handler 的完整地址覆盖 |
-| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20` 严格无城势力首将整组退场及 bit20 自动/委任 primary→non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任、`0x0805DAC4 -> 0x0805DD80` linked-root 可见继任者替换、`0x08023780` 稳定候选顺序、TAIKI 与结果转换已接入并有 ROM fixture | primary 其余撤退/出阵 editor、`0x08058064` 多次手动继任 index 传递、linked manual widget、零 active successor 失败语义、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
+| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20` 严格无城势力首将整组退场及 bit20 自动/委任 primary→non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任及 `0x08058064` 多次提示/fresh-head 父循环、`0x0805DAC4 -> 0x0805DD80` linked-root 可见继任者替换、`0x08023780` 稳定候选顺序、TAIKI 与结果转换已接入并有 ROM fixture | primary 其余撤退/出阵 editor、linked manual widget、零 active successor 失败语义、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
 | Save/load 与 RNG continuation | 已实现并有回归覆盖 | runtime save/load 和 RNG seed 恢复 | 完整卡带 storage/UI 对等 |
 | 文本/localization/UI presenter | 已实现且许多局部闭合 | 多语言 runtime 和许多已解码 presenter helper | 完整 frame/input/DMA/VRAM 等价 |
 | 玩家可见事件日志 | 子系统级开放 | 部分 annual 和 strategic event 已记录 | 全部可见事件、干净 schema、无诊断泄漏 |
@@ -655,14 +655,17 @@ runtime 结果。
   伤病扣减、候选顺序、摘链重插、严格大于 tie-break 与零 RNG/route/global/runtime-A
   写入。`0x0805746C` 首 root mark `0` 与后续
   `0x08057A20` 无城 ordinary root 均有父链 focused fixture，fresh head、action-end/
-  零 action-end、RNG 与失败原子性已区分。`0x0805DAC4`、`0x0805D770`、
+  零 action-end、RNG 与失败原子性已区分。`0x08058064` 多次 manual 提示也已接入：
+  每次 DBFC 只取得一个显式 index，选择中间项后按重排 ring 重新读取 fresh head；
+  `[1,1]` fixture 固定 `middle -> last -> first -> FFFF`，state-copy trial/commit 的提示与
+  RNG 序列一致，缺失第二项或多余第三项均在真实首写前零变化失败。`0x0805DAC4`、`0x0805D770`、
   `0x0805DD80`、`0x080BFE8C` 的完整 body、BL、caller 与 Unicorn/raw diff 也已固定：唯一 member
   直接继任；automatic/delegated 双候选按忠诚差与 effective leadership/忠诚严格
   比较；replacement 接管 XY、兵力、`+0x14/+0x15/+0x16/+0x18`，保留自身
   `+0x17`，重建 linked root、active/retired head、inactive init entry 和 occupancy。
   无候选返回 `0xFFFF` 且无 fallback。supply-carry、linked 双候选 manual widget、
-  replacement 后仍有 mode successor、`0x08058064` 父循环的多次手动继任 index
-  传递、零 active candidate 的下游语义、`0x0200FDD8 != 0` 以及 `r2/r3 != 0`
+  replacement 后仍有 mode successor、零 active candidate 的下游语义、
+  `0x0200FDD8 != 0` 以及 `r2/r3 != 0`
   保持开放。
 - `0x08057F54` 自动同侧 non-primary support runner 已按原生 mode `0..5` 顺序严格
   接入：side 过滤、跳过 `0/3`、每项先保存 runtime-B `+0x0C` 再做
@@ -682,7 +685,7 @@ runtime 结果。
 开放的子系统行为：
 
 - `0x0805815C` 父链内的 linked 双候选 manual widget、replacement 后仍有 mode
-  successor、`0x08058064` 多次手动继任 index 传递、零 active candidate、dynamic
+  successor、零 active candidate、dynamic
   metric 后仍有 mode 后继、manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
@@ -837,14 +840,11 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   interactive flow 和四语言 battle save/load audit 通过；全部 110 个受版本控制 Python
   文件的 in-memory compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。
-- 普通 root 手动继任 fixture 已固定 `0x0805DC8E/0x080AF800/0x080AF594/`
-  `0x080AE4D8/0x080AE62C/0x080C609C` 的 body、BL、direct caller、raw pair packet、
-  `0x080AF800 -> 0x080AF594` 参数桥、index 到 officer id 的映射和 `0x00F5` 输入 mask；
-  B 被屏蔽并重试，A 接受当前 index，原生路径没有取消或 no-selection 返回。
-- 手动首项/中间项选择都进入 `0x0805DCEE` 共同 apply tail；focused raw diff 已固定
-  mode-ring 重挂、selected bit/init 写入、仅 selected 清除 runtime-B `+0x08 bit 0x0400`，
-  且 tail 前不写 battle state、不消耗 RNG、不改 route-work。缺失、`0xFFFF`、越界或
-  不会打开手动窗口的多余 index 都在 gameplay 首写前失败。
+- `0x08058064` 的 ROM body/七个 BL/direct caller 与 fresh-head 回环已固定；父级 focused
+  fixture 覆盖三候选 index `0/1`、第二次两候选 index `1`、选择后 ring 重排、每轮
+  `0x0803FE9C` fresh-head、共同 `0x0805DCEE` apply、state-copy/commit 提示和 RNG 等同。
+  缺失第二项、多余第三项、下层 `0xFFFF` 或越界 index 均在真实 gameplay 首写前失败，
+  runtime-A/B、城市、battle/init/global、单位、route-work 和 RNG 零变化。
 - `gba_battle_ai_regression.py` 当前在 scene-loop fixture 因 battle init-work raw
   mirror 未物化而被 `0x0804C818` 严格路径拒绝；command corpus 的 0x64-byte
   current-city-work raw 已显式物化，target-resolution 边界不负责合成剩余 mirror，

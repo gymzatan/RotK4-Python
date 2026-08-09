@@ -492,8 +492,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   建链；different-owner terminal successor 的零候选路径已按
   `r3=1 -> 0x08057CB8 -> 0x08057A20 -> 0x0805E618` 执行，不 action-end、不 pursuit、
   不推进 RNG，supply 失败保持首 root/result 零写。后续普通 root 无城且仅有一个
-  后继时也按 `0x0805AA40` 前移；bit `0x20` 为零则 `0x0805DBFC` 早退。linked
-  replacement、`0x08058064` 父循环多次手动继任 index 传递、dynamic metric 后仍有 mode 后继保持开放，
+  后继时也按 `0x0805AA40` 前移；bit `0x20` 为零则 `0x0805DBFC` 早退。多 active
+  后继的 manual index 已按每次 DBFC 提示逐项传入，选择后 `0x08058064` 从重排 ring
+  重新读 fresh head；linked replacement、dynamic metric 后仍有 mode 后继保持开放，
   不能转成默认退场。`0x08057944` terminal dynamic metric 已按完整 body、两个
   `0x080A8724` call-site 和五个 direct caller 接入：候选没有 tag `0x0A` 时读取 live
   city raw `+0x16`，最后一个并列最大值胜出；父链预检不缓存目标。focused fixture
@@ -535,11 +536,14 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `+0x08 bit0x0400` 清零和 init active 重建；同分保留表中第一项，count `0`
   直接 selector 返回 `0xFFFF`，全程不调用 RNG。`0x0805746C` mark `0` 保持 action-end
   先于 apply，`0x08057A20` 无城分支不 action-end、不 pursuit、不推进 RNG。
+  `0x08058064` 父循环按 `0x080580A4 -> 0x0803FE9C` 每轮读取 fresh head；三候选
+  index `1` 后第二次两候选再取 index `1` 的顺序固定为 `middle,last,first,FFFF`。
+  state-copy 与 commit 复用同一不可变输入 tuple，提示/RNG 序列相同；缺失或多余项零写失败。
   `0x0805D770/0x0805DAC4/0x0805DD80/0x080BFE8C` 的 body、BL、caller、零候选
   `0xFFFF`、automatic/delegated 双候选忠诚/统率选择、remaining member 重挂、
   replacement 字段复制与 `+0x17` 保留、active/retired head、inactive init entry 和
   occupancy 均有 Unicorn/raw fixture。linked 双候选 manual widget、replacement 后
-  仍有 mode successor、`0x08058064` 父循环多次手动继任 index 传递、
+  仍有 mode successor、
   非空 ring 但零 active candidate 的下游失败语义、`0x0200FDD8 != 0`、资源位和
   `r2/r3 != 0` 仍开放。
 - `0x08057F54` 自动 non-primary support runner 已按原生扫描顺序严格接入。
@@ -559,7 +563,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 仍需精确证明并接入：
 
 - `0x0805815C` 父链内的 linked 双候选 manual widget、replacement 后仍有 mode
-  successor、`0x08058064` 父循环多次手动继任 index 传递、非空 ring 零 active
+  successor、非空 ring 零 active
   candidate 下游、dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`

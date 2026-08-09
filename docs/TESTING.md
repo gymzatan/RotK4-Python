@@ -185,9 +185,15 @@ manual/nondelegated 另固定 `0x080AF800` body/BL/40 个 direct caller、
 `0x080AF594 index -> candidate[index]`、flags `0x11 -> mask 0x00F5`、B 被屏蔽后
 A 确认，以及首项/中间项复用 DBFC common apply tail。缺少 index、人工 `0xFFFF`
 或越界 index 必须在 gameplay 首写前失败且零变化。
+父级逐次提示 fixture 还必须固定 `0x080580A4 -> 0x0803FE9C` 每轮重读 fresh head：
+输入 `(0,)` 从首组三候选选择首项；输入 `(1,1)` 依次从
+`[first,middle,last]` 选择 `middle`、再从 `[first,last]` 选择 `last`，最终 fresh-head
+顺序为 `[middle,last,first,FFFF]`。state-copy trial 与 commit 的候选、索引、返回
+officer、提示次数和 RNG 序列必须完全相同；缺少第二项或多余第三项均须在真实
+gameplay 首写前失败，且第一项不得被隐式复用于下一提示。
 资源位已置、双候选 manual widget、replacement 后仍有 mode successor、
-`0x08058064` 父循环多次手动继任 index 传递、非空 ring 零 active candidate、
-`0x0200FDD8 != 0` 与 `r2/r3 != 0` 仍在任何 gameplay 写入前严格拒绝。
+非空 ring 零 active candidate、`0x0200FDD8 != 0` 与 `r2/r3 != 0` 仍在任何
+gameplay 写入前严格拒绝。
 strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 call-site BL、
 两个 direct caller 和 saved-LR；side `1` 执行 mode `0..5`，只读取 mode `4/5` head。
 有城形态以 mode `4` active→inactive 链固定 saved-next、inactive selector 零调用、

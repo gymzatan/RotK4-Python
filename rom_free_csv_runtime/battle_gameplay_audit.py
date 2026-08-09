@@ -13071,9 +13071,9 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         successor_marked: bool,
         successor_root_count: int = 1,
     ) -> tuple[BattleFixture, Any, Any, int]:
-        if int(successor_root_count) not in (1, 2):
+        if int(successor_root_count) not in (1, 2, 3):
             raise AssertionError(
-                '0x08058064 successor fixture supports one or two successor roots'
+                '0x08058064 successor fixture supports one to three successor roots'
             )
         fixture = new_fixture(
             human_owner=True,
@@ -13267,6 +13267,341 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     ):
         raise AssertionError(
             f"0x08058064 two-root fresh-head/apply loop mismatch: {successor_trace}"
+        )
+
+    def make_parent_root_ordinary(fixture: BattleFixture, ring_ids: tuple[int, ...]) -> None:
+        root = fixture.target
+        force = fixture.state.get_force(int(root.force_id))
+        if force is None:
+            raise AssertionError('0x08058064 parent manual fixture force missing')
+        replacement = next(
+            (
+                int(officer.id)
+                for officer in fixture.state.officers
+                if int(getattr(officer, 'force_id', -1)) == int(root.force_id)
+                and int(officer.id) not in set(ring_ids)
+            ),
+            None,
+        )
+        if replacement is None:
+            raise AssertionError(
+                '0x08058064 parent manual fixture has no external force head'
+            )
+        force_raw = bytearray(bytes(force.gba_runtime_raw_record))
+        force_raw[:2] = int(replacement).to_bytes(2, 'little')
+        force.gba_runtime_raw_record = bytes(force_raw)
+        force.head_officer_id = int(replacement)
+
+    def set_parent_successor_bit20(
+        fixture: BattleFixture,
+        successor_rows: tuple[tuple[Any, Any], ...],
+    ) -> None:
+        runtime_b = bytearray(bytes(fixture.state.gba_officer_runtime_b_table_raw))
+        for successor, successor_unit in successor_rows:
+            successor_id = int(successor.id)
+            start = (successor_id - 1) * 0x1C
+            record = bytearray(runtime_b[start:start + 0x1C])
+            flags = int.from_bytes(record[0x1A:0x1C], 'little') | 0x0020
+            record[0x1A:0x1C] = int(flags).to_bytes(2, 'little')
+            runtime_b[start:start + 0x1C] = record
+            successor.gba_runtime_b_raw_record = bytes(record)
+            successor.battle_runtime_flags1a = int(flags)
+            successor_unit.battle_runtime_flags1a = int(flags)
+        fixture.state.gba_officer_runtime_b_table_raw = bytes(runtime_b)
+
+    parent_first_fx, _parent_first_successor, _parent_first_unit, parent_first_city = (
+        prepare_successor_root_fixture(
+            successor_marked=True,
+            successor_root_count=3,
+        )
+    )
+    parent_first_root = parent_first_fx.target
+    parent_first_root.martial = 1
+    parent_first_root.intelligence = 1
+    parent_first_ids = tuple(
+        int(row[0].id) for row in parent_first_fx.defenders[1:4]
+    )
+    make_parent_root_ordinary(
+        parent_first_fx,
+        (int(parent_first_root.id),) + parent_first_ids,
+    )
+    parent_first_trace = gba_battle_player_unit_no_city_exit_0805815c(
+        parent_first_fx.state,
+        parent_first_fx.battle,
+        int(parent_first_root.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=parent_first_city,
+        manual_successor_selector_indexes_080af594=(0,),
+    )
+    parent_first_prompts = tuple(
+        parent_first_trace.get(
+            'manual_successor_prompt_preflights_080af594',
+            (),
+        )
+        or ()
+    )
+    parent_first_applies = tuple(
+        parent_first_trace.get('successor_root_applies_08058064', ()) or ()
+    )
+    parent_first_loop = dict(
+        parent_first_trace.get('unit_loop_08058064', {}) or {}
+    )
+    parent_first_atomic = dict(
+        parent_first_trace.get('atomic_parent_preflight_08058064', {}) or {}
+    )
+    if (
+        len(parent_first_prompts) != 1
+        or tuple(
+            dict(parent_first_prompts[0]).get(
+                'candidate_officer_ids_08040834',
+                (),
+            )
+            or ()
+        ) != parent_first_ids
+        or int(
+            dict(parent_first_prompts[0]).get(
+                'selector_index_080af594',
+                -1,
+            )
+        ) != 0
+        or int(
+            dict(parent_first_prompts[0]).get(
+                'selected_officer_id_080af800',
+                -1,
+            )
+        ) != parent_first_ids[0]
+        or tuple(
+            int(dict(row).get('fresh_head_0803fe9c', -1))
+            for row in parent_first_applies
+        ) != parent_first_ids
+        or tuple(
+            parent_first_loop.get('fresh_head_reads_after_first_apply', ()) or ()
+        ) != parent_first_ids + (0xFFFF,)
+        or tuple(
+            parent_first_loop.get('manual_successor_selector_indexes_080af594', ())
+            or ()
+        ) != (0,)
+        or not bool(
+            parent_first_atomic.get(
+                'preflight_commit_manual_prompt_sequence_match',
+                False,
+            )
+        )
+    ):
+        raise AssertionError(
+            '0x08058064 parent first-candidate manual successor mismatch: '
+            f'{parent_first_trace}'
+        )
+
+    parent_multi_fx, _parent_multi_successor, _parent_multi_unit, parent_multi_city = (
+        prepare_successor_root_fixture(
+            successor_marked=False,
+            successor_root_count=3,
+        )
+    )
+    parent_multi_root = parent_multi_fx.target
+    parent_multi_root.martial = 1
+    parent_multi_root.intelligence = 1
+    parent_multi_rows = tuple(parent_multi_fx.defenders[1:4])
+    for current_successor, _current_unit in parent_multi_rows:
+        current_successor.martial = 1
+        current_successor.intelligence = 1
+    set_parent_successor_bit20(parent_multi_fx, parent_multi_rows)
+    parent_multi_ids = tuple(int(row[0].id) for row in parent_multi_rows)
+    make_parent_root_ordinary(
+        parent_multi_fx,
+        (int(parent_multi_root.id),) + parent_multi_ids,
+    )
+    parent_multi_rng_before = int(rng.get_seed32())
+    parent_multi_route_before = repr((
+        parent_multi_fx.battle.route_score_grid,
+        parent_multi_fx.battle.route_reverse_dir_buffer,
+        parent_multi_fx.battle.route_work_snapshot,
+        parent_multi_fx.battle.last_route_build,
+    ))
+    parent_multi_trace = gba_battle_player_unit_no_city_exit_0805815c(
+        parent_multi_fx.state,
+        parent_multi_fx.battle,
+        int(parent_multi_root.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=parent_multi_city,
+        manual_successor_selector_indexes_080af594=(1, 1),
+    )
+    parent_multi_prompts = tuple(
+        parent_multi_trace.get(
+            'manual_successor_prompt_preflights_080af594',
+            (),
+        )
+        or ()
+    )
+    parent_multi_applies = tuple(
+        parent_multi_trace.get('successor_root_applies_08058064', ()) or ()
+    )
+    parent_multi_loop = dict(
+        parent_multi_trace.get('unit_loop_08058064', {}) or {}
+    )
+    parent_multi_atomic = dict(
+        parent_multi_trace.get('atomic_parent_preflight_08058064', {}) or {}
+    )
+    parent_multi_route_after = repr((
+        parent_multi_fx.battle.route_score_grid,
+        parent_multi_fx.battle.route_reverse_dir_buffer,
+        parent_multi_fx.battle.route_work_snapshot,
+        parent_multi_fx.battle.last_route_build,
+    ))
+    expected_parent_multi_fresh = (
+        parent_multi_ids[1],
+        parent_multi_ids[2],
+        parent_multi_ids[0],
+    )
+    expected_parent_multi_prompt_rows = (
+        (
+            int(parent_multi_root.id),
+            parent_multi_ids,
+            1,
+            parent_multi_ids[1],
+        ),
+        (
+            parent_multi_ids[1],
+            (parent_multi_ids[0], parent_multi_ids[2]),
+            1,
+            parent_multi_ids[2],
+        ),
+    )
+    actual_parent_multi_prompt_rows = tuple(
+        (
+            int(dict(row).get('outgoing_root_officer_id', -1)),
+            tuple(
+                dict(row).get('candidate_officer_ids_08040834', ()) or ()
+            ),
+            int(dict(row).get('selector_index_080af594', -1)),
+            int(dict(row).get('selected_officer_id_080af800', -1)),
+        )
+        for row in parent_multi_prompts
+    )
+    if (
+        actual_parent_multi_prompt_rows != expected_parent_multi_prompt_rows
+        or tuple(
+            int(dict(row).get('fresh_head_0803fe9c', -1))
+            for row in parent_multi_applies
+        ) != expected_parent_multi_fresh
+        or tuple(
+            parent_multi_loop.get('fresh_head_reads_after_first_apply', ()) or ()
+        ) != expected_parent_multi_fresh + (0xFFFF,)
+        or tuple(
+            parent_multi_loop.get('manual_successor_selector_indexes_080af594', ())
+            or ()
+        ) != (1, 1)
+        or tuple(
+            dict(parent_multi_applies[0]).get(
+                'mode_order_after_apply_0805dcee',
+                (),
+            )
+            or ()
+        ) != (parent_multi_ids[2], parent_multi_ids[0])
+        or dict(parent_multi_applies[0]).get(
+            'manual_successor_selector_index_080af594'
+        ) != 1
+        or not bool(
+            parent_multi_atomic.get(
+                'preflight_commit_manual_prompt_sequence_match',
+                False,
+            )
+        )
+        or int.from_bytes(
+            bytes(parent_multi_fx.battle.gba_current_city_work_raw)[0x06:0x08],
+            'little',
+        ) != 0xFFFF
+        or int(rng.get_seed32()) != _rng_seed_after_calls(parent_multi_rng_before, 4)
+        or parent_multi_route_after != parent_multi_route_before
+    ):
+        raise AssertionError(
+            '0x08058064 parent multi-prompt successor order mismatch: '
+            f'{parent_multi_trace}'
+        )
+
+    parent_missing_fx, _missing_successor, _missing_unit, parent_missing_city = (
+        prepare_successor_root_fixture(
+            successor_marked=False,
+            successor_root_count=3,
+        )
+    )
+    parent_missing_root = parent_missing_fx.target
+    parent_missing_root.martial = 1
+    parent_missing_root.intelligence = 1
+    parent_missing_rows = tuple(parent_missing_fx.defenders[1:4])
+    for current_successor, _current_unit in parent_missing_rows:
+        current_successor.martial = 1
+        current_successor.intelligence = 1
+    set_parent_successor_bit20(parent_missing_fx, parent_missing_rows)
+    parent_missing_ids = tuple(
+        int(row[0].id) for row in parent_missing_fx.defenders[1:4]
+    )
+    make_parent_root_ordinary(
+        parent_missing_fx,
+        (int(parent_missing_root.id),) + parent_missing_ids,
+    )
+    parent_missing_before = manual_gameplay_snapshot(parent_missing_fx)
+    parent_missing_rng_before = int(rng.get_seed32())
+    try:
+        gba_battle_player_unit_no_city_exit_0805815c(
+            parent_missing_fx.state,
+            parent_missing_fx.battle,
+            int(parent_missing_root.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+            manual_preselector_result_080bf948=0,
+            manual_city_selector_result_080bf7d8=parent_missing_city,
+            manual_successor_selector_indexes_080af594=(1,),
+        )
+    except ValueError as exc:
+        if 'manual successor prompt 1' not in str(exc):
+            raise AssertionError(
+                f'unexpected 0x08058064 missing second prompt rejection: {exc}'
+            ) from exc
+    else:
+        raise AssertionError(
+            '0x08058064 reused the first selector index for a second prompt'
+        )
+    if (
+        manual_gameplay_snapshot(parent_missing_fx) != parent_missing_before
+        or int(rng.get_seed32()) != parent_missing_rng_before
+    ):
+        raise AssertionError(
+            '0x08058064 missing second prompt input performed a partial write'
+        )
+    try:
+        gba_battle_player_unit_no_city_exit_0805815c(
+            parent_missing_fx.state,
+            parent_missing_fx.battle,
+            int(parent_missing_root.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+            manual_preselector_result_080bf948=0,
+            manual_city_selector_result_080bf7d8=parent_missing_city,
+            manual_successor_selector_indexes_080af594=(1, 1, 0),
+        )
+    except ValueError as exc:
+        if 'received unused manual successor selector indexes' not in str(exc):
+            raise AssertionError(
+                f'unexpected 0x08058064 unused prompt rejection: {exc}'
+            ) from exc
+    else:
+        raise AssertionError('0x08058064 accepted an unused third selector index')
+    if (
+        manual_gameplay_snapshot(parent_missing_fx) != parent_missing_before
+        or int(rng.get_seed32()) != parent_missing_rng_before
+    ):
+        raise AssertionError(
+            '0x08058064 unused prompt input performed a partial write'
         )
 
     def prepare_metric_successor_fixture(
