@@ -856,6 +856,16 @@ GBA_BATTLE_GROUP_EXIT_ROM_BODY_SHA256 = {
     "0805E6D0_linked_member_exit_apply": (0x0805E6D0, 0x0805E788, "ace6aa64a64da57ac2c77172c7ced9cbbffbe4e8842ecf9c74c5f9585c276986"),
     "0805E788_defeated_officer_apply": (0x0805E788, 0x0805E820, "48bd88f1a330a1cf32d8dd41e3d42d593b4e5504b6d57633eda13dc579b6bc89"),
     "0805D8B4_successor_score_selector": (0x0805D8B4, 0x0805DAC4, "81ccdea6574d6541e0fa058eb05b666cb4528fda87dc82dfbfd2b7adca1ebbba"),
+    "0807F5B0_variadic_text_formatter": (0x0807F5B0, 0x0807F5F0, "1eb8535d61ada7092d6e1949087c404c2f46e1163384ab832e2b77a7c9b094ec"),
+    "080473E8_battle_label_resource_refresh": (0x080473E8, 0x0804741C, "882702a7a162e6c7d9144905558e88cae190ae752acf6c0f2969e2b6830f9b0b"),
+    "080AF800_u16_list_value_wrapper": (0x080AF800, 0x080AF8AC, "56092530b5a712f9fd5a6ffa9d3a6851fb926e4ed124b508925aa980fd0622be"),
+    "080AF594_generic_u16_list_selector": (0x080AF594, 0x080AF768, "bdd7c7683befe2d34d1194dd28645d8d2702b664ac727a33a9d757fdf2a14c94"),
+    "080AE4D8_selector_object_materializer": (0x080AE4D8, 0x080AE62C, "f37a4206e83dbf47b3778435257bcfa8d9b0e14d41a97264b5ada20a2832140a"),
+    "080AE62C_selector_object_runner": (0x080AE62C, 0x080AEBC4, "bd77ab2f7610fec5a74f8ceae601bba2fa97ebc55f8f3941522a4d6028405b41"),
+    "080C609C_selector_input_runner": (0x080C609C, 0x080C6478, "4e4b178469edf9c415daf0acee84903c0198b87e897c85d9a5d6098ccbf954bb"),
+    "080D0FF0_selector_cancel_field_setter": (0x080D0FF0, 0x080D1018, "a3f8d164e159359fa11910402035ae75ca88889f9913cf051ff272e6157d8664"),
+    "080D11C8_selector_input_mask_setter": (0x080D11C8, 0x080D11EC, "359f7409386a8439f266d3811d033b134a64ccd568ad7f2c2fb0d24aa02f99a5"),
+    "080D1804_selector_input_mask_getter": (0x080D1804, 0x080D1818, "c45d8406f98f91d78502d8cca4586e9383b7d4c7b30e7b3b50530f9ac2ab5afe"),
     "0805D770_linked_successor_auto_selector": (0x0805D770, 0x0805D8B4, "138f90324474e358cf038e89e0670dc502cf43b6ae55a7342423bf10956b8a3d"),
     "0805DAC4_linked_successor_selector": (0x0805DAC4, 0x0805DB20, "5873866dce4e1dbe46d4e5bc28d6201750af8bc313b8b000c17ace2cc90b1bc7"),
     "0805DD80_linked_successor_apply": (0x0805DD80, 0x0805E074, "976d5d9df06f57c6129bce3606ce4c520cfcfe90a0d482c39aaa6105c6588b9f"),
@@ -976,6 +986,19 @@ GBA_BATTLE_GROUP_EXIT_BL_CALLS = {
         (0x0805D9DA, 0x08006C64), (0x0805D9FE, 0x08006AF4),
         (0x0805DA0E, 0x080CBFB0), (0x0805DA26, 0x08006BAC),
         (0x0805DA4C, 0x08009000), (0x0805DA56, 0x08009120),
+    ),
+    0x0807F5B0: (
+        (0x0807F5C6, 0x080B4FB8), (0x0807F5CE, 0x0806AC00),
+    ),
+    0x080473E8: (
+        (0x080473F6, 0x08034DB0), (0x08047404, 0x080013C8),
+    ),
+    0x080AF800: (
+        (0x080AF82A, 0x080C7850), (0x080AF86C, 0x080AF594),
+    ),
+    0x080AE4D8: (
+        (0x080AE578, 0x080D0FF0), (0x080AE5CE, 0x080CBB6C),
+        (0x080AE60A, 0x0806AB70),
     ),
     0x0805DBFC: (
         (0x0805DC14, 0x0805BC24), (0x0805DC22, 0x0803FE9C),
@@ -1148,6 +1171,25 @@ GBA_BATTLE_GROUP_EXIT_DIRECT_CALLERS = {
         0x0805F09A,
     ),
     0x0805D8B4: (0x0805DCE6,),
+    0x080AF800: (
+        0x08051D66, 0x0805927C, 0x0805DCBA, 0x0806541A,
+        0x08065DDA, 0x080732C6, 0x0807370C, 0x0807412A,
+        0x080777C0, 0x080806F2, 0x08087494, 0x080929BA,
+        0x08092F3E, 0x08094680, 0x08094FC6, 0x080954C2,
+        0x080965B4, 0x08098308, 0x08098F3A, 0x080991C2,
+        0x0809927E, 0x08099C24, 0x0809EEAE, 0x0809EFCE,
+        0x080A0C60, 0x080A1CD4, 0x080A1F90, 0x080A2338,
+        0x080A2698, 0x080A3208, 0x080A37C6, 0x080A3BB2,
+        0x080A3C52, 0x080A47F8, 0x080A4F5E, 0x080A597A,
+        0x080A6336, 0x080B837C, 0x080C585E, 0x080C5BE8,
+    ),
+    0x080AF594: (0x080AF7E0, 0x080AF86C),
+    0x080AE4D8: (0x0804EFBA, 0x080AF702, 0x080B7E4E),
+    0x080AE62C: (0x0804F0AE, 0x080AF716, 0x080B8640),
+    0x080473E8: (
+        0x08047496, 0x0804B3AE, 0x08058AA0, 0x0805928A,
+        0x0805DCC2,
+    ),
     0x0805D770: (0x0805DB0A,),
     0x0805DAC4: (0x08031622, 0x0805E66A, 0x0805F0CA),
     0x0805DD80: (
@@ -13968,7 +14010,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             manual_city_selector_result_080bf7d8=nonterminal_city_id,
         )
     except ValueError as exc:
-        if 'multi-candidate manual/nondelegated widget' not in str(exc):
+        if 'per-prompt manual successor index sequence' not in str(exc):
             raise AssertionError(
                 f'unexpected 0x08058064 non-terminal mark-0 rejection: {exc}'
             ) from exc
@@ -14215,7 +14257,9 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         scene_active_0201ce48=1,
         scene_active_0201ce70=1,
     )
-    multi_selection = dict(multi_trace.get('successor_selection_0805d8b4', {}) or {})
+    multi_selection = dict(
+        multi_trace.get('successor_selection_0805dc8e_0805d8b4', {}) or {}
+    )
     multi_rows = tuple(multi_selection.get('score_rows', ()) or ())
     multi_runtime_b = bytes(multi_fx.state.gba_officer_runtime_b_table_raw)
     multi_flags08 = tuple(
@@ -14256,6 +14300,261 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         or not bool(multi_trace.get('route_work_unchanged', False))
     ):
         raise AssertionError(f'0x0805D8B4 three-root automatic selection mismatch: {multi_trace}')
+
+    manual_middle_fx = new_fixture(
+        human_owner=True,
+        bit20=True,
+        delegated=False,
+        manual_candidates=True,
+        successor_root_count=3,
+    )
+    manual_middle_root, manual_middle_candidates = configure_ordinary_successor_scores(
+        manual_middle_fx,
+        (
+            (20, 3, 10, 20, 20, 20, 20),
+            (30, 1, 60, 90, 90, 90, 90),
+            (40, 2, 20, 30, 30, 30, 30),
+        ),
+    )
+    manual_middle_ids = tuple(
+        int(row[0].id) for row in manual_middle_candidates
+    )
+    manual_middle_runtime_a_before = bytes(
+        manual_middle_fx.state.gba_officer_runtime_a_table_raw
+    )
+    manual_middle_global_before = bytes(
+        manual_middle_fx.state.gba_global_02013500_raw
+    )
+    manual_middle_rng_before = int(rng.get_seed32())
+    manual_middle_route_before = repr((
+        manual_middle_fx.battle.route_score_grid,
+        manual_middle_fx.battle.route_reverse_dir_buffer,
+        manual_middle_fx.battle.route_work_snapshot,
+        manual_middle_fx.battle.last_route_build,
+    ))
+    manual_middle_trace = (
+        battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+            manual_middle_fx.state,
+            manual_middle_fx.battle,
+            int(manual_middle_root.id),
+            0,
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            manual_successor_selector_index_080af594=1,
+        )
+    )
+    manual_middle_selection = dict(
+        manual_middle_trace.get(
+            'successor_selection_0805dc8e_0805d8b4',
+            {},
+        )
+        or {}
+    )
+    manual_middle_input = dict(
+        manual_middle_selection.get('input_semantics', {}) or {}
+    )
+    manual_middle_runtime_b = bytes(
+        manual_middle_fx.state.gba_officer_runtime_b_table_raw
+    )
+    manual_middle_flags08 = tuple(
+        int.from_bytes(
+            manual_middle_runtime_b[
+                (officer_id - 1) * 0x1C + 0x08:
+                (officer_id - 1) * 0x1C + 0x0A
+            ],
+            'little',
+        )
+        for officer_id in manual_middle_ids
+    )
+    manual_middle_route_after = repr((
+        manual_middle_fx.battle.route_score_grid,
+        manual_middle_fx.battle.route_reverse_dir_buffer,
+        manual_middle_fx.battle.route_work_snapshot,
+        manual_middle_fx.battle.last_route_build,
+    ))
+    if (
+        tuple(manual_middle_selection.get('candidate_officer_ids_in_table_order', ()) or ())
+        != manual_middle_ids
+        or tuple(manual_middle_selection.get('candidate_table_u16_with_sentinel', ()) or ())
+        != manual_middle_ids + (0xFFFF,)
+        or int(manual_middle_selection.get('selector_index_u16', -1)) != 1
+        or int(manual_middle_selection.get('return_value_u16', -1))
+        != manual_middle_ids[1]
+        or int(manual_middle_trace.get('promoted_successor_officer_id', -1))
+        != manual_middle_ids[1]
+        or int(
+            manual_middle_trace.get(
+                'successor_common_apply_tail_addr_0805dcee',
+                0,
+            )
+        )
+        != 0x0805DCEE
+        or not bool(
+            manual_middle_trace.get(
+                'manual_and_automatic_share_apply_tail',
+                False,
+            )
+        )
+        or tuple(
+            manual_middle_trace.get(
+                'same_mode_chain_after_0805aa40_0805a924',
+                (),
+            )
+            or ()
+        )
+        != (manual_middle_ids[1], manual_middle_ids[0], manual_middle_ids[2])
+        or int(manual_middle_input.get('ui_flags_u8', -1)) != 0x11
+        or int(manual_middle_input.get('ui_object_field_6e_u16', -1)) != 0
+        or int(manual_middle_input.get('selector_descriptor_mask_u16', -1))
+        != 0x00F5
+        or bool(manual_middle_input.get('cancel_reachable', True))
+        or bool(manual_middle_input.get('no_selection_reachable', True))
+        or tuple(bool(value & 0x0400) for value in manual_middle_flags08)
+        != (True, False, True)
+        or bytes(manual_middle_fx.state.gba_officer_runtime_a_table_raw)
+        != manual_middle_runtime_a_before
+        or bytes(manual_middle_fx.state.gba_global_02013500_raw)
+        != manual_middle_global_before
+        or int(rng.get_seed32()) != manual_middle_rng_before
+        or manual_middle_route_after != manual_middle_route_before
+        or bool(manual_middle_trace.get('rng_changed', True))
+        or not bool(manual_middle_trace.get('route_work_unchanged', False))
+    ):
+        raise AssertionError(
+            '0x0805DC8E middle manual selection/common apply mismatch: '
+            f'{manual_middle_trace}'
+        )
+
+    manual_first_fx = new_fixture(
+        human_owner=True,
+        bit20=True,
+        delegated=False,
+        manual_candidates=True,
+        successor_root_count=3,
+    )
+    manual_first_root, manual_first_candidates = configure_ordinary_successor_scores(
+        manual_first_fx,
+        ((30, 2, 20, 60, 60, 60, 60),) * 3,
+    )
+    manual_first_ids = tuple(int(row[0].id) for row in manual_first_candidates)
+    manual_first_trace = (
+        battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+            manual_first_fx.state,
+            manual_first_fx.battle,
+            int(manual_first_root.id),
+            0,
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            manual_successor_selector_index_080af594=0,
+        )
+    )
+    manual_first_selection = dict(
+        manual_first_trace.get(
+            'successor_selection_0805dc8e_0805d8b4',
+            {},
+        )
+        or {}
+    )
+    if (
+        int(manual_first_selection.get('return_value_u16', -1))
+        != manual_first_ids[0]
+        or tuple(
+            manual_first_trace.get(
+                'same_mode_chain_after_0805aa40_0805a924',
+                (),
+            )
+            or ()
+        )
+        != manual_first_ids
+    ):
+        raise AssertionError(
+            f'0x0805DC8E first manual selection mismatch: {manual_first_trace}'
+        )
+
+    masked_b_then_a = commands_module.gba_selector_runner_080c609c(
+        0x12,
+        current_cell=1,
+        width=1,
+        height=3,
+        input_results_080010cc=[
+            commands_module.GBA_INPUT_KEY_B,
+            commands_module.GBA_INPUT_KEY_A,
+        ],
+        input_mask_results_080d1804=[0x00F5, 0x00F5],
+    )
+    masked_input_rows = tuple(
+        row
+        for row in tuple(masked_b_then_a.get('trace', ()) or ())
+        if 'effective_key' in row
+    )
+    if (
+        int(masked_b_then_a.get('result', -1)) != 1
+        or tuple(
+            (int(row.get('effective_key', -1)), str(row.get('branch', '')))
+            for row in masked_input_rows
+        )
+        != ((0, 'ignored'), (commands_module.GBA_INPUT_KEY_A, 'accept'))
+    ):
+        raise AssertionError(
+            f'0x0805DC8E 0x00F5 B-mask/retry mismatch: {masked_b_then_a}'
+        )
+
+    manual_missing_fx = new_fixture(
+        human_owner=True,
+        bit20=True,
+        delegated=False,
+        manual_candidates=True,
+        successor_root_count=3,
+    )
+    manual_missing_root, manual_missing_candidates = configure_ordinary_successor_scores(
+        manual_missing_fx,
+        ((30, 2, 20, 60, 60, 60, 60),) * 3,
+    )
+    manual_missing_ids = tuple(int(row[0].id) for row in manual_missing_candidates)
+    manual_missing_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+        manual_missing_fx.state,
+        manual_missing_fx.battle,
+    )
+    try:
+        battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+            manual_missing_fx.state,
+            manual_missing_fx.battle,
+            int(manual_missing_root.id),
+            0,
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+        )
+    except ValueError as exc:
+        if 'requires explicit selector_index_080af594' not in str(exc):
+            raise AssertionError(
+                f'unexpected 0x0805DC8E missing-input rejection: {exc}'
+            ) from exc
+    else:
+        raise AssertionError('0x0805DC8E accepted a missing manual selector index')
+    manual_missing_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+        manual_missing_fx.state,
+        manual_missing_fx.battle,
+    )
+    if manual_missing_after != manual_missing_before:
+        raise AssertionError('0x0805DC8E missing input performed a partial write')
+    for invalid_index, expected_text in (
+        (0xFFFF, 'native B/cancel cannot return 0xFFFF'),
+        (len(manual_missing_ids), 'is outside'),
+    ):
+        try:
+            battle_loop_module._battle_ordinary_successor_manual_select_0805dc8e(
+                manual_missing_ids,
+                invalid_index,
+            )
+        except ValueError as exc:
+            if expected_text not in str(exc):
+                raise AssertionError(
+                    f'unexpected 0x0805DC8E invalid-index rejection: {exc}'
+                ) from exc
+        else:
+            raise AssertionError(
+                f'0x0805DC8E accepted invalid selector index {invalid_index}'
+            )
 
     tie_fx = new_fixture(
         human_owner=False,

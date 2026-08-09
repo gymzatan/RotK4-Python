@@ -493,7 +493,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `r3=1 -> 0x08057CB8 -> 0x08057A20 -> 0x0805E618` 执行，不 action-end、不 pursuit、
   不推进 RNG，supply 失败保持首 root/result 零写。后续普通 root 无城且仅有一个
   后继时也按 `0x0805AA40` 前移；bit `0x20` 为零则 `0x0805DBFC` 早退。linked
-  replacement、multi-candidate manual/nondelegated widget、dynamic metric 后仍有 mode 后继保持开放，
+  replacement、`0x08058064` 父循环多次手动继任 index 传递、dynamic metric 后仍有 mode 后继保持开放，
   不能转成默认退场。`0x08057944` terminal dynamic metric 已按完整 body、两个
   `0x080A8724` call-site 和五个 direct caller 接入：候选没有 tag `0x0A` 时读取 live
   city raw `+0x16`，最后一个并列最大值胜出；父链预检不缓存目标。focused fixture
@@ -527,7 +527,10 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   20 个 BL、五个 direct caller 和 raw diff 已固定：direct bit `0x20`
   为零时早退，但 `0x0805AA40` 已使 head 前移；bit 非零且唯一后继时重建后继 bit、
   runtime-B `+0x08` 与 init slot/active；bit 非零且 active root 多于一名的
-  automatic/delegated 分支已按 `0x0805D8B4` 完整 `u16` 评分接入。三 root fixture
+  automatic/delegated 分支已按 `0x0805D8B4` 完整 `u16` 评分接入；
+  manual/nondelegated 分支已按 `0x0805DC8E -> 0x080AF800` 接受显式
+  `0x080AF594` 索引。flags `0x11` 生成 `0x00F5` input mask，B 被屏蔽并重试、
+  A 确认当前索引；首项/中间项均从 `0x0805DCEE` 复用相同 bit/init apply tail。三 root fixture
   固定中间候选择优、摘链后插为 head、其余 root 相对顺序、伤病扣减、selected
   `+0x08 bit0x0400` 清零和 init active 重建；同分保留表中第一项，count `0`
   直接 selector 返回 `0xFFFF`，全程不调用 RNG。`0x0805746C` mark `0` 保持 action-end
@@ -536,7 +539,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `0xFFFF`、automatic/delegated 双候选忠诚/统率选择、remaining member 重挂、
   replacement 字段复制与 `+0x17` 保留、active/retired head、inactive init entry 和
   occupancy 均有 Unicorn/raw fixture。linked 双候选 manual widget、replacement 后
-  仍有 mode successor、ordinary multi-candidate manual/nondelegated widget、
+  仍有 mode successor、`0x08058064` 父循环多次手动继任 index 传递、
   非空 ring 但零 active candidate 的下游失败语义、`0x0200FDD8 != 0`、资源位和
   `r2/r3 != 0` 仍开放。
 - `0x08057F54` 自动 non-primary support runner 已按原生扫描顺序严格接入。
@@ -556,7 +559,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 仍需精确证明并接入：
 
 - `0x0805815C` 父链内的 linked 双候选 manual widget、replacement 后仍有 mode
-  successor、ordinary multi-candidate manual/nondelegated widget、非空 ring 零 active
+  successor、`0x08058064` 父循环多次手动继任 index 传递、非空 ring 零 active
   candidate 下游、dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`

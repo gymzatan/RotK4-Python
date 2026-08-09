@@ -500,6 +500,17 @@ GBA_BATTLE_LINKED_MEMBER_EXIT_APPLY_ADDR = 0x0805E6D0
 GBA_BATTLE_LINKED_SUCCESSOR_SELECTOR_ADDR = 0x0805DAC4
 GBA_BATTLE_LINKED_SUCCESSOR_AUTO_SELECTOR_ADDR = 0x0805D770
 GBA_BATTLE_ORDINARY_SUCCESSOR_AUTO_SELECTOR_ADDR = 0x0805D8B4
+GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_BRANCH_ADDR = 0x0805DC8E
+GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_WRAPPER_ADDR = 0x080AF800
+GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_INDEX_SELECTOR_ADDR = 0x080AF594
+GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_FORMAT_ADDR = 0x081E4B68
+GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_FORMAT_ARG_ADDR = 0x081E1A88
+GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_CANDIDATE_TABLE_ADDR = 0x020106A8
+GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_TEXT_BUFFER_ADDR = 0x0201059C
+GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_UI_OBJECT_ADDR = 0x0201C770
+GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_UI_AUX_ADDR = 0x0201C7E8
+GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_INPUT_WORK_ADDR = 0x0201C2C0
+GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_RESULT_WORK_ADDR = 0x02022618
 GBA_BATTLE_LINKED_SUCCESSOR_APPLY_ADDR = 0x0805DD80
 GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_SELECTOR_ADDR = 0x080BFE8C
 GBA_BATTLE_EXIT_RUNTIME_CLEAR_ADDR = 0x0805CF0C
@@ -5046,6 +5057,138 @@ def _battle_ordinary_successor_auto_select_0805d8b4(
     }
 
 
+def _battle_ordinary_successor_manual_select_0805dc8e(
+    candidate_officer_ids: Sequence[int],
+    selector_index_080af594: int | None,
+) -> dict[str, Any]:
+    """Resolve the proved non-cancelable ``0x0805DC8E`` successor widget.
+
+    ``0x08040834`` writes the active roots in mode-ring order followed by
+    ``0xFFFF``.  ``0x080AF594`` returns a table index and ``0x080AF800`` maps
+    that index back to the corresponding u16 officer id.  This branch passes
+    flags ``0x11``; ``0x080AE4D8`` therefore writes object ``+0x6E = 0`` and
+    ``0x080AE62C`` installs input mask ``0x00F5``.  B (``0x0002``) is masked
+    out and retries the input loop rather than returning ``0xFFFF``.
+    """
+    candidate_ids = tuple(int(value) for value in tuple(candidate_officer_ids))
+    if len(candidate_ids) <= 1:
+        raise ValueError(
+            '0x0805DC8E manual successor widget requires more than one candidate'
+        )
+    if any(value < 1 or value > 400 for value in candidate_ids):
+        raise ValueError(
+            f'0x0805DC8E candidate officer ids must be in 1..400: {candidate_ids}'
+        )
+    if len(set(candidate_ids)) != len(candidate_ids):
+        raise ValueError(
+            f'0x0805DC8E candidate table contains duplicates: {candidate_ids}'
+        )
+    if selector_index_080af594 is None:
+        raise ValueError(
+            '0x0805DC8E manual successor branch requires explicit '
+            'selector_index_080af594; no default selection is permitted'
+        )
+    selector_index = int(selector_index_080af594)
+    if selector_index == 0xFFFF:
+        raise ValueError(
+            '0x0805DC8E flags 0x11 produce input mask 0x00F5, so native B/cancel '
+            'cannot return 0xFFFF; an artificial no-selection result is rejected'
+        )
+    if selector_index < 0 or selector_index >= len(candidate_ids):
+        raise ValueError(
+            f'0x080AF594 selector index {selector_index} is outside '
+            f'0..{len(candidate_ids) - 1}'
+        )
+
+    selected_id = int(candidate_ids[selector_index])
+    pair_packet = bytes.fromhex('000000000e001200')
+    return {
+        'ok': True,
+        'entry_addr': GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_BRANCH_ADDR,
+        'branch': 'human_nondelegated_multi_candidate_0805dc8e',
+        'candidate_collector_addr': GBA_BATTLE_MODE_ROOT_COLLECTOR_ADDR,
+        'candidate_table_addr': (
+            GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_CANDIDATE_TABLE_ADDR
+        ),
+        'candidate_officer_ids_in_table_order': tuple(candidate_ids),
+        'candidate_table_u16_with_sentinel': tuple(candidate_ids) + (0xFFFF,),
+        'formatter_call': {
+            'call_site': 0x0805DC92,
+            'target': 0x0807F5B0,
+            'args': (
+                GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_FORMAT_ADDR,
+                GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_FORMAT_ARG_ADDR,
+            ),
+            'output_addr': GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_TEXT_BUFFER_ADDR,
+        },
+        'pair_packet_call_080c7850': {
+            'call_site': 0x0805DCA4,
+            'args': ('local_pair_packet', 0, 0, 0x0E, 0x12),
+            'packet_raw': pair_packet.hex(),
+        },
+        'wrapper_call_080af800': {
+            'call_site': 0x0805DCBA,
+            'target': GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_WRAPPER_ADDR,
+            'args': (
+                GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_CANDIDATE_TABLE_ADDR,
+                0x20,
+                0x10,
+                GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_TEXT_BUFFER_ADDR,
+                'local_pair_packet',
+                1,
+            ),
+            'lower_080af594_args': (
+                GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_CANDIDATE_TABLE_ADDR,
+                0x20,
+                0,
+                1,
+                0x11,
+                GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_TEXT_BUFFER_ADDR,
+                'wrapper_local_pair_packet',
+                0x12,
+            ),
+        },
+        'selector_index_addr': (
+            GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_INDEX_SELECTOR_ADDR
+        ),
+        'selector_index_u16': int(selector_index),
+        'wrapper_index_mapping': 'candidate_u16_table[selector_index_u16]',
+        'return_value_u16': int(selected_id),
+        'input_semantics': {
+            'ui_flags_u8': 0x11,
+            'ui_object_addr': GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_UI_OBJECT_ADDR,
+            'ui_object_field_6e_u16': 0,
+            'selector_descriptor_mask_u16': 0x00F5,
+            'b_key_u16': 0x0002,
+            'b_key_effective_u16': 0,
+            'b_key_branch': 'masked_and_retry_080c6464',
+            'a_key_u16': 0x0001,
+            'a_key_branch': 'accept_current_index_080c62bc',
+            'cancel_reachable': False,
+            'no_selection_reachable': False,
+        },
+        'refresh_call_080473e8': {
+            'call_site': 0x0805DCC2,
+            'target': 0x080473E8,
+            'args': (),
+            'selection_return_ignored': True,
+            'resource_buffer_addr': 0x02030000,
+            'tile_base': 0x0272,
+        },
+        'transient_ui_work_addresses': (
+            GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_CANDIDATE_TABLE_ADDR,
+            GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_TEXT_BUFFER_ADDR,
+            GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_UI_OBJECT_ADDR,
+            GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_UI_AUX_ADDR,
+            GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_INPUT_WORK_ADDR,
+            GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_RESULT_WORK_ADDR,
+        ),
+        'battle_state_writes_before_common_apply_tail': (),
+        'rng_calls': (),
+        'route_work_writes': (),
+    }
+
+
 def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     state: Any,
     battle: Any,
@@ -5054,6 +5197,7 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     *,
     scene_active_0201ce48: int,
     scene_active_0201ce70: int,
+    manual_successor_selector_index_080af594: int | None = None,
 ) -> dict[str, Any]:
     """Apply the proved ordinary-root branch below ``0x0805E788``.
 
@@ -5066,8 +5210,9 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     set, one or more remaining active roots are covered, including the
     deterministic ``0x0805D8B4`` automatic/delegated selector and init-entry
     active save/reset/first-empty rebuild/restore sequence.  The multi-root
-    manual/nondelegated widget, resource-carry bit, two-candidate manual linked
-    chooser, and nonzero ``r2/r3`` branches remain explicit native boundaries.
+    manual/nondelegated widget are covered by an explicit native selector
+    index.  The resource-carry bit, two-candidate manual linked chooser, and
+    nonzero ``r2/r3`` branches remain explicit native boundaries.
     """
     root_id = int(root_officer_id)
     dest = int(destination_mode)
@@ -5227,6 +5372,7 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     successor_selection: dict[str, Any] = {}
     manual_gate: dict[str, Any] = {}
     delegated_gate: dict[str, Any] = {}
+    manual_selector_index_consumed = False
     promotes_successor = bool(same_mode_successor_present and outgoing_bit20)
     if promotes_successor:
         if not active_candidate_ids:
@@ -5256,21 +5402,34 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
                 root_unit,
             )
             if bool(manual_gate.get('value', False)) and not bool(delegated_gate.get('value', False)):
-                raise ValueError(
-                    '0x0805DBFC multi-candidate manual/nondelegated successor widget '
-                    '0x0807F5B0/0x080C7850/0x080AF800 remains outside this boundary'
+                successor_selection = (
+                    _battle_ordinary_successor_manual_select_0805dc8e(
+                        active_candidate_ids,
+                        manual_successor_selector_index_080af594,
+                    )
                 )
-            successor_selection = _battle_ordinary_successor_auto_select_0805d8b4(
-                state,
-                active_candidate_ids,
-            )
+                manual_selector_index_consumed = True
+            else:
+                successor_selection = _battle_ordinary_successor_auto_select_0805d8b4(
+                    state,
+                    active_candidate_ids,
+                )
             promotion_selected_id = int(
                 successor_selection.get('return_value_u16', 0xFFFF)
             )
             if promotion_selected_id not in active_candidate_ids:
                 raise ValueError(
-                    f'0x0805D8B4 returned invalid successor {promotion_selected_id}'
+                    '0x0805DBFC successor selector returned invalid officer '
+                    f'{promotion_selected_id}'
                 )
+    if (
+        manual_successor_selector_index_080af594 is not None
+        and not manual_selector_index_consumed
+    ):
+        raise ValueError(
+            '0x0805DBFC received a manual selector index on a branch that does '
+            'not open 0x0805DC8E'
+        )
     promoted_successor_before = (
         successor_chain_records[promotion_selected_id]
         if promotion_selected_id != 0xFFFF
@@ -5569,7 +5728,14 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         'active_candidate_ids_08040834': tuple(active_candidate_ids),
         'manual_gate_0805c5dc': dict(manual_gate),
         'delegated_gate_0805be20': dict(delegated_gate),
-        'successor_selection_0805d8b4': dict(successor_selection),
+        'manual_selector_index_consumed_080af594': bool(
+            manual_selector_index_consumed
+        ),
+        'successor_selection_0805dc8e_0805d8b4': dict(successor_selection),
+        'successor_common_apply_tail_addr_0805dcee': 0x0805DCEE,
+        'manual_and_automatic_share_apply_tail': bool(
+            promotion_selected_id != 0xFFFF
+        ),
         'same_mode_successor_promotion_0805dbfc': bool(promotion_selected_id != 0xFFFF),
         'promoted_successor_officer_id': (
             int(promotion_selected_id)
@@ -5628,7 +5794,6 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         'rng_changed': rng_before is not None and rng_after is not None and rng_before != rng_after,
         'saved_lr_return_no_semantic_value': True,
         'excluded_open_branches': (
-            '0x0805DBFC_multi_candidate_manual_nondelegated_widget',
             '0x0805DBFC_nonempty_ring_zero_active_candidate_failure',
             '0x0200FDD8_nonzero_skip_0805dbfc_tail',
             '0x0805DD80_linked_successor_promotion',
@@ -6566,8 +6731,9 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                         )
                         if not manual_root_promotes_successor_0805dbfc:
                             raise ValueError(
-                                '0x08058064 first-root mark-0 reaches the still-open '
-                                '0x0805DBFC multi-candidate manual/nondelegated widget'
+                                '0x08058064 first-root mark-0 requires an explicit '
+                                'per-prompt manual successor index sequence for its '
+                                'state-copy preflight and fresh-head loop'
                             )
 
                     city_list_mapping = {

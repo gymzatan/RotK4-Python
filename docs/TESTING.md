@@ -181,8 +181,12 @@ inactive init entry、descriptor `0x0A80`、bit `0x20` 转移，以及 runtime-A
 RNG/route-work 不变。ordinary-root 另用三 active-root raw fixture 固定
 `0x0805D8B4` 的完整评分、伤病扣减、中间候选重插为 head、平分保序、count `0`
 返回 `0xFFFF`、selected init active 重建和零 RNG/route/global/runtime-A 写入。
-资源位已置、双候选 manual widget、replacement 后仍有 mode successor、ordinary
-multi-candidate manual/nondelegated widget、非空 ring 零 active candidate、
+manual/nondelegated 另固定 `0x080AF800` body/BL/40 个 direct caller、
+`0x080AF594 index -> candidate[index]`、flags `0x11 -> mask 0x00F5`、B 被屏蔽后
+A 确认，以及首项/中间项复用 DBFC common apply tail。缺少 index、人工 `0xFFFF`
+或越界 index 必须在 gameplay 首写前失败且零变化。
+资源位已置、双候选 manual widget、replacement 后仍有 mode successor、
+`0x08058064` 父循环多次手动继任 index 传递、非空 ring 零 active candidate、
 `0x0200FDD8 != 0` 与 `r2/r3 != 0` 仍在任何 gameplay 写入前严格拒绝。
 strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 call-site BL、
 两个 direct caller 和 saved-LR；side `1` 执行 mode `0..5`，只读取 mode `4/5` head。

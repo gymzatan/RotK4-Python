@@ -103,16 +103,17 @@ git status --short --branch
 
 ## 建议的下一边界
 
-`0x0805DBFC` 的 automatic/delegated 多 active-root 分支已按 `0x0805D8B4` 闭合：
-完整 `u16` 评分、年龄/身份状态/忠诚/有效统率、魅力、武力、知力、伤病与道具修正、same-family 奖励、严格大于
-tie-break、count `0` 返回，以及 selected 摘链重插为 mode head 和 bit/init 重建均有
-ROM、Unicorn 与 focused raw fixture。下一边界只追 human/nondelegated 多候选窗口：
-从 `0x0807F5B0 -> 0x080C7850 -> 0x080AF800 -> 0x080473E8` 固定候选显示映射、
-确认/取消/重试语义、scratch/global 写入、返回值，并确认选中后是否复用 DBFC 的同一
-apply tail。零 active candidate 的下游失败形状、linked 双候选 manual widget、
-replacement 后仍有 mode successor、resource bit `0x0040`、`r2/r3 != 0`、class
-`1/2/4/5`、dynamic metric 后仍有后继、`0x08058E28` 与 battle/round-end 分开处理；
-缺少原始下层结果时继续显式报错，不得另选武将、撤退类型、城市或结果作为 fallback。
+`0x0805DBFC` 的 manual/nondelegated 与 automatic/delegated 多 active-root 分支都已闭合。
+手动窗口固定 `0x080AF594 index -> 0x080AF800 candidate[index]`；flags `0x11`
+生成 mask `0x00F5`，B 被屏蔽并重试，A 确认当前索引，因此没有 cancel/no-selection
+返回。首项/中间项均复用 `0x0805DCEE` 的 bit/init apply tail；缺失、`0xFFFF` 或越界
+索引在 gameplay 首写前失败。下一边界追 `0x08058064` 父循环如何按原生提示次序为
+一次或多次 DBFC 手动继任传入显式索引，并在 state-copy preflight 与真实提交之间保持
+相同提示序列、fresh-head 顺序和零额外 RNG。零 active candidate 的下游失败形状、
+linked 双候选 manual widget、replacement 后仍有 mode successor、resource bit
+`0x0040`、`r2/r3 != 0`、class `1/2/4/5`、dynamic metric 后仍有后继、
+`0x08058E28` 与 battle/round-end 分开处理；缺少原始下层结果时继续显式报错，不得
+另选武将、撤退类型、城市或结果作为 fallback。
 
 `0x08032EF0` 十一个 primary 顶层 wrapper、`0x0802C85C` 七个 enemy-target
 handler、`0x08056340` 落雷、三条停战谈判、`0x08057008` 即时撤退、
@@ -229,8 +230,8 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   terminal/唯一后继范围内已接入 fresh-head 循环；terminal dynamic metric successor
   也已接入。linked visible replacement 的 automatic/delegated 无 mode-next 边界已闭合；
   ordinary-root automatic/delegated 多 active-root 选择也已按 `0x0805D8B4` 完整评分
-  接入。双候选 manual widget、replacement 后仍有 mode successor、ordinary
-  multi-candidate manual/nondelegated widget、零 active candidate 下游、dynamic metric 后仍有后继、manual support selector 和其他
+  接入。双候选 manual widget、replacement 后仍有 mode successor、`0x08058064`
+  父循环多次手动继任 index 传递、零 active candidate 下游、dynamic metric 后仍有后继、manual support selector 和其他
   class 仍开放。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
   全为敌方、所属势力首将无城分支已接入；四段 body、逐 call-site BL、caller、
@@ -250,10 +251,11 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   ROM/Unicorn/focused raw diff。`0x0805DBFC` 的 bit `0x20` 早退、唯一后继及
   automatic/delegated 多 active-root bit/init 重建均已闭合；`0x0805D8B4` 的完整
   `u16` 评分、伤病扣减、严格大于 tie-break、count `0` 返回和三 root 重插已有
-  focused raw fixture；`0x0805DAC4 -> 0x0805DD80` 的自动双候选选择、linked 重挂、字段
+  focused raw fixture；human/nondelegated 窗口也已固定 index 映射、B 屏蔽重试、
+  首项/中间项选择及共同 apply tail。`0x0805DAC4 -> 0x0805DD80` 的自动双候选选择、linked 重挂、字段
   复制、inactive init entry、occupancy 与旧 root 退场也已闭合。资源位、linked 双候选
-  manual widget、replacement 后仍有 mode successor、ordinary multi-candidate
-  manual/nondelegated widget、零 active candidate 下游、`0x0200FDD8 != 0` 与
+  manual widget、replacement 后仍有 mode successor、`0x08058064` 父循环多次
+  手动继任 index 传递、零 active candidate 下游、`0x0200FDD8 != 0` 与
   `r2/r3 != 0` 仍是显式边界。
 - 当前 strategic audit `227/227`、battle gameplay audit `83/83`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
