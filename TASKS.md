@@ -30,25 +30,27 @@
 
 ## 当前迭代
 
-- 当前主要边界：调查并闭合 `0x0805DAC4 -> 0x0805DD80` 的 linked-successor
-  replacement，查清普通 root 有 linked-next 时 replacement root 的选择、摘链、
-  mode head、init work 和退出写回。
-- 必须固定 `0x0805DAC4`、`0x0805DD80` 完整 body、逐 call-site BL、全部 direct caller，
-  记录 actor、linked successor、replacement 的输入/返回，runtime-B
-  `+0x0C/+0x0E/+0x10/+0x1A`、active/retired head、init entry、occupancy、readiness
-  和 route/global 写入时点。
-- 至少提供 linked root raw fixture，分别覆盖 replacement 成功和原生失败/无候选分支；
-  不复用 ordinary `0x0805AA40/0x0805DBFC` 行为，不添加 replacement fallback。
-- resource bit `0x0040`、`r2/r3 != 0`、`0x0805DBFC` bit `0x20` 非零且 count 大于 `1`
-  的 selector、class `1/2/4/5`、manual support、dynamic metric 后仍有 mode 后继、
-  `0x08058E28` 与 battle/round-end 不并入本边界。
-- 当前基线：ordinary root 的 `0x0805DBFC` 已闭合 bit `0x20` 零早退和唯一后继重建；
-  `0x0805746C` mark `0` 与 `0x08057A20` 无城父链已区分 fresh-head、action-end、init、
-  RNG 与失败原子性。placement descriptor 非攻城兵器 side mask 已按 ROM 修正为
-  `0x0800/0x0C00`。
-- 当前验证：DBFC/init/parent focused audit 通过；battle gameplay audit `83/83`
-  通过；四语言 battle save/load 通过；受跟踪 Python 内存编译 `110/110`、strict
-  save/schema `4/4`、package manifest `4/4`（68 scripts）、禁入文件 `0`。
+- 当前主要边界：调查并闭合 `0x0805DBFC` 在 outgoing direct bit `0x20` 非零、
+  active mode root 多于一名时的 automatic/delegated successor 选择与重插，重点追
+  `0x0805D8B4` 的候选评分、参数表和严格 tie-break。
+- 必须固定 `0x0805D8B4` 的输入/返回、全部 helper 参数、读表地址、候选顺序和
+  score 中间值；确认 selected 的 bit `0x20`、runtime-B `+0x08/+0x0C/+0x1A`、
+  mode head、init active 保存/重建/恢复、`r1` 尾部以及 RNG/route/global 写入。
+- 至少提供三个 active root 的 raw fixture，覆盖 automatic/delegated 选择成功、
+  分数相等保留顺序和原生零候选/失败分支；parent preflight 必须在真实写入前拒绝
+  未闭合形态，不得退回第一名或唯一后继逻辑。
+- manual/nondelegated 多候选 UI、linked replacement 后仍有 mode successor、
+  resource bit `0x0040`、`r2/r3 != 0`、class `1/2/4/5`、dynamic metric 后仍有
+  mode 后继、`0x08058E28` 与 battle/round-end 不并入本边界。
+- 当前基线：ordinary root bit `0x20` 零早退、唯一后继重建以及
+  `0x0805DAC4 -> 0x0805DD80` linked visible replacement 已闭合；后者已固定
+  automatic/delegated 双候选选择、linked 重建、inactive init entry、occupancy、
+  retired root 和失败零写。
+- 当前验证：linked replacement focused audit 与 battle gameplay audit `83/83`
+  通过；静态 body/BL/caller 校验包含 `0x0805D770`、`0x0805DAC4`、
+  `0x0805DD80`、`0x080BFE8C`；四语言 battle save/load 通过，受跟踪 Python
+  in-memory compile `110/110`，strict save/schema `4/4`，package manifest
+  `4/4`（68 scripts）。
 
 ## 协作仓库状态
 
@@ -362,8 +364,13 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   后继时置/清 direct bit，清后继 runtime-B `+0x08 bit 0x0400`，按 first-empty 重建
   init descriptor/active。`0x0805746C` mark `0` 与 `0x08057A20` 无城父链分别验证
   action-end/零 action-end、fresh head、零额外 RNG 和 copy-preflight 原子性。
-  supply-carry、linked replacement、bit `0x20` 非零且多后继 selector 与
-  `r2/r3 != 0` 保持开放。
+  `0x0805DAC4 -> 0x0805DD80` linked visible replacement 也已闭合：四段 selector/
+  apply body、逐 call-site BL、全部 direct caller、automatic/delegated 忠诚/统率
+  选择、严格 tie-break、runtime-B linked/field/flag 转换、active/retired head、
+  occupancy、inactive init entry、`+0x17` 保留和 bit `0x20` 转移均有 Unicorn/raw
+  fixture。无候选返回 `0xFFFF` 且零写，不添加 fallback。supply-carry、linked 双候选
+  manual widget、replacement 后仍有 mode successor、`0x0200FDD8 != 0`、bit
+  `0x20` 非零且多 ordinary 后继 selector 与 `r2/r3 != 0` 保持开放。
 - `0x08009040` 已闭合为 owner force raw `+0x00` 首将判定，不是 linked-root
   判定；三段 body hash、BL 链和君主/首将分离 fixture 已固定。
 - `0x0805BD98/0x0805BDD0/0x08047770` 已闭合 linked-root active-head 的读取、

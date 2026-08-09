@@ -856,6 +856,10 @@ GBA_BATTLE_GROUP_EXIT_ROM_BODY_SHA256 = {
     "0805E6D0_linked_member_exit_apply": (0x0805E6D0, 0x0805E788, "ace6aa64a64da57ac2c77172c7ced9cbbffbe4e8842ecf9c74c5f9585c276986"),
     "0805E788_defeated_officer_apply": (0x0805E788, 0x0805E820, "48bd88f1a330a1cf32d8dd41e3d42d593b4e5504b6d57633eda13dc579b6bc89"),
     "0805D8B4_successor_score_selector": (0x0805D8B4, 0x0805DAC4, "81ccdea6574d6541e0fa058eb05b666cb4528fda87dc82dfbfd2b7adca1ebbba"),
+    "0805D770_linked_successor_auto_selector": (0x0805D770, 0x0805D8B4, "138f90324474e358cf038e89e0670dc502cf43b6ae55a7342423bf10956b8a3d"),
+    "0805DAC4_linked_successor_selector": (0x0805DAC4, 0x0805DB20, "5873866dce4e1dbe46d4e5bc28d6201750af8bc313b8b000c17ace2cc90b1bc7"),
+    "0805DD80_linked_successor_apply": (0x0805DD80, 0x0805E074, "976d5d9df06f57c6129bce3606ce4c520cfcfe90a0d482c39aaa6105c6588b9f"),
+    "080BFE8C_linked_successor_manual_selector": (0x080BFE8C, 0x080BFF08, "a8b22fbb126afed009124983cd64f4a6f2bb50fc7ab4d14d99acf9e20cc0328e"),
     "0805DBFC_ordinary_root_successor_promotion": (0x0805DBFC, 0x0805DD7C, "5726584c5357939fc8711e5334af2e5376bda436df0919f0592320ac359ad894"),
     "0805BF08_direct_head_bit_write": (0x0805BF08, 0x0805BF44, "4d0848b5f6cc5e4e618af25bd0049d7532852a8a915c61271d97c7ab34b8f24b"),
     "080BB178_init_first_empty_reinsert": (0x080BB178, 0x080BB1E4, "b2aee11b2d470a461450d6df397ea39b23ba15a812cbca8c340d1f117304f2ea"),
@@ -1009,6 +1013,44 @@ GBA_BATTLE_GROUP_EXIT_BL_CALLS = {
         (0x0805E698, 0x0805E2E0), (0x0805E6AA, 0x0805D5C8),
         (0x0805E6B4, 0x0805AA40), (0x0805E6C2, 0x0805DBFC),
     ),
+    0x0805D770: (
+        (0x0805D786, 0x08040BC0), (0x0805D7E4, 0x08006FC8),
+        (0x0805D814, 0x0805B528), (0x0805D852, 0x0802C9E0),
+        (0x0805D868, 0x0806AC84),
+    ),
+    0x0805DAC4: (
+        (0x0805DAD4, 0x0805C5DC), (0x0805DAE6, 0x0805BE20),
+        (0x0805DAF8, 0x080BFE8C), (0x0805DB0A, 0x0805D770),
+    ),
+    0x0805DD80: (
+        (0x0805DDB2, 0x0805AB40), (0x0805DDC8, 0x0805AB40),
+        (0x0805DDEA, 0x0805AB64), (0x0805DDFC, 0x0805AB64),
+        (0x0805DE0C, 0x0805AB64), (0x0805DE22, 0x0805AC1C),
+        (0x0805DE3C, 0x0805A6DC), (0x0805DE4C, 0x0805AB64),
+        (0x0805DE5E, 0x0805A6DC), (0x0805DE6E, 0x0805A738),
+        (0x0805DE7E, 0x0805A75C), (0x0805DE8A, 0x0805A7C4),
+        (0x0805DE9A, 0x0805ACF8), (0x0805DEA4, 0x0805AD1C),
+        (0x0805DEB4, 0x0805AEE8), (0x0805DEBE, 0x0805AF0C),
+        (0x0805DECE, 0x0805AF48), (0x0805DED8, 0x0805AF6C),
+        (0x0805DEE8, 0x0805B044), (0x0805DEF2, 0x0805B070),
+        (0x0805DF02, 0x0805B820), (0x0805DF0C, 0x0805B7DC),
+        (0x0805DF1A, 0x0805BDD0), (0x0805DF24, 0x0805C0DC),
+        (0x0805DF3A, 0x0805C08C), (0x0805DF44, 0x0805C15C),
+        (0x0805DF5A, 0x0805C10C), (0x0805DF64, 0x0805BE20),
+        (0x0805DF7A, 0x0805BE58), (0x0805DF84, 0x0805C290),
+        (0x0805DF9A, 0x0805C21C), (0x0805DFA4, 0x0805C3F0),
+        (0x0805DFBA, 0x0805C37C), (0x0805DFC4, 0x0805C340),
+        (0x0805DFDA, 0x0805C2CC), (0x0805DFE6, 0x0805AD1C),
+        (0x0805DFF2, 0x0805AF0C), (0x0805DFFE, 0x0805AF6C),
+        (0x0805E008, 0x0805AA40), (0x0805E014, 0x0805A924),
+        (0x0805E022, 0x0805AB64), (0x0805E030, 0x0803E078),
+        (0x0805E038, 0x080D0B78), (0x0805E04C, 0x08035E90),
+        (0x0805E062, 0x0805DBFC),
+    ),
+    0x080BFE8C: (
+        (0x080BFEA0, 0x08040BC0), (0x080BFED6, 0x0807F5B0),
+        (0x080BFEE6, 0x080BFAB8),
+    ),
     0x0805E6D0: (
         (0x0805E6F8, 0x08008034), (0x0805E700, 0x08018EA0),
         (0x0805E70A, 0x0805A708), (0x0805E71C, 0x0805ACF8),
@@ -1105,6 +1147,13 @@ GBA_BATTLE_GROUP_EXIT_DIRECT_CALLERS = {
         0x080319C2, 0x0805E062, 0x0805E5FC, 0x0805E6C2,
         0x0805F09A,
     ),
+    0x0805D770: (0x0805DB0A,),
+    0x0805DAC4: (0x08031622, 0x0805E66A, 0x0805F0CA),
+    0x0805DD80: (
+        0x08031636, 0x0805E49A, 0x0805E682, 0x0805EFAA,
+        0x0805F0DE,
+    ),
+    0x080BFE8C: (0x0805DAF8,),
     0x0805BC70: (
         0x08027694, 0x0803146A, 0x080319F0, 0x0805891E,
         0x0805BD00, 0x0805CFEC, 0x080B806A,
@@ -10736,7 +10785,7 @@ def audit_ordinary_root_terminal_exit_0805e788() -> None:
                 scene_active_0201ce70=1,
             )
         except ValueError as exc:
-            expected = "0x0040" if failure_kind == "supply" else "linked members"
+            expected = "0x0040" if failure_kind == "supply" else "linked member"
             if expected not in str(exc):
                 raise AssertionError(f"unexpected ordinary-root strict failure: {exc}") from exc
         else:
@@ -11819,6 +11868,316 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         global_raw[human_offset] = 1 if human_owner else 0
         state.gba_global_02013500_raw = bytes(global_raw)
         return fx
+
+    no_candidate_fx = new_fixture(human_owner=False, bit20=True)
+    no_candidate_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+        no_candidate_fx.state,
+        no_candidate_fx.battle,
+    )
+    no_candidate_selection = (
+        battle_loop_module._battle_linked_successor_select_0805dac4(
+            no_candidate_fx.state,
+            no_candidate_fx.battle,
+            int(no_candidate_fx.target.id),
+        )
+    )
+    no_candidate_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+        no_candidate_fx.state,
+        no_candidate_fx.battle,
+    )
+    if (
+        bool(no_candidate_selection.get('ok', True))
+        or int(no_candidate_selection.get('return_value_u16', 0)) != 0xFFFF
+        or no_candidate_selection.get('branch') != 'no_candidate'
+        or bool(no_candidate_selection.get('rng_changed', True))
+        or no_candidate_after != no_candidate_before
+    ):
+        raise AssertionError(
+            f'0x0805DAC4 no-candidate native return mismatch: {no_candidate_selection}'
+        )
+
+    replacement_fx = new_fixture(
+        human_owner=False,
+        bit20=True,
+        delegated=True,
+        linked_member_count=2,
+    )
+    replacement_state = replacement_fx.state
+    replacement_battle = replacement_fx.battle
+    replacement_root = replacement_fx.target
+    replacement_root_unit = replacement_fx.target_unit
+    replacement_member_one, replacement_member_two = (
+        replacement_fx.defenders[1][0],
+        replacement_fx.defenders[2][0],
+    )
+    replacement_root_id = int(replacement_root.id)
+    replacement_member_one_id = int(replacement_member_one.id)
+    replacement_member_two_id = int(replacement_member_two.id)
+    replacement_member_one.loyalty = 90
+    replacement_member_two.loyalty = 90
+    replacement_member_one.leadership = 10
+    replacement_member_two.leadership = 80
+
+    replacement_force = replacement_state.get_force(int(replacement_root.force_id))
+    if replacement_force is None:
+        raise AssertionError('0x0805DD80 replacement fixture force missing')
+    replacement_force_raw = bytearray(bytes(replacement_force.gba_runtime_raw_record))
+    replacement_force_raw[0:2] = replacement_member_two_id.to_bytes(2, 'little')
+    replacement_force.gba_runtime_raw_record = bytes(replacement_force_raw)
+    replacement_force.head_officer_id = replacement_member_two_id
+
+    replacement_runtime = bytearray(
+        bytes(replacement_state.gba_officer_runtime_b_table_raw)
+    )
+
+    def replacement_record(officer_id: int) -> bytearray:
+        start = (int(officer_id) - 1) * 0x1C
+        return bytearray(replacement_runtime[start:start + 0x1C])
+
+    def commit_replacement_record(officer: Any, raw: bytearray) -> None:
+        officer_id = int(officer.id)
+        start = (officer_id - 1) * 0x1C
+        replacement_runtime[start:start + 0x1C] = raw
+        officer.gba_runtime_b_raw_record = bytes(raw)
+        officer.battle_runtime_x = int(raw[0x0A])
+        officer.battle_runtime_y = int(raw[0x0B])
+        officer.battle_runtime_mode_next_officer_id = (
+            -1 if int.from_bytes(raw[0x0C:0x0E], 'little') == 0xFFFF
+            else int.from_bytes(raw[0x0C:0x0E], 'little')
+        )
+        officer.linked_next_officer_id = (
+            -1 if int.from_bytes(raw[0x0E:0x10], 'little') == 0xFFFF
+            else int.from_bytes(raw[0x0E:0x10], 'little')
+        )
+        officer.linked_root_officer_id = int.from_bytes(raw[0x10:0x12], 'little')
+        officer.battle_runtime_b12 = int.from_bytes(raw[0x12:0x14], 'little')
+        officer.unit_soldiers = int(officer.battle_runtime_b12)
+        officer.battle_runtime_b14 = int(raw[0x14])
+        officer.battle_runtime_b15 = int(raw[0x15])
+        officer.battle_runtime_b16 = int(raw[0x16])
+        officer.battle_runtime_b17 = int(raw[0x17])
+        officer.battle_runtime_b18 = int(raw[0x18])
+        officer.battle_runtime_flags1a = int.from_bytes(raw[0x1A:0x1C], 'little')
+        officer.battle_entry_battle_class = 3
+
+    replacement_root_raw = replacement_record(replacement_root_id)
+    replacement_root_raw[0x08:0x0A] = (0x0400).to_bytes(2, 'little')
+    replacement_root_raw[0x0A:0x0C] = bytes((5, 4))
+    replacement_root_raw[0x0C:0x0E] = (0xFFFF).to_bytes(2, 'little')
+    replacement_root_raw[0x0E:0x10] = replacement_member_one_id.to_bytes(2, 'little')
+    replacement_root_raw[0x10:0x12] = replacement_root_id.to_bytes(2, 'little')
+    replacement_root_raw[0x12:0x14] = (1234).to_bytes(2, 'little')
+    replacement_root_raw[0x14:0x19] = bytes((61, 72, 9, 83, 94))
+    replacement_root_raw[0x1A:0x1C] = (0x3CB8).to_bytes(2, 'little')
+    replacement_member_one_raw = replacement_record(replacement_member_one_id)
+    replacement_member_one_raw[0x08:0x0A] = (0x0400).to_bytes(2, 'little')
+    replacement_member_one_raw[0x0A:0x0C] = b'\xFF\xFF'
+    replacement_member_one_raw[0x0C:0x0E] = (0xFFFF).to_bytes(2, 'little')
+    replacement_member_one_raw[0x0E:0x10] = replacement_member_two_id.to_bytes(2, 'little')
+    replacement_member_one_raw[0x10:0x12] = replacement_root_id.to_bytes(2, 'little')
+    replacement_member_one_raw[0x12:0x14] = (333).to_bytes(2, 'little')
+    replacement_member_one_raw[0x14:0x19] = bytes((31, 41, 7, 23, 43))
+    replacement_member_one_raw[0x1A:0x1C] = (0x0408).to_bytes(2, 'little')
+    replacement_member_two_raw = replacement_record(replacement_member_two_id)
+    replacement_member_two_raw[0x08:0x0A] = (0x0400).to_bytes(2, 'little')
+    replacement_member_two_raw[0x0A:0x0C] = b'\xFF\xFF'
+    replacement_member_two_raw[0x0C:0x0E] = (0xFFFF).to_bytes(2, 'little')
+    replacement_member_two_raw[0x0E:0x10] = (0xFFFF).to_bytes(2, 'little')
+    replacement_member_two_raw[0x10:0x12] = replacement_root_id.to_bytes(2, 'little')
+    replacement_member_two_raw[0x12:0x14] = (444).to_bytes(2, 'little')
+    replacement_member_two_raw[0x14:0x19] = bytes((32, 42, 8, 33, 44))
+    replacement_member_two_raw[0x1A:0x1C] = (0x0408).to_bytes(2, 'little')
+    commit_replacement_record(replacement_root, replacement_root_raw)
+    commit_replacement_record(replacement_member_one, replacement_member_one_raw)
+    commit_replacement_record(replacement_member_two, replacement_member_two_raw)
+    replacement_state.gba_officer_runtime_b_table_raw = bytes(replacement_runtime)
+
+    replacement_root_unit.x = 5
+    replacement_root_unit.y = 4
+    replacement_root_unit.soldiers = 1234
+    replacement_root_unit.morale = 61
+    replacement_root_unit.training = 72
+    replacement_root_unit.runtime_readiness_byte = 9
+    replacement_root_unit.wait_recovery = 83
+    replacement_root_unit.fire_arrow_uses_byte = 94
+    replacement_root_unit.battle_runtime_flags1a = 0x3CB8
+    replacement_root_unit.linked_root_officer_id = replacement_root_id
+    replacement_root_unit.linked_member_officer_ids = [
+        replacement_member_one_id,
+        replacement_member_two_id,
+    ]
+    replacement_root_unit.mode_next_officer_id = -1
+    replacement_root_unit.entry_battle_class = 3
+
+    replacement_current = bytearray(
+        bytes(replacement_battle.gba_current_city_work_raw)
+    )
+    replacement_current[0x06:0x08] = replacement_root_id.to_bytes(2, 'little')
+    replacement_current[0x1E:0x20] = (0xFFFF).to_bytes(2, 'little')
+    replacement_battle.gba_current_city_work_raw = bytes(replacement_current)
+    replacement_state.gba_last_battle_current_city_work = bytes(replacement_current)
+    replacement_battle.mode_first_officers = {3: replacement_root_id}
+    replacement_battle.mode_next_by_officer = {replacement_root_id: -1}
+    replacement_battle.linked_root_groups = {
+        replacement_root_id: (replacement_member_one_id, replacement_member_two_id)
+    }
+
+    replacement_work = bytearray(
+        bytes(replacement_battle.gba_current_battle_work_raw)
+    )
+    for cell_index in range(20 * 11):
+        offset = 0x16 + cell_index * 2
+        if int.from_bytes(replacement_work[offset:offset + 2], 'little') in {
+            replacement_root_id,
+            replacement_member_one_id,
+            replacement_member_two_id,
+        }:
+            replacement_work[offset:offset + 2] = (0xFFFF).to_bytes(2, 'little')
+    replacement_occupancy_offset = 0x16 + (4 * 20 + 5) * 2
+    replacement_work[
+        replacement_occupancy_offset:replacement_occupancy_offset + 2
+    ] = replacement_root_id.to_bytes(2, 'little')
+    replacement_battle.gba_current_battle_work_raw = bytes(replacement_work)
+    replacement_state.gba_last_battle_current_battle_work = bytes(replacement_work)
+
+    replacement_init = bytes(replacement_battle.battle_template_init_block)
+    for hidden_id in (replacement_member_one_id, replacement_member_two_id):
+        hidden_reset = battle_init_module.gba_battle_init_entry_reset_by_officer_080bb1e4(
+            replacement_init,
+            hidden_id,
+            scene_active_0201ce48=1,
+        )
+        replacement_init = bytes(hidden_reset['raw'])
+    battle_init_module.gba_battle_sync_init_work_raw(
+        replacement_state,
+        replacement_battle,
+        replacement_init,
+    )
+
+    replacement_runtime_a_before = bytes(
+        replacement_state.gba_officer_runtime_a_table_raw
+    )
+    replacement_global_before = bytes(replacement_state.gba_global_02013500_raw)
+    replacement_rng_before = int(rng.get_seed32())
+    replacement_route_before = repr((
+        replacement_battle.route_score_grid,
+        replacement_battle.route_reverse_dir_buffer,
+        replacement_battle.route_work_snapshot,
+        replacement_battle.last_route_build,
+    ))
+    replacement_trace = (
+        battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+            replacement_state,
+            replacement_battle,
+            replacement_root_id,
+            0,
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+        )
+    )
+    replacement_selection = dict(
+        replacement_trace.get('selection_0805dac4', {}) or {}
+    )
+    replacement_comparison = dict(
+        replacement_selection.get('comparison_0805d770', {}) or {}
+    )
+    replacement_root_after = bytes(replacement_root.gba_runtime_b_raw_record)
+    replacement_member_one_after = bytes(
+        replacement_member_one.gba_runtime_b_raw_record
+    )
+    replacement_member_two_after = bytes(
+        replacement_member_two.gba_runtime_b_raw_record
+    )
+    replacement_init_after = bytes(replacement_battle.battle_template_init_block)
+    replacement_selected_slots = []
+    for slot in range(battle_init_module.GBA_BATTLE_INIT_ENTRY_COUNT):
+        entry_offset = battle_init_module.gba_battle_init_entry_offset(slot)
+        if int.from_bytes(
+            replacement_init_after[entry_offset + 0x08:entry_offset + 0x0A],
+            'little',
+        ) == replacement_member_two_id:
+            replacement_selected_slots.append((slot, entry_offset))
+    replacement_route_after = repr((
+        replacement_battle.route_score_grid,
+        replacement_battle.route_reverse_dir_buffer,
+        replacement_battle.route_work_snapshot,
+        replacement_battle.last_route_build,
+    ))
+    if (
+        int(replacement_trace.get('entry_addr', 0)) != 0x0805DD80
+        or replacement_selection.get('branch')
+        != 'automatic_two_candidate_leadership'
+        or tuple(replacement_comparison.get('scores', ()) or ()) != (10, 80)
+        or int(replacement_trace.get('replacement_officer_id', -1))
+        != replacement_member_two_id
+        or tuple(replacement_trace.get('linked_members_after', ()) or ())
+        != (replacement_member_one_id,)
+        or replacement_root_after[0x0A:0x0C] != b'\xFF\xFF'
+        or replacement_root_after[0x12:0x17] != bytes(5)
+        or replacement_root_after[0x17:0x19] != bytes((83, 94))
+        or int.from_bytes(replacement_root_after[0x1A:0x1C], 'little') != 0x0480
+        or int.from_bytes(replacement_member_one_after[0x0E:0x10], 'little') != 0xFFFF
+        or int.from_bytes(replacement_member_one_after[0x10:0x12], 'little')
+        != replacement_member_two_id
+        or (int.from_bytes(replacement_member_one_after[0x08:0x0A], 'little') & 0x0400)
+        or replacement_member_two_after[0x0A:0x0C] != bytes((5, 4))
+        or int.from_bytes(replacement_member_two_after[0x0E:0x10], 'little')
+        != replacement_member_one_id
+        or int.from_bytes(replacement_member_two_after[0x10:0x12], 'little')
+        != replacement_member_two_id
+        or int.from_bytes(replacement_member_two_after[0x12:0x14], 'little') != 1234
+        or replacement_member_two_after[0x14:0x19] != bytes((61, 72, 9, 33, 94))
+        or int.from_bytes(replacement_member_two_after[0x1A:0x1C], 'little') != 0x3CB8
+        or int.from_bytes(bytes(replacement_battle.gba_current_city_work_raw)[0x06:0x08], 'little')
+        != replacement_member_two_id
+        or int.from_bytes(bytes(replacement_battle.gba_current_city_work_raw)[0x1E:0x20], 'little')
+        != replacement_root_id
+        or int.from_bytes(
+            bytes(replacement_battle.gba_current_battle_work_raw)[
+                replacement_occupancy_offset:replacement_occupancy_offset + 2
+            ],
+            'little',
+        ) != replacement_member_two_id
+        or len(replacement_selected_slots) != 1
+        or int.from_bytes(
+            replacement_init_after[
+                replacement_selected_slots[0][1] + 0x02:
+                replacement_selected_slots[0][1] + 0x04
+            ],
+            'little',
+        ) != 0x0A80
+        or int.from_bytes(
+            replacement_init_after[
+                replacement_selected_slots[0][1] + 0x0A:
+                replacement_selected_slots[0][1] + 0x0C
+            ],
+            'little',
+        ) != 0
+        or int.from_bytes(replacement_init_after[0x178:0x17A], 'little')
+        != replacement_member_two_id
+        or tuple(
+            int(unit.officer_id) for unit in replacement_battle.units
+            if int(unit.officer_id) in {
+                replacement_root_id,
+                replacement_member_one_id,
+                replacement_member_two_id,
+            }
+        ) != (replacement_member_two_id,)
+        or int(replacement_root_unit.officer_id) != replacement_member_two_id
+        or tuple(replacement_root_unit.linked_member_officer_ids)
+        != (replacement_member_one_id,)
+        or bytes(replacement_state.gba_officer_runtime_a_table_raw)
+        != replacement_runtime_a_before
+        or bytes(replacement_state.gba_global_02013500_raw)
+        != replacement_global_before
+        or int(rng.get_seed32()) != replacement_rng_before
+        or replacement_route_after != replacement_route_before
+        or bool(replacement_trace.get('rng_changed', True))
+        or not bool(replacement_trace.get('route_work_unchanged', False))
+    ):
+        raise AssertionError(
+            f'0x0805DAC4 -> 0x0805DD80 linked replacement mismatch: {replacement_trace}'
+        )
 
     direct_fx = new_fixture(human_owner=True)
     direct_state, direct_battle = direct_fx.state, direct_fx.battle

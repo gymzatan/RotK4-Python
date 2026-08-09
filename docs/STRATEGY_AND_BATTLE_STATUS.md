@@ -517,9 +517,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   occupancy scene gate、side completion bit 和零 RNG/route 写入均有 ROM/Unicorn
   差分；正兵力 `0x0805E480` 与零兵力 `0x0805E4E4 -> 0x0805E2E0` 两支均已覆盖。
   runtime-B `+0x1A bit 0x0040` 资源分支和 `r2/r3 != 0` 仍开放。
-- 普通非势力首将 root 已在 `r2=r3=0`、linked-next 为 `0xFFFF`、runtime-B
-  `+0x1A bit 0x0040` 清零范围内严格接入；mode-next 可为 `0xFFFF`，也可指向
-  已验证的 ordinary successor。
+- 普通非势力首将 root 已在 `r2=r3=0`、runtime-B `+0x1A bit 0x0040` 清零范围内
+  严格接入；无 linked member 时 mode-next 可为 `0xFFFF` 或已验证的 ordinary
+  successor，有 linked member 时另接受正兵力且无 mode-next 的 visible replacement。
   `0x0805E788 -> 0x0805E6D0` 经 `0x0805A708` 区分 member/root，零兵进入
   `0x0805E5AC`，正兵进入 `0x0805E618`；active/ordinary-retired ring、runtime-B
   坐标/兵力/readiness/flags、init reset/sentinel、occupancy 以及不写 battle `+0x08`
@@ -528,8 +528,12 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   为零时早退，但 `0x0805AA40` 已使 head 前移；bit 非零且唯一后继时重建后继 bit、
   runtime-B `+0x08` 与 init slot/active。`0x0805746C` mark `0` 保持 action-end
   先于 apply，`0x08057A20` 无城分支不 action-end、不 pursuit、不推进 RNG。
-  linked replacement、bit `0x20` 非零且多后继的 selector、资源位和
-  `r2/r3 != 0` 仍开放。
+  `0x0805D770/0x0805DAC4/0x0805DD80/0x080BFE8C` 的 body、BL、caller、零候选
+  `0xFFFF`、automatic/delegated 双候选忠诚/统率选择、remaining member 重挂、
+  replacement 字段复制与 `+0x17` 保留、active/retired head、inactive init entry 和
+  occupancy 均有 Unicorn/raw fixture。linked 双候选 manual widget、replacement 后
+  仍有 mode successor、`0x0200FDD8 != 0`、bit `0x20` 非零且多 ordinary 后继的
+  selector、资源位和 `r2/r3 != 0` 仍开放。
 - `0x08057F54` 自动 non-primary support runner 已按原生扫描顺序严格接入。
   side `1` focused fixture 固定 mode `4/5` head、active/inactive gate、每项先保存
   `0x0805A890(next)`、selector return ignored；有城走 action-end 后
@@ -546,8 +550,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0805815C` 的 selector 成功后 linked successor replacement、bit `0x20` 非零
-  且多后继 ordinary-root selector、dynamic metric 后仍有 mode 后继、
+- `0x0805815C` 父链内的 linked 双候选 manual widget、replacement 后仍有 mode
+  successor、bit `0x20` 非零且多后继 ordinary-root selector、dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；

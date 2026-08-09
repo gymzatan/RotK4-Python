@@ -241,8 +241,10 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   successor 在稳定同 owner 城的 mark `1` settlement、ordinary mark `0` 的 terminal/
   唯一后继摘链，以及 different-owner no-city `0x08057A20 -> 0x0805E618` 的
   terminal/唯一后继范围内已接入 fresh-head 循环；terminal dynamic metric successor
-  也已接入。linked replacement、bit `0x20` 非零且多后继 selector、dynamic metric
-  后仍有后继、manual support selector 和其他 class 仍开放。
+  也已接入。linked visible replacement 的 automatic/delegated 无 mode-next 边界已闭合；
+  双候选 manual widget、replacement 后仍有 mode successor、bit `0x20` 非零且多
+  ordinary 后继 selector、dynamic metric 后仍有后继、manual support selector 和其他
+  class 仍开放。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
   全为敌方、所属势力首将无城分支已接入；四段 body、逐 call-site BL、caller、
   saved-LR、prompt cache、两个 `0x08057A20` 落点、外层返回与失败零写均有
@@ -253,13 +255,16 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   active/retired 链、runtime-B、init reset/sentinel、occupancy、side bit 和零
   RNG/route 写入有 ROM/Unicorn/raw diff。`0x08009040` 已统一为所属势力 raw
   `+0x00` 首将判定，不是 linked-root 判定。
-- 普通非势力首将 root 已在 `r2=r3=0`、linked-next 为 `0xFFFF`、资源位清零
-  范围内严格接入；mode-next 可为 terminal 或已验证后继。零兵经 `0x0805E5AC`、正兵经
+- 普通非势力首将 root 已在 `r2=r3=0`、资源位清零范围内严格接入；无 linked member
+  时 mode-next 可为 terminal 或已验证后继，有 linked member 时另接受正兵力、无
+  mode-next 的 visible replacement。零兵经 `0x0805E5AC`、正兵经
   `0x0805E618`；active/retired ring、runtime-B、init reset/sentinel、occupancy、
   不写势力首将专属 side-completion，以及 mark `0` 的 action-end 后 apply 顺序均有
   ROM/Unicorn/focused raw diff。`0x0805DBFC` 的 bit `0x20` 早退和唯一后继 bit/init
-  重建均已闭合；资源位、linked replacement、bit `0x20` 非零且多后继 selector 与
-  `r2/r3 != 0` 仍是显式边界。
+  重建均已闭合；`0x0805DAC4 -> 0x0805DD80` 的自动双候选选择、linked 重挂、字段
+  复制、inactive init entry、occupancy 与旧 root 退场也已闭合。资源位、linked 双候选
+  manual widget、replacement 后仍有 mode successor、`0x0200FDD8 != 0`、bit `0x20`
+  非零且多 ordinary 后继 selector 与 `r2/r3 != 0` 仍是显式边界。
 - 当前 strategic audit `227/227`、battle gameplay audit `83/83`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言

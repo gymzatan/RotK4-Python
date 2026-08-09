@@ -17664,8 +17664,9 @@ mode `4` 放置一名同 owner、active、非势力首将的 terminal ordinary r
 support apply 处拒绝；真实 primary/support runtime-A/B、city、battle/init/global、
 单位投影、result、route 与 RNG 全部零变化。
 
-仍未闭合的是 manual support selector、resource-carry、linked replacement，以及
-outgoing direct bit `0x20` 非零且同 mode 后继多于一个时的 selector/apply；旧
+仍未闭合的是 manual support selector、resource-carry、linked 双候选 manual widget、
+replacement 后仍有同 mode successor，以及 outgoing direct bit `0x20` 非零且同 mode
+后继多于一个时的 selector/apply；旧
 `_battle_ai_same_side_non_primary_retreat_followup_08057f54` 直接移动 `city_id` 的
 broad projection 不属于本 faithful 路径。
 
@@ -17927,8 +17928,8 @@ focused raw diff 断言空 support 形态除已闭合 `0x08057A20` 的 runtime-B
 retired 链、occupancy、battle-init 与 side-completion 写入外，只新增 result bytes
 `+5/+6`；非空 support 形态另只包含 strict runner 下层已经声明的写入。父级 copy
 preflight 保证 support 的后段失败不会留下 primary 部分写入，且不改变 RNG/route
-次序。同 mode successor 中的 linked replacement、bit `0x20` 非零且多后继的
-`0x0805DBFC` selector、dynamic metric 后仍有同 mode 后继、class `1/2/4/5`、
+次序。该父链中的 linked 双候选 manual widget、replacement 后仍有 mode successor、
+bit `0x20` 非零且多后继的 `0x0805DBFC` selector、dynamic metric 后仍有同 mode 后继、class `1/2/4/5`、
 supply-carry 和 `0x08058E28` 仍显式开放，严格实现会在第一处 gameplay 写入前拒绝
 这些边界。
 
@@ -17993,11 +17994,13 @@ mode-ring 摘除路径。`r3 != 0` 只在无 linked successor 的 `0x0805E618`
 传给 `0x0805E5AC/0x0805E618` 下层。
 
 当前严格 Python 闭合范围为 `r2=r3=0`、actor 是 self-root 且不是
-`0x08009040` 势力首将、runtime-B `+0x0E linked-next == 0xFFFF`、actor 是
-source mode 当前 head、且 `+0x1A bit 0x0040` 清零。`+0x0C mode-next` 可以是
-`0xFFFF`，也可以指向已验证的同 mode self-root。零兵力固定走 `0x0805E5AC`，
-正兵力固定走 `0x0805E618 -> 0x0805E2E0`；在供粮位清零时二者的 root 退场
-结果相同：
+`0x08009040` 势力首将、actor 是 source mode 当前 head、且
+`+0x1A bit 0x0040` 清零。无 linked member 时，`+0x0C mode-next` 可以是
+`0xFFFF`，也可以指向已验证的同 mode self-root；零兵力固定走
+`0x0805E5AC`，正兵力固定走 `0x0805E618 -> 0x0805E2E0`。有 linked member
+时另按下文的严格 replacement-root 边界处理；该边界要求正兵力、没有同 mode
+后继、`0x0200FDD8=0`，并且不得进入两候选 manual widget。无 linked member 且
+供粮位清零时，两种兵力分支的 root 退场结果相同：
 
 - `0x0805AA40` 从 source active ring 摘除 actor；无后继时 head 写成
   `0xFFFF`，有后继时先写成 actor 原 `+0x0C`，并通过
@@ -18114,9 +18117,138 @@ readiness、方向/目标/命中/伤害/接触/地形效果均不改变。
   fixture 固定中间 root 的这条早退与最后 root 的继续执行。
 
 父级在首个 gameplay write 前用 state copy 预演上述 mark `0`/无城深支；supply bit、
-linked replacement、bit `0x20` 非零且 count 大于 `1`、dynamic metric 后仍有后继、
+该父级尚未接入的 linked replacement 形态、bit `0x20` 非零且 count 大于 `1`、dynamic metric 后仍有后继、
 `r2/r3 != 0` 任一未闭合形态失败时，真实 runtime-A/B、city/battle/init/global、
 单位、RNG 与 route-work 均保持不变。
+
+##### `0x0805DAC4 -> 0x0805DD80`：linked root 的可见继任者替换
+
+`0x0805DAC4..0x0805DB20` 共 `0x5C` 字节，SHA-256 为
+`5873866dce4e1dbe46d4e5bc28d6201750af8bc313b8b000c17ace2cc90b1bc7`。
+完整 BL 顺序为：
+
+```text
+0x0805DAD4 -> 0x0805C5DC
+0x0805DAE6 -> 0x0805BE20
+0x0805DAF8 -> 0x080BFE8C
+0x0805DB0A -> 0x0805D770
+```
+
+全 ROM direct caller 为 `0x08031622`、`0x0805E66A`、`0x0805F0CA`。
+入口 `r0=outgoing_root`，返回 `u16 replacement`。若
+`0x0805C5DC(root) != 0 && 0x0805BE20(root) == 0`，调用 manual helper
+`0x080BFE8C`；否则调用 automatic/delegated helper `0x0805D770`。两条 helper
+都先通过 `0x08040BC0` 按 `root -> linked-next` 顺序得到最多三人的组：
+
+- 只有 root 时返回 `0xFFFF`；调用者不得把它替换为自选人选。
+- `root + 一名 member` 时直接返回该唯一 member，不调用 RNG，也不弹选择窗口。
+- `root + 两名 member` 的 manual/nondelegated 分支格式化 `0x081F92B4` 与
+  `0x081E1A88` 到 `0x0201059C`，再调用 `0x080BFAB8(list+1,2,text,0)`；当前没有
+  证据证明这个特定 widget 能否取消，因此 Python 不猜取消结果，也不代选。
+- `root + 两名 member` 的 automatic/delegated 分支进入 `0x0805D770`。
+
+`0x0805D770..0x0805D8B4` 共 `0x144` 字节，SHA-256 为
+`138f90324474e358cf038e89e0670dc502cf43b6ae55a7342423bf10956b8a3d`；唯一 caller
+是 `0x0805DB0A`，完整 BL 顺序为：
+
+```text
+0x0805D786 -> 0x08040BC0
+0x0805D7E4 -> 0x08006FC8
+0x0805D814 -> 0x0805B528
+0x0805D852 -> 0x0802C9E0
+0x0805D868 -> 0x0806AC84
+```
+
+其中 `0x0805B528(officer)=0x080069D8(officer)` 是 effective leadership。设两名
+候选依原链顺序为 `first/second`：
+
+```text
+loyalty_gap = abs(loyalty(first) - loyalty(second))
+
+if loyalty_gap <= 9 and min(loyalty(first), loyalty(second)) > 79:
+    score = effective_leadership
+else:
+    score = loyalty
+
+selected = second if score(second) > score(first) else first
+```
+
+比较只在严格大于时替换当前 best，所以分数相等保留 first。该 helper 不调用 RNG。
+focused fixture 以忠诚 `90/90`、effective leadership `10/80` 固定选择第二名；独立
+零候选 fixture 固定返回 `0xFFFF`，并确认 runtime-A/B、current city/battle work、
+init、global、RNG 与 route-work 全部不变。
+
+`0x080BFE8C..0x080BFF08` 共 `0x7C` 字节，SHA-256 为
+`a8b22fbb126afed009124983cd64f4a6f2bb50fc7ab4d14d99acf9e20cc0328e`；唯一 caller
+为 `0x0805DAF8`，三个 BL 为 `0x080BFEA0 -> 0x08040BC0`、
+`0x080BFED6 -> 0x0807F5B0`、`0x080BFEE6 -> 0x080BFAB8`。它只在双候选时进入
+widget；唯一候选仍直接返回，因此“玩家侧”不等于必定需要 UI。
+
+`0x0805DD80..0x0805E074` 共 `0x2F4` 字节，SHA-256 为
+`976d5d9df06f57c6129bce3606ce4c520cfcfe90a0d482c39aaa6105c6588b9f`。全 ROM
+direct caller 为 `0x08031636`、`0x0805E49A`、`0x0805E682`、`0x0805EFAA`、
+`0x0805F0DE`。`0x0805E618` 的桥接参数是 `r0=outgoing_root`、
+`r1=0x0805DAC4 返回的 replacement`、`r2=上层第二控制参数`；当前严格边界为
+`r2=0`。完整 45 个 BL 依执行顺序为：
+
+```text
+DDB2 AB40  DDC8 AB40  DDEA AB64  DDFC AB64  DE0C AB64  DE22 AC1C
+DE3C A6DC  DE4C AB64  DE5E A6DC  DE6E A738  DE7E A75C  DE8A A7C4
+DE9A ACF8  DEA4 AD1C  DEB4 AEE8  DEBE AF0C  DECE AF48  DED8 AF6C
+DEE8 B044  DEF2 B070  DF02 B820  DF0C B7DC  DF1A BDD0  DF24 C0DC
+DF3A C08C  DF44 C15C  DF5A C10C  DF64 BE20  DF7A BE58  DF84 C290
+DF9A C21C  DFA4 C3F0  DFBA C37C  DFC4 C340  DFDA C2CC  DFE6 AD1C
+DFF2 AF0C  DFFE AF6C  E008 AA40  E014 A924  E022 AB64  E030 3E078
+E038 D0B78  E04C 35E90  E062 DBFC
+```
+
+这里的短地址均补 `0x0805`，`3E078/35E90/D0B78` 分别为
+`0x0803E078/0x08035E90/0x080D0B78`。持久转换顺序如下：
+
+1. replacement 先从 outgoing 的 linked 链摘除。若还有另一名 member，则其
+   `+0x10 linked-root` 改为 replacement，replacement 的 `+0x0E` 指向该 remaining
+   member；outgoing 的 `+0x0E` 写 `0xFFFF`。replacement 与 remaining member 的
+   runtime-B `+0x08 bit 0x0400` 都清零。
+2. outgoing 的 `XY/+0x12 troops/+0x14/+0x15/+0x16 readiness/+0x18` 复制到
+   replacement；replacement 自己的 `+0x17` 保留。`0x0805BDD0(selected,1)` 保证
+   direct/root bit `0x0008`；outgoing 已置的 action-ended `0x0080`、delegated
+   `0x0010`、`0x0800/0x1000/0x2000` 只按置位方向 OR 到 replacement，不清其原位。
+   supply `0x0040` 也有同类 OR，但它及后续 `0x0805E2E0` 资源语义仍不属于当前
+   Python 边界。
+3. outgoing 的 troops、`+0x14/+0x15` 在 `0x0805DD80` 内先清零。
+   `0x0805AA40(outgoing)` 从 active mode ring 摘除并重置其 init entry，随后
+   `0x0805A924(replacement)` 把 replacement 插成新的 visible head，并通过
+   `0x080BB178` 写入第一个空 init 槽；该新 entry 的 active halfword 为 `0`。
+4. `0x0805AB64(outgoing,0xFFFF)` 清 outgoing linked-next；
+   `0x0803E078(replacement,1)` 把原格 occupancy 从 outgoing 改为 replacement。
+   `0x080D0B78(0x020223D8) != 0` 时另调用 `0x08035E90(replacement)` 做 visual
+   更新；当前严格 probe 的 cursor object 为零，不能把该 presenter side effect
+   写成 gameplay fallback。
+5. `*(u16*)0x0200FDD8 == 0` 时调用 `0x0805DBFC(outgoing,r2)`。outgoing direct
+   bit `0x20` 为零时早退；非零且 replacement 是唯一 active root 时，把 `0x20`
+   从 outgoing 转给 replacement，并按上一小节再次保存 inactive `0`、摘除、重插
+   replacement init entry。`0x0200FDD8 != 0` 的跳过分支仍开放。
+6. 返回 `0x0805E6D0` 后，`0x0805E080(outgoing,destination_mode)` 才把 outgoing
+   追加到 retired ring：XY 写 `FF/FF`，兵力、`+0x14/+0x15/+0x16` 为零，
+   `+0x17/+0x18` 保留，最终 flags 为
+   `((source_mode+1)<<8)|0x0080`。由于 occupancy 已经是 replacement，
+   outgoing 的清格条件不再命中。
+
+原生 Unicorn direct probe 使用 `187 -> 16 -> 17`，显式选择第二 member `17`：
+replacement 最终为 `17 -> 16 -> FFFF`，位置、兵力 `1234`、`+0x14/+0x15`
+`61/72`、readiness `9` 与 `+0x18=94` 来自 outgoing，`+0x17=33` 保留自身值；
+occupancy 从 `187` 改为 `17`，init entry officer 为 `17`、descriptor 为 `0x0A80`、
+active 为 `0`。`0x0200FDD8=1` 时不转 bit `0x20`；改为零后 outgoing 的 bit
+`0x20` 清零且 replacement 置位。完整 `0x0805E6D0` probe 另固定 outgoing 最终
+进入 retired mode，active head 为 replacement。
+
+Python 严格 apply 当前要求：正兵力、`r2=r3=0`、非势力首将 self-root、一或两名
+隐藏 member、没有同 mode 后继、hidden member 没有 real init entry、supply bit
+`0x0040` 清零、`0x0200FDD8=0`，并且两候选不得进入 manual/nondelegated widget。
+成功 fixture 固定 active/retired head、linked root/next、runtime-B 全字段、唯一可见
+`BattleUnit` 的 commander 替换、occupancy、唯一 inactive init entry 和 descriptor；
+runtime-A、`0x02013500`、伤害/命中/接触/目标、地形效果、RNG 与 route-work 均无写入。
+无候选和 manual 双候选都不会获得 Python 自创 replacement。
 
 本路径要区分两套 current-city work 链头；二者不是同一数组：
 
@@ -18176,6 +18308,10 @@ linked replacement、bit `0x20` 非零且 count 大于 `1`、dynamic metric 后�
 | `0x080BB1E4..0x080BB24C` | `a8b5b4efe75336d1f2c8156ba46a52b1ac333f998c43311c4eb40001973baba9` |
 | `0x0805DBFC..0x0805DD7C` | `5726584c5357939fc8711e5334af2e5376bda436df0919f0592320ac359ad894` |
 | `0x0805D8B4..0x0805DAC4` | `81ccdea6574d6541e0fa058eb05b666cb4528fda87dc82dfbfd2b7adca1ebbba` |
+| `0x0805D770..0x0805D8B4` | `138f90324474e358cf038e89e0670dc502cf43b6ae55a7342423bf10956b8a3d` |
+| `0x0805DAC4..0x0805DB20` | `5873866dce4e1dbe46d4e5bc28d6201750af8bc313b8b000c17ace2cc90b1bc7` |
+| `0x0805DD80..0x0805E074` | `976d5d9df06f57c6129bce3606ce4c520cfcfe90a0d482c39aaa6105c6588b9f` |
+| `0x080BFE8C..0x080BFF08` | `a8b22fbb126afed009124983cd64f4a6f2bb50fc7ab4d14d99acf9e20cc0328e` |
 | `0x0805BF08..0x0805BF44` | `4d0848b5f6cc5e4e618af25bd0049d7532852a8a915c61271d97c7ab34b8f24b` |
 | `0x080BB178..0x080BB1E4` | `b2aee11b2d470a461450d6df397ea39b23ba15a812cbca8c340d1f117304f2ea` |
 | `0x080BB5F4..0x080BB660` | `741ee9da7ffb4a918d9c75a29e56e904391fa07fa41f8ecc3b21c40f3c1a2325` |
@@ -18191,9 +18327,10 @@ member、active 链头/中段、既有退场链、scene flag 两值、init entry
 route-work 无变化。`0x0805815C` 中上述 class 3 无城入口及 bit `0x20` 非零时的
 primary、自动同侧 support、result-byte 父链已经接入；`0x0805815C` 其余分支、
 `0x08058E28`、runtime-B `+0x1A bit 0x0040` 资源搬运、
-`r2/r3 != 0`、普通 root 的 supply-carry、linked successor replacement、bit `0x20`
-非零且 count 大于 `1` 的 `0x0805DBFC` selector/apply、class `1/2/4/5` 与完整战场
-COM 仍保持开放，不能把本局部闭合表述为战争整体完成。
+`r2/r3 != 0`、普通 root 的 supply-carry、linked successor 的双候选 manual widget、
+replacement 后仍有同 mode successor、`0x0200FDD8 != 0`、bit `0x20` 非零且 count
+大于 `1` 的 `0x0805DBFC` selector/apply、class `1/2/4/5` 与完整战场 COM 仍保持
+开放，不能把本局部闭合表述为战争整体完成。
 
 ---
 
