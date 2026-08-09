@@ -226,6 +226,15 @@ selector `r3=1`、candidate count 0、`0x08057CB8 -> 0x08057A20 -> 0x0805E618`�
 零 action-end、零 pursuit、零 successor RNG、ordinary retired mode-0 插入和最终
 `00 02`。给该 successor 置 supply bit 后，父级 copy preflight 必须令首 root、
 runtime-A/B、city、battle/init/global、result、单位投影、RNG 与 route 全部零变化。
+terminal dynamic metric fixture 还固定 `0x08057944` 完整 body、两个
+`0x080A8724` call-site、五个 direct caller 和 raw `+0x16` 输入。并列 `100/100`
+返回后一个候选；连续父链预检以 city `22/24 = 100/105` 选中 `24`，首 root 结算把
+city `22` 改为 `107` 后重新选择 `22`，第二次结算后为 `114/105`。必须断言
+preflight/live target 不同、恰有两次 `rand(100)`、route-work 不变和最终 `00 02`；
+successor supply bit 失败时真实父链全部零变化。
+当前格 run-away、primary shared retreat 和 MAKE_AWAY 的中立候选 fixture 必须同时
+写 city 对象 owner、city raw record `+0x18` 和整张 raw table；不允许用仅修改
+高层 `force_id` 的不一致状态测试 `0x080A8960/0x080A8724`。
 高层 post-battle city projection
 不再标成 `0x0805EA54`。最小 Unicorn 连续执行真实
 `0x08057AA8/0x0805746C/0x080572A0`，固定 `0x0805C194` 中间 EWRAM 差分。

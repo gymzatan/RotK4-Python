@@ -490,7 +490,13 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   建链；different-owner terminal successor 的零候选路径已按
   `r3=1 -> 0x08057CB8 -> 0x08057A20 -> 0x0805E618` 执行，不 action-end、不 pursuit、
   不推进 RNG，supply 失败保持首 root/result 零写。后续 root 无城但仍有 mode 后继、
-  metric 选城或 non-terminal/linked mark `0` 仍开放，不能转成默认退场。
+  dynamic metric 后仍有 mode 后继或 non-terminal/linked mark `0` 仍开放，不能转成
+  默认退场。`0x08057944` terminal dynamic metric 已按完整 body、两个
+  `0x080A8724` call-site 和五个 direct caller 接入：候选没有 tag `0x0A` 时读取 live
+  city raw `+0x16`，最后一个并列最大值胜出；父链预检不缓存目标。focused fixture
+  固定预检 metrics `100/105` 选择 city `24`，首 root 结算后 live metrics
+  `107/105` 改选 city `22`，最终 `114/105`，两次 RNG 顺序不变；supply 失败保持
+  父链原子。
   tag `0x0F` 中立空城连续 fixture 选中 candidate `[24,25,26]` 的 city `24`，固定
   owner/head `0xFF/0xFFFF -> 7/187`、force-city 尾追加、`0x080C0F04` 可见性网格
   `+0x33C: 0 -> 5`，并按 neutral/index-2/mark-1/结算前 bit-`0x20` gate 执行
@@ -533,7 +539,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 仍需精确证明并接入：
 
 - `0x0805815C` 的 selector 成功后 non-terminal/linked successor root mark `0`、
-  successor 无城但仍有 mode 后继或 metric 选城、
+  successor 无城或 dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；

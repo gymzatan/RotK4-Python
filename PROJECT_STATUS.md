@@ -617,7 +617,14 @@ runtime 结果。
   建链。最后一颗 different-owner successor 的零候选路径已以 `r3=1` 连续执行
   `0x08057CB8 -> 0x08057A20 -> 0x0805E618`：不 action-end、不 pursuit、不推进 RNG，
   mode-3 head 清空并插入 ordinary retired mode 0，结果写 `00 02`。该 successor 的
-  supply bit 失败由父级预演保证首 root/result 零写。无城但仍有 mode 后继的形态保持开放。
+  supply bit 失败由父级预演保证首 root/result 零写。`0x08057944` 的 terminal
+  dynamic metric successor 也已闭合：完整 body、两个 `0x080A8724` call-site 和五个
+  direct caller 已固定；候选按顺序扫描，tag `0x0A` 立即返回，否则读取 live city
+  raw `+0x16`，最后一个并列最大值胜出。父链预检只验证结构，不缓存 target；focused
+  fixture 固定 city `22/24` 从预检 `100/105` 到首 root 结算后 `107/105`，实际目标
+  从 `24` 改为 `22`，最终 `114/105`，两次 pursuit RNG 顺序不变。dynamic supply
+  失败仍由 state-copy 预演保证首 root/result 零写。无城或 dynamic metric 后仍有
+  mode 后继的形态保持开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无可选退却城市局部分支已严格接入：
   接受 root 为所属势力 raw `+0x00` 首将、`r2=r3=0` 且 runtime-B
   `+0x1A bit 0x0040` 未置的形态。member-first/root-last 顺序、active/retired 两套
@@ -653,7 +660,7 @@ runtime 结果。
 开放的子系统行为：
 
 - `0x0805815C` 的 selector 成功后 non-terminal/linked successor root mark `0`、
-  successor 无城但仍有 mode 后继或 metric 选城、
+  successor 无城或 dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的

@@ -16005,9 +16005,19 @@ while True:
       - 其余 mode 时，取 `0x0803FE9C(mode)` 后走 `0x08058BAC(officer)`
     - `0x08057944(count, city_ids, tag_bytes)` = non-interactive city auto-picker
       - `count == 1` 时直接返回唯一城市
-      - 否则若存在 `tag == 0x0A` 的条目，直接返回该城市
-      - 否则返回 `0x080A8724(city)` 最大的一项
-      - 也就是：**自动优先“tag 0x0A 候选”；否则选 city metric 最大的候选**
+      - 否则从 index `0` 顺序扫描，遇到首个 `tag == 0x0A` 立即返回该城市
+      - 没有 tag `0x0A` 时，metric 直接读取 city runtime `+0x16` 的
+        `0x080A8724(city)`；旧最大值只有在严格大于当前值时才保留，因此相等值也会
+        更新 winner，最终返回**最后一个并列最大值**
+      - 每个非 tag-`0x0A` 候选至少调用一次 `0x080A8724`；成为当前 winner 时再调用
+        一次，以回读值更新 best halfword
+      - `count == 0` 的函数本体会返回初始 sentinel `0xFF`，但 `0x08057AA8` 的零候选
+        分支不会调用本函数
+
+      完整 body `0x08057944..0x08057A20` 的 SHA-256 为
+      `da9b320ef0bd177f90ab1f10ec62a76e7911afa23130e663460d3ae77a5a356a`；两个 BL
+      固定为 `0x080579C4/0x080579EE -> 0x080A8724`。全 ROM direct caller 只有
+      `0x08057C9E/0x080585AA/0x080588D6/0x08059BFE/0x0805A222`。
 
 工程上已经可以把 `退却` 单独建模成：
 
@@ -17747,9 +17757,11 @@ mode ring 只以 battle class 为 key，整个 setter 不读取 owner，因此�
 
 有目标城市的 successor 子路径仍严格限制为与首 root 同 owner；每个 mark `1` 条目还
 必须有已证明的战略 owned-chain 摘除标记，并且在全部 raw 城市链中已不存在。固定的
-7-byte city list 交给 `0x08057AA8(...,r3=1)` 后，只接受不会被前一 root 城市资源结算
-改变的自动选择：唯一候选，或首个 tag `0x0A`；目标必须与当前 successor 同 owner。
-metric 最大值选择、中立/异 owner 目标仍显式开放，不改选城市。
+7-byte city list 交给 `0x08057AA8(...,r3=1)` 后，唯一候选和首个 tag `0x0A` 直接按
+稳定目标执行；没有 tag `0x0A` 时按上述 `0x08057944` 从 live city raw `+0x16` 选择
+最后一个并列最大值。当前 metric 子边界要求该 successor 是 same-mode ring 最后一颗
+root；目标必须与当前 successor 同 owner。中立/异 owner 目标和 metric successor 后
+仍有 mode-next 的非 terminal 形态显式开放，不改选城市。
 
 后续 root 的 mark `0` 现另闭合一个严格 terminal 子形态：它必须是整个 same-mode ring
 最后一颗 root，runtime-B mode-next/linked-next 都为 `0xFFFF`，linked scan 只有 root
@@ -17771,11 +17783,15 @@ mode head 且 `+0x0C mode-next == FFFF`；它可以与首 root 不同 owner，li
 
 实现先从初始 seed 对首 root 和全部 successor 的 pursuit scan 做无副作用预演；每段
 scan 的 seed-after 是下一段 seed-before，全部预检结束后把 RNG 恢复到初始 seed。
-terminal successor mark `0` 或 terminal no-city 会触发完整 `0x0805815C` state-copy 预演；下层若失败，
+terminal successor mark `0`、terminal no-city 或 terminal dynamic metric 会触发完整
+`0x0805815C` state-copy 预演；下层若失败，
 已标记首 root 的结算不会落到真实状态。非 terminal/linked mark `0`、第四 linked 项、
-链循环、镜像错误或不稳定目标仍在首个 gameplay 写入前失败。实际阶段先执行首 root，
+链循环、镜像错误、稳定选择分支的目标变化，或 dynamic metric 后仍有 mode 后继，
+仍在首个 gameplay 写入前失败。实际阶段先执行首 root，
 再按 ROM 每轮重新读取当前 mode head；
-head 必须等于预检 root，重新运行 selector 并确认目标/选择原因未变；有城路径执行
+head 必须等于预检 root，重新运行 selector。唯一候选/tag-`0x0A` 路径确认目标与
+选择原因未变；metric 路径不复用预检 target，而是验证每个 candidate 的 live raw
+`+0x16` 后接受 ROM 当次返回值。有城路径执行
 `0x0805B044 -> 0x0805C194 -> 0x0805746C -> 0x080572A0` 并把 RNG 精确推进到该
 scan 的 seed-after，无城路径执行 `0x08057A20 -> 0x0805E788` 且 seed 不变。所有
 successor 完成、fresh head 成为 `0xFFFF` 后，才调用严格
@@ -17795,6 +17811,18 @@ owned 链、occupancy、init-work 和两次 RNG 次序都有 focused 差分，ro
 root 写入前失败，runtime-A/B、city、battle/init/global、单位投影、result、RNG 与
 route 全部零变化。另把仍有 successor 的首 root 改成 mark `0`，则保持 non-terminal
 拒绝和同样的零写语义。
+
+metric focused fixture 把 successor lane 设为当前战场城市，使两个同 owner 邻城都
+使用 tag `0x0D`。独立并列例把两城 raw `+0x16` 都设为 `100`，固定返回候选顺序中的
+后城。连续父链例在预检时为 city `22/24 = 100/105`，所以 successor 预检 target 是
+city `24`；首 root 先退入 city `22`，`0x0805E820 -> 0x080A87C4` 把其 raw
+`+0x16` 加 `7` 成为 `107`。fresh head 进入 successor 后再次执行
+`0x08057AA8 -> 0x08057944`，live metrics 为 `107/105`，实际 target 改为 city `22`。
+两名 root 都以 mark `1` 结算，最终 city `22` raw metric 为 `114`，city `24` 保持
+`105`，RNG 仍恰为两次 `rand(100)`，route-work 不变，结果为 `00 02`。实现记录
+preflight target `24` 与 live target `22`，明确不缓存计划。把 successor 改成 mark
+`0` 并置 supply bit `0x0040` 时，dynamic state-copy 预演在真实首 root 写入前失败，
+runtime-A/B、city、battle/init/global、单位投影、result、RNG 与 route 全部零变化。
 
 不同 owner/no-city focused raw fixture 使用同一 class-3 ring `187 -> 16`，只把
 successor 的 runtime-A/object owner 改为攻方 owner，并把当前城的全部邻城设为首
@@ -17884,7 +17912,7 @@ focused raw diff 断言空 support 形态除已闭合 `0x08057A20` 的 runtime-B
 retired 链、occupancy、battle-init 与 side-completion 写入外，只新增 result bytes
 `+5/+6`；非空 support 形态另只包含 strict runner 下层已经声明的写入。父级 copy
 preflight 保证 support 的后段失败不会留下 primary 部分写入，且不改变 RNG/route
-次序。同 mode successor 中的 non-terminal/linked root mark `0`、无城且仍有后继或 metric 选城、class
+次序。同 mode successor 中的 non-terminal/linked root mark `0`、无城或 dynamic metric 后仍有同 mode 后继、class
 `1/2/4/5`、普通非势力首将的非 terminal root、supply-carry 和
 `0x08058E28` 仍显式开放，严格实现会在第一处 gameplay 写入前拒绝这些边界。
 

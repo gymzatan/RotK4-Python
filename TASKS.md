@@ -30,22 +30,24 @@
 
 ## 当前迭代
 
-- 当前主要边界：闭合 `0x08057944` 自动退却目标的 metric 最大值选择，重点查明
-  same-mode successor 在首 root 结算后重新读取哪些城市字段、并列值的原生候选顺序、
-  返回值以及 owner/neutral 的检查时点。
-- 必须固定 `0x08057944` 完整 body、逐 call-site BL、全部 direct caller、候选/tag/
-  metric 输入和至少一组并列 raw fixture；若首 root 写回会改变 metric，必须证明
-  successor 是按提交后的 live city raw 重选，而不是复用预检 target。
-- 实现只能接受 ROM 已证明的 metric 分支；候选消失、owner 改变、并列或无候选时
-  保持原生分支，不缓存计划、不改选城市、不补 fallback，并保持 pursuit RNG 顺序。
-- class `1/2/4/5`、manual support selector、resource bit `0x0040`、linked
-  replacement `0x0805DD80`、non-terminal no-city successor、non-terminal/linked
-  mark `0`、`r2/r3 != 0` 和 `0x08058E28` 不并入本边界。
-- 当前基线：different-owner terminal no-city successor 已按 class-keyed mode ring、
-  `r3=1 -> 0x08057CB8 -> 0x08057A20 -> 0x0805E618` 闭合；该 successor 零
-  action-end、零 pursuit、零 RNG，supply bit 失败在首 root 写入前保持全父链原子。
-  focused fixture 与 battle gameplay audit `83/83` 通过；受跟踪 Python 内存编译
-  `110/110`、package manifest `4/4`、禁入文件 `0`。
+- 当前主要边界：调查并闭合 `0x0805DBFC` 对 non-terminal same-mode ordinary root
+  的摘链与后继提升，查清它和 `0x08057A20` 无城分支、`0x0805746C` mark `0`
+  分支之间的准确参数与状态转换。
+- 必须固定 `0x0805DBFC` 完整 body、逐 call-site BL、全部 direct caller、raw
+  `+0x0C` successor 的读取/写回时点、active/retired mode head、runtime-A/B、
+  battle-init、occupancy、readiness、资源位和 linked gate，并以至少一组两 root raw
+  fixture 证明后继如何成为 fresh head。
+- 实现只接受 ROM 已证明的 ordinary-root non-terminal 分支；无城和 mark `0` 必须按
+  原生 caller 分别验证，不把 `0x0805DD80` linked replacement、resource bit
+  `0x0040` 或 `r2/r3 != 0` 合并为同一行为，也不设计失败 fallback。
+- class `1/2/4/5`、manual support selector、dynamic metric 后仍有 mode 后继、
+  `0x08058E28`、battle/round-end 不并入本边界。
+- 当前基线：`0x08057944` terminal dynamic metric successor 已闭合；选择器读取
+  live city raw `+0x16`，无 tag `0x0A` 时返回最后一个并列最大值。父链预检不缓存
+  target，首 root 结算改变城市指标后重新选择并保持 pursuit RNG 顺序；深层 supply
+  失败在真实首写前保持全父链原子。
+- 当前验证：dynamic metric focused audit 通过；battle gameplay audit `83/83`
+  通过；受跟踪 Python 内存编译 `110/110`、package manifest `4/4`、禁入文件 `0`。
 
 ## 协作仓库状态
 
@@ -328,8 +330,9 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   battle/init/route/结果和一次 pursuit RNG 均有 focused 差分。`0x0800947C` 的完整
   body、16 个 BL、8 个 caller 和非首将城头深分支也已固定。异 owner 非空目标固定
   不调用 `0x0800997E`、不改 owner 或双方 force-city chain。同 mode 后续 root 在首
-  root mark `1`、有城的后续 root 均为同 owner/class/self-root、自动 selector 由唯一候选或
-  首个 tag `0x0A` 稳定选中同 owner 城的范围内已闭合：后续 mark `1` 走 settlement，
+  root mark `1`、有城的后续 root 均为同 owner/class/self-root、自动 selector 由唯一候选、
+  首个 tag `0x0A` 或 terminal dynamic metric 选中同 owner 城的范围内已闭合：
+  后续 mark `1` 走 settlement，
   最后一颗单 root mark `0` 走 terminal ordinary exit；
   每轮重新读取 `0x0803FE9C` head，后续 `r3=1`，连续保持 RNG 顺序，mode 空后才调用
   严格 `0x08057F54` 并写结果。自动 non-primary support 的有城/无城 apply 已由父级
@@ -337,8 +340,12 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   ordinary-root tail。`0x0805A924` 证明 active mode ring 按 class 而非 owner 建链；
   最后一颗 different-owner successor 的零候选路径已以 `r3=1` 连续执行
   `0x08057CB8 -> 0x08057A20 -> 0x0805E618`，不 action-end、不 pursuit、不推进 RNG，
-  父级 supply 失败保持首 root/result 零写。non-terminal/linked mark `0`、无城但仍有
-  mode 后继、metric 选城、class `1/2/4/5` 和 `0x08058E28` 仍开放。
+  父级 supply 失败保持首 root/result 零写。dynamic metric 分支每次按 live city raw
+  `+0x16` 重选并以最后一个并列最大值胜出；fixture 固定预检 city `24`、首 root
+  结算后实际改选 city `22`，以及 supply 失败的父链原子性；完整 battle gameplay
+  audit `83/83` 通过。non-terminal/linked
+  mark `0`、无城或 dynamic metric 后仍有 mode 后继、class `1/2/4/5` 和
+  `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
   `r2=r3=0`、runtime-B `+0x1A bit 0x0040` 未置范围内闭合；正兵力 `0x0805E480`、
   零兵力 `0x0805E4E4 -> 0x0805E2E0`、member-first/root-last、

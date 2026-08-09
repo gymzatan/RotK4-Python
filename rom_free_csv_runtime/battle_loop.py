@@ -4933,13 +4933,23 @@ def gba_battle_player_unit_no_city_exit_0805815c(
 
     def checked_city_owner(city_id: int) -> tuple[Any, int]:
         cid = int(city_id)
-        if cid < 0 or cid >= len(city_table) // 0x5C:
+        city_table_now = bytes(
+            getattr(state, 'gba_city_runtime_table_raw', b'') or b''
+        )
+        if (
+            len(city_table_now) < 0x5C
+            or len(city_table_now) % 0x5C != 0
+        ):
+            raise ValueError(
+                '0x0805815C live city runtime table is incomplete'
+            )
+        if cid < 0 or cid >= len(city_table_now) // 0x5C:
             raise ValueError(f'0x080AC36C city id out of runtime-table range: {cid}')
         city = _get_city(state, cid)
         if city is None:
             raise ValueError(f'0x080AC36C references missing city {cid}')
         start = cid * 0x5C
-        raw = bytes(city_table[start:start + 0x5C])
+        raw = bytes(city_table_now[start:start + 0x5C])
         city_raw = exact_bytes(
             getattr(city, 'gba_runtime_raw_record', b''),
             0x5C,
@@ -4955,6 +4965,19 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 f'0x080A8960 city {cid} owner mirror mismatch: raw={owner} projected={projected}'
             )
         return city, owner
+
+    def checked_city_metric(city_id: int) -> tuple[Any, int]:
+        city, _owner = checked_city_owner(city_id)
+        cid = int(city_id)
+        city_table_now = bytes(
+            getattr(state, 'gba_city_runtime_table_raw', b'') or b''
+        )
+        start = cid * 0x5C
+        raw_metric = int.from_bytes(
+            city_table_now[start + 0x16:start + 0x18],
+            'little',
+        )
+        return city, int(raw_metric)
 
     def require_marked_strategic_removal(
         ids: Sequence[int],
@@ -5596,6 +5619,40 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                     )
                                 picker = dict(selector.get('auto_picker_08057944', {}) or {})
                                 picker_reason = str(picker.get('reason', ''))
+                                if picker_reason == 'max_080a8724_metric_last_tie':
+                                    if raw_mode_next != 0xFFFF:
+                                        raise ValueError(
+                                            f'0x08058064 successor root {mode_current} uses '
+                                            'live metric target choice before a later same-mode '
+                                            'root; non-terminal dynamic metric planning remains open'
+                                        )
+                                    manual_next_root_preflights.append({
+                                        'officer_id': int(mode_current),
+                                        'unit': next_unit,
+                                        'owner_force_08006f48': int(next_owner),
+                                        'same_owner_as_first_root': True,
+                                        'selected_city_id': int(selected_id),
+                                        'selected_city_owner_080a8960': int(
+                                            selected_next_owner
+                                        ),
+                                        'selector_08057aa8': dict(selector),
+                                        'selector_r3': 1,
+                                        'mode_next_raw_before_apply': int(
+                                            raw_mode_next
+                                        ),
+                                        'linked_root_ids': tuple(next_linked_ids),
+                                        'dynamic_metric_selector_08057944': True,
+                                        'terminal_no_city_08057a20': False,
+                                        'selected_city_object_preflight_only': int(
+                                            getattr(
+                                                selected_next_city,
+                                                'id',
+                                                selected_id,
+                                            )
+                                        ),
+                                    })
+                                    mode_current = int(raw_mode_next)
+                                    continue
                                 if picker_reason not in ('single_candidate', 'first_tag_0x0a'):
                                     raise ValueError(
                                         f'0x08058064 successor root {mode_current} uses mutable '
@@ -5936,6 +5993,11 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             for row in manual_next_root_preflights
             if bool(row.get('terminal_no_city_08057a20', False))
         )
+        dynamic_successor_metric = tuple(
+            int(row.get('officer_id', -1))
+            for row in manual_next_root_preflights
+            if bool(row.get('dynamic_metric_selector_08057944', False))
+        )
         parent_preflight_reasons = tuple(
             reason
             for reason, present in (
@@ -5950,6 +6012,10 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 (
                     'terminal_same_mode_successor_no_city',
                     bool(terminal_successor_no_city),
+                ),
+                (
+                    'terminal_same_mode_successor_dynamic_metric',
+                    bool(dynamic_successor_metric),
                 ),
             )
             if present
@@ -5995,6 +6061,9 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 ),
                 'terminal_successor_no_city_officer_ids': tuple(
                     terminal_successor_no_city
+                ),
+                'dynamic_successor_metric_officer_ids': tuple(
+                    dynamic_successor_metric
                 ),
                 'rng_seed_before': int(parent_seed_before),
                 'rng_seed_after_trial': int(parent_preflight_rng_seed_after),
@@ -6222,7 +6291,10 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 )
                 or {}
             )
-            if (
+            dynamic_metric_selector = bool(
+                preflight.get('dynamic_metric_selector_08057944', False)
+            )
+            if not dynamic_metric_selector and (
                 selected_now != expected_city_id
                 or str(picker_now.get('reason', ''))
                 != str(picker_before.get('reason', ''))
@@ -6322,6 +6394,152 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                     'rng_seed_before': int(no_city_rng_before),
                     'rng_seed_after': int(no_city_rng_after),
                     'rng_changed': False,
+                })
+                continue
+            if dynamic_metric_selector:
+                if selected_now == 0xFF:
+                    raise ValueError(
+                        f'0x08057944 successor {expected_root_id} live metric '
+                        'selection has no city; dynamic no-city transition remains open'
+                    )
+                if str(picker_now.get('reason', '')) != (
+                    'max_080a8724_metric_last_tie'
+                ):
+                    raise ValueError(
+                        f'0x08057944 successor {expected_root_id} live selector '
+                        f'left metric branch: {picker_now.get("reason")!r}'
+                    )
+                live_metric_rows: list[dict[str, int]] = []
+                for metric_row in tuple(picker_now.get('candidates', ()) or ()):
+                    metric_city_id = int(dict(metric_row).get('city_id', -1))
+                    _metric_city, raw_metric = checked_city_metric(metric_city_id)
+                    projected_row_metric = int(
+                        dict(metric_row).get('metric_080a8724', -1)
+                    )
+                    if projected_row_metric != raw_metric:
+                        raise ValueError(
+                            f'0x08057944 city {metric_city_id} candidate metric '
+                            f'{projected_row_metric} differs from live raw {raw_metric}'
+                        )
+                    live_metric_rows.append({
+                        'city_id': int(metric_city_id),
+                        'metric_080a8724_raw': int(raw_metric),
+                    })
+                _selected_city_now, selected_owner_now = checked_city_owner(
+                    selected_now
+                )
+                successor_owner = int(preflight['owner_force_08006f48'])
+                if selected_owner_now != successor_owner:
+                    raise ValueError(
+                        f'0x08057944 successor {expected_root_id} selected city '
+                        f'{selected_now} owner {selected_owner_now}, expected '
+                        f'{successor_owner}'
+                    )
+                dynamic_rng_before = int(rng.get_seed32())
+                dynamic_scan = _battle_ai_retreat_pursuit_scan_0805746c(
+                    state,
+                    battle,
+                    next_actor,
+                    next_unit,
+                    selected_now,
+                    1,
+                    apply_post_effects=False,
+                )
+                dynamic_rng_after = int(rng.get_seed32())
+                dynamic_scan_ids = tuple(
+                    int(value)
+                    for value in tuple(
+                        dynamic_scan.get('linked_scan_ids_max_3', ()) or ()
+                    )
+                )
+                dynamic_scan_marks = tuple(
+                    int(value)
+                    for value in tuple(
+                        dynamic_scan.get('linked_scan_marks', ()) or ()
+                    )
+                )
+                linked_root_ids = tuple(
+                    int(value)
+                    for value in tuple(preflight.get('linked_root_ids', ()) or ())
+                )
+                expected_scan_ids = linked_root_ids + (0xFFFF,) * (
+                    3 - len(linked_root_ids)
+                )
+                if dynamic_scan_ids != expected_scan_ids:
+                    raise RuntimeError(
+                        f'0x0805746C dynamic metric scan ids diverged: '
+                        f'{dynamic_scan_ids} != {expected_scan_ids}'
+                    )
+                if (
+                    len(dynamic_scan_marks) != 3
+                    or any(value not in (0, 1) for value in dynamic_scan_marks)
+                ):
+                    raise RuntimeError(
+                        f'0x0805746C successor {expected_root_id} dynamic metric '
+                        f'mark table is invalid: {dynamic_scan_marks}'
+                    )
+                dynamic_terminal_mark0 = bool(
+                    dynamic_scan_marks == (0, 0, 0)
+                    and int(preflight['mode_next_raw_before_apply']) == 0xFFFF
+                    and linked_root_ids == (expected_root_id,)
+                    and not _battle_ai_is_force_head_officer_08009040(
+                        state,
+                        next_actor,
+                    )
+                )
+                if dynamic_scan_marks[0] != 1 and not dynamic_terminal_mark0:
+                    raise ValueError(
+                        f'0x08058064 successor {expected_root_id} dynamic metric '
+                        f'mark table {dynamic_scan_marks} reaches an open branch'
+                    )
+                require_marked_strategic_removal(
+                    dynamic_scan_ids,
+                    dynamic_scan_marks,
+                    f'0x0805746C successor root {expected_root_id} live metric apply',
+                )
+                apply_trace = _battle_retreat_city_writeback_from_scan_0805746c(
+                    state,
+                    battle,
+                    next_actor,
+                    next_unit,
+                    battle_class,
+                    selected_now,
+                    selected_owner_now,
+                    dict(dynamic_scan),
+                    dynamic_scan_ids,
+                    dynamic_scan_marks,
+                    dynamic_rng_before,
+                    dynamic_rng_after,
+                    scene_active_0201ce48=int(scene_active_0201ce48),
+                    scene_active_0201ce70=int(scene_active_0201ce70),
+                )
+                next_root_applies.append({
+                    'loop_index_after_first': int(loop_index),
+                    'fresh_head_getter_addr': GBA_BATTLE_MODE_RING_HEAD_GETTER_ADDR,
+                    'fresh_head_0803fe9c': int(fresh_head),
+                    'selector_call_site': 0x080580EE,
+                    'selector_r3': 1,
+                    'selector_08057aa8_preflight': dict(
+                        preflight.get('selector_08057aa8', {}) or {}
+                    ),
+                    'selector_08057aa8_rechecked': dict(selector_now),
+                    'mode_next_preflight_only_not_native_loop_driver': int(
+                        preflight['mode_next_raw_before_apply']
+                    ),
+                    'branch': 'live_metric_08057944_city_apply_0805746c',
+                    'dynamic_metric_selector_08057944': True,
+                    'preflight_selected_city_id_not_reused': int(
+                        expected_city_id
+                    ),
+                    'live_selected_city_id': int(selected_now),
+                    'target_changed_after_prior_apply': bool(
+                        selected_now != expected_city_id
+                    ),
+                    'live_metric_rows_080a8724': tuple(live_metric_rows),
+                    'terminal_ordinary_root_mark0': bool(
+                        dynamic_terminal_mark0
+                    ),
+                    'city_apply_0805746c': dict(apply_trace),
                 })
                 continue
             apply_trace = _battle_retreat_city_writeback_from_scan_0805746c(
@@ -6853,6 +7071,24 @@ def _battle_ai_retreat_city_candidates_08057aa8_from_list(
 ) -> dict[str, Any]:
     actor_force = _battle_ai_officer_owner_force_08006f48(actor)
     lane = _battle_ai_officer_lane_08006dc8(actor)
+    city_table = bytes(getattr(state, 'gba_city_runtime_table_raw', b'') or b'')
+    if len(city_table) < 0x5C or len(city_table) % 0x5C != 0:
+        raise ValueError(
+            '0x08057AA8 requires an integral live city runtime table'
+        )
+
+    def live_city_metric(city_id: int, city: Any) -> int:
+        cid = int(city_id)
+        if cid < 0 or cid >= len(city_table) // 0x5C:
+            raise ValueError(f'0x080A8724 city id out of range: {cid}')
+        start = cid * 0x5C
+        raw = bytes(city_table[start:start + 0x5C])
+        if bytes(getattr(city, 'gba_runtime_raw_record', b'') or b'') != raw:
+            raise ValueError(
+                f'0x080A8724 city {cid} record/table mirrors diverged'
+            )
+        return int.from_bytes(raw[0x16:0x18], 'little')
+
     candidates: list[dict[str, Any]] = []
     trace: list[dict[str, Any]] = []
     for cid in tuple(city_list.get('scan_city_ids', ()) or ()):
@@ -6876,7 +7112,7 @@ def _battle_ai_retreat_city_candidates_08057aa8_from_list(
                 'accepted': True,
                 'tag': int(tag),
                 'tag_reason': 'same_owner_lane_match' if tag == 0x0A else 'same_owner_other_city',
-                'metric_080a8724': _battle_ai_city_metric_080a8724(city),
+                'metric_080a8724': live_city_metric(cid, city),
             }
             candidates.append(row)
             trace.append(row)
@@ -6887,7 +7123,7 @@ def _battle_ai_retreat_city_candidates_08057aa8_from_list(
                 'accepted': True,
                 'tag': 0x0F,
                 'tag_reason': 'neutral_owner_0xff',
-                'metric_080a8724': _battle_ai_city_metric_080a8724(city),
+                'metric_080a8724': live_city_metric(cid, city),
             }
             candidates.append(row)
             trace.append(row)
