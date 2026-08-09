@@ -30,21 +30,24 @@
 
 ## 当前迭代
 
-- bit `0x20` 非零、human/nondelegated 的两个 manual 取消出口已闭合：
-  `0x08057D54 -> 0x080BF948=0xFF` 直接退出，以及 preselector 接受后
-  `0x08058064 -> 0x08057AA8(r3=0) -> 0x080BF7D8=0xFF` 返回 `0` 退出。
-- 原生 Unicorn 执行真实 `0x08057D54/0x08057AA8`，固定 candidate
-  `[10,11,12]`、tag `[0x0A,0x0D,0x0F]`、两组栈参数 `(4,1)/(4,0)`、apply helper
-  未调用和 EWRAM 零变化。
-- Python 要求显式 u8 UI 返回并已接入 `0x08058EE8` executable handler；缺失、
-  多余或选中具体城市的返回都在 gameplay 写入前失败。两种取消保持 runtime-A/B、
-  city/current-city/battle/init/global、route-work、位置、朝向、目标、伤害、命中、
-  接触、地形、readiness、action-end 与 RNG 不变。
-- focused、battle gameplay `81/81`、strategic audit `226/226`、受跟踪 Python
-  compile `110/110` 和 package regression `4/4` 已通过；battle AI regression
-  仍只在既有 scene-loop init-work raw mirror 未物化处严格失败。具体城市
-  `0x0805746C`、追击/RNG、selector 成功后的下一 root、非空 support ring、class
-  `1/2/4/5` 和 `0x08058E28` 仍明确开放。
+- `0x080572A0..0x0805746C` 与 `0x0805746C..0x08057944` 的完整 body、SHA-256、
+  逐 call-site BL 和全 ROM direct caller 已固定。`0x0805746C` 只扫描最多 3 名
+  linked officer；`0x080572A0` 按 index `2 -> 1 -> 0` 对 mark `1/0` 分别调用
+  `0x0805EA54/0x0805E788`，不是无条件把 actor 写入所选城市。
+- 原生 Unicorn 执行真实 `0x08057AA8/0x0805746C/0x080572A0`：manual selector
+  选择 city `10` 后依次固定 `0x0805C194(10,7)`、`0x0805746C(10,10,0)`、
+  `0x08071468(0)`、ids `[10,FFFF,FFFF]`、marks `[0,0,0]`，最终调用
+  `0x0805E788(10,0,0,0)`；进入 `0x0805E788` 前 EWRAM 只清 runtime-B `+0x16`
+  并置 `+0x1A bit 0x80`。
+- Python 已接入同 owner 目标城、单 mode root、无 linked member、item mask
+  `0x00700000` 清零、result-state 非 `5/6`、effective 武力/知力 `1/1`、相邻敌军
+  恰为 `1`、pursuit chance `0` 的严格分支；它精确消耗一次 `rand(100)`，不写所选城，
+  复用已闭合 `0x0805E788` 状态 apply 后写 battle result `[5]/[6]=00 02`。
+- focused、battle gameplay `81/81`、strategic audit `226/226`、tracked Python
+  in-memory compile `110/110` 与 package manifest regression `4/4`（68 个脚本）已通过。
+  battle AI regression 仍在既有 scene-loop battle init-work raw mirror 未物化处严格失败；
+  marked `0x0805EA54`、中立城 ownership tail、linked scan、下一 mode root、非空 support
+  ring、class `1/2/4/5` 和 `0x08058E28` 仍在任何 gameplay 写入前严格拒绝。
 
 ## 协作仓库状态
 
@@ -308,8 +311,9 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   `0x20` 清零路径及 bit `0x20` 非零的自动/委任单 root、空 support-ring 路径均有
   完整 body、逐 call-site BL、全部 caller、saved-LR、prompt cache、preselector
   tag、selector `0/1`、结果 bytes 和失败零写的 ROM/Unicorn/raw-diff 证据。
-  manual preselector/city-selector 两种取消也已接入；选中城市、selector 成功后的
-  下一 root、非空 ring、class `1/2/4/5` 和 `0x08058E28` 仍开放。
+  manual preselector/city-selector 两种取消及选中同 owner 城后的单 root chance-0
+  mark-0 分支也已接入；mark-1 `0x0805EA54`、中立城、linked scan、下一 root、
+  非空 ring、class `1/2/4/5` 和 `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
   `r2=r3=0`、兵力非零、runtime-B `+0x1A bit 0x0040` 未置范围内闭合；member-first/root-last、
   active/retired 链、runtime-B、init entry/sentinel、occupancy、side bit 与
@@ -385,7 +389,7 @@ battle local target 0x0802F7B4 ROM/body/BL/caller/native-return/raw-diff focused
 battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit: OK
 battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
 battle force-head no-city group exit 0x08057A20/0x0805E788 native+raw diff: OK
-battle player no-city exit 0x08057D54/0x08057F54/0x08058064/0x0805815C native+raw diff: OK
+battle player retreat 0x080572A0/0x0805746C/0x08057D54/0x08057F54/0x08058064/0x0805815C native+raw diff: OK
 battle gameplay audit: 81/81 OK
 battle AI regression: FAILED, command corpus reaches scene loop after exact 0x64-byte current-city-work fixture; scene-loop battle init-work raw mirror not materialized
 battle command-label regression: 34/34 OK

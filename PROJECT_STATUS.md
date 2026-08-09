@@ -391,8 +391,9 @@ runtime 结果。
 
 - `0x08097734` 对选中武将逐个执行 mode `0` 的 `0x080097AC` 或非零 mode 的
   `0x08009640`，先从 source city raw owned-officer 链移出。
-- `0x0805746C` 只负责退却城市与追击写回；战后 `0x0805EA54 -> 0x08009924`
-  才把武将重新插入战略城市链。
+- `0x0805746C` 建立最多三人的 id/mark 表，`0x080572A0` 再逆序对 mark `1/0`
+  分别调用 `0x0805EA54/0x0805E788`；只有实际进入 `0x0805EA54 -> 0x08009924`
+  的条目才插入战略城市链，不能在选择城市时无条件建链。
 - 攻方胜利先经 `0x0808B7C4 -> 0x0805EE54 -> 0x080097AC` 清目标城旧链，
   再经 `0x0808B794 -> 0x080AC004` 更新旧/新势力城市链与 city owner raw byte，
   随后才安置参战武将。
@@ -555,7 +556,7 @@ runtime 结果。
   `0x0805ECA4 -> 0x0805EA54 -> 0x08009924`。linked member 先于 root 插入当前战斗
   城市，runtime-A/B、城市、battle work/global、route-work、位置、朝向与 RNG 差分
   均有 fixture；不读取撤退城市或目标 fallback，也不提前结束 mode、round 或 battle。
-- `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的严格无城入口已接入。bit `0x20`
+- `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的严格 class-3 退却入口已接入。bit `0x20`
   清零时接受 class `3`、邻城全为敌方且 actor 为所属势力首将；bit `0x20` 非零时
   另接受自动或已委任、actor 是 class-3 唯一 root、同侧 mode `4/5` 为空的形态，
   完成 `0x08057A20` 后由 `0x08058064 -> 0x08057F54` 写 `[5]/[6]=00 02`。
@@ -563,7 +564,9 @@ runtime 结果。
   caller、manual preselector 的 `0x0A/0x0D/0x0F` tag、`0x08057AA8` 返回 `0/1`
   循环和 side `0/1` 结果字节均有 ROM/Unicorn/raw-diff 证据；manual preselector
   取消与接受后 city selector 取消已用显式 UI 返回接入 outer handler，均为零
-  gameplay 写入。选中城市及其他未闭合交互会在 gameplay 写入前拒绝。
+  gameplay 写入。manual 选中同 owner 城后，单 root、无 linked member、item/result
+  特例清零、stats `1/1`、相邻敌军一名、pursuit chance `0` 的 mark-0 分支也已接入：
+  消耗一次 RNG 后经 `0x080572A0 -> 0x0805E788` 退场，不写所选城市。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无可选退却城市局部分支已严格接入：
   仅接受 root 为所属势力 raw `+0x00` 首将、兵力非零、`r2=r3=0` 且 runtime-B
   `+0x1A bit 0x0040` 未置的形态。member-first/root-last 顺序、active/retired 两套
@@ -575,8 +578,9 @@ runtime 结果。
 
 开放的子系统行为：
 
-- `0x0805815C` 的 bit `0x20` manual 选中城市、selector 成功后的下一 root、
-  非空同 mode/support ring、class `1/2/4/5` 等其余分支，
+- `0x0805815C` 的 bit `0x20` manual 选城 mark `1 -> 0x0805EA54`、中立城
+  ownership tail、linked scan、selector 成功后的下一 root、非空同 mode/support
+  ring、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
   executable C200/BD8C/BC54/32EF0/2C85C 桥、32EF0 的 11 个顶层 wrapper、落雷
@@ -684,12 +688,13 @@ runtime 结果。
 - 即时撤退 fixture 覆盖 `0x08057008/0x0805ECA4` 两段 body、BL/caller、saved-LR、
   玩家取消零写、整 mode-ring、单 selected、members-first/root-last 城市结算、
   action-end、无 RNG/route/坐标写入及缺失或多余输入硬失败。
-- 玩家无城退却 fixture 覆盖 `0x08058EE8/0x0805C558/0x0805815C` 和
-  `0x08057D54/0x08058064/0x08057F54/0x08057AA8` 的完整 body、全部
+- 玩家 class-3 退却 fixture 覆盖 `0x08058EE8/0x0805C558/0x0805815C` 和
+  `0x08057D54/0x08058064/0x08057F54/0x08057AA8/0x0805746C/0x080572A0` 的完整 body、全部
   BL/caller/saved-LR、
   prompt cache、preselector tag、selector `0/1`、自动/委任空环 result bytes、完整
   `0x08057A20` apply，以及开放分支失败零写；最小 Unicorn 覆盖两个无城 call site、
-  manual preselector 与 city selector 两种取消、empty ring 和 side `0/1` 写回。
+  manual 两种取消、选中同 owner 城后的 chance-0 mark 表与 `0x0805E788` 参数桥、
+  empty ring 和 side `0/1` 写回。
 - 32EF0 的 11 个 primary 顶层 wrapper fixture 逐项覆盖完整 body hash、BL 顺序、
   direct caller、两组 nested menu table、`0x080CBB34` thunk、native return、稀疏
   visible mapping、retreat 三分支、停战三 subslot、情報 loop、委任 raw mirror 写回和

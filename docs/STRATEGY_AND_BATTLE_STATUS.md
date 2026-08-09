@@ -437,14 +437,16 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   分流，执行 `0x0805C194` action-end，再由 `0x0805ECA4` 以 linked member 先、root
   后的顺序经 `0x0805EA54 -> 0x08009924` 结算到当前战斗城市。两段完整 body、
   BL/caller/saved-LR 与 runtime-A/B、城市、battle/global/route/位置/RNG 差分均已固定。
-- `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的严格无城入口已接入。bit `0x20`
+- `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的严格 class-3 退却入口已接入。bit `0x20`
   清零范围是 class `3`、邻城全为敌方且 actor 是所属势力 raw `+0x00` 首将；
   bit `0x20` 非零另接入自动或已委任、actor 是 class-3 唯一 root、同侧 mode
   `4/5` 为空的结果链，`0x08057A20` 后由 `0x08058064 -> 0x08057F54` 写
   `[5]/[6]=00 02`。`0x08057D54/0x08057F54/0x08058064` 的完整 body、BL/caller、
   preselector tag、selector `0/1` 返回和 side `0/1` result bytes 均有
   ROM/Unicorn/raw-diff 证据。manual preselector 取消与接受后的 city selector 取消
-  已用显式 UI 返回接入，均零 gameplay 写入；选中城市及开放交互在写入前失败。
+  已用显式 UI 返回接入，均零 gameplay 写入。manual 选中同 owner 城后的单 root、
+  stats `1/1`、一名相邻敌军、chance `0` 分支也已接入：`0x0805746C` 生成 mark `0`
+  后由 `0x080572A0 -> 0x0805E788` 退场，精确消耗一次 RNG 且不写所选城市。
 - `0x08057AA8` 无可选退却城市时的 `0x08057A20(root) -> 0x0805E788` 局部分支
   已接入严格实现。`0x08057A20` 以 linked member 先、root 后的顺序调用
   `0x0805E788(actor, destination_mode, 0, 0)`；member 走 `0x0805E6D0`，所属势力
@@ -458,8 +460,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0805815C` 的 bit `0x20` manual 选中城市、selector 成功后的下一 root、
-  非空同 mode/support ring、class `1/2/4/5` 等其余分支，
+- `0x0805815C` 的 bit `0x20` manual 选城 mark `1 -> 0x0805EA54`、中立城
+  ownership tail、linked scan、selector 成功后的下一 root、非空同 mode/support
+  ring、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper、

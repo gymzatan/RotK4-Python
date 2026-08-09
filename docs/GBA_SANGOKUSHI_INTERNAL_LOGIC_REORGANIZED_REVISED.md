@@ -5546,7 +5546,7 @@ fixture 的 summary/monthly/RNG/load-check SHA-256 分别为
   - `0x0809AD7E` 是共享登用 apply `0x0809ACA0` 的单驻将城市转属特例：目标武将旧 runtime-A 必须命中 `0x0100`，且 `0x080D058C(0x10, selected_city) == 1`；`r0=selected_city`，`r1=0x080A8960(current_city)`。直接上层为 `0x08010D06/0x0809B232/0x0809B2DA`。`0x08010BA4` 的 COM 邻城选择要求同一目标城驻将数大于一，因此在该 COM 调用点此特例不可达。
   - `0x080A0764` 是 `0x0809E87C -> 0x0809E96E -> 0x080A0560` 劝告成功后的势力吞并 apply：循环目标势力城市，`r0` 为 local `+0x03` 的目标城，`r1` 为 local `+0x01` 的当前势力，并在完成武将、忠诚、任官槽清理后转属每座城。它属于外交结果，不是普通城市命令。
 - Python 的 `gba_city_owner_transfer_caller_families_surface_080ac004()` 保存上述完整 caller/event/参数边界；focused audit 固定七个 direct caller、`0x08009924` 的 17 个直接 caller、上层调度 xref、九段完整函数体 SHA-256、叛乱文本和参数装载指令。确定性状态差分还验证 `0x080AC004` 的旧链移除、新链尾追加、owner byte 写入、`+0x56 & ~0x0800` 以及双 refresh。该分类不定义通用战略 COM 中立城 fallback；尚未全部 Python 化的上层事件本体继续作为各自独立边界，不由 caller 分类 surface 代执行。
-- 战争武将的 raw 链迁移顺序已进一步闭合。`0x08097734` 扫描 prebattle packet 的 `5 x 3` 武将格；packet mode `+0x02 == 0` 时走 `0x08097808 -> 0x080097AC(source_city, officer)`，非零时走 `0x08097822 -> 0x08009640(source_city, officer)`。`0x0805746C` 只记录退却城市与追击结果，不把武将插入战略 owned-officer 链；最终插入发生在 `0x0805EA54` 的 `0x0805EC7C -> 0x08009924(city, officer)`。因此战前移出标记必须保留到战后，不能在战场退却 helper 中猜测 owner 或直接建链。
+- 战争武将的 raw 链迁移顺序已进一步闭合。`0x08097734` 扫描 prebattle packet 的 `5 x 3` 武将格；packet mode `+0x02 == 0` 时走 `0x08097808 -> 0x080097AC(source_city, officer)`，非零时走 `0x08097822 -> 0x08009640(source_city, officer)`。`0x0805746C` 本体先建立最多三名武将的 id/mark 表，再由 `0x080572A0` 对 mark `1` 的条目立即调用 `0x0805EA54(officer, city)`，最终在 `0x0805EC7C -> 0x08009924(city, officer)` 插入战略 owned-officer 链；mark `0` 则调用 `0x0805E788(officer, opposite_mode, 0, 0)`，不会写入所选城市。因此战前移出标记必须保留到实际 `0x0805EA54`，不能在进入 `0x0805746C` 时无条件把 actor 建入所选城市。
 - `0x080097AC..0x080098D0` 的完整 apply 为：`0x080A82A0 -> 0x080093C8` 移出 owned-officer 链；city `+0x0C/+0x0E` 任官槽等于该武将时清为 `0xFFFF`；runtime-A `0x0100` 命中时清除；按 runtime-B task domain 清匹配的 CITY policy slot；最后清 task kind、city `0x002C` flags 和邻城 `0x0020` flag。它没有替换任官者或其他 fallback。完整函数体 SHA-256 是 `e91971afcf23e2c8414b965a4e9e073e43462034784a135ecdaf1469f96434c8`；`0x0805EA54..0x0805ECA4`、`0x08097734..0x080978CC`、`0x0808B7C4..0x0808B814`、`0x0805EE54..0x0805EEA0` 的 SHA-256 分别是 `2662c73af0930c78da4755971130c05299c739cf4d9ee1761d6400c34ff97978`、`1a79612d51b4d5f09ac5fadec2aabf7803d367eb718ffc2cce06418a8681fce9`、`7516f928808b301e8b0672f90941d2541a9337ef23845a03407105a5f85d250a`、`b8ba5264c8569c60a5aef4c9be4a2e3b9aa0181b9d25c5ce35ff4c5ab0b61503`。
 - owned-officer 链同时存在 object record 与 live central table 两套镜像。重建链时 city 只同步 `city+0x02/+0x03` head，链中武将只同步 runtime-A `+0x00/+0x01` next 和 `+0x09` city lane；不得把整个旧 object row 覆盖 live table，也不得只改 object record。六剧本 36 个月回归逐月从 live city/runtime-A 表检查 cycle、越界和跨城重复，初始与运行中问题均为 0。
 - `gba_strict_verify.py` 覆盖了无模拟器、无 UI 输入的 `SangokushiGame._main_turn_loop()` 全 COM smoke：COM 通过 `execute_strategic_com_turn(... allow_war=True)` 发起 `戦争`，进入 GBA battle scene main loop，结算到单一存活势力后主循环立即停机且不推进到统一后的月末。
@@ -15792,8 +15792,9 @@ else:
     - `0x080588EC(officer, city)` = concrete-officer retreat/move apply
       - 先跑 `0x080097AC` / `0x0805CD38` / `0x0805BC70(officer, 0)` / `0x0805A924`
       - 最终统一经 `0x0805746C(officer, city, 1)` 落地
-    - `0x0805746C(officer, city, flag)` = retreat-city writeback + pursuit tail
-      - 沿 `0x0805AB40` linked-next chain 扫描退却相关 officer
+    - `0x0805746C(officer, city, flag)` = retreat-city pursuit/mark builder；不是无条件 city writeback
+      - 沿 `0x0805AB40` linked-next chain 扫描，最多记录三名 officer；id 表初值全为 `0xFFFF`，mark 表初值全为 `0`
+      - battle result-state `0x0200F450[6]` 为 `5/6`，或 `0x0805C9A8(officer)` 命中 runtime-A item bitfield `0x00700000` 时，当前条目直接 mark `1`
       - linked-root head 会先取 `0x0804D658(0x0805A6B8(officer))` 周围敌军数；若为 0，再取 `0x0802CED4/0x0802CB60` 最近敌军距离
       - `flag == 1` 时追击率：`min(100, max(0, floor((0x08006AF4 + 0x08006BAC) * 3 / 2) - 120))`
       - `flag == 0 && linked-root head` 时追击率：`min(100, max(0, floor((max(武力,知力)*4 + min(武力,知力)) / 2) - pressure))`
@@ -15801,6 +15802,7 @@ else:
       - `0x08057130` 在 `0x0805C0DC && 0x0803F000 && 0x0805BEA8` 成立时，把 `0x0803DA04(0x0805BD18(officer))` 的 side-local food 转入退却城市，并清 `0x0805C08C(officer, 0)`
       - `0x080571C8` 损失率：`loss_percent = 100 - min(100, max(0, u8(0x0805AF48 + 0x0805AEE8 + 50) - (pressure >> 1)))`；损失兵力为 `floor(0x0805ACF8(officer) * loss_percent / 100)`，再经 `0x0805AD1C` 写回
       - 损失非 0 时按 `0x0805C5DC(officer)` 选择 `0x081E4A60[0/1]`：被追击损失 / 追击造成伤害
+      - 最后固定调用 `0x080572A0(ids, marks, city, 1)`；该 helper 按 index `2 -> 1 -> 0` 逆序处理，mark `1` 调 `0x0805EA54(officer, city)`，mark `0` 调 `0x0805E788(officer, 0x0805BD18(first)==1 ? 0 : 3, 0, 0)`
     - `0x08057F54(side)` = same-side non-primary ring retreat follow-up runner
       - 会先经 `0x080AC36C(0x80, current_battle_city, local+8)` 建 `city_list`
       - 然后扫描 `idx = 0..5`
@@ -17296,8 +17298,8 @@ if choice != 0xFFFF:
   - `0x08022E78 -> 0x080260CC -> 0x08030F44` 当前格 relocation selector / move executor
   - `0x08022E78 -> 0x0802646C` 当前格 effect fallback `RUN_AWAY`
   - `0x0802646C -> 0x0805CAA8` retreat-destination predicate 与最终 `0x08006AF4 - 0x5A` 随机自退分支
-  - `0x0805815C / 0x08058E88(mode=3) -> 0x08057AA8 -> 0x08057944 -> 0x0805746C` 退却目标城自动选择与武将城市写回
-  - `0x0805746C -> 0x08057130/0x080571C8 -> 0x081E4A60` 追击粮草转移、退却方兵力损失与追击/被追击 post-message
+  - `0x0805815C / 0x08058E88(mode=3) -> 0x08057AA8 -> 0x08057944 -> 0x0805746C` 退却目标城选择与最多三人的 pursuit mark 构建；最终由 `0x080572A0` 按 mark 分流到 `0x0805EA54/0x0805E788`
+  - `0x0805746C -> 0x08057130/0x080571C8 -> 0x081E4A60` 追击粮草转移、退却方兵力损失与追击/被追击 post-message；严格 Python 目前只接入 chance-0、mark-0 单 root 分支
   - `0x08058E88(mode=0/1/2) -> 0x08058BAC` shared retreat-result apply：`0x0800A9E4(0x10/0x80)` 待機/捕虜列表、`0x080AC36C(5)` 同势力或中立邻城列表、`0x08058760/0x080583D0 -> 0x08057944` 目标城自动选择、`0x080411FC` 捕虜迁移、金粮 subtract/add、current-officer `0x08057AA8 -> 0x0805746C`
   - `0x08058D70` 全軍退却外层后续：`0x080AC458(5)` 退却城存在检查、`0x08058294` 二选一菜单、`0x080585C0` 全軍退却目标城市选择、成功后落到 `0x08058BAC`
   - `0x08057F54` same-side non-primary ring retreat：按 runtime-B mode-next 链扫 mode `0..5`，跳过 primary mode `0/3`，对同 side linked-root head 走 `0x08057AA8 -> 0x0805746C`
@@ -17446,9 +17448,42 @@ manual 取消另以两组不替换 `0x08057D54/0x08057AA8` 的原生执行固定
 
 Python 只接受显式提供的两个 u8 UI 返回值；preselector cancel 不接受多余的 city
 selector 结果，preselector accept 后缺少 city selector 结果会严格失败，city selector
-返回非 `0xFF` 则在 `0x0805746C` 前失败。两种取消都不改 runtime-A/B、current-city/
-battle work、city/global、route-work、位置、朝向、目标、命中、伤害、接触、地形、
-readiness、action-end 或 RNG，并已从 `0x08058EE8` executable handler 连续进入。
+返回值必须是当前 candidate。两种取消都不改 runtime-A/B、current-city/battle work、
+city/global、route-work、位置、朝向、目标、命中、伤害、接触、地形、readiness、
+action-end 或 RNG，并已从 `0x08058EE8` executable handler 连续进入。
+
+manual 选中城市后还有一条窄分支已连续闭合。`0x080572A0..0x0805746C` 和
+`0x0805746C..0x08057944` 的完整函数体 SHA-256 分别为
+`f2a3cbf056db5e22da9867f8b07448373a151c531518d3a42c825341e95f5083`、
+`97969d9786c493ed9ea0b8d55e461a2c39da42df19102513f75ef4f8e5261148`；
+`0x080572A0` 的 direct caller 是
+`0x080566B4/0x08056820/0x080578C4/0x080590A4`，`0x0805746C` 的 direct caller
+只有 `0x08057D3C/0x08058938`。两段分别有 12 和 32 个 BL，focused ROM audit 固定
+每个 call site 与 target。
+
+原生 Unicorn 不替换 `0x08057AA8/0x0805746C/0x080572A0`，只在下层 helper 边界
+提供确定返回。actor `10`、candidate/tag `[10,11,12]/[0x0A,0x0D,0x0F]`、
+`0x080BF7D8=10` 时，连续调用为：
+
+```text
+0x0805C194(10, 7)
+0x0805746C(10, 10, 0)
+0x08071468(0) -> 0
+0x080572A0([10,FFFF,FFFF], [0,0,0], 10, 1)
+0x0805E788(10, 0, 0, 0)
+```
+
+进入 `0x0805E788` stub 前，整个 EWRAM 只把 actor runtime-B `+0x16` 从 `7` 清为
+`0`，并把 `+0x1A` 从 `0x0420` 写成 `0x04A0`；没有调用
+`0x08057130/0x080571C8/0x0805EA54`。Python 严格接入同一形态：class `3`、bit
+`0x20` 非零、human/nondelegated、同 owner 目标城、actor 是唯一 mode root 且没有
+linked member、item mask `0x00700000` 清零、result-state 非 `5/6`、effective
+武力/知力恰为 `1/1`、相邻敌军恰为一名，因此 pressure `80`、chance `0`。它仍按
+ROM 消耗一次 `rand(100)`；mark 为 `0`，所选城市完全不写，随后以已闭合
+`0x0805E788(actor,0,0,0)` 状态 apply 清 unit/active ring，并经空 support-ring tail
+写 `0x0200F450[5:7]=00 02`。runtime-A、city/global、route-work 不变；runtime-B、
+current-city/battle/init-work、位置、兵力、readiness 与 action-end 只按
+`0x0805E788` 既有直接证据变化。
 
 当前 Python 还严格接入一个会改变 gameplay 状态的 bit `0x20` 非零分支：class `3`，
 actor 是该 mode 唯一 root，owner-human gate 为假或 linked-root delegated bit
@@ -17468,10 +17503,10 @@ bit `0x0040` 清零，同侧 support mode `4/5` 为空。执行顺序为：
 
 focused raw diff 断言这条上层链除已闭合 `0x08057A20` 的 runtime-B、active/
 retired 链、occupancy、battle-init 与 side-completion 写入外，只新增 result bytes
-`+5/+6`；runtime-A、city table、`0x02013500`、route-work 与 RNG 不变。选中具体
-城市、manual selector 返回 `1` 后的下一 root、同侧 support ring 非空、class
-`1/2/4/5`、普通非势力首将、supply-carry 和 `0x08058E28` 仍显式开放，严格实现会
-在第一处 gameplay 写入前拒绝这些边界。
+`+5/+6`；runtime-A、city table、`0x02013500`、route-work 与 RNG 不变。manual
+选城后 mark `1 -> 0x0805EA54`、中立城 ownership tail、linked scan、下一 mode root、
+同侧 support ring 非空、class `1/2/4/5`、普通非势力首将、supply-carry 和
+`0x08058E28` 仍显式开放，严格实现会在第一处 gameplay 写入前拒绝这些边界。
 
 #### 无可选退却城市时，所属势力首将整组离开战场：`0x08057A20 -> 0x0805E788`
 

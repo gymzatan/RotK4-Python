@@ -160,8 +160,12 @@ preselector 的
 退场写回，以及开放分支在任何写入前严格失败。manual fixture 以显式 u8 返回覆盖
 preselector cancel 与 preselector accept 后 city selector cancel，并断言 outer handler、
 候选/tag、`r3=0`、栈参数 `(4,0)`、apply helper 未调用和全部 gameplay 状态不变；
-最小 Unicorn 覆盖 selector `0/1`、empty ring 和 side `0/1` result bytes，固定寄存器
-参数和 EWRAM 前后差分。
+manual 选中城市 fixture 另固定 `0x080572A0/0x0805746C` 完整 body、44 个逐 call-site
+BL 和全部 direct caller，覆盖同 owner 城、单 root、无 linked member、item/result
+特例清零、stats `1/1`、一名相邻敌军、chance `0`：断言一次 RNG、ids/marks
+`[actor,FFFF,FFFF]/[0,0,0]`、`0x0805E788(actor,0,0,0)`、所选城零写和最终
+`[5]/[6]=00 02`。最小 Unicorn 连续执行真实 `0x08057AA8/0x0805746C/0x080572A0`，
+固定 `0x0805C194` 中间 EWRAM 差分；marked `0x0805EA54` 等开放形态继续断言零写失败。
 新增 local-target/gate fixture 固定 `0x0802F7B4`、`0x0802BF6C`、
 `0x0802BDB4`、`0x0802BB14`、`0x0805AFA8`、`0x0805AFEC` 及下层
 `0x080711D4/0x08071238` 的完整 body、BL 顺序和 caller；执行覆盖显式确认/取消、
