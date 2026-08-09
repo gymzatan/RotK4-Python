@@ -17720,13 +17720,24 @@ runtime-A/B table/record 与 mode-next/linked-next 对象镜像一致；每条 l
 root 城市资源结算改变的自动选择：唯一候选，或首个 tag `0x0A`；目标必须是同 owner
 城市。metric 最大值选择、中立/异 owner 目标和无目标均显式开放，不改选城市。
 
+后续 root 的 mark `0` 现另闭合一个严格 terminal 子形态：它必须是整个 same-mode ring
+最后一颗 root，runtime-B mode-next/linked-next 都为 `0xFFFF`，linked scan 只有 root
+一项且 mark 表恰为 `[0,0,0]`，root 不是所属势力首将、supply bit `0x0040` 清零。
+此时 selector 仍以 `r3=1` 选中稳定同 owner 城，`0x0805746C` 先执行
+`0x0805B044 -> 0x0805C194` action-end，再由 `0x080572A0` 调
+`0x0805E788(root, destination_mode, 0, 0) -> 0x0805E5AC/0x0805E618`；所选城市
+不接收该 root。仍有 mode-next、linked member、势力首将或资源位的 mark-0 形态不在
+该子边界内。
+
 实现先从初始 seed 对首 root 和全部 successor 的 pursuit scan 做无副作用预演；每段
 scan 的 seed-after 是下一段 seed-before，全部预检结束后把 RNG 恢复到初始 seed。
-任何 successor root mark `0`、第四 linked 项、链循环、镜像错误或不稳定目标都会在首个
-gameplay 写入前失败。实际阶段先执行首 root，再按 ROM 每轮重新读取当前 mode head；
+terminal successor mark `0` 会触发完整 `0x0805815C` state-copy 预演；下层若失败，
+已标记首 root 的结算不会落到真实状态。非 terminal/linked mark `0`、第四 linked 项、
+链循环、镜像错误或不稳定目标仍在首个 gameplay 写入前失败。实际阶段先执行首 root，
+再按 ROM 每轮重新读取当前 mode head；
 head 必须等于预检 root，重新运行 selector 并确认目标/选择原因未变，然后执行
 `0x0805B044 -> 0x0805C194 -> 0x0805746C -> 0x080572A0`，同时把 RNG 精确推进到该
-scan 的 seed-after。所有 successor 完成、fresh head 成为 `0xFFFF` 后，才调用空的
+scan 的 seed-after。所有 successor 完成、fresh head 成为 `0xFFFF` 后，才调用严格
 `0x08057F54(side)` 并写结果。
 
 focused fixture 使用 root `187 -> successor 16`、class `3`、同 owner city `22`、两者
@@ -17735,9 +17746,14 @@ effective stats `100/100`。首 root `flag=0` 与 successor `flag=1` 各调用�
 序列是 `[16,FFFF]`，selector `r3` 序列为首项 `0`、后续 `[1]`，两人依次执行
 action-end 与 `0x0805EA54`，最终 `[5]/[6]=00 02`。runtime-A/B、active ring、城市
 owned 链、occupancy、init-work 和两次 RNG 次序都有 focused 差分，route-work 保持
-不变。把 successor stats 改为 `1/1` 后，其 `flag=1` threshold/mark 为 `0/0`；调用在
-预检阶段失败，RNG seed、首 root、successor、城市、battle/init/result 与 route-work
-全部保持进入函数前状态。这不是 fallback，而是对仍开放普通-root apply 的原子拒绝。
+不变。把最后 successor stats 改为 `1/1` 后，其 `flag=1` threshold/mark 为 `0/0`；
+首 root 仍 mark `1` 并结算，successor action-end 后进入 terminal ordinary-root
+`0x0805E618`，mode `3` head 清空、ordinary retired mode `0` head 写为 successor，
+目标城市 owned 链只接收首 root，最终仍写 `00 02`。两次 `0x08071468` 的参数依次为
+`100/0`，seed 顺序不变。给该 successor 置 supply bit `0x0040` 时，父级 copy preflight 在真实首
+root 写入前失败，runtime-A/B、city、battle/init/global、单位投影、result、RNG 与
+route 全部零变化。另把仍有 successor 的首 root 改成 mark `0`，则保持 non-terminal
+拒绝和同样的零写语义。
 
 同一控制链的 tag `0x0F` 中立空城也已用连续 focused fixture 闭合。当前战场城市
 `23` 的原生邻接顺序为 `[22,24,25,26]`；过滤掉 enemy city `22` 后，selector 表是
@@ -17816,7 +17832,7 @@ focused raw diff 断言空 support 形态除已闭合 `0x08057A20` 的 runtime-B
 retired 链、occupancy、battle-init 与 side-completion 写入外，只新增 result bytes
 `+5/+6`；非空 support 形态另只包含 strict runner 下层已经声明的写入。父级 copy
 preflight 保证 support 的后段失败不会留下 primary 部分写入，且不改变 RNG/route
-次序。同 mode successor 中的 root mark `0`/无城/metric 选城、class
+次序。同 mode successor 中的 non-terminal/linked root mark `0`、无城/metric 选城、class
 `1/2/4/5`、普通非势力首将的非 terminal root、supply-carry 和
 `0x08058E28` 仍显式开放，严格实现会在第一处 gameplay 写入前拒绝这些边界。
 

@@ -213,10 +213,13 @@ early return 和动态 BL；独立非首将城头 fixture 覆盖摘链、重挂�
 `0x0400`、runtime-A `0x0100`、`0x08009590` 官职槽替换、table/object 镜像与零 RNG。
 同 mode 双 root fixture 固定 `0x08058064` 每轮重新读 `0x0803FE9C`、首项/后续
 selector `r3=0/1`、fresh-head `[successor,FFFF]`、固定 city list 的首个 tag
-`0x0A`、两次连续 `rand(100)`、两份 mark `[1,0,0]`、两次 action-end/
-`0x080572A0 -> 0x0805EA54` 写回、空 support runner 和最终 `[5]/[6]=00 02`。
-第二 root stats `1/1` 得 mark `0` 的 fixture 断言预检恢复 RNG，runtime-A/B、城市、
-active ring、battle/init、route、结果和对象投影全部零变化，不执行 fallback。
+`0x0A`、两次连续 `0x08071468(100)`、两份 mark `[1,0,0]`、两次 action-end/
+`0x080572A0 -> 0x0805EA54` 写回、strict support runner 和最终 `[5]/[6]=00 02`。
+第二 root stats `1/1` 的 terminal fixture 固定 `0x08071468` 参数 `100/0`、mark
+`[1,0,0]/[0,0,0]`、首 root settlement、末 root action-end 后
+`0x0805E788 -> 0x0805E618`、active/ordinary-retired ring 与相同结果。末 root
+supply bit fixture 断言 whole-parent copy preflight 令真实首 root、runtime-A/B、城市、
+battle/init、route、结果和对象投影全部零变化；仍有后继的 mark `0` 继续零写拒绝。
 高层 post-battle city projection
 不再标成 `0x0805EA54`。最小 Unicorn 连续执行真实
 `0x08057AA8/0x0805746C/0x080572A0`，固定 `0x0805C194` 中间 EWRAM 差分。

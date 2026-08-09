@@ -109,8 +109,11 @@ mode-next、active gate、ignored selector return、有城 `0x0805746C` 与无�
 `0x08057A20 -> 0x0805E788` 均有 focused raw fixture；父级在 primary mode 清空后
 调用，返回后才写 result bytes。初始 support 非空时，primary→support→result 全链
 先在 state copy 上从相同 seed 预演；support supply bit 失败不会留下 primary 部分写入。
-下一边界是末颗 same-mode successor root 的 mark `0`/无城 terminal apply；仍有下一
-root 的 `0x0805DBFC` 必须继续显式拒绝。manual support selector 仍保持显式边界。
+末颗 same-mode successor root 的 mark `0` terminal apply 也已闭合：限单 root、无
+linked member、非势力首将、supply bit 清零，父级 copy preflight 保证后段失败不留下
+首 root 写入；仍有下一 root 的 `0x0805DBFC` 继续显式拒绝。下一边界是用 ROM/Unicorn
+证明 same-mode successor 的 owner 关系与 no-city 可达条件，不能在同 owner 候选必然
+保留的 fixture 中伪造无城。manual support selector 仍保持显式边界。
 随后再拆 class `1/2/4/5` 玩家入口、`r2/r3 != 0`、battle/round-end 与
 `0x08058E28`；缺少原始下层结果时继续显式报错，不得另选撤退类型、城市或结果作为
 fallback。
@@ -118,8 +121,8 @@ fallback。
 `0x08032EF0` 十一个 primary 顶层 wrapper、`0x0802C85C` 七个 enemy-target
 handler、`0x08056340` 落雷、三条停战谈判、`0x08057008` 即时撤退、
 `0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20` 严格无城势力首将分支、
-`0x08058064` 中首 root 与同 mode 后续 root 都 mark `1`、稳定自动选中同 owner 城的
-fresh-head 循环、
+`0x08058064` 中首 root mark `1`、同 mode 后续 root 稳定自动选中同 owner 城的
+fresh-head 循环，以及最后单 root mark `0` 的 terminal ordinary exit、
 `0x0803090C` 空格移动、`0x0802F7B4` local contact 和 `0x0802BF6C` 攻门已接入，
 不能重复列为待办。`0x0805815C` 的其余分支、`0x08058E28` 玩家撤退深层 tail、
 `0x0804B7F4` 出阵 editor/materialize、`0x08030DE2` 中途接触 UI 时点、
@@ -225,8 +228,9 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   mixed `[1,0,1]` 表按 index `2,1,0` 连续执行 member/root 的
   `0x0805EA54/0x0805E788`，全部 raw 状态与 RNG 次序有 focused fixture；追击尾的
   粮草、supply bit 和兵力损失同步 current-work/city/runtime-B raw 镜像。同 mode
-  successor 在稳定同 owner 城且每个 root mark `1` 的范围内已接入 fresh-head 循环；
-  successor root mark `0`/无城/metric 选城、manual support selector 和其他
+  successor 在稳定同 owner 城的 mark `1` settlement 与最后单 root mark `0` terminal
+  ordinary exit 范围内已接入 fresh-head 循环；
+  successor non-terminal/linked mark `0`、无城/metric 选城、manual support selector 和其他
   class 仍开放。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
   全为敌方、所属势力首将无城分支已接入；四段 body、逐 call-site BL、caller、

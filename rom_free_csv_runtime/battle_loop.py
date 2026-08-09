@@ -4813,9 +4813,10 @@ def gba_battle_player_unit_no_city_exit_0805815c(
     direct result/item marks, per-officer RNG marks, pursuit post-effects, and
     reverse ``0x080572A0`` settlement/exit writeback.  After a marked first
     root, the declared ``0x08058064`` boundary also covers same-mode successor
-    roots whose automatic target is stable and whose own mark table keeps the
-    root on the proved ``0x0805EA54`` path.  Unsupported successor branches are
-    rejected by a full preflight before the first gameplay write.
+    roots whose automatic target is stable.  A marked successor uses the proved
+    ``0x0805EA54`` path; the last, unlinked, non-force-head successor may instead
+    use the proved terminal ordinary-root mark-0 path.  That terminal branch is
+    replayed on a copied parent state before the first gameplay write.
     """
     actor_id = int(actor_officer_id)
     if not 1 <= actor_id <= 400:
@@ -5565,11 +5566,25 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                 if (
                                     len(scan_marks) != 3
                                     or any(value not in (0, 1) for value in scan_marks)
-                                    or scan_marks[0] != 1
                                 ):
+                                    raise RuntimeError(
+                                        f'0x0805746C successor root {mode_current} produced '
+                                        f'invalid mark table {scan_marks}'
+                                    )
+                                terminal_ordinary_mark0 = bool(
+                                    scan_marks == (0, 0, 0)
+                                    and raw_mode_next == 0xFFFF
+                                    and tuple(next_linked_ids) == (mode_current,)
+                                    and not _battle_ai_is_force_head_officer_08009040(
+                                        state,
+                                        next_actor,
+                                    )
+                                )
+                                if scan_marks[0] != 1 and not terminal_ordinary_mark0:
                                     raise ValueError(
                                         f'0x08058064 successor root {mode_current} mark table '
-                                        f'{scan_marks} reaches the open ordinary-root branch'
+                                        f'{scan_marks} reaches a non-terminal or linked '
+                                        'ordinary-root branch'
                                     )
                                 require_marked_strategic_removal(
                                     scan_ids,
@@ -5589,6 +5604,9 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                     'pursuit_scan': dict(scan),
                                     'rng_seed_before': int(seed_cursor),
                                     'rng_seed_after': int(seed_after),
+                                    'terminal_ordinary_root_mark0': bool(
+                                        terminal_ordinary_mark0
+                                    ),
                                     'selected_city_object_preflight_only': int(
                                         getattr(selected_next_city, 'id', selected_id)
                                     ),
@@ -5836,7 +5854,26 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         nonempty_parent_support = tuple(
             row for row in parent_support_heads if int(row[1]) != 0xFFFF
         )
-        if nonempty_parent_support and not bool(_atomic_preflight_done):
+        terminal_successor_mark0 = tuple(
+            int(row.get('officer_id', -1))
+            for row in manual_next_root_preflights
+            if bool(row.get('terminal_ordinary_root_mark0', False))
+        )
+        parent_preflight_reasons = tuple(
+            reason
+            for reason, present in (
+                (
+                    'nonempty_same_side_non_primary_support_ring',
+                    bool(nonempty_parent_support),
+                ),
+                (
+                    'terminal_same_mode_successor_mark0',
+                    bool(terminal_successor_mark0),
+                ),
+            )
+            if present
+        )
+        if parent_preflight_reasons and not bool(_atomic_preflight_done):
             parent_seed_before = int(rng.get_seed32())
             try:
                 trial_state = copy.deepcopy(state)
@@ -5870,8 +5907,11 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 rng.set_seed32(parent_seed_before)
             parent_atomic_preflight = {
                 'performed': True,
-                'reason': 'nonempty_same_side_non_primary_support_ring',
+                'reasons': tuple(parent_preflight_reasons),
                 'support_mode_heads_before': tuple(nonempty_parent_support),
+                'terminal_successor_mark0_officer_ids': tuple(
+                    terminal_successor_mark0
+                ),
                 'rng_seed_before': int(parent_seed_before),
                 'rng_seed_after_trial': int(parent_preflight_rng_seed_after),
                 'trial_applied': bool(trial_trace.get('applied', False)),
@@ -6135,6 +6175,9 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 'selector_08057aa8_rechecked': dict(selector_now),
                 'mode_next_preflight_only_not_native_loop_driver': int(
                     preflight['mode_next_raw_before_apply']
+                ),
+                'terminal_ordinary_root_mark0': bool(
+                    preflight.get('terminal_ordinary_root_mark0', False)
                 ),
                 'city_apply_0805746c': dict(apply_trace),
             })
@@ -6447,7 +6490,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         'excluded_open_branches': (
             (
                 '0x08057D54_human_nondelegated_other_results',
-                '0x08058064_successor_root_mark0_or_no_city',
+                '0x08058064_nonterminal_or_linked_successor_mark0_or_no_city',
             ) if bit20_nonzero else ('0x0805815C_bit_0x20_nonzero_other_paths',)
         ) + (
             '0x08058E28',

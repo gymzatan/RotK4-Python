@@ -12676,76 +12676,196 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             f"0x08058064 two-root fresh-head/apply loop mismatch: {successor_trace}"
         )
 
-    rejected_successor_fx, rejected_successor, _rejected_unit, rejected_city_id = (
+    mark0_fx, mark0_successor, mark0_successor_unit, mark0_city_id = (
         prepare_successor_root_fixture(successor_marked=False)
     )
-    rejected_root_unit = rejected_successor_fx.target_unit
-    rejected_successor_unit = _rejected_unit
-    rejected_projection = lambda: (
-        int(rejected_successor_fx.target.city_id),
-        int(rejected_successor.city_id),
-        bytes(rejected_successor_fx.target.gba_runtime_b_raw_record),
-        bytes(rejected_successor.gba_runtime_b_raw_record),
-        (
-            int(rejected_root_unit.x),
-            int(rejected_root_unit.y),
-            int(rejected_root_unit.soldiers),
-            int(rejected_root_unit.runtime_readiness_byte),
-            int(rejected_root_unit.battle_runtime_flags1a),
-        ),
-        (
-            int(rejected_successor_unit.x),
-            int(rejected_successor_unit.y),
-            int(rejected_successor_unit.soldiers),
-            int(rejected_successor_unit.runtime_readiness_byte),
-            int(rejected_successor_unit.battle_runtime_flags1a),
-        ),
+    mark0_root = mark0_fx.target
+    mark0_root_unit = mark0_fx.target_unit
+    mark0_rng_before = int(rng.get_seed32())
+    mark0_route_before = repr((
+        mark0_fx.battle.route_score_grid,
+        mark0_fx.battle.route_reverse_dir_buffer,
+        mark0_fx.battle.route_work_snapshot,
+        mark0_fx.battle.last_route_build,
+    ))
+    mark0_trace = gba_battle_player_unit_no_city_exit_0805815c(
+        mark0_fx.state,
+        mark0_fx.battle,
+        int(mark0_root.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=mark0_city_id,
     )
-    rejected_before = (
-        manual_gameplay_snapshot(rejected_successor_fx),
-        rejected_projection(),
-        tuple(
-            getattr(
-                rejected_successor_fx.state.get_city(rejected_city_id),
-                "stationed_officers",
+    mark0_applies = tuple(
+        mark0_trace.get('successor_root_applies_08058064', ()) or ()
+    )
+    mark0_apply = dict(mark0_applies[0]) if mark0_applies else {}
+    mark0_city_apply = dict(mark0_apply.get('city_apply_0805746c', {}) or {})
+    mark0_writeback = dict(mark0_city_apply.get('writeback_080572a0', {}) or {})
+    mark0_ordinary = tuple(
+        mark0_writeback.get(
+            'ordinary_root_exits_0805e788_0805e5ac_0805e618',
+            (),
+        )
+        or ()
+    )
+    mark0_parent_preflight = dict(
+        mark0_trace.get('atomic_parent_preflight_08058064', {}) or {}
+    )
+    mark0_target = mark0_fx.state.get_city(mark0_city_id)
+    mark0_target_chain = tuple(
+        getattr(mark0_target, 'stationed_officers', ()) or ()
+    )
+    mark0_route_after = repr((
+        mark0_fx.battle.route_score_grid,
+        mark0_fx.battle.route_reverse_dir_buffer,
+        mark0_fx.battle.route_work_snapshot,
+        mark0_fx.battle.last_route_build,
+    ))
+    if (
+        len(mark0_applies) != 1
+        or not bool(mark0_apply.get('terminal_ordinary_root_mark0', False))
+        or tuple(mark0_city_apply.get('linked_scan_ids_max_3', ()) or ())
+        != (int(mark0_successor.id), 0xFFFF, 0xFFFF)
+        or tuple(mark0_city_apply.get('linked_scan_marks', ()) or ())
+        != (0, 0, 0)
+        or len(mark0_ordinary) != 1
+        or tuple(dict(mark0_ordinary[0]).get('args', ()) or ())[:1]
+        != (int(mark0_successor.id),)
+        or not bool(
+            dict(mark0_city_apply.get('action_end_0805b044_0805c194', {}) or {})
+        )
+        or not bool(mark0_parent_preflight.get('performed', False))
+        or 'terminal_same_mode_successor_mark0'
+        not in tuple(mark0_parent_preflight.get('reasons', ()) or ())
+        or tuple(
+            mark0_parent_preflight.get(
+                'terminal_successor_mark0_officer_ids',
                 (),
             )
             or ()
-        ),
+        ) != (int(mark0_successor.id),)
+        or not bool(
+            mark0_parent_preflight.get('preflight_commit_rng_match', False)
+        )
+        or int(mark0_root.city_id) != int(mark0_city_id)
+        or int(mark0_root.id) not in mark0_target_chain
+        or int(mark0_successor.id) in mark0_target_chain
+        or (int(mark0_root_unit.x), int(mark0_root_unit.y)) != (0xFF, 0xFF)
+        or (int(mark0_successor_unit.x), int(mark0_successor_unit.y))
+        != (0xFF, 0xFF)
+        or int(mark0_successor_unit.soldiers) != 0
+        or int(mark0_successor_unit.runtime_readiness_byte) != 0
+        or int.from_bytes(
+            bytes(mark0_fx.battle.gba_current_city_work_raw)[0x06:0x08],
+            'little',
+        ) != 0xFFFF
+        or tuple(
+            dict(
+                mark0_trace.get('result_state_write_0200f450_5_6', {}) or {}
+            ).get('after', ())
+            or ()
+        ) != (0, 2)
+        or int(rng.get_seed32()) != _rng_seed_after_calls(mark0_rng_before, 2)
+        or mark0_route_after != mark0_route_before
+    ):
+        raise AssertionError(
+            f'0x08058064 terminal successor mark-0 apply mismatch: {mark0_trace}'
+        )
+
+    supply_fx, supply_successor, supply_unit, supply_city_id = (
+        prepare_successor_root_fixture(successor_marked=False)
+    )
+    supply_id = int(supply_successor.id)
+    supply_start = (supply_id - 1) * 0x1C
+    supply_table = bytearray(bytes(supply_fx.state.gba_officer_runtime_b_table_raw))
+    supply_record = bytearray(supply_table[supply_start:supply_start + 0x1C])
+    supply_flags = int.from_bytes(supply_record[0x1A:0x1C], 'little') | 0x0040
+    supply_record[0x1A:0x1C] = int(supply_flags).to_bytes(2, 'little')
+    supply_table[supply_start:supply_start + 0x1C] = supply_record
+    supply_fx.state.gba_officer_runtime_b_table_raw = bytes(supply_table)
+    supply_successor.gba_runtime_b_raw_record = bytes(supply_record)
+    supply_successor.battle_runtime_flags1a = int(supply_flags)
+    supply_unit.battle_runtime_flags1a = int(supply_flags)
+    supply_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+        supply_fx.state,
+        supply_fx.battle,
     )
     try:
         gba_battle_player_unit_no_city_exit_0805815c(
-            rejected_successor_fx.state,
-            rejected_successor_fx.battle,
-            int(rejected_successor_fx.target.id),
+            supply_fx.state,
+            supply_fx.battle,
+            int(supply_fx.target.id),
             scene_active_0201ce48=1,
             scene_active_0201ce70=1,
             prompt_cache_initialized_0200fdd0=1,
             manual_preselector_result_080bf948=0,
-            manual_city_selector_result_080bf7d8=rejected_city_id,
+            manual_city_selector_result_080bf7d8=supply_city_id,
         )
     except ValueError as exc:
-        if "open ordinary-root branch" not in str(exc):
+        if '0x0040' not in str(exc):
             raise AssertionError(
-                f"unexpected 0x08058064 successor mark-0 rejection: {exc}"
+                f'unexpected 0x08058064 terminal mark-0 supply rejection: {exc}'
             ) from exc
     else:
-        raise AssertionError("0x08058064 accepted an open successor root mark-0 path")
-    rejected_after = (
-        manual_gameplay_snapshot(rejected_successor_fx),
-        rejected_projection(),
-        tuple(
-            getattr(
-                rejected_successor_fx.state.get_city(rejected_city_id),
-                "stationed_officers",
-                (),
-            )
-            or ()
-        ),
-    )
-    if rejected_after != rejected_before:
         raise AssertionError(
-            "0x08058064 successor root mark-0 rejection performed a partial write"
+            '0x08058064 accepted terminal successor mark-0 supply branch'
+        )
+    supply_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+        supply_fx.state,
+        supply_fx.battle,
+    )
+    supply_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
+        supply_before,
+        supply_after,
+    )
+    if any(
+        tuple(supply_diff.get(key, ()) or ())
+        for key in (
+            'runtime_a_changed_offsets',
+            'runtime_b_changed_offsets',
+            'city_table_changed_offsets',
+            'current_city_work_changed_offsets',
+            'current_battle_work_changed_offsets',
+            'init_work_changed_offsets',
+            'battle_global_changed_offsets',
+        )
+    ) or bool(supply_diff.get('rng_changed', True)) or not bool(
+        supply_diff.get('route_work_unchanged', False)
+    ) or tuple(supply_diff.get('changed_unit_ids', ()) or ()):
+        raise AssertionError(
+            f'0x08058064 mark-0 supply failure left primary partial writes: {supply_diff}'
+        )
+
+    nonterminal_fx, _nonterminal_successor, _nonterminal_unit, nonterminal_city_id = (
+        prepare_successor_root_fixture(successor_marked=True)
+    )
+    nonterminal_fx.target.martial = 1
+    nonterminal_fx.target.intelligence = 1
+    nonterminal_before = manual_gameplay_snapshot(nonterminal_fx)
+    try:
+        gba_battle_player_unit_no_city_exit_0805815c(
+            nonterminal_fx.state,
+            nonterminal_fx.battle,
+            int(nonterminal_fx.target.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+            manual_preselector_result_080bf948=0,
+            manual_city_selector_result_080bf7d8=nonterminal_city_id,
+        )
+    except ValueError as exc:
+        if 'remaining mode ring' not in str(exc):
+            raise AssertionError(
+                f'unexpected 0x08058064 non-terminal mark-0 rejection: {exc}'
+            ) from exc
+    else:
+        raise AssertionError('0x08058064 accepted a non-terminal root mark-0 path')
+    if manual_gameplay_snapshot(nonterminal_fx) != nonterminal_before:
+        raise AssertionError(
+            '0x08058064 non-terminal root mark-0 rejection performed a partial write'
         )
 
     direct_mark_fx = new_fixture(

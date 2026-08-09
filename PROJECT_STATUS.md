@@ -603,13 +603,17 @@ runtime 结果。
   force-city chain 不变。
   同 mode successor-root 循环另在严格范围内接入：首 root 必须 mark `1`；后续 root
   必须同 owner/class、自 root、保持精确 runtime-A/B/linked 镜像，自动 selector 只能以
-  唯一候选或首个 tag `0x0A` 稳定选中同 owner 城，且后续 root mark 必须为 `1`。
+  唯一候选或首个 tag `0x0A` 稳定选中同 owner 城。后续 mark `1` 走完整
+  `0x0805EA54`；最后一颗无 linked member、非势力首将、supply bit 清零的 root
+  也可得到 `[0,0,0]` mark 表并走 terminal ordinary-root `0x0805E5AC/0x0805E618`。
   实际 apply 每轮重新读 `0x0803FE9C` head，首项 selector `r3=0`、后续为 `1`，每项
   沿连续 RNG seed 执行 action-end、pursuit 与 `0x080572A0` 写回，mode head 成为
   `0xFFFF` 后才调用严格 `0x08057F54` 并写结果。双 root fixture 得到 fresh-head
-  `[successor,FFFF]`、后续 `r3=[1]`、两次 `rand(100)` 与两次 mark `1`；第二 root
-  stats `1/1` 得 mark `0` 时在首个 gameplay 写入前拒绝且 RNG/state 原样恢复。
-  后续 root 的 mark `0`/无城仍依赖尚未闭合的非 terminal 分支，没有 fallback。
+  `[successor,FFFF]`、后续 `r3=[1]`。mark-1 fixture 两次调用 `0x08071468(100)`；
+  terminal mark-0 fixture 的参数为 `100/0`，首 root 结算后 successor action-end、
+  ordinary exit，最后写 `00 02`。该 successor 置 supply bit 时 whole-parent copy
+  preflight 保证首 root/result 零写；仍有后继的 mark `0` 继续原子拒绝。
+  successor 无城仍依赖尚未证明的 owner/reachability 分支，没有 fallback。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无可选退却城市局部分支已严格接入：
   接受 root 为所属势力 raw `+0x00` 首将、`r2=r3=0` 且 runtime-B
   `+0x1A bit 0x0040` 未置的形态。member-first/root-last 顺序、active/retired 两套
@@ -644,7 +648,8 @@ runtime 结果。
 
 开放的子系统行为：
 
-- `0x0805815C` 的 selector 成功后非 terminal successor root mark `0`、无城/metric 选城、
+- `0x0805815C` 的 selector 成功后 non-terminal/linked successor root mark `0`、
+  successor 无城/metric 选城、
   manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
@@ -766,7 +771,7 @@ runtime 结果。
   `0x08009924 -> 0x080AC004 -> 0x08057424 -> 0x0800947C` 的 owner/force-city/
   visibility-grid/finalize apply、`0x0800947C` 非首将城头深分支、异 owner非空城不
   转属、同 mode 双 root 的 fresh-head/selector `r3=0,1`/连续 RNG/连续城市结算、
-  第二 root mark `0` 的原子拒绝、empty ring、非空 mode-4 terminal support、
+  第二 root terminal mark `0` apply、supply/non-terminal mark-0 原子拒绝、empty ring、非空 mode-4 terminal support、
   support supply-bit 父级原子拒绝和 side `0/1` 写回。
 - 32EF0 的 11 个 primary 顶层 wrapper fixture 逐项覆盖完整 body hash、BL 顺序、
   direct caller、两组 nested menu table、`0x080CBB34` thunk、native return、稀疏
