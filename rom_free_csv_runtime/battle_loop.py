@@ -466,7 +466,9 @@ GBA_BATTLE_ALL_ARMY_RETREAT_FOLLOWUP_ADDR = 0x08058D70
 GBA_BATTLE_RETREAT_MODE_MENU_ADDR = 0x08058294
 GBA_BATTLE_ALL_ARMY_RETREAT_TARGET_SELECTOR_ADDR = 0x080585C0
 GBA_BATTLE_WAITING_OFFICER_SUBSET_RETREAT_ADDR = 0x0805899C
+GBA_BATTLE_PLAYER_RETREAT_PRESELECTOR_ADDR = 0x08057D54
 GBA_BATTLE_SAME_SIDE_NON_PRIMARY_RETREAT_FOLLOWUP_ADDR = 0x08057F54
+GBA_BATTLE_PLAYER_RETREAT_UNIT_LOOP_ADDR = 0x08058064
 GBA_BATTLE_RETREAT_CITY_APPLY_SELECTOR_ADDR = 0x08057AA8
 GBA_BATTLE_FORCE_HEAD_NO_CITY_GROUP_EXIT_ADDR = 0x08057A20
 GBA_BATTLE_DEFEATED_OFFICER_APPLY_ADDR = 0x0805E788
@@ -3773,13 +3775,15 @@ def gba_battle_player_unit_no_city_exit_0805815c(
     scene_active_0201ce70: int,
     prompt_cache_initialized_0200fdd0: int,
 ) -> dict[str, Any]:
-    """Replay the closed player ``0x0805815C`` no-city force-head path.
+    """Replay the closed player ``0x0805815C`` no-city force-head paths.
 
-    This deliberately covers only the direct ``0x0805BEA8(actor)==0`` branch
-    entered from ``0x08058F1E``.  The native ``0x080AC36C(0x80, city)`` list
-    must contain no same-owner or neutral city, so ``0x08057AA8`` reaches the
-    already closed ``0x08057A20`` group exit.  Other ``0x0805815C`` branches
-    remain explicit open boundaries.
+    The direct ``0x0805BEA8(actor)==0`` branch and the exact bit-``0x20``
+    automatic/delegated single-primary-ring branch are covered.  Both require
+    the native ``0x080AC36C(0x80, city)`` list to contain no same-owner or
+    neutral city, so ``0x08057AA8`` reaches the already closed ``0x08057A20``
+    group exit.  The bit-``0x20`` branch additionally requires empty same-side
+    support rings before any write; manual ``0x08057D54`` and selected-city
+    paths remain explicit boundaries.
     """
     actor_id = int(actor_officer_id)
     if not 1 <= actor_id <= 400:
@@ -3875,8 +3879,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         raise ValueError(
             f'0x0805815C closed no-city force-head branch requires battle class 3, got {battle_class}'
         )
-    if flags1a & 0x0020:
-        raise ValueError('0x0805815C runtime-B +0x1A bit 0x20 branch is outside this boundary')
+    bit20_nonzero = bool(flags1a & 0x0020)
 
     current_city_id = int(current_battle_work[0x07]) & 0xFF
     if current_city_id == 0xFF:
@@ -3969,6 +3972,55 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             no_city_call_site = 0x08057CD2
             no_city_branch = 'human_nondelegated_candidate_count_zero_08057cd2'
 
+    bit20_loop: dict[str, Any] = {}
+    if bit20_nonzero:
+        if bool(special_gate.get('value', False)) and not bool(delegated_gate.get('value', False)):
+            raise ValueError(
+                '0x0805815C bit 0x20 human nondelegated branch requires '
+                '0x08057D54 UI result and is outside this boundary'
+            )
+        source_head = int.from_bytes(
+            current_city_work[battle_class * 2:battle_class * 2 + 2],
+            'little',
+        )
+        source_next = int.from_bytes(actor_runtime_b[0x0C:0x0E], 'little')
+        if source_head != actor_id or source_next != 0xFFFF:
+            raise ValueError(
+                '0x08058064 closed bit 0x20 branch requires actor as the only '
+                f'mode-{battle_class} root: head={source_head}, next={source_next}'
+            )
+        side = _battle_ai_side_from_mode_0803ff80(battle_class)
+        support_modes = tuple(
+            mode for mode in range(6)
+            if mode not in (0, 3) and _battle_ai_side_from_mode_0803ff80(mode) == side
+        )
+        support_heads = tuple(
+            (
+                int(mode),
+                int.from_bytes(current_city_work[mode * 2:mode * 2 + 2], 'little'),
+            )
+            for mode in support_modes
+        )
+        nonempty_support = tuple(row for row in support_heads if row[1] != 0xFFFF)
+        if nonempty_support:
+            raise ValueError(
+                '0x08057F54 same-side support-ring apply remains outside this '
+                f'closed branch: {nonempty_support}'
+            )
+        bit20_loop = {
+            'entry_addr': GBA_BATTLE_PLAYER_RETREAT_UNIT_LOOP_ADDR,
+            'entry_call_site': 0x08058274,
+            'initial_flag_u16': 0,
+            'mode_0805bd18': int(side),
+            'battle_class_0805bc24': int(battle_class),
+            'initial_head_0803fe9c': int(source_head),
+            'initial_mode_next_0805a890': int(source_next),
+            'selector_r3_first': 1,
+            'same_side_support_runner_addr': GBA_BATTLE_SAME_SIDE_NON_PRIMARY_RETREAT_FOLLOWUP_ADDR,
+            'support_mode_heads_before': tuple(support_heads),
+            'support_rings_empty': True,
+        }
+
     prompt_cache_writes = () if prompt_ready else (
         {
             'addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_PROMPT_CACHE_ADDR,
@@ -3997,6 +4049,29 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         scene_active_0201ce48=int(scene_active_0201ce48),
         scene_active_0201ce70=int(scene_active_0201ce70),
     )
+    result_state_write: dict[str, Any] = {}
+    if bit20_nonzero:
+        current_after_child = bytes(getattr(battle, 'gba_current_city_work_raw', b'') or b'')
+        winner_side = 0 if int(bit20_loop['mode_0805bd18']) == 1 else 1
+        result_state_write = _battle_negotiation_write_result_bytes(
+            battle,
+            winner_side,
+            2,
+            '0x08058064 empty primary ring result writer',
+        )
+        state.gba_last_battle_current_battle_work = bytes(battle.gba_current_battle_work_raw)
+        bit20_loop.update({
+            'selector_08057aa8_return_value': 1,
+            'flag_after_selector': 0,
+            'next_head_0803fe9c': int.from_bytes(
+                current_after_child[battle_class * 2:battle_class * 2 + 2],
+                'little',
+            ),
+            'same_side_support_runner_called': True,
+            'result_writer_call_site': 0x0805811A,
+            'result_winner_rule': '0_if_mode_equals_1_else_1',
+            'result_write': dict(result_state_write),
+        })
     trace = {
         'ok': True,
         'applied': True,
@@ -4036,7 +4111,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             'addr': GBA_BATTLE_RUNTIME_B_HEAD_ACTIVE_BIT_ADDR,
             'flags1a_u16': int(flags1a),
             'mask': 0x20,
-            'return_value': 0,
+            'return_value': 1 if bit20_nonzero else 0,
         },
         'retreat_prompt': {
             'officer_name_getter_addr': 0x08008034,
@@ -4051,7 +4126,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 int(actor_id),
                 'stack+0x04',
                 GBA_BATTLE_PLAYER_UNIT_RETREAT_TEXT_BUFFER_ADDR,
-                0,
+                1 if bit20_nonzero else 0,
             ),
             'city_list_raw': city_list_raw,
             'candidate_count': 0,
@@ -4063,15 +4138,19 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             'return_value': 1,
         },
         'group_exit_08057a20': dict(child),
+        'unit_loop_08058064': dict(bit20_loop),
+        'result_state_write_0200f450_5_6': dict(result_state_write),
         'native_0805815c_return': {
             'saved_lr_overwrites_r0': True,
             'semantic_return_value': None,
         },
         'native_08058ee8_return_value': 0,
         'excluded_open_branches': (
-            '0x0805815C_bit_0x20_nonzero',
-            '0x08057D54',
-            '0x08058064',
+            (
+                '0x08057D54_human_nondelegated',
+                '0x08058064_nonempty_primary_or_support_ring',
+            ) if bit20_nonzero else ('0x0805815C_bit_0x20_nonzero_other_paths',)
+        ) + (
             '0x08057AA8_selected_city',
             '0x08058E28',
         ),

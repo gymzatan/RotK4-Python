@@ -15848,6 +15848,12 @@ while True:
     flag = 0
 ```
 
+      - `0x08057AA8` 返回 `0` 时在 `0x080580FA -> 0x08058150` 立即结束，不能继续
+        取下一颗 mode head；返回 `1` 才在 `0x08058108` 把 `flag` 清零并回到
+        `0x0805809C`
+      - 因此第一次从 `flag=1` 进入时 `r3=0`，只要成功跑过一轮，后续一律
+        `r3=1`
+
     - `0x08058E88(mode)` 则是这组 tail 的 outer dispatcher：
       - `mode == 3` 时，取 `0x0803FE9C(3)` 后直接走 `0x08058064(officer, city_list, 0)`
       - 其余 mode 时，取 `0x0803FE9C(mode)` 后走 `0x08058BAC(officer)`
@@ -17334,10 +17340,39 @@ format_retreat_prompt(0x0201059C, actor)
 if bit20 == 0:
     0x08057AA8(actor, city_list, 0x0201059C, 0)
 else:
-    # 0x0803FE9C / 0x0805C5DC / 0x0805BE20 /
-    # 0x08057D54 / 0x08058064 分支仍开放
-    ...
+    flag = 0
+    head = 0x0803FE9C(0x0805BC24(actor))
+    if 0x0805C5DC(actor) != 0 and 0x0805BE20(actor) == 0:
+        flag = 1
+        if 0x08057D54(head, city_list) == 0:
+            return
+    0x08058064(actor, city_list, flag)
 ```
+
+这里 `0x08057D54` 是 manual/nondelegated 的前置选择器，不是
+`0x08057AA8` 的 fallback。它按 `city_list` 顺序建立两张栈上 byte table：
+
+```python
+candidate_ids = []
+candidate_tags = []
+for city in city_list_until_ff:
+    if 0x08006F48(head) == 0x080A8960(city):
+        candidate_ids.append(city)
+        candidate_tags.append(0x0A if 0x08006DC8(head) == city else 0x0D)
+    elif 0x080AA7C8(city) != 0:
+        candidate_ids.append(city)
+        candidate_tags.append(0x0F)
+
+selected = 0x080BF948(
+    len(candidate_ids), candidate_ids, 0x080E1FC4, candidate_tags, 4, 1
+)
+return 0 if selected == 0xFF else 1
+```
+
+`0x08057D54` 返回 `0` 时，`0x0805824C -> 0x08058278 -> 0x08058288`
+直接结束 `0x0805815C`，**不会**再调用 `0x08057AA8`。返回非零时才在
+`0x08058268` 调 `0x08058064(actor, city_list, 1)`；human gate 不成立或 linked-root
+delegated bit 非零时则直接在同一 call site 传 `flag=0`。
 
 `0x08057AA8` 按 `city_list` 字节顺序扫描；owner 等于 actor owner 或
 `0x080AA7C8(city) != 0` 的中立城市会成为候选。本严格分支的 candidate count 为零，
@@ -17359,11 +17394,19 @@ else:
 | `0x0805C558..0x0805C598` | `e584c4462e6e0f7f804418be9fef385acf1008bc327b7157b48bd952fbde21e4` | `0x08032BE2/0x080480BE/0x0804BCF0/0x0804C0AA/0x08058E34/0x08058EFC/0x0805C5AC/0x0805C5C0/0x0805F26A` |
 | `0x0805815C..0x08058294` | `b61b360a7fbd54c3a72468350a7573969c8d7097b79418f948bfc2580bd1397c` | `0x0802657A/0x0804FEE2/0x080583C4/0x08058E7A/0x08058F1E` |
 | `0x08057AA8..0x08057D54` | `d7bb1a5302bf1cae1e8f33310b88a6603b10b6af0c4fde5ab38d4f5aa5f3593d` | `0x0805802A/0x080580EE/0x08058284` |
+| `0x08057D54..0x08057F54` | `6071c8d85e98b48adf7b26cdaf93de29f42934fa2a05443df43b1e5f7c57d107` | `0x08058240` |
+| `0x08057F54..0x08058064` | `aadaadf97f9197b93067028050f75109da8246f962180da421a5a41e1f253afc` | `0x0804CEA2/0x0805811A` |
+| `0x08058064..0x0805815C` | `d9805d52250e7e326504f3f7454f2cb0a0f6fab6af1d1208f915ee6a173b989e` | `0x08058274/0x08058D60/0x08058EC2` |
 
 `0x0805815C` 的十二个 BL 依次为
 `56FC0/AC36C/5BEA8/08034/7F5B0/5BC24/3FE9C/5C5DC/5BE20/57D54/58064/57AA8`；
 `0x08057AA8` 的十三个 BL 依次为
 `06F48/A8960/06DC8/AA7C8/5C5DC/5BE20/57944/57A20/57A20/BF7D8/5B044/5C194/5746C`。
+`0x08057D54` 的七个 BL 依次为
+`06F48/A8960/06DC8/AA7C8/08034/7F5B0/BF948`；`0x08057F54` 的九个 BL
+依次为 `56FC0/AC36C/3FF80/3FE9C/5A890/5BD98/08034/7F5B0/57AA8`；
+`0x08058064` 的七个 BL 依次为
+`5BD18/5BC24/3FE9C/08034/7F5B0/57AA8/57F54`。
 审计固定每一个 call site，而不是只校验目标集合。
 
 最小 Unicorn 从 `0x08058EE8` 原生执行到 `0x08057A20` 边界，分别覆盖：
@@ -17381,6 +17424,38 @@ Python focused fixture 再执行下一节的完整 apply，断言只有 runtime-
 归属于 `0x0805CF0C`；本上层桥不另写朝向、目标、命中、伤害、接触、地形、
 runtime-A、城市状态、battle global、route-work 或 RNG。邻城仍为本方或中立时，
 严格实现会在任何 gameplay 写入前拒绝进入本无城边界，不会自行选择别的撤退结果。
+
+bit `0x20` 非零控制链另有六组原生 Unicorn 差分：manual/nondelegated 的
+`0x08057D54` 以 `[10,11,12]` 生成 tag `[0x0A,0x0D,0x0F]`；`0x080BF948`
+返回 `0xFF` 时直接结束且 EWRAM 零变化，返回非 `0xFF` 后进入 `0x08058064`。
+在 `0x08058064` 中强制 `0x08057AA8` 返回 `0` 时立即结束；返回 `1` 后下一颗
+head 为 `0xFFFF` 时，原生调用 `0x08057F54(side)`，随后只把
+`0x0200F450[5:7]` 从测试哨兵 `A5 A6` 改为 side `1 -> 00 02`、side `0 -> 01 02`，
+其余 EWRAM 不变。空 support-ring 例确认 side `1` 只向 mode `4/5` 请求 head，
+side `0` 只向 mode `1/2` 请求 head。
+
+当前 Python 还严格接入其中一个连续可执行的 bit `0x20` 非零分支：class `3`，
+actor 是该 mode 唯一 root，owner-human gate 为假或 linked-root delegated bit
+`0x10` 非零，邻城没有本方/中立候选，actor 是所属势力首将且 supply-carry
+bit `0x0040` 清零，同侧 support mode `4/5` 为空。执行顺序为：
+
+```text
+0x0805815C
+  -> 0x08058064(flag=0)
+  -> 0x08057AA8(actor, city_list, text, 1)
+  -> 0x08057A20 member-first/root-last group exit; return 1
+  -> 0x0803FE9C(3) == 0xFFFF
+  -> 0x08057F54(1), mode 4/5 heads both 0xFFFF
+  -> 0x0200F450[5] = 0
+  -> 0x0200F450[6] = 2
+```
+
+focused raw diff 断言这条上层链除已闭合 `0x08057A20` 的 runtime-B、active/
+retired 链、occupancy、battle-init 与 side-completion 写入外，只新增 result bytes
+`+5/+6`；runtime-A、city table、`0x02013500`、route-work 与 RNG 不变。manual
+`0x08057D54`、选中具体城市、同 mode 还有下一 root、同侧 support ring 非空、class
+`1/2/4/5`、普通非势力首将、supply-carry 和 `0x08058E28` 仍显式开放，严格实现会在
+第一处 gameplay 写入前拒绝这些边界。
 
 #### 无可选退却城市时，所属势力首将整组离开战场：`0x08057A20 -> 0x0805E788`
 

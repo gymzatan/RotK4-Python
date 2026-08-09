@@ -151,12 +151,15 @@ runtime-A/朝向不变和最终 linked-root action-end。
 `0/3`、单 root、一个/两个 member、active 链头/中段、既有 retired 链、scene
 occupancy gate、init entry reset、source-mode `+0x15` 扣减、side bit、零 RNG/
 route 写入，以及供粮位已置时失败零写。
-玩家无城退却入口 fixture 固定 `0x08058EE8/0x0805C558/0x0805815C/0x08057AA8`
-四段完整 body、逐 call-site BL、全部 direct caller 和三处 saved-LR；执行覆盖
-prompt cache 已/未初始化、`0x0805C5DC` 两值、`0x08057CB8/0x08057CD2` 两个
-`0x08057A20` 落点、最外层返回 `0`、完整势力首将整组退场写回，以及本方/中立
-邻城在任何写入前严格失败。最小 Unicorn 另从 `0x08058EE8` 原生执行到两处
-`0x08057A20` 边界，固定寄存器参数和 UI scratch/runtime work 前后差分。
+玩家无城退却入口 fixture 固定 `0x08058EE8/0x0805C558/0x0805815C` 和
+`0x08057D54/0x08057F54/0x08058064/0x08057AA8` 的完整 body、逐 call-site BL、
+全部 direct caller 和 saved-LR；执行覆盖 prompt cache、human/delegated gate、manual
+preselector 的
+`0x0A/0x0D/0x0F` tag、`0x08057AA8` 返回 `0/1`、`0x08057CB8/0x08057CD2`
+无城落点、自动/委任空 mode/support ring 的 `[5]/[6]=00 02`、完整势力首将整组
+退场写回，以及开放分支在任何写入前严格失败。最小 Unicorn 覆盖 manual
+preselector cancel/accept、selector `0/1`、empty ring 和 side `0/1` result bytes，
+固定寄存器参数和 EWRAM 前后差分。
 新增 local-target/gate fixture 固定 `0x0802F7B4`、`0x0802BF6C`、
 `0x0802BDB4`、`0x0802BB14`、`0x0805AFA8`、`0x0805AFEC` 及下层
 `0x080711D4/0x08071238` 的完整 body、BL 顺序和 caller；执行覆盖显式确认/取消、
