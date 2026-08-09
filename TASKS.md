@@ -30,17 +30,21 @@
 
 ## 当前迭代
 
-- 当前主要边界：`0x08058064` 在 `0x08057AA8` 成功后发现当前 mode 仍有下一 root
-  时的循环语义，以及随后 `0x08057F54` 扫描非空同侧 mode/support ring 的实际 apply。
-- 先从两段完整 ROM body、逐 call-site 参数和最小运行时探针确定 mode head/next 的
-  读取时点、每个 root 调用前后的链保存方式、side/mode 过滤顺序、提示与城市列表的
-  重建时点，以及结果 `[5]/[6]` 的最终写入条件。
-- focused fixture 必须至少覆盖同一 mode 两个 root、support mode `4/5` 的非空 ring、
-  每个 root 有城与无城结果、apply 后链头变化、runtime-A/B、active/linked/retired
-  ring、城市链、battle/init/occupancy、route、结果和 RNG 次序；取消、无目标、失败和
-  链变化必须保留 ROM 原始分支，不得跳过、改选或补默认城市。
-- class `1/2/4/5` 与 `0x08058E28` 不并入本边界；若 ROM 证明下一-root 与 support-ring
-  不是同一可独立验证的控制链，则先拆分并只闭合有完整差分的一段。
+- 当前主要边界：`0x08057F54` 扫描非空同侧 non-primary mode/support ring 的严格
+  apply；先补齐它可能进入的普通 root
+  `0x0805E788 -> 0x0805E5AC/0x0805E618`，不能复用势力首将 `0x08057A20` 或宽松
+  `_battle_ai_move_officer_to_city_0805746c` 投影。
+- 已有原生 body 与最小探针固定 mode `0..5` 顺序、side 过滤、跳过 primary mode
+  `0/3`、每项先保存 `0x0805A890(next)`、`0x0805BD98` active gate，以及忽略
+  `0x08057AA8` 返回值后沿 saved-next 继续。下一步必须取得普通 root 有城、无城、
+  mark `0/1` 的 `0x0805E788` 参数与 runtime-A/B、active/retired ring、资源、城市、
+  battle/init/occupancy 差分。
+- focused fixture 至少覆盖 side `1` 的 mode `4/5` 非空 ring、active 与 inactive 项、
+  selector 有城与无城、selector 返回值被 caller 忽略、apply 中改写 live next 仍沿保存
+  next、最终返回 `0x08058064` 后才写结果；失败、无目标和资源不足必须保留 ROM 原始
+  分支，不得跳过、改选或补默认城市。
+- class `1/2/4/5` 的玩家入口与 `0x08058E28` 不并入本边界；本轮只在普通 root 下层
+  与 `0x08057F54` 有完整原生/状态差分后接入。
 
 ## 协作仓库状态
 
@@ -321,8 +325,12 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   neutral/index-2/mark-1/结算前 bit-`0x20` gate、势力首将 early return、runtime-A/B、
   battle/init/route/结果和一次 pursuit RNG 均有 focused 差分。`0x0800947C` 的完整
   body、16 个 BL、8 个 caller 和非首将城头深分支也已固定。异 owner 非空目标固定
-  不调用 `0x0800997E`、不改 owner 或双方 force-city chain。下一 root、非空 ring、
-  class `1/2/4/5` 和 `0x08058E28` 仍开放。
+  不调用 `0x0800997E`、不改 owner 或双方 force-city chain。同 mode 后续 root 在首
+  root mark `1`、后续 root 均为同 owner/class/self-root、自动 selector 由唯一候选或
+  首个 tag `0x0A` 稳定选中同 owner 城、且每个 root mark 均为 `1` 的范围内已闭合：
+  每轮重新读取 `0x0803FE9C` head，后续 `r3=1`，连续保持 RNG 顺序，mode 空后才调用
+  空 `0x08057F54` 并写结果。后续 root mark `0`/无城、非空 support ring、class
+  `1/2/4/5` 和 `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
   `r2=r3=0`、runtime-B `+0x1A bit 0x0040` 未置范围内闭合；正兵力 `0x0805E480`、
   零兵力 `0x0805E4E4 -> 0x0805E2E0`、member-first/root-last、
@@ -404,6 +412,7 @@ battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit:
 battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
 battle force-head no-city group exit 0x08057A20/0x0805E788 native+raw diff: OK
 battle player retreat 0x08057130/0x080571C8/0x080572A0/0x0805746C/0x08057D54/0x08057F54/0x08058064/0x0805815C native+raw diff: OK
+battle 0x08058064 same-mode two-root fresh-head/r3=0,1/RNG/apply/result + successor-mark0 atomic reject: OK
 battle player neutral tag-0x0F selector/0x0805EA54/0x08009924/0x080AC004 state diff: OK
 battle neutral finalize 0x08057424/0x0800947C ROM/body/BL/caller/raw mirror diff: OK
 battle different-owner nonempty 0x0805EA54/0x08009924 no-transfer state diff: OK

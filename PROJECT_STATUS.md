@@ -570,8 +570,8 @@ runtime 结果。
   均有 fixture；不读取撤退城市或目标 fallback，也不提前结束 mode、round 或 battle。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的严格 class-3 退却入口已接入。bit `0x20`
   清零时接受 class `3`、邻城全为敌方且 actor 为所属势力首将；bit `0x20` 非零时
-  另接受自动或已委任、actor 是 class-3 唯一 root、同侧 mode `4/5` 为空的形态，
-  完成 `0x08057A20` 后由 `0x08058064 -> 0x08057F54` 写 `[5]/[6]=00 02`。
+  另接受自动或已委任的无城单 root、同侧 mode `4/5` 为空形态，完成 `0x08057A20`
+  后由 `0x08058064 -> 0x08057F54` 写 `[5]/[6]=00 02`。
   `0x08057D54/0x08057F54/0x08058064` 三段完整 body、逐 call-site BL、全部 direct
   caller、manual preselector 的 `0x0A/0x0D/0x0F` tag、`0x08057AA8` 返回 `0/1`
   循环和 side `0/1` 结果字节均有 ROM/Unicorn/raw-diff 证据；manual preselector
@@ -601,6 +601,16 @@ runtime 结果。
   battle work、两次 init reset、route、朝向、结果字节和一次 pursuit RNG 均有精确
   差分。异 owner 非空目标 fixture 同时断言不调用 `0x0800997E`、owner 与双方
   force-city chain 不变。
+  同 mode successor-root 循环另在严格范围内接入：首 root 必须 mark `1`；后续 root
+  必须同 owner/class、自 root、保持精确 runtime-A/B/linked 镜像，自动 selector 只能以
+  唯一候选或首个 tag `0x0A` 稳定选中同 owner 城，且后续 root mark 必须为 `1`。
+  实际 apply 每轮重新读 `0x0803FE9C` head，首项 selector `r3=0`、后续为 `1`，每项
+  沿连续 RNG seed 执行 action-end、pursuit 与 `0x080572A0` 写回，mode head 成为
+  `0xFFFF` 后才调用空 `0x08057F54` 并写结果。双 root fixture 得到 fresh-head
+  `[successor,FFFF]`、后续 `r3=[1]`、两次 `rand(100)` 与两次 mark `1`；第二 root
+  stats `1/1` 得 mark `0` 时在首个 gameplay 写入前拒绝且 RNG/state 原样恢复。
+  后续 root 的 mark `0`/无城和非空 support ring 仍依赖普通
+  `0x0805E788 -> 0x0805E5AC/0x0805E618`，没有 fallback。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无可选退却城市局部分支已严格接入：
   接受 root 为所属势力 raw `+0x00` 首将、`r2=r3=0` 且 runtime-B
   `+0x1A bit 0x0040` 未置的形态。member-first/root-last 顺序、active/retired 两套
@@ -613,8 +623,8 @@ runtime 结果。
 
 开放的子系统行为：
 
-- `0x0805815C` 的 selector 成功后的下一 root、非空同 mode/support
-  ring、class `1/2/4/5` 等其余分支，
+- `0x0805815C` 的 selector 成功后 successor root mark `0`/无城/metric 选城、非空
+  同侧 non-primary support ring、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
   executable C200/BD8C/BC54/32EF0/2C85C 桥、32EF0 的 11 个顶层 wrapper、落雷
@@ -733,8 +743,8 @@ runtime 结果。
   chance-100 mark-1 到完整 `0x0805EA54` 的连续 apply、tag `0x0F` 中立空城经
   `0x08009924 -> 0x080AC004 -> 0x08057424 -> 0x0800947C` 的 owner/force-city/
   visibility-grid/finalize apply、`0x0800947C` 非首将城头深分支、异 owner非空城不
-  转属、empty ring 和 side `0/1`
-  写回。
+  转属、同 mode 双 root 的 fresh-head/selector `r3=0,1`/连续 RNG/连续城市结算、
+  第二 root mark `0` 的原子拒绝、empty ring 和 side `0/1` 写回。
 - 32EF0 的 11 个 primary 顶层 wrapper fixture 逐项覆盖完整 body hash、BL 顺序、
   direct caller、两组 nested menu table、`0x080CBB34` thunk、native return、稀疏
   visible mapping、retreat 三分支、停战三 subslot、情報 loop、委任 raw mirror 写回和

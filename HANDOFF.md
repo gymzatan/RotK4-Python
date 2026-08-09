@@ -103,18 +103,21 @@ git status --short --branch
 
 ## 建议的下一边界
 
-下一边界优先处理 `0x0805815C` 的 runtime-B `+0x1A bit 0x20` 非零分支：
-`0x0803FE9C -> 0x0805C5DC/0x0805BE20 -> 0x08057D54/0x08058064`，并继续拆开
-仍开放的选城、class `1/2/4/5`、runtime-B `+0x1A bit 0x0040` 资源搬运、普通 linked root、
-`r2/r3 != 0` 和 battle/round-end 语义；不得把这些依赖压成默认结算。随后再处理
-`0x08058E28`。先固定完整函数体、Thumb BL、direct caller、入口参数和 native return，
-再逐条记录取消、无目标城、追击、资源搬运、等待武将、
-俘虏、runtime-A/B、battle/current-city work、route-work、action-end 和结果字节变化。
-缺少原始下层结果时继续显式报错，不得另选撤退类型、城市或结果作为 fallback。
+下一边界优先处理 `0x08057F54` 的非空同侧 non-primary mode/support ring。其原生
+mode `0..5` 扫描、side 过滤、跳过 mode `0/3`、saved mode-next、active gate 与
+`0x08057AA8` 返回值被 caller 忽略均已固定；真正阻塞是普通 root 可能进入的
+`0x0805E788 -> 0x0805E5AC/0x0805E618`。先取得有城/无城、mark `0/1`、资源位与
+`r2/r3` 的原生参数和 runtime-A/B、active/retired ring、城市、battle/init/occupancy
+差分，再接入严格 support apply。不得借用势力首将 `0x08057A20` 或宽松移动投影。
+随后再拆 class `1/2/4/5` 玩家入口、`r2/r3 != 0`、battle/round-end 与
+`0x08058E28`；缺少原始下层结果时继续显式报错，不得另选撤退类型、城市或结果作为
+fallback。
 
 `0x08032EF0` 十一个 primary 顶层 wrapper、`0x0802C85C` 七个 enemy-target
 handler、`0x08056340` 落雷、三条停战谈判、`0x08057008` 即时撤退、
 `0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20` 严格无城势力首将分支、
+`0x08058064` 中首 root 与同 mode 后续 root 都 mark `1`、稳定自动选中同 owner 城的
+fresh-head 循环、
 `0x0803090C` 空格移动、`0x0802F7B4` local contact 和 `0x0802BF6C` 攻门已接入，
 不能重复列为待办。`0x0805815C` 的其余分支、`0x08058E28` 玩家撤退深层 tail、
 `0x0804B7F4` 出阵 editor/materialize、`0x08030DE2` 中途接触 UI 时点、
@@ -219,8 +222,9 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   时点、direct/score mark、inactive `rand(0)`、最终追击标志和最后评分 pressure；
   mixed `[1,0,1]` 表按 index `2,1,0` 连续执行 member/root 的
   `0x0805EA54/0x0805E788`，全部 raw 状态与 RNG 次序有 focused fixture；追击尾的
-  粮草、supply bit 和兵力损失同步 current-work/city/runtime-B raw 镜像。下一 root、
-  非空 ring 和其他 class 仍开放。
+  粮草、supply bit 和兵力损失同步 current-work/city/runtime-B raw 镜像。同 mode
+  successor 在稳定同 owner 城且每个 root mark `1` 的范围内已接入 fresh-head 循环；
+  successor root mark `0`/无城/metric 选城、非空 support ring 和其他 class 仍开放。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
   全为敌方、所属势力首将无城分支已接入；四段 body、逐 call-site BL、caller、
   saved-LR、prompt cache、两个 `0x08057A20` 落点、外层返回与失败零写均有

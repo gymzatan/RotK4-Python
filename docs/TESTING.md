@@ -194,6 +194,12 @@ init reset、route/朝向不变和 `[5]/[6]=00 02`。同一 fixture 还必须覆
 `0x08057424 -> 0x0800947C` 的 neutral/index-2/mark-1/bit-`0x20` gate、势力首将
 early return 和动态 BL；独立非首将城头 fixture 覆盖摘链、重挂链首、runtime-B
 `0x0400`、runtime-A `0x0100`、`0x08009590` 官职槽替换、table/object 镜像与零 RNG。
+同 mode 双 root fixture 固定 `0x08058064` 每轮重新读 `0x0803FE9C`、首项/后续
+selector `r3=0/1`、fresh-head `[successor,FFFF]`、固定 city list 的首个 tag
+`0x0A`、两次连续 `rand(100)`、两份 mark `[1,0,0]`、两次 action-end/
+`0x080572A0 -> 0x0805EA54` 写回、空 support runner 和最终 `[5]/[6]=00 02`。
+第二 root stats `1/1` 得 mark `0` 的 fixture 断言预检恢复 RNG，runtime-A/B、城市、
+active ring、battle/init、route、结果和对象投影全部零变化，不执行 fallback。
 高层 post-battle city projection
 不再标成 `0x0805EA54`。最小 Unicorn 连续执行真实
 `0x08057AA8/0x0805746C/0x080572A0`，固定 `0x0805C194` 中间 EWRAM 差分。

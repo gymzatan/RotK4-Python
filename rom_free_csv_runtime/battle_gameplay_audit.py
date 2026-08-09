@@ -10769,10 +10769,13 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         manual_candidates: bool = False,
         manual_native_neutral_layout: bool = False,
         linked_member_count: int = 0,
+        successor_root_count: int = 0,
     ) -> BattleFixture:
         fx = _new_fixture(
             attacker_count=1,
-            defender_count=1 + int(linked_member_count),
+            defender_count=(
+                1 + int(linked_member_count) + int(successor_root_count)
+            ),
             troops_100=7,
         )
         state, battle = fx.state, fx.battle
@@ -10796,9 +10799,18 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             raise AssertionError("0x0805815C fixture runtime-B table missing")
         start = (actor_id - 1) * 0x1C
         record = bytearray(runtime_table[start:start + 0x1C])
-        record[0x0C:0x0E] = (0xFFFF).to_bytes(2, "little")
         linked_rows = list(fx.defenders[1:1 + int(linked_member_count)])
         linked_ids = tuple(int(row[0].id) for row in linked_rows)
+        successor_rows = list(
+            fx.defenders[
+                1 + int(linked_member_count):
+                1 + int(linked_member_count) + int(successor_root_count)
+            ]
+        )
+        successor_ids = tuple(int(row[0].id) for row in successor_rows)
+        record[0x0C:0x0E] = (
+            int(successor_ids[0]) if successor_ids else 0xFFFF
+        ).to_bytes(2, "little")
         record[0x0E:0x10] = (
             int(linked_ids[0]) if linked_ids else 0xFFFF
         ).to_bytes(2, "little")
@@ -10841,11 +10853,63 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             member.battle_entry_battle_class = 3
             member_unit.x = 0xFF
             member_unit.y = 0xFF
+        for index, (successor, successor_unit) in enumerate(successor_rows):
+            successor_id = int(successor.id)
+            successor_start = (successor_id - 1) * 0x1C
+            successor_record = bytearray(
+                runtime_table[successor_start:successor_start + 0x1C]
+            )
+            successor_next = (
+                int(successor_ids[index + 1])
+                if index + 1 < len(successor_ids)
+                else 0xFFFF
+            )
+            successor_record[0x0C:0x0E] = int(successor_next).to_bytes(
+                2,
+                "little",
+            )
+            successor_record[0x0E:0x10] = (0xFFFF).to_bytes(2, "little")
+            successor_record[0x10:0x12] = successor_id.to_bytes(2, "little")
+            successor_record[0x12:0x14] = (700).to_bytes(2, "little")
+            successor_record[0x1A:0x1C] = (0x0408).to_bytes(2, "little")
+            runtime_table[
+                successor_start:successor_start + 0x1C
+            ] = successor_record
+            successor.gba_runtime_b_raw_record = bytes(successor_record)
+            successor.battle_runtime_x = int(successor_record[0x0A])
+            successor.battle_runtime_y = int(successor_record[0x0B])
+            successor.battle_runtime_mode_next_officer_id = (
+                -1 if successor_next == 0xFFFF else int(successor_next)
+            )
+            successor.linked_next_officer_id = -1
+            successor.linked_root_officer_id = successor_id
+            successor.battle_runtime_b12 = 700
+            successor.unit_soldiers = 700
+            successor.battle_runtime_b14 = int(successor_record[0x14])
+            successor.battle_runtime_b15 = int(successor_record[0x15])
+            successor.battle_runtime_b16 = int(successor_record[0x16])
+            successor.battle_runtime_b17 = int(successor_record[0x17])
+            successor.battle_runtime_b18 = int(successor_record[0x18])
+            successor.battle_runtime_flags1a = 0x0408
+            successor.battle_entry_battle_class = 3
+            successor_unit.x = int(successor_record[0x0A])
+            successor_unit.y = int(successor_record[0x0B])
+            successor_unit.mode_next_officer_id = (
+                -1 if successor_next == 0xFFFF else int(successor_next)
+            )
+            successor_unit.linked_root_officer_id = successor_id
+            successor_unit.linked_member_officer_ids = []
+            successor_unit.soldiers = 700
+            successor_unit.runtime_readiness_byte = int(successor_record[0x16])
+            successor_unit.battle_runtime_flags1a = 0x0408
+            successor_unit.entry_battle_class = 3
         state.gba_officer_runtime_b_table_raw = bytes(runtime_table)
         actor.gba_runtime_b_raw_record = bytes(record)
         actor.battle_runtime_x = int(record[0x0A])
         actor.battle_runtime_y = int(record[0x0B])
-        actor.battle_runtime_mode_next_officer_id = -1
+        actor.battle_runtime_mode_next_officer_id = (
+            int(successor_ids[0]) if successor_ids else -1
+        )
         actor.linked_next_officer_id = int(linked_ids[0]) if linked_ids else -1
         actor.linked_root_officer_id = actor_id
         actor.battle_runtime_b12 = 700
@@ -10859,7 +10923,9 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         actor.battle_entry_battle_class = 3
         actor_unit.x = int(record[0x0A])
         actor_unit.y = int(record[0x0B])
-        actor_unit.mode_next_officer_id = -1
+        actor_unit.mode_next_officer_id = (
+            int(successor_ids[0]) if successor_ids else -1
+        )
         actor_unit.linked_root_officer_id = actor_id
         actor_unit.linked_member_officer_ids = list(linked_ids)
         actor_unit.soldiers = 700
@@ -10887,7 +10953,13 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         mode_heads[3] = actor_id
         battle.mode_first_officers = mode_heads
         mode_next = dict(getattr(battle, "mode_next_by_officer", {}) or {})
-        mode_next[actor_id] = -1
+        mode_next[actor_id] = int(successor_ids[0]) if successor_ids else -1
+        for index, successor_id in enumerate(successor_ids):
+            mode_next[int(successor_id)] = (
+                int(successor_ids[index + 1])
+                if index + 1 < len(successor_ids)
+                else -1
+            )
         for linked_id in linked_ids:
             mode_next.pop(int(linked_id), None)
         battle.mode_next_by_officer = mode_next
@@ -10951,6 +11023,21 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             state.gba_officer_runtime_a_table_raw = bytes(runtime_a_table)
             actor.gba_runtime_a_raw_record = bytes(runtime_a_record)
             actor.status_b09 = int(adjacent_ids[lane_index])
+            for successor, _successor_unit in successor_rows:
+                successor_id = int(successor.id)
+                successor_a_start = (successor_id - 1) * 0x14
+                successor_a_record = bytearray(
+                    runtime_a_table[
+                        successor_a_start:successor_a_start + 0x14
+                    ]
+                )
+                successor_a_record[0x09] = int(adjacent_ids[lane_index]) & 0xFF
+                runtime_a_table[
+                    successor_a_start:successor_a_start + 0x14
+                ] = successor_a_record
+                successor.gba_runtime_a_raw_record = bytes(successor_a_record)
+                successor.status_b09 = int(adjacent_ids[lane_index])
+            state.gba_officer_runtime_a_table_raw = bytes(runtime_a_table)
 
         global_raw = bytearray(bytes(getattr(state, "gba_global_02013500_raw", b"") or b""))
         human_offset = 0x1D + owner_force_id
@@ -11697,6 +11784,268 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     ):
         raise AssertionError(
             f"0x0805746C linked mixed-mark reverse writeback mismatch: {linked_trace}"
+        )
+
+    def prepare_successor_root_fixture(
+        *,
+        successor_marked: bool,
+    ) -> tuple[BattleFixture, Any, Any, int]:
+        fixture = new_fixture(
+            human_owner=True,
+            bit20=True,
+            delegated=False,
+            manual_candidates=True,
+            successor_root_count=1,
+        )
+        root = fixture.target
+        successor, successor_unit = fixture.defenders[1]
+        root.martial = 100
+        root.intelligence = 100
+        successor.martial = 100 if successor_marked else 1
+        successor.intelligence = 100 if successor_marked else 1
+
+        current_city = fixture.state.get_city(
+            int(fixture.battle.current_battle_city_id)
+        )
+        if current_city is None:
+            raise AssertionError("0x08058064 successor fixture current city missing")
+        target_city_id = int(current_city.connected_cities[0])
+
+        runtime_a = bytearray(bytes(fixture.state.gba_officer_runtime_a_table_raw))
+        for current_officer in (root, successor):
+            current_id = int(current_officer.id)
+            start = (current_id - 1) * 0x14
+            record = bytearray(runtime_a[start:start + 0x14])
+            record[0x04:0x08] = bytes(4)
+            record[0x09] = target_city_id & 0xFF
+            record[0x10:0x12] = (
+                int.from_bytes(record[0x10:0x12], "little") & ~0x0080
+            ).to_bytes(2, "little")
+            runtime_a[start:start + 0x14] = record
+            current_officer.gba_runtime_a_raw_record = bytes(record)
+            current_officer.status_b09 = target_city_id
+        fixture.state.gba_officer_runtime_a_table_raw = bytes(runtime_a)
+
+        for current_officer in (root, successor):
+            current_id = int(current_officer.id)
+            origin_city_id = raw_owned_chain_city(fixture.state, current_id)
+            if origin_city_id < 0:
+                raise AssertionError(
+                    f"0x08058064 successor fixture officer {current_id} has no origin city"
+                )
+            remove = (
+                strategic_ai_module.gba_recruit_relocate_simple_owned_remove_surface_080097ac(
+                    fixture.state,
+                    origin_city_id,
+                    current_id,
+                )
+            )
+            if not bool(
+                dict(remove.get("remove_trace_080093c8", {}) or {}).get(
+                    "removed",
+                    False,
+                )
+            ):
+                raise AssertionError(
+                    f"0x08058064 successor fixture removal failed: {remove}"
+                )
+            current_officer.battle_runtime_strategic_chain_removed_pending_insert = True
+            current_officer.battle_runtime_strategic_chain_remove_addr = (
+                GBA_BATTLE_CAPTURE_CITY_SIMPLE_REMOVE_ADDR
+            )
+        city_table_after_remove = bytes(fixture.state.gba_city_runtime_table_raw)
+        for city in tuple(fixture.state.cities):
+            city_id = int(getattr(city, "id", -1))
+            if not 0 <= city_id < len(city_table_after_remove) // 0x5C:
+                continue
+            start = city_id * 0x5C
+            city.gba_runtime_raw_record = bytes(
+                city_table_after_remove[start:start + 0x5C]
+            )
+        if int(successor_unit.mode_next_officer_id) != -1:
+            raise AssertionError("0x08058064 one-successor fixture tail is not sentinel")
+        return fixture, successor, successor_unit, target_city_id
+
+    successor_fx, successor_actor, successor_unit, successor_city_id = (
+        prepare_successor_root_fixture(successor_marked=True)
+    )
+    successor_root = successor_fx.target
+    successor_root_unit = successor_fx.target_unit
+    successor_root_id = int(successor_root.id)
+    successor_actor_id = int(successor_actor.id)
+    successor_route_before = repr((
+        successor_fx.battle.route_score_grid,
+        successor_fx.battle.route_reverse_dir_buffer,
+        successor_fx.battle.route_work_snapshot,
+        successor_fx.battle.last_route_build,
+    ))
+    successor_rng_before = int(rng.get_seed32())
+    successor_trace = gba_battle_player_unit_no_city_exit_0805815c(
+        successor_fx.state,
+        successor_fx.battle,
+        successor_root_id,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=successor_city_id,
+    )
+    successor_loop = dict(successor_trace.get("unit_loop_08058064", {}) or {})
+    successor_first_apply = dict(
+        successor_trace.get("selected_city_apply_0805746c", {}) or {}
+    )
+    successor_applies = tuple(
+        successor_trace.get("successor_root_applies_08058064", ()) or ()
+    )
+    successor_apply = dict(successor_applies[0]) if successor_applies else {}
+    successor_city_apply = dict(
+        successor_apply.get("city_apply_0805746c", {}) or {}
+    )
+    successor_selector = dict(
+        successor_apply.get("selector_08057aa8_rechecked", {}) or {}
+    )
+    successor_picker = dict(
+        successor_selector.get("auto_picker_08057944", {}) or {}
+    )
+    successor_target_city = successor_fx.state.get_city(successor_city_id)
+    successor_target_chain = tuple(
+        getattr(successor_target_city, "stationed_officers", ()) or ()
+    )
+    successor_route_after = repr((
+        successor_fx.battle.route_score_grid,
+        successor_fx.battle.route_reverse_dir_buffer,
+        successor_fx.battle.route_work_snapshot,
+        successor_fx.battle.last_route_build,
+    ))
+    if (
+        successor_trace.get("branch")
+        != "bit20_manual_selected_city_successor_roots_08058064"
+        or len(successor_applies) != 1
+        or tuple(successor_loop.get("fresh_head_reads_after_first_apply", ()) or ())
+        != (successor_actor_id, 0xFFFF)
+        or tuple(successor_loop.get("successor_selector_r3_sequence", ()) or ())
+        != (1,)
+        or int(successor_apply.get("fresh_head_0803fe9c", -1))
+        != successor_actor_id
+        or int(successor_apply.get("selector_r3", -1)) != 1
+        or int(successor_selector.get("selected_city_id", -1))
+        != successor_city_id
+        or successor_picker.get("reason") != "first_tag_0x0a"
+        or tuple(successor_city_apply.get("linked_scan_ids_max_3", ()) or ())
+        != (successor_actor_id, 0xFFFF, 0xFFFF)
+        or tuple(successor_city_apply.get("linked_scan_marks", ()) or ())
+        != (1, 0, 0)
+        or tuple(successor_first_apply.get("linked_scan_marks", ()) or ())
+        != (1, 0, 0)
+        or not bool(
+            dict(
+                successor_first_apply.get(
+                    "action_end_0805b044_0805c194",
+                    {},
+                )
+                or {}
+            )
+        )
+        or not bool(
+            dict(successor_city_apply.get("action_end_0805b044_0805c194", {}) or {})
+        )
+        or len(tuple(successor_first_apply.get("rng_calls", ()) or ())) != 1
+        or len(tuple(successor_city_apply.get("rng_calls", ()) or ())) != 1
+        or tuple(
+            dict(successor_trace.get("result_state_write_0200f450_5_6", {}) or {}).get(
+                "after",
+                (),
+            )
+            or ()
+        ) != (0, 2)
+        or int.from_bytes(
+            bytes(successor_fx.battle.gba_current_city_work_raw)[0x06:0x08],
+            "little",
+        ) != 0xFFFF
+        or not successor_target_chain
+        or successor_target_chain[0] != successor_root_id
+        or successor_target_chain[-1] != successor_actor_id
+        or int(successor_root.city_id) != successor_city_id
+        or int(successor_actor.city_id) != successor_city_id
+        or (int(successor_root_unit.x), int(successor_root_unit.y)) != (0xFF, 0xFF)
+        or (int(successor_unit.x), int(successor_unit.y)) != (0xFF, 0xFF)
+        or int(rng.get_seed32()) != _rng_seed_after_calls(successor_rng_before, 2)
+        or successor_route_after != successor_route_before
+    ):
+        raise AssertionError(
+            f"0x08058064 two-root fresh-head/apply loop mismatch: {successor_trace}"
+        )
+
+    rejected_successor_fx, rejected_successor, _rejected_unit, rejected_city_id = (
+        prepare_successor_root_fixture(successor_marked=False)
+    )
+    rejected_root_unit = rejected_successor_fx.target_unit
+    rejected_successor_unit = _rejected_unit
+    rejected_projection = lambda: (
+        int(rejected_successor_fx.target.city_id),
+        int(rejected_successor.city_id),
+        bytes(rejected_successor_fx.target.gba_runtime_b_raw_record),
+        bytes(rejected_successor.gba_runtime_b_raw_record),
+        (
+            int(rejected_root_unit.x),
+            int(rejected_root_unit.y),
+            int(rejected_root_unit.soldiers),
+            int(rejected_root_unit.runtime_readiness_byte),
+            int(rejected_root_unit.battle_runtime_flags1a),
+        ),
+        (
+            int(rejected_successor_unit.x),
+            int(rejected_successor_unit.y),
+            int(rejected_successor_unit.soldiers),
+            int(rejected_successor_unit.runtime_readiness_byte),
+            int(rejected_successor_unit.battle_runtime_flags1a),
+        ),
+    )
+    rejected_before = (
+        manual_gameplay_snapshot(rejected_successor_fx),
+        rejected_projection(),
+        tuple(
+            getattr(
+                rejected_successor_fx.state.get_city(rejected_city_id),
+                "stationed_officers",
+                (),
+            )
+            or ()
+        ),
+    )
+    try:
+        gba_battle_player_unit_no_city_exit_0805815c(
+            rejected_successor_fx.state,
+            rejected_successor_fx.battle,
+            int(rejected_successor_fx.target.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+            manual_preselector_result_080bf948=0,
+            manual_city_selector_result_080bf7d8=rejected_city_id,
+        )
+    except ValueError as exc:
+        if "open ordinary-root branch" not in str(exc):
+            raise AssertionError(
+                f"unexpected 0x08058064 successor mark-0 rejection: {exc}"
+            ) from exc
+    else:
+        raise AssertionError("0x08058064 accepted an open successor root mark-0 path")
+    rejected_after = (
+        manual_gameplay_snapshot(rejected_successor_fx),
+        rejected_projection(),
+        tuple(
+            getattr(
+                rejected_successor_fx.state.get_city(rejected_city_id),
+                "stationed_officers",
+                (),
+            )
+            or ()
+        ),
+    )
+    if rejected_after != rejected_before:
+        raise AssertionError(
+            "0x08058064 successor root mark-0 rejection performed a partial write"
         )
 
     direct_mark_fx = new_fixture(

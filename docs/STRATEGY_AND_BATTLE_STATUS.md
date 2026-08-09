@@ -457,8 +457,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   battle/global/route/位置/朝向/RNG 差分均已固定。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的严格 class-3 退却入口已接入。bit `0x20`
   清零范围是 class `3`、邻城全为敌方且 actor 是所属势力 raw `+0x00` 首将；
-  bit `0x20` 非零另接入自动或已委任、actor 是 class-3 唯一 root、同侧 mode
-  `4/5` 为空的结果链，`0x08057A20` 后由 `0x08058064 -> 0x08057F54` 写
+  bit `0x20` 非零另接入自动或已委任的无城单 root、同侧 mode `4/5` 为空结果链，
+  `0x08057A20` 后由 `0x08058064 -> 0x08057F54` 写
   `[5]/[6]=00 02`。`0x08057D54/0x08057F54/0x08058064` 的完整 body、BL/caller、
   preselector tag、selector `0/1` 返回和 side `0/1` result bytes 均有
   ROM/Unicorn/raw-diff 证据。manual preselector 取消与接受后的 city selector 取消
@@ -474,6 +474,15 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   chance `0/100` 仍分别固定 mark `0/1` 及 `0x0805E788/0x0805EA54`。最终追击标志
   非零的尾部还固定 `0x08057130` 粮草/raw city 转移、`0x0805C08C` supply bit 清零和
   `0x080571C8 -> 0x0805AD1C` runtime-B 兵力写回。
+  `0x08058064` 的同 mode successor-root 另在可证明范围内连续执行：首 root mark 必须
+  为 `1`；后续 root 必须同 owner/class、自 root，自动 selector 只能由唯一候选或首个
+  tag `0x0A` 稳定选中同 owner 城，且 root mark 仍为 `1`。实现先从初始 RNG seed
+  无副作用预演全部 linked scan，失败时恢复 seed 且零 gameplay 写；实际阶段每轮重新
+  读取 mode head，首项 selector `r3=0`、后续 `r3=1`，连续执行 action-end、追击和
+  `0x080572A0`。双 root fixture 固定 fresh-head `[successor,FFFF]`、两次 RNG、两次
+  mark `1`、两次城市结算，最后才调用空 `0x08057F54` 并写 `[5]/[6]=00 02`；后续
+  root mark `0` fixture 在首个写入前严格失败。后续 root 无城/mark `0` 与非空 support
+  ring 仍开放，不能转成默认退场。
   tag `0x0F` 中立空城连续 fixture 选中 candidate `[24,25,26]` 的 city `24`，固定
   owner/head `0xFF/0xFFFF -> 7/187`、force-city 尾追加、`0x080C0F04` 可见性网格
   `+0x33C: 0 -> 5`，并按 neutral/index-2/mark-1/结算前 bit-`0x20` gate 执行
@@ -497,8 +506,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0805815C` 的 selector 成功后的下一 root、非空同 mode/support
-  ring、class `1/2/4/5` 等其余分支，
+- `0x0805815C` 的 selector 成功后 successor root mark `0`/无城/metric 选城、非空
+  同侧 non-primary support ring、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper、
