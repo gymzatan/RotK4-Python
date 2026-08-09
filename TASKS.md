@@ -53,8 +53,14 @@
   （`_battle_ai_retreat_city_candidates_08057aa8_from_list` 的 retreat city 选择读
   source city 21 时，对象 `gba_runtime_raw_record` 与中央 `gba_city_runtime_table_raw`
   切片发散）。`--target-slots` 仍在 strategic `neutral_officer_rows=[]` 崩溃（未查）。
-- 下一主要边界：修复 war_launch/战斗期间 source city 的 raw city record<->table 镜像
-  同步（`0x080A8724` 处发散），或另选自包含边界。
+- 下一主要边界：修复 war_launch source city 的 raw city record<->table 镜像同步。
+  已精确定位：发散仅在 city record `+0x16`（`CITY_RT_SOLDIERS_100`，u16 兵士/100，
+  派生自驻将 `unit_soldiers` 之和）；scenario 0 city 21（source）对象 record `+0x16`=166
+  （其 4 名武将出阵移出后重算），中央 `gba_city_runtime_table_raw` `+0x16`=249（陈旧、
+  移出前）。即 war_launch 战前移出 source 武将时重编了对象 cached raw 却未同步中央
+  city table，`0x08057AA8` retreat-city 选择经 `0x080A8724` 读 `+0x16` 时严格 resolver
+  拒绝。修复须同步两份 city raw 镜像且不破坏 target-slot 回归的 city raw 链不变量；
+  或另选自包含边界。
 
 ## 协作仓库状态
 
@@ -493,7 +499,7 @@ battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
 target-slot long-run (--target-slots): FAILED at HEAD, crashes scenario=0 step=5 date=190/5 (strategic COM strict path, neutral_officer_rows=[]); pre-existing, reproduced with this round's changes stashed
-all-scenario turn regression (--forbid-rom): FAILED at HEAD, but the war_launch mode-ring crash (0x0805A890 -> un-materialized 76) is now FIXED (init-work defender cap aligned to deploy unit cap 5); it now progresses past the first COM war and crashes at the next boundary: war_launch 0x080A8724 city 21 record/table mirrors diverged (source-city raw record vs central table desync in 0x08057AA8 retreat-city selection)
+all-scenario turn regression (--forbid-rom): FAILED at HEAD, but the war_launch mode-ring crash (0x0805A890 -> un-materialized 76) is now FIXED (init-work defender cap aligned to deploy unit cap 5); it now progresses past the first COM war and crashes at the next boundary: war_launch 0x080A8724 city 21 record/table mirrors diverged, isolated to city +0x16 (CITY_RT_SOLDIERS_100, derived soldiers/100) - source city object=166 (post out-move) vs central table=249 (stale); 0x08057AA8 retreat-city selection reads +0x16 via 0x080A8724
 all-scenario full-game regression: FAILED, completed=0/6, max_months=600
 tracked Python in-memory compile: 110/110
 ```

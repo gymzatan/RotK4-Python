@@ -132,8 +132,11 @@ git merge-base --is-ancestor 9339834500003ac983e4f8fba7b73c5f7334a34a HEAD
 本次已修复 COM `war_launch` 战场部署的 init-work<->materialized-unit 一致性：init-work
 defender 行改用每侧部署 unit 上限 `GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5`
 （`battle_init.py`），mode-ring 在最后一个已物化 root 处终止。turn regression 因此推进
-过首个 COM 战争，现于新边界崩溃 `0x080A8724 city 21 record/table mirrors diverged`
-（`0x08057AA8` retreat-city 选择读 source city 时，对象 record 与中央 city table 发散）。
+过首个 COM 战争，现于新边界崩溃 `0x080A8724 city 21 record/table mirrors diverged`。
+已精确定位：发散仅在 city record `+0x16`（`CITY_RT_SOLDIERS_100`，派生自驻将
+`unit_soldiers` 之和）；source city 21 对象 record `+0x16`=166（战前移出 4 名武将后
+重算），中央 `gba_city_runtime_table_raw` `+0x16`=249（陈旧）。即 war_launch 战前移出
+source 武将时重编对象 cached raw 却未同步中央 city table。
 
 下一轮优先修复该 city record<->table 镜像同步边界以继续推进 turn regression；或从
 战场 COM 的其余独立边界中选择一个完整闭环，不并入其他分支：`0x0805815C` 其余分支
