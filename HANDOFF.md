@@ -110,50 +110,33 @@ git merge-base --is-ancestor 9339834500003ac983e4f8fba7b73c5f7334a34a HEAD
 
 ## 建议的下一边界
 
-下一轮只追 `0x0805DBFC` 在 **mode ring 非空但 active candidate count 为 `0`**
-时的原生下游，不并入其他撤退或结果分支。
+上一轮已闭合 `0x0805DBFC` 在 **mode ring 非空但 active candidate count 为 `0`**
+时的原生下游：ROM 反汇编 + Unicorn 判定为**原生错误状态**。
 
-已确认的静态控制流：
+- `0x0805DC66: cmp r0,#1 / 0x0805DC68: beq 0x0805DCEE` 只在 count 恰为 `1` 时走
+  共同 apply tail；count `0` 落入 automatic `0x0805D8B4` 或 manual `0x080AF800`
+  selector。
+- `0x0805D8B4(count=0)` 立即返回 `0xFFFF` 且零下层调用；`0x0805DCEE` apply tail
+  在 selector 与首个 `0x0805BF08(selected,1)` 之间无 `0xFFFF` 守卫，故 sentinel
+  无条件进入。
+- `0x0805BF08 -> 0x0805B95C -> 0x0805A68C` 按 `0x020159AC + officer*0x1C` 无界
+  解析记录；`0xFFFF` 得总线地址 `0x021D5990`，GBA EWRAM 镜像别名到物理
+  `0x020159AA`（runtime-B 表基址减 2），是一次不落在任何有效武将记录上的越界写
+  （Unicorn 实测）。`0x0805AA40/0x0805A924` 再经 `0x0805BC24` 读出垃圾 class 级联
+  越界。
+- 结论：无可执行原生语义，Python 继续在真实首写前严格拒绝，不代选 current
+  head/table[0] 或恢复 active 位。`battle_loop.py` 的三处拒绝消息与常量已记录该
+  判定，`battle_gameplay_audit.py` 新增
+  `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc`。
 
-```text
-0x0805DC22 -> 0x0803FE9C(source_mode)   ; current head 存 local+4
-0x0805DC30 -> 0x0805BEA8(outgoing)     ; outgoing bit 0x20 gate
-0x0805DC42 current head == 0xFFFF       ; 相等则早退
-0x0805DC5C -> 0x08040834(mode,0,0x020106A8)
-0x0805DC66 cmp count,1
-0x0805DC68 beq 0x0805DCEE               ; 只有 count==1 才保留 current head
-0x0805DC70 -> 0x0805C5DC(outgoing)
-0x0805DC82 -> 0x0805BE20(outgoing)
-manual/nondelegated -> 0x0805DC8E
-automatic/delegated -> 0x0805D8B4(count,0x020106A8)
-0x0805DCEE -> 0x0805BF08/0x0805AA40/0x0805A924/init rebuild
-```
+下一轮从战场 COM 的剩余独立边界中选择一个完整闭环，不并入其他分支：`0x0805815C`
+其余分支（bit `0x20` 非零/选城/class `1/2/4/5`）、`0x08058E28` 玩家撤退深层 tail、
+`0x0804B7F4` 出阵 editor/materialize、`0x080506E4` 决战 continuation、manual
+support selector，或 dynamic metric 后仍有同 mode 后继。
 
-`0x0805D8B4(count=0)` 已独立证明返回 `0xFFFF` 且不调用下层 helper；尚未证明的是
-DBFC 接到该 sentinel 后是否真实进入 `0x0805DCEE`、`0x0805BF08(0xFFFF,1)` 等调用
-如何访问内存，以及 caller 是否保证这种状态不可达。manual/nondelegated 的零项窗口
-是否能到达、返回什么，也不能从通用 chooser 常识推断。
-
-新会话应按以下顺序闭环：
-
-1. 复核 `0x0805DBFC..0x0805DD7C`、`0x0805BF08`、`0x0805AA40`、
-   `0x0805A924` 和五个 direct caller 的反汇编，记录 count `0` 的逐指令参数流。
-2. 用最小 Unicorn 或模拟器探针分别构造 automatic、delegated、human/nondelegated
-   的非空全 inactive ring；记录返回地址、异常/循环、runtime-A/B、current-city/
-   battle work、init work、`0x02013500`、UI scratch、RNG 和 route-work 前后差分。
-3. 先判断该状态是可执行状态、caller 不变量排除状态，还是原生错误状态；没有直接
-   证据前，Python 继续在真实首写前严格拒绝。
-4. 若证据支持实现，修改 `rom_free_csv_runtime/battle_loop.py`，在
-   `rom_free_csv_runtime/battle_gameplay_audit.py` 添加 focused fixture；不得把
-   `0xFFFF` 改成 current head、第一项或任意 active 恢复逻辑。
-5. 同步更新 `TASKS.md`、`PROJECT_STATUS.md`、
-   `docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md`、
-   `docs/STRATEGY_AND_BATTLE_STATUS.md`、`docs/TESTING.md` 和
-   `docs/TRACED_FORMULAS.md`，再运行 focused 与广泛回归。
-
-`0x0200FDD8 != 0`、resource bit `0x0040`、`r2/r3 != 0`、class `1/2/4/5`、
-dynamic metric 后仍有 mode 后继、`0x08058E28` 与 battle/round-end 分开处理；缺少
-原始下层结果时继续显式报错，不得另选武将、撤退类型、城市或结果作为 fallback。
+`0x0200FDD8 != 0`、resource bit `0x0040`、`r2/r3 != 0`、supply-carry 与
+battle/round-end 分开处理；缺少原始下层结果时继续显式报错，不得另选武将、撤退
+类型、城市或结果作为 fallback。
 
 当前相邻已闭合基线：manual/automatic 多 active-root、逐提示 fresh-head 父循环、
 linked 双候选 manual window，以及 replacement 后已有 mode successor 的
@@ -277,9 +260,9 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   ordinary-root automatic/delegated 多 active-root 选择也已按 `0x0805D8B4` 完整评分
   接入；manual 多候选的父循环逐提示 index 传递、选择后 fresh-head 重排和原子预演也已
   接入。linked 双候选 manual window及 replacement 后仍有同 mode successor 的
-  append/prepend/candidate/bit/init/fresh-head 深支已闭合；零 active candidate 下游、
-  dynamic metric 后仍有后继、manual support selector 和其他
-  class 仍开放。
+  append/prepend/candidate/bit/init/fresh-head 深支已闭合；零 active candidate 下游
+  已判定为原生错误状态并继续严格拒绝；dynamic metric 后仍有后继、manual support
+  selector 和其他 class 仍开放。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
   全为敌方、所属势力首将无城分支已接入；四段 body、逐 call-site BL、caller、
   saved-LR、prompt cache、两个 `0x08057A20` 落点、外层返回与失败零写均有
@@ -304,11 +287,16 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   mask `0x30C1`、无取消、index-to-member 与共同 apply tail。`0x0805A924` 的
   replacement 尾追加/首将或 bit20 前插、count-one inactive current head、automatic
   三候选、manual index `0/2`、既有 successor/replacement 的 bit/init 重建和 fresh
-  head 均有 ROM/Unicorn/raw fixture。资源位、零 active candidate 下游、
-  `0x0200FDD8 != 0` 与
-  `r2/r3 != 0` 仍是显式边界。
-- 当前 strategic audit `227/227`、battle gameplay audit `83/83`；六剧本
-  72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
+  head 均有 ROM/Unicorn/raw fixture。资源位、`0x0200FDD8 != 0` 与
+  `r2/r3 != 0` 仍是显式边界；零 active candidate 下游已判定为原生错误状态
+  （count==0 时 `0x0805D8B4` 返回 `0xFFFF`，无守卫 `0x0805DCEE` apply tail 经
+  `0x0805A68C` 越界写，`0xFFFF` 经 EWRAM 镜像落到 runtime-B 表基址减 2），严格
+  实现在真实首写前拒绝。
+- 当前 battle gameplay audit `84/84`、strategic COM smoke `problem_count 0`、
+  受跟踪 Python in-memory compile `110/110`。六剧本 72 个月 turn regression
+  （`--forbid-rom`）与 target-slot（`--target-slots`）在当前 HEAD 于 war_launch
+  战场 COM 及 strategic COM 未闭合路径崩溃（`0x0805A890 ... outside the
+  materialized ring` 等），已用 git stash 在纯净树复现，确认与本轮改动无关。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
   battle save/load 和 war-flow UI 均通过；war-flow 的资源写回 fixture 已同步 object
   与 authoritative city raw table，不再由战前武将移除时的 raw hydrate 覆盖测试输入。

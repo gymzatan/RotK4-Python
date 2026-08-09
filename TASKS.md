@@ -30,26 +30,36 @@
 
 ## 当前迭代
 
-- 当前主要边界：追完 `0x0805DBFC` 在非空 mode ring、
-  `0x08040834(...,active_only)` 返回 count `0` 时的原生下游。静态汇编已确认
-  `0x0805DC66` 只在 count 恰为 `1` 时跳到 `0x0805DCEE`；count `0` 会继续进入
-  manual/nondelegated 或 automatic/delegated selector，而不是复用当前 head。
-- 必须分别固定 automatic `0x0805D8B4(count=0) -> 0xFFFF` 后的
-  `0x0805DCEE` 参数、manual 零项窗口是否实际可达、`0x0805BF08/0x0805AA40/
-  0x0805A924` 对 sentinel 的准确行为，以及 caller 是否在进入 apply tail 前另有终止条件。
-- focused fixture 必须覆盖 human/delegated/automatic gate、当前 head 存在但全部
-  active bit 清零、runtime-A/B、current city/battle work、init/global、RNG 与 route-work
-  前后差分；未取得原生结果前继续在真实首写前拒绝，不得改选 head 或恢复 active bit。
-- `0x0200FDD8 != 0`、resource bit `0x0040`、`r2/r3 != 0`、class `1/2/4/5`、
-  dynamic metric 后仍有 mode 后继、`0x08058E28` 与 battle/round-end 不并入本边界。
-- 当前基线：linked replacement 后仍有同 mode successor 已闭合。普通 replacement
-  经 `0x0805A924` 追加在既有 successor 之后，势力首将或预带 bit `0x20` 时前插；
-  DBFC 候选表包含 active replacement。count `1` 分支保留当前 head 而非 table[0]，
-  包括 inactive head；多个 active candidate 的 manual/automatic 分支复用共同 bit/init
-  apply tail，缺失/`0xFFFF`/越界手动输入零写失败。
-- 当前验证：battle gameplay audit `83/83`、strategic audit `227/227`、四语言
-  battle save/load、strict save/schema `4/4`、package manifest `4/4`（68 scripts）
-  与受跟踪 Python in-memory compile `110/110` 全部通过。
+- 本轮已闭合：`0x0805DBFC` 在非空 mode ring、`0x08040834(...,active_only)`
+  返回 count `0` 时的原生下游已判定为**原生错误状态**（越界/wild write），
+  Python 继续在真实首写前严格拒绝，不代选 head/table[0] 也不恢复 active bit。
+- 证据（ROM 反汇编 + Unicorn 实测）：
+  - `0x0805DC66: cmp r0,#1 / 0x0805DC68: beq 0x0805DCEE` 只在 count 恰为 `1`
+    时走共同 apply tail；count `0` 落入 `0x0805C5DC` human gate 与 `0x0805BE20`
+    delegated gate 之后的 automatic `0x0805D8B4` 或 manual `0x080AF800` selector。
+  - automatic `0x0805D8B4(count=0)` 在 `i<count` 首次判定即返回 `0xFFFF`，零
+    下层调用（Unicorn 实测）。
+  - `0x0805DCEE` apply tail 在 selector 与首个 `0x0805BF08(selected,1)` 之间无
+    分支/`0xFFFF` 守卫，故 `0xFFFF` 无条件进入。
+  - `0x0805BF08 -> 0x0805B95C -> 0x0805A68C` 按 `0x020159AC + officer*0x1C`
+    无界解析记录；`0xFFFF` 得总线地址 `0x021D5990`（`+0x1A` 在 `0x021D59AA`），
+    GBA EWRAM 镜像别名到物理 `0x020159AA`（runtime-B 表基址减 2）——不落在任何
+    有效武将记录（id `1..400`）上的越界写（Unicorn 实测写到 `0x020159AA`）。
+    `0x0805AA40/0x0805A924` 再经 `0x0805BC24` 读出垃圾 class 并索引 mode-head
+    表，形成级联越界。manual 零项窗口的候选表只含 sentinel `0xFFFF`，无有效
+    active root 可选，同样进入上述无守卫 apply tail，故不改变原生错误判定。
+- 修改文件：`rom_free_csv_runtime/battle_loop.py`（记录该原生错误判定的常量与
+  三处零 active 拒绝消息，行为不变）、`rom_free_csv_runtime/battle_gameplay_audit.py`
+  （新增 `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc`）。
+- 下一主要边界（未开始）：从 `0x0805815C` 其余分支（bit `0x20` 非零/选城/
+  class `1/2/4/5`）、`0x08058E28` 玩家撤退深层 tail、出阵 editor/materialize、
+  `0x080506E4` 决战 continuation、manual support selector、dynamic metric 后仍有
+  mode 后继中选择一个完整闭环；不并入本轮已闭合边界。
+- 当前验证：battle gameplay audit `84/84`、strategic COM smoke problem_count `0`、
+  受跟踪 Python in-memory compile `110/110` 通过；`py_compile` 覆盖两个改动文件。
+  `gba_turn_regression.py --forbid-rom` 与 `--target-slots` 在当前 HEAD 于
+  war_launch 战场 COM 严格 gate（`0x0805A890 ... outside the materialized ring`）等
+  未闭合路径崩溃；已用 git stash 在纯净树复现相同崩溃，确认与本轮改动无关。
 
 ## 协作仓库状态
 
@@ -345,7 +355,7 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   父级 supply 失败保持首 root/result 零写。dynamic metric 分支每次按 live city raw
   `+0x16` 重选并以最后一个并列最大值胜出；fixture 固定预检 city `24`、首 root
   结算后实际改选 city `22`，以及 supply 失败的父链原子性；完整 battle gameplay
-  audit `83/83` 通过。non-terminal/linked
+  audit `84/84` 通过。non-terminal/linked
   mark `0`、无城或 dynamic metric 后仍有 mode 后继、class `1/2/4/5` 和
   `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
@@ -386,8 +396,11 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   前插、候选表包含 active replacement、count-one 保留 current head（可为 inactive）、
   automatic 三候选、manual index `0/2`、selected 为既有 successor/replacement 时的
   bit/init 重建、occupancy/active/retired/linked 链、最终 fresh head，以及非法输入原子
-  失败均有 ROM/Unicorn/raw fixture。supply-carry、零 active candidate 下游、
-  `0x0200FDD8 != 0` 与 `r2/r3 != 0` 保持开放。
+  失败均有 ROM/Unicorn/raw fixture。supply-carry、`0x0200FDD8 != 0` 与
+  `r2/r3 != 0` 保持开放；零 active candidate 下游已判定为原生错误状态
+  （count==0 时 `0x0805D8B4` 返回 `0xFFFF`，无守卫 `0x0805DCEE` apply tail 经
+  `0x0805A68C` 越界写，`0xFFFF` 经 EWRAM 镜像落到 runtime-B 表基址减 2），严格
+  实现在真实首写前拒绝。
 - `0x08009040` 已闭合为 owner force raw `+0x00` 首将判定，不是 linked-root
   判定；三段 body hash、BL 链和君主/首将分离 fixture 已固定。
 - `0x0805BD98/0x0805BDD0/0x08047770` 已闭合 linked-root active-head 的读取、
@@ -477,19 +490,24 @@ battle neutral finalize 0x08057424/0x0800947C ROM/body/BL/caller/raw mirror diff
 battle different-owner nonempty 0x0805EA54/0x08009924 no-transfer state diff: OK
 battle settlement 0x0805EA54/0x0805E820/0x0805CD38/0x08041028 body/BL/caller/raw diff: OK
 battle linked-root active-head 0x0805BD98/0x0805BDD0/0x08047770 body/BL/caller/materialize/raw focused audit: OK
-battle gameplay audit: 83/83 OK
+battle 0x0805DBFC count==0 zero-active native-error (0x0805D8B4(0)->0xFFFF, unguarded 0x0805DCEE tail, 0x0805A68C base+id*0x1C OOB, 0xFFFF mirrors to runtime-B table base-2): OK
+battle gameplay audit: 84/84 OK
 battle AI regression: FAILED, command corpus reaches scene loop after exact 0x64-byte current-city-work fixture; scene-loop battle init-work raw mirror not materialized
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
-target-slot long-run: OK, scenarios=6, months=216, expected=4/4
-target-slot long-run: planner=4114, decisions=2188, RNG requests=772647
-target-slot long-run: unexplained=0, raw_mismatches=0, stale_slots=0, chain_issues=0
-all-scenario turn regression: OK, scenarios=6, months=72, expected=5/5
-all-scenario turn regression RNG calls: 154109
+target-slot long-run (--target-slots): FAILED at HEAD, crashes scenario=0 step=5 date=190/5 (strategic COM strict path, neutral_officer_rows=[]); pre-existing, reproduced with this round's changes stashed
+all-scenario turn regression (--forbid-rom): FAILED at HEAD, crashes at war_launch 0x0805A890 mode 3 officer 69 points outside the materialized ring; pre-existing, reproduced with this round's changes stashed
 all-scenario full-game regression: FAILED, completed=0/6, max_months=600
 tracked Python in-memory compile: 110/110
 ```
+
+本轮实际重跑：battle gameplay audit（`84/84`，含新增 count==0 native-error focused
+audit）、strategic COM smoke（`problem_count 0`）、受跟踪 Python in-memory compile
+（`110/110`）、两个改动文件的 `py_compile`，以及两条 turn regression（均在 HEAD
+崩溃，已用 git stash 在纯净树复现同一崩溃，确认与本轮改动无关）。其余 ROM-anchored
+focused 行沿用上一轮基线，因本轮只改动 `battle_loop.py` 的零 active 拒绝消息/常量与
+新增 battle audit，未触及 `strategic_ai.py` 或其它 focused 目标。
 
 干净协作仓库直接结果：
 

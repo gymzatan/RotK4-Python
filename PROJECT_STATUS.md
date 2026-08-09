@@ -62,7 +62,7 @@
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map、移动、显式可选接触确认与目标选择 | mid-step 接触 UI 时点和每个 transient state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、精确攻门、撤退、结算 | 其余 handler 的完整地址覆盖 |
-| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20` 严格无城势力首将整组退场及 bit20 自动/委任 primary→non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任及 `0x08058064` 多次提示/fresh-head 父循环、`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08 -> 0x0805DD80 -> 0x0805DBFC` linked-root 手动/自动可见继任、既有同模式后继与 bit/init/fresh-head 重建、`0x08023780` 稳定候选顺序、TAIKI 与结果转换已接入并有 ROM fixture | primary 其余撤退/出阵 editor、零 active successor 失败语义、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
+| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20` 严格无城势力首将整组退场及 bit20 自动/委任 primary→non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任及 `0x08058064` 多次提示/fresh-head 父循环、`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08 -> 0x0805DD80 -> 0x0805DBFC` linked-root 手动/自动可见继任、既有同模式后继与 bit/init/fresh-head 重建、`0x08023780` 稳定候选顺序、`0x0805DBFC` count==0 零 active candidate 已判定为原生错误状态、TAIKI 与结果转换已接入并有 ROM fixture | primary 其余撤退/出阵 editor、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
 | Save/load 与 RNG continuation | 已实现并有回归覆盖 | runtime save/load 和 RNG seed 恢复 | 完整卡带 storage/UI 对等 |
 | 文本/localization/UI presenter | 已实现且许多局部闭合 | 多语言 runtime 和许多已解码 presenter helper | 完整 frame/input/DMA/VRAM 等价 |
 | 玩家可见事件日志 | 子系统级开放 | 部分 annual 和 strategic event 已记录 | 全部可见事件、干净 schema、无诊断泄漏 |
@@ -670,9 +670,11 @@ runtime 结果。
   replacement 后已有 mode successor 的深支也已固定 `0x0805A924` 尾追加/首将或 bit20
   前插、active candidate 顺序、count-one inactive current head、automatic/manual
   selection、selected 为既有 successor/replacement 时的 bit/init 重建和最终 fresh head。
-  supply-carry、零 active candidate 的下游语义、
-  `0x0200FDD8 != 0` 以及 `r2/r3 != 0`
-  保持开放。
+  supply-carry、`0x0200FDD8 != 0` 以及 `r2/r3 != 0` 保持开放。零 active
+  candidate 的下游已判定为原生错误状态：count==0 时 automatic `0x0805D8B4`
+  返回 `0xFFFF`，无守卫的 `0x0805DCEE` apply tail 经 `0x0805A68C`
+  （`0x020159AC + officer*0x1C`）越界写（`0xFFFF` 经 EWRAM 镜像落到表基址减
+  2），严格实现在真实首写前拒绝，不代选 current head/table[0] 或恢复 active 位。
 - `0x08057F54` 自动同侧 non-primary support runner 已按原生 mode `0..5` 顺序严格
   接入：side 过滤、跳过 `0/3`、每项先保存 runtime-B `+0x0C` 再做
   `0x0805BD98` active gate，active 项调用 `0x08057AA8(...,r3=1)` 且忽略返回值。
@@ -690,7 +692,7 @@ runtime 结果。
 
 开放的子系统行为：
 
-- `0x0805815C` 父链内的零 active candidate、dynamic metric 后仍有 mode 后继、
+- `0x0805815C` 父链内的 dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
@@ -777,7 +779,11 @@ runtime 结果。
 
 - ROM-anchored strategic audit：`227/227`，其中新增 settlement equipment helper
   固定 `0x080A9550/0x080A963C/0x080A9734` 的 body/BL、ROM 静态 cap 和饱和写回。
-- ROM-anchored battle gameplay audit：`83/83`；其中 C00C/C200 focused fixture 覆盖
+- ROM-anchored battle gameplay audit：`84/84`；其中新增
+  `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc` 固定 `0x0805DBFC`
+  count==0 的原生错误下游（`0x0805D8B4(0) -> 0xFFFF`、`0x0805DCEE` 无守卫、
+  `0x0805A68C` 的 `0x020159AC + officer*0x1C` 越界写经 EWRAM 镜像落到表基址减 2）；
+  C00C/C200 focused fixture 覆盖
   body/BL、chooser/widget/command、load-success init-work raw diff 和 executable
   C3FC→C200→BD8C bridge；BC54 fixture 覆盖 17 个 BL、三类 target、五个 reject
   gate、shared tail、root rebind 和 BD8C executable call；32EF0 fixture 覆盖
@@ -841,7 +847,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `83/83`、strategic audit `227/227`、四语言 battle UI、四语言
+- battle gameplay `84/84`、strategic audit `227/227`、四语言 battle UI、四语言
   interactive flow 和四语言 battle save/load audit 通过；全部 110 个受版本控制 Python
   文件的 in-memory compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。

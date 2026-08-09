@@ -17675,8 +17675,9 @@ mode `4` 放置一名同 owner、active、非势力首将的 terminal ordinary r
 support apply 处拒绝；真实 primary/support runtime-A/B、city、battle/init/global、
 单位投影、result、route 与 RNG 全部零变化。
 
-仍未闭合的是 manual support selector、resource-carry，以及非空 ring 零 active
-candidate 的失败语义；旧
+仍未闭合的是 manual support selector 和 resource-carry；非空 ring 零 active
+candidate 已判定为原生错误状态（见 DBFC count==0 小节），严格实现在真实首写前
+拒绝。旧
 `_battle_ai_same_side_non_primary_retreat_followup_08057f54` 直接移动 `city_id` 的
 broad projection 不属于本 faithful 路径。
 
@@ -17806,7 +17807,9 @@ ordinary root；它可以与首 root 不同 owner，linked members 必须与该 
 进入 `0x0805E5AC/0x0805E618`。后继存在时 `0x0805AA40` 负责 ring head 前移；
 `0x0805DBFC` 是否继续做 bit/init promotion 先由 outgoing direct bit `0x20` 决定；
 多个 active 后继的 automatic/delegated selector/apply、manual/nondelegated
-selector/apply 及父循环逐提示 index 传递均已闭合；零 active candidate 下游仍开放。
+selector/apply 及父循环逐提示 index 传递均已闭合；零 active candidate 下游已判定为
+原生错误状态（count==0 走 selector 后 selected=`0xFFFF` 进入无守卫 apply tail，经
+`0x0805A68C` 越界写），严格实现在真实首写前拒绝。
 
 父循环本体没有缓存 mode-next，也没有原生 index 参数。ROM body
 `0x08058064..0x0805815C` 的 SHA-256 仍为
@@ -17964,10 +17967,10 @@ focused raw diff 断言空 support 形态除已闭合 `0x08057A20` 的 runtime-B
 retired 链、occupancy、battle-init 与 side-completion 写入外，只新增 result bytes
 `+5/+6`；非空 support 形态另只包含 strict runner 下层已经声明的写入。父级 copy
 preflight 保证 support 的后段失败不会留下 primary 部分写入，且不改变 RNG/route
-次序。该父链中的零 active candidate、dynamic metric 后仍有同 mode 后继、
-class `1/2/4/5`、
+次序。该父链中的 dynamic metric 后仍有同 mode 后继、class `1/2/4/5`、
 supply-carry 和 `0x08058E28` 仍显式开放，严格实现会在第一处 gameplay 写入前拒绝
-这些边界。
+这些边界；零 active candidate 已判定为原生错误状态（见 DBFC count==0 小节），
+同样在首写前拒绝。
 
 #### 无可选退却城市时，所属势力首将整组离开战场：`0x08057A20 -> 0x0805E788`
 
@@ -18121,7 +18124,11 @@ replacement 或 `r2/r3 != 0` 均在首个写入前拒绝，不改选目标城也
    automatic/delegated 分支走 `0x0805D8B4`。两条选择路径都把最终 officer id
    写入 DBFC 的 local `u16`，随后从 `0x0805DCEE` 进入完全相同的 apply tail。
    count 为 `0` 不走这个快捷分支，而会继续进入手动或自动 selector；其下游
-   `0xFFFF` apply 形状仍单独开放，不能改写成当前 head 或其他 fallback。
+   automatic 分支 `0x0805D8B4(count=0)` 立即返回 `0xFFFF`，`0x0805DCEE`
+   apply tail 在 selector 与首个 `0x0805BF08(selected,1)` 之间没有 `0xFFFF`
+   守卫，因此该 sentinel 直接进入 apply tail。这已判定为原生错误状态（详见下文
+   count==0 小节），不能改写成当前 head、table[0] 或其他 fallback；严格实现
+   在真实首写前拒绝。
 
 manual/nondelegated 路径的精确桥接为：
 
@@ -18237,9 +18244,32 @@ Python 三 active-root raw fixture以原链 `[first,middle,last]` 得到分数
 顺序。只清 selected 的 runtime-B `+0x08 bit 0x0400`，其伤病低三位保留；selected
 bit `0x20`、init active 保存/首空槽重建/恢复与 count-one 相同。runtime-A、
 `0x02013500`、RNG 和 route-work 均不变。独立三候选同分 fixture 固定选择第一项；
-独立 `count=0` selector fixture 固定 `0xFFFF` 和零写。非空 mode ring 但所有 root
-的 `0x0805BD98` active 位均清零时，DBFC 下游对 `0xFFFF` 的语义尚未证明，Python
-在首写前严格拒绝，不代选。
+独立 `count=0` selector fixture 固定 `0xFFFF` 和零写。
+
+非空 mode ring 但所有 root 的 `0x0805BD98` active 位均清零（`0x08040834` 返回
+count `0`）时，DBFC 的 count==0 下游已判定为**原生错误状态**：
+
+- `0x0805DC66: cmp r0,#1 / 0x0805DC68: beq 0x0805DCEE` 只在 count 恰为 `1`
+  时跳到共同 apply tail；count `0` 落入 `0x0805DC70 -> 0x0805C5DC`
+  human gate 与 `0x0805DC82 -> 0x0805BE20` delegated gate 之后的
+  automatic `0x0805D8B4` 或 manual `0x080AF800` selector。
+- automatic 分支 `0x0805D8B4(count=0, table)` 在 `0x0805D8E4: cmp i,count /
+  0x0805D8E6: blo` 处因 `0 < 0` 为假直接返回 `0xFFFF`，不调用任何下层 helper。
+- `0x0805DCEE` apply tail 在 selector 结果与首个 `0x0805BF08(selected,1)`
+  之间没有任何分支/`0xFFFF` 守卫，所以 `0xFFFF` 无条件进入 apply tail。
+- `0x0805BF08 -> 0x0805B95C -> 0x0805A68C` 按 `0x020159AC + officer*0x1C`
+  无界解析 runtime-B 记录；`0xFFFF` 得到总线地址 `0x021D5990`（`+0x1A` 在
+  `0x021D59AA`）。GBA EWRAM 镜像把它别名到物理 `0x020159AA`，即 runtime-B
+  表基址减 2，是一次不落在任何有效武将记录（id `1..400`）上的越界写。随后
+  `0x0805AA40(0xFFFF)`/`0x0805A924(0xFFFF)` 经 `0x0805BC24` 从该越界记录读出
+  垃圾 class，再用它索引 mode-ring head 表，形成级联越界。
+
+因此该状态没有可执行的原生语义，Python 在真实首写前严格拒绝，不代选 current
+head、table[0]，也不恢复 active 位。Unicorn 探针已实测确认
+`0x0805D8B4(0)` 返回 `0xFFFF` 且零下层调用，`0x0805B95C(0xFFFF,0x20)` 写到
+镜像后的 `0x020159AA`。manual/nondelegated 分支的候选表此时只含 sentinel
+`0xFFFF`，没有有效 active root 可选，任何解析结果同样进入上述无守卫 apply tail，
+故不改变原生错误判定。
 
 manual focused raw fixture 对同一 `[first,middle,last]` 表显式传入索引 `1`，返回
 `middle` 并得到 `[middle,first,last]`；索引 `0` 返回 `first` 且 ring 顺序不变。
@@ -18553,10 +18583,10 @@ member、active 链头/中段、既有退场链、scene flag 两值、init entry
 route-work 无变化。`0x0805815C` 中上述 class 3 无城入口及 bit `0x20` 非零时的
 primary、自动同侧 support、result-byte 父链已经接入；`0x0805815C` 其余分支、
 `0x08058E28`、runtime-B `+0x1A bit 0x0040` 资源搬运、
-`r2/r3 != 0`、普通 root 的 supply-carry、`0x0200FDD8 != 0`、零 active candidate
-下游、class `1/2/4/5`
+`r2/r3 != 0`、普通 root 的 supply-carry、`0x0200FDD8 != 0`、class `1/2/4/5`
 与完整战场 COM 仍保持
-开放，不能把本局部闭合表述为战争整体完成。
+开放，不能把本局部闭合表述为战争整体完成。零 active candidate 下游已判定为原生
+错误状态（见 DBFC count==0 小节），严格实现在真实首写前拒绝。
 
 ---
 

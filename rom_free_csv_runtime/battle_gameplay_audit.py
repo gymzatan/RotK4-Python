@@ -16718,6 +16718,109 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             raise AssertionError("0x0805815C strict candidate rejection mutated state")
 
 
+def audit_battle_ordinary_root_zero_active_native_oob_0805dbfc() -> None:
+    """Pin the native downstream of 0x0805DBFC when the mode ring is non-empty
+    but 0x08040834 reports zero 0x0805BD98-active candidates.
+
+    ROM + Unicorn evidence (analysis-only; the audit re-checks the ROM bytes):
+
+    - 0x0805DC66 ``cmp r0, #1`` / 0x0805DC68 ``beq 0x0805DCEE`` shortcut to the
+      common apply tail only when the active count is exactly 1.  count 0 falls
+      through to the human gate and the automatic 0x0805D8B4 / manual 0x080AF800
+      selector.
+    - 0x0805D8B4(count=0) returns 0xFFFF without calling any lower helper.
+    - The 0x0805DCEE apply tail contains no branch before its first
+      0x0805BF08(selected, 1) call, so a 0xFFFF selection flows in unguarded.
+    - 0x0805BF08 -> 0x0805B95C -> 0x0805A68C resolves the runtime-B record as
+      ``0x020159AC + officer_id * 0x1C`` with no bounds/sentinel check, so
+      0xFFFF resolves to bus address 0x021D5990 (flags +0x1A at 0x021D59AA).
+      GBA EWRAM mirroring aliases that to physical 0x020159AA = table base - 2,
+      a wild write next to the table addressing no valid officer record.
+
+    The state is therefore a native error, not a defined branch; the strict
+    Python path (audited behaviorally in
+    ``audit_player_unit_no_city_exit_0805815c``) refuses before any write.
+    """
+    if not GBA_ROM_PATH.is_file():
+        raise AssertionError(f"ROM fixture missing: {GBA_ROM_PATH}")
+    rom = GBA_ROM_PATH.read_bytes()
+
+    def u16(addr: int) -> int:
+        off = int(addr) - GBA_ROM_BASE
+        return int.from_bytes(rom[off:off + 2], "little")
+
+    def u32(addr: int) -> int:
+        off = int(addr) - GBA_ROM_BASE
+        return int.from_bytes(rom[off:off + 4], "little")
+
+    # 1) 0x0805A68C record resolver = base + officer_id * 0x1C, no bound check:
+    #    lsls r1,r2,#3 ; subs r1,r1,r0 ; lsls r0,r1,#2 ; ldr r2,=base ; adds r1,r0,r2
+    if (u16(0x0805A69C), u16(0x0805A69E), u16(0x0805A6A0)) != (0x00D1, 0x1A09, 0x0088):
+        raise AssertionError("0x0805A68C officer*0x1C stride pattern mismatch")
+    runtime_b_base = u32(0x0805A6AC)
+    if runtime_b_base != battle_loop_module.GBA_BATTLE_RUNTIME_B_TABLE_BASE_ADDR:
+        raise AssertionError(f"0x0805A68C runtime-B base mismatch: 0x{runtime_b_base:08X}")
+    stride = battle_loop_module.GBA_BATTLE_RUNTIME_B_RECORD_STRIDE
+    ewram_base = battle_loop_module.GBA_BATTLE_EWRAM_BASE_ADDR
+    ewram_size = battle_loop_module.GBA_BATTLE_EWRAM_PHYSICAL_SIZE
+    ewram_end = ewram_base + ewram_size
+
+    # 2) count==1 is the ONLY value that reuses the current head; count 0 does
+    #    not shortcut and continues into the selector.
+    if u16(0x0805DC66) != 0x2801:  # cmp r0, #1
+        raise AssertionError("0x0805DC66 is not `cmp r0, #1`")
+    beq = u16(0x0805DC68)
+    if beq & 0xFF00 != 0xD000:  # beq (cond eq)
+        raise AssertionError("0x0805DC68 is not a beq")
+    beq_off = beq & 0xFF
+    if beq_off & 0x80:
+        beq_off -= 0x100
+    if 0x0805DC68 + 4 + beq_off * 2 != 0x0805DCEE:
+        raise AssertionError("0x0805DC68 beq does not target the 0x0805DCEE apply tail")
+
+    # 3) The apply tail 0x0805DCEE..0x0805DCF6 has no branch before the first
+    #    0x0805BF08(selected, 1) call: a 0xFFFF selection flows in unguarded.
+    for addr in range(0x0805DCEE, 0x0805DCF6, 2):
+        hw = u16(addr)
+        if 0xD000 <= hw <= 0xDFFF or 0xE000 <= hw <= 0xE7FF:
+            raise AssertionError(
+                f"unexpected branch in 0x0805DCEE apply tail at 0x{addr:08X}"
+            )
+    if u16(0x0805DCF4) != 0x2101:  # movs r1, #1 (onoff = set)
+        raise AssertionError("0x0805DCF4 is not `movs r1, #1`")
+    if _thumb_bl_target(rom, 0x0805DCF6) != 0x0805BF08:
+        raise AssertionError("0x0805DCF6 does not call 0x0805BF08(selected, 1)")
+
+    # 4) Both non-count-one selectors exist (automatic 0x0805D8B4, manual
+    #    0x080AF800); either way the result reaches the same 0x0805DCEE tail.
+    if _thumb_bl_target(rom, 0x0805DCE6) != 0x0805D8B4:
+        raise AssertionError("0x0805DCE6 does not call the automatic 0x0805D8B4 selector")
+    if _thumb_bl_target(rom, 0x0805DCBA) != 0x080AF800:
+        raise AssertionError("0x0805DCBA does not call the manual 0x080AF800 selector")
+
+    # 5) 0xFFFF resolves outside physical EWRAM (bus address), and GBA EWRAM
+    #    mirroring aliases it to table base - 2 -- a wild write, not a valid
+    #    officer record.
+    sentinel_record = runtime_b_base + 0xFFFF * stride
+    sentinel_flags_bus = sentinel_record + 0x1A
+    if sentinel_record < ewram_end or sentinel_flags_bus < ewram_end:
+        raise AssertionError(
+            f"0xFFFF record 0x{sentinel_record:08X}/+0x1A 0x{sentinel_flags_bus:08X} "
+            "unexpectedly inside physical EWRAM"
+        )
+    sentinel_flags_mirror = ewram_base + ((sentinel_flags_bus - ewram_base) & (ewram_size - 1))
+    if sentinel_flags_mirror != runtime_b_base - 2:
+        raise AssertionError(
+            f"0xFFFF flags mirror 0x{sentinel_flags_mirror:08X} is not table base - 2"
+        )
+    # No valid officer id (1..400) resolves to the mirrored wild address.
+    valid_record_flags = {
+        runtime_b_base + officer_id * stride + 0x1A for officer_id in range(1, 401)
+    }
+    if sentinel_flags_mirror in valid_record_flags:
+        raise AssertionError("0xFFFF mirror unexpectedly hits a valid officer record")
+
+
 def audit_com_prelaunch_remove_and_neutral_city_insert_08009924() -> None:
     _reset_rng()
     set_language("chs")
@@ -16892,6 +16995,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("same_side_non_primary_retreat_08057f54_strict", audit_same_side_non_primary_retreat_08057f54_strict),
     ("force_head_no_city_group_exit_08057a20", audit_force_head_no_city_group_exit_08057a20),
     ("player_unit_no_city_exit_0805815c", audit_player_unit_no_city_exit_0805815c),
+    ("battle_ordinary_root_zero_active_native_oob_0805dbfc", audit_battle_ordinary_root_zero_active_native_oob_0805dbfc),
     ("com_prelaunch_remove_and_neutral_city_insert_08009924", audit_com_prelaunch_remove_and_neutral_city_insert_08009924),
     ("war_launch_records_keep_visible_history", audit_war_launch_records_keep_visible_history),
     ("move", audit_move),

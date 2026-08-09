@@ -549,9 +549,11 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `0x0805A924 -> 0x0805DBFC` 深支也已固定：普通 replacement 尾追加、势力首将/
   原 bit20 前插、active candidate 顺序、count-one inactive current head、
   automatic/manual 选择、既有 successor 或 replacement 的 bit/init 重建与最终
-  fresh head 均有 ROM/Unicorn/raw fixture。非空 ring 但零 active candidate 的下游
-  失败语义、`0x0200FDD8 != 0`、资源位和
-  `r2/r3 != 0` 仍开放。
+  fresh head 均有 ROM/Unicorn/raw fixture。`0x0200FDD8 != 0`、资源位和
+  `r2/r3 != 0` 仍开放；非空 ring 但零 active candidate 的下游已判定为原生错误
+  状态：count==0 时 automatic `0x0805D8B4` 返回 `0xFFFF`，无守卫的 `0x0805DCEE`
+  apply tail 经 `0x0805A68C`（`0x020159AC + officer*0x1C`）越界写（`0xFFFF`
+  经 EWRAM 镜像落到表基址减 2），严格实现在真实首写前拒绝。
 - `0x08057F54` 自动 non-primary support runner 已按原生扫描顺序严格接入。
   side `1` focused fixture 固定 mode `4/5` head、active/inactive gate、每项先保存
   `0x0805A890(next)`、selector return ignored；有城走 action-end 后
@@ -568,7 +570,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0805815C` 父链内的非空 ring 零 active candidate 下游、dynamic metric 后仍有 mode 后继、
+- `0x0805815C` 父链内的 dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；

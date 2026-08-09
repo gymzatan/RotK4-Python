@@ -132,7 +132,7 @@ turn-order 接入和零 RNG 消耗。
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
 海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前实际
-结果为 battle `83/83`、strategic `227/227`。即时撤退 fixture 固定
+结果为 battle `84/84`、strategic `227/227`。即时撤退 fixture 固定
 `0x08057008/0x0805ECA4/0x0805EA54/0x0805E820/0x0805CD38/0x08041028` 完整 body、
 BL 顺序、全部 direct caller 与 saved-LR epilogue；执行覆盖玩家取消零写、
 root-active 整 mode-ring、非 active 单 selected、members-first/root-last 战略插城、
@@ -202,8 +202,14 @@ head、mode-next、linked/retired 链、occupancy、bit/init 重建、runtime-A/
 顺序为 `[middle,last,first,FFFF]`。state-copy trial 与 commit 的候选、索引、返回
 officer、提示次数和 RNG 序列必须完全相同；缺少第二项或多余第三项均须在真实
 gameplay 首写前失败，且第一项不得被隐式复用于下一提示。
-资源位已置、非空 ring 零 active candidate、`0x0200FDD8 != 0` 与 `r2/r3 != 0` 仍在任何
-gameplay 写入前严格拒绝。
+资源位已置、`0x0200FDD8 != 0` 与 `r2/r3 != 0` 仍在任何 gameplay 写入前严格拒绝。
+非空 ring 零 active candidate 已判定为原生错误状态：新增
+`audit_battle_ordinary_root_zero_active_native_oob_0805dbfc` fixture 固定
+`0x0805DC66/0x0805DC68` 只在 count 恰为 `1` 时走共同 tail、`0x0805DCEE`
+apply tail 在 selector 与首个 `0x0805BF08` 之间无 `0xFFFF` 守卫、`0x0805A68C`
+的 `0x020159AC + officer*0x1C` 无界记录公式，以及 `0xFFFF` 越界写经 EWRAM 镜像
+落到 runtime-B 表基址减 2；严格实现在真实首写前拒绝，不代选 head/table[0]
+或恢复 active 位。
 strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 call-site BL、
 两个 direct caller 和 saved-LR；side `1` 执行 mode `0..5`，只读取 mode `4/5` head。
 有城形态以 mode `4` active→inactive 链固定 saved-next、inactive selector 零调用、

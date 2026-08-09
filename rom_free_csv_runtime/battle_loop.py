@@ -511,6 +511,22 @@ GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_UI_OBJECT_ADDR = 0x0201C770
 GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_UI_AUX_ADDR = 0x0201C7E8
 GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_INPUT_WORK_ADDR = 0x0201C2C0
 GBA_BATTLE_ORDINARY_SUCCESSOR_MANUAL_RESULT_WORK_ADDR = 0x02022618
+# 0x0805A68C resolves an officer's 0x1C-byte runtime-B record as
+# ``0x020159AC + officer_id * 0x1C`` with no sentinel/bounds check, and every
+# 0x0805DBFC apply-tail helper (0x0805BF08 -> 0x0805B95C/0x0805B99C,
+# 0x0805AA40, 0x0805A924, 0x0805BC24) resolves its officer through it.  When
+# 0x08040834 reports zero 0x0805BD98-active candidates the automatic selector
+# 0x0805D8B4 returns 0xFFFF and the unguarded 0x0805DCEE tail feeds that
+# sentinel straight in, so the record resolves to bus address 0x021D5990
+# (flags +0x1A at 0x021D59AA).  GBA EWRAM mirroring aliases that to physical
+# 0x020159AA, i.e. runtime-B table base minus 2 -- a wild write that corrupts
+# memory next to the table and addresses no valid officer record.  The
+# count==0 downstream is therefore a native error state, not a defined branch,
+# and the strict path refuses before any gameplay write.
+GBA_BATTLE_RUNTIME_B_TABLE_BASE_ADDR = 0x020159AC
+GBA_BATTLE_RUNTIME_B_RECORD_STRIDE = 0x1C
+GBA_BATTLE_EWRAM_BASE_ADDR = 0x02000000
+GBA_BATTLE_EWRAM_PHYSICAL_SIZE = 0x40000
 GBA_BATTLE_LINKED_SUCCESSOR_APPLY_ADDR = 0x0805DD80
 GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_SELECTOR_ADDR = 0x080BFE8C
 GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_LIST_SELECTOR_ADDR = 0x080BFAB8
@@ -5713,7 +5729,11 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         if not active_candidate_ids:
             raise ValueError(
                 '0x0805DBFC outgoing bit0x20 with a nonempty mode ring but zero '
-                '0x0805BD98-active candidates remains an unproved native failure shape'
+                '0x0805BD98-active candidates is a native error state: 0x0805D8B4 '
+                'returns 0xFFFF and the unguarded 0x0805DCEE apply tail resolves '
+                '0x020159AC + 0xFFFF*0x1C via 0x0805A68C to a wild EWRAM address '
+                '(bus 0x021D59AA, mirrored to table base -2); the strict path '
+                'refuses before any gameplay write'
             )
         if len(active_candidate_ids) == 1:
             # 0x0805DC66 branches directly to the common tail without loading
@@ -6896,7 +6916,11 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         if not active_candidates:
             raise ValueError(
                 '0x0805DBFC outgoing bit0x20 with a nonempty mode ring but zero '
-                '0x0805BD98-active candidates remains an unproved native failure shape'
+                '0x0805BD98-active candidates is a native error state: 0x0805D8B4 '
+                'returns 0xFFFF and the unguarded 0x0805DCEE apply tail resolves '
+                '0x020159AC + 0xFFFF*0x1C via 0x0805A68C to a wild EWRAM address '
+                '(bus 0x021D59AA, mirrored to table base -2); the strict path '
+                'refuses before any gameplay write'
             )
         selector_index: int | None = None
         selection: dict[str, Any]
