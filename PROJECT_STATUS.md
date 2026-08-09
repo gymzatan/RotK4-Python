@@ -576,11 +576,20 @@ runtime 结果。
   caller、manual preselector 的 `0x0A/0x0D/0x0F` tag、`0x08057AA8` 返回 `0/1`
   循环和 side `0/1` 结果字节均有 ROM/Unicorn/raw-diff 证据；manual preselector
   取消与接受后 city selector 取消已用显式 UI 返回接入 outer handler，均为零
-  gameplay 写入。manual 选中同 owner 城后，单 root、无 linked member、item/result
-  特例清零、stats `1/1`、相邻敌军一名、pursuit chance `0` 的 mark-0 分支也已接入：
-  消耗一次 RNG 后经 `0x080572A0 -> 0x0805E788` 退场，不写所选城市。同一形态的
-  stats `100/100`、chance `100` mark-1 已连续进入完整 `0x0805EA54`，并验证城市
-  兵力/质量/兵装、runtime-A/B、ring、occupancy、init-work 和结果字节。tag `0x0F`
+  gameplay 写入。manual 选中城市后的 `0x0805746C` 一至三项 linked scan 与
+  `0x080572A0` 逆序 apply 已接入：每项先保存 `0x0805AB40` next，再按
+  result-state `5`、item bit、result-state `6` 的优先级直接 mark，或按 active/flag
+  公式评分。直接 mark 零 RNG 并清最终追击标志；inactive `flag=0` 仍消耗一次
+  `rand(0)`，随后强制 mark `1` 并清标志；评分成功置标志，失败不清先前标志。
+  三项 mixed fixture 得到 `ids=[root,m1,m2]`、`marks=[1,0,1]`、RNG 参数
+  `[100,0]`，再按 source index `2,1,0` 依次执行 member mark-1
+  `0x0805EA54`、member mark-0 `0x0805E788 -> 0x0805E6D0`、root mark-1
+  `0x0805EA54`；runtime-A/B、active/linked/retired ring、城市链、occupancy、
+  init-work、route、结果和 RNG 次序均有 raw diff。第四项、循环和缺镜像在任何
+  gameplay 写入前严格拒绝。最终追击标志非零时，`0x08057130` 的粮草转移与 supply
+  bit 清零、`0x080571C8 -> 0x0805AD1C` 的兵力损失均同步 city/current-work/runtime-B
+  raw 镜像和对象投影。单 root 的 chance `0/100` 仍分别固定 mark `0/1`、
+  `0x0805E788/0x0805EA54` 以及城市兵力/质量/兵装转换。tag `0x0F`
   中立空城也已连续闭合：selector `[24,25,26]/[0x0F,0x0A,0x0D]` 选中 owner/head
   `0xFF/0xFFFF` 的 city `24`，经 `0x08009924 -> 0x080AC004` 追加 force-city chain、
   写 owner/head，并由 `0x080C0F04` 把可见性网格 `+0x33C` 从 `0` 写成 `5`；
@@ -593,18 +602,18 @@ runtime 结果。
   差分。异 owner 非空目标 fixture 同时断言不调用 `0x0800997E`、owner 与双方
   force-city chain 不变。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无可选退却城市局部分支已严格接入：
-  仅接受 root 为所属势力 raw `+0x00` 首将、兵力非零、`r2=r3=0` 且 runtime-B
+  接受 root 为所属势力 raw `+0x00` 首将、`r2=r3=0` 且 runtime-B
   `+0x1A bit 0x0040` 未置的形态。member-first/root-last 顺序、active/retired 两套
   mode 链头、`+0x15` 压力扣减、runtime-B 字段与 readiness、occupancy scene gate、
   battle-init entry reset/`+0x178` sentinel、battle `+0x08` side bit 以及 runtime-A/
-  global/RNG/route 不变均有 ROM hash、BL/caller、Unicorn 与 focused raw diff。
+  global/RNG/route 不变均有 ROM hash、BL/caller、Unicorn 与 focused raw diff；
+  正兵力 `0x0805E480` 与零兵力 `0x0805E4E4 -> 0x0805E2E0` 两支均已覆盖。
   `0x08009040` 已统一为 `0x08009000 -> 0x08006F48/0x080609B0` 势力首将比较，
   不再解释成 linked-root predicate；君主与首将不同的候选 fixture 只排除首将。
 
 开放的子系统行为：
 
-- `0x0805815C` 的 bit `0x20` manual linked scan、selector 成功后的下一 root、
-  非空同 mode/support
+- `0x0805815C` 的 selector 成功后的下一 root、非空同 mode/support
   ring、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的

@@ -30,16 +30,17 @@
 
 ## 当前迭代
 
-- 当前主要边界：`0x0805746C` 对 selected root 的 linked-member 扫描、最多三项
-  id/mark 表构造，以及 `0x080572A0` 的 index `2 -> 1 -> 0` apply 顺序。
-- 先从 ROM body、BL 参数桥和最小运行时探针确定 `0x0805AB40` 链读取时点、三项上限、
-  root/member 入表顺序、每名武将的 pressure/chance/mark 和下一指针保存语义。
-- focused fixture 必须分别覆盖 mark `0/1` 混合表、member-first 或逆 index 的实际
-  `0x0805E788/0x0805EA54` 调用顺序、runtime-A/B、active/linked/retired ring、城市链、
-  battle/init/occupancy、route、结果和 RNG 次序；无成员、超过三项、链损坏必须遵循
-  ROM 原始分支，不得截断、重排或改选。
-- selector 成功后的下一 mode root、非空 support ring 和其他 class 暂不并入本边界；
-  只有取得独立调用链和状态差分后再判断能否合并。
+- 当前主要边界：`0x08058064` 在 `0x08057AA8` 成功后发现当前 mode 仍有下一 root
+  时的循环语义，以及随后 `0x08057F54` 扫描非空同侧 mode/support ring 的实际 apply。
+- 先从两段完整 ROM body、逐 call-site 参数和最小运行时探针确定 mode head/next 的
+  读取时点、每个 root 调用前后的链保存方式、side/mode 过滤顺序、提示与城市列表的
+  重建时点，以及结果 `[5]/[6]` 的最终写入条件。
+- focused fixture 必须至少覆盖同一 mode 两个 root、support mode `4/5` 的非空 ring、
+  每个 root 有城与无城结果、apply 后链头变化、runtime-A/B、active/linked/retired
+  ring、城市链、battle/init/occupancy、route、结果和 RNG 次序；取消、无目标、失败和
+  链变化必须保留 ROM 原始分支，不得跳过、改选或补默认城市。
+- class `1/2/4/5` 与 `0x08058E28` 不并入本边界；若 ROM 证明下一-root 与 support-ring
+  不是同一可独立验证的控制链，则先拆分并只闭合有完整差分的一段。
 
 ## 协作仓库状态
 
@@ -308,18 +309,23 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   `0x20` 清零路径及 bit `0x20` 非零的自动/委任单 root、空 support-ring 路径均有
   完整 body、逐 call-site BL、全部 caller、saved-LR、prompt cache、preselector
   tag、selector `0/1`、结果 bytes 和失败零写的 ROM/Unicorn/raw-diff 证据。
-  manual preselector/city-selector 两种取消及选中同 owner 城后的单 root chance-0
-  mark-0 分支也已接入；同一形态的 chance-100 mark-1 已连续执行完整
-  `0x0805EA54`。manual tag `0x0F` 中立空城也已从 selector 连续执行到
+  manual preselector/city-selector 两种取消以及选城后的完整一至三项 linked scan
+  已接入；saved-next、direct/score mark、inactive `rand(0)`、最终追击标志、最后
+  pressure 和第四项写入前拒绝均有证据。mixed `[1,0,1]` 表按 index `2,1,0`
+  连续执行 member/root 的 `0x0805EA54/0x0805E788`，全部 raw 状态和 RNG 顺序有
+  focused fixture；追击尾的粮草、supply bit、兵力损失均同步 raw table/record 与对象
+  投影；单 root chance `0/100` 分别固定 mark `0/1`。manual tag `0x0F`
+  中立空城也已从 selector 连续执行到
   `0x08009924 -> 0x080AC004 -> 0x08057424 -> 0x0800947C`：owner/head
   `0xFF/0xFFFF -> 7/187`、force-city 尾追加、可见性网格 `+0x33C: 0 -> 5`、
   neutral/index-2/mark-1/结算前 bit-`0x20` gate、势力首将 early return、runtime-A/B、
   battle/init/route/结果和一次 pursuit RNG 均有 focused 差分。`0x0800947C` 的完整
   body、16 个 BL、8 个 caller 和非首将城头深分支也已固定。异 owner 非空目标固定
-  不调用 `0x0800997E`、不改 owner 或双方 force-city chain。linked scan、下一 root、
-  非空 ring、class `1/2/4/5` 和 `0x08058E28` 仍开放。
+  不调用 `0x0800997E`、不改 owner 或双方 force-city chain。下一 root、非空 ring、
+  class `1/2/4/5` 和 `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
-  `r2=r3=0`、兵力非零、runtime-B `+0x1A bit 0x0040` 未置范围内闭合；member-first/root-last、
+  `r2=r3=0`、runtime-B `+0x1A bit 0x0040` 未置范围内闭合；正兵力 `0x0805E480`、
+  零兵力 `0x0805E4E4 -> 0x0805E2E0`、member-first/root-last、
   active/retired 链、runtime-B、init entry/sentinel、occupancy、side bit 与
   runtime-A/global/RNG/route 不变均有原生和 focused 差分。其余上层及排除分支仍开放。
 - `0x08009040` 已闭合为 owner force raw `+0x00` 首将判定，不是 linked-root
@@ -397,7 +403,7 @@ battle local target 0x0802F7B4 ROM/body/BL/caller/native-return/raw-diff focused
 battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit: OK
 battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
 battle force-head no-city group exit 0x08057A20/0x0805E788 native+raw diff: OK
-battle player retreat 0x080572A0/0x0805746C/0x08057D54/0x08057F54/0x08058064/0x0805815C native+raw diff: OK
+battle player retreat 0x08057130/0x080571C8/0x080572A0/0x0805746C/0x08057D54/0x08057F54/0x08058064/0x0805815C native+raw diff: OK
 battle player neutral tag-0x0F selector/0x0805EA54/0x08009924/0x080AC004 state diff: OK
 battle neutral finalize 0x08057424/0x0800947C ROM/body/BL/caller/raw mirror diff: OK
 battle different-owner nonempty 0x0805EA54/0x08009924 no-transfer state diff: OK

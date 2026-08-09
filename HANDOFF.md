@@ -215,14 +215,19 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   `0x02013500+0x33C` 可见性 byte、finalize 四项 gate、势力首将 early return、
   runtime-A/B、battle/init/route/结果和 RNG。`0x0800947C` 非势力首将城头的摘链、
   重挂链首、flag 和官职槽替换深分支另有 focused fixture。异 owner 非空城不调用
-  `0x0800997E` 且不转属。
-  linked scan、下一 root、非空 ring 和其他 class 仍开放。
+  `0x0800997E` 且不转属。`0x0805746C` 的一至三项 linked scan 已固定 saved-next
+  时点、direct/score mark、inactive `rand(0)`、最终追击标志和最后评分 pressure；
+  mixed `[1,0,1]` 表按 index `2,1,0` 连续执行 member/root 的
+  `0x0805EA54/0x0805E788`，全部 raw 状态与 RNG 次序有 focused fixture；追击尾的
+  粮草、supply bit 和兵力损失同步 current-work/city/runtime-B raw 镜像。下一 root、
+  非空 ring 和其他 class 仍开放。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
   全为敌方、所属势力首将无城分支已接入；四段 body、逐 call-site BL、caller、
   saved-LR、prompt cache、两个 `0x08057A20` 落点、外层返回与失败零写均有
   ROM/Unicorn/raw-diff 证据。其余 `0x0805815C` 分支和 `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
-  `r2=r3=0`、兵力非零、runtime-B `+0x1A bit 0x0040` 未置范围内严格接入；member-first/root-last、
+  `r2=r3=0`、runtime-B `+0x1A bit 0x0040` 未置范围内严格接入；零兵力
+  `0x0805E4E4 -> 0x0805E2E0` 与正兵力 `0x0805E480`、member-first/root-last、
   active/retired 链、runtime-B、init reset/sentinel、occupancy、side bit 和零
   RNG/route 写入有 ROM/Unicorn/raw diff。`0x08009040` 已统一为所属势力 raw
   `+0x00` 首将判定，不是 linked-root 判定。

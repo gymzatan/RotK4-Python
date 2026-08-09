@@ -462,12 +462,18 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `[5]/[6]=00 02`。`0x08057D54/0x08057F54/0x08058064` 的完整 body、BL/caller、
   preselector tag、selector `0/1` 返回和 side `0/1` result bytes 均有
   ROM/Unicorn/raw-diff 证据。manual preselector 取消与接受后的 city selector 取消
-  已用显式 UI 返回接入，均零 gameplay 写入。manual 选中同 owner 城后的单 root、
-  stats `1/1`、一名相邻敌军、chance `0` 分支也已接入：`0x0805746C` 生成 mark `0`
-  后由 `0x080572A0 -> 0x0805E788` 退场，精确消耗一次 RNG 且不写所选城市。同一
-  形态的 stats `100/100`、chance `100` mark `1` 分支也已接入：一次 pursuit RNG
-  后由 `0x080572A0 -> 0x0805EA54` 执行完整城市兵力/兵装换算、战略插链、runtime-B/
-  active-ring/occupancy/init-work reset，并在 mode head 为空后写 `[5]/[6]=00 02`。
+  已用显式 UI 返回接入，均零 gameplay 写入。manual 选城后的 `0x0805746C` 已覆盖
+  一至三项 linked chain：每项先保存 next，direct result/item mark 不调用 RNG 并清
+  最终追击标志；active 评分路径按 pressure/chance 调 RNG；inactive `flag=0` 仍调用
+  `rand(0)`，随后强制 mark `1` 并清标志。三项 mixed fixture 得到
+  `marks=[1,0,1]` 和 RNG 参数 `[100,0]`，最后一个 item direct mark 清除较早成功的
+  追击标志；`0x080572A0` 再按 index `2,1,0` 连续执行 member mark-1
+  `0x0805EA54`、member mark-0 `0x0805E788 -> 0x0805E6D0`、root mark-1
+  `0x0805EA54`。全部 runtime-A/B、active/linked/retired ring、城市链、occupancy、
+  init-work、route、结果与 RNG 次序均有 raw diff；第四项在写入前严格拒绝。单 root
+  chance `0/100` 仍分别固定 mark `0/1` 及 `0x0805E788/0x0805EA54`。最终追击标志
+  非零的尾部还固定 `0x08057130` 粮草/raw city 转移、`0x0805C08C` supply bit 清零和
+  `0x080571C8 -> 0x0805AD1C` runtime-B 兵力写回。
   tag `0x0F` 中立空城连续 fixture 选中 candidate `[24,25,26]` 的 city `24`，固定
   owner/head `0xFF/0xFFFF -> 7/187`、force-city 尾追加、`0x080C0F04` 可见性网格
   `+0x33C: 0 -> 5`，并按 neutral/index-2/mark-1/结算前 bit-`0x20` gate 执行
@@ -483,15 +489,15 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   raw `+0x00` 首将走 `0x0805E3FC`。active/retired 链、runtime-B 清理、readiness、
   source-mode `+0x15` 饱和减 10、battle-init entry reset 与 `+0x178` sentinel、
   occupancy scene gate、side completion bit 和零 RNG/route 写入均有 ROM/Unicorn
-  差分。runtime-B `+0x1A bit 0x0040` 资源分支、`r2/r3 != 0` 和普通 linked root 仍开放。
+  差分；正兵力 `0x0805E480` 与零兵力 `0x0805E4E4 -> 0x0805E2E0` 两支均已覆盖。
+  runtime-B `+0x1A bit 0x0040` 资源分支、`r2/r3 != 0` 和普通 linked root 仍开放。
 - `0x08009040` 已按 `0x08009000 -> 0x08006F48/0x080609B0` 固定为“输入武将是否
   等于所属势力 raw `+0x00` 首将”；它不是 linked-root 判定。战争/战略候选过滤和
   压力翻倍均使用这一语义。
 
 仍需精确证明并接入：
 
-- `0x0805815C` 的 bit `0x20` manual linked scan、selector 成功后的下一 root、
-  非空同 mode/support
+- `0x0805815C` 的 selector 成功后的下一 root、非空同 mode/support
   ring、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；

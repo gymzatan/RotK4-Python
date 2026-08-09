@@ -15902,14 +15902,17 @@ else:
       - 先跑 `0x080097AC` / `0x0805CD38` / `0x0805BC70(officer, 0)` / `0x0805A924`
       - 最终统一经 `0x0805746C(officer, city, 1)` 落地
     - `0x0805746C(officer, city, flag)` = retreat-city pursuit/mark builder；不是无条件 city writeback
-      - 沿 `0x0805AB40` linked-next chain 扫描，最多记录三名 officer；id 表初值全为 `0xFFFF`，mark 表初值全为 `0`
-      - battle result-state `0x0200F450[6]` 为 `5/6`，或 `0x0805C9A8(officer)` 命中 runtime-A item bitfield `0x00700000` 时，当前条目直接 mark `1`
-      - linked-root active-head bit 非零时，先取 `0x0804D658(0x0805A6B8(officer))` 周围敌军数；若为 0，再取 `0x0802CED4/0x0802CB60` 最近敌军距离
+      - id 表三个 halfword 初值全为 `0xFFFF`，mark 表三个 halfword 初值全为 `0`。每轮先以 `0x0805AB40(current)` 保存 linked-next，后读取 result/item/stat 并写当前 id/mark，最后才令 `current = saved_next`；因此本轮 apply 改链不会改变扫描顺序
+      - 原生构造空间只有三项，循环内没有第四项容量门。严格 Python 只接受一至三项完整链；发现第四项、循环或缺失 raw 镜像时在任何 gameplay 写入前拒绝，不截断、不重排，也不模拟越界破坏
+      - 直接 mark 的短路优先级严格为 result-state `5`、`0x0805C9A8(current)` 命中 runtime-A item bitfield `0x00700000`、result-state `6`；result-state `5` 会在调用 item helper 前短路。命中任一项均写 mark `1`、把最终追击标志清为 `0`，且该条目不调用 RNG
+      - 需要评分且当前条目的 linked-root active-head bit 非零时，以首个输入 officer 的 `0x0805A6B8` linked root 计算 pressure：先取 `0x0804D658(root)` 周围敌军数；若为 0，再取 `0x0802CED4/0x0802CB60` 最近敌军距离。每个评分项都会覆盖 pressure，尾部伤亡使用最后一个实际评分项留下的值
       - `flag == 1` 时追击率：`min(100, max(0, floor((0x08006AF4 + 0x08006BAC) * 3 / 2) - 120))`
       - `flag == 0 && linked-root active-head bit != 0` 时追击率：`min(100, max(0, floor((max(武力,知力)*4 + min(武力,知力)) / 2) - pressure))`
-      - `0x08071468(chance)` 命中后设置追击标志，并在尾部执行 `0x08057130` 与 `0x080571C8`
-      - `0x08057130` 在 `0x0805C0DC && 0x0803F000 && 0x0805BEA8` 成立时，把 `0x0803DA04(0x0805BD18(officer))` 的 side-local food 转入退却城市，并清 `0x0805C08C(officer, 0)`
-      - `0x080571C8` 损失率：`loss_percent = 100 - min(100, max(0, u8(0x0805AF48 + 0x0805AEE8 + 50) - (pressure >> 1)))`；损失兵力为 `floor(0x0805ACF8(officer) * loss_percent / 100)`，再经 `0x0805AD1C` 写回
+      - `flag == 0 && linked-root active-head bit == 0` 仍调用一次 `0x08071468(0)`；无论返回值如何，随后都强制写 mark `1` 并把最终追击标志清为 `0`
+      - 评分路径的 `0x08071468(chance)` 成功时写 mark `1` 并把最终追击标志置为 `1`；失败时 mark 保持 `0`，但不会清除较早评分项留下的追击标志。后续直接 mark 或 inactive 强制 mark 会再把该标志清为 `0`
+      - 扫描结束时最终追击标志仍为 `1` 才执行 `0x08057130` 与 `0x080571C8`
+      - `0x08057130` 在 `0x0805C0DC && 0x0803F000 && 0x0805BEA8` 成立时，把 `0x0803DA04(0x0805BD18(officer))` 的 side-local food 清零后，经已闭合的 `0x080A86A4` 以静态上限 `50000` 加入退却城市，再清 `0x0805C08C(officer, 0)`；current-city work、目标 city object/table 和 officer runtime-B record/table 均同步写回
+      - `0x080571C8` 损失率：`loss_percent = 100 - min(100, max(0, u8(0x0805AF48 + 0x0805AEE8 + 50) - (pressure >> 1)))`；损失兵力为 `floor(0x0805ACF8(officer) * loss_percent / 100)`，再经 `0x0805AD1C` 同步写入 runtime-B `+0x12` record/table 与 BattleUnit/officer 投影
       - 损失非 0 时按 `0x0805C5DC(officer)` 选择 `0x081E4A60[0/1]`：被追击损失 / 追击造成伤害
       - 最后固定调用 `0x080572A0(ids, marks, city, 1)`；该 helper 按 index `2 -> 1 -> 0` 逆序处理，mark `1` 调 `0x0805EA54(officer, city)`，mark `0` 调 `0x0805E788(officer, 0x0805BD18(first)==1 ? 0 : 3, 0, 0)`
       - `0x080572A0` 进入时会把 `0x080AA7C8(city) != 0` 缓存在本地 neutral flag。仅在反向 index `2`（也就是 `ids[0]` 根条目）、该条目 mark 为 `1`、neutral flag 非零、且结算前缓存的 `0x0805BEA8(officer)` runtime-B `+0x1A bit 0x20` 非零时，`0x08057424` 才在 `0x0805EA54` 之后调用 `0x0800947C(city, ids[0])`；这里的 gate 不是 `0x0805BD98` linked-root active-head bit
@@ -17411,7 +17414,7 @@ if choice != 0xFFFF:
   - `0x08022E78 -> 0x0802646C` 当前格 effect fallback `RUN_AWAY`
   - `0x0802646C -> 0x0805CAA8` retreat-destination predicate 与最终 `0x08006AF4 - 0x5A` 随机自退分支
   - `0x0805815C / 0x08058E88(mode=3) -> 0x08057AA8 -> 0x08057944 -> 0x0805746C` 退却目标城选择与最多三人的 pursuit mark 构建；最终由 `0x080572A0` 按 mark 分流到 `0x0805EA54/0x0805E788`，中立目标的根条目另按 index/mark/`0x0805BEA8` gate 在 `0x0805EA54` 后调用 `0x0800947C`
-  - `0x0805746C -> 0x08057130/0x080571C8 -> 0x081E4A60` 追击粮草转移、退却方兵力损失与追击/被追击 post-message；严格 Python 已接入 chance-0、mark-0 单 root 到 `0x0805E788`，以及 chance-100、mark-1 单 root 到完整 `0x0805EA54`；其余追击资源/伤害和 linked scan 形态仍开放
+  - `0x0805746C -> 0x08057130/0x080571C8 -> 0x081E4A60` 追击粮草转移、退却方兵力损失与追击/被追击 post-message；严格 Python 已接入一至三项 linked chain、直接 mark 与评分 mark、最后追击标志、资源/伤亡尾部及 `0x080572A0` 的 index `2 -> 1 -> 0` 混合 `0x0805EA54/0x0805E788` apply
   - `0x08058E88(mode=0/1/2) -> 0x08058BAC` shared retreat-result apply：`0x0800A9E4(0x10/0x80)` 待機/捕虜列表、`0x080AC36C(5)` 同势力或中立邻城列表、`0x08058760/0x080583D0 -> 0x08057944` 目标城自动选择、`0x080411FC` 捕虜迁移、金粮 subtract/add、current-officer `0x08057AA8 -> 0x0805746C`
   - `0x08058D70` 全軍退却外层后续：`0x080AC458(5)` 退却城存在检查、`0x08058294` 二选一菜单、`0x080585C0` 全軍退却目标城市选择、成功后落到 `0x08058BAC`
   - `0x08057F54` same-side non-primary ring retreat：按 runtime-B mode-next 链扫 mode `0..5`，跳过 primary mode `0/3`，对同 side 且 linked-root active-head bit 非零的条目走 `0x08057AA8 -> 0x0805746C`
@@ -17564,7 +17567,7 @@ selector 结果，preselector accept 后缺少 city selector 结果会严格失�
 city/global、route-work、位置、朝向、目标、命中、伤害、接触、地形、readiness、
 action-end 或 RNG，并已从 `0x08058EE8` executable handler 连续进入。
 
-manual 选中城市后还有一条窄分支已连续闭合。`0x080572A0..0x0805746C` 和
+manual 选中城市后的 `0x0805746C` linked scan 与 `0x080572A0` 逆序 apply 已连续闭合。`0x080572A0..0x0805746C` 和
 `0x0805746C..0x08057944` 的完整函数体 SHA-256 分别为
 `f2a3cbf056db5e22da9867f8b07448373a151c531518d3a42c825341e95f5083`、
 `97969d9786c493ed9ea0b8d55e461a2c39da42df19102513f75ef4f8e5261148`；
@@ -17667,6 +17670,27 @@ mark 为 `1`，且结算前 `0x0805BEA8(187)` 的 bit `0x20` 非零，所以真�
 `0x080A827C/0x08009040` 后零写返回。异 owner 非空城则由即时撤退连续 fixture固定为不调用
 `0x0800997E`、不改 owner、也不改旧/新双方 force-city chain。
 
+三项 mixed fixture 已把 linked scan 与 reverse apply 连成同一条严格路径。root
+`10 -> member 11 -> member 12` 的 raw `+0x0E` 链在每次
+`0x0805AB40(current)` 后才进入 result/item/score gate；原生 Unicorn 在第一次
+`0x0805C9A8(10)` 时故意改写 root 的 live next，后续仍严格访问 `11`、`12`，证明
+保存下一指针发生在任何当前项判定之前。三项调用顺序为
+`5AB40(10), C9A8(10), 5AB40(11), C9A8(11), 5AB40(12), C9A8(12)`；root 的
+`chance=100` 成功，member `11` 的 `chance=0` 失败，member `12` 由 item 直接
+mark，最终得到 `ids=[10,11,12]`、`marks=[1,0,1]` 和 RNG 参数 `[100,0]`。
+最后一个直接 mark 会把较早成功留下的追击标志清零，所以不执行
+`0x08057130/0x080571C8`。独立 result-state `5` probe 得到 mark `1` 且零 RNG；
+inactive、`flag=0` probe 调用一次 `0x08071468(0)` 后强制 mark `1`，最终追击标志
+仍为零。
+
+`0x080572A0` 随后按 source index `2,1,0` 执行，因此上述 mixed 表实际依次结算
+member `12` 的 `0x0805EA54`、member `11` 的
+`0x0805E788 -> 0x0805E6D0`、root `10` 的 `0x0805EA54`。严格实现保存完整的
+runtime-A/B、active/linked/retired ring、城市 owned 链、occupancy、battle-init、
+route、结果与 RNG 差分；member mark `0` 的 linked detach/retired-tail append 采用
+`0x0805E6D0` 原始分支，不借用 root group-exit。第四项 fixture 在 action-end、RNG
+和全部 gameplay 写入前严格拒绝，避免把原生三项工作区后的内存当成可扩展列表。
+
 当前 Python 还严格接入一个会改变 gameplay 状态的 bit `0x20` 非零分支：class `3`，
 actor 是该 mode 唯一 root，owner-human gate 为假或 linked-root delegated bit
 `0x10` 非零，邻城没有本方/中立候选，actor 是所属势力首将且 supply-carry
@@ -17685,15 +17709,15 @@ bit `0x0040` 清零，同侧 support mode `4/5` 为空。执行顺序为：
 
 focused raw diff 断言这条上层链除已闭合 `0x08057A20` 的 runtime-B、active/
 retired 链、occupancy、battle-init 与 side-completion 写入外，只新增 result bytes
-`+5/+6`；runtime-A、city table、`0x02013500`、route-work 与 RNG 不变。manual
-linked scan、下一 mode root、同侧 support ring 非空、class `1/2/4/5`、普通非势力
+`+5/+6`；runtime-A、city table、`0x02013500`、route-work 与 RNG 不变。下一 mode
+root、同侧 support ring 非空、class `1/2/4/5`、普通非势力
 首将、supply-carry 和
 `0x08058E28` 仍显式开放，严格实现会在第一处 gameplay 写入前拒绝这些边界。
 
 #### 无可选退却城市时，所属势力首将整组离开战场：`0x08057A20 -> 0x0805E788`
 
 当前已闭合的严格边界是 `0x08057AA8` 在无目标城分支调用的
-`0x08057A20(root)`，且 root 同时满足 `0x08009040(root) != 0`、兵力非零、
+`0x08057A20(root)`，且 root 同时满足 `0x08009040(root) != 0`、
 runtime-B `+0x1A bit 0x0040` 未置。`0x08057A20` 的全 ROM direct caller 只有
 `0x08057CB8`、`0x08057CD2`。它先调用 `0x0805BD18(root)`；结果等于 `1` 时
 destination mode 为 `0`，否则为 `3`。随后在调用前保存 `linked-next`，按
@@ -17729,7 +17753,9 @@ runtime-B `+0x0E` 次序对每个 member 调用
 2. root 的 `0x0805E3FC` 先以 `0x0805BC24(root)` 取得 source mode，并经
    `0x0805DBA4(source_mode, 10)` 扫 active ring；每个 runtime-B flags
    `bit 0x0008` 的 active root 都由 `0x0805AFA8` 对 `+0x15` 做饱和减 `10`。
-   root 兵力非零且 `+0x1A bit 0x0040` 未置时不进入资源搬运分支。
+   root 兵力非零时走 `0x0805E480`；兵力为零且 `r3=0` 时走
+   `0x0805E4E4 -> 0x0805E2E0`。在当前 `r2=r3=0`、`+0x1A bit 0x0040` 未置边界，
+   两条分支最终形成相同的持久退场状态；二者均已用独立 raw fixture 固定。
 3. `0x0805AA40` 从 active ring 通用摘除 root，并通过
    `0x080BB1E4(root, *(u16*)0x0201CE48)` 重置 battle-init entry；
    `0x0805E080(root, destination_mode)` 改 mode，`0x0805CF0C` 执行同类单位清理，
@@ -17766,7 +17792,7 @@ runtime-B `+0x0E` 次序对每个 member 调用
 
 Python 严格实现为
 `gba_battle_force_head_no_city_group_exit_08057a20()`；它在任何写入前验证
-raw/object/BattleUnit 镜像、linked/active/retired 链、mode、兵力、scene flag 和
+raw/object/BattleUnit 镜像、linked/active/retired 链、mode、零或正兵力、scene flag 和
 供粮位。循环、重叠、缺失镜像、runtime-B `+0x1A bit 0x0040` 已置或未闭合形态
 均硬失败且零部分写入。
 `battle_gameplay_audit.py` 的 focused fixture 覆盖 mode 0/3、单 root、一个/两个
