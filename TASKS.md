@@ -30,15 +30,16 @@
 
 ## 当前迭代
 
-- 当前主要边界：manual 选中 tag `0x0F` 中立 candidate 后，从 `0x08057AA8 ->
-  0x0805746C -> 0x080572A0 -> 0x0805EA54 -> 0x08009924 -> 0x080AC004` 的连续 apply。
-- 复用已闭合 mark-1 pursuit 和完整 `0x0805EA54`，只补中立 city head/owner 的真实
-  前后状态：owner `0xFF`、head `0xFFFF`、actor 已由直接 predecessor 从旧 raw 链移出。
-- 必须断言 selector 选择的是当前 candidate，`0x08009924` 只在 empty+invalid 分支
-  建立 owner，异 owner 非空城不转属；不得添加“最近友城”或改选目标 fallback。
-- focused fixture 需要覆盖 runtime-A/B、city owner/head/force city chain、battle work、
-  init-work、route、位置、朝向、兵力/装备、结果字节和 RNG 顺序；通过后再判断是否能
-  与 linked-member/下一 root 边界合并，不能预先宣称相互独立。
+- 当前主要边界：`0x0805746C` 对 selected root 的 linked-member 扫描、最多三项
+  id/mark 表构造，以及 `0x080572A0` 的 index `2 -> 1 -> 0` apply 顺序。
+- 先从 ROM body、BL 参数桥和最小运行时探针确定 `0x0805AB40` 链读取时点、三项上限、
+  root/member 入表顺序、每名武将的 pressure/chance/mark 和下一指针保存语义。
+- focused fixture 必须分别覆盖 mark `0/1` 混合表、member-first 或逆 index 的实际
+  `0x0805E788/0x0805EA54` 调用顺序、runtime-A/B、active/linked/retired ring、城市链、
+  battle/init/occupancy、route、结果和 RNG 次序；无成员、超过三项、链损坏必须遵循
+  ROM 原始分支，不得截断、重排或改选。
+- selector 成功后的下一 mode root、非空 support ring 和其他 class 暂不并入本边界；
+  只有取得独立调用链和状态差分后再判断能否合并。
 
 ## 协作仓库状态
 
@@ -309,8 +310,12 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   tag、selector `0/1`、结果 bytes 和失败零写的 ROM/Unicorn/raw-diff 证据。
   manual preselector/city-selector 两种取消及选中同 owner 城后的单 root chance-0
   mark-0 分支也已接入；同一形态的 chance-100 mark-1 已连续执行完整
-  `0x0805EA54`。manual 中立 candidate 连续 fixture、linked scan、下一 root、非空
-  ring、class `1/2/4/5` 和 `0x08058E28` 仍开放。
+  `0x0805EA54`。manual tag `0x0F` 中立空城也已从 selector 连续执行到
+  `0x08009924 -> 0x080AC004`：owner/head `0xFF/0xFFFF -> 7/187`、force-city 尾追加、
+  可见性网格 `+0x33C: 0 -> 5`、runtime-A/B、battle/init/route/结果和一次 pursuit
+  RNG 均有 focused 差分。异 owner 非空目标固定不调用 `0x0800997E`、不改 owner
+  或双方 force-city chain。linked scan、下一 root、非空 ring、class `1/2/4/5`
+  和 `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
   `r2=r3=0`、兵力非零、runtime-B `+0x1A bit 0x0040` 未置范围内闭合；member-first/root-last、
   active/retired 链、runtime-B、init entry/sentinel、occupancy、side bit 与
@@ -391,6 +396,8 @@ battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit:
 battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
 battle force-head no-city group exit 0x08057A20/0x0805E788 native+raw diff: OK
 battle player retreat 0x080572A0/0x0805746C/0x08057D54/0x08057F54/0x08058064/0x0805815C native+raw diff: OK
+battle player neutral tag-0x0F selector/0x0805EA54/0x08009924/0x080AC004 state diff: OK
+battle different-owner nonempty 0x0805EA54/0x08009924 no-transfer state diff: OK
 battle settlement 0x0805EA54/0x0805E820/0x0805CD38/0x08041028 body/BL/caller/raw diff: OK
 battle linked-root active-head 0x0805BD98/0x0805BDD0/0x08047770 body/BL/caller/materialize/raw focused audit: OK
 battle gameplay audit: 81/81 OK
@@ -419,7 +426,8 @@ source-only package import: 68/68
 source-only entrypoints: 12/19
 war-flow UI audit: OK, four languages; fixture object/raw city-resource mirrors synchronized
 battle UI / four-language interactive flow / four-language battle save-load: OK
-modified-file py_compile: OK, 3 Python files
+modified battle Python focused audit: OK, 2/2
+tracked Python in-memory compile: 110/110
 strict save/schema regression: 4/4
 package manifest regression: 4/4, scripts=68
 ```

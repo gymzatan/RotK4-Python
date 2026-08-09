@@ -14449,10 +14449,13 @@ city_soldiers_100 = sat_add_u16(city_soldiers_100, q, 9999)
   `1234`、士气/训练 `80/90`；settlement 后 actor runtime-B 为
   `00000000000000000000ffffffffffff0a0000000000000000008000`，城市百人兵加 `12`，
   `+0x1F/+0x20` 加权结果和弩库存加 `12` 均与上述整数式一致。Python focused raw diff
-  另覆盖 member-first/root-last、active ring、occupancy、init-work 和异 owner 目标；
-  全路径不写 target/hit/damage/contact，不清 route-work，不改 battle global/朝向，
-  也不消耗 RNG。它结束当前 unit，但不直接结束 mode、round 或 battle，也不写
-  battle-result `[5]/[6]`。
+  另覆盖 member-first/root-last、active ring、occupancy、init-work 和异 owner 非空目标；
+  后者在插入前 owner 与 head 均非无效值，结算后没有 `0x0800997E` 调用，目标 owner
+  和双方 force-city chain 均不变。`0x0805EA54` 本体不写 target/hit/damage/contact，
+  不清 route-work，不改朝向，也不消耗 RNG。普通同 owner/异 owner 非空样本不改
+  `0x02013500`；无主空城样本的可见性网格写入来自下游 `0x080AC004 -> 0x080C0F04`，
+  不是 `0x0805EA54` 自身分支。它结束当前 unit，但不直接结束 mode、round 或 battle，
+  也不写 battle-result `[5]/[6]`。
 - 两段函数都以 `02 B0 90 BC 01 BC 00 47` 恢复保存的 LR，分别位于
   `0x08057122/0x0805ED48`，没有业务返回值；`0x08057008` 两个 direct caller
   观察到的 Thumb 返回地址分别为 `0x0802649B/0x08058F0D`。ROM body、BL、caller、
@@ -17615,6 +17618,35 @@ reset/insert，朝向、target/hit/damage/contact、battle global 和 route-work
 分支：中立空城的 owner 建立只来自已闭合 `0x08009924 -> 0x080AC004`，异 owner
 非空城不会被该函数自动转属。
 
+同一控制链的 tag `0x0F` 中立空城也已用连续 focused fixture 闭合。当前战场城市
+`23` 的原生邻接顺序为 `[22,24,25,26]`；过滤掉 enemy city `22` 后，selector 表是
+candidate `[24,25,26]`、tag `[0x0F,0x0A,0x0D]`。选中的 city `24` 在 apply 前 raw
+owner/head 为 `0xFF/0xFFFF`，驻将链为空；actor `187` 已先由直接 predecessor
+`0x080097AC` 从旧战略 owned-officer 链移出，并保留该移出标记。stats `100/100`、
+兵力 `1234`、士气/训练 `80/90`、弩兵、相邻敌军一名时，`0x08071468(100)` 恰消耗
+一次 `rand(100)` 并得到 mark `1`，随后执行：
+
+```text
+0x08057AA8 -> 0x0805746C -> 0x080572A0
+  -> 0x0805EA54(187, 24)
+  -> 0x08009924(24, 187)
+  -> 0x0800995E -> 0x080AA7C8(24) != 0
+  -> 0x0800997E -> 0x080AC004(24, 7)
+```
+
+`0x080AC004` 不调用旧 owner 移除，因为旧 owner 是 `0xFF`；force `7` 的城市链从
+`(23,25,26,27)` 尾追加为 `(23,25,26,27,24)`，head city 保持 `23`，city `24`
+owner/head 写为 `7/187`。其 `refresh_new_080c0f04` 以
+`0x1F7 + force*0x2B + city = 0x33C` 写 `0x02013500` 势力×城市可见性/报告网格，
+分支为 `special_owner_match_grid_5`，该 byte 从 `0` 变为 `5`；这是整条 settlement
+trace 唯一的 `0x02013500` 差分。actor runtime-A `+0x09=24`、`+0x00=0xFFFF`；
+runtime-B 坐标清为 `FF/FF`，mode-next/linked-next 清为 `FFFF`，兵力清零，最终
+`+0x1A=0x0080`。mode `3` head 与原 occupancy 格均清为 `0xFFFF`，unit 坐标变成
+`FF/FF`，朝向保持不变；root init-entry 恰 reset 两次，route-work 原样保留，
+target/hit/damage/contact 零写，最终 result `[5]/[6]=(0,2)`。除 pursuit 的一次
+`rand(100)` 外没有 RNG。异 owner 非空城则由即时撤退连续 fixture 固定为不调用
+`0x0800997E`、不改 owner、也不改旧/新双方 force-city chain。
+
 当前 Python 还严格接入一个会改变 gameplay 状态的 bit `0x20` 非零分支：class `3`，
 actor 是该 mode 唯一 root，owner-human gate 为假或 linked-root delegated bit
 `0x10` 非零，邻城没有本方/中立候选，actor 是所属势力首将且 supply-carry
@@ -17634,8 +17666,8 @@ bit `0x0040` 清零，同侧 support mode `4/5` 为空。执行顺序为：
 focused raw diff 断言这条上层链除已闭合 `0x08057A20` 的 runtime-B、active/
 retired 链、occupancy、battle-init 与 side-completion 写入外，只新增 result bytes
 `+5/+6`；runtime-A、city table、`0x02013500`、route-work 与 RNG 不变。manual
-中立 candidate 从 selector 到 settlement 的独立连续 fixture、linked scan、下一 mode
-root、同侧 support ring 非空、class `1/2/4/5`、普通非势力首将、supply-carry 和
+linked scan、下一 mode root、同侧 support ring 非空、class `1/2/4/5`、普通非势力
+首将、supply-carry 和
 `0x08058E28` 仍显式开放，严格实现会在第一处 gameplay 写入前拒绝这些边界。
 
 #### 无可选退却城市时，所属势力首将整组离开战场：`0x08057A20 -> 0x0805E788`

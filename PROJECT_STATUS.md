@@ -580,7 +580,13 @@ runtime 结果。
   特例清零、stats `1/1`、相邻敌军一名、pursuit chance `0` 的 mark-0 分支也已接入：
   消耗一次 RNG 后经 `0x080572A0 -> 0x0805E788` 退场，不写所选城市。同一形态的
   stats `100/100`、chance `100` mark-1 已连续进入完整 `0x0805EA54`，并验证城市
-  兵力/质量/兵装、runtime-A/B、ring、occupancy、init-work 和结果字节。
+  兵力/质量/兵装、runtime-A/B、ring、occupancy、init-work 和结果字节。tag `0x0F`
+  中立空城也已连续闭合：selector `[24,25,26]/[0x0F,0x0A,0x0D]` 选中 owner/head
+  `0xFF/0xFFFF` 的 city `24`，经 `0x08009924 -> 0x080AC004` 追加 force-city chain、
+  写 owner/head，并由 `0x080C0F04` 把可见性网格 `+0x33C` 从 `0` 写成 `5`；
+  runtime-A/B、battle work、两次 init reset、route、朝向、结果字节和一次 pursuit RNG
+  均有精确差分。异 owner 非空目标 fixture 同时断言不调用 `0x0800997E`、owner 与
+  双方 force-city chain 不变。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无可选退却城市局部分支已严格接入：
   仅接受 root 为所属势力 raw `+0x00` 首将、兵力非零、`r2=r3=0` 且 runtime-B
   `+0x1A bit 0x0040` 未置的形态。member-first/root-last 顺序、active/retired 两套
@@ -592,8 +598,8 @@ runtime 结果。
 
 开放的子系统行为：
 
-- `0x0805815C` 的 bit `0x20` manual 中立 candidate 连续 fixture、linked scan、
-  selector 成功后的下一 root、非空同 mode/support
+- `0x0805815C` 的 bit `0x20` manual linked scan、selector 成功后的下一 root、
+  非空同 mode/support
   ring、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
@@ -710,7 +716,9 @@ runtime 结果。
   prompt cache、preselector tag、selector `0/1`、自动/委任空环 result bytes、完整
   `0x08057A20` apply，以及开放分支失败零写；最小 Unicorn 覆盖两个无城 call site、
   manual 两种取消、选中同 owner 城后的 chance-0 mark 表与 `0x0805E788` 参数桥、
-  chance-100 mark-1 到完整 `0x0805EA54` 的连续 apply、empty ring 和 side `0/1`
+  chance-100 mark-1 到完整 `0x0805EA54` 的连续 apply、tag `0x0F` 中立空城经
+  `0x08009924 -> 0x080AC004` 的 owner/force-city/visibility-grid apply、异 owner
+  非空城不转属、empty ring 和 side `0/1`
   写回。
 - 32EF0 的 11 个 primary 顶层 wrapper fixture 逐项覆盖完整 body hash、BL 顺序、
   direct caller、两组 nested menu table、`0x080CBB34` thunk、native return、稀疏

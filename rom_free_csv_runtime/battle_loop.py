@@ -4096,11 +4096,37 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                             f'0x080BF7D8 selected non-candidate city {city_selector_result}'
                         )
                     manual_selected_city_row = dict(selected_rows[0])
-                    if not bool(manual_selected_city_row.get('same_owner', False)):
+                    selected_same_owner = bool(
+                        manual_selected_city_row.get('same_owner', False)
+                    )
+                    selected_neutral = bool(
+                        manual_selected_city_row.get('neutral_080aa7c8', False)
+                    )
+                    if not selected_same_owner and not selected_neutral:
                         raise ValueError(
-                            '0x080572A0 selected neutral-city ownership tail remains '
-                            'outside this boundary'
+                            '0x08057AA8 selected city is neither same-owner nor neutral'
+                    )
+                    if selected_neutral:
+                        selected_city_owner = int(
+                            manual_selected_city_row['owner_force_080a8960']
                         )
+                        selected_city_start = int(city_selector_result) * 0x5C
+                        selected_city_head = int.from_bytes(
+                            city_table[selected_city_start + 0x02:selected_city_start + 0x04],
+                            'little',
+                        )
+                        if (
+                            int(manual_selected_city_row.get('tag', -1)) != 0x0F
+                            or selected_city_owner != 0xFF
+                            or selected_city_head != 0xFFFF
+                        ):
+                            raise ValueError(
+                                '0x08009924 neutral selected-city boundary requires '
+                                'tag 0x0F, owner 0xFF and empty head 0xFFFF, got tag='
+                                f'{int(manual_selected_city_row.get("tag", -1)):#04x}, '
+                                f'owner={selected_city_owner:#04x}, '
+                                f'head={selected_city_head:#06x}'
+                            )
                     linked_next = int.from_bytes(actor_runtime_b[0x0E:0x10], 'little')
                     if source_next != 0xFFFF or linked_next != 0xFFFF:
                         raise ValueError(
@@ -4480,6 +4506,12 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         selected_city_apply = {
             'apply_addr': GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR,
             'args': (int(actor_id), int(manual_selected_city_id), 0),
+            'selected_city_owner_080a8960': int(
+                manual_selected_city_row['owner_force_080a8960']
+            ),
+            'selected_city_neutral_080aa7c8': bool(
+                manual_selected_city_row['neutral_080aa7c8']
+            ),
             'special_result_state_0200f450_6': int(current_battle_work[0x06]),
             'special_item_test_0805c9a8': {
                 'addr': GBA_BATTLE_RETREAT_SPECIAL_ITEM_TEST_ADDR,
@@ -4497,7 +4529,9 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 'addr': GBA_BATTLE_RETREAT_PURSUIT_WRITEBACK_ADDR,
                 'args': ('linked_ids[3]', 'marks[3]', int(manual_selected_city_id), 1),
                 'destination_mode_from_0805bd18': 0,
-                'selected_city_neutral_080aa7c8': False,
+                'selected_city_neutral_080aa7c8': bool(
+                    manual_selected_city_row['neutral_080aa7c8']
+                ),
                 'settlement_0805ea54_called': bool(manual_candidate_marked),
                 'settlement_0805ea54': dict(marked_settlement),
                 'defeated_apply_0805e788_args': (
@@ -4652,7 +4686,6 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 '0x08058064_nonempty_primary_or_support_ring',
             ) if bit20_nonzero else ('0x0805815C_bit_0x20_nonzero_other_paths',)
         ) + (
-            '0x0805746C_selected_neutral_city',
             '0x0805746C_linked_member_scan',
             '0x08058E28',
         ),

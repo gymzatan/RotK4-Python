@@ -7299,6 +7299,34 @@ def audit_player_immediate_retreat_08057008() -> None:
     sync_runtime_b(active_fx, root, root_unit, readiness=7, head_active=True)
     sync_runtime_b(active_fx, member, member_unit, readiness=5, head_active=False)
     sync_runtime_b(active_fx, other, other_unit, readiness=9, head_active=True)
+    active_current_city_id = int(bytes(active_fx.battle.gba_current_battle_work_raw)[7])
+    active_current_city = active_fx.state.get_city(active_current_city_id)
+    if active_current_city is None:
+        raise AssertionError("0x08057008 foreign nonempty target city missing")
+    active_city_raw_before = bytes(active_current_city.gba_runtime_raw_record)
+    active_city_owner_before = int(active_city_raw_before[0x18])
+    active_city_head_before = int.from_bytes(
+        active_city_raw_before[0x02:0x04], "little"
+    )
+    active_actor_force_id = int(root.force_id)
+    active_owner_force = active_fx.state.get_force(active_city_owner_before)
+    active_actor_force = active_fx.state.get_force(active_actor_force_id)
+    if (
+        active_city_owner_before == 0xFF
+        or active_city_owner_before == active_actor_force_id
+        or active_city_head_before == 0xFFFF
+        or active_owner_force is None
+        or active_actor_force is None
+    ):
+        raise AssertionError(
+            "0x08057008 fixture is not an occupied different-owner city"
+        )
+    active_owner_force_cities_before = tuple(
+        int(value) for value in active_owner_force.cities
+    )
+    active_actor_force_cities_before = tuple(
+        int(value) for value in active_actor_force.cities
+    )
     active = top_call(active_fx, {"confirm_result_080b0108": True})
     active_tail = dict(dict(active.get("lower_tail", {})).get("trace", {}))
     active_rows = tuple(active_tail.get("apply_rows", ()) or ())
@@ -7327,6 +7355,15 @@ def audit_player_immediate_retreat_08057008() -> None:
     )
     current_city_id = int(bytes(active_fx.battle.gba_current_battle_work_raw)[7])
     current_city = active_fx.state.get_city(current_city_id)
+    current_city_raw_after = bytes(current_city.gba_runtime_raw_record)
+    transfer_calls_0800997e = tuple(
+        call
+        for row in settlement_rows
+        for call in tuple(
+            dict(row.get("city_insert_08009924", {})).get("lower_calls", ()) or ()
+        )
+        if int(call.get("call_site", 0)) == 0x0800997E
+    )
     changed_city_state = dict(active_diff.get("changed_city_state", {}))
     current_city_change = dict(changed_city_state.get(current_city_id, {}))
     if (
@@ -7347,6 +7384,13 @@ def audit_player_immediate_retreat_08057008() -> None:
         or any(int(row.get("entry_addr", 0)) != battle_loop_module.GBA_BATTLE_OFFICER_STRATEGIC_SETTLEMENT_ADDR for row in settlement_rows)
         or any(bool(dict(row.get("city_insert_08009924", {})).get("native_call_pending", True)) for row in settlement_rows)
         or any(int(row.get("target_city_id", -1)) != current_city_id for row in settlement_rows)
+        or transfer_calls_0800997e
+        or int(current_city.force_id) != active_city_owner_before
+        or int(current_city_raw_after[0x18]) != active_city_owner_before
+        or tuple(int(value) for value in active_owner_force.cities)
+        != active_owner_force_cities_before
+        or tuple(int(value) for value in active_actor_force.cities)
+        != active_actor_force_cities_before
         or any(not bool(row.get("facing_unchanged", False)) for row in settlement_rows)
         or any(tuple(row.get("target_hit_damage_contact_writes", ()) or ()) for row in settlement_rows)
         or any(tuple(row.get("route_work_cleanup_calls", ()) or ()) for row in settlement_rows)
@@ -10568,6 +10612,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         bit20: bool = False,
         delegated: bool = False,
         manual_candidates: bool = False,
+        manual_native_neutral_layout: bool = False,
     ) -> BattleFixture:
         fx = _new_fixture(attacker_count=1, defender_count=1, troops_100=7)
         state, battle = fx.state, fx.battle
@@ -10651,7 +10696,9 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             city = state.get_city(city_id)
             if city is None:
                 raise AssertionError(f"0x0805815C fixture adjacent city {city_id} missing")
-            if manual_candidates and index < 2:
+            if manual_native_neutral_layout:
+                owner = int(city.force_id)
+            elif manual_candidates and index < 2:
                 owner = int(owner_force_id)
             elif manual_candidates and index == 2:
                 owner = -1
@@ -10667,17 +10714,34 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             city_table[city_start:city_start + 0x5C] = raw
         state.gba_city_runtime_table_raw = bytes(city_table)
 
-        if manual_candidates:
+        if manual_candidates or manual_native_neutral_layout:
             if len(adjacent_ids) < 3:
                 raise AssertionError("0x08057D54 fixture requires three adjacent cities")
+            lane_index = 2 if manual_native_neutral_layout else 0
+            if manual_native_neutral_layout:
+                neutral_city = state.get_city(adjacent_ids[1])
+                neutral_raw = bytes(getattr(neutral_city, "gba_runtime_raw_record", b"") or b"")
+                if (
+                    int(state.get_city(adjacent_ids[0]).force_id) != enemy_owner
+                    or neutral_city is None
+                    or int(getattr(neutral_city, "force_id", -2)) != -1
+                    or len(neutral_raw) != 0x5C
+                    or neutral_raw[0x18] != 0xFF
+                    or neutral_raw[0x02:0x04] != b"\xFF\xFF"
+                    or tuple(getattr(neutral_city, "stationed_officers", ()) or ())
+                    or int(state.get_city(adjacent_ids[2]).force_id) != owner_force_id
+                ):
+                    raise AssertionError(
+                        "0x08057D54 native neutral layout is not enemy/empty-neutral/same-owner"
+                    )
             runtime_a_table = bytearray(bytes(state.gba_officer_runtime_a_table_raw))
             runtime_a_start = (actor_id - 1) * 0x14
             runtime_a_record = bytearray(runtime_a_table[runtime_a_start:runtime_a_start + 0x14])
-            runtime_a_record[0x09] = int(adjacent_ids[0]) & 0xFF
+            runtime_a_record[0x09] = int(adjacent_ids[lane_index]) & 0xFF
             runtime_a_table[runtime_a_start:runtime_a_start + 0x14] = runtime_a_record
             state.gba_officer_runtime_a_table_raw = bytes(runtime_a_table)
             actor.gba_runtime_a_raw_record = bytes(runtime_a_record)
-            actor.status_b09 = int(adjacent_ids[0])
+            actor.status_b09 = int(adjacent_ids[lane_index])
 
         global_raw = bytearray(bytes(getattr(state, "gba_global_02013500_raw", b"") or b""))
         human_offset = 0x1D + owner_force_id
@@ -11185,6 +11249,289 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         or len(tuple(marked_settlement.get("init_resets_080bb1e4", ()) or ())) != 2
     ):
         raise AssertionError(f"0x0805746C marked/0x0805EA54 settlement mismatch: {marked}")
+
+    neutral_marked_fx = new_fixture(
+        human_owner=True,
+        bit20=True,
+        delegated=False,
+        manual_native_neutral_layout=True,
+    )
+    neutral_state = neutral_marked_fx.state
+    neutral_battle = neutral_marked_fx.battle
+    neutral_actor = neutral_marked_fx.target
+    neutral_unit = neutral_marked_fx.target_unit
+    neutral_enemy_unit = neutral_marked_fx.actor_unit
+    neutral_actor_id = int(neutral_actor.id)
+    neutral_current_city = neutral_state.get_city(int(neutral_battle.current_battle_city_id))
+    if neutral_current_city is None or len(tuple(neutral_current_city.connected_cities)) < 3:
+        raise AssertionError("0x08057AA8 neutral fixture adjacency missing")
+    neutral_target_city_id = int(neutral_current_city.connected_cities[1])
+    neutral_target_city = neutral_state.get_city(neutral_target_city_id)
+    if neutral_target_city is None:
+        raise AssertionError("0x08057AA8 neutral target city missing")
+    neutral_target_raw_before_setup = bytes(neutral_target_city.gba_runtime_raw_record)
+    if (
+        len(neutral_target_raw_before_setup) != 0x5C
+        or neutral_target_raw_before_setup[0x18] != 0xFF
+        or neutral_target_raw_before_setup[0x02:0x04] != b"\xFF\xFF"
+        or tuple(neutral_target_city.stationed_officers)
+    ):
+        raise AssertionError("0x08057AA8 target is not an owner-FF/head-FFFF empty city")
+
+    neutral_actor.martial = 100
+    neutral_actor.intelligence = 100
+    neutral_actor.battle_runtime_x = 5
+    neutral_actor.battle_runtime_y = 5
+    neutral_unit.x = 5
+    neutral_unit.y = 5
+    neutral_facing_before = int(
+        getattr(neutral_unit, "facing", getattr(neutral_actor, "battle_facing", -1))
+    )
+
+    neutral_runtime_b = bytearray(bytes(neutral_state.gba_officer_runtime_b_table_raw))
+    neutral_b_start = (neutral_actor_id - 1) * 0x1C
+    neutral_b_record = bytearray(
+        neutral_runtime_b[neutral_b_start:neutral_b_start + 0x1C]
+    )
+    neutral_b_record[0x0A] = 5
+    neutral_b_record[0x0B] = 5
+    neutral_b_record[0x12:0x14] = (1234).to_bytes(2, "little")
+    neutral_b_record[0x14] = 80
+    neutral_b_record[0x15] = 90
+    neutral_b_record[0x18] = 9
+    neutral_b_record[0x1A:0x1C] = (0x042A).to_bytes(2, "little")
+    neutral_runtime_b[neutral_b_start:neutral_b_start + 0x1C] = neutral_b_record
+    neutral_state.gba_officer_runtime_b_table_raw = bytes(neutral_runtime_b)
+    neutral_actor.gba_runtime_b_raw_record = bytes(neutral_b_record)
+    neutral_actor.battle_runtime_b12 = 1234
+    neutral_actor.unit_soldiers = 1234
+    neutral_actor.battle_runtime_b14 = 80
+    neutral_actor.battle_runtime_b15 = 90
+    neutral_actor.battle_runtime_b18 = 9
+    neutral_actor.battle_runtime_flags1a = 0x042A
+    neutral_unit.soldiers = 1234
+    neutral_unit.morale = 80
+    neutral_unit.training = 90
+    neutral_unit.fire_arrow_uses_byte = 9
+    neutral_unit.battle_runtime_flags1a = 0x042A
+    neutral_unit.unit_type = battle_init_module.GBA_BATTLE_UNIT_XBOW
+
+    neutral_runtime_a = bytearray(bytes(neutral_state.gba_officer_runtime_a_table_raw))
+    neutral_a_start = (neutral_actor_id - 1) * 0x14
+    neutral_a_record = bytearray(
+        neutral_runtime_a[neutral_a_start:neutral_a_start + 0x14]
+    )
+    neutral_a_record[0x04:0x08] = bytes(4)
+    neutral_a_record[0x10:0x12] = (
+        int.from_bytes(neutral_a_record[0x10:0x12], "little") & ~0x0080
+    ).to_bytes(2, "little")
+    neutral_runtime_a[neutral_a_start:neutral_a_start + 0x14] = neutral_a_record
+    neutral_state.gba_officer_runtime_a_table_raw = bytes(neutral_runtime_a)
+    neutral_actor.gba_runtime_a_raw_record = bytes(neutral_a_record)
+
+    neutral_battle_work = bytearray(bytes(neutral_battle.gba_current_battle_work_raw))
+    for cell_index in range(20 * 11):
+        occupancy_offset = 0x16 + cell_index * 2
+        if int.from_bytes(
+            neutral_battle_work[occupancy_offset:occupancy_offset + 2], "little"
+        ) == neutral_actor_id:
+            neutral_battle_work[occupancy_offset:occupancy_offset + 2] = (
+                0xFFFF
+            ).to_bytes(2, "little")
+    neutral_occupancy_offset = 0x16 + (5 * 20 + 5) * 2
+    neutral_battle_work[
+        neutral_occupancy_offset:neutral_occupancy_offset + 2
+    ] = neutral_actor_id.to_bytes(2, "little")
+    neutral_battle.gba_current_battle_work_raw = bytes(neutral_battle_work)
+    neutral_state.gba_last_battle_current_battle_work = bytes(neutral_battle_work)
+    neutral_adjacent = gba_battle_project_neighbor(
+        neutral_battle.terrain_low_layer,
+        5,
+        5,
+        1,
+        mode=1,
+    )
+    if not bool(neutral_adjacent.get("ok", False)):
+        raise AssertionError("0x0805EA54 neutral fixture has no adjacent enemy cell")
+    neutral_enemy_unit.x = int(neutral_adjacent["x"])
+    neutral_enemy_unit.y = int(neutral_adjacent["y"])
+
+    neutral_origin_city_id = raw_owned_chain_city(neutral_state, neutral_actor_id)
+    if neutral_origin_city_id < 0:
+        raise AssertionError("0x0805EA54 neutral fixture actor is absent before removal")
+    neutral_remove_trace = (
+        strategic_ai_module.gba_recruit_relocate_simple_owned_remove_surface_080097ac(
+            neutral_state,
+            neutral_origin_city_id,
+            neutral_actor_id,
+        )
+    )
+    if not bool(
+        dict(neutral_remove_trace.get("remove_trace_080093c8", {}) or {}).get(
+            "removed", False
+        )
+    ):
+        raise AssertionError(
+            f"0x080097AC neutral fixture removal failed: {neutral_remove_trace}"
+        )
+    neutral_actor.battle_runtime_strategic_chain_removed_pending_insert = True
+    neutral_actor.battle_runtime_strategic_chain_remove_addr = (
+        GBA_BATTLE_CAPTURE_CITY_SIMPLE_REMOVE_ADDR
+    )
+
+    neutral_force = neutral_state.get_force(int(neutral_actor.force_id))
+    if neutral_force is None:
+        raise AssertionError("0x080AC004 neutral fixture actor force missing")
+    neutral_force_cities_before = tuple(int(value) for value in neutral_force.cities)
+    neutral_force_head_before = int(neutral_force.head_city_id)
+    if neutral_target_city_id in neutral_force_cities_before:
+        raise AssertionError("0x080AC004 neutral target already belongs to actor force chain")
+    neutral_target_before = bytes(neutral_target_city.gba_runtime_raw_record)
+    neutral_global_before = bytes(neutral_state.gba_global_02013500_raw)
+    neutral_route_before = repr((
+        neutral_battle.route_score_grid,
+        neutral_battle.route_reverse_dir_buffer,
+        neutral_battle.route_work_snapshot,
+        neutral_battle.last_route_build,
+    ))
+    neutral_rng_before = int(rng.get_seed32())
+    neutral_rng_after = (1103515245 * neutral_rng_before + 12345) & 0x7FFFFFFF
+    neutral_marked = gba_battle_player_unit_no_city_exit_0805815c(
+        neutral_state,
+        neutral_battle,
+        neutral_actor_id,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=neutral_target_city_id,
+    )
+    neutral_selector = dict(neutral_marked.get("selector_08057aa8", {}) or {})
+    neutral_apply = dict(
+        neutral_marked.get("selected_city_apply_0805746c", {}) or {}
+    )
+    neutral_writeback = dict(neutral_apply.get("writeback_080572a0", {}) or {})
+    neutral_settlement = dict(
+        neutral_writeback.get("settlement_0805ea54", {}) or {}
+    )
+    neutral_insert = dict(
+        neutral_settlement.get("city_insert_08009924", {}) or {}
+    )
+    neutral_transfer_calls = tuple(
+        call
+        for call in tuple(neutral_insert.get("lower_calls", ()) or ())
+        if int(call.get("call_site", 0)) == 0x0800997E
+    )
+    neutral_transfer = (
+        dict(neutral_transfer_calls[0].get("trace", {}) or {})
+        if len(neutral_transfer_calls) == 1
+        else {}
+    )
+    neutral_target_after = bytes(neutral_target_city.gba_runtime_raw_record)
+    neutral_actor_a_after = bytes(neutral_actor.gba_runtime_a_raw_record)
+    neutral_actor_b_after = bytes(neutral_actor.gba_runtime_b_raw_record)
+    neutral_global_after = bytes(neutral_state.gba_global_02013500_raw)
+    neutral_global_changed_offsets = tuple(
+        index
+        for index, pair in enumerate(zip(neutral_global_before, neutral_global_after))
+        if pair[0] != pair[1]
+    )
+    neutral_visibility_offset = (
+        0x1F7 + int(neutral_actor.force_id) * 0x2B + neutral_target_city_id
+    )
+    neutral_refresh_new = dict(
+        neutral_transfer.get("refresh_new_080c0f04", {}) or {}
+    )
+    neutral_route_after = repr((
+        neutral_battle.route_score_grid,
+        neutral_battle.route_reverse_dir_buffer,
+        neutral_battle.route_work_snapshot,
+        neutral_battle.last_route_build,
+    ))
+    neutral_expected_force_cities = neutral_force_cities_before + (
+        neutral_target_city_id,
+    )
+    if (
+        neutral_marked.get("branch")
+        != "bit20_manual_selected_city_marked_08057d3c_0805746c_0805ea54"
+        or tuple(neutral_selector.get("candidate_ids", ()) or ())[:3]
+        != (
+            neutral_target_city_id,
+            int(neutral_current_city.connected_cities[2]),
+            int(neutral_current_city.connected_cities[3]),
+        )
+        or tuple(neutral_selector.get("candidate_tags", ()) or ())[:3]
+        != (0x0F, 0x0A, 0x0D)
+        or int(neutral_selector.get("menu_return_u8", -1)) != neutral_target_city_id
+        or int(neutral_apply.get("selected_city_owner_080a8960", 0)) != 0xFF
+        or tuple(neutral_apply.get("linked_scan_marks", ()) or ()) != (1, 0, 0)
+        or not bool(neutral_writeback.get("settlement_0805ea54_called", False))
+        or neutral_settlement.get("target_city_owner_relation_before") != "neutral"
+        or int(neutral_settlement.get("target_city_owner_before", 0)) != 0xFF
+        or int(neutral_settlement.get("target_city_owner_after", -1))
+        != int(neutral_actor.force_id)
+        or not bool(neutral_settlement.get("city_owner_transfer_via_08009924", False))
+        or int(neutral_insert.get("head_before_080a827c", 0)) != 0xFFFF
+        or len(neutral_transfer_calls) != 1
+        or int(neutral_transfer.get("old_owner_080a8960", 0)) != 0xFF
+        or int(neutral_transfer.get("new_owner", -1)) != int(neutral_actor.force_id)
+        or neutral_transfer.get("remove_trace_080abfa4") is not None
+        or tuple(neutral_force.cities) != neutral_expected_force_cities
+        or int(neutral_force.head_city_id) != neutral_force_head_before
+        or neutral_target_after[0x18] != int(neutral_actor.force_id)
+        or neutral_target_after[0x02:0x04]
+        != neutral_actor_id.to_bytes(2, "little")
+        or neutral_target_after[0x00] != 0xFF
+        or tuple(neutral_target_city.stationed_officers) != (neutral_actor_id,)
+        or int(neutral_actor.city_id) != neutral_target_city_id
+        or neutral_actor_a_after[0x09] != neutral_target_city_id
+        or neutral_actor_a_after[0x00:0x02] != b"\xFF\xFF"
+        or neutral_actor_b_after[0x0A:0x10] != b"\xFF\xFF\xFF\xFF\xFF\xFF"
+        or int.from_bytes(neutral_actor_b_after[0x12:0x14], "little") != 0
+        or int.from_bytes(neutral_actor_b_after[0x1A:0x1C], "little") != 0x0080
+        or int.from_bytes(
+            bytes(neutral_battle.gba_current_city_work_raw)[0x06:0x08], "little"
+        ) != 0xFFFF
+        or int.from_bytes(
+            bytes(neutral_battle.gba_current_battle_work_raw)[
+                neutral_occupancy_offset:neutral_occupancy_offset + 2
+            ],
+            "little",
+        ) != 0xFFFF
+        or (int(neutral_unit.x), int(neutral_unit.y)) != (0xFF, 0xFF)
+        or int(
+            getattr(
+                neutral_unit,
+                "facing",
+                getattr(neutral_actor, "battle_facing", -1),
+            )
+        ) != neutral_facing_before
+        or tuple(
+            dict(neutral_marked.get("result_state_write_0200f450_5_6", {}) or {}).get(
+                "after", ()
+            )
+            or ()
+        ) != (0, 2)
+        or int(rng.get_seed32()) != neutral_rng_after
+        or neutral_route_after != neutral_route_before
+        or neutral_visibility_offset != 0x33C
+        or neutral_global_changed_offsets != (neutral_visibility_offset,)
+        or neutral_global_before[neutral_visibility_offset] != 0
+        or neutral_global_after[neutral_visibility_offset] != 5
+        or int(neutral_refresh_new.get("grid_offset", -1))
+        != neutral_visibility_offset
+        or neutral_refresh_new.get("branch") != "special_owner_match_grid_5"
+        or int(neutral_refresh_new.get("final_grid_value", -1)) != 5
+        or tuple(
+            neutral_settlement.get("battle_global_changed_offsets", ()) or ()
+        ) != neutral_global_changed_offsets
+        or tuple(neutral_settlement.get("target_hit_damage_contact_writes", ()) or ())
+        or tuple(neutral_settlement.get("route_work_cleanup_calls", ()) or ())
+        or len(tuple(neutral_settlement.get("init_resets_080bb1e4", ()) or ())) != 2
+    ):
+        raise AssertionError(
+            f"0x08057AA8 neutral 0x0F/0x08009924/0x080AC004 mismatch: {neutral_marked}"
+        )
 
     manual_fx = new_fixture(
         human_owner=True,

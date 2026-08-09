@@ -138,7 +138,8 @@ BL 顺序、全部 direct caller 与 saved-LR epilogue；执行覆盖玩家取�
 root-active 整 mode-ring、非 active 单 selected、members-first/root-last 战略插城、
 carried 资源、百人兵/质量/七兵科装备换算、active/linked ring、occupancy、位置
 `FF/FF`、init-work、runtime-B reset/action-end，以及 battle global/route/朝向/RNG
-不变；缺失或多余输入硬失败。落雷 fixture 固定
+不变；异 owner 非空目标还固定 owner/head 前置形态、`0x0800997E` 未调用和双方
+force-city chain 不变；缺失或多余输入硬失败。落雷 fixture 固定
 `0x08055CBC..0x08056388` 九段完整 body、
 每段 BL 顺序、全部 direct caller 与 saved-LR return；执行覆盖 availability、天气、
 runtime-A bit 23 与 wait gate、确认取消、caster tie、自身/同 side/敌 side RNG、
@@ -175,9 +176,13 @@ BL 和全部 direct caller，覆盖同 owner 城、单 root、无 linked member�
 `[actor,FFFF,FFFF]/[0,0,0]`、`0x0805E788(actor,0,0,0)`、所选城零写和最终
 `[5]/[6]=00 02`；stats `100/100`、chance `100` 断言一次 RNG、mark `1`、完整
 `0x0805EA54 -> 0x08009924`、兵力 `1234//100`、质量加权、弩库存、runtime-A/B、
-active ring、occupancy、init reset 和相同结果字节。中立 `0x08009924 -> 0x080AC004`
-另有真实 prelaunch raw 链移出/插入 fixture；高层 post-battle city projection 不再
-标成 `0x0805EA54`。最小 Unicorn 连续执行真实
+active ring、occupancy、init reset 和相同结果字节。tag `0x0F` fixture 使用原生邻接
+布局，固定 selector candidate/tag `[24,25,26]/[0x0F,0x0A,0x0D]`、city `24` 的
+owner/head `0xFF/0xFFFF`、真实 `0x080097AC` 战前移出、一次 pursuit RNG，以及
+`0x0805EA54 -> 0x08009924 -> 0x080AC004` 的 owner/head、force-city 尾追加、
+`0x080C0F04` 可见性网格 `+0x33C: 0 -> 5`、runtime-A/B、mode/occupancy、两次
+init reset、route/朝向不变和 `[5]/[6]=00 02`。高层 post-battle city projection
+不再标成 `0x0805EA54`。最小 Unicorn 连续执行真实
 `0x08057AA8/0x0805746C/0x080572A0`，固定 `0x0805C194` 中间 EWRAM 差分。
 新增 local-target/gate fixture 固定 `0x0802F7B4`、`0x0802BF6C`、
 `0x0802BDB4`、`0x0802BB14`、`0x0805AFA8`、`0x0805AFEC` 及下层
