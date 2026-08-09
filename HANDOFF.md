@@ -103,30 +103,16 @@ git status --short --branch
 
 ## 建议的下一边界
 
-`0x08057F54` 的自动非空同侧 non-primary support runner 已严格闭合并接入
-`0x0805815C/0x08058064` 父级：原生 mode `0..5`、side 过滤、跳过 `0/3`、saved
-mode-next、active gate、ignored selector return、有城 `0x0805746C` 与无城
-`0x08057A20 -> 0x0805E788` 均有 focused raw fixture；父级在 primary mode 清空后
-调用，返回后才写 result bytes。初始 support 非空时，primary→support→result 全链
-先在 state copy 上从相同 seed 预演；support supply bit 失败不会留下 primary 部分写入。
-普通非势力首将的 same-mode 摘链与 `0x0805DBFC` 已在严格范围内闭合：linked-next
-为 `0xFFFF`、supply bit 清零、`r2=r3=0`；mode-next 可以为 terminal，也可以指向
-已验证后继。direct bit `0x20` 为零时 `0x0805DBFC` 早退，但上层 `0x0805AA40` 已使
-head 前移；bit 非零且唯一后继时，ROM/Python raw fixture 固定后继 bit、runtime-B
-`+0x08`、init first-empty 重插与 active 恢复。`0x0805746C` mark `0` 和
-`0x08057A20` 无城父链均已连续验证并由 copy preflight 保证原子性。`0x0805A924` 已证明
-mode ring 按 battle class 而非 owner 建链；最后一颗 different-owner successor 的
-零候选路径已按 `r3=1 -> 0x08057CB8 -> 0x08057A20 -> 0x0805E618` 接入，且零
-action-end、零 pursuit、零 RNG，supply 失败保持父链零写。`0x08057944` terminal
-dynamic metric successor 也已接入：tag `0x0A` 缺失时按 live city raw `+0x16`
-选择最后一个并列最大值，父级预检不缓存 target；focused fixture 固定首 root 结算后
-目标从 city `24` 改为 city `22`，且 supply 失败保持父链零写。下一边界是
-`0x0805DAC4 -> 0x0805DD80` 的 linked-successor replacement：固定完整 body、caller、
-linked predecessor/root replacement、mode/init/runtime-B 写入和失败分支，并与已经闭合的
-ordinary `0x0805AA40/0x0805DBFC` 分开。manual support selector 仍保持显式边界。
-随后再拆 class `1/2/4/5` 玩家入口、`r2/r3 != 0`、battle/round-end 与
-`0x08058E28`；缺少原始下层结果时继续显式报错，不得另选撤退类型、城市或结果作为
-fallback。
+`0x0805DBFC` 的 automatic/delegated 多 active-root 分支已按 `0x0805D8B4` 闭合：
+完整 `u16` 评分、年龄/身份状态/忠诚/有效统率、魅力、武力、知力、伤病与道具修正、same-family 奖励、严格大于
+tie-break、count `0` 返回，以及 selected 摘链重插为 mode head 和 bit/init 重建均有
+ROM、Unicorn 与 focused raw fixture。下一边界只追 human/nondelegated 多候选窗口：
+从 `0x0807F5B0 -> 0x080C7850 -> 0x080AF800 -> 0x080473E8` 固定候选显示映射、
+确认/取消/重试语义、scratch/global 写入、返回值，并确认选中后是否复用 DBFC 的同一
+apply tail。零 active candidate 的下游失败形状、linked 双候选 manual widget、
+replacement 后仍有 mode successor、resource bit `0x0040`、`r2/r3 != 0`、class
+`1/2/4/5`、dynamic metric 后仍有后继、`0x08058E28` 与 battle/round-end 分开处理；
+缺少原始下层结果时继续显式报错，不得另选武将、撤退类型、城市或结果作为 fallback。
 
 `0x08032EF0` 十一个 primary 顶层 wrapper、`0x0802C85C` 七个 enemy-target
 handler、`0x08056340` 落雷、三条停战谈判、`0x08057008` 即时撤退、
@@ -242,8 +228,9 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   唯一后继摘链，以及 different-owner no-city `0x08057A20 -> 0x0805E618` 的
   terminal/唯一后继范围内已接入 fresh-head 循环；terminal dynamic metric successor
   也已接入。linked visible replacement 的 automatic/delegated 无 mode-next 边界已闭合；
-  双候选 manual widget、replacement 后仍有 mode successor、bit `0x20` 非零且多
-  ordinary 后继 selector、dynamic metric 后仍有后继、manual support selector 和其他
+  ordinary-root automatic/delegated 多 active-root 选择也已按 `0x0805D8B4` 完整评分
+  接入。双候选 manual widget、replacement 后仍有 mode successor、ordinary
+  multi-candidate manual/nondelegated widget、零 active candidate 下游、dynamic metric 后仍有后继、manual support selector 和其他
   class 仍开放。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
   全为敌方、所属势力首将无城分支已接入；四段 body、逐 call-site BL、caller、
@@ -260,11 +247,14 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   mode-next 的 visible replacement。零兵经 `0x0805E5AC`、正兵经
   `0x0805E618`；active/retired ring、runtime-B、init reset/sentinel、occupancy、
   不写势力首将专属 side-completion，以及 mark `0` 的 action-end 后 apply 顺序均有
-  ROM/Unicorn/focused raw diff。`0x0805DBFC` 的 bit `0x20` 早退和唯一后继 bit/init
-  重建均已闭合；`0x0805DAC4 -> 0x0805DD80` 的自动双候选选择、linked 重挂、字段
+  ROM/Unicorn/focused raw diff。`0x0805DBFC` 的 bit `0x20` 早退、唯一后继及
+  automatic/delegated 多 active-root bit/init 重建均已闭合；`0x0805D8B4` 的完整
+  `u16` 评分、伤病扣减、严格大于 tie-break、count `0` 返回和三 root 重插已有
+  focused raw fixture；`0x0805DAC4 -> 0x0805DD80` 的自动双候选选择、linked 重挂、字段
   复制、inactive init entry、occupancy 与旧 root 退场也已闭合。资源位、linked 双候选
-  manual widget、replacement 后仍有 mode successor、`0x0200FDD8 != 0`、bit `0x20`
-  非零且多 ordinary 后继 selector 与 `r2/r3 != 0` 仍是显式边界。
+  manual widget、replacement 后仍有 mode successor、ordinary multi-candidate
+  manual/nondelegated widget、零 active candidate 下游、`0x0200FDD8 != 0` 与
+  `r2/r3 != 0` 仍是显式边界。
 - 当前 strategic audit `227/227`、battle gameplay audit `83/83`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言

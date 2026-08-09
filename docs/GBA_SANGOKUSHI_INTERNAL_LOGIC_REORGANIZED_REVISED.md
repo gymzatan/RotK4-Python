@@ -437,7 +437,11 @@ city-side officer helper alias：
 - `0x08006C64`：effective charm
 - `0x08006D3C`：effective politics
 
-它们都以 profile 五维为 base，并叠加道具修正。
+它们都以 profile 五维为 base，并叠加 `0x0805FF2C` 道具修正；但不能统一成
+一个无条件的“base + item”：统率 `0x080069D8` 与武力 `0x08006AF4` 先以
+`runtime-B +0x08 & 7` 为伤病档，每档从 profile base 减 `4`、最低为 `1`。
+统率和魅力在 item additive 恰为 `100` 时硬返回 `100`；武力、智力、政治没有
+这个硬返回。
 
 ### 6.2 personality / family 相关
 
@@ -7129,7 +7133,14 @@ value_list[1] = 0x080CBFB0(get_runtimeB_12(target), 0x64)
       - `linked_root = 0x0805A6B8(current_selected)`
       - `effective_leadership = 0x0805B528(linked_root) = 0x080069D8(linked_root)`
       - `0x08006968` 直读 `profile +0x1E = 统率`
-      - `0x080069D8` 在 `0x0800698C` 的 base 统率上叠加 `0x0805FF2C(officer, 0)`；若 additive 已达 `100` 则直接返回 `100`
+      - `0x0800698C` 先取 `wound_bucket = runtime-B +0x08 & 7`，计算
+        `max(1, profile[0x1E] - 4*wound_bucket)`
+      - `0x080069D8` 再叠加 `0x0805FF2C(officer, 0)`；若 additive 恰为
+        `100` 则直接返回 `100`
+      - 同族函数中 `0x08006AA8` 对武力执行相同伤病扣减，
+        `0x08006AF4` 再加 item stat `1`，但没有 additive `100` 的硬返回；
+        `0x08006BAC` 智力和 `0x08006C64` 魅力不扣伤病，后者保留
+        additive `100` 的硬返回
     - top-level 先经 `0x08029784(current_selected, enemy_officer, list)` 建 **same-side local-neighbor co-attacker list**
     - `0x08029784` 的 list source 是 `0x0804D658(target, out_list)`
     - `0x0804D658(unit, out_list)` = around-unit opposite-side local-neighbor count/list wrapper
@@ -17665,8 +17676,8 @@ support apply 处拒绝；真实 primary/support runtime-A/B、city、battle/ini
 单位投影、result、route 与 RNG 全部零变化。
 
 仍未闭合的是 manual support selector、resource-carry、linked 双候选 manual widget、
-replacement 后仍有同 mode successor，以及 outgoing direct bit `0x20` 非零且同 mode
-后继多于一个时的 selector/apply；旧
+replacement 后仍有同 mode successor、ordinary multi-candidate manual/nondelegated
+widget，以及非空 ring 零 active candidate 的失败语义；旧
 `_battle_ai_same_side_non_primary_retreat_followup_08057f54` 直接移动 `city_id` 的
 broad projection 不属于本 faithful 路径。
 
@@ -17775,13 +17786,15 @@ root；目标必须与当前 successor 同 owner。中立/异 owner 目标和 me
 
 后续 root 的 mark `0` 闭合范围要求 linked-next 为 `0xFFFF`，linked scan 只有 root
 一项且 mark 表恰为 `[0,0,0]`，root 不是所属势力首将、supply bit `0x0040` 清零；
-mode-next 可以为 `0xFFFF`，也可以在只剩一个已验证后继的子形态中非空。
+mode-next 可以为 `0xFFFF`，也可以在已验证后继链的子形态中非空。
 此时 selector 仍以 `r3=1` 选中稳定同 owner 城，`0x0805746C` 先执行
 `0x0805B044 -> 0x0805C194` action-end，再由 `0x080572A0` 调
 `0x0805E788(root, destination_mode, 0, 0) -> 0x0805E5AC/0x0805E618`；所选城市
 不接收该 root。有后继时 `0x0805AA40` 先把它变成 fresh head；outgoing direct bit
-`0x20` 为零则 `0x0805DBFC` 早退，非零且唯一后继时执行 init 重建。linked member、
-势力首将、资源位或 bit `0x20` 非零且多后继的 mark-0 形态不在该子边界内。
+`0x20` 为零则 `0x0805DBFC` 早退，非零时唯一 active 后继直接重建，多 active 后继在
+automatic/delegated 形态经 `0x0805D8B4` 评分后摘链重插。linked member、势力首将、
+资源位、multi-candidate manual/nondelegated widget 或零 active candidate 形态不在该
+子边界内。
 
 后续 root 的无目标城市路径允许 terminal root，也允许只剩一个已验证同 mode 后继的
 ordinary root；它可以与首 root 不同 owner，linked members 必须与该 successor owner
@@ -17791,15 +17804,17 @@ ordinary root；它可以与首 root 不同 owner，linked members 必须与该 
 不进入 `0x0805746C` pursuit scan，也不消耗 RNG：所属势力首将走已闭合整组退场；
 普通 root 先按 linked 顺序执行 member 的 `0x0805E788 -> 0x0805E6D0`，最后 root
 进入 `0x0805E5AC/0x0805E618`。后继存在时 `0x0805AA40` 负责 ring head 前移；
-`0x0805DBFC` 是否继续做 bit/init promotion 只由 outgoing direct bit `0x20` 决定。
-bit `0x20` 非零且后继多于一个的 selector 仍开放。
+`0x0805DBFC` 是否继续做 bit/init promotion 先由 outgoing direct bit `0x20` 决定；
+多个 active 后继的 automatic/delegated selector/apply 已闭合，manual/nondelegated
+widget 与零 active candidate 下游仍开放。
 
 实现先从初始 seed 对首 root 和全部 successor 的 pursuit scan 做无副作用预演；每段
 scan 的 seed-after 是下一段 seed-before，全部预检结束后把 RNG 恢复到初始 seed。
 terminal successor mark `0`、terminal no-city 或 terminal dynamic metric 会触发完整
 `0x0805815C` state-copy 预演；下层若失败，
-已标记首 root 的结算不会落到真实状态。linked mark `0`、bit `0x20` 非零且多于一个
-后继、第四 linked 项、链循环、镜像错误、稳定选择分支的目标变化，或 dynamic metric 后仍有 mode 后继，
+已标记首 root 的结算不会落到真实状态。linked mark `0`、multi-candidate
+manual/nondelegated successor、零 active candidate、第四 linked 项、链循环、镜像错误、
+稳定选择分支的目标变化，或 dynamic metric 后仍有 mode 后继，
 仍在首个 gameplay 写入前失败。实际阶段先执行首 root，
 再按 ROM 每轮重新读取当前 mode head；
 head 必须等于预检 root，重新运行 selector。唯一候选/tag-`0x0A` 路径确认目标与
@@ -17929,7 +17944,7 @@ retired 链、occupancy、battle-init 与 side-completion 写入外，只新增 
 `+5/+6`；非空 support 形态另只包含 strict runner 下层已经声明的写入。父级 copy
 preflight 保证 support 的后段失败不会留下 primary 部分写入，且不改变 RNG/route
 次序。该父链中的 linked 双候选 manual widget、replacement 后仍有 mode successor、
-bit `0x20` 非零且多后继的 `0x0805DBFC` selector、dynamic metric 后仍有同 mode 后继、class `1/2/4/5`、
+ordinary multi-candidate manual/nondelegated widget、零 active candidate、dynamic metric 后仍有同 mode 后继、class `1/2/4/5`、
 supply-carry 和 `0x08058E28` 仍显式开放，严格实现会在第一处 gameplay 写入前拒绝
 这些边界。
 
@@ -18021,7 +18036,7 @@ mark `0` 接到上述严格 apply：所有 linked member 必须先由 mark `0` �
 `7 -> 0`，随后 root apply 更新 active ring、写 retired ring。资源位、linked
 replacement 或 `r2/r3 != 0` 均在首个写入前拒绝，不改选目标城也不补 fallback。
 
-##### `0x0805DBFC`：bit `0x20` gate 与唯一同 mode 后继重建
+##### `0x0805DBFC`：bit `0x20` gate、自动多候选择与同 mode 后继重建
 
 `0x0805DBFC..0x0805DD7C` 共 `0x180` 字节，SHA-256 为
 `5726584c5357939fc8711e5334af2e5376bda436df0919f0592320ac359ad894`。
@@ -18074,9 +18089,30 @@ replacement 或 `r2/r3 != 0` 均在首个写入前拒绝，不改选目标城也
    分支走格式化、`0x080C7850/0x080AF800/0x080473E8` 选择器；automatic/delegated
    分支走 `0x0805D8B4`。`0x0805D8B4..0x0805DAC4` 的 SHA-256 为
    `81ccdea6574d6541e0fa058eb05b666cb4528fda87dc82dfbfd2b7adca1ebbba`；
-   它不调用 RNG，以严格大于才替换当前 best，分数相等时保留较早候选。该
-   count-greater-than-one 参数/选择 UI 仍不属于当前 Python apply 边界。
-4. count-one apply 先以 `0x0805BF08(selected,1)` 置 selected direct
+   唯一 direct caller 是 `0x0805DCE6`。入口为
+   `r0=u8 count, r1=const u16 *candidate_ids`，依 `0x08040834` 写表顺序扫描；
+   `count=0` 原样返回 `0xFFFF`，不调用任何 lower helper。每名候选的 exact
+   `u16` 累加分为：
+
+```text
+score = 0x08008A30(candidate)
+score += {1:100, 2:50, 3:25}.get(0x080071E0(candidate), 75)
+score += 0x08006FC8(candidate)
+score += 0x080069D8(candidate)
+score += 0x08006C64(candidate) >> 1
+score += 0x080CBFB0(0x08006AF4(candidate), 3)
+score += 0x08006BAC(candidate) >> 2
+if 0x08009120(candidate, 0x08009000(candidate)) != 0:
+    score += 75
+```
+
+   每次 `+=` 后都按 `u16` 回绕。只有 `score > best_score` 才替换 best，平分
+   保留候选表中较早者，全函数不调用 RNG。`0x080071E0` 读 runtime-A
+   `+0x10 & 0x0F`，`0x08006FC8` 读 runtime-A `+0x08`；统率/武力先按
+   `runtime-B +0x08 & 7` 每档减 `4`、最低 `1`，再计 item bonus。
+   `0x08009120` 在 `0x02013500 dword bit 0x10` 非零时恒为零；否则比较双方
+   profile `+0x1A` 低字节且候选值必须非零。
+4. selected apply 先以 `0x0805BF08(selected,1)` 置 selected direct
    `+0x1A bit 0x20`，再以 `0x0805BF08(outgoing,0)` 清 outgoing 同一位。
    `0x0805BF08..0x0805BF44` 的 SHA-256 为
    `4d0848b5f6cc5e4e618af25bd0049d7532852a8a915c61271d97c7ab34b8f24b`。
@@ -18098,13 +18134,29 @@ replacement 或 `r2/r3 != 0` 均在首个写入前拒绝，不改选目标城也
    sentinel `0x020221FC+0x178` 为 selected。`r1 != 0` 还会调用
    `0x0805DBA4(source_mode,10)`，本次不代替该开放分支。
 
-最小 Unicorn 原生差分使用 outgoing `187`、唯一后继 `16`、mode `3`：最终
+最小 Unicorn 原生评分探针用候选 `[187,16,17]` 固定全部十个 lower helper
+参数：officer helper 均收到当前 candidate，除法 helper 收到
+`(effective_martial,3)`，same-family helper 收到
+`(candidate,0x08009000(candidate))`；三名分数不同时返回 `17`，把后二者改成
+相同分数时返回表中较早的 `16`，`count=0` 返回 `0xFFFF` 且 lower-call 数为零。
+
+最小 Unicorn apply 差分使用 outgoing `187`、唯一后继 `16`、mode `3`：最终
 head 仍为 `16`，outgoing flags `0x0428 -> 0x0408`，successor flags
 `0x0408 -> 0x0428`，successor runtime-B `+0x08 bit 0x0400 -> 0`，原 init
 slot 清零，successor 移入第一个空槽并恢复 active `1`；runtime-A、RNG、route-work
 均未变化。Python 两-root raw fixture逐项固定相同变化，并确认 outgoing 被追加到
 ordinary retired mode、坐标/兵力/readiness 清零，successor 的位置、兵力、
 readiness、方向/目标/命中/伤害/接触/地形效果均不改变。
+
+Python 三 active-root raw fixture 以原链 `[first,middle,last]` 得到分数
+`[96,366,166]`，选择 `middle`，最终 ring 为
+`[middle,first,last]`：selected 从原位置摘除后插为 head，其他 root 保持原相对
+顺序。只清 selected 的 runtime-B `+0x08 bit 0x0400`，其伤病低三位保留；selected
+bit `0x20`、init active 保存/首空槽重建/恢复与 count-one 相同。runtime-A、
+`0x02013500`、RNG 和 route-work 均不变。独立三候选同分 fixture 固定选择第一项；
+独立 `count=0` selector fixture 固定 `0xFFFF` 和零写。非空 mode ring 但所有 root
+的 `0x0805BD98` active 位均清零时，DBFC 下游对 `0xFFFF` 的语义尚未证明，Python
+在首写前严格拒绝，不代选。
 
 父链有两种已经区分的结果：
 
@@ -18117,7 +18169,8 @@ readiness、方向/目标/命中/伤害/接触/地形效果均不改变。
   fixture 固定中间 root 的这条早退与最后 root 的继续执行。
 
 父级在首个 gameplay write 前用 state copy 预演上述 mark `0`/无城深支；supply bit、
-该父级尚未接入的 linked replacement 形态、bit `0x20` 非零且 count 大于 `1`、dynamic metric 后仍有后继、
+该父级尚未接入的 linked replacement 形态、multi-candidate manual/nondelegated
+widget、dynamic metric 后仍有后继、
 `r2/r3 != 0` 任一未闭合形态失败时，真实 runtime-A/B、city/battle/init/global、
 单位、RNG 与 route-work 均保持不变。
 
@@ -18328,8 +18381,9 @@ route-work 无变化。`0x0805815C` 中上述 class 3 无城入口及 bit `0x20`
 primary、自动同侧 support、result-byte 父链已经接入；`0x0805815C` 其余分支、
 `0x08058E28`、runtime-B `+0x1A bit 0x0040` 资源搬运、
 `r2/r3 != 0`、普通 root 的 supply-carry、linked successor 的双候选 manual widget、
-replacement 后仍有同 mode successor、`0x0200FDD8 != 0`、bit `0x20` 非零且 count
-大于 `1` 的 `0x0805DBFC` selector/apply、class `1/2/4/5` 与完整战场 COM 仍保持
+replacement 后仍有同 mode successor、`0x0200FDD8 != 0`、ordinary
+multi-candidate manual/nondelegated widget、零 active candidate 下游、class `1/2/4/5`
+与完整战场 COM 仍保持
 开放，不能把本局部闭合表述为战争整体完成。
 
 ---

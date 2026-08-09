@@ -31,26 +31,23 @@
 ## 当前迭代
 
 - 当前主要边界：调查并闭合 `0x0805DBFC` 在 outgoing direct bit `0x20` 非零、
-  active mode root 多于一名时的 automatic/delegated successor 选择与重插，重点追
-  `0x0805D8B4` 的候选评分、参数表和严格 tie-break。
-- 必须固定 `0x0805D8B4` 的输入/返回、全部 helper 参数、读表地址、候选顺序和
-  score 中间值；确认 selected 的 bit `0x20`、runtime-B `+0x08/+0x0C/+0x1A`、
-  mode head、init active 保存/重建/恢复、`r1` 尾部以及 RNG/route/global 写入。
-- 至少提供三个 active root 的 raw fixture，覆盖 automatic/delegated 选择成功、
-  分数相等保留顺序和原生零候选/失败分支；parent preflight 必须在真实写入前拒绝
-  未闭合形态，不得退回第一名或唯一后继逻辑。
-- manual/nondelegated 多候选 UI、linked replacement 后仍有 mode successor、
-  resource bit `0x0040`、`r2/r3 != 0`、class `1/2/4/5`、dynamic metric 后仍有
-  mode 后继、`0x08058E28` 与 battle/round-end 不并入本边界。
-- 当前基线：ordinary root bit `0x20` 零早退、唯一后继重建以及
-  `0x0805DAC4 -> 0x0805DD80` linked visible replacement 已闭合；后者已固定
-  automatic/delegated 双候选选择、linked 重建、inactive init entry、occupancy、
-  retired root 和失败零写。
-- 当前验证：linked replacement focused audit 与 battle gameplay audit `83/83`
-  通过；静态 body/BL/caller 校验包含 `0x0805D770`、`0x0805DAC4`、
-  `0x0805DD80`、`0x080BFE8C`；四语言 battle save/load 通过，受跟踪 Python
-  in-memory compile `110/110`，strict save/schema `4/4`，package manifest
-  `4/4`（68 scripts）。
+  active ordinary root 多于一名且属于 human/nondelegated 时的手动 successor 选择，
+  从 `0x0807F5B0 -> 0x080C7850 -> 0x080AF800 -> 0x080473E8` 追到返回 DBFC。
+- 必须固定候选表构造顺序、显示项到 officer id 的映射、确认/取消/重试返回、UI scratch
+  和 battle global 写入，以及 selected 回到 DBFC 后的 bit、mode ring、init active 与
+  runtime-B 重建；确认玩家手动路径是否复用 automatic/delegated 的 apply tail。
+- focused fixture 至少覆盖首项/中间项选择、取消和无选择返回；未取得 ROM 原始分支前，
+  不得自动改选第一名、最高分或唯一可用项。
+- 零 active candidate 下游、linked 双候选 manual widget、replacement 后仍有 mode
+  successor、resource bit `0x0040`、`r2/r3 != 0`、class `1/2/4/5`、dynamic metric
+  后仍有 mode 后继、`0x08058E28` 与 battle/round-end 不并入本边界。
+- 当前基线：`0x0805D8B4` automatic/delegated 多 active-root selector 已闭合；完整
+  `u16` 评分、伤病扣减、strict-greater tie-break、count `0` 返回、三 root 中间候选
+  重插及 runtime-A/B、battle/init/global/route 零额外写入均有 ROM、Unicorn 和
+  focused raw fixture。ordinary 唯一后继及 linked visible replacement 也已闭合。
+- 当前验证：battle gameplay audit `83/83`、strategic audit `227/227`、四语言
+  battle save/load、strict save/schema `4/4`、package manifest `4/4`（68 scripts）
+  与受跟踪 Python in-memory compile `110/110` 全部通过。
 
 ## 协作仓库状态
 
@@ -368,9 +365,13 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   apply body、逐 call-site BL、全部 direct caller、automatic/delegated 忠诚/统率
   选择、严格 tie-break、runtime-B linked/field/flag 转换、active/retired head、
   occupancy、inactive init entry、`+0x17` 保留和 bit `0x20` 转移均有 Unicorn/raw
-  fixture。无候选返回 `0xFFFF` 且零写，不添加 fallback。supply-carry、linked 双候选
-  manual widget、replacement 后仍有 mode successor、`0x0200FDD8 != 0`、bit
-  `0x20` 非零且多 ordinary 后继 selector 与 `r2/r3 != 0` 保持开放。
+  fixture。无候选返回 `0xFFFF` 且零写，不添加 fallback。ordinary 多 active-root 的
+  automatic/delegated 分支也已按 `0x0805D8B4` 闭合：完整 `u16` 评分、伤病扣减、
+  strict-greater tie-break、count `0` 返回、中间候选重插为 mode head 和 selected
+  bit/init 重建均有 ROM、Unicorn/raw fixture。supply-carry、linked 双候选 manual
+  widget、replacement 后仍有 mode successor、ordinary multi-candidate manual/
+  nondelegated widget、零 active candidate 下游、`0x0200FDD8 != 0` 与 `r2/r3 != 0`
+  保持开放。
 - `0x08009040` 已闭合为 owner force raw `+0x00` 首将判定，不是 linked-root
   判定；三段 body hash、BL 链和君主/首将分离 fixture 已固定。
 - `0x0805BD98/0x0805BDD0/0x08047770` 已闭合 linked-root active-head 的读取、
@@ -447,7 +448,7 @@ battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit:
 battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
 battle force-head no-city group exit 0x08057A20/0x0805E788 native+raw diff: OK
 battle player retreat 0x08057130/0x080571C8/0x080572A0/0x0805746C/0x08057D54/0x08057F54/0x08058064/0x0805815C native+raw diff: OK
-battle 0x0805DBFC body/20-BL/5-caller/bit20-zero/count-one/runtime-B/init-first-empty native+raw diff: OK
+battle 0x0805D8B4/0x0805DBFC body/20-BL/5-caller/bit20-zero/count-one/automatic-delegated multi-root score+tie+reinsert/runtime-B/init-first-empty native+raw diff: OK
 battle 0x08058064 same-mode marked/ordinary-mark0 terminal+single-successor fresh-head/r3=0,1/RNG/apply/result + supply atomic reject: OK
 battle 0x08058064 class-keyed different-owner no-city terminal+single-successor/no-action-end/no-pursuit/no-RNG + supply parent-atomic reject: OK
 battle 0x080BA194 non-siege side-mask 0x0800/0x0C00 descriptor matrix: OK

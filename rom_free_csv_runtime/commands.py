@@ -56377,6 +56377,8 @@ def _gba_officer_effective_profile_stat_08006xxx(
     raw_offset: int,
     item_stat_index: int,
     label: str,
+    wound_adjusted: bool = False,
+    item_100_is_hard_value: bool = False,
 ) -> int:
     oid = int(officer_id) & 0xFFFF
     officer = state.get_officer(oid) if state is not None else None
@@ -56385,31 +56387,43 @@ def _gba_officer_effective_profile_stat_08006xxx(
     raw = _gba_raw_bytes_or_empty(getattr(officer, 'gba_profile_raw_record', b''))
     if len(raw) <= int(raw_offset):
         raise ValueError(f"{label} requires officer profile raw byte +0x{int(raw_offset):02X}")
+    base = int(raw[int(raw_offset)])
+    if wound_adjusted:
+        runtime_raw = _gba_raw_bytes_required(
+            getattr(officer, 'gba_runtime_b_raw_record', b''),
+            0x1C,
+            f"officer {oid} runtime-B record for {label}/0x08007D5C",
+        )
+        wound_bucket = int.from_bytes(runtime_raw[0x08:0x0A], 'little') & 0x0007
+        base = max(1, base - 4 * wound_bucket)
     additive = gba_officer_item_effect_scan_0805ff2c(state, oid, int(item_stat_index))
-    if additive == 100:
+    if item_100_is_hard_value and additive == 100:
         return 100
-    return (int(raw[int(raw_offset)]) + int(additive)) & 0xFFFF
+    return (int(base) + int(additive)) & 0xFFFF
 
 
 def gba_officer_effective_leadership_080069d8(state: GameState, officer_id: int) -> int:
-    """GBA `0x080069D8(officer_id)`: profile `+0x1E` plus item stat `0`."""
+    """GBA `0x080069D8(officer_id)`: wounded leadership plus item stat `0`."""
     return _gba_officer_effective_profile_stat_08006xxx(
         state,
         officer_id,
         raw_offset=0x1E,
         item_stat_index=0,
         label="0x080069D8",
+        wound_adjusted=True,
+        item_100_is_hard_value=True,
     )
 
 
 def gba_officer_effective_martial_08006af4(state: GameState, officer_id: int) -> int:
-    """GBA `0x08006AF4(officer_id)`: profile `+0x1F` plus item stat `1`."""
+    """GBA `0x08006AF4(officer_id)`: wounded martial plus item stat `1`."""
     return _gba_officer_effective_profile_stat_08006xxx(
         state,
         officer_id,
         raw_offset=0x1F,
         item_stat_index=1,
         label="0x08006AF4",
+        wound_adjusted=True,
     )
 
 
@@ -56447,6 +56461,7 @@ def gba_officer_metric_08006c64(state: GameState, officer_id: int) -> int:
         raw_offset=0x22,
         item_stat_index=4,
         label="0x08006C64",
+        item_100_is_hard_value=True,
     )
 
 

@@ -2351,6 +2351,7 @@ def audit_auto_diplomacy_payload_selector_080a140c_boundary_surface() -> None:
                 status_b09_lane_value=7,
                 gba_runtime_a_next_officer_id=0xFFFF,
                 gba_runtime_a_raw_record=bytes(officer_raw),
+                gba_runtime_b_raw_record=bytes(0x1C),
                 gba_profile_raw_record=bytes(profile_raw),
             ),
             71: SimpleNamespace(
@@ -2363,6 +2364,7 @@ def audit_auto_diplomacy_payload_selector_080a140c_boundary_surface() -> None:
                 status_b09_lane_value=8,
                 gba_runtime_a_next_officer_id=0xFFFF,
                 gba_runtime_a_raw_record=bytes(target_officer_raw),
+                gba_runtime_b_raw_record=bytes(0x1C),
                 gba_profile_raw_record=bytes(profile_raw),
             ),
             72: SimpleNamespace(
@@ -2377,6 +2379,7 @@ def audit_auto_diplomacy_payload_selector_080a140c_boundary_surface() -> None:
                 status_b09_lane_value=8,
                 gba_runtime_a_next_officer_id=0xFFFF,
                 gba_runtime_a_raw_record=bytes(officer_raw),
+                gba_runtime_b_raw_record=bytes(0x1C),
                 gba_profile_raw_record=bytes(profile_raw),
             ),
         }
@@ -3451,7 +3454,12 @@ def audit_auto_diplomacy_result_check_0809c488_boundary_surface() -> None:
         profile[0x21] = int(politics) & 0xFF
         profile[0x22] = int(charm) & 0xFF
         runtime_a = bytearray(0x14)
-        return SimpleNamespace(id=int(oid), gba_profile_raw_record=bytes(profile), gba_runtime_a_raw_record=bytes(runtime_a))
+        return SimpleNamespace(
+            id=int(oid),
+            gba_profile_raw_record=bytes(profile),
+            gba_runtime_a_raw_record=bytes(runtime_a),
+            gba_runtime_b_raw_record=bytes(0x1C),
+        )
 
     stat_officers = {
         100: stat_officer(100, 60, 80, 70, 50, 40),

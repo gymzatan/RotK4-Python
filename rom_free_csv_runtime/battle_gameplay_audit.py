@@ -1147,6 +1147,7 @@ GBA_BATTLE_GROUP_EXIT_DIRECT_CALLERS = {
         0x080319C2, 0x0805E062, 0x0805E5FC, 0x0805E6C2,
         0x0805F09A,
     ),
+    0x0805D8B4: (0x0805DCE6,),
     0x0805D770: (0x0805DB0A,),
     0x0805DAC4: (0x08031622, 0x0805E66A, 0x0805F0CA),
     0x0805DD80: (
@@ -13967,7 +13968,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             manual_city_selector_result_080bf7d8=nonterminal_city_id,
         )
     except ValueError as exc:
-        if 'exactly-one-successor' not in str(exc):
+        if 'multi-candidate manual/nondelegated widget' not in str(exc):
             raise AssertionError(
                 f'unexpected 0x08058064 non-terminal mark-0 rejection: {exc}'
             ) from exc
@@ -14107,6 +14108,243 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         raise AssertionError(
             f'0x0805DBFC count-one raw promotion mismatch: {raw_promotion}'
         )
+
+    def configure_ordinary_successor_scores(
+        fx: BattleFixture,
+        rows: tuple[tuple[int, int, int, int, int, int, int], ...],
+    ) -> tuple[Any, tuple[tuple[Any, Any], ...]]:
+        root = fx.target
+        candidates = tuple(fx.defenders[1:1 + len(rows)])
+        if len(candidates) != len(rows):
+            raise AssertionError('0x0805D8B4 focused fixture candidate count mismatch')
+        force = fx.state.get_force(int(root.force_id))
+        if force is None:
+            raise AssertionError('0x0805DBFC focused fixture force missing')
+        force_raw = bytearray(bytes(force.gba_runtime_raw_record))
+        force_raw[0:2] = int(candidates[0][0].id).to_bytes(2, 'little')
+        force.gba_runtime_raw_record = bytes(force_raw)
+        force.head_officer_id = int(candidates[0][0].id)
+
+        runtime_a = bytearray(bytes(fx.state.gba_officer_runtime_a_table_raw))
+        runtime_b = bytearray(bytes(fx.state.gba_officer_runtime_b_table_raw))
+        current_year = int.from_bytes(
+            bytes(fx.state.gba_scenario_header_raw)[0:2],
+            'little',
+        )
+        for (officer, unit), row in zip(candidates, rows):
+            age, status, loyalty, leadership, charm, martial, intelligence = row
+            officer_id = int(officer.id)
+            if officer_id > 0x124:
+                raise AssertionError(
+                    f'0x0805D8B4 focused age fixture requires ordinary id, got {officer_id}'
+                )
+            birth_byte = current_year - int(age) - 100
+            if not 0 <= birth_byte <= 0xFF:
+                raise AssertionError(
+                    f'0x08008A30 focused birth byte out of range: {birth_byte}'
+                )
+            profile = bytearray(bytes(officer.gba_profile_raw_record))
+            profile[0x14:0x16] = b'\x00\x00'
+            profile[0x19] = int(birth_byte)
+            profile[0x1A] = 0
+            profile[0x1E] = int(leadership)
+            profile[0x1F] = int(martial)
+            profile[0x20] = int(intelligence)
+            profile[0x22] = int(charm)
+            officer.gba_profile_raw_record = bytes(profile)
+
+            a_start = (officer_id - 1) * 0x14
+            a_record = bytearray(runtime_a[a_start:a_start + 0x14])
+            a_record[0x04:0x08] = b'\x00\x00\x00\x00'
+            a_record[0x08] = int(loyalty)
+            a_record[0x10:0x12] = int(status).to_bytes(2, 'little')
+            runtime_a[a_start:a_start + 0x14] = a_record
+            officer.gba_runtime_a_raw_record = bytes(a_record)
+            officer.loyalty = int(loyalty)
+
+            b_start = (officer_id - 1) * 0x1C
+            b_record = bytearray(runtime_b[b_start:b_start + 0x1C])
+            wound_bucket = {20: 0, 30: 1, 90: 2}.get(int(leadership), 0)
+            flags08 = int.from_bytes(b_record[0x08:0x0A], 'little')
+            b_record[0x08:0x0A] = (
+                (flags08 & ~0x0007) | int(wound_bucket) | 0x0400
+            ).to_bytes(2, 'little')
+            runtime_b[b_start:b_start + 0x1C] = b_record
+            officer.gba_runtime_b_raw_record = bytes(b_record)
+            officer.runtime_flags = (
+                int(getattr(officer, 'runtime_flags', 0)) & ~0x0007
+            ) | int(wound_bucket)
+        fx.state.gba_officer_runtime_a_table_raw = bytes(runtime_a)
+        fx.state.gba_officer_runtime_b_table_raw = bytes(runtime_b)
+        global_raw = bytearray(bytes(fx.state.gba_global_02013500_raw))
+        global_raw[0:4] = (
+            int.from_bytes(global_raw[0:4], 'little') | 0x10
+        ).to_bytes(4, 'little')
+        fx.state.gba_global_02013500_raw = bytes(global_raw)
+        return root, candidates
+
+    multi_fx = new_fixture(
+        human_owner=False,
+        bit20=True,
+        delegated=False,
+        successor_root_count=3,
+    )
+    multi_root, multi_candidates = configure_ordinary_successor_scores(
+        multi_fx,
+        (
+            (20, 3, 10, 20, 20, 20, 20),
+            (30, 1, 60, 90, 90, 90, 90),
+            (40, 2, 20, 30, 30, 30, 30),
+        ),
+    )
+    multi_ids = tuple(int(row[0].id) for row in multi_candidates)
+    multi_runtime_a_before = bytes(multi_fx.state.gba_officer_runtime_a_table_raw)
+    multi_global_before = bytes(multi_fx.state.gba_global_02013500_raw)
+    multi_rng_before = int(rng.get_seed32())
+    multi_route_before = repr((
+        multi_fx.battle.route_score_grid,
+        multi_fx.battle.route_reverse_dir_buffer,
+        multi_fx.battle.route_work_snapshot,
+        multi_fx.battle.last_route_build,
+    ))
+    multi_trace = battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+        multi_fx.state,
+        multi_fx.battle,
+        int(multi_root.id),
+        0,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+    )
+    multi_selection = dict(multi_trace.get('successor_selection_0805d8b4', {}) or {})
+    multi_rows = tuple(multi_selection.get('score_rows', ()) or ())
+    multi_runtime_b = bytes(multi_fx.state.gba_officer_runtime_b_table_raw)
+    multi_flags08 = tuple(
+        int.from_bytes(
+            multi_runtime_b[(officer_id - 1) * 0x1C + 0x08:(officer_id - 1) * 0x1C + 0x0A],
+            'little',
+        )
+        for officer_id in multi_ids
+    )
+    multi_route_after = repr((
+        multi_fx.battle.route_score_grid,
+        multi_fx.battle.route_reverse_dir_buffer,
+        multi_fx.battle.route_work_snapshot,
+        multi_fx.battle.last_route_build,
+    ))
+    if (
+        tuple(multi_trace.get('active_candidate_ids_08040834', ()) or ()) != multi_ids
+        or tuple(multi_trace.get('same_mode_chain_before_0805aa40', ()) or ()) != multi_ids
+        or tuple(multi_trace.get('same_mode_chain_after_0805aa40_0805a924', ()) or ())
+        != (multi_ids[1], multi_ids[0], multi_ids[2])
+        or int(multi_trace.get('promoted_successor_officer_id', -1)) != multi_ids[1]
+        or int(multi_selection.get('return_value_u16', -1)) != multi_ids[1]
+        or tuple(int(dict(row).get('score_u16', -1)) for row in multi_rows)
+        != (96, 366, 166)
+        or tuple(int(dict(row).get('wound_bucket_08007d5c', -1)) for row in multi_rows)
+        != (0, 2, 1)
+        or tuple(int(dict(row).get('effective_leadership_080069d8', -1)) for row in multi_rows)
+        != (20, 82, 26)
+        or int.from_bytes(bytes(multi_fx.battle.gba_current_city_work_raw)[0x06:0x08], 'little')
+        != multi_ids[1]
+        or tuple(bool(value & 0x0400) for value in multi_flags08) != (True, False, True)
+        or (multi_flags08[1] & 0x0007) != 2
+        or bytes(multi_fx.state.gba_officer_runtime_a_table_raw) != multi_runtime_a_before
+        or bytes(multi_fx.state.gba_global_02013500_raw) != multi_global_before
+        or int(rng.get_seed32()) != multi_rng_before
+        or multi_route_after != multi_route_before
+        or bool(multi_trace.get('rng_changed', True))
+        or not bool(multi_trace.get('route_work_unchanged', False))
+    ):
+        raise AssertionError(f'0x0805D8B4 three-root automatic selection mismatch: {multi_trace}')
+
+    tie_fx = new_fixture(
+        human_owner=False,
+        bit20=True,
+        delegated=True,
+        successor_root_count=3,
+    )
+    _tie_root, tie_candidates = configure_ordinary_successor_scores(
+        tie_fx,
+        ((30, 2, 20, 60, 60, 60, 60),) * 3,
+    )
+    tie_ids = tuple(int(row[0].id) for row in tie_candidates)
+    tie_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+        tie_fx.state,
+        tie_fx.battle,
+    )
+    tie_selection = battle_loop_module._battle_ordinary_successor_auto_select_0805d8b4(
+        tie_fx.state,
+        tie_ids,
+    )
+    zero_selection = battle_loop_module._battle_ordinary_successor_auto_select_0805d8b4(
+        tie_fx.state,
+        (),
+    )
+    tie_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+        tie_fx.state,
+        tie_fx.battle,
+    )
+    tie_scores = tuple(
+        int(dict(row).get('score_u16', -1))
+        for row in tuple(tie_selection.get('score_rows', ()) or ())
+    )
+    if (
+        int(tie_selection.get('return_value_u16', -1)) != tie_ids[0]
+        or len(set(tie_scores)) != 1
+        or int(zero_selection.get('return_value_u16', 0)) != 0xFFFF
+        or tuple(zero_selection.get('score_rows', ()) or ())
+        or tie_after != tie_before
+    ):
+        raise AssertionError(
+            f'0x0805D8B4 tie/count-zero mismatch: tie={tie_selection}, zero={zero_selection}'
+        )
+
+    zero_active_fx = new_fixture(
+        human_owner=False,
+        bit20=True,
+        delegated=True,
+        successor_root_count=3,
+    )
+    zero_root, zero_candidates = configure_ordinary_successor_scores(
+        zero_active_fx,
+        ((30, 2, 20, 60, 60, 60, 60),) * 3,
+    )
+    zero_runtime_b = bytearray(bytes(zero_active_fx.state.gba_officer_runtime_b_table_raw))
+    for officer, unit in zero_candidates:
+        officer_id = int(officer.id)
+        start = (officer_id - 1) * 0x1C
+        record = bytearray(zero_runtime_b[start:start + 0x1C])
+        flags1a = int.from_bytes(record[0x1A:0x1C], 'little') & ~0x0008
+        record[0x1A:0x1C] = int(flags1a).to_bytes(2, 'little')
+        zero_runtime_b[start:start + 0x1C] = record
+        officer.gba_runtime_b_raw_record = bytes(record)
+        officer.battle_runtime_flags1a = int(flags1a)
+        unit.battle_runtime_flags1a = int(flags1a)
+    zero_active_fx.state.gba_officer_runtime_b_table_raw = bytes(zero_runtime_b)
+    zero_active_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+        zero_active_fx.state,
+        zero_active_fx.battle,
+    )
+    try:
+        battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+            zero_active_fx.state,
+            zero_active_fx.battle,
+            int(zero_root.id),
+            0,
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+        )
+    except ValueError as exc:
+        if 'zero 0x0805BD98-active candidates' not in str(exc):
+            raise AssertionError(f'unexpected 0x0805DBFC zero-active rejection: {exc}') from exc
+    else:
+        raise AssertionError('0x0805DBFC accepted a nonempty ring with zero active candidates')
+    zero_active_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+        zero_active_fx.state,
+        zero_active_fx.battle,
+    )
+    if zero_active_after != zero_active_before:
+        raise AssertionError('0x0805DBFC zero-active rejection performed a partial write')
 
     parent_promotion_fx, parent_successor, _parent_unit, parent_city_id = (
         prepare_successor_root_fixture(successor_marked=True)

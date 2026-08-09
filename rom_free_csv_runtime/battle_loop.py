@@ -499,6 +499,7 @@ GBA_BATTLE_ORDINARY_ROOT_POSITIVE_TROOP_EXIT_ADDR = 0x0805E618
 GBA_BATTLE_LINKED_MEMBER_EXIT_APPLY_ADDR = 0x0805E6D0
 GBA_BATTLE_LINKED_SUCCESSOR_SELECTOR_ADDR = 0x0805DAC4
 GBA_BATTLE_LINKED_SUCCESSOR_AUTO_SELECTOR_ADDR = 0x0805D770
+GBA_BATTLE_ORDINARY_SUCCESSOR_AUTO_SELECTOR_ADDR = 0x0805D8B4
 GBA_BATTLE_LINKED_SUCCESSOR_APPLY_ADDR = 0x0805DD80
 GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_SELECTOR_ADDR = 0x080BFE8C
 GBA_BATTLE_EXIT_RUNTIME_CLEAR_ADDR = 0x0805CF0C
@@ -4844,6 +4845,207 @@ def _battle_linked_successor_replacement_apply_0805dd80(
     }
 
 
+def _battle_ordinary_successor_auto_select_0805d8b4(
+    state: Any,
+    candidate_officer_ids: Sequence[int],
+) -> dict[str, Any]:
+    """Replay deterministic ordinary-root successor scoring at ``0x0805D8B4``."""
+    candidate_ids = tuple(int(value) for value in candidate_officer_ids)
+    if len(candidate_ids) > 0xFF:
+        raise ValueError('0x0805D8B4 candidate count must fit the native u8 argument')
+    if any(not 1 <= officer_id <= 400 for officer_id in candidate_ids):
+        raise ValueError(f'0x0805D8B4 candidate ids must be in 1..400: {candidate_ids}')
+    if len(set(candidate_ids)) != len(candidate_ids):
+        raise ValueError(f'0x0805D8B4 candidate table contains duplicates: {candidate_ids}')
+
+    def exact_bytes(value: Any, size: int, label: str) -> bytes:
+        if not isinstance(value, (bytes, bytearray, memoryview)):
+            raise ValueError(f'{label} must be a bytes-like raw mirror')
+        raw = bytes(value)
+        if len(raw) != int(size):
+            raise ValueError(f'{label} must be exactly 0x{int(size):X} bytes, got 0x{len(raw):X}')
+        return raw
+
+    runtime_a = exact_bytes(
+        getattr(state, 'gba_officer_runtime_a_table_raw', b''),
+        400 * 0x14,
+        '0x02011528 runtime-A table',
+    )
+    runtime_b = exact_bytes(
+        getattr(state, 'gba_officer_runtime_b_table_raw', b''),
+        400 * 0x1C,
+        '0x020159C8 runtime-B table',
+    )
+    scenario_header = exact_bytes(
+        getattr(state, 'gba_scenario_header_raw', b''),
+        0xA4,
+        '0x0201345C scenario header',
+    )
+    global_raw = exact_bytes(
+        getattr(state, 'gba_global_02013500_raw', b''),
+        0x588,
+        '0x02013500 global work',
+    )
+    current_year = int.from_bytes(scenario_header[0:2], 'little')
+    special_profile_values = (0xE42F, 0xE31E, 0xE28E, 0xFC0F, 0xE1BF)
+    scenario_base_years = (189, 194, 201, 208, 221, 235)
+
+    try:
+        from ..game.commands import (
+            gba_officer_effective_intelligence_08006bac,
+            gba_officer_effective_leadership_080069d8,
+            gba_officer_effective_martial_08006af4,
+            gba_officer_metric_08006c64,
+        )
+    except ImportError as exc:  # pragma: no cover - package installation invariant
+        raise RuntimeError('0x0805D8B4 requires the installed rotk_game package shell') from exc
+
+    profiles: dict[int, bytes] = {}
+    runtime_a_records: dict[int, bytes] = {}
+    runtime_b_records: dict[int, bytes] = {}
+    for officer_id in candidate_ids:
+        officer = _get_officer(state, officer_id)
+        if officer is None:
+            raise ValueError(f'0x0805D8B4 candidate officer not found: {officer_id}')
+        profile = exact_bytes(
+            getattr(officer, 'gba_profile_raw_record', b''),
+            0x24,
+            f'0x08006728 officer {officer_id} profile record',
+        )
+        a_start = (officer_id - 1) * 0x14
+        a_record = runtime_a[a_start:a_start + 0x14]
+        if bytes(getattr(officer, 'gba_runtime_a_raw_record', b'') or b'') != a_record:
+            raise ValueError(f'0x0805D8B4 officer {officer_id} runtime-A mirrors diverged')
+        b_start = (officer_id - 1) * 0x1C
+        b_record = runtime_b[b_start:b_start + 0x1C]
+        if bytes(getattr(officer, 'gba_runtime_b_raw_record', b'') or b'') != b_record:
+            raise ValueError(f'0x0805D8B4 officer {officer_id} runtime-B mirrors diverged')
+        profiles[officer_id] = profile
+        runtime_a_records[officer_id] = a_record
+        runtime_b_records[officer_id] = b_record
+
+    def age_08008a30(officer_id: int, profile: bytes) -> tuple[int, str]:
+        profile_value = int.from_bytes(profile[0x14:0x16], 'little')
+        if profile_value in special_profile_values:
+            return 35, '0x080089cc_special_profile_value'
+        birth_byte = int(profile[0x19])
+        if officer_id <= 0x124:
+            return (current_year - birth_byte - 100) & 0xFFFF, 'ordinary_officer_le_0x124'
+        scenario_index = int(global_raw[5]) - 1
+        if not 0 <= scenario_index < len(scenario_base_years):
+            raise ValueError(
+                f'0x08008A30 invalid 0x02013500+5 scenario index: {int(global_raw[5])}'
+            )
+        return (
+            current_year - scenario_base_years[scenario_index] - birth_byte + 89
+        ) & 0xFFFF, 'extended_officer_gt_0x124'
+
+    rows: list[dict[str, Any]] = []
+    best_score = 0
+    best_id = 0xFFFF
+    for table_index, officer_id in enumerate(candidate_ids):
+        profile = profiles[officer_id]
+        a_record = runtime_a_records[officer_id]
+        b_record = runtime_b_records[officer_id]
+        age, age_branch = age_08008a30(officer_id, profile)
+        status = int.from_bytes(a_record[0x10:0x12], 'little') & 0x000F
+        status_bonus = {1: 100, 2: 50, 3: 25}.get(status, 75)
+        loyalty = int(a_record[0x08])
+        leadership = int(gba_officer_effective_leadership_080069d8(state, officer_id)) & 0xFFFF
+        charm = int(gba_officer_metric_08006c64(state, officer_id)) & 0xFFFF
+        martial = int(gba_officer_effective_martial_08006af4(state, officer_id)) & 0xFFFF
+        intelligence = int(gba_officer_effective_intelligence_08006bac(state, officer_id)) & 0xFFFF
+
+        score_steps = [age & 0xFFFF]
+        for value in (
+            status_bonus,
+            loyalty,
+            leadership,
+            charm >> 1,
+            martial // 3,
+            intelligence >> 2,
+        ):
+            score_steps.append((score_steps[-1] + int(value)) & 0xFFFF)
+
+        owner_force = int(a_record[0x0A])
+        associated_officer = 0xFFFF
+        if owner_force != 0xFF:
+            force = _get_force(state, owner_force)
+            if force is None:
+                raise ValueError(
+                    f'0x08009000 candidate {officer_id} owner force not found: {owner_force}'
+                )
+            force_raw = exact_bytes(
+                getattr(force, 'gba_runtime_raw_record', b''),
+                0x38,
+                f'0x080609B0 force {owner_force} runtime record',
+            )
+            associated_officer = int.from_bytes(force_raw[0:2], 'little')
+
+        same_family = False
+        candidate_family = int(profile[0x1A])
+        associated_family = 0
+        if not (int.from_bytes(global_raw[0:4], 'little') & 0x10):
+            if candidate_family != 0 and associated_officer != 0xFFFF:
+                associated = _get_officer(state, associated_officer)
+                if associated is None:
+                    raise ValueError(
+                        f'0x08009120 associated officer not found: {associated_officer}'
+                    )
+                associated_profile = exact_bytes(
+                    getattr(associated, 'gba_profile_raw_record', b''),
+                    0x24,
+                    f'0x0800827C officer {associated_officer} profile record',
+                )
+                associated_family = int(associated_profile[0x1A])
+                same_family = candidate_family == associated_family
+        if same_family:
+            score_steps.append((score_steps[-1] + 75) & 0xFFFF)
+
+        score = int(score_steps[-1])
+        selected = score > best_score
+        if selected:
+            best_score = score
+            best_id = officer_id
+        rows.append({
+            'table_index_u8': int(table_index),
+            'officer_id': int(officer_id),
+            'age_08008a30': int(age),
+            'age_branch': str(age_branch),
+            'status_080071e0': int(status),
+            'status_bonus': int(status_bonus),
+            'loyalty_08006fc8': int(loyalty),
+            'wound_bucket_08007d5c': int.from_bytes(b_record[0x08:0x0A], 'little') & 7,
+            'effective_leadership_080069d8': int(leadership),
+            'effective_charm_08006c64': int(charm),
+            'effective_martial_08006af4': int(martial),
+            'effective_martial_div_3_080cbfb0': int(martial // 3),
+            'effective_intelligence_08006bac': int(intelligence),
+            'associated_officer_08009000': int(associated_officer),
+            'candidate_family_0800827c': int(candidate_family),
+            'associated_family_0800827c': int(associated_family),
+            'same_family_08009120': bool(same_family),
+            'score_steps_u16': tuple(int(value) for value in score_steps),
+            'score_u16': int(score),
+            'strictly_greater_than_previous_best': bool(selected),
+        })
+
+    return {
+        'ok': True,
+        'entry_addr': GBA_BATTLE_ORDINARY_SUCCESSOR_AUTO_SELECTOR_ADDR,
+        'args': (len(candidate_ids), 'candidate_u16_table'),
+        'candidate_officer_ids_in_table_order': tuple(candidate_ids),
+        'candidate_count_u8': len(candidate_ids),
+        'score_rows': tuple(rows),
+        'comparison': 'replace only when score_u16 > best_score_u16',
+        'tie_keeps_first_table_entry': True,
+        'return_value_u16': int(best_id),
+        'best_score_u16': int(best_score),
+        'rng_calls': (),
+        'writes': (),
+    }
+
+
 def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     state: Any,
     battle: Any,
@@ -4861,11 +5063,11 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     otherwise ``0x0805AA40`` unlinks it from the mode ring.  If outgoing
     bit ``0x20`` is clear, ``0x0805DBFC`` returns immediately and the next ring
     node remains the fresh head without init reconstruction.  If that bit is
-    set, exactly one remaining root is covered, including the init-entry active
-    save/reset/first-empty rebuild/restore sequence.  The bit-``0x20``
-    count-greater-than-one selector, resource-carry bit, two-candidate manual
-    linked chooser, and nonzero ``r2/r3`` branches remain explicit native
-    boundaries.
+    set, one or more remaining active roots are covered, including the
+    deterministic ``0x0805D8B4`` automatic/delegated selector and init-entry
+    active save/reset/first-empty rebuild/restore sequence.  The multi-root
+    manual/nondelegated widget, resource-carry bit, two-candidate manual linked
+    chooser, and nonzero ``r2/r3`` branches remain explicit native boundaries.
     """
     root_id = int(root_officer_id)
     dest = int(destination_mode)
@@ -4971,50 +5173,109 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
             f'0x0803FE9C mode {source_mode} head is not ordinary root {root_id}'
         )
     successor_id = read_u16(root_before, 0x0C)
-    successor: Any | None = None
-    successor_unit: Any | None = None
-    successor_before = b''
-    successor_start = -1
     same_mode_successor_present = successor_id != 0xFFFF
     outgoing_bit20 = bool(read_u16(root_before, 0x1A) & 0x0020)
-    promotes_single_successor = bool(
-        same_mode_successor_present and outgoing_bit20
-    )
-    if same_mode_successor_present:
-        if not 1 <= successor_id <= 400 or successor_id == root_id:
+    successor_chain_ids: list[int] = []
+    successor_chain_records: dict[int, bytes] = {}
+    successor_chain_seen: set[int] = {root_id}
+    chain_current = int(successor_id)
+    while chain_current != 0xFFFF:
+        if not 1 <= chain_current <= 400 or chain_current in successor_chain_seen:
             raise ValueError(
-                f'0x0805DBFC invalid same-mode successor {successor_id} for root {root_id}'
+                f'0x0805DBFC invalid same-mode successor chain at {chain_current}'
             )
-        successor = _get_officer(state, successor_id)
-        successor_unit = _find_unit(battle, successor_id)
+        successor_chain_seen.add(chain_current)
+        successor = _get_officer(state, chain_current)
+        successor_unit = _find_unit(battle, chain_current)
         if successor is None or successor_unit is None:
             raise ValueError(
-                f'0x0805DBFC successor {successor_id} is not a visible materialized unit'
+                f'0x0805DBFC successor {chain_current} is not a visible materialized unit'
             )
-        successor_start = record_offset(successor_id)
-        successor_before = runtime_before[successor_start:successor_start + 0x1C]
-        if bytes(getattr(successor, 'gba_runtime_b_raw_record', b'') or b'') != successor_before:
+        successor_start = record_offset(chain_current)
+        successor_raw = runtime_before[successor_start:successor_start + 0x1C]
+        if bytes(getattr(successor, 'gba_runtime_b_raw_record', b'') or b'') != successor_raw:
             raise ValueError(
-                f'0x0805DBFC successor {successor_id} runtime-B record/table mirrors diverged'
+                f'0x0805DBFC successor {chain_current} runtime-B record/table mirrors diverged'
             )
-        if read_u16(successor_before, 0x10) != successor_id:
+        if read_u16(successor_raw, 0x10) != chain_current:
             raise ValueError(
-                f'0x0805DBFC successor {successor_id} is not a self-rooted ordinary root'
+                f'0x0805DBFC successor {chain_current} is not a self-rooted ordinary root'
             )
-        successor_mode = ((read_u16(successor_before, 0x1A) >> 8) & 0x07) - 1
+        successor_mode = ((read_u16(successor_raw, 0x1A) >> 8) & 0x07) - 1
         if successor_mode != source_mode:
             raise ValueError(
-                f'0x0805DBFC successor {successor_id} mode {successor_mode} '
+                f'0x0805DBFC successor {chain_current} mode {successor_mode} '
                 f'differs from outgoing mode {source_mode}'
             )
-        if (
-            promotes_single_successor
-            and read_u16(successor_before, 0x0C) != 0xFFFF
-        ):
+        projected_next = _battle_ai_mode_next_0805a890(successor, successor_unit)
+        raw_next = read_u16(successor_raw, 0x0C)
+        if projected_next != raw_next:
             raise ValueError(
-                '0x0805DBFC count-greater-than-one successor selection remains '
-                'outside this boundary'
+                f'0x0805DBFC successor {chain_current} mode-next mirrors diverged: '
+                f'raw={raw_next}, projected={projected_next}'
             )
+        successor_chain_ids.append(chain_current)
+        successor_chain_records[chain_current] = successor_raw
+        chain_current = raw_next
+
+    active_candidate_ids = tuple(
+        officer_id
+        for officer_id in successor_chain_ids
+        if read_u16(successor_chain_records[officer_id], 0x1A) & 0x0008
+    )
+    promotion_selected_id = 0xFFFF
+    successor_selection: dict[str, Any] = {}
+    manual_gate: dict[str, Any] = {}
+    delegated_gate: dict[str, Any] = {}
+    promotes_successor = bool(same_mode_successor_present and outgoing_bit20)
+    if promotes_successor:
+        if not active_candidate_ids:
+            raise ValueError(
+                '0x0805DBFC outgoing bit0x20 with a nonempty mode ring but zero '
+                '0x0805BD98-active candidates remains an unproved native failure shape'
+            )
+        if len(active_candidate_ids) == 1:
+            promotion_selected_id = int(active_candidate_ids[0])
+            successor_selection = {
+                'branch': 'count_one_direct_0805dc66_0805dcee',
+                'return_value_u16': int(promotion_selected_id),
+                'candidate_officer_ids_in_table_order': tuple(active_candidate_ids),
+                'rng_calls': (),
+                'writes': (),
+            }
+        else:
+            manual_gate = _battle_ai_current_officer_gate_0805c5dc(
+                state,
+                battle,
+                root,
+            )
+            delegated_gate = _battle_ai_linked_root_delegated_0805be20(
+                state,
+                battle,
+                root,
+                root_unit,
+            )
+            if bool(manual_gate.get('value', False)) and not bool(delegated_gate.get('value', False)):
+                raise ValueError(
+                    '0x0805DBFC multi-candidate manual/nondelegated successor widget '
+                    '0x0807F5B0/0x080C7850/0x080AF800 remains outside this boundary'
+                )
+            successor_selection = _battle_ordinary_successor_auto_select_0805d8b4(
+                state,
+                active_candidate_ids,
+            )
+            promotion_selected_id = int(
+                successor_selection.get('return_value_u16', 0xFFFF)
+            )
+            if promotion_selected_id not in active_candidate_ids:
+                raise ValueError(
+                    f'0x0805D8B4 returned invalid successor {promotion_selected_id}'
+                )
+    promoted_successor_before = (
+        successor_chain_records[promotion_selected_id]
+        if promotion_selected_id != 0xFFFF
+        else b''
+    )
 
     retired_head_before = read_u16(current_before, 0x1E + dest * 2)
     retired_ids: list[int] = []
@@ -5040,13 +5301,25 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         start = record_offset(officer_id)
         return memoryview(runtime_after)[start:start + 0x1C]
 
+    active_chain_after = list(successor_chain_ids)
+    if promotion_selected_id != 0xFFFF:
+        active_chain_after.remove(promotion_selected_id)
+        active_chain_after.insert(0, promotion_selected_id)
     write_u16(
         current_after,
         source_mode * 2,
-        successor_id if same_mode_successor_present else 0xFFFF,
+        active_chain_after[0] if active_chain_after else 0xFFFF,
     )
     root_after = mutable_record(root_id)
     write_u16(root_after, 0x0C, 0xFFFF)
+    for index, officer_id in enumerate(active_chain_after):
+        write_u16(
+            mutable_record(officer_id),
+            0x0C,
+            active_chain_after[index + 1]
+            if index + 1 < len(active_chain_after)
+            else 0xFFFF,
+        )
 
     if retired_ids:
         write_u16(mutable_record(retired_ids[-1]), 0x0C, root_id)
@@ -5068,10 +5341,9 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     write_u16(root_after, 0x1A, ((source_mode + 1) << 8) | 0x0080)
 
     successor_after: memoryview | None = None
-    if promotes_single_successor:
-        successor_after = mutable_record(successor_id)
+    if promotion_selected_id != 0xFFFF:
+        successor_after = mutable_record(promotion_selected_id)
         write_u16(successor_after, 0x08, read_u16(successor_after, 0x08) & ~0x0400)
-        write_u16(successor_after, 0x0C, 0xFFFF)
         write_u16(successor_after, 0x1A, read_u16(successor_after, 0x1A) | 0x0020)
 
     occupancy_clears: list[dict[str, int]] = []
@@ -5096,38 +5368,38 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     successor_init_reset: dict[str, Any] = {}
     successor_init_insert: dict[str, Any] = {}
     successor_init_active_restore: dict[str, Any] = {}
-    if promotes_single_successor:
+    if promotion_selected_id != 0xFFFF:
         successor_init_active_read = (
             gba_battle_init_entry_active_read_by_officer_080bb5f4(
                 init_after,
-                successor_id,
+                promotion_selected_id,
             )
         )
         init_after = bytes(successor_init_active_read['raw'])
         saved_successor_active = int(successor_init_active_read['active_value'])
         successor_init_reset = gba_battle_init_entry_reset_by_officer_080bb1e4(
             init_after,
-            successor_id,
+            promotion_selected_id,
             scene_active_0201ce48=scene48,
         )
         init_after = bytes(successor_init_reset['raw'])
         successor_init_insert = gba_battle_init_entry_insert_by_officer_080bb178(
             init_after,
-            successor_id,
-            unit_type_code=read_u16(successor_before, 0x1A) & 0x0007,
+            promotion_selected_id,
+            unit_type_code=read_u16(promoted_successor_before, 0x1A) & 0x0007,
             battle_class=source_mode,
             current_city_work_mode_flag=int(current_after[0x10]),
             fd20_flag=0,
         )
         if not bool(successor_init_insert.get('real_entry', False)):
             raise ValueError(
-                '0x080BB178 count-one successor promotion found no free real init entry'
+                '0x080BB178 successor promotion found no free real init entry'
             )
         init_after = bytes(successor_init_insert['raw'])
         successor_init_active_restore = (
             gba_battle_init_entry_active_write_by_officer(
                 init_after,
-                successor_id,
+                promotion_selected_id,
                 active=bool(saved_successor_active),
                 guard_0805c290=bool(
                     read_u16(successor_after, 0x1A) & 0x0800
@@ -5172,9 +5444,7 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
                 low_after, changes = _special_terrain_rewrite_0f_to_0c(low_after, x, y)
                 map_sweep_changes.extend(changes)
 
-    affected_ids = {root_id} | set(retired_ids)
-    if promotes_single_successor:
-        affected_ids.add(successor_id)
+    affected_ids = {root_id} | set(retired_ids) | set(successor_chain_ids)
     changed_ids = tuple(
         officer_id
         for officer_id in sorted(affected_ids)
@@ -5228,15 +5498,19 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
 
     root_unit.linked_member_officer_ids = []
     mode_heads = dict(getattr(battle, 'mode_first_officers', {}) or {})
-    if same_mode_successor_present:
-        mode_heads[source_mode] = int(successor_id)
+    if active_chain_after:
+        mode_heads[source_mode] = int(active_chain_after[0])
     else:
         mode_heads.pop(source_mode, None)
     battle.mode_first_officers = mode_heads
     mode_next = dict(getattr(battle, 'mode_next_by_officer', {}) or {})
     mode_next.pop(root_id, None)
-    if promotes_single_successor:
-        mode_next[successor_id] = -1
+    for index, officer_id in enumerate(active_chain_after):
+        mode_next[officer_id] = (
+            int(active_chain_after[index + 1])
+            if index + 1 < len(active_chain_after)
+            else -1
+        )
     battle.mode_next_by_officer = mode_next
     linked_groups = dict(getattr(battle, 'linked_root_groups', {}) or {})
     linked_groups.pop(root_id, None)
@@ -5283,16 +5557,22 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         'linked_next_required_ffff': True,
         'same_mode_next_before_apply': int(successor_id),
         'same_mode_successor_count_after_root_remove_08040834': (
-            1 if promotes_single_successor else None
+            len(active_candidate_ids) if promotes_successor else None
         ),
         'dbfc_bit20_gate_nonzero_0805bea8': bool(outgoing_bit20),
-        'dbfc_count_scan_08040834_called': bool(promotes_single_successor),
+        'dbfc_count_scan_08040834_called': bool(promotes_successor),
         'dbfc_early_return_bit20_zero': bool(
             same_mode_successor_present and not outgoing_bit20
         ),
-        'same_mode_successor_promotion_0805dbfc': bool(promotes_single_successor),
+        'same_mode_chain_before_0805aa40': tuple(successor_chain_ids),
+        'same_mode_chain_after_0805aa40_0805a924': tuple(active_chain_after),
+        'active_candidate_ids_08040834': tuple(active_candidate_ids),
+        'manual_gate_0805c5dc': dict(manual_gate),
+        'delegated_gate_0805be20': dict(delegated_gate),
+        'successor_selection_0805d8b4': dict(successor_selection),
+        'same_mode_successor_promotion_0805dbfc': bool(promotion_selected_id != 0xFFFF),
         'promoted_successor_officer_id': (
-            int(successor_id) if promotes_single_successor else 0xFFFF
+            int(promotion_selected_id)
         ),
         'retired_chain_before': tuple(retired_ids),
         'retired_mode_head_before': int(retired_head_before),
@@ -5348,7 +5628,9 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         'rng_changed': rng_before is not None and rng_after is not None and rng_before != rng_after,
         'saved_lr_return_no_semantic_value': True,
         'excluded_open_branches': (
-            '0x0805DBFC_count_greater_than_one_successor_selector',
+            '0x0805DBFC_multi_candidate_manual_nondelegated_widget',
+            '0x0805DBFC_nonempty_ring_zero_active_candidate_failure',
+            '0x0200FDD8_nonzero_skip_0805dbfc_tail',
             '0x0805DD80_linked_successor_promotion',
             '0x0805E2E0_supply_bit_0x0040',
             '0x0805E788_r2_r3_nonzero',
@@ -6284,8 +6566,8 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                         )
                         if not manual_root_promotes_successor_0805dbfc:
                             raise ValueError(
-                                '0x08058064 first-root mark-0 requires the proved '
-                                '0x0805DBFC exactly-one-successor ordinary-root branch'
+                                '0x08058064 first-root mark-0 reaches the still-open '
+                                '0x0805DBFC multi-candidate manual/nondelegated widget'
                             )
 
                     city_list_mapping = {
