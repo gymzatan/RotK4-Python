@@ -304,6 +304,42 @@ def _sync_city_garrison_summary(state: GameState, city: City) -> None:
     _sync_city_soldiers_raw_080a8724(city, total // 100)
 
 
+def _mirror_city_soldiers_100_to_table(state: GameState) -> None:
+    """Mirror every city's derived +0x16 soldiers/100 into the central city
+    runtime table so the object raw and ``state.gba_city_runtime_table_raw``
+    stay in sync.
+
+    ``_sync_city_garrison_summary`` refreshes each city object's +0x16 from the
+    current garrison every turn, but the central table is only materialized once
+    at scenario load and then selectively patched, so its +0x16 drifts.  The
+    battle retreat-city selector (``0x080A8724`` via ``0x08057AA8``) reads the
+    central table and requires it to match the object mirror; without this sync a
+    source city whose garrison soldiers changed since load fails that check.
+    Only the +0x16 halfword is written here; every other field is already kept in
+    sync by its own mutation path, and the byte-level divergence is confined to
+    +0x16.
+    """
+    table = getattr(state, "gba_city_runtime_table_raw", b"")
+    if not isinstance(table, (bytes, bytearray)) or not table:
+        return
+    tbl = bytearray(table)
+    changed = False
+    for city in list(getattr(state, "cities", []) or []):
+        cid = int(getattr(city, "id", -1))
+        if cid < 0:
+            continue
+        off = cid * GBA_CITY_RUNTIME_RECORD_SIZE + GBA_CITY_SOLDIERS_OFFSET
+        if off + 2 > len(tbl):
+            continue
+        raw = _raw_bytes(getattr(city, "gba_runtime_raw_record", b""), GBA_CITY_RUNTIME_RECORD_SIZE)
+        soldiers_raw = raw[GBA_CITY_SOLDIERS_OFFSET:GBA_CITY_SOLDIERS_OFFSET + 2]
+        if tbl[off:off + 2] != soldiers_raw:
+            tbl[off:off + 2] = soldiers_raw
+            changed = True
+    if changed:
+        state.gba_city_runtime_table_raw = bytes(tbl)
+
+
 def repair_state_links(state: GameState) -> dict[str, int]:
     counts = {"force_cities": 0, "force_officers": 0, "city_officers": 0, "policy_slots": 0, "governors": 0, "draft_pool": 0, "officer_status_b09": 0}
     cities = {int(c.id): c for c in list(getattr(state, "cities", []) or [])}
@@ -353,6 +389,7 @@ def repair_state_links(state: GameState) -> dict[str, int]:
         _sync_city_garrison_summary(state, city)
         if int(city.draft_pool) != before:
             counts["draft_pool"] += 1
+    _mirror_city_soldiers_100_to_table(state)
     return counts
 
 

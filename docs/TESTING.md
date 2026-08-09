@@ -132,7 +132,7 @@ turn-order 接入和零 RNG 消耗。
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
 海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前实际
-结果为 battle `85/85`、strategic `227/227`。即时撤退 fixture 固定
+结果为 battle `86/86`、strategic `227/227`。即时撤退 fixture 固定
 `0x08057008/0x0805ECA4/0x0805EA54/0x0805E820/0x0805CD38/0x08041028` 完整 body、
 BL 顺序、全部 direct caller 与 saved-LR epilogue；执行覆盖玩家取消零写、
 root-active 整 mode-ring、非 active 单 selected、members-first/root-last 战略插城、
@@ -216,6 +216,13 @@ COM `war_launch` init-work 与 materialized 单位的一致性由
 与 materialize 的 `_city_defender_rows(cap=5)` 一致，mode-ring `0x0805A890` 链在最后
 一个已物化 root 处终止，不指向未部署驻将；该守卫可捕获旧的 11-slot 上限（会把已
 部署 head 连到未物化武将并使 `0x0803FE9C` 严格 resolver 崩溃）。
+COM `war_launch` source city 的 city record `+0x16`（`CITY_RT_SOLDIERS_100`）
+record<->table 镜像同步由 `audit_war_launch_source_city_soldiers_100_table_mirror_sync`
+固定：normalize（`repair_state_links` 末尾）与 `gba_war_launch_apply`（materialize 之后）
+两条路径都用 `_mirror_city_soldiers_100_to_table` 把每座城市对象 `+0x16` 镜像进中央
+`gba_city_runtime_table_raw`（不改 `+0x02/+0x03` 链）。fixture 先制造 `+0x16` 发散再
+断言两条路径都令对象与中央表切片逐字节一致，使退却选城 `0x08057AA8 -> 0x080A8724`
+的 object==table 检查通过。
 strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 call-site BL、
 两个 direct caller 和 saved-LR；side `1` 执行 mode `0..5`，只读取 mode `4/5` head。
 有城形态以 mode `4` active→inactive 链固定 saved-next、inactive selector 零调用、

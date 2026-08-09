@@ -408,6 +408,13 @@ runtime 结果。
   随后才安置参战武将。
 - city head 与 runtime-A next/city lane 同步 object record 和 live central table；
   六剧本长期 fixture 每月检查 cycle、越界和跨城重复，问题数为 0。
+- city record `+0x16`（`CITY_RT_SOLDIERS_100`，u16 兵士/100）的 object<->central-table
+  镜像同步已闭合：`normalize._mirror_city_soldiers_100_to_table` 只把每座城市对象
+  `+0x16` halfword 镜像进 `gba_city_runtime_table_raw`（不动 `+0x02/+0x03` 链），在
+  `repair_state_links` 末尾与 `gba_war_launch_apply` 的 materialize 之后调用，使
+  war_launch source finalizer 减兵与回合派生兵刷新后的对象/表镜像一致；战斗退却
+  选城 `0x08057AA8 -> 0x080A8724` 的逐字节 object==table 检查因此通过。officer/
+  battle-unit runtime-B 表的同类镜像（`0x0805C15C`、`0x0805AD1C`）仍开放。
 
 排除项：俘虏和战后每名武将的全部上层命运分支仍按各自边界调查；这不等于整个
 战斗结算或战场 COM 已闭合。
@@ -782,13 +789,16 @@ runtime 结果。
 
 - ROM-anchored strategic audit：`227/227`，其中新增 settlement equipment helper
   固定 `0x080A9550/0x080A963C/0x080A9734` 的 body/BL、ROM 静态 cap 和饱和写回。
-- ROM-anchored battle gameplay audit：`85/85`；其中新增
+- ROM-anchored battle gameplay audit：`86/86`；其中新增
   `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc` 固定 `0x0805DBFC`
   count==0 的原生错误下游（`0x0805D8B4(0) -> 0xFFFF`、`0x0805DCEE` 无守卫、
   `0x0805A68C` 的 `0x020159AC + officer*0x1C` 越界写经 EWRAM 镜像落到表基址减 2）；
   `audit_war_launch_defender_init_work_deploy_cap` 固定 COM `war_launch` init-work
   defender 行按 `GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5` 生成、mode-ring 终止且不指向未
   物化驻将（回归守卫可捕获旧的 11-slot cap）；
+  `audit_war_launch_source_city_soldiers_100_table_mirror_sync` 固定 normalize
+  （`repair_state_links`）与 COM `war_launch` 两条路径都把 city `+0x16` 镜像进中央
+  city runtime table，使退却选城 `0x08057AA8 -> 0x080A8724` 的 object==table 检查通过；
   C00C/C200 focused fixture 覆盖
   body/BL、chooser/widget/command、load-success init-work raw diff 和 executable
   C3FC→C200→BD8C bridge；BC54 fixture 覆盖 17 个 BL、三类 target、五个 reject
@@ -838,10 +848,17 @@ runtime 结果。
   encode/decode/re-encode 闭合。
 - strategic COM focused smoke：`problem_count 0`；受版本控制 Python in-memory
   compile：`110/110`。
-- fixed-seed target-slot long-run：六剧本、216 个月、`4/4` fixture；planner
-  `4114`、决策 `2188`、RNG 请求 `772647`，全部 slot/raw/chain invariant 为 0。
-- all-scenario turn regression：六剧本、72 个月、`5/5` fixture，RNG 调用
-  `154109`。
+- fixed-seed target-slot long-run：strategic planner/slot 逻辑在其声明范围内闭合
+  （planner `4114`、决策 `2188`、RNG 请求 `772647`、slot/raw/chain invariant 均为
+  0）；但 `gba_turn_regression.py --target-slots` 的完整 live 运行当前在 scenario=0
+  step=5 date=190/5 崩溃于 war_launch `0x0805AD1C officer runtime-B record/table
+  mirrors diverged`（officer runtime-B 表镜像边界，pre-existing；git stash 在 HEAD
+  净树复现同一崩溃，与本轮 city `+0x16` 修复无关）。
+- all-scenario turn regression：`gba_turn_regression.py`（默认与 `--forbid-rom`）的
+  live 运行原在首个 COM 战争崩溃 `0x080A8724 city 21 record/table mirrors diverged`；
+  本轮 normalize/war_launch 的 city `+0x16` 镜像同步已修复该边界，现推进过后崩溃于
+  更深的独立战场 COM 边界 `0x0805C15C requires root battle-unit +0x1A for officer 17`
+  （officer/battle-unit runtime-B 物化边界）。
 - all-scenario full-game regression：`0/6` 在 600 个月内完成；六剧本最终
   owned/neutral 分别为 `4/39`、`3/40`、`2/41`、`3/40`、`0/43`、`18/25`。
   这是中立/空城 COM 路径仍开放的失败证据。
@@ -853,7 +870,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `85/85`、strategic audit `227/227`、四语言 battle UI、四语言
+- battle gameplay `86/86`、strategic audit `227/227`、四语言 battle UI、四语言
   interactive flow 和四语言 battle save/load audit 通过；全部 110 个受版本控制 Python
   文件的 in-memory compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。

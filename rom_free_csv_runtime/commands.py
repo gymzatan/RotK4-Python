@@ -9562,6 +9562,21 @@ def gba_war_launch_apply(
             launch_packet=packet,
         )
 
+    # Native keeps a single backing city runtime table.  The source finalizer
+    # reduced the source city soldiers (+0x16) above and defender materialization
+    # can reduce the target city, but both mutate only the object mirror.  Mirror
+    # the derived soldiers (+0x16) column back into the central city runtime table
+    # before the immediate battle scene reads it, so the retreat-city selector
+    # (0x08057AA8 -> 0x080A8724) sees matching object/table mirrors.  Only +0x16
+    # is written; the city head/chain (+0x02/+0x03) mirrors are already kept in
+    # sync by their own owned-officer paths.
+    if state is not None:
+        try:
+            from .normalize import _mirror_city_soldiers_100_to_table
+        except Exception:  # pragma: no cover - standalone uploaded-file layout
+            from normalize import _mirror_city_soldiers_100_to_table  # type: ignore
+        _mirror_city_soldiers_100_to_table(state)
+
     battle_route_work: dict[str, object] = {}
     if selected:
         try:

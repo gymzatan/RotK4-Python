@@ -129,17 +129,26 @@ git merge-base --is-ancestor 9339834500003ac983e4f8fba7b73c5f7334a34a HEAD
   判定，`battle_gameplay_audit.py` 新增
   `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc`。
 
-本次已修复 COM `war_launch` 战场部署的 init-work<->materialized-unit 一致性：init-work
-defender 行改用每侧部署 unit 上限 `GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5`
-（`battle_init.py`），mode-ring 在最后一个已物化 root 处终止。turn regression 因此推进
-过首个 COM 战争，现于新边界崩溃 `0x080A8724 city 21 record/table mirrors diverged`。
-已精确定位：发散仅在 city record `+0x16`（`CITY_RT_SOLDIERS_100`，派生自驻将
-`unit_soldiers` 之和）；source city 21 对象 record `+0x16`=166（战前移出 4 名武将后
-重算），中央 `gba_city_runtime_table_raw` `+0x16`=249（陈旧）。即 war_launch 战前移出
-source 武将时重编对象 cached raw 却未同步中央 city table。
+本次已修复 war_launch source city（及全部城市）的 city record `+0x16`
+（`CITY_RT_SOLDIERS_100`，u16 兵士/100）record<->table 镜像同步：新增
+`normalize._mirror_city_soldiers_100_to_table(state)`，只把每座城市对象 `+0x16`
+halfword 镜像进中央 `gba_city_runtime_table_raw`（不动 `+0x02/+0x03` 链），在
+`repair_state_links` 末尾（每回合边界/存档载入）与 `gba_war_launch_apply` 的
+materialize 之后（即时战斗前）调用。战斗退却选城 `0x08057AA8 -> 0x080A8724` 的逐
+字节 object==table 检查因此对 war_launch source finalizer 减兵后的 source city 通过；
+`battle_gameplay_audit.py` 新增 `audit_war_launch_source_city_soldiers_100_table_mirror_sync`
+（现 86 项）。turn regression 因此推进过 `0x080A8724` city `+0x16` 边界。
 
-下一轮优先修复该 city record<->table 镜像同步边界以继续推进 turn regression；或从
-战场 COM 的其余独立边界中选择一个完整闭环，不并入其他分支：`0x0805815C` 其余分支
+新边界属于同类的 officer/battle-unit runtime-B record<->table 镜像：`gba_turn_regression.py`
+默认与 `--forbid-rom` 现崩溃于 `0x0805C15C requires root battle-unit +0x1A for officer
+17`（`gba_battle_taiki_kaifuku_0804c990 -> _battle_ai_linked_root_action_ended_0805c15c`）；
+`--target-slots` 仍崩溃于 `0x0805AD1C officer runtime-B record/table mirrors diverged`
+（scenario=0 step=5，pre-existing，与本轮 city 镜像无关，git stash 在 HEAD 净树复现
+同一崩溃）。
+
+下一轮优先修复 officer/battle-unit runtime-B record<->table 镜像同步
+（`0x0805C15C`、`0x0805AD1C`）以继续推进 turn regression；或从战场 COM 的其余独立
+边界中选择一个完整闭环，不并入其他分支：`0x0805815C` 其余分支
 （bit `0x20` 非零/选城/class `1/2/4/5`）、`0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
 出阵 editor/materialize、`0x080506E4` 决战 continuation、manual support selector，或
 dynamic metric 后仍有同 mode 后继。
@@ -302,11 +311,13 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   （count==0 时 `0x0805D8B4` 返回 `0xFFFF`，无守卫 `0x0805DCEE` apply tail 经
   `0x0805A68C` 越界写，`0xFFFF` 经 EWRAM 镜像落到 runtime-B 表基址减 2），严格
   实现在真实首写前拒绝。
-- 当前 battle gameplay audit `85/85`、strategic COM smoke `problem_count 0`、
+- 当前 battle gameplay audit `86/86`、strategic COM smoke `problem_count 0`、
   受跟踪 Python in-memory compile `110/110`。六剧本 72 个月 turn regression
-  （`--forbid-rom`）与 target-slot（`--target-slots`）在当前 HEAD 于 war_launch
-  战场 COM 及 strategic COM 未闭合路径崩溃（`0x0805A890 ... outside the
-  materialized ring` 等），已用 git stash 在纯净树复现，确认与本轮改动无关。
+  （默认与 `--forbid-rom`）现推进过 city `+0x16` 边界后崩溃于战场 COM
+  `0x0805C15C requires root battle-unit +0x1A for officer 17`；target-slot
+  （`--target-slots`）仍崩溃于 `0x0805AD1C officer runtime-B record/table mirrors
+  diverged`。两处均为 officer/battle-unit runtime-B 表镜像边界，已用 git stash 在
+  HEAD 净树复现，确认与本轮 city `+0x16` 修复无关。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
   battle save/load 和 war-flow UI 均通过；war-flow 的资源写回 fixture 已同步 object
   与 authoritative city raw table，不再由战前武将移除时的 raw hydrate 覆盖测试输入。
