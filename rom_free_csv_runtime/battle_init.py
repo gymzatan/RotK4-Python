@@ -731,11 +731,24 @@ def gba_battle_project_runtime_b(
     linked_root_officer_id: int = -1,
     linked_next_officer_id: int = -1,
     mode_next_officer_id: int = -1,
+    deployed_active_head_08047770: bool = False,
 ) -> int:
-    """Project confirmed battle runtime-B fields onto one Python Officer."""
+    """Project confirmed battle runtime-B fields onto one Python Officer.
+
+    ``0x08047770`` writes the selected deployment coordinate and then calls
+    ``0x0805BDD0(officer, 1)``.  The latter resolves ``+0x10`` to the linked
+    root and sets root ``+0x1A bit 0x08``.  Init-work projection happens before
+    that apply, so callers must opt in only after the visible root is deployed.
+    """
     x_i = max(0, min(GBA_BATTLE_WIDTH - 1, int(x)))
     y_i = max(0, min(GBA_BATTLE_HEIGHT - 1, int(y)))
     flags1a = gba_battle_flags1a_from_unit(unit_type_code, battle_class, base_flags=int(getattr(officer, 'battle_runtime_flags1a', 0) if int(getattr(officer, 'battle_runtime_flags1a', -1)) >= 0 else 0))
+    if bool(deployed_active_head_08047770):
+        officer_id = int(getattr(officer, 'id', -1))
+        root_id = int(linked_root_officer_id) if int(linked_root_officer_id) >= 0 else officer_id
+        if officer_id < 0 or root_id != officer_id:
+            raise ValueError('0x08047770 active-head projection requires the linked root')
+        flags1a |= 0x0008
     officer.battle_runtime_x = x_i
     officer.battle_runtime_y = y_i
     officer.battle_runtime_b12 = max(0, min(0xFFFF, int(troop_gauge)))

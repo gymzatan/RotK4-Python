@@ -410,6 +410,12 @@ runtime 结果。
 - `0x0804CBD4` 按 `0x081E47D4` 两组模式表构造带 `0xFF` 终止符的 mode order。
 - 接纳 mode ring 时按 `0x0805B6F8 -> 0x0805B070` 写 linked-root readiness；
   船战地图类、骑兵、冲车/发石车和 `runtime-B +0x14/+0x15` 分支均保留。
+- `0x0805BD98` 不是 root identity predicate：它先经 `0x0805A6B8 -> 0x0805A68C`
+  解析 linked root 及其 runtime-B record，再测试 `+0x1A bit 0x08`；root identity
+  由独立的 `0x0805A708` 判断，因此 member 读取的是 root 的 active-head bit。
+- `0x0805BDD0(root,value)` 已按 ROM 接为 bit `0x08` 的精确 set/clear；
+  `0x08047770` 只在可见部署坐标写入后调用它置位。init-work projection 不提前置位，
+  初始部署和 `出陣` materialize 只写可见 root，member 通过 root 继承该判定。
 - `0x08023594` 先取自身战力十分之一；有邻敌时执行邻敌和减自身的 capped subtract，
   再加 linked-root 最大有效智力乘 50；无邻敌时只返回自身项。
 - `0x0800BEF4` 的 mode 候选为稳定降序；`0x08023780` 的 preview/pass1、五项
@@ -723,6 +729,9 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 - battle gameplay `81/81`、四语言 battle UI、四语言 interactive flow 和四语言
   battle save/load audit 通过；本轮直接修改的三个 Python 文件 `py_compile` 通过；
   battle command-label regression 为 `34/34`，command-surface regression 为 `28/28`。
+- linked-root active-head focused fixture 已固定 `0x0805BD98/0x0805BDD0/0x08047770`
+  的完整 body、BL、七个 setter direct caller、可见部署时点、member 继承和 manual
+  mark-0 退却的真实 `0x0428 -> 0x04A8` raw 差分。
 - `gba_battle_ai_regression.py` 当前在 scene-loop fixture 因 battle init-work raw
   mirror 未物化而被 `0x0804C818` 严格路径拒绝；command corpus 的 0x64-byte
   current-city-work raw 已显式物化，target-resolution 边界不负责合成剩余 mirror，
@@ -730,9 +739,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 - `gba_battle_resource_regression.py` 因本地提取素材
   `data/battle_terrain_resources/resource_02D.bin` 缺失而失败；不把该二进制素材提交
   到协作仓库。
-- `war_flow_ui_audit.py` 当前在 chs reinforcement writeback fixture 失败：期望金
-  `880`，实际 `3280`；未含当前工作树改动的 `8d444c3` 只读 archive 独立复现
-  同一失败，因而不是 init-active 改动引入，也不能继续列为通过。
+- `war_flow_ui_audit.py` 的中简、中繁、日文、英文全部战争入口与资源写回通过。
 - 68 个根级脚本的 source py_compile 和 package import 均通过；package manifest
   `scripts=68, expected=4/4`。
 - source-only entrypoint 为 `12/19`；七个红项是 quality-corpus、playthrough、

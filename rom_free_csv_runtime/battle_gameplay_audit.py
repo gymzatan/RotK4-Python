@@ -412,7 +412,7 @@ GBA_BATTLE_COM_ROM_ANCHOR_SHA256 = {
     "08040AC0_mode_linked_root_collector": (battle_loop_module.GBA_BATTLE_MODE_LINKED_ROOT_COLLECTOR_ADDR, "2a94cee042a4a06e2f06ebebd8015c1235dc26ddf045eb4181d545f38eab8687"),
     "08040674_mode_weighted_b15_average": (battle_loop_module.GBA_BATTLE_MODE_WEIGHTED_B15_AVERAGE_ADDR, "dd2989b5f59a28d0eef3f038cb7efc4f9aa7494b746eb15797e1b7c21f8dff4a"),
     "0805BD18_officer_side_getter": (battle_loop_module.GBA_BATTLE_OFFICER_SIDE_GETTER_ADDR, "4c0a95962e8715684234d88907f891cec169691292ca557ea865406f41f9bf18"),
-    "0805BD98_linked_root_head_test": (battle_loop_module.GBA_BATTLE_LINKED_ROOT_HEAD_TEST_ADDR, "7ac3a5be685846814dca9de172851c302f2672a9f130d20c0dc3bdaae0a25d79"),
+    "0805BD98_linked_root_active_head_test": (battle_loop_module.GBA_BATTLE_LINKED_ROOT_ACTIVE_HEAD_TEST_ADDR, "7ac3a5be685846814dca9de172851c302f2672a9f130d20c0dc3bdaae0a25d79"),
     "0805C5DC_current_officer_gate": (battle_loop_module.GBA_BATTLE_CURRENT_OFFICER_GATE_ADDR, "ee59fe91e191e0939b38b22a5faeff4e5eaf0ee69d1e39d0e91cf9407a7b3f3d"),
     "0805BEA8_runtime_b_head_active_bit": (battle_loop_module.GBA_BATTLE_RUNTIME_B_HEAD_ACTIVE_BIT_ADDR, "0d58fa3933f7b4fee61b7d7f2cbb397c284483434f930c286f319c973030e7ca"),
     "0805C0DC_runtime_b_supply_carry_bit": (battle_loop_module.GBA_BATTLE_RUNTIME_B_SUPPLY_CARRY_BIT_ADDR, "dfb4b2dc52a55665822ec7c1922e63652febf45d6ee1a0a90c5a024cd60dccc4"),
@@ -536,6 +536,8 @@ GBA_BATTLE_TAIKI_0805B23C_BL_CALLS = (
 )
 
 GBA_BATTLE_INIT_ACTIVE_ROM_BODY_SHA256 = {
+    "08047770_deploy_xy_and_active_head_apply": (0x08047770, 0x08047878, "ab5b39f098b0e99394c16f63b7d4234195d4bcc1fae5fbfa99f4cee0772a6a45"),
+    "0805BDD0_linked_root_active_head_setter": (0x0805BDD0, 0x0805BE20, "98945a17611545fd2c827e8c2cf4c349b4517bb1915986ba13fc1c359a68ea5a"),
     "080BA424_init_entry_active_set": (0x080BA424, 0x080BA464, "9d63cc2c8924f410434546c88af131762cdcf88e6326146085047871caac2bef"),
     "080BA464_init_entry_active_clear": (0x080BA464, 0x080BA478, "c2b8fbc9785c8a1c1d3bfecb84c051a62eec3b5bb2c82f864d7114244f5be648"),
     "080BA478_init_entry_active_get": (0x080BA478, 0x080BA48C, "b6ea27c36633a2f8e82d499be3f5bbecb4a2ac9a6d52d25a9ebee5b480e26311"),
@@ -547,6 +549,25 @@ GBA_BATTLE_INIT_ACTIVE_ROM_BODY_SHA256 = {
     "080BB774_init_active_clear_all": (0x080BB774, 0x080BB7C8, "a5ff851841adce52f41d5716bc38ea294bc93ad0be353f47b78e1cfeb4fd1b99"),
     "080BB7C8_init_active_summary_rebuild": (0x080BB7C8, 0x080BBD6C, "b9dd87e9e804f0ee2dbe4f716cd3523dfc3822042b3c4e6df19ca40971668954"),
 }
+
+GBA_BATTLE_DEPLOY_XY_08047770_BL_CALLS = (
+    (0x08047792, 0x0805A7C4), (0x080477A6, 0x0805C10C),
+    (0x080477B2, 0x0805BDD0), (0x080477DA, 0x0805AB40),
+    (0x080477EA, 0x08007AB4), (0x080477FC, 0x0805B2E4),
+    (0x08047808, 0x08007AF4), (0x0804781C, 0x08009040),
+    (0x0804782E, 0x0805BED8), (0x08047854, 0x0805BF08),
+    (0x08047860, 0x0805BF08), (0x0804786C, 0x0803E078),
+)
+
+GBA_BATTLE_LINKED_ROOT_ACTIVE_SETTER_0805BDD0_BL_CALLS = (
+    (0x0805BDF0, 0x0805A6B8), (0x0805BDFC, 0x0805B95C),
+    (0x0805BE08, 0x0805A6B8), (0x0805BE14, 0x0805B99C),
+)
+
+GBA_BATTLE_LINKED_ROOT_ACTIVE_SETTER_0805BDD0_DIRECT_CALLERS = (
+    0x080477B2, 0x0805CDFC, 0x0805D16A, 0x0805D176,
+    0x0805DF1A, 0x0805ED8E, 0x08072676,
+)
 
 GBA_BATTLE_EARLY_GATE_ROM_BODY_SHA256 = {
     "08009070_owner_human_predicate": (0x08009070, 0x080090AC, "eeceb091b531b241a4b0ec2a4e40c1d1ad14509ed703ab39d04f6a489ec290c5"),
@@ -807,6 +828,7 @@ GBA_BATTLE_GROUP_EXIT_ROM_BODY_SHA256 = {
     "08057A20_force_head_no_city_group_exit": (0x08057A20, 0x08057AA8, "c5c4217c368087d4274edcead35aebdb9ef7b65c53bdf6889c2ebded5a52b2f3"),
     "0805AA40_active_mode_remove": (0x0805AA40, 0x0805AB40, "99703ea3823d781e97dd638b68b09a3a2d7be6fb802dc3cba6e4da2c78772071"),
     "0805AC1C_linked_member_detach": (0x0805AC1C, 0x0805ACF8, "09adea92e4120e6f0f1f66f3cd3c5cd60414df783b843d4f174ef62468ecdf1d"),
+    "0805BD98_linked_root_active_head_test": (0x0805BD98, 0x0805BDD0, "818f93014294593d85ce0c2308a340b996bf51899af8c3e26d9f4d146019b6c2"),
     "0805C71C_retired_list_insert": (0x0805C71C, 0x0805C7F0, "363ed48d2d32b52b8c51d9c33f2d982b463b5a2daae453a0db003bd8cd5ad798"),
     "0805CF0C_exit_runtime_clear": (0x0805CF0C, 0x0805D044, "da99143579d8c835ca737f5de116cc14177ebfc297b521f81c2d05095e29835d"),
     "080BB1E4_init_entry_reset_by_officer": (0x080BB1E4, 0x080BB24C, "a8b5b4efe75336d1f2c8156ba46a52b1ac333f998c43311c4eb40001973baba9"),
@@ -899,6 +921,10 @@ GBA_BATTLE_GROUP_EXIT_BL_CALLS = {
         (0x08057A9C, 0x0805E788),
     ),
     0x0805E080: ((0x0805E098, 0x0805CF0C), (0x0805E0A6, 0x0805C71C)),
+    0x0805BD98: (
+        (0x0805BDA8, 0x0805A6B8), (0x0805BDB2, 0x0805A68C),
+        (0x0805BDBC, 0x080713A8),
+    ),
     0x0805E788: (
         (0x0805E7B8, 0x0805BC24), (0x0805E7C4, 0x0805DBA4),
         (0x0805E7D0, 0x0805DBD0), (0x0805E7DA, 0x08009040),
@@ -1594,6 +1620,28 @@ def audit_battle_com_rom_function_anchors() -> None:
         actual = hashlib.sha256(blob).hexdigest()
         if actual != expected_sha:
             raise AssertionError(f"{name}: ROM body mismatch {actual} != {expected_sha}")
+    deploy_xy_calls = _thumb_bl_calls_in_range(rom, 0x08047770, 0x08047878)
+    if deploy_xy_calls != GBA_BATTLE_DEPLOY_XY_08047770_BL_CALLS:
+        raise AssertionError(
+            f"0x08047770 deploy XY/apply BL order mismatch: "
+            f"{deploy_xy_calls} != {GBA_BATTLE_DEPLOY_XY_08047770_BL_CALLS}"
+        )
+    linked_root_setter_calls = _thumb_bl_calls_in_range(rom, 0x0805BDD0, 0x0805BE20)
+    if linked_root_setter_calls != GBA_BATTLE_LINKED_ROOT_ACTIVE_SETTER_0805BDD0_BL_CALLS:
+        raise AssertionError(
+            f"0x0805BDD0 linked-root setter BL order mismatch: "
+            f"{linked_root_setter_calls} != {GBA_BATTLE_LINKED_ROOT_ACTIVE_SETTER_0805BDD0_BL_CALLS}"
+        )
+    linked_root_setter_callers = tuple(
+        call_site
+        for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+        if _thumb_bl_target(rom, call_site) == 0x0805BDD0
+    )
+    if linked_root_setter_callers != GBA_BATTLE_LINKED_ROOT_ACTIVE_SETTER_0805BDD0_DIRECT_CALLERS:
+        raise AssertionError(
+            f"0x0805BDD0 direct callers mismatch: {linked_root_setter_callers} != "
+            f"{GBA_BATTLE_LINKED_ROOT_ACTIVE_SETTER_0805BDD0_DIRECT_CALLERS}"
+        )
     enemy_handler_ends = {
         0x0802975C: 0x08029784,
         0x08029BD4: 0x08029F04,
@@ -2783,7 +2831,7 @@ def audit_battle_mode_dispatch_order_0804cbd4_08023780() -> None:
     first_unit.mode_next_officer_id = int(second.id)
     second.battle_runtime_mode_next_officer_id = -1
     second_unit.mode_next_officer_id = -1
-    original_rows = battle_loop_module._battle_ai_mode_ring_rows_0803fe9c(fx.state, fx.battle, 0, include_non_heads=False)
+    original_rows = battle_loop_module._battle_ai_mode_ring_rows_0803fe9c(fx.state, fx.battle, 0, include_active_head_bit_clear=False)
     original_ids = tuple(int(off.id) for off, _unit in original_rows)
     original_scored = tuple(
         (off, unit, battle_loop_module._battle_ai_auto_order_score_08023594(fx.state, fx.battle, off, unit))
@@ -2810,8 +2858,18 @@ def audit_battle_mode_dispatch_order_0804cbd4_08023780() -> None:
     first.battle_runtime_b16 = 8
     first.linked_root_officer_id = int(second.id)
     first_unit.linked_root_officer_id = int(second.id)
-    if battle_loop_module._battle_ai_current_mode_skip_reason_08023780(fx.state, fx.battle, first, first_unit, mode_player_controlled=False) != "0x0805bd98_not_linked_root_head":
-        raise AssertionError("0x08023780 linked-root-head skip mismatch")
+    second.battle_runtime_b16 = 8
+    second_unit.runtime_readiness_byte = 8
+    if battle_loop_module._battle_ai_current_mode_skip_reason_08023780(fx.state, fx.battle, first, first_unit, mode_player_controlled=False):
+        raise AssertionError("0x08023780 linked member did not inherit active root bit")
+    second_flags = int(getattr(second, "battle_runtime_flags1a", 0) or 0)
+    second_unit_flags = int(getattr(second_unit, "battle_runtime_flags1a", 0) or 0)
+    second.battle_runtime_flags1a = second_flags & ~0x0008
+    second_unit.battle_runtime_flags1a = second_unit_flags & ~0x0008
+    if battle_loop_module._battle_ai_current_mode_skip_reason_08023780(fx.state, fx.battle, first, first_unit, mode_player_controlled=False) != "0x0805bd98_linked_root_active_head_bit_clear":
+        raise AssertionError("0x08023780 linked-root active-head-bit skip mismatch")
+    second.battle_runtime_flags1a = second_flags
+    second_unit.battle_runtime_flags1a = second_unit_flags
     first.linked_root_officer_id = int(first.id)
     first_unit.linked_root_officer_id = int(first.id)
     first.battle_status_flags = 0x2000
@@ -3364,8 +3422,8 @@ def audit_battle_early_gate_input_and_delegate_0804c818() -> None:
 
     second.linked_root_officer_id = int(second.id)
     second_unit.linked_root_officer_id = int(second.id)
-    align_flags(first, first_unit, 0x0110)
-    align_flags(second, second_unit, 0x0210)
+    align_flags(first, first_unit, 0x0118)
+    align_flags(second, second_unit, 0x0218)
 
     attacker_force = int(fx.battle.attacker_force_id)
     defender_force = int(fx.battle.defender_force_id)
@@ -3400,8 +3458,8 @@ def audit_battle_early_gate_input_and_delegate_0804c818() -> None:
     if not bool(empty_mode.get("value", False)) or not bool(empty_mode.get("empty_ring_returns_one", False)):
         raise AssertionError(f"0x0804C534 empty mode did not return one: {empty_mode}")
 
-    align_flags(first, first_unit, 0x0100)
-    align_flags(second, second_unit, 0x0210)
+    align_flags(first, first_unit, 0x0108)
+    align_flags(second, second_unit, 0x0218)
     partial = battle_loop_module.gba_battle_early_per_step_command_gate_0804c818(
         fx.state,
         fx.battle,
@@ -3418,8 +3476,8 @@ def audit_battle_early_gate_input_and_delegate_0804c818() -> None:
         raise AssertionError(f"0x0804C534 partial-delegation branch mismatch: {partial}")
     if dict(partial.get("delegate_cancel_window_0804c594", {}) or {}):
         raise AssertionError(f"partial-delegation branch incorrectly opened 0x0804C594: {partial}")
-    align_flags(first, first_unit, 0x0110)
-    align_flags(second, second_unit, 0x0210)
+    align_flags(first, first_unit, 0x0118)
+    align_flags(second, second_unit, 0x0218)
 
     # A non-human first officer dispatches immediately when 0x0200FD28 is zero.
     nonhuman_flags = [0] * force_flag_count
@@ -3503,8 +3561,8 @@ def audit_battle_early_gate_input_and_delegate_0804c818() -> None:
         raise AssertionError(f"0x0804C818 delegate-clear order mismatch: {clear_writes}")
 
     # A exact rejects; global bit 0x20 suppresses the whole delegate window.
-    align_flags(first, first_unit, 0x0110)
-    align_flags(second, second_unit, 0x0210)
+    align_flags(first, first_unit, 0x0118)
+    align_flags(second, second_unit, 0x0218)
     a_reject = battle_loop_module.gba_battle_early_per_step_command_gate_0804c818(
         fx.state,
         fx.battle,
@@ -3633,20 +3691,20 @@ def audit_battle_player_entry_selection_end_all_08040340_0804c3fc() -> None:
 
     # 0x08040340: scan_mode 0 rejects delegated roots; scan_mode 1 ignores
     # only that bit while preserving readiness/root/status filters.
-    align_runtime(first, first_unit, readiness=8, flags=0x0100)
-    align_runtime(second, second_unit, readiness=9, flags=0x0100)
+    align_runtime(first, first_unit, readiness=8, flags=0x0108)
+    align_runtime(second, second_unit, readiness=9, flags=0x0108)
     eligible = battle_loop_module.gba_battle_current_mode_no_eligible_08040340(
         fx.state, fx.battle, 0, 0,
     )
     if int(eligible.get("return_value", -1)) != 0 or int(eligible.get("eligible_officer_id", -1)) != int(first.id):
         raise AssertionError(f"0x08040340 first eligible root mismatch: {eligible}")
-    align_runtime(first, first_unit, readiness=8, flags=0x0110)
+    align_runtime(first, first_unit, readiness=8, flags=0x0118)
     delegated_then_second = battle_loop_module.gba_battle_current_mode_no_eligible_08040340(
         fx.state, fx.battle, 0, 0,
     )
     if int(delegated_then_second.get("eligible_officer_id", -1)) != int(second.id):
         raise AssertionError(f"0x08040340 did not continue after delegated first root: {delegated_then_second}")
-    align_runtime(second, second_unit, readiness=9, flags=0x0110)
+    align_runtime(second, second_unit, readiness=9, flags=0x0118)
     player_none = battle_loop_module.gba_battle_current_mode_no_eligible_08040340(
         fx.state, fx.battle, 0, 0,
     )
@@ -3655,15 +3713,15 @@ def audit_battle_player_entry_selection_end_all_08040340_0804c3fc() -> None:
     )
     if int(player_none.get("return_value", -1)) != 1 or int(auto_any.get("return_value", -1)) != 0:
         raise AssertionError(f"0x08040340 scan_mode delegation split mismatch: {player_none} / {auto_any}")
-    align_runtime(first, first_unit, readiness=0, flags=0x0100)
-    align_runtime(second, second_unit, readiness=0, flags=0x0100)
+    align_runtime(first, first_unit, readiness=0, flags=0x0108)
+    align_runtime(second, second_unit, readiness=0, flags=0x0108)
     readiness_none = battle_loop_module.gba_battle_current_mode_no_eligible_08040340(
         fx.state, fx.battle, 0, 1,
     )
     if int(readiness_none.get("return_value", -1)) != 1:
         raise AssertionError(f"0x08040340 zero-readiness filter mismatch: {readiness_none}")
-    align_runtime(first, first_unit, readiness=0, flags=0x0100)
-    align_runtime(second, second_unit, readiness=9, flags=0x0100)
+    align_runtime(first, first_unit, readiness=0, flags=0x0108)
+    align_runtime(second, second_unit, readiness=9, flags=0x0108)
     second.linked_root_officer_id = int(first.id)
     second_unit.linked_root_officer_id = int(first.id)
     linked_member_none = battle_loop_module.gba_battle_current_mode_no_eligible_08040340(
@@ -3673,15 +3731,14 @@ def audit_battle_player_entry_selection_end_all_08040340_0804c3fc() -> None:
     if (
         int(linked_member_none.get("return_value", -1)) != 1
         or len(linked_rows) != 2
-        or bool(linked_rows[1].get("linked_root_head_0805bd98", True))
-        or linked_rows[1].get("readiness_0805b044") is not None
-        or linked_rows[1].get("status_flags1a_u16") is not None
+        or not bool(linked_rows[1].get("linked_root_active_head_0805bd98", False))
+        or int(linked_rows[1].get("readiness_0805b044", -1)) != 0
     ):
-        raise AssertionError(f"0x08040340 linked member was treated as a root head: {linked_member_none}")
+        raise AssertionError(f"0x08040340 linked member did not inherit root bit/readiness: {linked_member_none}")
     second.linked_root_officer_id = int(second.id)
     second_unit.linked_root_officer_id = int(second.id)
-    align_runtime(first, first_unit, readiness=8, flags=0x0900)
-    align_runtime(second, second_unit, readiness=9, flags=0x2100)
+    align_runtime(first, first_unit, readiness=8, flags=0x0908)
+    align_runtime(second, second_unit, readiness=9, flags=0x2108)
     status_none = battle_loop_module.gba_battle_current_mode_no_eligible_08040340(
         fx.state, fx.battle, 0, 1,
     )
@@ -3696,7 +3753,7 @@ def audit_battle_player_entry_selection_end_all_08040340_0804c3fc() -> None:
     # 0x0804C088: hard rejects do not select; status reject consumes the
     # linked-root gauge and sets +0x1A bit 0x80 in decoded and raw mirrors.
     fx.battle.current_selected_officer_id = 0xFFFF
-    align_runtime(first, first_unit, readiness=8, flags=0x0100)
+    align_runtime(first, first_unit, readiness=8, flags=0x0108)
     first.entry_battle_class = 1
     first.battle_entry_battle_class = 1
     first_unit.entry_battle_class = 1
@@ -3710,20 +3767,20 @@ def audit_battle_player_entry_selection_end_all_08040340_0804c3fc() -> None:
     first.battle_entry_battle_class = 0
     first_unit.entry_battle_class = 0
     first_unit.battle_entry_battle_class = 0
-    align_runtime(first, first_unit, readiness=0, flags=0x0100)
+    align_runtime(first, first_unit, readiness=0, flags=0x0108)
     zero_reject = battle_loop_module.gba_battle_validate_activate_selected_unit_0804c088(
         fx.state, fx.battle, int(first.id),
     )
     if int(zero_reject.get("return_value", -1)) != 0:
         raise AssertionError(f"0x0804C088 zero readiness accepted: {zero_reject}")
-    align_runtime(first, first_unit, readiness=8, flags=0x0110)
+    align_runtime(first, first_unit, readiness=8, flags=0x0118)
     delegated_reject = battle_loop_module.gba_battle_validate_activate_selected_unit_0804c088(
         fx.state, fx.battle, int(first.id),
     )
     if int(delegated_reject.get("return_value", -1)) != 0:
         raise AssertionError(f"0x0804C088 delegated unit accepted: {delegated_reject}")
 
-    align_runtime(first, first_unit, readiness=8, flags=0x0900)
+    align_runtime(first, first_unit, readiness=8, flags=0x0908)
     runtime_b_before = bytes(fx.state.gba_officer_runtime_b_table_raw)
     status_reject = battle_loop_module.gba_battle_validate_activate_selected_unit_0804c088(
         fx.state, fx.battle, int(first.id),
@@ -3733,21 +3790,21 @@ def audit_battle_player_entry_selection_end_all_08040340_0804c3fc() -> None:
     root_start = (int(first.id) - 1) * 0x1C
     if changed != (root_start + 0x16, root_start + 0x1A):
         raise AssertionError(f"0x0804C088 status reject runtime-B diff mismatch: {changed}")
-    if int(first.battle_runtime_b16) != 0 or int(first.battle_runtime_flags1a) != 0x0980:
+    if int(first.battle_runtime_b16) != 0 or int(first.battle_runtime_flags1a) != 0x0988:
         raise AssertionError(f"0x0805C194 decoded write mismatch: {status_reject}")
     if int(dict(status_reject.get("message_event", {}) or {}).get("reason_code_u16", -1)) != 0x1F50:
         raise AssertionError(f"0x081E4790 bit-0x0800 reason mismatch: {status_reject}")
     if int(getattr(fx.battle, "current_selected_officer_id", -1)) != 0xFFFF:
         raise AssertionError(f"0x0804C088 status reject selected the unit: {status_reject}")
 
-    align_runtime(first, first_unit, readiness=8, flags=0x2100)
+    align_runtime(first, first_unit, readiness=8, flags=0x2108)
     status_2000_reject = battle_loop_module.gba_battle_validate_activate_selected_unit_0804c088(
         fx.state, fx.battle, int(first.id),
     )
     if int(dict(status_2000_reject.get("message_event", {}) or {}).get("reason_code_u16", -1)) != 0x1F54:
         raise AssertionError(f"0x081E4790 bit-0x2000 reason mismatch: {status_2000_reject}")
 
-    align_runtime(first, first_unit, readiness=8, flags=0x0120)
+    align_runtime(first, first_unit, readiness=8, flags=0x0128)
     bitmap = bytearray((GBA_BATTLE_CELL_COUNT + 7) // 8)
     cell_index = gba_battle_cell_index(int(first_unit.x), int(first_unit.y))
     bitmap[cell_index // 8] |= 1 << (cell_index % 8)
@@ -3765,8 +3822,8 @@ def audit_battle_player_entry_selection_end_all_08040340_0804c3fc() -> None:
 
     # 0x0804AF68: reject is a no-op; accept clears only non-delegated unit
     # readiness/active entries and performs one shared summary rebuild.
-    align_runtime(first, first_unit, readiness=8, flags=0x0100)
-    align_runtime(second, second_unit, readiness=9, flags=0x0110)
+    align_runtime(first, first_unit, readiness=8, flags=0x0108)
+    align_runtime(second, second_unit, readiness=9, flags=0x0118)
     battle_init_module.gba_battle_apply_init_entry_active_write(
         fx.state, fx.battle, int(first.id), active=True,
     )
@@ -3800,8 +3857,8 @@ def audit_battle_player_entry_selection_end_all_08040340_0804c3fc() -> None:
 
     # 0x0804C3FC: bit 0x20 clears the exact 0x7020 family before cursor seed;
     # lower C200/BD8C returns remain explicit and missing input is rejected.
-    align_runtime(first, first_unit, readiness=8, flags=0x0100)
-    align_runtime(second, second_unit, readiness=9, flags=0x0110)
+    align_runtime(first, first_unit, readiness=8, flags=0x0108)
+    align_runtime(second, second_unit, readiness=9, flags=0x0118)
     set_global_flags(0x00007024)
     special = battle_loop_module.gba_battle_player_step_wrapper_0804c3fc(
         fx.state,
@@ -3842,7 +3899,7 @@ def audit_battle_player_entry_selection_end_all_08040340_0804c3fc() -> None:
         pass
     else:
         raise AssertionError("0x0804C3FC missing C200 result selected a fallback")
-    align_runtime(first, first_unit, readiness=0, flags=0x0100)
+    align_runtime(first, first_unit, readiness=0, flags=0x0108)
     no_eligible_wrapper = battle_loop_module.gba_battle_player_step_wrapper_0804c3fc(
         fx.state,
         fx.battle,
@@ -3870,15 +3927,15 @@ def audit_battle_player_selected_unit_step_0804c00c_0804c200() -> None:
             unit.linked_root_officer_id = int(officer.id)
             officer.battle_runtime_b16 = 8
             unit.runtime_readiness_byte = 8
-            officer.battle_runtime_flags1a = 0x0100
-            unit.battle_runtime_flags1a = 0x0100
+            officer.battle_runtime_flags1a = 0x0108
+            unit.battle_runtime_flags1a = 0x0108
             record = bytearray(bytes(getattr(officer, "gba_runtime_b_raw_record", b"") or bytes(0x1C)))
             if len(record) < 0x1C:
                 raise AssertionError("selected-step runtime-B officer record is truncated")
             record[0x0A] = int(unit.x) & 0xFF
             record[0x0B] = int(unit.y) & 0xFF
             record[0x16] = 8
-            record[0x1A:0x1C] = (0x0100).to_bytes(2, "little")
+            record[0x1A:0x1C] = (0x0108).to_bytes(2, "little")
             officer.gba_runtime_b_raw_record = bytes(record)
             table = bytearray(bytes(fx.state.gba_officer_runtime_b_table_raw))
             start = (int(officer.id) - 1) * 0x1C
@@ -4228,7 +4285,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
         table = bytearray(bytes(fx.state.gba_officer_runtime_b_table_raw))
         for side, rows in ((0, fx.attackers), (1, fx.defenders)):
             battle_class = 0 if side == 0 else 3
-            flags = 0x0100 if side == 0 else 0x0400
+            flags = 0x0108 if side == 0 else 0x0408
             for officer, unit in rows:
                 officer.entry_battle_class = battle_class
                 officer.battle_entry_battle_class = battle_class
@@ -4576,11 +4633,11 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
     side = int(battle_loop_module._battle_ai_side_from_mode_0803ff80(mode))
     handler_cases[9] = (fx, {} if side == 1 else {"predicate_return_0803fe74": 0})
     fx = new_occupied_fixture()
-    active = battle_loop_module._battle_ai_mode_linked_root_count_08040ac0(
-        fx.state, fx.battle, 0, include_non_heads=False,
+    active = battle_loop_module._battle_ai_mode_active_head_count_08040ac0(
+        fx.state, fx.battle, 0, include_active_head_bit_clear=False,
     )
     mode0 = battle_loop_module._battle_ai_mode_ring_trace_08040834(
-        fx.state, fx.battle, 0, include_non_heads=False,
+        fx.state, fx.battle, 0, include_active_head_bit_clear=False,
     )
     if int(active.get("count", 0)) > 9 or int(mode0.get("count", 0)) > 4:
         sortie_args: dict[str, Any] = {}
@@ -5119,7 +5176,7 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
     chosen, chosen_unit = fx.attackers[1]
     chosen.linked_root_officer_id = int(fx.actor.id)
     chosen_unit.linked_root_officer_id = int(fx.actor.id)
-    set_flags(fx, fx.actor, fx.actor_unit, 0x0180)
+    set_flags(fx, fx.actor, fx.actor_unit, 0x0188)
     ended_shared = call(
         fx,
         chosen,
@@ -5233,11 +5290,11 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
     # Friendly switch gates are short-circuited in ROM order and return the
     # current selected unit's shared-tail predicate without clearing overlay.
     reject_cases = (
-        ("mode", 1, 0x0100),
-        ("action_ended", 0, 0x0180),
-        ("delegated", 0, 0x0110),
-        ("status_0800", 0, 0x0900),
-        ("status_2000", 0, 0x2100),
+        ("mode", 1, 0x0108),
+        ("action_ended", 0, 0x0188),
+        ("delegated", 0, 0x0118),
+        ("status_0800", 0, 0x0908),
+        ("status_2000", 0, 0x2108),
     )
     for label, battle_class, flags in reject_cases:
         fx = new_occupied_fixture()
@@ -5368,15 +5425,15 @@ def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
             unit.linked_root_officer_id = int(officer.id)
             officer.battle_runtime_b16 = 8
             unit.runtime_readiness_byte = 8
-            officer.battle_runtime_flags1a = 0x0100
-            unit.battle_runtime_flags1a = 0x0100
+            officer.battle_runtime_flags1a = 0x0108
+            unit.battle_runtime_flags1a = 0x0108
             record = bytearray(bytes(getattr(officer, "gba_runtime_b_raw_record", b"") or bytes(0x1C)))
             if len(record) < 0x1C:
                 raise AssertionError("target-resolution runtime-B officer record is truncated")
             record[0x0A] = int(unit.x) & 0xFF
             record[0x0B] = int(unit.y) & 0xFF
             record[0x16] = 8
-            record[0x1A:0x1C] = (0x0100).to_bytes(2, "little")
+            record[0x1A:0x1C] = (0x0108).to_bytes(2, "little")
             officer.gba_runtime_b_raw_record = bytes(record)
             table = bytearray(bytes(fx.state.gba_officer_runtime_b_table_raw))
             start = (int(officer.id) - 1) * 0x1C
@@ -5443,7 +5500,7 @@ def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
     tail_ready = battle_loop_module.gba_battle_selected_shared_tail_predicate_0804bd64(fx.state, fx.battle)
     if int(tail_ready.get("return_value", -1)) != 1:
         raise AssertionError(f"0x0804BD64 clean selected-unit predicate mismatch: {tail_ready}")
-    set_root_flags(fx, fx.actor, fx.actor_unit, 0x0180)
+    set_root_flags(fx, fx.actor, fx.actor_unit, 0x0188)
     tail_ended = battle_loop_module.gba_battle_selected_shared_tail_predicate_0804bd64(fx.state, fx.battle)
     if int(tail_ended.get("return_value", -1)) != 0:
         raise AssertionError(f"0x0804BD64 action-ended predicate mismatch: {tail_ended}")
@@ -5451,12 +5508,12 @@ def audit_battle_player_target_resolution_0804bc0c_0804bd8c() -> None:
     # Entry action-ended/delegated rejects clear the overlay without consuming
     # any chooser or lower-call result.
     fx = new_target_fixture()
-    set_root_flags(fx, fx.actor, fx.actor_unit, 0x0180)
+    set_root_flags(fx, fx.actor, fx.actor_unit, 0x0188)
     entry_ended = resolve(fx, ())
     if int(entry_ended.get("return_value", -1)) != 0 or tuple(entry_ended.get("rows", ())) or fx.battle.selected_unit_overlay_latch_0200fb0c != 0:
         raise AssertionError(f"0x0804BD8C action-ended entry reject mismatch: {entry_ended}")
     fx = new_target_fixture()
-    set_root_flags(fx, fx.actor, fx.actor_unit, 0x0110)
+    set_root_flags(fx, fx.actor, fx.actor_unit, 0x0118)
     entry_delegated = resolve(fx, ())
     if int(entry_delegated.get("return_value", -1)) != 0 or "delegated" not in str(entry_delegated.get("return_reason", "")):
         raise AssertionError(f"0x0804BD8C delegated entry reject mismatch: {entry_delegated}")
@@ -10042,6 +10099,24 @@ def audit_linked_root_triplet_materialization() -> None:
             raise AssertionError(f"officer {oid} root mismatch: {getattr(officer, 'linked_root_officer_id', None)}")
         if int(getattr(officer, "linked_next_officer_id", -1)) != expected_next[oid]:
             raise AssertionError(f"officer {oid} linked-next mismatch: {getattr(officer, 'linked_next_officer_id', None)}")
+    root_flags = int(getattr(officers[0], "battle_runtime_flags1a", 0)) & 0xFFFF
+    unit_flags = int(getattr(unit, "battle_runtime_flags1a", 0)) & 0xFFFF
+    member_flags = tuple(
+        int(getattr(officer, "battle_runtime_flags1a", 0)) & 0xFFFF
+        for officer in officers[1:]
+    )
+    if (root_flags & 0x0008) == 0 or (unit_flags & 0x0008) == 0:
+        raise AssertionError(
+            f"0x08047770 did not set deployed root active-head bit: "
+            f"root=0x{root_flags:04X}, unit=0x{unit_flags:04X}"
+        )
+    if any(flags & 0x0008 for flags in member_flags):
+        raise AssertionError(f"init-work members received root-only bit 0x08: {member_flags}")
+    if not battle_loop_module._battle_ai_linked_root_active_head_0805bd98(state, officers[0], unit):
+        raise AssertionError("0x0805BD98 rejected deployed linked root")
+    for member in officers[1:]:
+        if not battle_loop_module._battle_ai_linked_root_active_head_0805bd98(state, member, None):
+            raise AssertionError(f"0x0805BD98 member {member.id} did not inherit root bit 0x08")
     power = gba_battle_combat_power_core(state, ids[0], mode=0)
     group = dict(power.get("group_source", {}) or {})
     group_ids = tuple(int(row.get("officer_id", -1)) for row in tuple(group.get("members", ()) or ()))
@@ -10455,7 +10530,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         record[0x0E:0x10] = (0xFFFF).to_bytes(2, "little")
         record[0x10:0x12] = actor_id.to_bytes(2, "little")
         record[0x12:0x14] = (700).to_bytes(2, "little")
-        flags1a = 0x0400 | (0x0020 if bit20 else 0) | (0x0010 if delegated else 0)
+        flags1a = 0x0408 | (0x0020 if bit20 else 0) | (0x0010 if delegated else 0)
         record[0x1A:0x1C] = int(flags1a).to_bytes(2, "little")
         runtime_table[start:start + 0x1C] = record
         state.gba_officer_runtime_b_table_raw = bytes(runtime_table)

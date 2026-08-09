@@ -78,6 +78,10 @@ one-hot aggregate 投影、缺失 officer no-op、early active prefix、共用 a
 `0x0805C558/0x0805C614/0x0805BEA8` 的完整 ROM body 和两张 reason table；fixture 覆盖两种 scan mode、
 linked member、status/delegated/readiness reject、selected officer、runtime-B
 `+0x16/+0x1A` 差分、end-all accept/reject、global `0x7020` mask 与缺失下层返回拒绝。
+同一 audit 还固定 `0x0805BD98/0x0805BDD0/0x08047770` 的完整 ROM body、全部
+BL、setter 的七个 direct caller，以及 `0x0805A708` identity 与 bit predicate 的区别；
+fixture 覆盖 set/clear、init-work 不提前置位、可见 root 部署置位、member 继承 root
+active-head bit/readiness 和 manual mark-0 退却的真实 `0x0428 -> 0x04A8` raw 差分。
 同一 audit 还固定 `0x0804C00C`、`0x0804C200`、`0x0804AD28`、`0x080C5E80`、
 `0x080C7850`、`0x080BA95C`、`0x080BA990`、`0x080BAEA0` 完整 body，以及 C00C 的 5 个和 C200 的 20 个 Thumb
 BL 顺序；fixture 覆盖主 chooser cancel/empty/occupied、lazy descriptor/latch、

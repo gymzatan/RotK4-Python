@@ -306,9 +306,15 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `0x0804CBD4` 按 group/side gate 输出 mode byte 并追加 `0xFF`。
 - 接纳 mode 时沿 runtime-B `+0x0C` ring，以 `0x0805B6F8 -> 0x0805B070`
   初始化 linked-root readiness。
+- `0x0805BD98` 先经 `0x0805A6B8 -> 0x0805A68C` 解析 linked root 及其
+  runtime-B record，再测试 `+0x1A bit 0x08`；它不是 root identity predicate，后者是
+  独立的 `0x0805A708`。因此 linked member 继承 root 的 active-head bit/readiness。
+- `0x0805BDD0(root,value)` 对 bit `0x08` 执行精确 set/clear；`0x08047770` 在可见
+  部署坐标写入后才置位。init-work projection 不提前置位，初始部署和 `出陣`
+  materialize 只写可见 root。
 - `0x08040834(mode,0)` 候选按 `0x08023594` 分值经 `0x0800BEF4` 稳定降序；
   相等项保持 ring 原顺序。
-- `0x08023780` 依次检查 readiness、linked-root head、`0x2000`、`0x0800`、
+- `0x08023780` 依次检查 readiness、linked-root active-head bit、`0x2000`、`0x0800`、
   player/delegated gate；pass1 只在 `0x08023708` 命中时尝试豪雨，pass2 调用
   `0x08023354`，并从其统一尾部清 readiness。
 - `0x0804C818` 开头沿当前 mode ring 把 readiness 非零 unit 交给

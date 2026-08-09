@@ -5903,7 +5903,38 @@ return floor(weighted / total)
 - `0x0804069C(mode)` = `0x080405B4(mode, 1)` = troop-weighted current-mode average `runtime-B +0x14`
 - bits `8..10` 经 `0x0805BC24` 解释为 `battle_class = (((runtime-B+0x1A) & 0x0700) >> 8) - 1`
 - `0x0805BD18(officer)` = `0x0803FF80(0x0805BC24(officer))`
-- `0x0805BD98` = test **linked-root head** `runtime-B +0x1A bit 0x08`
+- `0x0805A708(officer)` = `officer == 0x0805A6B8(officer)`；这是 linked-root
+  **身份判定**。
+- `0x0805BD98(officer)` = test linked-root **active-head bit**，不是身份判定：
+
+```text
+root = 0x0805A6B8(officer)
+runtime_b = 0x0805A68C(root)
+flags1a = *(u16 *)(runtime_b + 0x1A)
+return 0x080713A8(flags1a, 0x08)
+```
+
+  - 因此 member 自身 `+0x1A bit 0x08` 清零时，只要 root 的该位非零，member
+    调用 `0x0805BD98` 仍返回非零；readiness 同样经 root 读取。
+  - `0x0805BD98..0x0805BDD0` SHA-256 =
+    `818f93014294593d85ce0c2308a340b996bf51899af8c3e26d9f4d146019b6c2`。
+  - 三个 BL 为 `0x0805BDA8 -> 0x0805A6B8`、
+    `0x0805BDB2 -> 0x0805A68C`、`0x0805BDBC -> 0x080713A8`。
+- `0x0805BDD0(officer, value)` = linked-root active-head bit 写入：先由
+  `0x0805A6B8` 解析 root；`value != 0` 经 `0x0805B95C(root, 0x08)` 置位，
+  `value == 0` 经 `0x0805B99C(root, 0x08)` 清位。
+  - `0x0805BDD0..0x0805BE20` SHA-256 =
+    `98945a17611545fd2c827e8c2cf4c349b4517bb1915986ba13fc1c359a68ea5a`。
+  - 四个 BL 为 `0x0805BDF0/0x0805BE08 -> 0x0805A6B8`、
+    `0x0805BDFC -> 0x0805B95C`、`0x0805BE14 -> 0x0805B99C`。
+  - 全 ROM 直接 caller 为 `0x080477B2`、`0x0805CDFC`、`0x0805D16A`、
+    `0x0805D176`、`0x0805DF1A`、`0x0805ED8E`、`0x08072676`；其中既有置位也有清位，
+    不能把该 helper 写成无条件 OR。
+- `0x08047770(officer, x, y)` 的部署 apply 在 `0x08047792` 写坐标后，于
+  `0x080477B2` 调用 `0x0805BDD0(officer, 1)`；因此 init-work record 已建立并不
+  等于 active-head 已置位，只有完成可见部署的 root 才在该阶段置 bit `0x08`。
+  `0x08047770..0x08047878` SHA-256 =
+  `ab5b39f098b0e99394c16f63b7d4234195d4bcc1fae5fbfa99f4cee0772a6a45`。
 - `0x0805BEA8` = test **current officer** `runtime-B +0x1A bit 0x20`
 - `0x0805ACF8 / 0x0805AD1C / 0x0805AD9C` = `runtime-B +0x12` getter / setter / capped subtract
   - `0x0805ACF8(officer)` exact：
@@ -5994,12 +6025,12 @@ set_runtimeB_16(officer, new_readiness)
 return new_readiness
 ```
 - `0x0805C1F0(officer)` = `runtime-B +0x16 == 0`
-- `0x0805C21C(officer, onoff)` = set/clear linked-root head `+0x1A bit 0x0800`
-- `0x0805C290(officer)` = test linked-root head `+0x1A bit 0x0800`
-- `0x0805C2CC(officer, onoff)` = set/clear linked-root head `+0x1A bit 0x1000`
-- `0x0805C340(officer)` = test linked-root head `+0x1A bit 0x1000`
-- `0x0805C37C(officer, onoff)` = set/clear linked-root head `+0x1A bit 0x2000`
-- `0x0805C3F0(officer)` = test linked-root head `+0x1A bit 0x2000`
+- `0x0805C21C(officer, onoff)` = set/clear linked-root record `+0x1A bit 0x0800`
+- `0x0805C290(officer)` = test linked-root record `+0x1A bit 0x0800`
+- `0x0805C2CC(officer, onoff)` = set/clear linked-root record `+0x1A bit 0x1000`
+- `0x0805C340(officer)` = test linked-root record `+0x1A bit 0x1000`
+- `0x0805C37C(officer, onoff)` = set/clear linked-root record `+0x1A bit 0x2000`
+- `0x0805C3F0(officer)` = test linked-root record `+0x1A bit 0x2000`
 - `0x0805C42C(officer, onoff)` = set/clear current officer `+0x1A bit 0x4000`
 - `0x0805C0DC(officer)` = test unit `+0x1A bit 0x40`
 - `0x0805C558(officer, mode)` = `0x0805BC24(officer) == mode`
@@ -9813,12 +9844,13 @@ return 1
 
   - caller-side 语义：
     - `scan_mode = 0`：当前 mode ring 是否还存在可由人控继续操作的 unit
-    - `scan_mode = 1`：当前 mode ring 是否还存在任意 status-clean / readiness-nonzero 的 linked-root head
+    - `scan_mode = 1`：当前 mode ring 是否还存在任意 active-head bit 非零、status-clean、readiness-nonzero 的条目
 - Python 可执行边界现在与这段 raw flow 对齐：
   - `gba_battle_current_mode_no_eligible_08040340` 按 ring 原顺序和 ROM 短路顺序记录
-    `next / linked-root head / readiness / 0x0800 / 0x2000 / delegated`；linked member
-    不继续读取 readiness/status，readiness 为零时不继续读取 status。空 ring 与无合格
-    root 都返回 `1`；`scan_mode` 既不是 `0` 也不是 `1` 时不会生成可行动单位
+    `next / linked-root active-head bit / readiness / 0x0800 / 0x2000 / delegated`；linked member
+    通过 `0x0805A6B8` 读取 root 的 bit/readiness/status，readiness 为零时不继续读取
+    status。空 ring 与无合格条目都返回 `1`；`scan_mode` 既不是 `0` 也不是 `1` 时不会
+    生成可行动单位
   - `gba_battle_validate_activate_selected_unit_0804c088` 已接入 mode-class、readiness、
     delegated、`0x0800/0x2000` 和 current-cell bit 分支：status reject 会通过
     `0x0805C194 -> 0x0805B070 / 0x0805C10C` 把 linked-root runtime-B `+0x16`
@@ -10450,7 +10482,7 @@ if 0x08023708(mode) != 0:
     pass1:
     for unit in out until count:
         if 0x0805C1F0(unit) != 0: continue
-        if 0x0805BD98(unit) == 0: continue
+        if 0x0805BD98(unit) == 0: continue  # linked-root active-head bit clear
         if 0x0805C3F0(unit) != 0: continue
         if 0x0805C290(unit) != 0: continue
         if 0x080401F4(mode) != 0 and 0x0805BE20(unit) == 0: continue
@@ -10469,7 +10501,7 @@ while True:
     pass2:
     for unit in out until count:
         if 0x0805C1F0(unit) != 0: continue
-        if 0x0805BD98(unit) == 0: continue
+        if 0x0805BD98(unit) == 0: continue  # linked-root active-head bit clear
         if 0x0805C3F0(unit) != 0: continue
         if 0x0805C290(unit) != 0: continue
         if 0x080401F4(mode) != 0 and 0x0805BE20(unit) == 0: continue
@@ -10493,6 +10525,8 @@ while True:
       行动结束写入；pass1 天候命令也在 `0x08055464` 后执行相同 active clear/rebuild。
       每轮保留 mode 表、active raw 写回、候选分值、跳过原因、selected officer 和
       readiness 前后值
+    - 上述 `0x0805BD98` gate 不会仅因输入是 member 而拒绝；member 先经
+      `0x0805A6B8` 继承 root 的 bit `0x08`。只有 root bit 清零才走该 skip。
     - mode ring 指向未 materialize 的 linked-root 时直接报错，不把损坏状态转换成 readiness `0` 或其他 fallback
     - `0x0804C818` 从 init-work 前缀到 `0x0804C3FC / 0x08023780` 返回桥接现已闭合：
       `0x0805C5DC/0x08009070/0x080615D0` 人控判定、`0x0200FD28/0x030C`
@@ -10641,7 +10675,7 @@ if 0x0200EFC4 == 0xFFFF and 0x0803EFBC() != 0 and 0x0803EEA8() <= 0x3B:
       - `0x0200EFC8` = `0x08023B54` 最近一次 candidate-pass 的 best callback score
       - `0x0200FA42` = `0x08023B54` 最近一次 candidate-pass 的 total callback score accumulator，cap = `0xEA60`
       - `0x08040110(side)` = 从 mode `0 / 3` 的 primary ring 起步，沿 `0x0805A890` 顺链查找首个 `0x0805BEA8(unit) != 0` 的 officer；无则回 `0xFFFF`
-      - `0x08040834(mode, include_non_heads, out_ptr)` = shared `0x0803FE9C(mode)` + `0x0805A890` chain collector
+      - `0x08040834(mode, include_bit_clear, out_ptr)` = shared `0x0803FE9C(mode)` + `0x0805A890` chain collector
 
 ```text
 write_ptr = out_ptr
@@ -10650,7 +10684,7 @@ current = 0x0803FE9C(mode)
 while current != 0xFFFF:
     next = 0x0805A890(current)
 
-    if 0x0805BD98(current) != 0 or include_non_heads != 0:
+    if 0x0805BD98(current) != 0 or include_bit_clear != 0:
         if out_ptr != NULL:
             *write_ptr = current
         write_ptr++
@@ -10663,7 +10697,7 @@ if out_ptr != NULL:
 return (write_ptr - out_ptr) >> 1
 ```
 
-      - `0x08040AC0(mode, include_non_heads, out_ptr)` = shared `0x0803FE9C(mode)` + `0x0805AB40` chain collector
+      - `0x08040AC0(mode, include_bit_clear, out_ptr)` = shared `0x0803FE9C(mode)` + `0x0805AB40` chain collector
 
 ```text
 write_ptr = out_ptr
@@ -10672,7 +10706,7 @@ current = 0x0803FE9C(mode)
 while current != 0xFFFF:
     next = 0x0805AB40(current)
 
-    if 0x0805BD98(current) != 0 or include_non_heads != 0:
+    if 0x0805BD98(current) != 0 or include_bit_clear != 0:
         if out_ptr != NULL:
             *write_ptr = current
         write_ptr++
@@ -10686,7 +10720,7 @@ return (write_ptr - out_ptr) >> 1
 ```
 
       - 也就是说，这两颗 helper 当前都已可直接实现成：
-        - **同一 `accept if head-bit or include_non_heads` 规则**
+        - **同一 `accept if linked-root active-head bit or include_bit_clear` 规则**
         - 只差在扫描的 next-link 不同：`0x0805A890` vs `0x0805AB40`
       - `0x0802E014(side, kind)` = 遍历 mode `0..5`，对 `0x0803FF80(mode) == side` 的条目累加 `0x0802DF38(mode, kind)`
       - `0x08023B54(callback_ptr)` = shared candidate argmax / score-accumulator runner over prebuilt `0x020106A8`
@@ -11195,7 +11229,7 @@ return 0 if rand100() < chance else 1
             - require `0x0803F000() != 0`
             - require `0x0805C598(officer) != 0`
             - require `0x0804DE9C(officer, 0) != 0`
-            - 再从 `battle_class + 4 / + 5` 那两条 category ring head 中，至少命中一条 `linked-root head && 0x0805CB4C(unit) != 0`
+            - 再从 `battle_class + 4 / + 5` 那两条 category ring head 中，至少命中一条 `linked-root active-head bit && 0x0805CB4C(unit) != 0`
           - `0x0200EFFA = officer`
           - require `0x08024F50(officer, 0xC8) != 0`
           - require `rand100() < (0x0200F450[0] + 5)`
@@ -15795,9 +15829,9 @@ else:
     - `0x0805746C(officer, city, flag)` = retreat-city pursuit/mark builder；不是无条件 city writeback
       - 沿 `0x0805AB40` linked-next chain 扫描，最多记录三名 officer；id 表初值全为 `0xFFFF`，mark 表初值全为 `0`
       - battle result-state `0x0200F450[6]` 为 `5/6`，或 `0x0805C9A8(officer)` 命中 runtime-A item bitfield `0x00700000` 时，当前条目直接 mark `1`
-      - linked-root head 会先取 `0x0804D658(0x0805A6B8(officer))` 周围敌军数；若为 0，再取 `0x0802CED4/0x0802CB60` 最近敌军距离
+      - linked-root active-head bit 非零时，先取 `0x0804D658(0x0805A6B8(officer))` 周围敌军数；若为 0，再取 `0x0802CED4/0x0802CB60` 最近敌军距离
       - `flag == 1` 时追击率：`min(100, max(0, floor((0x08006AF4 + 0x08006BAC) * 3 / 2) - 120))`
-      - `flag == 0 && linked-root head` 时追击率：`min(100, max(0, floor((max(武力,知力)*4 + min(武力,知力)) / 2) - pressure))`
+      - `flag == 0 && linked-root active-head bit != 0` 时追击率：`min(100, max(0, floor((max(武力,知力)*4 + min(武力,知力)) / 2) - pressure))`
       - `0x08071468(chance)` 命中后设置追击标志，并在尾部执行 `0x08057130` 与 `0x080571C8`
       - `0x08057130` 在 `0x0805C0DC && 0x0803F000 && 0x0805BEA8` 成立时，把 `0x0803DA04(0x0805BD18(officer))` 的 side-local food 转入退却城市，并清 `0x0805C08C(officer, 0)`
       - `0x080571C8` 损失率：`loss_percent = 100 - min(100, max(0, u8(0x0805AF48 + 0x0805AEE8 + 50) - (pressure >> 1)))`；损失兵力为 `floor(0x0805ACF8(officer) * loss_percent / 100)`，再经 `0x0805AD1C` 写回
@@ -16047,7 +16081,7 @@ return 0x08071468(chance)
 
   - 也就是说，这里不是在测 `0x020106A8 +4/+8` 的 raw field，而是在测 sorted shortlist 第 `2 / 4` 名 officer 的 `effective martial`
     - 它就是 `0x0803FE9C(0)` 起步、沿 `0x0805AB40` 扫描的 collector count
-    - `include_non_heads = 1` 时不会再过 `0x0805BD98(current)` head-bit 过滤
+    - `include_bit_clear = 1` 时不会再过 `0x0805BD98(current)` linked-root active-head bit 过滤
 - `0x080504BC`：
   - 是 decisive-battle confirm wrapper
   - 它直接挂着：
@@ -16205,7 +16239,8 @@ refresh / rebuild battle scene
         - **pre-siege per-mode quote runner over battle mode `1 / 2`**
 - `0x0804FE00(mode)`：
   - `current = 0x0803FE9C(mode)`；`current == 0xFFFF` 直接返回
-  - 先过 `0x0805BD98(current)`；它直接测试 **linked-root head** `runtime-B +0x1A bit 0x08`
+  - 先过 `0x0805BD98(current)`；它先解析 linked root，再测试该 root 的
+    active-head `runtime-B +0x1A bit 0x08`，不是 `current == root` 身份比较
   - 若 `0x0805CAA8(current) != 0`：
         - 会沿 `0x0805A890(current)` 链寻找第一个满足 `0x0805C5DC(officer) != 0 && 0x0805BE20(officer) == 0` 的单位
         - 再从 `0x08040834(mode, 0, ...)` 生成的同 mode ring 里随机取一员
@@ -17302,7 +17337,7 @@ if choice != 0xFFFF:
   - `0x0805746C -> 0x08057130/0x080571C8 -> 0x081E4A60` 追击粮草转移、退却方兵力损失与追击/被追击 post-message；严格 Python 目前只接入 chance-0、mark-0 单 root 分支
   - `0x08058E88(mode=0/1/2) -> 0x08058BAC` shared retreat-result apply：`0x0800A9E4(0x10/0x80)` 待機/捕虜列表、`0x080AC36C(5)` 同势力或中立邻城列表、`0x08058760/0x080583D0 -> 0x08057944` 目标城自动选择、`0x080411FC` 捕虜迁移、金粮 subtract/add、current-officer `0x08057AA8 -> 0x0805746C`
   - `0x08058D70` 全軍退却外层后续：`0x080AC458(5)` 退却城存在检查、`0x08058294` 二选一菜单、`0x080585C0` 全軍退却目标城市选择、成功后落到 `0x08058BAC`
-  - `0x08057F54` same-side non-primary ring retreat：按 runtime-B mode-next 链扫 mode `0..5`，跳过 primary mode `0/3`，对同 side linked-root head 走 `0x08057AA8 -> 0x0805746C`
+  - `0x08057F54` same-side non-primary ring retreat：按 runtime-B mode-next 链扫 mode `0..5`，跳过 primary mode `0/3`，对同 side 且 linked-root active-head bit 非零的条目走 `0x08057AA8 -> 0x0805746C`
   - `0x08022EE4 -> 0x08024B18/0x08024C40/0x08024D68 -> 0x08031CA8` targeted `寝返り`
 
 #### 玩家退却命令进入无城势力首将整组退场：`0x08058EE8 -> 0x0805815C -> 0x08057AA8`
@@ -17474,7 +17509,7 @@ manual 选中城市后还有一条窄分支已连续闭合。`0x080572A0..0x0805
 ```
 
 进入 `0x0805E788` stub 前，整个 EWRAM 只把 actor runtime-B `+0x16` 从 `7` 清为
-`0`，并把 `+0x1A` 从 `0x0420` 写成 `0x04A0`；没有调用
+`0`，并把 `+0x1A` 从 `0x0428` 写成 `0x04A8`；没有调用
 `0x08057130/0x080571C8/0x0805EA54`。Python 严格接入同一形态：class `3`、bit
 `0x20` 非零、human/nondelegated、同 owner 目标城、actor 是唯一 mode root 且没有
 linked member、item mask `0x00700000` 清零、result-state 非 `5/6`、effective

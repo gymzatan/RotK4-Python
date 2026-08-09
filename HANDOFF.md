@@ -191,6 +191,10 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   和开门 mode tails 有 ROM/raw fixture。
 - `0x0805AFA8` 已校正为 `runtime-B +0x15` 饱和减，`0x0805AFEC` 为活单位
   capped-to-100 加法；旧的相反解释已从当前文档和 Python 调用点删除。
+- `0x0805BD98` 已校正为 linked-root runtime-B `+0x1A bit 0x08` 测试，不是
+  `officer == root`；identity predicate 是 `0x0805A708`，member 因而继承 root
+  active-head bit/readiness。`0x0805BDD0(root,value)` 已按 ROM 接为精确 set/clear，
+  `0x08047770` 证明 bit 只在可见部署坐标写入后物化，init-work projection 不提前置位。
 - 落雷 `0x08055CBC..0x08056388` 已按九段 ROM body/BL/caller 接入玩家 raw slot 7
   与 COM `0x08027960`；两者共用 `0x080562D4`，零候选只接受显式陈旧 scratch，
   不实现 fallback。

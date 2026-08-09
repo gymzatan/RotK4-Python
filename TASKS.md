@@ -30,24 +30,26 @@
 
 ## 当前迭代
 
-- `0x080572A0..0x0805746C` 与 `0x0805746C..0x08057944` 的完整 body、SHA-256、
-  逐 call-site BL 和全 ROM direct caller 已固定。`0x0805746C` 只扫描最多 3 名
-  linked officer；`0x080572A0` 按 index `2 -> 1 -> 0` 对 mark `1/0` 分别调用
-  `0x0805EA54/0x0805E788`，不是无条件把 actor 写入所选城市。
-- 原生 Unicorn 执行真实 `0x08057AA8/0x0805746C/0x080572A0`：manual selector
-  选择 city `10` 后依次固定 `0x0805C194(10,7)`、`0x0805746C(10,10,0)`、
-  `0x08071468(0)`、ids `[10,FFFF,FFFF]`、marks `[0,0,0]`，最终调用
-  `0x0805E788(10,0,0,0)`；进入 `0x0805E788` 前 EWRAM 只清 runtime-B `+0x16`
-  并置 `+0x1A bit 0x80`。
-- Python 已接入同 owner 目标城、单 mode root、无 linked member、item mask
-  `0x00700000` 清零、result-state 非 `5/6`、effective 武力/知力 `1/1`、相邻敌军
-  恰为 `1`、pursuit chance `0` 的严格分支；它精确消耗一次 `rand(100)`，不写所选城，
-  复用已闭合 `0x0805E788` 状态 apply 后写 battle result `[5]/[6]=00 02`。
-- focused、battle gameplay `81/81`、strategic audit `226/226`、tracked Python
-  in-memory compile `110/110` 与 package manifest regression `4/4`（68 个脚本）已通过。
-  battle AI regression 仍在既有 scene-loop battle init-work raw mirror 未物化处严格失败；
-  marked `0x0805EA54`、中立城 ownership tail、linked scan、下一 mode root、非空 support
-  ring、class `1/2/4/5` 和 `0x08058E28` 仍在任何 gameplay 写入前严格拒绝。
+- `0x0805BD98..0x0805BDD0` 已纠正为 linked-root active-head bit 测试：先经
+  `0x0805A6B8` 解析 root、`0x0805A68C` 取 runtime-B record，再读取 `+0x1A` 并调用
+  `0x080713A8(flags, 0x08)`。它不是 `officer == linked_root`；后者是独立的
+  `0x0805A708`。完整 body SHA-256 和三个 BL call site 已固定。
+- `0x0805BDD0..0x0805BE20` 已闭合为带 value 参数的 set/clear：非零走
+  `0x0805B95C(root,0x08)`，零走 `0x0805B99C(root,0x08)`。完整 body、四个 BL 和
+  全 ROM 七个 direct caller 已固定；Python 不再把它实现成无条件置位。
+- `0x08047770..0x08047878` 证明可见部署在坐标写入后调用
+  `0x0805BDD0(root,1)`。Python init-work projection 不提前置 bit `0x08`，初始部署和
+  `出陣` 可见 root materialize 才置位；member 自身不置位，但调用 `0x0805BD98`
+  时继承 root bit/readiness。所有 battle 调用点和 focused fixture 已同步。
+- manual mark-0 退却 fixture 使用真实 `0x0428 -> 0x04A8`，仍精确消耗一次 RNG，
+  保持 mark `0 -> 0x0805E788`、所选城零写和既有全部 raw 差分。
+- 实际验证：focused player-entry/selected-step/occupied-target/target-resolution/mode-
+  dispatch/retreat/materialize 均通过；battle gameplay `81/81`、strategic audit
+  `226/226`、tracked Python in-memory compile `110/110`、package manifest
+  `4/4`（68 个脚本）和四语言 war-flow UI 通过。battle AI regression 仍只在既有
+  scene-loop init-work raw mirror 未物化处严格失败。
+- 下一边界仍是 manual mark `1 -> 0x0805EA54` 的完整 settlement apply；当前只记录
+  已取得的原生调用桥，不用不完整的城市插链 projection 代替。
 
 ## 协作仓库状态
 
@@ -320,6 +322,10 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   runtime-A/global/RNG/route 不变均有原生和 focused 差分。其余上层及排除分支仍开放。
 - `0x08009040` 已闭合为 owner force raw `+0x00` 首将判定，不是 linked-root
   判定；三段 body hash、BL 链和君主/首将分离 fixture 已固定。
+- `0x0805BD98/0x0805BDD0/0x08047770` 已闭合 linked-root active-head 的读取、
+  set/clear 和部署置位时点；三段完整 body、BL、`0x0805BDD0` 七个 direct caller、
+  root/member runtime-B fixture 和 Python 全调用点均已固定。member 继承 root bit，
+  `0x0805A708` 才是 linked-root 身份判定。
 - `0x0802C85C` enemy-target dispatcher 已闭合：388-byte body、9 个 BL、唯一
   caller、`0x081E361C/0x081E362C` 两张 7-entry table、`0x080CBB3C` thunk、
   outer/inner availability、target sentinel、visible mapping、七个 pointer、寄存器
@@ -390,6 +396,7 @@ battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit:
 battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
 battle force-head no-city group exit 0x08057A20/0x0805E788 native+raw diff: OK
 battle player retreat 0x080572A0/0x0805746C/0x08057D54/0x08057F54/0x08058064/0x0805815C native+raw diff: OK
+battle linked-root active-head 0x0805BD98/0x0805BDD0/0x08047770 body/BL/caller/materialize/raw focused audit: OK
 battle gameplay audit: 81/81 OK
 battle AI regression: FAILED, command corpus reaches scene loop after exact 0x64-byte current-city-work fixture; scene-loop battle init-work raw mirror not materialized
 battle command-label regression: 34/34 OK
