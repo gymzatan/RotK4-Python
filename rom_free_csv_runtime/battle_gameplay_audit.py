@@ -10397,6 +10397,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         candidate_owner: int | None = None,
         bit20: bool = False,
         delegated: bool = False,
+        manual_candidates: bool = False,
     ) -> BattleFixture:
         fx = _new_fixture(attacker_count=1, defender_count=1, troops_100=7)
         state, battle = fx.state, fx.battle
@@ -10480,7 +10481,12 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             city = state.get_city(city_id)
             if city is None:
                 raise AssertionError(f"0x0805815C fixture adjacent city {city_id} missing")
-            owner = int(candidate_owner) if candidate_owner is not None and index == 0 else enemy_owner
+            if manual_candidates and index < 2:
+                owner = int(owner_force_id)
+            elif manual_candidates and index == 2:
+                owner = -1
+            else:
+                owner = int(candidate_owner) if candidate_owner is not None and index == 0 else enemy_owner
             raw = bytearray(bytes(getattr(city, "gba_runtime_raw_record", b"") or b""))
             if len(raw) != 0x5C:
                 raise AssertionError(f"0x0805815C city {city_id} raw record missing")
@@ -10490,6 +10496,18 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             city_start = city_id * 0x5C
             city_table[city_start:city_start + 0x5C] = raw
         state.gba_city_runtime_table_raw = bytes(city_table)
+
+        if manual_candidates:
+            if len(adjacent_ids) < 3:
+                raise AssertionError("0x08057D54 fixture requires three adjacent cities")
+            runtime_a_table = bytearray(bytes(state.gba_officer_runtime_a_table_raw))
+            runtime_a_start = (actor_id - 1) * 0x14
+            runtime_a_record = bytearray(runtime_a_table[runtime_a_start:runtime_a_start + 0x14])
+            runtime_a_record[0x09] = int(adjacent_ids[0]) & 0xFF
+            runtime_a_table[runtime_a_start:runtime_a_start + 0x14] = runtime_a_record
+            state.gba_officer_runtime_a_table_raw = bytes(runtime_a_table)
+            actor.gba_runtime_a_raw_record = bytes(runtime_a_record)
+            actor.status_b09 = int(adjacent_ids[0])
 
         global_raw = bytearray(bytes(getattr(state, "gba_global_02013500_raw", b"") or b""))
         human_offset = 0x1D + owner_force_id
@@ -10601,7 +10619,128 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         ):
             raise AssertionError(f"0x0805815C bit20 {label} touched runtime-A/global/city/RNG/route work")
 
-    manual_fx = new_fixture(human_owner=True, bit20=True, delegated=False)
+    def manual_gameplay_snapshot(fx: BattleFixture) -> tuple[object, ...]:
+        return (
+            bytes(fx.state.gba_officer_runtime_a_table_raw),
+            bytes(fx.state.gba_officer_runtime_b_table_raw),
+            bytes(fx.state.gba_city_runtime_table_raw),
+            bytes(fx.state.gba_global_02013500_raw),
+            bytes(fx.battle.gba_current_city_work_raw),
+            bytes(fx.battle.gba_current_battle_work_raw),
+            bytes(fx.battle.battle_template_init_block),
+            int(fx.battle.battle_result_winner_side_0200f450_5),
+            int(fx.battle.battle_result_state_0200f450_6),
+            int(rng.get_seed32()),
+            repr((
+                fx.battle.route_score_grid,
+                fx.battle.route_reverse_dir_buffer,
+                fx.battle.route_work_snapshot,
+                fx.battle.last_route_build,
+            )),
+        )
+
+    pre_cancel_fx = new_fixture(
+        human_owner=True,
+        bit20=True,
+        delegated=False,
+        manual_candidates=True,
+    )
+    pre_cancel_before = manual_gameplay_snapshot(pre_cancel_fx)
+    pre_cancel = gba_battle_player_unit_no_city_exit_0805815c(
+        pre_cancel_fx.state,
+        pre_cancel_fx.battle,
+        int(pre_cancel_fx.target.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0xFF,
+    )
+    pre_manual = dict(pre_cancel.get("manual_control_08057d54_08058064", {}) or {})
+    pre_selector = dict(pre_cancel.get("selector_08057aa8", {}) or {})
+    if (
+        pre_cancel.get("branch") != "bit20_manual_preselector_cancel_08058278"
+        or bool(pre_cancel.get("applied", True))
+        or tuple(pre_manual.get("candidate_tags", ()) or ()) != (0x0A, 0x0D, 0x0F)
+        or tuple(pre_manual.get("menu_stack_args", ()) or ()) != (4, 1)
+        or int(pre_manual.get("menu_return_u8", 0)) != 0xFF
+        or bool(pre_selector.get("called", True))
+        or manual_gameplay_snapshot(pre_cancel_fx) != pre_cancel_before
+    ):
+        raise AssertionError(f"0x08057D54 preselector cancel mismatch: {pre_cancel}")
+
+    city_cancel_fx = new_fixture(
+        human_owner=True,
+        bit20=True,
+        delegated=False,
+        manual_candidates=True,
+    )
+    city_cancel_before = manual_gameplay_snapshot(city_cancel_fx)
+    city_cancel_top = battle_loop_module._battle_primary_handler_080cbb40(
+        city_cancel_fx.state,
+        city_cancel_fx.battle,
+        1,
+        {"executable_unit_no_city_exit_0805815c": {
+            "scene_active_0201ce48": 1,
+            "scene_active_0201ce70": 1,
+            "prompt_cache_initialized_0200fdd0": 1,
+            "manual_preselector_result_080bf948": 0,
+            "manual_city_selector_result_080bf7d8": 0xFF,
+        }},
+    )
+    city_cancel_tail = dict(city_cancel_top.get("lower_tail", {}) or {})
+    city_cancel = dict(city_cancel_tail.get("trace", {}) or {})
+    city_selector = dict(city_cancel.get("selector_08057aa8", {}) or {})
+    if (
+        int(city_cancel_top.get("handler_addr", 0)) != 0x08058EE8
+        or int(city_cancel_top.get("return_value", -1)) != 0
+        or city_cancel_tail.get("call_mode") != "executable_handler"
+        or city_cancel.get("branch") != "bit20_manual_city_selector_cancel_080580fa"
+        or bool(city_cancel.get("applied", True))
+        or not bool(city_selector.get("called", False))
+        or tuple(city_selector.get("candidate_tags", ()) or ()) != (0x0A, 0x0D, 0x0F)
+        or tuple(city_selector.get("args", ()) or ())[-1:] != (0,)
+        or tuple(city_selector.get("menu_stack_args", ()) or ()) != (4, 0)
+        or int(city_selector.get("return_value", -1)) != 0
+        or bool(city_selector.get("apply_0805b044_0805c194_0805746c_called", True))
+        or manual_gameplay_snapshot(city_cancel_fx) != city_cancel_before
+    ):
+        raise AssertionError(f"0x08057AA8 manual city cancel mismatch: {city_cancel_top}")
+
+    selected_fx = new_fixture(
+        human_owner=True,
+        bit20=True,
+        delegated=False,
+        manual_candidates=True,
+    )
+    selected_before = manual_gameplay_snapshot(selected_fx)
+    selected_city_id = int(selected_fx.state.get_city(
+        int(selected_fx.battle.current_battle_city_id)
+    ).connected_cities[0])
+    try:
+        gba_battle_player_unit_no_city_exit_0805815c(
+            selected_fx.state,
+            selected_fx.battle,
+            int(selected_fx.target.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+            manual_preselector_result_080bf948=0,
+            manual_city_selector_result_080bf7d8=selected_city_id,
+        )
+    except ValueError as exc:
+        if "0x0805746C" not in str(exc):
+            raise AssertionError(f"unexpected manual selected-city boundary: {exc}") from exc
+    else:
+        raise AssertionError("0x08057AA8 guessed the open selected-city 0x0805746C apply")
+    if manual_gameplay_snapshot(selected_fx) != selected_before:
+        raise AssertionError("0x08057AA8 selected-city boundary performed a partial write")
+
+    manual_fx = new_fixture(
+        human_owner=True,
+        bit20=True,
+        delegated=False,
+        manual_candidates=True,
+    )
     manual_before = (
         bytes(manual_fx.state.gba_officer_runtime_b_table_raw),
         bytes(manual_fx.battle.gba_current_city_work_raw),

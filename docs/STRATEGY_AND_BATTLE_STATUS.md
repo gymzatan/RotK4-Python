@@ -443,7 +443,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `4/5` 为空的结果链，`0x08057A20` 后由 `0x08058064 -> 0x08057F54` 写
   `[5]/[6]=00 02`。`0x08057D54/0x08057F54/0x08058064` 的完整 body、BL/caller、
   preselector tag、selector `0/1` 返回和 side `0/1` result bytes 均有
-  ROM/Unicorn/raw-diff 证据。本方或中立邻城及开放交互在写入前失败，不补目标。
+  ROM/Unicorn/raw-diff 证据。manual preselector 取消与接受后的 city selector 取消
+  已用显式 UI 返回接入，均零 gameplay 写入；选中城市及开放交互在写入前失败。
 - `0x08057AA8` 无可选退却城市时的 `0x08057A20(root) -> 0x0805E788` 局部分支
   已接入严格实现。`0x08057A20` 以 linked member 先、root 后的顺序调用
   `0x0805E788(actor, destination_mode, 0, 0)`；member 走 `0x0805E6D0`，所属势力
@@ -457,7 +458,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0805815C` 的 bit `0x20` manual/nondelegated `0x08057D54` 结果、选城、
+- `0x0805815C` 的 bit `0x20` manual 选中城市、selector 成功后的下一 root、
   非空同 mode/support ring、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；

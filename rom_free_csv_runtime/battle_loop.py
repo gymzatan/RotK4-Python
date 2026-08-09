@@ -3774,6 +3774,8 @@ def gba_battle_player_unit_no_city_exit_0805815c(
     scene_active_0201ce48: int,
     scene_active_0201ce70: int,
     prompt_cache_initialized_0200fdd0: int,
+    manual_preselector_result_080bf948: int | None = None,
+    manual_city_selector_result_080bf7d8: int | None = None,
 ) -> dict[str, Any]:
     """Replay the closed player ``0x0805815C`` no-city force-head paths.
 
@@ -3783,7 +3785,8 @@ def gba_battle_player_unit_no_city_exit_0805815c(
     neutral city, so ``0x08057AA8`` reaches the already closed ``0x08057A20``
     group exit.  The bit-``0x20`` branch additionally requires empty same-side
     support rings before any write; manual ``0x08057D54`` and selected-city
-    paths remain explicit boundaries.
+    cancel exits are accepted only with their explicit native UI returns.
+    Selected-city apply remains an explicit boundary.
     """
     actor_id = int(actor_officer_id)
     if not 1 <= actor_id <= 400:
@@ -3940,6 +3943,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         )
 
     city_scan: list[dict[str, Any]] = []
+    valid_retreat_rows: list[dict[str, Any]] = []
     for cid in adjacent_ids:
         _city, owner = checked_city_owner(cid)
         row = {
@@ -3951,10 +3955,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         }
         city_scan.append(row)
         if owner == 0xFF or owner == actor_owner:
-            raise ValueError(
-                f'0x08057AA8 city {cid} is a valid retreat candidate; '
-                'the selected-city branch is outside this no-city boundary'
-            )
+            valid_retreat_rows.append(row)
     city_list_raw = bytes(adjacent_ids + [0xFF] * (7 - len(adjacent_ids)))
 
     special_gate = _battle_ai_current_officer_gate_0805c5dc(state, battle, actor)
@@ -3973,53 +3974,154 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             no_city_branch = 'human_nondelegated_candidate_count_zero_08057cd2'
 
     bit20_loop: dict[str, Any] = {}
+    manual_control: dict[str, Any] = {}
     if bit20_nonzero:
-        if bool(special_gate.get('value', False)) and not bool(delegated_gate.get('value', False)):
-            raise ValueError(
-                '0x0805815C bit 0x20 human nondelegated branch requires '
-                '0x08057D54 UI result and is outside this boundary'
-            )
         source_head = int.from_bytes(
             current_city_work[battle_class * 2:battle_class * 2 + 2],
             'little',
         )
         source_next = int.from_bytes(actor_runtime_b[0x0C:0x0E], 'little')
-        if source_head != actor_id or source_next != 0xFFFF:
-            raise ValueError(
-                '0x08058064 closed bit 0x20 branch requires actor as the only '
-                f'mode-{battle_class} root: head={source_head}, next={source_next}'
-            )
-        side = _battle_ai_side_from_mode_0803ff80(battle_class)
-        support_modes = tuple(
-            mode for mode in range(6)
-            if mode not in (0, 3) and _battle_ai_side_from_mode_0803ff80(mode) == side
+        manual_nondelegated = bool(special_gate.get('value', False)) and not bool(
+            delegated_gate.get('value', False)
         )
-        support_heads = tuple(
-            (
-                int(mode),
-                int.from_bytes(current_city_work[mode * 2:mode * 2 + 2], 'little'),
-            )
-            for mode in support_modes
-        )
-        nonempty_support = tuple(row for row in support_heads if row[1] != 0xFFFF)
-        if nonempty_support:
+        if source_head != actor_id:
             raise ValueError(
-                '0x08057F54 same-side support-ring apply remains outside this '
-                f'closed branch: {nonempty_support}'
+                '0x0805815C closed bit 0x20 branches require actor as the '
+                f'mode-{battle_class} head: head={source_head}, actor={actor_id}'
             )
-        bit20_loop = {
-            'entry_addr': GBA_BATTLE_PLAYER_RETREAT_UNIT_LOOP_ADDR,
-            'entry_call_site': 0x08058274,
-            'initial_flag_u16': 0,
-            'mode_0805bd18': int(side),
-            'battle_class_0805bc24': int(battle_class),
-            'initial_head_0803fe9c': int(source_head),
-            'initial_mode_next_0805a890': int(source_next),
-            'selector_r3_first': 1,
-            'same_side_support_runner_addr': GBA_BATTLE_SAME_SIDE_NON_PRIMARY_RETREAT_FOLLOWUP_ADDR,
-            'support_mode_heads_before': tuple(support_heads),
-            'support_rings_empty': True,
-        }
+        if manual_nondelegated:
+            lane_raw = int(actor_runtime_a[0x09])
+            lane_projected = _battle_ai_officer_lane_08006dc8(actor)
+            if lane_projected != lane_raw:
+                raise ValueError(
+                    f'0x08006DC8 officer {actor_id} lane mirror mismatch: '
+                    f'raw={lane_raw} projected={lane_projected}'
+                )
+            candidate_rows = tuple(
+                {
+                    **row,
+                    'tag': (
+                        0x0A if int(row['same_owner']) and int(row['city_id']) == lane_raw
+                        else 0x0D if int(row['same_owner'])
+                        else 0x0F
+                    ),
+                }
+                for row in valid_retreat_rows
+            )
+            if manual_preselector_result_080bf948 is None:
+                raise ValueError(
+                    '0x08057D54 manual branch requires explicit '
+                    'manual_preselector_result_080bf948'
+                )
+            preselector_result = int(manual_preselector_result_080bf948)
+            if not 0 <= preselector_result <= 0xFF:
+                raise ValueError('0x080BF948 result must be an unsigned byte')
+            manual_control = {
+                'preselector_addr': GBA_BATTLE_PLAYER_RETREAT_PRESELECTOR_ADDR,
+                'preselector_call_site': 0x08058240,
+                'head_0803fe9c': int(source_head),
+                'candidate_ids': tuple(int(row['city_id']) for row in candidate_rows),
+                'candidate_tags': tuple(int(row['tag']) for row in candidate_rows),
+                'menu_addr': 0x080BF948,
+                'menu_stack_args': (4, 1),
+                'menu_return_u8': int(preselector_result),
+                'preselector_return_value': 0 if preselector_result == 0xFF else 1,
+            }
+            if preselector_result == 0xFF and manual_city_selector_result_080bf7d8 is not None:
+                raise ValueError(
+                    '0x08057D54 cancel branch cannot include a 0x080BF7D8 result'
+                )
+            if preselector_result != 0xFF:
+                if not candidate_rows:
+                    raise ValueError(
+                        '0x08057AA8 manual candidate-count-zero group exit '
+                        'is outside this cancellation boundary'
+                    )
+                if manual_city_selector_result_080bf7d8 is None:
+                    raise ValueError(
+                        '0x08057AA8 manual branch requires explicit '
+                        'manual_city_selector_result_080bf7d8'
+                    )
+                city_selector_result = int(manual_city_selector_result_080bf7d8)
+                if not 0 <= city_selector_result <= 0xFF:
+                    raise ValueError('0x080BF7D8 result must be an unsigned byte')
+                if city_selector_result != 0xFF:
+                    raise ValueError(
+                        '0x08057AA8 selected-city 0x0805746C apply remains outside '
+                        'this manual cancellation boundary'
+                    )
+                manual_control.update({
+                    'unit_loop_addr': GBA_BATTLE_PLAYER_RETREAT_UNIT_LOOP_ADDR,
+                    'unit_loop_call_site': 0x08058274,
+                    'unit_loop_initial_flag_u16': 1,
+                    'selector_addr': GBA_BATTLE_RETREAT_CITY_APPLY_SELECTOR_ADDR,
+                    'selector_call_site': 0x080580EE,
+                    'selector_r3': 0,
+                    'selector_menu_addr': 0x080BF7D8,
+                    'selector_menu_stack_args': (4, 0),
+                    'selector_menu_return_u8': int(city_selector_result),
+                    'selector_return_value': 0,
+                })
+        else:
+            if (
+                manual_preselector_result_080bf948 is not None
+                or manual_city_selector_result_080bf7d8 is not None
+            ):
+                raise ValueError(
+                    '0x0805815C automatic/delegated branch cannot include manual UI results'
+                )
+            if valid_retreat_rows:
+                raise ValueError(
+                    f'0x08057AA8 city {int(valid_retreat_rows[0]["city_id"])} is a '
+                    'valid retreat candidate; selected-city apply is outside this boundary'
+                )
+            if source_next != 0xFFFF:
+                raise ValueError(
+                    '0x08058064 closed bit 0x20 branch requires actor as the only '
+                    f'mode-{battle_class} root: next={source_next}'
+                )
+            side = _battle_ai_side_from_mode_0803ff80(battle_class)
+            support_modes = tuple(
+                mode for mode in range(6)
+                if mode not in (0, 3) and _battle_ai_side_from_mode_0803ff80(mode) == side
+            )
+            support_heads = tuple(
+                (
+                    int(mode),
+                    int.from_bytes(current_city_work[mode * 2:mode * 2 + 2], 'little'),
+                )
+                for mode in support_modes
+            )
+            nonempty_support = tuple(row for row in support_heads if row[1] != 0xFFFF)
+            if nonempty_support:
+                raise ValueError(
+                    '0x08057F54 same-side support-ring apply remains outside this '
+                    f'closed branch: {nonempty_support}'
+                )
+            bit20_loop = {
+                'entry_addr': GBA_BATTLE_PLAYER_RETREAT_UNIT_LOOP_ADDR,
+                'entry_call_site': 0x08058274,
+                'initial_flag_u16': 0,
+                'mode_0805bd18': int(side),
+                'battle_class_0805bc24': int(battle_class),
+                'initial_head_0803fe9c': int(source_head),
+                'initial_mode_next_0805a890': int(source_next),
+                'selector_r3_first': 1,
+                'same_side_support_runner_addr': GBA_BATTLE_SAME_SIDE_NON_PRIMARY_RETREAT_FOLLOWUP_ADDR,
+                'support_mode_heads_before': tuple(support_heads),
+                'support_rings_empty': True,
+            }
+    else:
+        if (
+            manual_preselector_result_080bf948 is not None
+            or manual_city_selector_result_080bf7d8 is not None
+        ):
+            raise ValueError('0x0805815C bit 0x20 clear branch cannot include manual UI results')
+        if valid_retreat_rows:
+            raise ValueError(
+                f'0x08057AA8 city {int(valid_retreat_rows[0]["city_id"])} is a valid '
+                'retreat candidate; selected-city apply is outside this boundary'
+            )
 
     prompt_cache_writes = () if prompt_ready else (
         {
@@ -4041,6 +4143,115 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             'source': '0x0805817E..0x08058182',
         },
     )
+
+    def record_player_retreat_trace(value: Mapping[str, Any]) -> dict[str, Any]:
+        stored = dict(value)
+        battle.last_player_unit_no_city_exit = dict(stored)
+        history = list(getattr(battle, 'player_unit_no_city_exit_history', []) or [])
+        history.append(dict(stored))
+        battle.player_unit_no_city_exit_history = history[-32:]
+        return stored
+
+    if manual_control:
+        preselector_cancel = int(manual_control['preselector_return_value']) == 0
+        selector_trace: dict[str, Any] = {
+            'addr': GBA_BATTLE_RETREAT_CITY_APPLY_SELECTOR_ADDR,
+            'called': not preselector_cancel,
+        }
+        if not preselector_cancel:
+            selector_trace.update({
+                'call_site': 0x080580EE,
+                'args': (
+                    int(actor_id),
+                    'stack+0x04',
+                    GBA_BATTLE_PLAYER_UNIT_RETREAT_TEXT_BUFFER_ADDR,
+                    0,
+                ),
+                'city_list_raw': city_list_raw,
+                'candidate_count': len(valid_retreat_rows),
+                'candidate_ids': tuple(int(value) for value in manual_control['candidate_ids']),
+                'candidate_tags': tuple(int(value) for value in manual_control['candidate_tags']),
+                'special_gate_0805c5dc': dict(special_gate),
+                'delegated_gate_0805be20': dict(delegated_gate),
+                'menu_addr': 0x080BF7D8,
+                'menu_stack_args': (4, 0),
+                'menu_return_u8': 0xFF,
+                'return_value': 0,
+                'selected_city_id': 0xFF,
+                'apply_0805b044_0805c194_0805746c_called': False,
+            })
+        manual_trace = {
+            'ok': True,
+            'applied': False,
+            'player_retreat_handler_addr': GBA_BATTLE_PLAYER_RETREAT_HANDLER_ADDR,
+            'player_retreat_call_site': 0x08058F1E,
+            'entry_addr': GBA_BATTLE_RUN_AWAY_UNIT_RETREAT_TAIL_ADDR,
+            'actor_officer_id': int(actor_id),
+            'branch': (
+                'bit20_manual_preselector_cancel_08058278'
+                if preselector_cancel
+                else 'bit20_manual_city_selector_cancel_080580fa'
+            ),
+            'outer_gate_08058ee8': {
+                'current_city_work_plus_0x10': int(current_city_work[0x10]),
+                'class_equals_test_addr': GBA_BATTLE_CLASS_EQUALS_TEST_ADDR,
+                'class_equals_args': (int(actor_id), 0),
+                'battle_class_0805bc24': int(battle_class),
+                'class_equals_return': 0,
+                'branch_call_site': 0x08058F1E,
+            },
+            'prompt_cache_0200fdc8': {
+                'cache_addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_PROMPT_CACHE_ADDR,
+                'ready_addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_PROMPT_CACHE_READY_ADDR,
+                'initialized_before_0200fdd0': int(prompt_ready),
+                'initialized_after_0200fdd0': 1,
+                'prompt_table_addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_PROMPT_TABLE_ADDR,
+                'writes': tuple(prompt_cache_writes),
+                'ui_scratch_writes_recorded_not_materialized': True,
+            },
+            'city_list_init_08056fc0': {
+                'addr': GBA_BATTLE_RETREAT_CITY_LIST_CLEAR_ADDR,
+                'args': ('stack+0x04', 7),
+                'initial_fill': (0xFF,) * 7,
+            },
+            'city_list_builder_080ac36c': {
+                'addr': GBA_BATTLE_RETREAT_CITY_LIST_BUILDER_ADDR,
+                'args': (0x80, int(current_city_id), 'stack+0x04'),
+                'city_ids': tuple(adjacent_ids),
+                'raw_7_bytes': city_list_raw,
+            },
+            'current_officer_bit20_0805bea8': {
+                'addr': GBA_BATTLE_RUNTIME_B_HEAD_ACTIVE_BIT_ADDR,
+                'flags1a_u16': int(flags1a),
+                'mask': 0x20,
+                'return_value': 1,
+            },
+            'manual_control_08057d54_08058064': dict(manual_control),
+            'selector_08057aa8': dict(selector_trace),
+            'native_0805815c_return': {
+                'saved_lr_overwrites_r0': True,
+                'semantic_return_value': None,
+            },
+            'native_08058ee8_return_value': 0,
+            'gameplay_writes': {
+                'runtime_a_changed_offsets': (),
+                'runtime_b_changed_offsets': (),
+                'current_city_work_changed_offsets': (),
+                'current_battle_work_changed_offsets': (),
+                'battle_global_02013500_changed_offsets': (),
+                'route_work_changed': False,
+                'rng_changed': False,
+                'readiness_action_end_position_direction_target_hit_damage_contact_terrain': (),
+            },
+            'excluded_open_branches': (
+                '0x08057AA8_selected_city_0805746C',
+                '0x08058064_selector_return_1_loop',
+                '0x08058064_nonempty_primary_or_support_ring',
+                '0x0805815C_class_1_2_4_5',
+                '0x08058E28',
+            ),
+        }
+        return record_player_retreat_trace(manual_trace)
 
     child = gba_battle_force_head_no_city_group_exit_08057a20(
         state,
@@ -4155,11 +4366,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             '0x08058E28',
         ),
     }
-    battle.last_player_unit_no_city_exit = dict(trace)
-    history = list(getattr(battle, 'player_unit_no_city_exit_history', []) or [])
-    history.append(dict(trace))
-    battle.player_unit_no_city_exit_history = history[-32:]
-    return trace
+    return record_player_retreat_trace(trace)
 
 
 def _battle_ai_nearby_enemy_pressure_08024acc(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int) -> dict[str, Any] | None:
@@ -10071,9 +10278,14 @@ def _battle_primary_retreat_handler_08058ee8(
             'scene_active_0201ce70',
             'prompt_cache_initialized_0200fdd0',
         }
-        if set(child_args) != required:
+        optional = {
+            'manual_preselector_result_080bf948',
+            'manual_city_selector_result_080bf7d8',
+        }
+        if not required.issubset(child_args) or set(child_args) - required - optional:
             raise ValueError(
-                f'0x0805815C exact no-city branch requires only {tuple(sorted(required))}'
+                '0x0805815C exact no-city branch requires scene/cache inputs and '
+                f'only optional {tuple(sorted(optional))}'
             )
         lower = gba_battle_player_unit_no_city_exit_0805815c(
             state,
@@ -10083,6 +10295,12 @@ def _battle_primary_retreat_handler_08058ee8(
             scene_active_0201ce70=int(child_args['scene_active_0201ce70']),
             prompt_cache_initialized_0200fdd0=int(
                 child_args['prompt_cache_initialized_0200fdd0']
+            ),
+            manual_preselector_result_080bf948=child_args.get(
+                'manual_preselector_result_080bf948'
+            ),
+            manual_city_selector_result_080bf7d8=child_args.get(
+                'manual_city_selector_result_080bf7d8'
             ),
         )
     else:

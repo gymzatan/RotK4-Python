@@ -30,20 +30,21 @@
 
 ## 当前迭代
 
-- `0x08057D54/0x08057F54/0x08058064` 的完整函数体、SHA-256、逐 call-site Thumb
-  BL 和全 ROM direct caller 已固定；`0x08057D54` 返回 `0` 时直接结束
-  `0x0805815C`，不会调用 `0x08057AA8`。
-- 原生 Unicorn 已覆盖 human/nondelegated、delegated/automatic、preselector
-  `0/1`、`0x08057AA8` 返回 `0/1`、空 mode/support ring 和 side `0/1` 结果写回；
-  空环结果只改 `0x0200F450[5:7]` 为 `00 02` 或 `01 02`。
-- Python 已严格接入 bit `0x20` 非零的 class-3 自动/委任无城单 root 分支：
-  `0x08057AA8 -> 0x08057A20 -> 0x08057F54` 后写 `[5]/[6]=00 02`。manual
-  `0x08057D54`、选城、非空同 mode/support ring、class `1/2/4/5`、资源搬运、
-  普通 linked root、`0x08058E28` 和 battle/round end 仍在写入前严格拒绝。
-- focused fixture、battle gameplay `81/81`、strategic audit `226/226`、受跟踪
-  Python compile `110/110` 和 package regression `4/4` 已通过；battle AI regression
-  仍只在既有 scene-loop init-work raw mirror 未物化处严格失败。下一步从 manual
-  `0x08057D54 -> 0x08058064 -> 0x08057AA8` 的明确 UI 结果与选城 apply 继续。
+- bit `0x20` 非零、human/nondelegated 的两个 manual 取消出口已闭合：
+  `0x08057D54 -> 0x080BF948=0xFF` 直接退出，以及 preselector 接受后
+  `0x08058064 -> 0x08057AA8(r3=0) -> 0x080BF7D8=0xFF` 返回 `0` 退出。
+- 原生 Unicorn 执行真实 `0x08057D54/0x08057AA8`，固定 candidate
+  `[10,11,12]`、tag `[0x0A,0x0D,0x0F]`、两组栈参数 `(4,1)/(4,0)`、apply helper
+  未调用和 EWRAM 零变化。
+- Python 要求显式 u8 UI 返回并已接入 `0x08058EE8` executable handler；缺失、
+  多余或选中具体城市的返回都在 gameplay 写入前失败。两种取消保持 runtime-A/B、
+  city/current-city/battle/init/global、route-work、位置、朝向、目标、伤害、命中、
+  接触、地形、readiness、action-end 与 RNG 不变。
+- focused、battle gameplay `81/81`、strategic audit `226/226`、受跟踪 Python
+  compile `110/110` 和 package regression `4/4` 已通过；battle AI regression
+  仍只在既有 scene-loop init-work raw mirror 未物化处严格失败。具体城市
+  `0x0805746C`、追击/RNG、selector 成功后的下一 root、非空 support ring、class
+  `1/2/4/5` 和 `0x08058E28` 仍明确开放。
 
 ## 协作仓库状态
 
@@ -307,8 +308,8 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   `0x20` 清零路径及 bit `0x20` 非零的自动/委任单 root、空 support-ring 路径均有
   完整 body、逐 call-site BL、全部 caller、saved-LR、prompt cache、preselector
   tag、selector `0/1`、结果 bytes 和失败零写的 ROM/Unicorn/raw-diff 证据。
-  manual `0x08057D54` 结果、选城、非空 ring、class `1/2/4/5` 和
-  `0x08058E28` 仍开放。
+  manual preselector/city-selector 两种取消也已接入；选中城市、selector 成功后的
+  下一 root、非空 ring、class `1/2/4/5` 和 `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
   `r2=r3=0`、兵力非零、runtime-B `+0x1A bit 0x0040` 未置范围内闭合；member-first/root-last、
   active/retired 链、runtime-B、init entry/sentinel、occupancy、side bit 与

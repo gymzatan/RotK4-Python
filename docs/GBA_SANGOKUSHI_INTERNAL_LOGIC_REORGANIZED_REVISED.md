@@ -17434,7 +17434,23 @@ head 为 `0xFFFF` 时，原生调用 `0x08057F54(side)`，随后只把
 其余 EWRAM 不变。空 support-ring 例确认 side `1` 只向 mode `4/5` 请求 head，
 side `0` 只向 mode `1/2` 请求 head。
 
-当前 Python 还严格接入其中一个连续可执行的 bit `0x20` 非零分支：class `3`，
+manual 取消另以两组不替换 `0x08057D54/0x08057AA8` 的原生执行固定：
+
+- `0x080BF948=0xFF`：`0x08057D54` 收到 candidate `[10,11,12]`、tag
+  `[0x0A,0x0D,0x0F]`、栈参数 `(4,1)`，返回 `0`；此后不调用 `0x08058064` 或
+  `0x08057AA8`，EWRAM 零变化。
+- `0x080BF948=0`、`0x080BF7D8=0xFF`：先进入 `0x08058064(flag=1)`，真实
+  `0x08057AA8` 再次建立同一 candidate/tag table，以 `r3=0` 和栈参数 `(4,0)`
+  调 `0x080BF7D8`；返回 `0` 后在 `0x080580FA` 结束，不调用
+  `0x0805B044/0x0805C194/0x0805746C`，EWRAM 零变化。
+
+Python 只接受显式提供的两个 u8 UI 返回值；preselector cancel 不接受多余的 city
+selector 结果，preselector accept 后缺少 city selector 结果会严格失败，city selector
+返回非 `0xFF` 则在 `0x0805746C` 前失败。两种取消都不改 runtime-A/B、current-city/
+battle work、city/global、route-work、位置、朝向、目标、命中、伤害、接触、地形、
+readiness、action-end 或 RNG，并已从 `0x08058EE8` executable handler 连续进入。
+
+当前 Python 还严格接入一个会改变 gameplay 状态的 bit `0x20` 非零分支：class `3`，
 actor 是该 mode 唯一 root，owner-human gate 为假或 linked-root delegated bit
 `0x10` 非零，邻城没有本方/中立候选，actor 是所属势力首将且 supply-carry
 bit `0x0040` 清零，同侧 support mode `4/5` 为空。执行顺序为：
@@ -17452,10 +17468,10 @@ bit `0x0040` 清零，同侧 support mode `4/5` 为空。执行顺序为：
 
 focused raw diff 断言这条上层链除已闭合 `0x08057A20` 的 runtime-B、active/
 retired 链、occupancy、battle-init 与 side-completion 写入外，只新增 result bytes
-`+5/+6`；runtime-A、city table、`0x02013500`、route-work 与 RNG 不变。manual
-`0x08057D54`、选中具体城市、同 mode 还有下一 root、同侧 support ring 非空、class
-`1/2/4/5`、普通非势力首将、supply-carry 和 `0x08058E28` 仍显式开放，严格实现会在
-第一处 gameplay 写入前拒绝这些边界。
+`+5/+6`；runtime-A、city table、`0x02013500`、route-work 与 RNG 不变。选中具体
+城市、manual selector 返回 `1` 后的下一 root、同侧 support ring 非空、class
+`1/2/4/5`、普通非势力首将、supply-carry 和 `0x08058E28` 仍显式开放，严格实现会
+在第一处 gameplay 写入前拒绝这些边界。
 
 #### 无可选退却城市时，所属势力首将整组离开战场：`0x08057A20 -> 0x0805E788`
 

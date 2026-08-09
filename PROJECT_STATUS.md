@@ -561,8 +561,9 @@ runtime 结果。
   完成 `0x08057A20` 后由 `0x08058064 -> 0x08057F54` 写 `[5]/[6]=00 02`。
   `0x08057D54/0x08057F54/0x08058064` 三段完整 body、逐 call-site BL、全部 direct
   caller、manual preselector 的 `0x0A/0x0D/0x0F` tag、`0x08057AA8` 返回 `0/1`
-  循环和 side `0/1` 结果字节均有 ROM/Unicorn/raw-diff 证据；本方或中立邻城及
-  未闭合交互会在 gameplay 写入前拒绝。
+  循环和 side `0/1` 结果字节均有 ROM/Unicorn/raw-diff 证据；manual preselector
+  取消与接受后 city selector 取消已用显式 UI 返回接入 outer handler，均为零
+  gameplay 写入。选中城市及其他未闭合交互会在 gameplay 写入前拒绝。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无可选退却城市局部分支已严格接入：
   仅接受 root 为所属势力 raw `+0x00` 首将、兵力非零、`r2=r3=0` 且 runtime-B
   `+0x1A bit 0x0040` 未置的形态。member-first/root-last 顺序、active/retired 两套
@@ -574,7 +575,7 @@ runtime 结果。
 
 开放的子系统行为：
 
-- `0x0805815C` 的 bit `0x20` manual/nondelegated `0x08057D54` 结果、选城、
+- `0x0805815C` 的 bit `0x20` manual 选中城市、selector 成功后的下一 root、
   非空同 mode/support ring、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
@@ -688,7 +689,7 @@ runtime 结果。
   BL/caller/saved-LR、
   prompt cache、preselector tag、selector `0/1`、自动/委任空环 result bytes、完整
   `0x08057A20` apply，以及开放分支失败零写；最小 Unicorn 覆盖两个无城 call site、
-  manual preselector、empty ring 和 side `0/1` 写回。
+  manual preselector 与 city selector 两种取消、empty ring 和 side `0/1` 写回。
 - 32EF0 的 11 个 primary 顶层 wrapper fixture 逐项覆盖完整 body hash、BL 顺序、
   direct caller、两组 nested menu table、`0x080CBB34` thunk、native return、稀疏
   visible mapping、retreat 三分支、停战三 subslot、情報 loop、委任 raw mirror 写回和
