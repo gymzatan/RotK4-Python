@@ -4380,8 +4380,9 @@ def _battle_linked_successor_replacement_apply_0805dd80(
     *,
     scene_active_0201ce48: int,
     scene_active_0201ce70: int,
+    manual_successor_selector_index_080af594: int | None = None,
 ) -> dict[str, Any]:
-    """Apply the strict ``0x0805E618 -> 0x0805DD80 -> 0x0805E080`` path."""
+    """Apply ``0x0805E618 -> 0x0805DD80 -> 0x0805DBFC -> 0x0805E080``."""
     root_id = int(root_officer_id)
     dest = int(destination_mode)
     selected_id = int(selection.get('selected_officer_id', 0xFFFF))
@@ -4483,14 +4484,53 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         )
     if read_u16(current_before, source_mode * 2) != root_id:
         raise ValueError(f'0x0805DD80 mode {source_mode} head is not root {root_id}')
-    if read_u16(root_before, 0x0C) != 0xFFFF:
-        raise ValueError(
-            '0x0805DD80 linked replacement with a remaining same-mode successor '
-            'is outside this strict boundary'
-        )
+
+    successor_chain_ids: list[int] = []
+    successor_chain_seen: set[int] = {root_id}
+    successor_current = read_u16(root_before, 0x0C)
+    while successor_current != 0xFFFF:
+        if (
+            not 1 <= successor_current <= 400
+            or successor_current in successor_chain_seen
+        ):
+            raise ValueError(
+                '0x0805DD80 invalid same-mode successor chain at officer '
+                f'{successor_current}'
+            )
+        successor_chain_seen.add(successor_current)
+        successor = _get_officer(state, successor_current)
+        successor_unit = _find_unit(battle, successor_current)
+        successor_raw = record(runtime_before, successor_current)
+        if successor is None or successor_unit is None:
+            raise ValueError(
+                f'0x0805DD80 successor {successor_current} must be visible and materialized'
+            )
+        if bytes(getattr(successor, 'gba_runtime_b_raw_record', b'') or b'') != successor_raw:
+            raise ValueError(
+                f'0x0805DD80 successor {successor_current} runtime-B mirrors diverged'
+            )
+        if read_u16(successor_raw, 0x10) != successor_current:
+            raise ValueError(
+                f'0x0805DD80 successor {successor_current} is not self-rooted'
+            )
+        successor_mode = ((read_u16(successor_raw, 0x1A) >> 8) & 0x07) - 1
+        if successor_mode != source_mode:
+            raise ValueError(
+                f'0x0805DD80 successor {successor_current} mode {successor_mode} '
+                f'differs from outgoing mode {source_mode}'
+            )
+        projected_next = _battle_ai_mode_next_0805a890(successor, successor_unit)
+        raw_next = read_u16(successor_raw, 0x0C)
+        if projected_next != raw_next:
+            raise ValueError(
+                f'0x0805DD80 successor {successor_current} mode-next mirrors diverged: '
+                f'raw={raw_next}, projected={projected_next}'
+            )
+        successor_chain_ids.append(successor_current)
+        successor_current = raw_next
 
     member_ids: list[int] = []
-    seen = {root_id}
+    seen = set(successor_chain_seen)
     current = read_u16(root_before, 0x0E)
     while current != 0xFFFF:
         if current in seen or not 1 <= current <= 400 or len(member_ids) >= 2:
@@ -4549,10 +4589,8 @@ def _battle_linked_successor_replacement_apply_0805dd80(
     remaining_ids = [member_id for member_id in member_ids if member_id != selected_id]
     root_work = mutable_record(root_id)
     selected_work = mutable_record(selected_id)
-    write_u16(current_after, source_mode * 2, selected_id)
     write_u16(root_work, 0x0C, 0xFFFF)
     write_u16(root_work, 0x0E, 0xFFFF)
-    write_u16(selected_work, 0x0C, 0xFFFF)
     write_u16(selected_work, 0x0E, remaining_ids[0] if remaining_ids else 0xFFFF)
     write_u16(selected_work, 0x10, selected_id)
     write_u16(selected_work, 0x08, read_u16(selected_work, 0x08) & ~0x0400)
@@ -4582,11 +4620,136 @@ def _battle_linked_successor_replacement_apply_0805dd80(
     )
     write_u16(selected_work, 0x1A, selected_flags_before_dbfc)
 
+    replacement_is_force_head_08009040 = _battle_ai_is_force_head_officer_08009040(
+        state,
+        selected,
+    )
+    replacement_initial_prepend_0805a924 = bool(
+        replacement_is_force_head_08009040
+        or (selected_flags_before_dbfc & 0x0020)
+    )
+    initial_mode_chain_after_0805a924 = list(successor_chain_ids)
+    if replacement_initial_prepend_0805a924:
+        initial_mode_chain_after_0805a924.insert(0, selected_id)
+    else:
+        initial_mode_chain_after_0805a924.append(selected_id)
+    write_u16(
+        current_after,
+        source_mode * 2,
+        initial_mode_chain_after_0805a924[0],
+    )
+    for index, officer_id in enumerate(initial_mode_chain_after_0805a924):
+        write_u16(
+            mutable_record(officer_id),
+            0x0C,
+            initial_mode_chain_after_0805a924[index + 1]
+            if index + 1 < len(initial_mode_chain_after_0805a924)
+            else 0xFFFF,
+        )
+
     outgoing_bit20 = bool(read_u16(root_before, 0x1A) & 0x0020)
-    selected_flags_after_dbfc = selected_flags_before_dbfc
+    active_candidate_ids = tuple(
+        officer_id
+        for officer_id in initial_mode_chain_after_0805a924
+        if read_u16(mutable_record(officer_id), 0x1A) & 0x0008
+    )
+    promotion_selected_id = 0xFFFF
+    successor_selection: dict[str, Any] = {}
+    manual_gate: dict[str, Any] = {}
+    delegated_gate: dict[str, Any] = {}
+    manual_selector_index_consumed = False
+    final_mode_chain_after_0805dbfc = list(initial_mode_chain_after_0805a924)
     if outgoing_bit20:
-        selected_flags_after_dbfc |= 0x0020
-        write_u16(selected_work, 0x1A, selected_flags_after_dbfc)
+        if not active_candidate_ids:
+            raise ValueError(
+                '0x0805DD80 replacement must make the 0x0805DBFC active '
+                'candidate table nonempty'
+            )
+        if len(active_candidate_ids) == 1:
+            # 0x0805DC66 branches directly to the common tail without loading
+            # table[0]; r7+4 still contains 0x0803FE9C(mode), the current head.
+            promotion_selected_id = int(initial_mode_chain_after_0805a924[0])
+            successor_selection = {
+                'branch': 'count_one_uses_current_head_0805dc66_quirk',
+                'current_head_u16': int(promotion_selected_id),
+                'candidate_officer_ids_in_table_order': tuple(active_candidate_ids),
+                'return_value_u16': int(promotion_selected_id),
+                'current_head_may_be_inactive': (
+                    promotion_selected_id not in active_candidate_ids
+                ),
+                'rng_calls': (),
+                'writes': (),
+            }
+        else:
+            manual_gate = _battle_ai_current_officer_gate_0805c5dc(
+                state,
+                battle,
+                root,
+            )
+            delegated_gate = _battle_ai_linked_root_delegated_0805be20(
+                state,
+                battle,
+                root,
+                root_unit,
+            )
+            if (
+                bool(manual_gate.get('value', False))
+                and not bool(delegated_gate.get('value', False))
+            ):
+                successor_selection = _battle_ordinary_successor_manual_select_0805dc8e(
+                    active_candidate_ids,
+                    manual_successor_selector_index_080af594,
+                )
+                manual_selector_index_consumed = True
+            else:
+                successor_selection = _battle_ordinary_successor_auto_select_0805d8b4(
+                    state,
+                    active_candidate_ids,
+                )
+            promotion_selected_id = int(
+                successor_selection.get('return_value_u16', 0xFFFF)
+            )
+            if promotion_selected_id not in active_candidate_ids:
+                raise ValueError(
+                    '0x0805DBFC linked-replacement successor selector returned '
+                    f'invalid officer {promotion_selected_id}'
+                )
+        promotion_work = mutable_record(promotion_selected_id)
+        write_u16(
+            promotion_work,
+            0x08,
+            read_u16(promotion_work, 0x08) & ~0x0400,
+        )
+        write_u16(
+            promotion_work,
+            0x1A,
+            read_u16(promotion_work, 0x1A) | 0x0020,
+        )
+        write_u16(root_work, 0x1A, read_u16(root_work, 0x1A) & ~0x0020)
+        final_mode_chain_after_0805dbfc.remove(promotion_selected_id)
+        final_mode_chain_after_0805dbfc.insert(0, promotion_selected_id)
+        write_u16(
+            current_after,
+            source_mode * 2,
+            final_mode_chain_after_0805dbfc[0],
+        )
+        for index, officer_id in enumerate(final_mode_chain_after_0805dbfc):
+            write_u16(
+                mutable_record(officer_id),
+                0x0C,
+                final_mode_chain_after_0805dbfc[index + 1]
+                if index + 1 < len(final_mode_chain_after_0805dbfc)
+                else 0xFFFF,
+            )
+    if (
+        manual_successor_selector_index_080af594 is not None
+        and not manual_selector_index_consumed
+    ):
+        raise ValueError(
+            '0x0805DBFC received a manual selector index on a linked '
+            'replacement branch that does not open 0x0805DC8E'
+        )
+    selected_flags_after_dbfc = read_u16(selected_work, 0x1A)
 
     old_x, old_y = int(root_before[0x0A]), int(root_before[0x0B])
     occupancy_writes: list[dict[str, int]] = []
@@ -4642,24 +4805,33 @@ def _battle_linked_successor_replacement_apply_0805dd80(
     dbfc_init_reset: dict[str, Any] = {}
     dbfc_init_insert: dict[str, Any] = {}
     dbfc_active_restore: dict[str, Any] = {}
-    if outgoing_bit20:
+    saved_promoted_active = 0
+    if promotion_selected_id != 0xFFFF:
         dbfc_active_read = gba_battle_init_entry_active_read_by_officer_080bb5f4(
             init_after,
-            selected_id,
+            promotion_selected_id,
         )
         init_after = bytes(dbfc_active_read['raw'])
-        if int(dbfc_active_read.get('active_value', -1)) != 0:
+        saved_promoted_active = int(dbfc_active_read.get('active_value', -1))
+        if (
+            promotion_selected_id == selected_id
+            and saved_promoted_active != 0
+        ):
             raise ValueError('0x0805DD80 hidden replacement init entry must rebuild inactive')
         dbfc_init_reset = gba_battle_init_entry_reset_by_officer_080bb1e4(
             init_after,
-            selected_id,
+            promotion_selected_id,
             scene_active_0201ce48=scene48,
         )
         init_after = bytes(dbfc_init_reset['raw'])
+        promotion_flags_after_dbfc = read_u16(
+            mutable_record(promotion_selected_id),
+            0x1A,
+        )
         dbfc_init_insert = gba_battle_init_entry_insert_by_officer_080bb178(
             init_after,
-            selected_id,
-            unit_type_code=selected_flags_after_dbfc & 0x0007,
+            promotion_selected_id,
+            unit_type_code=promotion_flags_after_dbfc & 0x0007,
             battle_class=source_mode,
             current_city_work_mode_flag=int(current_after[0x10]),
             fd20_flag=0,
@@ -4669,10 +4841,10 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         init_after = bytes(dbfc_init_insert['raw'])
         dbfc_active_restore = gba_battle_init_entry_active_write_by_officer(
             init_after,
-            selected_id,
-            active=False,
-            guard_0805c290=bool(selected_flags_after_dbfc & 0x0800),
-            guard_0805c3f0=bool(selected_flags_after_dbfc & 0x2000),
+            promotion_selected_id,
+            active=bool(saved_promoted_active),
+            guard_0805c290=bool(promotion_flags_after_dbfc & 0x0800),
+            guard_0805c3f0=bool(promotion_flags_after_dbfc & 0x2000),
         )
         init_after = bytes(dbfc_active_restore['raw'])
 
@@ -4723,7 +4895,13 @@ def _battle_linked_successor_replacement_apply_0805dd80(
                 low_after, changes = _special_terrain_rewrite_0f_to_0c(low_after, x, y)
                 map_sweep_changes.extend(changes)
 
-    affected_ids = {root_id, selected_id, *remaining_ids, *retired_ids}
+    affected_ids = {
+        root_id,
+        selected_id,
+        *remaining_ids,
+        *retired_ids,
+        *successor_chain_ids,
+    }
     changed_ids = tuple(
         officer_id
         for officer_id in sorted(affected_ids)
@@ -4769,6 +4947,20 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         current_officer.battle_runtime_b18 = int(raw[0x18])
         current_officer.battle_runtime_flags1a = read_u16(raw, 0x1A)
         current_officer.battle_entry_battle_class = ((read_u16(raw, 0x1A) >> 8) & 0x07) - 1
+        current_unit = _find_unit(battle, officer_id)
+        if current_unit is not None:
+            current_unit.x = int(raw[0x0A])
+            current_unit.y = int(raw[0x0B])
+            current_unit.mode_next_officer_id = (
+                -1 if read_u16(raw, 0x0C) == 0xFFFF else read_u16(raw, 0x0C)
+            )
+            current_unit.linked_root_officer_id = read_u16(raw, 0x10)
+            current_unit.soldiers = read_u16(raw, 0x12)
+            current_unit.runtime_readiness_byte = int(raw[0x16])
+            current_unit.battle_runtime_flags1a = read_u16(raw, 0x1A)
+            current_unit.entry_battle_class = (
+                ((read_u16(raw, 0x1A) >> 8) & 0x07) - 1
+            )
 
     selected_after = record(bytes(runtime_after), selected_id)
     root_unit.officer_id = int(selected_id)
@@ -4786,9 +4978,18 @@ def _battle_linked_successor_replacement_apply_0805dd80(
     root_unit.battle_runtime_flags1a = read_u16(selected_after, 0x1A)
     root_unit.linked_root_officer_id = int(selected_id)
     root_unit.linked_member_officer_ids = list(remaining_ids)
-    root_unit.mode_next_officer_id = -1
+    selected_mode_index = final_mode_chain_after_0805dbfc.index(selected_id)
+    root_unit.mode_next_officer_id = (
+        int(final_mode_chain_after_0805dbfc[selected_mode_index + 1])
+        if selected_mode_index + 1 < len(final_mode_chain_after_0805dbfc)
+        else -1
+    )
     root_unit.entry_battle_class = int(source_mode)
-    final_insert = dbfc_init_insert if outgoing_bit20 else selected_init_insert
+    final_insert = (
+        dbfc_init_insert
+        if promotion_selected_id == selected_id
+        else selected_init_insert
+    )
     root_unit.template_init_entry_index = int(final_insert.get('matched_slot', -1))
     root_unit.template_packed_placement_descriptor = int(
         final_insert.get('packed_placement_descriptor', 0)
@@ -4806,12 +5007,33 @@ def _battle_linked_successor_replacement_apply_0805dd80(
     })
     root_unit.runtime_shell_snapshot = shell
 
+    if promotion_selected_id not in (0xFFFF, selected_id):
+        promoted_unit = _find_unit(battle, promotion_selected_id)
+        if promoted_unit is None:
+            raise RuntimeError(
+                f'0x0805DBFC promoted unit disappeared: {promotion_selected_id}'
+            )
+        promoted_unit.template_init_entry_index = int(
+            dbfc_init_insert.get('matched_slot', -1)
+        )
+        promoted_unit.template_packed_placement_descriptor = int(
+            dbfc_init_insert.get('packed_placement_descriptor', 0)
+        )
+        promoted_unit.template_active_materialized_flag = int(
+            saved_promoted_active
+        )
+
     mode_heads = dict(getattr(battle, 'mode_first_officers', {}) or {})
-    mode_heads[source_mode] = int(selected_id)
+    mode_heads[source_mode] = int(final_mode_chain_after_0805dbfc[0])
     battle.mode_first_officers = mode_heads
     mode_next = dict(getattr(battle, 'mode_next_by_officer', {}) or {})
     mode_next.pop(root_id, None)
-    mode_next[selected_id] = -1
+    for index, officer_id in enumerate(final_mode_chain_after_0805dbfc):
+        mode_next[officer_id] = (
+            int(final_mode_chain_after_0805dbfc[index + 1])
+            if index + 1 < len(final_mode_chain_after_0805dbfc)
+            else -1
+        )
     for member_id in member_ids:
         if member_id != selected_id:
             mode_next.pop(member_id, None)
@@ -4854,7 +5076,37 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         'replacement_flags_before': int(selected_flags_before),
         'replacement_flags_after_0805dd80_before_0805dbfc': int(selected_flags_before_dbfc),
         'replacement_flags_after_0805dbfc': int(selected_flags_after_dbfc),
-        'outgoing_bit20_transferred_0805dbfc': bool(outgoing_bit20),
+        'same_mode_chain_before_0805aa40': tuple(successor_chain_ids),
+        'replacement_is_force_head_08009040': bool(
+            replacement_is_force_head_08009040
+        ),
+        'replacement_initial_prepend_0805a924': bool(
+            replacement_initial_prepend_0805a924
+        ),
+        'same_mode_chain_after_initial_replacement_0805a924': tuple(
+            initial_mode_chain_after_0805a924
+        ),
+        'dbfc_bit20_gate_nonzero_0805bea8': bool(outgoing_bit20),
+        'dbfc_count_scan_08040834_called': bool(outgoing_bit20),
+        'active_candidate_ids_08040834': tuple(active_candidate_ids),
+        'dbfc_count_one_uses_current_head_not_table0': bool(
+            outgoing_bit20 and len(active_candidate_ids) == 1
+        ),
+        'manual_gate_0805c5dc': dict(manual_gate),
+        'delegated_gate_0805be20': dict(delegated_gate),
+        'manual_selector_index_consumed_080af594': bool(
+            manual_selector_index_consumed
+        ),
+        'successor_selection_0805dc8e_0805d8b4': dict(successor_selection),
+        'successor_common_apply_tail_addr_0805dcee': (
+            0x0805DCEE if promotion_selected_id != 0xFFFF else None
+        ),
+        'promoted_successor_officer_id': int(promotion_selected_id),
+        'same_mode_chain_after_0805dbfc': tuple(final_mode_chain_after_0805dbfc),
+        'outgoing_bit20_transferred_0805dbfc': bool(
+            promotion_selected_id != 0xFFFF
+        ),
+        'bit20_recipient_officer_id': int(promotion_selected_id),
         'dbfc_fdd8_zero_gate': True,
         'retired_chain_before': tuple(retired_ids),
         'retired_mode_head_before': int(retired_head_before),
@@ -4921,7 +5173,6 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         'cursor_visual_helper_08035e90_excluded_zero_cursor_object': True,
         'excluded_open_branches': (
             '0x0200FDD8_nonzero_skip_0805dbfc',
-            'same_mode_successor_after_replacement',
             '0x0805E2E0_supply_bit_0x0040',
             '0x0805E788_r2_r3_nonzero',
         ),
@@ -5277,15 +5528,16 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     The retreat callers process linked members before the root.  This strict
     boundary accepts a self-rooted, non-force-head visible root.  A positive-
     troop root with linked members first runs ``0x0805DAC4 -> 0x0805DD80``;
-    otherwise ``0x0805AA40`` unlinks it from the mode ring.  If outgoing
-    bit ``0x20`` is clear, ``0x0805DBFC`` returns immediately and the next ring
-    node remains the fresh head without init reconstruction.  If that bit is
-    set, one or more remaining active roots are covered, including the
-    deterministic ``0x0805D8B4`` automatic/delegated selector and init-entry
-    active save/reset/first-empty rebuild/restore sequence.  The multi-root
-    manual/nondelegated widgets are covered by their explicit native selector
-    indices.  The resource-carry bit and nonzero ``r2/r3`` branches remain
-    explicit native boundaries.
+    otherwise ``0x0805AA40`` unlinks it from the mode ring.  A linked
+    replacement is prepended only when it is the force head or already owns
+    bit ``0x20``; otherwise ``0x0805A924`` appends it after existing roots.  If
+    outgoing bit ``0x20`` is clear, ``0x0805DBFC`` returns immediately.  If it
+    is set, the active-root table controls whether selection opens, but its
+    count-one branch retains the current ring head even when that head is
+    inactive.  Multi-root deterministic ``0x0805D8B4`` and manual
+    ``0x0805DC8E`` selection share the same bit/init reconstruction tail.  The
+    resource-carry bit, ``0x0200FDD8 != 0``, and nonzero ``r2/r3`` branches
+    remain explicit native boundaries.
     """
     root_id = int(root_officer_id)
     dest = int(destination_mode)
@@ -5383,6 +5635,11 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
             selection,
             scene_active_0201ce48=scene48,
             scene_active_0201ce70=scene70,
+            manual_successor_selector_index_080af594=(
+                None
+                if manual_successor_selector_index_080af594 is None
+                else int(manual_successor_selector_index_080af594)
+            ),
         )
     if read_u16(root_before, 0x1A) & 0x0040:
         raise ValueError('0x0805E2E0 supply-carry bit 0x0040 branch remains outside this boundary')
@@ -5459,11 +5716,17 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
                 '0x0805BD98-active candidates remains an unproved native failure shape'
             )
         if len(active_candidate_ids) == 1:
-            promotion_selected_id = int(active_candidate_ids[0])
+            # 0x0805DC66 branches directly to the common tail without loading
+            # table[0]; r7+4 still contains 0x0803FE9C(mode), the current head.
+            promotion_selected_id = int(successor_chain_ids[0])
             successor_selection = {
-                'branch': 'count_one_direct_0805dc66_0805dcee',
+                'branch': 'count_one_uses_current_head_0805dc66_quirk',
+                'current_head_u16': int(promotion_selected_id),
                 'return_value_u16': int(promotion_selected_id),
                 'candidate_officer_ids_in_table_order': tuple(active_candidate_ids),
+                'current_head_may_be_inactive': (
+                    promotion_selected_id not in active_candidate_ids
+                ),
                 'rng_calls': (),
                 'writes': (),
             }
@@ -5804,13 +6067,18 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         'same_mode_chain_before_0805aa40': tuple(successor_chain_ids),
         'same_mode_chain_after_0805aa40_0805a924': tuple(active_chain_after),
         'active_candidate_ids_08040834': tuple(active_candidate_ids),
+        'dbfc_count_one_uses_current_head_not_table0': bool(
+            promotes_successor and len(active_candidate_ids) == 1
+        ),
         'manual_gate_0805c5dc': dict(manual_gate),
         'delegated_gate_0805be20': dict(delegated_gate),
         'manual_selector_index_consumed_080af594': bool(
             manual_selector_index_consumed
         ),
         'successor_selection_0805dc8e_0805d8b4': dict(successor_selection),
-        'successor_common_apply_tail_addr_0805dcee': 0x0805DCEE,
+        'successor_common_apply_tail_addr_0805dcee': (
+            0x0805DCEE if promotion_selected_id != 0xFFFF else None
+        ),
         'manual_and_automatic_share_apply_tail': bool(
             promotion_selected_id != 0xFFFF
         ),
@@ -5874,7 +6142,6 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         'excluded_open_branches': (
             '0x0805DBFC_nonempty_ring_zero_active_candidate_failure',
             '0x0200FDD8_nonzero_skip_0805dbfc_tail',
-            '0x0805DD80_linked_successor_promotion',
             '0x0805E2E0_supply_bit_0x0040',
             '0x0805E788_r2_r3_nonzero',
         ),

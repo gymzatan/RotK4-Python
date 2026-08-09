@@ -12508,6 +12508,541 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             f'0x0805DAC4 -> 0x0805DD80 linked replacement mismatch: {replacement_trace}'
         )
 
+    def prepare_linked_successor_fixture(
+        *,
+        human_owner: bool,
+        bit20: bool,
+        successor_active: tuple[bool, ...],
+        delegated: bool = False,
+        force_head_replacement: bool = False,
+    ) -> dict[str, object]:
+        linked_member_count = 1 if len(successor_active) > 1 else 2
+        fx = new_fixture(
+            human_owner=human_owner,
+            bit20=bit20,
+            delegated=delegated,
+            linked_member_count=linked_member_count,
+            successor_root_count=len(successor_active),
+        )
+        state, battle = fx.state, fx.battle
+        root, root_unit = fx.target, fx.target_unit
+        linked_rows = fx.defenders[1:1 + linked_member_count]
+        successor_start = 1 + linked_member_count
+        successor_rows = fx.defenders[
+            successor_start:successor_start + len(successor_active)
+        ]
+        replacement, replacement_unit = linked_rows[0]
+        remaining = linked_rows[1][0] if len(linked_rows) > 1 else None
+        replacement.loyalty = 100
+        if remaining is not None:
+            remaining.loyalty = 1
+
+        force = state.get_force(int(root.force_id))
+        if force is None:
+            raise AssertionError('linked-successor fixture owner force missing')
+        force_head_id = (
+            int(replacement.id)
+            if force_head_replacement
+            else int(
+                remaining.id
+                if remaining is not None
+                else successor_rows[0][0].id
+            )
+        )
+        force_raw = bytearray(bytes(force.gba_runtime_raw_record))
+        force_raw[0:2] = force_head_id.to_bytes(2, 'little')
+        force.gba_runtime_raw_record = bytes(force_raw)
+        force.head_officer_id = force_head_id
+
+        runtime = bytearray(bytes(state.gba_officer_runtime_b_table_raw))
+        init_raw = bytes(battle.battle_template_init_block)
+        for member, _member_unit in linked_rows:
+            reset = battle_init_module.gba_battle_init_entry_reset_by_officer_080bb1e4(
+                init_raw,
+                int(member.id),
+                scene_active_0201ce48=1,
+            )
+            init_raw = bytes(reset['raw'])
+        for (successor, successor_unit), active in zip(
+            successor_rows,
+            successor_active,
+        ):
+            successor_id = int(successor.id)
+            start = (successor_id - 1) * 0x1C
+            raw = bytearray(runtime[start:start + 0x1C])
+            raw[0x08:0x0A] = (
+                int.from_bytes(raw[0x08:0x0A], 'little') | 0x0400
+            ).to_bytes(2, 'little')
+            flags = int.from_bytes(raw[0x1A:0x1C], 'little')
+            flags = (flags | 0x0008) if active else (flags & ~0x0008)
+            raw[0x1A:0x1C] = int(flags).to_bytes(2, 'little')
+            runtime[start:start + 0x1C] = raw
+            successor.gba_runtime_b_raw_record = bytes(raw)
+            successor.battle_runtime_flags1a = int(flags)
+            successor_unit.battle_runtime_flags1a = int(flags)
+            active_write = (
+                battle_init_module.gba_battle_init_entry_active_write_by_officer(
+                    init_raw,
+                    successor_id,
+                    active=bool(active),
+                )
+            )
+            if not bool(active_write.get('real_entry', False)):
+                raise AssertionError(
+                    f'linked-successor fixture init entry missing for {successor_id}'
+                )
+            init_raw = bytes(active_write['raw'])
+        state.gba_officer_runtime_b_table_raw = bytes(runtime)
+        battle_work = bytearray(bytes(battle.gba_current_battle_work_raw))
+        fixture_ids = {
+            int(root.id),
+            *(int(member.id) for member, _unit in linked_rows),
+            *(int(successor.id) for successor, _unit in successor_rows),
+        }
+        for cell_index in range(20 * 11):
+            offset = 0x16 + cell_index * 2
+            occupant = int.from_bytes(battle_work[offset:offset + 2], 'little')
+            if occupant in fixture_ids:
+                battle_work[offset:offset + 2] = (0xFFFF).to_bytes(2, 'little')
+        visible_rows = ((root, root_unit), *tuple(successor_rows))
+        visible_cells: set[tuple[int, int]] = set()
+        for visible, visible_unit in visible_rows:
+            x, y = int(visible_unit.x), int(visible_unit.y)
+            if not (0 <= x < 20 and 0 <= y < 11) or (x, y) in visible_cells:
+                raise AssertionError(
+                    f'linked-successor fixture invalid visible cell {visible.id}@{x},{y}'
+                )
+            visible_cells.add((x, y))
+            offset = 0x16 + (y * 20 + x) * 2
+            battle_work[offset:offset + 2] = int(visible.id).to_bytes(2, 'little')
+        battle.gba_current_battle_work_raw = bytes(battle_work)
+        state.gba_last_battle_current_battle_work = bytes(battle_work)
+        battle_init_module.gba_battle_sync_init_work_raw(state, battle, init_raw)
+        return {
+            'fx': fx,
+            'state': state,
+            'battle': battle,
+            'root': root,
+            'root_unit': root_unit,
+            'replacement': replacement,
+            'replacement_unit': replacement_unit,
+            'remaining': remaining,
+            'successors': tuple(row[0] for row in successor_rows),
+            'linked_manual_index': 0 if linked_member_count == 2 else None,
+        }
+
+    def linked_successor_side_effect_snapshot(case: dict[str, object]) -> tuple[object, ...]:
+        state = case['state']
+        battle = case['battle']
+        return (
+            bytes(state.gba_officer_runtime_a_table_raw),
+            bytes(state.gba_global_02013500_raw),
+            int(rng.get_seed32()),
+            repr((
+                battle.route_score_grid,
+                battle.route_reverse_dir_buffer,
+                battle.route_work_snapshot,
+                battle.last_route_build,
+            )),
+        )
+
+    append_case = prepare_linked_successor_fixture(
+        human_owner=True,
+        bit20=False,
+        successor_active=(True,),
+    )
+    append_before = linked_successor_side_effect_snapshot(append_case)
+    append_root = append_case['root']
+    append_replacement = append_case['replacement']
+    append_successor = append_case['successors'][0]
+    append_trace = battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+        append_case['state'],
+        append_case['battle'],
+        int(append_root.id),
+        0,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        manual_linked_successor_selector_index_080bff08=0,
+    )
+    append_after = linked_successor_side_effect_snapshot(append_case)
+    if (
+        int(append_trace.get('replacement_officer_id', -1))
+        != int(append_replacement.id)
+        or tuple(
+            append_trace.get(
+                'same_mode_chain_after_initial_replacement_0805a924',
+                (),
+            )
+            or ()
+        ) != (int(append_successor.id), int(append_replacement.id))
+        or tuple(append_trace.get('same_mode_chain_after_0805dbfc', ()) or ())
+        != (int(append_successor.id), int(append_replacement.id))
+        or bool(append_trace.get('dbfc_count_scan_08040834_called', True))
+        or int(append_trace.get('promoted_successor_officer_id', 0)) != 0xFFFF
+        or int.from_bytes(
+            bytes(append_replacement.gba_runtime_b_raw_record)[0x1A:0x1C],
+            'little',
+        ) & 0x0020
+        or not (
+            int.from_bytes(
+                bytes(append_successor.gba_runtime_b_raw_record)[0x08:0x0A],
+                'little',
+            )
+            & 0x0400
+        )
+        or append_before != append_after
+    ):
+        raise AssertionError(
+            f'0x0805DD80 normal append/bit20-zero mismatch: {append_trace}'
+        )
+
+    inactive_head_case = prepare_linked_successor_fixture(
+        human_owner=True,
+        bit20=True,
+        successor_active=(False,),
+    )
+    inactive_before = linked_successor_side_effect_snapshot(inactive_head_case)
+    inactive_root = inactive_head_case['root']
+    inactive_replacement = inactive_head_case['replacement']
+    inactive_successor = inactive_head_case['successors'][0]
+    inactive_trace = battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+        inactive_head_case['state'],
+        inactive_head_case['battle'],
+        int(inactive_root.id),
+        0,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        manual_linked_successor_selector_index_080bff08=0,
+    )
+    inactive_after = linked_successor_side_effect_snapshot(inactive_head_case)
+    inactive_init = battle_init_module.gba_battle_init_entry_active_read_by_officer_080bb5f4(
+        bytes(inactive_head_case['battle'].battle_template_init_block),
+        int(inactive_successor.id),
+    )
+    inactive_selection = dict(
+        inactive_trace.get('successor_selection_0805dc8e_0805d8b4', {}) or {}
+    )
+    inactive_successor_flags = int.from_bytes(
+        bytes(inactive_successor.gba_runtime_b_raw_record)[0x1A:0x1C],
+        'little',
+    )
+    if (
+        tuple(inactive_trace.get('active_candidate_ids_08040834', ()) or ())
+        != (int(inactive_replacement.id),)
+        or inactive_selection.get('branch')
+        != 'count_one_uses_current_head_0805dc66_quirk'
+        or not bool(inactive_selection.get('current_head_may_be_inactive', False))
+        or int(inactive_trace.get('promoted_successor_officer_id', -1))
+        != int(inactive_successor.id)
+        or tuple(inactive_trace.get('same_mode_chain_after_0805dbfc', ()) or ())
+        != (int(inactive_successor.id), int(inactive_replacement.id))
+        or not (inactive_successor_flags & 0x0020)
+        or (inactive_successor_flags & 0x0008)
+        or int.from_bytes(
+            bytes(inactive_successor.gba_runtime_b_raw_record)[0x08:0x0A],
+            'little',
+        ) & 0x0400
+        or int(inactive_init.get('active_value', -1)) != 0
+        or inactive_before != inactive_after
+    ):
+        raise AssertionError(
+            f'0x0805DC66 inactive-current-head quirk mismatch: {inactive_trace}'
+        )
+
+    automatic_case = prepare_linked_successor_fixture(
+        human_owner=False,
+        bit20=True,
+        successor_active=(True, True),
+    )
+    automatic_before = linked_successor_side_effect_snapshot(automatic_case)
+    automatic_root = automatic_case['root']
+    automatic_replacement = automatic_case['replacement']
+    automatic_successors = automatic_case['successors']
+    automatic_candidates = (
+        int(automatic_successors[0].id),
+        int(automatic_successors[1].id),
+        int(automatic_replacement.id),
+    )
+    expected_automatic = battle_loop_module._battle_ordinary_successor_auto_select_0805d8b4(
+        automatic_case['state'],
+        automatic_candidates,
+    )
+    automatic_trace = battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+        automatic_case['state'],
+        automatic_case['battle'],
+        int(automatic_root.id),
+        0,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+    )
+    automatic_after = linked_successor_side_effect_snapshot(automatic_case)
+    automatic_selected = int(expected_automatic.get('return_value_u16', 0xFFFF))
+    automatic_final = (
+        automatic_selected,
+        *tuple(value for value in automatic_candidates if value != automatic_selected),
+    )
+    automatic_selection = dict(
+        automatic_trace.get('successor_selection_0805dc8e_0805d8b4', {}) or {}
+    )
+    automatic_successor_bit400 = tuple(
+        bool(
+            int.from_bytes(
+                bytes(successor.gba_runtime_b_raw_record)[0x08:0x0A],
+                'little',
+            )
+            & 0x0400
+        )
+        for successor in automatic_successors
+    )
+    if (
+        int(
+            dict(automatic_trace.get('selection_0805dac4', {}) or {}).get(
+                'selected_officer_id',
+                -1,
+            )
+        ) != int(automatic_replacement.id)
+        or tuple(automatic_trace.get('active_candidate_ids_08040834', ()) or ())
+        != automatic_candidates
+        or int(automatic_trace.get('promoted_successor_officer_id', -1))
+        != automatic_selected
+        or tuple(automatic_trace.get('same_mode_chain_after_0805dbfc', ()) or ())
+        != automatic_final
+        or int(automatic_selection.get('entry_addr', 0)) != 0x0805D8B4
+        or automatic_successor_bit400
+        != tuple(int(successor.id) != automatic_selected for successor in automatic_successors)
+        or automatic_before != automatic_after
+    ):
+        raise AssertionError(
+            f'0x0805DD80 automatic successor selection mismatch: {automatic_trace}'
+        )
+
+    for manual_index, expected_position in ((0, 0), (2, 2)):
+        manual_case = prepare_linked_successor_fixture(
+            human_owner=True,
+            bit20=True,
+            successor_active=(True, True),
+        )
+        manual_before = linked_successor_side_effect_snapshot(manual_case)
+        manual_root = manual_case['root']
+        manual_replacement = manual_case['replacement']
+        manual_successors = manual_case['successors']
+        manual_candidates = (
+            int(manual_successors[0].id),
+            int(manual_successors[1].id),
+            int(manual_replacement.id),
+        )
+        manual_trace = battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+            manual_case['state'],
+            manual_case['battle'],
+            int(manual_root.id),
+            0,
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            manual_successor_selector_index_080af594=manual_index,
+        )
+        manual_after = linked_successor_side_effect_snapshot(manual_case)
+        manual_selected = manual_candidates[expected_position]
+        manual_final = (
+            manual_selected,
+            *tuple(value for value in manual_candidates if value != manual_selected),
+        )
+        manual_selection = dict(
+            manual_trace.get('successor_selection_0805dc8e_0805d8b4', {}) or {}
+        )
+        manual_successor_bit400 = tuple(
+            bool(
+                int.from_bytes(
+                    bytes(successor.gba_runtime_b_raw_record)[0x08:0x0A],
+                    'little',
+                )
+                & 0x0400
+            )
+            for successor in manual_successors
+        )
+        if (
+            int(manual_selection.get('selector_index_u16', -1)) != manual_index
+            or int(manual_trace.get('promoted_successor_officer_id', -1))
+            != manual_selected
+            or tuple(manual_trace.get('same_mode_chain_after_0805dbfc', ()) or ())
+            != manual_final
+            or not bool(
+                manual_trace.get(
+                    'manual_selector_index_consumed_080af594',
+                    False,
+                )
+            )
+            or manual_successor_bit400
+            != tuple(int(successor.id) != manual_selected for successor in manual_successors)
+            or manual_before != manual_after
+        ):
+            raise AssertionError(
+                f'0x0805DD80 manual successor index {manual_index} mismatch: '
+                f'{manual_trace}'
+            )
+
+    for invalid_successor_index in (None, 0xFFFF, 3):
+        invalid_case = prepare_linked_successor_fixture(
+            human_owner=True,
+            bit20=True,
+            successor_active=(True, True),
+        )
+        invalid_state = invalid_case['state']
+        invalid_battle = invalid_case['battle']
+        invalid_root = invalid_case['root']
+        invalid_before = (
+            battle_loop_module._battle_enemy_handler_state_snapshot(
+                invalid_state,
+                invalid_battle,
+            ),
+            int(rng.get_seed32()),
+        )
+        try:
+            battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+                invalid_state,
+                invalid_battle,
+                int(invalid_root.id),
+                0,
+                scene_active_0201ce48=1,
+                scene_active_0201ce70=1,
+                manual_successor_selector_index_080af594=invalid_successor_index,
+            )
+        except ValueError as exc:
+            if (
+                '0x080AF594' not in str(exc)
+                and '0x0805DC8E' not in str(exc)
+            ):
+                raise AssertionError(
+                    f'unexpected linked DBFC manual failure: {exc}'
+                ) from exc
+        else:
+            raise AssertionError(
+                '0x0805DD80 accepted invalid DBFC manual index '
+                f'{invalid_successor_index}'
+            )
+        invalid_after = (
+            battle_loop_module._battle_enemy_handler_state_snapshot(
+                invalid_state,
+                invalid_battle,
+            ),
+            int(rng.get_seed32()),
+        )
+        if invalid_after != invalid_before:
+            raise AssertionError(
+                '0x0805DD80 invalid DBFC manual index performed a partial '
+                f'write: {invalid_successor_index}'
+            )
+
+    prepend_case = prepare_linked_successor_fixture(
+        human_owner=True,
+        bit20=False,
+        successor_active=(True,),
+        force_head_replacement=True,
+    )
+    prepend_root = prepend_case['root']
+    prepend_replacement = prepend_case['replacement']
+    prepend_successor = prepend_case['successors'][0]
+    prepend_trace = battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+        prepend_case['state'],
+        prepend_case['battle'],
+        int(prepend_root.id),
+        0,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        manual_linked_successor_selector_index_080bff08=0,
+    )
+    if (
+        not bool(prepend_trace.get('replacement_is_force_head_08009040', False))
+        or not bool(prepend_trace.get('replacement_initial_prepend_0805a924', False))
+        or tuple(
+            prepend_trace.get(
+                'same_mode_chain_after_initial_replacement_0805a924',
+                (),
+            )
+            or ()
+        ) != (int(prepend_replacement.id), int(prepend_successor.id))
+        or tuple(prepend_trace.get('same_mode_chain_after_0805dbfc', ()) or ())
+        != (int(prepend_replacement.id), int(prepend_successor.id))
+    ):
+        raise AssertionError(
+            f'0x0805A924 force-head prepend mismatch: {prepend_trace}'
+        )
+
+    ordinary_quirk_fx = new_fixture(
+        human_owner=True,
+        bit20=True,
+        successor_root_count=2,
+    )
+    ordinary_state = ordinary_quirk_fx.state
+    ordinary_battle = ordinary_quirk_fx.battle
+    ordinary_root = ordinary_quirk_fx.target
+    ordinary_successors = tuple(row[0] for row in ordinary_quirk_fx.defenders[1:3])
+    ordinary_head, ordinary_active = ordinary_successors
+    ordinary_force = ordinary_state.get_force(int(ordinary_root.force_id))
+    ordinary_force_raw = bytearray(bytes(ordinary_force.gba_runtime_raw_record))
+    ordinary_force_raw[0:2] = int(ordinary_head.id).to_bytes(2, 'little')
+    ordinary_force.gba_runtime_raw_record = bytes(ordinary_force_raw)
+    ordinary_force.head_officer_id = int(ordinary_head.id)
+    ordinary_runtime = bytearray(bytes(ordinary_state.gba_officer_runtime_b_table_raw))
+    ordinary_head_start = (int(ordinary_head.id) - 1) * 0x1C
+    ordinary_head_raw = bytearray(
+        ordinary_runtime[ordinary_head_start:ordinary_head_start + 0x1C]
+    )
+    ordinary_head_flags = (
+        int.from_bytes(ordinary_head_raw[0x1A:0x1C], 'little') & ~0x0008
+    )
+    ordinary_head_raw[0x1A:0x1C] = int(ordinary_head_flags).to_bytes(2, 'little')
+    ordinary_runtime[
+        ordinary_head_start:ordinary_head_start + 0x1C
+    ] = ordinary_head_raw
+    ordinary_state.gba_officer_runtime_b_table_raw = bytes(ordinary_runtime)
+    ordinary_head.gba_runtime_b_raw_record = bytes(ordinary_head_raw)
+    ordinary_head.battle_runtime_flags1a = int(ordinary_head_flags)
+    ordinary_head_unit = next(
+        unit
+        for unit in ordinary_battle.units
+        if int(unit.officer_id) == int(ordinary_head.id)
+    )
+    ordinary_head_unit.battle_runtime_flags1a = int(ordinary_head_flags)
+    ordinary_init = battle_init_module.gba_battle_init_entry_active_write_by_officer(
+        bytes(ordinary_battle.battle_template_init_block),
+        int(ordinary_head.id),
+        active=False,
+    )
+    battle_init_module.gba_battle_sync_init_work_raw(
+        ordinary_state,
+        ordinary_battle,
+        bytes(ordinary_init['raw']),
+    )
+    ordinary_trace = battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+        ordinary_state,
+        ordinary_battle,
+        int(ordinary_root.id),
+        0,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+    )
+    ordinary_selection = dict(
+        ordinary_trace.get('successor_selection_0805dc8e_0805d8b4', {}) or {}
+    )
+    ordinary_head_after_flags = int.from_bytes(
+        bytes(ordinary_head.gba_runtime_b_raw_record)[0x1A:0x1C],
+        'little',
+    )
+    if (
+        tuple(ordinary_trace.get('active_candidate_ids_08040834', ()) or ())
+        != (int(ordinary_active.id),)
+        or ordinary_selection.get('branch')
+        != 'count_one_uses_current_head_0805dc66_quirk'
+        or int(ordinary_trace.get('promoted_successor_officer_id', -1))
+        != int(ordinary_head.id)
+        or not bool(ordinary_selection.get('current_head_may_be_inactive', False))
+        or not (ordinary_head_after_flags & 0x0020)
+        or (ordinary_head_after_flags & 0x0008)
+    ):
+        raise AssertionError(
+            f'ordinary 0x0805DC66 current-head quirk mismatch: {ordinary_trace}'
+        )
+
     direct_fx = new_fixture(human_owner=True)
     direct_state, direct_battle = direct_fx.state, direct_fx.battle
     direct_actor_id = int(direct_fx.target.id)

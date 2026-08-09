@@ -526,8 +526,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   坐标/兵力/readiness/flags、init reset/sentinel、occupancy 以及不写 battle `+0x08`
   side-completion 均有 ROM/Unicorn/focused raw diff。`0x0805DBFC` 的完整 body、
   20 个 BL、五个 direct caller 和 raw diff 已固定：direct bit `0x20`
-  为零时早退，但 `0x0805AA40` 已使 head 前移；bit 非零且唯一后继时重建后继 bit、
-  runtime-B `+0x08` 与 init slot/active；bit 非零且 active root 多于一名的
+  为零时早退，但 `0x0805AA40` 已使 head 前移；bit 非零且 active count 恰为 `1`
+  时保留 current head 而不读取 table[0]，再重建 selected bit、runtime-B `+0x08`
+  与 init slot/active；bit 非零且 active root 多于一名的
   automatic/delegated 分支已按 `0x0805D8B4` 完整 `u16` 评分接入；
   manual/nondelegated 分支已按 `0x0805DC8E -> 0x080AF800` 接受显式
   `0x080AF594` 索引。flags `0x11` 生成 `0x00F5` input mask，B 被屏蔽并重试、
@@ -544,8 +545,12 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   replacement 字段复制与 `+0x17` 保留、active/retired head、inactive init entry 和
   occupancy 均有 Unicorn/raw fixture。manual 双候选另固定 `0x080BFAB8 ->
   0x080BFF08` 的 `1x2` mask `0x30C1`、无取消、显式 index `0/1` 到原链 member
-  的映射和共同 `0x0805DD80` apply tail。replacement 后仍有 mode successor、
-  非空 ring 但零 active candidate 的下游失败语义、`0x0200FDD8 != 0`、资源位和
+  的映射和共同 `0x0805DD80` apply tail。replacement 后已有 mode successor 的
+  `0x0805A924 -> 0x0805DBFC` 深支也已固定：普通 replacement 尾追加、势力首将/
+  原 bit20 前插、active candidate 顺序、count-one inactive current head、
+  automatic/manual 选择、既有 successor 或 replacement 的 bit/init 重建与最终
+  fresh head 均有 ROM/Unicorn/raw fixture。非空 ring 但零 active candidate 的下游
+  失败语义、`0x0200FDD8 != 0`、资源位和
   `r2/r3 != 0` 仍开放。
 - `0x08057F54` 自动 non-primary support runner 已按原生扫描顺序严格接入。
   side `1` focused fixture 固定 mode `4/5` head、active/inactive gate、每项先保存
@@ -563,8 +568,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0805815C` 父链内的 replacement 后仍有 mode successor、非空 ring 零 active
-  candidate 下游、dynamic metric 后仍有 mode 后继、
+- `0x0805815C` 父链内的非空 ring 零 active candidate 下游、dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；

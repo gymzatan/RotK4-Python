@@ -169,7 +169,7 @@ route 写入、正兵力 `0x0805E480`、零兵力 `0x0805E4E4 -> 0x0805E2E0`，�
 坐标/兵力/readiness/flags、scene occupancy gate，以及不写势力首将专属 battle
 `+0x08` 完成位。terminal 形态固定 active head 清空、init entry reset 和 sentinel；
 同 mode 唯一后继的 `bit20=0` 形态固定 `0x0805AA40` 摘链后直接以 fresh head 继续，
-`bit20!=0` 形态固定后继 bit20 置位、退场 root bit20 清零、后继 init active entry
+`bit20!=0` 形态固定 current head bit20 置位、退场 root bit20 清零、selected init active entry
 重建及 runtime-B `+0x08 bit0x0400` 清零。`0x0805746C` 的首 root mark `0` 和后续
 无城 root 集成 fixture 分别覆盖这两种后继语义，并固定 action-end 只发生在 mark `0`
 路径。linked root fixture 另固定 `0x0805D770/0x0805DAC4/0x0805DD80/0x080BFE8C`
@@ -188,14 +188,21 @@ manual/nondelegated 另固定 `0x080AF800` body/BL/40 个 direct caller、
 `0x080AF594 index -> candidate[index]`、flags `0x11 -> mask 0x00F5`、B 被屏蔽后
 A 确认，以及首项/中间项复用 DBFC common apply tail。缺少 index、人工 `0xFFFF`
 或越界 index 必须在 gameplay 首写前失败且零变化。
+linked replacement 后已有同 mode successor 的 fixture 还固定 `0x0805A924` 完整 body：
+普通 replacement 追加到既有链尾，势力首将或原带 bit `0x20` 时前插；replacement
+以 active root 身份进入 DBFC 候选表。bit20 清零早退、两个既有 successor 加
+replacement 的 automatic 三候选和 manual index `0/2` 均覆盖；count 恰为 `1` 时另以
+`[inactive_head,replacement(active)]` 证明 `0x0805DC66` 使用 current head 而不读
+table[0]，并固定 inactive runtime-B/init active 仍为零。每条路径逐项断言最终 fresh
+head、mode-next、linked/retired 链、occupancy、bit/init 重建、runtime-A/global/RNG/route
+不变；缺失/`0xFFFF`/越界 DBFC index 在首写前原子失败。
 父级逐次提示 fixture 还必须固定 `0x080580A4 -> 0x0803FE9C` 每轮重读 fresh head：
 输入 `(0,)` 从首组三候选选择首项；输入 `(1,1)` 依次从
 `[first,middle,last]` 选择 `middle`、再从 `[first,last]` 选择 `last`，最终 fresh-head
 顺序为 `[middle,last,first,FFFF]`。state-copy trial 与 commit 的候选、索引、返回
 officer、提示次数和 RNG 序列必须完全相同；缺少第二项或多余第三项均须在真实
 gameplay 首写前失败，且第一项不得被隐式复用于下一提示。
-资源位已置、replacement 后仍有 mode successor、
-非空 ring 零 active candidate、`0x0200FDD8 != 0` 与 `r2/r3 != 0` 仍在任何
+资源位已置、非空 ring 零 active candidate、`0x0200FDD8 != 0` 与 `r2/r3 != 0` 仍在任何
 gameplay 写入前严格拒绝。
 strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 call-site BL、
 两个 direct caller 和 saved-LR；side `1` 执行 mode `0..5`，只读取 mode `4/5` head。

@@ -113,9 +113,13 @@ RNG 序列相同，缺失或多余 index 都在真实首写前失败。linked ro
 window 也已闭合：`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08` 保持
 原 linked 顺序，mask `0x30C1` 屏蔽 B/Left/Right，A 确认，Up/Down wrap，callback
 `0x080BD0F1` 恒返零，所以没有 cancel/sentinel；显式 index `0/1` 已连续进入
-`0x0805DD80`，缺失/`0xFFFF`/越界输入零写失败。下一边界追 replacement 后仍有
-mode successor 时的 `0x0805DD80 -> 0x0805DBFC` fresh-head、candidate、bit `0x20`、
-init 与父循环语义。零 active candidate 的下游失败形状、resource bit
+`0x0805DD80`，缺失/`0xFFFF`/越界输入零写失败。replacement 后仍有
+mode successor 时的 `0x0805DD80 -> 0x0805DBFC` 也已闭合：普通 replacement 经
+`0x0805A924` 追加在既有 successor 后，势力首将/原 bit20 时前插；DBFC 候选表包含
+active replacement，count `1` 保留 current head（可为 inactive），多个候选的
+manual/automatic 分支复用同一 bit/init tail。下一边界追非空 mode ring 但
+`0x08040834` 返回 count `0` 时的下游失败形状：`0x0805DC66` 不跳转，automatic
+`0x0805D8B4` 返回 `0xFFFF`，必须确认后续 sentinel 参数和手动零项窗口。resource bit
 `0x0040`、`r2/r3 != 0`、class `1/2/4/5`、dynamic metric 后仍有后继、
 `0x08058E28` 与 battle/round-end 分开处理；缺少原始下层结果时继续显式报错，不得
 另选武将、撤退类型、城市或结果作为 fallback。
@@ -236,8 +240,9 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   也已接入。linked visible replacement 的 automatic/delegated 无 mode-next 边界已闭合；
   ordinary-root automatic/delegated 多 active-root 选择也已按 `0x0805D8B4` 完整评分
   接入；manual 多候选的父循环逐提示 index 传递、选择后 fresh-head 重排和原子预演也已
-  接入。linked 双候选 manual window 已闭合；replacement 后仍有 mode successor、零 active candidate
-  下游、dynamic metric 后仍有后继、manual support selector 和其他
+  接入。linked 双候选 manual window及 replacement 后仍有同 mode successor 的
+  append/prepend/candidate/bit/init/fresh-head 深支已闭合；零 active candidate 下游、
+  dynamic metric 后仍有后继、manual support selector 和其他
   class 仍开放。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
   全为敌方、所属势力首将无城分支已接入；四段 body、逐 call-site BL、caller、
@@ -250,8 +255,8 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   RNG/route 写入有 ROM/Unicorn/raw diff。`0x08009040` 已统一为所属势力 raw
   `+0x00` 首将判定，不是 linked-root 判定。
 - 普通非势力首将 root 已在 `r2=r3=0`、资源位清零范围内严格接入；无 linked member
-  时 mode-next 可为 terminal 或已验证后继，有 linked member 时另接受正兵力、无
-  mode-next 的 visible replacement。零兵经 `0x0805E5AC`、正兵经
+  时 mode-next 可为 terminal 或已验证后继，有 linked member 时另接受正兵力及已验证
+  的同 mode visible successor。零兵经 `0x0805E5AC`、正兵经
   `0x0805E618`；active/retired ring、runtime-B、init reset/sentinel、occupancy、
   不写势力首将专属 side-completion，以及 mark `0` 的 action-end 后 apply 顺序均有
   ROM/Unicorn/focused raw diff。`0x0805DBFC` 的 bit `0x20` 早退、唯一后继及
@@ -260,8 +265,10 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   focused raw fixture；human/nondelegated 窗口也已固定 index 映射、B 屏蔽重试、
   首项/中间项选择及共同 apply tail。`0x0805DAC4 -> 0x0805DD80` 的自动双候选选择、linked 重挂、字段
   复制、inactive init entry、occupancy 与旧 root 退场也已闭合。manual 双候选另固定
-  mask `0x30C1`、无取消、index-to-member 与共同 apply tail。资源位、
-  replacement 后仍有 mode successor、零 active candidate 下游、
+  mask `0x30C1`、无取消、index-to-member 与共同 apply tail。`0x0805A924` 的
+  replacement 尾追加/首将或 bit20 前插、count-one inactive current head、automatic
+  三候选、manual index `0/2`、既有 successor/replacement 的 bit/init 重建和 fresh
+  head 均有 ROM/Unicorn/raw fixture。资源位、零 active candidate 下游、
   `0x0200FDD8 != 0` 与
   `r2/r3 != 0` 仍是显式边界。
 - 当前 strategic audit `227/227`、battle gameplay audit `83/83`；六剧本
