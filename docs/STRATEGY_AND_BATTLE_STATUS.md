@@ -457,8 +457,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   battle/global/route/位置/朝向/RNG 差分均已固定。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的严格 class-3 退却入口已接入。bit `0x20`
   清零范围是 class `3`、邻城全为敌方且 actor 是所属势力 raw `+0x00` 首将；
-  bit `0x20` 非零另接入自动或已委任的无城单 root、同侧 mode `4/5` 为空结果链，
-  `0x08057A20` 后由 `0x08058064 -> 0x08057F54` 写
+  bit `0x20` 非零另接入自动或已委任的无城 primary，以及 primary 清空后自动处理
+  同侧 mode `4/5` non-primary support ring 的结果链；`0x08057A20` 后由
+  `0x08058064 -> 0x08057F54` 写
   `[5]/[6]=00 02`。`0x08057D54/0x08057F54/0x08058064` 的完整 body、BL/caller、
   preselector tag、selector `0/1` 返回和 side `0/1` result bytes 均有
   ROM/Unicorn/raw-diff 证据。manual preselector 取消与接受后的 city selector 取消
@@ -480,7 +481,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   无副作用预演全部 linked scan，失败时恢复 seed 且零 gameplay 写；实际阶段每轮重新
   读取 mode head，首项 selector `r3=0`、后续 `r3=1`，连续执行 action-end、追击和
   `0x080572A0`。双 root fixture 固定 fresh-head `[successor,FFFF]`、两次 RNG、两次
-  mark `1`、两次城市结算，最后才调用空 `0x08057F54` 并写 `[5]/[6]=00 02`；后续
+  mark `1`、两次城市结算，最后才调用严格 `0x08057F54` 并写 `[5]/[6]=00 02`；后续
   root mark `0` fixture 在首个写入前严格失败。后续 root 无城/非 terminal mark `0`
   仍开放，不能转成默认退场。
   tag `0x0F` 中立空城连续 fixture 选中 candidate `[24,25,26]` 的 city `24`，固定
@@ -512,9 +513,12 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   side `1` focused fixture 固定 mode `4/5` head、active/inactive gate、每项先保存
   `0x0805A890(next)`、selector return ignored；有城走 action-end 后
   `0x0805746C -> 0x080572A0`，无城普通 root 走 `0x08057A20 -> 0x0805E788`。
-  资源位未闭合时 copy preflight 保证整条 ring 零写。manual selector 和
-  `0x0805815C/0x08058064` 父级连续接入仍开放，旧 broad city-id projection 不属于
-  faithful 实现。
+  资源位未闭合时 copy preflight 保证整条 ring 零写。`0x0805815C/0x08058064`
+  已在 primary 清空后调用该 strict runner，返回后才写 result bytes；非空 support
+  形态先在 state copy 上按 primary→support→result 的完整顺序预演。mode-4 ordinary
+  terminal root focused fixture 固定两颗 root 的退出与 `00 02` 结果，support supply
+  bit `0x0040` fixture 固定真实 primary/support/result、RNG 和 route 零写。manual
+  support selector 仍开放，旧 broad city-id projection 不属于 faithful 实现。
 - `0x08009040` 已按 `0x08009000 -> 0x08006F48/0x080609B0` 固定为“输入武将是否
   等于所属势力 raw `+0x00` 首将”；它不是 linked-root 判定。战争/战略候选过滤和
   压力翻倍均使用这一语义。
@@ -522,7 +526,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 仍需精确证明并接入：
 
 - `0x0805815C` 的 selector 成功后非 terminal successor root mark `0`/无城/metric 选城、
-  strict support runner 父级接入、class `1/2/4/5` 等其余分支，
+  manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper、

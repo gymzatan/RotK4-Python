@@ -181,8 +181,11 @@ supply-carry 深分支在 runtime-A/B、city、battle/init/global、route 与 RN
 全部 direct caller 和 saved-LR；执行覆盖 prompt cache、human/delegated gate、manual
 preselector 的
 `0x0A/0x0D/0x0F` tag、`0x08057AA8` 返回 `0/1`、`0x08057CB8/0x08057CD2`
-无城落点、自动/委任空 mode/support ring 的 `[5]/[6]=00 02`、完整势力首将整组
-退场写回，以及开放分支在任何写入前严格失败。manual fixture 以显式 u8 返回覆盖
+无城落点、自动/委任 primary→自动 non-primary support→result 的原生顺序、
+`[5]/[6]=00 02`、完整势力首将整组退场写回，以及开放分支在任何写入前严格失败。
+非空 mode-4 ordinary terminal support fixture 断言 primary/support 两颗 root 依次退出；
+support supply bit `0x0040` fixture 断言父级 copy preflight 令真实 primary、support、
+result、单位投影、RNG 和 route-work 零写。manual fixture 以显式 u8 返回覆盖
 preselector cancel 与 preselector accept 后 city selector cancel，并断言 outer handler、
 候选/tag、`r3=0`、栈参数 `(4,0)`、apply helper 未调用和全部 gameplay 状态不变；
 manual 选中城市 fixture 另固定 `0x080572A0/0x0805746C` 完整 body、44 个逐 call-site

@@ -30,27 +30,23 @@
 
 ## 当前迭代
 
-- 当前主要边界：把已闭合的严格 `0x08057F54` 自动 non-primary support runner
-  接入 `0x0805815C/0x08058064` 的父级结果链，并移除该 faithful 路径对空 support
-  ring 的限制；不得转调宽松 `_battle_ai_move_officer_to_city_0805746c` 投影。
-- 已有原生 body 与最小探针固定 mode `0..5` 顺序、side 过滤、跳过 primary mode
-  `0/3`、每项先保存 `0x0805A890(next)`、`0x0805BD98` active gate，以及忽略
-  `0x08057AA8` 返回值后沿 saved-next 继续。普通 terminal root 已在
-  `r2=r3=0`、linked-next/mode-next 均 `0xFFFF`、supply bit 清零范围内闭合：零兵
-  `0x0805E5AC`、正兵 `0x0805E618`、active/retired ring、runtime-B、init/occupancy、
-  mark-0 action-end 顺序和零 side-completion 写入均有 ROM/Unicorn/focused 差分。
-  严格 runner 已覆盖 side `1` 的 mode `4/5`、active/inactive gate、saved-next、
-  selector return ignored、有城 `0x0805746C`、无城普通 root `0x08057A20 ->
-  0x0805E788` 和 copy-preflight 原子失败。
-- 下一步在父级首次写入前预演 primary ring 与 support ring 的连续状态；实际阶段必须在
-  primary mode 变空后调用 strict runner，返回后才写 `[5]/[6]`。父级若可能改变中立城
-  owner、metric 或 RNG seed，必须按原生顺序重算，不得使用旧 target plan。
-- class `1/2/4/5` 的玩家入口与 `0x08058E28` 不并入本边界；本轮只在普通 root 下层
-  与 `0x08057F54` 有完整原生/状态差分后接入。
-- 当前实际验证：ordinary-root 与 strict support-runner focused fixture 通过；battle
-  gameplay audit `83/83` 通过。manual support selector、父级连续接入、资源 bit
-  `0x0040`、linked replacement `0x0805DD80`、同 mode successor `0x0805DBFC` 和
-  `r2/r3 != 0` 保持开放。
+- 当前主要边界：收口 `0x08058064` 中 primary 首项成功后，最后一颗 same-mode
+  successor root 得到 pursuit mark `0` 或没有目标城市时的原生 apply；只能复用已有
+  terminal ordinary-root `0x0805E788 -> 0x0805E5AC/0x0805E618` 严格下层，不能把
+  non-terminal `0x0805DBFC` 或 supply-carry 分支当成同一形态。
+- 父级 `0x0805815C/0x08058064` 已在 primary mode 清空后严格调用
+  `0x08057F54`，runner 返回后才写 `[5]/[6]`。初始 support ring 非空时，完整
+  primary→support→result 链先从相同 RNG seed 在 state copy 上预演；真实提交仍按
+  原生次序重跑 selector/metric/owner 读取并校验最终 seed，不缓存 target plan。
+- 下一步用“首 root mark `1`、末 successor mark `0`”及“末 successor 无城”两个
+  focused fixture 区分 terminal 与 non-terminal：只有 apply 前 fresh mode-next 已为
+  `0xFFFF` 才能进入已闭合普通-root tail；仍有下一 root 时必须在首写前拒绝。
+- class `1/2/4/5`、manual support selector、resource bit `0x0040`、linked
+  replacement `0x0805DD80`、non-terminal same-mode successor `0x0805DBFC`、
+  `r2/r3 != 0` 和 `0x08058E28` 不并入本边界。
+- 当前实际验证：父级非空 mode-4 support fixture 按 primary→support→result 顺序通过；
+  support root 置 supply bit `0x0040` 时 copy preflight 保证 primary/support/result、
+  单位投影、RNG 与 route-work 零写。battle gameplay audit `83/83` 通过。
 
 ## 协作仓库状态
 
@@ -316,7 +312,8 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   init-work、位置/朝向/route/global/RNG 差分均有直接证据；高层 post-battle city
   projection 不再误标为该函数。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3 无城分支已接入；bit
-  `0x20` 清零路径及 bit `0x20` 非零的自动/委任单 root、空 support-ring 路径均有
+  `0x20` 清零路径及 bit `0x20` 非零的自动/委任 primary、自动同侧 non-primary
+  support-ring、result-byte 父链均有
   完整 body、逐 call-site BL、全部 caller、saved-LR、prompt cache、preselector
   tag、selector `0/1`、结果 bytes 和失败零写的 ROM/Unicorn/raw-diff 证据。
   manual preselector/city-selector 两种取消以及选城后的完整一至三项 linked scan
@@ -335,9 +332,9 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   root mark `1`、后续 root 均为同 owner/class/self-root、自动 selector 由唯一候选或
   首个 tag `0x0A` 稳定选中同 owner 城、且每个 root mark 均为 `1` 的范围内已闭合：
   每轮重新读取 `0x0803FE9C` head，后续 `r3=1`，连续保持 RNG 顺序，mode 空后才调用
-  空 `0x08057F54` 并写结果。后续 root mark `0`/无城、class `1/2/4/5` 和
-  `0x08058E28` 仍开放；其中 terminal 普通 root mark `0` 下层和自动非空
-  `0x08057F54` runner 已分别闭合，但父级尚未把二者连续接入。
+  严格 `0x08057F54` 并写结果。自动 non-primary support 的有城/无城 apply 已由父级
+  连续接入；后续 same-mode root mark `0`/无城、class `1/2/4/5` 和
+  `0x08058E28` 仍开放，其中 terminal 普通 root mark `0` 下层可供下一轮严格接入。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
   `r2=r3=0`、runtime-B `+0x1A bit 0x0040` 未置范围内闭合；正兵力 `0x0805E480`、
   零兵力 `0x0805E4E4 -> 0x0805E2E0`、member-first/root-last、
@@ -426,6 +423,7 @@ battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
 battle force-head no-city group exit 0x08057A20/0x0805E788 native+raw diff: OK
 battle player retreat 0x08057130/0x080571C8/0x080572A0/0x0805746C/0x08057D54/0x08057F54/0x08058064/0x0805815C native+raw diff: OK
 battle 0x08058064 same-mode two-root fresh-head/r3=0,1/RNG/apply/result + successor-mark0 atomic reject: OK
+battle 0x08058064 primary/nonempty-support/result native order + support-failure parent atomic reject: OK
 battle player neutral tag-0x0F selector/0x0805EA54/0x08009924/0x080AC004 state diff: OK
 battle neutral finalize 0x08057424/0x0800947C ROM/body/BL/caller/raw mirror diff: OK
 battle different-owner nonempty 0x0805EA54/0x08009924 no-transfer state diff: OK

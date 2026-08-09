@@ -4794,6 +4794,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
     prompt_cache_initialized_0200fdd0: int,
     manual_preselector_result_080bf948: int | None = None,
     manual_city_selector_result_080bf7d8: int | None = None,
+    _atomic_preflight_done: bool = False,
 ) -> dict[str, Any]:
     """Replay the closed player ``0x0805815C`` no-city force-head paths.
 
@@ -4801,10 +4802,14 @@ def gba_battle_player_unit_no_city_exit_0805815c(
     automatic/delegated single-primary-ring branch are covered.  Both require
     the native ``0x080AC36C(0x80, city)`` list to contain no same-owner or
     neutral city, so ``0x08057AA8`` reaches the already closed ``0x08057A20``
-    group exit.  The bit-``0x20`` branch additionally requires empty same-side
-    support rings before any write; manual ``0x08057D54`` and selected-city
-    cancel exits are accepted only with their explicit native UI returns.  The
-    selected-city path covers the native one-to-three-officer linked scan,
+    group exit.  The bit-``0x20`` branch continues from the primary ring through
+    the strict same-side non-primary ``0x08057F54`` runner before writing the
+    result bytes.  A nonempty support ring causes the entire parent path to run
+    once on a copied state before the first gameplay write, so an unsupported
+    later branch cannot leave the primary ring partially applied.  Manual
+    ``0x08057D54`` and selected-city cancel exits are accepted only with their
+    explicit native UI returns.  The selected-city path covers the native
+    one-to-three-officer linked scan,
     direct result/item marks, per-officer RNG marks, pursuit post-effects, and
     reverse ``0x080572A0`` settlement/exit writeback.  After a marked first
     root, the declared ``0x08058064`` boundary also covers same-mode successor
@@ -5273,12 +5278,6 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                         )
                         for mode in support_modes
                     )
-                    nonempty_support = tuple(row for row in support_heads if row[1] != 0xFFFF)
-                    if nonempty_support:
-                        raise ValueError(
-                            '0x08057F54 same-side support-ring apply remains outside this '
-                            f'closed branch: {nonempty_support}'
-                        )
                     manual_rng_seed_before = int(rng.get_seed32())
                     try:
                         manual_pursuit_scan = _battle_ai_retreat_pursuit_scan_0805746c(
@@ -5624,7 +5623,9 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                         'selector_r3_first': 0,
                         'same_side_support_runner_addr': GBA_BATTLE_SAME_SIDE_NON_PRIMARY_RETREAT_FOLLOWUP_ADDR,
                         'support_mode_heads_before': tuple(support_heads),
-                        'support_rings_empty': True,
+                        'support_rings_empty': not any(
+                            head != 0xFFFF for _mode, head in support_heads
+                        ),
                         'successor_root_preflight_count': len(
                             manual_next_root_preflights
                         ),
@@ -5659,12 +5660,6 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 )
                 for mode in support_modes
             )
-            nonempty_support = tuple(row for row in support_heads if row[1] != 0xFFFF)
-            if nonempty_support:
-                raise ValueError(
-                    '0x08057F54 same-side support-ring apply remains outside this '
-                    f'closed branch: {nonempty_support}'
-                )
             bit20_loop = {
                 'entry_addr': GBA_BATTLE_PLAYER_RETREAT_UNIT_LOOP_ADDR,
                 'entry_call_site': 0x08058274,
@@ -5676,7 +5671,9 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 'selector_r3_first': 1,
                 'same_side_support_runner_addr': GBA_BATTLE_SAME_SIDE_NON_PRIMARY_RETREAT_FOLLOWUP_ADDR,
                 'support_mode_heads_before': tuple(support_heads),
-                'support_rings_empty': True,
+                'support_rings_empty': not any(
+                    head != 0xFFFF for _mode, head in support_heads
+                ),
             }
     else:
         if (
@@ -5819,6 +5816,76 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             ),
         }
         return record_player_retreat_trace(manual_trace)
+
+    parent_atomic_preflight: dict[str, Any] = {}
+    parent_preflight_rng_seed_after: int | None = None
+    if bit20_nonzero:
+        parent_side = int(bit20_loop['mode_0805bd18'])
+        parent_support_heads = tuple(
+            (
+                int(mode),
+                int.from_bytes(
+                    current_city_work[mode * 2:mode * 2 + 2],
+                    'little',
+                ),
+            )
+            for mode in range(6)
+            if mode not in (0, 3)
+            and _battle_ai_side_from_mode_0803ff80(mode) == parent_side
+        )
+        nonempty_parent_support = tuple(
+            row for row in parent_support_heads if int(row[1]) != 0xFFFF
+        )
+        if nonempty_parent_support and not bool(_atomic_preflight_done):
+            parent_seed_before = int(rng.get_seed32())
+            try:
+                trial_state = copy.deepcopy(state)
+                trial_battle = getattr(trial_state, 'battle', None)
+                if trial_battle is None:
+                    raise ValueError(
+                        '0x08058064 copied GameState has no active BattleState'
+                    )
+                rng.set_seed32(parent_seed_before)
+                trial_trace = gba_battle_player_unit_no_city_exit_0805815c(
+                    trial_state,
+                    trial_battle,
+                    actor_id,
+                    scene_active_0201ce48=int(scene_active_0201ce48),
+                    scene_active_0201ce70=int(scene_active_0201ce70),
+                    prompt_cache_initialized_0200fdd0=int(prompt_ready),
+                    manual_preselector_result_080bf948=(
+                        None
+                        if manual_preselector_result_080bf948 is None
+                        else int(manual_preselector_result_080bf948)
+                    ),
+                    manual_city_selector_result_080bf7d8=(
+                        None
+                        if manual_city_selector_result_080bf7d8 is None
+                        else int(manual_city_selector_result_080bf7d8)
+                    ),
+                    _atomic_preflight_done=True,
+                )
+                parent_preflight_rng_seed_after = int(rng.get_seed32())
+            finally:
+                rng.set_seed32(parent_seed_before)
+            parent_atomic_preflight = {
+                'performed': True,
+                'reason': 'nonempty_same_side_non_primary_support_ring',
+                'support_mode_heads_before': tuple(nonempty_parent_support),
+                'rng_seed_before': int(parent_seed_before),
+                'rng_seed_after_trial': int(parent_preflight_rng_seed_after),
+                'trial_applied': bool(trial_trace.get('applied', False)),
+                'trial_result_write_after': tuple(
+                    dict(
+                        trial_trace.get(
+                            'result_state_write_0200f450_5_6',
+                            {},
+                        )
+                        or {}
+                    ).get('after', ())
+                    or ()
+                ),
+            }
 
     child: dict[str, Any] = {}
     action_end_apply: dict[str, Any] = {}
@@ -6097,23 +6164,13 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             and _battle_ai_side_from_mode_0803ff80(mode)
             == int(bit20_loop['mode_0805bd18'])
         )
-        if any(head != 0xFFFF for _mode, head in final_support_heads):
-            raise RuntimeError(
-                '0x08057F54 support ring became nonempty after an empty-support preflight'
-            )
-        support_trace = {
-            'ok': True,
-            'applied': False,
-            'followup_addr': GBA_BATTLE_SAME_SIDE_NON_PRIMARY_RETREAT_FOLLOWUP_ADDR,
-            'side': int(bit20_loop['mode_0805bd18']),
-            'mode_side_getter_addr': GBA_BATTLE_MODE_SIDE_GETTER_ADDR,
-            'mode_head_getter_addr': GBA_BATTLE_MODE_RING_HEAD_GETTER_ADDR,
-            'scanned_modes_in_native_order': tuple(range(6)),
-            'primary_modes_skipped': (0, 3),
-            'same_side_non_primary_heads': tuple(final_support_heads),
-            'strict_empty_ring_call_record_only': True,
-            'nonempty_apply_not_delegated_to_broad_projection': True,
-        }
+        support_trace = gba_battle_same_side_non_primary_retreat_followup_08057f54(
+            state,
+            battle,
+            int(bit20_loop['mode_0805bd18']),
+            scene_active_0201ce48=int(scene_active_0201ce48),
+            scene_active_0201ce70=int(scene_active_0201ce70),
+        )
         winner_side = 0 if int(bit20_loop['mode_0805bd18']) == 1 else 1
         result_state_write = _battle_negotiation_write_result_bytes(
             battle,
@@ -6131,12 +6188,29 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 int(row['selector_r3']) for row in next_root_applies
             ),
             'successor_root_applies': tuple(next_root_applies),
+            'same_side_support_heads_before_runner': tuple(final_support_heads),
             'same_side_support_runner_called': True,
             'same_side_support_runner_trace': dict(support_trace),
+            'native_apply_order': (
+                'primary_ring_08058064',
+                'support_runner_08057f54',
+                'result_writer_0805811a',
+            ),
             'result_writer_call_site': 0x0805811A,
             'result_winner_rule': '0_if_mode_equals_1_else_1',
             'result_write': dict(result_state_write),
         })
+        if parent_preflight_rng_seed_after is not None:
+            parent_rng_seed_after = int(rng.get_seed32())
+            if parent_rng_seed_after != int(parent_preflight_rng_seed_after):
+                raise RuntimeError(
+                    '0x08058064 parent preflight/commit RNG sequence diverged: '
+                    f'{parent_preflight_rng_seed_after} != {parent_rng_seed_after}'
+                )
+            parent_atomic_preflight['rng_seed_after_commit'] = int(
+                parent_rng_seed_after
+            )
+            parent_atomic_preflight['preflight_commit_rng_match'] = True
     selected_city_apply: dict[str, Any] = {}
     if manual_selected_city_id is not None:
         scan_trace = tuple(manual_pursuit_scan.get('scan_trace', ()) or ())
@@ -6363,6 +6437,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             if manual_selected_city_id is not None and not manual_candidate_marked else {}
         ),
         'unit_loop_08058064': dict(bit20_loop),
+        'atomic_parent_preflight_08058064': dict(parent_atomic_preflight),
         'result_state_write_0200f450_5_6': dict(result_state_write),
         'native_0805815c_return': {
             'saved_lr_overwrites_r0': True,
@@ -6373,7 +6448,6 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             (
                 '0x08057D54_human_nondelegated_other_results',
                 '0x08058064_successor_root_mark0_or_no_city',
-                '0x08057F54_nonempty_same_side_support_ring',
             ) if bit20_nonzero else ('0x0805815C_bit_0x20_nonzero_other_paths',)
         ) + (
             '0x08058E28',

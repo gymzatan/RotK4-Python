@@ -11290,11 +11290,18 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         manual_native_neutral_layout: bool = False,
         linked_member_count: int = 0,
         successor_root_count: int = 0,
+        support_root_count: int = 0,
+        support_supply_bit: bool = False,
     ) -> BattleFixture:
+        if int(support_root_count) not in (0, 1):
+            raise AssertionError('0x08058064 focused fixture supports zero or one support root')
         fx = _new_fixture(
             attacker_count=1,
             defender_count=(
-                1 + int(linked_member_count) + int(successor_root_count)
+                1
+                + int(linked_member_count)
+                + int(successor_root_count)
+                + int(support_root_count)
             ),
             troops_100=7,
         )
@@ -11328,6 +11335,16 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             ]
         )
         successor_ids = tuple(int(row[0].id) for row in successor_rows)
+        support_rows = list(
+            fx.defenders[
+                1 + int(linked_member_count) + int(successor_root_count):
+                1
+                + int(linked_member_count)
+                + int(successor_root_count)
+                + int(support_root_count)
+            ]
+        )
+        support_ids = tuple(int(row[0].id) for row in support_rows)
         record[0x0C:0x0E] = (
             int(successor_ids[0]) if successor_ids else 0xFFFF
         ).to_bytes(2, "little")
@@ -11423,6 +11440,54 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             successor_unit.runtime_readiness_byte = int(successor_record[0x16])
             successor_unit.battle_runtime_flags1a = 0x0408
             successor_unit.entry_battle_class = 3
+        for index, (support, support_unit) in enumerate(support_rows):
+            support_id = int(support.id)
+            support_start = (support_id - 1) * 0x1C
+            support_record = bytearray(
+                runtime_table[support_start:support_start + 0x1C]
+            )
+            support_next = (
+                int(support_ids[index + 1])
+                if index + 1 < len(support_ids)
+                else 0xFFFF
+            )
+            support_record[0x0C:0x0E] = int(support_next).to_bytes(2, 'little')
+            support_record[0x0E:0x10] = (0xFFFF).to_bytes(2, 'little')
+            support_record[0x10:0x12] = support_id.to_bytes(2, 'little')
+            support_record[0x12:0x14] = (700).to_bytes(2, 'little')
+            support_flags = 0x0508 | (0x0040 if support_supply_bit else 0)
+            support_record[0x1A:0x1C] = int(support_flags).to_bytes(2, 'little')
+            runtime_table[
+                support_start:support_start + 0x1C
+            ] = support_record
+            support.gba_runtime_b_raw_record = bytes(support_record)
+            support.battle_runtime_x = int(support_record[0x0A])
+            support.battle_runtime_y = int(support_record[0x0B])
+            support.battle_runtime_mode_next_officer_id = (
+                -1 if support_next == 0xFFFF else int(support_next)
+            )
+            support.linked_next_officer_id = -1
+            support.linked_root_officer_id = support_id
+            support.battle_runtime_b12 = 700
+            support.unit_soldiers = 700
+            support.battle_runtime_b14 = int(support_record[0x14])
+            support.battle_runtime_b15 = int(support_record[0x15])
+            support.battle_runtime_b16 = int(support_record[0x16])
+            support.battle_runtime_b17 = int(support_record[0x17])
+            support.battle_runtime_b18 = int(support_record[0x18])
+            support.battle_runtime_flags1a = int(support_flags)
+            support.battle_entry_battle_class = 4
+            support_unit.x = int(support_record[0x0A])
+            support_unit.y = int(support_record[0x0B])
+            support_unit.mode_next_officer_id = (
+                -1 if support_next == 0xFFFF else int(support_next)
+            )
+            support_unit.linked_root_officer_id = support_id
+            support_unit.linked_member_officer_ids = []
+            support_unit.soldiers = 700
+            support_unit.runtime_readiness_byte = int(support_record[0x16])
+            support_unit.battle_runtime_flags1a = int(support_flags)
+            support_unit.entry_battle_class = 4
         state.gba_officer_runtime_b_table_raw = bytes(runtime_table)
         actor.gba_runtime_b_raw_record = bytes(record)
         actor.battle_runtime_x = int(record[0x0A])
@@ -11465,12 +11530,16 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         current = bytearray(bytes(battle.gba_current_city_work_raw))
         current[0x06:0x08] = actor_id.to_bytes(2, "little")
         current[0x08:0x0C] = (0xFFFF).to_bytes(2, "little") * 2
+        if support_ids:
+            current[0x08:0x0A] = int(support_ids[0]).to_bytes(2, 'little')
         current[0x10] = 1
         current[0x1E:0x20] = (0xFFFF).to_bytes(2, "little")
         battle.gba_current_city_work_raw = bytes(current)
         state.gba_last_battle_current_city_work = bytes(current)
         mode_heads = dict(getattr(battle, "mode_first_officers", {}) or {})
         mode_heads[3] = actor_id
+        if support_ids:
+            mode_heads[4] = int(support_ids[0])
         battle.mode_first_officers = mode_heads
         mode_next = dict(getattr(battle, "mode_next_by_officer", {}) or {})
         mode_next[actor_id] = int(successor_ids[0]) if successor_ids else -1
@@ -11482,6 +11551,12 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             )
         for linked_id in linked_ids:
             mode_next.pop(int(linked_id), None)
+        for index, support_id in enumerate(support_ids):
+            mode_next[int(support_id)] = (
+                int(support_ids[index + 1])
+                if index + 1 < len(support_ids)
+                else -1
+            )
         battle.mode_next_by_officer = mode_next
 
         current_city_id = int(bytes(battle.gba_current_battle_work_raw)[0x07])
@@ -11668,6 +11743,111 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             or route_after != route_before
         ):
             raise AssertionError(f"0x0805815C bit20 {label} touched runtime-A/global/city/RNG/route work")
+
+    support_fx = new_fixture(
+        human_owner=False,
+        bit20=True,
+        support_root_count=1,
+    )
+    support_actor = support_fx.defenders[-1][0]
+    support_trace = gba_battle_player_unit_no_city_exit_0805815c(
+        support_fx.state,
+        support_fx.battle,
+        int(support_fx.target.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+    )
+    support_loop = dict(support_trace.get('unit_loop_08058064', {}) or {})
+    support_runner = dict(
+        support_loop.get('same_side_support_runner_trace', {}) or {}
+    )
+    support_rows = tuple(support_runner.get('applied_rows', ()) or ())
+    parent_preflight = dict(
+        support_trace.get('atomic_parent_preflight_08058064', {}) or {}
+    )
+    support_current = bytes(support_fx.battle.gba_current_city_work_raw)
+    if (
+        bool(support_loop.get('support_rings_empty', True))
+        or tuple(support_loop.get('native_apply_order', ()) or ())
+        != (
+            'primary_ring_08058064',
+            'support_runner_08057f54',
+            'result_writer_0805811a',
+        )
+        or len(support_rows) != 1
+        or support_rows[0].get('branch') != 'no_city_08057a20'
+        or int(support_rows[0].get('officer_id', -1)) != int(support_actor.id)
+        or not bool(parent_preflight.get('performed', False))
+        or not bool(parent_preflight.get('preflight_commit_rng_match', False))
+        or tuple(parent_preflight.get('trial_result_write_after', ()) or ())
+        != (0, 2)
+        or int.from_bytes(support_current[0x06:0x08], 'little') != 0xFFFF
+        or int.from_bytes(support_current[0x08:0x0A], 'little') != 0xFFFF
+        or bytes(support_fx.battle.gba_current_battle_work_raw)[0x05:0x07]
+        != b'\x00\x02'
+        or bytes(support_fx.target.gba_runtime_b_raw_record)[0x0A:0x0C]
+        != b'\xFF\xFF'
+        or bytes(support_actor.gba_runtime_b_raw_record)[0x0A:0x0C]
+        != b'\xFF\xFF'
+    ):
+        raise AssertionError(
+            f'0x08058064 nonempty support-ring parent apply mismatch: {support_trace}'
+        )
+
+    failure_fx = new_fixture(
+        human_owner=False,
+        bit20=True,
+        support_root_count=1,
+        support_supply_bit=True,
+    )
+    failure_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+        failure_fx.state,
+        failure_fx.battle,
+    )
+    try:
+        gba_battle_player_unit_no_city_exit_0805815c(
+            failure_fx.state,
+            failure_fx.battle,
+            int(failure_fx.target.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+        )
+    except ValueError as exc:
+        if '0x0040' not in str(exc):
+            raise AssertionError(
+                f'0x08058064 unexpected support preflight failure: {exc}'
+            ) from exc
+    else:
+        raise AssertionError(
+            '0x08058064 accepted an unsupported support supply-carry branch'
+        )
+    failure_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+        failure_fx.state,
+        failure_fx.battle,
+    )
+    failure_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
+        failure_before,
+        failure_after,
+    )
+    if any(
+        tuple(failure_diff.get(key, ()) or ())
+        for key in (
+            'runtime_a_changed_offsets',
+            'runtime_b_changed_offsets',
+            'city_table_changed_offsets',
+            'current_city_work_changed_offsets',
+            'current_battle_work_changed_offsets',
+            'init_work_changed_offsets',
+            'battle_global_changed_offsets',
+        )
+    ) or bool(failure_diff.get('rng_changed', True)) or not bool(
+        failure_diff.get('route_work_unchanged', False)
+    ) or tuple(failure_diff.get('changed_unit_ids', ()) or ()):
+        raise AssertionError(
+            f'0x08058064 support failure left primary partial writes: {failure_diff}'
+        )
 
     def manual_gameplay_snapshot(fx: BattleFixture) -> tuple[object, ...]:
         return (
