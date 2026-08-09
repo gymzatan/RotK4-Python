@@ -162,13 +162,18 @@ runtime-A/朝向不变和最终 linked-root action-end。
 occupancy gate、init entry reset、source-mode `+0x15` 扣减、side bit、零 RNG/
 route 写入、正兵力 `0x0805E480`、零兵力 `0x0805E4E4 -> 0x0805E2E0`，以及供粮位
 已置时失败零写。
-普通非势力首将 terminal root fixture 固定
-`0x0805E788 -> 0x0805E6D0 -> 0x0805E5AC/0x0805E618` 的完整 body、逐 call-site
-BL 与唯一 caller；执行覆盖 `r2=r3=0`、linked-next/mode-next 均为 `0xFFFF`、零兵与
-正兵两支、active head 清空、ordinary retired 插入、坐标/兵力/readiness/flags、init
-entry reset 和 sentinel、scene occupancy gate，以及不写势力首将专属 battle `+0x08`
-完成位。资源位已置、linked replacement 和 `r2/r3 != 0` 在任何 gameplay 写入前
-严格拒绝；`0x0805746C` 的 root mark `0` 集成 fixture 另固定 action-end 先于 apply。
+普通非势力首将 root fixture 固定
+`0x0805E788 -> 0x0805E6D0 -> 0x0805E5AC/0x0805E618`、后续
+`0x0805DBFC` 的完整 body、逐 call-site BL、全部 direct caller；执行覆盖
+`r2=r3=0`、linked-next 为 `0xFFFF`、零兵与正兵两支、ordinary retired 插入、
+坐标/兵力/readiness/flags、scene occupancy gate，以及不写势力首将专属 battle
+`+0x08` 完成位。terminal 形态固定 active head 清空、init entry reset 和 sentinel；
+同 mode 唯一后继的 `bit20=0` 形态固定 `0x0805AA40` 摘链后直接以 fresh head 继续，
+`bit20!=0` 形态固定后继 bit20 置位、退场 root bit20 清零、后继 init active entry
+重建及 runtime-B `+0x08 bit0x0400` 清零。`0x0805746C` 的首 root mark `0` 和后续
+无城 root 集成 fixture 分别覆盖这两种后继语义，并固定 action-end 只发生在 mark `0`
+路径。资源位已置、linked replacement、`r2/r3 != 0`，以及 `bit20!=0` 且后继多于
+一个的 `0x0805D8B4` 选择分支，都在任何 gameplay 写入前严格拒绝。
 strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 call-site BL、
 两个 direct caller 和 saved-LR；side `1` 执行 mode `0..5`，只读取 mode `4/5` head。
 有城形态以 mode `4` active→inactive 链固定 saved-next、inactive selector 零调用、

@@ -475,8 +475,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   chance `0/100` 仍分别固定 mark `0/1` 及 `0x0805E788/0x0805EA54`。最终追击标志
   非零的尾部还固定 `0x08057130` 粮草/raw city 转移、`0x0805C08C` supply bit 清零和
   `0x080571C8 -> 0x0805AD1C` runtime-B 兵力写回。
-  `0x08058064` 的同 mode successor-root 另在可证明范围内连续执行：首 root mark 必须
-  为 `1`；有城的后续 root 必须同 owner/class、自 root，自动 selector 只能由唯一候选或首个
+  `0x08058064` 的同 mode successor-root 在可证明范围内连续执行：首 root mark 可为
+  `1`，也可在普通非势力首将、无 linked member、supply bit 清零且仅余一 root 时为
+  `0`；有城的后续 root 必须同 owner/class、自 root，自动 selector 只能由唯一候选或首个
   tag `0x0A` 稳定选中同 owner 城。后续 mark `1` 走 `0x0805EA54`；最后一颗无 linked
   member、非势力首将、supply bit 清零的 root 也可用 `[0,0,0]` mark 表走 terminal
   ordinary-root `0x0805E5AC/0x0805E618`。实现先从初始 RNG seed
@@ -485,13 +486,15 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `0x080572A0`。双 root fixture 固定 fresh-head `[successor,FFFF]`、两次 RNG、两次
   mark `1`、两次城市结算，最后才调用严格 `0x08057F54` 并写 `[5]/[6]=00 02`。
   terminal mark-0 fixture 的两次 `0x08071468` 参数为 `100/0`，首 root 结算、末 root
-  action-end/ordinary exit 后仍写 `00 02`；末 root supply bit 与仍有后继的 mark `0`
-  都在真实首写前失败。`0x0805A924` 证明 active mode ring 按 battle class 而非 owner
+  action-end/ordinary exit 后仍写 `00 02`；非 terminal mark `0` 的唯一后继由
+  `0x0805AA40` 变成 fresh head，direct bit `0x20` 非零时再由 `0x0805DBFC` 重建
+  bit/init。末 root supply bit 在真实首写前失败。`0x0805A924` 证明 active mode ring 按 battle class 而非 owner
   建链；different-owner terminal successor 的零候选路径已按
   `r3=1 -> 0x08057CB8 -> 0x08057A20 -> 0x0805E618` 执行，不 action-end、不 pursuit、
-  不推进 RNG，supply 失败保持首 root/result 零写。后续 root 无城但仍有 mode 后继、
-  dynamic metric 后仍有 mode 后继或 non-terminal/linked mark `0` 仍开放，不能转成
-  默认退场。`0x08057944` terminal dynamic metric 已按完整 body、两个
+  不推进 RNG，supply 失败保持首 root/result 零写。后续普通 root 无城且仅有一个
+  后继时也按 `0x0805AA40` 前移；bit `0x20` 为零则 `0x0805DBFC` 早退。linked
+  replacement、bit `0x20` 非零且多后继、dynamic metric 后仍有 mode 后继保持开放，
+  不能转成默认退场。`0x08057944` terminal dynamic metric 已按完整 body、两个
   `0x080A8724` call-site 和五个 direct caller 接入：候选没有 tag `0x0A` 时读取 live
   city raw `+0x16`，最后一个并列最大值胜出；父链预检不缓存目标。focused fixture
   固定预检 metrics `100/105` 选择 city `24`，首 root 结算后 live metrics
@@ -514,14 +517,19 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   occupancy scene gate、side completion bit 和零 RNG/route 写入均有 ROM/Unicorn
   差分；正兵力 `0x0805E480` 与零兵力 `0x0805E4E4 -> 0x0805E2E0` 两支均已覆盖。
   runtime-B `+0x1A bit 0x0040` 资源分支和 `r2/r3 != 0` 仍开放。
-- 普通非势力首将 terminal root 已在 `r2=r3=0`、linked-next/mode-next 均为
-  `0xFFFF`、runtime-B `+0x1A bit 0x0040` 清零范围内严格接入。
+- 普通非势力首将 root 已在 `r2=r3=0`、linked-next 为 `0xFFFF`、runtime-B
+  `+0x1A bit 0x0040` 清零范围内严格接入；mode-next 可为 `0xFFFF`，也可指向
+  已验证的 ordinary successor。
   `0x0805E788 -> 0x0805E6D0` 经 `0x0805A708` 区分 member/root，零兵进入
   `0x0805E5AC`，正兵进入 `0x0805E618`；active/ordinary-retired ring、runtime-B
   坐标/兵力/readiness/flags、init reset/sentinel、occupancy 以及不写 battle `+0x08`
-  side-completion 均有 ROM/Unicorn/focused raw diff。`0x0805746C` 的 terminal root
-  mark `0` 已严格保持 action-end 先于 apply。linked replacement、同 mode successor、
-  资源位和 `r2/r3 != 0` 仍开放。
+  side-completion 均有 ROM/Unicorn/focused raw diff。`0x0805DBFC` 的完整 body、
+  20 个 BL、五个 direct caller 和两-root native/raw diff 已固定：direct bit `0x20`
+  为零时早退，但 `0x0805AA40` 已使 head 前移；bit 非零且唯一后继时重建后继 bit、
+  runtime-B `+0x08` 与 init slot/active。`0x0805746C` mark `0` 保持 action-end
+  先于 apply，`0x08057A20` 无城分支不 action-end、不 pursuit、不推进 RNG。
+  linked replacement、bit `0x20` 非零且多后继的 selector、资源位和
+  `r2/r3 != 0` 仍开放。
 - `0x08057F54` 自动 non-primary support runner 已按原生扫描顺序严格接入。
   side `1` focused fixture 固定 mode `4/5` head、active/inactive gate、每项先保存
   `0x0805A890(next)`、selector return ignored；有城走 action-end 后
@@ -538,8 +546,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0805815C` 的 selector 成功后 non-terminal/linked successor root mark `0`、
-  successor 无城或 dynamic metric 后仍有 mode 后继、
+- `0x0805815C` 的 selector 成功后 linked successor replacement、bit `0x20` 非零
+  且多后继 ordinary-root selector、dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；

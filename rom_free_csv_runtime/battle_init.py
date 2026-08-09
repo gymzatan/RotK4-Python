@@ -62,6 +62,8 @@ GBA_BATTLE_INIT_ACTIVE_CLEAR_BY_OFFICER_ADDR = 0x080BB714
 GBA_BATTLE_INIT_ACTIVE_CLEAR_ALL_ADDR = 0x080BB774
 GBA_BATTLE_INIT_ACTIVE_SUMMARY_REBUILD_ADDR = 0x080BB7C8
 GBA_BATTLE_INIT_ENTRY_RESET_BY_OFFICER_ADDR = 0x080BB1E4
+GBA_BATTLE_INIT_ENTRY_INSERT_BY_OFFICER_ADDR = 0x080BB178
+GBA_BATTLE_INIT_ACTIVE_GET_BY_OFFICER_ADDR = 0x080BB5F4
 GBA_BATTLE_INIT_ACTIVE_SUMMARY_COPY_ADDR = 0x08001BD8
 
 # ``0x080BB7C8`` projects the 22 entry-active halfwords onto five header
@@ -366,6 +368,50 @@ def gba_battle_init_entry_active_write_by_officer(
         'active_before': int(before),
         'active_after': int(after),
         'changed': bool(before != after),
+        'raw': bytes(out),
+    }
+
+
+def gba_battle_init_entry_active_read_by_officer_080bb5f4(
+    raw_block: bytes | bytearray | memoryview,
+    officer_id: int,
+) -> dict[str, Any]:
+    """Replay the persistent writes and return value of ``0x080BB5F4``.
+
+    The native search writes the requested officer into the sentinel first,
+    then scans the 22 real entries.  A sentinel match returns zero; a real
+    match returns the entry ``+0x0A`` halfword without normalizing it.
+    """
+    out = bytearray(_require_exact_gba_battle_init_work_block(raw_block))
+    requested = int(officer_id) & 0xFFFF
+    sentinel_before = _read_u16(out, GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET)
+    _write_u16(out, GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET, requested)
+
+    matched_slot = GBA_BATTLE_INIT_ENTRY_COUNT
+    matched_offset = GBA_BATTLE_INIT_SENTINEL_ENTRY_OFFSET
+    for slot in range(GBA_BATTLE_INIT_ENTRY_COUNT):
+        entry_off = gba_battle_init_entry_offset(slot)
+        if _read_u16(out, entry_off + 0x08) == requested:
+            matched_slot = int(slot)
+            matched_offset = int(entry_off)
+            break
+
+    real_entry = matched_offset != GBA_BATTLE_INIT_SENTINEL_ENTRY_OFFSET
+    active_value = _read_u16(out, matched_offset + 0x0A) if real_entry else 0
+    return {
+        'runner_addr': GBA_BATTLE_INIT_ACTIVE_GET_BY_OFFICER_ADDR,
+        'sentinel_setter_addr': GBA_BATTLE_INIT_SENTINEL_OFFICER_SET_ADDR,
+        'real_entry_predicate_addr': GBA_BATTLE_INIT_REAL_ENTRY_PREDICATE_ADDR,
+        'entry_active_getter_addr': GBA_BATTLE_INIT_ENTRY_ACTIVE_GET_ADDR,
+        'requested_officer_id': int(requested),
+        'sentinel_entry_offset': GBA_BATTLE_INIT_SENTINEL_ENTRY_OFFSET,
+        'sentinel_officer_offset': GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET,
+        'sentinel_before': int(sentinel_before),
+        'sentinel_after': int(requested),
+        'matched_slot': int(matched_slot) if real_entry else -1,
+        'matched_entry_offset': int(matched_offset),
+        'real_entry': bool(real_entry),
+        'active_value': int(active_value),
         'raw': bytes(out),
     }
 
@@ -833,7 +879,7 @@ def gba_battle_packed_placement_descriptor(
         else:
             base = 0x2B0 + unit * 8
         class_or = GBA_BATTLE_PLACEMENT_DESCRIPTOR_CLASS_OR_TABLE[cls] if cls < len(GBA_BATTLE_PLACEMENT_DESCRIPTOR_CLASS_OR_TABLE) else 0
-        high = 0xC000 if side else 0x8000
+        high = 0x0C00 if side else 0x0800
         return (base | class_or | high) & 0xFFFF
     base = 0x2E0 + (unit - GBA_BATTLE_UNIT_RAM) * 0x20
     high = 0x4C00 if side else 0x4800
@@ -843,6 +889,104 @@ def gba_battle_packed_placement_descriptor(
 def gba_battle_placement_descriptor_aux(unit_type_code: int, battle_class: int) -> int:
     """Current recovered ``0x080BA04C`` aux argument: zero for all entry types."""
     return 0
+
+
+def gba_battle_init_entry_insert_by_officer_080bb178(
+    raw_block: bytes | bytearray | memoryview,
+    officer_id: int,
+    *,
+    unit_type_code: int,
+    battle_class: int,
+    current_city_work_mode_flag: int,
+    fd20_flag: int,
+) -> dict[str, Any]:
+    """Replay ``0x080BB178(base, officer)`` and its ``0x080BA194`` writes.
+
+    Native code first writes officer zero into the sentinel, scans for the
+    first real entry whose officer field is zero, writes the selected officer,
+    and rebuilds only ``+0x02/+0x04``.  A full table reaches the sentinel and
+    performs no insertion; no replacement slot or other fallback is used.
+    """
+    out = bytearray(_require_exact_gba_battle_init_work_block(raw_block))
+    requested = int(officer_id) & 0xFFFF
+    unit = int(unit_type_code)
+    cls = int(battle_class)
+    mode_flag = int(current_city_work_mode_flag)
+    fd20 = int(fd20_flag)
+    if not 0 <= unit <= 7:
+        raise ValueError(f'0x080BB178 unit type must be in 0..7, got {unit}')
+    if cls not in range(6):
+        raise ValueError(f'0x080BB178 battle class must be in 0..5, got {cls}')
+    if not 0 <= mode_flag <= 0xFF:
+        raise ValueError(
+            f'0x080BB178 current-city mode byte must be in 0..255, got {mode_flag}'
+        )
+    if fd20 not in (0, 1):
+        raise ValueError(f'0x080BB178 0x0200FD20 must be 0 or 1, got {fd20}')
+
+    sentinel_before = _read_u16(out, GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET)
+    _write_u16(out, GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET, 0)
+    matched_slot = GBA_BATTLE_INIT_ENTRY_COUNT
+    matched_offset = GBA_BATTLE_INIT_SENTINEL_ENTRY_OFFSET
+    for slot in range(GBA_BATTLE_INIT_ENTRY_COUNT):
+        entry_off = gba_battle_init_entry_offset(slot)
+        if _read_u16(out, entry_off + 0x08) == 0:
+            matched_slot = int(slot)
+            matched_offset = int(entry_off)
+            break
+
+    real_entry = matched_offset != GBA_BATTLE_INIT_SENTINEL_ENTRY_OFFSET
+    entry_before = (
+        bytes(out[matched_offset:matched_offset + GBA_BATTLE_INIT_ENTRY_STRIDE])
+        if real_entry else b''
+    )
+    descriptor = 0
+    if real_entry:
+        _write_u16(out, matched_offset + 0x08, requested)
+        descriptor = gba_battle_packed_placement_descriptor(
+            unit,
+            cls,
+            side_flag=0,
+            current_city_work_mode_flag=mode_flag,
+            fd20_flag=fd20,
+        )
+        _write_u16(out, matched_offset + 0x02, descriptor)
+        _write_u32(
+            out,
+            matched_offset + 0x04,
+            gba_battle_placement_descriptor_aux(unit, cls),
+        )
+    entry_after = (
+        bytes(out[matched_offset:matched_offset + GBA_BATTLE_INIT_ENTRY_STRIDE])
+        if real_entry else b''
+    )
+    return {
+        'runner_addr': GBA_BATTLE_INIT_ENTRY_INSERT_BY_OFFICER_ADDR,
+        'sentinel_setter_addr': GBA_BATTLE_INIT_SENTINEL_OFFICER_SET_ADDR,
+        'real_entry_predicate_addr': GBA_BATTLE_INIT_REAL_ENTRY_PREDICATE_ADDR,
+        'entry_officer_setter_addr': GBA_BATTLE_INIT_ENTRY_OFFICER_SETTER_ADDR,
+        'placement_descriptor_builder_addr': GBA_BATTLE_PLACEMENT_DESCRIPTOR_BUILDER_ADDR,
+        'placement_descriptor_apply_addr': GBA_BATTLE_INIT_ENTRY_DESCRIPTOR_APPLY_ADDR,
+        'requested_officer_id': int(requested),
+        'unit_type_code': int(unit),
+        'battle_class': int(cls),
+        'side_flag': 0,
+        'current_city_work_mode_flag': int(mode_flag),
+        'fd20_flag': int(fd20),
+        'sentinel_entry_offset': GBA_BATTLE_INIT_SENTINEL_ENTRY_OFFSET,
+        'sentinel_officer_offset': GBA_BATTLE_INIT_SENTINEL_OFFICER_OFFSET,
+        'sentinel_before': int(sentinel_before),
+        'sentinel_after': 0,
+        'matched_slot': int(matched_slot) if real_entry else -1,
+        'matched_entry_offset': int(matched_offset),
+        'real_entry': bool(real_entry),
+        'packed_placement_descriptor': int(descriptor),
+        'placement_aux_or_ptr': 0,
+        'entry_before_raw': entry_before,
+        'entry_after_raw': entry_after,
+        'native_visual_side_effects_excluded': bool(real_entry),
+        'raw': bytes(out),
+    }
 
 
 def _normalize_unit_rows(rows: Iterable[dict[str, Any]], *, limit: int = GBA_BATTLE_SIDE_SLOT_CAPACITY) -> list[dict[str, Any]]:

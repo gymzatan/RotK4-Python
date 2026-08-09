@@ -632,16 +632,23 @@ runtime 结果。
   battle-init entry reset/`+0x178` sentinel、battle `+0x08` side bit 以及 runtime-A/
   global/RNG/route 不变均有 ROM hash、BL/caller、Unicorn 与 focused raw diff；
   正兵力 `0x0805E480` 与零兵力 `0x0805E4E4 -> 0x0805E2E0` 两支均已覆盖。
-- 普通非势力首将 terminal root 已在 `r2=r3=0`、runtime-B linked-next/mode-next
-  均为 `0xFFFF`、supply bit `0x0040` 清零范围内严格接入：
+- 普通非势力首将 root 已在 `r2=r3=0`、runtime-B linked-next 为 `0xFFFF`、
+  supply bit `0x0040` 清零范围内严格接入；mode-next 可为 terminal `0xFFFF`，
+  也可指向已验证的 ordinary successor：
   `0x0805E788 -> 0x0805E6D0` 先以 `0x0805A708` 区分 member/root，零兵进入
   `0x0805E5AC`、正兵进入 `0x0805E618`。两个 body 的唯一 caller、完整 BL 顺序和
   Unicorn 参数桥已固定；focused raw diff 覆盖 active head 清空、ordinary retired
   插入、runtime-B 坐标/兵力/readiness/flags、init reset/sentinel、occupancy、
   runtime-A/global/RNG/route 不变，并确认不写势力首将专属 battle `+0x08` 完成位。
-  `0x0805746C -> 0x080572A0` 的 terminal root mark `0` 已接到该严格 apply，action-end
-  先发生；supply-carry、linked replacement、same-mode successor 和 `r2/r3 != 0`
-  均在首个写入前拒绝。
+  `0x0805DBFC` 的完整 `0x180`-byte body、20 个 BL 和五个 direct caller 已固定：
+  outgoing direct bit `0x20` 为零时在 `0x0805BEA8` 后早退，`0x0805AA40` 仍使
+  mode head 前移；bit `0x20` 非零且只剩一个 root 时，后继 bit 置位、outgoing bit
+  清零，后继 runtime-B `+0x08 bit 0x0400` 清零，并按
+  `0x080BB5F4 -> 0x0805AA40 -> 0x0805A924 -> 0x080BB178 -> 0x080BB660/714`
+  保存、重建、恢复 init active。`0x0805746C` 首 root mark `0` 与后续
+  `0x08057A20` 无城 ordinary root 均有父链 focused fixture，fresh head、action-end/
+  零 action-end、RNG 与失败原子性已区分。supply-carry、linked replacement、
+  bit `0x20` 非零且多后继的 selector 以及 `r2/r3 != 0` 保持开放。
 - `0x08057F54` 自动同侧 non-primary support runner 已按原生 mode `0..5` 顺序严格
   接入：side 过滤、跳过 `0/3`、每项先保存 runtime-B `+0x0C` 再做
   `0x0805BD98` active gate，active 项调用 `0x08057AA8(...,r3=1)` 且忽略返回值。
@@ -659,8 +666,8 @@ runtime 结果。
 
 开放的子系统行为：
 
-- `0x0805815C` 的 selector 成功后 non-terminal/linked successor root mark `0`、
-  successor 无城或 dynamic metric 后仍有 mode 后继、
+- `0x0805815C` 的 selector 成功后 linked successor replacement、bit `0x20` 非零
+  且多于一个后继的 ordinary-root selector、dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的

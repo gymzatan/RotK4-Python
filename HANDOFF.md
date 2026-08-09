@@ -109,18 +109,21 @@ mode-next、active gate、ignored selector return、有城 `0x0805746C` 与无�
 `0x08057A20 -> 0x0805E788` 均有 focused raw fixture；父级在 primary mode 清空后
 调用，返回后才写 result bytes。初始 support 非空时，primary→support→result 全链
 先在 state copy 上从相同 seed 预演；support supply bit 失败不会留下 primary 部分写入。
-末颗 same-mode successor root 的 mark `0` terminal apply 也已闭合：限单 root、无
-linked member、非势力首将、supply bit 清零，父级 copy preflight 保证后段失败不留下
-首 root 写入；仍有下一 root 的 `0x0805DBFC` 继续显式拒绝。`0x0805A924` 已证明
+普通非势力首将的 same-mode 摘链与 `0x0805DBFC` 已在严格范围内闭合：linked-next
+为 `0xFFFF`、supply bit 清零、`r2=r3=0`；mode-next 可以为 terminal，也可以指向
+已验证后继。direct bit `0x20` 为零时 `0x0805DBFC` 早退，但上层 `0x0805AA40` 已使
+head 前移；bit 非零且唯一后继时，ROM/Python raw fixture 固定后继 bit、runtime-B
+`+0x08`、init first-empty 重插与 active 恢复。`0x0805746C` mark `0` 和
+`0x08057A20` 无城父链均已连续验证并由 copy preflight 保证原子性。`0x0805A924` 已证明
 mode ring 按 battle class 而非 owner 建链；最后一颗 different-owner successor 的
 零候选路径已按 `r3=1 -> 0x08057CB8 -> 0x08057A20 -> 0x0805E618` 接入，且零
 action-end、零 pursuit、零 RNG，supply 失败保持父链零写。`0x08057944` terminal
 dynamic metric successor 也已接入：tag `0x0A` 缺失时按 live city raw `+0x16`
 选择最后一个并列最大值，父级预检不缓存 target；focused fixture 固定首 root 结算后
 目标从 city `24` 改为 city `22`，且 supply 失败保持父链零写。下一边界是
-`0x0805DBFC` non-terminal same-mode ordinary root 的摘链、后继提升，以及它与
-`0x08057A20` 无城、`0x0805746C` mark `0` 的参数和状态转换。manual support selector
-仍保持显式边界。
+`0x0805DAC4 -> 0x0805DD80` 的 linked-successor replacement：固定完整 body、caller、
+linked predecessor/root replacement、mode/init/runtime-B 写入和失败分支，并与已经闭合的
+ordinary `0x0805AA40/0x0805DBFC` 分开。manual support selector 仍保持显式边界。
 随后再拆 class `1/2/4/5` 玩家入口、`r2/r3 != 0`、battle/round-end 与
 `0x08058E28`；缺少原始下层结果时继续显式报错，不得另选撤退类型、城市或结果作为
 fallback。
@@ -235,12 +238,11 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   mixed `[1,0,1]` 表按 index `2,1,0` 连续执行 member/root 的
   `0x0805EA54/0x0805E788`，全部 raw 状态与 RNG 次序有 focused fixture；追击尾的
   粮草、supply bit 和兵力损失同步 current-work/city/runtime-B raw 镜像。同 mode
-  successor 在稳定同 owner 城的 mark `1` settlement、最后单 root mark `0` terminal
-  ordinary exit，以及 different-owner terminal no-city `0x08057A20 -> 0x0805E618`
-  范围内已接入 fresh-head 循环；
-  terminal dynamic metric successor 范围内已接入 fresh-head 循环；successor
-  non-terminal/linked mark `0`、无城或 dynamic metric 后仍有后继、manual support
-  selector 和其他 class 仍开放。
+  successor 在稳定同 owner 城的 mark `1` settlement、ordinary mark `0` 的 terminal/
+  唯一后继摘链，以及 different-owner no-city `0x08057A20 -> 0x0805E618` 的
+  terminal/唯一后继范围内已接入 fresh-head 循环；terminal dynamic metric successor
+  也已接入。linked replacement、bit `0x20` 非零且多后继 selector、dynamic metric
+  后仍有后继、manual support selector 和其他 class 仍开放。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
   全为敌方、所属势力首将无城分支已接入；四段 body、逐 call-site BL、caller、
   saved-LR、prompt cache、两个 `0x08057A20` 落点、外层返回与失败零写均有
@@ -251,11 +253,12 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   active/retired 链、runtime-B、init reset/sentinel、occupancy、side bit 和零
   RNG/route 写入有 ROM/Unicorn/raw diff。`0x08009040` 已统一为所属势力 raw
   `+0x00` 首将判定，不是 linked-root 判定。
-- 普通非势力首将 terminal root 已在 `r2=r3=0`、linked-next/mode-next 均为
-  `0xFFFF`、资源位清零范围内严格接入。零兵经 `0x0805E5AC`、正兵经
+- 普通非势力首将 root 已在 `r2=r3=0`、linked-next 为 `0xFFFF`、资源位清零
+  范围内严格接入；mode-next 可为 terminal 或已验证后继。零兵经 `0x0805E5AC`、正兵经
   `0x0805E618`；active/retired ring、runtime-B、init reset/sentinel、occupancy、
   不写势力首将专属 side-completion，以及 mark `0` 的 action-end 后 apply 顺序均有
-  ROM/Unicorn/focused raw diff。资源位、linked replacement、同 mode successor 与
+  ROM/Unicorn/focused raw diff。`0x0805DBFC` 的 bit `0x20` 早退和唯一后继 bit/init
+  重建均已闭合；资源位、linked replacement、bit `0x20` 非零且多后继 selector 与
   `r2/r3 != 0` 仍是显式边界。
 - 当前 strategic audit `227/227`、battle gameplay audit `83/83`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。

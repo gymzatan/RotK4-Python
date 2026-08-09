@@ -30,24 +30,25 @@
 
 ## 当前迭代
 
-- 当前主要边界：调查并闭合 `0x0805DBFC` 对 non-terminal same-mode ordinary root
-  的摘链与后继提升，查清它和 `0x08057A20` 无城分支、`0x0805746C` mark `0`
-  分支之间的准确参数与状态转换。
-- 必须固定 `0x0805DBFC` 完整 body、逐 call-site BL、全部 direct caller、raw
-  `+0x0C` successor 的读取/写回时点、active/retired mode head、runtime-A/B、
-  battle-init、occupancy、readiness、资源位和 linked gate，并以至少一组两 root raw
-  fixture 证明后继如何成为 fresh head。
-- 实现只接受 ROM 已证明的 ordinary-root non-terminal 分支；无城和 mark `0` 必须按
-  原生 caller 分别验证，不把 `0x0805DD80` linked replacement、resource bit
-  `0x0040` 或 `r2/r3 != 0` 合并为同一行为，也不设计失败 fallback。
-- class `1/2/4/5`、manual support selector、dynamic metric 后仍有 mode 后继、
-  `0x08058E28`、battle/round-end 不并入本边界。
-- 当前基线：`0x08057944` terminal dynamic metric successor 已闭合；选择器读取
-  live city raw `+0x16`，无 tag `0x0A` 时返回最后一个并列最大值。父链预检不缓存
-  target，首 root 结算改变城市指标后重新选择并保持 pursuit RNG 顺序；深层 supply
-  失败在真实首写前保持全父链原子。
-- 当前验证：dynamic metric focused audit 通过；battle gameplay audit `83/83`
-  通过；受跟踪 Python 内存编译 `110/110`、package manifest `4/4`、禁入文件 `0`。
+- 当前主要边界：调查并闭合 `0x0805DAC4 -> 0x0805DD80` 的 linked-successor
+  replacement，查清普通 root 有 linked-next 时 replacement root 的选择、摘链、
+  mode head、init work 和退出写回。
+- 必须固定 `0x0805DAC4`、`0x0805DD80` 完整 body、逐 call-site BL、全部 direct caller，
+  记录 actor、linked successor、replacement 的输入/返回，runtime-B
+  `+0x0C/+0x0E/+0x10/+0x1A`、active/retired head、init entry、occupancy、readiness
+  和 route/global 写入时点。
+- 至少提供 linked root raw fixture，分别覆盖 replacement 成功和原生失败/无候选分支；
+  不复用 ordinary `0x0805AA40/0x0805DBFC` 行为，不添加 replacement fallback。
+- resource bit `0x0040`、`r2/r3 != 0`、`0x0805DBFC` bit `0x20` 非零且 count 大于 `1`
+  的 selector、class `1/2/4/5`、manual support、dynamic metric 后仍有 mode 后继、
+  `0x08058E28` 与 battle/round-end 不并入本边界。
+- 当前基线：ordinary root 的 `0x0805DBFC` 已闭合 bit `0x20` 零早退和唯一后继重建；
+  `0x0805746C` mark `0` 与 `0x08057A20` 无城父链已区分 fresh-head、action-end、init、
+  RNG 与失败原子性。placement descriptor 非攻城兵器 side mask 已按 ROM 修正为
+  `0x0800/0x0C00`。
+- 当前验证：DBFC/init/parent focused audit 通过；battle gameplay audit `83/83`
+  通过；四语言 battle save/load 通过；受跟踪 Python 内存编译 `110/110`、strict
+  save/schema `4/4`、package manifest `4/4`（68 scripts）、禁入文件 `0`。
 
 ## 协作仓库状态
 
@@ -351,12 +352,18 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   零兵力 `0x0805E4E4 -> 0x0805E2E0`、member-first/root-last、
   active/retired 链、runtime-B、init entry/sentinel、occupancy、side bit 与
   runtime-A/global/RNG/route 不变均有原生和 focused 差分。其余上层及排除分支仍开放。
-- 普通非势力首将 terminal root 已按
+- 普通非势力首将 root 已按
   `0x0805E788 -> 0x0805E6D0 -> 0x0805E5AC/0x0805E618` 闭合：
   `0x0805A708` root/member 分流、两个 body 的唯一 caller 和完整 BL 顺序、零/正兵、
   `0x0805AA40` active 摘链、`0x0805C71C` retired 插入、runtime-B/init/occupancy、
   不写 battle `+0x08`、action-end 后 root mark-0 apply 以及失败零写均有证据。
-  supply-carry、linked replacement、same-mode successor 与 `r2/r3 != 0` 保持开放。
+  `0x0805DBFC` 的 `0x180`-byte body、20 个 BL、五个 direct caller 和 Unicorn/raw
+  差分已固定：bit `0x20` 零时早退但 `0x0805AA40` 已使 head 前移；bit 非零且唯一
+  后继时置/清 direct bit，清后继 runtime-B `+0x08 bit 0x0400`，按 first-empty 重建
+  init descriptor/active。`0x0805746C` mark `0` 与 `0x08057A20` 无城父链分别验证
+  action-end/零 action-end、fresh head、零额外 RNG 和 copy-preflight 原子性。
+  supply-carry、linked replacement、bit `0x20` 非零且多后继 selector 与
+  `r2/r3 != 0` 保持开放。
 - `0x08009040` 已闭合为 owner force raw `+0x00` 首将判定，不是 linked-root
   判定；三段 body hash、BL 链和君主/首将分离 fixture 已固定。
 - `0x0805BD98/0x0805BDD0/0x08047770` 已闭合 linked-root active-head 的读取、
@@ -433,8 +440,10 @@ battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit:
 battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
 battle force-head no-city group exit 0x08057A20/0x0805E788 native+raw diff: OK
 battle player retreat 0x08057130/0x080571C8/0x080572A0/0x0805746C/0x08057D54/0x08057F54/0x08058064/0x0805815C native+raw diff: OK
-battle 0x08058064 same-mode marked/terminal-mark0 fresh-head/r3=0,1/RNG/apply/result + supply/nonterminal atomic reject: OK
-battle 0x08058064 class-keyed different-owner terminal-no-city successor/no-action-end/no-pursuit/no-RNG + supply parent-atomic reject: OK
+battle 0x0805DBFC body/20-BL/5-caller/bit20-zero/count-one/runtime-B/init-first-empty native+raw diff: OK
+battle 0x08058064 same-mode marked/ordinary-mark0 terminal+single-successor fresh-head/r3=0,1/RNG/apply/result + supply atomic reject: OK
+battle 0x08058064 class-keyed different-owner no-city terminal+single-successor/no-action-end/no-pursuit/no-RNG + supply parent-atomic reject: OK
+battle 0x080BA194 non-siege side-mask 0x0800/0x0C00 descriptor matrix: OK
 battle 0x08058064 primary/nonempty-support/result native order + support-failure parent atomic reject: OK
 battle player neutral tag-0x0F selector/0x0805EA54/0x08009924/0x080AC004 state diff: OK
 battle neutral finalize 0x08057424/0x0800947C ROM/body/BL/caller/raw mirror diff: OK
