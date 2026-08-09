@@ -30,26 +30,27 @@
 
 ## 当前迭代
 
-- 当前主要边界：`0x08057F54` 扫描非空同侧 non-primary mode/support ring 的严格
-  apply；先补齐它可能进入的普通 root
-  `0x0805E788 -> 0x0805E5AC/0x0805E618`，不能复用势力首将 `0x08057A20` 或宽松
-  `_battle_ai_move_officer_to_city_0805746c` 投影。
+- 当前主要边界：把已闭合的严格 `0x08057F54` 自动 non-primary support runner
+  接入 `0x0805815C/0x08058064` 的父级结果链，并移除该 faithful 路径对空 support
+  ring 的限制；不得转调宽松 `_battle_ai_move_officer_to_city_0805746c` 投影。
 - 已有原生 body 与最小探针固定 mode `0..5` 顺序、side 过滤、跳过 primary mode
   `0/3`、每项先保存 `0x0805A890(next)`、`0x0805BD98` active gate，以及忽略
   `0x08057AA8` 返回值后沿 saved-next 继续。普通 terminal root 已在
   `r2=r3=0`、linked-next/mode-next 均 `0xFFFF`、supply bit 清零范围内闭合：零兵
   `0x0805E5AC`、正兵 `0x0805E618`、active/retired ring、runtime-B、init/occupancy、
   mark-0 action-end 顺序和零 side-completion 写入均有 ROM/Unicorn/focused 差分。
-  下一步把该严格 tail 接入 `0x08057F54` 非空 mode 扫描，并分别固定有城和无城分支。
-- focused fixture 至少覆盖 side `1` 的 mode `4/5` 非空 ring、active 与 inactive 项、
-  selector 有城与无城、selector 返回值被 caller 忽略、apply 中改写 live next 仍沿保存
-  next、最终返回 `0x08058064` 后才写结果；失败、无目标和资源不足必须保留 ROM 原始
-  分支，不得跳过、改选或补默认城市。
+  严格 runner 已覆盖 side `1` 的 mode `4/5`、active/inactive gate、saved-next、
+  selector return ignored、有城 `0x0805746C`、无城普通 root `0x08057A20 ->
+  0x0805E788` 和 copy-preflight 原子失败。
+- 下一步在父级首次写入前预演 primary ring 与 support ring 的连续状态；实际阶段必须在
+  primary mode 变空后调用 strict runner，返回后才写 `[5]/[6]`。父级若可能改变中立城
+  owner、metric 或 RNG seed，必须按原生顺序重算，不得使用旧 target plan。
 - class `1/2/4/5` 的玩家入口与 `0x08058E28` 不并入本边界；本轮只在普通 root 下层
   与 `0x08057F54` 有完整原生/状态差分后接入。
-- 当前实际验证：ordinary-root focused fixture 通过；battle gameplay audit
-  `82/82` 通过。资源 bit `0x0040`、linked replacement `0x0805DD80`、同 mode
-  successor `0x0805DBFC` 和 `r2/r3 != 0` 仍在写入前严格拒绝。
+- 当前实际验证：ordinary-root 与 strict support-runner focused fixture 通过；battle
+  gameplay audit `83/83` 通过。manual support selector、父级连续接入、资源 bit
+  `0x0040`、linked replacement `0x0805DD80`、同 mode successor `0x0805DBFC` 和
+  `r2/r3 != 0` 保持开放。
 
 ## 协作仓库状态
 
@@ -334,9 +335,9 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   root mark `1`、后续 root 均为同 owner/class/self-root、自动 selector 由唯一候选或
   首个 tag `0x0A` 稳定选中同 owner 城、且每个 root mark 均为 `1` 的范围内已闭合：
   每轮重新读取 `0x0803FE9C` head，后续 `r3=1`，连续保持 RNG 顺序，mode 空后才调用
-  空 `0x08057F54` 并写结果。后续 root mark `0`/无城、非空 support ring、class
-  `1/2/4/5` 和 `0x08058E28` 仍开放；其中无 same-mode successor、无 supply-carry
-  的 terminal 普通 root mark `0` 下层已闭合，但尚未把非空 support ring 上层宣布完成。
+  空 `0x08057F54` 并写结果。后续 root mark `0`/无城、class `1/2/4/5` 和
+  `0x08058E28` 仍开放；其中 terminal 普通 root mark `0` 下层和自动非空
+  `0x08057F54` runner 已分别闭合，但父级尚未把二者连续接入。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
   `r2=r3=0`、runtime-B `+0x1A bit 0x0040` 未置范围内闭合；正兵力 `0x0805E480`、
   零兵力 `0x0805E4E4 -> 0x0805E2E0`、member-first/root-last、
@@ -430,7 +431,7 @@ battle neutral finalize 0x08057424/0x0800947C ROM/body/BL/caller/raw mirror diff
 battle different-owner nonempty 0x0805EA54/0x08009924 no-transfer state diff: OK
 battle settlement 0x0805EA54/0x0805E820/0x0805CD38/0x08041028 body/BL/caller/raw diff: OK
 battle linked-root active-head 0x0805BD98/0x0805BDD0/0x08047770 body/BL/caller/materialize/raw focused audit: OK
-battle gameplay audit: 82/82 OK
+battle gameplay audit: 83/83 OK
 battle AI regression: FAILED, command corpus reaches scene loop after exact 0x64-byte current-city-work fixture; scene-loop battle init-work raw mirror not materialized
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK

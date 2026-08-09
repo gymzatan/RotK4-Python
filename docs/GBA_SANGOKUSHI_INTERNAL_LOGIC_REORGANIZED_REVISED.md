@@ -17417,7 +17417,7 @@ if choice != 0xFFFF:
   - `0x0805746C -> 0x08057130/0x080571C8 -> 0x081E4A60` 追击粮草转移、退却方兵力损失与追击/被追击 post-message；严格 Python 已接入一至三项 linked chain、直接 mark 与评分 mark、最后追击标志、资源/伤亡尾部及 `0x080572A0` 的 index `2 -> 1 -> 0` 混合 `0x0805EA54/0x0805E788` apply
   - `0x08058E88(mode=0/1/2) -> 0x08058BAC` shared retreat-result apply：`0x0800A9E4(0x10/0x80)` 待機/捕虜列表、`0x080AC36C(5)` 同势力或中立邻城列表、`0x08058760/0x080583D0 -> 0x08057944` 目标城自动选择、`0x080411FC` 捕虜迁移、金粮 subtract/add、current-officer `0x08057AA8 -> 0x0805746C`
   - `0x08058D70` 全軍退却外层后续：`0x080AC458(5)` 退却城存在检查、`0x08058294` 二选一菜单、`0x080585C0` 全軍退却目标城市选择、成功后落到 `0x08058BAC`
-  - `0x08057F54` same-side non-primary ring retreat 的控制骨架：按 runtime-B mode-next 链扫 mode `0..5`，跳过 primary mode `0/3`，对同 side 条目先保存 next，再以 linked-root active-head bit 决定是否走 `0x08057AA8 -> 0x0805746C`；空 ring 已严格接入，非空 ring 的普通 root `0x0805E788 -> 0x0805E5AC/0x0805E618` apply 仍开放
+  - `0x08057F54` same-side non-primary ring retreat：按 runtime-B mode-next 链扫 mode `0..5`，跳过 primary mode `0/3`，对同 side 条目先保存 next，再以 linked-root active-head bit 决定是否走 `0x08057AA8`；自动非空 ring 已严格接到有城 `0x0805746C` 与无城 `0x08057A20 -> 0x0805E788`，manual selector 和 `0x0805815C/0x08058064` 父级连续接入仍开放
   - `0x08022EE4 -> 0x08024B18/0x08024C40/0x08024D68 -> 0x08031CA8` targeted `寝返り`
 
 #### 玩家退却命令进入无城势力首将整组退场：`0x08058EE8 -> 0x0805815C -> 0x08057AA8`
@@ -17567,6 +17567,44 @@ side `0` 只向 mode `1/2` 请求 head。
   `10/20` 才调用 `0x08057AA8(current, city_list, text, 1)`；在处理 `10` 时故意改写其
   live next，caller 仍沿此前保存值访问 `11`，证明链推进不重新读取已处理项。caller
   不检查 `0x08057AA8` 返回值，处理完保存的 next 后继续扫描。
+
+#### 自动非空 support ring 的严格 apply：`0x08057F54 -> 0x08057AA8`
+
+当前 Python 已把上述控制骨架接到已闭合下层。严格入口
+`gba_battle_same_side_non_primary_retreat_followup_08057f54()` 要求完整
+current-city/runtime-B 镜像与显式 scene flags，所选下层继续验证其需要的
+runtime-A、city、battle/init raw 镜像。入口先在 state copy 上执行整条 ring，只有全部
+条目都处于已证明范围才从相同 RNG seed 对真实状态执行。
+因此后续条目落入未解分支时不会保留前面条目的部分写入；这是一致性保护，不改变 ROM
+的条目顺序、选择规则或 RNG 请求。
+
+每个 active 条目固定调用 `0x08057AA8(officer, city_list, 0x0201059C, 1)`，caller
+不读取返回值：
+
+- 自动 selector 得到城市时，先由 `0x0805B044 -> 0x0805C194` 结束 root 行动，再按
+  `0x0805746C` 建立最多三项 linked id/mark 表、执行追击资源/伤亡尾，最后由
+  `0x080572A0` 反向分流到 `0x0805EA54/0x0805E788`；
+- 自动 selector 没有候选时，`0x08057AA8` 在 `0x08057CB8` 调
+  `0x08057A20(root)` 并返回 `1`，不经过 action-end tail。所属势力首将复用已闭合整组
+  退场；普通非势力首将按 linked member 顺序执行 `0x0805E788 -> 0x0805E6D0`，最后
+  terminal root 进入 `0x0805E5AC/0x0805E618`；
+- `0x0805BD98 == 0` 的条目只记录保存的 next，不调用 selector，也不写 gameplay 状态；
+- `0x0805C5DC != 0 && 0x0805BE20 == 0` 会进入 UI selector，当前严格入口直接拒绝，
+  不以自动 picker 代替。
+
+focused raw fixture 以 side `1` 固定两种形态。有城形态为 mode `4` 的
+`active 37 -> inactive 38`：active 的 settlement 把 live head 改为 `38`，runner 仍沿
+调用前保存的 `38` 继续，并确认 inactive 不调用 selector；battle result-state `5` 使
+mark 直接为 `1`，RNG 不推进。无城形态为 mode `4` terminal ordinary root 与 mode
+`5` inactive root：前者进入 destination retired mode `0`，后者 raw 完全保留。
+supply-carry bit `0x0040` fixture 在 state-copy preflight 内失败，真实 runtime-A/B、
+city、battle/init/global、route 和 RNG 均零变化。
+
+仍未闭合的是 manual support selector、resource-carry、linked replacement、无城
+same-mode successor，以及 `0x0805815C/0x08058064` 在 primary apply 后调用本 strict
+runner、再写 result bytes 的父级连续原子化；旧
+`_battle_ai_same_side_non_primary_retreat_followup_08057f54` 直接移动 `city_id` 的
+broad projection 不属于本 faithful 路径。
 
 manual 取消另以两组不替换 `0x08057D54/0x08057AA8` 的原生执行固定：
 

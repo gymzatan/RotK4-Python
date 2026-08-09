@@ -481,8 +481,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   读取 mode head，首项 selector `r3=0`、后续 `r3=1`，连续执行 action-end、追击和
   `0x080572A0`。双 root fixture 固定 fresh-head `[successor,FFFF]`、两次 RNG、两次
   mark `1`、两次城市结算，最后才调用空 `0x08057F54` 并写 `[5]/[6]=00 02`；后续
-  root mark `0` fixture 在首个写入前严格失败。后续 root 无城/mark `0` 与非空 support
-  ring 仍开放，不能转成默认退场。
+  root mark `0` fixture 在首个写入前严格失败。后续 root 无城/非 terminal mark `0`
+  仍开放，不能转成默认退场。
   tag `0x0F` 中立空城连续 fixture 选中 candidate `[24,25,26]` 的 city `24`，固定
   owner/head `0xFF/0xFFFF -> 7/187`、force-city 尾追加、`0x080C0F04` 可见性网格
   `+0x33C: 0 -> 5`，并按 neutral/index-2/mark-1/结算前 bit-`0x20` gate 执行
@@ -508,14 +508,21 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   side-completion 均有 ROM/Unicorn/focused raw diff。`0x0805746C` 的 terminal root
   mark `0` 已严格保持 action-end 先于 apply。linked replacement、同 mode successor、
   资源位和 `r2/r3 != 0` 仍开放。
+- `0x08057F54` 自动 non-primary support runner 已按原生扫描顺序严格接入。
+  side `1` focused fixture 固定 mode `4/5` head、active/inactive gate、每项先保存
+  `0x0805A890(next)`、selector return ignored；有城走 action-end 后
+  `0x0805746C -> 0x080572A0`，无城普通 root 走 `0x08057A20 -> 0x0805E788`。
+  资源位未闭合时 copy preflight 保证整条 ring 零写。manual selector 和
+  `0x0805815C/0x08058064` 父级连续接入仍开放，旧 broad city-id projection 不属于
+  faithful 实现。
 - `0x08009040` 已按 `0x08009000 -> 0x08006F48/0x080609B0` 固定为“输入武将是否
   等于所属势力 raw `+0x00` 首将”；它不是 linked-root 判定。战争/战略候选过滤和
   压力翻倍均使用这一语义。
 
 仍需精确证明并接入：
 
-- `0x0805815C` 的 selector 成功后非 terminal successor root mark `0`/无城/metric 选城、非空
-  同侧 non-primary support ring、class `1/2/4/5` 等其余分支，
+- `0x0805815C` 的 selector 成功后非 terminal successor root mark `0`/无城/metric 选城、
+  strict support runner 父级接入、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper、

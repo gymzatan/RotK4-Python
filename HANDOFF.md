@@ -103,14 +103,12 @@ git status --short --branch
 
 ## 建议的下一边界
 
-下一边界优先处理 `0x08057F54` 的非空同侧 non-primary mode/support ring。其原生
-mode `0..5` 扫描、side 过滤、跳过 mode `0/3`、saved mode-next、active gate 与
-`0x08057AA8` 返回值被 caller 忽略均已固定。普通非势力首将的 terminal root 已在
-`r2=r3=0`、linked-next/mode-next 均为 `0xFFFF`、资源位清零范围内沿
-`0x0805E788 -> 0x0805E6D0 -> 0x0805E5AC/0x0805E618` 闭合。下一步直接取得
-support ring 有城/无城、mark `0/1` 的原生参数和 runtime-A/B、active/retired ring、
-城市、battle/init/occupancy 差分，再接入严格 support apply。不得借用势力首将
-`0x08057A20` 或宽松移动投影。
+`0x08057F54` 的自动非空同侧 non-primary support runner 已严格闭合：原生 mode
+`0..5`、side 过滤、跳过 `0/3`、saved mode-next、active gate、ignored selector
+return、有城 `0x0805746C` 与无城 `0x08057A20 -> 0x0805E788` 均有 focused raw
+fixture。下一边界是把它接入 `0x0805815C/0x08058064` 父级结果链：必须在父级首次写入
+前预演 primary 与 support 的连续结果，实际在 primary mode 清空后调用，再写 result
+bytes；不得借用旧 broad projection。manual support selector 仍保持显式边界。
 随后再拆 class `1/2/4/5` 玩家入口、`r2/r3 != 0`、battle/round-end 与
 `0x08058E28`；缺少原始下层结果时继续显式报错，不得另选撤退类型、城市或结果作为
 fallback。
@@ -226,7 +224,8 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   `0x0805EA54/0x0805E788`，全部 raw 状态与 RNG 次序有 focused fixture；追击尾的
   粮草、supply bit 和兵力损失同步 current-work/city/runtime-B raw 镜像。同 mode
   successor 在稳定同 owner 城且每个 root mark `1` 的范围内已接入 fresh-head 循环；
-  successor root mark `0`/无城/metric 选城、非空 support ring 和其他 class 仍开放。
+  successor root mark `0`/无城/metric 选城、strict support runner 父级接入和其他
+  class 仍开放。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class 3、bit `0x20` 清零、邻城
   全为敌方、所属势力首将无城分支已接入；四段 body、逐 call-site BL、caller、
   saved-LR、prompt cache、两个 `0x08057A20` 落点、外层返回与失败零写均有
@@ -243,7 +242,7 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   不写势力首将专属 side-completion，以及 mark `0` 的 action-end 后 apply 顺序均有
   ROM/Unicorn/focused raw diff。资源位、linked replacement、同 mode successor 与
   `r2/r3 != 0` 仍是显式边界。
-- 当前 strategic audit `227/227`、battle gameplay audit `82/82`；六剧本
+- 当前 strategic audit `227/227`、battle gameplay audit `83/83`；六剧本
   72 个月 turn regression 为 `5/5`，RNG 调用数 `154109`。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
   battle save/load 和 war-flow UI 均通过；war-flow 的资源写回 fixture 已同步 object

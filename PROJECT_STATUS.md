@@ -609,8 +609,7 @@ runtime 结果。
   `0xFFFF` 后才调用空 `0x08057F54` 并写结果。双 root fixture 得到 fresh-head
   `[successor,FFFF]`、后续 `r3=[1]`、两次 `rand(100)` 与两次 mark `1`；第二 root
   stats `1/1` 得 mark `0` 时在首个 gameplay 写入前拒绝且 RNG/state 原样恢复。
-  后续 root 的 mark `0`/无城和非空 support ring 仍依赖普通
-  `0x0805E788 -> 0x0805E5AC/0x0805E618`，没有 fallback。
+  后续 root 的 mark `0`/无城仍依赖尚未闭合的非 terminal 分支，没有 fallback。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无可选退却城市局部分支已严格接入：
   接受 root 为所属势力 raw `+0x00` 首将、`r2=r3=0` 且 runtime-B
   `+0x1A bit 0x0040` 未置的形态。member-first/root-last 顺序、active/retired 两套
@@ -628,13 +627,21 @@ runtime 结果。
   `0x0805746C -> 0x080572A0` 的 terminal root mark `0` 已接到该严格 apply，action-end
   先发生；supply-carry、linked replacement、same-mode successor 和 `r2/r3 != 0`
   均在首个写入前拒绝。
+- `0x08057F54` 自动同侧 non-primary support runner 已按原生 mode `0..5` 顺序严格
+  接入：side 过滤、跳过 `0/3`、每项先保存 runtime-B `+0x0C` 再做
+  `0x0805BD98` active gate，active 项调用 `0x08057AA8(...,r3=1)` 且忽略返回值。
+  有城连续执行 action-end、`0x0805746C -> 0x080572A0`；无城连续执行
+  `0x08057A20 -> 0x0805E788`。side `1` 的 mode `4/5` focused fixture 覆盖
+  active/inactive、saved-next、same-owner city、ordinary terminal no-city、raw mirrors、
+  零 RNG 和 supply-carry 原子失败。manual selector 与父级 `0x0805815C/0x08058064`
+  连续接入仍开放；旧 broad projection 不算 faithful 路径。
   `0x08009040` 已统一为 `0x08009000 -> 0x08006F48/0x080609B0` 势力首将比较，
   不再解释成 linked-root predicate；君主与首将不同的候选 fixture 只排除首将。
 
 开放的子系统行为：
 
-- `0x0805815C` 的 selector 成功后非 terminal successor root mark `0`、无城/metric 选城、非空
-  同侧 non-primary support ring、class `1/2/4/5` 等其余分支，
+- `0x0805815C` 的 selector 成功后非 terminal successor root mark `0`、无城/metric 选城、
+  strict `0x08057F54` 父级连续接入、class `1/2/4/5` 等其余分支，
   `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
   executable C200/BD8C/BC54/32EF0/2C85C 桥、32EF0 的 11 个顶层 wrapper、落雷
@@ -720,7 +727,7 @@ runtime 结果。
 
 - ROM-anchored strategic audit：`227/227`，其中新增 settlement equipment helper
   固定 `0x080A9550/0x080A963C/0x080A9734` 的 body/BL、ROM 静态 cap 和饱和写回。
-- ROM-anchored battle gameplay audit：`82/82`；其中 C00C/C200 focused fixture 覆盖
+- ROM-anchored battle gameplay audit：`83/83`；其中 C00C/C200 focused fixture 覆盖
   body/BL、chooser/widget/command、load-success init-work raw diff 和 executable
   C3FC→C200→BD8C bridge；BC54 fixture 覆盖 17 个 BL、三类 target、五个 reject
   gate、shared tail、root rebind 和 BD8C executable call；32EF0 fixture 覆盖
@@ -780,7 +787,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `82/82`、四语言 battle UI、四语言 interactive flow 和四语言
+- battle gameplay `83/83`、四语言 battle UI、四语言 interactive flow 和四语言
   battle save/load audit 通过；本轮直接修改的两个 Python 文件及全部 110 个受版本控制
   Python 文件的 in-memory compile 通过；
   battle command-label regression 为 `34/34`，command-surface regression 为 `28/28`。

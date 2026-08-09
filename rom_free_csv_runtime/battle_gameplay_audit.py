@@ -10623,6 +10623,260 @@ def audit_ordinary_root_terminal_exit_0805e788() -> None:
         raise AssertionError("0x0805746C ordinary root did not reach retired destination mode")
 
 
+def audit_same_side_non_primary_retreat_08057f54_strict() -> None:
+    def new_fixture(*, with_city: bool):
+        fx = _new_fixture(attacker_count=3, defender_count=1, troops_100=20)
+        rows = sorted(fx.attackers, key=lambda row: int(row[0].id))
+        force_head, _force_unit = rows[0]
+        active, active_unit = rows[1]
+        inactive, inactive_unit = rows[2]
+        state, battle = fx.state, fx.battle
+        active_id = int(active.id)
+        inactive_id = int(inactive.id)
+
+        force = state.get_force(int(active.force_id))
+        if force is None:
+            raise AssertionError("0x08057F54 fixture force missing")
+        force_raw = bytearray(bytes(getattr(force, "gba_runtime_raw_record", b"") or b""))
+        if len(force_raw) < 2:
+            raise AssertionError("0x08009040 fixture force raw missing")
+        force_raw[0:2] = int(force_head.id).to_bytes(2, "little")
+        force.gba_runtime_raw_record = bytes(force_raw)
+        force.head_officer_id = int(force_head.id)
+
+        runtime = bytearray(bytes(state.gba_officer_runtime_b_table_raw))
+        if len(runtime) != 400 * 0x1C:
+            raise AssertionError("0x08057F54 fixture runtime-B table missing")
+
+        def shape(officer, unit, *, mode: int, mode_next: int, active_bit: bool):
+            officer_id = int(officer.id)
+            start = (officer_id - 1) * 0x1C
+            raw = bytearray(runtime[start:start + 0x1C])
+            raw[0x08:0x0A] = (0x0400).to_bytes(2, "little")
+            raw[0x0A:0x0C] = bytes((int(unit.x), int(unit.y)))
+            raw[0x0C:0x0E] = int(mode_next).to_bytes(2, "little")
+            raw[0x0E:0x10] = (0xFFFF).to_bytes(2, "little")
+            raw[0x10:0x12] = officer_id.to_bytes(2, "little")
+            raw[0x12:0x14] = (3000).to_bytes(2, "little")
+            raw[0x14:0x19] = bytes((0x21, 0x31, 7, 9, 0x37))
+            flags = ((int(mode) + 1) << 8) | 0x0010
+            if active_bit:
+                flags |= 0x0008
+            raw[0x1A:0x1C] = int(flags).to_bytes(2, "little")
+            runtime[start:start + 0x1C] = raw
+            officer.gba_runtime_b_raw_record = bytes(raw)
+            officer.battle_runtime_x = int(unit.x)
+            officer.battle_runtime_y = int(unit.y)
+            officer.battle_runtime_mode_next_officer_id = -1 if mode_next == 0xFFFF else int(mode_next)
+            officer.linked_next_officer_id = -1
+            officer.linked_root_officer_id = officer_id
+            officer.battle_runtime_b12 = 3000
+            officer.unit_soldiers = 3000
+            officer.battle_runtime_b14 = 0x21
+            officer.battle_runtime_b15 = 0x31
+            officer.battle_runtime_b16 = 7
+            officer.battle_runtime_b17 = 9
+            officer.battle_runtime_b18 = 0x37
+            officer.battle_runtime_flags1a = int(flags)
+            officer.battle_entry_battle_class = int(mode)
+            unit.mode_next_officer_id = -1 if mode_next == 0xFFFF else int(mode_next)
+            unit.linked_root_officer_id = officer_id
+            unit.linked_member_officer_ids = []
+            unit.soldiers = 3000
+            unit.runtime_readiness_byte = 7
+            unit.battle_runtime_flags1a = int(flags)
+            unit.entry_battle_class = int(mode)
+
+        shape(
+            active,
+            active_unit,
+            mode=4,
+            mode_next=inactive_id if with_city else 0xFFFF,
+            active_bit=True,
+        )
+        shape(
+            inactive,
+            inactive_unit,
+            mode=4 if with_city else 5,
+            mode_next=0xFFFF,
+            active_bit=False,
+        )
+        state.gba_officer_runtime_b_table_raw = bytes(runtime)
+
+        current = bytearray(bytes(battle.gba_current_city_work_raw))
+        for mode in range(6):
+            current[mode * 2:mode * 2 + 2] = (0xFFFF).to_bytes(2, "little")
+            current[0x1E + mode * 2:0x20 + mode * 2] = (0xFFFF).to_bytes(2, "little")
+        current[4 * 2:4 * 2 + 2] = active_id.to_bytes(2, "little")
+        if not with_city:
+            current[5 * 2:5 * 2 + 2] = inactive_id.to_bytes(2, "little")
+        battle.gba_current_city_work_raw = bytes(current)
+        state.gba_last_battle_current_city_work = bytes(current)
+        battle.mode_first_officers = {4: active_id}
+        if not with_city:
+            battle.mode_first_officers[5] = inactive_id
+        battle.mode_next_by_officer = {
+            active_id: inactive_id if with_city else -1,
+            inactive_id: -1,
+        }
+
+        battle_raw = bytearray(bytes(battle.gba_current_battle_work_raw))
+        battle_raw[6] = 5 if with_city else 0
+        for officer, unit in ((active, active_unit), (inactive, inactive_unit)):
+            offset = 0x16 + (int(unit.y) * 20 + int(unit.x)) * 2
+            battle_raw[offset:offset + 2] = int(officer.id).to_bytes(2, "little")
+        battle.gba_current_battle_work_raw = bytes(battle_raw)
+        state.gba_last_battle_current_battle_work = bytes(battle_raw)
+        battle.battle_result_state_0200f450_6 = int(battle_raw[6])
+
+        current_city = state.get_city(int(battle_raw[7]))
+        if current_city is None:
+            raise AssertionError("0x080AC36C fixture current city missing")
+        connected = tuple(int(value) for value in current_city.connected_cities)
+        if not connected:
+            raise AssertionError("0x080AC36C fixture has no connected cities")
+        city_table = bytearray(bytes(state.gba_city_runtime_table_raw))
+        selected_id = -1
+        for index, city_id in enumerate(connected):
+            city = state.get_city(city_id)
+            if city is None:
+                continue
+            owner = int(active.force_id) if with_city and index == 0 else int(fx.battle.defender_force_id)
+            city.force_id = int(owner)
+            city_raw = bytearray(bytes(city.gba_runtime_raw_record))
+            city_raw[0x18] = int(owner) & 0xFF
+            city.gba_runtime_raw_record = bytes(city_raw)
+            start = city_id * 0x5C
+            city_table[start:start + 0x5C] = city_raw
+            if with_city and index == 0:
+                selected_id = int(city_id)
+        state.gba_city_runtime_table_raw = bytes(city_table)
+        if with_city and selected_id < 0:
+            raise AssertionError("0x08057AA8 fixture selected city missing")
+        return fx, active, active_unit, inactive, inactive_unit, selected_id
+
+    city_fx, active, _active_unit, inactive, _inactive_unit, selected_id = new_fixture(
+        with_city=True
+    )
+    city_seed = int(rng.get_seed32())
+    inactive_raw_before = bytes(inactive.gba_runtime_b_raw_record)
+    city_trace = battle_loop_module.gba_battle_same_side_non_primary_retreat_followup_08057f54(
+        city_fx.state,
+        city_fx.battle,
+        1,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+    )
+    city_rows = tuple(city_trace.get("applied_rows", ()) or ())
+    mode4 = dict(tuple(city_trace.get("mode_trace", ()) or ())[4])
+    mode4_rows = tuple(mode4.get("officer_rows", ()) or ())
+    if (
+        tuple(row.get("branch") for row in city_rows) != ("selected_city_0805746c",)
+        or int(city_rows[0].get("selected_city_id", -1)) != int(selected_id)
+        or tuple(int(row.get("officer_id", -1)) for row in mode4_rows)
+        != (int(active.id), int(inactive.id))
+        or not bool(mode4_rows[0].get("linked_root_active_head_0805bd98", False))
+        or bool(mode4_rows[1].get("linked_root_active_head_0805bd98", True))
+        or int(mode4_rows[0].get("saved_next_0805a890_before_active_gate", -1))
+        != int(inactive.id)
+        or not bool(city_trace.get("selector_returns_ignored", False))
+        or not bool(city_trace.get("atomic_preflight_on_state_copy", False))
+        or dict(city_trace.get("native_return", {}) or {}) != {
+            "semantic_result": None,
+            "saved_lr_epilogue": True,
+            "direct_callers_ignore_r0": True,
+        }
+        or int(active.city_id) != int(selected_id)
+        or bytes(inactive.gba_runtime_b_raw_record) != inactive_raw_before
+        or int(rng.get_seed32()) != city_seed
+    ):
+        raise AssertionError(f"0x08057F54 selected-city strict apply mismatch: {city_trace}")
+
+    no_city_fx, root, _root_unit, inactive, _inactive_unit, _ = new_fixture(with_city=False)
+    rng_before = int(rng.get_seed32())
+    runtime_a_before = bytes(no_city_fx.state.gba_officer_runtime_a_table_raw)
+    trace = battle_loop_module.gba_battle_same_side_non_primary_retreat_followup_08057f54(
+        no_city_fx.state,
+        no_city_fx.battle,
+        1,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+    )
+    rows = tuple(trace.get("applied_rows", ()) or ())
+    current_after = bytes(no_city_fx.battle.gba_current_city_work_raw)
+    if (
+        tuple(row.get("branch") for row in rows) != ("no_city_08057a20",)
+        or int.from_bytes(current_after[8:10], "little") != 0xFFFF
+        or int.from_bytes(current_after[0x1E:0x20], "little") != int(root.id)
+        or int.from_bytes(current_after[10:12], "little") != int(inactive.id)
+        or bytes(root.gba_runtime_b_raw_record)[0x0A:0x0C] != b"\xFF\xFF"
+        or int(inactive.battle_runtime_b16) != 7
+        or bytes(no_city_fx.state.gba_officer_runtime_a_table_raw) != runtime_a_before
+        or int(rng.get_seed32()) != rng_before
+    ):
+        raise AssertionError(f"0x08057F54 no-city strict apply mismatch: {trace}")
+
+    failure_fx, failure_root, failure_unit, _inactive, _inactive_unit, _ = new_fixture(
+        with_city=False
+    )
+    failure_runtime = bytearray(bytes(failure_fx.state.gba_officer_runtime_b_table_raw))
+    failure_start = (int(failure_root.id) - 1) * 0x1C
+    failure_flags = int.from_bytes(
+        failure_runtime[failure_start + 0x1A:failure_start + 0x1C],
+        "little",
+    ) | 0x0040
+    failure_runtime[failure_start + 0x1A:failure_start + 0x1C] = failure_flags.to_bytes(
+        2,
+        "little",
+    )
+    failure_fx.state.gba_officer_runtime_b_table_raw = bytes(failure_runtime)
+    failure_raw = bytearray(bytes(failure_root.gba_runtime_b_raw_record))
+    failure_raw[0x1A:0x1C] = failure_flags.to_bytes(2, "little")
+    failure_root.gba_runtime_b_raw_record = bytes(failure_raw)
+    failure_root.battle_runtime_flags1a = int(failure_flags)
+    failure_unit.battle_runtime_flags1a = int(failure_flags)
+    before_failure = battle_loop_module._battle_enemy_handler_state_snapshot(
+        failure_fx.state,
+        failure_fx.battle,
+    )
+    try:
+        battle_loop_module.gba_battle_same_side_non_primary_retreat_followup_08057f54(
+            failure_fx.state,
+            failure_fx.battle,
+            1,
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+        )
+    except ValueError as exc:
+        if "0x0040" not in str(exc):
+            raise AssertionError(f"0x08057F54 unexpected strict failure: {exc}") from exc
+    else:
+        raise AssertionError("0x08057F54 accepted unsupported supply-carry branch")
+    after_failure = battle_loop_module._battle_enemy_handler_state_snapshot(
+        failure_fx.state,
+        failure_fx.battle,
+    )
+    failure_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
+        before_failure,
+        after_failure,
+    )
+    if any(
+        tuple(failure_diff.get(key, ()) or ())
+        for key in (
+            "runtime_a_changed_offsets",
+            "runtime_b_changed_offsets",
+            "city_table_changed_offsets",
+            "current_city_work_changed_offsets",
+            "current_battle_work_changed_offsets",
+            "init_work_changed_offsets",
+            "battle_global_changed_offsets",
+        )
+    ) or bool(failure_diff.get("rng_changed", True)) or not bool(
+        failure_diff.get("route_work_unchanged", False)
+    ) or tuple(failure_diff.get("changed_unit_ids", ()) or ()):
+        raise AssertionError(f"0x08057F54 strict preflight wrote partial state: {failure_diff}")
+
+
 def audit_force_head_no_city_group_exit_08057a20() -> None:
     def new_fixture(
         *,
@@ -13197,6 +13451,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("deployment_special_probe_0804db74", audit_deployment_special_probe_0804db74),
     ("linked_root_triplet_materialization", audit_linked_root_triplet_materialization),
     ("ordinary_root_terminal_exit_0805e788", audit_ordinary_root_terminal_exit_0805e788),
+    ("same_side_non_primary_retreat_08057f54_strict", audit_same_side_non_primary_retreat_08057f54_strict),
     ("force_head_no_city_group_exit_08057a20", audit_force_head_no_city_group_exit_08057a20),
     ("player_unit_no_city_exit_0805815c", audit_player_unit_no_city_exit_0805815c),
     ("com_prelaunch_remove_and_neutral_city_insert_08009924", audit_com_prelaunch_remove_and_neutral_city_insert_08009924),

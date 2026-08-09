@@ -132,7 +132,7 @@ turn-order 接入和零 RNG 消耗。
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
 海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前实际
-结果为 battle `82/82`、strategic `227/227`。即时撤退 fixture 固定
+结果为 battle `83/83`、strategic `227/227`。即时撤退 fixture 固定
 `0x08057008/0x0805ECA4/0x0805EA54/0x0805E820/0x0805CD38/0x08041028` 完整 body、
 BL 顺序、全部 direct caller 与 saved-LR epilogue；执行覆盖玩家取消零写、
 root-active 整 mode-ring、非 active 单 selected、members-first/root-last 战略插城、
@@ -169,6 +169,13 @@ BL 与唯一 caller；执行覆盖 `r2=r3=0`、linked-next/mode-next 均为 `0xF
 entry reset 和 sentinel、scene occupancy gate，以及不写势力首将专属 battle `+0x08`
 完成位。资源位已置、linked replacement 和 `r2/r3 != 0` 在任何 gameplay 写入前
 严格拒绝；`0x0805746C` 的 root mark `0` 集成 fixture 另固定 action-end 先于 apply。
+strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 call-site BL、
+两个 direct caller 和 saved-LR；side `1` 执行 mode `0..5`，只读取 mode `4/5` head。
+有城形态以 mode `4` active→inactive 链固定 saved-next、inactive selector 零调用、
+result-state `5` direct mark、action-end、`0x0805746C -> 0x080572A0 -> 0x0805EA54`
+和 caller 忽略 selector 返回值；无城形态固定普通非势力首将
+`0x08057A20 -> 0x0805E788` 退场而 mode `5` inactive 保留。copy preflight 另断言
+supply-carry 深分支在 runtime-A/B、city、battle/init/global、route 与 RNG 首写前失败。
 玩家无城退却入口 fixture 固定 `0x08058EE8/0x0805C558/0x0805815C` 和
 `0x08057D54/0x08057F54/0x08058064/0x08057AA8` 的完整 body、逐 call-site BL、
 全部 direct caller 和 saved-LR；执行覆盖 prompt cache、human/delegated gate、manual

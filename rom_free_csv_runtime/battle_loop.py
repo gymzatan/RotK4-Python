@@ -22,6 +22,7 @@ the gameplay body is no longer a PASS/pending boundary.
 
 from __future__ import annotations
 
+import copy
 from dataclasses import asdict, dataclass, field
 import math
 from typing import Any, Iterable, Mapping, Sequence
@@ -8808,6 +8809,340 @@ def _battle_ai_mode_preview_scan_08023708(state: Any, battle: Any, mode: int) ->
         'selected': bool(selected),
         'scan_rows': tuple(scans),
     }
+
+
+def gba_battle_same_side_non_primary_retreat_followup_08057f54(
+    state: Any,
+    battle: Any,
+    side: int,
+    *,
+    scene_active_0201ce48: int,
+    scene_active_0201ce70: int,
+) -> dict[str, Any]:
+    """Execute the proved ``0x08057F54`` non-primary mode-ring runner.
+
+    The runner scans mode ``0..5`` and follows the runtime-B ``+0x0C`` value
+    saved before each active-head test.  Active roots use automatic
+    ``0x08057AA8(..., r3=1)``.  A city result continues through the strict
+    ``0x0805746C`` writeback; an empty list continues through ``0x08057A20``
+    and the already proved ``0x0805E788`` group-exit helpers.  Manual selector
+    paths remain an explicit boundary.
+    """
+    side_i = int(side)
+    scene48 = int(scene_active_0201ce48)
+    scene70 = int(scene_active_0201ce70)
+    if side_i not in (0, 1):
+        raise ValueError(f'0x08057F54 side must be 0 or 1, got {side_i}')
+    if scene48 not in (0, 1) or scene70 not in (0, 1):
+        raise ValueError('0x08057F54 scene-active words must each be 0 or 1')
+    if state is None or battle is None or getattr(state, 'battle', battle) is not battle:
+        raise ValueError('0x08057F54 requires the active GameState/BattleState pair')
+
+    def exact_bytes(value: Any, size: int, label: str) -> bytes:
+        if not isinstance(value, (bytes, bytearray, memoryview)):
+            raise ValueError(f'{label} must be a bytes-like raw mirror')
+        raw = bytes(value)
+        if len(raw) != int(size):
+            raise ValueError(f'{label} must be exactly 0x{int(size):X} bytes, got 0x{len(raw):X}')
+        return raw
+
+    def read_u16(raw: bytes | bytearray | memoryview, offset: int) -> int:
+        return int.from_bytes(raw[int(offset):int(offset) + 2], 'little')
+
+    def execute(run_state: Any, run_battle: Any) -> dict[str, Any]:
+        current_raw = exact_bytes(
+            getattr(run_battle, 'gba_current_city_work_raw', b''),
+            0x64,
+            '0x0200F3EC current-city work',
+        )
+        runtime_b = exact_bytes(
+            getattr(run_state, 'gba_officer_runtime_b_table_raw', b''),
+            400 * 0x1C,
+            '0x020159C8 runtime-B table',
+        )
+        state_current = bytes(
+            getattr(run_state, 'gba_last_battle_current_city_work', b'') or b''
+        )
+        if state_current not in (b'', current_raw):
+            raise ValueError('0x08057F54 GameState/BattleState current-city mirrors diverged')
+        city_list = _battle_ai_retreat_city_candidates_080ac36c_0x80(
+            run_state,
+            run_battle,
+        )
+        mode_trace: list[dict[str, Any]] = []
+        selector_calls: list[dict[str, Any]] = []
+        applied_rows: list[dict[str, Any]] = []
+
+        for mode in range(6):
+            mode_side = _battle_ai_side_from_mode_0803ff80(mode)
+            mode_row: dict[str, Any] = {
+                'mode': int(mode),
+                'mode_side_0803ff80': int(mode_side),
+                'accepted': False,
+                'skip_reason': '',
+                'head_0803fe9c': 0xFFFF,
+                'officer_rows': (),
+            }
+            if mode_side != side_i:
+                mode_row['skip_reason'] = 'different_side'
+                mode_trace.append(mode_row)
+                continue
+            if mode in (0, 3):
+                mode_row['skip_reason'] = 'primary_mode_0_or_3'
+                mode_trace.append(mode_row)
+                continue
+            current_id = read_u16(current_raw, mode * 2)
+            mode_row['accepted'] = True
+            mode_row['head_0803fe9c'] = int(current_id)
+            seen: set[int] = set()
+            officer_rows: list[dict[str, Any]] = []
+            while current_id != 0xFFFF:
+                if current_id in seen or not 1 <= current_id <= 400:
+                    raise ValueError(f'0x08057F54 invalid mode-{mode} ring at officer {current_id}')
+                seen.add(current_id)
+                start = (current_id - 1) * 0x1C
+                raw = bytes(runtime_b[start:start + 0x1C])
+                officer = _get_officer(run_state, current_id)
+                unit = _find_unit(run_battle, current_id)
+                if officer is None or unit is None:
+                    raise ValueError(
+                        f'0x08057F54 mode-{mode} officer {current_id} is not a visible unit'
+                    )
+                if bytes(getattr(officer, 'gba_runtime_b_raw_record', b'') or b'') != raw:
+                    raise ValueError(
+                        f'0x08057F54 officer {current_id} runtime-B mirrors diverged'
+                    )
+                raw_mode = ((read_u16(raw, 0x1A) >> 8) & 0x07) - 1
+                projected_mode = _battle_ai_battle_class_0805bc24(officer, unit)
+                if raw_mode != mode or projected_mode != mode:
+                    raise ValueError(
+                        f'0x08057F54 officer {current_id} class mismatch: '
+                        f'raw={raw_mode}, projected={projected_mode}, mode={mode}'
+                    )
+                saved_next = read_u16(raw, 0x0C)
+                projected_next = _battle_ai_mode_next_0805a890(officer, unit)
+                if projected_next != saved_next:
+                    raise ValueError(
+                        f'0x0805A890 officer {current_id} mode-next mirror mismatch: '
+                        f'raw={saved_next}, projected={projected_next}'
+                    )
+                active = _battle_ai_linked_root_active_head_0805bd98(
+                    run_state,
+                    officer,
+                    unit,
+                )
+                officer_row: dict[str, Any] = {
+                    'officer_id': int(current_id),
+                    'saved_next_0805a890_before_active_gate': int(saved_next),
+                    'linked_root_active_head_0805bd98': bool(active),
+                    'selector_called': False,
+                }
+                if active:
+                    current_gate = _battle_ai_current_officer_gate_0805c5dc(
+                        run_state,
+                        run_battle,
+                        officer,
+                    )
+                    delegated = _battle_ai_linked_root_delegated_0805be20(
+                        run_state,
+                        run_battle,
+                        officer,
+                        unit,
+                    )
+                    if bool(current_gate.get('value', False)) and not bool(
+                        delegated.get('value', False)
+                    ):
+                        raise ValueError(
+                            '0x08057F54 reached manual 0x080BF7D8 city selection; '
+                            'no automatic fallback is permitted'
+                        )
+                    selector = _battle_ai_retreat_city_candidates_08057aa8_from_list(
+                        run_state,
+                        run_battle,
+                        officer,
+                        city_list,
+                    )
+                    selected_city_id = int(selector.get('selected_city_id', 0xFF)) & 0xFF
+                    officer_row.update({
+                        'selector_called': True,
+                        'selector_call_site': 0x0805802A,
+                        'selector_args': (
+                            int(current_id),
+                            'stack_city_list_plus_8',
+                            0x0201059C,
+                            1,
+                        ),
+                        'selector_08057aa8': dict(selector),
+                        'selector_return_value_ignored_by_08057f54': True,
+                    })
+                    if selected_city_id == 0xFF:
+                        if _battle_ai_is_force_head_officer_08009040(run_state, officer):
+                            no_city = gba_battle_force_head_no_city_group_exit_08057a20(
+                                run_state,
+                                run_battle,
+                                current_id,
+                                scene_active_0201ce48=scene48,
+                                scene_active_0201ce70=scene70,
+                            )
+                        else:
+                            linked_ids: list[int] = []
+                            linked_current = int(current_id)
+                            linked_seen: set[int] = set()
+                            while linked_current != 0xFFFF:
+                                if linked_current in linked_seen or not 1 <= linked_current <= 400:
+                                    raise ValueError(
+                                        f'0x08057A20 invalid ordinary linked chain at {linked_current}'
+                                    )
+                                linked_seen.add(linked_current)
+                                linked_ids.append(linked_current)
+                                linked_start = (linked_current - 1) * 0x1C
+                                linked_raw = bytes(runtime_b[linked_start:linked_start + 0x1C])
+                                linked_current = read_u16(linked_raw, 0x0E)
+                            destination_mode = 3 if side_i == 0 else 0
+                            member_rows: list[dict[str, Any]] = []
+                            for member_id in linked_ids[1:]:
+                                member_rows.append(
+                                    _battle_linked_member_exit_apply_0805e788_r2_r3_zero(
+                                        run_state,
+                                        run_battle,
+                                        member_id,
+                                        destination_mode,
+                                        scene_active_0201ce70=scene70,
+                                    )
+                                )
+                            root_row = _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+                                run_state,
+                                run_battle,
+                                current_id,
+                                destination_mode,
+                                scene_active_0201ce48=scene48,
+                                scene_active_0201ce70=scene70,
+                            )
+                            no_city = {
+                                'entry_addr': GBA_BATTLE_FORCE_HEAD_NO_CITY_GROUP_EXIT_ADDR,
+                                'root_officer_id': int(current_id),
+                                'destination_mode': int(destination_mode),
+                                'linked_member_exits_0805e788_0805e6d0': tuple(member_rows),
+                                'ordinary_root_exit_0805e788_0805e5ac_0805e618': dict(root_row),
+                                'return_value': 1,
+                            }
+                        apply_row = {
+                            'mode': int(mode),
+                            'officer_id': int(current_id),
+                            'branch': 'no_city_08057a20',
+                            'selector_return_value': 1,
+                            'no_city_group_exit_08057a20': dict(no_city),
+                        }
+                    else:
+                        selected_city = _get_city(run_state, selected_city_id)
+                        if selected_city is None:
+                            raise ValueError(f'0x08057AA8 selected missing city {selected_city_id}')
+                        rng_before = int(rng.get_seed32())
+                        pursuit = _battle_ai_retreat_pursuit_scan_0805746c(
+                            run_state,
+                            run_battle,
+                            officer,
+                            unit,
+                            selected_city_id,
+                            1,
+                            apply_post_effects=False,
+                        )
+                        rng_after = int(rng.get_seed32())
+                        ids = tuple(
+                            int(value) for value in tuple(
+                                pursuit.get('linked_scan_ids_max_3', ()) or ()
+                            )
+                        )
+                        marks = tuple(
+                            int(value) for value in tuple(
+                                pursuit.get('linked_scan_marks', ()) or ()
+                            )
+                        )
+                        writeback = _battle_retreat_city_writeback_from_scan_0805746c(
+                            run_state,
+                            run_battle,
+                            officer,
+                            unit,
+                            mode,
+                            selected_city_id,
+                            _battle_ai_city_owner_force_080a8960(selected_city),
+                            pursuit,
+                            ids,
+                            marks,
+                            rng_before,
+                            rng_after,
+                            scene_active_0201ce48=scene48,
+                            scene_active_0201ce70=scene70,
+                        )
+                        apply_row = {
+                            'mode': int(mode),
+                            'officer_id': int(current_id),
+                            'branch': 'selected_city_0805746c',
+                            'selector_return_value': 1,
+                            'selected_city_id': int(selected_city_id),
+                            'pursuit_scan_0805746c': dict(pursuit),
+                            'writeback_080572a0': dict(writeback),
+                        }
+                    selector_calls.append({
+                        'mode': int(mode),
+                        'officer_id': int(current_id),
+                        'selected_city_id': int(selected_city_id),
+                        'return_value': 1,
+                        'return_value_consumed_by_caller': False,
+                    })
+                    applied_rows.append(dict(apply_row))
+                    officer_row['apply'] = dict(apply_row)
+                officer_rows.append(officer_row)
+                current_id = int(saved_next)
+            mode_row['officer_rows'] = tuple(officer_rows)
+            mode_trace.append(mode_row)
+        return {
+            'ok': True,
+            'applied': bool(applied_rows),
+            'followup_addr': GBA_BATTLE_SAME_SIDE_NON_PRIMARY_RETREAT_FOLLOWUP_ADDR,
+            'side': int(side_i),
+            'city_list_080ac36c_0x80': dict(city_list),
+            'scanned_modes_in_native_order': tuple(range(6)),
+            'primary_modes_skipped': (0, 3),
+            'mode_trace': tuple(mode_trace),
+            'selector_calls_08057aa8': tuple(selector_calls),
+            'applied_rows': tuple(applied_rows),
+            'selector_returns_ignored': True,
+            'native_return': {
+                'semantic_result': None,
+                'saved_lr_epilogue': True,
+                'direct_callers_ignore_r0': True,
+            },
+        }
+
+    seed_before = int(rng.get_seed32())
+    try:
+        trial_state = copy.deepcopy(state)
+        trial_battle = getattr(trial_state, 'battle', None)
+        if trial_battle is None:
+            raise ValueError('0x08057F54 copied GameState has no active BattleState')
+        rng.set_seed32(seed_before)
+        trial_trace = execute(trial_state, trial_battle)
+        seed_after_trial = int(rng.get_seed32())
+    finally:
+        rng.set_seed32(seed_before)
+
+    trace = execute(state, battle)
+    seed_after = int(rng.get_seed32())
+    if seed_after != seed_after_trial:
+        raise RuntimeError(
+            '0x08057F54 preflight/commit RNG sequence diverged: '
+            f'{seed_after_trial} != {seed_after}'
+        )
+    trace.update({
+        'atomic_preflight_on_state_copy': True,
+        'preflight_applied_row_count': len(
+            tuple(trial_trace.get('applied_rows', ()) or ())
+        ),
+        'rng_seed_before': int(seed_before),
+        'rng_seed_after': int(seed_after),
+    })
+    return trace
 
 
 def _battle_ai_same_side_non_primary_retreat_followup_08057f54(state: Any, battle: Any, side: int) -> dict[str, Any]:
