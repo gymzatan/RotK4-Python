@@ -30,36 +30,37 @@
 
 ## 当前迭代
 
-- 本轮已闭合：`0x0805DBFC` 在非空 mode ring、`0x08040834(...,active_only)`
-  返回 count `0` 时的原生下游已判定为**原生错误状态**（越界/wild write），
-  Python 继续在真实首写前严格拒绝，不代选 head/table[0] 也不恢复 active bit。
-- 证据（ROM 反汇编 + Unicorn 实测）：
-  - `0x0805DC66: cmp r0,#1 / 0x0805DC68: beq 0x0805DCEE` 只在 count 恰为 `1`
-    时走共同 apply tail；count `0` 落入 `0x0805C5DC` human gate 与 `0x0805BE20`
-    delegated gate 之后的 automatic `0x0805D8B4` 或 manual `0x080AF800` selector。
-  - automatic `0x0805D8B4(count=0)` 在 `i<count` 首次判定即返回 `0xFFFF`，零
-    下层调用（Unicorn 实测）。
-  - `0x0805DCEE` apply tail 在 selector 与首个 `0x0805BF08(selected,1)` 之间无
-    分支/`0xFFFF` 守卫，故 `0xFFFF` 无条件进入。
-  - `0x0805BF08 -> 0x0805B95C -> 0x0805A68C` 按 `0x020159AC + officer*0x1C`
-    无界解析记录；`0xFFFF` 得总线地址 `0x021D5990`（`+0x1A` 在 `0x021D59AA`），
-    GBA EWRAM 镜像别名到物理 `0x020159AA`（runtime-B 表基址减 2）——不落在任何
-    有效武将记录（id `1..400`）上的越界写（Unicorn 实测写到 `0x020159AA`）。
-    `0x0805AA40/0x0805A924` 再经 `0x0805BC24` 读出垃圾 class 并索引 mode-head
-    表，形成级联越界。manual 零项窗口的候选表只含 sentinel `0xFFFF`，无有效
-    active root 可选，同样进入上述无守卫 apply tail，故不改变原生错误判定。
-- 修改文件：`rom_free_csv_runtime/battle_loop.py`（记录该原生错误判定的常量与
-  三处零 active 拒绝消息，行为不变）、`rom_free_csv_runtime/battle_gameplay_audit.py`
-  （新增 `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc`）。
-- 下一主要边界（未开始）：从 `0x0805815C` 其余分支（bit `0x20` 非零/选城/
-  class `1/2/4/5`）、`0x08058E28` 玩家撤退深层 tail、出阵 editor/materialize、
-  `0x080506E4` 决战 continuation、manual support selector、dynamic metric 后仍有
-  mode 后继中选择一个完整闭环；不并入本轮已闭合边界。
-- 当前验证：battle gameplay audit `84/84`、strategic COM smoke problem_count `0`、
-  受跟踪 Python in-memory compile `110/110` 通过；`py_compile` 覆盖两个改动文件。
-  `gba_turn_regression.py --forbid-rom` 与 `--target-slots` 在当前 HEAD 于
-  war_launch 战场 COM 严格 gate（`0x0805A890 ... outside the materialized ring`）等
-  未闭合路径崩溃；已用 git stash 在纯净树复现相同崩溃，确认与本轮改动无关。
+- 本轮工作：根因定位 turn regression 在当前 HEAD 于 COM `war_launch` 战场崩溃
+  `0x0805A890 mode 3 officer 69 points outside the materialized ring to 76`
+  （`gba_turn_regression.py --forbid-rom` scenario 0）。未实现修复，仅确证根因。
+- 复现（进程内重放）：用 `rotk_play` flat-finder + stub RNG 重放 scenario 0，
+  monkeypatch `rotk_game.data.battle_loop._battle_taiki_mode_ring_rows_strict_0803fe9c`
+  dump 崩溃态。战斗共 9 个 BattleUnit：side-0 class-0 `3,40,97,141`；side-1
+  class-3 `143,16,17,38,69`。class-3 对象层 mode-next 链为
+  `143 -> 16 -> 17 -> 38 -> 69 -> 76`，但 officer `76`（class 3、city 12）虽有
+  init-work entry 与 `gba_battle_project_runtime_b` 写入的对象 runtime-B
+  （`battle_runtime_mode_next_officer_id=121`），却未被物化成 `BattleState.units`。
+  deployed class-3 的 raw runtime-B `+0x0C` 仍为 `0`，与对象 mode-next 发散。
+- 根因链：defender 的 init-work mode-ring 由 `battle_init.py`
+  `_entries_from_unit_rows` 的 `next_commander`（取自完整 `commanders` 列表）写入
+  entry `mode_next_officer_id`；`gba_battle_materialize_units_from_war_context`
+  （`battle_loop.py:2472`）在 entry 存在时直接复制 `entry.mode_next_officer_id`
+  （`76`）到已物化 unit `69`，而不在最后一个已物化 head 处以 `0xFFFF` 终止。
+  init-work entry 集合（>=6 class-3）与 materialized `defender_rows`（5 class-3）
+  不一致，mode-ring 因而指向未物化武将。`GBA_BATTLE_SIDE_SLOT_CAPACITY=11` 未耗尽，
+  故非槽位耗尽。严格 resolver 正确拒绝，不加 fallback。
+- 未修复原因：正确修复需 ROM 证据确定 native defender 部署数量（`76` 是否应物化）、
+  init-work entry 与 materialized unit 的一一对应，以及 mode-ring 是否只链已物化
+  root 并在末位终止；也需定 `gba_battle_project_runtime_b` 的 raw/object mode-next
+  同步边界。在此之前截断 ring 至 5 会掩盖可能的欠部署（masking fallback，禁止），
+  扩充部署至 6 亦需证据。故本轮只确证并记录，不猜测。
+- 下一主要边界：以 ROM 证据闭合 COM `war_launch` 战场部署的 init-work<->unit 物化
+  一致性与 mode-ring 终止（上述），或另选一个自包含战场 COM ROM 函数边界。
+- 当前验证：本轮为诊断/文档更新，未改 runtime 行为；runtime 验证基线沿用上一提交
+  （battle gameplay audit `84/84`、strategic COM smoke `problem_count 0`、受跟踪
+  Python in-memory compile `110/110`）。turn regression `--forbid-rom` 与
+  `--target-slots` 仍在 HEAD 崩溃：前者根因见上；后者为 strategic
+  `neutral_officer_rows=[]`（scenario 0 step 5），本轮未查，仍开放。
 
 ## 协作仓库状态
 
@@ -497,7 +498,7 @@ battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
 target-slot long-run (--target-slots): FAILED at HEAD, crashes scenario=0 step=5 date=190/5 (strategic COM strict path, neutral_officer_rows=[]); pre-existing, reproduced with this round's changes stashed
-all-scenario turn regression (--forbid-rom): FAILED at HEAD, crashes at war_launch 0x0805A890 mode 3 officer 69 points outside the materialized ring; pre-existing, reproduced with this round's changes stashed
+all-scenario turn regression (--forbid-rom): FAILED at HEAD, crashes at war_launch 0x0805A890 mode 3 officer 69 points outside the materialized ring; root cause = war_launch init-work mode-ring links deployed defender head 69 to un-materialized officer 76 (see 当前迭代); pre-existing, reproduced with changes stashed
 all-scenario full-game regression: FAILED, completed=0/6, max_months=600
 tracked Python in-memory compile: 110/110
 ```
