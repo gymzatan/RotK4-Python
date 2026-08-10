@@ -9525,12 +9525,96 @@ def _battle_ai_deploy_available_0803dd7c(state: Any, battle: Any, officer: Any, 
     }
 
 
+def _battle_ai_mode_ring_link_appear_0805a924(
+    state: Any,
+    battle: Any,
+    mode: int,
+    new_officer: Any,
+    new_unit: Any,
+) -> dict[str, Any]:
+    """Link a freshly appeared root into the mode ring exactly like ``0x0805A924``.
+
+    ``0x080273A8`` materializes the appearing root (soldiers ``0x0805AD1C``,
+    class ``0x0805BBAC`` ...) and then calls ``0x0805A924(root)`` once.  That
+    routine prepends the officer to the mode-``mode`` chain head when it is the
+    force head (``0x08009040``) or already owns flags1a bit ``0x0020``;
+    otherwise it appends the officer after the existing roots.  The whole
+    chain's runtime-B ``+0x0C`` mode-next mirror (``unit`` and ``officer``) is
+    rewritten so ``0x0803FE9C`` still resolves exactly one materialized head.
+    Two ordinary reinforcements therefore chain ``head -> ... -> tail -> first
+    -> second`` instead of both pointing at a stale head.
+    """
+    mode_i = int(mode) & 0xFF
+    new_oid = int(getattr(new_officer, 'id', -1))
+    by_id: dict[int, tuple[Any, Any]] = {}
+    for unit in list(getattr(battle, 'units', []) or []):
+        oid = int(getattr(unit, 'officer_id', getattr(unit, 'id', -1)))
+        if oid == new_oid:
+            continue
+        off = _get_officer(state, oid)
+        if off is None:
+            continue
+        if _battle_ai_battle_class_0805bc24(off, unit) != mode_i:
+            continue
+        if oid in by_id:
+            raise ValueError(f'0x0805A924 mode {mode_i} has a duplicate existing officer {oid}')
+        by_id[oid] = (off, unit)
+    existing_chain: list[int] = []
+    if by_id:
+        next_by_id: dict[int, int] = {}
+        referenced: set[int] = set()
+        for oid, (off, unit) in by_id.items():
+            nxt = int(_battle_taiki_mode_next_strict_0805a890(off, unit))
+            next_by_id[oid] = nxt
+            if nxt != 0xFFFF:
+                if nxt not in by_id:
+                    raise ValueError(
+                        f'0x0805A924 mode {mode_i} existing officer {oid} points outside the ring to {nxt}'
+                    )
+                referenced.add(nxt)
+        heads = tuple(oid for oid in by_id if oid not in referenced)
+        if len(heads) != 1:
+            raise ValueError(f'0x0805A924 mode {mode_i} existing ring is not single-headed: {heads}')
+        cursor = int(heads[0])
+        seen: set[int] = set()
+        while cursor != 0xFFFF:
+            if cursor in seen:
+                raise ValueError(f'0x0805A924 mode {mode_i} existing ring has a cycle at {cursor}')
+            seen.add(cursor)
+            existing_chain.append(cursor)
+            cursor = int(next_by_id[cursor])
+        if set(existing_chain) != set(by_id):
+            raise ValueError(f'0x0805A924 mode {mode_i} existing ring is disconnected')
+    is_force_head = bool(_battle_ai_is_force_head_officer_08009040(state, new_officer))
+    head_active_bit20 = bool(_battle_ai_head_active_0805bea8(new_officer, new_unit))
+    prepend = bool(is_force_head or head_active_bit20)
+    chain_after = ([new_oid] + list(existing_chain)) if prepend else (list(existing_chain) + [new_oid])
+    id_to_pair: dict[int, tuple[Any, Any]] = dict(by_id)
+    id_to_pair[new_oid] = (new_officer, new_unit)
+    for index, oid in enumerate(chain_after):
+        nxt = chain_after[index + 1] if index + 1 < len(chain_after) else 0xFFFF
+        stored = -1 if int(nxt) == 0xFFFF else (int(nxt) & 0xFFFF)
+        off, unit = id_to_pair[oid]
+        if unit is not None:
+            unit.mode_next_officer_id = stored
+        if off is not None:
+            off.battle_runtime_mode_next_officer_id = stored
+    return {
+        'link_addr': 0x0805A924,
+        'mode': int(mode_i),
+        'new_officer_id': int(new_oid),
+        'is_force_head_08009040': bool(is_force_head),
+        'head_active_bit20_0805bea8': bool(head_active_bit20),
+        'prepend': bool(prepend),
+        'existing_chain': tuple(int(v) for v in existing_chain),
+        'chain_after': tuple(int(v) for v in chain_after),
+    }
+
+
 def _battle_ai_materialize_appear_bushou_080273a8(state: Any, battle: Any, officer: Any, plan: Mapping[str, Any]) -> dict[str, Any]:
     oid = int(getattr(officer, 'id', -1))
     if battle is None or oid < 0:
         return {'ok': False, 'reason': 'missing_battle_or_officer', 'apply_addr': GBA_BATTLE_AUTO_APPEAR_BUSHOU_APPLY_ADDR}
-    old_head, _old_head_unit = _battle_ai_mode_ring_head_0803fe9c(state, battle, int(plan.get('battle_class', 0)))
-    old_head_id = int(getattr(old_head, 'id', -1)) if old_head is not None else -1
     occupied = _occupied_cells(state, battle, excluding=oid)
     deploy = _battle_deploy_dispatch_08047f40(
         state,
@@ -9544,7 +9628,7 @@ def _battle_ai_materialize_appear_bushou_080273a8(state: Any, battle: Any, offic
     unit_type = int(plan.get('unit_type', GBA_BATTLE_UNIT_INFANTRY)) & 0x0F
     battle_class = int(plan.get('battle_class', 0))
     troops = max(100, int(plan.get('runtime_troops', getattr(officer, 'unit_soldiers', 100)) or 100))
-    mode_next = old_head_id if old_head_id >= 0 and old_head_id != oid else -1
+    mode_next = -1  # 0x0805A924 rewrites the real mode-next after materialize
     flags1a = gba_battle_project_runtime_b(
         officer,
         x=x,
@@ -9592,6 +9676,9 @@ def _battle_ai_materialize_appear_bushou_080273a8(state: Any, battle: Any, offic
         },
     )
     battle.units.append(unit)
+    mode_ring_link = _battle_ai_mode_ring_link_appear_0805a924(state, battle, battle_class, officer, unit)
+    mode_next_final = int(getattr(unit, 'mode_next_officer_id', -1))
+    mode_next_final = 0xFFFF if mode_next_final < 0 else (mode_next_final & 0xFFFF)
     record = {
         'ok': True,
         'apply_addr': GBA_BATTLE_AUTO_APPEAR_BUSHOU_APPLY_ADDR,
@@ -9602,8 +9689,8 @@ def _battle_ai_materialize_appear_bushou_080273a8(state: Any, battle: Any, offic
         'unit_type': int(unit_type),
         'battle_class': int(battle_class),
         'troops': int(troops),
-        'old_mode_head_officer_id': int(old_head_id),
-        'mode_next_officer_id': int(mode_next),
+        'mode_ring_link_0805a924': dict(mode_ring_link),
+        'mode_next_officer_id': int(mode_next_final),
         'runtime_flags1a': int(flags1a),
         'deployment_selector': {k: v for k, v in dict(deploy).items() if k != 'candidates'},
     }

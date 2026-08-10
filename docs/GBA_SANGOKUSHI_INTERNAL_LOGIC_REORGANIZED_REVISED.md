@@ -10938,6 +10938,11 @@ while officer != 0xFFFF:
 
 return 0
 ```
+      - `0x080273A8(officer)` = APPEAR_BUSHOU apply。它物化出现的援军，并对 root 在
+        `0x0802778A` 调用一次 `0x0805A924(root)` 接入 active mode ring：force head
+        （`0x08009040`）或 `+0x1A bit 0x20`（`0x0805BEA8`）非零时前插，否则沿
+        `0x0805A890(+0x0C)` 走到 sentinel 尾插（见上文 `0x0805A924` 条目）。因此多名
+        普通援军尾插成单链，`0x0803FE9C(class)` 仍只解析一个 head。
       - `0x08026590()` = `MAKE_AWAY` current-city resident move-away runner
 
 ```text

@@ -129,7 +129,7 @@ git merge-base --is-ancestor 9339834500003ac983e4f8fba7b73c5f7334a34a HEAD
   判定，`battle_gameplay_audit.py` 新增
   `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc`。
 
-近两轮已闭合两处战场 COM record<->table 镜像/物化边界，使 turn regression 深入
+近三轮已闭合三处战场 COM record<->table 镜像/物化/接链边界，使 turn regression 深入
 第二场 COM 战争：(1) war_launch source city 的 city record `+0x16`
 （`CITY_RT_SOLDIERS_100`）镜像同步（`normalize._mirror_city_soldiers_100_to_table`，
 在 `repair_state_links` 末尾与 `gba_war_launch_apply` materialize 之后调用，关闭
@@ -137,21 +137,27 @@ git merge-base --is-ancestor 9339834500003ac983e4f8fba7b73c5f7334a34a HEAD
 runtime-B 镜像物化：`_battle_ai_materialize_appear_bushou_080273a8` 构造 `BattleUnit`
 时漏设 `battle_runtime_flags1a`（+0x1A）与 `wait_recovery`（+0x17），补设后与主部署
 物化路径一致，关闭 `0x0805C15C`（wait-recovery action-ended 谓词
-`_battle_ai_linked_root_action_ended_0805c15c` 要求 root battle-unit `+0x1A`）。
-`battle_gameplay_audit.py` 现 86 项，含 `+0x16` 守卫与延伸的 appear-bushou `+0x1A`/
-`+0x17` 断言。
+`_battle_ai_linked_root_action_ended_0805c15c` 要求 root battle-unit `+0x1A`）；(3)
+`0x080273A8` 多 appearing 官的 mode-ring 接链：ROM 反汇编证明 `0x080273A8` 在
+`0x0802778A` 对物化 root 调用一次 `0x0805A924(root)`，`0x0805A924` 在 force head
+（`0x08009040`）或 `+0x1A bit 0x20`（`0x0805BEA8`）非零时前插、否则沿
+`0x0805A890(+0x0C)` 尾插。旧实现给每名援军写过时 filtered head 作 `mode_next`，使多名
+普通援军各自成 head；`_battle_ai_mode_ring_link_appear_0805a924` 改为按该规则以未过滤
+同 class ring 建链并重写整条 `+0x0C` 镜像，关闭 `0x0803FE9C`（单 head 不变量）。
+`battle_gameplay_audit.py` 现 87 项，含 `+0x16` 守卫、appear-bushou `+0x1A`/`+0x17`
+断言与新增 `audit_battle_ai_appear_bushou_mode_ring_link_0805a924`。
 
-新边界：`0x080273A8` 多 appearing 官的 mode-ring 整合。`gba_turn_regression.py`
-默认与 `--forbid-rom` 现崩溃于 `0x0803FE9C mode 0 requires one materialized head,
-got (17, 38)`：两名 appearing 官 17、38 各自 `mode_next` 都指向同一旧 head `3`（各
-prepend 到旧 head 而非彼此），形成两个 head。`--target-slots` 仍崩溃于
-`0x0805AD1C officer runtime-B record/table mirrors diverged`（scenario=0 step=5，
-pre-existing，git stash 在 HEAD 净树复现同一崩溃）。
+新边界：`0x0805AD1C` officer runtime-B record<->table 镜像同步。`gba_turn_regression.py`
+默认、`--forbid-rom` 与 `--target-slots` 现均崩溃于 `0x0805AD1C officer runtime-B
+record/table mirrors diverged`：探针确认 officer 17 的 object record 在 appear-bushou
+materialize 之前即与中央表发散（offsets 0x3/0x4/0x5/0x9/0xC-0xF），materialize 前后
+完全一致，是与 mode-next 修复无关的既有 officer runtime-B 表镜像边界
+（`--target-slots` 在 scenario=0 step=5 date=190/5 复现同一崩溃）。
 
-下一轮优先修复 `0x080273A8` 多 appearing 官的 mode-ring 整合（`0x0803FE9C` 单 head
-不变量）：需 ROM 证据确定原生 appear-bushou 把多名 appearing 官接入 mode ring 的
-prepend/chain 顺序，不得猜测 `mode_next` 链接；以及 `0x0805AD1C` officer runtime-B
-表镜像。或从战场 COM 的其余独立边界中选择一个完整闭环，不并入其他分支：
+下一轮优先修复 `0x0805AD1C` officer runtime-B record<->table 镜像同步（与 city
+`+0x16` 同类但作用于 officer runtime-B 表）：需定位使 object record 与中央
+`gba_officer_runtime_b_table_raw` 发散的写入点并同步，不得猜测或补造表。或从战场
+COM 的其余独立边界中选择一个完整闭环，不并入其他分支：
 `0x0805815C` 其余分支
 （bit `0x20` 非零/选城/class `1/2/4/5`）、`0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
 出阵 editor/materialize、`0x080506E4` 决战 continuation、manual support selector，或
@@ -315,13 +321,14 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   （count==0 时 `0x0805D8B4` 返回 `0xFFFF`，无守卫 `0x0805DCEE` apply tail 经
   `0x0805A68C` 越界写，`0xFFFF` 经 EWRAM 镜像落到 runtime-B 表基址减 2），严格
   实现在真实首写前拒绝。
-- 当前 battle gameplay audit `86/86`、strategic COM smoke `problem_count 0`、
+- 当前 battle gameplay audit `87/87`、strategic COM smoke `problem_count 0`、
   受跟踪 Python in-memory compile `110/110`。六剧本 72 个月 turn regression
-  （默认与 `--forbid-rom`）现推进过 city `+0x16` 与 appear-bushou unit `+0x1A` 两处
-  边界后崩溃于 `0x0803FE9C mode 0 requires one materialized head, got (17, 38)`
-  （多 appearing 官 mode-ring 整合）；target-slot（`--target-slots`）仍崩溃于
-  `0x0805AD1C officer runtime-B record/table mirrors diverged`，已用 git stash 在
-  HEAD 净树复现，确认为既有 officer runtime-B 表镜像边界。
+  （默认与 `--forbid-rom`）现推进过 city `+0x16`、appear-bushou unit `+0x1A` 与
+  `0x080273A8` 多 appearing 官 mode-ring 接链（经 `0x0805A924` 尾插/前插）三处边界后
+  崩溃于 `0x0805AD1C officer runtime-B record/table mirrors diverged`；
+  target-slot（`--target-slots`）在 scenario=0 step=5 date=190/5 崩溃于同一
+  `0x0805AD1C` 边界，探针确认为既有 officer runtime-B 表镜像边界，与本轮 mode-next
+  修复无关。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
   battle save/load 和 war-flow UI 均通过；war-flow 的资源写回 fixture 已同步 object
   与 authoritative city raw table，不再由战前武将移除时的 raw hydrate 覆盖测试输入。

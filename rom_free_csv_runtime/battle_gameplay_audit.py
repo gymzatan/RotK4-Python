@@ -9301,6 +9301,86 @@ def audit_battle_ai_appear_bushou_080277e4() -> None:
         )
 
 
+def audit_battle_ai_appear_bushou_mode_ring_link_0805a924() -> None:
+    # 0x080273A8 links each appearing root into the mode ring through a single
+    # 0x0805A924 call: prepend when the officer is the force head (0x08009040)
+    # or already owns flags1a bit 0x20, otherwise append after the existing
+    # roots.  Two ordinary reinforcements must therefore chain onto the tail so
+    # 0x0803FE9C still resolves exactly one materialized head; the previous code
+    # gave both a stale head, so 0x0803FE9C saw two heads and crashed.
+    fx = _new_fixture(attacker_count=4, defender_count=1, troops_100=20, source_soldiers_100=500)
+    chain_rows = fx.attackers[:3]
+    prepend_officer, prepend_unit = fx.attackers[3]
+    chain_ids = [int(getattr(officer, "id", -1)) for officer, _unit in chain_rows]
+    for index, (officer, unit) in enumerate(chain_rows):
+        officer.entry_battle_class = 0
+        unit.entry_battle_class = 0
+        officer.battle_entry_battle_class = 0
+        unit.battle_entry_battle_class = 0
+        officer.linked_root_officer_id = int(officer.id)
+        unit.linked_root_officer_id = int(officer.id)
+        nxt = chain_ids[index + 1] if index + 1 < len(chain_ids) else -1
+        officer.battle_runtime_mode_next_officer_id = nxt
+        unit.mode_next_officer_id = nxt
+    # Keep the fourth attacker and the defender out of the mode-0 ring for now.
+    for officer, unit in [(prepend_officer, prepend_unit)] + list(fx.defenders):
+        officer.entry_battle_class = 3
+        unit.entry_battle_class = 3
+        officer.battle_entry_battle_class = 3
+        unit.battle_entry_battle_class = 3
+
+    def _mode0_chain_ids() -> list[int]:
+        rows = battle_loop_module._battle_taiki_mode_ring_rows_strict_0803fe9c(fx.state, fx.battle, 0)
+        return [int(getattr(officer, "id", -1)) for officer, _unit in rows]
+
+    if _mode0_chain_ids() != chain_ids:
+        raise AssertionError(f"0x0805A924 fixture initial mode-0 chain unexpected: {_mode0_chain_ids()} != {chain_ids}")
+    source_city_id = int(getattr(fx.state, "gba_last_war_src_city_id", -1))
+    source_city = fx.state.get_city(source_city_id)
+    if source_city is None:
+        raise AssertionError("0x0805A924 fixture source city missing")
+    source_city.draft_pool = max(int(getattr(source_city, "draft_pool", 0)), 500)
+    _force_battle_work_context(fx, city_id=source_city_id, mode=0)
+    attacker_force_id = int(getattr(chain_rows[0][0], "force_id", -1))
+
+    appended_ids: list[int] = []
+    for _ in range(2):
+        resident = _prepare_waiting_resident(fx, source_city_id, force_id=attacker_force_id, soldiers=1600)
+        plan = battle_loop_module._battle_ai_appear_plan(fx.state, fx.battle, resident, source_city, 0)
+        record = battle_loop_module._battle_ai_materialize_appear_bushou_080273a8(fx.state, fx.battle, resident, plan)
+        if not bool(record.get("ok", False)):
+            raise AssertionError(f"0x080273A8 ordinary reinforcement did not materialize\n{record}")
+        link = dict(record.get("mode_ring_link_0805a924", {}) or {})
+        if bool(link.get("prepend", True)):
+            raise AssertionError(f"0x0805A924 ordinary reinforcement must append, not prepend\n{link}")
+        appended_ids.append(int(getattr(resident, "id", -1)))
+        expected = chain_ids + appended_ids
+        if tuple(int(v) for v in link.get("chain_after", ())) != tuple(expected):
+            raise AssertionError(f"0x0805A924 append chain_after mismatch: {link.get('chain_after')} != {expected}")
+        if _mode0_chain_ids() != expected:
+            raise AssertionError(f"0x0803FE9C resolved a broken ring after append: {_mode0_chain_ids()} != {expected}")
+        tail_unit = battle_loop_module._battle_ai_live_unit_by_officer_id(fx.battle, appended_ids[-1])
+        if int(getattr(tail_unit, "mode_next_officer_id", 0)) not in (-1, 0xFFFF):
+            raise AssertionError("0x0805A924 appended tail must terminate the chain (+0x0C == 0xFFFF)")
+
+    # Prepend branch: a reinforcement owning flags1a bit 0x20 becomes the head.
+    prepend_officer.entry_battle_class = 0
+    prepend_unit.entry_battle_class = 0
+    prepend_officer.battle_entry_battle_class = 0
+    prepend_unit.battle_entry_battle_class = 0
+    prepend_unit.battle_runtime_flags1a = int(getattr(prepend_unit, "battle_runtime_flags1a", 0) or 0) | 0x0020
+    prepend_officer.battle_runtime_mode_next_officer_id = -1
+    prepend_unit.mode_next_officer_id = -1
+    prepend_link = battle_loop_module._battle_ai_mode_ring_link_appear_0805a924(
+        fx.state, fx.battle, 0, prepend_officer, prepend_unit
+    )
+    if not bool(prepend_link.get("prepend", False)):
+        raise AssertionError(f"0x0805A924 bit-0x20 reinforcement must prepend to the mode head\n{prepend_link}")
+    expected_after = [int(getattr(prepend_officer, "id", -1))] + chain_ids + appended_ids
+    if _mode0_chain_ids() != expected_after:
+        raise AssertionError(f"0x0805A924 prepend chain mismatch: {_mode0_chain_ids()} != {expected_after}")
+
+
 def audit_battle_ai_make_away_08026590() -> None:
     fx = _new_fixture(attacker_count=1, defender_count=1, troops_100=20, source_soldiers_100=500)
     source_city_id = int(getattr(fx.state, "gba_last_war_src_city_id", -1))
@@ -17248,6 +17328,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_ai_current_mode_no_side_fallback", audit_battle_ai_current_mode_no_side_fallback),
     ("battle_ai_ladder_side_mapping_0802231c", audit_battle_ai_ladder_side_mapping_0802231c),
     ("battle_ai_appear_bushou_080277e4", audit_battle_ai_appear_bushou_080277e4),
+    ("battle_ai_appear_bushou_mode_ring_link_0805a924", audit_battle_ai_appear_bushou_mode_ring_link_0805a924),
     ("battle_ai_make_away_08026590", audit_battle_ai_make_away_08026590),
     ("battle_ai_off_zako_forced_defection_order_080228f8", audit_battle_ai_off_zako_forced_defection_order_080228f8),
     ("battle_ai_def_zako_forced_defection_order_08022570", audit_battle_ai_def_zako_forced_defection_order_08022570),

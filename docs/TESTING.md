@@ -229,6 +229,15 @@ runtime-B 镜像由延伸的 `audit_battle_ai_appear_bushou_080277e4` fixture �
 设 `battle_runtime_flags1a`（+0x1A）、按官 `+0x17` 设 `wait_recovery`，与主部署物化
 路径一致；fixture 断言 appeared unit 的 `+0x1A`/`+0x17` 与 decoded 官/shell 逐字段
 一致，使 wait-recovery action-ended 谓词 `0x0805C15C` 接受 appeared root。
+`0x080273A8` 把多名 appearing 官接入 mode ring 的接链由
+`audit_battle_ai_appear_bushou_mode_ring_link_0805a924` fixture 固定：`0x080273A8` 在
+`0x0802778A` 对物化 root 调用一次 `0x0805A924(root)`，`0x0805A924` 在 force head
+（`0x08009040`）或 runtime-B `+0x1A bit 0x20`（`0x0805BEA8`）非零时前插，否则沿
+`0x0805A890(+0x0C)` 走到 sentinel 尾插。fixture 先建 3 root 的 mode-0 链，再连续物化
+两名普通援军并断言各自尾插（`chain_after` 追加、尾项 `+0x0C == 0xFFFF`）且
+`0x0803FE9C` 严格 resolver 只解析一个 head，最后以 `+0x1A bit 0x20` 援军断言前插成新
+head；接链使用与 `0x0803FE9C` 严格 resolver 同源的未过滤同 class ring，不读被
+`0x0805BD98` 过滤的 filtered head。
 strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 call-site BL、
 两个 direct caller 和 saved-LR；side `1` 执行 mode `0..5`，只读取 mode `4/5` head。
 有城形态以 mode `4` active→inactive 链固定 saved-next、inactive selector 零调用、

@@ -30,42 +30,43 @@
 
 ## 当前迭代
 
-- 本轮已修复：`0x080273A8` appear-bushou（援軍/武将出現）apply 物化 appearing 官的
-  battle unit 时漏写 runtime-B 镜像字段 `battle_runtime_flags1a`（+0x1A）与
-  `wait_recovery`（+0x17），使新单位保持 `-1` 默认值。该缺陷此前使 turn regression
-  在第二场 COM 战争崩溃 `0x0805C15C requires root battle-unit +0x1A for officer 17`。
-- 根因：主部署物化路径（`gba_battle_materialize_units_from_war_context`，battle_loop
-  2500-2560）构造 `BattleUnit` 时按 `gba_battle_project_runtime_b` 的投影 `flags1a`
-  设 `battle_runtime_flags1a` 与按官 `+0x17` 设 `wait_recovery`；但 appear-bushou 的
-  `_battle_ai_materialize_appear_bushou_080273a8`（battle_loop 9564）构造 unit 时只把
-  `flags1a` 写进 `runtime_shell_snapshot`，漏设 `battle_runtime_flags1a`/`wait_recovery`。
-  `gba_battle_project_runtime_b` 已把 decoded 官 `+0x1A` 设为 `flags1a`，故 decoded 官
-  为 264 而 unit 为 `-1`。wait-recovery 的 action-ended 谓词
-  `0x0805C15C`（`_battle_ai_linked_root_action_ended_0805c15c`）严格要求 root
-  battle-unit `+0x1A` 为有效 u16 且与 decoded 的 bit `0x80` 一致，故崩溃。
-- 修复：在 appear-bushou 的 `BattleUnit(...)` 构造里补设
-  `battle_runtime_flags1a=int(flags1a) & 0xFFFF` 与
-  `wait_recovery=int(getattr(officer, 'battle_runtime_b17', 0)) & 0xFF`，与主物化路径
-  一致（同一投影/同一官 runtime-B 源，不改 RNG 或游戏逻辑）。
+- 本轮已修复：`0x080273A8` appear-bushou（援軍/武将出現）apply 把新出现武将接入 mode
+  ring 时未复现 `0x0805A924` 的 prepend/append 规则，而是给每名武将写入过时的
+  filtered head 作为 `mode_next`，导致多名普通援军各自成为 mode head。该缺陷此前使
+  turn regression（默认与 `--forbid-rom`）在第二场 COM 战争崩溃
+  `0x0803FE9C mode 0 requires one materialized head, got (17, 38)`。
+- 根因：`_battle_ai_materialize_appear_bushou_080273a8` 此前用
+  `_battle_ai_mode_ring_head_0803fe9c`（按 `_battle_ai_mode_ring_candidates` 过滤掉
+  零兵/撤退单位）取 head，再把 `mode_next` 设为该 head。ROM 反汇编（capstone）证明
+  `0x080273A8` 在 `0x0802778A` 处对物化 root 调用一次 `0x0805A924(root)`：
+  `0x0805A924` 先 `0x0805BC24` 取 class、`0x0803FE9C(class)` 取 head，force head
+  （`0x08009040`）或 runtime-B `+0x1A bit 0x20`（`0x0805BEA8`）非零时前插，否则沿
+  `0x0805A890(+0x0C)` 走到 sentinel 尾插。普通援军应尾插，使 `0x0803FE9C` 只有一个
+  head。两名普通援军 17、38（均非首将、`+0x1A bit 0x20` 为零）应尾插成
+  `3→40→97→141→17→38`。
+- 修复：新增 `_battle_ai_mode_ring_link_appear_0805a924`，按 `0x0805A924` 规则以未过滤
+  的同 class mode ring（与 `0x0803FE9C` 严格 resolver 同源）建链：force head/`+0x1A
+  bit 0x20` 前插，否则尾插，并重写整条链的 `+0x0C` mode-next 镜像（unit 与 officer）。
+  materialize 改为物化后调用该 helper，删除旧的 filtered-head prepend；不改 RNG、不改
+  战斗逻辑，也不动 runtime-B raw record 或中央表。
 - 修改文件：`rom_free_csv_runtime/battle_loop.py`、
-  `rom_free_csv_runtime/battle_gameplay_audit.py`（延伸 `audit_battle_ai_appear_bushou_080277e4`
-  断言 appeared unit 的 `+0x1A`/`+0x17` 与 decoded 官/shell 一致）、`docs/TESTING.md`
-  （新增 appear-bushou fixture 覆盖说明）。
-- 当前验证（实际结果）：battle gameplay audit `86/86`（含延伸的 appear-bushou 断言）、
-  war flow UI audit OK、battle save/load audit OK、strategic COM smoke `problem_count 0`、
-  `py_compile` OK。turn regression `--forbid-rom` 已推进过 `0x0805C15C` unit `+0x1A`
-  边界，现于新的 appear-bushou mode-ring 整合边界崩溃
-  `0x0803FE9C mode 0 requires one materialized head, got (17, 38)`：两名 appearing 官
-  17、38 各自 `mode_next` 都指向同一旧 head `3`，形成两个 head。`--target-slots` 仍在
-  `0x0805AD1C officer runtime-B record/table mirrors diverged` 崩溃（既有边界，未改）。
-- 下一主要边界：`0x080273A8` 多 appearing 官的 mode-ring 整合（`0x0803FE9C` 单 head
-  不变量）。需 ROM 证据确定原生 appear-bushou 把多名 appearing 官接入 mode ring 的
-  prepend/chain 顺序，不得猜测 `mode_next` 链接；或另选自包含边界。
-- 下一主要边界：`0x0805AD1C` officer runtime-B record<->table 镜像同步
-  （`--target-slots` 在 scenario=0 step=5 date=190/5 崩溃于此，pre-existing，与本轮
-  appear-bushou 修复无关），与 city `+0x16` 同类但作用于 officer runtime-B 表；或从
-  战场 COM 其余独立边界选一完整闭环。不得把本轮 appear-bushou 局部物化闭合误报为
-  战场 COM 已完成。
+  `rom_free_csv_runtime/battle_gameplay_audit.py`（新增
+  `audit_battle_ai_appear_bushou_mode_ring_link_0805a924`）、`docs/TESTING.md`、
+  唯一技术事实源（APPEAR_BUSHOU 交叉引用 `0x0805A924` 接链）。
+- 当前验证（实际结果）：battle gameplay audit `87/87`（含新增 mode-ring-link 断言与
+  既有 appear-bushou `+0x1A`/`+0x17` 断言）、war flow UI audit OK、battle save/load
+  audit OK、battle interactive flow audit OK、war launch matrix `checked=210`、strategic
+  COM smoke `problem_count 0`、`py_compile` OK。turn regression 默认与 `--forbid-rom`
+  已推进过 `0x0803FE9C` 多 appearing 官边界，现于 `0x0805AD1C officer runtime-B
+  record/table mirrors diverged` 崩溃；`--target-slots` 仍在 scenario=0 step=5
+  date=190/5 的同一 `0x0805AD1C` 崩溃（未改）。已用探针确认 officer 17 的 runtime-B
+  object record 在 appear-bushou materialize 之前即与中央表发散（offsets
+  0x3/0x4/0x5/0x9/0xC-0xF），materialize 前后完全一致，证明该发散与本轮 mode-next
+  修复无关。
+- 下一主要边界：`0x0805AD1C` officer runtime-B record<->table 镜像同步（默认、
+  `--forbid-rom` 与 `--target-slots` 现均收敛于此），与 city `+0x16` 同类但作用于
+  officer runtime-B 表；或从战场 COM 其余独立边界选一完整闭环。不得把本轮 mode-ring
+  局部闭合误报为战场 COM 已完成。
 
 ## 协作仓库状态
 
@@ -301,7 +302,12 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   `0x0805C15C`（`_battle_ai_linked_root_action_ended_0805c15c`）因此接受 appeared root。
   `audit_battle_ai_appear_bushou_080277e4` 延伸断言 appeared unit 的 `+0x1A`/`+0x17`
   与 decoded 官/shell 一致。`0x080273A8` 多 appearing 官的 mode-ring 整合
-  （`0x0803FE9C` 单 head 不变量）与 `0x0805AD1C` officer runtime-B 表镜像仍开放。
+  （`0x0803FE9C` 单 head 不变量）也已闭合：`0x080273A8` 在 `0x0802778A` 对物化 root
+  调用一次 `0x0805A924(root)`，`_battle_ai_mode_ring_link_appear_0805a924` 按该规则以
+  未过滤同 class ring 建链（force head `0x08009040` 或 `+0x1A bit 0x20` `0x0805BEA8`
+  前插，否则沿 `0x0805A890(+0x0C)` 尾插）并重写整条链 `+0x0C` 镜像，普通援军尾插使
+  `0x0803FE9C` 只有一个 head；`audit_battle_ai_appear_bushou_mode_ring_link_0805a924`
+  固定尾插/前插与单 head 不变量。`0x0805AD1C` officer runtime-B 表镜像仍开放。
 - `0x080BAF1C -> 0x080BB660/0x080BB714 -> 0x080BB7C8` 的 sentinel 搜索、
   active set/clear、五 halfword raw summary 写回已接入；`0x0804C818` 的
   readiness-to-active 前缀和 `0x08023354` 共用 active action-end 有 focused fixture。
@@ -515,26 +521,28 @@ battle linked-root active-head 0x0805BD98/0x0805BDD0/0x08047770 body/BL/caller/m
 battle 0x0805DBFC count==0 zero-active native-error (0x0805D8B4(0)->0xFFFF, unguarded 0x0805DCEE tail, 0x0805A68C base+id*0x1C OOB, 0xFFFF mirrors to runtime-B table base-2): OK
 battle war_launch defender init-work deploy cap (init-work defender entries capped at deploy unit cap 5 == materialized units; mode-ring terminates; regression guard catches buggy 11-slot cap): OK
 battle war_launch source city +0x16 (CITY_RT_SOLDIERS_100) record/table mirror sync (normalize repair_state_links + gba_war_launch_apply both mirror the +0x16 column into gba_city_runtime_table_raw; retreat-city selector 0x08057AA8 -> 0x080A8724 object==table check passes): OK
-battle gameplay audit: 86/86 OK
+battle appear-bushou mode-ring link 0x080273A8 -> 0x0805A924 (materialized root linked once via 0x0805A924: prepend when force-head 0x08009040 or +0x1A bit 0x20 0x0805BEA8, else tail-insert along 0x0805A890 +0x0C; two ordinary reinforcements append to the tail so 0x0803FE9C keeps a single head): OK
+battle gameplay audit: 87/87 OK
 battle AI regression: FAILED, command corpus reaches scene loop after exact 0x64-byte current-city-work fixture; scene-loop battle init-work raw mirror not materialized
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
 target-slot long-run (--target-slots): FAILED, crashes scenario=0 step=5 date=190/5 with war_launch 0x0805AD1C officer runtime-B record/table mirrors diverged; git-stash reproduction on clean HEAD hits the identical crash, so it is a pre-existing officer runtime-B mirror boundary
-all-scenario turn regression (--forbid-rom): FAILED, but the city +0x16 crash is FIXED (normalize + war_launch mirror the +0x16 column into the central city table), and the subsequent 0x0805C15C unit +0x1A crash is FIXED (0x080273A8 appear-bushou apply now sets battle_runtime_flags1a and wait_recovery on the materialized unit); it now progresses past both and crashes deeper at 0x0803FE9C mode 0 requires one materialized head, got (17, 38) (a multi-appear mode-ring integration boundary, where both officers appeared into the same mode)
+all-scenario turn regression (--forbid-rom): FAILED, but the city +0x16, 0x0805C15C unit +0x1A, and 0x0803FE9C multi-appear mode-ring crashes are all FIXED (0x080273A8 now links each materialized root once via 0x0805A924 append/prepend, keeping one 0x0803FE9C head); it now progresses past all three and crashes at 0x0805AD1C officer runtime-B record/table mirrors diverged, the same pre-existing officer runtime-B mirror boundary that --target-slots hits (officer 17's object record already diverged from the central table before appear-bushou, identical before/after materialize)
 all-scenario full-game regression: FAILED, completed=0/6, max_months=600
 tracked Python in-memory compile: 110/110
 ```
 
-本轮实际重跑：battle gameplay audit（`86/86`，含新增 `+0x16` 守卫与
-appear-bushou `+0x1A` 验证延伸）、war flow UI audit（OK）、battle save/load audit（OK）、
-war launch matrix audit（OK，checked=210）、battle interactive flow audit（OK）、
-strategic_ai_audit（OK，227/227）、strategic COM smoke（`problem_count 0`）、
-三个改动文件的 `py_compile`，以及实际 `gba_turn_regression.py --forbid-rom`
-（city `+0x16` 与 unit `+0x1A` 崩溃均已修，现推进到
-`0x0803FE9C` multi-appear 边界后崩溃）与 `--target-slots`（仍在 `0x0805AD1C` officer
-runtime-B 边界崩溃，已确认为既有缺陷）。因本轮改动 `normalize.py`、`commands.py`
-与 `battle_loop.py`，对广泛面做了相称回归；in-memory compile 110/110 沿用上一轮基线。
+本轮实际重跑：battle gameplay audit（`87/87`，含新增
+`audit_battle_ai_appear_bushou_mode_ring_link_0805a924` 与既有 appear-bushou
+断言）、war flow UI audit（OK）、battle save/load audit（OK）、war launch matrix
+audit（OK，checked=210）、battle interactive flow audit（OK）、strategic COM smoke
+（`problem_count 0`）、两个改动 Python 文件的 `py_compile`，以及实际
+`gba_turn_regression.py --forbid-rom`（city `+0x16`、unit `+0x1A` 与 `0x0803FE9C`
+multi-appear 崩溃均已修，现推进到 `0x0805AD1C` officer runtime-B 镜像边界后崩溃）
+与 `--target-slots`（仍在 scenario=0 step=5 date=190/5 的同一 `0x0805AD1C` 边界崩溃，
+确认既有且未受本轮影响）。因本轮改动 `battle_loop.py`，对战场相邻面做了相称回归；
+in-memory compile 110/110 沿用上一轮基线（本轮无新增文件）。
 
 干净协作仓库直接结果：
 

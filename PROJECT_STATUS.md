@@ -418,8 +418,13 @@ runtime 结果。
   已闭合：`_battle_ai_materialize_appear_bushou_080273a8` 构造 `BattleUnit` 时按投影
   `flags1a` 设 `battle_runtime_flags1a`（+0x1A）、按官 `+0x17` 设 `wait_recovery`，与主
   部署物化路径一致，使 wait-recovery action-ended 谓词 `0x0805C15C` 接受 appeared root。
-  `0x080273A8` 多 appearing 官的 mode-ring 整合（`0x0803FE9C` 单 head 不变量）与
-  `0x0805AD1C` officer runtime-B 表镜像仍开放。
+  `0x080273A8` 多 appearing 官的 mode-ring 整合（`0x0803FE9C` 单 head 不变量）也已闭合：
+  ROM 反汇编证明 `0x080273A8` 在 `0x0802778A` 对物化 root 调用一次 `0x0805A924(root)`；
+  `_battle_ai_mode_ring_link_appear_0805a924` 按该规则以未过滤同 class ring（与
+  `0x0803FE9C` 严格 resolver 同源）建链：force head（`0x08009040`）或 `+0x1A bit 0x20`
+  （`0x0805BEA8`）前插，否则沿 `0x0805A890(+0x0C)` 尾插，并重写整条链 `+0x0C` 镜像，
+  使普通援军尾插、`0x0803FE9C` 只保留一个 head。`0x0805AD1C` officer runtime-B 表
+  镜像仍开放。
 
 排除项：俘虏和战后每名武将的全部上层命运分支仍按各自边界调查；这不等于整个
 战斗结算或战场 COM 已闭合。
@@ -794,10 +799,14 @@ runtime 结果。
 
 - ROM-anchored strategic audit：`227/227`，其中新增 settlement equipment helper
   固定 `0x080A9550/0x080A963C/0x080A9734` 的 body/BL、ROM 静态 cap 和饱和写回。
-- ROM-anchored battle gameplay audit：`86/86`；其中新增
+- ROM-anchored battle gameplay audit：`87/87`；其中新增
   `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc` 固定 `0x0805DBFC`
   count==0 的原生错误下游（`0x0805D8B4(0) -> 0xFFFF`、`0x0805DCEE` 无守卫、
   `0x0805A68C` 的 `0x020159AC + officer*0x1C` 越界写经 EWRAM 镜像落到表基址减 2）；
+  `audit_battle_ai_appear_bushou_mode_ring_link_0805a924` 固定 `0x080273A8` 在
+  `0x0802778A` 经 `0x0805A924` 接链（force head `0x08009040` 或 `+0x1A bit 0x20`
+  `0x0805BEA8` 前插，否则沿 `0x0805A890(+0x0C)` 尾插）使多名普通援军尾插、
+  `0x0803FE9C` 单 head 不变量成立；
   `audit_war_launch_defender_init_work_deploy_cap` 固定 COM `war_launch` init-work
   defender 行按 `GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5` 生成、mode-ring 终止且不指向未
   物化驻将（回归守卫可捕获旧的 11-slot cap）；
@@ -861,10 +870,12 @@ runtime 结果。
   净树复现同一崩溃，与本轮 city `+0x16` 修复无关）。
 - all-scenario turn regression：`gba_turn_regression.py`（默认与 `--forbid-rom`）的
   live 运行原在首个 COM 战争崩溃 `0x080A8724 city 21 record/table mirrors diverged`；
-  normalize/war_launch 的 city `+0x16` 镜像同步与 `0x080273A8` appear-bushou unit
-  `+0x1A`/`+0x17` 物化修复分别关闭了 `0x080A8724` 与 `0x0805C15C` 两处边界，现推进过后
-  崩溃于更深的 `0x0803FE9C mode 0 requires one materialized head, got (17, 38)`
-  （多 appearing 官 mode-ring 整合边界）。
+  city `+0x16` 镜像同步、`0x080273A8` appear-bushou unit `+0x1A`/`+0x17` 物化，以及
+  `0x080273A8` 经 `0x0805A924` 的多 appearing 官 mode-ring 接链分别关闭了 `0x080A8724`、
+  `0x0805C15C` 与 `0x0803FE9C` 三处边界，现推进过后崩溃于 `0x0805AD1C officer
+  runtime-B record/table mirrors diverged`——与 `--target-slots` 同一既有 officer
+  runtime-B 表镜像边界（探针确认 officer 17 的 object record 在 appear-bushou 之前即与
+  中央表发散，materialize 前后一致，与本轮 mode-next 修复无关）。
 - all-scenario full-game regression：`0/6` 在 600 个月内完成；六剧本最终
   owned/neutral 分别为 `4/39`、`3/40`、`2/41`、`3/40`、`0/43`、`18/25`。
   这是中立/空城 COM 路径仍开放的失败证据。
@@ -876,7 +887,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `86/86`、strategic audit `227/227`、四语言 battle UI、四语言
+- battle gameplay `87/87`、strategic audit `227/227`、四语言 battle UI、四语言
   interactive flow 和四语言 battle save/load audit 通过；全部 110 个受版本控制 Python
   文件的 in-memory compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。
