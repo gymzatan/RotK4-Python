@@ -9381,6 +9381,68 @@ def audit_battle_ai_appear_bushou_mode_ring_link_0805a924() -> None:
         raise AssertionError(f"0x0805A924 prepend chain mismatch: {_mode0_chain_ids()} != {expected_after}")
 
 
+def audit_battle_ai_appear_bushou_troop_gauge_0805ad1c() -> None:
+    # 0x080273A8 writes the appearing root's runtime-B +0x12 troop gauge via
+    # 0x0805AD1C(root, soldiers) at 0x08027724 (ROM r1 = frame[0x1C] * 100).
+    # gba_battle_project_runtime_b only projected the officer attribute
+    # battle_runtime_b12; the appear-bushou apply must also mirror +0x12 into the
+    # central runtime-B table and the object raw record so the retreat pursuit
+    # preflight (0x080571C8 -> 0x0805AD1C mirror + 0x0805ACF8 troop projection)
+    # sees the deployed soldier count instead of a stale zero.
+    fx = _new_fixture(attacker_count=1, defender_count=1, troops_100=20, source_soldiers_100=800)
+    source_city_id = int(getattr(fx.state, "gba_last_war_src_city_id", -1))
+    source_city = fx.state.get_city(source_city_id)
+    if source_city is None:
+        raise AssertionError("0x0805AD1C appear-bushou fixture source city missing")
+    source_city.draft_pool = max(int(getattr(source_city, "draft_pool", 0)), 800)
+    _force_battle_work_context(fx, city_id=source_city_id, mode=0)
+    attacker_force_id = int(getattr(fx.attackers[0][0], "force_id", -1))
+    resident = _prepare_waiting_resident(fx, source_city_id, force_id=attacker_force_id, soldiers=1600)
+    oid = int(getattr(resident, "id", -1))
+    stride = 0x1C
+    start = (oid - 1) * stride
+
+    tbl_before = bytes(getattr(fx.state, "gba_officer_runtime_b_table_raw", b"") or b"")
+    if int.from_bytes(tbl_before[start + 0x12:start + 0x14], "little") != 0:
+        raise AssertionError("0x0805AD1C fixture: undeployed reinforcement should start with runtime-B +0x12 == 0")
+
+    plan = battle_loop_module._battle_ai_appear_plan(fx.state, fx.battle, resident, source_city, 0)
+    record = battle_loop_module._battle_ai_materialize_appear_bushou_080273a8(fx.state, fx.battle, resident, plan)
+    if not bool(record.get("ok", False)):
+        raise AssertionError(f"0x080273A8 appear-bushou did not materialize\n{record}")
+    troops = int(record.get("troops", -1))
+    gauge = int(record.get("runtime_b_troop_gauge_0805ad1c", -1))
+    if troops <= 0 or gauge != min(0xFFFF, troops):
+        raise AssertionError(f"0x0805AD1C troop gauge unexpected: gauge={gauge} troops={troops}")
+
+    tbl = bytes(getattr(fx.state, "gba_officer_runtime_b_table_raw", b"") or b"")
+    slc = tbl[start:start + stride]
+    rec = bytes(getattr(resident, "gba_runtime_b_raw_record", b"") or b"")
+    if int.from_bytes(slc[0x12:0x14], "little") != gauge:
+        raise AssertionError(
+            f"0x0805AD1C table +0x12 not written: {int.from_bytes(slc[0x12:0x14], 'little')} != {gauge}"
+        )
+    if len(rec) != stride or int.from_bytes(rec[0x12:0x14], "little") != gauge:
+        raise AssertionError(f"0x0805AD1C object record +0x12 not written: {rec.hex()}")
+    if rec != slc:
+        raise AssertionError(
+            f"0x0805AD1C object/table mirror diverged after appear-bushou: {rec.hex()} != {slc.hex()}"
+        )
+
+    # The retreat pursuit preflight now accepts the appeared officer, and the raw
+    # troop gauge equals the troop projection the pursuit damage reads.
+    unit = battle_loop_module._battle_ai_live_unit_by_officer_id(fx.battle, oid)
+    _poid, _ptable, precord, _pstart = battle_loop_module._battle_ai_runtime_b_record_preflight(
+        fx.state, resident, label="0x0805AD1C"
+    )
+    raw_troops = int.from_bytes(precord[0x12:0x14], "little")
+    projected = battle_loop_module._troops(resident, unit)
+    if raw_troops != projected:
+        raise AssertionError(
+            f"0x0805ACF8 troop projection/raw mismatch after fix: {projected} != {raw_troops}"
+        )
+
+
 def audit_battle_ai_make_away_08026590() -> None:
     fx = _new_fixture(attacker_count=1, defender_count=1, troops_100=20, source_soldiers_100=500)
     source_city_id = int(getattr(fx.state, "gba_last_war_src_city_id", -1))
@@ -17365,6 +17427,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("war_launch_records_keep_visible_history", audit_war_launch_records_keep_visible_history),
     ("war_launch_source_city_soldiers_100_table_mirror_sync", audit_war_launch_source_city_soldiers_100_table_mirror_sync),
     ("officer_runtime_b_record_table_mirror_0805ad1c", audit_officer_runtime_b_record_table_mirror_0805ad1c),
+    ("battle_ai_appear_bushou_troop_gauge_0805ad1c", audit_battle_ai_appear_bushou_troop_gauge_0805ad1c),
     ("move", audit_move),
     ("direct_move_08030194", audit_direct_move_08030194),
     ("move_optional_contact_output", audit_move_optional_contact_output),

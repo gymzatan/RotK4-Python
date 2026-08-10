@@ -9611,6 +9611,40 @@ def _battle_ai_mode_ring_link_appear_0805a924(
     }
 
 
+def _battle_ai_appear_bushou_write_runtime_b_troops_0805ad1c(state: Any, officer: Any, troops: int) -> int:
+    """Mirror ``0x080273A8 -> 0x0805AD1C(root, soldiers)`` at ``0x08027724``.
+
+    The appear-bushou apply writes the appearing root's runtime-B ``+0x12`` troop
+    gauge with ``0x0805AD1C(root, frame[0x1C] * 100)`` (a u16 store).
+    ``gba_battle_project_runtime_b`` only projected the officer attribute
+    ``battle_runtime_b12``; it left the central ``gba_officer_runtime_b_table_raw``
+    table and the ``gba_runtime_b_raw_record`` object cache untouched, so the
+    retreat pursuit preflight ``0x080571C8 -> 0x0805ACF8`` read ``+0x12 == 0``
+    while the projection reported the deployed soldier count.  Write ``+0x12``
+    into both mirrors (like ``0x0805AD1C``) so the object record stays equal to
+    its table slice and the troop projection matches the raw gauge.
+    """
+    oid = int(getattr(officer, 'id', -1))
+    if state is None or not 1 <= oid <= 400:
+        raise ValueError('0x0805AD1C appear-bushou troop write requires materialized state and officer')
+    table_value = getattr(state, 'gba_officer_runtime_b_table_raw', b'')
+    if not isinstance(table_value, (bytes, bytearray, memoryview)) or len(bytes(table_value)) != 400 * 0x1C:
+        raise ValueError('0x0805AD1C appear-bushou troop write requires the 0x2C00-byte runtime-B table')
+    record_value = getattr(officer, 'gba_runtime_b_raw_record', b'')
+    if not isinstance(record_value, (bytes, bytearray, memoryview)) or len(bytes(record_value)) != 0x1C:
+        raise ValueError('0x0805AD1C appear-bushou troop write requires a 0x1C-byte officer runtime-B record')
+    troop_u16 = max(0, min(0xFFFF, int(troops)))
+    troop_bytes = troop_u16.to_bytes(2, 'little')
+    start = (oid - 1) * 0x1C
+    table = bytearray(bytes(table_value))
+    table[start + 0x12:start + 0x14] = troop_bytes
+    state.gba_officer_runtime_b_table_raw = bytes(table)
+    record = bytearray(bytes(record_value))
+    record[0x12:0x14] = troop_bytes
+    officer.gba_runtime_b_raw_record = bytes(record)
+    return troop_u16
+
+
 def _battle_ai_materialize_appear_bushou_080273a8(state: Any, battle: Any, officer: Any, plan: Mapping[str, Any]) -> dict[str, Any]:
     oid = int(getattr(officer, 'id', -1))
     if battle is None or oid < 0:
@@ -9676,6 +9710,11 @@ def _battle_ai_materialize_appear_bushou_080273a8(state: Any, battle: Any, offic
         },
     )
     battle.units.append(unit)
+    # 0x080273A8 writes the appearing root troop gauge via 0x0805AD1C(root, soldiers)
+    # at 0x08027724.  Mirror runtime-B +0x12 into the central table and object
+    # record so the retreat pursuit preflight (0x0805AD1C record/table mirror +
+    # 0x0805ACF8 troop projection) sees the deployed soldier count.
+    troop_gauge_written = _battle_ai_appear_bushou_write_runtime_b_troops_0805ad1c(state, officer, troops)
     mode_ring_link = _battle_ai_mode_ring_link_appear_0805a924(state, battle, battle_class, officer, unit)
     mode_next_final = int(getattr(unit, 'mode_next_officer_id', -1))
     mode_next_final = 0xFFFF if mode_next_final < 0 else (mode_next_final & 0xFFFF)
@@ -9689,6 +9728,7 @@ def _battle_ai_materialize_appear_bushou_080273a8(state: Any, battle: Any, offic
         'unit_type': int(unit_type),
         'battle_class': int(battle_class),
         'troops': int(troops),
+        'runtime_b_troop_gauge_0805ad1c': int(troop_gauge_written),
         'mode_ring_link_0805a924': dict(mode_ring_link),
         'mode_next_officer_id': int(mode_next_final),
         'runtime_flags1a': int(flags1a),

@@ -129,7 +129,7 @@ git merge-base --is-ancestor 9339834500003ac983e4f8fba7b73c5f7334a34a HEAD
   判定，`battle_gameplay_audit.py` 新增
   `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc`。
 
-近几轮已闭合四处战场 COM record<->table 镜像/物化/接链边界，使 turn regression 深入
+近几轮已闭合五处战场 COM record<->table 镜像/物化/接链边界，使 turn regression 深入
 多场 COM 战争：(1) war_launch source city 的 city record `+0x16`
 （`CITY_RT_SOLDIERS_100`）镜像同步（`normalize._mirror_city_soldiers_100_to_table`，
 在 `repair_state_links` 末尾与 `gba_war_launch_apply` materialize 之后调用，关闭
@@ -151,26 +151,32 @@ runtime-B 镜像物化：`_battle_ai_materialize_appear_bushou_080273a8` 构造 
 `_mirror_officer_runtime_b_to_table` 只从属性刷新表 task 列 `+0x03/+0x04/+0x05` 再使
 object==table（保留 mode-next `+0x0C`、linked-next `+0x0E`、troops `+0x12` 等
 battle-transient 列），关闭 `0x0805AD1C`（追击 `0x080571C8 -> 0x0805AD1C` 的
-record/table preflight）。
-`battle_gameplay_audit.py` 现 88 项，含 `+0x16` 守卫、appear-bushou `+0x1A`/`+0x17`
-断言、`audit_battle_ai_appear_bushou_mode_ring_link_0805a924` 与新增
-`audit_officer_runtime_b_record_table_mirror_0805ad1c`。
+record/table preflight）；(5) `0x080273A8` appear-bushou apply 的 runtime-B `+0x12`
+兵力投影：ROM 反汇编证明 `0x080273A8` 在 `0x08027724` 调用
+`0x0805AD1C(root, (frame[0x1C]*100)&0xFFFF)` 写 `+0x12`；
+`_battle_ai_materialize_appear_bushou_080273a8` 现由
+`_battle_ai_appear_bushou_write_runtime_b_troops_0805ad1c` 把 `min(0xFFFF, troops)` 写进
+中央表与 object 记录的 `+0x12`（保持镜像相等），关闭 appearing 官的 `0x0805ACF8`
+兵力投影。
+`battle_gameplay_audit.py` 现 89 项，含 `+0x16` 守卫、appear-bushou `+0x1A`/`+0x17`
+断言、`audit_battle_ai_appear_bushou_mode_ring_link_0805a924`、
+`audit_officer_runtime_b_record_table_mirror_0805ad1c` 与新增
+`audit_battle_ai_appear_bushou_troop_gauge_0805ad1c`。
 
-新边界：`0x0805ACF8` appear-bushou 兵力投影同步与 `0x0802F7B4` local-target automatic
-分支。`gba_turn_regression.py --forbid-rom` 现推进过 `0x0805AD1C`，崩溃于
-`0x0805ACF8 troop projection/raw mismatch for officer 17: 100 != 0`：`0x080273A8`
-物化 appearing 官时写 `unit.soldiers`/`battle_runtime_b12`，却未把 officer runtime-B
-表/记录 `+0x12` 写成同一兵力，`0x080571C8 -> 0x0805ACF8` 读出 `100 != 0`。
-`--target-slots` 的 scenario=0 完成 36 个月，推进到 scenario=1 step=1 date=194/12 的
-`0x0802F7B4 automatic branch requires candidate 148`（local-target automatic 分支，
-需 ROM 调查）。两处均为既有下游边界，本轮镜像修复未触及。
+新边界：`0x0805ACF8` 非部署 officer 追击兵力投影与 `0x0802F7B4` local-target automatic
+分支。`gba_turn_regression.py --forbid-rom` 现推进过 appear-bushou officer 17，崩溃于
+`0x0805ACF8 troop projection/raw mismatch for officer 97: 2233 != 0`：探针确认 officer 97
+是 force 6、`unit_soldiers=2233`、`battle_runtime_b12=-1` 的非部署武将（不在
+`battle.units`、非 appear-bushou），其 runtime-B 表/记录 `+0x12` 为 `0` 且 object==table
+一致，却被当作 `_battle_ai_retreat_pursuit_scan_0805746c` 的 `actor`，`_troops` 回退到
+`unit_soldiers` 得 `2233`。`--target-slots` 的 scenario=0 完成 36 个月，推进到 scenario=1
+step=1 date=194/12 的 `0x0802F7B4 automatic branch requires candidate 148`（local-target
+automatic 分支，需 ROM 调查）。两处均为既有下游边界，本轮 appear-bushou 修复未触及。
 
-下一轮优先修复 `0x0805ACF8` appear-bushou 兵力投影同步：ROM 证据已定位
-`0x080273A8` 在 appear-bushou apply 中经 `0x0805AD1C(officer, [r7+0x1C]*0x64)` 写 officer
-runtime-B 表 `+0x12`；`_battle_ai_materialize_appear_bushou_080273a8` 需在设
-`unit.soldiers`/`battle_runtime_b12` 时同步写 officer runtime-B 表/记录 `+0x12`，不得
-猜测或补造表。或调查 `0x0802F7B4` 的 candidate-148 automatic 分支，或从战场
-COM 的其余独立边界中选择一个完整闭环，不并入其他分支：
+下一轮优先调查 `0x0805ACF8` 非部署 officer 追击：需 ROM 定位该武将为何进入
+`0x0805746C` 追击扫描（是否 deploy cap 5 之外的未部署守将/退却对象）及其 runtime-B
+`+0x12` 应如何物化，不得猜测或补造表。或调查 `0x0802F7B4` 的 candidate-148 automatic
+分支，或从战场 COM 的其余独立边界中选择一个完整闭环，不并入其他分支：
 `0x0805815C` 其余分支
 （bit `0x20` 非零/选城/class `1/2/4/5`）、`0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
 出阵 editor/materialize、`0x080506E4` 决战 continuation、manual support selector，或
@@ -334,12 +340,14 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   （count==0 时 `0x0805D8B4` 返回 `0xFFFF`，无守卫 `0x0805DCEE` apply tail 经
   `0x0805A68C` 越界写，`0xFFFF` 经 EWRAM 镜像落到 runtime-B 表基址减 2），严格
   实现在真实首写前拒绝。
-- 当前 battle gameplay audit `88/88`、strategic COM smoke `problem_count 0`、
+- 当前 battle gameplay audit `89/89`、strategic COM smoke `problem_count 0`、
   受跟踪 Python in-memory compile `110/110`。六剧本 72 个月 turn regression
   （默认与 `--forbid-rom`）现推进过 city `+0x16`、appear-bushou unit `+0x1A`、
   `0x080273A8` 多 appearing 官 mode-ring 接链（经 `0x0805A924` 尾插/前插）与
-  `0x0805AD1C` officer runtime-B record/table 镜像同步四处边界后，崩溃于下一边界
-  `0x0805ACF8 troop projection/raw mismatch for officer 17: 100 != 0`；
+  `0x0805AD1C` officer runtime-B record/table 镜像同步、`0x0805ACF8` appear-bushou 兵力
+  投影五处边界后，崩溃于下一边界
+  `0x0805ACF8 troop projection/raw mismatch for officer 97: 2233 != 0`（非部署武将
+  被喂入追击扫描 `0x0805746C`）；
   target-slot（`--target-slots`）的 scenario=0 完成 36 个月，推进到 scenario=1
   step=1 date=194/12 的 `0x0802F7B4 automatic branch requires candidate 148`。两处均为
   本轮镜像修复未触及的既有下游边界。

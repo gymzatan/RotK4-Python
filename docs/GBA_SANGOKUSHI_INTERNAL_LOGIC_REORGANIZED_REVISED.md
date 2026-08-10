@@ -10955,6 +10955,14 @@ return 0
         （`0x08009040`）或 `+0x1A bit 0x20`（`0x0805BEA8`）非零时前插，否则沿
         `0x0805A890(+0x0C)` 走到 sentinel 尾插（见上文 `0x0805A924` 条目）。因此多名
         普通援军尾插成单链，`0x0803FE9C(class)` 仍只解析一个 head。
+      - APPEAR_BUSHOU 物化 root 时还写其 runtime-B battle 字段：在 `0x08027724` 调用
+        `0x0805AD1C(root, (frame[0x1C]*100) & 0xFFFF)` 把 `+0x12` 兵力 gauge 写成援军的
+        实际兵力（frame[0x1C] 为百人単位），随后在 `0x08027760`/`0x0802777E` 经
+        `0x0805AF0C`/`0x0805AF6C` 写 `+0x14`/`+0x15` fire-side byte。Python
+        `_battle_ai_materialize_appear_bushou_080273a8` 的
+        `_battle_ai_appear_bushou_write_runtime_b_troops_0805ad1c` 复现 `+0x12` 写入
+        （officer runtime-B 中央表与 object 记录同步），使追击
+        `0x080571C8 -> 0x0805ACF8` 读到的 raw 兵力与投影 `_troops` 一致。
       - `0x08026590()` = `MAKE_AWAY` current-city resident move-away runner
 
 ```text

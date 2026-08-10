@@ -251,6 +251,15 @@ mode-next `+0x0C`、linked-next `+0x0E`、troops `+0x12`、readiness/wait/flags 
 等 battle-transient 列。fixture 断言 war_launch fixture build 后全 officer 的 object==table，
 再模拟高层命令改 `status_b03`/`status_b04`/`assigned_area_id` 并破坏 object 记录，运行
 mirror 后断言 object==table==从属性打包的 `+0x03/+0x04/+0x05`，且 `+0x12` 兵力列不变。
+`0x080273A8` appear-bushou apply 的 runtime-B `+0x12` 兵力投影由
+`audit_battle_ai_appear_bushou_troop_gauge_0805ad1c` fixture 固定：ROM 反汇编证明
+`0x080273A8` 在 `0x08027724` 调用一次 `0x0805AD1C(root, (frame[0x1C]*100)&0xFFFF)` 写
+runtime-B `+0x12`。`_battle_ai_materialize_appear_bushou_080273a8` 物化 appearing 官后由
+`_battle_ai_appear_bushou_write_runtime_b_troops_0805ad1c` 把 `min(0xFFFF, troops)` 写进
+officer runtime-B 中央表与 object 记录的 `+0x12`（保持 object==table）。fixture 先断言未
+部署援军的表 `+0x12` 为 `0`，materialize 后断言表/记录 `+0x12` 均为 record
+`runtime_b_troop_gauge_0805ad1c`、object==table，且追击 preflight
+`_battle_ai_runtime_b_record_preflight` 通过、表 `+0x12` 与投影 `_troops` 相等。
 strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 call-site BL、
 两个 direct caller 和 saved-LR；side `1` 执行 mode `0..5`，只读取 mode `4/5` head。
 有城形态以 mode `4` active→inactive 链固定 saved-next、inactive selector 零调用、

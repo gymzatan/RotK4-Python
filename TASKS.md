@@ -30,53 +30,42 @@
 
 ## 当前迭代
 
-- 本轮已闭合：`0x0805AD1C` officer runtime-B record<->table 镜像同步。追击伤害
-  `0x080571C8 -> 0x0805AD1C(officer, value)` 写 runtime-B `+0x12` 兵力前，要求该 officer
-  的 object raw record（`gba_runtime_b_raw_record`，0x1C 字节）与中央
-  `gba_officer_runtime_b_table_raw` 表切片逐字节一致。此前两份镜像发散，使 turn
-  regression（默认与 `--forbid-rom`）在推进过 `0x0803FE9C` 多 appearing 官边界后崩溃
-  `0x0805AD1C officer runtime-B record/table mirrors diverged`；`--target-slots` 也在
-  scenario=0 step=5 date=190/5 崩溃于同一边界。
-- 根因（探针确认）：officer runtime-B 在 Python 模型里有三份表示——高层属性
-  （`status_b03`/`status_b04`/`assigned_area_id` 等）、object 缓存
-  `officer.gba_runtime_b_raw_record` 与中央表 `gba_officer_runtime_b_table_raw`。发散有
-  两个来源：(1) 剧本构建时中央表由 `pack_gba_officer_runtime_b_record` 打包（写入
-  status/area/`status_b09` 及 mode-next/linked-next 的 `0xFFFF` sentinel），但 object 缓存
-  仍是 CSV hydrate 的旧字节、从未回填，在 offsets 0x3/0x5/0x9/0xC-0xF 保持陈旧；(2)
-  游戏进行时 `commands.py`/`annual.py` 的高层战略命令只改属性（task kind 0x03、0x04、
-  assigned area 0x05）而不重打包表或 object，使 0x3/0x4/0x5 漂移。
-- 修复（只同步镜像，不改 RNG、不改战斗逻辑）：
-  - `scenario_data.py` 新增 `_sync_officer_runtime_b_raw_records_from_table(state, table)`，
-    在 `_materialize_officer_runtime_b_table_from_state` 返回前与
-    `apply_gba_scenario_random_setup_0808937c` 写中央表之后，把权威中央表整条 0x1C 字节
-    回灌每名 officer 的 `gba_runtime_b_raw_record`，关闭剧本构建期发散。
-  - `normalize.py` 新增 `_mirror_officer_runtime_b_to_table(state)`：只从属性重新推导表内
-    strategic task 列 `+0x03/+0x04/+0x05`（经
-    `pack_gba_officer_runtime_b_record(base_record=当前切片)`），再把整条 object 记录同步为
-    表切片。不触碰 battle-transient 列（mode-next 0x0C、linked-next 0x0E、troops 0x12、
-    readiness/wait/flags 0x14..0x1A），避免陈旧 `battle_runtime_b12` 覆盖 live 兵力；该
-    helper 不在 `repair_state_links` 中调用。
-  - `commands.py` 的 `gba_war_launch_apply` 在 immediate flag 块之后、`battle_init_work`/
-    materialize 读取之前调用 `_mirror_officer_runtime_b_to_table(state)`（战略→战斗边界，
-    此时 battle runtime-B 字段仍 dormant，不覆盖 materialize 随后建立的状态）。
-- 修改文件：`rom_free_csv_runtime/scenario_data.py`、`rom_free_csv_runtime/normalize.py`、
-  `rom_free_csv_runtime/commands.py`、`rom_free_csv_runtime/battle_gameplay_audit.py`（新增
-  `audit_officer_runtime_b_record_table_mirror_0805ad1c`）、`TASKS.md`、`PROJECT_STATUS.md`、
+- 本轮已闭合：`0x080273A8` appear-bushou（援軍/武将出現）apply 的 runtime-B `+0x12`
+  兵力投影同步。ROM 反汇编（capstone）证明 `0x080273A8` 在 `0x08027724` 对物化 root
+  调用一次 `0x0805AD1C(root, r1)`，其中 `r1 = (frame[0x1C] * 100) & 0xFFFF`（frame[0x1C]
+  为百人単位兵力），即把 runtime-B `+0x12` 兵力 gauge 写成 appearing 官的实际兵力；随后
+  `0x08027760`/`0x0802777E` 再经 `0x0805AF0C`/`0x0805AF6C` 写 `+0x14`/`+0x15`。
+- 根因（探针确认）：`_battle_ai_materialize_appear_bushou_080273a8` 只经
+  `gba_battle_project_runtime_b` 设 officer 属性 `battle_runtime_b12` 并创建
+  `BattleUnit(soldiers=troops)`，未把 `+0x12` 写进中央 `gba_officer_runtime_b_table_raw`
+  或 object `gba_runtime_b_raw_record`。追击伤害 `0x080571C8 -> 0x0805ACF8` 读表 `+0x12`
+  得到陈旧 `0`，与投影 `_troops`（unit.soldiers）不符，`--forbid-rom` 崩溃
+  `0x0805ACF8 troop projection/raw mismatch for officer 17: 100 != 0`。
+- 修复（只镜像 `+0x12`，不改 RNG、不改战斗逻辑）：`battle_loop.py` 新增
+  `_battle_ai_appear_bushou_write_runtime_b_troops_0805ad1c(state, officer, troops)`，按
+  `0x0805AD1C` 语义把 `min(0xFFFF, troops)` 写进 officer runtime-B 中央表与 object 记录的
+  `+0x12`（两份镜像保持逐字节一致）；`_battle_ai_materialize_appear_bushou_080273a8` 在
+  `battle.units.append(unit)` 后调用它，并在返回 record 增加 `runtime_b_troop_gauge_0805ad1c`。
+  表/记录长度非法时严格报错，不补造。
+- 修改文件：`rom_free_csv_runtime/battle_loop.py`、
+  `rom_free_csv_runtime/battle_gameplay_audit.py`（新增
+  `audit_battle_ai_appear_bushou_troop_gauge_0805ad1c`）、`TASKS.md`、`PROJECT_STATUS.md`、
   `HANDOFF.md`、`docs/TESTING.md`、唯一技术事实源。
-- 当前验证（实际结果）：新增 `audit_officer_runtime_b_record_table_mirror_0805ad1c` OK、
-  battle gameplay audit `88/88`、war flow UI audit OK、war launch matrix `checked=210`、
-  battle save/load audit OK、strategic COM smoke `problem_count 0`、四个改动文件与依赖
-  `py_compile` OK、tracked Python in-memory compile `110/110`。turn regression
-  `--forbid-rom` 现推进过 `0x0805AD1C`，崩溃于下一边界
-  `0x0805ACF8 troop projection/raw mismatch for officer 17: 100 != 0`；`--target-slots`
-  的 scenario=0 完成 36 个月，崩溃推进到 scenario=1 step=1 date=194/12 的
-  `0x0802F7B4 automatic branch requires candidate 148`。两处均为本次镜像修复未触及的既有
-  下游边界。
-- 下一主要边界：`0x0805ACF8` appear-bushou 兵力投影同步（`0x080273A8` 物化 appearing 官时
-  写 `unit.soldiers`/`battle_runtime_b12`，却未写 officer runtime-B 表/记录 `+0x12`，
-  `--forbid-rom` 收敛于此），或 `0x0802F7B4` local-target automatic 分支缺失 candidate 148
-  （`--target-slots` scenario=1 收敛于此，需 ROM 调查）。不得把本轮 record/table 镜像
-  局部闭合误报为战场 COM 已完成。
+- 当前验证（实际结果）：新增 `audit_battle_ai_appear_bushou_troop_gauge_0805ad1c` OK、
+  battle gameplay audit `89/89`、war flow UI audit OK、war launch matrix `checked=210`、
+  battle save/load audit OK、strategic COM smoke `problem_count 0`、save/schema `4/4`、
+  `battle_loop.py`/`battle_gameplay_audit.py` `py_compile` OK、tracked Python in-memory
+  compile `110/110`。turn regression `--forbid-rom` 现推进过 appear-bushou officer 17，
+  崩溃于下一边界 `0x0805ACF8 troop projection/raw mismatch for officer 97: 2233 != 0`；
+  `--target-slots` 未受影响，scenario=0 完成 36 个月，scenario=1 step=1 date=194/12 仍
+  崩溃于 `0x0802F7B4 automatic branch requires candidate 148`。
+- 下一主要边界：`0x0805ACF8` 非部署 officer 的追击兵力投影。探针确认 officer 97 是
+  force 6、`unit_soldiers=2233`、`battle_runtime_b12=-1` 的**非部署**武将（不在
+  `battle.units`、非 appear-bushou），其 runtime-B 表/记录 `+0x12` 为 `0` 且 object==table
+  一致，却被当作 `_battle_ai_retreat_pursuit_scan_0805746c` 的 `actor`，`_troops` 回退到
+  `unit_soldiers` 导致 `2233 != 0`。需 ROM 调查该武将为何进入追击扫描（是否 deploy
+  cap 5 之外的未部署守将/退却对象）及其 `+0x12` 应如何物化，不得猜测。或调查
+  `0x0802F7B4` candidate 148。不得把本轮 appear-bushou 局部闭合误报为战场 COM 已完成。
 
 ## 协作仓库状态
 
@@ -326,8 +315,17 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   再使 object==table，不重打包 `+0x0C/+0x0E/+0x12/+0x14..+0x1A` battle-transient
   列。`audit_officer_runtime_b_record_table_mirror_0805ad1c` 固定全 officer object/table
   相等、task 列属性写回及 `+0x12` 兵力列保持不变；turn regression 已推进过
-  `0x080571C8 -> 0x0805AD1C` 的 record/table preflight。appear-bushou officer 的
-  `+0x12` troop projection 仍在下一边界 `0x0805ACF8` 开放。
+  `0x080571C8 -> 0x0805AD1C` 的 record/table preflight。
+- `0x080273A8` appear-bushou（援軍/武将出現）apply 的 runtime-B `+0x12` 兵力投影同步
+  已闭合：ROM 反汇编证明 `0x080273A8` 在 `0x08027724` 调用一次
+  `0x0805AD1C(root, (frame[0x1C]*100)&0xFFFF)` 写 runtime-B `+0x12`；
+  `_battle_ai_materialize_appear_bushou_080273a8` 现调用
+  `_battle_ai_appear_bushou_write_runtime_b_troops_0805ad1c` 把 `min(0xFFFF, troops)` 写进
+  officer runtime-B 中央表与 object 记录的 `+0x12`（保持 object==table），使追击
+  `0x080571C8 -> 0x0805ACF8` 读到的 raw 兵力与投影 `_troops` 一致。
+  `audit_battle_ai_appear_bushou_troop_gauge_0805ad1c` 固定 `+0x12` 写入、镜像相等与
+  preflight 投影相符。非部署武将（如 officer 97）被当作追击 actor 时的 `+0x12` 物化仍在
+  下一边界 `0x0805ACF8` 开放。
 - `0x080BAF1C -> 0x080BB660/0x080BB714 -> 0x080BB7C8` 的 sentinel 搜索、
   active set/clear、五 halfword raw summary 写回已接入；`0x0804C818` 的
   readiness-to-active 前缀和 `0x08023354` 共用 active action-end 有 focused fixture。
@@ -543,26 +541,27 @@ battle war_launch defender init-work deploy cap (init-work defender entries capp
 battle war_launch source city +0x16 (CITY_RT_SOLDIERS_100) record/table mirror sync (normalize repair_state_links + gba_war_launch_apply both mirror the +0x16 column into gba_city_runtime_table_raw; retreat-city selector 0x08057AA8 -> 0x080A8724 object==table check passes): OK
 battle appear-bushou mode-ring link 0x080273A8 -> 0x0805A924 (materialized root linked once via 0x0805A924: prepend when force-head 0x08009040 or +0x1A bit 0x20 0x0805BEA8, else tail-insert along 0x0805A890 +0x0C; two ordinary reinforcements append to the tail so 0x0803FE9C keeps a single head): OK
 battle officer runtime-B record/table mirror 0x0805AD1C (scenario build + 0x0808937C setup sync object<-table full 0x1C; gba_war_launch_apply mirrors task cols +0x03/+0x04/+0x05 from attributes then object==table, leaving battle-transient +0x0C/+0x0E/+0x12/+0x14..+0x1A untouched; troop col +0x12 preserved): OK
-battle gameplay audit: 88/88 OK
+battle appear-bushou troop gauge 0x080273A8 -> 0x0805AD1C +0x12 (materialize writes runtime-B +0x12 = min(0xFFFF, troops) into the central table and object record like 0x08027724 BL 0x0805AD1C(root, frame[0x1C]*100); object==table and the 0x0805ACF8 troop projection matches _troops): OK
+battle gameplay audit: 89/89 OK
 battle AI regression: FAILED, command corpus reaches scene loop after exact 0x64-byte current-city-work fixture; scene-loop battle init-work raw mirror not materialized
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
 target-slot long-run (--target-slots): FAILED, but 0x0805AD1C is FIXED; scenario=0 now completes 36 months and it advances to scenario=1 step=1 date=194/12, crashing at the pre-existing local-target boundary 0x0802F7B4 automatic branch requires candidate 148
-all-scenario turn regression (--forbid-rom): FAILED, but the city +0x16, 0x0805C15C unit +0x1A, 0x0803FE9C multi-appear mode-ring, and 0x0805AD1C officer runtime-B record/table mirror crashes are all FIXED; it now progresses past all four and crashes at the pre-existing next boundary 0x0805ACF8 troop projection/raw mismatch for officer 17: 100 != 0 (appear-bushou materialize writes unit.soldiers/battle_runtime_b12 but not officer runtime-B table/record +0x12)
+all-scenario turn regression (--forbid-rom): FAILED, but the city +0x16, 0x0805C15C unit +0x1A, 0x0803FE9C multi-appear mode-ring, 0x0805AD1C officer runtime-B record/table mirror, and 0x0805ACF8 appear-bushou troop gauge crashes are all FIXED; it now progresses past all five and crashes at the pre-existing next boundary 0x0805ACF8 troop projection/raw mismatch for officer 97: 2233 != 0 (a non-deployed officer, force 6, unit_soldiers=2233, battle_runtime_b12=-1, not a battle unit, is fed to the retreat pursuit scan 0x0805746C)
 all-scenario full-game regression: FAILED, completed=0/6, max_months=600
 tracked Python in-memory compile: 110/110
 ```
 
-本轮实际重跑：新增 `audit_officer_runtime_b_record_table_mirror_0805ad1c`（OK）、battle
-gameplay audit（`88/88`）、war flow UI audit（OK）、war launch matrix audit（OK，
+本轮实际重跑：新增 `audit_battle_ai_appear_bushou_troop_gauge_0805ad1c`（OK）、battle
+gameplay audit（`89/89`）、war flow UI audit（OK）、war launch matrix audit（OK，
 checked=210）、battle save/load audit（OK）、strategic COM smoke（`problem_count 0`）、
-四个改动 Python 文件与依赖的 `py_compile`（OK）、tracked Python in-memory compile
-（`110/110`）。实际 `gba_turn_regression.py --forbid-rom`（city `+0x16`、unit `+0x1A`、
-`0x0803FE9C` multi-appear 与 `0x0805AD1C` record/table 镜像崩溃均已修，现推进过四处后
-崩溃于下一边界 `0x0805ACF8`）与 `--target-slots`（scenario=0 完成 36 个月，推进到
-scenario=1 step=1 date=194/12 的 `0x0802F7B4`）。因本轮改动 `commands.py`/`normalize.py`/
-`scenario_data.py`，对 war_launch、normalize 与战场相邻面做了相称回归。
+save/schema regression（`4/4`）、`battle_loop.py`/`battle_gameplay_audit.py` 的
+`py_compile`（OK）、tracked Python in-memory compile（`110/110`）。实际
+`gba_turn_regression.py --forbid-rom`（appear-bushou officer 17 的 `+0x12` 兵力投影已修，
+现推进过后崩溃于下一边界 `0x0805ACF8` 的非部署 officer 97）与 `--target-slots`（未受影响，
+scenario=0 完成 36 个月，scenario=1 step=1 date=194/12 仍崩溃于 `0x0802F7B4`）。因本轮改动
+`battle_loop.py`，对 war_launch、battle save/load 与战场相邻面做了相称回归。
 
 干净协作仓库直接结果：
 
