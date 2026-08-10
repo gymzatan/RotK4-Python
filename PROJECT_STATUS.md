@@ -413,8 +413,13 @@ runtime 结果。
   `+0x16` halfword 镜像进 `gba_city_runtime_table_raw`（不动 `+0x02/+0x03` 链），在
   `repair_state_links` 末尾与 `gba_war_launch_apply` 的 materialize 之后调用，使
   war_launch source finalizer 减兵与回合派生兵刷新后的对象/表镜像一致；战斗退却
-  选城 `0x08057AA8 -> 0x080A8724` 的逐字节 object==table 检查因此通过。officer/
-  battle-unit runtime-B 表的同类镜像（`0x0805C15C`、`0x0805AD1C`）仍开放。
+  选城 `0x08057AA8 -> 0x080A8724` 的逐字节 object==table 检查因此通过。
+- `0x080273A8` appear-bushou（援軍/武将出現）apply 的 battle unit runtime-B 镜像物化
+  已闭合：`_battle_ai_materialize_appear_bushou_080273a8` 构造 `BattleUnit` 时按投影
+  `flags1a` 设 `battle_runtime_flags1a`（+0x1A）、按官 `+0x17` 设 `wait_recovery`，与主
+  部署物化路径一致，使 wait-recovery action-ended 谓词 `0x0805C15C` 接受 appeared root。
+  `0x080273A8` 多 appearing 官的 mode-ring 整合（`0x0803FE9C` 单 head 不变量）与
+  `0x0805AD1C` officer runtime-B 表镜像仍开放。
 
 排除项：俘虏和战后每名武将的全部上层命运分支仍按各自边界调查；这不等于整个
 战斗结算或战场 COM 已闭合。
@@ -856,9 +861,10 @@ runtime 结果。
   净树复现同一崩溃，与本轮 city `+0x16` 修复无关）。
 - all-scenario turn regression：`gba_turn_regression.py`（默认与 `--forbid-rom`）的
   live 运行原在首个 COM 战争崩溃 `0x080A8724 city 21 record/table mirrors diverged`；
-  本轮 normalize/war_launch 的 city `+0x16` 镜像同步已修复该边界，现推进过后崩溃于
-  更深的独立战场 COM 边界 `0x0805C15C requires root battle-unit +0x1A for officer 17`
-  （officer/battle-unit runtime-B 物化边界）。
+  normalize/war_launch 的 city `+0x16` 镜像同步与 `0x080273A8` appear-bushou unit
+  `+0x1A`/`+0x17` 物化修复分别关闭了 `0x080A8724` 与 `0x0805C15C` 两处边界，现推进过后
+  崩溃于更深的 `0x0803FE9C mode 0 requires one materialized head, got (17, 38)`
+  （多 appearing 官 mode-ring 整合边界）。
 - all-scenario full-game regression：`0/6` 在 600 个月内完成；六剧本最终
   owned/neutral 分别为 `4/39`、`3/40`、`2/41`、`3/40`、`0/43`、`18/25`。
   这是中立/空城 COM 路径仍开放的失败证据。

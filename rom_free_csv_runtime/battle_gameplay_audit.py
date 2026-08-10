@@ -9268,6 +9268,37 @@ def audit_battle_ai_appear_bushou_080277e4() -> None:
     residents = dict(gate.get("resident_chain_080a827c", {}) or {})
     if appeared_id not in tuple(int(v) for v in tuple(residents.get("officer_ids", ()) or ())):
         raise AssertionError(f"APPEAR_BUSHOU selected officer outside resident chain\n{detail}")
+    # 0x080273A8 materializes the appearing officer's battle unit; its runtime-B
+    # mirrors (+0x1A flags, +0x17 wait-recovery) must match the projected officer
+    # exactly, like the main deploy materialize.  Without this the wait-recovery
+    # action-ended predicate 0x0805C15C rejects the appeared root ("requires root
+    # battle-unit +0x1A").
+    appeared_officer = fx.state.get_officer(appeared_id)
+    appeared_unit = next(
+        (u for u in list(getattr(fx.battle, "units", []) or []) if int(getattr(u, "officer_id", -1)) == appeared_id),
+        None,
+    )
+    if appeared_officer is None or appeared_unit is None:
+        raise AssertionError(f"APPEAR_BUSHOU appeared officer/unit missing for {appeared_id}")
+    unit_flags1a = int(getattr(appeared_unit, "battle_runtime_flags1a", -1))
+    officer_flags1a = int(getattr(appeared_officer, "battle_runtime_flags1a", -1))
+    if not 0 <= unit_flags1a <= 0xFFFF:
+        raise AssertionError(f"0x080273A8 did not materialize appeared unit +0x1A for {appeared_id}: {unit_flags1a}")
+    if unit_flags1a != officer_flags1a:
+        raise AssertionError(
+            f"0x080273A8 appeared unit +0x1A {unit_flags1a:#06x} != officer +0x1A {officer_flags1a:#06x} for {appeared_id}"
+        )
+    shell_flags1a = int(dict(getattr(appeared_unit, "runtime_shell_snapshot", {}) or {}).get("flags1a", -1)) & 0xFFFF
+    if unit_flags1a != shell_flags1a:
+        raise AssertionError(
+            f"0x080273A8 appeared unit +0x1A {unit_flags1a:#06x} != shell flags1a {shell_flags1a:#06x} for {appeared_id}"
+        )
+    unit_wait = int(getattr(appeared_unit, "wait_recovery", -1))
+    officer_b17 = int(getattr(appeared_officer, "battle_runtime_b17", 0)) & 0xFF
+    if unit_wait != officer_b17:
+        raise AssertionError(
+            f"0x080273A8 appeared unit wait_recovery {unit_wait} != officer +0x17 {officer_b17} for {appeared_id}"
+        )
 
 
 def audit_battle_ai_make_away_08026590() -> None:

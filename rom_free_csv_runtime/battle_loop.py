@@ -9573,6 +9573,8 @@ def _battle_ai_materialize_appear_bushou_080273a8(state: Any, battle: Any, offic
         training=int(getattr(officer, 'training', 75)),
         movement=5 if unit_type == GBA_BATTLE_UNIT_CAVALRY else 3,
         unit_type=unit_type,
+        wait_recovery=int(getattr(officer, 'battle_runtime_b17', 0)) & 0xFF,
+        battle_runtime_flags1a=int(flags1a) & 0xFFFF,
         battle_status_flags=int(getattr(officer, 'battle_status_flags', 0)) & 0xFFFF,
         runtime_capability_byte=int(getattr(officer, 'runtime_capability_byte', 0)) & 0xFF,
         runtime_readiness_byte=int(getattr(officer, 'battle_runtime_b16', 0)) & 0xFF,

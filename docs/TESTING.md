@@ -223,6 +223,12 @@ record<->table 镜像同步由 `audit_war_launch_source_city_soldiers_100_table_
 `gba_city_runtime_table_raw`（不改 `+0x02/+0x03` 链）。fixture 先制造 `+0x16` 发散再
 断言两条路径都令对象与中央表切片逐字节一致，使退却选城 `0x08057AA8 -> 0x080A8724`
 的 object==table 检查通过。
+`0x080273A8` appear-bushou（援軍/武将出現）apply 物化 appearing 官 battle unit 的
+runtime-B 镜像由延伸的 `audit_battle_ai_appear_bushou_080277e4` fixture 固定：
+`_battle_ai_materialize_appear_bushou_080273a8` 构造 `BattleUnit` 时按投影 `flags1a`
+设 `battle_runtime_flags1a`（+0x1A）、按官 `+0x17` 设 `wait_recovery`，与主部署物化
+路径一致；fixture 断言 appeared unit 的 `+0x1A`/`+0x17` 与 decoded 官/shell 逐字段
+一致，使 wait-recovery action-ended 谓词 `0x0805C15C` 接受 appeared root。
 strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 call-site BL、
 两个 direct caller 和 saved-LR；side `1` 执行 mode `0..5`，只读取 mode `4/5` head。
 有城形态以 mode `4` active→inactive 链固定 saved-next、inactive selector 零调用、
