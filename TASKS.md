@@ -30,42 +30,38 @@
 
 ## 当前迭代
 
-- 本轮已闭合：`0x080273A8` appear-bushou（援軍/武将出現）apply 的 runtime-B `+0x12`
-  兵力投影同步。ROM 反汇编（capstone）证明 `0x080273A8` 在 `0x08027724` 对物化 root
-  调用一次 `0x0805AD1C(root, r1)`，其中 `r1 = (frame[0x1C] * 100) & 0xFFFF`（frame[0x1C]
-  为百人単位兵力），即把 runtime-B `+0x12` 兵力 gauge 写成 appearing 官的实际兵力；随后
-  `0x08027760`/`0x0802777E` 再经 `0x0805AF0C`/`0x0805AF6C` 写 `+0x14`/`+0x15`。
-- 根因（探针确认）：`_battle_ai_materialize_appear_bushou_080273a8` 只经
-  `gba_battle_project_runtime_b` 设 officer 属性 `battle_runtime_b12` 并创建
-  `BattleUnit(soldiers=troops)`，未把 `+0x12` 写进中央 `gba_officer_runtime_b_table_raw`
-  或 object `gba_runtime_b_raw_record`。追击伤害 `0x080571C8 -> 0x0805ACF8` 读表 `+0x12`
-  得到陈旧 `0`，与投影 `_troops`（unit.soldiers）不符，`--forbid-rom` 崩溃
-  `0x0805ACF8 troop projection/raw mismatch for officer 17: 100 != 0`。
-- 修复（只镜像 `+0x12`，不改 RNG、不改战斗逻辑）：`battle_loop.py` 新增
-  `_battle_ai_appear_bushou_write_runtime_b_troops_0805ad1c(state, officer, troops)`，按
-  `0x0805AD1C` 语义把 `min(0xFFFF, troops)` 写进 officer runtime-B 中央表与 object 记录的
-  `+0x12`（两份镜像保持逐字节一致）；`_battle_ai_materialize_appear_bushou_080273a8` 在
-  `battle.units.append(unit)` 后调用它，并在返回 record 增加 `runtime_b_troop_gauge_0805ad1c`。
-  表/记录长度非法时严格报错，不补造。
-- 修改文件：`rom_free_csv_runtime/battle_loop.py`、
-  `rom_free_csv_runtime/battle_gameplay_audit.py`（新增
-  `audit_battle_ai_appear_bushou_troop_gauge_0805ad1c`）、`TASKS.md`、`PROJECT_STATUS.md`、
-  `HANDOFF.md`、`docs/TESTING.md`、唯一技术事实源。
-- 当前验证（实际结果）：新增 `audit_battle_ai_appear_bushou_troop_gauge_0805ad1c` OK、
-  battle gameplay audit `89/89`、war flow UI audit OK、war launch matrix `checked=210`、
-  battle save/load audit OK、strategic COM smoke `problem_count 0`、save/schema `4/4`、
-  `battle_loop.py`/`battle_gameplay_audit.py` `py_compile` OK、tracked Python in-memory
-  compile `110/110`。turn regression `--forbid-rom` 现推进过 appear-bushou officer 17，
-  崩溃于下一边界 `0x0805ACF8 troop projection/raw mismatch for officer 97: 2233 != 0`；
-  `--target-slots` 未受影响，scenario=0 完成 36 个月，scenario=1 step=1 date=194/12 仍
-  崩溃于 `0x0802F7B4 automatic branch requires candidate 148`。
-- 下一主要边界：`0x0805ACF8` 非部署 officer 的追击兵力投影。探针确认 officer 97 是
-  force 6、`unit_soldiers=2233`、`battle_runtime_b12=-1` 的**非部署**武将（不在
-  `battle.units`、非 appear-bushou），其 runtime-B 表/记录 `+0x12` 为 `0` 且 object==table
-  一致，却被当作 `_battle_ai_retreat_pursuit_scan_0805746c` 的 `actor`，`_troops` 回退到
-  `unit_soldiers` 导致 `2233 != 0`。需 ROM 调查该武将为何进入追击扫描（是否 deploy
-  cap 5 之外的未部署守将/退却对象）及其 `+0x12` 应如何物化，不得猜测。或调查
-  `0x0802F7B4` candidate 148。不得把本轮 appear-bushou 局部闭合误报为战场 COM 已完成。
+- 本轮工作：调查 `0x0805ACF8 troop projection/raw mismatch for officer 97: 2233 != 0`
+  边界（`--forbid-rom` 收敛点）。已完成 ROM 反汇编取证；实现留待下一轮按 `0x080588EC`
+  忠实重建。本轮不改代码，仅在文档记录证据（appear-bushou `+0x12` 闭合仍是当前 HEAD
+  的最新提交，见“已闭合边界”与“当前验证记录”）。
+- 崩溃链（探针，`--forbid-rom` scenario=1）：`gba_battle_scene_main_loop -> 0x08023780
+  auto runner -> RUN_AWAY 0x0802646C -> _battle_ai_apply_run_away_retreat_city_tail ->
+  _battle_ai_shared_retreat_result_apply_08058bac -> _battle_ai_move_officer_to_city_0805746c
+  -> _battle_ai_retreat_pursuit_scan_0805746c(actor=officer 97) -> 0x080571C8 -> 0x0805ACF8`。
+- 现象（探针）：officer 97 是 force 6、`unit_soldiers=2233`、`battle_runtime_b12=-1` 的
+  **非部署**武将（不在 `battle.units`、非 appear-bushou）；其 runtime-B 表/记录 `+0x12`
+  为 `0` 且 object==table 一致，`_troops(actor, actor_unit=None)` 回退到 `unit_soldiers`
+  得 `2233`，与表 `+0x12=0` 冲突。
+- ROM 行为（反汇编 + 唯一技术事实源）：`0x08058BAC` 的 `0x0800A9E4(0x10)` 待機武将逐个经
+  `0x080588EC(officer, city)` 移城，而非直接跑 `0x0805746C`。`0x080588EC` 的顺序是
+  `0x080097AC(current_battle_city, officer)` 摘链 → `0x0805CD38(officer)` 重置 runtime-B
+  → `0x0805BC70(officer, 0)` 设 battle class 0（清 `+0x1A` 位 `0x0700`、置 `0x0100`）→
+  `0x0805A924(officer)` 接 mode ring → `0x0805746C(officer, city, 1)` 追击/mark。关键：
+  `0x0805CD38` 在 `0x0805CD8E` 调用 `0x0805AD1C(officer, 0)` 把 `+0x12` 兵力重置为 `0`（并置
+  x/y=FF、mode-next/linked-next=FFFF、`+0x14/+0x15/+0x16=0`、linked-root=self），因此追击读到
+  `+0x12=0`、零损失——未参战的预备武将没有战场伤亡，其战略兵力（`unit_soldiers`）随本人
+  移入城市。
+- 根因：Python `_battle_ai_shared_retreat_result_apply_08058bac` 用
+  `_battle_ai_move_officer_to_city_0805746c` 直接跑追击，跳过了 `0x080588EC` 的
+  `0x0805CD38` 重置（`+0x12`/`battle_runtime_b12` 未清零），使追击投影用了战略
+  `unit_soldiers=2233` 而非战场 `+0x12=0`。MAKE_AWAY（`0x08026590`）另用
+  `_battle_ai_move_single_officer_to_city_0805746c`（无追击）也标注为 `0x080588EC`，两处对
+  `0x080588EC` 的建模不一致。
+- 下一轮实现（忠实、不猜测）：新增忠实的 `0x080588EC` 重建（摘链 + `0x0805CD38` 重置 +
+  `0x0805BC70(0)` + `0x0805A924` + `0x0805746C`），并在 `0x08058BAC` 待機武将路径与
+  MAKE_AWAY 统一使用；`0x0805CD38` 按 `0x0805EA54` 结算已用的重置字节集实现，但保留
+  `unit_soldiers`（预备武将战略兵力不入城转换）。为每步加 focused fixture，验证追击读
+  `+0x12=0`、零 RNG 偏移。不得把该局部边界误报为战场 COM 已完成。
 
 ## 协作仓库状态
 

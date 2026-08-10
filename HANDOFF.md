@@ -173,9 +173,19 @@ record/table preflight）；(5) `0x080273A8` appear-bushou apply 的 runtime-B `
 step=1 date=194/12 的 `0x0802F7B4 automatic branch requires candidate 148`（local-target
 automatic 分支，需 ROM 调查）。两处均为既有下游边界，本轮 appear-bushou 修复未触及。
 
-下一轮优先调查 `0x0805ACF8` 非部署 officer 追击：需 ROM 定位该武将为何进入
-`0x0805746C` 追击扫描（是否 deploy cap 5 之外的未部署守将/退却对象）及其 runtime-B
-`+0x12` 应如何物化，不得猜测或补造表。或调查 `0x0802F7B4` 的 candidate-148 automatic
+`0x0805ACF8` 非部署 officer 追击的 ROM 取证已完成：`0x08058BAC` 的 `0x0800A9E4(0x10)`
+待機武将逐个经 `0x080588EC(officer, city)` 移城；`0x080588EC` 顺序为
+`0x080097AC` 摘链 → `0x0805CD38` 重置 runtime-B → `0x0805BC70(officer,0)` 设 battle class 0
+→ `0x0805A924` 接 mode ring → `0x0805746C(officer, city, 1)`。`0x0805CD38` 在 `0x0805CD8E`
+经 `0x0805AD1C(officer,0)` 把 `+0x12` 兵力重置为 `0`（并置 x/y=FF、mode/linked-next=FFFF、
+`+0x14/+0x15/+0x16=0`、linked-root=self），故追击读 `+0x12=0`、零损失；预备武将战略兵力
+随本人移城。Python `_battle_ai_shared_retreat_result_apply_08058bac` 跳过 `0x0805CD38` 重置、
+用战略 `unit_soldiers` 作追击投影，故崩溃。
+
+下一轮优先实现（忠实、不猜测）：新增忠实的 `0x080588EC` 重建（摘链 + `0x0805CD38` 重置 +
+`0x0805BC70(0)` + `0x0805A924` + `0x0805746C`），在 `0x08058BAC` 待機武将路径与 MAKE_AWAY
+（`0x08026590`）统一使用，`0x0805CD38` 按 `0x0805EA54` 已用的重置字节集实现但保留
+`unit_soldiers`；每步加 focused fixture。或调查 `0x0802F7B4` 的 candidate-148 automatic
 分支，或从战场 COM 的其余独立边界中选择一个完整闭环，不并入其他分支：
 `0x0805815C` 其余分支
 （bit `0x20` 非零/选城/class `1/2/4/5`）、`0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
