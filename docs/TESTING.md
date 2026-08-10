@@ -216,13 +216,14 @@ COM `war_launch` init-work 与 materialized 单位的一致性由
 与 materialize 的 `_city_defender_rows(cap=5)` 一致，mode-ring `0x0805A890` 链在最后
 一个已物化 root 处终止，不指向未部署驻将；该守卫可捕获旧的 11-slot 上限（会把已
 部署 head 连到未物化武将并使 `0x0803FE9C` 严格 resolver 崩溃）。
-COM `war_launch` source city 的 city record `+0x16`（`CITY_RT_SOLDIERS_100`）
-record<->table 镜像同步由 `audit_war_launch_source_city_soldiers_100_table_mirror_sync`
-固定：normalize（`repair_state_links` 末尾）与 `gba_war_launch_apply`（materialize 之后）
-两条路径都用 `_mirror_city_soldiers_100_to_table` 把每座城市对象 `+0x16` 镜像进中央
-`gba_city_runtime_table_raw`（不改 `+0x02/+0x03` 链）。fixture 先制造 `+0x16` 发散再
-断言两条路径都令对象与中央表切片逐字节一致，使退却选城 `0x08057AA8 -> 0x080A8724`
-的 object==table 检查通过。
+退却选城 `0x08057AA8 -> 0x080A8724` 的 city record<->table 全量镜像同步由
+`audit_war_launch_city_record_table_mirror_sync` 固定：normalize（`repair_state_links`）
+与 `gba_war_launch_apply`（读表前）两条路径都用 `_mirror_city_records_to_table` 把每座
+城市对象的整条 0x5C 记录镜像进中央 `gba_city_runtime_table_raw`，因 ROM `0x080A8188` 是
+单表，而 Python object 镜像的活跃列（office slot `+0x0C`、gold `+0x12`、soldiers `+0x16`
+等）会因对象级的 setter/op 漂移；镜像只改漂移列，结构列不变。fixture 先制造 `+0x0C`/`+0x12`/
+`+0x16` 发散，再断言两条路径都令中央表切片被重新同步、与对象逐字节一致，使退却选城
+`0x08057AA8 -> 0x080A8724` 的 object==table 检查通过。
 `0x080273A8` appear-bushou（援軍/武将出現）apply 物化 appearing 官 battle unit 的
 runtime-B 镜像由延伸的 `audit_battle_ai_appear_bushou_080277e4` fixture 固定：
 `_battle_ai_materialize_appear_bushou_080273a8` 构造 `BattleUnit` 时按投影 `flags1a`

@@ -408,12 +408,16 @@ runtime 结果。
   随后才安置参战武将。
 - city head 与 runtime-A next/city lane 同步 object record 和 live central table；
   六剧本长期 fixture 每月检查 cycle、越界和跨城重复，问题数为 0。
-- city record `+0x16`（`CITY_RT_SOLDIERS_100`，u16 兵士/100）的 object<->central-table
-  镜像同步已闭合：`normalize._mirror_city_soldiers_100_to_table` 只把每座城市对象
-  `+0x16` halfword 镜像进 `gba_city_runtime_table_raw`（不动 `+0x02/+0x03` 链），在
-  `repair_state_links` 末尾与 `gba_war_launch_apply` 的 materialize 之后调用，使
-  war_launch source finalizer 减兵与回合派生兵刷新后的对象/表镜像一致；战斗退却
-  选城 `0x08057AA8 -> 0x080A8724` 的逐字节 object==table 检查因此通过。
+- city record object<->central-table **整条 0x5C 记录**镜像同步已闭合：
+  `normalize._mirror_city_records_to_table` 逐城把对象 `gba_runtime_raw_record` 整条镜像进
+  `gba_city_runtime_table_raw`，在 `repair_state_links` 末尾与 `gba_war_launch_apply` 战斗场景
+  读表前两处调用。ROM 只有单张 city runtime table（`0x080A8188`）；Python 拆成对象记录与中央表
+  两份，office-slot setter `0x080A8458/0x080A8408`（含 `0x080097AC` 清空離任軍師 `+0x0C`）与金/粮 op
+  只写对象，故活跃列（office slot `+0x0C/+0x0E`、gold `+0x12`、food `+0x14`、soldiers `+0x16`）漂移。
+  全量镜像使这些活跃列在退却选城读表前与对象一致；结构列（next-city `+0x00`、head `+0x02/+0x03`、
+  owner `+0x18`）本就同步、全量复制对其无影响（文件级探针证明实际改写偏移恒为
+  `{0x0C,0x0D,0x0E,0x0F,0x12,0x13,0x16,0x17}`）。战斗退却选城 `0x08057AA8 -> 0x080A8724` 的
+  逐字节 object==table 检查因此通过。
 - `0x080273A8` appear-bushou（援軍/武将出現）apply 的 battle unit runtime-B 镜像物化
   已闭合：`_battle_ai_materialize_appear_bushou_080273a8` 构造 `BattleUnit` 时按投影
   `flags1a` 设 `battle_runtime_flags1a`（+0x1A）、按官 `+0x17` 设 `wait_recovery`，与主
@@ -846,10 +850,12 @@ runtime 结果。
   `audit_war_launch_defender_init_work_deploy_cap` 固定 COM `war_launch` init-work
   defender 行按 `GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5` 生成、mode-ring 终止且不指向未
   物化驻将（回归守卫可捕获旧的 11-slot cap）；
-  `audit_war_launch_source_city_soldiers_100_table_mirror_sync` /
-  `audit_officer_runtime_b_record_table_mirror_0805ad1c` 固定 normalize 与
-  war_launch 战略→战斗边界对 city `+0x16` 与 officer task field 的镜像同步及表切片/
-  object 缓存全宽强一致，使战后退却 `0x080A8724` 及追击 `0x0805AD1C` preflight 校验通过；
+  `audit_war_launch_city_record_table_mirror_sync`（本轮由原 `+0x16`-only 审计改名扩展）
+  固定 normalize（`repair_state_links`）与 war_launch 两条路径把每座城市对象的整条 0x5C 记录
+  镜像进中央表，断言 office slot `+0x0C`、gold `+0x12`、soldiers `+0x16` 三列发散均被 re-sync，
+  使战后退却选城 `0x08057AA8 -> 0x080A8724` 的逐字节 object==table 检查通过；
+  `audit_officer_runtime_b_record_table_mirror_0805ad1c` 固定 officer task field 镜像同步及
+  表切片/object 缓存全宽强一致，使追击 `0x0805AD1C` preflight 校验通过；
   C00C/C200 focused fixture 覆盖
   body/BL、chooser/widget/command、load-success init-work raw diff 和 executable
   C3FC→C200→BD8C bridge；BC54 fixture 覆盖 17 个 BL、三类 target、五个 reject
@@ -902,15 +908,16 @@ runtime 结果。
 - fixed-seed target-slot long-run：strategic planner/slot 逻辑在其声明范围内闭合
   （planner `4114`、决策 `2188`、RNG 请求 `772647`、slot/raw/chain invariant 均为
   0）；`gba_turn_regression.py --target-slots` 的 scenario=0 完整 36 个月通过，
-  scenario=1 step=1 date=194/12 推进过 `0x0802F7B4` 占据网格边界，停在
-  `0x080A8724 city 35 record/table mirrors diverged`。
+  scenario=1 推进过 `0x080A8724` city record/table 全量镜像边界，从 step=1 date=194/12 前进到
+  step=16 date=196/3，停在 `0x0801A8D0 officer-chain cycle at officer 57`。
 - all-scenario turn regression：`gba_turn_regression.py`（默认与 `--forbid-rom`）推进过
-  `0x080A8724` city `+0x16` 镜像、`0x0805C15C` appear-bushou unit `+0x1A`/`+0x17`、
+  `0x080A8724` city record 全量镜像、`0x0805C15C` appear-bushou unit `+0x1A`/`+0x17`、
   `0x0803FE9C` 多 appearing 官 mode-ring、`0x0805AD1C` officer runtime-B 表镜像、
-  `0x0805ACF8` appear-bushou 兵力投影、`0x080588EC` 待機武将退却以及 `0x0802F7B4` local-target
-  占据网格（仅已部署单位）七处边界，当前崩溃于下一边界
-  `0x080A8724 city 35 record/table mirrors diverged`（退却选城 `0x08057AA8 -> 0x080A8724`
-  的 city record `+0x16` record<->table 镜像发散，与 `--target-slots` 收敛于同一边界）。
+  `0x0805ACF8` appear-bushou 兵力投影、`0x080588EC` 待機武将退却、`0x0802F7B4` local-target
+  占据网格（仅已部署单位）以及 `0x080A8724` city record<->table 全量镜像等边界，当前崩溃于
+  下一边界 `0x0805ACF8 troop projection/raw mismatch for officer 36`（经 `0x0805746C` 追击扫描，
+  scenario 4）。`--forbid-rom` 与 `--target-slots` 现分别收敛于 `0x0805ACF8` 与 `0x0801A8D0`，
+  两处均为既有下游边界。
 - all-scenario full-game regression：`0/6` 在 600 个月内完成；六剧本最终
   owned/neutral 分别为 `4/39`、`3/40`、`2/41`、`3/40`、`0/43`、`18/25`。
   这是中立/空城 COM 路径仍开放的失败证据。

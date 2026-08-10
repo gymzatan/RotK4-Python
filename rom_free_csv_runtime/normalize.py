@@ -304,20 +304,23 @@ def _sync_city_garrison_summary(state: GameState, city: City) -> None:
     _sync_city_soldiers_raw_080a8724(city, total // 100)
 
 
-def _mirror_city_soldiers_100_to_table(state: GameState) -> None:
-    """Mirror every city's derived +0x16 soldiers/100 into the central city
-    runtime table so the object raw and ``state.gba_city_runtime_table_raw``
-    stay in sync.
+def _mirror_city_records_to_table(state: GameState) -> None:
+    """Mirror every city object's full runtime record into the central city
+    runtime table so ``city.gba_runtime_raw_record`` and
+    ``state.gba_city_runtime_table_raw`` stay byte-identical.
 
-    ``_sync_city_garrison_summary`` refreshes each city object's +0x16 from the
-    current garrison every turn, but the central table is only materialized once
-    at scenario load and then selectively patched, so its +0x16 drifts.  The
-    battle retreat-city selector (``0x080A8724`` via ``0x08057AA8``) reads the
-    central table and requires it to match the object mirror; without this sync a
-    source city whose garrison soldiers changed since load fails that check.
-    Only the +0x16 halfword is written here; every other field is already kept in
-    sync by its own mutation path, and the byte-level divergence is confined to
-    +0x16.
+    The ROM keeps a single city runtime table.  The Python model splits it into
+    the per-city object record (the live authoritative state that gameplay
+    mutates -- soldiers +0x16, gold +0x12, food +0x14, population +0x10, office
+    slots +0x0C/+0x0E, ...) and the central ``gba_city_runtime_table_raw`` table,
+    which is materialized once at scenario load and then only selectively
+    patched, so its live columns drift.  The battle retreat-city selector
+    (``0x080A8724`` via ``0x08057AA8``) reads the central table and requires it
+    to match the object mirror, so refresh the whole record here.  Structural
+    columns (next-city +0x00, owned-officer head +0x02/+0x03, owner +0x18) are
+    already kept equal to the object by their own table-committing paths, so
+    copying the full record leaves them unchanged and only re-syncs the drifting
+    live columns.
     """
     table = getattr(state, "gba_city_runtime_table_raw", b"")
     if not isinstance(table, (bytes, bytearray)) or not table:
@@ -328,13 +331,12 @@ def _mirror_city_soldiers_100_to_table(state: GameState) -> None:
         cid = int(getattr(city, "id", -1))
         if cid < 0:
             continue
-        off = cid * GBA_CITY_RUNTIME_RECORD_SIZE + GBA_CITY_SOLDIERS_OFFSET
-        if off + 2 > len(tbl):
+        off = cid * GBA_CITY_RUNTIME_RECORD_SIZE
+        if off + GBA_CITY_RUNTIME_RECORD_SIZE > len(tbl):
             continue
         raw = _raw_bytes(getattr(city, "gba_runtime_raw_record", b""), GBA_CITY_RUNTIME_RECORD_SIZE)
-        soldiers_raw = raw[GBA_CITY_SOLDIERS_OFFSET:GBA_CITY_SOLDIERS_OFFSET + 2]
-        if tbl[off:off + 2] != soldiers_raw:
-            tbl[off:off + 2] = soldiers_raw
+        if tbl[off:off + GBA_CITY_RUNTIME_RECORD_SIZE] != raw:
+            tbl[off:off + GBA_CITY_RUNTIME_RECORD_SIZE] = raw
             changed = True
     if changed:
         state.gba_city_runtime_table_raw = bytes(tbl)
@@ -444,7 +446,7 @@ def repair_state_links(state: GameState) -> dict[str, int]:
         _sync_city_garrison_summary(state, city)
         if int(city.draft_pool) != before:
             counts["draft_pool"] += 1
-    _mirror_city_soldiers_100_to_table(state)
+    _mirror_city_records_to_table(state)
     return counts
 
 

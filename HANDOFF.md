@@ -129,11 +129,14 @@ git merge-base --is-ancestor 9339834500003ac983e4f8fba7b73c5f7334a34a HEAD
   判定，`battle_gameplay_audit.py` 新增
   `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc`。
 
-近几轮已闭合六处战场 COM record<->table 镜像/物化/接链边界，使 turn regression 深入
-多场 COM 战争：(1) war_launch source city 的 city record `+0x16`
-（`CITY_RT_SOLDIERS_100`）镜像同步（`normalize._mirror_city_soldiers_100_to_table`，
-在 `repair_state_links` 末尾与 `gba_war_launch_apply` materialize 之后调用，关闭
-`0x080A8724`）；(2) `0x080273A8` appear-bushou（援軍/武将出現）apply 的 battle unit
+近几轮已闭合多处战场 COM record<->table 镜像/物化/接链边界，使 turn regression 深入
+多场 COM 战争：(1) 退却选城 `0x08057AA8 -> 0x080A8724` 的 city record<->table **整条 0x5C
+记录**镜像同步（`normalize._mirror_city_records_to_table`，在 `repair_state_links` 末尾与
+`gba_war_launch_apply` 战斗场景读表前调用）：ROM 只有单张 city table（`0x080A8188`），Python 的
+对象记录与中央表两份镜像会因 office-slot setter `0x080A8458`（含 `0x080097AC` 清離任軍師 `+0x0C`）
+与金/粮 op 只写对象而漂移；全量镜像使退却选城逐字节 object==table 检查通过，文件级探针证明实际
+改写偏移恒为 office/gold/soldiers 列、从不改结构列，关闭 `0x080A8724`；(2) `0x080273A8`
+appear-bushou（援軍/武将出現）apply 的 battle unit
 runtime-B 镜像物化：`_battle_ai_materialize_appear_bushou_080273a8` 构造 `BattleUnit`
 时漏设 `battle_runtime_flags1a`（+0x1A）与 `wait_recovery`（+0x17），补设后与主部署
 物化路径一致，关闭 `0x0805C15C`（wait-recovery action-ended 谓词

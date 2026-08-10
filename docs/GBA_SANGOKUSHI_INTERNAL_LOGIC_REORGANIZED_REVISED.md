@@ -16082,6 +16082,16 @@ while True:
       固定为 `0x080579C4/0x080579EE -> 0x080A8724`。全 ROM direct caller 只有
       `0x08057C9E/0x080585AA/0x080588D6/0x08059BFE/0x0805A222`。
 
+      - `0x080A8724(city)` 读的是 ROM 唯一一张 city runtime table（`0x080A8188(city)`
+        指针，每条 0x5C）里该城的 `+0x16`。该表是 gameplay 全程读写的单一 live 结构。
+        Python 把它拆成 per-city 对象记录 `city.gba_runtime_raw_record` 与中央表
+        `state.gba_city_runtime_table_raw` 两份镜像：office-slot setter
+        `0x080A8458/0x080A8408`（含 `0x080097AC` 清離任軍師 `+0x0C`）与金/粮 op 只写对象，
+        故对象的活跃列（`+0x0C/+0x0E/+0x12/+0x14/+0x16`）会相对中央表漂移。退却选城
+        建模因此要求两份镜像逐字节一致，由 `normalize._mirror_city_records_to_table` 在
+        `repair_state_links` 末尾与 `gba_war_launch_apply` 读表前，把每城对象整条 0x5C
+        记录刷进中央表来保证（结构列 `+0x00/+0x02/+0x03/+0x18` 本就一致、复制无影响）。
+
 工程上已经可以把 `退却` 单独建模成：
 
 - `抗戦 / 退却` top split

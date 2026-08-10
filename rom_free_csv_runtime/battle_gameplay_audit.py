@@ -17368,20 +17368,25 @@ def audit_war_launch_records_keep_visible_history() -> None:
         raise AssertionError("war launch history lost its latest visible event")
 
 
-def audit_war_launch_source_city_soldiers_100_table_mirror_sync() -> None:
-    """Both normalize (repair_state_links) and COM war_launch must mirror a city's
-    derived soldiers (+0x16, CITY_RT_SOLDIERS_100) into the central city runtime
-    table so the strict retreat-city selector (0x08057AA8 -> 0x080A8724) reads
-    matching object/table mirrors.
+def audit_war_launch_city_record_table_mirror_sync() -> None:
+    """Both normalize (repair_state_links) and COM war_launch must mirror every
+    city's full runtime record into the central city runtime table so the strict
+    retreat-city selector (0x08057AA8 -> 0x080A8724) reads byte-identical
+    object/table mirrors.
 
-    Regression guard for the fix where war_launch reduced only the source city's
-    object soldiers (+0x16) and left the central table stale, crashing the strict
-    resolver ("0x080A8724 city N record/table mirrors diverged").  Only +0x16 is
-    mirrored; the city head/chain (+0x02/+0x03) mirrors stay untouched.  ROM-free:
-    build_scenario + normalize + war_launch are CSV/model only.
+    Regression guard for the fix where gameplay reduced/updated only a city's
+    object record and left the central table stale, crashing the strict resolver
+    ("0x080A8724 city N record/table mirrors diverged").  The drift is not
+    confined to soldiers (+0x16): office slots (+0x0C, cleared by 0x080097AC when
+    a deployed advisor leaves) and resource columns (gold +0x12, food +0x14) also
+    drift, so the whole record is mirrored (structural columns already match and
+    are left unchanged).  ROM-free: build_scenario + normalize + war_launch are
+    CSV/model only.
     """
     record_size = int(normalize_module.GBA_CITY_RUNTIME_RECORD_SIZE)
     soldiers_off = int(normalize_module.GBA_CITY_SOLDIERS_OFFSET)
+    gold_off = 0x12
+    office_off = 0x0C
 
     def table_slice(state, cid: int) -> bytes:
         table = bytes(getattr(state, "gba_city_runtime_table_raw", b"") or b"")
@@ -17400,7 +17405,10 @@ def audit_war_launch_source_city_soldiers_100_table_mirror_sync() -> None:
             return -1
         return int.from_bytes(raw[soldiers_off:soldiers_off + 2], "little")
 
-    # Part 1: normalize_state (repair_state_links) mirrors every city's +0x16.
+    # Part 1: normalize_state (repair_state_links) mirrors every city's full
+    # runtime record.  Diverge three distinct live columns (soldiers +0x16, gold
+    # +0x12, office slot +0x0C) in the central table and require normalize to
+    # re-sync the whole record from the authoritative object mirror.
     state = build_scenario(0)
     normalize_cid = -1
     for city in list(getattr(state, "cities", []) or []):
@@ -17411,21 +17419,25 @@ def audit_war_launch_source_city_soldiers_100_table_mirror_sync() -> None:
         raise AssertionError("no owned garrisoned city found to exercise the +0x16 normalize mirror")
     normalize_city = state.get_city(normalize_cid)
     stale_table = bytearray(bytes(getattr(state, "gba_city_runtime_table_raw", b"") or b""))
-    stale_off = normalize_cid * record_size + soldiers_off
-    stale_value = (int.from_bytes(stale_table[stale_off:stale_off + 2], "little") + 0x123) & 0xFFFF
-    stale_table[stale_off:stale_off + 2] = stale_value.to_bytes(2, "little")
+    base = normalize_cid * record_size
+    for col in (soldiers_off, gold_off, office_off):
+        pos = base + col
+        poisoned = (int.from_bytes(stale_table[pos:pos + 2], "little") + 0x123) & 0xFFFF
+        stale_table[pos:pos + 2] = poisoned.to_bytes(2, "little")
     state.gba_city_runtime_table_raw = bytes(stale_table)
-    if table_soldiers(state, normalize_cid) == object_soldiers(normalize_city):
-        raise AssertionError("failed to create a stale +0x16 table divergence for the normalize guard")
+    normalize_object = bytes(getattr(normalize_city, "gba_runtime_raw_record", b"") or b"")
+    if table_slice(state, normalize_cid) == normalize_object:
+        raise AssertionError("failed to create a stale record/table divergence for the normalize guard")
     normalize_module.normalize_state(state)
-    if table_soldiers(state, normalize_cid) != object_soldiers(normalize_city):
+    normalize_object = bytes(getattr(normalize_city, "gba_runtime_raw_record", b"") or b"")
+    if table_slice(state, normalize_cid) != normalize_object:
         raise AssertionError(
-            f"normalize_state did not mirror city {normalize_cid} +0x16 into the central table: "
-            f"table={table_soldiers(state, normalize_cid)} object={object_soldiers(normalize_city)}"
+            f"normalize_state did not mirror city {normalize_cid} full record into the central table: "
+            f"table={table_slice(state, normalize_cid).hex()} object={normalize_object.hex()}"
         )
 
-    # Part 2: COM war_launch mirrors the reduced source city +0x16 before the
-    # immediate battle scene's retreat-city selector reads it.
+    # Part 2: COM war_launch mirrors the full source-city record (and every other
+    # city) before the immediate battle scene's retreat-city selector reads it.
     _reset_rng()
     set_language("chs")
     state = build_scenario(1)
@@ -17456,7 +17468,7 @@ def audit_war_launch_source_city_soldiers_100_table_mirror_sync() -> None:
         mode_selector=commands_module.GBA_WAR_COM_ACTIVE_MODE_SELECTOR,
     )
     if not bool(launch.get("battle_scene_ready", False)):
-        raise AssertionError(f"war_launch +0x16 mirror fixture failed: {launch}")
+        raise AssertionError(f"war_launch record-mirror fixture failed: {launch}")
     src_obj = bytes(getattr(source_city, "gba_runtime_raw_record", b"") or b"")
     if len(src_obj) != record_size or src_obj != table_slice(state, 37):
         raise AssertionError(
@@ -17470,7 +17482,7 @@ def audit_war_launch_source_city_soldiers_100_table_mirror_sync() -> None:
         obj = bytes(getattr(city, "gba_runtime_raw_record", b"") or b"")
         if len(obj) == record_size and obj != table_slice(state, cid):
             raise AssertionError(
-                f"war_launch left city {cid} object/table mirrors diverged (+0x16 sync incomplete)"
+                f"war_launch left city {cid} object/table mirrors diverged (record sync incomplete)"
             )
 
 
@@ -17572,7 +17584,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("war_launch_defender_init_work_deploy_cap", audit_war_launch_defender_init_work_deploy_cap),
     ("com_prelaunch_remove_and_neutral_city_insert_08009924", audit_com_prelaunch_remove_and_neutral_city_insert_08009924),
     ("war_launch_records_keep_visible_history", audit_war_launch_records_keep_visible_history),
-    ("war_launch_source_city_soldiers_100_table_mirror_sync", audit_war_launch_source_city_soldiers_100_table_mirror_sync),
+    ("war_launch_city_record_table_mirror_sync", audit_war_launch_city_record_table_mirror_sync),
     ("officer_runtime_b_record_table_mirror_0805ad1c", audit_officer_runtime_b_record_table_mirror_0805ad1c),
     ("battle_ai_appear_bushou_troop_gauge_0805ad1c", audit_battle_ai_appear_bushou_troop_gauge_0805ad1c),
     ("battle_ai_retreat_waiting_officer_apply_080588ec", audit_battle_ai_retreat_waiting_officer_apply_080588ec),

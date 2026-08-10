@@ -9579,19 +9579,21 @@ def gba_war_launch_apply(
         )
 
     # Native keeps a single backing city runtime table.  The source finalizer
-    # reduced the source city soldiers (+0x16) above and defender materialization
-    # can reduce the target city, but both mutate only the object mirror.  Mirror
-    # the derived soldiers (+0x16) column back into the central city runtime table
-    # before the immediate battle scene reads it, so the retreat-city selector
-    # (0x08057AA8 -> 0x080A8724) sees matching object/table mirrors.  Only +0x16
-    # is written; the city head/chain (+0x02/+0x03) mirrors are already kept in
-    # sync by their own owned-officer paths.
+    # (officer removal via 0x080097AC, which also clears an emptied office slot
+    # +0x0C/+0x0E) and defender materialization reduce soldiers (+0x16) and touch
+    # other live columns, but all of them mutate only the per-city object mirror.
+    # Mirror every city's full runtime record back into the central city runtime
+    # table before the immediate battle scene reads it, so the retreat-city
+    # selector (0x08057AA8 -> 0x080A8724) sees matching object/table mirrors for
+    # every drifting live column (soldiers +0x16, gold +0x12, food +0x14, office
+    # slots +0x0C/+0x0E, ...).  Structural columns already match the object and
+    # are left unchanged by the copy.
     if state is not None:
         try:
-            from .normalize import _mirror_city_soldiers_100_to_table
+            from .normalize import _mirror_city_records_to_table
         except Exception:  # pragma: no cover - standalone uploaded-file layout
-            from normalize import _mirror_city_soldiers_100_to_table  # type: ignore
-        _mirror_city_soldiers_100_to_table(state)
+            from normalize import _mirror_city_records_to_table  # type: ignore
+        _mirror_city_records_to_table(state)
 
     battle_route_work: dict[str, object] = {}
     if selected:
