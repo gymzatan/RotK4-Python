@@ -2070,6 +2070,13 @@ def gba_battle_defeat_apply_tail_shell(state: Any, officer_id: int, *, reason: s
 
 
 def _occupied_by_xy(state: Any) -> dict[tuple[int, int], tuple[Any, Any | None, int]]:
+    # Battle-map occupancy mirrors the ROM cell->officer map (0x0200F466), which
+    # is populated only by units deployed for the current battle and rebuilt each
+    # battle.  In the Python model that deployed set is exactly ``battle.units``
+    # (war_launch materialize + appear-bushou).  A non-deployed officer is never
+    # on the map, even if stale ``battle_runtime_x/y`` / ``battle_runtime_b12``
+    # attributes or a stale runtime-B record survive from a prior battle, so we do
+    # not add unit-less officers here.
     out: dict[tuple[int, int], tuple[Any, Any | None, int]] = {}
     battle = _battle(state)
     if battle is not None:
@@ -2081,12 +2088,6 @@ def _occupied_by_xy(state: Any) -> dict[tuple[int, int], tuple[Any, Any | None, 
             x, y = _unit_xy(state, off, unit)
             if gba_battle_route_valid_cell(x, y) and _troops(state, off, unit) > 0:
                 out[(x, y)] = (off, unit, _battle_side(state, off, unit))
-    for off in list(getattr(state, 'officers', []) or []):
-        x, y = _unit_xy(state, off, None)
-        if not gba_battle_route_valid_cell(x, y) or _troops(state, off, None) <= 0:
-            continue
-        if (x, y) not in out:
-            out[(x, y)] = (off, _find_battle_unit(state, int(getattr(off, 'id', -1))), _battle_side(state, off, None))
     return out
 
 

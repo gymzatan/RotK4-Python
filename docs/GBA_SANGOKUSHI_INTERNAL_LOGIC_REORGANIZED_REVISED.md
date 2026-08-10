@@ -8959,6 +8959,15 @@ for idx in 0..mode-1:
       朝向或 route-work。攻击成立后的命中、互伤、伤害、击破、readiness/action-ended
       和 cost 全由 `0x08028CF0` 写入；focused raw diff 证明 F7B4 没有另加 runtime-A、
       battle-global、位置、朝向或 route-work 写入
+    - automatic 分支扫描的候选 `id_list` 恒为**已部署单位**：`0x0804D724 -> 0x0804D368 ->
+      0x0804D2F0 -> 0x0803DF98` 逐格从战场占据网格 `0x0200F466`（= `0x0200F450 + 0x16`）读取
+      occupant，而占据网格只由 `0x0803E078(officer, present_flag)` 按 `get_unit_xy(officer)`
+      逐单位写入（部署/移动驱动），每场战斗重建；未部署预备武将永不上网格，因此 automatic
+      分支不会遇到无单位候选。Python `_occupied_by_xy` 据此恒等于 `battle.units`（war_launch
+      materialize + appear-bushou 的部署集），不得用武将的陈旧 `battle_runtime_x/y`/
+      `battle_runtime_b12` 属性或陈旧 runtime-B 记录把非部署官加入占据集；该 helper 的
+      assault follow-up placement、`_unit_at_xy`（`0x0803DF98` occupant 查询）、coop-helper
+      builder（`0x0804D658`）与 local enemy list（`0x0804D724`）四处调用均为占据网格语义
     - `0x0803090C` 的可选攻击提示也是显式输入：只有 local target 非空、linked-root
       readiness 非零且 actor 不是 siege 时才调用 `0x080B0108`；返回非零才进入
       F7B4，返回零只拒绝攻击。manual chooser 随后取消时同样不改走其他目标。无论

@@ -9523,6 +9523,73 @@ def audit_battle_ai_retreat_waiting_officer_apply_080588ec() -> None:
         )
 
 
+def audit_battle_occupancy_deployed_units_only_0802f7b4() -> None:
+    # The ROM battle occupancy map (0x0200F466) is deployment-based: only units
+    # deployed for the current battle are on the map.  A non-deployed officer with
+    # stale battle_runtime_x/y / battle_runtime_b12 attributes OR a stale runtime-B
+    # record (surviving from a prior battle) must never appear on the map, or the
+    # local-target dispatch 0x0802F7B4 would list it and crash (no BattleUnit).
+    fx = _new_fixture(attacker_count=1, defender_count=1, troops_100=20, source_soldiers_100=500)
+    state = fx.state
+    battle = fx.battle
+    unit_ids = {int(getattr(u, "officer_id", getattr(u, "id", -1))) for u in list(getattr(battle, "units", []) or [])}
+    reserve = next(
+        (o for o in list(getattr(state, "officers", []) or [])
+         if int(getattr(o, "id", -1)) not in unit_ids and bool(getattr(o, "is_alive", True))),
+        None,
+    )
+    if reserve is None:
+        raise AssertionError("0x0802F7B4 occupancy fixture has no non-deployed officer")
+    rid = int(reserve.id)
+    occ_before = battle_contact_module._occupied_by_xy(state)
+    free_cell = None
+    for yy in range(1, 10):
+        for xx in range(2, 18):
+            if (xx, yy) not in occ_before:
+                free_cell = (xx, yy)
+                break
+        if free_cell is not None:
+            break
+    if free_cell is None:
+        raise AssertionError("0x0802F7B4 occupancy fixture found no free cell")
+    fx_x, fx_y = free_cell
+
+    def _reserve_on_map(occ: dict) -> bool:
+        return any(int(getattr(entry[0], "id", -1)) == rid for entry in occ.values())
+
+    # Case 1: stale ATTRIBUTES (valid coords + troops) with a reset record (0,0,0).
+    reserve.battle_runtime_x = fx_x
+    reserve.battle_runtime_y = fx_y
+    reserve.battle_runtime_b12 = 2400
+    reserve.unit_soldiers = 2400
+    rec = bytearray(bytes(getattr(reserve, "gba_runtime_b_raw_record", b"") or b""))
+    if len(rec) != 0x1C:
+        rec = bytearray(0x1C)
+    rec[0x0A] = 0
+    rec[0x0B] = 0
+    rec[0x12:0x14] = b"\x00\x00"
+    reserve.gba_runtime_b_raw_record = bytes(rec)
+    if _reserve_on_map(battle_contact_module._occupied_by_xy(state)):
+        raise AssertionError("stale-attribute non-deployed officer wrongly placed on the occupancy map")
+
+    # Case 2: stale RECORD (valid coords + troops) with no BattleUnit.
+    rec2 = bytearray(bytes(reserve.gba_runtime_b_raw_record))
+    rec2[0x0A] = fx_x
+    rec2[0x0B] = fx_y
+    rec2[0x12:0x14] = (2400).to_bytes(2, "little")
+    reserve.gba_runtime_b_raw_record = bytes(rec2)
+    if _reserve_on_map(battle_contact_module._occupied_by_xy(state)):
+        raise AssertionError("stale-record non-deployed officer wrongly placed on the occupancy map")
+
+    # The local enemy list (0x0804D724) only ever offers materialized battle units
+    # as targets, so the automatic 0x0802F7B4 branch never scans a unit-less id.
+    listing = battle_contact_module.gba_battle_local_enemy_list(state, int(getattr(fx.actor, "id", -1)))
+    for cand in tuple(listing.get("candidates", ()) or ()):
+        cid = int(cand.get("officer_id", -1))
+        if battle_contact_module._find_battle_unit(state, cid) is None:
+            raise AssertionError(f"0x0802F7B4 local enemy list included unit-less officer {cid}")
+
+
 def audit_battle_ai_make_away_08026590() -> None:
     fx = _new_fixture(attacker_count=1, defender_count=1, troops_100=20, source_soldiers_100=500)
     source_city_id = int(getattr(fx.state, "gba_last_war_src_city_id", -1))
@@ -17515,6 +17582,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("move_enemy_occupant_0805c68c_block", audit_move_enemy_occupant_0805c68c_block),
     ("move_occupant_side_from_battle_class_0805c68c", audit_move_occupant_side_from_battle_class_0805c68c),
     ("local_target_dispatch_0802f7b4", audit_local_target_dispatch_0802f7b4),
+    ("battle_occupancy_deployed_units_only_0802f7b4", audit_battle_occupancy_deployed_units_only_0802f7b4),
     ("lightning_08055cbc_08056340", audit_lightning_08055cbc_08056340),
     ("ceasefire_negotiation_08059108_0805a528", audit_ceasefire_negotiation_08059108_0805a528),
     ("player_immediate_retreat_08057008", audit_player_immediate_retreat_08057008),

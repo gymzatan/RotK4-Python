@@ -272,6 +272,15 @@ fixture 固定：ROM 证明 `0x08058BAC` 的 `0x0800A9E4(0x10)` 待機武将与 
 `_battle_ai_battle_class_set_0805bc70(officer, 0)` 后断言 `+0x1A=0x0100`；最后断言追击
 preflight 读表 `+0x12` 与投影 `_troops` 同为 `0`。`audit_battle_ai_make_away_08026590` 现走
 完整 `0x080588EC`（`apply_addr = 0x080588EC`）。
+`0x0802F7B4` local-target dispatch 的 automatic 分支候选来源由
+`audit_battle_occupancy_deployed_units_only_0802f7b4` fixture 固定：战场占据网格 `0x0200F466`
+由 `0x0803E078(officer, present_flag)` 按 `get_unit_xy` 逐单位写入（部署/移动驱动），只含当前
+战斗部署单位，`0x0802F7B4` 的候选表由 `0x0804D724 -> 0x0804D368 -> 0x0804D2F0 -> 0x0803DF98`
+逐格从占据网格读取。fixture 取一名非部署预备武将，Case 1 写陈旧 `battle_runtime_x/y`/
+`battle_runtime_b12` 属性并重置 runtime-B 记录、Case 2 写陈旧 runtime-B 记录（坐标+兵力）但无
+`BattleUnit`，两种情形都断言该武将不出现在 `_occupied_by_xy`；再断言 `gba_battle_local_enemy_list`
+（`0x0804D724`）的候选恒为已物化单位，故 automatic `0x0802F7B4` 不会扫描到无 `BattleUnit`
+的候选 id。
 strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 call-site BL、
 两个 direct caller 和 saved-LR；side `1` 执行 mode `0..5`，只读取 mode `4/5` head。
 有城形态以 mode `4` active→inactive 链固定 saved-next、inactive selector 零调用、
