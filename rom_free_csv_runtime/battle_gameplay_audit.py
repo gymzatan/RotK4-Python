@@ -9443,6 +9443,86 @@ def audit_battle_ai_appear_bushou_troop_gauge_0805ad1c() -> None:
         )
 
 
+def audit_battle_ai_retreat_waiting_officer_apply_080588ec() -> None:
+    # 0x08058BAC moves each 0x0800A9E4(0x10) waiting officer via 0x080588EC, whose
+    # 0x0805CD38 reset zeroes runtime-B +0x12 (0x0805AD1C(officer, 0) at 0x0805CD8E)
+    # BEFORE the 0x0805746C pursuit, so a non-deployed reserve takes no pursuit
+    # casualties (0x0805ACF8 reads +0x12 == 0) while its strategic army is
+    # preserved.  0x0805BC70(officer, 0) sets battle class 0 (+0x1A = 0x0100).
+    from rotk_game.data import officer_runtime as ort
+
+    stride = int(ort.GBA_OFFICER_RUNTIME_B_STRIDE)
+    id_min = int(ort.GBA_OFFICER_RUNTIME_ID_MIN)
+    fx = _new_fixture(attacker_count=1, defender_count=1, troops_100=20, source_soldiers_100=800)
+    source_city_id = int(getattr(fx.state, "gba_last_war_src_city_id", -1))
+    source_city = fx.state.get_city(source_city_id)
+    if source_city is None:
+        raise AssertionError("0x080588EC fixture source city missing")
+    _force_battle_work_context(fx, city_id=source_city_id, mode=0)
+    attacker_force_id = int(getattr(fx.attackers[0][0], "force_id", -1))
+    resident = _prepare_waiting_resident(fx, source_city_id, force_id=attacker_force_id, soldiers=2233)
+    oid = int(resident.id)
+    start = (oid - id_min) * stride
+
+    def _slice() -> bytes:
+        tbl = bytes(getattr(fx.state, "gba_officer_runtime_b_table_raw", b"") or b"")
+        return tbl[start:start + stride]
+
+    def _rec() -> bytes:
+        return bytes(getattr(resident, "gba_runtime_b_raw_record", b"") or b"")
+
+    # Crash precondition (like officer 97): a non-deployed reserve whose battle
+    # troop gauge is unset while its strategic army is large.
+    resident.battle_runtime_b12 = -1
+    if _rec() != _slice():
+        raise AssertionError("0x080588EC fixture: reserve object/table mirror diverged before reset")
+    if int.from_bytes(_slice()[0x12:0x14], "little") != 0:
+        raise AssertionError("0x080588EC fixture: reserve should start with runtime-B +0x12 == 0")
+    if battle_loop_module._troops(resident, None) != 2233:
+        raise AssertionError("0x080588EC fixture: reserve strategic army should project as 2233 (mismatch precondition)")
+
+    # 0x0805CD38 reset: +0x12 -> 0 (battle troops), unit_soldiers preserved.
+    battle_loop_module._battle_ai_officer_runtime_reset_0805cd38(fx.state, resident)
+    slc = _slice()
+    if _rec() != slc:
+        raise AssertionError("0x0805CD38 reset left object/table diverged")
+    if slc[0x0A] != 0xFF or slc[0x0B] != 0xFF:
+        raise AssertionError("0x0805CD38 did not reset battle (x, y) to 0xFF/0xFF")
+    if slc[0x0C:0x0E] != b"\xff\xff" or slc[0x0E:0x10] != b"\xff\xff":
+        raise AssertionError("0x0805CD38 did not reset mode-next/linked-next to 0xFFFF")
+    if int.from_bytes(slc[0x10:0x12], "little") != oid:
+        raise AssertionError("0x0805CD38 did not set linked-root = self")
+    for off in (0x12, 0x13, 0x14, 0x15, 0x16, 0x18, 0x1A, 0x1B):
+        if slc[off] != 0:
+            raise AssertionError(f"0x0805CD38 did not zero runtime-B +0x{off:02X}")
+    if int(getattr(resident, "battle_runtime_b12")) != 0:
+        raise AssertionError("0x0805CD38 did not set battle_runtime_b12 = 0")
+    if int(getattr(resident, "unit_soldiers")) != 2233:
+        raise AssertionError("0x0805CD38 must preserve the reserve's strategic army (unit_soldiers)")
+
+    # 0x0805BC70(officer, 0): battle class 0 -> +0x1A = 0x0100.
+    battle_loop_module._battle_ai_battle_class_set_0805bc70(fx.state, resident, 0)
+    slc = _slice()
+    if _rec() != slc:
+        raise AssertionError("0x0805BC70 left object/table diverged")
+    if int.from_bytes(slc[0x1A:0x1C], "little") != 0x0100:
+        raise AssertionError(
+            f"0x0805BC70(0) must set +0x1A = 0x0100, got {int.from_bytes(slc[0x1A:0x1C], 'little'):#06x}"
+        )
+
+    # The retreat pursuit preflight now reads +0x12 == projection (both 0), so the
+    # 0x0805ACF8 troop mismatch cannot fire for a reset reserve.
+    _poid, _ptable, precord, _pstart = battle_loop_module._battle_ai_runtime_b_record_preflight(
+        fx.state, resident, label="0x0805AD1C"
+    )
+    raw_troops = int.from_bytes(precord[0x12:0x14], "little")
+    projected = battle_loop_module._troops(resident, None)
+    if raw_troops != 0 or projected != 0 or raw_troops != projected:
+        raise AssertionError(
+            f"0x0805ACF8 preflight not consistent after 0x0805CD38 reset: raw={raw_troops} projected={projected}"
+        )
+
+
 def audit_battle_ai_make_away_08026590() -> None:
     fx = _new_fixture(attacker_count=1, defender_count=1, troops_100=20, source_soldiers_100=500)
     source_city_id = int(getattr(fx.state, "gba_last_war_src_city_id", -1))
@@ -17428,6 +17508,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("war_launch_source_city_soldiers_100_table_mirror_sync", audit_war_launch_source_city_soldiers_100_table_mirror_sync),
     ("officer_runtime_b_record_table_mirror_0805ad1c", audit_officer_runtime_b_record_table_mirror_0805ad1c),
     ("battle_ai_appear_bushou_troop_gauge_0805ad1c", audit_battle_ai_appear_bushou_troop_gauge_0805ad1c),
+    ("battle_ai_retreat_waiting_officer_apply_080588ec", audit_battle_ai_retreat_waiting_officer_apply_080588ec),
     ("move", audit_move),
     ("direct_move_08030194", audit_direct_move_08030194),
     ("move_optional_contact_output", audit_move_optional_contact_output),

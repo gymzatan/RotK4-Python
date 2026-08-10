@@ -9922,10 +9922,9 @@ def _try_battle_ai_make_away_08026590(
     if resident is None:
         gate['reason'] = 'resident_missing'
         return False
-    move = _battle_ai_move_single_officer_to_city_0805746c(state, resident, target_city_id)
+    move = _battle_ai_retreat_waiting_officer_apply_080588ec(state, resident, target_city_id, battle=battle)
     if not bool(move.get('ok', False)):
         return False
-    move = {**dict(move), 'apply_addr': GBA_BATTLE_RETREAT_WAITING_OFFICER_APPLY_ADDR}
     ax, ay = _unit_xy(actor, actor_unit)
     _record_action(actions, GbaBattleSceneAction(
         round_no=int(round_no),
@@ -10567,6 +10566,124 @@ def _battle_ai_move_officer_to_city_0805746c(
             'moved_officers': tuple(moved),
         },
         'native_pursuit_post_message_pending': False,
+    }
+
+
+def _battle_ai_officer_runtime_reset_0805cd38(state: Any, officer: Any) -> bytes:
+    """Model ``0x0805CD38``: reset one officer's battle runtime-B record.
+
+    Mirrors the exact reset that the settlement path (``0x0805EA54``) applies via
+    ``0x0805CD38``: linked-root ``+0x10`` -> self, battle ``(x, y)`` -> 0xFF/0xFF,
+    mode-next ``+0x0C`` and linked-next ``+0x0E`` -> 0xFFFF, troop gauge ``+0x12``
+    -> 0 (``0x0805AD1C(officer, 0)`` at ``0x0805CD8E``), fire-side ``+0x14/+0x15``
+    -> 0, readiness ``+0x16`` -> 0, ``+0x18`` -> 0, flags1a ``+0x1A`` -> 0.
+    ``+0x08/+0x09/+0x17`` and every strategic field are preserved; the officer's
+    strategic army (``unit_soldiers``) is NOT touched, because a reserve keeps its
+    army when it retreats to a city.  Record, central table, and the projected
+    attributes stay in sync.
+    """
+    oid = int(getattr(officer, 'id', -1))
+    if state is None or not 1 <= oid <= 400:
+        raise ValueError('0x0805CD38 runtime reset requires materialized state and officer')
+    table_value = getattr(state, 'gba_officer_runtime_b_table_raw', b'')
+    if not isinstance(table_value, (bytes, bytearray, memoryview)) or len(bytes(table_value)) != 400 * 0x1C:
+        raise ValueError('0x0805CD38 runtime reset requires the 0x2C00-byte runtime-B table')
+    record_value = getattr(officer, 'gba_runtime_b_raw_record', b'')
+    if not isinstance(record_value, (bytes, bytearray, memoryview)) or len(bytes(record_value)) != 0x1C:
+        raise ValueError('0x0805CD38 runtime reset requires a 0x1C-byte officer runtime-B record')
+    start = (oid - 1) * 0x1C
+    table = bytearray(bytes(table_value))
+    if bytes(record_value) != bytes(table[start:start + 0x1C]):
+        raise ValueError('0x0805CD38 officer runtime-B record/table mirrors diverged')
+    rec = bytearray(bytes(record_value))
+    rec[0x0A] = 0xFF
+    rec[0x0B] = 0xFF
+    rec[0x0C:0x0E] = b'\xFF\xFF'
+    rec[0x0E:0x10] = b'\xFF\xFF'
+    rec[0x10:0x12] = (oid & 0xFFFF).to_bytes(2, 'little')
+    rec[0x12:0x14] = b'\x00\x00'
+    rec[0x14] = 0
+    rec[0x15] = 0
+    rec[0x16] = 0
+    rec[0x18] = 0
+    rec[0x1A:0x1C] = b'\x00\x00'
+    table[start:start + 0x1C] = rec
+    state.gba_officer_runtime_b_table_raw = bytes(table)
+    officer.gba_runtime_b_raw_record = bytes(rec)
+    officer.battle_runtime_x = 0xFF
+    officer.battle_runtime_y = 0xFF
+    officer.battle_runtime_mode_next_officer_id = -1
+    officer.linked_next_officer_id = -1
+    officer.linked_root_officer_id = oid
+    officer.battle_runtime_b12 = 0
+    officer.battle_runtime_b14 = 0
+    officer.battle_runtime_b15 = 0
+    officer.battle_runtime_b16 = 0
+    officer.battle_runtime_b18 = 0
+    officer.battle_runtime_flags1a = 0x0000
+    officer.battle_entry_battle_class = -1
+    return bytes(rec)
+
+
+def _battle_ai_battle_class_set_0805bc70(state: Any, officer: Any, class_value: int) -> int:
+    """Model ``0x0805BC70(officer, class)``: clear runtime-B ``+0x1A`` class bits
+    ``0x0700`` then set ``0x081E4B5C[class] = (class + 1) << 8``.  ``0x080588EC``
+    calls it with ``class = 0`` (歩兵), so ``+0x1A`` becomes ``0x0100`` after the
+    preceding ``0x0805CD38`` reset.  Record, central table, and attributes stay in
+    sync.  ``0x0805B95C/0x0805B99C`` operate on the officer directly, which is the
+    linked root after the reset.
+    """
+    oid = int(getattr(officer, 'id', -1))
+    if state is None or not 1 <= oid <= 400:
+        raise ValueError('0x0805BC70 battle-class set requires materialized state and officer')
+    table_value = getattr(state, 'gba_officer_runtime_b_table_raw', b'')
+    if not isinstance(table_value, (bytes, bytearray, memoryview)) or len(bytes(table_value)) != 400 * 0x1C:
+        raise ValueError('0x0805BC70 battle-class set requires the 0x2C00-byte runtime-B table')
+    record_value = getattr(officer, 'gba_runtime_b_raw_record', b'')
+    if not isinstance(record_value, (bytes, bytearray, memoryview)) or len(bytes(record_value)) != 0x1C:
+        raise ValueError('0x0805BC70 battle-class set requires a 0x1C-byte officer runtime-B record')
+    cls = int(class_value) & 0x07
+    if cls > 5:
+        raise ValueError(f'0x0805BC70 battle-class {cls} is outside the 0x081E4B5C table (0..5)')
+    start = (oid - 1) * 0x1C
+    table = bytearray(bytes(table_value))
+    if bytes(record_value) != bytes(table[start:start + 0x1C]):
+        raise ValueError('0x0805BC70 officer runtime-B record/table mirrors diverged')
+    rec = bytearray(bytes(record_value))
+    flags = int.from_bytes(rec[0x1A:0x1C], 'little')
+    flags = (flags & ~0x0700) | (((cls + 1) << 8) & 0x0700)
+    rec[0x1A:0x1C] = (flags & 0xFFFF).to_bytes(2, 'little')
+    table[start:start + 0x1C] = rec
+    state.gba_officer_runtime_b_table_raw = bytes(table)
+    officer.gba_runtime_b_raw_record = bytes(rec)
+    officer.battle_runtime_flags1a = flags & 0xFFFF
+    officer.battle_entry_battle_class = cls
+    return flags & 0xFFFF
+
+
+def _battle_ai_retreat_waiting_officer_apply_080588ec(state: Any, actor: Any, target_city_id: int, *, battle: Any | None = None) -> dict[str, Any]:
+    """Model ``0x080588EC(officer, city)`` = the concrete waiting-officer retreat.
+
+    ROM order: ``0x080097AC`` (unlink from the current battle city) ->
+    ``0x0805CD38`` (runtime-B reset, ``+0x12`` -> 0) -> ``0x0805BC70(officer, 0)``
+    (battle class 0) -> ``0x0805A924`` (mode-ring link) ->
+    ``0x0805746C(officer, city, 1)`` (pursuit/mark builder + move).  The reset
+    clears the battle troop gauge *before* the pursuit, so a non-deployed reserve
+    takes no pursuit casualties (``0x0805ACF8`` reads ``+0x12 == 0``) while its
+    strategic army moves to the retreat city.  The chain unlink and the strategic
+    city insert are produced by ``_battle_ai_move_officer_to_city_0805746c``; the
+    transient ``0x0805A924`` mode-ring link has no persisted effect here (the
+    reserve has no ``BattleUnit``) and is not separately projected.
+    """
+    reset_record = _battle_ai_officer_runtime_reset_0805cd38(state, actor)
+    class_flags = _battle_ai_battle_class_set_0805bc70(state, actor, 0)
+    move = _battle_ai_move_officer_to_city_0805746c(state, actor, target_city_id, battle=battle, flag=1)
+    return {
+        **move,
+        'apply_addr': GBA_BATTLE_RETREAT_WAITING_OFFICER_APPLY_ADDR,
+        'waiting_officer_apply_addr_080588ec': GBA_BATTLE_RETREAT_WAITING_OFFICER_APPLY_ADDR,
+        'runtime_reset_0805cd38': reset_record.hex(),
+        'battle_class_set_0805bc70': int(class_flags),
     }
 
 
@@ -13350,7 +13467,9 @@ def _battle_ai_shared_retreat_result_apply_08058bac(
         if selected_city_id != 0xFF:
             for oid in tuple(wait_list.get('officer_ids', ()) or ()):
                 off = _get_officer(state, int(oid))
-                wait_moves.append(_battle_ai_move_officer_to_city_0805746c(state, off, selected_city_id))
+                wait_moves.append(
+                    _battle_ai_retreat_waiting_officer_apply_080588ec(state, off, selected_city_id, battle=battle)
+                )
 
     prisoner_list = _battle_ai_officer_list_0800a9e4(state, battle, 0x80)
     prisoner_target: dict[str, Any] = {}

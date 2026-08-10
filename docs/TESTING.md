@@ -260,6 +260,18 @@ officer runtime-B 中央表与 object 记录的 `+0x12`（保持 object==table�
 部署援军的表 `+0x12` 为 `0`，materialize 后断言表/记录 `+0x12` 均为 record
 `runtime_b_troop_gauge_0805ad1c`、object==table，且追击 preflight
 `_battle_ai_runtime_b_record_preflight` 通过、表 `+0x12` 与投影 `_troops` 相等。
+`0x080588EC` 待機武将退却移城由 `audit_battle_ai_retreat_waiting_officer_apply_080588ec`
+fixture 固定：ROM 证明 `0x08058BAC` 的 `0x0800A9E4(0x10)` 待機武将与 `0x08026590` MAKE_AWAY
+（`0x08026622` 调 `0x080588EC`）逐个经 `0x080588EC` 移城，序列 `0x080097AC` 摘链 →
+`0x0805CD38` 重置 runtime-B → `0x0805BC70(officer,0)` class 0 → `0x0805A924` 接 mode ring →
+`0x0805746C` 追击/移城。fixture 用 `_prepare_waiting_resident` 造一名非部署预备武将
+（`unit_soldiers=2233`、`battle_runtime_b12=-1`、表 `+0x12=0`、object==table），断言这就是
+崩溃前提（`_troops` 回退到 `2233`）；调 `_battle_ai_officer_runtime_reset_0805cd38` 后断言
+`+0x12`/x/y/mode-next/linked-next/`+0x14/+0x15/+0x16` 均按 `0x0805CD38` 重置、linked-root=self、
+`battle_runtime_b12=0`、`unit_soldiers` 保留 `2233`、object==table；调
+`_battle_ai_battle_class_set_0805bc70(officer, 0)` 后断言 `+0x1A=0x0100`；最后断言追击
+preflight 读表 `+0x12` 与投影 `_troops` 同为 `0`。`audit_battle_ai_make_away_08026590` 现走
+完整 `0x080588EC`（`apply_addr = 0x080588EC`）。
 strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 call-site BL、
 两个 direct caller 和 saved-LR；side `1` 执行 mode `0..5`，只读取 mode `4/5` head。
 有城形态以 mode `4` active→inactive 链固定 saved-next、inactive selector 零调用、

@@ -15974,6 +15974,17 @@ else:
     - `0x080588EC(officer, city)` = concrete-officer retreat/move apply
       - 先跑 `0x080097AC` / `0x0805CD38` / `0x0805BC70(officer, 0)` / `0x0805A924`
       - 最终统一经 `0x0805746C(officer, city, 1)` 落地
+      - `0x0805CD38` 在 `0x0805CD8E` 经 `0x0805AD1C(officer, 0)` 把 runtime-B `+0x12` 兵力
+        重置为 `0`（并置 x/y=FF、mode-next/linked-next=FFFF、`+0x14/+0x15/+0x16=0`、
+        linked-root=self；保留 `+0x08/+0x09/+0x17`），因此随后 `0x0805746C` 追击读到
+        `+0x12=0`、零损失——未参战的预备武将没有战场伤亡，其战略兵力另随本人移入城市。
+        `0x0805BC70(officer, 0)` 清 `+0x1A` 位 `0x0700` 后置 `0x081E4B5C[0]=0x0100`（class 0）。
+      - Python 重建：`_battle_ai_retreat_waiting_officer_apply_080588ec`
+        （`_battle_ai_officer_runtime_reset_0805cd38` +
+        `_battle_ai_battle_class_set_0805bc70` + `_battle_ai_move_officer_to_city_0805746c`
+        追击/移城），由 `0x08058BAC` 待機武将路径与 `0x08026590` MAKE_AWAY（`0x08026622`
+        调 `0x080588EC`）共用；`0x0805CD38` 重置保留 `unit_soldiers`，瞬态 `0x0805A924`
+        接链对 Python 放置无持久影响，未单独投影。
     - `0x0805746C(officer, city, flag)` = retreat-city pursuit/mark builder；不是无条件 city writeback
       - id 表三个 halfword 初值全为 `0xFFFF`，mark 表三个 halfword 初值全为 `0`。每轮先以 `0x0805AB40(current)` 保存 linked-next，后读取 result/item/stat 并写当前 id/mark，最后才令 `current = saved_next`；因此本轮 apply 改链不会改变扫描顺序
       - 原生构造空间只有三项，循环内没有第四项容量门。严格 Python 只接受一至三项完整链；发现第四项、循环或缺失 raw 镜像时在任何 gameplay 写入前拒绝，不截断、不重排，也不模拟越界破坏
