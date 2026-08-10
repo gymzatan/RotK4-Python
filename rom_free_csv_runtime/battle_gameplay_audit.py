@@ -17265,6 +17265,82 @@ def audit_war_launch_source_city_soldiers_100_table_mirror_sync() -> None:
             )
 
 
+def audit_officer_runtime_b_record_table_mirror_0805ad1c() -> None:
+    from rotk_game.data import officer_runtime as ort
+
+    stride = int(ort.GBA_OFFICER_RUNTIME_B_STRIDE)
+    id_min = int(ort.GBA_OFFICER_RUNTIME_ID_MIN)
+    id_max = int(ort.GBA_OFFICER_RUNTIME_ID_MAX)
+    fx = _new_fixture(attacker_count=1, defender_count=1, troops_100=20, source_soldiers_100=500)
+    state = fx.state
+
+    def _table(state_obj):
+        return bytes(getattr(state_obj, "gba_officer_runtime_b_table_raw", b"") or b"")
+
+    def _slice(state_obj, oid):
+        start = (int(oid) - id_min) * stride
+        return _table(state_obj)[start:start + stride]
+
+    # 1. After a war_launch fixture build the object raw record for every officer
+    #    must already equal its central-table slice (scenario-build + war_launch
+    #    0x0805AD1C mirror sync).  This is exactly what the retreat pursuit
+    #    preflight requires.
+    if len(_table(state)) != id_max * stride:
+        raise AssertionError("officer runtime-B central table has an unexpected size")
+    for officer in list(getattr(state, "officers", []) or []):
+        oid = int(getattr(officer, "id", -1))
+        if not id_min <= oid <= id_max:
+            continue
+        rec = bytes(getattr(officer, "gba_runtime_b_raw_record", b"") or b"")
+        if len(rec) == stride and rec != _slice(state, oid):
+            raise AssertionError(
+                f"officer {oid} runtime-B object/table mirrors diverged after fixture build"
+            )
+
+    # 2. Simulate a high-level strategic command mutating the task columns
+    #    (status_b03/b04, assigned_area_id) without repacking, plus a stale object
+    #    record, then run the war_launch mirror.  It must re-derive the task
+    #    columns from the attributes, sync object==table byte-for-byte, and leave
+    #    the battle-transient troop column (+0x12) untouched.
+    victim = next(
+        officer for officer in list(getattr(state, "officers", []) or [])
+        if id_min <= int(getattr(officer, "id", -1)) <= id_max
+        and len(bytes(getattr(officer, "gba_runtime_b_raw_record", b"") or b"")) == stride
+    )
+    voi = int(victim.id)
+    troops_column_before = _slice(state, voi)[0x12:0x14]
+    victim.status_b03 = 0x2B
+    victim.status_b04 = 0x11
+    victim.assigned_area_id = 7
+    corrupt = bytearray(bytes(getattr(victim, "gba_runtime_b_raw_record")))
+    corrupt[0x03] = 0xEE
+    corrupt[0x04] = 0xEE
+    corrupt[0x05] = 0xEE
+    victim.gba_runtime_b_raw_record = bytes(corrupt)
+
+    normalize_module._mirror_officer_runtime_b_to_table(state)
+
+    victim_slice = _slice(state, voi)
+    victim_rec = bytes(getattr(victim, "gba_runtime_b_raw_record"))
+    if victim_rec != victim_slice:
+        raise AssertionError(
+            f"0x0805AD1C mirror left officer {voi} object/table diverged: "
+            f"{victim_rec.hex()} != {victim_slice.hex()}"
+        )
+    expected = ort.pack_gba_officer_runtime_b_record(victim, state, base_record=victim_slice)
+    for off in (0x03, 0x04, 0x05):
+        if victim_slice[off] != expected[off]:
+            raise AssertionError(
+                f"0x0805AD1C mirror did not refresh task column +0x{off:02X} from attributes: "
+                f"{victim_slice[off]:#04x} != {expected[off]:#04x}"
+            )
+    if victim_slice[0x12:0x14] != troops_column_before:
+        raise AssertionError(
+            f"0x0805AD1C mirror clobbered the battle troop column +0x12: "
+            f"{victim_slice[0x12:0x14].hex()} != {troops_column_before.hex()}"
+        )
+
+
 AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_com_rom_function_anchors", audit_battle_com_rom_function_anchors),
     ("battle_result_conversion_0804ae20", audit_battle_result_conversion_0804ae20),
@@ -17288,6 +17364,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("com_prelaunch_remove_and_neutral_city_insert_08009924", audit_com_prelaunch_remove_and_neutral_city_insert_08009924),
     ("war_launch_records_keep_visible_history", audit_war_launch_records_keep_visible_history),
     ("war_launch_source_city_soldiers_100_table_mirror_sync", audit_war_launch_source_city_soldiers_100_table_mirror_sync),
+    ("officer_runtime_b_record_table_mirror_0805ad1c", audit_officer_runtime_b_record_table_mirror_0805ad1c),
     ("move", audit_move),
     ("direct_move_08030194", audit_direct_move_08030194),
     ("move_optional_contact_output", audit_move_optional_contact_output),

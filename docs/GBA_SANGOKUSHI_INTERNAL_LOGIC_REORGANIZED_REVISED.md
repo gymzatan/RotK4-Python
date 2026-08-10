@@ -5966,6 +5966,18 @@ if new_value == 0:
 
 return new_value
 ```
+- Python 模型说明：`runtimeB(officer)` 在原始 GBA 里是 `0x020159AC + officer*0x1C`
+  的单一 EWRAM 记录，但 Python 重建把它镜像成三份表示——officer 高层属性
+  （`status_b03`/`status_b04`/`assigned_area_id` 等）、object 缓存
+  `officer.gba_runtime_b_raw_record`（0x1C 字节）与中央表
+  `state.gba_officer_runtime_b_table_raw`（400×0x1C）。战斗读写这条记录前三份必须一致：
+  剧本物化与 `0x0808937C` setup 后由 `_sync_officer_runtime_b_raw_records_from_table` 把
+  权威中央表整条回灌 object 缓存；`gba_war_launch_apply` 在战略→战斗边界由
+  `_mirror_officer_runtime_b_to_table` 只从属性刷新表的 strategic task 列
+  `+0x03/+0x04/+0x05` 再使 object==table，而 battle-transient 列（mode-next `+0x0C`、
+  linked-next `+0x0E`、troops `+0x12`、`+0x14..+0x1A`）仍归战斗 materialize/apply 路径
+  所有，不在战略边界重打包。追击 `0x080571C8 -> 0x0805AD1C` 的 record/table preflight
+  据此成立。
 - `0x0805AF0C` = `runtime-B +0x14` setter
 - `0x0805AF48 / 0x0805AF6C` = `runtime-B +0x15` getter / setter
 - `0x0805B044 / 0x0805B070` = `runtime-B +0x16` getter / setter

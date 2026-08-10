@@ -340,6 +340,61 @@ def _mirror_city_soldiers_100_to_table(state: GameState) -> None:
         state.gba_city_runtime_table_raw = bytes(tbl)
 
 
+def _mirror_officer_runtime_b_to_table(state: GameState) -> None:
+    """Sync the strategic officer runtime-B task fields into the central table and
+    the per-officer raw-record cache so the two mirrors match before a battle.
+
+    High-level Python commands (in ``commands.py`` and ``annual.py``) assign
+    strategic task state by modifying attributes such as ``status_b03``,
+    ``status_b04``, and ``assigned_area_id`` directly on the ``Officer`` object;
+    they do not pack the ``0x020159C8`` table or the object ``gba_runtime_b_raw_record``.
+    The battle runtime-B preflights (``0x0805AD1C`` and the other
+    ``record/table mirrors diverged`` checks) reject any object/table mismatch.
+
+    Only the strategic task columns (``+0x03``/``+0x04``/``+0x05``) are re-derived
+    from attributes here; the battle-transient columns (mode-next ``+0x0C``,
+    linked-next ``+0x0E``, troops ``+0x12``, readiness/wait/flags ``+0x14``..``+0x1A``)
+    are owned by the battle materialize/apply paths and must not be repacked, or
+    a stale ``battle_runtime_b12`` would clobber the live troop count.  After the
+    table columns are refreshed, each officer's raw record is re-synced from its
+    table slice so both mirrors match byte-for-byte across every column.
+    """
+    try:
+        from .officer_runtime import (
+            pack_gba_officer_runtime_b_record,
+            GBA_OFFICER_RUNTIME_B_STRIDE,
+            GBA_OFFICER_RUNTIME_B_TABLE_SIZE,
+            GBA_OFFICER_RUNTIME_ID_MIN,
+            GBA_OFFICER_RUNTIME_ID_MAX,
+        )
+    except Exception:
+        return
+    base = bytes(getattr(state, "gba_officer_runtime_b_table_raw", b"") or b"")
+    if len(base) != int(GBA_OFFICER_RUNTIME_B_TABLE_SIZE):
+        return
+    stride = int(GBA_OFFICER_RUNTIME_B_STRIDE)
+    id_min = int(GBA_OFFICER_RUNTIME_ID_MIN)
+    id_max = int(GBA_OFFICER_RUNTIME_ID_MAX)
+    strategic_task_offsets = (0x03, 0x04, 0x05)
+    tbl = bytearray(base)
+    present = []
+    for officer in list(getattr(state, "officers", []) or []):
+        oid = int(getattr(officer, "id", -1))
+        if not id_min <= oid <= id_max:
+            continue
+        start = (oid - id_min) * stride
+        if start + stride > len(tbl):
+            continue
+        slc = bytes(tbl[start:start + stride])
+        packed = pack_gba_officer_runtime_b_record(officer, state, base_record=slc)
+        for off in strategic_task_offsets:
+            tbl[start + off] = packed[off]
+        present.append((officer, start))
+    state.gba_officer_runtime_b_table_raw = bytes(tbl)
+    for officer, start in present:
+        officer.gba_runtime_b_raw_record = bytes(tbl[start:start + stride])
+
+
 def repair_state_links(state: GameState) -> dict[str, int]:
     counts = {"force_cities": 0, "force_officers": 0, "city_officers": 0, "policy_slots": 0, "governors": 0, "draft_pool": 0, "officer_status_b09": 0}
     cities = {int(c.id): c for c in list(getattr(state, "cities", []) or [])}

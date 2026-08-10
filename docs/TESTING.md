@@ -238,6 +238,19 @@ runtime-B 镜像由延伸的 `audit_battle_ai_appear_bushou_080277e4` fixture �
 `0x0803FE9C` 严格 resolver 只解析一个 head，最后以 `+0x1A bit 0x20` 援军断言前插成新
 head；接链使用与 `0x0803FE9C` 严格 resolver 同源的未过滤同 class ring，不读被
 `0x0805BD98` 过滤的 filtered head。
+officer runtime-B object record、中央表与战略 task 属性的战前镜像同步由
+`audit_officer_runtime_b_record_table_mirror_0805ad1c` fixture 固定：追击伤害
+`0x080571C8 -> 0x0805AD1C(officer, value)` 写 runtime-B `+0x12` 兵力前，要求该 officer 的
+object raw record（`gba_runtime_b_raw_record`，0x1C 字节）与中央
+`gba_officer_runtime_b_table_raw` 表切片逐字节一致。剧本物化/`0x0808937C` setup 写表后由
+`_sync_officer_runtime_b_raw_records_from_table` 把中央表整条 0x1C 字节回灌 object 缓存；
+`gba_war_launch_apply` 在战略→战斗边界由 `_mirror_officer_runtime_b_to_table` 只从属性
+重新推导表 task 列 `+0x03/+0x04/+0x05`（经
+`pack_gba_officer_runtime_b_record(base_record=当前切片)`）再使 object==table，不触碰
+mode-next `+0x0C`、linked-next `+0x0E`、troops `+0x12`、readiness/wait/flags `+0x14..+0x1A`
+等 battle-transient 列。fixture 断言 war_launch fixture build 后全 officer 的 object==table，
+再模拟高层命令改 `status_b03`/`status_b04`/`assigned_area_id` 并破坏 object 记录，运行
+mirror 后断言 object==table==从属性打包的 `+0x03/+0x04/+0x05`，且 `+0x12` 兵力列不变。
 strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 call-site BL、
 两个 direct caller 和 saved-LR；side `1` 执行 mode `0..5`，只读取 mode `4/5` head。
 有城形态以 mode `4` active→inactive 链固定 saved-next、inactive selector 零调用、

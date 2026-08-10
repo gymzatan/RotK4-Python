@@ -62,7 +62,7 @@
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map、移动、显式可选接触确认与目标选择 | mid-step 接触 UI 时点和每个 transient state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、精确攻门、撤退、结算 | 其余 handler 的完整地址覆盖 |
-| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20` 严格无城势力首将整组退场及 bit20 自动/委任 primary→non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任及 `0x08058064` 多次提示/fresh-head 父循环、`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08 -> 0x0805DD80 -> 0x0805DBFC` linked-root 手动/自动可见继任、既有同模式后继与 bit/init/fresh-head 重建、`0x08023780` 稳定候选顺序、`0x0805DBFC` count==0 零 active candidate 已判定为原生错误状态、TAIKI 与结果转换已接入并有 ROM fixture | primary 其余撤退/出阵 editor、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
+| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20` 严格无城势力首将整组退场及 bit20 自动/委任 primary→non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任及 `0x08058064` 多次提示/fresh-head 父循环、`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08 -> 0x0805DD80 -> 0x0805DBFC` linked-root 手动/自动可见继任、既有同模式后继与 bit/init/fresh-head 重建、`0x08023780` 稳定候选顺序、`0x0805DBFC` count==0 零 active candidate 已判定为原生错误状态、officer runtime-B record/table 镜像同步、TAIKI 与结果转换已接入并有 ROM fixture | primary 其余撤退/出阵 editor、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
 | Save/load 与 RNG continuation | 已实现并有回归覆盖 | runtime save/load 和 RNG seed 恢复 | 完整卡带 storage/UI 对等 |
 | 文本/localization/UI presenter | 已实现且许多局部闭合 | 多语言 runtime 和许多已解码 presenter helper | 完整 frame/input/DMA/VRAM 等价 |
 | 玩家可见事件日志 | 子系统级开放 | 部分 annual 和 strategic event 已记录 | 全部可见事件、干净 schema、无诊断泄漏 |
@@ -423,8 +423,14 @@ runtime 结果。
   `_battle_ai_mode_ring_link_appear_0805a924` 按该规则以未过滤同 class ring（与
   `0x0803FE9C` 严格 resolver 同源）建链：force head（`0x08009040`）或 `+0x1A bit 0x20`
   （`0x0805BEA8`）前插，否则沿 `0x0805A890(+0x0C)` 尾插，并重写整条链 `+0x0C` 镜像，
-  使普通援军尾插、`0x0803FE9C` 只保留一个 head。`0x0805AD1C` officer runtime-B 表
-  镜像仍开放。
+  使普通援军尾插、`0x0803FE9C` 只保留一个 head。
+- officer runtime-B object record、中央表与战略 task 属性的战前镜像同步已闭合：剧本
+  物化与 `0x0808937C` setup 写表后由 `_sync_officer_runtime_b_raw_records_from_table` 把
+  中央表整条 0x1C 字节回灌 object 缓存；`gba_war_launch_apply` 在战略→战斗边界调用
+  `_mirror_officer_runtime_b_to_table`，只从属性刷新表 `+0x03/+0x04/+0x05` 三列，再使
+  object==table，不重打包 `+0x0C/+0x0E/+0x12/+0x14..+0x1A` battle-transient 列。追击伤害
+  `0x080571C8 -> 0x0805AD1C` 的 record/table preflight 因此通过；appear-bushou officer 的
+  `+0x12` troop projection 仍在下一边界 `0x0805ACF8` 开放。
 
 排除项：俘虏和战后每名武将的全部上层命运分支仍按各自边界调查；这不等于整个
 战斗结算或战场 COM 已闭合。
@@ -799,7 +805,10 @@ runtime 结果。
 
 - ROM-anchored strategic audit：`227/227`，其中新增 settlement equipment helper
   固定 `0x080A9550/0x080A963C/0x080A9734` 的 body/BL、ROM 静态 cap 和饱和写回。
-- ROM-anchored battle gameplay audit：`87/87`；其中新增
+- ROM-anchored battle gameplay audit：`88/88`；其中新增
+  `audit_officer_runtime_b_record_table_mirror_0805ad1c` 固定 officer runtime-B 的
+  object record、中央表与战略 task 属性在战前的强一致（war_launch 只刷新
+  `+0x03/+0x04/+0x05` 三列、保留 `+0x12` battle-transient 兵力列）；
   `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc` 固定 `0x0805DBFC`
   count==0 的原生错误下游（`0x0805D8B4(0) -> 0xFFFF`、`0x0805DCEE` 无守卫、
   `0x0805A68C` 的 `0x020159AC + officer*0x1C` 越界写经 EWRAM 镜像落到表基址减 2）；
@@ -810,9 +819,10 @@ runtime 结果。
   `audit_war_launch_defender_init_work_deploy_cap` 固定 COM `war_launch` init-work
   defender 行按 `GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5` 生成、mode-ring 终止且不指向未
   物化驻将（回归守卫可捕获旧的 11-slot cap）；
-  `audit_war_launch_source_city_soldiers_100_table_mirror_sync` 固定 normalize
-  （`repair_state_links`）与 COM `war_launch` 两条路径都把 city `+0x16` 镜像进中央
-  city runtime table，使退却选城 `0x08057AA8 -> 0x080A8724` 的 object==table 检查通过；
+  `audit_war_launch_source_city_soldiers_100_table_mirror_sync` /
+  `audit_officer_runtime_b_record_table_mirror_0805ad1c` 固定 normalize 与
+  war_launch 战略→战斗边界对 city `+0x16` 与 officer task field 的镜像同步及表切片/
+  object 缓存全宽强一致，使战后退却 `0x080A8724` 及追击 `0x0805AD1C` preflight 校验通过；
   C00C/C200 focused fixture 覆盖
   body/BL、chooser/widget/command、load-success init-work raw diff 和 executable
   C3FC→C200→BD8C bridge；BC54 fixture 覆盖 17 个 BL、三类 target、五个 reject
@@ -864,18 +874,13 @@ runtime 结果。
   compile：`110/110`。
 - fixed-seed target-slot long-run：strategic planner/slot 逻辑在其声明范围内闭合
   （planner `4114`、决策 `2188`、RNG 请求 `772647`、slot/raw/chain invariant 均为
-  0）；但 `gba_turn_regression.py --target-slots` 的完整 live 运行当前在 scenario=0
-  step=5 date=190/5 崩溃于 war_launch `0x0805AD1C officer runtime-B record/table
-  mirrors diverged`（officer runtime-B 表镜像边界，pre-existing；git stash 在 HEAD
-  净树复现同一崩溃，与本轮 city `+0x16` 修复无关）。
-- all-scenario turn regression：`gba_turn_regression.py`（默认与 `--forbid-rom`）的
-  live 运行原在首个 COM 战争崩溃 `0x080A8724 city 21 record/table mirrors diverged`；
-  city `+0x16` 镜像同步、`0x080273A8` appear-bushou unit `+0x1A`/`+0x17` 物化，以及
-  `0x080273A8` 经 `0x0805A924` 的多 appearing 官 mode-ring 接链分别关闭了 `0x080A8724`、
-  `0x0805C15C` 与 `0x0803FE9C` 三处边界，现推进过后崩溃于 `0x0805AD1C officer
-  runtime-B record/table mirrors diverged`——与 `--target-slots` 同一既有 officer
-  runtime-B 表镜像边界（探针确认 officer 17 的 object record 在 appear-bushou 之前即与
-  中央表发散，materialize 前后一致，与本轮 mode-next 修复无关）。
+  0）；`gba_turn_regression.py --target-slots` 的 scenario=0 完整 36 个月通过，
+  scenario=1 step=1 date=194/12 推进到 `0x0802F7B4 automatic branch requires candidate 148`。
+- all-scenario turn regression：`gba_turn_regression.py`（默认与 `--forbid-rom`）推进过
+  `0x080A8724` city `+0x16` 镜像、`0x0805C15C` appear-bushou unit `+0x1A`/`+0x17`、
+  `0x0803FE9C` 多 appearing 官 mode-ring 以及 `0x0805AD1C` officer runtime-B 表镜像
+  四处边界，当前崩溃于下一边界 `0x0805ACF8 troop projection/raw mismatch for officer 17:
+  100 != 0`。
 - all-scenario full-game regression：`0/6` 在 600 个月内完成；六剧本最终
   owned/neutral 分别为 `4/39`、`3/40`、`2/41`、`3/40`、`0/43`、`18/25`。
   这是中立/空城 COM 路径仍开放的失败证据。
@@ -887,7 +892,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `87/87`、strategic audit `227/227`、四语言 battle UI、四语言
+- battle gameplay `88/88`、strategic audit `227/227`、四语言 battle UI、四语言
   interactive flow 和四语言 battle save/load audit 通过；全部 110 个受版本控制 Python
   文件的 in-memory compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。

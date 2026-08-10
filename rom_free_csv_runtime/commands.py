@@ -9539,6 +9539,22 @@ def gba_war_launch_apply(
         state.runtime_flags_02013500 = (int(getattr(state, 'runtime_flags_02013500', 0)) | GBA_WAR_GLOBAL_IMMEDIATE_BATTLE_FLAG) & 0xFFFFFFFF
         if hasattr(state, 'sync_runtime_flags_02013500_raw'):
             state.sync_runtime_flags_02013500_raw()
+    # High-level strategic commands (tasks, assignments, timed work) mutate
+    # officer runtime-B attributes (status_b03/b04, assigned_area_id, ...) without
+    # re-packing the 0x020159C8 table or the per-officer raw-record cache, so the
+    # object record and central table drift apart during play.  The battle
+    # runtime-B preflights (0x0805AD1C and the other record/table mirror checks)
+    # reject any divergence.  Re-pack the table from the current officer
+    # attributes and re-sync every raw-record mirror here, before battle
+    # init-work and unit materialization read it.  This runs at the strategic ->
+    # battle boundary while the battle runtime-B fields are still dormant, so it
+    # never clobbers state that materialization sets up afterwards.
+    if state is not None:
+        try:
+            from .normalize import _mirror_officer_runtime_b_to_table
+        except Exception:  # pragma: no cover - standalone uploaded-file layout
+            from normalize import _mirror_officer_runtime_b_to_table  # type: ignore
+        _mirror_officer_runtime_b_to_table(state)
     battle_init_work: dict[str, object] = {}
     battle_obj_for_template = getattr(state, 'battle', None)
     template_base_block = getattr(battle_obj_for_template, 'battle_template_payload', b'') if battle_obj_for_template is not None else b''

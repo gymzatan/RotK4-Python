@@ -768,7 +768,33 @@ def _materialize_officer_runtime_b_table_from_state(state: GameState) -> bytes:
         start = _runtime_b_table_offset(officer_id)
         base[start:start + int(_officer_runtime.GBA_OFFICER_RUNTIME_B_STRIDE)] = raw[:int(_officer_runtime.GBA_OFFICER_RUNTIME_B_STRIDE)]
         has_base = True
-    return _officer_runtime.pack_gba_officer_runtime_b_table(state, base_table=bytes(base) if has_base else None)
+    table = _officer_runtime.pack_gba_officer_runtime_b_table(state, base_table=bytes(base) if has_base else None)
+    _sync_officer_runtime_b_raw_records_from_table(state, table)
+    return table
+
+
+def _sync_officer_runtime_b_raw_records_from_table(state: GameState, table: bytes | bytearray) -> None:
+    """Mirror the authoritative runtime-B table into each officer's raw record.
+
+    ``pack_gba_officer_runtime_b_record`` writes officer attributes over the
+    base bytes (status/area/``status_b09`` and the ``mode-next``/``linked-next``
+    ``0xFFFF`` sentinels), so the packed ``0x020159C8`` table is the ROM-faithful
+    record.  Each officer's ``gba_runtime_b_raw_record`` cache is otherwise the
+    CSV-hydrated bytes and never re-packed, so it stays stale (zeros) at those
+    offsets.  The battle runtime-B preflights (``0x0805AD1C`` and the other
+    ``record/table mirrors diverged`` checks) reject any object/table mismatch,
+    so the cache must equal its table slice.
+    """
+    stride = int(_officer_runtime.GBA_OFFICER_RUNTIME_B_STRIDE)
+    raw = bytes(table)
+    for officer in list(getattr(state, "officers", []) or []):
+        officer_id = int(getattr(officer, "id", -1))
+        if not int(_officer_runtime.GBA_OFFICER_RUNTIME_ID_MIN) <= officer_id <= int(_officer_runtime.GBA_OFFICER_RUNTIME_ID_MAX):
+            continue
+        start = _runtime_b_table_offset(officer_id)
+        if start + stride > len(raw):
+            continue
+        officer.gba_runtime_b_raw_record = raw[start:start + stride]
 
 
 def _sync_materialized_officers_from_setup_tables(
@@ -1147,6 +1173,7 @@ def apply_gba_scenario_random_setup_0808937c(state: GameState, rng: object | Non
         modeled += 1
     state.gba_officer_runtime_a_table_raw = bytes(runtime_a_table)
     state.gba_officer_runtime_b_table_raw = bytes(runtime_b_table)
+    _sync_officer_runtime_b_raw_records_from_table(state, runtime_b_table)
     state.gba_city_runtime_table_raw = bytes(city_runtime_table)
     state.gba_profile_table_raw = bytes(profile_table)
     state.gba_custom_profile_table_raw = bytes(custom_table)
