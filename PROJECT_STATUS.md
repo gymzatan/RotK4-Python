@@ -762,11 +762,15 @@ runtime 结果。
   自动/委任分支的候选表不预填 metric：单候选和首个 tag `0x0A` 直接返回且不调用
   `0x080A8724`，只有比较分支才从 live city table 延迟读取，并对每个新 winner 二次回读。
   `100/100` 两候选 fixture 固定四次 BL 顺序和值以及最后并列项胜出。
-  无 linked replacement 的 ordinary mark-0 多 active successor 另按原生提示顺序消费
-  `0x080AF594` index，并在 `0x0805DCEE` 共用 apply tail 后继续旧 saved-next。取消后继续、
-  全取消零写、缺失城市/后继输入零写、父级 preflight/commit 提示与 RNG 等价均有 focused
-  raw fixture。support linked replacement、resource-carry 保持开放；旧 broad projection
-  不算 faithful 路径。
+  ordinary mark-0 多 active successor 另按原生提示顺序消费 `0x080AF594` index，并在
+  `0x0805DCEE` 共用 apply tail 后继续旧 saved-next。初始带两名 linked member 的 support
+  fixture 固定 marks `[0,1,0]`：`0x080572A0` 先按 member-2 mark-0、member-1 mark-1、
+  root mark-0 逆序写回；两名 member 分别经 `0x0805E788 -> 0x0805AC1C` 和
+  `0x0805EA54 -> 0x0805AC1C` 摘链，root apply 前 live `+0x0E=0xFFFF`，因此本 caller
+  不调用 `0x0805DAC4/0x080BFF08`，随后 `0x080AF594` 的候选仅来自 root 原有
+  `+0x0C` 同 mode successor ring。取消后继续、全取消零写、缺失城市/后继输入零写、
+  父级 preflight/commit 提示与 RNG 等价均有 focused raw fixture。resource-carry 保持开放；
+  旧 broad projection 不算 faithful 路径。
   `0x08009040` 已统一为 `0x08009000 -> 0x08006F48/0x080609B0` 势力首将比较，
   不再解释成 linked-root predicate；君主与首将不同的候选 fixture 只排除首将。
 - 玩家普通退却 `0x08058EE8 -> 0x08058E28` 的二级分派已接入：class 非零转开放
@@ -788,8 +792,8 @@ runtime 结果。
 
 开放的子系统行为：
 
-- `0x0805815C` 父链内的 dynamic metric 后仍有 mode 后继、support linked
-  replacement、以 class `1/2/4/5` 作为 primary actor 等其余分支，
+- `0x0805815C` 父链内的 dynamic metric 后仍有 mode 后继、以 class `1/2/4/5`
+  作为 primary actor 等其余分支，
   `0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
   executable C200/BD8C/BC54/32EF0/2C85C 桥、32EF0 的 11 个顶层 wrapper、落雷
@@ -963,8 +967,9 @@ runtime 结果。
   `0x08057CB8 -> 0x08057A20 -> 0x0805E618` 零 action-end/零 pursuit/零 RNG、
   两类 supply/non-terminal 原子拒绝、empty ring、非空 mode-4 terminal support、
   manual support 的 `0x080BF7D8(8,0)` 取消后 saved-next 继续/全取消零写/选城 apply、
-  无 linked replacement 的 mark-0 多后继 `0x080AF594` 选择、缺失输入父级原子拒绝、
-  support supply-bit 父级原子拒绝和 side `0/1` 写回。
+  mark-0 多后继 `0x080AF594` 选择、linked marks `[0,1,0]` 的 member-first 摘链、
+  root apply 前 `+0x0E=0xFFFF` 且本 caller 不调用 `0x0805DAC4/0x080BFF08`、缺失输入
+  父级原子拒绝、support supply-bit 父级原子拒绝和 side `0/1` 写回。
 - 32EF0 的 11 个 primary 顶层 wrapper fixture 逐项覆盖完整 body hash、BL 顺序、
   direct caller、两组 nested menu table、`0x080CBB34` thunk、native return、稀疏
   visible mapping、retreat 三分支、停战三 subslot、情報 loop、委任 raw mirror 写回和

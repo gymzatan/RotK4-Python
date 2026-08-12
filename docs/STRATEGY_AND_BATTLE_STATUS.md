@@ -533,7 +533,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   不推进 RNG，supply 失败保持首 root/result 零写。后续普通 root 无城且仅有一个
   后继时也按 `0x0805AA40` 前移；bit `0x20` 为零则 `0x0805DBFC` 早退。多 active
   后继的 manual index 已按每次 DBFC 提示逐项传入，选择后 `0x08058064` 从重排 ring
-  重新读 fresh head；linked replacement、dynamic metric 后仍有 mode 后继保持开放，
+  重新读 fresh head；dynamic metric 后仍有 mode 后继保持开放，
   不能转成默认退场。`0x08057944` terminal dynamic metric 已按完整 body、两个
   `0x080A8724` call-site 和五个 direct caller 接入：候选没有 tag `0x0A` 时读取 live
   city raw `+0x16`，最后一个并列最大值胜出；单候选与首个 tag `0x0A` 在读取 metric
@@ -609,11 +609,14 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   selector 返回 `0`，runner 仍沿 saved-next。
   candidate 为空不消费 picker。自动/委任候选先保留原生 id/tag 表，不预填 metric；
   单候选/tag-`0x0A` 路径不读 `0x080A8724`，metric 比较才从 live table 延迟读取。
-  无 linked replacement 的 ordinary mark-0 多 active
-  successor 另逐次消费 `0x080AF594` index，经共同 `0x0805DCEE` tail 重排 head 后，
-  runner 仍访问旧 saved-next。取消后继续、全取消零写、缺失输入零写及父级提示/RNG
-  重放一致均有 fixture。linked replacement、resource-carry 仍开放，旧 broad city-id
-  projection 不属于 faithful 实现。
+  ordinary mark-0 多 active successor 另逐次消费 `0x080AF594` index，经共同
+  `0x0805DCEE` tail 重排 head 后，runner 仍访问旧 saved-next。初始带两名 linked member
+  的 fixture 固定 marks `[0,1,0]`：`0x080572A0` 先处理 member-2 mark-0、member-1
+  mark-1，再处理 root mark-0；两个 member 均先经 `0x0805AC1C` 摘链，root apply 前
+  live `+0x0E=0xFFFF`，故本 caller 不进入 `0x0805DAC4/0x080BFF08`，AF594 候选只来自
+  root 原有同 mode successor ring。取消后继续、全取消零写、缺失输入零写及父级提示/RNG
+  重放一致均有 fixture。resource-carry 仍开放，旧 broad city-id projection 不属于 faithful
+  实现。
 - `0x08009040` 已按 `0x08009000 -> 0x08006F48/0x080609B0` 固定为“输入武将是否
   等于所属势力 raw `+0x00` 首将”；它不是 linked-root 判定。战争/战略候选过滤和
   压力翻倍均使用这一语义。
@@ -637,8 +640,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0805815C` 父链内的 dynamic metric 后仍有 mode 后继、support linked
-  replacement、以 class `1/2/4/5` 作为 primary actor 等其余分支，
+- `0x0805815C` 父链内的 dynamic metric 后仍有 mode 后继、以 class `1/2/4/5`
+  作为 primary actor 等其余分支，
   `0x0804B7F4` 出阵 editor/materialize 和其余 primary 下层结果本体；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper、
   落雷 raw slot 7 与 2C85C 七个 handler 已接入，不能据此宣称 primary 行动选择或

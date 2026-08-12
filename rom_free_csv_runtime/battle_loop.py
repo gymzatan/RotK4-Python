@@ -6435,6 +6435,27 @@ def _battle_retreat_city_writeback_from_scan_0805746c(
                 )
         else:
             if current_id == actor_id:
+                live_runtime_before_root = bytes(
+                    getattr(state, 'gba_officer_runtime_b_table_raw', b'') or b''
+                )
+                if len(live_runtime_before_root) != 400 * 0x1C:
+                    raise ValueError(
+                        '0x080572A0 root apply requires the live runtime-B table'
+                    )
+                live_root_start = (actor_id - 1) * 0x1C
+                linked_next_before_root_apply = int.from_bytes(
+                    live_runtime_before_root[
+                        live_root_start + 0x0E:live_root_start + 0x10
+                    ],
+                    'little',
+                )
+                if any(value != 0xFFFF for value in ids[1:]) and (
+                    linked_next_before_root_apply != 0xFFFF
+                ):
+                    raise ValueError(
+                        '0x080572A0 reverse member writebacks must detach every '
+                        'linked member before the root reaches 0x0805E788'
+                    )
                 root_exit = _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
                     state,
                     battle,
@@ -6452,6 +6473,12 @@ def _battle_retreat_city_writeback_from_scan_0805746c(
                 row.update({
                     'apply_addr': GBA_BATTLE_DEFEATED_OFFICER_APPLY_ADDR,
                     'apply_args': (int(current_id), int(destination_mode), 0, 0),
+                    'linked_next_before_root_apply_after_member_writebacks': int(
+                        linked_next_before_root_apply
+                    ),
+                    'linked_replacement_0805dac4_called': bool(
+                        linked_next_before_root_apply != 0xFFFF
+                    ),
                     'state_apply_0805e5ac_0805e618': dict(root_exit),
                 })
             else:
@@ -12165,8 +12192,10 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
     the strict ``0x0805746C`` writeback; an empty list continues through
     ``0x08057A20`` and the proved ``0x0805E788`` group-exit helpers.  Any
     ordinary-root successor prompt consumes its own ordered ``0x080AF594``
-    index.  Both immutable input sequences are replayed on a copied state
-    before the first real gameplay write.
+    index.  Initial linked members are written back first by ``0x080572A0``;
+    the root therefore reaches its ordinary successor path only after its
+    live ``+0x0E`` link has become ``0xFFFF``.  Both immutable input sequences
+    are replayed on a copied state before the first real gameplay write.
     """
     side_i = int(side)
     scene48 = int(scene_active_0201ce48)
@@ -12258,11 +12287,25 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
             first_successor = read_u16(outgoing_raw, 0x0C)
             if first_successor == 0xFFFF or not (read_u16(outgoing_raw, 0x1A) & 0x0020):
                 return None
-            if read_u16(outgoing_raw, 0x0E) != 0xFFFF:
-                raise ValueError(
-                    '0x08057F54 support mark-0 root with linked replacement '
-                    'reaches the still-open 0x0805DD80 candidate-table boundary'
-                )
+            linked_member_ids_before_080572a0: list[int] = []
+            linked_seen: set[int] = {outgoing_id}
+            linked_current = read_u16(outgoing_raw, 0x0E)
+            while linked_current != 0xFFFF:
+                if linked_current in linked_seen or not 1 <= linked_current <= 400:
+                    raise ValueError(
+                        '0x080572A0 invalid support linked chain at '
+                        f'{linked_current}'
+                    )
+                if len(linked_member_ids_before_080572a0) >= 2:
+                    raise ValueError(
+                        '0x0805746C support linked chain exceeds the native '
+                        'three-entry id/mark table'
+                    )
+                linked_seen.add(linked_current)
+                linked_member_ids_before_080572a0.append(linked_current)
+                linked_start = (linked_current - 1) * 0x1C
+                linked_raw = bytes(live_table[linked_start:linked_start + 0x1C])
+                linked_current = read_u16(linked_raw, 0x0E)
             successor_ids: list[int] = []
             active_ids: list[int] = []
             seen_successors: set[int] = {outgoing_id}
@@ -12320,6 +12363,11 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
                 'outgoing_root_officer_id': int(outgoing_id),
                 'mode_order_before_0805dcee': tuple(successor_ids),
                 'candidate_officer_ids_08040834': tuple(active_ids),
+                'linked_member_ids_detached_before_root_080572a0': tuple(
+                    linked_member_ids_before_080572a0
+                ),
+                'linked_successor_selector_0805dac4_called': False,
+                'linked_successor_manual_selector_080bff08_called': False,
                 'selector_index_080af594': int(selector_index),
                 'selected_officer_id_080af800': int(
                     selection.get('return_value_u16', 0xFFFF)

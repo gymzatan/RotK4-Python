@@ -319,9 +319,13 @@ supply-carry 深分支在 runtime-A/B、city、battle/init/global、route 与 RN
 human/nondelegated fixture 必须逐实际提示消费 `0x080BF7D8`，断言栈参数 `(8,0)`、
 `0x080BF948` 与自动 `0x08057944/0x080A8724` 未调用、首 root `0xFF` 取消后按 apply
 前 saved-next 继续第二 root、两项
-全取消时完整 gameplay/RNG 零写。缺少第二个 city 返回必须在真实首写前失败。另以无
-linked replacement 的 ordinary mark-0 三-root 形态固定 `0x080AF594 index=1`、第二
-successor 被提升为新 head、runner 仍访问旧 first successor；缺少该 index 也必须零写。
+全取消时完整 gameplay/RNG 零写。缺少第二个 city 返回必须在真实首写前失败。ordinary
+mark-0 三-root 形态固定 `0x080AF594 index=1`、第二 successor 被提升为新 head、runner
+仍访问旧 first successor；缺少该 index 也必须零写。该 fixture 另加入两名 linked member，
+固定 ids/marks `[root,member1,member2]/[0,1,0]` 与 `0x080572A0` 的
+`member2 -> member1 -> root` 写回顺序，断言两名 member 在 root apply 前均已摘链、root
+live `+0x0E=0xFFFF`、本 caller 不调用 `0x0805DAC4/0x080BFF08`，AF594 候选仍只含
+原有同 mode successors，选择与父级预演/提交重放一致。
 玩家无城退却入口 fixture 固定 `0x08058EE8/0x0805C558/0x0805815C` 和
 `0x08057D54/0x08057F54/0x08058064/0x08057AA8` 的完整 body、逐 call-site BL、
 全部 direct caller 和 saved-LR；执行覆盖 prompt cache、human/delegated gate、manual

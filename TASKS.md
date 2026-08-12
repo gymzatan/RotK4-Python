@@ -30,16 +30,16 @@
 
 ## 当前迭代
 
-- 主要边界：闭合 `0x08057F54` support ordinary mark-0 的 linked replacement，当前
-  human/nondelegated city selector 与无 linked replacement 的多 successor 人工选择已经
-  可执行，不再列为开放项。
-- 必需证据：固定 `0x0805746C -> 0x080572A0 -> 0x0805E788 -> 0x0805E6D0 ->
-  0x0805DAC4 -> 0x0805DD80 -> 0x0805DBFC` 的 replacement 选择、插链、active
-  candidate 顺序、人工/自动 selector、saved-next 时点、返回值、RNG 和完整 raw 差分。
-- 预计修改：仅在 support caller 到既有 linked replacement/DBFC 下层的参数桥有直接
-  ROM/运行时证据后扩展 `battle_loop.py` 与 focused fixture；缺少、越界或多余输入在
-  父级复制预演中严格失败，不默认 replacement、候选或后继，并同步全部当前状态文档。
-- 验证：focused support linked-replacement、完整 battle gameplay、Q09、war-launch
+- 主要边界：闭合 `0x08058064` 中 terminal dynamic-metric root 后仍有同 mode successor
+  的 live target 重选、后继执行与父级原子预演。support mark-0 初始 linked group
+  在 root apply 前由 `0x080572A0` 全部摘链，不属于 linked-replacement 开放项。
+- 必需证据：固定首 root 结算改变 city raw `+0x16` 后，下一 root 的
+  `0x08057AA8 -> 0x08057944` 候选/tag/metric 调用顺序、fresh head、selected city、
+  pursuit RNG、`0x080572A0` apply、mode 结束与 result writer 的连续状态转换。
+- 预计修改：仅在 dynamic metric 后继的 target/replay 参数桥有直接 ROM/live raw 证据后
+  扩展 `battle_loop.py` 与 focused fixture；copy preflight 不缓存目标或 metric，失败时
+  不留下首 root 写入，也不默认城市、后继或 RNG 结果。
+- 验证：focused multi-root dynamic metric、完整 battle gameplay、Q09、war-launch
   matrix、save/schema、source-only compile/import/entrypoint 和 package reproducibility；
   supply、零 active candidate 或其他未闭合下层保持原边界，不得自动补救。
 
@@ -417,9 +417,11 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   父级 supply 失败保持首 root/result 零写。dynamic metric 分支每次按 live city raw
   `+0x16` 重选并以最后一个并列最大值胜出；fixture 固定预检 city `24`、首 root
   结算后实际改选 city `22`，以及 supply 失败的父链原子性；完整 battle gameplay
-  audit `97/97` 通过。人工 support 的 `0x080BF7D8(8,0)`、saved-next 继续、无 linked
-  replacement 的 mark-0 多后继 `0x080AF594` 及父级原子重放已闭合。support linked
-  replacement、无城或 dynamic metric 后仍有 mode 后继、以 class `1/2/4/5` 作为
+  audit `97/97` 通过。人工 support 的 `0x080BF7D8(8,0)`、saved-next 继续、linked
+  group 的 member-first reverse writeback、mark-0 多后继 `0x080AF594` 及父级原子重放
+  已闭合。marks `[0,1,0]` fixture 证明 root 前两名 member 已分别经
+  `0x0805E788/0x0805AC1C` 与 `0x0805EA54/0x0805AC1C` 摘链，root `+0x0E=FFFF`，
+  不调用 `0x0805DAC4/0x080BFF08`；无城或 dynamic metric 后仍有 mode 后继、以 class `1/2/4/5` 作为
   primary actor 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
   `r2=r3=0`、runtime-B `+0x1A bit 0x0040` 未置范围内闭合；正兵力 `0x0805E480`、
@@ -540,7 +542,7 @@ battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit:
 battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
 battle force-head no-city group exit 0x08057A20/0x0805E788 native+raw diff: OK
 battle player retreat 0x08057130/0x080571C8/0x080572A0/0x0805746C/0x08057D54/0x08057F54/0x08058064/0x0805815C native+raw diff: OK
-battle 0x08057F54 human/nondelegated support BF7D8 `(8,0)` cancel/continue/all-cancel/selected-city + no-linked-replacement mark-0 AF594 successor index + missing-input real-state atomic reject + parent prompt/RNG replay: OK
+battle 0x08057F54 human/nondelegated support BF7D8 `(8,0)` cancel/continue/all-cancel/selected-city + linked marks `[0,1,0]` member-first detach/root +0E FFFF/no 5DAC4-BFF08 + mark-0 AF594 successor index + missing-input real-state atomic reject + parent prompt/RNG replay: OK
 battle 0x08057944 lazy live metric order (single/tag0A zero metric reads; 100/100 compare+winner-reload x2; last-equal winner) + 0x08057AA8 zero-candidate no-picker: OK
 battle 0x0805DC8E/0x080AF800/0x0805D8B4/0x0805DBFC body/BL/caller/manual-index+B-mask+first+middle/automatic score+tie/common-reinsert/runtime-B/init-first-empty native+raw diff: OK
 battle 0x08058064 same-mode marked/ordinary-mark0 terminal+single-successor fresh-head/r3=0,1/RNG/apply/result + supply atomic reject: OK
@@ -569,7 +571,7 @@ battle current-work provenance 0x0800020C/0x080969F0/0x0804AA38/0x08047578/0x080
 battle blocked-city restore 0x080AA514/0x080AA790/0x080414EC/0x080476C0/0x0804AA38 (exact 100-byte saved row, all 16 direct restore callers, DMA3 0x80000032, blocked bits 0x0100/0x0200/0x0300, RNG rand(6)/rand(3), mode-ring occupancy rebuild, no deployment replay, unrelated raw zero-write): OK
 battle player normal-retreat 0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC ROM/control/write/raw focused audit: OK
 battle gameplay audit: 97/97 OK
-battle AI regression: cases=11/11, entries=6/6 OK, actions=30 attacks=21; manifest=9fffd831eaf04db60b804752ba771d18c20a98160b5c731f2dac4061644a32bf; next strict boundary is 0x08057F54 support mark-0 linked replacement
+battle AI regression: cases=11/11, entries=6/6 OK, actions=30 attacks=21; manifest=9fffd831eaf04db60b804752ba771d18c20a98160b5c731f2dac4061644a32bf; next strict boundary is 0x08058064 dynamic metric with a later same-mode successor
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
@@ -579,8 +581,8 @@ all-scenario full-game regression: FAILED, completed=0/6, max_months=600
 tracked Python in-memory compile: 110/110
 ```
 
-当前实际结果：`0x08057F54` manual support BF7D8 取消/继续/全取消/选城、无 linked
-replacement 的 AF594 后继选择、缺失输入原子拒绝，以及 `0x0805815C` 父级提示/RNG
+当前实际结果：`0x08057F54` manual support BF7D8 取消/继续/全取消/选城、linked group
+member-first 摘链后普通 AF594 后继选择、缺失输入原子拒绝，以及 `0x0805815C` 父级提示/RNG
 重放和 normal-retreat focused 均为 `OK`；`0x08057944` 单候选/tag-`0x0A` 零 metric
 读取与并列候选 compare/reload 调用顺序为 `OK`；battle gameplay 97 项连续全部通过；
 battle-init smoke 无问题；Q09 cases `11/11`、manifest entries `6/6`；war launch matrix

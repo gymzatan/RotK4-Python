@@ -17989,7 +17989,7 @@ if choice != 0xFFFF:
   - `0x0805746C -> 0x08057130/0x080571C8 -> 0x081E4A60` 追击粮草转移、退却方兵力损失与追击/被追击 post-message；严格 Python 已接入一至三项 linked chain、直接 mark 与评分 mark、最后追击标志、资源/伤亡尾部及 `0x080572A0` 的 index `2 -> 1 -> 0` 混合 `0x0805EA54/0x0805E788` apply
   - `0x08058E88(mode=0/1/2) -> 0x08058BAC` shared retreat-result apply：`0x0800A9E4(0x10/0x80)` 待機/捕虜列表、`0x080AC36C(5)` 同势力或中立邻城列表、`0x08058760/0x080583D0` 按 human/nondelegated gate 选择人工 picker 或 `0x08057944`、`0x080411FC` 捕虜迁移、金粮 subtract/add、current-officer `0x08057AA8 -> 0x0805746C`
   - `0x08058D70` 全軍退却外层后续：`0x080AC458(5)` 退却城存在检查、`0x08058294` 二选一菜单、`0x080585C0` 人工 preselector 成功布尔值、成功后落到 `0x08058BAC`；严格 Python 已执行无候选、取消、菜单非零的 `0x0805899C` 待机武将子集和菜单零的完整 shared apply。BF948 返回城市不向后传递；待机、俘虏、current-root 使用彼此独立的 selector 输入
-  - `0x08057F54` same-side non-primary ring retreat：按 runtime-B mode-next 链扫 mode `0..5`，跳过 primary mode `0/3`，对同 side 条目先保存 next，再以 linked-root active-head bit 决定是否走 `0x08057AA8`；自动/委任与人控非委任的 mode `1/2/4/5` support root 均已严格接到有城 `0x0805746C`、人工取消或无城 `0x08057A20 -> 0x0805E788`，并已由 `0x0805815C/0x08058064` 在 primary 清空后按原生顺序调用、返回后才写 result bytes；无 linked replacement 的 ordinary mark-0 多后继另消费独立 `0x080AF594` 索引
+  - `0x08057F54` same-side non-primary ring retreat：按 runtime-B mode-next 链扫 mode `0..5`，跳过 primary mode `0/3`，对同 side 条目先保存 next，再以 linked-root active-head bit 决定是否走 `0x08057AA8`；自动/委任与人控非委任的 mode `1/2/4/5` support root 均已严格接到有城 `0x0805746C`、人工取消或无城 `0x08057A20 -> 0x0805E788`，并已由 `0x0805815C/0x08058064` 在 primary 清空后按原生顺序调用、返回后才写 result bytes；ordinary mark-0 root 的 linked members 先由 `0x080572A0` 反向写回全部摘链，root 到达 `0x0805E788` 时 `+0x0E=0xFFFF`，故只对剩余同 mode successors 消费独立 `0x080AF594` 索引，不会从该 caller 进入 `0x0805DAC4/0x080BFF08`
   - `0x08022EE4 -> 0x08024B18/0x08024C40/0x08024D68 -> 0x08031CA8` targeted `寝返り`
 
 #### 玩家退却命令进入无城势力首将整组退场：`0x08058EE8 -> 0x0805815C -> 0x08057AA8`
@@ -18004,8 +18004,9 @@ same-mode successor，以及 primary 清空后的同侧 non-primary support runn
 `0x08058D70 -> 0x0805899C` 待机武将子集和
 `0x08058D70 -> 0x080585C0 -> 0x08058BAC` 全军 outer/shared/current-primary apply
 也已闭合。`0x08057F54` 的人控非委任 support selector 已在下文声明范围内闭合；这里
-仍不包含 `0x0805815C` 以 class `1/2/4/5` 作为 primary actor、support mark-0 的
-linked replacement、resource-carry 或其他未声明分支。
+仍不包含 `0x0805815C` 以 class `1/2/4/5` 作为 primary actor、resource-carry 或其他
+未声明分支。support mark-0 的初始 linked group 由 `0x080572A0` 按 member-first 顺序
+在 root apply 前清空，因此本 caller 不到达 linked replacement。
 
 `0x08058EE8` 没有直接 BL caller；它由 primary command 表以 Thumb 指针间接进入。
 完整控制流为：
@@ -18180,8 +18181,13 @@ runtime-A、city、battle/init raw 镜像。入口先在 state copy 上执行整
 - ordinary root 的 city writeback 得到 mark `0`、runtime-B `+0x1A bit 0x20`
   非零且同 mode active successor 多于一项时，human/nondelegated 分支另按实际到达顺序
   消费一个 `0x080AF594` 索引，再由 `0x0805DC8E -> 0x080AF800 -> 0x0805DCEE`
-  进入自动与人工共用 apply tail。当前闭合形态不含 `+0x0E` linked replacement；该
-  形态会在 state-copy 预演中严格拒绝，不按缺省候选解释。
+  进入自动与人工共用 apply tail。若 pursuit id/mark 表含一或两名 linked member，
+  `0x080572A0` 固定先按 source index `2 -> 1` 对 member 执行 mark-1
+  `0x0805EA54 -> 0x0805AC1C` 或 mark-0 `0x0805E788 -> 0x0805E6D0 ->
+  0x0805AC1C`；source index `0` 的 root 最后执行时 live `+0x0E` 已为
+  `0xFFFF`。所以该 caller 不进入 `0x0805E618 -> 0x0805DAC4 -> 0x0805DD80`，也不
+  产生 `0x080BFF08` linked-replacement 提示；DBFC 的 candidate 表只来自 root 的
+  `+0x0C` 同 mode successor ring。
 
 自动/委任条目也严格保持 `0x08057AA8` 的 native 顺序：先完成 owner/lane/neutral
 候选 id/tag 构造，再经过 `0x0805C5DC/0x0805BE20` gate；candidate 非空才进入
@@ -18200,7 +18206,11 @@ city、battle/init/global、route 和 RNG 均零变化。人工 fixture 另固�
 按保存的 next 依次提示，首项 `0xFF` 取消后第二项仍可选城；两项都取消时完整状态和 RNG
 零变化；缺少第二个 `0x080BF7D8` 返回时真实状态零写；ordinary mark-0 的两名 active
 successor 以 `0x080AF594 index=1` 把第二项提升为新 head，但 runner 仍按旧 root 在 apply
-前保存的 next 访问原第一 successor。缺少该索引同样在真实首写前失败。每个被访问条目
+前保存的 next 访问原第一 successor。另一个三项 linked fixture 的 marks 为 `[0,1,0]`，
+真实 reverse rows 为 member2 `0x0805E788/0x0805AC1C`、member1
+`0x0805EA54/0x0805AC1C`、root；root apply 前 `+0x0E=0xFFFF`，未调用
+`0x0805DAC4/0x080BFF08`，随后同一 AF594 表仍为两个既有 active mode successors。
+缺少该索引同样在真实首写前失败。每个被访问条目
 重新读取 live runtime-B，只有当前条目的 next 必须在其 apply 前保存。
 
 `0x0805815C/0x08058064` 的父级现在先完成 primary mode，再调用本 strict runner，
@@ -18222,8 +18232,9 @@ support apply 处拒绝；真实 primary/support runtime-A/B、city、battle/ini
 `primary -> support -> result writer` 不变，父级 preflight/commit 的人工提示序列与
 RNG seed-after 完全相同，且 support 路径明确不调用 `0x080BF948`。
 
-仍未闭合的是 support mark-0 的 linked replacement、resource-carry，以及其余未声明
-深支；非空 ring 零 active candidate 已判定为原生错误状态（见 DBFC count==0 小节），
+仍未闭合的是 resource-carry，以及其余未声明深支；support mark-0 初始 linked group
+已证明不能从 `0x080572A0` 到达 linked replacement。非空 ring 零 active candidate已
+判定为原生错误状态（见 DBFC count==0 小节），
 严格实现在真实首写前拒绝。旧
 `_battle_ai_same_side_non_primary_retreat_followup_08057f54` 直接移动 `city_id` 的
 broad projection 不属于本 faithful 路径。
@@ -18372,8 +18383,8 @@ scan 的 seed-after 是下一段 seed-before，全部预检结束后把 RNG 恢�
 terminal successor mark `0`、terminal no-city、manual multi-successor 或 terminal
 dynamic metric 会触发完整 `0x0805815C` state-copy 预演；下层若失败，已标记首 root
 的结算不会落到真实状态。每个原生提示严格消费序列中的下一项；缺少当前项或在最后
-提示后仍有多余项都在真实 gameplay 首写前失败。linked mark `0`、零 active candidate、
-第四 linked 项、链循环、镜像错误、
+提示后仍有多余项都在真实 gameplay 首写前失败。root apply 时仍带 live linked-next 的
+独立 caller、零 active candidate、第四 linked 项、链循环、镜像错误、
 稳定选择分支的目标变化，或 dynamic metric 后仍有 mode 后继，
 仍在首个 gameplay 写入前失败。实际阶段先执行首 root，
 再按 ROM 每轮重新读取当前 mode head；
@@ -18514,9 +18525,9 @@ focused raw diff 断言空 support 形态除已闭合 `0x08057A20` 的 runtime-B
 retired 链、occupancy、battle-init 与 side-completion 写入外，只新增 result bytes
 `+5/+6`；非空 support 形态另只包含 strict runner 下层已经声明的写入。父级 copy
 preflight 保证 support 的后段失败不会留下 primary 部分写入，且不改变 RNG/route
-次序。support mode `1/2/4/5` 的 human/nondelegated city selector 与无 linked
-replacement 的 ordinary mark-0 多后继人工选择已闭合；该父链中的 dynamic metric 后
-仍有同 mode 后继、support linked replacement、以 class `1/2/4/5` 作为 primary actor
+次序。support mode `1/2/4/5` 的 human/nondelegated city selector、linked-group
+member-first writeback 与 ordinary mark-0 多后继人工选择已闭合；该父链中的 dynamic
+metric 后仍有同 mode 后继、以 class `1/2/4/5` 作为 primary actor
 和 supply-carry 仍显式开放，严格实现会在第一处 gameplay 写入前拒绝这些边界；零
 active candidate 已判定为原生错误状态（见 DBFC count==0 小节），同样在首写前拒绝。
 
@@ -18609,8 +18620,11 @@ manual/nondelegated 分支要求显式 `0x080BFF08 index 0/1`；replacement 插�
 mark `0` 接到上述严格 apply：所有 linked member 必须先由 mark `0` 的
 `0x0805E788 -> 0x0805AC1C` 或 mark `1` 的 `0x0805EA54` 摘离，root 才能最后
 进入 `0x0805E5AC/0x0805E618`。focused fixture 固定 action-end 先把 readiness
-`7 -> 0`，随后 root apply 更新 active ring、写 retired ring。资源位、linked
-replacement 或 `r2/r3 != 0` 均在首个写入前拒绝，不改选目标城也不补 fallback。
+`7 -> 0`，随后 root apply 更新 active ring、写 retired ring。初始 linked group 已由
+member-first writeback 清空，root 只进入普通 `0x0805AA40/0x0805DBFC`。资源位或
+`r2/r3 != 0` 仍在首个写入前拒绝，不改选目标城也不补 fallback。独立
+`0x0805E788` caller 在 root 仍带 linked-next 时可到达的 replacement 路径按下文边界
+处理，不能倒推到 `0x080572A0` 的 root-last caller。
 
 ##### `0x0805DBFC`：bit `0x20` gate、手动/自动多候选择与同 mode 后继重建
 

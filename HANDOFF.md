@@ -158,12 +158,11 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-下一轮继续闭合 `0x08057F54` support ordinary mark-0 的 linked replacement，重点是
-`0x0805746C -> 0x080572A0 -> 0x0805E788 -> 0x0805E6D0 -> 0x0805DAC4 ->
-0x0805DD80 -> 0x0805DBFC` 的候选表和人工索引桥。当前实现已经明确拒绝该形态，
-不会把既有 successor 列表当成包含 replacement 的完整候选表。
+下一轮闭合 `0x08058064` 中 terminal dynamic-metric root 后仍有同 mode successor 的
+live target 重选与连续 apply。当前实现只接受 metric 分支位于最后一颗 root；非 terminal
+形态仍在父级 state-copy 预演中拒绝，不缓存 target，也不使用预演前的 metric。
 
-刚闭合的相邻边界：
+当前已闭合的相邻边界：
 
 - `0x08057F54..0x08058064` SHA-256 为
   `aadaadf97f9197b93067028050f75109da8246f962180da421a5a41e1f253afc`，直接 caller
@@ -183,14 +182,20 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
   首个 tag `0x0A` 在 metric 前短路。只有无 tag `0x0A` 的比较分支才延迟读取 live city
   raw `+0x16`，每个新 winner 二次回读；`100/100` fixture 固定四次调用与最后并列项
   胜出，人工 scan trace 不含提前生成的 metric。
-- 无 linked replacement 的 ordinary mark-0 若 bit `0x20` 非零且有两个以上 active
+- ordinary mark-0 若 bit `0x20` 非零且有两个以上 active
   successor，human/nondelegated 分支按提示顺序消费独立 `0x080AF594` index，映射到
   `0x080AF800` officer id 后与自动分支共用 `0x0805DCEE` apply tail。重排后的 fresh
   head 不改变 runner 已保存的当前 root next。
+- support root 初始带一或两名 linked member 时不会从本 caller 到达 linked replacement：
+  `0x080572A0` 固定按 source index `2 -> 1 -> 0` 反向执行，member 的 mark `1/0`
+  分别经 `0x0805EA54/0x0805E788` 到 `0x0805AC1C` 摘链，root 最后到达
+  `0x0805E788` 时 live `+0x0E=0xFFFF`。因此这里不调用 `0x0805DAC4/0x080BFF08`，
+  AF594 candidate 只来自剩余的同 mode successor ring。
 - focused fixture 已固定“首 root 取消、第二 root 选城”“两项全取消零写”“缺第二个
   BF7D8 零写”“AF594 index=1 提升第二 successor 但继续旧 first successor”“缺 AF594
-  零写”，以及父级 `primary -> support -> result writer` 的提示序列/RNG copy-preflight
-  与正式执行一致。
+  零写”，另以 linked ids/marks `[root,m1,m2]/[0,1,0]` 固定 member2 mark-0、member1
+  mark-1、root-last，确认 root 前链已清空且没有 BFF08 提示；父级
+  `primary -> support -> result writer` 的提示序列/RNG copy-preflight 与正式执行一致。
 - 严格父级输入已增加：
 
 ```text
@@ -200,20 +205,19 @@ manual_support_successor_selector_indexes_080af594 = (index, ...)
 
 下一轮调查顺序：
 
-1. 用现有 linked-root/DBFC ROM anchor 重新固定 support root mark-0 时 replacement 的
-   选择时点、`0x0805DAC4` 返回、`0x0805DD80` 插链顺序，以及 DBFC 实际 candidate
-   顺序；不要假设它等于 apply 前 mode successor 列表。
-2. 分别覆盖普通 replacement 尾插、势力首将或 bit-`0x20` replacement 前插，并确认
-   count-one、automatic/delegated multi 与 human/nondelegated `0x080AF594` 三类分支。
-3. 确认 `0x08057F54` 在 ring 被 replacement/DBFC 重排后仍只沿当前 root apply 前保存的
-   next，下一条访问才读 live record；固定无重复、无跳项和结束条件。
-4. 把 linked replacement 输入纳入 support runner 与 `0x08058064/0x08058BAC` 父级
-   state-copy 预演；缺失/越界/多余输入及下层失败必须保持真实状态和 RNG 零变化。
+1. 从现有 terminal metric fixture 扩成至少三颗 same-mode root，固定每轮
+   `0x080580A4 -> 0x0803FE9C` fresh-head 与 `r3=0/1`。
+2. 让第一颗 root 的 `0x0805EA54` 改变候选城市 raw `+0x16`，确认下一颗 root 的
+   `0x08057AA8 -> 0x08057944` 重新读取 live table，并记录 compare/winner-reload 调用序列。
+3. 固定 target 改选后第二颗 root 的 pursuit mark/RNG、`0x080572A0` apply、剩余 root
+   顺序、mode 结束与最终 result bytes；不得复用 preflight target 或 metric rows。
+4. 将整条多 root dynamic 分支纳入 `0x0805815C/0x08058BAC` 父级 state-copy 预演；
+   supply、缺输入或后续未解分支必须保持真实首 root、结果和 RNG 零变化。
 5. 增加 focused raw diff，再跑完整 battle gameplay、Q09、war-launch matrix、
    save/schema、source-only 和 package regression，并同步所有当前状态文档。
 
-resource-carry、dynamic metric 后仍有 mode 后继、以 class `1/2/4/5` 作为 primary
-actor、战场行动优先级和 battle/round/mode 结束语义仍开放。该边界闭合不等于完整
+resource-carry、dynamic metric 后仍有同 mode successor、以 class `1/2/4/5` 作为
+primary actor、战场行动优先级和 battle/round/mode 结束语义仍开放。该边界闭合不等于完整
 战场 AI 已完成。
 
 ## 当前验证结果
@@ -222,7 +226,8 @@ actor、战场行动优先级和 battle/round/mode 结束语义仍开放。该�
 
 ```text
 focused 0x08057F54 manual support BF7D8 cancel/continue/all-cancel/selected-city,
-  AF594 no-linked-replacement successor selection, missing-input atomic reject: OK
+  linked marks [0,1,0] member-first detach/no 5DAC4-BFF08,
+  AF594 successor selection and missing-input atomic reject: OK
 focused 0x08057944 single/tag-0x0A zero metric reads and compare/winner-reload order: OK
 focused parent 0x0805815C prompt/RNG replay and 0x08058E28 normal-retreat: OK
 battle gameplay audit: 97/97 OK
