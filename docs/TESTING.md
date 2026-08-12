@@ -132,7 +132,13 @@ turn-order 接入和零 RNG 消耗。
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
 海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前结果为
-battle `92/92`、strategic `227/227`。即时撤退 fixture 固定
+battle `93/93`、strategic `227/227`。寝返り fixture 另固定
+`0x08031CA8 -> 0x08031D1A..0x08031D3E` 破约分支对 runtime-B
+`+0x01/+0x08` 的三次 object/中央表同步写，manual/COM 共用尾部、
+runtime-A owner、战略势力/城市和战场 unit owner 不变，以及后续
+`0x0805C5DC` owner-human gate 仍读到原势力。同一 ROM audit 锁定
+`0x08031CA8..0x08031D80` 的 216-byte 完整 body hash 和 13 个 BL 顺序。
+即时撤退 fixture 固定
 `0x08057008/0x0805ECA4/0x0805EA54/0x0805E820/0x0805CD38/0x08041028` 完整 body、
 BL 顺序、全部 direct caller 与 saved-LR epilogue；执行覆盖玩家取消零写、
 root-active 整 mode-ring、非 active 单 selected、members-first/root-last 战略插城、
@@ -436,6 +442,11 @@ target-slot fixture 必须同时满足：unexplained change、raw mismatch、sta
 initial chain issue 和 runtime chain issue 均为 0。运行时链检查直接读取 live city
 table 的 `+0x02/+0x03` head 与 live runtime-A table 的 `+0x00/+0x01` next，检测
 cycle、越界和跨城重复，不能只检查 Python 对象列表。
+当前实测：`--forbid-rom` 六剧本 `72` 个月、`5/5` manifest 通过、
+RNG 调用 `154471`；`--target-slots` 六剧本 `216` 个月、`4/4`
+manifest 通过，planner `4108`、决策 `2140`、RNG 请求 `614049`，
+五类 invariant 均为 `0`。两组 baseline 仅在破约 runtime-B-only 行为有 ROM
+直证、且连续两次输出相同后更新。
 
 ## Battle AI regression
 

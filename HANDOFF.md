@@ -7,7 +7,7 @@
 - 私有仓库：`https://github.com/gymzatan/RotK-GBA-Decompilation`
 - 工作分支：`main`
 - 新会话检出的 `main` 必须包含功能基线提交
-  `9339834500003ac983e4f8fba7b73c5f7334a34a`（`Close linked replacement successor tail`）。
+  `399104d`（`Mirror initial deployment troop gauge into runtime-B`）。
 - 以远端 `main` 当前 HEAD 为准；不要把仓库切回上述功能基线提交。
 - 克隆前先接受 GitHub collaborator 邀请。
 - 只在本仓库的干净 clone 中工作。不要回到旧源码目录继续开发，也不要把旧目录
@@ -21,7 +21,7 @@ Set-Location .\RotK-GBA-Decompilation
 git switch main
 git pull --ff-only
 git status --short --branch
-git merge-base --is-ancestor 9339834500003ac983e4f8fba7b73c5f7334a34a HEAD
+git merge-base --is-ancestor 399104d HEAD
 ```
 
 最后一条命令必须以退出码 `0` 结束，且 `git status` 必须没有本地改动，才能开始
@@ -176,25 +176,40 @@ record/table preflight）；(5) `0x080273A8` appear-bushou apply 的 runtime-B `
 `0x0805AD1C(root, troops)`。Python
 `_battle_materialize_root_troop_gauges_080b7fac_0805ad1c` 在可见 root 建立后同步
 中央表/object `+0x12`，linked member 保持零，未部署武将不写入。
-`battle_gameplay_audit.py` 现 92 项，含 `+0x16` 守卫、appear-bushou `+0x1A`/`+0x17`
+(8) `0x08031CA8 -> 0x08031D1A..0x08031D3E` 寝返り承诺破裂尾部：
+`0x08007144(target,0xFF)` 写 runtime-B `+0x01`，`0x08007B58(target,0x0100)`
+清 runtime-B `+0x08 bit 0x0100`，`0x08007D24(target,0)` 将 runtime-B
+`+0x08 mask 0x0070` 写零。它不改 runtime-A owner、战略 `force_id/city_id`
+或 `BattleUnit.force_id`。manual 与 COM auto-targeted 寝返り共用
+`gba_battle_defection_broken_clear_08031d1a`，对 runtime-B object/中央表严格同步。
+`0x08008F24/0x08008F4C/0x08007110` 也分别读 runtime-B
+`+0x08 bit 0x0008`、`+0x08 bit 0x0100` 和 `+0x01`，不再误读 runtime-A
+`item_flags`。`0x08031CA8..0x08031D80` 的 216-byte 完整 body hash 与 13 个
+BL 顺序已进入 ROM anchor audit；破约三个 call site 为 `0x08031D22/32/3E`。
+`battle_gameplay_audit.py` 现 93 项，含 `+0x16` 守卫、appear-bushou `+0x1A`/`+0x17`
 断言、`audit_battle_ai_appear_bushou_mode_ring_link_0805a924`、
 `audit_officer_runtime_b_record_table_mirror_0805ad1c`、
 `audit_battle_ai_appear_bushou_troop_gauge_0805ad1c`、
 `audit_battle_materialize_root_troop_gauge_080b7fac_0805ad1c` 与
 `audit_battle_ai_retreat_waiting_officer_apply_080588ec` 以及
-`audit_battle_occupancy_deployed_units_only_0802f7b4`（固定占据网格=部署单位、候选列表无非部署官）。
+`audit_battle_occupancy_deployed_units_only_0802f7b4`（固定占据网格=部署单位、候选列表无非部署官）、
+`audit_defection_promise_broken` 与
+`audit_auto_targeted_defection_promise_broken_08031ca8`。
 
-新边界：`gba_turn_regression.py --forbid-rom` 已越过未受伤守方 officer 36 的
-`0x0805ACF8` 投影/raw mismatch，现停在 `0x0802F7B4` local-target dispatch 内调用
-`0x0805C5DC(actor)` 时 actor `force_id=-1`。`--target-slots` 的 scenario 0 完成 36 个月，
-scenario 1 在 step 16、196/3 仍停于 `0x0801A8D0` officer 57 chain cycle。
+长期回归当前状态：`gba_turn_regression.py --forbid-rom` 完成六剧本
+`72` 个月、`5/5` manifest，RNG 调用 `154471`，manifest
+`4ffc04ef20842a41357684fcbd45f552be34a34570f6e43ffd735e27fd7e14cd`；
+`--target-slots` 完成六剧本 `216` 个月、`4/4` manifest，planner
+`4108`、决策 `2140`、RNG 请求 `614049`，五类 invariant 均为 `0`，manifest
+`b242a82d0b631aa3bcb341cb176d61e8aa74a94cb6aa823a06ff5e22e15c6be3`。
+旧 `0x0805C5DC actor force_id=-1` 与 officer 57 chain cycle 均是错误的破约脱离写入
+造成的下游污染，现已消失。
 
-下一轮优先调查 `0x0805C5DC actor force_id=-1`：先固定 actor officer id、BattleUnit、
-runtime-A owner、战斗双方 force id、产生该单位的 materialize/apply caller，以及进入
-`0x0802F7B4` 前的 mode/candidate；再依据 `0x0805C5DC -> 0x08009070 -> 0x08006F48 ->
-0x080615D0` 原生链判断是 actor 生命周期遗漏还是 Python force 投影不一致。不得把
-`-1` 改成当前势力或战斗 side fallback。并列战略边界是 `0x0801A8D0` officer 57 chain
-cycle。也可从战场 COM 的其余独立边界中选择一个完整闭环，不并入其他分支：
+下一轮优先闭合 `gba_battle_ai_regression.py` 的 scene-loop battle init-work raw
+mirror 未物化边界。先固定首次失败的 init-work 偏移、读取地址、命令 corpus
+条目、战斗包和 caller，再用 ROM 初始化链与内存前后差分确定生产位置。
+不得用零表、当前 unit 或默认战斗参数合成 raw mirror。也可从战场 COM
+的其余独立边界中选择一个完整闭环，不并入其他分支：
 `0x0805815C` 其余分支
 （bit `0x20` 非零/选城/class `1/2/4/5`）、`0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
 出阵 editor/materialize、`0x080506E4` 决战 continuation、manual support selector，或
@@ -362,16 +377,15 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   （count==0 时 `0x0805D8B4` 返回 `0xFFFF`，无守卫 `0x0805DCEE` apply tail 经
   `0x0805A68C` 越界写，`0xFFFF` 经 EWRAM 镜像落到 runtime-B 表基址减 2），严格
   实现在真实首写前拒绝。
-- 当前 battle gameplay audit `92/92`、strategic COM smoke `problem_count 0`、
+- 当前 battle gameplay audit `93/93`、strategic COM smoke `problem_count 0`、
   受跟踪 Python in-memory compile `110/110`。六剧本 72 个月 turn regression
-  （默认与 `--forbid-rom`）现推进过 city `+0x16`、appear-bushou unit `+0x1A`、
+  `--forbid-rom` 完整通过，路径覆盖 city `+0x16`、appear-bushou unit `+0x1A`、
   `0x080273A8` 多 appearing 官 mode-ring 接链（经 `0x0805A924` 尾插/前插）与
   `0x0805AD1C` officer runtime-B record/table 镜像同步、`0x0805ACF8` appear-bushou 兵力
   投影、`0x080588EC` 待機武将退却、`0x0802F7B4` local-target 占据网格（仅已部署单位）
-  与 `0x080B81A6 -> 0x0805AD1C` 主部署 root 兵力物化后，崩溃于下一边界
-  `0x0805C5DC actor force id must be u8, got -1`；target-slot（`--target-slots`）的
-  scenario 0 完成 36 个月，scenario 1 在 step 16、196/3 停于 `0x0801A8D0`
-  officer 57 chain cycle。
+  与 `0x080B81A6 -> 0x0805AD1C` 主部署 root 兵力物化，以及
+  `0x08031CA8 -> 0x08031D1A` 破约 runtime-B-only 尾部。target-slot
+  `--target-slots` 也已完成六剧本 216 个月，五类 invariant 均为零。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
   battle save/load 和 war-flow UI 均通过；war-flow 的资源写回 fixture 已同步 object
   与 authoritative city raw table，不再由战前武将移除时的 raw hydrate 覆盖测试输入。
@@ -382,16 +396,16 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
 
 下一轮应交付：
 
-- 优先闭合当前 `0x0802F7B4 -> 0x0805C5DC` actor `force_id=-1` 边界；先做最小
-  运行时探针固定 actor/单位/owner/materialize 来源，再追 ROM owner getter 链，不添加当前势力、
-  当前 side 或任意默认 force。或从战场 COM 的剩余独立边界中选择一个完整闭环：`0x0805815C` 的 bit `0x20`
+- 优先闭合 `gba_battle_ai_regression.py` 的 scene-loop battle init-work raw mirror
+  物化边界；先用最小运行时探针固定首次缺失偏移/读取 caller/战斗包，
+  再追 ROM 初始化链，不添加零表或默认战斗参数。或从战场 COM 的剩余独立边界中选择一个完整闭环：`0x0805815C` 的 bit `0x20`
   非零/选城/class `1/2/4/5` 分支、`0x08058E28`、出阵
   editor/materialize、完整 action priority 或 `0x080506E4` continuation。
   2C85C 七个 handler、32EF0 十一个 wrapper、落雷、`0x0804AE20`、`0x0803090C`、
   `0x0802F7B4` 和 `0x0802BF6C` 已闭合，但不得把这些局部 apply bridge 误报成
   战场 COM 完成。
-- 继续以并列证据任务完成模拟器相同初态、相同 RNG 序列的逐月 target-slot
-  对比。
+- Python target-slot 长期回归已通过；模拟器相同初态、相同 RNG 序列的
+  逐月对比仍是并列证据任务。
 - 更新 `TASKS.md`、`PROJECT_STATUS.md`、唯一技术事实源和相关测试。
 
 ## 重要模块身份

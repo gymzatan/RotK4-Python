@@ -133,6 +133,7 @@ try:
         gba_battle_cooperative_handler_08029bd4,
         gba_battle_cooperative_targets,
         gba_battle_defection_shell,
+        gba_battle_defection_broken_clear_08031d1a,
         gba_battle_defection_score,
         gba_battle_defection_targets,
         gba_battle_direct_assault_shell,
@@ -174,6 +175,7 @@ except Exception:  # pragma: no cover
         gba_battle_cooperative_handler_08029bd4,
         gba_battle_cooperative_targets,
         gba_battle_defection_shell,
+        gba_battle_defection_broken_clear_08031d1a,
         gba_battle_defection_score,
         gba_battle_defection_targets,
         gba_battle_direct_assault_shell,
@@ -14130,25 +14132,33 @@ def _battle_ai_linked_member_officers(state: Any, root: Any) -> list[Any]:
 
 
 def _battle_ai_mole_owner_force_slot_08007110(member: Any) -> int:
-    try:
-        return int(getattr(member, 'gba_mole_owner_force_id', -1))
-    except Exception:
-        return -1
+    raw = bytes(getattr(member, 'gba_runtime_b_raw_record', b'') or b'')
+    if raw:
+        if len(raw) < 0x1C:
+            raise ValueError('0x08007110 runtime-B record is truncated')
+        return int(raw[0x01])
+    value = int(getattr(member, 'gba_mole_owner_force_id', -1))
+    return 0xFF if value == -1 else value
 
 
 def _battle_ai_has_defection_mole_08008f24(member: Any) -> bool:
-    return bool(int(getattr(member, 'item_flags', 0)) & GBA_BATTLE_DEFECTION_MOLE_FLAG)
+    raw = bytes(getattr(member, 'gba_runtime_b_raw_record', b'') or b'')
+    if raw:
+        if len(raw) < 0x1C:
+            raise ValueError('0x08008F24 runtime-B record is truncated')
+        return bool(int.from_bytes(raw[0x08:0x0A], 'little') & GBA_BATTLE_DEFECTION_MOLE_FLAG)
+    return bool(int(getattr(member, 'runtime_flags', 0)) & GBA_BATTLE_DEFECTION_MOLE_FLAG)
 
 
 def _battle_ai_has_defection_broken_08008f4c(member: Any) -> bool:
-    if bool(int(getattr(member, 'item_flags', 0)) & GBA_BATTLE_DEFECTION_BROKEN_FLAG):
-        return True
-    return any(bool(getattr(member, name, False)) for name in (
-        'battle_defection_promise_broken',
-        'battle_negaeeri_promise_broken',
-        'battle_broken_defection_promise',
-        'gba_battle_defection_broken',
-    ))
+    raw = bytes(getattr(member, 'gba_runtime_b_raw_record', b'') or b'')
+    if raw:
+        if len(raw) < 0x1C:
+            raise ValueError('0x08008F4C runtime-B record is truncated')
+        raw_word08 = int.from_bytes(raw[0x08:0x0A], 'little')
+    else:
+        raw_word08 = int(getattr(member, 'runtime_flags', 0)) & 0xFFFF
+    return bool(raw_word08 & GBA_BATTLE_DEFECTION_BROKEN_FLAG)
 
 
 def _battle_ai_has_defection_promise_08031268(member: Any) -> bool:
@@ -21261,7 +21271,9 @@ def _battle_ai_resolve_targeted_defection_08031ca8(state: Any, battle: Any, acto
         'target_force_id': int(getattr(target, 'force_id', -1)),
         'target_city_id': int(getattr(target, 'city_id', -1)),
         'unit_force_id': int(getattr(target_unit, 'force_id', -1)) if target_unit is not None else -1,
-        'target_item_flags': int(getattr(target, 'item_flags', 0)),
+        'target_runtime_b_word08': int(
+            int.from_bytes(bytes(getattr(target, 'gba_runtime_b_raw_record', b''))[0x08:0x0A], 'little')
+        ),
         'target_mole_owner_force_id': int(getattr(target, 'gba_mole_owner_force_id', -1)),
     }
     success = _battle_ai_has_defection_promise_08031268(target)
@@ -21277,14 +21289,7 @@ def _battle_ai_resolve_targeted_defection_08031ca8(state: Any, battle: Any, acto
             target_unit.force_id = new_force
         apply = {'ok': True, 'applied': True, 'success_tail_addr': 0x08031B1C}
     elif broken:
-        try:
-            target.force_id = -1
-            target.city_id = -1
-            target.item_flags = int(getattr(target, 'item_flags', 0)) | GBA_BATTLE_DEFECTION_BROKEN_FLAG
-            target.gba_mole_owner_force_id = -1
-        except Exception:
-            pass
-        apply = {'ok': True, 'applied': False, 'broken_cleared': True}
+        apply = gba_battle_defection_broken_clear_08031d1a(state, target)
     else:
         apply = {'ok': True, 'applied': False}
     cost_delta = 4 if success else 1
@@ -21297,7 +21302,9 @@ def _battle_ai_resolve_targeted_defection_08031ca8(state: Any, battle: Any, acto
         'target_force_id': int(getattr(target, 'force_id', -1)),
         'target_city_id': int(getattr(target, 'city_id', -1)),
         'unit_force_id': int(getattr(target_unit, 'force_id', -1)) if target_unit is not None else -1,
-        'target_item_flags': int(getattr(target, 'item_flags', 0)),
+        'target_runtime_b_word08': int(
+            int.from_bytes(bytes(getattr(target, 'gba_runtime_b_raw_record', b''))[0x08:0x0A], 'little')
+        ),
         'target_mole_owner_force_id': int(getattr(target, 'gba_mole_owner_force_id', -1)),
     }
     return {

@@ -382,6 +382,13 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   current-battle work、init/route/unit/RNG 差分均有 fixture。`消火/寝返/修復/罵声`
   进入精确 apply shell，`情報/罠` 保持 presenter-only，`委任` 同步 runtime-B raw
   mirror；`計略/停戦/退却/出陣` 只在已证明的顶层控制边界内执行。
+- `寝返り` 承诺破裂支已按 `0x08031CA8 -> 0x08031D1A..0x08031D3E`
+  闭合：`0x08007144(target,0xFF)` 写 runtime-B `+0x01`，
+  `0x08007B58(target,0x0100)` 清 `+0x08 bit 0x0100`，`0x08007D24(target,0)`
+  对 `+0x08 mask 0x0070` 写零。此尾部不改 runtime-A owner、战略
+  `force_id/city_id` 或战场 unit owner；manual 与 COM auto-targeted resolver 共用同一
+  runtime-B object/中央表 strict apply。`0x08008F24/0x08008F4C/0x08007110`
+  也分别改为读 runtime-B `+0x08 bit 0x0008`、`+0x08 bit 0x0100` 和 `+0x01`。
 - `計略` raw slot 7 的 `0x08056340` 已接入：确认非零后进入玩家/COM 共用的
   `0x080562D4`。availability、天气、runtime-A bit 23 与 wait gate、caster tie、
   自身/同 side/敌 side 三段目标 RNG、零候选陈旧 scratch、兵力/粮/伤兵/
@@ -657,6 +664,8 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 5. 外部策略最终化。
 6. 完整矩阵。
 
-target-slot 的模拟器逐月差分作为并列证据任务保留，不阻塞战场 COM 地址调查。
+Python target-slot 长期回归当前已完成六剧本 `216` 个月，五类
+slot/raw/chain invariant 均为 `0`；模拟器相同初态、相同 RNG 的逐月差分仍作为
+并列证据任务保留，不阻塞战场 COM 地址调查。
 
 每轮迭代都更新 `TASKS.md`，不要等全部项目结束后再写。

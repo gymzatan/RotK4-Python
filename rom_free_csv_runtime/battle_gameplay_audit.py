@@ -1551,6 +1551,7 @@ GBA_BATTLE_PRIMARY_HANDLER_ROM_BODY_SHA256 = {
     "retreat_08058ee8": (0x08058EE8, 0x08058F38, "53d5d32534de5869ca8674584a2c181aba30760d8978eb9dc1e45e6f4cfecbc6"),
     "ceasefire_0805a528": (0x0805A528, 0x0805A68C, "4292b74c1f97c5c84306262d953d72f3dfcec579a53600f8bba8e0c29289e6f0"),
     "fire_clear_080311a4": (0x080311A4, 0x08031268, "73a94c807155e9661077572599ecf11680cd5a66dd3343234dfb98498b885691"),
+    "defection_resolve_08031ca8": (0x08031CA8, 0x08031D80, "8006e9963b6179f12602064bde1f65608fe17da684f56e97d221869ab2e439b2"),
     "defection_08032238": (0x08032238, 0x08032334, "d8f805332bfa3cce1d56e2ed6d9a5acb3a138338df6c660abc1cbe23d6cfc3e0"),
     "repair_080323c4": (0x080323C4, 0x08032588, "7049551e82e280303c8c912da1394749592b094adc3fb296fd626a58f472de0f"),
     "taunt_08032a94": (0x08032A94, 0x08032B44, "dd15729d6cfb56df585bce4554854fc1712aacfe27605825f93fc92832fe9933"),
@@ -1742,6 +1743,15 @@ GBA_BATTLE_PRIMARY_HANDLER_BL_CALLS = {
         (0x080311DA, 0x0805AEE8), (0x080311EE, 0x0805AF48),
         (0x0803122A, 0x08071468), (0x0803123C, 0x0803116C),
         (0x0803124A, 0x0805B044), (0x08031254, 0x0805C194),
+    ),
+    0x08031CA8: (
+        (0x08031CC6, 0x08031268), (0x08031CDA, 0x08008034),
+        (0x08031CE4, 0x0807F5B0), (0x08031CF6, 0x0805B88C),
+        (0x08031CFA, 0x080B1590), (0x08031D0E, 0x08008F4C),
+        (0x08031D22, 0x08007144), (0x08031D32, 0x08007B58),
+        (0x08031D3E, 0x08007D24), (0x08031D4A, 0x0805B88C),
+        (0x08031D58, 0x0805B044), (0x08031D62, 0x0805C194),
+        (0x08031D74, 0x08031B1C),
     ),
     0x08032238: (
         (0x08032244, 0x0805BD18), (0x08032252, 0x080321F8),
@@ -8486,11 +8496,33 @@ def _shape_defection_target(fx: BattleFixture) -> None:
     fx.target.loyalty = 50
     fx.target.loyalty_base = 0
     fx.target.compatibility = int(getattr(fx.actor, "compatibility", 75))
-    fx.target.item_flags = int(getattr(fx.target, "item_flags", 0)) & ~0x0008
     _place_unit(fx.state, fx.target, fx.target_unit, int(fx.target_unit.x), int(fx.target_unit.y), troops=700, unit_type=1)
+    _set_defection_runtime_b(fx, fx.target, word08=0, mole_owner=0xFF)
     target_force = fx.state.get_force(int(getattr(fx.target, "force_id", -1)))
     if target_force is not None and int(getattr(target_force, "ruler_id", -2)) == int(getattr(fx.target, "id", -1)):
         target_force.ruler_id = -1
+
+
+def _set_defection_runtime_b(
+    fx: BattleFixture,
+    officer: Any,
+    *,
+    word08: int,
+    mole_owner: int,
+) -> None:
+    officer_id = int(getattr(officer, "id", -1))
+    record = bytearray(bytes(getattr(officer, "gba_runtime_b_raw_record", b"") or b""))
+    table = bytearray(bytes(getattr(fx.state, "gba_officer_runtime_b_table_raw", b"") or b""))
+    start = (officer_id - 1) * 0x1C
+    if len(record) != 0x1C or not 1 <= officer_id <= 400 or len(table) != 400 * 0x1C:
+        raise AssertionError("defection fixture requires exact runtime-B object/table mirrors")
+    record[0x01] = int(mole_owner) & 0xFF
+    record[0x08:0x0A] = (int(word08) & 0xFFFF).to_bytes(2, "little")
+    table[start:start + 0x1C] = record
+    officer.gba_runtime_b_raw_record = bytes(record)
+    officer.gba_mole_owner_force_id = -1 if int(mole_owner) == 0xFF else int(mole_owner)
+    officer.runtime_flags = int(word08) & 0xFFFF
+    fx.state.gba_officer_runtime_b_table_raw = bytes(table)
 
 
 def audit_defection() -> None:
@@ -8528,7 +8560,16 @@ def audit_defection_promise_broken() -> None:
     fx = _new_fixture()
     _shape_defection_target(fx)
     before_cost = _cost(fx.actor)
-    fx.target.battle_defection_promise_broken = True
+    _set_defection_runtime_b(
+        fx,
+        fx.target,
+        word08=0x0170,
+        mole_owner=int(getattr(fx.actor, "force_id", -1)),
+    )
+    force_before = int(getattr(fx.target, "force_id", -1))
+    city_before = int(getattr(fx.target, "city_id", -1))
+    unit_force_before = int(getattr(fx.target_unit, "force_id", -1))
+    runtime_a_before = bytes(getattr(fx.target, "gba_runtime_a_raw_record", b"") or b"")
     record = gba_battle_defection_shell(
         fx.state,
         int(fx.actor.id),
@@ -8538,8 +8579,28 @@ def audit_defection_promise_broken() -> None:
     _assert_record_ok("defection promise broken", record)
     if bool(record.get("success", False)):
         raise AssertionError(f"defection broken-promise path succeeded unexpectedly: {record}")
-    if int(getattr(fx.target, "force_id", 0)) != -1 or int(getattr(fx.target, "city_id", 0)) != -1:
-        raise AssertionError("defection broken-promise path did not detach target")
+    if (
+        int(getattr(fx.target, "force_id", -1)) != force_before
+        or int(getattr(fx.target, "city_id", -1)) != city_before
+        or int(getattr(fx.target_unit, "force_id", -1)) != unit_force_before
+        or bytes(getattr(fx.target, "gba_runtime_a_raw_record", b"") or b"") != runtime_a_before
+    ):
+        raise AssertionError("0x08031D1A changed strategic allegiance/city or runtime-A")
+    target_raw = bytes(fx.target.gba_runtime_b_raw_record)
+    target_start = (int(fx.target.id) - 1) * 0x1C
+    target_table = bytes(fx.state.gba_officer_runtime_b_table_raw)[target_start:target_start + 0x1C]
+    apply = dict(record.get("apply", {}) or {})
+    if (
+        int(target_raw[0x01]) != 0xFF
+        or int.from_bytes(target_raw[0x08:0x0A], "little") != 0
+        or target_raw != target_table
+        or int(getattr(fx.target, "gba_mole_owner_force_id", 0)) != -1
+        or int(getattr(fx.target, "runtime_flags", -1)) != 0
+        or int(apply.get("branch_addr", 0)) != 0x08031D1A
+        or int(apply.get("runtime_b_word08_after_08007d24", -1)) != 0
+        or not bool(apply.get("runtime_a_unchanged", False))
+    ):
+        raise AssertionError(f"0x08031D1A runtime-B clear mismatch: {record}")
     _assert_cost_increased("defection promise broken", fx.actor, before_cost)
     if (
         int(record.get("readiness_after", -1)) != 0
@@ -8547,6 +8608,46 @@ def audit_defection_promise_broken() -> None:
         or (int(fx.actor.battle_runtime_flags1a) & 0x80) == 0
     ):
         raise AssertionError(f"defection broken-promise action-end mismatch: {record}")
+
+
+def audit_auto_targeted_defection_promise_broken_08031ca8() -> None:
+    fx = _new_fixture()
+    _shape_defection_target(fx)
+    _set_defection_runtime_b(
+        fx,
+        fx.target,
+        word08=0x0170,
+        mole_owner=int(getattr(fx.actor, "force_id", -1)),
+    )
+    force_before = int(getattr(fx.target, "force_id", -1))
+    city_before = int(getattr(fx.target, "city_id", -1))
+    unit_force_before = int(getattr(fx.target_unit, "force_id", -1))
+    resolved = battle_loop_module._battle_ai_resolve_targeted_defection_08031ca8(
+        fx.state,
+        fx.battle,
+        fx.actor,
+        fx.actor_unit,
+        0,
+        {
+            "target_member_id": int(fx.target.id),
+            "target_unit_officer_id": int(fx.target.id),
+            "picker_name": "0x08024C40_broken",
+        },
+    )
+    if (
+        bool(resolved.get("success", True))
+        or str(resolved.get("result_branch", "")) != "promise_broken_0x08008F4C"
+        or int(getattr(fx.target, "force_id", -1)) != force_before
+        or int(getattr(fx.target, "city_id", -1)) != city_before
+        or int(getattr(fx.target_unit, "force_id", -1)) != unit_force_before
+    ):
+        raise AssertionError(f"0x08031CA8 auto broken-promise allegiance mismatch: {resolved}")
+    human_gate = battle_contact_module._local_target_human_gate_0805c5dc(
+        fx.state,
+        fx.target,
+    )
+    if int(human_gate.get("force_id", -1)) != force_before:
+        raise AssertionError(f"0x08031CA8 left an invalid later actor owner: {human_gate}")
 
 
 def audit_false_report() -> None:
@@ -9072,8 +9173,12 @@ def audit_root_precheck_targeted_defection() -> None:
             force.ruler_id = -1
     fx.actor.loyalty = 0
     fx.actor.loyalty_base = 0
-    fx.actor.item_flags = int(getattr(fx.actor, "item_flags", 0)) | 0x0008
-    fx.actor.gba_mole_owner_force_id = int(getattr(fx.target, "force_id", -1))
+    _set_defection_runtime_b(
+        fx,
+        fx.actor,
+        word08=int(getattr(fx.actor, "runtime_flags", 0)) | 0x0008,
+        mole_owner=int(getattr(fx.target, "force_id", -1)),
+    )
     fx.actor.battle_defection_promised = True
     before_force = int(getattr(fx.actor, "force_id", -1))
     output = cmd_gba_battle_end_round(fx.state, [int(fx.battle.attacker_force_id)])
@@ -17685,6 +17790,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_contact_side_unmaterialized_gates", audit_battle_contact_side_unmaterialized_gates),
     ("defection", audit_defection),
     ("defection_promise_broken", audit_defection_promise_broken),
+    ("auto_targeted_defection_promise_broken_08031ca8", audit_auto_targeted_defection_promise_broken_08031ca8),
     ("false_report", audit_false_report),
     ("friendly_fire", audit_friendly_fire),
     ("friendly_fire_propagated_list", audit_friendly_fire_propagated_list),

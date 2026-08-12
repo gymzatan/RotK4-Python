@@ -52,11 +52,11 @@ TARGET_SLOT_REGRESSION_SEED = 0x4A17C0DE
 # neither the extracted asset pack nor the GBA ROM is available, matching the
 # rest of the source-friendly quality corpus.
 EXPECTED_TURN_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
-    "all_scenario_turn_trace_json": (26575, "bc473531803ea7af40bc0091e0136568ab08af8c34845c1e04b73b12467fe1ff"),
-    "all_scenario_turn_summary_json": (30163, "2d8c8c38af47a21f3b082ae0c851bb66f9655ba962566c47c2e98eaad16de307"),
-    "all_scenario_turn_snapshot_hashes_json": (481, "5c336fe7ab06169dbe9bcab39068c454aed9e495982db5d25306f5d320996b66"),
-    "all_scenario_turn_final_snapshots_concat": (212082, "c638e40908ba0559b6ff29d6777c086751396e87ba79b5b29a252705176b7eb2"),
-    "all_scenario_turn_rng_summary_json": (47421, "715be74c617193ae05b2348f53ff78098406f3f4cc5fde2d81ea2448937a4e74"),
+    "all_scenario_turn_trace_json": (26575, "81b6accd92049dbc14f2efb38a1c4f41f77fc5cd7e92aa10c90252cce6c93c1d"),
+    "all_scenario_turn_summary_json": (30164, "25566adcf420c855e96969bcf85fc62479b4e1eab445e01e8642ef7ec57ae619"),
+    "all_scenario_turn_snapshot_hashes_json": (481, "d5551e3520cc88a6481fbbae35e4ba95664ba349c46ec2e6db0fd0dc1897206d"),
+    "all_scenario_turn_final_snapshots_concat": (212082, "b3b90d147ff0a47d086ec699f8467153d7d9ef3532ab0240b198a0e810b8a957"),
+    "all_scenario_turn_rng_summary_json": (47515, "ef6180db0555a1dcd1391af62ef2dcc3e8c6e9ebe7b1deb1b6eb079a2cd23218"),
 }
 EXPECTED_FULL_GAME_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
     "full_game_completion_summary_json": (4200, "e6501cfdbf1c01601fc91fdcc5cec6a409dec0438acb693305dd19ac97062faf"),
@@ -66,9 +66,9 @@ EXPECTED_FULL_GAME_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
     "full_game_completion_rng_summary_json": (391699, "98fc43d296b5afd3b9d69dbdaff5dd2a11f536f8b8703f1d7e2de6118d26965a"),
 }
 EXPECTED_TARGET_SLOT_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
-    "target_slot_summary_json": (54624, "69ffc3e696b3a909bb9cd2ef0f8252463400f5fe1e6cf2c372bc43d4a2d8be07"),
-    "target_slot_monthly_trace_json": (2977104, "b6df53252639b830b9a6f0f838bf78258d73f4507a7ba09d8dcdfd38c0f6a838"),
-    "target_slot_rng_requests_json": (15129763, "7a7df12571e3dff142ae556da3371d89b95cafe2244b2ef9e4e890b7f7ce20af"),
+    "target_slot_summary_json": (54615, "f24ecbc3db8249883a69e3b13a2fbba25e9c11ae25d5b9c85680174979094b9f"),
+    "target_slot_monthly_trace_json": (2956719, "4ce3b81d88c9569e536526e14db1f11c79e58e7e8f93addbd320a7ec8c580829"),
+    "target_slot_rng_requests_json": (12014230, "a4e723adf21bdb91741449e1ed8e4f216f485ca4984e4eb348fc0c8543b7aef7"),
     "target_slot_load_checks_json": (14678, "ce4a3a5da5121f83a08f3d3302f795a338192994b05841e384f0d513469f4267"),
 }
 
@@ -466,7 +466,14 @@ def _run_one_scenario(scenario_id):
             'gold': sum(_safe_int(getattr(c, 'gold', 0)) for c in state.cities),
             'food': sum(_safe_int(getattr(c, 'food', 0)) for c in state.cities),
         }
-        tm.process_turn()
+        try:
+            tm.process_turn()
+        except Exception as exc:
+            raise RuntimeError(
+                f'turn regression scenario={scenario_id} step={step} '
+                f'date={int(state.current_year)}/{int(state.current_month)} '
+                f'active_force_id={int(getattr(state, "active_force_id", -1))}: {exc}'
+            ) from exc
         payload = SNAP.build_gba_main_snapshot_payload(state)
         snapshots.append(payload)
         month_records.append({
@@ -1211,7 +1218,10 @@ def _run_turn_child(root: str | Path | None = None, *, forbid_rom: bool = False)
         check=False,
     )
     if proc.returncode != 0:
-        raise RuntimeError(f"turn regression child failed rc={proc.returncode}: {proc.stderr[-2000:] or proc.stdout[-2000:]}")
+        raise RuntimeError(
+            f"turn regression child failed rc={proc.returncode}: "
+            f"{proc.stderr[-12000:] or proc.stdout[-12000:]}"
+        )
     return json.loads(proc.stdout)
 
 

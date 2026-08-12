@@ -221,6 +221,10 @@ GBA_BATTLE_DEFECTION_SUCCESS_TAIL_ADDR = 0x08031B1C
 GBA_BATTLE_DEFECTION_SUCCESS_TEXT_ADDR = 0x081E3694
 GBA_BATTLE_DEFECTION_PROMPT_TEXT_ADDR = 0x081E36BC
 GBA_BATTLE_DEFECTION_MOLE_FLAG = 0x0008
+GBA_BATTLE_DEFECTION_BROKEN_FLAG = 0x0100
+GBA_BATTLE_DEFECTION_MOLE_OWNER_SETTER_ADDR = 0x08007144
+GBA_BATTLE_DEFECTION_RUNTIME_B_FLAG_CLEAR_ADDR = 0x08007B58
+GBA_BATTLE_DEFECTION_RUNTIME_B_MASKED_SETTER_ADDR = 0x08007D24
 # Battle stratagem unit-target slot 2 / 同士討ち friendly-fire family (v56).
 GBA_BATTLE_FRIENDLY_FIRE_HANDLER_ADDR = 0x080538C0
 GBA_BATTLE_FRIENDLY_FIRE_SHOW_OVERLAY_ADDR = 0x080531FC
@@ -5037,7 +5041,23 @@ def format_gba_battle_taunt_result(record: Mapping[str, Any]) -> str:
 
 
 def _battle_officer_has_mole_flag(officer: Any) -> bool:
-    return bool(int(getattr(officer, 'item_flags', 0)) & GBA_BATTLE_DEFECTION_MOLE_FLAG)
+    return bool(_battle_officer_runtime_b_word08(officer) & GBA_BATTLE_DEFECTION_MOLE_FLAG)
+
+
+def _battle_officer_runtime_b_word08(officer: Any) -> int:
+    raw = getattr(officer, 'gba_runtime_b_raw_record', b'') if officer is not None else b''
+    if isinstance(raw, memoryview):
+        raw = raw.tobytes()
+    elif isinstance(raw, bytearray):
+        raw = bytes(raw)
+    if raw:
+        if not isinstance(raw, bytes) or len(raw) < 0x1C:
+            raise ValueError('runtime-B officer record is truncated at +0x08')
+        return int.from_bytes(raw[0x08:0x0A], 'little')
+    value = int(getattr(officer, 'runtime_flags', -1)) if officer is not None else -1
+    if not 0 <= value <= 0xFFFF:
+        raise ValueError('runtime-B +0x08 is not materialized')
+    return value
 
 
 def _battle_officer_has_defection_promise_flag(officer: Any) -> bool:
@@ -5050,12 +5070,95 @@ def _battle_officer_has_defection_promise_flag(officer: Any) -> bool:
 
 
 def _battle_officer_has_defection_broken_flag(officer: Any) -> bool:
-    return any(bool(getattr(officer, name, False)) for name in (
+    return bool(
+        _battle_officer_runtime_b_word08(officer)
+        & GBA_BATTLE_DEFECTION_BROKEN_FLAG
+    )
+
+
+def gba_battle_defection_broken_clear_08031d1a(
+    state: Any,
+    target: Any,
+) -> dict[str, Any]:
+    """Execute the three runtime-B writes at ``0x08031D1A..0x08031D3E``."""
+    if target is None:
+        raise ValueError('0x08031D1A requires a materialized target')
+    target_id = int(getattr(target, 'id', -1))
+    raw = getattr(target, 'gba_runtime_b_raw_record', b'')
+    if isinstance(raw, memoryview):
+        raw = raw.tobytes()
+    elif isinstance(raw, bytearray):
+        raw = bytes(raw)
+    if not isinstance(raw, bytes) or len(raw) < 0x1C:
+        raise ValueError(f'0x08031D1A requires target {target_id} runtime-B record')
+    byte1_before = int(raw[0x01])
+    word08_before = int.from_bytes(raw[0x08:0x0A], 'little')
+    word08_after_flag_clear = word08_before & ~GBA_BATTLE_DEFECTION_BROKEN_FLAG
+    word08_after = word08_after_flag_clear & ~0x0070
+    force_before = int(getattr(target, 'force_id', -1))
+    city_before = int(getattr(target, 'city_id', -1))
+    runtime_a_before = bytes(getattr(target, 'gba_runtime_a_raw_record', b'') or b'')
+
+    byte1_write = _patch_runtime_b_raw_field(
+        state,
+        target,
+        offset=0x01,
+        size=1,
+        value=0xFF,
+        label='0x08007144 runtime-B +0x01',
+    )
+    flag_clear = _patch_runtime_b_raw_field(
+        state,
+        target,
+        offset=0x08,
+        size=2,
+        value=word08_after_flag_clear,
+        label='0x08007B58 runtime-B +0x08 clear 0x0100',
+    )
+    masked_set = _patch_runtime_b_raw_field(
+        state,
+        target,
+        offset=0x08,
+        size=2,
+        value=word08_after,
+        label='0x08007D24 runtime-B +0x08 mask 0x0070',
+    )
+    for write in (byte1_write, flag_clear, masked_set):
+        if not bool(write.get('record_patched', False)) or not bool(write.get('table_patched', False)):
+            raise ValueError('0x08031D1A requires runtime-B object/table mirrors')
+
+    target.gba_mole_owner_force_id = -1
+    target.runtime_flags = int(word08_after)
+    for name in (
         'battle_defection_promise_broken',
         'battle_negaeeri_promise_broken',
         'battle_broken_defection_promise',
         'gba_battle_defection_broken',
-    ))
+    ):
+        if hasattr(target, name):
+            setattr(target, name, False)
+
+    return {
+        'ok': True,
+        'applied': True,
+        'branch_addr': 0x08031D1A,
+        'target_officer_id': target_id,
+        'runtime_b_byte1_before': byte1_before,
+        'runtime_b_byte1_after': 0xFF,
+        'runtime_b_word08_before': word08_before,
+        'runtime_b_word08_after_08007b58': word08_after_flag_clear,
+        'runtime_b_word08_after_08007d24': word08_after,
+        'mole_owner_setter_08007144': byte1_write,
+        'flag_clear_08007b58': flag_clear,
+        'masked_set_08007d24': masked_set,
+        'force_id_before': force_before,
+        'force_id_after': int(getattr(target, 'force_id', -1)),
+        'city_id_before': city_before,
+        'city_id_after': int(getattr(target, 'city_id', -1)),
+        'runtime_a_unchanged': runtime_a_before == bytes(
+            getattr(target, 'gba_runtime_a_raw_record', b'') or b''
+        ),
+    }
 
 
 def _battle_is_force_ruler(state: Any, officer: Any) -> bool:
@@ -5322,12 +5425,7 @@ def gba_battle_defection_shell(
     success = bool(promised) or (not broken and roll < int(score.get('chance', 0) or 0))
     apply = _battle_apply_defection_success(state, actor, target, target_unit) if success else {'ok': True, 'applied': False}
     if not success and broken:
-        try:
-            target.force_id = -1
-            target.city_id = -1
-            target.item_flags = int(getattr(target, 'item_flags', 0)) | 0x0100
-        except Exception:
-            pass
+        apply = gba_battle_defection_broken_clear_08031d1a(state, target)
     cost_delta = 4 if success else 1
     actor.battle_side_cost_byte = int(getattr(actor, 'battle_side_cost_byte', 0)) + cost_delta
     action_end = _consume_linked_root_action_0805c194(state, actor)
@@ -9445,9 +9543,33 @@ def _local_target_human_gate_0805c5dc(state: Any, actor: Any) -> dict[str, Any]:
             'value': False,
             'source': 'officer_0xffff_early_return',
         }
-    force_id = int(getattr(actor, 'force_id', 0xFF))
+    object_force_id = int(getattr(actor, 'force_id', -1))
+    force_id = 0xFF if object_force_id == -1 else object_force_id
+    owner_source = '0x08006F48_runtime_a_owner_object_mirror'
     if not 0 <= force_id <= 0xFF:
-        raise ValueError(f'0x0805C5DC actor force id must be u8, got {force_id!r}')
+        battle = _battle(state)
+        context = {
+            'actor_officer_id': int(actor_id),
+            'actor_force_id': int(force_id),
+            'actor_city_id': int(getattr(actor, 'city_id', -1)),
+            'actor_linked_root_officer_id': int(
+                getattr(actor, 'linked_root_officer_id', -1)
+            ),
+            'active_force_id': int(getattr(state, 'active_force_id', -1)),
+            'year': int(getattr(state, 'current_year', -1)),
+            'month': int(getattr(state, 'current_month', -1)),
+            'turn': int(getattr(state, 'current_turn', -1)),
+            'battle_city_id': int(getattr(battle, 'city_id', -1)),
+            'battle_attacker_force_id': int(
+                getattr(battle, 'attacker_force_id', -1)
+            ),
+            'battle_defender_force_id': int(
+                getattr(battle, 'defender_force_id', -1)
+            ),
+        }
+        raise ValueError(
+            f'0x0805C5DC actor force id must be u8: {context!r}'
+        )
     if force_id == 0xFF:
         raw_value = 0
         read_offset: int | None = None
@@ -9469,6 +9591,7 @@ def _local_target_human_gate_0805c5dc(state: Any, actor: Any) -> dict[str, Any]:
         'force_human_flag_getter_addr': 0x080615D0,
         'actor_officer_id': int(actor_id) & 0xFFFF,
         'force_id': int(force_id),
+        'owner_source': owner_source,
         'raw_value': int(raw_value),
         'read_offset_02013500': read_offset,
         'value': bool(raw_value != 0),
