@@ -30,18 +30,18 @@
 
 ## 当前迭代
 
-- 主要边界：闭合 `0x08058064` 中 terminal dynamic-metric root 后仍有同 mode successor
-  的 live target 重选、后继执行与父级原子预演。support mark-0 初始 linked group
-  在 root apply 前由 `0x080572A0` 全部摘链，不属于 linked-replacement 开放项。
-- 必需证据：固定首 root 结算改变 city raw `+0x16` 后，下一 root 的
-  `0x08057AA8 -> 0x08057944` 候选/tag/metric 调用顺序、fresh head、selected city、
-  pursuit RNG、`0x080572A0` apply、mode 结束与 result writer 的连续状态转换。
-- 预计修改：仅在 dynamic metric 后继的 target/replay 参数桥有直接 ROM/live raw 证据后
-  扩展 `battle_loop.py` 与 focused fixture；copy preflight 不缓存目标或 metric，失败时
-  不留下首 root 写入，也不默认城市、后继或 RNG 结果。
-- 验证：focused multi-root dynamic metric、完整 battle gameplay、Q09、war-launch
-  matrix、save/schema、source-only compile/import/entrypoint 和 package reproducibility；
-  supply、零 active candidate 或其他未闭合下层保持原边界，不得自动补救。
+- 主要边界：查清并闭合 `0x0805815C` 以 battle class `1/2/4/5` 作为 primary actor
+  时的入口、mode head、side、selector/apply、support 与结果写入；不得从已闭合的
+  class `0/3` 行为外推。
+- 必需证据：固定 `0x08058E28 -> 0x0805815C` 的 class 分派、runtime-B `+0x1A`
+  class 编码、`0x0200F3EC` 各 mode head、`0x0803FF80` side 映射、首轮/后继 `r3`、
+  action-end、`0x080572A0`、`0x08057F54` 与 result `[5:7]` 的逐类运行时差分。
+- 预计修改：只有逐类 ROM/raw 证据一致时才扩展 `battle_loop.py` 的 primary 边界并增加
+  focused matrix；无候选、资源位、人工取消或下层未解分支保留原生失败/返回，不默认
+  class、城市、后继或结果。
+- 验证：focused class matrix、完整 battle gameplay、Q09、war-launch matrix、
+  save/schema、source-only compile/import/entrypoint 和 package reproducibility；同步唯一
+  技术事实源、状态与交接文档。
 
 ## 协作仓库状态
 
@@ -404,7 +404,7 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   body、16 个 BL、8 个 caller 和非首将城头深分支也已固定。异 owner 非空目标固定
   不调用 `0x0800997E`、不改 owner 或双方 force-city chain。同 mode 后续 root 在首
   root mark `1`、有城的后续 root 均为同 owner/class/self-root、自动 selector 由唯一候选、
-  首个 tag `0x0A` 或 terminal dynamic metric 选中同 owner 城的范围内已闭合：
+  首个 tag `0x0A` 或 dynamic metric 选中同 owner 城的范围内已闭合：
   后续 mark `1` 走 settlement，
   最后一颗单 root mark `0` 走 terminal ordinary exit；
   每轮重新读取 `0x0803FE9C` head，后续 `r3=1`，连续保持 RNG 顺序，mode 空后才调用
@@ -415,14 +415,17 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   最后一颗 different-owner successor 的零候选路径已以 `r3=1` 连续执行
   `0x08057CB8 -> 0x08057A20 -> 0x0805E618`，不 action-end、不 pursuit、不推进 RNG，
   父级 supply 失败保持首 root/result 零写。dynamic metric 分支每次按 live city raw
-  `+0x16` 重选并以最后一个并列最大值胜出；fixture 固定预检 city `24`、首 root
-  结算后实际改选 city `22`，以及 supply 失败的父链原子性；完整 battle gameplay
-  audit `97/97` 通过。人工 support 的 `0x080BF7D8(8,0)`、saved-next 继续、linked
+  `+0x16` 重选并以最后一个并列最大值胜出；连续 dynamic suffix 要求 nonterminal root
+  live mark `1` 且后续仍为 dynamic。三 root fixture 固定预检 city `24`、首 root 后
+  `107/105` 改选 city `22`、第一 dynamic 后 `114/105` 再选 city `22`、最终
+  `121/105`，fresh heads `[16,179,FFFF]`、`r3=[1,1]`、三次 RNG、结果 `00 02`；
+  `0x08058BAC` class-0 current-root 桥复用同一 tail 并写 `01 02`。末 root supply 和
+  dynamic→stable mixed 分支均保持父链零写。人工 support 的 `0x080BF7D8(8,0)`、saved-next 继续、linked
   group 的 member-first reverse writeback、mark-0 多后继 `0x080AF594` 及父级原子重放
   已闭合。marks `[0,1,0]` fixture 证明 root 前两名 member 已分别经
   `0x0805E788/0x0805AC1C` 与 `0x0805EA54/0x0805AC1C` 摘链，root `+0x0E=FFFF`，
-  不调用 `0x0805DAC4/0x080BFF08`；无城或 dynamic metric 后仍有 mode 后继、以 class `1/2/4/5` 作为
-  primary actor 仍开放。
+  不调用 `0x0805DAC4/0x080BFF08`；dynamic 后转 stable/tag-`0x0A`/无城的 mixed
+  successor、以 class `1/2/4/5` 作为 primary actor 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
   `r2=r3=0`、runtime-B `+0x1A bit 0x0040` 未置范围内闭合；正兵力 `0x0805E480`、
   零兵力 `0x0805E4E4 -> 0x0805E2E0`、member-first/root-last、
@@ -546,6 +549,7 @@ battle 0x08057F54 human/nondelegated support BF7D8 `(8,0)` cancel/continue/all-c
 battle 0x08057944 lazy live metric order (single/tag0A zero metric reads; 100/100 compare+winner-reload x2; last-equal winner) + 0x08057AA8 zero-candidate no-picker: OK
 battle 0x0805DC8E/0x080AF800/0x0805D8B4/0x0805DBFC body/BL/caller/manual-index+B-mask+first+middle/automatic score+tie/common-reinsert/runtime-B/init-first-empty native+raw diff: OK
 battle 0x08058064 same-mode marked/ordinary-mark0 terminal+single-successor fresh-head/r3=0,1/RNG/apply/result + supply atomic reject: OK
+battle 0x08058064 consecutive dynamic-metric successors fresh-head 16/179/FFFF + live 100/105→107/105→114/105→121/105 reselection + r3=1,1 + 0x08058BAC class-0 bridge + supply/mixed atomic reject: OK
 battle 0x08058064 manual parent prompt indexes [0]/[1,1] + middle/last/first/FFFF fresh-head + state-copy/commit prompt/RNG + missing/extra atomic reject: OK
 battle 0x080BFE8C/0x080BFAB8/0x080BFF08/0x080BD0F0 body/BL/caller + mask 0x30C1 + first/second/manual-DD80 apply + invalid-input atomic reject: OK
 battle 0x0805DD80/0x0805A924/0x0805DBFC linked replacement + existing successor append/prepend/count-one-inactive-head/automatic+manual candidate order/selected-bit0400-clear/bit+init/fresh-head/raw-diff: OK
@@ -571,7 +575,7 @@ battle current-work provenance 0x0800020C/0x080969F0/0x0804AA38/0x08047578/0x080
 battle blocked-city restore 0x080AA514/0x080AA790/0x080414EC/0x080476C0/0x0804AA38 (exact 100-byte saved row, all 16 direct restore callers, DMA3 0x80000032, blocked bits 0x0100/0x0200/0x0300, RNG rand(6)/rand(3), mode-ring occupancy rebuild, no deployment replay, unrelated raw zero-write): OK
 battle player normal-retreat 0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC ROM/control/write/raw focused audit: OK
 battle gameplay audit: 97/97 OK
-battle AI regression: cases=11/11, entries=6/6 OK, actions=30 attacks=21; manifest=9fffd831eaf04db60b804752ba771d18c20a98160b5c731f2dac4061644a32bf; next strict boundary is 0x08058064 dynamic metric with a later same-mode successor
+battle AI regression: cases=11/11, entries=6/6 OK, actions=30 attacks=21; manifest=9fffd831eaf04db60b804752ba771d18c20a98160b5c731f2dac4061644a32bf; next strict boundary is 0x0805815C class 1/2/4/5 primary actor
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
@@ -583,11 +587,15 @@ tracked Python in-memory compile: 110/110
 
 当前实际结果：`0x08057F54` manual support BF7D8 取消/继续/全取消/选城、linked group
 member-first 摘链后普通 AF594 后继选择、缺失输入原子拒绝，以及 `0x0805815C` 父级提示/RNG
-重放和 normal-retreat focused 均为 `OK`；`0x08057944` 单候选/tag-`0x0A` 零 metric
+重放、连续 dynamic live 重选、`0x08058BAC` class-0 桥、supply/mixed 原子拒绝和
+normal-retreat focused 均为 `OK`；`0x08057944` 单候选/tag-`0x0A` 零 metric
 读取与并列候选 compare/reload 调用顺序为 `OK`；battle gameplay 97 项连续全部通过；
 battle-init smoke 无问题；Q09 cases `11/11`、manifest entries `6/6`；war launch matrix
-`checked=210`；strict save/schema `4/4`；四语言 battle save/load `OK`；tracked Python
-in-memory compile `110/110`；package reproducibility `4/4`。
+`checked=210`；strict save/schema `4/4`；四语言 interactive flow 与 battle save/load
+`OK`；tracked Python in-memory compile `110/110`；package reproducibility `4/4`。
+补充执行的 `battle_ui_audit.py` 在简中 direct-wrapper `fire_stratagem` 稳定失败：同一
+夹具单独构造时有 6 个目标，完整脚本在此前连续建战场后为 0 个，属于未隔离全局
+RNG/战场生成状态的既有顺序依赖；本轮未修改该目标链，也未添加重置 fallback。
 长期战略矩阵仍引用最近一次
 已验证 baseline：`--forbid-rom` 六剧本 `72` 个月、`5/5` manifest，
 `--target-slots` 六剧本 `216` 个月、`4/4` manifest、五类 invariant 均为 `0`。
@@ -613,7 +621,8 @@ source-only py_compile: 68/68
 source-only package import: 68/68
 source-only entrypoints: 13/19
 war-flow UI audit: OK, four languages; fixture object/raw city-resource mirrors synchronized
-battle UI / four-language interactive flow / four-language battle save-load: OK
+battle UI audit: FAILED at chs direct-wrapper fire_stratagem (isolated fixture candidates=6; full-order candidates=0)
+four-language interactive flow / four-language battle save-load: OK
 player/support retreat 0x08057F54/0x0805815C/0x08058E28 focused audit: OK
 tracked Python in-memory compile: 110/110
 strict save/schema regression: 4/4

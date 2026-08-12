@@ -533,15 +533,19 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   不推进 RNG，supply 失败保持首 root/result 零写。后续普通 root 无城且仅有一个
   后继时也按 `0x0805AA40` 前移；bit `0x20` 为零则 `0x0805DBFC` 早退。多 active
   后继的 manual index 已按每次 DBFC 提示逐项传入，选择后 `0x08058064` 从重排 ring
-  重新读 fresh head；dynamic metric 后仍有 mode 后继保持开放，
-  不能转成默认退场。`0x08057944` terminal dynamic metric 已按完整 body、两个
+  重新读 fresh head。`0x08057944` dynamic metric 已按完整 body、两个
   `0x080A8724` call-site 和五个 direct caller 接入：候选没有 tag `0x0A` 时读取 live
   city raw `+0x16`，最后一个并列最大值胜出；单候选与首个 tag `0x0A` 在读取 metric
   前短路，比较分支才按 candidate compare、新 winner reload 的原生顺序延迟读取，
-  `100/100` fixture 固定四次调用。父链预检不缓存目标。focused fixture
-  固定预检 metrics `100/105` 选择 city `24`，首 root 结算后 live metrics
-  `107/105` 改选 city `22`，最终 `114/105`，两次 RNG 顺序不变；supply 失败保持
-  父链原子。
+  `100/100` fixture 固定四次调用。`0x080580EE..0x08058112` 精确字节证明 selector
+  成功后只清首轮 flag 并回到 fresh-head 读取，不存在 metric 专属终止 gate。父链预检
+  不缓存目标；连续 dynamic suffix 已接入：nonterminal dynamic root 必须 live mark `1`，
+  后续 root 必须继续走 dynamic branch。三 root fixture 固定预检 `100/105 -> city 24`，
+  首 root 后 `107/105 -> city 22`，第一 dynamic 结算后 `114/105 -> city 22`，最终
+  `121/105`；fresh heads `[16,179,FFFF]`、`r3=[1,1]`、三次 RNG、结果 `00 02`
+  和 route 不变均已固定。`0x08058BAC` class-0 current-root 桥复用同一 apply tail 并写
+  `01 02`。末 root supply 失败与 dynamic→stable mixed 分支均由父级原子预演保持零写；
+  dynamic 后转唯一候选/tag `0x0A`/无城等 mixed successor 仍开放，不能默认目标或退场。
   tag `0x0F` 中立空城连续 fixture 选中 candidate `[24,25,26]` 的 city `24`，固定
   owner/head `0xFF/0xFFFF -> 7/187`、force-city 尾追加、`0x080C0F04` 可见性网格
   `+0x33C: 0 -> 5`，并按 neutral/index-2/mark-1/结算前 bit-`0x20` gate 执行
@@ -640,8 +644,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0805815C` 父链内的 dynamic metric 后仍有 mode 后继、以 class `1/2/4/5`
-  作为 primary actor 等其余分支，
+- `0x0805815C` 父链内 dynamic 后转 stable/tag-`0x0A`/无城等 mixed successor、以
+  class `1/2/4/5` 作为 primary actor 等其余分支，
   `0x0804B7F4` 出阵 editor/materialize 和其余 primary 下层结果本体；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper、
   落雷 raw slot 7 与 2C85C 七个 handler 已接入，不能据此宣称 primary 行动选择或

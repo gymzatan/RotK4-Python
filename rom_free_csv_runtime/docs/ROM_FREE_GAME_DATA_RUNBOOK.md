@@ -126,7 +126,7 @@ scenario=5 date=235/2 cities=43 active_forces=3 officers=147
 player text source audit OK
 war flow UI audit OK
 war launch matrix audit OK: checked=210
-battle UI audit OK
+battle UI audit FAILED: chs direct-wrapper fire_stratagem order-dependent fixture has no candidates
 battle interactive flow audit OK
 battle gameplay audit: requires a contributor-provided ROM
 battle save/load audit OK

@@ -6629,9 +6629,14 @@ def gba_battle_player_unit_no_city_exit_0805815c(
     direct result/item marks, per-officer RNG marks, pursuit post-effects, and
     reverse ``0x080572A0`` settlement/exit writeback.  After a marked first
     root, the declared ``0x08058064`` boundary also covers same-mode successor
-    roots whose automatic target is stable.  A marked successor uses the proved
-    ``0x0805EA54`` path; the last, unlinked, non-force-head successor may instead
-    use the proved terminal ordinary-root mark-0 path.  Manual multi-candidate
+    roots whose automatic target is stable.  It also covers a suffix of one or
+    more live-metric successors: every nonterminal dynamic root must receive a
+    live mark 1, and every later root in that suffix must take the same dynamic
+    selector branch.  Each iteration reruns ``0x08057944`` after the preceding
+    city writeback instead of reusing the copied-state target.  A marked
+    successor uses the proved ``0x0805EA54`` path; the last, unlinked,
+    non-force-head successor may instead use the proved terminal ordinary-root
+    mark-0 path.  Manual multi-candidate
     successor prompts receive one explicit ``0x080AF594`` index per actual
     ``0x0805DBFC`` prompt.  The immutable index sequence is replayed on a copied
     parent state before the first gameplay write; replay does not consume a
@@ -7406,6 +7411,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                         mode_seen = {int(actor_id)}
                         mode_queue = list(successor_mode_order)
                         seed_cursor = int(manual_rng_seed_after)
+                        dynamic_metric_chain_started = False
                         try:
                             while mode_queue:
                                 mode_current = int(mode_queue[0])
@@ -7589,6 +7595,11 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                 )
                                 selected_id = int(selector.get('selected_city_id', 0xFF)) & 0xFF
                                 if selected_id == 0xFF:
+                                    if dynamic_metric_chain_started:
+                                        raise ValueError(
+                                            '0x08058064 dynamic-metric root followed by a '
+                                            'no-city successor remains outside this boundary'
+                                        )
                                     next_force_head = (
                                         _battle_ai_is_force_head_officer_08009040(
                                             state,
@@ -7705,12 +7716,6 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                 picker = dict(selector.get('auto_picker_08057944', {}) or {})
                                 picker_reason = str(picker.get('reason', ''))
                                 if picker_reason == 'max_080a8724_metric_last_tie':
-                                    if raw_mode_next != 0xFFFF:
-                                        raise ValueError(
-                                            f'0x08058064 successor root {mode_current} uses '
-                                            'live metric target choice before a later same-mode '
-                                            'root; non-terminal dynamic metric planning remains open'
-                                        )
                                     manual_next_root_preflights.append({
                                         'officer_id': int(mode_current),
                                         'unit': next_unit,
@@ -7730,6 +7735,12 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                         ),
                                         'linked_root_ids': tuple(next_linked_ids),
                                         'dynamic_metric_selector_08057944': True,
+                                        'nonterminal_dynamic_metric_requires_live_root_mark1': bool(
+                                            raw_mode_next != 0xFFFF
+                                        ),
+                                        'mode_order_after_live_mark1_apply': tuple(
+                                            mode_queue[1:]
+                                        ),
                                         'terminal_no_city_08057a20': False,
                                         'selected_city_object_preflight_only': int(
                                             getattr(
@@ -7739,8 +7750,18 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                             )
                                         ),
                                     })
-                                    mode_queue = []
+                                    dynamic_metric_chain_started = bool(
+                                        dynamic_metric_chain_started
+                                        or raw_mode_next != 0xFFFF
+                                    )
+                                    mode_queue = list(mode_queue[1:])
                                     continue
+                                if dynamic_metric_chain_started:
+                                    raise ValueError(
+                                        '0x08058064 dynamic-metric root followed by a '
+                                        f'non-metric successor branch {picker_reason!r} remains '
+                                        'outside this boundary'
+                                    )
                                 if picker_reason not in ('single_candidate', 'first_tag_0x0a'):
                                     raise ValueError(
                                         f'0x08058064 successor root {mode_current} uses mutable '
@@ -8220,7 +8241,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                     bool(nonterminal_successor_no_city),
                 ),
                 (
-                    'terminal_same_mode_successor_dynamic_metric',
+                    'same_mode_successor_dynamic_metric',
                     bool(dynamic_successor_metric),
                 ),
             )
@@ -8885,6 +8906,13 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                         selected_now != expected_city_id
                     ),
                     'live_metric_rows_080a8724': tuple(live_metric_rows),
+                    'nonterminal_dynamic_metric_live_root_mark1': bool(
+                        int(preflight['mode_next_raw_before_apply']) != 0xFFFF
+                        and dynamic_scan_marks[0] == 1
+                    ),
+                    'mode_order_after_live_mark1_apply': tuple(
+                        preflight.get('mode_order_after_live_mark1_apply', ()) or ()
+                    ),
                     'terminal_ordinary_root_mark0': bool(
                         dynamic_terminal_mark0
                     ),
@@ -9358,7 +9386,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         'excluded_open_branches': (
             (
                 '0x08057D54_human_nondelegated_other_results',
-                '0x08058064_linked_replacement_or_dynamic_metric_successor',
+                '0x08058064_linked_replacement_or_dynamic_to_nonmetric_successor',
             ) if bit20_nonzero else ('0x0805815C_bit_0x20_nonzero_other_paths',)
         ) + (
             '0x08058E28',

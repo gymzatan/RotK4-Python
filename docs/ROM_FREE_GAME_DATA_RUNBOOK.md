@@ -145,7 +145,7 @@ scenario=2 date=201/10 cities=43 active_forces=8 officers=150
 scenario=3 date=208/9 cities=43 active_forces=10 officers=179
 scenario=4 date=221/4 cities=43 active_forces=3 officers=169
 scenario=5 date=235/2 cities=43 active_forces=3 officers=147
-battle UI audit OK
+battle UI audit FAILED: chs direct-wrapper fire_stratagem order-dependent fixture has no candidates
 battle interactive flow audit OK
 battle gameplay audit: requires a contributor-provided ROM
 battle save/load audit OK

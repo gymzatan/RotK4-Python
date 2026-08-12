@@ -687,14 +687,19 @@ runtime 结果。
   建链。最后一颗 different-owner successor 的零候选路径已以 `r3=1` 连续执行
   `0x08057CB8 -> 0x08057A20 -> 0x0805E618`：不 action-end、不 pursuit、不推进 RNG，
   mode-3 head 清空并插入 ordinary retired mode 0，结果写 `00 02`。该 successor 的
-  supply bit 失败由父级预演保证首 root/result 零写。`0x08057944` 的 terminal
-  dynamic metric successor 也已闭合：完整 body、两个 `0x080A8724` call-site 和五个
+  supply bit 失败由父级预演保证首 root/result 零写。`0x08057944` 的 dynamic metric
+  successor 也已闭合：完整 body、两个 `0x080A8724` call-site 和五个
   direct caller 已固定；候选按顺序扫描，tag `0x0A` 立即返回，否则读取 live city
-  raw `+0x16`，最后一个并列最大值胜出。父链预检只验证结构，不缓存 target；focused
-  fixture 固定 city `22/24` 从预检 `100/105` 到首 root 结算后 `107/105`，实际目标
-  从 `24` 改为 `22`，最终 `114/105`，两次 pursuit RNG 顺序不变。dynamic supply
-  失败仍由 state-copy 预演保证首 root/result 零写。无城或 dynamic metric 后仍有
-  mode 后继的形态保持开放。
+  raw `+0x16`，最后一个并列最大值胜出。`0x080580EE..0x08058112` 精确字节证明成功后
+  只清首轮 flag 并返回 fresh-head loop，没有 dynamic terminal gate。父链预检只验证
+  结构，不缓存 target；连续 dynamic suffix 要求每颗 nonterminal root live mark `1`，且
+  后续 root 继续进入 dynamic branch。三 root fixture 固定 city `22/24` 从预检
+  `100/105` 到首 root 后 `107/105`、第一 dynamic 后 `114/105`、第二 dynamic 后
+  `121/105`，实际目标两次从预检 city `24` 改为 live city `22`；fresh heads
+  `[16,179,FFFF]`、后继 `r3=[1,1]`、三次 pursuit RNG 和结果 `00 02` 均固定。
+  `0x08058BAC` class-0 current-root 入口复用相同 apply tail 并写 `01 02`。末 root supply
+  失败及 dynamic→stable mixed 分支由 state-copy 预演保证首 root/result/RNG 零写；
+  dynamic 后转 stable/tag-`0x0A`/无城的 mixed successor 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无可选退却城市局部分支已严格接入：
   接受 root 为所属势力 raw `+0x00` 首将、`r2=r3=0` 且 runtime-B
   `+0x1A bit 0x0040` 未置的形态。member-first/root-last 顺序、active/retired 两套
@@ -792,8 +797,8 @@ runtime 结果。
 
 开放的子系统行为：
 
-- `0x0805815C` 父链内的 dynamic metric 后仍有 mode 后继、以 class `1/2/4/5`
-  作为 primary actor 等其余分支，
+- `0x0805815C` 父链内 dynamic 后转 stable/tag-`0x0A`/无城等 mixed successor、以
+  class `1/2/4/5` 作为 primary actor 等其余分支，
   `0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
   executable C200/BD8C/BC54/32EF0/2C85C 桥、32EF0 的 11 个顶层 wrapper、落雷
@@ -963,6 +968,8 @@ runtime 结果。
   `0x08009924 -> 0x080AC004 -> 0x08057424 -> 0x0800947C` 的 owner/force-city/
   visibility-grid/finalize apply、`0x0800947C` 非首将城头深分支、异 owner非空城不
   转属、同 mode 双 root 的 fresh-head/selector `r3=0,1`/连续 RNG/连续城市结算、
+  两颗连续 dynamic successor 的 live metric 重选、fresh heads `16,179,FFFF`、
+  `0x08058BAC` class-0 共享桥和 mixed/supply 原子拒绝、
   第二 root terminal mark `0` apply、different-owner terminal no-city 的
   `0x08057CB8 -> 0x08057A20 -> 0x0805E618` 零 action-end/零 pursuit/零 RNG、
   两类 supply/non-terminal 原子拒绝、empty ring、非空 mode-4 terminal support、
@@ -1008,10 +1015,13 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `97/97`、strategic audit `227/227`、四语言 battle UI、四语言
-  interactive flow 和四语言 battle save/load audit 通过；全部 110 个受版本控制 Python
-  文件的 in-memory compile 通过；battle command-label regression 为 `34/34`，
+- battle gameplay `97/97`、strategic audit `227/227`、四语言 interactive flow 和
+  四语言 battle save/load audit 通过；全部 110 个受版本控制 Python 文件的 in-memory
+  compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。
+- `battle_ui_audit.py` 当前在简中 direct-wrapper `fire_stratagem` 失败：相同夹具单独
+  构造时有 6 个目标，完整脚本在此前连续建战场后为 0 个，显示夹具未隔离全局 RNG/
+  战场生成状态的顺序依赖；不能继续宣称该审计全绿，也不得用默认目标掩盖。
 - `player_normal_retreat_08058e28_08058330` focused fixture 覆盖 ROM body/BL/caller/
   literal/epilogue、class/bit20 分派、menu `0xFFFF/0/other`、无候选、显式 lower、
   readiness/action-end/settlement 和完整 raw diff；取消、无候选与失败不动 runtime、

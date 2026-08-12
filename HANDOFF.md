@@ -158,9 +158,9 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-下一轮闭合 `0x08058064` 中 terminal dynamic-metric root 后仍有同 mode successor 的
-live target 重选与连续 apply。当前实现只接受 metric 分支位于最后一颗 root；非 terminal
-形态仍在父级 state-copy 预演中拒绝，不缓存 target，也不使用预演前的 metric。
+下一轮闭合 `0x0805815C` 以 battle class `1/2/4/5` 作为 primary actor 的严格路径。
+当前 class `0/3` 与连续 dynamic successor 已有实现和 raw fixture；不得把这些结果直接
+外推到其余 class，必须逐类固定 mode head、side、selector/apply、support 和结果写入。
 
 当前已闭合的相邻边界：
 
@@ -182,6 +182,15 @@ live target 重选与连续 apply。当前实现只接受 metric 分支位于最
   首个 tag `0x0A` 在 metric 前短路。只有无 tag `0x0A` 的比较分支才延迟读取 live city
   raw `+0x16`，每个新 winner 二次回读；`100/100` fixture 固定四次调用与最后并列项
   胜出，人工 scan trace 不含提前生成的 metric。
+- `0x080580EE..0x08058112` 精确字节证明 selector 成功后只清首轮 flag 并回到
+  `0x080580A4 -> 0x0803FE9C` fresh-head 读取，不存在 dynamic terminal gate。连续
+  dynamic suffix 已严格接入：nonterminal root 必须 live mark `1`，后续每颗 root 必须
+  继续进入 dynamic branch并重新读取 live city raw `+0x16`，不复用预演 target。
+- 三 root fixture 固定预演 city `22/24=100/105 -> city 24`；首 root 后
+  `107/105 -> city 22`，第一 dynamic 后 `114/105 -> city 22`，最终 `121/105`。
+  fresh heads 为 `[16,179,FFFF]`，后继 `r3=[1,1]`，共三次 pursuit RNG，class-3
+  结果为 `00 02`；从 `0x08058BAC` class-0 current-root 入口执行同一 tail 时结果为
+  `01 02`。末 root supply 失败和 dynamic→stable mixed 分支均由父级预演保证零写。
 - ordinary mark-0 若 bit `0x20` 非零且有两个以上 active
   successor，human/nondelegated 分支按提示顺序消费独立 `0x080AF594` index，映射到
   `0x080AF800` officer id 后与自动分支共用 `0x0805DCEE` apply tail。重排后的 fresh
@@ -205,20 +214,20 @@ manual_support_successor_selector_indexes_080af594 = (index, ...)
 
 下一轮调查顺序：
 
-1. 从现有 terminal metric fixture 扩成至少三颗 same-mode root，固定每轮
-   `0x080580A4 -> 0x0803FE9C` fresh-head 与 `r3=0/1`。
-2. 让第一颗 root 的 `0x0805EA54` 改变候选城市 raw `+0x16`，确认下一颗 root 的
-   `0x08057AA8 -> 0x08057944` 重新读取 live table，并记录 compare/winner-reload 调用序列。
-3. 固定 target 改选后第二颗 root 的 pursuit mark/RNG、`0x080572A0` apply、剩余 root
-   顺序、mode 结束与最终 result bytes；不得复用 preflight target 或 metric rows。
-4. 将整条多 root dynamic 分支纳入 `0x0805815C/0x08058BAC` 父级 state-copy 预演；
-   supply、缺输入或后续未解分支必须保持真实首 root、结果和 RNG 零变化。
-5. 增加 focused raw diff，再跑完整 battle gameplay、Q09、war-launch matrix、
+1. 从 `0x08058E28 -> 0x0805815C` 和 runtime-B `+0x1A` class 编码开始，逐类确认
+   `1/2/4/5` 是否到达同一入口以及 caller 保存的 actor/scene 参数。
+2. 对每个 class 固定 `0x0200F3EC` active mode head、`0x0803FF80` side 映射、首轮
+   `r3=0` 与后继 `r3=1`，不得用 owner 或 class `0/3` 代替原始 mode 证据。
+3. 分别覆盖有城、无城、人工取消、资源位和至少一个同侧 support，记录 action-end、
+   pursuit RNG、`0x080572A0`、`0x08057F54` 与 result `[5:7]` 的 raw 差分。
+4. 只有逐类控制流与状态写一致时才扩展实现；任何不同分支保留严格拒绝，不添加默认
+   city、successor、result 或 fallback。
+5. 增加 focused class matrix，再跑完整 battle gameplay、Q09、war-launch matrix、
    save/schema、source-only 和 package regression，并同步所有当前状态文档。
 
-resource-carry、dynamic metric 后仍有同 mode successor、以 class `1/2/4/5` 作为
-primary actor、战场行动优先级和 battle/round/mode 结束语义仍开放。该边界闭合不等于完整
-战场 AI 已完成。
+resource-carry、dynamic 后转 stable/tag-`0x0A`/无城的 mixed successor、class
+`1/2/4/5` primary actor、战场行动优先级和 battle/round/mode 结束语义仍开放。该边界
+闭合不等于完整战场 AI 已完成。
 
 ## 当前验证结果
 
@@ -229,12 +238,16 @@ focused 0x08057F54 manual support BF7D8 cancel/continue/all-cancel/selected-city
   linked marks [0,1,0] member-first detach/no 5DAC4-BFF08,
   AF594 successor selection and missing-input atomic reject: OK
 focused 0x08057944 single/tag-0x0A zero metric reads and compare/winner-reload order: OK
-focused parent 0x0805815C prompt/RNG replay and 0x08058E28 normal-retreat: OK
+focused parent 0x0805815C prompt/RNG replay, consecutive dynamic live reselection,
+  0x08058BAC class-0 bridge, supply/mixed atomic reject and 0x08058E28 normal-retreat: OK
 battle gameplay audit: 97/97 OK
 battle init smoke: problems=[]
 war launch matrix audit: checked=210 OK
 strict save/schema regression: 4/4 OK
 four-language battle save/load audit: OK
+four-language battle interactive flow audit: OK
+battle_ui_audit.py: FAILED at chs direct-wrapper fire_stratagem;
+  isolated fixture candidates=6, full-order candidates=0
 tracked Python in-memory compile: 110/110 OK
 package reproducibility regression: 4/4 OK
 gba_battle_ai_regression.py: cases=11/11, entries=6/6 OK, actions=30, attacks=21,
@@ -250,6 +263,12 @@ source-only 仍失败的六个入口为 `gba_quality_corpus.py`、
 `gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
 `gba_wram_snapshot_corpus.py`、`gba_save_payload_corpus.py` 和
 `gba_manual_parity_regression.py`；不得添加缺省 fixture 或 fallback 掩盖。
+
+`battle_ui_audit.py` 的失败与本轮撤退链不相交，但已经连续复现：单独调用
+`_build_game('chs','fire_stratagem')` 时 selector 返回 6 个候选，完整审计先构造此前各命令
+战场后，同一 direct-wrapper fixture 返回 0 个候选。后续应单独调查全局 RNG/战场生成
+状态隔离；不要在 fire-stratagem wrapper 中补默认格子，也不要把本轮其他通过项写成
+battle UI 全绿。
 
 最近仍有效的长期战略 baseline：
 

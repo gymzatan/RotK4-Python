@@ -65,6 +65,12 @@ python -S battle_save_load_audit.py
 
 这些程序覆盖 runtime-facing behavior，不能替代 ROM 地址证据。
 
+`battle_ui_audit.py` 当前存在已复现的顺序依赖：简中 direct-wrapper
+`fire_stratagem` 的相同夹具单独构造时有 6 个候选，完整脚本在此前连续构造其他命令
+战场后返回 0 个候选并失败。该项不能标为通过；调查时应固定全局 RNG/战场生成状态的
+真实来源，不得让 wrapper 选择默认格子。四语言 `battle_interactive_flow_audit.py` 与
+`battle_save_load_audit.py` 当前仍通过。
+
 `battle_gameplay_audit.py` 和 `strategic_ai_audit.py` 包含 ROM function anchor，
 因此需要协作者把自备的
 `Sangokushi (Japan).gba` 放在协作仓库的上一级目录；ROM 不得复制进仓库、提交或
@@ -378,15 +384,18 @@ selector `r3=1`、candidate count 0、`0x08057CB8 -> 0x08057A20 -> 0x0805E618`�
 零 action-end、零 pursuit、零 successor RNG、ordinary retired mode-0 插入和最终
 `00 02`。给该 successor 置 supply bit 后，父级 copy preflight 必须令首 root、
 runtime-A/B、city、battle/init/global、result、单位投影、RNG 与 route 全部零变化。
-terminal dynamic metric fixture 还固定 `0x08057944` 完整 body、两个
+dynamic metric fixture 还固定 `0x08057944` 完整 body、两个
 `0x080A8724` call-site、五个 direct caller 和 raw `+0x16` 输入。并列 `100/100`
 返回后一个候选，并按 first compare、first winner reload、second compare、second
 winner reload 断言四次 live-table 读取的候选、用途和值。单候选与首个 tag `0x0A`
 另断言 metric call trace 为空、`0x080A8724` 未调用且 candidate scan 不预填 metric；
-连续父链预检以 city `22/24 = 100/105` 选中 `24`，首 root 结算把
-city `22` 改为 `107` 后重新选择 `22`，第二次结算后为 `114/105`。必须断言
-preflight/live target 不同、恰有两次 `rand(100)`、route-work 不变和最终 `00 02`；
-successor supply bit 失败时真实父链全部零变化。
+连续父链预检以 city `22/24 = 100/105` 选中 `24`，首 root 结算把 city `22` 改为
+`107` 后，两个 dynamic successor 都从 fresh head 重新选择 `22`，依次得到
+`114/105` 与 `121/105`。必须断言 `0x080580EE..0x08058112` 精确控制字节、fresh heads
+`[16,179,FFFF]`、后继 `r3=[1,1]`、两次 preflight/live target 不同、恰有三次
+`rand(100)`、route-work 不变和最终 `00 02`；`0x08058BAC` class-0 桥必须得到
+`01 02`，末 successor supply bit 与 dynamic→stable mixed 分支必须令真实父链全部
+零变化。
 当前格 run-away、primary shared retreat 和 MAKE_AWAY 的中立候选 fixture 必须同时
 写 city 对象 owner、city raw record `+0x18` 和整张 raw table；不允许用仅修改
 高层 `force_id` 的不一致状态测试 `0x080A8960/0x080A8724`。

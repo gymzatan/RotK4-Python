@@ -18339,9 +18339,13 @@ mode ring 只以 battle class 为 key，整个 setter 不读取 owner，因此�
 必须有已证明的战略 owned-chain 摘除标记，并且在全部 raw 城市链中已不存在。固定的
 7-byte city list 交给 `0x08057AA8(...,r3=1)` 后，唯一候选和首个 tag `0x0A` 直接按
 稳定目标执行；没有 tag `0x0A` 时按上述 `0x08057944` 从 live city raw `+0x16` 选择
-最后一个并列最大值。当前 metric 子边界要求该 successor 是 same-mode ring 最后一颗
-root；目标必须与当前 successor 同 owner。中立/异 owner 目标和 metric successor 后
-仍有 mode-next 的非 terminal 形态显式开放，不改选城市。
+最后一个并列最大值。dynamic-metric successor 可以不是 same-mode ring 最后一颗：若
+它仍有 mode-next，则本次 live linked scan 的 root mark 必须为 `1`；`0x080572A0`
+结算当前 root 后，父循环从 fresh head 继续，后续直到 `0xFFFF` 的每颗 root 都必须再次
+进入 dynamic-metric selector，并各自重新读取当时的 live city table。dynamic suffix
+内不复用预演 target 或上一颗 root 的 metric rows。目标仍必须与当前 successor 同
+owner；中立/异 owner 目标，以及 dynamic 后转为唯一候选、tag `0x0A`、无城等 mixed
+successor 形态显式开放，严格实现于真实首写前拒绝，不改选城市。
 
 后续 root 的 mark `0` 闭合范围要求 linked-next 为 `0xFFFF`，linked scan 只有 root
 一项且 mark 表恰为 `[0,0,0]`，root 不是所属势力首将、supply bit `0x0040` 清零；
@@ -18377,15 +18381,19 @@ selector/apply 及父循环逐提示 index 传递均已闭合；零 active candi
 `0x08058110 -> 0x0805809C` 回跳并再次读取 head。DBFC 内部选择发生在
 `0x08057AA8 -> 0x0805746C -> 0x080572A0 -> 0x0805E788 -> 0x0805DBFC`，因此
 Python 接口的 index 序列只是逐次重放原生 UI 结果，不是新增的 ROM 父函数参数。
+控制窗口 `0x080580EE..0x08058112` 的精确字节为
+`FF F7 DB FC 01 04 08 0C 00 28 06 D1 29 E0 68 4A 1E 08 78 1A 1E 08 9C 05 01 02
+38 1C 08 30 00 21 01 80 C4 E7`；其中没有按 selector 原因或 metric 类型判定终止的
+分支，故“dynamic 必须 terminal”不是 ROM 规则。
 
 实现先从初始 seed 对首 root 和全部 successor 的 pursuit scan 做无副作用预演；每段
 scan 的 seed-after 是下一段 seed-before，全部预检结束后把 RNG 恢复到初始 seed。
-terminal successor mark `0`、terminal no-city、manual multi-successor 或 terminal
-dynamic metric 会触发完整 `0x0805815C` state-copy 预演；下层若失败，已标记首 root
+terminal successor mark `0`、terminal no-city、manual multi-successor 或任意
+dynamic-metric successor 会触发完整 `0x0805815C` state-copy 预演；下层若失败，已标记首 root
 的结算不会落到真实状态。每个原生提示严格消费序列中的下一项；缺少当前项或在最后
 提示后仍有多余项都在真实 gameplay 首写前失败。root apply 时仍带 live linked-next 的
 独立 caller、零 active candidate、第四 linked 项、链循环、镜像错误、
-稳定选择分支的目标变化，或 dynamic metric 后仍有 mode 后继，
+稳定选择分支的目标变化，或 dynamic metric 后转入非 metric/no-city 分支，
 仍在首个 gameplay 写入前失败。实际阶段先执行首 root，
 再按 ROM 每轮重新读取当前 mode head；
 head 必须等于预检 root，重新运行 selector。唯一候选/tag-`0x0A` 路径确认目标与
@@ -18395,6 +18403,19 @@ head 必须等于预检 root，重新运行 selector。唯一候选/tag-`0x0A` �
 scan 的 seed-after，无城路径执行 `0x08057A20 -> 0x0805E788` 且 seed 不变。所有
 successor 完成、fresh head 成为 `0xFFFF` 后，才调用严格
 `0x08057F54(side)` 并写结果。
+
+连续 dynamic focused fixture 使用 class `3` 的 manual root `187` 和两个 successor
+`16/179`。预演时 city `22/24` 的 raw `+0x16` 为 `100/105`，两个 successor 都暂选
+city `24`；manual root 先结算到 city `22` 后 live 值变为 `107/105`，successor `16`
+按调用序列 `22:compare 107 -> winner reload 107, 24:compare 105` 改选 city `22` 并
+把值写成 `114/105`；successor `179` 再按 `22:compare 114 -> winner reload 114,
+24:compare 105` 选择 city `22`，最终为 `121/105`。fresh-head 序列为
+`[16,179,FFFF]`，后继 selector `r3=[1,1]`，三颗 root 均 mark `1`，三次 pursuit RNG
+连续，结果字节为 `00 02`，route-work 不变。相同两颗 dynamic successor 从
+`0x08058BAC` class-`0` current-root 入口执行时复用同一 `0x08058064` apply tail，结果
+字节为 `01 02`。最后一颗 successor 置 supply bit 的 state-copy fixture 固定整条链、
+结果、单位、RNG 与 route-work 零写；dynamic 后改为稳定 selector 的 mixed fixture
+同样在首写前拒绝且零写。
 
 父级 focused raw fixture 固定两组三候选输入。首 root 选择 index `0` 时候选
 `[first,middle,last]` 保持该 fresh-head 顺序；首 root 选择 index `1` 后顺序变为
@@ -18853,7 +18874,7 @@ runtime-A、battle global、RNG 与 route-work 不变。Python 未收到显式�
   fixture 固定中间 root 的这条早退与最后 root 的继续执行。
 
 父级在首个 gameplay write 前用 state copy 预演上述 mark `0`/无城深支；supply bit、
-dynamic metric 后仍有后继、
+dynamic metric 后转入非 metric/no-city successor、
 `r2/r3 != 0` 任一未闭合形态失败时，真实 runtime-A/B、city/battle/init/global、
 单位、RNG 与 route-work 均保持不变。
 
