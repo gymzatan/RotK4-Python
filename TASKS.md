@@ -30,41 +30,37 @@
 
 ## 当前迭代
 
-- 本轮已闭合：`0x080A8724` 退却选城 city record<->table 镜像的**整条 0x5C 记录**同步。
-  `--forbid-rom` 此前崩溃 `0x080A8724 city 35 record/table mirrors diverged`：退却选城 selector
-  `0x08057AA8 -> 0x080A8724`（`live_city_metric`）要求城市 object 记录 `gba_runtime_raw_record`
-  与中央表 `gba_city_runtime_table_raw` 切片逐字节一致，但中央表只在剧本载入时物化、之后仅被
-  选择性 patch，因此 object 的活跃列会漂移。探针实测漂移列为 office slot `+0x0C`（city 35，
-  `0x080097AC` 移出被部署的軍師时清 `+0x0C`→`0xFFFF`，只写 object）与 gold `+0x12`（city 26，
-  某势力战略回合改 object 金而未同步表）。
-- ROM 行为（技术事实源核对）：ROM 只有单张 city runtime table（`0x080A8188` 指针）。Python 把它
-  拆成 per-city object 记录（gameplay 直接改的活跃状态：soldiers `+0x16`、gold `+0x12`、
-  food `+0x14`、population `+0x10`、office slot `+0x0C/+0x0E`…）与中央表两份镜像。office-slot
-  setter `0x080A8458/0x080A8408` 与金/粮 op 只写 object；退却 selector 读中央表并要求两份一致。
-- 修复（忠实、不改 RNG、不补造）：`normalize.py` 把原来只镜像 `+0x16` 的
-  `_mirror_city_soldiers_100_to_table` 泛化并改名为 `_mirror_city_records_to_table`，逐城把 object
-  的**整条 0x5C 记录**刷进中央表；结构列（next-city `+0x00`、head `+0x02/+0x03`、owner `+0x18`）
-  本就由各自 table-committing 路径与 object 保持一致，全量复制对它们无影响。它在 `repair_state_links`
-  末尾与 `gba_war_launch_apply`（战斗场景读表前）两处调用。文件级证据：`--forbid-rom` 全程该
-  镜像实际改写的偏移集合恒为 `{0x0C,0x0D,0x0E,0x0F,0x12,0x13,0x16,0x17}`（office/gold/soldiers），
-  从不触碰结构列。
-- 修改文件：`rom_free_csv_runtime/normalize.py`、`rom_free_csv_runtime/commands.py`（war-launch
-  镜像调用与注释）、`rom_free_csv_runtime/battle_gameplay_audit.py`（原
-  `audit_war_launch_source_city_soldiers_100_table_mirror_sync` 改名为
-  `audit_war_launch_city_record_table_mirror_sync` 并扩展到 office/gold/soldiers 三列发散）、
-  `TASKS.md`、`PROJECT_STATUS.md`、`HANDOFF.md`、`docs/TESTING.md`、唯一技术事实源。
-- 当前验证（实际结果）：`audit_war_launch_city_record_table_mirror_sync` OK、battle gameplay audit
-  `91/91`（92 个 ` OK` 行）、war flow UI audit OK、war launch matrix `checked=210`、battle save/load
-  audit OK、csv game data audit OK、strategic_ai_audit OK、strategic COM smoke `problem_count 0`、
-  save/schema `4/4`、tracked Python in-memory compile `110/110`。turn regression `--forbid-rom`
-  修复前崩溃 `0x080A8724 city 35`，修复后推进过全部 `0x080A8724` 记录/表发散，停在下一边界
-  `0x0805ACF8 troop projection/raw mismatch for officer 36`（scenario 4，经 `0x0805746C` 追击扫描）；
-  `--target-slots` 修复后从 scenario=1 step=1 推进到 step=16 date=196/3，停在
-  `0x0801A8D0 officer-chain cycle at officer 57`。已用文件级探针证明本镜像只改
-  office/gold/soldiers 列、从不改结构列，故两处下游边界均为既有边界，不是本轮引入。
-- 下一主要边界：`0x0805ACF8`（追击/退却武将 troop projection 与 runtime-B `+0x12` raw 不一致，
-  同 `0x0805ACF8` 待機武将退却 class）与 `0x0801A8D0`（officer-chain cycle）。不得把本轮
-  `0x080A8724` 局部闭合误报为战场 COM 已完成。
+- 本轮主要边界：初始部署 root 的 runtime-B `+0x12` 兵力物化。此前
+  `gba_turn_regression.py --forbid-rom` 在守方武将 36 未受伤后进入
+  `0x0805746C -> 0x080571C8 -> 0x0805ACF8` 追击路径时，`BattleUnit.soldiers=1291`，
+  但 runtime-B object/中央表 `+0x12=0`；受伤单位只因后续伤害 apply 才被延迟同步，
+  因而暴露出主部署物化缺口。
+- ROM 直接证据：`0x080B7FAC(city, battle_class, primary_active, arg3)` 的第二个
+  `row=0..4` 循环只读取每行 `0x020220E8.officer_triplets[row][0]` root；
+  `0x080B817C..0x080B81A4` 从 `0x020220E8+0x28+row*2` 读取百人兵 halfword、乘
+  `100` 并截成 `u16`，随后在 `0x080B81A6` 调用
+  `0x0805AD1C(root, troops_u16)`。`0x080B7FAC..0x080B822C` 的完整 body hash、16 个
+  BL 顺序和 8 个 direct caller 已由 ROM anchor audit 固定；该 setter 无 RNG。
+- 实现：`gba_battle_materialize_units_from_war_context` 建立可见部署 root 列表后，由
+  `_battle_materialize_root_troop_gauges_080b7fac_0805ad1c` 把每个 root 的
+  `BattleUnit.soldiers` 以 `u16` 写入 runtime-B 中央表和 object 记录 `+0x12`，保持
+  object==table；损坏表、非法 root id 或缺失 officer 直接失败，不为未部署预备武将或
+  linked member 补造兵力。
+- 实际验证：ROM anchor + 主部署 + linked triplet focused `3/3 OK`；完整 battle gameplay
+  `92/92` 且最终总审计 OK；war-flow UI 四语言 OK；war launch matrix `checked=210`；
+  battle save/load 四语言 OK；save/schema `4/4`；受跟踪 Python in-memory compile
+  `110/110`。battle AI regression 仍停在既有的 scene-loop init-work raw mirror 未物化，
+  没有添加 fallback。
+- 长期结果：`--forbid-rom` 已越过 officer 36 `0x0805ACF8` mismatch，推进到
+  `0x0802F7B4 -> 0x0805C5DC` 的 actor `force_id=-1`；`--target-slots` 的 scenario 0
+  完成 36 个月，scenario 1 仍在 step 16、196/3 停于 `0x0801A8D0` officer 57 chain
+  cycle。二者是本轮边界后的下一问题。
+- 修改文件：`rom_free_csv_runtime/battle_loop.py`、
+  `rom_free_csv_runtime/battle_gameplay_audit.py`、`TASKS.md`、`PROJECT_STATUS.md`、
+  `HANDOFF.md`、`docs/TESTING.md`、`docs/STRATEGY_AND_BATTLE_STATUS.md`、唯一技术事实源。
+- 本轮不闭合：`0x0805C5DC actor force id=-1`、`0x0801A8D0 officer-chain cycle`、
+  其余战场 COM 行动优先级、失败分支和 battle-end 语义。不得把该 raw mirror 修正表述为
+  战场 COM 或战争整体完成。
 
 ## 协作仓库状态
 
@@ -421,7 +417,7 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   父级 supply 失败保持首 root/result 零写。dynamic metric 分支每次按 live city raw
   `+0x16` 重选并以最后一个并列最大值胜出；fixture 固定预检 city `24`、首 root
   结算后实际改选 city `22`，以及 supply 失败的父链原子性；完整 battle gameplay
-  audit `86/86` 通过。non-terminal/linked
+  audit `92/92` 通过。non-terminal/linked
   mark `0`、无城或 dynamic metric 后仍有 mode 后继、class `1/2/4/5` 和
   `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
@@ -562,28 +558,29 @@ battle war_launch city record table mirror sync 0x080A8724 (normalize repair_sta
 battle appear-bushou mode-ring link 0x080273A8 -> 0x0805A924 (materialized root linked once via 0x0805A924: prepend when force-head 0x08009040 or +0x1A bit 0x20 0x0805BEA8, else tail-insert along 0x0805A890 +0x0C; two ordinary reinforcements append to the tail so 0x0803FE9C keeps a single head): OK
 battle officer runtime-B record/table mirror 0x0805AD1C (scenario build + 0x0808937C setup sync object<-table full 0x1C; gba_war_launch_apply mirrors task cols +0x03/+0x04/+0x05 from attributes then object==table, leaving battle-transient +0x0C/+0x0E/+0x12/+0x14..+0x1A untouched; troop col +0x12 preserved): OK
 battle appear-bushou troop gauge 0x080273A8 -> 0x0805AD1C +0x12 (materialize writes runtime-B +0x12 = min(0xFFFF, troops) into the central table and object record like 0x08027724 BL 0x0805AD1C(root, frame[0x1C]*100); object==table and the 0x0805ACF8 troop projection matches _troops): OK
+battle initial-deployment root troop gauge 0x080B7FAC -> 0x080B81A6 -> 0x0805AD1C (second row loop reads only triplets[row][0], multiplies packet +0x28 halfword by 100 as u16, writes visible root +0x12 to table/object; linked members remain zero; undamaged defender pursuit preflight matches): OK
 battle waiting-officer retreat 0x080588EC (0x08058BAC 0x0800A9E4(0x10) list + MAKE_AWAY 0x08026590 route through 0x080588EC: 0x080097AC unlink -> 0x0805CD38 reset (+0x12=0, x/y=FF, mode/linked-next=FFFF, +0x14/+0x15/+0x16=0, linked-root=self, unit_soldiers preserved) -> 0x0805BC70(officer,0) class 0 (+0x1A=0x0100) -> 0x0805746C pursuit; reserve takes no pursuit casualties, +0x12==projection==0): OK
 battle occupancy deployed-units-only 0x0802F7B4 (occupancy grid 0x0200F466 written per-unit by 0x0803E078 get_unit_xy is deployment-based; _occupied_by_xy == battle.units; non-deployed reserve with stale battle_runtime_x/y/b12 attributes OR stale runtime-B record is never on the map; gba_battle_local_enemy_list 0x0804D724 never offers a unit-less candidate to the automatic 0x0802F7B4 scan): OK
-battle gameplay audit: 91/91 OK
+battle gameplay audit: 92/92 OK
 battle AI regression: FAILED, command corpus reaches scene loop after exact 0x64-byte current-city-work fixture; scene-loop battle init-work raw mirror not materialized
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
-target-slot long-run (--target-slots): FAILED, but the 0x080A8724 city-35 record/table divergence is FIXED; scenario=0 completes 36 months and it now advances from scenario=1 step=1 date=194/12 to step=16 date=196/3, crashing at the pre-existing next boundary 0x0801A8D0 encountered an officer-chain cycle at officer 57
-all-scenario turn regression (--forbid-rom): FAILED, but the 0x080A8724 city record/table divergence (city 35 office slot +0x0C, city 26 gold +0x12, and every other drifting city gameplay column) is FIXED; it now progresses past all 0x080A8724 crashes and crashes at the pre-existing next boundary 0x0805ACF8 troop projection/raw mismatch for officer 36 (via 0x0805746C pursuit scan, scenario 4)
+target-slot long-run (--target-slots): FAILED; scenario=0 completes 36 months, then scenario=1 stops at step=16 date=196/3 when 0x0801A8D0 encounters an officer-chain cycle at officer 57
+all-scenario turn regression (--forbid-rom): FAILED, but the initial-deployment root +0x12 gap and officer 36 0x0805ACF8 mismatch are FIXED; it now progresses to the next boundary in 0x0802F7B4 local-target dispatch, where 0x0805C5DC receives an actor with force_id=-1
 all-scenario full-game regression: FAILED, completed=0/6, max_months=600
 tracked Python in-memory compile: 110/110
 ```
 
-本轮实际重跑：改名扩展 `audit_war_launch_city_record_table_mirror_sync`（OK）、battle gameplay audit
-（`91/91`，92 个 ` OK` 行）、war flow UI audit（OK）、war launch matrix audit（OK，checked=210）、battle
-save/load audit（OK）、csv game data audit（OK）、strategic_ai_audit（OK）、strategic COM smoke
-（`problem_count 0`）、save/schema regression（`4/4`）、tracked Python in-memory compile（`110/110`）。
-实际 `gba_turn_regression.py --forbid-rom`（city record/table 全量镜像已修，现推进过全部
-`0x080A8724` 崩溃于 `0x0805ACF8 officer 36`）与 `--target-slots`（同修，现从 step=1 推进到 step=16
-崩溃于 `0x0801A8D0 officer 57 chain cycle`）。已用文件级探针确认本镜像只改
-`{0x0C,0x0D,0x0E,0x0F,0x12,0x13,0x16,0x17}`、从不改结构列，故两处下游边界为既有边界。因本轮改动
-`normalize.py`/`commands.py`，对 war_launch、city 表镜像与战场相邻面做了相称回归。
+本轮实际重跑：ROM anchor、主部署守方与 linked triplet focused `3/3 OK`；battle gameplay
+`92/92` 且最终总审计 OK；war-flow UI 四语言 OK；war launch matrix `checked=210`；battle
+save/load 四语言 OK；save/schema `4/4`；受跟踪 Python in-memory compile `110/110`。
+`gba_turn_regression.py --forbid-rom` 已越过 officer 36 `0x0805ACF8` mismatch，推进到
+`0x0802F7B4 -> 0x0805C5DC` 的 actor `force_id=-1`；`--target-slots` 的 scenario 0 完成
+36 个月，scenario 1 仍在 step 16、196/3 停于 `0x0801A8D0` officer 57 chain cycle。
+`gba_battle_ai_regression.py` 仍按既有边界失败于 scene-loop init-work raw mirror 未物化；本轮没有
+用 fallback 掩盖。因改动主部署 runtime-B raw mirror，对 ROM anchor、war launch、战斗 gameplay、
+存档/schema 与两条长期回归做了相称验证。
 
 干净协作仓库直接结果：
 

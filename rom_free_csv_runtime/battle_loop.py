@@ -2311,6 +2311,44 @@ def _sync_city_station_lists_after_materialize(state: Any, source_city: Any, tar
                 off.battle_scene_target_city_id = int(getattr(target_city, 'id', -1))
 
 
+def _battle_materialize_root_troop_gauges_080b7fac_0805ad1c(
+    state: Any,
+    units: Sequence[Any],
+) -> None:
+    """Mirror the root-only troop stores at ``0x080B81A6``.
+
+    The second row loop in ``0x080B7FAC`` reads only
+    ``0x020220E8.officer_triplets[row][0]``.  It loads the corresponding
+    halfword at ``0x020220E8+0x28+row*2``, multiplies it by 100, truncates to
+    ``u16`` and calls ``0x0805AD1C(root, troops)`` at ``0x080B81A6``.  The
+    Python materializer already creates one visible ``BattleUnit`` per row root;
+    this helper commits that projected troop gauge to both owned runtime-B raw
+    mirrors.  Linked members retain the zero written by the preceding
+    ``0x0805CD38`` reset.
+    """
+    if state is None:
+        raise ValueError('0x080B7FAC troop materialize requires state')
+    table_value = getattr(state, 'gba_officer_runtime_b_table_raw', b'')
+    if not isinstance(table_value, (bytes, bytearray, memoryview)) or len(bytes(table_value)) != 400 * 0x1C:
+        raise ValueError('0x080B81A6 troop materialize requires the 0x2C00-byte runtime-B table')
+    table = bytearray(bytes(table_value))
+    touched: list[tuple[Any, int]] = []
+    for unit in list(units or []):
+        oid = int(getattr(unit, 'officer_id', getattr(unit, 'id', -1)))
+        if not 1 <= oid <= 400:
+            raise ValueError(f'0x080B81A6 root officer id must be 1..400, got {oid!r}')
+        off = _get_officer(state, oid)
+        if off is None:
+            raise ValueError(f'0x080B81A6 root officer {oid} is not materialized')
+        start = (oid - 1) * 0x1C
+        troops = max(0, min(0xFFFF, int(_troops(off, unit))))
+        table[start + 0x12:start + 0x14] = int(troops).to_bytes(2, 'little')
+        touched.append((off, start))
+    state.gba_officer_runtime_b_table_raw = bytes(table)
+    for off, start in touched:
+        off.gba_runtime_b_raw_record = bytes(table[start:start + 0x1C])
+
+
 def gba_battle_materialize_units_from_war_context(
     state: GameState,
     *,
@@ -2561,6 +2599,7 @@ def gba_battle_materialize_units_from_war_context(
             side_counts[side] += 1
 
     battle.units = units
+    _battle_materialize_root_troop_gauges_080b7fac_0805ad1c(state, units)
     battle.turn_number = 0
     battle.current_unit_index = 0
     battle.turn_order = tuple(int(getattr(unit, 'officer_id', -1)) for unit in units)

@@ -6255,7 +6255,9 @@ for row in 0..4:
     leader = 0x020220E8.officer_triplets[row][0]
     if leader == 0xFFFF:
         continue
-    # 中间还有 packet 中已给定的兵力/士气/兵科等 setter。
+    troops_100 = *(u16*)(0x020220E8 + 0x28 + row*2)
+    0x0805AD1C(leader, (troops_100 * 100) & 0xFFFF)
+    # 随后继续写 packet 中已给定的士气、火侧 byte 等字段。
     0x0805CC94(leader)
     0x0805A924(leader)
 ```
@@ -6266,6 +6268,14 @@ for row in 0..4:
       - 第二参数是 battle class，不是 force id；`0x0805BC70` 从
         `0x081E4B5C[index]` 读取 `0100/0200/0300/0400/0500/0600` 写入 class bits
       - `arg3 != 0` 时，才会走 `0x08008EB0 / 0x08007A0C(0x0800) / 0x080097AC` 这组 city-side materialize tail
+      - 第一轮的 `0x0805CD38` 把每名 row officer 的 runtime-B `+0x12` 清零；第二轮只对
+        `triplets[row][0]` leader 在 `0x080B817C..0x080B81A6` 读取
+        `0x020220E8+0x28+row*2` 的百人兵、乘 `100` 截为 `u16`，再经
+        `0x0805AD1C(leader, troops)` 写回。因此可见 row root 持有整队兵力，linked member
+        保持 `+0x12=0`。Python
+        `_battle_materialize_root_troop_gauges_080b7fac_0805ad1c` 在建立可见
+        `BattleUnit` root 后同步中央 runtime-B 表和 officer object 记录；未部署预备武将与
+        linked member 不被补写
       - 每个非空 row leader 最终都经 `0x0805CC94 -> 0x0805A924` 插入 active
         mode ring
 

@@ -131,8 +131,8 @@ turn-order 接入和零 RNG 消耗。
 `0x0804ADB4/0x0804ADD8/0x0803EE64/0x0803EEA8/0x0803F000/0x08040834`
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
-海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前实际
-结果为 battle `86/86`、strategic `227/227`。即时撤退 fixture 固定
+海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前结果为
+battle `92/92`、strategic `227/227`。即时撤退 fixture 固定
 `0x08057008/0x0805ECA4/0x0805EA54/0x0805E820/0x0805CD38/0x08041028` 完整 body、
 BL 顺序、全部 direct caller 与 saved-LR epilogue；执行覆盖玩家取消零写、
 root-active 整 mode-ring、非 active 单 selected、members-first/root-last 战略插城、
@@ -261,6 +261,15 @@ officer runtime-B 中央表与 object 记录的 `+0x12`（保持 object==table�
 部署援军的表 `+0x12` 为 `0`，materialize 后断言表/记录 `+0x12` 均为 record
 `runtime_b_troop_gauge_0805ad1c`、object==table，且追击 preflight
 `_battle_ai_runtime_b_record_preflight` 通过、表 `+0x12` 与投影 `_troops` 相等。
+初始部署 row root 的 `+0x12` 兵力物化由
+`audit_battle_materialize_root_troop_gauge_080b7fac_0805ad1c` 固定：
+`0x080B7FAC..0x080B822C` 的完整 body、16 个 BL 与 8 个 direct caller 已进入 ROM
+anchor；`0x080B817C..0x080B81A6` 从 `0x020220E8+0x28+row*2` 读取百人兵、乘
+`100` 截为 `u16`，再调用 `0x0805AD1C(root, troops)`。fixture 断言攻守双方所有
+可见 root 的 runtime-B 中央表/object `+0x12` 等于 `BattleUnit.soldiers`，且未受伤
+守方可直接通过 `0x0805ACF8` 追击 preflight；
+`audit_linked_root_triplet_materialization` 另固定三人 row 只有 root `+0x12=2000`，
+两个 linked member 仍为 `0`。
 `0x080588EC` 待機武将退却移城由 `audit_battle_ai_retreat_waiting_officer_apply_080588ec`
 fixture 固定：ROM 证明 `0x08058BAC` 的 `0x0800A9E4(0x10)` 待機武将与 `0x08026590` MAKE_AWAY
 （`0x08026622` 调 `0x080588EC`）逐个经 `0x080588EC` 移城，序列 `0x080097AC` 摘链 →

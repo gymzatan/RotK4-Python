@@ -442,6 +442,15 @@ runtime 结果。
   officer runtime-B 中央表与 object 记录的 `+0x12`（保持 object==table），使追击
   `0x080571C8 -> 0x0805ACF8` 读到的 raw 兵力与投影 `_troops` 一致。非部署武将被当作追击
   actor 时的 `+0x12` 处理见下一条 `0x080588EC`。
+- 初始部署 row root 的 runtime-B `+0x12` 兵力物化已闭合：`0x080B7FAC` 第一轮先经
+  `0x0805CD38` 重置每名 row officer，第二轮只读取
+  `0x020220E8.officer_triplets[row][0]` root；`0x080B817C..0x080B81A6` 从
+  `0x020220E8+0x28+row*2` 读取百人兵、乘 `100` 截为 `u16`，再调用
+  `0x0805AD1C(root, troops)`。`_battle_materialize_root_troop_gauges_080b7fac_0805ad1c`
+  在建立可见 `BattleUnit` root 后把兵力同步到中央 runtime-B 表和 officer object 记录，
+  保持 object==table；linked member 仍为 `+0x12=0`，未部署预备武将不进入该写入。
+  未受伤守方退却时的 `0x0805746C -> 0x080571C8 -> 0x0805ACF8` 因而读取到与
+  `BattleUnit.soldiers` 一致的 raw gauge。
 - `0x080588EC` 待機武将退却移城已闭合：`0x08058BAC` 的 `0x0800A9E4(0x10)` 待機列表与
   `0x08026590` MAKE_AWAY（ROM 于 `0x08026622` 调 `0x080588EC`）逐个经 `0x080588EC` 移城，
   序列 `0x080097AC` 摘链 → `0x0805CD38` 重置 runtime-B → `0x0805BC70(officer,0)` 设 battle
@@ -826,7 +835,7 @@ runtime 结果。
 
 - ROM-anchored strategic audit：`227/227`，其中新增 settlement equipment helper
   固定 `0x080A9550/0x080A963C/0x080A9734` 的 body/BL、ROM 静态 cap 和饱和写回。
-- ROM-anchored battle gameplay audit：`91/91`；其中新增
+- ROM-anchored battle gameplay audit：`92/92`；其中新增
   `audit_battle_occupancy_deployed_units_only_0802f7b4` 固定战场占据网格 `0x0200F466` 只含
   当前战斗部署单位（= `battle.units`）：非部署预备武将即使残留陈旧 `battle_runtime_x/y`/
   `battle_runtime_b12` 属性或陈旧 runtime-B 记录也不上占据图，`0x0804D724` 本地敌军候选表
@@ -837,6 +846,10 @@ runtime 结果。
   `audit_battle_ai_appear_bushou_troop_gauge_0805ad1c` 固定 `0x080273A8` 在 `0x08027724`
   经 `0x0805AD1C` 把 appearing 官的 `min(0xFFFF, troops)` 写进 runtime-B `+0x12`（中央表
   与 object 记录，保持镜像相等），使追击 `0x0805ACF8` 投影与 raw 相符；
+  `audit_battle_materialize_root_troop_gauge_080b7fac_0805ad1c` 固定主部署
+  `0x080B817C..0x080B81A6 -> 0x0805AD1C` 的 root-only `+0x12` 写入、攻守双方
+  object/table 镜像和未受伤守方追击 preflight；`audit_linked_root_triplet_materialization`
+  另断言三人 row 的 root 为 `2000`、两个 member 为 `0`；
   `audit_officer_runtime_b_record_table_mirror_0805ad1c` 固定 officer runtime-B 的
   object record、中央表与战略 task 属性在战前的强一致（war_launch 只刷新
   `+0x03/+0x04/+0x05` 三列、保留 `+0x12` battle-transient 兵力列）；
@@ -908,16 +921,18 @@ runtime 结果。
 - fixed-seed target-slot long-run：strategic planner/slot 逻辑在其声明范围内闭合
   （planner `4114`、决策 `2188`、RNG 请求 `772647`、slot/raw/chain invariant 均为
   0）；`gba_turn_regression.py --target-slots` 的 scenario=0 完整 36 个月通过，
-  scenario=1 推进过 `0x080A8724` city record/table 全量镜像边界，从 step=1 date=194/12 前进到
-  step=16 date=196/3，停在 `0x0801A8D0 officer-chain cycle at officer 57`。
+  scenario=1 在 step=16 date=196/3 停于
+  `0x0801A8D0 officer-chain cycle at officer 57`。
 - all-scenario turn regression：`gba_turn_regression.py`（默认与 `--forbid-rom`）推进过
   `0x080A8724` city record 全量镜像、`0x0805C15C` appear-bushou unit `+0x1A`/`+0x17`、
   `0x0803FE9C` 多 appearing 官 mode-ring、`0x0805AD1C` officer runtime-B 表镜像、
   `0x0805ACF8` appear-bushou 兵力投影、`0x080588EC` 待機武将退却、`0x0802F7B4` local-target
-  占据网格（仅已部署单位）以及 `0x080A8724` city record<->table 全量镜像等边界，当前崩溃于
-  下一边界 `0x0805ACF8 troop projection/raw mismatch for officer 36`（经 `0x0805746C` 追击扫描，
-  scenario 4）。`--forbid-rom` 与 `--target-slots` 现分别收敛于 `0x0805ACF8` 与 `0x0801A8D0`，
-  两处均为既有下游边界。
+  占据网格（仅已部署单位）、`0x080A8724` city record<->table 全量镜像，以及主部署
+  `0x080B81A6 -> 0x0805AD1C` root `+0x12` 兵力物化等边界；officer 36 的投影/raw
+  mismatch 已消失，当前推进到下一边界：`0x0802F7B4` local-target dispatch 调用
+  `0x0805C5DC(actor)` 时 actor `force_id=-1`。`--target-slots` 仍在 scenario 1、step 16、
+  date 196/3 收敛于 `0x0801A8D0` officer 57 chain cycle。两处均在本轮修正之后才被到达，
+  不属于主部署兵力写入的声明范围。
 - all-scenario full-game regression：`0/6` 在 600 个月内完成；六剧本最终
   owned/neutral 分别为 `4/39`、`3/40`、`2/41`、`3/40`、`0/43`、`18/25`。
   这是中立/空城 COM 路径仍开放的失败证据。
@@ -929,7 +944,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `91/91`、strategic audit `227/227`、四语言 battle UI、四语言
+- battle gameplay `92/92`、strategic audit `227/227`、四语言 battle UI、四语言
   interactive flow 和四语言 battle save/load audit 通过；全部 110 个受版本控制 Python
   文件的 in-memory compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。

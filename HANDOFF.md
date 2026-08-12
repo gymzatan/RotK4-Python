@@ -169,22 +169,32 @@ record/table preflight）；(5) `0x080273A8` appear-bushou apply 的 runtime-B `
 `_battle_ai_retreat_waiting_officer_apply_080588ec`（reset + `_battle_ai_battle_class_set_0805bc70`
 + 现有追击/移城）在 `0x08058BAC` 待機路径与 MAKE_AWAY 统一使用，`0x0805CD38` 重置保留
 `unit_soldiers`；瞬态 `0x0805A924` 接链无持久 Python 影响，未单独投影。
-`battle_gameplay_audit.py` 现 91 项，含 `+0x16` 守卫、appear-bushou `+0x1A`/`+0x17`
+(7) 主部署 `0x080B7FAC` row root 的 runtime-B `+0x12` 兵力物化：第一轮
+`0x0805CD38` 重置全部 row officer 后，第二轮只读取
+`0x020220E8.officer_triplets[row][0]`；`0x080B817C..0x080B81A6` 从
+`0x020220E8+0x28+row*2` 读取百人兵、乘 `100` 截为 `u16`，再调用
+`0x0805AD1C(root, troops)`。Python
+`_battle_materialize_root_troop_gauges_080b7fac_0805ad1c` 在可见 root 建立后同步
+中央表/object `+0x12`，linked member 保持零，未部署武将不写入。
+`battle_gameplay_audit.py` 现 92 项，含 `+0x16` 守卫、appear-bushou `+0x1A`/`+0x17`
 断言、`audit_battle_ai_appear_bushou_mode_ring_link_0805a924`、
 `audit_officer_runtime_b_record_table_mirror_0805ad1c`、
-`audit_battle_ai_appear_bushou_troop_gauge_0805ad1c` 与新增
+`audit_battle_ai_appear_bushou_troop_gauge_0805ad1c`、
+`audit_battle_materialize_root_troop_gauge_080b7fac_0805ad1c` 与
 `audit_battle_ai_retreat_waiting_officer_apply_080588ec` 以及
 `audit_battle_occupancy_deployed_units_only_0802f7b4`（固定占据网格=部署单位、候选列表无非部署官）。
 
-新边界：`0x080A8724 city 35 record/table mirrors diverged`。`gba_turn_regression.py
---forbid-rom` 现推进过 `0x0802F7B4` local-target 占据网格边界（仅含已部署单位），崩溃于
-`0x080A8724` city `+0x16` 镜像发散（scenario 1）；`--target-slots` 的 scenario=0 完成
-36 个月、scenario=1 step=1 date=194/12 推进到 `0x080A8724 city 35` 镜像发散。两条回归
-现同为 `0x080A8724 city 35` 收敛。
+新边界：`gba_turn_regression.py --forbid-rom` 已越过未受伤守方 officer 36 的
+`0x0805ACF8` 投影/raw mismatch，现停在 `0x0802F7B4` local-target dispatch 内调用
+`0x0805C5DC(actor)` 时 actor `force_id=-1`。`--target-slots` 的 scenario 0 完成 36 个月，
+scenario 1 在 step 16、196/3 仍停于 `0x0801A8D0` officer 57 chain cycle。
 
-下一轮优先调查 `0x080A8724 city 35` 镜像发散：需追踪哪个操作改写了 city 35 的 object `+0x16`
-而未同步 table，或修改了 table 未同步 object。或从战场 COM 的其余独立边界中选择一个
-完整闭环，不并入其他分支：
+下一轮优先调查 `0x0805C5DC actor force_id=-1`：先固定 actor officer id、BattleUnit、
+runtime-A owner、战斗双方 force id、产生该单位的 materialize/apply caller，以及进入
+`0x0802F7B4` 前的 mode/candidate；再依据 `0x0805C5DC -> 0x08009070 -> 0x08006F48 ->
+0x080615D0` 原生链判断是 actor 生命周期遗漏还是 Python force 投影不一致。不得把
+`-1` 改成当前势力或战斗 side fallback。并列战略边界是 `0x0801A8D0` officer 57 chain
+cycle。也可从战场 COM 的其余独立边界中选择一个完整闭环，不并入其他分支：
 `0x0805815C` 其余分支
 （bit `0x20` 非零/选城/class `1/2/4/5`）、`0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
 出阵 editor/materialize、`0x080506E4` 决战 continuation、manual support selector，或
@@ -352,16 +362,16 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
   （count==0 时 `0x0805D8B4` 返回 `0xFFFF`，无守卫 `0x0805DCEE` apply tail 经
   `0x0805A68C` 越界写，`0xFFFF` 经 EWRAM 镜像落到 runtime-B 表基址减 2），严格
   实现在真实首写前拒绝。
-- 当前 battle gameplay audit `91/91`、strategic COM smoke `problem_count 0`、
+- 当前 battle gameplay audit `92/92`、strategic COM smoke `problem_count 0`、
   受跟踪 Python in-memory compile `110/110`。六剧本 72 个月 turn regression
   （默认与 `--forbid-rom`）现推进过 city `+0x16`、appear-bushou unit `+0x1A`、
   `0x080273A8` 多 appearing 官 mode-ring 接链（经 `0x0805A924` 尾插/前插）与
   `0x0805AD1C` officer runtime-B record/table 镜像同步、`0x0805ACF8` appear-bushou 兵力
-  投影、`0x080588EC` 待機武将退却与 `0x0802F7B4` local-target 占据网格（仅已部署单位）七处
-  边界后，崩溃于下一边界 `0x080A8724 city 35 record/table mirrors diverged`；
-  target-slot（`--target-slots`）的 scenario=0 完成 36 个月，推进到 scenario=1
-  step=1 date=194/12 的 `0x080A8724 city 35` 镜像发散。两条回归现同为
-  `0x080A8724 city 35` 收敛。
+  投影、`0x080588EC` 待機武将退却、`0x0802F7B4` local-target 占据网格（仅已部署单位）
+  与 `0x080B81A6 -> 0x0805AD1C` 主部署 root 兵力物化后，崩溃于下一边界
+  `0x0805C5DC actor force id must be u8, got -1`；target-slot（`--target-slots`）的
+  scenario 0 完成 36 个月，scenario 1 在 step 16、196/3 停于 `0x0801A8D0`
+  officer 57 chain cycle。
 - player-text、210-case war launch、battle UI、四语言 interactive flow、四语言
   battle save/load 和 war-flow UI 均通过；war-flow 的资源写回 fixture 已同步 object
   与 authoritative city raw table，不再由战前武将移除时的 raw hydrate 覆盖测试输入。
@@ -372,10 +382,9 @@ selector `4` 的 `0x080506E4` decisive continuation 和 target-slot 模拟器逐
 
 下一轮应交付：
 
-- 优先闭合当前收敛边界 `0x080A8724 city 35 record/table mirrors diverged`（退却选城
-  `0x08057AA8 -> 0x080A8724` 的 city record `+0x16` object<->table 镜像发散，同
-  `0x080A8724 city 21` class；需追踪 city 35 的 `+0x16` 由哪条战后/结算操作单侧改写而未
-  再镜像）。或从战场 COM 的剩余独立边界中选择一个完整闭环：`0x0805815C` 的 bit `0x20`
+- 优先闭合当前 `0x0802F7B4 -> 0x0805C5DC` actor `force_id=-1` 边界；先做最小
+  运行时探针固定 actor/单位/owner/materialize 来源，再追 ROM owner getter 链，不添加当前势力、
+  当前 side 或任意默认 force。或从战场 COM 的剩余独立边界中选择一个完整闭环：`0x0805815C` 的 bit `0x20`
   非零/选城/class `1/2/4/5` 分支、`0x08058E28`、出阵
   editor/materialize、完整 action priority 或 `0x080506E4` continuation。
   2C85C 七个 handler、32EF0 十一个 wrapper、落雷、`0x0804AE20`、`0x0803090C`、

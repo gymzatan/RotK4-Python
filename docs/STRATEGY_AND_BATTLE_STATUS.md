@@ -323,6 +323,11 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 - `0x0805BDD0(root,value)` 对 bit `0x08` 执行精确 set/clear；`0x08047770` 在可见
   部署坐标写入后才置位。init-work projection 不提前置位，初始部署和 `出陣`
   materialize 只写可见 root。
+- 初始部署 `0x080B7FAC` 的第二个五行循环只处理每行 root：
+  `0x080B817C..0x080B81A6` 读取 `0x020220E8+0x28+row*2` 百人兵、乘 `100`
+  截为 `u16`，再调用 `0x0805AD1C(root, troops)`。Python 主物化现同步每个可见
+  root 的 runtime-B `+0x12` 中央表/object 镜像；linked member 保持第一轮
+  `0x0805CD38` 写入的零，未部署预备武将不进入该写入。
 - `0x08040834(mode,0)` 候选按 `0x08023594` 分值经 `0x0800BEF4` 稳定降序；
   相等项保持 ring 原顺序。
 - `0x08023780` 依次检查 readiness、linked-root active-head bit、`0x2000`、`0x0800`、

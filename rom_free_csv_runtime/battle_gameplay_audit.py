@@ -9443,6 +9443,61 @@ def audit_battle_ai_appear_bushou_troop_gauge_0805ad1c() -> None:
         )
 
 
+def audit_battle_materialize_root_troop_gauge_080b7fac_0805ad1c() -> None:
+    # ROM 0x080B7FAC writes each non-sentinel row root's runtime-B +0x12 troop
+    # gauge at 0x080B81A6 (the 0x0805AD1C setter).
+    # gba_battle_project_runtime_b only projects the battle_runtime_b12
+    # attribute, so without an eager record write an
+    # undamaged deployed unit (typically a defender) keeps its record/table +0x12
+    # at 0 while _troops reports its soldier count.  Such a unit then trips the
+    # 0x0805ACF8 retreat-pursuit preflight (0x080571C8 -> 0x0805ACF8: _troops !=
+    # raw gauge) the first time it retreats without having taken damage.  Assert
+    # every deployed unit's record/table +0x12 == its soldier count and
+    # object==table, and that the 0x0805ACF8 preflight accepts a troop-bearing
+    # defender with no prior battle damage.
+    fx = _new_fixture(
+        attacker_count=1,
+        defender_count=1,
+        troops_100=13,
+        source_soldiers_100=800,
+        target_defender_soldiers=1291,
+    )
+    state = fx.state
+    battle = fx.battle
+    stride = 0x1C
+    table = bytes(getattr(state, "gba_officer_runtime_b_table_raw", b"") or b"")
+    if len(table) != 400 * stride:
+        raise AssertionError("runtime-B table not materialized for troop-gauge audit")
+    checked_defender = False
+    for officer, unit in list(fx.attackers) + list(fx.defenders):
+        oid = int(getattr(officer, "id", -1))
+        soldiers = max(0, min(0xFFFF, int(getattr(unit, "soldiers", 0))))
+        start = (oid - 1) * stride
+        table_troops = int.from_bytes(table[start + 0x12:start + 0x14], "little")
+        if table_troops != soldiers:
+            raise AssertionError(
+                f"deployed officer {oid} table +0x12 {table_troops} != soldiers {soldiers}"
+            )
+        obj = bytes(getattr(officer, "gba_runtime_b_raw_record", b"") or b"")
+        if len(obj) != stride or obj != table[start:start + stride]:
+            raise AssertionError(
+                f"deployed officer {oid} runtime-B object/table diverged after materialize"
+            )
+        _oid, _tbl, rec, _st = battle_loop_module._battle_ai_runtime_b_record_preflight(
+            state, officer, label="0x0805AD1C"
+        )
+        projected = battle_loop_module._troops(officer, unit)
+        raw_gauge = int.from_bytes(rec[0x12:0x14], "little")
+        if projected != raw_gauge:
+            raise AssertionError(
+                f"officer {oid} 0x0805ACF8 projection {projected} != raw gauge {raw_gauge}"
+            )
+        if int(getattr(officer, "force_id", -1)) == int(battle.defender_force_id) and soldiers > 0:
+            checked_defender = True
+    if not checked_defender:
+        raise AssertionError("troop-gauge audit did not exercise a troop-bearing defender")
+
+
 def audit_battle_ai_retreat_waiting_officer_apply_080588ec() -> None:
     # 0x08058BAC moves each 0x0800A9E4(0x10) waiting officer via 0x080588EC, whose
     # 0x0805CD38 reset zeroes runtime-B +0x12 (0x0805AD1C(officer, 0) at 0x0805CD8E)
@@ -10994,6 +11049,23 @@ def audit_linked_root_triplet_materialization() -> None:
         )
     if any(flags & 0x0008 for flags in member_flags):
         raise AssertionError(f"init-work members received root-only bit 0x08: {member_flags}")
+    table = bytes(getattr(state, "gba_officer_runtime_b_table_raw", b"") or b"")
+    if len(table) != 400 * 0x1C:
+        raise AssertionError("0x080B81A6 triplet fixture has no runtime-B table")
+    root_start = (ids[0] - 1) * 0x1C
+    root_troops = int.from_bytes(table[root_start + 0x12:root_start + 0x14], "little")
+    if root_troops != 2000:
+        raise AssertionError(f"0x080B81A6 root troop gauge mismatch: {root_troops}")
+    for member_id in ids[1:]:
+        member_start = (member_id - 1) * 0x1C
+        member_troops = int.from_bytes(
+            table[member_start + 0x12:member_start + 0x14],
+            "little",
+        )
+        if member_troops != 0:
+            raise AssertionError(
+                f"0x080B81A6 linked member {member_id} received root troop gauge {member_troops}"
+            )
     if not battle_loop_module._battle_ai_linked_root_active_head_0805bd98(state, officers[0], unit):
         raise AssertionError("0x0805BD98 rejected deployed linked root")
     for member in officers[1:]:
@@ -17587,6 +17659,10 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("war_launch_city_record_table_mirror_sync", audit_war_launch_city_record_table_mirror_sync),
     ("officer_runtime_b_record_table_mirror_0805ad1c", audit_officer_runtime_b_record_table_mirror_0805ad1c),
     ("battle_ai_appear_bushou_troop_gauge_0805ad1c", audit_battle_ai_appear_bushou_troop_gauge_0805ad1c),
+    (
+        "battle_materialize_root_troop_gauge_080b7fac_0805ad1c",
+        audit_battle_materialize_root_troop_gauge_080b7fac_0805ad1c,
+    ),
     ("battle_ai_retreat_waiting_officer_apply_080588ec", audit_battle_ai_retreat_waiting_officer_apply_080588ec),
     ("move", audit_move),
     ("direct_move_08030194", audit_direct_move_08030194),
