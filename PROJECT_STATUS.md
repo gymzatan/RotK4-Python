@@ -765,14 +765,19 @@ runtime 结果。
   无候选和有候选到显式 lower 边界已闭合；菜单结果 `0` 精确执行 readiness 清零、
   action-end 与 `0x0805ECA4` 战略结算。`0x08058D70` 的无候选和菜单取消为零写 return；
   selected `0x0805899C` 待机武将路径已经执行完整 `0x080583D0` 人工/自动选城、
-  `0x080AF9BC` 独立返回/bitmap 和逐项 `0x080588EC` apply。只剩 selected
-  `0x080585C0 -> 0x08058BAC` 全军路径开放；遗留 `0x080585C0` 包装不再缺省选择首城。
+  `0x080AF9BC` 独立返回/bitmap 和逐项 `0x080588EC` apply。selected
+  `0x080585C0 -> 0x08058BAC` 全军 outer/shared/current-primary 桥也已严格接入：
+  `0x080BF948` 的候选城市返回值只在
+  `0x080585C0` 栈帧内转为成功布尔值，不写 battle work、不传给 shared tail；等待武将、
+  俘虏和 current-root 各自读取独立 selector。`0x080411FC` 同步 captive chain、runtime-A
+  lane/flags 和城市 `+0x08` head，actor `0xFFFF` 资源支路同步金粮 object/record/table；
+  菜单取消、preselector `0xFF` 与后续 selector 取消均保留原分支。
+  若 `0x08058064` 后进入人控 non-primary support selector，仍按开放边界在首写前拒绝。
 
 开放的子系统行为：
 
 - `0x0805815C` 父链内的 dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
-  `0x08058D70` selected `0x080585C0 -> 0x08058BAC` 全军深层 apply、
   `0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
   executable C200/BD8C/BC54/32EF0/2C85C 桥、32EF0 的 11 个顶层 wrapper、落雷
@@ -950,9 +955,8 @@ runtime 结果。
   direct caller、两组 nested menu table、`0x080CBB34` thunk、native return、稀疏
   visible mapping、retreat 三分支、停战三 subslot、情報 loop、委任 raw mirror 写回和
   消火 executable state diff；落雷 raw slot 7 与三条停战 handler 已执行；
-  `0x08058E28/0x08058330/0x0805899C` 声明范围已执行，缺失 selected 全军
-  `0x08058D70 -> 0x080585C0 -> 0x08058BAC` 深层分支或
-  出阵 editor 结果仍严格报错。
+  `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
+  声明范围已执行；缺失人工 selector 输入或出阵 editor 结果仍严格报错。
 - unresolved-battle 四语言 save/load/resolve 通过；strict save/schema regression
   `4/4`，package reproducibility `4/4`；generic synthetic state 的缺失 init-work
   保持为空，fresh scenario 则由开机 producer 物化，encode/decode/re-encode 闭合。
@@ -1002,14 +1006,17 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   producer，再以可辨识输入执行 `0x080BAE44`、packet-root 插入、
   `0x08047770 -> 0x0805BDD0` active-head apply、`0x080969F0 +0x07` 和 fresh
   `0x0804AA38 -> 0x08047578`。blocked restore 另由 focused gameplay fixture
-  独立覆盖。Q09 现为 `6/6`，30 个行动、21 次攻击，已越过
-  `0x0804C818` 与 `0x0804CE28 -> 0x0804AE20`；没有零表或默认 winner/state。
+  独立覆盖。Q09 现为 `6/6`，30 个行动、21 次攻击，manifest 为
+  `9fffd831eaf04db60b804752ba771d18c20a98160b5c731f2dac4061644a32bf`；已越过
+  `0x0804C818` 与 `0x0804CE28 -> 0x0804AE20`，没有零表或默认 winner/state。
 - `gba_battle_resource_regression.py` 因本地提取素材
   `data/battle_terrain_resources/resource_02D.bin` 缺失而失败；不把该二进制素材提交
   到协作仓库。
 - `war_flow_ui_audit.py` 的中简、中繁、日文、英文全部战争入口与资源写回通过。
 - 68 个根级脚本的 source py_compile 和 package import 均通过；package manifest
-  `scripts=68, expected=4/4`。
+  `scripts=68, expected=4/4`，deterministic zip 为 `3186260` bytes /
+  `70f6c28fce9125ef323dca248f4da5e41be033e282b8c77e8fb9fbacbdf2bc1b`，manifest 为
+  `7771927b51f5156e41625f71d1d17180cf06c7ed5350e6f6b5faf4343bce9af8`。
 - source-only entrypoint 当前完整矩阵为 `13/19`；Q09 已作为安全入口通过，矩阵固定为
   `2409` bytes / `f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15`。
   synthetic package import 为 `68/68`。仍失败的六个入口是 `gba_quality_corpus.py`、

@@ -614,14 +614,19 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   该路径按 `0x080583D0` human/nondelegated gate 消费人工 `0x080BF7D8` 或自动
   `0x08057944` 选城，并把 `0x080AF9BC` 的返回和 bitmap 分开处理；只对非零 bitmap
   条目执行 `0x080588EC` 的战略摘链、runtime-B 重置、追击和目标城插链。无显式 UI
-  目标或 bitmap 时不默认城市、武将或分支。全军 `0x080585C0 -> 0x08058BAC` 仍开放。
+  目标或 bitmap 时不默认城市、武将或分支。全军 `0x080585C0 -> 0x08058BAC` 的
+  outer/shared/current-primary 桥也已闭合：
+  `0x080BF948` 选中候选城市后，`0x080585C0` 只把它转成成功布尔值，既不写 battle work
+  也不向 `0x08058BAC` 传参；shared tail 的待机、俘虏与 current-root selector 各自独立。
+  focused raw diff 覆盖 BF948 取消、等待武将全表迁移、`0x080411FC` captive chain、
+  actor `0xFFFF` 金粮搬运、current-root `0x08058064`、result bytes 与 RNG 原子预演。
+  若 current-root 后进入尚未闭合的人控 non-primary support selector，严格路径仍在首写前拒绝。
 
 仍需精确证明并接入：
 
 - `0x0805815C` 父链内的 dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
-  selected `0x08058D70 -> 0x080585C0 -> 0x08058BAC` 全军撤退深层 apply、`0x0804B7F4`
-  出阵 editor/materialize 和其余 primary 下层结果本体；
+  `0x0804B7F4` 出阵 editor/materialize 和其余 primary 下层结果本体；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper、
   落雷 raw slot 7 与 2C85C 七个 handler 已接入，不能据此宣称 primary 行动选择或
   战场 COM 已闭合。

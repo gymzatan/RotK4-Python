@@ -6867,8 +6867,8 @@ return 1
         32EF0 的 11 个 primary 顶层 wrapper 与落雷 raw slot 7 已可执行。
         `0x0805815C` 中 class 3 无城势力首将分支及 bit `0x20` 非零时的
         primary-ring、自动同侧 non-primary support-ring、result-byte 连续链已经可执行；
-        `0x08058E28/0x08058330/0x0805899C` 声明范围也已可执行；其余 `0x0805815C`
-        分支、selected `0x08058D70 -> 0x080585C0 -> 0x08058BAC` 全军撤退深层 apply 和
+        `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
+        声明范围也已可执行；其余 `0x0805815C` 分支和
         `0x0804B7F4` 出阵 editor/materialize 仍开放。三条停战谈判已经由同一 executable
         bridge 进入精确 handler；AE20 只拥有已闭合的
         `[5]/[6]` 结果转换
@@ -10828,9 +10828,9 @@ while True:
       11 个 primary 顶层 wrapper、`0x08056340` 落雷、三条停战谈判与
       `0x08057008` 即时撤退已接入；`0x0805815C` 的 class 3 无城势力首将分支，
       以及 bit `0x20` 非零时 primary 清空后自动处理同侧 non-primary support ring、
-      再写 result bytes 的父链也已接入；`0x08058E28/0x08058330/0x0805899C` 声明范围也已接入。
-      仍开放的是 `0x0805815C` 的其余分支、selected
-      `0x08058D70 -> 0x080585C0 -> 0x08058BAC` 全军深层 apply、
+      再写 result bytes 的父链也已接入；
+      `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
+      声明范围也已接入。仍开放的是 `0x0805815C` 的其余分支、
       `0x0804B7F4` 出阵 editor/materialize 和其余 primary
       下层结果本体；
       `0x0802C85C` 的七个具体 handler 已可执行，但这只闭合 enemy-target apply
@@ -14638,9 +14638,11 @@ epilogue:
     邻城全为敌方且 actor 为所属势力首将时可继续执行
     `0x08057AA8 -> 0x08057A20`；bit `0x20` 非零还会在 primary ring 清空后调用严格
     `0x08057F54` 自动处理同侧 non-primary ring，再写 result bytes。`0x08058E28`
-    二级分派和 `0x08058330` 完整控制流已执行；`0x08058D70` 无候选/取消及菜单非零的
-    `0x0805899C` 待机武将子集路径已执行。其余 `0x0805815C` 分支及 selected
-    `0x08058D70 -> 0x080585C0 -> 0x08058BAC` 全军路径仍必须显式提供下层 trace
+    二级分派和 `0x08058330` 完整控制流已执行；`0x08058D70` 无候选/取消、菜单非零的
+    `0x0805899C` 待机武将子集，以及菜单零的
+    `0x080585C0 -> 0x08058BAC` 全军 outer/shared/current-primary 桥均已执行。若后继进入
+    人控 non-primary support selector，仍按开放边界在首写前拒绝；其余 `0x0805815C` 分支仍必须显式
+    提供下层 trace
   - `出陣` 执行 `0x08040AC0 / 0x08040834` 容量、`0x0803DD7C` 配置格、
     `0x0800A9E4` 显式候选及 `0x08007AB4(...,0x80)` 过滤；非空时
     `0x0804B7F4` editor 结果仍必须显式提供
@@ -14713,18 +14715,57 @@ hit、damage、contact 不写，route-work 不清，RNG 不调用。结算前先
 `0x08058294(0x081E4A8C)`。菜单返回 `0xFFFF` 直接返回，返回 `0` 时建立七项
 selector-5 城市表并调用 `0x080585C0`，该函数返回零则返回、非零才调用
 `0x08058BAC(actor)`；其他菜单值调用 `0x0805899C(actor)`。本层不直接调用 RNG。
-当前严格 Python 执行 candidate-zero、menu-cancel 和 selected `0x0805899C`；只有
-selected `0x080585C0 -> 0x08058BAC` 全军路径仍要求显式 lower trace。
+当前严格 Python 执行 candidate-zero、menu-cancel、selected `0x0805899C` 和 selected
+`0x080585C0 -> 0x08058BAC`。后者要求每个实际人工 selector 的独立显式结果；任何缺失
+输入都在首个 gameplay 写入前拒绝。
 
 这里不得复用旧的 headless 默认选择。`0x080585C0..0x08058760` 的 SHA-256 为
 `c8cc150f055bd5d6ee8abe4cbbbc9a0cdc979079619548ced4fcb094dc2abe9e`：同 owner 候选
 tag 为 `0x0D`，中立候选 tag 为 `0x0F`，它始终调用人工 `0x080BF948`，向
-`0x08058D70` 只返回“结果是否不等于 `0xFF`”的布尔值，不返回目标城市。
+`0x08058D70` 只返回“结果是否不等于 `0xFF`”的布尔值，不返回目标城市。更精确地说，
+`0x08058730 -> 0x080BF948` 的返回 u8 只存入 `0x080585C0` 栈帧；
+`0x08058738..0x0805874E` 只比较 `0xFF` 并形成 `0/1`，没有 battle-global、current-work
+或 route-work 写入。caller `0x08058DF6` 只检查该布尔值，随后
+`0x08058E0E -> 0x08058BAC(actor)` 仍只传原 actor。因此 BF948 选中的城市既不通过寄存器
+也不通过已观察内存传给 shared tail；不能把它当成全军统一目标。
 `0x080583D0..0x080585C0` 的 SHA-256 为
 `766b5fecc17bf7b12f20caad4ab92080dc0ec456ab21ee9610ce533e948713d0`；它只有在
 `0x0805C5DC(actor) != 0 && 0x0805BE20(actor) == 0` 时调用人工 `0x080BF7D8`，否则
 调用自动 `0x08057944`。严格实现按这个 gate 分流；人工分支缺少 UI 结果时不能选择候选表
 第一项，自动分支也不能消费人工结果。
+
+`0x08058BAC..0x08058D70` 共 `0x1C4` 字节，SHA-256 为
+`d5fc3405aaecd2241d19f7ebe9a01626850fe88ae623636495696a0e5fa6726a`。四个 direct
+caller 为 `0x0804D28C/0x08050722/0x08058E0E/0x08058EDC`；关键 BL 顺序是：
+
+```text
+58BC6 -> 0A9E4(0x10)  58BEA -> AC36C(5)  58BFC -> 583D0(mode=1)
+58C3E -> 588EC(each waiting officer)
+58C60 -> 0A9E4(0x80)  58C84 -> AC36C(5)  58C8E -> A830C(city)
+58CA8 -> 58B30 -> 58760 -> 411FC
+58CD0 -> A8564  58CE2 -> A8608  58CEC -> A8644  58D02 -> A86E8
+58D12 -> A85C4  58D24 -> A86A4                 # actor == FFFF
+58D40 -> 56FC0  58D4E -> AC36C(5)  58D60 -> 58064(actor,list,0)
+```
+
+`selected_city` 初值为 `0xFF`。待机表非空时，mode-1 `0x080583D0` 的返回只供等待武将
+批量 `0x080588EC`，并留在这个局部变量中；俘虏表非空且 city `+0x08` head 非
+`0xFFFF` 时，`0x08058B30 -> 0x08058760` 另做一次目标选择，返回 `0xFF` 只跳过俘虏搬移。
+`actor==0xFFFF` 才把待机分支留下的 `selected_city` 用作金粮目标；它仍为 `0xFF` 时改用
+当前战斗城市。`actor!=0xFFFF` 不消费这两个目标，重新建立 selector-5 表并直接调用
+`0x08058064(actor,list,0)`；第一次 `0x08057AA8` 的 `r3=1`，人工 `0x080BF7D8`
+stack args 为 `(8,0)`。
+
+`0x080411FC` 对 `0x0800A9E4(0x80)` 列表逐项调用 `0x08009D94`：从源城 captive
+`+0x08` 链经 `0x080093C8` 摘除，再经 `0x080092FC` 插入目标链；势力首将或空链插头，
+普通武将追加到尾。每项同步 runtime-A next、`+0x09` 目标城市、`+0x10` 置 `0x0200`
+并清 `0x0800`。focused raw diff 固定 source/target captive head、完整链和中央表同步。
+actor `0xFFFF` 金粮支路严格按 getter、subtract、getter、subtract、gold-add、food-add 顺序，
+并同步 city object、0x5C record 与 43 条中央表；这些路径本身不调用 RNG。
+
+玩家全军入口在状态副本上从相同 seed 完整预演后才写真实状态，提交后核对 RNG seed。
+BF948 取消为零 gameplay 写入；正向 fixture 分别覆盖等待全表、单俘虏链、金粮和
+current-root `0x08058064`，并固定 result `[5:7]=(1,2)`、route-work 和无关 battle global。
 
 `0x0805899C..0x08058B30` 共 `0x194` 字节，SHA-256 为
 `ea39b85135d9b4947b97c710b15c7a3aba4789bda8b7f7d75d429751486441be`；唯一直接 caller
@@ -14933,9 +14974,11 @@ city_soldiers_100 = sat_add_u16(city_soldiers_100, q, 9999)
   `battle_gameplay_audit.py` 固定。
 
 - 因而这里闭合的是 **11 个 primary 顶层 wrapper、落雷 raw slot 7、三条停战谈判、
-  `0x08057008` 即时撤退、`0x08058E28/0x08058330/0x0805899C` 声明范围、`0x0805815C` 的严格
+  `0x08057008` 即时撤退、
+  `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
+  声明范围、`0x0805815C` 的严格
   无城势力首将及自动同侧 support 父链与 32EF0 executable bridge**；`0x0805815C`
-  的其余分支、selected `0x08058D70 -> 0x080585C0 -> 0x08058BAC` 全军路径和出阵 editor/materialize
+  的其余分支和出阵 editor/materialize
   仍未闭合。缺少尚未闭合边界的明确下层结果时 Python 直接报错，不会另选命令或补默认结果。
 
 - `0x08032B44(command_id)`：
@@ -16364,7 +16407,8 @@ else:
       - 选 `全軍退却` 时：
         - 先经 `0x080585C0(officer, city_list)` 调人工 `0x080BF948`
         - `0x080585C0` 只返回 picker 结果是否不等于 `0xFF` 的布尔值，不返回城市 id
-        - 成功后再落到 `0x08058BAC(officer)`
+        - 成功后再落到 `0x08058BAC(officer)`；BF948 城市不传入该函数，shared tail 内的
+          waiting/prisoner/current-root selector 必须分别执行
       - 选 `待機武将` 时：
         - 改走 `0x0805899C(officer)`
     - `0x0805899C(officer)` = waiting-officer subset retreat family
@@ -16489,6 +16533,8 @@ while True:
         建模因此要求两份镜像逐字节一致，由 `normalize._mirror_city_records_to_table` 在
         `repair_state_links` 末尾与 `gba_war_launch_apply` 读表前，把每城对象整条 0x5C
         记录刷进中央表来保证（结构列 `+0x00/+0x02/+0x03/+0x18` 本就一致、复制无影响）。
+        `0x08058BAC(actor==0xFFFF)` 的严格资源 helper 是该一般镜像规则的局部提交点：它按
+        原生六调用顺序完成 object 写入后，立即把源/目标两条 0x5C record 写回中央表。
 
 工程上已经可以把 `退却` 单独建模成：
 
@@ -16498,9 +16544,11 @@ while True:
 - shared retreat-result apply tail `0x08058BAC`（待機武将、捕虜移動、金糧搬運、mode 0/1/2 current-officer 退却）
 - `0x0805746C -> 0x08057130/0x080571C8 -> 0x081E4A60` pursuer / casualty post-message family
 
-这里的 selected waiting-officer subset 已可执行；selected all-army
-`0x08058D70 -> 0x080585C0 -> 0x08058BAC` 仍开放，不能因 shared tail 的局部 helper 已闭合
-而宣称整条全军控制桥完成。
+selected waiting-officer subset 和 selected all-army
+`0x08058D70 -> 0x080585C0 -> 0x08058BAC` 的 outer/shared/current-primary 桥都已可执行。
+全军路径的精确语义不是“先选一个
+全军统一目标”：BF948 只控制是否进入 shared tail；待机、俘虏和 current-root 随后各自按
+原生分支重新选择。该局部闭合仍不等于 primary 行动选择或完整战场 COM 已完成。
 
 ##### 決戦
 
@@ -17932,7 +17980,7 @@ if choice != 0xFFFF:
   - `0x0805815C / 0x08058E88(mode=3) -> 0x08057AA8 -> 0x08057944 -> 0x0805746C` 退却目标城选择与最多三人的 pursuit mark 构建；最终由 `0x080572A0` 按 mark 分流到 `0x0805EA54/0x0805E788`，中立目标的根条目另按 index/mark/`0x0805BEA8` gate 在 `0x0805EA54` 后调用 `0x0800947C`
   - `0x0805746C -> 0x08057130/0x080571C8 -> 0x081E4A60` 追击粮草转移、退却方兵力损失与追击/被追击 post-message；严格 Python 已接入一至三项 linked chain、直接 mark 与评分 mark、最后追击标志、资源/伤亡尾部及 `0x080572A0` 的 index `2 -> 1 -> 0` 混合 `0x0805EA54/0x0805E788` apply
   - `0x08058E88(mode=0/1/2) -> 0x08058BAC` shared retreat-result apply：`0x0800A9E4(0x10/0x80)` 待機/捕虜列表、`0x080AC36C(5)` 同势力或中立邻城列表、`0x08058760/0x080583D0` 按 human/nondelegated gate 选择人工 picker 或 `0x08057944`、`0x080411FC` 捕虜迁移、金粮 subtract/add、current-officer `0x08057AA8 -> 0x0805746C`
-  - `0x08058D70` 全軍退却外层后续：`0x080AC458(5)` 退却城存在检查、`0x08058294` 二选一菜单、`0x080585C0` 人工全軍退却目标选择成功布尔值、成功后落到 `0x08058BAC`；严格 Python 已执行无候选、取消和菜单非零的 `0x0805899C` 待机武将子集路径，只剩菜单零的 `0x080585C0 -> 0x08058BAC` 全军 apply 开放
+  - `0x08058D70` 全軍退却外层后续：`0x080AC458(5)` 退却城存在检查、`0x08058294` 二选一菜单、`0x080585C0` 人工 preselector 成功布尔值、成功后落到 `0x08058BAC`；严格 Python 已执行无候选、取消、菜单非零的 `0x0805899C` 待机武将子集和菜单零的完整 shared apply。BF948 返回城市不向后传递；待机、俘虏、current-root 使用彼此独立的 selector 输入
   - `0x08057F54` same-side non-primary ring retreat：按 runtime-B mode-next 链扫 mode `0..5`，跳过 primary mode `0/3`，对同 side 条目先保存 next，再以 linked-root active-head bit 决定是否走 `0x08057AA8`；自动非空 ring 已严格接到有城 `0x0805746C` 与无城 `0x08057A20 -> 0x0805E788`，并已由 `0x0805815C/0x08058064` 在 primary 清空后按原生顺序调用、返回后才写 result bytes；manual selector 仍开放
   - `0x08022EE4 -> 0x08024B18/0x08024C40/0x08024D68 -> 0x08031CA8` targeted `寝返り`
 
@@ -17945,9 +17993,10 @@ if choice != 0xFFFF:
 same-mode successor，以及 primary 清空后的自动同侧 non-primary support runner
 分别在本文声明的严格范围内执行。current-city work `+0x10 == 0` 时的
 `0x08058E28 -> 0x08058330` 控制、menu-result `0` apply 与
-`0x08058D70 -> 0x0805899C` 待机武将子集也已闭合。这里仍不包含
-class `1/2/4/5`、manual support selector、资源搬运或 selected
-`0x08058D70 -> 0x080585C0 -> 0x08058BAC` 全军 apply。
+`0x08058D70 -> 0x0805899C` 待机武将子集和
+`0x08058D70 -> 0x080585C0 -> 0x08058BAC` 全军 outer/shared/current-primary apply
+也已闭合。这里仍不包含 class `1/2/4/5`、manual support selector 或 `0x0805815C`
+的其他未声明分支。
 
 `0x08058EE8` 没有直接 BL caller；它由 primary command 表以 Thumb 指针间接进入。
 完整控制流为：
@@ -19043,8 +19092,8 @@ member、active 链头/中段、既有退场链、scene flag 两值、init entry
 其他 active root `+0x15: 0x32 -> 0x28`，并逐项断言 runtime-A、全局、RNG 与
 route-work 无变化。`0x0805815C` 中上述 class 3 无城入口及 bit `0x20` 非零时的
 primary、自动同侧 support、result-byte 父链已经接入；
-`0x08058E28/0x08058330/0x0805899C` 声明范围也已接入。`0x0805815C` 其余分支、selected
-`0x08058D70 -> 0x080585C0 -> 0x08058BAC` 全军路径、runtime-B
+`0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
+声明范围也已接入。`0x0805815C` 其余分支、runtime-B
 `+0x1A bit 0x0040` 资源搬运、
 `r2/r3 != 0`、普通 root 的 supply-carry、`0x0200FDD8 != 0`、class `1/2/4/5`
 与完整战场 COM 仍保持

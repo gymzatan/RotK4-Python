@@ -389,7 +389,8 @@ successor supply bit 失败时真实父链全部零变化。
 `0x080B7FAC -> 0x0805A924 -> 0x080BB178` 插入双方 root，并显式重放
 `0x08047770 -> 0x0805BDD0` active-head bit、`0x080969F0` 目标城市写入和
 `0x0804AA38 -> 0x08047578` fresh 初始化。当前 Q09 结果为 `6/6` 场景、30 个动作、
-21 次攻击；blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
+21 次攻击，manifest 为
+`9fffd831eaf04db60b804752ba771d18c20a98160b5c731f2dac4061644a32bf`；blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
 两次 RNG 和 occupancy rebuild，缺失 saved table 时仍严格拒绝，不得用 fresh 分支、
 零表或 fallback 代替。
 `player_normal_retreat_08058e28_08058330` 同时覆盖
@@ -403,9 +404,13 @@ linked-root 战略结算和位置退出，同时 facing、目标/命中/伤害/�
 `0x080BF7D8` 城市结果和 `0x080AF9BC` 的 `return_u16/bitmap_u8`，验证只移动 bitmap
 非零的预备武将；`0x080097AC/0x08009924` 改 runtime-A/城市链，
 `0x0805CD38/0x0805BC70` 改 runtime-B，而 battle global、current-city work、route 与当前行动武将
-保持不变。正返回缺 bitmap 必须在首写前拒绝。selected 全军
-`0x080585C0 -> 0x08058BAC` 仍只能接受显式下层证据；高层包装没有 UI 目标必须返回未决，
-测试禁止恢复“默认首城”。
+保持不变。正返回缺 bitmap 必须在首写前拒绝。selected 全军 fixture 必须证明
+`0x080BF948` 的非 `0xFF` 城市只令 `0x080585C0` 返回 `1`，不会成为后续目标；再分别以
+`waiting_target_city_result_080bf7d8`、`prisoner_target_city_result_080bf7d8` 和
+`current_root_target_city_result_080bf7d8` 驱动 `0x08058BAC`。正向 raw diff 必须覆盖全部
+等待武将、captive source/target chain 与 runtime-A lane/flags、actor `0xFFFF` 金粮的
+object/record/table 同步、current-root result bytes，以及 state-copy/commit RNG 一致。
+任何缺失的实际 selector 输入都必须在首写前拒绝，测试禁止恢复“默认首城”。
 其他 runtime audit 可先用于验证不带 ROM 的干净 clone。
 
 `battle_save_load_audit.py` 必须覆盖 unresolved battle 保存、载入、继续手动攻击和
