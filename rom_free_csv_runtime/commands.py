@@ -7680,7 +7680,12 @@ def _battle_side_troop_total(battle, force_id: int) -> int:
     return total
 
 
-def cmd_gba_battle_retreat(state: GameState | None, retreat_force_id: int) -> str:
+def cmd_gba_battle_retreat(
+    state: GameState | None,
+    retreat_force_id: int,
+    *,
+    retreat_target_city_id: int | None = None,
+) -> str:
     """Withdraw one whole battle side and apply the strategic settlement."""
     if state is None or getattr(state, 'battle', None) is None:
         return t("battle.no_active")
@@ -7709,6 +7714,7 @@ def cmd_gba_battle_retreat(state: GameState | None, retreat_force_id: int) -> st
             state,
             battle,
             retreat_side=retreat_side,
+            target_city_id=retreat_target_city_id,
         )
         if not bool(retreat_followup.get('applied', False)):
             result = {

@@ -30,20 +30,18 @@
 
 ## 当前迭代
 
-- 主要边界：闭合玩家普通退却入口 `0x08058EE8` 在 current-city work `+0x10 == 0`
-  时进入的 `0x08058E28` 深层 tail；保持已闭合的 `0x08057008` class-0 即时撤退和
-  `0x0805815C` 已声明范围不变。
-- 必需证据：固定 `0x08058E28` 完整 body 边界与 hash、全部直接 caller、逐 call-site
-  BL、输入寄存器/栈参数、saved-LR/返回语义；用最小 Unicorn 或运行时内存差分确认
-  readiness、action-end、位置/朝向、目标、兵力、城市/势力、结果字节、route-work 和
-  RNG 的准确写入与调用顺序。
-- 预计修改：`rom_free_csv_runtime/battle_loop.py`、`battle_gameplay_audit.py` 及必要的
-  focused fixture；取得直接证据后，把 `_battle_primary_retreat_handler_08058ee8`
-  的 `normal_retreat_tail_trace_08058e28` 占位改为严格 executable branch，并同步唯一
-  技术事实源、`TASKS.md`、`PROJECT_STATUS.md`、`HANDOFF.md` 和对应测试文档。
-- 验证：focused `0x08058E28`、完整 battle gameplay、Q09、war-launch matrix、
-  save/schema、source-only compile/import/entrypoint 和 package reproducibility；无目标、
-  取消或失败分支只按 ROM 原始控制流处理，不复用现有撤退 tail 或生成默认结果。
+- 主要边界：继续闭合玩家普通退却剩余的全军路径
+  `0x08058D70 -> 0x080585C0 -> 0x08058BAC`。`0x08058D70 -> 0x0805899C`
+  待机武将子集路径已经可执行，不再列为开放项。
+- 必需证据：从 `0x080BF948` 的人工选择结果追到 `0x08058BAC`，固定等待武将、俘虏、
+  金粮和 `0x08058064` current-officer 各分支的输入、返回、执行顺序、RNG 与所有 raw 写入；
+  明确 `0x080585C0` 只返回成功布尔值时，目标城市通过何种 ROM 状态传给后继。
+- 预计修改：只在上述桥接有直接 ROM/运行时证据后扩展 `battle_loop.py` 和 focused fixture；
+  缺少 `0x080BF948` 结果或后继状态时严格拒绝，不默认首城、不跳过 `0x08058BAC` 的任何
+  原生分支，并同步唯一技术事实源、状态、交接和测试文档。
+- 验证：focused 全军退却、完整 battle gameplay、Q09、war-launch matrix、save/schema、
+  source-only compile/import/entrypoint 和 package reproducibility；取消、返回 `0xFF`、
+  无路径、资源或下层失败必须保留 ROM 原分支，不得自动改道。
 
 ## 协作仓库状态
 
@@ -309,14 +307,16 @@ fixture，否则不得把完整矩阵提交到源码仓库。
 - `0x080588EC` 待機武将退却移城已闭合：`0x08058BAC` 的 `0x0800A9E4(0x10)` 待機列表与
   `0x08026590` MAKE_AWAY（ROM 于 `0x08026622` 调 `0x080588EC`）逐个经 `0x080588EC`
   移城，序列 `0x080097AC` 摘链 → `0x0805CD38` 重置 runtime-B → `0x0805BC70(officer,0)`
-  设 battle class 0 → `0x0805A924` 接 mode ring → `0x0805746C` 追击/移城。
+  设 battle class 0 → `0x0805A924` 接 mode ring → `0x0805746C` 追击/移城 →
+  `0x08009924` 插入目标城战略链。
   `_battle_ai_officer_runtime_reset_0805cd38` 按 `0x0805EA54` 已用的重置字节集把
   `+0x12`→0（并 x/y=FF、mode/linked-next=FFFF、`+0x14/+0x15/+0x16=0`、linked-root=self），
   保留 `unit_soldiers`/`+0x08`/`+0x09`/`+0x17`；`_battle_ai_battle_class_set_0805bc70` 置
   `+0x1A=0x0100`；`_battle_ai_retreat_waiting_officer_apply_080588ec` 组合三者，
   `0x08058BAC` 待機路径与 MAKE_AWAY 统一改用它。预备武将因 `+0x12=0` 追击零损失，战略
-  兵力随本人移城。`audit_battle_ai_retreat_waiting_officer_apply_080588ec` 固定重置字段、
-  镜像相等、`unit_soldiers` 保留与追击 preflight `+0x12=投影=0`。瞬态 `0x0805A924`
+  兵力随本人移城。`audit_battle_ai_retreat_waiting_officer_apply_080588ec` 固定战略摘链/
+  插链、重置字段、镜像相等、`unit_soldiers` 保留与追击 preflight `+0x12=投影=0`。
+  瞬态 `0x0805A924`
   mode-ring 接链对 Python 放置无持久影响（无 `BattleUnit`），未单独投影。
 - `0x0802F7B4` local-target dispatch 的 automatic 分支候选来源已限制为**战场占据网格**（仅含部署单位）。
   ROM `0x0200F466` 占据网格由 `0x0803E078(officer, present_flag)` 按 `get_unit_xy(officer)` 逐单位写入（部署/移动驱动），
@@ -348,7 +348,7 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   均有 ROM/raw fixture；cancel 内部值与 handler `r0` 都被覆盖，唯一 caller 下返回
   `0x0804BC7F`。11 个顶层 wrapper 的完整 body/BL/caller/nested table/native return
   与 executable state diff 已固定；开放项收窄为 `0x0805815C` 其余分支、
-  `0x08058E28` 玩家撤退深层 tail、出阵
+  `0x08058D70` 选中后的全军退却深层 apply、出阵
   editor/materialize 和其余 primary 下层本体。
 - `0x08055CBC..0x08056388` 落雷九段主体、BL/direct caller、确认、天气与能力 gate、
   caster、目标 scratch/RNG、gameplay apply、presenter 边界和 saved-LR return 已闭合；
@@ -364,6 +364,17 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   nondelegated 确认、root-active mode-ring、单 selected、`0x0805C194` action-end、
   members-first/root-last 的 `0x0805EA54 -> 0x08009924` 战略插城和全状态差分均有
   focused fixture。取消零写，不读取城市/目标 fallback，不结束 mode/round/battle。
+- `0x08058EE8 -> 0x08058E28` 已接入严格二级分派：完整 `0x60`-byte body、唯一 caller
+  `0x08058F28`、五个 BL、三处 `0x0200FA3C` literal 和 saved-LR return 均已固定。
+  class 非零仍显式停在 `0x0805815C`；class `0` 按 runtime-B `+0x1A bit 0x20` 分到
+  `0x08058D70/0x08058330`。`0x08058330` 的 `0xA0`-byte body、八个 BL、菜单取消、
+  非零选择无候选 presenter return、非零选择有候选到开放 `0x0805815C`，以及菜单结果
+  `0` 的 `0x0805B044 -> 0x0805C194 -> 0x0805ECA4` 已闭合；后者精确清 readiness、
+  置 action-end、members-first/root-last 战略结算和战场位置退出，不改 facing、target/
+  hit/damage/contact、route-work 或 RNG。`0x08058D70` 的无候选与菜单 `0xFFFF` 取消
+  已按零 gameplay 写入执行。菜单非零的 `0x0805899C` 已接入人工/自动选城、显式
+  `0x080AF9BC` 返回与独立 bitmap、逐项 `0x080588EC` apply；只剩菜单 `0` 的
+  `0x080585C0 -> 0x08058BAC` 仍显式开放。
 - `0x0805EA54` 已按完整 body 接入：九个 direct caller、40 个 BL、
   `0x0805E820/0x0805CD38/0x08041028` 子体 hash、root carried 资源、百人兵/质量/
   七兵科库存、root/member 脱链、`0x08009924` 插城、runtime-B reset、occupancy、
@@ -400,9 +411,9 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   父级 supply 失败保持首 root/result 零写。dynamic metric 分支每次按 live city raw
   `+0x16` 重选并以最后一个并列最大值胜出；fixture 固定预检 city `24`、首 root
   结算后实际改选 city `22`，以及 supply 失败的父链原子性；完整 battle gameplay
-  audit `96/96` 通过。non-terminal/linked
-  mark `0`、无城或 dynamic metric 后仍有 mode 后继、class `1/2/4/5` 和
-  `0x08058E28` 仍开放。
+  audit `97/97` 通过。non-terminal/linked
+  mark `0`、无城或 dynamic metric 后仍有 mode 后继、class `1/2/4/5`，以及
+  `0x08058D70 -> 0x080585C0 -> 0x08058BAC` 的 selected 全军退却 apply 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
   `r2=r3=0`、runtime-B `+0x1A bit 0x0040` 未置范围内闭合；正兵力 `0x0805E480`、
   零兵力 `0x0805E4E4 -> 0x0805E2E0`、member-first/root-last、
@@ -542,13 +553,14 @@ battle appear-bushou mode-ring link 0x080273A8 -> 0x0805A924 (materialized root 
 battle officer runtime-B record/table mirror 0x0805AD1C (scenario build + 0x0808937C setup sync object<-table full 0x1C; gba_war_launch_apply mirrors task cols +0x03/+0x04/+0x05 from attributes then object==table, leaving battle-transient +0x0C/+0x0E/+0x12/+0x14..+0x1A untouched; troop col +0x12 preserved): OK
 battle appear-bushou troop gauge 0x080273A8 -> 0x0805AD1C +0x12 (materialize writes runtime-B +0x12 = min(0xFFFF, troops) into the central table and object record like 0x08027724 BL 0x0805AD1C(root, frame[0x1C]*100); object==table and the 0x0805ACF8 troop projection matches _troops): OK
 battle initial-deployment root troop gauge 0x080B7FAC -> 0x080B81A6 -> 0x0805AD1C (second row loop reads only triplets[row][0], multiplies packet +0x28 halfword by 100 as u16, writes visible root +0x12 to table/object; linked members remain zero; undamaged defender pursuit preflight matches): OK
-battle waiting-officer retreat 0x080588EC (0x08058BAC 0x0800A9E4(0x10) list + MAKE_AWAY 0x08026590 route through 0x080588EC: 0x080097AC unlink -> 0x0805CD38 reset (+0x12=0, x/y=FF, mode/linked-next=FFFF, +0x14/+0x15/+0x16=0, linked-root=self, unit_soldiers preserved) -> 0x0805BC70(officer,0) class 0 (+0x1A=0x0100) -> 0x0805746C pursuit; reserve takes no pursuit casualties, +0x12==projection==0): OK
+battle waiting-officer retreat 0x080588EC (0x08058BAC 0x0800A9E4(0x10) list + MAKE_AWAY 0x08026590 route through 0x080588EC: 0x080097AC unlink -> 0x0805CD38 reset (+0x12=0, x/y=FF, mode/linked-next=FFFF, +0x14/+0x15/+0x16=0, linked-root=self, unit_soldiers preserved) -> 0x0805BC70(officer,0) class 0 (+0x1A=0x0100) -> transient 0x0805A924 -> 0x0805746C pursuit -> 0x08009924 destination insert; reserve takes no pursuit casualties, strategic chain/city projection and runtime-A/B mirrors remain synchronized): OK
 battle occupancy deployed-units-only 0x0802F7B4 (occupancy grid 0x0200F466 written per-unit by 0x0803E078 get_unit_xy is deployment-based; _occupied_by_xy == battle.units; non-deployed reserve with stale battle_runtime_x/y/b12 attributes OR stale runtime-B record is never on the map; gba_battle_local_enemy_list 0x0804D724 never offers a unit-less candidate to the automatic 0x0802F7B4 scan): OK
 battle init-work provenance 0x0800020C/0x080474BC/0x080BAE44/0x080BAEFC/0x080BAF68/0x080B7FAC->0x0805A924->0x080BB178 (power-on EWRAM producer; graphics payload separate; exact caller-owned raw; row-root-only first-empty insert; fresh +0x0A preserved; normalize does not synthesize a block): OK
 battle current-work provenance 0x0800020C/0x080969F0/0x0804AA38/0x08047578/0x080410C0/0x08040C58/0x08040C7C/0x0803F428/0x08047770 (exact raw ownership, target +0x07, ordinary fresh RNG, mode cache, occupancy reset/replay, tail clear, resume zero RNG, stage transition not initial producer): OK
 battle blocked-city restore 0x080AA514/0x080AA790/0x080414EC/0x080476C0/0x0804AA38 (exact 100-byte saved row, all 16 direct restore callers, DMA3 0x80000032, blocked bits 0x0100/0x0200/0x0300, RNG rand(6)/rand(3), mode-ring occupancy rebuild, no deployment replay, unrelated raw zero-write): OK
-battle gameplay audit: 96/96 OK
-battle AI regression: 6/6 OK, actions=30 attacks=21; next strict boundary is player normal-retreat tail 0x08058E28
+battle player normal-retreat 0x08058E28/0x08058330/0x0805899C ROM/control/write focused audit: OK
+battle gameplay audit: 97/97 OK
+battle AI regression: 6/6 OK, actions=30 attacks=21; next strict boundary is selected 0x08058D70 -> 0x080585C0 -> 0x08058BAC all-army apply
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
@@ -558,15 +570,18 @@ all-scenario full-game regression: FAILED, completed=0/6, max_months=600
 tracked Python in-memory compile: 110/110
 ```
 
-当前实际结果：init-work/current-work/blocked-city focused `OK`；battle gameplay 96 项连续
+当前实际结果：normal-retreat `0x08058E28/0x08058330/0x0805899C` focused `OK`；battle gameplay 97 项连续
 全部通过；battle-init smoke 无问题；Q09 `6/6`；war launch matrix `checked=210`；strict
 save/schema `4/4`；tracked Python in-memory compile `110/110`；package reproducibility `4/4`。
 长期战略矩阵仍引用最近一次
 已验证 baseline：`--forbid-rom` 六剧本 `72` 个月、`5/5` manifest，
 `--target-slots` 六剧本 `216` 个月、`4/4` manifest、五类 invariant 均为 `0`。
-`gba_battle_ai_regression.py` 已越过 init-work/current-work/首个 AE20；blocked-city
-`0x080414EC` 已由独立 ROM/focused fixture 闭合。玩家普通退却的 `0x08058E28` 仍要求
-显式下层 trace，当前没有用其他撤退分支或 fallback 掩盖。
+`gba_battle_ai_regression.py` 已越过 init-work/current-work/首个 AE20；玩家普通退却的
+`0x08058E28` 二级分派、`0x08058330` 和 selected `0x0805899C` 已闭合；后者严格消费
+人工 `0x080BF7D8` 选城与 `0x080AF9BC` 返回/bitmap，并逐项执行带战略摘链、runtime-B
+重置、追击和目标城插链的 `0x080588EC`。`0x08058D70` 选中后的
+`0x080585C0 -> 0x08058BAC` 全军路径仍要求显式下层证据；没有用默认第一城市或其他
+撤退分支掩盖。
 
 干净协作仓库直接结果：
 
@@ -580,7 +595,7 @@ source-only package import: 68/68
 source-only entrypoints: 13/19
 war-flow UI audit: OK, four languages; fixture object/raw city-resource mirrors synchronized
 battle UI / four-language interactive flow / four-language battle save-load: OK
-modified battle Python ROM/focused audit: OK, 4/4
+player normal-retreat 0x08058E28/0x08058330/0x0805899C focused audit: OK
 tracked Python in-memory compile: 110/110
 strict save/schema regression: 4/4
 package manifest regression: 4/4, scripts=68

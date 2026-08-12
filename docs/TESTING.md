@@ -140,7 +140,7 @@ runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture �
 `0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
 100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
 occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
-当前结果为 battle `96/96`、strategic `227/227`。寝返り fixture 另固定
+当前结果为 battle `97/97`、strategic `227/227`。寝返り fixture 另固定
 `0x08031CA8 -> 0x08031D1A..0x08031D3E` 破约分支对 runtime-B
 `+0x01/+0x08` 的三次 object/中央表同步写，manual/COM 共用尾部、
 runtime-A owner、战略势力/城市和战场 unit owner 不变，以及后续
@@ -392,6 +392,20 @@ successor supply bit 失败时真实父链全部零变化。
 21 次攻击；blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
 两次 RNG 和 occupancy rebuild，缺失 saved table 时仍严格拒绝，不得用 fresh 分支、
 零表或 fallback 代替。
+`player_normal_retreat_08058e28_08058330` 同时覆盖
+`0x08058E28/0x08058330/0x08058D70/0x080583D0/0x080585C0/0x080588EC/0x0805899C/0x08058BAC`
+的完整 ROM
+body、BL/caller、literal 与 saved-LR。菜单取消、无候选、零待机武将和 picker 取消的
+raw diff 必须为零；`0x08058330` 结果 `0` 必须依次记录
+`0x0805B044 -> 0x0805C194 -> 0x0805ECA4`，readiness 清零、action-end 置位、
+linked-root 战略结算和位置退出，同时 facing、目标/命中/伤害/接触、route-work 与 RNG
+保持 ROM 观察值。selected `0x0805899C` 的正向 fixture 必须分别提供
+`0x080BF7D8` 城市结果和 `0x080AF9BC` 的 `return_u16/bitmap_u8`，验证只移动 bitmap
+非零的预备武将；`0x080097AC/0x08009924` 改 runtime-A/城市链，
+`0x0805CD38/0x0805BC70` 改 runtime-B，而 battle global、current-city work、route 与当前行动武将
+保持不变。正返回缺 bitmap 必须在首写前拒绝。selected 全军
+`0x080585C0 -> 0x08058BAC` 仍只能接受显式下层证据；高层包装没有 UI 目标必须返回未决，
+测试禁止恢复“默认首城”。
 其他 runtime audit 可先用于验证不带 ROM 的干净 clone。
 
 `battle_save_load_audit.py` 必须覆盖 unresolved battle 保存、载入、继续手动攻击和

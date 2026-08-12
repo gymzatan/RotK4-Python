@@ -605,12 +605,22 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 - `0x08009040` 已按 `0x08009000 -> 0x08006F48/0x080609B0` 固定为“输入武将是否
   等于所属势力 raw `+0x00` 首将”；它不是 linked-root 判定。战争/战略候选过滤和
   压力翻倍均使用这一语义。
+- `0x08058EE8 -> 0x08058E28` 二级分派已按 selected battle class 和 runtime-B
+  `+0x1A bit 0x20` 执行。`0x08058330` 菜单取消与无候选为零 gameplay 写入；菜单
+  结果 `0` 执行 `0x0805B044 -> 0x0805C194 -> 0x0805ECA4`，准确发生 readiness
+  清零、action-end、linked-root 战略结算和位置退出，facing、目标/命中/伤害/接触、
+  route-work 与 RNG 不变。非零选择有候选仍停在显式 `0x0805815C`；`0x08058D70`
+  的无候选与菜单取消为零写，菜单非零的 `0x0805899C` 待机武将子集路径已闭合。
+  该路径按 `0x080583D0` human/nondelegated gate 消费人工 `0x080BF7D8` 或自动
+  `0x08057944` 选城，并把 `0x080AF9BC` 的返回和 bitmap 分开处理；只对非零 bitmap
+  条目执行 `0x080588EC` 的战略摘链、runtime-B 重置、追击和目标城插链。无显式 UI
+  目标或 bitmap 时不默认城市、武将或分支。全军 `0x080585C0 -> 0x08058BAC` 仍开放。
 
 仍需精确证明并接入：
 
 - `0x0805815C` 父链内的 dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
-  `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
+  selected `0x08058D70 -> 0x080585C0 -> 0x08058BAC` 全军撤退深层 apply、`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper、
   落雷 raw slot 7 与 2C85C 七个 handler 已接入，不能据此宣称 primary 行动选择或

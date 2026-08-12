@@ -484,6 +484,8 @@ GBA_BATTLE_AUTO_ENEMY_TRICK_PREFILTER_ADDR = 0x08024F50
 GBA_BATTLE_RUN_AWAY_IMMEDIATE_NAVAL_TAIL_ADDR = 0x08057008
 GBA_BATTLE_RUN_AWAY_SHARED_DISPATCH_TAIL_ADDR = 0x08058E88
 GBA_BATTLE_RUN_AWAY_UNIT_RETREAT_TAIL_ADDR = 0x0805815C
+GBA_BATTLE_PLAYER_NON_HEAD_RETREAT_ADDR = 0x08058330
+GBA_BATTLE_PLAYER_NORMAL_RETREAT_DISPATCH_ADDR = 0x08058E28
 GBA_BATTLE_SHARED_RETREAT_RESULT_APPLY_ADDR = 0x08058BAC
 GBA_BATTLE_ALL_ARMY_RETREAT_FOLLOWUP_ADDR = 0x08058D70
 GBA_BATTLE_RETREAT_MODE_MENU_ADDR = 0x08058294
@@ -564,7 +566,9 @@ GBA_BATTLE_CAPTURE_CITY_OFFICER_REMOVE_ADDR = 0x0805EE54
 GBA_BATTLE_CAPTURE_CITY_OFFICER_REMOVE_CALL_SITE = 0x0808B802
 GBA_BATTLE_CAPTURE_CITY_SIMPLE_REMOVE_ADDR = 0x080097AC
 GBA_BATTLE_RETREAT_WAITING_TARGET_SELECTOR_ADDR = 0x080583D0
+GBA_BATTLE_RETREAT_CITY_UI_PICKER_ADDR = 0x080BF7D8
 GBA_BATTLE_RETREAT_WAITING_OFFICER_APPLY_ADDR = 0x080588EC
+GBA_BATTLE_RETREAT_WAITING_SUBSET_UI_ADDR = 0x080AF9BC
 GBA_BATTLE_RETREAT_PRISONER_TARGET_SELECTOR_ADDR = 0x08058760
 GBA_BATTLE_RETREAT_PRISONER_TARGET_APPLY_ADDR = 0x08058B30
 GBA_BATTLE_RETREAT_PRISONER_CITY_TRANSFER_ADDR = 0x080411FC
@@ -10719,20 +10723,68 @@ def _battle_ai_retreat_waiting_officer_apply_080588ec(state: Any, actor: Any, ta
     ``0x0805746C(officer, city, 1)`` (pursuit/mark builder + move).  The reset
     clears the battle troop gauge *before* the pursuit, so a non-deployed reserve
     takes no pursuit casualties (``0x0805ACF8`` reads ``+0x12 == 0``) while its
-    strategic army moves to the retreat city.  The chain unlink and the strategic
-    city insert are produced by ``_battle_ai_move_officer_to_city_0805746c``; the
-    transient ``0x0805A924`` mode-ring link has no persisted effect here (the
+    strategic army moves to the retreat city.  The strict projection executes the
+    proved ``0x080097AC`` source-chain unlink before the reset and the proved
+    ``0x08009924`` destination-chain insert after the ``0x0805746C`` projection.
+    The transient ``0x0805A924`` mode-ring link has no persisted effect here (the
     reserve has no ``BattleUnit``) and is not separately projected.
     """
+    if battle is None:
+        battle = _battle(state)
+    if battle is None:
+        raise ValueError('0x080588EC requires the active battle work')
+    actor_id = int(getattr(actor, 'id', -1))
+    current_city = _battle_ai_current_battle_city_id_0200f450_7(battle)
+    current_city_id = int(current_city.get('city_id', -1))
+    if not 0 <= current_city_id <= 0xFE:
+        raise ValueError('0x080588EC current battle city is not materialized')
+    try:
+        from ..game.strategic_ai import (
+            gba_recruit_relocate_city_insert_surface_08009924,
+            gba_recruit_relocate_simple_owned_remove_surface_080097ac,
+        )
+    except Exception:  # pragma: no cover - standalone uploaded-file layout
+        from strategic_ai import (  # type: ignore
+            gba_recruit_relocate_city_insert_surface_08009924,
+            gba_recruit_relocate_simple_owned_remove_surface_080097ac,
+        )
+    remove = dict(gba_recruit_relocate_simple_owned_remove_surface_080097ac(
+        state,
+        current_city_id,
+        actor_id,
+    ))
+    removed = bool(dict(remove.get('remove_trace_080093c8', {})).get('removed', False))
+    if not removed:
+        raise ValueError(
+            f'0x080588EC -> 0x080097AC did not remove waiting officer {actor_id} '
+            f'from city {current_city_id}'
+        )
+    setattr(actor, 'battle_runtime_strategic_chain_removed_pending_insert', True)
+    setattr(actor, 'battle_runtime_strategic_chain_remove_addr', GBA_BATTLE_CAPTURE_CITY_SIMPLE_REMOVE_ADDR)
     reset_record = _battle_ai_officer_runtime_reset_0805cd38(state, actor)
     class_flags = _battle_ai_battle_class_set_0805bc70(state, actor, 0)
     move = _battle_ai_move_officer_to_city_0805746c(state, actor, target_city_id, battle=battle, flag=1)
+    if not bool(move.get('ok', False)):
+        raise ValueError(f'0x080588EC -> 0x0805746C rejected target city {target_city_id}')
+    insert = dict(gba_recruit_relocate_city_insert_surface_08009924(
+        state,
+        int(target_city_id),
+        actor_id,
+    ))
+    setattr(actor, 'battle_runtime_strategic_chain_removed_pending_insert', False)
     return {
         **move,
         'apply_addr': GBA_BATTLE_RETREAT_WAITING_OFFICER_APPLY_ADDR,
         'waiting_officer_apply_addr_080588ec': GBA_BATTLE_RETREAT_WAITING_OFFICER_APPLY_ADDR,
+        'owned_chain_remove_080097ac': dict(remove),
         'runtime_reset_0805cd38': reset_record.hex(),
         'battle_class_set_0805bc70': int(class_flags),
+        'mode_ring_link_0805a924': {
+            'addr': 0x0805A924,
+            'transient_before_0805746c': True,
+            'persisted_projection': False,
+        },
+        'city_insert_08009924': dict(insert),
     }
 
 
@@ -13380,8 +13432,7 @@ def _battle_ai_all_army_retreat_target_selector_080585c0(
         elif target_city_id is not None:
             reason = 'explicit_target_not_in_selector5_candidates'
         else:
-            selected = int(candidates[0]) & 0xFF
-            reason = 'deterministic_ui_default_first_candidate'
+            reason = 'explicit_target_required_no_fallback'
     return {
         'selector_addr': GBA_BATTLE_ALL_ARMY_RETREAT_TARGET_SELECTOR_ADDR,
         'city_list_clear_addr': GBA_BATTLE_RETREAT_CITY_LIST_CLEAR_ADDR,
@@ -16571,6 +16622,655 @@ def _battle_primary_strategy_handler_08056e5c(
     }
 
 
+def _battle_player_retreat_target_selector_080583d0(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    *,
+    mode: int,
+    manual_city_result_080bf7d8: int | None,
+) -> dict[str, Any]:
+    """Execute the proved manual/automatic split of ``0x080583D0``.
+
+    Selector 5 already limits the source list to same-owner or neutral adjacent
+    cities.  ``0x080583D0`` rebuilds the display rows in that order, tags them
+    ``0x0D``/``0x0F``, and calls ``0x080BF7D8`` only for a human,
+    non-delegated root.  Every other branch calls ``0x08057944``.  A manual
+    result is therefore an external UI input, never a default first city.
+    """
+    mode_i = int(mode)
+    if mode_i not in (0, 1):
+        raise ValueError(f'0x080583D0 mode must be 0 or 1, got {mode_i}')
+    if state is None or battle is None or actor is None:
+        raise ValueError('0x080583D0 requires state, battle and current officer')
+    actor_id = int(getattr(actor, 'id', -1))
+    actor_unit = _battle_ai_live_unit_by_officer_id(battle, actor_id)
+    if actor_unit is None:
+        raise ValueError(f'0x080583D0 requires active actor unit {actor_id}')
+
+    city_list = _battle_ai_retreat_city_candidates_080ac36c_selector5(state, battle)
+    current_city = _current_battle_city(state, battle)
+    if current_city is None:
+        raise ValueError('0x080583D0 current battle city is missing')
+    current_owner = _battle_ai_city_owner_force_080a8960(current_city)
+    candidates: list[dict[str, Any]] = []
+    for raw_city_id in tuple(city_list.get('candidate_city_ids', ()) or ()):
+        city_id = int(raw_city_id)
+        city = _get_city(state, city_id)
+        if city is None:
+            raise ValueError(f'0x080583D0 selector-5 city {city_id} is missing')
+        owner = _battle_ai_city_owner_force_080a8960(city)
+        if owner == current_owner:
+            tag = 0x0D
+            tag_reason = 'same_current_city_owner'
+        elif owner == 0xFF:
+            tag = 0x0F
+            tag_reason = 'neutral_city_080aa7c8'
+        else:
+            raise ValueError(
+                f'0x080583D0 selector-5 city {city_id} has unexpected owner {owner}'
+            )
+        candidates.append({
+            'city_id': city_id,
+            'owner_force_080a8960': int(owner),
+            'tag': int(tag),
+            'tag_reason': str(tag_reason),
+            'metric_080a8724': _battle_ai_city_metric_080a8724(city),
+        })
+
+    human_gate = _battle_ai_current_officer_gate_0805c5dc(state, battle, actor)
+    delegated_gate = _battle_ai_linked_root_delegated_0805be20(
+        state,
+        battle,
+        actor,
+        actor_unit,
+    )
+    manual = bool(human_gate.get('value', False)) and not bool(
+        delegated_gate.get('value', False)
+    )
+    manual_trace: dict[str, Any] = {}
+    auto_trace: dict[str, Any] = {}
+    if manual:
+        if manual_city_result_080bf7d8 is None:
+            raise ValueError('0x080583D0 manual branch requires 0x080BF7D8 result')
+        selected = int(manual_city_result_080bf7d8)
+        if not 0 <= selected <= 0xFF:
+            raise ValueError('0x080BF7D8 result must be an unsigned byte')
+        candidate_ids = tuple(int(row['city_id']) for row in candidates)
+        if selected != 0xFF and selected not in candidate_ids:
+            raise ValueError(
+                f'0x080BF7D8 selected city {selected} is not in {candidate_ids}'
+            )
+        manual_trace = {
+            'picker_addr': GBA_BATTLE_RETREAT_CITY_UI_PICKER_ADDR,
+            'candidate_count': len(candidates),
+            'candidate_city_ids': candidate_ids,
+            'candidate_tags': tuple(int(row['tag']) for row in candidates),
+            'text_buffer_addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_TEXT_BUFFER_ADDR,
+            'stack_args': (4 if mode_i == 0 else 8, 0),
+            'return_u8': int(selected),
+        }
+        branch = 'manual_human_nondelegated_080bf7d8'
+    else:
+        if manual_city_result_080bf7d8 is not None:
+            raise ValueError('0x080583D0 automatic branch cannot consume 0x080BF7D8 result')
+        auto_trace = _battle_ai_retreat_city_auto_picker_08057944(candidates)
+        selected = int(auto_trace.get('selected_city_id', 0xFF)) & 0xFF
+        branch = 'automatic_or_delegated_08057944'
+    return {
+        'selector_addr': GBA_BATTLE_RETREAT_WAITING_TARGET_SELECTOR_ADDR,
+        'actor_officer_id': int(actor_id),
+        'mode': int(mode_i),
+        'city_list_080ac36c_selector5': dict(city_list),
+        'candidate_rows': tuple(candidates),
+        'current_officer_gate_0805c5dc': dict(human_gate),
+        'delegated_gate_0805be20': dict(delegated_gate),
+        'branch': str(branch),
+        'manual_picker_080bf7d8': dict(manual_trace),
+        'auto_picker_08057944': dict(auto_trace),
+        'selected_city_id': int(selected),
+        'return_value_u8': int(selected),
+        'direct_rng_calls': (),
+    }
+
+
+def gba_battle_player_waiting_officer_subset_retreat_0805899c(
+    state: Any,
+    battle: Any,
+    actor_officer_id: int,
+    explicit: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Execute the selected waiting-officer branch at ``0x0805899C``.
+
+    ``0x080AF9BC`` owns both a u16 return and a byte selection bitmap.  They are
+    modeled as explicit UI output because the ROM checks only the return for
+    zero/``0xFFFF`` and then independently scans every bitmap byte.  The code
+    intentionally does not equate the return value with the number of set
+    bytes and does not manufacture a city or officer selection.
+    """
+    if state is None or battle is None or getattr(state, 'battle', battle) is not battle:
+        raise ValueError('0x0805899C requires the active GameState/BattleState pair')
+    if not isinstance(explicit, Mapping):
+        raise ValueError('0x0805899C requires an explicit UI-input mapping')
+    args = dict(explicit)
+    allowed = {
+        'waiting_target_city_result_080bf7d8',
+        'waiting_subset_selection_080af9bc',
+    }
+    unknown = set(args) - allowed
+    if unknown:
+        raise ValueError(f'0x0805899C unsupported explicit inputs: {tuple(sorted(unknown))}')
+    actor_id = int(actor_officer_id)
+    actor = _get_officer(state, actor_id)
+    actor_unit = _battle_ai_live_unit_by_officer_id(battle, actor_id)
+    if actor is None or actor_unit is None:
+        raise ValueError(f'0x0805899C requires active actor officer/unit {actor_id}')
+    before = _battle_enemy_handler_state_snapshot(state, battle)
+    wait_list = _battle_ai_officer_list_0800a9e4(state, battle, 0x10)
+
+    def finish(
+        branch: str,
+        *,
+        applied: bool,
+        target: Mapping[str, Any] | None = None,
+        selection: Mapping[str, Any] | None = None,
+        apply_rows: Sequence[Mapping[str, Any]] = (),
+        preflight_rows: Sequence[Mapping[str, Any]] = (),
+    ) -> dict[str, Any]:
+        after = _battle_enemy_handler_state_snapshot(state, battle)
+        record = {
+            'ok': True,
+            'handler_addr': GBA_BATTLE_WAITING_OFFICER_SUBSET_RETREAT_ADDR,
+            'actor_officer_id': int(actor_id),
+            'branch': str(branch),
+            'applied': bool(applied),
+            'wait_list_0800a9e4': dict(wait_list),
+            'target_selector_080583d0': dict(target or {}),
+            'subset_picker_080af9bc': dict(selection or {}),
+            'waiting_officer_apply_080588ec': tuple(dict(row) for row in apply_rows),
+            'state_copy_preflight_080588ec': tuple(dict(row) for row in preflight_rows),
+            'presentation_calls': {
+                'empty_waiting_list': (0x0807F5B0, 0x080B1590),
+                'empty_city_list': (0x0807F5B0, 0x080B1590),
+                'picker_prefix': (0x0807F5B0, 0x080AF9BC, 0x080473E8),
+                'accepted_picker_tail': (0x080AD4B0,),
+            },
+            'state_diff': _battle_enemy_handler_snapshot_diff(before, after),
+            'direct_rng_calls': (),
+            'native_return': {'semantic_result': False, 'saved_lr_epilogue': True},
+        }
+        battle.last_player_waiting_officer_subset_retreat_0805899c = dict(record)
+        return record
+
+    if int(wait_list.get('count', 0)) == 0:
+        if args:
+            raise ValueError('0x0805899C zero-waiting branch reads no UI result')
+        return finish('waiting_list_empty_message_return', applied=False)
+
+    city_list = _battle_ai_retreat_city_candidates_080ac36c_selector5(state, battle)
+    if not tuple(city_list.get('candidate_city_ids', ()) or ()):
+        if args:
+            raise ValueError('0x0805899C zero-city branch reads no UI result')
+        return finish('selector5_city_list_empty_message_return', applied=False)
+
+    human_gate = _battle_ai_current_officer_gate_0805c5dc(state, battle, actor)
+    delegated_gate = _battle_ai_linked_root_delegated_0805be20(
+        state,
+        battle,
+        actor,
+        actor_unit,
+    )
+    manual_target = bool(human_gate.get('value', False)) and not bool(
+        delegated_gate.get('value', False)
+    )
+    target_key = 'waiting_target_city_result_080bf7d8'
+    if manual_target and target_key not in args:
+        raise ValueError('0x0805899C manual target branch requires 0x080BF7D8 result')
+    if not manual_target and target_key in args:
+        raise ValueError('0x0805899C automatic target branch cannot consume 0x080BF7D8 result')
+    target = _battle_player_retreat_target_selector_080583d0(
+        state,
+        battle,
+        actor,
+        mode=0,
+        manual_city_result_080bf7d8=(args.get(target_key) if manual_target else None),
+    )
+    target_city_id = int(target.get('selected_city_id', 0xFF)) & 0xFF
+    expected_after_target = {target_key} if manual_target else set()
+    if target_city_id == 0xFF:
+        if set(args) != expected_after_target:
+            raise ValueError('0x0805899C target cancel branch reads no subset-picker result')
+        return finish('target_city_selector_returned_0xff', applied=False, target=target)
+
+    subset_key = 'waiting_subset_selection_080af9bc'
+    if set(args) != expected_after_target | {subset_key}:
+        raise ValueError('0x0805899C selected target requires exactly one 0x080AF9BC result')
+    raw_selection = args[subset_key]
+    if not isinstance(raw_selection, Mapping):
+        raise ValueError('0x080AF9BC result must be a mapping')
+    selection_args = dict(raw_selection)
+    unknown_selection = set(selection_args) - {'return_u16', 'bitmap_u8'}
+    if unknown_selection or 'return_u16' not in selection_args:
+        raise ValueError(
+            '0x080AF9BC result requires return_u16 and supports bitmap_u8 only; '
+            f'unknown={tuple(sorted(unknown_selection))}'
+        )
+    subset_result = _battle_ai_required_u16(
+        selection_args['return_u16'],
+        '0x0805899C 0x080AF9BC return',
+    )
+    selection: dict[str, Any] = {
+        'picker_addr': GBA_BATTLE_RETREAT_WAITING_SUBSET_UI_ADDR,
+        'officer_list_addr': 0x020106A8,
+        'selection_bitmap_addr': 0x02010A10,
+        'text_buffer_addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_TEXT_BUFFER_ADDR,
+        'candidate_officer_ids': tuple(int(v) for v in wait_list.get('officer_ids', ())),
+        'candidate_count': int(wait_list.get('count', 0)),
+        'return_u16': int(subset_result),
+    }
+    if subset_result in (0, 0xFFFF):
+        if 'bitmap_u8' in selection_args:
+            raise ValueError('0x0805899C zero/cancel result does not read the selection bitmap')
+        return finish(
+            'subset_picker_zero_or_0xffff_return',
+            applied=False,
+            target=target,
+            selection=selection,
+        )
+
+    if 'bitmap_u8' not in selection_args:
+        raise ValueError('0x0805899C positive 0x080AF9BC result requires bitmap_u8')
+    raw_bitmap = selection_args['bitmap_u8']
+    if isinstance(raw_bitmap, (str, bytes, bytearray, memoryview)):
+        bitmap = tuple(int(v) for v in bytes(raw_bitmap))
+    else:
+        try:
+            bitmap = tuple(int(v) for v in tuple(raw_bitmap))
+        except Exception as exc:
+            raise ValueError('0x080AF9BC bitmap_u8 must be a byte sequence') from exc
+    wait_ids = tuple(int(v) for v in wait_list.get('officer_ids', ()))
+    if len(bitmap) != len(wait_ids) or any(value < 0 or value > 0xFF for value in bitmap):
+        raise ValueError(
+            f'0x080AF9BC bitmap must contain exactly {len(wait_ids)} unsigned bytes'
+        )
+    selected_ids = tuple(
+        officer_id for officer_id, value in zip(wait_ids, bitmap) if int(value) != 0
+    )
+    selection.update({
+        'bitmap_u8': tuple(bitmap),
+        'selected_officer_ids': tuple(selected_ids),
+        'return_count_not_normalized_to_bitmap': True,
+    })
+
+    def apply_selected(target_state: Any, target_battle: Any) -> tuple[dict[str, Any], ...]:
+        rows: list[dict[str, Any]] = []
+        for waiting_id in selected_ids:
+            waiting = _get_officer(target_state, int(waiting_id))
+            if waiting is None:
+                raise ValueError(f'0x080588EC selected waiting officer {waiting_id} is missing')
+            rows.append(_battle_ai_retreat_waiting_officer_apply_080588ec(
+                target_state,
+                waiting,
+                target_city_id,
+                battle=target_battle,
+            ))
+        return tuple(rows)
+
+    seed_before = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else -1
+    trial_state = copy.deepcopy(state)
+    trial_battle = getattr(trial_state, 'battle', None)
+    if trial_battle is None:
+        raise ValueError('0x0805899C copied state lost the active battle')
+    try:
+        preflight_rows = apply_selected(trial_state, trial_battle)
+        seed_after_preflight = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else -1
+    finally:
+        if seed_before >= 0 and hasattr(rng, 'set_seed32'):
+            rng.set_seed32(seed_before)
+    apply_rows = apply_selected(state, battle)
+    seed_after = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else -1
+    if seed_after_preflight != seed_after:
+        raise RuntimeError(
+            '0x0805899C preflight/commit RNG sequence diverged: '
+            f'{seed_after_preflight} != {seed_after}'
+        )
+    selection['rng_seed_before'] = int(seed_before)
+    selection['rng_seed_after'] = int(seed_after)
+    return finish(
+        'positive_subset_result_apply_selected_bitmap_rows',
+        applied=bool(selected_ids),
+        target=target,
+        selection=selection,
+        apply_rows=apply_rows,
+        preflight_rows=preflight_rows,
+    )
+
+
+def gba_battle_player_normal_retreat_08058e28(
+    state: Any,
+    battle: Any,
+    actor_officer_id: int,
+    explicit: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Execute the closed control/write slice below player dispatcher ``0x08058E28``.
+
+    The dispatcher and the complete ``0x08058330`` menu control flow are
+    reproduced.  The ``0x08058330`` menu-result-zero branch consumes readiness
+    through ``0x0805C194`` and settles the selected linked root through
+    ``0x0805ECA4``.  The selected ``0x08058D70 -> 0x0805899C`` waiting-officer
+    subset branch is executable with explicit picker output.  The selected-city
+    ``0x0805815C`` and all-army ``0x080585C0 -> 0x08058BAC`` branches remain
+    explicit lower-call boundaries and deliberately perform no guessed write.
+    """
+    if state is None or battle is None or getattr(state, 'battle', battle) is not battle:
+        raise ValueError('0x08058E28 requires the active GameState/BattleState pair')
+    if not isinstance(explicit, Mapping):
+        raise ValueError('0x08058E28 requires an explicit branch-input mapping')
+    args = dict(explicit)
+    allowed = {
+        'non_head_menu_result_08058294',
+        'all_army_menu_result_08058294',
+        'scene_active_0201ce48',
+        'scene_active_0201ce70',
+        'unit_retreat_tail_trace_0805815c',
+        'all_army_selected_trace_08058d70',
+        'waiting_target_city_result_080bf7d8',
+        'waiting_subset_selection_080af9bc',
+    }
+    unknown = set(args) - allowed
+    if unknown:
+        raise ValueError(f'0x08058E28 unsupported explicit inputs: {tuple(sorted(unknown))}')
+
+    actor_id = int(actor_officer_id)
+    selected_id = int(getattr(battle, 'current_selected_officer_id', 0xFFFF)) & 0xFFFF
+    if not 1 <= actor_id <= 400 or actor_id != selected_id:
+        raise ValueError(
+            f'0x08058E28 actor {actor_id} must match 0x0200FA3C selected {selected_id}'
+        )
+    actor = _get_officer(state, actor_id)
+    actor_unit = _battle_ai_live_unit_by_officer_id(battle, actor_id)
+    if actor is None or actor_unit is None:
+        raise ValueError(f'0x08058E28 requires visible selected officer/unit {actor_id}')
+
+    current_city_work = bytes(getattr(battle, 'gba_current_city_work_raw', b'') or b'')
+    current_battle_work = bytes(getattr(battle, 'gba_current_battle_work_raw', b'') or b'')
+    if len(current_city_work) != 0x64 or len(current_battle_work) != GBA_BATTLE_CURRENT_WORK_SIZE:
+        raise ValueError('0x08058E28 requires exact current-city and current-battle work mirrors')
+    if int(current_city_work[0x10]) != 0:
+        raise ValueError('0x08058EE8 current-city work +0x10 nonzero does not call 0x08058E28')
+    state_city_work = bytes(getattr(state, 'gba_last_battle_current_city_work', b'') or b'')
+    state_battle_work = bytes(getattr(state, 'gba_last_battle_current_battle_work', b'') or b'')
+    if state_city_work and state_city_work != current_city_work:
+        raise ValueError('0x08058E28 GameState/BattleState current-city work mirrors diverged')
+    if state_battle_work and state_battle_work != current_battle_work:
+        raise ValueError('0x08058E28 GameState/BattleState current-battle work mirrors diverged')
+
+    runtime_b_table = bytes(getattr(state, 'gba_officer_runtime_b_table_raw', b'') or b'')
+    if len(runtime_b_table) < 400 * 0x1C:
+        raise ValueError('0x08058E28 requires the full 400-record runtime-B table')
+    record = bytes(getattr(actor, 'gba_runtime_b_raw_record', b'') or b'')
+    if len(record) != 0x1C:
+        raise ValueError(f'0x08058E28 officer {actor_id} runtime-B record must be 0x1C bytes')
+    start = (actor_id - 1) * 0x1C
+    if record != runtime_b_table[start:start + 0x1C]:
+        raise ValueError(f'0x08058E28 officer {actor_id} runtime-B record/table mirrors diverged')
+    flags1a = int.from_bytes(record[0x1A:0x1C], 'little')
+    battle_class = ((flags1a >> 8) & 0x07) - 1
+    if not 0 <= battle_class <= 5:
+        raise ValueError(f'0x08058E28 selected officer battle class is not materialized: {battle_class}')
+    projected_class = _battle_ai_battle_class_0805bc24(actor, actor_unit)
+    if int(projected_class) != int(battle_class):
+        raise ValueError(
+            f'0x08058E28 battle-class mirror mismatch: raw={battle_class} projected={projected_class}'
+        )
+    head_active = bool(flags1a & 0x0020)
+    if _battle_ai_head_active_0805bea8(actor, actor_unit) != head_active:
+        raise ValueError(
+            f'0x08058E28 runtime-B +0x1A bit 0x20 mirror mismatch for officer {actor_id}'
+        )
+
+    before = _battle_enemy_handler_state_snapshot(state, battle)
+    base: dict[str, Any] = {
+        'ok': True,
+        'dispatcher_addr': GBA_BATTLE_PLAYER_NORMAL_RETREAT_DISPATCH_ADDR,
+        'selected_officer_addr': GBA_BATTLE_SELECTED_OFFICER_ADDR,
+        'actor_officer_id_0200fa3c': int(actor_id),
+        'class_equals_0805c558_arg0': int(battle_class == 0),
+        'battle_class_0805bc24': int(battle_class),
+        'head_active_0805bea8': bool(head_active),
+        'direct_rng_calls': (),
+        'native_return': {
+            'semantic_result': False,
+            'saved_lr_epilogue': True,
+            'direct_caller_return_thumb': {0x08058F28: 0x08058F2D},
+        },
+    }
+
+    def finish(
+        branch: str,
+        *,
+        applied: bool,
+        lower_addr: int | None = None,
+        lower_mode: str = 'not_called',
+        lower_trace: Mapping[str, Any] | None = None,
+        candidate_exists: Mapping[str, Any] | None = None,
+        menu_result: int | None = None,
+    ) -> dict[str, Any]:
+        after = _battle_enemy_handler_state_snapshot(state, battle)
+        return {
+            **base,
+            'branch': str(branch),
+            'applied': bool(applied),
+            'candidate_exists_080ac458': dict(candidate_exists or {}),
+            'menu_addr': GBA_BATTLE_RETREAT_MODE_MENU_ADDR if menu_result is not None else None,
+            'menu_result_u16': int(menu_result) if menu_result is not None else None,
+            'lower_call': {
+                'addr': int(lower_addr) if lower_addr is not None else None,
+                'call_mode': str(lower_mode),
+                'trace': dict(lower_trace or {}),
+                'side_effects_excluded': str(lower_mode) == 'explicit_trace',
+            },
+            'unresolved_lower_side_effects_explicit': str(lower_mode) == 'explicit_trace',
+            'state_diff': _battle_enemy_handler_snapshot_diff(before, after),
+        }
+
+    if battle_class != 0:
+        required = {'unit_retreat_tail_trace_0805815c'}
+        if set(args) != required:
+            raise ValueError(
+                '0x08058E28 class-not-zero branch requires only '
+                'unit_retreat_tail_trace_0805815c'
+            )
+        lower = _battle_player_explicit_lower_trace(
+            args['unit_retreat_tail_trace_0805815c'],
+            '0x08058E28 -> 0x0805815C',
+        )
+        return finish(
+            'class_not_zero_to_open_0805815c',
+            applied=False,
+            lower_addr=GBA_BATTLE_RUN_AWAY_UNIT_RETREAT_TAIL_ADDR,
+            lower_mode='explicit_trace',
+            lower_trace=lower,
+        )
+
+    if head_active:
+        candidate = _battle_ai_city_candidate_exists_080ac458_selector5(state, battle)
+        if int(candidate['value']) == 0:
+            if args:
+                raise ValueError('0x08058D70 no-city branch reads no menu or lower-call input')
+            return finish(
+                'class_zero_head_active_08058d70_no_city_presenter_return',
+                applied=False,
+                lower_addr=GBA_BATTLE_ALL_ARMY_RETREAT_FOLLOWUP_ADDR,
+                lower_mode='executed_control_only',
+                candidate_exists=candidate,
+            )
+        if 'all_army_menu_result_08058294' not in args:
+            raise ValueError('0x08058D70 city-present branch requires all_army_menu_result_08058294')
+        menu = _battle_ai_required_u16(
+            args['all_army_menu_result_08058294'],
+            '0x08058D70 0x08058294 menu result',
+        )
+        if menu == 0xFFFF:
+            if set(args) != {'all_army_menu_result_08058294'}:
+                raise ValueError('0x08058D70 menu-cancel branch reads no lower-call input')
+            return finish(
+                'class_zero_head_active_08058d70_menu_cancel_return',
+                applied=False,
+                lower_addr=GBA_BATTLE_ALL_ARMY_RETREAT_FOLLOWUP_ADDR,
+                lower_mode='executed_control_only',
+                candidate_exists=candidate,
+                menu_result=menu,
+            )
+        if menu == 0:
+            if set(args) != {
+                'all_army_menu_result_08058294',
+                'all_army_selected_trace_08058d70',
+            }:
+                raise ValueError(
+                    '0x08058D70 all-army branch requires only its menu result and '
+                    'all_army_selected_trace_08058d70'
+                )
+            lower = _battle_player_explicit_lower_trace(
+                args['all_army_selected_trace_08058d70'],
+                '0x08058D70 selected all-army branch',
+            )
+            return finish(
+                'class_zero_head_active_08058d70_selected_all_army',
+                applied=False,
+                lower_addr=GBA_BATTLE_ALL_ARMY_RETREAT_TARGET_SELECTOR_ADDR,
+                lower_mode='explicit_trace',
+                lower_trace=lower,
+                candidate_exists=candidate,
+                menu_result=menu,
+            )
+        if 'all_army_selected_trace_08058d70' in args:
+            raise ValueError('0x08058D70 waiting-officer branch no longer accepts a lower trace')
+        waiting_args = {
+            key: value
+            for key, value in args.items()
+            if key != 'all_army_menu_result_08058294'
+        }
+        lower = gba_battle_player_waiting_officer_subset_retreat_0805899c(
+            state,
+            battle,
+            actor_id,
+            waiting_args,
+        )
+        return finish(
+            'class_zero_head_active_08058d70_selected_waiting_officers',
+            applied=bool(lower.get('applied', False)),
+            lower_addr=GBA_BATTLE_WAITING_OFFICER_SUBSET_RETREAT_ADDR,
+            lower_mode='executable_handler',
+            lower_trace=lower,
+            candidate_exists=candidate,
+            menu_result=menu,
+        )
+
+    if 'non_head_menu_result_08058294' not in args:
+        raise ValueError('0x08058330 requires non_head_menu_result_08058294')
+    menu = _battle_ai_required_u16(
+        args['non_head_menu_result_08058294'],
+        '0x08058330 0x08058294 menu result',
+    )
+    if menu == 0xFFFF:
+        if set(args) != {'non_head_menu_result_08058294'}:
+            raise ValueError('0x08058330 menu-cancel branch reads no other input')
+        return finish(
+            'class_zero_head_inactive_08058330_menu_cancel_return',
+            applied=False,
+            lower_addr=GBA_BATTLE_PLAYER_NON_HEAD_RETREAT_ADDR,
+            lower_mode='executed_control_only',
+            menu_result=menu,
+        )
+    if menu == 0:
+        required = {
+            'non_head_menu_result_08058294',
+            'scene_active_0201ce48',
+            'scene_active_0201ce70',
+        }
+        if set(args) != required:
+            raise ValueError(
+                '0x08058330 menu result zero requires only both scene-active bytes'
+            )
+        _battle_run_away_status_settlement_0805eca4(
+            state,
+            battle,
+            actor,
+            presenter_mode=0,
+            scene_active_0201ce48=int(args['scene_active_0201ce48']),
+            scene_active_0201ce70=int(args['scene_active_0201ce70']),
+            apply_writes=False,
+        )
+        readiness = _battle_ai_linked_root_readiness_0805b044(
+            state,
+            battle,
+            actor,
+            actor_unit,
+        )
+        action_end = _battle_ai_consume_linked_root_readiness_0805c194(
+            state,
+            battle,
+            actor,
+            actor_unit,
+            readiness,
+        )
+        settlement = _battle_run_away_status_settlement_0805eca4(
+            state,
+            battle,
+            actor,
+            presenter_mode=0,
+            scene_active_0201ce48=int(args['scene_active_0201ce48']),
+            scene_active_0201ce70=int(args['scene_active_0201ce70']),
+        )
+        return finish(
+            'class_zero_head_inactive_08058330_end_unit_and_settle',
+            applied=True,
+            lower_addr=GBA_BATTLE_PLAYER_NON_HEAD_RETREAT_ADDR,
+            lower_mode='executable_handler',
+            lower_trace={
+                'readiness_before_0805b044': int(readiness),
+                'action_end_0805c194': dict(action_end),
+                'settlement_0805eca4': dict(settlement),
+            },
+            menu_result=menu,
+        )
+
+    candidate = _battle_ai_city_candidate_exists_080ac458_selector5(state, battle)
+    if int(candidate['value']) == 0:
+        if set(args) != {'non_head_menu_result_08058294'}:
+            raise ValueError('0x08058330 no-city branch reads no lower-call input')
+        return finish(
+            'class_zero_head_inactive_08058330_no_city_presenter_return',
+            applied=False,
+            lower_addr=GBA_BATTLE_PLAYER_NON_HEAD_RETREAT_ADDR,
+            lower_mode='executed_control_only',
+            candidate_exists=candidate,
+            menu_result=menu,
+        )
+    if set(args) != {
+        'non_head_menu_result_08058294',
+        'unit_retreat_tail_trace_0805815c',
+    }:
+        raise ValueError(
+            '0x08058330 selected-city branch requires only its menu result and '
+            'unit_retreat_tail_trace_0805815c'
+        )
+    lower = _battle_player_explicit_lower_trace(
+        args['unit_retreat_tail_trace_0805815c'],
+        '0x08058330 -> 0x0805815C',
+    )
+    return finish(
+        'class_zero_head_inactive_08058330_to_open_0805815c',
+        applied=False,
+        lower_addr=GBA_BATTLE_RUN_AWAY_UNIT_RETREAT_TAIL_ADDR,
+        lower_mode='explicit_trace',
+        lower_trace=lower,
+        candidate_exists=candidate,
+        menu_result=menu,
+    )
+
+
 def _battle_primary_retreat_handler_08058ee8(
     state: Any,
     battle: Any,
@@ -16601,12 +17301,16 @@ def _battle_primary_retreat_handler_08058ee8(
             tail_addr = 0x0805815C
             branch = 'current_city_work_10_nonzero_and_0x0805c558_not_class0'
     else:
-        key = 'normal_retreat_tail_trace_08058e28'
+        key = 'executable_normal_retreat_dispatch_08058e28'
         tail_addr = 0x08058E28
         branch = 'current_city_work_10_zero'
     if set(call_args) != {key}:
         raise ValueError(f'0x08058EE8 branch {branch} requires only {key}')
-    executable = key in ('executable_immediate_naval_tail_08057008', unit_no_city_key)
+    executable = key in (
+        'executable_immediate_naval_tail_08057008',
+        unit_no_city_key,
+        'executable_normal_retreat_dispatch_08058e28',
+    )
     if key == 'executable_immediate_naval_tail_08057008':
         child_args = call_args.get(key)
         if not isinstance(child_args, Mapping):
@@ -16626,6 +17330,16 @@ def _battle_primary_retreat_handler_08058ee8(
             confirm_result_080b0108=child_args.get('confirm_result_080b0108'),
             scene_active_0201ce48=int(child_args['scene_active_0201ce48']),
             scene_active_0201ce70=int(child_args['scene_active_0201ce70']),
+        )
+    elif key == 'executable_normal_retreat_dispatch_08058e28':
+        child_args = call_args.get(key)
+        if not isinstance(child_args, Mapping):
+            raise ValueError(f'0x08058EE8 {key} must be a mapping')
+        lower = gba_battle_player_normal_retreat_08058e28(
+            state,
+            battle,
+            int(actor_id),
+            child_args,
         )
     elif key == unit_no_city_key:
         child_args = call_args.get(key)
@@ -16667,6 +17381,10 @@ def _battle_primary_retreat_handler_08058ee8(
         )
     else:
         lower = _battle_player_explicit_lower_trace(call_args.get(key), f'0x08058EE8 {key}')
+    lower_side_effects_excluded = bool(
+        not executable
+        or lower.get('unresolved_lower_side_effects_explicit', False)
+    )
     return {
         'handler_addr': 0x08058EE8,
         'actor_officer_id': int(actor_id),
@@ -16678,11 +17396,11 @@ def _battle_primary_retreat_handler_08058ee8(
             'addr': int(tail_addr),
             'call_mode': 'executable_handler' if executable else 'explicit_trace',
             'trace': dict(lower),
-            'side_effects_excluded': not executable,
+            'side_effects_excluded': bool(lower_side_effects_excluded),
         },
         'native_return': {'source': GBA_BATTLE_PRIMARY_HANDLER_NATIVE_RETURN_SOURCES[1], 'return_value': 0},
         'return_value': 0,
-        'nested_handler_side_effects_excluded': not executable,
+        'nested_handler_side_effects_excluded': bool(lower_side_effects_excluded),
     }
 
 

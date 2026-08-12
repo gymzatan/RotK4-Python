@@ -460,13 +460,20 @@ runtime 结果。
 - `0x080588EC` 待機武将退却移城已闭合：`0x08058BAC` 的 `0x0800A9E4(0x10)` 待機列表与
   `0x08026590` MAKE_AWAY（ROM 于 `0x08026622` 调 `0x080588EC`）逐个经 `0x080588EC` 移城，
   序列 `0x080097AC` 摘链 → `0x0805CD38` 重置 runtime-B → `0x0805BC70(officer,0)` 设 battle
-  class 0（`+0x1A=0x0100`）→ `0x0805A924` 接 mode ring → `0x0805746C` 追击/移城。
+  class 0（`+0x1A=0x0100`）→ `0x0805A924` 接 mode ring → `0x0805746C` 追击/移城 →
+  `0x08009924` 插入目标城战略链。
   `_battle_ai_officer_runtime_reset_0805cd38` 按 `0x0805EA54` 已用的重置字节集把 `+0x12`→0
   （x/y=FF、mode/linked-next=FFFF、`+0x14/+0x15/+0x16=0`、linked-root=self），保留
   `unit_soldiers`/`+0x08`/`+0x09`/`+0x17`；`_battle_ai_retreat_waiting_officer_apply_080588ec`
-  组合 reset + `_battle_ai_battle_class_set_0805bc70` + 现有追击/移城，`0x08058BAC` 待機路径与
+  组合战略摘链、reset、class 写入、现有追击/移城与目标城插链，`0x08058BAC` 待機路径与
   MAKE_AWAY 统一改用它。非部署预备武将因 `+0x12=0` 追击零损失、战略兵力随本人移城；瞬态
   `0x0805A924` 接链无持久 Python 影响，未单独投影。
+- 玩家 selected `0x0805899C` 待机武将子集退却已闭合：完整函数体 SHA-256、唯一 caller
+  `0x08058E1A`、13 个 BL、literal 与 saved-LR 已固定。无待机武将、无 selector-5 城市、
+  人工选城 `0xFF`、`0x080AF9BC` 返回 `0/0xFFFF` 均按原分支返回；正返回与 marker bitmap
+  分开解释，只对非零 marker 调 `0x080588EC`。focused diff 固定 runtime-A/B 与源/目标城市
+  改变，battle global/current-city work/route 和当前行动武将不变；本体无直接 RNG，
+  选中项的 `0x0805746C` 仍按原生追击路径消费 RNG。
 
 排除项：俘虏和战后每名武将的全部上层命运分支仍按各自边界调查；这不等于整个
 战斗结算或战场 COM 已闭合。
@@ -751,12 +758,22 @@ runtime 结果。
   faithful 路径。
   `0x08009040` 已统一为 `0x08009000 -> 0x08006F48/0x080609B0` 势力首将比较，
   不再解释成 linked-root predicate；君主与首将不同的候选 fixture 只排除首将。
+- 玩家普通退却 `0x08058EE8 -> 0x08058E28` 的二级分派已接入：class 非零转开放
+  `0x0805815C`，class `0` 再按 selected runtime-B `+0x1A bit 0x20` 转
+  `0x08058D70/0x08058330`。`0x08058E28/0x08058330/0x08058D70` 的完整 body hash、
+  BL、caller、literal 与 saved-LR 已由 ROM anchor 固定。`0x08058330` 的菜单取消、
+  无候选和有候选到显式 lower 边界已闭合；菜单结果 `0` 精确执行 readiness 清零、
+  action-end 与 `0x0805ECA4` 战略结算。`0x08058D70` 的无候选和菜单取消为零写 return；
+  selected `0x0805899C` 待机武将路径已经执行完整 `0x080583D0` 人工/自动选城、
+  `0x080AF9BC` 独立返回/bitmap 和逐项 `0x080588EC` apply。只剩 selected
+  `0x080585C0 -> 0x08058BAC` 全军路径开放；遗留 `0x080585C0` 包装不再缺省选择首城。
 
 开放的子系统行为：
 
 - `0x0805815C` 父链内的 dynamic metric 后仍有 mode 后继、
   manual support selector、class `1/2/4/5` 等其余分支，
-  `0x08058E28` 玩家撤退深层 tail、`0x0804B7F4`
+  `0x08058D70` selected `0x080585C0 -> 0x08058BAC` 全军深层 apply、
+  `0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
   executable C200/BD8C/BC54/32EF0/2C85C 桥、32EF0 的 11 个顶层 wrapper、落雷
   raw slot 7 与 2C85C 七个 handler 已接入，但 primary 下层未因此整体闭合。
@@ -932,8 +949,10 @@ runtime 结果。
 - 32EF0 的 11 个 primary 顶层 wrapper fixture 逐项覆盖完整 body hash、BL 顺序、
   direct caller、两组 nested menu table、`0x080CBB34` thunk、native return、稀疏
   visible mapping、retreat 三分支、停战三 subslot、情報 loop、委任 raw mirror 写回和
-  消火 executable state diff；落雷 raw slot 7 与三条停战 handler 已执行；缺失其余
-  撤退深层分支或出阵 editor 结果均严格报错。
+  消火 executable state diff；落雷 raw slot 7 与三条停战 handler 已执行；
+  `0x08058E28/0x08058330/0x0805899C` 声明范围已执行，缺失 selected 全军
+  `0x08058D70 -> 0x080585C0 -> 0x08058BAC` 深层分支或
+  出阵 editor 结果仍严格报错。
 - unresolved-battle 四语言 save/load/resolve 通过；strict save/schema regression
   `4/4`，package reproducibility `4/4`；generic synthetic state 的缺失 init-work
   保持为空，fresh scenario 则由开机 producer 物化，encode/decode/re-encode 闭合。
@@ -966,10 +985,14 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `96/96`、strategic audit `227/227`、四语言 battle UI、四语言
+- battle gameplay `97/97`、strategic audit `227/227`、四语言 battle UI、四语言
   interactive flow 和四语言 battle save/load audit 通过；全部 110 个受版本控制 Python
   文件的 in-memory compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。
+- `player_normal_retreat_08058e28_08058330` focused fixture 覆盖 ROM body/BL/caller/
+  literal/epilogue、class/bit20 分派、menu `0xFFFF/0/other`、无候选、显式 lower、
+  readiness/action-end/settlement 和完整 raw diff；取消、无候选与失败不动 runtime、
+  battle/global、route-work 或 RNG，结算不改 facing/target/hit/damage/contact。
 - `0x08058064` 的 ROM body/七个 BL/direct caller 与 fresh-head 回环已固定；父级 focused
   fixture 覆盖三候选 index `0/1`、第二次两候选 index `1`、选择后 ring 重排、每轮
   `0x0803FE9C` fresh-head、共同 `0x0805DCEE` apply、state-copy/commit 提示和 RNG 等同。
