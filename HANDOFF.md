@@ -7,7 +7,7 @@
 - 私有仓库：`https://github.com/gymzatan/RotK-GBA-Decompilation`
 - 工作分支：`main`
 - 新会话检出的 `main` 必须包含功能基线提交
-  `399104d`（`Mirror initial deployment troop gauge into runtime-B`）。
+  `27a6d24`（`Fix defection broken-promise runtime state`）。
 - 以远端 `main` 当前 HEAD 为准；不要把仓库切回上述功能基线提交。
 - 克隆前先接受 GitHub collaborator 邀请。
 - 只在本仓库的干净 clone 中工作。不要回到旧源码目录继续开发，也不要把旧目录
@@ -21,7 +21,7 @@ Set-Location .\RotK-GBA-Decompilation
 git switch main
 git pull --ff-only
 git status --short --branch
-git merge-base --is-ancestor 399104d HEAD
+git merge-base --is-ancestor 27a6d24 HEAD
 ```
 
 最后一条命令必须以退出码 `0` 结束，且 `git status` 必须没有本地改动，才能开始
