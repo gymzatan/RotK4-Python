@@ -6580,6 +6580,8 @@ def gba_battle_player_unit_no_city_exit_0805815c(
     manual_preselector_result_080bf948: int | None = None,
     manual_city_selector_result_080bf7d8: int | None = None,
     manual_successor_selector_indexes_080af594: Sequence[int] | None = None,
+    manual_support_city_selector_results_080bf7d8: Sequence[int] | None = None,
+    manual_support_successor_selector_indexes_080af594: Sequence[int] | None = None,
     _atomic_preflight_done: bool = False,
     _direct_unit_loop_entry_08058064: bool = False,
 ) -> dict[str, Any]:
@@ -6723,6 +6725,14 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             f'the player primary battle class 0, got {battle_class}'
         )
     bit20_nonzero = bool(flags1a & 0x0020)
+    if not bit20_nonzero and (
+        tuple(manual_support_city_selector_results_080bf7d8 or ())
+        or tuple(manual_support_successor_selector_indexes_080af594 or ())
+    ):
+        raise ValueError(
+            '0x0805815C bit 0x20 clear branch cannot consume 0x08057F54 '
+            'manual support inputs'
+        )
 
     current_city_id = int(current_battle_work[0x07]) & 0xFF
     if current_city_id == 0xFF:
@@ -7964,6 +7974,14 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         return stored
 
     if manual_control and manual_selected_city_id is None:
+        if (
+            tuple(manual_support_city_selector_results_080bf7d8 or ())
+            or tuple(manual_support_successor_selector_indexes_080af594 or ())
+        ):
+            raise ValueError(
+                '0x08058064 cancel branch does not reach 0x08057F54 and cannot '
+                'consume manual support inputs'
+            )
         preselector_cancel = int(manual_control['preselector_return_value']) == 0
         selector_trace: dict[str, Any] = {
             'addr': GBA_BATTLE_RETREAT_CITY_APPLY_SELECTOR_ADDR,
@@ -8149,6 +8167,16 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                     bool(nonempty_parent_support),
                 ),
                 (
+                    'manual_support_external_input_sequences',
+                    bool(
+                        tuple(manual_support_city_selector_results_080bf7d8 or ())
+                        or tuple(
+                            manual_support_successor_selector_indexes_080af594
+                            or ()
+                        )
+                    ),
+                ),
+                (
                     'terminal_same_mode_successor_mark0',
                     bool(terminal_successor_mark0),
                 ),
@@ -8201,6 +8229,12 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                     manual_successor_selector_indexes_080af594=tuple(
                         manual_successor_indexes
                     ),
+                    manual_support_city_selector_results_080bf7d8=(
+                        manual_support_city_selector_results_080bf7d8
+                    ),
+                    manual_support_successor_selector_indexes_080af594=(
+                        manual_support_successor_selector_indexes_080af594
+                    ),
                     _atomic_preflight_done=True,
                     _direct_unit_loop_entry_08058064=bool(
                         direct_unit_loop_entry
@@ -8209,6 +8243,16 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 parent_preflight_rng_seed_after = int(rng.get_seed32())
             finally:
                 rng.set_seed32(parent_seed_before)
+            trial_unit_loop = dict(
+                trial_trace.get('unit_loop_08058064', {}) or {}
+            )
+            trial_support_trace = dict(
+                trial_unit_loop.get(
+                    'same_side_support_runner_trace',
+                    {},
+                )
+                or {}
+            )
             parent_atomic_preflight = {
                 'performed': True,
                 'reasons': tuple(parent_preflight_reasons),
@@ -8239,7 +8283,30 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 'manual_successor_selector_indexes_replayed': tuple(
                     manual_successor_indexes
                 ),
-                'state_copy_replay_consumed_external_input': False,
+                'trial_support_manual_city_prompt_rows_080bf7d8': tuple(
+                    trial_support_trace.get(
+                        'manual_city_prompt_rows_080bf7d8',
+                        (),
+                    )
+                    or ()
+                ),
+                'trial_support_manual_successor_prompt_rows_080af594': tuple(
+                    trial_support_trace.get(
+                        'manual_successor_prompt_rows_080af594',
+                        (),
+                    )
+                    or ()
+                ),
+                'state_copy_replay_consumed_external_input': bool(
+                    manual_preselector_result_080bf948 is not None
+                    or manual_city_selector_result_080bf7d8 is not None
+                    or manual_successor_indexes
+                    or tuple(manual_support_city_selector_results_080bf7d8 or ())
+                    or tuple(
+                        manual_support_successor_selector_indexes_080af594
+                        or ()
+                    )
+                ),
                 'terminal_successor_no_city_officer_ids': tuple(
                     terminal_successor_no_city
                 ),
@@ -8886,6 +8953,12 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             int(bit20_loop['mode_0805bd18']),
             scene_active_0201ce48=int(scene_active_0201ce48),
             scene_active_0201ce70=int(scene_active_0201ce70),
+            manual_city_selector_results_080bf7d8=(
+                manual_support_city_selector_results_080bf7d8
+            ),
+            manual_successor_selector_indexes_080af594=(
+                manual_support_successor_selector_indexes_080af594
+            ),
         )
         winner_side = 0 if int(bit20_loop['mode_0805bd18']) == 1 else 1
         result_state_write = _battle_negotiation_write_result_bytes(
@@ -8941,6 +9014,31 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                     '0x08058064 parent preflight/commit manual successor prompt '
                     'sequence diverged'
                 )
+            support_prompt_pairs = (
+                (
+                    'trial_support_manual_city_prompt_rows_080bf7d8',
+                    'manual_city_prompt_rows_080bf7d8',
+                ),
+                (
+                    'trial_support_manual_successor_prompt_rows_080af594',
+                    'manual_successor_prompt_rows_080af594',
+                ),
+            )
+            for trial_key, commit_key in support_prompt_pairs:
+                trial_support_prompts = tuple(
+                    parent_atomic_preflight.get(trial_key, ()) or ()
+                )
+                commit_support_prompts = tuple(
+                    support_trace.get(commit_key, ()) or ()
+                )
+                if trial_support_prompts != commit_support_prompts:
+                    raise RuntimeError(
+                        '0x08058064 parent preflight/commit support prompt '
+                        f'sequence diverged: {commit_key}'
+                    )
+                parent_atomic_preflight[
+                    f'commit_support_{commit_key}'
+                ] = tuple(commit_support_prompts)
             parent_rng_seed_after = int(rng.get_seed32())
             if parent_rng_seed_after != int(parent_preflight_rng_seed_after):
                 raise RuntimeError(
@@ -9206,6 +9304,12 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         'manual_successor_indexes_consumed_once_per_native_prompt': bool(
             manual_successor_index_cursor == len(manual_successor_indexes)
         ),
+        'manual_support_city_selector_results_080bf7d8': tuple(
+            manual_support_city_selector_results_080bf7d8 or ()
+        ),
+        'manual_support_successor_selector_indexes_080af594': tuple(
+            manual_support_successor_selector_indexes_080af594 or ()
+        ),
         'successor_root_applies_08058064': tuple(next_root_applies),
         'group_exit_08057a20': dict(child) if manual_selected_city_id is None else {},
         'defeated_apply_0805e788': (
@@ -9227,7 +9331,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         'excluded_open_branches': (
             (
                 '0x08057D54_human_nondelegated_other_results',
-                '0x08058064_manual_support_or_linked_replacement_or_dynamic_metric_successor',
+                '0x08058064_linked_replacement_or_dynamic_metric_successor',
             ) if bit20_nonzero else ('0x0805815C_bit_0x20_nonzero_other_paths',)
         ) + (
             '0x08058E28',
@@ -9362,14 +9466,64 @@ def _battle_ai_city_metric_080a8724(city: Any) -> int:
     return max(0, int(getattr(city, 'draft_pool', getattr(city, 'soldiers100', 0)) or 0))
 
 
-def _battle_ai_retreat_city_auto_picker_08057944(candidates: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+def _battle_ai_live_city_metric_080a8724(state: Any, city_id: int) -> int:
+    cid = int(city_id)
+    city_table = bytes(getattr(state, 'gba_city_runtime_table_raw', b'') or b'')
+    if len(city_table) < 0x5C or len(city_table) % 0x5C != 0:
+        raise ValueError('0x080A8724 requires an integral live city runtime table')
+    if cid < 0 or cid >= len(city_table) // 0x5C:
+        raise ValueError(f'0x080A8724 city id out of range: {cid}')
+    city = _get_city(state, cid)
+    if city is None:
+        raise ValueError(f'0x080A8724 city {cid} is not materialized')
+    start = cid * 0x5C
+    raw = bytes(city_table[start:start + 0x5C])
+    if bytes(getattr(city, 'gba_runtime_raw_record', b'') or b'') != raw:
+        raise ValueError(f'0x080A8724 city {cid} record/table mirrors diverged')
+    return int.from_bytes(raw[0x16:0x18], 'little')
+
+
+def _battle_ai_retreat_city_auto_picker_08057944(
+    candidates: Sequence[Mapping[str, Any]],
+    *,
+    metric_reader_080a8724: Any | None = None,
+) -> dict[str, Any]:
     rows = [dict(row) for row in list(candidates or [])]
+    metric_calls: list[dict[str, Any]] = []
+
+    def read_metric(index: int, purpose: str) -> int:
+        row = rows[int(index)]
+        city_id = int(row.get('city_id', 0xFF)) & 0xFF
+        if metric_reader_080a8724 is None:
+            if 'metric_080a8724' not in row:
+                raise ValueError(
+                    f'0x08057944 city {city_id} metric comparison requires '
+                    '0x080A8724 input'
+                )
+            value = int(row.get('metric_080a8724', 0) or 0)
+        else:
+            value = int(metric_reader_080a8724(city_id))
+        if not 0 <= value <= 0xFFFF:
+            raise ValueError(
+                f'0x080A8724 city {city_id} returned non-u16 metric {value}'
+            )
+        row['metric_080a8724'] = int(value)
+        metric_calls.append({
+            'call_ordinal_zero_based': len(metric_calls),
+            'candidate_index': int(index),
+            'city_id': int(city_id),
+            'purpose': str(purpose),
+            'value_u16': int(value),
+        })
+        return int(value)
+
     if not rows:
         return {
             'picker_addr': GBA_BATTLE_RETREAT_CITY_AUTO_PICKER_ADDR,
             'selected_city_id': 0xFF,
             'reason': 'no_candidates',
             'candidates': (),
+            'metric_call_trace_080a8724': (),
         }
     if len(rows) == 1:
         selected = int(rows[0].get('city_id', 0xFF)) & 0xFF
@@ -9378,6 +9532,7 @@ def _battle_ai_retreat_city_auto_picker_08057944(candidates: Sequence[Mapping[st
             'selected_city_id': selected,
             'reason': 'single_candidate',
             'candidates': tuple(rows),
+            'metric_call_trace_080a8724': (),
         }
     for row in rows:
         if int(row.get('tag', -1)) == 0x0A:
@@ -9387,14 +9542,15 @@ def _battle_ai_retreat_city_auto_picker_08057944(candidates: Sequence[Mapping[st
                 'selected_city_id': selected,
                 'reason': 'first_tag_0x0a',
                 'candidates': tuple(rows),
+                'metric_call_trace_080a8724': (),
             }
     best_index = 0
-    best_metric = -1
+    best_metric = 0
     for index, row in enumerate(rows):
-        metric = int(row.get('metric_080a8724', 0) or 0)
-        if metric >= best_metric:
-            best_metric = metric
+        metric = read_metric(index, 'compare_with_current_best')
+        if best_metric <= metric:
             best_index = index
+            best_metric = read_metric(index, 'winner_value_reload')
     selected = int(rows[best_index].get('city_id', 0xFF)) & 0xFF
     return {
         'picker_addr': GBA_BATTLE_RETREAT_CITY_AUTO_PICKER_ADDR,
@@ -9402,6 +9558,7 @@ def _battle_ai_retreat_city_auto_picker_08057944(candidates: Sequence[Mapping[st
         'reason': 'max_080a8724_metric_last_tie',
         'selected_metric_080a8724': int(best_metric),
         'candidates': tuple(rows),
+        'metric_call_trace_080a8724': tuple(metric_calls),
     }
 
 
@@ -9410,6 +9567,8 @@ def _battle_ai_retreat_city_candidates_08057aa8_from_list(
     battle: Any,
     actor: Any,
     city_list: Mapping[str, Any],
+    *,
+    run_auto_picker_08057944: bool = True,
 ) -> dict[str, Any]:
     actor_force = _battle_ai_officer_owner_force_08006f48(actor)
     lane = _battle_ai_officer_lane_08006dc8(actor)
@@ -9418,18 +9577,6 @@ def _battle_ai_retreat_city_candidates_08057aa8_from_list(
         raise ValueError(
             '0x08057AA8 requires an integral live city runtime table'
         )
-
-    def live_city_metric(city_id: int, city: Any) -> int:
-        cid = int(city_id)
-        if cid < 0 or cid >= len(city_table) // 0x5C:
-            raise ValueError(f'0x080A8724 city id out of range: {cid}')
-        start = cid * 0x5C
-        raw = bytes(city_table[start:start + 0x5C])
-        if bytes(getattr(city, 'gba_runtime_raw_record', b'') or b'') != raw:
-            raise ValueError(
-                f'0x080A8724 city {cid} record/table mirrors diverged'
-            )
-        return int.from_bytes(raw[0x16:0x18], 'little')
 
     candidates: list[dict[str, Any]] = []
     trace: list[dict[str, Any]] = []
@@ -9454,7 +9601,6 @@ def _battle_ai_retreat_city_candidates_08057aa8_from_list(
                 'accepted': True,
                 'tag': int(tag),
                 'tag_reason': 'same_owner_lane_match' if tag == 0x0A else 'same_owner_other_city',
-                'metric_080a8724': live_city_metric(cid, city),
             }
             candidates.append(row)
             trace.append(row)
@@ -9465,24 +9611,45 @@ def _battle_ai_retreat_city_candidates_08057aa8_from_list(
                 'accepted': True,
                 'tag': 0x0F,
                 'tag_reason': 'neutral_owner_0xff',
-                'metric_080a8724': live_city_metric(cid, city),
             }
             candidates.append(row)
             trace.append(row)
             continue
         trace.append(rec)
-    picked = _battle_ai_retreat_city_auto_picker_08057944(candidates)
+    picked = (
+        _battle_ai_retreat_city_auto_picker_08057944(
+            candidates,
+            metric_reader_080a8724=(
+                lambda city_id: _battle_ai_live_city_metric_080a8724(
+                    state,
+                    city_id,
+                )
+            ),
+        )
+        if bool(run_auto_picker_08057944) and bool(candidates)
+        else {}
+    )
+    metric_calls = tuple(picked.get('metric_call_trace_080a8724', ()) or ())
     return {
         'selector_addr': GBA_BATTLE_RETREAT_CITY_APPLY_SELECTOR_ADDR,
         'city_list': dict(city_list),
         'candidate_count': len(candidates),
         'candidate_city_ids': tuple(int(row.get('city_id', -1)) for row in candidates),
         'tag_bytes': tuple(int(row.get('tag', 0xFF)) for row in candidates),
+        'candidate_rows': tuple(dict(row) for row in candidates),
         'scan_trace': tuple(trace),
         'auto_picker_08057944': dict(picked),
         'selected_city_id': int(picked.get('selected_city_id', 0xFF)) & 0xFF,
         'officer_lane_getter_addr': GBA_BATTLE_OFFICER_LANE_GETTER_ADDR,
-        'city_metric_getter_addr': GBA_BATTLE_CITY_METRIC_GETTER_ADDR,
+        'auto_picker_08057944_called': bool(
+            run_auto_picker_08057944 and candidates
+        ),
+        'city_metric_getter_addr': (
+            GBA_BATTLE_CITY_METRIC_GETTER_ADDR
+            if bool(metric_calls)
+            else None
+        ),
+        'city_metric_call_trace_080a8724': tuple(metric_calls),
     }
 
 
@@ -11984,15 +12151,22 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
     *,
     scene_active_0201ce48: int,
     scene_active_0201ce70: int,
+    manual_city_selector_results_080bf7d8: Sequence[int] | None = None,
+    manual_successor_selector_indexes_080af594: Sequence[int] | None = None,
 ) -> dict[str, Any]:
     """Execute the proved ``0x08057F54`` non-primary mode-ring runner.
 
     The runner scans mode ``0..5`` and follows the runtime-B ``+0x0C`` value
-    saved before each active-head test.  Active roots use automatic
-    ``0x08057AA8(..., r3=1)``.  A city result continues through the strict
-    ``0x0805746C`` writeback; an empty list continues through ``0x08057A20``
-    and the already proved ``0x0805E788`` group-exit helpers.  Manual selector
-    paths remain an explicit boundary.
+    saved before each active-head test.  Every active root calls
+    ``0x08057AA8(..., r3=1)``.  A human, non-delegated root consumes one
+    explicit ``0x080BF7D8`` return only when its candidate count is nonzero;
+    ``0xFF`` returns zero to this runner, which ignores that result and follows
+    the previously saved mode-next value.  A selected city continues through
+    the strict ``0x0805746C`` writeback; an empty list continues through
+    ``0x08057A20`` and the proved ``0x0805E788`` group-exit helpers.  Any
+    ordinary-root successor prompt consumes its own ordered ``0x080AF594``
+    index.  Both immutable input sequences are replayed on a copied state
+    before the first real gameplay write.
     """
     side_i = int(side)
     scene48 = int(scene_active_0201ce48)
@@ -12003,6 +12177,27 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
         raise ValueError('0x08057F54 scene-active words must each be 0 or 1')
     if state is None or battle is None or getattr(state, 'battle', battle) is not battle:
         raise ValueError('0x08057F54 requires the active GameState/BattleState pair')
+
+    def explicit_int_sequence(value: Any, label: str) -> tuple[int, ...]:
+        if value is None:
+            return ()
+        if isinstance(value, (str, bytes, bytearray, memoryview)):
+            raise ValueError(f'{label} must be an integer sequence')
+        try:
+            return tuple(int(item) for item in tuple(value))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f'{label} must be an integer sequence') from exc
+
+    manual_city_results = explicit_int_sequence(
+        manual_city_selector_results_080bf7d8,
+        '0x08057F54 manual 0x080BF7D8 results',
+    )
+    if any(value < 0 or value > 0xFF for value in manual_city_results):
+        raise ValueError('0x08057F54 manual 0x080BF7D8 results must be unsigned bytes')
+    manual_successor_indexes = explicit_int_sequence(
+        manual_successor_selector_indexes_080af594,
+        '0x08057F54 manual 0x080AF594 indexes',
+    )
 
     def exact_bytes(value: Any, size: int, label: str) -> bytes:
         if not isinstance(value, (bytes, bytearray, memoryview)):
@@ -12021,7 +12216,7 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
             0x64,
             '0x0200F3EC current-city work',
         )
-        runtime_b = exact_bytes(
+        exact_bytes(
             getattr(run_state, 'gba_officer_runtime_b_table_raw', b''),
             400 * 0x1C,
             '0x020159C8 runtime-B table',
@@ -12038,6 +12233,100 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
         mode_trace: list[dict[str, Any]] = []
         selector_calls: list[dict[str, Any]] = []
         applied_rows: list[dict[str, Any]] = []
+        manual_city_prompt_rows: list[dict[str, Any]] = []
+        manual_successor_prompt_rows: list[dict[str, Any]] = []
+        manual_city_cursor = 0
+        manual_successor_cursor = 0
+
+        def consume_manual_successor_index(
+            outgoing: Any,
+            outgoing_unit: Any,
+            marks: Sequence[int],
+        ) -> int | None:
+            """Consume one native ``0x0805DC8E -> 0x080AF594`` input if reached."""
+            nonlocal manual_successor_cursor
+            if not marks or int(marks[0]) != 0:
+                return None
+            outgoing_id = int(getattr(outgoing, 'id', -1))
+            live_table = exact_bytes(
+                getattr(run_state, 'gba_officer_runtime_b_table_raw', b''),
+                400 * 0x1C,
+                '0x020159C8 successor-preflight runtime-B table',
+            )
+            outgoing_start = (outgoing_id - 1) * 0x1C
+            outgoing_raw = bytes(live_table[outgoing_start:outgoing_start + 0x1C])
+            first_successor = read_u16(outgoing_raw, 0x0C)
+            if first_successor == 0xFFFF or not (read_u16(outgoing_raw, 0x1A) & 0x0020):
+                return None
+            if read_u16(outgoing_raw, 0x0E) != 0xFFFF:
+                raise ValueError(
+                    '0x08057F54 support mark-0 root with linked replacement '
+                    'reaches the still-open 0x0805DD80 candidate-table boundary'
+                )
+            successor_ids: list[int] = []
+            active_ids: list[int] = []
+            seen_successors: set[int] = {outgoing_id}
+            current_successor = int(first_successor)
+            while current_successor != 0xFFFF:
+                if (
+                    current_successor in seen_successors
+                    or not 1 <= current_successor <= 400
+                ):
+                    raise ValueError(
+                        '0x0805DBFC invalid support successor chain at '
+                        f'{current_successor}'
+                    )
+                seen_successors.add(current_successor)
+                successor_ids.append(current_successor)
+                successor_start = (current_successor - 1) * 0x1C
+                successor_raw = bytes(
+                    live_table[successor_start:successor_start + 0x1C]
+                )
+                if read_u16(successor_raw, 0x1A) & 0x0008:
+                    active_ids.append(current_successor)
+                current_successor = read_u16(successor_raw, 0x0C)
+            if len(active_ids) <= 1:
+                return None
+            human_gate = _battle_ai_current_officer_gate_0805c5dc(
+                run_state,
+                run_battle,
+                outgoing,
+            )
+            delegated_gate = _battle_ai_linked_root_delegated_0805be20(
+                run_state,
+                run_battle,
+                outgoing,
+                outgoing_unit,
+            )
+            if not bool(human_gate.get('value', False)) or bool(
+                delegated_gate.get('value', False)
+            ):
+                return None
+            prompt_ordinal = int(manual_successor_cursor)
+            if prompt_ordinal >= len(manual_successor_indexes):
+                raise ValueError(
+                    '0x08057F54 support successor prompt '
+                    f'{prompt_ordinal} for outgoing root {outgoing_id} requires '
+                    'an explicit 0x080AF594 selector index'
+                )
+            selector_index = int(manual_successor_indexes[prompt_ordinal])
+            selection = _battle_ordinary_successor_manual_select_0805dc8e(
+                tuple(active_ids),
+                selector_index,
+            )
+            manual_successor_cursor += 1
+            manual_successor_prompt_rows.append({
+                'prompt_ordinal_zero_based': int(prompt_ordinal),
+                'outgoing_root_officer_id': int(outgoing_id),
+                'mode_order_before_0805dcee': tuple(successor_ids),
+                'candidate_officer_ids_08040834': tuple(active_ids),
+                'selector_index_080af594': int(selector_index),
+                'selected_officer_id_080af800': int(
+                    selection.get('return_value_u16', 0xFFFF)
+                ),
+                'selection_0805dc8e_080af800': dict(selection),
+            })
+            return int(selector_index)
 
         for mode in range(6):
             mode_side = _battle_ai_side_from_mode_0803ff80(mode)
@@ -12067,7 +12356,12 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
                     raise ValueError(f'0x08057F54 invalid mode-{mode} ring at officer {current_id}')
                 seen.add(current_id)
                 start = (current_id - 1) * 0x1C
-                raw = bytes(runtime_b[start:start + 0x1C])
+                runtime_b_live = exact_bytes(
+                    getattr(run_state, 'gba_officer_runtime_b_table_raw', b''),
+                    400 * 0x1C,
+                    '0x020159C8 live runtime-B table',
+                )
+                raw = bytes(runtime_b_live[start:start + 0x1C])
                 officer = _get_officer(run_state, current_id)
                 unit = _find_unit(run_battle, current_id)
                 if officer is None or unit is None:
@@ -12104,6 +12398,27 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
                     'selector_called': False,
                 }
                 if active:
+                    candidate_selector = (
+                        _battle_ai_retreat_city_candidates_08057aa8_from_list(
+                            run_state,
+                            run_battle,
+                            officer,
+                            city_list,
+                            run_auto_picker_08057944=False,
+                        )
+                    )
+                    candidate_ids = tuple(
+                        int(value)
+                        for value in tuple(
+                            candidate_selector.get('candidate_city_ids', ()) or ()
+                        )
+                    )
+                    candidate_tags = tuple(
+                        int(value)
+                        for value in tuple(
+                            candidate_selector.get('tag_bytes', ()) or ()
+                        )
+                    )
                     current_gate = _battle_ai_current_officer_gate_0805c5dc(
                         run_state,
                         run_battle,
@@ -12115,20 +12430,106 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
                         officer,
                         unit,
                     )
-                    if bool(current_gate.get('value', False)) and not bool(
+                    manual = bool(current_gate.get('value', False)) and not bool(
                         delegated.get('value', False)
-                    ):
-                        raise ValueError(
-                            '0x08057F54 reached manual 0x080BF7D8 city selection; '
-                            'no automatic fallback is permitted'
-                        )
-                    selector = _battle_ai_retreat_city_candidates_08057aa8_from_list(
-                        run_state,
-                        run_battle,
-                        officer,
-                        city_list,
                     )
-                    selected_city_id = int(selector.get('selected_city_id', 0xFF)) & 0xFF
+                    if not manual and candidate_ids:
+                        auto_picker = _battle_ai_retreat_city_auto_picker_08057944(
+                            tuple(candidate_selector.get('candidate_rows', ()) or ()),
+                            metric_reader_080a8724=(
+                                lambda city_id: _battle_ai_live_city_metric_080a8724(
+                                    run_state,
+                                    city_id,
+                                )
+                            ),
+                        )
+                        metric_calls = tuple(
+                            auto_picker.get('metric_call_trace_080a8724', ()) or ()
+                        )
+                        candidate_selector = {
+                            **candidate_selector,
+                            'auto_picker_08057944': dict(auto_picker),
+                            'selected_city_id': int(
+                                auto_picker.get('selected_city_id', 0xFF)
+                            ) & 0xFF,
+                            'auto_picker_08057944_called': True,
+                            'city_metric_getter_addr': (
+                                GBA_BATTLE_CITY_METRIC_GETTER_ADDR
+                                if metric_calls
+                                else None
+                            ),
+                            'city_metric_call_trace_080a8724': tuple(metric_calls),
+                        }
+                    manual_picker: dict[str, Any] = {}
+                    if manual and candidate_ids:
+                        prompt_ordinal = int(manual_city_cursor)
+                        if prompt_ordinal >= len(manual_city_results):
+                            raise ValueError(
+                                '0x08057F54 manual support city prompt '
+                                f'{prompt_ordinal} for officer {current_id} requires '
+                                'an explicit 0x080BF7D8 result'
+                            )
+                        selected_city_id = int(manual_city_results[prompt_ordinal])
+                        if selected_city_id != 0xFF and selected_city_id not in candidate_ids:
+                            raise ValueError(
+                                f'0x080BF7D8 selected non-candidate city '
+                                f'{selected_city_id}; candidates={candidate_ids}'
+                            )
+                        manual_city_cursor += 1
+                        manual_picker = {
+                            'picker_addr': GBA_BATTLE_RETREAT_CITY_UI_PICKER_ADDR,
+                            'call_site': 0x08057D02,
+                            'candidate_count': len(candidate_ids),
+                            'candidate_city_ids': tuple(candidate_ids),
+                            'candidate_tags': tuple(candidate_tags),
+                            'text_buffer_addr': GBA_BATTLE_PLAYER_UNIT_RETREAT_TEXT_BUFFER_ADDR,
+                            'stack_args': (8, 0),
+                            'return_u8': int(selected_city_id),
+                        }
+                        manual_city_prompt_rows.append({
+                            'prompt_ordinal_zero_based': int(prompt_ordinal),
+                            'mode': int(mode),
+                            'officer_id': int(current_id),
+                            **manual_picker,
+                        })
+                        selector_return = 0 if selected_city_id == 0xFF else 1
+                        selector_branch = 'manual_human_nondelegated_080bf7d8'
+                    elif not candidate_ids:
+                        selected_city_id = 0xFF
+                        selector_return = 1
+                        selector_branch = (
+                            'manual_candidate_count_zero_08057cd2'
+                            if manual
+                            else 'automatic_candidate_count_zero_08057cb8'
+                        )
+                    else:
+                        selected_city_id = int(
+                            candidate_selector.get('selected_city_id', 0xFF)
+                        ) & 0xFF
+                        selector_return = 1
+                        selector_branch = 'automatic_or_delegated_08057944'
+                    selector = {
+                        **candidate_selector,
+                        'current_officer_gate_0805c5dc': dict(current_gate),
+                        'delegated_gate_0805be20': dict(delegated),
+                        'branch': str(selector_branch),
+                        'manual_picker_080bf7d8': dict(manual_picker),
+                        'auto_picker_08057944': (
+                            {}
+                            if manual or not candidate_ids
+                            else dict(
+                                candidate_selector.get('auto_picker_08057944', {})
+                                or {}
+                            )
+                        ),
+                        'selected_city_id': int(selected_city_id),
+                        'return_value': int(selector_return),
+                    }
+                    officer_row.update({
+                        'current_officer_gate_0805c5dc': dict(current_gate),
+                        'delegated_gate_0805be20': dict(delegated),
+                        'manual_human_nondelegated': bool(manual),
+                    })
                     officer_row.update({
                         'selector_called': True,
                         'selector_call_site': 0x0805802A,
@@ -12139,9 +12540,17 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
                             1,
                         ),
                         'selector_08057aa8': dict(selector),
+                        'selector_return_value': int(selector_return),
                         'selector_return_value_ignored_by_08057f54': True,
                     })
-                    if selected_city_id == 0xFF:
+                    apply_row: dict[str, Any] = {}
+                    if selector_return == 0:
+                        officer_row['cancel_branch'] = {
+                            'branch': 'manual_080bf7d8_returned_0xff',
+                            'gameplay_writes': (),
+                            'continues_with_saved_next': int(saved_next),
+                        }
+                    elif not candidate_ids:
                         if _battle_ai_is_force_head_officer_08009040(run_state, officer):
                             no_city = gba_battle_force_head_no_city_group_exit_08057a20(
                                 run_state,
@@ -12162,7 +12571,14 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
                                 linked_seen.add(linked_current)
                                 linked_ids.append(linked_current)
                                 linked_start = (linked_current - 1) * 0x1C
-                                linked_raw = bytes(runtime_b[linked_start:linked_start + 0x1C])
+                                linked_table = exact_bytes(
+                                    getattr(run_state, 'gba_officer_runtime_b_table_raw', b''),
+                                    400 * 0x1C,
+                                    '0x020159C8 no-city linked runtime-B table',
+                                )
+                                linked_raw = bytes(
+                                    linked_table[linked_start:linked_start + 0x1C]
+                                )
                                 linked_current = read_u16(linked_raw, 0x0E)
                             destination_mode = 3 if side_i == 0 else 0
                             member_rows: list[dict[str, Any]] = []
@@ -12224,6 +12640,11 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
                                 pursuit.get('linked_scan_marks', ()) or ()
                             )
                         )
+                        successor_selector_index = consume_manual_successor_index(
+                            officer,
+                            unit,
+                            marks,
+                        )
                         writeback = _battle_retreat_city_writeback_from_scan_0805746c(
                             run_state,
                             run_battle,
@@ -12239,6 +12660,11 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
                             rng_after,
                             scene_active_0201ce48=scene48,
                             scene_active_0201ce70=scene70,
+                            manual_successor_selector_index_080af594=(
+                                None
+                                if successor_selector_index is None
+                                else int(successor_selector_index)
+                            ),
                         )
                         apply_row = {
                             'mode': int(mode),
@@ -12246,6 +12672,11 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
                             'branch': 'selected_city_0805746c',
                             'selector_return_value': 1,
                             'selected_city_id': int(selected_city_id),
+                            'manual_successor_selector_index_080af594': (
+                                None
+                                if successor_selector_index is None
+                                else int(successor_selector_index)
+                            ),
                             'pursuit_scan_0805746c': dict(pursuit),
                             'writeback_080572a0': dict(writeback),
                         }
@@ -12253,15 +12684,27 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
                         'mode': int(mode),
                         'officer_id': int(current_id),
                         'selected_city_id': int(selected_city_id),
-                        'return_value': 1,
+                        'return_value': int(selector_return),
                         'return_value_consumed_by_caller': False,
                     })
-                    applied_rows.append(dict(apply_row))
-                    officer_row['apply'] = dict(apply_row)
+                    if apply_row:
+                        applied_rows.append(dict(apply_row))
+                        officer_row['apply'] = dict(apply_row)
                 officer_rows.append(officer_row)
                 current_id = int(saved_next)
             mode_row['officer_rows'] = tuple(officer_rows)
             mode_trace.append(mode_row)
+        if manual_city_cursor != len(manual_city_results):
+            raise ValueError(
+                '0x08057F54 received unused manual 0x080BF7D8 results: '
+                f'consumed {manual_city_cursor}, provided {len(manual_city_results)}'
+            )
+        if manual_successor_cursor != len(manual_successor_indexes):
+            raise ValueError(
+                '0x08057F54 received unused manual 0x080AF594 indexes: '
+                f'consumed {manual_successor_cursor}, '
+                f'provided {len(manual_successor_indexes)}'
+            )
         return {
             'ok': True,
             'applied': bool(applied_rows),
@@ -12273,6 +12716,15 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
             'mode_trace': tuple(mode_trace),
             'selector_calls_08057aa8': tuple(selector_calls),
             'applied_rows': tuple(applied_rows),
+            'manual_city_prompt_rows_080bf7d8': tuple(manual_city_prompt_rows),
+            'manual_successor_prompt_rows_080af594': tuple(
+                manual_successor_prompt_rows
+            ),
+            'manual_city_selector_results_replayed': tuple(manual_city_results),
+            'manual_successor_selector_indexes_replayed': tuple(
+                manual_successor_indexes
+            ),
+            'manual_preselector_080bf948_called': False,
             'selector_returns_ignored': True,
             'native_return': {
                 'semantic_result': None,
@@ -12300,6 +12752,16 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
             '0x08057F54 preflight/commit RNG sequence diverged: '
             f'{seed_after_trial} != {seed_after}'
         )
+    for prompt_key in (
+        'manual_city_prompt_rows_080bf7d8',
+        'manual_successor_prompt_rows_080af594',
+    ):
+        if tuple(trace.get(prompt_key, ()) or ()) != tuple(
+            trial_trace.get(prompt_key, ()) or ()
+        ):
+            raise RuntimeError(
+                f'0x08057F54 preflight/commit prompt sequence diverged: {prompt_key}'
+            )
     trace.update({
         'atomic_preflight_on_state_copy': True,
         'preflight_applied_row_count': len(
@@ -12307,6 +12769,8 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
         ),
         'rng_seed_before': int(seed_before),
         'rng_seed_after': int(seed_after),
+        'preflight_commit_rng_match': True,
+        'preflight_commit_prompt_sequences_match': True,
     })
     return trace
 
@@ -14005,6 +14469,8 @@ def _battle_player_shared_retreat_result_apply_08058bac(
         'prisoner_target_city_result_080bf7d8',
         'current_root_target_city_result_080bf7d8',
         'manual_successor_selector_indexes_080af594',
+        'manual_support_city_selector_results_080bf7d8',
+        'manual_support_successor_selector_indexes_080af594',
         'scene_active_0201ce48',
         'scene_active_0201ce70',
     }
@@ -14121,6 +14587,14 @@ def _battle_player_shared_retreat_result_apply_08058bac(
     successor_indexes = tuple(args.get(successor_key, ()) or ())
     if successor_key in args:
         consumed.add(successor_key)
+    support_city_key = 'manual_support_city_selector_results_080bf7d8'
+    support_city_results = tuple(args.get(support_city_key, ()) or ())
+    if support_city_key in args:
+        consumed.add(support_city_key)
+    support_successor_key = 'manual_support_successor_selector_indexes_080af594'
+    support_successor_indexes = tuple(args.get(support_successor_key, ()) or ())
+    if support_successor_key in args:
+        consumed.add(support_successor_key)
     current_root_apply = gba_battle_player_unit_no_city_exit_0805815c(
         state,
         battle,
@@ -14130,6 +14604,10 @@ def _battle_player_shared_retreat_result_apply_08058bac(
         prompt_cache_initialized_0200fdd0=1,
         manual_city_selector_result_080bf7d8=int(args[current_key]),
         manual_successor_selector_indexes_080af594=successor_indexes,
+        manual_support_city_selector_results_080bf7d8=support_city_results,
+        manual_support_successor_selector_indexes_080af594=(
+            support_successor_indexes
+        ),
         _direct_unit_loop_entry_08058064=True,
     )
     if set(args) != consumed:
@@ -18003,6 +18481,8 @@ def _battle_primary_retreat_handler_08058ee8(
             'manual_preselector_result_080bf948',
             'manual_city_selector_result_080bf7d8',
             'manual_successor_selector_indexes_080af594',
+            'manual_support_city_selector_results_080bf7d8',
+            'manual_support_successor_selector_indexes_080af594',
         }
         if not required.issubset(child_args) or set(child_args) - required - optional:
             raise ValueError(
@@ -18026,6 +18506,12 @@ def _battle_primary_retreat_handler_08058ee8(
             ),
             manual_successor_selector_indexes_080af594=child_args.get(
                 'manual_successor_selector_indexes_080af594'
+            ),
+            manual_support_city_selector_results_080bf7d8=child_args.get(
+                'manual_support_city_selector_results_080bf7d8'
+            ),
+            manual_support_successor_selector_indexes_080af594=child_args.get(
+                'manual_support_successor_selector_indexes_080af594'
             ),
         )
     else:

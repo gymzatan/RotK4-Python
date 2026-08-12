@@ -158,124 +158,73 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-继续闭合 `0x08057F54` 的人控、非委任同侧 non-primary support-ring。自动/委任
-support-ring 已闭合；selected 全军 `0x08058D70 -> 0x080585C0 -> 0x08058BAC`
-的 outer/shared/current-primary 桥也已闭合，但进入尚未闭合的人工 support 形态仍严格拒绝。
+下一轮继续闭合 `0x08057F54` support ordinary mark-0 的 linked replacement，重点是
+`0x0805746C -> 0x080572A0 -> 0x0805E788 -> 0x0805E6D0 -> 0x0805DAC4 ->
+0x0805DD80 -> 0x0805DBFC` 的候选表和人工索引桥。当前实现已经明确拒绝该形态，
+不会把既有 successor 列表当成包含 replacement 的完整候选表。
 
-当前严格边界：
+刚闭合的相邻边界：
 
-```text
-0x08058EE8 player primary retreat wrapper
-  selected = MEM16[0x0200FA3C]
-  if MEM8[0x0200F3EC + 0x10] == 0:
-      0x08058E28()                         # 二级分派已闭合
-        if battle_class(selected) != 0:
-            0x0805815C(selected)            # 该入口仍 explicit lower trace
-        elif runtime-B +0x1A bit 0x20 == 0:
-            0x08058330(selected)            # 完整控制流与 menu-result 0 apply 已闭合
-        else:
-            0x08058D70(selected)            # outer/shared/current-primary 已闭合；manual support 开放
-  elif battle_class(selected) == 0:
-      0x08057008()                         # executable，已闭合
-  else:
-      0x0805815C(selected)                 # 声明范围内 executable
-
-Python key:
-executable_normal_retreat_dispatch_08058e28
-```
-
-当前已经固定：
-
-- `0x08058E28..0x08058E88` SHA-256
-  `e196fba95505bec6b86f073236f8f156422af8eaa52c16707f585573ead0e1f5`，唯一直接
-  caller `0x08058F28`，BL 为 `5C558,5BEA8,58D70,58330,5815C`，三处 literal 都是
-  `0x0200FA3C`；它没有参数或有语义返回值。
-- `0x08058330..0x080583D0` SHA-256
-  `b133f6d7dee7d351cc576c99841c20e0cb76af269a0215a3213a58675f7f665c`。菜单
-  `0x08058294(0x081E4A74)` 返回 `0xFFFF` 时零写；返回 `0` 时精确执行
-  `0x0805B044 -> 0x0805C194 -> 0x0805ECA4(actor,0)`；其他值先检查
-  `0x080AC458(5,current-city)`，无候选只显示消息，有候选才到 `0x0805815C`。
-- menu-result `0` 会清 linked-root readiness、置 action-end，并执行 members-first/
-  root-last 战略结算；位置退出战场但 facing 不变，不写 target/hit/damage/contact，不清
-  route-work，不调用 RNG。取消、无候选、显式开放 lower trace 都经 raw state diff 证明零写。
-- `0x08058D70..0x08058E28` 的完整 body/hash、九个 BL 和唯一 caller 也已固定；
-  `0x080AC458 == 0` 与菜单 `0xFFFF` 是零写 return。菜单非零执行 `0x0805899C`；
-  菜单 `0` 执行 `0x080585C0 -> 0x08058BAC`。`0x080BF948` 虽返回候选城市字节，
-  `0x080585C0` 只在栈上比较 `0xFF` 并向 caller 返回布尔值，不写 battle work，也不把
-  城市 id 传给 shared tail。
-- 遗留 `_battle_ai_all_army_retreat_target_selector_080585c0` 已删除“无输入时选择第一个
-  城市”的 fallback；高层命令没有显式目标时保持未决。
-- `0x0805899C..0x08058B30` 共 `0x194` 字节，SHA-256 为
-  `ea39b85135d9b4947b97c710b15c7a3aba4789bda8b7f7d75d429751486441be`，唯一直接
-  caller 是 `0x08058E1A`。它先用 `0x0800A9E4(0x10)` 建待机武将表，再建 selector-5
-  城市表；无待机武将、无城市、选城 `0xFF`、子集 picker 返回 `0/0xFFFF` 都按 ROM
-  原分支返回。
-- `0x080583D0` 的人工/自动选城已接入：只有
-  `0x0805C5DC(actor) != 0 && 0x0805BE20(actor) == 0` 才消费显式
-  `0x080BF7D8` 结果，否则走 `0x08057944`；同 owner tag `0x0D`，中立 tag `0x0F`。
-- `0x080AF9BC` 的 u16 返回和 `0x02010A10` bitmap 是两个独立输出。严格入口只在返回
-  为正且非 `0xFFFF` 时读取长度等于 wait-count 的 byte bitmap，并只对非零项调用
-  `0x080588EC`；不把返回值解释成选中数量，也不补默认武将。
-- `0x080588EC..0x08058948` 完整 SHA-256 为
-  `14e4c66a55349b5a4eddc8eb6526b9858f314fbf0fac059408a04f9b01cc4444`；三个直接 caller
-  是 `0x08026622/0x08058B0C/0x08058C3E`，BL 顺序为
-  `0x080097AC -> 0x0805CD38 -> 0x0805BC70 -> 0x0805A924 -> 0x0805746C`。
-  Python 在 `0x0805746C` 后用已闭合的 `0x08009924` 同步目标城战略链；这是该 ROM
-  移城链的持久化投影，不是 fallback。
-- focused raw diff 固定：选择一名预备武将时 runtime-A、runtime-B 和源/目标城市投影
-  改变；battle global、current-city work、route-work 和当前行动武将的位置、朝向及动作
-  字段不变。`0x0805899C` 本体不直接调用 RNG；被选中的每个 `0x080588EC -> 0x0805746C`
-  按其原生追击路径消费 RNG，当前单武将 fixture 消费一次。
-- selected 全军 shared tail 严格保持原顺序：全部待机武将经独立 mode-1
-  `0x080583D0 -> 0x080588EC`，俘虏经独立 `0x08058760 -> 0x080411FC`，最后 current root
-  直接进入 `0x08058064(actor, selector5-list, 0)`。三类 selector 输入不能复用 BF948。
-- `0x080411FC` 已按 `0x08009D94 -> 0x08009C04/0x08009C44 ->
-  0x080093C8/0x080092FC` 同步源/目标 captive head、runtime-A next、`+0x09` 城市栏和
-  `+0x10` 的 `0x0200/0x0800` 位；actor `0xFFFF` 分支按 getter/subtract/getter/subtract/
-  add/add 顺序搬运金粮并同步 43 条城市表。
-- 父级在首个真实写入前用状态副本从同一 RNG seed 预演，提交后核对 RNG；BF948 取消、
-  等待批量迁移、俘虏链、资源搬移、current-root apply 与结果 bytes 均有 focused raw diff。
-
-严格 Python 输入：
+- `0x08057F54..0x08058064` SHA-256 为
+  `aadaadf97f9197b93067028050f75109da8246f962180da421a5a41e1f253afc`，直接 caller
+  为 `0x0804CEA2/0x0805811A`；九个 BL 为
+  `56FC0,AC36C,3FF80,3FE9C,5A890,5BD98,08034,7F5B0,57AA8`。
+- runner 按 mode `0..5` 扫描、跳过 primary `0/3`，对每个条目在 active gate 和 apply
+  前保存 runtime-B `+0x0C` next；apply 后访问下一条目时重新读取 live runtime-B。
+- human/nondelegated active root 且 candidate 非空时，在 `0x08057D02` 调
+  `0x080BF7D8`，栈参数 `(8,0)`；这里不调用 `0x080BF948` 或自动
+  `0x08057944 -> 0x080A8724`。每个实际提示消费输入序列
+  中一个 u8，缺失或多余输入严格失败。
+- `0x080BF7D8=0xFF` 令 `0x08057AA8` 返回 `0`，不调用 action-end 或 city apply；
+  `0x08057F54` 忽略返回，继续此前保存的 next。选择当前 candidate 返回 `1`，进入
+  `0x0805B044 -> 0x0805C194 -> 0x0805746C`。candidate 数为零不调用 picker，而在
+  human/nondelegated 分支从 `0x08057CD2` 调 `0x08057A20` 并返回 `1`。
+- 自动/委任分支先构造纯 id/tag 候选表，candidate 非空才调用 `0x08057944`；单候选与
+  首个 tag `0x0A` 在 metric 前短路。只有无 tag `0x0A` 的比较分支才延迟读取 live city
+  raw `+0x16`，每个新 winner 二次回读；`100/100` fixture 固定四次调用与最后并列项
+  胜出，人工 scan trace 不含提前生成的 metric。
+- 无 linked replacement 的 ordinary mark-0 若 bit `0x20` 非零且有两个以上 active
+  successor，human/nondelegated 分支按提示顺序消费独立 `0x080AF594` index，映射到
+  `0x080AF800` officer id 后与自动分支共用 `0x0805DCEE` apply tail。重排后的 fresh
+  head 不改变 runner 已保存的当前 root next。
+- focused fixture 已固定“首 root 取消、第二 root 选城”“两项全取消零写”“缺第二个
+  BF7D8 零写”“AF594 index=1 提升第二 successor 但继续旧 first successor”“缺 AF594
+  零写”，以及父级 `primary -> support -> result writer` 的提示序列/RNG copy-preflight
+  与正式执行一致。
+- 严格父级输入已增加：
 
 ```text
-all_army_menu_result_08058294 = 0
-executable_all_army_retreat_08058d70 = {
-    preselector_result_080bf948,
-    waiting_target_city_result_080bf7d8,     # 仅存在等待表时读取
-    prisoner_target_city_result_080bf7d8,    # 仅存在俘虏链时读取
-    current_root_target_city_result_080bf7d8,
-    manual_successor_selector_indexes_080af594,
-    scene_active_0201ce48,
-    scene_active_0201ce70,
-}
+manual_support_city_selector_results_080bf7d8 = (u8, ...)
+manual_support_successor_selector_indexes_080af594 = (index, ...)
 ```
 
 下一轮调查顺序：
 
-1. 从 `0x08057F54` 四个 non-primary mode 的扫描 body 和 caller 重新固定人工 gate；确认
-   `0x08057AA8(...,r3=1)` 在 human/nondelegated 时传给 `0x080BF948/0x080BF7D8` 的完整参数。
-2. 固定每个 support root 的 saved-next、selector 返回 `0/1`、取消后是否继续 ring、以及
-   `0x08057F54` 忽略 callee 返回的精确含义。
-3. 为每次实际 UI 调用设计独立显式输入；缺输入、返回 `0xFF`、无目标、无路径或资源不足
-   必须在首个 gameplay 写入前按 ROM 原分支返回或拒绝。
-4. 记录 runtime-A/B、city record/table、battle global、current work、route、位置、
-   result bytes、action-end 和 RNG 的完整前后差分，并保持父级 state-copy 原子预演。
-5. 增加 focused raw diff 后再跑完整 battle gameplay、Q09、war-launch matrix、
-   save/schema、source-only 和 package regression，并同步全部当前状态文档。
+1. 用现有 linked-root/DBFC ROM anchor 重新固定 support root mark-0 时 replacement 的
+   选择时点、`0x0805DAC4` 返回、`0x0805DD80` 插链顺序，以及 DBFC 实际 candidate
+   顺序；不要假设它等于 apply 前 mode successor 列表。
+2. 分别覆盖普通 replacement 尾插、势力首将或 bit-`0x20` replacement 前插，并确认
+   count-one、automatic/delegated multi 与 human/nondelegated `0x080AF594` 三类分支。
+3. 确认 `0x08057F54` 在 ring 被 replacement/DBFC 重排后仍只沿当前 root apply 前保存的
+   next，下一条访问才读 live record；固定无重复、无跳项和结束条件。
+4. 把 linked replacement 输入纳入 support runner 与 `0x08058064/0x08058BAC` 父级
+   state-copy 预演；缺失/越界/多余输入及下层失败必须保持真实状态和 RNG 零变化。
+5. 增加 focused raw diff，再跑完整 battle gameplay、Q09、war-launch matrix、
+   save/schema、source-only 和 package regression，并同步所有当前状态文档。
 
-该项闭合不等于完整战场 AI 已完成。战场行动优先级、失败分支、battle/round/mode
-结束语义，以及 `0x0805815C` 其余分支、`0x0804B7F4`、
-`0x080506E4` 等仍按
-`TASKS.md` 开放。
+resource-carry、dynamic metric 后仍有 mode 后继、以 class `1/2/4/5` 作为 primary
+actor、战场行动优先级和 battle/round/mode 结束语义仍开放。该边界闭合不等于完整
+战场 AI 已完成。
 
 ## 当前验证结果
 
 本轮实际结果：
 
 ```text
-focused player normal-retreat 0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC: OK
-ROM full-body/BL/caller anchors 0x080588EC/0x0805899C/0x08058D70/0x080585C0/0x08058BAC: OK
+focused 0x08057F54 manual support BF7D8 cancel/continue/all-cancel/selected-city,
+  AF594 no-linked-replacement successor selection, missing-input atomic reject: OK
+focused 0x08057944 single/tag-0x0A zero metric reads and compare/winner-reload order: OK
+focused parent 0x0805815C prompt/RNG replay and 0x08058E28 normal-retreat: OK
 battle gameplay audit: 97/97 OK
 battle init smoke: problems=[]
 war launch matrix audit: checked=210 OK
@@ -283,12 +232,12 @@ strict save/schema regression: 4/4 OK
 four-language battle save/load audit: OK
 tracked Python in-memory compile: 110/110 OK
 package reproducibility regression: 4/4 OK
-gba_battle_ai_regression.py: 6/6 OK, actions=30, attacks=21,
+gba_battle_ai_regression.py: cases=11/11, entries=6/6 OK, actions=30, attacks=21,
   manifest=9fffd831eaf04db60b804752ba771d18c20a98160b5c731f2dac4061644a32bf
 package deterministic zip: size=3186260,
   sha256=70f6c28fce9125ef323dca248f4da5e41be033e282b8c77e8fb9fbacbdf2bc1b,
   manifest=7771927b51f5156e41625f71d1d17180cf06c7ed5350e6f6b5faf4343bce9af8
-source-only: py_compile=68/68, package import=68/68, entrypoints=13/19,
+source-only expected exit 1: py_compile=68/68, package import=68/68, entrypoints=13/19,
   manifest=7c2fcc3ce16ed2b9e7482725ea14ddb65a3c549716b6aa5944597fb0fb7fa357
 ```
 

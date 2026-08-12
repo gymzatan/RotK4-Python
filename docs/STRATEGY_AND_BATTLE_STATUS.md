@@ -495,8 +495,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   battle/global/route/位置/朝向/RNG 差分均已固定。
 - `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的严格 class-3 退却入口已接入。bit `0x20`
   清零范围是 class `3`、邻城全为敌方且 actor 是所属势力 raw `+0x00` 首将；
-  bit `0x20` 非零另接入自动或已委任的无城 primary，以及 primary 清空后自动处理
-  同侧 mode `4/5` non-primary support ring 的结果链；`0x08057A20` 后由
+  bit `0x20` 非零另接入自动或已委任的无城 primary，以及 primary 清空后处理
+  同侧 mode `1/2/4/5` non-primary support ring 的结果链；自动/委任与
+  human/nondelegated city selector 均在声明范围内可执行。`0x08057A20` 后由
   `0x08058064 -> 0x08057F54` 写
   `[5]/[6]=00 02`。`0x08057D54/0x08057F54/0x08058064` 的完整 body、BL/caller、
   preselector tag、selector `0/1` 返回和 side `0/1` result bytes 均有
@@ -535,7 +536,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   重新读 fresh head；linked replacement、dynamic metric 后仍有 mode 后继保持开放，
   不能转成默认退场。`0x08057944` terminal dynamic metric 已按完整 body、两个
   `0x080A8724` call-site 和五个 direct caller 接入：候选没有 tag `0x0A` 时读取 live
-  city raw `+0x16`，最后一个并列最大值胜出；父链预检不缓存目标。focused fixture
+  city raw `+0x16`，最后一个并列最大值胜出；单候选与首个 tag `0x0A` 在读取 metric
+  前短路，比较分支才按 candidate compare、新 winner reload 的原生顺序延迟读取，
+  `100/100` fixture 固定四次调用。父链预检不缓存目标。focused fixture
   固定预检 metrics `100/105` 选择 city `24`，首 root 结算后 live metrics
   `107/105` 改选 city `22`，最终 `114/105`，两次 RNG 顺序不变；supply 失败保持
   父链原子。
@@ -592,7 +595,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   状态：count==0 时 automatic `0x0805D8B4` 返回 `0xFFFF`，无守卫的 `0x0805DCEE`
   apply tail 经 `0x0805A68C`（`0x020159AC + officer*0x1C`）越界写（`0xFFFF`
   经 EWRAM 镜像落到表基址减 2），严格实现在真实首写前拒绝。
-- `0x08057F54` 自动 non-primary support runner 已按原生扫描顺序严格接入。
+- `0x08057F54` non-primary support runner 已按原生扫描顺序严格接入。
   side `1` focused fixture 固定 mode `4/5` head、active/inactive gate、每项先保存
   `0x0805A890(next)`、selector return ignored；有城走 action-end 后
   `0x0805746C -> 0x080572A0`，无城普通 root 走 `0x08057A20 -> 0x0805E788`。
@@ -600,8 +603,17 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   已在 primary 清空后调用该 strict runner，返回后才写 result bytes；非空 support
   形态先在 state copy 上按 primary→support→result 的完整顺序预演。mode-4 ordinary
   terminal root focused fixture 固定两颗 root 的退出与 `00 02` 结果，support supply
-  bit `0x0040` fixture 固定真实 primary/support/result、RNG 和 route 零写。manual
-  support selector 仍开放，旧 broad city-id projection 不属于 faithful 实现。
+  bit `0x0040` fixture 固定真实 primary/support/result、RNG 和 route 零写。
+  human/nondelegated candidate 非空时逐提示消费显式 `0x080BF7D8` u8，栈参数 `(8,0)`，
+  不调用 `0x080BF948` 或自动 `0x08057944 -> 0x080A8724`；`0xFF` 取消只令
+  selector 返回 `0`，runner 仍沿 saved-next。
+  candidate 为空不消费 picker。自动/委任候选先保留原生 id/tag 表，不预填 metric；
+  单候选/tag-`0x0A` 路径不读 `0x080A8724`，metric 比较才从 live table 延迟读取。
+  无 linked replacement 的 ordinary mark-0 多 active
+  successor 另逐次消费 `0x080AF594` index，经共同 `0x0805DCEE` tail 重排 head 后，
+  runner 仍访问旧 saved-next。取消后继续、全取消零写、缺失输入零写及父级提示/RNG
+  重放一致均有 fixture。linked replacement、resource-carry 仍开放，旧 broad city-id
+  projection 不属于 faithful 实现。
 - `0x08009040` 已按 `0x08009000 -> 0x08006F48/0x080609B0` 固定为“输入武将是否
   等于所属势力 raw `+0x00` 首将”；它不是 linked-root 判定。战争/战略候选过滤和
   压力翻倍均使用这一语义。
@@ -620,12 +632,13 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   也不向 `0x08058BAC` 传参；shared tail 的待机、俘虏与 current-root selector 各自独立。
   focused raw diff 覆盖 BF948 取消、等待武将全表迁移、`0x080411FC` captive chain、
   actor `0xFFFF` 金粮搬运、current-root `0x08058064`、result bytes 与 RNG 原子预演。
-  若 current-root 后进入尚未闭合的人控 non-primary support selector，严格路径仍在首写前拒绝。
+  current-root 后的人控 non-primary support selector 使用独立有序输入序列；缺失或
+  多余输入由父级复制预演在首写前拒绝。
 
 仍需精确证明并接入：
 
-- `0x0805815C` 父链内的 dynamic metric 后仍有 mode 后继、
-  manual support selector、class `1/2/4/5` 等其余分支，
+- `0x0805815C` 父链内的 dynamic metric 后仍有 mode 后继、support linked
+  replacement、以 class `1/2/4/5` 作为 primary actor 等其余分支，
   `0x0804B7F4` 出阵 editor/materialize 和其余 primary 下层结果本体；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper、
   落雷 raw slot 7 与 2C85C 七个 handler 已接入，不能据此宣称 primary 行动选择或

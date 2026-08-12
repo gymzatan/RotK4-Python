@@ -316,16 +316,24 @@ result-state `5` direct mark、action-end、`0x0805746C -> 0x080572A0 -> 0x0805E
 和 caller 忽略 selector 返回值；无城形态固定普通非势力首将
 `0x08057A20 -> 0x0805E788` 退场而 mode `5` inactive 保留。copy preflight 另断言
 supply-carry 深分支在 runtime-A/B、city、battle/init/global、route 与 RNG 首写前失败。
+human/nondelegated fixture 必须逐实际提示消费 `0x080BF7D8`，断言栈参数 `(8,0)`、
+`0x080BF948` 与自动 `0x08057944/0x080A8724` 未调用、首 root `0xFF` 取消后按 apply
+前 saved-next 继续第二 root、两项
+全取消时完整 gameplay/RNG 零写。缺少第二个 city 返回必须在真实首写前失败。另以无
+linked replacement 的 ordinary mark-0 三-root 形态固定 `0x080AF594 index=1`、第二
+successor 被提升为新 head、runner 仍访问旧 first successor；缺少该 index 也必须零写。
 玩家无城退却入口 fixture 固定 `0x08058EE8/0x0805C558/0x0805815C` 和
 `0x08057D54/0x08057F54/0x08058064/0x08057AA8` 的完整 body、逐 call-site BL、
 全部 direct caller 和 saved-LR；执行覆盖 prompt cache、human/delegated gate、manual
 preselector 的
 `0x0A/0x0D/0x0F` tag、`0x08057AA8` 返回 `0/1`、`0x08057CB8/0x08057CD2`
-无城落点、自动/委任 primary→自动 non-primary support→result 的原生顺序、
+无城落点、自动/委任 primary→自动或人工 non-primary support→result 的原生顺序、
 `[5]/[6]=00 02`、完整势力首将整组退场写回，以及开放分支在任何写入前严格失败。
 非空 mode-4 ordinary terminal support fixture 断言 primary/support 两颗 root 依次退出；
 support supply bit `0x0040` fixture 断言父级 copy preflight 令真实 primary、support、
-result、单位投影、RNG 和 route-work 零写。manual fixture 以显式 u8 返回覆盖
+result、单位投影、RNG 和 route-work 零写。父级 manual-support fixture 还必须证明
+primary 先执行、support 独立消费 `(8,0)` picker、result writer 最后执行，并断言
+copy-preflight/commit 的 support 提示序列与 RNG seed-after 相等。manual fixture 以显式 u8 返回覆盖
 preselector cancel 与 preselector accept 后 city selector cancel，并断言 outer handler、
 候选/tag、`r3=0`、栈参数 `(4,0)`、apply helper 未调用和全部 gameplay 状态不变；
 manual 选中城市 fixture 另固定 `0x080572A0/0x0805746C` 完整 body、44 个逐 call-site
@@ -368,7 +376,10 @@ selector `r3=1`、candidate count 0、`0x08057CB8 -> 0x08057A20 -> 0x0805E618`�
 runtime-A/B、city、battle/init/global、result、单位投影、RNG 与 route 全部零变化。
 terminal dynamic metric fixture 还固定 `0x08057944` 完整 body、两个
 `0x080A8724` call-site、五个 direct caller 和 raw `+0x16` 输入。并列 `100/100`
-返回后一个候选；连续父链预检以 city `22/24 = 100/105` 选中 `24`，首 root 结算把
+返回后一个候选，并按 first compare、first winner reload、second compare、second
+winner reload 断言四次 live-table 读取的候选、用途和值。单候选与首个 tag `0x0A`
+另断言 metric call trace 为空、`0x080A8724` 未调用且 candidate scan 不预填 metric；
+连续父链预检以 city `22/24 = 100/105` 选中 `24`，首 root 结算把
 city `22` 改为 `107` 后重新选择 `22`，第二次结算后为 `114/105`。必须断言
 preflight/live target 不同、恰有两次 `rand(100)`、route-work 不变和最终 `00 02`；
 successor supply bit 失败时真实父链全部零变化。
