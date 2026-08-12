@@ -62,7 +62,7 @@
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map、移动、显式可选接触确认与目标选择 | mid-step 接触 UI 时点和每个 transient state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、精确攻门、撤退、结算 | 其余 handler 的完整地址覆盖 |
-| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、fresh blocked-city `0x080AA790 -> 0x080414EC -> 0x080476C0` raw 恢复、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触 (occupancy deployed units only) 及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20` 严格无城势力首将整组退场及 bit20 primary→自动/委任或人工 non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任及 `0x08058064` 多次提示/fresh-head 父循环、`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08 -> 0x0805DD80 -> 0x0805DBFC` linked-root 手动/自动可见继任、既有同模式后继与 bit/init/fresh-head 重建、`0x08023780` 稳定候选顺序、`0x0805DBFC` count==0 零 active candidate 已判定为原生错误状态、officer runtime-B record/table 镜像同步、appear-bushou 兵力投影同步、`0x080588EC` 待機武将退却、TAIKI 与结果转换已接入并有 ROM fixture | primary 其余撤退/出阵 editor、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
+| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、fresh blocked-city `0x080AA790 -> 0x080414EC -> 0x080476C0` raw 恢复、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触 (occupancy deployed units only) 及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20 -> 0x0805E788` class `1/2/3/4/5` 人工取消/选城/通用无城 apply 及 bit20 当前 mode→自动/委任或人工 non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任及 `0x08058064` 多次提示/fresh-head 父循环、`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08 -> 0x0805DD80 -> 0x0805DBFC` linked-root 手动/自动可见继任、既有同模式后继与 bit/init/fresh-head 重建、`0x08023780` 稳定候选顺序、`0x0805DBFC` count==0 零 active candidate 已判定为原生错误状态、officer runtime-B record/table 镜像同步、appear-bushou 兵力投影同步、`0x080588EC` 待機武将退却、TAIKI 与结果转换已接入并有 ROM fixture | mixed successor、出阵 editor、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
 | Save/load 与 RNG continuation | 已实现并有回归覆盖 | runtime save/load 和 RNG seed 恢复 | 完整卡带 storage/UI 对等 |
 | 文本/localization/UI presenter | 已实现且许多局部闭合 | 多语言 runtime 和许多已解码 presenter helper | 完整 frame/input/DMA/VRAM 等价 |
 | 玩家可见事件日志 | 子系统级开放 | 部分 annual 和 strategic event 已记录 | 全部可见事件、干净 schema、无诊断泄漏 |
@@ -637,11 +637,14 @@ runtime 结果。
   `0x0805ECA4 -> 0x0805EA54 -> 0x08009924`。linked member 先于 root 插入当前战斗
   城市，runtime-A/B、城市、battle work/global、route-work、位置、朝向与 RNG 差分
   均有 fixture；不读取撤退城市或目标 fallback，也不提前结束 mode、round 或 battle。
-- `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的严格 class-3 退却入口已接入。bit `0x20`
-  清零时接受 class `3`、邻城全为敌方且 actor 为所属势力首将；bit `0x20` 非零时
-  另接受自动或已委任的无城 primary，并在 primary 清空后以严格 `0x08057F54`
+- `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class `1/2/3/4/5` 退却入口已接入。
+  class `0` 由 `0x0805C558` 分到 `0x08057008`；其余 class 进入同一 tail。bit `0x20`
+  清零时可执行人工选城或无城 group exit；无城下层由
+  `0x08057A20 -> 0x0805E788 -> 0x08009040` 的 live 结果选择 force-head/ordinary
+  apply。bit `0x20` 非零时另接受自动、已委任或有显式人工返回的当前 mode，并在
+  当前 mode 清空后以严格 `0x08057F54`
   处理同侧 mode `1/2/4/5` non-primary support ring：自动/委任与 human/nondelegated
-  city selector 均已接入，返回后写 `[5]/[6]=00 02`。
+  city selector 均已接入，返回后按 side 写 `[5]/[6]=01 02` 或 `00 02`。
   `0x08057D54/0x08057F54/0x08058064` 三段完整 body、逐 call-site BL、全部 direct
   caller、manual preselector 的 `0x0A/0x0D/0x0F` tag、`0x08057AA8` 返回 `0/1`
   循环和 side `0/1` 结果字节均有 ROM/Unicorn/raw-diff 证据；manual preselector
@@ -700,9 +703,21 @@ runtime 结果。
   `0x08058BAC` class-0 current-root 入口复用相同 apply tail 并写 `01 02`。末 root supply
   失败及 dynamic→stable mixed 分支由 state-copy 预演保证首 root/result/RNG 零写；
   dynamic 后转 stable/tag-`0x0A`/无城的 mixed successor 仍开放。
-- `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无可选退却城市局部分支已严格接入：
-  接受 root 为所属势力 raw `+0x00` 首将、`r2=r3=0` 且 runtime-B
-  `+0x1A bit 0x0040` 未置的形态。member-first/root-last 顺序、active/retired 两套
+- class `1/2/4/5` focused raw matrix 的 no-city 子矩阵已逐类覆盖 actor 为/不为
+  所属势力首将；selected-city、support、取消与 supply 子矩阵使用 ordinary actor。
+  全矩阵固定 runtime-B `+0x1A` class、
+  `0x0200F3EC` mode head、`0x0803FF80` side、首轮/后续 selector `r3=0/1`、
+  `0x0805B044 -> 0x0805C194` action-end、`0x080572A0` 逆序 writeback、
+  `0x08057F54` support 顺序和 result `[5:7]`。无城 ordinary root 清 readiness、坐标、
+  兵力与 mode head，插入 side 对应 retired mode；force-head 另按
+  `0x0805E42E/0x0805E530/0x0805E584/0x0805E590` 的 class→head→side 链写
+  battle `+0x08` side completion。
+  人工 preselector/city selector 取消逐类零写，supply bit `0x0040` 逐类由父级预演
+  原子拒绝；no-city/cancel 均保持 runtime-A、city table、battle global、RNG 与
+  route-work 不变。
+- `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无可选退却城市通用分支已严格接入：
+  `r2=r3=0` 且 runtime-B `+0x1A bit 0x0040` 未置时，由 `0x08009040` live 结果
+  选择 force-head 或 ordinary lower apply。member-first/root-last 顺序、active/retired 两套
   mode 链头、`+0x15` 压力扣减、runtime-B 字段与 readiness、occupancy scene gate、
   battle-init entry reset/`+0x178` sentinel、battle `+0x08` side bit 以及 runtime-A/
   global/RNG/route 不变均有 ROM hash、BL/caller、Unicorn 与 focused raw diff；
@@ -778,11 +793,12 @@ runtime 结果。
   旧 broad projection 不算 faithful 路径。
   `0x08009040` 已统一为 `0x08009000 -> 0x08006F48/0x080609B0` 势力首将比较，
   不再解释成 linked-root predicate；君主与首将不同的候选 fixture 只排除首将。
-- 玩家普通退却 `0x08058EE8 -> 0x08058E28` 的二级分派已接入：class 非零转开放
-  `0x0805815C`，class `0` 再按 selected runtime-B `+0x1A bit 0x20` 转
+- 玩家普通退却 `0x08058EE8 -> 0x08058E28` 的二级分派已接入：class 非零转已声明的
+  `0x0805815C` class `1/2/3/4/5` 路径，class `0` 再按 selected runtime-B
+  `+0x1A bit 0x20` 转
   `0x08058D70/0x08058330`。`0x08058E28/0x08058330/0x08058D70` 的完整 body hash、
   BL、caller、literal 与 saved-LR 已由 ROM anchor 固定。`0x08058330` 的菜单取消、
-  无候选和有候选到显式 lower 边界已闭合；菜单结果 `0` 精确执行 readiness 清零、
+  无候选和有候选到已声明 lower tail 已闭合；菜单结果 `0` 精确执行 readiness 清零、
   action-end 与 `0x0805ECA4` 战略结算。`0x08058D70` 的无候选和菜单取消为零写 return；
   selected `0x0805899C` 待机武将路径已经执行完整 `0x080583D0` 人工/自动选城、
   `0x080AF9BC` 独立返回/bitmap 和逐项 `0x080588EC` apply。selected
@@ -797,8 +813,7 @@ runtime 结果。
 
 开放的子系统行为：
 
-- `0x0805815C` 父链内 dynamic 后转 stable/tag-`0x0A`/无城等 mixed successor、以
-  class `1/2/4/5` 作为 primary actor 等其余分支，
+- `0x0805815C` 父链内 dynamic 后转 stable/tag-`0x0A`/无城等 mixed successor，
   `0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
   executable C200/BD8C/BC54/32EF0/2C85C 桥、32EF0 的 11 个顶层 wrapper、落雷
@@ -957,12 +972,15 @@ runtime 结果。
   玩家取消零写、整 mode-ring、单 selected、members-first/root-last 城市结算、
   action-end、零 RNG、route-work 不变、occupancy 清空、坐标重置为 `FF/FF`，以及
   缺失或多余输入硬失败。
-- 玩家 class-3 退却 fixture 覆盖 `0x08058EE8/0x0805C558/0x0805815C` 和
+- 玩家 class `1/2/3/4/5` 退却 fixture 覆盖 `0x08058EE8/0x0805C558/0x0805815C` 和
   `0x08057D54/0x08058064/0x08057F54/0x08057AA8/0x0805746C/0x080572A0` 的完整 body、全部
   BL/caller/saved-LR、
-  prompt cache、preselector tag、selector `0/1`、自动/委任 primary→自动或人工同侧
+  prompt cache、preselector tag、selector `0/1`、逐类 mode/side/result、自动/委任
+  当前 mode→自动或人工同侧
   non-primary support→result bytes、完整
-  `0x08057A20` apply，以及开放分支失败零写；最小 Unicorn 覆盖两个无城 call site、
+  `0x08057A20 -> 0x0805E788 -> 0x08009040` 通用 apply，以及开放分支失败零写；
+  最小 Unicorn 覆盖两个无城 call site，focused raw matrix 另覆盖 class `1/2/4/5` 的
+  ordinary no-city、selected-city、support/result、人工两类取消和 supply 原子拒绝；
   manual 两种取消、选中同 owner 城后的 chance-0 mark 表与 `0x0805E788` 参数桥、
   chance-100 mark-1 到完整 `0x0805EA54` 的连续 apply、tag `0x0F` 中立空城经
   `0x08009924 -> 0x080AC004 -> 0x08057424 -> 0x0800947C` 的 owner/force-city/

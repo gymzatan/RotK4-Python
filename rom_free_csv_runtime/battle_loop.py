@@ -3483,11 +3483,11 @@ def gba_battle_force_head_no_city_group_exit_08057a20(
     if root_flags & 0x0040:
         raise ValueError('0x0805E2E0 supply-carry bit 0x0040 branch is outside this boundary')
     source_mode = ((root_flags >> 8) & 0x07) - 1
-    if source_mode not in (0, 3):
+    if source_mode not in range(6):
         raise ValueError(
-            f'0x08057A20 closed force-head boundary requires primary mode 0 or 3, got {source_mode}'
+            f'0x0805BC24 force-head root {root_id} has invalid mode {source_mode}'
         )
-    side = 0 if source_mode == 0 else 1
+    side = _battle_ai_side_from_mode_0803ff80(source_mode)
     destination_mode = 3 if side == 0 else 0
 
     linked_ids: list[int] = []
@@ -6221,6 +6221,241 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     }
 
 
+def _battle_no_city_group_exit_apply_08057a20(
+    state: Any,
+    battle: Any,
+    root_officer_id: int,
+    *,
+    scene_active_0201ce48: int,
+    scene_active_0201ce70: int,
+    manual_successor_selector_index_080af594: int | None = None,
+) -> dict[str, Any]:
+    """Apply the proved generic ``0x08057A20 -> 0x0805E788`` dispatch.
+
+    ``0x08057A20`` obtains the actor side through
+    ``0x0805BD18 -> 0x0805BC24 -> 0x0803FF80``, walks runtime-B ``+0x0E``
+    linked members in saved order, and calls ``0x0805E788(member, dest, 0, 0)``
+    before the root.  ``0x0805E788`` itself calls ``0x08009040``: force heads
+    use the already closed force-head body, while ordinary roots use the
+    member-first ``0x0805E6D0`` and root-last ``0x0805E5AC/0x0805E618`` path.
+    The ordinary branch is replayed on a copied state before the first real
+    write so a later linked/root validation failure cannot leave a partial
+    group exit.
+    """
+    root_id = int(root_officer_id)
+    scene48 = int(scene_active_0201ce48)
+    scene70 = int(scene_active_0201ce70)
+    if not 1 <= root_id <= 400:
+        raise ValueError(f'0x08057A20 root officer must be in 1..400, got {root_id}')
+    if scene48 not in (0, 1) or scene70 not in (0, 1):
+        raise ValueError('0x08057A20 scene-active words must each be 0 or 1')
+    if state is None or battle is None or getattr(state, 'battle', battle) is not battle:
+        raise ValueError('0x08057A20 requires the active GameState/BattleState pair')
+
+    root = _get_officer(state, root_id)
+    if root is None:
+        raise ValueError(f'0x08057A20 root officer {root_id} is missing')
+    force_head = _battle_ai_is_force_head_officer_08009040(state, root)
+    if force_head:
+        if manual_successor_selector_index_080af594 is not None:
+            raise ValueError(
+                '0x08057A20 force-head branch cannot consume an ordinary-root '
+                '0x080AF594 successor index'
+            )
+        force_trace = gba_battle_force_head_no_city_group_exit_08057a20(
+            state,
+            battle,
+            root_id,
+            scene_active_0201ce48=scene48,
+            scene_active_0201ce70=scene70,
+        )
+        return {
+            **force_trace,
+            'dispatch_0805e788_08009040': {
+                'entry_addr': GBA_BATTLE_DEFEATED_OFFICER_APPLY_ADDR,
+                'force_head_predicate_addr': GBA_BATTLE_FORCE_HEAD_OFFICER_PREDICATE_ADDR,
+                'force_head_predicate_return': 1,
+                'branch_addr': GBA_BATTLE_FORCE_HEAD_EXIT_APPLY_ADDR,
+            },
+            'force_head_group_exit_08057a20': dict(force_trace),
+            'ordinary_root_exit_0805e788_0805e5ac_0805e618': {},
+            'return_value': 1,
+        }
+
+    def exact_bytes(value: Any, size: int, label: str) -> bytes:
+        if not isinstance(value, (bytes, bytearray, memoryview)):
+            raise ValueError(f'{label} must be a bytes-like raw mirror')
+        raw = bytes(value)
+        if len(raw) != int(size):
+            raise ValueError(
+                f'{label} must be exactly 0x{int(size):X} bytes, got 0x{len(raw):X}'
+            )
+        return raw
+
+    def read_u16(raw: bytes | bytearray | memoryview, offset: int) -> int:
+        return int.from_bytes(raw[int(offset):int(offset) + 2], 'little')
+
+    def execute(run_state: Any, run_battle: Any) -> dict[str, Any]:
+        runtime = exact_bytes(
+            getattr(run_state, 'gba_officer_runtime_b_table_raw', b''),
+            400 * 0x1C,
+            '0x020159C8 runtime-B table',
+        )
+        current_root = _get_officer(run_state, root_id)
+        current_unit = _find_unit(run_battle, root_id)
+        if current_root is None or current_unit is None:
+            raise ValueError(
+                f'0x08057A20 ordinary root {root_id} is not a visible materialized unit'
+            )
+        root_start = (root_id - 1) * 0x1C
+        root_raw = bytes(runtime[root_start:root_start + 0x1C])
+        if bytes(getattr(current_root, 'gba_runtime_b_raw_record', b'') or b'') != root_raw:
+            raise ValueError(f'0x08057A20 root {root_id} runtime-B mirrors diverged')
+        if read_u16(root_raw, 0x10) != root_id:
+            raise ValueError(f'0x08057A20 ordinary root {root_id} is not self-rooted')
+        if _battle_ai_is_force_head_officer_08009040(run_state, current_root):
+            raise ValueError(
+                f'0x08057A20 copied ordinary root {root_id} changed force-head dispatch'
+            )
+        source_mode = ((read_u16(root_raw, 0x1A) >> 8) & 0x07) - 1
+        projected_mode = _battle_ai_battle_class_0805bc24(
+            current_root,
+            current_unit,
+        )
+        if source_mode not in range(6) or projected_mode != source_mode:
+            raise ValueError(
+                f'0x0805BC24 root {root_id} class mismatch: '
+                f'raw={source_mode}, projected={projected_mode}'
+            )
+        side = _battle_ai_side_from_mode_0803ff80(source_mode)
+        destination_mode = 0 if side == 1 else 3
+
+        linked_ids: list[int] = []
+        linked_seen: set[int] = {root_id}
+        linked_current = read_u16(root_raw, 0x0E)
+        while linked_current != 0xFFFF:
+            if linked_current in linked_seen or not 1 <= linked_current <= 400:
+                raise ValueError(
+                    f'0x08057A20 invalid ordinary linked chain at {linked_current}'
+                )
+            linked_seen.add(linked_current)
+            linked_start = (linked_current - 1) * 0x1C
+            linked_raw = bytes(runtime[linked_start:linked_start + 0x1C])
+            linked_officer = _get_officer(run_state, linked_current)
+            if linked_officer is None:
+                raise ValueError(
+                    f'0x08057A20 linked chain references missing officer {linked_current}'
+                )
+            if bytes(
+                getattr(linked_officer, 'gba_runtime_b_raw_record', b'') or b''
+            ) != linked_raw:
+                raise ValueError(
+                    f'0x08057A20 linked officer {linked_current} runtime-B mirrors diverged'
+                )
+            if read_u16(linked_raw, 0x10) != root_id:
+                raise ValueError(
+                    f'0x08057A20 linked officer {linked_current} points to root '
+                    f'{read_u16(linked_raw, 0x10)}, expected {root_id}'
+                )
+            linked_mode = ((read_u16(linked_raw, 0x1A) >> 8) & 0x07) - 1
+            if linked_mode != source_mode:
+                raise ValueError(
+                    f'0x08057A20 linked officer {linked_current} mode '
+                    f'{linked_mode} differs from root mode {source_mode}'
+                )
+            linked_ids.append(int(linked_current))
+            linked_current = read_u16(linked_raw, 0x0E)
+
+        member_rows: list[dict[str, Any]] = []
+        for member_id in linked_ids:
+            member_rows.append(
+                _battle_linked_member_exit_apply_0805e788_r2_r3_zero(
+                    run_state,
+                    run_battle,
+                    member_id,
+                    destination_mode,
+                    scene_active_0201ce70=scene70,
+                )
+            )
+        root_row = _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+            run_state,
+            run_battle,
+            root_id,
+            destination_mode,
+            scene_active_0201ce48=scene48,
+            scene_active_0201ce70=scene70,
+            manual_successor_selector_index_080af594=(
+                None
+                if manual_successor_selector_index_080af594 is None
+                else int(manual_successor_selector_index_080af594)
+            ),
+        )
+        return {
+            'ok': True,
+            'entry_addr': GBA_BATTLE_FORCE_HEAD_NO_CITY_GROUP_EXIT_ADDR,
+            'root_officer_id': int(root_id),
+            'source_mode': int(source_mode),
+            'side': int(side),
+            'side_bridge_0805bd18_0805bc24_0803ff80': {
+                'battle_class_0805bc24': int(source_mode),
+                'side_0803ff80': int(side),
+            },
+            'destination_mode': int(destination_mode),
+            'linked_member_ids_saved_by_0805ab40': tuple(linked_ids),
+            'execution_order_member_first_root_last': tuple(linked_ids) + (root_id,),
+            'e788_calls': tuple(
+                (int(member_id), int(destination_mode), 0, 0)
+                for member_id in linked_ids
+            ) + ((int(root_id), int(destination_mode), 0, 0),),
+            'dispatch_0805e788_08009040': {
+                'entry_addr': GBA_BATTLE_DEFEATED_OFFICER_APPLY_ADDR,
+                'force_head_predicate_addr': GBA_BATTLE_FORCE_HEAD_OFFICER_PREDICATE_ADDR,
+                'force_head_predicate_return': 0,
+                'branch_addr': GBA_BATTLE_LINKED_MEMBER_EXIT_APPLY_ADDR,
+            },
+            'force_head_group_exit_08057a20': {},
+            'linked_member_exits_0805e788_0805e6d0': tuple(member_rows),
+            'ordinary_root_exit_0805e788_0805e5ac_0805e618': dict(root_row),
+            'return_value': 1,
+        }
+
+    seed_before = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    try:
+        trial_state = copy.deepcopy(state)
+        trial_battle = getattr(trial_state, 'battle', None)
+        if trial_battle is None:
+            raise ValueError('0x08057A20 copied GameState has no active BattleState')
+        if seed_before is not None:
+            rng.set_seed32(seed_before)
+        trial_trace = execute(trial_state, trial_battle)
+        seed_after_trial = (
+            int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+        )
+    finally:
+        if seed_before is not None:
+            rng.set_seed32(seed_before)
+
+    trace = execute(state, battle)
+    seed_after = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    if seed_after != seed_after_trial:
+        raise RuntimeError(
+            '0x08057A20 ordinary preflight/commit RNG sequence diverged: '
+            f'{seed_after_trial} != {seed_after}'
+        )
+    if tuple(trace.get('execution_order_member_first_root_last', ()) or ()) != tuple(
+        trial_trace.get('execution_order_member_first_root_last', ()) or ()
+    ):
+        raise RuntimeError('0x08057A20 ordinary preflight/commit linked order diverged')
+    trace.update({
+        'atomic_preflight_on_state_copy': True,
+        'rng_seed_before': seed_before,
+        'rng_seed_after': seed_after,
+        'preflight_commit_rng_match': True,
+        'preflight_commit_linked_order_match': True,
+    })
+    return trace
+
+
 def _battle_retreat_city_writeback_from_scan_0805746c(
     state: Any,
     battle: Any,
@@ -6612,13 +6847,17 @@ def gba_battle_player_unit_no_city_exit_0805815c(
     _atomic_preflight_done: bool = False,
     _direct_unit_loop_entry_08058064: bool = False,
 ) -> dict[str, Any]:
-    """Replay the closed player ``0x0805815C`` no-city force-head paths.
+    """Replay the closed player ``0x0805815C`` retreat paths.
 
     The direct ``0x0805BEA8(actor)==0`` branch and the exact bit-``0x20``
-    automatic/delegated single-primary-ring branch are covered.  Both require
+    automatic/delegated single-primary-ring branch are covered for the
+    selected runtime-B class.  Both require
     the native ``0x080AC36C(0x80, city)`` list to contain no same-owner or
     neutral city, so ``0x08057AA8`` reaches the already closed ``0x08057A20``
-    group exit.  The bit-``0x20`` branch continues from the primary ring through
+    generic group exit.  ``0x08057A20 -> 0x0805E788 -> 0x08009040`` selects
+    the force-head or ordinary-root lower apply from live state; class is not
+    a substitute for that predicate.  The bit-``0x20`` branch continues from
+    the selected mode ring through
     the strict same-side non-primary ``0x08057F54`` runner before writing the
     result bytes.  A nonempty support ring causes the entire parent path to run
     once on a copied state before the first gameplay write, so an unsupported
@@ -6747,10 +6986,6 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         )
     if battle_class == 0 and not direct_unit_loop_entry:
         raise ValueError('0x0805C558(actor,0) nonzero routes to 0x08057008')
-    if not direct_unit_loop_entry and battle_class != 3:
-        raise ValueError(
-            f'0x0805815C closed no-city force-head branch requires battle class 3, got {battle_class}'
-        )
     if direct_unit_loop_entry and battle_class != 0:
         raise ValueError(
             '0x08058D70 -> 0x08058BAC direct 0x08058064 boundary requires '
@@ -8131,7 +8366,6 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 '0x08057AA8_selected_city_0805746C',
                 '0x08058064_selector_return_1_loop',
                 '0x08058064_nonempty_primary_or_support_ring',
-                '0x0805815C_class_1_2_4_5',
                 '0x08058E28',
             ),
         }
@@ -8570,7 +8804,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 'current_officer_gate_0805c5dc': dict(message_gate),
             }
     else:
-        child = gba_battle_force_head_no_city_group_exit_08057a20(
+        child = _battle_no_city_group_exit_apply_08057a20(
             state,
             battle,
             actor_id,
@@ -9300,7 +9534,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 )
             )
             if manual_selected_city_id is not None
-            else 'force_head_no_city_group_exit_08057a20'
+            else 'no_city_group_exit_08057a20'
         ),
         'outer_gate_08058ee8': {
             'applies_to_this_entry': not direct_unit_loop_entry,
@@ -9370,7 +9604,14 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         'defeated_apply_0805e788': (
             {
                 'addr': GBA_BATTLE_DEFEATED_OFFICER_APPLY_ADDR,
-                'args': (int(actor_id), 0, 0, 0),
+                'args': (
+                    int(actor_id),
+                    0
+                    if _battle_ai_side_from_mode_0803ff80(battle_class) == 1
+                    else 3,
+                    0,
+                    0,
+                ),
                 'state_apply': dict(child),
             }
             if manual_selected_city_id is not None and not manual_candidate_marked else {}
@@ -12627,63 +12868,13 @@ def gba_battle_same_side_non_primary_retreat_followup_08057f54(
                             'continues_with_saved_next': int(saved_next),
                         }
                     elif not candidate_ids:
-                        if _battle_ai_is_force_head_officer_08009040(run_state, officer):
-                            no_city = gba_battle_force_head_no_city_group_exit_08057a20(
-                                run_state,
-                                run_battle,
-                                current_id,
-                                scene_active_0201ce48=scene48,
-                                scene_active_0201ce70=scene70,
-                            )
-                        else:
-                            linked_ids: list[int] = []
-                            linked_current = int(current_id)
-                            linked_seen: set[int] = set()
-                            while linked_current != 0xFFFF:
-                                if linked_current in linked_seen or not 1 <= linked_current <= 400:
-                                    raise ValueError(
-                                        f'0x08057A20 invalid ordinary linked chain at {linked_current}'
-                                    )
-                                linked_seen.add(linked_current)
-                                linked_ids.append(linked_current)
-                                linked_start = (linked_current - 1) * 0x1C
-                                linked_table = exact_bytes(
-                                    getattr(run_state, 'gba_officer_runtime_b_table_raw', b''),
-                                    400 * 0x1C,
-                                    '0x020159C8 no-city linked runtime-B table',
-                                )
-                                linked_raw = bytes(
-                                    linked_table[linked_start:linked_start + 0x1C]
-                                )
-                                linked_current = read_u16(linked_raw, 0x0E)
-                            destination_mode = 3 if side_i == 0 else 0
-                            member_rows: list[dict[str, Any]] = []
-                            for member_id in linked_ids[1:]:
-                                member_rows.append(
-                                    _battle_linked_member_exit_apply_0805e788_r2_r3_zero(
-                                        run_state,
-                                        run_battle,
-                                        member_id,
-                                        destination_mode,
-                                        scene_active_0201ce70=scene70,
-                                    )
-                                )
-                            root_row = _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
-                                run_state,
-                                run_battle,
-                                current_id,
-                                destination_mode,
-                                scene_active_0201ce48=scene48,
-                                scene_active_0201ce70=scene70,
-                            )
-                            no_city = {
-                                'entry_addr': GBA_BATTLE_FORCE_HEAD_NO_CITY_GROUP_EXIT_ADDR,
-                                'root_officer_id': int(current_id),
-                                'destination_mode': int(destination_mode),
-                                'linked_member_exits_0805e788_0805e6d0': tuple(member_rows),
-                                'ordinary_root_exit_0805e788_0805e5ac_0805e618': dict(root_row),
-                                'return_value': 1,
-                            }
+                        no_city = _battle_no_city_group_exit_apply_08057a20(
+                            run_state,
+                            run_battle,
+                            current_id,
+                            scene_active_0201ce48=scene48,
+                            scene_active_0201ce70=scene70,
+                        )
                         apply_row = {
                             'mode': int(mode),
                             'officer_id': int(current_id),

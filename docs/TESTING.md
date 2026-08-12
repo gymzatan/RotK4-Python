@@ -338,7 +338,18 @@ live `+0x0E=0xFFFF`、本 caller 不调用 `0x0805DAC4/0x080BFF08`，AF594 候�
 preselector 的
 `0x0A/0x0D/0x0F` tag、`0x08057AA8` 返回 `0/1`、`0x08057CB8/0x08057CD2`
 无城落点、自动/委任 primary→自动或人工 non-primary support→result 的原生顺序、
-`[5]/[6]=00 02`、完整势力首将整组退场写回，以及开放分支在任何写入前严格失败。
+side `0/1` 的 `[5]/[6]=01 02 / 00 02`、通用
+`0x08057A20 -> 0x0805E788 -> 0x08009040` 分派，以及开放分支在任何写入前严格失败。
+class `1/2/4/5` raw matrix 必须逐类构造 runtime-B `+0x1A` class、对应
+`0x0200F3EC` mode head；no-city 子矩阵分别覆盖 actor 为/不为所属势力首将，
+selected-city、support、取消与 supply 子矩阵使用 ordinary actor。force-head 子支另固定
+`0x0805E42E -> 0x0805E530 -> 0x0805E584 -> 0x0805E590` 的 class/head/side-completion
+桥。class `1/2 -> side 0 -> retired
+mode 3 -> 01 02`，class `4/5 -> side 1 -> retired mode 0 -> 00 02`；首轮/后续
+selector `r3=0/1`、ordinary readiness/坐标/兵力/source-head 清理、selected-city
+`0x0805B044 -> 0x0805C194 -> 0x0805746C -> 0x080572A0`、同侧 support runner 和
+result writer 均按原生顺序发生。preselector 与 city selector 的 `0xFF` 取消逐类保持
+全部 gameplay state 不变；actor supply bit `0x0040` 逐类在父级预演中原子拒绝。
 非空 mode-4 ordinary terminal support fixture 断言 primary/support 两颗 root 依次退出；
 support supply bit `0x0040` fixture 断言父级 copy preflight 令真实 primary、support、
 result、单位投影、RNG 和 route-work 零写。父级 manual-support fixture 还必须证明

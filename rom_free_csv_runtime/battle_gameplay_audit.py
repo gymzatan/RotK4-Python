@@ -14577,10 +14577,26 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         linked_member_count: int = 0,
         successor_root_count: int = 0,
         support_root_count: int = 0,
+        actor_class: int = 3,
+        actor_is_force_head: bool = True,
+        actor_supply_bit: bool = False,
+        support_class: int | None = None,
         support_supply_bit: bool = False,
     ) -> BattleFixture:
+        actor_class = int(actor_class)
+        if actor_class not in (1, 2, 3, 4, 5):
+            raise AssertionError('0x0805815C focused fixture actor class must be 1..5')
         if int(support_root_count) not in (0, 1):
             raise AssertionError('0x08058064 focused fixture supports zero or one support root')
+        resolved_support_class = int(
+            support_class
+            if support_class is not None
+            else {1: 2, 2: 1, 3: 4, 4: 5, 5: 4}[actor_class]
+        )
+        if resolved_support_class not in (1, 2, 4, 5):
+            raise AssertionError('0x08057F54 focused fixture support class must be 1/2/4/5')
+        actor_mode_bits = (actor_class + 1) << 8
+        support_mode_bits = (resolved_support_class + 1) << 8
         fx = _new_fixture(
             attacker_count=1,
             defender_count=(
@@ -14603,9 +14619,28 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         force_raw = bytearray(bytes(getattr(force, "gba_runtime_raw_record", b"") or b""))
         if len(force_raw) < 2:
             raise AssertionError("0x0805815C fixture force raw missing")
-        force_raw[:2] = actor_id.to_bytes(2, "little")
+        if actor_is_force_head:
+            force_head_id = actor_id
+        else:
+            visible_battle_ids = {
+                int(getattr(unit, 'officer_id', -1))
+                for unit in list(getattr(battle, 'units', ()) or ())
+            }
+            force_head_id = next(
+                (
+                    int(officer.id)
+                    for officer in state.officers
+                    if int(getattr(officer, 'force_id', -1)) == owner_force_id
+                    and int(officer.id) != actor_id
+                    and int(officer.id) not in visible_battle_ids
+                ),
+                -1,
+            )
+            if force_head_id < 1:
+                raise AssertionError('0x0805815C fixture ordinary actor has no owner-force head')
+        force_raw[:2] = int(force_head_id).to_bytes(2, "little")
         force.gba_runtime_raw_record = bytes(force_raw)
-        force.head_officer_id = actor_id
+        force.head_officer_id = int(force_head_id)
 
         runtime_table = bytearray(bytes(getattr(state, "gba_officer_runtime_b_table_raw", b"") or b""))
         if len(runtime_table) < 400 * 0x1C:
@@ -14639,7 +14674,13 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         ).to_bytes(2, "little")
         record[0x10:0x12] = actor_id.to_bytes(2, "little")
         record[0x12:0x14] = (700).to_bytes(2, "little")
-        flags1a = 0x0408 | (0x0020 if bit20 else 0) | (0x0010 if delegated else 0)
+        flags1a = (
+            actor_mode_bits
+            | 0x0008
+            | (0x0020 if bit20 else 0)
+            | (0x0010 if delegated else 0)
+            | (0x0040 if actor_supply_bit else 0)
+        )
         record[0x1A:0x1C] = int(flags1a).to_bytes(2, "little")
         runtime_table[start:start + 0x1C] = record
         for index, (member, member_unit) in enumerate(linked_rows):
@@ -14655,7 +14696,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             ).to_bytes(2, "little")
             member_record[0x10:0x12] = actor_id.to_bytes(2, "little")
             member_record[0x12:0x14] = (300 + index * 100).to_bytes(2, "little")
-            member_record[0x1A:0x1C] = (0x0400).to_bytes(2, "little")
+            member_record[0x1A:0x1C] = int(actor_mode_bits).to_bytes(2, "little")
             runtime_table[member_start:member_start + 0x1C] = member_record
             member.gba_runtime_b_raw_record = bytes(member_record)
             member.battle_runtime_x = 0xFF
@@ -14672,8 +14713,8 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             member.battle_runtime_b16 = int(member_record[0x16])
             member.battle_runtime_b17 = int(member_record[0x17])
             member.battle_runtime_b18 = int(member_record[0x18])
-            member.battle_runtime_flags1a = 0x0400
-            member.battle_entry_battle_class = 3
+            member.battle_runtime_flags1a = int(actor_mode_bits)
+            member.battle_entry_battle_class = actor_class
             member_unit.x = 0xFF
             member_unit.y = 0xFF
         for index, (successor, successor_unit) in enumerate(successor_rows):
@@ -14694,7 +14735,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             successor_record[0x0E:0x10] = (0xFFFF).to_bytes(2, "little")
             successor_record[0x10:0x12] = successor_id.to_bytes(2, "little")
             successor_record[0x12:0x14] = (700).to_bytes(2, "little")
-            successor_record[0x1A:0x1C] = (0x0408).to_bytes(2, "little")
+            successor_record[0x1A:0x1C] = int(actor_mode_bits | 0x0008).to_bytes(2, "little")
             runtime_table[
                 successor_start:successor_start + 0x1C
             ] = successor_record
@@ -14713,8 +14754,8 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             successor.battle_runtime_b16 = int(successor_record[0x16])
             successor.battle_runtime_b17 = int(successor_record[0x17])
             successor.battle_runtime_b18 = int(successor_record[0x18])
-            successor.battle_runtime_flags1a = 0x0408
-            successor.battle_entry_battle_class = 3
+            successor.battle_runtime_flags1a = int(actor_mode_bits | 0x0008)
+            successor.battle_entry_battle_class = actor_class
             successor_unit.x = int(successor_record[0x0A])
             successor_unit.y = int(successor_record[0x0B])
             successor_unit.mode_next_officer_id = (
@@ -14724,8 +14765,8 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             successor_unit.linked_member_officer_ids = []
             successor_unit.soldiers = 700
             successor_unit.runtime_readiness_byte = int(successor_record[0x16])
-            successor_unit.battle_runtime_flags1a = 0x0408
-            successor_unit.entry_battle_class = 3
+            successor_unit.battle_runtime_flags1a = int(actor_mode_bits | 0x0008)
+            successor_unit.entry_battle_class = actor_class
         for index, (support, support_unit) in enumerate(support_rows):
             support_id = int(support.id)
             support_start = (support_id - 1) * 0x1C
@@ -14741,7 +14782,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             support_record[0x0E:0x10] = (0xFFFF).to_bytes(2, 'little')
             support_record[0x10:0x12] = support_id.to_bytes(2, 'little')
             support_record[0x12:0x14] = (700).to_bytes(2, 'little')
-            support_flags = 0x0508 | (0x0040 if support_supply_bit else 0)
+            support_flags = support_mode_bits | 0x0008 | (0x0040 if support_supply_bit else 0)
             support_record[0x1A:0x1C] = int(support_flags).to_bytes(2, 'little')
             runtime_table[
                 support_start:support_start + 0x1C
@@ -14762,7 +14803,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             support.battle_runtime_b17 = int(support_record[0x17])
             support.battle_runtime_b18 = int(support_record[0x18])
             support.battle_runtime_flags1a = int(support_flags)
-            support.battle_entry_battle_class = 4
+            support.battle_entry_battle_class = resolved_support_class
             support_unit.x = int(support_record[0x0A])
             support_unit.y = int(support_record[0x0B])
             support_unit.mode_next_officer_id = (
@@ -14773,7 +14814,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             support_unit.soldiers = 700
             support_unit.runtime_readiness_byte = int(support_record[0x16])
             support_unit.battle_runtime_flags1a = int(support_flags)
-            support_unit.entry_battle_class = 4
+            support_unit.entry_battle_class = resolved_support_class
         state.gba_officer_runtime_b_table_raw = bytes(runtime_table)
         actor.gba_runtime_b_raw_record = bytes(record)
         actor.battle_runtime_x = int(record[0x0A])
@@ -14791,7 +14832,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         actor.battle_runtime_b17 = int(record[0x17])
         actor.battle_runtime_b18 = int(record[0x18])
         actor.battle_runtime_flags1a = int(flags1a)
-        actor.battle_entry_battle_class = 3
+        actor.battle_entry_battle_class = actor_class
         actor_unit.x = int(record[0x0A])
         actor_unit.y = int(record[0x0B])
         actor_unit.mode_next_officer_id = (
@@ -14802,7 +14843,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         actor_unit.soldiers = 700
         actor_unit.runtime_readiness_byte = int(record[0x16])
         actor_unit.battle_runtime_flags1a = int(flags1a)
-        actor_unit.entry_battle_class = 3
+        actor_unit.entry_battle_class = actor_class
         if linked_ids:
             battle.units = [
                 unit
@@ -14814,18 +14855,24 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             battle.linked_root_groups = linked_groups
 
         current = bytearray(bytes(battle.gba_current_city_work_raw))
-        current[0x06:0x08] = actor_id.to_bytes(2, "little")
-        current[0x08:0x0C] = (0xFFFF).to_bytes(2, "little") * 2
+        for mode in range(1, 6):
+            current[mode * 2:mode * 2 + 2] = (0xFFFF).to_bytes(2, 'little')
+        current[actor_class * 2:actor_class * 2 + 2] = actor_id.to_bytes(2, "little")
         if support_ids:
-            current[0x08:0x0A] = int(support_ids[0]).to_bytes(2, 'little')
+            current[
+                resolved_support_class * 2:resolved_support_class * 2 + 2
+            ] = int(support_ids[0]).to_bytes(2, 'little')
         current[0x10] = 1
-        current[0x1E:0x20] = (0xFFFF).to_bytes(2, "little")
+        for mode in range(6):
+            current[0x1E + mode * 2:0x20 + mode * 2] = (0xFFFF).to_bytes(2, "little")
         battle.gba_current_city_work_raw = bytes(current)
         state.gba_last_battle_current_city_work = bytes(current)
         mode_heads = dict(getattr(battle, "mode_first_officers", {}) or {})
-        mode_heads[3] = actor_id
+        for mode in range(1, 6):
+            mode_heads.pop(mode, None)
+        mode_heads[actor_class] = actor_id
         if support_ids:
-            mode_heads[4] = int(support_ids[0])
+            mode_heads[resolved_support_class] = int(support_ids[0])
         battle.mode_first_officers = mode_heads
         mode_next = dict(getattr(battle, "mode_next_by_officer", {}) or {})
         mode_next[actor_id] = int(successor_ids[0]) if successor_ids else -1
@@ -14929,6 +14976,534 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         global_raw[human_offset] = 1 if human_owner else 0
         state.gba_global_02013500_raw = bytes(global_raw)
         return fx
+
+    for actor_class in (1, 2, 4, 5):
+        class_fx = new_fixture(
+            human_owner=False,
+            actor_class=actor_class,
+            actor_is_force_head=False,
+        )
+        class_actor_id = int(class_fx.target.id)
+        class_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+            class_fx.state,
+            class_fx.battle,
+        )
+        class_result_before = bytes(
+            class_fx.battle.gba_current_battle_work_raw
+        )[0x05:0x07]
+        class_trace = gba_battle_player_unit_no_city_exit_0805815c(
+            class_fx.state,
+            class_fx.battle,
+            class_actor_id,
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+        )
+        class_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+            class_fx.state,
+            class_fx.battle,
+        )
+        class_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
+            class_before,
+            class_after,
+        )
+        class_group = dict(class_trace.get('group_exit_08057a20', {}) or {})
+        class_root = dict(
+            class_group.get(
+                'ordinary_root_exit_0805e788_0805e5ac_0805e618',
+                {},
+            )
+            or {}
+        )
+        class_dispatch = dict(
+            class_group.get('dispatch_0805e788_08009040', {}) or {}
+        )
+        class_current = bytes(class_fx.battle.gba_current_city_work_raw)
+        class_root_raw = bytes(class_fx.target.gba_runtime_b_raw_record)
+        expected_side = 0 if actor_class <= 2 else 1
+        expected_destination = 3 if expected_side == 0 else 0
+        if (
+            int(
+                dict(class_trace.get('outer_gate_08058ee8', {}) or {}).get(
+                    'battle_class_0805bc24',
+                    -1,
+                )
+            ) != actor_class
+            or tuple(
+                dict(class_trace.get('selector_08057aa8', {}) or {}).get(
+                    'args',
+                    (),
+                )
+                or ()
+            )[-1:] != (0,)
+            or int(class_group.get('source_mode', -1)) != actor_class
+            or int(class_group.get('side', -1)) != expected_side
+            or int(class_group.get('destination_mode', -1)) != expected_destination
+            or int(class_dispatch.get('force_head_predicate_return', -1)) != 0
+            or int(class_root.get('source_mode', -1)) != actor_class
+            or int(class_root.get('destination_mode', -1)) != expected_destination
+            or int(class_root.get('readiness_after', -1)) != 0
+            or not bool(class_root.get('route_work_unchanged', False))
+            or bool(class_root.get('rng_changed', True))
+            or int.from_bytes(
+                class_current[actor_class * 2:actor_class * 2 + 2],
+                'little',
+            ) != 0xFFFF
+            or int.from_bytes(
+                class_current[
+                    0x1E + expected_destination * 2:
+                    0x20 + expected_destination * 2
+                ],
+                'little',
+            ) != class_actor_id
+            or class_root_raw[0x0A:0x0C] != b'\xFF\xFF'
+            or int.from_bytes(class_root_raw[0x12:0x14], 'little') != 0
+            or int.from_bytes(class_root_raw[0x1A:0x1C], 'little')
+            != (((actor_class + 1) << 8) | 0x0080)
+            or bytes(class_fx.battle.gba_current_battle_work_raw)[0x05:0x07]
+            != class_result_before
+            or bool(class_trace.get('result_state_write_0200f450_5_6', {}))
+            or tuple(class_diff.get('runtime_a_changed_offsets', ()) or ())
+            or tuple(class_diff.get('city_table_changed_offsets', ()) or ())
+            or tuple(class_diff.get('battle_global_changed_offsets', ()) or ())
+            or bool(class_diff.get('rng_changed', True))
+            or not bool(class_diff.get('route_work_unchanged', False))
+        ):
+            raise AssertionError(
+                f'0x0805815C class {actor_class} ordinary no-city bridge mismatch: '
+                f'{class_trace}\n{class_diff}'
+            )
+
+    for actor_class in (1, 2, 4, 5):
+        force_fx = new_fixture(
+            human_owner=False,
+            actor_class=actor_class,
+            actor_is_force_head=True,
+        )
+        force_actor_id = int(force_fx.target.id)
+        force_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+            force_fx.state,
+            force_fx.battle,
+        )
+        force_result_before = bytes(
+            force_fx.battle.gba_current_battle_work_raw
+        )[0x05:0x07]
+        force_trace = gba_battle_player_unit_no_city_exit_0805815c(
+            force_fx.state,
+            force_fx.battle,
+            force_actor_id,
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+        )
+        force_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+            force_fx.state,
+            force_fx.battle,
+        )
+        force_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
+            force_before,
+            force_after,
+        )
+        force_group = dict(force_trace.get('group_exit_08057a20', {}) or {})
+        force_dispatch = dict(
+            force_group.get('dispatch_0805e788_08009040', {}) or {}
+        )
+        force_current = bytes(force_fx.battle.gba_current_city_work_raw)
+        expected_side = 0 if actor_class <= 2 else 1
+        expected_destination = 3 if expected_side == 0 else 0
+        if (
+            int(force_group.get('source_mode', -1)) != actor_class
+            or int(force_group.get('side', -1)) != expected_side
+            or int(
+                force_group.get('destination_mode_from_0805bd18', -1)
+            ) != expected_destination
+            or int(force_dispatch.get('force_head_predicate_return', -1)) != 1
+            or int(force_group.get('root_readiness_after', -1)) != 0
+            or int(force_group.get('battle_side_completion_bit', 0))
+            != (1 << expected_side)
+            or int.from_bytes(
+                force_current[actor_class * 2:actor_class * 2 + 2],
+                'little',
+            ) != 0xFFFF
+            or int.from_bytes(
+                force_current[
+                    0x1E + expected_destination * 2:
+                    0x20 + expected_destination * 2
+                ],
+                'little',
+            ) != force_actor_id
+            or bytes(force_fx.battle.gba_current_battle_work_raw)[0x08]
+            & (1 << expected_side) == 0
+            or bytes(force_fx.battle.gba_current_battle_work_raw)[0x05:0x07]
+            != force_result_before
+            or bool(force_trace.get('result_state_write_0200f450_5_6', {}))
+            or tuple(force_diff.get('runtime_a_changed_offsets', ()) or ())
+            or tuple(force_diff.get('city_table_changed_offsets', ()) or ())
+            or tuple(force_diff.get('battle_global_changed_offsets', ()) or ())
+            or bool(force_diff.get('rng_changed', True))
+            or not bool(force_diff.get('route_work_unchanged', False))
+        ):
+            raise AssertionError(
+                f'0x0805815C class {actor_class} force-head no-city bridge '
+                f'mismatch: {force_trace}\n{force_diff}'
+            )
+
+    for actor_class in (1, 2, 4, 5):
+        support_class = {1: 2, 2: 1, 4: 5, 5: 4}[actor_class]
+        support_fx = new_fixture(
+            human_owner=False,
+            bit20=True,
+            support_root_count=1,
+            actor_class=actor_class,
+            actor_is_force_head=False,
+            support_class=support_class,
+        )
+        support_actor = support_fx.defenders[-1][0]
+        support_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+            support_fx.state,
+            support_fx.battle,
+        )
+        support_trace = gba_battle_player_unit_no_city_exit_0805815c(
+            support_fx.state,
+            support_fx.battle,
+            int(support_fx.target.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+        )
+        support_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+            support_fx.state,
+            support_fx.battle,
+        )
+        support_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
+            support_before,
+            support_after,
+        )
+        support_loop = dict(support_trace.get('unit_loop_08058064', {}) or {})
+        support_runner = dict(
+            support_loop.get('same_side_support_runner_trace', {}) or {}
+        )
+        support_rows = tuple(support_runner.get('applied_rows', ()) or ())
+        support_no_city = (
+            dict(support_rows[0].get('no_city_group_exit_08057a20', {}) or {})
+            if len(support_rows) == 1
+            else {}
+        )
+        support_root = dict(
+            support_no_city.get(
+                'ordinary_root_exit_0805e788_0805e5ac_0805e618',
+                {},
+            )
+            or {}
+        )
+        result_write = dict(
+            support_trace.get('result_state_write_0200f450_5_6', {}) or {}
+        )
+        current_after = bytes(support_fx.battle.gba_current_city_work_raw)
+        expected_side = 0 if actor_class <= 2 else 1
+        expected_result = (1, 2) if expected_side == 0 else (0, 2)
+        if (
+            int(support_loop.get('selector_r3_first', -1)) != 1
+            or tuple(support_loop.get('native_apply_order', ()) or ())
+            != (
+                'primary_ring_08058064',
+                'support_runner_08057f54',
+                'result_writer_0805811a',
+            )
+            or tuple(support_runner.get('scanned_modes_in_native_order', ()) or ())
+            != tuple(range(6))
+            or len(support_rows) != 1
+            or int(support_rows[0].get('mode', -1)) != support_class
+            or int(support_rows[0].get('officer_id', -1))
+            != int(support_actor.id)
+            or support_rows[0].get('branch') != 'no_city_08057a20'
+            or int(support_no_city.get('source_mode', -1)) != support_class
+            or int(support_no_city.get('side', -1)) != expected_side
+            or int(
+                dict(
+                    support_no_city.get(
+                        'dispatch_0805e788_08009040',
+                        {},
+                    )
+                    or {}
+                ).get('force_head_predicate_return', -1)
+            ) != 0
+            or int(support_root.get('readiness_after', -1)) != 0
+            or int.from_bytes(
+                current_after[actor_class * 2:actor_class * 2 + 2],
+                'little',
+            ) != 0xFFFF
+            or int.from_bytes(
+                current_after[support_class * 2:support_class * 2 + 2],
+                'little',
+            ) != 0xFFFF
+            or tuple(result_write.get('after', ()) or ()) != expected_result
+            or bytes(support_fx.battle.gba_current_battle_work_raw)[0x05:0x07]
+            != bytes(expected_result)
+            or tuple(support_diff.get('runtime_a_changed_offsets', ()) or ())
+            or tuple(support_diff.get('city_table_changed_offsets', ()) or ())
+            or tuple(support_diff.get('battle_global_changed_offsets', ()) or ())
+            or bool(support_diff.get('rng_changed', True))
+            or not bool(support_diff.get('route_work_unchanged', False))
+        ):
+            raise AssertionError(
+                f'0x0805815C class {actor_class}/{support_class} support/result '
+                f'bridge mismatch: {support_trace}\n{support_diff}'
+            )
+
+    for actor_class in (1, 2, 4, 5):
+        selected_fx = new_fixture(
+            human_owner=True,
+            bit20=True,
+            manual_candidates=True,
+            actor_class=actor_class,
+            actor_is_force_head=False,
+        )
+        selected_city_id = int(
+            selected_fx.state.get_city(
+                int(selected_fx.battle.current_battle_city_id)
+            ).connected_cities[0]
+        )
+        selected_city_table = bytes(selected_fx.state.gba_city_runtime_table_raw)
+        selected_runtime_a = bytes(selected_fx.state.gba_officer_runtime_a_table_raw)
+        selected_origin_city_id = -1
+        for city_id in range(len(selected_city_table) // 0x5C):
+            current = int.from_bytes(
+                selected_city_table[city_id * 0x5C + 2:city_id * 0x5C + 4],
+                'little',
+            )
+            seen: set[int] = set()
+            while current != 0xFFFF:
+                if current == int(selected_fx.target.id):
+                    selected_origin_city_id = int(city_id)
+                    break
+                if current in seen or not 1 <= current <= 400:
+                    raise AssertionError(
+                        f'0x0805815C invalid selected fixture city chain at {current}'
+                    )
+                seen.add(current)
+                current_start = (current - 1) * 0x14
+                current = int.from_bytes(
+                    selected_runtime_a[current_start:current_start + 2],
+                    'little',
+                )
+            if selected_origin_city_id >= 0:
+                break
+        if selected_origin_city_id < 0:
+            raise AssertionError('0x0805815C selected fixture actor is absent from city chain')
+        selected_remove = (
+            strategic_ai_module.gba_recruit_relocate_simple_owned_remove_surface_080097ac(
+                selected_fx.state,
+                selected_origin_city_id,
+                int(selected_fx.target.id),
+            )
+        )
+        if not bool(
+            dict(selected_remove.get('remove_trace_080093c8', {}) or {}).get(
+                'removed',
+                False,
+            )
+        ):
+            raise AssertionError(
+                f'0x0805815C selected fixture strategic removal failed: {selected_remove}'
+            )
+        selected_fx.target.battle_runtime_strategic_chain_removed_pending_insert = True
+        selected_fx.target.battle_runtime_strategic_chain_remove_addr = (
+            GBA_BATTLE_CAPTURE_CITY_SIMPLE_REMOVE_ADDR
+        )
+        selected_trace = gba_battle_player_unit_no_city_exit_0805815c(
+            selected_fx.state,
+            selected_fx.battle,
+            int(selected_fx.target.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+            manual_preselector_result_080bf948=0,
+            manual_city_selector_result_080bf7d8=selected_city_id,
+        )
+        selected_apply = dict(
+            selected_trace.get('selected_city_apply_0805746c', {}) or {}
+        )
+        selected_writeback = dict(
+            selected_apply.get('writeback_080572a0', {}) or {}
+        )
+        selected_action_end = dict(
+            selected_apply.get('action_end_0805b044_0805c194', {}) or {}
+        )
+        selected_result = dict(
+            selected_trace.get('result_state_write_0200f450_5_6', {}) or {}
+        )
+        expected_side = 0 if actor_class <= 2 else 1
+        expected_destination = 3 if expected_side == 0 else 0
+        expected_result = (1, 2) if expected_side == 0 else (0, 2)
+        if (
+            int(selected_apply.get('apply_addr', 0))
+            != GBA_BATTLE_RETREAT_OFFICER_CITY_APPLY_ADDR
+            or tuple(selected_apply.get('args', ()) or ())[:2]
+            != (int(selected_fx.target.id), selected_city_id)
+            or tuple(selected_apply.get('linked_scan_ids_max_3', ()) or ())
+            != (int(selected_fx.target.id), 0xFFFF, 0xFFFF)
+            or tuple(
+                selected_writeback.get('reverse_source_index_order', ()) or ()
+            ) != (0,)
+            or int(
+                selected_writeback.get('destination_mode_from_0805bd18', -1)
+            ) != expected_destination
+            or int(selected_action_end.get('before', 0)) <= 0
+            or int(selected_action_end.get('after', -1)) != 0
+            or tuple(
+                dict(selected_trace.get('selector_08057aa8', {}) or {}).get(
+                    'args',
+                    (),
+                )
+                or ()
+            )[-1:] != (0,)
+            or tuple(selected_result.get('after', ()) or ()) != expected_result
+            or bytes(selected_fx.battle.gba_current_battle_work_raw)[0x05:0x07]
+            != bytes(expected_result)
+            or int.from_bytes(
+                bytes(selected_fx.battle.gba_current_city_work_raw)[
+                    actor_class * 2:actor_class * 2 + 2
+                ],
+                'little',
+            ) != 0xFFFF
+            or not bool(
+                dict(selected_trace.get('unit_loop_08058064', {}) or {}).get(
+                    'same_side_support_runner_called',
+                    False,
+                )
+            )
+        ):
+            raise AssertionError(
+                f'0x0805815C class {actor_class} selected-city 0x080572A0 '
+                f'bridge mismatch: {selected_trace}'
+            )
+
+    for actor_class in (1, 2, 4, 5):
+        pre_cancel_fx = new_fixture(
+            human_owner=True,
+            bit20=True,
+            manual_candidates=True,
+            actor_class=actor_class,
+            actor_is_force_head=False,
+        )
+        pre_cancel_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+            pre_cancel_fx.state,
+            pre_cancel_fx.battle,
+        )
+        pre_cancel_trace = gba_battle_player_unit_no_city_exit_0805815c(
+            pre_cancel_fx.state,
+            pre_cancel_fx.battle,
+            int(pre_cancel_fx.target.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+            manual_preselector_result_080bf948=0xFF,
+        )
+        pre_cancel_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+            pre_cancel_fx.state,
+            pre_cancel_fx.battle,
+        )
+        if (
+            pre_cancel_trace.get('branch')
+            != 'bit20_manual_preselector_cancel_08058278'
+            or bool(pre_cancel_trace.get('applied', True))
+            or bool(
+                dict(pre_cancel_trace.get('selector_08057aa8', {}) or {}).get(
+                    'called',
+                    True,
+                )
+            )
+            or pre_cancel_after != pre_cancel_before
+        ):
+            raise AssertionError(
+                f'0x0805815C class {actor_class} preselector cancel mismatch: '
+                f'{pre_cancel_trace}'
+            )
+
+        city_cancel_fx = new_fixture(
+            human_owner=True,
+            bit20=True,
+            manual_candidates=True,
+            actor_class=actor_class,
+            actor_is_force_head=False,
+        )
+        city_cancel_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+            city_cancel_fx.state,
+            city_cancel_fx.battle,
+        )
+        city_cancel_trace = gba_battle_player_unit_no_city_exit_0805815c(
+            city_cancel_fx.state,
+            city_cancel_fx.battle,
+            int(city_cancel_fx.target.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+            manual_preselector_result_080bf948=0,
+            manual_city_selector_result_080bf7d8=0xFF,
+        )
+        city_cancel_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+            city_cancel_fx.state,
+            city_cancel_fx.battle,
+        )
+        city_selector = dict(
+            city_cancel_trace.get('selector_08057aa8', {}) or {}
+        )
+        if (
+            city_cancel_trace.get('branch')
+            != 'bit20_manual_city_selector_cancel_080580fa'
+            or bool(city_cancel_trace.get('applied', True))
+            or not bool(city_selector.get('called', False))
+            or int(city_selector.get('return_value', -1)) != 0
+            or bool(
+                city_selector.get(
+                    'apply_0805b044_0805c194_0805746c_called',
+                    True,
+                )
+            )
+            or city_cancel_after != city_cancel_before
+        ):
+            raise AssertionError(
+                f'0x0805815C class {actor_class} city selector cancel mismatch: '
+                f'{city_cancel_trace}'
+            )
+
+        supply_fx = new_fixture(
+            human_owner=False,
+            actor_class=actor_class,
+            actor_is_force_head=False,
+            actor_supply_bit=True,
+        )
+        supply_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+            supply_fx.state,
+            supply_fx.battle,
+        )
+        try:
+            gba_battle_player_unit_no_city_exit_0805815c(
+                supply_fx.state,
+                supply_fx.battle,
+                int(supply_fx.target.id),
+                scene_active_0201ce48=1,
+                scene_active_0201ce70=1,
+                prompt_cache_initialized_0200fdd0=1,
+            )
+        except ValueError as exc:
+            if '0x0040' not in str(exc):
+                raise AssertionError(
+                    f'0x0805815C class {actor_class} unexpected supply failure: {exc}'
+                ) from exc
+        else:
+            raise AssertionError(
+                f'0x0805815C class {actor_class} accepted supply-carry root'
+            )
+        supply_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+            supply_fx.state,
+            supply_fx.battle,
+        )
+        if supply_after != supply_before:
+            raise AssertionError(
+                f'0x0805815C class {actor_class} supply failure wrote partial state'
+            )
 
     no_candidate_fx = new_fixture(human_owner=False, bit20=True)
     no_candidate_before = battle_loop_module._battle_enemy_handler_state_snapshot(

@@ -493,13 +493,16 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   后的顺序经 `0x0805EA54 -> 0x08009924` 结算到当前战斗城市。两段完整 body、
   BL/caller/saved-LR 与 runtime-A/B、城市、active/linked ring、occupancy、init-work、
   battle/global/route/位置/朝向/RNG 差分均已固定。
-- `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的严格 class-3 退却入口已接入。bit `0x20`
-  清零范围是 class `3`、邻城全为敌方且 actor 是所属势力 raw `+0x00` 首将；
-  bit `0x20` 非零另接入自动或已委任的无城 primary，以及 primary 清空后处理
+- `0x08058EE8 -> 0x0805815C -> 0x08057AA8` 的 class `1/2/3/4/5` 退却入口已接入。
+  class `0` 由 `0x0805C558` 分到 `0x08057008`；其余 class 共用 `0x0805815C`。
+  bit `0x20` 清零可执行人工选城或通用无城 group exit；无城下层按
+  `0x08057A20 -> 0x0805E788 -> 0x08009040` live 结果选择 force-head/ordinary
+  apply。bit `0x20` 非零另接入自动、已委任或有显式人工返回的当前 mode，以及该 mode
+  清空后处理
   同侧 mode `1/2/4/5` non-primary support ring 的结果链；自动/委任与
   human/nondelegated city selector 均在声明范围内可执行。`0x08057A20` 后由
-  `0x08058064 -> 0x08057F54` 写
-  `[5]/[6]=00 02`。`0x08057D54/0x08057F54/0x08058064` 的完整 body、BL/caller、
+  `0x08058064 -> 0x08057F54` 按 side 写
+  `[5]/[6]=01 02` 或 `00 02`。`0x08057D54/0x08057F54/0x08058064` 的完整 body、BL/caller、
   preselector tag、selector `0/1` 返回和 side `0/1` result bytes 均有
   ROM/Unicorn/raw-diff 证据。manual preselector 取消与接受后的 city selector 取消
   已用显式 UI 返回接入，均零 gameplay 写入。manual 选城后的 `0x0805746C` 已覆盖
@@ -546,6 +549,15 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   和 route 不变均已固定。`0x08058BAC` class-0 current-root 桥复用同一 apply tail 并写
   `01 02`。末 root supply 失败与 dynamic→stable mixed 分支均由父级原子预演保持零写；
   dynamic 后转唯一候选/tag `0x0A`/无城等 mixed successor 仍开放，不能默认目标或退场。
+  class `1/2/4/5` focused raw matrix 的 no-city 子矩阵已逐类覆盖 actor 为/不为
+  所属势力首将；selected-city、support、取消与 supply 子矩阵使用 ordinary actor。
+  全矩阵固定 runtime-B class、current-city mode head、
+  `0x0803FF80` side、首轮/后续 `r3=0/1`、action-end、`0x080572A0`、support runner
+  与 result `[5:7]`。ordinary no-city 清 readiness、位置、兵力和 source head，按 side
+  插入 retired mode；force-head 由 `0x0805E42E/0x0805E530/0x0805E584/0x0805E590`
+  的 class→head→side 链另写 side completion。人工 preselector/city selector 取消均零 gameplay 写入，supply bit
+  `0x0040` 均由父级 state-copy 预演原子拒绝。no-city/cancel 不改变 runtime-A、city、
+  battle global、RNG 或 route-work。
   tag `0x0F` 中立空城连续 fixture 选中 candidate `[24,25,26]` 的 city `24`，固定
   owner/head `0xFF/0xFFFF -> 7/187`、force-city 尾追加、`0x080C0F04` 可见性网格
   `+0x33C: 0 -> 5`，并按 neutral/index-2/mark-1/结算前 bit-`0x20` gate 执行
@@ -555,10 +567,10 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   已固定。
   即时撤退的异 owner 非空城 fixture 同时固定不调用 `0x0800997E`、owner 与双方
   force-city chain 不变。
-- `0x08057AA8` 无可选退却城市时的 `0x08057A20(root) -> 0x0805E788` 局部分支
+- `0x08057AA8` 无可选退却城市时的 `0x08057A20(root) -> 0x0805E788` 通用分支
   已接入严格实现。`0x08057A20` 以 linked member 先、root 后的顺序调用
-  `0x0805E788(actor, destination_mode, 0, 0)`；member 走 `0x0805E6D0`，所属势力
-  raw `+0x00` 首将走 `0x0805E3FC`。active/retired 链、runtime-B 清理、readiness、
+  `0x0805E788(actor, destination_mode, 0, 0)`；每项由 `0x08009040` 决定所属势力
+  首将 `0x0805E3FC` 或 ordinary `0x0805E6D0` 下层。active/retired 链、runtime-B 清理、readiness、
   source-mode `+0x15` 饱和减 10、battle-init entry reset 与 `+0x178` sentinel、
   occupancy scene gate、side completion bit 和零 RNG/route 写入均有 ROM/Unicorn
   差分；正兵力 `0x0805E480` 与零兵力 `0x0805E4E4 -> 0x0805E2E0` 两支均已覆盖。
@@ -628,7 +640,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `+0x1A bit 0x20` 执行。`0x08058330` 菜单取消与无候选为零 gameplay 写入；菜单
   结果 `0` 执行 `0x0805B044 -> 0x0805C194 -> 0x0805ECA4`，准确发生 readiness
   清零、action-end、linked-root 战略结算和位置退出，facing、目标/命中/伤害/接触、
-  route-work 与 RNG 不变。非零选择有候选仍停在显式 `0x0805815C`；`0x08058D70`
+  route-work 与 RNG 不变。非零选择有候选进入已声明的 `0x0805815C`；`0x08058D70`
   的无候选与菜单取消为零写，菜单非零的 `0x0805899C` 待机武将子集路径已闭合。
   该路径按 `0x080583D0` human/nondelegated gate 消费人工 `0x080BF7D8` 或自动
   `0x08057944` 选城，并把 `0x080AF9BC` 的返回和 bitmap 分开处理；只对非零 bitmap
@@ -644,8 +656,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0805815C` 父链内 dynamic 后转 stable/tag-`0x0A`/无城等 mixed successor、以
-  class `1/2/4/5` 作为 primary actor 等其余分支，
+- `0x0805815C` 父链内 dynamic 后转 stable/tag-`0x0A`/无城等 mixed successor，
   `0x0804B7F4` 出阵 editor/materialize 和其余 primary 下层结果本体；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper、
   落雷 raw slot 7 与 2C85C 七个 handler 已接入，不能据此宣称 primary 行动选择或

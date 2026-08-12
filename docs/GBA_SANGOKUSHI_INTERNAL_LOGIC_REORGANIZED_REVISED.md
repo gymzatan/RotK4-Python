@@ -6865,11 +6865,11 @@ return 1
         `0x0200FA3C`。`0x08032EF0/0x0802C85C` 两个 dispatcher 本体也不拥有这些
         动作写入。2C85C 的七个 table handler 已分别接入并把副作用归属到 handler；
         32EF0 的 11 个 primary 顶层 wrapper 与落雷 raw slot 7 已可执行。
-        `0x0805815C` 中 class 3 无城势力首将分支及 bit `0x20` 非零时的
-        primary-ring、自动/委任或人控非委任同侧 non-primary support-ring、result-byte
-        连续链已经可执行；
+        `0x0805815C` 中 class `1/2/3/4/5` 的人工取消、选城与通用无城 group-exit，
+        以及 bit `0x20` 非零时的当前 mode、自动/委任或人控非委任同侧 non-primary
+        support-ring、result-byte 连续链已经可执行；
         `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
-        声明范围也已可执行；其余 `0x0805815C` 分支和
+        声明范围也已可执行；`0x0805815C` 的 mixed successor 其余分支和
         `0x0804B7F4` 出阵 editor/materialize 仍开放。三条停战谈判已经由同一 executable
         bridge 进入精确 handler；AE20 只拥有已闭合的
         `[5]/[6]` 结果转换
@@ -10827,11 +10827,12 @@ while True:
       `0x0804BC0C/0x0804BD64` 和 `0x0804BD8C` context target bridge 已接入，
       其中 `0x0804B338/0x0804B5FC/0x0804B614/0x0804BAC4` 与 `0x08032EF0`
       11 个 primary 顶层 wrapper、`0x08056340` 落雷、三条停战谈判与
-      `0x08057008` 即时撤退已接入；`0x0805815C` 的 class 3 无城势力首将分支，
-      以及 bit `0x20` 非零时 primary 清空后自动处理同侧 non-primary support ring、
+      `0x08057008` 即时撤退已接入；`0x0805815C` 的 class `1/2/3/4/5` 人工
+      取消、选城与通用无城 group-exit，以及 bit `0x20` 非零时当前 mode 清空后
+      自动处理同侧 non-primary support ring、
       再写 result bytes 的父链也已接入；
       `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
-      声明范围也已接入。仍开放的是 `0x0805815C` 的其余分支、
+      声明范围也已接入。仍开放的是 `0x0805815C` 的 mixed successor 其余分支、
       `0x0804B7F4` 出阵 editor/materialize 和其余 primary
       下层结果本体；
       `0x0802C85C` 的七个具体 handler 已可执行，但这只闭合 enemy-target apply
@@ -14635,16 +14636,17 @@ epilogue:
     `0x08040340(mode,0)` 退出判定，并同步 runtime-B raw mirror
   - `退却` 会按 current-city work `+0x10` 与 `0x0805C558(selected,0)` 精确选择
     `0x08057008 / 0x0805815C / 0x08058E28`；`0x08057008` 已执行原生确认门、
-    mode-ring/selected 分流、action-end 与战略城市结算。`0x0805815C` 在 class 3、
-    邻城全为敌方且 actor 为所属势力首将时可继续执行
-    `0x08057AA8 -> 0x08057A20`；bit `0x20` 非零还会在 primary ring 清空后调用严格
+    mode-ring/selected 分流、action-end 与战略城市结算。`0x0805815C` 在 class
+    `1/2/3/4/5` 均可继续执行人工取消、选城或
+    `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 通用无城 apply；bit `0x20` 非零还会在
+    当前 mode ring 清空后调用严格
     `0x08057F54` 处理自动/委任或人控非委任的同侧 non-primary ring，再写 result
     bytes。`0x08058E28`
     二级分派和 `0x08058330` 完整控制流已执行；`0x08058D70` 无候选/取消、菜单非零的
     `0x0805899C` 待机武将子集，以及菜单零的
     `0x080585C0 -> 0x08058BAC` 全军 outer/shared/current-primary 桥均已执行。后继进入
     人控 non-primary support selector 时消费独立有序输入；缺失或多余输入在首写前
-    拒绝。其余 `0x0805815C` 分支仍必须显式提供下层 trace
+    拒绝。mixed successor 等其余 `0x0805815C` 分支仍必须显式提供下层 trace
   - `出陣` 执行 `0x08040AC0 / 0x08040834` 容量、`0x0803DD7C` 配置格、
     `0x0800A9E4` 显式候选及 `0x08007AB4(...,0x80)` 过滤；非空时
     `0x0804B7F4` editor 结果仍必须显式提供
@@ -14978,9 +14980,9 @@ city_soldiers_100 = sat_add_u16(city_soldiers_100, q, 9999)
 - 因而这里闭合的是 **11 个 primary 顶层 wrapper、落雷 raw slot 7、三条停战谈判、
   `0x08057008` 即时撤退、
   `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
-  声明范围、`0x0805815C` 的严格
-  无城势力首将及自动同侧 support 父链与 32EF0 executable bridge**；`0x0805815C`
-  的其余分支和出阵 editor/materialize
+  声明范围、`0x0805815C` 的 class `1/2/3/4/5` 人工取消、选城、通用无城
+  group-exit 及自动同侧 support 父链与 32EF0 executable bridge**；`0x0805815C`
+  的 mixed successor 其余分支和出阵 editor/materialize
   仍未闭合。缺少尚未闭合边界的明确下层结果时 Python 直接报错，不会另选命令或补默认结果。
 
 - `0x08032B44(command_id)`：
@@ -17992,20 +17994,23 @@ if choice != 0xFFFF:
   - `0x08057F54` same-side non-primary ring retreat：按 runtime-B mode-next 链扫 mode `0..5`，跳过 primary mode `0/3`，对同 side 条目先保存 next，再以 linked-root active-head bit 决定是否走 `0x08057AA8`；自动/委任与人控非委任的 mode `1/2/4/5` support root 均已严格接到有城 `0x0805746C`、人工取消或无城 `0x08057A20 -> 0x0805E788`，并已由 `0x0805815C/0x08058064` 在 primary 清空后按原生顺序调用、返回后才写 result bytes；ordinary mark-0 root 的 linked members 先由 `0x080572A0` 反向写回全部摘链，root 到达 `0x0805E788` 时 `+0x0E=0xFFFF`，故只对剩余同 mode successors 消费独立 `0x080AF594` 索引，不会从该 caller 进入 `0x0805DAC4/0x080BFF08`
   - `0x08022EE4 -> 0x08024B18/0x08024C40/0x08024D68 -> 0x08031CA8` targeted `寝返り`
 
-#### 玩家退却命令进入无城势力首将整组退场：`0x08058EE8 -> 0x0805815C -> 0x08057AA8`
+#### 玩家退却命令进入 class-keyed retreat tail：`0x08058EE8 -> 0x0805815C -> 0x08057AA8`
 
 当前可连续执行的严格上层桥要求 current-city work `0x0200F3EC+0x10` 非零，
-`0x0200FA3C` 所选武将的 `0x0805BC24` battle class 为 `3`，该武将
-由下一节已闭合的所属势力首将路径处理。bit `0x20` 清零时，无可选本方/中立邻城
-直接进入单 primary 无城退出；bit `0x20` 非零时，manual 取消、manual 选城、稳定
-same-mode successor，以及 primary 清空后的同侧 non-primary support runner
-分别在本文声明的严格范围内执行。current-city work `+0x10 == 0` 时的
+`0x0200FA3C` 所选武将的 `0x0805BC24` battle class 非 `0`。class `1/2/3/4/5`
+全部由 `0x0805815C` 处理；class `0` 才被 `0x0805C558(actor,0)` 分到
+`0x08057008`。bit `0x20` 清零时，无可选本方/中立邻城直接进入该 class 当前 root
+的无城退出；bit `0x20` 非零时，manual 取消、manual 选城、已声明的 same-mode
+successor，以及当前 mode 清空后的同侧 non-primary support runner 分别在本文声明的
+严格范围内执行。无城 apply 不以 class 代替角色判断：`0x08057A20` 调
+`0x0805E788` 后由 `0x08009040` 的 live 势力首将结果选择 force-head 或 ordinary-root
+下层。current-city work `+0x10 == 0` 时的
 `0x08058E28 -> 0x08058330` 控制、menu-result `0` apply 与
 `0x08058D70 -> 0x0805899C` 待机武将子集和
 `0x08058D70 -> 0x080585C0 -> 0x08058BAC` 全军 outer/shared/current-primary apply
 也已闭合。`0x08057F54` 的人控非委任 support selector 已在下文声明范围内闭合；这里
-仍不包含 `0x0805815C` 以 class `1/2/4/5` 作为 primary actor、resource-carry 或其他
-未声明分支。support mark-0 的初始 linked group 由 `0x080572A0` 按 member-first 顺序
+仍不包含 resource-carry、dynamic 后转其他 selector family 等未声明分支。support
+mark-0 的初始 linked group 由 `0x080572A0` 按 member-first 顺序
 在 root apply 前清空，因此本 caller 不到达 linked replacement。
 
 `0x08058EE8` 没有直接 BL caller；它由 primary command 表以 Thumb 指针间接进入。
@@ -18129,6 +18134,27 @@ head 为 `0xFFFF` 时，原生调用 `0x08057F54(side)`，随后只把
 `0x0200F450[5:7]` 从测试哨兵 `A5 A6` 改为 side `1 -> 00 02`、side `0 -> 01 02`，
 其余 EWRAM 不变。空 support-ring 例确认 side `1` 只向 mode `4/5` 请求 head，
 side `0` 只向 mode `1/2` 请求 head。
+
+class `1/2/4/5` 的 focused raw matrix 直接以 runtime-B `+0x1A` 编码
+`((class+1)<<8)` 建立各自的 `0x0200F3EC + class*2` mode head；no-city 子矩阵分别
+覆盖 actor 为/不为所属势力首将，selected-city、support、取消与 supply 子矩阵使用
+ordinary actor。四类均从 `0x08058F1E` 进入同一 `0x0805815C`，首轮 selector
+`r3=0`；无城时 `0x08057A20 -> 0x0805E788 -> 0x08009040` 依次执行 linked member
+和 force-head 或 ordinary root apply。`0x0805E3FC` 也不存在 primary-mode 限制：
+`0x0805E42E` 读取 actor class，`0x0805E530` 以该 class 取 fresh mode head，
+`0x0805E584` 把同一 class 传给 `0x0803FF80`，`0x0805E590` 再调用
+`0x0803EDE0(side,1)` 写 side completion。class `1/2` 经 `0x0803FF80` 得 side `0`、退场 mode `3`，
+class `4/5` 得 side `1`、退场 mode `0`。bit `0x20` 非零时首轮及同侧 support 的
+后续 selector 分别使用 `r3=0/1`，当前 mode 与 support mode 清空后才在
+`0x0805811A` 写结果：side `0 -> [5:7]=01 02`，side `1 -> [5:7]=00 02`。
+ordinary 与 force-head 无城 fixture 均逐类确认 source/retired head、readiness、
+坐标/兵力清理和 side completion 的角色差异；人工选城逐类确认
+`0x0805B044 -> 0x0805C194` 先清 readiness，再由
+`0x0805746C -> 0x080572A0` 逆序处理 mark；preselector `0xFF` 与 city selector
+`0xFF` 均为零 gameplay 写入。四类 supply bit `0x0040` 均在父级 state-copy 预演中
+原子拒绝，不代选城市、退场模式或 lower apply。上述 no-city 和 cancel fixture 不推进
+RNG、不改变 route-work、runtime-A、city table 或 battle global；selected-city fixture
+只按既有 pursuit/settlement 规则消费 RNG 和写对应 raw 状态。
 
 同 mode 后续 root 与 non-primary ring 的最小原生探针另固定以下时点：
 
@@ -18525,38 +18551,41 @@ route、结果与 RNG 差分；member mark `0` 的 linked detach/retired-tail ap
 `0x0805E6D0` 原始分支，不借用 root group-exit。第四项 fixture 在 action-end、RNG
 和全部 gameplay 写入前严格拒绝，避免把原生三项工作区后的内存当成可扩展列表。
 
-当前 Python 还严格接入会改变 gameplay 状态的 bit `0x20` 非零父分支：class `3`，
-actor 是该 mode 唯一 root，owner-human gate 为假或 linked-root delegated bit
-`0x10` 非零，邻城没有本方/中立候选，actor 是所属势力首将且 supply-carry
-bit `0x0040` 清零。同侧 support mode `4/5` 可为空，也可包含严格
+当前 Python 还严格接入会改变 gameplay 状态的 bit `0x20` 非零父分支：selected
+class 可为 `1/2/3/4/5`，actor 是该 mode 当前 root，owner-human gate 为假、linked-root
+delegated bit `0x10` 非零，或由人工 selector 提供精确返回。邻城没有本方/中立候选时，
+actor 由 live `0x08009040` 决定走所属势力首将或 ordinary-root apply，supply-carry
+bit `0x0040` 必须清零。同侧 support mode `1/2/4/5` 可为空，也可包含严格
 `0x08057F54` 已接受的自动/委任或人控非委任 active/inactive root。执行顺序为：
 
 ```text
 0x0805815C
   -> 0x08058064(flag=0)
   -> 0x08057AA8(actor, city_list, text, 1)
-  -> 0x08057A20 member-first/root-last group exit; return 1
-  -> 0x0803FE9C(3) == 0xFFFF
-  -> 0x08057F54(1), scan/apply mode 4/5 support roots
-  -> 0x0200F450[5] = 0
+  -> 0x08057A20 -> 0x0805E788 -> 0x08009040 dispatch; return 1
+  -> 0x0803FE9C(selected_class) == 0xFFFF
+  -> 0x08057F54(side), scan/apply same-side non-primary support roots
+  -> 0x0200F450[5] = 0 if side == 1 else 1
   -> 0x0200F450[6] = 2
 ```
 
-focused raw diff 断言空 support 形态除已闭合 `0x08057A20` 的 runtime-B、active/
-retired 链、occupancy、battle-init 与 side-completion 写入外，只新增 result bytes
-`+5/+6`；非空 support 形态另只包含 strict runner 下层已经声明的写入。父级 copy
+focused raw diff 逐类断言空 support 形态只包含 `0x08057A20` ordinary 或 force-head
+下层声明的 runtime-B、active/retired 链、occupancy、battle-init 写入，以及最终 result
+bytes `+5/+6`；只有 force-head 下层写 battle `+0x08` side-completion bit。非空 support
+形态另只包含 strict runner 下层已经声明的写入。父级 copy
 preflight 保证 support 的后段失败不会留下 primary 部分写入，且不改变 RNG/route
 次序。support mode `1/2/4/5` 的 human/nondelegated city selector、linked-group
 member-first writeback 与 ordinary mark-0 多后继人工选择已闭合；该父链中的 dynamic
-metric 后仍有同 mode 后继、以 class `1/2/4/5` 作为 primary actor
-和 supply-carry 仍显式开放，严格实现会在第一处 gameplay 写入前拒绝这些边界；零
+metric 后转 stable/tag-`0x0A`/无城等 mixed successor 和 supply-carry 仍显式开放，
+严格实现会在第一处 gameplay 写入前拒绝这些边界；零
 active candidate 已判定为原生错误状态（见 DBFC count==0 小节），同样在首写前拒绝。
 
-#### 无可选退却城市时，所属势力首将整组离开战场：`0x08057A20 -> 0x0805E788`
+#### 无可选退却城市时的通用 group exit：`0x08057A20 -> 0x0805E788`
 
 当前已闭合的严格边界是 `0x08057AA8` 在无目标城分支调用的
-`0x08057A20(root)`，且 root 同时满足 `0x08009040(root) != 0`、
-runtime-B `+0x1A bit 0x0040` 未置。`0x08057A20` 的全 ROM direct caller 只有
+`0x08057A20(root)`，且 runtime-B `+0x1A bit 0x0040` 未置。root 是否为
+所属势力首将不是入口前提，而是在每次 `0x0805E788` 内由 `0x08009040` 决定
+force-head 或 ordinary lower apply。`0x08057A20` 的全 ROM direct caller 只有
 `0x08057CB8`、`0x08057CD2`。它先调用 `0x0805BD18(root)`；结果等于 `1` 时
 destination mode 为 `0`，否则为 `3`。随后在调用前保存 `linked-next`，按
 runtime-B `+0x0E` 次序对每个 member 调用
@@ -19155,21 +19184,23 @@ replacement/remaining linked member、occupancy、retired ring、runtime-B chang
 | `0x080BB178..0x080BB1E4` | `b2aee11b2d470a461450d6df397ea39b23ba15a812cbca8c340d1f117304f2ea` |
 | `0x080BB5F4..0x080BB660` | `741ee9da7ffb4a918d9c75a29e56e904391fa07fa41f8ecc3b21c40f3c1a2325` |
 
-Python 严格实现为
-`gba_battle_force_head_no_city_group_exit_08057a20()`；它在任何写入前验证
-raw/object/BattleUnit 镜像、linked/active/retired 链、mode、零或正兵力、scene flag 和
-供粮位。循环、重叠、缺失镜像、runtime-B `+0x1A bit 0x0040` 已置或未闭合形态
-均硬失败且零部分写入。
+Python 由通用 `_battle_no_city_group_exit_apply_08057a20()` 对 live root 执行
+`0x08009040` 分派；force-head 子支复用
+`gba_battle_force_head_no_city_group_exit_08057a20()`，ordinary 子支严格按 linked
+member-first、root-last 调用既有 `0x0805E6D0/0x0805E5AC/0x0805E618` apply。两支都在
+任何真实写入前验证 raw/object/BattleUnit 镜像、linked/active/retired 链、mode、scene
+flag 和供粮位；ordinary group 还在 state copy 上预演完整成员顺序。循环、重叠、缺失
+镜像、runtime-B `+0x1A bit 0x0040` 已置或未闭合形态均硬失败且零部分写入。
 `battle_gameplay_audit.py` 的 focused fixture 覆盖 mode 0/3、单 root、一个/两个
 member、active 链头/中段、既有退场链、scene flag 两值、init entry reset、
 其他 active root `+0x15: 0x32 -> 0x28`，并逐项断言 runtime-A、全局、RNG 与
-route-work 无变化。`0x0805815C` 中上述 class 3 无城入口及 bit `0x20` 非零时的
-primary、自动/委任或人控非委任同侧 support、result-byte 父链已经接入；
+route-work 无变化。`0x0805815C` 中 class `1/2/3/4/5` 无城入口、人工选城/取消及
+bit `0x20` 非零时的当前 mode、自动/委任或人控非委任同侧 support、result-byte 父链
+已经接入；
 `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
-声明范围也已接入。`0x0805815C` 其余分支、runtime-B
+声明范围也已接入。`0x0805815C` 的 mixed successor 其余分支、runtime-B
 `+0x1A bit 0x0040` 资源搬运、
-`r2/r3 != 0`、普通 root 的 supply-carry、`0x0200FDD8 != 0`、class `1/2/4/5`
-与完整战场 COM 仍保持
+`r2/r3 != 0`、普通 root 的 supply-carry、`0x0200FDD8 != 0` 与完整战场 COM 仍保持
 开放，不能把本局部闭合表述为战争整体完成。零 active candidate 下游已判定为原生
 错误状态（见 DBFC count==0 小节），严格实现在真实首写前拒绝。
 
