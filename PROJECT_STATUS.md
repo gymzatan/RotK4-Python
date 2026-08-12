@@ -324,11 +324,17 @@ runtime 结果。
 
 ### 战斗
 
-- terrain layer 和 battle resource loading。
-- 初始部署和 unit construction；COM `war_launch` 的 init-work defender 行现按每侧部署
-  UNIT 上限 `GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5`（packet `0x41` unit_cap）生成，与
-  materialize 的 `_city_defender_rows(cap=5)` 一致，使 mode-ring `0x0805A890` 链在最后
-  一个已物化 root 处终止，不再指向未部署的驻将。
+- terrain layer 和 battle resource loading；`0x080474BC..0x08047538` 选出的
+  payload 解压到 `0x02030000`，`0x080BAEFC` 只执行 VRAM 图形传输，不再被当作
+  `0x020221FC` init-work 底板。
+- 初始部署和 unit construction；COM `war_launch` 要求 caller-owned 精确 `0x280`
+  raw，并按 `0x080B7FAC -> 0x0805A924 -> 0x080BB178` 只为每个 packet row root
+  做首空 init-entry 插入。defender row 仍按每侧部署 UNIT 上限
+  `GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5`（packet `0x41` unit_cap）生成，与 materialize
+  的 `_city_defender_rows(cap=5)` 一致；linked member 不占 init entry。
+- fresh scenario 的 init-work 零块由
+  `0x080000C0 -> 0x0807F55C -> 0x0800020C` 的 DMA3 全 EWRAM 清零显式物化；
+  normalize 对缺块保持缺失、对非空短块报错，不能替 war launch 或保存态补零。
 - route generation 和 movement acceptance。
 - contact handling、persistent status、weather 和 wind state。
 - battle scene loop、玩家命令、结算和 save/resume。
@@ -835,7 +841,10 @@ runtime 结果。
 
 - ROM-anchored strategic audit：`227/227`，其中新增 settlement equipment helper
   固定 `0x080A9550/0x080A963C/0x080A9734` 的 body/BL、ROM 静态 cap 和饱和写回。
-- ROM-anchored battle gameplay audit：`93/93`；其中
+- ROM-anchored battle gameplay audit：`94/94`；其中新增 init-work provenance
+  fixture 固定开机 EWRAM producer、normalize 不补零、图形 resource 分离、
+  `0x080BAE44` 写入范围、strict raw ownership 和
+  packet row-root 首空插入；其余既有用例继续通过。其中
   `audit_defection_promise_broken` 与
   `audit_auto_targeted_defection_promise_broken_08031ca8` 固定
   `0x08031D1A..0x08031D3E` 的三次 runtime-B 写入：`+0x01=0xFF`、
@@ -919,8 +928,8 @@ runtime 结果。
   消火 executable state diff；落雷 raw slot 7 与三条停战 handler 已执行；缺失其余
   撤退深层分支或出阵 editor 结果均严格报错。
 - unresolved-battle 四语言 save/load/resolve 通过；strict save/schema regression
-  `4/4`，package reproducibility `4/4`；新增 raw mirror 字段的
-  encode/decode/re-encode 闭合。
+  `4/4`，package reproducibility `4/4`；generic synthetic state 的缺失 init-work
+  保持为空，fresh scenario 则由开机 producer 物化，encode/decode/re-encode 闭合。
 - strategic COM focused smoke：`problem_count 0`；受版本控制 Python in-memory
   compile：`110/110`。
 - fixed-seed target-slot long-run：`gba_turn_regression.py --target-slots` 已完成六剧本
@@ -950,7 +959,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `93/93`、strategic audit `227/227`、四语言 battle UI、四语言
+- battle gameplay `94/94`、strategic audit `227/227`、四语言 battle UI、四语言
   interactive flow 和四语言 battle save/load audit 通过；全部 110 个受版本控制 Python
   文件的 in-memory compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。
@@ -959,19 +968,21 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   `0x0803FE9C` fresh-head、共同 `0x0805DCEE` apply、state-copy/commit 提示和 RNG 等同。
   缺失第二项、多余第三项、下层 `0xFFFF` 或越界 index 均在真实 gameplay 首写前失败，
   runtime-A/B、城市、battle/init/global、单位、route-work 和 RNG 零变化。
-- `gba_battle_ai_regression.py` 当前在 scene-loop fixture 因 battle init-work raw
-  mirror 未物化而被 `0x0804C818` 严格路径拒绝；command corpus 的 0x64-byte
-  current-city-work raw 已显式物化，target-resolution 边界不负责合成剩余 mirror，
-  也不添加 fallback 掩盖。
+- `gba_battle_ai_regression.py` 的 scene-loop fixture 已用非零、可辨识的 raw 输入显式
+  执行 `0x080BAE44`，再经 packet-root 插入链物化 init-work，因此已越过
+  `0x0804C818`。当前下一处严格失败是 `0x0804CE28 -> 0x0804AE20` 要求的
+  `0x0200F450` exact `0x1F8` current-battle-work raw mirror 缺失；没有用零表或
+  默认结果掩盖。
 - `gba_battle_resource_regression.py` 因本地提取素材
   `data/battle_terrain_resources/resource_02D.bin` 缺失而失败；不把该二进制素材提交
   到协作仓库。
 - `war_flow_ui_audit.py` 的中简、中繁、日文、英文全部战争入口与资源写回通过。
 - 68 个根级脚本的 source py_compile 和 package import 均通过；package manifest
   `scripts=68, expected=4/4`。
-- source-only entrypoint 为 `12/19`；七个红项是 quality-corpus、playthrough、
+- source-only entrypoint 最近一次完整矩阵为 `12/19`；七个红项是 quality-corpus、playthrough、
   RNG-fixture、WRAM-snapshot、save-payload、battle-AI 和 manual-parity；其中
-  battle-AI 是上述 init-work raw mirror 缺失，save-schema 为 `4/4`。
+  battle-AI 的独立直跑现停在上述 `0x1F8` current-battle-work raw 缺失，
+  save-schema 为 `4/4`。
 - source entrypoint matrix 当前为 `2524` bytes /
   `664795207e2e1e8eb02ecb32046208b6dd5c6c6d466b6d0c3b648a6a2ab0cc2d`，与
   expected `2403` bytes /

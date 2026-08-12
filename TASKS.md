@@ -30,27 +30,27 @@
 
 ## 当前迭代
 
-- 本轮闭合 `0x08031CA8 -> 0x08031D1A..0x08031D3E` 的寝返り承诺破裂尾部。ROM
-  直证为 `0x08007144(target,0xFF)` 写 runtime-B `+0x01`、
-  `0x08007B58(target,0x0100)` 清 runtime-B `+0x08 bit 0x0100`、
-  `0x08007D24(target,0)` 将 runtime-B `+0x08 mask 0x0070` 写零；该分支不写
-  runtime-A owner、战略 `force_id/city_id` 或 `BattleUnit.force_id`。
-  `0x08031CA8..0x08031D80` 的 216-byte 完整 body hash 和 13 个 BL 顺序已进入
-  ROM anchor audit。
-- 已删除旧的“破约即脱离势力/城市”错误投影；玩家与 COM targeted 寝返り共用
-  同一 strict apply tail，同步 runtime-B object/中央表 `+0x01/+0x08`。
-  `0x08008F24/0x08008F4C` 分别读 runtime-B `+0x08` 的 `0x0008/0x0100`，
-  `0x08007110` 读 `+0x01`；不再读 runtime-A `item_flags`。
-- 实际验证：ROM anchor + 离间 focused `4/4`；battle gameplay `93/93`；
-  `--forbid-rom` 六剧本 `72` 个月、`5/5` manifest 通过，RNG 调用
-  `154471`；`--target-slots` 六剧本 `216` 个月、`4/4` manifest 通过，
-  planner `4108`、决策 `2140`、RNG 请求 `614049`，五类 slot/raw/chain
-  invariant 均为 `0`。旧 actor `force_id=-1` 和 officer 57 chain cycle 均为同一
-  错误脱离写入的下游污染，不再是开放边界。
-- 下一个可执行边界：`gba_battle_ai_regression.py` 已进入 scene loop，当前严格
-  失败于 battle init-work raw mirror 未物化。须从首次读取点、生产 caller、
-  初始包和内存差分闭合，不得合成默认 raw 记录。其余战场 COM 行动优先级、
-  失败分支和 battle-end 语义仍开放。
+- 本轮已闭合 `gba_battle_ai_regression.py` scene-loop 的 battle init-work raw
+  provenance。ROM 直证固定 `0x080000C0 -> 0x0807F55C -> 0x0800020C` 的开机
+  DMA3 全 EWRAM 清零、`0x080474BC..0x08047538` 的 resource load、
+  `0x080BAEFC` 的 VRAM 传输实参及其忽略 caller `r0`，并固定
+  `0x080BAE44/0x080BAEA0` 写入范围、`0x080BAF68` 的 officer-only predicate 与
+  `0x080B7FAC -> 0x0805A924 -> 0x0805A8E0 -> 0x080BB178` row-root 首空插入。
+- war launch 现只接受 caller-owned exact `0x280` raw；图形 payload 不再作为
+  init-work，linked member 不占 entry，fresh root `+0x0A` 保持零，缺 raw 直接
+  报错。Q09 fixture 用可辨识的非零 raw 先执行 `0x080BAE44` 再插入双方 root，
+  没有零表、当前单位或默认战斗参数 fallback。
+- fresh scenario 通过显式 `0x0800020C` lifecycle producer 物化初始零块；normalize
+  对缺块保持缺失，对非空短块直接报错，不再静默填充。保存态、运行中状态和 war
+  launch 不会调用开机 producer。
+- 实际验证：init-work provenance focused `OK`；ROM-anchored battle gameplay
+  `94/94`；battle-init smoke `problems=[]`；war launch matrix `checked=210`。
+  strict save/schema 在本机两个可用解释器上均为 `4/4`，tracked Python
+  in-memory compile 为 `110/110`，package reproducibility 为 `4/4`。
+  Q09 已越过 `0x0804C818`，下一处严格失败是
+  `0x0804CE28 -> 0x0804AE20` 要求 exact `0x0200F450` `0x1F8` current-battle-work
+  raw，而 fixture 当前长度为零。该 raw 的真实生产链是下一轮边界；不得直接填零或
+  生成默认 winner/state。
 
 ## 协作仓库状态
 
@@ -407,7 +407,7 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   父级 supply 失败保持首 root/result 零写。dynamic metric 分支每次按 live city raw
   `+0x16` 重选并以最后一个并列最大值胜出；fixture 固定预检 city `24`、首 root
   结算后实际改选 city `22`，以及 supply 失败的父链原子性；完整 battle gameplay
-  audit `93/93` 通过。non-terminal/linked
+  audit `94/94` 通过。non-terminal/linked
   mark `0`、无城或 dynamic metric 后仍有 mode 后继、class `1/2/4/5` 和
   `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
@@ -551,8 +551,9 @@ battle appear-bushou troop gauge 0x080273A8 -> 0x0805AD1C +0x12 (materialize wri
 battle initial-deployment root troop gauge 0x080B7FAC -> 0x080B81A6 -> 0x0805AD1C (second row loop reads only triplets[row][0], multiplies packet +0x28 halfword by 100 as u16, writes visible root +0x12 to table/object; linked members remain zero; undamaged defender pursuit preflight matches): OK
 battle waiting-officer retreat 0x080588EC (0x08058BAC 0x0800A9E4(0x10) list + MAKE_AWAY 0x08026590 route through 0x080588EC: 0x080097AC unlink -> 0x0805CD38 reset (+0x12=0, x/y=FF, mode/linked-next=FFFF, +0x14/+0x15/+0x16=0, linked-root=self, unit_soldiers preserved) -> 0x0805BC70(officer,0) class 0 (+0x1A=0x0100) -> 0x0805746C pursuit; reserve takes no pursuit casualties, +0x12==projection==0): OK
 battle occupancy deployed-units-only 0x0802F7B4 (occupancy grid 0x0200F466 written per-unit by 0x0803E078 get_unit_xy is deployment-based; _occupied_by_xy == battle.units; non-deployed reserve with stale battle_runtime_x/y/b12 attributes OR stale runtime-B record is never on the map; gba_battle_local_enemy_list 0x0804D724 never offers a unit-less candidate to the automatic 0x0802F7B4 scan): OK
-battle gameplay audit: 93/93 OK
-battle AI regression: FAILED, command corpus reaches scene loop after exact 0x64-byte current-city-work fixture; scene-loop battle init-work raw mirror not materialized
+battle init-work provenance 0x0800020C/0x080474BC/0x080BAE44/0x080BAEFC/0x080BAF68/0x080B7FAC->0x0805A924->0x080BB178 (power-on EWRAM producer; graphics payload separate; exact caller-owned raw; row-root-only first-empty insert; fresh +0x0A preserved; normalize does not synthesize a block): OK
+battle gameplay audit: 94/94 OK
+battle AI regression: FAILED, init-work raw is now materialized through explicit 0x080BAE44 + packet-root insertion; next strict boundary is missing exact 0x1F8-byte 0x0200F450 current-battle-work raw at 0x0804CE28 -> 0x0804AE20
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
@@ -562,14 +563,14 @@ all-scenario full-game regression: FAILED, completed=0/6, max_months=600
 tracked Python in-memory compile: 110/110
 ```
 
-本轮实际重跑：ROM anchor + 离间 focused `4/4 OK`；battle gameplay `93/93` 且最终总审计
-OK；`gba_turn_regression.py --forbid-rom` 六剧本 `72` 个月、`5/5` manifest
-通过；`gba_turn_regression.py --target-slots` 六剧本 `216` 个月、`4/4`
-manifest 通过，五类 slot/raw/chain invariant 均为 `0`。两个长期 baseline 在
-连续两次相同输出后更新。war-flow UI 四语言、war launch matrix
-`checked=210`、battle save/load 四语言、save/schema `4/4`、受跟踪 Python
-in-memory compile `110/110` 均通过。`gba_battle_ai_regression.py` 仍按既有边界
-失败于 scene-loop init-work raw mirror 未物化；本轮没有用 fallback 掩盖。
+本轮实际重跑：init-work provenance focused `OK`；battle gameplay `94/94`；
+battle-init smoke 无问题；war launch matrix `checked=210`；strict save/schema
+`4/4`；tracked Python in-memory compile `110/110`；package reproducibility `4/4`。
+长期战略矩阵仍引用最近一次
+已验证 baseline：`--forbid-rom` 六剧本 `72` 个月、`5/5` manifest，
+`--target-slots` 六剧本 `216` 个月、`4/4` manifest、五类 invariant 均为 `0`。
+`gba_battle_ai_regression.py` 已越过 init-work，当前在 `0x0804AE20` 所需 exact
+`0x1F8` current-battle-work raw 缺失处严格失败；本轮没有用 fallback 掩盖。
 
 干净协作仓库直接结果：
 

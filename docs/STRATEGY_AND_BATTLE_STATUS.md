@@ -328,6 +328,19 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   截为 `u16`，再调用 `0x0805AD1C(root, troops)`。Python 主物化现同步每个可见
   root 的 runtime-B `+0x12` 中央表/object 镜像；linked member 保持第一轮
   `0x0805CD38` 写入的零，未部署预备武将不进入该写入。
+- 同一个 row-root 尾部经 `0x0805CC94 -> 0x0805A924 -> 0x0805A8E0 ->
+  0x080BB178` 插入 `0x020221FC` 首个空 real entry；col 1/2 linked member 不占
+  init entry，fresh entry `+0x0A` 保持零，之后才由 `0x0804C818 -> 0x080BB660`
+  按 readiness 激活。war launch 必须提供 caller-owned exact `0x280` raw，不能从
+  图形 resource 或默认零表合成。
+- fresh scenario 的 caller-owned raw 来自明确的开机生命周期：
+  `0x080000C0 -> 0x0807F55C -> 0x0800020C` 以 DMA3 control `0x85010000`
+  清空完整 `0x02000000..0x0203FFFF`。场景构造器显式物化该零块；normalize 对缺块
+  保持空、对短块报错，保存态和运行中路径不得重放开机事件。
+- `0x080474BC..0x08047538` 的 selected resource 解压到 `0x02030000`；
+  `0x080BAEFC` 忽略 caller 传入的 `0x020221FC`，以
+  `(4,0x280,0xA0,0x02030000)` 进入 VRAM 传输 helper。该 payload 与 init-work
+  已在 runtime 和审计中分离。
 - `0x08040834(mode,0)` 候选按 `0x08023594` 分值经 `0x0800BEF4` 稳定降序；
   相等项保持 ring 原顺序。
 - `0x08023780` 依次检查 readiness、linked-root active-head bit、`0x2000`、`0x0800`、

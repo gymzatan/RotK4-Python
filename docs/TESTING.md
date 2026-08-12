@@ -132,7 +132,7 @@ turn-order 接入和零 RNG 消耗。
 完整 body/BL、`0x081E3938` gate-cap table 和 stage reset 窗口；fixture 覆盖双方
 ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-zero selector `4`、
 海战短路、raw 差分、alias 分叉、RNG/route-work 不变和 caller 返回转换。当前结果为
-battle `93/93`、strategic `227/227`。寝返り fixture 另固定
+battle `94/94`、strategic `227/227`。寝返り fixture 另固定
 `0x08031CA8 -> 0x08031D1A..0x08031D3E` 破约分支对 runtime-B
 `+0x01/+0x08` 的三次 object/中央表同步写，manual/COM 共用尾部、
 runtime-A owner、战略势力/城市和战场 unit owner 不变，以及后续
@@ -217,11 +217,15 @@ apply tail 在 selector 与首个 `0x0805BF08` 之间无 `0xFFFF` 守卫、`0x08
 落到 runtime-B 表基址减 2；严格实现在真实首写前拒绝，不代选 head/table[0]
 或恢复 active 位。
 COM `war_launch` init-work 与 materialized 单位的一致性由
-`audit_war_launch_defender_init_work_deploy_cap` 固定：defender init-work 行按每侧
-部署 unit 上限 `GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5`（packet `0x41` unit_cap）生成，
-与 materialize 的 `_city_defender_rows(cap=5)` 一致，mode-ring `0x0805A890` 链在最后
-一个已物化 root 处终止，不指向未部署驻将；该守卫可捕获旧的 11-slot 上限（会把已
-部署 head 连到未物化武将并使 `0x0803FE9C` 严格 resolver 崩溃）。
+`audit_battle_init_work_provenance_080474bc_080bae44_080bb178` 和
+`audit_war_launch_defender_init_work_deploy_cap` 固定：前者用非零 raw 证明
+`0x0800020C` 开机 DMA 清零范围与 fresh scenario 初值、normalize 不合成缺失/短块、
+`0x080BAE44` 写入范围、图形 resource 与 init-work 分离、缺 raw 严格失败，以及
+`0x080B7FAC -> 0x0805A924 -> 0x080BB178` 只插入 row root、首空 slot、fresh active
+保持零；后者证明 defender row 按每侧部署 unit 上限
+`GBA_BATTLE_SIDE_DEPLOY_UNIT_CAP=5`（packet `0x41` unit_cap）生成，与 materialize 的
+`_city_defender_rows(cap=5)` 一致，mode-ring `0x0805A890` 链在最后一个已物化 root
+处终止，不指向未部署驻将。
 退却选城 `0x08057AA8 -> 0x080A8724` 的 city record<->table 全量镜像同步由
 `audit_war_launch_city_record_table_mirror_sync` 固定：normalize（`repair_state_links`）
 与 `gba_war_launch_apply`（读表前）两条路径都用 `_mirror_city_records_to_table` 把每座
@@ -371,10 +375,12 @@ successor supply bit 失败时真实父链全部零变化。
 `0x080711D4/0x08071238` 的完整 body、BL 顺序和 caller；执行覆盖显式确认/取消、
 六项 chooser、兵力阈值/tie-break、普通/特殊地图攻门、冲车/发石车、开门 tails、
 严格 RNG 顺序和 runtime-A/B/global/city/route/position raw diff。
-`gba_battle_ai_regression.py` 的 synthetic state 现在显式物化 exact 0x64-byte
-current-city-work，火矢 command corpus 不再依赖缺省 work；当前仍在 scene-loop 的
-battle init-work raw mirror 未物化处被严格拒绝。该剩余 fixture 必须单独补齐，不能
-通过恢复 fallback 让回归变绿。
+`gba_battle_ai_regression.py` 的 synthetic state 显式物化 exact 0x64-byte
+current-city-work；scene-loop 还以非零、可辨识的 `0x280` 输入先执行
+`0x080BAE44`，再经 `0x080B7FAC -> 0x0805A924 -> 0x080BB178` 插入双方 root，
+已越过 init-work raw mirror 边界。当前严格停在 `0x0804CE28 -> 0x0804AE20`
+所需的 exact `0x1F8` current-battle-work raw 未物化；不得用零表、默认 winner/state
+或 fallback 让回归变绿。
 其他 runtime audit 可先用于验证不带 ROM 的干净 clone。
 
 `battle_save_load_audit.py` 必须覆盖 unresolved battle 保存、载入、继续手动攻击和
@@ -467,6 +473,9 @@ python -S .\gba_package_manifest_regression.py
 ```
 
 修改 schema、import、package layout、CLI 或 runtime boot 后使用。
+strict-save synthetic generic state 不执行 fresh-scenario lifecycle，因此缺失的
+init-work raw 必须保持空；回归同时把两个 legacy Optional 字段的 schema 名称规范化，
+避免解释器的等价类型字符串表示改变 manifest。
 
 ## 策略比较
 

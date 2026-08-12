@@ -13,6 +13,7 @@ from __future__ import annotations
 try:  # package layout
     from .structures import City, Force, GameState, Officer
     from . import assets as _assets
+    from .battle_init import gba_battle_initialize_init_work_from_power_on_0800020c
     from . import force_runtime as _force_runtime
     from . import officer_runtime as _officer_runtime
     from . import profile_runtime as _profile
@@ -23,6 +24,7 @@ try:  # package layout
 except Exception:  # standalone source layout
     from structures import City, Force, GameState, Officer  # type: ignore
     import assets as _assets  # type: ignore
+    from battle_init import gba_battle_initialize_init_work_from_power_on_0800020c  # type: ignore
     import force_runtime as _force_runtime  # type: ignore
     import officer_runtime as _officer_runtime  # type: ignore
     import profile_runtime as _profile  # type: ignore
@@ -1552,6 +1554,7 @@ def build_scenario(scenario_id: int) -> GameState:
             state.runtime_flags_02013500 = int(getattr(state, "runtime_flags_02013500", 0)) | 0x40
             state.sync_gba_runtime_work_headers()
         _initialize_strategic_runtime_work_mirrors(state)
+        gba_battle_initialize_init_work_from_power_on_0800020c(state)
         rebuild_gba_force_contact_matrix_0806270c(state)
         apply_gba_scenario_random_setup_0808937c(state)
         normalize_state(state)
@@ -1625,6 +1628,7 @@ def build_scenario(scenario_id: int) -> GameState:
         state.runtime_flags_02013500 = int(getattr(state, "runtime_flags_02013500", 0)) | 0x40
     state.sync_gba_runtime_work_headers()
     _initialize_strategic_runtime_work_mirrors(state)
+    gba_battle_initialize_init_work_from_power_on_0800020c(state)
     rebuild_gba_force_contact_matrix_0806270c(state)
     apply_gba_scenario_random_setup_0808937c(state)
     normalize_state(state)

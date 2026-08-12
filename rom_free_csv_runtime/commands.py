@@ -9556,13 +9556,17 @@ def gba_war_launch_apply(
             from normalize import _mirror_officer_runtime_b_to_table  # type: ignore
         _mirror_officer_runtime_b_to_table(state)
     battle_init_work: dict[str, object] = {}
-    battle_obj_for_template = getattr(state, 'battle', None)
-    template_base_block = getattr(battle_obj_for_template, 'battle_template_payload', b'') if battle_obj_for_template is not None else b''
+    init_work_base = bytes(getattr(state, 'gba_last_battle_init_block_raw', b'') or b'')
+    if len(init_work_base) != 0x280:
+        raise ValueError(
+            'war launch requires the exact 0x020221FC raw mirror before '
+            f'0x080B7FAC materialization, got 0x{len(init_work_base):X} bytes'
+        )
     battle_init_work = gba_battle_build_init_work_from_war_packet(
         state,
         packet,
         battle_side=0 if not reinforcement else 1,
-        base_block=template_base_block,
+        base_block=init_work_base,
         include_defenders=True,
         target_city_id=int(getattr(target_city, 'id', -1)),
         current_city_work_mode_flag=int(launch_mode_flag),

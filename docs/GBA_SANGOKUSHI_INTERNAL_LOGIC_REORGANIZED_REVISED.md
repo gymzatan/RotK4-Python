@@ -5212,7 +5212,7 @@ else:
 - `0x08093C09` 所在的 battle/local-war 链按已恢复 surface 分层实现：战前命令链、编成 packet、进图模板与初始化位置、battle scene COM、天气/风向、移动/目标选择、战术命令、结算/退却分别由运行时和审计固定。
 - 当前战争模块分成三层：
   - 战前命令/UI：选择目标城、编成、副将、兵数/兵科、携带金粮、攻城兵器分配、确认出征
-  - 进图初始化：terrain map、init-entry template、officer runtime-B 坐标/兵科投影
+  - 进图初始化：terrain map、图形资源上传、init-work root entry、officer runtime-B 坐标/兵科投影
   - battle/local-war 本体：回合、移动、目标选择、伤害、AI、环境漂移、结算/退却
 
 #### 战前命令链
@@ -5765,17 +5765,32 @@ raw-layer 证据也站得住：
 
 - battlefield map decoder 负责输出公共 terrain catalog 与 baseline passability
 
-#### 进图 template 与初始化位置
+#### 进图图形资源与 init-work
 
-terrain map 之外，进图初始化还存在一条独立的 ROM-backed template 链。
+terrain map 之外还存在一条战场图形资源上传链；它与 `0x020221FC` init-work 是两块
+独立数据，不能把资源 payload 的前 `0x280` bytes 当作 init-work 底板。
 
-- `0x080474F0`：
-  - 根据 `0x0803F050()` 在 `0x0827E138` 中选择 index `0x1C` 或 `0x1D`
-  - 经 `0x08034DB0` 解压/搬运到 `0x02030000`
-  - 再由 `0x080BAEFC(0x020221FC)` 把 `0x280` bytes 拷到 battle init work area
-- `0x080BAEFC(dst)`：
-- `0x020221FC`：
-  - 是 battle init-entry table 的 runtime copy
+- `0x080474BC..0x08047538`：
+  - current-city work `+0x10 != 0` 时选择 resource index `4/5`；否则先把
+    `0x0827E138[0x1E]` 解压到 `0x02030C00`，再按 `0x0803F050()` 选择
+    index `0x1C/0x1D`
+  - 选中的 resource 经 `0x08034DB0` 解压到 `0x02030000`
+  - `0x08047530` 虽把 literal `0x020221FC` 放入 `r0` 后调用 `0x080BAEFC`，但
+    callee 只把该值保存到 `r4`，后续从不读取 `r4`
+- `0x080BAEFC` 的实际调用为：
+
+```text
+0x080013C8(4, 0x280, 0xA0, 0x02030000)
+```
+
+  `0x080013C8` 再把 `0x02030000` 作为第五参数交给 `0x08002698`；mode `4`
+  进入 VRAM `0x06010000 + (0x280 << 5)` 的 DMA 目标分支。因此它是图形资源传输，
+  不写 `0x020221FC`。
+- 只读解压的 index `0x1C/0x1D` payload 都为 `0xC00` bytes；其前 `0x280`
+  SHA-256 分别为
+  `1dfbb5146e000afa182c23641f593f5475b69c4ce18f0d415b0466c69ecdb116` 与
+  `c9b79851224f916928bc0e05ec8e980dfa47f972fd53418fe3d0b20a16af5474`。
+  Python 只把它们保存在 `battle_template_payload` 图形镜像，不再投影到 init-work。
 
 - `0x020221FC` 是整块 `0x280-byte` 的 battle init work block
 - `base+0x10 .. base+0x160` 是其中 **22 条 officer-id-addressable init-entry**
@@ -5784,6 +5799,60 @@ terrain map 之外，进图初始化还存在一条独立的 ROM-backed template
   还会以 `base+0x170` 的第 23 条 sentinel entry 作为确定终点，但 sentinel 不参与
   active 写入或 materialize
 - `0x080BAF68(base)` 负责遍历并 materialize 这块 init work area 里的 placement entry
+  - 它只检查 `entry+0x08 officer_id != 0`，不读取 `entry+0x0A active`；普通兵科走
+    `0x080B9F44(entry)`，冲车/发石车走 `0x080BA194(entry,0)`
+  - 全 ROM 唯一直接 caller 为 `0x080BDBD0`
+
+init-work 的生命周期与生产链为：
+
+```text
+power-on 0x080000C0
+    -> 0x0807F55C -> 0x0800020C
+    -> DMA3 source-fixed 32-bit clear
+       [0x02000000, 0x02040000) = 0
+    -> 初始 0x020221FC..0x0202247B 全零
+
+post-battle 0x080BAE44(base)
+    -> 22 * [0x080BA914(entry), 0x080BA990(entry)]
+    -> sentinel +0x08 = 0
+    -> base[0:8] = 0
+
+packet 0x080B7FAC(...)
+    -> 所有 row member 写 runtime-B linked-root/class
+    -> 每个非空 row root 调 0x0805CC94 -> 0x0805A924
+    -> 0x0805A8E0(root) -> 0x080BB178(base, root)
+    -> 首个 officer_id==0 的 real entry 写 root + descriptor
+
+scene 0x080BDBD0
+    -> 0x080BAF68(base)
+```
+
+- 开机 ARM 入口 `0x080000C0` 经 `0x0807F55C` 调 `0x0800020C`。后者把栈上的
+  零字设为 DMA3 source，destination=`0x02000000`，control=`0x85010000`；source-fixed、
+  32-bit、count field 为零表示传输 `0x10000` words，故精确清空全部 `0x40000-byte`
+  EWRAM。`0x020221FC..0x0202247B` 在范围内，因此 fresh scenario 的 init-work
+  初值有直接 ROM 来源；这不授权 normalize、save hydrate 或 war launch 在缺 raw 时
+  临时补零。
+- `0x080BAE44` 无条件清每条 entry 的 `+0x02/+0x04/+0x08/+0x0A`；只有
+  `0x080B3BD8(0x0201CE48)==1` 时，`0x080BA914` 才同时清 `+0x0C`。
+  `+0x00/+0x0E` 与其余未确认 bytes 保持不变。直接 caller 只有
+  `0x0804E314/0x0808B948`。
+- load-success `0x080BAEA0` 改用无条件 `0x080BA95C(entry)`，所以总会清
+  `+0x0C`，其余写入范围与 `0x080BAE44` 相同；唯一 caller 为 `0x0804C35A`。
+- `0x080BB178` 先把 sentinel officer 写零，再从 slot 0 顺序找首个空 real entry；
+  写 `+0x08=root` 后调用 `0x080BA194(entry,0)`，不会写 `+0x0A`。若表满则停在
+  sentinel，不替换、不另选。直接 caller 为
+  `0x08040CD8/0x0804772A/0x0805A8F2`。
+- `0x080B7FAC` 只为每个 packet row 的 root 建 init entry；linked member 只获得
+  runtime-B `+0x10/+0x0E` 链，不占独立 init slot。fresh root entry 的 active
+  halfword 保持 reset 后的零，之后由 `0x0804C818 -> 0x080BB660` 按 readiness 激活。
+- 对应 ROM body SHA-256：
+  - `0x0800020C..0x08000242` = `43c9e3ecec90e9d032136b969bb4733f0c798a167d7e38c6a909df145d8835a1`
+  - `0x080474BC..0x08047540` = `b20ffc5959c0aedf56e978a9f7683c4151e8cbf380df050e16d98011b8a34da7`
+  - `0x080BAE44..0x080BAEA0` = `4f6d6a0605fc408c362c233ea054fe15fd182e546f757a1c0e7628c8a8da539b`
+  - `0x080BAEFC..0x080BAF1C` = `99d5e77e2a9f2718a13ee3ec86b552e96443ecf8a5df2e656125296a402b9328`
+  - `0x080BAF68..0x080BAFDA` = `7287b4e0aa6571ad5a049c84c3dc3d2586547865351d6218ceff152f641f8501`
+  - `0x0805A8E0..0x0805A924` = `190168c8eb68724a3db4522de841b38a94b144ba35052fad5463e149b73765b2`
 
 单条 entry 目前可按下面实现：
 
@@ -6114,8 +6183,9 @@ packed_desc = base | ((side_flag != 0) ? 0x4C00 : 0x4800)
 
 ```text
 terrain map load
--> init-entry template load to 0x020221FC
--> 0x080BA194 build packed placement descriptor
+-> selected battle graphics decompress to 0x02030000 and upload through 0x080BAEFC
+-> caller-owned exact 0x020221FC raw mirror
+-> 0x080B7FAC -> 0x0805A924 -> 0x080BB178 insert row roots
 -> 0x080BAF68 materialize entries
 -> officer runtime-B +0x0A/+0x0B 成为战场坐标
 ```
@@ -6278,6 +6348,9 @@ for row in 0..4:
         linked member 不被补写
       - 每个非空 row leader 最终都经 `0x0805CC94 -> 0x0805A924` 插入 active
         mode ring
+      - `0x0805A924` 的共同尾部还会调用 `0x0805A8E0(leader)`；后者通过
+        `0x080BB178(0x020221FC,leader)` 把该 row root 插入首个空 init entry。
+        row 的 col 1/2 member 不走 `0x0805A924`，因此不占 init entry
 
 `0x0805A924(officer)` 先由 `0x0805BC24` 取得 battle class，再读
 `0x0803FE9C(class)`：空 ring 写 head 并令 `officer.+0x0C=FFFF`；需要成为新 head
@@ -10305,6 +10378,9 @@ if 0x080BAF44(base, entry) != 0:
       `GameState.gba_last_battle_init_block_raw` 及其 decoded entry mirrors
     - 任一非空 mirror 长度不是 `0x280`，或两份 mirror 内容分叉，直接报错；不补零、
       不重建、也不选择猜测性默认来源
+    - war-launch builder 同样要求 caller 交入精确 `0x280` raw；缺失即报错。它只按
+      `0x080B7FAC -> 0x0805A924 -> 0x080BB178` 为 packet row root 做首空插入，
+      不读取 `battle_template_payload`，不生成零表，也不为 linked member 造 entry
     - 缺失 officer 按 sentinel no-op 原样执行，仍保留 sentinel officer-id 写入
   - 因而 `0x0804C818` 开头那条 `0x0805B044(unit) != 0 -> 0x080BB660(...)` 链，已经可以安全理解为：
     - **用当前 mode ring 上 readiness gauge 非零的 unit 去激活 battle init-entry active set，然后重建 aggregate active summary**

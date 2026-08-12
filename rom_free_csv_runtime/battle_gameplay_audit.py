@@ -353,7 +353,7 @@ GBA_BATTLE_COM_ROM_ANCHOR_SHA256 = {
     "0803DF44_deploy_raw_marker_0b_probe": (battle_loop_module.GBA_BATTLE_DEPLOY_RAW_MARKER_0B_PROBE_ADDR, "fe5b8cd89dd9e0bbf6246a2b8c814712ff7381ca77578455252750163884bcd4"),
     "0805BA64_terrain_cavalry_gate": (battle_loop_module.GBA_BATTLE_TERRAIN_CAVALRY_GATE_ADDR, "918ab2d400c82d50286e1a14e9eb5544f635295568fd9793574a8f82daf636ff"),
     "080474F0_template_loader": (battle_init_module.GBA_BATTLE_TEMPLATE_LOADER_ADDR, "dccc366414ca7678d1988f4f52c2605a4fc0fe21b2b380b9693658e27df93ac0"),
-    "080BAEFC_template_copy_to_init_work": (battle_init_module.GBA_BATTLE_TEMPLATE_COPY_TO_INIT_WORK_ADDR, "1bf5b8592dc43827c6a0e44b2ddc837c3aaeb255d788161f80e8e6ba15bdd880"),
+    "080BAEFC_template_graphics_transfer": (battle_init_module.GBA_BATTLE_TEMPLATE_TRANSFER_ADDR, "1bf5b8592dc43827c6a0e44b2ddc837c3aaeb255d788161f80e8e6ba15bdd880"),
     "080BAF68_init_materialize": (battle_init_module.GBA_BATTLE_INIT_MATERIALIZE_ADDR, "ccd62e9f74940757c3cfd4df60b1b4a4930f9467efaa4e0b9f99f01c6a19be1d"),
     "080BA3E8_init_entry_officer_setter": (battle_init_module.GBA_BATTLE_INIT_ENTRY_OFFICER_SETTER_ADDR, "8216f3d90345ced04a4f82b76a645c7a565585de89d7045cd971c961336d6f02"),
     "080BA410_init_entry_officer_getter": (battle_init_module.GBA_BATTLE_INIT_ENTRY_OFFICER_GETTER_ADDR, "1f3374aeeefd02280debcb69fe25db6cd638e953a3c3502bcc8c21b1d32d8c12"),
@@ -555,6 +555,24 @@ GBA_BATTLE_INIT_ACTIVE_ROM_BODY_SHA256 = {
     "080BB714_init_active_clear_by_officer": (0x080BB714, 0x080BB774, "51ca23609c6e93194edd07448771323233b7482178016b3948c0a2a8ea45998c"),
     "080BB774_init_active_clear_all": (0x080BB774, 0x080BB7C8, "a5ff851841adce52f41d5716bc38ea294bc93ad0be353f47b78e1cfeb4fd1b99"),
     "080BB7C8_init_active_summary_rebuild": (0x080BB7C8, 0x080BBD6C, "b9dd87e9e804f0ee2dbe4f716cd3523dfc3822042b3c4e6df19ca40971668954"),
+}
+
+GBA_BATTLE_INIT_WORK_ROM_BODY_SHA256 = {
+    "0800020C_power_on_ewram_clear": (0x0800020C, 0x08000242, "43c9e3ecec90e9d032136b969bb4733f0c798a167d7e38c6a909df145d8835a1"),
+    "080474BC_battle_graphics_resource_load": (0x080474BC, 0x08047540, "b20ffc5959c0aedf56e978a9f7683c4151e8cbf380df050e16d98011b8a34da7"),
+    "080BAE44_post_battle_init_work_clear": (0x080BAE44, 0x080BAEA0, "4f6d6a0605fc408c362c233ea054fe15fd182e546f757a1c0e7628c8a8da539b"),
+    "080BAEA0_load_success_init_work_clear": (0x080BAEA0, 0x080BAEFC, "40eca95eb015606178963659a1198c22ba8d77fe4bf813c5dc2ec7f4e6293164"),
+    "080BAEFC_battle_graphics_transfer": (0x080BAEFC, 0x080BAF1C, "99d5e77e2a9f2718a13ee3ec86b552e96443ecf8a5df2e656125296a402b9328"),
+    "080BAF68_init_entry_materialize": (0x080BAF68, 0x080BAFDA, "7287b4e0aa6571ad5a049c84c3dc3d2586547865351d6218ceff152f641f8501"),
+    "0805A8E0_mode_insert_to_init_work": (0x0805A8E0, 0x0805A924, "190168c8eb68724a3db4522de841b38a94b144ba35052fad5463e149b73765b2"),
+}
+
+GBA_BATTLE_INIT_WORK_DIRECT_CALLERS = {
+    0x080BAE44: (0x0804E314, 0x0808B948),
+    0x080BAEA0: (0x0804C35A,),
+    0x080BAEFC: (0x08047534,),
+    0x080BAF68: (0x080BDBD0,),
+    0x080BB178: (0x08040CD8, 0x0804772A, 0x0805A8F2),
 }
 
 GBA_BATTLE_DEPLOY_XY_08047770_BL_CALLS = (
@@ -1910,6 +1928,7 @@ def audit_battle_com_rom_function_anchors() -> None:
         **GBA_BATTLE_MODE_DISPATCH_ROM_BODY_SHA256,
         **GBA_BATTLE_RESULT_ROM_BODY_SHA256,
         **GBA_BATTLE_INIT_ACTIVE_ROM_BODY_SHA256,
+        **GBA_BATTLE_INIT_WORK_ROM_BODY_SHA256,
         **GBA_BATTLE_EARLY_GATE_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_ENTRY_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_SELECTED_STEP_ROM_BODY_SHA256,
@@ -2192,6 +2211,21 @@ def audit_battle_com_rom_function_anchors() -> None:
         if actual_callers != expected_callers:
             raise AssertionError(
                 f"0x{target:08X} group-exit direct BL callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
+            )
+
+    init_work_callers: dict[int, list[int]] = {
+        target: [] for target in GBA_BATTLE_INIT_WORK_DIRECT_CALLERS
+    }
+    for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2):
+        target = _thumb_bl_target(rom, call_site)
+        if target in init_work_callers:
+            init_work_callers[int(target)].append(int(call_site))
+    for target, expected_callers in GBA_BATTLE_INIT_WORK_DIRECT_CALLERS.items():
+        actual_callers = tuple(init_work_callers[target])
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} init-work direct callers mismatch: "
                 f"{actual_callers} != {expected_callers}"
             )
     for epilogue_addr, expected_bytes in GBA_BATTLE_GROUP_EXIT_SAVED_LR_EPILOGUES:
@@ -2606,6 +2640,22 @@ def _new_fixture(
         unit for unit in list(battle.units)
         if int(getattr(unit, "officer_id", -1)) in keep_ids
     ]
+
+    # The launch chain leaves freshly inserted 0x080BB178 roots at entry
+    # +0x0A == 0.  Most focused command fixtures begin after the exact
+    # 0x0804C818 readiness prefix, so advance only the kept, ready roots through
+    # 0x080BB660 and rebuild the aggregate summary explicitly.
+    for unit in list(battle.units):
+        officer = state.get_officer(int(getattr(unit, "officer_id", -1)))
+        if officer is None or int(getattr(officer, "battle_runtime_b16", 0)) == 0:
+            continue
+        battle_init_module.gba_battle_apply_init_entry_active_write(
+            state,
+            battle,
+            int(officer.id),
+            active=True,
+        )
+    battle_init_module.gba_battle_apply_init_active_summary_rebuild(state, battle)
 
     # The focused fixture removes otherwise materialized units.  Keep the
     # runtime-B +0x0C mode chains consistent with that explicit fixture cut;
@@ -3519,6 +3569,133 @@ def audit_battle_taiki_kaifuku_fire_0804c990_0804cb40() -> None:
     empty_fire = battle_loop_module.gba_battle_taiki_fire_0804cb40(fx.state, fx.battle, mode=2)
     if bool(empty_fire.get("processed_local", True)) or tuple(empty_fire.get("unit_rows", ())):
         raise AssertionError(f"TAIKI_FIRE empty mode ring was not a no-op: {empty_fire}")
+
+
+def audit_battle_init_work_provenance_080474bc_080bae44_080bb178() -> None:
+    state = build_scenario(2)
+    if bytes(state.gba_last_battle_init_block_raw) != bytes(0x280):
+        raise AssertionError("fresh scenario did not replay the 0x0800020C power-on EWRAM clear")
+    power_on_state = type(state)()
+    power_on = battle_init_module.gba_battle_initialize_init_work_from_power_on_0800020c(power_on_state)
+    if (
+        int(power_on.get("ewram_base", 0)) != 0x02000000
+        or int(power_on.get("ewram_size", 0)) != 0x40000
+        or int(power_on.get("dma3_control", 0)) != 0x85010000
+        or bytes(power_on.get("raw", b"")) != bytes(0x280)
+    ):
+        raise AssertionError(f"0x0800020C power-on EWRAM clear metadata mismatch: {power_on}")
+    missing_state = type(state)()
+    normalize_module.normalize_state(missing_state)
+    if bytes(missing_state.gba_last_battle_init_block_raw) != b"":
+        raise AssertionError("normalize_state synthesized a missing init-work block")
+    short_state = type(state)(gba_last_battle_init_block_raw=b"\x00")
+    try:
+        normalize_module.normalize_state(short_state)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("normalize_state padded a short init-work block")
+    try:
+        battle_init_module.apply_gba_battle_init_work_to_state(power_on_state, {"raw": b""})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("init-work state apply synthesized a missing raw block")
+    battle = SimpleNamespace(
+        battle_template_payload=bytes([0xD7]) * 0xC00,
+        battle_template_init_block=b"",
+        battle_template_init_entries=[],
+    )
+    state.battle = battle
+    pattern = bytes(((index * 73) + 0x31) & 0xFF for index in range(0x280))
+
+    def install(raw: bytes) -> None:
+        battle.battle_template_init_block = bytes(raw)
+        battle.battle_template_init_entries = []
+        state.gba_last_battle_init_block_raw = bytes(raw)
+        state.gba_last_battle_init_entries = []
+
+    install(pattern)
+    inactive = battle_init_module.gba_battle_clear_init_work_080bae44(
+        state,
+        battle,
+        scene_active_0201ce48=False,
+    )
+    inactive_raw = bytes(inactive["raw"])
+    install(pattern)
+    active = battle_init_module.gba_battle_clear_init_work_080bae44(
+        state,
+        battle,
+        scene_active_0201ce48=True,
+    )
+    active_raw = bytes(active["raw"])
+    if int(active.get("clear_addr", 0)) != 0x080BAE44:
+        raise AssertionError(f"0x080BAE44 clear address mismatch: {active}")
+    for slot in range(battle_init_module.GBA_BATTLE_INIT_ENTRY_COUNT):
+        offset = battle_init_module.gba_battle_init_entry_offset(slot)
+        if active_raw[offset:offset + 2] != pattern[offset:offset + 2]:
+            raise AssertionError(f"0x080BAE44 slot {slot} changed +0 anchor")
+        if active_raw[offset + 0x0E:offset + 0x10] != pattern[offset + 0x0E:offset + 0x10]:
+            raise AssertionError(f"0x080BAE44 slot {slot} changed +E tail")
+        if active_raw[offset + 2:offset + 0x0E] != bytes(0x0C):
+            raise AssertionError(f"0x080BAE44 active-scene slot {slot} reset mismatch")
+        if inactive_raw[offset + 0x0C:offset + 0x0E] != pattern[offset + 0x0C:offset + 0x0E]:
+            raise AssertionError(f"0x080BAE44 inactive-scene slot {slot} did not preserve +C")
+        if inactive_raw[offset + 2:offset + 0x0C] != bytes(0x0A):
+            raise AssertionError(f"0x080BAE44 inactive-scene slot {slot} reset mismatch")
+
+    source_city = state.get_city(22)
+    target_city = state.get_city(23)
+    attacker = next(
+        officer for officer in state.get_city_officers(source_city.id)
+        if bool(getattr(officer, "is_alive", True))
+        and not bool(getattr(officer, "is_captured", False))
+    )
+    packet = {
+        "source_city": int(source_city.id),
+        "target_city": int(target_city.id),
+        "officer_triplets": ((int(attacker.id), 0xFFFF, 0xFFFF),),
+        "unit_type": (0,),
+        "troop_count": (700,),
+    }
+    init_work = battle_init_module.gba_battle_build_init_work_from_war_packet(
+        state,
+        packet,
+        battle_side=0,
+        base_block=active_raw,
+        include_defenders=True,
+        target_city_id=int(target_city.id),
+        current_city_work_mode_flag=0,
+    )
+    rows = tuple(dict(row) for row in tuple(init_work.get("root_insertion_rows", ()) or ()))
+    inserted_ids = tuple(int(value) for value in tuple(init_work.get("inserted_root_officer_ids", ()) or ()))
+    if (
+        not rows
+        or inserted_ids != tuple(int(row["officer_id"]) for row in rows)
+        or tuple(int(row["matched_slot"]) for row in rows) != tuple(range(len(rows)))
+    ):
+        raise AssertionError(f"0x080BB178 first-empty root insertion mismatch: {init_work}")
+    if any(int(row.get("active_or_materialized_flag", -1)) != 0 for row in tuple(init_work.get("entries", ()) or ())):
+        raise AssertionError(f"0x080BB178 changed fresh entry +0x0A active: {init_work}")
+    if bool(init_work.get("graphics_resource_is_init_work", True)):
+        raise AssertionError("0x080BAEFC graphics payload was still classified as init-work")
+    if str(init_work.get("raw_base_source", "")) != "caller_owned_exact_init_work_mirror":
+        raise AssertionError(f"init-work raw provenance mismatch: {init_work}")
+    raw = bytes(init_work.get("raw", b""))
+    if len(raw) != 0x280 or raw[0x200] != active_raw[0x200]:
+        raise AssertionError("0x080BB178 did not preserve caller-owned opaque raw bytes")
+    try:
+        battle_init_module.gba_battle_build_init_work_from_war_packet(
+            state,
+            packet,
+            battle_side=0,
+            base_block=None,
+            include_defenders=False,
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("missing init-work raw selected an implicit zero/template fallback")
 
 
 def audit_battle_init_active_writeback_080bb660_080bb7c8() -> None:
@@ -17744,6 +17921,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_result_conversion_0804ae20", audit_battle_result_conversion_0804ae20),
     ("battle_mode_dispatch_order_0804cbd4_08023780", audit_battle_mode_dispatch_order_0804cbd4_08023780),
     ("battle_taiki_kaifuku_fire_0804c990_0804cb40", audit_battle_taiki_kaifuku_fire_0804c990_0804cb40),
+    ("battle_init_work_provenance_080474bc_080bae44_080bb178", audit_battle_init_work_provenance_080474bc_080bae44_080bb178),
     ("battle_init_active_writeback_080bb660_080bb7c8", audit_battle_init_active_writeback_080bb660_080bb7c8),
     ("battle_early_gate_input_and_delegate_0804c818", audit_battle_early_gate_input_and_delegate_0804c818),
     ("battle_player_entry_selection_end_all_08040340_0804c3fc", audit_battle_player_entry_selection_end_all_08040340_0804c3fc),

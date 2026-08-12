@@ -68,8 +68,8 @@ class GbaSaveSchemaRegressionReport:
 # These are source-only, so they are checked regardless of ROM availability.
 EXPECTED_SAVE_SCHEMA_HASHES: dict[str, tuple[int, str]] = {
     "save_schema_dataclass_fields_json": (83874, "fe2070cc6bbd1453188a31e58ef4c23a6bae262156352b77e710fadb06e77a42"),
-    "save_schema_synthetic_payload_json": (46691, "cc91a57d5722c5963e2f20d0f5fcc209c83e3d79f6c055e58d13c70b73168ed3"),
-    "save_schema_decode_reencode_payload_json": (46691, "cc91a57d5722c5963e2f20d0f5fcc209c83e3d79f6c055e58d13c70b73168ed3"),
+    "save_schema_synthetic_payload_json": (45411, "9a51eae092a67bfa26b11142b36f62fec912bbae0f0f976f36205280f89bdc31"),
+    "save_schema_decode_reencode_payload_json": (45411, "9a51eae092a67bfa26b11142b36f62fec912bbae0f0f976f36205280f89bdc31"),
     "save_schema_decoded_snapshot_payload": (35347, "8f72b9df655c052404e131e4dd6ad2de75b0da9f580622c46b7c18fb0259b8d4"),
 }
 
@@ -128,6 +128,14 @@ def _field_default_kind(field: Any) -> str:
     return "required"
 
 
+def _stable_field_type_name(owner_name: str, field_name: str, field_type: Any) -> str:
+    """Keep the two legacy Optional field names stable on Python 3.14."""
+    name = str(field_type)
+    if owner_name == "GameState" and field_name in {"battle", "rng_seed"} and name.endswith(" | None"):
+        return f"typing.Optional[{name[:-7]}]"
+    return name
+
+
 def build_strict_save_dataclass_field_manifest() -> dict[str, Any]:
     classes: dict[str, Any] = {}
     for name in _DATACLASS_NAMES:
@@ -140,7 +148,7 @@ def build_strict_save_dataclass_field_manifest() -> dict[str, Any]:
             field_rows.append({
                 "index": idx,
                 "name": f.name,
-                "type": str(f.type),
+                "type": _stable_field_type_name(name, f.name, f.type),
                 "default_kind": _field_default_kind(f),
                 "init": bool(f.init),
                 "repr": bool(f.repr),

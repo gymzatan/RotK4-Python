@@ -2397,7 +2397,15 @@ def gba_battle_materialize_units_from_war_context(
     _sync_city_station_lists_after_materialize(state, source_city, target_city, attacker_rows)
 
     init_entries = [dict(e) for e in list(getattr(battle, 'battle_template_init_entries', []) or getattr(state, 'gba_last_battle_init_entries', []) or []) if isinstance(e, Mapping)]
-    init_by_officer = {int(e.get('officer_id', -1)): e for e in init_entries if int(e.get('officer_id', -1)) > 0 and int(e.get('active_or_materialized_flag', 0)) != 0}
+    # 0x080BAF68 materializes every non-zero officer entry and does not read
+    # entry +0x0A.  That active halfword is turn/readiness state maintained by
+    # 0x080BB660/0x080BB714, so a freshly inserted 0x080BB178 root with +0x0A=0
+    # still supplies its deployment metadata here.
+    init_by_officer = {
+        int(e.get('officer_id', -1)): e
+        for e in init_entries
+        if int(e.get('officer_id', -1)) > 0
+    }
 
     deployment_plan_by_oid: dict[int, dict[str, Any]] = {}
     deployment_mode_heads: dict[int, tuple[Any, Mapping[str, Any]]] = {}

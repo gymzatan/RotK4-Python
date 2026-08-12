@@ -30,13 +30,22 @@ except Exception:  # pragma: no cover - standalone uploaded-file layout
 
 GBA_BATTLE_INIT_WORK_BASE = 0x020221FC
 GBA_BATTLE_INIT_WORK_SIZE = 0x280
+GBA_BATTLE_INIT_POWER_ON_ARM_ENTRY_ADDR = 0x080000C0
+GBA_BATTLE_INIT_POWER_ON_THUMB_ENTRY_ADDR = 0x0807F55C
+GBA_BATTLE_INIT_POWER_ON_EWRAM_CLEAR_ADDR = 0x0800020C
+GBA_BATTLE_INIT_POWER_ON_EWRAM_CLEAR_END_ADDR = 0x08000242
+GBA_BATTLE_INIT_POWER_ON_EWRAM_BASE = 0x02000000
+GBA_BATTLE_INIT_POWER_ON_EWRAM_SIZE = 0x40000
+GBA_BATTLE_INIT_POWER_ON_DMA3_BASE = 0x040000D4
+GBA_BATTLE_INIT_POWER_ON_DMA3_CONTROL = 0x85010000
+GBA_BATTLE_INIT_POWER_ON_CLEAR_SHA256 = "43c9e3ecec90e9d032136b969bb4733f0c798a167d7e38c6a909df145d8835a1"
 GBA_BATTLE_INIT_ENTRY_BASE_OFFSET = 0x10
 GBA_BATTLE_INIT_ENTRY_COUNT = 22
 GBA_BATTLE_INIT_ENTRY_STRIDE = 0x10
 GBA_BATTLE_INIT_ENTRY_REGION_END = GBA_BATTLE_INIT_ENTRY_BASE_OFFSET + GBA_BATTLE_INIT_ENTRY_COUNT * GBA_BATTLE_INIT_ENTRY_STRIDE
 
 GBA_BATTLE_TEMPLATE_LOADER_ADDR = 0x080474F0
-GBA_BATTLE_TEMPLATE_COPY_TO_INIT_WORK_ADDR = 0x080BAEFC
+GBA_BATTLE_TEMPLATE_TRANSFER_ADDR = 0x080BAEFC
 GBA_BATTLE_INIT_MATERIALIZE_ADDR = 0x080BAF68
 GBA_BATTLE_INIT_ENTRY_OFFICER_SETTER_ADDR = 0x080BA3E8
 GBA_BATTLE_INIT_ENTRY_OFFICER_GETTER_ADDR = 0x080BA410
@@ -702,81 +711,28 @@ def gba_battle_build_init_work_from_war_packet(
     current_city_work_mode_flag: int | None = None,
     fd20_flag: int = 0,
 ) -> dict[str, Any]:
-    """Build the full 0x280 battle init-work block from template + entries."""
-    template_bytes = bytes(base_block[:GBA_BATTLE_INIT_WORK_SIZE]) if base_block is not None and len(base_block) >= GBA_BATTLE_INIT_WORK_SIZE else b''
-    packet_d = dict(packet or {})
-    if target_city_id < 0:
-        target_city_id = int(packet_d.get('target_city', -1))
-    entries = gba_battle_init_entries_from_war_packet(
+    """Use the canonical runtime implementation of the exact root-insert chain."""
+    from rom_free_csv_runtime.battle_init import (
+        gba_battle_build_init_work_from_war_packet as _canonical_builder,
+    )
+    return _canonical_builder(
         state,
-        packet_d,
+        packet,
         battle_side=battle_side,
+        base_block=base_block,
         include_defenders=bool(include_defenders),
         target_city_id=target_city_id,
         current_city_work_mode_flag=current_city_work_mode_flag,
         fd20_flag=fd20_flag,
     )
-    raw = encode_gba_battle_init_work_block(entries, base_block=template_bytes if template_bytes else base_block)
-    summary = gba_battle_init_work_summary(entries)
-    root_summary = gba_battle_rebuild_linked_root_readiness(state, entries)
-    descriptor_rows = tuple({
-        'slot': int(e.slot),
-        'officer_id': int(e.officer_id),
-        'unit_type_code': int(e.unit_type_code),
-        'unit_type_name': gba_battle_unit_type_name(e.unit_type_code),
-        'battle_class': int(e.battle_class),
-        'battle_side': int(e.battle_side),
-        'packed_placement_descriptor': int(e.packed_placement_descriptor),
-        'placement_aux_or_ptr': int(e.placement_aux_or_ptr),
-        'runtime_x': int(e.runtime_x),
-        'runtime_y': int(e.runtime_y),
-        'linked_root_officer_id': int(e.linked_root_officer_id),
-        'linked_next_officer_id': int(e.linked_next_officer_id),
-        'mode_next_officer_id': int(e.mode_next_officer_id),
-    } for e in entries)
-    return {
-        'work_base': GBA_BATTLE_INIT_WORK_BASE,
-        'work_size': GBA_BATTLE_INIT_WORK_SIZE,
-        'entry_base_offset': GBA_BATTLE_INIT_ENTRY_BASE_OFFSET,
-        'entry_count': GBA_BATTLE_INIT_ENTRY_COUNT,
-        'entry_stride': GBA_BATTLE_INIT_ENTRY_STRIDE,
-        'template_loader_addr': GBA_BATTLE_TEMPLATE_LOADER_ADDR,
-        'copy_to_init_work_addr': GBA_BATTLE_TEMPLATE_COPY_TO_INIT_WORK_ADDR,
-        'materialize_addr': GBA_BATTLE_INIT_MATERIALIZE_ADDR,
-        'placement_descriptor_builder_addr': GBA_BATTLE_PLACEMENT_DESCRIPTOR_BUILDER_ADDR,
-        'placement_descriptor_apply_addr': GBA_BATTLE_INIT_ENTRY_DESCRIPTOR_APPLY_ADDR,
-        'placement_descriptor_class_table_addr': GBA_BATTLE_PLACEMENT_DESCRIPTOR_CLASS_TABLE_ADDR,
-        'deploy_slot_picker_modeled_addr': GBA_BATTLE_DEPLOY_SLOT_PICKER_MODELED_ADDR,
-        'entry_officer_getter_addr': GBA_BATTLE_INIT_ENTRY_OFFICER_GETTER_ADDR,
-        'entry_active_getter_addr': GBA_BATTLE_INIT_ENTRY_ACTIVE_GET_ADDR,
-        'runtime_xy_setter_addr': GBA_BATTLE_RUNTIME_B_XY_SETTER_ADDR,
-        'runtime_troop_setter_addr': GBA_BATTLE_RUNTIME_B_TROOP_SETTER_ADDR,
-        'runtime_linked_root_getter_addr': GBA_BATTLE_RUNTIME_B_LINKED_ROOT_GETTER_ADDR,
-        'runtime_linked_root_setter_addr': GBA_BATTLE_RUNTIME_B_LINKED_ROOT_SETTER_ADDR,
-        'runtime_linked_next_getter_addr': GBA_BATTLE_RUNTIME_B_LINKED_NEXT_GETTER_ADDR,
-        'runtime_linked_next_setter_addr': GBA_BATTLE_RUNTIME_B_LINKED_NEXT_SETTER_ADDR,
-        'runtime_mode_next_getter_addr': GBA_BATTLE_RUNTIME_B_MODE_NEXT_GETTER_ADDR,
-        'runtime_readiness_seed_addr': GBA_BATTLE_RUNTIME_B_READINESS_SEED_ADDR,
-        'runtime_flags1a_unit_type_getter_addr': GBA_BATTLE_RUNTIME_B_FLAGS1A_UNITTYPE_GETTER_ADDR,
-        'runtime_battle_class_getter_addr': GBA_BATTLE_RUNTIME_B_BATTLE_CLASS_GETTER_ADDR,
-        'entries': tuple(e.as_dict() for e in entries),
-        'descriptor_rows': descriptor_rows,
-        'linked_root_groups': {int(k): dict(v) for k, v in root_summary.items()},
-        'active_count': summary.active_count,
-        'officer_ids': summary.officer_ids,
-        'raw': raw,
-        'template_copy_modeled': True,
-        'template_source': 'selected_template_payload[:0x280]' if template_bytes else 'zero_or_supplied_base_block',
-        'template_bytes_copied': len(template_bytes) if template_bytes else len(bytes(base_block or b'')) if base_block is not None else 0,
-        'materialize_modeled': True,
-        'deploy_slot_picker_modeled': True,
-        'placement_descriptor_modeled': True,
-        'runtime_b_readiness_seed_modeled': True,
-        'runtime_b_linked_root_modeled': True,
-        'native_template_decompressor_pending': False,
-        'native_deploy_slot_picker_pending': False,
-        'native_placement_descriptor_pending': False,
-    }
+
+
+def gba_battle_initialize_init_work_from_power_on_0800020c(state: GameState) -> dict[str, Any]:
+    """Forward the exact power-on EWRAM clear producer to the canonical runtime."""
+    from rom_free_csv_runtime.battle_init import (
+        gba_battle_initialize_init_work_from_power_on_0800020c as _canonical_power_on,
+    )
+    return _canonical_power_on(state)
 
 
 def gba_battle_init_work_summary(entries: Iterable[GbaBattleInitEntry | dict[str, Any]]) -> GbaBattleInitWorkSummary:
@@ -794,33 +750,11 @@ def gba_battle_init_work_summary(entries: Iterable[GbaBattleInitEntry | dict[str
 
 
 def apply_gba_battle_init_work_to_state(state: GameState, init_work: dict[str, Any], *, current_battle_city_id: int = -1) -> None:
-    """Persist init-work shell into GameState and active BattleState."""
-    if state is None:
-        return
-    raw = bytes(init_work.get('raw', b''))[:GBA_BATTLE_INIT_WORK_SIZE]
-    if len(raw) < GBA_BATTLE_INIT_WORK_SIZE:
-        raw += bytes(GBA_BATTLE_INIT_WORK_SIZE - len(raw))
-    state.gba_last_battle_init_work = dict(init_work)
-    state.gba_last_battle_init_block_raw = raw
-    state.gba_last_battle_init_entries = list(init_work.get('entries', ()) or [])
-    try:
-        state.gba_last_battle_init_descriptor_rows = list(init_work.get('descriptor_rows', ()) or [])
-        state.gba_last_battle_linked_root_groups = dict(init_work.get('linked_root_groups', {}) or {})
-    except Exception:
-        pass
-    battle = getattr(state, 'battle', None)
-    if battle is None:
-        try:
-            battle = BattleState()
-            state.battle = battle
-        except Exception:
-            battle = None
-    if battle is not None:
-        battle.battle_template_init_block = raw
-        battle.battle_template_init_entries = list(init_work.get('entries', ()) or [])
-        battle.battle_template_init_descriptor_rows = list(init_work.get('descriptor_rows', ()) or [])
-        battle.entry_linked_root_groups = dict(init_work.get('linked_root_groups', {}) or {})
-        battle.current_battle_city_id = int(current_battle_city_id)
+    """Forward strict raw persistence to the canonical runtime."""
+    from rom_free_csv_runtime.battle_init import (
+        apply_gba_battle_init_work_to_state as _canonical_apply,
+    )
+    _canonical_apply(state, init_work, current_battle_city_id=current_battle_city_id)
 
 
 def describe_gba_battle_init_work(init_work: dict[str, Any]) -> str:

@@ -1502,8 +1502,8 @@ class BattleState:
     terrain_mode_flag: int = 0                  # current_city_work[0x10]
     battle_template_index: int = -1             # Exact selected template index
     battle_template_offset: int = 0             # Exact selected resource offset
-    battle_template_payload: bytes = b''        # Exact decompressed payload
-    battle_template_init_block: bytes = b''     # Exact first 0x280 bytes
+    battle_template_payload: bytes = b''        # Exact decompressed graphics payload at 0x02030000
+    battle_template_init_block: bytes = b''     # Independent exact 0x020221FC/0x280 raw mirror
     battle_template_init_entries: list = field(default_factory=list)
     battle_template_prelude_index: int = -1     # Non-naval prelude index (0x1E) when present
     battle_template_prelude_offset: int = 0

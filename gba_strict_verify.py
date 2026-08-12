@@ -1297,9 +1297,23 @@ def battle_init_smoke() -> list[str]:
     if battle_init.gba_battle_unit_type_code_from_flags(flags) != 4 or battle_init.gba_battle_class_from_flags(flags) != 3:
         problems.append("GBA battle runtime-B +0x1A unit/class decode failed")
     state = structures.GameState(officers=[structures.Officer(id=1), structures.Officer(id=2)])
+    power_on = battle_init.gba_battle_initialize_init_work_from_power_on_0800020c(state)
+    if (
+        bytes(getattr(state, 'gba_last_battle_init_block_raw', b'')) != bytes(0x280)
+        or int(power_on.get('ewram_base', 0)) != 0x02000000
+        or int(power_on.get('ewram_size', 0)) != 0x40000
+        or int(power_on.get('dma3_control', 0)) != 0x85010000
+    ):
+        problems.append("GBA battle init power-on EWRAM producer smoke failed")
     packet = {'officer_triplets': ((1, 2, 0xFFFF),), 'unit_type': (1,), 'troop_count': (500,)}
-    init_work = battle_init.gba_battle_build_init_work_from_war_packet(state, packet, battle_side=0)
-    if int(init_work.get('work_base', 0)) != 0x020221FC or int(init_work.get('active_count', 0)) != 2:
+    init_work = battle_init.gba_battle_build_init_work_from_war_packet(
+        state, packet, battle_side=0, base_block=bytes(0x280)
+    )
+    if (
+        int(init_work.get('work_base', 0)) != 0x020221FC
+        or int(init_work.get('active_count', -1)) != 0
+        or tuple(init_work.get('inserted_root_officer_ids', ())) != (1,)
+    ):
         problems.append("GBA battle init work builder smoke failed")
     if bool(init_work.get('native_deploy_slot_picker_pending', True)) or bool(init_work.get('native_placement_descriptor_pending', True)) or bool(init_work.get('native_template_decompressor_pending', True)):
         problems.append("GBA battle init pending flags should be closed")
@@ -1315,11 +1329,28 @@ def battle_init_smoke() -> list[str]:
         officers=[structures.Officer(id=1), structures.Officer(id=2), structures.Officer(id=3, force_id=1, city_id=9, unit_soldiers=1200)],
     )
     defender_packet = {'target_city': 9, 'officer_triplets': ((1, 2, 0xFFFF),), 'unit_type': (1,), 'troop_count': (500,)}
-    defender_init = battle_init.gba_battle_build_init_work_from_war_packet(defender_state, defender_packet, battle_side=0, base_block=bytes([0xAA]) * 0x280)
-    if int(defender_init.get('active_count', 0)) != 3 or int(defender_init.get('entries', ())[-1].get('slot', -1)) != 11:
-        problems.append("GBA battle init defender slot picker smoke failed")
-    if bytes(defender_init.get('raw', b''))[0] != 0xAA or int(defender_init.get('template_bytes_copied', 0)) != 0x280:
-        problems.append("GBA battle init template copy smoke failed")
+    caller_raw = bytearray([0xAA]) * 0x280
+    for slot in range(22):
+        entry_off = 0x10 + slot * 0x10
+        caller_raw[entry_off + 0x08:entry_off + 0x0C] = bytes(4)
+    defender_init = battle_init.gba_battle_build_init_work_from_war_packet(
+        defender_state,
+        defender_packet,
+        battle_side=0,
+        base_block=bytes(caller_raw),
+    )
+    if (
+        int(defender_init.get('active_count', -1)) != 0
+        or tuple(defender_init.get('inserted_root_officer_ids', ())) != (1, 3)
+        or int(defender_init.get('entries', ())[-1].get('slot', -1)) != 1
+    ):
+        problems.append("GBA battle init first-empty root insertion smoke failed")
+    if (
+        bytes(defender_init.get('raw', b''))[0] != 0xAA
+        or int(defender_init.get('raw_base_size', 0)) != 0x280
+        or bool(defender_init.get('graphics_resource_is_init_work', True))
+    ):
+        problems.append("GBA battle init raw provenance smoke failed")
     groups = defender_init.get('linked_root_groups', {})
     if 1 not in groups or tuple(groups[1].get('member_ids', ())) != (1, 2) or int(getattr(defender_state.officers[0], 'battle_runtime_b16', 0)) != 0x0F:
         problems.append("GBA battle init linked-root/readiness smoke failed")

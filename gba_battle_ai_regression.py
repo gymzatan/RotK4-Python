@@ -25,6 +25,7 @@ import json
 try:  # repository-root layout
     from rom_free_csv_runtime.structures import GameState, BattleState, BattleUnit, City, Force, Officer
     from rom_free_csv_runtime import battle_contact as _contact
+    from rom_free_csv_runtime import battle_init as _init
     from rom_free_csv_runtime import battle_move as _move
     from rom_free_csv_runtime import battle_loop as _loop
     from rom_free_csv_runtime import battle_route as _route
@@ -33,6 +34,7 @@ except Exception:
     try:  # package layout
         from .structures import GameState, BattleState, BattleUnit, City, Force, Officer
         from . import battle_contact as _contact
+        from . import battle_init as _init
         from . import battle_move as _move
         from . import battle_loop as _loop
         from . import battle_route as _route
@@ -40,6 +42,7 @@ except Exception:
     except Exception:  # standalone uploaded-file layout
         from structures import GameState, BattleState, BattleUnit, City, Force, Officer  # type: ignore
         import battle_contact as _contact  # type: ignore
+        import battle_init as _init  # type: ignore
         import battle_move as _move  # type: ignore
         import battle_loop as _loop  # type: ignore
         import battle_route as _route  # type: ignore
@@ -344,7 +347,52 @@ def _movement_state() -> GameState:
 
 
 def _scene_loop_state() -> tuple[GameState, dict[str, Any]]:
-    return _adjacent_state(), {}
+    state = _adjacent_state()
+    battle = state.battle
+    # This source-only corpus starts from an explicit, byte-distinct EWRAM
+    # fixture, then replays post-battle 0x080BAE44 and the packet-root
+    # 0x080B7FAC -> 0x0805A924 -> 0x080BB178 chain.  The pattern makes any
+    # accidental zero-table fallback or graphics-template copy observable.
+    preclear_raw = bytes(((index * 73) + 0x31) & 0xFF for index in range(0x280))
+    battle.battle_template_init_block = preclear_raw
+    state.gba_last_battle_init_block_raw = preclear_raw
+    cleared = _init.gba_battle_clear_init_work_080bae44(
+        state,
+        battle,
+        scene_active_0201ce48=True,
+    )
+    packet = {
+        "source_city": 0,
+        "target_city": 1,
+        "officer_triplets": ((1, 0xFFFF, 0xFFFF),),
+        "unit_type": (0,),
+        "troop_count": (3200,),
+    }
+    init_work = _init.gba_battle_build_init_work_from_war_packet(
+        state,
+        packet,
+        battle_side=0,
+        base_block=bytes(cleared["raw"]),
+        include_defenders=True,
+        target_city_id=1,
+        current_city_work_mode_flag=0,
+    )
+    _init.apply_gba_battle_init_work_to_state(
+        state,
+        init_work,
+        current_battle_city_id=1,
+    )
+    battle.battle_ai_regression_init_work_fixture = {
+        "preclear_raw_sha256": sha256(preclear_raw).hexdigest(),
+        "clear_addr": int(cleared["clear_addr"]),
+        "root_insert_chain": tuple(
+            dict(row) for row in tuple(init_work.get("root_insertion_rows", ()) or ())
+        ),
+        "inserted_root_officer_ids": tuple(
+            int(value) for value in tuple(init_work.get("inserted_root_officer_ids", ()) or ())
+        ),
+    }
+    return state, packet
 
 
 # ---------------------------------------------------------------------------

@@ -174,7 +174,14 @@ collection。只有全部 owned view 同步，mutation 才算完成：
 `GameState.gba_last_battle_init_block_raw` 持有。active set/clear/summary 写入后必须
 同步两份 raw 与 decoded entry；非空 raw 长度错误或两份 raw 分叉时直接失败，不能
 补零、重建或任选一份作为 fallback。`base+0x170` sentinel 属于同一 raw block，
-但不属于 22 条真实 materialized entry。
+但不属于 22 条真实 entry。`battle_template_payload` 则是解压到 `0x02030000`、经
+`0x080BAEFC` 上传到 VRAM 的图形资源，绝不是 init-work 来源。war launch 只接受
+caller-owned 精确 raw，再按 `0x080B7FAC -> 0x0805A924 -> 0x080BB178` 为每个
+packet row root 做首空插入；linked member 不占 init entry，缺 raw 时直接失败。
+fresh scenario 的唯一零块来源是开机链
+`0x080000C0 -> 0x0807F55C -> 0x0800020C` 对全部 EWRAM 的 DMA3 清零；场景构造器
+显式重放该 lifecycle event。normalize 只验证“空或精确 `0x280`”，不会把缺失或短块
+补成零块；save hydrate 和运行中状态也不得借用开机事件。
 
 ## 战略 COM 数据流
 

@@ -512,7 +512,23 @@ def normalize_state(state: GameState) -> None:
         state.gba_last_battle_init_work = {}
     if not isinstance(getattr(state, "gba_last_battle_init_entries", []), list):
         state.gba_last_battle_init_entries = []
-    state.gba_last_battle_init_block_raw = _raw_bytes(getattr(state, "gba_last_battle_init_block_raw", b""), 0x280)
+    raw_battle_init = getattr(state, "gba_last_battle_init_block_raw", b"")
+    if isinstance(raw_battle_init, str):
+        try:
+            raw_battle_init = bytes.fromhex(raw_battle_init)
+        except ValueError as exc:
+            raise ValueError("gba_last_battle_init_block_raw is not valid hexadecimal") from exc
+    elif isinstance(raw_battle_init, bytearray):
+        raw_battle_init = bytes(raw_battle_init)
+    elif isinstance(raw_battle_init, memoryview):
+        raw_battle_init = raw_battle_init.tobytes()
+    elif not isinstance(raw_battle_init, bytes):
+        raise TypeError("gba_last_battle_init_block_raw must be bytes-like or hexadecimal text")
+    if raw_battle_init and len(raw_battle_init) != 0x280:
+        raise ValueError(
+            f"gba_last_battle_init_block_raw must be empty or exactly 0x280 bytes, got 0x{len(raw_battle_init):X}"
+        )
+    state.gba_last_battle_init_block_raw = bytes(raw_battle_init)
     if hasattr(state, "gba_last_per_city_work_table_raw"):
         raw_pcw = getattr(state, "gba_last_per_city_work_table_raw", b"")
         state.gba_last_per_city_work_table_raw = _raw_bytes(raw_pcw, 43 * 0x64) if raw_pcw else b""
