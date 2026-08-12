@@ -30,22 +30,20 @@
 
 ## 当前迭代
 
-- 已闭合 exact `0x0200F450`、`0x1F8` current-battle-work 在首个
-  `0x0804CE28 -> 0x0804AE20` 前的生产链：power-on raw、
-  `0x08093456 -> 0x080969F0` 目标城 `+0x07`、fresh 非 blocked
-  `0x0804AA38 -> 0x08047578`、六个 mode force-head cache、occupancy reset/部署重放
-  和尾部清零均有 body hash、直接 caller 与 focused raw diff。
-- RNG 顺序固定为 fresh 非 blocked 的 `rand(5), rand(6), rand(3)`；bit `0x20`
-  resume 不执行这三次调用。`0x0804D1D4` 只清/preserve current-city `+0x0D`，
-  不清锁、不改风、不写 target city。`0x0804A894` 只用于后期 stage transition。
-- Q09 显式重放 `0x08047770 -> 0x0805BDD0` active-head apply 后为 `6/6`，
-  `actions=30`、`attacks=21`。focused current-work、war-launch matrix `210`、
-  save/schema `4/4`、package `4/4`、battle-init smoke 和 tracked compile `110/110`
-  均通过；battle gameplay 95 项从干净起点连续重跑全部通过。
-- 下一严格边界是 blocked-city 的 `0x080414EC`：当
-  `0x080AA790(current_city)!=0` 时必须先执行该 apply 再进 `0x080476C0`。当前实现
-  直接报错，不借普通城天气/gate/deployment 分支补状态。下一轮须固定其完整 body、
-  BL/caller、raw changed offsets、两类 `city+0x56 & 0x0300` 输入和 RNG 语义。
+- 主要边界：闭合玩家普通退却入口 `0x08058EE8` 在 current-city work `+0x10 == 0`
+  时进入的 `0x08058E28` 深层 tail；保持已闭合的 `0x08057008` class-0 即时撤退和
+  `0x0805815C` 已声明范围不变。
+- 必需证据：固定 `0x08058E28` 完整 body 边界与 hash、全部直接 caller、逐 call-site
+  BL、输入寄存器/栈参数、saved-LR/返回语义；用最小 Unicorn 或运行时内存差分确认
+  readiness、action-end、位置/朝向、目标、兵力、城市/势力、结果字节、route-work 和
+  RNG 的准确写入与调用顺序。
+- 预计修改：`rom_free_csv_runtime/battle_loop.py`、`battle_gameplay_audit.py` 及必要的
+  focused fixture；取得直接证据后，把 `_battle_primary_retreat_handler_08058ee8`
+  的 `normal_retreat_tail_trace_08058e28` 占位改为严格 executable branch，并同步唯一
+  技术事实源、`TASKS.md`、`PROJECT_STATUS.md`、`HANDOFF.md` 和对应测试文档。
+- 验证：focused `0x08058E28`、完整 battle gameplay、Q09、war-launch matrix、
+  save/schema、source-only compile/import/entrypoint 和 package reproducibility；无目标、
+  取消或失败分支只按 ROM 原始控制流处理，不复用现有撤退 tail 或生成默认结果。
 
 ## 协作仓库状态
 
@@ -402,7 +400,7 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   父级 supply 失败保持首 root/result 零写。dynamic metric 分支每次按 live city raw
   `+0x16` 重选并以最后一个并列最大值胜出；fixture 固定预检 city `24`、首 root
   结算后实际改选 city `22`，以及 supply 失败的父链原子性；完整 battle gameplay
-  audit `95/95` 通过。non-terminal/linked
+  audit `96/96` 通过。non-terminal/linked
   mark `0`、无城或 dynamic metric 后仍有 mode 后继、class `1/2/4/5` 和
   `0x08058E28` 仍开放。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无城势力首将整组退场已在
@@ -547,9 +545,10 @@ battle initial-deployment root troop gauge 0x080B7FAC -> 0x080B81A6 -> 0x0805AD1
 battle waiting-officer retreat 0x080588EC (0x08058BAC 0x0800A9E4(0x10) list + MAKE_AWAY 0x08026590 route through 0x080588EC: 0x080097AC unlink -> 0x0805CD38 reset (+0x12=0, x/y=FF, mode/linked-next=FFFF, +0x14/+0x15/+0x16=0, linked-root=self, unit_soldiers preserved) -> 0x0805BC70(officer,0) class 0 (+0x1A=0x0100) -> 0x0805746C pursuit; reserve takes no pursuit casualties, +0x12==projection==0): OK
 battle occupancy deployed-units-only 0x0802F7B4 (occupancy grid 0x0200F466 written per-unit by 0x0803E078 get_unit_xy is deployment-based; _occupied_by_xy == battle.units; non-deployed reserve with stale battle_runtime_x/y/b12 attributes OR stale runtime-B record is never on the map; gba_battle_local_enemy_list 0x0804D724 never offers a unit-less candidate to the automatic 0x0802F7B4 scan): OK
 battle init-work provenance 0x0800020C/0x080474BC/0x080BAE44/0x080BAEFC/0x080BAF68/0x080B7FAC->0x0805A924->0x080BB178 (power-on EWRAM producer; graphics payload separate; exact caller-owned raw; row-root-only first-empty insert; fresh +0x0A preserved; normalize does not synthesize a block): OK
-battle current-work provenance 0x0800020C/0x080969F0/0x0804AA38/0x08047578/0x080410C0/0x08040C58/0x08040C7C/0x0803F428/0x08047770 (exact raw ownership, target +0x07, fresh RNG, mode cache, occupancy reset/replay, tail clear, resume zero RNG, stage transition not initial producer): OK
-battle gameplay audit: 95/95 OK
-battle AI regression: 6/6 OK, actions=30 attacks=21; next strict boundary is blocked-city 0x080414EC before 0x080476C0
+battle current-work provenance 0x0800020C/0x080969F0/0x0804AA38/0x08047578/0x080410C0/0x08040C58/0x08040C7C/0x0803F428/0x08047770 (exact raw ownership, target +0x07, ordinary fresh RNG, mode cache, occupancy reset/replay, tail clear, resume zero RNG, stage transition not initial producer): OK
+battle blocked-city restore 0x080AA514/0x080AA790/0x080414EC/0x080476C0/0x0804AA38 (exact 100-byte saved row, all 16 direct restore callers, DMA3 0x80000032, blocked bits 0x0100/0x0200/0x0300, RNG rand(6)/rand(3), mode-ring occupancy rebuild, no deployment replay, unrelated raw zero-write): OK
+battle gameplay audit: 96/96 OK
+battle AI regression: 6/6 OK, actions=30 attacks=21; next strict boundary is player normal-retreat tail 0x08058E28
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
@@ -559,14 +558,15 @@ all-scenario full-game regression: FAILED, completed=0/6, max_months=600
 tracked Python in-memory compile: 110/110
 ```
 
-本轮实际重跑：init-work/current-work focused `OK`；battle gameplay 95 项连续全部通过；
-battle-init smoke 无问题；Q09 `6/6`；war launch matrix `checked=210`；strict save/schema
-`4/4`；tracked Python in-memory compile `110/110`；package reproducibility `4/4`。
+当前实际结果：init-work/current-work/blocked-city focused `OK`；battle gameplay 96 项连续
+全部通过；battle-init smoke 无问题；Q09 `6/6`；war launch matrix `checked=210`；strict
+save/schema `4/4`；tracked Python in-memory compile `110/110`；package reproducibility `4/4`。
 长期战略矩阵仍引用最近一次
 已验证 baseline：`--forbid-rom` 六剧本 `72` 个月、`5/5` manifest，
 `--target-slots` 六剧本 `216` 个月、`4/4` manifest、五类 invariant 均为 `0`。
 `gba_battle_ai_regression.py` 已越过 init-work/current-work/首个 AE20；blocked-city
-`0x080414EC` 未闭合时严格失败，本轮没有用 fallback 掩盖。
+`0x080414EC` 已由独立 ROM/focused fixture 闭合。玩家普通退却的 `0x08058E28` 仍要求
+显式下层 trace，当前没有用其他撤退分支或 fallback 掩盖。
 
 干净协作仓库直接结果：
 
@@ -586,9 +586,9 @@ strict save/schema regression: 4/4
 package manifest regression: 4/4, scripts=68
 ```
 
-source-only entrypoint 的完整矩阵已在 current-work 闭合后重跑：`13/19`，Q09 已作为
-安全入口通过；matrix JSON 为
-`2409` bytes / `f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15`，
+source-only entrypoint 的当前完整矩阵为 `13/19`，Q09 已作为安全入口通过；
+manifest SHA-256 为
+`7c2fcc3ce16ed2b9e7482725ea14ddb65a3c549716b6aa5944597fb0fb7fa357`，
 synthetic package import 为 `68/68`。仍失败的六个入口是 `gba_quality_corpus.py`、
 `gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
 `gba_wram_snapshot_corpus.py`、`gba_save_payload_corpus.py` 和

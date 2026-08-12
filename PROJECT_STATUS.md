@@ -62,7 +62,7 @@
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map、移动、显式可选接触确认与目标选择 | mid-step 接触 UI 时点和每个 transient state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、精确攻门、撤退、结算 | 其余 handler 的完整地址覆盖 |
-| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触 (occupancy deployed units only) 及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20` 严格无城势力首将整组退场及 bit20 自动/委任 primary→non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任及 `0x08058064` 多次提示/fresh-head 父循环、`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08 -> 0x0805DD80 -> 0x0805DBFC` linked-root 手动/自动可见继任、既有同模式后继与 bit/init/fresh-head 重建、`0x08023780` 稳定候选顺序、`0x0805DBFC` count==0 零 active candidate 已判定为原生错误状态、officer runtime-B record/table 镜像同步、appear-bushou 兵力投影同步、`0x080588EC` 待機武将退却、TAIKI 与结果转换已接入并有 ROM fixture | primary 其余撤退/出阵 editor、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
+| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、fresh blocked-city `0x080AA790 -> 0x080414EC -> 0x080476C0` raw 恢复、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触 (occupancy deployed units only) 及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20` 严格无城势力首将整组退场及 bit20 自动/委任 primary→non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任及 `0x08058064` 多次提示/fresh-head 父循环、`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08 -> 0x0805DD80 -> 0x0805DBFC` linked-root 手动/自动可见继任、既有同模式后继与 bit/init/fresh-head 重建、`0x08023780` 稳定候选顺序、`0x0805DBFC` count==0 零 active candidate 已判定为原生错误状态、officer runtime-B record/table 镜像同步、appear-bushou 兵力投影同步、`0x080588EC` 待機武将退却、TAIKI 与结果转换已接入并有 ROM fixture | primary 其余撤退/出阵 editor、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
 | Save/load 与 RNG continuation | 已实现并有回归覆盖 | runtime save/load 和 RNG seed 恢复 | 完整卡带 storage/UI 对等 |
 | 文本/localization/UI presenter | 已实现且许多局部闭合 | 多语言 runtime 和许多已解码 presenter helper | 完整 frame/input/DMA/VRAM 等价 |
 | 玩家可见事件日志 | 子系统级开放 | 部分 annual 和 strategic event 已记录 | 全部可见事件、干净 schema、无诊断泄漏 |
@@ -841,11 +841,15 @@ runtime 结果。
 
 - ROM-anchored strategic audit：`227/227`，其中新增 settlement equipment helper
   固定 `0x080A9550/0x080A963C/0x080A9734` 的 body/BL、ROM 静态 cap 和饱和写回。
-- ROM-anchored battle gameplay audit：`95/95`；current-battle-work provenance
+- ROM-anchored battle gameplay audit：`96/96`；current-battle-work provenance
   fixture 固定开机 EWRAM producer、`0x080969F0` 的目标城 `+0x07`、
   `0x0804AA38 -> 0x08047578` 的 `rand(5)/rand(6)/rand(3)` 顺序、六个 mode force-head
   cache、220 格 occupancy reset/部署重放、tail clear、`0x0804A894` 后期 caller 和
-  normalize 不补零；init-work fixture 继续固定图形 resource 分离、
+  normalize 不补零；blocked-city fixture 固定 `0x080AA514/0x080AA790/0x080414EC/`
+  `0x080476C0/0x0804AA38` body hash、16 个 restore caller、BL/literal/saved-LR、
+  三种 blocked bit 组合、`0x0806AF2C` 的 `0x80000032` DMA、精确 100-byte 差分、
+  `rand(6),rand(3)`、mode-ring occupancy rebuild，以及 terrain/route/runtime/global/
+  saved-table 零写；init-work fixture 继续固定图形 resource 分离、
   `0x080BAE44` 写入范围、strict raw ownership 和
   packet row-root 首空插入；其余既有用例继续通过。其中
   `audit_defection_promise_broken` 与
@@ -962,7 +966,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `95/95`、strategic audit `227/227`、四语言 battle UI、四语言
+- battle gameplay `96/96`、strategic audit `227/227`、四语言 battle UI、四语言
   interactive flow 和四语言 battle save/load audit 通过；全部 110 个受版本控制 Python
   文件的 in-memory compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。
@@ -974,7 +978,8 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 - `gba_battle_ai_regression.py` 的 scene-loop fixture 先显式执行 power-on raw
   producer，再以可辨识输入执行 `0x080BAE44`、packet-root 插入、
   `0x08047770 -> 0x0805BDD0` active-head apply、`0x080969F0 +0x07` 和 fresh
-  `0x0804AA38 -> 0x08047578`。Q09 现为 `6/6`，30 个行动、21 次攻击，已越过
+  `0x0804AA38 -> 0x08047578`。blocked restore 另由 focused gameplay fixture
+  独立覆盖。Q09 现为 `6/6`，30 个行动、21 次攻击，已越过
   `0x0804C818` 与 `0x0804CE28 -> 0x0804AE20`；没有零表或默认 winner/state。
 - `gba_battle_resource_regression.py` 因本地提取素材
   `data/battle_terrain_resources/resource_02D.bin` 缺失而失败；不把该二进制素材提交

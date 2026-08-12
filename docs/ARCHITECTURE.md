@@ -189,8 +189,12 @@ finalizer `0x080969F0` 只写 `+0x07=target_city`；fresh 非 blocked 场景由
 force-head cache、220 格 occupancy 和尾部工作区，Python 在其后重放已经物化的
 `0x08047770 -> 0x0803E078` 占位写。GameState/BattleState 两份 `0x1F8` raw 必须
 精确相等；normalize、stage transition 和 result converter 都不补零。runtime flag
-bit `0x20` 是保存态继续路径，不执行 fresh RNG。blocked-city 必须先执行尚未闭合的
-`0x080414EC`，所以当前直接失败，不借普通分支代替。
+bit `0x20` 是保存态继续路径，不执行 fresh RNG。blocked-city 先由
+`0x080414EC` 从 `0x0201A9A4 + city*0x64` 向 `0x0200F3EC` 精确复制 100 bytes；
+该 helper 不消费 RNG，也不写 current-battle、terrain、route 或其他持久 raw。随后
+`0x08047578` 只消费 `rand(6),rand(3)` 并按 mode ring 重建 occupancy；普通城仍是
+`rand(5),rand(6),rand(3)` 和部署 overlay。saved table 缺失、长度不精确或两份
+current-city raw 分叉时直接失败，不生成默认行。
 
 ## 战略 COM 数据流
 

@@ -130,6 +130,15 @@ git log -3 --oneline --decorate
 - Python 的单位已经在该 reset 前物化，所以 fresh initializer 后重放
   `0x08047770 -> 0x0803E078` 主格/攻城兵器投影格占位写。
 - bit `0x20` resume 不执行 fresh initializer，也不消费上述三次 RNG。
+- fresh blocked-city 先由 `0x080AA790` 检查 city runtime `+0x56 & 0x0300`；
+  `0x0100`、`0x0200`、`0x0300` 均进入 `0x080414EC`，从
+  `0x0201A9A4 + city*0x64` 向 `0x0200F3EC` 精确复制 100 bytes。
+- `0x080414EC` 通过 `0x0806AF2C` 使用 DMA3 control `0x80000032`，没有语义返回、
+  不消费 RNG，也不写 current-battle、terrain、route、runtime-A/B、global 或 saved table。
+  随后的 `0x08047578` 只消费 `rand(6),rand(3)`，按 mode ring 重建 occupancy，
+  不重放普通 fresh 部署 overlay。
+- Python 只接受 exact `43*0x64` saved city-work table；缺表、短块、越界 city id 或
+  GameState/BattleState current-city raw 分叉时直接失败，不生成默认 saved row。
 - `0x0804A894` 唯一直接 caller 是 `0x0804D29A`；它是后期 stage transition，
   不再被当作首个 `0x0804AE20` 前的 raw producer。
 - current-battle raw 缺失、短块或 GameState/BattleState 分叉时直接失败；normalize、
@@ -139,61 +148,68 @@ git log -3 --oneline --decorate
 
 对应 focused audit：
 
-`audit_battle_init_work_provenance_080474bc_080bae44_080bb178`
+`audit_battle_init_work_provenance_080474bc_080bae44_080bb178` 与
+`audit_battle_blocked_city_restore_080aa790_080414ec`
 
-它固定开机 DMA 清零 body hash、fresh scenario 初值、normalize 不补零、直接 caller、
+前者固定开机 DMA 清零 body hash、fresh scenario 初值、normalize 不补零、直接 caller、
 非零 raw 写入范围、scene gate、首空 slot、root-only、fresh active、opaque bytes
-保留和缺 raw 严格失败。
+保留和缺 raw 严格失败；后者固定五段 ROM body、16 个 restore caller、BL/literal/
+saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零写。
 
 ## 下一项工作
 
-继续闭合 fresh blocked-city 的 `0x080414EC` apply。
+继续闭合玩家普通退却的 `0x08058E28` 深层 tail。
 
 当前严格边界：
 
 ```text
-0x0804D1D4 -> 0x0804AA38
-  if 0x080AA790(current_city) != 0:
-      0x080414EC()
-      0x080476C0()
+0x08058EE8 player primary retreat wrapper
+  selected = MEM16[0x0200FA3C]
+  if MEM8[0x0200F3EC + 0x10] == 0:
+      0x08058E28(selected)                 # 当前只接受 explicit lower trace
+  elif battle_class(selected) == 0:
+      0x08057008()                         # executable，已闭合
+  else:
+      0x0805815C(selected)                 # 声明范围内 executable
 
-ValueError:
-0x0804AA38 blocked-city branch requires the unmodeled 0x080414EC apply
-before 0x080476C0; no default branch is permitted
+Python key:
+normal_retreat_tail_trace_08058e28
 ```
 
 调查顺序：
 
-1. 检查唯一技术事实源中 `0x080414EC`、`0x0804AA38`、`0x080476C0` 现有证据和
-   gameplay audit，避免重复调查。
-2. 固定 `0x080414EC` 完整 body hash、直接 caller、BL 顺序、读写的
-   current-city/current-battle/terrain/occupancy 字段和返回语义。
-3. 用最小 Unicorn 或运行时内存前后差分覆盖 `city+0x56 & 0x0300` 的两类 bit；
-   不得转走 ordinary city gate/天气分支，也不得复用普通部署默认值。
-4. 接入后为 blocked/non-blocked/resume 三条入口分别断言 RNG 次数、raw changed
-   offsets、occupancy 与 `0x0804AE20` 首读状态。
-5. 增加 focused audit，跑 battle gameplay、Q09、war-launch matrix、compile/import，
+1. 检查唯一技术事实源、`_battle_primary_retreat_handler_08058ee8` 和现有 gameplay
+   fixture，保留 `0x08058EE8` 已固定的四个 BL 与三分支上层语义。
+2. 从 ROM 确定 `0x08058E28` 的完整 body 边界和 hash、全部直接 caller、逐 call-site
+   BL、输入寄存器/栈参数、saved-LR 和返回语义。
+3. 用最小 Unicorn 或运行时内存前后差分记录 readiness、action-end、位置/朝向、目标、
+   兵力、城市/势力、current-city/current-battle/runtime/global/route raw 与 RNG 顺序。
+4. 分别覆盖确认、取消、无目标、无路径或资源失败等 ROM 实际存在的分支；不得转走
+   `0x08057008`/`0x0805815C`，也不得把 fixture trace 当成可执行 apply。
+5. 接入 executable branch 后增加 focused audit，跑完整 battle gameplay、Q09、
+   war-launch matrix、save/schema、source-only 和 package regression，
    同步 `TASKS.md`、`PROJECT_STATUS.md`、本文件、`docs/TESTING.md`、
    `docs/STRATEGY_AND_BATTLE_STATUS.md` 和唯一技术事实源。
 
 该项闭合不等于完整战场 AI 已完成。战场行动优先级、失败分支、battle/round/mode
-结束语义，以及 `0x0805815C` 其余分支、`0x08058E28`、`0x0804B7F4`、
-`0x080506E4` 等仍按 `TASKS.md` 开放。
+结束语义，以及 `0x0805815C` 其余分支、`0x0804B7F4`、`0x080506E4` 等仍按
+`TASKS.md` 开放。
 
 ## 当前验证结果
 
 本轮实际结果：
 
 ```text
-focused init-work/current-work provenance: OK
-battle gameplay audit: 95/95 OK
+focused init-work/current-work/blocked-city provenance: OK
+battle gameplay audit: 96/96 OK
 battle init smoke: problems=[]
 war launch matrix audit: checked=210 OK
 strict save/schema regression: 4/4 OK
 tracked Python in-memory compile: 110/110 OK
 package reproducibility regression: 4/4 OK
 gba_battle_ai_regression.py: 6/6 OK, actions=30, attacks=21
-source-only: py_compile=68/68, package import=68/68, entrypoints=13/19
+source-only: py_compile=68/68, package import=68/68, entrypoints=13/19,
+  manifest=7c2fcc3ce16ed2b9e7482725ea14ddb65a3c549716b6aa5944597fb0fb7fa357
 ```
 
 source-only 仍失败的六个入口为 `gba_quality_corpus.py`、

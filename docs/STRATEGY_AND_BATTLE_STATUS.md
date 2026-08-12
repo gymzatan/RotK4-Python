@@ -343,8 +343,11 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `rand(5), rand(6), rand(3)` 顺序写天气、风向、风态，置 `[5]/[6]=FF/FF`，缓存
   六个 mode 的 force head，清/rebuild 220 格 occupancy 并清尾部工作区。部署已经
   物化的 Python handoff 随后重放 `0x08047770 -> 0x0803E078` 占位写。bit `0x20`
-  resume 保持 raw 且零 fresh RNG；blocked-city 在 `0x080476C0` 前还需
-  `0x080414EC`，当前严格失败，不借普通分支补状态。
+  resume 保持 raw 且零 fresh RNG。blocked-city 在 `0x080476C0` 前执行
+  `0x080414EC`，把 `0x0201A9A4 + city*0x64` 的 saved row 精确复制到
+  `0x0200F3EC`；它不执行普通城 `rand(5)` 或 gate 计算，随后只消费
+  `rand(6),rand(3)` 并由 `0x08047578` 按 mode ring 重建 occupancy。缺 saved table、
+  短块或 raw 镜像分叉直接失败。
 - `0x080474BC..0x08047538` 的 selected resource 解压到 `0x02030000`；
   `0x080BAEFC` 忽略 caller 传入的 `0x020221FC`，以
   `(4,0x280,0xA0,0x02030000)` 进入 VRAM 传输 helper。该 payload 与 init-work

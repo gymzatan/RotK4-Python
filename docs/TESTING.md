@@ -135,9 +135,12 @@ ruler bit、双方 empty ring、双条件优先级、已有结果保持、gate-z
 fixture 另固定 `0x080000C0 -> 0x0807F55C -> 0x0800020C` 开机清零、
 `0x08093456 -> 0x080969F0` 的 `+0x07` 目标城市写入，以及
 `0x0804AA38 -> 0x080476C0 -> 0x080476D8 -> 0x08047578` fresh 初始化；执行覆盖
-exact `0x1F8` raw 长度、三次 RNG、mode force-head cache、occupancy 重建、tail 清零、
-runtime/state/battle mirror 一致和 resume 不重建。当前结果为 battle `95/95`、strategic
-`227/227`。寝返り fixture 另固定
+exact `0x1F8` raw 长度、普通城三次 RNG、mode force-head cache、occupancy 重建、tail 清零、
+runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture 另固定
+`0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
+100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
+occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
+当前结果为 battle `96/96`、strategic `227/227`。寝返り fixture 另固定
 `0x08031CA8 -> 0x08031D1A..0x08031D3E` 破约分支对 runtime-B
 `+0x01/+0x08` 的三次 object/中央表同步写，manual/COM 共用尾部、
 runtime-A owner、战略势力/城市和战场 unit owner 不变，以及后续
@@ -386,8 +389,9 @@ successor supply bit 失败时真实父链全部零变化。
 `0x080B7FAC -> 0x0805A924 -> 0x080BB178` 插入双方 root，并显式重放
 `0x08047770 -> 0x0805BDD0` active-head bit、`0x080969F0` 目标城市写入和
 `0x0804AA38 -> 0x08047578` fresh 初始化。当前 Q09 结果为 `6/6` 场景、30 个动作、
-21 次攻击；尚未解释的 blocked-city 路径 `0x080414EC -> 0x080476C0` 保持严格拒绝，
-不得用 fresh 分支、零表或 fallback 代替。
+21 次攻击；blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
+两次 RNG 和 occupancy rebuild，缺失 saved table 时仍严格拒绝，不得用 fresh 分支、
+零表或 fallback 代替。
 其他 runtime audit 可先用于验证不带 ROM 的干净 clone。
 
 `battle_save_load_audit.py` 必须覆盖 unresolved battle 保存、载入、继续手动攻击和

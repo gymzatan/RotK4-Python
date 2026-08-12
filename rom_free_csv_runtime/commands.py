@@ -870,6 +870,13 @@ GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET = 0x05
 GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET = 0x06
 GBA_BATTLE_CURRENT_WORK_RULER_DEFEAT_OFFSET = 0x08
 GBA_BATTLE_CURRENT_WORK_SIZE = 0x1F8
+GBA_BATTLE_CURRENT_CITY_WORK_RESTORE_ADDR = 0x080414EC
+GBA_BATTLE_SAVED_CITY_WORK_TABLE_BASE = 0x0201A9A4
+GBA_BATTLE_SAVED_CITY_WORK_TABLE_COUNT = 43
+GBA_BATTLE_SAVED_CITY_WORK_TABLE_STRIDE = 0x64
+GBA_BATTLE_SAVED_CITY_WORK_TABLE_SIZE = (
+    GBA_BATTLE_SAVED_CITY_WORK_TABLE_COUNT * GBA_BATTLE_SAVED_CITY_WORK_TABLE_STRIDE
+)
 GBA_BATTLE_GATE_STATE_OFFSET = 0x11
 GBA_BATTLE_GATE_CAP_TABLE_ADDR = 0x081E3938
 GBA_BATTLE_GATE_CAP_TABLE = bytes.fromhex(
@@ -7891,6 +7898,136 @@ def gba_war_source_finalizer_target_city_work_080969f0(
     return trace
 
 
+def gba_battle_restore_current_city_work_080414ec(
+    state: GameState,
+    battle,
+    city_id: int,
+) -> dict[str, object]:
+    """Replay ``0x080414EC(city_id)`` on the two current-city raw mirrors.
+
+    The native function computes ``0x0201A9A4 + city_id * 0x64`` and calls
+    ``0x0806AF2C(source, 0x0200F3EC, 0x64)``.  It has no semantic return value:
+    its saved-LR epilogue restores the return address through ``r0``.  The
+    Python boundary therefore returns an evidence trace while applying only the
+    exact 100-byte copy; it does not invent a row, update the saved table or
+    consume RNG.
+    """
+    if state is None or battle is None or getattr(state, 'battle', None) is not battle:
+        raise ValueError('0x080414EC requires the active GameState/BattleState pair')
+    cid = int(city_id)
+    if not 0 <= cid < GBA_BATTLE_SAVED_CITY_WORK_TABLE_COUNT:
+        raise ValueError(f'0x080414EC city id out of range: {city_id!r}')
+
+    battle_before = _gba_battle_exact_work_bytes(
+        getattr(battle, 'gba_current_city_work_raw', b''),
+        GBA_BATTLE_CURRENT_CITY_WORK_SIZE,
+        '0x080414EC BattleState 0x0200F3EC current-city work',
+    )
+    state_before = _gba_battle_exact_work_bytes(
+        getattr(state, 'gba_last_battle_current_city_work', b''),
+        GBA_BATTLE_CURRENT_CITY_WORK_SIZE,
+        '0x080414EC GameState 0x0200F3EC current-city work',
+    )
+    if state_before != battle_before:
+        raise ValueError('0x080414EC GameState/BattleState current-city mirrors diverged')
+    saved_table = _gba_battle_exact_work_bytes(
+        getattr(state, 'gba_last_per_city_work_table_raw', b''),
+        GBA_BATTLE_SAVED_CITY_WORK_TABLE_SIZE,
+        '0x080414EC 0x0201A9A4 saved city-work table',
+    )
+    source_offset = cid * GBA_BATTLE_SAVED_CITY_WORK_TABLE_STRIDE
+    source_addr = GBA_BATTLE_SAVED_CITY_WORK_TABLE_BASE + source_offset
+    saved_row = saved_table[
+        source_offset:source_offset + GBA_BATTLE_SAVED_CITY_WORK_TABLE_STRIDE
+    ]
+    copy_trace = gba_byte_memmove_0806af2c(
+        source_addr,
+        GBA_BATTLE_CURRENT_CITY_WORK_BASE,
+        GBA_BATTLE_CURRENT_CITY_WORK_SIZE,
+        source_raw=saved_row,
+        dest_raw=battle_before,
+        source_base_addr=source_addr,
+        dest_base_addr=GBA_BATTLE_CURRENT_CITY_WORK_BASE,
+    )
+    after = copy_trace.get('dest_after_raw')
+    if not bool(copy_trace.get('transfer_materialized')) or not isinstance(after, bytes):
+        raise ValueError('0x080414EC exact 0x0806AF2C transfer was not materialized')
+    after = _gba_battle_exact_work_bytes(
+        after,
+        GBA_BATTLE_CURRENT_CITY_WORK_SIZE,
+        '0x080414EC copied current-city work',
+    )
+
+    env_flags = (
+        int(after[GBA_BATTLE_CURRENT_CITY_WORK_ENV_FLAGS_OFFSET])
+        | (int(after[GBA_BATTLE_CURRENT_CITY_WORK_ENV_FLAGS_OFFSET + 1]) << 8)
+    ) & 0xFFFF
+    gate_state = int(after[GBA_BATTLE_GATE_STATE_OFFSET]) & 0xFF
+    summary = {
+        'current_city_work_base': GBA_BATTLE_CURRENT_CITY_WORK_BASE,
+        'size': GBA_BATTLE_CURRENT_CITY_WORK_SIZE,
+        'flags': int(after[GBA_BATTLE_CURRENT_CITY_WORK_FLAGS_OFFSET]),
+        'map_class': int(after[GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET]),
+        'weather': int(after[GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET]),
+        'weather_lock_counter': int(after[GBA_BATTLE_WEATHER_LOCK_COUNTER_OFFSET]),
+        'wind_lock_counter': int(after[GBA_BATTLE_WIND_LOCK_COUNTER_OFFSET]),
+        'mode_flag': int(after[GBA_BATTLE_CURRENT_CITY_WORK_MODE_FLAG_OFFSET]),
+        'env_flags': int(env_flags),
+        'gate_state': int(gate_state),
+        'saved_city_id': int(cid),
+        'saved_city_work_source_addr': int(source_addr),
+        'initial_weather_seed_pending': False,
+    }
+    battle.gba_current_city_work_raw = after
+    state.gba_last_battle_current_city_work = after
+    battle.terrain_map_class = int(after[GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET])
+    battle.terrain_mode_flag = int(after[GBA_BATTLE_CURRENT_CITY_WORK_MODE_FLAG_OFFSET])
+    battle.weather = int(after[GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET])
+    weather_counter = int(after[GBA_BATTLE_WEATHER_LOCK_COUNTER_OFFSET])
+    wind_counter = int(after[GBA_BATTLE_WIND_LOCK_COUNTER_OFFSET])
+    battle.weather_lock_counter_0200f3fa = weather_counter
+    battle.gba_weather_lock_counter_0200f3ec0e = weather_counter
+    battle.weather_lock_turns = weather_counter
+    battle.wind_lock_counter_0200f3fb = wind_counter
+    battle.gba_wind_lock_counter_0200f3ec0f = wind_counter
+    battle.wind_lock_turns = wind_counter
+    battle.battle_environment_flags_0200f3ec_12 = int(env_flags)
+    battle.gba_battle_status_flags_0200f3ec12 = int(env_flags)
+    battle.weather_locked = bool(env_flags & GBA_BATTLE_LOCK_WEATHER_BIT)
+    battle.wind_locked = bool(env_flags & GBA_BATTLE_LOCK_WIND_BIT)
+    battle.gate_cap_081e3938 = int(gate_state)
+    battle.gate_state_0200f3ec11 = int(gate_state)
+    battle.gba_current_city_work_summary = dict(summary)
+    state.gba_last_battle_current_city_work_summary = dict(summary)
+
+    changed_offsets = tuple(
+        index for index, pair in enumerate(zip(battle_before, after))
+        if pair[0] != pair[1]
+    )
+    trace = {
+        'restore_addr': GBA_BATTLE_CURRENT_CITY_WORK_RESTORE_ADDR,
+        'city_id': int(cid),
+        'saved_city_work_table_base': GBA_BATTLE_SAVED_CITY_WORK_TABLE_BASE,
+        'saved_city_work_stride': GBA_BATTLE_SAVED_CITY_WORK_TABLE_STRIDE,
+        'source_addr': int(source_addr),
+        'dest_addr': GBA_BATTLE_CURRENT_CITY_WORK_BASE,
+        'byte_count': GBA_BATTLE_CURRENT_CITY_WORK_SIZE,
+        'copy_call_site': 0x08041508,
+        'copy_helper_addr': GBA_BYTE_MEMMOVE_0806AF2C_ADDR,
+        'copy_trace': copy_trace,
+        'saved_lr_epilogue_addr': 0x0804150C,
+        'return_semantics': 'saved_lr_epilogue_no_semantic_value',
+        'rng_calls': (),
+        'changed_offsets': tuple(int(value) for value in changed_offsets),
+        'current_city_work_raw': after,
+    }
+    battle.last_battle_current_city_work_restore_080414ec = {
+        key: value for key, value in trace.items()
+        if key not in ('copy_trace', 'current_city_work_raw')
+    }
+    return trace
+
+
 def gba_battle_scene_fresh_work_entry_0804aa38(
     state: GameState,
     battle,
@@ -7954,35 +8091,45 @@ def gba_battle_scene_fresh_work_entry_0804aa38(
     old_weather = int(current_city[GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET])
     current_city[GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET] = 0
     blocked = bool(gba_city_blocked_test_080aa790(target_city))
-    if blocked:
-        raise ValueError(
-            '0x0804AA38 blocked-city branch requires the unmodeled 0x080414EC '
-            'apply before 0x080476C0; no default branch is permitted'
-        )
+    blocked_restore: dict[str, object] | None = None
     rng_calls: list[tuple[int, int, int]] = []
     gate_source = ''
     weather = 0
     gate = int(current_city[GBA_BATTLE_GATE_STATE_OFFSET])
-    weather = int(rng_like.rand(5))
-    if not 0 <= weather < 5:
-        raise ValueError('0x08071500 returned an out-of-range initial weather value')
-    rng_calls.append((0x0804AA7C, 5, weather))
-    current_city[GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET] = weather
-    mode_flag = int(current_city[GBA_BATTLE_CURRENT_CITY_WORK_MODE_FLAG_OFFSET])
-    map_class = int(current_city[GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET])
-    city_id = int(getattr(target_city, 'id', -1))
-    if mode_flag == 0:
-        if not 0 <= city_id < len(GBA_BATTLE_GATE_CAP_TABLE):
-            raise ValueError(f'0x0803F000 city table index out of range: {city_id}')
-        gate = int(GBA_BATTLE_GATE_CAP_TABLE[city_id])
-        gate_source = '0x081E3938[current_battle_city]'
-    elif 0x16 <= map_class <= 0x1C:
-        gate = int(GBA_BATTLE_GATE_CLASS_CAP_TABLE[map_class - 0x16])
-        gate_source = '0x081E3963[map_class-0x16]'
+    if blocked:
+        # 0x0804AB58 loads the current battle city id and restores its exact
+        # 0x64-byte saved row before 0x0804AB5C enters 0x080476C0.  This branch
+        # does not run the ordinary rand(5) weather or gate-cap calculation.
+        blocked_restore = gba_battle_restore_current_city_work_080414ec(
+            state,
+            battle,
+            int(getattr(target_city, 'id', -1)),
+        )
+        current_city = bytearray(bytes(blocked_restore['current_city_work_raw']))
+        weather = int(current_city[GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET])
+        gate = int(current_city[GBA_BATTLE_GATE_STATE_OFFSET])
+        gate_source = '0x0201A9A4 saved city-work +0x11'
     else:
-        gate = 0
-        gate_source = 'non-gate map class'
-    current_city[GBA_BATTLE_GATE_STATE_OFFSET] = gate & 0xFF
+        weather = int(rng_like.rand(5))
+        if not 0 <= weather < 5:
+            raise ValueError('0x08071500 returned an out-of-range initial weather value')
+        rng_calls.append((0x0804AA7C, 5, weather))
+        current_city[GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET] = weather
+        mode_flag = int(current_city[GBA_BATTLE_CURRENT_CITY_WORK_MODE_FLAG_OFFSET])
+        map_class = int(current_city[GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET])
+        city_id = int(getattr(target_city, 'id', -1))
+        if mode_flag == 0:
+            if not 0 <= city_id < len(GBA_BATTLE_GATE_CAP_TABLE):
+                raise ValueError(f'0x0803F000 city table index out of range: {city_id}')
+            gate = int(GBA_BATTLE_GATE_CAP_TABLE[city_id])
+            gate_source = '0x081E3938[current_battle_city]'
+        elif 0x16 <= map_class <= 0x1C:
+            gate = int(GBA_BATTLE_GATE_CLASS_CAP_TABLE[map_class - 0x16])
+            gate_source = '0x081E3963[map_class-0x16]'
+        else:
+            gate = 0
+            gate_source = 'non-gate map class'
+        current_city[GBA_BATTLE_GATE_STATE_OFFSET] = gate & 0xFF
 
     city_after = bytes(current_city)
     battle.gba_current_city_work_raw = city_after
@@ -8026,6 +8173,12 @@ def gba_battle_scene_fresh_work_entry_0804aa38(
         'gate_state': int(gate),
         'gate_source': str(gate_source),
         'rng_calls': tuple(rng_calls),
+        'blocked_city_restore': (
+            None if blocked_restore is None else {
+                key: value for key, value in blocked_restore.items()
+                if key not in ('copy_trace', 'current_city_work_raw')
+            }
+        ),
         'current_work_fresh_init': {
             key: value for key, value in current_trace.items()
             if key != 'current_battle_work_raw'

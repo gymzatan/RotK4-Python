@@ -9787,8 +9787,8 @@ fresh scene 的确切顺序是：
     if 0x02013500 & 0x20:
         -> 0x080476C0                 # resume；fresh initializer 不执行，无下列 RNG
     elif 0x080AA790(current_city) != 0:
-        -> 0x080414EC
-        -> 0x080476C0                 # 0x080414EC 的 apply 仍待闭合
+        -> 0x080414EC                 # saved city-work 的 0x64-byte 精确恢复
+        -> 0x080476C0                 # 不执行普通城 rand(5)/gate 分支
     else:
         current-city-work[+0x0D] = rand(5)
         if 0x0803F000() != 0:
@@ -9803,8 +9803,41 @@ fresh scene 的确切顺序是：
 ```
 
 所以 fresh、非 blocked 城的初始 RNG 顺序严格为
-`rand(5) -> rand(6) -> rand(3)`；resume 不消费这三次调用。`0x0804D1D4` 自身只
+`rand(5) -> rand(6) -> rand(3)`；fresh blocked 城只在后续 `0x08047578` 消费
+`rand(6) -> rand(3)`；resume 不消费这三类调用。`0x0804D1D4` 自身只
 执行 `+0x0D` 的 clear/preserve，不清天气/风锁位或计数，不写 `+0x07`，也不生成风。
+
+`0x080AA790(city_id)` 的判定与恢复本体是两个独立边界：
+
+- `city_id == 0xFF` 直接返回 `1`；其他 id 调
+  `0x080AA514(city_id, 0x0300)`，读取 city runtime `+0x56` 半字并返回交集是否非零。
+  因而 `0x0100`、`0x0200` 和 `0x0300` 都进入同一 blocked 分支，`0x0000` 与
+  `0x0400` 都不进入。`0x080AA514..0x080AA558` SHA-256 =
+  `495edddb4b9d4fa875e38559af202b78ff6ac8a74726419c008b3550e387303c`；
+  唯一 BL 是 `0x080AA52C -> 0x080A8188`。`0x080AA790..0x080AA7C8`
+  SHA-256 =
+  `ada20a1a3f7d389caec34b94a037a0e2116ce7b416d4fa27d901b3cf8a6b46e4`；
+  唯一 BL 是 `0x080AA7B2 -> 0x080AA514`。
+- `0x080414EC(city_id)` 不再读取 city flags。它计算
+  `source = 0x0201A9A4 + u8(city_id) * 0x64`，再于 `0x08041508` 调
+  `0x0806AF2C(source, 0x0200F3EC, 0x64)`，把该城 saved city-work 整行覆盖到
+  current-city-work。此处 source 大于 destination，`0x0806AF2C` 选择
+  `0x08000ECC` 的正向复制；长度满足 DMA 门，最终 DMA3 写
+  `SAD=source`、`DAD=0x0200F3EC`、`CNT=0x80000032`，即 50 个 halfword、100 bytes。
+  `0x080414EC..0x0804151C`（含两个 literal）SHA-256 =
+  `5ac3cbfb529e061871823753f2be58cca9a525fb4265a817071d9849610e9d17`；
+  literals 是 `0x0201A9A4/0x0200F3EC`。尾部
+  `0x0804150C: add sp,#4; pop {r7}; pop {r0}; bx r0` 通过 `r0` 恢复 saved LR，
+  因此没有可供调用者消费的语义返回值。
+- 全 ROM 的 16 个直接 caller 为
+  `0x08013F3A/0x08015378/0x0804143E/0x0804AB58/0x080633C2/0x08065214/`
+  `0x080657A6/0x08065C2A/0x0808C562/0x0808C616/0x0808C6AA/0x0808C6EE/`
+  `0x08093D92/0x08096B6C/0x080C1832/0x080C8812`。fresh battle 的 caller 是
+  `0x0804AB58`；下一条 `0x0804AB5C -> 0x080476C0` 才初始化 current-battle-work。
+- 最小 Unicorn 对 `city 0/17/42` 的差分均显示 saved row 原样写满
+  `0x0200F3EC..0x0200F44F`；函数本体不写 current-battle-work、terrain、occupancy、
+  runtime-A/B、global、route-work 或 saved table，也不消费 RNG。blocked 分支随后
+  `0x08047578` 按六条 mode ring 重建 occupancy，不重放普通 fresh 部署 overlay。
 
 `0x08047578` 的 raw 写入现可直接实现为：
 
@@ -9856,10 +9889,14 @@ ROM 证据：
 - `0x0804A894` 唯一直接 caller 是 `0x0804D29A`；它属于后续 accepted-battle
   stage transition，不是首次进入 `0x0804AE20` 前的 raw producer。
 
-当前实现对 power-on/save-owned raw、`0x080969F0 +0x07`、fresh 非 blocked
-`0x0804AA38 -> 0x08047578`、部署占位重放和 resume 零 RNG 均为严格路径；raw
-缺失/短块、GameState/BattleState 镜像分叉会直接报错。blocked-city 的
-`0x080414EC` 尚未闭合，因此该分支也直接报错，不执行默认初始化。
+当前实现对 power-on/save-owned raw、`0x080969F0 +0x07`、fresh non-blocked、
+fresh blocked 和 resume 三条入口均为严格路径。blocked 分支由
+`gba_battle_restore_current_city_work_080414ec()` 只读取 exact `43*0x64` saved table，
+执行上述 100-byte 复制并同步 current-city 字段投影；缺表、短块、越界 city id 或
+GameState/BattleState 镜像分叉直接报错，不合成 saved row。随后
+`gba_battle_initialize_current_work_08047578(..., current_city_blocked=True,
+replay_deployed_08047770=False)` 执行 `rand(6),rand(3)` 与 mode-ring occupancy rebuild；
+non-blocked 仍执行 `rand(5),rand(6),rand(3)` 和部署占位重放，resume 保持 raw 且零 RNG。
 
 - `0x0804A894()`：
     - **accepted `抗戦` / battle-stage transition rebuild tail**

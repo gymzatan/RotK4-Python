@@ -563,9 +563,14 @@ GBA_BATTLE_INIT_WORK_ROM_BODY_SHA256 = {
     "08040C58_current_work_occupancy_clear": (0x08040C58, 0x08040C7C, "ae424380ceb06f18c7474ed6509587cf3b6efddcd1b5c69c30c9f94d4eb6fc00"),
     "08040C7C_current_work_occupancy_rebuild": (0x08040C7C, 0x08040DE8, "14d66b85e31db757da957a747694558b547116224ed53ddf0e0e9b64326f9a07"),
     "080410C0_current_work_mode_head_cache": (0x080410C0, 0x0804113A, "740a36973c58f1087066cdc45afc784fc174bdc90edff0ec4b065974af1d6e72"),
+    "080414EC_saved_city_work_restore": (0x080414EC, 0x0804151C, "5ac3cbfb529e061871823753f2be58cca9a525fb4265a817071d9849610e9d17"),
     "080474BC_battle_graphics_resource_load": (0x080474BC, 0x08047540, "b20ffc5959c0aedf56e978a9f7683c4151e8cbf380df050e16d98011b8a34da7"),
     "08047578_current_battle_work_fresh_init": (0x08047578, 0x08047668, "f09d01a6209a309aabe453218b19548ece1b76ee3c01a2b4cc6d9b8c498df882"),
+    "080476C0_current_battle_work_parent": (0x080476C0, 0x08047770, "c65bcc1800cf208843e04f83441420724fa4cd6b2f93ef1316c7666004a51211"),
+    "0804AA38_battle_scene_fresh_entry": (0x0804AA38, 0x0804AC34, "1faf14ea84389d41b761c405d4a2421de69db7024438adde52160e8db43dbe84"),
     "080969F0_war_source_finalizer": (0x080969F0, 0x08096CBE, "0377e2d651457d7cd1ec0efad01e1b6c9536e7cb0af4748f54eaa1b153ecc5d6"),
+    "080AA514_city_flags56_mask_test": (0x080AA514, 0x080AA558, "495edddb4b9d4fa875e38559af202b78ff6ac8a74726419c008b3550e387303c"),
+    "080AA790_city_blocked_test": (0x080AA790, 0x080AA7C8, "ada20a1a3f7d389caec34b94a037a0e2116ce7b416d4fa27d901b3cf8a6b46e4"),
     "080BAE44_post_battle_init_work_clear": (0x080BAE44, 0x080BAEA0, "4f6d6a0605fc408c362c233ea054fe15fd182e546f757a1c0e7628c8a8da539b"),
     "080BAEA0_load_success_init_work_clear": (0x080BAEA0, 0x080BAEFC, "40eca95eb015606178963659a1198c22ba8d77fe4bf813c5dc2ec7f4e6293164"),
     "080BAEFC_battle_graphics_transfer": (0x080BAEFC, 0x080BAF1C, "99d5e77e2a9f2718a13ee3ec86b552e96443ecf8a5df2e656125296a402b9328"),
@@ -583,6 +588,43 @@ GBA_BATTLE_INIT_WORK_DIRECT_CALLERS = {
     0x080BAF68: (0x080BDBD0,),
     0x080BB178: (0x08040CD8, 0x0804772A, 0x0805A8F2),
 }
+
+GBA_BATTLE_CURRENT_CITY_WORK_RESTORE_080414EC_BL_CALLS = (
+    (0x08041508, 0x0806AF2C),
+)
+GBA_BATTLE_CITY_FLAGS56_080AA514_BL_CALLS = (
+    (0x080AA52C, 0x080A8188),
+)
+GBA_BATTLE_CITY_BLOCKED_080AA790_BL_CALLS = (
+    (0x080AA7B2, 0x080AA514),
+)
+GBA_BATTLE_CURRENT_WORK_PARENT_080476C0_BL_CALLS = (
+    (0x080476C6, 0x08046CC8),
+    (0x080476D8, 0x08047578),
+    (0x080476FA, 0x0803FE9C),
+    (0x0804771A, 0x0805A890),
+    (0x0804772A, 0x080BB178),
+    (0x0804774C, 0x0804754C),
+    (0x0804775E, 0x08047674),
+)
+GBA_BATTLE_CURRENT_CITY_WORK_RESTORE_080414EC_DIRECT_CALLERS = (
+    0x08013F3A,
+    0x08015378,
+    0x0804143E,
+    0x0804AB58,
+    0x080633C2,
+    0x08065214,
+    0x080657A6,
+    0x08065C2A,
+    0x0808C562,
+    0x0808C616,
+    0x0808C6AA,
+    0x0808C6EE,
+    0x08093D92,
+    0x08096B6C,
+    0x080C1832,
+    0x080C8812,
+)
 
 GBA_BATTLE_DEPLOY_XY_08047770_BL_CALLS = (
     (0x08047792, 0x0805A7C4), (0x080477A6, 0x0805C10C),
@@ -1960,6 +2002,52 @@ def audit_battle_com_rom_function_anchors() -> None:
         actual = hashlib.sha256(blob).hexdigest()
         if actual != expected_sha:
             raise AssertionError(f"{name}: ROM body mismatch {actual} != {expected_sha}")
+    restore_calls = _thumb_bl_calls_in_range(rom, 0x080414EC, 0x0804151C)
+    if restore_calls != GBA_BATTLE_CURRENT_CITY_WORK_RESTORE_080414EC_BL_CALLS:
+        raise AssertionError(
+            f"0x080414EC saved-city-work restore BL order mismatch: "
+            f"{restore_calls} != {GBA_BATTLE_CURRENT_CITY_WORK_RESTORE_080414EC_BL_CALLS}"
+        )
+    flags56_calls = _thumb_bl_calls_in_range(rom, 0x080AA514, 0x080AA558)
+    if flags56_calls != GBA_BATTLE_CITY_FLAGS56_080AA514_BL_CALLS:
+        raise AssertionError(
+            f"0x080AA514 city +0x56 mask-test BL order mismatch: "
+            f"{flags56_calls} != {GBA_BATTLE_CITY_FLAGS56_080AA514_BL_CALLS}"
+        )
+    blocked_calls = _thumb_bl_calls_in_range(rom, 0x080AA790, 0x080AA7C8)
+    if blocked_calls != GBA_BATTLE_CITY_BLOCKED_080AA790_BL_CALLS:
+        raise AssertionError(
+            f"0x080AA790 blocked-city test BL order mismatch: "
+            f"{blocked_calls} != {GBA_BATTLE_CITY_BLOCKED_080AA790_BL_CALLS}"
+        )
+    parent_calls = _thumb_bl_calls_in_range(rom, 0x080476C0, 0x08047770)
+    if parent_calls != GBA_BATTLE_CURRENT_WORK_PARENT_080476C0_BL_CALLS:
+        raise AssertionError(
+            f"0x080476C0 current-work parent BL order mismatch: "
+            f"{parent_calls} != {GBA_BATTLE_CURRENT_WORK_PARENT_080476C0_BL_CALLS}"
+        )
+    restore_callers = tuple(
+        call_site
+        for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+        if _thumb_bl_target(rom, call_site) == 0x080414EC
+    )
+    if restore_callers != GBA_BATTLE_CURRENT_CITY_WORK_RESTORE_080414EC_DIRECT_CALLERS:
+        raise AssertionError(
+            f"0x080414EC direct BL callers mismatch: {restore_callers} != "
+            f"{GBA_BATTLE_CURRENT_CITY_WORK_RESTORE_080414EC_DIRECT_CALLERS}"
+        )
+    if int.from_bytes(rom[0x041514:0x041518], "little") != 0x0201A9A4:
+        raise AssertionError("0x080414EC saved-city-work source literal changed")
+    if int.from_bytes(rom[0x041518:0x04151C], "little") != 0x0200F3EC:
+        raise AssertionError("0x080414EC current-city-work destination literal changed")
+    if rom[0x04150C:0x041514] != bytes.fromhex("01b080bc01bc0047"):
+        raise AssertionError("0x080414EC saved-LR/no-value epilogue changed")
+    if (
+        _thumb_bl_target(rom, 0x0804AA9A) != 0x080AA790
+        or _thumb_bl_target(rom, 0x0804AB58) != 0x080414EC
+        or _thumb_bl_target(rom, 0x0804AB5C) != 0x080476C0
+    ):
+        raise AssertionError("0x0804AA38 blocked-city gate/restore/parent bridge changed")
     deploy_xy_calls = _thumb_bl_calls_in_range(rom, 0x08047770, 0x08047878)
     if deploy_xy_calls != GBA_BATTLE_DEPLOY_XY_08047770_BL_CALLS:
         raise AssertionError(
@@ -3819,6 +3907,268 @@ def audit_battle_current_work_provenance_080969f0_08047578() -> None:
         pass
     else:
         raise AssertionError("normalize_state padded a short current-battle-work block")
+
+
+def audit_battle_blocked_city_restore_080aa790_080414ec() -> None:
+    def set_city_flags56(city: Any, flags: int) -> None:
+        raw = bytearray(bytes(getattr(city, "gba_runtime_raw_record", b"")))
+        if len(raw) < 0x58:
+            raise AssertionError("blocked-city fixture requires a full city runtime record")
+        raw[0x56:0x58] = (int(flags) & 0xFFFF).to_bytes(2, "little")
+        city.gba_runtime_raw_record = bytes(raw)
+
+    for flags, expected in (
+        (0x0000, 0),
+        (0x0100, 1),
+        (0x0200, 1),
+        (0x0300, 1),
+        (0x0400, 0),
+    ):
+        raw = bytearray(0x58)
+        raw[0x56:0x58] = int(flags).to_bytes(2, "little")
+        city = SimpleNamespace(id=7, gba_runtime_raw_record=bytes(raw))
+        actual = commands_module.gba_city_blocked_test_080aa790(city)
+        if actual != expected:
+            raise AssertionError(
+                f"0x080AA790 flags +0x56=0x{flags:04X} mismatch: {actual} != {expected}"
+            )
+    if commands_module.gba_city_blocked_test_080aa790(SimpleNamespace(id=0xFF)) != 1:
+        raise AssertionError("0x080AA790 city-id 0xFF sentinel did not return one")
+
+    direct_fx = _new_fixture()
+    direct_state = direct_fx.state
+    direct_battle = direct_fx.battle
+    city_id = int(direct_battle.current_battle_city_id)
+    target_city = direct_state.get_city(city_id)
+    before_city = bytes([0xA5]) * 0x64
+    direct_battle.gba_current_city_work_raw = before_city
+    direct_state.gba_last_battle_current_city_work = before_city
+    saved_row = bytearray(((index * 37) + 7) & 0xFF for index in range(0x64))
+    saved_row[0x0C] = 0x16
+    saved_row[0x0D] = 4
+    saved_row[0x0E] = 5
+    saved_row[0x0F] = 6
+    saved_row[0x10] = 1
+    saved_row[0x11] = 0x77
+    saved_row[0x12:0x14] = (0x00C0).to_bytes(2, "little")
+    saved_row = bytes(saved_row)
+    table = bytearray(bytes(direct_state.gba_last_per_city_work_table_raw))
+    if len(table) != 43 * 0x64:
+        raise AssertionError("blocked-city fixture saved city-work table size mismatch")
+    row_start = city_id * 0x64
+    table[row_start:row_start + 0x64] = saved_row
+    direct_state.gba_last_per_city_work_table_raw = bytes(table)
+    target_city.gba_saved_city_work_raw = saved_row
+    target_city.gba_saved_city_work_flags = int(saved_row[0x0B])
+    target_city.gba_saved_city_work_map_class = int(saved_row[0x0C])
+    target_city.gba_saved_city_work_weather = int(saved_row[0x0D])
+    target_city.gba_saved_city_work_weather_lock_counter = int(saved_row[0x0E])
+    target_city.gba_saved_city_work_wind_lock_counter = int(saved_row[0x0F])
+    target_city.gba_saved_city_work_mode_flag = int(saved_row[0x10])
+    target_city.gba_saved_city_work_env_flags = int.from_bytes(saved_row[0x12:0x14], "little")
+
+    untouched_before = {
+        "saved_table": bytes(direct_state.gba_last_per_city_work_table_raw),
+        "current_battle": bytes(direct_battle.gba_current_battle_work_raw),
+        "terrain_raw": bytes(direct_battle.terrain_raw_layer),
+        "terrain_low": bytes(direct_battle.terrain_low_layer),
+        "terrain_high": bytes(direct_battle.terrain_high_layer),
+        "runtime_a": bytes(direct_state.gba_officer_runtime_a_table_raw),
+        "runtime_b": bytes(direct_state.gba_officer_runtime_b_table_raw),
+        "global": bytes(direct_state.gba_global_02013500_raw),
+        "positions": tuple(
+            (int(unit.officer_id), int(unit.x), int(unit.y))
+            for unit in list(direct_battle.units)
+        ),
+        "route_score_grid": tuple(direct_battle.route_score_grid),
+        "route_reverse_dir_buffer": tuple(direct_battle.route_reverse_dir_buffer),
+    }
+    direct = commands_module.gba_battle_restore_current_city_work_080414ec(
+        direct_state,
+        direct_battle,
+        city_id,
+    )
+    copy_trace = dict(direct.get("copy_trace", {}) or {})
+    forward_trace = dict(copy_trace.get("lower_trace", {}) or {})
+    dma_trace = dict(forward_trace.get("lower_trace", {}) or {})
+    expected_changed = tuple(
+        index for index, pair in enumerate(zip(before_city, saved_row))
+        if pair[0] != pair[1]
+    )
+    if (
+        bytes(direct.get("current_city_work_raw", b"")) != saved_row
+        or bytes(direct_battle.gba_current_city_work_raw) != saved_row
+        or bytes(direct_state.gba_last_battle_current_city_work) != saved_row
+        or tuple(direct.get("changed_offsets", ())) != expected_changed
+        or tuple(direct.get("rng_calls", ())) != ()
+        or str(direct.get("return_semantics", "")) != "saved_lr_epilogue_no_semantic_value"
+        or int(copy_trace.get("source_addr", 0)) != 0x0201A9A4 + city_id * 0x64
+        or int(copy_trace.get("dest_addr", 0)) != 0x0200F3EC
+        or int(copy_trace.get("byte_count_u16", 0)) != 0x64
+        or str(copy_trace.get("branch", "")) != "forward_copy_source_above_dest"
+        or str(forward_trace.get("branch", "")) != "dma3_halfword_copy"
+        or int(dma_trace.get("dma_control", 0)) != 0x80000032
+        or int(dma_trace.get("dma_halfword_count", 0)) != 50
+    ):
+        raise AssertionError(f"0x080414EC direct copy/DMA trace mismatch: {direct}")
+    untouched_after = {
+        "saved_table": bytes(direct_state.gba_last_per_city_work_table_raw),
+        "current_battle": bytes(direct_battle.gba_current_battle_work_raw),
+        "terrain_raw": bytes(direct_battle.terrain_raw_layer),
+        "terrain_low": bytes(direct_battle.terrain_low_layer),
+        "terrain_high": bytes(direct_battle.terrain_high_layer),
+        "runtime_a": bytes(direct_state.gba_officer_runtime_a_table_raw),
+        "runtime_b": bytes(direct_state.gba_officer_runtime_b_table_raw),
+        "global": bytes(direct_state.gba_global_02013500_raw),
+        "positions": tuple(
+            (int(unit.officer_id), int(unit.x), int(unit.y))
+            for unit in list(direct_battle.units)
+        ),
+        "route_score_grid": tuple(direct_battle.route_score_grid),
+        "route_reverse_dir_buffer": tuple(direct_battle.route_reverse_dir_buffer),
+    }
+    if untouched_after != untouched_before:
+        raise AssertionError("0x080414EC changed state outside the current-city work block")
+    if (
+        int(direct_battle.terrain_map_class) != 0x16
+        or int(direct_battle.weather) != 4
+        or int(direct_battle.weather_lock_turns) != 5
+        or int(direct_battle.wind_lock_turns) != 6
+        or not bool(direct_battle.weather_locked)
+        or not bool(direct_battle.wind_locked)
+        or int(direct_battle.gate_state_0200f3ec11) != 0x77
+    ):
+        raise AssertionError("0x080414EC did not hydrate current-city field projections")
+
+    strict_before = bytes(direct_battle.gba_current_city_work_raw)
+    direct_state.gba_last_per_city_work_table_raw = b""
+    try:
+        commands_module.gba_battle_restore_current_city_work_080414ec(
+            direct_state,
+            direct_battle,
+            city_id,
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("0x080414EC synthesized a missing saved city-work table")
+    if bytes(direct_battle.gba_current_city_work_raw) != strict_before:
+        raise AssertionError("0x080414EC missing-table failure mutated current-city work")
+
+    for blocked_flags in (0x0100, 0x0200, 0x0300):
+        fx = _new_fixture()
+        battle = fx.battle
+        state = fx.state
+        city_id = int(battle.current_battle_city_id)
+        target_city = state.get_city(city_id)
+        set_city_flags56(target_city, blocked_flags)
+        state.runtime_flags_02013500 = int(state.runtime_flags_02013500) & ~0x20
+        current_before = bytes([0xA5]) * 0x64
+        battle.gba_current_city_work_raw = current_before
+        state.gba_last_battle_current_city_work = current_before
+        saved = bytearray(((index * 11) + blocked_flags // 0x100) & 0xFF for index in range(0x64))
+        saved[0x0C] = 0x16
+        saved[0x0D] = 3
+        saved[0x0E] = 2
+        saved[0x0F] = 1
+        saved[0x10] = 1
+        saved[0x11] = 0x66
+        saved[0x12:0x14] = (0x0040).to_bytes(2, "little")
+        saved = bytes(saved)
+        table = bytearray(bytes(state.gba_last_per_city_work_table_raw))
+        start = city_id * 0x64
+        table[start:start + 0x64] = saved
+        state.gba_last_per_city_work_table_raw = bytes(table)
+        target_city.gba_saved_city_work_raw = saved
+        table_before = bytes(table)
+        terrain_before = (
+            bytes(battle.terrain_raw_layer),
+            bytes(battle.terrain_low_layer),
+            bytes(battle.terrain_high_layer),
+        )
+        route_before = (tuple(battle.route_score_grid), tuple(battle.route_reverse_dir_buffer))
+        seq = _SeqRng((4, 2))
+        entry = commands_module.gba_battle_scene_fresh_work_entry_0804aa38(
+            state,
+            battle,
+            target_city,
+            rng_like=seq,
+        )
+        fresh = dict(entry.get("current_work_fresh_init", {}) or {})
+        restore = dict(entry.get("blocked_city_restore", {}) or {})
+        if (
+            seq._index != 2
+            or tuple(int(row[1]) for row in tuple(entry.get("rng_calls", ()) or ())) != (6, 3)
+            or not bool(entry.get("current_city_blocked_080aa790"))
+            or int(restore.get("restore_addr", 0)) != 0x080414EC
+            or int(restore.get("source_addr", 0)) != 0x0201A9A4 + city_id * 0x64
+            or bytes(entry.get("current_city_work_raw", b"")) != saved
+            or int(entry.get("new_weather", -1)) != 3
+            or int(entry.get("gate_state", -1)) != 0x66
+            or str(entry.get("gate_source", "")) != "0x0201A9A4 saved city-work +0x11"
+            or not bool(fresh.get("occupancy_rebuild_called"))
+            or bool(fresh.get("deployment_replay_08047770"))
+            or not tuple(fresh.get("occupancy_rebuild_writes", ()) or ())
+            or tuple(fresh.get("deployment_writes", ()) or ())
+            or bytes(state.gba_last_per_city_work_table_raw) != table_before
+            or int(bytes(battle.gba_current_battle_work_raw)[0x07]) != city_id
+        ):
+            raise AssertionError(
+                f"0x0804AA38 blocked flags 0x{blocked_flags:04X} integration mismatch: {entry}"
+            )
+        terrain_after = (
+            bytes(battle.terrain_raw_layer),
+            bytes(battle.terrain_low_layer),
+            bytes(battle.terrain_high_layer),
+        )
+        route_after = (tuple(battle.route_score_grid), tuple(battle.route_reverse_dir_buffer))
+        if terrain_after != terrain_before or route_after != route_before:
+            raise AssertionError("0x080414EC -> 0x080476C0 changed terrain or route work")
+
+    ordinary = _new_fixture()
+    ordinary_city = ordinary.state.get_city(int(ordinary.battle.current_battle_city_id))
+    set_city_flags56(ordinary_city, 0)
+    ordinary.state.runtime_flags_02013500 = int(ordinary.state.runtime_flags_02013500) & ~0x20
+    ordinary_seq = _SeqRng((4, 2, 1))
+    ordinary_entry = commands_module.gba_battle_scene_fresh_work_entry_0804aa38(
+        ordinary.state,
+        ordinary.battle,
+        ordinary_city,
+        rng_like=ordinary_seq,
+    )
+    ordinary_fresh = dict(ordinary_entry.get("current_work_fresh_init", {}) or {})
+    if (
+        ordinary_seq._index != 3
+        or tuple(int(row[1]) for row in tuple(ordinary_entry.get("rng_calls", ()) or ())) != (5, 6, 3)
+        or bool(ordinary_entry.get("current_city_blocked_080aa790"))
+        or ordinary_entry.get("blocked_city_restore") is not None
+        or bool(ordinary_fresh.get("occupancy_rebuild_called"))
+        or not bool(ordinary_fresh.get("deployment_replay_08047770"))
+    ):
+        raise AssertionError(f"0x0804AA38 ordinary branch drifted: {ordinary_entry}")
+
+    resume = _new_fixture()
+    resume_city = resume.state.get_city(int(resume.battle.current_battle_city_id))
+    set_city_flags56(resume_city, 0x0300)
+    resume.state.runtime_flags_02013500 = int(resume.state.runtime_flags_02013500) | 0x20
+    resume_city_before = bytes(resume.battle.gba_current_city_work_raw)
+    resume_battle_before = bytes(resume.battle.gba_current_battle_work_raw)
+    resume_seq = _SeqRng(())
+    resume_entry = commands_module.gba_battle_scene_fresh_work_entry_0804aa38(
+        resume.state,
+        resume.battle,
+        resume_city,
+        rng_like=resume_seq,
+    )
+    if (
+        resume_seq._index != 0
+        or not bool(resume_entry.get("resume_path"))
+        or bool(resume_entry.get("fresh_init_called"))
+        or tuple(resume_entry.get("rng_calls", ()) or ())
+        or bytes(resume.battle.gba_current_city_work_raw) != resume_city_before
+        or bytes(resume.battle.gba_current_battle_work_raw) != resume_battle_before
+    ):
+        raise AssertionError(f"0x0804AA38 bit20 resume branch drifted: {resume_entry}")
 
 
 def audit_battle_init_active_writeback_080bb660_080bb7c8() -> None:
@@ -18068,6 +18418,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_taiki_kaifuku_fire_0804c990_0804cb40", audit_battle_taiki_kaifuku_fire_0804c990_0804cb40),
     ("battle_init_work_provenance_080474bc_080bae44_080bb178", audit_battle_init_work_provenance_080474bc_080bae44_080bb178),
     ("battle_current_work_provenance_080969f0_08047578", audit_battle_current_work_provenance_080969f0_08047578),
+    ("battle_blocked_city_restore_080aa790_080414ec", audit_battle_blocked_city_restore_080aa790_080414ec),
     ("battle_init_active_writeback_080bb660_080bb7c8", audit_battle_init_active_writeback_080bb660_080bb7c8),
     ("battle_early_gate_input_and_delegate_0804c818", audit_battle_early_gate_input_and_delegate_0804c818),
     ("battle_player_entry_selection_end_all_08040340_0804c3fc", audit_battle_player_entry_selection_end_all_08040340_0804c3fc),
