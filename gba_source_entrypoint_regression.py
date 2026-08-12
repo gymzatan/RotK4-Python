@@ -72,7 +72,7 @@ AGGREGATE_ENTRYPOINTS_REQUIRING_ASSETS: tuple[str, ...] = (
 # Filled after the first deterministic build; kept as constants so corpus/audit
 # can detect unexpected import-surface drift.
 EXPECTED_SOURCE_ENTRYPOINT_HASHES: dict[str, tuple[int, str]] = {
-    'source_entrypoint_matrix_json': (2403, '65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a'),
+    'source_entrypoint_matrix_json': (2409, 'f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15'),
     'source_flat_import_matrix_json': (4917, 'f6e64526bcfeb3856cf7100dd21ed8d6c4804f557c8bc705950968bc3c696fdd'),
     'source_py_compile_matrix_json': (6592, 'c348b3eae70099f1bad3ac1cb702f575df321f35f8f5666820720370d286affa'),
     'source_synthetic_package_import_matrix_json': (8346, '45646edae940825c20f16d9cdb6b6acccd2ad761c04a1c55087183978a7e23ba'),

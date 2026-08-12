@@ -99,6 +99,7 @@ from ..data.battle_display import build_gba_battle_display_surface_from_battle
 from ..data.battle_init import (
     apply_gba_battle_init_work_to_state,
     gba_battle_build_init_work_from_war_packet,
+    gba_battle_initialize_current_work_08047578,
 )
 from ..data.battle_move import (
     format_gba_battle_move_result,
@@ -875,6 +876,8 @@ GBA_BATTLE_GATE_CAP_TABLE = bytes.fromhex(
     '825a6e64785a645046508246965a788c463c82643c5a467850506e46643c3c46'
     '8c6e4650468c5064783c5a'
 )
+GBA_BATTLE_GATE_CLASS_CAP_TABLE_ADDR = 0x081E3963
+GBA_BATTLE_GATE_CLASS_CAP_TABLE = bytes((160, 200, 190, 150, 150, 140, 160))
 GBA_WAR_PACKET_OFFICER_CAP = 5
 GBA_WAR_PACKET_UNIT_CAP = 5
 GBA_WAR_UNIT_INFANTRY = 0
@@ -7815,6 +7818,233 @@ def cmd_gba_battle_post_step_contact(state: GameState | None, selected_officer_i
 
 
 
+def _gba_battle_exact_work_bytes(value, size: int, label: str) -> bytes:
+    if isinstance(value, memoryview):
+        raw = value.tobytes()
+    elif isinstance(value, bytearray):
+        raw = bytes(value)
+    elif isinstance(value, bytes):
+        raw = value
+    else:
+        raise ValueError(f'{label} must be a bytes-like raw mirror')
+    if len(raw) != int(size):
+        raise ValueError(
+            f'{label} must be exactly 0x{int(size):X} bytes, got 0x{len(raw):X}'
+        )
+    return raw
+
+
+def gba_war_source_finalizer_target_city_work_080969f0(
+    state: GameState,
+    target_city_id: int,
+) -> dict[str, object]:
+    """Apply the war-finalizer target-city mirror at ``0x08096B5A``.
+
+    The backing ``0x0200F450`` block belongs to power-on/save lifecycle.  This
+    helper only writes byte ``+0x07`` and never creates or pads that block.
+    """
+    if state is None:
+        raise ValueError('0x080969F0 target-city mirror requires GameState')
+    city_id = int(target_city_id)
+    if not 0 <= city_id <= 0xFF:
+        raise ValueError(f'0x080969F0 target city must be u8, got {target_city_id!r}')
+    state_before = _gba_battle_exact_work_bytes(
+        getattr(state, 'gba_last_battle_current_battle_work', b''),
+        GBA_BATTLE_CURRENT_WORK_SIZE,
+        'GameState 0x0200F450 current-battle work',
+    )
+    battle = getattr(state, 'battle', None)
+    if battle is not None:
+        battle_value = getattr(battle, 'gba_current_battle_work_raw', b'')
+        if battle_value:
+            battle_before = _gba_battle_exact_work_bytes(
+                battle_value,
+                GBA_BATTLE_CURRENT_WORK_SIZE,
+                'BattleState 0x0200F450 current-battle work',
+            )
+            if battle_before != state_before:
+                raise ValueError('0x080969F0 GameState/BattleState current-work mirrors diverged')
+
+    work = bytearray(state_before)
+    before_city = int(work[0x07])
+    work[0x07] = city_id & 0xFF
+    after = bytes(work)
+    state.gba_last_battle_current_battle_work = after
+    if battle is not None:
+        battle.gba_current_battle_work_raw = after
+        battle.current_battle_city_id = city_id
+        summary = dict(getattr(battle, 'gba_current_battle_work_summary', {}) or {})
+        summary['current_battle_city'] = city_id
+        battle.gba_current_battle_work_summary = summary
+        state.gba_last_battle_current_battle_work_summary = dict(summary)
+    trace = {
+        'finalizer_addr': GBA_WAR_SOURCE_FINALIZER_ADDR,
+        'war_call_site': 0x08093456,
+        'target_city_write_addr': 0x08096B5A,
+        'current_battle_work_base': 0x0200F450,
+        'offset': 0x07,
+        'target_city_before': before_city,
+        'target_city_after': city_id,
+        'changed_offsets': () if before_city == city_id else (0x07,),
+    }
+    state.gba_last_war_source_finalizer_target_city_080969f0 = dict(trace)
+    return trace
+
+
+def gba_battle_scene_fresh_work_entry_0804aa38(
+    state: GameState,
+    battle,
+    target_city: City,
+    *,
+    rng_like,
+) -> dict[str, object]:
+    """Run the raw-producing part of fresh battle entry ``0x0804AA38``.
+
+    Fresh unblocked entry consumes RNG in the exact order ``rand(5)``,
+    ``rand(6)``, ``rand(3)``.  Runtime flag bit ``0x20`` is a resume path: it
+    preserves both work blocks and consumes none of those calls.
+    """
+    if state is None or battle is None or getattr(state, 'battle', None) is not battle:
+        raise ValueError('0x0804AA38 requires the active GameState/BattleState pair')
+    if rng_like is None or not callable(getattr(rng_like, 'rand', None)):
+        raise ValueError('0x0804AA38 requires an explicit ROM RNG object')
+    current_city = bytearray(_gba_battle_exact_work_bytes(
+        getattr(battle, 'gba_current_city_work_raw', b''),
+        GBA_BATTLE_CURRENT_CITY_WORK_SIZE,
+        '0x0200F3EC current-city work',
+    ))
+    state_current_city = _gba_battle_exact_work_bytes(
+        getattr(state, 'gba_last_battle_current_city_work', b''),
+        GBA_BATTLE_CURRENT_CITY_WORK_SIZE,
+        'GameState 0x0200F3EC current-city work',
+    )
+    if state_current_city != bytes(current_city):
+        raise ValueError('0x0804AA38 GameState/BattleState current-city mirrors diverged')
+    current_battle_before = _gba_battle_exact_work_bytes(
+        getattr(battle, 'gba_current_battle_work_raw', b''),
+        GBA_BATTLE_CURRENT_WORK_SIZE,
+        '0x0200F450 current-battle work',
+    )
+    state_current_battle = _gba_battle_exact_work_bytes(
+        getattr(state, 'gba_last_battle_current_battle_work', b''),
+        GBA_BATTLE_CURRENT_WORK_SIZE,
+        'GameState 0x0200F450 current-battle work',
+    )
+    if state_current_battle != current_battle_before:
+        raise ValueError('0x0804AA38 GameState/BattleState current-work mirrors diverged')
+
+    flags = int(getattr(state, 'runtime_flags_02013500', 0)) & 0xFFFFFFFF
+    if flags & GBA_BATTLE_RUNTIME_FLAG_PRESERVE_INITIAL_WEATHER:
+        trace = {
+            'entry_addr': 0x0804AA38,
+            'environment_dispatch_addr': GBA_BATTLE_INITIAL_WEATHER_SEED_ADDR,
+            'resume_flag_bit': GBA_BATTLE_RUNTIME_FLAG_PRESERVE_INITIAL_WEATHER,
+            'resume_path': True,
+            'fresh_init_called': False,
+            'rng_calls': (),
+            'current_city_work_raw': bytes(current_city),
+            'current_battle_work_raw': current_battle_before,
+        }
+        battle.last_battle_scene_fresh_work_entry_0804aa38 = {
+            key: value for key, value in trace.items()
+            if key not in ('current_city_work_raw', 'current_battle_work_raw')
+        }
+        return trace
+
+    old_weather = int(current_city[GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET])
+    current_city[GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET] = 0
+    blocked = bool(gba_city_blocked_test_080aa790(target_city))
+    if blocked:
+        raise ValueError(
+            '0x0804AA38 blocked-city branch requires the unmodeled 0x080414EC '
+            'apply before 0x080476C0; no default branch is permitted'
+        )
+    rng_calls: list[tuple[int, int, int]] = []
+    gate_source = ''
+    weather = 0
+    gate = int(current_city[GBA_BATTLE_GATE_STATE_OFFSET])
+    weather = int(rng_like.rand(5))
+    if not 0 <= weather < 5:
+        raise ValueError('0x08071500 returned an out-of-range initial weather value')
+    rng_calls.append((0x0804AA7C, 5, weather))
+    current_city[GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET] = weather
+    mode_flag = int(current_city[GBA_BATTLE_CURRENT_CITY_WORK_MODE_FLAG_OFFSET])
+    map_class = int(current_city[GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET])
+    city_id = int(getattr(target_city, 'id', -1))
+    if mode_flag == 0:
+        if not 0 <= city_id < len(GBA_BATTLE_GATE_CAP_TABLE):
+            raise ValueError(f'0x0803F000 city table index out of range: {city_id}')
+        gate = int(GBA_BATTLE_GATE_CAP_TABLE[city_id])
+        gate_source = '0x081E3938[current_battle_city]'
+    elif 0x16 <= map_class <= 0x1C:
+        gate = int(GBA_BATTLE_GATE_CLASS_CAP_TABLE[map_class - 0x16])
+        gate_source = '0x081E3963[map_class-0x16]'
+    else:
+        gate = 0
+        gate_source = 'non-gate map class'
+    current_city[GBA_BATTLE_GATE_STATE_OFFSET] = gate & 0xFF
+
+    city_after = bytes(current_city)
+    battle.gba_current_city_work_raw = city_after
+    state.gba_last_battle_current_city_work = city_after
+    battle.weather = int(current_city[GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET])
+    battle.gate_cap_081e3938 = int(gate)
+    battle.gate_state_0200f3ec11 = int(gate)
+    current_trace = gba_battle_initialize_current_work_08047578(
+        state,
+        battle,
+        rng_like=rng_like,
+        current_city_blocked_080aa790=blocked,
+        replay_deployed_08047770=not blocked,
+    )
+    rng_calls.extend(tuple(current_trace.get('rng_calls', ()) or ()))
+    city_summary = {
+        'current_city_work_base': GBA_BATTLE_CURRENT_CITY_WORK_BASE,
+        'size': GBA_BATTLE_CURRENT_CITY_WORK_SIZE,
+        'flags': int(city_after[GBA_BATTLE_CURRENT_CITY_WORK_FLAGS_OFFSET]),
+        'map_class': int(city_after[GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET]),
+        'weather': int(city_after[GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET]),
+        'mode_flag': int(city_after[GBA_BATTLE_CURRENT_CITY_WORK_MODE_FLAG_OFFSET]),
+        'env_flags': int(city_after[GBA_BATTLE_CURRENT_CITY_WORK_ENV_FLAGS_OFFSET])
+            | (int(city_after[GBA_BATTLE_CURRENT_CITY_WORK_ENV_FLAGS_OFFSET + 1]) << 8),
+        'gate_state': int(gate),
+        'initial_weather_seed_pending': False,
+    }
+    battle.gba_current_city_work_summary = dict(city_summary)
+    state.gba_last_battle_current_city_work_summary = dict(city_summary)
+    trace = {
+        'entry_addr': 0x0804AA38,
+        'environment_dispatch_addr': GBA_BATTLE_INITIAL_WEATHER_SEED_ADDR,
+        'resume_flag_bit': GBA_BATTLE_RUNTIME_FLAG_PRESERVE_INITIAL_WEATHER,
+        'resume_path': False,
+        'fresh_init_called': True,
+        'current_city_blocked_080aa790': bool(blocked),
+        'blocked_city_prepare_addr': 0x080414EC if blocked else 0,
+        'old_weather': int(old_weather),
+        'new_weather': int(city_after[GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET]),
+        'weather_cleared_by_0x0804D1D4': True,
+        'gate_state': int(gate),
+        'gate_source': str(gate_source),
+        'rng_calls': tuple(rng_calls),
+        'current_work_fresh_init': {
+            key: value for key, value in current_trace.items()
+            if key != 'current_battle_work_raw'
+        },
+        'current_city_work_raw': city_after,
+        'current_battle_work_raw': bytes(current_trace['current_battle_work_raw']),
+    }
+    compact = {
+        key: value for key, value in trace.items()
+        if key not in ('current_city_work_raw', 'current_battle_work_raw')
+    }
+    battle.last_battle_scene_fresh_work_entry_0804aa38 = dict(compact)
+    battle.initial_environment_seed = dict(compact)
+    battle.initial_environment_seed_record = dict(compact)
+    battle.initial_environment_seed_modeled = True
+    state.gba_last_battle_initial_environment_seed = dict(compact)
+    return trace
+
+
 def gba_battle_stage_transition_state_0804a894(
     battle,
     target_city_id: int,
@@ -7824,9 +8054,8 @@ def gba_battle_stage_transition_state_0804a894(
     """Materialize the result/gate bytes written by the battle-stage transition.
 
     This is the narrow executable subset at ``0x0804A922`` and
-    ``0x0804A940..0x0804A956`` required before ``0x0804AE20`` can run.  It
-    creates the native-sized battle-work block only when launch has not yet
-    materialized one; a non-empty malformed block is rejected.
+    ``0x0804A940..0x0804A956``.  It is a later accepted-battle transition whose
+    only direct caller is ``0x0804D29A``; it never creates either work block.
     """
     city_id = int(target_city_id)
     if not 0 <= city_id < len(GBA_BATTLE_GATE_CAP_TABLE):
@@ -7853,15 +8082,11 @@ def gba_battle_stage_transition_state_0804a894(
         battle_raw = battle_raw.tobytes()
     elif isinstance(battle_raw, bytearray):
         battle_raw = bytes(battle_raw)
-    if battle_raw:
-        if not isinstance(battle_raw, bytes) or len(battle_raw) != GBA_BATTLE_CURRENT_WORK_SIZE:
-            raise ValueError(
-                f'0x0804A894 current-battle-work must be exactly '
-                f'0x{GBA_BATTLE_CURRENT_WORK_SIZE:X} bytes, got '
-                f'{len(battle_raw) if hasattr(battle_raw, "__len__") else "non-bytes"}'
-            )
-    else:
-        battle_raw = bytes(GBA_BATTLE_CURRENT_WORK_SIZE)
+    battle_raw = _gba_battle_exact_work_bytes(
+        battle_raw,
+        GBA_BATTLE_CURRENT_WORK_SIZE,
+        '0x0804A894 current-battle-work',
+    )
 
     city_buf = bytearray(city_raw)
     battle_buf = bytearray(battle_raw)
@@ -7943,25 +8168,6 @@ def build_gba_war_launch_current_city_work(
     raw[int(GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET)] = int(getattr(target_city, 'city_class', 0)) & 0xFF
     staged_weather = int(getattr(battle, 'weather', getattr(state, 'gba_initial_weather', 0) if state is not None else 0)) if battle is not None or state is not None else 0
     raw[int(GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET)] = max(0, min(4, staged_weather)) & 0xFF
-    battle_stage = gba_battle_stage_transition_state_0804a894(
-        battle,
-        int(getattr(target_city, 'id', -1)),
-        raw,
-    )
-    raw = bytearray(bytes(battle_stage['current_city_work_raw']))
-    weather_seed = battle_initial_environment_seed(
-        state,
-        battle,
-        raw,
-        bytes(battle_stage['current_battle_work_raw']),
-        target_city_id=int(getattr(target_city, 'id', -1)),
-        source='war_launch_current_city_work',
-    )
-    seeded_ccw = weather_seed.get('current_city_work_raw', b'') if isinstance(weather_seed, dict) else b''
-    if isinstance(seeded_ccw, (bytes, bytearray, memoryview)) and len(seeded_ccw) >= len(raw):
-        raw = bytearray(bytes(seeded_ccw)[:len(raw)])
-    weather = int(weather_seed.get('new_weather', 0))
-    raw[int(GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET)] = max(0, min(4, weather)) & 0xFF
     # +0x0E/+0x0F counters are stable in snapshot layout; the lock-expiry
     # helper `0x08033038` is modeled below.
     raw[0x0E] = int(getattr(battle, 'weather_lock_turns', 0)) & 0xFF if battle is not None else 0
@@ -7975,29 +8181,31 @@ def build_gba_war_launch_current_city_work(
         env_flags |= GBA_BATTLE_LOCK_WIND_BIT
     raw[int(GBA_BATTLE_CURRENT_CITY_WORK_ENV_FLAGS_OFFSET)] = env_flags & 0xFF
     raw[int(GBA_BATTLE_CURRENT_CITY_WORK_ENV_FLAGS_OFFSET) + 1] = (env_flags >> 8) & 0xFF
-    # Keep a compact launch provenance tail inside otherwise-unmodeled bytes.
-    # These bytes are not consumed by the terrain loader, but preserving them in
-    # the Python work block makes snapshot/diff audits easier.
-    raw[0x18] = int(getattr(src_city, 'id', -1)) & 0xFF
-    raw[0x19] = int(getattr(target_city, 'id', -1)) & 0xFF
-    raw[0x1A] = int(getattr(src_city, 'force_id', -1)) & 0xFF
-    raw[0x1B] = int(getattr(target_city, 'force_id', -1)) & 0xFF
-    if packet is not None:
-        raw[0x1C] = int(packet.get('mode_selector', 0)) & 0xFF
-        raw[0x1D] = int(packet.get('editor_ret', 0)) & 0xFF
     if state is not None:
-        try:
-            if getattr(state, 'battle', None) is None:
-                state.battle = BattleState()
-            state.battle.terrain_map_class = raw[int(GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET)]
-            state.battle.terrain_mode_flag = raw[int(GBA_BATTLE_CURRENT_CITY_WORK_MODE_FLAG_OFFSET)]
-            state.battle.weather = raw[int(GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET)]
-            state.battle.current_battle_city_id = int(getattr(target_city, 'id', -1))
-            state.battle.gba_current_city_work_raw = bytes(raw)
-            state.battle.gate_cap_081e3938 = int(GBA_BATTLE_GATE_CAP_TABLE[int(getattr(target_city, 'id', -1))])
-            state.battle.gate_state_0200f3ec11 = int(raw[GBA_BATTLE_GATE_STATE_OFFSET])
-        except Exception:
-            pass
+        if getattr(state, 'battle', None) is None:
+            state.battle = BattleState()
+        battle = state.battle
+        state_current_work = _gba_battle_exact_work_bytes(
+            getattr(state, 'gba_last_battle_current_battle_work', b''),
+            GBA_BATTLE_CURRENT_WORK_SIZE,
+            'war launch GameState 0x0200F450 current-battle work',
+        )
+        battle_current_value = getattr(battle, 'gba_current_battle_work_raw', b'')
+        if battle_current_value:
+            battle_current_work = _gba_battle_exact_work_bytes(
+                battle_current_value,
+                GBA_BATTLE_CURRENT_WORK_SIZE,
+                'war launch BattleState 0x0200F450 current-battle work',
+            )
+            if battle_current_work != state_current_work:
+                raise ValueError('war launch GameState/BattleState current-work mirrors diverged')
+        battle.gba_current_battle_work_raw = state_current_work
+        battle.terrain_map_class = raw[int(GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET)]
+        battle.terrain_mode_flag = raw[int(GBA_BATTLE_CURRENT_CITY_WORK_MODE_FLAG_OFFSET)]
+        battle.weather = raw[int(GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET)]
+        battle.current_battle_city_id = int(getattr(target_city, 'id', -1))
+        battle.gba_current_city_work_raw = bytes(raw)
+        battle.gate_state_0200f3ec11 = int(raw[GBA_BATTLE_GATE_STATE_OFFSET])
         state.gba_last_battle_current_city_work = bytes(raw)
         state.gba_last_battle_current_city_work_summary = {
             'current_city_work_base': GBA_BATTLE_CURRENT_CITY_WORK_BASE,
@@ -8009,10 +8217,6 @@ def build_gba_war_launch_current_city_work(
             'env_flags': env_flags & 0xFFFF,
             'source_city_id': int(getattr(src_city, 'id', -1)),
             'target_city_id': int(getattr(target_city, 'id', -1)),
-            'battle_stage_transition_0804a894': {
-                key: value for key, value in battle_stage.items()
-                if key not in ('current_city_work_raw', 'current_battle_work_raw')
-            },
             'native_launch_current_city_work_seed_pending': False,
         }
     return bytes(raw)
@@ -8148,17 +8352,6 @@ def _apply_gba_war_battle_terrain_layers_to_state(
             [int(low_layer[y * GBA_BATTLE_FIELD_WIDTH + x]) & 0x0F for x in range(GBA_BATTLE_FIELD_WIDTH)]
             for y in range(GBA_BATTLE_FIELD_HEIGHT)
         ]
-        initial_env_seed: dict[str, object] = {}
-        try:
-            initial_env_seed = battle_initial_environment_seed(
-                state,
-                battle,
-                current_city_work,
-                target_city_id=int(getattr(target_city, 'id', -1)),
-                source='war_launch_csv_terrain_apply',
-            )
-        except Exception as exc:
-            initial_env_seed = {'initial_environment_seed_error': str(exc), 'initial_weather_seed_pending': False}
         return {
             'ok': True,
             'map_class': int(csv_layers["map_class"]),
@@ -8183,8 +8376,8 @@ def _apply_gba_war_battle_terrain_layers_to_state(
             'raw_palette': str(csv_layers["raw_palette"]),
             'high_palette': str(csv_layers["high_palette"]),
             'battle_template_resources_included': False,
-            'initial_environment_seed': {k: v for k, v in initial_env_seed.items() if k not in ('current_city_work_raw', 'current_battle_work_raw')},
-            'initial_weather_seed_pending': bool(initial_env_seed.get('initial_weather_seed_pending', False)),
+            'initial_environment_seed': {},
+            'initial_weather_seed_pending': True,
             'battle_display_surface': {'ok': False, 'media_exports_included': False, 'native_battle_display_chain_pending': False},
         }
     try:
@@ -8226,21 +8419,6 @@ def _apply_gba_war_battle_terrain_layers_to_state(
         [int(layers.low_layer[y * GBA_BATTLE_FIELD_WIDTH + x]) & 0x0F for x in range(GBA_BATTLE_FIELD_WIDTH)]
         for y in range(GBA_BATTLE_FIELD_HEIGHT)
     ]
-
-    initial_env_seed: dict[str, object] = {}
-    try:
-        initial_env_seed = battle_initial_environment_seed(
-            state,
-            battle,
-            current_city_work,
-            target_city_id=int(getattr(target_city, 'id', -1)),
-            source='war_launch_terrain_apply',
-        )
-        seeded_ccw = initial_env_seed.get('current_city_work_raw', b'')
-        if isinstance(seeded_ccw, (bytes, bytearray, memoryview)) and len(seeded_ccw) >= len(bytes(current_city_work)):
-            current_city_work = bytes(seeded_ccw)[:len(bytes(current_city_work))]
-    except Exception as exc:
-        initial_env_seed = {'initial_environment_seed_error': str(exc), 'initial_weather_seed_pending': False}
 
     template_summary: dict[str, object] = {}
     try:
@@ -8288,8 +8466,8 @@ def _apply_gba_war_battle_terrain_layers_to_state(
         'high_layer_addr': GBA_BATTLE_TERRAIN_HIGH_ADDR,
     })
     summary.update(template_summary)
-    summary['initial_environment_seed'] = {k: v for k, v in initial_env_seed.items() if k not in ('current_city_work_raw', 'current_battle_work_raw')}
-    summary['initial_weather_seed_pending'] = bool(summary['initial_environment_seed'].get('initial_weather_seed_pending', False)) if isinstance(summary.get('initial_environment_seed'), dict) else False
+    summary['initial_environment_seed'] = {}
+    summary['initial_weather_seed_pending'] = True
 
     display_surface: dict[str, object] = {}
     try:
@@ -9503,6 +9681,10 @@ def gba_war_launch_apply(
         target_force = state.get_force(target_owner) if state is not None else None
         if target_force is not None and force_id not in list(getattr(target_force, 'at_war_with', []) or []):
             target_force.at_war_with.append(force_id)
+    source_finalizer_target_city_work = gba_war_source_finalizer_target_city_work_080969f0(
+        state,
+        int(getattr(target_city, 'id', -1)),
+    )
     launch_mode_flag = (1 if bool(reinforcement) else 0) if current_city_work_mode_flag is None else (int(current_city_work_mode_flag) & 0xFF)
     battle_resource_surface = _gba_war_battle_resource_surface(
         src_city,
@@ -9599,6 +9781,21 @@ def gba_war_launch_apply(
             from normalize import _mirror_city_records_to_table  # type: ignore
         _mirror_city_records_to_table(state)
 
+    battle_fresh_work_entry: dict[str, object] = {}
+    if immediate and bool(battle_materialize.get('ok', False)):
+        battle_fresh_work_entry = gba_battle_scene_fresh_work_entry_0804aa38(
+            state,
+            getattr(state, 'battle', None),
+            target_city,
+            rng_like=rng,
+        )
+        if isinstance(battle_terrain_layers, dict):
+            battle_terrain_layers['initial_environment_seed'] = {
+                key: value for key, value in battle_fresh_work_entry.items()
+                if key not in ('current_city_work_raw', 'current_battle_work_raw')
+            }
+            battle_terrain_layers['initial_weather_seed_pending'] = False
+
     battle_route_work: dict[str, object] = {}
     if selected:
         try:
@@ -9619,6 +9816,14 @@ def gba_war_launch_apply(
         state.gba_last_war_launch['battle_init_work_raw_size'] = len(bytes(battle_init_work.get('raw', b'')))
     if battle_materialize:
         state.gba_last_war_launch['battle_materialize'] = dict(battle_materialize)
+    state.gba_last_war_launch['source_finalizer_target_city_work_080969f0'] = dict(
+        source_finalizer_target_city_work
+    )
+    if battle_fresh_work_entry:
+        state.gba_last_war_launch['battle_fresh_work_entry_0804aa38'] = {
+            key: value for key, value in battle_fresh_work_entry.items()
+            if key not in ('current_city_work_raw', 'current_battle_work_raw')
+        }
     if battle_route_work:
         state.gba_last_war_launch['battle_route_work'] = {k: v for k, v in battle_route_work.items() if k != 'score_grid'}
         state.gba_last_war_launch['battle_route_score_grid_len'] = len(tuple(battle_route_work.get('score_grid', ()) or ()))
@@ -62570,95 +62775,69 @@ def battle_initial_environment_seed(
     source: str = 'war_launch',
     rng_like=None,
 ) -> dict[str, object]:
-    """Model the launch/root initial weather/wind seed around `0x0804D1D4`.
+    """Apply only the pre-dispatch write performed by ``0x0804D1D4``.
 
-    Native root logic clears `0x0200F3EC[0x0D]` unless `0x02013500 bit 0x20`
-    is set.  Wind state is mirrored through current battle-work
-    `0x0200F450[3]/[4]`; calm (`state==2`) keeps a direction byte but uses the
-    row0 direction-priority atlas.  This helper writes both raw work blocks and
-    marks the previous `initial_weather_seed_pending` surface as closed.
+    The function clears current-city-work ``+0x0D`` when runtime bit ``0x20``
+    is absent.  It does not seed wind, clear lock bits/counters, write target
+    city ``+0x07`` or create either backing work block; fresh RNG belongs to
+    ``0x0804AA38 -> 0x08047578``.
     """
     flags = int(getattr(state, 'runtime_flags_02013500', 0)) & 0xFFFFFFFF if state is not None else 0
     preserve = bool(flags & GBA_BATTLE_RUNTIME_FLAG_PRESERVE_INITIAL_WEATHER)
-    ccw = bytearray(_gba_fixed_bytes(
+    ccw = bytearray(_gba_battle_exact_work_bytes(
         current_city_work if current_city_work is not None else getattr(battle, 'gba_current_city_work_raw', b''),
         0x64,
+        '0x0804D1D4 current-city work',
     ))
-    cbw = bytearray(_gba_fixed_bytes(
+    cbw = bytearray(_gba_battle_exact_work_bytes(
         current_battle_work if current_battle_work is not None else getattr(battle, 'gba_current_battle_work_raw', b''),
         0x1F8,
+        '0x0804D1D4 current-battle work mirror',
     ))
 
     old_weather = int(ccw[GBA_BATTLE_WEATHER_OFFSET]) & 0xFF
-    if not 0 <= old_weather <= 4:
-        old_weather = max(0, min(4, int(getattr(battle, 'weather', 0)) if battle is not None else 0))
     new_weather = old_weather if preserve else 0
     ccw[GBA_BATTLE_WEATHER_OFFSET] = new_weather & 0xFF
 
     old_wind_dir = int(cbw[GBA_BATTLE_WIND_DIR_OFFSET]) & 0xFF
-    if not 0 <= old_wind_dir <= 5:
-        old_wind_dir = max(0, min(5, int(getattr(battle, 'wind_direction', 0)) if battle is not None else 0))
     old_wind_state = int(cbw[GBA_BATTLE_WIND_STATE_OFFSET]) & 0xFF
-    if old_wind_state not in (0, 1, 2):
-        old_wind_state = int(getattr(battle, 'wind_state', 2)) if battle is not None else 2
-    if old_wind_state not in (0, 1, 2):
-        old_wind_state = 2
-
-    # Launch seed does not force a wind-change lock; when calm has no meaningful
-    # staged direction byte, native row0 still has a cached dir byte, so seed a
-    # stable rand(6) when a caller supplies RNG and otherwise use 上/0.
-    rng_obj = rng_like or rng
     new_wind_state = old_wind_state
     new_wind_dir = old_wind_dir
-    if not preserve and new_wind_state == 2 and old_wind_dir == 0 and rng_obj is not None and hasattr(rng_obj, 'rand'):
-        try:
-            new_wind_dir = int(rng_obj.rand(6)) % 6
-        except Exception:
-            new_wind_dir = old_wind_dir
-    cbw[GBA_BATTLE_WIND_DIR_OFFSET] = max(0, min(5, int(new_wind_dir))) & 0xFF
-    cbw[GBA_BATTLE_WIND_STATE_OFFSET] = int(new_wind_state) & 0xFF
-    if int(target_city_id) >= 0 and len(cbw) > 0x07:
-        cbw[0x07] = int(target_city_id) & 0xFF
 
     env_flags = int(ccw[GBA_BATTLE_ENV_LOCK_FLAGS_OFFSET]) | (int(ccw[GBA_BATTLE_ENV_LOCK_FLAGS_OFFSET + 1]) << 8)
-    if not preserve:
-        env_flags &= ~(GBA_BATTLE_LOCK_WEATHER_BIT | GBA_BATTLE_LOCK_WIND_BIT)
-        ccw[GBA_BATTLE_WEATHER_LOCK_COUNTER_OFFSET] = 0
-        ccw[GBA_BATTLE_WIND_LOCK_COUNTER_OFFSET] = 0
-    ccw[GBA_BATTLE_ENV_LOCK_FLAGS_OFFSET] = env_flags & 0xFF
-    ccw[GBA_BATTLE_ENV_LOCK_FLAGS_OFFSET + 1] = (env_flags >> 8) & 0xFF
 
     if battle is not None:
-        try:
-            battle.weather = new_weather
-            battle.wind_direction = max(0, min(5, int(new_wind_dir)))
-            battle.wind_state = int(new_wind_state) if int(new_wind_state) in (0, 1, 2) else 2
-            battle.weather_locked = bool(env_flags & GBA_BATTLE_LOCK_WEATHER_BIT)
-            battle.wind_locked = bool(env_flags & GBA_BATTLE_LOCK_WIND_BIT)
-            battle.weather_lock_counter_0200f3fa = int(ccw[GBA_BATTLE_WEATHER_LOCK_COUNTER_OFFSET]) & 0xFF
-            battle.gba_weather_lock_counter_0200f3ec0e = int(ccw[GBA_BATTLE_WEATHER_LOCK_COUNTER_OFFSET]) & 0xFF
-            battle.weather_lock_turns = int(ccw[GBA_BATTLE_WEATHER_LOCK_COUNTER_OFFSET]) & 0xFF
-            battle.wind_lock_counter_0200f3fb = int(ccw[GBA_BATTLE_WIND_LOCK_COUNTER_OFFSET]) & 0xFF
-            battle.gba_wind_lock_counter_0200f3ec0f = int(ccw[GBA_BATTLE_WIND_LOCK_COUNTER_OFFSET]) & 0xFF
-            battle.wind_lock_turns = int(ccw[GBA_BATTLE_WIND_LOCK_COUNTER_OFFSET]) & 0xFF
-            battle.gba_current_city_work_raw = bytes(ccw)
-            battle.gba_current_battle_work_raw = bytes(cbw)
-            battle.gate_state_0200f3ec11 = int(ccw[GBA_BATTLE_GATE_STATE_OFFSET]) & 0xFF
-            battle.battle_result_winner_side_0200f450_5 = int(
-                cbw[GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET]
-            ) & 0xFF
-            battle.battle_result_state_0200f450_6 = int(
-                cbw[GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET]
-            ) & 0xFF
-            battle.battle_ruler_defeat_bits_0200f450_8 = int(
-                cbw[GBA_BATTLE_CURRENT_WORK_RULER_DEFEAT_OFFSET]
-            ) & 0xFF
-            battle.current_battle_city_id = int(target_city_id) if int(target_city_id) >= 0 else int(getattr(battle, 'current_battle_city_id', -1))
-        except Exception:
-            pass
+        battle.weather = new_weather
+        battle.wind_direction = int(new_wind_dir)
+        battle.wind_state = int(new_wind_state)
+        battle.weather_locked = bool(env_flags & GBA_BATTLE_LOCK_WEATHER_BIT)
+        battle.wind_locked = bool(env_flags & GBA_BATTLE_LOCK_WIND_BIT)
+        battle.weather_lock_counter_0200f3fa = int(ccw[GBA_BATTLE_WEATHER_LOCK_COUNTER_OFFSET]) & 0xFF
+        battle.gba_weather_lock_counter_0200f3ec0e = int(ccw[GBA_BATTLE_WEATHER_LOCK_COUNTER_OFFSET]) & 0xFF
+        battle.weather_lock_turns = int(ccw[GBA_BATTLE_WEATHER_LOCK_COUNTER_OFFSET]) & 0xFF
+        battle.wind_lock_counter_0200f3fb = int(ccw[GBA_BATTLE_WIND_LOCK_COUNTER_OFFSET]) & 0xFF
+        battle.gba_wind_lock_counter_0200f3ec0f = int(ccw[GBA_BATTLE_WIND_LOCK_COUNTER_OFFSET]) & 0xFF
+        battle.wind_lock_turns = int(ccw[GBA_BATTLE_WIND_LOCK_COUNTER_OFFSET]) & 0xFF
+        battle.gba_current_city_work_raw = bytes(ccw)
+        battle.gba_current_battle_work_raw = bytes(cbw)
+        battle.gate_state_0200f3ec11 = int(ccw[GBA_BATTLE_GATE_STATE_OFFSET]) & 0xFF
+        battle.battle_result_winner_side_0200f450_5 = int(
+            cbw[GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET]
+        ) & 0xFF
+        battle.battle_result_state_0200f450_6 = int(
+            cbw[GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET]
+        ) & 0xFF
+        battle.battle_ruler_defeat_bits_0200f450_8 = int(
+            cbw[GBA_BATTLE_CURRENT_WORK_RULER_DEFEAT_OFFSET]
+        ) & 0xFF
+        battle.current_battle_city_id = int(target_city_id) if int(target_city_id) >= 0 else int(getattr(battle, 'current_battle_city_id', -1))
         _sync_battle_env_raw_mirrors(battle)
 
-    priority = gba_battle_direction_priority_for_wind(new_wind_dir, new_wind_state, randomize_calm=False)
+    priority = (
+        gba_battle_direction_priority_for_wind(new_wind_dir, new_wind_state, randomize_calm=False)
+        if 0 <= int(new_wind_dir) < 6 and int(new_wind_state) in (0, 1, 2)
+        else {}
+    )
     record = {
         'source': str(source),
         'initial_weather_seed_addr': GBA_BATTLE_INITIAL_WEATHER_SEED_ADDR,
@@ -62669,13 +62848,17 @@ def battle_initial_environment_seed(
         'weather_cleared_by_0x0804D1D4': not bool(preserve),
         'old_weather': int(old_weather),
         'new_weather': int(new_weather),
-        'old_weather_name': GBA_BATTLE_WEATHER_NAMES[int(old_weather)],
-        'new_weather_name': GBA_BATTLE_WEATHER_NAMES[int(new_weather)],
+        'old_weather_name': GBA_BATTLE_WEATHER_NAMES[int(old_weather)] if 0 <= int(old_weather) < len(GBA_BATTLE_WEATHER_NAMES) else '',
+        'new_weather_name': GBA_BATTLE_WEATHER_NAMES[int(new_weather)] if 0 <= int(new_weather) < len(GBA_BATTLE_WEATHER_NAMES) else '',
         'old_wind_direction': int(old_wind_dir),
         'new_wind_direction': int(new_wind_dir),
         'old_wind_state': int(old_wind_state),
         'new_wind_state': int(new_wind_state),
-        'new_wind_name': '無風' if int(new_wind_state) == 2 else GBA_BATTLE_WIND_NAMES[int(new_wind_dir)],
+        'new_wind_name': (
+            '無風' if int(new_wind_state) == 2
+            else (GBA_BATTLE_WIND_NAMES[int(new_wind_dir)] if 0 <= int(new_wind_dir) < len(GBA_BATTLE_WIND_NAMES) else '')
+        ),
+        'rng_calls': (),
         'direction_priority': priority,
         'current_city_work_weather_addr': GBA_BATTLE_CURRENT_CITY_WORK_BASE + GBA_BATTLE_WEATHER_OFFSET,
         'current_battle_work_wind_dir_addr': GBA_BATTLE_CURRENT_BATTLE_WORK_BASE + GBA_BATTLE_WIND_DIR_OFFSET,
@@ -62693,42 +62876,36 @@ def battle_initial_environment_seed(
     }
     compact = {k: v for k, v in record.items() if k not in ('current_city_work_raw', 'current_battle_work_raw')}
     if battle is not None:
-        try:
-            battle.initial_environment_seed = compact
-            battle.initial_environment_seed_record = compact
-            battle.initial_environment_seed_modeled = True
-            battle.initial_environment_seed_note = '0x0804D1D4 weather clear/preserve rule modeled; 0x0200F450 wind seed modeled'
-            battle.gba_current_city_work_summary = {
-                'weather': int(new_weather),
-                'mode_flag': int(ccw[0x10]) if len(ccw) > 0x10 else 0,
-                'map_class': int(ccw[0x0C]) if len(ccw) > 0x0C else 0,
-                'gate_state': int(ccw[GBA_BATTLE_GATE_STATE_OFFSET]),
-                'env_flags': env_flags & 0xFFFF,
-                'initial_weather_seed_pending': False,
-            }
-            battle.gba_current_battle_work_summary = {
-                'wind_direction': int(new_wind_dir),
-                'wind_state': int(new_wind_state),
-                'winner_side': int(cbw[GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET]),
-                'state_byte_6': int(cbw[GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET]),
-                'ruler_defeat_bits': int(cbw[GBA_BATTLE_CURRENT_WORK_RULER_DEFEAT_OFFSET]),
-                'current_battle_city': int(cbw[0x07]) if len(cbw) > 0x07 else -1,
-                'initial_weather_seed_pending': False,
-            }
-        except Exception:
-            pass
+        battle.initial_environment_seed = compact
+        battle.initial_environment_seed_record = compact
+        battle.initial_environment_seed_modeled = True
+        battle.initial_environment_seed_note = '0x0804D1D4 only clears/preserves current-city-work +0x0D; wind bytes are unchanged'
+        battle.gba_current_city_work_summary = {
+            'weather': int(new_weather),
+            'mode_flag': int(ccw[0x10]) if len(ccw) > 0x10 else 0,
+            'map_class': int(ccw[0x0C]) if len(ccw) > 0x0C else 0,
+            'gate_state': int(ccw[GBA_BATTLE_GATE_STATE_OFFSET]),
+            'env_flags': env_flags & 0xFFFF,
+            'initial_weather_seed_pending': False,
+        }
+        battle.gba_current_battle_work_summary = {
+            'wind_direction': int(new_wind_dir),
+            'wind_state': int(new_wind_state),
+            'winner_side': int(cbw[GBA_BATTLE_CURRENT_WORK_RESULT_WINNER_OFFSET]),
+            'state_byte_6': int(cbw[GBA_BATTLE_CURRENT_WORK_RESULT_STATE_OFFSET]),
+            'ruler_defeat_bits': int(cbw[GBA_BATTLE_CURRENT_WORK_RULER_DEFEAT_OFFSET]),
+            'current_battle_city': int(cbw[0x07]) if len(cbw) > 0x07 else -1,
+            'initial_weather_seed_pending': False,
+        }
     if state is not None:
-        try:
-            state.gba_last_battle_initial_environment_seed = compact
-            hist = list(getattr(state, 'battle_initial_environment_seed_history', []) or [])
-            hist.append(compact)
-            state.battle_initial_environment_seed_history = hist[-32:]
-            state.gba_last_battle_current_city_work = bytes(ccw)
-            state.gba_last_battle_current_battle_work = bytes(cbw)
-            state.gba_last_battle_current_city_work_summary = getattr(battle, 'gba_current_city_work_summary', {}) if battle is not None else {}
-            state.gba_last_battle_current_battle_work_summary = getattr(battle, 'gba_current_battle_work_summary', {}) if battle is not None else {}
-        except Exception:
-            pass
+        state.gba_last_battle_initial_environment_seed = compact
+        hist = list(getattr(state, 'battle_initial_environment_seed_history', []) or [])
+        hist.append(compact)
+        state.battle_initial_environment_seed_history = hist[-32:]
+        state.gba_last_battle_current_city_work = bytes(ccw)
+        state.gba_last_battle_current_battle_work = bytes(cbw)
+        state.gba_last_battle_current_city_work_summary = getattr(battle, 'gba_current_city_work_summary', {}) if battle is not None else {}
+        state.gba_last_battle_current_battle_work_summary = getattr(battle, 'gba_current_battle_work_summary', {}) if battle is not None else {}
     return record
 
 

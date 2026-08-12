@@ -84,6 +84,29 @@ def _raw_bytes(value, size: int) -> bytes:
     return raw + bytes(max(0, int(size) - len(raw)))
 
 
+def _exact_raw_or_empty(value, size: int, label: str) -> bytes:
+    if value in (b'', '', None):
+        return b''
+    if isinstance(value, str):
+        try:
+            raw = bytes.fromhex(value)
+        except ValueError as exc:
+            raise ValueError(f'{label} must be hexadecimal text or bytes-like') from exc
+    elif isinstance(value, bytearray):
+        raw = bytes(value)
+    elif isinstance(value, memoryview):
+        raw = value.tobytes()
+    elif isinstance(value, bytes):
+        raw = value
+    else:
+        raise TypeError(f'{label} must be bytes-like or hexadecimal text')
+    if len(raw) != int(size):
+        raise ValueError(
+            f'{label} must be empty or exactly 0x{int(size):X} bytes, got 0x{len(raw):X}'
+        )
+    return raw
+
+
 def _slot_i(value: int, bits: int) -> int:
     value = int(value)
     if value < 0:
@@ -470,11 +493,16 @@ def normalize_battle_state(battle) -> None:
         ('terrain_low_layer', 20 * 11),
         ('terrain_high_layer', 20 * 11),
         ('gba_current_city_work_raw', 0x64),
-        ('gba_current_battle_work_raw', 0x1F8),
     ):
         if hasattr(battle, _attr):
             _raw = getattr(battle, _attr, b'')
             setattr(battle, _attr, _raw_bytes(_raw, _size) if _raw else b'')
+    if hasattr(battle, 'gba_current_battle_work_raw'):
+        battle.gba_current_battle_work_raw = _exact_raw_or_empty(
+            getattr(battle, 'gba_current_battle_work_raw', b''),
+            0x1F8,
+            'BattleState gba_current_battle_work_raw',
+        )
     for _attr in ('gba_current_city_work_summary', 'gba_current_battle_work_summary', 'gba_battle_terrain_snapshot_summary'):
         if hasattr(battle, _attr) and not isinstance(getattr(battle, _attr, {}), dict):
             setattr(battle, _attr, {})
@@ -653,7 +681,11 @@ def normalize_state(state: GameState) -> None:
         state.gba_last_battle_current_city_work_summary = {}
     if hasattr(state, "gba_last_battle_current_battle_work"):
         raw_cbw = getattr(state, "gba_last_battle_current_battle_work", b"")
-        state.gba_last_battle_current_battle_work = _raw_bytes(raw_cbw, 0x1F8) if raw_cbw else b""
+        state.gba_last_battle_current_battle_work = _exact_raw_or_empty(
+            raw_cbw,
+            0x1F8,
+            "GameState gba_last_battle_current_battle_work",
+        )
     if hasattr(state, "gba_last_battle_current_battle_work_summary") and not isinstance(getattr(state, "gba_last_battle_current_battle_work_summary", {}), dict):
         state.gba_last_battle_current_battle_work_summary = {}
     if hasattr(state, "gba_last_battle_terrain_layers_summary") and not isinstance(getattr(state, "gba_last_battle_terrain_layers_summary", {}), dict):

@@ -71,7 +71,7 @@ git log -3 --oneline --decorate
 
 ## 当前闭合状态
 
-### Battle init-work raw provenance
+### Battle raw provenance
 
 `gba_battle_ai_regression.py` 已越过原来的 `0x020221FC` raw mirror 缺失边界。
 
@@ -120,6 +120,23 @@ git log -3 --oneline --decorate
 - 根级 `gba_battle_init.py` 的 builder 转发到 canonical runtime 实现，避免平铺
   smoke 与 runtime 分叉。
 
+`0x0200F450` current-battle-work 也已闭合到首个普通回合所需范围：
+
+- 开机 DMA 全 EWRAM 清零显式提供初始 `0x1F8` raw；save/resume 保存该块。
+- `0x08093456 -> 0x080969F0` 只写 `+0x07=target_city`。
+- fresh 非 blocked 入口执行 `0x0804AA38 -> 0x080476C0 -> 0x08047578`，RNG
+  顺序严格为 `rand(5), rand(6), rand(3)`；写天气、风向/风态、`FF/FF` 结果、
+  六个 mode force-head cache、220 格 occupancy 和尾部清零。
+- Python 的单位已经在该 reset 前物化，所以 fresh initializer 后重放
+  `0x08047770 -> 0x0803E078` 主格/攻城兵器投影格占位写。
+- bit `0x20` resume 不执行 fresh initializer，也不消费上述三次 RNG。
+- `0x0804A894` 唯一直接 caller 是 `0x0804D29A`；它是后期 stage transition，
+  不再被当作首个 `0x0804AE20` 前的 raw producer。
+- current-battle raw 缺失、短块或 GameState/BattleState 分叉时直接失败；normalize、
+  war launch、stage transition 和 result converter 均不补零。
+- Q09 fixture 另显式重放已有直证的 `0x08047770 -> 0x0805BDD0` active-head apply，
+  防止把未执行的部署写误判成 AI 空 ring。
+
 对应 focused audit：
 
 `audit_battle_init_work_provenance_080474bc_080bae44_080bb178`
@@ -130,33 +147,31 @@ git log -3 --oneline --decorate
 
 ## 下一项工作
 
-继续闭合 `gba_battle_ai_regression.py` scene-loop 的 exact
-`0x0200F450` current-battle-work raw 生产链。
+继续闭合 fresh blocked-city 的 `0x080414EC` apply。
 
-当前首次失败：
+当前严格边界：
 
 ```text
-gba_battle_scene_main_loop
-  -> _battle_turn_order_post_mode_tail_0804ce28
-  -> gba_battle_result_conversion_0804ae20
-  -> _battle_result_exact_raw_work
+0x0804D1D4 -> 0x0804AA38
+  if 0x080AA790(current_city) != 0:
+      0x080414EC()
+      0x080476C0()
 
 ValueError:
-0x0804AE20 requires exact 0x0200F450 current-battle-work raw mirror:
-expected 0x1F8 bytes, got 0
+0x0804AA38 blocked-city branch requires the unmodeled 0x080414EC apply
+before 0x080476C0; no default branch is permitted
 ```
 
 调查顺序：
 
-1. 检查 `gba_battle_ai_regression.py::_base_battle_state/_scene_loop_state`、
-   `rom_free_csv_runtime/battle_loop.py::gba_battle_result_conversion_0804ae20`、
-   stage-transition 初始化和 war-launch 的现有 raw producer，避免重复实现。
-2. 固定 `0x0804CE28` 首次读取的准确偏移、`0x0804AE20` 的 caller/BL 顺序、
-   `0x1F8` work 的生产 caller 和进入首回合前的写入范围。
-3. 用 ROM 反汇编和最小内存前后差分确认初始化链；不能直接塞
-   `bytes(0x1F8)`，不能生成默认 winner/state，也不能复用 current-city-work。
-4. 让 Q09 fixture 显式执行该真实链；在它越过此边界后，只报告出现的下一处真实
-   严格边界，不顺手添加 fallback。
+1. 检查唯一技术事实源中 `0x080414EC`、`0x0804AA38`、`0x080476C0` 现有证据和
+   gameplay audit，避免重复调查。
+2. 固定 `0x080414EC` 完整 body hash、直接 caller、BL 顺序、读写的
+   current-city/current-battle/terrain/occupancy 字段和返回语义。
+3. 用最小 Unicorn 或运行时内存前后差分覆盖 `city+0x56 & 0x0300` 的两类 bit；
+   不得转走 ordinary city gate/天气分支，也不得复用普通部署默认值。
+4. 接入后为 blocked/non-blocked/resume 三条入口分别断言 RNG 次数、raw changed
+   offsets、occupancy 与 `0x0804AE20` 首读状态。
 5. 增加 focused audit，跑 battle gameplay、Q09、war-launch matrix、compile/import，
    同步 `TASKS.md`、`PROJECT_STATUS.md`、本文件、`docs/TESTING.md`、
    `docs/STRATEGY_AND_BATTLE_STATUS.md` 和唯一技术事实源。
@@ -170,15 +185,21 @@ expected 0x1F8 bytes, got 0
 本轮实际结果：
 
 ```text
-focused init-work provenance: OK
-battle gameplay audit: 94/94 OK
+focused init-work/current-work provenance: OK
+battle gameplay audit: 95/95 OK
 battle init smoke: problems=[]
 war launch matrix audit: checked=210 OK
 strict save/schema regression: 4/4 OK
 tracked Python in-memory compile: 110/110 OK
 package reproducibility regression: 4/4 OK
-gba_battle_ai_regression.py: FAILED at missing exact 0x1F8 current-battle-work raw
+gba_battle_ai_regression.py: 6/6 OK, actions=30, attacks=21
+source-only: py_compile=68/68, package import=68/68, entrypoints=13/19
 ```
+
+source-only 仍失败的六个入口为 `gba_quality_corpus.py`、
+`gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
+`gba_wram_snapshot_corpus.py`、`gba_save_payload_corpus.py` 和
+`gba_manual_parity_regression.py`；不得添加缺省 fixture 或 fallback 掩盖。
 
 最近仍有效的长期战略 baseline：
 

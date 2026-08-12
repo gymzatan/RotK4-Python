@@ -559,7 +559,13 @@ GBA_BATTLE_INIT_ACTIVE_ROM_BODY_SHA256 = {
 
 GBA_BATTLE_INIT_WORK_ROM_BODY_SHA256 = {
     "0800020C_power_on_ewram_clear": (0x0800020C, 0x08000242, "43c9e3ecec90e9d032136b969bb4733f0c798a167d7e38c6a909df145d8835a1"),
+    "0803F428_current_work_tail_clear": (0x0803F428, 0x0803F478, "9999eb6efa5f0f47e0072b41c1a240704c0014f06cf88380ea9cf82d5c4bd92c"),
+    "08040C58_current_work_occupancy_clear": (0x08040C58, 0x08040C7C, "ae424380ceb06f18c7474ed6509587cf3b6efddcd1b5c69c30c9f94d4eb6fc00"),
+    "08040C7C_current_work_occupancy_rebuild": (0x08040C7C, 0x08040DE8, "14d66b85e31db757da957a747694558b547116224ed53ddf0e0e9b64326f9a07"),
+    "080410C0_current_work_mode_head_cache": (0x080410C0, 0x0804113A, "740a36973c58f1087066cdc45afc784fc174bdc90edff0ec4b065974af1d6e72"),
     "080474BC_battle_graphics_resource_load": (0x080474BC, 0x08047540, "b20ffc5959c0aedf56e978a9f7683c4151e8cbf380df050e16d98011b8a34da7"),
+    "08047578_current_battle_work_fresh_init": (0x08047578, 0x08047668, "f09d01a6209a309aabe453218b19548ece1b76ee3c01a2b4cc6d9b8c498df882"),
+    "080969F0_war_source_finalizer": (0x080969F0, 0x08096CBE, "0377e2d651457d7cd1ec0efad01e1b6c9536e7cb0af4748f54eaa1b153ecc5d6"),
     "080BAE44_post_battle_init_work_clear": (0x080BAE44, 0x080BAEA0, "4f6d6a0605fc408c362c233ea054fe15fd182e546f757a1c0e7628c8a8da539b"),
     "080BAEA0_load_success_init_work_clear": (0x080BAEA0, 0x080BAEFC, "40eca95eb015606178963659a1198c22ba8d77fe4bf813c5dc2ec7f4e6293164"),
     "080BAEFC_battle_graphics_transfer": (0x080BAEFC, 0x080BAF1C, "99d5e77e2a9f2718a13ee3ec86b552e96443ecf8a5df2e656125296a402b9328"),
@@ -568,6 +574,9 @@ GBA_BATTLE_INIT_WORK_ROM_BODY_SHA256 = {
 }
 
 GBA_BATTLE_INIT_WORK_DIRECT_CALLERS = {
+    0x08040C7C: (0x08040E10,),
+    0x08047578: (0x080476D8,),
+    0x0804A894: (0x0804D29A,),
     0x080BAE44: (0x0804E314, 0x0808B948),
     0x080BAEA0: (0x0804C35A,),
     0x080BAEFC: (0x08047534,),
@@ -2683,6 +2692,10 @@ def _new_fixture(
             raise AssertionError("battle unit has no officer")
 
     _shape_basic_positions(state, attackers, defenders)
+    # Launch provenance above keeps the native rand(5), rand(6), rand(3)
+    # sequence in its trace/raw mirrors.  Focused command cases intentionally
+    # start from their own deterministic RNG boundary.
+    _reset_rng()
     return BattleFixture(state, attackers, defenders)
 
 
@@ -2716,24 +2729,33 @@ def _set_battle_result_work_bytes(
 
 
 def audit_battle_result_conversion_0804ae20() -> None:
-    # Launch must execute the stage-transition writes before the first result
-    # check: exact gate cap from 0x081E3938 and FF/FF result sentinels.
+    # Fresh launch reaches 0x0804AA38 -> 0x08047578 before the first result
+    # check.  0x0804A894 is a later stage transition and must not be used as a
+    # launch-time producer.
     fx = _new_fixture()
     battle_raw = bytes(fx.battle.gba_current_battle_work_raw)
     city_raw = bytes(fx.battle.gba_current_city_work_raw)
     city_id = int(fx.battle.current_battle_city_id)
     expected_gate = int(commands_module.GBA_BATTLE_GATE_CAP_TABLE[city_id])
+    fresh = dict(getattr(fx.battle, "last_battle_scene_fresh_work_entry_0804aa38", {}) or {})
+    current_fresh = dict(getattr(fx.battle, "last_battle_current_work_fresh_init_08047578", {}) or {})
     stage = dict(getattr(fx.battle, "last_battle_stage_transition_0804a894", {}) or {})
     if (
         len(battle_raw) != 0x1F8
         or len(city_raw) != 0x64
         or tuple(battle_raw[5:7]) != (0xFF, 0xFF)
         or int(city_raw[0x11]) != expected_gate
-        or int(stage.get("gate_cap_table_addr", 0)) != 0x081E3938
-        or int(stage.get("winner_after", -1)) != 0xFF
-        or int(stage.get("state_after", -1)) != 0xFF
+        or int(fresh.get("entry_addr", 0)) != 0x0804AA38
+        or fresh.get("fresh_init_called") is not True
+        or tuple(int(row[1]) for row in tuple(fresh.get("rng_calls", ()) or ())) != (5, 6, 3)
+        or int(current_fresh.get("fresh_init_addr", 0)) != 0x08047578
+        or int(current_fresh.get("only_direct_caller_addr", 0)) != 0x080476D8
+        or stage
     ):
-        raise AssertionError(f"battle-stage result/gate initialization mismatch: {stage}")
+        raise AssertionError(
+            f"fresh battle result/gate initialization mismatch: fresh={fresh} "
+            f"current={current_fresh} later_stage={stage}"
+        )
 
     def run_case(
         *,
@@ -3696,6 +3718,107 @@ def audit_battle_init_work_provenance_080474bc_080bae44_080bb178() -> None:
         pass
     else:
         raise AssertionError("missing init-work raw selected an implicit zero/template fallback")
+
+
+def audit_battle_current_work_provenance_080969f0_08047578() -> None:
+    rom = GBA_ROM_PATH.read_bytes()
+    if _thumb_bl_target(rom, 0x08093456) != 0x080969F0:
+        raise AssertionError("war wrapper 0x08093456 no longer calls 0x080969F0")
+
+    state = build_scenario(2)
+    initial = bytes(getattr(state, "gba_last_battle_current_battle_work", b""))
+    if initial != bytes(0x1F8):
+        raise AssertionError("fresh scenario did not obtain 0x0200F450 from power-on clear")
+    target_trace = commands_module.gba_war_source_finalizer_target_city_work_080969f0(
+        state,
+        23,
+    )
+    target_after = bytes(state.gba_last_battle_current_battle_work)
+    changed = tuple(i for i, (before, after) in enumerate(zip(initial, target_after)) if before != after)
+    if (
+        changed != (0x07,)
+        or target_after[0x07] != 23
+        or int(target_trace.get("target_city_write_addr", 0)) != 0x08096B5A
+    ):
+        raise AssertionError(f"0x080969F0 target-city mirror mismatch: {target_trace}")
+
+    fx = _new_fixture()
+    battle_raw = bytes(fx.battle.gba_current_battle_work_raw)
+    city_raw = bytes(fx.battle.gba_current_city_work_raw)
+    fresh = dict(getattr(fx.battle, "last_battle_current_work_fresh_init_08047578", {}) or {})
+    entry = dict(getattr(fx.battle, "last_battle_scene_fresh_work_entry_0804aa38", {}) or {})
+    if len(battle_raw) != 0x1F8 or len(city_raw) != 0x64:
+        raise AssertionError("fresh launch did not preserve exact work sizes")
+    if (
+        int.from_bytes(battle_raw[0:2], "little") != 1
+        or battle_raw[0x02] != 0
+        or not 0 <= battle_raw[0x03] < 6
+        or not 0 <= battle_raw[0x04] < 3
+        or battle_raw[0x05:0x07] != b"\xFF\xFF"
+        or battle_raw[0x07] != int(fx.battle.current_battle_city_id)
+        or battle_raw[0x08] != 0
+        or battle_raw[0x1D0:0x1D6] != bytes(6)
+        or battle_raw[0x1CE:0x1D0] != bytes(2)
+        or battle_raw[0x1D8:0x1DA] != b"\xFF\xFF"
+        or battle_raw[0x1DA:0x1F6] != bytes(0x1C)
+    ):
+        raise AssertionError(f"0x08047578 fixed/current-result writes mismatch: {fresh}")
+    if (
+        int(fresh.get("fresh_init_addr", 0)) != 0x08047578
+        or int(fresh.get("only_direct_caller_addr", 0)) != 0x080476D8
+        or tuple(int(row[1]) for row in tuple(fresh.get("rng_calls", ()) or ())) != (6, 3)
+        or tuple(int(row[1]) for row in tuple(entry.get("rng_calls", ()) or ())) != (5, 6, 3)
+    ):
+        raise AssertionError(f"0x0804AA38/0x08047578 RNG/caller mismatch: entry={entry} fresh={fresh}")
+    for mode in range(6):
+        cached = int.from_bytes(battle_raw[0x0A + mode * 2:0x0C + mode * 2], "little")
+        if mode in (0, 3) and cached == 0xFFFF:
+            raise AssertionError(f"0x080410C0 omitted primary mode {mode} force-head cache")
+    expected_occupants: dict[int, int] = {}
+    for write in tuple(fresh.get("deployment_writes", ()) or ()):
+        expected_occupants[int(write["offset"])] = int(write["after"])
+    if not expected_occupants:
+        raise AssertionError("0x08047770 deployment replay did not record occupancy writes")
+    for offset, expected in expected_occupants.items():
+        occupant = int.from_bytes(battle_raw[offset:offset + 2], "little")
+        if occupant != expected:
+            raise AssertionError(
+                f"0x08047770 occupancy replay mismatch at work+0x{offset:X}: {occupant} != {expected}"
+            )
+
+    stage_city_before = bytes((index * 17 + 3) & 0xFF for index in range(0x64))
+    stage_battle_before = bytes((index * 29 + 7) & 0xFF for index in range(0x1F8))
+    stage_holder = SimpleNamespace(gba_current_battle_work_raw=stage_battle_before)
+    stage = commands_module.gba_battle_stage_transition_state_0804a894(
+        stage_holder,
+        1,
+        stage_city_before,
+        stage_battle_before,
+    )
+    stage_city_after = bytes(stage["current_city_work_raw"])
+    stage_battle_after = bytes(stage["current_battle_work_raw"])
+    city_changed = tuple(i for i, pair in enumerate(zip(stage_city_before, stage_city_after)) if pair[0] != pair[1])
+    battle_changed = tuple(i for i, pair in enumerate(zip(stage_battle_before, stage_battle_after)) if pair[0] != pair[1])
+    if city_changed != (0x11,) or battle_changed != (0x05, 0x06):
+        raise AssertionError(f"0x0804A894 changed unexpected offsets: city={city_changed} battle={battle_changed}")
+    try:
+        commands_module.gba_battle_stage_transition_state_0804a894(
+            SimpleNamespace(gba_current_battle_work_raw=b""),
+            1,
+            bytes(0x64),
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("0x0804A894 synthesized a missing current-battle-work block")
+
+    short_state = type(state)(gba_last_battle_current_battle_work=b"\x00")
+    try:
+        normalize_module.normalize_state(short_state)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("normalize_state padded a short current-battle-work block")
 
 
 def audit_battle_init_active_writeback_080bb660_080bb7c8() -> None:
@@ -7964,7 +8087,7 @@ def audit_player_immediate_retreat_08057008() -> None:
         or not tuple(active_diff.get("runtime_b_changed_offsets", ()) or ())
         or tuple(active_diff.get("battle_global_changed_offsets", ()) or ())
         or tuple(active_diff.get("current_city_work_changed_offsets", ()) or ()) != (0, 1)
-        or not tuple(active_diff.get("current_battle_work_changed_offsets", ()) or ())
+        or tuple(active_diff.get("current_battle_work_changed_offsets", ()) or ())
         or not bool(active_diff.get("route_work_unchanged", False))
         or bool(active_diff.get("position_facing_unchanged", True))
         or not {int(root.id), int(member.id), int(other.id)}.issubset(
@@ -8436,6 +8559,7 @@ def audit_fire_arrow() -> None:
     city_work = bytearray(bytes(fx.battle.gba_current_city_work_raw))
     city_work[0x0D] = 0
     fx.battle.gba_current_city_work_raw = bytes(city_work)
+    rng.set_seed32(0)
     before_cost = _cost(fx.actor)
     before_troops = _troops(fx.target_unit)
     before_runtime_b18 = int(getattr(fx.actor, "battle_runtime_b18", 0)) & 0xFF
@@ -10549,18 +10673,19 @@ def audit_wind_change() -> None:
 
 def audit_initial_environment_seed_0804d1d4() -> None:
     fx = _new_fixture()
-    city_work = bytearray(getattr(fx.battle, "gba_current_city_work_raw", b"") or bytes(0x64))
-    if len(city_work) < 0x64:
-        city_work.extend(bytes(0x64 - len(city_work)))
-    battle_work = bytearray(getattr(fx.battle, "gba_current_battle_work_raw", b"") or bytes(0x1F8))
-    if len(battle_work) < 0x1F8:
-        battle_work.extend(bytes(0x1F8 - len(battle_work)))
+    city_work = bytearray(getattr(fx.battle, "gba_current_city_work_raw", b""))
+    battle_work = bytearray(getattr(fx.battle, "gba_current_battle_work_raw", b""))
+    if len(city_work) != 0x64 or len(battle_work) != 0x1F8:
+        raise AssertionError("initial-environment fixture raw work is not exact-sized")
 
     city_work[GBA_BATTLE_WEATHER_OFFSET] = 4
     city_work[GBA_BATTLE_ENV_LOCK_FLAGS_OFFSET] = (GBA_BATTLE_LOCK_WEATHER_BIT | GBA_BATTLE_LOCK_WIND_BIT) & 0xFF
     city_work[GBA_BATTLE_ENV_LOCK_FLAGS_OFFSET + 1] = ((GBA_BATTLE_LOCK_WEATHER_BIT | GBA_BATTLE_LOCK_WIND_BIT) >> 8) & 0xFF
+    city_work[0x0E] = 7
+    city_work[0x0F] = 9
     battle_work[GBA_BATTLE_WIND_DIR_OFFSET] = 5
     battle_work[GBA_BATTLE_WIND_STATE_OFFSET] = 1
+    battle_work[0x07] = 0xA5
     fx.state.runtime_flags_02013500 = int(getattr(fx.state, "runtime_flags_02013500", 0)) & ~GBA_BATTLE_RUNTIME_FLAG_PRESERVE_INITIAL_WEATHER
     cleared = battle_initial_environment_seed(
         fx.state,
@@ -10580,8 +10705,14 @@ def audit_initial_environment_seed_0804d1d4() -> None:
     if raw_after[GBA_BATTLE_WEATHER_OFFSET] != 0:
         raise AssertionError("current-city-work weather byte was not cleared")
     flags_after = raw_after[GBA_BATTLE_ENV_LOCK_FLAGS_OFFSET] | (raw_after[GBA_BATTLE_ENV_LOCK_FLAGS_OFFSET + 1] << 8)
-    if flags_after & (GBA_BATTLE_LOCK_WEATHER_BIT | GBA_BATTLE_LOCK_WIND_BIT):
-        raise AssertionError("lock flags were not cleared with weather seed")
+    if flags_after != (GBA_BATTLE_LOCK_WEATHER_BIT | GBA_BATTLE_LOCK_WIND_BIT):
+        raise AssertionError("0x0804D1D4 changed lock flags")
+    if raw_after[0x0E:0x10] != bytes((7, 9)):
+        raise AssertionError("0x0804D1D4 changed lock counters")
+    if bytes(cleared.get("current_battle_work_raw", b"")) != bytes(battle_work):
+        raise AssertionError("0x0804D1D4 changed current-battle wind/target/result work")
+    if tuple(cleared.get("rng_calls", ()) or ()):
+        raise AssertionError("0x0804D1D4 consumed RNG before 0x0804AA38")
     if int(getattr(fx.battle, "weather", -1)) != 0:
         raise AssertionError("BattleState weather was not cleared")
 
@@ -10609,6 +10740,20 @@ def audit_initial_environment_seed_0804d1d4() -> None:
     flags_preserved = raw_preserved[GBA_BATTLE_ENV_LOCK_FLAGS_OFFSET] | (raw_preserved[GBA_BATTLE_ENV_LOCK_FLAGS_OFFSET + 1] << 8)
     if not flags_preserved & GBA_BATTLE_LOCK_WEATHER_BIT:
         raise AssertionError("preserve branch unexpectedly cleared weather lock bit")
+    if bytes(preserved.get("current_battle_work_raw", b"")) != bytes(battle_work):
+        raise AssertionError("preserve branch changed current-battle work")
+    try:
+        battle_initial_environment_seed(
+            fx.state,
+            fx.battle,
+            b"",
+            bytes(battle_work),
+            source="battle_gameplay_audit_missing_raw",
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("0x0804D1D4 synthesized a missing current-city-work block")
 
 
 def audit_natural_weather_wind_drift() -> None:
@@ -10800,12 +10945,12 @@ def audit_settlement() -> None:
     if len(raw) >= 4 and (int.from_bytes(raw[:4], "little") & 0x00020000):
         raise AssertionError("battle settlement did not sync-clear raw 0x02013500 handoff bit")
     record = getattr(fx.state, "gba_last_battle_scene_loop", {}) or {}
-    if int(record.get("winner_side", -1)) != 1 or str(record.get("resolution", "")) != "attacker_withdraw_timeout":
-        raise AssertionError(f"battle settlement did not apply faithful attacker-timeout withdrawal\n{record}")
-    if int(target_city.force_id) != defender_force_id:
-        raise AssertionError("battle settlement timeout changed target city owner")
-    _assert_city_payload_matches_officers(fx.state, source_city, "timeout settlement source city")
-    _assert_city_payload_matches_officers(fx.state, target_city, "timeout settlement target city")
+    if int(record.get("winner_side", -1)) != 0 or str(record.get("resolution", "")) != "attacker_victory":
+        raise AssertionError(f"battle settlement did not apply 0x0804AE20 defender-ring defeat\n{record}")
+    if int(target_city.force_id) != attacker_force_id:
+        raise AssertionError("battle settlement did not transfer the defeated target city")
+    _assert_city_payload_matches_officers(fx.state, source_city, "attacker-victory settlement source city")
+    _assert_city_payload_matches_officers(fx.state, target_city, "attacker-victory settlement target city")
 
 
 def audit_settlement_collapses_last_city_force() -> None:
@@ -17922,6 +18067,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_mode_dispatch_order_0804cbd4_08023780", audit_battle_mode_dispatch_order_0804cbd4_08023780),
     ("battle_taiki_kaifuku_fire_0804c990_0804cb40", audit_battle_taiki_kaifuku_fire_0804c990_0804cb40),
     ("battle_init_work_provenance_080474bc_080bae44_080bb178", audit_battle_init_work_provenance_080474bc_080bae44_080bb178),
+    ("battle_current_work_provenance_080969f0_08047578", audit_battle_current_work_provenance_080969f0_08047578),
     ("battle_init_active_writeback_080bb660_080bb7c8", audit_battle_init_active_writeback_080bb660_080bb7c8),
     ("battle_early_gate_input_and_delegate_0804c818", audit_battle_early_gate_input_and_delegate_0804c818),
     ("battle_player_entry_selection_end_all_08040340_0804c3fc", audit_battle_player_entry_selection_end_all_08040340_0804c3fc),

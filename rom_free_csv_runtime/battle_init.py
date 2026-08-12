@@ -39,6 +39,25 @@ GBA_BATTLE_INIT_POWER_ON_EWRAM_SIZE = 0x40000
 GBA_BATTLE_INIT_POWER_ON_DMA3_BASE = 0x040000D4
 GBA_BATTLE_INIT_POWER_ON_DMA3_CONTROL = 0x85010000
 GBA_BATTLE_INIT_POWER_ON_CLEAR_SHA256 = "43c9e3ecec90e9d032136b969bb4733f0c798a167d7e38c6a909df145d8835a1"
+GBA_BATTLE_CURRENT_WORK_BASE = 0x0200F450
+GBA_BATTLE_CURRENT_WORK_SIZE = 0x1F8
+GBA_BATTLE_CURRENT_WORK_FRESH_INIT_ADDR = 0x08047578
+GBA_BATTLE_CURRENT_WORK_FRESH_INIT_END_ADDR = 0x08047668
+GBA_BATTLE_CURRENT_WORK_FRESH_INIT_SHA256 = "f09d01a6209a309aabe453218b19548ece1b76ee3c01a2b4cc6d9b8c498df882"
+GBA_BATTLE_CURRENT_WORK_MODE_HEAD_CACHE_ADDR = 0x080410C0
+GBA_BATTLE_CURRENT_WORK_OCCUPANCY_CLEAR_ADDR = 0x08040C58
+GBA_BATTLE_CURRENT_WORK_OCCUPANCY_REBUILD_ADDR = 0x08040C7C
+GBA_BATTLE_CURRENT_WORK_OCCUPANCY_WRAPPER_ADDR = 0x08040DE8
+GBA_BATTLE_CURRENT_WORK_TAIL_CLEAR_ADDR = 0x0803F428
+GBA_BATTLE_CURRENT_WORK_DEPLOY_APPLY_ADDR = 0x08047770
+GBA_BATTLE_CURRENT_WORK_OCCUPANT_SETTER_ADDR = 0x0803E078
+GBA_BATTLE_CURRENT_WORK_OCCUPANCY_OFFSET = 0x16
+GBA_BATTLE_CURRENT_WORK_OCCUPANCY_COUNT = 20 * 11
+GBA_BATTLE_CURRENT_WORK_SIEGE_SIDE_TABLE_ADDR = 0x0827E138
+GBA_BATTLE_CURRENT_WORK_SIEGE_SIDE_TABLE: tuple[int, ...] = (
+    0x00D7, 0x0040, 0x00D8, 0x0057, 0x002D, 0x0020, 0x0000, 0x0000,
+    0x0001, 0x0001, 0x0000, 0xFFFF, 0xFFFF, 0x0000, 0x0001, 0x0002,
+)
 GBA_BATTLE_INIT_ENTRY_BASE_OFFSET = 0x10
 GBA_BATTLE_INIT_ENTRY_COUNT = 22
 GBA_BATTLE_INIT_ENTRY_STRIDE = 0x10
@@ -335,13 +354,18 @@ def gba_battle_initialize_init_work_from_power_on_0800020c(state: GameState) -> 
     if state is None:
         raise ValueError("power-on init-work initialization requires GameState")
     raw = bytes(GBA_BATTLE_INIT_WORK_SIZE)
+    current_battle_work = bytes(GBA_BATTLE_CURRENT_WORK_SIZE)
     state.gba_last_battle_init_work = {}
     state.gba_last_battle_init_block_raw = raw
     state.gba_last_battle_init_entries = []
+    state.gba_last_battle_current_battle_work = current_battle_work
+    state.gba_last_battle_current_battle_work_summary = {}
     battle = getattr(state, "battle", None)
     if battle is not None:
         battle.battle_template_init_block = raw
         battle.battle_template_init_entries = []
+        battle.gba_current_battle_work_raw = current_battle_work
+        battle.gba_current_battle_work_summary = {}
     return {
         "addr": GBA_BATTLE_INIT_POWER_ON_EWRAM_CLEAR_ADDR,
         "arm_entry_addr": GBA_BATTLE_INIT_POWER_ON_ARM_ENTRY_ADDR,
@@ -353,9 +377,308 @@ def gba_battle_initialize_init_work_from_power_on_0800020c(state: GameState) -> 
         "dma_word_count": 0x10000,
         "init_work_base": GBA_BATTLE_INIT_WORK_BASE,
         "init_work_size": GBA_BATTLE_INIT_WORK_SIZE,
+        "current_battle_work_base": GBA_BATTLE_CURRENT_WORK_BASE,
+        "current_battle_work_size": GBA_BATTLE_CURRENT_WORK_SIZE,
+        "current_battle_work_raw": current_battle_work,
         "raw": raw,
         "rom_body_sha256": GBA_BATTLE_INIT_POWER_ON_CLEAR_SHA256,
     }
+
+
+def _gba_battle_current_work_exact_bytes(value: Any, size: int, label: str) -> bytes:
+    if not isinstance(value, (bytes, bytearray, memoryview)):
+        raise ValueError(f'{label} must be a bytes-like raw mirror')
+    raw = bytes(value)
+    if len(raw) != int(size):
+        raise ValueError(
+            f'{label} must be exactly 0x{int(size):X} bytes, got 0x{len(raw):X}'
+        )
+    return raw
+
+
+def _gba_battle_current_work_unit_rows(state: GameState, battle: Any, mode: int) -> tuple[tuple[Any, Any], ...]:
+    mode_i = int(mode)
+    candidates: list[tuple[Any, Any]] = []
+    for unit in list(getattr(battle, 'units', []) or []):
+        officer_id = int(getattr(unit, 'officer_id', getattr(unit, 'id', -1)))
+        officer = _state_get_officer(state, officer_id)
+        if officer is None:
+            raise ValueError(f'0x0803FE9C mode ring references missing officer {officer_id}')
+        battle_class = int(getattr(unit, 'entry_battle_class', -1))
+        if not 0 <= battle_class <= 5:
+            flags = int(getattr(unit, 'battle_runtime_flags1a', getattr(officer, 'battle_runtime_flags1a', 0))) & 0xFFFF
+            battle_class = ((flags >> 8) & 0x07) - 1
+        if battle_class == mode_i:
+            candidates.append((officer, unit))
+    if not candidates:
+        return ()
+
+    ids = {int(getattr(officer, 'id', -1)) for officer, _unit in candidates}
+    referenced: set[int] = set()
+    for officer, unit in candidates:
+        next_id = int(getattr(unit, 'mode_next_officer_id', getattr(officer, 'battle_runtime_mode_next_officer_id', -1)))
+        if next_id in ids:
+            referenced.add(next_id)
+        elif next_id not in (-1, 0xFFFF):
+            raise ValueError(
+                f'0x0805A890 mode {mode_i} points outside its materialized ring: {next_id}'
+            )
+    heads = [row for row in candidates if int(getattr(row[0], 'id', -1)) not in referenced]
+    if len(heads) != 1:
+        raise ValueError(f'0x0803FE9C mode {mode_i} requires one exact head, got {len(heads)}')
+    by_id = {int(getattr(officer, 'id', -1)): (officer, unit) for officer, unit in candidates}
+    rows: list[tuple[Any, Any]] = []
+    current = heads[0]
+    seen: set[int] = set()
+    while current is not None:
+        officer, unit = current
+        officer_id = int(getattr(officer, 'id', -1))
+        if officer_id in seen:
+            raise ValueError(f'0x0805A890 mode {mode_i} ring cycles at officer {officer_id}')
+        seen.add(officer_id)
+        rows.append((officer, unit))
+        next_id = int(getattr(unit, 'mode_next_officer_id', getattr(officer, 'battle_runtime_mode_next_officer_id', -1)))
+        current = None if next_id in (-1, 0xFFFF) else by_id.get(next_id)
+    if len(rows) != len(candidates):
+        raise ValueError(f'0x0803FE9C mode {mode_i} has unreachable materialized rows')
+    return tuple(rows)
+
+
+def _gba_battle_current_work_force_head_08009000(state: GameState, officer: Any) -> int:
+    owner = int(getattr(officer, 'force_id', -1))
+    getter = getattr(state, 'get_force', None)
+    force = getter(owner) if callable(getter) else None
+    if force is None:
+        raise ValueError(f'0x08009000 cannot resolve owner force {owner}')
+    raw = _gba_battle_current_work_exact_bytes(
+        getattr(force, 'gba_runtime_raw_record', b''),
+        0x38,
+        f'0x080609B0 force {owner} runtime record',
+    )
+    raw_head = _read_u16(raw, 0)
+    projected = int(getattr(force, 'head_officer_id', -1))
+    projected = 0xFFFF if projected < 0 else projected & 0xFFFF
+    if raw_head != projected:
+        raise ValueError(
+            f'0x080609B0 force {owner} head mirror mismatch: {raw_head} != {projected}'
+        )
+    return int(raw_head)
+
+
+def _gba_battle_current_work_xy(officer: Any, unit: Any) -> tuple[int, int]:
+    x = int(getattr(unit, 'x', getattr(officer, 'battle_runtime_x', -1)))
+    y = int(getattr(unit, 'y', getattr(officer, 'battle_runtime_y', -1)))
+    if not 0 <= x < GBA_BATTLE_WIDTH or not 0 <= y < GBA_BATTLE_HEIGHT:
+        raise ValueError(f'0x0805A780 invalid deployed coordinate ({x},{y})')
+    return x, y
+
+
+def _gba_battle_current_work_projection_direction(battle: Any) -> int:
+    current_city_work = _gba_battle_current_work_exact_bytes(
+        getattr(battle, 'gba_current_city_work_raw', b''),
+        0x64,
+        '0x0803F050 current-city work',
+    )
+    if int(current_city_work[0x10]) != 0:
+        return 6
+    gate_byte = int(current_city_work[0x0C]) & 0xFF
+    table_index = (gate_byte >> 3) & 0x1F
+    if table_index >= len(GBA_BATTLE_CURRENT_WORK_SIEGE_SIDE_TABLE):
+        raise ValueError(f'0x0803F050 map-class table index out of range: {table_index}')
+    mask = 0x80 >> (gate_byte & 0x07)
+    return 2 if (int(GBA_BATTLE_CURRENT_WORK_SIEGE_SIDE_TABLE[table_index]) & mask) != 0 else 6
+
+
+def _gba_battle_current_work_occupancy_write(
+    work: bytearray,
+    battle: Any,
+    officer: Any,
+    unit: Any,
+    *,
+    source_addr: int,
+) -> tuple[dict[str, Any], ...]:
+    try:
+        from .battle_route import gba_battle_project_neighbor
+    except Exception:  # pragma: no cover - standalone uploaded-file layout
+        from battle_route import gba_battle_project_neighbor  # type: ignore
+
+    officer_id = int(getattr(officer, 'id', -1)) & 0xFFFF
+    x, y = _gba_battle_current_work_xy(officer, unit)
+    unit_type = int(getattr(unit, 'unit_type', getattr(officer, 'battle_runtime_unit_type_code', 0))) & 0x07
+    cells: list[tuple[int, int, str]] = [(x, y, 'primary')]
+    if unit_type in (GBA_BATTLE_UNIT_RAM, GBA_BATTLE_UNIT_CATAPULT):
+        direction = _gba_battle_current_work_projection_direction(battle)
+        low = _gba_battle_current_work_exact_bytes(
+            getattr(battle, 'terrain_low_layer', b''),
+            GBA_BATTLE_WIDTH * GBA_BATTLE_HEIGHT,
+            '0x0803F7F0 terrain-low layer',
+        )
+        projected = gba_battle_project_neighbor(low, x, y, direction, mode=1)
+        if not bool(projected.get('ok', False)):
+            raise ValueError(
+                f'0x0803F7F0 could not project siege occupancy for officer {officer_id}'
+            )
+        cells.append((int(projected['x']), int(projected['y']), 'siege_projected'))
+
+    writes: list[dict[str, Any]] = []
+    for cell_x, cell_y, role in cells:
+        offset = GBA_BATTLE_CURRENT_WORK_OCCUPANCY_OFFSET + 2 * (cell_x + GBA_BATTLE_WIDTH * cell_y)
+        before = _read_u16(work, offset)
+        _write_u16(work, offset, officer_id)
+        writes.append({
+            'source_addr': int(source_addr),
+            'setter_addr': GBA_BATTLE_CURRENT_WORK_OCCUPANT_SETTER_ADDR,
+            'officer_id': int(officer_id),
+            'role': str(role),
+            'x': int(cell_x),
+            'y': int(cell_y),
+            'offset': int(offset),
+            'before': int(before),
+            'after': int(officer_id),
+        })
+    return tuple(writes)
+
+
+def gba_battle_initialize_current_work_08047578(
+    state: GameState,
+    battle: Any,
+    *,
+    rng_like: Any,
+    current_city_blocked_080aa790: bool,
+    replay_deployed_08047770: bool,
+) -> dict[str, Any]:
+    """Replay the fresh-battle current-work producer and deployment overlay.
+
+    ``0x08047578`` is reached only from ``0x080476D8`` when runtime flag bit
+    ``0x20`` is clear.  The helper requires the power-on/save-owned 0x1F8-byte
+    backing block; it never creates or pads one.  Wind RNG calls are fixed at
+    ``rand(6)`` followed by ``rand(3)``.  When deployment has already been
+    materialized by the Python handoff, ``replay_deployed_08047770`` applies the
+    matching occupant writes after the native reset.
+    """
+    if state is None or battle is None or getattr(state, 'battle', battle) is not battle:
+        raise ValueError('0x08047578 requires the active GameState/BattleState pair')
+    if rng_like is None or not callable(getattr(rng_like, 'rand', None)):
+        raise ValueError('0x08047578 requires an explicit ROM RNG object')
+    before = _gba_battle_current_work_exact_bytes(
+        getattr(battle, 'gba_current_battle_work_raw', b''),
+        GBA_BATTLE_CURRENT_WORK_SIZE,
+        '0x0200F450 current-battle work',
+    )
+    state_before = _gba_battle_current_work_exact_bytes(
+        getattr(state, 'gba_last_battle_current_battle_work', b''),
+        GBA_BATTLE_CURRENT_WORK_SIZE,
+        'GameState 0x0200F450 current-battle work',
+    )
+    if state_before != before:
+        raise ValueError('0x08047578 GameState/BattleState current-work mirrors diverged')
+
+    work = bytearray(before)
+    _write_u16(work, 0x00, 1)
+    work[0x02] = 0
+    wind_direction = int(rng_like.rand(6))
+    wind_state = int(rng_like.rand(3))
+    if not 0 <= wind_direction < 6 or not 0 <= wind_state < 3:
+        raise ValueError('0x08071500 returned an out-of-range fresh wind value')
+    work[0x03] = wind_direction
+    work[0x04] = wind_state
+    work[0x05] = 0xFF
+    work[0x06] = 0xFF
+    work[0x08] = 0
+    _write_u16(work, 0x1D0, 0)
+    _write_u16(work, 0x1D2, 0)
+    _write_u16(work, 0x1D4, 0)
+
+    mode_rows: list[dict[str, Any]] = []
+    mode_ring_rows: dict[int, tuple[tuple[Any, Any], ...]] = {}
+    for mode in range(6):
+        rows = _gba_battle_current_work_unit_rows(state, battle, mode)
+        mode_ring_rows[mode] = rows
+        head_id = 0xFFFF if not rows else int(getattr(rows[0][0], 'id', -1)) & 0xFFFF
+        cached_head = 0xFFFF if not rows else _gba_battle_current_work_force_head_08009000(state, rows[0][0])
+        _write_u16(work, 0x0A + mode * 2, cached_head)
+        mode_rows.append({
+            'mode': int(mode),
+            'mode_head_0803fe9c': int(head_id),
+            'cached_force_head_08009000': int(cached_head),
+            'officer_ids': tuple(int(getattr(row[0], 'id', -1)) for row in rows),
+        })
+
+    for index in range(GBA_BATTLE_CURRENT_WORK_OCCUPANCY_COUNT):
+        _write_u16(work, GBA_BATTLE_CURRENT_WORK_OCCUPANCY_OFFSET + index * 2, 0xFFFF)
+    occupancy_writes: list[dict[str, Any]] = []
+    if bool(current_city_blocked_080aa790):
+        for mode in range(6):
+            for officer, unit in mode_ring_rows[mode]:
+                occupancy_writes.extend(_gba_battle_current_work_occupancy_write(
+                    work,
+                    battle,
+                    officer,
+                    unit,
+                    source_addr=GBA_BATTLE_CURRENT_WORK_OCCUPANCY_REBUILD_ADDR,
+                ))
+
+    _write_u16(work, 0x1CE, 0)
+    _write_u16(work, 0x1D8, 0xFFFF)
+    work[0x1DA:0x1F6] = bytes(0x1C)
+
+    deployment_writes: list[dict[str, Any]] = []
+    if bool(replay_deployed_08047770):
+        for unit in list(getattr(battle, 'units', []) or []):
+            officer_id = int(getattr(unit, 'officer_id', getattr(unit, 'id', -1)))
+            officer = _state_get_officer(state, officer_id)
+            if officer is None:
+                raise ValueError(f'0x08047770 deployment references missing officer {officer_id}')
+            deployment_writes.extend(_gba_battle_current_work_occupancy_write(
+                work,
+                battle,
+                officer,
+                unit,
+                source_addr=GBA_BATTLE_CURRENT_WORK_DEPLOY_APPLY_ADDR,
+            ))
+
+    after = bytes(work)
+    battle.gba_current_battle_work_raw = after
+    state.gba_last_battle_current_battle_work = after
+    battle.wind_direction = int(wind_direction)
+    battle.wind_state = int(wind_state)
+    battle.battle_result_winner_side_0200f450_5 = 0xFF
+    battle.battle_result_state_0200f450_6 = 0xFF
+    battle.battle_ruler_defeat_bits_0200f450_8 = 0
+    summary = {
+        'wind_direction': int(wind_direction),
+        'wind_state': int(wind_state),
+        'winner_side': 0xFF,
+        'state_byte_6': 0xFF,
+        'ruler_defeat_bits': 0,
+        'current_battle_city': int(after[0x07]),
+    }
+    battle.gba_current_battle_work_summary = dict(summary)
+    state.gba_last_battle_current_battle_work_summary = dict(summary)
+    changed_offsets = tuple(index for index, pair in enumerate(zip(before, after)) if pair[0] != pair[1])
+    trace = {
+        'fresh_init_addr': GBA_BATTLE_CURRENT_WORK_FRESH_INIT_ADDR,
+        'only_direct_caller_addr': 0x080476D8,
+        'parent_addr': 0x080476C0,
+        'rom_body_sha256': GBA_BATTLE_CURRENT_WORK_FRESH_INIT_SHA256,
+        'rng_calls': ((0x0804759E, 6, int(wind_direction)), (0x080475B8, 3, int(wind_state))),
+        'mode_head_cache_addr': GBA_BATTLE_CURRENT_WORK_MODE_HEAD_CACHE_ADDR,
+        'mode_rows': tuple(mode_rows),
+        'occupancy_clear_addr': GBA_BATTLE_CURRENT_WORK_OCCUPANCY_CLEAR_ADDR,
+        'occupancy_wrapper_addr': GBA_BATTLE_CURRENT_WORK_OCCUPANCY_WRAPPER_ADDR,
+        'current_city_blocked_080aa790': bool(current_city_blocked_080aa790),
+        'occupancy_rebuild_called': bool(current_city_blocked_080aa790),
+        'occupancy_rebuild_writes': tuple(occupancy_writes),
+        'deployment_replay_08047770': bool(replay_deployed_08047770),
+        'deployment_writes': tuple(deployment_writes),
+        'tail_clear_addr': GBA_BATTLE_CURRENT_WORK_TAIL_CLEAR_ADDR,
+        'changed_offsets': tuple(int(value) for value in changed_offsets),
+        'current_battle_work_raw': after,
+    }
+    battle.last_battle_current_work_fresh_init_08047578 = {
+        key: value for key, value in trace.items() if key != 'current_battle_work_raw'
+    }
+    return trace
 
 
 def gba_battle_init_entry_active_write_by_officer(

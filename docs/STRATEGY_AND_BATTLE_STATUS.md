@@ -337,6 +337,14 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `0x080000C0 -> 0x0807F55C -> 0x0800020C` 以 DMA3 control `0x85010000`
   清空完整 `0x02000000..0x0203FFFF`。场景构造器显式物化该零块；normalize 对缺块
   保持空、对短块报错，保存态和运行中路径不得重放开机事件。
+- 同一开机清零还提供 exact `0x0200F450` `0x1F8` current-battle-work backing raw。
+  `0x080969F0` 在战争 wrapper 的 `0x08093456` caller 下只写 `+0x07=target_city`；
+  fresh 非 blocked 入口 `0x0804AA38 -> 0x08047578` 按
+  `rand(5), rand(6), rand(3)` 顺序写天气、风向、风态，置 `[5]/[6]=FF/FF`，缓存
+  六个 mode 的 force head，清/rebuild 220 格 occupancy 并清尾部工作区。部署已经
+  物化的 Python handoff 随后重放 `0x08047770 -> 0x0803E078` 占位写。bit `0x20`
+  resume 保持 raw 且零 fresh RNG；blocked-city 在 `0x080476C0` 前还需
+  `0x080414EC`，当前严格失败，不借普通分支补状态。
 - `0x080474BC..0x08047538` 的 selected resource 解压到 `0x02030000`；
   `0x080BAEFC` 忽略 caller 传入的 `0x020221FC`，以
   `(4,0x280,0xA0,0x02030000)` 进入 VRAM 传输 helper。该 payload 与 init-work
@@ -465,8 +473,10 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   返回值；raw mirrors 与零 RNG 消耗已有 ROM/hash/状态差分 fixture。
 - `0x0804AE20` 已按 ROM 短路顺序接入：先判 side 1/0 ruler-defeat，再保持已有
   `[5]`，再判 side 1/0 primary linked-root ring 是否为空，最后判非海战且 gate 为零。
-  0x1F8/0x64 raw work、decoded alias、`0x081E3938` gate cap 和 battle-stage
-  `[5]/[6]=0xFF` 初始化均严格物化；只写 `[5]/[6]`，零 RNG、零 route-work。
+  0x1F8/0x64 raw work、decoded alias、`0x081E3938` gate cap 和 fresh
+  `0x08047578` 的 `[5]/[6]=0xFF` 初始化均严格物化；`0x0804A894` 只属于后期
+  accepted-battle stage transition，不是首次 AE20 的 producer。AE20 只写 `[5]/[6]`，
+  零 RNG、零 route-work。
   五个 direct caller 的返回转换已接入；selector `4` 不提前结算，继续保留
   `0x080506E4` 明确边界。
 - `0x0805A528 -> 0x080CBB34` 的 raw command `27/28/29` 已接入

@@ -24,6 +24,10 @@ import json
 
 try:  # repository-root layout
     from rom_free_csv_runtime.structures import GameState, BattleState, BattleUnit, City, Force, Officer
+    if __package__ == "rotk_source.data":
+        from ..game import commands as _commands
+    else:
+        import commands as _commands
     from rom_free_csv_runtime import battle_contact as _contact
     from rom_free_csv_runtime import battle_init as _init
     from rom_free_csv_runtime import battle_move as _move
@@ -33,6 +37,7 @@ try:  # repository-root layout
 except Exception:
     try:  # package layout
         from .structures import GameState, BattleState, BattleUnit, City, Force, Officer
+        from . import commands as _commands
         from . import battle_contact as _contact
         from . import battle_init as _init
         from . import battle_move as _move
@@ -41,6 +46,7 @@ except Exception:
         from . import battle_terrain as _terrain
     except Exception:  # standalone uploaded-file layout
         from structures import GameState, BattleState, BattleUnit, City, Force, Officer  # type: ignore
+        import commands as _commands  # type: ignore
         import battle_contact as _contact  # type: ignore
         import battle_init as _init  # type: ignore
         import battle_move as _move  # type: ignore
@@ -67,12 +73,12 @@ BATTLE_AI_QUALITY_PLAN_ITEM = "Q09"
 # here lets strict_verify/quality_corpus catch tactical-surface drift without
 # embedding the full trace in every smoke test.
 EXPECTED_BATTLE_AI_HASHES: dict[str, tuple[int, str]] = {
-    "battle_ai_action_hashes_json": (957, "26cbf30320d0c989e1f7be8d0269cc3aad9c3dc7be8dec31c2dc7958fc31f5f0"),
-    "battle_ai_scenario_matrix_json": (718, "bcfbec14a2ee0c847bc4465b2997a9358bf05945aa9852eaf48f622afab8ea1c"),
-    "battle_ai_scene_loop_json": (4225, "2f2c27b88a9b3947a55faeb43750fcdd46b4c39255b5f67ab6197d3d15d6914b"),
-    "battle_ai_state_summary_json": (8048, "c44af067272fca22bf4309dba399a5d1dddae1ce84af22424faa9ccac89ac04f"),
+    "battle_ai_action_hashes_json": (957, "ab23b9fe2f7566d36965f5ca81c7676dd24eb2639403f597637ad3f0350170cc"),
+    "battle_ai_scenario_matrix_json": (718, "cacb176b59dee4fef3853d27c663f036a4582a290861d48c1cfba8a3b49eb76f"),
+    "battle_ai_scene_loop_json": (4214, "4f81d9c0922f6fe7e88ca2e890f1abcfb5824b19aad37854a56d1ff0d14a0cb5"),
+    "battle_ai_state_summary_json": (8069, "91e29239294fa2cd31f65ee5c39cac47ab84909688ba2ce2161a3c98abc072f5"),
     "battle_ai_surface_anchor_json": (403, "f377abefa101f7a6de35f8621efc11203e3b4faab08b955929cbe120fc6d18f0"),
-    "battle_ai_tactical_trace_json": (86887, "6f5eaf2f4701a2d90e46aebaa4f8837d712901fc50b280e49612be0a96d381fe"),
+    "battle_ai_tactical_trace_json": (111515, "ff2c37c186f080323ab755bcd8459c8313747f15ea61a496045e832f1296bbee"),
 }
 
 
@@ -146,7 +152,7 @@ def _set_seed(seed: int = 0x0BA17E99) -> None:
             pass
     # The battle modules import their own `rng` object.  Patch those too when a
     # package layout provides a real RNG; source-only stubs are already stable.
-    for mod in (_contact, _move, _loop):
+    for mod in (_commands, _contact, _move, _loop):
         rng_obj = getattr(mod, "rng", None)
         if hasattr(rng_obj, "set_seed32"):
             try:
@@ -167,7 +173,22 @@ def _mk_city_force_state(officers: list[Officer], battle: BattleState) -> GameSt
     city1.stationed_officers = [int(o.id) for o in officers if int(getattr(o, "force_id", -1)) == 1]
     force0 = Force(id=0, name="攻方", cities=[0], officers=list(city0.stationed_officers), head_city_id=0)
     force1 = Force(id=1, name="守方", cities=[1], officers=list(city1.stationed_officers), head_city_id=1)
-    return GameState(cities=[city0, city1], forces=[force0, force1], officers=officers, battle=battle)
+    for city in (city0, city1):
+        city.gba_runtime_raw_record = bytes(0x5C)
+    for force, officer_ids in (
+        (force0, list(city0.stationed_officers)),
+        (force1, list(city1.stationed_officers)),
+    ):
+        if not officer_ids:
+            raise ValueError(f'Q09 force {force.id} requires one explicit head officer')
+        head = int(officer_ids[0])
+        force.head_officer_id = head
+        raw = bytearray(0x38)
+        raw[0:2] = head.to_bytes(2, 'little')
+        force.gba_runtime_raw_record = bytes(raw)
+    state = GameState(cities=[city0, city1], forces=[force0, force1], officers=officers, battle=battle)
+    state.gba_last_battle_current_city_work = bytes(battle.gba_current_city_work_raw)
+    return state
 
 
 def _new_officer(
@@ -349,6 +370,8 @@ def _movement_state() -> GameState:
 def _scene_loop_state() -> tuple[GameState, dict[str, Any]]:
     state = _adjacent_state()
     battle = state.battle
+    power_on = _init.gba_battle_initialize_init_work_from_power_on_0800020c(state)
+    state.gba_last_battle_current_city_work = bytes(battle.gba_current_city_work_raw)
     # This source-only corpus starts from an explicit, byte-distinct EWRAM
     # fixture, then replays post-battle 0x080BAE44 and the packet-root
     # 0x080B7FAC -> 0x0805A924 -> 0x080BB178 chain.  The pattern makes any
@@ -382,7 +405,46 @@ def _scene_loop_state() -> tuple[GameState, dict[str, Any]]:
         init_work,
         current_battle_city_id=1,
     )
+    deployment_rows: list[dict[str, int]] = []
+    for unit in list(battle.units):
+        officer = state.get_officer(int(unit.officer_id))
+        if officer is None:
+            raise ValueError(f'Q09 0x08047770 deployment officer is missing: {unit.officer_id}')
+        flags1a = _init.gba_battle_project_runtime_b(
+            officer,
+            x=int(unit.x),
+            y=int(unit.y),
+            troop_gauge=int(unit.soldiers),
+            unit_type_code=int(unit.unit_type),
+            battle_class=int(unit.entry_battle_class),
+            linked_root_officer_id=int(unit.officer_id),
+            linked_next_officer_id=-1,
+            mode_next_officer_id=int(unit.mode_next_officer_id),
+            deployed_active_head_08047770=True,
+        )
+        unit.battle_runtime_flags1a = int(flags1a)
+        unit.runtime_readiness_byte = int(officer.battle_runtime_b16)
+        deployment_rows.append({
+            'officer_id': int(unit.officer_id),
+            'x': int(unit.x),
+            'y': int(unit.y),
+            'flags1a': int(flags1a),
+        })
+    target_city = state.get_city(1)
+    if target_city is None:
+        raise ValueError('Q09 scene-loop target city 1 is missing')
+    target_city_trace = _commands.gba_war_source_finalizer_target_city_work_080969f0(
+        state,
+        1,
+    )
+    fresh_work = _commands.gba_battle_scene_fresh_work_entry_0804aa38(
+        state,
+        battle,
+        target_city,
+        rng_like=_rng,
+    )
     battle.battle_ai_regression_init_work_fixture = {
+        "power_on_addr": int(power_on["addr"]),
         "preclear_raw_sha256": sha256(preclear_raw).hexdigest(),
         "clear_addr": int(cleared["clear_addr"]),
         "root_insert_chain": tuple(
@@ -391,6 +453,13 @@ def _scene_loop_state() -> tuple[GameState, dict[str, Any]]:
         "inserted_root_officer_ids": tuple(
             int(value) for value in tuple(init_work.get("inserted_root_officer_ids", ()) or ())
         ),
+        "deployment_apply_addr": 0x08047770,
+        "deployment_rows": tuple(deployment_rows),
+        "target_city_trace": dict(target_city_trace),
+        "fresh_work_entry": {
+            key: value for key, value in fresh_work.items()
+            if key not in ("current_city_work_raw", "current_battle_work_raw")
+        },
     }
     return state, packet
 

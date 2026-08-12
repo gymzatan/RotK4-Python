@@ -183,6 +183,15 @@ fresh scenario 的唯一零块来源是开机链
 显式重放该 lifecycle event。normalize 只验证“空或精确 `0x280`”，不会把缺失或短块
 补成零块；save hydrate 和运行中状态也不得借用开机事件。
 
+同一开机事件也是 `0x0200F450` current-battle-work 的初始 backing raw 来源。战争
+finalizer `0x080969F0` 只写 `+0x07=target_city`；fresh 非 blocked 场景由
+`0x0804AA38 -> 0x080476C0 -> 0x08047578` 写固定字段、风向/风态、六个 mode
+force-head cache、220 格 occupancy 和尾部工作区，Python 在其后重放已经物化的
+`0x08047770 -> 0x0803E078` 占位写。GameState/BattleState 两份 `0x1F8` raw 必须
+精确相等；normalize、stage transition 和 result converter 都不补零。runtime flag
+bit `0x20` 是保存态继续路径，不执行 fresh RNG。blocked-city 必须先执行尚未闭合的
+`0x080414EC`，所以当前直接失败，不借普通分支代替。
+
 ## 战略 COM 数据流
 
 ```text

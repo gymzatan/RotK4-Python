@@ -735,6 +735,27 @@ def gba_battle_initialize_init_work_from_power_on_0800020c(state: GameState) -> 
     return _canonical_power_on(state)
 
 
+def gba_battle_initialize_current_work_08047578(
+    state: GameState,
+    battle: Any,
+    *,
+    rng_like: Any,
+    current_city_blocked_080aa790: bool,
+    replay_deployed_08047770: bool,
+) -> dict[str, Any]:
+    """Forward the exact fresh current-battle-work producer."""
+    from rom_free_csv_runtime.battle_init import (
+        gba_battle_initialize_current_work_08047578 as _canonical_current_work,
+    )
+    return _canonical_current_work(
+        state,
+        battle,
+        rng_like=rng_like,
+        current_city_blocked_080aa790=bool(current_city_blocked_080aa790),
+        replay_deployed_08047770=bool(replay_deployed_08047770),
+    )
+
+
 def gba_battle_init_work_summary(entries: Iterable[GbaBattleInitEntry | dict[str, Any]]) -> GbaBattleInitWorkSummary:
     clean: list[GbaBattleInitEntry] = []
     for raw in list(entries or []):

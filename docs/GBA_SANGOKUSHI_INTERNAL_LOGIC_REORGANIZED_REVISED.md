@@ -9762,6 +9762,105 @@ finalize:
 0x0804D1B4()
 ```
 
+##### fresh battle 的 current-battle-work 生产链
+
+`0x0200F450..0x0200F647` 是 `0x1F8-byte` current-battle-work。其 backing raw 与
+`0x020221FC` init-work 一样，最早由开机链
+`0x080000C0 -> 0x0807F55C -> 0x0800020C` 的 DMA3 全 EWRAM 清零取得；save/resume
+保存原块，normalize、war launch 和 `0x0804A894` 都无权在缺块时临时补零。
+
+普通开战的目标城镜像先由战争 wrapper 在 `0x08093456` 调
+`0x080969F0(src_city,dst_city,...)`；该 finalizer 的
+`0x08096B46..0x08096B5A` 只把 `dst_city` 写到 `current-battle-work[+0x07]`。
+`0x080969F0..0x08096CBE` SHA-256 =
+`0377e2d651457d7cd1ec0efad01e1b6c9536e7cb0af4748f54eaa1b153ecc5d6`。
+
+fresh scene 的确切顺序是：
+
+```text
+0x0804D1D4
+    if !(0x02013500 & 0x20):
+        current-city-work[+0x0D] = 0
+    -> 0x0804AA38
+
+0x0804AA38:
+    if 0x02013500 & 0x20:
+        -> 0x080476C0                 # resume；fresh initializer 不执行，无下列 RNG
+    elif 0x080AA790(current_city) != 0:
+        -> 0x080414EC
+        -> 0x080476C0                 # 0x080414EC 的 apply 仍待闭合
+    else:
+        current-city-work[+0x0D] = rand(5)
+        if 0x0803F000() != 0:
+            current-city-work[+0x11] = 0x081E3938[current_city]
+        elif 0x0803EFBC() != 0:
+            current-city-work[+0x11] = 0x081E3963[map_class-0x16]
+        else:
+            current-city-work[+0x11] = 0
+        -> 0x080476C0
+
+0x080476C0 -> 0x080476D8 -> 0x08047578  # 仅 bit 0x20 clear 时执行
+```
+
+所以 fresh、非 blocked 城的初始 RNG 顺序严格为
+`rand(5) -> rand(6) -> rand(3)`；resume 不消费这三次调用。`0x0804D1D4` 自身只
+执行 `+0x0D` 的 clear/preserve，不清天气/风锁位或计数，不写 `+0x07`，也不生成风。
+
+`0x08047578` 的 raw 写入现可直接实现为：
+
+```text
+u16 work[+0x00] = 1
+u8  work[+0x02] = 0
+u8  work[+0x03] = rand(6)
+u8  work[+0x04] = rand(3)
+u8  work[+0x05] = 0xFF
+u8  work[+0x06] = 0xFF
+u8  work[+0x08] = 0
+u16 work[+0x1D0,+0x1D2,+0x1D4] = 0
+
+0x080410C0:
+    for mode in 0..5:
+        head = 0x0803FE9C(mode)
+        work[+0x0A + mode*2] = 0xFFFF if head==0xFFFF else 0x08009000(head)
+
+0x08040DE8(1):
+    0x08040C58: occupancy[220] = 0xFFFF
+    if 0x080AA790(current_city) != 0:
+        0x08040C7C: 按六条 mode ring 重建占位；冲车/发石车同时写投影格
+
+u16 work[+0x1CE] = 0
+u16 work[+0x1D8] = 0xFFFF
+0x0803F428: clear work[+0x1DA .. +0x1F5]
+```
+
+Python handoff 已在 `0x080B7FAC` 后物化单位，因此执行上述 native reset 后，必须重放
+`0x08047770` 尾部的 `0x0803E078(officer,1)` 占位写；普通单位写主格，冲车/发石车
+还按 `0x0803F050()!=0 ? 2 : 6` 写投影格。`0x0803F050` 在
+current-city-work `+0x10 != 0` 时返回零，否则以 `+0x0C` 的 bit index 查询已解压到
+`0x0827E138` 的 16-halfword 表。
+
+ROM 证据：
+
+- `0x08047578..0x08047668` SHA-256 =
+  `f09d01a6209a309aabe453218b19548ece1b76ee3c01a2b4cc6d9b8c498df882`；唯一直接
+  caller 是 `0x080476D8`。
+- `0x080410C0..0x0804113A` SHA-256 =
+  `740a36973c58f1087066cdc45afc784fc174bdc90edff0ec4b065974af1d6e72`。
+- `0x08040C58..0x08040C7C` SHA-256 =
+  `ae424380ceb06f18c7474ed6509587cf3b6efddcd1b5c69c30c9f94d4eb6fc00`。
+- `0x08040C7C..0x08040DE8` SHA-256 =
+  `14d66b85e31db757da957a747694558b547116224ed53ddf0e0e9b64326f9a07`；唯一直接
+  caller 是 `0x08040E10`。
+- `0x0803F428..0x0803F478` SHA-256 =
+  `9999eb6efa5f0f47e0072b41c1a240704c0014f06cf88380ea9cf82d5c4bd92c`。
+- `0x0804A894` 唯一直接 caller 是 `0x0804D29A`；它属于后续 accepted-battle
+  stage transition，不是首次进入 `0x0804AE20` 前的 raw producer。
+
+当前实现对 power-on/save-owned raw、`0x080969F0 +0x07`、fresh 非 blocked
+`0x0804AA38 -> 0x08047578`、部署占位重放和 resume 零 RNG 均为严格路径；raw
+缺失/短块、GameState/BattleState 镜像分叉会直接报错。blocked-city 的
+`0x080414EC` 尚未闭合，因此该分支也直接报错，不执行默认初始化。
+
 - `0x0804A894()`：
     - **accepted `抗戦` / battle-stage transition rebuild tail**
   - exact flow：

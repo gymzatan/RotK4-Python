@@ -841,8 +841,11 @@ runtime 结果。
 
 - ROM-anchored strategic audit：`227/227`，其中新增 settlement equipment helper
   固定 `0x080A9550/0x080A963C/0x080A9734` 的 body/BL、ROM 静态 cap 和饱和写回。
-- ROM-anchored battle gameplay audit：`94/94`；其中新增 init-work provenance
-  fixture 固定开机 EWRAM producer、normalize 不补零、图形 resource 分离、
+- ROM-anchored battle gameplay audit：`95/95`；current-battle-work provenance
+  fixture 固定开机 EWRAM producer、`0x080969F0` 的目标城 `+0x07`、
+  `0x0804AA38 -> 0x08047578` 的 `rand(5)/rand(6)/rand(3)` 顺序、六个 mode force-head
+  cache、220 格 occupancy reset/部署重放、tail clear、`0x0804A894` 后期 caller 和
+  normalize 不补零；init-work fixture 继续固定图形 resource 分离、
   `0x080BAE44` 写入范围、strict raw ownership 和
   packet row-root 首空插入；其余既有用例继续通过。其中
   `audit_defection_promise_broken` 与
@@ -959,7 +962,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `94/94`、strategic audit `227/227`、四语言 battle UI、四语言
+- battle gameplay `95/95`、strategic audit `227/227`、四语言 battle UI、四语言
   interactive flow 和四语言 battle save/load audit 通过；全部 110 个受版本控制 Python
   文件的 in-memory compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。
@@ -968,26 +971,23 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   `0x0803FE9C` fresh-head、共同 `0x0805DCEE` apply、state-copy/commit 提示和 RNG 等同。
   缺失第二项、多余第三项、下层 `0xFFFF` 或越界 index 均在真实 gameplay 首写前失败，
   runtime-A/B、城市、battle/init/global、单位、route-work 和 RNG 零变化。
-- `gba_battle_ai_regression.py` 的 scene-loop fixture 已用非零、可辨识的 raw 输入显式
-  执行 `0x080BAE44`，再经 packet-root 插入链物化 init-work，因此已越过
-  `0x0804C818`。当前下一处严格失败是 `0x0804CE28 -> 0x0804AE20` 要求的
-  `0x0200F450` exact `0x1F8` current-battle-work raw mirror 缺失；没有用零表或
-  默认结果掩盖。
+- `gba_battle_ai_regression.py` 的 scene-loop fixture 先显式执行 power-on raw
+  producer，再以可辨识输入执行 `0x080BAE44`、packet-root 插入、
+  `0x08047770 -> 0x0805BDD0` active-head apply、`0x080969F0 +0x07` 和 fresh
+  `0x0804AA38 -> 0x08047578`。Q09 现为 `6/6`，30 个行动、21 次攻击，已越过
+  `0x0804C818` 与 `0x0804CE28 -> 0x0804AE20`；没有零表或默认 winner/state。
 - `gba_battle_resource_regression.py` 因本地提取素材
   `data/battle_terrain_resources/resource_02D.bin` 缺失而失败；不把该二进制素材提交
   到协作仓库。
 - `war_flow_ui_audit.py` 的中简、中繁、日文、英文全部战争入口与资源写回通过。
 - 68 个根级脚本的 source py_compile 和 package import 均通过；package manifest
   `scripts=68, expected=4/4`。
-- source-only entrypoint 最近一次完整矩阵为 `12/19`；七个红项是 quality-corpus、playthrough、
-  RNG-fixture、WRAM-snapshot、save-payload、battle-AI 和 manual-parity；其中
-  battle-AI 的独立直跑现停在上述 `0x1F8` current-battle-work raw 缺失，
-  save-schema 为 `4/4`。
-- source entrypoint matrix 当前为 `2524` bytes /
-  `664795207e2e1e8eb02ecb32046208b6dd5c6c6d466b6d0c3b648a6a2ab0cc2d`，与
-  expected `2403` bytes /
-  `65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a` 不符；
-  在行为变化审核前不直接更新 expected hash。
+- source-only entrypoint 当前完整矩阵为 `13/19`；Q09 已作为安全入口通过，矩阵固定为
+  `2409` bytes / `f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15`。
+  synthetic package import 为 `68/68`。仍失败的六个入口是 `gba_quality_corpus.py`、
+  `gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
+  `gba_wram_snapshot_corpus.py`、`gba_save_payload_corpus.py` 和
+  `gba_manual_parity_regression.py`；不得用缺省 fixture 或 fallback 让它们变绿。
 - ROM-anchored battle gameplay 需要协作者自备本地 ROM；`0x0801256C` 的完整
   dispatch audit 在本轮新增 owner-mismatch 断言之后还需要本地
   `range_122_src_08219238_u16le.tsv`，不宣称它们是 clean-clone pass。
