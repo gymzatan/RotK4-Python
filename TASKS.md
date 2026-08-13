@@ -30,18 +30,17 @@
 
 ## 当前迭代
 
-- 主要边界：固定 `0x0805815C -> 0x08058064` copy-preflight 与真实 commit 之间，
-  同一 saved-next root 的 live selector-family 漂移语义；只闭合这一项，不扩写整个战场 COM。
-- 必需证据：逐项固定 `0x08058064` 在每轮对 fresh head、root、city raw、owner/class/tag
-  的重新读取，以及进入 dynamic/single/tag-`0x0A`/no-city selector 的准确分支；用最小
-  ROM/Unicorn 或可执行 raw fixture 构造“预演时 dynamic、前一 root apply 后提交时变为
-  其他 family”（以及原生确实允许时的反向）并比较提示、候选、RNG 和 gameplay 写入。
-- 预计修改：若 family 在 commit 时按 live state 重算，则实现必须消费对应新 family 的
-  显式输入；若原生缓存 family 或该漂移不可达，则以寄存器/producer/caller invariant 固定。
-  不得复用陈旧 target、默认 selector/城市或添加 fallback。
-- 验证：focused selector-family preflight/commit drift raw matrix、完整 battle gameplay、Q09、
-  war-launch matrix、save/schema、source-only compile/import/entrypoint、package reproducibility
-  和四语言 battle flow/save-load；同步唯一技术事实源、状态与交接文档。
+- 主要边界：从 `0x08022FA8` battle root strategy ladder 开始，闭合各 action-class
+  precheck、五条 `_LAST_WAIT_CHANCE` 与最终 wait/action-end 的真实选择优先级；本轮不扩写
+  move/target scoring 下层公式。
+- 必需证据：完整 body、direct caller、逐 call-site BL、literal/table；逐分支记录入口参数、
+  runtime-A/B 与 battle scratch 读取、返回值、RNG 次序、下层失败去向以及 unit/mode/round
+  是否结束。必须明确普通攻击、移动、攻门、计略、撤退和待机之间的原生先后关系。
+- 预计修改：只接入有直接证据的 ladder gate 和已闭合 action apply；缺少原生下层返回时
+  严格要求显式输入或报错，不得默认目标、改走其他命令或添加 fallback。
+- 验证：focused root-ladder/action-priority raw matrix、完整 battle gameplay、Q09、war-launch
+  matrix、save/schema、source-only compile/import/entrypoint、package reproducibility 和四语言
+  battle flow/save-load；同步唯一技术事实源、状态与交接文档。
 
 ## 协作仓库状态
 
@@ -439,7 +438,13 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   successor 已闭合：same-owner tag、different-owner 单一中立候选、terminal
   ordinary/force-head no-city、nonterminal ordinary no-city 与 supply 全量转移/饱和均有
   focused fixture；每颗 root 独立读取 fresh head、owner、candidate/tag/metric，不缓存
-  target 或 selector family。class `1/2/4/5` focused matrix 已逐类固定 runtime-B class、
+  target 或 selector family。同一 saved-next root 在 copy-preflight 时为 dynamic、真实
+  commit 时转为 single、首项 tag `0x0A` 或 no-city 的三条可达路径也已闭合：
+  `0x08058092..0x080580A8` 固定 class-cache 后每轮 fresh head，
+  `0x080580BC..0x080580F2` 固定实时 owner/lane/candidate 到 `0x08057AA8` 的桥；single/tag
+  分支零 `0x080A8724` 调用，无城分支零 action-end/pursuit/RNG。trial/commit 的 family、
+  target、runtime-A/B、城市、结果和 route-work 完全一致；多余 `0x080AF594` index 在真实
+  首写前原子拒绝。class `1/2/4/5` focused matrix 已逐类固定 runtime-B class、
   mode head、side、`r3=0/1`、ordinary no-city、selected-city action-end/`0x080572A0`、
   support/result、人工两类取消零写和 supply apply。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的通用无城 group exit 已在
@@ -598,6 +603,7 @@ battle 0x08057944 lazy live metric order (single/tag0A zero metric reads; 100/10
 battle 0x0805DC8E/0x080AF800/0x0805D8B4/0x0805DBFC body/BL/caller/manual-index+B-mask+first+middle/automatic score+tie/common-reinsert/runtime-B/init-first-empty native+raw diff: OK
 battle 0x08058064 same-mode marked/ordinary-mark0 terminal+single-successor fresh-head/r3=0,1/RNG/apply/result + supply transfer: OK
 battle 0x08058064 consecutive dynamic-metric successors fresh-head 16/179/FFFF + live 100/105→107/105→114/105→121/105 reselection + dynamic→single/tag0A/no-city mixed ordinary/force/nonterminal matrix + r3=1,1 + 0x08058BAC class-0 bridge + supply transfer/cap9999: OK
+battle 0x08058064 same saved-next root preflight dynamic→commit single/tag0A/no-city + 0x08058092..A8/0x080580BC..F2 ROM windows + fresh owner/lane/city/tag + zero metric/action-end/RNG + trial/commit match + extra-index atomic reject: OK
 battle 0x0805815C class 1/2/4/5 common entry + mode head/side + r3=0,1 + force-head/ordinary no-city 0x08057A20/0x0805E788/0x08009040 + selected-city action-end/0x080572A0 + support/result + cancel zero-write + supply transfer: OK
 battle 0x08058064 manual parent prompt indexes [0]/[1,1] + middle/last/first/FFFF fresh-head + state-copy/commit prompt/RNG + missing/extra atomic reject: OK
 battle 0x080BFE8C/0x080BFAB8/0x080BFF08/0x080BD0F0 body/BL/caller + mask 0x30C1 + first/second/manual-DD80 apply + invalid-input atomic reject: OK
@@ -640,7 +646,8 @@ tracked Python in-memory compile: 110/110
 
 当前实际结果：`0x08057F54` manual support BF7D8 取消/继续/全取消/选城、linked group
 member-first 摘链后普通 AF594 后继选择、缺失输入原子拒绝，以及 `0x0805815C` 父级提示/RNG
-重放、连续 dynamic live 重选、dynamic→tag-`0x0A`/single-neutral/terminal 与
+重放、连续 dynamic live 重选、同一 saved-next root 的 preflight dynamic→commit
+single/tag-`0x0A`/no-city、dynamic→tag-`0x0A`/single-neutral/terminal 与
 nonterminal no-city mixed matrix、`0x08058BAC` class-0 桥、supply 全量转移/饱和和
 normal-retreat focused 均为 `OK`；class `1/2/4/5` 的共同入口、mode/side、ordinary
 no-city、selected-city、support/result、人工取消和 supply apply 逐类 matrix 也为
@@ -653,7 +660,8 @@ no-city、selected-city、support/result、人工取消和 supply apply 逐类 m
 `OK`；tracked Python in-memory compile `110/110`；package reproducibility `4/4`。
 `battle_init_smoke()` 当前在既有 `city_toboku and city_sanzoku` 必填边界失败；
 `battle_contact_smoke()` 当前在既有
-`0x0805C194 requires a materialized linked-root id` 边界失败，两者均与本轮决斗桥差分不相交。
+`0x0805C194 requires a materialized linked-root id` 边界失败，两者均与本轮 live
+selector-family 重分派差分不相交。
 补充执行的 `battle_ui_audit.py` 在简中 direct-wrapper `fire_stratagem` 稳定失败：同一
 夹具单独构造时有 6 个目标，完整脚本在此前连续建战场后为 0 个，属于未隔离全局
 RNG/战场生成状态的既有顺序依赖；本轮未修改该目标链，也未添加重置 fallback。

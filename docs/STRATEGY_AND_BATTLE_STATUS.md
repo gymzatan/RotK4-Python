@@ -682,6 +682,12 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   root 原有同 mode successor ring。取消后继续、全取消零写、缺失输入零写及父级提示/RNG
   重放一致均有 fixture。resource-carry 已闭合，旧 broad city-id projection 不属于 faithful
   实现。
+  同一 saved-next root 在 copy-preflight 时为 dynamic、实际 commit 时因前一 root apply
+  改变城市归属而转为 single、首项 tag `0x0A` 或 no-city 的三条路径也已固定。
+  `0x08058064` 每轮重新读 fresh head、实时 owner/lane/city/tag，不缓存预检 family；
+  single/tag 分支零 metric 读取，无城分支零 action-end/pursuit/RNG。trial/commit family、
+  目标、runtime-A/B、城市、结果、route-work 必须一致，多余 successor index 在真实首写前
+  原子拒绝。
 - `0x08009040` 已按 `0x08009000 -> 0x08006F48/0x080609B0` 固定为“输入武将是否
   等于所属势力 raw `+0x00` 首将”；它不是 linked-root 判定。战争/战略候选过滤和
   压力翻倍均使用这一语义。
@@ -705,8 +711,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0805815C` 父链内 resource-carry、同一 root 在 preflight/commit 间改变 live
-  selector family，`0x0804B7F4` 出阵 editor/materialize 和其余 primary 下层结果本体；
+- `0x0804B7F4` 出阵 editor/materialize 和其余 primary 下层结果本体；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper、
   落雷 raw slot 7 与 2C85C 七个 handler 已接入，不能据此宣称 primary 行动选择或
   战场 COM 已闭合。

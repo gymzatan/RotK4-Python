@@ -258,21 +258,19 @@ DBFC 下层，也不要为无法证明可达的形态设计 promotion/default su
 
 下一轮调查顺序：
 
-1. 只调查 `0x0805815C -> 0x08058064` 的 copy-preflight 与真实 commit：同一颗在预演时
-   属于 dynamic family 的 saved-next root，若前一颗 root 的真实 apply 改变了它提交时
-   读取到的 city、owner、tag 或 no-city 条件，原生代码是重新分派 selector family，
-   还是沿用预演阶段的 family/输入。
-2. 固定 `0x08058064` 每轮 fresh head、root、city raw、owner/class 读取以及进入
-   `0x08057944/0x08057AA8/0x08057A20` 的准确分支；用最小 ROM/Unicorn 或可执行 raw
-   fixture 构造真实可达的 family 漂移。若无法到达，必须以 producer/caller invariant
-   证明，不得只凭 Python state-copy 行为下结论。
-3. 对预演、提交的提示输入、candidate 顺序、RNG、route-work 和所有 gameplay 写入做
-   前后差分；不得复用陈旧 family/target，不得补默认 selector、城市或 fallback。
-4. focused 通过后跑完整 battle gameplay、Q09、war-launch、save/schema、source-only、
-   package 和四语言 battle flow/save-load，并同步唯一事实源、状态、任务与交接。
+1. 从 `0x08022FA8` 的 battle root strategy ladder 开始，只闭合到各 action-class
+   precheck、五条 `_LAST_WAIT_CHANCE` 与最终 wait/action-end 的真实选择优先级；先不要
+   扩写 move/target scoring 本体。
+2. 固定每个分支的入口寄存器、runtime-A/B、battle scratch、返回值、RNG 调用和失败
+   去向，特别区分“候选不存在”“gate 失败”“下层返回失败”和“已结束行动”。
+3. 查清普通攻击、移动、攻门、计略、撤退和待机在 ladder 中的先后关系；缺少原生下层
+   结果时严格报错，不允许换用已实现命令、默认目标或 fallback。
+4. 用 ROM body/caller/BL 证据和最小 raw fixture 验证后，跑完整 battle gameplay、Q09、
+   war-launch、save/schema、source-only、package 和四语言 battle flow/save-load，并同步
+   唯一事实源、状态、任务与交接。
 
-同一 preflight dynamic root 在 commit 时发生 live selector-family 漂移、战场行动
-优先级和 battle/round/mode 结束语义仍开放。
+`0x0805815C -> 0x08058064` 同一 saved-next root 的 live selector-family 重分派已闭合；
+战场行动优先级以及 battle/round/mode 结束语义仍开放。
 当前局部闭合不等于完整战场 AI 已完成。
 
 ## 当前验证结果
@@ -296,6 +294,9 @@ focused 0x08057944 single/tag-0x0A zero metric reads and compare/winner-reload o
 focused parent 0x0805815C prompt/RNG replay, consecutive dynamic live reselection,
   dynamic->tag0A/single-neutral/terminal-and-nonterminal-no-city mixed matrix,
   0x08058BAC class-0 bridge, supply transfer/cap9999 and 0x08058E28 normal-retreat: OK
+focused same saved-next root preflight dynamic -> live single/tag0A/no-city,
+  0x08058092..A8 and 0x080580BC..F2 ROM windows, fresh owner/lane/city/tag,
+  zero metric/action-end/RNG branches, trial/commit match and extra-index atomic reject: OK
 focused 0x0805815C class 1/2/4/5 raw matrix: common entry, mode head, side,
   r3=0/1, force-head/ordinary no-city 0x08057A20->0x0805E788->0x08009040,
   selected-city action-end/0x080572A0, support/result, cancel zero-write,

@@ -10852,10 +10852,10 @@ while True:
       自动处理同侧 non-primary support ring、
       再写 result bytes 的父链也已接入；
       `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
-      声明范围也已接入。dynamic→single/tag-`0x0A`/no-city mixed successor 也已
-      接入。仍开放的是 `0x0805815C` 的 resource-carry 与同一 root live selector-family
-      漂移、
-      `0x0804B7F4` 出阵 editor/materialize 和其余 primary
+      声明范围也已接入。dynamic→single/tag-`0x0A`/no-city mixed successor、
+      resource-carry 以及同一 saved-next root 在 preflight/commit 间的 live
+      selector-family 重分派也已接入。仍开放的是 `0x0804B7F4` 出阵
+      editor/materialize 和其余 primary
       下层结果本体；
       `0x0802C85C` 的七个具体 handler 已可执行，但这只闭合 enemy-target apply
       bridge，不代表其选择优先级或 full battle AI 已闭合。`0x0802F7B4` optional-contact chooser、
@@ -15006,10 +15006,10 @@ city_soldiers_100 = sat_add_u16(city_soldiers_100, q, 9999)
   `0x08057008` 即时撤退、
   `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
   声明范围、`0x0805815C` 的 class `1/2/3/4/5` 人工取消、选城、通用无城
-  group-exit、dynamic→single/tag-`0x0A`/no-city mixed successor、自动同侧 support
-  父链与 32EF0 executable bridge**；`0x0805815C` 的 resource-carry、同一 root live
-  selector-family 漂移和出阵 editor/materialize
-  仍未闭合。缺少尚未闭合边界的明确下层结果时 Python 直接报错，不会另选命令或补默认结果。
+  group-exit、dynamic→single/tag-`0x0A`/no-city mixed successor、同一 saved-next
+  root 的 live selector-family 重分派、resource-carry、自动同侧 support 父链与
+  32EF0 executable bridge**；出阵 editor/materialize 仍未闭合。缺少尚未闭合边界的
+  明确下层结果时 Python 直接报错，不会另选命令或补默认结果。
 
 - `0x08032B44(command_id)`：
   - exact 到：
@@ -18034,8 +18034,9 @@ successor，以及当前 mode 清空后的同侧 non-primary support runner 分�
 `0x08058E28 -> 0x08058330` 控制、menu-result `0` apply 与
 `0x08058D70 -> 0x0805899C` 待机武将子集和
 `0x08058D70 -> 0x080585C0 -> 0x08058BAC` 全军 outer/shared/current-primary apply
-也已闭合。`0x08057F54` 的人控非委任 support selector 与 resource-carry 已在下文声明
-范围内闭合；同一 root 在预检/commit 间改变 selector family 等分支仍未声明。support
+也已闭合。`0x08057F54` 的人控非委任 support selector、resource-carry 与同一
+saved-next root 在预检/commit 间改变 selector family 的 live 重分派已在下文声明
+范围内闭合。support
 mark-0 的初始 linked group 由 `0x080572A0` 按 member-first 顺序
 在 root apply 前清空，因此本 caller 不到达 linked replacement。
 
@@ -18396,9 +18397,11 @@ mode ring 只以 battle class 为 key，整个 setter 不读取 owner，因此�
 中已不存在。固定的
 7-byte city list 交给 `0x08057AA8(...,r3=1)` 后，唯一候选和首个 tag `0x0A` 直接按
 稳定目标执行；没有 tag `0x0A` 时按上述 `0x08057944` 从 live city raw `+0x16` 选择
-最后一个并列最大值。dynamic-metric successor 可以不是 same-mode ring 最后一颗：若
-它仍有 mode-next，则本次 live linked scan 的 root mark 必须为 `1`；`0x080572A0`
-结算当前 root 后，父循环从 fresh head 继续，并为下一颗 root 独立重建候选表。下一颗
+最后一个并列最大值。dynamic-metric successor 可以不是 same-mode ring 最后一颗：
+live linked scan 的 root mark 为 `1` 时，`0x080572A0` 结算当前 root 后，父循环从
+fresh head 继续；live mark 表恰为 `[0,0,0]`、无 linked member、root 不是势力首将时，
+也可走本节已经闭合的 terminal/nonterminal ordinary mark-`0` 退场与 DBFC promotion。
+下一颗
 root 可继续进入 dynamic metric，也可进入唯一候选、首个 tag `0x0A` 或零候选分支；
 不复用预演 target、上一颗 root 的 metric rows 或上一颗 root 的 selector family。
 中立目标按既有 `0x0805EA54 -> 0x08009924 -> 0x080AC004` 结算；不同 owner root
@@ -18438,7 +18441,12 @@ selector/apply 及父循环逐提示 index 传递均已闭合；零 active candi
 `0x08058110 -> 0x0805809C` 回跳并再次读取 head。DBFC 内部选择发生在
 `0x08057AA8 -> 0x0805746C -> 0x080572A0 -> 0x0805E788 -> 0x0805DBFC`，因此
 Python 接口的 index 序列只是逐次重放原生 UI 结果，不是新增的 ROM 父函数参数。
-控制窗口 `0x080580EE..0x08058112` 的精确字节为
+class-cache/fresh-head 控制窗口 `0x08058092..0x080580A8` 的精确字节为
+`03 F0 C7 FD 39 1C 0E 31 08 70 38 1C 0E 30 01 78 08 1C E7 F7 FA FE`；
+fresh-head 到 selector 的窗口 `0x080580BC..0x080580F2` 为
+`0F 48 04 68 38 1C 0A 30 01 88 08 1C AF F7 B4 FF 01 1C 0C 4A 20 1C 27 F0 6D FA
+39 1C 0A 31 08 88 79 68 09 4A 00 23 3C 1C 08 34 25 88 00 2D 00 D1 01 23 FF F7 DB FC`。
+循环尾 `0x080580EE..0x08058112` 的精确字节为
 `FF F7 DB FC 01 04 08 0C 00 28 06 D1 29 E0 68 4A 1E 08 78 1A 1E 08 9C 05 01 02
 38 1C 08 30 00 21 01 80 C4 E7`；其中没有按 selector 原因或 metric 类型判定终止的
 分支，故“dynamic 必须 terminal”不是 ROM 规则。
@@ -18450,13 +18458,13 @@ dynamic-metric successor 或 mixed selector-family suffix 会触发完整 `0x080
 state-copy 预演；下层若失败，已标记首 root
 的结算不会落到真实状态。每个原生提示严格消费序列中的下一项；缺少当前项或在最后
 提示后仍有多余项都在真实 gameplay 首写前失败。root apply 时仍带 live linked-next 的
-独立 caller、零 active candidate、第四 linked 项、链循环、镜像错误、
-稳定选择分支的目标变化，或同一预检 dynamic root 在 commit 时改变 selector family，
-仍在首个 gameplay 写入前失败。实际阶段先执行首 root，
-再按 ROM 每轮重新读取当前 mode head；
-head 必须等于预检 root，重新运行 selector。唯一候选/tag-`0x0A` 路径确认目标与
-选择原因未变；metric 路径不复用预检 target，而是验证每个 candidate 的 live raw
-`+0x16` 后接受 ROM 当次返回值。有城路径执行
+独立 caller、零 active candidate、第四 linked 项、链循环、镜像错误或非 dynamic 的
+稳定选择分支目标变化，仍在首个 gameplay 写入前失败。预检为 dynamic 的 root 不缓存
+family：实际阶段先执行首 root，再按 ROM 每轮重新读取当前 mode head；head 必须属于
+结构预检 root 集，并按 live DBFC 顺序匹配对应记录，然后重新运行 selector。预检非
+dynamic 的唯一候选/tag-`0x0A` 路径仍确认目标与选择原因未变；预检 dynamic 路径接受
+ROM 当次返回的 metric、single、首 tag `0x0A` 或 no-city family。只有 metric 分支逐项
+验证 live raw `+0x16`；single/tag 分支断言零 `0x080A8724` 调用。有城路径执行
 `0x0805B044 -> 0x0805C194 -> 0x0805746C -> 0x080572A0` 并把 RNG 精确推进到该
 scan 的 seed-after，无城路径执行 `0x08057A20 -> 0x0805E788` 且 seed 不变。所有
 successor 完成、fresh head 成为 `0xFFFF` 后，才调用严格
@@ -18484,6 +18492,20 @@ ring 的 fresh-head 序列 `[16,179,FFFF]` 和后继 `r3=[1,1]`。dynamic→tag-
 nonterminal ordinary→terminal ordinary：无城项不 action-end、不 pursuit、不推进 RNG，
 分别复用 `0x08057A20 -> 0x0805E788` 的 ordinary/force-head 下层；末项 supply bit
 `0x0040` 进入同一资源转移 tail，父级预演保证整条链的提交结果与 RNG 次序一致。
+
+同一 saved-next root 的 preflight/commit family 漂移另由三组 live fixture 固定。
+dynamic→single 让 manual root 先占领预检时的中立 city `22`，另一势力 successor 因而
+从预检的 `[neutral 22, own 24]` 变为只剩 own city `24`；提交分支不调用
+`0x080A8724`，目标从 `22` 改为 `24`。dynamic→first-tag-`0x0A` 使用同势力
+successor，令其 lane=`22`；manual root 占领 `22` 后，目标仍为 `22`，但 selector 从
+metric 改走首 tag `0x0A`，同样零 metric 调用。dynamic→no-city 使用两个 successor：
+预检时两颗都看到两个中立城；manual root 先占 `22`，第一 successor live 变 single 并
+占 `24`，第二 successor 再读取时两城已分别属于其他势力，因此 candidate count 为零，
+直接走 `0x08057A20`，不 action-end、不 pursuit、零新增 RNG。三组都固定 preflight 与
+live family 序列、fresh head、owner/lane/tag、runtime-A/B、城市 owner、结果字节和
+route-work；state-copy trial 与 commit 的 family/drift rows 必须完全相同。向没有实际
+DBFC 提示的 dynamic→single case多给 `0x080AF594` index，会在真实首写前原子拒绝，
+不会静默消费或另选 fallback。
 
 父级 focused raw fixture 固定两组三候选输入。首 root 选择 index `0` 时候选
 `[first,middle,last]` 保持该 fresh-head 顺序；首 root 选择 index `1` 后顺序变为
@@ -18619,9 +18641,9 @@ bytes `+5/+6`；只有 force-head 下层写 battle `+0x08` side-completion bit�
 preflight 保证 support 的后段失败不会留下 primary 部分写入，且不改变 RNG/route
 次序。support mode `1/2/4/5` 的 human/nondelegated city selector、linked-group
 member-first writeback 与 ordinary mark-0 多后继人工选择已闭合；该父链中的 dynamic
-metric 后转 stable/tag-`0x0A`/无城等 mixed successor 以及 supply-carry 已闭合。同一
-root 在预检/commit 间改变 selector family 仍显式开放，严格实现会在第一处 gameplay
-写入前拒绝这些边界；零
+metric 后转 stable/tag-`0x0A`/无城等 mixed successor、同一 saved-next root 在
+预检/commit 间的 dynamic→single/tag-`0x0A`/no-city live 重分派以及 supply-carry
+已闭合；零
 active candidate 已判定为原生错误状态（见 DBFC count==0 小节），同样在首写前拒绝。
 
 #### 无可选退却城市时的通用 group exit：`0x08057A20 -> 0x0805E788`
@@ -19290,9 +19312,10 @@ runtime-A、battle global、RNG 与 route-work 不变。Python 未收到显式�
   不做 pursuit、不推进 RNG，也不重建 successor init entry。focused 三-root
   fixture 固定中间 root 的这条早退与最后 root 的继续执行。
 
-父级在首个 gameplay write 前用 state copy 预演上述 mark `0`/无城深支；supply bit、
-同一预检 dynamic root 在 commit 时改变 selector family，或非 head direct-bit20 等未闭合
-形态失败时，真实 runtime-A/B、city/battle/init/global、
+父级在首个 gameplay write 前用 state copy 预演上述 mark `0`/无城深支；同一预检
+dynamic root 在 commit 时改变 selector family 时按 live selector 进入已闭合分支，
+trial/commit family 序列与输入消费必须一致。非 head direct-bit20 等未闭合形态失败时，
+真实 runtime-A/B、city/battle/init/global、
 单位、RNG 与 route-work 均保持不变。
 
 ##### `0x0805DAC4 -> 0x0805DD80`：linked root 的可见继任者替换
@@ -19648,9 +19671,9 @@ bit `0x20` 非零时的当前 mode、自动/委任或人控非委任同侧 suppo
 `0x0805E788` direct-caller 参数矩阵、outer `-3/+2`、E2E0 inner `-2/+1`、
 `r3=1` troop merge、ordinary/force/member 下层和通常/突撃/一斉/弩射/火矢/発石/
 誤撃/落石的击破调用均已接入；高层决斗结果桥也已按显式原生 `0x08046C14` 胜者，
-严格分流到 draw、普通 E788 `(1,1)` 或 category-7 alternate 链。仍开放的是非 head
-direct-bit20 可达性，以及 `0x0805815C` 同一 root 在 preflight/commit 间发生 live
-selector-family 漂移；完整战场 COM 也仍开放，不能把本局部闭合表述为战争整体完成。
+严格分流到 draw、普通 E788 `(1,1)` 或 category-7 alternate 链。普通 self-root
+direct-bit20 的稳定行动态可达性与同一 saved-next root 的 live selector-family 漂移均
+已在声明范围内闭合；完整战场 COM 仍开放，不能把本局部闭合表述为战争整体完成。
 零 active candidate 下游已判定为原生
 错误状态（见 DBFC count==0 小节），严格实现在真实首写前拒绝。
 

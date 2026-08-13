@@ -451,6 +451,14 @@ dynamic→terminal ordinary/force-head no-city 和 dynamic→nonterminal ordinar
 no-city→terminal；固定 fresh head、`r3`、owner、target、mark、action-end、pursuit、
 RNG、result、route 和原生 settlement。末 successor supply bit 必须令真实父链全部
 零变化；不得把它改成默认目标、沿用前一 target 或人为 family gate。
+同一 saved-next root 的 copy-preflight/commit 漂移 matrix 另外固定
+`0x08058092..0x080580A8` class-cache/fresh-head 窗口与
+`0x080580BC..0x080580F2` live owner/lane/candidate/selector 窗口。三组 fixture 都令
+preflight family 为 dynamic，并由前一 root apply 令 commit family 依次变为 single、
+首项 tag `0x0A` 和 no-city；single/tag 必须零 `0x080A8724` 调用，无城必须零
+action-end/pursuit/新增 RNG。断言 trial/commit family/drift rows、fresh head、目标、
+runtime-A/B、城市 owner、结果和 route-work 完全一致；向无需 DBFC 提示的 single case
+多给一个 `0x080AF594` index，必须在真实首写前原子拒绝。
 当前格 run-away、primary shared retreat 和 MAKE_AWAY 的中立候选 fixture 必须同时
 写 city 对象 owner、city raw record `+0x18` 和整张 raw table；不允许用仅修改
 高层 `force_id` 的不一致状态测试 `0x080A8960/0x080A8724`。

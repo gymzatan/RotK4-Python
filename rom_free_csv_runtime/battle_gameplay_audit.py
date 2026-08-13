@@ -19714,6 +19714,23 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         raise AssertionError(
             '0x080580EE selector-return/0x08058108 flag-clear loop bytes drifted'
         )
+    metric_loop_rom = GBA_ROM_PATH.read_bytes()
+    if metric_loop_rom[0x58092:0x580A8] != bytes.fromhex(
+        '03 F0 C7 FD 39 1C 0E 31 08 70 38 1C 0E 30 01 78 '
+        '08 1C E7 F7 FA FE'
+    ):
+        raise AssertionError(
+            '0x08058092 class-cache/fresh-head loop window drifted'
+        )
+    if metric_loop_rom[0x580BC:0x580F2] != bytes.fromhex(
+        '0F 48 04 68 38 1C 0A 30 01 88 08 1C AF F7 B4 FF '
+        '01 1C 0C 4A 20 1C 27 F0 6D FA 39 1C 0A 31 08 88 '
+        '79 68 09 4A 00 23 3C 1C 08 34 25 88 00 2D 00 D1 '
+        '01 23 FF F7 DB FC'
+    ):
+        raise AssertionError(
+            '0x080580BC fresh-head/selector call window drifted'
+        )
     metric_chain_second, metric_chain_second_unit = metric_chain_fx.defenders[2]
     metric_chain_root = metric_chain_fx.target
     metric_chain_ids = (
@@ -20383,6 +20400,459 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         start = int(city_id) * 0x5C
         city_table[start:start + 0x5C] = raw
         fixture.state.gba_city_runtime_table_raw = bytes(city_table)
+
+    def selector_drift_route_snapshot(fixture: BattleFixture) -> str:
+        return repr((
+            fixture.battle.route_score_grid,
+            fixture.battle.route_reverse_dir_buffer,
+            fixture.battle.route_work_snapshot,
+            fixture.battle.last_route_build,
+        ))
+
+    def selector_drift_connected_ids(fixture: BattleFixture) -> tuple[int, ...]:
+        current_city = fixture.state.get_city(
+            int(fixture.battle.current_battle_city_id)
+        )
+        if current_city is None or len(current_city.connected_cities) < 2:
+            raise AssertionError(
+                '0x08058064 same-root selector drift requires two adjacent cities'
+            )
+        return tuple(int(value) for value in current_city.connected_cities)
+
+    def set_city_neutral_empty(fixture: BattleFixture, city_id: int) -> None:
+        city = fixture.state.get_city(int(city_id))
+        if city is None:
+            raise AssertionError(
+                f'0x08058064 neutral drift city {city_id} is missing'
+            )
+        city_table = bytearray(bytes(fixture.state.gba_city_runtime_table_raw))
+        raw = bytearray(bytes(city.gba_runtime_raw_record))
+        raw[0x02:0x04] = (0xFFFF).to_bytes(2, 'little')
+        raw[0x18] = 0xFF
+        city.gba_runtime_raw_record = bytes(raw)
+        city.force_id = -1
+        city.stationed_officers = []
+        start = int(city_id) * 0x5C
+        city_table[start:start + 0x5C] = raw
+        fixture.state.gba_city_runtime_table_raw = bytes(city_table)
+
+    def set_officer_lane(
+        fixture: BattleFixture,
+        officer: Any,
+        city_id: int,
+    ) -> None:
+        officer_id = int(officer.id)
+        runtime_a = bytearray(bytes(fixture.state.gba_officer_runtime_a_table_raw))
+        start = (officer_id - 1) * 0x14
+        record = bytearray(runtime_a[start:start + 0x14])
+        record[0x09] = int(city_id) & 0xFF
+        runtime_a[start:start + 0x14] = record
+        fixture.state.gba_officer_runtime_a_table_raw = bytes(runtime_a)
+        officer.gba_runtime_a_raw_record = bytes(record)
+        officer.status_b09 = int(city_id)
+
+    # The first manual root captures city 0 after all successor selectors have
+    # been structurally inspected.  The saved successor therefore enters the
+    # native 0x08058064 loop with a different live candidate family.
+    (
+        drift_single_fx,
+        drift_single_successor,
+        drift_single_unit,
+        drift_single_city0,
+        drift_single_city1,
+    ) = prepare_metric_successor_fixture(
+        105,
+        100,
+        successor_root_count=1,
+    )
+    drift_single_root = drift_single_fx.target
+    drift_single_owner_a = int(drift_single_root.force_id)
+    drift_single_owner_b = int(drift_single_fx.battle.attacker_force_id)
+    if drift_single_owner_a == drift_single_owner_b:
+        raise AssertionError('0x08058064 same-root single owners are identical')
+    set_successor_owner(
+        drift_single_fx,
+        drift_single_successor,
+        drift_single_unit,
+        drift_single_owner_b,
+    )
+    set_city_neutral_empty(drift_single_fx, drift_single_city0)
+    set_city_owner(
+        drift_single_fx,
+        drift_single_city1,
+        drift_single_owner_b,
+    )
+    for city_id in selector_drift_connected_ids(drift_single_fx)[2:]:
+        set_city_owner(drift_single_fx, city_id, drift_single_owner_a)
+    drift_single_rng_before = int(rng.get_seed32())
+    drift_single_route_before = selector_drift_route_snapshot(drift_single_fx)
+    drift_single_trace = gba_battle_player_unit_no_city_exit_0805815c(
+        drift_single_fx.state,
+        drift_single_fx.battle,
+        int(drift_single_root.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=drift_single_city0,
+    )
+    drift_single_loop = dict(
+        drift_single_trace.get('unit_loop_08058064', {}) or {}
+    )
+    drift_single_atomic = dict(
+        drift_single_trace.get('atomic_parent_preflight_08058064', {}) or {}
+    )
+    drift_single_applies = tuple(
+        drift_single_trace.get('successor_root_applies_08058064', ()) or ()
+    )
+    drift_single_apply = (
+        dict(drift_single_applies[0]) if drift_single_applies else {}
+    )
+    drift_single_live_selector = dict(
+        drift_single_apply.get('selector_08057aa8_rechecked', {}) or {}
+    )
+    drift_single_city0_obj = drift_single_fx.state.get_city(
+        drift_single_city0
+    )
+    drift_single_city1_obj = drift_single_fx.state.get_city(
+        drift_single_city1
+    )
+    if (
+        len(drift_single_applies) != 1
+        or drift_single_apply.get('branch')
+        != 'live_dynamic_to_single_candidate_city_apply_0805746c'
+        or drift_single_apply.get('selector_family_preflight')
+        != 'max_080a8724_metric_last_tie'
+        or drift_single_apply.get('selector_family_live') != 'single_candidate'
+        or not bool(
+            drift_single_apply.get(
+                'selector_family_changed_after_prior_apply',
+                False,
+            )
+        )
+        or int(drift_single_apply.get('preflight_selected_city_id_not_reused', -1))
+        != drift_single_city0
+        or int(drift_single_apply.get('live_selected_city_id', -1))
+        != drift_single_city1
+        or not bool(drift_single_apply.get('target_changed_after_prior_apply', False))
+        or tuple(drift_single_apply.get('live_metric_rows_080a8724', ()) or ())
+        or tuple(
+            drift_single_live_selector.get(
+                'city_metric_call_trace_080a8724',
+                (),
+            )
+            or ()
+        )
+        or tuple(drift_single_loop.get('preflight_successor_selector_families', ()) or ())
+        != ('max_080a8724_metric_last_tie',)
+        or tuple(drift_single_loop.get('successor_selector_families', ()) or ())
+        != ('single_candidate',)
+        or tuple(
+            drift_single_loop.get(
+                'preflight_commit_selector_family_drifts',
+                (),
+            )
+            or ()
+        ) != ({
+            'officer_id': int(drift_single_successor.id),
+            'preflight_family': 'max_080a8724_metric_last_tie',
+            'live_family': 'single_candidate',
+        },)
+        or tuple(
+            drift_single_loop.get('fresh_head_reads_after_first_apply', ()) or ()
+        ) != (int(drift_single_successor.id), 0xFFFF)
+        or tuple(drift_single_atomic.get('successor_selector_families', ()) or ())
+        != ('single_candidate',)
+        or not bool(
+            drift_single_atomic.get(
+                'preflight_commit_selector_family_sequence_match',
+                False,
+            )
+        )
+        or drift_single_city0_obj is None
+        or int(drift_single_city0_obj.force_id) != drift_single_owner_a
+        or drift_single_city1_obj is None
+        or int(drift_single_city1_obj.force_id) != drift_single_owner_b
+        or int(drift_single_root.city_id) != drift_single_city0
+        or int(drift_single_successor.city_id) != drift_single_city1
+        or (int(drift_single_unit.x), int(drift_single_unit.y)) != (0xFF, 0xFF)
+        or int(rng.get_seed32())
+        != _rng_seed_after_calls(drift_single_rng_before, 2)
+        or selector_drift_route_snapshot(drift_single_fx)
+        != drift_single_route_before
+    ):
+        raise AssertionError(
+            '0x08058064 same-root dynamic-to-single drift mismatch: '
+            f'{drift_single_trace}'
+        )
+
+    (
+        drift_tag_fx,
+        drift_tag_successor,
+        drift_tag_unit,
+        drift_tag_city0,
+        drift_tag_city1,
+    ) = prepare_metric_successor_fixture(
+        105,
+        100,
+        successor_root_count=1,
+    )
+    drift_tag_root = drift_tag_fx.target
+    drift_tag_owner = int(drift_tag_root.force_id)
+    drift_tag_enemy = int(drift_tag_fx.battle.attacker_force_id)
+    set_officer_lane(drift_tag_fx, drift_tag_successor, drift_tag_city0)
+    set_city_neutral_empty(drift_tag_fx, drift_tag_city0)
+    set_city_owner(drift_tag_fx, drift_tag_city1, drift_tag_owner)
+    for city_id in selector_drift_connected_ids(drift_tag_fx)[2:]:
+        set_city_owner(drift_tag_fx, city_id, drift_tag_enemy)
+    drift_tag_rng_before = int(rng.get_seed32())
+    drift_tag_route_before = selector_drift_route_snapshot(drift_tag_fx)
+    drift_tag_trace = gba_battle_player_unit_no_city_exit_0805815c(
+        drift_tag_fx.state,
+        drift_tag_fx.battle,
+        int(drift_tag_root.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=drift_tag_city0,
+    )
+    drift_tag_loop = dict(drift_tag_trace.get('unit_loop_08058064', {}) or {})
+    drift_tag_atomic = dict(
+        drift_tag_trace.get('atomic_parent_preflight_08058064', {}) or {}
+    )
+    drift_tag_applies = tuple(
+        drift_tag_trace.get('successor_root_applies_08058064', ()) or ()
+    )
+    drift_tag_apply = dict(drift_tag_applies[0]) if drift_tag_applies else {}
+    drift_tag_live_selector = dict(
+        drift_tag_apply.get('selector_08057aa8_rechecked', {}) or {}
+    )
+    if (
+        len(drift_tag_applies) != 1
+        or drift_tag_apply.get('branch')
+        != 'live_dynamic_to_first_tag_0x0a_city_apply_0805746c'
+        or drift_tag_apply.get('selector_family_preflight')
+        != 'max_080a8724_metric_last_tie'
+        or drift_tag_apply.get('selector_family_live') != 'first_tag_0x0a'
+        or not bool(
+            drift_tag_apply.get('selector_family_changed_after_prior_apply', False)
+        )
+        or int(drift_tag_apply.get('preflight_selected_city_id_not_reused', -1))
+        != drift_tag_city0
+        or int(drift_tag_apply.get('live_selected_city_id', -1))
+        != drift_tag_city0
+        or bool(drift_tag_apply.get('target_changed_after_prior_apply', True))
+        or tuple(drift_tag_apply.get('live_metric_rows_080a8724', ()) or ())
+        or tuple(
+            drift_tag_live_selector.get('city_metric_call_trace_080a8724', ())
+            or ()
+        )
+        or tuple(drift_tag_loop.get('preflight_successor_selector_families', ()) or ())
+        != ('max_080a8724_metric_last_tie',)
+        or tuple(drift_tag_loop.get('successor_selector_families', ()) or ())
+        != ('first_tag_0x0a',)
+        or tuple(drift_tag_atomic.get('successor_selector_families', ()) or ())
+        != ('first_tag_0x0a',)
+        or not bool(
+            drift_tag_atomic.get(
+                'preflight_commit_selector_family_sequence_match',
+                False,
+            )
+        )
+        or int(drift_tag_root.city_id) != drift_tag_city0
+        or int(drift_tag_successor.city_id) != drift_tag_city0
+        or (int(drift_tag_unit.x), int(drift_tag_unit.y)) != (0xFF, 0xFF)
+        or int(rng.get_seed32()) != _rng_seed_after_calls(drift_tag_rng_before, 2)
+        or selector_drift_route_snapshot(drift_tag_fx) != drift_tag_route_before
+    ):
+        raise AssertionError(
+            '0x08058064 same-root dynamic-to-tag-0x0A drift mismatch: '
+            f'{drift_tag_trace}'
+        )
+
+    (
+        drift_none_fx,
+        _drift_none_first,
+        _drift_none_first_unit,
+        drift_none_city0,
+        drift_none_city1,
+    ) = prepare_metric_successor_fixture(
+        105,
+        100,
+        successor_root_count=2,
+    )
+    drift_none_root = drift_none_fx.target
+    drift_none_owner_a = int(drift_none_root.force_id)
+    drift_none_other_forces = tuple(
+        int(force.id)
+        for force in tuple(drift_none_fx.state.forces)
+        if 0 <= int(force.id) < 0xFF
+        and int(force.id) != drift_none_owner_a
+    )
+    if len(drift_none_other_forces) < 2:
+        raise AssertionError(
+            '0x08058064 same-root no-city fixture requires two other forces'
+        )
+    drift_none_owner_c, drift_none_owner_b = drift_none_other_forces[:2]
+    drift_none_rows = tuple(drift_none_fx.defenders[1:3])
+    set_successor_owner(
+        drift_none_fx,
+        drift_none_rows[0][0],
+        drift_none_rows[0][1],
+        drift_none_owner_c,
+    )
+    set_successor_owner(
+        drift_none_fx,
+        drift_none_rows[1][0],
+        drift_none_rows[1][1],
+        drift_none_owner_b,
+    )
+    set_city_neutral_empty(drift_none_fx, drift_none_city0)
+    set_city_neutral_empty(drift_none_fx, drift_none_city1)
+    for city_id in selector_drift_connected_ids(drift_none_fx)[2:]:
+        set_city_owner(drift_none_fx, city_id, drift_none_owner_a)
+    drift_none_rng_before = int(rng.get_seed32())
+    drift_none_route_before = selector_drift_route_snapshot(drift_none_fx)
+    drift_none_trace = gba_battle_player_unit_no_city_exit_0805815c(
+        drift_none_fx.state,
+        drift_none_fx.battle,
+        int(drift_none_root.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=drift_none_city0,
+    )
+    drift_none_loop = dict(
+        drift_none_trace.get('unit_loop_08058064', {}) or {}
+    )
+    drift_none_atomic = dict(
+        drift_none_trace.get('atomic_parent_preflight_08058064', {}) or {}
+    )
+    drift_none_applies = tuple(
+        drift_none_trace.get('successor_root_applies_08058064', ()) or ()
+    )
+    drift_none_first_apply = (
+        dict(drift_none_applies[0]) if len(drift_none_applies) > 0 else {}
+    )
+    drift_none_last_apply = (
+        dict(drift_none_applies[1]) if len(drift_none_applies) > 1 else {}
+    )
+    drift_none_last_exit = dict(
+        drift_none_last_apply.get(
+            'ordinary_root_exit_0805e788_0805e5ac_0805e618',
+            {},
+        )
+        or {}
+    )
+    drift_none_ids = tuple(int(row[0].id) for row in drift_none_rows)
+    if (
+        len(drift_none_applies) != 2
+        or tuple(dict(row).get('branch') for row in drift_none_applies)
+        != (
+            'live_dynamic_to_single_candidate_city_apply_0805746c',
+            'live_dynamic_to_no_city_08057a20',
+        )
+        or tuple(drift_none_loop.get('preflight_successor_selector_families', ()) or ())
+        != (
+            'max_080a8724_metric_last_tie',
+            'max_080a8724_metric_last_tie',
+        )
+        or tuple(drift_none_loop.get('successor_selector_families', ()) or ())
+        != ('single_candidate', 'no_city')
+        or tuple(
+            drift_none_loop.get('fresh_head_reads_after_first_apply', ()) or ()
+        ) != drift_none_ids + (0xFFFF,)
+        or int(drift_none_first_apply.get('live_selected_city_id', -1))
+        != drift_none_city1
+        or int(drift_none_last_apply.get('live_selected_city_id', 0xFF))
+        != 0xFF
+        or drift_none_last_apply.get('selector_family_live') != 'no_city'
+        or not bool(
+            drift_none_last_apply.get(
+                'selector_family_changed_after_prior_apply',
+                False,
+            )
+        )
+        or not bool(drift_none_last_apply.get('terminal_no_city_08057a20', False))
+        or bool(drift_none_last_apply.get('pursuit_scan_0805746c_called', True))
+        or bool(drift_none_last_apply.get('action_end_0805b044_0805c194_called', True))
+        or bool(drift_none_last_apply.get('rng_changed', True))
+        or not drift_none_last_exit
+        or tuple(drift_none_atomic.get('successor_selector_families', ()) or ())
+        != ('single_candidate', 'no_city')
+        or not bool(
+            drift_none_atomic.get(
+                'preflight_commit_selector_family_sequence_match',
+                False,
+            )
+        )
+        or int(drift_none_root.city_id) != drift_none_city0
+        or int(drift_none_rows[0][0].city_id) != drift_none_city1
+        or (int(drift_none_rows[1][1].x), int(drift_none_rows[1][1].y))
+        != (0xFF, 0xFF)
+        or int(rng.get_seed32()) != _rng_seed_after_calls(drift_none_rng_before, 2)
+        or selector_drift_route_snapshot(drift_none_fx) != drift_none_route_before
+    ):
+        raise AssertionError(
+            '0x08058064 same-root dynamic-to-no-city drift mismatch: '
+            f'{drift_none_trace}'
+        )
+
+    (
+        drift_unused_fx,
+        drift_unused_successor,
+        drift_unused_unit,
+        drift_unused_city0,
+        drift_unused_city1,
+    ) = prepare_metric_successor_fixture(
+        105,
+        100,
+        successor_root_count=1,
+    )
+    drift_unused_owner_a = int(drift_unused_fx.target.force_id)
+    drift_unused_owner_b = int(drift_unused_fx.battle.attacker_force_id)
+    set_successor_owner(
+        drift_unused_fx,
+        drift_unused_successor,
+        drift_unused_unit,
+        drift_unused_owner_b,
+    )
+    set_city_neutral_empty(drift_unused_fx, drift_unused_city0)
+    set_city_owner(drift_unused_fx, drift_unused_city1, drift_unused_owner_b)
+    for city_id in selector_drift_connected_ids(drift_unused_fx)[2:]:
+        set_city_owner(drift_unused_fx, city_id, drift_unused_owner_a)
+    drift_unused_before = manual_gameplay_snapshot(drift_unused_fx)
+    drift_unused_rng_before = int(rng.get_seed32())
+    try:
+        gba_battle_player_unit_no_city_exit_0805815c(
+            drift_unused_fx.state,
+            drift_unused_fx.battle,
+            int(drift_unused_fx.target.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+            manual_preselector_result_080bf948=0,
+            manual_city_selector_result_080bf7d8=drift_unused_city0,
+            manual_successor_selector_indexes_080af594=(0,),
+        )
+    except ValueError as exc:
+        if 'received unused manual successor selector indexes' not in str(exc):
+            raise AssertionError(
+                f'unexpected same-root drift unused-input rejection: {exc}'
+            ) from exc
+    else:
+        raise AssertionError(
+            '0x08058064 same-root drift accepted an unused successor selector index'
+        )
+    if (
+        manual_gameplay_snapshot(drift_unused_fx) != drift_unused_before
+        or int(rng.get_seed32()) != drift_unused_rng_before
+    ):
+        raise AssertionError(
+            '0x08058064 same-root drift unused input performed a partial write'
+        )
 
     (
         metric_single_fx,
