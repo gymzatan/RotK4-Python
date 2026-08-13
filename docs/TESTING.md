@@ -7,6 +7,8 @@
 - 确定性的 synthetic fixture 不能证明长期战略行为。
 - 可玩不能证明 ROM 对等。
 - 每条精确路径都必须保持 RNG 调用次数和顺序。
+- 验证必须对应 `REMAINING_BOUNDARIES.md` 中已登记的工作组；focused 结果只关闭它实际
+  证明的下层分支。
 - 每轮迭代后用当前结果更新 `TASKS.md`。
 
 ## 环境
@@ -732,5 +734,6 @@ stage 前审查每个结果。
 
 ## 当前 baseline 规则
 
-`TASKS.md` 是唯一的当前 baseline 记录。验证结果改变时，替换其中旧的当前结果，
-不要在本文件追加带日期的测试历史。
+`docs/REMAINING_BOUNDARIES.md` 是唯一剩余边界总账，`TASKS.md` 是当前迭代与实际验证
+结果的唯一 baseline。验证结果改变时替换 `TASKS.md` 中旧的当前结果，不要在本文件
+追加带日期的测试历史，也不得用测试计数覆盖总账中的开放边界。

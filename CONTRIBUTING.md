@@ -24,7 +24,9 @@
 
 ## Pull request 范围
 
-每个 pull request 最好只处理一个重建边界。合适的边界应能清楚说明：
+每个 pull request 应从 `docs/REMAINING_BOUNDARIES.md` 领取一个未勾选工作组。工作组可
+连续处理若干共享 caller、state、RNG 或 fixture 的下层边界，但不得混入总账外工作。
+合适的工作组应能清楚说明：
 
 - ROM 入口和结束地址。
 - 直接 caller 与下层 call。
@@ -57,6 +59,8 @@
 
 最低要求：
 
+- 开始前在 `docs/REMAINING_BOUNDARIES.md` 对应未勾选项下登记范围；新发现的下层缺口
+  先归入该项，不能直接变成计划外工作。
 - 每轮迭代更新 `TASKS.md`。
 - 边界状态改变时更新 `PROJECT_STATUS.md`。
 - 地址、字段、公式、事件 schema、测试命令或策略行为改变时，更新相关技术文档
@@ -137,8 +141,9 @@
 
 ## 协作认领
 
-开始长任务前，在 issue 或 pull request 讨论中认领一个开放边界，并注明依赖和
-所需 fixture，避免多人用不兼容假设重复解码同一条链。
+开始长任务前，从 `docs/REMAINING_BOUNDARIES.md` 认领一个未勾选工作组，并在 issue
+或 pull request 讨论中注明总账标题、依赖和所需 fixture，避免多人用不兼容假设重复
+解码同一条链。
 
 只有在任务不修改相同 state model、RNG path、fixture 或文档章节时，才适合并行
 工作。

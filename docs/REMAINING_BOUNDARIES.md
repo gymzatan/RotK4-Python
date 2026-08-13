@@ -1,0 +1,312 @@
+# 整部 ROM 重建剩余边界总账
+
+本文是整个 GBA《三国志 IV》Python 重建项目的唯一剩余边界总账。技术结论仍以
+[`GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md`](GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md)
+为唯一事实源；本文只负责把仍缺证据、实现、集成或验证的工作完整登记出来。
+
+## 使用规则
+
+- 任何实现、ROM 调查、fixture 修复或验证工作，开始前都必须属于下面一个未勾选项。
+- 新发现若只是既有边界的下层 caller、callee、失败支或 raw 字段，先登记为该项的子项，
+  不另起计划外工作。
+- 只有新证据证明它不属于任何现有边界时，才可以先更新本文、`TASKS.md` 和事实源，
+  再开始实现。
+- 一个边界只有同时具备 ROM/运行时证据、Python 实现、focused test、相关广泛回归、
+  事实源和状态文档更新，才可勾选。
+- 缺少本地 ROM、提取素材或模拟器 capture 时保持未勾选并写明前置条件；不得添加
+  默认值、空 fixture、跳过或 fallback。
+- 地址 helper 的局部闭合不能自动勾选其上层 planner、状态机、presenter 或完整子系统。
+- 每次连续处理一个有共同依赖的工作组；在工作组闭合时统一跑广泛回归、整理文档和提交，
+  不为单个小 helper 重复打包。
+- 旧 `post_boundary`、`boundary_count=0`、`95-item boundary inventory closed` 等口径与
+  当前事实冲突，不能作为完成证明。
+
+## 统一验收字段
+
+每个勾选项的完成记录必须能够回答：
+
+- ROM 地址、完整函数体或表项范围是什么。
+- direct caller/callee、参数、返回值和短路顺序是什么。
+- runtime-A、runtime-B、city/force/global/battle work、route-work、RNG 分别怎样变化。
+- 无候选、无路径、资源不足、取消和失败时执行哪条原生分支。
+- 玩家、COM、委任和特殊势力是否共用 apply tail。
+- focused fixture 与模拟器/Unicorn/内存前后差分证明了什么。
+- 哪些广泛回归实际通过，哪些外部前置条件仍然存在。
+
+## 战略 COM 与势力生命周期
+
+### 战争之外的 COM 主调度
+
+- [ ] 闭合 `0x0801A3A2` 上层回合 call window 到 `0x08019FA8` 的完整执行顺序、
+  特殊势力分支、返回语义、RNG 消费和 post-unification tail。
+- [ ] 消除 `execute_strategic_com_turn()` 对 `StrategicAI._decide_*` Python policy
+  placeholder 的依赖；faithful `com_builtin` 只能由原生调用链驱动。
+- [ ] 闭合 `0x08019FA8 -> 0x08012968/0x08012B74` 两次 city-buffer dispatch 的
+  全部 child return、buffer ownership、失败分支和上层继续条件。
+
+### 城市命令 planner `0x08018798`
+
+- [ ] 闭合 `0x08018798..0x0801886C` prefix、ready scan、候选表生成和零候选尾。
+- [ ] 闭合 `0x0801886C..0x08018C5C` 粮、民忠、征兵阶段的命令优先级、候选选择、
+  apply 返回和 RNG。
+- [ ] 闭合 `0x08018C5C..0x08018D5C` 山贼/任务阶段及跳往 `0x08018E2A` 的条件。
+- [ ] 闭合 `0x08018D5C..0x08018E2A` 制造、兵装补给阶段和与前段 local 的参数桥。
+- [ ] 闭合 `0x08018E2A..0x08018E96` 最终委任阶段、marker work 和完整 planner return。
+- [ ] 将 planner 各阶段接入真实 COM 回合，证明命令短路顺序、行动日消耗和 raw 镜像，
+  不再由调用者注入下层结果。
+
+### 资源平衡与城市调度 `0x08011BE8`
+
+- [ ] 闭合 child-A `0x08011838` 的俘虏返还/交换、使者选择、关系结果和共享谈判尾。
+- [ ] 闭合 child-B `0x080109B0` 与 `0x080108DC -> 0x0809A560/0x0800A2AC`
+  登用、迁移和失败返回。
+- [ ] 闭合 child-C `0x080106BC` 的城市阈值、area-task helper、逐城短路和 RNG 顺序。
+- [ ] 闭合 child-D `0x08011568` 的道具选择 `0x08010D40`、目标选择
+  `0x08010ED8`、officer/force/city bitmask 和 item apply。
+- [ ] 闭合 `0x02010A10` marker buffer、`0x0801115C/0x080111E8/0x080113C0`
+  候选/位图 helper 的生产者、消费者和清理时点。
+- [ ] 证明 `0x08011BE8` 四个 child 的实际调用优先级、失败继续条件、RNG 和返回值，
+  并从公共 COM 入口直接执行。
+
+### 自动外交与战争目标
+
+- [ ] 闭合 `0x08015E20 -> 0x0800CF40/0x0800D130` 普通与特殊势力自动外交的
+  候选、排序、选择、成功/失败和 post-result tail。
+- [ ] 闭合自动外交复用的 `0x0809DCCC` shared negotiation UI-independent gameplay
+  tail；缺显式 presenter 输入时不得把 gameplay apply 标成已完成。
+- [ ] 对 `0x0800FF0C` target planner 做同初态、同 RNG 的模拟器逐月差分，逐项比较
+  target mode、目标势力、目标城市、slot 写入/消费和 RNG 调用。
+- [ ] 闭合 target-slot 到 `0x0808F630 -> 0x0808E2AC/0x0808F480` 的完整战争/同盟
+  选择与所有失败分支；不得发明 repointing heuristic。
+- [ ] 补齐 `audit_active_war_slot_launch_decision_0808f1d8` 所需 exact `0x1F8`
+  current-battle work fixture，并使 ROM-anchored strategic audit 走完全部项目。
+
+### 中立城、独立事件与势力生命周期
+
+- [ ] 闭合 `0x08051FC2` 旗扬事件的触发、pending payload、武将安置、城市转属和日志，
+  不只复用已闭合的 owner apply。
+- [ ] 实现 `0x080666DA` 周期叛乱的完整触发、即时独立、资源/武将变化和失败分支。
+- [ ] 实现 `0x0806712E` 周期叛乱的战争、胜负、逃脱、城市/势力结果和 RNG。
+- [ ] 闭合 `0x0809AD7E` 单驻将登用导致城市转属的全部资格、apply 和失败分支。
+- [ ] 闭合 `0x080A0764` 劝告吞并的城市、势力、武将、关系和结果转换。
+- [ ] 闭合无活动在职武将势力的崩溃、中立化或继承语义；替换当前
+  `_collapse_officerless_forces()` 未处理城市转属的边界。
+- [ ] 闭合君主死亡、继承人选择、继承失败、放浪、再起、势力灭亡和统一/game-over
+  的连续状态机。
+- [ ] 解释并闭合六剧本 600 个月完局 gate 的 `0/6` 结果；不得恢复 guessed neutral
+  claim，只能由上述原生事件和 COM 链解决。
+
+## 年度、月度事件与玩家战略命令
+
+### 年度和定时系统
+
+- [ ] 逐地址闭合年度经济、人口、税收、粮收、灾害和特殊事件的触发顺序、RNG、
+  mutation 与可见结果。
+- [ ] 闭合武将年龄、死亡、出奔、反叛、忠诚和身份变化的年度/月度状态机。
+- [ ] 闭合开发、治水、商业、技术、训练、制造、密侦等 timed-task 的启动、逐月推进、
+  中断、完成和 presenter 结果。
+- [ ] 闭合商人/市场首月 seed、出现/消失和全部月度可见报告。
+
+### 玩家战略命令的 gameplay 边界
+
+- [ ] 人事：搜索、登用、褒美、施舍的全部候选、公式、取消、失败、apply 和行动日语义。
+- [ ] 商人：米卖、米买、弩、强弩、军马的 availability、数值输入、价格、库存和 apply。
+- [ ] 计略：埋伏、作敌、驱虎、流言、烧讨、谍报的目标、成功率、RNG、结果和失败支。
+- [ ] 外交：同盟、共同、进物、劝告、破弃、俘虏、请求的普通/特殊势力结果、支付、
+  关系、期限和失败支。
+- [ ] 君主：处分、任命、放浪、委任、本国、属领的资格、选择、提交和生命周期影响。
+- [ ] 情报：城市/势力/武将 viewer、筛选、排序、L/R 切换和信息可见性。
+- [ ] 助言/访问：月度 gate、消息选择、item/aid family、apply 和重复访问语义。
+- [ ] 军事非战争：移动、输送、征兵、训练、制造、密侦的候选、资源、任务和失败支。
+- [ ] 对上述命令逐 family 清除调用者必须注入 native result 才能完成 gameplay 的集成缺口；
+  UI/硬件副作用在后面的呈现工作组单独验收。
+
+## 战争入口、战前与战后结算
+
+- [ ] 闭合玩家与 COM 的 `WarRequest`、立即/延迟触发、source/target city、主副将、
+  兵粮金和器械到 `BattleState` 的同一连续可执行链。
+- [ ] 闭合 `0x080B8E10` 战前编成 editor 的全部输入、取消/重试、队列、资源和 packet apply。
+- [ ] 查明并实现初始天气 seed 的原生生产者，清除
+  `battle_resource_surface.terrain_summary.initial_weather_seed_pending`，不得填默认天气。
+- [ ] 为 battle init 提供原生 `city_toboku/city_sanzoku`，并证明 `0x020220E8`、
+  current-city work、current-battle work 和 runtime-B 初始镜像一致。
+- [ ] 闭合战争失败、撤回、延迟状态失效和 active-war resume 的原始清理分支。
+- [ ] 闭合战后俘虏、登用、释放、逃脱、死亡、迁移和 linked group 的全部上层命运分支。
+- [ ] 闭合 `BattleResult` 到城市 owner、force city chain、武将链、资源和外交状态的完整
+  回灌；已闭合的 `0x0808B794/0x080AC004` 局部 apply 不代替上层结算。
+
+## 玩家战场行动与 local-war 状态机
+
+- [ ] 闭合 `0x0804B7F4` 出阵 editor/materialize：候选、格位、mode ring、runtime-B、
+  init-work、occupancy、取消和失败。
+- [ ] 对 `0x08032EF0` 的 11 个 primary family（计略、退却、停战、消火、寝返、修复、
+  罵声、情报、委任、陷阱、出阵）逐项闭合 top wrapper 以下的结果本体、返回值和 apply；
+  已闭合的 dispatcher/顶层 wrapper 不重复调查。
+- [ ] 对普通攻击、移动、待机和接触后的 attack prompt 做玩家/委任/COM 共用 apply-tail
+  对照，固定 readiness、action-end、位置、朝向、目标、命中、伤害、接触和 route 清理。
+- [ ] 闭合移动中途接触 UI 时点、取消/确认、可继续移动与 action 消耗的模拟器差分。
+- [ ] 闭合玩家计略和工程各下层 handler 的失败是否耗费行动、资源和 RNG。
+- [ ] 闭合战场存档/读取后当前选择、菜单层、route-work、RNG、round/mode 的连续恢复。
+
+## 战场 COM
+
+### 攻击和目标选择
+
+- [ ] 闭合发石 `0x08024898 -> 0x08026638` 的 eligible list、scorer、tie、RNG、
+  wrapper 参数和失败返回。
+- [ ] 闭合弩射/火矢 `0x0802484C -> 0x080266E8` 的 eligible list、射程、地形、
+  scorer、tie、RNG、apply 和失败返回。
+- [ ] 对普通攻击、一斉、自动突击、自动单挑、攻门的已闭合 apply 链做 root-ladder
+  integration parity；只调查尚未证明的上层候选/失败桥，不重做已闭合 scorer。
+- [ ] 证明所有攻击 picker 的兵力、士气、训练、状态、能力、射程、地形输入及整数宽度，
+  并固定同分和零分行为。
+
+### 火计和计略 picker
+
+- [ ] 闭合火计 `0x08024EC8/0x08024454 -> 0x0802709C(mode)` 的 mode 分支、
+  cell 候选、方向 atlas、score、tie、RNG、失败和 apply。
+- [ ] 闭合伪报 `0x080251FC` 与 callback `0x08024728`。
+- [ ] 闭合同士讨 `0x08025028` 与 callback `0x080246A0`。
+- [ ] 闭合落石 `0x08025340` 的地图/方向候选、score 和 apply。
+- [ ] 闭合混乱 `0x080250C4` 与 callback `0x080245E0`。
+- [ ] 闭合连环 `0x08025160` 与 callback `0x08024640`。
+- [ ] 闭合挑衅 `0x0802528C` 与 callback `0x080247B8`。
+- [ ] 闭合六个 picker 共用 scorer `0x08024550`、`0x08024F50` prefilter 的参数桥、
+  candidate order、tie 和失败继续；移除 generic target-builder/entry-gate 代替物。
+
+### 移动、撤退和结束语义
+
+- [ ] 闭合 reachable-cell candidate construction 与 route-score work 的生产、消费和清理。
+- [ ] 逐项闭合 `0x080254C4/0x080255E8/0x08025738/0x0802583C/0x08025968`
+  五个 precontact movement wrapper 及其 objective/distance/reachable-cell selector。
+- [ ] 固定上述移动家族对火、陷阱、门、墙、occupancy、特殊地形和无路径的原始分支。
+- [ ] 固定各移动 wrapper 自己的 destination tie-break 与 RNG；不得外推 `0x08025BC0`。
+- [ ] 闭合 `0x0802646C` 撤退资格、trigger、目标城市/无城市、成功/失败和 action 消耗。
+- [ ] 闭合无合法行动时的 wait、失败行动是否继续 ladder、以及 ROM 明确存在的 class 间
+  fallback；不得自行补救。
+- [ ] 闭合 `0x08023780` 后仍开放的 HCOM outer tail、mode 结束、side switch 和 mode 重建。
+- [ ] 闭合 `0x080506E4` 决战 continuation、selector `4`、结果 presenter、round/battle end。
+- [ ] 固定 day/round termination、天气/火/状态 tick 与 battle settlement 的准确时点。
+- [ ] 对整个战场 COM trace 验证 RNG 调用次数和顺序，并用模拟器 action sequence 对比
+  接触、远程、攻城、计略、撤退和无行动状态。
+
+## 玩家可见事件日志
+
+- [ ] 建立统一结构化 schema、optional field 规则、localization key 和完整文本 renderer。
+- [ ] 覆盖月/年切换、回合开始/结束和年度报告。
+- [ ] 覆盖内政、训练、制造、密侦、商人和市场等定时完成消息。
+- [ ] 覆盖灾害、丰歉和年度特殊事件。
+- [ ] 覆盖同盟、停战、宣战、赠礼、交易、请求、俘虏外交和其他势力消息。
+- [ ] 覆盖势力建立、崩溃、继承、放浪、再起、统一和 game-over。
+- [ ] 覆盖武将发现、推荐、登用、移动、俘虏、释放、交换、逃脱、反叛、投降和死亡。
+- [ ] 覆盖城市归属、中立化、空城接收、太守/本城变化和可见运输。
+- [ ] 覆盖战争发起、双方编成和携带资源。
+- [ ] 覆盖所有战场行动、成功/失败、持续效果、撤退、单挑、胜负和结束。
+- [ ] 覆盖战后兵力、城市、俘虏、武将命运和势力崩溃。
+- [ ] 建立玩家日志与诊断 trace 的强制隔离及禁止 pattern audit。
+- [ ] 一年运行和一次完整统一/灭亡运行的日志都能无截断解析并通过事件族覆盖审计。
+
+## 通常与上级难度
+
+- [ ] 完成 difficulty byte 的全 ROM xref，列出每次读取、比较值和调用上下文。
+- [ ] 闭合经济、训练、命令、战略 COM、战场 COM、事件和呈现的所有难度分支。
+- [ ] 为每个难度分支建立相同初态/相同 RNG 的 paired fixture，证明相关差异和无关状态不变。
+- [ ] 两种难度使用同一口径进入最终策略矩阵。
+
+## UI、presenter、输入与 GBA 硬件副作用
+
+- [ ] 闭合 controller sample、按键边沿、长按 repeat、debounce、retry/cancel 和 frame input loop。
+- [ ] 闭合通用 selector、列表、城市/势力/武将 picker 和 numeric input 状态机。
+- [ ] 闭合 text-object、CP932 formatter、glyph writer、字符串/整数格式化和消息窗口 pacing。
+- [ ] 闭合 tilemap、BG/OBJ、OAM、palette、DMA、VRAM、display I/O cache 和 VBlank/frame timing。
+- [ ] 闭合标题、新游戏设置、剧本/君主选择、启动菜单和全部 transition effect。
+- [ ] 闭合新君主/新武将注册、修正、能力点、年龄、性别、头像、关系、隐藏字段和清档 hotkey。
+- [ ] 闭合 START save/load、SRAM slot、错误提示、secondary persistent bank 和 storage presentation。
+- [ ] 闭合 SELECT 切城、本国 quick-jump、主菜单地图、情报 viewer 和各命令 presenter。
+- [ ] 闭合外交/计略复杂文本、profile frame、choice redraw 和 shared negotiation UI tail。
+- [ ] 闭合战场命令菜单、编成/出阵、攻击/计略动画、天气/火、单挑、结算 popup 和 side switch。
+- [ ] 闭合 BGM/SFX 触发、曲目切换、音量/声部/采样播放和帧时序；素材提取已闭合不等于
+  runtime 音频呈现闭合。
+- [ ] 为逻辑可见 UI、输入、视觉和音频状态建立模拟器 differential fixture；不得把所有差异
+  预先分类为 cosmetic。
+
+## Runtime 结构、存档、RNG 与素材验证
+
+- [ ] 完成所有 gameplay-relevant runtime structure 的 owner、生命周期和 raw mirror 清单，
+  包括尚未纳入 model 的 transient work area。
+- [ ] 对 object record、central table、packet、current-city/current-battle work 的每次跨层复制
+  建立一致性检查，消除只在局部 helper 成立的镜像假设。
+- [ ] 闭合 SRAM backend、slot header/footer/checksum/signature、main/secondary bank 的原生读写和错误支。
+- [ ] 闭合所有可存档时点的 encode/decode/re-encode，包括战略中间态、未决战争和战场中间态。
+- [ ] 导入真实模拟器 WRAM staged snapshot corpus，逐 section hydrate/repack/diff。
+- [ ] 导入真实 manual-slot save/staged payload corpus，验证 strict save 与原生 payload 双向转换。
+- [ ] 导入关键路径模拟器 RNG call stream，验证 call kind、参数、值、次数和顺序。
+- [ ] 补齐本地 `resource_02D.bin` 或由合法本地素材包生成该 fixture，使 battle resource
+  regression 在不提交二进制素材的前提下通过。
+- [ ] 维持素材 common-format、source-coverage、unclassified scan 的完整门禁；任何新高置信
+  未归属 ROM source 必须先登记到本总账再调查。
+
+## 外部自动玩家与最终策略矩阵
+
+- [ ] 为 `player_fast_unify` 选择并强制执行 player-visible 或 omniscient 信息边界。
+- [ ] 闭合前线补给、空城接收、轮换、训练、制造、治水、防御和统一路线 planning module，
+  并记录每个评分输入和失败原因。
+- [ ] 保证外部策略评分只进入诊断输出，不进入玩家日志，也不替代 GBA COM。
+- [ ] 运行全部剧本、全部初始君主、`com_builtin`/`player_fast_unify`、通常/上级、
+  史实/假想适用组合的最终矩阵。
+- [ ] 每次运行明确分类 victory、elimination、timeout、world unification、player-ruler
+  unification，并记录 seed/continuation、月份、战斗、行动、城市和事件数量。
+- [ ] 对所有失败组合给出可复现的边界归因；不能用调高月份或兼容 fallback 隐藏逻辑缺口。
+
+## 当前验证基础设施红项
+
+- [ ] 修复 `battle_ui_audit.py` 简中 `fire_stratagem` fixture 的全局 RNG/战场生成状态隔离。
+- [ ] 在原生天气 seed 闭合后使 `war_flow_ui_audit.py` 四语言战争入口通过。
+- [ ] 为 `battle_init_smoke()` 提供 exact `city_toboku/city_sanzoku`。
+- [ ] 为 `battle_contact_smoke()` 提供 `0x0805C194` 所需 materialized linked-root id。
+- [ ] 为 `0x0801256C` dispatch audit 提供本地提取的
+  `range_122_src_08219238_u16le.tsv`，不提交私人路径或 ROM 数据。
+- [ ] 收口 source-only `gba_playthrough_regression.py` 两个已漂移的确定性 hash，先解释状态差异。
+- [ ] 收口 source-only `gba_rng_fixture_regression.py` 的 CLI playthrough RNG fixture hash。
+- [ ] 收口 source-only `gba_wram_snapshot_corpus.py` 两个 synthetic payload/ledger hash。
+- [ ] 收口 source-only `gba_save_payload_corpus.py` strict-save size 和三个 synthetic/cross-format
+  payload hash，先确认 schema/state 真实差异。
+- [ ] 修复 `gba_manual_parity_regression.py` 的四个缺失 source token 和两个漂移 entry；
+  不得维持“零边界”断言。
+- [ ] 在上述入口单独闭合后使 `gba_quality_corpus.py` 和 source-only matrix 从 `13/19`
+  全部通过；quality corpus 的连带红项不得重复算成六个新的玩法边界。
+- [ ] 使 `gba_strict_verify.py` 在合法本地 fixture 齐备时完整跑完并记录最终结果，不能用
+  focused smoke 代替全套验证。
+- [ ] 重写 `gba_post_boundary_audit.py`、`gba_emulator_diff_ledger.py`、
+  `gba_quality_corpus.py`、`gba_manual_parity_regression.py` 中过时的零边界口径，使它们读取
+  本总账或等价的机器可审计清单。
+- [ ] 建立“源码中的 gameplay placeholder/pending surface 必须映射到本总账”的审计；
+  当前扫描到 `strategic_ai.py` 和 `commands.py` 中仍有大量条件性 pending，不能把条件分支
+  与真实开放项混为一谈，也不能让真实开放项游离在清单之外。
+
+## 全 ROM 覆盖与未知边界消除
+
+- [ ] 建立日版 ROM 可执行区的完整函数清单和地址覆盖图，分类 direct BL、tail call、
+  jump table、Thumb function pointer、callback thunk、IRQ/VBlank 和无法归属的代码区。
+- [ ] 将每个已识别函数映射为“已闭合事实源条目”“本总账未勾选项的下层”“纯数据/
+  presenter/硬件 helper”或“待分类”；待分类计数必须归零，不能仅以现有 Python export
+  数量代替 ROM 覆盖率。
+- [ ] 建立所有 gameplay-relevant ROM 表、字符串分派表、函数指针表、runtime global、
+  SRAM 区和硬件寄存器访问的生产者/消费者清单，并映射到事实源或本总账。
+- [ ] 将 Python public entry、地址 helper、条件性 pending/placeholder、审计 manifest 和总账
+  做双向检查：源码不得存在未登记开放面，总账也不得存在没有 owner/证据入口的孤立项。
+- [ ] 复核六剧本可达路径与静态不可达路径，证明没有因当前策略、fixture 或菜单覆盖不足而
+  漏掉事件、命令、特殊势力、战斗 mode 或 presenter family。
+- [ ] 只有上述覆盖审计归零后，后续新发现才可被判定为旧分类错误；必须先修正总账和事实源，
+  不能把它作为计划外工作直接实现。
+
+## 整体完成条件
+
+只有同时满足以下条件，才可以宣布整部 ROM 重建完成：
+
+- 本文没有未勾选项，也没有未登记的 gameplay/presenter/verification pending surface。
+- 全 ROM 函数、间接调用、数据表、global、SRAM 和硬件访问覆盖审计没有待分类项。
+- 事实源中不存在与实现冲突的公式、状态转换或完成声明。
+- 六剧本长期运行、完整战争、存取档、玩家日志、难度 paired fixture 和模拟器差分通过。
+- 最终策略矩阵覆盖全部声明组合，失败均可解释且不依赖 fallback。
+- 仓库在干净 clone 中可复现，禁入文件、私人路径、ROM、提取素材和生成诊断均为零。

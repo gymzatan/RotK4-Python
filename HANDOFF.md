@@ -6,10 +6,10 @@
 
 - GitHub：`https://github.com/gymzatan/RotK-GBA-Decompilation`
 - 分支：`main`
-- 本机唯一工作目录：
-  `D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\RotK GBA Decompilation`
-- 本机只读 ROM fixture：
-  `D:\Others\Emulators\BizHawk\Roms\GBA\RoTK4\Sangokushi (Japan).gba`
+- 唯一工作目录：当前 Git clone 的仓库根目录；用 `git rev-parse --show-toplevel` 确认，
+  不在仓库父目录或任何旧副本中开发。
+- ROM fixture：协作者自行合法取得并放在仓库外，只读使用；需要时显式传入本地路径，
+  不在文档、配置、提交或日志中保存私人绝对路径。
 - 以 `origin/main` 当前 HEAD 为准。不要回到旧源码目录继续开发，也不要从旧目录
   批量复制文件。
 
@@ -28,9 +28,9 @@ git log -3 --oneline --decorate
 
 请建立并持续维护：
 
-> 把当前战略 COM、战场 COM、玩家可见事件日志、难度差异和策略比较阶段完整
-> 收口；每轮迭代更新任务清单、实现文档和实际验证结果，同时保持 GitHub 协作
-> 仓库干净可复现。
+> 按整部 ROM 重建剩余边界总账，连续收口战略 COM、玩家命令、战争与战场、
+> 玩家可见事件日志、难度、UI/硬件、存档/RNG、外部策略和最终验证；每轮迭代
+> 更新任务清单、实现文档和实际验证结果，同时保持 GitHub 协作仓库干净可复现。
 
 可玩、局部 smoke 通过或一条地址链闭合，都不等于整个战略 COM 或战场 COM 已完成。
 
@@ -42,14 +42,15 @@ git log -3 --oneline --decorate
 2. `README.md`
 3. `docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md`
 4. `PROJECT_STATUS.md`
-5. `TASKS.md`
-6. `HANDOFF.md`
-7. `CONTRIBUTING.md`
-8. `docs/ARCHITECTURE.md`
-9. `docs/STRATEGY_AND_BATTLE_STATUS.md`
-10. `docs/TESTING.md`
-11. `docs/ROM_RESEARCH_GUIDE.md`
-12. `docs/LOGGING_REQUIREMENTS.md`
+5. `docs/REMAINING_BOUNDARIES.md`
+6. `TASKS.md`
+7. `HANDOFF.md`
+8. `CONTRIBUTING.md`
+9. `docs/ARCHITECTURE.md`
+10. `docs/STRATEGY_AND_BATTLE_STATUS.md`
+11. `docs/TESTING.md`
+12. `docs/ROM_RESEARCH_GUIDE.md`
+13. `docs/LOGGING_REQUIREMENTS.md`
 
 `docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md` 是 ROM 地址、字段、
 公式、调用链和状态机的唯一技术事实源。其他 trace、探针和研究笔记只用于取证。
@@ -68,6 +69,10 @@ git log -3 --oneline --decorate
 - 子系统状态改变时同步更新 `PROJECT_STATUS.md`。
 - 逆向结论或实现口径变化时同步更新唯一技术事实源和对应技术文档。
 - 文档只保留当前状态，不写变更历史、版本号或数字优先级标签；协作文档尽量使用中文。
+- `docs/REMAINING_BOUNDARIES.md` 是唯一剩余边界总账。任何工作开始前必须归入其中
+  一个未勾选项；新发现先登记再实现，不得直接插入计划外闭合工作。
+- 连续处理有共同依赖的工作组，在工作组闭合时统一回归、更新文档和提交；不要为单个
+  小 helper 反复打包。
 
 ## 当前闭合状态
 
@@ -166,17 +171,19 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-Q09 已闭合为验证项：无约束相邻夹具的零攻击来自 `0x08025BC0` 原生敌邻接数最小化，
-不是缺失 wrapper；显式 bitmap 接触夹具现为 command cases `11/11`、scene actions `30`、
-attacks `1`、moves `1`、expected `6/6`。自动单挑链
-`0x08026A84 -> 0x08024984 -> 0x08023EC4 -> 0x0802AA98` 也已按完整 body、caller、
-候选、评分、失败分支和 RNG 闭合。自动突击链
-`0x080267EC -> 0x08024934 -> 0x08023D2C -> 0x0802975C` 已按三个 body、callback、
-strict-first picker、全部短路 gate、`12*trait` RNG、双 pressure-byte/round 门和下层
-apply ownership 闭合；玩家手动突击不再借用该 COM scorer。下一轮从 strategy ladder
-中选择一个仍开放的
-攻击/计略 picker，固定完整 body、caller、候选、tie-break、失败返回和 RNG 后再实现。
-不得恢复默认目标、默认攻击、wait-to-attack 或其他自建 fallback。
+下一轮不要直接挑一个零散 battle helper。先阅读 `docs/REMAINING_BOUNDARIES.md`，从
+“战略 COM 与势力生命周期”开始领取一个有共同依赖的连续工作组。当前最上游的真实缺口是
+`0x0801A3A2 -> 0x08019FA8 -> 0x08018798` 战争之外 COM 主调度和城市命令 planner；
+源码明确说明 `StrategicAI._decide_*` 仍是 policy placeholder，这个边界过去没有完整进入
+任务清单。先闭合 planner 的一个连续阶段组，再统一运行相关 strategic focused、长期回归、
+source-only 受影响入口和文档更新。
+
+战场后续也必须按总账中的 ranged、fire、六个 trick picker、precontact movement、撤退、
+HCOM outer tail 和 `0x080506E4` 决战 continuation 工作组连续推进，不再以“一个 picker +
+一次打包”作为单轮交付。任何边界都不得恢复默认目标、默认攻击、wait-to-attack 或其他
+自建 fallback。
+
+### 不要重查的战场边界
 
 不要重做已经闭合的 `0x08022FA8` 根 action priority、`0x08026BA0` enemy-side
 move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
@@ -339,12 +346,12 @@ move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
 
 下一轮调查顺序：
 
-1. 从现有 ladder 的真实 trace 选择第一个仍开放的攻击/计略 picker，不重查已闭合的
-   Q09、`0x08025BC0`、shared attack wrapper、自动单挑链或自动突击链。
-2. 只选择一个完整 body/caller/参数/候选/tie-break/失败返回/RNG 边界，建立
+1. 从总账领取 `0x0801A3A2 -> 0x08019FA8 -> 0x08018798` 非战争 COM planner 的连续阶段组，
+   不从战场 ladder 随机挑小 helper。
+2. 同一阶段组内固定完整 body/caller/参数/候选/tie-break/失败返回/RNG，建立
    ROM/Unicorn/raw focused matrix 后实现。
-3. 跑完整 battle gameplay、Q09、war-launch、save/schema、source-only、package 和四语言
-   battle flow/save-load，并同步唯一事实源、状态、任务与交接。
+3. 阶段组闭合时统一运行受影响 strategic focused、长期战略、source-only 入口和相称的
+   广泛回归，并同步总账、唯一事实源、状态、任务与交接。
 
 `0x0805815C -> 0x08058064` 同一 saved-next root 的 live selector-family 重分派已闭合；
 `0x08022FA8` 根行动优先级、`0x08027B3C` wait/readiness、`0x08026BA0` enemy-side
@@ -355,7 +362,10 @@ move/contact、friend-side `0x08026EC4`、escape `0x08025F30`、relocation `0x08
 battle/round/mode 的剩余结束语义仍开放。
 当前局部闭合不等于完整战场 AI 已完成。
 
-## 当前验证结果
+## 最近一次实现回归基线
+
+下列 gameplay/package 结果来自最近一个实现工作组；本轮只建立总账，不为文档改动重复
+运行整套打包。当前文档级验收和 source-only 实测写在 `TASKS.md`。
 
 本轮实际结果：
 

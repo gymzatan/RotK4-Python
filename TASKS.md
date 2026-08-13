@@ -7,9 +7,9 @@
 
 开始时：
 
-1. 阅读 `PROJECT_STATUS.md`、本文件和相关技术文档。
-2. 只选择一个主要闭合边界。
-3. 用该边界、预期证据、预计修改文件和验证命令替换“当前迭代”。
+1. 阅读 `PROJECT_STATUS.md`、`docs/REMAINING_BOUNDARIES.md`、本文件和相关技术文档。
+2. 从总账选择一个有共同依赖的连续工作组，不把单个小 helper 当作独立交付。
+3. 用该工作组、预期证据、预计修改文件和验证命令替换“当前迭代”。
 4. 确认同时启动的作业相互独立。
 
 进行中：
@@ -30,24 +30,22 @@
 
 ## 当前迭代
 
-- 本轮单一边界自动突击链
-  `0x080267EC -> 0x08024934 -> 0x08023D2C -> 0x0802975C` 已闭合；
-  未并行调查其他攻击/计略、日志、难度或策略比较项目。
-- scorer、picker、wrapper 的完整 ROM body hash、18 个 BL、direct caller、callback
-  pointer 和关键 literal 已固定；`EFFA/EFFC/EFFE/EFC8/FA42`、预构造候选顺序、
-  strict-first/zero-no-select、ratio clamp/head `3/2`、`12*trait` RNG、
-  `EFB6/EFB7/F450` 有符号回合门和全部零返回均有 focused fixture。
-- generic 自动突击实现已替换为地址对应的精确短路链；成功仅把显式 candidate 桥接给
-  `0x0802975C`，伤害、runtime-B action-end、cost、击破和可选追击位移由下层所有，
-  wrapper 不清 route-work。玩家手动突击不执行 COM scorer，缺 target 时零 RNG、
-  零状态变化返回，不生成默认目标。
-- 实际验证：focused auto-charge 与 ROM anchors 通过；battle gameplay `113/113`、
-  Q09 `6/6`、war launch `210`、strict save/schema `4/4`、四语言交互与战斗存取、
-  tracked Python compile `110/110`、package reproducibility `4/4` 全部通过。
-  source-only 保持真实边界 `13/19`，失败六项未变，未添加 fixture 或 fallback。
-- 下一轮只从现有 ladder 的真实 trace 选择一个仍开放的攻击/计略 picker；不得重查
-  Q09、`0x08025BC0`、shared attack、自动单挑或自动突击链，也不得把当前局部闭合
-  外推为整个战场 COM 已完成。
+- 本轮只建立整部 ROM 重建的完整剩余边界总账，不修改 gameplay 实现。
+- 已交叉审计唯一技术事实源、`PROJECT_STATUS.md`、战略/战场状态文档、源码中的
+  placeholder/条件性 pending surface、当前回归红项和外部 fixture 前置条件。
+- 完整总账写入 `docs/REMAINING_BOUNDARIES.md`；战略非战争 COM、玩家战略命令、
+  战争/战后、玩家战场行动、战场 COM、日志、难度、UI/硬件、音频、存档/RNG、
+  外部策略和验证基础设施都必须从该总账领取，不再允许计划外闭合。
+- 当前 source-only 实测仍为 `13/19`。六个失败入口已定位为 playthrough、RNG、WRAM、
+  save payload 和 manual parity 的确定性漂移，以及 quality corpus 的连带失败；本轮不为
+  提高计数修改 expected hash。
+- 总账现有 `140` 个可勾选验收项，分布于战略 COM/势力生命周期、年度/月度与玩家命令、
+  战争、玩家战场行动、战场 COM、日志、难度、UI/硬件/音频、runtime/save/RNG、外部策略、
+  验证红项和全 ROM 未知边界消除；这些是验收项，不等于 `140` 个独立提交。
+- 文档级实测：`git diff --check` 无错误；本轮 `13` 份 Markdown 的 `19` 个本地文档链接
+  无缺失；tracked/changed 禁入扩展名和仓库中的私人绝对路径均为 `0`。扫描到的两个
+  `__pycache__` 和一个本地 `saves` 目录均受 `.gitignore` 排除，未删除用户数据，也不进入提交。
+- 本轮不运行与文档无关的完整 gameplay/package 回归。
 
 ## 协作仓库状态
 
@@ -58,6 +56,11 @@
 - 禁止把旧工作区批量复制进本仓库。
 
 ## 开放任务
+
+完整、可勾选且具验收规则的开放任务只维护在
+[`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md)。任何后续工作必须先从
+该总账领取；下列章节仅是当前几个高层工作组的辅助摘要，不能据此省略总账中的战略
+非战争 COM、玩家命令、战争结算、runtime/save/RNG、UI/硬件、音频或验证基础设施边界。
 
 ### 实现独立城市转属事件与干净日志
 
@@ -117,8 +120,9 @@ scenario random setup，不是 candidate table。
 
 状态：根 action-class priority、enemy-side `0x08026BA0`、friend-side `0x08026EC4`、
 共用候选器、`0x08025BC0` 接敌移动、escape `0x08025F30`、current-cell relocation
-`0x080260CC`、shared attack `0x08026944(flag)` 和 shared auto duel
-`0x08026A84 -> 0x08024984 -> 0x08023EC4 -> 0x0802AA98` 已闭合；其余下层仍使
+`0x080260CC`、shared attack `0x08026944(flag)`、shared auto duel
+`0x08026A84 -> 0x08024984 -> 0x08023EC4 -> 0x0802AA98` 和自动突击
+`0x080267EC -> 0x08024934 -> 0x08023D2C -> 0x0802975C` 已闭合；其余下层仍使
 子系统级开放。
 
 所需工作：
@@ -126,13 +130,12 @@ scenario random setup，不是 candidate table。
 - `SET_TURNTBL -> current-mode auto/delegated runner` 的模式顺序、候选稳定降序、
   skip gate 和 readiness action-end 已闭合；继续闭合其余 `HCOM_SYORI` 外层尾部。
 - 保持 `0x08022FA8` 三颗 precheck、class/primary 分流和五条 ladder 的已闭合顺序；
-  继续收口各 wrapper 的候选、评分与 apply 返回。
-- Q09 的原生脱离接触分支与受阻接触攻击夹具已闭合；继续定位下一个未闭合的攻击/计略
-  picker，不把场景活跃度当作 ROM 规则证据。
-- 继续重建尚未覆盖 wrapper 的移动目的地与路线评分。
-- 重建攻击、计略目标选择和 tie-break。
-- 重建撤退、待机、失败和 battle-end 分支。
-- 验证每个分支的 RNG 消耗。
+  其余工作按总账的远程/发石、火计与六计略、precontact movement、撤退、HCOM tail、
+  决战 continuation 连续工作组收口。
+- Q09 的原生脱离接触分支与受阻接触攻击夹具已闭合；不得把它或自动突击、自动单挑、
+  shared attack 重新包装成新调查项。
+- 每个未勾选工作组统一证明候选、评分、apply、失败、tie-break 和 RNG，不把场景活跃度
+  当作 ROM 规则证据。
 
 验收条件：
 

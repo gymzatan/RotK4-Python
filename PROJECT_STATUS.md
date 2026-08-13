@@ -57,7 +57,7 @@
 | CITY 四领域 policy editor | 在声明 editor 范围内闭合 | 开发、治水、商业、技术的投资/武将编辑 | COM 和外部策略如何选择领域 |
 | 年度经济与定时工作 | 已实现并有覆盖 | annual processor 和任务完成路径 | 完整事件呈现和难度盘点 |
 | 外交与计略命令 | 许多 command path 局部闭合 | native-address packet 和可执行命令面 | 完整 COM planner 和全部 presentation state machine |
-| 战略 COM turn entry | 作为 orchestration boundary 闭合 | shared COM world 调用 faithful COM entry | 内部 planner 仍不完整 |
+| 战略 COM turn entry | 入口局部闭合，非战争 planner 仍开放 | shared COM world 调用 faithful COM entry，部分 city-buffer/resource helper 可执行 | `0x0801A3A2 -> 0x08019FA8 -> 0x08018798` 完整选择仍未闭合，`StrategicAI._decide_*` 仍有 policy placeholder |
 | 战略 COM war launch chain | 局部闭合 | target-slot caller/cadence、长期 fixed-seed 变化、gate、target city、source city、formation staging | 模拟器逐月 target-slot 差分与完整战争选择 |
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map、移动、显式可选接触确认与目标选择 | mid-step 接触 UI 时点和每个 transient state 的模拟器对等 |
@@ -357,6 +357,16 @@ runtime 结果。
 - 正常玩家输出不显示内部地址和 diagnostic reason field。
 
 ## 开放的重建边界
+
+整部 ROM 的完整、可勾选剩余边界只维护在
+[`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md)。本节保留各子系统证据摘要，
+不能替代总账，也不能把旧 `post_boundary` 或 `boundary_count=0` 口径当成完成证明。
+
+特别需要纠正的是：开放范围不只包括 target planner、中立事件和战场 COM。
+`rom_free_csv_runtime/strategic_ai.py` 已明确把 `0x08018798` 城市命令 planner 之上的
+`StrategicAI._decide_*` 标为 policy placeholder；`0x0801A3A2/0x08019FA8` 非战争 COM
+主调度、资源平衡下层、玩家战略命令集成、战争结算、runtime/save/RNG、UI/硬件和音频
+呈现也都在总账中保持开放。
 
 ### 城市归属转换后的独立事件实现与日志
 
@@ -925,8 +935,9 @@ runtime 结果。
   raw slot 7 与 2C85C 七个 handler 已接入，但 primary 下层未因此整体闭合。
 - `0x080506E4` decisive-battle continuation、结果 presenter/side-switch 的完整上层
   结束语义；整个 `HCOM_SYORI` 尚未闭合。
-- 其余计略 picker 的 target selection、candidate order 和 tie-break。
-- 群攻、突击、远程、攻城与普通攻击 wrapper 的下层候选/失败返回对等。
+- 远程/发石与火计 wrapper 的 target selection、candidate order、tie-break、参数桥和
+  失败返回；一斉、自动突击、自动单挑、shared normal attack 的已闭合链不重查。
+- 伪报、同士讨、落石、混乱、连环、挑衅六个计略 picker 的完整候选、scorer 和失败分流。
 - retreat、final battle 和下层 failed-action behavior；root wait/action-end 已闭合。
 - 准确 RNG 消耗和顺序。
 - day/round termination 及其与 battle settlement 的交互。

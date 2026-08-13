@@ -773,8 +773,12 @@ wrapper 的非相邻路径才调用 `chance(0x41)`；challenge 接受结果保�
 自动 argmax。
 仍需继续精确确定：
 
-- 普通攻击、群攻、突击、火矢、弩、投石和攻城 wrapper 的下层候选与失败返回。
-- 火计、落石、混乱、连环、伪报、挑衅等 picker 的候选顺序与 tie-break。
+- 发石 `0x08024898 -> 0x08026638` 与弩射/火矢
+  `0x0802484C -> 0x080266E8` 的候选、评分、参数桥和失败返回。
+- 火计 `0x08024EC8 -> 0x0802709C(mode)`，以及落石、混乱、连环、伪报、
+  同士讨、挑衅 picker 的候选顺序、scorer、tie-break 和失败返回。
+- 一斉、自动突击、自动单挑和 shared normal attack 的已闭合链只做上层 integration
+  parity，不重新发明或调查已闭合 scorer。
 - 撤退或最终决战的剩余上层 continuation。
 
 ### 移动与路线评分
@@ -831,14 +835,13 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 
 ## 闭合顺序
 
-建议依赖顺序：
+完整依赖顺序以 `docs/REMAINING_BOUNDARIES.md` 为准。本文件只说明战略和战场两个
+子系统，不能用这里的局部顺序省略非战争 COM planner、玩家命令、战争结算、日志、
+难度、UI/硬件、存档/RNG、音频和验证基础设施。
 
-1. 剩余攻击/计略 picker 的目标、tie-break、失败返回；Q09 零攻击来源与受阻接触攻击
-   夹具已经闭合，不再重复调查。
-2. 独立城市转属事件本体与干净的玩家可见事件日志。
-3. 难度盘点。
-4. 外部策略最终化。
-5. 完整矩阵。
+战场内部先连续闭合远程/发石、火计与六个计略 picker，再处理其余 precontact
+movement、撤退、HCOM outer tail 和决战 continuation。Q09、shared attack、自动单挑和
+自动突击已经闭合，不再重复调查。
 
 Python target-slot 长期回归当前已完成六剧本 `216` 个月，五类
 slot/raw/chain invariant 均为 `0`；模拟器相同初态、相同 RNG 的逐月差分仍作为

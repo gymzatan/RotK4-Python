@@ -19,6 +19,10 @@ dump。
 
 ## 单一边界的证据包
 
+每个重建边界开始前必须归入 `REMAINING_BOUNDARIES.md` 的一个未勾选工作组。调查中
+发现的 caller、callee、字段或失败分支先登记为该项的子项；只有证明确实不属于现有
+工作组时，才先扩充总账和 `TASKS.md`，不得先实现再补计划。
+
 每个重建边界都应记录：
 
 - 入口地址和结束地址。
@@ -40,16 +44,17 @@ dump。
 
 ## 地址调查流程
 
-1. 确定需要解释的可见行为或运行时行为。
-2. 找到最近的已知地址或字符串 xref。
-3. 解码一个有界 call window。
-4. 枚举直接 caller 和下层 call。
-5. 把 raw field 追到稳定 structure helper。
-6. 确定 candidate 顺序、sentinel 和 RNG 行为。
-7. 条件允许时，与受控模拟器状态比较。
-8. 实现名称边界明确的 Python helper。
-9. 添加确定性 fixture。
-10. 更新当前状态、唯一技术事实源和相关技术文档。
+1. 从总账认领一个未勾选工作组，并在 `TASKS.md` 写明本轮连续范围。
+2. 确定需要解释的可见行为或运行时行为。
+3. 找到最近的已知地址或字符串 xref。
+4. 解码一个有界 call window。
+5. 枚举直接 caller 和下层 call。
+6. 把 raw field 追到稳定 structure helper。
+7. 确定 candidate 顺序、sentinel 和 RNG 行为。
+8. 条件允许时，与受控模拟器状态比较。
+9. 实现名称边界明确的 Python helper。
+10. 添加确定性 fixture。
+11. 更新总账、当前状态、唯一技术事实源和相关技术文档。
 
 ## 整部 ROM xref 纪律
 
