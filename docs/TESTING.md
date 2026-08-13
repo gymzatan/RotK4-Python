@@ -146,7 +146,7 @@ runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture �
 `0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
 100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
 occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
-当前 battle 结果为 `108/108`。strategic full entry 本轮通过前 `225` 项后停在第 `226/227`
+当前 battle 结果为 `109/109`。strategic full entry 本轮通过前 `225` 项后停在第 `226/227`
 项 `audit_active_war_slot_launch_decision_0808f1d8`：夹具没有物化 exact `0x1F8` bytes
 `0x0200F450` current-battle work；严格实现拒绝长度 `0`，不得补零掩盖。candidate/move-contact fixture
 新增固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造候选顺序、
@@ -156,7 +156,11 @@ atlas/terrain/readiness/friend-enemy/RNG 顺序、`0x08030F44` route/apply raw d
 `0x080259EC/0x08025F30` 的完整 body、BL、direct caller 和 literal；执行覆盖
 投影/同格/bitmap/敌友占位/兵科地形/成本/敌邻接、早停零 RNG、row-0 randomization、
 首方向 row freeze、多步局部预算、无路线、executor 失败透传，以及 runtime-A/B/global/
-route-work 差分。root strategy fixture 固定
+route-work 差分。relocation fixture 另固定 `0x080260CC..0x08026294` 的 `0x1C8`
+body、14 个 BL、唯一 caller、九个 literal，以及 `0x08026944..0x08026A84` body 与四个
+caller；执行覆盖 calm/wind row、六 gate 全扫描、首个通过项、`0xFF` 成本比较、无候选
+返回入口 readiness、二次投影、executor 成败、flag-0 normal attack、runtime-A/B/global/
+route-work 差分和两条 run-away continuation。root strategy fixture 固定
 `0x08022FA8` 与五条 `_LAST_WAIT_CHANCE` 的六段完整 body、逐 call-site BL、
 唯一 direct caller、battle-class/current-primary 分流和三颗 precheck 短路；执行另覆盖
 target/command 异常不转失败、无目标仍进 root 后 action-end，以及

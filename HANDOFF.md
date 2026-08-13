@@ -164,14 +164,14 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-下一轮从 `0x080260CC` current-cell relocation selector/apply 开始。其 wind/calm atlas
-候选已有静态说明，但 Python `_try_battle_ai_relocation_080260cc` 仍会刷新 readiness；必须
-先固定完整 body、全部 callers、逐 BL、输入 scratch、无风 RNG、风向 row、每个候选 gate、
-返回 `0xFF`/成功 apply、runtime-A/B/global 和 route-work 差分，再替换实现。
+下一轮从 `0x08026944(flag=1)` shared attack wrapper 开始。完整 `0x140` body、14 个 BL、
+四个 direct caller 已锁定；但目前只闭合 relocation 直接依赖的 flag-0 分支。必须沿 flag-1
+原生分支固定一斉攻击 gate、helper list、候选表重建、siege gate、移动接触、普通攻击、
+每个失败返回和 RNG 顺序，再替换现有 generic cooperative wrapper。
 
 不要重做已经闭合的 `0x08022FA8` 根 action priority、`0x08026BA0` enemy-side
 move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
-`0x080248E4/0x08024A5C/0x08024ACC`、E788、决斗结果桥
+`0x080248E4/0x08024A5C/0x08024ACC`、`0x080260CC`、`0x08026944(flag=0)`、E788、决斗结果桥
 或 DBFC 下层；也不要恢复最近敌军、固定一步、hex-distance 目标替代或普通攻击 fallback。
 
 当前已闭合的相邻边界：
@@ -298,14 +298,19 @@ move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
   最后把坐标与返回原样交给 `0x08030F44`。旧 `_best_step_away_from`、压力目标距离评分
   和 readiness refresh 已删除。完整 `0x19C/0x1D4` body、BL、callers/literal、所有
   step reject、早停/无路线/下层失败与 raw/route-work 差分均有 focused fixture。
+- `0x080260CC` 已执行原生 current-cell relocation：完整 `0x1C8` body、14 个 BL、
+  唯一 caller 与九个 literal 已固定；calm 随机 row 0、wind row 1..6，扫描全部六项并
+  只保存首个通过项。无候选返回入口 readiness 低字节；有候选二次投影后调用
+  `0x08030F44`，executor 返回零才调用 `0x08026944(0)`，最终返回 `0`。flag-0 已按
+  `0x080248E4 -> ATACK_ENEMY_NORMAL -> 0x08028CF0` 实现；flag-1 仍开放。
 
 下一轮调查顺序：
 
-1. 固定 `0x080260CC` 的完整 ROM body/callers/BL 与参数桥，区分 calm
-   `0x08023A4C -> row0` 和 wind `row 1..6`，确认它返回 move-code、apply 结果还是
-   `0xFF`，以及下层 `0x08030F44` 的准确调用点。
-2. 用 focused raw matrix 固定每个候选 gate、无方向、移动成功/失败、RNG、readiness、
-   runtime-A/B/global 与 route-work；删除 readiness refresh，不得补 fixed-step 或 nearest fallback。
+1. 沿 `0x08026944(flag=1)` 的完整反汇编固定 `0x0803F000/0x0805B670/0x08029784/`
+   `0x08029BD4/0x080408F4/0x0805BB6C/0x0804D658/0x08025BC0/0x08028CF0` 的参数桥、
+   条件优先级、返回值和 RNG；不得用 command target builder 猜测原生候选。
+2. 用 focused raw matrix 覆盖一斉成功/失败、无候选、siege、移动消费、普通攻击和所有
+   下层失败；固定 action log、runtime-A/B/global、route-work 与 action-end 所属 helper。
 3. Q09 另按真实动作来源调查：当前 TOP/TOP scene 不调用 `0x08026EC4`；首回合
    defection 是 `0x08022EE4 -> 0x08031CA8` promise-broken，随后 move 是 `0x08026BA0`，
    wait 是 `0x08027B3C`。先查清 0 攻击是否来自夹具地图/分支输入或仍开放 wrapper，再决定
@@ -315,8 +320,8 @@ move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
 
 `0x0805815C -> 0x08058064` 同一 saved-next root 的 live selector-family 重分派已闭合；
 `0x08022FA8` 根行动优先级、`0x08027B3C` wait/readiness、`0x08026BA0` enemy-side
-move/contact、friend-side `0x08026EC4`、escape `0x08025F30` 与三个 picker 也已闭合；
-`0x080260CC` relocation apply 以及 battle/round/mode 的剩余结束语义仍开放。
+move/contact、friend-side `0x08026EC4`、escape `0x08025F30`、relocation `0x080260CC`
+与三个 picker 也已闭合；`0x08026944(flag=1)` 以及 battle/round/mode 的剩余结束语义仍开放。
 当前局部闭合不等于完整战场 AI 已完成。
 
 ## 当前验证结果
@@ -338,7 +343,10 @@ focused 0x08026EC4:
 focused 0x080259EC/0x08025F30:
   full bodies, BL/callers/literals, step rejection matrix, random row/frozen direction,
   readiness/runtime-A/B/global/route-work and lower-return bridge: OK
-battle gameplay audit: 108/108 OK
+focused 0x080260CC/0x08026944(flag=0):
+  full bodies, BL/callers/literals, calm/wind rows, six-gate full scan, exact readiness return,
+  executor success/failure, normal attack and runtime-A/B/global/route-work: OK
+battle gameplay audit: 109/109 OK
 war launch matrix audit: checked=210 OK
 strict save/schema regression: 4/4 OK
 four-language battle save/load audit: OK
@@ -397,7 +405,7 @@ gba_turn_regression.py --target-slots:
 
 `gba_strict_verify.py` 全入口仍会在既有、与本轮无关的 smoke 前置条件失败：
 `battle_init_smoke()` 缺 `city_toboku/city_sanzoku`，`battle_contact_smoke()` 缺
-`0x0805C194` 所需 materialized linked-root id。不要把 108/108 focused/full gameplay
+`0x0805C194` 所需 materialized linked-root id。不要把 109/109 focused/full gameplay
 通过写成 strict smoke 全入口已通过，也不要在 smoke 中补默认城市字段或 linked root。
 
 ## 常用命令

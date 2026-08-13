@@ -12871,22 +12871,59 @@ return 0
           its adjacent city chain for the `0x80` city-list shell, preserving the
           native owner-force / neutral-force tests and recording the scan trace.
   - `0x080260CC()`：
-      - **auto-strategy movement / relocation selector returning `0xFF` on no-consume**
-    - exact flow：
-      - `battle_work[4] == 2` 时先跑 `0x08023A4C()`，再把 candidate list base 指到 `0x0200EFD0`
-      - 其他情况按 `battle_work[3]` 取 `0x0200EFD6 + mode * 6`
-      - 顺序扫描 6 个候选格；逐项要求：
+    - ROM 静态边界：
+      - `0x080260CC..0x08026294`，共 `0x1C8` bytes，SHA-256
+        `74ed2ef6c8575010a7b2bfe2aaaf07db36073bc2e7a9ac3ec057727bf23d8c6c`
+      - 全 ROM 唯一 direct caller 是 `0x08022EAE`
+      - 14 个 BL 依次为：
+        `0x08023A4C`、`0x0805B044`、`0x0805A780`、`0x0803F7B8`、
+        `0x0803E8EC`、`0x0803E028`、`0x0803EC88`、`0x0805BA64`、
+        `0x0805C6D0`、`0x0802E2A4`、`0x0805A780`、`0x0803F7B8`、
+        `0x08030F44`、`0x08026944`
+      - literal 固定读取 `0x0200F450`、`0x0200EFD0/0x0200EFD6` 和 selected
+        `0x0200FA3C`；函数没有显式参数
+    - exact selector/apply：
+      - `battle_work[4] == 2` 时先跑 `0x08023A4C()`，使用随机化 row 0；否则要求
+        `battle_work[3]` 为 `0..5`，使用 row `1..6`
+      - 入口先以 `0x0805B044(selected)` 读取 linked-root readiness 低字节，并保持为
+        本次扫描与无候选返回值；函数不刷新或补足 readiness
+      - 严格扫描方向 row 的全部六项，即使已经找到首个通过项也继续执行后续 gate；只有
+        第一个通过项会保存为最终方向
+      - 每项重新经 `0x0805A780` 读取当前 XY，然后依次要求：
         - `0x0803F7B8(x, y, move_code) != 0`
         - `0x0803E8EC(x, y) == 0`
         - `0x0803E028(x, y) == 0`
-        - terrain type `5` 时还要过 `0x0805BA64(current_selected)`
-        - terrain type `0x0F` 时还要过 `0x0805C6D0(current_selected)`
-        - `0x0802E2A4(x, y) <= current_move_byte`
-      - 移动失败时会回 `0x08026944(0)`；caller `0x08022E78()` 只把它当成 sentinel family：`ret != 0xFF`
-    - 目前最稳的 preserved-label 边界是：
+        - terrain type `5` 时 `0x0805BA64(selected) == 0`
+        - terrain type `0x0F` 时 `0x0805C6D0(selected) != 0`
+        - `0x0802E2A4(x, y) <= entry_readiness_u8`
+      - 不存在独立的 `cost == 0xFF` reject；当 readiness 也是 `0xFF` 时，成本
+        `0xFF` 仍通过比较
+      - 六项均失败时，返回 **入口 readiness 低字节**，不是合成 `0xFF`。caller
+        `0x08022E78` 截成 u8 后以 `ret != 0xFF` 判定已消费；因此无候选/readiness `7`
+        会终止 precheck，只有无候选/readiness `0xFF` 才继续 `0x0802646C`
+      - 有候选时重新读取 XY、再次投影并调用 `0x08030F44(target_x,target_y)`；executor
+        返回零时追加调用 `0x08026944(0)`，随后无论两个下层结果如何都返回 `0`
+    - 直接依赖 `0x08026944(0)` 已在声明范围内闭合：
+      - `0x08026944..0x08026A84` 共 `0x140` bytes，SHA-256
+        `6c8e7c25d4cd950e487b784771b17052b13819a499c7c127a9eba9d470585815`
+      - flag `0` 跳过一斉攻击分支；先用 `0x080248E4(selected)` 从
+        `0x08023050 -> 0x020106A8` 预构造敌军表选目标，无目标或 selected 为冲车/发石车
+        时返回 `0`，否则显示 `ATACK_ENEMY_NORMAL`、调用
+        `0x08028CF0(selected,target)` 并返回 `1`
+      - flag `1` 的一斉/移动接触/普通攻击完整分流仍开放，不能把 flag `0` 的闭合扩大成
+        整个 `0x08026944`
+    - 最小 Unicorn 实际执行 ROM body 已确认五个分支：无候选/readiness `7` 返回 `7`；
+      无候选/readiness `0xFF` 返回 `0xFF`；候选且 executor 成功返回 `0`；候选且
+      executor 失败会以 `r0=0` 调 `0x08026944` 后返回 `0`；calm 会先调用
+      `0x08023A4C` 再扫描
+    - raw ownership：selector 本身不写 runtime-A/B、battle global 或 route-work；成功
+      `0x08030F44` 路径只由下层写 selected runtime-B `+0x0A/+0x0B`、linked-root
+      `+0x16` 和 `+0x1A`，runtime-A 与 `0x02013500` 不变，route-score work 被建立并
+      保留，不执行自建 cleanup
+    - preserved-label 边界：
       - `0x08025F30` = `MOVE_TO_ESC_CHKMOVE`
       - `0x08026BA0` downstream = `MVATK_ENEMY_* / MVDEF_FRIEND_*` move-and-contact family
-      - **auto-strategy movement / relocation selector feeding shared move executors such as `0x08030F44`**
+      - `0x08026944(0)` = `ATACK_ENEMY_NORMAL`
   - `0x08022EE4()`：
     - 当前已能 exact 到 **targeted strategy selector**：
 
@@ -17941,7 +17978,20 @@ if battle_work[4] == 2:          # 無風 / calm
     dir_list_base = 0x0200EFD0   # randomized row0
 else:
     dir_list_base = 0x0200EFD6 + battle_work[3] * 6
+
+entry_readiness = u8(0x0805B044(0x0200FA3C))
+scan all six directions, retaining only the first accepted direction
+if no direction was accepted:
+    return entry_readiness
+
+target = project(current_xy, accepted_direction)
+if 0x08030F44(target.x, target.y) == 0:
+    0x08026944(0)
+return 0
 ```
+
+`0x08022E78` 只在该返回值截成 u8 后等于 `0xFF` 时继续 run-away；它不是普通的
+“无候选 sentinel”。
 
 #### `0x0802709C(mode)`（auto 火計 placement wrapper）
 
@@ -19981,11 +20031,13 @@ GBA ROM instead of Python-side procedural shells.
   根调度只接受 scratch `0x0200EFBE`，不再寻找最近敌军。focused raw diff 固定
   runtime-B `+0x0A/+0x0B/+0x16/+0x1A` 写入、runtime-A/global 不变与 route-work
   保留；friend-side `0x08026EC4` 双角色 wrapper 也已接入，ROM-anchored battle
-  gameplay 当前为 `108/108`。escape `0x08025F30` 也已执行原生
+  gameplay 当前为 `109/109`。escape `0x08025F30` 也已执行原生
   `0x08023A4C -> 0x0200EFD0 -> 0x080259EC -> 0x08030F44` 链，不再使用压力目标
-  距离或 readiness refresh。
-- 战场 COM 仍未整体闭合：`0x080260CC` relocation apply、其余攻击/计略 picker 和
-  上层结束语义仍开放。Q09 保持红色，当前实际为命令用例
+  距离或 readiness refresh。current-cell `0x080260CC` 也已执行原生 calm/wind row、
+  六项完整扫描、入口 readiness 返回、二次投影、`0x08030F44` 和失败后的
+  `0x08026944(0)`；flag-0 只走 `0x080248E4 -> ATACK_ENEMY_NORMAL -> 0x08028CF0`。
+- 战场 COM 仍未整体闭合：`0x08026944(flag=1)`、其余攻击/计略 picker 和上层结束
+  语义仍开放。Q09 保持红色，当前实际为命令用例
   `11/11`、scene actions `30`、attacks `0`。该双单位 TOP/TOP 场景不调用
   `0x08026EC4`；首个 `defection` 的直接来源是已建模的根前检
   `0x08022EE4 -> 0x08031CA8` promise-broken 分支，后续 move/wait 来自
@@ -20000,6 +20052,7 @@ GBA ROM instead of Python-side procedural shells.
   low-strength move-to-escape, `0x08022B60 -> 0x0802646C` low-strength
   no-escape run-away, `0x08022E78 -> 0x080311A4` current-cell fire clear,
   `0x08022E78 -> 0x080260CC -> 0x08030F44` current-cell relocation,
+  `0x080260CC -> 0x08026944(0) -> 0x080248E4/0x08028CF0` executor-failure normal attack,
   `0x08022E78 -> 0x0802646C` current-cell run-away,
   `0x08057AA8 -> 0x08057944 -> 0x0805746C` retreat-city auto-select/apply,
   `0x0805746C -> 0x08057130/0x080571C8 -> 0x081E4A60` pursuit supply-transfer,

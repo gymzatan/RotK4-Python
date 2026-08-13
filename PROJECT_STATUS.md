@@ -894,6 +894,12 @@ runtime 结果。
   randomization、首方向 row freeze、逐步成本/敌邻接 gate，再把最终坐标和返回交给
   `0x08030F44`。focused raw diff 固定 runtime-B `+0x0A/+0x0B/+0x16/+0x1A`、
   runtime-A/`0x02013500` 不变和 route-work 保留。
+- current-cell relocation `0x080260CC` 已在声明范围内闭合：完整 `0x1C8` body、
+  14 个 BL、唯一 caller 与九个 literal 已锁定；calm 随机 row 0、wind row 1..6、
+  六候选全扫描/首项保留、入口 readiness 返回、二次投影和 `0x08030F44` apply 已可执行。
+  无候选不合成 `0xFF`；只有入口 readiness 本来就是 `0xFF` 才继续 run-away。executor
+  返回零时调用的 `0x08026944(0)` 已按 `0x080248E4 -> ATACK_ENEMY_NORMAL ->
+  0x08028CF0` 实现，未把 flag-1 generic cooperative 行为混入。
 
 开放的子系统行为：
 
@@ -904,8 +910,8 @@ runtime 结果。
   raw slot 7 与 2C85C 七个 handler 已接入，但 primary 下层未因此整体闭合。
 - `0x080506E4` decisive-battle continuation、结果 presenter/side-switch 的完整上层
   结束语义；整个 `HCOM_SYORI` 尚未闭合。
-- `0x080260CC` current-cell relocation selector/apply；ROM 候选序已有静态说明，但
-  Python apply 仍含 readiness refresh 近似，尚未按完整 body/raw diff 封口。
+- `0x08026944(flag=1)` shared attack wrapper；relocation 直接依赖的 flag-0 普通攻击
+  分支已经闭合，但一斉攻击、移动接触、普通攻击选择与失败返回尚未按完整分支矩阵封口。
 - 其余计略 picker 的 target selection、candidate order 和 tie-break。
 - 群攻、突击、远程、攻城与普通攻击 wrapper 的下层候选/失败返回对等。
 - retreat、final battle 和下层 failed-action behavior；root wait/action-end 已闭合。
@@ -984,7 +990,7 @@ runtime 结果。
   `audit_active_war_slot_launch_decision_0808f1d8`；fixture 缺 exact `0x1F8` bytes
   `0x0200F450` current-battle work，严格 `0x080969F0` 前置条件拒绝长度 `0`。该红项
   不属于本轮 battle escape 改动，也未用补零或 fallback 绕过。
-- ROM-anchored battle gameplay audit：`108/108`；candidate/move-contact fixture
+- ROM-anchored battle gameplay audit：`109/109`；candidate/move-contact fixture
   固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造顺序、评分、严格
   argmax 与零分返回，`0x0802CB60` siege projection，`0x08025BC0` 的 42-byte atlas、
   terrain/readiness/friend-enemy/RNG 次序、`0x08030F44` apply 差分，以及根 target
@@ -993,7 +999,10 @@ runtime 结果。
   消费/失败出口和 no-target wait 的 runtime-B `+0x16` raw diff；escape fixture 固定
   `0x080259EC/0x08025F30` 完整 body、BL/callers/literals、所有 step reject、row-0
   randomization、首方向 row freeze、局部预算、无路线/下层失败和 runtime-A/B/global/
-  route-work 差分；root/五 ladder
+  route-work 差分；relocation fixture 固定 `0x080260CC` 的 `0x1C8` body、14 个 BL、
+  唯一 caller、九个 literal、calm/wind row、六 gate 全扫描、无候选返回入口 readiness、
+  二次投影、`0x08030F44` 成败和 `0x08026944(0)` flag-0 normal attack，并覆盖
+  runtime-A/B/global/route-work 与两条 run-away continuation；root/五 ladder
   fixture 继续固定六段完整 body、逐 BL/direct caller、
   battle-class/current-primary 分流、三 precheck 短路、严格异常传播和 `0x08027B3C`
   repair/no-repair readiness raw 差分；高层决斗 fixture 继续固定
@@ -1139,7 +1148,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `108/108`、四语言 interactive flow 和
+- battle gameplay `109/109`、四语言 interactive flow 和
   四语言 battle save/load audit 通过；全部 110 个受版本控制 Python 文件的 in-memory
   compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。

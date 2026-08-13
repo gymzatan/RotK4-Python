@@ -745,10 +745,13 @@ consume、normal contact 和 siege return-zero；raw `0x08024ACC` 不包含仅�
 `0x08022B60` caller 的 `0x08009040` 势力首将压力翻倍。`0x08025F30` escape apply
 也已闭合：它不读取 pressure target，而是无条件随机 row 0，首个通过 `0x080259EC`
 的方向固定后续 atlas row，以 linked-root readiness 作为只读局部预算，最后把坐标与
-返回值交给 `0x08030F44`。仍需继续精确确定：
+返回值交给 `0x08030F44`。current-cell `0x080260CC` 也已闭合：calm 随机 row 0、
+wind row 1..6、六候选全部扫描并只保留首个通过项；无候选返回入口 readiness 低字节，
+只有该值为 `0xFF` 才继续 run-away；有候选时二次投影并调用 `0x08030F44`，下层返回零
+再调用已精确化的 `0x08026944(0)` 普通攻击分支。仍需继续精确确定：
 
-- `0x080260CC` current-cell relocation 的完整 selector/apply 写回；当前 Python 仍有
-  readiness refresh 近似。
+- `0x08026944(flag=1)` 的一斉攻击、移动接触、普通攻击选择和失败返回；flag-0 的局部
+  闭合不代表整个 wrapper 已闭合。
 - 普通攻击、群攻、突击、火矢、弩、投石和攻城 wrapper 的下层候选与失败返回。
 - 火计、落石、混乱、连环、伪报、挑衅等 picker 的候选顺序与 tie-break。
 - 撤退或最终决战的剩余上层 continuation。
@@ -809,7 +812,7 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 
 建议依赖顺序：
 
-1. `0x080260CC` current-cell relocation apply 与剩余攻击/计略 picker 的目标、tie-break、失败返回。
+1. `0x08026944(flag=1)` 与剩余攻击/计略 picker 的目标、tie-break、失败返回。
 2. 独立城市转属事件本体与干净的玩家可见事件日志。
 3. 难度盘点。
 4. 外部策略最终化。
