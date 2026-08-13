@@ -756,6 +756,14 @@ wind row 1..6、六候选全部扫描并只保留首个通过项；无候选返�
 siege 零写返回 `0`；一斉、移动和 normal 返回 `1`。任何非零 movement return 都进入
 normal tail，ROM 没有额外补救。focused raw matrix 已固定双方 runtime-B、RNG、位置、
 route-work 和 action-end 的下层 ownership，wrapper 不清 route-work、不添加 fallback。
+自动单挑也已沿同一候选表闭合：`0x08026A84` 先执行 EFB8、broken/mole、EFB0/EFBA
+门，再由 `0x08024984` 写 EFFA/EFFC/EFFE 并把 `0x08023EC4` callback 交给
+`0x08023B54`。scorer 按单将 flag、`chance(0x46)`、目标根兵力、目标平均武力与
+actor 最大武力加 `rand(10)` 过滤，再以
+`0x0802AA98 = u16(wait_ratio² + martial_ratio*160)` 返回三段 score band 内的值。
+wrapper 的非相邻路径才调用 `chance(0x41)`；challenge 接受结果保持显式 UI 输入，
+不从玩家/COM 身份或属性推断。玩家目标列表与自动 scorer 已分离，缺少 target 时不
+自动 argmax。
 仍需继续精确确定：
 
 - 普通攻击、群攻、突击、火矢、弩、投石和攻城 wrapper 的下层候选与失败返回。

@@ -12422,6 +12422,35 @@ else:
 return score
 ```
 
+        - 其中 `0x0802AA98(actor, candidate)` 不是属性差绝对值，也不是可调权重；
+          它把 target 放在 `0x08071278` 的 lhs、actor 放在 rhs，exact 为：
+
+```text
+target_wait = u8(0x0805B0D8(candidate))
+actor_wait = u8(0x0805B0D8(actor))
+wait_ratio = u8(0x08071278(target_wait, actor_wait))
+
+target_martial = u8(0x0805B380(candidate))
+actor_martial = u8(0x0805B380(actor))
+martial_ratio = u8(0x08071278(target_martial, actor_martial))
+
+return u16(wait_ratio * wait_ratio + martial_ratio * 160)
+```
+
+          - `0x08071278(lhs, rhs)` 仍是 `lhs==rhs==0 -> 50`，否则
+            `clamp(floor(lhs*100/(lhs+rhs)), 1, 99)`；因此这里比较的是两组比例，
+            不是差值
+          - `0x0802AA98..0x0802AB38` 共 `0xA0` bytes，SHA-256 =
+            `9c7acb25e90ff8ecce5bfac9673665b33c08eb21f22d20a652179f97f6d245fe`
+          - 六个 BL 依序为：
+
+```text
+0802AAB2->0805B0D8  0802AAC0->0805B0D8  0802AACA->08071278
+0802AADE->0805B380  0802AAEC->0805B380  0802AAF6->08071278
+```
+
+          - 唯一 direct BL caller 是 `0x08023FD6`
+
           - **`一騎討ち` gate 通过后的 duel-target suitability scorer；按 unit-size / troop / effective-martial / `0x0802AA98` score band 过滤 candidate，并返回非零 score 供 `0x08023B54` 做 argmax**
       - `0x08026A84()` = shared auto `FIGHT_ENEMY` wrapper
         - exact flow：
@@ -12455,6 +12484,67 @@ return 1
 
         - 因而工程上最稳的读法是：
           - **shared auto `一騎討ち` consume wrapper over `0x08024984`，再叠 relation / RNG / side gate**
+        - 固定 ROM 证据：
+          - `0x08023EC4..0x08024054` 共 `0x190` bytes，SHA-256 =
+            `0f25b417c4f93b44320cd7a728eb22309d577dcab343f18866f4818203946df3`
+          - scorer 的十三个 BL 依序为：
+
+```text
+08023EDA->0802CB60  08023EEE->0802C500  08023F0C->08040BC0
+08023F1A->0805BEA8  08023F2C->0805A6B8  08023F36->0805C0DC
+08023F5A->08071468  08023F70->0805A6B8  08023F7A->0805ACF8
+08023F9A->0805B380  08023FA8->0805B420  08023FB0->08071500
+08023FD6->0802AA98
+```
+
+          - `0x08023EC4` 没有 direct BL caller；`0x08024A44 = 0x08023EC5`
+            作为 callback pointer 交给 `0x08023B54`
+          - `0x08024984..0x08024A5C` 共 `0xD8` bytes，SHA-256 =
+            `c242313578c58f7ddae69373fadfca046745776d1daeef98cca8ec541c6cdad4`
+          - picker 的五个 BL 依序为：
+
+```text
+0802499C->08006AF4  080249D2->0805B4A4  08024A02->0805B180
+08024A20->08023B54  08024A36->0805A6B8
+```
+
+          - picker 唯一 direct BL caller 是 `0x08026AF6`
+          - `0x08026A84..0x08026BA0` 共 `0x11C` bytes，SHA-256 =
+            `c93fa601c6acf2d3a7dac27733e42545716776190f61e907db64267479795a8d`
+          - wrapper 的九个 BL 依序为：
+
+```text
+08026AA6->08008F4C  08026AB8->08008F24  08026AF6->08024984
+08026B20->0802CB60  08026B34->0802C500  08026B4A->08071468
+08026B5C->0805BD48  08026B74->08070924  08026B82->0802B3B8
+```
+
+          - wrapper 的全部 direct BL caller 是 `0x08022666`、`0x080228C2`、
+            `0x08022978`、`0x08022AF2`
+          - scratch、threshold、callback、label 和 `0xFFFF` literal 已由
+            `battle_gameplay_audit.py` 逐 word 固定；其中 label pointer 是
+            `0x08026B8C = 0x080D9860`
+        - Python 可执行边界：
+          - 玩家 `gba_battle_duel_targets` 只枚举 `0x0802C500` 允许的显式目标，
+            不调用 auto scorer、不消耗 RNG，也不在缺少 target 时自行 argmax
+          - COM 路径由 `_battle_ai_duel_target_picker_08024984` 写出
+            `EFFA/EFFC/EFFE` trace，按 `0x020106A8` 原顺序调用 exact
+            `0x08023EC4`；`0x08023B54` 仍按 strict `>` 保留第一个最大值
+          - `0x08023EC4` 只在单将路径调用 `chance(0x46)`，通过该门和兵力门后才
+            调 `rand(10)`；wrapper 只在 `relation != 1` 调 `chance(0x41)`，且仅当
+            该 chance 非零时才读 `0x0805BD48`
+          - `0x0802B3B8 -> 0x0802AFBC` 的 UI 接受/拒绝结果不从玩法状态推断；
+            成功进入 handler 前必须由
+            `BattleState.next_ai_duel_handler_call_0802b3b8` 显式提供
+            `duel_challenge_accepted_0802afbc`，使用一次后清空
+          - 挑战被拒绝时 wrapper 仍返回 `1`、记录一次 duel action，但不调用 duel
+            resolver，runtime-A/B、battle global、init-work、位置、朝向、兵力和
+            route-work 均不变；接受后的写入归属于 `0x0802B3B8` 下层，不伪装成
+            wrapper direct write
+          - focused matrix 覆盖 scorer 的 availability、单将 flag、`0x46` RNG、兵力、
+            武力+`rand(10)`、三段 score band，picker 的三个 prefilter/no-score/root
+            normalize，以及 wrapper 的全部 gate、非相邻 chance/side 短路、显式
+            challenge 输入和拒绝 challenge 的真实 state diff
       - `0x08026EC4(officer)` = shared friend-side mirrored `MVDEF_FRIEND_*` wrapper
         - exact flow：
 
@@ -20113,7 +20203,7 @@ GBA ROM instead of Python-side procedural shells.
   根调度只接受 scratch `0x0200EFBE`，不再寻找最近敌军。focused raw diff 固定
   runtime-B `+0x0A/+0x0B/+0x16/+0x1A` 写入、runtime-A/global 不变与 route-work
   保留；friend-side `0x08026EC4` 双角色 wrapper 也已接入，ROM-anchored battle
-  gameplay 当前为 `111/111`。escape `0x08025F30` 也已执行原生
+  gameplay 当前为 `112/112`。escape `0x08025F30` 也已执行原生
   `0x08023A4C -> 0x0200EFD0 -> 0x080259EC -> 0x08030F44` 链，不再使用压力目标
   距离或 readiness refresh。current-cell `0x080260CC` 也已执行原生 calm/wind row、
   六项完整扫描、入口 readiness 返回、二次投影、`0x08030F44` 和失败后的
@@ -20128,7 +20218,7 @@ GBA ROM instead of Python-side procedural shells.
   work `0x0200F3EC + 0x46..+0x61`，阻断守方五个空邻格并保留唯一敌占接触格，迫使
   selector 原生返回 `0xFF` 后进入既有攻击尾。当前命令用例
   `11/11`、scene actions `30`、attacks `1`、moves `1`、expected `6/6`，manifest
-  `a906069046c89c8a5588418df40d60ded5d3c7a49133c37172ce5147460a4e3f`。
+  `cf7a0947cfbb71116e00f88b7051fafefdc868e7cec3b3bc8ada7e8557abfbfd`。
 - `0x08022FA8` 的 post-precheck dispatch 已按 runtime-B battle class、
   current-work mode side 和 `selected == 0x0200EFBC` 三项精确分流；不再用
   linked-root identity 猜 TOP/ZAKO。root/五条 ladder 的完整 body、BL 与 direct

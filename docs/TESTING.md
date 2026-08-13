@@ -146,7 +146,7 @@ runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture �
 `0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
 100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
 occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
-当前 battle 结果为 `111/111`。strategic full entry 本轮通过前 `225` 项后停在第 `226/227`
+当前 battle 结果为 `112/112`。strategic full entry 本轮通过前 `225` 项后停在第 `226/227`
 项 `audit_active_war_slot_launch_decision_0808f1d8`：夹具没有物化 exact `0x1F8` bytes
 `0x0200F450` current-battle work；严格实现拒绝长度 `0`，不得补零掩盖。candidate/move-contact fixture
 新增固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造候选顺序、
@@ -162,7 +162,17 @@ caller；执行覆盖 calm/wind row、六 gate 全扫描、首个通过项、`0x
 返回入口 readiness、二次投影、executor 成败、flag-0 normal attack、runtime-A/B/global/
 route-work 差分和两条 run-away continuation。shared-attack fixture 再锁定 14 个 BL、
 十个 literal、八条 flag-0/flag-1 控制路径，以及 real no-target/siege/movement/normal/一斉
-的 runtime-A/B/global/route/position/RNG/action-end ownership。root strategy fixture 固定
+的 runtime-A/B/global/route/position/RNG/action-end ownership。auto-duel fixture 固定
+`0x08026A84/0x08024984/0x08023EC4/0x0802AA98` 四段完整 body hash、33 个 BL、
+direct caller、callback pointer 和 scratch/threshold/label literal；执行覆盖 scorer 的
+availability、单将 flag、`chance(0x46)`、兵力、平均武力加 `rand(10)`、三段 score
+band，picker 的低 EFB0/武力、trait floor、linked max B17、零分和 linked-root
+normalize，以及 wrapper 的 EFB8、broken/mole、EFB0/EFBA、contact、非相邻
+`chance(0x41)`/side 和 challenge 输入短路。live fixture 固定
+`0x0802AA98 = u16(wait_ratio² + martial_ratio*160) = 5060`、RNG 顺序
+`chance(0x46) -> rand(10)`，并证明拒绝 challenge 仍消耗动作但不写 runtime-A/B、
+battle global、位置、兵力或 route-work；玩家显式目标列表另证明零 RNG、无默认 argmax。
+root strategy fixture 固定
 `0x08022FA8` 与五条 `_LAST_WAIT_CHANCE` 的六段完整 body、逐 call-site BL、
 唯一 direct caller、battle-class/current-primary 分流和三颗 precheck 短路；执行另覆盖
 target/command 异常不转失败、无目标仍进 root 后 action-end，以及
@@ -514,7 +524,7 @@ lower/higher matrix 固定该行为。Q09 quality fixture 另显式物化 `0x080
 同步写入 exact current-city work `+0x46..+0x61`，将守方五个空邻格置位、保留唯一
 敌占接触格，不添加默认攻击。当前 11 个 command case
 全部通过，scene loop 为 30 个动作、1 次攻击、1 次移动，expected `6/6`，manifest
-`a906069046c89c8a5588418df40d60ded5d3c7a49133c37172ce5147460a4e3f`。
+`cf7a0947cfbb71116e00f88b7051fafefdc868e7cec3b3bc8ada7e8557abfbfd`。
 blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
 两次 RNG 和 occupancy rebuild，缺失 saved table 时仍严格拒绝，不得用 fresh 分支、
 零表或 fallback 代替。
@@ -637,8 +647,8 @@ exact `0x1F8`，短块不得被补零。回归同时把两个 legacy Optional �
 `68/68`、entrypoints `13/19`。Q09 已通过，剩余六项需要本地 fixture 或仍有既有
 期望边界；source-only 入口总返回码仍为 `1`。package reproducibility `4/4`，zip size
 `3201144`、SHA-256
-`ad7fa872d8b0811ab1b499e9b07d71833a5bf7e30202a670547d7276e87f7a53`、manifest
-`7e1b5f2e5f9d86d9f9232b99a790643fc96e00e510c90851f2fb6c836165e1a7`。
+`cb788027e5e9b0dec162faa9ad47b0f95cae78704c95d685eec3eaccb723d768`、manifest
+`a93d7df05da23da6116eea8a6e9cb8e8a257d6234c257f7f8327ed702b29fe37`。
 `battle_ui_audit.py` 仍在简中 direct-wrapper `fire_stratagem` 的完整顺序夹具失败；
 `war_flow_ui_audit.py` 另在简中 `war_launch_result` 的
 `battle_resource_surface.terrain_summary.initial_weather_seed_pending` 失败；

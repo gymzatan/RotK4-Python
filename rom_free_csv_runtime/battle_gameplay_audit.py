@@ -906,6 +906,8 @@ GBA_BATTLE_ROOT_LADDER_ROM_BODY_SHA256 = {
 GBA_BATTLE_MOVE_CONTACT_ROM_BODY_SHA256 = {
     "08023B54_shared_candidate_argmax": (0x08023B54, 0x08023C54, "e7571158cefbd3b9c7ec7aca2314f4ea1220a614e58478c6da4cc93dd5be4b8a"),
     "08023E34_weak_contact_callback": (0x08023E34, 0x08023EC4, "893add504078ff1ca0242eab9b9c4e34b0e0b588ef15a379f9495212813132e6"),
+    "08023EC4_duel_target_scorer": (0x08023EC4, 0x08024054, "0f25b417c4f93b44320cd7a728eb22309d577dcab343f18866f4818203946df3"),
+    "08024984_duel_target_picker": (0x08024984, 0x08024A5C, "c242313578c58f7ddae69373fadfca046745776d1daeef98cca8ec541c6cdad4"),
     "08024054_strong_target_callback": (0x08024054, 0x080240C4, "3a25cd9da539355892ffbbf42d942875e202c7661ef664eb0090ce4827723ab7"),
     "080240C4_nearby_pressure_callback": (0x080240C4, 0x0802414C, "a2ac12320092f727d92f2f90c045afd09211cd847d11c4b1381ca5a0569ea5cf"),
     "080248E4_weak_contact_picker": (0x080248E4, 0x08024934, "aa6ef8b795d3d3f83d26df4bb96069c8951ee8fcabc636e8d644862940df67ec"),
@@ -922,13 +924,29 @@ GBA_BATTLE_MOVE_CONTACT_ROM_BODY_SHA256 = {
     "080260CC_relocation_selector_apply": (0x080260CC, 0x08026294, "74ed2ef6c8575010a7b2bfe2aaaf07db36073bc2e7a9ac3ec057727bf23d8c6c"),
     "08026294_gate_assault_wrapper": (0x08026294, 0x0802646C, "5718eab1aad2050b2ffae02cc10fe6f4933225851b85a469fbbdfc7ace20f232"),
     "08026944_shared_attack_wrapper": (0x08026944, 0x08026A84, "6c8e7c25d4cd950e487b784771b17052b13819a499c7c127a9eba9d470585815"),
+    "08026A84_shared_auto_duel_wrapper": (0x08026A84, 0x08026BA0, "c93fa601c6acf2d3a7dac27733e42545716776190f61e907db64267479795a8d"),
     "08026BA0_move_and_contact_wrapper": (0x08026BA0, 0x08026EC4, "0d1f9a2293504696633aba89e5efe1bd1e1f44039a2e3d5d9b5006ae48ebf942"),
     "08026EC4_friend_mirrored_wrapper": (0x08026EC4, 0x0802709C, "4585080e2edfebbbd2791df3d2195b4d045af99b48a3bb5483fe9d692c3afd97"),
+    "0802AA98_duel_score_helper": (0x0802AA98, 0x0802AB38, "9c7acb25e90ff8ecce5bfac9673665b33c08eb21f22d20a652179f97f6d245fe"),
 }
 
 GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
     0x08023B54: ((0x08023B98, 0x080CBB38), (0x08023BAC, 0x08071148), (0x08023C12, 0x08000ECC)),
     0x080248E4: ((0x080248FC, 0x0805ACF8), (0x0802490E, 0x08023B54)),
+    0x08023EC4: (
+        (0x08023EDA, 0x0802CB60), (0x08023EEE, 0x0802C500),
+        (0x08023F0C, 0x08040BC0), (0x08023F1A, 0x0805BEA8),
+        (0x08023F2C, 0x0805A6B8), (0x08023F36, 0x0805C0DC),
+        (0x08023F5A, 0x08071468), (0x08023F70, 0x0805A6B8),
+        (0x08023F7A, 0x0805ACF8), (0x08023F9A, 0x0805B380),
+        (0x08023FA8, 0x0805B420), (0x08023FB0, 0x08071500),
+        (0x08023FD6, 0x0802AA98),
+    ),
+    0x08024984: (
+        (0x0802499C, 0x08006AF4), (0x080249D2, 0x0805B4A4),
+        (0x08024A02, 0x0805B180), (0x08024A20, 0x08023B54),
+        (0x08024A36, 0x0805A6B8),
+    ),
     0x08024A5C: ((0x08024A86, 0x0803FF80), (0x08024AB4, 0x08023B54)),
     0x08024ACC: ((0x08024AF0, 0x08023B54),),
     0x080259EC: (
@@ -1007,6 +1025,18 @@ GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
         (0x0802704A, 0x0804D658), (0x0802705C, 0x08025BC0),
         (0x08027074, 0x08070924), (0x08027082, 0x08028CF0),
     ),
+    0x08026A84: (
+        (0x08026AA6, 0x08008F4C), (0x08026AB8, 0x08008F24),
+        (0x08026AF6, 0x08024984), (0x08026B20, 0x0802CB60),
+        (0x08026B34, 0x0802C500), (0x08026B4A, 0x08071468),
+        (0x08026B5C, 0x0805BD48), (0x08026B74, 0x08070924),
+        (0x08026B82, 0x0802B3B8),
+    ),
+    0x0802AA98: (
+        (0x0802AAB2, 0x0805B0D8), (0x0802AAC0, 0x0805B0D8),
+        (0x0802AACA, 0x08071278), (0x0802AADE, 0x0805B380),
+        (0x0802AAEC, 0x0805B380), (0x0802AAF6, 0x08071278),
+    ),
 }
 
 GBA_BATTLE_ESCAPE_DIRECT_CALLERS = {
@@ -1022,6 +1052,46 @@ GBA_BATTLE_MOVE_SELECTOR_DIRECT_CALLERS = (
     0x08026A20,
     0x08026E82,
     0x0802705C,
+)
+
+GBA_BATTLE_DUEL_AUTO_DIRECT_CALLERS = {
+    0x08024984: (0x08026AF6,),
+    0x08026A84: (0x08022666, 0x080228C2, 0x08022978, 0x08022AF2),
+    0x0802AA98: (0x08023FD6,),
+}
+
+GBA_BATTLE_DUEL_AUTO_LITERAL_WORDS = (
+    (0x08023F00, 0x0200EFFA),
+    (0x08023F90, 0x0200EFB8),
+    (0x08023FC8, 0x0200EFFA),
+    (0x08023FF4, 0x0200EFFA),
+    (0x08023FF8, 0x0200EFB0),
+    (0x08023FFC, 0x000016A8),
+    (0x08024008, 0x00001964),
+    (0x08024020, 0x00000F9F),
+    (0x0802403C, 0x00001193),
+    (0x08024040, 0x0200EFB0),
+    (0x080249B8, 0x0200EFFA),
+    (0x080249BC, 0x0200EFFC),
+    (0x080249C0, 0x0200EFB0),
+    (0x080249C4, 0x0000FFFF),
+    (0x080249F4, 0x0200EFFC),
+    (0x080249F8, 0x0000FFFF),
+    (0x08024A14, 0x0200EFFE),
+    (0x08024A18, 0x0000FFFF),
+    (0x08024A44, 0x08023EC5),
+    (0x08024A48, 0x0000FFFF),
+    (0x08024A50, 0x0000FFFF),
+    (0x08026A98, 0x0200EFB8),
+    (0x08026A9C, 0x00001D4C),
+    (0x08026AC8, 0x0200FA3C),
+    (0x08026AE4, 0x0200EFB0),
+    (0x08026AE8, 0x0200EFBA),
+    (0x08026B0C, 0x0200FA3C),
+    (0x08026B10, 0x0000FFFF),
+    (0x08026B6C, 0x0200FA3C),
+    (0x08026B8C, 0x080D9860),
+    (0x08026B90, 0x0200FA3C),
 )
 
 GBA_BATTLE_MOVE_SELECTOR_COMPARATOR_HALFWORDS = (
@@ -2614,7 +2684,9 @@ def audit_battle_com_rom_function_anchors() -> None:
             )
     move_contact_ends = {
         0x08023B54: 0x08023C54,
+        0x08023EC4: 0x08024054,
         0x080248E4: 0x08024934,
+        0x08024984: 0x08024A5C,
         0x08024A5C: 0x08024ACC,
         0x08024ACC: 0x08024B18,
         0x080259EC: 0x08025BC0,
@@ -2622,8 +2694,10 @@ def audit_battle_com_rom_function_anchors() -> None:
         0x08025F30: 0x080260CC,
         0x080260CC: 0x08026294,
         0x08026944: 0x08026A84,
+        0x08026A84: 0x08026BA0,
         0x08026BA0: 0x08026EC4,
         0x08026EC4: 0x0802709C,
+        0x0802AA98: 0x0802AB38,
     }
     for start_addr, expected_calls in GBA_BATTLE_MOVE_CONTACT_BL_CALLS.items():
         actual_calls = _thumb_bl_calls_in_range(rom, start_addr, move_contact_ends[start_addr])
@@ -2641,6 +2715,37 @@ def audit_battle_com_rom_function_anchors() -> None:
             "0x08025BC0 move-selector direct callers mismatch: "
             f"{tuple(move_selector_callers)} != {GBA_BATTLE_MOVE_SELECTOR_DIRECT_CALLERS}"
         )
+    duel_auto_callers: dict[int, list[int]] = {
+        target: [] for target in GBA_BATTLE_DUEL_AUTO_DIRECT_CALLERS
+    }
+    for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2):
+        target = _thumb_bl_target(rom, call_site)
+        if target in duel_auto_callers:
+            duel_auto_callers[int(target)].append(int(call_site))
+    for target, expected_callers in GBA_BATTLE_DUEL_AUTO_DIRECT_CALLERS.items():
+        actual_callers = tuple(duel_auto_callers[target])
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} auto-duel direct callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
+            )
+    duel_scorer_bl_callers = tuple(
+        call_site
+        for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+        if _thumb_bl_target(rom, call_site) == 0x08023EC4
+    )
+    if duel_scorer_bl_callers:
+        raise AssertionError(
+            f"0x08023EC4 must be callback-only, found BL callers {duel_scorer_bl_callers}"
+        )
+    for literal_addr, expected_value in GBA_BATTLE_DUEL_AUTO_LITERAL_WORDS:
+        offset = int(literal_addr) - GBA_ROM_BASE
+        actual_value = int.from_bytes(rom[offset:offset + 4], 'little')
+        if actual_value != int(expected_value):
+            raise AssertionError(
+                f"0x{literal_addr:08X} auto-duel literal mismatch: "
+                f"0x{actual_value:08X} != 0x{int(expected_value):08X}"
+            )
     for addr, expected_halfword in GBA_BATTLE_MOVE_SELECTOR_COMPARATOR_HALFWORDS:
         offset = int(addr) - GBA_ROM_BASE
         actual_halfword = int.from_bytes(rom[offset:offset + 2], 'little')
@@ -13207,6 +13312,724 @@ def audit_battle_ai_move_selector_enemy_count_minimization_08025bc0() -> None:
         or (int(selector.get("selected_x", -1)), int(selector.get("selected_y", -1))) == (5, 5)
     ):
         raise AssertionError(f"0x08025BC0 enemy-count minimization did not consume movement\n{selector}")
+
+
+def audit_battle_ai_auto_duel_08026a84() -> None:
+    fx = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(fx.battle, 0)
+
+    # Lock every scorer exit in native order.  State lookup remains live; only
+    # the lower ROM helpers are controlled so each gate and RNG count is exact.
+    scorer_controls: dict[str, Any] = {
+        "available": True,
+        "unit_count": 2,
+        "head": False,
+        "supply": False,
+        "troops": 2000,
+        "target_martial": 50,
+        "actor_martial_max": 60,
+        "score": 0x1300,
+    }
+    scorer_originals = {
+        "availability": battle_contact_module.gba_battle_duel_availability,
+        "unit_count": battle_contact_module._unit_officer_count,
+        "linked_root": battle_contact_module._duel_linked_root,
+        "head": battle_contact_module._runtime_b_head_active_0805bea8,
+        "supply": battle_contact_module._duel_supply_carry_0805c0dc,
+        "troops": battle_contact_module._troops,
+        "martial_avg": battle_contact_module._duel_linked_martial_average_0805b380,
+        "martial_max": battle_contact_module._duel_linked_martial_max_0805b420,
+        "score_helper": battle_contact_module._duel_score_helper_0802aa98,
+        "rng": battle_contact_module.rng,
+    }
+    try:
+        battle_contact_module.gba_battle_duel_availability = (
+            lambda *_args, **_kwargs: {
+                "ok": True,
+                "allowed": bool(scorer_controls["available"]),
+                "reason": "focused_availability",
+                "relation": 1,
+            }
+        )
+        battle_contact_module._unit_officer_count = (
+            lambda *_args, **_kwargs: int(scorer_controls["unit_count"])
+        )
+        battle_contact_module._duel_linked_root = lambda _state, target: target
+        battle_contact_module._runtime_b_head_active_0805bea8 = (
+            lambda *_args, **_kwargs: bool(scorer_controls["head"])
+        )
+        battle_contact_module._duel_supply_carry_0805c0dc = (
+            lambda *_args, **_kwargs: bool(scorer_controls["supply"])
+        )
+        battle_contact_module._troops = (
+            lambda *_args, **_kwargs: int(scorer_controls["troops"])
+        )
+        battle_contact_module._duel_linked_martial_average_0805b380 = (
+            lambda *_args, **_kwargs: int(scorer_controls["target_martial"])
+        )
+        battle_contact_module._duel_linked_martial_max_0805b420 = (
+            lambda *_args, **_kwargs: int(scorer_controls["actor_martial_max"])
+        )
+        battle_contact_module._duel_score_helper_0802aa98 = (
+            lambda *_args, **_kwargs: {
+                "score_u16": int(scorer_controls["score"]) & 0xFFFF,
+                "focused_stub": True,
+            }
+        )
+
+        def score_case(
+            name: str,
+            *,
+            values: dict[str, Any],
+            efb0: int = 0x78,
+            efb8: int = 1000,
+            rng_values: tuple[int, ...] = (),
+            expected_score: int,
+            expected_reason: str,
+            expected_rng_calls: int,
+        ) -> None:
+            scorer_controls.update({
+                "available": True,
+                "unit_count": 2,
+                "head": False,
+                "supply": False,
+                "troops": 2000,
+                "target_martial": 50,
+                "actor_martial_max": 60,
+                "score": 0x1300,
+            })
+            scorer_controls.update(values)
+            seq = _SeqRng(rng_values)
+            battle_contact_module.rng = seq
+            result = dict(battle_contact_module.gba_battle_duel_score_shell(
+                fx.state,
+                int(fx.actor.id),
+                int(fx.target.id),
+                efb0=int(efb0),
+                efb8=int(efb8),
+            ))
+            if (
+                int(result.get("score", -1)) != int(expected_score)
+                or str(result.get("reason", "")) != str(expected_reason)
+                or len(tuple(result.get("rng_calls", ()) or ())) != int(expected_rng_calls)
+                or int(seq._index) != int(expected_rng_calls)
+            ):
+                raise AssertionError(f"0x08023EC4 scorer case {name} drifted\n{result}")
+
+        score_case(
+            "availability_zero",
+            values={"available": False},
+            expected_score=0,
+            expected_reason="0x0802C500_availability_zero",
+            expected_rng_calls=0,
+        )
+        score_case(
+            "single_head_flag",
+            values={"unit_count": 1, "head": True},
+            expected_score=0,
+            expected_reason="single_officer_head_or_supply_flag",
+            expected_rng_calls=0,
+        )
+        score_case(
+            "single_supply_flag",
+            values={"unit_count": 1, "supply": True},
+            expected_score=0,
+            expected_reason="single_officer_head_or_supply_flag",
+            expected_rng_calls=0,
+        )
+        score_case(
+            "single_chance_reject",
+            values={"unit_count": 1},
+            rng_values=(0,),
+            expected_score=0,
+            expected_reason="single_officer_chance_0x46_nonzero",
+            expected_rng_calls=1,
+        )
+        score_case(
+            "target_troops_below_efb8",
+            values={"troops": 999},
+            efb8=1000,
+            expected_score=0,
+            expected_reason="target_root_troops_below_0200efb8",
+            expected_rng_calls=0,
+        )
+        score_case(
+            "martial_rand10_reject",
+            values={"target_martial": 61, "actor_martial_max": 60},
+            rng_values=(0,),
+            expected_score=0,
+            expected_reason="target_average_martial_above_actor_max_plus_rand10",
+            expected_rng_calls=1,
+        )
+        score_case(
+            "low_ratio_lower_bound_reject",
+            values={"score": 0x1193},
+            efb0=0x77,
+            rng_values=(0,),
+            expected_score=0,
+            expected_reason="score_outside_efb0_band",
+            expected_rng_calls=1,
+        )
+        score_case(
+            "low_ratio_upper_bound_accept",
+            values={"score": 0x16A8},
+            efb0=0x77,
+            rng_values=(0,),
+            expected_score=0x16A8,
+            expected_reason="accepted_score_band",
+            expected_rng_calls=1,
+        )
+        score_case(
+            "mid_ratio_upper_bound_accept",
+            values={"score": 0x1964},
+            efb0=0x78,
+            rng_values=(0,),
+            expected_score=0x1964,
+            expected_reason="accepted_score_band",
+            expected_rng_calls=1,
+        )
+        score_case(
+            "high_ratio_lower_bound_reject",
+            values={"score": 0x0F9F},
+            efb0=0x96,
+            rng_values=(0,),
+            expected_score=0,
+            expected_reason="score_outside_efb0_band",
+            expected_rng_calls=1,
+        )
+        score_case(
+            "high_ratio_lower_bound_accept",
+            values={"score": 0x0FA0},
+            efb0=0x96,
+            rng_values=(0,),
+            expected_score=0x0FA0,
+            expected_reason="accepted_score_band",
+            expected_rng_calls=1,
+        )
+    finally:
+        battle_contact_module.gba_battle_duel_availability = scorer_originals["availability"]
+        battle_contact_module._unit_officer_count = scorer_originals["unit_count"]
+        battle_contact_module._duel_linked_root = scorer_originals["linked_root"]
+        battle_contact_module._runtime_b_head_active_0805bea8 = scorer_originals["head"]
+        battle_contact_module._duel_supply_carry_0805c0dc = scorer_originals["supply"]
+        battle_contact_module._troops = scorer_originals["troops"]
+        battle_contact_module._duel_linked_martial_average_0805b380 = scorer_originals["martial_avg"]
+        battle_contact_module._duel_linked_martial_max_0805b420 = scorer_originals["martial_max"]
+        battle_contact_module._duel_score_helper_0802aa98 = scorer_originals["score_helper"]
+        battle_contact_module.rng = scorer_originals["rng"]
+
+    # Lock the three picker prefilters, zero-score return and root normalization.
+    picker_controls = {"martial": 98, "trait": 7, "wait": 100, "candidate": int(fx.target.id)}
+    picker_originals = {
+        "martial": battle_loop_module._battle_ai_effective_martial_08006af4,
+        "trait": battle_loop_module._battle_ai_linked_max_aggressive_trait_0805b4a4,
+        "wait": battle_loop_module._battle_ai_linked_max_runtime_b17_0805b180,
+        "generic": battle_loop_module._battle_ai_generic_candidate_picker_08023b54,
+        "root": battle_loop_module._battle_ai_linked_root_0805a6b8,
+    }
+    try:
+        battle_loop_module._battle_ai_effective_martial_08006af4 = (
+            lambda *_args, **_kwargs: int(picker_controls["martial"])
+        )
+        battle_loop_module._battle_ai_linked_max_aggressive_trait_0805b4a4 = (
+            lambda *_args, **_kwargs: {"value": int(picker_controls["trait"])}
+        )
+        battle_loop_module._battle_ai_linked_max_runtime_b17_0805b180 = (
+            lambda *_args, **_kwargs: {"value": int(picker_controls["wait"]), "members": ()}
+        )
+        battle_loop_module._battle_ai_generic_candidate_picker_08023b54 = (
+            lambda *_args, **_kwargs: {
+                "selected_officer_id": int(picker_controls["candidate"]),
+                "scan_rows": (),
+                "best_score_0200efc8": 1 if int(picker_controls["candidate"]) != 0xFFFF else 0,
+            }
+        )
+        battle_loop_module._battle_ai_linked_root_0805a6b8 = (
+            lambda *_args, **_kwargs: (fx.target, fx.target_unit, int(fx.target.id))
+        )
+
+        def picker_case(
+            name: str,
+            *,
+            efb0: int,
+            martial: int,
+            trait: int,
+            wait: int,
+            candidate: int,
+            expected_reason: str,
+            expected_calls: tuple[str, ...],
+            expected_selected: int,
+        ) -> None:
+            picker_controls.update({
+                "martial": int(martial),
+                "trait": int(trait),
+                "wait": int(wait),
+                "candidate": int(candidate),
+            })
+            fx.battle.last_ai_strategy_scratch = {
+                "efb0": int(efb0),
+                "efb8_selected_strength_plus1_0805acf8": 701,
+                "opposite_candidate_list_080408f4": (int(fx.target.id),),
+            }
+            result = dict(battle_loop_module._battle_ai_duel_target_picker_08024984(
+                fx.state,
+                fx.battle,
+                fx.actor,
+                fx.actor_unit,
+            ))
+            if (
+                str(result.get("reason", "")) != str(expected_reason)
+                or tuple(result.get("call_sequence", ())) != tuple(expected_calls)
+                or int(result.get("selected_officer_id", -1)) != int(expected_selected)
+            ):
+                raise AssertionError(f"0x08024984 picker case {name} drifted\n{result}")
+
+        picker_case(
+            "low_ratio_low_martial",
+            efb0=0x77,
+            martial=0x4F,
+            trait=7,
+            wait=100,
+            candidate=int(fx.target.id),
+            expected_reason="efb0_le_0x77_and_effective_martial_le_0x4f",
+            expected_calls=("0x08006AF4",),
+            expected_selected=0xFFFF,
+        )
+        picker_case(
+            "trait_adjusted_martial_floor",
+            efb0=0x78,
+            martial=79,
+            trait=0,
+            wait=100,
+            candidate=int(fx.target.id),
+            expected_reason="effective_martial_below_trait_adjusted_floor",
+            expected_calls=("0x08006AF4", "0x0805B4A4"),
+            expected_selected=0xFFFF,
+        )
+        picker_case(
+            "linked_wait_gate",
+            efb0=0x78,
+            martial=80,
+            trait=0,
+            wait=0x55,
+            candidate=int(fx.target.id),
+            expected_reason="linked_max_runtime_b17_le_0x55",
+            expected_calls=("0x08006AF4", "0x0805B4A4", "0x0805B180"),
+            expected_selected=0xFFFF,
+        )
+        picker_case(
+            "zero_score_candidates",
+            efb0=0x78,
+            martial=80,
+            trait=0,
+            wait=0x56,
+            candidate=0xFFFF,
+            expected_reason="0x08023b54_no_positive_score",
+            expected_calls=(
+                "0x08006AF4", "0x0805B4A4", "0x0805B180",
+                "0x08023B54(callback=0x08023EC5)",
+            ),
+            expected_selected=0xFFFF,
+        )
+        picker_case(
+            "normalize_to_linked_root",
+            efb0=0x78,
+            martial=80,
+            trait=0,
+            wait=0x56,
+            candidate=int(fx.target.id),
+            expected_reason="positive_score_candidate_normalized_to_linked_root",
+            expected_calls=(
+                "0x08006AF4", "0x0805B4A4", "0x0805B180",
+                "0x08023B54(callback=0x08023EC5)", "0x0805A6B8",
+            ),
+            expected_selected=int(fx.target.id),
+        )
+    finally:
+        battle_loop_module._battle_ai_effective_martial_08006af4 = picker_originals["martial"]
+        battle_loop_module._battle_ai_linked_max_aggressive_trait_0805b4a4 = picker_originals["trait"]
+        battle_loop_module._battle_ai_linked_max_runtime_b17_0805b180 = picker_originals["wait"]
+        battle_loop_module._battle_ai_generic_candidate_picker_08023b54 = picker_originals["generic"]
+        battle_loop_module._battle_ai_linked_root_0805a6b8 = picker_originals["root"]
+
+    # Lock the wrapper gates and the exact short-circuit order around relation,
+    # chance, side and the explicit 0x0802B3B8 lower input.
+    wrapper_controls = {
+        "broken": False,
+        "mole": False,
+        "candidate": int(fx.target.id),
+        "relation": 1,
+        "available": True,
+        "chance_passed": False,
+        "actor_side": 0,
+    }
+    wrapper_originals = {
+        "broken": battle_loop_module._battle_ai_has_defection_broken_08008f4c,
+        "mole": battle_loop_module._battle_ai_has_defection_mole_08008f24,
+        "picker": battle_loop_module._battle_ai_duel_target_picker_08024984,
+        "relation": battle_loop_module._battle_ai_contact_relation_0802cb60,
+        "availability": battle_loop_module.gba_battle_duel_availability,
+        "chance": battle_loop_module._battle_ai_random_chance_08071468,
+        "side": battle_loop_module._side_for_unit,
+        "handler": battle_loop_module._battle_enemy_duel_handler_0802b3b8,
+        "record": battle_loop_module._record_ai_command_action,
+    }
+    try:
+        battle_loop_module._battle_ai_has_defection_broken_08008f4c = (
+            lambda *_args, **_kwargs: bool(wrapper_controls["broken"])
+        )
+        battle_loop_module._battle_ai_has_defection_mole_08008f24 = (
+            lambda *_args, **_kwargs: bool(wrapper_controls["mole"])
+        )
+        battle_loop_module._battle_ai_duel_target_picker_08024984 = (
+            lambda *_args, **_kwargs: {
+                "selected_officer_id": int(wrapper_controls["candidate"]),
+                "focused_stub": True,
+            }
+        )
+        battle_loop_module._battle_ai_contact_relation_0802cb60 = (
+            lambda *_args, **_kwargs: {
+                "relation": int(wrapper_controls["relation"]),
+                "focused_stub": True,
+            }
+        )
+        battle_loop_module.gba_battle_duel_availability = (
+            lambda *_args, **_kwargs: {
+                "ok": True,
+                "allowed": bool(wrapper_controls["available"]),
+                "relation": int(wrapper_controls["relation"]),
+                "focused_stub": True,
+            }
+        )
+        battle_loop_module._battle_ai_random_chance_08071468 = (
+            lambda chance: {
+                "chance": int(chance),
+                "roll": 0 if bool(wrapper_controls["chance_passed"]) else 99,
+                "passed": bool(wrapper_controls["chance_passed"]),
+            }
+        )
+        battle_loop_module._side_for_unit = (
+            lambda *_args, **_kwargs: int(wrapper_controls["actor_side"])
+        )
+        battle_loop_module._battle_enemy_duel_handler_0802b3b8 = (
+            lambda _state, _battle, actor_id, target_id, **kwargs: {
+                "ok": True,
+                "actor_officer_id": int(actor_id),
+                "target_officer_id": int(target_id),
+                "challenge_accepted_0802afbc": bool(kwargs["challenge_accepted_0802afbc"]),
+                "focused_stub": True,
+            }
+        )
+        battle_loop_module._record_ai_command_action = (
+            lambda _state, _battle, out, **kwargs: out.append({
+                "action": str(kwargs.get("action_key", "")),
+                "detail": dict(kwargs.get("record", {}) or {}),
+            })
+        )
+
+        def wrapper_case(
+            name: str,
+            *,
+            efb0: int = 100,
+            efb8: int = 701,
+            efba: int = 50,
+            values: dict[str, Any] | None = None,
+            handler_input: bool = False,
+            expect_error: bool = False,
+            expected_return: bool = False,
+            expected_calls: tuple[str, ...],
+            expected_reason: str | None,
+        ) -> None:
+            wrapper_controls.update({
+                "broken": False,
+                "mole": False,
+                "candidate": int(fx.target.id),
+                "relation": 1,
+                "available": True,
+                "chance_passed": False,
+                "actor_side": 0,
+            })
+            wrapper_controls.update(dict(values or {}))
+            fx.battle.last_ai_strategy_scratch = {
+                "efb0": int(efb0),
+                "efb8_selected_strength_plus1_0805acf8": int(efb8),
+                "efba_selected_share": int(efba),
+            }
+            fx.battle.next_ai_duel_handler_call_0802b3b8 = (
+                {"duel_challenge_accepted_0802afbc": False}
+                if handler_input else None
+            )
+            actions: list[dict[str, Any]] = []
+            raised = False
+            try:
+                returned = battle_loop_module._try_battle_ai_duel_08026a84(
+                    fx.state,
+                    fx.battle,
+                    fx.actor,
+                    fx.actor_unit,
+                    0,
+                    1,
+                    actions,
+                    ladder_name="FOCUSED_DUEL_08026A84",
+                    ladder_addr=0x08022666,
+                )
+            except ValueError as exc:
+                raised = True
+                returned = False
+                if not expect_error or "duel_challenge_accepted_0802afbc" not in str(exc):
+                    raise AssertionError(f"0x08026A84 case {name} unexpected error: {exc}") from exc
+            trace = dict(getattr(fx.battle, "last_ai_duel_trace_08026a84", {}) or {})
+            if (
+                raised is not bool(expect_error)
+                or bool(returned) is not bool(expected_return)
+                or tuple(trace.get("call_sequence", ())) != tuple(expected_calls)
+                or (
+                    expected_reason is not None
+                    and str(trace.get("reason", "")) != str(expected_reason)
+                )
+                or bool(actions) is not bool(expected_return and not expect_error)
+                or not bool(dict(trace.get("state_diff", {}) or {}).get("route_work_unchanged", True))
+            ):
+                raise AssertionError(
+                    f"0x08026A84 wrapper case {name} drifted: returned={returned} "
+                    f"raised={raised} actions={actions}\n{trace}"
+                )
+
+        wrapper_case(
+            "efb8_too_large",
+            efb8=0x1D4D,
+            expected_calls=(),
+            expected_reason="efb8_gt_0x1d4c",
+        )
+        wrapper_case(
+            "broken",
+            values={"broken": True},
+            expected_calls=("0x08008F4C",),
+            expected_reason="selected_broken_08008f4c",
+        )
+        wrapper_case(
+            "mole",
+            values={"mole": True},
+            expected_calls=("0x08008F4C", "0x08008F24"),
+            expected_reason="selected_mole_08008f24",
+        )
+        wrapper_case(
+            "efb0_not_strictly_gt_0x63",
+            efb0=0x63,
+            expected_calls=("0x08008F4C", "0x08008F24"),
+            expected_reason="efb0_or_efba_gate_failed",
+        )
+        wrapper_case(
+            "efba_gt_0x32",
+            efba=0x33,
+            expected_calls=("0x08008F4C", "0x08008F24"),
+            expected_reason="efb0_or_efba_gate_failed",
+        )
+        wrapper_case(
+            "no_candidate",
+            values={"candidate": 0xFFFF},
+            expected_calls=("0x08008F4C", "0x08008F24", "0x08024984"),
+            expected_reason="0x08024984_no_candidate",
+        )
+        wrapper_case(
+            "availability_zero",
+            values={"available": False},
+            expected_calls=(
+                "0x08008F4C", "0x08008F24", "0x08024984",
+                "0x0802CB60", "0x0802C500",
+            ),
+            expected_reason="0x0802c500_availability_zero",
+        )
+        wrapper_case(
+            "nonadjacent_random_side_reject",
+            values={"relation": 2, "chance_passed": True, "actor_side": 1},
+            expected_calls=(
+                "0x08008F4C", "0x08008F24", "0x08024984", "0x0802CB60",
+                "0x0802C500", "0x08071468(0x41)", "0x0805BD48",
+            ),
+            expected_reason="non_adjacent_random_nonzero_and_selected_side_nonzero",
+        )
+        wrapper_case(
+            "explicit_handler_input_required",
+            expect_error=True,
+            expected_calls=(
+                "0x08008F4C", "0x08008F24", "0x08024984",
+                "0x0802CB60", "0x0802C500",
+            ),
+            expected_reason=None,
+        )
+        fx = _new_fixture()
+        invalid_handler_input = {"unexpected": True}
+        fx.battle.next_ai_duel_handler_call_0802b3b8 = invalid_handler_input
+        try:
+            battle_loop_module._battle_ai_take_duel_handler_input_0802b3b8(fx.battle)
+        except ValueError as exc:
+            if "missing=" not in str(exc) or "unknown=" not in str(exc):
+                raise AssertionError(f"0x0802B3B8 invalid explicit-input error drifted: {exc}") from exc
+        else:
+            raise AssertionError("0x0802B3B8 accepted invalid explicit input")
+        if fx.battle.next_ai_duel_handler_call_0802b3b8 is not invalid_handler_input:
+            raise AssertionError("0x0802B3B8 consumed invalid explicit input before validation")
+        wrapper_case(
+            "adjacent_success",
+            handler_input=True,
+            expected_return=True,
+            expected_calls=(
+                "0x08008F4C", "0x08008F24", "0x08024984", "0x0802CB60",
+                "0x0802C500", "0x08070924", "0x0802B3B8",
+            ),
+            expected_reason="duel_handler_called_action_consumed",
+        )
+        wrapper_case(
+            "nonadjacent_random_zero_success",
+            values={"relation": 2, "chance_passed": False, "actor_side": 1},
+            handler_input=True,
+            expected_return=True,
+            expected_calls=(
+                "0x08008F4C", "0x08008F24", "0x08024984", "0x0802CB60",
+                "0x0802C500", "0x08071468(0x41)", "0x08070924", "0x0802B3B8",
+            ),
+            expected_reason="duel_handler_called_action_consumed",
+        )
+        wrapper_case(
+            "nonadjacent_random_side_zero_success",
+            values={"relation": 2, "chance_passed": True, "actor_side": 0},
+            handler_input=True,
+            expected_return=True,
+            expected_calls=(
+                "0x08008F4C", "0x08008F24", "0x08024984", "0x0802CB60",
+                "0x0802C500", "0x08071468(0x41)", "0x0805BD48",
+                "0x08070924", "0x0802B3B8",
+            ),
+            expected_reason="duel_handler_called_action_consumed",
+        )
+    finally:
+        battle_loop_module._battle_ai_has_defection_broken_08008f4c = wrapper_originals["broken"]
+        battle_loop_module._battle_ai_has_defection_mole_08008f24 = wrapper_originals["mole"]
+        battle_loop_module._battle_ai_duel_target_picker_08024984 = wrapper_originals["picker"]
+        battle_loop_module._battle_ai_contact_relation_0802cb60 = wrapper_originals["relation"]
+        battle_loop_module.gba_battle_duel_availability = wrapper_originals["availability"]
+        battle_loop_module._battle_ai_random_chance_08071468 = wrapper_originals["chance"]
+        battle_loop_module._side_for_unit = wrapper_originals["side"]
+        battle_loop_module._battle_enemy_duel_handler_0802b3b8 = wrapper_originals["handler"]
+        battle_loop_module._record_ai_command_action = wrapper_originals["record"]
+
+    # Live integration: exact manual target listing is RNG-free, exact scorer
+    # consumes chance(0x46) then rand(10), and a rejected challenge still
+    # consumes the wrapper action without changing battle state or route work.
+    fx.target.martial = 20
+    battle_loop_module._battle_taiki_set_runtime_b_field(
+        fx.state,
+        fx.battle,
+        fx.actor,
+        fx.actor_unit,
+        offset=0x12,
+        size=2,
+        value=700,
+        label="focused 0x08026A84 actor troops",
+    )
+    battle_loop_module._battle_taiki_set_runtime_b_field(
+        fx.state,
+        fx.battle,
+        fx.target,
+        fx.target_unit,
+        offset=0x12,
+        size=2,
+        value=1200,
+        label="focused 0x08026A84 target troops",
+    )
+    battle_loop_module._battle_ai_patch_runtime_b_raw_field(
+        fx.state,
+        fx.actor,
+        int(fx.actor.id),
+        offset=0x08,
+        size=2,
+        value=0,
+        label="focused 0x08026A84 clear mole/broken flags",
+    )
+    fx.actor.runtime_flags = 0
+    fx.battle.last_ai_strategy_scratch = {
+        "efb0": 110,
+        "efb8_selected_strength_plus1_0805acf8": 701,
+        "efba_selected_share": 20,
+        "opposite_candidate_list_080408f4": (int(fx.target.id),),
+    }
+    seq = _SeqRng((70, 0))
+    live_rng_contact = battle_contact_module.rng
+    live_rng_loop = battle_loop_module.rng
+    battle_contact_module.rng = seq
+    battle_loop_module.rng = seq
+    try:
+        listing = dict(gba_battle_duel_targets(fx.state, int(fx.actor.id)))
+        implicit = dict(gba_battle_duel_challenge_shell(fx.state, int(fx.actor.id)))
+        if (
+            int(seq._index) != 0
+            or int(listing.get("candidate_count", 0)) != 1
+            or str(implicit.get("blocked_reason", "")) != "explicit_duel_target_required"
+        ):
+            raise AssertionError(
+                f"manual duel listing consumed auto scorer/RNG or inferred a target\n{listing}\n{implicit}"
+            )
+        helper = dict(battle_contact_module._duel_score_helper_0802aa98(
+            fx.state,
+            fx.actor,
+            fx.target,
+        ))
+        if (
+            int(helper.get("runtime_b17_ratio_08071278", -1)) != 50
+            or int(helper.get("martial_ratio_08071278", -1)) != 16
+            or int(helper.get("score_u16", -1)) != 5060
+        ):
+            raise AssertionError(f"0x0802AA98 live formula drifted\n{helper}")
+
+        fx.battle.next_ai_duel_handler_call_0802b3b8 = {
+            "duel_challenge_accepted_0802afbc": False,
+        }
+        actions: list[dict[str, Any]] = []
+        consumed = battle_loop_module._try_battle_ai_duel_08026a84(
+            fx.state,
+            fx.battle,
+            fx.actor,
+            fx.actor_unit,
+            0,
+            1,
+            actions,
+            ladder_name="FOCUSED_DUEL_08026A84_LIVE",
+            ladder_addr=0x08022666,
+        )
+        trace = dict(getattr(fx.battle, "last_ai_duel_trace_08026a84", {}) or {})
+        picker = dict(trace.get("picker_08024984", {}) or {})
+        generic = dict(picker.get("generic_picker_08023b54", {}) or {})
+        scan_rows = tuple(generic.get("scan_rows", ()) or ())
+        scorer = dict(dict(scan_rows[0]).get("duel_scorer_08023ec4", {}) or {}) if scan_rows else {}
+        state_diff = dict(trace.get("state_diff", {}) or {})
+        if (
+            not consumed
+            or int(seq._index) != 2
+            or len(actions) != 1
+            or str(actions[0].get("action", "")) != "duel"
+            or int(scorer.get("score", -1)) != 5060
+            or tuple(trace.get("call_sequence", ())) != (
+                "0x08008F4C", "0x08008F24", "0x08024984", "0x0802CB60",
+                "0x0802C500", "0x08070924", "0x0802B3B8",
+            )
+            or int(getattr(fx.battle, "ai_duel_scratch_0200effa", -1)) != int(fx.actor.id)
+            or int(getattr(fx.battle, "ai_duel_scratch_0200effc", -1)) != 98
+            or int(getattr(fx.battle, "ai_duel_scratch_0200effe", -1)) != 100
+            or tuple(state_diff.get("runtime_a_changed_offsets", ()))
+            or tuple(state_diff.get("runtime_b_changed_offsets", ()))
+            or tuple(state_diff.get("battle_global_changed_offsets", ()))
+            or not bool(state_diff.get("position_facing_unchanged", False))
+            or not bool(state_diff.get("route_work_unchanged", False))
+            or getattr(fx.battle, "next_ai_duel_handler_call_0802b3b8", "unconsumed") is not None
+        ):
+            raise AssertionError(
+                f"0x08026A84 live integration drifted: consumed={consumed} rng={seq._index} "
+                f"actions={actions}\n{trace}"
+            )
+    finally:
+        battle_contact_module.rng = live_rng_contact
+        battle_loop_module.rng = live_rng_loop
 
 
 def audit_battle_ai_root_target_0200efbe_no_nearest_fallback() -> None:
@@ -26702,6 +27525,10 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     (
         "battle_ai_shared_attack_wrapper_08026944",
         audit_battle_ai_shared_attack_wrapper_08026944,
+    ),
+    (
+        "battle_ai_auto_duel_08026a84",
+        audit_battle_ai_auto_duel_08026a84,
     ),
     (
         "battle_ai_root_target_0200efbe_no_nearest_fallback",

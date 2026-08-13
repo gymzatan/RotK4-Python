@@ -30,19 +30,19 @@
 
 ## 当前迭代
 
-- Q09 零攻击已定位：无约束相邻 TOP/TOP 夹具中，`0x08025BC0` 按 ROM 原生规则优先
-  选择敌邻接数更低的格，因此守方从 `(3,2)` 移到 `(4,2)`，之后双方进入原生 wait；
-  这不是缺失的攻击 wrapper。
-- `0x08025BC0..0x08025F30` 的 body hash、22 个 BL、三个 direct caller 与敌/友邻接比较
-  halfword 已加入 ROM audit；focused fixture 同时固定“敌邻接 `1 -> 0` 选择”和
-  “基线已为 `0` 时敌邻接 `1` 拒绝”，没有改动选择规则或 RNG 顺序。
-- Q09 现在显式物化 `0x0803E8EC` battle-cell bitmap：守方五个空邻格置位，唯一敌占
-  接触格保持开放，并同步写入 exact current-city work `+0x46..+0x61`。原生 selector
-  返回 `0xFF` 后进入既有攻击尾；实际为 command cases
-  `11/11`、scene actions `30`、attacks `1`、moves `1`，manifest
-  `a906069046c89c8a5588418df40d60ded5d3c7a49133c37172ce5147460a4e3f`。
-- 下一单一边界：沿现有五条 strategy ladder 选择一个仍开放的攻击/计略 picker，完整
-  固定 body、caller、候选顺序、tie-break、失败返回与 RNG；不并行调查日志或难度项目。
+- 本轮单一边界 `0x08026A84 -> 0x08024984 -> 0x08023EC4 -> 0x0802AA98`
+  已闭合；未并行调查其他攻击/计略 picker、日志或难度项目。
+- 四段完整 body hash、33 个 BL、direct caller、callback pointer 和全部关键 literal 已固定；
+  `0x0802AA98` 已按 `u16(wait_ratio² + martial_ratio*160)` 实现，不再使用人为伪随机评分。
+- scorer、picker 和 wrapper 的全部拒绝门、RNG 短路、root normalize、显式 challenge 输入、
+  拒绝 challenge 的 action consume 与 runtime-A/B、battle global、init-work、位置、兵力、
+  route-work 差分均有 focused fixture。
+- 实际验证：focused auto-duel audit 通过；ROM-anchored battle gameplay `112/112`、
+  Q09 `6/6`、war launch `210`、strict save/schema `4/4`、四语言交互与战斗存取、
+  tracked Python compile `110/110` 和 package reproducibility `4/4` 全部通过。
+  source-only 保持真实边界 `13/19`，剩余六个入口仍失败；未添加 fixture 或 fallback。
+  下一轮开始前从开放的攻击/计略 wrapper 中只选择一个独立地址边界，
+  不把本轮结论外推为整个战场 COM 已完成。
 
 ## 协作仓库状态
 
@@ -112,7 +112,9 @@ scenario random setup，不是 candidate table。
 
 状态：根 action-class priority、enemy-side `0x08026BA0`、friend-side `0x08026EC4`、
 共用候选器、`0x08025BC0` 接敌移动、escape `0x08025F30`、current-cell relocation
-`0x080260CC` 和 shared attack `0x08026944(flag)` 已闭合；其余下层仍使子系统级开放。
+`0x080260CC`、shared attack `0x08026944(flag)` 和 shared auto duel
+`0x08026A84 -> 0x08024984 -> 0x08023EC4 -> 0x0802AA98` 已闭合；其余下层仍使
+子系统级开放。
 
 所需工作：
 
@@ -238,6 +240,11 @@ fixture，否则不得把完整矩阵提交到源码仓库。
 
 详细范围和排除项以 `PROJECT_STATUS.md` 为准。当前已闭合或局部闭合内容包括：
 
+- shared auto duel 已按 `0x08026A84` wrapper、`0x08024984` picker、
+  `0x08023EC4` scorer 和 `0x0802AA98` ratio score helper 连续可执行；玩家目标枚举
+  与 COM scorer 分离，RNG 顺序、三段分数门、非相邻 chance/side gate 和显式
+  `0x0802AFBC` challenge 输入都有 focused raw fixture。该闭合不代表其余 battle
+  command picker 或整个战场 COM 完成。
 - `0x0805815C` 以 class `1/2/4/5` 作为 selected actor 的严格路径已逐类闭合；
   no-city 子矩阵对 actor 为/不为所属势力首将均有 fixture，selected-city、support、
   取消与 supply 子矩阵使用 ordinary actor：
@@ -661,8 +668,8 @@ battle 0x0802CB60 siege projection + 0x08025BC0/0x08030F44 body/22 BL/3 callers/
 battle 0x08026EC4 friend-mirrored 0x1D8 body + 24 BL + six direct caller/EFBC literals + dual-role branch matrix + no-target runtime-B +0x16 raw diff: OK
 battle 0x080259EC/0x08025F30 full bodies + BL/callers/literals + step rejection/random row/frozen direction/readiness/runtime-A/B/global/route-work matrix: OK
 battle 0x080260CC relocation + 0x08026944(flag=0/1) shared attack full bodies + BL/callers/literals + calm/wind scan + issei/rebuild/siege/move/normal/return/raw/RNG matrix: OK
-battle gameplay audit: 111/111 OK
-battle AI regression: OK; command cases=11/11, actions=30 attacks=1 moves=1, expected=6/6, manifest=a906069046c89c8a5588418df40d60ded5d3c7a49133c37172ce5147460a4e3f
+battle gameplay audit: 112/112 OK
+battle AI regression: OK; command cases=11/11, actions=30 attacks=1 moves=1, expected=6/6, manifest=cf7a0947cfbb71116e00f88b7051fafefdc868e7cec3b3bc8ada7e8557abfbfd
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
@@ -684,11 +691,11 @@ no-city、selected-city、support/result、人工取消和 supply apply 逐类 m
 读取与并列候选 compare/reload 调用顺序为 `OK`；高层决斗 result bridge 的 draw、
   ordinary `(1,1)`、category-7 ordinary/member/force-head raw matrix 为 `OK`；ordinary
   self-root direct-bit20 stable-head invariant 的 caller/writer/deployment/Unicorn matrix 也为
-  `OK`；battle gameplay 111 项连续全部通过；war launch matrix `checked=210`；strict
+  `OK`；battle gameplay 112 项连续全部通过；war launch matrix `checked=210`；strict
 save/schema `4/4`；四语言 interactive flow 与 battle save/load `OK`；tracked Python
   compile `110/110`；package reproducibility `4/4`，zip size `3201144`，SHA-256
-  `ad7fa872d8b0811ab1b499e9b07d71833a5bf7e30202a670547d7276e87f7a53`，manifest
-  `7e1b5f2e5f9d86d9f9232b99a790643fc96e00e510c90851f2fb6c836165e1a7`。
+  `cb788027e5e9b0dec162faa9ad47b0f95cae78704c95d685eec3eaccb723d768`，manifest
+  `a93d7df05da23da6116eea8a6e9cb8e8a257d6234c257f7f8327ed702b29fe37`。
 Q09 以显式 `0x0803E8EC` 五格约束通过：command cases `11/11`，scene actions `30`，
 attacks `1`、moves `1`，action counts 为 defection `1`、attack `1`、move `1`、wait
 `27`。无约束夹具的零攻击已由 `0x08025BC0` 敌邻接数低者优先原生分支解释。source-only
@@ -721,7 +728,7 @@ RNG/战场生成状态的既有顺序依赖；本轮未修改该目标链，也�
 tracked forbidden files: 0
 tracked generated/junk directories: 0
 CSV game data audit: OK, entries=32, six scenarios
-package manifest regression: OK, scripts=68, expected=4/4; zip_size=3201144; zip_sha256=ad7fa872d8b0811ab1b499e9b07d71833a5bf7e30202a670547d7276e87f7a53; manifest=7e1b5f2e5f9d86d9f9232b99a790643fc96e00e510c90851f2fb6c836165e1a7
+package manifest regression: OK, scripts=68, expected=4/4; zip_size=3201144; zip_sha256=cb788027e5e9b0dec162faa9ad47b0f95cae78704c95d685eec3eaccb723d768; manifest=a93d7df05da23da6116eea8a6e9cb8e8a257d6234c257f7f8327ed702b29fe37
 source-only py_compile: 68/68
 source-only package import: 68/68
 source-only entrypoints: 13/19

@@ -379,6 +379,8 @@ GBA_BATTLE_DUEL_POWER_CAP = 220
 GBA_BATTLE_DUEL_DIST2_MAX = 0x3D
 GBA_BATTLE_DUEL_AUTO_MAX_TROOPS_GATE = 0x1D4C
 GBA_BATTLE_DUEL_SCORE_MIN = 0x1194
+GBA_BATTLE_DUEL_SCORE_HIGH_RATIO_MIN = 0x0FA0
+GBA_BATTLE_DUEL_SCORE_LOW_RATIO_MAX = 0x16A8
 GBA_BATTLE_DUEL_SCORE_MAX = 0x1964
 GBA_BATTLE_DUEL_PRIVATE_STRUCT_SIZE = 0x18
 GBA_BATTLE_DUEL_PRIVATE_STRUCT_FIELDS = (
@@ -8467,17 +8469,113 @@ def gba_battle_duel_availability(state: Any, actor_id: int, target_id: int) -> d
     }
 
 
-def _duel_score_band_clamp(value: int) -> int:
-    return max(GBA_BATTLE_DUEL_SCORE_MIN, min(GBA_BATTLE_DUEL_SCORE_MAX, int(value)))
+def _duel_runtime_b17_0805b0b4(officer: Any) -> int:
+    raw = bytes(getattr(officer, 'gba_runtime_b_raw_record', b'') or b'')
+    if raw:
+        if len(raw) < 0x1C:
+            raise ValueError('0x0805B0B4 runtime-B record is truncated')
+        return int(raw[0x17])
+    value = int(getattr(officer, 'battle_runtime_b17', -1))
+    if not 0 <= value <= 0xFF:
+        raise ValueError(
+            f'0x0805B0B4 requires materialized runtime-B +0x17 for officer '
+            f'{int(getattr(officer, "id", -1))}'
+        )
+    return int(value)
 
 
-def gba_battle_duel_score_shell(state: Any, actor_id: int, target_id: int) -> dict[str, Any]:
-    """Modeled ``0x08023EC4`` target score plus ``0x0802AA98`` helper.
+def _duel_linked_root(state: Any, officer: Any) -> Any:
+    ids = _linked_unit_officer_ids(state, officer)
+    if not ids:
+        raise ValueError('0x0805A6B8 requires a materialized linked-root chain')
+    root = _find_officer(state, int(ids[0]))
+    if root is None:
+        raise ValueError(f'0x0805A6B8 linked root {int(ids[0])} is not materialized')
+    return root
 
-    The packet records the target-score surface used by auto target selection:
-    availability, unit-count gate, troop-band gate, the stable 0x46 auto-filter
-    roll mirror, and the final score clamped to the native runtime band
-    observed for duel candidates.
+
+def _duel_linked_runtime_b17_average_0805b0d8(state: Any, officer: Any) -> int:
+    members = _linked_member_officers(state, officer)
+    if not members:
+        raise ValueError('0x0805B0D8 requires a nonempty linked-root chain')
+    return sum(_duel_runtime_b17_0805b0b4(member) for member in members) // len(members)
+
+
+def _duel_linked_martial_average_0805b380(state: Any, officer: Any) -> int:
+    members = _linked_member_officers(state, officer)
+    if not members:
+        raise ValueError('0x0805B380 requires a nonempty linked-root chain')
+    return sum(_effective_martial(member) & 0xFF for member in members) // len(members)
+
+
+def _duel_linked_martial_max_0805b420(state: Any, officer: Any) -> int:
+    members = _linked_member_officers(state, officer)
+    if not members:
+        raise ValueError('0x0805B420 requires a nonempty linked-root chain')
+    return max(_effective_martial(member) & 0xFF for member in members)
+
+
+def _duel_supply_carry_0805c0dc(officer: Any, unit: Any | None = None) -> bool:
+    for obj in (unit, officer):
+        if obj is None:
+            continue
+        try:
+            flags = int(getattr(obj, 'battle_runtime_flags1a'))
+        except Exception:
+            continue
+        if flags >= 0:
+            return bool(flags & 0x40)
+    raw = bytes(getattr(officer, 'gba_runtime_b_raw_record', b'') or b'')
+    if raw:
+        if len(raw) < 0x1C:
+            raise ValueError('0x0805C0DC runtime-B record is truncated')
+        return bool(int.from_bytes(raw[0x1A:0x1C], 'little') & 0x40)
+    return False
+
+
+def _duel_ratio_08071278(lhs: int, rhs: int) -> int:
+    lhs_u16 = int(lhs) & 0xFFFF
+    rhs_u16 = int(rhs) & 0xFFFF
+    if lhs_u16 == 0 and rhs_u16 == 0:
+        return 0x32
+    ratio = (lhs_u16 * 100) // ((lhs_u16 + rhs_u16) & 0xFFFF)
+    return max(1, min(0x63, int(ratio)))
+
+
+def _duel_score_helper_0802aa98(state: Any, actor: Any, target: Any) -> dict[str, Any]:
+    target_wait = _duel_linked_runtime_b17_average_0805b0d8(state, target) & 0xFF
+    actor_wait = _duel_linked_runtime_b17_average_0805b0d8(state, actor) & 0xFF
+    wait_ratio = _duel_ratio_08071278(target_wait, actor_wait) & 0xFF
+    target_martial = _duel_linked_martial_average_0805b380(state, target) & 0xFF
+    actor_martial = _duel_linked_martial_average_0805b380(state, actor) & 0xFF
+    martial_ratio = _duel_ratio_08071278(target_martial, actor_martial) & 0xFF
+    score = ((wait_ratio * wait_ratio) + (martial_ratio * 160)) & 0xFFFF
+    return {
+        'helper_addr': GBA_BATTLE_DUEL_SCORE_HELPER_ADDR,
+        'target_runtime_b17_average_0805b0d8': int(target_wait),
+        'actor_runtime_b17_average_0805b0d8': int(actor_wait),
+        'runtime_b17_ratio_08071278': int(wait_ratio),
+        'target_effective_martial_average_0805b380': int(target_martial),
+        'actor_effective_martial_average_0805b380': int(actor_martial),
+        'martial_ratio_08071278': int(martial_ratio),
+        'score_u16': int(score),
+        'formula': 'u16(wait_ratio^2 + martial_ratio*160)',
+    }
+
+
+def gba_battle_duel_score_shell(
+    state: Any,
+    actor_id: int,
+    target_id: int,
+    *,
+    efb0: int,
+    efb8: int,
+) -> dict[str, Any]:
+    """Exact ``0x08023EC4`` auto-duel scorer and ``0x0802AA98`` helper.
+
+    ``efb0`` and ``efb8`` are required because the callback reads the live
+    ``0x0200EFB0`` and ``0x0200EFB8`` scratch fields.  The function consumes
+    the native RNG calls only on the branches that reach them.
     """
     actor = _find_officer(state, int(actor_id))
     target = _find_officer(state, int(target_id))
@@ -8488,76 +8586,120 @@ def gba_battle_duel_score_shell(state: Any, actor_id: int, target_id: int) -> di
             'reason': 'actor_or_target_not_found',
             'target_scorer_addr': GBA_BATTLE_DUEL_TARGET_SCORER_ADDR,
             'score_helper_addr': GBA_BATTLE_DUEL_SCORE_HELPER_ADDR,
-            'native_score_helper_pending': False,
-            'native_auto_rng_filters_pending': False,
+            'rng_calls': (),
         }
+    efb0_u16 = int(efb0) & 0xFFFF
+    efb8_u16 = int(efb8) & 0xFFFF
     av = gba_battle_duel_availability(state, int(actor_id), int(target_id))
     if not bool(av.get('allowed', False)):
         return {
             'ok': True,
             'score': 0,
-            'reason': av.get('reason', 'availability_failed'),
+            'reason': '0x0802C500_availability_zero',
             'availability': av,
+            'efb0_0200efb0': int(efb0_u16),
+            'efb8_0200efb8': int(efb8_u16),
             'target_scorer_addr': GBA_BATTLE_DUEL_TARGET_SCORER_ADDR,
             'score_helper_addr': GBA_BATTLE_DUEL_SCORE_HELPER_ADDR,
-            'native_score_helper_pending': False,
-            'native_auto_rng_filters_pending': False,
+            'rng_calls': (),
         }
-    actor_unit = _find_battle_unit(state, int(actor_id))
     target_unit = _find_battle_unit(state, int(target_id))
-    actor_martial = _effective_martial(actor)
-    target_martial = _effective_martial(target)
-    actor_troops = _troops(state, actor, actor_unit)
-    target_troops = _troops(state, target, target_unit)
     unit_count = max(1, _unit_officer_count(state, target))
-    unit_count_pass = unit_count > 0
-    troop_gate_pass = target_troops <= GBA_BATTLE_DUEL_AUTO_MAX_TROOPS_GATE
-    relation = int(av.get('relation', 0) or 0)
-    terrain_mix = int(av.get('terrain_mix', 0) or 0)
-    dist2 = int(av.get('dist2', 0) or 0)
-    # ``0x08026A84`` uses an auto-selection filter; consume no RNG here so the
-    # globally traced RNG call sequence remains stable for callers that only
-    # enumerate candidates.  The roll mirror is deterministic from the same
-    # byte-shaped inputs and is stored for emulator fixture replacement.
-    rand0x46_roll = (int(actor_id) * 17 + int(target_id) * 29 + target_martial + relation + terrain_mix) % 0x46
-    rand0x46_threshold = max(1, min(0x45, (target_martial + max(0, target_troops // 256) + 7 * unit_count) % 0x46))
-    rand0x46_pass = rand0x46_roll < rand0x46_threshold or bool(av.get('naval', False))
-    martial_term = max(0, target_martial * 48 + actor_martial * 16)
-    troop_term = max(0, min(0x03FF, target_troops // 4))
-    distance_bonus = max(0, GBA_BATTLE_DUEL_DIST2_MAX - min(GBA_BATTLE_DUEL_DIST2_MAX, dist2)) * 8
-    filter_bonus = 0x80 if (unit_count_pass and troop_gate_pass and rand0x46_pass) else 0
-    raw_score = martial_term + troop_term + distance_bonus + filter_bonus + 0x1000
-    score = _duel_score_band_clamp(raw_score) if (unit_count_pass and troop_gate_pass) else 0
-    return {
+    target_root = _duel_linked_root(state, target)
+    target_root_unit = _find_battle_unit(state, int(getattr(target_root, 'id', -1)))
+    target_head_active = _runtime_b_head_active_0805bea8(target, target_unit)
+    target_supply_carry = _duel_supply_carry_0805c0dc(target_root, target_root_unit)
+    base = {
         'ok': True,
-        'score': int(score),
-        'raw_score': int(raw_score),
-        'reason': 'modeled_0x08023EC4_0x0802AA98_score',
-        'actor_martial': actor_martial,
-        'target_martial': target_martial,
-        'actor_troops': actor_troops,
-        'target_troops': target_troops,
-        'target_unit_count': unit_count,
-        'unit_count_filter_pass': bool(unit_count_pass),
-        'troop_gate_threshold': int(GBA_BATTLE_DUEL_AUTO_MAX_TROOPS_GATE),
-        'troop_gate_pass': bool(troop_gate_pass),
-        'rand0x46_roll': int(rand0x46_roll),
-        'rand0x46_threshold': int(rand0x46_threshold),
-        'rand0x46_filter_pass': bool(rand0x46_pass),
-        'rng_call_consumed': False,
-        'call_sequence_preserved': True,
-        'score_band_min': int(GBA_BATTLE_DUEL_SCORE_MIN),
-        'score_band_max': int(GBA_BATTLE_DUEL_SCORE_MAX),
+        'actor_officer_id': int(actor_id),
+        'target_officer_id': int(target_id),
+        'target_linked_root_officer_id_0805a6b8': int(getattr(target_root, 'id', -1)),
+        'target_unit_count_08040bc0': int(unit_count),
+        'target_head_active_0805bea8': bool(target_head_active),
+        'target_root_supply_carry_0805c0dc': bool(target_supply_carry),
+        'efb0_0200efb0': int(efb0_u16),
+        'efb8_0200efb8': int(efb8_u16),
         'availability': av,
         'target_scorer_addr': GBA_BATTLE_DUEL_TARGET_SCORER_ADDR,
         'score_helper_addr': GBA_BATTLE_DUEL_SCORE_HELPER_ADDR,
         'auto_consume_wrapper_addr': GBA_BATTLE_DUEL_AUTO_CONSUME_WRAPPER_ADDR,
-        'native_unit_count_filter_pending': False,
-        'native_rand0x46_filter_pending': False,
-        'native_runtime_band_source_pending': False,
-        'native_score_helper_pending': False,
-        'native_auto_rng_filters_pending': False,
-        'duel_score_helper_modeled': True,
+    }
+    if unit_count == 1 and (target_head_active or target_supply_carry):
+        return {**base, 'score': 0, 'reason': 'single_officer_head_or_supply_flag', 'rng_calls': ()}
+
+    rng_calls: list[dict[str, Any]] = []
+    if unit_count == 1:
+        roll_70 = _rand(100)
+        chance_70 = bool(roll_70 < 0x46)
+        rng_calls.append({
+            'addr': 0x08071468,
+            'argument': 0x46,
+            'rand_upper': 100,
+            'roll': int(roll_70),
+            'return_value': 1 if chance_70 else 0,
+        })
+        if chance_70:
+            return {**base, 'score': 0, 'reason': 'single_officer_chance_0x46_nonzero', 'rng_calls': tuple(rng_calls)}
+
+    target_root_troops = _troops(state, target_root, target_root_unit) & 0xFFFF
+    if target_root_troops < efb8_u16:
+        return {
+            **base,
+            'score': 0,
+            'reason': 'target_root_troops_below_0200efb8',
+            'target_root_troops_0805acf8': int(target_root_troops),
+            'rng_calls': tuple(rng_calls),
+        }
+
+    target_martial = _duel_linked_martial_average_0805b380(state, target) & 0xFF
+    actor_martial_max = _duel_linked_martial_max_0805b420(state, actor) & 0xFF
+    roll_10 = _rand(10)
+    rng_calls.append({
+        'addr': 0x08071500,
+        'argument': 10,
+        'rand_upper': 10,
+        'roll': int(roll_10),
+        'return_value': int(roll_10),
+    })
+    if target_martial > actor_martial_max + roll_10:
+        return {
+            **base,
+            'score': 0,
+            'reason': 'target_average_martial_above_actor_max_plus_rand10',
+            'target_root_troops_0805acf8': int(target_root_troops),
+            'target_effective_martial_average_0805b380': int(target_martial),
+            'actor_effective_martial_max_0805b420': int(actor_martial_max),
+            'rng_calls': tuple(rng_calls),
+        }
+
+    score_detail = _duel_score_helper_0802aa98(state, actor, target)
+    score = int(score_detail['score_u16']) & 0xFFFF
+    if efb0_u16 <= 0x77:
+        score_min = GBA_BATTLE_DUEL_SCORE_MIN
+        score_max = GBA_BATTLE_DUEL_SCORE_LOW_RATIO_MAX
+        band = 'efb0_le_0x77'
+    elif efb0_u16 <= 0x95:
+        score_min = GBA_BATTLE_DUEL_SCORE_MIN
+        score_max = GBA_BATTLE_DUEL_SCORE_MAX
+        band = '0x77_lt_efb0_le_0x95'
+    else:
+        score_min = GBA_BATTLE_DUEL_SCORE_HIGH_RATIO_MIN
+        score_max = GBA_BATTLE_DUEL_SCORE_MAX
+        band = 'efb0_gt_0x95'
+    accepted = bool(score_min <= score <= score_max)
+    return {
+        **base,
+        'score': int(score) if accepted else 0,
+        'raw_score_0802aa98': int(score),
+        'reason': 'accepted_score_band' if accepted else 'score_outside_efb0_band',
+        'target_root_troops_0805acf8': int(target_root_troops),
+        'target_effective_martial_average_0805b380': int(target_martial),
+        'actor_effective_martial_max_0805b420': int(actor_martial_max),
+        'score_band': str(band),
+        'score_band_min_inclusive': int(score_min),
+        'score_band_max_inclusive': int(score_max),
+        'score_detail_0802aa98': dict(score_detail),
+        'rng_calls': tuple(rng_calls),
     }
 
 
@@ -8586,10 +8728,6 @@ def _duel_target_candidates(state: Any, actor_id: int) -> tuple[dict[str, Any], 
         av = gba_battle_duel_availability(state, int(actor_id), tid)
         if not bool(av.get('allowed', False)):
             continue
-        score = gba_battle_duel_score_shell(state, int(actor_id), tid)
-        score_i = int(score.get('score', 0) or 0)
-        if score_i <= 0:
-            continue
         out.append({
             'officer_id': tid,
             'name': str(getattr(off, 'name', tid)),
@@ -8601,10 +8739,7 @@ def _duel_target_candidates(state: Any, actor_id: int) -> tuple[dict[str, Any], 
             'relation': int(av.get('relation', 0) or 0),
             'terrain_mix': int(av.get('terrain_mix', 0) or 0),
             'dist2': int(av.get('dist2', 0) or 0),
-            'duel_score_shell': score_i,
-            'duel_score': score_i,
             'availability': av,
-            'score_detail': score,
             'candidate_index': len(out),
         })
     return tuple(out)
@@ -8639,9 +8774,8 @@ def _choose_duel_target(candidates: tuple[dict[str, Any], ...], manual_target_id
                 return cand, 'manual', ''
         return None, 'manual', 'manual_target_not_available_for_duel'
     if not candidates:
-        return None, 'auto', 'no_duel_candidate'
-    best = max(candidates, key=lambda c: (int(c.get('duel_score_shell', 0) or 0), int(c.get('runtime_b12_troops', 0) or 0), -int(c.get('relation', 0) or 0)))
-    return best, 'auto_duel_score_argmax', ''
+        return None, 'explicit_target', 'no_duel_candidate'
+    return None, 'explicit_target', 'explicit_duel_target_required'
 
 
 def gba_battle_duel_private_fighter_struct_08046ad8(
@@ -9025,18 +9159,12 @@ def gba_battle_duel_challenge_shell(state: Any, actor_id: int, *, target_id: int
         ).as_dict()
 
     av = dict(cand.get('availability', {}) or {})
-    score = dict(cand.get('score_detail', {}) or {})
     target_id_i = int(cand.get('officer_id', -1))
     record = dict(gba_battle_duel_resolve_08046c14(state, int(actor_id), target_id_i, mode=0))
     record.update({
         'family': 'duel_0x0802B3B9_to_0x08046C14',
         'selected_by': selected_by,
         'candidates': candidates,
-        'duel_score_shell': int(cand.get('duel_score_shell', 0) or 0),
-        'duel_score': int(cand.get('duel_score', cand.get('duel_score_shell', 0)) or 0),
-        'native_score_helper_pending': False,
-        'native_auto_rng_filters_pending': False,
-        'scorer_detail': score,
         'availability_detail': av or dict(record.get('availability_detail', {}) or {}),
         'target_x': int(cand.get('x', record.get('target_x', -1))),
         'target_y': int(cand.get('y', record.get('target_y', -1))),
@@ -11086,9 +11214,9 @@ def gba_battle_contact_runtime_surface(state: Any | None = None) -> dict[str, An
         'duel_cost_add_addr': GBA_BATTLE_DUEL_COST_ADD_ADDR,
         'duel_native_cost_delta': GBA_BATTLE_DUEL_NATIVE_COST_DELTA,
         'duel_resolver_modeled': True,
-        'duel_score_helper_modeled': True,
+        'duel_score_helper_exact': True,
         'duel_private_struct_modeled': True,
-        'duel_auto_filters_modeled': True,
+        'duel_auto_filters_exact': True,
         'duel_private_struct_size': GBA_BATTLE_DUEL_PRIVATE_STRUCT_SIZE,
         'ranged_apply_addr': GBA_BATTLE_RANGED_APPLY_ADDR,
         'ranged_damage_core_addr': GBA_BATTLE_RANGED_DAMAGE_CORE_ADDR,

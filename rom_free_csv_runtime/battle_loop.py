@@ -144,7 +144,9 @@ try:
         gba_battle_defection_targets,
         gba_battle_direct_assault_shell,
         gba_battle_apply_direct_assault,
+        gba_battle_duel_availability,
         gba_battle_duel_challenge_shell,
+        gba_battle_duel_score_shell,
         gba_battle_duel_targets,
         gba_battle_false_report_shell,
         gba_battle_false_report_targets,
@@ -191,7 +193,9 @@ except Exception:  # pragma: no cover
         gba_battle_defection_targets,
         gba_battle_direct_assault_shell,
         gba_battle_apply_direct_assault,
+        gba_battle_duel_availability,
         gba_battle_duel_challenge_shell,
+        gba_battle_duel_score_shell,
         gba_battle_duel_targets,
         gba_battle_false_report_shell,
         gba_battle_false_report_targets,
@@ -718,6 +722,11 @@ GBA_BATTLE_AUTO_MAKE_AWAY_WRAPPER_ADDR = 0x08026590
 GBA_BATTLE_AUTO_MAKE_AWAY_TARGET_SELECTOR_ADDR = 0x08058948
 GBA_BATTLE_AUTO_FIRE_PLACEMENT_WRAPPER_ADDR = 0x0802709C
 GBA_BATTLE_AUTO_DUEL_WRAPPER_ADDR = 0x08026A84
+GBA_BATTLE_AUTO_DUEL_TARGET_PICKER_ADDR = 0x08024984
+GBA_BATTLE_AUTO_DUEL_TARGET_SCORER_ADDR = 0x08023EC4
+GBA_BATTLE_AUTO_DUEL_SCORE_HELPER_ADDR = 0x0802AA98
+GBA_BATTLE_AUTO_DUEL_APPLY_ADDR = 0x0802B3B8
+GBA_BATTLE_AUTO_DUEL_LABEL_PTR = 0x080D9860
 GBA_BATTLE_AUTO_CHARGE_WRAPPER_ADDR = 0x080267EC
 GBA_BATTLE_AUTO_COOP_ATTACK_WRAPPER_ADDR = 0x08026944
 GBA_BATTLE_AUTO_MOVE_AND_CONTACT_WRAPPER_ADDR = 0x08026BA0
@@ -3867,16 +3876,315 @@ def _try_battle_ai_tricks_08027960(state: Any, battle: Any, actor: Any, actor_un
     return False
 
 
-def _try_battle_ai_duel_08026a84(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
-    return _try_battle_ai_target_command(
-        state, battle, actor, actor_unit, side, round_no, actions,
-        action_key='duel',
-        target_builder=gba_battle_duel_targets,
-        command_runner=gba_battle_duel_challenge_shell,
-        ladder_addr=ladder_addr,
-        ladder_name=ladder_name,
-        function_addr=GBA_BATTLE_AUTO_DUEL_WRAPPER_ADDR,
+def _battle_ai_linked_max_runtime_b17_0805b180(state: Any, actor: Any) -> dict[str, Any]:
+    root, _root_unit, root_id = _battle_ai_linked_root_0805a6b8(state, actor, None)
+    if root is None:
+        raise ValueError('0x0805B180 requires a materialized linked root')
+    members = _battle_ai_linked_member_officers(state, root)
+    if not members:
+        raise ValueError('0x0805B180 requires a nonempty linked-root chain')
+    rows: list[dict[str, Any]] = []
+    for member in members:
+        raw = bytes(getattr(member, 'gba_runtime_b_raw_record', b'') or b'')
+        if raw:
+            if len(raw) < 0x1C:
+                raise ValueError('0x0805B180 runtime-B record is truncated')
+            value = int(raw[0x17])
+        else:
+            value = int(getattr(member, 'battle_runtime_b17', -1))
+            if not 0 <= value <= 0xFF:
+                raise ValueError(
+                    f'0x0805B180 requires runtime-B +0x17 for officer '
+                    f'{int(getattr(member, "id", -1))}'
+                )
+        rows.append({
+            'officer_id': int(getattr(member, 'id', -1)),
+            'runtime_b17': int(value) & 0xFF,
+        })
+    return {
+        'getter_addr': 0x0805B180,
+        'linked_root_officer_id_0805a6b8': int(root_id),
+        'members': tuple(rows),
+        'value': max(int(row['runtime_b17']) for row in rows),
+    }
+
+
+def _battle_ai_duel_target_picker_08024984(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+) -> dict[str, Any]:
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0:
+        raise ValueError('0x08024984 requires a materialized selected officer')
+    efb0 = _battle_ai_scratch_int(battle, 'efb0', -1)
+    efb8 = _battle_ai_scratch_int(
+        battle,
+        'efb8_selected_strength_plus1_0805acf8',
+        -1,
     )
+    if efb0 < 0 or efb8 < 0:
+        raise ValueError('0x08024984 requires 0x0200EFB0 and 0x0200EFB8 from 0x08023050')
+    martial = _battle_ai_effective_martial_08006af4(actor) & 0xFFFF
+    battle.ai_duel_scratch_0200effa = int(actor_id) & 0xFFFF
+    battle.ai_duel_scratch_0200effc = int(martial) & 0xFFFF
+    trace: dict[str, Any] = {
+        'picker_addr': GBA_BATTLE_AUTO_DUEL_TARGET_PICKER_ADDR,
+        'scorer_addr': GBA_BATTLE_AUTO_DUEL_TARGET_SCORER_ADDR,
+        'score_helper_addr': GBA_BATTLE_AUTO_DUEL_SCORE_HELPER_ADDR,
+        'scratch_officer_0200effa': int(actor_id) & 0xFFFF,
+        'scratch_effective_martial_0200effc': int(martial) & 0xFFFF,
+        'efb0_0200efb0': int(efb0) & 0xFFFF,
+        'efb8_0200efb8': int(efb8) & 0xFFFF,
+        'call_sequence': ['0x08006AF4'],
+    }
+
+    def finish(selected_id: int, reason: str) -> dict[str, Any]:
+        trace['selected_officer_id'] = int(selected_id) & 0xFFFF
+        trace['reason'] = str(reason)
+        battle.last_ai_duel_picker_trace_08024984 = dict(trace)
+        return dict(trace)
+
+    if int(efb0) <= 0x77 and int(martial) <= 0x4F:
+        return finish(0xFFFF, 'efb0_le_0x77_and_effective_martial_le_0x4f')
+
+    trait = _battle_ai_linked_max_aggressive_trait_0805b4a4(
+        state,
+        battle,
+        actor,
+        actor_unit,
+    )
+    trace['call_sequence'].append('0x0805B4A4')
+    trace['linked_max_aggressive_trait_0805b4a4'] = dict(trait)
+    martial_floor = (0x50 - (int(trait.get('value', 0)) << 3)) & 0xFFFF
+    trace['effective_martial_floor'] = int(martial_floor)
+    if int(martial) < int(martial_floor):
+        return finish(0xFFFF, 'effective_martial_below_trait_adjusted_floor')
+
+    max_wait = _battle_ai_linked_max_runtime_b17_0805b180(state, actor)
+    battle.ai_duel_scratch_0200effe = int(max_wait['value']) & 0xFF
+    trace['call_sequence'].append('0x0805B180')
+    trace['scratch_linked_max_runtime_b17_0200effe'] = int(max_wait['value']) & 0xFF
+    trace['linked_max_runtime_b17_0805b180'] = dict(max_wait)
+    if int(max_wait['value']) <= 0x55:
+        return finish(0xFFFF, 'linked_max_runtime_b17_le_0x55')
+
+    def scorer(candidate: Any, _candidate_unit: Any | None) -> tuple[int, dict[str, Any]]:
+        detail = dict(gba_battle_duel_score_shell(
+            state,
+            actor_id,
+            int(getattr(candidate, 'id', -1)),
+            efb0=int(efb0),
+            efb8=int(efb8),
+        ))
+        return int(detail.get('score', 0)) & 0xFFFF, {
+            'duel_scorer_08023ec4': detail,
+        }
+
+    picked = _battle_ai_generic_candidate_picker_08023b54(
+        state,
+        battle,
+        0x08023EC5,
+        scorer,
+    )
+    trace['call_sequence'].append('0x08023B54(callback=0x08023EC5)')
+    trace['generic_picker_08023b54'] = dict(picked)
+    raw_candidate_id = int(picked.get('selected_officer_id', 0xFFFF)) & 0xFFFF
+    trace['raw_candidate_officer_id'] = int(raw_candidate_id)
+    if raw_candidate_id == 0xFFFF:
+        return finish(0xFFFF, '0x08023b54_no_positive_score')
+    raw_candidate = _get_officer(state, raw_candidate_id)
+    raw_candidate_unit = _find_unit(battle, raw_candidate_id)
+    if raw_candidate is None:
+        raise ValueError(f'0x08024984 chosen candidate {raw_candidate_id} is not materialized')
+    root, _root_unit, root_id = _battle_ai_linked_root_0805a6b8(
+        state,
+        raw_candidate,
+        raw_candidate_unit,
+    )
+    trace['call_sequence'].append('0x0805A6B8')
+    if root is None or root_id < 0:
+        raise ValueError(f'0x0805A6B8 cannot normalize duel candidate {raw_candidate_id}')
+    trace['normalized_linked_root_officer_id_0805a6b8'] = int(root_id) & 0xFFFF
+    return finish(int(root_id), 'positive_score_candidate_normalized_to_linked_root')
+
+
+def _battle_ai_take_duel_handler_input_0802b3b8(battle: Any) -> dict[str, Any]:
+    attr = 'next_ai_duel_handler_call_0802b3b8'
+    value = getattr(battle, attr, None)
+    if not isinstance(value, Mapping):
+        raise ValueError(
+            '0x08026A84 success requires BattleState.next_ai_duel_handler_call_0802b3b8 '
+            'with explicit duel_challenge_accepted_0802afbc'
+        )
+    call = dict(value)
+    required = {'duel_challenge_accepted_0802afbc'}
+    optional = {'duel_result_apply_0802b300'}
+    missing = required - set(call)
+    unknown = set(call) - required - optional
+    if missing or unknown:
+        raise ValueError(
+            f'0x0802B3B8 explicit input mismatch: missing={tuple(sorted(missing))}, '
+            f'unknown={tuple(sorted(unknown))}'
+        )
+    setattr(battle, attr, None)
+    return call
+
+
+def _try_battle_ai_duel_08026a84(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    ladder_name: str,
+    ladder_addr: int,
+) -> bool:
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0:
+        raise ValueError('0x08026A84 requires a materialized 0x0200FA3C selected officer')
+    efb0 = _battle_ai_scratch_int(battle, 'efb0', -1)
+    efb8 = _battle_ai_scratch_int(
+        battle,
+        'efb8_selected_strength_plus1_0805acf8',
+        -1,
+    )
+    efba = _battle_ai_scratch_int(battle, 'efba_selected_share', -1)
+    if min(efb0, efb8, efba) < 0:
+        raise ValueError('0x08026A84 requires 0x0200EFB0/EFB8/EFBA from 0x08023050')
+    before = _battle_enemy_handler_state_snapshot(state, battle)
+    trace: dict[str, Any] = {
+        'wrapper_addr': GBA_BATTLE_AUTO_DUEL_WRAPPER_ADDR,
+        'selected_officer_0200fa3c': int(actor_id) & 0xFFFF,
+        'efb0_0200efb0': int(efb0) & 0xFFFF,
+        'efb8_0200efb8': int(efb8) & 0xFFFF,
+        'efba_0200efba': int(efba) & 0xFFFF,
+        'call_sequence': [],
+        'preserved_label': 'FIGHT_ENEMY',
+        'preserved_label_rom_ptr': GBA_BATTLE_AUTO_DUEL_LABEL_PTR,
+        'wrapper_direct_runtime_a_write_called': False,
+        'wrapper_direct_runtime_b_write_called': False,
+        'wrapper_direct_battle_global_write_called': False,
+        'wrapper_direct_route_work_cleanup_called': False,
+        'wrapper_direct_position_facing_target_damage_hit_contact_terrain_write_called': False,
+    }
+
+    def finish(return_value: int, reason: str) -> bool:
+        after = _battle_enemy_handler_state_snapshot(state, battle)
+        trace['return_value'] = int(return_value) & 0xFFFF
+        trace['reason'] = str(reason)
+        trace['state_diff'] = _battle_enemy_handler_snapshot_diff(before, after)
+        battle.last_ai_duel_trace_08026a84 = dict(trace)
+        return bool(int(return_value) != 0)
+
+    if int(efb8) > 0x1D4C:
+        return finish(0, 'efb8_gt_0x1d4c')
+    trace['call_sequence'].append('0x08008F4C')
+    if _battle_ai_has_defection_broken_08008f4c(actor):
+        return finish(0, 'selected_broken_08008f4c')
+    trace['call_sequence'].append('0x08008F24')
+    if _battle_ai_has_defection_mole_08008f24(actor):
+        return finish(0, 'selected_mole_08008f24')
+    if not (int(efb0) > 0x63 and int(efba) <= 0x32):
+        return finish(0, 'efb0_or_efba_gate_failed')
+
+    picker = _battle_ai_duel_target_picker_08024984(
+        state,
+        battle,
+        actor,
+        actor_unit,
+    )
+    trace['call_sequence'].append('0x08024984')
+    trace['picker_08024984'] = dict(picker)
+    candidate_id = int(picker.get('selected_officer_id', 0xFFFF)) & 0xFFFF
+    trace['candidate_officer_id'] = int(candidate_id)
+    if candidate_id == 0xFFFF:
+        return finish(0, '0x08024984_no_candidate')
+    candidate = _get_officer(state, candidate_id)
+    candidate_unit = _find_unit(battle, candidate_id)
+    if candidate is None or candidate_unit is None:
+        raise ValueError(f'0x08026A84 candidate {candidate_id} is not materialized')
+
+    relation_detail = _battle_ai_contact_relation_0802cb60(
+        battle,
+        actor,
+        actor_unit,
+        candidate,
+        candidate_unit,
+    )
+    relation = int(relation_detail.get('relation', 0xFFFF)) & 0xFFFF
+    trace['call_sequence'].append('0x0802CB60')
+    trace['relation_0802cb60'] = dict(relation_detail)
+    availability = dict(gba_battle_duel_availability(state, actor_id, candidate_id))
+    trace['call_sequence'].append('0x0802C500')
+    trace['availability_0802c500'] = dict(availability)
+    if 'relation' in availability and int(availability['relation']) != int(relation):
+        raise ValueError(
+            f'0x0802C500 relation bridge mismatch: {availability["relation"]} != {relation}'
+        )
+    if not bool(availability.get('allowed', False)):
+        return finish(0, '0x0802c500_availability_zero')
+
+    if relation != 1:
+        chance = _battle_ai_random_chance_08071468(0x41)
+        trace['call_sequence'].append('0x08071468(0x41)')
+        trace['non_adjacent_random_08071468'] = dict(chance)
+        if bool(chance.get('passed', False)):
+            actor_side = int(_side_for_unit(battle, actor, actor_unit))
+            trace['call_sequence'].append('0x0805BD48')
+            trace['selected_side_0805bd48'] = int(actor_side)
+            if actor_side != 0:
+                return finish(0, 'non_adjacent_random_nonzero_and_selected_side_nonzero')
+
+    try:
+        handler_input = _battle_ai_take_duel_handler_input_0802b3b8(battle)
+    except ValueError:
+        trace['explicit_handler_input_required'] = True
+        trace['state_diff'] = _battle_enemy_handler_snapshot_diff(
+            before,
+            _battle_enemy_handler_state_snapshot(state, battle),
+        )
+        battle.last_ai_duel_trace_08026a84 = dict(trace)
+        raise
+    trace['call_sequence'].extend(('0x08070924', '0x0802B3B8'))
+    trace['explicit_handler_input_0802b3b8'] = dict(handler_input)
+    handler = dict(_battle_enemy_duel_handler_0802b3b8(
+        state,
+        battle,
+        actor_id,
+        candidate_id,
+        challenge_accepted_0802afbc=bool(
+            handler_input['duel_challenge_accepted_0802afbc']
+        ),
+        duel_result_apply_0802b300=handler_input.get('duel_result_apply_0802b300'),
+    ))
+    handler.update({
+        'gba_strategy_ladder_addr': int(ladder_addr),
+        'gba_strategy_ladder_name': str(ladder_name),
+        'gba_strategy_function_addr': GBA_BATTLE_AUTO_DUEL_WRAPPER_ADDR,
+        'preserved_label': 'FIGHT_ENEMY',
+        'preserved_label_rom_ptr': GBA_BATTLE_AUTO_DUEL_LABEL_PTR,
+        'picker_08024984': dict(picker),
+        'availability_0802c500': dict(availability),
+        'relation_0802cb60': dict(relation_detail),
+    })
+    _record_ai_command_action(
+        state,
+        battle,
+        actions,
+        round_no=int(round_no),
+        actor=actor,
+        actor_unit=actor_unit,
+        side=int(side),
+        action_key='duel',
+        record=handler,
+    )
+    trace['handler_0802b3b8'] = dict(handler)
+    return finish(1, 'duel_handler_called_action_consumed')
 
 
 def _try_battle_ai_charge_080267ec(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
