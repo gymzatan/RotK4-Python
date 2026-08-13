@@ -216,13 +216,20 @@ replacement 的 automatic 三候选和 manual index `0/2` 均覆盖；count 恰�
 table[0]，并固定 inactive runtime-B/init active 仍为零。每条路径逐项断言最终 fresh
 head、mode-next、linked/retired 链、occupancy、bit/init 重建、runtime-A/global/RNG/route
 不变；缺失/`0xFFFF`/越界 DBFC index 在首写前原子失败。
+`0x0200FDD8` focused matrix 另固定：ROM 代码区只有五个 literal-load 引用，
+`0x0805E3FC` 与 `0x0805EF18` 是仅有的 `1 -> 0` owner scope；最小 Unicorn
+`0x0805E050..0x0805E066` 控制窗对 raw `0/1/0x1234` 的 DBFC 调用次数分别为
+`1/0/0`，且 DD80 不写 FDD8。Python raw fixture 对 `1` 与 `0x1234` 都断言初次
+`0x0805A924` ring 原样保留、候选扫描/selector/DCEE/DBFC init 重建全不发生、
+bit `0x20` 无接收者、outgoing 仍由外层退场、runtime-A/`0x02013500`/RNG/route
+不变；越界 u16 和 skip 分支上的多余 `0x080AF594` 输入在首写前原子失败。
 父级逐次提示 fixture 还必须固定 `0x080580A4 -> 0x0803FE9C` 每轮重读 fresh head：
 输入 `(0,)` 从首组三候选选择首项；输入 `(1,1)` 依次从
 `[first,middle,last]` 选择 `middle`、再从 `[first,last]` 选择 `last`，最终 fresh-head
 顺序为 `[middle,last,first,FFFF]`。state-copy trial 与 commit 的候选、索引、返回
 officer、提示次数和 RNG 序列必须完全相同；缺少第二项或多余第三项均须在真实
 gameplay 首写前失败，且第一项不得被隐式复用于下一提示。
-资源位已置、`0x0200FDD8 != 0` 与 `r2/r3 != 0` 仍在任何 gameplay 写入前严格拒绝。
+资源位已置与 `r2/r3 != 0` 仍在任何 gameplay 写入前严格拒绝。
 非空 ring 零 active candidate 已判定为原生错误状态：新增
 `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc` fixture 固定
 `0x0805DC66/0x0805DC68` 只在 count 恰为 `1` 时走共同 tail、`0x0805DCEE`

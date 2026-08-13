@@ -961,7 +961,30 @@ GBA_BATTLE_GROUP_EXIT_ROM_BODY_SHA256 = {
     "080BB178_init_first_empty_reinsert": (0x080BB178, 0x080BB1E4, "b2aee11b2d470a461450d6df397ea39b23ba15a812cbca8c340d1f117304f2ea"),
     "080BB5F4_init_active_read_by_officer": (0x080BB5F4, 0x080BB660, "741ee9da7ffb4a918d9c75a29e56e904391fa07fa41f8ecc3b21c40f3c1a2325"),
     "0805EA54_battle_officer_strategic_settlement": (0x0805EA54, 0x0805ECA4, "2662c73af0930c78da4755971130c05299c739cf4d9ee1761d6400c34ff97978"),
+    "0805EF18_force_head_outer_replacement_scope": (0x0805EF18, 0x0805F048, "98150d89bc9e8c2d9dfe36ebe59a5c2dd66aa01e15d22e9116167b216d07939c"),
+    "0805F198_force_head_outer_scope_dispatch": (0x0805F198, 0x0805F298, "2a58e238a6cbd2d8de7041f6cb3b6d59a6c83ef060f34ab2109948f971846c9e"),
     "080B7FAC_battle_packet_materializer": (0x080B7FAC, 0x080B822C, "8fc66eefa798e6ac1b85de1c7cc66da7023afaf4eb761fa88907a699a991cc55"),
+}
+
+GBA_BATTLE_FDD8_LITERAL_REFS = (
+    (0x0805E050, 0x0805E07C),
+    (0x0805E41E, 0x0805E47C),
+    (0x0805E594, 0x0805E5A8),
+    (0x0805EF2A, 0x0805EFB0),
+    (0x0805F030, 0x0805F044),
+)
+
+GBA_BATTLE_FDD8_CONTROL_WINDOWS = {
+    0x0805E050: bytes.fromhex("0a480188002906d1391c0888391d0a88111cfff7cbfd03b0"),
+    0x0805E41E: bytes.fromhex("1748012101803c1c"),
+    0x0805E594: bytes.fromhex("044800210180"),
+    0x0805EF2A: bytes.fromhex("214801210180b81c"),
+    0x0805F030: bytes.fromhex("044800210180"),
+}
+
+GBA_BATTLE_FDD8_SCOPE_DIRECT_CALLERS = {
+    0x0805E3FC: (0x0805E7F6,),
+    0x0805EF18: (0x0805F1F2,),
 }
 
 GBA_BATTLE_GROUP_EXIT_BL_CALLS = {
@@ -2407,6 +2430,50 @@ def audit_battle_com_rom_function_anchors() -> None:
         if actual_callers != expected_callers:
             raise AssertionError(
                 f"0x{target:08X} group-exit direct BL callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
+            )
+    fdd8_literal_refs: list[tuple[int, int]] = []
+    for instruction_addr in range(0x0805D000, 0x0805F300, 2):
+        instruction_offset = instruction_addr - GBA_ROM_BASE
+        instruction = int.from_bytes(
+            rom[instruction_offset:instruction_offset + 2],
+            "little",
+        )
+        if instruction & 0xF800 != 0x4800:
+            continue
+        literal_addr = (
+            ((instruction_addr + 4) & ~3)
+            + ((instruction & 0x00FF) << 2)
+        )
+        literal_offset = literal_addr - GBA_ROM_BASE
+        if not 0 <= literal_offset <= len(rom) - 4:
+            continue
+        if int.from_bytes(rom[literal_offset:literal_offset + 4], "little") == 0x0200FDD8:
+            fdd8_literal_refs.append((instruction_addr, literal_addr))
+    if tuple(fdd8_literal_refs) != GBA_BATTLE_FDD8_LITERAL_REFS:
+        raise AssertionError(
+            "0x0200FDD8 Thumb literal refs mismatch: "
+            f"{tuple(fdd8_literal_refs)} != {GBA_BATTLE_FDD8_LITERAL_REFS}"
+        )
+    for instruction_addr, expected_bytes in GBA_BATTLE_FDD8_CONTROL_WINDOWS.items():
+        instruction_offset = int(instruction_addr) - GBA_ROM_BASE
+        actual_bytes = rom[
+            instruction_offset:instruction_offset + len(expected_bytes)
+        ]
+        if actual_bytes != expected_bytes:
+            raise AssertionError(
+                f"0x{instruction_addr:08X} FDD8 control window mismatch: "
+                f"{actual_bytes.hex()} != {expected_bytes.hex()}"
+            )
+    for target, expected_callers in GBA_BATTLE_FDD8_SCOPE_DIRECT_CALLERS.items():
+        actual_callers = tuple(
+            call_site
+            for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+            if _thumb_bl_target(rom, call_site) == target
+        )
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} FDD8 scope direct callers mismatch: "
                 f"{actual_callers} != {expected_callers}"
             )
     normal_retreat_literals = {
@@ -16282,6 +16349,9 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     if (
         tuple(inactive_trace.get('active_candidate_ids_08040834', ()) or ())
         != (int(inactive_replacement.id),)
+        or int(inactive_trace.get('global_0200fdd8_entry_u16', -1)) != 0
+        or not bool(inactive_trace.get('dbfc_fdd8_zero_gate', False))
+        or not bool(inactive_trace.get('dbfc_call_0805e062_taken', False))
         or inactive_selection.get('branch')
         != 'count_one_uses_current_head_0805dc66_quirk'
         or not bool(inactive_selection.get('current_head_may_be_inactive', False))
@@ -16301,6 +16371,167 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         raise AssertionError(
             f'0x0805DC66 inactive-current-head quirk mismatch: {inactive_trace}'
         )
+
+    for fdd8_value in (1, 0x1234):
+        fdd8_case = prepare_linked_successor_fixture(
+            human_owner=True,
+            bit20=True,
+            successor_active=(True, True),
+        )
+        fdd8_before = linked_successor_side_effect_snapshot(fdd8_case)
+        fdd8_root = fdd8_case['root']
+        fdd8_replacement = fdd8_case['replacement']
+        fdd8_successors = fdd8_case['successors']
+        expected_fdd8_chain = (
+            int(fdd8_successors[0].id),
+            int(fdd8_successors[1].id),
+            int(fdd8_replacement.id),
+        )
+        fdd8_trace = (
+            battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+                fdd8_case['state'],
+                fdd8_case['battle'],
+                int(fdd8_root.id),
+                0,
+                scene_active_0201ce48=1,
+                scene_active_0201ce70=1,
+                replacement_scope_0200fdd8_u16=fdd8_value,
+            )
+        )
+        fdd8_after = linked_successor_side_effect_snapshot(fdd8_case)
+        fdd8_replacement_flags = int.from_bytes(
+            bytes(fdd8_replacement.gba_runtime_b_raw_record)[0x1A:0x1C],
+            'little',
+        )
+        fdd8_successor_bit400 = tuple(
+            bool(
+                int.from_bytes(
+                    bytes(successor.gba_runtime_b_raw_record)[0x08:0x0A],
+                    'little',
+                )
+                & 0x0400
+            )
+            for successor in fdd8_successors
+        )
+        if (
+            int(fdd8_trace.get('global_0200fdd8_entry_u16', -1))
+            != fdd8_value
+            or tuple(fdd8_trace.get('global_0200fdd8_writes_0805dd80', (None,)))
+            != ()
+            or bool(fdd8_trace.get('dbfc_fdd8_zero_gate', True))
+            or bool(fdd8_trace.get('dbfc_call_0805e062_taken', True))
+            or not bool(fdd8_trace.get('dbfc_skipped_by_fdd8_nonzero', False))
+            or bool(fdd8_trace.get('dbfc_count_scan_08040834_called', True))
+            or tuple(fdd8_trace.get('active_candidate_ids_08040834', (None,)))
+            != ()
+            or int(fdd8_trace.get('promoted_successor_officer_id', 0)) != 0xFFFF
+            or bool(fdd8_trace.get('outgoing_bit20_transferred_0805dbfc', True))
+            or int(fdd8_trace.get('bit20_recipient_officer_id', 0)) != 0xFFFF
+            or dict(
+                fdd8_trace.get('successor_selection_0805dc8e_0805d8b4', {})
+                or {}
+            )
+            or tuple(
+                fdd8_trace.get(
+                    'same_mode_chain_after_initial_replacement_0805a924',
+                    (),
+                )
+                or ()
+            ) != expected_fdd8_chain
+            or tuple(fdd8_trace.get('same_mode_chain_after_0805dbfc', ()) or ())
+            != expected_fdd8_chain
+            or tuple(fdd8_trace.get('same_mode_chain_after_fdd8_gate', ()) or ())
+            != expected_fdd8_chain
+            or dict(fdd8_trace.get('dbfc_active_read_080bb5f4', {}) or {})
+            or dict(fdd8_trace.get('dbfc_init_reset_080bb1e4', {}) or {})
+            or dict(fdd8_trace.get('dbfc_init_insert_080bb178', {}) or {})
+            or dict(fdd8_trace.get('dbfc_active_restore_080bb714', {}) or {})
+            or fdd8_replacement_flags & 0x0020
+            or fdd8_successor_bit400 != (True, True)
+            or fdd8_before != fdd8_after
+        ):
+            raise AssertionError(
+                f'0x0805DD80 FDD8=0x{fdd8_value:04X} skip mismatch: '
+                f'{fdd8_trace}'
+            )
+
+    fdd8_extra_input_case = prepare_linked_successor_fixture(
+        human_owner=True,
+        bit20=True,
+        successor_active=(True, True),
+    )
+    fdd8_extra_input_before = (
+        battle_loop_module._battle_enemy_handler_state_snapshot(
+            fdd8_extra_input_case['state'],
+            fdd8_extra_input_case['battle'],
+        ),
+        int(rng.get_seed32()),
+    )
+    try:
+        battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+            fdd8_extra_input_case['state'],
+            fdd8_extra_input_case['battle'],
+            int(fdd8_extra_input_case['root'].id),
+            0,
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            replacement_scope_0200fdd8_u16=1,
+            manual_successor_selector_index_080af594=0,
+        )
+    except ValueError as exc:
+        if 'does not open 0x0805DC8E' not in str(exc):
+            raise AssertionError(f'unexpected FDD8 skipped-input failure: {exc}') from exc
+    else:
+        raise AssertionError('FDD8 nonzero accepted an unreachable 0x080AF594 input')
+    fdd8_extra_input_after = (
+        battle_loop_module._battle_enemy_handler_state_snapshot(
+            fdd8_extra_input_case['state'],
+            fdd8_extra_input_case['battle'],
+        ),
+        int(rng.get_seed32()),
+    )
+    if fdd8_extra_input_after != fdd8_extra_input_before:
+        raise AssertionError('FDD8 skipped-input rejection performed a partial write')
+
+    for invalid_fdd8_value in (-1, 0x10000):
+        invalid_fdd8_case = prepare_linked_successor_fixture(
+            human_owner=True,
+            bit20=True,
+            successor_active=(True, True),
+        )
+        invalid_fdd8_before = (
+            battle_loop_module._battle_enemy_handler_state_snapshot(
+                invalid_fdd8_case['state'],
+                invalid_fdd8_case['battle'],
+            ),
+            int(rng.get_seed32()),
+        )
+        try:
+            battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+                invalid_fdd8_case['state'],
+                invalid_fdd8_case['battle'],
+                int(invalid_fdd8_case['root'].id),
+                0,
+                scene_active_0201ce48=1,
+                scene_active_0201ce70=1,
+                replacement_scope_0200fdd8_u16=invalid_fdd8_value,
+            )
+        except ValueError as exc:
+            if 'must fit native u16' not in str(exc):
+                raise AssertionError(f'unexpected invalid FDD8 failure: {exc}') from exc
+        else:
+            raise AssertionError(f'accepted invalid FDD8 value {invalid_fdd8_value}')
+        invalid_fdd8_after = (
+            battle_loop_module._battle_enemy_handler_state_snapshot(
+                invalid_fdd8_case['state'],
+                invalid_fdd8_case['battle'],
+            ),
+            int(rng.get_seed32()),
+        )
+        if invalid_fdd8_after != invalid_fdd8_before:
+            raise AssertionError(
+                f'invalid FDD8 value {invalid_fdd8_value} performed a partial write'
+            )
 
     automatic_case = prepare_linked_successor_fixture(
         human_owner=False,

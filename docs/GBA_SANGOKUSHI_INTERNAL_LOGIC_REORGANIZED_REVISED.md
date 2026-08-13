@@ -19085,7 +19085,45 @@ E038 D0B78  E04C 35E90  E062 DBFC
      `0x0805AA40 -> 0x0805A924` 把 selected 重插为 head，最后恢复原 active 值。
      未选单位保持相对顺序；若 selected 是 replacement，保存值为初次插入时的 `0`。
 
-   `0x0200FDD8 != 0` 的跳过分支仍开放。
+   `0x0200FDD8` 门控已闭合。`0x0805E050` 从 literal pool `0x0805E07C`
+   读取该 u16；零值沿 `0x0805E058..0x0805E062` 调 `0x0805DBFC`，任意非零值由
+   `0x0805E056` 直接跳到 `0x0805E066`。`0x0805DD80` 本身不写回该全局。
+
+   对 `0x0805D000..0x0805F300` 的全部 Thumb literal-load 扫描只找到五个代码引用：
+
+   | 指令 | literal pool | 作用 |
+   |---|---|---|
+   | `0x0805E050` | `0x0805E07C` | `0x0805DD80` 读取并门控 `0x0805DBFC` |
+   | `0x0805E41E` | `0x0805E47C` | `0x0805E3FC` 写 `1` |
+   | `0x0805E594` | `0x0805E5A8` | `0x0805E3FC` 写 `0` |
+   | `0x0805EF2A` | `0x0805EFB0` | `0x0805EF18` 写 `1` |
+   | `0x0805F030` | `0x0805F044` | `0x0805EF18` 写 `0` |
+
+   两个写入者都把它当 caller-owned 瞬时作用域，而不是供粮位或持久 battle state：
+
+   - `0x0805E3FC` 在 `0x0805E41E..0x0805E422` 写 `1`，其 linked replacement
+     子支于 `0x0805E49A` 调 `0x0805DD80`，最后在 `0x0805E594..0x0805E598`
+     写 `0`；它只有 `0x0805E7F6` 一个 direct caller。
+   - `0x0805EF18` 在 `0x0805EF2A..0x0805EF2E` 写 `1`，于 `0x0805EFAA`
+     调 `0x0805DD80`，最后在 `0x0805F030..0x0805F034` 写 `0`；它只有
+     `0x0805F1F2` 一个 direct caller。`0x0805F198` 先以 `0x08009040(actor)`
+     判定势力首将，再选择 `0x0805EF18` 或 sibling `0x0805F0EC`。
+
+   普通 `0x0805E788 -> 0x0805E6D0` direct call 位于 `0x0805E80E`；该 sibling
+   路径自身不设置 FDD8，两个已知 owner 也不调用 `0x0805E6D0`。因此不能声称正常
+   `0x0805E788` ordinary 路径自然产生 FDD8 非零；但预置 raw 全局后直接进入
+   `0x0805E6D0 -> 0x0805DD80` 的函数语义仍由 ROM 明确定义。Python 以显式
+   `replacement_scope_0200fdd8_u16` 输入表达这个 caller-owned raw，不把它持久化到
+   `GameState`，也不添加猜测性默认分支。
+
+   FDD8 非零时，`0x0805DD80` 在 replacement 摘链、字段复制、`0x0805AA40 ->
+   0x0805A924` 初次插入、occupancy 替换和 inactive init entry 建立后跳过整个
+   `0x0805DBFC`。因此不调用 `0x08040834`，不打开 manual/automatic selector，
+   不进入 `0x0805DCEE`，也不执行 DBFC 的第二次 init 重建；mode ring 严格保持
+   初次 `0x0805A924` 的 append/prepend 顺序。outgoing bit `0x20` 在 DD80 内不转移，
+   replacement 与既有 successor 都不会凭空获得该位；若外层继续走
+   `0x0805E080(outgoing,destination)`，outgoing 最终退场 flags 覆盖会消去原 bit，
+   但没有 bit 接收者。FDD8 自身在 DD80 前后不变，由外层 owner 清零。
 6. 返回 `0x0805E6D0` 后，`0x0805E080(outgoing,destination_mode)` 才把 outgoing
    追加到 retired ring：XY 写 `FF/FF`，兵力、`+0x14/+0x15/+0x16` 为零，
    `+0x17/+0x18` 保留，最终 flags 为
@@ -19096,9 +19134,11 @@ E038 D0B78  E04C 35E90  E062 DBFC
 replacement 最终为 `17 -> 16 -> FFFF`，位置、兵力 `1234`、`+0x14/+0x15`
 `61/72`、readiness `9` 与 `+0x18=94` 来自 outgoing，`+0x17=33` 保留自身值；
 occupancy 从 `187` 改为 `17`，init entry officer 为 `17`、descriptor 为 `0x0A80`、
-active 为 `0`。`0x0200FDD8=1` 时不转 bit `0x20`；改为零后 outgoing 的 bit
-`0x20` 清零且 replacement 置位。完整 `0x0805E6D0` probe 另固定 outgoing 最终
-进入 retired mode，active head 为 replacement。
+active 为 `0`。最小 Unicorn 控制窗直接执行 `0x0805E050..0x0805E066`：
+`FDD8=0` 恰调用一次 `0x0805DBFC`，`FDD8=1` 与 `0x1234` 均调用零次，三者都不改写
+FDD8。完整 `0x0805E6D0` raw probe 中，FDD8 非零时不转 bit `0x20`，但 outgoing
+仍由后续 `0x0805E080` 进入 retired mode；FDD8 改为零后 outgoing 的 bit `0x20`
+在 DBFC 内清零并转给选中 root。
 
 同一原生 direct probe 加入既有同 mode successor `17`、replacement `16` 后固定：
 
@@ -19120,7 +19160,8 @@ replacement 是所属势力首将时的独立 fixture 固定 `[replacement,succe
 Python 严格 apply 当前要求：正兵力、`r2=r3=0`、非势力首将 self-root、一或两名
 隐藏 member、所有既有同 mode successor 都是可见且 raw/object/unit 镜像一致的
 self-root、hidden member 没有 real init entry、supply bit `0x0040` 清零、
-`0x0200FDD8=0`。manual/nondelegated 的两名 linked member 必须提供显式原生
+显式 FDD8 raw 位于 `0..0xFFFF`。零值按原生进入 DBFC，任意非零值按原生跳过；
+manual/nondelegated 的两名 linked member 必须提供显式原生
 `0x080BFF08 index 0/1`；DBFC 有多个 active candidate 时还必须提供独立的
 `0x080AF594` 候选表 index，不得默认选择。
 成功 fixture 固定 active/retired head、linked root/next、runtime-B 全字段、唯一可见
@@ -19195,6 +19236,8 @@ replacement/remaining linked member、occupancy、retired ring、runtime-B chang
 | `0x0805D770..0x0805D8B4` | `138f90324474e358cf038e89e0670dc502cf43b6ae55a7342423bf10956b8a3d` |
 | `0x0805DAC4..0x0805DB20` | `5873866dce4e1dbe46d4e5bc28d6201750af8bc313b8b000c17ace2cc90b1bc7` |
 | `0x0805DD80..0x0805E074` | `976d5d9df06f57c6129bce3606ce4c520cfcfe90a0d482c39aaa6105c6588b9f` |
+| `0x0805EF18..0x0805F048` | `98150d89bc9e8c2d9dfe36ebe59a5c2dd66aa01e15d22e9116167b216d07939c` |
+| `0x0805F198..0x0805F298` | `2a58e238a6cbd2d8de7041f6cb3b6d59a6c83ef060f34ab2109948f971846c9e` |
 | `0x080BFE8C..0x080BFF08` | `a8b22fbb126afed009124983cd64f4a6f2bb50fc7ab4d14d99acf9e20cc0328e` |
 | `0x080BFAB8..0x080BFE8C` | `c07cfdf973690aeec0e99d179056bcc82d066cb4a8a3dda633fc6f453fbf66de` |
 | `0x080BFF08..0x080C07D0` | `927aedeed3e59e2ca2b7a96ac2815b223a5f8978fd88949a92d0a11afef1ee45` |
@@ -19220,7 +19263,7 @@ bit `0x20` 非零时的当前 mode、自动/委任或人控非委任同侧 suppo
 声明范围也已接入。dynamic→single/tag-`0x0A`/no-city mixed successor 也已接入。
 `0x0805815C` 的同一 root live selector-family 漂移、runtime-B
 `+0x1A bit 0x0040` 资源搬运、
-`r2/r3 != 0`、普通 root 的 supply-carry、`0x0200FDD8 != 0` 与完整战场 COM 仍保持
+`r2/r3 != 0`、普通 root 的 supply-carry 与完整战场 COM 仍保持
 开放，不能把本局部闭合表述为战争整体完成。零 active candidate 下游已判定为原生
 错误状态（见 DBFC count==0 小节），严格实现在真实首写前拒绝。
 

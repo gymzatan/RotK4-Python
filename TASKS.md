@@ -30,16 +30,16 @@
 
 ## 当前迭代
 
-- 主要边界：查清并闭合 linked replacement 链
-  `0x0805E6D0 -> 0x0805DAC4 -> 0x0805DD80` 在全局
-  `0x0200FDD8 != 0` 时跳过 `0x0805DBFC` 的原生状态转换；不得把它与 runtime-B
-  `+0x1A bit 0x0040` supply-carry 合并解释。
-- 必需证据：完整固定 `0x0200FDD8` 的设置/清除 caller、进入 `0x0805DAC4` 前后值、
-  replacement 选择与 `0x0805DD80` apply、mode/linked/active/retired ring、bit `0x20`、
-  init/occupancy、返回 `0x0805E6D0` 后的 outgoing 退场，以及 RNG/route/global 差分。
-- 预计修改：仅在 ROM/运行时证明的 `FDD8 != 0` 分支接入；任何缺失 raw、replacement
-  输入或下层状态在真实首写前原子拒绝，不补调 DBFC、不默认 successor 或 supply 行为。
-- 验证：focused `0x0200FDD8` zero/nonzero matrix、完整 battle gameplay、Q09、war-launch matrix、
+- 主要边界：查清并闭合 ordinary/force-head 退场链中
+  `0x0805C0DC(actor) -> 0x0805E2E0` 的 runtime-B `+0x1A bit 0x0040`
+  resource-carry 分支；不得把它与已闭合的 caller-owned `0x0200FDD8` 门合并解释。
+- 必需证据：完整固定 `0x0805E2E0` body、direct caller、`r0/r1/r2` 桥、bit `0x0040`
+  的读取/清除时点、gold/food 或其他资源的准确来源/接收者/饱和与截断规则，以及
+  ordinary/force-head、零/正兵力、linked replacement、mode/active/retired/init/occupancy
+  和 RNG/route/global 前后差分。
+- 预计修改：只接入 ROM/运行时证明的 resource 字段和状态转换；资源 raw、caller 参数或
+  接收者未齐时必须在真实首写前原子拒绝，不补零、不借用城市常识、不默认资源去向。
+- 验证：focused bit `0x0040` zero/nonzero/caller matrix、完整 battle gameplay、Q09、war-launch matrix、
   save/schema、source-only compile/import/entrypoint、package reproducibility 和四语言
   battle flow/save-load；同步唯一技术事实源、状态与交接文档。
 
@@ -483,8 +483,12 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   前插、候选表包含 active replacement、count-one 保留 current head（可为 inactive）、
   automatic 三候选、manual index `0/2`、selected 为既有 successor/replacement 时的
   bit/init 重建、occupancy/active/retired/linked 链、最终 fresh head，以及非法输入原子
-  失败均有 ROM/Unicorn/raw fixture。supply-carry、`0x0200FDD8 != 0` 与
-  `r2/r3 != 0` 保持开放；零 active candidate 下游已判定为原生错误状态
+  失败均有 ROM/Unicorn/raw fixture。`0x0200FDD8` 门也已闭合：五个代码 literal
+  引用、`0x0805E3FC/0x0805EF18` 两个唯一 `1 -> 0` owner scope、零值调用 DBFC、
+  任意非零跳过和 DD80 零全局写入均有 ROM xref/body/最小 Unicorn；raw `1/0x1234`
+  fixture 固定初次 A924 ring、零候选/selector/bit20 转移/DBFC init 重建、outgoing
+  外层退场与 RNG/route/global 不变。supply-carry 与 `r2/r3 != 0` 保持开放；
+  零 active candidate 下游已判定为原生错误状态
   （count==0 时 `0x0805D8B4` 返回 `0xFFFF`，无守卫 `0x0805DCEE` apply tail 经
   `0x0805A68C` 越界写，`0xFFFF` 经 EWRAM 镜像落到 runtime-B 表基址减 2），严格
   实现在真实首写前拒绝。
@@ -573,6 +577,7 @@ battle 0x0805815C class 1/2/4/5 common entry + mode head/side + r3=0,1 + force-h
 battle 0x08058064 manual parent prompt indexes [0]/[1,1] + middle/last/first/FFFF fresh-head + state-copy/commit prompt/RNG + missing/extra atomic reject: OK
 battle 0x080BFE8C/0x080BFAB8/0x080BFF08/0x080BD0F0 body/BL/caller + mask 0x30C1 + first/second/manual-DD80 apply + invalid-input atomic reject: OK
 battle 0x0805DD80/0x0805A924/0x0805DBFC linked replacement + existing successor append/prepend/count-one-inactive-head/automatic+manual candidate order/selected-bit0400-clear/bit+init/fresh-head/raw-diff: OK
+battle 0x0200FDD8 literal refs/owner scopes + 0x0805E050 zero/nonzero DBFC gate + raw 0/1/0x1234 linked-replacement ring/bit20/init/retired/RNG/route/global diff: OK
 battle 0x08058064 class-keyed different-owner no-city terminal+single-successor/no-action-end/no-pursuit/no-RNG + supply parent-atomic reject: OK
 battle 0x080BA194 non-siege side-mask 0x0800/0x0C00 descriptor matrix: OK
 battle 0x08058064 primary/nonempty-support/result native order + support-failure parent atomic reject: OK
@@ -595,7 +600,7 @@ battle current-work provenance 0x0800020C/0x080969F0/0x0804AA38/0x08047578/0x080
 battle blocked-city restore 0x080AA514/0x080AA790/0x080414EC/0x080476C0/0x0804AA38 (exact 100-byte saved row, all 16 direct restore callers, DMA3 0x80000032, blocked bits 0x0100/0x0200/0x0300, RNG rand(6)/rand(3), mode-ring occupancy rebuild, no deployment replay, unrelated raw zero-write): OK
 battle player normal-retreat 0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC ROM/control/write/raw focused audit: OK
 battle gameplay audit: 97/97 OK
-battle AI regression: cases=11/11, entries=6/6 OK, actions=30 attacks=21; manifest=9fffd831eaf04db60b804752ba771d18c20a98160b5c731f2dac4061644a32bf; next strict boundary is linked replacement with 0x0200FDD8 nonzero
+battle AI regression: cases=11/11, entries=6/6 OK, actions=30 attacks=21; manifest=9fffd831eaf04db60b804752ba771d18c20a98160b5c731f2dac4061644a32bf; next strict boundary is 0x0805E2E0 runtime-B bit 0x0040 resource carry
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing

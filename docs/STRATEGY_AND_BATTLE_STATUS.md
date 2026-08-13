@@ -610,8 +610,16 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `0x0805A924 -> 0x0805DBFC` 深支也已固定：普通 replacement 尾追加、势力首将/
   原 bit20 前插、active candidate 顺序、count-one inactive current head、
   automatic/manual 选择、既有 successor 或 replacement 的 bit/init 重建与最终
-  fresh head 均有 ROM/Unicorn/raw fixture。`0x0200FDD8 != 0`、资源位和
-  `r2/r3 != 0` 仍开放；非空 ring 但零 active candidate 的下游已判定为原生错误
+  fresh head 均有 ROM/Unicorn/raw fixture。`0x0200FDD8` 门也已闭合：
+  `0x0805E050` 读取 u16，零值调用 `0x0805DBFC`，任意非零值跳到
+  `0x0805E066`；唯一写入作用域为 `0x0805E3FC` 与 `0x0805EF18`，两者都在调用
+  `0x0805DD80` 前写 `1`、返回前写 `0`，而 DD80 自身不写该全局。非零分支保持
+  初次 `0x0805A924` ring，不扫描候选、不选择、不转 bit `0x20`、不做 DBFC init
+  重建；显式 raw `1/0x1234` 与零值对照、runtime-A/B、init、occupancy、retired、
+  RNG/route/global 差分均有 ROM/Unicorn/focused fixture。普通
+  `0x0805E788 -> 0x0805E6D0` 自身不设置该值，Python 只以 caller-owned u16 输入
+  暴露 raw 函数语义，不持久化或猜测来源。资源位和 `r2/r3 != 0` 仍开放；
+  非空 ring 但零 active candidate 的下游已判定为原生错误
   状态：count==0 时 automatic `0x0805D8B4` 返回 `0xFFFF`，无守卫的 `0x0805DCEE`
   apply tail 经 `0x0805A68C`（`0x020159AC + officer*0x1C`）越界写（`0xFFFF`
   经 EWRAM 镜像落到表基址减 2），严格实现在真实首写前拒绝。

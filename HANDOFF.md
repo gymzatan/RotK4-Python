@@ -158,10 +158,10 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-下一轮闭合 linked replacement 链
-`0x0805E6D0 -> 0x0805DAC4 -> 0x0805DD80` 在全局
-`0x0200FDD8 != 0` 时跳过 `0x0805DBFC` 的原生状态转换。不要把该全局位与
-runtime-B `+0x1A bit 0x0040` 的 supply-carry 合并解释，也不要重做已经闭合的
+下一轮闭合 ordinary/force-head 退场链中
+`0x0805C0DC(actor) -> 0x0805E2E0` 的 runtime-B `+0x1A bit 0x0040`
+resource-carry 分支。不要把该记录位与已经闭合的 caller-owned `0x0200FDD8`
+瞬时门合并解释，也不要重做已经闭合的 linked replacement、
 dynamic→single/tag-`0x0A`/无城 mixed successor。
 
 当前已闭合的相邻边界：
@@ -202,23 +202,31 @@ dynamic→single/tag-`0x0A`/无城 mixed successor。
   supply bit 失败保持整条父链、结果、RNG 和 route-work 零写。
 - `0x0805DAC4 -> 0x0805DD80` 在 `0x0200FDD8=0` 的唯一/自动/人工 replacement、
   replacement 后已有 mode successor 的 `0x0805A924 -> 0x0805DBFC` 深支已经闭合。
-  当前只缺 `0x0200FDD8 != 0` 跳过 DBFC 时的全局位来源、选择/apply 后状态和 outgoing
-  退场语义。
+  FDD8 非零门也已闭合。代码区仅有五个 literal-load 引用：`0x0805E050` 读取，
+  `0x0805E41E/0x0805E594` 和 `0x0805EF2A/0x0805F030` 分别在
+  `0x0805E3FC/0x0805EF18` 中形成 `1 -> 0` 作用域；两个 owner 的唯一 caller 为
+  `0x0805E7F6/0x0805F1F2`。最小 Unicorn 固定 raw `0/1/0x1234` 的 DBFC 调用数
+  `1/0/0` 且 DD80 不写 FDD8。非零时保持初次 A924 ring，不扫描候选、不选择、
+  不转 bit `0x20`、不做 DBFC init 重建；outgoing 仍由外层 E080 退场。
+  ordinary `0x0805E788 -> 0x0805E6D0` 自身不设置 FDD8，Python 仅以显式 u16
+  表达预置 raw 的函数语义，不持久化或猜测来源。
 
 下一轮调查顺序：
 
-1. 从 ROM xref 和运行时写监控固定 `0x0200FDD8` 的全部设置/清除 caller，记录进入
-   `0x0805DAC4` 前后及返回 `0x0805E6D0` 时的 live 值；不得仅依据全局名称猜语义。
-2. 对 `FDD8=0/非零` 构造最小对照，固定 replacement selector、`0x0805DD80` apply、
-   mode/linked/active/retired ring、bit `0x20`、init/occupancy 和 outgoing 退场。
-3. 记录 RNG、route-work、battle global 及 runtime-A/B raw 前后差分。若非零支需要尚未
-   物化的 caller-owned raw 或输入，必须在真实首写前原子拒绝，不补调 DBFC、不默认
-   successor，也不借用 supply-carry 行为。
+1. 完整反汇编 `0x0805E2E0..0x0805E3FC`，固定所有 direct caller、返回路径、
+   `r0/r1/r2` 和栈参数桥；以 `0x0805C0DC` xref 固定 bit `0x0040` 的全部读写者，
+   不依据“resource/supply”工程名猜字段。
+2. 对 bit `0x0040=0/1`、ordinary/force-head、零/正兵力和 linked replacement 构造
+   最小 ROM/Unicorn 对照，逐项记录 runtime-A/B、current-city/battle work、
+   init/occupancy、active/retired ring 和 outgoing/replacement 状态。
+3. 若分支搬运 gold、food 或其他 raw，必须从实际 getter/setter、地址和运行时差分
+   固定来源、接收者、宽度、饱和/截断、清位时点与失败语义；缺少 caller-owned raw
+   或资源输入时在真实首写前原子拒绝，不补零、不默认去向。
 4. focused 通过后跑完整 battle gameplay、Q09、war-launch、save/schema、source-only、
    package 和四语言 battle flow/save-load，并同步唯一事实源、状态、任务与交接。
 
 resource-carry、同一 preflight dynamic root 在 commit 时发生 live selector-family 漂移、
-`0x0200FDD8 != 0`、战场行动优先级和 battle/round/mode 结束语义仍开放。当前局部
+战场行动优先级和 battle/round/mode 结束语义仍开放。当前局部
 闭合不等于完整战场 AI 已完成。
 
 ## 当前验证结果
@@ -226,6 +234,11 @@ resource-carry、同一 preflight dynamic root 在 commit 时发生 live selecto
 本轮实际结果：
 
 ```text
+focused 0x0200FDD8 ROM/xref/body: five literal refs, E3FC/EF18 unique 1->0 scopes,
+  E050..E066 Unicorn raw 0/1/0x1234 DBFC calls 1/0/0 and zero FDD8 writes: OK
+focused 0x0805DD80 raw 0/1/0x1234: initial A924 ring, DBFC skip, zero selector/
+  bit20 transfer/init rebuild, outgoing retirement, runtime-A/global/RNG/route diff,
+  invalid-u16 and skipped-selector atomic rejection: OK
 focused 0x08057F54 manual support BF7D8 cancel/continue/all-cancel/selected-city,
   linked marks [0,1,0] member-first detach/no 5DAC4-BFF08,
   AF594 successor selection and missing-input atomic reject: OK

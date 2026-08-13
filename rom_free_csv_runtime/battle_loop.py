@@ -4449,14 +4449,16 @@ def _battle_linked_successor_replacement_apply_0805dd80(
     *,
     scene_active_0201ce48: int,
     scene_active_0201ce70: int,
+    replacement_scope_0200fdd8_u16: int = 0,
     manual_successor_selector_index_080af594: int | None = None,
 ) -> dict[str, Any]:
-    """Apply ``0x0805E618 -> 0x0805DD80 -> 0x0805DBFC -> 0x0805E080``."""
+    """Apply ``0x0805E618 -> 0x0805DD80 -> FDD8 gate [-> DBFC] -> E080``."""
     root_id = int(root_officer_id)
     dest = int(destination_mode)
     selected_id = int(selection.get('selected_officer_id', 0xFFFF))
     scene48 = int(scene_active_0201ce48)
     scene70 = int(scene_active_0201ce70)
+    fdd8_entry = int(replacement_scope_0200fdd8_u16)
     if not 1 <= root_id <= 400 or not 1 <= selected_id <= 400:
         raise ValueError(
             f'0x0805DD80 requires root/replacement in 1..400, got {root_id}/{selected_id}'
@@ -4465,6 +4467,11 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         raise ValueError(f'0x0805E080 destination mode must be in 0..5, got {dest}')
     if scene48 not in (0, 1) or scene70 not in (0, 1):
         raise ValueError('0x0805DD80 scene-active words must be 0 or 1')
+    if not 0 <= fdd8_entry <= 0xFFFF:
+        raise ValueError(
+            '0x0805DD80 0x0200FDD8 entry value must fit native u16, '
+            f'got {fdd8_entry}'
+        )
     if state is None or battle is None or getattr(state, 'battle', battle) is not battle:
         raise ValueError('0x0805DD80 requires the active GameState/BattleState pair')
 
@@ -4717,10 +4724,16 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         )
 
     outgoing_bit20 = bool(read_u16(root_before, 0x1A) & 0x0020)
-    active_candidate_ids = tuple(
-        officer_id
-        for officer_id in initial_mode_chain_after_0805a924
-        if read_u16(mutable_record(officer_id), 0x1A) & 0x0008
+    dbfc_entry_taken_0805e062 = fdd8_entry == 0
+    dbfc_count_scan_called = bool(dbfc_entry_taken_0805e062 and outgoing_bit20)
+    active_candidate_ids = (
+        tuple(
+            officer_id
+            for officer_id in initial_mode_chain_after_0805a924
+            if read_u16(mutable_record(officer_id), 0x1A) & 0x0008
+        )
+        if dbfc_count_scan_called
+        else ()
     )
     promotion_selected_id = 0xFFFF
     successor_selection: dict[str, Any] = {}
@@ -4728,7 +4741,7 @@ def _battle_linked_successor_replacement_apply_0805dd80(
     delegated_gate: dict[str, Any] = {}
     manual_selector_index_consumed = False
     final_mode_chain_after_0805dbfc = list(initial_mode_chain_after_0805a924)
-    if outgoing_bit20:
+    if dbfc_count_scan_called:
         if not active_candidate_ids:
             raise ValueError(
                 '0x0805DD80 replacement must make the 0x0805DBFC active '
@@ -5144,6 +5157,7 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         'linked_members_after': tuple(remaining_ids),
         'replacement_flags_before': int(selected_flags_before),
         'replacement_flags_after_0805dd80_before_0805dbfc': int(selected_flags_before_dbfc),
+        'replacement_flags_after_fdd8_gate': int(selected_flags_after_dbfc),
         'replacement_flags_after_0805dbfc': int(selected_flags_after_dbfc),
         'same_mode_chain_before_0805aa40': tuple(successor_chain_ids),
         'replacement_is_force_head_08009040': bool(
@@ -5156,10 +5170,13 @@ def _battle_linked_successor_replacement_apply_0805dd80(
             initial_mode_chain_after_0805a924
         ),
         'dbfc_bit20_gate_nonzero_0805bea8': bool(outgoing_bit20),
-        'dbfc_count_scan_08040834_called': bool(outgoing_bit20),
+        'global_0200fdd8_entry_u16': int(fdd8_entry),
+        'global_0200fdd8_writes_0805dd80': (),
+        'dbfc_call_0805e062_taken': bool(dbfc_entry_taken_0805e062),
+        'dbfc_count_scan_08040834_called': bool(dbfc_count_scan_called),
         'active_candidate_ids_08040834': tuple(active_candidate_ids),
         'dbfc_count_one_uses_current_head_not_table0': bool(
-            outgoing_bit20 and len(active_candidate_ids) == 1
+            dbfc_count_scan_called and len(active_candidate_ids) == 1
         ),
         'manual_gate_0805c5dc': dict(manual_gate),
         'delegated_gate_0805be20': dict(delegated_gate),
@@ -5172,11 +5189,13 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         ),
         'promoted_successor_officer_id': int(promotion_selected_id),
         'same_mode_chain_after_0805dbfc': tuple(final_mode_chain_after_0805dbfc),
+        'same_mode_chain_after_fdd8_gate': tuple(final_mode_chain_after_0805dbfc),
         'outgoing_bit20_transferred_0805dbfc': bool(
             promotion_selected_id != 0xFFFF
         ),
         'bit20_recipient_officer_id': int(promotion_selected_id),
-        'dbfc_fdd8_zero_gate': True,
+        'dbfc_fdd8_zero_gate': bool(dbfc_entry_taken_0805e062),
+        'dbfc_skipped_by_fdd8_nonzero': bool(not dbfc_entry_taken_0805e062),
         'retired_chain_before': tuple(retired_ids),
         'retired_mode_head_before': int(retired_head_before),
         'retired_mode_head_after': int(retired_head_after),
@@ -5241,7 +5260,6 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         'rng_changed': rng_before is not None and rng_after is not None and rng_before != rng_after,
         'cursor_visual_helper_08035e90_excluded_zero_cursor_object': True,
         'excluded_open_branches': (
-            '0x0200FDD8_nonzero_skip_0805dbfc',
             '0x0805E2E0_supply_bit_0x0040',
             '0x0805E788_r2_r3_nonzero',
         ),
@@ -5589,6 +5607,7 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     *,
     scene_active_0201ce48: int,
     scene_active_0201ce70: int,
+    replacement_scope_0200fdd8_u16: int = 0,
     manual_linked_successor_selector_index_080bff08: int | None = None,
     manual_successor_selector_index_080af594: int | None = None,
 ) -> dict[str, Any]:
@@ -5605,19 +5624,27 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     count-one branch retains the current ring head even when that head is
     inactive.  Multi-root deterministic ``0x0805D8B4`` and manual
     ``0x0805DC8E`` selection share the same bit/init reconstruction tail.  The
-    resource-carry bit, ``0x0200FDD8 != 0``, and nonzero ``r2/r3`` branches
+    ``0x0200FDD8`` is an outer-caller-owned u16 scope: zero enters
+    ``0x0805DBFC`` and any nonzero value skips it without being rewritten by
+    ``0x0805DD80``.  The resource-carry bit and nonzero ``r2/r3`` branches
     remain explicit native boundaries.
     """
     root_id = int(root_officer_id)
     dest = int(destination_mode)
     scene48 = int(scene_active_0201ce48)
     scene70 = int(scene_active_0201ce70)
+    fdd8_entry = int(replacement_scope_0200fdd8_u16)
     if not 1 <= root_id <= 400:
         raise ValueError(f'0x0805E6D0 ordinary root must be in 1..400, got {root_id}')
     if dest not in range(6):
         raise ValueError(f'0x0805E080 destination mode must be in 0..5, got {dest}')
     if scene48 not in (0, 1) or scene70 not in (0, 1):
         raise ValueError('0x0805E6D0 scene-active words 0x0201CE48/0x0201CE70 must be 0 or 1')
+    if not 0 <= fdd8_entry <= 0xFFFF:
+        raise ValueError(
+            '0x0805E6D0 0x0200FDD8 entry value must fit native u16, '
+            f'got {fdd8_entry}'
+        )
     if state is None or battle is None or getattr(state, 'battle', battle) is not battle:
         raise ValueError('0x0805E6D0 requires the active GameState/BattleState pair')
 
@@ -5704,6 +5731,7 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
             selection,
             scene_active_0201ce48=scene48,
             scene_active_0201ce70=scene70,
+            replacement_scope_0200fdd8_u16=fdd8_entry,
             manual_successor_selector_index_080af594=(
                 None
                 if manual_successor_selector_index_080af594 is None
@@ -6214,7 +6242,6 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         'saved_lr_return_no_semantic_value': True,
         'excluded_open_branches': (
             '0x0805DBFC_nonempty_ring_zero_active_candidate_failure',
-            '0x0200FDD8_nonzero_skip_0805dbfc_tail',
             '0x0805E2E0_supply_bit_0x0040',
             '0x0805E788_r2_r3_nonzero',
         ),
