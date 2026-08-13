@@ -30,19 +30,18 @@
 
 ## 当前迭代
 
-- 主要边界：继续闭合 `0x0805E788(actor,destination,r2,r3)` 的 nonzero `r2/r3`
-  outer apply；`0x0805E2E0` 自身的 `r2` 前缀已经闭合，但不能据此假定 E788 的全部
-  caller 参数和 action/result tail 已接入。
-- 必需证据：固定每个 nonzero `r2/r3` direct caller 的寄存器/栈桥、
-  `0x0805DBA4/0x0805DBD0` 两套参数、`0x0805D5C8` 的 `r3` 条件、零/正兵力、
-  ordinary/force-head、linked replacement、FDD8 owner scope、B15、food、active/retired/init/
-  occupancy、result、RNG、route 与 battle global 前后差分。
-- 预计修改：只接入可由 ROM body、caller 和最小执行差分共同证明的分支；不得把 E2E0
-  的 `r2=(2,1)` 前缀与 E788 outer 的 `r2=(3,2)` 前缀合并，不为缺少 caller 输入的路径
-  默认 `0`，也不补选 successor、城市或退场结果。
-- 验证：focused `r2/r3` caller matrix、完整 battle gameplay、Q09、war-launch matrix、
-  save/schema、source-only compile/import/entrypoint、package reproducibility 和四语言
-  battle flow/save-load；同步唯一技术事实源、状态与交接文档。
+- 主要边界：闭合高层决斗 `0x0802B360 -> 0x08007C64` 的 loser/兵力判定与
+  `0x0805E788(loser,opposite_class,1,1)` 参数桥；统一 E788 下层已闭合，不重做。
+- 必需证据：固定 `0x0802B360` 完整 body、全部 BL/direct caller、`0x08007C64`
+  category-7 返回条件、`0x0805FB58/0x0805F198` alternate chain、双方兵力与胜负返回、
+  loser 检查时点，以及 E788 前后 runtime-A/B、active/retired/init/occupancy、B15、
+  troop merge、RNG、route 与 battle global 差分。
+- 预计修改：只有真实 duel resolver 已物化 ROM loser/兵力条件时才调用 `(1,1)`；不得以
+  Python duel 文本结果、玩法常识或默认 loser 替代 native predicate，也不得在失败时改用
+  `(1,0)`、通常攻击或撤退。
+- 验证：focused duel loser/category-7/alternate/E788 matrix、完整 battle gameplay、Q09、
+  war-launch matrix、save/schema、source-only compile/import/entrypoint、package reproducibility
+  和四语言 battle flow/save-load；同步唯一技术事实源、状态与交接文档。
 
 ## 协作仓库状态
 
@@ -307,15 +306,13 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   列。`audit_officer_runtime_b_record_table_mirror_0805ad1c` 固定全 officer object/table
   相等、task 列属性写回及 `+0x12` 兵力列保持不变；turn regression 已推进过
   `0x080571C8 -> 0x0805AD1C` 的 record/table preflight。
-- `0x080273A8` appear-bushou（援軍/武将出現）apply 的 runtime-B `+0x12` 兵力投影同步
-  已闭合：ROM 反汇编证明 `0x080273A8` 在 `0x08027724` 调用一次
-  `0x0805AD1C(root, (frame[0x1C]*100)&0xFFFF)` 写 runtime-B `+0x12`；
-  `_battle_ai_materialize_appear_bushou_080273a8` 现调用
-  `_battle_ai_appear_bushou_write_runtime_b_troops_0805ad1c` 把 `min(0xFFFF, troops)` 写进
-  officer runtime-B 中央表与 object 记录的 `+0x12`（保持 object==table），使追击
-  `0x080571C8 -> 0x0805ACF8` 读到的 raw 兵力与投影 `_troops` 一致。
-  `audit_battle_ai_appear_bushou_troop_gauge_0805ad1c` 固定 `+0x12` 写入、镜像相等与
-  preflight 投影相符。
+- `0x080273A8` appear-bushou（援軍/武将出現）apply 的 runtime-B 根字段投影同步
+  已闭合：`0x08027724` 经 `0x0805AD1C` 写 `+0x12` 兵力；
+  `0x08027746..0x0802777E` 从当前战场城市读取 `0x080A9218` 的 `sanzoku` 和
+  `0x080A910C` 的 `toboku`，分别经 `0x0805AF0C/0x0805AF6C` 写 `+0x14/+0x15`。
+  `_battle_ai_appear_bushou_write_runtime_b_root_fields_08027724` 在 readiness 与 unit
+  构造前同步中央表/object 和投影。focused fixture 固定三字段写入、镜像相等、当前城市
+  raw 来源与追击 preflight。
 - `0x080588EC` 待機武将退却移城已闭合：`0x08058BAC` 的 `0x0800A9E4(0x10)` 待機列表与
   `0x08026590` MAKE_AWAY（ROM 于 `0x08026622` 调 `0x080588EC`）逐个经 `0x080588EC`
   移城，序列 `0x080097AC` 摘链 → `0x0805CD38` 重置 runtime-B → `0x0805BC70(officer,0)`
@@ -451,6 +448,15 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   零兵力 `0x0805E4E4 -> 0x0805E2E0`、member-first/root-last、
   active/retired 链、runtime-B、init entry/sentinel、occupancy、side bit 与
   runtime-A/global/RNG/route 不变均有原生和 focused 差分。其余上层及排除分支仍开放。
+- `0x0805E788` 全 direct-caller 参数与 apply 已闭合：17 个 call site 只出现
+  `(r2,r3)=(0,0)/(1,0)/(1,1)`，all nonzero `r2=1`，仅 `0x0802B3A8` 为
+  `r3=1`。入口 outer `DBA4/DBD0 -3/+2`、E2E0 inner `-2/+1`、DBFC `-10`
+  的顺序已分离验证；DBA4 对零兵 source 仍写，DBD0 对零兵 destination 跳过。
+  `0x0805D36C/0x0805D5C8` 的 `30000` cap、百人桶 B15/B14 加权、special
+  `{0,5,6}` 与普通兵科 exact→special pass 顺序均有 focused raw fixture。
+  通常/突撃/一斉/弩射/火矢/発石/誤撃/落石的击破分支已共用严格 E788 apply，按
+  caller 原生 target/actor 检查顺序和对侧 class 更新 active/retired、runtime-B、
+  init、occupancy 与 map sweep。高层决斗 loser bridge 保持为下一边界。
 - `0x0805C0DC(actor) -> 0x0805E2E0` resource-carry 已闭合：body SHA-256、十五个 BL、
   六个 direct caller、`r0/r1/r2`、bit 读取/清除时点、source/destination B15 `-2/+1`、
   actor side 全 food subtract、对侧 cap `9999` add、gold 零写、两种玩家可见消息指针均有
@@ -495,7 +501,9 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   引用、`0x0805E3FC/0x0805EF18` 两个唯一 `1 -> 0` owner scope、零值调用 DBFC、
   任意非零跳过和 DD80 零全局写入均有 ROM xref/body/最小 Unicorn；raw `1/0x1234`
   fixture 固定初次 A924 ring、零候选/selector/bit20 转移/DBFC init 重建、outgoing
-  外层退场与 RNG/route/global 不变。supply-carry 已闭合；`r2/r3 != 0` 保持开放；
+  外层退场与 RNG/route/global 不变。supply-carry 与 direct-caller nonzero `r2/r3`
+  下层已闭合；non-head ordinary root 的 bit20-clear 摘链也已固定原 head/predecessor
+  保持与 actor retired，non-head bit20 promotion 可达性开放；
   零 active candidate 下游已判定为原生错误状态
   （count==0 时 `0x0805D8B4` 返回 `0xFFFF`，无守卫 `0x0805DCEE` apply tail 经
   `0x0805A68C` 越界写，`0xFFFF` 经 EWRAM 镜像落到 runtime-B 表基址减 2），严格
@@ -600,8 +608,8 @@ battle war_launch defender init-work deploy cap (init-work defender entries capp
 battle war_launch city record table mirror sync 0x080A8724 (normalize repair_state_links + gba_war_launch_apply both mirror every city object's full 0x5C record into gba_city_runtime_table_raw; office slot +0x0C/+0x0E, gold +0x12, food +0x14, soldiers +0x16 live columns re-synced, structural columns unchanged; retreat-city selector 0x08057AA8 -> 0x080A8724 object==table check passes): OK
 battle appear-bushou mode-ring link 0x080273A8 -> 0x0805A924 (materialized root linked once via 0x0805A924: prepend when force-head 0x08009040 or +0x1A bit 0x20 0x0805BEA8, else tail-insert along 0x0805A890 +0x0C; two ordinary reinforcements append to the tail so 0x0803FE9C keeps a single head): OK
 battle officer runtime-B record/table mirror 0x0805AD1C (scenario build + 0x0808937C setup sync object<-table full 0x1C; gba_war_launch_apply mirrors task cols +0x03/+0x04/+0x05 from attributes then object==table, leaving battle-transient +0x0C/+0x0E/+0x12/+0x14..+0x1A untouched; troop col +0x12 preserved): OK
-battle appear-bushou troop gauge 0x080273A8 -> 0x0805AD1C +0x12 (materialize writes runtime-B +0x12 = min(0xFFFF, troops) into the central table and object record like 0x08027724 BL 0x0805AD1C(root, frame[0x1C]*100); object==table and the 0x0805ACF8 troop projection matches _troops): OK
-battle initial-deployment root troop gauge 0x080B7FAC -> 0x080B81A6 -> 0x0805AD1C (second row loop reads only triplets[row][0], multiplies packet +0x28 halfword by 100 as u16, writes visible root +0x12 to table/object; linked members remain zero; undamaged defender pursuit preflight matches): OK
+battle appear-bushou runtime-B root fields 0x080273A8 -> 0x0805AD1C/0x0805AF0C/0x0805AF6C (0x08027724 writes +0x12 troops; 0x08027746..0x0802777E reads current-city sanzoku/toboku through 0x080A9218/0x080A910C and writes +0x14/+0x15 before readiness/unit construction; table/object and projections match): OK
+battle initial-deployment root runtime-B fields 0x080B7FAC -> 0x080B81A6/0x080B81C2..0x080B81EC (second row loop writes visible root +0x12; nonzero-troop roots additionally receive packet +0x3F city_sanzoku at +0x14 and +0x3E city_toboku at +0x15; zero-troop roots and linked members retain reset zeros; readiness reads exact fields): OK
 battle waiting-officer retreat 0x080588EC (0x08058BAC 0x0800A9E4(0x10) list + MAKE_AWAY 0x08026590 route through 0x080588EC: 0x080097AC unlink -> 0x0805CD38 reset (+0x12=0, x/y=FF, mode/linked-next=FFFF, +0x14/+0x15/+0x16=0, linked-root=self, unit_soldiers preserved) -> 0x0805BC70(officer,0) class 0 (+0x1A=0x0100) -> transient 0x0805A924 -> 0x0805746C pursuit -> 0x08009924 destination insert; reserve takes no pursuit casualties, strategic chain/city projection and runtime-A/B mirrors remain synchronized): OK
 battle occupancy deployed-units-only 0x0802F7B4 (occupancy grid 0x0200F466 written per-unit by 0x0803E078 get_unit_xy is deployment-based; _occupied_by_xy == battle.units; non-deployed reserve with stale battle_runtime_x/y/b12 attributes OR stale runtime-B record is never on the map; gba_battle_local_enemy_list 0x0804D724 never offers a unit-less candidate to the automatic 0x0802F7B4 scan): OK
 battle init-work provenance 0x0800020C/0x080474BC/0x080BAE44/0x080BAEFC/0x080BAF68/0x080B7FAC->0x0805A924->0x080BB178 (power-on EWRAM producer; graphics payload separate; exact caller-owned raw; row-root-only first-empty insert; fresh +0x0A preserved; normalize does not synthesize a block): OK
@@ -609,7 +617,7 @@ battle current-work provenance 0x0800020C/0x080969F0/0x0804AA38/0x08047578/0x080
 battle blocked-city restore 0x080AA514/0x080AA790/0x080414EC/0x080476C0/0x0804AA38 (exact 100-byte saved row, all 16 direct restore callers, DMA3 0x80000032, blocked bits 0x0100/0x0200/0x0300, RNG rand(6)/rand(3), mode-ring occupancy rebuild, no deployment replay, unrelated raw zero-write): OK
 battle player normal-retreat 0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC ROM/control/write/raw focused audit: OK
 battle gameplay audit: 97/97 OK
-battle AI regression: cases=11/11, entries=6/6 OK, actions=30 attacks=21; manifest=9fffd831eaf04db60b804752ba771d18c20a98160b5c731f2dac4061644a32bf; next strict boundary is 0x0805E788 outer nonzero r2/r3 apply
+battle AI regression: cases=11/11, entries=6/6 OK, actions=30 attacks=22; manifest=15fd2662fbcb807ae5b199e70b19610e4f2b90f148532b3259e56f3ee047e2e5; next strict boundary is the high-level duel loser/troop predicate into the already unified 0x0805E788 apply
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
@@ -653,7 +661,7 @@ RNG/战场生成状态的既有顺序依赖；本轮未修改该目标链，也�
 tracked forbidden files: 0
 tracked generated/junk directories: 0
 CSV game data audit: OK, entries=32, six scenarios
-package manifest regression: OK, scripts=68, expected=4/4; zip_size=3186260; zip_sha256=70f6c28fce9125ef323dca248f4da5e41be033e282b8c77e8fb9fbacbdf2bc1b; manifest=7771927b51f5156e41625f71d1d17180cf06c7ed5350e6f6b5faf4343bce9af8
+package manifest regression: OK, scripts=68, expected=4/4; zip_size=3197628; zip_sha256=72e6ac466f6a3162dc554e5a838302809701b6117f6589dee186dcf12e15b90a; manifest=e408c2ab1070946c754dde19c927941c3d46df14f1103d10d5d1168f8a8bc500
 source-only py_compile: 68/68
 source-only package import: 68/68
 source-only entrypoints: 13/19

@@ -2042,12 +2042,53 @@ def _set_unit_morale(state: Any, officer: Any, unit: Any | None, value: int) -> 
     return val
 
 
-def gba_battle_defeat_apply_tail_shell(state: Any, officer_id: int, *, reason: str = '', family: str = '') -> dict[str, Any]:
-    """Modeled 0x0805E788 defeat tail used by multiple damage families."""
+def gba_battle_defeat_apply_tail_shell(
+    state: Any,
+    officer_id: int,
+    *,
+    destination_mode: int | None = None,
+    r2: int = 1,
+    r3: int = 0,
+    reason: str = '',
+    family: str = '',
+) -> dict[str, Any]:
+    """Apply the strict ``0x0805E788(actor,destination,r2,r3)`` tail.
+
+    Damage handlers call this only after their native runtime-B ``+0x12``
+    zero test.  A non-defeated probe remains read-only; a defeated actor must
+    supply the caller-proved destination class rather than deriving a default.
+    """
     off = _find_officer(state, int(officer_id))
     unit = _find_battle_unit(state, int(officer_id))
     troops = _troops(state, off, unit) if off is not None else 0
     defeated = troops <= 0
+    apply_trace: dict[str, Any] = {}
+    if defeated:
+        if off is None:
+            raise ValueError(f'0x0805E788 defeated actor {int(officer_id)} is not materialized')
+        if destination_mode is None:
+            raise ValueError('0x0805E788 defeated damage tail requires the caller-proved destination mode')
+        battle = _battle(state)
+        if battle is None:
+            raise ValueError('0x0805E788 defeated damage tail requires an active BattleState')
+        if not hasattr(battle, 'battle_scene_gate_0201ce48') or not hasattr(battle, 'battle_scene_mode_0201ce70'):
+            raise ValueError('0x0805E788 requires materialized battle scene globals 0x0201CE48/0x0201CE70')
+        scene48 = int(getattr(battle, 'battle_scene_gate_0201ce48'))
+        scene70 = int(getattr(battle, 'battle_scene_mode_0201ce70'))
+        # Lazy import avoids battle_loop -> battle_contact import cycles while
+        # preserving one strict E788 state-transition implementation.
+        from .battle_loop import gba_battle_defeated_officer_apply_0805e788
+
+        apply_trace = gba_battle_defeated_officer_apply_0805e788(
+            state,
+            battle,
+            int(officer_id),
+            int(destination_mode),
+            int(r2),
+            int(r3),
+            scene_active_0201ce48=scene48,
+            scene_active_0201ce70=scene70,
+        )
     if unit is not None and defeated:
         for attr, value in (('can_act', False), ('can_move', False), ('is_defending', False)):
             if hasattr(unit, attr):
@@ -2069,6 +2110,13 @@ def gba_battle_defeat_apply_tail_shell(state: Any, officer_id: int, *, reason: s
         'troops': int(troops),
         'reason': str(reason),
         'defeat_apply_tail_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR,
+        'args': (
+            int(officer_id),
+            None if destination_mode is None else int(destination_mode),
+            int(r2),
+            int(r3),
+        ),
+        'apply_trace': apply_trace,
         'native_defeat_apply_presenter_pending': False,
     }
 
@@ -2303,6 +2351,7 @@ def _set_battle_gate_state(state: Any, value: int) -> int:
         work = bytearray(bytes(raw))
         work[0x11] = int(val)
         battle.gba_current_city_work_raw = bytes(work)
+        state.gba_last_battle_current_city_work = bytes(work)
         for attr in ('gate_state_0200f3ec11', 'gate_state', 'battle_gate_state'):
             try:
                 setattr(battle, attr, val)
@@ -3658,13 +3707,33 @@ def gba_battle_apply_ranged_attack(state: Any, actor_id: int, target_id: int) ->
         return {'ok': False, 'reason': 'actor_or_target_not_found', 'apply_addr': GBA_BATTLE_RANGED_APPLY_ADDR}
     av = gba_battle_ranged_availability(state, int(actor_id), int(target_id))
     damage_d = gba_battle_ranged_damage_core(state, int(actor_id), int(target_id))
+    actor_unit = _find_battle_unit(state, int(actor_id))
     target_unit = _find_battle_unit(state, int(target_id))
+    target_x, target_y = _unit_xy(state, target, target_unit)
     target_before = _troops(state, target, target_unit)
     loss, target_after = _subtract_runtime_b12(state, target, target_unit, int(damage_d.get('damage', 0) or 0))
+    defeat_tail = {
+        'ok': True,
+        'defeated': False,
+        'defeat_apply_tail_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR,
+        'native_defeat_apply_presenter_pending': False,
+    }
+    if target_after == 0:
+        destination_mode = _battle_unit_class_0805bc24(actor, actor_unit)
+        if destination_mode < 0:
+            raise ValueError('0x0802A538 target defeat branch requires actor battle class')
+        defeat_tail = gba_battle_defeat_apply_tail_shell(
+            state,
+            int(target_id),
+            destination_mode=destination_mode,
+            r2=1,
+            r3=0,
+            reason='ranged_after_hit',
+            family='ranged_xbow_0x0802A539',
+        )
     action_end = _consume_linked_root_action_0805c194(state, actor)
     cost_delta = _rand(3) + 1
     cost_trace = _add_battle_cost_byte_to_linked_unit(state, actor, cost_delta)
-    defeat_tail = gba_battle_defeat_apply_tail_shell(state, int(target_id), reason='ranged_after_hit', family='ranged_xbow_0x0802A539')
     record = GbaBattleRangedRecord(
         ok=True,
         family='ranged_xbow_0x0802A539',
@@ -3672,11 +3741,11 @@ def gba_battle_apply_ranged_attack(state: Any, actor_id: int, target_id: int) ->
         actor_name=str(getattr(actor, 'name', actor_id)),
         target_officer_id=int(target_id),
         target_name=str(getattr(target, 'name', target_id)),
-        target_x=_unit_xy(state, target, target_unit)[0],
-        target_y=_unit_xy(state, target, target_unit)[1],
+        target_x=target_x,
+        target_y=target_y,
         relation=int(av.get('relation', 0) or 0),
         terrain_mix=int(av.get('terrain_mix', 0) or 0),
-        actor_unit_type=_unit_type_code(actor, _find_battle_unit(state, int(actor_id))),
+        actor_unit_type=_unit_type_code(actor, actor_unit),
         target_tag=int(av.get('target_tag', 0) or 0),
         damage=int(damage_d.get('damage', 0) or 0),
         damage_core=int(damage_d.get('damage', 0) or 0),
@@ -3710,13 +3779,33 @@ def gba_battle_apply_catapult_bombard(state: Any, actor_id: int, target_id: int)
     damage_d = gba_battle_catapult_damage_core(state, int(actor_id), int(target_id))
     damage_core = int(damage_d.get('damage_core', 0) or 0)
     damage = (damage_core + 200) & 0xFFFF
+    actor_unit = _find_battle_unit(state, int(actor_id))
     target_unit = _find_battle_unit(state, int(target_id))
+    target_x, target_y = _unit_xy(state, target, target_unit)
     target_before = _troops(state, target, target_unit)
     loss, target_after = _subtract_runtime_b12(state, target, target_unit, damage)
+    defeat_tail = {
+        'ok': True,
+        'defeated': False,
+        'defeat_apply_tail_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR,
+        'native_defeat_apply_presenter_pending': False,
+    }
+    if target_after == 0:
+        destination_mode = _battle_unit_class_0805bc24(actor, actor_unit)
+        if destination_mode < 0:
+            raise ValueError('0x0802B620 target defeat branch requires actor battle class')
+        defeat_tail = gba_battle_defeat_apply_tail_shell(
+            state,
+            int(target_id),
+            destination_mode=destination_mode,
+            r2=1,
+            r3=0,
+            reason='catapult_after_hit',
+            family='catapult_bombard_0x0802B621',
+        )
     action_end = _consume_linked_root_action_0805c194(state, actor)
     cost_delta = _rand(3) + 1
     cost_trace = _add_battle_cost_byte_to_linked_unit(state, actor, cost_delta)
-    defeat_tail = gba_battle_defeat_apply_tail_shell(state, int(target_id), reason='catapult_after_hit', family='catapult_bombard_0x0802B621')
     record = GbaBattleRangedRecord(
         ok=True,
         family='catapult_bombard_0x0802B621',
@@ -3724,11 +3813,11 @@ def gba_battle_apply_catapult_bombard(state: Any, actor_id: int, target_id: int)
         actor_name=str(getattr(actor, 'name', actor_id)),
         target_officer_id=int(target_id),
         target_name=str(getattr(target, 'name', target_id)),
-        target_x=_unit_xy(state, target, target_unit)[0],
-        target_y=_unit_xy(state, target, target_unit)[1],
+        target_x=target_x,
+        target_y=target_y,
         relation=int(av.get('relation', 0) or 0),
         terrain_mix=int(av.get('terrain_mix', 0) or 0),
-        actor_unit_type=_unit_type_code(actor, _find_battle_unit(state, int(actor_id))),
+        actor_unit_type=_unit_type_code(actor, actor_unit),
         target_tag=int(av.get('target_tag', 0) or 0),
         damage=damage,
         damage_core=damage_core,
@@ -4249,6 +4338,7 @@ def gba_battle_apply_direct_assault(state: Any, actor_id: int, target_id: int) -
     av = gba_battle_assault_availability(state, int(actor_id), int(target_id))
     actor_unit = _find_battle_unit(state, int(actor_id))
     target_unit = _find_battle_unit(state, int(target_id))
+    target_x, target_y = _unit_xy(state, target, target_unit)
     actor_before = _troops(state, actor, actor_unit)
     target_before = _troops(state, target, target_unit)
     damage = gba_battle_mutual_damage_resolver(state, int(actor_id), int(target_id), mode=GBA_BATTLE_ATTACK_MODE_ASSAULT)
@@ -4264,6 +4354,53 @@ def gba_battle_apply_direct_assault(state: Any, actor_id: int, target_id: int) -
     action_end = _consume_linked_root_action_0805c194(state, actor)
     cost_delta = _rand(3) + 1
     cost_trace = _add_battle_cost_byte_to_linked_unit(state, actor, cost_delta)
+    defeat_call = {'branch': 'both_nonzero', 'called': False, 'call_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR}
+    defeat_tail: dict[str, Any] = {
+        'ok': True,
+        'defeated': False,
+        'defeat_apply_tail_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR,
+        'native_defeat_apply_presenter_pending': False,
+    }
+    # 0x08029354 tests the actor first; a simultaneous zero therefore retires
+    # only the actor on this invocation and returns before the target test.
+    if actor_after == 0:
+        destination_mode = _battle_unit_class_0805bc24(target, target_unit)
+        if destination_mode < 0:
+            raise ValueError('0x08029354 actor defeat branch requires target battle class')
+        defeat_call = {
+            'branch': 'actor_zero_checked_first',
+            'called': True,
+            'call_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR,
+            'args': (int(actor_id), int(destination_mode) & 0xFF, 1, 0),
+        }
+        defeat_tail = gba_battle_defeat_apply_tail_shell(
+            state,
+            int(actor_id),
+            destination_mode=int(destination_mode) & 0xFF,
+            r2=1,
+            r3=0,
+            reason='direct_assault',
+            family='direct_assault_0x0802975D',
+        )
+    elif target_after == 0:
+        destination_mode = _battle_unit_class_0805bc24(actor, actor_unit)
+        if destination_mode < 0:
+            raise ValueError('0x08029354 target defeat branch requires actor battle class')
+        defeat_call = {
+            'branch': 'target_zero_after_actor_nonzero',
+            'called': True,
+            'call_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR,
+            'args': (int(target_id), int(destination_mode) & 0xFF, 1, 0),
+        }
+        defeat_tail = gba_battle_defeat_apply_tail_shell(
+            state,
+            int(target_id),
+            destination_mode=int(destination_mode) & 0xFF,
+            r2=1,
+            r3=0,
+            reason='direct_assault',
+            family='direct_assault_0x0802975D',
+        )
     record = GbaBattleAssaultRecord(
         ok=bool(damage.get('ok', False)),
         family='direct_assault_0x0802975D',
@@ -4271,8 +4408,8 @@ def gba_battle_apply_direct_assault(state: Any, actor_id: int, target_id: int) -
         actor_name=str(getattr(actor, 'name', actor_id)),
         target_officer_id=int(target_id),
         target_name=str(getattr(target, 'name', target_id)),
-        target_x=_unit_xy(state, target, target_unit)[0],
-        target_y=_unit_xy(state, target, target_unit)[1],
+        target_x=target_x,
+        target_y=target_y,
         relation=int(av.get('relation', 0) or 0),
         terrain_mix=int(av.get('terrain_mix', 0) or 0),
         actor_unit_type=_unit_type_code(actor, actor_unit),
@@ -4302,6 +4439,8 @@ def gba_battle_apply_direct_assault(state: Any, actor_id: int, target_id: int) -
     ).as_dict()
     record['repeat_damage_records'] = tuple(repeat_damage_records)
     record['repeat_count_modeled'] = len(repeat_damage_records)
+    record['defeat_call'] = defeat_call
+    record['defeat_tail'] = defeat_tail
     record['staged_presenter_packet'] = _v82_presenter_packet('direct_assault_0x0802975D', stage='repeat_followup_wound', addr=GBA_BATTLE_ASSAULT_WRAPPER_ADDR, repeat_count=len(repeat_damage_records), wound_applied=bool(dict(wound).get('applied', False)), followup_applied=bool(dict(followup_move).get('applied', False)))
     battle = _battle(state)
     _store_history(battle, 'last_battle_attack', 'battle_attack_history', record)
@@ -4605,6 +4744,7 @@ def _battle_fire_arrow_marker_spread_0802a6d0(state: Any) -> dict[str, Any]:
     work[0x32] = 0xFF
     work[0x33] = 0xFF
     battle.gba_current_city_work_raw = bytes(work)
+    state.gba_last_battle_current_city_work = bytes(work)
     return {
         'addr': GBA_BATTLE_FIRE_ARROW_MARKER_SPREAD_ADDR,
         'marker_getter_addr': 0x0803E4C4,
@@ -4717,6 +4857,7 @@ def gba_battle_apply_fire_arrow(state: Any, actor_id: int, target_id: int) -> di
         return GbaBattleFireArrowRecord(False, 'fire_arrow_0x0802A8F1', int(actor_id), '').as_dict() | {'blocked_reason': 'actor_or_target_not_found'}
     av = gba_battle_fire_arrow_availability(state, int(actor_id), int(target_id))
     runtime_b18_before = int(av.get('actor_capability_byte', 0) or 0)
+    actor_unit = _find_battle_unit(state, int(actor_id))
     target_unit = _find_battle_unit(state, int(target_id))
     tx, ty = _unit_xy(state, target, target_unit)
     fire_before = _fire_cell_active(state, tx, ty)
@@ -4726,6 +4867,25 @@ def gba_battle_apply_fire_arrow(state: Any, actor_id: int, target_id: int) -> di
     damage = _u16_muldiv_0807104c(damage_core, 8, 5)
     target_loss, target_after = _subtract_runtime_b12(state, target, target_unit, damage)
     fire_tail = _battle_fire_arrow_success_tail_0802a764(state, actor, target)
+    defeat_tail = {
+        'ok': True,
+        'defeated': False,
+        'defeat_apply_tail_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR,
+        'native_defeat_apply_presenter_pending': False,
+    }
+    if target_after == 0:
+        destination_mode = _battle_unit_class_0805bc24(actor, actor_unit)
+        if destination_mode < 0:
+            raise ValueError('0x0802A8F0 target defeat branch requires actor battle class')
+        defeat_tail = gba_battle_defeat_apply_tail_shell(
+            state,
+            int(target_id),
+            destination_mode=int(destination_mode) & 0xFF,
+            r2=1,
+            r3=0,
+            reason='fire_arrow_after_hit',
+            family='fire_arrow_0x0802A8F1',
+        )
     action_end = _consume_linked_root_action_0805c194(state, actor)
     action_cost_delta = _rand(3) + 1
     action_cost_trace = _add_battle_cost_byte_to_linked_unit(state, actor, action_cost_delta)
@@ -4780,6 +4940,7 @@ def gba_battle_apply_fire_arrow(state: Any, actor_id: int, target_id: int) -> di
             'damage_core_detail': damage_core_detail,
             'damage_muldiv_8_5_addr': GBA_BATTLE_U16_MULDIV_ADDR,
             'fire_tail': fire_tail,
+            'defeat_tail': defeat_tail,
             'action_cost_trace': tuple(action_cost_trace),
             'presenter_packet': presenter_packet,
             'runtime_b18_after': runtime_after_packet,
@@ -4790,6 +4951,7 @@ def gba_battle_apply_fire_arrow(state: Any, actor_id: int, target_id: int) -> di
         native_action_cost_tail_pending=False,
     ).as_dict()
     record['fire_tail_0802a764'] = fire_tail
+    record['defeat_tail'] = defeat_tail
     record['presenter_packet'] = presenter_packet
     record['actor_cost_delta'] = int(action_cost_delta)
     record['action_cost_trace'] = tuple(action_cost_trace)
@@ -6131,6 +6293,26 @@ def gba_battle_apply_friendly_fire(state: Any, actor_id: int, target_id: int) ->
         total_victim_loss += max(0, int(dmg.get('target_loss', 0) or 0))
     overlay_packet = gba_battle_friendly_fire_overlay_packet(state, int(actor_id), int(target_id), victims)
     wound_branch = gba_battle_friendly_fire_wound_branch(state, int(target_id), victims) if success else {'ok': True, 'applied': False, 'reason': 'chance_failed', 'native_wound_branch_pending': False}
+    defeat_tail = {
+        'ok': True,
+        'defeated': False,
+        'defeat_apply_tail_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR,
+        'native_defeat_apply_presenter_pending': False,
+    }
+    if success and target_after == 0:
+        actor_unit = _find_battle_unit(state, int(actor_id))
+        destination_mode = _battle_unit_class_0805bc24(actor, actor_unit)
+        if destination_mode < 0:
+            raise ValueError('0x08053610 target defeat branch requires actor battle class')
+        defeat_tail = gba_battle_defeat_apply_tail_shell(
+            state,
+            int(target_id),
+            destination_mode=int(destination_mode) & 0xFF,
+            r2=1,
+            r3=0,
+            reason='friendly_fire_selected_target_zero',
+            family='friendly_fire_0x080538C0',
+        )
     record = {
         'ok': True,
         'family': 'friendly_fire_0x080538C0',
@@ -6157,6 +6339,7 @@ def gba_battle_apply_friendly_fire(state: Any, actor_id: int, target_id: int) ->
         'victim_b15_subtractions': tuple(victim_b15_subtractions),
         'overlay_packet': overlay_packet,
         'wound_branch': wound_branch,
+        'defeat_tail': defeat_tail,
         'full_propagated_list': victims,
         'handler_addr': GBA_BATTLE_FRIENDLY_FIRE_HANDLER_ADDR,
         'show_overlay_addr': GBA_BATTLE_FRIENDLY_FIRE_SHOW_OVERLAY_ADDR,
@@ -8061,6 +8244,26 @@ def gba_battle_apply_rockfall(state: Any, actor_id: int, target_x: int, target_y
             actor_b15_before, actor_b15_after = _add_runtime_b15_capped100_0805afec(state, actor, 3)
         else:
             same_side_wound = _rockfall_same_side_wound_tail(state, target)
+        defeat_tail = {
+            'ok': True,
+            'defeated': False,
+            'defeat_apply_tail_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR,
+            'native_defeat_apply_presenter_pending': False,
+        }
+        if bool(damage.get('target_defeated', False)):
+            actor_unit = _find_battle_unit(state, int(actor_id))
+            destination_mode = _battle_unit_class_0805bc24(actor, actor_unit)
+            if destination_mode < 0:
+                raise ValueError('0x08054278/0x080546C0 defeat branch requires actor battle class')
+            defeat_tail = gba_battle_defeat_apply_tail_shell(
+                state,
+                int(damage.get('target_officer_id', -1)),
+                destination_mode=int(destination_mode) & 0xFF,
+                r2=1,
+                r3=0,
+                reason='rockfall_target_zero',
+                family='rockfall_0x08054A48',
+            )
         record = GbaBattleRockfallRecord(
             ok=True,
             family='rockfall_0x08054A48',
@@ -8091,6 +8294,7 @@ def gba_battle_apply_rockfall(state: Any, actor_id: int, target_x: int, target_y
             availability_detail={**dict(allowed), 'branch_addr': branch_addr, 'readiness_after_identity_set': readiness, 'actor_cost_trace': tuple(cost_trace)},
             damage_detail=dict(damage),
         ).as_dict()
+        record['defeat_tail'] = defeat_tail
     record['full_gate_packet'] = {**dict(allowed), 'native_08053e04_availability_pending': False}
     record['animation_presenter_packet'] = _v82_presenter_packet('rockfall_0x08054A48', stage='prompt_roll_damage', addr=GBA_BATTLE_ROCKFALL_PROMPT_WRAPPER_ADDR, branch_name=record.get('branch_name'), impact_x=record.get('impact_x'), impact_y=record.get('impact_y'))
     record['branch2_continuation_trace'] = tuple(record.get('downhill_trace', ()) or ()) if int(record.get('branch_value', 0) or 0) != 1 else ()
@@ -9269,6 +9473,7 @@ def gba_battle_apply_cooperative_assault(state: Any, actor_id: int, target_id: i
             'use gba_battle_cooperative_handler_08029bd4 for the native 0/1 branches'
         )
     target_unit = _find_battle_unit(state, int(target_id))
+    target_x, target_y = _unit_xy(state, target, target_unit)
     target_before = _troops(state, target, target_unit)
     first_pass: list[dict[str, Any]] = []
     for hid in helper_ids:
@@ -9288,6 +9493,7 @@ def gba_battle_apply_cooperative_assault(state: Any, actor_id: int, target_id: i
             'native_init_entry_tween_presenter_pending': False,
         })
     damage_records: list[dict[str, Any]] = []
+    defeat_tails: list[dict[str, Any]] = []
     target_total_loss = 0
     for hid in helper_ids:
         if _troops(state, target, target_unit) <= 0:
@@ -9295,6 +9501,35 @@ def gba_battle_apply_cooperative_assault(state: Any, actor_id: int, target_id: i
         detail = gba_battle_cooperative_helper_damage_core(state, hid, int(target_id), total_helper_strength, helper_count)
         damage_records.append(detail)
         target_total_loss += int(detail.get('target_loss', 0) or 0)
+        helper = _find_officer(state, hid)
+        helper_unit = _find_battle_unit(state, hid)
+        if int(detail.get('target_troops_after', 0) or 0) == 0:
+            destination_mode = _battle_unit_class_0805bc24(helper, helper_unit)
+            if destination_mode < 0:
+                raise ValueError('0x08029BD4 target defeat branch requires helper battle class')
+            defeat_tails.append(gba_battle_defeat_apply_tail_shell(
+                state,
+                int(target_id),
+                destination_mode=int(destination_mode) & 0xFF,
+                r2=1,
+                r3=0,
+                reason='cooperative_target_zero',
+                family='cooperative_issei_0x08029BD5',
+            ))
+            break
+        if int(detail.get('helper_troops_after', 0) or 0) == 0:
+            destination_mode = _battle_unit_class_0805bc24(target, target_unit)
+            if destination_mode < 0:
+                raise ValueError('0x08029BD4 helper defeat branch requires target battle class')
+            defeat_tails.append(gba_battle_defeat_apply_tail_shell(
+                state,
+                hid,
+                destination_mode=int(destination_mode) & 0xFF,
+                r2=1,
+                r3=0,
+                reason='cooperative_helper_zero',
+                family='cooperative_issei_0x08029BD5',
+            ))
     target_after = _troops(state, target, target_unit)
     record = GbaBattleCooperativeRecord(
         ok=True,
@@ -9303,8 +9538,8 @@ def gba_battle_apply_cooperative_assault(state: Any, actor_id: int, target_id: i
         actor_name=str(getattr(actor, 'name', actor_id)),
         target_officer_id=int(target_id),
         target_name=str(getattr(target, 'name', target_id)),
-        target_x=_unit_xy(state, target, target_unit)[0],
-        target_y=_unit_xy(state, target, target_unit)[1],
+        target_x=target_x,
+        target_y=target_y,
         helper_count=helper_count,
         helper_ids=helper_ids,
         total_helper_strength=total_helper_strength,
@@ -9332,7 +9567,8 @@ def gba_battle_apply_cooperative_assault(state: Any, actor_id: int, target_id: i
         'helper_ids': helper_ids,
         'native_staging_presenter_pending': False,
     }
-    record['defeat_tail'] = gba_battle_defeat_apply_tail_shell(state, int(target_id), reason='cooperative_assault', family='cooperative_issei_0x08029BD5') if target_after == 0 else {'ok': True, 'defeated': False, 'defeat_apply_tail_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR, 'native_defeat_apply_presenter_pending': False}
+    record['defeat_tails'] = tuple(defeat_tails)
+    record['defeat_tail'] = defeat_tails[0] if defeat_tails else {'ok': True, 'defeated': False, 'defeat_apply_tail_addr': GBA_BATTLE_DEFEAT_APPLY_TAIL_ADDR, 'native_defeat_apply_presenter_pending': False}
     battle = _battle(state)
     _store_history(battle, 'last_battle_attack', 'battle_attack_history', record)
     _store_history(state, 'gba_last_battle_attack', 'gba_battle_attack_history', record)
@@ -10069,6 +10305,9 @@ def gba_battle_attack_apply_normal(
         defeat_tail = gba_battle_defeat_apply_tail_shell(
             state,
             target_id_i,
+            destination_mode=int(opponent_class) & 0xFF,
+            r2=1,
+            r3=0,
             reason='normal_attack',
             family='normal_attack_0x08028CF0',
         )
@@ -10084,6 +10323,9 @@ def gba_battle_attack_apply_normal(
         defeat_tail = gba_battle_defeat_apply_tail_shell(
             state,
             actor_id_i,
+            destination_mode=int(opponent_class) & 0xFF,
+            r2=1,
+            r3=0,
             reason='normal_attack',
             family='normal_attack_0x08028CF0',
         )

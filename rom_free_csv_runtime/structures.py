@@ -1589,6 +1589,13 @@ class BattleState:
     battle_display_surface_history: list = field(default_factory=list)
     native_battle_display_chain_pending: bool = False
     battle_entry_scene_flags: int = 0
+    # 0x0804D17C calls 0x080B1ED4(..., 1) before the battle turn loop.  The
+    # latter writes the global scene mode at 0x0201CE70; battle exit helpers
+    # consume that live value through 0x080B3BD8.  BattleState represents this
+    # active scene, so these are explicit ROM-rooted initial values, not a
+    # missing-state fallback.
+    battle_scene_gate_0201ce48: int = 1
+    battle_scene_mode_0201ce70: int = 1
     battle_entry_runtime_xy_rand_streams: dict = field(default_factory=dict)
     battle_entry_runtime_edge_flags: dict = field(default_factory=dict)
     battle_entry_runtime_adjacency_zero_cells: dict = field(default_factory=dict)

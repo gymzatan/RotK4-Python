@@ -926,6 +926,10 @@ GBA_BATTLE_GROUP_EXIT_ROM_BODY_SHA256 = {
     "0805BC70_battle_class_setter": (0x0805BC70, 0x0805BCB2, "34ad4d673d1a810c5d9627f560b8f9e4118a049556adc94a4f4fa28c8e34d8ff"),
     "0805C71C_retired_list_insert": (0x0805C71C, 0x0805C7F0, "363ed48d2d32b52b8c51d9c33f2d982b463b5a2daae453a0db003bd8cd5ad798"),
     "0805CF0C_exit_runtime_clear": (0x0805CF0C, 0x0805D044, "da99143579d8c835ca737f5de116cc14177ebfc297b521f81c2d05095e29835d"),
+    "0805D264_troop_merge_type_test": (0x0805D264, 0x0805D2B4, "697b0c885e04254ecb04e59343ac6f9695056b68d006c34ef033d0cba45c251c"),
+    "0805D330_troop_merge_helper": (0x0805D330, 0x0805D36C, "811bcb81648b1a454cd032b6a2d8655947c80856165a317c53df19ea204b8f82"),
+    "0805D36C_troop_transfer": (0x0805D36C, 0x0805D5C8, "2fe870028244ad86d135ae0f3b4b8a5d9318a549cd611b19e997accd3d8eabf3"),
+    "0805D5C8_troop_merge": (0x0805D5C8, 0x0805D770, "2f1245e6ac1b296973df3910cd28defa793e57b740bcbfb8b2e01ac7d227401f"),
     "080BB1E4_init_entry_reset_by_officer": (0x080BB1E4, 0x080BB24C, "a8b5b4efe75336d1f2c8156ba46a52b1ac333f998c43311c4eb40001973baba9"),
     "0805E080_runtime_clear_and_retired_insert": (0x0805E080, 0x0805E0B4, "c93bc7d21e99bc8121234cd0bbe8a3a09e210008bc39f2e282258fd74f2a286d"),
     "0805E0B4_zero_troop_tail": (0x0805E0B4, 0x0805E134, "52389cd0ea7fbb3a4425f5b6d43dbb29c65e4878ea3d71fe1dee0f3475dbec17"),
@@ -2880,6 +2884,7 @@ def _new_fixture(
     launch_unit_type: int | None = None,
     source_soldiers_100: int | None = None,
     target_defender_soldiers: int | None = None,
+    shape_basic_positions: bool = True,
 ) -> BattleFixture:
     _reset_rng()
     set_language("chs")
@@ -2985,14 +2990,27 @@ def _new_fixture(
             next_id = int(rows_in_mode[index + 1][0].id) if index + 1 < len(rows_in_mode) else -1
             officer.battle_runtime_mode_next_officer_id = next_id
             unit.mode_next_officer_id = next_id
-
     attackers = [(state.get_officer(int(unit.officer_id)), unit) for unit in attacker_units]
     defenders = [(state.get_officer(int(unit.officer_id)), unit) for unit in defender_units]
     for officer, unit in attackers + defenders:
         if officer is None:
             raise AssertionError("battle unit has no officer")
 
-    _shape_basic_positions(state, attackers, defenders)
+    # Keep the authoritative runtime-B +0x0C mirror aligned with the focused
+    # fixture cut above.  Production materialization already commits the full
+    # battle projection before this audit-only rewrite.
+    runtime_b_table = bytearray(bytes(state.gba_officer_runtime_b_table_raw))
+    for officer, _unit in attackers + defenders:
+        start = (int(officer.id) - 1) * 0x1C
+        record = bytearray(runtime_b_table[start:start + 0x1C])
+        next_id = int(getattr(officer, "battle_runtime_mode_next_officer_id", -1))
+        record[0x0C:0x0E] = (0xFFFF if next_id < 0 else next_id & 0xFFFF).to_bytes(2, "little")
+        runtime_b_table[start:start + 0x1C] = record
+        officer.gba_runtime_b_raw_record = bytes(record)
+    state.gba_officer_runtime_b_table_raw = bytes(runtime_b_table)
+
+    if bool(shape_basic_positions):
+        _shape_basic_positions(state, attackers, defenders)
     # Launch provenance above keeps the native rand(5), rand(6), rand(3)
     # sequence in its trace/raw mirrors.  Focused command cases intentionally
     # start from their own deterministic RNG boundary.
@@ -3305,6 +3323,15 @@ def _place_unit(state: Any, officer: Any, unit: Any, x: int, y: int, *, troops: 
     officer.battle_runtime_b17 = 100
     officer.battle_runtime_b18 = 3
     officer.battle_runtime_unit_type_code = int(unit_type)
+    battle_class = int(getattr(unit, "entry_battle_class", getattr(officer, "battle_entry_battle_class", -1)))
+    flags1a = battle_init_module.gba_battle_flags1a_from_unit(
+        int(unit_type),
+        battle_class,
+        base_flags=int(getattr(officer, "battle_runtime_flags1a", 0)),
+    )
+    officer.battle_runtime_flags1a = flags1a
+    if unit is not None:
+        unit.battle_runtime_flags1a = flags1a
     officer.battle_side_cost_byte = 0
     officer.gba_runtime_a_capability_flags = CAPABILITY_FLAGS
     officer.skill_fire = True
@@ -3342,6 +3369,7 @@ def _place_unit(state: Any, officer: Any, unit: Any, x: int, y: int, *, troops: 
     runtime_record[0x16] = 8
     runtime_record[0x17] = 100
     runtime_record[0x18] = 3
+    runtime_record[0x1A:0x1C] = int(flags1a).to_bytes(2, "little")
     runtime_table[runtime_start:runtime_start + 0x1C] = runtime_record
     state.gba_officer_runtime_b_table_raw = bytes(runtime_table)
     officer.gba_runtime_b_raw_record = bytes(runtime_record)
@@ -3980,6 +4008,8 @@ def audit_battle_init_work_provenance_080474bc_080bae44_080bb178() -> None:
         "officer_triplets": ((int(attacker.id), 0xFFFF, 0xFFFF),),
         "unit_type": (0,),
         "troop_count": (700,),
+        "city_toboku": int(getattr(source_city, "toboku", 0)) & 0xFF,
+        "city_sanzoku": int(getattr(source_city, "sanzoku", 0)) & 0xFF,
     }
     init_work = battle_init_module.gba_battle_build_init_work_from_war_packet(
         state,
@@ -9871,6 +9901,10 @@ def audit_normal_attack() -> None:
             *(actor_start + offset for offset in (0x07, 0x12, 0x13, 0x14, 0x15, 0x16, 0x1A, 0x1B)),
             *(target_start + offset for offset in (0x12, 0x13, 0x14, 0x15)),
         }
+        if defeat_subject:
+            exit_fields = (0x07, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x12, 0x13, 0x14, 0x15, 0x16, 0x1A, 0x1B)
+            allowed_offsets.update(actor_start + offset for offset in exit_fields)
+            allowed_offsets.update(target_start + offset for offset in exit_fields)
         required_offsets = {
             actor_start + 0x07,
             actor_start + 0x16,
@@ -9896,7 +9930,7 @@ def audit_normal_attack() -> None:
             or tuple(state_diff.get("runtime_a_changed_offsets", ()) or ())
             or tuple(state_diff.get("battle_global_changed_offsets", ()) or ())
             or not bool(state_diff.get("route_work_unchanged", False))
-            or not bool(state_diff.get("position_facing_unchanged", False))
+            or bool(state_diff.get("position_facing_unchanged", False)) == bool(defeat_subject)
             or not required_offsets.issubset(set(changed_offsets))
             or not set(changed_offsets).issubset(allowed_offsets)
             or changed_offsets != tuple(
@@ -9912,6 +9946,20 @@ def audit_normal_attack() -> None:
             defeat_args = tuple(defeat_call.get("args", ()) or ())
             if defeat_args != (expected_id, opponent_class, 1, 0):
                 raise AssertionError(f"0x08028CF0 {label} defeat subject mismatch: {defeat_call}")
+            defeat_tail = dict(applied.get("defeat_tail", {}) or {})
+            apply_trace = dict(defeat_tail.get("apply_trace", {}) or {})
+            if (
+                not bool(defeat_tail.get("defeated", False))
+                or tuple(apply_trace.get("args", ()) or ()) != defeat_args
+                or not bool(apply_trace.get("route_work_unchanged", False))
+                or bool(apply_trace.get("rng_changed", True))
+            ):
+                raise AssertionError(f"0x08028CF0 {label} strict E788 apply mismatch: {defeat_tail}")
+            defeated_position = dict(state_diff.get("position_after", {}) or {}).get(
+                "target_xy" if defeat_subject == "target" else "actor_xy"
+            )
+            if tuple(defeated_position or ()) != (-1, -1):
+                raise AssertionError(f"0x08028CF0 {label} defeated unit position was not cleared: {state_diff}")
         elif bool(defeat_call.get("called", True)):
             raise AssertionError(f"0x08028CF0 {label} unexpectedly called defeat tail: {defeat_call}")
         if label == "both_zero" and not bool(applied.get("both_zero_target_branch_wins", False)):
@@ -10113,6 +10161,7 @@ def audit_fire_arrow() -> None:
     city_work = bytearray(bytes(fx.battle.gba_current_city_work_raw))
     city_work[0x0D] = 0
     fx.battle.gba_current_city_work_raw = bytes(city_work)
+    fx.state.gba_last_battle_current_city_work = bytes(city_work)
     rng.set_seed32(0)
     before_cost = _cost(fx.actor)
     before_troops = _troops(fx.target_unit)
@@ -10192,6 +10241,7 @@ def audit_fire_arrow() -> None:
     weather_raw = bytearray(bytes(weather_fx.battle.gba_current_city_work_raw))
     weather_raw[0x0D] = 3
     weather_fx.battle.gba_current_city_work_raw = bytes(weather_raw)
+    weather_fx.state.gba_last_battle_current_city_work = bytes(weather_raw)
     weather_fx.battle.weather = 3
     weather_sequence = FireSequence((0, 0))
     original_rng = battle_contact_module.rng
@@ -10227,6 +10277,7 @@ def audit_fire_arrow() -> None:
     marker_raw[0x32] = int(marker_fx.target_unit.x) & 0xFF
     marker_raw[0x33] = int(marker_fx.target_unit.y) & 0xFF
     marker_fx.battle.gba_current_city_work_raw = bytes(marker_raw)
+    marker_fx.state.gba_last_battle_current_city_work = bytes(marker_raw)
     marker_fx.battle.terrain_map_class = 3
     marker_fx.battle.terrain_mode_flag = 1
     marker_fx.battle.weather = 0
@@ -11343,7 +11394,9 @@ def audit_battle_ai_appear_bushou_mode_ring_link_0805a924() -> None:
 
 def audit_battle_ai_appear_bushou_troop_gauge_0805ad1c() -> None:
     # 0x080273A8 writes the appearing root's runtime-B +0x12 troop gauge via
-    # 0x0805AD1C(root, soldiers) at 0x08027724 (ROM r1 = frame[0x1C] * 100).
+    # 0x0805AD1C(root, soldiers) at 0x08027724 (ROM r1 = frame[0x1C] * 100),
+    # then writes current-city sanzoku/toboku to +0x14/+0x15 through
+    # 0x0805AF0C/0x0805AF6C at 0x08027746..0x0802777E.
     # gba_battle_project_runtime_b only projected the officer attribute
     # battle_runtime_b12; the appear-bushou apply must also mirror +0x12 into the
     # central runtime-B table and the object raw record so the retreat pursuit
@@ -11384,6 +11437,21 @@ def audit_battle_ai_appear_bushou_troop_gauge_0805ad1c() -> None:
         )
     if len(rec) != stride or int.from_bytes(rec[0x12:0x14], "little") != gauge:
         raise AssertionError(f"0x0805AD1C object record +0x12 not written: {rec.hex()}")
+    city_raw = bytes(getattr(source_city, "gba_runtime_raw_record", b"") or b"")
+    expected_quality = (int(city_raw[0x20]), int(city_raw[0x1F]))
+    if (int(slc[0x14]), int(slc[0x15])) != expected_quality:
+        raise AssertionError(
+            f"0x08027746 appear quality mismatch: {(int(slc[0x14]), int(slc[0x15]))} != {expected_quality}"
+        )
+    unit = battle_loop_module._battle_ai_live_unit_by_officer_id(fx.battle, oid)
+    if (
+        int(getattr(resident, "battle_runtime_b14", -1)),
+        int(getattr(resident, "battle_runtime_b15", -1)),
+    ) != expected_quality or (
+        int(getattr(unit, "morale", -1)),
+        int(getattr(unit, "training", -1)),
+    ) != expected_quality:
+        raise AssertionError("0x08027746 appear quality object/unit mirrors diverged")
     if rec != slc:
         raise AssertionError(
             f"0x0805AD1C object/table mirror diverged after appear-bushou: {rec.hex()} != {slc.hex()}"
@@ -11391,7 +11459,6 @@ def audit_battle_ai_appear_bushou_troop_gauge_0805ad1c() -> None:
 
     # The retreat pursuit preflight now accepts the appeared officer, and the raw
     # troop gauge equals the troop projection the pursuit damage reads.
-    unit = battle_loop_module._battle_ai_live_unit_by_officer_id(fx.battle, oid)
     _poid, _ptable, precord, _pstart = battle_loop_module._battle_ai_runtime_b_record_preflight(
         fx.state, resident, label="0x0805AD1C"
     )
@@ -11421,6 +11488,7 @@ def audit_battle_materialize_root_troop_gauge_080b7fac_0805ad1c() -> None:
         troops_100=13,
         source_soldiers_100=800,
         target_defender_soldiers=1291,
+        shape_basic_positions=False,
     )
     state = fx.state
     battle = fx.battle
@@ -11428,6 +11496,15 @@ def audit_battle_materialize_root_troop_gauge_080b7fac_0805ad1c() -> None:
     table = bytes(getattr(state, "gba_officer_runtime_b_table_raw", b"") or b"")
     if len(table) != 400 * stride:
         raise AssertionError("runtime-B table not materialized for troop-gauge audit")
+    packet_raw = bytes(getattr(state, "gba_last_war_packet_raw", b"") or b"")
+    target_city = state.get_city(int(getattr(battle, "current_battle_city_id", -1)))
+    target_city_raw = bytes(getattr(target_city, "gba_runtime_raw_record", b"") or b"")
+    if len(packet_raw) != 0x48 or len(target_city_raw) != 0x5C:
+        raise AssertionError("0x080B81C2 quality fixture raw packet/city mirror missing")
+    expected_quality = {
+        int(battle.attacker_force_id): (int(packet_raw[0x3F]), int(packet_raw[0x3E])),
+        int(battle.defender_force_id): (int(target_city_raw[0x20]), int(target_city_raw[0x1F])),
+    }
     checked_defender = False
     for officer, unit in list(fx.attackers) + list(fx.defenders):
         oid = int(getattr(officer, "id", -1))
@@ -11437,6 +11514,23 @@ def audit_battle_materialize_root_troop_gauge_080b7fac_0805ad1c() -> None:
         if table_troops != soldiers:
             raise AssertionError(
                 f"deployed officer {oid} table +0x12 {table_troops} != soldiers {soldiers}"
+            )
+        expected_b14, expected_b15 = expected_quality[int(getattr(officer, "force_id", -1))]
+        raw_quality = (int(table[start + 0x14]), int(table[start + 0x15]))
+        object_quality = (
+            int(getattr(officer, "battle_runtime_b14", -1)),
+            int(getattr(officer, "battle_runtime_b15", -1)),
+        )
+        unit_quality = (int(getattr(unit, "morale", -1)), int(getattr(unit, "training", -1)))
+        if raw_quality != (expected_b14, expected_b15):
+            raise AssertionError(
+                f"0x080B81C2 officer {oid} raw B14/B15 {raw_quality} != "
+                f"{(expected_b14, expected_b15)}"
+            )
+        if object_quality != raw_quality or unit_quality != raw_quality:
+            raise AssertionError(
+                f"0x080B81C2 officer {oid} quality mirrors diverged: "
+                f"raw={raw_quality} object={object_quality} unit={unit_quality}"
             )
         obj = bytes(getattr(officer, "gba_runtime_b_raw_record", b"") or b"")
         if len(obj) != stride or obj != table[start:start + stride]:
@@ -13058,6 +13152,13 @@ def audit_linked_root_triplet_materialization() -> None:
     root_troops = int.from_bytes(table[root_start + 0x12:root_start + 0x14], "little")
     if root_troops != 2000:
         raise AssertionError(f"0x080B81A6 root troop gauge mismatch: {root_troops}")
+    packet_raw = bytes(getattr(state, "gba_last_war_packet_raw", b"") or b"")
+    expected_root_quality = (int(packet_raw[0x3F]), int(packet_raw[0x3E]))
+    root_quality = (int(table[root_start + 0x14]), int(table[root_start + 0x15]))
+    if root_quality != expected_root_quality:
+        raise AssertionError(
+            f"0x080B81C2 root B14/B15 mismatch: {root_quality} != {expected_root_quality}"
+        )
     for member_id in ids[1:]:
         member_start = (member_id - 1) * 0x1C
         member_troops = int.from_bytes(
@@ -13067,6 +13168,14 @@ def audit_linked_root_triplet_materialization() -> None:
         if member_troops != 0:
             raise AssertionError(
                 f"0x080B81A6 linked member {member_id} received root troop gauge {member_troops}"
+            )
+        member_quality = (
+            int(table[member_start + 0x14]),
+            int(table[member_start + 0x15]),
+        )
+        if member_quality != (0, 0):
+            raise AssertionError(
+                f"0x080B81C2 linked member {member_id} received root B14/B15 {member_quality}"
             )
     if not battle_loop_module._battle_ai_linked_root_active_head_0805bd98(state, officers[0], unit):
         raise AssertionError("0x0805BD98 rejected deployed linked root")
@@ -13189,7 +13298,7 @@ def audit_ordinary_root_terminal_exit_0805e788() -> None:
         or tuple(
             (int(row.get('before', -1)), int(row.get('after', -1)))
             for row in prefix_writes
-        ) != ((0x41, 0x3F), (100, 100))
+        ) != ((0x41, 0x3F),)
         or int(prefix_raw[0x15]) != 0x3F
         or int.from_bytes(prefix_raw[0x1A:0x1C], 'little') & 0x0040 == 0
         or tuple(prefix_trace.get('resource_writes', ()) or ())
@@ -13222,8 +13331,8 @@ def audit_ordinary_root_terminal_exit_0805e788() -> None:
         tuple(
             (int(row.get('before', -1)), int(row.get('after', -1)))
             for row in zero_troop_prefix_writes
-        ) != ((100, 100),)
-        or int(zero_troop_prefix_raw[0x15]) != 0x41
+        ) != ((0x41, 0x3F),)
+        or int(zero_troop_prefix_raw[0x15]) != 0x3F
         or tuple(zero_troop_prefix_trace.get('resource_writes', ()) or ())
     ):
         raise AssertionError(
@@ -13423,6 +13532,228 @@ def audit_ordinary_root_terminal_exit_0805e788() -> None:
         "little",
     ) != int(root.id):
         raise AssertionError("0x0805746C ordinary root did not reach retired destination mode")
+
+    direct_fx, direct_root, _direct_unit, _source_mode, direct_destination, _ = new_fixture(
+        troops=3000
+    )
+    direct_trace = battle_loop_module.gba_battle_defeated_officer_apply_0805e788(
+        direct_fx.state,
+        direct_fx.battle,
+        int(direct_root.id),
+        direct_destination,
+        1,
+        0,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+    )
+    outer_writes = tuple(
+        write
+        for adjustment in tuple(direct_trace.get('outer_b15_prefix_3_2', ()) or ())
+        for write in tuple(adjustment.get('writes', ()) or ())
+    )
+    inner_writes = tuple(
+        write
+        for adjustment in tuple(direct_trace.get('inner_e2e0_b15_prefix_2_1', ()) or ())
+        for write in tuple(adjustment.get('writes', ()) or ())
+    )
+    if (
+        direct_trace.get('branch') != 'ordinary_positive_or_r3_no_linked_0805e618'
+        or tuple(direct_trace.get('args', ())) != (int(direct_root.id), direct_destination, 1, 0)
+        or tuple((int(row['before']), int(row['after'])) for row in outer_writes) != ((0x41, 0x3E),)
+        or tuple((int(row['before']), int(row['after'])) for row in inner_writes) != ((0x3E, 0x3C),)
+        or not bool(direct_trace.get('ordinary_map_sweep_08041028_called', False))
+        or bool(direct_trace.get('rng_changed', True))
+        or not bool(direct_trace.get('route_work_unchanged', False))
+    ):
+        raise AssertionError(f'0x0805E788 direct r2=1 ordinary apply mismatch: {direct_trace}')
+
+    nonhead_fx, nonhead_root, _nonhead_unit, source_mode, destination_mode, _ = (
+        new_fixture(troops=0)
+    )
+    predecessor, predecessor_unit = nonhead_fx.defenders[0]
+    predecessor_id = int(predecessor.id)
+    root_id = int(nonhead_root.id)
+    runtime = bytearray(bytes(nonhead_fx.state.gba_officer_runtime_b_table_raw))
+    predecessor_start = (predecessor_id - 1) * 0x1C
+    predecessor_raw = bytearray(
+        runtime[predecessor_start:predecessor_start + 0x1C]
+    )
+    predecessor_raw[0x0C:0x0E] = root_id.to_bytes(2, 'little')
+    predecessor_raw[0x0E:0x10] = (0xFFFF).to_bytes(2, 'little')
+    predecessor_raw[0x10:0x12] = predecessor_id.to_bytes(2, 'little')
+    predecessor_raw[0x12:0x14] = (3000).to_bytes(2, 'little')
+    predecessor_raw[0x15] = 0x50
+    predecessor_flags = (
+        ((source_mode + 1) << 8)
+        | 0x0008
+        | (int.from_bytes(predecessor_raw[0x1A:0x1C], 'little') & 0x0007)
+    )
+    predecessor_raw[0x1A:0x1C] = int(predecessor_flags).to_bytes(2, 'little')
+    runtime[
+        predecessor_start:predecessor_start + 0x1C
+    ] = predecessor_raw
+    nonhead_fx.state.gba_officer_runtime_b_table_raw = bytes(runtime)
+    predecessor.gba_runtime_b_raw_record = bytes(predecessor_raw)
+    predecessor.battle_runtime_mode_next_officer_id = root_id
+    predecessor.linked_next_officer_id = -1
+    predecessor.linked_root_officer_id = predecessor_id
+    predecessor.battle_runtime_b12 = 3000
+    predecessor.unit_soldiers = 3000
+    predecessor.battle_runtime_b15 = 0x50
+    predecessor.battle_runtime_flags1a = int(predecessor_flags)
+    predecessor.battle_entry_battle_class = source_mode
+    predecessor_unit.mode_next_officer_id = root_id
+    predecessor_unit.linked_root_officer_id = predecessor_id
+    predecessor_unit.soldiers = 3000
+    predecessor_unit.battle_runtime_flags1a = int(predecessor_flags)
+    predecessor_unit.entry_battle_class = source_mode
+    current = bytearray(bytes(nonhead_fx.battle.gba_current_city_work_raw))
+    current[source_mode * 2:source_mode * 2 + 2] = predecessor_id.to_bytes(
+        2,
+        'little',
+    )
+    nonhead_fx.battle.gba_current_city_work_raw = bytes(current)
+    nonhead_fx.state.gba_last_battle_current_city_work = bytes(current)
+    nonhead_fx.battle.mode_first_officers = {source_mode: predecessor_id}
+    nonhead_fx.battle.mode_next_by_officer = {
+        predecessor_id: root_id,
+        root_id: -1,
+    }
+    nonhead_trace = battle_loop_module.gba_battle_defeated_officer_apply_0805e788(
+        nonhead_fx.state,
+        nonhead_fx.battle,
+        root_id,
+        destination_mode,
+        1,
+        0,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+    )
+    nonhead_lower = dict(nonhead_trace.get('lower_apply', {}) or {})
+    current_after = bytes(nonhead_fx.battle.gba_current_city_work_raw)
+    predecessor_after = bytes(predecessor.gba_runtime_b_raw_record)
+    if (
+        nonhead_trace.get('branch') != 'ordinary_zero_r3_zero_group_exit_0805e5ac'
+        or tuple(nonhead_lower.get('active_mode_predecessors_before_0805aa40', ()))
+        != (predecessor_id,)
+        or tuple(nonhead_lower.get('active_mode_ring_before_0805aa40', ()))
+        != (predecessor_id, root_id)
+        or int.from_bytes(
+            current_after[source_mode * 2:source_mode * 2 + 2],
+            'little',
+        ) != predecessor_id
+        or int.from_bytes(predecessor_after[0x0C:0x0E], 'little') != 0xFFFF
+        or int(predecessor_after[0x15]) != 0x4B
+        or int.from_bytes(
+            current_after[
+                0x1E + destination_mode * 2:
+                0x20 + destination_mode * 2
+            ],
+            'little',
+        ) != root_id
+    ):
+        raise AssertionError(
+            f'0x0805E788 non-head ordinary-root removal mismatch: {nonhead_trace}'
+        )
+
+
+def audit_e788_troop_merge_0805d36c_0805d5c8() -> None:
+    def prepare(values: tuple[tuple[int, int, int, int], ...]):
+        fx = _new_fixture(attacker_count=1, defender_count=len(values), troops_100=7)
+        rows = tuple(fx.defenders)
+        runtime = bytearray(bytes(fx.state.gba_officer_runtime_b_table_raw))
+        for (officer, unit), (troops, unit_type, b14, b15) in zip(rows, values):
+            officer_id = int(officer.id)
+            start = (officer_id - 1) * 0x1C
+            record = bytearray(runtime[start:start + 0x1C])
+            flags = (int(officer.battle_runtime_flags1a) & ~0x0007) | int(unit_type)
+            mode_next = int(getattr(officer, 'battle_runtime_mode_next_officer_id', -1))
+            record[0x0C:0x0E] = (0xFFFF if mode_next < 0 else mode_next).to_bytes(2, 'little')
+            record[0x0E:0x10] = (0xFFFF).to_bytes(2, 'little')
+            record[0x10:0x12] = officer_id.to_bytes(2, 'little')
+            record[0x12:0x14] = int(troops).to_bytes(2, 'little')
+            record[0x14] = int(b14)
+            record[0x15] = int(b15)
+            record[0x1A:0x1C] = int(flags).to_bytes(2, 'little')
+            runtime[start:start + 0x1C] = record
+            officer.gba_runtime_b_raw_record = bytes(record)
+            officer.battle_runtime_b12 = int(troops)
+            officer.unit_soldiers = int(troops)
+            officer.battle_runtime_b14 = int(b14)
+            officer.battle_runtime_b15 = int(b15)
+            officer.battle_runtime_flags1a = int(flags)
+            unit.soldiers = int(troops)
+            unit.morale = int(b14)
+            unit.training = int(b15)
+            unit.battle_runtime_flags1a = int(flags)
+            unit.unit_type = int(unit_type)
+        fx.state.gba_officer_runtime_b_table_raw = bytes(runtime)
+        return fx, rows
+
+    fx, rows = prepare(((1000, 2, 80, 70), (29500, 2, 20, 30), (29000, 0, 40, 50)))
+    rng_before = int(rng.get_seed32())
+    route_before = repr((
+        fx.battle.route_score_grid,
+        fx.battle.route_reverse_dir_buffer,
+        fx.battle.route_work_snapshot,
+        fx.battle.last_route_build,
+    ))
+    trace = battle_loop_module._battle_troop_merge_0805d5c8(
+        fx.state,
+        fx.battle,
+        int(rows[0][0].id),
+    )
+    transfers = tuple(trace.get('transfers_0805d36c', ()) or ())
+    if (
+        tuple(trace.get('candidate_buffer_with_sentinel', ()))
+        != tuple(int(row[0].id) for row in rows) + (0xFFFF,)
+        or tuple(row.get('name') for row in tuple(trace.get('passes', ()) or ()))
+        != ('exact_non_special_type', 'fallback_special_types_0_5_6')
+        or tuple((int(row['transfer']), int(row['recipient_troops_after'])) for row in transfers)
+        != ((500, 30000), (500, 29500))
+        or int(trace.get('actor_troops_after', -1)) != 0
+        or int(rng.get_seed32()) != rng_before
+        or repr((
+            fx.battle.route_score_grid,
+            fx.battle.route_reverse_dir_buffer,
+            fx.battle.route_work_snapshot,
+            fx.battle.last_route_build,
+        )) != route_before
+    ):
+        raise AssertionError(f'0x0805D5C8 non-special two-pass merge mismatch: {trace}')
+
+    special_fx, special_rows = prepare(((1000, 5, 80, 70), (1000, 2, 20, 30), (29500, 0, 40, 50)))
+    special_trace = battle_loop_module._battle_troop_merge_0805d5c8(
+        special_fx.state,
+        special_fx.battle,
+        int(special_rows[0][0].id),
+    )
+    if (
+        tuple(row.get('name') for row in tuple(special_trace.get('passes', ()) or ()))
+        != ('special_types_0_5_6',)
+        or int(special_trace.get('actor_troops_after', -1)) != 500
+        or tuple(
+            int(row.get('recipient_officer_id', -1))
+            for row in tuple(special_trace.get('transfers_0805d36c', ()) or ())
+        ) != (int(special_rows[2][0].id),)
+    ):
+        raise AssertionError(f'0x0805D5C8 special single-pass merge mismatch: {special_trace}')
+
+    bucket_fx, bucket_rows = prepare(((50, 2, 99, 88), (50, 2, 77, 66)))
+    bucket_trace = battle_loop_module._battle_troop_transfer_0805d36c(
+        bucket_fx.state,
+        bucket_fx.battle,
+        int(bucket_rows[0][0].id),
+        int(bucket_rows[1][0].id),
+    )
+    if (
+        int(bucket_trace.get('transfer', -1)) != 50
+        or int(bucket_trace.get('hundred_bucket_denominator', -1)) != 1
+        or int(bucket_trace.get('recipient_b14_after', -1)) != 0
+        or int(bucket_trace.get('recipient_b15_after', -1)) != 0
+        or int(bucket_trace.get('recipient_troops_after', -1)) != 100
+    ):
+        raise AssertionError(f'0x0805D36C sub-100 bucket formula mismatch: {bucket_trace}')
 
 
 def audit_same_side_non_primary_retreat_08057f54_strict() -> None:
@@ -22554,6 +22885,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("deployment_special_probe_0804db74", audit_deployment_special_probe_0804db74),
     ("linked_root_triplet_materialization", audit_linked_root_triplet_materialization),
     ("ordinary_root_terminal_exit_0805e788", audit_ordinary_root_terminal_exit_0805e788),
+    ("e788_troop_merge_0805d36c_0805d5c8", audit_e788_troop_merge_0805d36c_0805d5c8),
     ("same_side_non_primary_retreat_08057f54_strict", audit_same_side_non_primary_retreat_08057f54_strict),
     ("force_head_no_city_group_exit_08057a20", audit_force_head_no_city_group_exit_08057a20),
     ("player_unit_no_city_exit_0805815c", audit_player_unit_no_city_exit_0805815c),

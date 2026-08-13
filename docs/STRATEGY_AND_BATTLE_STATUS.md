@@ -326,8 +326,11 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 - 初始部署 `0x080B7FAC` 的第二个五行循环只处理每行 root：
   `0x080B817C..0x080B81A6` 读取 `0x020220E8+0x28+row*2` 百人兵、乘 `100`
   截为 `u16`，再调用 `0x0805AD1C(root, troops)`。Python 主物化现同步每个可见
-  root 的 runtime-B `+0x12` 中央表/object 镜像；linked member 保持第一轮
-  `0x0805CD38` 写入的零，未部署预备武将不进入该写入。
+  root 的 runtime-B `+0x12` 中央表/object 镜像。若百人兵非零，
+  `0x080B81C2..0x080B81EC` 还把 packet `+0x3F city_sanzoku` 写入 root `+0x14`，
+  把 `+0x3E city_toboku` 写入 `+0x15`；readiness 与 unit 构造读取这两个 exact raw。
+  零兵 root 和 linked member 保持第一轮 `0x0805CD38` 写入的质量零值，未部署预备武将
+  不进入该写入。
 - 同一个 row-root 尾部经 `0x0805CC94 -> 0x0805A924 -> 0x0805A8E0 ->
   0x080BB178` 插入 `0x020221FC` 首个空 real entry；col 1/2 linked member 不占
   init entry，fresh entry `+0x0A` 保持零，之后才由 `0x0804C818 -> 0x080BB660`
@@ -578,15 +581,20 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   source-mode `+0x15` 饱和减 10、battle-init entry reset 与 `+0x178` sentinel、
   occupancy scene gate、side completion bit 和零 RNG/route 写入均有 ROM/Unicorn
   差分；正兵力 `0x0805E480` 与零兵力 `0x0805E4E4 -> 0x0805E2E0` 两支均已覆盖。
-  runtime-B `+0x1A bit 0x0040` 资源分支已闭合；`r2/r3 != 0` 的 outer apply 仍开放。
+  runtime-B `+0x1A bit 0x0040` 资源分支已闭合；无城 caller 本身固定传 `(0,0)`。
 - `0x0805E2E0` 的六个 direct caller、十五个 BL、`r0/r1/r2`、body hash 与最小
   Unicorn 差分已固定。bit 清零立即返回；置位时 `r2` 可先对 source/destination 的
   active、非零兵力 root 做 `B15 -2/+1`，随后 actor side 的全部 food 经
   `0x0803DAB0/0x0803DA58` 转到对侧、上限 `9999`，gold 零写且 bit 不在本函数清除。
   linked replacement 分支跳过 E2E0，由 `0x0805DD80 -> 0x0805C08C` 把 bit 转给
   replacement，food 当下不变。玩家可见消息指针为 `0x080E346C/0x080E3488`。
-- 普通非势力首将 root 已在 `r2=r3=0`、runtime-B `+0x1A bit 0x0040` 清零/置位范围内
-  严格接入；无 linked member 时 mode-next 可为 `0xFFFF` 或已验证的 ordinary
+- `0x0805E788` 全 direct-caller 边界已严格接入：17 个 call site 只出现
+  `(r2,r3)=(0,0)/(1,0)/(1,1)`；所有 nonzero `r2` 都是 `1`，只有决斗尾
+  `0x0802B3A8` 传 `r3=1`。入口 outer B15 `-3/+2`、E2E0 inner `-2/+1`、
+  DBFC `-10` 与 `r3=1 -> 0x0805D5C8` 的发生顺序均有 ROM/Unicorn/raw fixture。
+  `0x0805D36C/0x0805D5C8` 已固定 `30000` cap、百人桶 B15/B14 加权和七兵科
+  exact/special pass 顺序。普通非势力首将 root 在 runtime-B `+0x1A bit 0x0040`
+  清零/置位范围内严格接入；无 linked member 时 mode-next 可为 `0xFFFF` 或已验证的 ordinary
   successor，有 linked member 时另接受正兵力且无 mode-next 的 visible replacement。
   `0x0805E788 -> 0x0805E6D0` 经 `0x0805A708` 区分 member/root，零兵进入
   `0x0805E5AC`，正兵进入 `0x0805E618`；active/ordinary-retired ring、runtime-B
@@ -624,11 +632,19 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   重建；显式 raw `1/0x1234` 与零值对照、runtime-A/B、init、occupancy、retired、
   RNG/route/global 差分均有 ROM/Unicorn/focused fixture。普通
   `0x0805E788 -> 0x0805E6D0` 自身不设置该值，Python 只以 caller-owned u16 输入
-  暴露 raw 函数语义，不持久化或猜测来源。资源位已闭合；`r2/r3 != 0` 仍开放；
+  暴露 raw 函数语义，不持久化或猜测来源。资源位与 direct caller 的 nonzero
+  `r2/r3` 下层均已闭合；
   非空 ring 但零 active candidate 的下游已判定为原生错误
   状态：count==0 时 automatic `0x0805D8B4` 返回 `0xFFFF`，无守卫的 `0x0805DCEE`
   apply tail 经 `0x0805A68C`（`0x020159AC + officer*0x1C`）越界写（`0xFFFF`
   经 EWRAM 镜像落到表基址减 2），严格实现在真实首写前拒绝。
+- 战斗伤害 caller 已共用同一严格 E788 apply：`0x08028CF0` target-first、
+  `0x08029354` actor-first、`0x08029BD4` 每 helper 的 target/helper 顺序，以及
+  弩射、火矢、発石、誤撃、落石的 target-zero tail 均按对侧 `0x0805BC24`
+  class 传 `(1,0)`。击破时准确更新 active/retired ring、runtime-B、current-city/
+  battle work、init、occupancy 和 map sweep，不再只置 Python shell flag。
+  高层 `一騎` resolver 尚缺真实 loser/兵力判定桥，暂不猜测调用 E788；非 head
+  ordinary root 已在 direct-bit20 清零形态闭合，non-head bit20 promotion 可达性开放。
 - `0x08057F54` non-primary support runner 已按原生扫描顺序严格接入。
   side `1` focused fixture 固定 mode `4/5` head、active/inactive gate、每项先保存
   `0x0805A890(next)`、selector return ignored；有城走 action-end 后

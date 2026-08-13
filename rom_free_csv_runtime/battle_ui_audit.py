@@ -35,6 +35,8 @@ from rotk_game.data.battle_move import (  # noqa: E402
     format_gba_battle_move_result,
     gba_battle_move_target_candidates,
 )
+from rotk_game.data.battle_init import gba_battle_flags1a_from_unit  # noqa: E402
+from rotk_game.data.officer_runtime import pack_gba_officer_runtime_b_record  # noqa: E402
 from rotk_game.data.battle_contact import (  # noqa: E402
     format_gba_battle_attack_result,
     format_gba_battle_contact_result,
@@ -382,6 +384,75 @@ def _shape_battle_for_command(state, handler_name: str) -> None:
                 helper.battle_runtime_unit_type_code = 2
                 helper_unit.morale = 100
                 helper_unit.training = 100
+
+    _sync_shaped_battle_raw_fixture(state)
+
+
+def _sync_shaped_battle_raw_fixture(state) -> None:
+    """Commit the UI-only unit reshaping to the exact battle raw mirrors."""
+    battle = getattr(state, "battle", None)
+    if battle is None:
+        raise AssertionError("shaped battle fixture has no BattleState")
+    table_value = getattr(state, "gba_officer_runtime_b_table_raw", b"")
+    if not isinstance(table_value, (bytes, bytearray, memoryview)) or len(bytes(table_value)) != 400 * 0x1C:
+        raise AssertionError("shaped battle fixture requires the exact runtime-B table")
+    table = bytearray(bytes(table_value))
+    units = list(getattr(battle, "units", []) or [])
+    for unit in units:
+        officer_id = int(getattr(unit, "officer_id", -1))
+        officer = state.get_officer(officer_id)
+        if officer is None or not 1 <= officer_id <= 400:
+            raise AssertionError(f"shaped battle fixture has invalid officer {officer_id}")
+        officer.battle_runtime_x = int(getattr(unit, "x", -1))
+        officer.battle_runtime_y = int(getattr(unit, "y", -1))
+        officer.battle_runtime_b12 = max(0, min(0xFFFF, int(getattr(unit, "soldiers", 0))))
+        officer.unit_soldiers = int(officer.battle_runtime_b12)
+        officer.battle_runtime_b14 = max(0, min(0xFF, int(getattr(unit, "morale", 0))))
+        officer.battle_runtime_b15 = max(0, min(0xFF, int(getattr(unit, "training", 0))))
+        battle_class = int(getattr(unit, "entry_battle_class", getattr(officer, "battle_entry_battle_class", -1)))
+        unit_type = int(getattr(unit, "unit_type", 0)) & 0x07
+        flags1a = gba_battle_flags1a_from_unit(
+            unit_type,
+            battle_class,
+            base_flags=int(getattr(officer, "battle_runtime_flags1a", 0)),
+        )
+        officer.battle_runtime_flags1a = int(flags1a)
+        unit.battle_runtime_flags1a = int(flags1a)
+        unit.runtime_readiness_byte = int(getattr(officer, "battle_runtime_b16", 0)) & 0xFF
+        unit.wait_recovery = int(getattr(officer, "battle_runtime_b17", 0)) & 0xFF
+        unit.runtime_capability_byte = int(getattr(officer, "battle_runtime_b18", 0)) & 0xFF
+        start = (officer_id - 1) * 0x1C
+        packed = pack_gba_officer_runtime_b_record(
+            officer,
+            state,
+            base_record=bytes(table[start:start + 0x1C]),
+        )
+        table[start:start + 0x1C] = packed
+        officer.gba_runtime_b_raw_record = bytes(packed)
+    state.gba_officer_runtime_b_table_raw = bytes(table)
+
+    work_value = getattr(battle, "gba_current_battle_work_raw", b"")
+    if not isinstance(work_value, (bytes, bytearray, memoryview)) or len(bytes(work_value)) != 0x1F8:
+        raise AssertionError("shaped battle fixture requires the exact 0x1F8 battle-work mirror")
+    work = bytearray(bytes(work_value))
+    for cell in range(20 * 11):
+        offset = 0x16 + cell * 2
+        work[offset:offset + 2] = (0xFFFF).to_bytes(2, "little")
+    occupied: set[tuple[int, int]] = set()
+    for unit in units:
+        if int(getattr(unit, "soldiers", 0)) <= 0:
+            continue
+        x = int(getattr(unit, "x", -1))
+        y = int(getattr(unit, "y", -1))
+        if not 0 <= x < 20 or not 0 <= y < 11:
+            continue
+        if (x, y) in occupied:
+            raise AssertionError(f"shaped battle fixture duplicates occupied cell {(x, y)}")
+        occupied.add((x, y))
+        offset = 0x16 + (y * 20 + x) * 2
+        work[offset:offset + 2] = int(getattr(unit, "officer_id", -1)).to_bytes(2, "little")
+    battle.gba_current_battle_work_raw = bytes(work)
+    state.gba_last_battle_current_battle_work = bytes(work)
 
 
 def _run_handler(game: SangokushiGame, handler_name: str, handler: Callable[[SangokushiGame], None]) -> str:

@@ -92,6 +92,12 @@ git log -3 --oneline --decorate
 - `0x080B7FAC` 为所有 row member 写 runtime-B linked-root/class，但只让每个 row
   root 经 `0x0805CC94 -> 0x0805A924 -> 0x0805A8E0 -> 0x080BB178` 插入
   init-work 首个空 real entry。linked member 不占 init entry。
+- 同一第二轮把 packet 百人兵写入 root runtime-B `+0x12`；非零兵 root 还把 packet
+  `+0x3F city_sanzoku` 写入 `+0x14`、`+0x3E city_toboku` 写入 `+0x15`。第一轮
+  `0x0805CD38` 已清全 row 的三字段，所以零兵 root 和 linked member 保持质量零值。
+- `0x080273A8` 援军出现时，`0x08027724` 写 root `+0x12`，
+  `0x08027746..0x0802777E` 从当前城市 raw 读取 `sanzoku/toboku` 写 `+0x14/+0x15`；
+  Python 在 readiness 与 unit 构造前同步 object/table 和投影。
 - `0x080BB178` 不写 entry `+0x0A`；fresh root 保持 reset 后的零，之后由
   `0x0804C818 -> 0x080BB660` 按 readiness 激活。
 - `0x080BAF68` 遍历 officer 非零 entry，不读取 `+0x0A`；唯一 caller 是
@@ -158,11 +164,10 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-下一轮闭合 `0x0805E788(actor,destination,r2,r3)` 的 nonzero `r2/r3` outer apply。
-`0x0805E2E0` 自身的 `r2` 前缀已经闭合；不要把它的
-`DBA4(source,2)/DBD0(destination,1)` 与 E788 outer 的
-`DBA4(source,3)/DBD0(destination,2)` 合并解释，也不要重做已经闭合的 FDD8、linked
-replacement、resource-carry 或 dynamic mixed successor。
+下一轮闭合高层决斗 `0x0802B360 -> 0x08007C64` 的 loser/兵力判定和
+`0x0805E788(loser,opposite_class,1,1)` 桥。E788 全 direct-caller 参数、outer/inner
+B15、troop merge 和除决斗外的战斗击破接入已经闭合；不要重做，也不要根据现有
+Python 决斗结果猜测 loser。
 
 当前已闭合的相邻边界：
 
@@ -219,22 +224,38 @@ replacement、resource-carry 或 dynamic mixed successor。
   replacement 分支不调用 E2E0，而由 `0x0805DD80 -> 0x0805C08C` 把 bit 转给
   replacement，food 当下不变。消息指针为 `0x080E346C/0x080E3488`。
 
+- `0x0805E788..0x0805E820` body SHA-256 为
+  `48bd88f1a330a1cf32d8dd41e3d42d593b4e5504b6d57633eda13dc579b6bc89`；17 个 direct
+  call site 只传 `(r2,r3)=(0,0)/(1,0)/(1,1)`。所有 nonzero `r2=1`，只有
+  `0x0802B3A8` 传 `r3=1`。outer `DBA4/DBD0 -3/+2`、E2E0 inner `-2/+1`、
+  DBFC `-10` 的顺序已分开实现；DBA4 对零兵 source 仍减，DBD0 对零兵 destination
+  跳过。`0x0805D36C/0x0805D5C8` 已固定 `30000` cap、百人桶 B15/B14 加权、兵科
+  exact/special pass 和零 RNG。
+- 通常、突撃、一斉、弩射、火矢、発石、誤撃、落石的击破分支已调用统一严格 E788
+  apply，按各 caller 原生 target/actor 检查顺序和对侧 class 更新 active/retired ring、
+  runtime-B、current work、init、occupancy 和 map sweep。普通 non-head root 的
+  direct-bit20 清零摘链已验证；non-head bit20 promotion 的可达性仍开放。
+- `0x0804D17C -> 0x080B1ED4(...,1)` 物化 battle scene globals
+  `0x0201CE48/0x0201CE70=1/1`；E788 不再读取缺失默认值。初始部署与 appear-bushou
+  同步 runtime-B XY/linked-root/mode-next、central table 和 `0x0200F3EC` raw head；
+  active ring resolver 从 raw head 遍历，不把 retired unit 按旧 class 误算为 active head。
+
 下一轮调查顺序：
 
-1. 扫描 `0x0805E788` 的全部 direct caller，逐一固定 `r2/r3` 的寄存器/栈来源以及
-   caller-owned FDD8 scope，不从现有 `r2=r3=0` helper 倒推非零参数。
-2. 分别执行 E788 outer 的 `DBA4(source,3)/DBD0(destination,2)`、E2E0 内层的
-   `DBA4(source,2)/DBD0(destination,1)` 和 `r3 != 0 -> 0x0805D5C8`，记录 B15、food、
-   active/retired/init/occupancy、outgoing/replacement 与 result 的准确顺序。
-3. 对 ordinary/force-head、零/正兵力、linked/no-linked、FDD8 `0/nonzero` 构造最小
-   ROM/Unicorn 差分；缺 caller 参数、raw 或 selector 输入时在真实首写前拒绝，不补零、
-   不默认 successor、城市或退场结果。
+1. 固定 `0x0802B360` 完整 body、全部 BL/direct caller、参数保存与两名武将的
+   category/兵力读取；确认 `0x08007C64` 返回 `1` 仅对应 runtime-A low-nibble
+   category `7` 的准确用途。
+2. 追 `0x0805FB58/0x0805F198` alternate chain 和普通
+   `0x0805E788(loser,opposite_class,1,1)` 分支，固定 loser、双方零兵、返回值、
+   presenter、RNG 与 action-end 的相对顺序。
+3. 只有 loser/兵力 predicate 有 ROM/运行时直证后才接到现有严格 E788；缺少输入时首写前
+   拒绝，不默认败者，不用文本胜负、武力比较或玩法常识代替。
 4. focused 通过后跑完整 battle gameplay、Q09、war-launch、save/schema、source-only、
    package 和四语言 battle flow/save-load，并同步唯一事实源、状态、任务与交接。
 
-E788 outer `r2/r3 != 0`、同一 preflight dynamic root 在 commit 时发生 live
-selector-family 漂移、战场行动优先级和 battle/round/mode 结束语义仍开放。当前局部
-闭合不等于完整战场 AI 已完成。
+高层决斗 E788 bridge、non-head bit20 可达性、同一 preflight dynamic root 在 commit
+时发生 live selector-family 漂移、战场行动优先级和 battle/round/mode 结束语义仍开放。
+当前局部闭合不等于完整战场 AI 已完成。
 
 ## 当前验证结果
 
@@ -271,11 +292,11 @@ battle_ui_audit.py: FAILED at chs direct-wrapper fire_stratagem;
   isolated fixture candidates=6, full-order candidates=0
 tracked Python in-memory compile: 110/110 OK
 package reproducibility regression: 4/4 OK
-gba_battle_ai_regression.py: cases=11/11, entries=6/6 OK, actions=30, attacks=21,
-  manifest=9fffd831eaf04db60b804752ba771d18c20a98160b5c731f2dac4061644a32bf
-package deterministic zip: size=3186260,
-  sha256=70f6c28fce9125ef323dca248f4da5e41be033e282b8c77e8fb9fbacbdf2bc1b,
-  manifest=7771927b51f5156e41625f71d1d17180cf06c7ed5350e6f6b5faf4343bce9af8
+gba_battle_ai_regression.py: cases=11/11, entries=6/6 OK, actions=30, attacks=22,
+  manifest=15fd2662fbcb807ae5b199e70b19610e4f2b90f148532b3259e56f3ee047e2e5
+package deterministic zip: size=3197628,
+  sha256=72e6ac466f6a3162dc554e5a838302809701b6117f6589dee186dcf12e15b90a,
+  manifest=e408c2ab1070946c754dde19c927941c3d46df14f1103d10d5d1168f8a8bc500
 source-only expected exit 1: py_compile=68/68, package import=68/68, entrypoints=13/19,
   manifest=7c2fcc3ce16ed2b9e7482725ea14ddb65a3c549716b6aa5944597fb0fb7fa357
 ```

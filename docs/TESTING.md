@@ -184,20 +184,24 @@ route 写入、正兵力 `0x0805E480`、零兵力 `0x0805E4E4 -> 0x0805E2E0`，�
 清零/置位时的完整 food 差分。
 `0x0805E2E0` focused 覆盖必须同时固定：body hash、十五个 BL、六个 direct caller；bit
 清零立即返回；bit 置位但 food 为零时零资源写；正 food 的全量 subtract、对侧 `9999`
-饱和；`r2=1` 的 source `B15 -2` 与 destination `B15 +1`，以及零兵力 root 跳过；
+饱和；`r2=1` 的 source `B15 -2` 与 destination `B15 +1`，以及零兵力 source 仍减、
+零兵力 destination 跳过；
 gold/RNG/route 零写；
 `0x080E346C/0x080E3488` 呈现分支；linked replacement 只转 bit、不调用 E2E0、不搬粮。
 普通非势力首将 root fixture 固定
 `0x0805E788 -> 0x0805E6D0 -> 0x0805E5AC/0x0805E618`、后续
 `0x0805DBFC` 的完整 body、逐 call-site BL、全部 direct caller；执行覆盖
-`r2=r3=0`、无 linked member 时的零兵与正兵两支、ordinary retired 插入、
+direct caller 实际出现的 `(r2,r3)=(0,0)/(1,0)/(1,1)`、无 linked member 时的零兵与正兵
+两支、ordinary retired 插入、
 坐标/兵力/readiness/flags、scene occupancy gate，以及不写势力首将专属 battle
 `+0x08` 完成位。terminal 形态固定 active head 清空、init entry reset 和 sentinel；
 同 mode 唯一后继的 `bit20=0` 形态固定 `0x0805AA40` 摘链后直接以 fresh head 继续，
 `bit20!=0` 形态固定 current head bit20 置位、退场 root bit20 清零、selected init active entry
 重建及 runtime-B `+0x08 bit0x0400` 清零。`0x0805746C` 的首 root mark `0` 和后续
 无城 root 集成 fixture 分别覆盖这两种后继语义，并固定 action-end 只发生在 mark `0`
-路径。linked root fixture 另固定 `0x0805D770/0x0805DAC4/0x0805DD80/0x080BFE8C`
+路径。另以非链头 ordinary root 固定 `0x0805AA40` 保留原 head、前驱 `+0x0C`
+跳过 actor、actor 进入 retired ring；非 head direct-bit20 仍为显式排除边界。
+linked root fixture 另固定 `0x0805D770/0x0805DAC4/0x0805DD80/0x080BFE8C`
 四段 body、完整 BL 和全部 direct caller；执行覆盖零候选原样返回 `0xFFFF`、
 automatic/delegated 双候选按忠诚差选择 effective leadership、严格大于 tie-break、
 第二 member 继任、remaining member 重挂、旧 root 退场、XY/兵力以及
@@ -234,7 +238,15 @@ bit `0x20` 无接收者、outgoing 仍由外层退场、runtime-A/`0x02013500`/R
 顺序为 `[middle,last,first,FFFF]`。state-copy trial 与 commit 的候选、索引、返回
 officer、提示次数和 RNG 序列必须完全相同；缺少第二项或多余第三项均须在真实
 gameplay 首写前失败，且第一项不得被隐式复用于下一提示。
-资源位已置与 `r2/r3 != 0` 仍在任何 gameplay 写入前严格拒绝。
+E788 direct-caller matrix 另固定 17 个 call site、全部 nonzero `r2=1`、仅决斗
+`0x0802B3A8` 传 `r3=1`、其余 nonzero caller 传 `r3=0`，以及退却 caller 的
+`(0,0)`。outer `DBA4/DBD0 -3/+2`、E2E0 inner `-2/+1` 和 DBFC `-10` 的调用顺序
+分别断言；`DBA4` 对零兵 source 仍写，`DBD0` 对零兵 destination 跳过。
+`0x0805D36C/0x0805D5C8` fixture 固定兵力 cap `30000`、百人桶 B15/B14 加权、
+special `{0,5,6}` 单 pass、普通兵科 exact 后 special fallback、稳定表序与零 RNG。
+通常/突撃/一斉/弩射/火矢/発石/誤撃/落石的击破 fixture 断言准确对侧 class、caller
+检查顺序、E788 前后的 action-end/cost/presenter 时点和 runtime-A/B、current work、
+init、occupancy、RNG、route 差分。高层决斗 E788 bridge 仍等待真实 loser 判定输入。
 非空 ring 零 active candidate 已判定为原生错误状态：新增
 `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc` fixture 固定
 `0x0805DC66/0x0805DC68` 只在 count 恰为 `1` 时走共同 tail、`0x0805DCEE`
@@ -273,8 +285,10 @@ runtime-B 镜像由延伸的 `audit_battle_ai_appear_bushou_080277e4` fixture �
 `0x0805A890(+0x0C)` 走到 sentinel 尾插。fixture 先建 3 root 的 mode-0 链，再连续物化
 两名普通援军并断言各自尾插（`chain_after` 追加、尾项 `+0x0C == 0xFFFF`）且
 `0x0803FE9C` 严格 resolver 只解析一个 head，最后以 `+0x1A bit 0x20` 援军断言前插成新
-head；接链使用与 `0x0803FE9C` 严格 resolver 同源的未过滤同 class ring，不读被
-`0x0805BD98` 过滤的 filtered head。
+head；接链同步写 runtime-B `+0x0C` object/table、`0x0200F3EC + mode*2` raw head、
+`mode_first_officers/mode_next_by_officer` 与 current-work summary。`0x0803FE9C`
+严格 resolver 必须从该 raw head 遍历 active ring；已进入 retired ring 但 flags 仍保留
+source class 的可见 unit 不得被反推为第二个 active head。
 officer runtime-B object record、中央表与战略 task 属性的战前镜像同步由
 `audit_officer_runtime_b_record_table_mirror_0805ad1c` fixture 固定：追击伤害
 `0x080571C8 -> 0x0805AD1C(officer, value)` 写 runtime-B `+0x12` 兵力前，要求该 officer 的
@@ -288,24 +302,22 @@ mode-next `+0x0C`、linked-next `+0x0E`、troops `+0x12`、readiness/wait/flags 
 等 battle-transient 列。fixture 断言 war_launch fixture build 后全 officer 的 object==table，
 再模拟高层命令改 `status_b03`/`status_b04`/`assigned_area_id` 并破坏 object 记录，运行
 mirror 后断言 object==table==从属性打包的 `+0x03/+0x04/+0x05`，且 `+0x12` 兵力列不变。
-`0x080273A8` appear-bushou apply 的 runtime-B `+0x12` 兵力投影由
-`audit_battle_ai_appear_bushou_troop_gauge_0805ad1c` fixture 固定：ROM 反汇编证明
-`0x080273A8` 在 `0x08027724` 调用一次 `0x0805AD1C(root, (frame[0x1C]*100)&0xFFFF)` 写
-runtime-B `+0x12`。`_battle_ai_materialize_appear_bushou_080273a8` 物化 appearing 官后由
-`_battle_ai_appear_bushou_write_runtime_b_troops_0805ad1c` 把 `min(0xFFFF, troops)` 写进
-officer runtime-B 中央表与 object 记录的 `+0x12`（保持 object==table）。fixture 先断言未
-部署援军的表 `+0x12` 为 `0`，materialize 后断言表/记录 `+0x12` 均为 record
-`runtime_b_troop_gauge_0805ad1c`、object==table，且追击 preflight
-`_battle_ai_runtime_b_record_preflight` 通过、表 `+0x12` 与投影 `_troops` 相等。
-初始部署 row root 的 `+0x12` 兵力物化由
+`0x080273A8` appear-bushou apply 的 runtime-B 根字段投影由
+`audit_battle_ai_appear_bushou_troop_gauge_0805ad1c` fixture 固定：`0x08027724` 经
+`0x0805AD1C` 写 `+0x12` 兵力，`0x08027746..0x0802777E` 再从当前战场城市读取
+`0x080A9218` 的 `sanzoku` 和 `0x080A910C` 的 `toboku`，分别经
+`0x0805AF0C/0x0805AF6C` 写 `+0x14/+0x15`。
+`_battle_ai_appear_bushou_write_runtime_b_root_fields_08027724` 在 readiness 与 unit 构造前
+同步中央表/object 的 `+0x12/+0x14/+0x15`。fixture 断言未部署援军仍为零，出现后表、
+记录和 `BattleUnit` 兵力/质量投影一致，且追击 preflight 通过。
+初始部署 row root 的 `+0x12/+0x14/+0x15` 物化由
 `audit_battle_materialize_root_troop_gauge_080b7fac_0805ad1c` 固定：
 `0x080B7FAC..0x080B822C` 的完整 body、16 个 BL 与 8 个 direct caller 已进入 ROM
 anchor；`0x080B817C..0x080B81A6` 从 `0x020220E8+0x28+row*2` 读取百人兵、乘
-`100` 截为 `u16`，再调用 `0x0805AD1C(root, troops)`。fixture 断言攻守双方所有
-可见 root 的 runtime-B 中央表/object `+0x12` 等于 `BattleUnit.soldiers`，且未受伤
-守方可直接通过 `0x0805ACF8` 追击 preflight；
-`audit_linked_root_triplet_materialization` 另固定三人 row 只有 root `+0x12=2000`，
-两个 linked member 仍为 `0`。
+`100` 截为 `u16`，再调用 `0x0805AD1C(root, troops)`；`0x080B81C2` 的零兵 gate 后，
+非零 root 把 packet `+0x3F city_sanzoku` 写入 `+0x14`、`+0x3E city_toboku` 写入
+`+0x15`。fixture 断言攻守双方 root 的表/object/`BattleUnit` 三字段一致、守方追击
+preflight 通过，并固定零兵 root 和 linked member 的 `+0x14/+0x15` 保持 reset 零值。
 `0x080588EC` 待機武将退却移城由 `audit_battle_ai_retreat_waiting_officer_apply_080588ec`
 fixture 固定：ROM 证明 `0x08058BAC` 的 `0x0800A9E4(0x10)` 待機武将与 `0x08026590` MAKE_AWAY
 （`0x08026622` 调 `0x080588EC`）逐个经 `0x080588EC` 移城，序列 `0x080097AC` 摘链 →
@@ -441,8 +453,8 @@ RNG、result、route 和原生 settlement。末 successor supply bit 必须令�
 `0x080B7FAC -> 0x0805A924 -> 0x080BB178` 插入双方 root，并显式重放
 `0x08047770 -> 0x0805BDD0` active-head bit、`0x080969F0` 目标城市写入和
 `0x0804AA38 -> 0x08047578` fresh 初始化。当前 Q09 结果为 `6/6` 场景、30 个动作、
-21 次攻击，manifest 为
-`9fffd831eaf04db60b804752ba771d18c20a98160b5c731f2dac4061644a32bf`；blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
+22 次攻击，manifest 为
+`15fd2662fbcb807ae5b199e70b19610e4f2b90f148532b3259e56f3ee047e2e5`；blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
 两次 RNG 和 occupancy rebuild，缺失 saved table 时仍严格拒绝，不得用 fresh 分支、
 零表或 fallback 代替。
 `player_normal_retreat_08058e28_08058330` 同时覆盖

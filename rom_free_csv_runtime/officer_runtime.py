@@ -98,8 +98,11 @@ GBA_OFFICER_RUNTIME_B_FIELDS: tuple[GbaOfficerRuntimeField, ...] = (
     GbaOfficerRuntimeField("B", 0x06, 1, "city4_monthly_gain_side_effect_u8"),
     GbaOfficerRuntimeField("B", 0x07, 1, "battle_side_cost_u8"),
     GbaOfficerRuntimeField("B", 0x09, 1, "status_b09_lane_u8"),
+    GbaOfficerRuntimeField("B", 0x0A, 1, "battle_runtime_x_u8"),
+    GbaOfficerRuntimeField("B", 0x0B, 1, "battle_runtime_y_u8"),
     GbaOfficerRuntimeField("B", 0x0C, 2, "mode_next_officer_id_u16"),
     GbaOfficerRuntimeField("B", 0x0E, 2, "linked_next_officer_id_u16"),
+    GbaOfficerRuntimeField("B", 0x10, 2, "linked_root_officer_id_u16"),
     GbaOfficerRuntimeField("B", 0x12, 2, "runtime_b12_u16"),
     GbaOfficerRuntimeField("B", 0x14, 1, "runtime_b14_u8"),
     GbaOfficerRuntimeField("B", 0x15, 1, "runtime_b15_u8"),
@@ -563,8 +566,11 @@ def pack_gba_officer_runtime_b_record(
     _write_u8(rec, 0x06, min(0xFA, int(getattr(officer, "city4_monthly_gain_side_effect", 0))))
     _write_u8(rec, 0x07, getattr(officer, "battle_side_cost_byte", 0))
     _write_u8(rec, 0x09, getattr(officer, "status_b09", 0xFF))
+    _write_optional_u8(rec, 0x0A, getattr(officer, "battle_runtime_x", -1))
+    _write_optional_u8(rec, 0x0B, getattr(officer, "battle_runtime_y", -1))
     _write_u16(rec, 0x0C, _slot_u16(getattr(officer, "battle_runtime_mode_next_officer_id", -1)))
     _write_u16(rec, 0x0E, _slot_u16(getattr(officer, "linked_next_officer_id", -1)))
+    _write_optional_u16(rec, 0x10, getattr(officer, "linked_root_officer_id", -1))
     _write_optional_u16(rec, 0x12, getattr(officer, "battle_runtime_b12", -1))
     _write_optional_u8(rec, 0x14, getattr(officer, "battle_runtime_b14", -1))
     _write_optional_u8(rec, 0x15, getattr(officer, "battle_runtime_b15", -1))
@@ -587,8 +593,11 @@ def decode_gba_officer_runtime_b_record(record: bytes | bytearray) -> dict[str, 
         "city4_monthly_gain_side_effect": _read_u8(rec, 0x06),
         "battle_side_cost_byte": _read_u8(rec, 0x07),
         "status_b09": _read_u8(rec, 0x09),
+        "battle_runtime_x": _read_u8(rec, 0x0A),
+        "battle_runtime_y": _read_u8(rec, 0x0B),
         "battle_runtime_mode_next_officer_id": _read_u16(rec, 0x0C),
         "linked_next_officer_id": _read_u16(rec, 0x0E),
+        "linked_root_officer_id": _read_u16(rec, 0x10),
         "battle_runtime_b12": _read_u16(rec, 0x12),
         "battle_runtime_b14": _read_u8(rec, 0x14),
         "battle_runtime_b15": _read_u8(rec, 0x15),
@@ -608,8 +617,12 @@ def hydrate_officer_from_gba_runtime_b_record(officer: Officer, record: bytes | 
     officer.city4_monthly_gain_side_effect = int(d["city4_monthly_gain_side_effect"])
     officer.battle_side_cost_byte = int(d["battle_side_cost_byte"])
     officer.status_b09 = int(d["status_b09"])
+    officer.battle_runtime_x = int(d["battle_runtime_x"])
+    officer.battle_runtime_y = int(d["battle_runtime_y"])
     officer.battle_runtime_mode_next_officer_id = _decode_slot_u16(int(d["battle_runtime_mode_next_officer_id"]))
     officer.linked_next_officer_id = _decode_slot_u16(int(d["linked_next_officer_id"]))
+    linked_root = int(d["linked_root_officer_id"])
+    officer.linked_root_officer_id = -1 if linked_root in (0, 0xFFFF) else linked_root
     officer.battle_runtime_b12 = _decode_slot_u16(int(d["battle_runtime_b12"]))
     officer.battle_runtime_b14 = int(d["battle_runtime_b14"])
     officer.battle_runtime_b15 = int(d["battle_runtime_b15"])

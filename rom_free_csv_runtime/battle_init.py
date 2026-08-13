@@ -122,6 +122,9 @@ GBA_BATTLE_RUNTIME_B_LINKED_NEXT_GETTER_ADDR = 0x0805AB40
 GBA_BATTLE_RUNTIME_B_LINKED_NEXT_SETTER_ADDR = 0x0805AB64
 GBA_BATTLE_RUNTIME_B_TROOP_GETTER_ADDR = 0x0805ACF8
 GBA_BATTLE_RUNTIME_B_TROOP_SETTER_ADDR = 0x0805AD1C
+GBA_BATTLE_RUNTIME_B_B14_SETTER_ADDR = 0x0805AF0C
+GBA_BATTLE_RUNTIME_B_B15_SETTER_ADDR = 0x0805AF6C
+GBA_BATTLE_PACKET_ROOT_QUALITY_APPLY_ADDR = 0x080B81C2
 GBA_BATTLE_RUNTIME_B_FLAGS1A_UNITTYPE_GETTER_ADDR = 0x0805BA08
 GBA_BATTLE_RUNTIME_B_BATTLE_CLASS_GETTER_ADDR = 0x0805BC24
 GBA_BATTLE_RUNTIME_B_SIDE_FROM_CLASS_ADDR = 0x0803FF80
@@ -1462,10 +1465,18 @@ def _war_packet_unit_rows(packet: dict[str, Any]) -> list[dict[str, Any]]:
         ids = [int(v) for v in list(row) if int(v) not in (GBA_BATTLE_U16_EMPTY, GBA_BATTLE_EMPTY_ENTRY_OFFICER_ID)]
         if not ids:
             continue
+        if 'city_toboku' not in packet or 'city_sanzoku' not in packet:
+            raise ValueError('0x080B81C2 packet root quality requires city_toboku and city_sanzoku')
+        runtime_b14 = int(packet['city_sanzoku'])
+        runtime_b15 = int(packet['city_toboku'])
+        if not 0 <= runtime_b14 <= 0xFF or not 0 <= runtime_b15 <= 0xFF:
+            raise ValueError('0x080B81C2 packet root quality bytes must fit u8')
         rows.append({
             'officer_ids': ids[:3],
             'unit_type': int(unit_types[idx]) if idx < len(unit_types) else GBA_BATTLE_UNIT_INFANTRY,
             'troops': int(troop_counts[idx]) if idx < len(troop_counts) else 0,
+            'runtime_b14': runtime_b14,
+            'runtime_b15': runtime_b15,
             'packet_unit_index': idx,
         })
     return _normalize_unit_rows(rows, limit=GBA_BATTLE_SIDE_SLOT_CAPACITY)
@@ -1496,6 +1507,12 @@ def _city_defender_rows_from_state(state: GameState | None, city_id: int, *, lim
                 break
     if city is None:
         return []
+    city_raw_value = getattr(city, 'gba_runtime_raw_record', b'')
+    if not isinstance(city_raw_value, (bytes, bytearray, memoryview)) or len(bytes(city_raw_value)) != 0x5C:
+        raise ValueError(f'0x080B81C2 defender city {int(city_id)} requires an exact 0x5C-byte runtime record')
+    city_raw = bytes(city_raw_value)
+    runtime_b14 = int(city_raw[0x20])
+    runtime_b15 = int(city_raw[0x1F])
     owner = int(getattr(city, 'force_id', -1))
     rows: list[dict[str, Any]] = []
     seen: set[int] = set()
@@ -1511,7 +1528,13 @@ def _city_defender_rows_from_state(state: GameState | None, city_id: int, *, lim
         troops = max(0, int(getattr(off, 'unit_soldiers', 0)))
         if troops <= 0:
             troops = max(100, int(getattr(city, 'draft_pool', 0)) * 100 // max(1, len(getattr(city, 'stationed_officers', []) or [1])))
-        rows.append({'officer_ids': [oid_i], 'unit_type': _default_unit_type_from_officer(off), 'troops': min(0xFFFF, troops)})
+        rows.append({
+            'officer_ids': [oid_i],
+            'unit_type': _default_unit_type_from_officer(off),
+            'troops': min(0xFFFF, troops),
+            'runtime_b14': runtime_b14,
+            'runtime_b15': runtime_b15,
+        })
         seen.add(oid_i)
         if len(rows) >= int(limit):
             break
@@ -1537,6 +1560,12 @@ def _entries_from_unit_rows(
         ids = list(row['officer_ids'])[:3]
         unit_type = int(row.get('unit_type', GBA_BATTLE_UNIT_INFANTRY)) & 0x07
         troops = max(0, int(row.get('troops', 0)))
+        if 'runtime_b14' not in row or 'runtime_b15' not in row:
+            raise ValueError('0x080B81C2 unit row requires explicit runtime-B +0x14/+0x15 bytes')
+        runtime_b14 = int(row['runtime_b14'])
+        runtime_b15 = int(row['runtime_b15'])
+        if not 0 <= runtime_b14 <= 0xFF or not 0 <= runtime_b15 <= 0xFF:
+            raise ValueError('0x080B81C2 unit-row quality bytes must fit u8')
         x, y = gba_battle_default_deploy_xy(unit_index, battle_side)
         commander = int(ids[0])
         next_commander = commanders[unit_index + 1] if unit_index + 1 < len(commanders) else -1
@@ -1550,6 +1579,13 @@ def _entries_from_unit_rows(
             troop_gauge = troops if chain_index == 0 else 0
             off = _state_get_officer(state, oid)
             if off is not None:
+                # 0x0805CD38 clears the row members first.  0x080B81C2 then
+                # writes +0x14/+0x15 only for a troop-bearing row root.
+                off.battle_runtime_b14 = 0
+                off.battle_runtime_b15 = 0
+                if chain_index == 0 and troops != 0:
+                    off.battle_runtime_b14 = runtime_b14
+                    off.battle_runtime_b15 = runtime_b15
                 gba_battle_project_runtime_b(
                     off,
                     x=x,
@@ -1804,6 +1840,15 @@ def gba_battle_build_init_work_from_war_packet(
         'linked_next_officer_id': int(e.linked_next_officer_id),
         'mode_next_officer_id': int(e.mode_next_officer_id),
     } for e in entries)
+    root_quality_rows = tuple({
+        'apply_addr': GBA_BATTLE_PACKET_ROOT_QUALITY_APPLY_ADDR,
+        'b14_setter_addr': GBA_BATTLE_RUNTIME_B_B14_SETTER_ADDR,
+        'b15_setter_addr': GBA_BATTLE_RUNTIME_B_B15_SETTER_ADDR,
+        'officer_id': int(e.officer_id),
+        'runtime_troops': int(e.runtime_troops),
+        'runtime_b14': int(getattr(_state_get_officer(state, int(e.officer_id)), 'battle_runtime_b14', 0)),
+        'runtime_b15': int(getattr(_state_get_officer(state, int(e.officer_id)), 'battle_runtime_b15', 0)),
+    } for e in projected_roots)
     return {
         'work_base': GBA_BATTLE_INIT_WORK_BASE,
         'work_size': GBA_BATTLE_INIT_WORK_SIZE,
@@ -1821,6 +1866,9 @@ def gba_battle_build_init_work_from_war_packet(
         'entry_active_getter_addr': GBA_BATTLE_INIT_ENTRY_ACTIVE_GET_ADDR,
         'runtime_xy_setter_addr': GBA_BATTLE_RUNTIME_B_XY_SETTER_ADDR,
         'runtime_troop_setter_addr': GBA_BATTLE_RUNTIME_B_TROOP_SETTER_ADDR,
+        'runtime_b14_setter_addr': GBA_BATTLE_RUNTIME_B_B14_SETTER_ADDR,
+        'runtime_b15_setter_addr': GBA_BATTLE_RUNTIME_B_B15_SETTER_ADDR,
+        'packet_root_quality_apply_addr': GBA_BATTLE_PACKET_ROOT_QUALITY_APPLY_ADDR,
         'runtime_linked_root_getter_addr': GBA_BATTLE_RUNTIME_B_LINKED_ROOT_GETTER_ADDR,
         'runtime_linked_root_setter_addr': GBA_BATTLE_RUNTIME_B_LINKED_ROOT_SETTER_ADDR,
         'runtime_linked_next_getter_addr': GBA_BATTLE_RUNTIME_B_LINKED_NEXT_GETTER_ADDR,
@@ -1833,6 +1881,7 @@ def gba_battle_build_init_work_from_war_packet(
         'projected_packet_entries': tuple(e.as_dict() for e in projected_entries),
         'root_insertion_rows': tuple(insertion_rows),
         'descriptor_rows': descriptor_rows,
+        'root_quality_rows_080b81c2': root_quality_rows,
         'linked_root_groups': {int(k): dict(v) for k, v in root_summary.items()},
         'active_count': summary.active_count,
         'officer_ids': summary.officer_ids,
@@ -1846,6 +1895,7 @@ def gba_battle_build_init_work_from_war_packet(
         'deploy_slot_picker_modeled': True,
         'placement_descriptor_modeled': True,
         'runtime_b_readiness_seed_modeled': True,
+        'runtime_b_root_quality_modeled': True,
         'runtime_b_linked_root_modeled': True,
         'native_template_decompressor_pending': False,
         'native_deploy_slot_picker_pending': False,

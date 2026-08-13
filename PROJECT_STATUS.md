@@ -62,7 +62,7 @@
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map、移动、显式可选接触确认与目标选择 | mid-step 接触 UI 时点和每个 transient state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、精确攻门、撤退、结算 | 其余 handler 的完整地址覆盖 |
-| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、fresh blocked-city `0x080AA790 -> 0x080414EC -> 0x080476C0` raw 恢复、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触 (occupancy deployed units only) 及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20 -> 0x0805E788` class `1/2/3/4/5` 人工取消/选城/通用无城 apply、dynamic→single/tag-`0x0A`/no-city mixed successor 及 bit20 当前 mode→自动/委任或人工 non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任及 `0x08058064` 多次提示/fresh-head 父循环、`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08 -> 0x0805DD80 -> 0x0805DBFC` linked-root 手动/自动可见继任、既有同模式后继与 bit/init/fresh-head 重建、`0x0200FDD8` 零/任意非零 DBFC 门和两个 caller-owned owner scope、`0x08023780` 稳定候选顺序、`0x0805DBFC` count==0 零 active candidate 已判定为原生错误状态、officer runtime-B record/table 镜像同步、appear-bushou 兵力投影同步、`0x080588EC` 待機武将退却、TAIKI 与结果转换已接入并有 ROM fixture | resource-carry、同一 root live selector-family 漂移、出阵 editor、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
+| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、fresh blocked-city `0x080AA790 -> 0x080414EC -> 0x080476C0` raw 恢复、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触 (occupancy deployed units only) 及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x0805E788` direct-caller `(0,0)/(1,0)/(1,1)` apply 与通常/突撃/一斉/弩射/火矢/発石/誤撃/落石击破、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20` class `1/2/3/4/5` 人工取消/选城/通用无城 apply、dynamic→single/tag-`0x0A`/no-city mixed successor 及 bit20 当前 mode→自动/委任或人工 non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任及 `0x08058064` 多次提示/fresh-head 父循环、`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08 -> 0x0805DD80 -> 0x0805DBFC` linked-root 手动/自动可见继任、既有同模式后继与 bit/init/fresh-head 重建、`0x0200FDD8` 零/任意非零 DBFC 门和两个 caller-owned owner scope、resource-carry、`0x08023780` 稳定候选顺序、`0x0805DBFC` count==0 零 active candidate 已判定为原生错误状态、officer runtime-B record/table 镜像同步、appear-bushou active-head/兵力投影同步、`0x080588EC` 待機武将退却、TAIKI 与结果转换已接入并有 ROM fixture | 高层决斗 loser 桥、非 head bit20 可达性、同一 root live selector-family 漂移、出阵 editor、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
 | Save/load 与 RNG continuation | 已实现并有回归覆盖 | runtime save/load 和 RNG seed 恢复 | 完整卡带 storage/UI 对等 |
 | 文本/localization/UI presenter | 已实现且许多局部闭合 | 多语言 runtime 和许多已解码 presenter helper | 完整 frame/input/DMA/VRAM 等价 |
 | 玩家可见事件日志 | 子系统级开放 | 部分 annual 和 strategic event 已记录 | 全部可见事件、干净 schema、无诊断泄漏 |
@@ -430,31 +430,34 @@ runtime 结果。
   部署物化路径一致，使 wait-recovery action-ended 谓词 `0x0805C15C` 接受 appeared root。
   `0x080273A8` 多 appearing 官的 mode-ring 整合（`0x0803FE9C` 单 head 不变量）也已闭合：
   ROM 反汇编证明 `0x080273A8` 在 `0x0802778A` 对物化 root 调用一次 `0x0805A924(root)`；
-  `_battle_ai_mode_ring_link_appear_0805a924` 按该规则以未过滤同 class ring（与
-  `0x0803FE9C` 严格 resolver 同源）建链：force head（`0x08009040`）或 `+0x1A bit 0x20`
+  `_battle_ai_mode_ring_link_appear_0805a924` 按该规则从 `0x0200F3EC + mode*2` raw head
+  建链：force head（`0x08009040`）或 `+0x1A bit 0x20`
   （`0x0805BEA8`）前插，否则沿 `0x0805A890(+0x0C)` 尾插，并重写整条链 `+0x0C` 镜像，
-  使普通援军尾插、`0x0803FE9C` 只保留一个 head。
+  同步 runtime-B object/table、current-city raw head 与 Python mode 索引，使普通援军
+  尾插、`0x0803FE9C` 只保留一个 active head；已退场但保留 source class 的可见 unit
+  不会被误算为第二 head。
 - officer runtime-B object record、中央表与战略 task 属性的战前镜像同步已闭合：剧本
   物化与 `0x0808937C` setup 写表后由 `_sync_officer_runtime_b_raw_records_from_table` 把
   中央表整条 0x1C 字节回灌 object 缓存；`gba_war_launch_apply` 在战略→战斗边界调用
   `_mirror_officer_runtime_b_to_table`，只从属性刷新表 `+0x03/+0x04/+0x05` 三列，再使
   object==table，不重打包 `+0x0C/+0x0E/+0x12/+0x14..+0x1A` battle-transient 列。追击伤害
   `0x080571C8 -> 0x0805AD1C` 的 record/table preflight 因此通过。
-- `0x080273A8` appear-bushou（援軍/武将出現）apply 的 runtime-B `+0x12` 兵力投影同步
-  已闭合：ROM 反汇编证明 `0x080273A8` 在 `0x08027724` 调用一次
-  `0x0805AD1C(root, (frame[0x1C]*100)&0xFFFF)` 写 runtime-B `+0x12`。
-  `_battle_ai_materialize_appear_bushou_080273a8` 现由
-  `_battle_ai_appear_bushou_write_runtime_b_troops_0805ad1c` 把 `min(0xFFFF, troops)` 写进
-  officer runtime-B 中央表与 object 记录的 `+0x12`（保持 object==table），使追击
-  `0x080571C8 -> 0x0805ACF8` 读到的 raw 兵力与投影 `_troops` 一致。非部署武将被当作追击
-  actor 时的 `+0x12` 处理见下一条 `0x080588EC`。
-- 初始部署 row root 的 runtime-B `+0x12` 兵力物化已闭合：`0x080B7FAC` 第一轮先经
+- `0x080273A8` appear-bushou（援軍/武将出現）apply 的 runtime-B 根字段投影同步
+  已闭合：`0x08027724` 经 `0x0805AD1C` 写 `+0x12` 兵力；`0x08027746..0x0802777E`
+  把当前战场城市 `0x080A9218` 的 `sanzoku` 经 `0x0805AF0C` 写 `+0x14`，把
+  `0x080A910C` 的 `toboku` 经 `0x0805AF6C` 写 `+0x15`。
+  `_battle_ai_appear_bushou_write_runtime_b_root_fields_08027724` 在 readiness 与
+  `BattleUnit` 构造前同步中央表和 object 记录的 `+0x12/+0x14/+0x15`，使追击兵力
+  preflight 和两项质量投影都来自 exact raw。非部署武将被当作追击 actor 时的
+  `+0x12` 处理见下一条 `0x080588EC`。
+- 初始部署 row root 的 runtime-B `+0x12/+0x14/+0x15` 物化已闭合：`0x080B7FAC` 第一轮先经
   `0x0805CD38` 重置每名 row officer，第二轮只读取
   `0x020220E8.officer_triplets[row][0]` root；`0x080B817C..0x080B81A6` 从
   `0x020220E8+0x28+row*2` 读取百人兵、乘 `100` 截为 `u16`，再调用
-  `0x0805AD1C(root, troops)`。`_battle_materialize_root_troop_gauges_080b7fac_0805ad1c`
-  在建立可见 `BattleUnit` root 后把兵力同步到中央 runtime-B 表和 officer object 记录，
-  保持 object==table；linked member 仍为 `+0x12=0`，未部署预备武将不进入该写入。
+  `0x0805AD1C(root, troops)`；只有该百人兵非零时，`0x080B81C2..0x080B81EC` 才把
+  packet `+0x3F city_sanzoku` 写入 root `+0x14`，把 `+0x3E city_toboku` 写入
+  root `+0x15`。主物化在 readiness seed 前同步三个字段；linked member 和零兵 root
+  的 `+0x14/+0x15` 仍保持第一轮清零值，未部署预备武将不进入该写入。
   未受伤守方退却时的 `0x0805746C -> 0x080571C8 -> 0x0805ACF8` 因而读取到与
   `BattleUnit.soldiers` 一致的 raw gauge。
 - `0x080588EC` 待機武将退却移城已闭合：`0x08058BAC` 的 `0x0800A9E4(0x10)` 待機列表与
@@ -729,13 +732,19 @@ runtime 结果。
 - `0x0805C0DC(actor) -> 0x0805E2E0` resource-carry 已闭合。固定 body SHA-256 为
   `4cdc7fb01e3de269dde351f32f4386470ec89c7544d0b6a6dac5d7959d73e63e`，六个
   direct caller 为 `E4B0/E4F0/E60C/E698/EFC4/F07A`。bit 清零立即返回；置位时可先按
-  `r2` 对 source/destination active、非零兵力 root 的 `B15` 做 `-2/+1`，再把 actor
+  `r2` 对 source/destination active root 的 `B15` 做 `-2/+1`；source 的 DBA4 即使
+  零兵也减，destination 的 DBD0 在零兵时跳过。随后把 actor
   side 的全部 food 转给对侧并以 `9999` 封顶，不搬 gold、不清 bit、不耗 RNG、不写 route。
   linked replacement 分支不调用 E2E0，而由 `0x0805DD80 -> 0x0805C08C` 把 bit 转给
   replacement，food 当下不变；outgoing 最终 retired flags 覆盖清位。ordinary/force-head、
   零/正兵力、support、dynamic/different-owner successor、linked replacement 与两种可见
   消息指针均有 ROM/Unicorn/focused fixture。
-- 普通非势力首将 root 已在 `r2=r3=0`、supply bit `0x0040` 清零/置位范围内严格接入。
+- `0x0805E788` 的 17 个 direct call site 与参数矩阵已固定并严格接入：只出现
+  `(r2,r3)=(0,0)/(1,0)/(1,1)`；所有 nonzero `r2` 为 `1`，只有决斗尾
+  `0x0802B3A8` 传 `r3=1`。outer `B15 -3/+2`、E2E0 inner `-2/+1`、DBFC `-10`
+  的准确时点，以及 `0x0805D36C/0x0805D5C8` 的 `30000` cap、百人桶 B15/B14
+  加权、七兵科 exact/special pass 均有 ROM/Unicorn/raw fixture。普通非势力首将
+  root 在 supply bit `0x0040` 清零/置位范围内严格接入。
   无 linked member 时 mode-next 可为 terminal `0xFFFF`，也可指向已验证的 ordinary
   successor；有 linked member 时另接受正兵力、无 mode-next 的严格 replacement：
   `0x0805E788 -> 0x0805E6D0` 先以 `0x0805A708` 区分 member/root，零兵进入
@@ -779,11 +788,19 @@ runtime 结果。
   `0/1/0x1234` 严格重放：非零保持初次 A924 ring，不扫描/选择/转 bit20/重建
   DBFC init，外层仍完成 outgoing 退场；非法 raw/多余 selector 输入原子失败。
   ordinary E788→E6D0 自身不产生非零值，因此实现使用 caller-owned 显式 u16，
-  不持久化或猜测来源。supply-carry 已闭合；`r2/r3 != 0` 的 outer apply 仍开放。零 active
+  不持久化或猜测来源。supply-carry 与 direct-caller nonzero `r2/r3` 下层均已闭合。
+  普通 actor 位于 active ring 中段、direct bit20 清零的摘链也已验证：保留原 head、
+  predecessor `+0x0C` 跳过 actor、actor 进入 retired ring；non-head bit20 promotion
+  的可达性仍开放。零 active
   candidate 的下游已判定为原生错误状态：count==0 时 automatic `0x0805D8B4`
   返回 `0xFFFF`，无守卫的 `0x0805DCEE` apply tail 经 `0x0805A68C`
   （`0x020159AC + officer*0x1C`）越界写（`0xFFFF` 经 EWRAM 镜像落到表基址减
   2），严格实现在真实首写前拒绝，不代选 current head/table[0] 或恢复 active 位。
+- 通常、突撃、一斉、弩射、火矢、発石、誤撃与落石的 target/actor-zero 分支现在共用
+  同一严格 E788 apply，按 caller 原生检查顺序和对侧 `0x0805BC24` class 传 `(1,0)`；
+  击破会实际更新 active/retired ring、runtime-B、current-city/battle work、init、
+  occupancy 与 map sweep，不再只写 shell flag。高层 `一騎` resolver 尚缺
+  `0x0802B360 -> 0x08007C64` 的真实 loser/兵力判定桥，暂不猜测接入 E788。
 - `0x08057F54` 同侧 non-primary support runner 已按原生 mode `0..5` 顺序严格
   接入：side 过滤、跳过 `0/3`、每项先保存 runtime-B `+0x0C` 再做
   `0x0805BD98` active gate，active 项调用 `0x08057AA8(...,r3=1)` 且忽略返回值。
@@ -832,8 +849,8 @@ runtime 结果。
 
 开放的子系统行为：
 
-- `0x0805815C` 父链内 resource-carry、同一 root 在 preflight/commit 间改变 live
-  selector family，`0x0804B7F4`
+- `0x0805815C` 父链内同一 root 在 preflight/commit 间改变 live selector family，
+  `0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
   executable C200/BD8C/BC54/32EF0/2C85C 桥、32EF0 的 11 个顶层 wrapper、落雷
   raw slot 7 与 2C85C 七个 handler 已接入，但 primary 下层未因此整体闭合。
@@ -918,7 +935,7 @@ runtime 结果。
 
 - ROM-anchored strategic audit：`227/227`，其中新增 settlement equipment helper
   固定 `0x080A9550/0x080A963C/0x080A9734` 的 body/BL、ROM 静态 cap 和饱和写回。
-- ROM-anchored battle gameplay audit：`96/96`；current-battle-work provenance
+- ROM-anchored battle gameplay audit：`97/97`；current-battle-work provenance
   fixture 固定开机 EWRAM producer、`0x080969F0` 的目标城 `+0x07`、
   `0x0804AA38 -> 0x08047578` 的 `rand(5)/rand(6)/rand(3)` 顺序、六个 mode force-head
   cache、220 格 occupancy reset/部署重放、tail clear、`0x0804A894` 后期 caller 和
@@ -941,13 +958,13 @@ runtime 结果。
   `audit_battle_ai_retreat_waiting_officer_apply_080588ec` 固定 `0x080588EC` 待機武将移城的
   `0x0805CD38` 重置（`+0x12`→0、保留 `unit_soldiers`）、`0x0805BC70(0)` 的 `+0x1A=0x0100` 与
   追击 preflight `+0x12==投影==0`；
-  `audit_battle_ai_appear_bushou_troop_gauge_0805ad1c` 固定 `0x080273A8` 在 `0x08027724`
-  经 `0x0805AD1C` 把 appearing 官的 `min(0xFFFF, troops)` 写进 runtime-B `+0x12`（中央表
-  与 object 记录，保持镜像相等），使追击 `0x0805ACF8` 投影与 raw 相符；
+  `audit_battle_ai_appear_bushou_troop_gauge_0805ad1c` 固定 `0x080273A8` 的
+  `0x08027724` 兵力写入及 `0x08027746..0x0802777E` 当前城市
+  `sanzoku/toboku -> +0x14/+0x15` 写入，三字段中央表/object/投影相等；
   `audit_battle_materialize_root_troop_gauge_080b7fac_0805ad1c` 固定主部署
-  `0x080B817C..0x080B81A6 -> 0x0805AD1C` 的 root-only `+0x12` 写入、攻守双方
-  object/table 镜像和未受伤守方追击 preflight；`audit_linked_root_triplet_materialization`
-  另断言三人 row 的 root 为 `2000`、两个 member 为 `0`；
+  `0x080B817C..0x080B81EC` 的 root-only `+0x12` 与非零兵 root `+0x14/+0x15`
+  写入、攻守双方镜像、readiness 质量输入和未受伤守方追击 preflight；linked member
+  与零兵 root 的质量字节保持 reset 零值；
   `audit_officer_runtime_b_record_table_mirror_0805ad1c` 固定 officer runtime-B 的
   object record、中央表与战略 task 属性在战前的强一致（war_launch 只刷新
   `+0x03/+0x04/+0x05` 三列、保留 `+0x12` battle-transient 兵力列）；
@@ -1073,17 +1090,17 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   producer，再以可辨识输入执行 `0x080BAE44`、packet-root 插入、
   `0x08047770 -> 0x0805BDD0` active-head apply、`0x080969F0 +0x07` 和 fresh
   `0x0804AA38 -> 0x08047578`。blocked restore 另由 focused gameplay fixture
-  独立覆盖。Q09 现为 `6/6`，30 个行动、21 次攻击，manifest 为
-  `9fffd831eaf04db60b804752ba771d18c20a98160b5c731f2dac4061644a32bf`；已越过
+  独立覆盖。Q09 现为 `6/6`，30 个行动、22 次攻击，manifest 为
+  `15fd2662fbcb807ae5b199e70b19610e4f2b90f148532b3259e56f3ee047e2e5`；已越过
   `0x0804C818` 与 `0x0804CE28 -> 0x0804AE20`，没有零表或默认 winner/state。
 - `gba_battle_resource_regression.py` 因本地提取素材
   `data/battle_terrain_resources/resource_02D.bin` 缺失而失败；不把该二进制素材提交
   到协作仓库。
 - `war_flow_ui_audit.py` 的中简、中繁、日文、英文全部战争入口与资源写回通过。
 - 68 个根级脚本的 source py_compile 和 package import 均通过；package manifest
-  `scripts=68, expected=4/4`，deterministic zip 为 `3186260` bytes /
-  `70f6c28fce9125ef323dca248f4da5e41be033e282b8c77e8fb9fbacbdf2bc1b`，manifest 为
-  `7771927b51f5156e41625f71d1d17180cf06c7ed5350e6f6b5faf4343bce9af8`。
+  `scripts=68, expected=4/4`，deterministic zip 为 `3197628` bytes /
+  `72e6ac466f6a3162dc554e5a838302809701b6117f6589dee186dcf12e15b90a`，manifest 为
+  `e408c2ab1070946c754dde19c927941c3d46df14f1103d10d5d1168f8a8bc500`。
 - source-only entrypoint 当前完整矩阵为 `13/19`；Q09 已作为安全入口通过，矩阵固定为
   `2409` bytes / `f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15`。
   synthetic package import 为 `68/68`。仍失败的六个入口是 `gba_quality_corpus.py`、

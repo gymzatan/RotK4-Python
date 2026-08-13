@@ -73,12 +73,12 @@ BATTLE_AI_QUALITY_PLAN_ITEM = "Q09"
 # here lets strict_verify/quality_corpus catch tactical-surface drift without
 # embedding the full trace in every smoke test.
 EXPECTED_BATTLE_AI_HASHES: dict[str, tuple[int, str]] = {
-    "battle_ai_action_hashes_json": (957, "ab23b9fe2f7566d36965f5ca81c7676dd24eb2639403f597637ad3f0350170cc"),
-    "battle_ai_scenario_matrix_json": (718, "cacb176b59dee4fef3853d27c663f036a4582a290861d48c1cfba8a3b49eb76f"),
-    "battle_ai_scene_loop_json": (4214, "4f81d9c0922f6fe7e88ca2e890f1abcfb5824b19aad37854a56d1ff0d14a0cb5"),
-    "battle_ai_state_summary_json": (8069, "91e29239294fa2cd31f65ee5c39cac47ab84909688ba2ce2161a3c98abc072f5"),
+    "battle_ai_action_hashes_json": (957, "384ea01c178296e69d8c94812a9212531afa9da7b83a8fd3f2f89193f2c962f0"),
+    "battle_ai_scenario_matrix_json": (718, "2ad26ceef9120f4a9283d63d5ffc133049bfb71750fd1c090e303531c659da30"),
+    "battle_ai_scene_loop_json": (4239, "f942d0a310c96f7e8312cbbf45179323ff7a856e116b97abd36e9b984b744420"),
+    "battle_ai_state_summary_json": (8074, "3b8fbb3085c02bc77fdffe857aa75a772578c795a8e5a540b5eb64577ce53438"),
     "battle_ai_surface_anchor_json": (403, "f377abefa101f7a6de35f8621efc11203e3b4faab08b955929cbe120fc6d18f0"),
-    "battle_ai_tactical_trace_json": (111515, "ff2c37c186f080323ab755bcd8459c8313747f15ea61a496045e832f1296bbee"),
+    "battle_ai_tactical_trace_json": (145934, "7b89481c15890c036cd00f30db41c7318728439a6090a2bc2c303fb722220e77"),
 }
 
 
@@ -167,14 +167,17 @@ def _set_seed(seed: int = 0x0BA17E99) -> None:
 
 
 def _mk_city_force_state(officers: list[Officer], battle: BattleState) -> GameState:
-    city0 = City(id=0, name="攻城", force_id=0, gold=5000, food=6000)
-    city1 = City(id=1, name="守城", force_id=1, gold=5000, food=6000)
+    city0 = City(id=0, name="攻城", force_id=0, gold=5000, food=6000, toboku=84, sanzoku=82)
+    city1 = City(id=1, name="守城", force_id=1, gold=5000, food=6000, toboku=84, sanzoku=82)
     city0.stationed_officers = [int(o.id) for o in officers if int(getattr(o, "force_id", -1)) == 0]
     city1.stationed_officers = [int(o.id) for o in officers if int(getattr(o, "force_id", -1)) == 1]
     force0 = Force(id=0, name="攻方", cities=[0], officers=list(city0.stationed_officers), head_city_id=0)
     force1 = Force(id=1, name="守方", cities=[1], officers=list(city1.stationed_officers), head_city_id=1)
     for city in (city0, city1):
-        city.gba_runtime_raw_record = bytes(0x5C)
+        raw = bytearray(0x5C)
+        raw[0x1F] = 84
+        raw[0x20] = 82
+        city.gba_runtime_raw_record = bytes(raw)
     for force, officer_ids in (
         (force0, list(city0.stationed_officers)),
         (force1, list(city1.stationed_officers)),
@@ -187,7 +190,7 @@ def _mk_city_force_state(officers: list[Officer], battle: BattleState) -> GameSt
         raw[0:2] = head.to_bytes(2, 'little')
         force.gba_runtime_raw_record = bytes(raw)
     state = GameState(cities=[city0, city1], forces=[force0, force1], officers=officers, battle=battle)
-    state.gba_last_battle_current_city_work = bytes(battle.gba_current_city_work_raw)
+    _materialize_command_fixture_raw(state)
     return state
 
 
@@ -231,12 +234,22 @@ def _new_officer(
     off.battle_runtime_y = int(y)
     off.battle_x = int(x)
     off.battle_y = int(y)
+    battle_class = 0 if int(side) == 0 else 3
     off.battle_runtime_b12 = int(troops)
+    off.battle_runtime_b14 = 82
+    off.battle_runtime_b15 = 84
     off.battle_runtime_b16 = 9
     off.battle_runtime_b17 = 0
     off.battle_runtime_b18 = 5 if (unit_type in (2, 3, 4) or "skill_fire" in skills) else 0
     off.battle_runtime_unit_type_code = int(unit_type)
-    off.battle_runtime_flags1a = (int(unit_type) & 0x07) | ((int(side) & 0x07) << 8)
+    off.battle_runtime_flags1a = (
+        (int(unit_type) & 0x07)
+        | (((int(battle_class) + 1) & 0x07) << 8)
+        | 0x0008
+    )
+    off.battle_entry_battle_class = int(battle_class)
+    off.battle_runtime_mode_next_officer_id = -1
+    off.linked_next_officer_id = -1
     off.battle_side = int(side)
     off.linked_root_officer_id = int(oid)
     return off
@@ -261,6 +274,218 @@ def _new_unit(idx: int, off: Officer, unit_type: int, troops: int) -> BattleUnit
     unit.battle_runtime_flags1a = int(getattr(off, "battle_runtime_flags1a", 0)) & 0xFFFF
     unit.entry_battle_class = 0 if int(off.force_id) == 0 else 3
     return unit
+
+
+def _materialize_command_fixture_raw(state: GameState) -> None:
+    """Build the exact raw battle mirrors owned by a fresh Q09 fixture.
+
+    Q09 intentionally constructs a small battle without launching a scenario.
+    The command paths nevertheless consume the same fixed-size EWRAM tables as
+    the ROM.  This explicit fixture lifecycle writes those tables once; it is
+    not a production normalizer and does not synthesize missing state on demand.
+    """
+    battle = getattr(state, "battle", None)
+    if battle is None:
+        raise ValueError("Q09 raw fixture materialization requires BattleState")
+    current_seed = bytes(getattr(battle, "gba_current_city_work_raw", b"") or b"")
+    if len(current_seed) != 0x64:
+        raise ValueError("Q09 current-city work seed must be exactly 0x64 bytes")
+
+    officers_by_id = {
+        int(getattr(officer, "id", -1)): officer
+        for officer in list(getattr(state, "officers", []) or [])
+    }
+    rows_by_mode: dict[int, list[tuple[Officer, BattleUnit]]] = {}
+    for unit in list(getattr(battle, "units", []) or []):
+        officer_id = int(getattr(unit, "officer_id", -1))
+        if not 1 <= officer_id <= 400 or officer_id not in officers_by_id:
+            raise ValueError(f"Q09 battle unit references invalid officer {officer_id}")
+        officer = officers_by_id[officer_id]
+        battle_class = int(getattr(unit, "entry_battle_class", -1))
+        if battle_class not in range(6):
+            raise ValueError(f"Q09 officer {officer_id} has invalid battle class {battle_class}")
+        rows_by_mode.setdefault(battle_class, []).append((officer, unit))
+
+    mode_first: dict[int, int] = {}
+    mode_next: dict[int, int] = {}
+    for battle_class, rows in rows_by_mode.items():
+        mode_first[int(battle_class)] = int(rows[0][0].id)
+        for index, (officer, unit) in enumerate(rows):
+            next_id = int(rows[index + 1][0].id) if index + 1 < len(rows) else -1
+            unit_type = int(getattr(unit, "unit_type", 0)) & 0x07
+            flags = int(getattr(officer, "battle_runtime_flags1a", 0)) & ~0x0707
+            flags |= unit_type | (((int(battle_class) + 1) & 0x07) << 8) | 0x0008
+            x = int(getattr(unit, "x", -1))
+            y = int(getattr(unit, "y", -1))
+            troops = max(0, min(0xFFFF, int(getattr(unit, "soldiers", 0))))
+            morale = max(0, min(0xFF, int(getattr(unit, "morale", 0))))
+            training = max(0, min(0xFF, int(getattr(unit, "training", 0))))
+
+            officer.battle_runtime_x = x
+            officer.battle_runtime_y = y
+            officer.battle_runtime_mode_next_officer_id = next_id
+            officer.linked_next_officer_id = -1
+            officer.linked_root_officer_id = int(officer.id)
+            officer.battle_runtime_b12 = troops
+            officer.battle_runtime_b14 = morale
+            officer.battle_runtime_b15 = training
+            officer.battle_runtime_b16 = int(getattr(unit, "runtime_readiness_byte", 9)) & 0xFF
+            officer.battle_runtime_b17 = 0
+            officer.battle_runtime_b18 = int(getattr(unit, "runtime_capability_byte", 0)) & 0xFF
+            officer.battle_runtime_flags1a = int(flags) & 0xFFFF
+            officer.battle_entry_battle_class = int(battle_class)
+
+            unit.mode_next_officer_id = next_id
+            unit.linked_root_officer_id = int(officer.id)
+            unit.linked_member_officer_ids = []
+            unit.runtime_readiness_byte = int(officer.battle_runtime_b16)
+            unit.battle_runtime_flags1a = int(officer.battle_runtime_flags1a)
+            unit.entry_battle_class = int(battle_class)
+            mode_next[int(officer.id)] = int(next_id)
+
+    runtime_b = bytearray(400 * 0x1C)
+    for slot in range(400):
+        start = slot * 0x1C
+        runtime_b[start + 0x03] = 0xFF
+        runtime_b[start + 0x05] = 0xFF
+        runtime_b[start + 0x09] = 0xFF
+        for offset in (0x0C, 0x0E, 0x12, 0x1A):
+            runtime_b[start + offset:start + offset + 2] = (0xFFFF).to_bytes(2, "little")
+    for officer_id, officer in officers_by_id.items():
+        if not 1 <= officer_id <= 400:
+            raise ValueError(f"Q09 officer id outside ROM runtime table: {officer_id}")
+        start = (officer_id - 1) * 0x1C
+        record = bytearray(runtime_b[start:start + 0x1C])
+        record[0x0A] = int(getattr(officer, "battle_runtime_x", -1)) & 0xFF
+        record[0x0B] = int(getattr(officer, "battle_runtime_y", -1)) & 0xFF
+        next_id = int(getattr(officer, "battle_runtime_mode_next_officer_id", -1))
+        record[0x0C:0x0E] = (0xFFFF if next_id < 0 else next_id).to_bytes(2, "little")
+        record[0x0E:0x10] = (0xFFFF).to_bytes(2, "little")
+        record[0x10:0x12] = int(officer_id).to_bytes(2, "little")
+        record[0x12:0x14] = int(getattr(officer, "battle_runtime_b12", 0)).to_bytes(2, "little")
+        record[0x14] = int(getattr(officer, "battle_runtime_b14", 0)) & 0xFF
+        record[0x15] = int(getattr(officer, "battle_runtime_b15", 0)) & 0xFF
+        record[0x16] = int(getattr(officer, "battle_runtime_b16", 0)) & 0xFF
+        record[0x17] = int(getattr(officer, "battle_runtime_b17", 0)) & 0xFF
+        record[0x18] = int(getattr(officer, "battle_runtime_b18", 0)) & 0xFF
+        record[0x1A:0x1C] = int(getattr(officer, "battle_runtime_flags1a", 0)).to_bytes(2, "little")
+        runtime_b[start:start + 0x1C] = record
+        officer.gba_runtime_b_raw_record = bytes(record)
+    state.gba_officer_runtime_b_table_raw = bytes(runtime_b)
+
+    runtime_a = bytearray(400 * 0x14)
+    for slot in range(400):
+        start = slot * 0x14
+        runtime_a[start:start + 2] = (0xFFFF).to_bytes(2, "little")
+        runtime_a[start + 0x12:start + 0x14] = (0xFFFF).to_bytes(2, "little")
+    for officer_id, officer in officers_by_id.items():
+        start = (officer_id - 1) * 0x14
+        record = bytearray(runtime_a[start:start + 0x14])
+        record[0x08] = int(getattr(officer, "loyalty", 0)) & 0xFF
+        record[0x0C:0x10] = int(
+            getattr(officer, "gba_runtime_a_capability_flags", 0)
+        ).to_bytes(4, "little")
+        record[0x10:0x12] = int(getattr(officer, "item_flags", 0)).to_bytes(2, "little")
+        runtime_a[start:start + 0x14] = record
+        officer.gba_runtime_a_raw_record = bytes(record)
+    state.gba_officer_runtime_a_table_raw = bytes(runtime_a)
+
+    current = bytearray(current_seed)
+    for mode in range(6):
+        current[mode * 2:mode * 2 + 2] = (0xFFFF).to_bytes(2, "little")
+        current[0x1E + mode * 2:0x20 + mode * 2] = (0xFFFF).to_bytes(2, "little")
+    for mode, head_id in mode_first.items():
+        current[int(mode) * 2:int(mode) * 2 + 2] = int(head_id).to_bytes(2, "little")
+    battle.gba_current_city_work_raw = bytes(current)
+    state.gba_last_battle_current_city_work = bytes(current)
+    city_summary = {
+        "active_mode_heads_u16": tuple(
+            int.from_bytes(current[mode * 2:mode * 2 + 2], "little")
+            for mode in range(6)
+        ),
+        "retired_mode_heads_u16": tuple(
+            int.from_bytes(current[0x1E + mode * 2:0x20 + mode * 2], "little")
+            for mode in range(6)
+        ),
+    }
+    battle.gba_current_city_work_summary = dict(city_summary)
+    state.gba_last_battle_current_city_work_summary = dict(city_summary)
+    battle.mode_first_officers = dict(mode_first)
+    battle.mode_next_by_officer = dict(mode_next)
+    battle.linked_root_groups = {
+        int(unit.officer_id): (int(unit.id),)
+        for unit in list(getattr(battle, "units", []) or [])
+    }
+
+    _init.gba_battle_initialize_init_work_from_power_on_0800020c(state)
+    init_raw = bytes(getattr(battle, "battle_template_init_block", b"") or b"")
+    for unit in list(getattr(battle, "units", []) or []):
+        result = _init.gba_battle_init_entry_insert_by_officer_080bb178(
+            init_raw,
+            int(unit.officer_id),
+            unit_type_code=int(getattr(unit, "unit_type", 0)),
+            battle_class=int(getattr(unit, "entry_battle_class", -1)),
+            current_city_work_mode_flag=int(current[0x10]),
+            fd20_flag=0,
+        )
+        if not bool(result.get("real_entry", False)):
+            raise ValueError("Q09 synthetic battle exceeds the 22-entry ROM init table")
+        init_raw = bytes(result["raw"])
+    _init.gba_battle_sync_init_work_raw(state, battle, init_raw)
+    for unit in list(getattr(battle, "units", []) or []):
+        _init.gba_battle_apply_init_entry_active_write(
+            state,
+            battle,
+            int(unit.officer_id),
+            active=True,
+        )
+    _init.gba_battle_apply_init_active_summary_rebuild(state, battle)
+
+    battle_work = bytearray(0x1F8)
+    battle_work[0x00:0x02] = (1).to_bytes(2, "little")
+    battle_work[0x03] = int(getattr(battle, "wind_direction", 0)) & 0xFF
+    battle_work[0x04] = int(getattr(battle, "wind_state", 0)) & 0xFF
+    battle_work[0x05] = 0xFF
+    battle_work[0x06] = 0xFF
+    battle_work[0x07] = int(getattr(battle, "current_battle_city_id", 0)) & 0xFF
+    for mode in range(6):
+        cached_head = 0xFFFF
+        rows = rows_by_mode.get(mode, [])
+        if rows:
+            force_id = int(getattr(rows[0][0], "force_id", -1))
+            force = state.get_force(force_id)
+            if force is None:
+                raise ValueError(f"Q09 mode {mode} cannot resolve force {force_id}")
+            cached_head = int(getattr(force, "head_officer_id", -1)) & 0xFFFF
+        offset = 0x0A + mode * 2
+        battle_work[offset:offset + 2] = int(cached_head).to_bytes(2, "little")
+    for cell in range(20 * 11):
+        offset = 0x16 + cell * 2
+        battle_work[offset:offset + 2] = (0xFFFF).to_bytes(2, "little")
+    occupied: set[tuple[int, int]] = set()
+    for unit in list(getattr(battle, "units", []) or []):
+        x = int(getattr(unit, "x", -1))
+        y = int(getattr(unit, "y", -1))
+        if not 0 <= x < 20 or not 0 <= y < 11:
+            raise ValueError(f"Q09 officer {unit.officer_id} has invalid coordinate {(x, y)}")
+        if (x, y) in occupied:
+            raise ValueError(f"Q09 duplicate deployed coordinate {(x, y)}")
+        occupied.add((x, y))
+        offset = 0x16 + (y * 20 + x) * 2
+        battle_work[offset:offset + 2] = int(unit.officer_id).to_bytes(2, "little")
+    battle_work[0x1D8:0x1DA] = (0xFFFF).to_bytes(2, "little")
+    battle.gba_current_battle_work_raw = bytes(battle_work)
+    state.gba_last_battle_current_battle_work = bytes(battle_work)
+    battle_summary = {
+        "wind_direction": int(battle_work[0x03]),
+        "wind_state": int(battle_work[0x04]),
+        "winner_side": int(battle_work[0x05]),
+        "state_byte_6": int(battle_work[0x06]),
+        "ruler_defeat_bits": int(battle_work[0x08]),
+        "current_battle_city": int(battle_work[0x07]),
+    }
+    battle.gba_current_battle_work_summary = dict(battle_summary)
+    state.gba_last_battle_current_battle_work_summary = dict(battle_summary)
 
 
 def _base_battle_state(*, naval: bool = False, low_layer: bytes | None = None) -> BattleState:
@@ -390,6 +615,8 @@ def _scene_loop_state() -> tuple[GameState, dict[str, Any]]:
         "officer_triplets": ((1, 0xFFFF, 0xFFFF),),
         "unit_type": (0,),
         "troop_count": (3200,),
+        "city_toboku": 84,
+        "city_sanzoku": 82,
     }
     init_work = _init.gba_battle_build_init_work_from_war_packet(
         state,

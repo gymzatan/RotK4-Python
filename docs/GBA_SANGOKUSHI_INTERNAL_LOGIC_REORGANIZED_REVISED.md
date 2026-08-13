@@ -6327,7 +6327,9 @@ for row in 0..4:
         continue
     troops_100 = *(u16*)(0x020220E8 + 0x28 + row*2)
     0x0805AD1C(leader, (troops_100 * 100) & 0xFFFF)
-    # 随后继续写 packet 中已给定的士气、火侧 byte 等字段。
+    if troops_100 != 0:
+        0x0805AF0C(leader, *(u8*)(0x020220E8 + 0x3F))
+        0x0805AF6C(leader, *(u8*)(0x020220E8 + 0x3E))
     0x0805CC94(leader)
     0x0805A924(leader)
 ```
@@ -6346,6 +6348,14 @@ for row in 0..4:
         `_battle_materialize_root_troop_gauges_080b7fac_0805ad1c` 在建立可见
         `BattleUnit` root 后同步中央 runtime-B 表和 officer object 记录；未部署预备武将与
         linked member 不被补写
+      - 同一第一轮的 `0x0805CD38` 也把全 row officer 的 runtime-B `+0x14/+0x15`
+        清零。第二轮在 `0x080B81C2` 先检查本 row 的 `troops_100`：只有非零 root 才在
+        `0x080B81D2..0x080B81EC` 把 packet `+0x3F` 经 `0x0805AF0C` 写到
+        runtime-B `+0x14`，把 packet `+0x3E` 经 `0x0805AF6C` 写到 `+0x15`；零兵 root
+        与 linked member 保持零。war packet 编码和守方 `0x0804B7F4` 本地编辑器共同证明
+        `+0x3F = city_sanzoku`、`+0x3E = city_toboku`。Python 在 readiness seed 前按该
+        条件同步 root 的 `+0x12/+0x14/+0x15`，并让 `BattleUnit.morale/training` 读取这两项
+        runtime-B 投影，不再从战略武将属性代入
       - 每个非空 row leader 最终都经 `0x0805CC94 -> 0x0805A924` 插入 active
         mode ring
       - `0x0805A924` 的共同尾部还会调用 `0x0805A8E0(leader)`；后者通过
@@ -11196,12 +11206,14 @@ return 0
         普通援军尾插成单链，`0x0803FE9C(class)` 仍只解析一个 head。
       - APPEAR_BUSHOU 物化 root 时还写其 runtime-B battle 字段：在 `0x08027724` 调用
         `0x0805AD1C(root, (frame[0x1C]*100) & 0xFFFF)` 把 `+0x12` 兵力 gauge 写成援军的
-        实际兵力（frame[0x1C] 为百人単位），随后在 `0x08027760`/`0x0802777E` 经
-        `0x0805AF0C`/`0x0805AF6C` 写 `+0x14`/`+0x15` fire-side byte。Python
+        实际兵力（frame[0x1C] 为百人単位）；随后 `0x08027746..0x0802777E` 从当前战场城市
+        读取 `0x080A9218(city)` 的 `sanzoku`，经 `0x0805AF0C` 写 runtime-B `+0x14`，再读取
+        `0x080A910C(city)` 的 `toboku`，经 `0x0805AF6C` 写 `+0x15`。Python
         `_battle_ai_materialize_appear_bushou_080273a8` 的
-        `_battle_ai_appear_bushou_write_runtime_b_troops_0805ad1c` 复现 `+0x12` 写入
-        （officer runtime-B 中央表与 object 记录同步），使追击
-        `0x080571C8 -> 0x0805ACF8` 读到的 raw 兵力与投影 `_troops` 一致。
+        `_battle_ai_appear_bushou_write_runtime_b_root_fields_08027724` 在 readiness 与
+        `BattleUnit` 构造前同步中央表和 object 记录的 `+0x12/+0x14/+0x15`，使追击
+        `0x080571C8 -> 0x0805ACF8` 读到的 raw 兵力与投影 `_troops` 一致，并保持援军的
+        两项质量投影来自当前城市 raw，而不是默认值或武将战略属性。
       - `0x08026590()` = `MAKE_AWAY` current-city resident move-away runner
 
 ```text
@@ -18616,7 +18628,8 @@ runtime-B `+0x0E` 次序对每个 member 调用
 `0x0805E788(root, destination_mode, 0, 0)`。函数用 saved-LR epilogue
 `0x08057AA0: 02 b0 90 bc 01 bc 00 47` 返回，不提供有语义的返回值。
 
-`0x0805E788(actor, destination_mode, r2, r3)` 在本边界只接受 `r2=r3=0`：
+`0x0805E788(actor, destination_mode, r2, r3)` 在本段无城边界由 caller 固定传
+`r2=r3=0`：
 
 - `0x08009040(actor) != 0` 时进入 `0x0805E3FC`，不执行尾部
   `0x08041028`。这是 root 的所属势力首将路径。
@@ -18624,7 +18637,73 @@ runtime-B `+0x0E` 次序对每个 member 调用
   `0x0805A708(actor) == 0` 才是 linked member 路径；原生 trace 对零兵和正兵
   member 都没有进入 `0x0805E5AC/0x0805E618`。`0x0805A708(actor) != 0`
   则是普通非势力首将 root，继续按兵力、`r3` 和 linked-next 分流。
-- `r2 != 0` 的 `0x0805DBA4/0x0805DBD0` 前缀属于另一边界，不能由这里代替。
+- `r2 != 0` 的 `0x0805DBA4/0x0805DBD0` 前缀不由无城 caller 触发；其全入口
+  语义和战斗伤害 caller 见下文。
+
+##### `0x0805E788` 全入口、direct caller 参数矩阵与战斗击破接入
+
+`0x0805E788..0x0805E820` 共 `0x98` 字节，SHA-256 为
+`48bd88f1a330a1cf32d8dd41e3d42d593b4e5504b6d57633eda13dc579b6bc89`。
+全 ROM direct call site 为：
+
+```text
+0x08028D8A  0x08028DBA  0x080295C4  0x080295F6
+0x08029E96  0x08029EE4  0x0802A5BC  0x0802A9A8
+0x0802B3A8  0x0802B6D0  0x080538A8  0x080544BE
+0x080548FC  0x0805744A  0x08057A80  0x08057A9C
+0x08072576
+```
+
+静态寄存器回溯固定：所有 nonzero `r2` caller 均传 `r2=1`；只有决斗尾
+`0x0802B3A8` 传 `r3=1`，其余 nonzero caller 传 `r3=0`；退却/无城族传
+`r2=r3=0`。没有 direct caller 传 `(r2,r3)=(0,1)`。入口的准确控制流为：
+
+```text
+save actor:u16, destination:u8, r2:u16, r3:u16
+
+if r2 != 0:
+    source = 0x0805BC24(actor)
+    0x0805DBA4(source, 3)
+    0x0805DBD0(destination, 2)
+
+if 0x08009040(actor) != 0:
+    0x0805E3FC(actor, destination, r2, r3)
+    return                         # 不执行 0x08041028
+
+0x0805E6D0(actor, destination, r2, r3)
+0x08041028()
+```
+
+最小 Unicorn 对 `(0,0)/(1,0)/(1,1)` 固定了上述 hook 顺序。`DBA4 -> AFA8`
+对 source active ring 中 bit `0x0008` 的 root 做饱和减，即使该 root 兵力为零也写；
+`DBD0 -> AFEC` 对 destination 同类 root 加值、cap `100`，但兵力为零时跳过。
+实测 `DBA4` 的零兵样本 `B15 50 -> 47`，`DBD0` 零兵零写，正兵样本
+`B15 99 -> 100`。
+
+战斗伤害 caller 的 E788 时点和目标 class 参数已逐项固定：
+
+| caller family | E788 分支与参数 | 相对顺序 |
+|---|---|---|
+| `0x08028CF0` 通常攻击 | target 零先调 `(target,class(actor),1,0)`；否则 actor 零调 `(actor,class(target),1,0)` | action-end、cost、result presenter 后；双方同时零只处理 target |
+| `0x08029354` 突撃 | actor 零先调 `(actor,class(target),1,0)`；否则 target 零调 `(target,class(actor),1,0)` | action-end、cost 后；双方同时零只处理 actor |
+| `0x08029BD4` 一斉 | 每名 helper 伤害后先测 target，再测该 helper | target 使用当前 helper class；helper 使用 target class |
+| `0x0802A538` 弩射 | `(target,class(actor),1,0)` | damage/presenter 后、action-end/cost 前 |
+| `0x0802A8F0` 火矢 | `(target,class(actor),1,0)` | damage/presenter/起火 tail 后、action-end/cost 前 |
+| `0x0802B620` 発石 | `(target,class(actor),1,0)` | damage/presenter 后、action-end/cost 前 |
+| `0x08053610` 誤撃 | selected target 零时 `(selected_target,class(original_actor),1,0)` | propagated mutual-damage 列表与负伤分支之后 |
+| `0x08054278/0x080546C0` 落石 | target 零时 `(target,class(actor),1,0)` | 各自 B15/负伤分支之后 |
+
+Python 的伤害 handler 现在只在 runtime-B `+0x12 == 0` 时进入统一严格
+`gba_battle_defeated_officer_apply_0805e788`；非零探测为只读。destination 必须由
+caller 对侧单位的 `0x0805BC24` 结果显式传入，缺少 class、battle raw、scene global
+或 selector 输入时在首写前失败，不推导默认值。`0x0804D17C` 在进入回合环前调用
+`0x080B1ED4(0x0201CE48,1)`，后者把 `1` 写入 `0x0201CE70`；
+`0x080B3BD8` 再直接读取 `0x0201CE70`。因此活跃 BattleState 显式物化
+`0x0201CE48/0x0201CE70=1/1`，不是缺失状态 fallback。
+
+决斗 caller `0x0802B3A8` 的 `(1,1)` 下层 apply、兵力合并与参数矩阵已闭合，但现有
+高层决斗 resolver 尚未物化 `0x0802B360 -> 0x08007C64` 的真实 loser/兵力判定桥，
+因此高层 `一騎` 命令暂不调用 E788，不能以猜测 loser 补接。
 
 ##### 退场供粮转移：`0x0805C0DC(actor) -> 0x0805E2E0`
 
@@ -18653,9 +18732,10 @@ E3B4 406C4 E3BC 7F5B0 E3DE 406C4 E3E6 7F5B0 E3EA B1590
    linked root；位清零时立即返回，零 gameplay 写入。
 2. 位已置且 `r2 != 0` 时，先以 `0x0805BC24(actor)` 得 source mode，调用
    `0x0805DBA4(source_mode,2)`，再调用 `0x0805DBD0(destination_mode,1)`。
-   两者经 `0x0805DB20` 只访问 mode ring 中 flags `bit 0x0008`、兵力非零的 active
-   root：来源 `B15` 饱和减 `2`，目标 `B15` 以 `100` 为上限加 `1`。这套前缀不调用
-   RNG，也不写 route-work。
+   两者经 `0x0805DB20` 只访问 mode ring 中 flags `bit 0x0008` 的 active root：
+   来源 `DBA4 -> AFA8` 即使兵力为零也对 `B15` 饱和减 `2`；目标
+   `DBD0 -> AFEC` 仅在兵力非零时加 `1`、cap `100`。这套前缀不调用 RNG，也不写
+   route-work。
 3. `0x0805BD18(actor)` 决定来源 side；`0x0803DA04(side)` 取得该 side 的全部
    side-local food。food 为零时立即返回；非零时 `0x0803DAB0(side,food)` 饱和减去
    全量，再由 `0x0803DA58(side^1,food)` 把同一 u16 数量加到对侧，上限为 `9999`。
@@ -18680,8 +18760,8 @@ ordinary/force-head 分支才立即搬粮。
 `C0DC`；bit 置位而 food 为零时调用到 `BD18/DA04` 后零写；food `600/9800` 时变为
 `0/9999`；`r2=1` 时先观察 `BC24 -> DBA4(source,2) -> DBD0(destination,1)`，再做同一
 资源转移；两种呈现分支分别取得 `0x080E346C/0x080E3488` 与对应 side。Python focused
-fixture 另固定来源 `B15 65 -> 63`、目标 `100 -> 100`、零兵力来源保持 `B15 65` 且只对
-有兵力目标执行 `100 -> 100`、零 food 不写资源，ordinary、
+fixture 另固定来源 `B15 65 -> 63`、目标 `100 -> 100`、零兵力来源同样
+`B15 65 -> 63` 而零兵力目标不写、零 food 不写资源，ordinary、
 force-head、零/正兵力、dynamic successor、different-owner successor、support ring 和
 linked replacement 均保持原生 RNG、route-work、runtime-A 与 battle global 边界。
 
@@ -18723,16 +18803,21 @@ mode-ring 摘除路径。`r3 != 0` 只在无 linked successor 的 `0x0805E618`
 `0x0805DBA4(0x0805BC24(actor),3)`、`0x0805DBD0(destination_mode,2)`，并原样
 传给 `0x0805E5AC/0x0805E618` 下层。
 
-当前严格 Python 闭合范围为 `r2=r3=0`、actor 是 self-root 且不是
-`0x08009040` 势力首将、actor 是 source mode 当前 head。无 linked member 时，
-`+0x0C mode-next` 可以是
-`0xFFFF`，也可以指向已验证的同 mode self-root；零兵力固定走
-`0x0805E5AC`，正兵力固定走 `0x0805E618 -> 0x0805E2E0`。有 linked member
-时另按下文的严格 replacement-root 边界处理；该边界要求正兵力、所有既有同 mode
-后继都是已验证的可见 self-root、`0x0200FDD8=0`。两名 linked member 的
-manual/nondelegated 分支要求显式 `0x080BFF08 index 0/1`；replacement 插回后若
-`0x0805DBFC` 形成多个 active candidate，manual/nondelegated 分支还要求独立的
-`0x080AF594` 候选表 index。
+当前严格 Python 入口覆盖 ROM direct caller 实际出现的 `(r2,r3)` 三种组合
+`(0,0)/(1,0)/(1,1)`。actor 为 self-root 且不是 `0x08009040` 势力首将时，
+无 linked member 的零兵力固定走 `0x0805E5AC`，正兵力或 `r3!=0` 固定走
+`0x0805E618`。actor 可以是 source active ring 的 head，也可以是中段/尾部；
+`0x0805AA40` 按 `0x0200F3EC + mode*2` 的真实 head 遍历并摘除任意 root。中段
+`[predecessor,actor]` 且 actor direct bit `0x20=0` 的 focused raw 差分固定：head
+保持 predecessor、predecessor `+0x0C` 改为 actor 原 successor、actor 进入 retired
+ring。非 head actor 同时带 direct bit `0x20` 的可达性尚无 caller 证据，严格实现不
+为其猜测 DBFC promotion 结果。
+
+有 linked member 时按下文的 replacement-root 边界处理；所有既有同 mode root
+必须是已验证的可见 self-root。两名 linked member 的 manual/nondelegated 分支要求
+显式 `0x080BFF08 index 0/1`；replacement 插回后若 `0x0805DBFC` 形成多个 active
+candidate，还要求独立的 `0x080AF594` 候选表 index。`0x0200FDD8` 为 caller-owned
+u16：零值进入 DBFC，任意非零值跳过，不默认取值。
 无 linked member 时，两种兵力分支共享同一个 `0x0805E2E0` 供粮 apply；除资源外，
 root 退场结果相同：
 
@@ -18754,10 +18839,46 @@ mark `0` 接到上述严格 apply：所有 linked member 必须先由 mark `0` �
 进入 `0x0805E5AC/0x0805E618`。focused fixture 固定 action-end 先把 readiness
 `7 -> 0`，随后 root apply 更新 active ring、写 retired ring。初始 linked group 已由
 member-first writeback 清空，root 只进入普通 `0x0805AA40/0x0805DBFC`。供粮位按
-`0x0805E2E0` 执行；`r2/r3 != 0` 的完整 outer apply 仍在首个写入前拒绝，不改选目标城
-也不补 fallback。独立
+`0x0805E2E0` 执行。无城父链自身仍只传 `(0,0)`；伤害 caller 的 `(1,0)` 与决斗
+下层 `(1,1)` 由上文统一入口处理，不反向改变退却选城语义。独立
 `0x0805E788` caller 在 root 仍带 linked-next 时可到达的 replacement 路径按下文边界
 处理，不能倒推到 `0x080572A0` 的 root-last caller。
+
+##### `r3 != 0` 的兵力归并：`0x0805D5C8 -> 0x0805D36C`
+
+`0x0805E618` 仅在无 linked replacement 且 `r3!=0` 时调用
+`0x0805D5C8(actor)`。全 ROM direct caller 中只有决斗尾 `0x0802B3A8` 使该条件成立。
+最小执行差分和 focused raw fixture 固定以下语义：
+
+- 单一 recipient 的兵力转移量为
+  `min(actor_troops, 30000 - recipient_troops)`；recipient 已达 `30000` 时零转移。
+- runtime-B `+0x15/+0x14` 依次用同一百人桶加权式重算，再写 actor 兵力、recipient
+  兵力：
+
+```text
+transfer_hundreds  = transfer // 100
+recipient_hundreds = recipient_troops // 100
+denominator        = (transfer + recipient_troops) // 100
+
+new_value = 0 if denominator == 0 else (
+    actor_value * transfer_hundreds
+    + recipient_value * recipient_hundreds
+) // denominator
+```
+
+  最终按 u8 写入。因分子分别先做 `//100`，两个 `50` 兵样本合并为 `100` 时
+  denominator 为 `1`、两项权重都为零，所以 `B15/B14` 都得到 `0`；不能改用精确兵数
+  加权。
+- actor unit type 属于 `{0,5,6}` 时只做一次 special pass，按稳定 mode-ring 顺序尝试
+  同为 special 的 recipient；其他兵科先做 exact-type pass，actor 仍有兵时再做
+  special fallback pass。无 RNG、无按强度排序、无重新挑选 fallback。
+- body SHA-256：`0x0805D36C..0x0805D5C8` 为
+  `2fe87033c6a1febfd72ec83965820648828dc54f8bc9f9405713851498d03336`；
+  `0x0805D5C8..0x0805D770` 为
+  `2f12457de2b31a829ed4d51984b2fa7453320b7942a9b1e43d766056713778a2`。
+
+Python 统一 E788 apply 已执行这套 `(1,1)` 下层，并保持 runtime-A、route-work、
+battle global 与 RNG 不变；高层决斗 loser 桥仍按上文保持开放。
 
 ##### `0x0805DBFC`：bit `0x20` gate、手动/自动多候选择与同 mode 后继重建
 
@@ -18773,8 +18894,8 @@ member-first writeback 清空，root 只进入普通 `0x0805AA40/0x0805DBFC`。�
 0x0805F09A
 ```
 
-本函数入口 `r0=outgoing_root`，`r1` 是上层传入的第二控制参数；本次严格路径固定
-`r1=0`。完整 BL 顺序为：
+本函数入口 `r0=outgoing_root`，`r1` 是上层传入的 E788 `r2` 控制参数。严格路径
+覆盖 direct caller 实际出现的 `r1=0/1`。完整 BL 顺序为：
 
 ```text
 0x0805DC14 -> 0x0805BC24
@@ -18911,8 +19032,9 @@ if 0x08009120(candidate, 0x08009000(candidate)) != 0:
    `+0x02 descriptor`、把 `+0x04 aux` 写零。ongoing battle 中
    `0x0200FD20=0`；class-3/unit-0 样本严格得到 `0x0A80`。
 7. 保存的 active 非零时调用 `0x080BB660`，否则调用 `0x080BB714`；最终
-   sentinel `0x020221FC+0x178` 为 selected。`r1 != 0` 还会调用
-   `0x0805DBA4(source_mode,10)`，本次不代替该开放分支。
+   sentinel `0x020221FC+0x178` 为 selected。`r1 != 0` 随后调用
+   `0x0805DBA4(source_mode,10)`；Python 在 E788 `r2=1` 且进入 DBFC common tail 时
+   按此准确时点执行，不与入口 `-3/+2` 或 E2E0 `-2/+1` 前缀合并。
 
 最小 Unicorn 原生评分探针用候选 `[187,16,17]` 固定全部十个 lower helper
 参数：officer helper 均收到当前 candidate，除法 helper 收到
@@ -18986,8 +19108,8 @@ runtime-A、battle global、RNG 与 route-work 不变。Python 未收到显式�
   fixture 固定中间 root 的这条早退与最后 root 的继续执行。
 
 父级在首个 gameplay write 前用 state copy 预演上述 mark `0`/无城深支；supply bit、
-同一预检 dynamic root 在 commit 时改变 selector family、
-`r2/r3 != 0` 任一未闭合形态失败时，真实 runtime-A/B、city/battle/init/global、
+同一预检 dynamic root 在 commit 时改变 selector family，或非 head direct-bit20 等未闭合
+形态失败时，真实 runtime-A/B、city/battle/init/global、
 单位、RNG 与 route-work 均保持不变。
 
 ##### `0x0805DAC4 -> 0x0805DD80`：linked root 的可见继任者替换
@@ -19221,8 +19343,9 @@ index 的全状态零写失败。fixture 预先给两个既有 successor 的 run
 置 bit `0x0400`，确认共同 `0x0805A924` 只清 selected，未选 successor 保持原位。
 replacement 是所属势力首将时的独立 fixture 固定 `[replacement,successor]` 前插分支。
 
-Python 严格 apply 当前要求：正兵力、`r2=r3=0`、非势力首将 self-root、一或两名
-隐藏 member、所有既有同 mode successor 都是可见且 raw/object/unit 镜像一致的
+Python 严格 apply 接受 direct caller 已证明的 `(r2,r3)` 组合、非势力首将
+self-root、一或两名隐藏 member、所有既有同 mode successor 都是可见且
+raw/object/unit 镜像一致的
 self-root、hidden member 没有 real init entry、显式 FDD8 raw 位于 `0..0xFFFF`。
 supply bit `0x0040` 可清零或置位；置位时必须只转给 selected replacement 且 food
 零写。FDD8 零值按原生进入 DBFC，任意非零值按原生跳过；
@@ -19258,9 +19381,10 @@ replacement/remaining linked member、occupancy、retired ring、runtime-B chang
    `0x0805DBA4(source_mode, 10)` 扫 active ring；每个 runtime-B flags
    `bit 0x0008` 的 active root 都由 `0x0805AFA8` 对 `+0x15` 做饱和减 `10`。
    root 兵力非零时走 `0x0805E480`；兵力为零且 `r3=0` 时走
-   `0x0805E4E4 -> 0x0805E2E0`。当前 `r2=r3=0` 边界中，两条分支都在无 linked
-   replacement 时执行同一供粮转移，并形成相同的其余持久退场状态；供粮位清零/置位、
-   零/正兵力均有独立 raw fixture。
+   `0x0805E4E4 -> 0x0805E2E0`。无城 `(0,0)` 边界中，两条分支都在无 linked
+   replacement 时执行同一供粮转移，并形成相同的其余持久退场状态；统一 E788
+   入口另覆盖 `r2=1` 的 outer/inner B15 前缀和 `r3=1` 的 troop merge。供粮位清零/
+   置位、零/正兵力均有独立 raw fixture。
 3. `0x0805AA40` 从 active ring 通用摘除 root，并通过
    `0x080BB1E4(root, *(u16*)0x0201CE48)` 重置 battle-init entry；
    `0x0805E080(root, destination_mode)` 改 mode，`0x0805CF0C` 执行同类单位清理，
@@ -19329,10 +19453,12 @@ bit `0x20` 非零时的当前 mode、自动/委任或人控非委任同侧 suppo
 已经接入；
 `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
 声明范围也已接入。dynamic→single/tag-`0x0A`/no-city mixed successor 也已接入。
-`0x0805815C` 的同一 root live selector-family 漂移、`0x0805E788` outer
-`r2/r3 != 0` 参数桥与完整战场 COM 仍保持开放，不能把本局部闭合表述为战争整体完成。
-`0x0805E2E0` 自身的 `r2` 前缀已闭合；这不等于所有传入非零 `r2/r3` 的 caller tail
-都已接入。零 active candidate 下游已判定为原生
+`0x0805E788` direct-caller 参数矩阵、outer `-3/+2`、E2E0 inner `-2/+1`、
+`r3=1` troop merge、ordinary/force/member 下层和通常/突撃/一斉/弩射/火矢/発石/
+誤撃/落石的击破调用均已接入。仍开放的是高层决斗 loser/兵力判定桥、非 head
+direct-bit20 可达性，以及 `0x0805815C` 同一 root 在 preflight/commit 间发生 live
+selector-family 漂移；完整战场 COM 也仍开放，不能把本局部闭合表述为战争整体完成。
+零 active candidate 下游已判定为原生
 错误状态（见 DBFC count==0 小节），严格实现在真实首写前拒绝。
 
 ---
