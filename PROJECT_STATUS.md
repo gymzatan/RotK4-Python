@@ -1002,8 +1002,8 @@ runtime 结果。
 - ROM-anchored strategic audit：本轮通过前 `225` 项后停在第 `226/227` 项
   `audit_active_war_slot_launch_decision_0808f1d8`；fixture 缺 exact `0x1F8` bytes
   `0x0200F450` current-battle work，严格 `0x080969F0` 前置条件拒绝长度 `0`。该红项
-  不属于本轮 battle escape 改动，也未用补零或 fallback 绕过。
-- ROM-anchored battle gameplay audit：`112/112`；candidate/move-contact fixture
+  不属于当前自动突击边界，也未用补零或 fallback 绕过。
+- ROM-anchored battle gameplay audit：`113/113`；candidate/move-contact fixture
   固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造顺序、评分、严格
   argmax 与零分返回，`0x0802CB60` siege projection，`0x08025BC0` 的 42-byte atlas、
   terrain/readiness/friend-enemy/RNG 次序、`0x08030F44` apply 差分，以及根 target
@@ -1017,8 +1017,13 @@ runtime 结果。
   二次投影、`0x08030F44` 成败和 `0x08026944(0)` flag-0 normal attack，并覆盖
   runtime-A/B/global/route-work 与两条 run-away continuation；shared-attack fixture
   另固定 `0x08026944` 的完整 body、14 个 BL、四个 caller、十个 literal、八条纯控制
-  分支及真实 no-target/siege/movement/normal/一斉 raw/RNG/action-end ownership；root/五 ladder
-  fixture 继续固定六段完整 body、逐 BL/direct caller、
+  分支及真实 no-target/siege/movement/normal/一斉 raw/RNG/action-end ownership；
+  自动突击 fixture 固定
+  `0x080267EC -> 0x08024934 -> 0x08023D2C -> 0x0802975C` 三段完整 body、
+  BL/caller/literal、callback-only scorer、strict-first/zero-no-select、ratio clamp、
+  head `3/2`、`12*trait` RNG、`EFB6/EFB7/F450` 有符号回合门、全部短路返回及
+  runtime-A/B/global/route-work ownership；玩家手动突击缺显式目标时原样拒绝，不复用
+  COM scorer 或默认目标；root/五 ladder fixture 继续固定六段完整 body、逐 BL/direct caller、
   battle-class/current-primary 分流、三 precheck 短路、严格异常传播和 `0x08027B3C`
   repair/no-repair readiness raw 差分；高层决斗 fixture 继续固定
   `0x0802AFBC/0x0802B360/0x08046C14/0x08007C64/0x0805FB58/0x0805EED8..0x0805F20E`
@@ -1163,7 +1168,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `112/112`、四语言 interactive flow 和
+- battle gameplay `113/113`、四语言 interactive flow 和
   四语言 battle save/load audit 通过；全部 110 个受版本控制 Python 文件的 in-memory
   compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。
@@ -1191,7 +1196,9 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   work `+0x46..+0x61`，阻断守方五个空邻格而保留唯一敌占接触格；原生 selector 返回
   `0xFF` 后进入既有攻击尾。实际 command cases
   `11/11`、scene actions `30`、attacks `1`、moves `1`、expected `6/6`，manifest
-  `cf7a0947cfbb71116e00f88b7051fafefdc868e7cec3b3bc8ada7e8557abfbfd`。
+  `af9c8be63ed45cf925c3aa08d8915900e64d7fdc84dc03a95905e826939a3e25`。玩家突击候选
+  不含 COM 专用 `assault_score/assault_score_detail`；snapshot 同时固定其余十条 trace、
+  战果、摘要、scene loop 和 RNG 状态。
 - `0x08025BC0..0x08025F30` 的完整 body hash、22 个 BL、三个 direct caller、
   `0x08025D94..0x08025DA8` 敌邻接比较和 `0x08025E8A..0x08025E9C` 友邻接比较 halfword
   均进入 ROM audit；focused lower/higher matrix 与现有 route/runtime raw diff 全通过。
@@ -1204,8 +1211,8 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   四语言战争入口全绿。
 - 68 个根级脚本的 source py_compile 和 package import 均通过；package manifest
   `scripts=68, expected=4/4`，deterministic zip 为 `3201144` bytes /
-  `cb788027e5e9b0dec162faa9ad47b0f95cae78704c95d685eec3eaccb723d768`，manifest 为
-  `a93d7df05da23da6116eea8a6e9cb8e8a257d6234c257f7f8327ed702b29fe37`。
+  `8bb509f067a18370252dc95b6f2cfe087972567f3271dee7a5c9e87c659ce87d`，manifest 为
+  `daba8f9b78e0f719166057103eac628cd9a29f074095d50ac444349841f8362c`。
 - source-only entrypoint 当前完整矩阵为 `13/19`，manifest 为
   `7c2fcc3ce16ed2b9e7482725ea14ddb65a3c549716b6aa5944597fb0fb7fa357`；
   synthetic package import 为 `68/68`；entrypoint matrix actual size/hash 为
@@ -1216,7 +1223,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   `gba_manual_parity_regression.py`；不得用缺省 fixture 或 fallback 让它们变绿。
 - `battle_init_smoke()` 当前在既有 `city_toboku and city_sanzoku` 必填边界失败；
   `battle_contact_smoke()` 当前在既有
-  `0x0805C194 requires a materialized linked-root id` 边界失败。两处都不在本轮决斗
+  `0x0805C194 requires a materialized linked-root id` 边界失败。两处都不在自动突击
   结果桥差分内，不能把 focused/full battle gameplay 通过写成 strict smoke 全绿。
 - ROM-anchored battle gameplay 需要协作者自备本地 ROM；`0x0801256C` 的完整
   dispatch audit 在本轮新增 owner-mismatch 断言之后还需要本地

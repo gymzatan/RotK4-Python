@@ -451,6 +451,13 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `r0=selected/r1=target` 参数桥均有 ROM anchor。focused diff 覆盖一斉 count
   `0/1/>1`、四类伤害 action-end、火矢天气/marker、决斗接受/拒绝及 init summary；
   所有路径保持 route-work，不实现相邻命令或默认目标 fallback。
+- 自动突击已按 `0x080267EC -> 0x08024934 -> 0x08023D2C -> 0x0802975C`
+  接入。三个完整 body hash、BL/caller/literal、`EFFA/EFFC/EFFE/EFC8/FA42`
+  scratch、strict-first 候选顺序、ratio clamp/head `3/2`、`12*trait` chance、
+  `EFB6/EFB7/F450` 有符号回合门和全部零返回均有 focused ROM/raw fixture。
+  wrapper 只决定是否 consume 并桥接显式 candidate，伤害、追击位移、cost、击破和
+  action-end 继续由 `0x0802975C` 所有；玩家手动突击不运行 COM scorer，缺目标时
+  原样拒绝，不选择默认敌军。
 - `0x0804BC0C` 清 `0x0200FB0C/+0x0E` paired latch，`0x0804BD64` 只按
   selected linked-root action-ended bit 返回；完整 body hash、`0x0804C00C` 的 5 个、
   `0x0804C200` 的 20 个、`0x0804BC54` 的 17 个和 `0x0804BD8C` 的 30 个 Thumb

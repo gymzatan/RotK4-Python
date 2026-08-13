@@ -906,11 +906,13 @@ GBA_BATTLE_ROOT_LADDER_ROM_BODY_SHA256 = {
 GBA_BATTLE_MOVE_CONTACT_ROM_BODY_SHA256 = {
     "08023B54_shared_candidate_argmax": (0x08023B54, 0x08023C54, "e7571158cefbd3b9c7ec7aca2314f4ea1220a614e58478c6da4cc93dd5be4b8a"),
     "08023E34_weak_contact_callback": (0x08023E34, 0x08023EC4, "893add504078ff1ca0242eab9b9c4e34b0e0b588ef15a379f9495212813132e6"),
+    "08023D2C_charge_target_scorer": (0x08023D2C, 0x08023E34, "75b1cdd29449d8f5d541fa42d24500b5a1b5227c512f62342336b3fb47bceade"),
     "08023EC4_duel_target_scorer": (0x08023EC4, 0x08024054, "0f25b417c4f93b44320cd7a728eb22309d577dcab343f18866f4818203946df3"),
     "08024984_duel_target_picker": (0x08024984, 0x08024A5C, "c242313578c58f7ddae69373fadfca046745776d1daeef98cca8ec541c6cdad4"),
     "08024054_strong_target_callback": (0x08024054, 0x080240C4, "3a25cd9da539355892ffbbf42d942875e202c7661ef664eb0090ce4827723ab7"),
     "080240C4_nearby_pressure_callback": (0x080240C4, 0x0802414C, "a2ac12320092f727d92f2f90c045afd09211cd847d11c4b1381ca5a0569ea5cf"),
     "080248E4_weak_contact_picker": (0x080248E4, 0x08024934, "aa6ef8b795d3d3f83d26df4bb96069c8951ee8fcabc636e8d644862940df67ec"),
+    "08024934_charge_target_picker": (0x08024934, 0x08024984, "2eedc7658c8d280245343ad53b33bf592fbb63cf9f02e4be37cdc7bb949b2a39"),
     "08024A5C_strong_target_picker": (0x08024A5C, 0x08024ACC, "ccc72a7cf1c79218f3e895ae0396998ff7724d9b8042ea16e2cedd459c6626b6"),
     "08024ACC_nearby_pressure_picker": (0x08024ACC, 0x08024B18, "9bc447322ab6cc96b28115189ed7ff52f11feb5f720c40459f46189337581e07"),
     "080254C4_moveforhashigo": (0x080254C4, 0x080255E8, "f196b53769b526bd75262c16d29a508684a47234c142302fbc58dbc59acf7836"),
@@ -923,6 +925,7 @@ GBA_BATTLE_MOVE_CONTACT_ROM_BODY_SHA256 = {
     "08025F30_move_to_escape_full": (0x08025F30, 0x080260CC, "f8737562c7bb5ba63b7ac052509427384b242deacdcd3825bf7bb0edcdd3317b"),
     "080260CC_relocation_selector_apply": (0x080260CC, 0x08026294, "74ed2ef6c8575010a7b2bfe2aaaf07db36073bc2e7a9ac3ec057727bf23d8c6c"),
     "08026294_gate_assault_wrapper": (0x08026294, 0x0802646C, "5718eab1aad2050b2ffae02cc10fe6f4933225851b85a469fbbdfc7ace20f232"),
+    "080267EC_shared_auto_charge_wrapper": (0x080267EC, 0x08026944, "a69092a65d2beee8247025d5d4f681443fed75608b852c35b05bff1eff6df906"),
     "08026944_shared_attack_wrapper": (0x08026944, 0x08026A84, "6c8e7c25d4cd950e487b784771b17052b13819a499c7c127a9eba9d470585815"),
     "08026A84_shared_auto_duel_wrapper": (0x08026A84, 0x08026BA0, "c93fa601c6acf2d3a7dac27733e42545716776190f61e907db64267479795a8d"),
     "08026BA0_move_and_contact_wrapper": (0x08026BA0, 0x08026EC4, "0d1f9a2293504696633aba89e5efe1bd1e1f44039a2e3d5d9b5006ae48ebf942"),
@@ -933,6 +936,13 @@ GBA_BATTLE_MOVE_CONTACT_ROM_BODY_SHA256 = {
 GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
     0x08023B54: ((0x08023B98, 0x080CBB38), (0x08023BAC, 0x08071148), (0x08023C12, 0x08000ECC)),
     0x080248E4: ((0x080248FC, 0x0805ACF8), (0x0802490E, 0x08023B54)),
+    0x08023D2C: (
+        (0x08023D40, 0x0802CB60), (0x08023D6E, 0x0802C028),
+        (0x08023D94, 0x080284DC), (0x08023DA0, 0x080288D4),
+        (0x08023DB8, 0x080284DC), (0x08023DC4, 0x080288D4),
+        (0x08023DD8, 0x08071278), (0x08023DEA, 0x0805BEA8),
+    ),
+    0x08024934: ((0x0802494C, 0x0805ACF8), (0x0802495E, 0x08023B54)),
     0x08023EC4: (
         (0x08023EDA, 0x0802CB60), (0x08023EEE, 0x0802C500),
         (0x08023F0C, 0x08040BC0), (0x08023F1A, 0x0805BEA8),
@@ -986,6 +996,12 @@ GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
         (0x080261DA, 0x0805C6D0), (0x080261F6, 0x0802E2A4),
         (0x0802624C, 0x0805A780), (0x0802625A, 0x0803F7B8),
         (0x08026268, 0x08030F44), (0x08026276, 0x08026944),
+    ),
+    0x080267EC: (
+        (0x0802680E, 0x08024934), (0x0802683C, 0x0804D658),
+        (0x08026866, 0x0805B4A4), (0x0802687E, 0x08071468),
+        (0x080268B2, 0x0805C614), (0x080268EA, 0x080CBB6C),
+        (0x0802690C, 0x08070924), (0x0802691A, 0x0802975C),
     ),
     0x08026944: (
         (0x08026954, 0x080248E4), (0x08026978, 0x0803F000),
@@ -1092,6 +1108,38 @@ GBA_BATTLE_DUEL_AUTO_LITERAL_WORDS = (
     (0x08026B6C, 0x0200FA3C),
     (0x08026B8C, 0x080D9860),
     (0x08026B90, 0x0200FA3C),
+)
+
+GBA_BATTLE_CHARGE_AUTO_DIRECT_CALLERS = {
+    0x08024934: (0x0802680E,),
+    0x080267EC: (
+        0x08022658, 0x080226C4, 0x08022986,
+        0x08022B00, 0x08026DB0, 0x08026F90,
+    ),
+}
+
+GBA_BATTLE_CHARGE_AUTO_LITERAL_WORDS = (
+    (0x08023D5C, 0x0200EFFA),
+    (0x08023D60, 0x0200EFFE),
+    (0x08023D80, 0x0200EFFA),
+    (0x08023E20, 0x0200FA3C),
+    (0x0802496C, 0x0200EFFA),
+    (0x08024970, 0x0200EFFC),
+    (0x08024974, 0x0200EFFE),
+    (0x08024978, 0x08023D2D),
+    (0x08026800, 0x0200EFB8),
+    (0x08026804, 0x000007FF),
+    (0x08026824, 0x0200FA3C),
+    (0x08026828, 0x0000FFFF),
+    (0x08026854, 0x0200FA3C),
+    (0x08026894, 0x0200FA3C),
+    (0x080268A8, 0x0200EFC8),
+    (0x080268C8, 0x0200FA3C),
+    (0x08026928, 0x0200EFB6),
+    (0x0802692C, 0x0200EFB7),
+    (0x08026930, 0x0200F450),
+    (0x08026934, 0x080D97F8),
+    (0x08026938, 0x0200FA3C),
 )
 
 GBA_BATTLE_MOVE_SELECTOR_COMPARATOR_HALFWORDS = (
@@ -2684,8 +2732,10 @@ def audit_battle_com_rom_function_anchors() -> None:
             )
     move_contact_ends = {
         0x08023B54: 0x08023C54,
+        0x08023D2C: 0x08023E34,
         0x08023EC4: 0x08024054,
         0x080248E4: 0x08024934,
+        0x08024934: 0x08024984,
         0x08024984: 0x08024A5C,
         0x08024A5C: 0x08024ACC,
         0x08024ACC: 0x08024B18,
@@ -2693,6 +2743,7 @@ def audit_battle_com_rom_function_anchors() -> None:
         0x08025BC0: 0x08025F30,
         0x08025F30: 0x080260CC,
         0x080260CC: 0x08026294,
+        0x080267EC: 0x08026944,
         0x08026944: 0x08026A84,
         0x08026A84: 0x08026BA0,
         0x08026BA0: 0x08026EC4,
@@ -2744,6 +2795,37 @@ def audit_battle_com_rom_function_anchors() -> None:
         if actual_value != int(expected_value):
             raise AssertionError(
                 f"0x{literal_addr:08X} auto-duel literal mismatch: "
+                f"0x{actual_value:08X} != 0x{int(expected_value):08X}"
+            )
+    charge_auto_callers: dict[int, list[int]] = {
+        target: [] for target in GBA_BATTLE_CHARGE_AUTO_DIRECT_CALLERS
+    }
+    for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2):
+        target = _thumb_bl_target(rom, call_site)
+        if target in charge_auto_callers:
+            charge_auto_callers[int(target)].append(int(call_site))
+    for target, expected_callers in GBA_BATTLE_CHARGE_AUTO_DIRECT_CALLERS.items():
+        actual_callers = tuple(charge_auto_callers[target])
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} auto-charge direct callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
+            )
+    charge_scorer_bl_callers = tuple(
+        call_site
+        for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+        if _thumb_bl_target(rom, call_site) == 0x08023D2C
+    )
+    if charge_scorer_bl_callers:
+        raise AssertionError(
+            f"0x08023D2C must be callback-only, found BL callers {charge_scorer_bl_callers}"
+        )
+    for literal_addr, expected_value in GBA_BATTLE_CHARGE_AUTO_LITERAL_WORDS:
+        offset = int(literal_addr) - GBA_ROM_BASE
+        actual_value = int.from_bytes(rom[offset:offset + 4], 'little')
+        if actual_value != int(expected_value):
+            raise AssertionError(
+                f"0x{literal_addr:08X} auto-charge literal mismatch: "
                 f"0x{actual_value:08X} != 0x{int(expected_value):08X}"
             )
     for addr, expected_halfword in GBA_BATTLE_MOVE_SELECTOR_COMPARATOR_HALFWORDS:
@@ -10818,26 +10900,18 @@ def audit_assault() -> None:
     if int(fx.actor.battle_runtime_b16) != 0 or (int(fx.actor.battle_runtime_flags1a) & 0x80) == 0:
         raise AssertionError(f"assault did not apply 0x0805C194 action end: {record}")
 
-    auto = _new_fixture(defender_count=2)
-    _place_unit(auto.state, auto.actor, auto.actor_unit, 5, 5, troops=900, unit_type=1)
-    inactive, inactive_unit = auto.defenders[0]
-    active, active_unit = auto.defenders[1]
-    _place_unit(auto.state, inactive, inactive_unit, 6, 5, troops=3000, unit_type=1)
-    _place_unit(auto.state, active, active_unit, 5, 4, troops=3000, unit_type=1)
-    for obj in (inactive, inactive_unit):
-        obj.battle_runtime_flags1a = int(getattr(obj, "battle_runtime_flags1a", 0) or 0) & ~0x20
-    for obj in (active, active_unit):
-        obj.battle_runtime_flags1a = (int(getattr(obj, "battle_runtime_flags1a", 0) or 0) & ~0x20) | 0x20
-    listing = gba_battle_assault_targets(auto.state, int(auto.actor.id))
-    by_id = {int(row.get("officer_id", -1)): dict(row) for row in tuple(listing.get("candidates", ()) or ())}
-    if int(by_id[int(active.id)].get("assault_score", 0) or 0) <= int(by_id[int(inactive.id)].get("assault_score", 0) or 0):
-        raise AssertionError(f"assault auto picker did not apply 0x0805BEA8 score boost\n{listing}")
-    auto_record = gba_battle_direct_assault_shell(auto.state, int(auto.actor.id))
-    _assert_record_ok("assault auto picker", auto_record)
-    if str(auto_record.get("selected_by", "")) != "auto_assault_score_argmax":
-        raise AssertionError(f"assault auto picker did not report score argmax\n{auto_record}")
-    if int(auto_record.get("target_officer_id", -1)) != int(active.id):
-        raise AssertionError(f"assault auto picker ignored 0x08023D2C score argmax\n{auto_record}\n{listing}")
+    explicit = _new_fixture(defender_count=2)
+    rng_before = getattr(battle_contact_module.rng, "get_seed32", lambda: None)()
+    before = battle_loop_module._battle_enemy_handler_state_snapshot(explicit.state, explicit.battle)
+    blocked = gba_battle_direct_assault_shell(explicit.state, int(explicit.actor.id))
+    after = battle_loop_module._battle_enemy_handler_state_snapshot(explicit.state, explicit.battle)
+    if (
+        bool(blocked.get("ok", False))
+        or str(blocked.get("blocked_reason", "")) != "explicit_assault_target_required"
+        or before != after
+        or getattr(battle_contact_module.rng, "get_seed32", lambda: None)() != rng_before
+    ):
+        raise AssertionError(f"manual assault invented an automatic target: {blocked}")
 
 
 def audit_ranged() -> None:
@@ -14030,6 +14104,477 @@ def audit_battle_ai_auto_duel_08026a84() -> None:
     finally:
         battle_contact_module.rng = live_rng_contact
         battle_loop_module.rng = live_rng_loop
+
+
+def audit_battle_ai_auto_charge_080267ec() -> None:
+    scorer_controls: dict[str, Any] = {
+        "relation": 1,
+        "allowed": True,
+        "lhs": 50,
+        "rhs": 50,
+        "head": False,
+        "calls": [],
+    }
+    scorer_originals = {
+        "availability": battle_contact_module.gba_battle_assault_availability,
+        "power": battle_contact_module.gba_battle_combat_power_core,
+        "adjusted": battle_contact_module.gba_battle_position_adjusted_power,
+        "head": battle_contact_module._runtime_b_head_active_0805bea8,
+    }
+    try:
+        def scorer_availability(_state: Any, actor_id: int, target_id: int) -> dict[str, Any]:
+            scorer_controls["calls"].append(("0x0802C028", int(actor_id), int(target_id)))
+            return {
+                "ok": True,
+                "allowed": bool(scorer_controls["allowed"]),
+                "relation": int(scorer_controls["relation"]),
+                "reason": "focused",
+            }
+
+        def scorer_power(_state: Any, officer_id: int, *, mode: int = 0) -> dict[str, Any]:
+            scorer_controls["calls"].append(("0x080284DC", int(officer_id), int(mode)))
+            return {"ok": True, "power": int(officer_id)}
+
+        def scorer_adjusted(
+            _state: Any,
+            side_a_id: int,
+            side_b_id: int,
+            _base: int,
+        ) -> dict[str, Any]:
+            scorer_controls["calls"].append(("0x080288D4", int(side_a_id), int(side_b_id)))
+            value = scorer_controls["lhs"] if int(side_a_id) == 1 else scorer_controls["rhs"]
+            return {"ok": True, "power": int(value)}
+
+        battle_contact_module.gba_battle_assault_availability = scorer_availability
+        battle_contact_module.gba_battle_combat_power_core = scorer_power
+        battle_contact_module.gba_battle_position_adjusted_power = scorer_adjusted
+        battle_contact_module._runtime_b_head_active_0805bea8 = (
+            lambda *_args, **_kwargs: bool(scorer_controls["head"])
+        )
+
+        def score_case(
+            name: str,
+            *,
+            relation: int = 1,
+            allowed: bool = True,
+            lhs: int = 50,
+            rhs: int = 50,
+            head: bool = False,
+            expected_score: int,
+            expected_reason: str,
+            expected_power_calls: int,
+        ) -> None:
+            scorer_controls.update({
+                "relation": int(relation),
+                "allowed": bool(allowed),
+                "lhs": int(lhs),
+                "rhs": int(rhs),
+                "head": bool(head),
+                "calls": [],
+            })
+            detail = dict(battle_contact_module.gba_battle_auto_assault_score_08023d2c(
+                object(),
+                1,
+                2,
+                relation_limit=1,
+            ))
+            power_calls = sum(1 for row in scorer_controls["calls"] if row[0] == "0x080284DC")
+            if (
+                int(detail.get("score", -1)) != int(expected_score)
+                or str(detail.get("reason", "")) != str(expected_reason)
+                or int(power_calls) != int(expected_power_calls)
+            ):
+                raise AssertionError(f"0x08023D2C {name} mismatch: calls={scorer_controls['calls']}\n{detail}")
+
+        score_case(
+            "relation_reject",
+            relation=2,
+            expected_score=0,
+            expected_reason="relation_gt_0x0200effe",
+            expected_power_calls=0,
+        )
+        score_case(
+            "availability_reject",
+            allowed=False,
+            expected_score=0,
+            expected_reason="assault_availability_failed",
+            expected_power_calls=0,
+        )
+        score_case(
+            "relation_zero_is_not_sentinel",
+            relation=0,
+            lhs=50,
+            rhs=50,
+            expected_score=50,
+            expected_reason="auto_assault_score_08023d2c",
+            expected_power_calls=2,
+        )
+        score_case(
+            "ratio_threshold_reject",
+            lhs=49,
+            rhs=51,
+            expected_score=0,
+            expected_reason="score_le_0x31",
+            expected_power_calls=2,
+        )
+        score_case(
+            "ratio_threshold_accept",
+            lhs=50,
+            rhs=50,
+            expected_score=50,
+            expected_reason="auto_assault_score_08023d2c",
+            expected_power_calls=2,
+        )
+        score_case(
+            "head_active_three_halves",
+            lhs=34,
+            rhs=66,
+            head=True,
+            expected_score=51,
+            expected_reason="auto_assault_score_08023d2c",
+            expected_power_calls=2,
+        )
+        if (
+            battle_contact_module._ratio100(0, 100) != 1
+            or battle_contact_module._ratio100(100, 0) != 99
+            or battle_contact_module._ratio100(0, 0) != 50
+        ):
+            raise AssertionError("0x08071278 ratio clamp drifted")
+    finally:
+        battle_contact_module.gba_battle_assault_availability = scorer_originals["availability"]
+        battle_contact_module.gba_battle_combat_power_core = scorer_originals["power"]
+        battle_contact_module.gba_battle_position_adjusted_power = scorer_originals["adjusted"]
+        battle_contact_module._runtime_b_head_active_0805bea8 = scorer_originals["head"]
+
+    picker = _new_fixture(defender_count=2)
+    picker.battle.last_ai_strategy_scratch = {
+        "opposite_candidate_list_080408f4": tuple(int(off.id) for off, _unit in picker.defenders),
+    }
+    picker_scores = {
+        int(picker.defenders[0][0].id): 60,
+        int(picker.defenders[1][0].id): 60,
+    }
+    live_picker_score = battle_loop_module.gba_battle_auto_assault_score_08023d2c
+    try:
+        battle_loop_module.gba_battle_auto_assault_score_08023d2c = (
+            lambda _state, _actor_id, target_id, *, relation_limit: {
+                "ok": True,
+                "score": int(picker_scores[int(target_id)]),
+                "relation_limit": int(relation_limit),
+                "focused_stub": True,
+            }
+        )
+        picked = battle_loop_module._battle_ai_charge_target_picker_08024934(
+            picker.state,
+            picker.battle,
+            picker.actor,
+            picker.actor_unit,
+        )
+        first_id = int(picker.defenders[0][0].id)
+        generic = dict(picked.get("generic_picker_08023b54", {}) or {})
+        if (
+            int(picked.get("selected_officer_id", -1)) != first_id
+            or str(generic.get("tie_rule", "")) != "strict_gt_first_max_wins_zero_never_selected"
+            or int(getattr(picker.battle, "ai_charge_scratch_0200effa", -1)) != int(picker.actor.id)
+            or int(getattr(picker.battle, "ai_charge_scratch_0200effc", -1)) != _troops(picker.actor_unit)
+            or int(getattr(picker.battle, "ai_charge_scratch_0200effe", -1)) != 1
+        ):
+            raise AssertionError(f"0x08024934 strict-first picker mismatch\n{picked}")
+        picker_scores.update({key: 0 for key in picker_scores})
+        zero = battle_loop_module._battle_ai_charge_target_picker_08024934(
+            picker.state,
+            picker.battle,
+            picker.actor,
+            picker.actor_unit,
+        )
+        if int(zero.get("selected_officer_id", 0)) != 0xFFFF:
+            raise AssertionError(f"0x08024934 selected a zero-score candidate\n{zero}")
+    finally:
+        battle_loop_module.gba_battle_auto_assault_score_08023d2c = live_picker_score
+
+    wrapper_originals = {
+        "picker": battle_loop_module._battle_ai_charge_target_picker_08024934,
+        "move_ctx": battle_loop_module._battle_ai_local_enemy_count_0804d658,
+        "trait": battle_loop_module._battle_ai_linked_max_aggressive_trait_0805b4a4,
+        "chance": battle_loop_module._battle_ai_random_chance_08071468,
+        "cell": battle_loop_module._battle_ai_current_cell_effect_predicate_0805c614,
+        "apply": battle_loop_module.gba_battle_apply_direct_assault,
+        "record": battle_loop_module._record_ai_command_action,
+    }
+    wrapper_controls: dict[str, Any] = {}
+    try:
+        battle_loop_module._battle_ai_charge_target_picker_08024934 = (
+            lambda _state, _battle, _actor, _actor_unit: {
+                "selected_officer_id": int(wrapper_controls["candidate_id"]),
+                "best_score_0200efc8": int(wrapper_controls["best_score"]),
+                "focused_stub": True,
+            }
+        )
+        battle_loop_module._battle_ai_local_enemy_count_0804d658 = (
+            lambda *_args, **_kwargs: {
+                "count": int(wrapper_controls["move_ctx"]),
+                "focused_stub": True,
+            }
+        )
+        battle_loop_module._battle_ai_linked_max_aggressive_trait_0805b4a4 = (
+            lambda *_args, **_kwargs: {
+                "value": int(wrapper_controls["trait"]),
+                "focused_stub": True,
+            }
+        )
+
+        def wrapper_chance(chance: int) -> dict[str, Any]:
+            wrapper_controls["chance_args"].append(int(chance))
+            return {
+                "chance": int(chance),
+                "roll": 0 if bool(wrapper_controls["chance_passed"]) else 99,
+                "passed": bool(wrapper_controls["chance_passed"]),
+            }
+
+        battle_loop_module._battle_ai_random_chance_08071468 = wrapper_chance
+        battle_loop_module._battle_ai_current_cell_effect_predicate_0805c614 = (
+            lambda *_args, **_kwargs: {
+                "allowed": bool(wrapper_controls["cell_effect"]),
+                "focused_stub": True,
+            }
+        )
+        battle_loop_module.gba_battle_apply_direct_assault = (
+            lambda _state, actor_id, target_id: {
+                "ok": True,
+                "actor_officer_id": int(actor_id),
+                "target_officer_id": int(target_id),
+                "focused_stub": True,
+            }
+        )
+        battle_loop_module._record_ai_command_action = (
+            lambda _state, _battle, out, **kwargs: out.append({
+                "action": str(kwargs.get("action_key", "")),
+                "detail": dict(kwargs.get("record", {}) or {}),
+            })
+        )
+
+        def wrapper_case(
+            name: str,
+            *,
+            efb8: int = 0x0800,
+            candidate: bool = True,
+            move_ctx: int = 0,
+            trait: int = 7,
+            chance_passed: bool = False,
+            best_score: int = 0x45,
+            cell_effect: bool = False,
+            efb6: int = 20,
+            efb7: int = 20,
+            round_halfword: int = 0,
+            expected_return: bool,
+            expected_reason: str,
+            expected_calls: tuple[str, ...],
+            expected_chance_args: tuple[int, ...] = (),
+        ) -> None:
+            fx = _new_fixture()
+            raw = bytearray(bytes(fx.battle.gba_current_battle_work_raw))
+            raw[0:2] = (int(round_halfword) & 0xFFFF).to_bytes(2, "little")
+            fx.battle.gba_current_battle_work_raw = bytes(raw)
+            fx.battle.last_ai_strategy_scratch = {
+                "efb8_selected_strength_plus1_0805acf8": int(efb8),
+                "efb6_current_pressure_08023ab8": int(efb6),
+                "efb7_opposite_pressure_08023ab8": int(efb7),
+            }
+            wrapper_controls.clear()
+            wrapper_controls.update({
+                "candidate_id": int(fx.target.id) if candidate else 0xFFFF,
+                "move_ctx": int(move_ctx),
+                "trait": int(trait),
+                "chance_passed": bool(chance_passed),
+                "best_score": int(best_score),
+                "cell_effect": bool(cell_effect),
+                "chance_args": [],
+            })
+            actions: list[dict[str, Any]] = []
+            returned = battle_loop_module._try_battle_ai_charge_080267ec(
+                fx.state,
+                fx.battle,
+                fx.actor,
+                fx.actor_unit,
+                0,
+                1,
+                actions,
+                ladder_name="FOCUSED_CHARGE_080267EC",
+                ladder_addr=0x08022658,
+            )
+            trace = dict(getattr(fx.battle, "last_ai_charge_trace_080267ec", {}) or {})
+            state_diff = dict(trace.get("state_diff", {}) or {})
+            if (
+                bool(returned) is not bool(expected_return)
+                or str(trace.get("reason", "")) != str(expected_reason)
+                or tuple(trace.get("call_sequence", ())) != tuple(expected_calls)
+                or tuple(wrapper_controls["chance_args"]) != tuple(expected_chance_args)
+                or len(actions) != (1 if expected_return else 0)
+                or tuple(state_diff.get("runtime_a_changed_offsets", ()))
+                or tuple(state_diff.get("runtime_b_changed_offsets", ()))
+                or tuple(state_diff.get("battle_global_changed_offsets", ()))
+                or not bool(state_diff.get("route_work_unchanged", False))
+            ):
+                raise AssertionError(
+                    f"0x080267EC {name} mismatch: returned={returned} actions={actions}\n{trace}"
+                )
+
+        wrapper_case(
+            "efb8_gate",
+            efb8=0x07FF,
+            expected_return=False,
+            expected_reason="efb8_le_0x07ff",
+            expected_calls=(),
+        )
+        wrapper_case(
+            "no_candidate",
+            candidate=False,
+            expected_return=False,
+            expected_reason="0x08024934_no_candidate",
+            expected_calls=("0x08024934",),
+        )
+        wrapper_case(
+            "move_context_gt_4",
+            move_ctx=5,
+            expected_return=True,
+            expected_reason="move_context_gt_4",
+            expected_calls=("0x08024934", "0x0804D658", "0x08070924", "0x0802975C"),
+        )
+        wrapper_case(
+            "move_context_chance",
+            move_ctx=3,
+            trait=7,
+            chance_passed=True,
+            expected_return=True,
+            expected_reason="move_context_gt_2_and_chance_nonzero",
+            expected_calls=(
+                "0x08024934", "0x0804D658", "0x0805B4A4", "0x08071468",
+                "0x08070924", "0x0802975C",
+            ),
+            expected_chance_args=(84,),
+        )
+        wrapper_case(
+            "chance_zero_then_best_score",
+            move_ctx=3,
+            trait=0,
+            chance_passed=False,
+            best_score=0x46,
+            expected_return=True,
+            expected_reason="efc8_gt_0x45",
+            expected_calls=(
+                "0x08024934", "0x0804D658", "0x0805B4A4", "0x08071468",
+                "0x08070924", "0x0802975C",
+            ),
+            expected_chance_args=(0,),
+        )
+        wrapper_case(
+            "cell_effect",
+            cell_effect=True,
+            expected_return=True,
+            expected_reason="current_cell_effect_nonzero",
+            expected_calls=(
+                "0x08024934", "0x0804D658", "0x0805C614",
+                "0x08070924", "0x0802975C",
+            ),
+        )
+        wrapper_case(
+            "pressure_order_reject",
+            efb6=20,
+            efb7=20,
+            expected_return=False,
+            expected_reason="all_charge_consume_gates_failed",
+            expected_calls=("0x08024934", "0x0804D658", "0x0805C614"),
+        )
+        wrapper_case(
+            "round_threshold_reject",
+            efb6=20,
+            efb7=21,
+            round_halfword=0,
+            expected_return=False,
+            expected_reason="all_charge_consume_gates_failed",
+            expected_calls=(
+                "0x08024934", "0x0804D658", "0x0805C614", "0x080CBB6C",
+            ),
+        )
+        wrapper_case(
+            "round_threshold_accept",
+            efb6=19,
+            efb7=20,
+            round_halfword=0,
+            expected_return=True,
+            expected_reason="efb6_lt_efb7_and_round_threshold",
+            expected_calls=(
+                "0x08024934", "0x0804D658", "0x0805C614", "0x080CBB6C",
+                "0x08070924", "0x0802975C",
+            ),
+        )
+    finally:
+        battle_loop_module._battle_ai_charge_target_picker_08024934 = wrapper_originals["picker"]
+        battle_loop_module._battle_ai_local_enemy_count_0804d658 = wrapper_originals["move_ctx"]
+        battle_loop_module._battle_ai_linked_max_aggressive_trait_0805b4a4 = wrapper_originals["trait"]
+        battle_loop_module._battle_ai_random_chance_08071468 = wrapper_originals["chance"]
+        battle_loop_module._battle_ai_current_cell_effect_predicate_0805c614 = wrapper_originals["cell"]
+        battle_loop_module.gba_battle_apply_direct_assault = wrapper_originals["apply"]
+        battle_loop_module._record_ai_command_action = wrapper_originals["record"]
+
+    live = _new_fixture()
+    battle_loop_module._battle_taiki_set_runtime_b_field(
+        live.state,
+        live.battle,
+        live.actor,
+        live.actor_unit,
+        offset=0x12,
+        size=2,
+        value=3000,
+        label="focused 0x080267EC live actor troops",
+    )
+    live.battle.last_ai_strategy_scratch = {
+        "efb8_selected_strength_plus1_0805acf8": 3001,
+        "efb6_current_pressure_08023ab8": 20,
+        "efb7_opposite_pressure_08023ab8": 20,
+    }
+    live_picker = battle_loop_module._battle_ai_charge_target_picker_08024934
+    try:
+        battle_loop_module._battle_ai_charge_target_picker_08024934 = (
+            lambda *_args, **_kwargs: {
+                "selected_officer_id": int(live.target.id),
+                "best_score_0200efc8": 0x46,
+                "focused_live_target": True,
+            }
+        )
+        target_before = _troops(live.target_unit)
+        actions: list[dict[str, Any]] = []
+        consumed = battle_loop_module._try_battle_ai_charge_080267ec(
+            live.state,
+            live.battle,
+            live.actor,
+            live.actor_unit,
+            0,
+            1,
+            actions,
+            ladder_name="FOCUSED_CHARGE_080267EC_LIVE",
+            ladder_addr=0x08022658,
+        )
+        trace = dict(getattr(live.battle, "last_ai_charge_trace_080267ec", {}) or {})
+        state_diff = dict(trace.get("state_diff", {}) or {})
+        if (
+            not consumed
+            or len(actions) != 1
+            or str(actions[0].get("action", "")) != "assault"
+            or _troops(live.target_unit) >= target_before
+            or int(live.actor.battle_runtime_b16) != 0
+            or (int(live.actor.battle_runtime_flags1a) & 0x80) == 0
+            or not tuple(state_diff.get("runtime_b_changed_offsets", ()))
+            or tuple(state_diff.get("runtime_a_changed_offsets", ()))
+            or tuple(state_diff.get("battle_global_changed_offsets", ()))
+            or not bool(state_diff.get("route_work_unchanged", False))
+            or tuple(trace.get("call_sequence", ())) != (
+                "0x08024934", "0x0804D658", "0x08070924", "0x0802975C",
+            )
+        ):
+            raise AssertionError(f"0x080267EC live apply bridge mismatch: actions={actions}\n{trace}")
+    finally:
+        battle_loop_module._battle_ai_charge_target_picker_08024934 = live_picker
 
 
 def audit_battle_ai_root_target_0200efbe_no_nearest_fallback() -> None:
@@ -27529,6 +28074,10 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     (
         "battle_ai_auto_duel_08026a84",
         audit_battle_ai_auto_duel_08026a84,
+    ),
+    (
+        "battle_ai_auto_charge_080267ec",
+        audit_battle_ai_auto_charge_080267ec,
     ),
     (
         "battle_ai_root_target_0200efbe_no_nearest_fallback",

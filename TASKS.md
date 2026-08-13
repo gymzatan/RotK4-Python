@@ -30,19 +30,24 @@
 
 ## 当前迭代
 
-- 本轮单一边界 `0x08026A84 -> 0x08024984 -> 0x08023EC4 -> 0x0802AA98`
-  已闭合；未并行调查其他攻击/计略 picker、日志或难度项目。
-- 四段完整 body hash、33 个 BL、direct caller、callback pointer 和全部关键 literal 已固定；
-  `0x0802AA98` 已按 `u16(wait_ratio² + martial_ratio*160)` 实现，不再使用人为伪随机评分。
-- scorer、picker 和 wrapper 的全部拒绝门、RNG 短路、root normalize、显式 challenge 输入、
-  拒绝 challenge 的 action consume 与 runtime-A/B、battle global、init-work、位置、兵力、
-  route-work 差分均有 focused fixture。
-- 实际验证：focused auto-duel audit 通过；ROM-anchored battle gameplay `112/112`、
+- 本轮单一边界自动突击链
+  `0x080267EC -> 0x08024934 -> 0x08023D2C -> 0x0802975C` 已闭合；
+  未并行调查其他攻击/计略、日志、难度或策略比较项目。
+- scorer、picker、wrapper 的完整 ROM body hash、18 个 BL、direct caller、callback
+  pointer 和关键 literal 已固定；`EFFA/EFFC/EFFE/EFC8/FA42`、预构造候选顺序、
+  strict-first/zero-no-select、ratio clamp/head `3/2`、`12*trait` RNG、
+  `EFB6/EFB7/F450` 有符号回合门和全部零返回均有 focused fixture。
+- generic 自动突击实现已替换为地址对应的精确短路链；成功仅把显式 candidate 桥接给
+  `0x0802975C`，伤害、runtime-B action-end、cost、击破和可选追击位移由下层所有，
+  wrapper 不清 route-work。玩家手动突击不执行 COM scorer，缺 target 时零 RNG、
+  零状态变化返回，不生成默认目标。
+- 实际验证：focused auto-charge 与 ROM anchors 通过；battle gameplay `113/113`、
   Q09 `6/6`、war launch `210`、strict save/schema `4/4`、四语言交互与战斗存取、
-  tracked Python compile `110/110` 和 package reproducibility `4/4` 全部通过。
-  source-only 保持真实边界 `13/19`，剩余六个入口仍失败；未添加 fixture 或 fallback。
-  下一轮开始前从开放的攻击/计略 wrapper 中只选择一个独立地址边界，
-  不把本轮结论外推为整个战场 COM 已完成。
+  tracked Python compile `110/110`、package reproducibility `4/4` 全部通过。
+  source-only 保持真实边界 `13/19`，失败六项未变，未添加 fixture 或 fallback。
+- 下一轮只从现有 ladder 的真实 trace 选择一个仍开放的攻击/计略 picker；不得重查
+  Q09、`0x08025BC0`、shared attack、自动单挑或自动突击链，也不得把当前局部闭合
+  外推为整个战场 COM 已完成。
 
 ## 协作仓库状态
 
@@ -668,8 +673,9 @@ battle 0x0802CB60 siege projection + 0x08025BC0/0x08030F44 body/22 BL/3 callers/
 battle 0x08026EC4 friend-mirrored 0x1D8 body + 24 BL + six direct caller/EFBC literals + dual-role branch matrix + no-target runtime-B +0x16 raw diff: OK
 battle 0x080259EC/0x08025F30 full bodies + BL/callers/literals + step rejection/random row/frozen direction/readiness/runtime-A/B/global/route-work matrix: OK
 battle 0x080260CC relocation + 0x08026944(flag=0/1) shared attack full bodies + BL/callers/literals + calm/wind scan + issei/rebuild/siege/move/normal/return/raw/RNG matrix: OK
-battle gameplay audit: 112/112 OK
-battle AI regression: OK; command cases=11/11, actions=30 attacks=1 moves=1, expected=6/6, manifest=cf7a0947cfbb71116e00f88b7051fafefdc868e7cec3b3bc8ada7e8557abfbfd
+battle 0x080267EC/0x08024934/0x08023D2C auto charge full bodies + BL/callers/callback/literals + scorer/picker/short-circuit/apply/manual-target/raw/RNG matrix: OK
+battle gameplay audit: 113/113 OK
+battle AI regression: OK; command cases=11/11, actions=30 attacks=1 moves=1, expected=6/6, manifest=af9c8be63ed45cf925c3aa08d8915900e64d7fdc84dc03a95905e826939a3e25
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
@@ -691,11 +697,11 @@ no-city、selected-city、support/result、人工取消和 supply apply 逐类 m
 读取与并列候选 compare/reload 调用顺序为 `OK`；高层决斗 result bridge 的 draw、
   ordinary `(1,1)`、category-7 ordinary/member/force-head raw matrix 为 `OK`；ordinary
   self-root direct-bit20 stable-head invariant 的 caller/writer/deployment/Unicorn matrix 也为
-  `OK`；battle gameplay 112 项连续全部通过；war launch matrix `checked=210`；strict
+  `OK`；battle gameplay 113 项连续全部通过；war launch matrix `checked=210`；strict
 save/schema `4/4`；四语言 interactive flow 与 battle save/load `OK`；tracked Python
   compile `110/110`；package reproducibility `4/4`，zip size `3201144`，SHA-256
-  `cb788027e5e9b0dec162faa9ad47b0f95cae78704c95d685eec3eaccb723d768`，manifest
-  `a93d7df05da23da6116eea8a6e9cb8e8a257d6234c257f7f8327ed702b29fe37`。
+  `8bb509f067a18370252dc95b6f2cfe087972567f3271dee7a5c9e87c659ce87d`，manifest
+  `daba8f9b78e0f719166057103eac628cd9a29f074095d50ac444349841f8362c`。
 Q09 以显式 `0x0803E8EC` 五格约束通过：command cases `11/11`，scene actions `30`，
 attacks `1`、moves `1`，action counts 为 defection `1`、attack `1`、move `1`、wait
 `27`。无约束夹具的零攻击已由 `0x08025BC0` 敌邻接数低者优先原生分支解释。source-only
@@ -703,8 +709,8 @@ attacks `1`、moves `1`，action counts 为 defection `1`、attack `1`、move `1
 `2409 / f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15`。
 `battle_init_smoke()` 当前在既有 `city_toboku and city_sanzoku` 必填边界失败；
 `battle_contact_smoke()` 当前在既有
-`0x0805C194 requires a materialized linked-root id` 边界失败，两者均与本轮 live
-selector-family 重分派差分不相交。
+`0x0805C194 requires a materialized linked-root id` 边界失败，两者均与当前自动突击
+差分不相交。
 补充执行的 `battle_ui_audit.py` 在简中 direct-wrapper `fire_stratagem` 稳定失败：同一
 夹具单独构造时有 6 个目标，完整脚本在此前连续建战场后为 0 个，属于未隔离全局
 RNG/战场生成状态的既有顺序依赖；本轮未修改该目标链，也未添加重置 fallback。
@@ -728,7 +734,7 @@ RNG/战场生成状态的既有顺序依赖；本轮未修改该目标链，也�
 tracked forbidden files: 0
 tracked generated/junk directories: 0
 CSV game data audit: OK, entries=32, six scenarios
-package manifest regression: OK, scripts=68, expected=4/4; zip_size=3201144; zip_sha256=cb788027e5e9b0dec162faa9ad47b0f95cae78704c95d685eec3eaccb723d768; manifest=a93d7df05da23da6116eea8a6e9cb8e8a257d6234c257f7f8327ed702b29fe37
+package manifest regression: OK, scripts=68, expected=4/4; zip_size=3201144; zip_sha256=8bb509f067a18370252dc95b6f2cfe087972567f3271dee7a5c9e87c659ce87d; manifest=daba8f9b78e0f719166057103eac628cd9a29f074095d50ac444349841f8362c
 source-only py_compile: 68/68
 source-only package import: 68/68
 source-only entrypoints: 13/19

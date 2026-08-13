@@ -146,7 +146,7 @@ runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture �
 `0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
 100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
 occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
-当前 battle 结果为 `112/112`。strategic full entry 本轮通过前 `225` 项后停在第 `226/227`
+当前 battle 结果为 `113/113`。strategic full entry 本轮通过前 `225` 项后停在第 `226/227`
 项 `audit_active_war_slot_launch_decision_0808f1d8`：夹具没有物化 exact `0x1F8` bytes
 `0x0200F450` current-battle work；严格实现拒绝长度 `0`，不得补零掩盖。candidate/move-contact fixture
 新增固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造候选顺序、
@@ -172,6 +172,14 @@ normalize，以及 wrapper 的 EFB8、broken/mole、EFB0/EFBA、contact、非相
 `0x0802AA98 = u16(wait_ratio² + martial_ratio*160) = 5060`、RNG 顺序
 `chance(0x46) -> rand(10)`，并证明拒绝 challenge 仍消耗动作但不写 runtime-A/B、
 battle global、位置、兵力或 route-work；玩家显式目标列表另证明零 RNG、无默认 argmax。
+auto-charge fixture 固定 `0x080267EC/0x08024934/0x08023D2C` 三段完整 body hash、
+18 个 BL、六个 wrapper direct caller、唯一 picker caller、callback pointer 和关键
+scratch/threshold/label literal；执行覆盖 relation/availability、ratio 49/50、1/99 clamp、
+head `3/2`、strict-first/zero-no-select、EFB8、move-context、`12*trait` chance、
+EFC8、current-cell effect、`EFB6<EFB7`、F450 halfword 和
+`0x080CBB6C` trunc-toward-zero。真实 apply fixture 另确认 `0x0802975C` 拥有伤害、
+runtime-B action-end 和可选追击位移，wrapper 不清 route-work；玩家手动突击无显式
+target 时必须零 RNG、零状态变化返回，不能调用 COM scorer 选默认目标。
 root strategy fixture 固定
 `0x08022FA8` 与五条 `_LAST_WAIT_CHANCE` 的六段完整 body、逐 call-site BL、
 唯一 direct caller、battle-class/current-primary 分流和三颗 precheck 短路；执行另覆盖
@@ -524,7 +532,9 @@ lower/higher matrix 固定该行为。Q09 quality fixture 另显式物化 `0x080
 同步写入 exact current-city work `+0x46..+0x61`，将守方五个空邻格置位、保留唯一
 敌占接触格，不添加默认攻击。当前 11 个 command case
 全部通过，scene loop 为 30 个动作、1 次攻击、1 次移动，expected `6/6`，manifest
-`cf7a0947cfbb71116e00f88b7051fafefdc868e7cec3b3bc8ada7e8557abfbfd`。
+`af9c8be63ed45cf925c3aa08d8915900e64d7fdc84dc03a95905e826939a3e25`。该基准要求玩家
+突击候选不含 `assault_score/assault_score_detail`，并固定其余十条 trace、战果、
+摘要、scene loop 和 RNG 状态。
 blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
 两次 RNG 和 occupancy rebuild，缺失 saved table 时仍严格拒绝，不得用 fresh 分支、
 零表或 fallback 代替。
@@ -647,8 +657,8 @@ exact `0x1F8`，短块不得被补零。回归同时把两个 legacy Optional �
 `68/68`、entrypoints `13/19`。Q09 已通过，剩余六项需要本地 fixture 或仍有既有
 期望边界；source-only 入口总返回码仍为 `1`。package reproducibility `4/4`，zip size
 `3201144`、SHA-256
-`cb788027e5e9b0dec162faa9ad47b0f95cae78704c95d685eec3eaccb723d768`、manifest
-`a93d7df05da23da6116eea8a6e9cb8e8a257d6234c257f7f8327ed702b29fe37`。
+`8bb509f067a18370252dc95b6f2cfe087972567f3271dee7a5c9e87c659ce87d`、manifest
+`daba8f9b78e0f719166057103eac628cd9a29f074095d50ac444349841f8362c`。
 `battle_ui_audit.py` 仍在简中 direct-wrapper `fire_stratagem` 的完整顺序夹具失败；
 `war_flow_ui_audit.py` 另在简中 `war_launch_result` 的
 `battle_resource_surface.terrain_summary.initial_weather_seed_pending` 失败；

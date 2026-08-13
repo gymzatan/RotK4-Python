@@ -1214,7 +1214,7 @@ def _ratio100(a: int, b: int) -> int:
     total = a_i + b_i
     if total <= 0:
         return 50
-    return (100 * a_i) // total
+    return max(1, min(99, (100 * a_i) // total))
 
 
 def _is_naval_battle(state: Any) -> bool:
@@ -3972,15 +3972,24 @@ def gba_battle_assault_availability(state: Any, actor_id: int, target_id: int) -
     }
 
 
-def _auto_assault_candidate_score_08023d2c(state: Any, actor_id: int, target_id: int, availability: Mapping[str, Any]) -> dict[str, Any]:
-    relation = int(availability.get('relation', 0xFFFF) or 0xFFFF)
-    if relation > 1:
+def gba_battle_auto_assault_score_08023d2c(
+    state: Any,
+    actor_id: int,
+    target_id: int,
+    *,
+    relation_limit: int,
+) -> dict[str, Any]:
+    availability = gba_battle_assault_availability(state, int(actor_id), int(target_id))
+    relation_raw = availability.get('relation', 0xFFFF)
+    relation = 0xFFFF if relation_raw is None else int(relation_raw)
+    relation_limit_u8 = int(relation_limit) & 0xFF
+    if relation > relation_limit_u8:
         return {
             'ok': True,
             'score': 0,
             'reason': 'relation_gt_0x0200effe',
             'relation': int(relation),
-            'relation_limit': 1,
+            'relation_limit': int(relation_limit_u8),
             'availability': dict(availability),
             'picker_addr': GBA_BATTLE_AUTO_ASSAULT_TARGET_PICKER_ADDR,
             'score_callback_addr': GBA_BATTLE_AUTO_ASSAULT_SCORE_CALLBACK_ADDR,
@@ -3999,8 +4008,8 @@ def _auto_assault_candidate_score_08023d2c(state: Any, actor_id: int, target_id:
     target_power = gba_battle_combat_power_core(state, int(target_id), mode=0)
     lhs_d = gba_battle_position_adjusted_power(state, int(actor_id), int(target_id), int(actor_power.get('power', 0) or 0))
     rhs_d = gba_battle_position_adjusted_power(state, int(target_id), int(actor_id), int(target_power.get('power', 0) or 0))
-    lhs = int(lhs_d.get('power', 0) or 0)
-    rhs = int(rhs_d.get('power', 0) or 0)
+    lhs = int(lhs_d.get('power', 0) or 0) & 0xFFFF
+    rhs = int(rhs_d.get('power', 0) or 0) & 0xFFFF
     base_score = _ratio100(lhs, rhs)
     target = _find_officer(state, int(target_id))
     target_unit = _find_battle_unit(state, int(target_id))
@@ -4016,12 +4025,13 @@ def _auto_assault_candidate_score_08023d2c(state: Any, actor_id: int, target_id:
         'score': int(score),
         'reason': reason,
         'relation': int(relation),
-        'relation_limit': 1,
+        'relation_limit': int(relation_limit_u8),
         'lhs': int(lhs),
         'rhs': int(rhs),
         'base_score_08071278': int(base_score),
         'head_active_0805bea8': bool(head_active),
-        'head_active_multiplier': 3 if head_active else 1,
+        'head_active_multiplier_numerator': 3 if head_active else 1,
+        'head_active_multiplier_denominator': 2 if head_active else 1,
         'threshold': 0x31,
         'actor_power': actor_power,
         'target_power': target_power,
@@ -4062,8 +4072,6 @@ def _assault_target_candidates(state: Any, actor_id: int) -> tuple[dict[str, Any
         # Native auto CHARGE target picker requires relation <= 1 before scoring.
         if int(av.get('relation', 0xFFFF) or 0xFFFF) > 1:
             continue
-        score_detail = _auto_assault_candidate_score_08023d2c(state, int(actor_id), tid, av)
-        score = int(score_detail.get('score', 0) or 0)
         out.append({
             'officer_id': tid,
             'name': str(getattr(off, 'name', tid)),
@@ -4074,8 +4082,6 @@ def _assault_target_candidates(state: Any, actor_id: int) -> tuple[dict[str, Any
             'runtime_b12_troops': _troops(state, off, unit),
             'relation': int(av.get('relation', 0) or 0),
             'terrain_mix': int(av.get('terrain_mix', 0) or 0),
-            'assault_score': int(score),
-            'assault_score_detail': score_detail,
             'availability': av,
             'candidate_index': len(out),
         })
@@ -4111,15 +4117,8 @@ def _choose_assault_target(candidates: tuple[dict[str, Any], ...], manual_target
                 return cand, 'manual', ''
         return None, 'manual_invalid', 'manual_target_not_available_for_assault'
     if not candidates:
-        return None, 'none', 'no_available_assault_targets'
-    # Native auto CHARGE picker is an argmax over the assault-ratio score.
-    best = candidates[0]
-    for cand in candidates:
-        if int(cand.get('assault_score', 0)) >= int(best.get('assault_score', 0)):
-            best = cand
-    if int(best.get('assault_score', 0)) <= 0x31:
-        return None, 'auto_score_gate', 'assault_score_le_0x31'
-    return best, 'auto_assault_score_argmax', ''
+        return None, 'explicit_target', 'no_available_assault_targets'
+    return None, 'explicit_target', 'explicit_assault_target_required'
 
 
 def gba_battle_assault_followup_chance(state: Any, actor_id: int, target_id: int) -> dict[str, Any]:

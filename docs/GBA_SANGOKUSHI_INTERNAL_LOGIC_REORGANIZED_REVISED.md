@@ -12287,13 +12287,16 @@ return 1
           - `0x0805B820(selected) != 0 && !0x0803F000() && battle_work[0x0D] not in {3,4}`
           - **shared auto ranged-attack consumer：`発石車` 走 `TOUSEKI_ENEMY`，`弩兵 / 強弩 / 連弩` 则在 `火矢 / 通常弩射` 之间分流**
       - `0x08024934(officer)` = auto `CHARGE_ENEMY` target picker
-        - direct caller 现已至少确认：
-          - `0x0802680E`；success tail 会打印 preserved internal label `CHARGE_ENEMY` 并落到 `0x0802975C`
+        - 唯一 direct BL caller 是 `0x0802680E`；success tail 会打印 preserved internal
+          label `CHARGE_ENEMY` 并落到 `0x0802975C`
         - exact scratch write：
           - `0x0200EFFA = officer`
           - `0x0200EFFC = get_runtimeB_12(officer)`
           - `0x0200EFFE = 1`
           - callback = `0x08023D2D`
+        - 然后调用共享 `0x08023B54`，按 `0x020106A8` 既有候选顺序扫描；只有
+          `score > best_score` 才替换，因此并列保留首项，全部为零时返回 `0xFFFF`；
+          best score 写 `0x0200EFC8`，累计 score 饱和到 `0xEA60` 后写 `0x0200FA42`
         - exact callback score core `0x08023D2C(candidate)`：
 
 ```text
@@ -12326,7 +12329,31 @@ if score <= 0x31:
 return score
 ```
 
-          - **relation `<= 1` 且 direct-assault gate 已通过时，以 shared assault-ratio score 做 argmax 的 `突撃` target picker**
+          - `0x08071278(lhs,rhs)` 为 `lhs==rhs==0 -> 50`，否则
+            `clamp(floor(lhs*100/(lhs+rhs)),1,99)`；head-active 的 `3/2` 放大发生在
+            ratio 之后，最终以 `u16` 返回
+          - `0x08023D2C..0x08023E34` 共 `0x108` bytes，SHA-256 =
+            `75b1cdd29449d8f5d541fa42d24500b5a1b5227c512f62342336b3fb47bceade`；
+            它没有 direct BL caller，只由 `0x08024978` 的 callback pointer `0x08023D2D`
+            进入；八个 BL 依序为：
+
+```text
+08023D40->0802CB60  08023D6E->0802C028
+08023D94->080284DC  08023DA0->080288D4
+08023DB8->080284DC  08023DC4->080288D4
+08023DD8->08071278  08023DEA->0805BEA8
+```
+
+          - `0x08024934..0x08024984` 共 `0x50` bytes，SHA-256 =
+            `2eedc7658c8d280245343ad53b33bf592fbb63cf9f02e4be37cdc7bb949b2a39`；
+            两个 BL 是 `0x0802494C->0x0805ACF8`、
+            `0x0802495E->0x08023B54`
+          - 关键 literal 已固定为 scorer 的 `EFFA/EFFE/FA3C`，picker 的
+            `EFFA/EFFC/EFFE/0x08023D2D`；focused fixture 覆盖 relation/availability
+            拒绝、49/50 分界、head `3/2`、ratio 1/99 clamp、strict-first tie 和
+            zero-no-select
+          - **relation `<= 1` 且 direct-assault gate 已通过时，以 shared
+            assault-ratio score 做 strict-first argmax 的 `突撃` target picker**
       - `0x080267EC()` = shared auto `CHARGE_ENEMY` wrapper
         - exact flow：
 
@@ -12343,18 +12370,29 @@ move_ctx = 0x0804D658(0x0200FA3C, 0)
 
 if move_ctx > 4:
     consume = 1
-elif move_ctx > 2 and rand(3 * 0x0805B4A4(0x0200FA3C)) != 0:
-    consume = 1
+    goto apply
 
-if 0x0200EFC8 > 0x45:
+if move_ctx > 2:
+    trait = u8(0x0805B4A4(0x0200FA3C))
+    if 0x08071468(u8(12 * trait)) != 0:
+        consume = 1
+        goto apply
+
+if u16(0x0200EFC8) > 0x45:
     consume = 1
+    goto apply
 
 if 0x0805C614(0x0200FA3C) != 0:
     consume = 1
+    goto apply
 
-if 0x0200EFB6 < (0x1E - 0x0200F450[0]):
-    consume = 1
+if u8(0x0200EFB6) < u8(0x0200EFB7):
+    round_value = u16(0x0200F450[0:2])
+    threshold = u8(trunc_toward_zero((2 * (30 - round_value)) / 3))
+    if u8(0x0200EFB6) < threshold:
+        consume = 1
 
+apply:
 if consume != 0:
     show_label("CHARGE_ENEMY")
     0x0802975C(0x0200FA3C, candidate)
@@ -12362,8 +12400,40 @@ if consume != 0:
 return consume
 ```
 
+        - 各 gate 为 lazy short-circuit：`move_ctx<=2` 不调用 trait/RNG；`move_ctx` 为
+          `3/4` 时即使 trait 为零仍调用一次 `0x08071468(0)`；任一 gate consume 后都不再
+          读取后续 gate。回合阈值只在 `EFB6<EFB7` 时调用一次
+          `0x080CBB6C`，其除法按有符号 trunc-toward-zero；不得改成 floor division
+        - `0x080267EC..0x08026944` 共 `0x158` bytes，SHA-256 =
+          `a69092a65d2beee8247025d5d4f681443fed75608b852c35b05bff1eff6df906`；
+          八个 BL 依序为：
+
+```text
+0802680E->08024934  0802683C->0804D658
+08026866->0805B4A4  0802687E->08071468
+080268B2->0805C614  080268EA->080CBB6C
+0802690C->08070924  0802691A->0802975C
+```
+
+        - 六个 direct BL caller 为 `0x08022658`、`0x080226C4`、`0x08022986`、
+          `0x08022B00`、`0x08026DB0`、`0x08026F90`；关键 literal 固定
+          `EFB8/0x07FF/FA3C/0xFFFF/EFC8/EFB6/EFB7/F450/0x080D97F8`
+        - `EFB8<=0x07FF` 在 picker 前返回，零 RNG、零 scratch/runtime 写；进入 picker 后，
+          `EFFA/EFFC/EFFE/EFC8/FA42` 由 picker family 写入，即使后续 consume gate 全失败
+          也不撤销。wrapper 本身不直接写 runtime-A、runtime-B、battle global 或
+          route-work
+        - consume 时 wrapper 只负责标签与参数桥；伤害、命中后的双方 runtime-B
+          `+0x12`、行动者 linked-root readiness `+0x16`、`+0x1A bit 0x80`、cost、
+          稀有受伤、追击位移、击破和 action-end 均由已有 `0x0802975C` apply family
+          拥有。focused live apply 证明 wrapper 不写 runtime-A，route-work 保持；
+          位置是否变化只由下层追击 placement/RNG 决定
+        - 玩家/手动 `突撃` 的候选展示不执行 `0x08023D2C`，且 apply shell 缺显式
+          target 时原样返回 `explicit_assault_target_required`；不会借用 COM argmax
+          生成默认目标，也不消耗 RNG
         - 因而工程上最稳的读法是：
-          - **shared auto `突撃` consume wrapper over `0x08024934`，再叠 move-context / best-score / fire-state / round-pressure gates**
+          - **shared auto `突撃` consume wrapper over `0x08024934`，按严格短路顺序叠
+            move-context / best-score / fire-state / 双 pressure-byte + round gates，最后复用
+            `0x0802975C` apply tail**
       - `0x08024984(officer)` = auto-strategy duel-target root picker
         - direct caller 现已至少确认：
           - `0x08026AF6`；success tail 会打印 preserved internal label `FIGHT_ENEMY` 并落到 `0x0802B3B8`
@@ -20203,7 +20273,7 @@ GBA ROM instead of Python-side procedural shells.
   根调度只接受 scratch `0x0200EFBE`，不再寻找最近敌军。focused raw diff 固定
   runtime-B `+0x0A/+0x0B/+0x16/+0x1A` 写入、runtime-A/global 不变与 route-work
   保留；friend-side `0x08026EC4` 双角色 wrapper 也已接入，ROM-anchored battle
-  gameplay 当前为 `112/112`。escape `0x08025F30` 也已执行原生
+  gameplay 当前为 `113/113`。escape `0x08025F30` 也已执行原生
   `0x08023A4C -> 0x0200EFD0 -> 0x080259EC -> 0x08030F44` 链，不再使用压力目标
   距离或 readiness refresh。current-cell `0x080260CC` 也已执行原生 calm/wind row、
   六项完整扫描、入口 readiness 返回、二次投影、`0x08030F44` 和失败后的
@@ -20211,6 +20281,12 @@ GBA ROM instead of Python-side procedural shells.
   `0x080248E4 -> 一斉 gate/helper/rebuild -> siege -> 0x08025BC0 -> 0x08028CF0`
   原生分流接入；无目标/siege 零写，移动、普通攻击和一斉分别由既有下层拥有
   route、damage、action-end 与 RNG，wrapper 不增加 fallback 或 cleanup。
+  自动突击 `0x080267EC -> 0x08024934 -> 0x08023D2C` 也已进入同一路径：
+  scorer 使用 exact `0x08071278` clamp 与 head `3/2`，picker 沿既有候选表做
+  strict-first argmax，wrapper 按 `EFB8`、move-context、`12*trait` chance、
+  `EFC8`、cell-effect、`EFB6/EFB7/F450` 顺序短路，成功后只把
+  `FA3C/candidate` 桥接给 `0x0802975C`。玩家手动突击要求显式目标，不复用 COM
+  scorer 或生成默认目标。ROM-anchored battle gameplay 当前为 `113/113`。
 - 战场 COM 仍未整体闭合：其余攻击/计略 picker 和上层结束语义仍开放。无约束双单位
   TOP/TOP Q09 的零攻击已由 `0x08025BC0` 原生敌邻接数最小化解释：守方从 `(3,2)`
   移到 `(4,2)` 后，后续由 `0x08027B3C` 待机；这不是 friend wrapper 或缺失攻击
@@ -20218,7 +20294,7 @@ GBA ROM instead of Python-side procedural shells.
   work `0x0200F3EC + 0x46..+0x61`，阻断守方五个空邻格并保留唯一敌占接触格，迫使
   selector 原生返回 `0xFF` 后进入既有攻击尾。当前命令用例
   `11/11`、scene actions `30`、attacks `1`、moves `1`、expected `6/6`，manifest
-  `cf7a0947cfbb71116e00f88b7051fafefdc868e7cec3b3bc8ada7e8557abfbfd`。
+  `af9c8be63ed45cf925c3aa08d8915900e64d7fdc84dc03a95905e826939a3e25`。
 - `0x08022FA8` 的 post-precheck dispatch 已按 runtime-B battle class、
   current-work mode side 和 `selected == 0x0200EFBC` 三项精确分流；不再用
   linked-root identity 猜 TOP/ZAKO。root/五条 ladder 的完整 body、BL 与 direct

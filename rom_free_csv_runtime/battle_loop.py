@@ -129,7 +129,7 @@ except Exception:  # pragma: no cover
 
 try:
     from .battle_contact import (
-        gba_battle_assault_targets,
+        gba_battle_auto_assault_score_08023d2c,
         gba_battle_chain_shell,
         gba_battle_chain_targets,
         gba_battle_confusion_shell,
@@ -142,7 +142,6 @@ try:
         gba_battle_defection_broken_clear_08031d1a,
         gba_battle_defection_score,
         gba_battle_defection_targets,
-        gba_battle_direct_assault_shell,
         gba_battle_apply_direct_assault,
         gba_battle_duel_availability,
         gba_battle_duel_challenge_shell,
@@ -178,7 +177,7 @@ try:
     )
 except Exception:  # pragma: no cover
     from battle_contact import (  # type: ignore
-        gba_battle_assault_targets,
+        gba_battle_auto_assault_score_08023d2c,
         gba_battle_chain_shell,
         gba_battle_chain_targets,
         gba_battle_confusion_shell,
@@ -191,7 +190,6 @@ except Exception:  # pragma: no cover
         gba_battle_defection_broken_clear_08031d1a,
         gba_battle_defection_score,
         gba_battle_defection_targets,
-        gba_battle_direct_assault_shell,
         gba_battle_apply_direct_assault,
         gba_battle_duel_availability,
         gba_battle_duel_challenge_shell,
@@ -728,6 +726,10 @@ GBA_BATTLE_AUTO_DUEL_SCORE_HELPER_ADDR = 0x0802AA98
 GBA_BATTLE_AUTO_DUEL_APPLY_ADDR = 0x0802B3B8
 GBA_BATTLE_AUTO_DUEL_LABEL_PTR = 0x080D9860
 GBA_BATTLE_AUTO_CHARGE_WRAPPER_ADDR = 0x080267EC
+GBA_BATTLE_AUTO_CHARGE_TARGET_PICKER_ADDR = 0x08024934
+GBA_BATTLE_AUTO_CHARGE_TARGET_SCORER_ADDR = 0x08023D2C
+GBA_BATTLE_AUTO_CHARGE_APPLY_ADDR = 0x0802975C
+GBA_BATTLE_AUTO_CHARGE_LABEL_PTR = 0x080D97F8
 GBA_BATTLE_AUTO_COOP_ATTACK_WRAPPER_ADDR = 0x08026944
 GBA_BATTLE_AUTO_MOVE_AND_CONTACT_WRAPPER_ADDR = 0x08026BA0
 GBA_BATTLE_AUTO_FRIEND_MIRRORED_WRAPPER_ADDR = 0x08026EC4
@@ -4187,16 +4189,238 @@ def _try_battle_ai_duel_08026a84(
     return finish(1, 'duel_handler_called_action_consumed')
 
 
-def _try_battle_ai_charge_080267ec(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
-    return _try_battle_ai_target_command(
-        state, battle, actor, actor_unit, side, round_no, actions,
-        action_key='assault',
-        target_builder=gba_battle_assault_targets,
-        command_runner=gba_battle_direct_assault_shell,
-        ladder_addr=ladder_addr,
-        ladder_name=ladder_name,
-        function_addr=GBA_BATTLE_AUTO_CHARGE_WRAPPER_ADDR,
+def _battle_ai_charge_target_picker_08024934(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+) -> dict[str, Any]:
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0:
+        raise ValueError('0x08024934 requires a materialized selected officer')
+    actor_troops = int(_troops(actor, actor_unit)) & 0xFFFF
+    battle.ai_charge_scratch_0200effa = int(actor_id) & 0xFFFF
+    battle.ai_charge_scratch_0200effc = int(actor_troops)
+    battle.ai_charge_scratch_0200effe = 1
+
+    def scorer(candidate: Any, _candidate_unit: Any | None) -> tuple[int, dict[str, Any]]:
+        detail = dict(gba_battle_auto_assault_score_08023d2c(
+            state,
+            actor_id,
+            int(getattr(candidate, 'id', -1)),
+            relation_limit=1,
+        ))
+        return int(detail.get('score', 0)) & 0xFFFF, {
+            'charge_scorer_08023d2c': detail,
+        }
+
+    picked = _battle_ai_generic_candidate_picker_08023b54(
+        state,
+        battle,
+        0x08023D2D,
+        scorer,
     )
+    trace = {
+        'picker_addr': GBA_BATTLE_AUTO_CHARGE_TARGET_PICKER_ADDR,
+        'scorer_addr': GBA_BATTLE_AUTO_CHARGE_TARGET_SCORER_ADDR,
+        'scratch_officer_0200effa': int(actor_id) & 0xFFFF,
+        'scratch_troops_0200effc_0805acf8': int(actor_troops),
+        'scratch_relation_limit_0200effe': 1,
+        'call_sequence': ('0x0805ACF8', '0x08023B54(callback=0x08023D2D)'),
+        'generic_picker_08023b54': dict(picked),
+        'selected_officer_id': int(picked.get('selected_officer_id', 0xFFFF)) & 0xFFFF,
+        'best_score_0200efc8': int(picked.get('best_score_0200efc8', 0)) & 0xFFFF,
+    }
+    battle.last_ai_charge_picker_trace_08024934 = dict(trace)
+    return dict(trace)
+
+
+def _try_battle_ai_charge_080267ec(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    ladder_name: str,
+    ladder_addr: int,
+) -> bool:
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0:
+        raise ValueError('0x080267EC requires a materialized 0x0200FA3C selected officer')
+    efb8 = _battle_ai_scratch_int(
+        battle,
+        'efb8_selected_strength_plus1_0805acf8',
+        -1,
+    )
+    if efb8 < 0:
+        raise ValueError('0x080267EC requires 0x0200EFB8 from 0x08023050')
+    before = _battle_enemy_handler_state_snapshot(state, battle)
+    trace: dict[str, Any] = {
+        'wrapper_addr': GBA_BATTLE_AUTO_CHARGE_WRAPPER_ADDR,
+        'picker_addr': GBA_BATTLE_AUTO_CHARGE_TARGET_PICKER_ADDR,
+        'scorer_addr': GBA_BATTLE_AUTO_CHARGE_TARGET_SCORER_ADDR,
+        'apply_addr': GBA_BATTLE_AUTO_CHARGE_APPLY_ADDR,
+        'selected_officer_0200fa3c': int(actor_id) & 0xFFFF,
+        'efb8_0200efb8': int(efb8) & 0xFFFF,
+        'call_sequence': [],
+        'preserved_label': 'CHARGE_ENEMY',
+        'preserved_label_rom_ptr': GBA_BATTLE_AUTO_CHARGE_LABEL_PTR,
+        'wrapper_direct_runtime_a_write_called': False,
+        'wrapper_direct_runtime_b_write_called': False,
+        'wrapper_direct_battle_global_write_called': False,
+        'wrapper_direct_route_work_cleanup_called': False,
+    }
+
+    def finish(return_value: int, reason: str) -> bool:
+        trace['return_value'] = int(return_value) & 0xFFFF
+        trace['reason'] = str(reason)
+        trace['state_diff'] = _battle_enemy_handler_snapshot_diff(
+            before,
+            _battle_enemy_handler_state_snapshot(state, battle),
+        )
+        battle.last_ai_charge_trace_080267ec = dict(trace)
+        return bool(int(return_value) != 0)
+
+    if int(efb8) <= 0x07FF:
+        return finish(0, 'efb8_le_0x07ff')
+
+    picker = _battle_ai_charge_target_picker_08024934(
+        state,
+        battle,
+        actor,
+        actor_unit,
+    )
+    trace['call_sequence'].append('0x08024934')
+    trace['picker_08024934'] = dict(picker)
+    candidate_id = int(picker.get('selected_officer_id', 0xFFFF)) & 0xFFFF
+    trace['candidate_officer_id'] = int(candidate_id)
+    trace['efc8_best_score_0200efc8'] = int(picker.get('best_score_0200efc8', 0)) & 0xFFFF
+    if candidate_id == 0xFFFF:
+        return finish(0, '0x08024934_no_candidate')
+    candidate = _get_officer(state, candidate_id)
+    candidate_unit = _find_unit(battle, candidate_id)
+    if candidate is None or candidate_unit is None:
+        raise ValueError(f'0x080267EC candidate {candidate_id} is not materialized')
+
+    move_ctx = _battle_ai_local_enemy_count_0804d658(
+        state,
+        battle,
+        actor,
+        actor_unit,
+    )
+    move_ctx_u8 = int(move_ctx.get('count', 0)) & 0xFF
+    trace['call_sequence'].append('0x0804D658')
+    trace['move_context_0804d658'] = {
+        **dict(move_ctx),
+        'args': (int(actor_id), 0),
+        'return_u8': int(move_ctx_u8),
+    }
+    consume_reason = ''
+    if move_ctx_u8 > 4:
+        consume_reason = 'move_context_gt_4'
+    elif move_ctx_u8 > 2:
+        trait = _battle_ai_linked_max_aggressive_trait_0805b4a4(
+            state,
+            battle,
+            actor,
+            actor_unit,
+        )
+        trait_u8 = int(trait.get('value', 0)) & 0xFF
+        if trait_u8 > 7:
+            raise ValueError(f'0x0805B4A4 returned out-of-domain trait {trait_u8}')
+        chance_arg = (12 * trait_u8) & 0xFF
+        chance = _battle_ai_random_chance_08071468(chance_arg)
+        trace['call_sequence'].extend(('0x0805B4A4', '0x08071468'))
+        trace['linked_max_aggressive_trait_0805b4a4'] = dict(trait)
+        trace['move_context_chance_08071468'] = {
+            **dict(chance),
+            'argument_u8_12_times_trait': int(chance_arg),
+        }
+        if bool(chance.get('passed', False)):
+            consume_reason = 'move_context_gt_2_and_chance_nonzero'
+
+    if not consume_reason:
+        best_score = int(picker.get('best_score_0200efc8', 0)) & 0xFFFF
+        trace['efc8_gate_read'] = int(best_score)
+        if best_score > 0x45:
+            consume_reason = 'efc8_gt_0x45'
+
+    if not consume_reason:
+        cell_effect = _battle_ai_current_cell_effect_predicate_0805c614(
+            state,
+            battle,
+            actor,
+            actor_unit,
+        )
+        trace['call_sequence'].append('0x0805C614')
+        trace['current_cell_effect_0805c614'] = dict(cell_effect)
+        if bool(cell_effect.get('allowed', False)):
+            consume_reason = 'current_cell_effect_nonzero'
+
+    if not consume_reason:
+        efb6 = _battle_ai_scratch_int(battle, 'efb6_current_pressure_08023ab8', -1)
+        efb7 = _battle_ai_scratch_int(battle, 'efb7_opposite_pressure_08023ab8', -1)
+        if min(efb6, efb7) < 0:
+            raise ValueError('0x080267EC requires 0x0200EFB6/EFB7 from 0x08023050')
+        efb6_u8 = int(efb6) & 0xFF
+        efb7_u8 = int(efb7) & 0xFF
+        pressure: dict[str, Any] = {
+            'efb6_current_pressure': int(efb6_u8),
+            'efb7_opposite_pressure': int(efb7_u8),
+            'efb6_lt_efb7': bool(efb6_u8 < efb7_u8),
+            'signed_quotient_addr': GBA_BATTLE_SIGNED_QUOTIENT_HELPER_ADDR,
+        }
+        if efb6_u8 < efb7_u8:
+            raw = getattr(battle, 'gba_current_battle_work_raw', b'')
+            if not isinstance(raw, (bytes, bytearray, memoryview)) or len(raw) != 0x1F8:
+                raise ValueError('0x080267EC requires exact 0x1F8-byte current-battle-work raw')
+            raw_b = bytes(raw)
+            round_u16 = int.from_bytes(raw_b[0:2], 'little')
+            numerator = 2 * (0x1E - int(round_u16))
+            threshold_signed = _signed_quotient_trunc_zero_080cbb6c(numerator, 3)
+            threshold_u8 = int(threshold_signed) & 0xFF
+            pressure.update({
+                'current_work_halfword_0200f450_0': int(round_u16),
+                'numerator_2_times_0x1e_minus_round': int(numerator),
+                'threshold_signed_080cbb6c': int(threshold_signed),
+                'threshold_u8': int(threshold_u8),
+                'efb6_lt_threshold': bool(efb6_u8 < threshold_u8),
+            })
+            trace['call_sequence'].append('0x080CBB6C')
+            if efb6_u8 < threshold_u8:
+                consume_reason = 'efb6_lt_efb7_and_round_threshold'
+        trace['pressure_round_gate'] = pressure
+
+    if not consume_reason:
+        return finish(0, 'all_charge_consume_gates_failed')
+
+    trace['call_sequence'].extend(('0x08070924', '0x0802975C'))
+    result = dict(gba_battle_apply_direct_assault(state, actor_id, candidate_id))
+    result.update({
+        'gba_strategy_ladder_addr': int(ladder_addr),
+        'gba_strategy_ladder_name': str(ladder_name),
+        'gba_strategy_function_addr': GBA_BATTLE_AUTO_CHARGE_WRAPPER_ADDR,
+        'preserved_label': 'CHARGE_ENEMY',
+        'preserved_label_rom_ptr': GBA_BATTLE_AUTO_CHARGE_LABEL_PTR,
+        'picker_08024934': dict(picker),
+        'consume_reason_080267ec': str(consume_reason),
+    })
+    _record_ai_command_action(
+        state,
+        battle,
+        actions,
+        round_no=int(round_no),
+        actor=actor,
+        actor_unit=actor_unit,
+        side=int(side),
+        action_key='assault',
+        record=result,
+    )
+    trace['direct_assault_0802975c'] = dict(result)
+    return finish(1, str(consume_reason))
 
 
 def _try_battle_ai_coop_08026944(
