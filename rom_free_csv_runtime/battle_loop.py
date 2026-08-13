@@ -27828,6 +27828,7 @@ def _battle_ai_move_to_contact_selector_08025bc0(
         enemy_count = int(enemy_detail['count'])
         row['enemy_count_0804d5f8'] = int(enemy_count)
         row['enemy_count_detail'] = enemy_detail
+        row['enemy_baseline_before'] = int(enemy_baseline)
         choose = False
         reason = ''
         if enemy_count > enemy_baseline:

@@ -150,7 +150,9 @@ git log -3 --oneline --decorate
 - current-battle raw 缺失、短块或 GameState/BattleState 分叉时直接失败；normalize、
   war launch、stage transition 和 result converter 均不补零。
 - Q09 fixture 另显式重放已有直证的 `0x08047770 -> 0x0805BDD0` active-head apply，
-  防止把未执行的部署写误判成 AI 空 ring。
+  防止把未执行的部署写误判成 AI 空 ring；随后物化 `0x0803E8EC` bitmap，并同步写入
+  exact current-city work `+0x46..+0x61`，将守方五个空邻格置位并保留唯一敌占接触格，
+  使原生 `0x08025BC0` 无撤离候选后进入既有攻击尾。
 
 对应 focused audit：
 
@@ -164,13 +166,11 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-下一轮从 Q09 零攻击场景的实际根 trace 开始。当前 fixture 的 command cases `11/11`、
-scene actions `30`、attacks `0`；首个动作是
-`0x08022EE4 -> 0x08031CA8` promise-broken defection，随后只有一次
-`0x08026BA0` move 和 28 次 `0x08027B3C` wait。先沿每名单位的 `0x08022FA8` 三颗
-precheck、class/primary 分流、实际 ladder gate 和失败返回，定位未进入的原生 attack
-wrapper；再选择一个地址边界闭合。不得通过默认目标、默认攻击或修改 expected hash
-制造攻击。
+Q09 已闭合为验证项：无约束相邻夹具的零攻击来自 `0x08025BC0` 原生敌邻接数最小化，
+不是缺失 wrapper；显式 bitmap 接触夹具现为 command cases `11/11`、scene actions `30`、
+attacks `1`、moves `1`、expected `6/6`。下一轮从五条 strategy ladder 中选择一个仍开放的
+攻击/计略 picker，固定完整 body、caller、候选、tie-break、失败返回和 RNG 后再实现。
+不得恢复默认目标、默认攻击、wait-to-attack 或其他自建 fallback。
 
 不要重做已经闭合的 `0x08022FA8` 根 action priority、`0x08026BA0` enemy-side
 move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
@@ -312,16 +312,18 @@ move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
   都进入 normal；无目标/siege 返回 `0`，一斉/移动/normal 返回 `1`。真实 raw fixture
   固定 movement、normal、一斉各自下层的 runtime-B、route、damage、RNG 与 action-end
   ownership；wrapper 没有 generic cooperative fallback 或 route cleanup。
+- `0x08025BC0` 的 `0x370` body、22 个 BL、三个 direct caller 与比较指令已锁定：
+  `0x08025D94..0x08025DA8` 对敌邻接数取更低值，`0x08025E8A..0x08025E9C` 对同分
+  友邻接数也取更低值。focused fixture 固定敌邻接 `1 -> 0` 选中、基线 `0` 时候选
+  `1` 拒绝，以及既有 runtime/route/action-end 差分。
 
 下一轮调查顺序：
 
-1. 为 Q09 每个 scene actor 导出已有 `0x08022FA8` trace：三颗 precheck、
-   battle class/current-primary、选中 ladder、每个 gate/target/command return 和最终 wait。
-2. 将 trace 与 ROM ladder BL 顺序逐项对齐，确认 0 攻击来自夹具输入、已闭合 gate 的原生
-   失败，还是某个仍开放 wrapper；没有证据前不改代码与 expected artifact。
-3. 若定位到未闭合 wrapper，只选择一个完整 body/caller/参数/返回/RNG 边界，建立
+1. 从现有五条 ladder 的真实 trace 选择第一个仍开放的攻击/计略 picker，不重查已闭合的
+   Q09、`0x08025BC0` 或 shared attack wrapper。
+2. 只选择一个完整 body/caller/参数/候选/tie-break/失败返回/RNG 边界，建立
    ROM/Unicorn/raw focused matrix 后实现。
-4. 跑完整 battle gameplay、Q09、war-launch、save/schema、source-only、package 和四语言
+3. 跑完整 battle gameplay、Q09、war-launch、save/schema、source-only、package 和四语言
    battle flow/save-load，并同步唯一事实源、状态、任务与交接。
 
 `0x0805815C -> 0x08058064` 同一 saved-next root 的 live selector-family 重分派已闭合；
@@ -353,25 +355,23 @@ focused 0x080260CC/0x08026944(flag=0/1):
   full bodies, BL/callers/literals, calm/wind rows, six-gate full scan, exact readiness return,
   executor success/failure, issei/rebuild/siege/move/normal branch matrix,
   runtime-A/B/global/position/route-work/RNG/action-end ownership: OK
-battle gameplay audit: 110/110 OK
+battle gameplay audit: 111/111 OK
 war launch matrix audit: checked=210 OK
 strict save/schema regression: 4/4 OK
 four-language battle save/load audit: OK
 four-language battle interactive flow audit: OK
 tracked Python compile: 110/110 OK
 package reproducibility regression: 4/4 OK
-  zip size=3198127
-  sha256=321bdaa80375606970d62a18cd5e908528d26b5f6e2c682623082d4607b894fd
-  manifest=649d924eb6eb2425bf584ab296f786ded9af35ba85b39bf3d381fa358cea2a03
-gba_battle_ai_regression.py: FAILED
-  command cases=11/11, scene actions=30, attacks=0
-  expected entries=4/6, manifest=c080bc16a4bd34d7ee16692d9dfbf31738db5ec5ec5562a17932e7345b4d7b1e
-  matrix actual=898b54b726e39aafeaca8f706913d12cf432a437b5f63068fca061df2c15e01f
-  scene actual=5214d4bdb5d5ac82598409e301b9355bf02a48b2de9caf2327ed029795cb51ea
+  zip size=3201144
+  sha256=ad7fa872d8b0811ab1b499e9b07d71833a5bf7e30202a670547d7276e87f7a53
+  manifest=7e1b5f2e5f9d86d9f9232b99a790643fc96e00e510c90851f2fb6c836165e1a7
+gba_battle_ai_regression.py: OK
+  command cases=11/11, scene actions=30, attacks=1, moves=1
+  expected entries=6/6, manifest=a906069046c89c8a5588418df40d60ded5d3c7a49133c37172ce5147460a4e3f
 source-only expected exit 1:
-  py_compile=68/68, package import=68/68, entrypoints=12/19
-  manifest=6c00062db5f510abcadb1380d8442aa85aa6a5f35f927d1a91aa4670c7d41d00
-  matrix actual size=2410 sha256=27deed44c0e3bef0d404eb07f455d86fe53969e24a963bfa70abf33149aeec53
+  py_compile=68/68, package import=68/68, entrypoints=13/19
+  manifest=7c2fcc3ce16ed2b9e7482725ea14ddb65a3c549716b6aa5944597fb0fb7fa357
+  matrix actual size=2409 sha256=f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15
 strategic_ai_audit.py: FAILED after 225 OK
   item 226/227 audit_active_war_slot_launch_decision_0808f1d8
   missing exact 0x1F8-byte 0x0200F450 fixture, got 0 bytes; no zero-fill/fallback added
@@ -412,7 +412,7 @@ gba_turn_regression.py --target-slots:
 
 `gba_strict_verify.py` 全入口仍会在既有、与本轮无关的 smoke 前置条件失败：
 `battle_init_smoke()` 缺 `city_toboku/city_sanzoku`，`battle_contact_smoke()` 缺
-`0x0805C194` 所需 materialized linked-root id。不要把 110/110 focused/full gameplay
+`0x0805C194` 所需 materialized linked-root id。不要把 111/111 focused/full gameplay
 通过写成 strict smoke 全入口已通过，也不要在 smoke 中补默认城市字段或 linked root。
 
 ## 常用命令

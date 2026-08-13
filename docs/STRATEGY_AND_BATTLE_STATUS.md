@@ -764,20 +764,20 @@ route-work 和 action-end 的下层 ownership，wrapper 不清 route-work、不�
 
 ### 移动与路线评分
 
-`0x08025BC0` 接敌移动的 42-byte direction atlas、terrain/readiness/occupancy gate、
-enemy count → terrain score → friend count → `0x08071468(25)` tie-break，以及
+`0x08025BC0` 接敌移动的 `0x370` body、22 个 BL、三个 direct caller、42-byte direction
+atlas、terrain/readiness/occupancy gate、敌邻接数低者优先 → terrain score 高者优先 →
+友邻接数低者优先 → `0x08071468(25)` tie-break，以及
 `0x08030F44` route/apply 已闭合。`0x08025F30` 逃脱移动另固定 unconditional row-0
 randomization、首方向 row freeze、`0x080259EC` 逐步成本/敌邻接 gate 和局部预算；成功
 fixture 只由下层写 runtime-B 坐标、readiness、action-ended，并保留 route-work；
-runtime-A 和 `0x02013500` 不变。仍需精确重建：
+runtime-A 和 `0x02013500` 不变。`0x08025D94..0x08025DA8` 与
+`0x08025E8A..0x08025E9C` 的比较 halfword 已进入 ROM audit；focused fixture 固定敌邻接
+`1 -> 0` 选择和基线 `0` 时候选 `1` 拒绝。仍需精确重建：
 
 - reachable-cell candidate construction。
-- terrain 和 occupancy gate。
-- objective/target distance。
-- direction-priority atlas 和 tie-break。
-- contact preference。
-- 火、陷阱、门和墙处理。
-- destination selection RNG。
+- 其他尚未闭合 wrapper 的 objective/target distance 与 reachable-cell 候选构造。
+- 其他移动家族对火、陷阱、门和墙的处理。
+- 这些 wrapper 自己的 destination tie-break 与 RNG；不得外推 `0x08025BC0` 的规则。
 
 ### 目标选择
 
@@ -818,7 +818,8 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 
 建议依赖顺序：
 
-1. Q09 零攻击场景的真实动作来源与剩余攻击/计略 picker 的目标、tie-break、失败返回。
+1. 剩余攻击/计略 picker 的目标、tie-break、失败返回；Q09 零攻击来源与受阻接触攻击
+   夹具已经闭合，不再重复调查。
 2. 独立城市转属事件本体与干净的玩家可见事件日志。
 3. 难度盘点。
 4. 外部策略最终化。

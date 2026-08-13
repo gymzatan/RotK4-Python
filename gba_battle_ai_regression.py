@@ -74,8 +74,8 @@ BATTLE_AI_QUALITY_PLAN_ITEM = "Q09"
 # embedding the full trace in every smoke test.
 EXPECTED_BATTLE_AI_HASHES: dict[str, tuple[int, str]] = {
     "battle_ai_action_hashes_json": (957, "26700873ee923c2a6c77980afed8bcf865d0aa9890915e7d6815b09989eea934"),
-    "battle_ai_scenario_matrix_json": (718, "068d7e1a18e73f201b40476930e46aa4e6458e43ba6067c19ad8233e6b227d4f"),
-    "battle_ai_scene_loop_json": (4239, "f942d0a310c96f7e8312cbbf45179323ff7a856e116b97abd36e9b984b744420"),
+    "battle_ai_scenario_matrix_json": (738, "be17945547cdea1f648382a263898fecb295bd37347292412591c8199471163e"),
+    "battle_ai_scene_loop_json": (4480, "06057be488da3ec52aede4539b558c4baa7a9a64dfc74419b09d01d5ac99632f"),
     "battle_ai_state_summary_json": (8074, "55b23d83f9ccc2fdb2587afe162053a46dcc960e6f179ff15e0fa71e55ec619b"),
     "battle_ai_surface_anchor_json": (403, "d1363b3ee2834bb318fb181ae797f3ac430236ca4994f810aad95ec17b4718ce"),
     "battle_ai_tactical_trace_json": (145934, "afbf79d6156423dd76fe9e629a40fe1e799a68f876ee02f5b27f374ca14f6fb4"),
@@ -674,6 +674,58 @@ def _scene_loop_state() -> tuple[GameState, dict[str, Any]]:
         target_city,
         rng_like=_rng,
     )
+    attacker_unit = next(
+        (unit for unit in list(battle.units) if int(unit.officer_id) == 1),
+        None,
+    )
+    defender_unit = next(
+        (unit for unit in list(battle.units) if int(unit.officer_id) == 2),
+        None,
+    )
+    if attacker_unit is None or defender_unit is None:
+        raise ValueError('Q09 contact constraint requires deployed officers 1 and 2')
+    contact_bitmap = bytearray((int(_terrain.GBA_BATTLE_CELL_COUNT) + 7) // 8)
+    blocked_cells: list[tuple[int, int]] = []
+    open_contact_cells: list[tuple[int, int]] = []
+    for move_code in range(1, 7):
+        projected = _route.gba_battle_project_neighbor(
+            bytes(battle.terrain_low_layer),
+            int(defender_unit.x),
+            int(defender_unit.y),
+            move_code,
+            mode=0,
+        )
+        if not bool(projected.get('ok', False)):
+            continue
+        xy = (int(projected['x']), int(projected['y']))
+        if xy == (int(attacker_unit.x), int(attacker_unit.y)):
+            open_contact_cells.append(xy)
+            continue
+        index = xy[1] * int(_terrain.GBA_BATTLE_WIDTH) + xy[0]
+        contact_bitmap[index // 8] |= 1 << (index % 8)
+        blocked_cells.append(xy)
+    if len(open_contact_cells) != 1 or len(blocked_cells) != 5:
+        raise ValueError(
+            'Q09 contact constraint requires one open occupied contact cell and five blocked empty neighbors'
+        )
+    battle.battle_cell_bitmap = bytes(contact_bitmap)
+    current_city_raw = bytearray(bytes(getattr(battle, 'gba_current_city_work_raw', b'') or b''))
+    if len(current_city_raw) != 0x64:
+        raise ValueError('Q09 contact constraint requires exact 0x64-byte current-city work')
+    current_city_raw[0x46:0x46 + len(contact_bitmap)] = contact_bitmap
+    battle.gba_current_city_work_raw = bytes(current_city_raw)
+    state.gba_last_battle_current_city_work = bytes(current_city_raw)
+    contact_constraint = {
+        'predicate_addr': 0x0803E8EC,
+        'selector_addr': 0x08025BC0,
+        'current_city_work_base': 0x0200F3EC,
+        'bitmap_offset': 0x46,
+        'defender_officer_id': 2,
+        'defender_xy': (int(defender_unit.x), int(defender_unit.y)),
+        'open_contact_xy': open_contact_cells[0],
+        'blocked_empty_neighbors': tuple(blocked_cells),
+        'bitmap_hex': bytes(contact_bitmap).hex(),
+    }
     battle.battle_ai_regression_init_work_fixture = {
         "power_on_addr": int(power_on["addr"]),
         "preclear_raw_sha256": sha256(preclear_raw).hexdigest(),
@@ -689,6 +741,7 @@ def _scene_loop_state() -> tuple[GameState, dict[str, Any]]:
         "target_city_trace": dict(target_city_trace),
         "direction_atlas_reload_addr": int(_commands.GBA_BATTLE_DIRECTION_ATLAS_RELOAD_ADDR),
         "direction_atlas_rows": tuple(tuple(row) for row in battle.direction_priority_atlas),
+        "contact_constraint": contact_constraint,
         "fresh_work_entry": {
             key: value for key, value in fresh_work.items()
             if key not in ("current_city_work_raw", "current_battle_work_raw")
@@ -815,6 +868,13 @@ def _run_scene_loop_case() -> dict[str, Any]:
     for action in actions:
         name = str(action.get("action", ""))
         action_counts[name] = action_counts.get(name, 0) + 1
+    contact_constraint = dict(
+        dict(getattr(state.battle, 'battle_ai_regression_init_work_fixture', {}) or {}).get(
+            'contact_constraint',
+            {},
+        )
+        or {}
+    )
     compact_actions = tuple(
         {
             "round_no": int(a.get("round_no", 0) or 0),
@@ -836,6 +896,7 @@ def _run_scene_loop_case() -> dict[str, Any]:
         "round_count": int(result.get("round_count", 0) or 0),
         "action_count": int(result.get("action_count", len(actions)) or 0),
         "action_counts": action_counts,
+        "fixture_contact_constraint": contact_constraint,
         "attacker_troops_after": int(result.get("attacker_troops_after", 0) or 0),
         "defender_troops_after": int(result.get("defender_troops_after", 0) or 0),
         "native_battle_body_pending": bool(result.get("native_battle_body_pending", True)),
@@ -893,6 +954,7 @@ def build_gba_battle_ai_regression_manifest(root: str | Path | None = None) -> d
         "families": tuple(str(dict(row.get("summary", {}) or {}).get("family", "")) for row in trace),
         "scene_action_count": int(scene_loop.get("action_count", 0) or 0),
         "scene_attack_count": int(dict(scene_loop.get("action_counts", {}) or {}).get("attack", 0) or 0),
+        "scene_move_count": int(dict(scene_loop.get("action_counts", {}) or {}).get("move", 0) or 0),
         "surface_anchor_matrix": anchor_matrix,
         "root": "source_bundle",
     }
@@ -952,6 +1014,9 @@ def verify_gba_battle_ai_regression(manifest: Mapping[str, Any] | None = None) -
         mismatches.append("scene_action_count: expected battle scene loop to produce actions")
     if int(data.get("scene_attack_count", 0)) < 1:
         mismatches.append("scene_attack_count: expected battle scene loop to produce attacks")
+    scene_counts = dict(dict(data.get("scene_loop", {}) or {}).get("action_counts", {}) or {})
+    if int(scene_counts.get("move", 0) or 0) < 1:
+        mismatches.append("scene_move_count: expected battle scene loop to produce movement")
     contact_anchors = dict(dict(data.get("surface_anchor_matrix", {}) or {}).get("contact", {}) or {})
     if tuple(contact_anchors.get("pending_native_flags", ()) or ()):  # Q09 should not reopen boundary-level flags.
         mismatches.append(f"contact pending_native_flags reopened: {contact_anchors.get('pending_native_flags')}")

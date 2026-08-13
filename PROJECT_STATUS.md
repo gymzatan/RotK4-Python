@@ -995,7 +995,7 @@ runtime 结果。
   `audit_active_war_slot_launch_decision_0808f1d8`；fixture 缺 exact `0x1F8` bytes
   `0x0200F450` current-battle work，严格 `0x080969F0` 前置条件拒绝长度 `0`。该红项
   不属于本轮 battle escape 改动，也未用补零或 fallback 绕过。
-- ROM-anchored battle gameplay audit：`110/110`；candidate/move-contact fixture
+- ROM-anchored battle gameplay audit：`111/111`；candidate/move-contact fixture
   固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造顺序、评分、严格
   argmax 与零分返回，`0x0802CB60` siege projection，`0x08025BC0` 的 42-byte atlas、
   terrain/readiness/friend-enemy/RNG 次序、`0x08030F44` apply 差分，以及根 target
@@ -1155,7 +1155,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `110/110`、四语言 interactive flow 和
+- battle gameplay `111/111`、四语言 interactive flow 和
   四语言 battle save/load audit 通过；全部 110 个受版本控制 Python 文件的 in-memory
   compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。
@@ -1177,13 +1177,16 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   producer，再以可辨识输入执行 `0x080BAE44`、packet-root 插入、
   `0x08047770 -> 0x0805BDD0` active-head apply、`0x080969F0 +0x07` 和 fresh
   `0x0804D1D4 -> 0x08023C08` atlas reload、`0x0804AA38 -> 0x08047578`。blocked restore
-  另由 focused gameplay fixture 独立覆盖。Q09 当前明确失败：command cases `11/11`，
-  scene actions `30`、attacks `0`。该 TOP/TOP 场景不调用 `0x08026EC4`；首个
-  `defection` 来自 `0x08022EE4 -> 0x08031CA8` promise-broken 根前检，随后一次 move
-  来自 `0x08026BA0`，28 次 wait 来自 `0x08027B3C`。零攻击场景仍待单独解释，期望
-  hash 未更新；本轮 matrix/scene actual SHA-256 为
-  `898b54b726e39aafeaca8f706913d12cf432a437b5f63068fca061df2c15e01f` /
-  `5214d4bdb5d5ac82598409e301b9355bf02a48b2de9caf2327ed029795cb51ea`。
+  另由 focused gameplay fixture 独立覆盖。无约束 TOP/TOP 场景的零攻击已经定位为
+  `0x08025BC0` 原生“敌邻接数低者优先”：守方从 `(3,2)` 移到 `(4,2)` 后双方待机，
+  不是缺失 wrapper。Q09 现显式物化 `0x0803E8EC` bitmap，同步写入 exact current-city
+  work `+0x46..+0x61`，阻断守方五个空邻格而保留唯一敌占接触格；原生 selector 返回
+  `0xFF` 后进入既有攻击尾。实际 command cases
+  `11/11`、scene actions `30`、attacks `1`、moves `1`、expected `6/6`，manifest
+  `a906069046c89c8a5588418df40d60ded5d3c7a49133c37172ce5147460a4e3f`。
+- `0x08025BC0..0x08025F30` 的完整 body hash、22 个 BL、三个 direct caller、
+  `0x08025D94..0x08025DA8` 敌邻接比较和 `0x08025E8A..0x08025E9C` 友邻接比较 halfword
+  均进入 ROM audit；focused lower/higher matrix 与现有 route/runtime raw diff 全通过。
 - `gba_battle_resource_regression.py` 因本地提取素材
   `data/battle_terrain_resources/resource_02D.bin` 缺失而失败；不把该二进制素材提交
   到协作仓库。
@@ -1192,18 +1195,17 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   本轮未添加默认天气或清 pending 的 fallback。该审计在进入其他语言前停止，不能宣称
   四语言战争入口全绿。
 - 68 个根级脚本的 source py_compile 和 package import 均通过；package manifest
-  `scripts=68, expected=4/4`，deterministic zip 为 `3198127` bytes /
-  `321bdaa80375606970d62a18cd5e908528d26b5f6e2c682623082d4607b894fd`，manifest 为
-  `649d924eb6eb2425bf584ab296f786ded9af35ba85b39bf3d381fa358cea2a03`。
-- source-only entrypoint 当前完整矩阵为 `12/19`，manifest 为
-  `6c00062db5f510abcadb1380d8442aa85aa6a5f35f927d1a91aa4670c7d41d00`；
-  synthetic package import 为 `68/68`；本轮 matrix actual size/hash 为
-  `2410 / 27deed44c0e3bef0d404eb07f455d86fe53969e24a963bfa70abf33149aeec53`。
-  失败的七个入口是 `gba_quality_corpus.py`、
+  `scripts=68, expected=4/4`，deterministic zip 为 `3201144` bytes /
+  `ad7fa872d8b0811ab1b499e9b07d71833a5bf7e30202a670547d7276e87f7a53`，manifest 为
+  `7e1b5f2e5f9d86d9f9232b99a790643fc96e00e510c90851f2fb6c836165e1a7`。
+- source-only entrypoint 当前完整矩阵为 `13/19`，manifest 为
+  `7c2fcc3ce16ed2b9e7482725ea14ddb65a3c549716b6aa5944597fb0fb7fa357`；
+  synthetic package import 为 `68/68`；entrypoint matrix actual size/hash 为
+  `2409 / f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15`。
+  失败的六个入口是 `gba_quality_corpus.py`、
   `gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
   `gba_wram_snapshot_corpus.py`、`gba_save_payload_corpus.py` 和
-  `gba_manual_parity_regression.py`，以及 `gba_battle_ai_regression.py`；不得用缺省
-  fixture、错误 expected hash 或 fallback 让它们变绿。
+  `gba_manual_parity_regression.py`；不得用缺省 fixture 或 fallback 让它们变绿。
 - `battle_init_smoke()` 当前在既有 `city_toboku and city_sanzoku` 必填边界失败；
   `battle_contact_smoke()` 当前在既有
   `0x0805C194 requires a materialized linked-root id` 边界失败。两处都不在本轮决斗

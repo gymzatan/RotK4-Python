@@ -12027,10 +12027,18 @@ return step_cost
           remaining、`0x0804D5F8` 敌邻接、早停零 RNG、随机 row、首方向冻结、多步停止、
           无合法方向、executor `0/1` 返回和完整 runtime-A/B/global/route-work 差分。
       - `0x08025BC0(target, move_ctx)` = shared `MOVE_TO_ATACK_CHKMOVE` chooser
+        - ROM 静态边界为 `0x08025BC0..0x08025F30`，共 `0x370` bytes，SHA-256
+          `6eb89b746a881ccd8cb910f28197bd876c3f2dabeecb21f092a7ce1a6a1fb59e`
         - 目前已确认的 direct callers 有：
           - `0x08026A20`
           - `0x08026E82`
           - `0x0802705C`
+        - 22 个 BL 依次为 `0x0805C470, 0x0805C4A4, 0x0804D5A8, 0x0803F8D0,
+          0x0805B044, 0x0805A780, 0x0803F7B8, 0x0803E8EC, 0x0803E028,
+          0x0803EC88, 0x0805BA64, 0x0805C6D0, 0x0802E2A4, 0x0804D5F8,
+          0x0802E2A4, 0x0803EDA0, 0x0804D55C, 0x08071468, 0x0805A780,
+          0x0803F7B8, 0x08030F44, 0x08070924`；ROM audit 同时扫描全 ROM，确认没有
+          第四个 direct caller。
           - `0` = 成功挑到更优接敌格并完成移动，当前策略被消费
         - exact flow：
           - 输入为显式 `target` 与 caller 传入的 `move_ctx = 0x0804D658(current_selected, 0)`；
@@ -12054,6 +12062,10 @@ return step_cost
 
           - 候选通过后按三层 score / tie-break 挑 best cell：
             - `0x0804D5F8(x, y, 0)` 低者优先
+              - 直接指令证据：`0x08025D94 cmp` 后 `0x08025D96 bls` 仅让候选
+                `<= baseline` 继续，`0x08025D98` 把较大值送往 reject；
+                `0x08025DA6 cmp` 后 `0x08025DA8 bhs` 把相等值送往后续评分，严格较小值
+                在 `0x08025DAA` 开始保存并更新 baseline
               - 即 current-turn opposite-side local-neighbor count：
 
 ```text
@@ -12066,6 +12078,8 @@ current_side = 0x0803FF80(0x0200F450[2])
             - 同分时按 `terrain_base_table[terrain_type] + 0x0803EDA0(x, y)` 高者优先
             - 再同分时按 `0x0804D55C(x, y, 0)` 低者优先；相等时调用
               `0x08071468(0x19)`，通过才替换当前 best
+              - 直接指令证据：`0x08025E8A cmp -> 0x08025E8C blo` 选择严格较小值；
+                `0x08025E9A cmp -> 0x08025E9C bne` 拒绝非相等的较大值
               - `0x0804D55C(x, y, 0)` = current-turn same-side local-neighbor count：
 
 ```text
@@ -20099,7 +20113,7 @@ GBA ROM instead of Python-side procedural shells.
   根调度只接受 scratch `0x0200EFBE`，不再寻找最近敌军。focused raw diff 固定
   runtime-B `+0x0A/+0x0B/+0x16/+0x1A` 写入、runtime-A/global 不变与 route-work
   保留；friend-side `0x08026EC4` 双角色 wrapper 也已接入，ROM-anchored battle
-  gameplay 当前为 `110/110`。escape `0x08025F30` 也已执行原生
+  gameplay 当前为 `111/111`。escape `0x08025F30` 也已执行原生
   `0x08023A4C -> 0x0200EFD0 -> 0x080259EC -> 0x08030F44` 链，不再使用压力目标
   距离或 readiness refresh。current-cell `0x080260CC` 也已执行原生 calm/wind row、
   六项完整扫描、入口 readiness 返回、二次投影、`0x08030F44` 和失败后的
@@ -20107,13 +20121,14 @@ GBA ROM instead of Python-side procedural shells.
   `0x080248E4 -> 一斉 gate/helper/rebuild -> siege -> 0x08025BC0 -> 0x08028CF0`
   原生分流接入；无目标/siege 零写，移动、普通攻击和一斉分别由既有下层拥有
   route、damage、action-end 与 RNG，wrapper 不增加 fallback 或 cleanup。
-- 战场 COM 仍未整体闭合：其余攻击/计略 picker 和上层结束
-  语义仍开放。Q09 保持红色，当前实际为命令用例
-  `11/11`、scene actions `30`、attacks `0`。该双单位 TOP/TOP 场景不调用
-  `0x08026EC4`；首个 `defection` 的直接来源是已建模的根前检
-  `0x08022EE4 -> 0x08031CA8` promise-broken 分支，后续 move/wait 来自
-  `0x08026BA0/0x08027B3C`。不得再把 Q09 红项归因于 friend wrapper，也不能更新期望
-  hash 掩盖尚未解释的零攻击场景。
+- 战场 COM 仍未整体闭合：其余攻击/计略 picker 和上层结束语义仍开放。无约束双单位
+  TOP/TOP Q09 的零攻击已由 `0x08025BC0` 原生敌邻接数最小化解释：守方从 `(3,2)`
+  移到 `(4,2)` 后，后续由 `0x08027B3C` 待机；这不是 friend wrapper 或缺失攻击
+  fallback。验证夹具现在显式物化 `0x0803E8EC` bitmap，并同步写入 exact current-city
+  work `0x0200F3EC + 0x46..+0x61`，阻断守方五个空邻格并保留唯一敌占接触格，迫使
+  selector 原生返回 `0xFF` 后进入既有攻击尾。当前命令用例
+  `11/11`、scene actions `30`、attacks `1`、moves `1`、expected `6/6`，manifest
+  `a906069046c89c8a5588418df40d60ded5d3c7a49133c37172ce5147460a4e3f`。
 - `0x08022FA8` 的 post-precheck dispatch 已按 runtime-B battle class、
   current-work mode side 和 `selected == 0x0200EFBC` 三项精确分流；不再用
   linked-root identity 猜 TOP/ZAKO。root/五条 ladder 的完整 body、BL 与 direct

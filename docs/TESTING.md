@@ -146,7 +146,7 @@ runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture �
 `0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
 100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
 occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
-当前 battle 结果为 `110/110`。strategic full entry 本轮通过前 `225` 项后停在第 `226/227`
+当前 battle 结果为 `111/111`。strategic full entry 本轮通过前 `225` 项后停在第 `226/227`
 项 `audit_active_war_slot_launch_decision_0808f1d8`：夹具没有物化 exact `0x1F8` bytes
 `0x0200F450` current-battle work；严格实现拒绝长度 `0`，不得补零掩盖。candidate/move-contact fixture
 新增固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造候选顺序、
@@ -508,13 +508,13 @@ no-target wait、charge、cooperative、move consume、normal contact 和 siege 
 `0x080B7FAC -> 0x0805A924 -> 0x080BB178` 插入双方 root，并显式重放
 `0x08047770 -> 0x0805BDD0` active-head bit、`0x080969F0` 目标城市写入、
 `0x0804D1D4 -> 0x08023C08` direction-atlas reload 和
-`0x0804AA38 -> 0x08047578` fresh 初始化。当前 Q09 的 11 个 command case 全部通过，
-但 scene loop 为 30 个动作、0 次攻击，整体失败。该 TOP/TOP scene 不调用
-`0x08026EC4`；首个 defection 来自 `0x08022EE4 -> 0x08031CA8` promise-broken 根前检，
-随后一次 move 来自 `0x08026BA0`，28 次 wait 来自 `0x08027B3C`。不得更新 expected
-manifest/hash；本轮 matrix/scene actual SHA-256 为
-`898b54b726e39aafeaca8f706913d12cf432a437b5f63068fca061df2c15e01f` /
-`5214d4bdb5d5ac82598409e301b9355bf02a48b2de9caf2327ed029795cb51ea`。
+`0x0804AA38 -> 0x08047578` fresh 初始化。无约束相邻 TOP/TOP 场景会由
+`0x08025BC0` 选择敌邻接数更低的空格并脱离接触；focused audit 以 ROM 比较指令和
+lower/higher matrix 固定该行为。Q09 quality fixture 另显式物化 `0x0803E8EC` bitmap，
+同步写入 exact current-city work `+0x46..+0x61`，将守方五个空邻格置位、保留唯一
+敌占接触格，不添加默认攻击。当前 11 个 command case
+全部通过，scene loop 为 30 个动作、1 次攻击、1 次移动，expected `6/6`，manifest
+`a906069046c89c8a5588418df40d60ded5d3c7a49133c37172ce5147460a4e3f`。
 blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
 两次 RNG 和 occupancy rebuild，缺失 saved table 时仍严格拒绝，不得用 fresh 分支、
 零表或 fallback 代替。
@@ -634,12 +634,11 @@ exact `0x1F8`，短块不得被补零。回归同时把两个 legacy Optional �
 避免解释器的等价类型字符串表示改变 manifest。
 
 当前基线：save/schema `4/4`；source-only py_compile `68/68`、package import
-`68/68`、entrypoints `12/19`。原六项需要本地 fixture，另有
-`gba_battle_ai_regression.py` 因 scene loop 仍为 0 次攻击而失败；该夹具不经过
-`0x08026EC4`，不能再用 friend wrapper 解释红项。预期总返回码为 `1`，不能更新 expected
-hash。package reproducibility `4/4`，zip size `3198127`、SHA-256
-`321bdaa80375606970d62a18cd5e908528d26b5f6e2c682623082d4607b894fd`、manifest
-`649d924eb6eb2425bf584ab296f786ded9af35ba85b39bf3d381fa358cea2a03`。
+`68/68`、entrypoints `13/19`。Q09 已通过，剩余六项需要本地 fixture 或仍有既有
+期望边界；source-only 入口总返回码仍为 `1`。package reproducibility `4/4`，zip size
+`3201144`、SHA-256
+`ad7fa872d8b0811ab1b499e9b07d71833a5bf7e30202a670547d7276e87f7a53`、manifest
+`7e1b5f2e5f9d86d9f9232b99a790643fc96e00e510c90851f2fb6c836165e1a7`。
 `battle_ui_audit.py` 仍在简中 direct-wrapper `fire_stratagem` 的完整顺序夹具失败；
 `war_flow_ui_audit.py` 另在简中 `war_launch_result` 的
 `battle_resource_surface.terrain_summary.initial_weather_seed_pending` 失败；

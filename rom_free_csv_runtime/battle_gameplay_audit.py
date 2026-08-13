@@ -939,6 +939,19 @@ GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
         (0x08025B2C, 0x0805C6D0), (0x08025B4A, 0x0802E2A4),
         (0x08025B98, 0x0804D5F8),
     ),
+    0x08025BC0: (
+        (0x08025BD8, 0x0805C470), (0x08025C00, 0x0805C4A4),
+        (0x08025C20, 0x0804D5A8), (0x08025C4A, 0x0803F8D0),
+        (0x08025C7C, 0x0805B044), (0x08025CA8, 0x0805A780),
+        (0x08025CB4, 0x0803F7B8), (0x08025CD2, 0x0803E8EC),
+        (0x08025CEA, 0x0803E028), (0x08025D02, 0x0803EC88),
+        (0x08025D1C, 0x0805BA64), (0x08025D40, 0x0805C6D0),
+        (0x08025D62, 0x0802E2A4), (0x08025D80, 0x0804D5F8),
+        (0x08025DE4, 0x0802E2A4), (0x08025E18, 0x0803EDA0),
+        (0x08025E74, 0x0804D55C), (0x08025EA0, 0x08071468),
+        (0x08025EE8, 0x0805A780), (0x08025EF6, 0x0803F7B8),
+        (0x08025F04, 0x08030F44), (0x08025F14, 0x08070924),
+    ),
     0x08025F30: (
         (0x08025F36, 0x0803EF78), (0x08025F48, 0x0805C614),
         (0x08025F5C, 0x08023A4C), (0x08025F68, 0x0805A780),
@@ -1004,6 +1017,24 @@ GBA_BATTLE_ESCAPE_DIRECT_CALLERS = {
         0x08022DA2, 0x08022DF0, 0x08022E0A,
     ),
 }
+
+GBA_BATTLE_MOVE_SELECTOR_DIRECT_CALLERS = (
+    0x08026A20,
+    0x08026E82,
+    0x0802705C,
+)
+
+GBA_BATTLE_MOVE_SELECTOR_COMPARATOR_HALFWORDS = (
+    (0x08025D94, 0x4288),  # candidate enemy count cmp baseline
+    (0x08025D96, 0xD900),  # candidate <= baseline continues
+    (0x08025D98, 0xE08F),  # candidate > baseline rejects
+    (0x08025DA6, 0x4288),
+    (0x08025DA8, 0xD20C),  # candidate >= baseline enters equal-score path
+    (0x08025E8A, 0x4288),  # candidate friend count cmp baseline
+    (0x08025E8C, 0xD30F),  # candidate < baseline selects
+    (0x08025E9A, 0x4288),
+    (0x08025E9C, 0xD10D),  # unequal non-lower candidate rejects
+)
 
 GBA_BATTLE_ESCAPE_LITERAL_WORDS = (
     (0x08025F58, 0x0200FA3C),
@@ -2587,6 +2618,7 @@ def audit_battle_com_rom_function_anchors() -> None:
         0x08024A5C: 0x08024ACC,
         0x08024ACC: 0x08024B18,
         0x080259EC: 0x08025BC0,
+        0x08025BC0: 0x08025F30,
         0x08025F30: 0x080260CC,
         0x080260CC: 0x08026294,
         0x08026944: 0x08026A84,
@@ -2599,6 +2631,23 @@ def audit_battle_com_rom_function_anchors() -> None:
             raise AssertionError(
                 f"0x{start_addr:08X} move/contact BL order mismatch: "
                 f"{actual_calls} != {expected_calls}"
+            )
+    move_selector_callers: list[int] = []
+    for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2):
+        if _thumb_bl_target(rom, call_site) == 0x08025BC0:
+            move_selector_callers.append(int(call_site))
+    if tuple(move_selector_callers) != GBA_BATTLE_MOVE_SELECTOR_DIRECT_CALLERS:
+        raise AssertionError(
+            "0x08025BC0 move-selector direct callers mismatch: "
+            f"{tuple(move_selector_callers)} != {GBA_BATTLE_MOVE_SELECTOR_DIRECT_CALLERS}"
+        )
+    for addr, expected_halfword in GBA_BATTLE_MOVE_SELECTOR_COMPARATOR_HALFWORDS:
+        offset = int(addr) - GBA_ROM_BASE
+        actual_halfword = int.from_bytes(rom[offset:offset + 2], 'little')
+        if actual_halfword != int(expected_halfword):
+            raise AssertionError(
+                f"0x{addr:08X} move-selector comparator mismatch: "
+                f"0x{actual_halfword:04X} != 0x{int(expected_halfword):04X}"
             )
     escape_callers: dict[int, list[int]] = {
         target: [] for target in GBA_BATTLE_ESCAPE_DIRECT_CALLERS
@@ -13102,6 +13151,62 @@ def audit_battle_ai_contact_relation_and_move_selector_0802cb60_08025bc0() -> No
     action_end = dict(move_result.get("action_end_tail", {}) or {})
     if tuple(xy_write.get("before_xy", ())) != (5, 5) or int(action_end.get("after_readiness", -1)) != 0:
         raise AssertionError(f"0x08025BC0 XY/action-end tail drifted\n{applied}")
+
+
+def audit_battle_ai_move_selector_enemy_count_minimization_08025bc0() -> None:
+    fx = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(fx.battle, 0)
+    flat_low = bytes([1] * GBA_BATTLE_CELL_COUNT)
+    fx.battle.terrain_low_layer = flat_low
+    _place_unit(fx.state, fx.actor, fx.actor_unit, 5, 5, troops=1000, unit_type=0)
+    target_projection = gba_battle_project_neighbor(flat_low, 5, 5, 1, mode=1)
+    if not bool(target_projection.get("ok", False)):
+        raise AssertionError(f"0x08025BC0 minimization fixture projection failed: {target_projection}")
+    _place_unit(
+        fx.state,
+        fx.target,
+        fx.target_unit,
+        int(target_projection["x"]),
+        int(target_projection["y"]),
+        troops=1000,
+        unit_type=0,
+    )
+    rng.set_seed32(0x25BC0)
+    selector = battle_loop_module._battle_ai_move_to_contact_selector_08025bc0(
+        fx.state,
+        fx.battle,
+        fx.actor,
+        fx.actor_unit,
+        fx.target,
+        fx.target_unit,
+        1,
+    )
+    rows = tuple(dict(row) for row in tuple(selector.get("scan_rows", ()) or ()))
+    lower_rows = tuple(row for row in rows if str(row.get("reason", "")) == "enemy_count_strictly_lower")
+    higher_rows = tuple(row for row in rows if str(row.get("reason", "")) == "enemy_count_gt_baseline")
+    if not lower_rows or not higher_rows:
+        raise AssertionError(f"0x08025BC0 did not expose both lower-select and higher-reject branches\n{selector}")
+    first_lower = lower_rows[0]
+    if (
+        int(first_lower.get("enemy_baseline_before", -1)) != 1
+        or int(first_lower.get("enemy_count_0804d5f8", -1)) != 0
+        or not bool(first_lower.get("selected", False))
+    ):
+        raise AssertionError(f"0x08025BC0 lower enemy-count candidate was not selected\n{selector}")
+    if not any(
+        int(row.get("enemy_baseline_before", -1)) == 0
+        and int(row.get("enemy_count_0804d5f8", -1)) == 1
+        and not bool(row.get("selected", True))
+        for row in higher_rows
+    ):
+        raise AssertionError(f"0x08025BC0 higher enemy-count candidate was not rejected\n{selector}")
+    if (
+        int(selector.get("move_ctx_enemy_baseline_entry", -1)) != 1
+        or not bool(selector.get("selected", False))
+        or int(selector.get("return_value", 0xFF)) != 0
+        or (int(selector.get("selected_x", -1)), int(selector.get("selected_y", -1))) == (5, 5)
+    ):
+        raise AssertionError(f"0x08025BC0 enemy-count minimization did not consume movement\n{selector}")
 
 
 def audit_battle_ai_root_target_0200efbe_no_nearest_fallback() -> None:
@@ -26581,6 +26686,10 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     (
         "battle_ai_contact_relation_and_move_selector_0802cb60_08025bc0",
         audit_battle_ai_contact_relation_and_move_selector_0802cb60_08025bc0,
+    ),
+    (
+        "battle_ai_move_selector_enemy_count_minimization_08025bc0",
+        audit_battle_ai_move_selector_enemy_count_minimization_08025bc0,
     ),
     (
         "battle_ai_escape_step_cost_and_route_080259ec_08025f30",
