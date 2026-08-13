@@ -542,13 +542,17 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   前短路，比较分支才按 candidate compare、新 winner reload 的原生顺序延迟读取，
   `100/100` fixture 固定四次调用。`0x080580EE..0x08058112` 精确字节证明 selector
   成功后只清首轮 flag 并回到 fresh-head 读取，不存在 metric 专属终止 gate。父链预检
-  不缓存目标；连续 dynamic suffix 已接入：nonterminal dynamic root 必须 live mark `1`，
-  后续 root 必须继续走 dynamic branch。三 root fixture 固定预检 `100/105 -> city 24`，
+  不缓存目标；nonterminal dynamic root 必须 live mark `1`，下一颗 fresh root 独立
+  重建候选表，可继续 dynamic，也可转唯一候选、首个 tag `0x0A` 或零候选。三 root
+  consecutive-dynamic fixture 固定预检 `100/105 -> city 24`，
   首 root 后 `107/105 -> city 22`，第一 dynamic 结算后 `114/105 -> city 22`，最终
   `121/105`；fresh heads `[16,179,FFFF]`、`r3=[1,1]`、三次 RNG、结果 `00 02`
   和 route 不变均已固定。`0x08058BAC` class-0 current-root 桥复用同一 apply tail 并写
-  `01 02`。末 root supply 失败与 dynamic→stable mixed 分支均由父级原子预演保持零写；
-  dynamic 后转唯一候选/tag `0x0A`/无城等 mixed successor 仍开放，不能默认目标或退场。
+  `01 02`。mixed matrix 另固定 dynamic→tag `0x0A`、different-owner
+  dynamic→single neutral、dynamic→terminal ordinary/force-head no-city 和
+  dynamic→nonterminal ordinary no-city→terminal；无城项不 action-end、不 pursuit、
+  不推进 RNG，neutral 项只经原生 settlement 转属。末 root supply 失败由父级原子预演
+  保持首 root、successor、result、RNG 与 route 零写，不能默认目标或退场。
   class `1/2/4/5` focused raw matrix 的 no-city 子矩阵已逐类覆盖 actor 为/不为
   所属势力首将；selected-city、support、取消与 supply 子矩阵使用 ordinary actor。
   全矩阵固定 runtime-B class、current-city mode head、
@@ -656,8 +660,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 仍需精确证明并接入：
 
-- `0x0805815C` 父链内 dynamic 后转 stable/tag-`0x0A`/无城等 mixed successor，
-  `0x0804B7F4` 出阵 editor/materialize 和其余 primary 下层结果本体；
+- `0x0805815C` 父链内 resource-carry、同一 root 在 preflight/commit 间改变 live
+  selector family，`0x0804B7F4` 出阵 editor/materialize 和其余 primary 下层结果本体；
   C200/C3FC/BD8C/BC54/32EF0/2C85C 连续控制桥、32EF0 的 11 个顶层 wrapper、
   落雷 raw slot 7 与 2C85C 七个 handler 已接入，不能据此宣称 primary 行动选择或
   战场 COM 已闭合。

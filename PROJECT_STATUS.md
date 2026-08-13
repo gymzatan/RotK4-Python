@@ -62,7 +62,7 @@
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map、移动、显式可选接触确认与目标选择 | mid-step 接触 UI 时点和每个 transient state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、精确攻门、撤退、结算 | 其余 handler 的完整地址覆盖 |
-| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、fresh blocked-city `0x080AA790 -> 0x080414EC -> 0x080476C0` raw 恢复、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触 (occupancy deployed units only) 及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20 -> 0x0805E788` class `1/2/3/4/5` 人工取消/选城/通用无城 apply 及 bit20 当前 mode→自动/委任或人工 non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任及 `0x08058064` 多次提示/fresh-head 父循环、`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08 -> 0x0805DD80 -> 0x0805DBFC` linked-root 手动/自动可见继任、既有同模式后继与 bit/init/fresh-head 重建、`0x08023780` 稳定候选顺序、`0x0805DBFC` count==0 零 active candidate 已判定为原生错误状态、officer runtime-B record/table 镜像同步、appear-bushou 兵力投影同步、`0x080588EC` 待機武将退却、TAIKI 与结果转换已接入并有 ROM fixture | mixed successor、出阵 editor、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
+| 战场 COM | 调度边界局部闭合、子系统级开放 | `SET_TURNTBL`、mode/readiness 初始化、fresh blocked-city `0x080AA790 -> 0x080414EC -> 0x080476C0` raw 恢复、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触 (occupancy deployed units only) 及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20 -> 0x0805E788` class `1/2/3/4/5` 人工取消/选城/通用无城 apply、dynamic→single/tag-`0x0A`/no-city mixed successor 及 bit20 当前 mode→自动/委任或人工 non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任及 `0x08058064` 多次提示/fresh-head 父循环、`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08 -> 0x0805DD80 -> 0x0805DBFC` linked-root 手动/自动可见继任、既有同模式后继与 bit/init/fresh-head 重建、`0x08023780` 稳定候选顺序、`0x0805DBFC` count==0 零 active candidate 已判定为原生错误状态、officer runtime-B record/table 镜像同步、appear-bushou 兵力投影同步、`0x080588EC` 待機武将退却、TAIKI 与结果转换已接入并有 ROM fixture | resource-carry、同一 root live selector-family 漂移、出阵 editor、决战 continuation、完整 action class/目标/撤退/RNG 对等 |
 | Save/load 与 RNG continuation | 已实现并有回归覆盖 | runtime save/load 和 RNG seed 恢复 | 完整卡带 storage/UI 对等 |
 | 文本/localization/UI presenter | 已实现且许多局部闭合 | 多语言 runtime 和许多已解码 presenter helper | 完整 frame/input/DMA/VRAM 等价 |
 | 玩家可见事件日志 | 子系统级开放 | 部分 annual 和 strategic event 已记录 | 全部可见事件、干净 schema、无诊断泄漏 |
@@ -701,8 +701,10 @@ runtime 结果。
   `121/105`，实际目标两次从预检 city `24` 改为 live city `22`；fresh heads
   `[16,179,FFFF]`、后继 `r3=[1,1]`、三次 pursuit RNG 和结果 `00 02` 均固定。
   `0x08058BAC` class-0 current-root 入口复用相同 apply tail 并写 `01 02`。末 root supply
-  失败及 dynamic→stable mixed 分支由 state-copy 预演保证首 root/result/RNG 零写；
-  dynamic 后转 stable/tag-`0x0A`/无城的 mixed successor 仍开放。
+  失败由 state-copy 预演保证首 root/result/RNG 零写。dynamic 后转 stable/tag-`0x0A`/
+  无城的 mixed successor 已按 fresh root 独立 selector 接入：矩阵覆盖 same-owner tag、
+  different-owner 单一中立候选、terminal ordinary/force-head no-city、nonterminal
+  ordinary no-city 以及 supply 原子拒绝；不缓存 target、metric row 或 selector family。
 - class `1/2/4/5` focused raw matrix 的 no-city 子矩阵已逐类覆盖 actor 为/不为
   所属势力首将；selected-city、support、取消与 supply 子矩阵使用 ordinary actor。
   全矩阵固定 runtime-B `+0x1A` class、
@@ -813,8 +815,8 @@ runtime 结果。
 
 开放的子系统行为：
 
-- `0x0805815C` 父链内 dynamic 后转 stable/tag-`0x0A`/无城等 mixed successor，
-  `0x0804B7F4`
+- `0x0805815C` 父链内 resource-carry、同一 root 在 preflight/commit 间改变 live
+  selector family，`0x0804B7F4`
   出阵 editor/materialize 和其余 primary 下层结果本体；C3FC 的
   executable C200/BD8C/BC54/32EF0/2C85C 桥、32EF0 的 11 个顶层 wrapper、落雷
   raw slot 7 与 2C85C 七个 handler 已接入，但 primary 下层未因此整体闭合。
@@ -987,7 +989,8 @@ runtime 结果。
   visibility-grid/finalize apply、`0x0800947C` 非首将城头深分支、异 owner非空城不
   转属、同 mode 双 root 的 fresh-head/selector `r3=0,1`/连续 RNG/连续城市结算、
   两颗连续 dynamic successor 的 live metric 重选、fresh heads `16,179,FFFF`、
-  `0x08058BAC` class-0 共享桥和 mixed/supply 原子拒绝、
+  `0x08058BAC` class-0 共享桥、dynamic→single/tag-`0x0A`/no-city mixed matrix 和
+  supply 原子拒绝、
   第二 root terminal mark `0` apply、different-owner terminal no-city 的
   `0x08057CB8 -> 0x08057A20 -> 0x0805E618` 零 action-end/零 pursuit/零 RNG、
   两类 supply/non-terminal 原子拒绝、empty ring、非空 mode-4 terminal support、

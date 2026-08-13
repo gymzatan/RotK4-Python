@@ -405,8 +405,12 @@ winner reload 断言四次 live-table 读取的候选、用途和值。单候选
 `114/105` 与 `121/105`。必须断言 `0x080580EE..0x08058112` 精确控制字节、fresh heads
 `[16,179,FFFF]`、后继 `r3=[1,1]`、两次 preflight/live target 不同、恰有三次
 `rand(100)`、route-work 不变和最终 `00 02`；`0x08058BAC` class-0 桥必须得到
-`01 02`，末 successor supply bit 与 dynamic→stable mixed 分支必须令真实父链全部
-零变化。
+`01 02`。mixed successor matrix 必须允许每颗 fresh root 独立重选 selector family：
+覆盖 dynamic→tag `0x0A`、different-owner dynamic→single neutral、
+dynamic→terminal ordinary/force-head no-city 和 dynamic→nonterminal ordinary
+no-city→terminal；固定 fresh head、`r3`、owner、target、mark、action-end、pursuit、
+RNG、result、route 和原生 settlement。末 successor supply bit 必须令真实父链全部
+零变化；不得把它改成默认目标、沿用前一 target 或人为 family gate。
 当前格 run-away、primary shared retreat 和 MAKE_AWAY 的中立候选 fixture 必须同时
 写 city 对象 owner、city raw record `+0x18` 和整张 raw table；不允许用仅修改
 高层 `force_id` 的不一致状态测试 `0x080A8960/0x080A8724`。

@@ -7646,7 +7646,6 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                         mode_seen = {int(actor_id)}
                         mode_queue = list(successor_mode_order)
                         seed_cursor = int(manual_rng_seed_after)
-                        dynamic_metric_chain_started = False
                         try:
                             while mode_queue:
                                 mode_current = int(mode_queue[0])
@@ -7830,11 +7829,6 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                 )
                                 selected_id = int(selector.get('selected_city_id', 0xFF)) & 0xFF
                                 if selected_id == 0xFF:
-                                    if dynamic_metric_chain_started:
-                                        raise ValueError(
-                                            '0x08058064 dynamic-metric root followed by a '
-                                            'no-city successor remains outside this boundary'
-                                        )
                                     next_force_head = (
                                         _battle_ai_is_force_head_officer_08009040(
                                             state,
@@ -7933,20 +7927,14 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                     })
                                     mode_queue = list(mode_order_after_apply)
                                     continue
-                                if next_owner != actor_owner:
-                                    raise ValueError(
-                                        f'0x08058064 successor root {mode_current} with '
-                                        'different owner selected a city; cross-owner city '
-                                        'apply remains outside this boundary'
-                                    )
                                 selected_next_city, selected_next_owner = checked_city_owner(
                                     selected_id
                                 )
-                                if selected_next_owner != next_owner:
+                                if selected_next_owner not in (next_owner, 0xFF):
                                     raise ValueError(
                                         f'0x08058064 successor root {mode_current} selected '
-                                        'a non-owned or neutral city; mutable ownership path '
-                                        'remains outside this boundary'
+                                        f'city owner {selected_next_owner}; expected own '
+                                        f'force {next_owner} or neutral 0xFF'
                                     )
                                 picker = dict(selector.get('auto_picker_08057944', {}) or {})
                                 picker_reason = str(picker.get('reason', ''))
@@ -7955,7 +7943,9 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                         'officer_id': int(mode_current),
                                         'unit': next_unit,
                                         'owner_force_08006f48': int(next_owner),
-                                        'same_owner_as_first_root': True,
+                                        'same_owner_as_first_root': bool(
+                                            next_owner == actor_owner
+                                        ),
                                         'selected_city_id': int(selected_id),
                                         'selected_city_owner_080a8960': int(
                                             selected_next_owner
@@ -7985,18 +7975,8 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                             )
                                         ),
                                     })
-                                    dynamic_metric_chain_started = bool(
-                                        dynamic_metric_chain_started
-                                        or raw_mode_next != 0xFFFF
-                                    )
                                     mode_queue = list(mode_queue[1:])
                                     continue
-                                if dynamic_metric_chain_started:
-                                    raise ValueError(
-                                        '0x08058064 dynamic-metric root followed by a '
-                                        f'non-metric successor branch {picker_reason!r} remains '
-                                        'outside this boundary'
-                                    )
                                 if picker_reason not in ('single_candidate', 'first_tag_0x0a'):
                                     raise ValueError(
                                         f'0x08058064 successor root {mode_current} uses mutable '
@@ -8093,7 +8073,9 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                                     'officer_id': int(mode_current),
                                     'unit': next_unit,
                                     'owner_force_08006f48': int(next_owner),
-                                    'same_owner_as_first_root': True,
+                                    'same_owner_as_first_root': bool(
+                                        next_owner == actor_owner
+                                    ),
                                     'selected_city_id': int(selected_id),
                                     'selected_city_owner_080a8960': int(selected_next_owner),
                                     'selector_08057aa8': dict(selector),
@@ -8426,6 +8408,30 @@ def gba_battle_player_unit_no_city_exit_0805815c(
             for row in manual_next_root_preflights
             if bool(row.get('dynamic_metric_selector_08057944', False))
         )
+        successor_selector_families = tuple(
+            (
+                'no_city'
+                if int(row.get('selected_city_id', 0xFF)) == 0xFF
+                else str(
+                    dict(
+                        dict(row.get('selector_08057aa8', {}) or {}).get(
+                            'auto_picker_08057944',
+                            {},
+                        )
+                        or {}
+                    ).get('reason', '')
+                )
+            )
+            for row in manual_next_root_preflights
+        )
+        mixed_successor_selector_families = tuple(
+            (successor_selector_families[index - 1], family)
+            for index, family in enumerate(successor_selector_families)
+            if index > 0
+            and successor_selector_families[index - 1]
+            == 'max_080a8724_metric_last_tie'
+            and family != 'max_080a8724_metric_last_tie'
+        )
         parent_preflight_reasons = tuple(
             reason
             for reason, present in (
@@ -8477,6 +8483,10 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 (
                     'same_mode_successor_dynamic_metric',
                     bool(dynamic_successor_metric),
+                ),
+                (
+                    'mixed_successor_selector_families',
+                    bool(mixed_successor_selector_families),
                 ),
             )
             if present
@@ -8597,6 +8607,12 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 ),
                 'dynamic_successor_metric_officer_ids': tuple(
                     dynamic_successor_metric
+                ),
+                'successor_selector_families': tuple(
+                    successor_selector_families
+                ),
+                'mixed_successor_selector_family_transitions': tuple(
+                    mixed_successor_selector_families
                 ),
                 'rng_seed_before': int(parent_seed_before),
                 'rng_seed_after_trial': int(parent_preflight_rng_seed_after),
@@ -9016,11 +9032,11 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                     selected_now
                 )
                 successor_owner = int(preflight['owner_force_08006f48'])
-                if selected_owner_now != successor_owner:
+                if selected_owner_now not in (successor_owner, 0xFF):
                     raise ValueError(
                         f'0x08057944 successor {expected_root_id} selected city '
-                        f'{selected_now} owner {selected_owner_now}, expected '
-                        f'{successor_owner}'
+                        f'{selected_now} owner {selected_owner_now}, expected own '
+                        f'force {successor_owner} or neutral 0xFF'
                     )
                 dynamic_rng_before = int(rng.get_seed32())
                 dynamic_scan = _battle_ai_retreat_pursuit_scan_0805746c(
@@ -9136,6 +9152,11 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                         expected_city_id
                     ),
                     'live_selected_city_id': int(selected_now),
+                    'owner_force_08006f48': int(successor_owner),
+                    'same_owner_as_first_root': bool(
+                        preflight.get('same_owner_as_first_root', False)
+                    ),
+                    'selected_city_owner_080a8960': int(selected_owner_now),
                     'target_changed_after_prior_apply': bool(
                         selected_now != expected_city_id
                     ),
@@ -9153,6 +9174,16 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                     'city_apply_0805746c': dict(apply_trace),
                 })
                 continue
+            _stable_selected_city, stable_selected_owner_now = checked_city_owner(
+                expected_city_id
+            )
+            stable_successor_owner = int(preflight['owner_force_08006f48'])
+            if stable_selected_owner_now not in (stable_successor_owner, 0xFF):
+                raise ValueError(
+                    f'0x08057944 stable successor {expected_root_id} selected city '
+                    f'{expected_city_id} owner {stable_selected_owner_now}, expected '
+                    f'own force {stable_successor_owner} or neutral 0xFF'
+                )
             apply_trace = _battle_retreat_city_writeback_from_scan_0805746c(
                 state,
                 battle,
@@ -9160,7 +9191,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 next_unit,
                 battle_class,
                 expected_city_id,
-                int(preflight['selected_city_owner_080a8960']),
+                int(stable_selected_owner_now),
                 dict(preflight['pursuit_scan']),
                 tuple(preflight['linked_scan_ids']),
                 tuple(preflight['linked_scan_marks']),
@@ -9208,6 +9239,14 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                         False,
                     )
                 ),
+                'owner_force_08006f48': int(stable_successor_owner),
+                'same_owner_as_first_root': bool(
+                    preflight.get('same_owner_as_first_root', False)
+                ),
+                'selected_city_owner_080a8960': int(
+                    stable_selected_owner_now
+                ),
+                'branch': 'stable_08057944_city_apply_0805746c',
                 'city_apply_0805746c': dict(apply_trace),
             })
 
@@ -9278,6 +9317,12 @@ def gba_battle_player_unit_no_city_exit_0805815c(
                 for row in manual_successor_prompt_preflights
             ),
             'successor_root_applies': tuple(next_root_applies),
+            'successor_selector_families': tuple(
+                successor_selector_families
+            ),
+            'mixed_successor_selector_family_transitions': tuple(
+                mixed_successor_selector_families
+            ),
             'same_side_support_heads_before_runner': tuple(final_support_heads),
             'same_side_support_runner_called': True,
             'same_side_support_runner_trace': dict(support_trace),
@@ -9627,7 +9672,7 @@ def gba_battle_player_unit_no_city_exit_0805815c(
         'excluded_open_branches': (
             (
                 '0x08057D54_human_nondelegated_other_results',
-                '0x08058064_linked_replacement_or_dynamic_to_nonmetric_successor',
+                '0x08058064_linked_replacement_or_live_selector_family_divergence',
             ) if bit20_nonzero else ('0x0805815C_bit_0x20_nonzero_other_paths',)
         ) + (
             '0x08058E28',

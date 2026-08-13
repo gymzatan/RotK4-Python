@@ -19041,40 +19041,538 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     )
     metric_mixed_second.gba_runtime_a_raw_record = bytes(metric_mixed_a)
     metric_mixed_second.status_b09 = int(metric_mixed_first_city_id)
-    metric_mixed_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+    metric_mixed_ids = tuple(
+        int(row[0].id) for row in metric_mixed_fx.defenders[1:3]
+    )
+    metric_mixed_rng_before = int(rng.get_seed32())
+    metric_mixed_route_before = repr((
+        metric_mixed_fx.battle.route_score_grid,
+        metric_mixed_fx.battle.route_reverse_dir_buffer,
+        metric_mixed_fx.battle.route_work_snapshot,
+        metric_mixed_fx.battle.last_route_build,
+    ))
+    metric_mixed_trace = gba_battle_player_unit_no_city_exit_0805815c(
         metric_mixed_fx.state,
         metric_mixed_fx.battle,
+        int(metric_mixed_fx.target.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=metric_mixed_first_city_id,
     )
-    try:
-        gba_battle_player_unit_no_city_exit_0805815c(
-            metric_mixed_fx.state,
-            metric_mixed_fx.battle,
-            int(metric_mixed_fx.target.id),
+    metric_mixed_applies = tuple(
+        metric_mixed_trace.get('successor_root_applies_08058064', ()) or ()
+    )
+    metric_mixed_loop = dict(
+        metric_mixed_trace.get('unit_loop_08058064', {}) or {}
+    )
+    metric_mixed_atomic = dict(
+        metric_mixed_trace.get('atomic_parent_preflight_08058064', {}) or {}
+    )
+    metric_mixed_preflight_reasons = tuple(
+        dict(dict(row).get('selector_08057aa8_preflight', {}) or {}).get(
+            'auto_picker_08057944',
+            {},
+        ).get('reason')
+        for row in metric_mixed_applies
+    )
+    metric_mixed_live_reasons = tuple(
+        dict(dict(row).get('selector_08057aa8_rechecked', {}) or {}).get(
+            'auto_picker_08057944',
+            {},
+        ).get('reason')
+        for row in metric_mixed_applies
+    )
+    metric_mixed_live_cities = tuple(
+        int(
+            dict(dict(row).get('selector_08057aa8_rechecked', {}) or {}).get(
+                'selected_city_id',
+                -1,
+            )
+        )
+        for row in metric_mixed_applies
+    )
+    metric_mixed_route_after = repr((
+        metric_mixed_fx.battle.route_score_grid,
+        metric_mixed_fx.battle.route_reverse_dir_buffer,
+        metric_mixed_fx.battle.route_work_snapshot,
+        metric_mixed_fx.battle.last_route_build,
+    ))
+    if (
+        tuple(
+            dict(row).get('branch') for row in metric_mixed_applies
+        ) != (
+            'live_metric_08057944_city_apply_0805746c',
+            'stable_08057944_city_apply_0805746c',
+        )
+        or metric_mixed_preflight_reasons
+        != ('max_080a8724_metric_last_tie', 'first_tag_0x0a')
+        or metric_mixed_live_reasons != metric_mixed_preflight_reasons
+        or tuple(
+            metric_mixed_loop.get('fresh_head_reads_after_first_apply', ()) or ()
+        ) != metric_mixed_ids + (0xFFFF,)
+        or tuple(metric_mixed_loop.get('successor_selector_r3_sequence', ()) or ())
+        != (1, 1)
+        or tuple(metric_mixed_loop.get('successor_selector_families', ()) or ())
+        != metric_mixed_live_reasons
+        or tuple(
+            metric_mixed_loop.get(
+                'mixed_successor_selector_family_transitions',
+                (),
+            )
+            or ()
+        ) != (('max_080a8724_metric_last_tie', 'first_tag_0x0a'),)
+        or tuple(
+            tuple(
+                dict(dict(row).get('city_apply_0805746c', {}) or {}).get(
+                    'linked_scan_marks',
+                    (),
+                )
+                or ()
+            )
+            for row in metric_mixed_applies
+        ) != ((1, 0, 0), (1, 0, 0))
+        or len(set(metric_mixed_live_cities)) != 1
+        or tuple(
+            metric_mixed_atomic.get('successor_selector_families', ()) or ()
+        ) != metric_mixed_live_reasons
+        or 'mixed_successor_selector_families'
+        not in tuple(metric_mixed_atomic.get('reasons', ()) or ())
+        or not bool(metric_mixed_atomic.get('preflight_commit_rng_match', False))
+        or tuple(
+            dict(
+                metric_mixed_trace.get(
+                    'result_state_write_0200f450_5_6',
+                    {},
+                )
+                or {}
+            ).get('after', ())
+            or ()
+        ) != (0, 2)
+        or int(rng.get_seed32())
+        != _rng_seed_after_calls(metric_mixed_rng_before, 2)
+        or metric_mixed_route_after != metric_mixed_route_before
+    ):
+        raise AssertionError(
+            '0x08058064 dynamic-to-tag-0x0A successor mismatch: '
+            f'{metric_mixed_trace}'
+        )
+
+    def set_successor_owner(
+        fixture: BattleFixture,
+        successor: Any,
+        successor_unit: Any,
+        owner_force_id: int,
+    ) -> None:
+        successor_id = int(successor.id)
+        runtime_a = bytearray(bytes(fixture.state.gba_officer_runtime_a_table_raw))
+        start = (successor_id - 1) * 0x14
+        record = bytearray(runtime_a[start:start + 0x14])
+        record[0x0A] = int(owner_force_id) & 0xFF
+        runtime_a[start:start + 0x14] = record
+        fixture.state.gba_officer_runtime_a_table_raw = bytes(runtime_a)
+        successor.gba_runtime_a_raw_record = bytes(record)
+        successor.force_id = int(owner_force_id)
+        successor_unit.force_id = int(owner_force_id)
+
+    def set_city_owner(fixture: BattleFixture, city_id: int, owner_force_id: int) -> None:
+        city = fixture.state.get_city(int(city_id))
+        if city is None:
+            raise AssertionError(f'0x08058064 mixed fixture city {city_id} missing')
+        city_table = bytearray(bytes(fixture.state.gba_city_runtime_table_raw))
+        raw = bytearray(bytes(city.gba_runtime_raw_record))
+        raw[0x18] = int(owner_force_id) & 0xFF
+        city.gba_runtime_raw_record = bytes(raw)
+        city.force_id = -1 if int(owner_force_id) == 0xFF else int(owner_force_id)
+        start = int(city_id) * 0x5C
+        city_table[start:start + 0x5C] = raw
+        fixture.state.gba_city_runtime_table_raw = bytes(city_table)
+
+    (
+        metric_single_fx,
+        _metric_single_first,
+        _metric_single_first_unit,
+        metric_single_first_city_id,
+        metric_single_second_city_id,
+    ) = prepare_metric_successor_fixture(
+        105,
+        100,
+        successor_root_count=2,
+    )
+    metric_single_rows = tuple(metric_single_fx.defenders[1:3])
+    metric_single_ids = tuple(int(row[0].id) for row in metric_single_rows)
+    metric_single_owner = int(metric_single_fx.battle.attacker_force_id)
+    if metric_single_owner == int(metric_single_fx.target.force_id):
+        raise AssertionError('0x08058064 mixed single-candidate owners are identical')
+    set_successor_owner(
+        metric_single_fx,
+        metric_single_rows[1][0],
+        metric_single_rows[1][1],
+        metric_single_owner,
+    )
+    set_city_owner(metric_single_fx, metric_single_second_city_id, 0xFF)
+    metric_single_current_city = metric_single_fx.state.get_city(
+        int(metric_single_fx.battle.current_battle_city_id)
+    )
+    if metric_single_current_city is None:
+        raise AssertionError('0x08058064 mixed single current city missing')
+    for city_id in tuple(metric_single_current_city.connected_cities):
+        if int(city_id) != int(metric_single_second_city_id):
+            set_city_owner(
+                metric_single_fx,
+                int(city_id),
+                int(metric_single_fx.target.force_id),
+            )
+    metric_single_rng_before = int(rng.get_seed32())
+    metric_single_route_before = repr((
+        metric_single_fx.battle.route_score_grid,
+        metric_single_fx.battle.route_reverse_dir_buffer,
+        metric_single_fx.battle.route_work_snapshot,
+        metric_single_fx.battle.last_route_build,
+    ))
+    metric_single_trace = gba_battle_player_unit_no_city_exit_0805815c(
+        metric_single_fx.state,
+        metric_single_fx.battle,
+        int(metric_single_fx.target.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=metric_single_first_city_id,
+    )
+    metric_single_applies = tuple(
+        metric_single_trace.get('successor_root_applies_08058064', ()) or ()
+    )
+    metric_single_families = tuple(
+        dict(dict(row).get('selector_08057aa8_rechecked', {}) or {}).get(
+            'auto_picker_08057944',
+            {},
+        ).get('reason')
+        for row in metric_single_applies
+    )
+    metric_single_atomic = dict(
+        metric_single_trace.get('atomic_parent_preflight_08058064', {}) or {}
+    )
+    metric_single_second_apply = (
+        dict(metric_single_applies[1]) if len(metric_single_applies) > 1 else {}
+    )
+    metric_single_second_city_apply = dict(
+        metric_single_second_apply.get('city_apply_0805746c', {}) or {}
+    )
+    metric_single_second_city = metric_single_fx.state.get_city(
+        metric_single_second_city_id
+    )
+    metric_single_route_after = repr((
+        metric_single_fx.battle.route_score_grid,
+        metric_single_fx.battle.route_reverse_dir_buffer,
+        metric_single_fx.battle.route_work_snapshot,
+        metric_single_fx.battle.last_route_build,
+    ))
+    if (
+        len(metric_single_applies) != 2
+        or metric_single_families
+        != ('max_080a8724_metric_last_tie', 'single_candidate')
+        or tuple(dict(row).get('branch') for row in metric_single_applies)
+        != (
+            'live_metric_08057944_city_apply_0805746c',
+            'stable_08057944_city_apply_0805746c',
+        )
+        or tuple(
+            dict(dict(row).get('selector_08057aa8_rechecked', {}) or {}).get(
+                'selected_city_id',
+                -1,
+            )
+            for row in metric_single_applies
+        ) != (metric_single_first_city_id, metric_single_second_city_id)
+        or tuple(
+            bool(dict(row).get('same_owner_as_first_root', True))
+            for row in metric_single_applies
+        ) != (True, False)
+        or int(metric_single_second_apply.get('owner_force_08006f48', -1))
+        != metric_single_owner
+        or int(
+            metric_single_second_apply.get('selected_city_owner_080a8960', -1)
+        ) != 0xFF
+        or tuple(
+            tuple(dict(dict(row).get('city_apply_0805746c', {}) or {}).get('linked_scan_marks', ()) or ())
+            for row in metric_single_applies
+        ) != ((1, 0, 0), (1, 0, 0))
+        or not bool(
+            metric_single_second_city_apply.get(
+                'selected_city_neutral_080aa7c8',
+                False,
+            )
+        )
+        or metric_single_second_city is None
+        or int(metric_single_second_city.force_id) != metric_single_owner
+        or int(metric_single_rows[1][0].city_id) != metric_single_second_city_id
+        or tuple(
+            metric_single_atomic.get('successor_selector_families', ()) or ()
+        ) != metric_single_families
+        or tuple(
+            metric_single_atomic.get(
+                'mixed_successor_selector_family_transitions',
+                (),
+            )
+            or ()
+        ) != (('max_080a8724_metric_last_tie', 'single_candidate'),)
+        or not bool(metric_single_atomic.get('preflight_commit_rng_match', False))
+        or int(rng.get_seed32())
+        != _rng_seed_after_calls(metric_single_rng_before, 2)
+        or metric_single_route_after != metric_single_route_before
+    ):
+        raise AssertionError(
+            '0x08058064 dynamic-to-single-candidate successor mismatch: '
+            f'{metric_single_trace}'
+        )
+
+    def prepare_dynamic_to_no_city_fixture(
+        *,
+        successor_root_count: int = 2,
+        terminal_force_head: bool = False,
+    ) -> tuple[BattleFixture, tuple[tuple[Any, Any], ...], int, int]:
+        (
+            fixture,
+            _first_successor,
+            _first_successor_unit,
+            first_city_id,
+            _second_city_id,
+        ) = prepare_metric_successor_fixture(
+            105,
+            100,
+            successor_root_count=int(successor_root_count),
+        )
+        successor_rows = tuple(
+            fixture.defenders[1:1 + int(successor_root_count)]
+        )
+        other_owner = int(fixture.battle.attacker_force_id)
+        if other_owner == int(fixture.target.force_id):
+            raise AssertionError('0x08058064 mixed no-city owners are identical')
+        for successor, successor_unit in successor_rows[1:]:
+            set_successor_owner(
+                fixture,
+                successor,
+                successor_unit,
+                other_owner,
+            )
+        current_city = fixture.state.get_city(
+            int(fixture.battle.current_battle_city_id)
+        )
+        if current_city is None:
+            raise AssertionError('0x08058064 mixed no-city current city missing')
+        for city_id in tuple(current_city.connected_cities):
+            set_city_owner(fixture, int(city_id), int(fixture.target.force_id))
+        if terminal_force_head:
+            terminal = successor_rows[-1][0]
+            force = fixture.state.get_force(other_owner)
+            if force is None:
+                raise AssertionError('0x08058064 mixed no-city force missing')
+            force_raw = bytearray(bytes(force.gba_runtime_raw_record))
+            force_raw[:2] = int(terminal.id).to_bytes(2, 'little')
+            force.gba_runtime_raw_record = bytes(force_raw)
+            force.head_officer_id = int(terminal.id)
+        return fixture, successor_rows, int(first_city_id), int(other_owner)
+
+    def assert_dynamic_to_no_city(
+        *,
+        force_head_terminal: bool,
+        successor_root_count: int,
+    ) -> None:
+        fixture, successor_rows, first_city_id, other_owner = (
+            prepare_dynamic_to_no_city_fixture(
+                successor_root_count=int(successor_root_count),
+                terminal_force_head=bool(force_head_terminal),
+            )
+        )
+        successor_ids = tuple(int(row[0].id) for row in successor_rows)
+        seed_before = int(rng.get_seed32())
+        route_before = repr((
+            fixture.battle.route_score_grid,
+            fixture.battle.route_reverse_dir_buffer,
+            fixture.battle.route_work_snapshot,
+            fixture.battle.last_route_build,
+        ))
+        trace = gba_battle_player_unit_no_city_exit_0805815c(
+            fixture.state,
+            fixture.battle,
+            int(fixture.target.id),
             scene_active_0201ce48=1,
             scene_active_0201ce70=1,
             prompt_cache_initialized_0200fdd0=1,
             manual_preselector_result_080bf948=0,
-            manual_city_selector_result_080bf7d8=metric_mixed_first_city_id,
+            manual_city_selector_result_080bf7d8=first_city_id,
+        )
+        applies = tuple(trace.get('successor_root_applies_08058064', ()) or ())
+        loop = dict(trace.get('unit_loop_08058064', {}) or {})
+        atomic = dict(trace.get('atomic_parent_preflight_08058064', {}) or {})
+        families = tuple(loop.get('successor_selector_families', ()) or ())
+        expected_families = (
+            ('max_080a8724_metric_last_tie',)
+            + ('no_city',) * (int(successor_root_count) - 1)
+        )
+        terminal_apply = dict(applies[-1]) if applies else {}
+        terminal_force = dict(
+            terminal_apply.get('force_head_group_exit_08057a20', {}) or {}
+        )
+        terminal_ordinary = dict(
+            terminal_apply.get(
+                'ordinary_root_exit_0805e788_0805e5ac_0805e618',
+                {},
+            )
+            or {}
+        )
+        nonterminal_apply = dict(applies[1]) if len(applies) > 2 else {}
+        route_after = repr((
+            fixture.battle.route_score_grid,
+            fixture.battle.route_reverse_dir_buffer,
+            fixture.battle.route_work_snapshot,
+            fixture.battle.last_route_build,
+        ))
+        if (
+            len(applies) != int(successor_root_count)
+            or families != expected_families
+            or tuple(dict(row).get('branch') for row in applies)
+            != (
+                ('live_metric_08057944_city_apply_0805746c',)
+                + ('no_city_08057a20',) * (int(successor_root_count) - 1)
+            )
+            or tuple(loop.get('fresh_head_reads_after_first_apply', ()) or ())
+            != successor_ids + (0xFFFF,)
+            or tuple(loop.get('successor_selector_r3_sequence', ()) or ())
+            != (1,) * int(successor_root_count)
+            or tuple(
+                loop.get('mixed_successor_selector_family_transitions', ())
+                or ()
+            ) != (('max_080a8724_metric_last_tie', 'no_city'),)
+            or bool(terminal_apply.get('same_owner_as_first_root', True))
+            or int(terminal_apply.get('owner_force_08006f48', -1)) != other_owner
+            or not bool(terminal_apply.get('terminal_no_city_08057a20', False))
+            or bool(
+                terminal_apply.get('action_end_0805b044_0805c194_called', True)
+            )
+            or bool(terminal_apply.get('pursuit_scan_0805746c_called', True))
+            or bool(terminal_apply.get('rng_changed', True))
+            or bool(terminal_force) != bool(force_head_terminal)
+            or bool(terminal_ordinary) == bool(force_head_terminal)
+            or (
+                int(successor_root_count) > 2
+                and not bool(
+                    nonterminal_apply.get(
+                        'nonterminal_no_city_ordinary_unlink_0805aa40',
+                        False,
+                    )
+                )
+            )
+            or tuple(atomic.get('successor_selector_families', ()) or ())
+            != expected_families
+            or tuple(
+                atomic.get(
+                    'mixed_successor_selector_family_transitions',
+                    (),
+                )
+                or ()
+            ) != (('max_080a8724_metric_last_tie', 'no_city'),)
+            or tuple(
+                atomic.get('terminal_successor_no_city_officer_ids', ()) or ()
+            ) != (successor_ids[-1],)
+            or not bool(atomic.get('preflight_commit_rng_match', False))
+            or tuple(
+                dict(trace.get('result_state_write_0200f450_5_6', {}) or {}).get(
+                    'after',
+                    (),
+                )
+                or ()
+            ) != (0, 2)
+            or int(rng.get_seed32()) != _rng_seed_after_calls(seed_before, 2)
+            or route_after != route_before
+        ):
+            raise AssertionError(
+                '0x08058064 dynamic-to-no-city successor mismatch: '
+                f'force={force_head_terminal}, count={successor_root_count}, '
+                f'trace={trace}'
+            )
+
+    assert_dynamic_to_no_city(
+        force_head_terminal=False,
+        successor_root_count=2,
+    )
+    assert_dynamic_to_no_city(
+        force_head_terminal=True,
+        successor_root_count=2,
+    )
+    assert_dynamic_to_no_city(
+        force_head_terminal=False,
+        successor_root_count=3,
+    )
+
+    (
+        mixed_supply_fx,
+        mixed_supply_rows,
+        mixed_supply_first_city_id,
+        _mixed_supply_owner,
+    ) = prepare_dynamic_to_no_city_fixture()
+    mixed_supply_successor, mixed_supply_unit = mixed_supply_rows[-1]
+    mixed_supply_id = int(mixed_supply_successor.id)
+    mixed_supply_start = (mixed_supply_id - 1) * 0x1C
+    mixed_supply_table = bytearray(
+        bytes(mixed_supply_fx.state.gba_officer_runtime_b_table_raw)
+    )
+    mixed_supply_record = bytearray(
+        mixed_supply_table[
+            mixed_supply_start:mixed_supply_start + 0x1C
+        ]
+    )
+    mixed_supply_flags = (
+        int.from_bytes(mixed_supply_record[0x1A:0x1C], 'little') | 0x0040
+    )
+    mixed_supply_record[0x1A:0x1C] = int(mixed_supply_flags).to_bytes(
+        2,
+        'little',
+    )
+    mixed_supply_table[
+        mixed_supply_start:mixed_supply_start + 0x1C
+    ] = mixed_supply_record
+    mixed_supply_fx.state.gba_officer_runtime_b_table_raw = bytes(
+        mixed_supply_table
+    )
+    mixed_supply_successor.gba_runtime_b_raw_record = bytes(mixed_supply_record)
+    mixed_supply_successor.battle_runtime_flags1a = int(mixed_supply_flags)
+    mixed_supply_unit.battle_runtime_flags1a = int(mixed_supply_flags)
+    mixed_supply_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+        mixed_supply_fx.state,
+        mixed_supply_fx.battle,
+    )
+    try:
+        gba_battle_player_unit_no_city_exit_0805815c(
+            mixed_supply_fx.state,
+            mixed_supply_fx.battle,
+            int(mixed_supply_fx.target.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
+            manual_preselector_result_080bf948=0,
+            manual_city_selector_result_080bf7d8=mixed_supply_first_city_id,
         )
     except ValueError as exc:
-        if 'dynamic-metric root followed by a non-metric successor' not in str(exc):
+        if '0x0040' not in str(exc):
             raise AssertionError(
-                f'unexpected dynamic-to-stable boundary rejection: {exc}'
+                f'unexpected dynamic-to-no-city supply rejection: {exc}'
             ) from exc
     else:
         raise AssertionError(
-            '0x08058064 accepted an unproved dynamic-to-stable successor chain'
+            '0x08058064 accepted dynamic-to-no-city supply successor'
         )
-    metric_mixed_after = battle_loop_module._battle_enemy_handler_state_snapshot(
-        metric_mixed_fx.state,
-        metric_mixed_fx.battle,
+    mixed_supply_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+        mixed_supply_fx.state,
+        mixed_supply_fx.battle,
     )
-    metric_mixed_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
-        metric_mixed_before,
-        metric_mixed_after,
+    mixed_supply_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
+        mixed_supply_before,
+        mixed_supply_after,
     )
     if any(
-        tuple(metric_mixed_diff.get(key, ()) or ())
+        tuple(mixed_supply_diff.get(key, ()) or ())
         for key in (
             'runtime_a_changed_offsets',
             'runtime_b_changed_offsets',
@@ -19084,12 +19582,12 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             'init_work_changed_offsets',
             'battle_global_changed_offsets',
         )
-    ) or bool(metric_mixed_diff.get('rng_changed', True)) or not bool(
-        metric_mixed_diff.get('route_work_unchanged', False)
-    ) or tuple(metric_mixed_diff.get('changed_unit_ids', ()) or ()):
+    ) or bool(mixed_supply_diff.get('rng_changed', True)) or not bool(
+        mixed_supply_diff.get('route_work_unchanged', False)
+    ) or tuple(mixed_supply_diff.get('changed_unit_ids', ()) or ()):
         raise AssertionError(
-            '0x08058064 dynamic-to-stable rejection performed a partial write: '
-            f'{metric_mixed_diff}'
+            '0x08058064 dynamic-to-no-city supply failure left partial writes: '
+            f'{mixed_supply_diff}'
         )
 
     (

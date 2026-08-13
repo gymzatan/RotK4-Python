@@ -158,9 +158,11 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-下一轮闭合 `0x0805815C/0x08058064` 中 dynamic selector 后转
-stable/tag-`0x0A`/无城的 mixed successor。class `1/2/4/5` selected actor 已逐类闭合；
-不要再把它列为开放项，也不要重做相同 class gate 调查。
+下一轮闭合 linked replacement 链
+`0x0805E6D0 -> 0x0805DAC4 -> 0x0805DD80` 在全局
+`0x0200FDD8 != 0` 时跳过 `0x0805DBFC` 的原生状态转换。不要把该全局位与
+runtime-B `+0x1A bit 0x0040` 的 supply-carry 合并解释，也不要重做已经闭合的
+dynamic→single/tag-`0x0A`/无城 mixed successor。
 
 当前已闭合的相邻边界：
 
@@ -193,22 +195,30 @@ stable/tag-`0x0A`/无城的 mixed successor。class `1/2/4/5` selected actor 已
 - 连续 dynamic suffix 已接入：preflight 只验证结构，不缓存 target；每颗后继从 fresh
   head 重新读取 live city raw `+0x16`。已验证三 root 的 fresh heads
   `[16,179,FFFF]` 与 metric `100/105 -> 107/105 -> 114/105 -> 121/105`。
+- 每颗 fresh root 独立选择 selector family。focused matrix 已覆盖 dynamic→tag
+  `0x0A`、different-owner dynamic→single neutral、dynamic→terminal ordinary/
+  force-head no-city、dynamic→nonterminal ordinary no-city→terminal；中立目标只经
+  原生 settlement 转属，无城项不 action-end、不 pursuit、不推进 RNG。末 root
+  supply bit 失败保持整条父链、结果、RNG 和 route-work 零写。
+- `0x0805DAC4 -> 0x0805DD80` 在 `0x0200FDD8=0` 的唯一/自动/人工 replacement、
+  replacement 后已有 mode successor 的 `0x0805A924 -> 0x0805DBFC` 深支已经闭合。
+  当前只缺 `0x0200FDD8 != 0` 跳过 DBFC 时的全局位来源、选择/apply 后状态和 outgoing
+  退场语义。
 
 下一轮调查顺序：
 
-1. 用现有 consecutive dynamic fixture 构造 dynamic 后继分别转单候选 stable、首个
-   tag `0x0A` 和零 candidate 的最小矩阵；先记录每轮 fresh head、live candidate/tag、
-   pursuit mark、RNG 和实际 apply，再改实现。
-2. 查清父级 preflight 当前拒绝 mixed suffix 的精确位置；只允许与 ROM 已证分支相同的
-   state transition，不得把 dynamic 目标缓存、默认到前一城市或把零 candidate 改成
-   stable fallback。
-3. 覆盖 terminal/nonterminal、mark `0/1`、ordinary/force-head、supply bit 和人工
-   successor prompt；任何未闭合下层在真实首写前原子拒绝。
+1. 从 ROM xref 和运行时写监控固定 `0x0200FDD8` 的全部设置/清除 caller，记录进入
+   `0x0805DAC4` 前后及返回 `0x0805E6D0` 时的 live 值；不得仅依据全局名称猜语义。
+2. 对 `FDD8=0/非零` 构造最小对照，固定 replacement selector、`0x0805DD80` apply、
+   mode/linked/active/retired ring、bit `0x20`、init/occupancy 和 outgoing 退场。
+3. 记录 RNG、route-work、battle global 及 runtime-A/B raw 前后差分。若非零支需要尚未
+   物化的 caller-owned raw 或输入，必须在真实首写前原子拒绝，不补调 DBFC、不默认
+   successor，也不借用 supply-carry 行为。
 4. focused 通过后跑完整 battle gameplay、Q09、war-launch、save/schema、source-only、
    package 和四语言 battle flow/save-load，并同步唯一事实源、状态、任务与交接。
 
-resource-carry、dynamic 后转 stable/tag-`0x0A`/无城的 mixed successor、战场行动
-优先级和 battle/round/mode 结束语义仍开放。该边界
+resource-carry、同一 preflight dynamic root 在 commit 时发生 live selector-family 漂移、
+`0x0200FDD8 != 0`、战场行动优先级和 battle/round/mode 结束语义仍开放。当前局部
 闭合不等于完整战场 AI 已完成。
 
 ## 当前验证结果
@@ -221,7 +231,8 @@ focused 0x08057F54 manual support BF7D8 cancel/continue/all-cancel/selected-city
   AF594 successor selection and missing-input atomic reject: OK
 focused 0x08057944 single/tag-0x0A zero metric reads and compare/winner-reload order: OK
 focused parent 0x0805815C prompt/RNG replay, consecutive dynamic live reselection,
-  0x08058BAC class-0 bridge, supply/mixed atomic reject and 0x08058E28 normal-retreat: OK
+  dynamic->tag0A/single-neutral/terminal-and-nonterminal-no-city mixed matrix,
+  0x08058BAC class-0 bridge, supply atomic reject and 0x08058E28 normal-retreat: OK
 focused 0x0805815C class 1/2/4/5 raw matrix: common entry, mode head, side,
   r3=0/1, force-head/ordinary no-city 0x08057A20->0x0805E788->0x08009040,
   selected-city action-end/0x080572A0, support/result, cancel zero-write,

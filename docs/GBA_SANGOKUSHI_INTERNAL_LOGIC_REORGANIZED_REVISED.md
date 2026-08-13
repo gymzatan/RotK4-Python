@@ -6869,7 +6869,8 @@ return 1
         以及 bit `0x20` 非零时的当前 mode、自动/委任或人控非委任同侧 non-primary
         support-ring、result-byte 连续链已经可执行；
         `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
-        声明范围也已可执行；`0x0805815C` 的 mixed successor 其余分支和
+        声明范围也已可执行；`0x0805815C` 的 dynamic→single/tag-`0x0A`/no-city
+        mixed successor 已接入，
         `0x0804B7F4` 出阵 editor/materialize 仍开放。三条停战谈判已经由同一 executable
         bridge 进入精确 handler；AE20 只拥有已闭合的
         `[5]/[6]` 结果转换
@@ -10832,7 +10833,9 @@ while True:
       自动处理同侧 non-primary support ring、
       再写 result bytes 的父链也已接入；
       `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
-      声明范围也已接入。仍开放的是 `0x0805815C` 的 mixed successor 其余分支、
+      声明范围也已接入。dynamic→single/tag-`0x0A`/no-city mixed successor 也已
+      接入。仍开放的是 `0x0805815C` 的 resource-carry 与同一 root live selector-family
+      漂移、
       `0x0804B7F4` 出阵 editor/materialize 和其余 primary
       下层结果本体；
       `0x0802C85C` 的七个具体 handler 已可执行，但这只闭合 enemy-target apply
@@ -14646,7 +14649,8 @@ epilogue:
     `0x0805899C` 待机武将子集，以及菜单零的
     `0x080585C0 -> 0x08058BAC` 全军 outer/shared/current-primary 桥均已执行。后继进入
     人控 non-primary support selector 时消费独立有序输入；缺失或多余输入在首写前
-    拒绝。mixed successor 等其余 `0x0805815C` 分支仍必须显式提供下层 trace
+    拒绝。dynamic→single/tag-`0x0A`/no-city mixed successor 已按每颗 fresh root 的
+    原生 selector/apply 接入；其余 `0x0805815C` 分支仍必须显式提供下层 trace
   - `出陣` 执行 `0x08040AC0 / 0x08040834` 容量、`0x0803DD7C` 配置格、
     `0x0800A9E4` 显式候选及 `0x08007AB4(...,0x80)` 过滤；非空时
     `0x0804B7F4` editor 结果仍必须显式提供
@@ -14981,8 +14985,9 @@ city_soldiers_100 = sat_add_u16(city_soldiers_100, q, 9999)
   `0x08057008` 即时撤退、
   `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
   声明范围、`0x0805815C` 的 class `1/2/3/4/5` 人工取消、选城、通用无城
-  group-exit 及自动同侧 support 父链与 32EF0 executable bridge**；`0x0805815C`
-  的 mixed successor 其余分支和出阵 editor/materialize
+  group-exit、dynamic→single/tag-`0x0A`/no-city mixed successor、自动同侧 support
+  父链与 32EF0 executable bridge**；`0x0805815C` 的 resource-carry、同一 root live
+  selector-family 漂移和出阵 editor/materialize
   仍未闭合。缺少尚未闭合边界的明确下层结果时 Python 直接报错，不会另选命令或补默认结果。
 
 - `0x08032B44(command_id)`：
@@ -18009,7 +18014,7 @@ successor，以及当前 mode 清空后的同侧 non-primary support runner 分�
 `0x08058D70 -> 0x0805899C` 待机武将子集和
 `0x08058D70 -> 0x080585C0 -> 0x08058BAC` 全军 outer/shared/current-primary apply
 也已闭合。`0x08057F54` 的人控非委任 support selector 已在下文声明范围内闭合；这里
-仍不包含 resource-carry、dynamic 后转其他 selector family 等未声明分支。support
+仍不包含 resource-carry、同一 root 在预检/commit 间改变 selector family 等未声明分支。support
 mark-0 的初始 linked group 由 `0x080572A0` 按 member-first 顺序
 在 root apply 前清空，因此本 caller 不到达 linked replacement。
 
@@ -18361,17 +18366,19 @@ self-root、可见 BattleUnit，runtime-A/B table/record 与 mode-next/linked-ne
 mode ring 只以 battle class 为 key，整个 setter 不读取 owner，因此不同 owner root
 可原生同处一条 mode ring。每条 linked chain 仍限三项。
 
-有目标城市的 successor 子路径仍严格限制为与首 root 同 owner；每个 mark `1` 条目还
-必须有已证明的战略 owned-chain 摘除标记，并且在全部 raw 城市链中已不存在。固定的
+有目标城市的 successor 不要求与首 root 同 owner；当前 root 的 owner 由
+`0x08006F48` 重新读取，所选城市必须属于当前 root 或为 owner `0xFF` 的中立城。
+每个 mark `1` 条目还必须有已证明的战略 owned-chain 摘除标记，并且在全部 raw 城市链
+中已不存在。固定的
 7-byte city list 交给 `0x08057AA8(...,r3=1)` 后，唯一候选和首个 tag `0x0A` 直接按
 稳定目标执行；没有 tag `0x0A` 时按上述 `0x08057944` 从 live city raw `+0x16` 选择
 最后一个并列最大值。dynamic-metric successor 可以不是 same-mode ring 最后一颗：若
 它仍有 mode-next，则本次 live linked scan 的 root mark 必须为 `1`；`0x080572A0`
-结算当前 root 后，父循环从 fresh head 继续，后续直到 `0xFFFF` 的每颗 root 都必须再次
-进入 dynamic-metric selector，并各自重新读取当时的 live city table。dynamic suffix
-内不复用预演 target 或上一颗 root 的 metric rows。目标仍必须与当前 successor 同
-owner；中立/异 owner 目标，以及 dynamic 后转为唯一候选、tag `0x0A`、无城等 mixed
-successor 形态显式开放，严格实现于真实首写前拒绝，不改选城市。
+结算当前 root 后，父循环从 fresh head 继续，并为下一颗 root 独立重建候选表。下一颗
+root 可继续进入 dynamic metric，也可进入唯一候选、首个 tag `0x0A` 或零候选分支；
+不复用预演 target、上一颗 root 的 metric rows 或上一颗 root 的 selector family。
+中立目标按既有 `0x0805EA54 -> 0x08009924 -> 0x080AC004` 结算；不同 owner root
+只会选择自己的城市或中立城，不把敌方非中立城当成 fallback。
 
 后续 root 的 mark `0` 闭合范围要求 linked-next 为 `0xFFFF`，linked scan 只有 root
 一项且 mark 表恰为 `[0,0,0]`，root 不是所属势力首将、supply bit `0x0040` 清零；
@@ -18414,12 +18421,13 @@ Python 接口的 index 序列只是逐次重放原生 UI 结果，不是新增�
 
 实现先从初始 seed 对首 root 和全部 successor 的 pursuit scan 做无副作用预演；每段
 scan 的 seed-after 是下一段 seed-before，全部预检结束后把 RNG 恢复到初始 seed。
-terminal successor mark `0`、terminal no-city、manual multi-successor 或任意
-dynamic-metric successor 会触发完整 `0x0805815C` state-copy 预演；下层若失败，已标记首 root
+terminal successor mark `0`、terminal no-city、manual multi-successor、任意
+dynamic-metric successor 或 mixed selector-family suffix 会触发完整 `0x0805815C`
+state-copy 预演；下层若失败，已标记首 root
 的结算不会落到真实状态。每个原生提示严格消费序列中的下一项；缺少当前项或在最后
 提示后仍有多余项都在真实 gameplay 首写前失败。root apply 时仍带 live linked-next 的
 独立 caller、零 active candidate、第四 linked 项、链循环、镜像错误、
-稳定选择分支的目标变化，或 dynamic metric 后转入非 metric/no-city 分支，
+稳定选择分支的目标变化，或同一预检 dynamic root 在 commit 时改变 selector family，
 仍在首个 gameplay 写入前失败。实际阶段先执行首 root，
 再按 ROM 每轮重新读取当前 mode head；
 head 必须等于预检 root，重新运行 selector。唯一候选/tag-`0x0A` 路径确认目标与
@@ -18440,8 +18448,18 @@ city `24`；manual root 先结算到 city `22` 后 live 值变为 `107/105`，su
 连续，结果字节为 `00 02`，route-work 不变。相同两颗 dynamic successor 从
 `0x08058BAC` class-`0` current-root 入口执行时复用同一 `0x08058064` apply tail，结果
 字节为 `01 02`。最后一颗 successor 置 supply bit 的 state-copy fixture 固定整条链、
-结果、单位、RNG 与 route-work 零写；dynamic 后改为稳定 selector 的 mixed fixture
-同样在首写前拒绝且零写。
+结果、单位、RNG 与 route-work 零写。
+
+mixed successor focused matrix 的 tag/single 两个双后继 case 固定同一 class-`3`
+ring 的 fresh-head 序列 `[16,179,FFFF]` 和后继 `r3=[1,1]`。dynamic→tag-`0x0A`
+的 selector family 为
+`[max_metric, first_tag_0x0a]`，两颗后继 mark 都是 `[1,0,0]`；dynamic→single
+把第二 root 改为另一势力，并令其只剩一个中立候选，family 为
+`[max_metric,single_candidate]`，第二 root 随后经原生中立城 settlement 把城市 owner
+写为自身势力。dynamic→no-city 覆盖 terminal ordinary、terminal force-head 和
+nonterminal ordinary→terminal ordinary：无城项不 action-end、不 pursuit、不推进 RNG，
+分别复用 `0x08057A20 -> 0x0805E788` 的 ordinary/force-head 下层；末项 supply bit
+`0x0040` 由父级预演保证首 root、全部 successor、result、RNG 和 route-work 零写。
 
 父级 focused raw fixture 固定两组三候选输入。首 root 选择 index `0` 时候选
 `[first,middle,last]` 保持该 fresh-head 顺序；首 root 选择 index `1` 后顺序变为
@@ -18576,8 +18594,9 @@ bytes `+5/+6`；只有 force-head 下层写 battle `+0x08` side-completion bit�
 preflight 保证 support 的后段失败不会留下 primary 部分写入，且不改变 RNG/route
 次序。support mode `1/2/4/5` 的 human/nondelegated city selector、linked-group
 member-first writeback 与 ordinary mark-0 多后继人工选择已闭合；该父链中的 dynamic
-metric 后转 stable/tag-`0x0A`/无城等 mixed successor 和 supply-carry 仍显式开放，
-严格实现会在第一处 gameplay 写入前拒绝这些边界；零
+metric 后转 stable/tag-`0x0A`/无城等 mixed successor 已闭合。supply-carry 与同一
+root 在预检/commit 间改变 selector family 仍显式开放，严格实现会在第一处 gameplay
+写入前拒绝这些边界；零
 active candidate 已判定为原生错误状态（见 DBFC count==0 小节），同样在首写前拒绝。
 
 #### 无可选退却城市时的通用 group exit：`0x08057A20 -> 0x0805E788`
@@ -18903,7 +18922,7 @@ runtime-A、battle global、RNG 与 route-work 不变。Python 未收到显式�
   fixture 固定中间 root 的这条早退与最后 root 的继续执行。
 
 父级在首个 gameplay write 前用 state copy 预演上述 mark `0`/无城深支；supply bit、
-dynamic metric 后转入非 metric/no-city successor、
+同一预检 dynamic root 在 commit 时改变 selector family、
 `r2/r3 != 0` 任一未闭合形态失败时，真实 runtime-A/B、city/battle/init/global、
 单位、RNG 与 route-work 均保持不变。
 
@@ -19198,7 +19217,8 @@ route-work 无变化。`0x0805815C` 中 class `1/2/3/4/5` 无城入口、人工�
 bit `0x20` 非零时的当前 mode、自动/委任或人控非委任同侧 support、result-byte 父链
 已经接入；
 `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
-声明范围也已接入。`0x0805815C` 的 mixed successor 其余分支、runtime-B
+声明范围也已接入。dynamic→single/tag-`0x0A`/no-city mixed successor 也已接入。
+`0x0805815C` 的同一 root live selector-family 漂移、runtime-B
 `+0x1A bit 0x0040` 资源搬运、
 `r2/r3 != 0`、普通 root 的 supply-carry、`0x0200FDD8 != 0` 与完整战场 COM 仍保持
 开放，不能把本局部闭合表述为战争整体完成。零 active candidate 下游已判定为原生
