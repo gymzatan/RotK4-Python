@@ -1028,6 +1028,16 @@ GBA_BATTLE_RELOCATION_LITERAL_WORDS = (
     (0x080261C8, 0x0200FA3C),
     (0x080261E8, 0x0200FA3C),
     (0x08026288, 0x0200FA3C),
+    (0x08026968, 0x0200FA3C),
+    (0x0802696C, 0x0000FFFF),
+    (0x080269C8, 0x0200FA3C),
+    (0x080269CC, 0x080D9824),
+    (0x08026A30, 0x0200F450),
+    (0x08026A34, 0x020106A8),
+    (0x08026A38, 0x0200FA3C),
+    (0x08026A54, 0x0200FA3C),
+    (0x08026A74, 0x080D9838),
+    (0x08026A78, 0x0200FA3C),
 )
 
 GBA_BATTLE_FRIEND_MIRRORED_DIRECT_CALLERS = (
@@ -11942,6 +11952,513 @@ def audit_battle_ai_relocation_selector_apply_080260cc() -> None:
         or not bool(flag_trace.get("all_attack_branch_skipped", False))
     ):
         raise AssertionError(f"0x08026944 flag-0 normal attack drifted\n{flag_trace}\n{flag_actions}")
+
+
+def audit_battle_ai_shared_attack_wrapper_08026944() -> None:
+    def set_mode(fx: BattleFixture, mode: int) -> None:
+        write = battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(
+            fx.battle,
+            int(mode),
+        )
+        if int(write.get("after", -1)) != (int(mode) & 0xFF):
+            raise AssertionError(f"0x0200F450[2] mode write failed: {write}")
+
+    def refresh_candidates(fx: BattleFixture) -> tuple[int, ...]:
+        scratch = battle_loop_module._battle_ai_strategy_scratch_refresh_08023050(
+            fx.state,
+            fx.battle,
+            fx.actor,
+            fx.actor_unit,
+            0,
+            append_history=False,
+        )
+        candidates = tuple(
+            int(officer_id)
+            for officer_id in tuple(
+                scratch.get("opposite_candidate_list_080408f4", ()) or ()
+            )
+        )
+        if int(fx.target.id) not in candidates:
+            raise AssertionError(
+                f"0x08023050 did not stage target {fx.target.id} for 0x080248E4: {candidates}"
+            )
+        return candidates
+
+    def snapshot(fx: BattleFixture) -> dict[str, Any]:
+        return dict(battle_contact_module._local_target_state_snapshot(
+            fx.state,
+            fx.actor,
+            (int(fx.target.id),),
+        ))
+
+    def diff(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
+        return dict(battle_contact_module._local_target_snapshot_diff(before, after))
+
+    def invoke(fx: BattleFixture, actions: list[dict[str, Any]], *, flag: int = 1) -> tuple[bool, dict[str, Any]]:
+        consumed = battle_loop_module._try_battle_ai_coop_08026944(
+            fx.state,
+            fx.battle,
+            fx.actor,
+            fx.actor_unit,
+            0,
+            1,
+            actions,
+            ladder_name="FOCUSED_SHARED_ATTACK_08026944",
+            ladder_addr=0x08022545,
+            flag=int(flag),
+        )
+        trace = dict(getattr(fx.battle, "last_ai_coop_trace_08026944", {}) or {})
+        if bool(trace.get("route_work_cleanup_executed", True)):
+            raise AssertionError(f"0x08026944 invented route-work cleanup: {trace}")
+        return bool(consumed), trace
+
+    # First lock the exact wrapper control graph without allowing lower helpers
+    # to obscure call order.  The real state-writing branches are exercised
+    # separately below.
+    controls: dict[str, Any] = {
+        "candidate": None,
+        "special_gate": 1,
+        "leadership": 0x45,
+        "helper_count": 0,
+        "move_return": 7,
+    }
+    battle_loop_commands_module = __import__(
+        f"{battle_loop_module.__package__}.commands",
+        fromlist=["gba_officer_effective_leadership_080069d8"],
+    )
+    originals = {
+        "picker": battle_loop_module._battle_ai_adjacent_weak_target_picker_080248e4,
+        "special_gate": battle_loop_module._battle_ai_special_terrain_global_gate_0803f000,
+        "leadership": battle_loop_commands_module.gba_officer_effective_leadership_080069d8,
+        "helpers": battle_loop_module.gba_battle_cooperative_helper_list,
+        "mode_count": battle_loop_module._battle_ai_mode_count_08040834_for_side,
+        "local_count": battle_loop_module._battle_ai_local_enemy_count_0804d658,
+        "move_selector": battle_loop_module._battle_ai_move_to_contact_selector_08025bc0,
+        "normal": battle_loop_module.gba_battle_attack_apply_normal,
+        "cooperative": battle_loop_module.gba_battle_cooperative_handler_08029bd4,
+    }
+    try:
+        battle_loop_module._battle_ai_adjacent_weak_target_picker_080248e4 = (
+            lambda *_args, **_kwargs: {
+                "selected_officer_id": (
+                    0xFFFF if controls["candidate"] is None else int(controls["candidate"])
+                ),
+                "focused_stub": True,
+            }
+        )
+        battle_loop_module._battle_ai_special_terrain_global_gate_0803f000 = (
+            lambda *_args, **_kwargs: int(controls["special_gate"])
+        )
+        battle_loop_commands_module.gba_officer_effective_leadership_080069d8 = (
+            lambda *_args, **_kwargs: int(controls["leadership"])
+        )
+        battle_loop_module.gba_battle_cooperative_helper_list = (
+            lambda _state, actor_id, target_id: {
+                "ok": True,
+                "helper_count": int(controls["helper_count"]),
+                "helper_ids": tuple(
+                    int(actor_id) + index
+                    for index in range(int(controls["helper_count"]))
+                ),
+                "actor_id": int(actor_id),
+                "target_id": int(target_id),
+                "focused_stub": True,
+            }
+        )
+        battle_loop_module._battle_ai_mode_count_08040834_for_side = (
+            lambda *_args, **_kwargs: (0, ())
+        )
+        battle_loop_module._battle_ai_local_enemy_count_0804d658 = (
+            lambda *_args, **_kwargs: {"count": 3, "focused_stub": True}
+        )
+        battle_loop_module._battle_ai_move_to_contact_selector_08025bc0 = (
+            lambda *_args, **_kwargs: {
+                "return_value": int(controls["move_return"]),
+                "focused_stub": True,
+            }
+        )
+        battle_loop_module.gba_battle_attack_apply_normal = (
+            lambda _state, actor_id, target_id, **kwargs: {
+                "ok": True,
+                "actor_officer_id": int(actor_id),
+                "target_officer_id": int(target_id),
+                "caller_return_thumb": int(kwargs.get("caller_return_thumb", 0)),
+                "focused_stub": True,
+            }
+        )
+        battle_loop_module.gba_battle_cooperative_handler_08029bd4 = (
+            lambda _state, actor_id, target_id, **kwargs: {
+                "ok": True,
+                "actor_officer_id": int(actor_id),
+                "target_officer_id": int(target_id),
+                "caller_return_thumb": int(kwargs.get("caller_return_thumb", 0)),
+                "focused_stub": True,
+            }
+        )
+
+        matrix: list[dict[str, Any]] = []
+
+        def run_matrix_case(
+            name: str,
+            *,
+            flag: int = 1,
+            candidate: bool = True,
+            special_gate: int = 1,
+            leadership: int = 0x45,
+            helper_count: int = 0,
+            move_return: int = 7,
+            siege: bool = False,
+            expected_consumed: bool,
+            expected_calls: tuple[str, ...],
+            expected_action: str | None,
+        ) -> None:
+            fx = _new_fixture()
+            set_mode(fx, 0)
+            controls.update({
+                "candidate": int(fx.target.id) if candidate else None,
+                "special_gate": int(special_gate),
+                "leadership": int(leadership),
+                "helper_count": int(helper_count),
+                "move_return": int(move_return),
+            })
+            if siege:
+                _place_unit(
+                    fx.state,
+                    fx.actor,
+                    fx.actor_unit,
+                    int(fx.actor_unit.x),
+                    int(fx.actor_unit.y),
+                    troops=700,
+                    unit_type=battle_loop_module.GBA_BATTLE_UNIT_RAM,
+                )
+            before = snapshot(fx)
+            actions: list[dict[str, Any]] = []
+            consumed, trace = invoke(fx, actions, flag=int(flag))
+            after = snapshot(fx)
+            action_names = tuple(str(row.get("action", "")) for row in actions)
+            expected_names = () if expected_action is None else (str(expected_action),)
+            if (
+                consumed is not bool(expected_consumed)
+                or tuple(trace.get("call_sequence", ())) != tuple(expected_calls)
+                or action_names != expected_names
+                or before != after
+            ):
+                raise AssertionError(
+                    f"0x08026944 branch matrix case {name} drifted: "
+                    f"consumed={consumed} actions={action_names}\n{trace}\n{diff(before, after)}"
+                )
+            matrix.append({"name": name, "trace": trace})
+
+        run_matrix_case(
+            "no_candidate",
+            candidate=False,
+            expected_consumed=False,
+            expected_calls=("0x080248E4",),
+            expected_action=None,
+        )
+        run_matrix_case(
+            "flag_zero_normal",
+            flag=0,
+            expected_consumed=True,
+            expected_calls=("0x080248E4", "0x0805BB6C:normal_tail", "0x08070924", "0x08028CF0"),
+            expected_action="attack",
+        )
+        run_matrix_case(
+            "special_gate_nonzero_normal",
+            special_gate=1,
+            expected_consumed=True,
+            expected_calls=(
+                "0x080248E4", "0x0803F000", "0x0805BB6C:first", "0x0804D658",
+                "0x08025BC0", "0x0805BB6C:normal_tail", "0x08070924", "0x08028CF0",
+            ),
+            expected_action="attack",
+        )
+        run_matrix_case(
+            "leadership_not_strictly_greater_than_0x45",
+            special_gate=0,
+            leadership=0x45,
+            expected_consumed=True,
+            expected_calls=(
+                "0x080248E4", "0x0803F000", "0x0805B670", "0x0805BB6C:first",
+                "0x0804D658", "0x08025BC0", "0x0805BB6C:normal_tail", "0x08070924",
+                "0x08028CF0",
+            ),
+            expected_action="attack",
+        )
+        run_matrix_case(
+            "helper_count_one_rebuilds_opposite_list",
+            special_gate=0,
+            leadership=0x46,
+            helper_count=1,
+            expected_consumed=True,
+            expected_calls=(
+                "0x080248E4", "0x0803F000", "0x0805B670", "0x08029784",
+                "0x0803FF80", "0x080408F4", "0x0805BB6C:first", "0x0804D658",
+                "0x08025BC0", "0x0805BB6C:normal_tail", "0x08070924", "0x08028CF0",
+            ),
+            expected_action="attack",
+        )
+        run_matrix_case(
+            "helper_count_two_issei",
+            special_gate=0,
+            leadership=0x46,
+            helper_count=2,
+            expected_consumed=True,
+            expected_calls=(
+                "0x080248E4", "0x0803F000", "0x0805B670", "0x08029784",
+                "0x08070924", "0x08029BD4",
+            ),
+            expected_action="cooperative_attack",
+        )
+        run_matrix_case(
+            "movement_return_zero_consumes",
+            special_gate=1,
+            move_return=0,
+            expected_consumed=True,
+            expected_calls=(
+                "0x080248E4", "0x0803F000", "0x0805BB6C:first", "0x0804D658",
+                "0x08025BC0",
+            ),
+            expected_action="move",
+        )
+        run_matrix_case(
+            "siege_rejected_by_both_probes",
+            special_gate=1,
+            siege=True,
+            expected_consumed=False,
+            expected_calls=(
+                "0x080248E4", "0x0803F000", "0x0805BB6C:first",
+                "0x0805BB6C:normal_tail",
+            ),
+            expected_action=None,
+        )
+        if len(matrix) != 8:
+            raise AssertionError(f"0x08026944 branch matrix incomplete: {matrix}")
+    finally:
+        battle_loop_module._battle_ai_adjacent_weak_target_picker_080248e4 = originals["picker"]
+        battle_loop_module._battle_ai_special_terrain_global_gate_0803f000 = originals["special_gate"]
+        battle_loop_commands_module.gba_officer_effective_leadership_080069d8 = originals["leadership"]
+        battle_loop_module.gba_battle_cooperative_helper_list = originals["helpers"]
+        battle_loop_module._battle_ai_mode_count_08040834_for_side = originals["mode_count"]
+        battle_loop_module._battle_ai_local_enemy_count_0804d658 = originals["local_count"]
+        battle_loop_module._battle_ai_move_to_contact_selector_08025bc0 = originals["move_selector"]
+        battle_loop_module.gba_battle_attack_apply_normal = originals["normal"]
+        battle_loop_module.gba_battle_cooperative_handler_08029bd4 = originals["cooperative"]
+
+    # Exact no-target and siege exits do not consume RNG or mutate runtime,
+    # route, position, facing, or battle-global state.
+    no_target = _new_fixture()
+    set_mode(no_target, 0)
+    no_target.battle.last_ai_strategy_scratch = {"opposite_candidate_list_080408f4": ()}
+    no_target_before = snapshot(no_target)
+    no_target_actions: list[dict[str, Any]] = []
+    no_target_consumed, no_target_trace = invoke(no_target, no_target_actions)
+    no_target_after = snapshot(no_target)
+    if (
+        no_target_consumed
+        or no_target_actions
+        or tuple(no_target_trace.get("call_sequence", ())) != ("0x080248E4",)
+        or no_target_before != no_target_after
+    ):
+        raise AssertionError(
+            f"0x08026944 real no-target exit mutated state\n{no_target_trace}\n"
+            f"{diff(no_target_before, no_target_after)}"
+        )
+
+    siege = _new_fixture()
+    set_mode(siege, 0)
+    refresh_candidates(siege)
+    _place_unit(
+        siege.state,
+        siege.actor,
+        siege.actor_unit,
+        int(siege.actor_unit.x),
+        int(siege.actor_unit.y),
+        troops=700,
+        unit_type=battle_loop_module.GBA_BATTLE_UNIT_RAM,
+    )
+    siege_before = snapshot(siege)
+    siege_actions: list[dict[str, Any]] = []
+    siege_consumed, siege_trace = invoke(siege, siege_actions)
+    siege_after = snapshot(siege)
+    if (
+        siege_consumed
+        or siege_actions
+        or tuple(siege_trace.get("call_sequence", ())) != (
+            "0x080248E4", "0x0803F000", "0x0805BB6C:first", "0x0805BB6C:normal_tail",
+        )
+        or siege_before != siege_after
+    ):
+        raise AssertionError(
+            f"0x08026944 real siege exit mutated state\n{siege_trace}\n"
+            f"{diff(siege_before, siege_after)}"
+        )
+
+    # Real 0x08025BC0 -> 0x08030F44 movement owns x/y, readiness,
+    # action-ended, route-work and any route RNG writes.  The wrapper itself
+    # performs no cleanup and does not run the normal tail afterward.
+    moved = _new_fixture()
+    set_mode(moved, 0)
+    refresh_candidates(moved)
+    moved_before = snapshot(moved)
+    moved_actions: list[dict[str, Any]] = []
+    moved_consumed, moved_trace = invoke(moved, moved_actions)
+    moved_after = snapshot(moved)
+    moved_diff = diff(moved_before, moved_after)
+    actor_base = (int(moved.actor.id) - 1) * 0x1C
+    expected_move_offsets = tuple(actor_base + offset for offset in (0x0A, 0x0B, 0x16, 0x1A))
+    if (
+        not moved_consumed
+        or tuple(str(row.get("action", "")) for row in moved_actions) != ("move",)
+        or str(moved_trace.get("reason", "")) != "flag_nonzero_move_to_contact_consumed"
+        or tuple(moved_trace.get("call_sequence", ())) != (
+            "0x080248E4", "0x0803F000", "0x0805BB6C:first", "0x0804D658", "0x08025BC0",
+        )
+        or tuple(moved_diff.get("runtime_b_changed_offsets", ())) != expected_move_offsets
+        or tuple(moved_diff.get("runtime_a_changed_offsets", ()))
+        or tuple(moved_diff.get("battle_global_changed_offsets", ()))
+        or bool(moved_diff.get("route_work_unchanged", True))
+        or bool(moved_diff.get("position_facing_unchanged", True))
+        or int(getattr(moved.actor, "battle_runtime_b16", -1)) != 0
+        or not (int(getattr(moved.actor, "battle_runtime_flags1a", 0)) & 0x80)
+    ):
+        raise AssertionError(
+            f"0x08026944 real movement apply drifted\n{moved_trace}\n{moved_diff}\n{moved_actions}"
+        )
+
+    # A nonzero lower movement return falls through to the native normal
+    # attack.  Only the two combatants' runtime-B rows may change; route and
+    # position/facing stay untouched, and 0x08028CF0 owns readiness/damage/RNG.
+    normal = _new_fixture()
+    set_mode(normal, 0)
+    _place_unit(normal.state, normal.actor, normal.actor_unit, 5, 5, troops=10000, unit_type=0)
+    _place_unit(normal.state, normal.target, normal.target_unit, 6, 5, troops=10000, unit_type=1)
+    refresh_candidates(normal)
+    original_move_selector = battle_loop_module._battle_ai_move_to_contact_selector_08025bc0
+    try:
+        battle_loop_module._battle_ai_move_to_contact_selector_08025bc0 = (
+            lambda *_args, **_kwargs: {
+                "return_value": 7,
+                "selected": False,
+                "reason": "focused_nonzero_lower_return",
+            }
+        )
+        normal_before = snapshot(normal)
+        normal_actions: list[dict[str, Any]] = []
+        normal_consumed, normal_trace = invoke(normal, normal_actions)
+        normal_after = snapshot(normal)
+    finally:
+        battle_loop_module._battle_ai_move_to_contact_selector_08025bc0 = original_move_selector
+    normal_diff = diff(normal_before, normal_after)
+    changed_normal = tuple(normal_diff.get("runtime_b_changed_offsets", ()))
+    normal_allowed = {
+        row_base + offset
+        for officer_id in (int(normal.actor.id), int(normal.target.id))
+        for row_base in ((officer_id - 1) * 0x1C,)
+        for offset in range(0x1C)
+    }
+    target_base = (int(normal.target.id) - 1) * 0x1C
+    if (
+        not normal_consumed
+        or tuple(str(row.get("action", "")) for row in normal_actions) != ("attack",)
+        or str(dict(normal_actions[0].get("detail", {}) or {}).get("preserved_label", "")) != "ATACK_ENEMY_NORMAL"
+        or int(dict(normal_actions[0].get("detail", {}) or {}).get("preserved_label_rom_ptr", 0)) != 0x080D9838
+        or str(normal_trace.get("reason", "")) != "normal_attack_consumed"
+        or tuple(normal_trace.get("call_sequence", ()))[-3:] != (
+            "0x0805BB6C:normal_tail", "0x08070924", "0x08028CF0",
+        )
+        or not changed_normal
+        or any(offset not in normal_allowed for offset in changed_normal)
+        or not any(offset in changed_normal for offset in (target_base + 0x12, target_base + 0x13))
+        or tuple(normal_diff.get("runtime_a_changed_offsets", ()))
+        or tuple(normal_diff.get("battle_global_changed_offsets", ()))
+        or not bool(normal_diff.get("route_work_unchanged", False))
+        or not bool(normal_diff.get("position_facing_unchanged", False))
+        or int(normal_diff.get("rng_seed_before", -1)) == int(normal_diff.get("rng_seed_after", -1))
+        or int(getattr(normal.actor, "battle_runtime_b16", -1)) != 0
+        or not (int(getattr(normal.actor, "battle_runtime_flags1a", 0)) & 0x80)
+    ):
+        raise AssertionError(
+            f"0x08026944 normal fallthrough/raw ownership drifted\n{normal_trace}\n"
+            f"{normal_diff}\n{normal_actions}"
+        )
+
+    # Two real helpers enter the strict >1 branch.  0x08029BD4 owns helper
+    # readiness/action-end and damage/RNG; the wrapper never reaches rebuild,
+    # siege, movement or the normal label.
+    cooperative = _new_fixture(
+        attacker_count=2,
+        defender_count=1,
+        troops_100=30,
+        source_soldiers_100=6000,
+        target_defender_soldiers=3000,
+    )
+    set_mode(cooperative, 0)
+    city_raw = bytearray(bytes(cooperative.battle.gba_current_city_work_raw))
+    city_raw[0x10] = 1
+    cooperative.battle.gba_current_city_work_raw = bytes(city_raw)
+    cooperative.battle.terrain_mode_flag = 1
+    for helper, helper_unit in cooperative.attackers:
+        _place_unit(
+            cooperative.state,
+            helper,
+            helper_unit,
+            int(helper_unit.x),
+            int(helper_unit.y),
+            troops=10000,
+            unit_type=0,
+        )
+    _place_unit(
+        cooperative.state,
+        cooperative.target,
+        cooperative.target_unit,
+        int(cooperative.target_unit.x),
+        int(cooperative.target_unit.y),
+        troops=10000,
+        unit_type=1,
+    )
+    refresh_candidates(cooperative)
+    cooperative_before = snapshot(cooperative)
+    cooperative_actions: list[dict[str, Any]] = []
+    cooperative_consumed, cooperative_trace = invoke(cooperative, cooperative_actions)
+    cooperative_after = snapshot(cooperative)
+    cooperative_diff = diff(cooperative_before, cooperative_after)
+    helper_ids = tuple(int(helper.id) for helper, _unit in cooperative.attackers)
+    helper_allowed = {
+        row_base + offset
+        for officer_id in (*helper_ids, int(cooperative.target.id))
+        for row_base in ((officer_id - 1) * 0x1C,)
+        for offset in range(0x1C)
+    }
+    changed_cooperative = tuple(cooperative_diff.get("runtime_b_changed_offsets", ()))
+    helper_probe = dict(cooperative_trace.get("helper_probe_08029784_r2_null", {}) or {})
+    if (
+        not cooperative_consumed
+        or tuple(str(row.get("action", "")) for row in cooperative_actions) != ("cooperative_attack",)
+        or str(dict(cooperative_actions[0].get("detail", {}) or {}).get("preserved_label", "")) != "ATACK_ENEMY_ISSEI"
+        or int(dict(cooperative_actions[0].get("detail", {}) or {}).get("preserved_label_rom_ptr", 0)) != 0x080D9824
+        or int(helper_probe.get("return_u8", -1)) != 2
+        or tuple(cooperative_trace.get("call_sequence", ())) != (
+            "0x080248E4", "0x0803F000", "0x0805B670", "0x08029784", "0x08070924", "0x08029BD4",
+        )
+        or not changed_cooperative
+        or any(offset not in helper_allowed for offset in changed_cooperative)
+        or tuple(cooperative_diff.get("runtime_a_changed_offsets", ()))
+        or tuple(cooperative_diff.get("battle_global_changed_offsets", ()))
+        or not bool(cooperative_diff.get("route_work_unchanged", False))
+        or not bool(cooperative_diff.get("position_facing_unchanged", False))
+        or int(cooperative_diff.get("rng_seed_before", -1)) == int(cooperative_diff.get("rng_seed_after", -1))
+        or any(int(getattr(helper, "battle_runtime_b16", -1)) != 0 for helper, _unit in cooperative.attackers)
+        or any(not (int(getattr(helper, "battle_runtime_flags1a", 0)) & 0x80) for helper, _unit in cooperative.attackers)
+        or "candidate_rebuild_080408f4" in cooperative_trace
+        or "first_siege_probe_0805bb6c" in cooperative_trace
+        or "move_selector_08025bc0" in cooperative_trace
+        or "normal_attack_08028cf0" in cooperative_trace
+    ):
+        raise AssertionError(
+            f"0x08026944 cooperative/raw ownership drifted\n{cooperative_trace}\n"
+            f"{cooperative_diff}\n{cooperative_actions}"
+        )
 
 
 def audit_root_precheck_self_preservation_run_away() -> None:
@@ -26072,6 +26589,10 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     (
         "battle_ai_relocation_selector_apply_080260cc",
         audit_battle_ai_relocation_selector_apply_080260cc,
+    ),
+    (
+        "battle_ai_shared_attack_wrapper_08026944",
+        audit_battle_ai_shared_attack_wrapper_08026944,
     ),
     (
         "battle_ai_root_target_0200efbe_no_nearest_fallback",

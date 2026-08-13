@@ -12157,8 +12157,18 @@ return score
             `0x08023B54`。候选顺序来自预构造 `0x020106A8`，严格大于更新、同分首项胜出、
             零分不选。
           - **relation `<= 1` 内优先弱兵力且 `0x0805BEA8` 命中的 candidate argmax**
-        - `flag != 0` 时若满足 high-leadership + propagated-helper-count 条件，会先打印 preserved internal label `ATACK_ENEMY_ISSEI`，再走 `一斉`
-        - 否则若 `0x0805BB6C(current_selected) == 0`，会先尝试 `0x08025BC0(candidate, 0x0804D658(current_selected, 0))`
+        - `flag != 0` 时先读 `0x0803F000()`；只有返回 `0`、
+          `u8(0x0805B670(current_selected)) > 0x45` 且
+          `u8(0x08029784(current_selected,candidate,0)) > 1`，才显示
+          `ATACK_ENEMY_ISSEI` 并调用 `0x08029BD4(current_selected,candidate)`
+        - helper count `<= 1` 时才按 `0x0803FF80(0x0200F450[2]) ^ 1` 调
+          `0x080408F4(opposite_side,0,0x020106A8)` 重建候选表；special gate 非零、
+          leadership `<= 0x45` 都不重建
+        - 随后若第一次 `0x0805BB6C(current_selected) == 0`，调用
+          `0x08025BC0(candidate, 0x0804D658(current_selected,0))`；返回 `0` 表示移动已消费，
+          任意非零值进入共同 normal tail
+        - common tail 再次调用 `0x0805BB6C`；siege 返回 `0`，否则显示
+          `ATACK_ENEMY_NORMAL`、调用 `0x08028CF0(current_selected,candidate)` 并返回 `1`
 
       - `0x0802484C(officer)` = auto `SHOOT_ENEMY` target picker
         - exact scratch write：
@@ -12903,15 +12913,72 @@ return 0
         会终止 precheck，只有无候选/readiness `0xFF` 才继续 `0x0802646C`
       - 有候选时重新读取 XY、再次投影并调用 `0x08030F44(target_x,target_y)`；executor
         返回零时追加调用 `0x08026944(0)`，随后无论两个下层结果如何都返回 `0`
-    - 直接依赖 `0x08026944(0)` 已在声明范围内闭合：
+    - shared attack wrapper `0x08026944(flag)` 已在声明范围内闭合：
       - `0x08026944..0x08026A84` 共 `0x140` bytes，SHA-256
         `6c8e7c25d4cd950e487b784771b17052b13819a499c7c127a9eba9d470585815`
-      - flag `0` 跳过一斉攻击分支；先用 `0x080248E4(selected)` 从
-        `0x08023050 -> 0x020106A8` 预构造敌军表选目标，无目标或 selected 为冲车/发石车
-        时返回 `0`，否则显示 `ATACK_ENEMY_NORMAL`、调用
-        `0x08028CF0(selected,target)` 并返回 `1`
-      - flag `1` 的一斉/移动接触/普通攻击完整分流仍开放，不能把 flag `0` 的闭合扩大成
-        整个 `0x08026944`
+      - 四个 direct caller 为 `0x0802254A/0x08022684/0x08022B10/0x08026276`
+      - 14 个 BL call site/target 依次为：
+        `0x08026954 -> 0x080248E4`、`0x08026978 -> 0x0803F000`、
+        `0x0802698A -> 0x0805B670`、`0x080269A2 -> 0x08029784`、
+        `0x080269B2 -> 0x08070924`、`0x080269C0 -> 0x08029BD4`、
+        `0x080269DA -> 0x0803FF80`、`0x080269F0 -> 0x080408F4`、
+        `0x080269FA -> 0x0805BB6C`、`0x08026A0E -> 0x0804D658`、
+        `0x08026A20 -> 0x08025BC0`、`0x08026A42 -> 0x0805BB6C`、
+        `0x08026A5C -> 0x08070924`、`0x08026A6A -> 0x08028CF0`
+      - literal 锚点固定 selected `0x0200FA3C`、battle work `0x0200F450`、
+        candidate output `0x020106A8`、`0xFFFF` sentinel、
+        `ATACK_ENEMY_ISSEI=0x080D9824` 与 `ATACK_ENEMY_NORMAL=0x080D9838`
+    - exact 控制流：
+
+```text
+candidate = 0x080248E4(selected)
+if candidate == 0xFFFF:
+    return 0
+
+if flag != 0:
+    if 0x0803F000() == 0:
+        leadership = u8(0x0805B670(selected))
+        if leadership > 0x45:
+            helper_count = u8(0x08029784(selected, candidate, 0))
+            if helper_count > 1:
+                show(0x080D9824)                 # ATACK_ENEMY_ISSEI
+                0x08029BD4(selected, candidate)
+                return 1
+            current_side = 0x0803FF80(0x0200F450[2])
+            0x080408F4(current_side ^ 1, 0, 0x020106A8)
+
+    if 0x0805BB6C(selected) == 0:
+        move_ctx = 0x0804D658(selected, 0)
+        if u16(0x08025BC0(candidate, move_ctx)) == 0:
+            return 1
+
+if 0x0805BB6C(selected) != 0:
+    return 0
+show(0x080D9838)                                 # ATACK_ENEMY_NORMAL
+0x08028CF0(selected, candidate)
+return 1
+```
+
+      - `0x080408F4` 不是所有一斉 gate 失败后的共同操作；只在
+        `0x0803F000()==0 && leadership>0x45 && helper_count<=1` 时执行
+      - flag `1` 且非 siege 时，若 `0x08025BC0` 返回非零，会调用
+        `0x0805BB6C` 两次；`0x08025BC0` 的任意非零值都进入 normal tail，不只
+        `0xFF`
+      - flag `0` 跳过一斉、候选表重建和移动接触，直接进入共同 siege/normal tail
+      - 无目标与 siege exit 返回 `0`；一斉、移动消费和普通攻击返回 `1`。ROM 没有为
+        下层非零移动返回设计另一个补救分支
+    - raw/RNG/apply ownership：
+      - exact no-target 与 siege 路径对 runtime-A/B、battle global、route-work、位置、
+        朝向和 RNG 都零写
+      - movement-consumed 路径由 `0x08025BC0 -> 0x08030F44` 写 selected runtime-B
+        `+0x0A/+0x0B`、linked-root `+0x16/+0x1A`、位置和 route-work；route-work 保留，
+        wrapper 不 cleanup，也不再执行 normal tail
+      - normal 路径由 `0x08028CF0` 拥有双方伤害、命中/接触下层、linked-root
+        action-end 和 RNG；wrapper 只桥接 label、参数和返回
+      - 一斉路径由 `0x08029BD4` 拥有各 helper 的 action-end、各轮伤害/击破和 RNG；
+        真实双 helper fixture 保持 runtime-A、battle global、位置、朝向和 route-work 不变
+      - wrapper 自身不增加额外 RNG，也不为失败设计 generic cooperative target builder、
+        默认普通攻击或 route cleanup
     - 最小 Unicorn 实际执行 ROM body 已确认五个分支：无候选/readiness `7` 返回 `7`；
       无候选/readiness `0xFF` 返回 `0xFF`；候选且 executor 成功返回 `0`；候选且
       executor 失败会以 `r0=0` 调 `0x08026944` 后返回 `0`；calm 会先调用
@@ -12923,7 +12990,8 @@ return 0
     - preserved-label 边界：
       - `0x08025F30` = `MOVE_TO_ESC_CHKMOVE`
       - `0x08026BA0` downstream = `MVATK_ENEMY_* / MVDEF_FRIEND_*` move-and-contact family
-      - `0x08026944(0)` = `ATACK_ENEMY_NORMAL`
+      - `0x08026944(flag!=0)` = `ATACK_ENEMY_ISSEI / MOVE_TO_ATACK_CHKMOVE / ATACK_ENEMY_NORMAL`
+      - `0x08026944(flag=0)` = `ATACK_ENEMY_NORMAL`
   - `0x08022EE4()`：
     - 当前已能 exact 到 **targeted strategy selector**：
 
@@ -20031,12 +20099,15 @@ GBA ROM instead of Python-side procedural shells.
   根调度只接受 scratch `0x0200EFBE`，不再寻找最近敌军。focused raw diff 固定
   runtime-B `+0x0A/+0x0B/+0x16/+0x1A` 写入、runtime-A/global 不变与 route-work
   保留；friend-side `0x08026EC4` 双角色 wrapper 也已接入，ROM-anchored battle
-  gameplay 当前为 `109/109`。escape `0x08025F30` 也已执行原生
+  gameplay 当前为 `110/110`。escape `0x08025F30` 也已执行原生
   `0x08023A4C -> 0x0200EFD0 -> 0x080259EC -> 0x08030F44` 链，不再使用压力目标
   距离或 readiness refresh。current-cell `0x080260CC` 也已执行原生 calm/wind row、
   六项完整扫描、入口 readiness 返回、二次投影、`0x08030F44` 和失败后的
-  `0x08026944(0)`；flag-0 只走 `0x080248E4 -> ATACK_ENEMY_NORMAL -> 0x08028CF0`。
-- 战场 COM 仍未整体闭合：`0x08026944(flag=1)`、其余攻击/计略 picker 和上层结束
+  `0x08026944(0)`。shared wrapper 的 flag-1 也已按
+  `0x080248E4 -> 一斉 gate/helper/rebuild -> siege -> 0x08025BC0 -> 0x08028CF0`
+  原生分流接入；无目标/siege 零写，移动、普通攻击和一斉分别由既有下层拥有
+  route、damage、action-end 与 RNG，wrapper 不增加 fallback 或 cleanup。
+- 战场 COM 仍未整体闭合：其余攻击/计略 picker 和上层结束
   语义仍开放。Q09 保持红色，当前实际为命令用例
   `11/11`、scene actions `30`、attacks `0`。该双单位 TOP/TOP 场景不调用
   `0x08026EC4`；首个 `defection` 的直接来源是已建模的根前检

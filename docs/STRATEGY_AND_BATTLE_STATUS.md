@@ -748,10 +748,16 @@ consume、normal contact 和 siege return-zero；raw `0x08024ACC` 不包含仅�
 返回值交给 `0x08030F44`。current-cell `0x080260CC` 也已闭合：calm 随机 row 0、
 wind row 1..6、六候选全部扫描并只保留首个通过项；无候选返回入口 readiness 低字节，
 只有该值为 `0xFF` 才继续 run-away；有候选时二次投影并调用 `0x08030F44`，下层返回零
-再调用已精确化的 `0x08026944(0)` 普通攻击分支。仍需继续精确确定：
+再调用 `0x08026944(0)` 普通攻击分支。shared attack `0x08026944(flag)` 现已完整闭合：
+先由 `0x080248E4` 从预构造 `0x020106A8` 取 candidate；flag-1 按
+`0x0803F000 -> 0x0805B670 -> 0x08029784` 检查一斉，仅 helper count `<=1`
+分支才经 `0x0803FF80 -> 0x080408F4` 重建对侧表；随后两次 siege probe 包围
+`0x0804D658 -> 0x08025BC0` move-consume 和共同 `0x08028CF0` normal tail。无目标和
+siege 零写返回 `0`；一斉、移动和 normal 返回 `1`。任何非零 movement return 都进入
+normal tail，ROM 没有额外补救。focused raw matrix 已固定双方 runtime-B、RNG、位置、
+route-work 和 action-end 的下层 ownership，wrapper 不清 route-work、不添加 fallback。
+仍需继续精确确定：
 
-- `0x08026944(flag=1)` 的一斉攻击、移动接触、普通攻击选择和失败返回；flag-0 的局部
-  闭合不代表整个 wrapper 已闭合。
 - 普通攻击、群攻、突击、火矢、弩、投石和攻城 wrapper 的下层候选与失败返回。
 - 火计、落石、混乱、连环、伪报、挑衅等 picker 的候选顺序与 tie-break。
 - 撤退或最终决战的剩余上层 continuation。
@@ -812,7 +818,7 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 
 建议依赖顺序：
 
-1. `0x08026944(flag=1)` 与剩余攻击/计略 picker 的目标、tie-break、失败返回。
+1. Q09 零攻击场景的真实动作来源与剩余攻击/计略 picker 的目标、tie-break、失败返回。
 2. 独立城市转属事件本体与干净的玩家可见事件日志。
 3. 难度盘点。
 4. 外部策略最终化。

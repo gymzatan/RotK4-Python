@@ -3905,73 +3905,238 @@ def _try_battle_ai_coop_08026944(
     flag: int = 1,
 ) -> bool:
     wrapper_flag = int(flag) & 0xFFFF
-    if wrapper_flag == 0:
-        picker = _battle_ai_adjacent_weak_target_picker_080248e4(
-            state,
-            battle,
-            actor,
-            actor_unit,
-            side,
-        )
-        candidate_id = int(picker.get('selected_officer_id', 0xFFFF)) & 0xFFFF
-        trace: dict[str, Any] = {
-            'wrapper_addr': GBA_BATTLE_AUTO_COOP_ATTACK_WRAPPER_ADDR,
-            'flag_u16': 0,
-            'picker_080248e4': dict(picker),
-            'candidate_officer_id': int(candidate_id),
-            'all_attack_branch_skipped': True,
-        }
-        if candidate_id == 0xFFFF:
-            trace.update({'return_value': 0, 'reason': '0x080248E4_no_candidate'})
-            battle.last_ai_coop_trace_08026944 = dict(trace)
-            return False
-        siege = _battle_ai_unit_type(actor, actor_unit) in (GBA_BATTLE_UNIT_RAM, GBA_BATTLE_UNIT_CATAPULT)
-        trace['siege_unit_0805bb6c'] = bool(siege)
-        if siege:
-            trace.update({'return_value': 0, 'reason': '0x0805BB6C_siege_rejects_normal_attack'})
-            battle.last_ai_coop_trace_08026944 = dict(trace)
-            return False
-        candidate = _get_officer(state, candidate_id)
-        candidate_unit = _find_unit(battle, candidate_id)
-        if candidate is None or candidate_unit is None:
-            raise ValueError(f'0x08026944 flag 0 candidate {candidate_id} is not materialized')
-        normal = dict(gba_battle_attack_apply_normal(state, int(getattr(actor, 'id', -1)), candidate_id))
-        normal.update({
-            'gba_strategy_ladder_addr': int(ladder_addr),
-            'gba_strategy_ladder_name': str(ladder_name),
-            'gba_strategy_function_addr': GBA_BATTLE_AUTO_COOP_ATTACK_WRAPPER_ADDR,
-            'battle_ai_action': 'attack',
-            'preserved_label': 'ATACK_ENEMY_NORMAL',
-            'wrapper_flag_08026944': 0,
-            'picker_080248e4': dict(picker),
-        })
-        _record_ai_command_action(
-            state,
-            battle,
-            actions,
-            round_no=int(round_no),
-            actor=actor,
-            actor_unit=actor_unit,
-            side=int(side),
-            action_key='attack',
-            record=normal,
-        )
-        trace.update({
-            'normal_attack_08028cf0': dict(normal),
-            'return_value': 1,
-            'reason': 'flag_zero_normal_attack_consumed',
-        })
-        battle.last_ai_coop_trace_08026944 = dict(trace)
-        return True
-    return _try_battle_ai_target_command(
-        state, battle, actor, actor_unit, side, round_no, actions,
-        action_key='cooperative_attack',
-        target_builder=gba_battle_cooperative_targets,
-        command_runner=gba_battle_cooperative_attack_shell,
-        ladder_addr=ladder_addr,
-        ladder_name=ladder_name,
-        function_addr=GBA_BATTLE_AUTO_COOP_ATTACK_WRAPPER_ADDR,
+    actor_id = int(getattr(actor, 'id', -1))
+    actor_x, actor_y = _unit_xy(actor, actor_unit)
+    picker = _battle_ai_adjacent_weak_target_picker_080248e4(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        side,
     )
+    candidate_id = int(picker.get('selected_officer_id', 0xFFFF)) & 0xFFFF
+    trace: dict[str, Any] = {
+        'wrapper_addr': GBA_BATTLE_AUTO_COOP_ATTACK_WRAPPER_ADDR,
+        'flag_u16': int(wrapper_flag),
+        'selected_officer_0200fa3c': int(actor_id),
+        'picker_080248e4': dict(picker),
+        'candidate_officer_id': int(candidate_id),
+        'all_attack_branch_skipped': bool(wrapper_flag == 0),
+        'call_sequence': ['0x080248E4'],
+        'route_work_cleanup_executed': False,
+    }
+
+    def finish(return_value: int, reason: str) -> bool:
+        trace['return_value'] = int(return_value) & 0xFFFF
+        trace['reason'] = str(reason)
+        battle.last_ai_coop_trace_08026944 = dict(trace)
+        return bool(int(return_value) != 0)
+
+    if candidate_id == 0xFFFF:
+        return finish(0, '0x080248E4_no_candidate')
+    candidate = _get_officer(state, candidate_id)
+    candidate_unit = _find_unit(battle, candidate_id)
+    if candidate is None or candidate_unit is None:
+        raise ValueError(f'0x08026944 candidate {candidate_id} is not materialized')
+
+    base_detail = {
+        'gba_strategy_ladder_addr': int(ladder_addr),
+        'gba_strategy_ladder_name': str(ladder_name),
+        'gba_strategy_function_addr': GBA_BATTLE_AUTO_COOP_ATTACK_WRAPPER_ADDR,
+        'wrapper_flag_08026944': int(wrapper_flag),
+        'picker_080248e4': dict(picker),
+        'candidate_officer_id': int(candidate_id),
+    }
+
+    if wrapper_flag != 0:
+        special_gate = int(_battle_ai_special_terrain_global_gate_0803f000(battle)) & 0xFFFF
+        trace['call_sequence'].append('0x0803F000')
+        trace['special_gate_0803f000'] = int(special_gate)
+        if special_gate == 0:
+            root, _root_unit, root_id = _battle_ai_linked_root_0805a6b8(
+                state,
+                actor,
+                actor_unit,
+            )
+            if root is None:
+                raise ValueError(f'0x0805B670 selected officer {actor_id} has no linked root')
+            try:
+                from .commands import gba_officer_effective_leadership_080069d8
+            except ImportError:  # pragma: no cover - direct script entry
+                from commands import gba_officer_effective_leadership_080069d8  # type: ignore
+            leadership = int(gba_officer_effective_leadership_080069d8(state, int(root_id))) & 0xFF
+            trace['call_sequence'].append('0x0805B670')
+            trace['leadership_0805b670'] = {
+                'selected_officer_id': int(actor_id),
+                'linked_root_officer_id_0805a6b8': int(root_id),
+                'effective_leadership_080069d8': int(leadership),
+                'threshold_strict_gt': 0x45,
+            }
+            if leadership > 0x45:
+                helper_list = dict(
+                    gba_battle_cooperative_helper_list(state, actor_id, candidate_id)
+                )
+                helper_count = int(helper_list.get('helper_count', 0)) & 0xFF
+                trace['call_sequence'].append('0x08029784')
+                trace['helper_probe_08029784_r2_null'] = {
+                    **helper_list,
+                    'args': (int(actor_id), int(candidate_id), 0),
+                    'return_u8': int(helper_count),
+                }
+                if helper_count > 1:
+                    coop = dict(gba_battle_cooperative_handler_08029bd4(
+                        state,
+                        actor_id,
+                        candidate_id,
+                        caller_return_thumb=0x080269C5,
+                    ))
+                    coop.update({
+                        **base_detail,
+                        'battle_ai_action': 'cooperative_attack',
+                        'preserved_label': 'ATACK_ENEMY_ISSEI',
+                        'preserved_label_rom_ptr': 0x080D9824,
+                        'leadership_0805b670': int(leadership),
+                        'helper_probe_08029784': helper_list,
+                    })
+                    trace['call_sequence'].extend(('0x08070924', '0x08029BD4'))
+                    _record_ai_command_action(
+                        state,
+                        battle,
+                        actions,
+                        round_no=int(round_no),
+                        actor=actor,
+                        actor_unit=actor_unit,
+                        side=int(side),
+                        action_key='cooperative_attack',
+                        record=coop,
+                    )
+                    trace['cooperative_attack_08029bd4'] = dict(coop)
+                    return finish(1, 'flag_nonzero_cooperative_attack_consumed')
+
+                current_side = _battle_ai_current_side_from_mode_0200f450_2(battle, side)
+                if current_side < 0:
+                    raise ValueError('0x08026944 requires materialized 0x0200F450[2] current mode')
+                opposite_side = int(current_side) ^ 1
+                _count, rebuilt_trace = _battle_ai_mode_count_08040834_for_side(
+                    state,
+                    battle,
+                    opposite_side,
+                    include_active_head_bit_clear=False,
+                )
+                rebuilt_candidates = tuple(
+                    int(officer_id)
+                    for record in rebuilt_trace
+                    for officer_id in tuple(record.get('officer_ids', ()) or ())
+                )
+                scratch = dict(getattr(battle, 'last_ai_strategy_scratch', {}) or {})
+                scratch['opposite_candidate_list_080408f4'] = rebuilt_candidates
+                battle.last_ai_strategy_scratch = scratch
+                trace['call_sequence'].extend(('0x0803FF80', '0x080408F4'))
+                trace['candidate_rebuild_080408f4'] = {
+                    'current_mode_byte_0200f450_2': int(
+                        _battle_ai_current_mode_byte_0200f450_2(battle).get('mode', -1)
+                    ),
+                    'current_side_0803ff80': int(current_side),
+                    'args': (int(opposite_side), 0, 0x020106A8),
+                    'candidate_officer_ids': rebuilt_candidates,
+                    'mode_trace_08040834': tuple(rebuilt_trace),
+                }
+
+        first_siege = _battle_ai_unit_type(actor, actor_unit) in (
+            GBA_BATTLE_UNIT_RAM,
+            GBA_BATTLE_UNIT_CATAPULT,
+        )
+        trace['call_sequence'].append('0x0805BB6C:first')
+        trace['first_siege_probe_0805bb6c'] = bool(first_siege)
+        if not first_siege:
+            move_ctx = _battle_ai_local_enemy_count_0804d658(
+                state,
+                battle,
+                actor,
+                actor_unit,
+            )
+            trace['call_sequence'].append('0x0804D658')
+            move_selector = _battle_ai_move_to_contact_selector_08025bc0(
+                state,
+                battle,
+                actor,
+                actor_unit,
+                candidate,
+                candidate_unit,
+                int(move_ctx.get('count', 0)),
+            )
+            trace['call_sequence'].append('0x08025BC0')
+            trace['move_context_0804d658'] = {
+                **dict(move_ctx),
+                'args': (int(actor_id), 0),
+            }
+            trace['move_selector_08025bc0'] = {
+                **dict(move_selector),
+                'args': (int(candidate_id), int(move_ctx.get('count', 0))),
+            }
+            if (int(move_selector.get('return_value', 0xFFFF)) & 0xFFFF) == 0:
+                moved_x, moved_y = _unit_xy(actor, actor_unit)
+                _record_action(actions, GbaBattleSceneAction(
+                    round_no=int(round_no),
+                    actor_id=int(actor_id),
+                    actor_name=_officer_name(actor, -1),
+                    side=int(side),
+                    action='move',
+                    target_id=int(candidate_id),
+                    target_name=_officer_name(candidate, -1),
+                    from_x=int(actor_x),
+                    from_y=int(actor_y),
+                    to_x=int(moved_x),
+                    to_y=int(moved_y),
+                    actor_troops_after=_troops(actor, actor_unit),
+                    detail={
+                        **base_detail,
+                        'battle_ai_action': 'move',
+                        'preserved_label': 'MOVE_TO_ATACK_CHKMOVE',
+                        'move_ctx_0804d658': dict(move_ctx),
+                        'move_selector_08025bc0': dict(move_selector),
+                    },
+                ))
+                return finish(1, 'flag_nonzero_move_to_contact_consumed')
+
+    second_siege = _battle_ai_unit_type(actor, actor_unit) in (
+        GBA_BATTLE_UNIT_RAM,
+        GBA_BATTLE_UNIT_CATAPULT,
+    )
+    trace['call_sequence'].append('0x0805BB6C:normal_tail')
+    trace['normal_tail_siege_probe_0805bb6c'] = bool(second_siege)
+    if second_siege:
+        return finish(0, '0x0805BB6C_siege_rejects_normal_attack')
+
+    normal = dict(gba_battle_attack_apply_normal(
+        state,
+        actor_id,
+        candidate_id,
+        caller_return_thumb=0x08026A6F,
+    ))
+    normal.update({
+        **base_detail,
+        'battle_ai_action': 'attack',
+        'preserved_label': 'ATACK_ENEMY_NORMAL',
+        'preserved_label_rom_ptr': 0x080D9838,
+    })
+    if 'move_context_0804d658' in trace:
+        normal['move_ctx_0804d658'] = dict(trace['move_context_0804d658'])
+        normal['move_selector_08025bc0'] = dict(trace['move_selector_08025bc0'])
+    trace['call_sequence'].extend(('0x08070924', '0x08028CF0'))
+    _record_ai_command_action(
+        state,
+        battle,
+        actions,
+        round_no=int(round_no),
+        actor=actor,
+        actor_unit=actor_unit,
+        side=int(side),
+        action_key='attack',
+        record=normal,
+    )
+    trace['normal_attack_08028cf0'] = dict(normal)
+    return finish(1, 'normal_attack_consumed')
 
 
 def _try_battle_ai_friend_mirrored_08026ec4(

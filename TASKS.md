@@ -30,24 +30,23 @@
 
 ## 当前迭代
 
-- 已闭合边界：`0x080260CC` current-cell relocation selector/apply。完整 `0x1C8` body、
-  14 个 BL、唯一 caller `0x08022EAE`、九个 literal，以及 calm/wind row、六候选 gate、
-  二次投影、`0x08030F44` 和 `0x08026944(0)` 返回桥均已锁定。
-- 直接运行时证据确认：无候选返回入口 linked-root readiness 的低字节，不固定返回
-  `0xFF`；有候选时无论 executor 成败都返回 `0`，executor 返回零才调用
-  `0x08026944(0)`。只有无候选且入口 readiness 恰为 `0xFF` 时，`0x08022E78` 才继续
-  到 `0x0802646C`。
-- Python 已删除 readiness refresh 和玩家移动入口近似；focused raw matrix 固定 RNG、
-  六 gate 全扫描/首个通过项、`cost=0xFF/readiness=0xFF`、runtime-A/B、battle global、
-  route-work、flag-0 normal attack 和两条 run-away continuation。
-- 实际验证：battle gameplay `109/109`、war-launch `210/210`、save/schema `4/4`、
-  四语言 battle flow/save-load、tracked Python `110/110`、package `4/4` 通过。
-  strategic audit、Q09 和 source-only 保持既有红项，没有更新 expected hash 或添加 fallback。
-- 下一单一边界：完整闭合 `0x08026944(flag=1)`。当前只把 relocation 直接依赖的
-  flag-0 分支闭合；flag-1 的一斉攻击、移动接触、普通攻击选择和失败返回仍不得由 generic
-  cooperative wrapper 代替。
+- 已闭合 `0x08026944(flag)` shared attack wrapper：完整 `0x140` body、14 个 BL、四个
+  direct caller、十个 literal，以及 flag-1 一斉 gate、helper list、仅 helper `<=1`
+  的候选表重建、双 siege probe、`0x08025BC0` 移动消费、共同 `0x08028CF0` normal tail、
+  flag-0 直达 normal tail 和所有返回值均已锁定。
+- 实现已删除 generic cooperative target builder；focused branch/raw matrix 覆盖无候选、
+  flag-0、special gate、leadership 边界、helper `1/2`、siege、movement return `0/7`、
+  real movement/normal/一斉的 runtime-A/B、battle global、位置、朝向、route-work、RNG
+  与 action-end ownership。wrapper 不设计 fallback，也不清下层 route-work。
+- 实际验证：battle gameplay `110/110`、war-launch `210/210`、save/schema `4/4`、
+  四语言 interactive flow 与 battle save/load、source-only compile/import `68/68`、
+  package `4/4` 通过。source-only entrypoints 保持 `12/19` 的既有七项红色。
 - 当前 Q09 manifest 为 `c080bc16a4bd34d7ee16692d9dfbf31738db5ec5ec5562a17932e7345b4d7b1e`；
+  command cases `11/11`、scene actions `30`、attacks `0` 和两份 actual hash 均未变化，
   不得更新 expected hash 掩盖零攻击场景。
+- 下一单一边界：沿 Q09 的实际 `0x08022FA8` 根 trace 查明 0 攻击为何只产生
+  promise-broken defection、一次 `0x08026BA0` move 和 `0x08027B3C` wait；先定位
+  未进入的原生攻击 wrapper/gate，再选一个地址边界闭合，不以新增攻击 fallback 补救。
 
 ## 协作仓库状态
 
@@ -116,8 +115,8 @@ scenario random setup，不是 candidate table。
 ### 闭合战场 COM 决策
 
 状态：根 action-class priority、enemy-side `0x08026BA0`、friend-side `0x08026EC4`、
-共用候选器、`0x08025BC0` 接敌移动、escape `0x08025F30` 和 current-cell relocation
-`0x080260CC` 已闭合；其余下层仍使子系统级开放。
+共用候选器、`0x08025BC0` 接敌移动、escape `0x08025F30`、current-cell relocation
+`0x080260CC` 和 shared attack `0x08026944(flag)` 已闭合；其余下层仍使子系统级开放。
 
 所需工作：
 
@@ -125,7 +124,7 @@ scenario random setup，不是 candidate table。
   skip gate 和 readiness action-end 已闭合；继续闭合其余 `HCOM_SYORI` 外层尾部。
 - 保持 `0x08022FA8` 三颗 precheck、class/primary 分流和五条 ladder 的已闭合顺序；
   继续收口各 wrapper 的候选、评分与 apply 返回。
-- 完整闭合 `0x08026944(flag=1)`；不得把已闭合的 flag-0 直接依赖扩大成整个 wrapper。
+- 解释 Q09 零攻击的实际根 trace，并沿证据定位下一个未闭合 attack wrapper/gate。
 - 继续重建尚未覆盖 wrapper 的移动目的地与路线评分。
 - 重建攻击、计略目标选择和 tie-break。
 - 重建撤退、待机、失败和 battle-end 分支。
@@ -664,8 +663,8 @@ battle 0x08023B54/0x080248E4/0x08024A5C/0x08024ACC prebuilt candidate order + st
 battle 0x0802CB60 siege projection + 0x08025BC0/0x08030F44 atlas/terrain/friend-enemy/readiness/RNG/route/apply raw diff + 0x08026BA0 ordered move/contact bridge + strict 0x0200EFBE root target: OK
 battle 0x08026EC4 friend-mirrored 0x1D8 body + 24 BL + six direct caller/EFBC literals + dual-role branch matrix + no-target runtime-B +0x16 raw diff: OK
 battle 0x080259EC/0x08025F30 full bodies + BL/callers/literals + step rejection/random row/frozen direction/readiness/runtime-A/B/global/route-work matrix: OK
-battle 0x080260CC/0x08026944(flag=0) full bodies + BL/callers/literals + calm/wind six-gate scan + exact readiness return + executor/normal-attack/raw matrix: OK
-battle gameplay audit: 109/109 OK
+battle 0x080260CC relocation + 0x08026944(flag=0/1) shared attack full bodies + BL/callers/literals + calm/wind scan + issei/rebuild/siege/move/normal/return/raw/RNG matrix: OK
+battle gameplay audit: 110/110 OK
 battle AI regression: FAILED; command cases=11/11, actions=30 attacks=0; matrix/scene actual SHA-256 are 898b54b726e39aafeaca8f706913d12cf432a437b5f63068fca061df2c15e01f and 5214d4bdb5d5ac82598409e301b9355bf02a48b2de9caf2327ed029795cb51ea; expected hashes were not changed
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
@@ -688,7 +687,7 @@ no-city、selected-city、support/result、人工取消和 supply apply 逐类 m
 读取与并列候选 compare/reload 调用顺序为 `OK`；高层决斗 result bridge 的 draw、
   ordinary `(1,1)`、category-7 ordinary/member/force-head raw matrix 为 `OK`；ordinary
   self-root direct-bit20 stable-head invariant 的 caller/writer/deployment/Unicorn matrix 也为
-  `OK`；battle gameplay 109 项连续全部通过；war launch matrix `checked=210`；strict
+  `OK`；battle gameplay 110 项连续全部通过；war launch matrix `checked=210`；strict
 save/schema `4/4`；四语言 interactive flow 与 battle save/load `OK`；tracked Python
 compile `110/110`；package reproducibility `4/4`，zip size `3198127`，SHA-256
 `321bdaa80375606970d62a18cd5e908528d26b5f6e2c682623082d4607b894fd`，manifest
