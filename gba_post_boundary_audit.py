@@ -1,14 +1,15 @@
 """Boundary audit harness for the GBA Sangokushi IV reconstruction.
 
-The boundary inventory is authoritative for remaining native-logic gaps.  This
-module reports any open rows as audit failures and also checks that already
-closed runtime surfaces do not reintroduce boundary-level pending flags while
-future rounds add emulator fixtures, presenter polish, and regression cases.
+The Markdown boundary ledger is authoritative for remaining native-logic gaps.
+Open rows describe the current project state and are not audit failures by
+themselves.  This module validates that the ledger is structurally complete and
+also checks that already closed runtime surfaces do not reintroduce
+boundary-level pending flags.
 
 The audit deliberately avoids heavy emulator dependencies.  It checks the
 surfaces that are already represented in Python:
 
-- remaining-boundary CSV rows are treated as open implementation gaps;
+- the authoritative Markdown ledger is parsed and counted directly;
 - runtime surfaces no longer advertise boundary-level pending flags;
 - RNG call-sequence alignment can enforce expected call order;
 - the WRAM staged snapshot hydrate/repack loop remains byte-exact; and
@@ -21,14 +22,29 @@ from __future__ import annotations
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
-import csv
 import importlib
 import os
+import re
 import sys
 
 POST_BOUNDARY_AUDIT_VERSION = 21
 POST_BOUNDARY_STAGE_NAME = "boundary_inventory_known_deviation_ledger_stage"
-EXPECTED_OPEN_BOUNDARY_IDS = ()
+REMAINING_BOUNDARY_LEDGER_PATH = Path("docs") / "REMAINING_BOUNDARIES.md"
+REQUIRED_BOUNDARY_SECTIONS = (
+    "战略 COM 与势力生命周期",
+    "年度、月度事件与玩家战略命令",
+    "战争入口、战前与战后结算",
+    "玩家战场行动与 local-war 状态机",
+    "战场 COM",
+    "玩家可见事件日志",
+    "通常与上级难度",
+    "UI、presenter、输入与 GBA 硬件副作用",
+    "Runtime 结构、存档、RNG 与素材验证",
+    "外部自动玩家与最终策略矩阵",
+    "当前验证基础设施红项",
+    "全 ROM 覆盖与未知边界消除",
+)
+_BOUNDARY_CHECKBOX_RE = re.compile(r"^- \[(?P<mark>[ xX])\] (?P<text>.+?)\s*$")
 
 
 @dataclass(frozen=True)
@@ -100,57 +116,151 @@ def _root_dir() -> Path:
     return Path(__file__).resolve().parent
 
 
-def _latest_boundary_csv(root: Path | None = None) -> Path | None:
-    root = _root_dir() if root is None else Path(root)
-    candidates = list(root.glob("rotk4_remaining_boundaries_v*.csv"))
-    if not candidates:
-        return None
-    def _version_key(path: Path) -> tuple[int, str]:
-        stem = path.stem
-        try:
-            version = int(stem.rsplit("_v", 1)[1])
-        except Exception:
-            version = -1
-        return (version, path.name)
-    return sorted(candidates, key=_version_key)[-1]
+def remaining_boundary_ledger_surface(root: str | Path | None = None) -> dict[str, Any]:
+    root_path = _root_dir() if root is None else Path(root).resolve()
+    ledger_path = root_path / REMAINING_BOUNDARY_LEDGER_PATH
+    if not ledger_path.is_file():
+        return {
+            "ok": False,
+            "path": REMAINING_BOUNDARY_LEDGER_PATH.as_posix(),
+            "errors": ("authoritative boundary ledger is missing",),
+            "total_count": 0,
+            "open_count": 0,
+            "closed_count": 0,
+        }
 
+    section = ""
+    subsection = ""
+    rows: list[dict[str, Any]] = []
+    ledger_text = ledger_path.read_text(encoding="utf-8")
+    lines = ledger_text.splitlines()
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if line.startswith("## "):
+            section = line[3:].strip()
+            subsection = ""
+            index += 1
+            continue
+        if line.startswith("### "):
+            subsection = line[4:].strip()
+            index += 1
+            continue
+        match = _BOUNDARY_CHECKBOX_RE.match(line)
+        if match is None:
+            index += 1
+            continue
+        if not section:
+            return {
+                "ok": False,
+                "path": REMAINING_BOUNDARY_LEDGER_PATH.as_posix(),
+                "errors": (f"boundary checkbox before a level-two section at line {index + 1}",),
+                "total_count": 0,
+                "open_count": 0,
+                "closed_count": 0,
+            }
+        text_parts = [match.group("text").strip()]
+        next_index = index + 1
+        while next_index < len(lines):
+            continuation = lines[next_index]
+            if (
+                continuation.startswith("#")
+                or _BOUNDARY_CHECKBOX_RE.match(continuation) is not None
+                or continuation.startswith("- ")
+                or not continuation.strip()
+            ):
+                break
+            if continuation.startswith("  "):
+                text_parts.append(continuation.strip())
+                next_index += 1
+                continue
+            break
+        rows.append(
+            {
+                "section": section,
+                "subsection": subsection,
+                "line": index + 1,
+                "text": " ".join(text_parts),
+                "closed": match.group("mark").lower() == "x",
+            }
+        )
+        index = next_index
 
-def _boundary_csv_row_count(path: Path) -> int:
-    with path.open("r", encoding="utf-8", newline="") as fp:
-        reader = csv.DictReader(fp)
-        return sum(1 for _ in reader)
-
-
-def _boundary_csv_rows(path: Path) -> tuple[dict[str, str], ...]:
-    with path.open("r", encoding="utf-8", newline="") as fp:
-        reader = csv.DictReader(fp)
-        return tuple({str(k): str(v) for k, v in row.items()} for row in reader)
-
-
-def _known_open_boundary_alignment(root: Path, rows: Sequence[Mapping[str, str]]) -> dict[str, Any]:
-    row_by_id = {str(row.get("id", "")): dict(row) for row in rows}
-    strategic_ai_text = (root / "rom_free_csv_runtime" / "strategic_ai.py").read_text(encoding="utf-8")
-    commands_text = (root / "rom_free_csv_runtime" / "commands.py").read_text(encoding="utf-8")
-    checks = {
-        "expected_ids": EXPECTED_OPEN_BOUNDARY_IDS,
-        "present_ids": tuple(row_id for row_id in EXPECTED_OPEN_BOUNDARY_IDS if row_id in row_by_id),
-        "unexpected_row_ids": tuple(str(row.get("id", "")) for row in rows),
-        "selector_result_pending_marker": "native_selector_result_pending" in strategic_ai_text,
-        "selector_result_executed_marker": "selector_result_executed" in strategic_ai_text,
-        "present_record_pending_marker": "raw 0x0200E278 record table pending" in commands_text,
-        "shared_negotiation_modeled_marker": "Modeled shared GBA `0x0809DA84 -> 0x0809DCCC(1)`" in commands_text,
-        "shared_negotiation_full_explicit_marker": "native_ui_state_pending_with_full_explicit_presenter_and_tail_state" in commands_text,
-    }
-    checks["ok"] = (
-        not tuple(checks["unexpected_row_ids"])
-        and tuple(checks["present_ids"]) == EXPECTED_OPEN_BOUNDARY_IDS
-        and not bool(checks["selector_result_pending_marker"])
-        and bool(checks["selector_result_executed_marker"])
-        and not bool(checks["present_record_pending_marker"])
-        and bool(checks["shared_negotiation_modeled_marker"])
-        and bool(checks["shared_negotiation_full_explicit_marker"])
+    errors: list[str] = []
+    by_section: dict[str, dict[str, int]] = {}
+    for row in rows:
+        counts = by_section.setdefault(str(row["section"]), {"total": 0, "open": 0, "closed": 0})
+        counts["total"] += 1
+        counts["closed" if bool(row["closed"]) else "open"] += 1
+    for required in REQUIRED_BOUNDARY_SECTIONS:
+        if int(by_section.get(required, {}).get("total", 0)) <= 0:
+            errors.append(f"required boundary section has no checklist rows: {required}")
+    normalized: dict[str, list[int]] = {}
+    for row in rows:
+        key = " ".join(str(row["text"]).split()).casefold()
+        normalized.setdefault(key, []).append(int(row["line"]))
+    duplicates = tuple(
+        {"lines": tuple(row_lines), "text": text}
+        for text, row_lines in normalized.items()
+        if len(row_lines) > 1
     )
-    return checks
+    if duplicates:
+        errors.append("duplicate boundary checklist text exists")
+    if not rows:
+        errors.append("boundary ledger contains no checklist rows")
+    open_rows = tuple(row for row in rows if not bool(row["closed"]))
+    closed_rows = tuple(row for row in rows if bool(row["closed"]))
+    snapshot_total_match = re.search(r"当前共有 `(?P<count>\d+)` 个开放验收项", ledger_text)
+    snapshot_open_count = -1
+    if snapshot_total_match is None:
+        errors.append("current ledger snapshot open count is missing")
+    else:
+        snapshot_open_count = int(snapshot_total_match.group("count"))
+        if snapshot_open_count != len(open_rows):
+            errors.append(
+                f"current ledger snapshot open count {snapshot_open_count} != parsed open count {len(open_rows)}"
+            )
+    snapshot_section_counts: dict[str, int] = {}
+    for required in REQUIRED_BOUNDARY_SECTIONS:
+        table_match = re.search(
+            rf"^\| {re.escape(required)} \| (?P<count>\d+) \|$",
+            ledger_text,
+            flags=re.MULTILINE,
+        )
+        if table_match is None:
+            errors.append(f"current ledger snapshot section row is missing: {required}")
+            continue
+        snapshot_count = int(table_match.group("count"))
+        snapshot_section_counts[required] = snapshot_count
+        parsed_count = int(by_section.get(required, {}).get("open", 0))
+        if snapshot_count != parsed_count:
+            errors.append(
+                f"current ledger snapshot section count {required}={snapshot_count} != parsed open count {parsed_count}"
+            )
+    return {
+        "ok": not errors,
+        "path": REMAINING_BOUNDARY_LEDGER_PATH.as_posix(),
+        "total_count": len(rows),
+        "open_count": len(open_rows),
+        "closed_count": len(closed_rows),
+        "section_counts": {name: dict(counts) for name, counts in by_section.items()},
+        "snapshot_open_count": snapshot_open_count,
+        "snapshot_section_counts": snapshot_section_counts,
+        "required_sections": REQUIRED_BOUNDARY_SECTIONS,
+        "duplicate_rows": duplicates,
+        "errors": tuple(errors),
+        "open_rows": open_rows,
+        "closed_rows": closed_rows,
+        "whole_rom_complete": bool(rows) and not open_rows and not errors,
+        "obsolete_zero_boundary_claim_allowed": bool(rows) and not open_rows and not errors,
+    }
+
+
+def current_remaining_boundary_count(root: str | Path | None = None) -> int:
+    surface = remaining_boundary_ledger_surface(root)
+    if not bool(surface.get("ok", False)):
+        raise RuntimeError(f"invalid whole-ROM boundary ledger: {surface.get('errors', ())}")
+    return int(surface.get("open_count", 0))
 
 
 def _pending_true_paths(value: Any, *, path: str = "root") -> tuple[str, ...]:
@@ -288,30 +398,16 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
     issues: list[GbaPostBoundaryAuditIssue] = []
     checks: dict[str, Any] = {}
 
-    latest_csv = _latest_boundary_csv(root_path)
-    if latest_csv is None:
-        issues.append(GbaPostBoundaryAuditIssue("boundaries", "no remaining-boundary CSV found"))
-        checks["remaining_boundary_csv"] = {"ok": False}
-    else:
-        csv_rows = _boundary_csv_rows(latest_csv)
-        rows = len(csv_rows)
-        checks["remaining_boundary_csv"] = {
-            "ok": rows == 0,
-            "path": latest_csv.name,
-            "row_count": rows,
-            "open_ids": tuple(str(row.get("id", "")) for row in csv_rows),
-        }
-        checks["known_open_boundary_alignment"] = _known_open_boundary_alignment(root_path, csv_rows)
-        if not bool(checks["known_open_boundary_alignment"].get("ok", False)):
-            issues.append(
-                GbaPostBoundaryAuditIssue(
-                    "boundaries",
-                    "remaining-boundary CSV does not match known source-level pending markers",
-                    detail=str(checks["known_open_boundary_alignment"]),
-                )
+    ledger = remaining_boundary_ledger_surface(root_path)
+    checks["remaining_boundary_ledger"] = ledger
+    if not bool(ledger.get("ok", False)):
+        issues.append(
+            GbaPostBoundaryAuditIssue(
+                "boundaries",
+                "authoritative whole-ROM boundary ledger is invalid",
+                detail=str(tuple(ledger.get("errors", ()) or ())),
             )
-        if rows != 0:
-            issues.append(GbaPostBoundaryAuditIssue("boundaries", f"{latest_csv.name} still has {rows} remaining rows"))
+        )
 
     save_check = _strict_save_version_smoke()
     checks["strict_save_version"] = save_check
@@ -816,9 +912,13 @@ def describe_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mappin
         f"issues={int(data.get('issue_count', 0))} warnings={int(data.get('warning_count', 0))}",
     ]
     checks = dict(data.get("checks", {}) or {})
-    boundary = dict(checks.get("remaining_boundary_csv", {}) or {})
+    boundary = dict(checks.get("remaining_boundary_ledger", {}) or {})
     if boundary:
-        lines.append(f"  boundaries: {boundary.get('path', '(none)')} rows={boundary.get('row_count', '?')}")
+        lines.append(
+            f"  boundaries: {boundary.get('path', '(none)')} "
+            f"open={boundary.get('open_count', '?')} closed={boundary.get('closed_count', '?')} "
+            f"total={boundary.get('total_count', '?')}"
+        )
     save = dict(checks.get("strict_save_version", {}) or {})
     if save:
         lines.append(f"  strict save schema: v{save.get('strict_save_version', '?')}")
@@ -1098,8 +1198,12 @@ if __name__ == "__main__":
 __all__ = [
     "POST_BOUNDARY_AUDIT_VERSION",
     "POST_BOUNDARY_STAGE_NAME",
+    "REMAINING_BOUNDARY_LEDGER_PATH",
+    "REQUIRED_BOUNDARY_SECTIONS",
     "GbaPostBoundaryAuditIssue",
     "GbaPostBoundaryAuditReport",
+    "remaining_boundary_ledger_surface",
+    "current_remaining_boundary_count",
     "run_gba_post_boundary_audit",
     "describe_gba_post_boundary_audit",
     "format_gba_post_boundary_audit",

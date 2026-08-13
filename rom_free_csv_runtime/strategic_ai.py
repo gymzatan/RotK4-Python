@@ -11072,7 +11072,7 @@ def gba_strategic_com_city_policy_branch_call_window_surface_080180d8() -> dict[
         "native_call_pending": False,
         "reason": (
             "0x080180D8 CITY-policy branch body is executable; the enclosing "
-            "0x08018798 planner selection remains a separate boundary"
+            "0x08018798 planner selection is wired through the composite live planner"
         ),
     }
 
@@ -11081,8 +11081,9 @@ def gba_strategic_com_city_command_planner_call_window_surface_08018798() -> dic
     """Return the ROM COM city-command planner call surface.
 
     This is the large non-war strategic planner called from ``0x08019FA8``.
-    The Python ``StrategicAI._decide_*`` methods remain policy placeholders
-    until this call tree is decoded into executable command selection.
+    The decoded stages are executed through the composite live planner and the
+    faithful public COM path does not call legacy non-war ``StrategicAI._decide_*``
+    compatibility policy methods.
     """
     command_apply_targets = (
         0x08098B84,

@@ -1,9 +1,9 @@
-"""Post-boundary quality corpus for the GBA Sangokushi IV reconstruction.
+"""Quality corpus for the GBA Sangokushi IV reconstruction.
 
-The boundary inventory is closed, so the next useful regression target is a
-small deterministic corpus of ROM-backed outputs and byte-runtime products.  The
-checks here are not new gameplay boundaries; they are golden hashes for outputs
-that should not drift while emulator fixtures and presenter polish are added.
+The whole-ROM boundary ledger remains open.  This corpus protects deterministic
+ROM-backed outputs and byte-runtime products while those listed boundaries are
+closed; passing this corpus is not evidence that the whole reconstruction is
+complete.
 
 The corpus is intentionally source-only friendly.  If the GBA ROM image is not
 present, ROM-backed entries are marked as skipped and verification remains OK so
@@ -11,6 +11,8 @@ script-only bundles can still run.
 """
 
 from __future__ import annotations
+
+from gba_post_boundary_audit import current_remaining_boundary_count
 
 from dataclasses import dataclass, asdict
 from hashlib import sha256
@@ -773,7 +775,7 @@ def quality_corpus_surface() -> dict[str, Any]:
         "manual_parity_matrix_modeled": True,
         "known_deviations_emulator_diff_ledger_modeled": True,
         "quality_corpus_modeled": True,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

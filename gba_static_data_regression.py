@@ -16,6 +16,8 @@ rest of the post-boundary quality tools.
 
 from __future__ import annotations
 
+from gba_post_boundary_audit import current_remaining_boundary_count
+
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 from pathlib import Path
@@ -379,7 +381,7 @@ def static_data_regression_surface() -> dict[str, Any]:
         "static_city_record_count": int(_runtime_codec.GBA_STATIC_CITY_COUNT),
         "scenario_header_count": GBA_SCENARIO_HEADER_COUNT,
         "expected_count": len(EXPECTED_STATIC_DATA_HASHES),
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

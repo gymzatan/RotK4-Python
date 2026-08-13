@@ -656,11 +656,11 @@ exact `0x1F8`，短块不得被补零。回归同时把两个 legacy Optional �
 避免解释器的等价类型字符串表示改变 manifest。
 
 当前基线：save/schema `4/4`；source-only py_compile `68/68`、package import
-`68/68`、entrypoints `13/19`。Q09 已通过，剩余六项需要本地 fixture 或仍有既有
+`68/68`、entrypoints `14/19`。剩余五项需要本地 fixture 或仍有既有
 期望边界；source-only 入口总返回码仍为 `1`。package reproducibility `4/4`，zip size
-`3201144`、SHA-256
-`8bb509f067a18370252dc95b6f2cfe087972567f3271dee7a5c9e87c659ce87d`、manifest
-`daba8f9b78e0f719166057103eac628cd9a29f074095d50ac444349841f8362c`。
+`3232970`、SHA-256
+`9ed9799fc46611a72d8ea3caedd187bd4a2ca8880caad81f51e8b4df5afce541`、manifest
+`fa3bc8a77ae33ef7d485445e4389e9090c500ca48ead36cb43183722fbfb61f6`。
 `battle_ui_audit.py` 仍在简中 direct-wrapper `fire_stratagem` 的完整顺序夹具失败；
 `war_flow_ui_audit.py` 另在简中 `war_launch_result` 的
 `battle_resource_surface.terrain_summary.initial_weather_seed_pending` 失败；

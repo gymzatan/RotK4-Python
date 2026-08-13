@@ -16,6 +16,8 @@ The corpus covers:
 
 from __future__ import annotations
 
+from gba_post_boundary_audit import current_remaining_boundary_count
+
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 from pathlib import Path
@@ -1082,7 +1084,7 @@ def battle_ai_regression_surface() -> dict[str, Any]:
         "expected_entry_count": len(EXPECTED_BATTLE_AI_HASHES),
         "source_only": True,
         "native_battle_ai_tactical_corpus_pending": False,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

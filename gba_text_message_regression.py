@@ -9,6 +9,8 @@ source-only script bundle can still be verified.
 
 from __future__ import annotations
 
+from gba_post_boundary_audit import current_remaining_boundary_count
+
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 from pathlib import Path
@@ -465,7 +467,7 @@ def text_message_regression_surface() -> dict[str, Any]:
         "table_window_count": len(TABLE_WINDOWS),
         "code_window_count": len(CODE_WINDOWS),
         "expected_count": len(EXPECTED_TEXT_MESSAGE_HASHES),
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

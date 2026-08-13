@@ -1,15 +1,16 @@
-"""Q12 package reproducibility / zip manifest regression.
+"""Package reproducibility / zip manifest regression.
 
-The gameplay and decompilation boundary inventory is closed, so release hygiene
-becomes part of the quality surface.  This module locks the packaging contract
-for the flat script bundle:
+The whole-ROM boundary ledger remains open.  This module locks the packaging
+contract for the flat source bundle without treating packaging success as a
+gameplay/decompilation completion claim:
 
 - every Python script is listed with size / SHA-256 / line count;
-- an in-memory deterministic scripts-only zip is built twice and compared;
+- an in-memory deterministic source zip containing every flat Python script
+  and the authoritative boundary ledger is built twice and compared;
 - validation entry commands are written as machine-readable metadata; and
 - artifact naming templates are captured for each round.
 
-The exact scripts-only zip hash is intentionally reported rather than stored as
+The exact source zip hash is intentionally reported rather than stored as
 an expected constant in this file.  Storing a hash of a zip that contains this
 file would be self-referential.  Static expected hashes cover the script-name
 list and schema/command matrices, while the dynamic verifier checks that the zip
@@ -18,6 +19,8 @@ content hash.
 """
 
 from __future__ import annotations
+
+from gba_post_boundary_audit import current_remaining_boundary_count
 
 from dataclasses import dataclass, asdict
 from hashlib import sha256
@@ -83,19 +86,19 @@ ROUND_ARTIFACT_SCHEMA: tuple[dict[str, Any], ...] = (
         "kind": "script_zip",
         "name_template": "rotk4_gba_python_scripts_round_v{round}.zip",
         "required": True,
-        "contains": "current flat Python scripts plus generated round quality manifests",
+        "contains": "current flat Python scripts plus the authoritative whole-ROM boundary ledger",
     },
     {
         "kind": "remaining_boundaries_md",
         "name_template": "rotk4_remaining_boundaries_v{round}.md",
         "required": True,
-        "contains": "closed original 95-item boundary inventory summary",
+        "contains": "current authoritative whole-ROM remaining-boundary ledger",
     },
     {
         "kind": "remaining_boundaries_csv",
         "name_template": "rotk4_remaining_boundaries_v{round}.csv",
         "required": True,
-        "contains": "zero-row machine-readable original boundary inventory",
+        "contains": "machine-readable projection of the current authoritative boundary ledger",
     },
     {
         "kind": "quality_plan_md",
@@ -141,6 +144,7 @@ PACKAGE_REPRODUCIBILITY_SCHEMA: tuple[dict[str, Any], ...] = (
     {"field": "script_count", "type": "int", "required": True},
     {"field": "script_inventory", "type": "list[script-record]", "required": True},
     {"field": "script_inventory_sha256", "type": "sha256", "required": True},
+    {"field": "required_support_files", "type": "list[path]", "required": True},
     {"field": "deterministic_zip_sha256", "type": "sha256", "required": True},
     {"field": "deterministic_zip_size", "type": "int", "required": True},
     {"field": "deterministic_zip_rebuild_sha256", "type": "sha256", "required": True},
@@ -152,9 +156,9 @@ PACKAGE_REPRODUCIBILITY_SCHEMA: tuple[dict[str, Any], ...] = (
 # run fills these constants and future packaging changes must update them
 # deliberately.
 EXPECTED_PACKAGE_MANIFEST_SOURCE_HASHES: dict[str, tuple[int, str]] = {
-    "package_artifact_schema_json": (1569, "6124fc4af9d4f72a7dd064395cad2a307777898cd154e506908a6dbc5a12f61f"),
+    "package_artifact_schema_json": (1605, "275fc580ee7348f415fcdafc32a802721b793f8c0e88acd82047dd4b7834a205"),
     "package_entry_commands_json": (1173, "fbe0fa796f3017338873323a172e9ab25da1962913fa6cd23301a999cd87e2dc"),
-    "package_reproducibility_schema_json": (685, "dd8d2850a17ed92ee0d3db086e310f651b6053f7bc4ce704145b2cb76d736b97"),
+    "package_reproducibility_schema_json": (756, "c02a80c16b614b464a1f958e2e74d980525edb7e4f2786aadbd72c86d798692d"),
     "package_script_list_json": (1734, "163285902ba7572393a75c8f3d072368d49c592dbb6fb85d22ce3e2ec3219885"),
 }
 
@@ -214,6 +218,13 @@ def _py_script_paths(root: Path) -> tuple[Path, ...]:
     return tuple(sorted(p for p in root.glob("*.py") if p.is_file()))
 
 
+def _required_support_paths(root: Path) -> tuple[tuple[str, Path], ...]:
+    ledger = root / "docs" / "REMAINING_BOUNDARIES.md"
+    if not ledger.is_file():
+        raise FileNotFoundError("authoritative whole-ROM boundary ledger is required")
+    return (("docs/REMAINING_BOUNDARIES.md", ledger),)
+
+
 def _script_role(name: str) -> str:
     if name.endswith("_regression.py") or name.endswith("_corpus.py") or name in {"gba_post_boundary_audit.py", "gba_strict_verify.py", "gba_quality_corpus.py"}:
         return "quality_entrypoint"
@@ -250,6 +261,11 @@ def deterministic_scripts_zip_bytes(root: str | Path | None = None) -> bytes:
             info.compress_type = zipfile.ZIP_STORED
             info.external_attr = DETERMINISTIC_ZIP_MODE
             zf.writestr(info, path.read_bytes())
+        for archive_name, path in _required_support_paths(root_path):
+            info = zipfile.ZipInfo(archive_name, DETERMINISTIC_ZIP_TIMESTAMP)
+            info.compress_type = zipfile.ZIP_STORED
+            info.external_attr = DETERMINISTIC_ZIP_MODE
+            zf.writestr(info, path.read_bytes())
     return bio.getvalue()
 
 
@@ -268,6 +284,7 @@ def build_gba_package_manifest_regression_manifest(root: str | Path | None = Non
     root_path = _root_dir(root)
     inventory = build_script_inventory(root_path)
     script_names = tuple(row["name"] for row in inventory)
+    required_support_files = tuple(name for name, _path in _required_support_paths(root_path))
     inventory_sha = _sha256_bytes(_stable_json_bytes(inventory))
     zip_a = deterministic_scripts_zip_bytes(root_path)
     zip_b = deterministic_scripts_zip_bytes(root_path)
@@ -296,6 +313,7 @@ def build_gba_package_manifest_regression_manifest(root: str | Path | None = Non
             "deterministic_zip_size": len(zip_a),
             "validation_command_count": len(VALIDATION_ENTRY_COMMANDS),
             "artifact_schema_count": len(ROUND_ARTIFACT_SCHEMA),
+            "required_support_files": required_support_files,
         }),
     ]
     body = {
@@ -306,6 +324,7 @@ def build_gba_package_manifest_regression_manifest(root: str | Path | None = Non
         "script_names": script_names,
         "script_inventory": inventory,
         "script_inventory_sha256": inventory_sha,
+        "required_support_files": required_support_files,
         "deterministic_zip_size": len(zip_a),
         "deterministic_zip_sha256": zip_sha,
         "deterministic_zip_rebuild_sha256": zip_rebuild_sha,
@@ -346,6 +365,9 @@ def verify_gba_package_manifest_regression(manifest: Mapping[str, Any] | None = 
         mismatches.append("script_names contains duplicates")
     if not all(name.endswith(".py") for name in names):
         mismatches.append("script_names must contain only .py files")
+    support_files = tuple(str(v) for v in data.get("required_support_files", ()) or ())
+    if support_files != ("docs/REMAINING_BOUNDARIES.md",):
+        mismatches.append(f"required_support_files mismatch: {support_files}")
     if str(data.get("deterministic_zip_sha256", "")) != str(data.get("deterministic_zip_rebuild_sha256", "")):
         mismatches.append("deterministic scripts zip hash is not stable across rebuilds")
     if not bool(data.get("deterministic_zip_rebuild_exact", False)):
@@ -412,7 +434,7 @@ def package_manifest_regression_surface() -> dict[str, Any]:
         "deterministic_zip_timestamp": DETERMINISTIC_ZIP_TIMESTAMP,
         "package_reproducibility_manifest_modeled": True,
         "native_package_manifest_pending": False,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

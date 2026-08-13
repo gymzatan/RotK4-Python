@@ -171,12 +171,11 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-下一轮不要直接挑一个零散 battle helper。先阅读 `docs/REMAINING_BOUNDARIES.md`，从
-“战略 COM 与势力生命周期”开始领取一个有共同依赖的连续工作组。当前最上游的真实缺口是
-`0x0801A3A2 -> 0x08019FA8 -> 0x08018798` 战争之外 COM 主调度和城市命令 planner；
-源码明确说明 `StrategicAI._decide_*` 仍是 policy placeholder，这个边界过去没有完整进入
-任务清单。先闭合 planner 的一个连续阶段组，再统一运行相关 strategic focused、长期回归、
-source-only 受影响入口和文档更新。
+下一轮不要直接挑一个零散 battle helper。先阅读 `docs/REMAINING_BOUNDARIES.md`，从其中
+领取有共同依赖的连续工作组。当前战略侧最上游的真实缺口是特殊势力自动外交
+`0x08015E20 -> 0x0800CF40/0x0800D130 -> 0x0809DCCC -> 0x0809CB98` 的真实
+输入/暂停/恢复桥，以及其后的 target-slot 模拟器差分和独立事件状态机。已闭合的
+`0x0801A3A2 -> 0x08019FA8 -> 0x08018798` 非战争链不得重复调查。
 
 战场后续也必须按总账中的 ranged、fire、六个 trick picker、precontact movement、撤退、
 HCOM outer tail 和 `0x080506E4` 决战 continuation 工作组连续推进，不再以“一个 picker +
@@ -346,11 +345,12 @@ move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
 
 下一轮调查顺序：
 
-1. 从总账领取 `0x0801A3A2 -> 0x08019FA8 -> 0x08018798` 非战争 COM planner 的连续阶段组，
-   不从战场 ladder 随机挑小 helper。
-2. 同一阶段组内固定完整 body/caller/参数/候选/tie-break/失败返回/RNG，建立
-   ROM/Unicorn/raw focused matrix 后实现。
-3. 阶段组闭合时统一运行受影响 strategic focused、长期战略、source-only 入口和相称的
+1. 先按总账处理特殊势力自动外交
+   `0x08015E20 -> 0x0800CF40/0x0800D130 -> 0x0809DCCC -> 0x0809CB98`
+   的真实输入/暂停/恢复桥；普通目标路径与已闭合非战争 COM 主链不重查。
+2. 同一工作组内固定完整 body/caller/参数/selector/presenter/失败返回/RNG，建立
+   ROM/Unicorn/raw focused matrix 后接入公共 COM。
+3. 工作组闭合时统一运行受影响 strategic focused、长期战略、source-only 入口和相称的
    广泛回归，并同步总账、唯一事实源、状态、任务与交接。
 
 `0x0805815C -> 0x08058064` 同一 saved-next root 的 live selector-family 重分派已闭合；
@@ -364,8 +364,8 @@ battle/round/mode 的剩余结束语义仍开放。
 
 ## 最近一次实现回归基线
 
-下列 gameplay/package 结果来自最近一个实现工作组；本轮只建立总账，不为文档改动重复
-运行整套打包。当前文档级验收和 source-only 实测写在 `TASKS.md`。
+下列 gameplay/package 结果来自最近一个实现工作组；当前迭代先校准总账和旧零边界门禁，
+随后按总账推进特殊势力自动外交。最新实际验收以 `TASKS.md` 为准。
 
 本轮实际结果：
 
@@ -401,16 +401,16 @@ four-language battle save/load audit: OK
 four-language battle interactive flow audit: OK
 tracked Python compile: 110/110 OK
 package reproducibility regression: 4/4 OK
-  zip size=3201144
-  sha256=8bb509f067a18370252dc95b6f2cfe087972567f3271dee7a5c9e87c659ce87d
-  manifest=daba8f9b78e0f719166057103eac628cd9a29f074095d50ac444349841f8362c
+  zip size=3232970
+  sha256=9ed9799fc46611a72d8ea3caedd187bd4a2ca8880caad81f51e8b4df5afce541
+  manifest=fa3bc8a77ae33ef7d485445e4389e9090c500ca48ead36cb43183722fbfb61f6
 gba_battle_ai_regression.py: OK
   command cases=11/11, scene actions=30, attacks=1, moves=1
   expected entries=6/6, manifest=af9c8be63ed45cf925c3aa08d8915900e64d7fdc84dc03a95905e826939a3e25
 source-only expected exit 1:
-  py_compile=68/68, package import=68/68, entrypoints=13/19
-  manifest=7c2fcc3ce16ed2b9e7482725ea14ddb65a3c549716b6aa5944597fb0fb7fa357
-  matrix actual size=2409 sha256=f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15
+  py_compile=68/68, package import=68/68, entrypoints=14/19
+  manifest=9aaf5d5577b94d04fbb94390a1fef9f8db7e30e7279b77edc4c71f2e41322455
+  matrix actual size=2408 sha256=b93833f82776672f86141f55ae6edc04bdef5bbd0e1cb3b4828bc7bb1974f562
 strategic_ai_audit.py: FAILED after 225 OK
   item 226/227 audit_active_war_slot_launch_decision_0808f1d8
   missing exact 0x1F8-byte 0x0200F450 fixture, got 0 bytes; no zero-fill/fallback added
@@ -420,10 +420,10 @@ battle_init_smoke(): FAILED at existing city_toboku and city_sanzoku required bo
 battle_contact_smoke(): FAILED at existing 0x0805C194 materialized linked-root boundary
 ```
 
-source-only 仍失败的六个入口为 `gba_quality_corpus.py`、
+source-only 仍失败的五个入口为 `gba_quality_corpus.py`、
 `gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
-`gba_wram_snapshot_corpus.py`、`gba_save_payload_corpus.py` 和
-`gba_manual_parity_regression.py`；不得添加缺省 fixture 或 fallback 掩盖。
+`gba_wram_snapshot_corpus.py` 和 `gba_save_payload_corpus.py`；不得添加缺省 fixture 或
+fallback 掩盖。
 
 `battle_ui_audit.py` 的失败与本轮根策略链不相交，但已经连续复现：单独调用
 `_build_game('chs','fire_stratagem')` 时 selector 返回 6 个候选，完整审计先构造此前各命令

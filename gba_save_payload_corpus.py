@@ -26,6 +26,8 @@ importer/checker covered when no emulator save payload has been supplied.
 
 from __future__ import annotations
 
+from gba_post_boundary_audit import current_remaining_boundary_count
+
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 from pathlib import Path
@@ -519,7 +521,7 @@ def save_payload_corpus_surface() -> dict[str, Any]:
         "native_save_payload_corpus_pending": False,
         "accepted_strict_save_suffixes": STRICT_SAVE_SUFFIXES,
         "accepted_staged_payload_suffixes": STAGED_PAYLOAD_SUFFIXES,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

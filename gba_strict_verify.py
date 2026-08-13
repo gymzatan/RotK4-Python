@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent
 RUNTIME_ROOT = ROOT / "rom_free_csv_runtime"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from gba_post_boundary_audit import current_remaining_boundary_count
 try:
     sys.stdout.reconfigure(encoding="utf-8")
 except Exception:
@@ -6698,8 +6699,8 @@ def rom_integrity_fixture_smoke() -> list[str]:
         if len(fixtures) < 8:
             problems.append('ROM integrity fixture set is unexpectedly small')
         surface = integrity.post_boundary_quality_surface(rom_available=True)
-        if int(surface.get('remaining_boundary_count', -1)) != 0:
-            problems.append('post-boundary quality surface should report zero remaining boundaries')
+        if int(surface.get('remaining_boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('post-boundary quality surface does not match the current whole-ROM boundary ledger')
         if not bool(surface.get('rom_integrity_fixture_modeled')):
             problems.append('post-boundary quality surface missing ROM integrity fixture modeled flag')
         report = integrity.verify_gba_rom_integrity(strict_full_hash=True)
@@ -6875,8 +6876,8 @@ def quality_corpus_smoke() -> list[str]:
             if int(report.entry_count) < int(report.expected_count) + 2:
                 problems.append('quality corpus entry count too small')
         surface = corpus_mod.quality_corpus_surface()
-        if not bool(surface.get('quality_corpus_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('quality corpus surface does not report post-boundary zero state')
+        if not bool(surface.get('quality_corpus_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('quality corpus surface does not match the current whole-ROM boundary ledger')
         lines = corpus_mod.describe_gba_quality_corpus(report)
         if not lines or 'quality corpus' not in lines[0]:
             problems.append('quality corpus description missing header')
@@ -6902,8 +6903,8 @@ def scenario_regression_smoke() -> list[str]:
             if int(report.entry_count) != 12:
                 problems.append(f'scenario regression entry count expected 12, got {report.entry_count}')
         surface = scenario.scenario_regression_surface()
-        if not bool(surface.get('scenario_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('scenario regression surface does not report post-boundary zero state')
+        if not bool(surface.get('scenario_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('scenario regression surface does not match the current whole-ROM boundary ledger')
         lines = scenario.describe_gba_scenario_regression(report)
         if not lines or 'scenario runtime regression' not in lines[0]:
             problems.append('scenario regression description missing header')
@@ -6930,8 +6931,8 @@ def battle_resource_regression_smoke() -> list[str]:
             if int(report.full_visual_count) != 131:
                 problems.append(f'battle resource regression visual-full count expected 131, got {report.full_visual_count}')
         surface = battle_reg.battle_resource_regression_surface()
-        if not bool(surface.get('battle_resource_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('battle resource regression surface does not report post-boundary zero state')
+        if not bool(surface.get('battle_resource_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('battle resource regression surface does not match the current whole-ROM boundary ledger')
         lines = battle_reg.describe_gba_battle_resource_regression(report)
         if not lines or 'battle resource regression' not in lines[0]:
             problems.append('battle resource regression description missing header')
@@ -6963,8 +6964,8 @@ def static_data_regression_smoke() -> list[str]:
             if tuple(header_meta.get('years', ()) or ()) != (189, 194, 201, 208, 221, 235):
                 problems.append(f'scenario header years mismatch: {header_meta}')
         surface = static_reg.static_data_regression_surface()
-        if not bool(surface.get('static_data_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('static data regression surface does not report post-boundary zero state')
+        if not bool(surface.get('static_data_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('static data regression surface does not match the current whole-ROM boundary ledger')
         lines = static_reg.describe_gba_static_data_regression(report)
         if not lines or 'static data regression' not in lines[0]:
             problems.append('static data regression description missing header')
@@ -6996,8 +6997,8 @@ def command_surface_regression_smoke() -> list[str]:
             if tuple(dict(strat).get('values', ()) or ())[:9] != tuple(range(0x0B, 0x14)):
                 problems.append(f'battle stratagem command-id table mismatch: {strat}')
         surface = command_reg.command_surface_regression_surface()
-        if not bool(surface.get('command_surface_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('command surface regression surface does not report post-boundary zero state')
+        if not bool(surface.get('command_surface_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('command surface regression surface does not match the current whole-ROM boundary ledger')
         lines = command_reg.describe_gba_command_surface_regression(report)
         if not lines or 'command surface regression' not in lines[0]:
             problems.append('command surface regression description missing header')
@@ -7031,8 +7032,8 @@ def battle_label_regression_smoke() -> list[str]:
             if int(menu.get('size', 0)) <= 1000:
                 problems.append(f'battle command menu surface json unexpectedly small: {menu}')
         surface = label_reg.battle_label_regression_surface()
-        if not bool(surface.get('battle_label_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('battle label regression surface does not report post-boundary zero state')
+        if not bool(surface.get('battle_label_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('battle label regression surface does not match the current whole-ROM boundary ledger')
         lines = label_reg.describe_gba_battle_label_regression(report)
         if not lines or 'battle command-label regression' not in lines[0]:
             problems.append('battle label regression description missing header')
@@ -7067,8 +7068,8 @@ def save_schema_regression_smoke() -> list[str]:
         if payload_entry.get('sha256_hex') != reencoded_entry.get('sha256_hex'):
             problems.append('strict save synthetic payload hash does not match decode->reencode hash')
         surface = save_reg.save_schema_regression_surface()
-        if not bool(surface.get('save_schema_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('save schema regression surface does not report post-boundary zero state')
+        if not bool(surface.get('save_schema_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('save schema regression surface does not match the current whole-ROM boundary ledger')
         lines = save_reg.describe_gba_save_schema_regression(report)
         if not lines or 'strict save/schema regression' not in lines[0]:
             problems.append('save schema regression description missing header')
@@ -7081,8 +7082,8 @@ def source_entrypoint_regression_smoke() -> list[str]:
     try:
         source_reg = importlib.import_module('gba_source_entrypoint_regression')
         surface = source_reg.source_entrypoint_regression_surface()
-        if not bool(surface.get('source_only_import_entrypoint_matrix_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('source-only entrypoint regression surface does not report post-boundary zero state')
+        if not bool(surface.get('source_only_import_entrypoint_matrix_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('source-only entrypoint regression surface does not match the current whole-ROM boundary ledger')
         if len(source_reg.EXPECTED_SOURCE_ENTRYPOINT_HASHES) != 4:
             problems.append('source-only entrypoint expected-hash matrix count drifted')
         if len(source_reg.SAFE_ENTRYPOINT_SCRIPTS) < 11:
@@ -7142,8 +7143,8 @@ def playthrough_regression_smoke() -> list[str]:
             if expected_name not in entries:
                 problems.append(f'CLI command playthrough missing entry {expected_name}')
         surface = play_reg.playthrough_regression_surface()
-        if not bool(surface.get('cli_command_playthrough_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('CLI command playthrough surface does not report post-boundary zero state')
+        if not bool(surface.get('cli_command_playthrough_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('CLI command playthrough surface does not match the current whole-ROM boundary ledger')
         lines = play_reg.describe_gba_playthrough_regression(report)
         if not lines or 'CLI command playthrough regression' not in lines[0]:
             problems.append('CLI command playthrough description missing header')
@@ -7180,8 +7181,8 @@ def turn_regression_smoke() -> list[str]:
                 if expected_name not in entries:
                     problems.append(f'all-scenario turn missing entry {expected_name}')
         surface = turn_reg.turn_regression_surface()
-        if not bool(surface.get('all_scenario_turn_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('all-scenario turn surface does not report post-boundary zero state')
+        if not bool(surface.get('all_scenario_turn_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('all-scenario turn surface does not match the current whole-ROM boundary ledger')
         lines = turn_reg.describe_gba_turn_regression(report)
         if not lines or 'all-scenario turn regression' not in lines[0]:
             problems.append('all-scenario turn description missing header')
@@ -7212,8 +7213,8 @@ def rng_fixture_regression_smoke() -> list[str]:
                 if expected_name not in entries:
                     problems.append(f'RNG expected-call missing ROM-backed entry {expected_name}')
         surface = rng_reg.rng_fixture_regression_surface()
-        if not bool(surface.get('emulator_rng_expected_call_fixtures_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('RNG expected-call fixture surface does not report post-boundary zero state')
+        if not bool(surface.get('emulator_rng_expected_call_fixtures_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('RNG expected-call fixture surface does not match the current whole-ROM boundary ledger')
         if bool(surface.get('native_rng_call_sequence_pending', True)):
             problems.append('RNG expected-call fixture surface reports native_rng_call_sequence_pending')
         lines = rng_reg.describe_gba_rng_fixture_regression(report)
@@ -7247,8 +7248,8 @@ def wram_snapshot_corpus_smoke() -> list[str]:
                 if expected_name not in entries:
                     problems.append(f'WRAM staged snapshot missing ROM-backed entry {expected_name}')
         surface = wram_reg.wram_snapshot_corpus_surface()
-        if not bool(surface.get('wram_staged_snapshot_corpus_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('WRAM staged snapshot corpus surface does not report post-boundary zero state')
+        if not bool(surface.get('wram_staged_snapshot_corpus_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('WRAM staged snapshot corpus surface does not match the current whole-ROM boundary ledger')
         if bool(surface.get('native_wram_snapshot_corpus_pending', True)):
             problems.append('WRAM staged snapshot corpus surface reports native_wram_snapshot_corpus_pending')
         lines = wram_reg.describe_gba_wram_snapshot_corpus(report)
@@ -7283,8 +7284,8 @@ def wram_snapshot_corpus_smoke() -> list[str]:
                 if expected_name not in entries:
                     problems.append(f'WRAM staged snapshot corpus missing ROM entry {expected_name}')
         surface = wram_reg.wram_snapshot_corpus_surface()
-        if not bool(surface.get('wram_staged_snapshot_corpus_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('WRAM staged snapshot corpus surface does not report post-boundary zero state')
+        if not bool(surface.get('wram_staged_snapshot_corpus_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('WRAM staged snapshot corpus surface does not match the current whole-ROM boundary ledger')
         if bool(surface.get('native_wram_snapshot_corpus_pending', True)):
             problems.append('WRAM staged snapshot corpus surface reports native_wram_snapshot_corpus_pending')
         lines = wram_reg.describe_gba_wram_snapshot_corpus(report)
@@ -7319,8 +7320,8 @@ def save_payload_corpus_smoke() -> list[str]:
                 if expected_name not in entries:
                     problems.append(f'save/staged payload corpus missing ROM entry {expected_name}')
         surface = save_reg.save_payload_corpus_surface()
-        if not bool(surface.get('save_staged_payload_corpus_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('save/staged payload corpus surface does not report post-boundary zero state')
+        if not bool(surface.get('save_staged_payload_corpus_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('save/staged payload corpus surface does not match the current whole-ROM boundary ledger')
         if bool(surface.get('native_save_payload_corpus_pending', True)):
             problems.append('save/staged payload corpus surface reports native_save_payload_corpus_pending')
         lines = save_reg.describe_gba_save_payload_corpus(report)
@@ -7348,8 +7349,8 @@ def text_message_regression_smoke() -> list[str]:
                 if expected_name not in entries:
                     problems.append(f'text/message/font regression missing entry {expected_name}')
         surface = text_reg.text_message_regression_surface()
-        if not bool(surface.get('text_message_font_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('text/message/font regression surface does not report post-boundary zero state')
+        if not bool(surface.get('text_message_font_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('text/message/font regression surface does not match the current whole-ROM boundary ledger')
         if int(surface.get('text_string_window_count', 0)) < 10 or int(surface.get('code_window_count', 0)) < 4:
             problems.append('text/message/font regression surface has too few locked windows')
         lines = text_reg.describe_gba_text_message_regression(report)
@@ -7399,8 +7400,8 @@ def battle_ai_regression_smoke() -> list[str]:
         if len(entries) != int(report.get("expected_count", 0)):
             problems.append(f"battle AI tactical scenario entry count mismatch: entries={len(entries)} expected={report.get('expected_count')}")
         surface = dict(data.get("surface", {}) or {})
-        if not bool(surface.get('battle_ai_tactical_scenario_corpus_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('battle AI tactical scenario surface does not report post-boundary zero state')
+        if not bool(surface.get('battle_ai_tactical_scenario_corpus_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('battle AI tactical scenario surface does not match the current whole-ROM boundary ledger')
         if bool(surface.get('native_battle_ai_tactical_corpus_pending', True)):
             problems.append('battle AI tactical scenario surface reports native_battle_ai_tactical_corpus_pending')
         lines = list(data.get("lines", []) or [])
@@ -7439,8 +7440,8 @@ def visual_oam_regression_smoke() -> list[str]:
                 if expected_name not in entries:
                     problems.append(f'visual/OAM presenter missing ROM entry {expected_name}')
         surface = visual.visual_oam_regression_surface()
-        if not bool(surface.get('visual_oam_presenter_corpus_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('visual/OAM presenter surface does not report post-boundary zero state')
+        if not bool(surface.get('visual_oam_presenter_corpus_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('visual/OAM presenter surface does not match the current whole-ROM boundary ledger')
         if bool(surface.get('native_visual_oam_presenter_pending', True)):
             problems.append('visual/OAM presenter surface reports native_visual_oam_presenter_pending')
         lines = visual.describe_gba_visual_oam_regression(report)
@@ -7470,8 +7471,8 @@ def performance_regression_smoke() -> list[str]:
         if int(report.probe_ok_count) != int(report.probe_count):
             problems.append('performance schema-only probe rows did not all report ok')
         surface = perf.performance_regression_surface()
-        if not bool(surface.get('performance_timeout_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('performance regression surface does not report post-boundary zero state')
+        if not bool(surface.get('performance_timeout_regression_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('performance regression surface does not match the current whole-ROM boundary ledger')
         if bool(surface.get('native_performance_timeout_pending', True)):
             problems.append('performance regression surface reports native_performance_timeout_pending')
         lines = perf.describe_gba_performance_regression(report)
@@ -7499,8 +7500,8 @@ def package_manifest_regression_smoke() -> list[str]:
         if int(report.deterministic_zip_size) <= 0 or not str(report.deterministic_zip_sha256):
             problems.append('package deterministic scripts zip digest missing')
         surface = pkg.package_manifest_regression_surface()
-        if not bool(surface.get('package_reproducibility_manifest_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('package manifest surface does not report post-boundary zero state')
+        if not bool(surface.get('package_reproducibility_manifest_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('package manifest surface does not match the current whole-ROM boundary ledger')
         if bool(surface.get('native_package_manifest_pending', True)):
             problems.append('package manifest surface reports native_package_manifest_pending')
         lines = pkg.describe_gba_package_manifest_regression(report)
@@ -7531,8 +7532,8 @@ def manual_parity_regression_smoke() -> list[str]:
         if int(report.matched_expected_count) != int(report.expected_count):
             problems.append('manual parity matrix hashes did not all match')
         surface = manual.manual_parity_regression_surface()
-        if not bool(surface.get('manual_parity_matrix_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('manual parity surface does not report post-boundary zero state')
+        if not bool(surface.get('manual_parity_matrix_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('manual parity surface does not match the current whole-ROM boundary ledger')
         if bool(surface.get('native_manual_parity_pending', True)):
             problems.append('manual parity surface reports native_manual_parity_pending')
         lines = manual.describe_gba_manual_parity_regression(report)
@@ -7561,8 +7562,8 @@ def emulator_diff_ledger_smoke() -> list[str]:
         if int(report.matched_expected_count) != int(report.expected_count):
             problems.append('emulator diff ledger hashes did not all match')
         surface = ledger.emulator_diff_ledger_surface()
-        if not bool(surface.get('known_deviations_emulator_diff_ledger_modeled', False)) or int(surface.get('boundary_count', -1)) != 0:
-            problems.append('emulator diff ledger surface does not report post-boundary zero state')
+        if not bool(surface.get('known_deviations_emulator_diff_ledger_modeled', False)) or int(surface.get('boundary_count', -1)) != current_remaining_boundary_count():
+            problems.append('emulator diff ledger surface does not match the current whole-ROM boundary ledger')
         if bool(surface.get('native_known_deviation_ledger_pending', True)):
             problems.append('emulator diff ledger surface reports native_known_deviation_ledger_pending')
         lines = ledger.describe_gba_emulator_diff_ledger(report)
@@ -7593,8 +7594,9 @@ def post_boundary_audit_smoke() -> list[str]:
             problems.append(f'post-boundary audit child did not report clean status: {output[-500:]}')
         if 'snapshot: byte_exact=True' not in output:
             problems.append('post-boundary audit child did not confirm snapshot byte_exact=True')
-        if 'boundaries:' not in output or 'rows=0' not in output:
-            problems.append('post-boundary audit child did not confirm zero remaining boundary rows')
+        expected = f"open={current_remaining_boundary_count()}"
+        if 'boundaries:' not in output or expected not in output:
+            problems.append('post-boundary audit child did not report the current whole-ROM boundary ledger count')
     except Exception as exc:
         problems.append(f'post-boundary audit smoke failed: {exc}')
     return problems

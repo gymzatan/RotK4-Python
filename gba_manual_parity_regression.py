@@ -14,6 +14,8 @@ CI.
 
 from __future__ import annotations
 
+from gba_post_boundary_audit import current_remaining_boundary_count
+
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 from pathlib import Path
@@ -209,7 +211,7 @@ MANUAL_PARITY_ROWS: tuple[dict[str, Any], ...] = (
         "M21", "COM turn / non-player ruler actions", "US Saturn p.11; JP 32X p.5",
         "events", ("StrategicAI", "execute_strategic_com_turn"),
         ("gba_turn_regression.py",),
-        {"strategic_ai.py": ("class StrategicAI", "def execute_strategic_com_turn", "StrategicAction")},
+        {"rom_free_csv_runtime/strategic_ai.py": ("class StrategicAI", "def execute_strategic_com_turn", "StrategicAction")},
     ),
     _row(
         "M22", "War flow: target selection and launch", "US Saturn p.31; JP 32X p.32",
@@ -245,7 +247,7 @@ MANUAL_PARITY_ROWS: tuple[dict[str, Any], ...] = (
         "M27", "War commands: assault / fire arrow / duel", "US Saturn p.40; JP 32X p.32",
         "battle_commands", ("direct assault", "fire arrow", "duel resolver"),
         ("gba_battle_ai_regression.py",),
-        {"rom_free_csv_runtime/battle_contact.py": ("def gba_battle_direct_assault_shell", "def gba_battle_fire_arrow_shell", "def gba_battle_duel_resolve_08046c5c")},
+        {"rom_free_csv_runtime/battle_contact.py": ("def gba_battle_direct_assault_shell", "def gba_battle_fire_arrow_shell", "def gba_battle_duel_resolve_08046c14")},
     ),
     _row(
         "M28", "Battle stratagems: fire / rockfall / friendly fire / confusion / chain / false report", "US Saturn p.40; JP 32X p.32",
@@ -302,20 +304,20 @@ MANUAL_PARITY_ROWS: tuple[dict[str, Any], ...] = (
         {"gba_command_surface_regression.py": ("military_handler_table", "ruler_handler_table", "battle_top_descriptor_table", "battle_stratagem_handler_table")},
     ),
     _row(
-        "M37", "Manual parity is tied to zero-boundary status", "Original 95-item boundary inventory",
+        "M37", "Manual parity reads the authoritative whole-ROM boundary ledger", "docs/REMAINING_BOUNDARIES.md",
         "quality", ("remaining boundaries", "post-boundary audit", "quality corpus"),
         ("gba_post_boundary_audit.py", "gba_quality_corpus.py"),
-        {"gba_post_boundary_audit.py": ("POST_BOUNDARY_AUDIT_VERSION", "remaining_boundary_csv"), "gba_quality_corpus.py": ("QUALITY_CORPUS_SCHEMA_VERSION",)},
-        notes="Matrix rows are quality fixtures; they do not reopen the original 95 gameplay/decompilation boundary inventory.",
+        {"gba_post_boundary_audit.py": ("REMAINING_BOUNDARY_LEDGER_PATH", "current_remaining_boundary_count"), "gba_quality_corpus.py": ("current_remaining_boundary_count",)},
+        notes="Manual parity is a validation fixture; open work and completion status come only from the authoritative ledger.",
     ),
 )
 
 # Filled after the deterministic v103 matrix build.
 EXPECTED_MANUAL_PARITY_SOURCE_HASHES: dict[str, tuple[int, str]] = {
-    "manual_parity_matrix_json": (19838, "181d1e3a3f01a922078fac2f596b8763f28c539a21f3b82ae85ea20e30abff75"),
-    "manual_parity_summary_json": (1426, "466460bc8b1a24bbebb23b60ae1e97ab21a5b3b2f2ab5d6d998dc74ee54bba4f"),
+    "manual_parity_matrix_json": (19886, "d807bf72b81473543ac4ce317f8f302df4d1f8902c1eb9f64fc6d1114c698972"),
+    "manual_parity_summary_json": (1428, "0b7c3aeb072e69b0cb9ad3526b8043d4abcab9e78b38df30515390bd8d9a6376"),
     "manual_parity_fixture_links_json": (6449, "b2f24f5720f1299a807c3d0cc430a9e0b847af0fd671414760815a96480b0b84"),
-    "manual_parity_token_matrix_json": (17734, "6b06289cdbd79906e980a0c911fbde6756483ab8dd47581d63217527c913864a"),
+    "manual_parity_token_matrix_json": (17813, "e9e4c954dc51489f2ce1c875ec00d1c8e47c2c676d2e15e147407d13bb278a08"),
     "manual_parity_group_matrix_json": (1237, "8fbbb86b0cc8258ba7495453ffd299d2a19bba2fc4586abbc7aef21bc13e60db"),
     "manual_parity_manual_references_json": (1047, "7d500cfa3b1c9e44d32c7a52210f8da07ff173b5f0ad3c9020820312c7ab4f30"),
 }
@@ -431,7 +433,7 @@ def _coverage_summary(rows: Sequence[Mapping[str, Any]], token_rows: Sequence[Ma
         "quality_plan_item": MANUAL_PARITY_QUALITY_PLAN_ITEM,
         "manual_parity_matrix_modeled": True,
         "native_manual_parity_pending": False,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 
@@ -469,7 +471,7 @@ def build_gba_manual_parity_regression_manifest(root: str | Path | None = None) 
         "entries": entries,
         "manual_parity_matrix_modeled": True,
         "native_manual_parity_pending": False,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
     body["manifest_sha256"] = _sha(_stable_json_bytes({k: v for k, v in body.items() if k != "manifest_sha256"}))
     return body
@@ -571,7 +573,7 @@ def manual_parity_regression_surface() -> dict[str, Any]:
         "manual_reference_count": len(MANUAL_REFERENCES),
         "expected_source_entry_count": len(EXPECTED_MANUAL_PARITY_SOURCE_HASHES),
         "native_manual_parity_pending": False,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

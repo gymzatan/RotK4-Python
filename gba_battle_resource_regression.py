@@ -18,6 +18,8 @@ ROM image, and remains non-fatal when neither asset pack nor ROM is present.
 
 from __future__ import annotations
 
+from gba_post_boundary_audit import current_remaining_boundary_count
+
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 from pathlib import Path
@@ -379,7 +381,7 @@ def battle_resource_regression_surface() -> dict[str, Any]:
         "expected_entry_count": EXPECTED_BATTLE_MAP_ENTRY_COUNT,
         "expected_aggregate_count": len(EXPECTED_BATTLE_MAP_AGGREGATE_HASHES),
         "battle_resource_regression_modeled": True,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

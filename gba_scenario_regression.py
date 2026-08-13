@@ -11,6 +11,8 @@ the post-boundary fixture tools.
 
 from __future__ import annotations
 
+from gba_post_boundary_audit import current_remaining_boundary_count
+
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 from pathlib import Path
@@ -343,7 +345,7 @@ def scenario_regression_surface() -> dict[str, Any]:
         "scenario_count": GBA_SCENARIO_COUNT,
         "expected_entry_count": len(EXPECTED_SCENARIO_RUNTIME_HASHES),
         "scenario_regression_modeled": True,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

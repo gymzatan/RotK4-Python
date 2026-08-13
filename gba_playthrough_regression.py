@@ -9,6 +9,8 @@ modules without copying the GBA ROM.
 
 from __future__ import annotations
 
+from gba_post_boundary_audit import current_remaining_boundary_count
+
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 from pathlib import Path
@@ -542,7 +544,7 @@ def playthrough_regression_surface() -> dict[str, Any]:
         "stage_name": PLAYTHROUGH_STAGE_NAME,
         "cli_command_playthrough_regression_modeled": True,
         "expected_entry_count": len(EXPECTED_PLAYTHROUGH_HASHES),
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

@@ -20,6 +20,55 @@
   不为单个小 helper 重复打包。
 - 旧 `post_boundary`、`boundary_count=0`、`95-item boundary inventory closed` 等口径与
   当前事实冲突，不能作为完成证明。
+- 全部质量 manifest、严格验证、source-only、性能、存档、打包和差分入口必须读取本文的
+  当前开放计数；可复现源码包必须携带本文，不能复制一份独立的数字或空清单。
+
+## 当前台账快照
+
+当前共有 `123` 个开放验收项。它们覆盖全部**已知**缺口；其中“全 ROM 覆盖与未知边界
+消除”的六项是完整性门禁，在它们归零以前，不把这份已知清单误称为已经数学穷尽 ROM。
+
+| 工作域 | 开放项 |
+|---|---:|
+| 战略 COM 与势力生命周期 | 13 |
+| 年度、月度事件与玩家战略命令 | 13 |
+| 战争入口、战前与战后结算 | 7 |
+| 玩家战场行动与 local-war 状态机 | 6 |
+| 战场 COM | 22 |
+| 玩家可见事件日志 | 13 |
+| 通常与上级难度 | 4 |
+| UI、presenter、输入与 GBA 硬件副作用 | 12 |
+| Runtime 结构、存档、RNG 与素材验证 | 9 |
+| 外部自动玩家与最终策略矩阵 | 6 |
+| 当前验证基础设施红项 | 12 |
+| 全 ROM 覆盖与未知边界消除 | 6 |
+
+`gba_post_boundary_audit.py` 直接解析下面的复选项并校验章节、重复项和总数；任何增删都
+必须同时替换本快照和 `TASKS.md` 的当前状态。
+
+## 收敛工作组
+
+后续工作只从下列连续工作组领取，不再临时挑一个小 helper 作为独立交付：
+
+- **覆盖与总账门禁**：先让源码 pending、验证红项、ROM 函数/表/global 覆盖和本文双向
+  可审计，保证新发现只能成为已有边界的下层证据，而不是计划外工作。
+- **战略 COM 与势力生命周期**：自动外交、target-slot 模拟器差分、战争/同盟选择、
+  独立事件、继承和统一状态机作为同一上游依赖组。
+- **年度事件与玩家战略命令**：先闭合 gameplay 与 timed-task，再接统一玩家可见日志；
+  presenter 和硬件副作用留在 UI 工作组。
+- **战争连续链**：从战争失败/延迟清理、战前 raw 来源、战场初始化、玩家/COM 行动、
+  battle/round/mode 结束到 `BattleResult` 回灌连续验收。
+- **战场 COM**：按远程攻击、计略 picker、移动/撤退、outer tail/决战四个共享依赖组推进，
+  每组统一验证候选、tie、RNG、失败继续和 apply ownership。
+- **runtime/save/RNG 与 UI/硬件/音频**：在 gameplay owner 明确后闭合 raw mirror、存档中间态、
+  输入、presenter、DMA/VRAM/OAM、帧时序和音频。
+- **难度、外部自动玩家与最终矩阵**：只能消费前面已闭合的行为，不得反向引入 fallback。
+
+已由 ROM 锚点、可执行公共入口和 focused audit 证明闭合的
+`0x0801A3A2 -> 0x08019FA8 -> 0x08012968/0x08012B74/0x08011BE8 ->
+0x0801A084 -> 0x08018798` 非战争 COM 主链不在剩余清单中；legacy
+`StrategicAI._decide_*` 仅保留兼容 surface，faithful 公共 COM 路径不调用其中的非战争
+policy。不得再次把这条已闭合链登记为调查目标。
 
 ## 统一验收字段
 
@@ -35,45 +84,15 @@
 
 ## 战略 COM 与势力生命周期
 
-### 战争之外的 COM 主调度
-
-- [ ] 闭合 `0x0801A3A2` 上层回合 call window 到 `0x08019FA8` 的完整执行顺序、
-  特殊势力分支、返回语义、RNG 消费和 post-unification tail。
-- [ ] 消除 `execute_strategic_com_turn()` 对 `StrategicAI._decide_*` Python policy
-  placeholder 的依赖；faithful `com_builtin` 只能由原生调用链驱动。
-- [ ] 闭合 `0x08019FA8 -> 0x08012968/0x08012B74` 两次 city-buffer dispatch 的
-  全部 child return、buffer ownership、失败分支和上层继续条件。
-
-### 城市命令 planner `0x08018798`
-
-- [ ] 闭合 `0x08018798..0x0801886C` prefix、ready scan、候选表生成和零候选尾。
-- [ ] 闭合 `0x0801886C..0x08018C5C` 粮、民忠、征兵阶段的命令优先级、候选选择、
-  apply 返回和 RNG。
-- [ ] 闭合 `0x08018C5C..0x08018D5C` 山贼/任务阶段及跳往 `0x08018E2A` 的条件。
-- [ ] 闭合 `0x08018D5C..0x08018E2A` 制造、兵装补给阶段和与前段 local 的参数桥。
-- [ ] 闭合 `0x08018E2A..0x08018E96` 最终委任阶段、marker work 和完整 planner return。
-- [ ] 将 planner 各阶段接入真实 COM 回合，证明命令短路顺序、行动日消耗和 raw 镜像，
-  不再由调用者注入下层结果。
-
-### 资源平衡与城市调度 `0x08011BE8`
-
-- [ ] 闭合 child-A `0x08011838` 的俘虏返还/交换、使者选择、关系结果和共享谈判尾。
-- [ ] 闭合 child-B `0x080109B0` 与 `0x080108DC -> 0x0809A560/0x0800A2AC`
-  登用、迁移和失败返回。
-- [ ] 闭合 child-C `0x080106BC` 的城市阈值、area-task helper、逐城短路和 RNG 顺序。
-- [ ] 闭合 child-D `0x08011568` 的道具选择 `0x08010D40`、目标选择
-  `0x08010ED8`、officer/force/city bitmask 和 item apply。
-- [ ] 闭合 `0x02010A10` marker buffer、`0x0801115C/0x080111E8/0x080113C0`
-  候选/位图 helper 的生产者、消费者和清理时点。
-- [ ] 证明 `0x08011BE8` 四个 child 的实际调用优先级、失败继续条件、RNG 和返回值，
-  并从公共 COM 入口直接执行。
-
 ### 自动外交与战争目标
 
-- [ ] 闭合 `0x08015E20 -> 0x0800CF40/0x0800D130` 普通与特殊势力自动外交的
-  候选、排序、选择、成功/失败和 post-result tail。
-- [ ] 闭合自动外交复用的 `0x0809DCCC` shared negotiation UI-independent gameplay
-  tail；缺显式 presenter 输入时不得把 gameplay apply 标成已完成。
+- [ ] 闭合 `0x08015E20 -> 0x0800CF40/0x0800D130 -> 0x0809DCCC ->
+  0x0809CB98` **特殊势力目标**的自动外交：证明真实调用是同步等待 `0x0809CA70 ->
+  0x080C6478` 输入还是由上层状态驱动，接入公共 COM 的暂停/恢复、结果、失败和
+  post-result tail。普通势力目标的候选、排序、结果和关系/同盟尾已经闭合，不重查。
+- [ ] 闭合上述特殊势力自动外交所复用的 `0x0809DCCC` shared negotiation gameplay/UI
+  状态桥；缺真实 selector/presenter 状态时只能保持显式暂停，不得预选结果或把 apply
+  标成已完成。
 - [ ] 对 `0x0800FF0C` target planner 做同初态、同 RNG 的模拟器逐月差分，逐项比较
   target mode、目标势力、目标城市、slot 写入/消费和 RNG 调用。
 - [ ] 闭合 target-slot 到 `0x0808F630 -> 0x0808E2AC/0x0808F480` 的完整战争/同盟
@@ -123,13 +142,15 @@
 
 ## 战争入口、战前与战后结算
 
-- [ ] 闭合玩家与 COM 的 `WarRequest`、立即/延迟触发、source/target city、主副将、
-  兵粮金和器械到 `BattleState` 的同一连续可执行链。
-- [ ] 闭合 `0x080B8E10` 战前编成 editor 的全部输入、取消/重试、队列、资源和 packet apply。
+- [ ] 闭合玩家模式的 `0x080B8E10` 战前编成 editor 输入、取消/重试、队列、资源和
+  packet apply；mode 3 COM auto-row、raw-key/input cache 和 `0x48` packet 已闭合，不重查。
 - [ ] 查明并实现初始天气 seed 的原生生产者，清除
   `battle_resource_surface.terrain_summary.initial_weather_seed_pending`，不得填默认天气。
 - [ ] 为 battle init 提供原生 `city_toboku/city_sanzoku`，并证明 `0x020220E8`、
   current-city work、current-battle work 和 runtime-B 初始镜像一致。
+- [ ] 闭合 `0x080BB178` init-work root 插入表的容量、linked grouping 与原生失败分支；
+  当前 scenario 1、194/12、force 12 的 `war_launch` 在插入 root 90 时耗尽表项，必须由
+  ROM 表长、调用者输入和内存前后差分解释，不得截断、清零或降级部署。
 - [ ] 闭合战争失败、撤回、延迟状态失效和 active-war resume 的原始清理分支。
 - [ ] 闭合战后俘虏、登用、释放、逃脱、死亡、迁移和 linked group 的全部上层命运分支。
 - [ ] 闭合 `BattleResult` 到城市 owner、force city chain、武将链、资源和外交状态的完整
@@ -271,15 +292,10 @@
 - [ ] 收口 source-only `gba_wram_snapshot_corpus.py` 两个 synthetic payload/ledger hash。
 - [ ] 收口 source-only `gba_save_payload_corpus.py` strict-save size 和三个 synthetic/cross-format
   payload hash，先确认 schema/state 真实差异。
-- [ ] 修复 `gba_manual_parity_regression.py` 的四个缺失 source token 和两个漂移 entry；
-  不得维持“零边界”断言。
-- [ ] 在上述入口单独闭合后使 `gba_quality_corpus.py` 和 source-only matrix 从 `13/19`
+- [ ] 在上述入口单独闭合后使 `gba_quality_corpus.py` 和 source-only matrix 从 `14/19`
   全部通过；quality corpus 的连带红项不得重复算成六个新的玩法边界。
 - [ ] 使 `gba_strict_verify.py` 在合法本地 fixture 齐备时完整跑完并记录最终结果，不能用
   focused smoke 代替全套验证。
-- [ ] 重写 `gba_post_boundary_audit.py`、`gba_emulator_diff_ledger.py`、
-  `gba_quality_corpus.py`、`gba_manual_parity_regression.py` 中过时的零边界口径，使它们读取
-  本总账或等价的机器可审计清单。
 - [ ] 建立“源码中的 gameplay placeholder/pending surface 必须映射到本总账”的审计；
   当前扫描到 `strategic_ai.py` 和 `commands.py` 中仍有大量条件性 pending，不能把条件分支
   与真实开放项混为一谈，也不能让真实开放项游离在清单之外。

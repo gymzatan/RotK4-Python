@@ -19,6 +19,8 @@ ROM loader call and prove that the extracted asset pack is sufficient.
 
 from __future__ import annotations
 
+from gba_post_boundary_audit import current_remaining_boundary_count
+
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 from pathlib import Path
@@ -1753,7 +1755,7 @@ def turn_regression_surface() -> dict[str, Any]:
         "all_scenario_turn_regression_modeled": True,
         "scenario_count": TURN_REGRESSION_SCENARIO_COUNT,
         "months_per_scenario": TURN_REGRESSION_MONTHS_PER_SCENARIO,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
         "quality_plan_item": "Q04",
     }
 
@@ -1765,7 +1767,7 @@ def full_game_regression_surface() -> dict[str, Any]:
         "max_months": FULL_GAME_REGRESSION_MAX_MONTHS,
         "city_count": FULL_GAME_REGRESSION_CITY_COUNT,
         "native_full_game_completion_pending": False,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
         "quality_plan_item": "Q04",
     }
 

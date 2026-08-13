@@ -57,7 +57,7 @@
 | CITY 四领域 policy editor | 在声明 editor 范围内闭合 | 开发、治水、商业、技术的投资/武将编辑 | COM 和外部策略如何选择领域 |
 | 年度经济与定时工作 | 已实现并有覆盖 | annual processor 和任务完成路径 | 完整事件呈现和难度盘点 |
 | 外交与计略命令 | 许多 command path 局部闭合 | native-address packet 和可执行命令面 | 完整 COM planner 和全部 presentation state machine |
-| 战略 COM turn entry | 入口局部闭合，非战争 planner 仍开放 | shared COM world 调用 faithful COM entry，部分 city-buffer/resource helper 可执行 | `0x0801A3A2 -> 0x08019FA8 -> 0x08018798` 完整选择仍未闭合，`StrategicAI._decide_*` 仍有 policy placeholder |
+| 战略 COM 非战争 turn | 在声明调用链范围内闭合 | `0x0801A3A2 -> 0x08019FA8` 连续执行 city-buffer 两次 dispatch、`0x08011BE8` 四 child 和 `0x0801A084 -> 0x08018798..0x08018E96`；faithful 公共入口不调用 legacy 非战争 `_decide_*` | 特殊势力自动外交的真实输入/暂停桥、target-slot 模拟器差分和独立事件属于各自上层边界 |
 | 战略 COM war launch chain | 局部闭合 | target-slot caller/cadence、长期 fixed-seed 变化、gate、target city、source city、formation staging | 模拟器逐月 target-slot 差分与完整战争选择 |
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map、移动、显式可选接触确认与目标选择 | mid-step 接触 UI 时点和每个 transient state 的模拟器对等 |
@@ -360,13 +360,16 @@ runtime 结果。
 
 整部 ROM 的完整、可勾选剩余边界只维护在
 [`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md)。本节保留各子系统证据摘要，
-不能替代总账，也不能把旧 `post_boundary` 或 `boundary_count=0` 口径当成完成证明。
+不能替代总账，也不能把旧 `post_boundary` 或 `boundary_count=0` 口径当成完成证明。当前
+总账为 `123` 个开放验收项，并以六条全 ROM 覆盖/未知消除门禁防止未分类区域成为计划外
+工作；详细清单只维护在 `docs/REMAINING_BOUNDARIES.md`。
 
-特别需要纠正的是：开放范围不只包括 target planner、中立事件和战场 COM。
-`rom_free_csv_runtime/strategic_ai.py` 已明确把 `0x08018798` 城市命令 planner 之上的
-`StrategicAI._decide_*` 标为 policy placeholder；`0x0801A3A2/0x08019FA8` 非战争 COM
-主调度、资源平衡下层、玩家战略命令集成、战争结算、runtime/save/RNG、UI/硬件和音频
-呈现也都在总账中保持开放。
+特别需要纠正的是：开放范围不只包括 target planner、中立事件和战场 COM；玩家战略命令
+集成、战争结算、runtime/save/RNG、UI/硬件和音频呈现也都在总账中保持开放。但
+`0x0801A3A2/0x08019FA8` 非战争 COM 主调度、`0x08011BE8` 四 child 和
+`0x0801A084 -> 0x08018798..0x08018E96` 已由公共入口连续执行，不能继续引用旧
+policy-placeholder 文案把它们列为剩余边界。legacy `StrategicAI._decide_*` 只作为兼容
+surface 存在，faithful 公共路径不调用其中的非战争策略。
 
 ### 城市归属转换后的独立事件实现与日志
 
@@ -1221,17 +1224,17 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   本轮未添加默认天气或清 pending 的 fallback。该审计在进入其他语言前停止，不能宣称
   四语言战争入口全绿。
 - 68 个根级脚本的 source py_compile 和 package import 均通过；package manifest
-  `scripts=68, expected=4/4`，deterministic zip 为 `3201144` bytes /
-  `8bb509f067a18370252dc95b6f2cfe087972567f3271dee7a5c9e87c659ce87d`，manifest 为
-  `daba8f9b78e0f719166057103eac628cd9a29f074095d50ac444349841f8362c`。
-- source-only entrypoint 当前完整矩阵为 `13/19`，manifest 为
-  `7c2fcc3ce16ed2b9e7482725ea14ddb65a3c549716b6aa5944597fb0fb7fa357`；
+  `scripts=68, expected=4/4`，deterministic zip 为 `3232970` bytes /
+  `9ed9799fc46611a72d8ea3caedd187bd4a2ca8880caad81f51e8b4df5afce541`，manifest 为
+  `fa3bc8a77ae33ef7d485445e4389e9090c500ca48ead36cb43183722fbfb61f6`。
+- source-only entrypoint 当前完整矩阵为 `14/19`，manifest 为
+  `9aaf5d5577b94d04fbb94390a1fef9f8db7e30e7279b77edc4c71f2e41322455`；
   synthetic package import 为 `68/68`；entrypoint matrix actual size/hash 为
-  `2409 / f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15`。
-  失败的六个入口是 `gba_quality_corpus.py`、
+  `2408 / b93833f82776672f86141f55ae6edc04bdef5bbd0e1cb3b4828bc7bb1974f562`。
+  失败的五个入口是 `gba_quality_corpus.py`、
   `gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
-  `gba_wram_snapshot_corpus.py`、`gba_save_payload_corpus.py` 和
-  `gba_manual_parity_regression.py`；不得用缺省 fixture 或 fallback 让它们变绿。
+  `gba_wram_snapshot_corpus.py` 和 `gba_save_payload_corpus.py`；不得用缺省 fixture 或
+  fallback 让它们变绿。
 - `battle_init_smoke()` 当前在既有 `city_toboku and city_sanzoku` 必填边界失败；
   `battle_contact_smoke()` 当前在既有
   `0x0805C194 requires a materialized linked-root id` 边界失败。两处都不在自动突击

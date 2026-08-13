@@ -21,11 +21,13 @@ Accepted suffixes:
   payload; it is hydrated and repacked directly.
 
 The manifest records mismatch ledgers per section but does not require external
-fixtures to exist.  That lets CI validate the importer now and fold real emulator
-captures into the same schema later without reopening gameplay boundaries.
+fixtures to exist.  That lets CI validate the importer now; real mismatches must
+still map to the authoritative whole-ROM boundary ledger before investigation.
 """
 
 from __future__ import annotations
+
+from gba_post_boundary_audit import current_remaining_boundary_count
 
 from dataclasses import dataclass, asdict
 from hashlib import sha256
@@ -497,7 +499,7 @@ def wram_snapshot_corpus_surface() -> dict[str, Any]:
         "native_wram_snapshot_corpus_pending": False,
         "accepted_wram_suffixes": WRAM_DUMP_SUFFIXES,
         "accepted_payload_suffixes": STAGED_PAYLOAD_SUFFIXES,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

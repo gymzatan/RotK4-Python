@@ -1,17 +1,20 @@
-"""Q10 visual / OAM-like presenter sample corpus for post-boundary validation.
+"""Visual / OAM-like presenter sample regression corpus.
 
-The gameplay boundary inventory is closed; this module locks a deterministic
-set of visual presenter fixtures so future code changes do not drift the battle
+The whole-ROM boundary ledger remains open.  This module locks a deterministic
+set of visual presenter fixtures so code changes do not drift the battle
 background, command menu, battle result popup, or formation-editor presenter
 surfaces.  It is deliberately not a GBA PPU emulator.  Instead it records the
 byte/palette-index images and compact OAM-like descriptor matrices already
 exposed by ``gba_battle_display``.
 
 ROM-backed fixtures are skipped when the GBA ROM image is unavailable.  Source
-only fixtures still verify the presenter schemas and deterministic OAM layouts.
+only fixtures still verify the presenter schemas and deterministic OAM layouts;
+neither result closes the UI/hardware boundary by itself.
 """
 
 from __future__ import annotations
+
+from gba_post_boundary_audit import current_remaining_boundary_count
 
 from dataclasses import dataclass, asdict
 from hashlib import sha256
@@ -382,7 +385,7 @@ def visual_oam_regression_surface() -> dict[str, Any]:
         "expected_source_entry_count": len(EXPECTED_VISUAL_OAM_SOURCE_HASHES),
         "expected_rom_entry_count": len(EXPECTED_VISUAL_OAM_ROM_HASHES),
         "native_visual_oam_presenter_pending": False,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

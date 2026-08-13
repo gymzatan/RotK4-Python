@@ -1,16 +1,18 @@
-"""Post-boundary command-surface regression fixtures for GBA Sangokushi IV.
+"""Command-surface regression fixtures for GBA Sangokushi IV.
 
-The 95 gameplay/reconstruction boundaries are closed.  This module locks the
-ROM command dispatch surfaces that route the reconstructed systems: strategic
+The whole-ROM boundary ledger remains open.  This module locks the ROM command
+dispatch surfaces that route the reconstructed systems: strategic
 military/ruler/info handlers, advice/visit tables, and battle command pointer /
 ID tables.  It complements the static-data and battle-resource regressions by
 hashing the command tables themselves and their decoded views.
 
-The verifier is non-fatal when the GBA ROM image is not present, matching the
-rest of the post-boundary quality tools.
+The verifier is non-fatal when the GBA ROM image is not present.  This local
+surface check does not close its parent gameplay or presenter boundaries.
 """
 
 from __future__ import annotations
+
+from gba_post_boundary_audit import current_remaining_boundary_count
 
 from dataclasses import dataclass, asdict
 from hashlib import sha256
@@ -383,7 +385,7 @@ def command_surface_regression_surface() -> dict[str, Any]:
         "expected_count": len(EXPECTED_COMMAND_SURFACE_HASHES),
         "pointer_table_count": len(EXPECTED_DECODED_POINTERS),
         "u16_table_count": len(EXPECTED_DECODED_U16),
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

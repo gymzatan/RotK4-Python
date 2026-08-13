@@ -1,7 +1,7 @@
-"""Post-boundary battle command-label visual regression fixtures.
+"""Battle command-label visual regression fixtures.
 
-The 95-item boundary inventory is closed; this module protects the small but
-highly visible 3x3-tile battle command-label chain from future drift.  It locks
+The whole-ROM boundary ledger remains open.  This module protects the small but
+highly visible 3x3-tile battle command-label chain from drift.  It locks
 both the decoded 24x24 palette-index labels and the OAM/menu surfaces that
 consume them:
 
@@ -14,6 +14,8 @@ other post-boundary quality tools.
 """
 
 from __future__ import annotations
+
+from gba_post_boundary_audit import current_remaining_boundary_count
 
 from dataclasses import dataclass, asdict
 from hashlib import sha256
@@ -314,7 +316,7 @@ def battle_label_regression_surface() -> dict[str, Any]:
         "rom_available": bool(available),
         "expected_entry_count": len(EXPECTED_BATTLE_LABEL_HASHES),
         "battle_label_regression_modeled": True,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

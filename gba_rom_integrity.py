@@ -11,6 +11,8 @@ on scripts alone.
 
 from __future__ import annotations
 
+from gba_post_boundary_audit import current_remaining_boundary_count
+
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any, Iterable
@@ -169,7 +171,7 @@ def post_boundary_quality_surface(*, rom_available: bool | None = None) -> dict[
     if rom_available is None:
         rom_available = load_gba_rom_bytes() is not None
     return {
-        'remaining_boundary_count': 0,
+        'remaining_boundary_count': current_remaining_boundary_count(),
         'rom_integrity_fixture_modeled': True,
         'trace_fixture_schema_version': 1,
         'rom_available': bool(rom_available),

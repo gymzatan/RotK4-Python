@@ -9,6 +9,8 @@ no ROM or emulator dump is present.
 
 from __future__ import annotations
 
+from gba_post_boundary_audit import current_remaining_boundary_count
+
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 from pathlib import Path
@@ -379,7 +381,7 @@ def rng_fixture_regression_surface() -> dict[str, Any]:
         "emulator_rng_expected_call_fixtures_modeled": True,
         "rng_call_sequence_alignment_modeled": True,
         "native_rng_call_sequence_pending": False,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
         "source_expected_entry_count": len(EXPECTED_RNG_FIXTURE_SOURCE_HASHES),
         "rom_expected_entry_count": len(EXPECTED_RNG_FIXTURE_ROM_HASHES),
     }

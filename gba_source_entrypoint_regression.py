@@ -17,6 +17,8 @@ corpus and post-boundary audit without depending on emulator assets.
 
 from __future__ import annotations
 
+from gba_post_boundary_audit import current_remaining_boundary_count
+
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 from pathlib import Path
@@ -72,7 +74,7 @@ AGGREGATE_ENTRYPOINTS_REQUIRING_ASSETS: tuple[str, ...] = (
 # Filled after the first deterministic build; kept as constants so corpus/audit
 # can detect unexpected import-surface drift.
 EXPECTED_SOURCE_ENTRYPOINT_HASHES: dict[str, tuple[int, str]] = {
-    'source_entrypoint_matrix_json': (2409, 'f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15'),
+    'source_entrypoint_matrix_json': (2408, 'b93833f82776672f86141f55ae6edc04bdef5bbd0e1cb3b4828bc7bb1974f562'),
     'source_flat_import_matrix_json': (4917, 'f6e64526bcfeb3856cf7100dd21ed8d6c4804f557c8bc705950968bc3c696fdd'),
     'source_py_compile_matrix_json': (6592, 'c348b3eae70099f1bad3ac1cb702f575df321f35f8f5666820720370d286affa'),
     'source_synthetic_package_import_matrix_json': (8346, '45646edae940825c20f16d9cdb6b6acccd2ad761c04a1c55087183978a7e23ba'),
@@ -296,6 +298,12 @@ def _copy_source_only_tree(root: Path, dst: Path) -> None:
     dst.mkdir(parents=True, exist_ok=True)
     for path in _script_paths(root):
         shutil.copy2(path, dst / path.name)
+    ledger_src = root / 'docs' / 'REMAINING_BOUNDARIES.md'
+    if not ledger_src.is_file():
+        raise FileNotFoundError('authoritative whole-ROM boundary ledger is required')
+    ledger_dst = dst / 'docs' / 'REMAINING_BOUNDARIES.md'
+    ledger_dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ledger_src, ledger_dst)
     runtime_src = root / 'rom_free_csv_runtime'
     runtime_dst = dst / 'rom_free_csv_runtime'
     if runtime_src.is_dir():
@@ -696,7 +704,7 @@ def source_entrypoint_regression_surface() -> dict[str, Any]:
         'expected_flat_import_failures': EXPECTED_FLAT_IMPORT_FAILURES,
         'safe_entrypoint_count': len(SAFE_ENTRYPOINT_SCRIPTS),
         'aggregate_entrypoints_requiring_assets': AGGREGATE_ENTRYPOINTS_REQUIRING_ASSETS,
-        'boundary_count': 0,
+        'boundary_count': current_remaining_boundary_count(),
     }
 
 

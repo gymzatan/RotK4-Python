@@ -1,8 +1,8 @@
-"""Post-boundary emulator trace fixture harness for GBA Sangokushi IV.
+"""Emulator trace fixture harness for GBA Sangokushi IV.
 
-The v63 boundary inventory is closed.  This module supports the next phase:
-turning emulator evidence into repeatable fixtures instead of adding new
-blocking gameplay surfaces.
+The whole-ROM boundary ledger remains open.  This module turns emulator evidence
+for listed boundaries into repeatable fixtures; it does not create a separate
+completion claim.
 
 Fixture families:
 

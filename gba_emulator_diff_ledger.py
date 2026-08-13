@@ -1,14 +1,14 @@
-"""Q14 known deviations / emulator diff ledger.
+"""Known deviations / emulator diff ledger.
 
-The gameplay/decompilation boundary inventory is closed.  This module keeps the
-remaining *quality* differences explicitly separated from functional boundaries:
-frame cadence, hardware presentation timing, audio timing, controller debounce,
-and external emulator fixture ingestion.  The ledger is machine-readable so a
-future emulator trace can be dropped into the fixture directories and compared
-without reopening the 95 closed gameplay boundaries.
+The whole-ROM boundary ledger remains open.  This module keeps imported emulator
+observations machine-readable and separated from gameplay decisions; a mismatch
+must be assigned to the authoritative ledger instead of being hidden as a
+cosmetic deviation.
 """
 
 from __future__ import annotations
+
+from gba_post_boundary_audit import current_remaining_boundary_count
 
 from dataclasses import dataclass, asdict
 from hashlib import sha256
@@ -200,21 +200,21 @@ EMULATOR_DIFF_LEDGER_ROWS: tuple[dict[str, Any], ...] = (
         {"gba_package_manifest_regression.py": ("ROUND_ARTIFACT_SCHEMA", "deterministic_scripts_zip_bytes")},
     ),
     _row(
-        "L14", "deviation_policy", "No known gameplay/runtime byte boundary remains open", "tracked_non_boundary",
-        "policy_guard", ("remaining boundary CSV", "post-boundary audit"),
-        "rotk4_remaining_boundaries_v*.csv",
-        "Any future actual gameplay/byte mismatch must create a new explicit issue instead of hiding in cosmetic ledger rows.",
-        {"gba_post_boundary_audit.py": ("remaining_boundary_csv", "runtime_surfaces"), "gba_quality_corpus.py": ("boundary_count",)},
+        "L14", "deviation_policy", "Every gameplay/runtime mismatch maps to the whole-ROM ledger", "tracked_non_boundary",
+        "policy_guard", ("docs/REMAINING_BOUNDARIES.md", "post-boundary audit"),
+        "docs/REMAINING_BOUNDARIES.md",
+        "Any gameplay/byte mismatch must map to an existing ledger item, or the ledger must be updated before investigation.",
+        {"gba_post_boundary_audit.py": ("REMAINING_BOUNDARY_LEDGER_PATH", "current_remaining_boundary_count"), "gba_quality_corpus.py": ("current_remaining_boundary_count",)},
     ),
 )
 
 EXPECTED_EMULATOR_DIFF_LEDGER_HASHES: dict[str, tuple[int, str]] = {
-    "emulator_diff_boundary_policy_json": (233, "d9d931d924c240b2a05f67a7cac032d61b4affb824690019eed121c840d56eb5"),
+    "emulator_diff_boundary_policy_json": (235, "f5e9800432905120908dde65273a294447cc1b9321a5713f8b87fcb3e912f5e8"),
     "emulator_diff_external_inventory_json": (549, "14985b913b1d5a1ad79a868ca36f2de8106d8d2cc49b803e759a390e0212d8e1"),
     "emulator_diff_fixture_directories_json": (821, "c6eba03507e7769a38abe9d7258145ee0aceccc4593d5c8d4ca143408b6424db"),
     "emulator_diff_import_schema_json": (629, "e373e724bbe79598f269a438852c34d9f7a8a697c9f76cad7ac1bb790fbf8bd8"),
-    "emulator_diff_ledger_rows_json": (8759, "0032d562a134ea2c40b29d0f15229104b68bcc6c0320260ee83d60a3eb51b75d"),
-    "emulator_diff_source_token_matrix_json": (4655, "7128e283f999be5b444c97f64cf435d0c8e7ecb6b5c5f4b85f18c8ad1fe382a4"),
+    "emulator_diff_ledger_rows_json": (8809, "a5887f82f55471a77e3b5be752f44c157359af2f779280862772c4ec7c035738"),
+    "emulator_diff_source_token_matrix_json": (4697, "56e6ebfc2cd385efa31ac06700fb939453fba4c3aeb3ef80b5994fd4ef627bfd"),
 }
 
 
@@ -310,7 +310,7 @@ def build_gba_emulator_diff_ledger_manifest(root: str | Path | None = None) -> d
         "emulator_diff_source_token_matrix_json": _stable_json_bytes(token_rows),
         "emulator_diff_boundary_policy_json": _stable_json_bytes({
             "quality_plan_item": EMULATOR_DIFF_LEDGER_QUALITY_PLAN_ITEM,
-            "boundary_count": 0,
+            "boundary_count": current_remaining_boundary_count(),
             "functional_boundary_reopened_count": 0,
             "ledger_rows_do_not_reopen_boundaries": True,
             "future_gameplay_mismatch_policy": "create a new explicit issue; do not hide it in cosmetic ledger rows",
@@ -471,7 +471,7 @@ def emulator_diff_ledger_surface() -> dict[str, Any]:
         "fixture_directory_count": len(EMULATOR_FIXTURE_DIRECTORIES),
         "import_schema_field_count": len(EMULATOR_DIFF_IMPORT_SCHEMA),
         "functional_boundary_reopened_count": 0,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

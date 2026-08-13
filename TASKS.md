@@ -30,22 +30,24 @@
 
 ## 当前迭代
 
-- 本轮只建立整部 ROM 重建的完整剩余边界总账，不修改 gameplay 实现。
-- 已交叉审计唯一技术事实源、`PROJECT_STATUS.md`、战略/战场状态文档、源码中的
-  placeholder/条件性 pending surface、当前回归红项和外部 fixture 前置条件。
-- 完整总账写入 `docs/REMAINING_BOUNDARIES.md`；战略非战争 COM、玩家战略命令、
-  战争/战后、玩家战场行动、战场 COM、日志、难度、UI/硬件、音频、存档/RNG、
-  外部策略和验证基础设施都必须从该总账领取，不再允许计划外闭合。
-- 当前 source-only 实测仍为 `13/19`。六个失败入口已定位为 playthrough、RNG、WRAM、
-  save payload 和 manual parity 的确定性漂移，以及 quality corpus 的连带失败；本轮不为
-  提高计数修改 expected hash。
-- 总账现有 `140` 个可勾选验收项，分布于战略 COM/势力生命周期、年度/月度与玩家命令、
-  战争、玩家战场行动、战场 COM、日志、难度、UI/硬件/音频、runtime/save/RNG、外部策略、
-  验证红项和全 ROM 未知边界消除；这些是验收项，不等于 `140` 个独立提交。
-- 文档级实测：`git diff --check` 无错误；本轮 `13` 份 Markdown 的 `19` 个本地文档链接
-  无缺失；tracked/changed 禁入扩展名和仓库中的私人绝对路径均为 `0`。扫描到的两个
-  `__pycache__` 和一个本地 `saves` 目录均受 `.gitignore` 排除，未删除用户数据，也不进入提交。
-- 本轮不运行与文档无关的完整 gameplay/package 回归。
+- 本轮连续工作组是“覆盖与总账门禁”。`docs/REMAINING_BOUNDARIES.md` 已按整部 ROM
+  重排为 `123` 个开放验收项，覆盖战略、年度/月度、玩家命令、战争、玩家战场行动、
+  战场 COM、日志、难度、UI/硬件/音频、runtime/save/RNG、外部自动玩家、验证红项和
+  全 ROM 未知区域消除。
+- 已删除把闭合的 `0x0801A3A2 -> 0x08019FA8 -> 0x08018798` 非战争 COM 主链误列为
+  开放的条目；新增 `0x080BB178` init-work root 90 表容量/失败分支，归入战争初始化父项。
+- 所有质量 manifest、严格验证、source-only、性能、存档、打包和差分入口读取唯一总账；
+  可复现源码包显式携带该文档。新低层缺口只能写入既有父项，真正独立的新边界必须先
+  更新总账和本文件再调查。
+- 当前实际验证：总账 `open=123, closed=0, total=123`；manual parity `160/160`、
+  expected `6/6`；emulator diff `45/45`、expected `6/6`；save/schema `4/4`；source-only
+  py_compile/package import `68/68`、entrypoints `14/19`；package reproducibility `4/4`。
+- 完整 post-boundary audit 返回 `8` 个红项，全部已映射到总账：`resource_02D.bin`、
+  source-only 聚合、playthrough 两个状态摘要、`0x080BB178` 导致的 turn/RNG 连带失败、
+  WRAM synthetic payload 和 save payload；没有用 expected hash、默认素材或截断修复。
+- 下一连续工作组按总账处理特殊势力自动外交 `0x08015E20 -> 0x0800CF40 ->
+  0x0809DCCC -> 0x0809CB98` 的真实输入、同步暂停、恢复和 shared result tail；普通势力
+  结果路径与已闭合非战争 COM 主链不重查，也不为单个 helper 单独打包提交。
 
 ## 协作仓库状态
 
@@ -702,14 +704,14 @@ no-city、selected-city、support/result、人工取消和 supply apply 逐类 m
   self-root direct-bit20 stable-head invariant 的 caller/writer/deployment/Unicorn matrix 也为
   `OK`；battle gameplay 113 项连续全部通过；war launch matrix `checked=210`；strict
 save/schema `4/4`；四语言 interactive flow 与 battle save/load `OK`；tracked Python
-  compile `110/110`；package reproducibility `4/4`，zip size `3201144`，SHA-256
-  `8bb509f067a18370252dc95b6f2cfe087972567f3271dee7a5c9e87c659ce87d`，manifest
-  `daba8f9b78e0f719166057103eac628cd9a29f074095d50ac444349841f8362c`。
+  compile `110/110`；package reproducibility `4/4`，zip size `3232970`，SHA-256
+  `9ed9799fc46611a72d8ea3caedd187bd4a2ca8880caad81f51e8b4df5afce541`，manifest
+  `fa3bc8a77ae33ef7d485445e4389e9090c500ca48ead36cb43183722fbfb61f6`。
 Q09 以显式 `0x0803E8EC` 五格约束通过：command cases `11/11`，scene actions `30`，
 attacks `1`、moves `1`，action counts 为 defection `1`、attack `1`、move `1`、wait
 `27`。无约束夹具的零攻击已由 `0x08025BC0` 敌邻接数低者优先原生分支解释。source-only
-为 `13/19`，失败入口为六项；source-entry matrix actual size/hash 为
-`2409 / f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15`。
+为 `14/19`，失败入口为五项；source-entry matrix actual size/hash 为
+`2408 / b93833f82776672f86141f55ae6edc04bdef5bbd0e1cb3b4828bc7bb1974f562`。
 `battle_init_smoke()` 当前在既有 `city_toboku and city_sanzoku` 必填边界失败；
 `battle_contact_smoke()` 当前在既有
 `0x0805C194 requires a materialized linked-root id` 边界失败，两者均与当前自动突击
@@ -737,10 +739,10 @@ RNG/战场生成状态的既有顺序依赖；本轮未修改该目标链，也�
 tracked forbidden files: 0
 tracked generated/junk directories: 0
 CSV game data audit: OK, entries=32, six scenarios
-package manifest regression: OK, scripts=68, expected=4/4; zip_size=3201144; zip_sha256=8bb509f067a18370252dc95b6f2cfe087972567f3271dee7a5c9e87c659ce87d; manifest=daba8f9b78e0f719166057103eac628cd9a29f074095d50ac444349841f8362c
+package manifest regression: OK, scripts=68, expected=4/4; zip_size=3232970; zip_sha256=9ed9799fc46611a72d8ea3caedd187bd4a2ca8880caad81f51e8b4df5afce541; manifest=fa3bc8a77ae33ef7d485445e4389e9090c500ca48ead36cb43183722fbfb61f6
 source-only py_compile: 68/68
 source-only package import: 68/68
-source-only entrypoints: 13/19
+source-only entrypoints: 14/19
 war-flow UI audit: FAILED at chs war_launch_result pending marker
   battle_resource_surface.terrain_summary.initial_weather_seed_pending
 battle UI audit: FAILED at chs direct-wrapper fire_stratagem (isolated fixture candidates=6; full-order candidates=0)
@@ -751,12 +753,12 @@ strict save/schema regression: 4/4
 package manifest regression: 4/4, scripts=68
 ```
 
-source-only entrypoint 的当前完整矩阵为 `13/19`，manifest SHA-256 为
-`7c2fcc3ce16ed2b9e7482725ea14ddb65a3c549716b6aa5944597fb0fb7fa357`，
-synthetic package import 为 `68/68`。失败的六个入口是 `gba_quality_corpus.py`、
+source-only entrypoint 的当前完整矩阵为 `14/19`，manifest SHA-256 为
+`9aaf5d5577b94d04fbb94390a1fef9f8db7e30e7279b77edc4c71f2e41322455`，
+synthetic package import 为 `68/68`。失败的五个入口是 `gba_quality_corpus.py`、
 `gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
-`gba_wram_snapshot_corpus.py`、`gba_save_payload_corpus.py` 和
-`gba_manual_parity_regression.py`；干净仓库不宣称需要本地 ROM 或提取 fixture 的测试在
+`gba_wram_snapshot_corpus.py` 和 `gba_save_payload_corpus.py`；干净仓库不宣称需要本地
+ROM 或提取 fixture 的测试在
 无 fixture 环境通过，也不添加 fallback 掩盖这些失败。
 
 ## 当前禁止的结论

@@ -14,6 +14,8 @@ The fixture is deliberately ROM-independent so script-only CI can execute it.
 
 from __future__ import annotations
 
+from gba_post_boundary_audit import current_remaining_boundary_count
+
 from dataclasses import dataclass, asdict, fields, is_dataclass, MISSING
 from hashlib import sha256
 from pathlib import Path
@@ -389,7 +391,7 @@ def build_gba_save_schema_regression_manifest() -> dict[str, Any]:
         "entries": entry_dicts,
         "expected_count": len(EXPECTED_SAVE_SCHEMA_HASHES),
         "decode_reencode_byte_exact": payload_json == reencoded_json,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
     manifest["manifest_sha256"] = sha256(_stable_json_bytes(manifest)).hexdigest()
     return manifest
@@ -413,8 +415,12 @@ def verify_gba_save_schema_regression(manifest: Mapping[str, Any] | None = None)
             matched += 1
     if not bool(data.get("decode_reencode_byte_exact", False)):
         mismatches.append("strict save decode->reencode closure is not byte-exact")
-    if int(data.get("boundary_count", -1)) != 0:
-        mismatches.append("save schema regression should not reopen boundary inventory")
+    expected_boundary_count = current_remaining_boundary_count()
+    if int(data.get("boundary_count", -1)) != expected_boundary_count:
+        mismatches.append(
+            "save schema regression boundary_count does not match the authoritative ledger: "
+            f"expected={expected_boundary_count} actual={data.get('boundary_count')}"
+        )
     return GbaSaveSchemaRegressionReport(
         ok=not mismatches,
         entry_count=len(entries),
@@ -458,7 +464,7 @@ def save_schema_regression_surface() -> dict[str, Any]:
         "strict_save_version": int(getattr(_save_load, "STRICT_SAVE_VERSION", -1)),
         "expected_count": len(EXPECTED_SAVE_SCHEMA_HASHES),
         "save_schema_regression_modeled": True,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 

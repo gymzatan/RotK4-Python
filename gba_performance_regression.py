@@ -13,6 +13,8 @@ cannot recurse through strict/audit entrypoints.
 
 from __future__ import annotations
 
+from gba_post_boundary_audit import current_remaining_boundary_count
+
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 from pathlib import Path
@@ -367,7 +369,7 @@ def build_gba_performance_regression_manifest(root: str | Path | None = None, *,
         "entries": entries,
         "performance_timeout_regression_modeled": True,
         "native_performance_timeout_pending": False,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
     body["manifest_sha256"] = sha256(_stable_json_bytes({k: v for k, v in body.items() if k not in {"manifest_sha256", "probe_rows"}})).hexdigest()
     return body
@@ -421,8 +423,12 @@ def verify_gba_performance_regression(manifest: Mapping[str, Any] | None = None)
         _check_probe_row(row, budget_by_name, mismatches)
     if bool(data.get("native_performance_timeout_pending", True)):
         mismatches.append("performance regression reports native_performance_timeout_pending")
-    if int(data.get("boundary_count", -1)) != 0:
-        mismatches.append("performance regression boundary_count is not zero")
+    expected_boundary_count = current_remaining_boundary_count()
+    if int(data.get("boundary_count", -1)) != expected_boundary_count:
+        mismatches.append(
+            "performance regression boundary_count does not match the authoritative ledger: "
+            f"expected={expected_boundary_count} actual={data.get('boundary_count')}"
+        )
 
     skipped = sum(1 for row in probe_rows if bool(row.get("skipped", False)))
     probe_ok = sum(1 for row in probe_rows if bool(row.get("ok", False)))
@@ -496,7 +502,7 @@ def performance_regression_surface() -> dict[str, Any]:
         "fixture_size_budget_count": len(FIXTURE_SIZE_BUDGETS),
         "expected_source_entry_count": len(EXPECTED_PERFORMANCE_SOURCE_HASHES),
         "native_performance_timeout_pending": False,
-        "boundary_count": 0,
+        "boundary_count": current_remaining_boundary_count(),
     }
 
 
