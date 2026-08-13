@@ -233,7 +233,12 @@ DBFC 下层，也不要为无法证明可达的形态设计 promotion/default su
 - 通常、突撃、一斉、弩射、火矢、発石、誤撃、落石的击破分支已调用统一严格 E788
   apply，按各 caller 原生 target/actor 检查顺序和对侧 class 更新 active/retired ring、
   runtime-B、current work、init、occupancy 和 map sweep。普通 non-head root 的
-  direct-bit20 清零摘链已验证；non-head bit20 promotion 的可达性仍开放。
+  direct-bit20 清零摘链已验证。17 个 E788 direct caller 的 actor 来源、8 个
+  `0x0805BF08` direct writer，以及 `0x080B7FAC -> 0x0805A924`、
+  `0x0804822C/0x08049100 -> 0x08047FCC -> 0x08047770` 的部署时序共同证明：
+  ordinary self-root 在稳定行动态带 direct bit `0x20` 时必为 mode-ring head。
+  producer/deploy 暂态不能进入 `0x0804CD3C`；人工 non-head+bit20 在首写前严格拒绝，
+  不实现 promotion 或 fallback。
 - 高层决斗结果桥已闭合。`0x0802B302` 只调用 `0x08046C14(first,second)`；
   `0x08046C5C` 是其他路径的 sibling wrapper。native 返回 `0xFFFF` 时零退场写；
   否则按“胜者为第一名则败者为第二名，否则败者为第一名”取败者，返回到 apply 之间
@@ -253,19 +258,21 @@ DBFC 下层，也不要为无法证明可达的形态设计 promotion/default su
 
 下一轮调查顺序：
 
-1. 从 E788 的 17 个 direct caller 逐一回溯 actor 的 active-ring 位置，记录哪些 caller
-   能传入 head、中段或尾部 root；同时列出进入 E788 前所有 runtime-B `+0x1A bit 0x20`
-   writer/owner，不能仅从当前 Python fixture 反推。
-2. 用最小 ROM/Unicorn 或模拟器内存前后差分寻找合法的“non-head + bit20”入口；若可达，
-   固定 `0x0805AA40 -> 0x0805DBFC` 的候选表、selected、fresh head、init active 和 bit
-   转移；若全部 caller 均不可达，形成 caller invariant 并让严格实现明确拒绝该形态。
-3. 不得把 force-head、linked replacement 或 synthetic raw 拼接当作普通 non-head caller
-   证据；无可达证据时不添加 promotion、默认 successor、fallback 或额外 RNG。
+1. 只调查 `0x0805815C -> 0x08058064` 的 copy-preflight 与真实 commit：同一颗在预演时
+   属于 dynamic family 的 saved-next root，若前一颗 root 的真实 apply 改变了它提交时
+   读取到的 city、owner、tag 或 no-city 条件，原生代码是重新分派 selector family，
+   还是沿用预演阶段的 family/输入。
+2. 固定 `0x08058064` 每轮 fresh head、root、city raw、owner/class 读取以及进入
+   `0x08057944/0x08057AA8/0x08057A20` 的准确分支；用最小 ROM/Unicorn 或可执行 raw
+   fixture 构造真实可达的 family 漂移。若无法到达，必须以 producer/caller invariant
+   证明，不得只凭 Python state-copy 行为下结论。
+3. 对预演、提交的提示输入、candidate 顺序、RNG、route-work 和所有 gameplay 写入做
+   前后差分；不得复用陈旧 family/target，不得补默认 selector、城市或 fallback。
 4. focused 通过后跑完整 battle gameplay、Q09、war-launch、save/schema、source-only、
    package 和四语言 battle flow/save-load，并同步唯一事实源、状态、任务与交接。
 
-non-head bit20 可达性、同一 preflight dynamic root 在 commit 时发生 live
-selector-family 漂移、战场行动优先级和 battle/round/mode 结束语义仍开放。
+同一 preflight dynamic root 在 commit 时发生 live selector-family 漂移、战场行动
+优先级和 battle/round/mode 结束语义仍开放。
 当前局部闭合不等于完整战场 AI 已完成。
 
 ## 当前验证结果
@@ -296,7 +303,9 @@ focused 0x0805815C class 1/2/4/5 raw matrix: common entry, mode head, side,
 focused 0x0802B300/0x08046C14/0x08007C64/0x0805F198 duel result bridge:
   draw zero-write, invalid winner atomic reject, ordinary E788 (1,1), category-7
   ordinary root/linked member/force-head raw diff and explicit-winner dispatcher: OK
-battle gameplay audit: 98/98 OK
+focused 17 E788 actor sources, eight 0x0805BF08 writers, B7FAC/4822C/49100/47770
+  control/order and zero-troop Unicorn traces, synthetic non-head+bit20 atomic reject: OK
+battle gameplay audit: 100/100 OK
 war launch matrix audit: checked=210 OK
 strict save/schema regression: 4/4 OK
 four-language battle save/load audit: OK
@@ -341,7 +350,7 @@ gba_turn_regression.py --target-slots:
 
 `gba_strict_verify.py` 全入口仍会在既有、与本轮无关的 smoke 前置条件失败：
 `battle_init_smoke()` 缺 `city_toboku/city_sanzoku`，`battle_contact_smoke()` 缺
-`0x0805C194` 所需 materialized linked-root id。不要把 98/98 focused/full gameplay
+`0x0805C194` 所需 materialized linked-root id。不要把 100/100 focused/full gameplay
 通过写成 strict smoke 全入口已通过，也不要在 smoke 中补默认城市字段或 linked root。
 
 ## 常用命令

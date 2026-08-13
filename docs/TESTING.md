@@ -146,7 +146,7 @@ runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture �
 `0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
 100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
 occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
-当前结果为 battle `98/98`、strategic `227/227`。寝返り fixture 另固定
+当前结果为 battle `100/100`、strategic `227/227`。寝返り fixture 另固定
 `0x08031CA8 -> 0x08031D1A..0x08031D3E` 破约分支对 runtime-B
 `+0x01/+0x08` 的三次 object/中央表同步写，manual/COM 共用尾部、
 runtime-A owner、战略势力/城市和战场 unit owner 不变，以及后续
@@ -200,7 +200,13 @@ direct caller 实际出现的 `(r2,r3)=(0,0)/(1,0)/(1,1)`、无 linked member �
 重建及 runtime-B `+0x08 bit0x0400` 清零。`0x0805746C` 的首 root mark `0` 和后续
 无城 root 集成 fixture 分别覆盖这两种后继语义，并固定 action-end 只发生在 mark `0`
 路径。另以非链头 ordinary root 固定 `0x0805AA40` 保留原 head、前驱 `+0x0C`
-跳过 actor、actor 进入 retired ring；非 head direct-bit20 仍为显式排除边界。
+跳过 actor、actor 进入 retired ring。direct-bit20 形态另由
+`audit_battle_nonhead_direct_bit20_unreachable_080b7fac_08047770` 固定 17 个 E788
+actor 来源、8 个 `0x0805BF08` writer、B7FAC mark gate、A924 插 ring 顺序、
+`0x0804822C/0x08049100 -> 0x08047FCC -> 0x08047770` 的零兵也必经部署链，以及
+B7FAC/49100/47770 最小 Unicorn 调用轨迹。合法稳定行动状态中，ordinary self-root
+direct bit `0x20` 非零必为 mode-ring head；人工 non-head+bit20 必须在首写前拒绝，
+并断言 runtime-A/B、current/battle/init work、mode map、RNG 和 route 全部不变。
 linked root fixture 另固定 `0x0805D770/0x0805DAC4/0x0805DD80/0x080BFE8C`
 四段 body、完整 BL 和全部 direct caller；执行覆盖零候选原样返回 `0xFFFF`、
 automatic/delegated 双候选按忠诚差选择 effective leadership、严格大于 tie-break、

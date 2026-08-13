@@ -6443,8 +6443,11 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         chain_current = raw_next
     if bool(apply_dbfc_0805dbfc) and prefix_chain_ids and outgoing_bit20:
         raise ValueError(
-            '0x0805DBFC non-head outgoing root with direct bit 0x20 is not '
-            'yet a closed apply boundary; no promotion fallback is permitted'
+            '0x0805E788 ordinary self-root with direct bit 0x20 must be the '
+            'stable mode-ring head: 0x080B7FAC materialization is followed '
+            'by 0x0804822C/0x08049100 deployment, and 0x08047770 transfers '
+            'the mark to a prepended force head before 0x0804CD3C; no '
+            'transient-state promotion fallback is permitted'
         )
     successor_chain_ids: list[int] = []
     successor_chain_records: dict[int, bytes] = {}

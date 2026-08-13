@@ -654,7 +654,11 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   category `7`，不插 ordinary retired ring、不调用 `0x08041028`。Python 只在提供
   显式原生 `winner_return_08046c14` 时提交该桥；底层 `0x08046AD8` 仍为 modeled，
   缺输入不从 Python 文本或 modeled winner 猜测。非 head ordinary root 已在
-  direct-bit20 清零形态闭合，non-head bit20 promotion 可达性开放。
+  direct-bit20 清零形态闭合。17 个 E788 direct caller、8 个 `0x0805BF08` writer、
+  `0x080B7FAC -> 0x0805A924` producer 顺序与 `0x0804822C/0x08049100 ->
+  0x08047FCC -> 0x08047770` 部署链证明 ordinary self-root 在稳定行动态带 direct bit
+  `0x20` 时必为 mode-ring head；producer/deploy 暂态不能进入 `0x0804CD3C`。
+  人工 non-head+bit20 在首写前严格拒绝，不实现 promotion 或 fallback。
 - `0x08057F54` non-primary support runner 已按原生扫描顺序严格接入。
   side `1` focused fixture 固定 mode `4/5` head、active/inactive gate、每项先保存
   `0x0805A890(next)`、selector return ignored；有城走 action-end 后

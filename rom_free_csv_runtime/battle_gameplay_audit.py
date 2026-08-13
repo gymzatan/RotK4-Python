@@ -548,6 +548,11 @@ GBA_BATTLE_TAIKI_0805B23C_BL_CALLS = (
 
 GBA_BATTLE_INIT_ACTIVE_ROM_BODY_SHA256 = {
     "08047770_deploy_xy_and_active_head_apply": (0x08047770, 0x08047878, "ab5b39f098b0e99394c16f63b7d4234195d4bcc1fae5fbfa99f4cee0772a6a45"),
+    "08047FCC_deploy_manual_or_auto_wrapper": (0x08047FCC, 0x0804802C, "0b92fb936892a23b4642a2b77f0eb8bda91671ad7f85d4543308df4c83842aca"),
+    "0804822C_initial_mode_ring_deploy": (0x0804822C, 0x080484F8, "8c1b1bf53c70ae61e6887ea84093e357439b2c44d14094453f40fd94efc9475e"),
+    "08049100_inactive_mode_ring_deploy": (0x08049100, 0x0804936C, "8ad4fab10b36b658b77e9ee2390cf2d461025f0cd10430e428318f6fc6b49ff6"),
+    "08049370_two_side_inactive_deploy": (0x08049370, 0x08049390, "32d7f8ac8fadfd03e9cf4f3af09f74d13444f60ee474d79630227c7354971334"),
+    "0804AA38_fresh_scene_through_deploy": (0x0804AA38, 0x0804AC8C, "3ad6ee570e5b294033def43ced3766c12866f9bd8d75a8ab9ca39416c6eab5ef"),
     "0805BDD0_linked_root_active_head_setter": (0x0805BDD0, 0x0805BE20, "98945a17611545fd2c827e8c2cf4c349b4517bb1915986ba13fc1c359a68ea5a"),
     "080BA424_init_entry_active_set": (0x080BA424, 0x080BA464, "9d63cc2c8924f410434546c88af131762cdcf88e6326146085047871caac2bef"),
     "080BA464_init_entry_active_clear": (0x080BA464, 0x080BA478, "c2b8fbc9785c8a1c1d3bfecb84c051a62eec3b5bb2c82f864d7114244f5be648"),
@@ -647,6 +652,29 @@ GBA_BATTLE_LINKED_ROOT_ACTIVE_SETTER_0805BDD0_BL_CALLS = (
 GBA_BATTLE_LINKED_ROOT_ACTIVE_SETTER_0805BDD0_DIRECT_CALLERS = (
     0x080477B2, 0x0805CDFC, 0x0805D16A, 0x0805D176,
     0x0805DF1A, 0x0805ED8E, 0x08072676,
+)
+
+GBA_BATTLE_DEPLOY_WRAPPER_08047FCC_BL_CALLS = (
+    (0x08047FE8, 0x0805C5DC),
+    (0x08047FFA, 0x0805BE20),
+    (0x08048010, 0x0804787C),
+    (0x08048020, 0x08047F40),
+)
+
+GBA_BATTLE_DEPLOY_WRAPPER_08047FCC_DIRECT_CALLERS = (
+    0x08048434,
+    0x08049320,
+)
+
+GBA_BATTLE_DIRECT_HEAD_BIT_WRITE_0805BF08_DIRECT_CALLERS = (
+    0x080319CE,
+    0x08047854,
+    0x08047860,
+    0x0805DCF6,
+    0x0805DD02,
+    0x080652AA,
+    0x080652B6,
+    0x080B8122,
 )
 
 GBA_BATTLE_EARLY_GATE_ROM_BODY_SHA256 = {
@@ -2288,6 +2316,32 @@ def audit_battle_com_rom_function_anchors() -> None:
         raise AssertionError(
             f"0x08047770 deploy XY/apply BL order mismatch: "
             f"{deploy_xy_calls} != {GBA_BATTLE_DEPLOY_XY_08047770_BL_CALLS}"
+        )
+    deploy_wrapper_calls = _thumb_bl_calls_in_range(rom, 0x08047FCC, 0x0804802C)
+    if deploy_wrapper_calls != GBA_BATTLE_DEPLOY_WRAPPER_08047FCC_BL_CALLS:
+        raise AssertionError(
+            f"0x08047FCC deploy wrapper BL order mismatch: "
+            f"{deploy_wrapper_calls} != {GBA_BATTLE_DEPLOY_WRAPPER_08047FCC_BL_CALLS}"
+        )
+    deploy_wrapper_callers = tuple(
+        call_site
+        for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+        if _thumb_bl_target(rom, call_site) == 0x08047FCC
+    )
+    if deploy_wrapper_callers != GBA_BATTLE_DEPLOY_WRAPPER_08047FCC_DIRECT_CALLERS:
+        raise AssertionError(
+            f"0x08047FCC direct callers mismatch: {deploy_wrapper_callers} != "
+            f"{GBA_BATTLE_DEPLOY_WRAPPER_08047FCC_DIRECT_CALLERS}"
+        )
+    direct_head_bit_callers = tuple(
+        call_site
+        for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+        if _thumb_bl_target(rom, call_site) == 0x0805BF08
+    )
+    if direct_head_bit_callers != GBA_BATTLE_DIRECT_HEAD_BIT_WRITE_0805BF08_DIRECT_CALLERS:
+        raise AssertionError(
+            f"0x0805BF08 direct callers mismatch: {direct_head_bit_callers} != "
+            f"{GBA_BATTLE_DIRECT_HEAD_BIT_WRITE_0805BF08_DIRECT_CALLERS}"
         )
     linked_root_setter_calls = _thumb_bl_calls_in_range(rom, 0x0805BDD0, 0x0805BE20)
     if linked_root_setter_calls != GBA_BATTLE_LINKED_ROOT_ACTIVE_SETTER_0805BDD0_BL_CALLS:
@@ -14012,6 +14066,59 @@ def audit_ordinary_root_terminal_exit_0805e788() -> None:
         predecessor_id: root_id,
         root_id: -1,
     }
+    nonhead_bit20_fx = copy.deepcopy(nonhead_fx)
+    bit20_root = nonhead_bit20_fx.state.get_officer(root_id)
+    bit20_unit = next(
+        unit
+        for unit in list(nonhead_bit20_fx.battle.units or [])
+        if int(getattr(unit, 'officer_id', -1)) == root_id
+    )
+    bit20_runtime = bytearray(bytes(nonhead_bit20_fx.state.gba_officer_runtime_b_table_raw))
+    bit20_root_start = (root_id - 1) * 0x1C
+    bit20_root_raw = bytearray(bit20_runtime[bit20_root_start:bit20_root_start + 0x1C])
+    bit20_flags = int.from_bytes(bit20_root_raw[0x1A:0x1C], 'little') | 0x0020
+    bit20_root_raw[0x1A:0x1C] = int(bit20_flags).to_bytes(2, 'little')
+    bit20_runtime[bit20_root_start:bit20_root_start + 0x1C] = bit20_root_raw
+    nonhead_bit20_fx.state.gba_officer_runtime_b_table_raw = bytes(bit20_runtime)
+    bit20_root.gba_runtime_b_raw_record = bytes(bit20_root_raw)
+    bit20_root.battle_runtime_flags1a = int(bit20_flags)
+    bit20_unit.battle_runtime_flags1a = int(bit20_flags)
+    bit20_before = (
+        bytes(nonhead_bit20_fx.state.gba_officer_runtime_b_table_raw),
+        bytes(nonhead_bit20_fx.battle.gba_current_city_work_raw),
+        bytes(nonhead_bit20_fx.battle.gba_current_battle_work_raw),
+        bytes(nonhead_bit20_fx.battle.battle_template_init_block),
+        repr(nonhead_bit20_fx.battle.mode_first_officers),
+        repr(nonhead_bit20_fx.battle.mode_next_by_officer),
+        int(rng.get_seed32()),
+    )
+    try:
+        battle_loop_module.gba_battle_defeated_officer_apply_0805e788(
+            nonhead_bit20_fx.state,
+            nonhead_bit20_fx.battle,
+            root_id,
+            destination_mode,
+            1,
+            0,
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+        )
+    except ValueError as exc:
+        if 'stable mode-ring head' not in str(exc):
+            raise AssertionError(f'non-head bit20 invariant rejected for wrong reason: {exc}') from exc
+    else:
+        raise AssertionError('0x0805E788 accepted an unreachable non-head direct-bit20 ordinary root')
+    bit20_after = (
+        bytes(nonhead_bit20_fx.state.gba_officer_runtime_b_table_raw),
+        bytes(nonhead_bit20_fx.battle.gba_current_city_work_raw),
+        bytes(nonhead_bit20_fx.battle.gba_current_battle_work_raw),
+        bytes(nonhead_bit20_fx.battle.battle_template_init_block),
+        repr(nonhead_bit20_fx.battle.mode_first_officers),
+        repr(nonhead_bit20_fx.battle.mode_next_by_officer),
+        int(rng.get_seed32()),
+    )
+    if bit20_after != bit20_before:
+        raise AssertionError('non-head direct-bit20 invariant rejection mutated battle state or RNG')
     nonhead_trace = battle_loop_module.gba_battle_defeated_officer_apply_0805e788(
         nonhead_fx.state,
         nonhead_fx.battle,
@@ -22840,6 +22947,93 @@ def audit_battle_ordinary_root_zero_active_native_oob_0805dbfc() -> None:
         raise AssertionError("0xFFFF mirror unexpectedly hits a valid officer record")
 
 
+def audit_battle_nonhead_direct_bit20_unreachable_080b7fac_08047770() -> None:
+    """Pin the producer/caller invariant for an ordinary self-root owning bit 0x20.
+
+    The ROM has a transient packet-materialization window where 0x080B7FAC marks
+    ``primary_active`` before all row roots have been inserted.  A later force
+    head can therefore temporarily sit before that marked ordinary root.  This
+    is not an action-loop state: both initial and later deployment walkers visit
+    the mode ring before 0x0804CD3C, and 0x08047770 transfers the mark to a
+    deployed force head.  Stable ordinary marks created by 0x0805DBFC or
+    0x08065278 are reinserted at the head through 0x0805A924.
+
+    Minimal Unicorn probes used during the closure fixed these call traces:
+    ``B7FAC: BF08(20,1), A924(10), A924(20)`` with root 10 at zero troops;
+    ``49100: 47FCC(10), 47FCC(20)`` with both troop gauges zero; and
+    ``47770(force_head=10): BDD0(10,1), BF08(20,0), BF08(10,1), 3E078(10,1)``.
+    This source audit rechecks the ROM control-flow bytes and all direct writers;
+    the behavioral rejection is covered by ``audit_ordinary_root_terminal_exit_0805e788``.
+    """
+    if not GBA_ROM_PATH.is_file():
+        raise AssertionError(f"ROM fixture missing: {GBA_ROM_PATH}")
+    rom = GBA_ROM_PATH.read_bytes()
+
+    def blob(start: int, end: int) -> bytes:
+        return rom[int(start) - GBA_ROM_BASE:int(end) - GBA_ROM_BASE]
+
+    # class 0/3 and packet flags bit 1 are the complete B7FAC mark gate.  The
+    # call is before the second row loop and its 0x0805A924 insertion calls.
+    expected_mark_gate = bytes.fromhex(
+        "78 1c 01 78 03 29 04 d0 78 1c 01 78 00 29 10 d1 ff e7 "
+        "0c 48 01 78 02 22 08 1c 10 40 02 1c 11 06 08 0e 00 28 "
+        "05 d1 b8 1c 01 88 08 1c 01 21 a3 f7 f1 fe"
+    )
+    if blob(0x080B80F4, 0x080B8126) != expected_mark_gate:
+        raise AssertionError("0x080B7FAC primary bit-0x20 mark gate changed")
+    if _thumb_bl_target(rom, 0x080B8122) != 0x0805BF08:
+        raise AssertionError("0x080B8122 no longer marks primary_active through 0x0805BF08")
+    if _thumb_bl_target(rom, 0x080B8204) != 0x0805A924:
+        raise AssertionError("0x080B8204 no longer inserts each row root through 0x0805A924")
+
+    critical_calls = {
+        0x0804824E: 0x0803FE9C,
+        0x080483E6: 0x0805A890,
+        0x08048434: 0x08047FCC,
+        0x08049122: 0x0803FE9C,
+        0x080492AA: 0x0805A890,
+        0x080492BA: 0x0805BD98,
+        0x08049320: 0x08047FCC,
+        0x08049376: 0x08049100,
+        0x0804937C: 0x08049100,
+        0x0804AC50: 0x0804822C,
+        0x0804AC5E: 0x0804822C,
+        0x0804AC7C: 0x08049370,
+        0x0804D202: 0x0804AA38,
+        0x0804D206: 0x0804CD3C,
+    }
+    for call_site, expected_target in critical_calls.items():
+        actual_target = _thumb_bl_target(rom, call_site)
+        if actual_target != expected_target:
+            raise AssertionError(
+                f"0x{call_site:08X} target 0x{int(actual_target or 0):08X} != "
+                f"0x{expected_target:08X}"
+            )
+
+    # Neither deployment walker asks for 0x0805ACF8.  Zero-troop row roots are
+    # still walked; only the later-deploy walker skips roots already owning the
+    # linked-root active bit returned by 0x0805BD98.
+    for start, end in ((0x0804822C, 0x080484F8), (0x08049100, 0x0804936C)):
+        targets = tuple(target for _site, target in _thumb_bl_calls_in_range(rom, start, end))
+        if 0x0805ACF8 in targets:
+            raise AssertionError(f"0x{start:08X} deployment walker unexpectedly reads troop gauge")
+
+    # The force-head deployment tail must clear the old direct owner before
+    # setting the newly deployed force head.  The exact full call order is also
+    # pinned by GBA_BATTLE_DEPLOY_XY_08047770_BL_CALLS.
+    if (
+        _thumb_bl_target(rom, 0x0804781C) != 0x08009040
+        or _thumb_bl_target(rom, 0x0804782E) != 0x0805BED8
+        or _thumb_bl_target(rom, 0x08047854) != 0x0805BF08
+        or _thumb_bl_target(rom, 0x08047860) != 0x0805BF08
+    ):
+        raise AssertionError("0x08047770 force-head bit-0x20 transfer chain changed")
+    if blob(0x08047850, 0x08047864) != bytes.fromhex(
+        "08 1c 00 21 14 f0 58 fb b8 1c 01 88 08 1c 01 21 14 f0 52 fb"
+    ):
+        raise AssertionError("0x08047770 old-clear/new-set arguments changed")
+
+
 def audit_war_launch_defender_init_work_deploy_cap() -> None:
     """COM war_launch init-work defender rows must match the per-side deploy
     unit cap so the mode-ring 0x0805A890 chain terminates at the last
@@ -23282,6 +23476,10 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("same_side_non_primary_retreat_08057f54_strict", audit_same_side_non_primary_retreat_08057f54_strict),
     ("force_head_no_city_group_exit_08057a20", audit_force_head_no_city_group_exit_08057a20),
     ("player_unit_no_city_exit_0805815c", audit_player_unit_no_city_exit_0805815c),
+    (
+        "battle_nonhead_direct_bit20_unreachable_080b7fac_08047770",
+        audit_battle_nonhead_direct_bit20_unreachable_080b7fac_08047770,
+    ),
     ("battle_ordinary_root_zero_active_native_oob_0805dbfc", audit_battle_ordinary_root_zero_active_native_oob_0805dbfc),
     ("war_launch_defender_init_work_deploy_cap", audit_war_launch_defender_init_work_deploy_cap),
     ("com_prelaunch_remove_and_neutral_city_insert_08009924", audit_com_prelaunch_remove_and_neutral_city_insert_08009924),

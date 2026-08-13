@@ -30,16 +30,16 @@
 
 ## 当前迭代
 
-- 主要边界：固定普通非势力首将位于 active ring 非 head 且 direct bit `0x20` 非零时，
-  到达 `0x0805DBFC` 的真实 caller 可达性；只闭合这一个 promotion 边界，不扩写整个战场 COM。
-- 必需证据：从 `0x0805E788` 的 17 个 direct caller 逐一回溯 actor 的 ring 位置与
-  runtime-B `+0x1A bit 0x20` 来源，列出 E788 前可写该位的 owner/caller；用最小
-  ROM/Unicorn 或模拟器 raw 前后差分确认是否存在“非 head + bit20”合法入口，并固定
-  `0x0805AA40 -> 0x0805DBFC` 的候选表、selected、fresh head、init 与 bit 转移。
-- 预计修改：若存在可达 caller，按原生 selector/apply 顺序实现并补 focused fixture；若全部
-  caller 均不可达，则以 caller invariant 记录该形态不可达并收紧输入拒绝。不得为不可达形态
-  设计 promotion、默认 successor 或 fallback。
-- 验证：focused non-head bit20 caller/reachability/raw matrix、完整 battle gameplay、Q09、
+- 主要边界：固定 `0x0805815C -> 0x08058064` copy-preflight 与真实 commit 之间，
+  同一 saved-next root 的 live selector-family 漂移语义；只闭合这一项，不扩写整个战场 COM。
+- 必需证据：逐项固定 `0x08058064` 在每轮对 fresh head、root、city raw、owner/class/tag
+  的重新读取，以及进入 dynamic/single/tag-`0x0A`/no-city selector 的准确分支；用最小
+  ROM/Unicorn 或可执行 raw fixture 构造“预演时 dynamic、前一 root apply 后提交时变为
+  其他 family”（以及原生确实允许时的反向）并比较提示、候选、RNG 和 gameplay 写入。
+- 预计修改：若 family 在 commit 时按 live state 重算，则实现必须消费对应新 family 的
+  显式输入；若原生缓存 family 或该漂移不可达，则以寄存器/producer/caller invariant 固定。
+  不得复用陈旧 target、默认 selector/城市或添加 fallback。
+- 验证：focused selector-family preflight/commit drift raw matrix、完整 battle gameplay、Q09、
   war-launch matrix、save/schema、source-only compile/import/entrypoint、package reproducibility
   和四语言 battle flow/save-load；同步唯一技术事实源、状态与交接文档。
 
@@ -509,7 +509,10 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   fixture 固定初次 A924 ring、零候选/selector/bit20 转移/DBFC init 重建、outgoing
   外层退场与 RNG/route/global 不变。supply-carry 与 direct-caller nonzero `r2/r3`
   下层已闭合；non-head ordinary root 的 bit20-clear 摘链也已固定原 head/predecessor
-  保持与 actor retired，non-head bit20 promotion 可达性开放；
+  保持与 actor retired。17 个 E788 caller 的 actor 来源、8 个 direct bit20 writer、
+  B7FAC/A924 producer 顺序和初始/后续部署链已证明 ordinary self-root 在稳定行动态带
+  direct bit `0x20` 时必为 mode head；人工 non-head+bit20 在首写前严格拒绝，不实现
+  promotion 或 fallback；
   零 active candidate 下游已判定为原生错误状态
   （count==0 时 `0x0805D8B4` 返回 `0xFFFF`，无守卫 `0x0805DCEE` apply tail 经
   `0x0805A68C` 越界写，`0xFFFF` 经 EWRAM 镜像落到 runtime-B 表基址减 2），严格
@@ -623,8 +626,9 @@ battle current-work provenance 0x0800020C/0x080969F0/0x0804AA38/0x08047578/0x080
 battle blocked-city restore 0x080AA514/0x080AA790/0x080414EC/0x080476C0/0x0804AA38 (exact 100-byte saved row, all 16 direct restore callers, DMA3 0x80000032, blocked bits 0x0100/0x0200/0x0300, RNG rand(6)/rand(3), mode-ring occupancy rebuild, no deployment replay, unrelated raw zero-write): OK
 battle player normal-retreat 0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC ROM/control/write/raw focused audit: OK
 battle duel result bridge 0x0802B300/0x08046C14/0x08007C64/0x0805F198 draw, ordinary, linked-member and force-head raw matrix: OK
-battle gameplay audit: 98/98 OK
-battle AI regression: cases=11/11, entries=6/6 OK, actions=30 attacks=22; manifest=010a03bc8a669e18da9c7e291fce6f924c3b1b29bc11ff14d1992c6892f4f7fa; next strict boundary is non-head direct-bit20 caller reachability into 0x0805DBFC
+battle non-head direct-bit20 stable-head invariant 0x080B7FAC/0x0805A924/0x0804822C/0x08049100/0x08047FCC/0x08047770 + 17 E788 actor sources + eight 0x0805BF08 writers + zero-troop Unicorn traces + synthetic invalid-state atomic reject: OK
+battle gameplay audit: 100/100 OK
+battle AI regression: cases=11/11, entries=6/6 OK, actions=30 attacks=22; manifest=010a03bc8a669e18da9c7e291fce6f924c3b1b29bc11ff14d1992c6892f4f7fa
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
@@ -642,8 +646,9 @@ normal-retreat focused 均为 `OK`；class `1/2/4/5` 的共同入口、mode/side
 no-city、selected-city、support/result、人工取消和 supply apply 逐类 matrix 也为
 `OK`；`0x08057944` 单候选/tag-`0x0A` 零 metric
 读取与并列候选 compare/reload 调用顺序为 `OK`；高层决斗 result bridge 的 draw、
-ordinary `(1,1)`、category-7 ordinary/member/force-head raw matrix 为 `OK`；battle gameplay
-98 项连续全部通过；Q09 cases `11/11`、manifest entries `6/6`；war launch matrix
+  ordinary `(1,1)`、category-7 ordinary/member/force-head raw matrix 为 `OK`；ordinary
+  self-root direct-bit20 stable-head invariant 的 caller/writer/deployment/Unicorn matrix 也为
+  `OK`；battle gameplay 100 项连续全部通过；Q09 cases `11/11`、manifest entries `6/6`；war launch matrix
 `checked=210`；strict save/schema `4/4`；四语言 interactive flow 与 battle save/load
 `OK`；tracked Python in-memory compile `110/110`；package reproducibility `4/4`。
 `battle_init_smoke()` 当前在既有 `city_toboku and city_sanzoku` 必填边界失败；

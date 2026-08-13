@@ -6321,6 +6321,9 @@ for row in 0..4:
         if col != 0:
             0x0805AB90(0x020220E8.officer_triplets[row][0], officer)
 
+if class_arg in (0, 3) and (0x020220E8.flags & 0x02) == 0:
+    0x0805BF08(primary_active, 1)   # direct runtime-B +0x1A bit 0x20
+
 for row in 0..4:
     leader = 0x020220E8.officer_triplets[row][0]
     if leader == 0xFFFF:
@@ -6339,6 +6342,12 @@ for row in 0..4:
       - 全 row officers 都会被 `0x0805A6DC(officer, leader_id)` 绑回该 leader
       - 第二参数是 battle class，不是 force id；`0x0805BC70` 从
         `0x081E4B5C[index]` 读取 `0100/0200/0300/0400/0500/0600` 写入 class bits
+      - 第一轮结束后、第二轮插 ring 前，`0x080B80F4..0x080B8122` 只在
+        `battle_class == 0/3` 且 packet `flags & 0x02 == 0` 时调用
+        `0x0805BF08(primary_active_officer,1)`，直接设置该 officer 自身
+        runtime-B `+0x1A bit 0x20`。这不是 active-head bit `0x08`，也不解析
+        linked root；`0x0805BF08` 的 set/clear 本体分别在 `0x0805BF2A/0x0805BF38`
+        以固定 mask `0x20` 调 `0x0805B95C/0x0805B99C`
       - `arg3 != 0` 时，才会走 `0x08008EB0 / 0x08007A0C(0x0800) / 0x080097AC` 这组 city-side materialize tail
       - 第一轮的 `0x0805CD38` 把每名 row officer 的 runtime-B `+0x12` 清零；第二轮只对
         `triplets[row][0]` leader 在 `0x080B817C..0x080B81A6` 读取
@@ -18882,8 +18891,110 @@ mode-ring 摘除路径。`r3 != 0` 只在无 linked successor 的 `0x0805E618`
 `0x0805AA40` 按 `0x0200F3EC + mode*2` 的真实 head 遍历并摘除任意 root。中段
 `[predecessor,actor]` 且 actor direct bit `0x20=0` 的 focused raw 差分固定：head
 保持 predecessor、predecessor `+0x0C` 改为 actor 原 successor、actor 进入 retired
-ring。非 head actor 同时带 direct bit `0x20` 的可达性尚无 caller 证据，严格实现不
-为其猜测 DBFC promotion 结果。
+ring。
+
+##### ordinary self-root 的 direct bit `0x20` 稳定环首不变量
+
+`0x0805E788` 的 17 个 direct caller 都只是从当前命令/退却工作区取得实际 actor，
+没有 caller 自行改写 ring 位置或 bit `0x20`。逐点寄存器回溯如下；这张表也固定了
+actor 来源，而不是只按命令名称推断：
+
+| call site | `r0 actor` 来源 | `r1 destination, r2, r3` |
+|---|---|---|
+| `0x08028D8A` | 通常攻击 target | `class(actor),1,0` |
+| `0x08028DBA` | 通常攻击 actor | `class(target),1,0` |
+| `0x080295C4` | 突撃 actor | `class(target),1,0` |
+| `0x080295F6` | 突撃 target | `class(actor),1,0` |
+| `0x08029E96` | 一斉攻击共同 target | `class(current_helper),1,0` |
+| `0x08029EE4` | 一斉攻击当前 helper | `class(target),1,0` |
+| `0x0802A5BC` | 弩射 target | `class(actor),1,0` |
+| `0x0802A9A8` | 火矢 target | `class(actor),1,0` |
+| `0x0802B3A8` | 决斗 loser | `winner_class,1,1` |
+| `0x0802B6D0` | 発石 target | `class(actor),1,0` |
+| `0x080538A8` | 誤撃选中的 target | `class(original_actor),1,0` |
+| `0x080544BE` | 第一条落石格上的 occupant | `class(actor),1,0` |
+| `0x080548FC` | 第二条落石格上的 occupant | `class(actor),1,0` |
+| `0x0805744A` | `0x080572A0` reverse writeback 当前 officer | caller 保存的 destination class, `0,0` |
+| `0x08057A80` | `0x08057A20` 当前 linked member | root 求出的 destination class, `0,0` |
+| `0x08057A9C` | `0x08057A20` root | 同上，`0,0` |
+| `0x08072576` | `0x08072340` mode/linked scan 当前 officer | caller 保存的 destination class, `0,0` |
+
+合法 battle runtime 中 fixed mask `0x20` 的直接 writer 是
+`0x0805BF08(officer,onoff)`。其全部 direct caller 为：
+
+```text
+0x080319CE  0x08047854  0x08047860  0x0805DCF6
+0x0805DD02  0x080652AA  0x080652B6  0x080B8122
+```
+
+- `0x080319CE` 只在自身 `0x0805DBFC(actor,0)` 后清 actor。
+- `0x08047854/0x08047860` 是部署 force-head 时的 old-clear/new-set。
+- `0x0805DCF6/0x0805DD02` 是 DBFC common apply 的 selected-set/outgoing-clear；
+  随后的 `0x0805AA40(selected) -> 0x0805A924(selected)` 因 selected 已带 bit `0x20`
+  必定把它插为 mode head。
+- `0x080652AA/0x080652B6` 是同类 old-clear/target-set；self-root target 随后经
+  `0x0805A924` 前插，linked member target 不构成 ordinary self-root 本节入口。
+- `0x080B8122` 是上文 `0x080B7FAC` 的 primary set；它是唯一可能在 producer
+  函数内部暂时让普通 marked root 后来被 force-head 前插的窗口。
+
+这个 `0x080B7FAC` 窗口不能到达行动 apply。准确闭合链为：
+
+```text
+0x0804D1D4
+  -> 0x0804AA38
+     -> 0x0804AC50/0x0804AC5E -> 0x0804822C(side)
+     or 0x0804AC7C -> 0x08049370 -> 0x08049100(0), 0x08049100(1)
+  -> 0x0804D206 -> 0x0804CD3C turn-order loop
+```
+
+`0x0804822C` 从 `0x0803FE9C(mode)` 起沿 `0x0805A890(+0x0C)` 遍历整 ring；
+`0x08049100` 也沿同一 ring 遍历，只以 `0x0805BD98` 跳过已经部署的 active root。
+两段 body 都没有调用 `0x0805ACF8`，因此零兵 root 也不能绕过部署。待部署 root
+统一在 `0x08048434/0x08049320` 进入 `0x08047FCC`；人工分支
+`0x0804787C` 和自动分支 `0x08047F40` 最终都调用 `0x08047770`。
+
+`0x0805A924` 已固定为：force-head `0x08009040 != 0` 或 direct bit `0x20` 非零时
+前插，否则尾插。因此若 `B7FAC` 在 marked ordinary root 后又物化 force-head，
+force-head 会位于 ring 最前；部署 walker 也会先访问它。`0x08047770` 在
+`0x0804781C -> 0x08009040` 命中后，经 `0x0804782E -> 0x0805BED8` 取得旧 mark owner，
+严格执行 `0x08047854 -> 0x0805BF08(old,0)`、
+`0x08047860 -> 0x0805BF08(force_head,1)`。所以进入 `0x0804CD3C` 时：
+
+```text
+ordinary self-root direct bit 0x20 != 0  =>  officer == mode-ring head
+```
+
+最小 Unicorn 固定了三条调用轨迹：
+
+```text
+B7FAC(class=0, flags=0, primary=20, rows=[10(零兵),20])
+  BF08(20,1) -> A924(10) -> A924(20)
+
+49100(mode=0, ring=10->20->FFFF, 两根兵力均零且 active bit 0)
+  47FCC(10) -> 47FCC(20)
+
+47770(force_head=10, old_mark=20)
+  BDD0(10,1) -> BF08(20,0) -> BF08(10,1) -> 3E078(10,1)
+```
+
+对应完整 body SHA-256 为：
+
+- `0x08047FCC..0x0804802C` =
+  `0b92fb936892a23b4642a2b77f0eb8bda91671ad7f85d4543308df4c83842aca`
+- `0x0804822C..0x080484F8` =
+  `8c1b1bf53c70ae61e6887ea84093e357439b2c44d14094453f40fd94efc9475e`
+- `0x08049100..0x0804936C` =
+  `8ad4fab10b36b658b77e9ee2390cf2d461025f0cd10430e428318f6fc6b49ff6`
+- `0x08049370..0x08049390` =
+  `32d7f8ac8fadfd03e9cf4f3af09f74d13444f60ee474d79630227c7354971334`
+- `0x0804AA38..0x0804AC8C` =
+  `3ad6ee570e5b294033def43ced3766c12866f9bd8d75a8ab9ca39416c6eab5ef`
+
+因此“ordinary self-root、非 ring head、direct bit `0x20` 非零”是 producer/deploy
+之间的暂态或人工损坏状态，不是任何 E788 caller 的合法入口。严格 Python 在首个
+runtime-A/B、init-work、battle global、route 或 RNG 写入前拒绝该组合；不实现
+DBFC promotion、默认 successor 或 fallback。合法非 head ordinary actor 必须带
+bit `0x20=0`，继续按上一段已经验证的摘链路径处理。
 
 有 linked member 时按下文的 replacement-root 边界处理；所有既有同 mode root
 必须是已验证的可见 self-root。两名 linked member 的 manual/nondelegated 分支要求
