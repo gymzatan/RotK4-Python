@@ -1190,6 +1190,16 @@ GBA_BATTLE_GROUP_EXIT_BL_CALLS = {
     0x0805BF08: (
         (0x0805BF2A, 0x0805B95C), (0x0805BF38, 0x0805B99C),
     ),
+    0x0805E2E0: (
+        (0x0805E2FC, 0x0805C0DC), (0x0805E318, 0x0805BC24),
+        (0x0805E324, 0x0805DBA4), (0x0805E330, 0x0805DBD0),
+        (0x0805E33A, 0x0805BD18), (0x0805E348, 0x0803DA04),
+        (0x0805E366, 0x0803DAB0), (0x0805E382, 0x0803DA58),
+        (0x0805E38C, 0x0805C5DC), (0x0805E39E, 0x080401F4),
+        (0x0805E3B4, 0x080406C4), (0x0805E3BC, 0x0807F5B0),
+        (0x0805E3DE, 0x080406C4), (0x0805E3E6, 0x0807F5B0),
+        (0x0805E3EA, 0x080B1590),
+    ),
     0x080BB178: (
         (0x080BB190, 0x080BAF1C), (0x080BB19E, 0x080BA410),
         (0x080BB1BA, 0x080BAF44), (0x080BB1CE, 0x080BA3E8),
@@ -1412,6 +1422,10 @@ GBA_BATTLE_GROUP_EXIT_DIRECT_CALLERS = {
     0x0805DD80: (
         0x08031636, 0x0805E49A, 0x0805E682, 0x0805EFAA,
         0x0805F0DE,
+    ),
+    0x0805E2E0: (
+        0x0805E4B0, 0x0805E4F0, 0x0805E60C,
+        0x0805E698, 0x0805EFC4, 0x0805F07A,
     ),
     0x080BFE8C: (0x0805DAF8,),
     0x080BFAB8: (0x0802B0E6, 0x0802B232, 0x08031DFA, 0x080BFEE6),
@@ -13151,6 +13165,72 @@ def audit_ordinary_root_terminal_exit_0805e788() -> None:
         state.gba_last_battle_current_battle_work = bytes(battle_raw)
         return fx, root, root_unit, source_mode, destination_mode, occupancy_offset
 
+    prefix_fx, prefix_root, _prefix_unit, _source_mode, prefix_destination, _ = (
+        new_fixture(troops=3000, supply_bit=True)
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(prefix_fx.state, 0, 0)
+    battle_loop_module.gba_battle_side_local_food_setter(prefix_fx.state, 1, 0)
+    prefix_fx.state.gba_last_battle_current_city_work = bytes(
+        prefix_fx.battle.gba_current_city_work_raw
+    )
+    prefix_trace = battle_loop_module._battle_exit_supply_transfer_0805e2e0(
+        prefix_fx.state,
+        prefix_fx.battle,
+        int(prefix_root.id),
+        prefix_destination,
+        1,
+    )
+    prefix_raw = bytes(prefix_root.gba_runtime_b_raw_record)
+    prefix_writes = tuple(
+        prefix_trace.get('b15_prefix_0805dba4_0805dbd0', ()) or ()
+    )
+    if (
+        not bool(prefix_trace.get('b15_prefix_applied_here', False))
+        or tuple(
+            (int(row.get('before', -1)), int(row.get('after', -1)))
+            for row in prefix_writes
+        ) != ((0x41, 0x3F), (100, 100))
+        or int(prefix_raw[0x15]) != 0x3F
+        or int.from_bytes(prefix_raw[0x1A:0x1C], 'little') & 0x0040 == 0
+        or tuple(prefix_trace.get('resource_writes', ()) or ())
+        or tuple(prefix_trace.get('food_after_by_side', ()) or ()) != (0, 0)
+    ):
+        raise AssertionError(
+            f'0x0805E2E0 r2 prefix / zero-food branch mismatch: {prefix_trace}'
+        )
+
+    zero_troop_prefix_fx, zero_troop_prefix_root, _unit, _source_mode, zero_troop_destination, _ = (
+        new_fixture(troops=0, supply_bit=True)
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(zero_troop_prefix_fx.state, 0, 0)
+    battle_loop_module.gba_battle_side_local_food_setter(zero_troop_prefix_fx.state, 1, 0)
+    zero_troop_prefix_fx.state.gba_last_battle_current_city_work = bytes(
+        zero_troop_prefix_fx.battle.gba_current_city_work_raw
+    )
+    zero_troop_prefix_trace = battle_loop_module._battle_exit_supply_transfer_0805e2e0(
+        zero_troop_prefix_fx.state,
+        zero_troop_prefix_fx.battle,
+        int(zero_troop_prefix_root.id),
+        zero_troop_destination,
+        1,
+    )
+    zero_troop_prefix_raw = bytes(zero_troop_prefix_root.gba_runtime_b_raw_record)
+    zero_troop_prefix_writes = tuple(
+        zero_troop_prefix_trace.get('b15_prefix_0805dba4_0805dbd0', ()) or ()
+    )
+    if (
+        tuple(
+            (int(row.get('before', -1)), int(row.get('after', -1)))
+            for row in zero_troop_prefix_writes
+        ) != ((100, 100),)
+        or int(zero_troop_prefix_raw[0x15]) != 0x41
+        or tuple(zero_troop_prefix_trace.get('resource_writes', ()) or ())
+    ):
+        raise AssertionError(
+            '0x0805E2E0 r2 zero-troop source gate mismatch: '
+            f'{zero_troop_prefix_trace}'
+        )
+
     for troops, expected_addr in (
         (0, battle_loop_module.GBA_BATTLE_ORDINARY_ROOT_ZERO_TROOP_EXIT_ADDR),
         (3000, battle_loop_module.GBA_BATTLE_ORDINARY_ROOT_POSITIVE_TROOP_EXIT_ADDR),
@@ -13225,11 +13305,42 @@ def audit_ordinary_root_terminal_exit_0805e788() -> None:
         )) != route_before or not bool(trace.get("route_work_unchanged", False)):
             raise AssertionError("ordinary-root exit changed route work")
 
-    for failure_kind in ("supply", "linked"):
+    fx, root, _unit, source_mode, destination_mode, _occupancy = new_fixture(
+        troops=3000,
+        supply_bit=True,
+    )
+    state, battle = fx.state, fx.battle
+    supply_side = battle_loop_module._battle_ai_side_from_mode_0803ff80(source_mode)
+    battle_loop_module.gba_battle_side_local_food_setter(state, supply_side, 700)
+    battle_loop_module.gba_battle_side_local_food_setter(state, supply_side ^ 1, 9800)
+    state.gba_last_battle_current_city_work = bytes(battle.gba_current_city_work_raw)
+    supply_rng_before = int(rng.get_seed32())
+    supply_trace = battle_loop_module._battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+        state,
+        battle,
+        int(root.id),
+        destination_mode,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+    )
+    supply = dict(supply_trace.get("supply_transfer_0805e2e0", {}) or {})
+    if (
+        not bool(supply.get("supply_carry_bit_0805c0dc", False))
+        or int(supply.get("transfer_amount", -1)) != 700
+        or tuple(supply.get("food_before_by_side", ())) != (
+            (700, 9800) if supply_side == 0 else (9800, 700)
+        )
+        or int(battle_loop_module.gba_battle_side_local_food_getter(state, supply_side)["value"]) != 0
+        or int(battle_loop_module.gba_battle_side_local_food_getter(state, supply_side ^ 1)["value"]) != 9999
+        or bool(supply.get("supply_bit_cleared_here", True))
+        or int(rng.get_seed32()) != supply_rng_before
+    ):
+        raise AssertionError(f"ordinary-root 0x0805E2E0 supply transfer mismatch: {supply}")
+
+    for failure_kind in ("linked",):
         fx, root, _unit, _source_mode, destination_mode, _occupancy = new_fixture(
             troops=3000,
-            supply_bit=failure_kind == "supply",
-            linked_next=failure_kind == "linked",
+            linked_next=True,
         )
         state, battle = fx.state, fx.battle
         before = (
@@ -13249,7 +13360,7 @@ def audit_ordinary_root_terminal_exit_0805e788() -> None:
                 scene_active_0201ce70=1,
             )
         except ValueError as exc:
-            expected = "0x0040" if failure_kind == "supply" else "linked member"
+            expected = "linked member"
             if expected not in str(exc):
                 raise AssertionError(f"unexpected ordinary-root strict failure: {exc}") from exc
         else:
@@ -14188,46 +14299,46 @@ def audit_same_side_non_primary_retreat_08057f54_strict() -> None:
     failure_root.gba_runtime_b_raw_record = bytes(failure_raw)
     failure_root.battle_runtime_flags1a = int(failure_flags)
     failure_unit.battle_runtime_flags1a = int(failure_flags)
-    before_failure = battle_loop_module._battle_enemy_handler_state_snapshot(
+    failure_source_mode = battle_loop_module._battle_ai_battle_class_0805bc24(
+        failure_root,
+        failure_unit,
+    )
+    failure_side = battle_loop_module._battle_ai_side_from_mode_0803ff80(
+        failure_source_mode,
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(
+        failure_fx.state,
+        failure_side,
+        321,
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(
+        failure_fx.state,
+        failure_side ^ 1,
+        9000,
+    )
+    failure_fx.state.gba_last_battle_current_city_work = bytes(
+        failure_fx.battle.gba_current_city_work_raw
+    )
+    supply_followup = battle_loop_module.gba_battle_same_side_non_primary_retreat_followup_08057f54(
         failure_fx.state,
         failure_fx.battle,
+        1,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
     )
-    try:
-        battle_loop_module.gba_battle_same_side_non_primary_retreat_followup_08057f54(
+    if (
+        int(battle_loop_module.gba_battle_side_local_food_getter(
             failure_fx.state,
-            failure_fx.battle,
-            1,
-            scene_active_0201ce48=1,
-            scene_active_0201ce70=1,
-        )
-    except ValueError as exc:
-        if "0x0040" not in str(exc):
-            raise AssertionError(f"0x08057F54 unexpected strict failure: {exc}") from exc
-    else:
-        raise AssertionError("0x08057F54 accepted unsupported supply-carry branch")
-    after_failure = battle_loop_module._battle_enemy_handler_state_snapshot(
-        failure_fx.state,
-        failure_fx.battle,
-    )
-    failure_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
-        before_failure,
-        after_failure,
-    )
-    if any(
-        tuple(failure_diff.get(key, ()) or ())
-        for key in (
-            "runtime_a_changed_offsets",
-            "runtime_b_changed_offsets",
-            "city_table_changed_offsets",
-            "current_city_work_changed_offsets",
-            "current_battle_work_changed_offsets",
-            "init_work_changed_offsets",
-            "battle_global_changed_offsets",
-        )
-    ) or bool(failure_diff.get("rng_changed", True)) or not bool(
-        failure_diff.get("route_work_unchanged", False)
-    ) or tuple(failure_diff.get("changed_unit_ids", ()) or ()):
-        raise AssertionError(f"0x08057F54 strict preflight wrote partial state: {failure_diff}")
+            failure_side,
+        )["value"]) != 0
+        or int(battle_loop_module.gba_battle_side_local_food_getter(
+            failure_fx.state,
+            failure_side ^ 1,
+        )["value"]) != 9321
+        or tuple(row.get("branch") for row in tuple(supply_followup.get("applied_rows", ()) or ()))
+        != ("no_city_08057a20",)
+    ):
+        raise AssertionError(f"0x08057F54 supply-carry apply mismatch: {supply_followup}")
 
 
 def audit_force_head_no_city_group_exit_08057a20() -> None:
@@ -14593,43 +14704,38 @@ def audit_force_head_no_city_group_exit_08057a20() -> None:
     ):
         raise AssertionError(f"0x0805E4E4 zero-troop group exit mismatch: {zero_trace}")
 
-    state, battle, _force, _other, root, _m1, _m2, _root_unit, _retired = new_fixture(
-        source_mode=0,
-        supply_bit=True,
-    )
-    before = (
-        bytes(state.gba_officer_runtime_b_table_raw),
-        bytes(battle.gba_current_city_work_raw),
-        bytes(battle.gba_current_battle_work_raw),
-        bytes(battle.battle_template_init_block),
-        int(root.battle_runtime_flags1a),
-        int(rng.get_seed32()),
-        repr(battle.route_work_snapshot),
-    )
-    try:
-        gba_battle_force_head_no_city_group_exit_08057a20(
+    for supply_troops in (0, 3000):
+        state, battle, _force, _other, root, _m1, _m2, _root_unit, _retired = new_fixture(
+            source_mode=0,
+            supply_bit=True,
+            root_troops=supply_troops,
+        )
+        battle_loop_module.gba_battle_side_local_food_setter(state, 0, 400)
+        battle_loop_module.gba_battle_side_local_food_setter(state, 1, 9700)
+        state.gba_last_battle_current_city_work = bytes(battle.gba_current_city_work_raw)
+        supply_rng_before = int(rng.get_seed32())
+        supply_trace = gba_battle_force_head_no_city_group_exit_08057a20(
             state,
             battle,
             int(root.id),
             scene_active_0201ce48=1,
             scene_active_0201ce70=1,
         )
-    except ValueError as exc:
-        if "0x0040" not in str(exc):
-            raise AssertionError(f"unexpected 0x0805E2E0 strict failure: {exc}") from exc
-    else:
-        raise AssertionError("0x08057A20 accepted excluded supply-carry branch")
-    after = (
-        bytes(state.gba_officer_runtime_b_table_raw),
-        bytes(battle.gba_current_city_work_raw),
-        bytes(battle.gba_current_battle_work_raw),
-        bytes(battle.battle_template_init_block),
-        int(root.battle_runtime_flags1a),
-        int(rng.get_seed32()),
-        repr(battle.route_work_snapshot),
-    )
-    if after != before:
-        raise AssertionError("0x08057A20 excluded branch performed a partial write")
+        supply = dict(supply_trace.get("supply_transfer_0805e2e0", {}) or {})
+        expected_branch = (
+            "0x0805E4E4_zero_troops_and_r3_zero"
+            if supply_troops == 0
+            else "0x0805E480_nonzero_troops_or_r3"
+        )
+        if (
+            supply_trace.get("force_head_body_branch") != expected_branch
+            or int(supply.get("transfer_amount", -1)) != 400
+            or int(battle_loop_module.gba_battle_side_local_food_getter(state, 0)["value"]) != 0
+            or int(battle_loop_module.gba_battle_side_local_food_getter(state, 1)["value"]) != 9999
+            or int(root.battle_runtime_flags1a) & 0x0040
+            or int(rng.get_seed32()) != supply_rng_before
+        ):
+            raise AssertionError(f"0x08057A20 supply-carry apply mismatch: {supply_trace}")
 
 
 def audit_player_unit_no_city_exit_0805815c() -> None:
@@ -15541,35 +15647,40 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
             actor_is_force_head=False,
             actor_supply_bit=True,
         )
-        supply_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+        supply_side = battle_loop_module._battle_ai_side_from_mode_0803ff80(actor_class)
+        battle_loop_module.gba_battle_side_local_food_setter(
+            supply_fx.state,
+            supply_side,
+            246,
+        )
+        battle_loop_module.gba_battle_side_local_food_setter(
+            supply_fx.state,
+            supply_side ^ 1,
+            100,
+        )
+        supply_fx.state.gba_last_battle_current_city_work = bytes(
+            supply_fx.battle.gba_current_city_work_raw
+        )
+        supply_trace = gba_battle_player_unit_no_city_exit_0805815c(
             supply_fx.state,
             supply_fx.battle,
+            int(supply_fx.target.id),
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+            prompt_cache_initialized_0200fdd0=1,
         )
-        try:
-            gba_battle_player_unit_no_city_exit_0805815c(
+        if (
+            int(battle_loop_module.gba_battle_side_local_food_getter(
                 supply_fx.state,
-                supply_fx.battle,
-                int(supply_fx.target.id),
-                scene_active_0201ce48=1,
-                scene_active_0201ce70=1,
-                prompt_cache_initialized_0200fdd0=1,
-            )
-        except ValueError as exc:
-            if '0x0040' not in str(exc):
-                raise AssertionError(
-                    f'0x0805815C class {actor_class} unexpected supply failure: {exc}'
-                ) from exc
-        else:
+                supply_side,
+            )["value"]) != 0
+            or int(battle_loop_module.gba_battle_side_local_food_getter(
+                supply_fx.state,
+                supply_side ^ 1,
+            )["value"]) != 346
+        ):
             raise AssertionError(
-                f'0x0805815C class {actor_class} accepted supply-carry root'
-            )
-        supply_after = battle_loop_module._battle_enemy_handler_state_snapshot(
-            supply_fx.state,
-            supply_fx.battle,
-        )
-        if supply_after != supply_before:
-            raise AssertionError(
-                f'0x0805815C class {actor_class} supply failure wrote partial state'
+                f'0x0805815C class {actor_class} supply-carry apply mismatch: {supply_trace}'
             )
 
     no_candidate_fx = new_fixture(human_owner=False, bit20=True)
@@ -15868,7 +15979,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     replacement_root_raw[0x10:0x12] = replacement_root_id.to_bytes(2, 'little')
     replacement_root_raw[0x12:0x14] = (1234).to_bytes(2, 'little')
     replacement_root_raw[0x14:0x19] = bytes((61, 72, 9, 83, 94))
-    replacement_root_raw[0x1A:0x1C] = (0x3CA8).to_bytes(2, 'little')
+    replacement_root_raw[0x1A:0x1C] = (0x3CE8).to_bytes(2, 'little')
     replacement_member_one_raw = replacement_record(replacement_member_one_id)
     replacement_member_one_raw[0x08:0x0A] = (0x0400).to_bytes(2, 'little')
     replacement_member_one_raw[0x0A:0x0C] = b'\xFF\xFF'
@@ -15900,7 +16011,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     replacement_root_unit.runtime_readiness_byte = 9
     replacement_root_unit.wait_recovery = 83
     replacement_root_unit.fire_arrow_uses_byte = 94
-    replacement_root_unit.battle_runtime_flags1a = 0x3CA8
+    replacement_root_unit.battle_runtime_flags1a = 0x3CE8
     replacement_root_unit.linked_root_officer_id = replacement_root_id
     replacement_root_unit.linked_member_officer_ids = [
         replacement_member_one_id,
@@ -15952,6 +16063,20 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         replacement_state,
         replacement_battle,
         replacement_init,
+    )
+    replacement_supply_side = battle_loop_module._battle_ai_side_from_mode_0803ff80(3)
+    battle_loop_module.gba_battle_side_local_food_setter(
+        replacement_state,
+        replacement_supply_side,
+        777,
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(
+        replacement_state,
+        replacement_supply_side ^ 1,
+        222,
+    )
+    replacement_state.gba_last_battle_current_city_work = bytes(
+        replacement_battle.gba_current_city_work_raw
     )
 
     replacement_invalid_before = (
@@ -16029,6 +16154,9 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         )
         or {}
     )
+    replacement_supply = dict(
+        replacement_trace.get('supply_transfer_0805e2e0', {}) or {}
+    )
     replacement_root_after = bytes(replacement_root.gba_runtime_b_raw_record)
     replacement_member_one_after = bytes(
         replacement_member_one.gba_runtime_b_raw_record
@@ -16076,7 +16204,23 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         != replacement_member_two_id
         or int.from_bytes(replacement_member_two_after[0x12:0x14], 'little') != 1234
         or replacement_member_two_after[0x14:0x19] != bytes((61, 72, 9, 33, 94))
-        or int.from_bytes(replacement_member_two_after[0x1A:0x1C], 'little') != 0x3CA8
+        or int.from_bytes(replacement_member_two_after[0x1A:0x1C], 'little') != 0x3CE8
+        or not bool(
+            replacement_supply.get(
+                'bit_transferred_to_replacement_0805df24_0805c08c',
+                False,
+            )
+        )
+        or bool(replacement_supply.get('e2e0_called_on_linked_replacement_branch', True))
+        or tuple(replacement_supply.get('resource_writes', ()) or ())
+        or int(battle_loop_module.gba_battle_side_local_food_getter(
+            replacement_state,
+            replacement_supply_side,
+        )["value"]) != 777
+        or int(battle_loop_module.gba_battle_side_local_food_getter(
+            replacement_state,
+            replacement_supply_side ^ 1,
+        )["value"]) != 222
         or int.from_bytes(bytes(replacement_battle.gba_current_city_work_raw)[0x06:0x08], 'little')
         != replacement_member_two_id
         or int.from_bytes(bytes(replacement_battle.gba_current_city_work_raw)[0x1E:0x20], 'little')
@@ -17195,52 +17339,40 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         support_root_count=1,
         support_supply_bit=True,
     )
-    failure_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+    support_supply_side = battle_loop_module._battle_ai_side_from_mode_0803ff80(4)
+    battle_loop_module.gba_battle_side_local_food_setter(
+        failure_fx.state,
+        support_supply_side,
+        555,
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(
+        failure_fx.state,
+        support_supply_side ^ 1,
+        100,
+    )
+    failure_fx.state.gba_last_battle_current_city_work = bytes(
+        failure_fx.battle.gba_current_city_work_raw
+    )
+    support_supply_trace = gba_battle_player_unit_no_city_exit_0805815c(
         failure_fx.state,
         failure_fx.battle,
+        int(failure_fx.target.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
     )
-    try:
-        gba_battle_player_unit_no_city_exit_0805815c(
+    if (
+        int(battle_loop_module.gba_battle_side_local_food_getter(
             failure_fx.state,
-            failure_fx.battle,
-            int(failure_fx.target.id),
-            scene_active_0201ce48=1,
-            scene_active_0201ce70=1,
-            prompt_cache_initialized_0200fdd0=1,
-        )
-    except ValueError as exc:
-        if '0x0040' not in str(exc):
-            raise AssertionError(
-                f'0x08058064 unexpected support preflight failure: {exc}'
-            ) from exc
-    else:
+            support_supply_side,
+        )["value"]) != 0
+        or int(battle_loop_module.gba_battle_side_local_food_getter(
+            failure_fx.state,
+            support_supply_side ^ 1,
+        )["value"]) != 655
+    ):
         raise AssertionError(
-            '0x08058064 accepted an unsupported support supply-carry branch'
-        )
-    failure_after = battle_loop_module._battle_enemy_handler_state_snapshot(
-        failure_fx.state,
-        failure_fx.battle,
-    )
-    failure_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
-        failure_before,
-        failure_after,
-    )
-    if any(
-        tuple(failure_diff.get(key, ()) or ())
-        for key in (
-            'runtime_a_changed_offsets',
-            'runtime_b_changed_offsets',
-            'city_table_changed_offsets',
-            'current_city_work_changed_offsets',
-            'current_battle_work_changed_offsets',
-            'init_work_changed_offsets',
-            'battle_global_changed_offsets',
-        )
-    ) or bool(failure_diff.get('rng_changed', True)) or not bool(
-        failure_diff.get('route_work_unchanged', False)
-    ) or tuple(failure_diff.get('changed_unit_ids', ()) or ()):
-        raise AssertionError(
-            f'0x08058064 support failure left primary partial writes: {failure_diff}'
+            f'0x08058064 support supply-carry apply mismatch: {support_supply_trace}'
         )
 
     def manual_gameplay_snapshot(fx: BattleFixture) -> tuple[object, ...]:
@@ -19184,63 +19316,64 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     metric_chain_supply_last_unit.battle_runtime_flags1a = int(
         metric_chain_supply_flags
     )
-    metric_chain_supply_before = (
-        battle_loop_module._battle_enemy_handler_state_snapshot(
-            metric_chain_supply_fx.state,
-            metric_chain_supply_fx.battle,
-        )
+    metric_chain_supply_mode = battle_loop_module._battle_ai_battle_class_0805bc24(
+        metric_chain_supply_last,
+        metric_chain_supply_last_unit,
     )
-    try:
-        gba_battle_player_unit_no_city_exit_0805815c(
+    metric_chain_supply_side = battle_loop_module._battle_ai_side_from_mode_0803ff80(
+        metric_chain_supply_mode,
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(
+        metric_chain_supply_fx.state,
+        metric_chain_supply_side,
+        432,
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(
+        metric_chain_supply_fx.state,
+        metric_chain_supply_side ^ 1,
+        200,
+    )
+    metric_chain_supply_fx.state.gba_last_battle_current_city_work = bytes(
+        metric_chain_supply_fx.battle.gba_current_city_work_raw
+    )
+    metric_chain_supply_route_before = repr((
+        metric_chain_supply_fx.battle.route_score_grid,
+        metric_chain_supply_fx.battle.route_reverse_dir_buffer,
+        metric_chain_supply_fx.battle.route_work_snapshot,
+        metric_chain_supply_fx.battle.last_route_build,
+    ))
+    metric_chain_supply_trace = gba_battle_player_unit_no_city_exit_0805815c(
+        metric_chain_supply_fx.state,
+        metric_chain_supply_fx.battle,
+        int(metric_chain_supply_fx.target.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=(
+            metric_chain_supply_first_city_id
+        ),
+    )
+    if (
+        int(battle_loop_module.gba_battle_side_local_food_getter(
             metric_chain_supply_fx.state,
-            metric_chain_supply_fx.battle,
-            int(metric_chain_supply_fx.target.id),
-            scene_active_0201ce48=1,
-            scene_active_0201ce70=1,
-            prompt_cache_initialized_0200fdd0=1,
-            manual_preselector_result_080bf948=0,
-            manual_city_selector_result_080bf7d8=(
-                metric_chain_supply_first_city_id
-            ),
-        )
-    except ValueError as exc:
-        if '0x0040' not in str(exc):
-            raise AssertionError(
-                f'unexpected nonterminal dynamic-chain supply rejection: {exc}'
-            ) from exc
-    else:
+            metric_chain_supply_side,
+        )["value"]) != 0
+        or int(battle_loop_module.gba_battle_side_local_food_getter(
+            metric_chain_supply_fx.state,
+            metric_chain_supply_side ^ 1,
+        )["value"]) != 632
+        or int(metric_chain_supply_last.battle_runtime_flags1a) & 0x0040
+        or repr((
+            metric_chain_supply_fx.battle.route_score_grid,
+            metric_chain_supply_fx.battle.route_reverse_dir_buffer,
+            metric_chain_supply_fx.battle.route_work_snapshot,
+            metric_chain_supply_fx.battle.last_route_build,
+        )) != metric_chain_supply_route_before
+    ):
         raise AssertionError(
-            '0x08058064 accepted a dynamic chain ending in supply mark-0'
-        )
-    metric_chain_supply_after = (
-        battle_loop_module._battle_enemy_handler_state_snapshot(
-            metric_chain_supply_fx.state,
-            metric_chain_supply_fx.battle,
-        )
-    )
-    metric_chain_supply_diff = (
-        battle_loop_module._battle_enemy_handler_snapshot_diff(
-            metric_chain_supply_before,
-            metric_chain_supply_after,
-        )
-    )
-    if any(
-        tuple(metric_chain_supply_diff.get(key, ()) or ())
-        for key in (
-            'runtime_a_changed_offsets',
-            'runtime_b_changed_offsets',
-            'city_table_changed_offsets',
-            'current_city_work_changed_offsets',
-            'current_battle_work_changed_offsets',
-            'init_work_changed_offsets',
-            'battle_global_changed_offsets',
-        )
-    ) or bool(metric_chain_supply_diff.get('rng_changed', True)) or not bool(
-        metric_chain_supply_diff.get('route_work_unchanged', False)
-    ) or tuple(metric_chain_supply_diff.get('changed_unit_ids', ()) or ()):
-        raise AssertionError(
-            '0x08058064 dynamic-chain supply failure left partial writes: '
-            f'{metric_chain_supply_diff}'
+            '0x08058064 dynamic-chain supply apply mismatch: '
+            f'{metric_chain_supply_trace}'
         )
 
     (
@@ -19770,55 +19903,62 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     mixed_supply_successor.gba_runtime_b_raw_record = bytes(mixed_supply_record)
     mixed_supply_successor.battle_runtime_flags1a = int(mixed_supply_flags)
     mixed_supply_unit.battle_runtime_flags1a = int(mixed_supply_flags)
-    mixed_supply_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+    mixed_supply_mode = battle_loop_module._battle_ai_battle_class_0805bc24(
+        mixed_supply_successor,
+        mixed_supply_unit,
+    )
+    mixed_supply_side = battle_loop_module._battle_ai_side_from_mode_0803ff80(
+        mixed_supply_mode,
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(
+        mixed_supply_fx.state,
+        mixed_supply_side,
+        333,
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(
+        mixed_supply_fx.state,
+        mixed_supply_side ^ 1,
+        444,
+    )
+    mixed_supply_fx.state.gba_last_battle_current_city_work = bytes(
+        mixed_supply_fx.battle.gba_current_city_work_raw
+    )
+    mixed_supply_route_before = repr((
+        mixed_supply_fx.battle.route_score_grid,
+        mixed_supply_fx.battle.route_reverse_dir_buffer,
+        mixed_supply_fx.battle.route_work_snapshot,
+        mixed_supply_fx.battle.last_route_build,
+    ))
+    mixed_supply_trace = gba_battle_player_unit_no_city_exit_0805815c(
         mixed_supply_fx.state,
         mixed_supply_fx.battle,
+        int(mixed_supply_fx.target.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=mixed_supply_first_city_id,
     )
-    try:
-        gba_battle_player_unit_no_city_exit_0805815c(
+    if (
+        int(battle_loop_module.gba_battle_side_local_food_getter(
             mixed_supply_fx.state,
-            mixed_supply_fx.battle,
-            int(mixed_supply_fx.target.id),
-            scene_active_0201ce48=1,
-            scene_active_0201ce70=1,
-            prompt_cache_initialized_0200fdd0=1,
-            manual_preselector_result_080bf948=0,
-            manual_city_selector_result_080bf7d8=mixed_supply_first_city_id,
-        )
-    except ValueError as exc:
-        if '0x0040' not in str(exc):
-            raise AssertionError(
-                f'unexpected dynamic-to-no-city supply rejection: {exc}'
-            ) from exc
-    else:
+            mixed_supply_side,
+        )["value"]) != 0
+        or int(battle_loop_module.gba_battle_side_local_food_getter(
+            mixed_supply_fx.state,
+            mixed_supply_side ^ 1,
+        )["value"]) != 777
+        or int(mixed_supply_successor.battle_runtime_flags1a) & 0x0040
+        or repr((
+            mixed_supply_fx.battle.route_score_grid,
+            mixed_supply_fx.battle.route_reverse_dir_buffer,
+            mixed_supply_fx.battle.route_work_snapshot,
+            mixed_supply_fx.battle.last_route_build,
+        )) != mixed_supply_route_before
+    ):
         raise AssertionError(
-            '0x08058064 accepted dynamic-to-no-city supply successor'
-        )
-    mixed_supply_after = battle_loop_module._battle_enemy_handler_state_snapshot(
-        mixed_supply_fx.state,
-        mixed_supply_fx.battle,
-    )
-    mixed_supply_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
-        mixed_supply_before,
-        mixed_supply_after,
-    )
-    if any(
-        tuple(mixed_supply_diff.get(key, ()) or ())
-        for key in (
-            'runtime_a_changed_offsets',
-            'runtime_b_changed_offsets',
-            'city_table_changed_offsets',
-            'current_city_work_changed_offsets',
-            'current_battle_work_changed_offsets',
-            'init_work_changed_offsets',
-            'battle_global_changed_offsets',
-        )
-    ) or bool(mixed_supply_diff.get('rng_changed', True)) or not bool(
-        mixed_supply_diff.get('route_work_unchanged', False)
-    ) or tuple(mixed_supply_diff.get('changed_unit_ids', ()) or ()):
-        raise AssertionError(
-            '0x08058064 dynamic-to-no-city supply failure left partial writes: '
-            f'{mixed_supply_diff}'
+            '0x08058064 dynamic-to-no-city supply apply mismatch: '
+            f'{mixed_supply_trace}'
         )
 
     (
@@ -19858,55 +19998,50 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     metric_supply_successor.gba_runtime_b_raw_record = bytes(metric_supply_record)
     metric_supply_successor.battle_runtime_flags1a = int(metric_supply_flags)
     metric_supply_unit.battle_runtime_flags1a = int(metric_supply_flags)
-    metric_supply_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+    metric_supply_mode = battle_loop_module._battle_ai_battle_class_0805bc24(
+        metric_supply_successor,
+        metric_supply_unit,
+    )
+    metric_supply_side = battle_loop_module._battle_ai_side_from_mode_0803ff80(
+        metric_supply_mode,
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(
+        metric_supply_fx.state,
+        metric_supply_side,
+        876,
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(
+        metric_supply_fx.state,
+        metric_supply_side ^ 1,
+        9500,
+    )
+    metric_supply_fx.state.gba_last_battle_current_city_work = bytes(
+        metric_supply_fx.battle.gba_current_city_work_raw
+    )
+    metric_supply_trace = gba_battle_player_unit_no_city_exit_0805815c(
         metric_supply_fx.state,
         metric_supply_fx.battle,
+        int(metric_supply_fx.target.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=metric_supply_first_id,
     )
-    try:
-        gba_battle_player_unit_no_city_exit_0805815c(
+    if (
+        int(battle_loop_module.gba_battle_side_local_food_getter(
             metric_supply_fx.state,
-            metric_supply_fx.battle,
-            int(metric_supply_fx.target.id),
-            scene_active_0201ce48=1,
-            scene_active_0201ce70=1,
-            prompt_cache_initialized_0200fdd0=1,
-            manual_preselector_result_080bf948=0,
-            manual_city_selector_result_080bf7d8=metric_supply_first_id,
-        )
-    except ValueError as exc:
-        if '0x0040' not in str(exc):
-            raise AssertionError(
-                f'unexpected 0x08057944 dynamic metric supply rejection: {exc}'
-            ) from exc
-    else:
+            metric_supply_side,
+        )["value"]) != 0
+        or int(battle_loop_module.gba_battle_side_local_food_getter(
+            metric_supply_fx.state,
+            metric_supply_side ^ 1,
+        )["value"]) != 9999
+        or int(metric_supply_successor.battle_runtime_flags1a) & 0x0040
+    ):
         raise AssertionError(
-            '0x08057944 accepted dynamic metric terminal mark-0 supply branch'
-        )
-    metric_supply_after = battle_loop_module._battle_enemy_handler_state_snapshot(
-        metric_supply_fx.state,
-        metric_supply_fx.battle,
-    )
-    metric_supply_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
-        metric_supply_before,
-        metric_supply_after,
-    )
-    if any(
-        tuple(metric_supply_diff.get(key, ()) or ())
-        for key in (
-            'runtime_a_changed_offsets',
-            'runtime_b_changed_offsets',
-            'city_table_changed_offsets',
-            'current_city_work_changed_offsets',
-            'current_battle_work_changed_offsets',
-            'init_work_changed_offsets',
-            'battle_global_changed_offsets',
-        )
-    ) or bool(metric_supply_diff.get('rng_changed', True)) or not bool(
-        metric_supply_diff.get('route_work_unchanged', False)
-    ) or tuple(metric_supply_diff.get('changed_unit_ids', ()) or ()):
-        raise AssertionError(
-            '0x08057944 dynamic metric supply failure left primary partial writes: '
-            f'{metric_supply_diff}'
+            '0x08057944 dynamic metric supply apply mismatch: '
+            f'{metric_supply_trace}'
         )
 
     def prepare_different_owner_no_city_successor_fixture(
@@ -20106,55 +20241,50 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     )
     no_city_supply_successor.battle_runtime_flags1a = int(no_city_supply_flags)
     no_city_supply_unit.battle_runtime_flags1a = int(no_city_supply_flags)
-    no_city_supply_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+    no_city_supply_mode = battle_loop_module._battle_ai_battle_class_0805bc24(
+        no_city_supply_successor,
+        no_city_supply_unit,
+    )
+    no_city_supply_side = battle_loop_module._battle_ai_side_from_mode_0803ff80(
+        no_city_supply_mode,
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(
+        no_city_supply_fx.state,
+        no_city_supply_side,
+        245,
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(
+        no_city_supply_fx.state,
+        no_city_supply_side ^ 1,
+        500,
+    )
+    no_city_supply_fx.state.gba_last_battle_current_city_work = bytes(
+        no_city_supply_fx.battle.gba_current_city_work_raw
+    )
+    no_city_supply_trace = gba_battle_player_unit_no_city_exit_0805815c(
         no_city_supply_fx.state,
         no_city_supply_fx.battle,
+        int(no_city_supply_fx.target.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=no_city_supply_target_id,
     )
-    try:
-        gba_battle_player_unit_no_city_exit_0805815c(
+    if (
+        int(battle_loop_module.gba_battle_side_local_food_getter(
             no_city_supply_fx.state,
-            no_city_supply_fx.battle,
-            int(no_city_supply_fx.target.id),
-            scene_active_0201ce48=1,
-            scene_active_0201ce70=1,
-            prompt_cache_initialized_0200fdd0=1,
-            manual_preselector_result_080bf948=0,
-            manual_city_selector_result_080bf7d8=no_city_supply_target_id,
-        )
-    except ValueError as exc:
-        if '0x0040' not in str(exc):
-            raise AssertionError(
-                f'unexpected different-owner no-city supply rejection: {exc}'
-            ) from exc
-    else:
+            no_city_supply_side,
+        )["value"]) != 0
+        or int(battle_loop_module.gba_battle_side_local_food_getter(
+            no_city_supply_fx.state,
+            no_city_supply_side ^ 1,
+        )["value"]) != 745
+        or int(no_city_supply_successor.battle_runtime_flags1a) & 0x0040
+    ):
         raise AssertionError(
-            '0x08058064 accepted different-owner no-city successor supply branch'
-        )
-    no_city_supply_after = battle_loop_module._battle_enemy_handler_state_snapshot(
-        no_city_supply_fx.state,
-        no_city_supply_fx.battle,
-    )
-    no_city_supply_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
-        no_city_supply_before,
-        no_city_supply_after,
-    )
-    if any(
-        tuple(no_city_supply_diff.get(key, ()) or ())
-        for key in (
-            'runtime_a_changed_offsets',
-            'runtime_b_changed_offsets',
-            'city_table_changed_offsets',
-            'current_city_work_changed_offsets',
-            'current_battle_work_changed_offsets',
-            'init_work_changed_offsets',
-            'battle_global_changed_offsets',
-        )
-    ) or bool(no_city_supply_diff.get('rng_changed', True)) or not bool(
-        no_city_supply_diff.get('route_work_unchanged', False)
-    ) or tuple(no_city_supply_diff.get('changed_unit_ids', ()) or ()):
-        raise AssertionError(
-            '0x08058064 different-owner no-city supply failure left primary '
-            f'partial writes: {no_city_supply_diff}'
+            '0x08058064 different-owner no-city supply apply mismatch: '
+            f'{no_city_supply_trace}'
         )
 
     mark0_fx, mark0_successor, mark0_successor_unit, mark0_city_id = (
@@ -20270,54 +20400,47 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     supply_successor.gba_runtime_b_raw_record = bytes(supply_record)
     supply_successor.battle_runtime_flags1a = int(supply_flags)
     supply_unit.battle_runtime_flags1a = int(supply_flags)
-    supply_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+    supply_mode = battle_loop_module._battle_ai_battle_class_0805bc24(
+        supply_successor,
+        supply_unit,
+    )
+    supply_side = battle_loop_module._battle_ai_side_from_mode_0803ff80(supply_mode)
+    battle_loop_module.gba_battle_side_local_food_setter(
+        supply_fx.state,
+        supply_side,
+        120,
+    )
+    battle_loop_module.gba_battle_side_local_food_setter(
+        supply_fx.state,
+        supply_side ^ 1,
+        880,
+    )
+    supply_fx.state.gba_last_battle_current_city_work = bytes(
+        supply_fx.battle.gba_current_city_work_raw
+    )
+    supply_trace = gba_battle_player_unit_no_city_exit_0805815c(
         supply_fx.state,
         supply_fx.battle,
+        int(supply_fx.target.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+        prompt_cache_initialized_0200fdd0=1,
+        manual_preselector_result_080bf948=0,
+        manual_city_selector_result_080bf7d8=supply_city_id,
     )
-    try:
-        gba_battle_player_unit_no_city_exit_0805815c(
+    if (
+        int(battle_loop_module.gba_battle_side_local_food_getter(
             supply_fx.state,
-            supply_fx.battle,
-            int(supply_fx.target.id),
-            scene_active_0201ce48=1,
-            scene_active_0201ce70=1,
-            prompt_cache_initialized_0200fdd0=1,
-            manual_preselector_result_080bf948=0,
-            manual_city_selector_result_080bf7d8=supply_city_id,
-        )
-    except ValueError as exc:
-        if '0x0040' not in str(exc):
-            raise AssertionError(
-                f'unexpected 0x08058064 terminal mark-0 supply rejection: {exc}'
-            ) from exc
-    else:
+            supply_side,
+        )["value"]) != 0
+        or int(battle_loop_module.gba_battle_side_local_food_getter(
+            supply_fx.state,
+            supply_side ^ 1,
+        )["value"]) != 1000
+        or int(supply_successor.battle_runtime_flags1a) & 0x0040
+    ):
         raise AssertionError(
-            '0x08058064 accepted terminal successor mark-0 supply branch'
-        )
-    supply_after = battle_loop_module._battle_enemy_handler_state_snapshot(
-        supply_fx.state,
-        supply_fx.battle,
-    )
-    supply_diff = battle_loop_module._battle_enemy_handler_snapshot_diff(
-        supply_before,
-        supply_after,
-    )
-    if any(
-        tuple(supply_diff.get(key, ()) or ())
-        for key in (
-            'runtime_a_changed_offsets',
-            'runtime_b_changed_offsets',
-            'city_table_changed_offsets',
-            'current_city_work_changed_offsets',
-            'current_battle_work_changed_offsets',
-            'init_work_changed_offsets',
-            'battle_global_changed_offsets',
-        )
-    ) or bool(supply_diff.get('rng_changed', True)) or not bool(
-        supply_diff.get('route_work_unchanged', False)
-    ) or tuple(supply_diff.get('changed_unit_ids', ()) or ()):
-        raise AssertionError(
-            f'0x08058064 mark-0 supply failure left primary partial writes: {supply_diff}'
+            f'0x08058064 terminal mark-0 supply apply mismatch: {supply_trace}'
         )
 
     nonterminal_fx, _nonterminal_successor, _nonterminal_unit, nonterminal_city_id = (

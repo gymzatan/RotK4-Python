@@ -518,10 +518,10 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   非零的尾部还固定 `0x08057130` 粮草/raw city 转移、`0x0805C08C` supply bit 清零和
   `0x080571C8 -> 0x0805AD1C` runtime-B 兵力写回。
   `0x08058064` 的同 mode successor-root 在可证明范围内连续执行：首 root mark 可为
-  `1`，也可在普通非势力首将、无 linked member、supply bit 清零且仅余一 root 时为
+  `1`，也可在普通非势力首将、无 linked member 且仅余一 root 时为
   `0`；有城的后续 root 必须同 owner/class、自 root，自动 selector 只能由唯一候选或首个
   tag `0x0A` 稳定选中同 owner 城。后续 mark `1` 走 `0x0805EA54`；最后一颗无 linked
-  member、非势力首将、supply bit 清零的 root 也可用 `[0,0,0]` mark 表走 terminal
+  member、非势力首将的 root 也可用 `[0,0,0]` mark 表走 terminal
   ordinary-root `0x0805E5AC/0x0805E618`。实现先从初始 RNG seed
   无副作用预演全部 linked scan，失败时恢复 seed 且零 gameplay 写；实际阶段每轮重新
   读取 mode head，首项 selector `r3=0`、后续 `r3=1`，连续执行 action-end、追击和
@@ -530,10 +530,10 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   terminal mark-0 fixture 的两次 `0x08071468` 参数为 `100/0`，首 root 结算、末 root
   action-end/ordinary exit 后仍写 `00 02`；非 terminal mark `0` 的唯一后继由
   `0x0805AA40` 变成 fresh head，direct bit `0x20` 非零时再由 `0x0805DBFC` 重建
-  bit/init。末 root supply bit 在真实首写前失败。`0x0805A924` 证明 active mode ring 按 battle class 而非 owner
+  bit/init。末 root supply bit 按 `0x0805E2E0` 搬粮。`0x0805A924` 证明 active mode ring 按 battle class 而非 owner
   建链；different-owner terminal successor 的零候选路径已按
   `r3=1 -> 0x08057CB8 -> 0x08057A20 -> 0x0805E618` 执行，不 action-end、不 pursuit、
-  不推进 RNG，supply 失败保持首 root/result 零写。后续普通 root 无城且仅有一个
+  不推进 RNG；supply 来源按该 successor 自身 class/side 解析。后续普通 root 无城且仅有一个
   后继时也按 `0x0805AA40` 前移；bit `0x20` 为零则 `0x0805DBFC` 早退。多 active
   后继的 manual index 已按每次 DBFC 提示逐项传入，选择后 `0x08058064` 从重排 ring
   重新读 fresh head。`0x08057944` dynamic metric 已按完整 body、两个
@@ -551,16 +551,16 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `01 02`。mixed matrix 另固定 dynamic→tag `0x0A`、different-owner
   dynamic→single neutral、dynamic→terminal ordinary/force-head no-city 和
   dynamic→nonterminal ordinary no-city→terminal；无城项不 action-end、不 pursuit、
-  不推进 RNG，neutral 项只经原生 settlement 转属。末 root supply 失败由父级原子预演
-  保持首 root、successor、result、RNG 与 route 零写，不能默认目标或退场。
+  不推进 RNG，neutral 项只经原生 settlement 转属。末 root supply 由父级原子预演后按
+  `0x0805E2E0` 搬粮并完成原有退场/result，不能默认目标或退场。
   class `1/2/4/5` focused raw matrix 的 no-city 子矩阵已逐类覆盖 actor 为/不为
   所属势力首将；selected-city、support、取消与 supply 子矩阵使用 ordinary actor。
   全矩阵固定 runtime-B class、current-city mode head、
   `0x0803FF80` side、首轮/后续 `r3=0/1`、action-end、`0x080572A0`、support runner
   与 result `[5:7]`。ordinary no-city 清 readiness、位置、兵力和 source head，按 side
   插入 retired mode；force-head 由 `0x0805E42E/0x0805E530/0x0805E584/0x0805E590`
-  的 class→head→side 链另写 side completion。人工 preselector/city selector 取消均零 gameplay 写入，supply bit
-  `0x0040` 均由父级 state-copy 预演原子拒绝。no-city/cancel 不改变 runtime-A、city、
+  的 class→head→side 链另写 side completion。人工 preselector/city selector 取消均零 gameplay 写入；supply bit
+  `0x0040` 按 class/side 把来源 food 全量转给对侧并以 `9999` 封顶。no-city/cancel 不改变 runtime-A、city、
   battle global、RNG 或 route-work。
   tag `0x0F` 中立空城连续 fixture 选中 candidate `[24,25,26]` 的 city `24`，固定
   owner/head `0xFF/0xFFFF -> 7/187`、force-city 尾追加、`0x080C0F04` 可见性网格
@@ -578,8 +578,14 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   source-mode `+0x15` 饱和减 10、battle-init entry reset 与 `+0x178` sentinel、
   occupancy scene gate、side completion bit 和零 RNG/route 写入均有 ROM/Unicorn
   差分；正兵力 `0x0805E480` 与零兵力 `0x0805E4E4 -> 0x0805E2E0` 两支均已覆盖。
-  runtime-B `+0x1A bit 0x0040` 资源分支和 `r2/r3 != 0` 仍开放。
-- 普通非势力首将 root 已在 `r2=r3=0`、runtime-B `+0x1A bit 0x0040` 清零范围内
+  runtime-B `+0x1A bit 0x0040` 资源分支已闭合；`r2/r3 != 0` 的 outer apply 仍开放。
+- `0x0805E2E0` 的六个 direct caller、十五个 BL、`r0/r1/r2`、body hash 与最小
+  Unicorn 差分已固定。bit 清零立即返回；置位时 `r2` 可先对 source/destination 的
+  active、非零兵力 root 做 `B15 -2/+1`，随后 actor side 的全部 food 经
+  `0x0803DAB0/0x0803DA58` 转到对侧、上限 `9999`，gold 零写且 bit 不在本函数清除。
+  linked replacement 分支跳过 E2E0，由 `0x0805DD80 -> 0x0805C08C` 把 bit 转给
+  replacement，food 当下不变。玩家可见消息指针为 `0x080E346C/0x080E3488`。
+- 普通非势力首将 root 已在 `r2=r3=0`、runtime-B `+0x1A bit 0x0040` 清零/置位范围内
   严格接入；无 linked member 时 mode-next 可为 `0xFFFF` 或已验证的 ordinary
   successor，有 linked member 时另接受正兵力且无 mode-next 的 visible replacement。
   `0x0805E788 -> 0x0805E6D0` 经 `0x0805A708` 区分 member/root，零兵进入
@@ -618,7 +624,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   重建；显式 raw `1/0x1234` 与零值对照、runtime-A/B、init、occupancy、retired、
   RNG/route/global 差分均有 ROM/Unicorn/focused fixture。普通
   `0x0805E788 -> 0x0805E6D0` 自身不设置该值，Python 只以 caller-owned u16 输入
-  暴露 raw 函数语义，不持久化或猜测来源。资源位和 `r2/r3 != 0` 仍开放；
+  暴露 raw 函数语义，不持久化或猜测来源。资源位已闭合；`r2/r3 != 0` 仍开放；
   非空 ring 但零 active candidate 的下游已判定为原生错误
   状态：count==0 时 automatic `0x0805D8B4` 返回 `0xFFFF`，无守卫的 `0x0805DCEE`
   apply tail 经 `0x0805A68C`（`0x020159AC + officer*0x1C`）越界写（`0xFFFF`
@@ -627,11 +633,12 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   side `1` focused fixture 固定 mode `4/5` head、active/inactive gate、每项先保存
   `0x0805A890(next)`、selector return ignored；有城走 action-end 后
   `0x0805746C -> 0x080572A0`，无城普通 root 走 `0x08057A20 -> 0x0805E788`。
-  资源位未闭合时 copy preflight 保证整条 ring 零写。`0x0805815C/0x08058064`
+  资源位由 copy preflight 与真实提交按同一结果执行。`0x0805815C/0x08058064`
   已在 primary 清空后调用该 strict runner，返回后才写 result bytes；非空 support
   形态先在 state copy 上按 primary→support→result 的完整顺序预演。mode-4 ordinary
   terminal root focused fixture 固定两颗 root 的退出与 `00 02` 结果，support supply
-  bit `0x0040` fixture 固定真实 primary/support/result、RNG 和 route 零写。
+  bit `0x0040` fixture 固定 food `555/100 -> 0/655`、真实 primary/support/result，以及
+  RNG 和 route 不变。
   human/nondelegated candidate 非空时逐提示消费显式 `0x080BF7D8` u8，栈参数 `(8,0)`，
   不调用 `0x080BF948` 或自动 `0x08057944 -> 0x080A8724`；`0xFF` 取消只令
   selector 返回 `0`，runner 仍沿 saved-next。
@@ -643,7 +650,7 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   mark-1，再处理 root mark-0；两个 member 均先经 `0x0805AC1C` 摘链，root apply 前
   live `+0x0E=0xFFFF`，故本 caller 不进入 `0x0805DAC4/0x080BFF08`，AF594 候选只来自
   root 原有同 mode successor ring。取消后继续、全取消零写、缺失输入零写及父级提示/RNG
-  重放一致均有 fixture。resource-carry 仍开放，旧 broad city-id projection 不属于 faithful
+  重放一致均有 fixture。resource-carry 已闭合，旧 broad city-id projection 不属于 faithful
   实现。
 - `0x08009040` 已按 `0x08009000 -> 0x08006F48/0x080609B0` 固定为“输入武将是否
   等于所属势力 raw `+0x00` 首将”；它不是 linked-root 判定。战争/战略候选过滤和

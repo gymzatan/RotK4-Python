@@ -158,11 +158,11 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-下一轮闭合 ordinary/force-head 退场链中
-`0x0805C0DC(actor) -> 0x0805E2E0` 的 runtime-B `+0x1A bit 0x0040`
-resource-carry 分支。不要把该记录位与已经闭合的 caller-owned `0x0200FDD8`
-瞬时门合并解释，也不要重做已经闭合的 linked replacement、
-dynamic→single/tag-`0x0A`/无城 mixed successor。
+下一轮闭合 `0x0805E788(actor,destination,r2,r3)` 的 nonzero `r2/r3` outer apply。
+`0x0805E2E0` 自身的 `r2` 前缀已经闭合；不要把它的
+`DBA4(source,2)/DBD0(destination,1)` 与 E788 outer 的
+`DBA4(source,3)/DBD0(destination,2)` 合并解释，也不要重做已经闭合的 FDD8、linked
+replacement、resource-carry 或 dynamic mixed successor。
 
 当前已闭合的相邻边界：
 
@@ -188,7 +188,8 @@ dynamic→single/tag-`0x0A`/无城 mixed successor。
   并写 completion bit。
 - 四类人工 preselector `0xFF` 与 city selector `0xFF` 均零 gameplay 写入；四类
   selected-city 逐项经过 action-end、`0x0805746C -> 0x080572A0` 和 result writer；
-  四类 supply bit `0x0040` 都由父级 state-copy 预演原子拒绝。
+  四类 supply bit `0x0040` 都按 class/side 进入 `0x0805E2E0`，来源 food 全清、对侧
+  cap `9999`。
 - `0x08057F54` 仍按 mode `0..5` 扫描、跳过 `0/3`，对同 side active root 先保存
   runtime-B `+0x0C` next 再调 `0x08057AA8(...,r3=1)`，忽略 selector return；
   primary/current mode 完成后才运行 support，runner 返回后才写 result。
@@ -199,7 +200,7 @@ dynamic→single/tag-`0x0A`/无城 mixed successor。
   `0x0A`、different-owner dynamic→single neutral、dynamic→terminal ordinary/
   force-head no-city、dynamic→nonterminal ordinary no-city→terminal；中立目标只经
   原生 settlement 转属，无城项不 action-end、不 pursuit、不推进 RNG。末 root
-  supply bit 失败保持整条父链、结果、RNG 和 route-work 零写。
+  supply bit 按对应 class/side 搬粮，父级预演与提交保持同一 RNG/route 结果。
 - `0x0805DAC4 -> 0x0805DD80` 在 `0x0200FDD8=0` 的唯一/自动/人工 replacement、
   replacement 后已有 mode successor 的 `0x0805A924 -> 0x0805DBFC` 深支已经闭合。
   FDD8 非零门也已闭合。代码区仅有五个 literal-load 引用：`0x0805E050` 读取，
@@ -210,23 +211,29 @@ dynamic→single/tag-`0x0A`/无城 mixed successor。
   不转 bit `0x20`、不做 DBFC init 重建；outgoing 仍由外层 E080 退场。
   ordinary `0x0805E788 -> 0x0805E6D0` 自身不设置 FDD8，Python 仅以显式 u16
   表达预置 raw 的函数语义，不持久化或猜测来源。
+- `0x0805C0DC(actor) -> 0x0805E2E0` resource-carry 已闭合。body SHA-256 为
+  `4cdc7fb01e3de269dde351f32f4386470ec89c7544d0b6a6dac5d7959d73e63e`，direct caller
+  为 `E4B0/E4F0/E60C/E698/EFC4/F07A`。bit 清零立即返回；置位且 `r2!=0` 时先对
+  source/destination active、非零兵力 root 的 B15 做 `-2/+1`，再把 actor side 全部
+  food 转给对侧并 cap `9999`；gold、RNG、route 零写，bit 不在 E2E0 清除。linked
+  replacement 分支不调用 E2E0，而由 `0x0805DD80 -> 0x0805C08C` 把 bit 转给
+  replacement，food 当下不变。消息指针为 `0x080E346C/0x080E3488`。
 
 下一轮调查顺序：
 
-1. 完整反汇编 `0x0805E2E0..0x0805E3FC`，固定所有 direct caller、返回路径、
-   `r0/r1/r2` 和栈参数桥；以 `0x0805C0DC` xref 固定 bit `0x0040` 的全部读写者，
-   不依据“resource/supply”工程名猜字段。
-2. 对 bit `0x0040=0/1`、ordinary/force-head、零/正兵力和 linked replacement 构造
-   最小 ROM/Unicorn 对照，逐项记录 runtime-A/B、current-city/battle work、
-   init/occupancy、active/retired ring 和 outgoing/replacement 状态。
-3. 若分支搬运 gold、food 或其他 raw，必须从实际 getter/setter、地址和运行时差分
-   固定来源、接收者、宽度、饱和/截断、清位时点与失败语义；缺少 caller-owned raw
-   或资源输入时在真实首写前原子拒绝，不补零、不默认去向。
+1. 扫描 `0x0805E788` 的全部 direct caller，逐一固定 `r2/r3` 的寄存器/栈来源以及
+   caller-owned FDD8 scope，不从现有 `r2=r3=0` helper 倒推非零参数。
+2. 分别执行 E788 outer 的 `DBA4(source,3)/DBD0(destination,2)`、E2E0 内层的
+   `DBA4(source,2)/DBD0(destination,1)` 和 `r3 != 0 -> 0x0805D5C8`，记录 B15、food、
+   active/retired/init/occupancy、outgoing/replacement 与 result 的准确顺序。
+3. 对 ordinary/force-head、零/正兵力、linked/no-linked、FDD8 `0/nonzero` 构造最小
+   ROM/Unicorn 差分；缺 caller 参数、raw 或 selector 输入时在真实首写前拒绝，不补零、
+   不默认 successor、城市或退场结果。
 4. focused 通过后跑完整 battle gameplay、Q09、war-launch、save/schema、source-only、
    package 和四语言 battle flow/save-load，并同步唯一事实源、状态、任务与交接。
 
-resource-carry、同一 preflight dynamic root 在 commit 时发生 live selector-family 漂移、
-战场行动优先级和 battle/round/mode 结束语义仍开放。当前局部
+E788 outer `r2/r3 != 0`、同一 preflight dynamic root 在 commit 时发生 live
+selector-family 漂移、战场行动优先级和 battle/round/mode 结束语义仍开放。当前局部
 闭合不等于完整战场 AI 已完成。
 
 ## 当前验证结果
@@ -234,6 +241,10 @@ resource-carry、同一 preflight dynamic root 在 commit 时发生 live selecto
 本轮实际结果：
 
 ```text
+focused 0x0805E2E0 ROM/body/BL/direct-callers and Unicorn bit0/bit1/food0/full-transfer/
+  cap9999/r2-prefix/zero-troop-skip/message-pointer matrix: OK
+focused ordinary/force-head zero+positive troops, support/dynamic/different-owner successor,
+  linked replacement bit transfer with zero immediate food write: OK
 focused 0x0200FDD8 ROM/xref/body: five literal refs, E3FC/EF18 unique 1->0 scopes,
   E050..E066 Unicorn raw 0/1/0x1234 DBFC calls 1/0/0 and zero FDD8 writes: OK
 focused 0x0805DD80 raw 0/1/0x1234: initial A924 ring, DBFC skip, zero selector/
@@ -245,11 +256,11 @@ focused 0x08057F54 manual support BF7D8 cancel/continue/all-cancel/selected-city
 focused 0x08057944 single/tag-0x0A zero metric reads and compare/winner-reload order: OK
 focused parent 0x0805815C prompt/RNG replay, consecutive dynamic live reselection,
   dynamic->tag0A/single-neutral/terminal-and-nonterminal-no-city mixed matrix,
-  0x08058BAC class-0 bridge, supply atomic reject and 0x08058E28 normal-retreat: OK
+  0x08058BAC class-0 bridge, supply transfer/cap9999 and 0x08058E28 normal-retreat: OK
 focused 0x0805815C class 1/2/4/5 raw matrix: common entry, mode head, side,
   r3=0/1, force-head/ordinary no-city 0x08057A20->0x0805E788->0x08009040,
   selected-city action-end/0x080572A0, support/result, cancel zero-write,
-  supply parent-atomic reject: OK
+  supply transfer: OK
 battle gameplay audit: 97/97 OK
 battle init smoke: problems=[]
 war launch matrix audit: checked=210 OK

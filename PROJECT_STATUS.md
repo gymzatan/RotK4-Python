@@ -677,20 +677,21 @@ runtime 结果。
   同 mode successor-root 循环另在严格范围内接入：首 root 必须 mark `1`；有城的后续 root
   必须同 owner/class、自 root、保持精确 runtime-A/B/linked 镜像，自动 selector 只能以
   唯一候选或首个 tag `0x0A` 稳定选中同 owner 城。后续 mark `1` 走完整
-  `0x0805EA54`；最后一颗无 linked member、非势力首将、supply bit 清零的 root
+  `0x0805EA54`；最后一颗无 linked member、非势力首将的 root
   也可得到 `[0,0,0]` mark 表并走 terminal ordinary-root `0x0805E5AC/0x0805E618`。
   实际 apply 每轮重新读 `0x0803FE9C` head，首项 selector `r3=0`、后续为 `1`，每项
   沿连续 RNG seed 执行 action-end、pursuit 与 `0x080572A0` 写回，mode head 成为
   `0xFFFF` 后才调用严格 `0x08057F54` 并写结果。双 root fixture 得到 fresh-head
   `[successor,FFFF]`、后续 `r3=[1]`。mark-1 fixture 两次调用 `0x08071468(100)`；
   terminal mark-0 fixture 的参数为 `100/0`，首 root 结算后 successor action-end、
-  ordinary exit，最后写 `00 02`。该 successor 置 supply bit 时 whole-parent copy
-  preflight 保证首 root/result 零写；仍有后继的 mark `0` 继续原子拒绝。
+  ordinary exit，最后写 `00 02`。该 successor 置 supply bit 时按
+  `0x0805E2E0` 转移来源 side 的全部 food，再完成同一 result tail；仍有后继的 mark `0`
+  按已闭合 DBFC 分支处理。
   `0x0805A924` 的完整 ROM body 证明 active mode ring 按 battle class、而非 owner
   建链。最后一颗 different-owner successor 的零候选路径已以 `r3=1` 连续执行
   `0x08057CB8 -> 0x08057A20 -> 0x0805E618`：不 action-end、不 pursuit、不推进 RNG，
   mode-3 head 清空并插入 ordinary retired mode 0，结果写 `00 02`。该 successor 的
-  supply bit 失败由父级预演保证首 root/result 零写。`0x08057944` 的 dynamic metric
+  supply bit 以自身 class/side 搬粮，不借用首 root owner。`0x08057944` 的 dynamic metric
   successor 也已闭合：完整 body、两个 `0x080A8724` call-site 和五个
   direct caller 已固定；候选按顺序扫描，tag `0x0A` 立即返回，否则读取 live city
   raw `+0x16`，最后一个并列最大值胜出。`0x080580EE..0x08058112` 精确字节证明成功后
@@ -701,10 +702,10 @@ runtime 结果。
   `121/105`，实际目标两次从预检 city `24` 改为 live city `22`；fresh heads
   `[16,179,FFFF]`、后继 `r3=[1,1]`、三次 pursuit RNG 和结果 `00 02` 均固定。
   `0x08058BAC` class-0 current-root 入口复用相同 apply tail 并写 `01 02`。末 root supply
-  失败由 state-copy 预演保证首 root/result/RNG 零写。dynamic 后转 stable/tag-`0x0A`/
+  由 state-copy 预演与真实提交以相同 RNG 次序执行。dynamic 后转 stable/tag-`0x0A`/
   无城的 mixed successor 已按 fresh root 独立 selector 接入：矩阵覆盖 same-owner tag、
   different-owner 单一中立候选、terminal ordinary/force-head no-city、nonterminal
-  ordinary no-city 以及 supply 原子拒绝；不缓存 target、metric row 或 selector family。
+  ordinary no-city 以及 supply 全量转移/`9999` 饱和；不缓存 target、metric row 或 selector family。
 - class `1/2/4/5` focused raw matrix 的 no-city 子矩阵已逐类覆盖 actor 为/不为
   所属势力首将；selected-city、support、取消与 supply 子矩阵使用 ordinary actor。
   全矩阵固定 runtime-B `+0x1A` class、
@@ -714,17 +715,27 @@ runtime 结果。
   兵力与 mode head，插入 side 对应 retired mode；force-head 另按
   `0x0805E42E/0x0805E530/0x0805E584/0x0805E590` 的 class→head→side 链写
   battle `+0x08` side completion。
-  人工 preselector/city selector 取消逐类零写，supply bit `0x0040` 逐类由父级预演
-  原子拒绝；no-city/cancel 均保持 runtime-A、city table、battle global、RNG 与
+  人工 preselector/city selector 取消逐类零写；supply bit `0x0040` 逐类按
+  `0x0803FF80` side 进入 `0x0805E2E0`，来源 food 全清、对侧以 `9999` 封顶。
+  no-city/cancel 均保持 runtime-A、city table、battle global、RNG 与
   route-work 不变。
 - `0x08057AA8 -> 0x08057A20 -> 0x0805E788` 的无可选退却城市通用分支已严格接入：
-  `r2=r3=0` 且 runtime-B `+0x1A bit 0x0040` 未置时，由 `0x08009040` live 结果
+  `r2=r3=0` 时由 `0x08009040` live 结果
   选择 force-head 或 ordinary lower apply。member-first/root-last 顺序、active/retired 两套
   mode 链头、`+0x15` 压力扣减、runtime-B 字段与 readiness、occupancy scene gate、
   battle-init entry reset/`+0x178` sentinel、battle `+0x08` side bit 以及 runtime-A/
   global/RNG/route 不变均有 ROM hash、BL/caller、Unicorn 与 focused raw diff；
   正兵力 `0x0805E480` 与零兵力 `0x0805E4E4 -> 0x0805E2E0` 两支均已覆盖。
-- 普通非势力首将 root 已在 `r2=r3=0`、supply bit `0x0040` 清零范围内严格接入。
+- `0x0805C0DC(actor) -> 0x0805E2E0` resource-carry 已闭合。固定 body SHA-256 为
+  `4cdc7fb01e3de269dde351f32f4386470ec89c7544d0b6a6dac5d7959d73e63e`，六个
+  direct caller 为 `E4B0/E4F0/E60C/E698/EFC4/F07A`。bit 清零立即返回；置位时可先按
+  `r2` 对 source/destination active、非零兵力 root 的 `B15` 做 `-2/+1`，再把 actor
+  side 的全部 food 转给对侧并以 `9999` 封顶，不搬 gold、不清 bit、不耗 RNG、不写 route。
+  linked replacement 分支不调用 E2E0，而由 `0x0805DD80 -> 0x0805C08C` 把 bit 转给
+  replacement，food 当下不变；outgoing 最终 retired flags 覆盖清位。ordinary/force-head、
+  零/正兵力、support、dynamic/different-owner successor、linked replacement 与两种可见
+  消息指针均有 ROM/Unicorn/focused fixture。
+- 普通非势力首将 root 已在 `r2=r3=0`、supply bit `0x0040` 清零/置位范围内严格接入。
   无 linked member 时 mode-next 可为 terminal `0xFFFF`，也可指向已验证的 ordinary
   successor；有 linked member 时另接受正兵力、无 mode-next 的严格 replacement：
   `0x0805E788 -> 0x0805E6D0` 先以 `0x0805A708` 区分 member/root，零兵进入
@@ -768,7 +779,7 @@ runtime 结果。
   `0/1/0x1234` 严格重放：非零保持初次 A924 ring，不扫描/选择/转 bit20/重建
   DBFC init，外层仍完成 outgoing 退场；非法 raw/多余 selector 输入原子失败。
   ordinary E788→E6D0 自身不产生非零值，因此实现使用 caller-owned 显式 u16，
-  不持久化或猜测来源。supply-carry 以及 `r2/r3 != 0` 保持开放。零 active
+  不持久化或猜测来源。supply-carry 已闭合；`r2/r3 != 0` 的 outer apply 仍开放。零 active
   candidate 的下游已判定为原生错误状态：count==0 时 automatic `0x0805D8B4`
   返回 `0xFFFF`，无守卫的 `0x0805DCEE` apply tail 经 `0x0805A68C`
   （`0x020159AC + officer*0x1C`）越界写（`0xFFFF` 经 EWRAM 镜像落到表基址减
@@ -779,11 +790,11 @@ runtime 结果。
   有城连续执行 action-end、`0x0805746C -> 0x080572A0`；无城连续执行
   `0x08057A20 -> 0x0805E788`。side `1` 的 mode `4/5` focused fixture 覆盖
   active/inactive、saved-next、same-owner city、ordinary terminal no-city、raw mirrors、
-  零 RNG 和 supply-carry 原子失败。父级 `0x0805815C/0x08058064` 已严格接入：
+  零 RNG 和 supply-carry 资源写入。父级 `0x0805815C/0x08058064` 已严格接入：
   primary 完成后调用 runner，返回后才写 result；非空 support 时先在 state copy 上
   按 primary→support→result 全链预演。mode-4 ordinary terminal root fixture 固定
-  两颗 root 的退出和 `00 02` 结果，support supply bit fixture 固定真实状态、单位、
-  RNG 与 route 零写。human/nondelegated candidate 非空时每个实际提示独立消费
+  两颗 root 的退出和 `00 02` 结果，support supply bit fixture 固定 food
+  `555/100 -> 0/655`、真实退场/result、RNG 与 route 不变。human/nondelegated candidate 非空时每个实际提示独立消费
   `0x080BF7D8` u8，栈参数 `(8,0)`，且不调用 `0x080BF948` 或自动
   `0x08057944 -> 0x080A8724`；`0xFF` 返回 `0`、零 apply，
   runner 仍沿 apply 前保存的 next 继续。candidate 为空不调用 picker而走 `0x08057A20`。
@@ -797,7 +808,7 @@ runtime 结果。
   `0x0805EA54 -> 0x0805AC1C` 摘链，root apply 前 live `+0x0E=0xFFFF`，因此本 caller
   不调用 `0x0805DAC4/0x080BFF08`，随后 `0x080AF594` 的候选仅来自 root 原有
   `+0x0C` 同 mode successor ring。取消后继续、全取消零写、缺失城市/后继输入零写、
-  父级 preflight/commit 提示与 RNG 等价均有 focused raw fixture。resource-carry 保持开放；
+  父级 preflight/commit 提示与 RNG 等价均有 focused raw fixture。resource-carry 已闭合；
   旧 broad projection 不算 faithful 路径。
   `0x08009040` 已统一为 `0x08009000 -> 0x08006F48/0x080609B0` 势力首将比较，
   不再解释成 linked-root predicate；君主与首将不同的候选 fixture 只排除首将。
@@ -988,7 +999,7 @@ runtime 结果。
   non-primary support→result bytes、完整
   `0x08057A20 -> 0x0805E788 -> 0x08009040` 通用 apply，以及开放分支失败零写；
   最小 Unicorn 覆盖两个无城 call site，focused raw matrix 另覆盖 class `1/2/4/5` 的
-  ordinary no-city、selected-city、support/result、人工两类取消和 supply 原子拒绝；
+  ordinary no-city、selected-city、support/result、人工两类取消和 supply 全量转移；
   manual 两种取消、选中同 owner 城后的 chance-0 mark 表与 `0x0805E788` 参数桥、
   chance-100 mark-1 到完整 `0x0805EA54` 的连续 apply、tag `0x0F` 中立空城经
   `0x08009924 -> 0x080AC004 -> 0x08057424 -> 0x0800947C` 的 owner/force-city/
@@ -996,14 +1007,14 @@ runtime 结果。
   转属、同 mode 双 root 的 fresh-head/selector `r3=0,1`/连续 RNG/连续城市结算、
   两颗连续 dynamic successor 的 live metric 重选、fresh heads `16,179,FFFF`、
   `0x08058BAC` class-0 共享桥、dynamic→single/tag-`0x0A`/no-city mixed matrix 和
-  supply 原子拒绝、
+  supply `9999` 饱和、
   第二 root terminal mark `0` apply、different-owner terminal no-city 的
   `0x08057CB8 -> 0x08057A20 -> 0x0805E618` 零 action-end/零 pursuit/零 RNG、
-  两类 supply/non-terminal 原子拒绝、empty ring、非空 mode-4 terminal support、
+  different-owner/terminal mark-0 supply apply、empty ring、非空 mode-4 terminal support、
   manual support 的 `0x080BF7D8(8,0)` 取消后 saved-next 继续/全取消零写/选城 apply、
   mark-0 多后继 `0x080AF594` 选择、linked marks `[0,1,0]` 的 member-first 摘链、
   root apply 前 `+0x0E=0xFFFF` 且本 caller 不调用 `0x0805DAC4/0x080BFF08`、缺失输入
-  父级原子拒绝、support supply-bit 父级原子拒绝和 side `0/1` 写回。
+  父级原子拒绝、support supply-bit `555/100 -> 0/655` 和 side `0/1` 写回。
 - 32EF0 的 11 个 primary 顶层 wrapper fixture 逐项覆盖完整 body hash、BL 顺序、
   direct caller、两组 nested menu table、`0x080CBB34` thunk、native return、稀疏
   visible mapping、retreat 三分支、停战三 subslot、情報 loop、委任 raw mirror 写回和

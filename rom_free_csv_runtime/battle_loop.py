@@ -612,6 +612,10 @@ GBA_BATTLE_CURRENT_OFFICER_GATE_ADDR = 0x0805C5DC
 GBA_BATTLE_RUNTIME_B_HEAD_ACTIVE_BIT_ADDR = 0x0805BEA8
 GBA_BATTLE_RUNTIME_B_SUPPLY_CARRY_BIT_ADDR = 0x0805C0DC
 GBA_BATTLE_RUNTIME_B_SUPPLY_CARRY_SETTER_ADDR = 0x0805C08C
+GBA_BATTLE_EXIT_SUPPLY_TRANSFER_ADDR = 0x0805E2E0
+GBA_BATTLE_SIDE_LOCAL_FOOD_ADD_ADDR = 0x0803DA58
+GBA_BATTLE_EXIT_SUPPLY_INFLICTED_TEXT_PTR = 0x080E346C
+GBA_BATTLE_EXIT_SUPPLY_RECEIVED_TEXT_PTR = 0x080E3488
 GBA_BATTLE_RUNTIME_B_TROOP_GETTER_ADDR = 0x0805ACF8
 GBA_BATTLE_RUNTIME_B_TROOP_SETTER_ADDR = 0x0805AD1C
 GBA_BATTLE_RUNTIME_B_MORALE_GETTER_ADDR = 0x0805AEE8
@@ -2095,6 +2099,210 @@ def gba_battle_side_local_food_subtract(state: Any, side: int, amount: int) -> d
     return rec
 
 
+def _battle_exit_supply_transfer_0805e2e0(
+    state: Any,
+    battle: Any,
+    actor_officer_id: int,
+    destination_mode: int,
+    r2: int = 0,
+    *,
+    apply_r2_prefix: bool = True,
+    _preflight_complete: bool = False,
+) -> dict[str, Any]:
+    """Apply the exact gameplay writes of ``0x0805E2E0``.
+
+    ``bit 0x0040`` is read from the actor's own runtime-B record.  When set,
+    the actor side's complete local-food value is subtracted and added to the
+    opposite side with the native 9999 cap.  The bit is not cleared here.
+    ``r2 != 0`` first applies ``DBA4(source, 2)`` and
+    ``DBD0(destination, 1)``; callers that already applied that prefix in a
+    raw transaction pass ``apply_r2_prefix=False`` and retain the call trace.
+    """
+    if state is None or battle is None or getattr(state, 'battle', battle) is not battle:
+        raise ValueError('0x0805E2E0 requires the active GameState/BattleState pair')
+    actor_id = int(actor_officer_id)
+    dest = int(destination_mode)
+    r2_i = int(r2)
+    if not 1 <= actor_id <= 400:
+        raise ValueError(f'0x0805E2E0 actor must be in 1..400, got {actor_id}')
+    if dest not in range(6):
+        raise ValueError(f'0x0805E2E0 destination mode must be in 0..5, got {dest}')
+    if not 0 <= r2_i <= 0xFFFF:
+        raise ValueError(f'0x0805E2E0 r2 must fit u16, got {r2_i}')
+    if not _preflight_complete:
+        probe_state = copy.deepcopy(state)
+        probe_battle = getattr(probe_state, 'battle', None)
+        if probe_battle is None:
+            raise ValueError('0x0805E2E0 copied state lost its active BattleState')
+        _battle_exit_supply_transfer_0805e2e0(
+            probe_state,
+            probe_battle,
+            actor_id,
+            dest,
+            r2_i,
+            apply_r2_prefix=bool(apply_r2_prefix),
+            _preflight_complete=True,
+        )
+    actor = _get_officer(state, actor_id)
+    actor_unit = _find_unit(battle, actor_id)
+    if actor is None:
+        raise ValueError(f'0x0805E2E0 actor {actor_id} is not materialized')
+    raw = bytes(getattr(actor, 'gba_runtime_b_raw_record', b'') or b'')
+    if len(raw) != 0x1C:
+        raise ValueError(f'0x0805E2E0 actor {actor_id} requires an exact 0x1C-byte runtime-B record')
+    table = bytes(getattr(state, 'gba_officer_runtime_b_table_raw', b'') or b'')
+    offset = (actor_id - 1) * 0x1C
+    if len(table) != 400 * 0x1C or table[offset:offset + 0x1C] != raw:
+        raise ValueError(f'0x0805E2E0 actor {actor_id} runtime-B record/table mirrors diverged')
+    flags = int.from_bytes(raw[0x1A:0x1C], 'little')
+    projected_flags = int(getattr(actor, 'battle_runtime_flags1a', -1))
+    if projected_flags != flags:
+        raise ValueError(
+            f'0x0805E2E0 actor {actor_id} runtime-B +0x1A mirror mismatch: '
+            f'raw={flags} projected={projected_flags}'
+        )
+    if actor_unit is not None and int(getattr(actor_unit, 'battle_runtime_flags1a', flags)) != flags:
+        raise ValueError(f'0x0805E2E0 actor {actor_id} BattleUnit flags mirror diverged')
+    source_mode = ((flags >> 8) & 0x07) - 1
+    if source_mode not in range(6):
+        raise ValueError(f'0x0805BC24 actor {actor_id} has invalid source mode {source_mode}')
+    side = _battle_ai_side_from_mode_0803ff80(source_mode)
+    carry = bool(flags & 0x0040)
+    food_before = tuple(
+        int(gba_battle_side_local_food_getter(state, current_side)['value'])
+        for current_side in (0, 1)
+    )
+    amount = int(food_before[side]) if carry else 0
+    manual_gate: dict[str, Any] = {}
+    presentation: dict[str, Any] = {'shown': False, 'calls': ()}
+    if carry and amount != 0:
+        # Resolve every fallible presentation gate before the first gameplay
+        # write so missing raw global/mode state cannot leave a partial food
+        # transfer behind.
+        manual_gate = _battle_ai_current_officer_gate_0805c5dc(
+            state,
+            battle,
+            actor,
+        )
+        message_ptr = GBA_BATTLE_EXIT_SUPPLY_RECEIVED_TEXT_PTR
+        message_side = side ^ 1
+        branch = 'received'
+        if not bool(manual_gate['value']):
+            destination_gate = _battle_negotiation_mode_human_gate_080401f4(
+                state,
+                battle,
+                dest,
+                human_force_flags_0201351d=None,
+            )
+            if bool(destination_gate['value']):
+                message_ptr = GBA_BATTLE_EXIT_SUPPLY_INFLICTED_TEXT_PTR
+                message_side = side
+                branch = 'inflicted'
+        else:
+            destination_gate = {}
+        presentation = {
+            'shown': True,
+            'branch': branch,
+            'message_ptr': int(message_ptr),
+            'formatted_side': int(message_side),
+            'destination_human_gate_080401f4': dict(destination_gate),
+            'calls': (0x080406C4, 0x0807F5B0, 0x080B1590),
+            'presentation_only': True,
+        }
+    b15_prefix: list[dict[str, Any]] = []
+    if r2_i != 0 and apply_r2_prefix:
+        for officer, unit in _battle_taiki_mode_ring_rows_strict_0803fe9c(
+            state,
+            battle,
+            source_mode,
+        ):
+            officer_flags = int(getattr(officer, 'battle_runtime_flags1a', -1))
+            if officer_flags < 0:
+                raise ValueError('0x0805DB20 requires materialized runtime-B flags')
+            if officer_flags & 0x0008:
+                before = _battle_taiki_runtime_b_value(officer, 0x15)
+                troops = _battle_taiki_runtime_b_value(officer, 0x12)
+                if troops == 0:
+                    continue
+                b15_prefix.append(
+                    _battle_taiki_set_runtime_b_field(
+                        state,
+                        battle,
+                        officer,
+                        unit,
+                        offset=0x15,
+                        size=1,
+                        value=max(0, before - 2),
+                        label='0x0805E2E0 -> 0x0805DBA4(source_mode,2) -> 0x0805AFA8',
+                    )
+                )
+        for officer, unit in _battle_taiki_mode_ring_rows_strict_0803fe9c(
+            state,
+            battle,
+            dest,
+        ):
+            officer_flags = int(getattr(officer, 'battle_runtime_flags1a', -1))
+            if officer_flags < 0:
+                raise ValueError('0x0805DB20 requires materialized runtime-B flags')
+            if officer_flags & 0x0008:
+                before = _battle_taiki_runtime_b_value(officer, 0x15)
+                troops = _battle_taiki_runtime_b_value(officer, 0x12)
+                if troops == 0:
+                    continue
+                b15_prefix.append(
+                    _battle_taiki_set_runtime_b_field(
+                        state,
+                        battle,
+                        officer,
+                        unit,
+                        offset=0x15,
+                        size=1,
+                        value=min(100, before + 1),
+                        label='0x0805E2E0 -> 0x0805DBD0(destination_mode,1) -> 0x0805AFEC',
+                    )
+                )
+    resource_writes: list[dict[str, Any]] = []
+    if carry and amount != 0:
+        resource_writes.append(gba_battle_side_local_food_subtract(state, side, amount))
+        target_side = side ^ 1
+        target_before = int(gba_battle_side_local_food_getter(state, target_side)['value'])
+        add_write = gba_battle_side_local_food_setter(
+            state,
+            target_side,
+            min(GBA_BATTLE_LOCAL_FOOD_CAP, target_before + amount),
+        )
+        add_write.update({
+            'amount': int(amount),
+            'add_addr': GBA_BATTLE_SIDE_LOCAL_FOOD_ADD_ADDR,
+            'cap': GBA_BATTLE_LOCAL_FOOD_CAP,
+        })
+        resource_writes.append(add_write)
+    food_after = tuple(
+        int(gba_battle_side_local_food_getter(state, current_side)['value'])
+        for current_side in (0, 1)
+    )
+    return {
+        'addr': GBA_BATTLE_EXIT_SUPPLY_TRANSFER_ADDR,
+        'actor_officer_id': int(actor_id),
+        'destination_mode': int(dest),
+        'r2_u16': int(r2_i),
+        'source_mode': int(source_mode),
+        'side': int(side),
+        'supply_carry_bit_0805c0dc': bool(carry),
+        'supply_bit_cleared_here': False,
+        'food_before_by_side': tuple(food_before),
+        'food_after_by_side': tuple(food_after),
+        'transfer_amount': int(amount),
+        'resource_writes': tuple(resource_writes),
+        'b15_prefix_0805dba4_0805dbd0': tuple(b15_prefix),
+        'b15_prefix_applied_here': bool(r2_i != 0 and apply_r2_prefix),
+        'manual_gate_0805c5dc': dict(manual_gate),
+        'presentation': dict(presentation),
+        'rng_calls': (),
+        'route_work_writes': (),
+    }
+
+
 def gba_battle_side_local_gold_getter(state: Any, side: int) -> dict[str, Any]:
     battle = _battle(state)
     side_i = int(side) & 1
@@ -3314,9 +3522,9 @@ def gba_battle_force_head_no_city_group_exit_08057a20(
     """Replay the closed force-head/no-city ``0x08057A20`` group exit.
 
     Scope is deliberately narrow: ``0x08057A20`` supplies ``r2=r3=0`` to
-    ``0x0805E788``; the linked root must also be its owner force's exact head
-    officer and have runtime-B ``+0x1A bit 0x40`` clear.  Both the nonzero-
-    troop ``0x0805E480`` path and zero-troop ``0x0805E4E4`` path are covered.
+    ``0x0805E788`` and the linked root must be its owner force's exact head
+    officer.  Both the nonzero-troop ``0x0805E480`` path and zero-troop
+    ``0x0805E4E4`` path include the proved ``0x0805E2E0`` food transfer.
     Every raw mirror and chain is validated before the first state write.
     """
     root_id = int(root_officer_id)
@@ -3480,8 +3688,6 @@ def gba_battle_force_head_no_city_group_exit_08057a20(
         raise ValueError(f'0x08057A20 root {root_id} is not its linked-root head')
     root_troops_before = read_u16(root_raw, 0x12)
     root_flags = read_u16(root_raw, 0x1A)
-    if root_flags & 0x0040:
-        raise ValueError('0x0805E2E0 supply-carry bit 0x0040 branch is outside this boundary')
     source_mode = ((root_flags >> 8) & 0x07) - 1
     if source_mode not in range(6):
         raise ValueError(
@@ -3716,8 +3922,25 @@ def gba_battle_force_head_no_city_group_exit_08057a20(
         if before != after
     )
 
-    # Commit begins here.  All fallible validation and raw calculations above
-    # completed without mutating state.
+    # Commit begins here.  The supply helper has its own copied-state
+    # preflight and must run while the actor still has its pre-retirement bit.
+    supply_transfer = _battle_exit_supply_transfer_0805e2e0(
+        state,
+        battle,
+        root_id,
+        destination_mode,
+        0,
+    )
+    supplied_current_raw = bytes(getattr(battle, 'gba_current_city_work_raw', b'') or b'')
+    for food_offset in range(
+        GBA_BATTLE_CURRENT_CITY_WORK_SIDE_FOOD_OFFSET,
+        GBA_BATTLE_CURRENT_CITY_WORK_SIDE_FOOD_OFFSET + 4,
+    ):
+        current_after[food_offset] = supplied_current_raw[food_offset]
+    current_changed = tuple(
+        index for index, (before, after) in enumerate(zip(current_before, current_after))
+        if before != after
+    )
     gba_battle_sync_init_work_raw(state, battle, init_after)
     state.gba_officer_runtime_b_table_raw = bytes(runtime_after)
     battle.gba_current_city_work_raw = bytes(current_after)
@@ -3849,8 +4072,7 @@ def gba_battle_force_head_no_city_group_exit_08057a20(
         'damage_hit_contact_target_writes': (),
         'terrain_effect_writes': (),
         'supply_transfer_0805e2e0': {
-            'supply_carry_bit_0805c0dc': False,
-            'resource_writes': (),
+            **dict(supply_transfer),
         },
         'b15_penalties_0805dba4_0805afa8': tuple(b15_penalties),
         'active_mode_chain_before': tuple(active_ids),
@@ -3881,7 +4103,6 @@ def gba_battle_force_head_no_city_group_exit_08057a20(
         'saved_lr_return_no_semantic_value': True,
         'excluded_open_branches': (
             '0x0805E5AC', '0x0805E618', '0x0805E788_r2_r3_nonzero',
-            '0x0805E2E0_supply_bit_0x0040',
             '0x0805815C_other_branches',
             '0x08058E28',
         ),
@@ -4551,8 +4772,6 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         raise ValueError(f'0x0805E788 officer {root_id} routes to force-head 0x0805E3FC')
     if read_u16(root_before, 0x12) == 0:
         raise ValueError('0x0805DD80 r3-zero linked replacement requires positive outgoing troops')
-    if read_u16(root_before, 0x1A) & 0x0040:
-        raise ValueError('0x0805DD80 outgoing supply-carry bit 0x0040 remains open')
     source_mode = ((read_u16(root_before, 0x1A) >> 8) & 0x07) - 1
     if source_mode not in range(6) or dest == source_mode:
         raise ValueError(
@@ -4687,7 +4906,7 @@ def _battle_linked_successor_replacement_apply_0805dd80(
     selected_work[0x15] = root_before[0x15]
     selected_work[0x16] = root_before[0x16]
     selected_work[0x18] = root_before[0x18]
-    propagated_masks = 0x0010 | 0x0080 | 0x0800 | 0x1000 | 0x2000
+    propagated_masks = 0x0010 | 0x0040 | 0x0080 | 0x0800 | 0x1000 | 0x2000
     selected_flags_before = read_u16(selected_before, 0x1A)
     selected_flags_before_dbfc = (
         selected_flags_before
@@ -5205,7 +5424,13 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         'replacement_b17_preserved': int(selected_before[0x17]) == int(selected_after[0x17]),
         'occupancy_replacements_0803e078': tuple(occupancy_writes),
         'supply_transfer_0805e2e0': {
-            'supply_carry_bit_0805c0dc': False,
+            'supply_carry_bit_0805c0dc': bool(read_u16(root_before, 0x1A) & 0x0040),
+            'bit_transferred_to_replacement_0805df24_0805c08c': bool(
+                read_u16(root_before, 0x1A) & 0x0040
+            ),
+            'replacement_officer_id': int(selected_id),
+            'replacement_flags_after_u16': int(selected_flags_after_dbfc),
+            'e2e0_called_on_linked_replacement_branch': False,
             'resource_writes': (),
         },
         'root_init_reset_0805aa40_080bb1e4': {
@@ -5260,7 +5485,6 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         'rng_changed': rng_before is not None and rng_after is not None and rng_before != rng_after,
         'cursor_visual_helper_08035e90_excluded_zero_cursor_object': True,
         'excluded_open_branches': (
-            '0x0805E2E0_supply_bit_0x0040',
             '0x0805E788_r2_r3_nonzero',
         ),
     }
@@ -5626,8 +5850,10 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     ``0x0805DC8E`` selection share the same bit/init reconstruction tail.  The
     ``0x0200FDD8`` is an outer-caller-owned u16 scope: zero enters
     ``0x0805DBFC`` and any nonzero value skips it without being rewritten by
-    ``0x0805DD80``.  The resource-carry bit and nonzero ``r2/r3`` branches
-    remain explicit native boundaries.
+    ``0x0805DD80``.  The resource-carry bit is transferred to a linked
+    replacement without an immediate food write; without a replacement the
+    same bit enters the shared ``0x0805E2E0`` food-transfer tail.  Nonzero
+    ``r2/r3`` remains a separate caller boundary.
     """
     root_id = int(root_officer_id)
     dest = int(destination_mode)
@@ -5738,8 +5964,6 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
                 else int(manual_successor_selector_index_080af594)
             ),
         )
-    if read_u16(root_before, 0x1A) & 0x0040:
-        raise ValueError('0x0805E2E0 supply-carry bit 0x0040 branch remains outside this boundary')
     source_mode = ((read_u16(root_before, 0x1A) >> 8) & 0x07) - 1
     if source_mode not in range(6):
         raise ValueError(f'0x0805BC24 ordinary root {root_id} has invalid mode {source_mode}')
@@ -6060,6 +6284,19 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         dict(getattr(battle, 'last_route_build', {}) or {}),
     )
 
+    supply_transfer = _battle_exit_supply_transfer_0805e2e0(
+        state,
+        battle,
+        root_id,
+        dest,
+        0,
+    )
+    supplied_current_raw = bytes(getattr(battle, 'gba_current_city_work_raw', b'') or b'')
+    for food_offset in range(
+        GBA_BATTLE_CURRENT_CITY_WORK_SIDE_FOOD_OFFSET,
+        GBA_BATTLE_CURRENT_CITY_WORK_SIDE_FOOD_OFFSET + 4,
+    ):
+        current_after[food_offset] = supplied_current_raw[food_offset]
     gba_battle_sync_init_work_raw(state, battle, init_after)
     state.gba_officer_runtime_b_table_raw = bytes(runtime_after)
     battle.gba_current_city_work_raw = bytes(current_after)
@@ -6193,8 +6430,7 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         'readiness_before': int(root_before[0x16]),
         'readiness_after': int(root_after[0x16]),
         'supply_transfer_0805e2e0': {
-            'supply_carry_bit_0805c0dc': False,
-            'resource_writes': (),
+            **dict(supply_transfer),
         },
         'occupancy_clears_0803e078': tuple(occupancy_clears),
         'init_work_reset_080bb1e4': {
@@ -6242,7 +6478,6 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         'saved_lr_return_no_semantic_value': True,
         'excluded_open_branches': (
             '0x0805DBFC_nonempty_ring_zero_active_candidate_failure',
-            '0x0805E2E0_supply_bit_0x0040',
             '0x0805E788_r2_r3_nonzero',
         ),
     }
@@ -6507,8 +6742,8 @@ def _battle_retreat_city_writeback_from_scan_0805746c(
     ``0x08058064`` roots.  Root mark 0 is accepted for the proved ordinary-root
     boundary: zero same-mode successors, a direct single successor, or an
     explicitly selected manual multi-successor promoted by ``0x0805DBFC`` after
-    the root leaves; no supply-carry bit; and all linked members present in the
-    reverse writeback table so they are detached before the root reaches
+    the root leaves; the proved supply-carry branch; and all linked members
+    present in the reverse writeback table so they are detached before the root reaches
     ``0x0805E5AC/0x0805E618``.
     """
     actor_id = int(getattr(actor, 'id', -1))
@@ -6572,8 +6807,6 @@ def _battle_retreat_city_writeback_from_scan_0805746c(
                     f'0x0805DBFC root mark-0 successor mode {successor_mode} '
                     f'differs from outgoing mode {root_mode}'
                 )
-        if int.from_bytes(root_raw[0x1A:0x1C], 'little') & 0x0040:
-            raise ValueError('0x0805E2E0 root mark-0 supply-carry bit 0x0040 remains open')
         if _battle_ai_is_force_head_officer_08009040(state, actor):
             raise ValueError('0x0805E788 root mark-0 actor routes to force-head 0x0805E3FC')
         linked_expected: list[int] = []

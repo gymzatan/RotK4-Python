@@ -181,7 +181,12 @@ runtime-A/朝向不变和最终 linked-root action-end。
 `0/3`、单 root、一个/两个 member、active 链头/中段、既有 retired 链、scene
 occupancy gate、init entry reset、source-mode `+0x15` 扣减、side bit、零 RNG/
 route 写入、正兵力 `0x0805E480`、零兵力 `0x0805E4E4 -> 0x0805E2E0`，以及供粮位
-已置时失败零写。
+清零/置位时的完整 food 差分。
+`0x0805E2E0` focused 覆盖必须同时固定：body hash、十五个 BL、六个 direct caller；bit
+清零立即返回；bit 置位但 food 为零时零资源写；正 food 的全量 subtract、对侧 `9999`
+饱和；`r2=1` 的 source `B15 -2` 与 destination `B15 +1`，以及零兵力 root 跳过；
+gold/RNG/route 零写；
+`0x080E346C/0x080E3488` 呈现分支；linked replacement 只转 bit、不调用 E2E0、不搬粮。
 普通非势力首将 root fixture 固定
 `0x0805E788 -> 0x0805E6D0 -> 0x0805E5AC/0x0805E618`、后续
 `0x0805DBFC` 的完整 body、逐 call-site BL、全部 direct caller；执行覆盖
@@ -328,7 +333,7 @@ strict support-runner fixture 固定 `0x08057F54` 的完整 body、九个逐 cal
 result-state `5` direct mark、action-end、`0x0805746C -> 0x080572A0 -> 0x0805EA54`
 和 caller 忽略 selector 返回值；无城形态固定普通非势力首将
 `0x08057A20 -> 0x0805E788` 退场而 mode `5` inactive 保留。copy preflight 另断言
-supply-carry 深分支在 runtime-A/B、city、battle/init/global、route 与 RNG 首写前失败。
+supply-carry 深分支的 trial/commit 资源、退场与 result 一致，RNG/route 不变。
 human/nondelegated fixture 必须逐实际提示消费 `0x080BF7D8`，断言栈参数 `(8,0)`、
 `0x080BF948` 与自动 `0x08057944/0x080A8724` 未调用、首 root `0xFF` 取消后按 apply
 前 saved-next 继续第二 root、两项
@@ -356,10 +361,11 @@ mode 3 -> 01 02`，class `4/5 -> side 1 -> retired mode 0 -> 00 02`；首轮/后
 selector `r3=0/1`、ordinary readiness/坐标/兵力/source-head 清理、selected-city
 `0x0805B044 -> 0x0805C194 -> 0x0805746C -> 0x080572A0`、同侧 support runner 和
 result writer 均按原生顺序发生。preselector 与 city selector 的 `0xFF` 取消逐类保持
-全部 gameplay state 不变；actor supply bit `0x0040` 逐类在父级预演中原子拒绝。
+全部 gameplay state 不变；actor supply bit `0x0040` 逐类按 class/side 验证来源 food
+归零、对侧 capped add。
 非空 mode-4 ordinary terminal support fixture 断言 primary/support 两颗 root 依次退出；
-support supply bit `0x0040` fixture 断言父级 copy preflight 令真实 primary、support、
-result、单位投影、RNG 和 route-work 零写。父级 manual-support fixture 还必须证明
+support supply bit `0x0040` fixture 断言 food `555/100 -> 0/655`、primary/support/result
+写入完整，RNG 和 route-work 不变。父级 manual-support fixture 还必须证明
 primary 先执行、support 独立消费 `(8,0)` picker、result writer 最后执行，并断言
 copy-preflight/commit 的 support 提示序列与 RNG seed-after 相等。manual fixture 以显式 u8 返回覆盖
 preselector cancel 与 preselector accept 后 city selector cancel，并断言 outer handler、

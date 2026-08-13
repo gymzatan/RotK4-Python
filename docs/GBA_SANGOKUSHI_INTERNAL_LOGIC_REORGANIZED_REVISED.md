@@ -18013,8 +18013,8 @@ successor，以及当前 mode 清空后的同侧 non-primary support runner 分�
 `0x08058E28 -> 0x08058330` 控制、menu-result `0` apply 与
 `0x08058D70 -> 0x0805899C` 待机武将子集和
 `0x08058D70 -> 0x080585C0 -> 0x08058BAC` 全军 outer/shared/current-primary apply
-也已闭合。`0x08057F54` 的人控非委任 support selector 已在下文声明范围内闭合；这里
-仍不包含 resource-carry、同一 root 在预检/commit 间改变 selector family 等未声明分支。support
+也已闭合。`0x08057F54` 的人控非委任 support selector 与 resource-carry 已在下文声明
+范围内闭合；同一 root 在预检/commit 间改变 selector family 等分支仍未声明。support
 mark-0 的初始 linked group 由 `0x080572A0` 按 member-first 顺序
 在 root apply 前清空，因此本 caller 不到达 linked replacement。
 
@@ -18156,8 +18156,10 @@ ordinary 与 force-head 无城 fixture 均逐类确认 source/retired head、rea
 坐标/兵力清理和 side completion 的角色差异；人工选城逐类确认
 `0x0805B044 -> 0x0805C194` 先清 readiness，再由
 `0x0805746C -> 0x080572A0` 逆序处理 mark；preselector `0xFF` 与 city selector
-`0xFF` 均为零 gameplay 写入。四类 supply bit `0x0040` 均在父级 state-copy 预演中
-原子拒绝，不代选城市、退场模式或 lower apply。上述 no-city 和 cancel fixture 不推进
+`0xFF` 均为零 gameplay 写入。四类 supply bit `0x0040` 均按 actor class 经
+`0x0803FF80` 解析来源 side，并在无 linked replacement 时进入 `0x0805E2E0`：来源 side
+的全部 side-local food 归零，对侧按上限 `9999` 接收；不代选城市、退场模式或 lower
+apply。上述 no-city 和 cancel fixture 不推进
 RNG、不改变 route-work、runtime-A、city table 或 battle global；selected-city fixture
 只按既有 pursuit/settlement 规则消费 RNG 和写对应 raw 状态。
 
@@ -18232,8 +18234,9 @@ focused raw fixture 以 side `1` 固定两种形态。有城形态为 mode `4` �
 调用前保存的 `38` 继续，并确认 inactive 不调用 selector；battle result-state `5` 使
 mark 直接为 `1`，RNG 不推进。无城形态为 mode `4` terminal ordinary root 与 mode
 `5` inactive root：前者进入 destination retired mode `0`，后者 raw 完全保留。
-supply-carry bit `0x0040` fixture 在 state-copy preflight 内失败，真实 runtime-A/B、
-city、battle/init/global、route 和 RNG 均零变化。人工 fixture 另固定：两名 active root
+supply-carry bit `0x0040` fixture 以来源 side `555`、对侧 `100` 固定执行为
+`0/655`；runtime-A、city、battle global、route 与 RNG 不变，runtime-B 的供粮位只由
+后续退场 flags 覆盖清除。人工 fixture 另固定：两名 active root
 按保存的 next 依次提示，首项 `0xFF` 取消后第二项仍可选城；两项都取消时完整状态和 RNG
 零变化；缺少第二个 `0x080BF7D8` 返回时真实状态零写；ordinary mark-0 的两名 active
 successor 以 `0x080AF594 index=1` 把第二项提升为新 head，但 runner 仍按旧 root 在 apply
@@ -18256,15 +18259,15 @@ mode `4` 放置一名同 owner、active、非势力首将的 terminal ordinary r
 为空；所有邻城均为敌方。观测顺序严格为 primary `0x08057A20`、support
 `0x08057F54 -> 0x08057AA8 -> 0x0805E788`、最后 result writer；mode `3/4` head
 都变 `0xFFFF`，两名武将坐标均清为 `FF/FF`，结果写为 `00 02`，RNG 与 route-work
-不变。把 support root 的 runtime-B `+0x1A bit 0x0040` 置位后，copy preflight 在
-support apply 处拒绝；真实 primary/support runtime-A/B、city、battle/init/global、
-单位投影、result、route 与 RNG 全部零变化。另一父级 fixture 先让 human primary
+不变。把 support root 的 runtime-B `+0x1A bit 0x0040` 置位后，copy preflight 与
+真实提交产生相同的资源转移、support 退场和 result 写入；来源/对侧 food 为
+`555/100` 时最终为 `0/655`，RNG 与 route 不变。另一父级 fixture 先让 human primary
 完成一次明确选城，再把独立的 support `0x080BF7D8` 返回传入 mode-4 root；观测
 `primary -> support -> result writer` 不变，父级 preflight/commit 的人工提示序列与
 RNG seed-after 完全相同，且 support 路径明确不调用 `0x080BF948`。
 
-仍未闭合的是 resource-carry，以及其余未声明深支；support mark-0 初始 linked group
-已证明不能从 `0x080572A0` 到达 linked replacement。非空 ring 零 active candidate已
+其余未声明深支仍开放；support mark-0 初始 linked group 已证明不能从
+`0x080572A0` 到达 linked replacement。非空 ring 零 active candidate已
 判定为原生错误状态（见 DBFC count==0 小节），
 严格实现在真实首写前拒绝。旧
 `_battle_ai_same_side_non_primary_retreat_followup_08057f54` 直接移动 `city_id` 的
@@ -18356,7 +18359,7 @@ reset/insert，朝向、target/hit/damage/contact、battle global 和 route-work
 
 `0x08058064` 的同 mode successor-root 循环已在下列严格范围内连续接入。首个 manual
 root 若仍有 runtime-B `+0x0C` successor，`0x0805746C` mark 可以为 `1`，也可以在
-普通非势力首将、无 linked member、无 supply bit 的严格形态下为 `0`。后一形态先
+普通非势力首将、无 linked member 的严格形态下为 `0`。后一形态先
 action-end，再由 `0x0805AA40 -> 0x0805DBFC` 重建后继；唯一 active 后继直接选中，
 多个 active 后继按每次实际 DBFC 提示取得一个显式 `0x080AF594` index。父链在任何
 gameplay 写入前以 state copy 预演。每个 successor 都必须是同 class、
@@ -18381,7 +18384,7 @@ root 可继续进入 dynamic metric，也可进入唯一候选、首个 tag `0x0
 只会选择自己的城市或中立城，不把敌方非中立城当成 fallback。
 
 后续 root 的 mark `0` 闭合范围要求 linked-next 为 `0xFFFF`，linked scan 只有 root
-一项且 mark 表恰为 `[0,0,0]`，root 不是所属势力首将、supply bit `0x0040` 清零；
+一项且 mark 表恰为 `[0,0,0]`，root 不是所属势力首将；
 mode-next 可以为 `0xFFFF`，也可以在已验证后继链的子形态中非空。
 此时 selector 仍以 `r3=1` 选中稳定同 owner 城，`0x0805746C` 先执行
 `0x0805B044 -> 0x0805C194` action-end，再由 `0x080572A0` 调
@@ -18389,7 +18392,7 @@ mode-next 可以为 `0xFFFF`，也可以在已验证后继链的子形态中非�
 不接收该 root。有后继时 `0x0805AA40` 先把它变成 fresh head；outgoing direct bit
 `0x20` 为零则 `0x0805DBFC` 早退，非零时唯一 active 后继直接重建，多 active 后继在
 automatic/delegated 形态经 `0x0805D8B4` 评分、manual/nondelegated 形态按显式
-`0x080AF594` index 选中，随后摘链重插。linked member、势力首将、资源位或零 active
+`0x080AF594` index 选中，随后摘链重插。linked member、势力首将或零 active
 candidate 不在该子边界内。
 
 后续 root 的无目标城市路径允许 terminal root，也允许只剩一个已验证同 mode 后继的
@@ -18447,8 +18450,8 @@ city `24`；manual root 先结算到 city `22` 后 live 值变为 `107/105`，su
 `[16,179,FFFF]`，后继 selector `r3=[1,1]`，三颗 root 均 mark `1`，三次 pursuit RNG
 连续，结果字节为 `00 02`，route-work 不变。相同两颗 dynamic successor 从
 `0x08058BAC` class-`0` current-root 入口执行时复用同一 `0x08058064` apply tail，结果
-字节为 `01 02`。最后一颗 successor 置 supply bit 的 state-copy fixture 固定整条链、
-结果、单位、RNG 与 route-work 零写。
+字节为 `01 02`。最后一颗 successor 置 supply bit 时按其 live class/side 执行
+`0x0805E2E0`，再完成原有退场与 result tail；父级预演与提交保持相同 RNG 和 route-work。
 
 mixed successor focused matrix 的 tag/single 两个双后继 case 固定同一 class-`3`
 ring 的 fresh-head 序列 `[16,179,FFFF]` 和后继 `r3=[1,1]`。dynamic→tag-`0x0A`
@@ -18459,7 +18462,7 @@ ring 的 fresh-head 序列 `[16,179,FFFF]` 和后继 `r3=[1,1]`。dynamic→tag-
 写为自身势力。dynamic→no-city 覆盖 terminal ordinary、terminal force-head 和
 nonterminal ordinary→terminal ordinary：无城项不 action-end、不 pursuit、不推进 RNG，
 分别复用 `0x08057A20 -> 0x0805E788` 的 ordinary/force-head 下层；末项 supply bit
-`0x0040` 由父级预演保证首 root、全部 successor、result、RNG 和 route-work 零写。
+`0x0040` 进入同一资源转移 tail，父级预演保证整条链的提交结果与 RNG 次序一致。
 
 父级 focused raw fixture 固定两组三候选输入。首 root 选择 index `0` 时候选
 `[first,middle,last]` 保持该 fresh-head 顺序；首 root 选择 index `1` 后顺序变为
@@ -18482,9 +18485,9 @@ owned 链、occupancy、init-work 和两次 RNG 次序都有 focused 差分，ro
 首 root 仍 mark `1` 并结算，successor action-end 后进入 terminal ordinary-root
 `0x0805E618`，mode `3` head 清空、ordinary retired mode `0` head 写为 successor，
 目标城市 owned 链只接收首 root，最终仍写 `00 02`。两次 `0x08071468` 的参数依次为
-`100/0`，seed 顺序不变。给该 successor 置 supply bit `0x0040` 时，父级 copy preflight 在真实首
-root 写入前失败，runtime-A/B、city、battle/init/global、单位投影、result、RNG 与
-route 全部零变化。另把仍有唯一 successor 的首 root 改成 mark `0`，则先 action-end
+`100/0`，seed 顺序不变。给该 successor 置 supply bit `0x0040` 时，来源/对侧 food
+`432/200` 经 `0x0805E2E0` 变为 `0/632`，随后完成原有 runtime-B、battle/init、result
+写入，route 与 RNG 次序不变。另把仍有唯一 successor 的首 root 改成 mark `0`，则先 action-end
 并执行 ordinary-root exit；outgoing direct bit `0x20` 非零时，`0x0805DBFC` 把唯一
 successor 置为 fresh active head、重建 init entry，并清其 runtime-B `+0x08 bit0x0400`。
 后续无目标城市的 ordinary root 若 direct bit `0x20` 为零，也由 `0x0805AA40` 把唯一
@@ -18499,8 +18502,8 @@ city `24`；首 root 先退入 city `22`，`0x0805E820 -> 0x080A87C4` 把其 raw
 两名 root 都以 mark `1` 结算，最终 city `22` raw metric 为 `114`，city `24` 保持
 `105`，RNG 仍恰为两次 `rand(100)`，route-work 不变，结果为 `00 02`。实现记录
 preflight target `24` 与 live target `22`，明确不缓存计划。把 successor 改成 mark
-`0` 并置 supply bit `0x0040` 时，dynamic state-copy 预演在真实首 root 写入前失败，
-runtime-A/B、city、battle/init/global、单位投影、result、RNG 与 route 全部零变化。
+`0` 并置 supply bit `0x0040` 时，来源/对侧 food `876/9500` 最终为 `0/9999`，证明
+`0x0803DA58` 的接收侧饱和上限；dynamic selector 仍按 live raw 重算，RNG 与 route 不变。
 
 不同 owner/no-city focused raw fixture 使用同一 class-3 ring `187 -> 16`，只把
 successor 的 runtime-A/object owner 改为攻方 owner，并把当前城的全部邻城设为首
@@ -18510,8 +18513,8 @@ successor 后，`r3=1` 的候选数为零，在 `0x08057CB8` 进入
 或 RNG；坐标、兵力、readiness 清零，mode `3` head 清空并插入 ordinary retired
 mode `0`，所选城市只接收首 root，结果仍为 `00 02`。整条父链只消耗首 root 的一次
 `rand(100)`，route-work 不变。给 different-owner successor 置 supply bit `0x0040`
-时，父级预演在真实首 root 写入前失败，runtime-A/B、city、battle/init/global、单位
-投影、result、RNG 与 route 全部零变化。
+时，资源来源仍由 successor 自身 class 经 `0x0803FF80` 决定，不借用首 root owner；
+focused fixture 的 `245/500` 变为 `0/745`，其余退场/result 与 RNG 次序保持原链语义。
 
 同一控制链的 tag `0x0F` 中立空城也已用连续 focused fixture 闭合。当前战场城市
 `23` 的原生邻接顺序为 `[22,24,25,26]`；过滤掉 enemy city `22` 后，selector 表是
@@ -18572,8 +18575,9 @@ route、结果与 RNG 差分；member mark `0` 的 linked detach/retired-tail ap
 当前 Python 还严格接入会改变 gameplay 状态的 bit `0x20` 非零父分支：selected
 class 可为 `1/2/3/4/5`，actor 是该 mode 当前 root，owner-human gate 为假、linked-root
 delegated bit `0x10` 非零，或由人工 selector 提供精确返回。邻城没有本方/中立候选时，
-actor 由 live `0x08009040` 决定走所属势力首将或 ordinary-root apply，supply-carry
-bit `0x0040` 必须清零。同侧 support mode `1/2/4/5` 可为空，也可包含严格
+actor 由 live `0x08009040` 决定走所属势力首将或 ordinary-root apply；supply-carry
+bit `0x0040` 由对应 lower apply 按本节闭合的 `0x0805E2E0`/linked-transfer 规则处理。
+同侧 support mode `1/2/4/5` 可为空，也可包含严格
 `0x08057F54` 已接受的自动/委任或人控非委任 active/inactive root。执行顺序为：
 
 ```text
@@ -18594,7 +18598,7 @@ bytes `+5/+6`；只有 force-head 下层写 battle `+0x08` side-completion bit�
 preflight 保证 support 的后段失败不会留下 primary 部分写入，且不改变 RNG/route
 次序。support mode `1/2/4/5` 的 human/nondelegated city selector、linked-group
 member-first writeback 与 ordinary mark-0 多后继人工选择已闭合；该父链中的 dynamic
-metric 后转 stable/tag-`0x0A`/无城等 mixed successor 已闭合。supply-carry 与同一
+metric 后转 stable/tag-`0x0A`/无城等 mixed successor 以及 supply-carry 已闭合。同一
 root 在预检/commit 间改变 selector family 仍显式开放，严格实现会在第一处 gameplay
 写入前拒绝这些边界；零
 active candidate 已判定为原生错误状态（见 DBFC count==0 小节），同样在首写前拒绝。
@@ -18602,7 +18606,7 @@ active candidate 已判定为原生错误状态（见 DBFC count==0 小节），
 #### 无可选退却城市时的通用 group exit：`0x08057A20 -> 0x0805E788`
 
 当前已闭合的严格边界是 `0x08057AA8` 在无目标城分支调用的
-`0x08057A20(root)`，且 runtime-B `+0x1A bit 0x0040` 未置。root 是否为
+`0x08057A20(root)`。root 是否为
 所属势力首将不是入口前提，而是在每次 `0x0805E788` 内由 `0x08009040` 决定
 force-head 或 ordinary lower apply。`0x08057A20` 的全 ROM direct caller 只有
 `0x08057CB8`、`0x08057CD2`。它先调用 `0x0805BD18(root)`；结果等于 `1` 时
@@ -18621,6 +18625,65 @@ runtime-B `+0x0E` 次序对每个 member 调用
   member 都没有进入 `0x0805E5AC/0x0805E618`。`0x0805A708(actor) != 0`
   则是普通非势力首将 root，继续按兵力、`r3` 和 linked-next 分流。
 - `r2 != 0` 的 `0x0805DBA4/0x0805DBD0` 前缀属于另一边界，不能由这里代替。
+
+##### 退场供粮转移：`0x0805C0DC(actor) -> 0x0805E2E0`
+
+`0x0805E2E0..0x0805E3FC` 共 `0x11C` 字节，SHA-256 为
+`4cdc7fb01e3de269dde351f32f4386470ec89c7544d0b6a6dac5d7959d73e63e`。
+入口参数为 `r0=u16 actor`、`r1=u8 destination_mode`、`r2=u16 control`；全 ROM
+direct caller 严格为：
+
+```text
+0x0805E4B0  0x0805E4F0  0x0805E60C
+0x0805E698  0x0805EFC4  0x0805F07A
+```
+
+完整 BL 序列为：
+
+```text
+E2FC C0DC  E318 BC24  E324 DBA4  E330 DBD0  E33A BD18
+E348 3DA04 E366 3DAB0 E382 3DA58 E38C C5DC E39E 401F4
+E3B4 406C4 E3BC 7F5B0 E3DE 406C4 E3E6 7F5B0 E3EA B1590
+```
+
+其中 `3DA04/3DAB0/3DA58` 分别补全为
+`0x0803DA04/0x0803DAB0/0x0803DA58`。准确状态机如下：
+
+1. `0x0805C0DC(actor)` 直接读取 actor 自身 runtime-B `+0x1A bit 0x0040`，不解析
+   linked root；位清零时立即返回，零 gameplay 写入。
+2. 位已置且 `r2 != 0` 时，先以 `0x0805BC24(actor)` 得 source mode，调用
+   `0x0805DBA4(source_mode,2)`，再调用 `0x0805DBD0(destination_mode,1)`。
+   两者经 `0x0805DB20` 只访问 mode ring 中 flags `bit 0x0008`、兵力非零的 active
+   root：来源 `B15` 饱和减 `2`，目标 `B15` 以 `100` 为上限加 `1`。这套前缀不调用
+   RNG，也不写 route-work。
+3. `0x0805BD18(actor)` 决定来源 side；`0x0803DA04(side)` 取得该 side 的全部
+   side-local food。food 为零时立即返回；非零时 `0x0803DAB0(side,food)` 饱和减去
+   全量，再由 `0x0803DA58(side^1,food)` 把同一 u16 数量加到对侧，上限为 `9999`。
+   本函数不读取或搬运 gold，不按兵力、城市或 owner 比例折算，也不产生 fallback。
+4. `0x0805E2E0` 不清 bit `0x0040`。无 replacement 的退场路径稍后由
+   `0x0805E080` 覆盖 retired flags，因而在那里清除旧供粮位。
+5. food 非零时才进入呈现：若 `0x0805C5DC(actor)==0` 且
+   `0x080401F4(destination_mode)!=0`，使用文字指针 `0x080E346C`，按 actor side 格式化
+   `「%s軍の兵糧を\n奪いました！」`；否则使用 `0x080E3488`，按对侧格式化
+   `「%s軍に兵糧を\n奪われました！」`。两支都经
+   `0x080406C4 -> 0x0807F5B0 -> 0x080B1590`；这是玩家可见呈现，不改变资源结果。
+
+linked replacement 必须与上述 direct call 区分。`0x0805E618` 在 linked-next 非
+`0xFFFF` 时于 `0x0805E682` 调 `0x0805DD80` 后直接跳到 `0x0805E6C6`，不会执行
+`0x0805E698 -> 0x0805E2E0`。`0x0805DD80` 在 `0x0805DF24` 测 outgoing 的
+`0x0040`，命中后于 `0x0805DF3A` 调 `0x0805C08C(replacement,1)`；因此 supply bit
+转给 replacement，side-local food 当下不变。force-head 的 replacement 分支同样于
+`0x0805E49A` 调 `0x0805DD80` 后跳过 `0x0805E4B0`。只有没有 replacement 的
+ordinary/force-head 分支才立即搬粮。
+
+最小 Unicorn 直接执行本体并 hook 上述 helper，固定了以下差分：bit 清零时只调用
+`C0DC`；bit 置位而 food 为零时调用到 `BD18/DA04` 后零写；food `600/9800` 时变为
+`0/9999`；`r2=1` 时先观察 `BC24 -> DBA4(source,2) -> DBD0(destination,1)`，再做同一
+资源转移；两种呈现分支分别取得 `0x080E346C/0x080E3488` 与对应 side。Python focused
+fixture 另固定来源 `B15 65 -> 63`、目标 `100 -> 100`、零兵力来源保持 `B15 65` 且只对
+有兵力目标执行 `100 -> 100`、零 food 不写资源，ordinary、
+force-head、零/正兵力、dynamic successor、different-owner successor、support ring 和
+linked replacement 均保持原生 RNG、route-work、runtime-A 与 battle global 边界。
 
 #### 普通非势力首将 root：`0x0805E788 -> 0x0805E6D0 -> 0x0805E5AC/0x0805E618`
 
@@ -18661,8 +18724,8 @@ mode-ring 摘除路径。`r3 != 0` 只在无 linked successor 的 `0x0805E618`
 传给 `0x0805E5AC/0x0805E618` 下层。
 
 当前严格 Python 闭合范围为 `r2=r3=0`、actor 是 self-root 且不是
-`0x08009040` 势力首将、actor 是 source mode 当前 head、且
-`+0x1A bit 0x0040` 清零。无 linked member 时，`+0x0C mode-next` 可以是
+`0x08009040` 势力首将、actor 是 source mode 当前 head。无 linked member 时，
+`+0x0C mode-next` 可以是
 `0xFFFF`，也可以指向已验证的同 mode self-root；零兵力固定走
 `0x0805E5AC`，正兵力固定走 `0x0805E618 -> 0x0805E2E0`。有 linked member
 时另按下文的严格 replacement-root 边界处理；该边界要求正兵力、所有既有同 mode
@@ -18670,8 +18733,8 @@ mode-ring 摘除路径。`r3 != 0` 只在无 linked successor 的 `0x0805E618`
 manual/nondelegated 分支要求显式 `0x080BFF08 index 0/1`；replacement 插回后若
 `0x0805DBFC` 形成多个 active candidate，manual/nondelegated 分支还要求独立的
 `0x080AF594` 候选表 index。
-无 linked member 且
-供粮位清零时，两种兵力分支的 root 退场结果相同：
+无 linked member 时，两种兵力分支共享同一个 `0x0805E2E0` 供粮 apply；除资源外，
+root 退场结果相同：
 
 - `0x0805AA40` 从 source active ring 摘除 actor；无后继时 head 写成
   `0xFFFF`，有后继时先写成 actor 原 `+0x0C`，并通过
@@ -18690,8 +18753,9 @@ mark `0` 接到上述严格 apply：所有 linked member 必须先由 mark `0` �
 `0x0805E788 -> 0x0805AC1C` 或 mark `1` 的 `0x0805EA54` 摘离，root 才能最后
 进入 `0x0805E5AC/0x0805E618`。focused fixture 固定 action-end 先把 readiness
 `7 -> 0`，随后 root apply 更新 active ring、写 retired ring。初始 linked group 已由
-member-first writeback 清空，root 只进入普通 `0x0805AA40/0x0805DBFC`。资源位或
-`r2/r3 != 0` 仍在首个写入前拒绝，不改选目标城也不补 fallback。独立
+member-first writeback 清空，root 只进入普通 `0x0805AA40/0x0805DBFC`。供粮位按
+`0x0805E2E0` 执行；`r2/r3 != 0` 的完整 outer apply 仍在首个写入前拒绝，不改选目标城
+也不补 fallback。独立
 `0x0805E788` caller 在 root 仍带 linked-next 时可到达的 replacement 路径按下文边界
 处理，不能倒推到 `0x080572A0` 的 root-last caller。
 
@@ -19047,9 +19111,9 @@ E038 D0B78  E04C 35E90  E062 DBFC
 2. outgoing 的 `XY/+0x12 troops/+0x14/+0x15/+0x16 readiness/+0x18` 复制到
    replacement；replacement 自己的 `+0x17` 保留。`0x0805BDD0(selected,1)` 保证
    direct/root bit `0x0008`；outgoing 已置的 action-ended `0x0080`、delegated
-   `0x0010`、`0x0800/0x1000/0x2000` 只按置位方向 OR 到 replacement，不清其原位。
-   supply `0x0040` 也有同类 OR，但它及后续 `0x0805E2E0` 资源语义仍不属于当前
-   Python 边界。
+   `0x0010`、supply `0x0040`、`0x0800/0x1000/0x2000` 只按置位方向 OR 到
+   replacement，不清其原位。该 linked 分支不会立即调用 `0x0805E2E0`，所以 food
+   保持原值；供粮责任随 bit 转到 replacement。
 3. outgoing 的 troops、`+0x14/+0x15` 在 `0x0805DD80` 内先清零。
    `0x0805AA40(outgoing)` 从 active mode ring 摘除并重置其 init entry，随后
    `0x0805A924(replacement)` 把 replacement 插回同 mode ring，并通过
@@ -19159,8 +19223,9 @@ replacement 是所属势力首将时的独立 fixture 固定 `[replacement,succe
 
 Python 严格 apply 当前要求：正兵力、`r2=r3=0`、非势力首将 self-root、一或两名
 隐藏 member、所有既有同 mode successor 都是可见且 raw/object/unit 镜像一致的
-self-root、hidden member 没有 real init entry、supply bit `0x0040` 清零、
-显式 FDD8 raw 位于 `0..0xFFFF`。零值按原生进入 DBFC，任意非零值按原生跳过；
+self-root、hidden member 没有 real init entry、显式 FDD8 raw 位于 `0..0xFFFF`。
+supply bit `0x0040` 可清零或置位；置位时必须只转给 selected replacement 且 food
+零写。FDD8 零值按原生进入 DBFC，任意非零值按原生跳过；
 manual/nondelegated 的两名 linked member 必须提供显式原生
 `0x080BFF08 index 0/1`；DBFC 有多个 active candidate 时还必须提供独立的
 `0x080AF594` 候选表 index，不得默认选择。
@@ -19193,8 +19258,9 @@ replacement/remaining linked member、occupancy、retired ring、runtime-B chang
    `0x0805DBA4(source_mode, 10)` 扫 active ring；每个 runtime-B flags
    `bit 0x0008` 的 active root 都由 `0x0805AFA8` 对 `+0x15` 做饱和减 `10`。
    root 兵力非零时走 `0x0805E480`；兵力为零且 `r3=0` 时走
-   `0x0805E4E4 -> 0x0805E2E0`。在当前 `r2=r3=0`、`+0x1A bit 0x0040` 未置边界，
-   两条分支最终形成相同的持久退场状态；二者均已用独立 raw fixture 固定。
+   `0x0805E4E4 -> 0x0805E2E0`。当前 `r2=r3=0` 边界中，两条分支都在无 linked
+   replacement 时执行同一供粮转移，并形成相同的其余持久退场状态；供粮位清零/置位、
+   零/正兵力均有独立 raw fixture。
 3. `0x0805AA40` 从 active ring 通用摘除 root，并通过
    `0x080BB1E4(root, *(u16*)0x0201CE48)` 重置 battle-init entry；
    `0x0805E080(root, destination_mode)` 改 mode，`0x0805CF0C` 执行同类单位清理，
@@ -19221,6 +19287,7 @@ replacement/remaining linked member、occupancy、retired ring、runtime-B chang
 |---|---|
 | `0x08057A20..0x08057AA8` | `c5c4217c368087d4274edcead35aebdb9ef7b65c53bdf6889c2ebded5a52b2f3` |
 | `0x0805E788..0x0805E820` | `48bd88f1a330a1cf32d8dd41e3d42d593b4e5504b6d57633eda13dc579b6bc89` |
+| `0x0805E2E0..0x0805E3FC` | `4cdc7fb01e3de269dde351f32f4386470ec89c7544d0b6a6dac5d7959d73e63e` |
 | `0x0805E3FC..0x0805E5AC` | `528c9a8b0a2e0638144f89bead9ebecbb6e9a9a0f166001fea5629b0c6447f55` |
 | `0x0805E5AC..0x0805E618` | `0c6feef3a6c27a90f1d7cc3bd6da27fc2b06b51e1e21a9b79ddb064e9fd88731` |
 | `0x0805E618..0x0805E6D0` | `2568ea818536c355db4962b22249331014c37cab7cf5a2eaa8da9a97f6586cdc` |
@@ -19251,8 +19318,9 @@ Python 由通用 `_battle_no_city_group_exit_apply_08057a20()` 对 live root 执
 `gba_battle_force_head_no_city_group_exit_08057a20()`，ordinary 子支严格按 linked
 member-first、root-last 调用既有 `0x0805E6D0/0x0805E5AC/0x0805E618` apply。两支都在
 任何真实写入前验证 raw/object/BattleUnit 镜像、linked/active/retired 链、mode、scene
-flag 和供粮位；ordinary group 还在 state copy 上预演完整成员顺序。循环、重叠、缺失
-镜像、runtime-B `+0x1A bit 0x0040` 已置或未闭合形态均硬失败且零部分写入。
+flag 与 side-local food raw；ordinary group 还在 state copy 上预演完整成员顺序。
+循环、重叠、缺失镜像或其余未闭合形态均硬失败且零部分写入；bit `0x0040` 本身不再是
+拒绝条件。
 `battle_gameplay_audit.py` 的 focused fixture 覆盖 mode 0/3、单 root、一个/两个
 member、active 链头/中段、既有退场链、scene flag 两值、init entry reset、
 其他 active root `+0x15: 0x32 -> 0x28`，并逐项断言 runtime-A、全局、RNG 与
@@ -19261,10 +19329,10 @@ bit `0x20` 非零时的当前 mode、自动/委任或人控非委任同侧 suppo
 已经接入；
 `0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC`
 声明范围也已接入。dynamic→single/tag-`0x0A`/no-city mixed successor 也已接入。
-`0x0805815C` 的同一 root live selector-family 漂移、runtime-B
-`+0x1A bit 0x0040` 资源搬运、
-`r2/r3 != 0`、普通 root 的 supply-carry 与完整战场 COM 仍保持
-开放，不能把本局部闭合表述为战争整体完成。零 active candidate 下游已判定为原生
+`0x0805815C` 的同一 root live selector-family 漂移、`0x0805E788` outer
+`r2/r3 != 0` 参数桥与完整战场 COM 仍保持开放，不能把本局部闭合表述为战争整体完成。
+`0x0805E2E0` 自身的 `r2` 前缀已闭合；这不等于所有传入非零 `r2/r3` 的 caller tail
+都已接入。零 active candidate 下游已判定为原生
 错误状态（见 DBFC count==0 小节），严格实现在真实首写前拒绝。
 
 ---
