@@ -543,6 +543,17 @@ GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_GENERIC_SELECTOR_ADDR = 0x080BFF08
 GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_CALLBACK_THUMB = 0x080BD0F1
 GBA_BATTLE_LINKED_SUCCESSOR_MANUAL_TEXT_BUFFER_ADDR = 0x0201059C
 GBA_BATTLE_EXIT_RUNTIME_CLEAR_ADDR = 0x0805CF0C
+GBA_BATTLE_DUEL_RESULT_BRIDGE_ADDR = 0x0802B300
+GBA_BATTLE_DUEL_RESULT_CATEGORY_TEST_CALL_ADDR = 0x0802B360
+GBA_BATTLE_DUEL_CATEGORY7_PREDICATE_ADDR = 0x08007C64
+GBA_BATTLE_DUEL_CATEGORY7_ITEM_TRANSFER_ADDR = 0x0805FB58
+GBA_BATTLE_DUEL_CATEGORY7_DISPATCH_ADDR = 0x0805F198
+GBA_BATTLE_DUEL_CATEGORY7_FORCE_HEAD_ADDR = 0x0805EF18
+GBA_BATTLE_DUEL_CATEGORY7_ORDINARY_ADDR = 0x0805F0EC
+GBA_BATTLE_DUEL_CATEGORY7_FINALIZE_ADDR = 0x0805EED8
+GBA_BATTLE_DUEL_RESOLVER_WRAPPER_ADDR = 0x08046C14
+GBA_BATTLE_OFFICER_CATEGORY_GETTER_ADDR = 0x080071E0
+GBA_BATTLE_OFFICER_CATEGORY_SETTER_ADDR = 0x08007210
 GBA_BATTLE_EXIT_RETIRED_LIST_INSERT_ADDR = 0x0805C71C
 GBA_BATTLE_ACTIVE_MODE_REMOVE_ADDR = 0x0805AA40
 GBA_BATTLE_LINKED_MEMBER_DETACH_ADDR = 0x0805AC1C
@@ -4466,8 +4477,14 @@ def _battle_linked_member_exit_apply_0805e788_r2_r3_zero(
     r2_u16: int = 0,
     r3_u16: int = 0,
     apply_outer_map_sweep_08041028: bool = True,
+    finalize_outgoing_exit_0805e080: bool = True,
 ) -> dict[str, Any]:
-    """Apply the proved non-root ``0x0805E788 -> 0x0805E6D0`` branch."""
+    """Apply ``0x0805AC1C`` and the selected caller-owned continuation.
+
+    E788 continues through ``0x0805E080``.  Duel category-7 cleanup instead
+    calls ``0x0805EED8`` after the detach, so the outgoing member must not be
+    inserted into a retired ring here.
+    """
     oid = int(member_officer_id)
     dest = int(destination_mode)
     scene70 = int(scene_active_0201ce70)
@@ -4587,11 +4604,12 @@ def _battle_linked_member_exit_apply_0805e788_r2_r3_zero(
     successor = read_u16(member_before, 0x0E)
     write_u16(mutable_record(predecessor), 0x0E, successor)
 
+    finalize_e080 = bool(finalize_outgoing_exit_0805e080)
     retired_head_before = read_u16(current_before, 0x1E + dest * 2)
     retired_ids: list[int] = []
     retired_seen: set[int] = set()
     retired_current = retired_head_before
-    while retired_current != 0xFFFF:
+    while finalize_e080 and retired_current != 0xFFFF:
         if retired_current in retired_seen or not 1 <= retired_current <= 400:
             raise ValueError(f'0x0805C71C invalid retired mode-{dest} chain at {retired_current}')
         if retired_current in seen:
@@ -4605,27 +4623,27 @@ def _battle_linked_member_exit_apply_0805e788_r2_r3_zero(
 
     member_after = mutable_record(oid)
     old_x, old_y = int(member_before[0x0A]), int(member_before[0x0B])
-    member_after[0x0A] = 0xFF
-    member_after[0x0B] = 0xFF
-    write_u16(member_after, 0x0C, 0xFFFF)
     write_u16(member_after, 0x0E, 0xFFFF)
-    write_u16(member_after, 0x10, oid)
-    write_u16(member_after, 0x12, 0)
-    member_after[0x14] = 0
-    member_after[0x15] = 0
-    write_u16(member_after, 0x08, read_u16(member_after, 0x08) & ~0x0400)
-    write_u16(member_after, 0x1A, ((source_mode + 1) << 8) | 0x0080)
-
-    if retired_ids:
-        write_u16(mutable_record(retired_ids[-1]), 0x0C, oid)
-        retired_head_after = retired_head_before
-    else:
-        write_u16(current_after, 0x1E + dest * 2, oid)
-        retired_head_after = oid
+    retired_head_after = retired_head_before
+    if finalize_e080:
+        member_after[0x0A] = 0xFF
+        member_after[0x0B] = 0xFF
+        write_u16(member_after, 0x0C, 0xFFFF)
+        write_u16(member_after, 0x10, oid)
+        write_u16(member_after, 0x12, 0)
+        member_after[0x14] = 0
+        member_after[0x15] = 0
+        write_u16(member_after, 0x08, read_u16(member_after, 0x08) & ~0x0400)
+        write_u16(member_after, 0x1A, ((source_mode + 1) << 8) | 0x0080)
+        if retired_ids:
+            write_u16(mutable_record(retired_ids[-1]), 0x0C, oid)
+        else:
+            write_u16(current_after, 0x1E + dest * 2, oid)
+            retired_head_after = oid
 
     battle_after = bytearray(battle_before)
     occupancy_clears: list[dict[str, int]] = []
-    if scene70 == 1 and 0 <= old_x < 20 and 0 <= old_y < 11:
+    if finalize_e080 and scene70 == 1 and 0 <= old_x < 20 and 0 <= old_y < 11:
         occupancy_offset = 0x16 + (old_y * 20 + old_x) * 2
         if read_u16(battle_after, occupancy_offset) == oid:
             write_u16(battle_after, occupancy_offset, 0xFFFF)
@@ -4748,6 +4766,9 @@ def _battle_linked_member_exit_apply_0805e788_r2_r3_zero(
         'entry_addr': GBA_BATTLE_DEFEATED_OFFICER_APPLY_ADDR,
         'branch_addr': GBA_BATTLE_LINKED_MEMBER_EXIT_APPLY_ADDR,
         'args': (oid, dest, r2_i, r3_i),
+        'final_exit_addr': 0x0805E080 if finalize_e080 else None,
+        'alternate_continuation_addr': None if finalize_e080 else 0x0805EED8,
+        'outgoing_retired_0805e080': bool(finalize_e080),
         'officer_id': oid,
         'linked_root_officer_id': root_id,
         'source_mode': source_mode,
@@ -5027,8 +5048,16 @@ def _battle_linked_successor_replacement_apply_0805dd80(
     r3_u16: int = 0,
     allow_force_head_root: bool = False,
     apply_outer_map_sweep_08041028: bool = True,
+    finalize_outgoing_exit_0805e080: bool = True,
 ) -> dict[str, Any]:
-    """Apply ``0x0805E618 -> 0x0805DD80 -> FDD8 gate [-> DBFC] -> E080``."""
+    """Apply ``0x0805DD80`` and its caller-owned continuation.
+
+    Ordinary E788 callers continue through ``0x0805E080``.  The duel
+    category-7 callers at ``0x0805F0A8/0x0805EF18`` instead continue through
+    ``0x0805EED8``; they must retain the outgoing record until ``0x0805CF0C``.
+    ``finalize_outgoing_exit_0805e080=False`` models only that proved alternate
+    continuation and never inserts the outgoing root into a retired ring.
+    """
     root_id = int(root_officer_id)
     dest = int(destination_mode)
     selected_id = int(selection.get('selected_officer_id', 0xFFFF))
@@ -5222,11 +5251,12 @@ def _battle_linked_successor_replacement_apply_0805dd80(
             f'0x0805DD80 BattleUnit linked members {unit_members} differ from raw {tuple(member_ids)}'
         )
 
+    finalize_e080 = bool(finalize_outgoing_exit_0805e080)
     retired_head_before = read_u16(current_before, 0x1E + dest * 2)
     retired_ids: list[int] = []
     retired_seen: set[int] = set()
     retired_current = int(retired_head_before)
-    while retired_current != 0xFFFF:
+    while finalize_e080 and retired_current != 0xFFFF:
         if retired_current in retired_seen or retired_current in seen or not 1 <= retired_current <= 400:
             raise ValueError(f'0x0805C71C invalid retired mode-{dest} chain at {retired_current}')
         retired_seen.add(retired_current)
@@ -5509,21 +5539,22 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         )
         init_after = bytes(dbfc_active_restore['raw'])
 
-    root_work[0x0A] = 0xFF
-    root_work[0x0B] = 0xFF
-    write_u16(root_work, 0x10, root_id)
-    write_u16(root_work, 0x12, 0)
-    root_work[0x14] = 0
-    root_work[0x15] = 0
-    root_work[0x16] = 0
-    write_u16(root_work, 0x08, read_u16(root_work, 0x08) & ~0x0400)
-    write_u16(root_work, 0x1A, ((source_mode + 1) << 8) | 0x0080)
-    if retired_ids:
-        write_u16(mutable_record(retired_ids[-1]), 0x0C, root_id)
-        retired_head_after = int(retired_head_before)
-    else:
-        write_u16(current_after, 0x1E + dest * 2, root_id)
-        retired_head_after = int(root_id)
+    retired_head_after = int(retired_head_before)
+    if finalize_e080:
+        root_work[0x0A] = 0xFF
+        root_work[0x0B] = 0xFF
+        write_u16(root_work, 0x10, root_id)
+        write_u16(root_work, 0x12, 0)
+        root_work[0x14] = 0
+        root_work[0x15] = 0
+        root_work[0x16] = 0
+        write_u16(root_work, 0x08, read_u16(root_work, 0x08) & ~0x0400)
+        write_u16(root_work, 0x1A, ((source_mode + 1) << 8) | 0x0080)
+        if retired_ids:
+            write_u16(mutable_record(retired_ids[-1]), 0x0C, root_id)
+        else:
+            write_u16(current_after, 0x1E + dest * 2, root_id)
+            retired_head_after = int(root_id)
 
     low_before = _low_layer_for_battle(battle)
     low_after = bytes(low_before)
@@ -5732,7 +5763,9 @@ def _battle_linked_successor_replacement_apply_0805dd80(
             if root_is_force_head
             else GBA_BATTLE_ORDINARY_ROOT_POSITIVE_TROOP_EXIT_ADDR
         ),
-        'final_exit_addr': 0x0805E080,
+        'final_exit_addr': 0x0805E080 if finalize_e080 else None,
+        'alternate_continuation_addr': None if finalize_e080 else 0x0805EED8,
+        'outgoing_retired_0805e080': bool(finalize_e080),
         'args': (int(root_id), int(selected_id), int(r2_i)),
         'destination_mode': int(dest),
         'source_mode': int(source_mode),
@@ -5852,9 +5885,7 @@ def _battle_linked_successor_replacement_apply_0805dd80(
         'rng_seed_after': rng_after,
         'rng_changed': rng_before is not None and rng_after is not None and rng_before != rng_after,
         'cursor_visual_helper_08035e90_excluded_zero_cursor_object': True,
-        'excluded_open_branches': (
-            '0x0805E788_r2_r3_nonzero',
-        ),
+        'excluded_open_branches': (),
     }
 
 
@@ -6202,6 +6233,12 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     replacement_scope_0200fdd8_u16: int = 0,
     manual_linked_successor_selector_index_080bff08: int | None = None,
     manual_successor_selector_index_080af594: int | None = None,
+    allow_force_head_root: bool = False,
+    apply_dbfc_0805dbfc: bool = True,
+    apply_supply_transfer_0805e2e0: bool = True,
+    supply_transfer_r2_u16: int = 0,
+    apply_outer_map_sweep_08041028: bool = True,
+    finalize_outgoing_exit_0805e080: bool = True,
 ) -> dict[str, Any]:
     """Apply the proved ordinary-root branch below ``0x0805E788``.
 
@@ -6299,7 +6336,8 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         raise ValueError(f'0x0805E6D0 root {root_id} runtime-B record/table mirrors diverged')
     if read_u16(root_before, 0x10) != root_id:
         raise ValueError(f'0x0805A708 officer {root_id} is not a self-rooted ordinary root')
-    if _battle_ai_is_force_head_officer_08009040(state, root):
+    root_is_force_head = _battle_ai_is_force_head_officer_08009040(state, root)
+    if root_is_force_head and not bool(allow_force_head_root):
         raise ValueError(f'0x0805E788 officer {root_id} routes to force-head 0x0805E3FC')
     if read_u16(root_before, 0x0E) != 0xFFFF:
         selection = _battle_linked_successor_select_0805dac4(
@@ -6331,6 +6369,9 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
                 if manual_successor_selector_index_080af594 is None
                 else int(manual_successor_selector_index_080af594)
             ),
+            allow_force_head_root=bool(allow_force_head_root),
+            apply_outer_map_sweep_08041028=bool(apply_outer_map_sweep_08041028),
+            finalize_outgoing_exit_0805e080=bool(finalize_outgoing_exit_0805e080),
         )
     source_mode = ((read_u16(root_before, 0x1A) >> 8) & 0x07) - 1
     if source_mode not in range(6):
@@ -6400,7 +6441,7 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         prefix_chain_ids.append(chain_current)
         prefix_chain_records[chain_current] = predecessor_raw
         chain_current = raw_next
-    if prefix_chain_ids and outgoing_bit20:
+    if bool(apply_dbfc_0805dbfc) and prefix_chain_ids and outgoing_bit20:
         raise ValueError(
             '0x0805DBFC non-head outgoing root with direct bit 0x20 is not '
             'yet a closed apply boundary; no promotion fallback is permitted'
@@ -6460,7 +6501,9 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
     manual_gate: dict[str, Any] = {}
     delegated_gate: dict[str, Any] = {}
     manual_selector_index_consumed = False
-    promotes_successor = bool(same_mode_successor_present and outgoing_bit20)
+    promotes_successor = bool(
+        apply_dbfc_0805dbfc and same_mode_successor_present and outgoing_bit20
+    )
     if promotes_successor:
         if not active_candidate_ids:
             raise ValueError(
@@ -6533,11 +6576,12 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         else b''
     )
 
+    finalize_e080 = bool(finalize_outgoing_exit_0805e080)
     retired_head_before = read_u16(current_before, 0x1E + dest * 2)
     retired_ids: list[int] = []
     retired_seen: set[int] = set()
     retired_current = int(retired_head_before)
-    while retired_current != 0xFFFF:
+    while finalize_e080 and retired_current != 0xFFFF:
         if retired_current in retired_seen or not 1 <= retired_current <= 400:
             raise ValueError(f'0x0805C71C invalid retired mode-{dest} chain at {retired_current}')
         if retired_current == root_id:
@@ -6577,24 +6621,26 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
             else 0xFFFF,
         )
 
-    if retired_ids:
-        write_u16(mutable_record(retired_ids[-1]), 0x0C, root_id)
-        retired_head_after = int(retired_head_before)
-    else:
-        write_u16(current_after, 0x1E + dest * 2, root_id)
-        retired_head_after = int(root_id)
+    retired_head_after = int(retired_head_before)
+    if finalize_e080:
+        if retired_ids:
+            write_u16(mutable_record(retired_ids[-1]), 0x0C, root_id)
+        else:
+            write_u16(current_after, 0x1E + dest * 2, root_id)
+            retired_head_after = int(root_id)
 
     old_x, old_y = int(root_before[0x0A]), int(root_before[0x0B])
-    root_after[0x0A] = 0xFF
-    root_after[0x0B] = 0xFF
-    write_u16(root_after, 0x0E, 0xFFFF)
-    write_u16(root_after, 0x10, root_id)
-    write_u16(root_after, 0x12, 0)
-    root_after[0x14] = 0
-    root_after[0x15] = 0
-    root_after[0x16] = 0
-    write_u16(root_after, 0x08, read_u16(root_after, 0x08) & ~0x0400)
-    write_u16(root_after, 0x1A, ((source_mode + 1) << 8) | 0x0080)
+    if finalize_e080:
+        root_after[0x0A] = 0xFF
+        root_after[0x0B] = 0xFF
+        write_u16(root_after, 0x0E, 0xFFFF)
+        write_u16(root_after, 0x10, root_id)
+        write_u16(root_after, 0x12, 0)
+        root_after[0x14] = 0
+        root_after[0x15] = 0
+        root_after[0x16] = 0
+        write_u16(root_after, 0x08, read_u16(root_after, 0x08) & ~0x0400)
+        write_u16(root_after, 0x1A, ((source_mode + 1) << 8) | 0x0080)
 
     successor_after: memoryview | None = None
     if promotion_selected_id != 0xFFFF:
@@ -6603,7 +6649,7 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         write_u16(successor_after, 0x1A, read_u16(successor_after, 0x1A) | 0x0020)
 
     occupancy_clears: list[dict[str, int]] = []
-    if scene70 == 1 and 0 <= old_x < 20 and 0 <= old_y < 11:
+    if finalize_e080 and scene70 == 1 and 0 <= old_x < 20 and 0 <= old_y < 11:
         occupancy_offset = 0x16 + (old_y * 20 + old_x) * 2
         if read_u16(battle_after, occupancy_offset) == root_id:
             write_u16(battle_after, occupancy_offset, 0xFFFF)
@@ -6668,37 +6714,38 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         init_after = bytes(successor_init_active_restore['raw'])
 
     low_before = _low_layer_for_battle(battle)
-    if len(low_before) != GBA_BATTLE_CELL_COUNT:
-        raise ValueError('0x08041028 requires the exact 220-byte low terrain layer')
-    template = bytes(GBA_BATTLE_FIXED_DEPLOYMENT_TEMPLATE)
-    if len(template) != GBA_BATTLE_DEPLOYMENT_TEMPLATE_BYTE_COUNT:
-        raise ValueError('0x08041028 fixed deployment template size mismatch')
     low_after = bytes(low_before)
     map_sweep_changes: list[tuple[int, int, int, int]] = []
-    hidden_blockers = _special_terrain_hidden_blockers(battle)
-    occupants = _special_terrain_occupants(state, root_id)
-    template_index = 0
-    for x in range(20):
-        for y in range(11):
-            template_value = int.from_bytes(
-                template[template_index * 2:template_index * 2 + 2],
-                'little',
-            )
-            template_index += 1
-            terrain_value = int(gba_battle_low_code_at(low_after, x, y)) & 0x0F
-            if template_value != 0 or terrain_value == 0:
-                continue
-            predicate = _special_terrain_chain_predicate_0f(
-                low_after,
-                x,
-                y,
-                hidden_blockers=hidden_blockers,
-                occupants=occupants,
-                selected_tag=0,
-            )
-            if bool(predicate.get('ok', False)):
-                low_after, changes = _special_terrain_rewrite_0f_to_0c(low_after, x, y)
-                map_sweep_changes.extend(changes)
+    if apply_outer_map_sweep_08041028:
+        if len(low_before) != GBA_BATTLE_CELL_COUNT:
+            raise ValueError('0x08041028 requires the exact 220-byte low terrain layer')
+        template = bytes(GBA_BATTLE_FIXED_DEPLOYMENT_TEMPLATE)
+        if len(template) != GBA_BATTLE_DEPLOYMENT_TEMPLATE_BYTE_COUNT:
+            raise ValueError('0x08041028 fixed deployment template size mismatch')
+        hidden_blockers = _special_terrain_hidden_blockers(battle)
+        occupants = _special_terrain_occupants(state, root_id)
+        template_index = 0
+        for x in range(20):
+            for y in range(11):
+                template_value = int.from_bytes(
+                    template[template_index * 2:template_index * 2 + 2],
+                    'little',
+                )
+                template_index += 1
+                terrain_value = int(gba_battle_low_code_at(low_after, x, y)) & 0x0F
+                if template_value != 0 or terrain_value == 0:
+                    continue
+                predicate = _special_terrain_chain_predicate_0f(
+                    low_after,
+                    x,
+                    y,
+                    hidden_blockers=hidden_blockers,
+                    occupants=occupants,
+                    selected_tag=0,
+                )
+                if bool(predicate.get('ok', False)):
+                    low_after, changes = _special_terrain_rewrite_0f_to_0c(low_after, x, y)
+                    map_sweep_changes.extend(changes)
 
     affected_ids = (
         {root_id}
@@ -6720,19 +6767,21 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         dict(getattr(battle, 'last_route_build', {}) or {}),
     )
 
-    supply_transfer = _battle_exit_supply_transfer_0805e2e0(
-        state,
-        battle,
-        root_id,
-        dest,
-        0,
-    )
-    supplied_current_raw = bytes(getattr(battle, 'gba_current_city_work_raw', b'') or b'')
-    for food_offset in range(
-        GBA_BATTLE_CURRENT_CITY_WORK_SIDE_FOOD_OFFSET,
-        GBA_BATTLE_CURRENT_CITY_WORK_SIDE_FOOD_OFFSET + 4,
-    ):
-        current_after[food_offset] = supplied_current_raw[food_offset]
+    supply_transfer: dict[str, Any] = {}
+    if apply_supply_transfer_0805e2e0:
+        supply_transfer = _battle_exit_supply_transfer_0805e2e0(
+            state,
+            battle,
+            root_id,
+            dest,
+            int(supply_transfer_r2_u16),
+        )
+        supplied_current_raw = bytes(getattr(battle, 'gba_current_city_work_raw', b'') or b'')
+        for food_offset in range(
+            GBA_BATTLE_CURRENT_CITY_WORK_SIDE_FOOD_OFFSET,
+            GBA_BATTLE_CURRENT_CITY_WORK_SIDE_FOOD_OFFSET + 4,
+        ):
+            current_after[food_offset] = supplied_current_raw[food_offset]
     gba_battle_sync_init_work_raw(state, battle, init_after)
     state.gba_officer_runtime_b_table_raw = bytes(runtime_after)
     battle.gba_current_city_work_raw = bytes(current_after)
@@ -6825,6 +6874,10 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
             else '0x0805E618_positive_troops_no_linked_successor'
         ),
         'args': (root_id, dest, 0, 0),
+        'final_exit_addr': 0x0805E080 if finalize_e080 else None,
+        'alternate_continuation_addr': None if finalize_e080 else 0x0805EED8,
+        'outgoing_retired_0805e080': bool(finalize_e080),
+        'dbfc_call_enabled': bool(apply_dbfc_0805dbfc),
         'source_mode': int(source_mode),
         'destination_mode': int(dest),
         'root_troops_before': int(root_troops_before),
@@ -6912,6 +6965,7 @@ def _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
         ),
         'battle_side_completion_bit_written': False,
         'map_sweep_08041028_changes': tuple(map_sweep_changes),
+        'map_sweep_08041028_called': bool(apply_outer_map_sweep_08041028),
         'route_work_unchanged': route_before == route_after,
         'rng_seed_before': rng_before,
         'rng_seed_after': rng_after,
@@ -7290,6 +7344,777 @@ def gba_battle_defeated_officer_apply_0805e788(
     history.append(dict(trace))
     battle.defeated_officer_apply_0805e788_history = history[-64:]
     state.gba_last_defeated_officer_apply_0805e788 = dict(trace)
+    return trace
+
+
+def _battle_duel_item_transfer_0805fb58(
+    state: Any,
+    loser_officer_id: int,
+    winner_officer_id: int,
+) -> dict[str, Any]:
+    """Execute the 32-slot ``0x0805FB58 -> 0x0805F9A8/0x0805FAF8`` loop."""
+    loser_id = int(loser_officer_id)
+    winner_id = int(winner_officer_id)
+    if not 1 <= loser_id <= 400 or not 1 <= winner_id <= 400:
+        raise ValueError(
+            f'0x0805FB58 requires loser/winner in 1..400, got {loser_id}/{winner_id}'
+        )
+    loser = _get_officer(state, loser_id)
+    winner = _get_officer(state, winner_id)
+    if loser is None or winner is None:
+        raise ValueError('0x0805FB58 requires both materialized officers')
+    runtime_before = bytes(getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b'')
+    if len(runtime_before) != 400 * 0x14:
+        raise ValueError('0x0805FB58 requires the exact 400-record runtime-A table')
+    loser_start = (loser_id - 1) * 0x14
+    winner_start = (winner_id - 1) * 0x14
+    loser_before = bytes(runtime_before[loser_start:loser_start + 0x14])
+    winner_before = bytes(runtime_before[winner_start:winner_start + 0x14])
+    if bytes(getattr(loser, 'gba_runtime_a_raw_record', b'') or b'') != loser_before:
+        raise ValueError(f'0x0805FB58 loser {loser_id} runtime-A mirrors diverged')
+    if bytes(getattr(winner, 'gba_runtime_a_raw_record', b'') or b'') != winner_before:
+        raise ValueError(f'0x0805FB58 winner {winner_id} runtime-A mirrors diverged')
+
+    runtime_after = bytearray(runtime_before)
+    loser_mask_before = int.from_bytes(loser_before[0x04:0x08], 'little')
+    winner_mask_before = int.from_bytes(winner_before[0x04:0x08], 'little')
+    transferred_slots = tuple(
+        slot for slot in range(32) if loser_mask_before & (1 << slot)
+    )
+    winner_mask_after = winner_mask_before | loser_mask_before
+    runtime_after[loser_start + 0x04:loser_start + 0x08] = (0).to_bytes(4, 'little')
+    runtime_after[winner_start + 0x04:winner_start + 0x08] = (
+        winner_mask_after & 0xFFFFFFFF
+    ).to_bytes(4, 'little')
+    loser_after = bytes(runtime_after[loser_start:loser_start + 0x14])
+    winner_after = bytes(runtime_after[winner_start:winner_start + 0x14])
+    state.gba_officer_runtime_a_table_raw = bytes(runtime_after)
+    loser.gba_runtime_a_raw_record = loser_after
+    winner.gba_runtime_a_raw_record = winner_after
+
+    owner_before_raw = getattr(state, 'gba_item_owner_table', {}) or {}
+    owner_before = dict(owner_before_raw) if isinstance(owner_before_raw, Mapping) else {}
+    owner_after = dict(owner_before)
+    for slot in transferred_slots:
+        owner_after[int(slot)] = int(winner_id)
+    state.gba_item_owner_table = owner_after
+    loser_visible_before = int(getattr(loser, 'item_id', -1))
+    winner_visible_before = int(getattr(winner, 'item_id', -1))
+    if loser_visible_before in transferred_slots:
+        loser.item_id = -1
+    if winner_visible_before < 0 and transferred_slots:
+        winner.item_id = int(transferred_slots[0])
+    return {
+        'ok': True,
+        'entry_addr': GBA_BATTLE_DUEL_CATEGORY7_ITEM_TRANSFER_ADDR,
+        'args': (int(loser_id), int(winner_id)),
+        'slot_probe_addr': 0x0805F9A8,
+        'slot_apply_addr': 0x0805FAF8,
+        'slot_scan_order': tuple(range(32)),
+        'transferred_slots': tuple(transferred_slots),
+        'loser_item_mask_before_u32': int(loser_mask_before),
+        'loser_item_mask_after_u32': 0,
+        'winner_item_mask_before_u32': int(winner_mask_before),
+        'winner_item_mask_after_u32': int(winner_mask_after),
+        'visible_item_before': {
+            int(loser_id): int(loser_visible_before),
+            int(winner_id): int(winner_visible_before),
+        },
+        'visible_item_after': {
+            int(loser_id): int(getattr(loser, 'item_id', -1)),
+            int(winner_id): int(getattr(winner, 'item_id', -1)),
+        },
+        'runtime_a_changed_offsets': tuple(
+            index for index, pair in enumerate(zip(runtime_before, runtime_after))
+            if pair[0] != pair[1]
+        ),
+        'runtime_b_writes': (),
+        'battle_global_writes': (),
+        'route_work_writes': (),
+        'rng_calls': (),
+    }
+
+
+def _battle_duel_category7_finalize_0805eed8(
+    state: Any,
+    battle: Any,
+    loser_officer_id: int,
+    winner_officer_id: int,
+    *,
+    scene_active_0201ce70: int,
+) -> dict[str, Any]:
+    """Execute ``0x0805EED8 -> FB58 -> CF0C -> 7210(...,7)``."""
+    loser_id = int(loser_officer_id)
+    winner_id = int(winner_officer_id)
+    scene70 = int(scene_active_0201ce70)
+    if scene70 not in (0, 1):
+        raise ValueError('0x0805CF0C 0x0201CE70 scene word must be 0 or 1')
+    item_transfer = _battle_duel_item_transfer_0805fb58(
+        state,
+        loser_id,
+        winner_id,
+    )
+    loser = _get_officer(state, loser_id)
+    if loser is None:
+        raise ValueError(f'0x0805EED8 loser {loser_id} is not materialized')
+    runtime_before = bytes(getattr(state, 'gba_officer_runtime_b_table_raw', b'') or b'')
+    battle_before = bytes(getattr(battle, 'gba_current_battle_work_raw', b'') or b'')
+    runtime_a_before_category = bytes(
+        getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b''
+    )
+    if len(runtime_before) != 400 * 0x1C:
+        raise ValueError('0x0805CF0C requires the exact 400-record runtime-B table')
+    if len(battle_before) != 0x1F8:
+        raise ValueError('0x0805CF0C requires exact 0x0200F450 battle work')
+    if len(runtime_a_before_category) != 400 * 0x14:
+        raise ValueError('0x08007210 requires the exact 400-record runtime-A table')
+    start = (loser_id - 1) * 0x1C
+    before_record = bytes(runtime_before[start:start + 0x1C])
+    if bytes(getattr(loser, 'gba_runtime_b_raw_record', b'') or b'') != before_record:
+        raise ValueError(f'0x0805CF0C loser {loser_id} runtime-B mirrors diverged')
+    source_mode = ((int.from_bytes(before_record[0x1A:0x1C], 'little') >> 8) & 7) - 1
+    if source_mode not in range(6):
+        raise ValueError(f'0x0805CF0C loser {loser_id} has invalid class {source_mode}')
+    was_self_rooted = int.from_bytes(before_record[0x10:0x12], 'little') == loser_id
+    runtime_after = bytearray(runtime_before)
+    record = memoryview(runtime_after)[start:start + 0x1C]
+    old_x, old_y = int(before_record[0x0A]), int(before_record[0x0B])
+    if was_self_rooted:
+        record[0x16] = 0
+    record[0x0A] = 0xFF
+    record[0x0B] = 0xFF
+    record[0x12:0x14] = (0).to_bytes(2, 'little')
+    record[0x14] = 0
+    record[0x15] = 0
+    record[0x10:0x12] = int(loser_id).to_bytes(2, 'little')
+    record[0x1A:0x1C] = ((((source_mode + 1) << 8) | 0x0080) & 0xFFFF).to_bytes(2, 'little')
+
+    battle_after = bytearray(battle_before)
+    occupancy_clears: list[dict[str, int]] = []
+    if scene70 == 1 and 0 <= old_x < 20 and 0 <= old_y < 11:
+        occupancy_offset = 0x16 + (old_y * 20 + old_x) * 2
+        occupant = int.from_bytes(
+            battle_after[occupancy_offset:occupancy_offset + 2],
+            'little',
+        )
+        if occupant == loser_id:
+            battle_after[occupancy_offset:occupancy_offset + 2] = (0xFFFF).to_bytes(2, 'little')
+            occupancy_clears.append({
+                'officer_id': int(loser_id),
+                'x': int(old_x),
+                'y': int(old_y),
+                'battle_work_offset': int(occupancy_offset),
+            })
+
+    runtime_a_after = bytearray(runtime_a_before_category)
+    a_start = (loser_id - 1) * 0x14
+    status_before = int.from_bytes(runtime_a_after[a_start + 0x10:a_start + 0x12], 'little')
+    status_after = (status_before & 0xFFF0) | 7
+    runtime_a_after[a_start + 0x10:a_start + 0x12] = status_after.to_bytes(2, 'little')
+    state.gba_officer_runtime_b_table_raw = bytes(runtime_after)
+    state.gba_officer_runtime_a_table_raw = bytes(runtime_a_after)
+    battle.gba_current_battle_work_raw = bytes(battle_after)
+    state.gba_last_battle_current_battle_work = bytes(battle_after)
+    after_record = bytes(runtime_after[start:start + 0x1C])
+    loser.gba_runtime_b_raw_record = after_record
+    loser.gba_runtime_a_raw_record = bytes(runtime_a_after[a_start:a_start + 0x14])
+    loser.battle_runtime_x = 0xFF
+    loser.battle_runtime_y = 0xFF
+    loser.linked_root_officer_id = int(loser_id)
+    loser.battle_runtime_b12 = 0
+    loser.unit_soldiers = 0
+    loser.battle_runtime_b14 = 0
+    loser.battle_runtime_b15 = 0
+    loser.battle_runtime_b16 = int(after_record[0x16])
+    loser.battle_runtime_b17 = int(after_record[0x17])
+    loser.battle_runtime_b18 = int(after_record[0x18])
+    loser.battle_runtime_flags1a = int.from_bytes(after_record[0x1A:0x1C], 'little')
+    loser.battle_entry_battle_class = int(source_mode)
+    loser.item_flags = int(status_after)
+    loser_unit = _find_unit(battle, loser_id)
+    if loser_unit is not None:
+        loser_unit.x = 0xFF
+        loser_unit.y = 0xFF
+        loser_unit.soldiers = 0
+        loser_unit.runtime_readiness_byte = int(after_record[0x16])
+        loser_unit.linked_root_officer_id = int(loser_id)
+        loser_unit.battle_runtime_flags1a = int(loser.battle_runtime_flags1a)
+        loser_unit.entry_battle_class = int(source_mode)
+    return {
+        'ok': True,
+        'entry_addr': GBA_BATTLE_DUEL_CATEGORY7_FINALIZE_ADDR,
+        'args': (int(loser_id), int(winner_id)),
+        'item_transfer_0805fb58': dict(item_transfer),
+        'runtime_clear_0805cf0c': {
+            'addr': GBA_BATTLE_EXIT_RUNTIME_CLEAR_ADDR,
+            'was_self_rooted_0805a708': bool(was_self_rooted),
+            'readiness_cleared_0805b070': bool(was_self_rooted),
+            'xy_before': (int(old_x), int(old_y)),
+            'xy_after': (0xFF, 0xFF),
+            'occupancy_clears_0803e078': tuple(occupancy_clears),
+            'troops_after': 0,
+            'b14_after': 0,
+            'b15_after': 0,
+            'linked_root_after': int(loser_id),
+            'class_preserved_0805bc24_0805bc70': int(source_mode),
+            'action_ended_0805c10c': True,
+        },
+        'category_set_08007210': {
+            'addr': GBA_BATTLE_OFFICER_CATEGORY_SETTER_ADDR,
+            'before_u16': int(status_before),
+            'after_u16': int(status_after),
+            'low_nibble_after': 7,
+        },
+        'runtime_a_changed_offsets': tuple(
+            index for index, pair in enumerate(zip(runtime_a_before_category, runtime_a_after))
+            if pair[0] != pair[1]
+        ),
+        'runtime_b_changed_offsets': tuple(
+            index for index, pair in enumerate(zip(runtime_before, runtime_after))
+            if pair[0] != pair[1]
+        ),
+        'current_battle_work_changed_offsets': tuple(
+            index for index, pair in enumerate(zip(battle_before, battle_after))
+            if pair[0] != pair[1]
+        ),
+        'rng_calls': (),
+        'route_work_writes': (),
+    }
+
+
+def _battle_duel_category7_alternate_apply_0805f198(
+    state: Any,
+    battle: Any,
+    loser_officer_id: int,
+    winner_officer_id: int,
+    *,
+    scene_active_0201ce48: int,
+    scene_active_0201ce70: int,
+    manual_linked_successor_selector_index_080bff08: int | None = None,
+    manual_successor_selector_index_080af594: int | None = None,
+    force_head_retreat_followup_08058e88: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Execute the category-7 branch below ``0x0802B360``."""
+    loser_id = int(loser_officer_id)
+    winner_id = int(winner_officer_id)
+    scene48 = int(scene_active_0201ce48)
+    scene70 = int(scene_active_0201ce70)
+    if scene48 not in (0, 1) or scene70 not in (0, 1):
+        raise ValueError('0x0805F198 scene words must each be 0 or 1')
+    if state is None or battle is None or getattr(state, 'battle', battle) is not battle:
+        raise ValueError('0x0805F198 requires the active GameState/BattleState pair')
+    loser = _get_officer(state, loser_id)
+    winner = _get_officer(state, winner_id)
+    if loser is None or winner is None:
+        raise ValueError('0x0805F198 requires materialized loser and winner')
+    runtime_a_entry = bytes(getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b'')
+    runtime_b_entry = bytes(getattr(state, 'gba_officer_runtime_b_table_raw', b'') or b'')
+    current_entry = bytes(getattr(battle, 'gba_current_city_work_raw', b'') or b'')
+    battle_entry = bytes(getattr(battle, 'gba_current_battle_work_raw', b'') or b'')
+    init_entry = bytes(getattr(battle, 'battle_template_init_block', b'') or b'')
+    global_entry = bytes(getattr(state, 'gba_global_02013500_raw', b'') or b'')
+    route_entry = (
+        tuple(getattr(battle, 'route_score_grid', ()) or ()),
+        tuple(getattr(battle, 'route_reverse_dir_buffer', ()) or ()),
+        dict(getattr(battle, 'route_work_snapshot', {}) or {}),
+        dict(getattr(battle, 'last_route_build', {}) or {}),
+    )
+    rng_before = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    if len(runtime_a_entry) != 400 * 0x14 or len(runtime_b_entry) != 400 * 0x1C:
+        raise ValueError('0x0805F198 requires exact runtime-A/runtime-B tables')
+    loser_a_start = (loser_id - 1) * 0x14
+    if (int.from_bytes(runtime_a_entry[loser_a_start + 0x10:loser_a_start + 0x12], 'little') & 0x0F) != 7:
+        raise ValueError('0x0805F198 is reachable only when 0x08007C64(loser) returns 1')
+
+    first_items = _battle_duel_item_transfer_0805fb58(state, loser_id, winner_id)
+    runtime_now = bytes(getattr(state, 'gba_officer_runtime_b_table_raw', b'') or b'')
+    loser_b_start = (loser_id - 1) * 0x1C
+    winner_b_start = (winner_id - 1) * 0x1C
+    loser_raw = bytes(runtime_now[loser_b_start:loser_b_start + 0x1C])
+    winner_raw = bytes(runtime_now[winner_b_start:winner_b_start + 0x1C])
+    loser_class = ((int.from_bytes(loser_raw[0x1A:0x1C], 'little') >> 8) & 7) - 1
+    winner_class = ((int.from_bytes(winner_raw[0x1A:0x1C], 'little') >> 8) & 7) - 1
+    if loser_class not in range(6) or winner_class not in range(6):
+        raise ValueError('0x0805F198 requires valid loser/winner battle classes')
+    outer_source = _battle_mode_b15_adjust_0805dba4_0805dbd0(
+        state,
+        battle,
+        loser_class,
+        3,
+        subtract=True,
+        label='0x0805F198 -> 0x0805DBA4(loser_class,3)',
+    )
+    outer_destination = _battle_mode_b15_adjust_0805dba4_0805dbd0(
+        state,
+        battle,
+        winner_class,
+        2,
+        subtract=False,
+        label='0x0805F198 -> 0x0805DBD0(winner_class,2)',
+    )
+    loser = _get_officer(state, loser_id)
+    loser_raw = bytes(getattr(loser, 'gba_runtime_b_raw_record', b'') or b'')
+    linked_root_id = int.from_bytes(loser_raw[0x10:0x12], 'little')
+    is_root = linked_root_id == loser_id
+    linked_next = int.from_bytes(loser_raw[0x0E:0x10], 'little')
+    force_head = bool(_battle_ai_is_force_head_officer_08009040(state, loser))
+    lower: dict[str, Any]
+    force_penalty: dict[str, Any] = {}
+    supply_transfer: dict[str, Any] = {}
+    troop_merge: dict[str, Any] = {}
+    selection: dict[str, Any] = {}
+    force_followup: dict[str, Any] = {}
+    extra_force_items: dict[str, Any] = {}
+    if force_head:
+        if not is_root:
+            raise ValueError('0x08009040 force head must be self-rooted before 0x0805EF18')
+        force_penalty = _battle_mode_b15_adjust_0805dba4_0805dbd0(
+            state,
+            battle,
+            loser_class,
+            10,
+            subtract=True,
+            label='0x0805EF18 -> 0x0805DBA4(loser_class,10)',
+        )
+        if linked_next != 0xFFFF:
+            selection = _battle_linked_successor_select_0805dac4(
+                state,
+                battle,
+                loser_id,
+                manual_selector_index_080bff08=manual_linked_successor_selector_index_080bff08,
+            )
+            lower = _battle_linked_successor_replacement_apply_0805dd80(
+                state,
+                battle,
+                loser_id,
+                winner_class,
+                selection,
+                scene_active_0201ce48=scene48,
+                scene_active_0201ce70=scene70,
+                replacement_scope_0200fdd8_u16=1,
+                r2_u16=1,
+                r3_u16=0,
+                allow_force_head_root=True,
+                apply_outer_map_sweep_08041028=False,
+                finalize_outgoing_exit_0805e080=False,
+            )
+            branch = 'force_head_linked_replacement_0805ef18_0805dd80'
+        else:
+            supply_transfer = _battle_exit_supply_transfer_0805e2e0(
+                state,
+                battle,
+                loser_id,
+                winner_class,
+                1,
+            )
+            troop_merge = _battle_troop_merge_0805d5c8(state, battle, loser_id)
+            lower = _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+                state,
+                battle,
+                loser_id,
+                winner_class,
+                scene_active_0201ce48=scene48,
+                scene_active_0201ce70=scene70,
+                allow_force_head_root=True,
+                apply_dbfc_0805dbfc=False,
+                apply_supply_transfer_0805e2e0=False,
+                apply_outer_map_sweep_08041028=False,
+                finalize_outgoing_exit_0805e080=False,
+            )
+            branch = 'force_head_no_linked_0805ef18_0805f048_without_dbfc'
+    elif is_root:
+        if linked_next != 0xFFFF:
+            selection = _battle_linked_successor_select_0805dac4(
+                state,
+                battle,
+                loser_id,
+                manual_selector_index_080bff08=manual_linked_successor_selector_index_080bff08,
+            )
+            lower = _battle_linked_successor_replacement_apply_0805dd80(
+                state,
+                battle,
+                loser_id,
+                winner_class,
+                selection,
+                scene_active_0201ce48=scene48,
+                scene_active_0201ce70=scene70,
+                replacement_scope_0200fdd8_u16=0,
+                manual_successor_selector_index_080af594=manual_successor_selector_index_080af594,
+                r2_u16=1,
+                r3_u16=0,
+                apply_outer_map_sweep_08041028=False,
+                finalize_outgoing_exit_0805e080=False,
+            )
+            branch = 'ordinary_root_linked_replacement_0805f0a8_0805dd80'
+        else:
+            supply_transfer = _battle_exit_supply_transfer_0805e2e0(
+                state,
+                battle,
+                loser_id,
+                winner_class,
+                1,
+            )
+            troop_merge = _battle_troop_merge_0805d5c8(state, battle, loser_id)
+            lower = _battle_ordinary_root_exit_apply_0805e788_r2_r3_zero(
+                state,
+                battle,
+                loser_id,
+                winner_class,
+                scene_active_0201ce48=scene48,
+                scene_active_0201ce70=scene70,
+                manual_successor_selector_index_080af594=manual_successor_selector_index_080af594,
+                apply_supply_transfer_0805e2e0=False,
+                apply_outer_map_sweep_08041028=False,
+                finalize_outgoing_exit_0805e080=False,
+            )
+            branch = 'ordinary_root_no_linked_0805f048_with_dbfc'
+    else:
+        if manual_linked_successor_selector_index_080bff08 is not None or manual_successor_selector_index_080af594 is not None:
+            raise ValueError('0x0805F0EC linked-member branch reads no successor selector')
+        lower = _battle_linked_member_exit_apply_0805e788_r2_r3_zero(
+            state,
+            battle,
+            loser_id,
+            winner_class,
+            scene_active_0201ce70=scene70,
+            r2_u16=1,
+            r3_u16=0,
+            apply_outer_map_sweep_08041028=False,
+            finalize_outgoing_exit_0805e080=False,
+        )
+        branch = 'ordinary_linked_member_0805f16c_0805ac1c'
+
+    final = _battle_duel_category7_finalize_0805eed8(
+        state,
+        battle,
+        loser_id,
+        winner_id,
+        scene_active_0201ce70=scene70,
+    )
+    side_completion_write: dict[str, Any] = {}
+    if force_head:
+        extra_force_items = _battle_duel_item_transfer_0805fb58(
+            state,
+            loser_id,
+            winner_id,
+        )
+        current_now = bytes(getattr(battle, 'gba_current_city_work_raw', b'') or b'')
+        if len(current_now) != 0x64:
+            raise ValueError('0x0805EF18 requires exact current-city work after cleanup')
+        mode_head = int.from_bytes(
+            current_now[loser_class * 2:loser_class * 2 + 2],
+            'little',
+        )
+        followup_args = dict(force_head_retreat_followup_08058e88 or {})
+        if mode_head != 0xFFFF:
+            head_actor = _get_officer(state, mode_head)
+            head_unit = _find_unit(battle, mode_head)
+            if head_actor is None or head_unit is None:
+                raise ValueError(f'0x08058E88 mode head {mode_head} is not materialized')
+            manual_gate = _battle_ai_current_officer_gate_0805c5dc(
+                state,
+                battle,
+                head_actor,
+            )
+            delegated_gate = _battle_ai_linked_root_delegated_0805be20(
+                state,
+                battle,
+                head_actor,
+                head_unit,
+            )
+            manual = bool(manual_gate.get('value', False)) and not bool(delegated_gate.get('value', False))
+            if loser_class == 3:
+                allowed = {
+                    'manual_city_selector_result_080bf7d8',
+                    'manual_successor_selector_indexes_080af594',
+                    'manual_support_city_selector_results_080bf7d8',
+                    'manual_support_successor_selector_indexes_080af594',
+                }
+                if set(followup_args) - allowed:
+                    raise ValueError(
+                        '0x08058E88(mode=3) received unread explicit inputs: '
+                        f'{tuple(sorted(set(followup_args) - allowed))}'
+                    )
+                force_followup = gba_battle_player_unit_no_city_exit_0805815c(
+                    state,
+                    battle,
+                    mode_head,
+                    scene_active_0201ce48=scene48,
+                    scene_active_0201ce70=scene70,
+                    prompt_cache_initialized_0200fdd0=1,
+                    manual_city_selector_result_080bf7d8=followup_args.get('manual_city_selector_result_080bf7d8'),
+                    manual_successor_selector_indexes_080af594=followup_args.get('manual_successor_selector_indexes_080af594'),
+                    manual_support_city_selector_results_080bf7d8=followup_args.get('manual_support_city_selector_results_080bf7d8'),
+                    manual_support_successor_selector_indexes_080af594=followup_args.get('manual_support_successor_selector_indexes_080af594'),
+                    _direct_unit_loop_entry_08058064=True,
+                )
+            elif manual:
+                followup_args.setdefault('scene_active_0201ce48', scene48)
+                followup_args.setdefault('scene_active_0201ce70', scene70)
+                force_followup = _battle_player_shared_retreat_result_apply_08058bac(
+                    state,
+                    battle,
+                    head_actor,
+                    followup_args,
+                )
+            else:
+                if followup_args:
+                    raise ValueError('automatic 0x08058E88 branch reads no explicit UI inputs')
+                force_followup = _battle_ai_shared_retreat_result_apply_08058bac(
+                    state,
+                    battle,
+                    head_actor,
+                    head_unit,
+                )
+            force_followup = {
+                **dict(force_followup),
+                'entry_addr': GBA_BATTLE_RUN_AWAY_SHARED_DISPATCH_TAIL_ADDR,
+                'mode_arg_u8': int(loser_class),
+                'mode_head_u16': int(mode_head),
+            }
+        elif followup_args:
+            raise ValueError('0x0805EF18 empty mode does not call 0x08058E88')
+        side = _battle_ai_side_from_mode_0803ff80(loser_class)
+        battle_before_completion = bytes(getattr(battle, 'gba_current_battle_work_raw', b'') or b'')
+        if len(battle_before_completion) != 0x1F8:
+            raise ValueError('0x0803EDE0 requires exact current battle work')
+        battle_after_completion = bytearray(battle_before_completion)
+        before_byte = int(battle_after_completion[0x08])
+        battle_after_completion[0x08] = before_byte | (1 << int(side))
+        battle.gba_current_battle_work_raw = bytes(battle_after_completion)
+        state.gba_last_battle_current_battle_work = bytes(battle_after_completion)
+        side_completion_write = {
+            'addr': 0x0803EDE0,
+            'side': int(side),
+            'value': 1,
+            'offset': 0x08,
+            'before_u8': int(before_byte),
+            'after_u8': int(battle_after_completion[0x08]),
+        }
+
+    runtime_a_after = bytes(getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b'')
+    runtime_b_after = bytes(getattr(state, 'gba_officer_runtime_b_table_raw', b'') or b'')
+    current_after = bytes(getattr(battle, 'gba_current_city_work_raw', b'') or b'')
+    battle_after = bytes(getattr(battle, 'gba_current_battle_work_raw', b'') or b'')
+    init_after = bytes(getattr(battle, 'battle_template_init_block', b'') or b'')
+    global_after = bytes(getattr(state, 'gba_global_02013500_raw', b'') or b'')
+    route_after = (
+        tuple(getattr(battle, 'route_score_grid', ()) or ()),
+        tuple(getattr(battle, 'route_reverse_dir_buffer', ()) or ()),
+        dict(getattr(battle, 'route_work_snapshot', {}) or {}),
+        dict(getattr(battle, 'last_route_build', {}) or {}),
+    )
+    rng_after = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    changed = lambda before, after: tuple(
+        index for index, pair in enumerate(zip(before, after)) if pair[0] != pair[1]
+    )
+    return {
+        'ok': True,
+        'entry_addr': GBA_BATTLE_DUEL_CATEGORY7_DISPATCH_ADDR,
+        'args': (int(loser_id), int(winner_id)),
+        'branch': str(branch),
+        'loser_class_0805bc24': int(loser_class),
+        'winner_class_0805bc24': int(winner_class),
+        'loser_was_linked_root_0805a708': bool(is_root),
+        'loser_was_force_head_08009040': bool(force_head),
+        'first_item_transfer_0802b37a_0805fb58': dict(first_items),
+        'outer_b15_0805f198': (dict(outer_source), dict(outer_destination)),
+        'force_b15_penalty_0805ef18': dict(force_penalty),
+        'presenter_0805eea0': {'called': True, 'gameplay_writes': ()},
+        'linked_successor_selection_0805dac4': dict(selection),
+        'supply_transfer_0805e2e0': dict(supply_transfer),
+        'troop_merge_0805d5c8': dict(troop_merge),
+        'lower_unlink_or_replacement': dict(lower),
+        'finalize_0805eed8': dict(final),
+        'force_extra_item_transfer_0805eff4': dict(extra_force_items),
+        'force_followup_08058e88': dict(force_followup),
+        'force_side_completion_0803ede0': dict(side_completion_write),
+        'runtime_a_changed_offsets': changed(runtime_a_entry, runtime_a_after),
+        'runtime_b_changed_offsets': changed(runtime_b_entry, runtime_b_after),
+        'current_city_work_changed_offsets': changed(current_entry, current_after),
+        'current_battle_work_changed_offsets': changed(battle_entry, battle_after),
+        'init_work_changed_offsets': changed(init_entry, init_after),
+        'battle_global_02013500_changed_offsets': changed(global_entry, global_after),
+        'route_work_unchanged': route_entry == route_after,
+        'rng_seed_before': rng_before,
+        'rng_seed_after': rng_after,
+        'rng_changed': rng_before is not None and rng_after is not None and rng_before != rng_after,
+        'retired_ring_write_by_category7_chain': False,
+        'map_sweep_08041028_called': False,
+    }
+
+
+def gba_battle_duel_result_apply_0802b300(
+    state: Any,
+    battle: Any,
+    first_fighter_officer_id: int,
+    second_fighter_officer_id: int,
+    winner_return_08046c14: int,
+    *,
+    scene_active_0201ce48: int,
+    scene_active_0201ce70: int,
+    manual_linked_successor_selector_index_080bff08: int | None = None,
+    manual_successor_selector_index_080af594: int | None = None,
+    force_head_retreat_followup_08058e88: Mapping[str, Any] | None = None,
+    _preflight_complete: bool = False,
+) -> dict[str, Any]:
+    """Apply the exact post-resolver bridge at ``0x0802B300..0x0802B3B8``.
+
+    The winner return is an explicit ``u16`` output of ``0x08046C14``.  This
+    function never derives it from the still-modeled Python duel calculation.
+    """
+    first_id = int(first_fighter_officer_id)
+    second_id = int(second_fighter_officer_id)
+    winner_return = int(winner_return_08046c14)
+    scene48 = int(scene_active_0201ce48)
+    scene70 = int(scene_active_0201ce70)
+    if first_id == second_id or not 1 <= first_id <= 400 or not 1 <= second_id <= 400:
+        raise ValueError(
+            f'0x0802B300 requires two distinct fighter ids in 1..400, got {first_id}/{second_id}'
+        )
+    if not 0 <= winner_return <= 0xFFFF:
+        raise ValueError('0x08046C14 winner return must fit native u16')
+    if scene48 not in (0, 1) or scene70 not in (0, 1):
+        raise ValueError('0x0802B300 scene words must each be 0 or 1')
+    if state is None or battle is None or getattr(state, 'battle', battle) is not battle:
+        raise ValueError('0x0802B300 requires the active GameState/BattleState pair')
+    if winner_return != 0xFFFF and winner_return not in (first_id, second_id):
+        raise ValueError(
+            '0x08046C14 decisive return must equal the first or second fighter, '
+            f'got {winner_return}'
+        )
+    if not _preflight_complete:
+        seed_before = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+        try:
+            trial_state = copy.deepcopy(state)
+            trial_battle = getattr(trial_state, 'battle', None)
+            if trial_battle is None:
+                raise ValueError('0x0802B300 copied state lost active battle')
+            trial = gba_battle_duel_result_apply_0802b300(
+                trial_state,
+                trial_battle,
+                first_id,
+                second_id,
+                winner_return,
+                scene_active_0201ce48=scene48,
+                scene_active_0201ce70=scene70,
+                manual_linked_successor_selector_index_080bff08=manual_linked_successor_selector_index_080bff08,
+                manual_successor_selector_index_080af594=manual_successor_selector_index_080af594,
+                force_head_retreat_followup_08058e88=force_head_retreat_followup_08058e88,
+                _preflight_complete=True,
+            )
+            trial_seed_after = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+        finally:
+            if seed_before is not None:
+                rng.set_seed32(seed_before)
+    else:
+        trial = {}
+        trial_seed_after = None
+
+    before = _battle_enemy_handler_state_snapshot(state, battle)
+    if winner_return == 0xFFFF:
+        after = _battle_enemy_handler_state_snapshot(state, battle)
+        trace = {
+            'ok': True,
+            'entry_addr': GBA_BATTLE_DUEL_RESULT_BRIDGE_ADDR,
+            'resolver_wrapper_addr': GBA_BATTLE_DUEL_RESOLVER_WRAPPER_ADDR,
+            'first_fighter_officer_id': int(first_id),
+            'second_fighter_officer_id': int(second_id),
+            'winner_return_u16': 0xFFFF,
+            'branch': 'draw_0xffff_no_exit_apply',
+            'loser_officer_id': 0xFFFF,
+            'winner_battle_class': None,
+            'loser_category_080071e0': None,
+            'apply': {},
+            'state_diff': _battle_enemy_handler_snapshot_diff(before, after),
+            'troop_read_or_zero_test_between_08046c14_and_apply': False,
+        }
+    else:
+        winner_id = int(winner_return)
+        loser_id = second_id if winner_id == first_id else first_id
+        winner = _get_officer(state, winner_id)
+        loser = _get_officer(state, loser_id)
+        runtime_a = bytes(getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b'')
+        runtime_b = bytes(getattr(state, 'gba_officer_runtime_b_table_raw', b'') or b'')
+        if winner is None or loser is None:
+            raise ValueError('0x0802B300 winner/loser is not materialized')
+        if len(runtime_a) != 400 * 0x14 or len(runtime_b) != 400 * 0x1C:
+            raise ValueError('0x0802B300 requires exact runtime-A/runtime-B tables')
+        winner_start = (winner_id - 1) * 0x1C
+        loser_start = (loser_id - 1) * 0x14
+        winner_raw = bytes(runtime_b[winner_start:winner_start + 0x1C])
+        loser_raw_a = bytes(runtime_a[loser_start:loser_start + 0x14])
+        if bytes(getattr(winner, 'gba_runtime_b_raw_record', b'') or b'') != winner_raw:
+            raise ValueError(f'0x0802B320 winner {winner_id} runtime-B mirrors diverged')
+        if bytes(getattr(loser, 'gba_runtime_a_raw_record', b'') or b'') != loser_raw_a:
+            raise ValueError(f'0x0802B360 loser {loser_id} runtime-A mirrors diverged')
+        winner_class = ((int.from_bytes(winner_raw[0x1A:0x1C], 'little') >> 8) & 7) - 1
+        loser_category = int.from_bytes(loser_raw_a[0x10:0x12], 'little') & 0x0F
+        if winner_class not in range(6):
+            raise ValueError(f'0x0805BC24 winner {winner_id} has invalid class {winner_class}')
+        if loser_category == 7:
+            apply = _battle_duel_category7_alternate_apply_0805f198(
+                state,
+                battle,
+                loser_id,
+                winner_id,
+                scene_active_0201ce48=scene48,
+                scene_active_0201ce70=scene70,
+                manual_linked_successor_selector_index_080bff08=manual_linked_successor_selector_index_080bff08,
+                manual_successor_selector_index_080af594=manual_successor_selector_index_080af594,
+                force_head_retreat_followup_08058e88=force_head_retreat_followup_08058e88,
+            )
+            branch = 'loser_category7_0805fb58_0805f198'
+        else:
+            if force_head_retreat_followup_08058e88:
+                raise ValueError('non-category7 duel branch reads no 0x08058E88 followup inputs')
+            apply = gba_battle_defeated_officer_apply_0805e788(
+                state,
+                battle,
+                loser_id,
+                winner_class,
+                1,
+                1,
+                scene_active_0201ce48=scene48,
+                scene_active_0201ce70=scene70,
+                manual_linked_successor_selector_index_080bff08=manual_linked_successor_selector_index_080bff08,
+                manual_successor_selector_index_080af594=manual_successor_selector_index_080af594,
+            )
+            branch = 'loser_noncategory7_0805e788_1_1'
+        after = _battle_enemy_handler_state_snapshot(state, battle)
+        trace = {
+            'ok': True,
+            'entry_addr': GBA_BATTLE_DUEL_RESULT_BRIDGE_ADDR,
+            'resolver_wrapper_addr': GBA_BATTLE_DUEL_RESOLVER_WRAPPER_ADDR,
+            'category_test_call_addr': GBA_BATTLE_DUEL_RESULT_CATEGORY_TEST_CALL_ADDR,
+            'category_predicate_addr': GBA_BATTLE_DUEL_CATEGORY7_PREDICATE_ADDR,
+            'first_fighter_officer_id': int(first_id),
+            'second_fighter_officer_id': int(second_id),
+            'winner_return_u16': int(winner_id),
+            'loser_officer_id': int(loser_id),
+            'loser_selection_rule': 'second_if_winner_equals_first_else_first',
+            'winner_battle_class': int(winner_class),
+            'loser_category_080071e0': int(loser_category),
+            'branch': str(branch),
+            'apply': dict(apply),
+            'state_diff': _battle_enemy_handler_snapshot_diff(before, after),
+            'troop_read_or_zero_test_between_08046c14_and_apply': False,
+            'e788_args_when_noncategory7': (
+                (int(loser_id), int(winner_class), 1, 1)
+                if loser_category != 7 else ()
+            ),
+        }
+    if not _preflight_complete:
+        seed_after = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+        if seed_after != trial_seed_after:
+            raise RuntimeError(
+                f'0x0802B300 preflight/commit RNG diverged: {trial_seed_after} != {seed_after}'
+            )
+        trace['atomic_preflight_on_state_copy'] = True
+        trace['preflight_commit_rng_match'] = True
+        trace['preflight_branch'] = str(trial.get('branch', ''))
+    battle.last_duel_result_apply_0802b300 = dict(trace)
+    state.gba_last_duel_result_apply_0802b300 = dict(trace)
     return trace
 
 
@@ -22011,8 +22836,13 @@ def _battle_enemy_duel_handler_0802b3b8(
     target_id: int,
     *,
     challenge_accepted_0802afbc: bool,
+    duel_result_apply_0802b300: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     if not bool(challenge_accepted_0802afbc):
+        if duel_result_apply_0802b300 is not None:
+            raise ValueError(
+                '0x0802B3B8 rejected duel reads no 0x0802B300 winner/apply inputs'
+            )
         return {
             'ok': True,
             'family': 'duel_0x0802B3B9',
@@ -22020,6 +22850,7 @@ def _battle_enemy_duel_handler_0802b3b8(
             'target_officer_id': int(target_id),
             'branch': '0x0802afbc_return_zero',
             'challenge_accepted_0802afbc': False,
+            'duel_result_apply_0802b300': {},
             'init_active_writes_080bb660': (),
             'init_summary_rebuild_080bb7c8': {},
         }
@@ -22034,6 +22865,46 @@ def _battle_enemy_duel_handler_0802b3b8(
         raise ValueError(
             '0x0802B3B8 explicit nonzero 0x0802AFBC result conflicts with '
             f'Python duel resolver: {result.get("blocked_reason", "unknown")}'
+        )
+    result_apply: dict[str, Any] = {}
+    if duel_result_apply_0802b300 is not None:
+        if not isinstance(duel_result_apply_0802b300, Mapping):
+            raise ValueError('0x0802B300 explicit apply inputs must be a mapping')
+        apply_args = dict(duel_result_apply_0802b300)
+        required = {
+            'winner_return_08046c14',
+            'scene_active_0201ce48',
+            'scene_active_0201ce70',
+        }
+        optional = {
+            'manual_linked_successor_selector_index_080bff08',
+            'manual_successor_selector_index_080af594',
+            'force_head_retreat_followup_08058e88',
+        }
+        missing = required - set(apply_args)
+        unread = set(apply_args) - required - optional
+        if missing or unread:
+            raise ValueError(
+                '0x0802B300 explicit apply input mismatch: '
+                f'missing={tuple(sorted(missing))}, unread={tuple(sorted(unread))}'
+            )
+        result_apply = gba_battle_duel_result_apply_0802b300(
+            state,
+            battle,
+            int(actor_id),
+            int(target_id),
+            int(apply_args['winner_return_08046c14']),
+            scene_active_0201ce48=int(apply_args['scene_active_0201ce48']),
+            scene_active_0201ce70=int(apply_args['scene_active_0201ce70']),
+            manual_linked_successor_selector_index_080bff08=apply_args.get(
+                'manual_linked_successor_selector_index_080bff08'
+            ),
+            manual_successor_selector_index_080af594=apply_args.get(
+                'manual_successor_selector_index_080af594'
+            ),
+            force_head_retreat_followup_08058e88=apply_args.get(
+                'force_head_retreat_followup_08058e88'
+            ),
         )
     mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
     mode = int(mode_info.get('mode', -1))
@@ -22076,6 +22947,10 @@ def _battle_enemy_duel_handler_0802b3b8(
     result.update({
         'branch': '0x0802afbc_nonzero_then_mode_ring_refresh',
         'challenge_accepted_0802afbc': True,
+        'duel_result_apply_0802b300': dict(result_apply),
+        'post_resolver_apply_requires_explicit_native_winner': (
+            duel_result_apply_0802b300 is None
+        ),
         'current_mode_0200f450_2': mode_info,
         'mode_ring_scan': tuple(scans),
         'init_active_writes_080bb660': tuple(writes),
@@ -22397,10 +23272,20 @@ def gba_battle_enemy_target_menu_dispatcher_0802c85c(
             )
         elif raw_slot == 5:
             accepted_key = 'duel_challenge_accepted_0802afbc'
-            if set(call_args) != {accepted_key} or not isinstance(call_args[accepted_key], bool):
+            result_apply_key = 'duel_result_apply_0802b300'
+            if (
+                accepted_key not in call_args
+                or set(call_args) - {accepted_key, result_apply_key}
+                or not isinstance(call_args[accepted_key], bool)
+                or (
+                    result_apply_key in call_args
+                    and not isinstance(call_args[result_apply_key], Mapping)
+                )
+            ):
                 raise ValueError(
-                    '0x0802B3B8 executable call requires only boolean '
-                    'duel_challenge_accepted_0802afbc'
+                    '0x0802B3B8 executable call requires boolean '
+                    'duel_challenge_accepted_0802afbc and optionally explicit '
+                    'duel_result_apply_0802b300 inputs'
                 )
             handler = _battle_enemy_duel_handler_0802b3b8(
                 state,
@@ -22408,6 +23293,7 @@ def gba_battle_enemy_target_menu_dispatcher_0802c85c(
                 selected_dispatch_id,
                 target_id,
                 challenge_accepted_0802afbc=bool(call_args[accepted_key]),
+                duel_result_apply_0802b300=call_args.get(result_apply_key),
             )
         elif raw_slot == 6:
             if call_args:

@@ -643,8 +643,18 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   弩射、火矢、発石、誤撃、落石的 target-zero tail 均按对侧 `0x0805BC24`
   class 传 `(1,0)`。击破时准确更新 active/retired ring、runtime-B、current-city/
   battle work、init、occupancy 和 map sweep，不再只置 Python shell flag。
-  高层 `一騎` resolver 尚缺真实 loser/兵力判定桥，暂不猜测调用 E788；非 head
-  ordinary root 已在 direct-bit20 清零形态闭合，non-head bit20 promotion 可达性开放。
+  高层 `一騎` 结果桥也已严格接入：`0x0802B302` 只调用 `0x08046C14(first,second)`，
+  `0x08046C5C` 是其他 caller 的 sibling wrapper。返回 `0xFFFF` 时不做退场 apply；
+  否则胜者为第一名时败者取第二名，其余合法胜者取第一名。resolver 返回到 apply 之间
+  没有兵力读取或零兵判断。败者 runtime-A low-nibble category 非 `7` 时调用
+  `0x0805E788(loser,winner_class,1,1)`；category `7` 时先调
+  `0x0805FB58(loser,winner)`，再由唯一 caller `0x0802B38C -> 0x0805F198`
+  分派 ordinary root、linked member/root 和 force-head alternate 清理。
+  `0x0805EED8` 最终清格上 occupancy、self-root readiness、坐标、兵力和质量并写
+  category `7`，不插 ordinary retired ring、不调用 `0x08041028`。Python 只在提供
+  显式原生 `winner_return_08046c14` 时提交该桥；底层 `0x08046AD8` 仍为 modeled，
+  缺输入不从 Python 文本或 modeled winner 猜测。非 head ordinary root 已在
+  direct-bit20 清零形态闭合，non-head bit20 promotion 可达性开放。
 - `0x08057F54` non-primary support runner 已按原生扫描顺序严格接入。
   side `1` focused fixture 固定 mode `4/5` head、active/inactive gate、每项先保存
   `0x0805A890(next)`、selector return ignored；有城走 action-end 后

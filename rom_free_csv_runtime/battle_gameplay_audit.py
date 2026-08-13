@@ -284,7 +284,8 @@ GBA_BATTLE_COM_ROM_ANCHOR_SHA256 = {
     "080549A0_rockfall_apply_dispatcher": (battle_contact_module.GBA_BATTLE_ROCKFALL_APPLY_DISPATCHER_ADDR, "b6a5f55538d73a6367f61a36ee34f6a1d248a7031a14ba642ee351ff435b9476"),
     "0802B3B9_duel_handler": (battle_contact_module.GBA_BATTLE_DUEL_HANDLER_ADDR, "ba63af6186ba0c464a6440e8af6a0a55144e4d7197ae9e96e8d7ba5b7c13aaf7"),
     "0802AFBC_duel_challenge_wrapper": (battle_contact_module.GBA_BATTLE_DUEL_CHALLENGE_WRAPPER_ADDR, "b14d4b01a38e2d9e737781145521f97532dc3216b4061256c4aca1e6b48063c4"),
-    "08046C5C_duel_resolver": (battle_contact_module.GBA_BATTLE_DUEL_RESOLVER_ADDR, "0abde2f9150dad39ec726b804ce7ba25b369011a6f2a4279ab52ba00b7c7df73"),
+    "08046C14_duel_high_level_wrapper": (battle_contact_module.GBA_BATTLE_DUEL_RESOLVER_ADDR, "6e25d0d5cbd1be24ece98a587cec11ebb13b424fd06b9aa09f5056411d244838"),
+    "08046C5C_duel_variant_wrapper": (battle_contact_module.GBA_BATTLE_DUEL_RESOLVER_VARIANT_ADDR, "0abde2f9150dad39ec726b804ce7ba25b369011a6f2a4279ab52ba00b7c7df73"),
     "08030194_direct_move": (battle_move_module.GBA_BATTLE_DIRECT_MOVE_ADDR, "80e8812a2ed4c2d58fcf4a229354a5b70a9996661e39a9171b0f98ed472f08ee"),
     "0802FFD0_direct_move_predicate": (battle_move_module.GBA_BATTLE_DIRECT_MOVE_PREDICATE_ADDR, "2a07e56f5a21140fcf233bb201103ae60add5002a795f44a144d1d0a08bfea3b"),
     "080300E0_move_reachability": (battle_move_module.GBA_BATTLE_MOVE_REACHABILITY_PREDICATE_ADDR, "c52b2151aa766c38ec394b1b3a4dd5174bf6a1b088175c4248fab1f250daf71c"),
@@ -774,6 +775,64 @@ GBA_BATTLE_ENEMY_HANDLER_BL_CALLS = {
     ),
 }
 
+GBA_BATTLE_DUEL_RESULT_BRIDGE_BL_CALLS = (
+    (0x0802B302, 0x08046C14),
+    (0x0802B320, 0x0805BC24),
+    (0x0802B360, 0x08007C64),
+    (0x0802B37A, 0x0805FB58),
+    (0x0802B38C, 0x0805F198),
+    (0x0802B3A8, 0x0805E788),
+)
+
+GBA_BATTLE_DUEL_CATEGORY7_BL_CALLS = (
+    (0x0805EEF4, 0x0805FB58),
+    (0x0805EEFE, 0x0805CF0C),
+    (0x0805EF0A, 0x08007210),
+    (0x0805EF36, 0x0805BC24),
+    (0x0805EF44, 0x0805BC24),
+    (0x0805EF54, 0x0805DBA4),
+    (0x0805EF5E, 0x080402A0),
+    (0x0805EF72, 0x08060FC8),
+    (0x0805EF7C, 0x0805AB40),
+    (0x0805EF8C, 0x0805EEA0),
+    (0x0805EFAA, 0x0805DD80),
+    (0x0805EFC4, 0x0805E2E0),
+    (0x0805EFCE, 0x0805D5C8),
+    (0x0805EFD8, 0x0805AA40),
+    (0x0805EFE6, 0x0805EED8),
+    (0x0805EFF4, 0x0805FB58),
+    (0x0805EFFE, 0x0803FE9C),
+    (0x0805F016, 0x08058E88),
+    (0x0805F020, 0x0803FF80),
+    (0x0805F02C, 0x0803EDE0),
+    (0x0805F060, 0x0805EEA0),
+    (0x0805F06E, 0x0805BC24),
+    (0x0805F07A, 0x0805E2E0),
+    (0x0805F084, 0x0805D5C8),
+    (0x0805F08E, 0x0805AA40),
+    (0x0805F09A, 0x0805DBFC),
+    (0x0805F0C0, 0x0805EEA0),
+    (0x0805F0CA, 0x0805DAC4),
+    (0x0805F0DE, 0x0805DD80),
+    (0x0805F104, 0x0805BC24),
+    (0x0805F112, 0x08008034),
+    (0x0805F11A, 0x08018EA0),
+    (0x0805F124, 0x0805A708),
+    (0x0805F136, 0x0805AB40),
+    (0x0805F152, 0x0805F0A8),
+    (0x0805F166, 0x0805F048),
+    (0x0805F172, 0x0805EEA0),
+    (0x0805F17C, 0x0805AC1C),
+    (0x0805F18A, 0x0805EED8),
+    (0x0805F1B0, 0x0805BC24),
+    (0x0805F1BC, 0x0805DBA4),
+    (0x0805F1C6, 0x0805BC24),
+    (0x0805F1D2, 0x0805DBD0),
+    (0x0805F1DC, 0x08009040),
+    (0x0805F1F2, 0x0805EF18),
+    (0x0805F202, 0x0805F0EC),
+)
+
 GBA_BATTLE_ENEMY_HANDLER_DIRECT_CALLERS = {
     0x0802975C: (0x0802691A,),
     0x08029BD4: (0x080269C0, 0x08026E10, 0x08026FE8),
@@ -965,8 +1024,17 @@ GBA_BATTLE_GROUP_EXIT_ROM_BODY_SHA256 = {
     "080BB178_init_first_empty_reinsert": (0x080BB178, 0x080BB1E4, "b2aee11b2d470a461450d6df397ea39b23ba15a812cbca8c340d1f117304f2ea"),
     "080BB5F4_init_active_read_by_officer": (0x080BB5F4, 0x080BB660, "741ee9da7ffb4a918d9c75a29e56e904391fa07fa41f8ecc3b21c40f3c1a2325"),
     "0805EA54_battle_officer_strategic_settlement": (0x0805EA54, 0x0805ECA4, "2662c73af0930c78da4755971130c05299c739cf4d9ee1761d6400c34ff97978"),
-    "0805EF18_force_head_outer_replacement_scope": (0x0805EF18, 0x0805F048, "98150d89bc9e8c2d9dfe36ebe59a5c2dd66aa01e15d22e9116167b216d07939c"),
-    "0805F198_force_head_outer_scope_dispatch": (0x0805F198, 0x0805F298, "2a58e238a6cbd2d8de7041f6cb3b6d59a6c83ef060f34ab2109948f971846c9e"),
+    "0802AFBC_duel_challenge_and_result_apply": (0x0802AFBC, 0x0802B3B8, "d420184f4e7088f72b9f568364b84463dc48151ad54b0cdbe2e04e83871d71b0"),
+    "0802B360_duel_category_test_and_apply_tail": (0x0802B360, 0x0802B3B8, "f015bd88ec06ee045b34db0949c85479d83551bc2fdedb6d9577ce9e7e0faa6b"),
+    "08046C14_duel_high_level_wrapper_body": (0x08046C14, 0x08046C5C, "c294ddbcaf93b17a4514c0852ff5b29e37149b6d96a6300e7a9c72423a9bd101"),
+    "08007C64_category7_predicate": (0x08007C64, 0x08007C90, "a214902d6a3a59c1df59523f80db9e73583c8ab82490878be7facc0c8040afb9"),
+    "0805FB58_all_item_transfer": (0x0805FB58, 0x0805FBB8, "f615b33147212f086244902dace445f5b1bdd331b9d27445b228964c029ca16b"),
+    "0805EED8_category7_finalize": (0x0805EED8, 0x0805EF18, "2a345b932e6a82bcfd2c02f30ca843635784782520ec526b5215105f0fd345d0"),
+    "0805EF18_category7_force_head": (0x0805EF18, 0x0805F048, "98150d89bc9e8c2d9dfe36ebe59a5c2dd66aa01e15d22e9116167b216d07939c"),
+    "0805F048_category7_root_without_linked": (0x0805F048, 0x0805F0A8, "1b84e3e0f273452b259131fc8ac8cc65316f7eab2fdbcc28ff5df4ae5595131b"),
+    "0805F0A8_category7_root_with_linked": (0x0805F0A8, 0x0805F0EC, "dc7290d2e69f8a2ae3610891760b2cd1ad5997ed53bb48827db5913f69f4f292"),
+    "0805F0EC_category7_ordinary_dispatch": (0x0805F0EC, 0x0805F198, "68d1ded4216ba64a22323061c98029e4ea772dc27f6cce576087b44651cd7a28"),
+    "0805F198_category7_dispatch": (0x0805F198, 0x0805F20E, "2af3c6df3cc9ac73e8f865cff8b9259cd1de9b41b6660b64e97e67500fbad673"),
     "080B7FAC_battle_packet_materializer": (0x080B7FAC, 0x080B822C, "8fc66eefa798e6ac1b85de1c7cc66da7023afaf4eb761fa88907a699a991cc55"),
 }
 
@@ -2142,6 +2210,33 @@ def audit_battle_com_rom_function_anchors() -> None:
         actual = hashlib.sha256(blob).hexdigest()
         if actual != expected_sha:
             raise AssertionError(f"{name}: ROM body mismatch {actual} != {expected_sha}")
+    duel_bridge_calls = _thumb_bl_calls_in_range(rom, 0x0802B300, 0x0802B3B8)
+    if duel_bridge_calls != GBA_BATTLE_DUEL_RESULT_BRIDGE_BL_CALLS:
+        raise AssertionError(
+            f"0x0802B300 duel-result bridge BL order mismatch: "
+            f"{duel_bridge_calls} != {GBA_BATTLE_DUEL_RESULT_BRIDGE_BL_CALLS}"
+        )
+    duel_category7_calls = _thumb_bl_calls_in_range(rom, 0x0805EED8, 0x0805F20E)
+    if duel_category7_calls != GBA_BATTLE_DUEL_CATEGORY7_BL_CALLS:
+        raise AssertionError(
+            f"0x0805EED8 category-7 chain BL order mismatch: "
+            f"{duel_category7_calls} != {GBA_BATTLE_DUEL_CATEGORY7_BL_CALLS}"
+        )
+    for target, expected_callers in (
+        (0x08046C14, (0x0802B302,)),
+        (0x08007C64, (0x0800A594, 0x0802B360, 0x08064818)),
+        (0x0805F198, (0x0802B38C,)),
+    ):
+        actual_callers = tuple(
+            call_site
+            for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+            if _thumb_bl_target(rom, call_site) == target
+        )
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} direct BL callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
+            )
     restore_calls = _thumb_bl_calls_in_range(rom, 0x080414EC, 0x0804151C)
     if restore_calls != GBA_BATTLE_CURRENT_CITY_WORK_RESTORE_080414EC_BL_CALLS:
         raise AssertionError(
@@ -6359,9 +6454,46 @@ def audit_battle_player_occupied_target_resolver_0804bc54() -> None:
         or not tuple(accepted_diff.get("init_work_changed_offsets", ()))
         or not bool(duel_accepted.get("direct_rng_called", False))
         or not bool(accepted_diff.get("route_work_unchanged", False))
+        or accepted_apply.get("post_resolver_apply_requires_explicit_native_winner") is not True
+        or dict(accepted_apply.get("duel_result_apply_0802b300", {}) or {})
         or int(dict(accepted_apply.get("native_return", {})).get("return_value", -1)) != 0x0802C9CF
     ):
         raise AssertionError(f"0x0802B3B8 accepted challenge tail mismatch: {duel_accepted}")
+
+    fx = new_occupied_fixture()
+    duel_accepted_draw = enemy_dispatch(
+        fx,
+        flags=(0, 0, 0, 0, 0, 1, 0),
+        choice=0,
+        executable_call={
+            "duel_challenge_accepted_0802afbc": True,
+            "duel_result_apply_0802b300": {
+                "winner_return_08046c14": 0xFFFF,
+                "scene_active_0201ce48": 1,
+                "scene_active_0201ce70": 1,
+            },
+        },
+    )
+    accepted_draw_apply = dict(
+        dict(duel_accepted_draw.get("handler_dispatch", {})).get(
+            "explicit_trace",
+            {},
+        )
+    )
+    result_apply = dict(
+        accepted_draw_apply.get("duel_result_apply_0802b300", {}) or {}
+    )
+    if (
+        result_apply.get("branch") != "draw_0xffff_no_exit_apply"
+        or accepted_draw_apply.get(
+            "post_resolver_apply_requires_explicit_native_winner"
+        ) is not False
+        or int(result_apply.get("winner_return_u16", 0)) != 0xFFFF
+        or not bool(dict(result_apply.get("state_diff", {})).get("route_work_unchanged", False))
+    ):
+        raise AssertionError(
+            f"0x0802B3B8 explicit native draw bridge mismatch: {duel_accepted_draw}"
+        )
 
     # Every table entry is bound to its exact command id and odd Thumb pointer.
     enemy_ptrs = tuple(battle_loop_module.GBA_BATTLE_ENEMY_TARGET_DISPATCH)
@@ -12291,6 +12423,267 @@ def audit_duel() -> None:
     record = gba_battle_duel_challenge_shell(fx.state, int(fx.actor.id), target_id=int(fx.target.id))
     _assert_record_ok("duel", record)
     _assert_cost_increased("duel", fx.actor, before_cost)
+
+
+def audit_duel_result_apply_0802b300() -> None:
+    def set_category7(fx: BattleFixture, officer: Any) -> None:
+        officer_id = int(officer.id)
+        runtime_a = bytearray(bytes(fx.state.gba_officer_runtime_a_table_raw))
+        start = (officer_id - 1) * 0x14
+        status = int.from_bytes(runtime_a[start + 0x10:start + 0x12], 'little')
+        status = (status & 0xFFF0) | 7
+        runtime_a[start + 0x10:start + 0x12] = status.to_bytes(2, 'little')
+        fx.state.gba_officer_runtime_a_table_raw = bytes(runtime_a)
+        officer.gba_runtime_a_raw_record = bytes(runtime_a[start:start + 0x14])
+        officer.item_flags = int(status)
+
+    def shape_hidden_linked_member(
+        fx: BattleFixture,
+        root_row: tuple[Any, Any],
+        member_row: tuple[Any, Any],
+    ) -> None:
+        root, root_unit = root_row
+        member, member_unit = member_row
+        root_id = int(root.id)
+        member_id = int(member.id)
+        source_mode = int(root_unit.entry_battle_class)
+        if int(member_unit.entry_battle_class) != source_mode:
+            raise AssertionError('duel linked-member fixture classes differ')
+        runtime_b = bytearray(bytes(fx.state.gba_officer_runtime_b_table_raw))
+        root_start = (root_id - 1) * 0x1C
+        member_start = (member_id - 1) * 0x1C
+        root_raw = bytearray(runtime_b[root_start:root_start + 0x1C])
+        member_raw = bytearray(runtime_b[member_start:member_start + 0x1C])
+        root_raw[0x0C:0x0E] = (0xFFFF).to_bytes(2, 'little')
+        root_raw[0x0E:0x10] = member_id.to_bytes(2, 'little')
+        member_raw[0x08:0x0A] = (
+            int.from_bytes(member_raw[0x08:0x0A], 'little') & ~0x0400
+        ).to_bytes(2, 'little')
+        member_raw[0x0A:0x0C] = bytes((int(root_unit.x), int(root_unit.y)))
+        member_raw[0x0C:0x0E] = (0xFFFF).to_bytes(2, 'little')
+        member_raw[0x0E:0x10] = (0xFFFF).to_bytes(2, 'little')
+        member_raw[0x10:0x12] = root_id.to_bytes(2, 'little')
+        member_raw[0x12:0x14] = (0).to_bytes(2, 'little')
+        member_raw[0x1A:0x1C] = ((source_mode + 1) << 8).to_bytes(2, 'little')
+        runtime_b[root_start:root_start + 0x1C] = root_raw
+        runtime_b[member_start:member_start + 0x1C] = member_raw
+        fx.state.gba_officer_runtime_b_table_raw = bytes(runtime_b)
+
+        root.gba_runtime_b_raw_record = bytes(root_raw)
+        root.battle_runtime_mode_next_officer_id = -1
+        root.linked_next_officer_id = member_id
+        root_unit.mode_next_officer_id = -1
+        root_unit.linked_member_officer_ids = [member_id]
+        member.gba_runtime_b_raw_record = bytes(member_raw)
+        member.battle_runtime_x = int(root_unit.x)
+        member.battle_runtime_y = int(root_unit.y)
+        member.battle_runtime_mode_next_officer_id = -1
+        member.linked_next_officer_id = -1
+        member.linked_root_officer_id = root_id
+        member.battle_runtime_b12 = 0
+        member.unit_soldiers = 0
+        member.battle_runtime_flags1a = (source_mode + 1) << 8
+        member.battle_entry_battle_class = source_mode
+        member_unit.soldiers = 0
+        member_unit.mode_next_officer_id = -1
+        member_unit.linked_root_officer_id = root_id
+        member_unit.battle_runtime_flags1a = (source_mode + 1) << 8
+        if member_unit in fx.battle.units:
+            fx.battle.units.remove(member_unit)
+
+        fx.battle.mode_first_officers = {source_mode: root_id, **{
+            int(mode): int(head)
+            for mode, head in dict(fx.battle.mode_first_officers).items()
+            if int(mode) != source_mode
+        }}
+        fx.battle.mode_next_by_officer.pop(member_id, None)
+        fx.battle.mode_next_by_officer[root_id] = -1
+        fx.battle.linked_root_groups[root_id] = (member_id,)
+        work = bytearray(bytes(fx.battle.gba_current_battle_work_raw))
+        for cell in range(20 * 11):
+            offset = 0x16 + cell * 2
+            if int.from_bytes(work[offset:offset + 2], 'little') == member_id:
+                work[offset:offset + 2] = (0xFFFF).to_bytes(2, 'little')
+        fx.battle.gba_current_battle_work_raw = bytes(work)
+        fx.state.gba_last_battle_current_battle_work = bytes(work)
+        init_reset = battle_init_module.gba_battle_init_entry_reset_by_officer_080bb1e4(
+            bytes(fx.battle.battle_template_init_block),
+            member_id,
+            scene_active_0201ce48=1,
+        )
+        battle_loop_module.gba_battle_sync_init_work_raw(
+            fx.state,
+            fx.battle,
+            bytes(init_reset['raw']),
+        )
+
+    draw_fx = _new_fixture()
+    draw_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+        draw_fx.state,
+        draw_fx.battle,
+    )
+    draw_rng_before = int(rng.get_seed32())
+    draw = battle_loop_module.gba_battle_duel_result_apply_0802b300(
+        draw_fx.state,
+        draw_fx.battle,
+        int(draw_fx.actor.id),
+        int(draw_fx.target.id),
+        0xFFFF,
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+    )
+    if (
+        draw.get('branch') != 'draw_0xffff_no_exit_apply'
+        or int(draw.get('loser_officer_id', 0)) != 0xFFFF
+        or dict(draw.get('apply', {}) or {})
+        or battle_loop_module._battle_enemy_handler_state_snapshot(
+            draw_fx.state,
+            draw_fx.battle,
+        ) != draw_before
+        or int(rng.get_seed32()) != draw_rng_before
+    ):
+        raise AssertionError(f'0x0802B300 draw branch mismatch: {draw}')
+
+    invalid_fx = _new_fixture()
+    invalid_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+        invalid_fx.state,
+        invalid_fx.battle,
+    )
+    try:
+        battle_loop_module.gba_battle_duel_result_apply_0802b300(
+            invalid_fx.state,
+            invalid_fx.battle,
+            int(invalid_fx.actor.id),
+            int(invalid_fx.target.id),
+            1,
+            scene_active_0201ce48=1,
+            scene_active_0201ce70=1,
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('0x0802B300 accepted a winner outside the fighter pair')
+    if battle_loop_module._battle_enemy_handler_state_snapshot(
+        invalid_fx.state,
+        invalid_fx.battle,
+    ) != invalid_before:
+        raise AssertionError('0x0802B300 invalid winner performed a partial write')
+
+    ordinary_fx = _new_fixture()
+    ordinary = battle_loop_module.gba_battle_duel_result_apply_0802b300(
+        ordinary_fx.state,
+        ordinary_fx.battle,
+        int(ordinary_fx.actor.id),
+        int(ordinary_fx.target.id),
+        int(ordinary_fx.target.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+    )
+    ordinary_apply = dict(ordinary.get('apply', {}) or {})
+    if (
+        ordinary.get('branch') != 'loser_noncategory7_0805e788_1_1'
+        or int(ordinary.get('loser_officer_id', -1)) != int(ordinary_fx.actor.id)
+        or tuple(ordinary.get('e788_args_when_noncategory7', ()) or ())
+        != (int(ordinary_fx.actor.id), 3, 1, 1)
+        or tuple(ordinary_apply.get('args', ()) or ())
+        != (int(ordinary_fx.actor.id), 3, 1, 1)
+        or int(ordinary_fx.actor.unit_soldiers) != 0
+        or int(ordinary_fx.actor.battle_runtime_x) != 0xFF
+        or bool(ordinary.get('troop_read_or_zero_test_between_08046c14_and_apply', True))
+        or not bool(dict(ordinary.get('state_diff', {})).get('route_work_unchanged', False))
+    ):
+        raise AssertionError(f'0x0802B300 ordinary E788 branch mismatch: {ordinary}')
+
+    category_fx = _new_fixture()
+    set_category7(category_fx, category_fx.actor)
+    actor_a_before = bytes(category_fx.actor.gba_runtime_a_raw_record)
+    target_a_before = bytes(category_fx.target.gba_runtime_a_raw_record)
+    actor_items = int.from_bytes(actor_a_before[0x04:0x08], 'little')
+    target_items = int.from_bytes(target_a_before[0x04:0x08], 'little')
+    category = battle_loop_module.gba_battle_duel_result_apply_0802b300(
+        category_fx.state,
+        category_fx.battle,
+        int(category_fx.actor.id),
+        int(category_fx.target.id),
+        int(category_fx.target.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+    )
+    category_apply = dict(category.get('apply', {}) or {})
+    category_lower = dict(category_apply.get('lower_unlink_or_replacement', {}) or {})
+    actor_a_after = bytes(category_fx.actor.gba_runtime_a_raw_record)
+    target_a_after = bytes(category_fx.target.gba_runtime_a_raw_record)
+    if (
+        category.get('branch') != 'loser_category7_0805fb58_0805f198'
+        or category_apply.get('branch') != 'ordinary_root_no_linked_0805f048_with_dbfc'
+        or int(category_fx.actor.unit_soldiers) != 0
+        or int(category_fx.actor.battle_runtime_x) != 0xFF
+        or (int.from_bytes(actor_a_after[0x10:0x12], 'little') & 0x0F) != 7
+        or int.from_bytes(actor_a_after[0x04:0x08], 'little') != 0
+        or int.from_bytes(target_a_after[0x04:0x08], 'little')
+        != (target_items | actor_items)
+        or category_lower.get('outgoing_retired_0805e080') is not False
+        or category_apply.get('retired_ring_write_by_category7_chain') is not False
+        or category_apply.get('map_sweep_08041028_called') is not False
+        or not bool(category_apply.get('route_work_unchanged', False))
+        or bool(category_apply.get('rng_changed', True))
+    ):
+        raise AssertionError(f'0x0802B300 category-7 ordinary branch mismatch: {category}')
+
+    linked_fx = _new_fixture(attacker_count=2, defender_count=1)
+    linked_root = linked_fx.attackers[0]
+    linked_member = linked_fx.attackers[1]
+    shape_hidden_linked_member(linked_fx, linked_root, linked_member)
+    set_category7(linked_fx, linked_member[0])
+    linked = battle_loop_module.gba_battle_duel_result_apply_0802b300(
+        linked_fx.state,
+        linked_fx.battle,
+        int(linked_member[0].id),
+        int(linked_fx.target.id),
+        int(linked_fx.target.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+    )
+    linked_apply = dict(linked.get('apply', {}) or {})
+    root_raw_after = bytes(linked_root[0].gba_runtime_b_raw_record)
+    member_raw_after = bytes(linked_member[0].gba_runtime_b_raw_record)
+    if (
+        linked_apply.get('branch') != 'ordinary_linked_member_0805f16c_0805ac1c'
+        or int.from_bytes(root_raw_after[0x0E:0x10], 'little') != 0xFFFF
+        or int.from_bytes(member_raw_after[0x10:0x12], 'little')
+        != int(linked_member[0].id)
+        or tuple(member_raw_after[0x0A:0x0C]) != (0xFF, 0xFF)
+        or int.from_bytes(member_raw_after[0x12:0x14], 'little') != 0
+        or int(linked_root[0].unit_soldiers) <= 0
+        or not bool(linked_apply.get('route_work_unchanged', False))
+    ):
+        raise AssertionError(f'0x0802B300 category-7 linked-member branch mismatch: {linked}')
+
+    force_fx = _new_fixture()
+    set_category7(force_fx, force_fx.target)
+    force = battle_loop_module.gba_battle_duel_result_apply_0802b300(
+        force_fx.state,
+        force_fx.battle,
+        int(force_fx.actor.id),
+        int(force_fx.target.id),
+        int(force_fx.actor.id),
+        scene_active_0201ce48=1,
+        scene_active_0201ce70=1,
+    )
+    force_apply = dict(force.get('apply', {}) or {})
+    side_write = dict(force_apply.get('force_side_completion_0803ede0', {}) or {})
+    if (
+        int(force.get('loser_officer_id', -1)) != int(force_fx.target.id)
+        or force_apply.get('branch')
+        != 'force_head_no_linked_0805ef18_0805f048_without_dbfc'
+        or int(force_fx.target.unit_soldiers) != 0
+        or int(force_fx.target.battle_runtime_x) != 0xFF
+        or int(side_write.get('side', -1)) != 1
+        or int(side_write.get('after_u8', 0)) & 0x02 == 0
+        or dict(force_apply.get('force_followup_08058e88', {}) or {})
+        or force_apply.get('retired_ring_write_by_category7_chain') is not False
+    ):
+        raise AssertionError(f'0x0802B300 category-7 force-head branch mismatch: {force}')
 
 
 def audit_weather_change() -> None:
@@ -22954,6 +23347,7 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("fire_stratagem", audit_fire_stratagem),
     ("rockfall", audit_rockfall),
     ("duel", audit_duel),
+    ("duel_result_apply_0802b300", audit_duel_result_apply_0802b300),
     ("weather_change", audit_weather_change),
     ("wind_change", audit_wind_change),
     ("initial_environment_seed_0804d1d4", audit_initial_environment_seed_0804d1d4),

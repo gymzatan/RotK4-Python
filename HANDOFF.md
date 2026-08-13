@@ -164,10 +164,9 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-下一轮闭合高层决斗 `0x0802B360 -> 0x08007C64` 的 loser/兵力判定和
-`0x0805E788(loser,opposite_class,1,1)` 桥。E788 全 direct-caller 参数、outer/inner
-B15、troop merge 和除决斗外的战斗击破接入已经闭合；不要重做，也不要根据现有
-Python 决斗结果猜测 loser。
+下一轮固定普通非势力首将位于 active ring 非 head 且 direct bit `0x20` 非零时，
+到达 `0x0805DBFC` 的真实 caller 可达性。不要重做已经闭合的 E788、决斗结果桥或
+DBFC 下层，也不要为无法证明可达的形态设计 promotion/default successor。
 
 当前已闭合的相邻边界：
 
@@ -235,6 +234,18 @@ Python 决斗结果猜测 loser。
   apply，按各 caller 原生 target/actor 检查顺序和对侧 class 更新 active/retired ring、
   runtime-B、current work、init、occupancy 和 map sweep。普通 non-head root 的
   direct-bit20 清零摘链已验证；non-head bit20 promotion 的可达性仍开放。
+- 高层决斗结果桥已闭合。`0x0802B302` 只调用 `0x08046C14(first,second)`；
+  `0x08046C5C` 是其他路径的 sibling wrapper。native 返回 `0xFFFF` 时零退场写；
+  否则按“胜者为第一名则败者为第二名，否则败者为第一名”取败者，返回到 apply 之间
+  没有兵力读取或零兵判断。败者 runtime-A category 非 `7` 时调用
+  `0x0805E788(loser,winner_class,1,1)`；category `7` 时经
+  `0x0805FB58 -> 0x0805F198` alternate 链处理 ordinary root、linked member/root
+  或 force-head，最终清坐标/兵力/质量、按 scene 清 occupancy、清 self-root readiness
+  并写 category `7`，不插 ordinary retired ring、不调用 `0x08041028`。
+- Python 的 `gba_battle_duel_result_apply_0802b300` 必须取得显式原生
+  `winner_return_08046c14` 和两个 scene word；底层 `0x08046AD8` 仍是 modeled 计算，
+  dispatcher 缺原生胜者时只记录 post-resolver apply 待输入，不从文本、武力或 modeled
+  winner 猜测退场。category-7 手动继任或 force-head 后续需要各自显式 selector/followup。
 - `0x0804D17C -> 0x080B1ED4(...,1)` 物化 battle scene globals
   `0x0201CE48/0x0201CE70=1/1`；E788 不再读取缺失默认值。初始部署与 appear-bushou
   同步 runtime-B XY/linked-root/mode-next、central table 和 `0x0200F3EC` raw head；
@@ -242,19 +253,19 @@ Python 决斗结果猜测 loser。
 
 下一轮调查顺序：
 
-1. 固定 `0x0802B360` 完整 body、全部 BL/direct caller、参数保存与两名武将的
-   category/兵力读取；确认 `0x08007C64` 返回 `1` 仅对应 runtime-A low-nibble
-   category `7` 的准确用途。
-2. 追 `0x0805FB58/0x0805F198` alternate chain 和普通
-   `0x0805E788(loser,opposite_class,1,1)` 分支，固定 loser、双方零兵、返回值、
-   presenter、RNG 与 action-end 的相对顺序。
-3. 只有 loser/兵力 predicate 有 ROM/运行时直证后才接到现有严格 E788；缺少输入时首写前
-   拒绝，不默认败者，不用文本胜负、武力比较或玩法常识代替。
+1. 从 E788 的 17 个 direct caller 逐一回溯 actor 的 active-ring 位置，记录哪些 caller
+   能传入 head、中段或尾部 root；同时列出进入 E788 前所有 runtime-B `+0x1A bit 0x20`
+   writer/owner，不能仅从当前 Python fixture 反推。
+2. 用最小 ROM/Unicorn 或模拟器内存前后差分寻找合法的“non-head + bit20”入口；若可达，
+   固定 `0x0805AA40 -> 0x0805DBFC` 的候选表、selected、fresh head、init active 和 bit
+   转移；若全部 caller 均不可达，形成 caller invariant 并让严格实现明确拒绝该形态。
+3. 不得把 force-head、linked replacement 或 synthetic raw 拼接当作普通 non-head caller
+   证据；无可达证据时不添加 promotion、默认 successor、fallback 或额外 RNG。
 4. focused 通过后跑完整 battle gameplay、Q09、war-launch、save/schema、source-only、
    package 和四语言 battle flow/save-load，并同步唯一事实源、状态、任务与交接。
 
-高层决斗 E788 bridge、non-head bit20 可达性、同一 preflight dynamic root 在 commit
-时发生 live selector-family 漂移、战场行动优先级和 battle/round/mode 结束语义仍开放。
+non-head bit20 可达性、同一 preflight dynamic root 在 commit 时发生 live
+selector-family 漂移、战场行动优先级和 battle/round/mode 结束语义仍开放。
 当前局部闭合不等于完整战场 AI 已完成。
 
 ## 当前验证结果
@@ -282,8 +293,10 @@ focused 0x0805815C class 1/2/4/5 raw matrix: common entry, mode head, side,
   r3=0/1, force-head/ordinary no-city 0x08057A20->0x0805E788->0x08009040,
   selected-city action-end/0x080572A0, support/result, cancel zero-write,
   supply transfer: OK
-battle gameplay audit: 97/97 OK
-battle init smoke: problems=[]
+focused 0x0802B300/0x08046C14/0x08007C64/0x0805F198 duel result bridge:
+  draw zero-write, invalid winner atomic reject, ordinary E788 (1,1), category-7
+  ordinary root/linked member/force-head raw diff and explicit-winner dispatcher: OK
+battle gameplay audit: 98/98 OK
 war launch matrix audit: checked=210 OK
 strict save/schema regression: 4/4 OK
 four-language battle save/load audit: OK
@@ -293,12 +306,14 @@ battle_ui_audit.py: FAILED at chs direct-wrapper fire_stratagem;
 tracked Python in-memory compile: 110/110 OK
 package reproducibility regression: 4/4 OK
 gba_battle_ai_regression.py: cases=11/11, entries=6/6 OK, actions=30, attacks=22,
-  manifest=15fd2662fbcb807ae5b199e70b19610e4f2b90f148532b3259e56f3ee047e2e5
-package deterministic zip: size=3197628,
-  sha256=72e6ac466f6a3162dc554e5a838302809701b6117f6589dee186dcf12e15b90a,
-  manifest=e408c2ab1070946c754dde19c927941c3d46df14f1103d10d5d1168f8a8bc500
+  manifest=010a03bc8a669e18da9c7e291fce6f924c3b1b29bc11ff14d1992c6892f4f7fa
+package deterministic zip: size=3197633,
+  sha256=1374dd6b9ee5038b24e47e924cadcd0bf13dd019bf2cd5bb93cf15f1ad30dab2,
+  manifest=742f68ef0351d69e529b1440e2b4fea5a66cd188f7e5477bc51a324227f9c67b
 source-only expected exit 1: py_compile=68/68, package import=68/68, entrypoints=13/19,
   manifest=7c2fcc3ce16ed2b9e7482725ea14ddb65a3c549716b6aa5944597fb0fb7fa357
+battle_init_smoke(): FAILED at existing city_toboku and city_sanzoku required boundary
+battle_contact_smoke(): FAILED at existing 0x0805C194 materialized linked-root boundary
 ```
 
 source-only 仍失败的六个入口为 `gba_quality_corpus.py`、
@@ -324,9 +339,10 @@ gba_turn_regression.py --target-slots:
   five slot/raw/chain invariant counts=0
 ```
 
-`gba_strict_verify.py` 全入口仍会先在既有、与本轮无关的
-`0x0805C194 requires a materialized linked-root id` smoke 边界失败；本轮只单独执行并
-通过 `battle_init_smoke()`，不要把全入口写成已通过。
+`gba_strict_verify.py` 全入口仍会在既有、与本轮无关的 smoke 前置条件失败：
+`battle_init_smoke()` 缺 `city_toboku/city_sanzoku`，`battle_contact_smoke()` 缺
+`0x0805C194` 所需 materialized linked-root id。不要把 98/98 focused/full gameplay
+通过写成 strict smoke 全入口已通过，也不要在 smoke 中补默认城市字段或 linked root。
 
 ## 常用命令
 
@@ -334,7 +350,7 @@ gba_turn_regression.py --target-slots:
 
 ```powershell
 python -S gba_battle_ai_regression.py
-python -S -c "import gba_strict_verify as v; p=v.battle_init_smoke(); print(p); raise SystemExit(1 if p else 0)"
+python -S rom_free_csv_runtime\battle_gameplay_audit.py
 python -S rom_free_csv_runtime\war_launch_matrix_audit.py
 python -m py_compile gba_battle_ai_regression.py rom_free_csv_runtime\battle_init.py rom_free_csv_runtime\battle_loop.py rom_free_csv_runtime\commands.py
 ```

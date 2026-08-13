@@ -2790,7 +2790,7 @@ class SangokushiGame:
 
 
     def _handle_gba_battle_duel_shell(self):
-        """GBA 0x0802B3B9 -> 0x08046C5C 一騎討ち challenge/resolver."""
+        """GBA 0x0802B3B9 -> 0x0802AFBC -> 0x08046C14 一騎討ち入口。"""
         battle = getattr(self.state, 'battle', None) if self.state is not None else None
         if battle is None:
             self._show_no_active_battle()

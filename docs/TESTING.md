@@ -146,7 +146,7 @@ runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture �
 `0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
 100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
 occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
-当前结果为 battle `97/97`、strategic `227/227`。寝返り fixture 另固定
+当前结果为 battle `98/98`、strategic `227/227`。寝返り fixture 另固定
 `0x08031CA8 -> 0x08031D1A..0x08031D3E` 破约分支对 runtime-B
 `+0x01/+0x08` 的三次 object/中央表同步写，manual/COM 共用尾部、
 runtime-A owner、战略势力/城市和战场 unit owner 不变，以及后续
@@ -246,7 +246,16 @@ E788 direct-caller matrix 另固定 17 个 call site、全部 nonzero `r2=1`、�
 special `{0,5,6}` 单 pass、普通兵科 exact 后 special fallback、稳定表序与零 RNG。
 通常/突撃/一斉/弩射/火矢/発石/誤撃/落石的击破 fixture 断言准确对侧 class、caller
 检查顺序、E788 前后的 action-end/cost/presenter 时点和 runtime-A/B、current work、
-init、occupancy、RNG、route 差分。高层决斗 E788 bridge 仍等待真实 loser 判定输入。
+init、occupancy、RNG、route 差分。高层决斗 result fixture 另固定
+`0x0802AFBC..0x0802B3B8`、`0x0802B360..0x0802B3B8`、
+`0x08046C14..0x08046C5C`、`0x08007C64..0x08007C90`、`0x0805FB58` 和
+`0x0805EED8..0x0805F20E` 的 body hash、BL 顺序与全部 relevant direct caller；
+执行矩阵覆盖 `0xFFFF` draw 零写/零 RNG、非法 winner 首写前拒绝、普通败者
+`E788(loser,winner_class,1,1)`、category-7 ordinary root 无 linked、linked member
+摘链和 force-head 无 linked/side completion。每支逐项断言 runtime-A/B、active/retired/
+linked ring、current work、init、occupancy、B15、兵力归并、物品、FDD8、RNG、route 和
+map-sweep 差分；dispatcher 缺显式 `winner_return_08046c14` 时只标记待输入，不将
+modeled `0x08046AD8` 胜者用于退场。
 非空 ring 零 active candidate 已判定为原生错误状态：新增
 `audit_battle_ordinary_root_zero_active_native_oob_0805dbfc` fixture 固定
 `0x0805DC66/0x0805DC68` 只在 count 恰为 `1` 时走共同 tail、`0x0805DCEE`
@@ -452,9 +461,10 @@ RNG、result、route 和原生 settlement。末 successor supply bit 必须令�
 可辨识的 `0x280` 输入先执行 `0x080BAE44`，再经
 `0x080B7FAC -> 0x0805A924 -> 0x080BB178` 插入双方 root，并显式重放
 `0x08047770 -> 0x0805BDD0` active-head bit、`0x080969F0` 目标城市写入和
-`0x0804AA38 -> 0x08047578` fresh 初始化。当前 Q09 结果为 `6/6` 场景、30 个动作、
+`0x0804AA38 -> 0x08047578` fresh 初始化。当前 Q09 结果为 cases `11/11`、
+entries `6/6`、30 个动作、
 22 次攻击，manifest 为
-`15fd2662fbcb807ae5b199e70b19610e4f2b90f148532b3259e56f3ee047e2e5`；blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
+`010a03bc8a669e18da9c7e291fce6f924c3b1b29bc11ff14d1992c6892f4f7fa`；blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
 两次 RNG 和 occupancy rebuild，缺失 saved table 时仍严格拒绝，不得用 fresh 分支、
 零表或 fallback 代替。
 `player_normal_retreat_08058e28_08058330` 同时覆盖
@@ -571,6 +581,16 @@ strict-save synthetic generic state 不执行 fresh-scenario lifecycle，因此�
 init-work raw 与 current-battle-work raw 都必须保持空；非空 current-battle-work 必须是
 exact `0x1F8`，短块不得被补零。回归同时把两个 legacy Optional 字段的 schema 名称规范化，
 避免解释器的等价类型字符串表示改变 manifest。
+
+当前基线：save/schema `4/4`；source-only py_compile `68/68`、package import
+`68/68`、entrypoints `13/19`，其余六项需要本地 fixture，预期总返回码为 `1`；package
+reproducibility `4/4`，zip size `3197633`、SHA-256
+`1374dd6b9ee5038b24e47e924cadcd0bf13dd019bf2cd5bb93cf15f1ad30dab2`、manifest
+`742f68ef0351d69e529b1440e2b4fea5a66cd188f7e5477bc51a324227f9c67b`。
+`battle_ui_audit.py` 仍在简中 direct-wrapper `fire_stratagem` 的完整顺序夹具失败；
+`battle_init_smoke()` 仍缺 `city_toboku/city_sanzoku`，`battle_contact_smoke()` 仍缺
+`0x0805C194` 所需 materialized linked-root id。不得用默认目标、默认城市字段或默认 linked
+root 掩盖这些失败。
 
 ## 策略比较
 

@@ -33,7 +33,7 @@ VISUAL_OAM_QUALITY_PLAN_ITEM = "Q10"
 # Filled after the deterministic v100 corpus build.
 EXPECTED_VISUAL_OAM_SOURCE_HASHES: dict[str, tuple[int, str]] = {
     "visual_command_menu_surface_json": (41075, "56b4bc54f5ad43090cc8fcb5d8c5901fc967ef300c8d01ba866daf48aa1c3485"),
-    "visual_result_popup_samples_json": (3127, "fc0a98fa86340c78e54c34e9931353c7a2ba5afbf9a02946224c566056ef6a2a"),
+    "visual_result_popup_samples_json": (3127, "2c3f9f0f031886db29bd1696bb5cda57fb2b7ccb46a6c19666581afeca1294fd"),
     "visual_formation_editor_oam_json": (4767, "95629b61fdc1bc236f30af02d4759b1e46e84b961311a72a93b94d27fa0a05f0"),
     "visual_presenter_matrix_json": (495, "9dfd9ae974da785fb1e9d0262d3230f5016d0debf62bcb0d24d218fc33832b66"),
 }

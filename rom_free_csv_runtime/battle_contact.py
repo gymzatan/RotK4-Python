@@ -364,7 +364,8 @@ GBA_BATTLE_DUEL_TARGET_ROOT_PICKER_ADDR = 0x08024984
 GBA_BATTLE_DUEL_TARGET_SCORER_ADDR = 0x08023EC4
 GBA_BATTLE_DUEL_SCORE_HELPER_ADDR = 0x0802AA98
 GBA_BATTLE_DUEL_AUTO_CONSUME_WRAPPER_ADDR = 0x08026A84
-GBA_BATTLE_DUEL_RESOLVER_ADDR = 0x08046C5C
+GBA_BATTLE_DUEL_RESOLVER_ADDR = 0x08046C14
+GBA_BATTLE_DUEL_RESOLVER_VARIANT_ADDR = 0x08046C5C
 GBA_BATTLE_DUEL_RESOLVER_INIT_ADDR = 0x08046AD8
 GBA_BATTLE_DUEL_RESULT_TAIL_ADDR = 0x08046080
 GBA_BATTLE_DUEL_WAIT_APPLY_ADDR = 0x08046034
@@ -8737,7 +8738,7 @@ def gba_battle_duel_private_fighter_struct_08046ad8(
 
 
 def gba_battle_duel_power_score(state: Any, officer_id: int) -> dict[str, Any]:
-    """Modeled power source for the ``0x08046C5C`` duel resolver.
+    """Modeled power source for the common ``0x08046AD8`` duel body.
 
     This now includes the byte-shaped private fighter struct initialized by
     ``0x08046AD8``.  The stat formula remains the strict playable mirror
@@ -8822,21 +8823,22 @@ def _duel_round_damage(power: int, opposing_power: int, round_index: int) -> int
     return max(4, min(48, 8 + (diff // 18) + int(round_index)))
 
 
-def gba_battle_duel_resolve_08046c5c(state: Any, actor_id: int, target_id: int, *, mode: int = 0) -> dict[str, Any]:
-    """Modeled ``0x08046C5C(actor, target, mode)`` duel resolver.
+def gba_battle_duel_resolve_08046c14(state: Any, actor_id: int, target_id: int, *, mode: int = 0) -> dict[str, Any]:
+    """Modeled duel body behind high-level wrapper ``0x08046C14``.
 
-    The entry wrapper stores the two officer ids, initializes the duel work
-    bytes through ``0x08046AD8``, then the result tail ``0x08046080`` returns
-    either a winning officer id or ``0xFFFF`` for a draw.  This Python surface
-    mirrors the externally visible contract: winner/draw, status-code writeback,
-    wait-byte writeback and the fixed duel cost byte for both participants.
+    ``0x08046C14(first, second)`` clears its two duel globals, calls the common
+    ``0x08046AD8`` body and returns its ``u16`` result.  The sibling wrapper
+    ``0x08046C5C`` is used by other callers and is not the wrapper called by
+    ``0x0802AFBC``.  The common duel calculation remains modeled here; this
+    surface mirrors its externally visible winner/draw, status, wait and cost
+    contract but does not claim byte-exact ``0x08046AD8`` internals.
     """
     actor = _find_officer(state, int(actor_id))
     target = _find_officer(state, int(target_id))
     if actor is None or target is None:
         return GbaBattleDuelRecord(
             ok=False,
-            family='duel_0x08046C5C',
+            family='duel_0x08046C14',
             actor_officer_id=int(actor_id),
             actor_name=str(getattr(actor, 'name', actor_id)) if actor is not None else '',
             target_officer_id=int(target_id),
@@ -8848,7 +8850,7 @@ def gba_battle_duel_resolve_08046c5c(state: Any, actor_id: int, target_id: int, 
     if not bool(availability.get('allowed', False)):
         return GbaBattleDuelRecord(
             ok=False,
-            family='duel_0x08046C5C',
+            family='duel_0x08046C14',
             actor_officer_id=int(actor_id),
             actor_name=str(getattr(actor, 'name', actor_id)),
             target_officer_id=int(target_id),
@@ -8941,7 +8943,7 @@ def gba_battle_duel_resolve_08046c5c(state: Any, actor_id: int, target_id: int, 
     loser = _find_officer(state, loser_id) if loser_id >= 0 else None
     record = GbaBattleDuelRecord(
         ok=True,
-        family='duel_0x08046C5C',
+        family='duel_0x08046C14',
         actor_officer_id=int(actor_id),
         actor_name=str(getattr(actor, 'name', actor_id)),
         target_officer_id=int(target_id),
@@ -9011,7 +9013,7 @@ def gba_battle_duel_challenge_shell(state: Any, actor_id: int, *, target_id: int
     """Modeled enemy-menu index 5 ``一騎討ち`` challenge + resolver surface.
 
     Native flow: ``0x0802B3B9`` builds the challenge packet and target choice,
-    then the accepted pair enters ``0x08046C5C``.  The resolver now models the
+    then the accepted pair enters ``0x08046C14``.  The resolver now models the
     externally visible ``0x08046080`` tail: winner/draw return value, status
     writeback, wait-byte writeback and fixed cost-byte add for both fighters.
     """
@@ -9034,9 +9036,9 @@ def gba_battle_duel_challenge_shell(state: Any, actor_id: int, *, target_id: int
     av = dict(cand.get('availability', {}) or {})
     score = dict(cand.get('score_detail', {}) or {})
     target_id_i = int(cand.get('officer_id', -1))
-    record = dict(gba_battle_duel_resolve_08046c5c(state, int(actor_id), target_id_i, mode=0))
+    record = dict(gba_battle_duel_resolve_08046c14(state, int(actor_id), target_id_i, mode=0))
     record.update({
-        'family': 'duel_0x0802B3B9_to_0x08046C5C',
+        'family': 'duel_0x0802B3B9_to_0x08046C14',
         'selected_by': selected_by,
         'candidates': candidates,
         'duel_score_shell': int(cand.get('duel_score_shell', 0) or 0),

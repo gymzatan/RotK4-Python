@@ -18701,9 +18701,81 @@ caller 对侧单位的 `0x0805BC24` 结果显式传入，缺少 class、battle r
 `0x080B3BD8` 再直接读取 `0x0201CE70`。因此活跃 BattleState 显式物化
 `0x0201CE48/0x0201CE70=1/1`，不是缺失状态 fallback。
 
-决斗 caller `0x0802B3A8` 的 `(1,1)` 下层 apply、兵力合并与参数矩阵已闭合，但现有
-高层决斗 resolver 尚未物化 `0x0802B360 -> 0x08007C64` 的真实 loser/兵力判定桥，
-因此高层 `一騎` 命令暂不调用 E788，不能以猜测 loser 补接。
+##### 高层决斗结果桥：`0x0802AFBC -> 0x08046C14 -> 0x0802B300..0x0802B3B8`
+
+`0x0802AFBC..0x0802B3B8` 共 `0x3FC` 字节，SHA-256 为
+`d420184f4e7088f72b9f568364b84463dc48151ad54b0cdbe2e04e83871d71b0`；结果分流尾
+`0x0802B360..0x0802B3B8` 的 SHA-256 为
+`f015bd88ec06ee045b34db0949c85479d83551bc2fdedb6d9577ce9e7e0faa6b`。从 resolver
+调用开始的完整 BL 顺序为：
+
+```text
+0x0802B302 -> 0x08046C14(first, second)
+0x0802B320 -> 0x0805BC24(winner)
+0x0802B360 -> 0x08007C64(loser)
+0x0802B37A -> 0x0805FB58(loser, winner)
+0x0802B38C -> 0x0805F198(loser, winner)
+0x0802B3A8 -> 0x0805E788(loser, winner_class, 1, 1)
+```
+
+`0x08046C14..0x08046C5C` 的 SHA-256 为
+`c294ddbcaf93b17a4514c0852ff5b29e37149b6d96a6300e7a9c72423a9bd101`，全 ROM 唯一
+direct caller 是 `0x0802B302`。它清两个决斗全局后调用共同本体 `0x08046AD8`，并将
+其 `u16` 胜者结果原样返回。`0x08046C5C` 是其他路径使用的 sibling wrapper，不是
+本玩家普通 `一騎` 路径的入口；最终决战等既有 `0x08046C5C` caller 不因此改写。
+
+结果桥严格按返回值执行：
+
+1. 返回 `0xFFFF` 时不选择败者，也不调用任何退场 apply。
+2. 返回第一名武将时，败者是第二名；否则败者是第一名。严格 Python 入口只接受
+   `0xFFFF` 或两名参战武将之一，避免把 ROM 外的非法返回扩写成新行为。
+3. `0x0805BC24(winner)` 取得胜者 battle class。`0x08046C14` 返回到最终 apply 之间
+   **没有任何兵力读取或零兵判断**；此前“loser/兵力 predicate”的口径错误。
+4. `0x08007C64..0x08007C90` 的 SHA-256 为
+   `a214902d6a3a59c1df59523f80db9e73583c8ab82490878be7facc0c8040afb9`，当且仅当
+   `0x080071E0(loser)` 的 runtime-A low-nibble category 等于 `7` 时返回 `1`。
+   它的全部 direct caller 是 `0x0800A594/0x0802B360/0x08064818`。
+5. 败者 category 不是 `7` 时，直接调用
+   `0x0805E788(loser,winner_class,1,1)`；`r3=1` 的兵力归并仍只发生在该 E788
+   下层的适用 root 分支，不是高层胜负判定条件。
+6. 败者 category 为 `7` 时，先在 `0x0802B37A` 调一次
+   `0x0805FB58(loser,winner)`，再进入唯一 direct caller 为 `0x0802B38C` 的
+   `0x0805F198(loser,winner)`，不调用 E788。
+
+category-7 链的固定 body hash 为：
+
+| 区间 | SHA-256 |
+|---|---|
+| `0x0805FB58..0x0805FBB8` | `f615b33147212f086244902dace445f5b1bdd331b9d27445b228964c029ca16b` |
+| `0x0805EED8..0x0805EF18` | `2a345b932e6a82bcfd2c02f30ca843635784782520ec526b5215105f0fd345d0` |
+| `0x0805EF18..0x0805F048` | `98150d89bc9e8c2d9dfe36ebe59a5c2dd66aa01e15d22e9116167b216d07939c` |
+| `0x0805F048..0x0805F0A8` | `1b84e3e0f273452b259131fc8ac8cc65316f7eab2fdbcc28ff5df4ae5595131b` |
+| `0x0805F0A8..0x0805F0EC` | `dc7290d2e69f8a2ae3610891760b2cd1ad5997ed53bb48827db5913f69f4f292` |
+| `0x0805F0EC..0x0805F198` | `68d1ded4216ba64a22323061c98029e4ea772dc27f6cce576087b44651cd7a28` |
+| `0x0805F198..0x0805F20E` | `2af3c6df3cc9ac73e8f865cff8b9259cd1de9b41b6660b64e97e67500fbad673` |
+
+`0x0805F198` 的 outer 前缀先对败者 class `B15 -3`、胜者 class `B15 +2`，再以
+`0x08009040(loser)` 分派。普通 linked root 走
+`0x0805EEA0 -> 0x0805DAC4 -> 0x0805DD80 -> 0x0805EED8`；普通无 linked root 走
+`0x0805EEA0 -> 0x0805E2E0(...,1) -> 0x0805D5C8 -> 0x0805AA40 ->
+0x0805DBFC -> 0x0805EED8`；普通 linked member 走
+`0x0805EEA0 -> 0x0805AC1C -> 0x0805EED8`。势力首将分支在 caller-owned
+`0x0200FDD8=1` 作用域内另执行败者 class `B15 -10`，随后按有无 linked successor
+选择 `0x0805DD80` 或 `0x0805E2E0/0x0805D5C8/0x0805AA40`，再执行
+`0x0805EED8`、第二次 `0x0805FB58`；mode 仍非空时进入 `0x08058E88`，最后经
+`0x0803EDE0(side,1)` 写完成位并把 FDD8 清零。
+
+共同 `0x0805EED8` 尾调用 `0x0805FB58 -> 0x0805CF0C -> 0x08007210(loser,7)`：
+scene `0x0201CE70` 非零且格上仍是败者时清 occupancy；self-root readiness 清零；
+坐标写 `FF/FF`，兵力和 `+0x14/+0x15` 写零，保留 class、self-root 与 action-end，
+最终把 runtime-A 状态写成 category `7`。这套 alternate 链不把败者插入 ordinary
+retired ring，也不调用 `0x08041028` map sweep。
+
+Python 的 `gba_battle_duel_result_apply_0802b300` 只接受显式原生
+`winner_return_08046c14` 和 scene words，并在 state copy 上完整预演后提交。
+`0x08046AD8` 决斗计算仍是 modeled 实现，因此普通命令 dispatcher 未提供显式原生胜者时
+只记录“post-resolver apply 待输入”，不会从 Python 文本、武力比较或 modeled winner
+猜测退场；提供后则严格执行上述 draw、普通 E788 或 category-7 分支。
 
 ##### 退场供粮转移：`0x0805C0DC(actor) -> 0x0805E2E0`
 
@@ -18873,12 +18945,12 @@ new_value = 0 if denominator == 0 else (
   同为 special 的 recipient；其他兵科先做 exact-type pass，actor 仍有兵时再做
   special fallback pass。无 RNG、无按强度排序、无重新挑选 fallback。
 - body SHA-256：`0x0805D36C..0x0805D5C8` 为
-  `2fe87033c6a1febfd72ec83965820648828dc54f8bc9f9405713851498d03336`；
+  `2fe870028244ad86d135ae0f3b4b8a5d9318a549cd611b19e997accd3d8eabf3`；
   `0x0805D5C8..0x0805D770` 为
-  `2f12457de2b31a829ed4d51984b2fa7453320b7942a9b1e43d766056713778a2`。
+  `2f1245e6ac1b296973df3910cd28defa793e57b740bcbfb8b2e01ac7d227401f`。
 
 Python 统一 E788 apply 已执行这套 `(1,1)` 下层，并保持 runtime-A、route-work、
-battle global 与 RNG 不变；高层决斗 loser 桥仍按上文保持开放。
+battle global 与 RNG 不变；高层 `0x0802B300` 已按上文以显式原生胜者接入。
 
 ##### `0x0805DBFC`：bit `0x20` gate、手动/自动多候选择与同 mode 后继重建
 
@@ -19427,8 +19499,17 @@ replacement/remaining linked member、occupancy、retired ring、runtime-B chang
 | `0x0805D770..0x0805D8B4` | `138f90324474e358cf038e89e0670dc502cf43b6ae55a7342423bf10956b8a3d` |
 | `0x0805DAC4..0x0805DB20` | `5873866dce4e1dbe46d4e5bc28d6201750af8bc313b8b000c17ace2cc90b1bc7` |
 | `0x0805DD80..0x0805E074` | `976d5d9df06f57c6129bce3606ce4c520cfcfe90a0d482c39aaa6105c6588b9f` |
+| `0x0802AFBC..0x0802B3B8` | `d420184f4e7088f72b9f568364b84463dc48151ad54b0cdbe2e04e83871d71b0` |
+| `0x0802B360..0x0802B3B8` | `f015bd88ec06ee045b34db0949c85479d83551bc2fdedb6d9577ce9e7e0faa6b` |
+| `0x08046C14..0x08046C5C` | `c294ddbcaf93b17a4514c0852ff5b29e37149b6d96a6300e7a9c72423a9bd101` |
+| `0x08007C64..0x08007C90` | `a214902d6a3a59c1df59523f80db9e73583c8ab82490878be7facc0c8040afb9` |
+| `0x0805FB58..0x0805FBB8` | `f615b33147212f086244902dace445f5b1bdd331b9d27445b228964c029ca16b` |
+| `0x0805EED8..0x0805EF18` | `2a345b932e6a82bcfd2c02f30ca843635784782520ec526b5215105f0fd345d0` |
 | `0x0805EF18..0x0805F048` | `98150d89bc9e8c2d9dfe36ebe59a5c2dd66aa01e15d22e9116167b216d07939c` |
-| `0x0805F198..0x0805F298` | `2a58e238a6cbd2d8de7041f6cb3b6d59a6c83ef060f34ab2109948f971846c9e` |
+| `0x0805F048..0x0805F0A8` | `1b84e3e0f273452b259131fc8ac8cc65316f7eab2fdbcc28ff5df4ae5595131b` |
+| `0x0805F0A8..0x0805F0EC` | `dc7290d2e69f8a2ae3610891760b2cd1ad5997ed53bb48827db5913f69f4f292` |
+| `0x0805F0EC..0x0805F198` | `68d1ded4216ba64a22323061c98029e4ea772dc27f6cce576087b44651cd7a28` |
+| `0x0805F198..0x0805F20E` | `2af3c6df3cc9ac73e8f865cff8b9259cd1de9b41b6660b64e97e67500fbad673` |
 | `0x080BFE8C..0x080BFF08` | `a8b22fbb126afed009124983cd64f4a6f2bb50fc7ab4d14d99acf9e20cc0328e` |
 | `0x080BFAB8..0x080BFE8C` | `c07cfdf973690aeec0e99d179056bcc82d066cb4a8a3dda633fc6f453fbf66de` |
 | `0x080BFF08..0x080C07D0` | `927aedeed3e59e2ca2b7a96ac2815b223a5f8978fd88949a92d0a11afef1ee45` |
@@ -19455,7 +19536,8 @@ bit `0x20` 非零时的当前 mode、自动/委任或人控非委任同侧 suppo
 声明范围也已接入。dynamic→single/tag-`0x0A`/no-city mixed successor 也已接入。
 `0x0805E788` direct-caller 参数矩阵、outer `-3/+2`、E2E0 inner `-2/+1`、
 `r3=1` troop merge、ordinary/force/member 下层和通常/突撃/一斉/弩射/火矢/発石/
-誤撃/落石的击破调用均已接入。仍开放的是高层决斗 loser/兵力判定桥、非 head
+誤撃/落石的击破调用均已接入；高层决斗结果桥也已按显式原生 `0x08046C14` 胜者，
+严格分流到 draw、普通 E788 `(1,1)` 或 category-7 alternate 链。仍开放的是非 head
 direct-bit20 可达性，以及 `0x0805815C` 同一 root 在 preflight/commit 间发生 live
 selector-family 漂移；完整战场 COM 也仍开放，不能把本局部闭合表述为战争整体完成。
 零 active candidate 下游已判定为原生

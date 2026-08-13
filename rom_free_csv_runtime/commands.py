@@ -7625,7 +7625,7 @@ def cmd_gba_battle_rockfall(state: GameState | None, selected_officer_id: int, t
 
 
 def cmd_gba_battle_duel(state: GameState | None, selected_officer_id: int, target_officer_id: int | None = None) -> str:
-    """CLI wrapper for GBA `0x0802B3B9 -> 0x08046C5C` 一騎討ち challenge/resolver surface."""
+    """CLI wrapper for GBA `0x0802B3B9 -> 0x0802AFBC -> 0x08046C14` 一騎討ち入口。"""
     result = gba_battle_duel_challenge_shell(state, int(selected_officer_id), target_id=target_officer_id)
     return format_gba_battle_duel_result(result)
 

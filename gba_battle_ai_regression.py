@@ -73,12 +73,12 @@ BATTLE_AI_QUALITY_PLAN_ITEM = "Q09"
 # here lets strict_verify/quality_corpus catch tactical-surface drift without
 # embedding the full trace in every smoke test.
 EXPECTED_BATTLE_AI_HASHES: dict[str, tuple[int, str]] = {
-    "battle_ai_action_hashes_json": (957, "384ea01c178296e69d8c94812a9212531afa9da7b83a8fd3f2f89193f2c962f0"),
-    "battle_ai_scenario_matrix_json": (718, "2ad26ceef9120f4a9283d63d5ffc133049bfb71750fd1c090e303531c659da30"),
+    "battle_ai_action_hashes_json": (957, "26700873ee923c2a6c77980afed8bcf865d0aa9890915e7d6815b09989eea934"),
+    "battle_ai_scenario_matrix_json": (718, "068d7e1a18e73f201b40476930e46aa4e6458e43ba6067c19ad8233e6b227d4f"),
     "battle_ai_scene_loop_json": (4239, "f942d0a310c96f7e8312cbbf45179323ff7a856e116b97abd36e9b984b744420"),
-    "battle_ai_state_summary_json": (8074, "3b8fbb3085c02bc77fdffe857aa75a772578c795a8e5a540b5eb64577ce53438"),
-    "battle_ai_surface_anchor_json": (403, "f377abefa101f7a6de35f8621efc11203e3b4faab08b955929cbe120fc6d18f0"),
-    "battle_ai_tactical_trace_json": (145934, "7b89481c15890c036cd00f30db41c7318728439a6090a2bc2c303fb722220e77"),
+    "battle_ai_state_summary_json": (8074, "55b23d83f9ccc2fdb2587afe162053a46dcc960e6f179ff15e0fa71e55ec619b"),
+    "battle_ai_surface_anchor_json": (403, "d1363b3ee2834bb318fb181ae797f3ac430236ca4994f810aad95ec17b4718ce"),
+    "battle_ai_tactical_trace_json": (145934, "afbf79d6156423dd76fe9e629a40fe1e799a68f876ee02f5b27f374ca14f6fb4"),
 }
 
 

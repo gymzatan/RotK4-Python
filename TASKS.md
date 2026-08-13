@@ -30,16 +30,16 @@
 
 ## 当前迭代
 
-- 主要边界：闭合高层决斗 `0x0802B360 -> 0x08007C64` 的 loser/兵力判定与
-  `0x0805E788(loser,opposite_class,1,1)` 参数桥；统一 E788 下层已闭合，不重做。
-- 必需证据：固定 `0x0802B360` 完整 body、全部 BL/direct caller、`0x08007C64`
-  category-7 返回条件、`0x0805FB58/0x0805F198` alternate chain、双方兵力与胜负返回、
-  loser 检查时点，以及 E788 前后 runtime-A/B、active/retired/init/occupancy、B15、
-  troop merge、RNG、route 与 battle global 差分。
-- 预计修改：只有真实 duel resolver 已物化 ROM loser/兵力条件时才调用 `(1,1)`；不得以
-  Python duel 文本结果、玩法常识或默认 loser 替代 native predicate，也不得在失败时改用
-  `(1,0)`、通常攻击或撤退。
-- 验证：focused duel loser/category-7/alternate/E788 matrix、完整 battle gameplay、Q09、
+- 主要边界：固定普通非势力首将位于 active ring 非 head 且 direct bit `0x20` 非零时，
+  到达 `0x0805DBFC` 的真实 caller 可达性；只闭合这一个 promotion 边界，不扩写整个战场 COM。
+- 必需证据：从 `0x0805E788` 的 17 个 direct caller 逐一回溯 actor 的 ring 位置与
+  runtime-B `+0x1A bit 0x20` 来源，列出 E788 前可写该位的 owner/caller；用最小
+  ROM/Unicorn 或模拟器 raw 前后差分确认是否存在“非 head + bit20”合法入口，并固定
+  `0x0805AA40 -> 0x0805DBFC` 的候选表、selected、fresh head、init 与 bit 转移。
+- 预计修改：若存在可达 caller，按原生 selector/apply 顺序实现并补 focused fixture；若全部
+  caller 均不可达，则以 caller invariant 记录该形态不可达并收紧输入拒绝。不得为不可达形态
+  设计 promotion、默认 successor 或 fallback。
+- 验证：focused non-head bit20 caller/reachability/raw matrix、完整 battle gameplay、Q09、
   war-launch matrix、save/schema、source-only compile/import/entrypoint、package reproducibility
   和四语言 battle flow/save-load；同步唯一技术事实源、状态与交接文档。
 
@@ -456,7 +456,13 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   `{0,5,6}` 与普通兵科 exact→special pass 顺序均有 focused raw fixture。
   通常/突撃/一斉/弩射/火矢/発石/誤撃/落石的击破分支已共用严格 E788 apply，按
   caller 原生 target/actor 检查顺序和对侧 class 更新 active/retired、runtime-B、
-  init、occupancy 与 map sweep。高层决斗 loser bridge 保持为下一边界。
+  init、occupancy 与 map sweep。高层决斗结果桥也已闭合：`0x08046C14` 返回
+  `0xFFFF` 时零退场写；否则按“胜者为第一名则败者为第二名，否则败者为第一名”取败者，
+  中间没有兵力读取或零兵判断。败者 category 非 `7` 时调用
+  `0x0805E788(loser,winner_class,1,1)`；category `7` 时经
+  `0x0805FB58 -> 0x0805F198` alternate 链完成 ordinary/member/force-head 清理，
+  不插 ordinary retired ring、不做 `0x08041028` map sweep。严格 dispatcher 要求显式
+  原生 `winner_return_08046c14`；缺少时只记录待输入，不从 modeled 决斗结果猜测。
 - `0x0805C0DC(actor) -> 0x0805E2E0` resource-carry 已闭合：body SHA-256、十五个 BL、
   六个 direct caller、`r0/r1/r2`、bit 读取/清除时点、source/destination B15 `-2/+1`、
   actor side 全 food subtract、对侧 cap `9999` add、gold 零写、两种玩家可见消息指针均有
@@ -616,8 +622,9 @@ battle init-work provenance 0x0800020C/0x080474BC/0x080BAE44/0x080BAEFC/0x080BAF
 battle current-work provenance 0x0800020C/0x080969F0/0x0804AA38/0x08047578/0x080410C0/0x08040C58/0x08040C7C/0x0803F428/0x08047770 (exact raw ownership, target +0x07, ordinary fresh RNG, mode cache, occupancy reset/replay, tail clear, resume zero RNG, stage transition not initial producer): OK
 battle blocked-city restore 0x080AA514/0x080AA790/0x080414EC/0x080476C0/0x0804AA38 (exact 100-byte saved row, all 16 direct restore callers, DMA3 0x80000032, blocked bits 0x0100/0x0200/0x0300, RNG rand(6)/rand(3), mode-ring occupancy rebuild, no deployment replay, unrelated raw zero-write): OK
 battle player normal-retreat 0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC ROM/control/write/raw focused audit: OK
-battle gameplay audit: 97/97 OK
-battle AI regression: cases=11/11, entries=6/6 OK, actions=30 attacks=22; manifest=15fd2662fbcb807ae5b199e70b19610e4f2b90f148532b3259e56f3ee047e2e5; next strict boundary is the high-level duel loser/troop predicate into the already unified 0x0805E788 apply
+battle duel result bridge 0x0802B300/0x08046C14/0x08007C64/0x0805F198 draw, ordinary, linked-member and force-head raw matrix: OK
+battle gameplay audit: 98/98 OK
+battle AI regression: cases=11/11, entries=6/6 OK, actions=30 attacks=22; manifest=010a03bc8a669e18da9c7e291fce6f924c3b1b29bc11ff14d1992c6892f4f7fa; next strict boundary is non-head direct-bit20 caller reachability into 0x0805DBFC
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
@@ -634,10 +641,14 @@ nonterminal no-city mixed matrix、`0x08058BAC` class-0 桥、supply 全量转�
 normal-retreat focused 均为 `OK`；class `1/2/4/5` 的共同入口、mode/side、ordinary
 no-city、selected-city、support/result、人工取消和 supply apply 逐类 matrix 也为
 `OK`；`0x08057944` 单候选/tag-`0x0A` 零 metric
-读取与并列候选 compare/reload 调用顺序为 `OK`；battle gameplay 97 项连续全部通过；
-battle-init smoke 无问题；Q09 cases `11/11`、manifest entries `6/6`；war launch matrix
+读取与并列候选 compare/reload 调用顺序为 `OK`；高层决斗 result bridge 的 draw、
+ordinary `(1,1)`、category-7 ordinary/member/force-head raw matrix 为 `OK`；battle gameplay
+98 项连续全部通过；Q09 cases `11/11`、manifest entries `6/6`；war launch matrix
 `checked=210`；strict save/schema `4/4`；四语言 interactive flow 与 battle save/load
 `OK`；tracked Python in-memory compile `110/110`；package reproducibility `4/4`。
+`battle_init_smoke()` 当前在既有 `city_toboku and city_sanzoku` 必填边界失败；
+`battle_contact_smoke()` 当前在既有
+`0x0805C194 requires a materialized linked-root id` 边界失败，两者均与本轮决斗桥差分不相交。
 补充执行的 `battle_ui_audit.py` 在简中 direct-wrapper `fire_stratagem` 稳定失败：同一
 夹具单独构造时有 6 个目标，完整脚本在此前连续建战场后为 0 个，属于未隔离全局
 RNG/战场生成状态的既有顺序依赖；本轮未修改该目标链，也未添加重置 fallback。
@@ -661,7 +672,7 @@ RNG/战场生成状态的既有顺序依赖；本轮未修改该目标链，也�
 tracked forbidden files: 0
 tracked generated/junk directories: 0
 CSV game data audit: OK, entries=32, six scenarios
-package manifest regression: OK, scripts=68, expected=4/4; zip_size=3197628; zip_sha256=72e6ac466f6a3162dc554e5a838302809701b6117f6589dee186dcf12e15b90a; manifest=e408c2ab1070946c754dde19c927941c3d46df14f1103d10d5d1168f8a8bc500
+package manifest regression: OK, scripts=68, expected=4/4; zip_size=3197633; zip_sha256=1374dd6b9ee5038b24e47e924cadcd0bf13dd019bf2cd5bb93cf15f1ad30dab2; manifest=742f68ef0351d69e529b1440e2b4fea5a66cd188f7e5477bc51a324227f9c67b
 source-only py_compile: 68/68
 source-only package import: 68/68
 source-only entrypoints: 13/19

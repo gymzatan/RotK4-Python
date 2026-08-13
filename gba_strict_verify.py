@@ -1737,7 +1737,7 @@ def battle_contact_smoke() -> list[str]:
         ("GBA_BATTLE_DUEL_TARGET_SCORER_ADDR", 0x08023EC4),
         ("GBA_BATTLE_DUEL_SCORE_HELPER_ADDR", 0x0802AA98),
         ("GBA_BATTLE_DUEL_AUTO_CONSUME_WRAPPER_ADDR", 0x08026A84),
-        ("GBA_BATTLE_DUEL_RESOLVER_ADDR", 0x08046C5C),
+        ("GBA_BATTLE_DUEL_RESOLVER_ADDR", 0x08046C14),
         ("GBA_BATTLE_DUEL_RESOLVER_INIT_ADDR", 0x08046AD8),
         ("GBA_BATTLE_DUEL_RESULT_TAIL_ADDR", 0x08046080),
         ("GBA_BATTLE_DUEL_WAIT_APPLY_ADDR", 0x08046034),
@@ -2237,7 +2237,7 @@ def battle_contact_smoke() -> list[str]:
     rf_text = contact.format_gba_battle_rockfall_result(rf)
     if not rf_text.strip() or not _packet_has_addrs(rf, 0x08054A48, 0x080549A0, 0x08054278):
         problems.append("GBA battle rockfall packet missing anchors")
-    # 一騎討ち availability / 0x08046C5C resolver smoke test.
+    # 一騎討ち availability / 0x08046C14 high-level wrapper smoke test.
     d_actor = structures.Officer(id=60, name='DuelA', force_id=0, martial=88, intelligence=64)
     d_actor.battle_runtime_x = 0
     d_actor.battle_runtime_y = 0
@@ -2255,7 +2255,7 @@ def battle_contact_smoke() -> list[str]:
     if not duel_av.get('allowed') or int(duel_av.get('availability_addr', 0)) != 0x0802C500:
         problems.append("GBA battle duel availability smoke failed")
     duel = contact.gba_battle_duel_challenge_shell(d_state, 60, target_id=61)
-    if not duel.get('ok') or int(duel.get('handler_addr', 0)) != 0x0802B3B9 or int(duel.get('duel_resolver_addr', 0)) != 0x08046C5C:
+    if not duel.get('ok') or int(duel.get('handler_addr', 0)) != 0x0802B3B9 or int(duel.get('duel_resolver_addr', 0)) != 0x08046C14:
         problems.append("GBA battle duel resolver smoke failed")
     if bool(duel.get('native_duel_resolver_pending', True)):
         problems.append("GBA battle duel resolver should no longer be pending")
@@ -2278,7 +2278,7 @@ def battle_contact_smoke() -> list[str]:
     if int(getattr(d_actor, 'battle_runtime_b12', 0)) != 1200 or int(getattr(d_target, 'battle_runtime_b12', 0)) != 1100:
         problems.append("GBA battle duel resolver tail should not mutate troop gauge")
     duel_text = contact.format_gba_battle_duel_result(duel)
-    if not duel_text.strip() or not _packet_has_addrs(duel, 0x0802B3B9, 0x0802C500, 0x08046C5C, 0x08046080):
+    if not duel_text.strip() or not _packet_has_addrs(duel, 0x0802B3B9, 0x0802C500, 0x08046C14, 0x08046080):
         problems.append("GBA battle duel packet missing anchors")
 
     before = int(getattr(off1, 'battle_runtime_b12', 0))
