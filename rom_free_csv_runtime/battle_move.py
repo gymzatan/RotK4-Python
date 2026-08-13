@@ -1675,6 +1675,7 @@ def gba_battle_execute_selected_move(
     move_budget: int | None = None,
     mode: int = 2,
     allow_direct_move: bool = False,
+    skip_direct_accept: bool = False,
     post_step_contact_decision_0803090c: Mapping[str, Any] | Any | None = None,
 ) -> dict[str, Any]:
     """Execute the safe subset of selected-unit move ``0x0803090C``.
@@ -1712,19 +1713,27 @@ def gba_battle_execute_selected_move(
     selected_tag = int(getattr(selected, 'battle_runtime_unit_type_code', getattr(unit, 'unit_type', 0)))
     occupants = _occupants_from_state(state, int(selected_officer_id))
     gate_args = _direct_move_gate_args(battle, selected)
-    direct = gba_battle_direct_move_accept_shell(
-        low, tx, ty,
-        selected_tag=selected_tag,
-        high_layer=high,
-        blocked_cells=fire,
-        occupied_cells=occupants,
-        direct_gate_open=bool(allow_direct_move),
-        current_battle_gate_active=bool(getattr(battle, 'current_battle_gate_active', getattr(battle, 'direct_move_current_gate_active', False))) if battle is not None else (not bool(allow_direct_move)),
-        target_gate_ok=not bool(getattr(battle, 'direct_move_target_gate_blocked', False)) if battle is not None else True,
-        selected_gate_ok=not bool(getattr(battle, 'direct_move_selected_gate_blocked', False)) if battle is not None else True,
-        naval_special_ok=bool(gate_args.get('naval_special_ok', False)),
-        selected_has_busy_gate=bool(gate_args.get('selected_has_busy_gate', False)),
-    )
+    if bool(skip_direct_accept):
+        direct = {
+            'ok': False,
+            'reason': 'caller_uses_native_route_only_branch',
+            'direct_predicate_addr': GBA_BATTLE_DIRECT_MOVE_PREDICATE_ADDR,
+            'direct_accept_skipped': True,
+        }
+    else:
+        direct = gba_battle_direct_move_accept_shell(
+            low, tx, ty,
+            selected_tag=selected_tag,
+            high_layer=high,
+            blocked_cells=fire,
+            occupied_cells=occupants,
+            direct_gate_open=bool(allow_direct_move),
+            current_battle_gate_active=bool(getattr(battle, 'current_battle_gate_active', getattr(battle, 'direct_move_current_gate_active', False))) if battle is not None else (not bool(allow_direct_move)),
+            target_gate_ok=not bool(getattr(battle, 'direct_move_target_gate_blocked', False)) if battle is not None else True,
+            selected_gate_ok=not bool(getattr(battle, 'direct_move_selected_gate_blocked', False)) if battle is not None else True,
+            naval_special_ok=bool(gate_args.get('naval_special_ok', False)),
+            selected_has_busy_gate=bool(gate_args.get('selected_has_busy_gate', False)),
+        )
     if bool(direct.get('ok', False)):
         direct = {**dict(direct), **dict(gate_args)}
         step_info = gba_battle_step_cost(low, tx, ty)

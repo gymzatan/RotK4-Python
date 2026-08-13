@@ -6934,6 +6934,17 @@ else:
 return dx + max(0, dy - diag)
 ```
 
+- `0x0805C470(officer)` 不是兵科 getter，而是武将当前所在格的 terrain-low getter：
+
+```text
+x = 0x0805A738(officer)
+y = 0x0805A75C(officer)
+return 0x0803EC88(x, y)
+```
+
+  - 因而下文以 `actor_tag / target_tag` 表示的值均是当前格 terrain low-nibble；
+    兵科仍由 runtime-B 的独立 getter 取得，不能把 `0x0A/0x0F` 写进兵科字段来满足这些 gate。
+
 - `0x0802CB60(actor, target)` 则是这张 enemy-target menu 的 shared contact-distance helper：
   - 先取 actor / target 当前 `(battle_x, battle_y)` 的 `hex_distance`
   - 若 actor 或 target 是 `衝車 / 発石車`，则再经 `0x0803F7F0(xy, proj_mode)` 计算 extended / siege-subcell projection
@@ -9575,7 +9586,7 @@ return 1
         - 第四参数 = **route threshold / move budget scalar**
       - 它会先初始化一整组 movement work bytes：
         - `0x0200F1F6 = 0x0805BB6C(current_selected)` = current selected 的 siege-engine projection flag
-        - `0x0200F1FA = 0x0805C470(current_selected)` = current selected 的 unit-type/tag raw byte
+        - `0x0200F1FA = 0x0805C470(current_selected)` = current selected 所在格的 terrain-low byte
         - `0x0200F1FC = 0x0805B6F8(current_selected)` = current selected 的 mobility / terrain-cost ceiling seed
         - `0x0200F1FE = 0x0805BA64(current_selected)` = current selected 的 cavalry flag
         - `0x0200F200 = 0x0805BD18(current_selected)` = current selected 的 side
@@ -11057,6 +11068,11 @@ for candidate in halfword_list(0x020106A8) until 0xFFFF:
 return best_candidate
 ```
 
+        - candidate 顺序严格沿用 `0x08023050 -> 0x080408F4(..., 0x020106A8)` 已构造的
+          halfword list，不按距离、兵力或 Python 容器顺序重排。
+        - 更新条件是严格 `score > best_score`，所以同分保留首项；score 为 `0` 的候选
+          永不选中，整表全零时返回 `0xFFFF`。
+
       - `0x08023AB8(side)` 现在已可直接按 exact flow 建模：
 
 ```text
@@ -11830,11 +11846,13 @@ if relation > 1:
 return score + 100
 ```
 
-          - **relation `<= 4` 内的 troop-weighted nearby candidate argmax**
+           - **relation `<= 4` 内的 troop-weighted nearby candidate argmax**
+          - 选择顺序与并列规则完全继承 `0x08023B54`：预构造表顺序、严格大于、首个最大值胜出；
+            只计算 callback-positive 项，零分不产生默认目标。
       - `0x08024A5C(officer)` = `0x080228F8 / OFF_ZAKO_LAST_WAIT_CHANCE` 下的 nearby strong-target picker
         - exact scratch write：
           - `0x0200EFFA = officer`
-          - `0x0200EFFC = 3 * 0x0200EFB8`
+          - `0x0200EFFC = (3 * 0x0200EFB8) & 0xFFFF`
           - `0x0200EFFE = (battle_side_of_mode(0x0200F450[2]) == 1 ? 4 : 3)`
           - callback = `0x08024055`
         - exact callback score core `0x08024054(candidate)`：
@@ -11851,7 +11869,8 @@ if troops < 0x0200EFFC:
 return troops
 ```
 
-          - **relation `<= 3/4` 内、兵力至少达到 actor `3x` 的 strong-target argmax**
+          - **relation `<= 3/4` 内、兵力至少达到 actor `3x` 的 strong-target argmax**；
+            顺序与首个并列最大值规则继承预构造 `0x020106A8 -> 0x08023B54`。
       - `0x08024EC8(officer)` = auto `火計` target picker
         - direct callers 现已至少确认：
           - `0x0802709C`
@@ -11928,6 +11947,9 @@ return 0x08030F44(x, y)
 ```
 
         - 也就是说：
+          - ROM 流程本身已按上式固定；当前 Python `_try_battle_ai_move_to_escape_08025f30`
+            仍使用旧 `_best_step_away_from` 与 readiness refresh，尚未接入这条原生 atlas/
+            step-cost 链，不能把 self-preservation/escape 宣称为可执行闭合。
       - `0x080259EC(cur_x, cur_y, move_code, remain_cap)` = escape-move step-cost / accept gate
         - exact flow：
 
@@ -11976,15 +11998,25 @@ return step_cost
           - `0x0802705C`
           - `0` = 成功挑到更优接敌格并完成移动，当前策略被消费
         - exact flow：
+          - 输入为显式 `target` 与 caller 传入的 `move_ctx = 0x0804D658(current_selected, 0)`；
+            无 target 不构造最近敌军或固定方向。
           - 先用 `0x0803F8D0(current_selected, target)` 取单一 `wanted_dir`
-          - 再以 `0x0200EFD1 + wanted_dir * 6` 作为 candidate move-code list base
+          - 再以 `0x0200EFD1 + wanted_dir * 6` 作为 candidate move-code list base；底层
+            `0x0200EFD0..0x0200EFF9` 必须已经由 `0x0804D1D4 -> 0x08023C08` 物化为
+            7×6 atlas，不能在 selector 内补默认表
           - 对这 6 个候选 move-code 依序扫描：
             - 用 `0x0803F7B8(x, y, move_code)` 投影候选格
             - 要求 `0x0803E8EC(x, y) == 0`
             - 要求 `0x0803E028(x, y) == 0`
-            - terrain-type `5` 时额外过 `0x0805BA64(current_selected)`
+            - terrain-type `5` 且 `0x0805BA64(current_selected) != 0` 时拒绝，即骑兵不能选该格
             - terrain-type `0x0F` 时额外过 `0x0805C6D0(current_selected)`
-            - `0x0802E2A4(x, y)` 不得大于当前 move byte
+            - `0x0802E2A4(x, y)` 不得大于 `0x0805B044(current_selected)` readiness
+          - terrain base table `0x081E2E30` 的 16 项为：
+
+```text
+[1, 4, 3, 7, 9, 11, 4, 3, 2, 3, 4, 4, 1, 1, 1, 3]
+```
+
           - 候选通过后按三层 score / tie-break 挑 best cell：
             - `0x0804D5F8(x, y, 0)` 低者优先
               - 即 current-turn opposite-side local-neighbor count：
@@ -11994,8 +12026,11 @@ current_side = 0x0803FF80(0x0200F450[2])
 0x0804D368(x, y, current_side ^ 1, 0, 0)
 ```
 
+            - enemy count 与 baseline 相等时还要求 `readiness > step_cost`；相等且
+              `readiness <= step_cost` 的格直接拒绝
             - 同分时按 `terrain_base_table[terrain_type] + 0x0803EDA0(x, y)` 高者优先
-            - 再同分时按 `0x0804D55C(x, y, 0)` 与 caller-side baseline 比较；相等时还会经过一次 `0x19` RNG tie-break
+            - 再同分时按 `0x0804D55C(x, y, 0)` 低者优先；相等时调用
+              `0x08071468(0x19)`，通过才替换当前 best
               - `0x0804D55C(x, y, 0)` = current-turn same-side local-neighbor count：
 
 ```text
@@ -12003,14 +12038,65 @@ current_side = 0x0803FF80(0x0200F450[2])
 0x0804D368(x, y, current_side, 0, 0)
 ```
           - 若最终 best candidate 存在且 `(best_x, best_y) != current_xy`，就打印 preserved internal label `MOVE_TO_ATACK_CHKMOVE`，再用 `0x08030F44(best_x, best_y)` 真正执行移动
+          - `0x08030F44` 返回非零时，本 wrapper 返回 `0` 表示 move/contact family 已消费；
+            无候选、仍在原格或 executor 返回零时返回 `0xFF`
+          - 已验证的成功格差分：runtime-A 不变，battle global `0x02013500` 不变；
+            runtime-B 仅写 selected record 的 `+0x0A/+0x0B` 坐标、`+0x16` readiness 与
+            `+0x1A` action-ended 标志。`0x0802E7E4/0x0802F9A4` 生成的 route-score 与
+            reverse-dir work 保留，`0x08030F44` 这条路径不执行 route-work cleanup。
       - `0x08026BA0(target)` = shared auto-strategy move-and-contact family
-        - 但 downstream 现已能继续拆成 preserved internal label families：
-          - pre-contact move checks：`MOVEFORHASHIGO / MOVEFORHASHIGO2 / MOVEFORRAKUSEKI / MOVEFORMONATK / MOVEFORTOUSEKI`
-          - enemy-contact branch：`MVATK_ENEMY_WAIT_CHANCE / MVATK_ENEMYISSEI / MVATK_ENEMYNORMAL`
-          - friend-side mirrored branch：`MVDEF_FRIEND_WAIT_CHANCE / MVDEF_FRIENDISSEI / MVDEF_FRIENDNORMAL`
-        - 其中 `MVATK_ENEMY_* / MVDEF_FRIEND_*` 两条 mirrored branch 现在都已证实会在 direct attack 前先尝试：
-          - `0x0804D658(current_selected, 0)` 取 move-context
-          - `0x08025BC0(target, move_ctx)` 走 `MOVE_TO_ATACK_CHKMOVE`
+        - 输入 target 只能来自 caller 的 `0x0200EFBE` 或已明示 picker 返回；目标缺失/
+          未物化时严格失败，不调用 nearest-enemy、hex-distance 目标替代或普通攻击 fallback。
+        - exact 主顺序为：
+
+```text
+if 0x080266E8(): return 1
+
+if selected is 発石車 and 0x08025968(target): return 1
+
+relation = 0x0802CB60(selected, target)
+if non-siege direct-move gate passes:
+    if 0x08030F44(target_xy) != 0: return 1
+
+if non-siege and relation <= 1:
+    candidate = target
+else:
+    if 0x080255E8(): return 1      # MOVEFORHASHIGO2
+    if 0x08025738(): return 1      # MOVEFORRAKUSEKI
+    if 0x080254C4(): return 1      # MOVEFORHASHIGO
+    if 0x0802583C(): return 1      # MOVEFORMONATK
+    if 0x08026294(): return 1      # gate assault
+    if 0x080266E8(): return 1
+    candidate = 0x080248E4(current_selected)
+    if candidate == 0xFFFF:
+        0x08027B3C()
+        return 1
+
+if current_selected != 0x0200EFBC and 0x080267EC(): return 1
+
+if !0x0803F000() and leadership(current_selected) > 0x45:
+    if 0x08029784(current_selected, candidate, 0) > 1:
+        0x08029BD4(current_selected, candidate)
+        return 1
+
+0x080408F4(opposite_side, 0, 0x020106A8)
+if selected is 衝車 or 発石車: return 0
+
+move_ctx = 0x0804D658(current_selected, 0)
+if 0x08025BC0(candidate, move_ctx) == 0: return 1
+
+0x08028CF0(current_selected, candidate)
+return 1
+```
+
+        - non-siege direct-move gate 的确切来源是 `0x0803F000`、selected battle class、
+          selected/target 当前格 terrain-low、target `0x0805BEA8` 与 `0x0200EFB0 <= 0x19`；
+          `0x0805C470` 在这里仍是当前格 terrain-low getter，不是兵科。
+        - 无弱目标不是“返回零给 ladder 再补救”，而是原生进入 `0x08027B3C` wait tail；
+          siege 在重建 opposite candidate list 后明确返回 `0`，由 caller 继续原生 ladder。
+        - `0x08025BC0 == 0` 表示只移动并消费本 wrapper；返回 `0xFF` 才进入
+          `0x08028CF0` 普通接触攻击。命中、伤害、接触与击破转换发生在该正常攻击 apply
+          及其既有下层，不在 `0x08025BC0` 中重复写入。
       - `0x08026944(flag)` = shared `ATACK_ENEMY_ISSEI / MOVE_TO_ATACK_CHKMOVE / ATACK_ENEMY_NORMAL` wrapper
         - 先经 `0x080248E4(current_selected)` 取 candidate；无 candidate 直返 `0`
         - `0x080248E4(officer)` 本体现在也可 exact 到：
@@ -12032,6 +12118,9 @@ if 0x0805BEA8(candidate) != 0:
 return score
 ```
 
+          - `0x080CBB6C` 使用 signed quotient、向零截断；callback 结果按 u16 交给
+            `0x08023B54`。候选顺序来自预构造 `0x020106A8`，严格大于更新、同分首项胜出、
+            零分不选。
           - **relation `<= 1` 内优先弱兵力且 `0x0805BEA8` 命中的 candidate argmax**
         - `flag != 0` 时若满足 high-leadership + propagated-helper-count 条件，会先打印 preserved internal label `ATACK_ENEMY_ISSEI`，再走 `一斉`
         - 否则若 `0x0805BB6C(current_selected) == 0`，会先尝试 `0x08025BC0(candidate, 0x0804D658(current_selected, 0))`
@@ -12358,6 +12447,9 @@ return 1
 
         - 因而工程上最稳的读法是：
           - **shared friend-side mirrored wrapper over `move-to-friend / gate-attack / misc tactical family / charge / cooperative assault / normal contact`**
+          - 当前 Python `_try_battle_ai_defection_08026ec4` 仍误接到 `寝返` command shell；
+            它不等于上面的 ROM wrapper。该实现边界保持开放，Q09 不得通过改 expected
+            hash 或添加默认攻击掩盖。
       - `0x0802709C(mode)` = shared auto `火計` placement wrapper
         - exact flow：
 
@@ -19812,6 +19904,16 @@ GBA ROM instead of Python-side procedural shells.
   and the wrapper address for `0x08027960`, `0x080266E8`, `0x0802709C`,
   `0x08026A84`, `0x080267EC`, `0x08026944`, `0x08026EC4`, `0x0802542C`,
   `0x08026BA0`, and `0x08027B3C`.
+- `0x08026BA0` 的 move-and-contact 主体、`0x08023B54` 共用 argmax、
+  `0x080248E4/0x08024A5C/0x08024ACC` 三个 selector、siege-aware
+  `0x0802CB60`、`0x08025BC0 -> 0x08030F44` route/apply 桥已经进入可执行路径。
+  候选严格沿 `0x020106A8` 预构造顺序，严格大于更新、同分保留首项、零分不选；
+  根调度只接受 scratch `0x0200EFBE`，不再寻找最近敌军。focused raw diff 固定
+  runtime-B `+0x0A/+0x0B/+0x16/+0x1A` 写入、runtime-A/global 不变与 route-work
+  保留；ROM-anchored battle gameplay 当前为 `106/106`。
+- 战场 COM 仍未整体闭合：`0x08026EC4` 的 Python 入口仍误接寝返，`0x08025F30`
+  仍未执行原生 escape atlas/step-cost 链。Q09 因此保持红色，当前实际为命令用例
+  `11/11`、scene actions `30`、attacks `0`，不能更新期望哈希。
 - `0x08022FA8` 的 post-precheck dispatch 已按 runtime-B battle class、
   current-work mode side 和 `selected == 0x0200EFBC` 三项精确分流；不再用
   linked-root identity 猜 TOP/ZAKO。root/五条 ladder 的完整 body、BL 与 direct

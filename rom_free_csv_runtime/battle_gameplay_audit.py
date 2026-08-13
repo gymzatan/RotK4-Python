@@ -903,6 +903,46 @@ GBA_BATTLE_ROOT_LADDER_ROM_BODY_SHA256 = {
     ),
 }
 
+GBA_BATTLE_MOVE_CONTACT_ROM_BODY_SHA256 = {
+    "08023B54_shared_candidate_argmax": (0x08023B54, 0x08023C54, "e7571158cefbd3b9c7ec7aca2314f4ea1220a614e58478c6da4cc93dd5be4b8a"),
+    "08023E34_weak_contact_callback": (0x08023E34, 0x08023EC4, "893add504078ff1ca0242eab9b9c4e34b0e0b588ef15a379f9495212813132e6"),
+    "08024054_strong_target_callback": (0x08024054, 0x080240C4, "3a25cd9da539355892ffbbf42d942875e202c7661ef664eb0090ce4827723ab7"),
+    "080240C4_nearby_pressure_callback": (0x080240C4, 0x0802414C, "a2ac12320092f727d92f2f90c045afd09211cd847d11c4b1381ca5a0569ea5cf"),
+    "080248E4_weak_contact_picker": (0x080248E4, 0x08024934, "aa6ef8b795d3d3f83d26df4bb96069c8951ee8fcabc636e8d644862940df67ec"),
+    "08024A5C_strong_target_picker": (0x08024A5C, 0x08024ACC, "ccc72a7cf1c79218f3e895ae0396998ff7724d9b8042ea16e2cedd459c6626b6"),
+    "08024ACC_nearby_pressure_picker": (0x08024ACC, 0x08024B18, "9bc447322ab6cc96b28115189ed7ff52f11feb5f720c40459f46189337581e07"),
+    "080254C4_moveforhashigo": (0x080254C4, 0x080255E8, "f196b53769b526bd75262c16d29a508684a47234c142302fbc58dbc59acf7836"),
+    "080255E8_moveforhashigo2": (0x080255E8, 0x08025738, "d3243a73344b0790dacba6eb65d17cb60bb48cb0f9ae128d5980b921338d1c0e"),
+    "08025738_moveforrakuseki": (0x08025738, 0x0802583C, "4d9e365a62408e3fdca5187de8aeccf0388bac78ad96614f14907df8451b6d5f"),
+    "0802583C_moveformonatk": (0x0802583C, 0x08025968, "f6240efe971f158c69b58ffd7d58c3e769f3b323325b07c53a08bab11dca01f7"),
+    "08025968_movefortouseki": (0x08025968, 0x080259EC, "4cddfc9bb7280e42eedd375c54d08ef4b30f70272fd80198cfcd88102610ff3f"),
+    "08025BC0_move_to_contact_selector": (0x08025BC0, 0x08025F30, "6eb89b746a881ccd8cb910f28197bd876c3f2dabeecb21f092a7ce1a6a1fb59e"),
+    "08026294_gate_assault_wrapper": (0x08026294, 0x0802646C, "5718eab1aad2050b2ffae02cc10fe6f4933225851b85a469fbbdfc7ace20f232"),
+    "08026BA0_move_and_contact_wrapper": (0x08026BA0, 0x08026EC4, "0d1f9a2293504696633aba89e5efe1bd1e1f44039a2e3d5d9b5006ae48ebf942"),
+}
+
+GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
+    0x08023B54: ((0x08023B98, 0x080CBB38), (0x08023BAC, 0x08071148), (0x08023C12, 0x08000ECC)),
+    0x080248E4: ((0x080248FC, 0x0805ACF8), (0x0802490E, 0x08023B54)),
+    0x08024A5C: ((0x08024A86, 0x0803FF80), (0x08024AB4, 0x08023B54)),
+    0x08024ACC: ((0x08024AF0, 0x08023B54),),
+    0x08026BA0: (
+        (0x08026BAA, 0x080266E8), (0x08026BC0, 0x0805BB40), (0x08026BD6, 0x08025968),
+        (0x08026BF2, 0x0805BB6C), (0x08026BFE, 0x0803F000), (0x08026C10, 0x0805BC24),
+        (0x08026C22, 0x0805BEA8), (0x08026C34, 0x0805C470), (0x08026C4E, 0x0805C470),
+        (0x08026C72, 0x0805A738), (0x08026C80, 0x0805A75C), (0x08026C8A, 0x08030F44),
+        (0x08026C9A, 0x08070924), (0x08026CAE, 0x0805BB6C), (0x08026CC4, 0x0802CB60),
+        (0x08026CE6, 0x080255E8), (0x08026D02, 0x08025738), (0x08026D1E, 0x080254C4),
+        (0x08026D3A, 0x0802583C), (0x08026D50, 0x08026294), (0x08026D60, 0x080266E8),
+        (0x08026D76, 0x080248E4), (0x08026D8A, 0x08070924), (0x08026D8E, 0x08027B3C),
+        (0x08026DB0, 0x080267EC), (0x08026DC8, 0x0803F000), (0x08026DDA, 0x0805B670),
+        (0x08026DF2, 0x08029784), (0x08026E02, 0x08070924), (0x08026E10, 0x08029BD4),
+        (0x08026E2A, 0x0803FF80), (0x08026E40, 0x080408F4), (0x08026E4A, 0x0805BB6C),
+        (0x08026E70, 0x0804D658), (0x08026E82, 0x08025BC0), (0x08026E9C, 0x08070924),
+        (0x08026EAA, 0x08028CF0),
+    ),
+}
+
 GBA_BATTLE_ROOT_LADDER_BL_CALLS = {
     0x08022FA8: (
         (0x08022FAC, 0x08022B60),
@@ -2392,6 +2432,7 @@ def audit_battle_com_rom_function_anchors() -> None:
         **GBA_BATTLE_LIGHTNING_ROM_BODY_SHA256,
         **GBA_BATTLE_CEASEFIRE_NEGOTIATION_ROM_BODY_SHA256,
         **GBA_BATTLE_ROOT_LADDER_ROM_BODY_SHA256,
+        **GBA_BATTLE_MOVE_CONTACT_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_MOVE_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_APPLY_ROM_BODY_SHA256,
         **GBA_BATTLE_IMMEDIATE_RETREAT_ROM_BODY_SHA256,
@@ -2423,6 +2464,20 @@ def audit_battle_com_rom_function_anchors() -> None:
         if actual_calls != expected_calls:
             raise AssertionError(
                 f"0x{start_addr:08X} root/strategy ladder BL order mismatch: "
+                f"{actual_calls} != {expected_calls}"
+            )
+    move_contact_ends = {
+        0x08023B54: 0x08023C54,
+        0x080248E4: 0x08024934,
+        0x08024A5C: 0x08024ACC,
+        0x08024ACC: 0x08024B18,
+        0x08026BA0: 0x08026EC4,
+    }
+    for start_addr, expected_calls in GBA_BATTLE_MOVE_CONTACT_BL_CALLS.items():
+        actual_calls = _thumb_bl_calls_in_range(rom, start_addr, move_contact_ends[start_addr])
+        if actual_calls != expected_calls:
+            raise AssertionError(
+                f"0x{start_addr:08X} move/contact BL order mismatch: "
                 f"{actual_calls} != {expected_calls}"
             )
     root_ladder_callers: dict[int, list[int]] = {
@@ -11302,7 +11357,9 @@ def audit_root_precheck_current_cell_run_away_tail() -> None:
     attackers = sorted(fx.attackers, key=lambda row: int(getattr(row[0], "id", 0)))
     primary, primary_unit = attackers[0]
     actor, actor_unit = attackers[1]
-    _place_unit(fx.state, primary, primary_unit, -1, -1, troops=5000, unit_type=0)
+    _place_unit(fx.state, primary, primary_unit, 2, 2, troops=5000, unit_type=0)
+    primary.battle_status_flags = 0x0800
+    primary_unit.battle_status_flags = 0x0800
     _place_unit(fx.state, actor, actor_unit, int(actor_unit.x), int(actor_unit.y), troops=5000, unit_type=1)
     current_city = fx.state.get_city(int(getattr(fx.battle, "current_battle_city_id", -1)))
     neighbors = [int(cid) for cid in list(getattr(current_city, "connected_cities", []) or []) if fx.state.get_city(int(cid)) is not None]
@@ -11537,6 +11594,243 @@ def audit_strategy_scratch_refresh() -> None:
     history = list(getattr(fx.battle, "ai_strategy_scratch_history", []) or [])
     if not history:
         raise AssertionError(f"strategy scratch history was not recorded\n{scratch}")
+
+
+def audit_battle_ai_candidate_argmax_08023b54_080248e4_08024a5c_08024acc() -> None:
+    fx = _new_fixture(defender_count=2)
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(fx.battle, 0)
+    _place_unit(fx.state, fx.actor, fx.actor_unit, 5, 5, troops=1000, unit_type=0)
+    target_a, target_a_unit = fx.defenders[0]
+    target_b, target_b_unit = fx.defenders[1]
+    _place_unit(fx.state, target_a, target_a_unit, 6, 5, troops=1000, unit_type=0)
+    _place_unit(fx.state, target_b, target_b_unit, 5, 4, troops=1000, unit_type=0)
+    for obj in (target_a, target_a_unit, target_b, target_b_unit):
+        obj.battle_runtime_flags1a = int(getattr(obj, "battle_runtime_flags1a", 0) or 0) & ~0x20
+    fx.battle.last_ai_strategy_scratch = {
+        "opposite_candidate_list_080408f4": (int(target_b.id), int(target_a.id)),
+        "efb8_selected_strength_plus1_0805acf8": 100,
+        "efb8": 100,
+    }
+
+    weak = battle_loop_module._battle_ai_adjacent_weak_target_picker_080248e4(
+        fx.state, fx.battle, fx.actor, fx.actor_unit, 0
+    )
+    weak_rows = tuple(dict(row) for row in tuple(weak.get("scan_rows", ()) or ()))
+    if tuple(int(row.get("officer_id", -1)) for row in weak_rows) != (int(target_b.id), int(target_a.id)):
+        raise AssertionError(f"0x08023B54 did not preserve prebuilt 0x020106A8 order\n{weak}")
+    if int(weak.get("selected_officer_id", -1)) != int(target_b.id):
+        raise AssertionError(f"0x08023B54 equal-score tie did not keep the first candidate\n{weak}")
+    if str(weak.get("tie_rule", "")) != "strict_gt_first_max_wins_zero_never_selected":
+        raise AssertionError(f"0x08023B54 tie contract missing\n{weak}")
+
+    pressure = battle_loop_module._battle_ai_nearby_enemy_pressure_08024acc(
+        fx.state, fx.battle, fx.actor, fx.actor_unit, 0
+    )
+    if int(pressure.get("selected_officer_id", -1)) != int(target_b.id):
+        raise AssertionError(f"0x08024ACC reordered equal-score candidates\n{pressure}")
+    expected_each = 100 + (1000 >> 3)
+    if int(pressure.get("total_score_0200fa42", -1)) != expected_each * 2:
+        raise AssertionError(f"0x08024ACC did not accumulate raw callback scores into FA42\n{pressure}")
+
+    strong = battle_loop_module._battle_ai_strong_target_picker_08024a5c(
+        fx.state, fx.battle, fx.actor, fx.actor_unit, 0
+    )
+    if int(strong.get("min_troops_0200effc", -1)) != 300:
+        raise AssertionError(f"0x08024A5C did not derive EFFC from 3 * EFB8\n{strong}")
+    if int(strong.get("selected_officer_id", -1)) != int(target_b.id):
+        raise AssertionError(f"0x08024A5C did not use first-max candidate order\n{strong}")
+    _assert_no_true_pending("battle_ai_candidate_argmax", weak)
+    _assert_no_true_pending("battle_ai_candidate_argmax", pressure)
+    _assert_no_true_pending("battle_ai_candidate_argmax", strong)
+
+
+def audit_battle_ai_contact_relation_and_move_selector_0802cb60_08025bc0() -> None:
+    relation_fx = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(relation_fx.battle, 0)
+    _place_unit(relation_fx.state, relation_fx.actor, relation_fx.actor_unit, 5, 5, troops=1000, unit_type=6)
+    direction = 2 if battle_loop_module._battle_siege_side_gate_0803f050(relation_fx.battle) != 0 else 6
+    projected = gba_battle_project_neighbor(
+        bytes(relation_fx.battle.terrain_low_layer), 5, 5, direction, mode=1
+    )
+    if not bool(projected.get("ok", False)):
+        raise AssertionError(f"siege relation fixture projection failed: {projected}")
+    _place_unit(
+        relation_fx.state,
+        relation_fx.target,
+        relation_fx.target_unit,
+        int(projected["x"]),
+        int(projected["y"]),
+        troops=1000,
+        unit_type=0,
+    )
+    relation = battle_loop_module._battle_ai_contact_relation_0802cb60(
+        relation_fx.battle,
+        relation_fx.actor,
+        relation_fx.actor_unit,
+        relation_fx.target,
+        relation_fx.target_unit,
+    )
+    if int(relation.get("base_relation_0802ca2c", -1)) != 1 or int(relation.get("relation", -1)) != 0:
+        raise AssertionError(f"0x0802CB60 did not minimize over siege projected actor cell\n{relation}")
+
+    pair_fx = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(pair_fx.battle, 0)
+    _place_unit(pair_fx.state, pair_fx.actor, pair_fx.actor_unit, 3, 5, troops=1000, unit_type=6)
+    _place_unit(pair_fx.state, pair_fx.target, pair_fx.target_unit, 7, 5, troops=1000, unit_type=5)
+    pair_relation = battle_loop_module._battle_ai_contact_relation_0802cb60(
+        pair_fx.battle,
+        pair_fx.actor,
+        pair_fx.actor_unit,
+        pair_fx.target,
+        pair_fx.target_unit,
+    )
+    pair_rows = tuple(dict(row) for row in tuple(pair_relation.get("projections", ()) or ()))
+    if len(pair_rows) != 2 or pair_relation.get("both_projected_relation_0802ca2c") is None:
+        raise AssertionError(f"0x0802CB60 omitted the both-siege projected-pair distance\n{pair_relation}")
+    expected_relation = min(
+        int(pair_relation["base_relation_0802ca2c"]),
+        *(int(row["relation_0802ca2c"]) for row in pair_rows),
+        int(pair_relation["both_projected_relation_0802ca2c"]),
+    )
+    if int(pair_relation.get("relation", -1)) != expected_relation:
+        raise AssertionError(f"0x0802CB60 did not minimize all four siege relations\n{pair_relation}")
+
+    selector_fx = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(selector_fx.battle, 0)
+    low = bytearray([5] * GBA_BATTLE_CELL_COUNT)
+    low[gba_battle_cell_index(5, 5)] = 1
+    selector_fx.battle.terrain_low_layer = bytes(low)
+    _place_unit(selector_fx.state, selector_fx.actor, selector_fx.actor_unit, 5, 5, troops=1000, unit_type=1)
+    target_projection = gba_battle_project_neighbor(bytes(low), 5, 5, 1, mode=1)
+    _place_unit(
+        selector_fx.state,
+        selector_fx.target,
+        selector_fx.target_unit,
+        int(target_projection["x"]),
+        int(target_projection["y"]),
+        troops=1000,
+        unit_type=0,
+    )
+    selector = battle_loop_module._battle_ai_move_to_contact_selector_08025bc0(
+        selector_fx.state,
+        selector_fx.battle,
+        selector_fx.actor,
+        selector_fx.actor_unit,
+        selector_fx.target,
+        selector_fx.target_unit,
+        6,
+    )
+    if bool(selector.get("selected", False)) or int(selector.get("return_value", 0)) != 0xFF:
+        raise AssertionError(f"0x08025BC0 cavalry selected terrain 5\n{selector}")
+    reasons = tuple(str(dict(row).get("reason", "")) for row in tuple(selector.get("scan_rows", ()) or ()))
+    if "terrain_5_rejects_0x0805BA64_cavalry" not in reasons:
+        raise AssertionError(f"0x08025BC0 did not expose the terrain-5 cavalry rejection\n{selector}")
+
+    zero_fx = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(zero_fx.battle, 0)
+    _place_unit(zero_fx.state, zero_fx.actor, zero_fx.actor_unit, 5, 5, troops=1000, unit_type=0)
+    zero_fx.actor.battle_runtime_b16 = 0
+    zero_fx.actor_unit.runtime_readiness_byte = 0
+    zero_fx.actor_unit.movement = 0
+    empty = gba_battle_project_neighbor(bytes(zero_fx.battle.terrain_low_layer), 5, 5, 1, mode=1)
+    moved = battle_loop_module._battle_ai_auto_move_executor_08030f44(
+        zero_fx.state,
+        zero_fx.battle,
+        zero_fx.actor,
+        zero_fx.actor_unit,
+        int(empty["x"]),
+        int(empty["y"]),
+    )
+    if int(moved.get("return_value", -1)) != 0 or int(zero_fx.actor.battle_runtime_b16) != 0:
+        raise AssertionError(f"0x08030F44 invented readiness or movement at zero readiness\n{moved}")
+
+    apply_fx = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(apply_fx.battle, 0)
+    flat_low = bytes([1] * GBA_BATTLE_CELL_COUNT)
+    apply_fx.battle.terrain_low_layer = flat_low
+    _place_unit(apply_fx.state, apply_fx.actor, apply_fx.actor_unit, 5, 5, troops=1000, unit_type=0)
+    apply_target = gba_battle_project_neighbor(flat_low, 5, 5, 1, mode=1)
+    _place_unit(
+        apply_fx.state,
+        apply_fx.target,
+        apply_fx.target_unit,
+        int(apply_target["x"]),
+        int(apply_target["y"]),
+        troops=1000,
+        unit_type=0,
+    )
+    runtime_a_before = bytes(getattr(apply_fx.state, "gba_officer_runtime_a_table_raw", b"") or b"")
+    runtime_b_before = bytes(apply_fx.state.gba_officer_runtime_b_table_raw)
+    battle_global_before = bytes(getattr(apply_fx.state, "gba_global_02013500_raw", b"") or b"")
+    route_before = tuple(getattr(apply_fx.battle, "route_score_grid", ()) or ())
+    applied = battle_loop_module._battle_ai_move_to_contact_selector_08025bc0(
+        apply_fx.state,
+        apply_fx.battle,
+        apply_fx.actor,
+        apply_fx.actor_unit,
+        apply_fx.target,
+        apply_fx.target_unit,
+        6,
+    )
+    if int(applied.get("return_value", 0xFF)) != 0:
+        raise AssertionError(f"0x08025BC0 successful movement did not return zero\n{applied}")
+    runtime_b_after = bytes(apply_fx.state.gba_officer_runtime_b_table_raw)
+    changed_b = tuple(i for i, pair in enumerate(zip(runtime_b_before, runtime_b_after)) if pair[0] != pair[1])
+    actor_base = (int(apply_fx.actor.id) - 1) * 0x1C
+    expected_b = tuple(actor_base + off for off in (0x0A, 0x0B, 0x16, 0x1A))
+    if changed_b != expected_b:
+        raise AssertionError(f"0x08025BC0 runtime-B write set drifted: {changed_b}\n{applied}")
+    if bytes(getattr(apply_fx.state, "gba_officer_runtime_a_table_raw", b"") or b"") != runtime_a_before:
+        raise AssertionError("0x08025BC0 unexpectedly wrote runtime-A")
+    if bytes(getattr(apply_fx.state, "gba_global_02013500_raw", b"") or b"") != battle_global_before:
+        raise AssertionError("0x08025BC0 unexpectedly wrote the battle global block")
+    move_result = dict(dict(applied.get("move_executor_08030f44", {}) or {}).get("move_result", {}) or {})
+    route_write = dict(move_result.get("route_state_write", {}) or {})
+    if not bool(route_write.get("route_builder_called", False)) or bool(route_write.get("route_work_cleanup_executed", True)):
+        raise AssertionError(f"0x08025BC0 route-work write/retention contract drifted\n{route_write}")
+    if tuple(getattr(apply_fx.battle, "route_score_grid", ()) or ()) == route_before:
+        raise AssertionError("0x08025BC0 did not materialize route-score work")
+    xy_write = dict(move_result.get("runtime_xy_write", {}) or {})
+    action_end = dict(move_result.get("action_end_tail", {}) or {})
+    if tuple(xy_write.get("before_xy", ())) != (5, 5) or int(action_end.get("after_readiness", -1)) != 0:
+        raise AssertionError(f"0x08025BC0 XY/action-end tail drifted\n{applied}")
+
+
+def audit_battle_ai_root_target_0200efbe_no_nearest_fallback() -> None:
+    fx = _new_fixture(defender_count=2)
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(fx.battle, 0)
+    scratch = battle_loop_module._battle_ai_strategy_scratch_refresh_08023050(
+        fx.state, fx.battle, fx.actor, fx.actor_unit, 0, append_history=False
+    )
+    efbe = int(scratch.get("efbe_opposite_primary_08040110", 0xFFFF))
+    if efbe == 0xFFFF:
+        raise AssertionError(f"EFBE target fixture has no opposite primary: {scratch}")
+    other = next((row for row in fx.defenders if int(row[0].id) != efbe), None)
+    if other is None:
+        raise AssertionError("EFBE target fixture has no second defender")
+    primary = next(row for row in fx.defenders if int(row[0].id) == efbe)
+    _place_unit(fx.state, primary[0], primary[1], 12, 5, troops=1000, unit_type=0)
+    _place_unit(fx.state, other[0], other[1], 6, 5, troops=1000, unit_type=0)
+    captured: list[dict[str, Any]] = []
+    original_commands = battle_loop_module._try_battle_ai_commands
+    try:
+        def capture_root(*_args: Any, **kwargs: Any) -> bool:
+            captured.append(dict(kwargs))
+            return False
+
+        battle_loop_module._try_battle_ai_commands = capture_root
+        battle_loop_module._execute_actor_turn(
+            fx.state, fx.battle, fx.actor, fx.actor_unit, 0, 1, []
+        )
+    finally:
+        battle_loop_module._try_battle_ai_commands = original_commands
+    if len(captured) != 1 or int(getattr(captured[0].get("target"), "id", -1)) != efbe:
+        raise AssertionError(f"root target did not come from 0x0200EFBE\n{captured}")
+    if int(getattr(captured[0].get("target"), "id", -1)) == int(other[0].id):
+        raise AssertionError(f"root target fell back to the nearest enemy\n{captured}")
+    target_trace = dict(getattr(fx.battle, "last_ai_root_target_0200efbe", {}) or {})
+    if str(target_trace.get("source", "")) != "0x08023050_efbe_opposite_primary_08040110":
+        raise AssertionError(f"root target source trace missing\n{target_trace}")
 
 
 def audit_enemy_trick_prefilter_08024f50() -> None:
@@ -11909,57 +12203,47 @@ def audit_battle_ai_strict_failure_and_no_target_action_end() -> None:
 
     no_target_fx = _new_fixture()
     battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(no_target_fx.battle, 0)
-    seen: list[dict[str, Any]] = []
-    original_nearest = battle_loop_module._nearest_enemy
-    original_commands = battle_loop_module._try_battle_ai_commands
+    readiness_before = int(no_target_fx.actor.battle_runtime_b16)
+    runtime_before = bytes(no_target_fx.actor.gba_runtime_b_raw_record)
+    table_before = bytes(no_target_fx.state.gba_officer_runtime_b_table_raw)
+    init_before = bytes(no_target_fx.battle.battle_template_init_block)
+    action_end_before = getattr(no_target_fx.battle, "last_action_readiness_write", None)
+    original_refresh = battle_loop_module._battle_ai_strategy_scratch_refresh_08023050
     try:
-        battle_loop_module._nearest_enemy = lambda *_args, **_kwargs: None
+        def no_target_refresh(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
+            record = {
+                "efbe_opposite_primary_08040110": 0xFFFF,
+                "opposite_candidate_list_080408f4": (),
+            }
+            no_target_fx.battle.last_ai_strategy_scratch = dict(record)
+            return record
 
-        def no_target_root(*_args: Any, **kwargs: Any) -> bool:
-            seen.append(dict(kwargs))
-            return False
-
-        battle_loop_module._try_battle_ai_commands = no_target_root
-        executed = battle_loop_module._execute_actor_turn(
-            no_target_fx.state,
-            no_target_fx.battle,
-            no_target_fx.actor,
-            no_target_fx.actor_unit,
-            0,
-            1,
-            [],
-        )
+        battle_loop_module._battle_ai_strategy_scratch_refresh_08023050 = no_target_refresh
+        try:
+            battle_loop_module._execute_actor_turn(
+                no_target_fx.state,
+                no_target_fx.battle,
+                no_target_fx.actor,
+                no_target_fx.actor_unit,
+                0,
+                1,
+                [],
+            )
+        except ValueError as exc:
+            if "0x0200EFBE" not in str(exc):
+                raise
+        else:
+            raise AssertionError("missing 0x0200EFBE target did not fail strictly")
     finally:
-        battle_loop_module._nearest_enemy = original_nearest
-        battle_loop_module._try_battle_ai_commands = original_commands
-    if executed or len(seen) != 1:
-        raise AssertionError(f"no-target actor did not traverse root exactly once: {seen}")
-    kwargs = seen[0]
+        battle_loop_module._battle_ai_strategy_scratch_refresh_08023050 = original_refresh
     if (
-        kwargs.get("target") is not None
-        or kwargs.get("target_unit") is not None
-        or int(kwargs.get("tx", 0)) != -1
-        or int(kwargs.get("ty", 0)) != -1
-        or int(kwargs.get("dist", 0)) != 999
+        int(no_target_fx.actor.battle_runtime_b16) != readiness_before
+        or bytes(no_target_fx.actor.gba_runtime_b_raw_record) != runtime_before
+        or bytes(no_target_fx.state.gba_officer_runtime_b_table_raw) != table_before
+        or bytes(no_target_fx.battle.battle_template_init_block) != init_before
+        or getattr(no_target_fx.battle, "last_action_readiness_write", None) is not action_end_before
     ):
-        raise AssertionError(f"no-target root received invented target data: {kwargs}")
-    runtime_after = bytes(no_target_fx.actor.gba_runtime_b_raw_record)
-    table_offset = (int(no_target_fx.actor.id) - 1) * 0x1C + 0x16
-    active_after = battle_init_module.gba_battle_init_entry_active_read_by_officer_080bb5f4(
-        no_target_fx.battle.battle_template_init_block,
-        int(no_target_fx.actor.id),
-    )
-    if (
-        int(no_target_fx.actor.battle_runtime_b16) != 0
-        or int(no_target_fx.actor_unit.runtime_readiness_byte) != 0
-        or int(no_target_fx.actor_unit.movement) != 0
-        or int(runtime_after[0x16]) != 0
-        or int(no_target_fx.state.gba_officer_runtime_b_table_raw[table_offset]) != 0
-        or int(active_after.get("active_value", -1)) != 0
-    ):
-        raise AssertionError(
-            "no-target root did not reach the exact readiness/init-entry action-end tail"
-        )
+        raise AssertionError("missing 0x0200EFBE target mutated state or reached action-end")
 
 
 def audit_battle_ai_wait_tail_08027b3c() -> None:
@@ -12697,6 +12981,8 @@ def audit_battle_ai_off_top_forced_escape_order_080227ec() -> None:
         "efc2_special_gate_forced_selector": 0,
         "efb2_same_side_mode_count_08040834": 1,
         "efba_selected_share": 0,
+        "efb8_selected_strength_plus1_0805acf8": 701,
+        "opposite_candidate_list_080408f4": (int(fx.actor.id),),
     }
     actions: list[dict[str, Any]] = []
     _try_battle_ai_off_top_ladder_080227ec(
@@ -13059,9 +13345,7 @@ def audit_rockfall() -> None:
     fx.actor.battle_runtime_b12 = 1600
     fx.actor.unit_soldiers = 1600
     fx.actor_unit.soldiers = 1600
-    fx.actor.battle_runtime_unit_type_code = 0x0A
-    fx.actor_unit.battle_runtime_unit_type_code = 0x0A
-    fx.actor_unit.unit_type = 0x0A
+    _set_low_tag(fx.battle, int(fx.actor_unit.x), int(fx.actor_unit.y), 0x0A)
     low = _low_layer(fx.battle)
     first = gba_battle_project_neighbor(low, int(fx.actor_unit.x), int(fx.actor_unit.y), 4, mode=1)
     second = gba_battle_project_neighbor(low, int(first["x"]), int(first["y"]), 4, mode=1)
@@ -13088,9 +13372,7 @@ def audit_rockfall() -> None:
     branch2.actor.battle_runtime_b12 = 1600
     branch2.actor.unit_soldiers = 1600
     branch2.actor_unit.soldiers = 1600
-    branch2.actor.battle_runtime_unit_type_code = 3
-    branch2.actor_unit.battle_runtime_unit_type_code = 3
-    branch2.actor_unit.unit_type = 3
+    _set_low_tag(branch2.battle, int(branch2.actor_unit.x), int(branch2.actor_unit.y), 3)
     low2 = _low_layer(branch2.battle)
     first2 = gba_battle_project_neighbor(low2, int(branch2.actor_unit.x), int(branch2.actor_unit.y), 4, mode=0)
     second2 = gba_battle_project_neighbor(low2, int(first2["x"]), int(first2["y"]), 4, mode=0)
@@ -24655,6 +24937,18 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("root_precheck_primary_dispatch_shared_retreat_tail", audit_root_precheck_primary_dispatch_shared_retreat_tail),
     ("root_precheck_targeted_defection", audit_root_precheck_targeted_defection),
     ("strategy_scratch_refresh", audit_strategy_scratch_refresh),
+    (
+        "battle_ai_candidate_argmax_08023b54_080248e4_08024a5c_08024acc",
+        audit_battle_ai_candidate_argmax_08023b54_080248e4_08024a5c_08024acc,
+    ),
+    (
+        "battle_ai_contact_relation_and_move_selector_0802cb60_08025bc0",
+        audit_battle_ai_contact_relation_and_move_selector_0802cb60_08025bc0,
+    ),
+    (
+        "battle_ai_root_target_0200efbe_no_nearest_fallback",
+        audit_battle_ai_root_target_0200efbe_no_nearest_fallback,
+    ),
     ("enemy_trick_prefilter_08024f50", audit_enemy_trick_prefilter_08024f50),
     ("battle_ai_current_mode_no_side_fallback", audit_battle_ai_current_mode_no_side_fallback),
     ("battle_ai_ladder_side_mapping_0802231c", audit_battle_ai_ladder_side_mapping_0802231c),

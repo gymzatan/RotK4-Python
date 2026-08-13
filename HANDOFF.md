@@ -164,11 +164,16 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-下一轮从 `0x08026BA0` move-and-contact wrapper 开始，连同它直接依赖的
-`0x080248E4/0x08024A5C/0x08024ACC` 目标/压力选择边界，闭合 ladder 目标输入到
-移动格、接触对象、apply 与返回值的参数桥。不要重做已经闭合的 `0x08022FA8`
-根 action priority、E788、决斗结果桥或 DBFC 下层，也不要用最近敌军、固定一步、
-hex-distance 或普通攻击补足缺失的目标/路线评分。
+下一轮从 `0x08026EC4` friend-side mirrored `MVDEF_FRIEND_*` wrapper 开始。当前
+Python `_try_battle_ai_defection_08026ec4` 把该地址错误接成了 `寝返` command shell；
+必须按总事实中已经固定的 move-to-friend → gate/ranged → weak picker → charge →
+cooperative → candidate rebuild → `0x08025BC0` → normal contact 顺序替换，并逐支固定
+失败返回与 action-end。完成后再处理 `0x08025F30`：ROM 的 atlas/`0x080259EC`
+step-cost 链已取证，但 Python 仍使用 `_best_step_away_from` 和 readiness refresh。
+
+不要重做已经闭合的 `0x08022FA8` 根 action priority、`0x08026BA0` enemy-side
+move/contact、`0x08023B54`、`0x080248E4/0x08024A5C/0x08024ACC`、E788、决斗结果桥
+或 DBFC 下层；也不要恢复最近敌军、固定一步、hex-distance 目标替代或普通攻击 fallback。
 
 当前已闭合的相邻边界：
 
@@ -267,22 +272,41 @@ hex-distance 或普通攻击补足缺失的目标/路线评分。
   0x0805B070(selected,0)` 接入。repair gate 前置失败零 RNG；single-opponent contact
   使用 `0x0803DEA8 -> 0x0804D92C/0x0803EDA0`。最终 linked-root readiness
   同步 BattleUnit、officer raw record 与 full table `+0x16=0`；修门成功不追加 wait。
+- `0x08023B54` 已按 `0x020106A8` 预构造顺序执行 callback；score 全量累加并 cap
+  `0xEA60`，严格 `>` 更新，首个并列最大值胜出，零分不选。`0x080248E4` 的 signed
+  quotient、`0x08024A5C` 的 u16 `3*EFB8` 和 `0x08024ACC` 的 nearby pressure 均已接入。
+- `0x0802CB60` 已按衝車/発石車投影方向 `2/6` 取最小 relation；根 runner 只接受
+  `0x0200EFBE` 的 opposite-primary，不再用 nearest-enemy。目标缺失或未物化直接失败。
+- `0x08025BC0` 已按 `0x0200EFD1 + wanted_dir*6` 扫六个方向，固定 terrain table、
+  cavalry terrain-5 reject、readiness、enemy/terrain/friend/RNG 比较并调用 `0x08030F44`。
+  成功 fixture 写 runtime-B `+0x0A/+0x0B/+0x16/+0x1A`，runtime-A/global 不变；
+  route-score/reverse-dir work 保留且没有 cleanup。
+- `0x0805C470(officer)` 已纠正为当前武将所在格的 terrain-low getter，不是兵科 getter；
+  gameplay 与 UI 落石 fixture 均通过写当前格 terrain-low 表达条件，不再伪造兵科 `0x0A`。
+- `0x08026BA0` 已接入 entry ranged、発石車 move、direct move、四个 pre-contact move、
+  gate、二次 ranged、weak picker/wait、charge、cooperative、candidate rebuild、
+  `0x08025BC0` 与 `0x08028CF0` 的原生顺序。无 weak target 进入 wait；siege 在 rebuild 后
+  返回零；move selector 返回零表示动作已由移动消费，返回 `0xFF` 才进入 normal contact。
 
 下一轮调查顺序：
 
-1. 固定 `0x08026BA0` 的完整 body、direct caller、逐 call-site BL、literal/callback
-   table，并追到实际 route、move 与 contact apply。
-2. 固定 `0x080248E4/0x08024A5C/0x08024ACC` 的 candidate order、评分、tie-break、
-   current side/primary/opposite-primary 参数与 RNG 次序。
-3. 区分无目标、无路径、目标失效、仅移动、接触攻击和下层显式失败；缺少原生结果时
-   严格报错，不允许默认目标、固定一步或 fallback。
-4. 用 ROM body/caller/BL 证据和最小 raw fixture 验证后，跑完整 battle gameplay、Q09、
-   war-launch、save/schema、source-only、package 和四语言 battle flow/save-load，并同步
-   唯一事实源、状态、任务与交接。
+1. 删除 `_try_battle_ai_defection_08026ec4` 的错误 command 接线，按
+   `0x08026EC4..0x0802709C` 完整 body、direct caller、逐 call-site BL 和总事实伪代码
+   实现 friend-side mirrored wrapper。
+2. 用 focused raw matrix 固定 `0x0200EFBC/0x0200FA3C` 输入、`0x08024ACC`/
+   `0x080248E4` candidate、move-to-friend、gate/ranged/charge/cooperative/
+   `0x08025BC0`/normal-contact 返回，以及无目标、无路径和下层失败时的原生分支。
+3. 重新运行 Q09；只有错误 defection 消失、动作序列能由 ROM 分支解释时才更新任何
+   expected artifact。不要为了恢复旧 22 次攻击而添加 nearest/attack fallback。
+4. 随后把 `0x08025F30` 接到 `0x08023A4C -> 0x0200EFD0 -> 0x080259EC ->
+   0x08030F44`，删除 `_best_step_away_from` 与 readiness refresh。
+5. 跑完整 battle gameplay、Q09、war-launch、save/schema、source-only、package 和四语言
+   battle flow/save-load，并同步唯一事实源、状态、任务与交接。
 
 `0x0805815C -> 0x08058064` 同一 saved-next root 的 live selector-family 重分派已闭合；
-`0x08022FA8` 根行动优先级和 `0x08027B3C` wait/readiness 尾部也已闭合；
-move/target scoring 以及 battle/round/mode 的剩余结束语义仍开放。
+`0x08022FA8` 根行动优先级、`0x08027B3C` wait/readiness、`0x08026BA0` enemy-side
+move/contact 与其三个 picker 也已闭合；friend-side `0x08026EC4`、escape `0x08025F30`
+以及 battle/round/mode 的剩余结束语义仍开放。
 当前局部闭合不等于完整战场 AI 已完成。
 
 ## 当前验证结果
@@ -290,64 +314,41 @@ move/target scoring 以及 battle/round/mode 的剩余结束语义仍开放。
 本轮实际结果：
 
 ```text
-focused 0x0805E2E0 ROM/body/BL/direct-callers and Unicorn bit0/bit1/food0/full-transfer/
-  cap9999/r2-prefix/zero-troop-skip/message-pointer matrix: OK
-focused ordinary/force-head zero+positive troops, support/dynamic/different-owner successor,
-  linked replacement bit transfer with zero immediate food write: OK
-focused 0x0200FDD8 ROM/xref/body: five literal refs, E3FC/EF18 unique 1->0 scopes,
-  E050..E066 Unicorn raw 0/1/0x1234 DBFC calls 1/0/0 and zero FDD8 writes: OK
-focused 0x0805DD80 raw 0/1/0x1234: initial A924 ring, DBFC skip, zero selector/
-  bit20 transfer/init rebuild, outgoing retirement, runtime-A/global/RNG/route diff,
-  invalid-u16 and skipped-selector atomic rejection: OK
-focused 0x08057F54 manual support BF7D8 cancel/continue/all-cancel/selected-city,
-  linked marks [0,1,0] member-first detach/no 5DAC4-BFF08,
-  AF594 successor selection and missing-input atomic reject: OK
-focused 0x08057944 single/tag-0x0A zero metric reads and compare/winner-reload order: OK
-focused parent 0x0805815C prompt/RNG replay, consecutive dynamic live reselection,
-  dynamic->tag0A/single-neutral/terminal-and-nonterminal-no-city mixed matrix,
-  0x08058BAC class-0 bridge, supply transfer/cap9999 and 0x08058E28 normal-retreat: OK
-focused same saved-next root preflight dynamic -> live single/tag0A/no-city,
-  0x08058092..A8 and 0x080580BC..F2 ROM windows, fresh owner/lane/city/tag,
-  zero metric/action-end/RNG branches, trial/commit match and extra-index atomic reject: OK
-focused 0x0805815C class 1/2/4/5 raw matrix: common entry, mode head, side,
-  r3=0/1, force-head/ordinary no-city 0x08057A20->0x0805E788->0x08009040,
-  selected-city action-end/0x080572A0, support/result, cancel zero-write,
-  supply transfer: OK
-focused 0x0802B300/0x08046C14/0x08007C64/0x0805F198 duel result bridge:
-  draw zero-write, invalid winner atomic reject, ordinary E788 (1,1), category-7
-  ordinary root/linked member/force-head raw diff and explicit-winner dispatcher: OK
-focused 17 E788 actor sources, eight 0x0805BF08 writers, B7FAC/4822C/49100/47770
-  control/order and zero-troop Unicorn traces, synthetic non-head+bit20 atomic reject: OK
-focused 0x08022FA8 + five ladders complete body/BL/direct-callers,
-  class/current-primary dispatch and three-precheck short-circuit: OK
-focused strict target/command exception propagation, no-target root/action-end,
-  0x08027B3C repair/no-repair readiness raw diff and 0x08071468 RNG bounds: OK
-battle gameplay audit: 103/103 OK
+focused 0x08023B54/0x080248E4/0x08024A5C/0x08024ACC:
+  prebuilt order, strict-first argmax, zero-no-select, scores and widths: OK
+focused 0x0802CB60/0x08025BC0/0x08030F44:
+  siege projection, atlas slice, terrain/readiness/friend-enemy/RNG order,
+  runtime-A/B/global/route-work diff: OK
+focused 0x08026BA0 and root target:
+  ordered move/contact branches, exact failure returns, 0x0200EFBE only,
+  no nearest fallback: OK
+battle gameplay audit: 106/106 OK
 war launch matrix audit: checked=210 OK
 strict save/schema regression: 4/4 OK
 four-language battle save/load audit: OK
 four-language battle interactive flow audit: OK
-battle_ui_audit.py: FAILED at chs direct-wrapper fire_stratagem;
-  isolated fixture candidates=6, full-order candidates=0
-war_flow_ui_audit.py: FAILED at chs war_launch_result;
-  battle_resource_surface.terrain_summary.initial_weather_seed_pending remains true
-tracked Python in-memory compile: 110/110 OK
+tracked Python compile: 110/110 OK
 package reproducibility regression: 4/4 OK
-gba_battle_ai_regression.py: cases=11/11, entries=6/6 OK, actions=30, attacks=22,
-  manifest=010a03bc8a669e18da9c7e291fce6f924c3b1b29bc11ff14d1992c6892f4f7fa
-package deterministic zip: size=3197633,
-  sha256=1374dd6b9ee5038b24e47e924cadcd0bf13dd019bf2cd5bb93cf15f1ad30dab2,
-  manifest=742f68ef0351d69e529b1440e2b4fea5a66cd188f7e5477bc51a324227f9c67b
-source-only expected exit 1: py_compile=68/68, package import=68/68, entrypoints=13/19,
-  manifest=7c2fcc3ce16ed2b9e7482725ea14ddb65a3c549716b6aa5944597fb0fb7fa357
+  zip size=3198127
+  sha256=321bdaa80375606970d62a18cd5e908528d26b5f6e2c682623082d4607b894fd
+  manifest=649d924eb6eb2425bf584ab296f786ded9af35ba85b39bf3d381fa358cea2a03
+gba_battle_ai_regression.py: FAILED
+  command cases=11/11, scene actions=30, attacks=0
+  actual sequence includes wrong defection from Python 0x08026EC4 wiring
+source-only expected exit 1:
+  py_compile=68/68, package import=68/68, entrypoints=12/19
+  manifest=6c00062db5f510abcadb1380d8442aa85aa6a5f35f927d1a91aa4670c7d41d00
+battle_ui_audit.py: FAILED at chs direct-wrapper fire_stratagem
+war_flow_ui_audit.py: FAILED at chs war_launch_result pending weather seed marker
 battle_init_smoke(): FAILED at existing city_toboku and city_sanzoku required boundary
 battle_contact_smoke(): FAILED at existing 0x0805C194 materialized linked-root boundary
 ```
 
-source-only 仍失败的六个入口为 `gba_quality_corpus.py`、
+source-only 仍失败的七个入口为 `gba_quality_corpus.py`、
 `gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
 `gba_wram_snapshot_corpus.py`、`gba_save_payload_corpus.py` 和
-`gba_manual_parity_regression.py`；不得添加缺省 fixture 或 fallback 掩盖。
+`gba_manual_parity_regression.py`，以及当前被 `0x08026EC4` 错接阻塞的
+`gba_battle_ai_regression.py`；不得添加缺省 fixture、改 expected hash 或 fallback 掩盖。
 
 `battle_ui_audit.py` 的失败与本轮根策略链不相交，但已经连续复现：单独调用
 `_build_game('chs','fire_stratagem')` 时 selector 返回 6 个候选，完整审计先构造此前各命令
@@ -374,7 +375,7 @@ gba_turn_regression.py --target-slots:
 
 `gba_strict_verify.py` 全入口仍会在既有、与本轮无关的 smoke 前置条件失败：
 `battle_init_smoke()` 缺 `city_toboku/city_sanzoku`，`battle_contact_smoke()` 缺
-`0x0805C194` 所需 materialized linked-root id。不要把 103/103 focused/full gameplay
+`0x0805C194` 所需 materialized linked-root id。不要把 106/106 focused/full gameplay
 通过写成 strict smoke 全入口已通过，也不要在 smoke 中补默认城市字段或 linked root。
 
 ## 常用命令

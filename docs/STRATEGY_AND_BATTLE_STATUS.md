@@ -735,17 +735,23 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 ### Action-class 选择
 
 根级优先级已经由 `0x08022FA8`、三颗 precheck 和五条 ladder 的完整 BL 顺序固定。
-这只表示“哪个 wrapper 先被尝试、返回零后去哪里、最终何时 wait”已经闭合，不表示
-每个 wrapper 内部的候选或评分已经闭合。仍需继续精确确定：
+enemy-side `0x08026BA0` 也已闭合到 move/contact apply：根 target 只来自
+`0x0200EFBE` 或明确 picker；`0x08023B54` 严格沿 `0x020106A8`、严格大于更新、
+同分首项、零分不选；`0x080248E4/0x08024A5C/0x08024ACC`、siege-aware
+`0x0802CB60` 与 `0x08025BC0 -> 0x08030F44` 已可执行。仍需继续精确确定：
 
-- `0x08026BA0` 如何把目标转换为移动格、接触对象和攻击/仅移动返回。
+- `0x08026EC4` friend-side `MVDEF_FRIEND_*`；当前 Python 错接为寝返。
+- `0x08025F30` escape apply；当前 Python 尚未使用已取证的 atlas/`0x080259EC` 链。
 - 普通攻击、群攻、突击、火矢、弩、投石和攻城 wrapper 的下层候选与失败返回。
 - 火计、落石、混乱、连环、伪报、挑衅等 picker 的候选顺序与 tie-break。
 - 撤退或最终决战的剩余上层 continuation。
 
 ### 移动与路线评分
 
-需要精确重建：
+`0x08025BC0` 接敌移动的 42-byte direction atlas、terrain/readiness/occupancy gate、
+enemy count → terrain score → friend count → `0x08071468(25)` tie-break，以及
+`0x08030F44` route/apply 已闭合。成功 fixture 只写 runtime-B 坐标、readiness、
+action-ended，保留 route-work；runtime-A 和 battle global 不变。仍需精确重建：
 
 - reachable-cell candidate construction。
 - terrain 和 occupancy gate。
@@ -757,7 +763,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 ### 目标选择
 
-需要精确重建：
+`0x080248E4/0x08024A5C/0x08024ACC` 已固定 eligible list、整数评分、u16 宽度与
+首个并列最大值。仍需精确重建：
 
 - eligible target list。
 - officer/unit ability filter。
@@ -793,8 +800,8 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 
 建议依赖顺序：
 
-1. 战场 `0x08026BA0` move-and-contact 与 target scoring。
-2. 各攻击/计略 picker 的目标、tie-break 和失败返回。
+1. 战场 `0x08026EC4` friend-side mirrored wrapper。
+2. `0x08025F30` escape apply 与剩余攻击/计略 picker 的目标、tie-break、失败返回。
 3. 独立城市转属事件本体与干净的玩家可见事件日志。
 4. 难度盘点。
 5. 外部策略最终化。

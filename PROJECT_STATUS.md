@@ -875,6 +875,13 @@ runtime 结果。
   `0x08058064` 后进入人控 non-primary support selector 时由独立有序输入序列驱动；
   缺失或多余输入由父级 state-copy 预演在首写前拒绝。
 
+- enemy-side COM move/contact 已在声明范围内闭合：`0x08026BA0` 的完整 body/BL
+  顺序与失败返回、`0x08023B54` 共用 argmax、`0x080248E4/0x08024A5C/0x08024ACC`
+  三个 picker、siege-aware `0x0802CB60` 和 `0x08025BC0 -> 0x08030F44` 已接入。
+  候选严格沿 `0x020106A8`，严格大于更新、同分首项、零分不选；根 target 只取
+  `0x0200EFBE` 或地址明确的 picker。focused 差分固定 runtime-B
+  `+0x0A/+0x0B/+0x16/+0x1A`、runtime-A/global 不变和 route-work 保留。
+
 开放的子系统行为：
 
 - `0x0805815C` 父链已按每轮 fresh head 与实时 owner/lane/city/tag 重算同一
@@ -884,9 +891,12 @@ runtime 结果。
   raw slot 7 与 2C85C 七个 handler 已接入，但 primary 下层未因此整体闭合。
 - `0x080506E4` decisive-battle continuation、结果 presenter/side-switch 的完整上层
   结束语义；整个 `HCOM_SYORI` 尚未闭合。
-- `0x08026BA0` move-and-contact 的 route/destination scoring、接触对象和返回桥。
-- `0x080248E4/0x08024A5C/0x08024ACC` 及各计略 picker 的 target selection、
-  candidate order 和 tie-break。
+- `0x08026EC4` friend-side mirrored `MVDEF_FRIEND_*` wrapper；当前 Python 仍误接为
+  `寝返` command shell，必须按 ROM 的 move-to-friend/gate/ranged/charge/cooperative/
+  normal-contact 顺序重建。
+- `0x08025F30` escape movement；ROM atlas/`0x080259EC` 链已取证，但 Python 仍使用
+  `_best_step_away_from` 与 readiness refresh。
+- 其余计略 picker 的 target selection、candidate order 和 tie-break。
 - 群攻、突击、远程、攻城与普通攻击 wrapper 的下层候选/失败返回对等。
 - retreat、final battle 和下层 failed-action behavior；root wait/action-end 已闭合。
 - 准确 RNG 消耗和顺序。
@@ -962,10 +972,13 @@ runtime 结果。
 
 - ROM-anchored strategic audit：`227/227`，其中新增 settlement equipment helper
   固定 `0x080A9550/0x080A963C/0x080A9734` 的 body/BL、ROM 静态 cap 和饱和写回。
-- ROM-anchored battle gameplay audit：`103/103`；新增 root/五 ladder fixture 固定
-  六段完整 body、逐 BL/direct caller、battle-class/current-primary 分流、三 precheck
-  短路、严格异常传播、无目标仍进 root，以及 `0x08027B3C` repair/no-repair readiness
-  raw 差分；高层决斗 fixture继续固定
+- ROM-anchored battle gameplay audit：`106/106`；新增 candidate/move-contact fixture
+  固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造顺序、评分、严格
+  argmax 与零分返回，`0x0802CB60` siege projection，`0x08025BC0` 的 42-byte atlas、
+  terrain/readiness/friend-enemy/RNG 次序、`0x08030F44` apply 差分，以及根 target
+  只取 `0x0200EFBE`；root/五 ladder fixture继续固定六段完整 body、逐 BL/direct caller、
+  battle-class/current-primary 分流、三 precheck 短路、严格异常传播和 `0x08027B3C`
+  repair/no-repair readiness raw 差分；高层决斗 fixture继续固定
   `0x0802AFBC/0x0802B360/0x08046C14/0x08007C64/0x0805FB58/0x0805EED8..0x0805F20E`
   的 body hash、BL/direct callers，以及 draw、ordinary E788、category-7 ordinary/member/
   force-head 的 raw 差分；current-battle-work provenance
@@ -1108,7 +1121,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `103/103`、strategic audit `227/227`、四语言 interactive flow 和
+- battle gameplay `106/106`、strategic audit `227/227`、四语言 interactive flow 和
   四语言 battle save/load audit 通过；全部 110 个受版本控制 Python 文件的 in-memory
   compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。
@@ -1127,10 +1140,10 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 - `gba_battle_ai_regression.py` 的 scene-loop fixture 先显式执行 power-on raw
   producer，再以可辨识输入执行 `0x080BAE44`、packet-root 插入、
   `0x08047770 -> 0x0805BDD0` active-head apply、`0x080969F0 +0x07` 和 fresh
-  `0x0804AA38 -> 0x08047578`。blocked restore 另由 focused gameplay fixture
-  独立覆盖。Q09 现为 cases `11/11`、entries `6/6`，30 个行动、22 次攻击，manifest 为
-  `010a03bc8a669e18da9c7e291fce6f924c3b1b29bc11ff14d1992c6892f4f7fa`；已越过
-  `0x0804C818` 与 `0x0804CE28 -> 0x0804AE20`，没有零表或默认 winner/state。
+  `0x0804D1D4 -> 0x08023C08` atlas reload、`0x0804AA38 -> 0x08047578`。blocked restore
+  另由 focused gameplay fixture独立覆盖。Q09 当前明确失败：command cases `11/11`，
+  scene actions `30`、attacks `0`；实际序列出现一次错误的 `defection`、一次 move 和
+  28 次 wait，直接暴露 Python `0x08026EC4` 仍误接寝返。期望 hash 未更新。
 - `gba_battle_resource_regression.py` 因本地提取素材
   `data/battle_terrain_resources/resource_02D.bin` 缺失而失败；不把该二进制素材提交
   到协作仓库。
@@ -1139,15 +1152,16 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   本轮未添加默认天气或清 pending 的 fallback。该审计在进入其他语言前停止，不能宣称
   四语言战争入口全绿。
 - 68 个根级脚本的 source py_compile 和 package import 均通过；package manifest
-  `scripts=68, expected=4/4`，deterministic zip 为 `3197633` bytes /
-  `1374dd6b9ee5038b24e47e924cadcd0bf13dd019bf2cd5bb93cf15f1ad30dab2`，manifest 为
-  `742f68ef0351d69e529b1440e2b4fea5a66cd188f7e5477bc51a324227f9c67b`。
-- source-only entrypoint 当前完整矩阵为 `13/19`；Q09 已作为安全入口通过，矩阵固定为
-  `2409` bytes / `f89ea6dab45a9d40c43b842e48d61a955880cbb9047139489af7cf6f91ecda15`。
-  synthetic package import 为 `68/68`。仍失败的六个入口是 `gba_quality_corpus.py`、
+  `scripts=68, expected=4/4`，deterministic zip 为 `3198127` bytes /
+  `321bdaa80375606970d62a18cd5e908528d26b5f6e2c682623082d4607b894fd`，manifest 为
+  `649d924eb6eb2425bf584ab296f786ded9af35ba85b39bf3d381fa358cea2a03`。
+- source-only entrypoint 当前完整矩阵为 `12/19`，manifest 为
+  `6c00062db5f510abcadb1380d8442aa85aa6a5f35f927d1a91aa4670c7d41d00`；
+  synthetic package import 为 `68/68`。失败的七个入口是 `gba_quality_corpus.py`、
   `gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
   `gba_wram_snapshot_corpus.py`、`gba_save_payload_corpus.py` 和
-  `gba_manual_parity_regression.py`；不得用缺省 fixture 或 fallback 让它们变绿。
+  `gba_manual_parity_regression.py`，以及 `gba_battle_ai_regression.py`；不得用缺省
+  fixture、错误 expected hash 或 fallback 让它们变绿。
 - `battle_init_smoke()` 当前在既有 `city_toboku and city_sanzoku` 必填边界失败；
   `battle_contact_smoke()` 当前在既有
   `0x0805C194 requires a materialized linked-root id` 边界失败。两处都不在本轮决斗

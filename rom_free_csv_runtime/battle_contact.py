@@ -1255,20 +1255,11 @@ def _battle_0803f000_gate(state: Any) -> dict[str, Any]:
 
 
 def _raw_unit_tag_0805c470(state: Any, officer: Any, unit: Any | None = None) -> int:
-    """Raw unit-type/tag byte used by ``0x0805C470`` callers."""
-    for obj in (unit, officer):
-        if obj is None:
-            continue
-        for attr in ('battle_runtime_unit_type_code', 'unit_type_code', 'battle_unit_tag', 'unit_type'):
-            try:
-                return int(getattr(obj, attr)) & 0x0F
-            except Exception:
-                continue
-    try:
-        flags = int(getattr(officer, 'battle_runtime_flags1a'))
-    except Exception:
-        return 0
-    return flags & 0x0F
+    """``0x0805C470``: low terrain tag at the officer's live battle cell."""
+    x, y = _unit_xy(state, officer, unit)
+    if not gba_battle_route_valid_cell(x, y):
+        raise ValueError('0x0805C470 requires a materialized officer battle cell')
+    return int(_low_layer(state)[gba_battle_cell_index(x, y)]) & 0x0F
 
 
 def _height_metric_0803eda0(state: Any, x: int, y: int) -> int:

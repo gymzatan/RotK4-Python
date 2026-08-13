@@ -664,6 +664,10 @@ def _scene_loop_state() -> tuple[GameState, dict[str, Any]]:
         state,
         1,
     )
+    # 0x0804D1D4 calls 0x08023C08 before 0x0804AA38.  This source-only
+    # fixture bypasses the war-launch wrapper, so replay that exact atlas
+    # materialization instead of letting the movement selector invent one.
+    battle.direction_priority_atlas = _commands.gba_battle_direction_priority_atlas()
     fresh_work = _commands.gba_battle_scene_fresh_work_entry_0804aa38(
         state,
         battle,
@@ -683,6 +687,8 @@ def _scene_loop_state() -> tuple[GameState, dict[str, Any]]:
         "deployment_apply_addr": 0x08047770,
         "deployment_rows": tuple(deployment_rows),
         "target_city_trace": dict(target_city_trace),
+        "direction_atlas_reload_addr": int(_commands.GBA_BATTLE_DIRECTION_ATLAS_RELOAD_ADDR),
+        "direction_atlas_rows": tuple(tuple(row) for row in battle.direction_priority_atlas),
         "fresh_work_entry": {
             key: value for key, value in fresh_work.items()
             if key not in ("current_city_work_raw", "current_battle_work_raw")

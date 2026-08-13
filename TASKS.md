@@ -30,18 +30,22 @@
 
 ## 当前迭代
 
-- 主要边界：闭合 `0x08026BA0` move-and-contact wrapper 及其直接使用的
-  `0x080248E4/0x08024A5C/0x08024ACC` 目标/压力选择边界，确定从 ladder 目标输入到
-  移动格、接触对象和返回值的完整参数桥；本轮不扩写其他计略 picker。
-- 必需证据：完整 body、direct caller、逐 call-site BL、literal/callback table；逐分支记录
-  selected/current-primary/opposite-primary、mode/side、runtime-A/B、battle scratch、route-work、
-  候选顺序、评分、tie-break、RNG、移动/接触 apply 和失败返回。必须区分无目标、无路径、
-  目标已失效、移动成功但未接触、接触攻击成功与下层显式失败。
-- 预计修改：只实现 ROM 直接证明的 candidate/score/route/apply 桥；不得以最近敌军、最短
-  hex 距离、固定一步或普通攻击补足缺失目标，不得吞异常后改走 wait。
-- 验证：focused move/target-score raw matrix、完整 battle gameplay、Q09、war-launch
-  matrix、save/schema、source-only compile/import/entrypoint、package reproducibility 和四语言
-  battle flow/save-load；同步唯一技术事实源、状态与交接文档。
+- 主要边界：下一轮闭合 `0x08026EC4` friend-side mirrored `MVDEF_FRIEND_*` wrapper，
+  删除当前 Python 将它误接为 `寝返` 的实现；随后再闭合 `0x08025F30` 原生 escape
+  atlas/step-cost 链。本轮已经闭合 `0x08026BA0`、`0x08023B54`、
+  `0x080248E4/0x08024A5C/0x08024ACC`、`0x0802CB60` 与
+  `0x08025BC0 -> 0x08030F44`。
+- 已固定事实：根 target 只来自 `0x0200EFBE` 或地址明确的 picker；候选沿
+  `0x020106A8` 预构造顺序，以严格大于更新、同分保留首项、零分不选；不得恢复最近敌军、
+  固定一步、hex-distance 目标替代或普通攻击 fallback。
+- 下一轮必需证据：`0x08026EC4` 完整 body、direct callers、逐 call-site BL、输入
+  `0x0200EFBC/0x0200FA3C`、候选重建、move-to-friend、gate/ranged/charge/cooperative/
+  normal-contact 顺序、每条失败返回和 action-end；然后按相同口径接入 `0x08025F30`。
+- 当前验证：battle gameplay `106/106`、war-launch matrix `210`、save/schema `4/4`、
+  四语言 battle interactive flow 与 save/load、tracked Python compile `110/110`、package
+  reproducibility `4/4` 通过。Q09 明确失败：命令用例 `11/11`，scene actions `30`、
+  attacks `0`；source-only 因此为 `12/19`。不得更新 Q09 expected hash 掩盖
+  `0x08026EC4` 错接。
 
 ## 协作仓库状态
 
@@ -109,7 +113,9 @@ scenario random setup，不是 candidate table。
 
 ### 闭合战场 COM 决策
 
-状态：根 action-class priority 已闭合；移动/目标评分等下层仍使子系统级开放。
+状态：根 action-class priority、enemy-side `0x08026BA0` move/contact、共用候选器和
+`0x08025BC0` 接敌移动已闭合；friend-side `0x08026EC4`、escape `0x08025F30` 与
+其余下层仍使子系统级开放。
 
 所需工作：
 
@@ -117,7 +123,10 @@ scenario random setup，不是 candidate table。
   skip gate 和 readiness action-end 已闭合；继续闭合其余 `HCOM_SYORI` 外层尾部。
 - 保持 `0x08022FA8` 三颗 precheck、class/primary 分流和五条 ladder 的已闭合顺序；
   继续收口各 wrapper 的候选、评分与 apply 返回。
-- 重建移动目的地与路线评分。
+- 将 `0x08026EC4` 从错误的寝返 command 接线改为 ROM 的 friend-side mirrored wrapper。
+- 将 `0x08025F30` 从旧 `_best_step_away_from`/readiness refresh 改为已取证的原生
+  direction-atlas 与 `0x080259EC` step-cost 链。
+- 继续重建尚未覆盖 wrapper 的移动目的地与路线评分。
 - 重建攻击、计略目标选择和 tie-break。
 - 重建撤退、待机、失败和 battle-end 分支。
 - 验证每个分支的 RNG 消耗。
@@ -651,8 +660,10 @@ battle duel result bridge 0x0802B300/0x08046C14/0x08007C64/0x0805F198 draw, ordi
 battle non-head direct-bit20 stable-head invariant 0x080B7FAC/0x0805A924/0x0804822C/0x08049100/0x08047FCC/0x08047770 + 17 E788 actor sources + eight 0x0805BF08 writers + zero-troop Unicorn traces + synthetic invalid-state atomic reject: OK
 battle root 0x08022FA8 + five ladders full body/BL/direct-callers + class/primary dispatch + precheck short-circuit: OK
 battle strict target/command exception propagation + no-target root/action-end + 0x08027B3C wait/repair/readiness raw diff: OK
-battle gameplay audit: 103/103 OK
-battle AI regression: cases=11/11, entries=6/6 OK, actions=30 attacks=22; manifest=010a03bc8a669e18da9c7e291fce6f924c3b1b29bc11ff14d1992c6892f4f7fa
+battle 0x08023B54/0x080248E4/0x08024A5C/0x08024ACC prebuilt candidate order + strict-first argmax + zero-no-select + score/signed-width matrix: OK
+battle 0x0802CB60 siege projection + 0x08025BC0/0x08030F44 atlas/terrain/friend-enemy/readiness/RNG/route/apply raw diff + 0x08026BA0 ordered move/contact bridge + strict 0x0200EFBE root target: OK
+battle gameplay audit: 106/106 OK
+battle AI regression: FAILED after exact target/move bridge; command cases=11/11, actions=30 attacks=0; current Python 0x08026EC4 remains incorrectly wired to defection and expected hashes were not changed
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
@@ -673,9 +684,15 @@ no-city、selected-city、support/result、人工取消和 supply apply 逐类 m
 读取与并列候选 compare/reload 调用顺序为 `OK`；高层决斗 result bridge 的 draw、
   ordinary `(1,1)`、category-7 ordinary/member/force-head raw matrix 为 `OK`；ordinary
   self-root direct-bit20 stable-head invariant 的 caller/writer/deployment/Unicorn matrix 也为
-  `OK`；battle gameplay 103 项连续全部通过；Q09 cases `11/11`、manifest entries `6/6`；war launch matrix
-`checked=210`；strict save/schema `4/4`；四语言 interactive flow 与 battle save/load
-`OK`；tracked Python in-memory compile `110/110`；package reproducibility `4/4`。
+  `OK`；battle gameplay 106 项连续全部通过；war launch matrix `checked=210`；strict
+save/schema `4/4`；四语言 interactive flow 与 battle save/load `OK`；tracked Python
+compile `110/110`；package reproducibility `4/4`，zip size `3198127`，SHA-256
+`321bdaa80375606970d62a18cd5e908528d26b5f6e2c682623082d4607b894fd`，manifest
+`649d924eb6eb2425bf584ab296f786ded9af35ba85b39bf3d381fa358cea2a03`。
+Q09 当前为明确红项：command cases `11/11`，scene actions `30`，attacks `0`；它已显式
+重放 `0x0804D1D4 -> 0x08023C08` atlas materialization，但仍进入错误的 Python
+`0x08026EC4 -> defection` 接线。source-only 因此为 `12/19`，失败入口在原六项之外
+新增 `gba_battle_ai_regression.py`；不更新 expected hash。
 `battle_init_smoke()` 当前在既有 `city_toboku and city_sanzoku` 必填边界失败；
 `battle_contact_smoke()` 当前在既有
 `0x0805C194 requires a materialized linked-root id` 边界失败，两者均与本轮 live
@@ -703,10 +720,10 @@ RNG/战场生成状态的既有顺序依赖；本轮未修改该目标链，也�
 tracked forbidden files: 0
 tracked generated/junk directories: 0
 CSV game data audit: OK, entries=32, six scenarios
-package manifest regression: OK, scripts=68, expected=4/4; zip_size=3197633; zip_sha256=1374dd6b9ee5038b24e47e924cadcd0bf13dd019bf2cd5bb93cf15f1ad30dab2; manifest=742f68ef0351d69e529b1440e2b4fea5a66cd188f7e5477bc51a324227f9c67b
+package manifest regression: OK, scripts=68, expected=4/4; zip_size=3198127; zip_sha256=321bdaa80375606970d62a18cd5e908528d26b5f6e2c682623082d4607b894fd; manifest=649d924eb6eb2425bf584ab296f786ded9af35ba85b39bf3d381fa358cea2a03
 source-only py_compile: 68/68
 source-only package import: 68/68
-source-only entrypoints: 13/19
+source-only entrypoints: 12/19
 war-flow UI audit: FAILED at chs war_launch_result pending marker
   battle_resource_surface.terrain_summary.initial_weather_seed_pending
 battle UI audit: FAILED at chs direct-wrapper fire_stratagem (isolated fixture candidates=6; full-order candidates=0)
@@ -717,13 +734,13 @@ strict save/schema regression: 4/4
 package manifest regression: 4/4, scripts=68
 ```
 
-source-only entrypoint 的当前完整矩阵为 `13/19`，Q09 已作为安全入口通过；
-manifest SHA-256 为
-`7c2fcc3ce16ed2b9e7482725ea14ddb65a3c549716b6aa5944597fb0fb7fa357`，
-synthetic package import 为 `68/68`。仍失败的六个入口是 `gba_quality_corpus.py`、
+source-only entrypoint 的当前完整矩阵为 `12/19`，manifest SHA-256 为
+`6c00062db5f510abcadb1380d8442aa85aa6a5f35f927d1a91aa4670c7d41d00`，
+synthetic package import 为 `68/68`。失败的七个入口是 `gba_quality_corpus.py`、
 `gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
 `gba_wram_snapshot_corpus.py`、`gba_save_payload_corpus.py` 和
-`gba_manual_parity_regression.py`；干净仓库不宣称需要本地 ROM 或提取 fixture 的测试在
+`gba_manual_parity_regression.py`，以及当前因 `0x08026EC4` 错接而失败的
+`gba_battle_ai_regression.py`；干净仓库不宣称需要本地 ROM 或提取 fixture 的测试在
 无 fixture 环境通过，也不添加 fallback 掩盖这些失败。
 
 ## 当前禁止的结论

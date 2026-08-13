@@ -256,7 +256,7 @@ def _shape_battle_for_command(state, handler_name: str) -> None:
 
     actor = state.get_officer(actor_unit.officer_id)
     target = state.get_officer(target_unit.officer_id)
-    actor_unit_type = 6 if handler_name == "catapult" else (0x0A if handler_name == "rockfall" else 2)
+    actor_unit_type = 6 if handler_name == "catapult" else 2
 
     target_x = int(getattr(target_unit, "x", 6))
     target_y = int(getattr(target_unit, "y", 5))
@@ -342,6 +342,7 @@ def _shape_battle_for_command(state, handler_name: str) -> None:
         actor.battle_runtime_b12 = 1600
         actor.unit_soldiers = 1600
         actor_unit.soldiers = 1600
+        _set_battle_low_tag(state.battle, int(actor_unit.x), int(actor_unit.y), 0x0A)
         low = bytes(getattr(state.battle, "terrain_low_layer", b"") or b"")
         first = gba_battle_project_neighbor(low, int(actor_unit.x), int(actor_unit.y), 4, mode=1)
         second = gba_battle_project_neighbor(low, int(first["x"]), int(first["y"]), 4, mode=1)
