@@ -3930,16 +3930,366 @@ def _try_battle_ai_coop_08026944(state: Any, battle: Any, actor: Any, actor_unit
     )
 
 
-def _try_battle_ai_defection_08026ec4(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
-    return _try_battle_ai_target_command(
-        state, battle, actor, actor_unit, side, round_no, actions,
-        action_key='defection',
-        target_builder=gba_battle_defection_targets,
-        command_runner=gba_battle_defection_shell,
-        ladder_addr=ladder_addr,
-        ladder_name=ladder_name,
-        function_addr=GBA_BATTLE_AUTO_FRIEND_MIRRORED_WRAPPER_ADDR,
+def _try_battle_ai_friend_mirrored_08026ec4(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any,
+    side: int,
+    round_no: int,
+    actions: list[dict[str, Any]],
+    *,
+    ladder_name: str,
+    ladder_addr: int,
+) -> bool:
+    """Exact friend-side mirror wrapper at ``0x08026EC4``.
+
+    All six native callers pass the current-side primary from ``0x0200EFBC``
+    as the sole argument.  The selected acting officer remains the global
+    ``0x0200FA3C``; the argument supplies only the friend-relative pressure
+    probe and move destination.
+    """
+    actor_id = int(getattr(actor, 'id', -1))
+    scratch = getattr(battle, 'last_ai_strategy_scratch', None)
+    if not isinstance(scratch, Mapping) or 'efbc_current_primary_08040110' not in scratch:
+        raise ValueError('0x08026EC4 requires caller argument 0x0200EFBC from 0x08023050')
+    friend_id = int(scratch['efbc_current_primary_08040110']) & 0xFFFF
+    friend = _get_officer(state, friend_id)
+    friend_unit = _find_unit(battle, friend_id)
+    if friend is None or friend_unit is None:
+        raise ValueError(f'0x08026EC4 caller argument 0x0200EFBC={friend_id} is not materialized')
+    friend_x, friend_y = _unit_xy(friend, friend_unit)
+    if not gba_battle_route_valid_cell(friend_x, friend_y):
+        raise ValueError(f'0x08026EC4 friend {friend_id} has invalid battle coordinates')
+
+    base_detail = {
+        'gba_strategy_ladder_addr': int(ladder_addr),
+        'gba_strategy_ladder_name': str(ladder_name),
+        'gba_strategy_function_addr': GBA_BATTLE_AUTO_FRIEND_MIRRORED_WRAPPER_ADDR,
+        'selected_officer_0200fa3c': int(actor_id),
+        'friend_argument_0200efbc': int(friend_id),
+        'friend_argument_xy_0805a738_0805a75c': (int(friend_x), int(friend_y)),
+    }
+    trace: list[dict[str, Any]] = []
+
+    def finish_subaction(step: str) -> bool:
+        if actions:
+            detail = dict(dict(actions[-1]).get('detail', {}) or {})
+            detail.update({
+                'gba_strategy_parent_function_addr': GBA_BATTLE_AUTO_FRIEND_MIRRORED_WRAPPER_ADDR,
+                'friend_argument_0200efbc': int(friend_id),
+                'friend_mirrored_parent_step': str(step),
+            })
+            actions[-1]['detail'] = detail
+        battle.last_ai_friend_mirrored_trace_08026ec4 = tuple(trace)
+        return True
+
+    pressure = _battle_ai_nearby_enemy_pressure_08024acc(
+        state,
+        battle,
+        friend,
+        friend_unit,
+        side,
     )
+    pressure_id = int(pressure.get('selected_officer_id', 0xFFFF))
+    trace.append({
+        'step': '0x08024ACC_friend_pressure',
+        'friend_argument_0200efbc': int(friend_id),
+        'picker': dict(pressure),
+    })
+    if pressure_id != 0xFFFF:
+        pressure_target = _get_officer(state, pressure_id)
+        pressure_target_unit = _find_unit(battle, pressure_id)
+        if pressure_target is None or pressure_target_unit is None:
+            raise ValueError(f'0x08024ACC selected unmaterialized target {pressure_id}')
+        px, py = _unit_xy(pressure_target, pressure_target_unit)
+        consumed = _try_battle_ai_move_contact_08026ba0(
+            state,
+            battle,
+            actor,
+            actor_unit,
+            side,
+            round_no,
+            actions,
+            ladder_name=ladder_name,
+            ladder_addr=ladder_addr,
+            target=pressure_target,
+            target_unit=pressure_target_unit,
+            tx=int(px),
+            ty=int(py),
+            dist=0,
+        )
+        trace.append({
+            'step': '0x08026BA0_friend_pressure_candidate',
+            'candidate_officer_id': int(pressure_id),
+            'returned_nonzero': bool(consumed),
+        })
+        if consumed:
+            return finish_subaction('0x08026BA0_friend_pressure_candidate')
+        battle.last_ai_friend_mirrored_trace_08026ec4 = tuple(trace)
+        return False
+
+    actor_x, actor_y = _unit_xy(actor, actor_unit)
+    move_to_friend = _battle_ai_auto_move_executor_08030f44(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        int(friend_x),
+        int(friend_y),
+    )
+    trace.append({
+        'step': '0x08030F44_move_to_friend',
+        'friend_argument_0200efbc': int(friend_id),
+        'move_executor': dict(move_to_friend),
+        'returned_nonzero': bool(int(move_to_friend.get('return_value', 0)) != 0),
+    })
+    if int(move_to_friend.get('return_value', 0)) != 0:
+        moved_x, moved_y = _unit_xy(actor, actor_unit)
+        _record_action(actions, GbaBattleSceneAction(
+            round_no=int(round_no),
+            actor_id=int(actor_id),
+            actor_name=_officer_name(actor, -1),
+            side=int(side),
+            action='move',
+            target_id=int(friend_id),
+            target_name=_officer_name(friend, -1),
+            from_x=int(actor_x),
+            from_y=int(actor_y),
+            to_x=int(moved_x),
+            to_y=int(moved_y),
+            actor_troops_after=_troops(actor, actor_unit),
+            detail={
+                **base_detail,
+                'battle_ai_action': 'move',
+                'preserved_label': 'MVDEF_FRIEND_CHKMOVE',
+                'requested_target_x': int(friend_x),
+                'requested_target_y': int(friend_y),
+                'move_executor_08030f44': dict(move_to_friend),
+            },
+        ))
+        return finish_subaction('0x08030F44_move_to_friend')
+
+    gate_assault = _try_battle_ai_gate_assault_08026294(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        side,
+        round_no,
+        actions,
+        ladder_name=ladder_name,
+        ladder_addr=ladder_addr,
+    )
+    trace.append({'step': '0x08026294_gate_assault', 'returned_nonzero': bool(gate_assault)})
+    if gate_assault:
+        return finish_subaction('0x08026294_gate_assault')
+
+    ranged = _try_battle_ai_ranged_080266e8(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        side,
+        round_no,
+        actions,
+        ladder_name=ladder_name,
+        ladder_addr=ladder_addr,
+    )
+    trace.append({'step': '0x080266E8_ranged', 'returned_nonzero': bool(ranged)})
+    if ranged:
+        return finish_subaction('0x080266E8_ranged')
+
+    weak = _battle_ai_adjacent_weak_target_picker_080248e4(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        side,
+    )
+    candidate_id = int(weak.get('selected_officer_id', 0xFFFF))
+    trace.append({'step': '0x080248E4_weak_candidate', 'picker': dict(weak)})
+    if candidate_id == 0xFFFF:
+        action_count = len(actions)
+        waited = _try_battle_ai_wait_08027b3c(
+            state,
+            battle,
+            actor,
+            actor_unit,
+            side,
+            round_no,
+            actions,
+            ladder_name=ladder_name,
+            ladder_addr=ladder_addr,
+            target=friend,
+        )
+        if waited and len(actions) == action_count + 1:
+            detail = dict(dict(actions[-1]).get('detail', {}) or {})
+            detail.update({
+                **base_detail,
+                'preserved_label': 'MVDEF_FRIEND_WAIT_CHANCE',
+                'wait_tail_addr_08027b3c': GBA_BATTLE_WAIT_ACTION_ADDR,
+            })
+            actions[-1]['detail'] = detail
+        trace.append({
+            'step': 'MVDEF_FRIEND_WAIT_CHANCE_0x08027B3C',
+            'returned_nonzero': bool(waited),
+        })
+        return finish_subaction('MVDEF_FRIEND_WAIT_CHANCE_0x08027B3C')
+
+    candidate = _get_officer(state, candidate_id)
+    candidate_unit = _find_unit(battle, candidate_id)
+    if candidate is None or candidate_unit is None:
+        raise ValueError(f'0x080248E4 selected unmaterialized weak candidate {candidate_id}')
+
+    charged = _try_battle_ai_charge_080267ec(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        side,
+        round_no,
+        actions,
+        ladder_name=ladder_name,
+        ladder_addr=ladder_addr,
+    )
+    trace.append({'step': '0x080267EC_charge', 'returned_nonzero': bool(charged)})
+    if charged:
+        return finish_subaction('0x080267EC_charge')
+
+    special_gate = _battle_ai_special_terrain_global_gate_0803f000(battle)
+    leadership = 0
+    helper_list: dict[str, Any] = {}
+    if special_gate == 0:
+        root, _root_unit, _root_id = _battle_ai_linked_root_0805a6b8(state, actor, actor_unit)
+        leadership = (
+            int(getattr(root, 'effective_leadership', getattr(root, 'leadership', 0)) or 0)
+            if root is not None else 0
+        )
+    if special_gate == 0 and leadership > 0x45:
+        helper_list = dict(gba_battle_cooperative_helper_list(state, actor_id, candidate_id))
+        if int(helper_list.get('helper_count', 0)) > 1:
+            coop = dict(gba_battle_cooperative_handler_08029bd4(state, actor_id, candidate_id))
+            coop.update({
+                **base_detail,
+                'battle_ai_action': 'cooperative_attack',
+                'preserved_label': 'MVDEF_FRIENDISSEI',
+                'leadership_0805b670': int(leadership),
+                'helper_list_08029784': helper_list,
+            })
+            _record_ai_command_action(
+                state,
+                battle,
+                actions,
+                round_no=int(round_no),
+                actor=actor,
+                actor_unit=actor_unit,
+                side=int(side),
+                action_key='cooperative_attack',
+                record=coop,
+            )
+            trace.append({
+                'step': 'MVDEF_FRIENDISSEI_0x08029BD4',
+                'returned_nonzero': True,
+                'helper_list_08029784': helper_list,
+            })
+            return finish_subaction('MVDEF_FRIENDISSEI_0x08029BD4')
+    trace.append({
+        'step': 'MVDEF_FRIENDISSEI_gate',
+        'returned_nonzero': False,
+        'special_gate_0803f000': int(special_gate),
+        'leadership_0805b670': int(leadership),
+        'helper_list_08029784': helper_list,
+    })
+
+    opposite_side = _battle_ai_current_side_from_mode_0200f450_2(battle, side) ^ 1
+    _count, rebuilt_trace = _battle_ai_mode_count_08040834_for_side(
+        state,
+        battle,
+        opposite_side,
+        include_active_head_bit_clear=False,
+    )
+    rebuilt_candidates = tuple(
+        int(officer_id)
+        for record in rebuilt_trace
+        for officer_id in tuple(record.get('officer_ids', ()) or ())
+    )
+    scratch = dict(getattr(battle, 'last_ai_strategy_scratch', {}) or {})
+    scratch['opposite_candidate_list_080408f4'] = rebuilt_candidates
+    battle.last_ai_strategy_scratch = scratch
+    trace.append({
+        'step': '0x080408F4_rebuild',
+        'side': int(opposite_side),
+        'candidate_officer_ids': rebuilt_candidates,
+    })
+
+    siege = _battle_ai_unit_type(actor, actor_unit) in (GBA_BATTLE_UNIT_RAM, GBA_BATTLE_UNIT_CATAPULT)
+    if siege:
+        trace.append({'step': 'siege_return_zero_before_0x08025BC0', 'returned_nonzero': False})
+        battle.last_ai_friend_mirrored_trace_08026ec4 = tuple(trace)
+        return False
+
+    move_ctx = _battle_ai_local_enemy_count_0804d658(state, battle, actor, actor_unit)
+    move_selector = _battle_ai_move_to_contact_selector_08025bc0(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        candidate,
+        candidate_unit,
+        int(move_ctx.get('count', 0)),
+    )
+    trace.append({
+        'step': '0x08025BC0_move_to_contact',
+        'move_ctx_0804d658': dict(move_ctx),
+        'selector': dict(move_selector),
+    })
+    if int(move_selector.get('return_value', 0xFF)) == 0:
+        moved_x, moved_y = _unit_xy(actor, actor_unit)
+        _record_action(actions, GbaBattleSceneAction(
+            round_no=int(round_no),
+            actor_id=int(actor_id),
+            actor_name=_officer_name(actor, -1),
+            side=int(side),
+            action='move',
+            target_id=int(candidate_id),
+            target_name=_officer_name(candidate, -1),
+            from_x=int(actor_x),
+            from_y=int(actor_y),
+            to_x=int(moved_x),
+            to_y=int(moved_y),
+            actor_troops_after=_troops(actor, actor_unit),
+            detail={
+                **base_detail,
+                'battle_ai_action': 'move',
+                'preserved_label': 'MOVE_TO_ATACK_CHKMOVE',
+                'move_ctx_0804d658': dict(move_ctx),
+                'move_selector_08025bc0': dict(move_selector),
+            },
+        ))
+        return finish_subaction('0x08025BC0_movement_consumed')
+
+    normal = dict(gba_battle_attack_apply_normal(state, actor_id, candidate_id))
+    normal.update({
+        **base_detail,
+        'battle_ai_action': 'attack',
+        'preserved_label': 'MVDEF_FRIENDNORMAL',
+        'move_ctx_0804d658': dict(move_ctx),
+        'move_selector_08025bc0': dict(move_selector),
+    })
+    _record_ai_command_action(
+        state,
+        battle,
+        actions,
+        round_no=int(round_no),
+        actor=actor,
+        actor_unit=actor_unit,
+        side=int(side),
+        action_key='attack',
+        record=normal,
+    )
+    trace.append({'step': 'MVDEF_FRIENDNORMAL_0x08028CF0', 'returned_nonzero': True})
+    return finish_subaction('MVDEF_FRIENDNORMAL_0x08028CF0')
 
 
 def _battle_ai_gate_neighbor_predicate_0804d92c(
@@ -12431,9 +12781,7 @@ def _battle_ai_nearby_enemy_pressure_08024acc(state: Any, battle: Any, actor: An
         (dict(row) for row in tuple(picked['scan_rows']) if int(dict(row).get('officer_id', -1)) == selected_id),
         {},
     )
-    doubled = _battle_ai_is_force_head_officer_08009040(state, actor)
     raw_total = int(picked['total_score_0200fa42'])
-    adjusted = min(0xFFFF, raw_total * (2 if doubled else 1))
     return {
         **picked,
         'picker_addr': GBA_BATTLE_AUTO_NEARBY_PRESSURE_PICKER_ADDR,
@@ -12443,8 +12791,6 @@ def _battle_ai_nearby_enemy_pressure_08024acc(state: Any, battle: Any, actor: An
         'candidate': selected_row,
         'candidates': tuple(dict(row) for row in tuple(picked['scan_rows']) if int(dict(row).get('score_u16', 0)) > 0),
         'pressure_sum': int(raw_total),
-        'adjusted_pressure_sum': int(adjusted),
-        'force_head_pressure_doubled': bool(doubled),
     }
 
 
@@ -18168,7 +18514,15 @@ def _try_battle_ai_self_preservation_08022b60(state: Any, battle: Any, actor: An
     pressure = _battle_ai_nearby_enemy_pressure_08024acc(state, battle, actor, actor_unit, side)
     if int(pressure.get('selected_officer_id', 0xFFFF)) == 0xFFFF:
         return False
-    limit = min(int(pressure.get('adjusted_pressure_sum', 0) or 0), 500)
+    doubled = _battle_ai_is_force_head_officer_08009040(state, actor)
+    raw_pressure = int(pressure.get('pressure_sum', 0) or 0)
+    adjusted_pressure = min(0xFFFF, raw_pressure * (2 if doubled else 1))
+    pressure = {
+        **dict(pressure),
+        'adjusted_pressure_sum': int(adjusted_pressure),
+        'force_head_pressure_doubled_08022b60': bool(doubled),
+    }
+    limit = min(int(adjusted_pressure), 500)
     if limit <= 0 or troops >= limit:
         return False
     pressure_with_gate = {**dict(pressure), 'self_preservation_limit': int(limit), 'actor_troops': int(troops)}
@@ -27671,9 +28025,11 @@ def _try_battle_ai_move_contact_08026ba0(
             battle.last_ai_move_contact_trace_08026ba0 = tuple(trace)
             return True
 
-    root, _root_unit, _root_id = _battle_ai_linked_root_0805a6b8(state, actor, actor_unit)
-    leadership = int(getattr(root, 'effective_leadership', getattr(root, 'leadership', 0)) or 0) if root is not None else 0
+    leadership = 0
     helper_list: dict[str, Any] = {}
+    if special_gate == 0:
+        root, _root_unit, _root_id = _battle_ai_linked_root_0805a6b8(state, actor, actor_unit)
+        leadership = int(getattr(root, 'effective_leadership', getattr(root, 'leadership', 0)) or 0) if root is not None else 0
     if special_gate == 0 and leadership > 0x45:
         helper_list = dict(gba_battle_cooperative_helper_list(state, actor_id, candidate_id))
         if int(helper_list.get('helper_count', 0)) > 1:
@@ -28406,7 +28762,7 @@ def _try_battle_ai_def_zako_ladder_08022570(
         if bool(chance.get('passed', False)) and _try_battle_ai_gate_repair_0802542c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
             return True
     if efc4 == (int(current_side) ^ 1):
-        if _try_battle_ai_defection_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        if _try_battle_ai_friend_mirrored_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
             return True
         return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
     if _try_battle_ai_tricks_08027960(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
@@ -28437,14 +28793,14 @@ def _try_battle_ai_def_zako_ladder_08022570(
         return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
 
     if efb0 > 0x96:
-        if efc0 != 0 and _try_battle_ai_defection_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        if efc0 != 0 and _try_battle_ai_friend_mirrored_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
             return True
         trait = _battle_ai_linked_max_aggressive_trait_0805b4a4(state, battle, actor, actor_unit)
         if int(trait.get('value', 0) or 0) > 5:
             if _try_battle_ai_move_contact_08026ba0(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target, target_unit=target_unit, tx=tx, ty=ty, dist=dist):
                 return True
             return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
-        if _try_battle_ai_defection_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        if _try_battle_ai_friend_mirrored_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
             return True
         return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
 
@@ -28455,7 +28811,7 @@ def _try_battle_ai_def_zako_ladder_08022570(
         return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
     if _battle_ai_special_terrain_global_gate_0803f000(battle) != 0:
         chance = _battle_ai_random_chance_08071468(0x50)
-        if bool(chance.get('passed', False)) and _try_battle_ai_defection_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        if bool(chance.get('passed', False)) and _try_battle_ai_friend_mirrored_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
             return True
     return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
 
@@ -28534,7 +28890,7 @@ def _try_battle_ai_off_zako_ladder_080228f8(
     efc2 = _battle_ai_scratch_int(battle, 'efc2_special_gate_forced_selector')
     efb6 = _battle_ai_scratch_int(battle, 'efb6_current_pressure_08023ab8')
     if efc4 == (int(current_side) ^ 1) and efc2 == 0:
-        if _try_battle_ai_defection_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        if _try_battle_ai_friend_mirrored_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
             return True
         return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
     if _try_battle_ai_tricks_08027960(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
@@ -28597,7 +28953,7 @@ def _try_battle_ai_sup_other_ladder_08022a7c(
     efc4 = _battle_ai_scratch_int(battle, 'efc4_weaker_side_selector', 0xFFFF)
     efc2 = _battle_ai_scratch_int(battle, 'efc2_special_gate_forced_selector')
     if efc4 == (int(current_side) ^ 1) and efc2 == 0:
-        if _try_battle_ai_defection_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
+        if _try_battle_ai_friend_mirrored_08026ec4(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
             return True
     if _try_battle_ai_ranged_080266e8(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr):
         return True

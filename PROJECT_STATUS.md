@@ -881,6 +881,12 @@ runtime 结果。
   候选严格沿 `0x020106A8`，严格大于更新、同分首项、零分不选；根 target 只取
   `0x0200EFBE` 或地址明确的 picker。focused 差分固定 runtime-B
   `+0x0A/+0x0B/+0x16/+0x1A`、runtime-A/global 不变和 route-work 保留。
+- friend-side `0x08026EC4` 已在声明范围内闭合：六个 caller 全部显式传
+  `0x0200EFBC`，它只提供友军压力探测和移动坐标；selected `0x0200FA3C` 执行
+  move/contact、门攻、远程、突击、协攻、接敌移动或普通攻击。siege return-zero、
+  pressure-contact 下层零值、no-target wait 和 action consume 返回均保持原分支；raw
+  `0x08024ACC` 不包含 `0x08022B60 -> 0x08009040` 势力首将压力翻倍，且本路径
+  不再连接 `寝返` command。
 
 开放的子系统行为：
 
@@ -891,9 +897,6 @@ runtime 结果。
   raw slot 7 与 2C85C 七个 handler 已接入，但 primary 下层未因此整体闭合。
 - `0x080506E4` decisive-battle continuation、结果 presenter/side-switch 的完整上层
   结束语义；整个 `HCOM_SYORI` 尚未闭合。
-- `0x08026EC4` friend-side mirrored `MVDEF_FRIEND_*` wrapper；当前 Python 仍误接为
-  `寝返` command shell，必须按 ROM 的 move-to-friend/gate/ranged/charge/cooperative/
-  normal-contact 顺序重建。
 - `0x08025F30` escape movement；ROM atlas/`0x080259EC` 链已取证，但 Python 仍使用
   `_best_step_away_from` 与 readiness refresh。
 - 其余计略 picker 的 target selection、candidate order 和 tie-break。
@@ -972,13 +975,16 @@ runtime 结果。
 
 - ROM-anchored strategic audit：`227/227`，其中新增 settlement equipment helper
   固定 `0x080A9550/0x080A963C/0x080A9734` 的 body/BL、ROM 静态 cap 和饱和写回。
-- ROM-anchored battle gameplay audit：`106/106`；新增 candidate/move-contact fixture
+- ROM-anchored battle gameplay audit：`107/107`；candidate/move-contact fixture
   固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造顺序、评分、严格
   argmax 与零分返回，`0x0802CB60` siege projection，`0x08025BC0` 的 42-byte atlas、
   terrain/readiness/friend-enemy/RNG 次序、`0x08030F44` apply 差分，以及根 target
-  只取 `0x0200EFBE`；root/五 ladder fixture继续固定六段完整 body、逐 BL/direct caller、
+  只取 `0x0200EFBE`。friend-side `0x08026EC4` fixture 固定 `0x1D8` body、24 个 BL、
+  六个 direct caller 的 `0x0200EFBC` 实参、selected `0x0200FA3C` 行动语义、十一条
+  消费/失败出口和 no-target wait 的 runtime-B `+0x16` raw diff；root/五 ladder
+  fixture 继续固定六段完整 body、逐 BL/direct caller、
   battle-class/current-primary 分流、三 precheck 短路、严格异常传播和 `0x08027B3C`
-  repair/no-repair readiness raw 差分；高层决斗 fixture继续固定
+  repair/no-repair readiness raw 差分；高层决斗 fixture 继续固定
   `0x0802AFBC/0x0802B360/0x08046C14/0x08007C64/0x0805FB58/0x0805EED8..0x0805F20E`
   的 body hash、BL/direct callers，以及 draw、ordinary E788、category-7 ordinary/member/
   force-head 的 raw 差分；current-battle-work provenance
@@ -1121,7 +1127,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `106/106`、strategic audit `227/227`、四语言 interactive flow 和
+- battle gameplay `107/107`、strategic audit `227/227`、四语言 interactive flow 和
   四语言 battle save/load audit 通过；全部 110 个受版本控制 Python 文件的 in-memory
   compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。
@@ -1141,9 +1147,11 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   producer，再以可辨识输入执行 `0x080BAE44`、packet-root 插入、
   `0x08047770 -> 0x0805BDD0` active-head apply、`0x080969F0 +0x07` 和 fresh
   `0x0804D1D4 -> 0x08023C08` atlas reload、`0x0804AA38 -> 0x08047578`。blocked restore
-  另由 focused gameplay fixture独立覆盖。Q09 当前明确失败：command cases `11/11`，
-  scene actions `30`、attacks `0`；实际序列出现一次错误的 `defection`、一次 move 和
-  28 次 wait，直接暴露 Python `0x08026EC4` 仍误接寝返。期望 hash 未更新。
+  另由 focused gameplay fixture 独立覆盖。Q09 当前明确失败：command cases `11/11`，
+  scene actions `30`、attacks `0`。该 TOP/TOP 场景不调用 `0x08026EC4`；首个
+  `defection` 来自 `0x08022EE4 -> 0x08031CA8` promise-broken 根前检，随后一次 move
+  来自 `0x08026BA0`，28 次 wait 来自 `0x08027B3C`。零攻击场景仍待单独解释，期望
+  hash 未更新。
 - `gba_battle_resource_regression.py` 因本地提取素材
   `data/battle_terrain_resources/resource_02D.bin` 缺失而失败；不把该二进制素材提交
   到协作仓库。

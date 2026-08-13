@@ -919,6 +919,7 @@ GBA_BATTLE_MOVE_CONTACT_ROM_BODY_SHA256 = {
     "08025BC0_move_to_contact_selector": (0x08025BC0, 0x08025F30, "6eb89b746a881ccd8cb910f28197bd876c3f2dabeecb21f092a7ce1a6a1fb59e"),
     "08026294_gate_assault_wrapper": (0x08026294, 0x0802646C, "5718eab1aad2050b2ffae02cc10fe6f4933225851b85a469fbbdfc7ace20f232"),
     "08026BA0_move_and_contact_wrapper": (0x08026BA0, 0x08026EC4, "0d1f9a2293504696633aba89e5efe1bd1e1f44039a2e3d5d9b5006ae48ebf942"),
+    "08026EC4_friend_mirrored_wrapper": (0x08026EC4, 0x0802709C, "4585080e2edfebbbd2791df3d2195b4d045af99b48a3bb5483fe9d692c3afd97"),
 }
 
 GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
@@ -941,7 +942,39 @@ GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
         (0x08026E70, 0x0804D658), (0x08026E82, 0x08025BC0), (0x08026E9C, 0x08070924),
         (0x08026EAA, 0x08028CF0),
     ),
+    0x08026EC4: (
+        (0x08026ED4, 0x08024ACC), (0x08026EEA, 0x08026BA0),
+        (0x08026F06, 0x0805A738), (0x08026F14, 0x0805A75C),
+        (0x08026F1E, 0x08030F44), (0x08026F2E, 0x08070924),
+        (0x08026F3C, 0x08026294), (0x08026F4C, 0x080266E8),
+        (0x08026F62, 0x080248E4), (0x08026F76, 0x08070924),
+        (0x08026F7A, 0x08027B3C), (0x08026F90, 0x080267EC),
+        (0x08026FA0, 0x0803F000), (0x08026FB2, 0x0805B670),
+        (0x08026FCA, 0x08029784), (0x08026FDA, 0x08070924),
+        (0x08026FE8, 0x08029BD4), (0x08027002, 0x0803FF80),
+        (0x08027018, 0x080408F4), (0x08027022, 0x0805BB6C),
+        (0x0802704A, 0x0804D658), (0x0802705C, 0x08025BC0),
+        (0x08027074, 0x08070924), (0x08027082, 0x08028CF0),
+    ),
 }
+
+GBA_BATTLE_FRIEND_MIRRORED_DIRECT_CALLERS = (
+    0x080225DC,
+    0x08022708,
+    0x0802275C,
+    0x080227C2,
+    0x08022928,
+    0x08022AB4,
+)
+
+GBA_BATTLE_FRIEND_MIRRORED_EFBC_LITERALS = (
+    (0x080225DC, 0x080225F4),
+    (0x08022708, 0x08022720),
+    (0x0802275C, 0x0802276C),
+    (0x080227C2, 0x080227D0),
+    (0x08022928, 0x08022948),
+    (0x08022AB4, 0x08022AD0),
+)
 
 GBA_BATTLE_ROOT_LADDER_BL_CALLS = {
     0x08022FA8: (
@@ -2472,6 +2505,7 @@ def audit_battle_com_rom_function_anchors() -> None:
         0x08024A5C: 0x08024ACC,
         0x08024ACC: 0x08024B18,
         0x08026BA0: 0x08026EC4,
+        0x08026EC4: 0x0802709C,
     }
     for start_addr, expected_calls in GBA_BATTLE_MOVE_CONTACT_BL_CALLS.items():
         actual_calls = _thumb_bl_calls_in_range(rom, start_addr, move_contact_ends[start_addr])
@@ -2493,6 +2527,24 @@ def audit_battle_com_rom_function_anchors() -> None:
             raise AssertionError(
                 f"0x{target:08X} root/strategy ladder direct callers mismatch: "
                 f"{actual_callers} != {expected_callers}"
+            )
+    friend_mirrored_callers = tuple(
+        call_site
+        for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+        if _thumb_bl_target(rom, call_site) == 0x08026EC4
+    )
+    if friend_mirrored_callers != GBA_BATTLE_FRIEND_MIRRORED_DIRECT_CALLERS:
+        raise AssertionError(
+            "0x08026EC4 direct callers mismatch: "
+            f"{friend_mirrored_callers} != {GBA_BATTLE_FRIEND_MIRRORED_DIRECT_CALLERS}"
+        )
+    for call_site, literal_addr in GBA_BATTLE_FRIEND_MIRRORED_EFBC_LITERALS:
+        start = int(literal_addr) - GBA_ROM_BASE
+        literal = int.from_bytes(rom[start:start + 4], "little")
+        if literal != 0x0200EFBC:
+            raise AssertionError(
+                f"0x{call_site:08X} argument literal mismatch at 0x{literal_addr:08X}: "
+                f"0x{literal:08X} != 0x0200EFBC"
             )
     duel_bridge_calls = _thumb_bl_calls_in_range(rom, 0x0802B300, 0x0802B3B8)
     if duel_bridge_calls != GBA_BATTLE_DUEL_RESULT_BRIDGE_BL_CALLS:
@@ -12880,95 +12932,424 @@ def audit_battle_ai_make_away_08026590() -> None:
         raise AssertionError(f"MAKE_AWAY left moved officer in source city list\n{detail}")
 
 
-def audit_battle_ai_off_zako_forced_defection_order_080228f8() -> None:
+def audit_battle_ai_friend_mirrored_08026ec4() -> None:
+    fx = _new_fixture(attacker_count=2, defender_count=1, troops_100=20, source_soldiers_100=500)
+    friend, friend_unit = fx.attackers[0]
+    actor, actor_unit = fx.attackers[1]
+    enemy, enemy_unit = fx.defenders[0]
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(fx.battle, 0)
+    _place_unit(fx.state, friend, friend_unit, 5, 5, troops=2000, unit_type=0)
+    _place_unit(fx.state, actor, actor_unit, 4, 5, troops=2000, unit_type=0)
+    _place_unit(fx.state, enemy, enemy_unit, 15, 9, troops=2000, unit_type=0)
+
+    fx.battle.last_ai_strategy_scratch = {}
+    try:
+        battle_loop_module._try_battle_ai_friend_mirrored_08026ec4(
+            fx.state,
+            fx.battle,
+            actor,
+            actor_unit,
+            0,
+            1,
+            [],
+            ladder_name="DEF_ZAKO_LAST_WAIT_CHANCE",
+            ladder_addr=GBA_BATTLE_DEF_ZAKO_LAST_WAIT_CHANCE_ADDR,
+        )
+    except ValueError as exc:
+        if "0x0200EFBC" not in str(exc):
+            raise AssertionError(f"0x08026EC4 missing-input error lost EFBC identity: {exc}") from exc
+    else:
+        raise AssertionError("0x08026EC4 inferred a missing 0x0200EFBC caller argument")
+
+    originals = {
+        "pressure": battle_loop_module._battle_ai_nearby_enemy_pressure_08024acc,
+        "contact": battle_loop_module._try_battle_ai_move_contact_08026ba0,
+        "move": battle_loop_module._battle_ai_auto_move_executor_08030f44,
+        "gate": battle_loop_module._try_battle_ai_gate_assault_08026294,
+        "ranged": battle_loop_module._try_battle_ai_ranged_080266e8,
+        "weak": battle_loop_module._battle_ai_adjacent_weak_target_picker_080248e4,
+        "wait": battle_loop_module._try_battle_ai_wait_08027b3c,
+        "charge": battle_loop_module._try_battle_ai_charge_080267ec,
+        "special": battle_loop_module._battle_ai_special_terrain_global_gate_0803f000,
+        "root": battle_loop_module._battle_ai_linked_root_0805a6b8,
+        "helpers": battle_loop_module.gba_battle_cooperative_helper_list,
+        "coop": battle_loop_module.gba_battle_cooperative_handler_08029bd4,
+        "record": battle_loop_module._record_ai_command_action,
+        "mode_count": battle_loop_module._battle_ai_mode_count_08040834_for_side,
+        "unit_type": battle_loop_module._battle_ai_unit_type,
+        "local": battle_loop_module._battle_ai_local_enemy_count_0804d658,
+        "selector": battle_loop_module._battle_ai_move_to_contact_selector_08025bc0,
+        "normal": battle_loop_module.gba_battle_attack_apply_normal,
+    }
+    try:
+        def run_case(stop: str) -> tuple[bool, list[str], list[dict[str, Any]]]:
+            calls: list[str] = []
+            actions: list[dict[str, Any]] = []
+            fx.battle.last_ai_strategy_scratch = {
+                "efbc_current_primary_08040110": int(friend.id),
+                "efb8_selected_strength_plus1_0805acf8": int(getattr(actor_unit, "soldiers", 0)) + 1,
+                "opposite_candidate_list_080408f4": (int(enemy.id),),
+            }
+
+            def pressure_stub(_state: Any, _battle: Any, probed: Any, _unit: Any, _side: int) -> dict[str, Any]:
+                calls.append("pressure_friend")
+                if int(getattr(probed, "id", -1)) != int(friend.id):
+                    raise AssertionError("0x08024ACC did not receive the 0x0200EFBC friend argument")
+                return {
+                    "selected_officer_id": int(enemy.id)
+                    if stop in ("pressure_contact", "pressure_contact_zero")
+                    else 0xFFFF,
+                    "scan_rows": (),
+                }
+
+            def contact_stub(*_args: Any, **kwargs: Any) -> bool:
+                calls.append("contact_actor")
+                if int(getattr(kwargs.get("target"), "id", -1)) != int(enemy.id):
+                    raise AssertionError("0x08026BA0 did not receive the 0x08024ACC candidate")
+                return stop == "pressure_contact"
+
+            def move_stub(_state: Any, _battle: Any, selected: Any, _unit: Any, x: int, y: int) -> dict[str, Any]:
+                calls.append("move_to_friend")
+                if int(getattr(selected, "id", -1)) != int(actor.id) or (int(x), int(y)) != (5, 5):
+                    raise AssertionError("0x08030F44 actor/friend parameter bridge drifted")
+                return {"ok": True, "return_value": 1 if stop == "friend_move" else 0}
+
+            def gate_stub(*_args: Any, **_kwargs: Any) -> bool:
+                calls.append("gate")
+                return stop == "gate"
+
+            def ranged_stub(*_args: Any, **_kwargs: Any) -> bool:
+                calls.append("ranged")
+                return stop == "ranged"
+
+            def weak_stub(_state: Any, _battle: Any, selected: Any, _unit: Any, _side: int) -> dict[str, Any]:
+                calls.append("weak_actor")
+                if int(getattr(selected, "id", -1)) != int(actor.id):
+                    raise AssertionError("0x080248E4 did not receive the selected 0x0200FA3C actor")
+                return {"selected_officer_id": 0xFFFF if stop == "wait" else int(enemy.id)}
+
+            def wait_stub(*_args: Any, **_kwargs: Any) -> bool:
+                calls.append("wait")
+                actions.append({"action": "wait", "detail": {}})
+                return True
+
+            def charge_stub(*_args: Any, **_kwargs: Any) -> bool:
+                calls.append("charge")
+                return stop == "charge"
+
+            def special_stub(_battle: Any) -> int:
+                calls.append("special_gate")
+                return 0 if stop == "cooperative" else 1
+
+            def root_stub(*_args: Any, **_kwargs: Any) -> tuple[Any, Any, int]:
+                calls.append("leadership")
+                root = type("FriendMirrorRoot", (), {"effective_leadership": 90})()
+                return root, actor_unit, int(actor.id)
+
+            def helper_stub(_state: Any, selected_id: int, target_id: int) -> dict[str, Any]:
+                calls.append("helper_list")
+                if (int(selected_id), int(target_id)) != (int(actor.id), int(enemy.id)):
+                    raise AssertionError("0x08029784 actor/target bridge drifted")
+                return {"helper_count": 2}
+
+            def coop_stub(_state: Any, selected_id: int, target_id: int) -> dict[str, Any]:
+                calls.append("cooperative_apply")
+                return {"ok": True, "actor_id": int(selected_id), "target_id": int(target_id)}
+
+            def record_stub(_state: Any, _battle: Any, out: list[dict[str, Any]], **kwargs: Any) -> None:
+                calls.append("record_action")
+                out.append({"action": str(kwargs.get("action_key", "")), "detail": dict(kwargs.get("record", {}) or {})})
+
+            def mode_count_stub(*_args: Any, **_kwargs: Any) -> tuple[int, tuple[dict[str, Any], ...]]:
+                calls.append("rebuild")
+                return 1, ({"officer_ids": (int(enemy.id),)},)
+
+            def unit_type_stub(*_args: Any, **_kwargs: Any) -> int:
+                calls.append("unit_type")
+                return battle_loop_module.GBA_BATTLE_UNIT_RAM if stop == "siege_zero" else 0
+
+            def local_stub(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
+                calls.append("move_ctx")
+                return {"count": 0}
+
+            def selector_stub(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
+                calls.append("move_selector")
+                return {
+                    "return_value": 0 if stop == "selector_move" else 0xFF,
+                    "selected_x": 4,
+                    "selected_y": 5,
+                }
+
+            def normal_stub(_state: Any, selected_id: int, target_id: int) -> dict[str, Any]:
+                calls.append("normal_apply")
+                return {"ok": True, "actor_id": int(selected_id), "target_id": int(target_id)}
+
+            battle_loop_module._battle_ai_nearby_enemy_pressure_08024acc = pressure_stub
+            battle_loop_module._try_battle_ai_move_contact_08026ba0 = contact_stub
+            battle_loop_module._battle_ai_auto_move_executor_08030f44 = move_stub
+            battle_loop_module._try_battle_ai_gate_assault_08026294 = gate_stub
+            battle_loop_module._try_battle_ai_ranged_080266e8 = ranged_stub
+            battle_loop_module._battle_ai_adjacent_weak_target_picker_080248e4 = weak_stub
+            battle_loop_module._try_battle_ai_wait_08027b3c = wait_stub
+            battle_loop_module._try_battle_ai_charge_080267ec = charge_stub
+            battle_loop_module._battle_ai_special_terrain_global_gate_0803f000 = special_stub
+            battle_loop_module._battle_ai_linked_root_0805a6b8 = root_stub
+            battle_loop_module.gba_battle_cooperative_helper_list = helper_stub
+            battle_loop_module.gba_battle_cooperative_handler_08029bd4 = coop_stub
+            battle_loop_module._record_ai_command_action = record_stub
+            battle_loop_module._battle_ai_mode_count_08040834_for_side = mode_count_stub
+            battle_loop_module._battle_ai_unit_type = unit_type_stub
+            battle_loop_module._battle_ai_local_enemy_count_0804d658 = local_stub
+            battle_loop_module._battle_ai_move_to_contact_selector_08025bc0 = selector_stub
+            battle_loop_module.gba_battle_attack_apply_normal = normal_stub
+            returned = battle_loop_module._try_battle_ai_friend_mirrored_08026ec4(
+                fx.state,
+                fx.battle,
+                actor,
+                actor_unit,
+                0,
+                1,
+                actions,
+                ladder_name="DEF_ZAKO_LAST_WAIT_CHANCE",
+                ladder_addr=GBA_BATTLE_DEF_ZAKO_LAST_WAIT_CHANCE_ADDR,
+            )
+            return bool(returned), calls, actions
+
+        expected = {
+            "pressure_contact": (True, ["pressure_friend", "contact_actor"]),
+            "pressure_contact_zero": (False, ["pressure_friend", "contact_actor"]),
+            "friend_move": (True, ["pressure_friend", "move_to_friend"]),
+            "gate": (True, ["pressure_friend", "move_to_friend", "gate"]),
+            "ranged": (True, ["pressure_friend", "move_to_friend", "gate", "ranged"]),
+            "wait": (True, ["pressure_friend", "move_to_friend", "gate", "ranged", "weak_actor", "wait"]),
+            "charge": (True, ["pressure_friend", "move_to_friend", "gate", "ranged", "weak_actor", "charge"]),
+            "cooperative": (
+                True,
+                ["pressure_friend", "move_to_friend", "gate", "ranged", "weak_actor", "charge", "special_gate", "leadership", "helper_list", "cooperative_apply", "record_action"],
+            ),
+            "selector_move": (
+                True,
+                ["pressure_friend", "move_to_friend", "gate", "ranged", "weak_actor", "charge", "special_gate", "rebuild", "unit_type", "move_ctx", "move_selector"],
+            ),
+            "normal": (
+                True,
+                ["pressure_friend", "move_to_friend", "gate", "ranged", "weak_actor", "charge", "special_gate", "rebuild", "unit_type", "move_ctx", "move_selector", "normal_apply", "record_action"],
+            ),
+            "siege_zero": (
+                False,
+                ["pressure_friend", "move_to_friend", "gate", "ranged", "weak_actor", "charge", "special_gate", "rebuild", "unit_type"],
+            ),
+        }
+        for stop, (expected_return, expected_calls) in expected.items():
+            returned, calls, _actions = run_case(stop)
+            if returned is not expected_return or calls != expected_calls:
+                raise AssertionError(
+                    f"0x08026EC4 {stop} order/return mismatch: "
+                    f"returned={returned} calls={calls} expected={expected_calls}"
+                )
+    finally:
+        battle_loop_module._battle_ai_nearby_enemy_pressure_08024acc = originals["pressure"]
+        battle_loop_module._try_battle_ai_move_contact_08026ba0 = originals["contact"]
+        battle_loop_module._battle_ai_auto_move_executor_08030f44 = originals["move"]
+        battle_loop_module._try_battle_ai_gate_assault_08026294 = originals["gate"]
+        battle_loop_module._try_battle_ai_ranged_080266e8 = originals["ranged"]
+        battle_loop_module._battle_ai_adjacent_weak_target_picker_080248e4 = originals["weak"]
+        battle_loop_module._try_battle_ai_wait_08027b3c = originals["wait"]
+        battle_loop_module._try_battle_ai_charge_080267ec = originals["charge"]
+        battle_loop_module._battle_ai_special_terrain_global_gate_0803f000 = originals["special"]
+        battle_loop_module._battle_ai_linked_root_0805a6b8 = originals["root"]
+        battle_loop_module.gba_battle_cooperative_helper_list = originals["helpers"]
+        battle_loop_module.gba_battle_cooperative_handler_08029bd4 = originals["coop"]
+        battle_loop_module._record_ai_command_action = originals["record"]
+        battle_loop_module._battle_ai_mode_count_08040834_for_side = originals["mode_count"]
+        battle_loop_module._battle_ai_unit_type = originals["unit_type"]
+        battle_loop_module._battle_ai_local_enemy_count_0804d658 = originals["local"]
+        battle_loop_module._battle_ai_move_to_contact_selector_08025bc0 = originals["selector"]
+        battle_loop_module.gba_battle_attack_apply_normal = originals["normal"]
+
+    fx.battle.last_ai_strategy_scratch = {
+        "efbc_current_primary_08040110": int(friend.id),
+        "efb8_selected_strength_plus1_0805acf8": int(getattr(actor_unit, "soldiers", 0)) + 1,
+        "opposite_candidate_list_080408f4": (),
+    }
+    battle_loop_module._battle_ai_set_linked_root_readiness_0805b070(
+        fx.state,
+        fx.battle,
+        actor,
+        actor_unit,
+        7,
+    )
+    before_a = bytes(fx.state.gba_officer_runtime_a_table_raw)
+    before_b = bytes(fx.state.gba_officer_runtime_b_table_raw)
+    before_global = bytes(getattr(fx.state, "gba_global_runtime_raw", b"") or b"")
+    fx.battle.route_work_snapshot = {"sentinel": (2, 6, 4)}
+    before_route = repr(fx.battle.route_work_snapshot)
+    before_seed = int(rng.get_seed32())
+    actions: list[dict[str, Any]] = []
+    original_force_head = battle_loop_module._battle_ai_is_force_head_officer_08009040
+    try:
+        def forbidden_caller_owned_force_head(*_args: Any, **_kwargs: Any) -> bool:
+            raise AssertionError(
+                "0x08026EC4 raw 0x08024ACC path called 0x08022B60-owned 0x08009040"
+            )
+
+        battle_loop_module._battle_ai_is_force_head_officer_08009040 = (
+            forbidden_caller_owned_force_head
+        )
+        returned = battle_loop_module._try_battle_ai_friend_mirrored_08026ec4(
+            fx.state,
+            fx.battle,
+            actor,
+            actor_unit,
+            0,
+            1,
+            actions,
+            ladder_name="DEF_ZAKO_LAST_WAIT_CHANCE",
+            ladder_addr=GBA_BATTLE_DEF_ZAKO_LAST_WAIT_CHANCE_ADDR,
+        )
+    finally:
+        battle_loop_module._battle_ai_is_force_head_officer_08009040 = original_force_head
+    after_b = bytes(fx.state.gba_officer_runtime_b_table_raw)
+    root, _root_unit, root_id = battle_loop_module._battle_ai_linked_root_0805a6b8(
+        fx.state, actor, actor_unit
+    )
+    root_start = (int(root_id) - 1) * 0x1C
+    changed_b = tuple(index for index, pair in enumerate(zip(before_b, after_b)) if pair[0] != pair[1])
+    expected_changed = (
+        (root_start + 0x16,)
+        if before_b[root_start + 0x16] != 0
+        else ()
+    )
+    action = dict(actions[-1]) if actions else {}
+    detail = dict(action.get("detail", {}) or {})
+    trace = tuple(getattr(fx.battle, "last_ai_friend_mirrored_trace_08026ec4", ()) or ())
+    if (
+        not returned
+        or str(action.get("action", "")) != "wait"
+        or int(action.get("target_id", -1)) != int(friend.id)
+        or str(detail.get("preserved_label", "")) != "MVDEF_FRIEND_WAIT_CHANCE"
+        or int(detail.get("selected_officer_0200fa3c", -1)) != int(actor.id)
+        or int(detail.get("friend_argument_0200efbc", -1)) != int(friend.id)
+        or tuple(str(dict(row).get("step", "")) for row in trace) != (
+            "0x08024ACC_friend_pressure",
+            "0x08030F44_move_to_friend",
+            "0x08026294_gate_assault",
+            "0x080266E8_ranged",
+            "0x080248E4_weak_candidate",
+            "MVDEF_FRIEND_WAIT_CHANCE_0x08027B3C",
+        )
+        or changed_b != expected_changed
+        or int(after_b[root_start + 0x16]) != 0
+        or bytes(fx.state.gba_officer_runtime_a_table_raw) != before_a
+        or bytes(getattr(fx.state, "gba_global_runtime_raw", b"") or b"") != before_global
+        or repr(fx.battle.route_work_snapshot) != before_route
+        or int(rng.get_seed32()) != before_seed
+        or root is None
+    ):
+        raise AssertionError(
+            "0x08026EC4 real no-candidate/wait raw branch drifted:\n"
+            f"action={action}\ntrace={trace}\nchanged_b={changed_b} expected={expected_changed}"
+        )
+
+
+def audit_battle_ai_off_zako_forced_friend_mirror_order_080228f8() -> None:
     fx = _new_fixture(attacker_count=1, defender_count=1, troops_100=20, source_soldiers_100=500)
     _force_battle_work_context(fx, city_id=int(getattr(fx.battle, "current_battle_city_id", -1)), mode=3)
     target_x, target_y = int(fx.actor_unit.x), int(fx.actor_unit.y)
     actor_x, actor_y = int(fx.target_unit.x), int(fx.target_unit.y)
     dist = int(gba_battle_hex_distance(actor_x, actor_y, target_x, target_y))
 
-    fx.battle.last_ai_strategy_scratch = {
-        "efc4_weaker_side_selector": 1,
-        "efc2_special_gate_forced_selector": 0,
-        "efb6_current_pressure_08023ab8": 0,
-    }
-    actions: list[dict[str, Any]] = []
-    _try_battle_ai_off_zako_ladder_080228f8(
-        fx.state,
-        fx.battle,
-        fx.target,
-        fx.target_unit,
-        1,
-        1,
-        actions,
-        ladder_name="OFF_ZAKO_LAST_WAIT_CHANCE",
-        ladder_addr=GBA_BATTLE_OFF_ZAKO_LAST_WAIT_CHANCE_ADDR,
-        target=fx.actor,
-        target_unit=fx.actor_unit,
-        tx=target_x,
-        ty=target_y,
-        dist=dist,
-    )
-    if actions and str(dict(actions[0]).get("action", "")) == "defection":
-        raise AssertionError(f"OFF_ZAKO tried defection outside forced opposite selector branch\n{actions}")
+    original_friend = battle_loop_module._try_battle_ai_friend_mirrored_08026ec4
+    original_wait = battle_loop_module._try_battle_ai_wait_08027b3c
+    try:
+        calls: list[str] = []
 
-    fx.battle.last_ai_strategy_scratch = {
-        "efc4_weaker_side_selector": 0,
-        "efc2_special_gate_forced_selector": 0,
-        "efb6_current_pressure_08023ab8": 0,
-    }
-    actions = []
-    _try_battle_ai_off_zako_ladder_080228f8(
-        fx.state,
-        fx.battle,
-        fx.target,
-        fx.target_unit,
-        1,
-        1,
-        actions,
-        ladder_name="OFF_ZAKO_LAST_WAIT_CHANCE",
-        ladder_addr=GBA_BATTLE_OFF_ZAKO_LAST_WAIT_CHANCE_ADDR,
-        target=fx.actor,
-        target_unit=fx.actor_unit,
-        tx=target_x,
-        ty=target_y,
-        dist=dist,
-    )
-    if not actions or str(dict(actions[-1]).get("action", "")) != "wait":
-        raise AssertionError(f"OFF_ZAKO forced branch did not stop at wait after failed defection\n{actions}")
+        def friend_stub(*_args: Any, **_kwargs: Any) -> bool:
+            calls.append("friend_08026ec4")
+            return False
+
+        def wait_stub(*_args: Any, **_kwargs: Any) -> bool:
+            calls.append("wait_08027b3c")
+            return True
+
+        battle_loop_module._try_battle_ai_friend_mirrored_08026ec4 = friend_stub
+        battle_loop_module._try_battle_ai_wait_08027b3c = wait_stub
+        fx.battle.last_ai_strategy_scratch = {
+            "efc4_weaker_side_selector": 0,
+            "efc2_special_gate_forced_selector": 0,
+            "efb6_current_pressure_08023ab8": 0,
+        }
+        _try_battle_ai_off_zako_ladder_080228f8(
+            fx.state,
+            fx.battle,
+            fx.target,
+            fx.target_unit,
+            1,
+            1,
+            [],
+            ladder_name="OFF_ZAKO_LAST_WAIT_CHANCE",
+            ladder_addr=GBA_BATTLE_OFF_ZAKO_LAST_WAIT_CHANCE_ADDR,
+            target=fx.actor,
+            target_unit=fx.actor_unit,
+            tx=target_x,
+            ty=target_y,
+            dist=dist,
+        )
+        if calls != ["friend_08026ec4", "wait_08027b3c"]:
+            raise AssertionError(f"OFF_ZAKO forced friend-mirror failure order drifted: {calls}")
+    finally:
+        battle_loop_module._try_battle_ai_friend_mirrored_08026ec4 = original_friend
+        battle_loop_module._try_battle_ai_wait_08027b3c = original_wait
 
 
-def audit_battle_ai_def_zako_forced_defection_order_08022570() -> None:
+def audit_battle_ai_def_zako_forced_friend_mirror_order_08022570() -> None:
     fx = _new_fixture(attacker_count=1, defender_count=1, troops_100=20, source_soldiers_100=500)
     _force_battle_work_context(fx, city_id=int(getattr(fx.battle, "current_battle_city_id", -1)), mode=0)
     target_x, target_y = int(fx.target_unit.x), int(fx.target_unit.y)
     actor_x, actor_y = int(fx.actor_unit.x), int(fx.actor_unit.y)
     dist = int(gba_battle_hex_distance(actor_x, actor_y, target_x, target_y))
-    fx.battle.last_ai_strategy_scratch = {
-        "efc4_weaker_side_selector": 1,
-        "efb0": 0,
-        "efb8_selected_strength_plus1_0805acf8": int(getattr(fx.actor_unit, "soldiers", 0)) + 1,
-        "efc0_current_primary_active_08009040": 1,
-    }
-    actions: list[dict[str, Any]] = []
-    _try_battle_ai_def_zako_ladder_08022570(
-        fx.state,
-        fx.battle,
-        fx.actor,
-        fx.actor_unit,
-        0,
-        1,
-        actions,
-        ladder_name="DEF_ZAKO_LAST_WAIT_CHANCE",
-        ladder_addr=GBA_BATTLE_DEF_ZAKO_LAST_WAIT_CHANCE_ADDR,
-        target=fx.target,
-        target_unit=fx.target_unit,
-        tx=target_x,
-        ty=target_y,
-        dist=dist,
-    )
-    if not actions or str(dict(actions[-1]).get("action", "")) != "wait":
-        raise AssertionError(f"DEF_ZAKO forced branch did not stop at wait after failed defection\n{actions}")
+    original_friend = battle_loop_module._try_battle_ai_friend_mirrored_08026ec4
+    original_wait = battle_loop_module._try_battle_ai_wait_08027b3c
+    try:
+        calls: list[str] = []
+
+        def friend_stub(*_args: Any, **_kwargs: Any) -> bool:
+            calls.append("friend_08026ec4")
+            return False
+
+        def wait_stub(*_args: Any, **_kwargs: Any) -> bool:
+            calls.append("wait_08027b3c")
+            return True
+
+        battle_loop_module._try_battle_ai_friend_mirrored_08026ec4 = friend_stub
+        battle_loop_module._try_battle_ai_wait_08027b3c = wait_stub
+        fx.battle.last_ai_strategy_scratch = {
+            "efc4_weaker_side_selector": 1,
+            "efb0": 0,
+            "efb8_selected_strength_plus1_0805acf8": int(getattr(fx.actor_unit, "soldiers", 0)) + 1,
+            "efc0_current_primary_active_08009040": 1,
+        }
+        _try_battle_ai_def_zako_ladder_08022570(
+            fx.state,
+            fx.battle,
+            fx.actor,
+            fx.actor_unit,
+            0,
+            1,
+            [],
+            ladder_name="DEF_ZAKO_LAST_WAIT_CHANCE",
+            ladder_addr=GBA_BATTLE_DEF_ZAKO_LAST_WAIT_CHANCE_ADDR,
+            target=fx.target,
+            target_unit=fx.target_unit,
+            tx=target_x,
+            ty=target_y,
+            dist=dist,
+        )
+        if calls != ["friend_08026ec4", "wait_08027b3c"]:
+            raise AssertionError(f"DEF_ZAKO forced friend-mirror failure order drifted: {calls}")
+    finally:
+        battle_loop_module._try_battle_ai_friend_mirrored_08026ec4 = original_friend
+        battle_loop_module._try_battle_ai_wait_08027b3c = original_wait
 
 
 def audit_battle_ai_off_top_forced_escape_order_080227ec() -> None:
@@ -24958,8 +25339,9 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("battle_ai_appear_bushou_080277e4", audit_battle_ai_appear_bushou_080277e4),
     ("battle_ai_appear_bushou_mode_ring_link_0805a924", audit_battle_ai_appear_bushou_mode_ring_link_0805a924),
     ("battle_ai_make_away_08026590", audit_battle_ai_make_away_08026590),
-    ("battle_ai_off_zako_forced_defection_order_080228f8", audit_battle_ai_off_zako_forced_defection_order_080228f8),
-    ("battle_ai_def_zako_forced_defection_order_08022570", audit_battle_ai_def_zako_forced_defection_order_08022570),
+    ("battle_ai_friend_mirrored_08026ec4", audit_battle_ai_friend_mirrored_08026ec4),
+    ("battle_ai_off_zako_forced_friend_mirror_order_080228f8", audit_battle_ai_off_zako_forced_friend_mirror_order_080228f8),
+    ("battle_ai_def_zako_forced_friend_mirror_order_08022570", audit_battle_ai_def_zako_forced_friend_mirror_order_08022570),
     ("battle_ai_off_top_forced_escape_order_080227ec", audit_battle_ai_off_top_forced_escape_order_080227ec),
     ("gate_assault_0802bf6c", audit_gate_assault_0802bf6c),
     ("gate_repair", audit_gate_repair),

@@ -164,15 +164,14 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-下一轮从 `0x08026EC4` friend-side mirrored `MVDEF_FRIEND_*` wrapper 开始。当前
-Python `_try_battle_ai_defection_08026ec4` 把该地址错误接成了 `寝返` command shell；
-必须按总事实中已经固定的 move-to-friend → gate/ranged → weak picker → charge →
-cooperative → candidate rebuild → `0x08025BC0` → normal contact 顺序替换，并逐支固定
-失败返回与 action-end。完成后再处理 `0x08025F30`：ROM 的 atlas/`0x080259EC`
-step-cost 链已取证，但 Python 仍使用 `_best_step_away_from` 和 readiness refresh。
+下一轮从 `0x08025F30` escape apply 开始。ROM 的 direction-atlas、`0x080259EC`
+step-cost 和 `0x08030F44` 调用链已有静态证据，但 Python 仍使用 `_best_step_away_from`
+和 readiness refresh；必须先固定完整 body、callers、逐 BL、输入 scratch、每个 atlas
+方向/成本比较、RNG、route-work 和失败返回，再替换实现。
 
 不要重做已经闭合的 `0x08022FA8` 根 action priority、`0x08026BA0` enemy-side
-move/contact、`0x08023B54`、`0x080248E4/0x08024A5C/0x08024ACC`、E788、决斗结果桥
+move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
+`0x080248E4/0x08024A5C/0x08024ACC`、E788、决斗结果桥
 或 DBFC 下层；也不要恢复最近敌军、固定一步、hex-distance 目标替代或普通攻击 fallback。
 
 当前已闭合的相邻边界：
@@ -287,25 +286,30 @@ move/contact、`0x08023B54`、`0x080248E4/0x08024A5C/0x08024ACC`、E788、决斗
   gate、二次 ranged、weak picker/wait、charge、cooperative、candidate rebuild、
   `0x08025BC0` 与 `0x08028CF0` 的原生顺序。无 weak target 进入 wait；siege 在 rebuild 后
   返回零；move selector 返回零表示动作已由移动消费，返回 `0xFF` 才进入 normal contact。
+- `0x08026EC4` 已由 `_try_battle_ai_friend_mirrored_08026ec4` 执行：六个 caller 的唯一
+  实参都是 `0x0200EFBC`，只用于 friend pressure/move 坐标；selected `0x0200FA3C`
+  执行 move/contact、gate/ranged、weak、charge、cooperative、candidate rebuild、
+  `0x08025BC0` 或 `0x08028CF0`。raw `0x08024ACC` 不执行 caller-owned 的
+  `0x08022B60 -> 0x08009040` 势力首将压力翻倍。十一条消费/失败出口与 siege
+  return-zero 均有 focused matrix；真实 no-target wait 只清 selected linked-root
+  runtime-B `+0x16`。
 
 下一轮调查顺序：
 
-1. 删除 `_try_battle_ai_defection_08026ec4` 的错误 command 接线，按
-   `0x08026EC4..0x0802709C` 完整 body、direct caller、逐 call-site BL 和总事实伪代码
-   实现 friend-side mirrored wrapper。
-2. 用 focused raw matrix 固定 `0x0200EFBC/0x0200FA3C` 输入、`0x08024ACC`/
-   `0x080248E4` candidate、move-to-friend、gate/ranged/charge/cooperative/
-   `0x08025BC0`/normal-contact 返回，以及无目标、无路径和下层失败时的原生分支。
-3. 重新运行 Q09；只有错误 defection 消失、动作序列能由 ROM 分支解释时才更新任何
-   expected artifact。不要为了恢复旧 22 次攻击而添加 nearest/attack fallback。
-4. 随后把 `0x08025F30` 接到 `0x08023A4C -> 0x0200EFD0 -> 0x080259EC ->
+1. 把 `0x08025F30` 接到 `0x08023A4C -> 0x0200EFD0 -> 0x080259EC ->
    0x08030F44`，删除 `_best_step_away_from` 与 readiness refresh。
-5. 跑完整 battle gameplay、Q09、war-launch、save/schema、source-only、package 和四语言
+2. 用 focused raw matrix 固定所有 atlas 候选、step-cost、无方向、无路径、移动成功/
+   失败、RNG 与 route-work 分支；不得补 fixed-step 或 nearest fallback。
+3. Q09 另按真实动作来源调查：当前 TOP/TOP scene 不调用 `0x08026EC4`；首回合
+   defection 是 `0x08022EE4 -> 0x08031CA8` promise-broken，随后 move 是 `0x08026BA0`，
+   wait 是 `0x08027B3C`。先查清 0 攻击是否来自夹具地图/分支输入或仍开放 wrapper，再决定
+   expected artifact；不得为了恢复旧攻击次数添加 fallback。
+4. 跑完整 battle gameplay、Q09、war-launch、save/schema、source-only、package 和四语言
    battle flow/save-load，并同步唯一事实源、状态、任务与交接。
 
 `0x0805815C -> 0x08058064` 同一 saved-next root 的 live selector-family 重分派已闭合；
 `0x08022FA8` 根行动优先级、`0x08027B3C` wait/readiness、`0x08026BA0` enemy-side
-move/contact 与其三个 picker 也已闭合；friend-side `0x08026EC4`、escape `0x08025F30`
+move/contact、friend-side `0x08026EC4` 与三个 picker 也已闭合；escape `0x08025F30`
 以及 battle/round/mode 的剩余结束语义仍开放。
 当前局部闭合不等于完整战场 AI 已完成。
 
@@ -322,7 +326,10 @@ focused 0x0802CB60/0x08025BC0/0x08030F44:
 focused 0x08026BA0 and root target:
   ordered move/contact branches, exact failure returns, 0x0200EFBE only,
   no nearest fallback: OK
-battle gameplay audit: 106/106 OK
+focused 0x08026EC4:
+  0x1D8 body, 24 BL, 6 direct callers/EFBC literals, dual-role branch matrix,
+  no-target runtime-B +0x16 raw diff: OK
+battle gameplay audit: 107/107 OK
 war launch matrix audit: checked=210 OK
 strict save/schema regression: 4/4 OK
 four-language battle save/load audit: OK
@@ -334,7 +341,9 @@ package reproducibility regression: 4/4 OK
   manifest=649d924eb6eb2425bf584ab296f786ded9af35ba85b39bf3d381fa358cea2a03
 gba_battle_ai_regression.py: FAILED
   command cases=11/11, scene actions=30, attacks=0
-  actual sequence includes wrong defection from Python 0x08026EC4 wiring
+  expected entries=4/6, manifest=c080bc16a4bd34d7ee16692d9dfbf31738db5ec5ec5562a17932e7345b4d7b1e
+  scene does not call 0x08026EC4; defection is 0x08022EE4 -> 0x08031CA8,
+  then one 0x08026BA0 move and 28 0x08027B3C waits
 source-only expected exit 1:
   py_compile=68/68, package import=68/68, entrypoints=12/19
   manifest=6c00062db5f510abcadb1380d8442aa85aa6a5f35f927d1a91aa4670c7d41d00
@@ -347,7 +356,7 @@ battle_contact_smoke(): FAILED at existing 0x0805C194 materialized linked-root b
 source-only 仍失败的七个入口为 `gba_quality_corpus.py`、
 `gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
 `gba_wram_snapshot_corpus.py`、`gba_save_payload_corpus.py` 和
-`gba_manual_parity_regression.py`，以及当前被 `0x08026EC4` 错接阻塞的
+`gba_manual_parity_regression.py`，以及当前 scene loop 零攻击的
 `gba_battle_ai_regression.py`；不得添加缺省 fixture、改 expected hash 或 fallback 掩盖。
 
 `battle_ui_audit.py` 的失败与本轮根策略链不相交，但已经连续复现：单独调用
@@ -375,7 +384,7 @@ gba_turn_regression.py --target-slots:
 
 `gba_strict_verify.py` 全入口仍会在既有、与本轮无关的 smoke 前置条件失败：
 `battle_init_smoke()` 缺 `city_toboku/city_sanzoku`，`battle_contact_smoke()` 缺
-`0x0805C194` 所需 materialized linked-root id。不要把 106/106 focused/full gameplay
+`0x0805C194` 所需 materialized linked-root id。不要把 107/107 focused/full gameplay
 通过写成 strict smoke 全入口已通过，也不要在 smoke 中补默认城市字段或 linked root。
 
 ## 常用命令

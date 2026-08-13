@@ -146,7 +146,7 @@ runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture �
 `0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
 100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
 occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
-当前结果为 battle `106/106`、strategic `227/227`。candidate/move-contact fixture
+当前结果为 battle `107/107`、strategic `227/227`。candidate/move-contact fixture
 新增固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造候选顺序、
 评分、严格 argmax 和零分返回，`0x0802CB60` siege projection，`0x08025BC0` 的
 atlas/terrain/readiness/friend-enemy/RNG 顺序、`0x08030F44` route/apply raw diff，
@@ -161,6 +161,13 @@ full table `+0x16` 的同步差分和 RNG 边界。寝返り fixture 另固定
 runtime-A owner、战略势力/城市和战场 unit owner 不变，以及后续
 `0x0805C5DC` owner-human gate 仍读到原势力。同一 ROM audit 锁定
 `0x08031CA8..0x08031D80` 的 216-byte 完整 body hash 和 13 个 BL 顺序。
+friend-side fixture 另固定 `0x08026EC4..0x0802709C` 的 `0x1D8` body、24 个 BL、
+六个 direct caller 与六个 `0x0200EFBC` literal；branch matrix 覆盖
+pressure-contact 成功/返回零、move-to-friend、gate、ranged、no-target wait、charge、
+cooperative、move consume、normal contact 和 siege return-zero。真实 no-target 分支固定
+selected `0x0200FA3C` 与 friend
+argument `0x0200EFBC` 分离、linked-root runtime-B `+0x16` 清零，以及 runtime-A/global/
+route-work/RNG 不变。
 即时撤退 fixture 固定
 `0x08057008/0x0805ECA4/0x0805EA54/0x0805E820/0x0805CD38/0x08041028` 完整 body、
 BL 顺序、全部 direct caller 与 saved-LR epilogue；执行覆盖玩家取消零写、
@@ -478,7 +485,11 @@ runtime-A/B、城市 owner、结果和 route-work 完全一致；向无需 DBFC 
 `0x0802BDB4`、`0x0802BB14`、`0x0805AFA8`、`0x0805AFEC` 及下层
 `0x080711D4/0x08071238` 的完整 body、BL 顺序和 caller；执行覆盖显式确认/取消、
 六项 chooser、兵力阈值/tie-break、普通/特殊地图攻门、冲车/发石车、开门 tails、
-严格 RNG 顺序和 runtime-A/B/global/city/route/position raw diff。
+严格 RNG 顺序和 runtime-A/B/global/city/route/position raw diff。`0x08026EC4` focused
+branch matrix 覆盖 pressure-contact 成功/返回零、move-to-friend、gate、ranged、
+no-target wait、charge、cooperative、move consume、normal contact 和 siege return-zero；
+并确认该 wrapper 的 raw `0x08024ACC` 路径不包含 `0x08022B60` caller-owned 的
+`0x08009040` 势力首将压力翻倍。
 `gba_battle_ai_regression.py` 的 synthetic state 显式执行开机 lifecycle，物化 exact
 0x64-byte current-city-work 和 exact `0x1F8` current-battle-work；scene-loop 以非零、
 可辨识的 `0x280` 输入先执行 `0x080BAE44`，再经
@@ -486,8 +497,10 @@ runtime-A/B、城市 owner、结果和 route-work 完全一致；向无需 DBFC 
 `0x08047770 -> 0x0805BDD0` active-head bit、`0x080969F0` 目标城市写入、
 `0x0804D1D4 -> 0x08023C08` direction-atlas reload 和
 `0x0804AA38 -> 0x08047578` fresh 初始化。当前 Q09 的 11 个 command case 全部通过，
-但 scene loop 为 30 个动作、0 次攻击，整体失败；实际序列中的错误 defection 来自尚未
-修正的 Python `0x08026EC4` 接线。不得更新 expected manifest/hash。blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
+但 scene loop 为 30 个动作、0 次攻击，整体失败。该 TOP/TOP scene 不调用
+`0x08026EC4`；首个 defection 来自 `0x08022EE4 -> 0x08031CA8` promise-broken 根前检，
+随后一次 move 来自 `0x08026BA0`，28 次 wait 来自 `0x08027B3C`。不得更新 expected
+manifest/hash。blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
 两次 RNG 和 occupancy rebuild，缺失 saved table 时仍严格拒绝，不得用 fresh 分支、
 零表或 fallback 代替。
 `player_normal_retreat_08058e28_08058330` 同时覆盖
@@ -607,8 +620,9 @@ exact `0x1F8`，短块不得被补零。回归同时把两个 legacy Optional �
 
 当前基线：save/schema `4/4`；source-only py_compile `68/68`、package import
 `68/68`、entrypoints `12/19`。原六项需要本地 fixture，另有
-`gba_battle_ai_regression.py` 因 `0x08026EC4` 仍误接寝返而失败；预期总返回码为 `1`，
-不能更新 expected hash。package reproducibility `4/4`，zip size `3198127`、SHA-256
+`gba_battle_ai_regression.py` 因 scene loop 仍为 0 次攻击而失败；该夹具不经过
+`0x08026EC4`，不能再用 friend wrapper 解释红项。预期总返回码为 `1`，不能更新 expected
+hash。package reproducibility `4/4`，zip size `3198127`、SHA-256
 `321bdaa80375606970d62a18cd5e908528d26b5f6e2c682623082d4607b894fd`、manifest
 `649d924eb6eb2425bf584ab296f786ded9af35ba85b39bf3d381fa358cea2a03`。
 `battle_ui_audit.py` 仍在简中 direct-wrapper `fire_stratagem` 的完整顺序夹具失败；

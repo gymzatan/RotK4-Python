@@ -12401,8 +12401,8 @@ return 1
 
 ```text
 candidate = 0x08024ACC(0x0200EFBC)
-if candidate != 0xFFFF and 0x08026BA0(candidate) != 0:
-    return 1
+if candidate != 0xFFFF:
+    return 0x08026BA0(candidate)
 
 (x, y) = get_unit_xy(officer)
 if 0x08030F44(x, y) != 0:
@@ -12447,9 +12447,43 @@ return 1
 
         - 因而工程上最稳的读法是：
           - **shared friend-side mirrored wrapper over `move-to-friend / gate-attack / misc tactical family / charge / cooperative assault / normal contact`**
-          - 当前 Python `_try_battle_ai_defection_08026ec4` 仍误接到 `寝返` command shell；
-            它不等于上面的 ROM wrapper。该实现边界保持开放，Q09 不得通过改 expected
-            hash 或添加默认攻击掩盖。
+        - ROM/调用链证据：
+          - 完整 body 为 `0x08026EC4..0x0802709C`，长度 `0x1D8`，SHA-256
+            `4585080e2edfebbbd2791df3d2195b4d045af99b48a3bb5483fe9d692c3afd97`。
+          - 六个 direct caller 为 `0x080225DC/0x08022708/0x0802275C/0x080227C2/`
+            `0x08022928/0x08022AB4`；每处 `BL` 前均为 `ldr -> ldrh -> adds r0`，相应
+            literal 位于 `0x080225F4/0x08022720/0x0802276C/0x080227D0/`
+            `0x08022948/0x08022AD0`，值全部是 `0x0200EFBC`。
+          - body 内 24 个 BL 的顺序已经固定：`0x08024ACC -> 0x08026BA0 ->`
+            `0x0805A738/0x0805A75C -> 0x08030F44 -> 0x08070924 -> 0x08026294 ->`
+            `0x080266E8 -> 0x080248E4 -> 0x08070924/0x08027B3C -> 0x080267EC ->`
+            `0x0803F000/0x0805B670/0x08029784/0x08070924/0x08029BD4 ->`
+            `0x0803FF80/0x080408F4/0x0805BB6C/0x0804D658/0x08025BC0 ->`
+            `0x08070924/0x08028CF0`。
+        - 参数和状态语义：
+          - 唯一显式参数是当前侧主将 `0x0200EFBC`；它只用于 `0x08024ACC` 的友军相对
+            压力探测和 `0x0805A738/0x0805A75C` 的 move-to-friend 坐标。
+          - 实际行动者始终是全局 selected `0x0200FA3C`；gate/ranged/weak/charge/
+            cooperative、candidate rebuild、`0x08025BC0` 和 `0x08028CF0` 都对它执行。
+          - `0x08024ACC` 有候选时把该候选直接传给 `0x08026BA0`，并无条件返回下层
+            u16 返回值；`0x08026BA0 == 0` 时也不会继续 move-to-friend。这由
+            `0x08026EE4..0x08026EF4` 的 `ldrh -> bl -> lsls/lsrs -> b epilogue` 固定。
+            本路径只执行 raw `0x08024ACC` selector；势力首将判定 `0x08009040` 和压力
+            翻倍属于 `0x08022B60` 调用者，不得并入本 wrapper。
+            move-to-friend、gate、ranged、wait、charge、cooperative、move-selector consume
+            和 normal-contact 成功均返回 `1`。重建 `0x020106A8` 后若 selected 是冲车或
+            投石车，`0x0805BB6C != 0` 原样返回 `0`；不得补普通攻击。
+          - `0x08025BC0 == 0` 表示移动已经消费，wrapper 返回 `1`；非零才显示
+            `MVDEF_FRIENDNORMAL` 并调用 `0x08028CF0`。
+        - 当前实现/验证：
+          - Python 已由 `_try_battle_ai_friend_mirrored_08026ec4` 执行上述双角色控制流，
+            不再连接 `寝返` command shell。
+          - focused branch matrix 覆盖 pressure-contact 成功/返回零、move-to-friend、gate、
+            ranged、no-target wait、charge、cooperative、move consume、normal contact 和
+            siege return-zero。真实 no-target 分支只把 selected linked-root 的 runtime-B `+0x16`
+            从 `7` 写为 `0`；runtime-A、global、route-work 和 RNG 不变。
+          - wrapper 本身不另做 unit action-end；动作由消费它的下层 apply/wait 写入，外层
+            `0x08023562` action-end tail 仍负责 unit/turn 结束。
       - `0x0802709C(mode)` = shared auto `火計` placement wrapper
         - exact flow：
 
@@ -19910,10 +19944,15 @@ GBA ROM instead of Python-side procedural shells.
   候选严格沿 `0x020106A8` 预构造顺序，严格大于更新、同分保留首项、零分不选；
   根调度只接受 scratch `0x0200EFBE`，不再寻找最近敌军。focused raw diff 固定
   runtime-B `+0x0A/+0x0B/+0x16/+0x1A` 写入、runtime-A/global 不变与 route-work
-  保留；ROM-anchored battle gameplay 当前为 `106/106`。
-- 战场 COM 仍未整体闭合：`0x08026EC4` 的 Python 入口仍误接寝返，`0x08025F30`
-  仍未执行原生 escape atlas/step-cost 链。Q09 因此保持红色，当前实际为命令用例
-  `11/11`、scene actions `30`、attacks `0`，不能更新期望哈希。
+  保留；friend-side `0x08026EC4` 双角色 wrapper 也已接入，ROM-anchored battle
+  gameplay 当前为 `107/107`。
+- 战场 COM 仍未整体闭合：`0x08025F30` 仍未执行原生 escape atlas/step-cost 链，
+  其余攻击/计略 picker 和上层结束语义仍开放。Q09 保持红色，当前实际为命令用例
+  `11/11`、scene actions `30`、attacks `0`。该双单位 TOP/TOP 场景不调用
+  `0x08026EC4`；首个 `defection` 的直接来源是已建模的根前检
+  `0x08022EE4 -> 0x08031CA8` promise-broken 分支，后续 move/wait 来自
+  `0x08026BA0/0x08027B3C`。不得再把 Q09 红项归因于 friend wrapper，也不能更新期望
+  hash 掩盖尚未解释的零攻击场景。
 - `0x08022FA8` 的 post-precheck dispatch 已按 runtime-B battle class、
   current-work mode side 和 `selected == 0x0200EFBC` 三项精确分流；不再用
   linked-root identity 猜 TOP/ZAKO。root/五条 ladder 的完整 body、BL 与 direct

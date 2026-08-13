@@ -738,9 +738,12 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 enemy-side `0x08026BA0` 也已闭合到 move/contact apply：根 target 只来自
 `0x0200EFBE` 或明确 picker；`0x08023B54` 严格沿 `0x020106A8`、严格大于更新、
 同分首项、零分不选；`0x080248E4/0x08024A5C/0x08024ACC`、siege-aware
-`0x0802CB60` 与 `0x08025BC0 -> 0x08030F44` 已可执行。仍需继续精确确定：
+`0x0802CB60`、`0x08025BC0 -> 0x08030F44` 与 friend-side `0x08026EC4` 已可执行。
+后者严格区分 caller 参数 `0x0200EFBC` 与 selected 行动者 `0x0200FA3C`，覆盖
+move-to-friend、gate/ranged、weak、charge、cooperative、candidate rebuild、move
+consume、normal contact 和 siege return-zero；raw `0x08024ACC` 不包含仅属于
+`0x08022B60` caller 的 `0x08009040` 势力首将压力翻倍。仍需继续精确确定：
 
-- `0x08026EC4` friend-side `MVDEF_FRIEND_*`；当前 Python 错接为寝返。
 - `0x08025F30` escape apply；当前 Python 尚未使用已取证的 atlas/`0x080259EC` 链。
 - 普通攻击、群攻、突击、火矢、弩、投石和攻城 wrapper 的下层候选与失败返回。
 - 火计、落石、混乱、连环、伪报、挑衅等 picker 的候选顺序与 tie-break。
@@ -800,12 +803,11 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 
 建议依赖顺序：
 
-1. 战场 `0x08026EC4` friend-side mirrored wrapper。
-2. `0x08025F30` escape apply 与剩余攻击/计略 picker 的目标、tie-break、失败返回。
-3. 独立城市转属事件本体与干净的玩家可见事件日志。
-4. 难度盘点。
-5. 外部策略最终化。
-6. 完整矩阵。
+1. `0x08025F30` escape apply 与剩余攻击/计略 picker 的目标、tie-break、失败返回。
+2. 独立城市转属事件本体与干净的玩家可见事件日志。
+3. 难度盘点。
+4. 外部策略最终化。
+5. 完整矩阵。
 
 Python target-slot 长期回归当前已完成六剧本 `216` 个月，五类
 slot/raw/chain invariant 均为 `0`；模拟器相同初态、相同 RNG 的逐月差分仍作为
