@@ -870,6 +870,173 @@ GBA_BATTLE_ENEMY_HANDLER_DIRECT_CALLERS = {
     0x0802B620: (0x080266C8,),
 }
 
+GBA_BATTLE_ROOT_LADDER_ROM_BODY_SHA256 = {
+    "08022FA8_root_strategy_ladder_full": (
+        0x08022FA8,
+        0x08023050,
+        "220940a258e12a321ee866a620acc8c3bc6b94a5d370113a2deff37b022dee7f",
+    ),
+    "0802231C_def_top_ladder_full": (
+        0x0802231C,
+        0x08022570,
+        "2b9a6b447b377f29e2668f6208499da7f5353c15362f5cd4526559ab7db03b47",
+    ),
+    "08022570_def_zako_ladder_full": (
+        0x08022570,
+        0x080227EC,
+        "51d1e25257f7769d0668c26d7055bb4f19ec9976f6e413e9ba644fa662f866a2",
+    ),
+    "080227EC_off_top_ladder_full": (
+        0x080227EC,
+        0x080228F8,
+        "39c7d1b0bd49d58925bcc6c11a0857098311049fd27fb636fcca3e65ca8d4b85",
+    ),
+    "080228F8_off_zako_ladder_full": (
+        0x080228F8,
+        0x08022A7C,
+        "98063bb20346023213b41358f98d6000356a9383325b24751abde9bca901f06e",
+    ),
+    "08022A7C_sup_other_ladder_full": (
+        0x08022A7C,
+        0x08022B60,
+        "a9e13759a8fad2e12191b5cdfaafded1fe53651cfaeedddbd17c1aa14636dbf9",
+    ),
+}
+
+GBA_BATTLE_ROOT_LADDER_BL_CALLS = {
+    0x08022FA8: (
+        (0x08022FAC, 0x08022B60),
+        (0x08022FBA, 0x08022E78),
+        (0x08022FC8, 0x08022EE4),
+        (0x08022FDC, 0x0805C598),
+        (0x08022FE8, 0x08022A7C),
+        (0x08022FFA, 0x0803FF80),
+        (0x08023012, 0x08022570),
+        (0x08023024, 0x0802231C),
+        (0x08023036, 0x080228F8),
+        (0x08023044, 0x080227EC),
+    ),
+    0x0802231C: (
+        (0x08022328, 0x0803FF80),
+        (0x08022330, 0x0803F000),
+        (0x0802233E, 0x0803EFBC),
+        (0x08022360, 0x08025F30),
+        (0x0802236C, 0x08027B3C),
+        (0x0802237C, 0x08027960),
+        (0x08022392, 0x0805B4A4),
+        (0x080223B2, 0x08071468),
+        (0x080223BE, 0x08025F30),
+        (0x080223DC, 0x08026BA0),
+        (0x080223F2, 0x0802709C),
+        (0x08022402, 0x080277E4),
+        (0x08022418, 0x08026590),
+        (0x0802244A, 0x0802CB60),
+        (0x0802245C, 0x08026BA0),
+        (0x0802247C, 0x0803EEA8),
+        (0x0802248A, 0x08071468),
+        (0x0802249C, 0x0802542C),
+        (0x080224A8, 0x080323C4),
+        (0x080224B4, 0x08027960),
+        (0x080224C4, 0x0802709C),
+        (0x080224D2, 0x080266E8),
+        (0x080224E8, 0x0805B4A4),
+        (0x08022508, 0x08071468),
+        (0x08022514, 0x08025F30),
+        (0x08022534, 0x08026BA0),
+        (0x0802254A, 0x08026944),
+        (0x0802255C, 0x08070924),
+        (0x08022560, 0x08027B3C),
+    ),
+    0x08022570: (
+        (0x0802257C, 0x0803FF80),
+        (0x08022584, 0x0803EEA8),
+        (0x08022592, 0x08071468),
+        (0x080225A4, 0x0802542C),
+        (0x080225B0, 0x080323C4),
+        (0x080225DC, 0x08026EC4),
+        (0x080225E8, 0x08027B3C),
+        (0x080225F8, 0x08027960),
+        (0x0802260C, 0x080248E4),
+        (0x08022622, 0x0805ACF8),
+        (0x08022658, 0x080267EC),
+        (0x08022666, 0x08026A84),
+        (0x08022674, 0x080266E8),
+        (0x08022684, 0x08026944),
+        (0x080226A4, 0x08026BA0),
+        (0x080226C4, 0x080267EC),
+        (0x080226DE, 0x08026BA0),
+        (0x08022708, 0x08026EC4),
+        (0x0802272A, 0x0805B4A4),
+        (0x0802273C, 0x08026BA0),
+        (0x0802275C, 0x08026EC4),
+        (0x08022778, 0x0805B4A4),
+        (0x0802278A, 0x08026BA0),
+        (0x080227A2, 0x0803F000),
+        (0x080227B0, 0x08071468),
+        (0x080227C2, 0x08026EC4),
+        (0x080227D8, 0x08070924),
+        (0x080227DC, 0x08027B3C),
+    ),
+    0x080227EC: (
+        (0x080227FA, 0x0803FF80),
+        (0x08022818, 0x08040674),
+        (0x08022824, 0x08025F30),
+        (0x08022830, 0x08027B3C),
+        (0x08022846, 0x0802709C),
+        (0x08022854, 0x08027960),
+        (0x08022880, 0x080CBB6C),
+        (0x0802289A, 0x08026BA0),
+        (0x080228B4, 0x080266E8),
+        (0x080228C2, 0x08026A84),
+        (0x080228D2, 0x0802709C),
+        (0x080228E4, 0x08070924),
+        (0x080228E8, 0x08027B3C),
+    ),
+    0x080228F8: (
+        (0x08022906, 0x0803FF80),
+        (0x08022928, 0x08026EC4),
+        (0x08022934, 0x08027B3C),
+        (0x0802294C, 0x08027960),
+        (0x0802295A, 0x080266E8),
+        (0x0802296A, 0x0802709C),
+        (0x08022978, 0x08026A84),
+        (0x08022986, 0x080267EC),
+        (0x08022994, 0x0803F000),
+        (0x080229A6, 0x08026BA0),
+        (0x080229C0, 0x0805B4A4),
+        (0x080229D2, 0x08024A5C),
+        (0x080229EC, 0x0802CB60),
+        (0x080229FC, 0x0802CB60),
+        (0x08022A1A, 0x08026BA0),
+        (0x08022A42, 0x08026BA0),
+        (0x08022A56, 0x0802709C),
+        (0x08022A68, 0x08070924),
+        (0x08022A6C, 0x08027B3C),
+    ),
+    0x08022A7C: (
+        (0x08022A88, 0x0803FF80),
+        (0x08022AB4, 0x08026EC4),
+        (0x08022AD4, 0x080266E8),
+        (0x08022AE4, 0x0802709C),
+        (0x08022AF2, 0x08026A84),
+        (0x08022B00, 0x080267EC),
+        (0x08022B10, 0x08026944),
+        (0x08022B24, 0x08026BA0),
+        (0x08022B3A, 0x0802709C),
+        (0x08022B4C, 0x08070924),
+        (0x08022B50, 0x08027B3C),
+    ),
+}
+
+GBA_BATTLE_ROOT_LADDER_DIRECT_CALLERS = {
+    0x08022FA8: (0x08023536,),
+    0x0802231C: (0x08023024,),
+    0x08022570: (0x08023012,),
+    0x080227EC: (0x08023044,),
+    0x080228F8: (0x08023036,),
+    0x08022A7C: (0x08022FE8,),
+}
+
 GBA_BATTLE_PLAYER_MOVE_ROM_BODY_SHA256 = {
     "0803090C_selected_move_full": (
         0x0803090C,
@@ -2224,6 +2391,7 @@ def audit_battle_com_rom_function_anchors() -> None:
         **GBA_BATTLE_PRIMARY_HANDLER_ROM_BODY_SHA256,
         **GBA_BATTLE_LIGHTNING_ROM_BODY_SHA256,
         **GBA_BATTLE_CEASEFIRE_NEGOTIATION_ROM_BODY_SHA256,
+        **GBA_BATTLE_ROOT_LADDER_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_MOVE_ROM_BODY_SHA256,
         **GBA_BATTLE_PLAYER_APPLY_ROM_BODY_SHA256,
         **GBA_BATTLE_IMMEDIATE_RETREAT_ROM_BODY_SHA256,
@@ -2238,6 +2406,39 @@ def audit_battle_com_rom_function_anchors() -> None:
         actual = hashlib.sha256(blob).hexdigest()
         if actual != expected_sha:
             raise AssertionError(f"{name}: ROM body mismatch {actual} != {expected_sha}")
+    root_ladder_ends = {
+        0x08022FA8: 0x08023050,
+        0x0802231C: 0x08022570,
+        0x08022570: 0x080227EC,
+        0x080227EC: 0x080228F8,
+        0x080228F8: 0x08022A7C,
+        0x08022A7C: 0x08022B60,
+    }
+    for start_addr, expected_calls in GBA_BATTLE_ROOT_LADDER_BL_CALLS.items():
+        actual_calls = _thumb_bl_calls_in_range(
+            rom,
+            start_addr,
+            root_ladder_ends[start_addr],
+        )
+        if actual_calls != expected_calls:
+            raise AssertionError(
+                f"0x{start_addr:08X} root/strategy ladder BL order mismatch: "
+                f"{actual_calls} != {expected_calls}"
+            )
+    root_ladder_callers: dict[int, list[int]] = {
+        target: [] for target in GBA_BATTLE_ROOT_LADDER_DIRECT_CALLERS
+    }
+    for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2):
+        target = _thumb_bl_target(rom, call_site)
+        if target in root_ladder_callers:
+            root_ladder_callers[int(target)].append(int(call_site))
+    for target, expected_callers in GBA_BATTLE_ROOT_LADDER_DIRECT_CALLERS.items():
+        actual_callers = tuple(root_ladder_callers[target])
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} root/strategy ladder direct callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
+            )
     duel_bridge_calls = _thumb_bl_calls_in_range(rom, 0x0802B300, 0x0802B3B8)
     if duel_bridge_calls != GBA_BATTLE_DUEL_RESULT_BRIDGE_BL_CALLS:
         raise AssertionError(
@@ -11394,24 +11595,477 @@ def audit_battle_ai_current_mode_no_side_fallback() -> None:
 
 def audit_battle_ai_ladder_side_mapping_0802231c() -> None:
     fx = _new_fixture(attacker_count=2, defender_count=2)
-    top_name, top_addr = _battle_ai_ladder_for_actor(0, fx.actor)
-    if top_name != "DEF_TOP_LAST_WAIT_CHANCE" or int(top_addr) != GBA_BATTLE_DEF_TOP_LAST_WAIT_CHANCE_ADDR:
-        raise AssertionError(f"side 0 top ladder did not map to DEF_TOP 0x0802231C: {(top_name, top_addr)}")
-    off_name, off_addr = _battle_ai_ladder_for_actor(1, fx.target)
-    if off_name != "OFF_TOP_LAST_WAIT_CHANCE" or int(off_addr) != GBA_BATTLE_OFF_TOP_LAST_WAIT_CHANCE_ADDR:
-        raise AssertionError(f"side 1 top ladder did not map to OFF_TOP 0x080227EC: {(off_name, off_addr)}")
 
-    support, _support_unit = fx.attackers[1]
-    support.linked_root_officer_id = int(getattr(fx.actor, "id", -1))
-    zako_name, zako_addr = _battle_ai_ladder_for_actor(0, support)
-    if zako_name != "DEF_ZAKO_LAST_WAIT_CHANCE" or int(zako_addr) != GBA_BATTLE_DEF_ZAKO_LAST_WAIT_CHANCE_ADDR:
-        raise AssertionError(f"side 0 non-top ladder did not map to DEF_ZAKO 0x08022570: {(zako_name, zako_addr)}")
+    def set_class(officer: Any, unit: Any, class_value: int) -> None:
+        flags = battle_loop_module._battle_ai_battle_class_set_0805bc70(
+            fx.state,
+            officer,
+            class_value,
+        )
+        officer.entry_battle_class = int(class_value)
+        officer.battle_entry_battle_class = int(class_value)
+        unit.entry_battle_class = int(class_value)
+        unit.battle_entry_battle_class = int(class_value)
+        unit.battle_runtime_flags1a = int(flags)
 
-    defender_support, _defender_support_unit = fx.defenders[1]
-    defender_support.linked_root_officer_id = int(getattr(fx.target, "id", -1))
-    off_zako_name, off_zako_addr = _battle_ai_ladder_for_actor(1, defender_support)
-    if off_zako_name != "OFF_ZAKO_LAST_WAIT_CHANCE" or int(off_zako_addr) != GBA_BATTLE_OFF_ZAKO_LAST_WAIT_CHANCE_ADDR:
-        raise AssertionError(f"side 1 non-top ladder did not map to OFF_ZAKO 0x080228F8: {(off_zako_name, off_zako_addr)}")
+    def dispatch(
+        officer: Any,
+        unit: Any,
+        *,
+        mode: int,
+        primary_id: int,
+    ) -> dict[str, Any]:
+        write = battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(
+            fx.battle,
+            mode,
+        )
+        if not bool(write.get("raw_mirror_written", False)):
+            raise AssertionError(f"root-ladder fixture did not sync 0x0200F450[2]: {write}")
+        fx.battle.last_ai_strategy_scratch = {
+            "efbc_current_primary_08040110": int(primary_id),
+        }
+        result = battle_loop_module._battle_ai_root_ladder_dispatch_08022fa8(
+            fx.state,
+            fx.battle,
+            officer,
+            unit,
+        )
+        name, addr = _battle_ai_ladder_for_actor(
+            fx.state,
+            fx.battle,
+            officer,
+            unit,
+        )
+        if (name, int(addr)) != (result["ladder_name"], int(result["ladder_addr"])):
+            raise AssertionError(f"0x08022FA8 public/internal dispatch mirrors diverged: {result}")
+        return result
+
+    def assert_ladder(
+        result: dict[str, Any],
+        expected_name: str,
+        expected_addr: int,
+        expected_branch: str,
+    ) -> None:
+        actual = (
+            str(result.get("ladder_name", "")),
+            int(result.get("ladder_addr", 0) or 0),
+            str(result.get("branch", "")),
+        )
+        expected = (str(expected_name), int(expected_addr), str(expected_branch))
+        if actual != expected:
+            raise AssertionError(f"0x08022FA8 ladder dispatch mismatch: {actual} != {expected}\n{result}")
+
+    def_top, def_top_unit = fx.attackers[0]
+    def_zako, def_zako_unit = fx.attackers[1]
+    off_top, off_top_unit = fx.defenders[0]
+    off_zako, off_zako_unit = fx.defenders[1]
+    set_class(def_top, def_top_unit, 0)
+    set_class(def_zako, def_zako_unit, 0)
+    set_class(off_top, off_top_unit, 3)
+    set_class(off_zako, off_zako_unit, 3)
+
+    assert_ladder(
+        dispatch(def_top, def_top_unit, mode=0, primary_id=int(def_top.id)),
+        "DEF_TOP_LAST_WAIT_CHANCE",
+        GBA_BATTLE_DEF_TOP_LAST_WAIT_CHANCE_ADDR,
+        "def_selected_equals_efbc",
+    )
+    # TOP/ZAKO is selected-id vs 0x0200EFBC, not linked-root membership.
+    def_zako.linked_root_officer_id = int(def_zako.id)
+    def_zako_unit.linked_root_officer_id = int(def_zako.id)
+    def_zako_result = dispatch(
+        def_zako,
+        def_zako_unit,
+        mode=0,
+        primary_id=int(def_top.id),
+    )
+    assert_ladder(
+        def_zako_result,
+        "DEF_ZAKO_LAST_WAIT_CHANCE",
+        GBA_BATTLE_DEF_ZAKO_LAST_WAIT_CHANCE_ADDR,
+        "def_selected_differs_from_efbc",
+    )
+    if not bool(def_zako_result.get("class_0_or_3_0805c598", False)):
+        raise AssertionError(f"0x0805C598 did not accept class 0: {def_zako_result}")
+
+    assert_ladder(
+        dispatch(off_top, off_top_unit, mode=3, primary_id=int(off_top.id)),
+        "OFF_TOP_LAST_WAIT_CHANCE",
+        GBA_BATTLE_OFF_TOP_LAST_WAIT_CHANCE_ADDR,
+        "off_selected_equals_efbc",
+    )
+    off_zako.linked_root_officer_id = int(off_zako.id)
+    off_zako_unit.linked_root_officer_id = int(off_zako.id)
+    assert_ladder(
+        dispatch(off_zako, off_zako_unit, mode=3, primary_id=int(off_top.id)),
+        "OFF_ZAKO_LAST_WAIT_CHANCE",
+        GBA_BATTLE_OFF_ZAKO_LAST_WAIT_CHANCE_ADDR,
+        "off_selected_differs_from_efbc",
+    )
+
+    for class_value in (1, 2, 4, 5):
+        set_class(def_zako, def_zako_unit, class_value)
+        support_result = dispatch(
+            def_zako,
+            def_zako_unit,
+            mode=0,
+            primary_id=int(def_zako.id),
+        )
+        assert_ladder(
+            support_result,
+            "SUP_OTHER_LAST_WAIT_CHANCE",
+            battle_loop_module.GBA_BATTLE_SUP_OTHER_LAST_WAIT_CHANCE_ADDR,
+            "class_not_0_or_3_0805c598_zero",
+        )
+        if bool(support_result.get("class_0_or_3_0805c598", True)):
+            raise AssertionError(f"0x0805C598 accepted support class {class_value}: {support_result}")
+
+
+def audit_battle_ai_root_precheck_order_08022fa8() -> None:
+    fx = _new_fixture(attacker_count=2, defender_count=2)
+    mode_write = battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(
+        fx.battle,
+        0,
+    )
+    if not bool(mode_write.get("raw_mirror_written", False)):
+        raise AssertionError(f"0x08022FA8 fixture current-mode raw write failed: {mode_write}")
+    fx.battle.last_ai_strategy_scratch = {
+        "efbc_current_primary_08040110": int(fx.actor.id),
+    }
+    originals = {
+        "self": battle_loop_module._try_battle_ai_self_preservation_08022b60,
+        "cell": battle_loop_module._try_battle_ai_current_cell_effect_escape_08022e78,
+        "defect": battle_loop_module._try_battle_ai_targeted_defection_08022ee4,
+        "ladder": battle_loop_module._try_battle_ai_def_top_ladder_0802231c,
+    }
+    try:
+        cases = (
+            ("self", ("self",), (True, False, False)),
+            ("cell", ("self", "cell"), (False, True, False)),
+            ("defect", ("self", "cell", "defect"), (False, False, True)),
+            ("ladder", ("self", "cell", "defect", "ladder"), (False, False, False)),
+        )
+        for case_name, expected_order, returns in cases:
+            calls: list[str] = []
+
+            def stub(name: str, returned: bool):
+                def run(*_args: Any, **_kwargs: Any) -> bool:
+                    calls.append(str(name))
+                    return bool(returned)
+                return run
+
+            battle_loop_module._try_battle_ai_self_preservation_08022b60 = stub("self", returns[0])
+            battle_loop_module._try_battle_ai_current_cell_effect_escape_08022e78 = stub("cell", returns[1])
+            battle_loop_module._try_battle_ai_targeted_defection_08022ee4 = stub("defect", returns[2])
+            battle_loop_module._try_battle_ai_def_top_ladder_0802231c = stub("ladder", True)
+            actions: list[dict[str, Any]] = []
+            ok = battle_loop_module._try_battle_ai_commands(
+                fx.state,
+                fx.battle,
+                fx.actor,
+                fx.actor_unit,
+                0,
+                1,
+                actions,
+                target=fx.target,
+                target_unit=fx.target_unit,
+                tx=int(getattr(fx.target_unit, "x", -1)),
+                ty=int(getattr(fx.target_unit, "y", -1)),
+                dist=1,
+            )
+            if not ok or tuple(calls) != tuple(expected_order):
+                raise AssertionError(
+                    f"0x08022FA8 {case_name} short-circuit order mismatch: "
+                    f"ok={ok} calls={calls} expected={expected_order}"
+                )
+            trace = tuple(getattr(fx.battle, "last_ai_root_precheck_trace_08022fa8", ()) or ())
+            expected_prechecks = tuple(v for v in expected_order if v != "ladder")
+            actual_prechecks = tuple(
+                {
+                    "AUTO_SELF_PRESERVATION_PRECHECK": "self",
+                    "AUTO_CURRENT_CELL_EFFECT_ESCAPE_PRECHECK": "cell",
+                    "AUTO_TARGETED_NEGAERI_PRECHECK": "defect",
+                }[str(dict(row).get("name", ""))]
+                for row in trace
+            )
+            if actual_prechecks != expected_prechecks:
+                raise AssertionError(
+                    f"0x08022FA8 {case_name} trace order mismatch: "
+                    f"{actual_prechecks} != {expected_prechecks}\n{trace}"
+                )
+        dispatch = dict(getattr(fx.battle, "last_ai_root_ladder_dispatch_08022fa8", {}) or {})
+        if (
+            int(dispatch.get("dispatcher_addr", 0) or 0) != GBA_BATTLE_ROOT_STRATEGY_LADDER_ADDR
+            or str(dispatch.get("ladder_name", "")) != "DEF_TOP_LAST_WAIT_CHANCE"
+        ):
+            raise AssertionError(f"0x08022FA8 all-prechecks-false dispatch was not recorded: {dispatch}")
+    finally:
+        battle_loop_module._try_battle_ai_self_preservation_08022b60 = originals["self"]
+        battle_loop_module._try_battle_ai_current_cell_effect_escape_08022e78 = originals["cell"]
+        battle_loop_module._try_battle_ai_targeted_defection_08022ee4 = originals["defect"]
+        battle_loop_module._try_battle_ai_def_top_ladder_0802231c = originals["ladder"]
+
+
+def audit_battle_ai_strict_failure_and_no_target_action_end() -> None:
+    fx = _new_fixture()
+    actions: list[dict[str, Any]] = []
+    seed_before = int(rng.get_seed32())
+    target_error = ValueError("target-builder-sentinel")
+
+    def bad_target_builder(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
+        raise target_error
+
+    try:
+        battle_loop_module._try_battle_ai_target_command(
+            fx.state,
+            fx.battle,
+            fx.actor,
+            fx.actor_unit,
+            0,
+            1,
+            actions,
+            action_key="strict_failure_probe",
+            target_builder=bad_target_builder,
+            command_runner=lambda *_args, **_kwargs: {"ok": True},
+            function_addr=0x08026BA0,
+        )
+    except ValueError as exc:
+        if exc is not target_error:
+            raise
+    else:
+        raise AssertionError("AI target-builder exception was converted into command failure")
+    if actions or int(rng.get_seed32()) != seed_before:
+        raise AssertionError("target-builder exception mutated actions or RNG")
+
+    command_error = RuntimeError("command-runner-sentinel")
+
+    def bad_command_runner(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
+        raise command_error
+
+    try:
+        battle_loop_module._try_battle_ai_target_command(
+            fx.state,
+            fx.battle,
+            fx.actor,
+            fx.actor_unit,
+            0,
+            1,
+            actions,
+            action_key="strict_failure_probe",
+            target_builder=lambda *_args, **_kwargs: {"candidate_count": 1},
+            command_runner=bad_command_runner,
+            function_addr=0x08026BA0,
+        )
+    except RuntimeError as exc:
+        if exc is not command_error:
+            raise
+    else:
+        raise AssertionError("AI command-runner exception was converted into ladder continuation")
+    if actions or int(rng.get_seed32()) != seed_before:
+        raise AssertionError("command-runner exception mutated actions or RNG")
+
+    execute_fx = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(execute_fx.battle, 0)
+    officer_id = int(execute_fx.actor.id)
+    readiness_before = int(execute_fx.actor.battle_runtime_b16)
+    runtime_before = bytes(execute_fx.actor.gba_runtime_b_raw_record)
+    table_before = bytes(execute_fx.state.gba_officer_runtime_b_table_raw)
+    init_before = bytes(execute_fx.battle.battle_template_init_block)
+    seed_before = int(rng.get_seed32())
+    action_end_before = getattr(execute_fx.battle, "last_action_readiness_write", None)
+    execute_error = LookupError("root-command-sentinel")
+    original_commands = battle_loop_module._try_battle_ai_commands
+    try:
+        def raise_from_root(*_args: Any, **_kwargs: Any) -> bool:
+            raise execute_error
+
+        battle_loop_module._try_battle_ai_commands = raise_from_root
+        try:
+            battle_loop_module._execute_actor_turn(
+                execute_fx.state,
+                execute_fx.battle,
+                execute_fx.actor,
+                execute_fx.actor_unit,
+                0,
+                1,
+                [],
+            )
+        except LookupError as exc:
+            if exc is not execute_error:
+                raise
+        else:
+            raise AssertionError("root-command exception incorrectly reached action-end")
+    finally:
+        battle_loop_module._try_battle_ai_commands = original_commands
+    if (
+        int(execute_fx.actor.battle_runtime_b16) != readiness_before
+        or bytes(execute_fx.actor.gba_runtime_b_raw_record) != runtime_before
+        or bytes(execute_fx.state.gba_officer_runtime_b_table_raw) != table_before
+        or bytes(execute_fx.battle.battle_template_init_block) != init_before
+        or int(rng.get_seed32()) != seed_before
+        or getattr(execute_fx.battle, "last_action_readiness_write", None) is not action_end_before
+    ):
+        raise AssertionError("Python boundary exception mutated readiness/init-work/RNG or ran action-end")
+
+    no_target_fx = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(no_target_fx.battle, 0)
+    seen: list[dict[str, Any]] = []
+    original_nearest = battle_loop_module._nearest_enemy
+    original_commands = battle_loop_module._try_battle_ai_commands
+    try:
+        battle_loop_module._nearest_enemy = lambda *_args, **_kwargs: None
+
+        def no_target_root(*_args: Any, **kwargs: Any) -> bool:
+            seen.append(dict(kwargs))
+            return False
+
+        battle_loop_module._try_battle_ai_commands = no_target_root
+        executed = battle_loop_module._execute_actor_turn(
+            no_target_fx.state,
+            no_target_fx.battle,
+            no_target_fx.actor,
+            no_target_fx.actor_unit,
+            0,
+            1,
+            [],
+        )
+    finally:
+        battle_loop_module._nearest_enemy = original_nearest
+        battle_loop_module._try_battle_ai_commands = original_commands
+    if executed or len(seen) != 1:
+        raise AssertionError(f"no-target actor did not traverse root exactly once: {seen}")
+    kwargs = seen[0]
+    if (
+        kwargs.get("target") is not None
+        or kwargs.get("target_unit") is not None
+        or int(kwargs.get("tx", 0)) != -1
+        or int(kwargs.get("ty", 0)) != -1
+        or int(kwargs.get("dist", 0)) != 999
+    ):
+        raise AssertionError(f"no-target root received invented target data: {kwargs}")
+    runtime_after = bytes(no_target_fx.actor.gba_runtime_b_raw_record)
+    table_offset = (int(no_target_fx.actor.id) - 1) * 0x1C + 0x16
+    active_after = battle_init_module.gba_battle_init_entry_active_read_by_officer_080bb5f4(
+        no_target_fx.battle.battle_template_init_block,
+        int(no_target_fx.actor.id),
+    )
+    if (
+        int(no_target_fx.actor.battle_runtime_b16) != 0
+        or int(no_target_fx.actor_unit.runtime_readiness_byte) != 0
+        or int(no_target_fx.actor_unit.movement) != 0
+        or int(runtime_after[0x16]) != 0
+        or int(no_target_fx.state.gba_officer_runtime_b_table_raw[table_offset]) != 0
+        or int(active_after.get("active_value", -1)) != 0
+    ):
+        raise AssertionError(
+            "no-target root did not reach the exact readiness/init-entry action-end tail"
+        )
+
+
+def audit_battle_ai_wait_tail_08027b3c() -> None:
+    fx = _new_fixture()
+    actions: list[dict[str, Any]] = []
+    seed_before = int(rng.get_seed32())
+    readiness_before = int(fx.actor.battle_runtime_b16)
+    ok = battle_loop_module._try_battle_ai_wait_08027b3c(
+        fx.state,
+        fx.battle,
+        fx.actor,
+        fx.actor_unit,
+        0,
+        1,
+        actions,
+        ladder_name="DEF_TOP_LAST_WAIT_CHANCE",
+        ladder_addr=GBA_BATTLE_DEF_TOP_LAST_WAIT_CHANCE_ADDR,
+        target=fx.target,
+    )
+    if not ok or len(actions) != 1 or str(actions[0].get("action", "")) != "wait":
+        raise AssertionError(f"0x08027B3C no-repair branch did not record one wait: {actions}")
+    detail = dict(actions[0].get("detail", {}) or {})
+    chance = dict(detail.get("gate_repair_chance_0802542c", {}) or {})
+    write = dict(detail.get("wait_tail_readiness_write_0805b070", {}) or {})
+    table_offset = (int(fx.actor.id) - 1) * 0x1C + 0x16
+    if (
+        int(detail.get("gba_strategy_function_addr", 0) or 0) != battle_loop_module.GBA_BATTLE_WAIT_ACTION_ADDR
+        or int(detail.get("readiness_before", -1)) != readiness_before
+        or str(chance.get("reason", "")) != "predicate_08032334_failed"
+        or chance.get("rng_call", "missing") is not None
+        or int(write.get("setter_addr", 0) or 0) != 0x0805B070
+        or int(fx.actor.battle_runtime_b16) != 0
+        or int(fx.actor_unit.runtime_readiness_byte) != 0
+        or int(fx.actor_unit.movement) != 0
+        or int(bytes(fx.actor.gba_runtime_b_raw_record)[0x16]) != 0
+        or int(fx.state.gba_officer_runtime_b_table_raw[table_offset]) != 0
+        or int(rng.get_seed32()) != seed_before
+    ):
+        raise AssertionError(f"0x08027B3C no-repair runtime diff mismatch: {detail}")
+
+    repair_fx = _new_fixture()
+    repair_actions: list[dict[str, Any]] = []
+    original_repair = battle_loop_module._try_battle_ai_gate_repair_0802542c
+    try:
+        def repair_applied(
+            _state: Any,
+            _battle: Any,
+            actor: Any,
+            _actor_unit: Any,
+            side: int,
+            round_no: int,
+            actions_out: list[dict[str, Any]],
+            **_kwargs: Any,
+        ) -> bool:
+            actions_out.append({
+                "round_no": int(round_no),
+                "actor_id": int(actor.id),
+                "side": int(side),
+                "action": "gate_repair",
+                "detail": {"gba_strategy_function_addr": 0x080323C4},
+            })
+            return True
+
+        battle_loop_module._try_battle_ai_gate_repair_0802542c = repair_applied
+        ok = battle_loop_module._try_battle_ai_wait_08027b3c(
+            repair_fx.state,
+            repair_fx.battle,
+            repair_fx.actor,
+            repair_fx.actor_unit,
+            0,
+            1,
+            repair_actions,
+            ladder_name="DEF_TOP_LAST_WAIT_CHANCE",
+            ladder_addr=GBA_BATTLE_DEF_TOP_LAST_WAIT_CHANCE_ADDR,
+            target=repair_fx.target,
+        )
+    finally:
+        battle_loop_module._try_battle_ai_gate_repair_0802542c = original_repair
+    if not ok or len(repair_actions) != 1 or str(repair_actions[0].get("action", "")) != "gate_repair":
+        raise AssertionError(f"0x08027B3C repair branch appended a fallback wait: {repair_actions}")
+    repair_detail = dict(repair_actions[0].get("detail", {}) or {})
+    if (
+        repair_detail.get("wait_tail_gate_repair_applied") is not True
+        or int(repair_detail.get("wait_tail_addr_08027b3c", 0) or 0) != battle_loop_module.GBA_BATTLE_WAIT_ACTION_ADDR
+        or int(repair_fx.actor.battle_runtime_b16) != 0
+        or int(repair_fx.actor_unit.runtime_readiness_byte) != 0
+    ):
+        raise AssertionError(f"0x08027B3C repair branch missed readiness tail: {repair_detail}")
+
+    seed = 0x2542C
+    rng.set_seed32(seed)
+    zero = battle_loop_module._battle_ai_random_chance_08071468(0)
+    full = battle_loop_module._battle_ai_random_chance_08071468(100)
+    if bool(zero.get("passed", True)) or not bool(full.get("passed", False)):
+        raise AssertionError(f"0x08071468 exact 0/100 boundaries failed: {zero}, {full}")
+    if int(rng.get_seed32()) != _rng_seed_after_calls(seed, 2):
+        raise AssertionError("0x08071468 did not consume exactly one RNG call per valid chance")
+    invalid_seed = int(rng.get_seed32())
+    try:
+        battle_loop_module._battle_ai_random_chance_08071468(101)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("0x08071468 accepted chance outside 0..100")
+    if int(rng.get_seed32()) != invalid_seed:
+        raise AssertionError("invalid 0x08071468 chance consumed RNG")
 
 
 def audit_battle_ai_appear_bushou_080277e4() -> None:
@@ -24004,6 +24658,9 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("enemy_trick_prefilter_08024f50", audit_enemy_trick_prefilter_08024f50),
     ("battle_ai_current_mode_no_side_fallback", audit_battle_ai_current_mode_no_side_fallback),
     ("battle_ai_ladder_side_mapping_0802231c", audit_battle_ai_ladder_side_mapping_0802231c),
+    ("battle_ai_root_precheck_order_08022fa8", audit_battle_ai_root_precheck_order_08022fa8),
+    ("battle_ai_strict_failure_and_no_target_action_end", audit_battle_ai_strict_failure_and_no_target_action_end),
+    ("battle_ai_wait_tail_08027b3c", audit_battle_ai_wait_tail_08027b3c),
     ("battle_ai_appear_bushou_080277e4", audit_battle_ai_appear_bushou_080277e4),
     ("battle_ai_appear_bushou_mode_ring_link_0805a924", audit_battle_ai_appear_bushou_mode_ring_link_0805a924),
     ("battle_ai_make_away_08026590", audit_battle_ai_make_away_08026590),

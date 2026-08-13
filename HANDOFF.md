@@ -164,9 +164,11 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-下一轮固定普通非势力首将位于 active ring 非 head 且 direct bit `0x20` 非零时，
-到达 `0x0805DBFC` 的真实 caller 可达性。不要重做已经闭合的 E788、决斗结果桥或
-DBFC 下层，也不要为无法证明可达的形态设计 promotion/default successor。
+下一轮从 `0x08026BA0` move-and-contact wrapper 开始，连同它直接依赖的
+`0x080248E4/0x08024A5C/0x08024ACC` 目标/压力选择边界，闭合 ladder 目标输入到
+移动格、接触对象、apply 与返回值的参数桥。不要重做已经闭合的 `0x08022FA8`
+根 action priority、E788、决斗结果桥或 DBFC 下层，也不要用最近敌军、固定一步、
+hex-distance 或普通攻击补足缺失的目标/路线评分。
 
 当前已闭合的相邻边界：
 
@@ -255,22 +257,32 @@ DBFC 下层，也不要为无法证明可达的形态设计 promotion/default su
   `0x0201CE48/0x0201CE70=1/1`；E788 不再读取缺失默认值。初始部署与 appear-bushou
   同步 runtime-B XY/linked-root/mode-next、central table 和 `0x0200F3EC` raw head；
   active ring resolver 从 raw head 遍历，不把 retired unit 按旧 class 误算为 active head。
+- `0x08022FA8` 与五条 `_LAST_WAIT_CHANCE` 的六段完整 body、逐 BL 和唯一 direct
+  caller 已进入 ROM audit。三颗 precheck 按 `22B60 -> 22E78 -> 22EE4` 短路；
+  `0x0805C598` 只让 battle class `0/3` 进入 TOP/ZAKO，class `1/2/4/5`
+  进入 SUP_OTHER；TOP/ZAKO 只比较 selected 与 scratch `0x0200EFBC`，不能再用
+  linked-root identity。正常候选/gate/command 返回失败才继续，缺 raw、非法返回或
+  Python 异常直接上抛。没有敌军目标也必须进入 root，正常穷尽后才 action-end。
+- `0x08027B3C` 已按 `0x0802542C -> 可选 0x080323C4 -> 必做
+  0x0805B070(selected,0)` 接入。repair gate 前置失败零 RNG；single-opponent contact
+  使用 `0x0803DEA8 -> 0x0804D92C/0x0803EDA0`。最终 linked-root readiness
+  同步 BattleUnit、officer raw record 与 full table `+0x16=0`；修门成功不追加 wait。
 
 下一轮调查顺序：
 
-1. 从 `0x08022FA8` 的 battle root strategy ladder 开始，只闭合到各 action-class
-   precheck、五条 `_LAST_WAIT_CHANCE` 与最终 wait/action-end 的真实选择优先级；先不要
-   扩写 move/target scoring 本体。
-2. 固定每个分支的入口寄存器、runtime-A/B、battle scratch、返回值、RNG 调用和失败
-   去向，特别区分“候选不存在”“gate 失败”“下层返回失败”和“已结束行动”。
-3. 查清普通攻击、移动、攻门、计略、撤退和待机在 ladder 中的先后关系；缺少原生下层
-   结果时严格报错，不允许换用已实现命令、默认目标或 fallback。
+1. 固定 `0x08026BA0` 的完整 body、direct caller、逐 call-site BL、literal/callback
+   table，并追到实际 route、move 与 contact apply。
+2. 固定 `0x080248E4/0x08024A5C/0x08024ACC` 的 candidate order、评分、tie-break、
+   current side/primary/opposite-primary 参数与 RNG 次序。
+3. 区分无目标、无路径、目标失效、仅移动、接触攻击和下层显式失败；缺少原生结果时
+   严格报错，不允许默认目标、固定一步或 fallback。
 4. 用 ROM body/caller/BL 证据和最小 raw fixture 验证后，跑完整 battle gameplay、Q09、
    war-launch、save/schema、source-only、package 和四语言 battle flow/save-load，并同步
    唯一事实源、状态、任务与交接。
 
 `0x0805815C -> 0x08058064` 同一 saved-next root 的 live selector-family 重分派已闭合；
-战场行动优先级以及 battle/round/mode 结束语义仍开放。
+`0x08022FA8` 根行动优先级和 `0x08027B3C` wait/readiness 尾部也已闭合；
+move/target scoring 以及 battle/round/mode 的剩余结束语义仍开放。
 当前局部闭合不等于完整战场 AI 已完成。
 
 ## 当前验证结果
@@ -306,13 +318,19 @@ focused 0x0802B300/0x08046C14/0x08007C64/0x0805F198 duel result bridge:
   ordinary root/linked member/force-head raw diff and explicit-winner dispatcher: OK
 focused 17 E788 actor sources, eight 0x0805BF08 writers, B7FAC/4822C/49100/47770
   control/order and zero-troop Unicorn traces, synthetic non-head+bit20 atomic reject: OK
-battle gameplay audit: 100/100 OK
+focused 0x08022FA8 + five ladders complete body/BL/direct-callers,
+  class/current-primary dispatch and three-precheck short-circuit: OK
+focused strict target/command exception propagation, no-target root/action-end,
+  0x08027B3C repair/no-repair readiness raw diff and 0x08071468 RNG bounds: OK
+battle gameplay audit: 103/103 OK
 war launch matrix audit: checked=210 OK
 strict save/schema regression: 4/4 OK
 four-language battle save/load audit: OK
 four-language battle interactive flow audit: OK
 battle_ui_audit.py: FAILED at chs direct-wrapper fire_stratagem;
   isolated fixture candidates=6, full-order candidates=0
+war_flow_ui_audit.py: FAILED at chs war_launch_result;
+  battle_resource_surface.terrain_summary.initial_weather_seed_pending remains true
 tracked Python in-memory compile: 110/110 OK
 package reproducibility regression: 4/4 OK
 gba_battle_ai_regression.py: cases=11/11, entries=6/6 OK, actions=30, attacks=22,
@@ -331,11 +349,16 @@ source-only 仍失败的六个入口为 `gba_quality_corpus.py`、
 `gba_wram_snapshot_corpus.py`、`gba_save_payload_corpus.py` 和
 `gba_manual_parity_regression.py`；不得添加缺省 fixture 或 fallback 掩盖。
 
-`battle_ui_audit.py` 的失败与本轮撤退链不相交，但已经连续复现：单独调用
+`battle_ui_audit.py` 的失败与本轮根策略链不相交，但已经连续复现：单独调用
 `_build_game('chs','fire_stratagem')` 时 selector 返回 6 个候选，完整审计先构造此前各命令
 战场后，同一 direct-wrapper fixture 返回 0 个候选。后续应单独调查全局 RNG/战场生成
 状态隔离；不要在 fire-stratagem wrapper 中补默认格子，也不要把本轮其他通过项写成
 battle UI 全绿。
+
+`war_flow_ui_audit.py` 也已在独立进程复现简中 `war_launch_result` 的
+`battle_resource_surface.terrain_summary.initial_weather_seed_pending`。该红项在语言循环
+继续前停止，当前不能写成四语言战争入口全绿；后续按 fresh weather seed producer 边界
+单独调查，不得直接清 pending marker 或补默认天气。
 
 最近仍有效的长期战略 baseline：
 
@@ -351,7 +374,7 @@ gba_turn_regression.py --target-slots:
 
 `gba_strict_verify.py` 全入口仍会在既有、与本轮无关的 smoke 前置条件失败：
 `battle_init_smoke()` 缺 `city_toboku/city_sanzoku`，`battle_contact_smoke()` 缺
-`0x0805C194` 所需 materialized linked-root id。不要把 100/100 focused/full gameplay
+`0x0805C194` 所需 materialized linked-root id。不要把 103/103 focused/full gameplay
 通过写成 strict smoke 全入口已通过，也不要在 smoke 中补默认城市字段或 linked root。
 
 ## 常用命令

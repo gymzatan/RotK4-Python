@@ -146,7 +146,12 @@ runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture �
 `0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
 100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
 occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
-当前结果为 battle `100/100`、strategic `227/227`。寝返り fixture 另固定
+当前结果为 battle `103/103`、strategic `227/227`。root strategy fixture 固定
+`0x08022FA8` 与五条 `_LAST_WAIT_CHANCE` 的六段完整 body、逐 call-site BL、
+唯一 direct caller、battle-class/current-primary 分流和三颗 precheck 短路；执行另覆盖
+target/command 异常不转失败、无目标仍进 root 后 action-end，以及
+`0x08027B3C` repair/no-repair 两支对 linked-root BattleUnit、officer runtime-B record/
+full table `+0x16` 的同步差分和 RNG 边界。寝返り fixture 另固定
 `0x08031CA8 -> 0x08031D1A..0x08031D3E` 破约分支对 runtime-B
 `+0x01/+0x08` 的三次 object/中央表同步写，manual/COM 共用尾部、
 runtime-A owner、战略势力/城市和战场 unit owner 不变，以及后续
@@ -602,6 +607,8 @@ reproducibility `4/4`，zip size `3197633`、SHA-256
 `1374dd6b9ee5038b24e47e924cadcd0bf13dd019bf2cd5bb93cf15f1ad30dab2`、manifest
 `742f68ef0351d69e529b1440e2b4fea5a66cd188f7e5477bc51a324227f9c67b`。
 `battle_ui_audit.py` 仍在简中 direct-wrapper `fire_stratagem` 的完整顺序夹具失败；
+`war_flow_ui_audit.py` 另在简中 `war_launch_result` 的
+`battle_resource_surface.terrain_summary.initial_weather_seed_pending` 失败；
 `battle_init_smoke()` 仍缺 `city_toboku/city_sanzoku`，`battle_contact_smoke()` 仍缺
 `0x0805C194` 所需 materialized linked-root id。不得用默认目标、默认城市字段或默认 linked
 root 掩盖这些失败。

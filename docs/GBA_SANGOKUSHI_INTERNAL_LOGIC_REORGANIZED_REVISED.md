@@ -11092,6 +11092,37 @@ else:
     return 0x080227EC()
 ```
 
+      - `0x0805C598(selected)` 在这里不是 linked-root/是否为队长判定。它把
+        runtime-B `+0x1A` 的 battle class `0` 或 `3` 视为真；class
+        `1/2/4/5` 全部直接进入 `SUP_OTHER_LAST_WAIT_CHANCE`。
+      - class 为 `0/3` 时，`TOP/ZAKO` 只比较 selected officer id
+        `0x0200FA3C` 与 scratch `0x0200EFBC`。即使 selected 是 self-root，id
+        不等于当前侧 primary 仍走 ZAKO；不能用 `linked_root_officer_id` 代替该比较。
+      - current side 必须来自 `0x0803FF80(0x0200F450[2])`；Python 同时核对
+        `BattleState.current_mode_byte` 与 exact `0x1F8` current-battle-work raw
+        `+0x02`，两者分叉时直接拒绝。
+      - 六段完整函数体已固定：`0x08022FA8..0x08023050`、
+        `0x0802231C..0x08022570`、`0x08022570..0x080227EC`、
+        `0x080227EC..0x080228F8`、`0x080228F8..0x08022A7C`、
+        `0x08022A7C..0x08022B60`；SHA-256 依次为
+        `220940a258e12a321ee866a620acc8c3bc6b94a5d370113a2deff37b022dee7f`、
+        `2b9a6b447b377f29e2668f6208499da7f5353c15362f5cd4526559ab7db03b47`、
+        `51d1e25257f7769d0668c26d7055bb4f19ec9976f6e413e9ba644fa662f866a2`、
+        `39c7d1b0bd49d58925bcc6c11a0857098311049fd27fb636fcca3e65ca8d4b85`、
+        `98063bb20346023213b41358f98d6000356a9383325b24751abde9bca901f06e`、
+        `a9e13759a8fad2e12191b5cdfaafded1fe53651cfaeedddbd17c1aa14636dbf9`。
+        各段全部逐 call-site BL 顺序已进入 ROM audit；direct caller 分别为
+        `0x08023536`、`0x08023024`、`0x08023012`、`0x08023044`、
+        `0x08023036`、`0x08022FE8`。
+      - 前三颗 precheck 按 `22B60 -> 22E78 -> 22EE4` 顺序短路；任一原生
+        非零返回即结束本 unit 的策略选择。候选数为零、gate 返回零或下层 command
+        正常返回失败时才沿 ROM ladder 继续；缺失 raw、非法返回类型或 Python 下层
+        抛出的异常不是 ROM 的“返回零”，必须原样向上抛出，不能吞掉后改走下一行动或
+        wait fallback。
+      - 当前侧没有可物化敌军目标时也不能在 `0x08022FA8` 前结束 unit：仍先执行三颗
+        precheck、class/primary 分流和所选 ladder；所有正常候选失败后才进入原生
+        wait/action-end。Python boundary 异常则不执行 readiness/init-entry action-end。
+
       - 开头前三个 direct `BL` 确实就是 `0x08022B60 / 0x08022E78 / 0x08022EE4`
       - 任一返回非 `0` 都直接 short-circuit `return 1`
       - `0x08022B60` 当前仍只在这里看到 direct caller 证据；因此它更稳的边界仍是 root ladder 下的 unlabeled sibling runner，而不是某个已丢失 UI 词的独立单技能名
@@ -11263,6 +11294,13 @@ if 0x0200EFB4 == 1:
 return rand100() < (0x64 - gate_state)
 ```
       - 也就是 gate_state 越低，自動 `修復` 越容易触发；若对侧 mode-ring 只剩 1 支 unit，还额外要求它当前正处在 `0x0803DEA8(x, y)` 命中的 gate-contact cell 上
+      - `0x0803DEA8(x,y)` 的准确分支是：`0x0803F000()!=0` 时只接受 low-layer
+        terrain `0x0A`；否则先要求 `0x0803EFBC()!=0`，再要求
+        `0x0804D92C(x,y)!=0` 和 `0x0803EDA0(x,y)==1`。`0x0804D92C`
+        按方向 `1..6` 调邻格投影，任一邻格 low terrain 为 `0x0D` 即成功。
+      - `0x0802542C` 只有通过 `0x08032334`、gate-state、可选 single-opponent
+        contact 三层 gate 后才调用一次 `0x08071468(100-gate_state)`；前置失败零 RNG，
+        chance 必须在 `0..100`，不得 clamp 或以默认 roll 代替缺失 RNG。
 
     - `0x08022570()` = `DEF_ZAKO_LAST_WAIT_CHANCE`
 
@@ -12903,6 +12941,18 @@ if 0x0802542C(selected) != 0:
 0x0805B070(selected, 0)
 return
 ```
+
+    - 完整 body `0x08027B3C..0x08027B68` SHA-256 为
+      `8a544c16fde08c0c45292b8673542b6af19b3ac5c73a12c74399dd83b6f58370`；
+      三个 BL 依次是 `0x08027B46 -> 0x0802542C`、
+      `0x08027B52 -> 0x080323C4`、`0x08027B5E -> 0x0805B070`。
+    - `0x080323C4` 只在 `0x0802542C` 非零时调用；无论是否修门，最后都执行
+      `0x0805B070(selected,0)`。Python 同步 linked-root officer、BattleUnit、
+      officer runtime-B record 与全表的 `+0x16=0`；修门成功只记录修门行动，不再
+      追加一个伪造 wait action。
+    - 其完整 direct caller 集为 `0x0802236C/0x08022560/0x080225E8/`
+      `0x080227DC/0x08022830/0x080228E8/0x08022934/0x08022A6C/`
+      `0x08022B50/0x08026D8E/0x08026F7A`，全部属于 COM ladder/wrapper。
 
   - 第一阶段会先 `0x080BBECC(&stack+0x10)` 建本地 presenter object，并用 `0x080DF444 / 0x080DF494` 两条文案布出 `委任解除` 窗口
   - 然后先 pump 一轮 input release，直到 `0x0807F5F0() & 1 == 0`
@@ -19749,8 +19799,9 @@ GBA ROM instead of Python-side procedural shells.
   `0x0804822C/0x08049100` deployment bias is initialized with ROM default `1`
   and applies the traced troop, unit-type, food, city-metric, and battle-work
   gates before calling `0x08047F40`.
-- invalid AI decisions no longer execute a Python-invented move/attack fallback;
-  they now wait
+- 原生候选为空、gate 失败或 command 明确返回失败时按 ladder 继续并最终进入 wait；
+  缺失 raw、非法返回类型或 Python 边界异常直接向上抛出，既不执行自造 move/attack，
+  也不转换成 wait
 - `0x08023050` battle-strategy scratch refresh records the live `0x0200EFB0`
   ratio, side counts, pressure bytes, selected-unit share, and weaker-side
   selector fields before each COM unit strategy run. The current mode-ring input
@@ -19761,6 +19812,11 @@ GBA ROM instead of Python-side procedural shells.
   and the wrapper address for `0x08027960`, `0x080266E8`, `0x0802709C`,
   `0x08026A84`, `0x080267EC`, `0x08026944`, `0x08026EC4`, `0x0802542C`,
   `0x08026BA0`, and `0x08027B3C`.
+- `0x08022FA8` 的 post-precheck dispatch 已按 runtime-B battle class、
+  current-work mode side 和 `selected == 0x0200EFBC` 三项精确分流；不再用
+  linked-root identity 猜 TOP/ZAKO。root/五条 ladder 的完整 body、BL 与 direct
+  caller 已锁定，focused fixture 覆盖三颗 precheck 短路、五类分流、无目标仍进 root、
+  异常不执行 action-end，以及 `0x08027B3C` 修门/不修门两条 readiness raw 写回。
 - root precheck coverage now includes `0x08022B60 -> 0x08024ACC -> 0x08025F30`
   low-strength move-to-escape, `0x08022B60 -> 0x0802646C` low-strength
   no-escape run-away, `0x08022E78 -> 0x080311A4` current-cell fire clear,

@@ -360,6 +360,20 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 - `0x08023780` 依次检查 readiness、linked-root active-head bit、`0x2000`、`0x0800`、
   player/delegated gate；pass1 只在 `0x08023708` 命中时尝试豪雨，pass2 调用
   `0x08023354`，并从其统一尾部清 readiness。
+- `0x08022FA8` 根策略与五条 `_LAST_WAIT_CHANCE` 已在 wrapper-return 边界闭合。
+  六段完整 body SHA、逐 call-site BL 和唯一 direct caller 均已固定；三颗 precheck
+  严格按 `0x08022B60 -> 0x08022E78 -> 0x08022EE4` 短路。
+  `0x0805C598` 只让 battle class `0/3` 进入 TOP/ZAKO，class `1/2/4/5`
+  进入 SUP_OTHER；TOP/ZAKO 只比较 selected id 与 `0x0200EFBC`，不使用
+  linked-root identity。current side 来自 exact current-work mode `+0x02`，raw 与
+  decoded mode 分叉直接失败。
+- ladder 失败语义现已区分：候选为空、gate 返回零或 command 明确返回失败才沿 ROM
+  顺序继续；缺失 raw、非法返回类型和 Python 下层异常原样上抛，不被吞成下一命令或
+  wait。没有敌军目标也仍进入 root，只有正常分支全部返回失败后才 action-end。
+- `0x08027B3C` wait tail 已按 `0x0802542C -> 可选 0x080323C4 -> 必做
+  0x0805B070(selected,0)` 接入。repair 前置失败零 RNG；single-opponent contact
+  经 `0x0803DEA8 -> 0x0804D92C/0x0803EDA0` 判定；最终 readiness raw
+  `+0x16=0` 同步 BattleUnit、officer record 和 full table。repair 成功不再追加伪 wait。
 - `0x0804C818` 开头沿当前 mode ring 把 readiness 非零 unit 交给
   `0x080BB660`，随后由 `0x080BB7C8` 重建五个 aggregate halfword；pass1 天候
   命令和 `0x08023354` action-end 均经 `0x080BB714 -> 0x080BB7C8` 清 active 并
@@ -720,18 +734,14 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
 
 ### Action-class 选择
 
-需要精确确定下列行动之间的优先级和 gate：
+根级优先级已经由 `0x08022FA8`、三颗 precheck 和五条 ladder 的完整 BL 顺序固定。
+这只表示“哪个 wrapper 先被尝试、返回零后去哪里、最终何时 wait”已经闭合，不表示
+每个 wrapper 内部的候选或评分已经闭合。仍需继续精确确定：
 
-- 移动。
-- 普通攻击。
-- 群攻。
-- 突击。
-- 火矢、弩、投石和攻城行动。
-- 火计、落石、混乱、连环、伪报、挑衅和其他计略。
-- 灭火、修门、陷阱、天气和风。
-- 单挑。
-- 待机。
-- 撤退或最终决战。
+- `0x08026BA0` 如何把目标转换为移动格、接触对象和攻击/仅移动返回。
+- 普通攻击、群攻、突击、火矢、弩、投石和攻城 wrapper 的下层候选与失败返回。
+- 火计、落石、混乱、连环、伪报、挑衅等 picker 的候选顺序与 tie-break。
+- 撤退或最终决战的剩余上层 continuation。
 
 ### 移动与路线评分
 
@@ -783,8 +793,8 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 
 建议依赖顺序：
 
-1. `HCOM_SYORI` 剩余 tail 和 action priority。
-2. 战场 move 和 target scoring。
+1. 战场 `0x08026BA0` move-and-contact 与 target scoring。
+2. 各攻击/计略 picker 的目标、tie-break 和失败返回。
 3. 独立城市转属事件本体与干净的玩家可见事件日志。
 4. 难度盘点。
 5. 外部策略最终化。

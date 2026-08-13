@@ -156,6 +156,7 @@ try:
         gba_battle_friendly_fire_shell,
         gba_battle_friendly_fire_targets,
         gba_battle_gate_cell_assault_0802bf6c,
+        gba_battle_gate_repair_availability,
         gba_battle_gate_repair_shell,
         gba_battle_attack_apply_normal,
         gba_battle_combat_power_core,
@@ -168,6 +169,7 @@ try:
         gba_battle_rockfall_targets,
         gba_battle_taunt_shell,
         gba_battle_taunt_targets,
+        _height_metric_0803eda0,
     )
 except Exception:  # pragma: no cover
     from battle_contact import (  # type: ignore
@@ -198,6 +200,7 @@ except Exception:  # pragma: no cover
         gba_battle_friendly_fire_shell,
         gba_battle_friendly_fire_targets,
         gba_battle_gate_cell_assault_0802bf6c,
+        gba_battle_gate_repair_availability,
         gba_battle_gate_repair_shell,
         gba_battle_attack_apply_normal,
         gba_battle_combat_power_core,
@@ -210,6 +213,7 @@ except Exception:  # pragma: no cover
         gba_battle_rockfall_targets,
         gba_battle_taunt_shell,
         gba_battle_taunt_targets,
+        _height_metric_0803eda0,
     )
 
 try:
@@ -707,6 +711,9 @@ GBA_BATTLE_AUTO_COOP_ATTACK_WRAPPER_ADDR = 0x08026944
 GBA_BATTLE_AUTO_MOVE_AND_CONTACT_WRAPPER_ADDR = 0x08026BA0
 GBA_BATTLE_AUTO_FRIEND_MIRRORED_WRAPPER_ADDR = 0x08026EC4
 GBA_BATTLE_AUTO_GATE_REPAIR_CHANCE_ADDR = 0x0802542C
+GBA_BATTLE_GATE_CONTACT_CELL_PREDICATE_ADDR = 0x0803DEA8
+GBA_BATTLE_GATE_NEIGHBOR_PREDICATE_ADDR = 0x0804D92C
+GBA_BATTLE_HEIGHT_METRIC_ADDR = 0x0803EDA0
 GBA_BATTLE_STRATEGY_SCRATCH_REFRESH_ADDR = 0x08023050
 GBA_BATTLE_SIDE_PRIMARY_ACTIVE_PICKER_ADDR = 0x08040110
 GBA_BATTLE_SIDE_AGGREGATE_ADDR = 0x0802E014
@@ -3428,18 +3435,20 @@ def _try_battle_ai_target_command(
     if actor_id < 0:
         return False
     t_kwargs = dict(target_kwargs or {})
-    try:
-        listing = target_builder(state, actor_id, **t_kwargs)
-    except Exception:
-        return False
-    if not isinstance(listing, Mapping) or _candidate_count(listing) <= 0:
+    listing = target_builder(state, actor_id, **t_kwargs)
+    if not isinstance(listing, Mapping):
+        raise TypeError(
+            f'0x{int(function_addr):08X} target builder must return a mapping'
+        )
+    if _candidate_count(listing) <= 0:
         return False
     c_kwargs = dict(command_kwargs or t_kwargs)
-    try:
-        record = command_runner(state, actor_id, **c_kwargs)
-    except Exception:
-        return False
-    if not isinstance(record, Mapping) or not bool(record.get('ok', False)):
+    record = command_runner(state, actor_id, **c_kwargs)
+    if not isinstance(record, Mapping):
+        raise TypeError(
+            f'0x{int(function_addr):08X} command runner must return a mapping'
+        )
+    if not bool(record.get('ok', False)):
         return False
     record = dict(record)
     if ladder_addr:
@@ -3481,11 +3490,12 @@ def _try_battle_ai_enemy_trick_target_command(
     actor_id = int(getattr(actor, 'id', -1))
     if actor_id < 0:
         return False
-    try:
-        listing = target_builder(state, actor_id)
-    except Exception:
-        return False
-    if not isinstance(listing, Mapping) or _candidate_count(listing) <= 0:
+    listing = target_builder(state, actor_id)
+    if not isinstance(listing, Mapping):
+        raise TypeError(
+            f'0x{int(function_addr):08X} enemy-trick target builder must return a mapping'
+        )
+    if _candidate_count(listing) <= 0:
         return False
     entry_gate = _battle_ai_auto_enemy_trick_entry_gate(state, battle, actor, actor_unit, action_key)
     try:
@@ -3498,11 +3508,12 @@ def _try_battle_ai_enemy_trick_target_command(
         pass
     if not bool(entry_gate.get('passed', False)):
         return False
-    try:
-        record = command_runner(state, actor_id)
-    except Exception:
-        return False
-    if not isinstance(record, Mapping) or not bool(record.get('ok', False)):
+    record = command_runner(state, actor_id)
+    if not isinstance(record, Mapping):
+        raise TypeError(
+            f'0x{int(function_addr):08X} enemy-trick command runner must return a mapping'
+        )
+    if not bool(record.get('ok', False)):
         return False
     record = dict(record)
     record['gba_enemy_trick_entry_gate'] = dict(entry_gate)
@@ -3546,17 +3557,19 @@ def _try_battle_ai_cell_command(
     actor_id = int(getattr(actor, 'id', -1))
     if actor_id < 0:
         return False
-    try:
-        listing = target_builder(state, actor_id)
-    except Exception:
+    listing = target_builder(state, actor_id)
+    if not isinstance(listing, Mapping):
+        raise TypeError(
+            f'0x{int(function_addr):08X} cell target builder must return a mapping'
+        )
+    if _candidate_count(listing) <= 0:
         return False
-    if not isinstance(listing, Mapping) or _candidate_count(listing) <= 0:
-        return False
-    try:
-        record = command_runner(state, actor_id, **dict(command_kwargs or {}))
-    except Exception:
-        return False
-    if not isinstance(record, Mapping) or not bool(record.get('ok', False)):
+    record = command_runner(state, actor_id, **dict(command_kwargs or {}))
+    if not isinstance(record, Mapping):
+        raise TypeError(
+            f'0x{int(function_addr):08X} cell command runner must return a mapping'
+        )
+    if not bool(record.get('ok', False)):
         return False
     record = dict(record)
     if ladder_addr:
@@ -3598,11 +3611,12 @@ def _try_battle_ai_actor_command(
     actor_id = int(getattr(actor, 'id', -1))
     if actor_id < 0:
         return False
-    try:
-        record = command_runner(state, actor_id, **dict(command_kwargs or {}))
-    except Exception:
-        return False
-    if not isinstance(record, Mapping) or not bool(record.get('ok', False)):
+    record = command_runner(state, actor_id, **dict(command_kwargs or {}))
+    if not isinstance(record, Mapping):
+        raise TypeError(
+            f'0x{int(function_addr):08X} actor command runner must return a mapping'
+        )
+    if not bool(record.get('ok', False)):
         return False
     record = dict(record)
     if ladder_addr:
@@ -3625,19 +3639,106 @@ def _try_battle_ai_actor_command(
     return True
 
 
-def _battle_ai_is_top_unit(actor: Any) -> bool:
-    oid = int(getattr(actor, 'id', -1))
-    root = int(getattr(actor, 'linked_root_officer_id', -1))
-    return root < 0 or root == oid
+def _battle_ai_root_ladder_dispatch_08022fa8(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+) -> dict[str, Any]:
+    """Resolve the exact post-precheck branch of ``0x08022FA8``.
+
+    Native TOP/ZAKO classification is not linked-root membership.  The root
+    first sends every class outside ``{0, 3}`` to ``0x08022A7C`` through
+    ``0x0805C598``.  Class ``0/3`` then compares selected officer
+    ``0x0200FA3C`` with the current-side primary scratch ``0x0200EFBC``.
+    """
+    if state is None or battle is None or actor is None:
+        raise ValueError('0x08022FA8 requires materialized state, battle, and selected officer')
+    actor_id, _table, runtime_record, _start = _battle_ai_runtime_b_record_preflight(
+        state,
+        actor,
+        label='0x08022FA8 -> 0x0805C598',
+    )
+    raw_class = ((int.from_bytes(runtime_record[0x1A:0x1C], 'little') >> 8) & 0x07) - 1
+    projected_class = _battle_ai_battle_class_0805bc24(actor, actor_unit)
+    if raw_class != projected_class or not 0 <= raw_class <= 5:
+        raise ValueError(
+            f'0x0805C598 selected officer {actor_id} battle-class mirror mismatch: '
+            f'raw={raw_class} projected={projected_class}'
+        )
+    main_class = raw_class in (0, 3)
+    mode_info = _battle_ai_current_mode_byte_0200f450_2(battle)
+    if not bool(mode_info.get('ok', False)):
+        raise ValueError('0x08022FA8 requires materialized 0x0200F450[2] current mode')
+    current_mode = int(mode_info.get('mode', -1))
+    if not 0 <= current_mode <= 5:
+        raise ValueError(f'0x08022FA8 current mode must be in 0..5, got {current_mode}')
+    current_raw = getattr(battle, 'gba_current_battle_work_raw', b'')
+    if not isinstance(current_raw, (bytes, bytearray, memoryview)) or len(current_raw) != 0x1F8:
+        raise ValueError('0x08022FA8 requires exact 0x1F8-byte current-battle-work raw')
+    raw_mode = int(bytes(current_raw)[GBA_BATTLE_CURRENT_WORK_MODE_OFFSET])
+    if raw_mode != current_mode:
+        raise ValueError(
+            f'0x08022FA8 current-mode mirror mismatch: raw={raw_mode} projected={current_mode}'
+        )
+    current_side = _battle_ai_side_from_mode_0803ff80(current_mode)
+    scratch = getattr(battle, 'last_ai_strategy_scratch', None)
+    if not isinstance(scratch, Mapping) or 'efbc_current_primary_08040110' not in scratch:
+        raise ValueError('0x08022FA8 requires 0x08023050 scratch field 0x0200EFBC')
+    primary_id = int(scratch['efbc_current_primary_08040110']) & 0xFFFF
+    selected_is_primary = actor_id == primary_id
+    if not main_class:
+        ladder_name = 'SUP_OTHER_LAST_WAIT_CHANCE'
+        ladder_addr = GBA_BATTLE_SUP_OTHER_LAST_WAIT_CHANCE_ADDR
+        branch = 'class_not_0_or_3_0805c598_zero'
+    elif current_side == 0 and selected_is_primary:
+        ladder_name = 'DEF_TOP_LAST_WAIT_CHANCE'
+        ladder_addr = GBA_BATTLE_DEF_TOP_LAST_WAIT_CHANCE_ADDR
+        branch = 'def_selected_equals_efbc'
+    elif current_side == 0:
+        ladder_name = 'DEF_ZAKO_LAST_WAIT_CHANCE'
+        ladder_addr = GBA_BATTLE_DEF_ZAKO_LAST_WAIT_CHANCE_ADDR
+        branch = 'def_selected_differs_from_efbc'
+    elif current_side == 1 and selected_is_primary:
+        ladder_name = 'OFF_TOP_LAST_WAIT_CHANCE'
+        ladder_addr = GBA_BATTLE_OFF_TOP_LAST_WAIT_CHANCE_ADDR
+        branch = 'off_selected_equals_efbc'
+    elif current_side == 1:
+        ladder_name = 'OFF_ZAKO_LAST_WAIT_CHANCE'
+        ladder_addr = GBA_BATTLE_OFF_ZAKO_LAST_WAIT_CHANCE_ADDR
+        branch = 'off_selected_differs_from_efbc'
+    else:
+        raise ValueError(f'0x0803FF80 returned invalid side {current_side}')
+    return {
+        'dispatcher_addr': GBA_BATTLE_ROOT_STRATEGY_LADDER_ADDR,
+        'class_predicate_addr': 0x0805C598,
+        'battle_class_0805bc24': int(raw_class),
+        'class_0_or_3_0805c598': bool(main_class),
+        'current_mode_0200f450_2': int(current_mode),
+        'current_mode_source': str(mode_info.get('source', '')),
+        'current_side_0803ff80': int(current_side),
+        'selected_officer_id_0200fa3c': int(actor_id),
+        'current_primary_0200efbc': int(primary_id),
+        'selected_is_current_primary': bool(selected_is_primary),
+        'branch': str(branch),
+        'ladder_name': str(ladder_name),
+        'ladder_addr': int(ladder_addr),
+    }
 
 
-def _battle_ai_ladder_for_actor(side: int, actor: Any) -> tuple[str, int]:
-    top = _battle_ai_is_top_unit(actor)
-    if int(side) == 0:
-        return ('DEF_TOP_LAST_WAIT_CHANCE', GBA_BATTLE_DEF_TOP_LAST_WAIT_CHANCE_ADDR) if top else ('DEF_ZAKO_LAST_WAIT_CHANCE', GBA_BATTLE_DEF_ZAKO_LAST_WAIT_CHANCE_ADDR)
-    if int(side) == 1:
-        return ('OFF_TOP_LAST_WAIT_CHANCE', GBA_BATTLE_OFF_TOP_LAST_WAIT_CHANCE_ADDR) if top else ('OFF_ZAKO_LAST_WAIT_CHANCE', GBA_BATTLE_OFF_ZAKO_LAST_WAIT_CHANCE_ADDR)
-    return 'SUP_OTHER_LAST_WAIT_CHANCE', GBA_BATTLE_SUP_OTHER_LAST_WAIT_CHANCE_ADDR
+def _battle_ai_ladder_for_actor(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None = None,
+) -> tuple[str, int]:
+    dispatch = _battle_ai_root_ladder_dispatch_08022fa8(
+        state,
+        battle,
+        actor,
+        actor_unit,
+    )
+    return str(dispatch['ladder_name']), int(dispatch['ladder_addr'])
 
 
 def _try_battle_ai_ranged_080266e8(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
@@ -3830,8 +3931,198 @@ def _try_battle_ai_defection_08026ec4(state: Any, battle: Any, actor: Any, actor
     )
 
 
+def _battle_ai_gate_neighbor_predicate_0804d92c(
+    battle: Any,
+    x: int,
+    y: int,
+) -> dict[str, Any]:
+    if not _battle_has_full_terrain_layers(battle):
+        raise ValueError('0x0804D92C requires exact 220-cell battle terrain layers')
+    low = bytes(getattr(battle, 'terrain_low_layer'))
+    rows: list[dict[str, Any]] = []
+    for direction in range(1, 7):
+        projected = gba_battle_project_neighbor(low, int(x), int(y), direction, mode=1)
+        row = {
+            'direction': int(direction),
+            'x': int(projected.get('x', -1)),
+            'y': int(projected.get('y', -1)),
+            'terrain_lo': int(projected.get('terrain_lo', 0)),
+            'projected': bool(projected.get('ok', False)),
+        }
+        rows.append(row)
+        if bool(projected.get('ok', False)) and int(projected.get('terrain_lo', 0)) == 0x0D:
+            return {
+                'predicate_addr': GBA_BATTLE_GATE_NEIGHBOR_PREDICATE_ADDR,
+                'passed': True,
+                'matched_direction': int(direction),
+                'rows': tuple(rows),
+            }
+    return {
+        'predicate_addr': GBA_BATTLE_GATE_NEIGHBOR_PREDICATE_ADDR,
+        'passed': False,
+        'matched_direction': -1,
+        'rows': tuple(rows),
+    }
+
+
+def _battle_ai_gate_contact_cell_0803dea8(
+    state: Any,
+    battle: Any,
+    x: int,
+    y: int,
+) -> dict[str, Any]:
+    if not gba_battle_route_valid_cell(int(x), int(y)):
+        return {
+            'predicate_addr': GBA_BATTLE_GATE_CONTACT_CELL_PREDICATE_ADDR,
+            'passed': False,
+            'reason': 'invalid_cell',
+            'x': int(x),
+            'y': int(y),
+        }
+    if not _battle_has_full_terrain_layers(battle):
+        raise ValueError('0x0803DEA8 requires exact 220-cell battle terrain layers')
+    special_gate = _battle_ai_special_terrain_global_gate_0803f000(battle)
+    if special_gate != 0:
+        terrain_lo = int(
+            gba_battle_low_code_at(
+                bytes(getattr(battle, 'terrain_low_layer')),
+                int(x),
+                int(y),
+            )
+        ) & 0xFF
+        return {
+            'predicate_addr': GBA_BATTLE_GATE_CONTACT_CELL_PREDICATE_ADDR,
+            'passed': bool(terrain_lo == 0x0A),
+            'reason': 'special_map_low_tag_0x0a' if terrain_lo == 0x0A else 'special_map_low_tag_not_0x0a',
+            'special_gate_0803f000': int(special_gate),
+            'terrain_lo': int(terrain_lo),
+            'x': int(x),
+            'y': int(y),
+        }
+    direct_gate = _battle_ai_direct_move_current_gate_0803efbc(battle)
+    if direct_gate == 0:
+        return {
+            'predicate_addr': GBA_BATTLE_GATE_CONTACT_CELL_PREDICATE_ADDR,
+            'passed': False,
+            'reason': 'current_battle_gate_inactive_0803efbc',
+            'special_gate_0803f000': int(special_gate),
+            'direct_gate_0803efbc': int(direct_gate),
+            'x': int(x),
+            'y': int(y),
+        }
+    neighbor = _battle_ai_gate_neighbor_predicate_0804d92c(battle, int(x), int(y))
+    if not bool(neighbor.get('passed', False)):
+        return {
+            'predicate_addr': GBA_BATTLE_GATE_CONTACT_CELL_PREDICATE_ADDR,
+            'passed': False,
+            'reason': 'no_adjacent_terrain_0x0d_0804d92c',
+            'special_gate_0803f000': int(special_gate),
+            'direct_gate_0803efbc': int(direct_gate),
+            'neighbor_0804d92c': dict(neighbor),
+            'x': int(x),
+            'y': int(y),
+        }
+    height = int(_height_metric_0803eda0(state, int(x), int(y)))
+    return {
+        'predicate_addr': GBA_BATTLE_GATE_CONTACT_CELL_PREDICATE_ADDR,
+        'passed': bool(height == 1),
+        'reason': 'height_1_0803eda0' if height == 1 else 'height_not_1_0803eda0',
+        'special_gate_0803f000': int(special_gate),
+        'direct_gate_0803efbc': int(direct_gate),
+        'neighbor_0804d92c': dict(neighbor),
+        'height_metric_addr': GBA_BATTLE_HEIGHT_METRIC_ADDR,
+        'height_metric': int(height),
+        'x': int(x),
+        'y': int(y),
+    }
+
+
+def _battle_ai_gate_repair_chance_0802542c(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+) -> dict[str, Any]:
+    actor_id = int(getattr(actor, 'id', -1))
+    availability = gba_battle_gate_repair_availability(state, actor_id)
+    if not isinstance(availability, Mapping):
+        raise TypeError('0x08032334 gate-repair predicate must return a mapping')
+    if not bool(availability.get('allowed', False)):
+        return {
+            'chance_addr': GBA_BATTLE_AUTO_GATE_REPAIR_CHANCE_ADDR,
+            'passed': False,
+            'reason': 'predicate_08032334_failed',
+            'availability_08032334': dict(availability),
+            'rng_call': None,
+        }
+    gate_state = int(_battle_ai_gate_state_0803eea8(battle))
+    if gate_state > 0x64:
+        return {
+            'chance_addr': GBA_BATTLE_AUTO_GATE_REPAIR_CHANCE_ADDR,
+            'passed': False,
+            'reason': 'gate_state_gt_100',
+            'availability_08032334': dict(availability),
+            'gate_state_0803eea8': int(gate_state),
+            'rng_call': None,
+        }
+    scratch = getattr(battle, 'last_ai_strategy_scratch', None)
+    if not isinstance(scratch, Mapping) or 'efb4_opposite_side_mode_count_08040834' not in scratch:
+        raise ValueError('0x0802542C requires 0x08023050 scratch field 0x0200EFB4')
+    opposite_count = int(scratch['efb4_opposite_side_mode_count_08040834'])
+    target_contact: dict[str, Any] | None = None
+    if opposite_count == 1:
+        if 'efbe_opposite_primary_08040110' not in scratch:
+            raise ValueError('0x0802542C requires 0x0200EFBE when opposite count is one')
+        target_id = int(scratch['efbe_opposite_primary_08040110']) & 0xFFFF
+        target = _get_officer(state, target_id)
+        target_unit = _find_unit(battle, target_id)
+        if target is None or target_unit is None:
+            raise ValueError(f'0x0802542C opposite primary {target_id} is not materialized')
+        tx, ty = _unit_xy(target, target_unit)
+        target_contact = _battle_ai_gate_contact_cell_0803dea8(
+            state,
+            battle,
+            tx,
+            ty,
+        )
+        if not bool(target_contact.get('passed', False)):
+            return {
+                'chance_addr': GBA_BATTLE_AUTO_GATE_REPAIR_CHANCE_ADDR,
+                'passed': False,
+                'reason': 'single_opposite_not_at_gate_contact_0803dea8',
+                'availability_08032334': dict(availability),
+                'gate_state_0803eea8': int(gate_state),
+                'opposite_count_0200efb4': int(opposite_count),
+                'opposite_primary_0200efbe': int(target_id),
+                'target_contact_0803dea8': dict(target_contact),
+                'rng_call': None,
+            }
+    chance = 0x64 - gate_state
+    chance_result = _battle_ai_random_chance_08071468(chance)
+    return {
+        'chance_addr': GBA_BATTLE_AUTO_GATE_REPAIR_CHANCE_ADDR,
+        'passed': bool(chance_result.get('passed', False)),
+        'reason': 'random_passed' if bool(chance_result.get('passed', False)) else 'random_rejected',
+        'availability_08032334': dict(availability),
+        'gate_state_0803eea8': int(gate_state),
+        'opposite_count_0200efb4': int(opposite_count),
+        'target_contact_0803dea8': None if target_contact is None else dict(target_contact),
+        'rng_call': dict(chance_result),
+    }
+
+
 def _try_battle_ai_gate_repair_0802542c(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
-    return _try_battle_ai_actor_command(
+    chance = _battle_ai_gate_repair_chance_0802542c(
+        state,
+        battle,
+        actor,
+        actor_unit,
+    )
+    if not bool(chance.get('passed', False)):
+        battle.last_ai_gate_repair_chance_0802542c = dict(chance)
+        return False
+    before_count = len(actions)
+    applied = _try_battle_ai_actor_command(
         state, battle, actor, actor_unit, side, round_no, actions,
         action_key='gate_repair',
         command_runner=gba_battle_gate_repair_shell,
@@ -3839,6 +4130,12 @@ def _try_battle_ai_gate_repair_0802542c(state: Any, battle: Any, actor: Any, act
         ladder_name=ladder_name,
         function_addr=GBA_BATTLE_AUTO_GATE_REPAIR_CHANCE_ADDR,
     )
+    battle.last_ai_gate_repair_chance_0802542c = dict(chance)
+    if applied and len(actions) > before_count:
+        detail = dict(dict(actions[-1]).get('detail', {}) or {})
+        detail['auto_gate_repair_chance_0802542c'] = dict(chance)
+        actions[-1]['detail'] = detail
+    return bool(applied)
 
 
 def _battle_ai_is_force_head_officer_08009040(state: Any, actor: Any) -> bool:
@@ -14033,6 +14330,7 @@ def _battle_ai_set_linked_root_readiness_0805b070(
     root_unit_id = -1
     if root_unit is not None:
         root_unit.runtime_readiness_byte = after
+        root_unit.movement = after
         root_unit_id = int(getattr(root_unit, 'id', -1))
     raw_sync = _battle_ai_patch_runtime_b_raw_field(
         state,
@@ -26001,12 +26299,43 @@ def _try_battle_ai_targeted_defection_08022ee4(state: Any, battle: Any, actor: A
 
 
 def _try_battle_ai_root_prechecks_08022fa8(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]]) -> bool:
-    if _try_battle_ai_self_preservation_08022b60(state, battle, actor, actor_unit, side, round_no, actions):
-        return True
-    if _try_battle_ai_current_cell_effect_escape_08022e78(state, battle, actor, actor_unit, side, round_no, actions):
-        return True
-    if _try_battle_ai_targeted_defection_08022ee4(state, battle, actor, actor_unit, side, round_no, actions):
-        return True
+    trace: list[dict[str, Any]] = []
+    for name, function_addr, runner in (
+        ('AUTO_SELF_PRESERVATION_PRECHECK', GBA_BATTLE_AUTO_SELF_PRESERVATION_PRECHECK_ADDR, _try_battle_ai_self_preservation_08022b60),
+        ('AUTO_CURRENT_CELL_EFFECT_ESCAPE_PRECHECK', GBA_BATTLE_AUTO_CURRENT_CELL_EFFECT_ESCAPE_PRECHECK_ADDR, _try_battle_ai_current_cell_effect_escape_08022e78),
+        ('AUTO_TARGETED_NEGAERI_PRECHECK', GBA_BATTLE_AUTO_TARGETED_DEFECTION_PRECHECK_ADDR, _try_battle_ai_targeted_defection_08022ee4),
+    ):
+        try:
+            returned = bool(
+                runner(
+                    state,
+                    battle,
+                    actor,
+                    actor_unit,
+                    side,
+                    round_no,
+                    actions,
+                )
+            )
+        except Exception as exc:
+            trace.append({
+                'name': str(name),
+                'function_addr': int(function_addr),
+                'raised': type(exc).__name__,
+                'returned_nonzero': None,
+            })
+            battle.last_ai_root_precheck_trace_08022fa8 = tuple(trace)
+            raise
+        trace.append({
+            'name': str(name),
+            'function_addr': int(function_addr),
+            'raised': None,
+            'returned_nonzero': bool(returned),
+        })
+        if returned:
+            battle.last_ai_root_precheck_trace_08022fa8 = tuple(trace)
+            return True
+    battle.last_ai_root_precheck_trace_08022fa8 = tuple(trace)
     return False
 
 
@@ -26104,17 +26433,45 @@ def _try_battle_ai_wait_08027b3c(state: Any, battle: Any, actor: Any, actor_unit
     ax, ay = _unit_xy(actor, actor_unit)
     actor_id = int(getattr(actor, 'id', -1))
     target_id = int(getattr(target, 'id', -1)) if target is not None else -1
-    readiness_before = int(getattr(actor, 'battle_runtime_b16', getattr(actor_unit, 'runtime_readiness_byte', 0)) or 0)
-    try:
-        actor.battle_runtime_b16 = 0
-    except Exception:
-        pass
-    if actor_unit is not None:
-        for attr in ('runtime_readiness_byte', 'movement'):
-            try:
-                setattr(actor_unit, attr, 0)
-            except Exception:
-                pass
+    readiness_before = int(
+        _battle_ai_linked_root_readiness_0805b044(
+            state,
+            battle,
+            actor,
+            actor_unit,
+        )
+    )
+    action_count_before = len(actions)
+    gate_repair_applied = _try_battle_ai_gate_repair_0802542c(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        side,
+        round_no,
+        actions,
+        ladder_name=ladder_name,
+        ladder_addr=ladder_addr,
+    )
+    readiness_write = _battle_ai_set_linked_root_readiness_0805b070(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        0,
+    )
+    if gate_repair_applied:
+        if len(actions) != action_count_before + 1:
+            raise RuntimeError('0x08027B3C gate-repair apply did not record exactly one action')
+        detail = dict(dict(actions[-1]).get('detail', {}) or {})
+        detail.update({
+            'wait_tail_addr_08027b3c': GBA_BATTLE_WAIT_ACTION_ADDR,
+            'wait_tail_gate_repair_attempted': True,
+            'wait_tail_gate_repair_applied': True,
+            'wait_tail_readiness_write_0805b070': dict(readiness_write),
+        })
+        actions[-1]['detail'] = detail
+        return True
     _record_action(actions, GbaBattleSceneAction(
         round_no=int(round_no),
         actor_id=actor_id,
@@ -26135,6 +26492,12 @@ def _try_battle_ai_wait_08027b3c(state: Any, battle: Any, actor: Any, actor_unit
             'battle_ai_action': 'wait_tail',
             'readiness_before': int(readiness_before),
             'readiness_after': 0,
+            'gate_repair_chance_0802542c': dict(
+                getattr(battle, 'last_ai_gate_repair_chance_0802542c', {}) or {}
+            ),
+            'wait_tail_gate_repair_attempted': True,
+            'wait_tail_gate_repair_applied': False,
+            'wait_tail_readiness_write_0805b070': dict(readiness_write),
         },
     ))
     return True
@@ -26158,8 +26521,14 @@ def _battle_ai_current_side_from_mode_0200f450_2(battle: Any, _unused_side: int)
 
 
 def _battle_ai_random_chance_08071468(chance: int) -> dict[str, Any]:
-    chance_i = max(0, min(100, int(chance)))
-    roll = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+    chance_i = int(chance)
+    if not 0 <= chance_i <= 100:
+        raise ValueError(f'0x08071468 chance must be in 0..100, got {chance_i}')
+    if not hasattr(rng, 'rand'):
+        raise ValueError('0x08071468 requires a materialized RNG')
+    roll = int(rng.rand(100))
+    if not 0 <= roll < 100:
+        raise ValueError(f'0x08071468 rand(100) returned invalid roll {roll}')
     return {
         'random_chance_addr': GBA_BATTLE_RANDOM_CHANCE_ADDR,
         'chance': int(chance_i),
@@ -26920,7 +27289,20 @@ def _try_battle_ai_commands(
 ) -> bool:
     if _try_battle_ai_root_prechecks_08022fa8(state, battle, actor, actor_unit, side, round_no, actions):
         return True
-    ladder_name, ladder_addr = _battle_ai_ladder_for_actor(side, actor)
+    root_dispatch = _battle_ai_root_ladder_dispatch_08022fa8(
+        state,
+        battle,
+        actor,
+        actor_unit,
+    )
+    if int(root_dispatch['current_side_0803ff80']) != int(side):
+        raise ValueError(
+            f'0x08022FA8 caller side {side} differs from current-mode side '
+            f'{root_dispatch["current_side_0803ff80"]}'
+        )
+    battle.last_ai_root_ladder_dispatch_08022fa8 = dict(root_dispatch)
+    ladder_name = str(root_dispatch['ladder_name'])
+    ladder_addr = int(root_dispatch['ladder_addr'])
     if ladder_name == 'DEF_TOP_LAST_WAIT_CHANCE':
         return _try_battle_ai_def_top_ladder_0802231c(
             state, battle, actor, actor_unit, side, round_no, actions,
@@ -26976,7 +27358,7 @@ def _try_battle_ai_commands(
             ty=ty,
             dist=dist,
         )
-    return _try_battle_ai_wait_08027b3c(state, battle, actor, actor_unit, side, round_no, actions, ladder_name=ladder_name, ladder_addr=ladder_addr, target=target)
+    raise RuntimeError(f'0x08022FA8 selected unknown ladder {ladder_name!r}')
 
 
 def _execute_actor_turn(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]]) -> bool:
@@ -27007,12 +27389,17 @@ def _execute_actor_turn(state: Any, battle: Any, actor: Any, actor_unit: Any, si
         )
         return bool(executed)
 
+    ax, ay = _unit_xy(actor, actor_unit)
     target_pack = _nearest_enemy(state, battle, actor, actor_unit, side)
     if target_pack is None:
-        return finish_actor_step(False)
-    target, target_unit, tx, ty = target_pack
-    ax, ay = _unit_xy(actor, actor_unit)
-    dist = int(gba_battle_hex_distance(ax, ay, tx, ty)) if gba_battle_route_valid_cell(ax, ay) else 999
+        target = None
+        target_unit = None
+        tx = -1
+        ty = -1
+        dist = 999
+    else:
+        target, target_unit, tx, ty = target_pack
+        dist = int(gba_battle_hex_distance(ax, ay, tx, ty)) if gba_battle_route_valid_cell(ax, ay) else 999
     executed = bool(_try_battle_ai_commands(
         state,
         battle,

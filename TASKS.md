@@ -30,15 +30,16 @@
 
 ## 当前迭代
 
-- 主要边界：从 `0x08022FA8` battle root strategy ladder 开始，闭合各 action-class
-  precheck、五条 `_LAST_WAIT_CHANCE` 与最终 wait/action-end 的真实选择优先级；本轮不扩写
-  move/target scoring 下层公式。
-- 必需证据：完整 body、direct caller、逐 call-site BL、literal/table；逐分支记录入口参数、
-  runtime-A/B 与 battle scratch 读取、返回值、RNG 次序、下层失败去向以及 unit/mode/round
-  是否结束。必须明确普通攻击、移动、攻门、计略、撤退和待机之间的原生先后关系。
-- 预计修改：只接入有直接证据的 ladder gate 和已闭合 action apply；缺少原生下层返回时
-  严格要求显式输入或报错，不得默认目标、改走其他命令或添加 fallback。
-- 验证：focused root-ladder/action-priority raw matrix、完整 battle gameplay、Q09、war-launch
+- 主要边界：闭合 `0x08026BA0` move-and-contact wrapper 及其直接使用的
+  `0x080248E4/0x08024A5C/0x08024ACC` 目标/压力选择边界，确定从 ladder 目标输入到
+  移动格、接触对象和返回值的完整参数桥；本轮不扩写其他计略 picker。
+- 必需证据：完整 body、direct caller、逐 call-site BL、literal/callback table；逐分支记录
+  selected/current-primary/opposite-primary、mode/side、runtime-A/B、battle scratch、route-work、
+  候选顺序、评分、tie-break、RNG、移动/接触 apply 和失败返回。必须区分无目标、无路径、
+  目标已失效、移动成功但未接触、接触攻击成功与下层显式失败。
+- 预计修改：只实现 ROM 直接证明的 candidate/score/route/apply 桥；不得以最近敌军、最短
+  hex 距离、固定一步或普通攻击补足缺失目标，不得吞异常后改走 wait。
+- 验证：focused move/target-score raw matrix、完整 battle gameplay、Q09、war-launch
   matrix、save/schema、source-only compile/import/entrypoint、package reproducibility 和四语言
   battle flow/save-load；同步唯一技术事实源、状态与交接文档。
 
@@ -108,13 +109,14 @@ scenario random setup，不是 candidate table。
 
 ### 闭合战场 COM 决策
 
-状态：子系统级开放。
+状态：根 action-class priority 已闭合；移动/目标评分等下层仍使子系统级开放。
 
 所需工作：
 
 - `SET_TURNTBL -> current-mode auto/delegated runner` 的模式顺序、候选稳定降序、
   skip gate 和 readiness action-end 已闭合；继续闭合其余 `HCOM_SYORI` 外层尾部。
-- 重建 action class 的选择与优先级。
+- 保持 `0x08022FA8` 三颗 precheck、class/primary 分流和五条 ladder 的已闭合顺序；
+  继续收口各 wrapper 的候选、评分与 apply 返回。
 - 重建移动目的地与路线评分。
 - 重建攻击、计略目标选择和 tie-break。
 - 重建撤退、待机、失败和 battle-end 分支。
@@ -554,6 +556,20 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   ruler/ring 短路顺序严格读取 0x1F8/0x64 raw work，只写 `[5]/[6]`，零 RNG、零
   route-work，并接入 `0x08023562`、BC54、BD8C、`0x0804CE30`。selector `4` 只标记
   `0x080506E4` continuation pending。
+- `0x08022FA8` 根策略与五条 `_LAST_WAIT_CHANCE` 已在 wrapper-return 边界闭合：
+  六段完整 body SHA、逐 call-site BL 与唯一 direct caller 均已固定；前三颗 precheck
+  按 `0x08022B60 -> 0x08022E78 -> 0x08022EE4` 短路。`0x0805C598`
+  只让 battle class `0/3` 进入 TOP/ZAKO，class `1/2/4/5` 进入 SUP_OTHER；
+  TOP/ZAKO 只比较 selected id 与 `0x0200EFBC`，不使用 linked-root identity。
+  正常候选/gate/command 返回失败才沿 ladder 继续；缺失 raw、非法返回或 Python 异常
+  直接上抛，不转换为 wait。无敌军目标仍进入 root，随后按原生失败链到
+  `0x08027B3C`；异常不执行 unit action-end。
+- `0x08027B3C` COM wait tail 已闭合：完整 body、三个 BL、11 个 direct caller、
+  `0x0802542C -> 可选 0x080323C4 -> 必做 0x0805B070(selected,0)` 顺序均已固定。
+  `0x0802542C` 的 `0x08032334`、gate state、single-opponent `0x0803DEA8`
+  contact 和一次 `0x08071468(100-gate)` RNG gate 已接入；前置失败零 RNG。最终
+  readiness 同步 BattleUnit、officer runtime-B record 与中央表 `+0x16=0`，修门成功
+  不追加伪 wait action。
 - `0x0804BD8C -> 0x0803090C` 空格移动最终 tail 已闭合：1592-byte body、57 个
   Thumb BL、两个 direct caller、chooser overlay 与 normal executor 各 20 次
   `rand(6)`、direct executor 零 RNG、route score/work/reverse-direction 驻留、
@@ -633,7 +649,9 @@ battle blocked-city restore 0x080AA514/0x080AA790/0x080414EC/0x080476C0/0x0804AA
 battle player normal-retreat 0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC ROM/control/write/raw focused audit: OK
 battle duel result bridge 0x0802B300/0x08046C14/0x08007C64/0x0805F198 draw, ordinary, linked-member and force-head raw matrix: OK
 battle non-head direct-bit20 stable-head invariant 0x080B7FAC/0x0805A924/0x0804822C/0x08049100/0x08047FCC/0x08047770 + 17 E788 actor sources + eight 0x0805BF08 writers + zero-troop Unicorn traces + synthetic invalid-state atomic reject: OK
-battle gameplay audit: 100/100 OK
+battle root 0x08022FA8 + five ladders full body/BL/direct-callers + class/primary dispatch + precheck short-circuit: OK
+battle strict target/command exception propagation + no-target root/action-end + 0x08027B3C wait/repair/readiness raw diff: OK
+battle gameplay audit: 103/103 OK
 battle AI regression: cases=11/11, entries=6/6 OK, actions=30 attacks=22; manifest=010a03bc8a669e18da9c7e291fce6f924c3b1b29bc11ff14d1992c6892f4f7fa
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
@@ -655,7 +673,7 @@ no-city、selected-city、support/result、人工取消和 supply apply 逐类 m
 读取与并列候选 compare/reload 调用顺序为 `OK`；高层决斗 result bridge 的 draw、
   ordinary `(1,1)`、category-7 ordinary/member/force-head raw matrix 为 `OK`；ordinary
   self-root direct-bit20 stable-head invariant 的 caller/writer/deployment/Unicorn matrix 也为
-  `OK`；battle gameplay 100 项连续全部通过；Q09 cases `11/11`、manifest entries `6/6`；war launch matrix
+  `OK`；battle gameplay 103 项连续全部通过；Q09 cases `11/11`、manifest entries `6/6`；war launch matrix
 `checked=210`；strict save/schema `4/4`；四语言 interactive flow 与 battle save/load
 `OK`；tracked Python in-memory compile `110/110`；package reproducibility `4/4`。
 `battle_init_smoke()` 当前在既有 `city_toboku and city_sanzoku` 必填边界失败；
@@ -689,7 +707,8 @@ package manifest regression: OK, scripts=68, expected=4/4; zip_size=3197633; zip
 source-only py_compile: 68/68
 source-only package import: 68/68
 source-only entrypoints: 13/19
-war-flow UI audit: OK, four languages; fixture object/raw city-resource mirrors synchronized
+war-flow UI audit: FAILED at chs war_launch_result pending marker
+  battle_resource_surface.terrain_summary.initial_weather_seed_pending
 battle UI audit: FAILED at chs direct-wrapper fire_stratagem (isolated fixture candidates=6; full-order candidates=0)
 four-language interactive flow / four-language battle save-load: OK
 player/support retreat 0x08057F54/0x0805815C/0x08058E28 focused audit: OK
