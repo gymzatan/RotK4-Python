@@ -11946,10 +11946,25 @@ show_label("MOVE_TO_ESC_CHKMOVE")
 return 0x08030F44(x, y)
 ```
 
-        - 也就是说：
-          - ROM 流程本身已按上式固定；当前 Python `_try_battle_ai_move_to_escape_08025f30`
-            仍使用旧 `_best_step_away_from` 与 readiness refresh，尚未接入这条原生 atlas/
-            step-cost 链，不能把 self-preservation/escape 宣称为可执行闭合。
+        - 输入、方向表与状态所有权现已闭合：
+          - 本体无参数，行动者只读全局 `0x0200FA3C`；压力 picker 的目标只属于上层
+            decision trace，不是 `0x08025F30` 的输入，也不参与距离或方向评分。
+          - `0x08023A4C` 在早停未命中时无条件执行，按 `rand(6)` 的首次空 slot 顺序把
+            `1..6` 写入 `0x0200EFD0..0x0200EFD5`；不是只在无风时调用。
+          - 首轮从随机 row 0 扫描；第一个通过的 `move_code` 被固定为
+            `best_move_code`，后续每步都读取 `0x0200EFD0 + best_move_code*6`，不会按
+            压力目标、风向或后来接受的方向再次改 row。
+          - `remaining_move` 是栈内局部 byte，只由 linked-root `runtime-B+0x16` 初始化，
+            再经 `0x08071194` 饱和减每步成本；wrapper 不刷新、不补足也不回写 readiness。
+          - wrapper 自身除 row 0 外不写 runtime-A、runtime-B、位置、朝向或 route-work；
+            目标变化后才显示 `0x080D9714 / MOVE_TO_ESC_CHKMOVE` 并调用
+            `0x08030F44(x,y)`。坐标、readiness、action-ended 与 route-work 的实际变化
+            全归下层 executor，返回值也原样透传；无方向、最终坐标未变或 executor 失败
+            均返回 `0`，不进入另一移动或待机 fallback。
+          - Python `_battle_ai_move_to_escape_08025f30` 已按这条链执行；旧
+            `_best_step_away_from` 与 readiness refresh 已删除。generic `0x08030F44`
+            成功 fixture 只改变 selected runtime-B 表的 `+0x0A/+0x0B/+0x16/+0x1A`，
+            runtime-A 与 `0x02013500` 不变，route builder 的 work 被保留而非清理。
       - `0x080259EC(cur_x, cur_y, move_code, remain_cap)` = escape-move step-cost / accept gate
         - exact flow：
 
@@ -11991,6 +12006,26 @@ if 0x0804D5F8(next_x, next_y, 0) != 0:
 
 return step_cost
 ```
+        - ROM/static 证据：
+          - `0x080259EC..0x08025BC0` 共 `0x1D4` bytes，SHA-256
+            `21ebb7ff0fe3d7977829b8ea7cdee599922e89b2a8108f216a34622529248fb8`；唯一
+            direct caller 为 `0x08025FE4`。四个参数分别从 `r0/r1/r2/r3` 进入并先截为
+            `u8 cur_x/cur_y/move_code/remain_cap`，返回 `u8 cost/0xFF`。
+          - 其 11 个 BL 依次为 `0x0803F7B8, 0x0805A738, 0x0805A75C,
+            0x0803E8EC, 0x0803DF98, 0x0805C68C, 0x0803EC88, 0x0805BA64,
+            0x0805C6D0, 0x0802E2A4, 0x0804D5F8`。
+          - `0x08025F30..0x080260CC` 共 `0x19C` bytes，SHA-256
+            `f8737562c7bb5ba63b7ac052509427384b242deacdcd3825bf7bb0edcdd3317b`；九个
+            direct callers 为 `0x08022360/0x080223BE/0x08022514/0x08022824/
+            0x08022D54/0x08022D7A/0x08022DA2/0x08022DF0/0x08022E0A`。
+          - 其 12 个 BL 依次为 `0x0803EF78, 0x0805C614, 0x08023A4C,
+            0x0805A780, 0x0805B044, 0x080259EC, 0x0803F7B8, 0x08071194,
+            0x0805A738, 0x0805A75C, 0x08070924, 0x08030F44`；literal 分别锁定
+            `0x0200FA3C`、`0x0200EFD0` 与 `0x080D9714`。
+        - focused matrix 已覆盖投影失败、selected 同格、cell bitmap、敌方占位、友方
+          占位 `+1`、terrain `5` 骑兵、terrain `0x0F` gate、cost `0xFF`、成本超过
+          remaining、`0x0804D5F8` 敌邻接、早停零 RNG、随机 row、首方向冻结、多步停止、
+          无合法方向、executor `0/1` 返回和完整 runtime-A/B/global/route-work 差分。
       - `0x08025BC0(target, move_ctx)` = shared `MOVE_TO_ATACK_CHKMOVE` chooser
         - 目前已确认的 direct callers 有：
           - `0x08026A20`
@@ -17803,6 +17838,7 @@ selected_strength < min(nearby_enemy_pressure(commander_adjusted), 500)
 
 它们直接被：
 
+- `0x08025F30()`（escape route；早停未命中时无条件随机 row 0）
 - `0x080260CC()`（auto-strategy movement / relocation selector）
 - `0x0802709C(mode)`（auto 火計 placement wrapper）
 
@@ -19945,9 +19981,11 @@ GBA ROM instead of Python-side procedural shells.
   根调度只接受 scratch `0x0200EFBE`，不再寻找最近敌军。focused raw diff 固定
   runtime-B `+0x0A/+0x0B/+0x16/+0x1A` 写入、runtime-A/global 不变与 route-work
   保留；friend-side `0x08026EC4` 双角色 wrapper 也已接入，ROM-anchored battle
-  gameplay 当前为 `107/107`。
-- 战场 COM 仍未整体闭合：`0x08025F30` 仍未执行原生 escape atlas/step-cost 链，
-  其余攻击/计略 picker 和上层结束语义仍开放。Q09 保持红色，当前实际为命令用例
+  gameplay 当前为 `108/108`。escape `0x08025F30` 也已执行原生
+  `0x08023A4C -> 0x0200EFD0 -> 0x080259EC -> 0x08030F44` 链，不再使用压力目标
+  距离或 readiness refresh。
+- 战场 COM 仍未整体闭合：`0x080260CC` relocation apply、其余攻击/计略 picker 和
+  上层结束语义仍开放。Q09 保持红色，当前实际为命令用例
   `11/11`、scene actions `30`、attacks `0`。该双单位 TOP/TOP 场景不调用
   `0x08026EC4`；首个 `defection` 的直接来源是已建模的根前检
   `0x08022EE4 -> 0x08031CA8` promise-broken 分支，后续 move/wait 来自

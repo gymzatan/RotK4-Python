@@ -916,7 +916,9 @@ GBA_BATTLE_MOVE_CONTACT_ROM_BODY_SHA256 = {
     "08025738_moveforrakuseki": (0x08025738, 0x0802583C, "4d9e365a62408e3fdca5187de8aeccf0388bac78ad96614f14907df8451b6d5f"),
     "0802583C_moveformonatk": (0x0802583C, 0x08025968, "f6240efe971f158c69b58ffd7d58c3e769f3b323325b07c53a08bab11dca01f7"),
     "08025968_movefortouseki": (0x08025968, 0x080259EC, "4cddfc9bb7280e42eedd375c54d08ef4b30f70272fd80198cfcd88102610ff3f"),
+    "080259EC_escape_step_cost": (0x080259EC, 0x08025BC0, "21ebb7ff0fe3d7977829b8ea7cdee599922e89b2a8108f216a34622529248fb8"),
     "08025BC0_move_to_contact_selector": (0x08025BC0, 0x08025F30, "6eb89b746a881ccd8cb910f28197bd876c3f2dabeecb21f092a7ce1a6a1fb59e"),
+    "08025F30_move_to_escape_full": (0x08025F30, 0x080260CC, "f8737562c7bb5ba63b7ac052509427384b242deacdcd3825bf7bb0edcdd3317b"),
     "08026294_gate_assault_wrapper": (0x08026294, 0x0802646C, "5718eab1aad2050b2ffae02cc10fe6f4933225851b85a469fbbdfc7ace20f232"),
     "08026BA0_move_and_contact_wrapper": (0x08026BA0, 0x08026EC4, "0d1f9a2293504696633aba89e5efe1bd1e1f44039a2e3d5d9b5006ae48ebf942"),
     "08026EC4_friend_mirrored_wrapper": (0x08026EC4, 0x0802709C, "4585080e2edfebbbd2791df3d2195b4d045af99b48a3bb5483fe9d692c3afd97"),
@@ -927,6 +929,22 @@ GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
     0x080248E4: ((0x080248FC, 0x0805ACF8), (0x0802490E, 0x08023B54)),
     0x08024A5C: ((0x08024A86, 0x0803FF80), (0x08024AB4, 0x08023B54)),
     0x08024ACC: ((0x08024AF0, 0x08023B54),),
+    0x080259EC: (
+        (0x08025A32, 0x0803F7B8), (0x08025A4A, 0x0805A738),
+        (0x08025A62, 0x0805A75C), (0x08025A86, 0x0803E8EC),
+        (0x08025AA0, 0x0803DF98), (0x08025ABE, 0x0805C68C),
+        (0x08025AEC, 0x0803EC88), (0x08025B06, 0x0805BA64),
+        (0x08025B2C, 0x0805C6D0), (0x08025B4A, 0x0802E2A4),
+        (0x08025B98, 0x0804D5F8),
+    ),
+    0x08025F30: (
+        (0x08025F36, 0x0803EF78), (0x08025F48, 0x0805C614),
+        (0x08025F5C, 0x08023A4C), (0x08025F68, 0x0805A780),
+        (0x08025F7C, 0x0805B044), (0x08025FE4, 0x080259EC),
+        (0x08026002, 0x0803F7B8), (0x0802600E, 0x08071194),
+        (0x0802606C, 0x0805A738), (0x08026084, 0x0805A75C),
+        (0x080260A0, 0x08070924), (0x080260AE, 0x08030F44),
+    ),
     0x08026BA0: (
         (0x08026BAA, 0x080266E8), (0x08026BC0, 0x0805BB40), (0x08026BD6, 0x08025968),
         (0x08026BF2, 0x0805BB6C), (0x08026BFE, 0x0803F000), (0x08026C10, 0x0805BC24),
@@ -957,6 +975,23 @@ GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
         (0x08027074, 0x08070924), (0x08027082, 0x08028CF0),
     ),
 }
+
+GBA_BATTLE_ESCAPE_DIRECT_CALLERS = {
+    0x080259EC: (0x08025FE4,),
+    0x08025F30: (
+        0x08022360, 0x080223BE, 0x08022514,
+        0x08022824, 0x08022D54, 0x08022D7A,
+        0x08022DA2, 0x08022DF0, 0x08022E0A,
+    ),
+}
+
+GBA_BATTLE_ESCAPE_LITERAL_WORDS = (
+    (0x08025F58, 0x0200FA3C),
+    (0x08025FB8, 0x0200FA3C),
+    (0x08025FBC, 0x0200EFD0),
+    (0x08026098, 0x0200FA3C),
+    (0x080260BC, 0x080D9714),
+)
 
 GBA_BATTLE_FRIEND_MIRRORED_DIRECT_CALLERS = (
     0x080225DC,
@@ -2504,6 +2539,8 @@ def audit_battle_com_rom_function_anchors() -> None:
         0x080248E4: 0x08024934,
         0x08024A5C: 0x08024ACC,
         0x08024ACC: 0x08024B18,
+        0x080259EC: 0x08025BC0,
+        0x08025F30: 0x080260CC,
         0x08026BA0: 0x08026EC4,
         0x08026EC4: 0x0802709C,
     }
@@ -2513,6 +2550,28 @@ def audit_battle_com_rom_function_anchors() -> None:
             raise AssertionError(
                 f"0x{start_addr:08X} move/contact BL order mismatch: "
                 f"{actual_calls} != {expected_calls}"
+            )
+    escape_callers: dict[int, list[int]] = {
+        target: [] for target in GBA_BATTLE_ESCAPE_DIRECT_CALLERS
+    }
+    for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2):
+        target = _thumb_bl_target(rom, call_site)
+        if target in escape_callers:
+            escape_callers[int(target)].append(int(call_site))
+    for target, expected_callers in GBA_BATTLE_ESCAPE_DIRECT_CALLERS.items():
+        actual_callers = tuple(escape_callers[target])
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} escape direct callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
+            )
+    for literal_addr, expected_value in GBA_BATTLE_ESCAPE_LITERAL_WORDS:
+        offset = int(literal_addr) - GBA_ROM_BASE
+        actual_value = int.from_bytes(rom[offset:offset + 4], 'little')
+        if actual_value != int(expected_value):
+            raise AssertionError(
+                f"0x{literal_addr:08X} escape literal mismatch: "
+                f"0x{actual_value:08X} != 0x{int(expected_value):08X}"
             )
     root_ladder_callers: dict[int, list[int]] = {
         target: [] for target in GBA_BATTLE_ROOT_LADDER_DIRECT_CALLERS
@@ -11242,9 +11301,6 @@ def audit_root_precheck_self_preservation_escape() -> None:
         troops=100,
         unit_type=1,
     )
-    before_x, before_y = int(fx.target_unit.x), int(fx.target_unit.y)
-    threat_x, threat_y = int(fx.actor_unit.x), int(fx.actor_unit.y)
-    before_dist = int(gba_battle_hex_distance(before_x, before_y, threat_x, threat_y))
     output = cmd_gba_battle_end_round(fx.state, [int(fx.battle.attacker_force_id)])
     record = getattr(fx.state, "gba_last_battle_scene_loop", {})
     actions = tuple(dict(action) for action in tuple(record.get("actions", ()) or ()) if isinstance(action, dict))
@@ -11265,10 +11321,259 @@ def audit_root_precheck_self_preservation_escape() -> None:
         raise AssertionError(f"self-preservation did not record 0x08024ACC pressure picker\n{detail}")
     if int(detail.get("gba_strategy_function_addr", 0) or 0) != GBA_BATTLE_AUTO_MOVE_TO_ESCAPE_ADDR:
         raise AssertionError(f"self-preservation did not record 0x08025F30 move-to-escape\n{detail}")
-    after_x, after_y = int(action.get("to_x", -1)), int(action.get("to_y", -1))
-    after_dist = int(gba_battle_hex_distance(after_x, after_y, threat_x, threat_y))
-    if after_dist <= before_dist:
-        raise AssertionError(f"move_to_escape did not increase distance from pressure target\n{detail}")
+    escape = dict(detail.get("escape_route_08025f30", {}) or {})
+    randomize = dict(escape.get("direction_row_randomize_08023a4c", {}) or {})
+    if (
+        int(randomize.get("randomize_addr", 0)) != 0x08023A4C
+        or int(escape.get("step_cost_addr", 0)) != 0x080259EC
+        or int(escape.get("auto_move_executor_addr", 0)) != 0x08030F44
+        or int(escape.get("return_value", 0)) == 0
+        or not tuple(escape.get("iterations", ()) or ())
+        or not bool(detail.get("pressure_is_logging_metadata_not_08025f30_input", False))
+    ):
+        raise AssertionError(f"self-preservation did not expose the exact 0x08025F30 route/apply bridge\n{detail}")
+
+
+def audit_battle_ai_escape_step_cost_and_route_080259ec_08025f30() -> None:
+    class FixedSlots:
+        def __init__(self, slots: tuple[int, ...] = (0, 1, 2, 3, 4, 5)) -> None:
+            self.slots = tuple(int(value) for value in slots)
+            self.index = 0
+
+        def rand(self, upper: int) -> int:
+            if int(upper) != 6:
+                raise AssertionError(f"0x08023A4C requested unexpected RNG upper {upper}")
+            if self.index >= len(self.slots):
+                raise AssertionError("0x08023A4C consumed more fixed slots than supplied")
+            value = int(self.slots[self.index])
+            self.index += 1
+            return value
+
+    def set_cell_bit(battle: Any, x: int, y: int) -> None:
+        raw = bytearray((GBA_BATTLE_CELL_COUNT + 7) // 8)
+        index = gba_battle_cell_index(int(x), int(y))
+        raw[index // 8] |= 1 << (index % 8)
+        battle.battle_cell_bitmap = bytes(raw)
+
+    # 0x080259EC exact rejection order and same-side occupied +1 cost.
+    base = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(base.battle, 0)
+    accepted = battle_loop_module._battle_ai_escape_step_cost_080259ec(
+        base.state, base.battle, base.actor, base.actor_unit, 6, 4, 6, 8
+    )
+    if int(accepted.get("return_value", 0xFF)) != 3 or str(accepted.get("reason", "")) != "ok":
+        raise AssertionError(f"0x080259EC empty-cell cost drifted\n{accepted}")
+    same_cell = battle_loop_module._battle_ai_escape_step_cost_080259ec(
+        base.state, base.battle, base.actor, base.actor_unit, 6, 4, 0, 8
+    )
+    if str(same_cell.get("reason", "")) != "projected_cell_is_current_selected_xy":
+        raise AssertionError(f"0x080259EC did not reject the selected cell before occupancy\n{same_cell}")
+    projected = gba_battle_project_neighbor(bytes(base.battle.terrain_low_layer), 6, 4, 6, mode=0)
+    set_cell_bit(base.battle, int(projected["x"]), int(projected["y"]))
+    bitmap = battle_loop_module._battle_ai_escape_step_cost_080259ec(
+        base.state, base.battle, base.actor, base.actor_unit, 6, 4, 6, 8
+    )
+    if str(bitmap.get("reason", "")) != "0x0803E8EC_cell_bit_set":
+        raise AssertionError(f"0x080259EC bitmap rejection drifted\n{bitmap}")
+
+    enemy = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(enemy.battle, 0)
+    enemy_occupied = battle_loop_module._battle_ai_escape_step_cost_080259ec(
+        enemy.state, enemy.battle, enemy.actor, enemy.actor_unit, 6, 4, 4, 8
+    )
+    if str(enemy_occupied.get("reason", "")) != "0x0805C68C_opposite_side_occupant":
+        raise AssertionError(f"0x080259EC enemy occupant rejection drifted\n{enemy_occupied}")
+
+    friend = _new_fixture(attacker_count=2)
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(friend.battle, 0)
+    friend_officer, friend_unit = friend.attackers[1]
+    _place_unit(friend.state, friend_officer, friend_unit, 5, 3, troops=700, unit_type=0)
+    friendly_occupied = battle_loop_module._battle_ai_escape_step_cost_080259ec(
+        friend.state, friend.battle, friend.actor, friend.actor_unit, 6, 4, 6, 8
+    )
+    if (
+        int(friendly_occupied.get("return_value", 0xFF)) != 4
+        or int(friendly_occupied.get("same_side_occupied_penalty", 0)) != 1
+        or int(dict(friendly_occupied.get("side_predicate_0805c68c", {})).get("return_value", -1)) != 0
+    ):
+        raise AssertionError(f"0x080259EC same-side occupied penalty drifted\n{friendly_occupied}")
+
+    cavalry = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(cavalry.battle, 0)
+    _place_unit(cavalry.state, cavalry.actor, cavalry.actor_unit, 6, 4, troops=700, unit_type=1)
+    low = bytearray(bytes(cavalry.battle.terrain_low_layer))
+    low[gba_battle_cell_index(5, 3)] = 5
+    cavalry.battle.terrain_low_layer = bytes(low)
+    cavalry_reject = battle_loop_module._battle_ai_escape_step_cost_080259ec(
+        cavalry.state, cavalry.battle, cavalry.actor, cavalry.actor_unit, 6, 4, 6, 8
+    )
+    if str(cavalry_reject.get("reason", "")) != "terrain_5_rejects_0x0805BA64_cavalry":
+        raise AssertionError(f"0x080259EC cavalry/terrain-5 rejection drifted\n{cavalry_reject}")
+
+    special = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(special.battle, 0)
+    city_work = bytearray(bytes(special.battle.gba_current_city_work_raw))
+    city_work[0x10] = 1
+    special.battle.gba_current_city_work_raw = bytes(city_work)
+    low = bytearray(bytes(special.battle.terrain_low_layer))
+    low[gba_battle_cell_index(5, 3)] = 0x0F
+    special.battle.terrain_low_layer = bytes(low)
+    special_reject = battle_loop_module._battle_ai_escape_step_cost_080259ec(
+        special.state, special.battle, special.actor, special.actor_unit, 6, 4, 6, 8
+    )
+    if str(special_reject.get("reason", "")) != "terrain_0x0f_requires_0x0805C6D0":
+        raise AssertionError(f"0x080259EC terrain-0x0F rejection drifted\n{special_reject}")
+
+    blocked = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(blocked.battle, 0)
+    low = bytearray(bytes(blocked.battle.terrain_low_layer))
+    low[gba_battle_cell_index(5, 3)] = 0x0E
+    blocked.battle.terrain_low_layer = bytes(low)
+    blocked_cost = battle_loop_module._battle_ai_escape_step_cost_080259ec(
+        blocked.state, blocked.battle, blocked.actor, blocked.actor_unit, 6, 4, 6, 8
+    )
+    if str(blocked_cost.get("reason", "")) != "0x0802E2A4_blocked_cost_0xff":
+        raise AssertionError(f"0x080259EC blocked-cost rejection drifted\n{blocked_cost}")
+    insufficient = battle_loop_module._battle_ai_escape_step_cost_080259ec(
+        blocked.state, blocked.battle, blocked.actor, blocked.actor_unit, 6, 4, 5, 2
+    )
+    if str(insufficient.get("reason", "")) != "total_cost_gt_remaining_u8":
+        raise AssertionError(f"0x080259EC remaining-capacity rejection drifted\n{insufficient}")
+
+    adjacent = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(adjacent.battle, 0)
+    enemy_neighbor = battle_loop_module._battle_ai_escape_step_cost_080259ec(
+        adjacent.state, adjacent.battle, adjacent.actor, adjacent.actor_unit, 6, 4, 3, 8
+    )
+    if (
+        str(enemy_neighbor.get("reason", "")) != "0x0804D5F8_enemy_neighbor_count_nonzero"
+        or int(dict(enemy_neighbor.get("enemy_neighbor_count_0804d5f8", {})).get("return_value", 0)) == 0
+    ):
+        raise AssertionError(f"0x080259EC enemy-neighbor rejection drifted\n{enemy_neighbor}")
+
+    # The special-map/current-cell rejection short-circuits before 0x08023A4C.
+    early = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(early.battle, 0)
+    city_work = bytearray(bytes(early.battle.gba_current_city_work_raw))
+    city_work[0x0C] = 0x13
+    city_work[0x10] = 1
+    early.battle.gba_current_city_work_raw = bytes(city_work)
+    set_cell_bit(early.battle, int(early.actor_unit.x), int(early.actor_unit.y))
+    atlas_before = tuple(tuple(row) for row in early.battle.direction_priority_atlas)
+    early_rng = FixedSlots()
+    early_result = battle_loop_module._battle_ai_move_to_escape_08025f30(
+        early.state, early.battle, early.actor, early.actor_unit, rng_like=early_rng
+    )
+    if (
+        int(early_result.get("return_value", -1)) != 0
+        or early_rng.index != 0
+        or tuple(tuple(row) for row in early.battle.direction_priority_atlas) != atlas_before
+        or str(early_result.get("reason", "")) != "special_map_current_cell_effect_reject_before_rng"
+    ):
+        raise AssertionError(f"0x08025F30 early short-circuit consumed RNG or changed the atlas\n{early_result}")
+
+    # Row0 is always randomized; the first accepted code freezes the later row.
+    route = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(route.battle, 0)
+    route.battle.terrain_low_layer = bytes([1] * GBA_BATTLE_CELL_COUNT)
+    _place_unit(route.state, route.actor, route.actor_unit, 5, 5, troops=700, unit_type=0)
+    _place_unit(route.state, route.target, route.target_unit, 15, 5, troops=700, unit_type=0)
+    runtime_a_before = bytes(getattr(route.state, "gba_officer_runtime_a_table_raw", b"") or b"")
+    runtime_b_before = bytes(route.state.gba_officer_runtime_b_table_raw)
+    global_before = bytes(getattr(route.state, "gba_global_02013500_raw", b"") or b"")
+    route_before = tuple(getattr(route.battle, "route_score_grid", ()) or ())
+    fixed = FixedSlots((5, 4, 3, 2, 1, 0))
+    routed = battle_loop_module._battle_ai_move_to_escape_08025f30(
+        route.state, route.battle, route.actor, route.actor_unit, rng_like=fixed
+    )
+    iterations = tuple(dict(row) for row in tuple(routed.get("iterations", ()) or ()))
+    row_indices = tuple(int(row.get("row_index_from_frozen_move_code", -1)) for row in iterations)
+    accepted_codes = tuple(int(row.get("accepted_move_code", -1)) for row in iterations if bool(row.get("accepted", False)))
+    if (
+        int(routed.get("return_value", 0)) != 1
+        or fixed.index != 6
+        or tuple(route.battle.direction_priority_atlas[0]) != (6, 5, 4, 3, 2, 1)
+        or row_indices != (0, 6, 6)
+        or accepted_codes != (6, 6)
+        or int(routed.get("frozen_move_code", 0)) != 6
+        or int(routed.get("readiness_0805b044_entry", -1)) != 8
+        or int(routed.get("readiness_before_executor_0805b044", -1)) != 8
+        or int(routed.get("route_remaining_final", -1)) != 2
+        or (int(route.actor_unit.x), int(route.actor_unit.y)) != (3, 4)
+        or int(route.actor.battle_runtime_b16) != 0
+        or (int(route.actor.battle_runtime_flags1a) & 0x80) == 0
+    ):
+        raise AssertionError(f"0x08025F30 row freeze/readiness/apply contract drifted\n{routed}")
+    runtime_b_after = bytes(route.state.gba_officer_runtime_b_table_raw)
+    changed_b = tuple(index for index, pair in enumerate(zip(runtime_b_before, runtime_b_after)) if pair[0] != pair[1])
+    actor_base = (int(route.actor.id) - 1) * 0x1C
+    expected_b = tuple(actor_base + offset for offset in (0x0A, 0x0B, 0x16, 0x1A))
+    move_result = dict(routed.get("move_result_08030f44", {}) or {})
+    move_apply = dict(move_result.get("move_result", {}) or {})
+    route_write = dict(move_apply.get("route_state_write", {}) or {})
+    if (
+        changed_b != expected_b
+        or bytes(getattr(route.state, "gba_officer_runtime_a_table_raw", b"") or b"") != runtime_a_before
+        or bytes(getattr(route.state, "gba_global_02013500_raw", b"") or b"") != global_before
+        or tuple(getattr(route.battle, "route_score_grid", ()) or ()) == route_before
+        or not bool(route_write.get("route_builder_called", False))
+        or bool(route_write.get("route_work_cleanup_executed", True))
+    ):
+        raise AssertionError(
+            f"0x08025F30/0x08030F44 runtime-A/B/global/route-work diff drifted: {changed_b}\n{routed}"
+        )
+
+    # No valid step still consumes only 0x08023A4C and never calls 0x08030F44.
+    no_route = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(no_route.battle, 0)
+    low = bytearray([0x0E] * GBA_BATTLE_CELL_COUNT)
+    low[gba_battle_cell_index(int(no_route.actor_unit.x), int(no_route.actor_unit.y))] = 1
+    no_route.battle.terrain_low_layer = bytes(low)
+    no_route_rng = FixedSlots()
+    original_executor = battle_loop_module._battle_ai_auto_move_executor_08030f44
+    try:
+        def forbidden_executor(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
+            raise AssertionError("0x08025F30 called 0x08030F44 without an accepted route")
+
+        battle_loop_module._battle_ai_auto_move_executor_08030f44 = forbidden_executor
+        no_route_result = battle_loop_module._battle_ai_move_to_escape_08025f30(
+            no_route.state, no_route.battle, no_route.actor, no_route.actor_unit, rng_like=no_route_rng
+        )
+    finally:
+        battle_loop_module._battle_ai_auto_move_executor_08030f44 = original_executor
+    if (
+        int(no_route_result.get("return_value", -1)) != 0
+        or no_route_rng.index != 6
+        or str(no_route_result.get("reason", "")) != "no_accepted_route_or_final_xy_unchanged"
+    ):
+        raise AssertionError(f"0x08025F30 no-route branch drifted\n{no_route_result}")
+
+    # A lower executor failure is returned unchanged; the wrapper does not invent recovery.
+    failed_apply = _new_fixture()
+    battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(failed_apply.battle, 0)
+    failed_apply.battle.terrain_low_layer = bytes([1] * GBA_BATTLE_CELL_COUNT)
+    _place_unit(failed_apply.state, failed_apply.actor, failed_apply.actor_unit, 5, 5, troops=700, unit_type=0)
+    _place_unit(failed_apply.state, failed_apply.target, failed_apply.target_unit, 15, 5, troops=700, unit_type=0)
+    failed_rng = FixedSlots()
+    original_executor = battle_loop_module._battle_ai_auto_move_executor_08030f44
+    try:
+        battle_loop_module._battle_ai_auto_move_executor_08030f44 = lambda *_args, **_kwargs: {
+            "ok": True,
+            "return_value": 0,
+            "executor_addr": 0x08030F44,
+            "reason": "focused_lower_failure",
+        }
+        failed = battle_loop_module._battle_ai_move_to_escape_08025f30(
+            failed_apply.state,
+            failed_apply.battle,
+            failed_apply.actor,
+            failed_apply.actor_unit,
+            rng_like=failed_rng,
+        )
+    finally:
+        battle_loop_module._battle_ai_auto_move_executor_08030f44 = original_executor
+    if int(failed.get("return_value", -1)) != 0 or str(failed.get("reason", "")) != "return_forwarded_from_0x08030F44":
+        raise AssertionError(f"0x08025F30 did not forward the lower executor failure\n{failed}")
 
 
 def audit_root_precheck_self_preservation_run_away() -> None:
@@ -25325,6 +25630,10 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     (
         "battle_ai_contact_relation_and_move_selector_0802cb60_08025bc0",
         audit_battle_ai_contact_relation_and_move_selector_0802cb60_08025bc0,
+    ),
+    (
+        "battle_ai_escape_step_cost_and_route_080259ec_08025f30",
+        audit_battle_ai_escape_step_cost_and_route_080259ec_08025f30,
     ),
     (
         "battle_ai_root_target_0200efbe_no_nearest_fallback",

@@ -146,11 +146,17 @@ runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture �
 `0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
 100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
 occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
-当前结果为 battle `107/107`、strategic `227/227`。candidate/move-contact fixture
+当前 battle 结果为 `108/108`。strategic full entry 本轮通过前 `225` 项后停在第 `226/227`
+项 `audit_active_war_slot_launch_decision_0808f1d8`：夹具没有物化 exact `0x1F8` bytes
+`0x0200F450` current-battle work；严格实现拒绝长度 `0`，不得补零掩盖。candidate/move-contact fixture
 新增固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造候选顺序、
 评分、严格 argmax 和零分返回，`0x0802CB60` siege projection，`0x08025BC0` 的
 atlas/terrain/readiness/friend-enemy/RNG 顺序、`0x08030F44` route/apply raw diff，
-以及根 target 只取 `0x0200EFBE`、不走 nearest fallback。root strategy fixture 固定
+以及根 target 只取 `0x0200EFBE`、不走 nearest fallback。escape fixture 另固定
+`0x080259EC/0x08025F30` 的完整 body、BL、direct caller 和 literal；执行覆盖
+投影/同格/bitmap/敌友占位/兵科地形/成本/敌邻接、早停零 RNG、row-0 randomization、
+首方向 row freeze、多步局部预算、无路线、executor 失败透传，以及 runtime-A/B/global/
+route-work 差分。root strategy fixture 固定
 `0x08022FA8` 与五条 `_LAST_WAIT_CHANCE` 的六段完整 body、逐 call-site BL、
 唯一 direct caller、battle-class/current-primary 分流和三颗 precheck 短路；执行另覆盖
 target/command 异常不转失败、无目标仍进 root 后 action-end，以及
@@ -500,7 +506,10 @@ no-target wait、charge、cooperative、move consume、normal contact 和 siege 
 但 scene loop 为 30 个动作、0 次攻击，整体失败。该 TOP/TOP scene 不调用
 `0x08026EC4`；首个 defection 来自 `0x08022EE4 -> 0x08031CA8` promise-broken 根前检，
 随后一次 move 来自 `0x08026BA0`，28 次 wait 来自 `0x08027B3C`。不得更新 expected
-manifest/hash。blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
+manifest/hash；本轮 matrix/scene actual SHA-256 为
+`898b54b726e39aafeaca8f706913d12cf432a437b5f63068fca061df2c15e01f` /
+`5214d4bdb5d5ac82598409e301b9355bf02a48b2de9caf2327ed029795cb51ea`。
+blocked-city 路径由独立 focused gameplay fixture 覆盖 exact saved row、
 两次 RNG 和 occupancy rebuild，缺失 saved table 时仍严格拒绝，不得用 fresh 分支、
 零表或 fallback 代替。
 `player_normal_retreat_08058e28_08058330` 同时覆盖

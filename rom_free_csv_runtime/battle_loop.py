@@ -699,6 +699,7 @@ GBA_BATTLE_CURRENT_WORK_CITY_OFFSET = 0x07
 GBA_BATTLE_FORCE_SUCCESS_SCRATCH_ADDR = 0x0200FD60
 GBA_BATTLE_DIRECTION_ATLAS_BASE = 0x0200EFD0
 GBA_BATTLE_DIRECTION_ATLAS_RANDOMIZE_ADDR = 0x08023A4C
+GBA_BATTLE_AUTO_MOVE_TO_ESCAPE_STEP_COST_ADDR = 0x080259EC
 GBA_BATTLE_TERRAIN_CAVALRY_GATE_ADDR = 0x0805BA64
 GBA_BATTLE_SPECIAL_TERRAIN_OCCUPANT_GATE_ADDR = 0x0805C6D0
 GBA_BATTLE_AUTO_CURRENT_CELL_EFFECT_ESCAPE_PRECHECK_ADDR = 0x08022E78
@@ -3301,34 +3302,6 @@ def _best_step_toward(state: Any, battle: Any, actor: Any, actor_unit: Any, targ
             best_dir_dist = d
             dir_code = dc
     return bx, by, dir_code
-
-
-def _best_step_away_from(state: Any, battle: Any, actor: Any, actor_unit: Any, target_x: int, target_y: int) -> tuple[int, int, int, int] | None:
-    low = _low_layer_for_battle(battle)
-    ax, ay = _unit_xy(actor, actor_unit)
-    if not gba_battle_route_valid_cell(ax, ay):
-        return None
-    cur_dist = int(gba_battle_hex_distance(ax, ay, int(target_x), int(target_y)))
-    occupied = _occupied_cells(state, battle, excluding=int(getattr(actor, 'id', -1)))
-    choices: list[tuple[int, int, int, int]] = []
-    for dir_code in (1, 2, 3, 4, 5, 6):
-        proj = gba_battle_project_neighbor(low, ax, ay, dir_code, mode=1)
-        if not bool(proj.get('ok', False)):
-            continue
-        nx, ny = int(proj.get('x', -1)), int(proj.get('y', -1))
-        if (nx, ny) in occupied:
-            continue
-        if not gba_battle_route_valid_cell(nx, ny) or gba_battle_cell_blocked(low, nx, ny):
-            continue
-        dist = int(gba_battle_hex_distance(nx, ny, int(target_x), int(target_y)))
-        if dist <= cur_dist:
-            continue
-        choices.append((-dist, dir_code, nx, ny))
-    if not choices:
-        return None
-    choices.sort(key=lambda item: (item[0], item[1]))
-    neg_dist, dir_code, nx, ny = choices[0]
-    return nx, ny, dir_code, -int(neg_dist)
 
 
 def _record_action(actions: list[dict[str, Any]], action: GbaBattleSceneAction) -> None:
@@ -12811,28 +12784,20 @@ def _try_battle_ai_move_to_escape_08025f30(
     actor_id = int(getattr(actor, 'id', -1))
     candidate = dict(pressure.get('candidate', {}) or {})
     target_id = int(candidate.get('officer_id', -1))
-    tx = int(candidate.get('x', -1))
-    ty = int(candidate.get('y', -1))
-    if actor_id < 0 or not gba_battle_route_valid_cell(tx, ty):
+    if actor_id < 0:
         return False
     ax, ay = _unit_xy(actor, actor_unit)
-    step = _best_step_away_from(state, battle, actor, actor_unit, tx, ty)
-    if step is None:
-        return False
-    nx, ny, dir_code, escaped_distance = step
     troops_before = _troops(actor, actor_unit)
-    _refresh_readiness(actor, actor_unit, minimum=9)
-    move = gba_battle_execute_selected_move(
+    escape = _battle_ai_move_to_escape_08025f30(
         state,
-        actor_id,
-        nx,
-        ny,
-        move_budget=9,
-        allow_direct_move=True,
-        post_step_contact_decision_0803090c={'confirm_result_080b0108': 1},
+        battle,
+        actor,
+        actor_unit,
     )
-    if not bool(move.get('ok', False)):
+    if int(escape.get('return_value', 0)) == 0:
         return False
+    nx = int(escape['target_x'])
+    ny = int(escape['target_y'])
     detail = {
         'gba_strategy_ladder_addr': int(ladder_addr if ladder_addr is not None else GBA_BATTLE_AUTO_SELF_PRESERVATION_PRECHECK_ADDR),
         'gba_strategy_ladder_name': str(ladder_name if ladder_name is not None else 'AUTO_SELF_PRESERVATION_PRECHECK'),
@@ -12843,9 +12808,9 @@ def _try_battle_ai_move_to_escape_08025f30(
         'actor_troops_before': int(troops_before),
         'actor_troops_after': _troops(actor, actor_unit),
         'pressure': dict(pressure),
-        'dir_code': int(dir_code),
-        'distance_after': int(escaped_distance),
-        'move_result': dict(move),
+        'pressure_is_logging_metadata_not_08025f30_input': True,
+        'escape_route_08025f30': dict(escape),
+        'move_result': dict(escape.get('move_result_08030f44', {}) or {}),
     }
     _record_action(actions, GbaBattleSceneAction(
         round_no=int(round_no),
@@ -18598,6 +18563,330 @@ def _battle_ai_current_cell_effect_predicate_0805c614(state: Any, battle: Any, a
         'battle_cell_bit': bool(cell_bit),
         'allowed': bool(cell_bit),
     }
+
+
+def _battle_ai_special_map_gate_0803ef78(battle: Any) -> int:
+    """Exact current-city-work gate used by the native escape wrapper."""
+    map_class, _source = _battle_ai_current_city_map_class_0200f3ec_0c(battle)
+    return 1 if _battle_ai_special_terrain_global_gate_0803f000(battle) == 0 and 0x13 <= int(map_class) <= 0x15 else 0
+
+
+def _battle_ai_side_predicate_0805c68c(
+    selected: Any,
+    selected_unit: Any | None,
+    occupant: Any,
+    occupant_unit: Any | None,
+) -> dict[str, Any]:
+    selected_class = _battle_ai_battle_class_0805bc24(selected, selected_unit)
+    occupant_class = _battle_ai_battle_class_0805bc24(occupant, occupant_unit)
+    if selected_class < 0 or occupant_class < 0:
+        raise ValueError('0x0805C68C requires materialized battle classes for both officers')
+    selected_side = _battle_ai_side_from_mode_0803ff80(selected_class)
+    occupant_side = _battle_ai_side_from_mode_0803ff80(occupant_class)
+    return {
+        'predicate_addr': GBA_BATTLE_OCCUPIED_SIDE_PREDICATE_ADDR,
+        'selected_officer_id': int(getattr(selected, 'id', -1)),
+        'occupant_officer_id': int(getattr(occupant, 'id', -1)),
+        'selected_battle_class_0805bc24': int(selected_class),
+        'occupant_battle_class_0805bc24': int(occupant_class),
+        'selected_side_0803ff80': int(selected_side),
+        'occupant_side_0803ff80': int(occupant_side),
+        'return_value': 1 if int(selected_side) != int(occupant_side) else 0,
+    }
+
+
+def _battle_ai_escape_step_cost_080259ec(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+    current_x: int,
+    current_y: int,
+    move_code: int,
+    remaining: int,
+) -> dict[str, Any]:
+    """Exact one-candidate validator/cost bridge at ``0x080259EC``."""
+    x0 = int(current_x) & 0xFF
+    y0 = int(current_y) & 0xFF
+    code = int(move_code) & 0xFF
+    capacity = int(remaining) & 0xFF
+    low = _low_layer_for_battle(battle)
+    projected = gba_battle_project_neighbor(low, x0, y0, code, mode=0)
+    trace: dict[str, Any] = {
+        'step_cost_addr': GBA_BATTLE_AUTO_MOVE_TO_ESCAPE_STEP_COST_ADDR,
+        'args_u8': (int(x0), int(y0), int(code), int(capacity)),
+        'projection_0803f7b8': dict(projected),
+        'selected_officer_addr': GBA_BATTLE_SELECTED_OFFICER_ADDR,
+        'return_value': 0xFF,
+    }
+
+    def reject(reason: str) -> dict[str, Any]:
+        trace['accepted'] = False
+        trace['reason'] = str(reason)
+        trace['return_value'] = 0xFF
+        return trace
+
+    if not bool(projected.get('ok', False)):
+        return reject(str(projected.get('reason', '0x0803F7B8_projection_failed')))
+    x = int(projected['x'])
+    y = int(projected['y'])
+    trace.update({'target_x': int(x), 'target_y': int(y)})
+
+    selected_x, selected_y = _unit_xy(actor, actor_unit)
+    trace['selected_xy_0805a738_0805a75c'] = (int(selected_x), int(selected_y))
+    if (int(x), int(y)) == (int(selected_x), int(selected_y)):
+        return reject('projected_cell_is_current_selected_xy')
+
+    cell_bit = _battle_ai_cell_bitmap_probe_0803e8ec(battle, x, y)
+    trace['cell_bitmap_0803e8ec'] = bool(cell_bit)
+    if cell_bit:
+        return reject('0x0803E8EC_cell_bit_set')
+
+    occupant, occupant_unit = _battle_ai_occupant_at_0803df98(state, battle, x, y)
+    occupant_id = int(getattr(occupant, 'id', 0xFFFF)) if occupant is not None else 0xFFFF
+    trace['occupant_0803df98'] = int(occupant_id)
+    occupied_penalty = 0
+    if occupant is not None:
+        relation = _battle_ai_side_predicate_0805c68c(actor, actor_unit, occupant, occupant_unit)
+        trace['side_predicate_0805c68c'] = relation
+        if int(relation['return_value']) != 0:
+            return reject('0x0805C68C_opposite_side_occupant')
+        occupied_penalty = 1
+    trace['same_side_occupied_penalty'] = int(occupied_penalty)
+
+    terrain = int(gba_battle_low_code_at(low, x, y)) & 0x0F
+    trace['terrain_lo_0803ec88'] = int(terrain)
+    if terrain == 5 and _battle_ai_cavalry_gate_0805ba64(actor, actor_unit):
+        return reject('terrain_5_rejects_0x0805BA64_cavalry')
+    if terrain == 0x0F and not _battle_ai_special_terrain_gate_0805c6d0(battle, actor, actor_unit):
+        return reject('terrain_0x0f_requires_0x0805C6D0')
+
+    terrain_cost = int(gba_battle_terrain_cost_for_code(terrain)) & 0xFFFF
+    trace['terrain_cost_0802e2a4'] = int(terrain_cost)
+    if terrain_cost == 0xFF:
+        return reject('0x0802E2A4_blocked_cost_0xff')
+    total_cost = (int(terrain_cost) + int(occupied_penalty)) & 0xFFFF
+    trace['total_cost_u16'] = int(total_cost)
+    if int(total_cost) > int(capacity):
+        return reject('total_cost_gt_remaining_u8')
+
+    current_mode = _battle_ai_current_mode_byte_0200f450_2(battle)
+    if not bool(current_mode.get('ok', False)):
+        raise ValueError('0x0804D5F8 requires materialized 0x0200F450[2] current mode')
+    current_side = _battle_ai_side_from_mode_0803ff80(int(current_mode['mode']))
+    if current_side < 0:
+        raise ValueError('0x0804D5F8 current mode does not map to a battle side')
+    enemies = _battle_ai_local_side_count_0804d368(state, battle, x, y, current_side ^ 1)
+    trace['enemy_neighbor_count_0804d5f8'] = {
+        'wrapper_addr': 0x0804D5F8,
+        'args': (int(x), int(y), 0),
+        'current_mode_0200f450_2': dict(current_mode),
+        'current_side_0803ff80': int(current_side),
+        'detail_0804d368': enemies,
+        'return_value': int(enemies['count']),
+    }
+    if int(enemies['count']) != 0:
+        return reject('0x0804D5F8_enemy_neighbor_count_nonzero')
+
+    trace['accepted'] = True
+    trace['reason'] = 'ok'
+    trace['return_value'] = int(total_cost) & 0xFF
+    return trace
+
+
+def _battle_ai_randomize_direction_row_08023a4c(battle: Any, rng_like: Any) -> dict[str, Any]:
+    atlas = tuple(
+        tuple(int(value) & 0xFF for value in tuple(row or ()))
+        for row in tuple(getattr(battle, 'direction_priority_atlas', ()) or ())
+    )
+    if len(atlas) < 7 or any(len(row) < 6 for row in atlas[:7]):
+        raise ValueError('0x08023A4C requires the 42-byte direction atlas at 0x0200EFD0')
+    if not hasattr(rng_like, 'rand'):
+        raise ValueError('0x08023A4C requires a materialized rand(upper) RNG')
+    seed_before = int(rng_like.get_seed32()) if hasattr(rng_like, 'get_seed32') else None
+    row = [0xFF] * 6
+    value = 1
+    draws: list[int] = []
+    while value <= 6:
+        slot = int(rng_like.rand(6))
+        if not 0 <= slot < 6:
+            raise ValueError(f'0x08023A4C rand(6) returned invalid slot {slot}')
+        draws.append(int(slot))
+        if row[slot] == 0xFF:
+            row[slot] = int(value)
+            value += 1
+    row_after = tuple(int(value) for value in row)
+    atlas_after = (row_after,) + tuple(tuple(row[:6]) for row in atlas[1:7])
+    battle.direction_priority_atlas = atlas_after
+    record = {
+        'randomize_addr': GBA_BATTLE_DIRECTION_ATLAS_RANDOMIZE_ADDR,
+        'atlas_base': GBA_BATTLE_DIRECTION_ATLAS_BASE,
+        'row0_before': tuple(int(value) for value in atlas[0][:6]),
+        'row0_after': tuple(row_after),
+        'rand_6_slots': tuple(draws),
+        'rng_seed_before': seed_before,
+        'rng_seed_after': int(rng_like.get_seed32()) if hasattr(rng_like, 'get_seed32') else None,
+        'randomized': True,
+    }
+    battle.last_direction_priority = dict(record)
+    return record
+
+
+def _battle_ai_move_to_escape_08025f30(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+    *,
+    rng_like: Any | None = None,
+) -> dict[str, Any]:
+    """Exact native escape-route selector plus ``0x08030F44`` apply bridge."""
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0:
+        raise ValueError('0x08025F30 requires the materialized selected officer')
+    selected_x, selected_y = _unit_xy(actor, actor_unit)
+    if not gba_battle_route_valid_cell(selected_x, selected_y):
+        raise ValueError(f'0x08025F30 selected officer has invalid XY ({selected_x}, {selected_y})')
+    trace: dict[str, Any] = {
+        'wrapper_addr': GBA_BATTLE_AUTO_MOVE_TO_ESCAPE_ADDR,
+        'selected_officer_addr': GBA_BATTLE_SELECTED_OFFICER_ADDR,
+        'selected_officer_id': int(actor_id),
+        'selected_xy_entry': (int(selected_x), int(selected_y)),
+        'step_cost_addr': GBA_BATTLE_AUTO_MOVE_TO_ESCAPE_STEP_COST_ADDR,
+        'auto_move_executor_addr': GBA_BATTLE_AUTO_MOVE_EXECUTOR_ADDR,
+        'route_work_written_directly_by_08025f30': False,
+        'readiness_written_directly_by_08025f30': False,
+        'runtime_a_or_b_written_directly_by_08025f30': False,
+        'battle_global_written_directly_by_08025f30_except_direction_row0': False,
+        'return_value': 0,
+    }
+    special_gate = _battle_ai_special_map_gate_0803ef78(battle)
+    trace['special_map_gate_0803ef78'] = int(special_gate)
+    if special_gate != 0:
+        current_effect = _battle_ai_current_cell_effect_predicate_0805c614(
+            state,
+            battle,
+            actor,
+            actor_unit,
+        )
+        trace['current_cell_effect_0805c614'] = dict(current_effect)
+        if bool(current_effect['allowed']):
+            trace['reason'] = 'special_map_current_cell_effect_reject_before_rng'
+            return trace
+    else:
+        trace['current_cell_effect_0805c614'] = {'called': False, 'short_circuit': '0x0803EF78_returned_zero'}
+
+    rng_obj = rng if rng_like is None else rng_like
+    randomized = _battle_ai_randomize_direction_row_08023a4c(battle, rng_obj)
+    trace['direction_row_randomize_08023a4c'] = dict(randomized)
+    remaining = _battle_ai_linked_root_readiness_0805b044(state, battle, actor, actor_unit)
+    trace['readiness_0805b044_entry'] = int(remaining)
+    current_x = int(selected_x)
+    current_y = int(selected_y)
+    frozen_move_code = 0
+    iterations: list[dict[str, Any]] = []
+
+    while True:
+        atlas = tuple(
+            tuple(int(value) & 0xFF for value in tuple(row or ()))
+            for row in tuple(getattr(battle, 'direction_priority_atlas', ()) or ())
+        )
+        if len(atlas) < 7 or any(len(row) < 6 for row in atlas[:7]):
+            raise ValueError('0x08025F30 lost the 42-byte direction atlas at 0x0200EFD0')
+        row_index = int(frozen_move_code)
+        scan_row = tuple(int(value) for value in atlas[row_index][:6])
+        iteration: dict[str, Any] = {
+            'iteration_index': len(iterations),
+            'row_index_from_frozen_move_code': int(row_index),
+            'row': tuple(scan_row),
+            'xy_before': (int(current_x), int(current_y)),
+            'remaining_before': int(remaining),
+            'candidate_rows': [],
+            'accepted': False,
+        }
+        accepted_code = 0
+        accepted_cost = 0xFF
+        for candidate_index, move_code in enumerate(scan_row):
+            step = _battle_ai_escape_step_cost_080259ec(
+                state,
+                battle,
+                actor,
+                actor_unit,
+                current_x,
+                current_y,
+                move_code,
+                remaining,
+            )
+            candidate = {
+                'candidate_index': int(candidate_index),
+                'move_code': int(move_code),
+                'step_cost_080259ec': step,
+            }
+            iteration['candidate_rows'].append(candidate)
+            if int(step['return_value']) == 0xFF:
+                continue
+            accepted_code = int(move_code)
+            accepted_cost = int(step['return_value'])
+            projected = gba_battle_project_neighbor(
+                _low_layer_for_battle(battle),
+                current_x,
+                current_y,
+                accepted_code,
+                mode=0,
+            )
+            if not bool(projected.get('ok', False)):
+                raise AssertionError('0x08025F30 accepted 0x080259EC candidate failed repeated 0x0803F7B8')
+            current_x = int(projected['x'])
+            current_y = int(projected['y'])
+            remaining = max(0, int(remaining) - int(accepted_cost))
+            if frozen_move_code == 0:
+                frozen_move_code = int(accepted_code)
+            iteration.update({
+                'accepted': True,
+                'accepted_move_code': int(accepted_code),
+                'accepted_cost': int(accepted_cost),
+                'frozen_move_code_after': int(frozen_move_code),
+                'xy_after': (int(current_x), int(current_y)),
+                'remaining_after_08071194': int(remaining),
+            })
+            break
+        iteration['candidate_rows'] = tuple(dict(row) for row in iteration['candidate_rows'])
+        iterations.append(iteration)
+        if not bool(iteration['accepted']) or int(remaining) <= 1:
+            break
+
+    trace['iterations'] = tuple(dict(iteration) for iteration in iterations)
+    trace['frozen_move_code'] = int(frozen_move_code)
+    trace['route_remaining_final'] = int(remaining)
+    trace['target_x'] = int(current_x)
+    trace['target_y'] = int(current_y)
+    if (int(current_x), int(current_y)) == (int(selected_x), int(selected_y)):
+        trace['reason'] = 'no_accepted_route_or_final_xy_unchanged'
+        return trace
+
+    trace['message_08070924'] = {
+        'called': True,
+        'text_ptr': 0x080D9714,
+        'label': 'MOVE_TO_ESC_CHKMOVE',
+    }
+    trace['readiness_before_executor_0805b044'] = _battle_ai_linked_root_readiness_0805b044(
+        state,
+        battle,
+        actor,
+        actor_unit,
+    )
+    move = _battle_ai_auto_move_executor_08030f44(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        current_x,
+        current_y,
+    )
+    trace['move_result_08030f44'] = dict(move)
+    trace['return_value'] = int(move.get('return_value', 0)) & 0xFFFF
+    trace['reason'] = 'return_forwarded_from_0x08030F44'
+    return trace
 
 
 def _battle_ai_direction_row_080260cc(battle: Any) -> dict[str, Any]:

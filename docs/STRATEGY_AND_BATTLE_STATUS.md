@@ -742,9 +742,13 @@ enemy-side `0x08026BA0` 也已闭合到 move/contact apply：根 target 只来�
 后者严格区分 caller 参数 `0x0200EFBC` 与 selected 行动者 `0x0200FA3C`，覆盖
 move-to-friend、gate/ranged、weak、charge、cooperative、candidate rebuild、move
 consume、normal contact 和 siege return-zero；raw `0x08024ACC` 不包含仅属于
-`0x08022B60` caller 的 `0x08009040` 势力首将压力翻倍。仍需继续精确确定：
+`0x08022B60` caller 的 `0x08009040` 势力首将压力翻倍。`0x08025F30` escape apply
+也已闭合：它不读取 pressure target，而是无条件随机 row 0，首个通过 `0x080259EC`
+的方向固定后续 atlas row，以 linked-root readiness 作为只读局部预算，最后把坐标与
+返回值交给 `0x08030F44`。仍需继续精确确定：
 
-- `0x08025F30` escape apply；当前 Python 尚未使用已取证的 atlas/`0x080259EC` 链。
+- `0x080260CC` current-cell relocation 的完整 selector/apply 写回；当前 Python 仍有
+  readiness refresh 近似。
 - 普通攻击、群攻、突击、火矢、弩、投石和攻城 wrapper 的下层候选与失败返回。
 - 火计、落石、混乱、连环、伪报、挑衅等 picker 的候选顺序与 tie-break。
 - 撤退或最终决战的剩余上层 continuation。
@@ -753,8 +757,10 @@ consume、normal contact 和 siege return-zero；raw `0x08024ACC` 不包含仅�
 
 `0x08025BC0` 接敌移动的 42-byte direction atlas、terrain/readiness/occupancy gate、
 enemy count → terrain score → friend count → `0x08071468(25)` tie-break，以及
-`0x08030F44` route/apply 已闭合。成功 fixture 只写 runtime-B 坐标、readiness、
-action-ended，保留 route-work；runtime-A 和 battle global 不变。仍需精确重建：
+`0x08030F44` route/apply 已闭合。`0x08025F30` 逃脱移动另固定 unconditional row-0
+randomization、首方向 row freeze、`0x080259EC` 逐步成本/敌邻接 gate 和局部预算；成功
+fixture 只由下层写 runtime-B 坐标、readiness、action-ended，并保留 route-work；
+runtime-A 和 `0x02013500` 不变。仍需精确重建：
 
 - reachable-cell candidate construction。
 - terrain 和 occupancy gate。
@@ -803,7 +809,7 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 
 建议依赖顺序：
 
-1. `0x08025F30` escape apply 与剩余攻击/计略 picker 的目标、tie-break、失败返回。
+1. `0x080260CC` current-cell relocation apply 与剩余攻击/计略 picker 的目标、tie-break、失败返回。
 2. 独立城市转属事件本体与干净的玩家可见事件日志。
 3. 难度盘点。
 4. 外部策略最终化。

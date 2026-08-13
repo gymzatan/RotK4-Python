@@ -30,23 +30,19 @@
 
 ## 当前迭代
 
-- 主要边界：`0x08026EC4` friend-side mirrored `MVDEF_FRIEND_*` wrapper 已闭合；
-  `0x1D8` body、24 个 BL、六个 direct caller/`0x0200EFBC` literal、双角色控制流、
-  十一条消费/失败出口和 no-target raw diff 均有直接证据。当前下一边界是
-  `0x08025F30` 原生 escape atlas/step-cost 链。
-- 已固定事实：六个 caller 的唯一参数 `0x0200EFBC` 只提供 friend pressure/move 坐标，
-  实际行动者始终为 selected `0x0200FA3C`；候选沿 `0x020106A8` 严格大于更新、同分
-  首项、零分不选。`0x08024ACC` 只返回 raw selector 结果；`0x08009040` 势力首将
-  压力翻倍属于 `0x08022B60` caller。不得恢复最近敌军、固定一步、hex-distance
-  目标替代或普通攻击 fallback。
-- 下一边界必需证据：`0x08025F30` 完整 body/direct callers/逐 BL、
-  `0x08023A4C -> 0x0200EFD0 -> 0x080259EC -> 0x08030F44` 参数桥、atlas 候选、
-  step-cost、RNG、route-work、成功/失败返回和 action-end。
-- 当前验证：battle gameplay `107/107`、war-launch matrix `210`、save/schema `4/4`、
-  四语言 battle interactive flow/save-load、tracked Python compile `110/110`、package
-  reproducibility `4/4` 通过；source-only 保持 `12/19`。Q09 仍失败：命令用例 `11/11`，scene
-  actions `30`、attacks `0`；该 TOP/TOP scene 不调用 `0x08026EC4`，首个 defection
-  来自 `0x08022EE4 -> 0x08031CA8`，随后 move/wait 来自 `0x08026BA0/0x08027B3C`。
+- 已闭合边界：`0x08025F30` 原生 escape movement/apply。旧
+  `_best_step_away_from` 与 readiness refresh 已删除；pressure target 不再参与下层行为。
+- 直接证据：`0x08025F30` 的 `0x19C` body、12 个 BL、九个 direct callers、输入
+  global/literal 和返回透传，以及 `0x080259EC` 的 `0x1D4` body、11 个 BL、唯一 caller、
+  `r0/r1/r2/r3 -> u8` 参数桥均已锁定。
+- 可执行闭环：`0x08023A4C -> 0x0200EFD0 -> 0x080259EC -> 0x08030F44` 已接入；
+  focused matrix 覆盖早停、随机 row、首方向 row freeze、逐步预算、所有 step-cost reject、
+  无路线、下层失败、runtime-A/B/global、坐标/readiness/action-end 和 route-work。
+- 实际验证：focused ROM/raw matrix 与完整 battle gameplay `108/108` 已通过；其余回归结果
+  在本轮验证清单中按实际输出记录。
+- 下一单一边界：`0x080260CC` current-cell relocation selector/apply。先固定完整 body、
+  callers、BL、无风/风向 atlas、失败返回和 `0x08030F44` raw diff，再删除现有 readiness
+  refresh 近似；不并行调查其他 wrapper。
   当前 Q09 manifest 为 `c080bc16a4bd34d7ee16692d9dfbf31738db5ec5ec5562a17932e7345b4d7b1e`；
   不得更新 expected hash 掩盖零攻击场景。
 
@@ -117,7 +113,7 @@ scenario random setup，不是 candidate table。
 ### 闭合战场 COM 决策
 
 状态：根 action-class priority、enemy-side `0x08026BA0`、friend-side `0x08026EC4`、
-共用候选器和 `0x08025BC0` 接敌移动已闭合；escape `0x08025F30` 与其余下层仍使
+共用候选器、`0x08025BC0` 接敌移动和 escape `0x08025F30` 已闭合；其余下层仍使
 子系统级开放。
 
 所需工作：
@@ -126,8 +122,7 @@ scenario random setup，不是 candidate table。
   skip gate 和 readiness action-end 已闭合；继续闭合其余 `HCOM_SYORI` 外层尾部。
 - 保持 `0x08022FA8` 三颗 precheck、class/primary 分流和五条 ladder 的已闭合顺序；
   继续收口各 wrapper 的候选、评分与 apply 返回。
-- 将 `0x08025F30` 从旧 `_best_step_away_from`/readiness refresh 改为已取证的原生
-  direction-atlas 与 `0x080259EC` step-cost 链。
+- 将 `0x080260CC` 从现有 readiness refresh 近似改为完整 ROM selector/apply 链。
 - 继续重建尚未覆盖 wrapper 的移动目的地与路线评分。
 - 重建攻击、计略目标选择和 tie-break。
 - 重建撤退、待机、失败和 battle-end 分支。
@@ -609,7 +604,7 @@ force target planner 0x0800FF0C: OK
 runtime city-buffer tail 0x08019FA8/0x08012968: OK
 legacy faithful-COM policy exclusions: OK
 alliance candidate head preappend 0x0801AA80: OK
-strategic audit: 227/227 OK
+strategic audit: current full entry stops after 225 OK at item 226/227 because active-war fixture lacks exact 0x1F8-byte 0x0200F450 work
 strategic smoke: problem_count 0
 battle selected/occupied/primary/enemy-menu/seven-handler ROM/body/BL/caller/native-return/raw-diff focused audit: OK
 battle 11 primary wrapper complete-body/BL/caller/nested-table/native-return/executable-state-diff focused audit: OK
@@ -665,8 +660,9 @@ battle strict target/command exception propagation + no-target root/action-end +
 battle 0x08023B54/0x080248E4/0x08024A5C/0x08024ACC prebuilt candidate order + strict-first argmax + zero-no-select + score/signed-width matrix: OK
 battle 0x0802CB60 siege projection + 0x08025BC0/0x08030F44 atlas/terrain/friend-enemy/readiness/RNG/route/apply raw diff + 0x08026BA0 ordered move/contact bridge + strict 0x0200EFBE root target: OK
 battle 0x08026EC4 friend-mirrored 0x1D8 body + 24 BL + six direct caller/EFBC literals + dual-role branch matrix + no-target runtime-B +0x16 raw diff: OK
-battle gameplay audit: 107/107 OK
-battle AI regression: FAILED; command cases=11/11, actions=30 attacks=0; scene does not call 0x08026EC4, first defection is 0x08022EE4 -> 0x08031CA8, then one 0x08026BA0 move and 28 0x08027B3C waits; expected hashes were not changed
+battle 0x080259EC/0x08025F30 full bodies + BL/callers/literals + step rejection/random row/frozen direction/readiness/runtime-A/B/global/route-work matrix: OK
+battle gameplay audit: 108/108 OK
+battle AI regression: FAILED; command cases=11/11, actions=30 attacks=0; matrix/scene actual SHA-256 are 898b54b726e39aafeaca8f706913d12cf432a437b5f63068fca061df2c15e01f and 5214d4bdb5d5ac82598409e301b9355bf02a48b2de9caf2327ed029795cb51ea; expected hashes were not changed
 battle command-label regression: 34/34 OK
 battle command-surface regression: 28/28 OK
 battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
@@ -674,6 +670,7 @@ target-slot long-run (--target-slots): OK, scenarios=6 months=216 entries=4 expe
 all-scenario turn regression (--forbid-rom): OK, scenarios=6 months=72 entries=5 expected=5/5; RNG calls=154471; manifest=4ffc04ef20842a41357684fcbd45f552be34a34570f6e43ffd735e27fd7e14cd
 all-scenario full-game regression: FAILED, completed=0/6, max_months=600
 tracked Python in-memory compile: 110/110
+strategic audit: FAILED after 225 OK; item 226/227 audit_active_war_slot_launch_decision_0808f1d8 lacks exact 0x1F8-byte 0x0200F450 fixture (got 0 bytes); no zero-fill/fallback added
 ```
 
 当前实际结果：`0x08057F54` manual support BF7D8 取消/继续/全取消/选城、linked group
@@ -687,7 +684,7 @@ no-city、selected-city、support/result、人工取消和 supply apply 逐类 m
 读取与并列候选 compare/reload 调用顺序为 `OK`；高层决斗 result bridge 的 draw、
   ordinary `(1,1)`、category-7 ordinary/member/force-head raw matrix 为 `OK`；ordinary
   self-root direct-bit20 stable-head invariant 的 caller/writer/deployment/Unicorn matrix 也为
-  `OK`；battle gameplay 107 项连续全部通过；war launch matrix `checked=210`；strict
+  `OK`；battle gameplay 108 项连续全部通过；war launch matrix `checked=210`；strict
 save/schema `4/4`；四语言 interactive flow 与 battle save/load `OK`；tracked Python
 compile `110/110`；package reproducibility `4/4`，zip size `3198127`，SHA-256
 `321bdaa80375606970d62a18cd5e908528d26b5f6e2c682623082d4607b894fd`，manifest
@@ -695,8 +692,9 @@ compile `110/110`；package reproducibility `4/4`，zip size `3198127`，SHA-256
 Q09 当前为明确红项：command cases `11/11`，scene actions `30`，attacks `0`；它已显式
 重放 `0x0804D1D4 -> 0x08023C08` atlas materialization。该 TOP/TOP scene 不调用
 `0x08026EC4`；首个 defection 是 `0x08022EE4 -> 0x08031CA8` promise-broken 根前检，
-随后一次 move 和 28 次 wait 分别来自 `0x08026BA0/0x08027B3C`。source-only 因此为
-`12/19`，失败入口在原六项之外新增 `gba_battle_ai_regression.py`；不更新 expected hash。
+随后一次 move 和 28 次 wait 分别来自 `0x08026BA0/0x08027B3C`。source-only 为
+`12/19`，失败入口仍为七项；source-entry matrix actual size/hash 为
+`2410 / 27deed44c0e3bef0d404eb07f455d86fe53969e24a963bfa70abf33149aeec53`；不更新 expected hash。
 `battle_init_smoke()` 当前在既有 `city_toboku and city_sanzoku` 必填边界失败；
 `battle_contact_smoke()` 当前在既有
 `0x0805C194 requires a materialized linked-root id` 边界失败，两者均与本轮 live
