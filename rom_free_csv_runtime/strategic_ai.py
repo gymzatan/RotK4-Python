@@ -37,12 +37,13 @@ the same dispatcher and hands off to the Python battle scene loop.
 
 from __future__ import annotations
 
+import copy
 from dataclasses import asdict, dataclass, field
 import math
 from enum import Enum
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 
 MONTH_DAYS = 30
@@ -28928,6 +28929,23 @@ def _diagnostic_rng_call_index(rng: Any) -> int:
         return int(calls) if isinstance(calls, int) else -1
 
 
+def _strategic_com_rng_resume_token(rng: Any) -> tuple[Any, ...]:
+    get_seed32 = getattr(rng, "get_seed32", None)
+    if callable(get_seed32):
+        return ("seed32", int(get_seed32()) & 0xFFFFFFFF)
+    values = getattr(rng, "values", None)
+    calls = getattr(rng, "calls", None)
+    if isinstance(values, (list, tuple)) and isinstance(calls, (list, tuple)):
+        return (
+            "scripted",
+            tuple(int(value) for value in values),
+            tuple(int(value) for value in calls),
+        )
+    if hasattr(rng, "seed"):
+        return ("seed", int(getattr(rng, "seed")) & 0xFFFFFFFF)
+    return ("identity", id(rng))
+
+
 def _record_force_target_planner_0800ff0c(
     state: Any,
     detail: Mapping[str, Any],
@@ -31179,19 +31197,35 @@ def _stage_auto_diplomacy_wrapper_packet_0800cf40_0800d130(
     special_result_code_0809cb98_kwargs: Mapping[str, Any] | None = None,
     special_helper_080a12b4_kwargs: Mapping[str, Any] | None = None,
     shared_core_0809dccc_kwargs: Mapping[str, Any] | None = None,
+    _resume_packet: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     commands = _commands_module()
-    packet = dict(
-        commands.gba_auto_diplomacy_scratch_packet_0800cf40_0800d130(
-            state,
-            force,
-            target_force,
-            wrapper_addr=int(wrapper_addr),
-            alliance_mode=int(alliance_mode),
+    if _resume_packet is None:
+        packet = dict(
+            commands.gba_auto_diplomacy_scratch_packet_0800cf40_0800d130(
+                state,
+                force,
+                target_force,
+                wrapper_addr=int(wrapper_addr),
+                alliance_mode=int(alliance_mode),
+            )
         )
-    )
-    builder = _auto_diplomacy_candidate_builder_0800dbc8(state, force)
-    packet["candidate_builder_result"] = builder
+        builder = _auto_diplomacy_candidate_builder_0800dbc8(state, force)
+        packet["candidate_builder_result"] = builder
+    else:
+        packet = copy.deepcopy(dict(_resume_packet))
+        if int(packet.get("wrapper_addr", -1)) != int(wrapper_addr):
+            raise ValueError("auto-diplomacy continuation wrapper address mismatch")
+        if int(packet.get("alliance_mode_arg", -1)) != (int(alliance_mode) & 0xFFFF):
+            raise ValueError("auto-diplomacy continuation alliance mode mismatch")
+        if int(packet.get("current_force_id", -1)) != _int_attr(force, "id", -1):
+            raise ValueError("auto-diplomacy continuation current force mismatch")
+        if int(packet.get("target_force_id", -1)) != _int_attr(target_force, "id", -1):
+            raise ValueError("auto-diplomacy continuation target force mismatch")
+        builder = dict(packet.get("candidate_builder_result", {}) or {})
+        if not builder:
+            raise ValueError("auto-diplomacy continuation is missing the staged 0x0800DBC8 result")
+        packet["resumed_from_staged_packet"] = True
     if not bool(builder.get("return_nonzero", False)):
         packet["selector_result_executed"] = False
         packet["native_special_result_inputs_pending"] = False
@@ -31217,47 +31251,66 @@ def _stage_auto_diplomacy_wrapper_packet_0800cf40_0800d130(
         packet["selector_result_stop_reason"] = ""
         target_id = int(getattr(target_force, "id", -1))
         if commands.gba_force_special_by_id_080615d0(state, target_id) != 0:
-            if special_result_code_0809cb98_kwargs is None:
-                packet["native_special_result_inputs_pending"] = True
-                packet["selector_result_stop_reason"] = "special-force target requires explicit 0x0809CB98 choice result or selector-runner inputs"
-            else:
-                scratch = bytearray(int(v) & 0xFF for v in tuple(packet["scratch_raw_prefix"]))
-                if len(scratch) <= commands.GBA_DIPLOMACY_SELECTED_OFFICER_OFFSET + 1:
-                    scratch.extend(bytes(commands.GBA_DIPLOMACY_SELECTED_OFFICER_OFFSET + 2 - len(scratch)))
-                scratch[commands.GBA_DIPLOMACY_SELECTED_OFFICER_OFFSET] = selected_id & 0xFF
-                scratch[commands.GBA_DIPLOMACY_SELECTED_OFFICER_OFFSET + 1] = (selected_id >> 8) & 0xFF
-                work_0200e890 = _materialize_city_category_work_0200e890(state, int(getattr(force, "id", -1)))
-                result_path = commands.gba_auto_diplomacy_special_result_path_0800cf40_0800d130(
-                    state,
-                    force,
-                    target_force,
-                    wrapper_addr=int(wrapper_addr),
-                    alliance_mode=int(alliance_mode),
-                    scratch_0200ea94=scratch,
-                    rng_obj=rng_obj,
-                    special_result_code_0809cb98_kwargs=dict(special_result_code_0809cb98_kwargs),
-                    special_helper_080a12b4_kwargs=(
-                        dict(special_helper_080a12b4_kwargs)
-                        if special_helper_080a12b4_kwargs is not None
-                        else None
-                    ),
-                    shared_core_0809dccc_kwargs=(
-                        dict(shared_core_0809dccc_kwargs)
-                        if shared_core_0809dccc_kwargs is not None
-                        else None
-                    ),
+            scratch = bytearray(int(v) & 0xFF for v in tuple(packet["scratch_raw_prefix"]))
+            if len(scratch) <= commands.GBA_DIPLOMACY_SELECTED_OFFICER_OFFSET + 1:
+                scratch.extend(bytes(commands.GBA_DIPLOMACY_SELECTED_OFFICER_OFFSET + 2 - len(scratch)))
+            scratch[commands.GBA_DIPLOMACY_SELECTED_OFFICER_OFFSET] = selected_id & 0xFF
+            scratch[commands.GBA_DIPLOMACY_SELECTED_OFFICER_OFFSET + 1] = (selected_id >> 8) & 0xFF
+            work_0200e890 = _materialize_city_category_work_0200e890(state, int(getattr(force, "id", -1)))
+            pre_shared_trace = None
+            if _resume_packet is not None:
+                staged_trace = dict(packet.get("special_result_path_0800cf40_0800d130", {}) or {})
+                if (
+                    bool(staged_trace.get("pre_shared_complete", False))
+                    and staged_trace.get("shared_negotiation_0809dccc") is None
+                    and bool(staged_trace.get("native_special_result_inputs_pending", False))
+                ):
+                    pre_shared_trace = staged_trace
+            result_path = commands.gba_auto_diplomacy_special_result_path_0800cf40_0800d130(
+                state,
+                force,
+                target_force,
+                wrapper_addr=int(wrapper_addr),
+                alliance_mode=int(alliance_mode),
+                scratch_0200ea94=scratch,
+                rng_obj=rng_obj,
+                special_result_code_0809cb98_kwargs=(
+                    dict(special_result_code_0809cb98_kwargs)
+                    if special_result_code_0809cb98_kwargs is not None
+                    else None
+                ),
+                special_helper_080a12b4_kwargs=(
+                    dict(special_helper_080a12b4_kwargs)
+                    if special_helper_080a12b4_kwargs is not None
+                    else None
+                ),
+                shared_core_0809dccc_kwargs=(
+                    dict(shared_core_0809dccc_kwargs)
+                    if shared_core_0809dccc_kwargs is not None
+                    else None
+                ),
+                pre_shared_trace_0800cf40_0800d130=pre_shared_trace,
+            )
+            packet["city_category_work_0200e890"] = {
+                "addr": GBA_STRATEGIC_COM_CITY_CATEGORY_WORK_0200E890_ADDR,
+                "size": len(work_0200e890),
+            }
+            packet["special_result_path_0800cf40_0800d130"] = result_path
+            packet["scratch_after_selector_result_0200ea94"] = tuple(
+                int(v) & 0xFF for v in bytes(result_path["scratch_after_0200ea94"])[:0x30]
+            )
+            packet["selector_result_executed"] = result_path.get("shared_negotiation_0809dccc") is not None
+            packet["native_special_result_inputs_pending"] = bool(
+                result_path.get("native_special_result_inputs_pending", False)
+            )
+            packet["native_post_result_tail_pending"] = bool(result_path.get("native_post_result_tail_pending", False))
+            result_return = result_path.get("return_value")
+            packet["return_value"] = None if result_return is None else int(result_return)
+            if packet["native_special_result_inputs_pending"]:
+                packet["selector_result_stop_reason"] = (
+                    "special-force wrapper prefix completed; shared 0x0809DCCC requires explicit "
+                    "0x0809CB98 choice result or selector-runner inputs"
                 )
-                packet["city_category_work_0200e890"] = {
-                    "addr": GBA_STRATEGIC_COM_CITY_CATEGORY_WORK_0200E890_ADDR,
-                    "size": len(work_0200e890),
-                }
-                packet["special_result_path_0800cf40_0800d130"] = result_path
-                packet["scratch_after_selector_result_0200ea94"] = tuple(
-                    int(v) & 0xFF for v in bytes(result_path["scratch_after_0200ea94"])[:0x30]
-                )
-                packet["selector_result_executed"] = True
-                packet["native_post_result_tail_pending"] = bool(result_path.get("native_post_result_tail_pending", False))
-                packet["return_value"] = int(result_path.get("return_value", 0))
         else:
             scratch = bytearray(int(v) & 0xFF for v in tuple(packet["scratch_raw_prefix"]))
             if len(scratch) <= commands.GBA_DIPLOMACY_SELECTED_OFFICER_OFFSET + 1:
@@ -31303,6 +31356,159 @@ def _stage_auto_diplomacy_wrapper_packet_0800cf40_0800d130(
     except Exception:
         pass
     return packet
+
+
+def _pending_auto_diplomacy_packet_08015e20(detail: Mapping[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    for key in ("auto_alliance_0800d130", "auto_present_0800cf40"):
+        row = dict(detail.get(key, {}) or {})
+        packet = dict(row.get("scratch_packet", {}) or {})
+        if bool(row.get("native_block_pending", False)) and bool(packet.get("native_auto_diplomacy_pending", False)):
+            return key, packet
+    return None
+
+
+def _auto_diplomacy_input_request_08015e20(continuation: Mapping[str, Any]) -> dict[str, Any]:
+    packet = dict(continuation.get("scratch_packet", {}) or {})
+    return {
+        "addr": GBA_FORCE_PROFILE_AUTO_DIPLOMACY_08015E20_ADDR,
+        "caller_addr": GBA_FORCE_PROFILE_AUTO_DIPLOMACY_CALLER_08019FA8_ADDR,
+        "wrapper_addr": int(continuation.get("wrapper_addr", packet.get("wrapper_addr", -1))),
+        "alliance_mode": int(continuation.get("alliance_mode", packet.get("alliance_mode_arg", -1))),
+        "current_force_id": int(continuation.get("force_id", packet.get("current_force_id", -1))),
+        "target_force_id": int(continuation.get("target_force_id", packet.get("target_force_id", -1))),
+        "selected_officer_id": int(packet.get("scratch_selected_officer_id_offset_8", 0xFFFF)),
+        "selected_officer_city_lane": int(packet.get("selected_candidate_city_lane_08006dc8", 0xFF)),
+        "scratch_packet": copy.deepcopy(packet),
+        "required_input_keys": (
+            "special_result_code_0809cb98_kwargs",
+            "shared_core_0809dccc_kwargs",
+        ),
+        "optional_input_keys": ("special_helper_080a12b4_kwargs",),
+        "no_default_result": True,
+    }
+
+
+def _auto_diplomacy_pause_record_08015e20(
+    continuation: Mapping[str, Any],
+    *,
+    reason: str,
+    input_bundle_supplied: bool,
+) -> dict[str, Any]:
+    return {
+        "action": "gba_com_auto_diplomacy_wait_08015e20",
+        "force_id": int(continuation.get("force_id", -1)),
+        "ok": False,
+        "paused_for_input": True,
+        "message": str(reason),
+        "trace": {
+            "addr": GBA_FORCE_PROFILE_AUTO_DIPLOMACY_08015E20_ADDR,
+            "caller_addr": GBA_FORCE_PROFILE_AUTO_DIPLOMACY_CALLER_08019FA8_ADDR,
+            "wrapper_addr": int(continuation.get("wrapper_addr", -1)),
+            "target_force_id": int(continuation.get("target_force_id", -1)),
+            "input_bundle_supplied": bool(input_bundle_supplied),
+            "rng_call_index_at_pause": int(continuation.get("rng_call_index_at_pause", -1)),
+            "city_buffer_tail_executed": False,
+            "upper_selector_executed": False,
+        },
+    }
+
+
+def _record_strategic_com_history(state: Any, force: Any, history: list[dict[str, Any]]) -> None:
+    try:
+        setattr(force, "gba_last_strategic_com_history", list(history))
+        setattr(state, "gba_last_strategic_com_history", list(history))
+    except Exception:
+        pass
+
+
+def _resume_auto_diplomacy_continuation_08015e20(
+    state: Any,
+    force: Any,
+    rng: Any,
+    continuation: Mapping[str, Any],
+    input_bundle: Mapping[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    allowed = {
+        "special_result_code_0809cb98_kwargs",
+        "special_helper_080a12b4_kwargs",
+        "shared_core_0809dccc_kwargs",
+    }
+    unknown = set(input_bundle) - allowed
+    if unknown:
+        raise ValueError(f"unsupported auto-diplomacy input keys: {sorted(unknown)}")
+    if "special_result_code_0809cb98_kwargs" not in input_bundle:
+        raise ValueError("auto-diplomacy resume requires explicit 0x0809CB98 selector inputs")
+    if "shared_core_0809dccc_kwargs" not in input_bundle:
+        raise ValueError("auto-diplomacy resume requires explicit 0x0809DCCC presenter/tail inputs")
+
+    force_id = _int_attr(force, "id", -1)
+    if int(continuation.get("force_id", -1)) != int(force_id):
+        raise ValueError("strategic COM auto-diplomacy continuation belongs to a different force")
+    expected_rng_token = tuple(continuation.get("rng_resume_token", ()))
+    if not expected_rng_token or _strategic_com_rng_resume_token(rng) != expected_rng_token:
+        raise ValueError("strategic COM auto-diplomacy resume RNG state does not match the paused call")
+    target_force_id = int(continuation.get("target_force_id", -1))
+    target_force = _state_get_force(state, target_force_id)
+    if target_force is None:
+        raise ValueError("strategic COM auto-diplomacy continuation target force is missing")
+
+    wrapper_addr = int(continuation.get("wrapper_addr", -1))
+    alliance_mode = int(continuation.get("alliance_mode", -1))
+    staged_packet = dict(continuation.get("scratch_packet", {}) or {})
+    call_kwargs = {
+        "wrapper_addr": wrapper_addr,
+        "alliance_mode": alliance_mode,
+        "special_result_code_0809cb98_kwargs": dict(input_bundle["special_result_code_0809cb98_kwargs"]),
+        "special_helper_080a12b4_kwargs": (
+            dict(input_bundle["special_helper_080a12b4_kwargs"])
+            if input_bundle.get("special_helper_080a12b4_kwargs") is not None
+            else None
+        ),
+        "shared_core_0809dccc_kwargs": dict(input_bundle["shared_core_0809dccc_kwargs"]),
+        "_resume_packet": staged_packet,
+    }
+
+    try:
+        probe_state, probe_rng = copy.deepcopy((state, rng))
+    except Exception as exc:
+        raise RuntimeError("auto-diplomacy atomic resume requires copyable state and RNG") from exc
+    probe_force = _state_get_force(probe_state, force_id)
+    probe_target = _state_get_force(probe_state, target_force_id)
+    if probe_force is None or probe_target is None:
+        raise ValueError("auto-diplomacy atomic preflight could not resolve copied forces")
+    probe_packet = _stage_auto_diplomacy_wrapper_packet_0800cf40_0800d130(
+        probe_state,
+        probe_force,
+        probe_target,
+        rng_obj=probe_rng,
+        **call_kwargs,
+    )
+    if bool(probe_packet.get("native_auto_diplomacy_pending", True)):
+        raise ValueError("explicit auto-diplomacy input bundle is incomplete; gameplay state was not committed")
+
+    packet = _stage_auto_diplomacy_wrapper_packet_0800cf40_0800d130(
+        state,
+        force,
+        target_force,
+        rng_obj=rng,
+        **call_kwargs,
+    )
+    if bool(packet.get("native_auto_diplomacy_pending", True)):
+        raise RuntimeError("auto-diplomacy actual resume diverged from its atomic preflight")
+
+    detail = copy.deepcopy(dict(continuation.get("auto_diplomacy_detail", {}) or {}))
+    detail_key = str(continuation.get("detail_key", ""))
+    detail_row = dict(detail.get(detail_key, {}) or {})
+    detail_row["scratch_packet"] = packet
+    detail_row["native_block_pending"] = False
+    detail_row["resumed_from_explicit_input"] = True
+    detail[detail_key] = detail_row
+    detail["pending_native_blocks"] = []
+    detail["paused_for_input"] = False
+    detail["resumed_from_explicit_input"] = True
+    detail["reason"] = "0x08015E20 special-force automatic diplomacy completed after explicit synchronous input"
+    _record_force_profile_auto_diplomacy_08015e20(state, detail)
+    return detail, packet
 
 
 def _force_profile_auto_diplomacy_08015e20(state: Any, force: Any, rng: Any) -> Mapping[str, Any]:
@@ -33625,6 +33831,7 @@ def execute_strategic_com_turn(
     *,
     max_actions: int = 16,
     allow_war: bool = False,
+    auto_diplomacy_input_provider: Callable[[Mapping[str, Any]], Mapping[str, Any] | None] | None = None,
 ) -> list[dict[str, Any]]:
     """Run one non-player force turn through the strategic COM surface.
 
@@ -33634,31 +33841,182 @@ def execute_strategic_com_turn(
     strict save schema.
     """
     history: list[dict[str, Any]] = []
-    _stage_strategic_com_current_force_globals_0801a11c(state, force)
-    if rng is not None and hasattr(rng, "rand"):
-        planner_cadence = dict(gba_force_target_planner_cadence_surface_0801a11c(state, force))
-        setattr(state, "gba_last_force_target_planner_cadence_0801a11c", dict(planner_cadence))
-        if not bool(planner_cadence.get("outer_reachable", False)):
-            gba_strategic_com_force_sweep_index_advance_surface_0801a4b8(state)
-            try:
-                setattr(force, "gba_last_strategic_com_history", list(history))
-                setattr(state, "gba_last_strategic_com_history", list(history))
-            except Exception:
-                pass
+    continuation_raw = getattr(state, "gba_strategic_com_auto_diplomacy_continuation", None)
+    continuation = dict(continuation_raw) if isinstance(continuation_raw, Mapping) else None
+    resumed_packet: dict[str, Any] | None = None
+    if continuation is not None:
+        if int(continuation.get("force_id", -1)) != _int_attr(force, "id", -1):
+            raise ValueError("a different force cannot run while strategic COM auto diplomacy is paused")
+        request = _auto_diplomacy_input_request_08015e20(continuation)
+        input_bundle = (
+            auto_diplomacy_input_provider(copy.deepcopy(request))
+            if auto_diplomacy_input_provider is not None
+            else None
+        )
+        if input_bundle is None:
+            history.append(
+                _auto_diplomacy_pause_record_08015e20(
+                    continuation,
+                    reason="0x08015E20 is synchronously waiting for explicit 0x0809CA70/0x080C6478 and shared-tail input",
+                    input_bundle_supplied=False,
+                )
+            )
+            _record_strategic_com_history(state, force, history)
             return history
-        outer_target_planner = dict(
-            _force_target_planner_0800ff0c(
+        if not isinstance(input_bundle, Mapping):
+            raise TypeError("auto_diplomacy_input_provider must return a mapping or None")
+        missing_keys = {
+            "special_result_code_0809cb98_kwargs",
+            "shared_core_0809dccc_kwargs",
+        } - set(input_bundle)
+        if missing_keys:
+            history.append(
+                _auto_diplomacy_pause_record_08015e20(
+                    continuation,
+                    reason=f"explicit auto-diplomacy input is incomplete: missing {sorted(missing_keys)}",
+                    input_bundle_supplied=True,
+                )
+            )
+            _record_strategic_com_history(state, force, history)
+            return history
+        try:
+            _auto_detail, resumed_packet = _resume_auto_diplomacy_continuation_08015e20(
                 state,
                 force,
                 rng,
-                caller_addr=0x0801A2AE,
+                continuation,
+                input_bundle,
             )
+        except ValueError as exc:
+            history.append(
+                _auto_diplomacy_pause_record_08015e20(
+                    continuation,
+                    reason=str(exc),
+                    input_bundle_supplied=True,
+                )
+            )
+            _record_strategic_com_history(state, force, history)
+            return history
+        planner_cadence = copy.deepcopy(dict(continuation.get("planner_cadence", {}) or {}))
+        outer_target_planner = copy.deepcopy(dict(continuation.get("outer_target_planner", {}) or {}))
+        city_buffer_build = copy.deepcopy(dict(continuation.get("city_buffer_build", {}) or {}))
+        setattr(state, "gba_strategic_com_auto_diplomacy_continuation", None)
+        setattr(state, "gba_strategic_com_paused_for_input", False)
+        history.append(
+            {
+                "action": "gba_com_auto_diplomacy_resume_08015e20",
+                "force_id": _int_attr(force, "id", -1),
+                "ok": True,
+                "paused_for_input": False,
+                "message": "special-force automatic diplomacy resumed and completed",
+                "trace": resumed_packet,
+            }
         )
-        city_buffer_build = gba_strategic_com_upper_turn_city_buffer_build_surface_0801a2b2(
-            state,
-            current_force_id=_int_attr(force, "id", -1),
-        )
-        _force_profile_auto_diplomacy_caller_08019fa8(state, force, rng)
+    else:
+        _stage_strategic_com_current_force_globals_0801a11c(state, force)
+    if rng is not None and hasattr(rng, "rand"):
+        if continuation is None:
+            planner_cadence = dict(gba_force_target_planner_cadence_surface_0801a11c(state, force))
+            setattr(state, "gba_last_force_target_planner_cadence_0801a11c", dict(planner_cadence))
+            if not bool(planner_cadence.get("outer_reachable", False)):
+                gba_strategic_com_force_sweep_index_advance_surface_0801a4b8(state)
+                _record_strategic_com_history(state, force, history)
+                return history
+            outer_target_planner = dict(
+                _force_target_planner_0800ff0c(
+                    state,
+                    force,
+                    rng,
+                    caller_addr=0x0801A2AE,
+                )
+            )
+            city_buffer_build = gba_strategic_com_upper_turn_city_buffer_build_surface_0801a2b2(
+                state,
+                current_force_id=_int_attr(force, "id", -1),
+            )
+            auto_detail = dict(_force_profile_auto_diplomacy_caller_08019fa8(state, force, rng))
+            pending = _pending_auto_diplomacy_packet_08015e20(auto_detail)
+            if pending is not None:
+                detail_key, scratch_packet = pending
+                continuation = {
+                    "phase": "wait_special_force_auto_diplomacy_08015e20",
+                    "force_id": _int_attr(force, "id", -1),
+                    "target_force_id": int(scratch_packet.get("target_force_id", -1)),
+                    "wrapper_addr": int(scratch_packet.get("wrapper_addr", -1)),
+                    "alliance_mode": int(scratch_packet.get("alliance_mode_arg", -1)),
+                    "detail_key": str(detail_key),
+                    "scratch_packet": copy.deepcopy(scratch_packet),
+                    "auto_diplomacy_detail": copy.deepcopy(auto_detail),
+                    "planner_cadence": copy.deepcopy(planner_cadence),
+                    "outer_target_planner": copy.deepcopy(outer_target_planner),
+                    "city_buffer_build": copy.deepcopy(dict(city_buffer_build)),
+                    "rng_call_index_at_pause": _diagnostic_rng_call_index(rng),
+                    "rng_resume_token": _strategic_com_rng_resume_token(rng),
+                }
+                setattr(state, "gba_strategic_com_auto_diplomacy_continuation", copy.deepcopy(continuation))
+                setattr(state, "gba_strategic_com_paused_for_input", True)
+                request = _auto_diplomacy_input_request_08015e20(continuation)
+                input_bundle = (
+                    auto_diplomacy_input_provider(copy.deepcopy(request))
+                    if auto_diplomacy_input_provider is not None
+                    else None
+                )
+                if input_bundle is None:
+                    history.append(
+                        _auto_diplomacy_pause_record_08015e20(
+                            continuation,
+                            reason="0x08015E20 reached the synchronous special-force input wait",
+                            input_bundle_supplied=False,
+                        )
+                    )
+                    _record_strategic_com_history(state, force, history)
+                    return history
+                if not isinstance(input_bundle, Mapping):
+                    raise TypeError("auto_diplomacy_input_provider must return a mapping or None")
+                missing_keys = {
+                    "special_result_code_0809cb98_kwargs",
+                    "shared_core_0809dccc_kwargs",
+                } - set(input_bundle)
+                if missing_keys:
+                    history.append(
+                        _auto_diplomacy_pause_record_08015e20(
+                            continuation,
+                            reason=f"explicit auto-diplomacy input is incomplete: missing {sorted(missing_keys)}",
+                            input_bundle_supplied=True,
+                        )
+                    )
+                    _record_strategic_com_history(state, force, history)
+                    return history
+                try:
+                    _auto_detail, resumed_packet = _resume_auto_diplomacy_continuation_08015e20(
+                        state,
+                        force,
+                        rng,
+                        continuation,
+                        input_bundle,
+                    )
+                except ValueError as exc:
+                    history.append(
+                        _auto_diplomacy_pause_record_08015e20(
+                            continuation,
+                            reason=str(exc),
+                            input_bundle_supplied=True,
+                        )
+                    )
+                    _record_strategic_com_history(state, force, history)
+                    return history
+                setattr(state, "gba_strategic_com_auto_diplomacy_continuation", None)
+                setattr(state, "gba_strategic_com_paused_for_input", False)
+                history.append(
+                    {
+                        "action": "gba_com_auto_diplomacy_resume_08015e20",
+                        "force_id": _int_attr(force, "id", -1),
+                        "ok": True,
+                        "paused_for_input": False,
+                        "message": "special-force automatic diplomacy completed with explicit synchronous input",
+                        "trace": resumed_packet,
+                    }
+                )
         city_buffer_tail = _execute_strategic_com_city_buffer_tail_08012968(
             state,
             force,

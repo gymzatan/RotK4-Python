@@ -11,6 +11,7 @@ Original ROM structure:
   D0: Turn processing and AI decision
 """
 
+import copy
 import math
 from ..data.rom_rng import rng
 from typing import Iterable, Optional, Dict, Any, Mapping
@@ -12859,80 +12860,123 @@ def gba_auto_diplomacy_special_result_path_0800cf40_0800d130(
     special_result_code_0809cb98_kwargs: dict[str, object] | None = None,
     special_helper_080a12b4_kwargs: dict[str, object] | None = None,
     shared_core_0809dccc_kwargs: Mapping[str, Any] | None = None,
+    pre_shared_trace_0800cf40_0800d130: Mapping[str, Any] | None = None,
 ) -> dict[str, object]:
     """Execute the special-force branch in `0x0800CF40/0x0800D130`.
 
     The ROM branch calls `0x0809DCCC(1)` when `0x080615D0(target)` is nonzero,
     stores that result as the local success flag, then continues through the
-    same relation/alliance tail as the ordinary branch.  The lower
-    `0x0809CB98` choice result or helper inputs must be supplied explicitly.
+    same relation/alliance tail as the ordinary branch.  Because the ROM call
+    is synchronous, that wrapper tail is not applied while the shared core is
+    still waiting for explicit selector/presenter state.  The wrapper prefix
+    nevertheless runs before that wait point: in particular, `0x0800CF40`
+    can return early when `0x080A140C(0, 0)` returns zero.  A saved
+    ``pre_shared_trace_0800cf40_0800d130`` resumes at the shared call without
+    replaying that prefix or its RNG calls.
     """
     wrapper = int(wrapper_addr)
     if wrapper not in (GBA_AUTO_PRESENT_WRAPPER_ADDR, GBA_AUTO_ALLIANCE_WRAPPER_ADDR):
         raise ValueError(f"unsupported auto diplomacy wrapper addr: {wrapper:#010x}")
     if gba_force_special_by_id_080615d0(state, int(getattr(target_force, "id", 0xFF)) & 0xFF) == 0:
         raise ValueError("0x0800CF40/0x0800D130 special result path requires a special target force")
-    if special_result_codes_0809cb98 is None and special_result_code_0809cb98_kwargs is None:
-        raise ValueError("0x0800CF40/0x0800D130 special result path requires explicit 0x0809CB98 returns or helper inputs")
-
-    scratch = bytearray(_gba_scratch_0200ea94_bytes(scratch_0200ea94, 0x29, "0x0800CF40/0x0800D130 special"))
     current_id = int(getattr(current_force, "id", -1)) & 0xFF
     target_id = int(getattr(target_force, "id", -1)) & 0xFF
     result_setup_arg = 2 if wrapper == GBA_AUTO_PRESENT_WRAPPER_ADDR else 0
     shared_kwargs = {} if shared_core_0809dccc_kwargs is None else dict(shared_core_0809dccc_kwargs)
-    setup_value = gba_auto_diplomacy_result_setup_080a0c98(
-        state,
-        result_setup_arg,
-        scratch_0200ea94=scratch,
-        rng_obj=rng_obj,
-    )
-    _gba_scratch_0200ea94_store_u16(
-        scratch,
-        GBA_AUTO_DIPLOMACY_RESULT_CAP_THRESHOLD_OFFSET,
-        setup_value,
-        "0x0800CF40/0x0800D130 special result setup store",
-    )
-
-    trace: dict[str, object] = {
-        "wrapper_addr": wrapper,
-        "current_force_id": current_id,
-        "target_force_id": target_id,
-        "result_setup": {
-            "addr": GBA_AUTO_DIPLOMACY_SHARED_RESULT_SETUP_ADDR,
-            "arg0": result_setup_arg,
-            "result": int(setup_value) & 0xFFFF,
-            "store_offset": GBA_AUTO_DIPLOMACY_RESULT_CAP_THRESHOLD_OFFSET,
-        },
-        "special_target_080615d0": 1,
-    }
-
-    if wrapper == GBA_AUTO_PRESENT_WRAPPER_ADDR:
-        payload_selector = gba_auto_diplomacy_payload_selector_080a140c(
+    if pre_shared_trace_0800cf40_0800d130 is None:
+        scratch = bytearray(_gba_scratch_0200ea94_bytes(scratch_0200ea94, 0x29, "0x0800CF40/0x0800D130 special"))
+        setup_value = gba_auto_diplomacy_result_setup_080a0c98(
             state,
-            0,
-            0,
+            result_setup_arg,
             scratch_0200ea94=scratch,
             rng_obj=rng_obj,
-            result_force_byte_0201069c=current_id,
         )
-        trace["payload_selector"] = {
-            "addr": GBA_AUTO_DIPLOMACY_PAYLOAD_SELECTOR_ADDR,
-            "arg0": 0,
-            "arg1": 0,
-            "result": int(payload_selector) & 0xFFFF,
+        _gba_scratch_0200ea94_store_u16(
+            scratch,
+            GBA_AUTO_DIPLOMACY_RESULT_CAP_THRESHOLD_OFFSET,
+            setup_value,
+            "0x0800CF40/0x0800D130 special result setup store",
+        )
+        trace: dict[str, object] = {
+            "wrapper_addr": wrapper,
+            "current_force_id": current_id,
+            "target_force_id": target_id,
+            "result_setup": {
+                "addr": GBA_AUTO_DIPLOMACY_SHARED_RESULT_SETUP_ADDR,
+                "arg0": result_setup_arg,
+                "result": int(setup_value) & 0xFFFF,
+                "store_offset": GBA_AUTO_DIPLOMACY_RESULT_CAP_THRESHOLD_OFFSET,
+            },
+            "special_target_080615d0": 1,
         }
-        if int(payload_selector) == 0:
+    else:
+        trace = copy.deepcopy(dict(pre_shared_trace_0800cf40_0800d130))
+        if int(trace.get("wrapper_addr", -1)) != wrapper:
+            raise ValueError("0x0800CF40/0x0800D130 pre-shared wrapper address mismatch")
+        if int(trace.get("current_force_id", -1)) != current_id:
+            raise ValueError("0x0800CF40/0x0800D130 pre-shared current force mismatch")
+        if int(trace.get("target_force_id", -1)) != target_id:
+            raise ValueError("0x0800CF40/0x0800D130 pre-shared target force mismatch")
+        if not bool(trace.get("pre_shared_complete", False)):
+            raise ValueError("0x0800CF40/0x0800D130 pre-shared trace is incomplete")
+        if trace.get("shared_negotiation_0809dccc") is not None:
+            raise ValueError("0x0800CF40/0x0800D130 pre-shared trace has already entered the shared core")
+        scratch = bytearray(
+            _gba_scratch_0200ea94_bytes(
+                trace.get("scratch_after_0200ea94"),
+                0x29,
+                "0x0800CF40/0x0800D130 special pre-shared resume",
+            )
+        )
+        trace["resumed_from_pre_shared_trace"] = True
+
+    if wrapper == GBA_AUTO_PRESENT_WRAPPER_ADDR:
+        if pre_shared_trace_0800cf40_0800d130 is None:
+            payload_selector = gba_auto_diplomacy_payload_selector_080a140c(
+                state,
+                0,
+                0,
+                scratch_0200ea94=scratch,
+                rng_obj=rng_obj,
+                result_force_byte_0201069c=current_id,
+            )
+            trace["payload_selector"] = {
+                "addr": GBA_AUTO_DIPLOMACY_PAYLOAD_SELECTOR_ADDR,
+                "arg0": 0,
+                "arg1": 0,
+                "result": int(payload_selector) & 0xFFFF,
+            }
+            if int(payload_selector) == 0:
+                trace.update(
+                    {
+                        "shared_negotiation_0809dccc": None,
+                        "relation_tail": None,
+                        "clear_result_force_byte": {
+                            "addr": GBA_AUTO_DIPLOMACY_RESULT_FORCE_BYTE_ADDR,
+                            "value": 0xFF,
+                        },
+                        "return_value": 0,
+                        "scratch_after_0200ea94": bytes(scratch),
+                        "pre_shared_complete": True,
+                        "native_special_result_inputs_pending": False,
+                        "native_post_result_tail_pending": False,
+                    }
+                )
+                return trace
+        elif int(dict(trace.get("payload_selector", {}) or {}).get("result", 0)) == 0:
+            raise ValueError("0x0800CF40 zero-payload trace cannot resume into the shared core")
+
+        if special_result_codes_0809cb98 is None and special_result_code_0809cb98_kwargs is None:
             trace.update(
                 {
                     "shared_negotiation_0809dccc": None,
                     "relation_tail": None,
-                    "clear_result_force_byte": {
-                        "addr": GBA_AUTO_DIPLOMACY_RESULT_FORCE_BYTE_ADDR,
-                        "value": 0xFF,
-                    },
-                    "return_value": 0,
+                    "clear_result_force_byte": None,
+                    "return_value": None,
                     "scratch_after_0200ea94": bytes(scratch),
-                    "native_post_result_tail_pending": False,
+                    "pre_shared_complete": True,
+                    "native_special_result_inputs_pending": True,
+                    "native_post_result_tail_pending": True,
                 }
             )
             return trace
@@ -12953,6 +12997,19 @@ def gba_auto_diplomacy_special_result_path_0800cf40_0800d130(
         scratch = bytearray(shared["scratch_after_0200ea94"])
         success = int(shared["result"]) != 0
         trace["shared_negotiation_0809dccc"] = shared
+        if bool(shared.get("native_ui_state_pending", True)):
+            trace.update(
+                {
+                    "relation_tail": None,
+                    "clear_result_force_byte": None,
+                    "return_value": None,
+                    "scratch_after_0200ea94": bytes(scratch),
+                    "pre_shared_complete": True,
+                    "native_special_result_inputs_pending": False,
+                    "native_post_result_tail_pending": True,
+                }
+            )
+            return trace
 
         branch = _gba_scratch_0200ea94_u8(
             scratch,
@@ -13036,34 +13093,52 @@ def gba_auto_diplomacy_special_result_path_0800cf40_0800d130(
                 },
                 "return_value": 1,
                 "scratch_after_0200ea94": bytes(scratch),
+                "pre_shared_complete": True,
+                "native_special_result_inputs_pending": False,
                 "native_post_result_tail_pending": bool(shared.get("native_ui_state_pending", True)),
             }
         )
         return trace
 
-    rand2 = _gba_rng_rand_08071500(rng_obj, 2)
-    trace["candidate_random"] = {
-        "addr": GBA_AUTO_DIPLOMACY_RANDOM_HELPER_ADDR,
-        "arg0": 2,
-        "result": int(rand2),
-    }
-    if int(rand2) != 0:
-        payload_selector = gba_auto_diplomacy_payload_selector_080a140c(
-            state,
-            0,
-            0,
-            scratch_0200ea94=scratch,
-            rng_obj=rng_obj,
-            result_force_byte_0201069c=current_id,
-        )
-        trace["payload_selector"] = {
-            "addr": GBA_AUTO_DIPLOMACY_PAYLOAD_SELECTOR_ADDR,
-            "arg0": 0,
-            "arg1": 0,
-            "result": int(payload_selector) & 0xFFFF,
+    if pre_shared_trace_0800cf40_0800d130 is None:
+        rand2 = _gba_rng_rand_08071500(rng_obj, 2)
+        trace["candidate_random"] = {
+            "addr": GBA_AUTO_DIPLOMACY_RANDOM_HELPER_ADDR,
+            "arg0": 2,
+            "result": int(rand2),
         }
-    else:
-        trace["payload_selector"] = None
+        if int(rand2) != 0:
+            payload_selector = gba_auto_diplomacy_payload_selector_080a140c(
+                state,
+                0,
+                0,
+                scratch_0200ea94=scratch,
+                rng_obj=rng_obj,
+                result_force_byte_0201069c=current_id,
+            )
+            trace["payload_selector"] = {
+                "addr": GBA_AUTO_DIPLOMACY_PAYLOAD_SELECTOR_ADDR,
+                "arg0": 0,
+                "arg1": 0,
+                "result": int(payload_selector) & 0xFFFF,
+            }
+        else:
+            trace["payload_selector"] = None
+
+    if special_result_codes_0809cb98 is None and special_result_code_0809cb98_kwargs is None:
+        trace.update(
+            {
+                "shared_negotiation_0809dccc": None,
+                "relation_tail": None,
+                "clear_result_force_byte": None,
+                "return_value": None,
+                "scratch_after_0200ea94": bytes(scratch),
+                "pre_shared_complete": True,
+                "native_special_result_inputs_pending": True,
+                "native_post_result_tail_pending": True,
+            }
+        )
+        return trace
 
     shared = gba_diplomacy_shared_negotiation_core_0809dccc(
         state,
@@ -13081,6 +13156,19 @@ def gba_auto_diplomacy_special_result_path_0800cf40_0800d130(
     scratch = bytearray(shared["scratch_after_0200ea94"])
     success = int(shared["result"]) != 0
     trace["shared_negotiation_0809dccc"] = shared
+    if bool(shared.get("native_ui_state_pending", True)):
+        trace.update(
+            {
+                "relation_tail": None,
+                "clear_result_force_byte": None,
+                "return_value": None,
+                "scratch_after_0200ea94": bytes(scratch),
+                "pre_shared_complete": True,
+                "native_special_result_inputs_pending": False,
+                "native_post_result_tail_pending": True,
+            }
+        )
+        return trace
 
     relation_tail: dict[str, object] = {"success": bool(success)}
     if success:
@@ -13117,6 +13205,8 @@ def gba_auto_diplomacy_special_result_path_0800cf40_0800d130(
             },
             "return_value": 1,
             "scratch_after_0200ea94": bytes(scratch),
+            "pre_shared_complete": True,
+            "native_special_result_inputs_pending": False,
             "native_post_result_tail_pending": bool(shared.get("native_ui_state_pending", True)),
         }
     )

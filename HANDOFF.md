@@ -172,9 +172,15 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 ## 下一项工作
 
 下一轮不要直接挑一个零散 battle helper。先阅读 `docs/REMAINING_BOUNDARIES.md`，从其中
-领取有共同依赖的连续工作组。当前战略侧最上游的真实缺口是特殊势力自动外交
-`0x08015E20 -> 0x0800CF40/0x0800D130 -> 0x0809DCCC -> 0x0809CB98` 的真实
-输入/暂停/恢复桥，以及其后的 target-slot 模拟器差分和独立事件状态机。已闭合的
+领取有共同依赖的连续工作组。特殊势力自动外交
+`0x08015E20 -> 0x0800CF40/0x0800D130 -> 0x0809DCCC -> 0x0809CB98 ->
+0x0809CA70 -> 0x080C6478` 的显式输入、原子暂停/恢复和 force/month continuation 已闭合。
+自动进物必须先走 `0x0800D028 -> 0x080A140C(0,0)`；零结果按
+`0x0800D030..0x0800D03C` 清 result-force 并直接返回，不得错误暂停。只有实际到达共享
+交涉的 packet 才保存 prefix 后 scratch/RNG token；恢复消费 pre-shared trace，不重放
+wrapper prefix。
+当前战略侧最上游的连续工作组是 target-slot 模拟器差分、完整消费/失败链和 exact
+`0x1F8` current-battle work fixture，之后再进入独立事件状态机。已闭合的
 `0x0801A3A2 -> 0x08019FA8 -> 0x08018798` 非战争链不得重复调查。
 
 战场后续也必须按总账中的 ranged、fire、六个 trick picker、precontact movement、撤退、
@@ -345,11 +351,12 @@ move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
 
 下一轮调查顺序：
 
-1. 先按总账处理特殊势力自动外交
-   `0x08015E20 -> 0x0800CF40/0x0800D130 -> 0x0809DCCC -> 0x0809CB98`
-   的真实输入/暂停/恢复桥；普通目标路径与已闭合非战争 COM 主链不重查。
-2. 同一工作组内固定完整 body/caller/参数/selector/presenter/失败返回/RNG，建立
-   ROM/Unicorn/raw focused matrix 后接入公共 COM。
+1. 按总账连续处理 `0x0800FF0C` target-slot 同初态同 RNG 模拟器逐月差分、
+   `0x0808F630 -> 0x0808E2AC/0x0808F480` 完整消费/失败分支，以及
+   `audit_active_war_slot_launch_decision_0808f1d8` 所需 exact `0x1F8`
+   current-battle work fixture；不把第三项拆成一次独立交付。
+2. 同一工作组固定 slot 生产、消费、清理、target mode、目标势力/城市、RNG 顺序、
+   战争/同盟失败返回和 packet apply，并用 ROM/模拟器/raw focused matrix 验收。
 3. 工作组闭合时统一运行受影响 strategic focused、长期战略、source-only 入口和相称的
    广泛回归，并同步总账、唯一事实源、状态、任务与交接。
 
@@ -364,8 +371,8 @@ battle/round/mode 的剩余结束语义仍开放。
 
 ## 最近一次实现回归基线
 
-下列 gameplay/package 结果来自最近一个实现工作组；当前迭代先校准总账和旧零边界门禁，
-随后按总账推进特殊势力自动外交。最新实际验收以 `TASKS.md` 为准。
+下列 gameplay/package 结果来自最近一个实现工作组；特殊势力自动外交的公共同步等待、
+原子恢复和月份阻断已经闭合。最新实际验收以 `TASKS.md` 为准。
 
 本轮实际结果：
 
@@ -394,6 +401,9 @@ focused 0x08026A84/0x08024984/0x08023EC4/0x0802AA98:
 focused 0x080267EC/0x08024934/0x08023D2C/0x0802975C:
   full bodies, BL/callers/callback/literals, strict-first/zero-no-select, ratio clamp/head boost,
   12*trait RNG, EFB6/EFB7/F450 signed round gate, manual/COM split, apply ownership: OK
+focused special-force auto diplomacy:
+  synchronous BL/input chain, low-level no-early-apply, first/repeat/partial/wrong-force/wrong-RNG wait,
+  atomic full resume, outer-planner single execution, TurnManager/GameLoop month stop/resume: OK
 battle gameplay audit: 113/113 OK
 war launch matrix audit: checked=210 OK
 strict save/schema regression: 4/4 OK
@@ -401,9 +411,9 @@ four-language battle save/load audit: OK
 four-language battle interactive flow audit: OK
 tracked Python compile: 110/110 OK
 package reproducibility regression: 4/4 OK
-  zip size=3232970
-  sha256=9ed9799fc46611a72d8ea3caedd187bd4a2ca8880caad81f51e8b4df5afce541
-  manifest=fa3bc8a77ae33ef7d485445e4389e9090c500ca48ead36cb43183722fbfb61f6
+  zip size=3235585
+  sha256=e7b6f2dd63f3dffd17509d7a4ed812256e3b2343428bdf46718b51262cc53fac
+  manifest=2ec6cdc8a0c70f84537d58fe1b8e077eccfcb2b96ee5d08bd06a9a96b62784f9
 gba_battle_ai_regression.py: OK
   command cases=11/11, scene actions=30, attacks=1, moves=1
   expected entries=6/6, manifest=af9c8be63ed45cf925c3aa08d8915900e64d7fdc84dc03a95905e826939a3e25
@@ -411,8 +421,8 @@ source-only expected exit 1:
   py_compile=68/68, package import=68/68, entrypoints=14/19
   manifest=9aaf5d5577b94d04fbb94390a1fef9f8db7e30e7279b77edc4c71f2e41322455
   matrix actual size=2408 sha256=b93833f82776672f86141f55ae6edc04bdef5bbd0e1cb3b4828bc7bb1974f562
-strategic_ai_audit.py: FAILED after 225 OK
-  item 226/227 audit_active_war_slot_launch_decision_0808f1d8
+strategic_ai_audit.py: FAILED after 226 OK
+  item 227/228 audit_active_war_slot_launch_decision_0808f1d8
   missing exact 0x1F8-byte 0x0200F450 fixture, got 0 bytes; no zero-fill/fallback added
 battle_ui_audit.py: FAILED at chs direct-wrapper fire_stratagem
 war_flow_ui_audit.py: FAILED at chs war_launch_result pending weather seed marker

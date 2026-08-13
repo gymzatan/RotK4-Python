@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Mapping
 
 import assets
 import run_game as runner
@@ -59,6 +59,8 @@ from rotk_game.data.scenario_data import (  # noqa: E402
     configure_gba_scenario_history_mode_0808937c,
 )
 from rotk_game.game.turn_manager import TurnManager  # noqa: E402
+from rotk_game.game import turn_manager as turn_manager_module  # noqa: E402
+from rotk_game.game import game_loop as game_loop_module  # noqa: E402
 from rotk_game.data import strategic_ai as strategic_ai_module  # noqa: E402
 from rotk_game.data.strategic_ai import (  # noqa: E402
     GBA_FORCE_CANDIDATE_COUNT_08062260_ADDR,
@@ -1282,8 +1284,10 @@ GBA_STRATEGIC_COM_ROM_ANCHOR_SHA256 = {
 class FixedRng:
     def __init__(self, values: list[int] | None = None) -> None:
         self.values = list(values or [])
+        self.calls: list[int] = []
 
     def rand(self, n: int) -> int:
+        self.calls.append(int(n))
         if not self.values:
             return 0
         return int(self.values.pop(0)) % max(1, int(n))
@@ -24629,6 +24633,96 @@ def audit_auto_diplomacy_result_value_helper_080a10dc_boundary_surface() -> None
         raise AssertionError("0x080A10DC accepted ROM sentinel case 4")
 
 
+def _full_special_auto_diplomacy_input_bundle() -> dict[str, Any]:
+    result_presenter = {
+        "presenter_packet_raw": (0x1234).to_bytes(2, "little") + (0x5678).to_bytes(2, "little"),
+        "officer_force_valid_word_results_08009000": {
+            0x080B5912: 0x1111,
+            0x080B592C: 0x2222,
+        },
+        "selector_packet_raw_020220b0": bytes(0x0C),
+        "selector_active_word_02022640": 4,
+        "selector_source_a_word_02022648": 10,
+        "selector_source_a_raw_02022648": bytes(0x4000),
+        "selector_source_b_raw_02022e48": bytes(0x4000),
+        "selector_bgcnt_0200dc58": 0,
+        "selector_bg_mode_0200dc56": 0,
+        "selector_vram_raw": bytes(0x10000),
+        "text_render_results_0807732c": {0x080B59A4: 0x3333},
+        "text_frame_status_text_raw_0806acec": {0x080B59AE: b"xy\x00"},
+        "text_frame_apply_results_0806f2cc_0806f454": {0x080B59AE: 0x4444},
+        "text_tile_source_raw_0201d572": bytes(0x8000),
+        "text_object_raw_0201ce48": bytes(0x80),
+        "text_scene_word_0201ce6c": 1,
+        "transfer_dest_halfword_0201ce6e": 0x0120,
+        "text_transfer_active_02022078": 1,
+        "text_transfer_buffer_raw_0201dd74": bytes(0x8000),
+        "text_vram_raw": bytes(0x20000),
+        "text_bgcnt_0200dc58": 0,
+        "text_bg_mode_0200dc56": 0,
+        "text_scene_core_results_080b3578": {0x0806F5B0: 0x7777},
+        "timing_scale_byte_02013500": 0,
+        "timing_input_results_080010cc": [0],
+        "timing_random_results_08071500": [0],
+    }
+    tail_choice_packet = bytearray(0x0C)
+    tail_choice_packet[0x00:0x02] = (3).to_bytes(2, "little")
+    tail_choice_packet[0x04:0x06] = (2).to_bytes(2, "little")
+    tail_choice_packet[0x06:0x08] = (4).to_bytes(2, "little")
+    tail_choice_packet[0x08:0x0A] = (5).to_bytes(2, "little")
+    tail_choice_packet[0x0A:0x0C] = (6).to_bytes(2, "little")
+    return {
+        "special_result_code_0809cb98_kwargs": {"choice_results_0809ca70": [0]},
+        "shared_core_0809dccc_kwargs": {
+            "result_message_text_presenter_080b58dc_kwargs": copy.deepcopy(result_presenter),
+            "control_halfword_02010da4": 0,
+            "tail_text_render_result_0807732c": 0x1357,
+            "tail_menu_tilemap_refresh_0806cc84_kwargs": {
+                "signed_delta_02010da6": 0,
+                "bgcnt_0200dc58": 0,
+                "bg_mode_0200dc56": 0,
+                "vram_raw": bytes(commands.GBA_VRAM_TOTAL_SIZE),
+                "display_cache_raw_0200dc54": bytes(commands.GBA_DISPLAY_IO_SYNC_CACHE_SIZE),
+                "work_state": {"delta_control": 0, "delta_magnitude": 0},
+            },
+            "tail_menu_refresh_zero_0806cc1c_kwargs": {"signed_delta_02010da6": 1},
+            "tail_frame_apply_0806f2cc_kwargs": {
+                "status_text_raw_0806acec": b"za\x00",
+                "tile_source_raw_0201d572": bytes(0x8000),
+                "text_object_raw_0201ce48": bytes(0x80),
+                "scene_word_0201ce6c": 1,
+                "transfer_dest_halfword_0201ce6e": 0x0120,
+                "transfer_active_02022078": 1,
+                "transfer_buffer_raw_0201dd74": bytes(0x8000),
+                "vram_raw": bytes(0x20000),
+                "bgcnt_0200dc58": 0,
+                "bg_mode_0200dc56": 0,
+                "scene_core_result_080b3578": 0x7777,
+            },
+            "tail_timing_0807f768_kwargs": {
+                "scale_byte_02013500": 0,
+                "input_results_080010cc": [0],
+                "random_results_08071500": [0],
+            },
+            "tail_profile_text_0806ec30_kwargs": {
+                "text_object_raw_0201ce48": bytes(0x80),
+                "lower_frame_trace_0806e940": {"native_profile_text_frame_pending": False},
+                "clear_trace_080b2a60": {"native_transfer_materialization_pending": False},
+                "officer_name_pointer_trace_08008034": {
+                    "result_ptr": 0x08200000,
+                    "native_officer_name_pointer_pending": False,
+                },
+                "name_chunk_trace_080b2b84": {"native_callback_execution_pending": False},
+                "flush_trace_080b2ac0": {"native_transfer_materialization_pending": False},
+            },
+            "tail_choice_refresh_0806edb8_kwargs": {
+                "selector_packet": tail_choice_packet,
+                "active_word_02022640": 0,
+            },
+        },
+    }
+
+
 def audit_auto_diplomacy_candidate_builder_0800dbc8() -> None:
     current = SimpleNamespace(
         id=0,
@@ -24793,6 +24887,55 @@ def audit_auto_diplomacy_candidate_builder_0800dbc8() -> None:
     _assert(special_missing_inputs_packet["selector_result_executed"] is False, "special wrapper should not execute result without 0x0809CB98 inputs")
     _assert(special_missing_inputs_packet["native_special_result_inputs_pending"] is True, "special wrapper should expose missing 0x0809CB98 inputs separately")
     _assert(special_missing_inputs_packet["native_auto_diplomacy_pending"] is True, "special wrapper should remain pending without special-result inputs")
+
+    early_return_scenario = build_scenario(0)
+    early_return_current = early_return_scenario.get_force(0)
+    early_return_target = early_return_scenario.get_force(1)
+    setattr(early_return_target, "is_frontier_tribe", True)
+    early_return_global_raw = bytearray(getattr(early_return_scenario, "gba_global_02013500_raw"))
+    early_return_global_raw[0x1D + 1] = 1
+    setattr(early_return_scenario, "gba_global_02013500_raw", bytes(early_return_global_raw))
+    for city_id in tuple(int(v) for v in list(getattr(early_return_current, "cities", []) or [])):
+        city = early_return_scenario.get_city(city_id)
+        if city is None:
+            continue
+        city_raw = bytearray(getattr(city, "gba_runtime_raw_record", b""))
+        if len(city_raw) < commands.GBA_CITY_RUNTIME_RECORD_SIZE:
+            city_raw.extend(bytes(commands.GBA_CITY_RUNTIME_RECORD_SIZE - len(city_raw)))
+        for offset in (
+            commands.GBA_CITY_GOLD_OFFSET,
+            commands.GBA_CITY_FOOD_OFFSET,
+            commands.GBA_CITY_SOLDIERS_OFFSET,
+            0x22,
+            0x24,
+            0x26,
+            0x28,
+        ):
+            city_raw[offset:offset + 2] = bytes(2)
+        city_raw[0x2A:0x2C] = bytes(2)
+        city.gba_runtime_raw_record = bytes(city_raw)
+    early_return_rng = FixedRng([0] * 64)
+    early_return_packet = _stage_auto_diplomacy_wrapper_packet_0800cf40_0800d130(
+        early_return_scenario,
+        early_return_current,
+        early_return_target,
+        wrapper_addr=commands.GBA_AUTO_PRESENT_WRAPPER_ADDR,
+        alliance_mode=0,
+        rng_obj=early_return_rng,
+    )
+    early_return_path = dict(early_return_packet.get("special_result_path_0800cf40_0800d130", {}) or {})
+    _assert(
+        dict(early_return_path.get("payload_selector", {}) or {}).get("result") == 0,
+        "0x0800CF40 early-return fixture should make 0x080A140C return zero",
+    )
+    _assert(early_return_path.get("shared_negotiation_0809dccc") is None, "0x0800CF40 zero payload must skip 0x0809DCCC")
+    _assert(early_return_packet["native_special_result_inputs_pending"] is False, "0x0800CF40 zero payload must not request selector inputs")
+    _assert(early_return_packet["native_auto_diplomacy_pending"] is False, "0x0800CF40 zero payload must not pause the public wrapper")
+    _assert(early_return_packet["return_value"] == 0, "0x0800CF40 zero payload return mismatch")
+    _assert(dict(early_return_path.get("clear_result_force_byte", {}) or {}).get("value") == 0xFF, "0x0800CF40 zero payload result-force clear mismatch")
+    _assert(early_return_rng.calls == [100], f"0x0800CF40 prefix RNG order mismatch: {early_return_rng.calls}")
+
+    special_relation_before = commands._force_relation_get(special_target, int(special_current.id))
     special_packet = _stage_auto_diplomacy_wrapper_packet_0800cf40_0800d130(
         special_scenario,
         special_current,
@@ -24814,8 +24957,12 @@ def audit_auto_diplomacy_candidate_builder_0800dbc8() -> None:
     _assert(shared_core.get("addr") == commands.GBA_SHARED_NEGOTIATION_CORE_ADDR, "special wrapper did not call 0x0809DCCC")
     _assert(shared_core.get("result") == 1, "special wrapper explicit success result mismatch")
     _assert(bool(shared_core.get("native_ui_state_pending")), "special wrapper shared core should remain UI-pending without shared-core explicit inputs")
-    _assert(special_relation_tail.get("success") is True, "special wrapper relation tail success mismatch")
-    _assert("relation_apply" in special_relation_tail, "special wrapper success should run present relation subtract tail")
+    _assert(not special_relation_tail, "special wrapper must not run relation tail before shared UI returns")
+    _assert(special_path.get("return_value") is None, "special wrapper must not publish a synchronous return while UI is pending")
+    _assert(
+        commands._force_relation_get(special_target, int(special_current.id)) == special_relation_before,
+        "special wrapper changed relation before shared UI returned",
+    )
 
     special_runner_packet = bytearray(commands.GBA_SELECTOR_PACKET_080C609C_SIZE)
     special_runner_packet[0x00:0x02] = (1).to_bytes(2, "little")
@@ -24873,43 +25020,6 @@ def audit_auto_diplomacy_candidate_builder_0800dbc8() -> None:
     full_special_global_raw[0x1D + 0] = 1
     full_special_global_raw[0x1D + 1] = 1
     setattr(full_special_scenario, "gba_global_02013500_raw", bytes(full_special_global_raw))
-    auto_result_presenter_kwargs = {
-        'presenter_packet_raw': (0x1234).to_bytes(2, "little") + (0x5678).to_bytes(2, "little"),
-        'officer_force_valid_word_results_08009000': {
-            0x080B5912: 0x1111,
-            0x080B592C: 0x2222,
-        },
-        'selector_packet_raw_020220b0': bytes(0x0C),
-        'selector_active_word_02022640': 4,
-        'selector_source_a_word_02022648': 10,
-        'selector_source_a_raw_02022648': bytes(0x4000),
-        'selector_source_b_raw_02022e48': bytes(0x4000),
-        'selector_bgcnt_0200dc58': 0,
-        'selector_bg_mode_0200dc56': 0,
-        'selector_vram_raw': bytes(0x10000),
-        'text_render_results_0807732c': {0x080B59A4: 0x3333},
-        'text_frame_status_text_raw_0806acec': {0x080B59AE: b"xy\x00"},
-        'text_frame_apply_results_0806f2cc_0806f454': {0x080B59AE: 0x4444},
-        'text_tile_source_raw_0201d572': bytes(0x8000),
-        'text_object_raw_0201ce48': bytes(0x80),
-        'text_scene_word_0201ce6c': 1,
-        'transfer_dest_halfword_0201ce6e': 0x0120,
-        'text_transfer_active_02022078': 1,
-        'text_transfer_buffer_raw_0201dd74': bytes(0x8000),
-        'text_vram_raw': bytes(0x20000),
-        'text_bgcnt_0200dc58': 0,
-        'text_bg_mode_0200dc56': 0,
-        'text_scene_core_results_080b3578': {0x0806F5B0: 0x7777},
-        'timing_scale_byte_02013500': 0,
-        'timing_input_results_080010cc': [0],
-        'timing_random_results_08071500': [0],
-    }
-    auto_tail_choice_packet = bytearray(0x0C)
-    auto_tail_choice_packet[0x00:0x02] = (3).to_bytes(2, "little")
-    auto_tail_choice_packet[0x04:0x06] = (2).to_bytes(2, "little")
-    auto_tail_choice_packet[0x06:0x08] = (4).to_bytes(2, "little")
-    auto_tail_choice_packet[0x08:0x0A] = (5).to_bytes(2, "little")
-    auto_tail_choice_packet[0x0A:0x0C] = (6).to_bytes(2, "little")
     full_special_packet = _stage_auto_diplomacy_wrapper_packet_0800cf40_0800d130(
         full_special_scenario,
         full_special_current,
@@ -24917,51 +25027,7 @@ def audit_auto_diplomacy_candidate_builder_0800dbc8() -> None:
         wrapper_addr=commands.GBA_AUTO_PRESENT_WRAPPER_ADDR,
         alliance_mode=0,
         rng_obj=FixedRng([0] * 512),
-        special_result_code_0809cb98_kwargs={"choice_results_0809ca70": [0]},
-        shared_core_0809dccc_kwargs={
-            "result_message_text_presenter_080b58dc_kwargs": copy.deepcopy(auto_result_presenter_kwargs),
-            "control_halfword_02010da4": 0,
-            "tail_text_render_result_0807732c": 0x1357,
-            "tail_menu_tilemap_refresh_0806cc84_kwargs": {
-                "signed_delta_02010da6": 0,
-                "bgcnt_0200dc58": 0,
-                "bg_mode_0200dc56": 0,
-                "vram_raw": bytes(commands.GBA_VRAM_TOTAL_SIZE),
-                "display_cache_raw_0200dc54": bytes(commands.GBA_DISPLAY_IO_SYNC_CACHE_SIZE),
-                "work_state": {"delta_control": 0, "delta_magnitude": 0},
-            },
-            "tail_menu_refresh_zero_0806cc1c_kwargs": {"signed_delta_02010da6": 1},
-            "tail_frame_apply_0806f2cc_kwargs": {
-                "status_text_raw_0806acec": b"za\x00",
-                "tile_source_raw_0201d572": bytes(0x8000),
-                "text_object_raw_0201ce48": bytes(0x80),
-                "scene_word_0201ce6c": 1,
-                "transfer_dest_halfword_0201ce6e": 0x0120,
-                "transfer_active_02022078": 1,
-                "transfer_buffer_raw_0201dd74": bytes(0x8000),
-                "vram_raw": bytes(0x20000),
-                "bgcnt_0200dc58": 0,
-                "bg_mode_0200dc56": 0,
-                "scene_core_result_080b3578": 0x7777,
-            },
-            "tail_timing_0807f768_kwargs": {
-                "scale_byte_02013500": 0,
-                "input_results_080010cc": [0],
-                "random_results_08071500": [0],
-            },
-            "tail_profile_text_0806ec30_kwargs": {
-                "text_object_raw_0201ce48": bytes(0x80),
-                "lower_frame_trace_0806e940": {"native_profile_text_frame_pending": False},
-                "clear_trace_080b2a60": {"native_transfer_materialization_pending": False},
-                "officer_name_pointer_trace_08008034": {"result_ptr": 0x08200000, "native_officer_name_pointer_pending": False},
-                "name_chunk_trace_080b2b84": {"native_callback_execution_pending": False},
-                "flush_trace_080b2ac0": {"native_transfer_materialization_pending": False},
-            },
-            "tail_choice_refresh_0806edb8_kwargs": {
-                "selector_packet": auto_tail_choice_packet,
-                "active_word_02022640": 0,
-            },
-        },
+        **_full_special_auto_diplomacy_input_bundle(),
     )
     full_special_path = dict(full_special_packet.get("special_result_path_0800cf40_0800d130", {}) or {})
     full_special_core = dict(full_special_path.get("shared_negotiation_0809dccc", {}) or {})
@@ -25013,6 +25079,205 @@ def audit_auto_diplomacy_candidate_builder_0800dbc8() -> None:
     _assert(empty_packet["selector_result_executed"] is False, "empty candidate packet should stop before selector/result")
     _assert(empty_packet["native_special_result_inputs_pending"] is False, "empty candidate packet should not require special-result inputs")
     _assert(empty_packet["return_value"] == 0, "empty candidate packet should return zero")
+
+
+def audit_public_special_auto_diplomacy_pause_resume_08015e20() -> None:
+    class RecordingRng:
+        def __init__(self, values: list[int]) -> None:
+            self.values = list(values)
+            self.calls: list[int] = []
+
+        def rand(self, n: int) -> int:
+            self.calls.append(int(n))
+            value = self.values.pop(0) if self.values else 0
+            return int(value) % max(1, int(n))
+
+        def randint(self, a: int, b: int) -> int:
+            lo, hi = sorted((int(a), int(b)))
+            return lo + self.rand(hi - lo + 1)
+
+        def prob(self, pct: int) -> bool:
+            return self.rand(100) < max(0, min(100, int(pct)))
+
+    state = build_scenario(0)
+    current = state.get_force(0)
+    target = state.get_force(1)
+    _assert(current is not None and target is not None, "public auto-diplomacy fixture forces missing")
+    strategic_ai_module._set_force_com_alliance_target_08060aac(current, 1)
+    global_raw = bytearray(getattr(state, "gba_global_02013500_raw"))
+    global_raw[0x1D + 1] = 1
+    state.gba_global_02013500_raw = bytes(global_raw)
+    target.is_frontier_tribe = True
+    state.gba_force_candidate_count_020106a0 = 21
+    current.alliance_terms = {}
+    target.alliance_terms = {}
+    current.allied_with = []
+    target.allied_with = []
+    current.directed_relations[1] = 20
+    target.directed_relations[0] = 20
+    current.sync_directed_relations_raw_record()
+    target.sync_directed_relations_raw_record()
+
+    rng_obj = RecordingRng([0, 0, 99, 99, 99, 99, 0, 1])
+    first_history = strategic_ai_module.execute_strategic_com_turn(
+        state,
+        current,
+        rng_obj,
+        allow_war=False,
+    )
+    _assert(len(first_history) == 1, f"public auto diplomacy should stop at one wait row: {first_history}")
+    first_wait = dict(first_history[0])
+    _assert(first_wait.get("paused_for_input") is True, f"public auto diplomacy did not pause: {first_wait}")
+    continuation = copy.deepcopy(getattr(state, "gba_strategic_com_auto_diplomacy_continuation", None))
+    _assert(isinstance(continuation, dict), "public auto diplomacy did not persist its continuation")
+    _assert(int(continuation.get("force_id", -1)) == 0, "public auto diplomacy continuation force mismatch")
+    _assert(int(continuation.get("target_force_id", -1)) == 1, "public auto diplomacy continuation target mismatch")
+    _assert(not hasattr(state, "gba_last_strategic_com_city_buffer_tail_08019fa8"), "city-buffer tail ran past input wait")
+    _assert(not hasattr(state, "gba_last_strategic_com_decision_08019b4c"), "war/alliance selector ran past input wait")
+    calls_at_pause = tuple(rng_obj.calls)
+    target_raw_at_pause = bytes(target.gba_runtime_raw_record)
+    city_raw_at_pause = tuple(bytes(city.gba_runtime_raw_record) for city in state.cities)
+    officer_raw_at_pause = tuple(bytes(officer.gba_runtime_a_raw_record) for officer in state.officers)
+
+    repeat_history = strategic_ai_module.execute_strategic_com_turn(
+        state,
+        current,
+        rng_obj,
+        allow_war=False,
+    )
+    _assert(dict(repeat_history[0]).get("paused_for_input") is True, "repeat poll should remain paused")
+    _assert(tuple(rng_obj.calls) == calls_at_pause, "repeat poll replayed ROM RNG")
+    _assert(bytes(target.gba_runtime_raw_record) == target_raw_at_pause, "repeat poll changed target gameplay raw")
+    _assert(tuple(bytes(city.gba_runtime_raw_record) for city in state.cities) == city_raw_at_pause, "repeat poll changed city raw")
+    _assert(tuple(bytes(officer.gba_runtime_a_raw_record) for officer in state.officers) == officer_raw_at_pause, "repeat poll changed officer raw")
+    _assert(
+        getattr(state, "gba_strategic_com_auto_diplomacy_continuation") == continuation,
+        "repeat poll replaced the staged continuation",
+    )
+
+    partial_history = strategic_ai_module.execute_strategic_com_turn(
+        state,
+        current,
+        rng_obj,
+        allow_war=False,
+        auto_diplomacy_input_provider=lambda _request: {
+            "special_result_code_0809cb98_kwargs": {"choice_results_0809ca70": [0]},
+        },
+    )
+    _assert(dict(partial_history[0]).get("paused_for_input") is True, "partial input should remain paused")
+    _assert(tuple(rng_obj.calls) == calls_at_pause, "partial input consumed actual RNG")
+    _assert(bytes(target.gba_runtime_raw_record) == target_raw_at_pause, "partial input committed gameplay mutation")
+
+    wrong_rng = RecordingRng([1])
+    wrong_rng_history = strategic_ai_module.execute_strategic_com_turn(
+        state,
+        current,
+        wrong_rng,
+        allow_war=False,
+        auto_diplomacy_input_provider=lambda _request: _full_special_auto_diplomacy_input_bundle(),
+    )
+    _assert(dict(wrong_rng_history[0]).get("paused_for_input") is True, "mismatched RNG resume should remain paused")
+    _assert(not wrong_rng.calls, "mismatched RNG resume consumed RNG")
+    _assert(tuple(rng_obj.calls) == calls_at_pause, "mismatched RNG resume changed the paused RNG")
+
+    wrong_force = state.get_force(2)
+    _assert(wrong_force is not None, "wrong-force continuation fixture missing")
+    try:
+        strategic_ai_module.execute_strategic_com_turn(state, wrong_force, rng_obj, allow_war=False)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a different force ran through another force's auto-diplomacy continuation")
+    _assert(tuple(rng_obj.calls) == calls_at_pause, "wrong-force resume consumed RNG")
+
+    manager_state, manager_rng = copy.deepcopy((state, rng_obj))
+    game_loop_state, game_loop_rng = copy.deepcopy((state, rng_obj))
+
+    requests: list[dict[str, Any]] = []
+    def provider(request: Mapping[str, Any]) -> Mapping[str, Any]:
+        requests.append(copy.deepcopy(dict(request)))
+        return _full_special_auto_diplomacy_input_bundle()
+
+    resumed_history = strategic_ai_module.execute_strategic_com_turn(
+        state,
+        current,
+        rng_obj,
+        allow_war=False,
+        auto_diplomacy_input_provider=provider,
+    )
+    _assert(len(requests) == 1, "public input provider should be called exactly once per resume")
+    request = requests[0]
+    _assert(request.get("no_default_result") is True, "public request must forbid default result")
+    _assert(int(request.get("selected_officer_id", 0xFFFF)) != 0xFFFF, "public request lost selected envoy")
+    _assert(resumed_history[0].get("action") == "gba_com_auto_diplomacy_resume_08015e20", "resume row missing")
+    _assert(resumed_history[0].get("ok") is True, f"explicit resume did not complete: {resumed_history[0]}")
+    _assert(getattr(state, "gba_strategic_com_auto_diplomacy_continuation", None) is None, "completed continuation not cleared")
+    _assert(getattr(state, "gba_strategic_com_paused_for_input", True) is False, "completed pause flag not cleared")
+    _assert(hasattr(state, "gba_last_strategic_com_city_buffer_tail_08019fa8"), "city-buffer tail did not resume")
+    _assert(
+        sum(1 for row in list(getattr(state, "gba_force_target_planner_history", []) or []) if int(row.get("caller_addr", 0)) == 0x0801A2AE) == 1,
+        "resume replayed the outer 0x0800FF0C planner",
+    )
+    last_packet = dict(getattr(state, "gba_last_auto_diplomacy_scratch_packet", {}) or {})
+    _assert(last_packet.get("resumed_from_staged_packet") is True, "resume rebuilt instead of consuming staged packet")
+    _assert(last_packet.get("native_auto_diplomacy_pending") is False, "aggregate pending did not close")
+    resumed_special_path = dict(last_packet.get("special_result_path_0800cf40_0800d130", {}) or {})
+    _assert(resumed_special_path.get("resumed_from_pre_shared_trace") is True, "resume replayed the special wrapper prefix")
+
+    manager_year_month = (int(manager_state.current_year), int(manager_state.current_month))
+    manager_state.gba_turn_process_continuation = {
+        "phase": "hcom_process_wait_auto_diplomacy",
+        "year": manager_year_month[0],
+        "month": manager_year_month[1],
+        "turn_order": (0,),
+        "force_index": 0,
+        "force_id": 0,
+    }
+    manager = TurnManager(manager_state, player_force_ids=[])
+    old_turn_rng = turn_manager_module.rng
+    turn_manager_module.rng = manager_rng
+    try:
+        manager_calls = tuple(manager_rng.calls)
+        manager_pause = manager.process_turn()
+        _assert(manager_pause.get("paused_for_input") is True, "TurnManager did not propagate strategic input wait")
+        _assert((manager_state.current_year, manager_state.current_month) == manager_year_month, "TurnManager advanced the paused month")
+        _assert(tuple(manager_rng.calls) == manager_calls, "TurnManager repeat wait consumed RNG")
+        manager_done = manager.process_turn(
+            auto_diplomacy_input_provider=lambda _request: _full_special_auto_diplomacy_input_bundle()
+        )
+        _assert(manager_done.get("completed") is True, f"TurnManager did not complete resumed month: {manager_done}")
+        _assert((manager_state.current_year, manager_state.current_month) != manager_year_month, "TurnManager did not advance after completed resume")
+        _assert(getattr(manager_state, "gba_turn_process_continuation", None) is None, "TurnManager continuation not cleared")
+    finally:
+        turn_manager_module.rng = old_turn_rng
+
+    loop_year_month = (int(game_loop_state.current_year), int(game_loop_state.current_month))
+    game_loop_state.gba_game_loop_turn_continuation = {
+        "phase": "com_wait_auto_diplomacy",
+        "year": loop_year_month[0],
+        "month": loop_year_month[1],
+        "force_order": (0,),
+        "force_index": 0,
+        "force_id": 0,
+    }
+    game = game_loop_module.SangokushiGame()
+    game.state = game_loop_state
+    game.player_force_ids = []
+    game.turn_manager = TurnManager(game_loop_state, player_force_ids=[])
+    old_loop_rng = game_loop_module.rng
+    game_loop_module.rng = game_loop_rng
+    try:
+        loop_calls = tuple(game_loop_rng.calls)
+        game._main_turn_loop()
+        _assert((game_loop_state.current_year, game_loop_state.current_month) == loop_year_month, "GameLoop advanced the paused month")
+        _assert(tuple(game_loop_rng.calls) == loop_calls, "GameLoop repeat wait consumed RNG")
+        _assert(isinstance(getattr(game_loop_state, "gba_game_loop_turn_continuation", None), dict), "GameLoop lost paused force position")
+        game.auto_diplomacy_input_provider = lambda _request: _full_special_auto_diplomacy_input_bundle()
+        game._main_turn_loop()
+        _assert((game_loop_state.current_year, game_loop_state.current_month) != loop_year_month, "GameLoop did not advance after completed resume")
+        _assert(getattr(game_loop_state, "gba_game_loop_turn_continuation", None) is None, "GameLoop continuation not cleared")
+    finally:
+        game_loop_module.rng = old_loop_rng
 
 
 def audit_auto_alliance_front_gate_0800d130() -> None:
@@ -39298,6 +39563,7 @@ AUDITS = (
     audit_city_report_level_getter_080aac68_boundary_surface,
     audit_auto_diplomacy_result_value_helper_080a10dc_boundary_surface,
     audit_auto_diplomacy_candidate_builder_0800dbc8,
+    audit_public_special_auto_diplomacy_pause_resume_08015e20,
     audit_auto_alliance_front_gate_0800d130,
     audit_alliance_attack_slot_clear_0809fc28,
     audit_alliance_apply_0809fc68,

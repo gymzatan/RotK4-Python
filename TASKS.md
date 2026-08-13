@@ -30,24 +30,28 @@
 
 ## 当前迭代
 
-- 本轮连续工作组是“覆盖与总账门禁”。`docs/REMAINING_BOUNDARIES.md` 已按整部 ROM
-  重排为 `123` 个开放验收项，覆盖战略、年度/月度、玩家命令、战争、玩家战场行动、
-  战场 COM、日志、难度、UI/硬件/音频、runtime/save/RNG、外部自动玩家、验证红项和
-  全 ROM 未知区域消除。
-- 已删除把闭合的 `0x0801A3A2 -> 0x08019FA8 -> 0x08018798` 非战争 COM 主链误列为
-  开放的条目；新增 `0x080BB178` init-work root 90 表容量/失败分支，归入战争初始化父项。
-- 所有质量 manifest、严格验证、source-only、性能、存档、打包和差分入口读取唯一总账；
-  可复现源码包显式携带该文档。新低层缺口只能写入既有父项，真正独立的新边界必须先
-  更新总账和本文件再调查。
-- 当前实际验证：总账 `open=123, closed=0, total=123`；manual parity `160/160`、
-  expected `6/6`；emulator diff `45/45`、expected `6/6`；save/schema `4/4`；source-only
-  py_compile/package import `68/68`、entrypoints `14/19`；package reproducibility `4/4`。
-- 完整 post-boundary audit 返回 `8` 个红项，全部已映射到总账：`resource_02D.bin`、
-  source-only 聚合、playthrough 两个状态摘要、`0x080BB178` 导致的 turn/RNG 连带失败、
-  WRAM synthetic payload 和 save payload；没有用 expected hash、默认素材或截断修复。
-- 下一连续工作组按总账处理特殊势力自动外交 `0x08015E20 -> 0x0800CF40 ->
-  0x0809DCCC -> 0x0809CB98` 的真实输入、同步暂停、恢复和 shared result tail；普通势力
-  结果路径与已闭合非战争 COM 主链不重查，也不为单个 helper 单独打包提交。
+- 本轮连续工作组已闭合特殊势力自动外交 `0x08015E20 -> 0x0800CF40/0x0800D130 ->
+  0x0809DCCC -> 0x0809CB98 -> 0x0809CA70 -> 0x080C6478`。范围同时包含公共 COM 的
+  显式输入桥、原子化暂停/恢复、shared gameplay/UI result tail、上层 force/month 调度
+  阻断及恢复；总账相邻两项已勾选，当前为 `open=121, closed=2, total=123`。
+- ROM 直接证据固定 `0x0800D05E/0x0800D060`、`0x0800D334/0x0800D336` 对
+  `0x0809DCCC(1)` 的同步 BL，以及 `0x0809CB98 -> 0x0809CA70 -> 0x080C6478`。
+  `0x0800D028 -> 0x080A140C(0,0)` 及 `0x0800D030..0x0800D03C` 另固定自动进物的
+  前置零结果直接返回：该分支不暂停；只有实际到达 shared UI 才等待输入。shared UI 未
+  返回时不提前执行关系、同盟、result-force clear 或 wrapper return。
+- 公共 COM 保存 staged scratch/使者/target、outer planner、cadence、city buffer 和 RNG token；
+  无输入、部分输入、错误 force 或错误 RNG 均保持原暂停。完整 bundle 先在 state/RNG 副本
+  预检，aggregate pending 归零后才提交一次；恢复消费 pre-shared trace，不重跑 wrapper
+  prefix、planner、tribe decay、front gate、候选构建或已消耗 RNG。TurnManager 与 GameLoop
+  均保存 force-order index，暂停时不推进月。
+- 实际验证：low-level atomic tail 与 public/TurnManager/GameLoop focused audit 通过；完整
+  `strategic_ai_audit.py` 新增项及之前 `226` 项通过，在第 `227/228` 项仍因既有 exact
+  `0x1F8` current-battle work fixture 缺失停止；save/schema `4/4`；source-only 仍为
+  py_compile `68/68`、package import `68/68`、entrypoints `14/19`，失败五项未变化。
+- 下一连续工作组领取总账相邻的 target-slot/war integration 三项：`0x0800FF0C` 同初态同
+  RNG 模拟器逐月差分、`0x0808F630 -> 0x0808E2AC/0x0808F480` 全失败支，以及
+  `audit_active_war_slot_launch_decision_0808f1d8` 的 exact `0x1F8` fixture。三项共享 slot
+  生产/消费与战争入口依赖，不拆成单个 fixture 或单个 helper 提交。
 
 ## 协作仓库状态
 
@@ -704,9 +708,9 @@ no-city、selected-city、support/result、人工取消和 supply apply 逐类 m
   self-root direct-bit20 stable-head invariant 的 caller/writer/deployment/Unicorn matrix 也为
   `OK`；battle gameplay 113 项连续全部通过；war launch matrix `checked=210`；strict
 save/schema `4/4`；四语言 interactive flow 与 battle save/load `OK`；tracked Python
-  compile `110/110`；package reproducibility `4/4`，zip size `3232970`，SHA-256
-  `9ed9799fc46611a72d8ea3caedd187bd4a2ca8880caad81f51e8b4df5afce541`，manifest
-  `fa3bc8a77ae33ef7d485445e4389e9090c500ca48ead36cb43183722fbfb61f6`。
+  compile `110/110`；package reproducibility `4/4`，zip size `3235585`，SHA-256
+  `e7b6f2dd63f3dffd17509d7a4ed812256e3b2343428bdf46718b51262cc53fac`，manifest
+  `2ec6cdc8a0c70f84537d58fe1b8e077eccfcb2b96ee5d08bd06a9a96b62784f9`。
 Q09 以显式 `0x0803E8EC` 五格约束通过：command cases `11/11`，scene actions `30`，
 attacks `1`、moves `1`，action counts 为 defection `1`、attack `1`、move `1`、wait
 `27`。无约束夹具的零攻击已由 `0x08025BC0` 敌邻接数低者优先原生分支解释。source-only
@@ -739,7 +743,7 @@ RNG/战场生成状态的既有顺序依赖；本轮未修改该目标链，也�
 tracked forbidden files: 0
 tracked generated/junk directories: 0
 CSV game data audit: OK, entries=32, six scenarios
-package manifest regression: OK, scripts=68, expected=4/4; zip_size=3232970; zip_sha256=9ed9799fc46611a72d8ea3caedd187bd4a2ca8880caad81f51e8b4df5afce541; manifest=fa3bc8a77ae33ef7d485445e4389e9090c500ca48ead36cb43183722fbfb61f6
+package manifest regression: OK, scripts=68, expected=4/4; zip_size=3235585; zip_sha256=e7b6f2dd63f3dffd17509d7a4ed812256e3b2343428bdf46718b51262cc53fac; manifest=2ec6cdc8a0c70f84537d58fe1b8e077eccfcb2b96ee5d08bd06a9a96b62784f9
 source-only py_compile: 68/68
 source-only package import: 68/68
 source-only entrypoints: 14/19

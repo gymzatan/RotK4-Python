@@ -369,38 +369,76 @@ class TurnManager:
         if latch_active:
             self.state.runtime_flags_02013500 = int(getattr(self.state, 'runtime_flags_02013500', 0)) & ~GBA_RUNTIME_FLAG_MARKET_FIRST_MONTH_NORMAL_LATCH
 
-    def process_turn(self):
+    def process_turn(self, *, auto_diplomacy_input_provider=None):
         """Process one complete game turn.
 
         Implements the flow from CE:HUCOM_MAIN.
         """
-        self.state.gba_last_strategic_com_history = []
-        for force in list(getattr(self.state, 'forces', []) or []):
-            try:
-                force.gba_last_strategic_com_history = []
-            except Exception:
-                pass
+        continuation_raw = getattr(self.state, 'gba_turn_process_continuation', None)
+        continuation = dict(continuation_raw) if isinstance(continuation_raw, dict) else None
+        if continuation is None:
+            self.state.gba_last_strategic_com_history = []
+            for force in list(getattr(self.state, 'forces', []) or []):
+                try:
+                    force.gba_last_strategic_com_history = []
+                except Exception:
+                    pass
 
-        # Monthly merchant / market seeding (GBA merchant command family)
-        self.seed_monthly_merchants()
+            # Monthly merchant / market seeding (GBA merchant command family)
+            self.seed_monthly_merchants()
 
-        # Phase 0: TAIKI_KAIFUKU - Standby recovery
-        self.state.current_phase = TurnPhase.STANDBY_RECOVER
-        self.standby_recovery()
+            # Phase 0: TAIKI_KAIFUKU - Standby recovery
+            self.state.current_phase = TurnPhase.STANDBY_RECOVER
+            self.standby_recovery()
 
-        # Phase 1: SET_TURNTBL - Generate turn order
-        self.state.current_phase = TurnPhase.SET_TURN_TABLE
-        self._collapse_officerless_forces(reason='set_turn_table')
-        self.turn_order = self._generate_force_order()
+            # Phase 1: SET_TURNTBL - Generate turn order
+            self.state.current_phase = TurnPhase.SET_TURN_TABLE
+            self._collapse_officerless_forces(reason='set_turn_table')
+            self.turn_order = self._generate_force_order()
+            force_index = 0
+        else:
+            if (
+                int(continuation.get('year', -1)) != int(getattr(self.state, 'current_year', -2))
+                or int(continuation.get('month', -1)) != int(getattr(self.state, 'current_month', -2))
+            ):
+                raise ValueError('strategic turn continuation month does not match current state')
+            self.turn_order = [int(force_id) for force_id in tuple(continuation.get('turn_order', ()))]
+            force_index = int(continuation.get('force_index', -1))
+            if not (0 <= force_index < len(self.turn_order)):
+                raise ValueError('strategic turn continuation force index is invalid')
 
         # Phase 2: HCOM_SYORI - Process each force
         self.state.current_phase = TurnPhase.HCOM_PROCESS
-        for force_id in self.turn_order:
+        while force_index < len(self.turn_order):
+            force_id = int(self.turn_order[force_index])
             force = self.state.get_force(force_id)
             if force is None or not force.is_alive:
+                force_index += 1
                 continue
             self.state.active_force_id = force_id
-            self._process_force_turn(force)
+            history = self._process_force_turn(
+                force,
+                auto_diplomacy_input_provider=auto_diplomacy_input_provider,
+            )
+            if any(bool(dict(row).get('paused_for_input', False)) for row in list(history or [])):
+                turn_continuation = {
+                    'phase': 'hcom_process_wait_auto_diplomacy',
+                    'year': int(getattr(self.state, 'current_year', 0)),
+                    'month': int(getattr(self.state, 'current_month', 0)),
+                    'turn_order': tuple(int(fid) for fid in self.turn_order),
+                    'force_index': int(force_index),
+                    'force_id': int(force_id),
+                }
+                self.state.gba_turn_process_continuation = turn_continuation
+                return {
+                    'completed': False,
+                    'paused_for_input': True,
+                    'continuation': dict(turn_continuation),
+                    'history': list(history),
+                }
+            force_index += 1
+
+        self.state.gba_turn_process_continuation = None
 
         # Advance time
         self.state.advance_month()
@@ -422,6 +460,12 @@ class TurnManager:
         # ROM-style write-back normalization: enforce caps + fixed-width
         # truncation semantics after a full turn of mutations.
         normalize_state(self.state)
+        return {
+            'completed': True,
+            'paused_for_input': False,
+            'year': int(getattr(self.state, 'current_year', 0)),
+            'month': int(getattr(self.state, 'current_month', 0)),
+        }
 
     def _reset_monthly_command_state(self) -> None:
         for officer in list(getattr(self.state, 'officers', []) or []):
@@ -620,7 +664,7 @@ class TurnManager:
     # Phase 3: HCOM_SYORI (CE:D93F → CE:C854)
     # ================================================================
 
-    def _process_force_turn(self, force: Force):
+    def _process_force_turn(self, force: Force, *, auto_diplomacy_input_provider=None):
         """Process one force's turn.
 
         From CE:HCOM_SYORI:
@@ -640,18 +684,24 @@ class TurnManager:
         if self.state.is_human:
             # Human player turn - in full game, this would show UI
             # For analysis purposes, we just record that it's the player's turn
-            pass
+            return []
         else:
             try:
                 from ..data.strategic_ai import execute_strategic_com_turn
             except Exception:
                 from strategic_ai import execute_strategic_com_turn  # type: ignore
-            history = execute_strategic_com_turn(self.state, force, rng, allow_war=True)
+            history = execute_strategic_com_turn(
+                self.state,
+                force,
+                rng,
+                allow_war=True,
+                auto_diplomacy_input_provider=auto_diplomacy_input_provider,
+            )
             try:
                 self.state.gba_last_strategic_com_history = history
             except Exception:
                 pass
-            return
+            return history
 
     def _is_human_force(self, force_id: int) -> bool:
         """Check if this force is controlled by a human player."""

@@ -315,7 +315,7 @@ MANUAL_PARITY_ROWS: tuple[dict[str, Any], ...] = (
 # Filled after the deterministic v103 matrix build.
 EXPECTED_MANUAL_PARITY_SOURCE_HASHES: dict[str, tuple[int, str]] = {
     "manual_parity_matrix_json": (19886, "d807bf72b81473543ac4ce317f8f302df4d1f8902c1eb9f64fc6d1114c698972"),
-    "manual_parity_summary_json": (1428, "0b7c3aeb072e69b0cb9ad3526b8043d4abcab9e78b38df30515390bd8d9a6376"),
+    "manual_parity_summary_json": (1428, "62202c78a89b0442b9170c8895f6b9f0bc7585bb7bc6142c934ef97fd428563e"),
     "manual_parity_fixture_links_json": (6449, "b2f24f5720f1299a807c3d0cc430a9e0b847af0fd671414760815a96480b0b84"),
     "manual_parity_token_matrix_json": (17813, "e9e4c954dc51489f2ce1c875ec00d1c8e47c2c676d2e15e147407d13bb278a08"),
     "manual_parity_group_matrix_json": (1237, "8fbbb86b0cc8258ba7495453ffd299d2a19bba2fc4586abbc7aef21bc13e60db"),

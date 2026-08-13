@@ -57,7 +57,7 @@
 | CITY 四领域 policy editor | 在声明 editor 范围内闭合 | 开发、治水、商业、技术的投资/武将编辑 | COM 和外部策略如何选择领域 |
 | 年度经济与定时工作 | 已实现并有覆盖 | annual processor 和任务完成路径 | 完整事件呈现和难度盘点 |
 | 外交与计略命令 | 许多 command path 局部闭合 | native-address packet 和可执行命令面 | 完整 COM planner 和全部 presentation state machine |
-| 战略 COM 非战争 turn | 在声明调用链范围内闭合 | `0x0801A3A2 -> 0x08019FA8` 连续执行 city-buffer 两次 dispatch、`0x08011BE8` 四 child 和 `0x0801A084 -> 0x08018798..0x08018E96`；faithful 公共入口不调用 legacy 非战争 `_decide_*` | 特殊势力自动外交的真实输入/暂停桥、target-slot 模拟器差分和独立事件属于各自上层边界 |
+| 战略 COM 非战争 turn | 在声明调用链范围内闭合 | `0x0801A3A2 -> 0x08019FA8` 连续执行 city-buffer 两次 dispatch、`0x08011BE8` 四 child 和 `0x0801A084 -> 0x08018798..0x08018E96`；特殊势力自动外交具备 wrapper-prefix 零结果直返、显式 selector/presenter 输入、原子暂停/恢复和 force/month continuation，恢复不重放 prefix/RNG；faithful 公共入口不调用 legacy 非战争 `_decide_*` | target-slot 模拟器差分和独立事件属于各自上层边界；通用外交 UI/硬件对等仍在 UI 工作域 |
 | 战略 COM war launch chain | 局部闭合 | target-slot caller/cadence、长期 fixed-seed 变化、gate、target city、source city、formation staging | 模拟器逐月 target-slot 差分与完整战争选择 |
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map、移动、显式可选接触确认与目标选择 | mid-step 接触 UI 时点和每个 transient state 的模拟器对等 |
@@ -361,7 +361,7 @@ runtime 结果。
 整部 ROM 的完整、可勾选剩余边界只维护在
 [`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md)。本节保留各子系统证据摘要，
 不能替代总账，也不能把旧 `post_boundary` 或 `boundary_count=0` 口径当成完成证明。当前
-总账为 `123` 个开放验收项，并以六条全 ROM 覆盖/未知消除门禁防止未分类区域成为计划外
+总账当前为 `121` 个开放、`2` 个已闭合验收项，并以六条全 ROM 覆盖/未知消除门禁防止未分类区域成为计划外
 工作；详细清单只维护在 `docs/REMAINING_BOUNDARIES.md`。
 
 特别需要纠正的是：开放范围不只包括 target planner、中立事件和战场 COM；玩家战略命令
@@ -1224,9 +1224,9 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   本轮未添加默认天气或清 pending 的 fallback。该审计在进入其他语言前停止，不能宣称
   四语言战争入口全绿。
 - 68 个根级脚本的 source py_compile 和 package import 均通过；package manifest
-  `scripts=68, expected=4/4`，deterministic zip 为 `3232970` bytes /
-  `9ed9799fc46611a72d8ea3caedd187bd4a2ca8880caad81f51e8b4df5afce541`，manifest 为
-  `fa3bc8a77ae33ef7d485445e4389e9090c500ca48ead36cb43183722fbfb61f6`。
+  `scripts=68, expected=4/4`，deterministic zip 为 `3235585` bytes /
+  `e7b6f2dd63f3dffd17509d7a4ed812256e3b2343428bdf46718b51262cc53fac`，manifest 为
+  `2ec6cdc8a0c70f84537d58fe1b8e077eccfcb2b96ee5d08bd06a9a96b62784f9`。
 - source-only entrypoint 当前完整矩阵为 `14/19`，manifest 为
   `9aaf5d5577b94d04fbb94390a1fef9f8db7e30e7279b77edc4c71f2e41322455`；
   synthetic package import 为 `68/68`；entrypoint matrix actual size/hash 为

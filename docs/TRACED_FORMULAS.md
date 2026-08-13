@@ -63,7 +63,7 @@
 | GBA 真实剧本一年游玩日志 | `scenario_data.build_scenario(5)` / 资产包 | gba_one_year_play_log.py / commands.py / turn_manager.py / gba_battle_rom.py | ✅ `python -S gba_one_year_play_log.py --forbid-rom --out play_logs/gba_one_year_play_log.json` 禁止 ROM loader 后运行剧本 5、玩家势力 0，从 235 年 2 月到 236 年 2 月完整推进 12 个月；日志记录每月开始/结束、26 个玩家动作、COM 月度处理、最终 snapshot/RNG hash，并覆盖城政策四项、交易、市场买卖、开发、治水、筑城、施米、征兵、训练、制造、投石车建造、战争发起和 battle scene；`battle_scene_logs` 额外记录每场战斗的逐回合移动/待机/攻击、坐标、武将名、伤亡、剩余兵力、胜负原因和战后结算 |
 | GBA 真实剧本全 COM 年度回归 | `scenario_data.build_scenario()` 六剧本 | gba_turn_regression.py / turn_manager.py | ✅ 六个真实 GBA 剧本各跑 12 个月、全活跃势力交给 COM、每剧本跨一次年度处理并锁定 snapshot/RNG 摘要；`forbid_rom=True` 时可验证资产包存在时不读 ROM |
 | GBA 真实剧本全 COM 完局回归 | `scenario_data.build_scenario()` 六剧本 | gba_turn_regression.py --full-game --forbid-rom / turn_manager.py / strategic_ai.py | 待封口：去掉旧 neutral/redeploy 兼容 fallback 和合成年寿字段后，当前 ROM-backed COM 主路径不会在 600 个月内稳定统一全部 43 城。whole-ROM BL xref 显示 `08092564` 只有 `08012946`、`08015338`、`08092C3A` 三个 caller；当前 COM 已接入的 `08012946` 来自 `0801256C` 同势力城市调动，后二者属于命令/UI移动链。`080AC004` 的七个 direct caller 已分类为共享首将插入无主空城、旗揚げ、两种周期叛乱、攻方胜利、单驻将登用特例和劝告吞并；没有一条可改写为普通 COM 通用中立城 fallback。该 gate 继续暴露 target planner、战争选择、独立事件和战场 COM 差距，不能用旧 fallback 结果作为通过证据。 |
-| GBA 剩余边界证明链 | `docs/REMAINING_BOUNDARIES.md`、manual parity、emulator diff、package manifest | gba_post_boundary_audit.py / gba_manual_parity_regression.py / gba_emulator_diff_ledger.py / gba_package_manifest_regression.py | 当前不能以空 CSV、`boundary_count=0` 或旧 post-boundary 文案证明整部 ROM 已闭合。战争之外的 `0x0801A3A2 -> 0x08019FA8 -> 0x08012968/0x08012B74/0x08011BE8 -> 0x0801A084 -> 0x08018798` 已由 faithful 公共 COM 入口连续执行，legacy `_decide_*` 非战争 policy 不在该路径上；不得把它重新列为开放。当前战略缺口从特殊势力自动外交 `0x0809DCCC -> 0x0809CB98` 的真实输入/暂停桥、target planner 模拟器差分和中立/独立事件开始，并继续覆盖战争与战场剩余 picker/continuation、玩家可见日志、难度、UI/硬件/音频、真实 WRAM/save/RNG corpus 和最终矩阵。旧 audit/ledger 中的零边界口径本身已登记为待修正验证边界。 |
+| GBA 剩余边界证明链 | `docs/REMAINING_BOUNDARIES.md`、manual parity、emulator diff、package manifest | gba_post_boundary_audit.py / gba_manual_parity_regression.py / gba_emulator_diff_ledger.py / gba_package_manifest_regression.py | 当前不能以空 CSV、`boundary_count=0` 或旧 post-boundary 文案证明整部 ROM 已闭合。战争之外的 `0x0801A3A2 -> 0x08019FA8 -> 0x08012968/0x08012B74/0x08011BE8 -> 0x0801A084 -> 0x08018798` 已由 faithful 公共 COM 入口连续执行，legacy `_decide_*` 非战争 policy 不在该路径上；不得把它重新列为开放。特殊势力自动外交 `0x0800CF40/0x0800D130 -> 0x0809DCCC -> 0x0809CB98 -> 0x0809CA70 -> 0x080C6478` 已有 wrapper-prefix 零结果直返、显式输入、原子暂停/恢复和 force/month continuation，恢复不重放 prefix/RNG。当前战略缺口从 target planner 模拟器差分、target-slot 完整消费/失败链、exact current-battle work fixture 和中立/独立事件开始，并继续覆盖战争与战场剩余 picker/continuation、玩家可见日志、难度、UI/硬件/音频、真实 WRAM/save/RNG corpus 和最终矩阵。 |
 
 ### 已完成追踪并更新Python ✅ (经济/内政)
 | 项目 | ROM来源 | Python文件 | 状态 |
@@ -1713,14 +1713,15 @@ effective politics，`0x0800BAD0` 按分数降序稳定排序，再执行
 `0x0800FC0C` row helper materialize `0x0200E890` category/report work 区，
 然后执行普通目标 wrapper 路径：`0x080A0C98`、ROM 分支到达时的
 `0x080A140C`、`0x0809C488(0)`，以及关系/同盟尾部；提供显式
-`0x0809CB98` choice result 或脚本化 selector-runner 输入时，special-force
-目标会执行 `0x0809DCCC(1)` 分支，并继续进入同一套关系/同盟尾部。auto wrapper
-会传播嵌套 `0x0809DCCC` UI pending state：显式 `0x0809CB98` 输入只关闭该
-special-result 子路径，aggregate 完全闭合还需要显式 shared-core presenter/tail
-输入；未提供显式 `rng_obj` 时使用下层 `0x08071500` helpers 共享的模块 ROM RNG
-路径，special-force 目标缺少 special-result 显式输入，或缺少嵌套 shared-core UI
-输入时，会作为显式 UI/native input pending state 记录。脚本化输入证明下层分支可执行，
-但不能替代公共 COM 的真实输入/暂停/恢复桥；该上层集成继续登记在剩余边界总账。其后
+special-force 目标也先执行 wrapper prefix。自动进物的 `0x0800D028 ->
+0x080A140C(0,0)` 返回零时，`0x0800D030..0x0800D03C` 清 result-force 并直接返回
+`0`，不会请求 UI 输入；非零时才到 `0x0809DCCC(1)`，并在共享调用同步返回后进入同一套
+关系/同盟尾部。auto wrapper 会传播嵌套 `0x0809DCCC` UI pending state：显式
+`0x0809CB98` 输入只关闭该 special-result 子路径，aggregate 完全闭合还需要显式
+shared-core presenter/tail 输入；未提供显式 `rng_obj` 时使用下层 `0x08071500` helpers
+共享的模块 ROM RNG。公共 COM 已把真实输入桥接为 prefix 后 scratch/RNG continuation：
+缺输入时停止同一势力与月份，重复轮询不耗 RNG，完整输入经副本预检后消费 pre-shared
+trace，从共享调用继续而不重放 prefix、planner 或候选构建。其后
 selector/result negotiation path 的
 `0x080A0C98` result setup 已可执行：mode
 `0/1/2/6/default` 读取 `0x0200EA94+0x01/+0x08/+0x1D`，按 ROM

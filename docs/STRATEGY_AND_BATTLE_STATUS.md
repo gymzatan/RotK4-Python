@@ -180,6 +180,17 @@ table，也不与 `0x08062260/0x0806202C` 合并成候选表任务。
 `0x0808937C` 之外的 target planner caller、更新节奏、mask/filter 和 Python
 长期矩阵已按下节闭合；`force+0x08/+0x09` 仍需模拟器逐月差分。
 
+特殊势力自动外交的公共状态桥已经闭合。ROM 在 `0x0800D05E/0x0800D060` 和
+`0x0800D334/0x0800D336` 以普通 BL 同步调用 `0x0809DCCC(1)`，其特殊选择链继续到
+`0x0809CB98 -> 0x0809CA70 -> 0x080C6478`；关系/同盟 apply 位于返回之后。自动进物在此
+之前还有 `0x0800D028 -> 0x080A140C(0,0)`：返回零时由 `0x0800D034..0x0800D03C`
+清 result-force 并直接返回，不进入共享 UI。runtime 因而先执行一次 wrapper prefix，只有
+真正到达共享调用时才保存 wrapper scratch、使者、target、city buffer、planner 结果和
+prefix 后 RNG token，并在缺少完整显式 selector/presenter/tail 输入时停止整个势力和月份。
+部分输入只做副本预检，不会提前写关系或同盟；完整输入通过后消费 pre-shared trace 和原
+packet，从暂停点继续而不重放 wrapper prefix、planner、候选或 RNG。`TurnManager` 与
+`GameLoop` 都保存 force-order index，恢复前不推进月份。
+
 ### 目标规划与月度调度
 
 当前已确认的调用链是：

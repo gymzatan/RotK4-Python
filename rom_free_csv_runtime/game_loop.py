@@ -168,6 +168,7 @@ class SangokushiGame:
         self.player_force_ids: list[int] = []  # Human-controlled forces
         self.running = True
         self.turn_manager: Optional[TurnManager] = None
+        self.auto_diplomacy_input_provider = None
 
     def run(self):
         """Main entry point."""
@@ -178,6 +179,10 @@ class SangokushiGame:
 
             while self.running:
                 self._main_turn_loop()
+                if self.state is not None and bool(
+                    getattr(self.state, "gba_strategic_com_paused_for_input", False)
+                ):
+                    return
 
         except KeyboardInterrupt:
             print(f"\n\n  {t('message.interrupted')}")
@@ -433,19 +438,35 @@ class SangokushiGame:
         if self._handle_victory_if_any():
             return
 
-        if self.turn_manager is not None:
-            self.turn_manager.seed_monthly_merchants()
+        continuation_raw = getattr(self.state, "gba_game_loop_turn_continuation", None)
+        continuation = dict(continuation_raw) if isinstance(continuation_raw, dict) else None
+        if continuation is None:
+            if self.turn_manager is not None:
+                self.turn_manager.seed_monthly_merchants()
 
-        clear_screen()
-        display_season_header(self.state.current_year, self.state.current_month)
+            clear_screen()
+            display_season_header(self.state.current_year, self.state.current_month)
 
-        # Generate force turn order
-        force_order = self._generate_force_order()
+            # Generate force turn order
+            force_order = self._generate_force_order()
+            force_index = 0
+        else:
+            if (
+                int(continuation.get("year", -1)) != int(self.state.current_year)
+                or int(continuation.get("month", -1)) != int(self.state.current_month)
+            ):
+                raise ValueError("game-loop strategic continuation month does not match current state")
+            force_order = [int(force_id) for force_id in tuple(continuation.get("force_order", ()))]
+            force_index = int(continuation.get("force_index", -1))
+            if not (0 <= force_index < len(force_order)):
+                raise ValueError("game-loop strategic continuation force index is invalid")
 
         # Process each force
-        for force_id in force_order:
+        while force_index < len(force_order):
+            force_id = int(force_order[force_index])
             force = self.state.get_force(force_id)
             if force is None or not force.is_alive:
+                force_index += 1
                 continue
 
             self.state.active_force_id = force_id
@@ -453,12 +474,25 @@ class SangokushiGame:
             if force_id in self.player_force_ids:
                 self._human_turn(force)
             else:
-                self._com_turn(force)
+                history = self._com_turn(force)
+                if any(bool(dict(row).get("paused_for_input", False)) for row in list(history or [])):
+                    self.state.gba_game_loop_turn_continuation = {
+                        "phase": "com_wait_auto_diplomacy",
+                        "year": int(self.state.current_year),
+                        "month": int(self.state.current_month),
+                        "force_order": tuple(int(fid) for fid in force_order),
+                        "force_index": int(force_index),
+                        "force_id": int(force_id),
+                    }
+                    return
 
             if not self.running:
                 return
             if self._handle_victory_if_any():
                 return
+            force_index += 1
+
+        self.state.gba_game_loop_turn_continuation = None
 
         # End of turn processing
         self._end_of_turn()
@@ -4023,12 +4057,18 @@ class SangokushiGame:
             from ..data.strategic_ai import execute_strategic_com_turn
         except Exception:
             from strategic_ai import execute_strategic_com_turn  # type: ignore
-        history = execute_strategic_com_turn(self.state, force, rng, allow_war=True)
+        history = execute_strategic_com_turn(
+            self.state,
+            force,
+            rng,
+            allow_war=True,
+            auto_diplomacy_input_provider=self.auto_diplomacy_input_provider,
+        )
         try:
             self.state.gba_last_strategic_com_history = history
         except Exception:
             pass
-        return
+        return history
 
     # ================================================================
     # End of Turn Processing

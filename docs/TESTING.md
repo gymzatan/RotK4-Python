@@ -83,6 +83,15 @@ one-hot aggregate 投影、缺失 officer no-op、early active prefix、共用 a
 以及 `0x0805C5DC/0x0804C534/0x0804C594/0x0805BE20/0x0805BE58` 的 input/委任
 桥接。后者覆盖 work-zero、隐藏 chord、A-release、exact A/B、301-tick 超时、
 全局 bit `0x20` 抑制、confirm 接受/拒绝、linked-root runtime-B 差分和缺失输入拒绝。
+
+`strategic_ai_audit.py` 的特殊势力自动外交 fixture 同时固定 wrapper 到
+`0x0809DCCC` 的同步 BL、`0x0809CB98 -> 0x0809CA70 -> 0x080C6478` 输入链、shared UI
+pending 时零关系/同盟 apply，以及 `0x0800D028 -> 0x080A140C(0,0)` 零 payload 在
+`0x0800D030..0x0800D03C` 直接返回且不请求输入。公共 COM fixture 覆盖首次/重复/部分/
+错误 force/错误 RNG 暂停、完整 bundle 原子恢复、pre-shared wrapper prefix 与 outer
+planner 均不重放，以及 TurnManager/GameLoop 不提前推进月份。
+当前完整脚本在这些项目在内的前 `226` 项通过，随后仍在既有第 `227/228` 项因缺 exact
+`0x1F8` current-battle work fixture 停止；不得补零。
 同一 audit 还固定 `0x08040340/0x0804C088/0x0804AF68/0x0804C3FC`、
 `0x0805B044/0x0805B070/0x0805C10C/0x0805C194` 与
 `0x0805C558/0x0805C614/0x0805BEA8` 的完整 ROM body 和两张 reason table；fixture 覆盖两种 scan mode、
@@ -658,9 +667,9 @@ exact `0x1F8`，短块不得被补零。回归同时把两个 legacy Optional �
 当前基线：save/schema `4/4`；source-only py_compile `68/68`、package import
 `68/68`、entrypoints `14/19`。剩余五项需要本地 fixture 或仍有既有
 期望边界；source-only 入口总返回码仍为 `1`。package reproducibility `4/4`，zip size
-`3232970`、SHA-256
-`9ed9799fc46611a72d8ea3caedd187bd4a2ca8880caad81f51e8b4df5afce541`、manifest
-`fa3bc8a77ae33ef7d485445e4389e9090c500ca48ead36cb43183722fbfb61f6`。
+`3235585`、SHA-256
+`e7b6f2dd63f3dffd17509d7a4ed812256e3b2343428bdf46718b51262cc53fac`、manifest
+`2ec6cdc8a0c70f84537d58fe1b8e077eccfcb2b96ee5d08bd06a9a96b62784f9`。
 `battle_ui_audit.py` 仍在简中 direct-wrapper `fire_stratagem` 的完整顺序夹具失败；
 `war_flow_ui_audit.py` 另在简中 `war_launch_result` 的
 `battle_resource_surface.terrain_summary.initial_weather_seed_pending` 失败；
