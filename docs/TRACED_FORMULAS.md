@@ -211,7 +211,7 @@
 |------|---------|-----------|--------|
 | 地形防御加成 | CA:A362无terrain减算 | battle_engine.py | ✅ 确认:无此机制,已删除 |
 | SFC AI战略攻击概率 | D0:5878: 20+(forces-3)*5% | strategic_ai.py | ✅ SFC公式，不用于GBA COM主动战争 |
-| GBA COM战争/同盟上层 | 0800FF0C→08019BDE→0808F630→mode0:0808E2AC→0808F528→0808F1D8 / mode1:0808F480→0808F064 | strategic_ai.py | 已复刻并接入 `0800FF0C` attack-target 已确认分支：`08061D6C`、`08061604`、`0800DCEC` gate，`08062D18` priority target，或先经 `080D0658` relation-scan gate（ROM 中 `0800DE98` 返回 `0`）再经 `0806252C`/`02010BD8` bit0 与 `08062BE8` 关系扫描写 `force+0x09`，并在目标等于 `force+0x08` 时经 `08060AAC` 清槽；`0800FF0C` 后半同盟目标子规划已按 `08070F40`、`08071590`、`08071468` 和候选评分分支实现，严格依赖 `0x02013500` raw mirror；`08019BDE` 使用 `08071468(0x1E)` 命中后才进入 `0808F630`；直接 BL 扫描显示 `0808F630` 唯一 caller 是 `08019B4C` 内的 `08019BF0`，`08019B4C` 唯一 caller 是上层 COM turn path 的 `0801A426`，因此 Python 每个 `execute_strategic_com_turn()` 只尝试一次该 selector；`0808F630` 读取 `force+0x09` active战争槽和 `force+0x08` COM同盟提案槽。直接 BL 扫描确认 `0808F528/0808F1D8` active path 与 `0808F480/0808F064` alliance path 不调用 `0808E2F0`；runtime 将 `0808E2F0` 保留为单独已建模 helper，不作为战争或同盟执行前置 gate。普通剧本构建已按 `08086D6C` 初始化 `0x02013500` raw mirror：从 `game_data/runtime/global_02013500_template.csv` 读取素材化的 ROM `0x08219238` 模板、恢复 flags word 与 `+0x04`、写 `+0x05` 1-based 剧本号，并在已建模 runtime flags 改变时同步 raw word；`0x0201345C` 年月同步到 `GameState.current_year/current_month`。已复刻 `02010BD8` bit0/bit1 matrix、`0804140C`→`0200F72C` city-summary cache rebuild、`08061B4C` force summary rebuild、`08061A08` composite-summary getter、`08062D18` priority selector、`080658D4` stale target 清理、`0809FC28` 同盟后 attack slot 清理、active war launch、同盟分流、mode=3 COM auto-row 编成和 0x48 packet。`080130DC(mode=3)` 是 `08015C50` 战争目标解析使用的 COM war-planning candidate table；`0808937C` 是受 `0x02013500 bit 0x10` 控制的 scenario random setup，不是 COM 候选表逻辑。 |
+| GBA COM战争/同盟上层 | 0800FF0C→08019BDE→0808F630→mode0:0808E2AC→0808F528→0808E2F0→0808F1D8 / mode1:0808F480→0808E2F0→0808F064 | strategic_ai.py | `0800FF0C` 已按 `08061D6C`、`08061604`、准确返回语义的 `0800DCEC`、`08062D18` priority target，以及 `080D0658/0806252C/08062BE8` relation scan 复刻；relation-scan 候选要求 raw `force+0x2A != FF`。`08019BDE` 的 `08071468(1E)` miss 不进入 selector；`0808F630` 先写 `0201C248`，在 any-war gate 后才清 `0201C246/C247`，按 `+09/+08` 槽和可选 `rand(2)` 写目标。active/alliance child 成功后都经 shared `0808E2F0`，后者按顺序物化 10-byte `0201C23A` 与 2-byte `0201C244`，失败保留 partial scratch。两次相同初态 BizHawk 差分覆盖 27 planner/56 RNG/21 势力双槽且 mismatch=0；六剧本 216 个月长回归为 4176 planner、2092 decisions、433338 RNG，raw mismatch、stale slot 和链异常均为 0。`080130DC(mode=3)` 是 `08015C50` 的战争规划 candidate table；`0808937C` 是 scenario random setup，不是 COM 候选表。 |
 
 `StrategicAI` 还固定审计了 `0x0801A3A2..0x0801A4B8` upper COM turn call window：
 `0806DB40, 08019FA8, 0806DC00, 08019FA8, 080623BC, 08018EE8, 08019B4C, 08018F74, 080AC4E4, 080C152C`。
@@ -365,6 +365,8 @@ manufacture/weapon stage 已闭合：它使用上一 stage 在本地变量中保
 `0800DC88(city, 1, 0x10, FF, 10, 020106A8)` 选择候选；候选数为 `0` 时结束，
 候选非零时通过 `0806AF04(02010A10, count, 1)` 填 marker，再调用
 `080947F4(city, 020106A8, 02010A10, 1)`，最终经 `08018E96` epilogue 返回。
+`0806AF04` 只覆盖 marker buffer 的前 `count` 个 byte；`count` 之后的既有 tail
+逐字节保留，不是整块清零或重建。
 审计锁定该 stage 的 BL window、`020106A8`/`02010A10` literal、validator 早退样例
 和进入 `080947F4` 的样例。
 资源 target helper `080164D8` 与 `08016694` 已闭合为可执行 surface：
@@ -425,6 +427,8 @@ halfword 候选表直到 `FFFF`，读取并行 `02010A10` marker；marker 非零
 `0801C87C(officer, 4, mode)`，其下层按 ROM 顺序执行 `08008EB0` 置
 runtime-A `+0x10` 的 `4000` 位、`0800727C` 写 runtime-B `+0x03` 任务 kind
 位域、`08007470` 写 runtime-B `+0x04` 月份字段、`08007A0C` 再置 `1000` 位。
+`08006EFC/0800727C/08007470` 同时写 officer object record 和 live
+`020159C8 + (officer-1)*1C` central runtime-B table；只写 object mirror 不成立。
 `0800727C` 的普通 kind 位域写入使用 `08071354` 规则：先清 mask，再用
 `value * lowbit(mask)` 对齐写入；`0801C87C` 的月份字段为
 `value | ((value << 4) & 00F0)`。循环结束后 `080947F4` 执行
@@ -1678,13 +1682,17 @@ ROM padding 当作 force 0 武将。
 `execute_strategic_com_turn(... allow_war=True)` 在提供 ROM RNG 时先执行
 `0x0801A2AE` 外层 `0x0800FF0C`，再按 `0x08019FA8` 分支运行
 `0x08015E20` 与 `0x0801A06E` 嵌套 planner。`0x0800DCEC` 读取已由月度路径
-写入的 `0x020106A0`，不会在每次调用时重算；count `<=9` 不调用 RNG，继续时
-只有 `officer_rank <= 0x08071500(3)` 才调用第二个 `0x08071500(arg)`，且第二次
-结果非零才放行。attack-target 已确认分支通过
+写入的 `0x020106A0`，不会在每次调用时重算；special force、count `<=9`、
+`officer_rank > 0x08071500(3)` 或第二个 `0x08071500(arg)==0` 都返回 `1`，caller
+继续 planner；只有 `officer_rank <= first_roll` 且第二次结果非零时返回 `0`，由
+`0x0800FFD8` 提前结束。rank 读取 runtime-A `+0x12` index，并按
+`0x08219A40[index]&3` 与 `0x01CD/0x023A` 两个边界转换。`0x08071498` 使用完整
+32 位 LCG，返回 `(seed>>16)&0x7FFF`；`0x08071500(0)` 不推进。attack-target 已确认分支通过
 `0x08061D6C`、`0x08061604`、`0x0800DCEC` gate，执行 `0x08062D18` priority
 target 分支，或先经 `0x080D0658` relation-scan gate（ROM 中
 `0x0800DE98` 返回 `0`，因此该 gate 允许扫描），再经
-`0x0806252C`/`0x08062BE8` 扫描正常势力后写 `force+0x09`；
+`0x0806252C`/`0x08062BE8` 扫描 raw `force+0x2A != 0xFF` 的正常势力后写
+`force+0x09`；
 如果新攻击目标等于 `force+0x08`，则经 `0x08060AAC` 清掉同盟目标槽。`0x0800FF0C`
 后半的同盟目标子规划也已实现为严格分支：`0x08070F40` 读取 `0x02013500+5`、
 `0x0201345C` 和 ROM 表 `0x081F7538`，early gate 使用 `0x08071590` 与
@@ -2622,9 +2630,11 @@ owned-city 链扫描源城，要求源城 `0x080130DC(mode=3)` planning 候选�
 owned-officer 链，随后检查关系 `0x08062BE8 > 0x31`；关系通过后还会扫描
 `0x0808F100` 源城列表，要求最大 `0x080A8724(source_city) > 0x31`。同盟槽要求关系 `<= 0x32` 且
 `0x0801AA80(target_city=0x0201C248, selector=0x10, kind=0x12)` 能从当前 head city
-产出使者。直接 BL 扫描确认 `0x0808F528/0x0808F1D8` active path 与
-`0x0808F480/0x0808F064` alliance path 不调用 `0x0808E2F0`；runtime 将该 helper
-作为单独已建模 COM helper 保留，不作为进入 `0x0808F064` 或 `0x0808F1D8` 的前置 gate。进入
+产出使者。准确 child 落点为 `0x0808F7B0 -> 0x0808F480`、
+`0x0808F7C6 -> 0x0808F528`，两支成功后共同经 `0x0808F7E2 -> 0x0808E2F0`；
+该 helper 物化 `0x0201C23A` 10-byte packet 与 `0x0201C244` 2-byte UI packet，
+并按 current-city count、selected officer、related count 和 third-force selector 逐层失败，
+partial write 不回滚。只有 common gate 通过后才进入 `0x0808F064` 或 `0x0808F1D8`。进入
 `0x0808F630` 之前，caller path 的 `0x08019BDE` 会先调用
 `0x08071468(0x1E)`；每个 COM force turn 只尝试一次，未命中时不读取 `+0x08/+0x09`。RNG 消耗保留在
 `0x08019BDE`、`0x0808F630` 的两槽分流和后续 launch 路径。
@@ -2726,6 +2736,11 @@ active battlefield 并返回 `battle_scene_ready=True`，供玩家手动或恢�
 只有 COM/自动结算调用显式传入 `auto_resolve_battle=True` 时，才进入
 `gba_battle_scene_main_loop()`，非 `unresolved` 结果会立即应用 strategic
 settlement，并清空 `state.battle` 与 raw `0x02013500 bit 0x00020000`。
+胜负已确定时还在结果封包前执行 `0x0804E304 -> 0x080BAE44(0x020221FC)`：
+22 条 init-work entry 先经 `0x080BA914` 条件清 `+0x0C`，再经 `0x080BA990`
+清 `+0x02/+0x04/+0x08/+0x0A`，最后清 sentinel 与 8-byte header；entry
+`+0x00/+0x0E` 保留。实现严格读取 `0x0201CE48` scene state 和双方 exact raw mirror，
+不合成缺失 block；这条 lifecycle 清理消除了连续战斗中 `0x080BB178` 表耗尽。
 `war_flow_ui_audit.py` 覆盖完整玩家出征入口、auto-resolved launch result、
 deferred return 的 init-work 写回，以及军事菜单恢复未决战场的 UI 输出。
 

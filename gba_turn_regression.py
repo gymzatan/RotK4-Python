@@ -54,11 +54,11 @@ TARGET_SLOT_REGRESSION_SEED = 0x4A17C0DE
 # neither the extracted asset pack nor the GBA ROM is available, matching the
 # rest of the source-friendly quality corpus.
 EXPECTED_TURN_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
-    "all_scenario_turn_trace_json": (26575, "81b6accd92049dbc14f2efb38a1c4f41f77fc5cd7e92aa10c90252cce6c93c1d"),
-    "all_scenario_turn_summary_json": (30164, "25566adcf420c855e96969bcf85fc62479b4e1eab445e01e8642ef7ec57ae619"),
-    "all_scenario_turn_snapshot_hashes_json": (481, "d5551e3520cc88a6481fbbae35e4ba95664ba349c46ec2e6db0fd0dc1897206d"),
-    "all_scenario_turn_final_snapshots_concat": (212082, "b3b90d147ff0a47d086ec699f8467153d7d9ef3532ab0240b198a0e810b8a957"),
-    "all_scenario_turn_rng_summary_json": (47515, "ef6180db0555a1dcd1391af62ef2dcc3e8c6e9ebe7b1deb1b6eb079a2cd23218"),
+    "all_scenario_turn_trace_json": (26481, "dfa9c38df63b0c8006afc4a9da0d21a1fd675db29daf930bb7b89118c6663680"),
+    "all_scenario_turn_summary_json": (30057, "7a79567563ba0100052b8a54ccbb785864619b0dc6ab55999ebccb9c990d168c"),
+    "all_scenario_turn_snapshot_hashes_json": (481, "38e010f246a57fdd52d74a0ecfc0d41b107b637ac21500ea0bb4cab1a7c1287a"),
+    "all_scenario_turn_final_snapshots_concat": (212082, "c79aaf2ef5b0b0ee7b9380802bd1ea59154d8952d224c5df66fbacb936790517"),
+    "all_scenario_turn_rng_summary_json": (50172, "aed56ef0410d4865a8c2de82c84f50505d9a0eb32993975f8f8a7e1f38b7c1b8"),
 }
 EXPECTED_FULL_GAME_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
     "full_game_completion_summary_json": (4200, "e6501cfdbf1c01601fc91fdcc5cec6a409dec0438acb693305dd19ac97062faf"),
@@ -68,10 +68,10 @@ EXPECTED_FULL_GAME_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
     "full_game_completion_rng_summary_json": (391699, "98fc43d296b5afd3b9d69dbdaff5dd2a11f536f8b8703f1d7e2de6118d26965a"),
 }
 EXPECTED_TARGET_SLOT_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
-    "target_slot_summary_json": (54615, "f24ecbc3db8249883a69e3b13a2fbba25e9c11ae25d5b9c85680174979094b9f"),
-    "target_slot_monthly_trace_json": (2956719, "4ce3b81d88c9569e536526e14db1f11c79e58e7e8f93addbd320a7ec8c580829"),
-    "target_slot_rng_requests_json": (12014230, "a4e723adf21bdb91741449e1ed8e4f216f485ca4984e4eb348fc0c8543b7aef7"),
-    "target_slot_load_checks_json": (14678, "ce4a3a5da5121f83a08f3d3302f795a338192994b05841e384f0d513469f4267"),
+    "target_slot_summary_json": (53918, "acee514d97af7405bcc585344e7ba09080748b3f3480b45c9e6050a521b0df1e"),
+    "target_slot_monthly_trace_json": (3035525, "a92ea7eb31d9ae4f8785d1be5d3f9979f610ac83c06c8a3c36c18e11928b2bf8"),
+    "target_slot_rng_requests_json": (8476884, "e31183eea1a7c328c7df508e6d5b094a7bca9226eccd416c514d8f9a82175ec6"),
+    "target_slot_load_checks_json": (14679, "e3b506b41bc7186f52f10fee6e849ff8f41585f3a648a291bf212221fdd21926"),
 }
 
 
@@ -174,6 +174,41 @@ def _entry(name: str, kind: str, payload: bytes | bytearray | memoryview, **meta
         "sha256_hex": sha256(raw).hexdigest(),
         "metadata": _json_safe(dict(metadata)),
     }
+
+
+class _StableJsonArrayDigest:
+    """Hash a stable JSON array incrementally without retaining its elements."""
+
+    def __init__(self) -> None:
+        self._digest = sha256()
+        self._size = 0
+        self._count = 0
+        self._finished = False
+        self._feed(b"[")
+
+    def _feed(self, raw: bytes) -> None:
+        self._digest.update(raw)
+        self._size += len(raw)
+
+    def append(self, value: Any) -> None:
+        if self._finished:
+            raise RuntimeError("stable JSON array digest is already finished")
+        if self._count:
+            self._feed(b",")
+        self._feed(_stable_json_bytes(value))
+        self._count += 1
+
+    def entry(self, name: str, kind: str, **metadata: Any) -> dict[str, Any]:
+        if not self._finished:
+            self._feed(b"]")
+            self._finished = True
+        return {
+            "name": str(name),
+            "kind": str(kind),
+            "size": int(self._size),
+            "sha256_hex": self._digest.hexdigest(),
+            "metadata": _json_safe(dict(metadata)),
+        }
 
 
 def _rom_available() -> tuple[bool, str]:
@@ -719,9 +754,12 @@ class RecordingRomRng:
         self.calls = []
 
     def rand(self, n):
-        n_i = max(1, int(n))
-        self.seed = (1103515245 * self.seed + 12345) & 0x7FFFFFFF
-        value = self.seed % n_i
+        n_i = int(n) & 0xFFFF
+        if n_i == 0:
+            value = 0
+        else:
+            self.seed = (1103515245 * self.seed + 12345) & 0xFFFFFFFF
+            value = ((self.seed >> 16) & 0x7FFF) % n_i
         self.calls.append({'n': n_i, 'value': int(value)})
         return int(value)
 
@@ -835,9 +873,42 @@ def _owned_chain_issues(state):
                 rows.append({'kind': 'duplicate_city_membership', 'city_id': city_id, 'prior_city_id': int(prior_city), 'officer_id': int(current), 'path': list(path)})
                 break
             member_city[int(current)] = city_id
+            officer = state.get_officer(int(current))
+            if officer is None or int(getattr(officer, 'city_id', -1)) != city_id:
+                rows.append({
+                    'kind': 'officer_city_projection_mismatch',
+                    'city_id': city_id,
+                    'officer_id': int(current),
+                    'officer_city_id': int(getattr(officer, 'city_id', -1)) if officer is not None else -1,
+                    'path': list(path),
+                })
+                break
             start = (int(current) - 1) * officer_stride
             current = int(runtime_a[start]) | (int(runtime_a[start + 1]) << 8)
     return rows
+
+
+def _owned_chain_memberships(state):
+    city_table = bytes(getattr(state, 'gba_city_runtime_table_raw', b'') or b'')
+    runtime_a = bytes(getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b'')
+    city_stride = int(STRATEGIC.GBA_CITY_RUNTIME_STRIDE)
+    officer_stride = int(STRATEGIC.GBA_OFFICER_RUNTIME_A_STRIDE)
+    head_offset = int(STRATEGIC.GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET)
+    officer_count = len(runtime_a) // officer_stride if officer_stride > 0 else 0
+    memberships = {}
+    for city in list(getattr(state, 'cities', []) or []):
+        city_id = int(getattr(city, 'id', -1))
+        base = city_id * city_stride
+        if city_id < 0 or base + head_offset + 1 >= len(city_table):
+            continue
+        current = int(city_table[base + head_offset]) | (int(city_table[base + head_offset + 1]) << 8)
+        seen = set()
+        while current != 0xFFFF and current not in seen and 1 <= current <= officer_count:
+            seen.add(current)
+            memberships.setdefault(int(current), []).append(city_id)
+            start = (int(current) - 1) * officer_stride
+            current = int(runtime_a[start]) | (int(runtime_a[start + 1]) << 8)
+    return memberships
 
 
 def _stale_slots(state, slots):
@@ -950,6 +1021,7 @@ for step in range(month_budget):
     process_month = int(getattr(state, 'current_month', -1))
     before_slots = _slot_rows(state)
     before_city_counts = _owned_city_counts(state)
+    before_chain_memberships = _owned_chain_memberships(state)
     planner_start = int(getattr(state, 'gba_force_target_planner_history_index', 0) or 0)
     decision_start = int(getattr(state, 'gba_strategic_com_decision_history_index', 0) or 0)
     alliance_start = int(getattr(state, 'gba_alliance_apply_history_index', 0) or 0)
@@ -1001,6 +1073,8 @@ for step in range(month_budget):
             for value in list(issue.get('path', []) or []) + [issue.get('officer_id', -1), issue.get('repeated_officer_id', -1)]
             if int(value) >= 0
         }
+        for officer_id in issue_officer_ids:
+            issue_city_ids.update(int(value) for value in before_chain_memberships.get(officer_id, []) if int(value) >= 0)
         officer_projection_history = []
         for row in list(getattr(state, 'gba_battle_officer_city_projection_history', []) or []):
             row = dict(row)
@@ -1028,12 +1102,114 @@ for step in range(month_budget):
             if int(dict(row).get('city_id', -1)) in issue_city_ids
             or int(dict(row).get('officer_id', -1)) in issue_officer_ids
         ]
+        month_decision_rows = []
+        for history_row in _history_rows(state, 'gba_strategic_com_decision_history', decision_start):
+            decision = dict(history_row.get('decision', {}) or {})
+            referenced_officers = {
+                int(decision.get('officer_id', -1)),
+                int(decision.get('target_officer_id', -1)),
+                *(int(value) for value in list(decision.get('officer_ids', []) or [])),
+                *(int(value) for value in list(decision.get('attacker_ids', []) or [])),
+            }
+            referenced_cities = {
+                int(decision.get('city_id', -1)),
+                int(decision.get('target_city_id', -1)),
+            }
+            if referenced_officers.isdisjoint(issue_officer_ids) and referenced_cities.isdisjoint(issue_city_ids):
+                continue
+            month_decision_rows.append({
+                'history_index': int(history_row.get('history_index', -1)),
+                'force_id': int(history_row.get('force_id', -1)),
+                'action': str(decision.get('action', '')),
+                'city_id': int(decision.get('city_id', -1)),
+                'target_city_id': int(decision.get('target_city_id', -1)),
+                'officer_id': int(decision.get('officer_id', -1)),
+                'officer_ids': list(decision.get('officer_ids', []) or []),
+                'attacker_ids': list(decision.get('attacker_ids', []) or []),
+            })
+        issue_officer_rows = []
+        for officer_id in sorted(issue_officer_ids):
+            officer = state.get_officer(officer_id)
+            if officer is None:
+                continue
+            runtime_a_record = bytes(getattr(officer, 'gba_runtime_a_raw_record', b'') or b'')
+            issue_officer_rows.append({
+                'officer_id': officer_id,
+                'force_id': int(getattr(officer, 'force_id', -1)),
+                'city_id': int(getattr(officer, 'city_id', -1)),
+                'status_b09': int(getattr(officer, 'status_b09', -1)),
+                'runtime_a_next': int.from_bytes(runtime_a_record[:2], 'little') if len(runtime_a_record) >= 2 else -1,
+                'chain_cities_before_month': list(before_chain_memberships.get(officer_id, [])),
+                'chain_cities_after_month': list(_owned_chain_memberships(state).get(officer_id, [])),
+            })
+        issue_city_rows = []
+        city_table_now = bytes(getattr(state, 'gba_city_runtime_table_raw', b'') or b'')
+        for city_id in sorted(issue_city_ids):
+            city = state.get_city(city_id)
+            if city is None:
+                continue
+            start = city_id * int(STRATEGIC.GBA_CITY_RUNTIME_STRIDE)
+            head_offset = int(STRATEGIC.GBA_CITY_RUNTIME_HEAD_OWNED_OFFICER_OFFSET)
+            issue_city_rows.append({
+                'city_id': city_id,
+                'force_id': int(getattr(city, 'force_id', -1)),
+                'head_attr': int(getattr(city, 'head_owned_officer_id', -1)),
+                'head_table': int.from_bytes(city_table_now[start + head_offset:start + head_offset + 2], 'little'),
+                'stationed_officers': list(getattr(city, 'stationed_officers', []) or []),
+            })
+        force_execution_rows = []
+        for force in list(getattr(state, 'forces', []) or []):
+            for execution in list(getattr(force, 'gba_last_strategic_com_history', []) or []):
+                execution = dict(execution)
+                decision = dict(execution.get('decision', {}) or {})
+                referenced_officers = {
+                    int(decision.get('officer_id', -1)),
+                    int(decision.get('target_officer_id', -1)),
+                    *(int(value) for value in list(decision.get('officer_ids', []) or [])),
+                    *(int(value) for value in list(decision.get('attacker_ids', []) or [])),
+                }
+                referenced_cities = {
+                    int(decision.get('city_id', -1)),
+                    int(decision.get('target_city_id', -1)),
+                }
+                if referenced_officers.isdisjoint(issue_officer_ids) and referenced_cities.isdisjoint(issue_city_ids):
+                    continue
+                force_execution_rows.append({
+                    'force_id': int(getattr(force, 'id', -1)),
+                    'ok': bool(execution.get('ok', False)),
+                    'action': str(decision.get('action', '')),
+                    'city_id': int(decision.get('city_id', -1)),
+                    'target_city_id': int(decision.get('target_city_id', -1)),
+                    'officer_id': int(decision.get('officer_id', -1)),
+                    'officer_ids': list(decision.get('officer_ids', []) or []),
+                    'attacker_ids': list(decision.get('attacker_ids', []) or []),
+                    'message': str(execution.get('message', '')),
+                })
+        battle_scene_rows = []
+        for scene in list(getattr(state, 'gba_battle_scene_history', []) or [])[-8:]:
+            scene = dict(scene)
+            settlement = dict(scene.get('settlement', {}) or {})
+            battle_scene_rows.append({
+                'source_city_id': int(settlement.get('source_city_id', -1)),
+                'target_city_id': int(settlement.get('target_city_id', -1)),
+                'winner_side': int(settlement.get('winner_side', -1)),
+                'attacker_ids': list(scene.get('attacker_ids', []) or []),
+                'defender_ids': list(scene.get('defender_ids', []) or []),
+            })
         raise RuntimeError(
             f'target-slot owned chain integrity failed scenario={scenario_id} step={step} '
             f'date={process_year}/{process_month} issues={month_chain_issues} '
             f'capture_clear_history={capture_clear_history} '
             f'officer_projection_history={officer_projection_history} '
             f'city_insert_history={city_insert_history} '
+            f'month_decision_rows={month_decision_rows} '
+            f'force_execution_rows={force_execution_rows} battle_scene_rows={battle_scene_rows} '
+            f'issue_officer_rows={issue_officer_rows} issue_city_rows={issue_city_rows} '
+            f'd0_rebellion_history={list(getattr(state, "gba_d0_rebellion_history", []) or [])[-4:]} '
+            f'd0_desertion_history={list(getattr(state, "gba_d0_desertion_history", []) or [])[-4:]} '
+            f'strategic_rebellion_history={list(getattr(state, "strategic_rebellion_history", []) or [])[-4:]} '
+            f'strategic_desertion_history={list(getattr(state, "strategic_desertion_history", []) or [])[-4:]} '
+            f'force_collapse_history={list(getattr(state, "gba_force_collapse_history", []) or [])[-4:]} '
             f'last_settlement={{"source": {int(last_settlement.get("source_city_id", -1))}, '
             f'"target": {int(last_settlement.get("target_city_id", -1))}, '
             f'"winner_side": {int(last_settlement.get("winner_side", -1))}}}'
@@ -1267,8 +1443,7 @@ def _run_target_slot_child(
         [
             sys.executable,
             "-S",
-            "-c",
-            _TARGET_SLOT_CHILD,
+            "-",
             str(root_path),
             str(int(scenario_id)),
             str(int(months)),
@@ -1276,6 +1451,7 @@ def _run_target_slot_child(
         ],
         cwd=str(root_path),
         env=dict(os.environ),
+        input=_TARGET_SLOT_CHILD,
         text=True,
         capture_output=True,
         check=False,
@@ -1425,7 +1601,10 @@ def build_gba_target_slot_regression_manifest(
         body["manifest_sha256"] = sha256(_stable_json_bytes(body)).hexdigest()
         return body
 
-    results: list[dict[str, Any]] = []
+    summaries: list[dict[str, Any]] = []
+    load_checks: list[dict[str, Any]] = []
+    trace_digest = _StableJsonArrayDigest()
+    rng_digest = _StableJsonArrayDigest()
     for sid in range(TURN_REGRESSION_SCENARIO_COUNT):
         if progress:
             print(
@@ -1434,9 +1613,28 @@ def build_gba_target_slot_regression_manifest(
                 flush=True,
             )
         item = _run_target_slot_child(root_path, sid, months=int(months))
-        results.append(item)
+        summary = dict(item.get("summary", {}) or {})
+        scenario_id = int(summary.get("scenario_id", -1))
+        summaries.append(summary)
+        load_checks.append(
+            {
+                "scenario_id": scenario_id,
+                "load_checks": list(summary.get("load_checks", []) or []),
+            }
+        )
+        trace_digest.append(
+            {
+                "scenario_id": scenario_id,
+                "months": list(item.get("monthly_trace", []) or []),
+            }
+        )
+        rng_digest.append(
+            {
+                "scenario_id": scenario_id,
+                "requests": list(item.get("rng_requests", []) or []),
+            }
+        )
         if progress:
-            summary = dict(item.get("summary", {}) or {})
             print(
                 f"[target-slots] scenario {sid} done planner={int(summary.get('planner_call_count', 0))} "
                 f"decisions={int(summary.get('decision_count', 0))} "
@@ -1445,32 +1643,10 @@ def build_gba_target_slot_regression_manifest(
                 flush=True,
             )
 
-    summaries = [dict(item.get("summary", {}) or {}) for item in results]
-    traces = [
-        {
-            "scenario_id": int(dict(item.get("summary", {}) or {}).get("scenario_id", -1)),
-            "months": list(item.get("monthly_trace", []) or []),
-        }
-        for item in results
-    ]
-    rng_requests = [
-        {
-            "scenario_id": int(dict(item.get("summary", {}) or {}).get("scenario_id", -1)),
-            "requests": list(item.get("rng_requests", []) or []),
-        }
-        for item in results
-    ]
-    load_checks = [
-        {
-            "scenario_id": int(summary.get("scenario_id", -1)),
-            "load_checks": list(summary.get("load_checks", []) or []),
-        }
-        for summary in summaries
-    ]
     entries = [
         _entry("target_slot_summary_json", "strategic_com_target_slots", _stable_json_bytes(summaries), months=int(months)),
-        _entry("target_slot_monthly_trace_json", "strategic_com_target_slots", _stable_json_bytes(traces), months=int(months)),
-        _entry("target_slot_rng_requests_json", "rng_request_sequence", _stable_json_bytes(rng_requests), months=int(months)),
+        trace_digest.entry("target_slot_monthly_trace_json", "strategic_com_target_slots", months=int(months)),
+        rng_digest.entry("target_slot_rng_requests_json", "rng_request_sequence", months=int(months)),
         _entry("target_slot_load_checks_json", "strategic_com_target_slots", _stable_json_bytes(load_checks), months=int(months)),
     ]
     unexplained_count = sum(len(tuple(summary.get("unexplained_changes", ()) or ())) for summary in summaries)

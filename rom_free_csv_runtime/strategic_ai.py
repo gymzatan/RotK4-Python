@@ -2309,6 +2309,7 @@ GBA_OFFICER_RUNTIME_A_STRIDE = 0x14
 GBA_OFFICER_RUNTIME_A_COUNT = 400
 GBA_OFFICER_RUNTIME_A_TABLE_SIZE = GBA_OFFICER_RUNTIME_A_STRIDE * GBA_OFFICER_RUNTIME_A_COUNT
 GBA_OFFICER_RUNTIME_A_OWNER_OFFSET = 0x0A
+GBA_OFFICER_RUNTIME_A_CITY_LANE_OFFSET = 0x09
 GBA_OFFICER_RUNTIME_A_FLAGS0C_OFFSET = 0x0C
 GBA_OFFICER_RUNTIME_A_STATUS_OFFSET = 0x10
 GBA_OFFICER_RUNTIME_A_LOYALTY_OFFSET = 0x08
@@ -8579,7 +8580,20 @@ def _ensure_marker_buffer_02010a10(state: Any, min_size: int = 0x100) -> tuple[i
 def _marker_fill_02010a10_trace_0806af04(state: Any, *, call_site: int, count: int, value: int) -> dict[str, Any]:
     count_i = max(0, int(count) & 0xFFFF)
     value_u8 = int(value) & 0xFF
-    markers = _store_marker_buffer_02010a10(state, tuple(value_u8 for _ in range(count_i)))
+    existing: tuple[int, ...] = ()
+    for attr in (
+        "gba_marker_buffer_02010a10",
+        "gba_strategic_com_city_buffer_process_move_work_02010a10",
+        "gba_strategic_com_city_buffer_process_move_work_02010a10_raw",
+    ):
+        if state is not None and hasattr(state, attr):
+            existing = _normalise_marker_buffer_02010a10(getattr(state, attr))
+            break
+    marker_work = list(existing)
+    if len(marker_work) < count_i:
+        marker_work.extend(0 for _ in range(count_i - len(marker_work)))
+    marker_work[:count_i] = [value_u8] * count_i
+    markers = _store_marker_buffer_02010a10(state, marker_work)
     return {
         "call_site": int(call_site),
         "target": GBA_MARKER_FILL_0806AF04_ADDR,
@@ -21294,6 +21308,7 @@ def gba_officer_assigned_area_setter_surface_08006efc(
     before = int(raw[GBA_OFFICER_RUNTIME_B_ASSIGNED_AREA_OFFSET]) & 0xFF
     raw[GBA_OFFICER_RUNTIME_B_ASSIGNED_AREA_OFFSET] = area_u8
     raw_after = _store_officer_runtime_b_raw_0800680c(officer, raw)
+    _store_officer_runtime_b_table_slice_020159c8(state, oid, raw_after)
     status_trace = gba_officer_runtime_a_status_or_surface_08007a0c(state, oid, 0x8000)
     detail = {
         "addr": GBA_OFFICER_ASSIGNED_AREA_SETTER_08006EFC_ADDR,
@@ -26631,6 +26646,40 @@ def gba_officer_owner_force_set_surface_08006f7c(state: Any, officer_id: int, fo
     return detail
 
 
+def gba_officer_city_lane_set_surface_08006dfc(state: Any, officer_id: int, city_id: int) -> dict[str, Any]:
+    """Execute GBA ``0x08006DFC(officer, city)`` runtime-A lane-byte write."""
+    oid = int(officer_id) & 0xFFFF
+    city_u8 = int(city_id) & 0xFF
+    officer, pointer_oid, raw = _officer_runtime_a_raw_buffer_for_write_080067c4(state, oid)
+    before = int(raw[GBA_OFFICER_RUNTIME_A_CITY_LANE_OFFSET]) & 0xFF
+    raw[GBA_OFFICER_RUNTIME_A_CITY_LANE_OFFSET] = city_u8
+    data = _store_officer_runtime_a_raw_080067c4(state, officer, pointer_oid, raw)
+    setattr(officer, "city_id", -1 if city_u8 == 0xFF else city_u8)
+    setattr(officer, "status_b09", city_u8)
+    detail = {
+        "addr": GBA_OFFICER_RUNTIME_A_LANE_SETTER_08006DFC_ADDR,
+        "python_helper": "gba_officer_city_lane_set_surface_08006dfc",
+        "officer_id": oid,
+        "pointer_officer_id_080067c4": pointer_oid,
+        "city_lane_before": before,
+        "city_lane_after": city_u8,
+        "runtime_a_city_lane_offset": GBA_OFFICER_RUNTIME_A_CITY_LANE_OFFSET,
+        "runtime_a_raw_after": data,
+        "lower_calls": (
+            {
+                "target": GBA_OFFICER_RUNTIME_A_RECORD_GETTER_080067C4_ADDR,
+                "args": (oid,),
+                "result": "runtime_a_record",
+            },
+        ),
+        "return_value": None,
+        "control_flow_executable": True,
+        "native_call_pending": False,
+    }
+    setattr(state, "gba_last_officer_city_lane_setter_08006dfc", detail)
+    return detail
+
+
 def gba_officer_loyalty_set_surface_08006fec(state: Any, officer_id: int, value: int) -> dict[str, Any]:
     """Execute GBA ``0x08006FEC(officer, value)`` runtime-A loyalty set."""
     oid = int(officer_id) & 0xFFFF
@@ -27166,7 +27215,8 @@ def gba_officer_task_kind_setter_surface_0800727c(
     special = kind_u16 in (0xF0, 0x0F, 0xFF)
     if special:
         raw[GBA_OFFICER_RUNTIME_B_TASK_KIND_OFFSET] = (before | (kind_u16 & 0xFF)) & 0xFF
-        _store_officer_runtime_b_raw_0800680c(officer, raw)
+        raw_after = _store_officer_runtime_b_raw_0800680c(officer, raw)
+        _store_officer_runtime_b_table_slice_020159c8(state, oid, raw_after)
         branch = "special_or"
         if kind_u16 != 0xF0:
             clear_trace = gba_officer_runtime_a_status_clear_surface_08007a70(state, oid, 0x1000)
@@ -27207,7 +27257,8 @@ def gba_officer_task_kind_setter_surface_0800727c(
         branch = "field_write"
     after = int(raw[GBA_OFFICER_RUNTIME_B_TASK_KIND_OFFSET]) & 0xFF
     if not special:
-        _store_officer_runtime_b_raw_0800680c(officer, raw)
+        raw_after = _store_officer_runtime_b_raw_0800680c(officer, raw)
+        _store_officer_runtime_b_table_slice_020159c8(state, oid, raw_after)
     detail = {
         "addr": GBA_OFFICER_TASK_KIND_SETTER_0800727C_ADDR,
         "end_addr": GBA_OFFICER_TASK_KIND_SETTER_0800727C_END_ADDR,
@@ -27237,7 +27288,8 @@ def gba_officer_task_month_setter_surface_08007470(
     officer, raw = _officer_runtime_b_raw_buffer_for_write_0800680c(state, oid)
     before = int(raw[GBA_OFFICER_RUNTIME_B_TASK_BYTE_OFFSET]) & 0xFF
     raw[GBA_OFFICER_RUNTIME_B_TASK_BYTE_OFFSET] = value_u8
-    _store_officer_runtime_b_raw_0800680c(officer, raw)
+    raw_after = _store_officer_runtime_b_raw_0800680c(officer, raw)
+    _store_officer_runtime_b_table_slice_020159c8(state, oid, raw_after)
     detail = {
         "addr": GBA_OFFICER_TASK_MONTH_SETTER_08007470_ADDR,
         "end_addr": GBA_OFFICER_TASK_MONTH_SETTER_08007470_END_ADDR,
@@ -28769,13 +28821,17 @@ def _officer_rank_table_080068e0() -> dict[int, int]:
     return table
 
 
-def _officer_rank_080068e0(officer_id: int) -> int:
+def _officer_rank_080068e0(state: Any, officer_id: int) -> int:
     oid = int(officer_id) & 0xFFFF
-    if oid == 0 or oid > 0x023A:
+    if oid == 0 or oid > GBA_OFFICER_RUNTIME_A_COUNT:
         return 0
-    if oid > 0x01CD:
+    runtime_a = _officer_runtime_a_record_080067c4(state, oid)
+    rank_index = int.from_bytes(runtime_a[0x12:0x14], "little") & 0xFFFF
+    if rank_index > 0x023A:
+        return 0
+    if rank_index > 0x01CD:
         return 3
-    addr = GBA_OFFICER_RANK_TABLE_08219A40_ADDR + (oid * 2)
+    addr = GBA_OFFICER_RANK_TABLE_08219A40_ADDR + (rank_index * 2)
     table = _officer_rank_table_080068e0()
     if addr not in table:
         raise ValueError(f"0x080068E0 rank table row missing at 0x{addr:08X}")
@@ -28873,33 +28929,35 @@ def _force_target_planner_gate_0800dcec(state: Any, current_force_id: int, rng: 
         "officer_rank": 0,
         "random_roll_08071500_3": -1,
         "random_roll_08071500_arg": -1,
-        "skip": True,
+        "return_value": 1,
+        "skip": False,
         "reason": "",
     }
     if detail["special_force_gate_080615d0"]:
-        detail["reason"] = "0x0800DCEC skipped special force"
+        detail["reason"] = "0x0800DCEC returned 1 at special-force gate"
         return detail
     count = _force_candidate_count_cache_020106a0(state)
     detail["global_force_count_020106a0"] = int(count)
     if count <= 9:
-        detail["reason"] = f"0x0800DCEC skipped because 0x020106A0={count}<=9"
+        detail["reason"] = f"0x0800DCEC returned 1 because 0x020106A0={count}<=9"
         return detail
     head = _force_valid_word_080609b0(int(current_force_id), force)
     detail["head_officer_id"] = int(head)
-    rank = _officer_rank_080068e0(head)
+    rank = _officer_rank_080068e0(state, head)
     detail["officer_rank"] = int(rank)
     roll_rank = _rng_rand_08071500(rng, 3)
     detail["random_roll_08071500_3"] = int(roll_rank)
     if int(rank) > int(roll_rank):
-        detail["reason"] = f"0x0800DCEC skipped because rank {rank}>roll {roll_rank}"
+        detail["reason"] = f"0x0800DCEC returned 1 because rank {rank}>roll {roll_rank}"
         return detail
     roll_arg = _rng_rand_08071500(rng, int(arg))
     detail["random_roll_08071500_arg"] = int(roll_arg)
     if int(roll_arg) == 0:
-        detail["reason"] = "0x0800DCEC skipped because second roll is 0"
+        detail["reason"] = "0x0800DCEC returned 1 because second roll is 0"
         return detail
-    detail["skip"] = False
-    detail["reason"] = "0x0800DCEC allowed target planning"
+    detail["return_value"] = 0
+    detail["skip"] = True
+    detail["reason"] = "0x0800DCEC returned 0 because second roll is nonzero"
     return detail
 
 
@@ -29191,7 +29249,7 @@ def _force_target_planner_0800ff0c(
                 candidate = _state_get_force(state, candidate_force_id)
                 if _force_valid_word_080609b0(candidate_force_id, candidate) == 0xFFFF:
                     continue
-                if _force_status_gate_08061604(candidate):
+                if not _force_status_gate_08061604(candidate):
                     continue
                 if candidate_force_id == int(current_force_id):
                     continue
@@ -29552,6 +29610,47 @@ def _record_strategic_com_post_gate_0808e2f0(state: Any, detail: Mapping[str, An
         pass
 
 
+def _set_strategic_com_upper_scratch_0808f630(
+    state: Any,
+    *,
+    current_head_city_id: int | None = None,
+    selected_target_force_id: int | None = None,
+    selected_target_city_id: int | None = None,
+) -> None:
+    if current_head_city_id is not None:
+        setattr(state, "gba_strategic_com_head_city_0201c248", int(current_head_city_id) & 0xFF)
+    if selected_target_force_id is not None:
+        setattr(state, "gba_strategic_com_selected_target_force_0201c246", int(selected_target_force_id) & 0xFF)
+    if selected_target_city_id is not None:
+        setattr(state, "gba_strategic_com_selected_target_city_0201c247", int(selected_target_city_id) & 0xFF)
+
+
+def _store_strategic_com_post_scratch_0808e2f0(
+    state: Any,
+    packet_raw: bytes | bytearray,
+    ui_packet_raw: bytes | bytearray,
+) -> None:
+    packet = bytes(packet_raw)
+    ui_packet = bytes(ui_packet_raw)
+    if len(packet) != 10 or len(ui_packet) != 2:
+        raise ValueError("0x0808E2F0 scratch requires exact 10-byte and 2-byte buffers")
+    setattr(state, "gba_strategic_com_post_packet_0201c23a_raw", packet)
+    setattr(state, "gba_strategic_com_post_ui_packet_0201c244_raw", ui_packet)
+
+
+def _strategic_com_post_packet_words_0808e2f0(packet_raw: bytes | bytearray) -> dict[str, int]:
+    raw = bytes(packet_raw)
+    if len(raw) != 10:
+        raise ValueError("0x0808E2F0 packet requires exact 10-byte buffer")
+    return {
+        "+0x00_unknown_word": int.from_bytes(raw[0:2], "little"),
+        "+0x02_selected_officer": int.from_bytes(raw[2:4], "little"),
+        "+0x04_selected_target_force_valid_word": int.from_bytes(raw[4:6], "little"),
+        "+0x06_current_force_valid_word": int.from_bytes(raw[6:8], "little"),
+        "+0x08_third_force_valid_word": int.from_bytes(raw[8:10], "little"),
+    }
+
+
 def _strategic_com_post_gate_0808e2f0(
     state: Any,
     current_force: Any,
@@ -29560,6 +29659,13 @@ def _strategic_com_post_gate_0808e2f0(
     rng: Any,
 ) -> Mapping[str, Any]:
     current_force_id = _int_attr(current_force, "id", -1)
+    _set_strategic_com_upper_scratch_0808f630(
+        state,
+        selected_target_force_id=int(selected_target_force_id),
+    )
+    packet_raw = bytearray(b"\xFF" * 10)
+    ui_packet_raw = bytearray(b"\xFF" * 2)
+    _store_strategic_com_post_scratch_0808e2f0(state, packet_raw, ui_packet_raw)
     detail: dict[str, Any] = {
         "addr": GBA_STRATEGIC_COM_POST_GATE_ADDR,
         "packet_addr": GBA_STRATEGIC_COM_POST_PACKET_0201C23A_ADDR,
@@ -29577,7 +29683,9 @@ def _strategic_com_post_gate_0808e2f0(
         "target_officer_selector": {},
         "related_officer_count": {},
         "third_force_selector": {},
-        "packet_words_0201c23a": {},
+        "packet_words_0201c23a": _strategic_com_post_packet_words_0808e2f0(packet_raw),
+        "packet_raw_0201c23a": bytes(packet_raw),
+        "ui_packet_raw_0201c244": bytes(ui_packet_raw),
         "passed": False,
         "reason": "",
     }
@@ -29603,6 +29711,11 @@ def _strategic_com_post_gate_0808e2f0(
         state, current_city, int(mode), rng
     )
     detail["target_officer_selector"] = dict(officer_detail)
+    selected_officer_word = _int_attr(selected_officer, "id", 0xFFFF) & 0xFFFF
+    packet_raw[2:4] = int(selected_officer_word).to_bytes(2, "little")
+    _store_strategic_com_post_scratch_0808e2f0(state, packet_raw, ui_packet_raw)
+    detail["packet_words_0201c23a"] = _strategic_com_post_packet_words_0808e2f0(packet_raw)
+    detail["packet_raw_0201c23a"] = bytes(packet_raw)
     if selected_officer is None:
         detail["reason"] = "0x0808DD44 selected 0xFFFF"
         _record_strategic_com_post_gate_0808e2f0(state, detail)
@@ -29620,27 +29733,31 @@ def _strategic_com_post_gate_0808e2f0(
     target_force = _state_get_force(state, int(selected_target_force_id))
     target_valid_word = _force_valid_word_080609b0(int(selected_target_force_id), target_force)
     current_valid_word = _force_valid_word_080609b0(int(current_force_id), current_force)
+    packet_raw[4:6] = (int(target_valid_word) & 0xFFFF).to_bytes(2, "little")
+    packet_raw[6:8] = (int(current_valid_word) & 0xFFFF).to_bytes(2, "little")
     third_force_id, third_detail = _strategic_com_post_third_force_0808e14c(
         state, current_force, int(selected_target_force_id), int(mode), rng
     )
     detail["third_force_selector"] = dict(third_detail)
-    packet_words: dict[str, Any] = {
-        "+0x02_selected_officer": _int_attr(selected_officer, "id", 0xFFFF) & 0xFFFF,
-        "+0x04_selected_target_force_valid_word": int(target_valid_word) & 0xFFFF,
-        "+0x06_current_force_valid_word": int(current_valid_word) & 0xFFFF,
-        "+0x08_third_force_valid_word": 0xFFFF,
-    }
     if int(third_force_id) != 0xFF:
         third_force = _state_get_force(state, int(third_force_id))
-        packet_words["+0x08_third_force_valid_word"] = _force_valid_word_080609b0(int(third_force_id), third_force)
+        third_valid_word = _force_valid_word_080609b0(int(third_force_id), third_force)
+        packet_raw[8:10] = (int(third_valid_word) & 0xFFFF).to_bytes(2, "little")
         if int(mode) == 0:
             alternate_city = _resolve_gba_com_attack_target_city_0808e2ac(
                 state, current_force, int(third_force_id), rng
             )
-            packet_words["+0x01_alternate_target_city"] = (
-                _int_attr(alternate_city, "id", 0xFF) if alternate_city is not None else 0xFF
-            )
+            if alternate_city is not None:
+                ui_packet_raw[1] = _int_attr(alternate_city, "id", 0xFF) & 0xFF
+    if not hasattr(state, "gba_strategic_com_selected_target_city_0201c247"):
+        raise ValueError("0x0808E2F0 requires caller-owned 0x0201C247 selected-target-city scratch")
+    ui_packet_raw[0] = int(getattr(state, "gba_strategic_com_selected_target_city_0201c247")) & 0xFF
+    _store_strategic_com_post_scratch_0808e2f0(state, packet_raw, ui_packet_raw)
+    packet_words = _strategic_com_post_packet_words_0808e2f0(packet_raw)
+    packet_words["+0x01_alternate_target_city"] = int(ui_packet_raw[1])
     detail["packet_words_0201c23a"] = packet_words
+    detail["packet_raw_0201c23a"] = bytes(packet_raw)
+    detail["ui_packet_raw_0201c244"] = bytes(ui_packet_raw)
     detail["passed"] = True
     detail["reason"] = "0x0808E2F0 passed"
     _record_strategic_com_post_gate_0808e2f0(state, detail)
@@ -33258,14 +33375,6 @@ class StrategicAI:
         rng = self.rng
         if rng is None or not hasattr(rng, "rand"):
             return StrategicDecision(reason="GBA COM 战争需要 ROM RNG", native_attack_gate_percent=0)
-        if _alive_force_count(self.state) <= 1:
-            return StrategicDecision(native_attack_gate_percent=0)
-        current_force_id = _int_attr(self.force, "id", -1)
-        current_city_id = _force_head_city_08060a40(self.force)
-        if current_city_id < 0:
-            return StrategicDecision(reason="GBA COM force+0x02 当前城为空", native_attack_gate_percent=0)
-        if _force_contact_matrix_bit1_080627f8(self.state, current_force_id, 0xFF):
-            return StrategicDecision(reason="GBA COM 0x0808F630 当前势力已有战争标志", native_attack_gate_percent=0)
         entry_gate = {
             "caller_addr": GBA_STRATEGIC_COM_UPPER_CALLER_ADDR,
             "random_gate_addr": GBA_STRATEGIC_COM_UPPER_CALLER_RANDOM_GATE_ADDR,
@@ -33278,6 +33387,38 @@ class StrategicAI:
                 native_attack_gate_percent=GBA_STRATEGIC_COM_UPPER_CALLER_CHANCE,
                 war_gate=entry_gate,
             )
+        current_force_id = _int_attr(self.force, "id", -1)
+        current_city_id = _force_head_city_08060a40(self.force)
+        current_city_u8 = 0xFF if current_city_id < 0 else (int(current_city_id) & 0xFF)
+        _set_strategic_com_upper_scratch_0808f630(
+            self.state,
+            current_head_city_id=current_city_u8,
+        )
+        upper_gate: dict[str, Any] = {
+            "selector_addr": GBA_STRATEGIC_COM_UPPER_SELECTOR_ADDR,
+            "head_city_getter_addr": GBA_FORCE_HEAD_CITY_GETTER_ADDR,
+            "current_head_city_id_0201c248": int(current_city_u8),
+            "any_war_gate_addr": GBA_FORCE_CONTACT_MATRIX_BIT1_GATE_ADDR,
+            "entry_gate": entry_gate,
+        }
+        if current_city_u8 == 0xFF:
+            return StrategicDecision(
+                reason="GBA COM 0x0808F630 force+0x02 当前城为空",
+                native_attack_gate_percent=0,
+                war_gate=upper_gate,
+            )
+        if _force_contact_matrix_bit1_080627f8(self.state, current_force_id, 0xFF):
+            return StrategicDecision(
+                reason="GBA COM 0x0808F630 当前势力已有战争标志",
+                native_attack_gate_percent=0,
+                war_gate=upper_gate,
+            )
+
+        _set_strategic_com_upper_scratch_0808f630(
+            self.state,
+            selected_target_force_id=0xFF,
+            selected_target_city_id=0xFF,
+        )
         target_selector = _select_com_war_target_0808f630(self.force, rng)
         target_force_id = int(target_selector["selected_target_force_id"])
         if target_force_id < 0:
@@ -33285,72 +33426,82 @@ class StrategicAI:
                 reason="GBA COM 0x0808F630 force+0x08/+0x09 目标槽均为空",
                 native_attack_gate_percent=0,
                 war_target_selector=target_selector,
+                war_gate={
+                    **upper_gate,
+                    "selected_target_force_id_0201c246": 0xFF,
+                    "selected_target_city_id_0201c247": 0xFF,
+                },
             )
         target_mode = int(target_selector.get("target_mode", -1))
-        mode_gate_addr = GBA_STRATEGIC_COM_ALLIANCE_GATE_ADDR if target_mode == 1 else GBA_STRATEGIC_COM_ACTIVE_WAR_GATE_ADDR
-        gate_count_08062260 = _force_candidate_count_08062260(self.state, current_force_id, 0x30)
-        war_gate = {
+        _set_strategic_com_upper_scratch_0808f630(
+            self.state,
+            selected_target_force_id=target_force_id,
+        )
+        mode_gate_addr = (
+            GBA_STRATEGIC_COM_ALLIANCE_GATE_ADDR
+            if target_mode == 1
+            else GBA_STRATEGIC_COM_ACTIVE_WAR_GATE_ADDR
+        )
+        war_gate: dict[str, Any] = {
+            **upper_gate,
             "mode_gate_addr": mode_gate_addr,
             "active_war_gate_addr": GBA_STRATEGIC_COM_ACTIVE_WAR_GATE_ADDR,
             "alliance_gate_addr": GBA_STRATEGIC_COM_ALLIANCE_GATE_ADDR,
             "candidate_count_addr": GBA_FORCE_CANDIDATE_COUNT_08062260_ADDR,
             "candidate_filter_addr": GBA_FORCE_CANDIDATE_FILTER_0806202C_ADDR,
-            "candidate_count_mask_0x30": int(gate_count_08062260),
             "target_mode": int(target_mode),
-            "entry_gate": entry_gate,
+            "selected_target_force_id_0201c246": int(target_force_id) & 0xFF,
+            "selected_target_city_id_0201c247": 0xFF,
+            "target_valid_gate_addr": GBA_FORCE_VALID_MISSING_GATE_08061D6C_ADDR,
+            "target_status_gate_addr": GBA_FORCE_STATUS_GATE_08061604_ADDR,
         }
-        if gate_count_08062260 <= 1:
+        if _force_missing_valid_word_08061d6c(self.state, target_force_id):
             return StrategicDecision(
-                reason=f"GBA COM 0x{mode_gate_addr:08X} 候选势力计数不足 {gate_count_08062260}<=1",
+                reason="GBA COM 0x0808F630 目标势力 0x08061D6C 有效字门失败",
                 native_attack_gate_percent=0,
                 war_target_selector=target_selector,
                 war_gate=war_gate,
             )
         target_force = _state_get_force(self.state, target_force_id)
-        if target_force is None:
+        if _force_status_gate_08061604(target_force):
             return StrategicDecision(
-                reason=f"GBA COM {target_selector['selected_slot']} 指向不存在势力",
+                reason="GBA COM 0x0808F630 目标势力 0x08061604 放浪状态门失败",
                 native_attack_gate_percent=0,
                 war_target_selector=target_selector,
                 war_gate=war_gate,
             )
         if target_force_id == current_force_id:
             return StrategicDecision(
-                reason="GBA COM 主动战争目标是本势力",
+                reason="GBA COM 0x0808F630 目标势力是本势力",
                 native_attack_gate_percent=0,
                 war_target_selector=target_selector,
                 war_gate=war_gate,
             )
-        if _force_head_city_08060a40(target_force) < 0:
+        target_head_city_id = _force_head_city_08060a40(target_force)
+        war_gate["target_head_city_id_08060a40"] = 0xFF if target_head_city_id < 0 else int(target_head_city_id) & 0xFF
+        if target_head_city_id < 0:
             return StrategicDecision(
-                reason="GBA COM 目标势力 force+0x02 当前城为空",
+                reason="GBA COM 0x0808F630 目标势力 force+0x02 当前城为空",
                 native_attack_gate_percent=0,
                 war_target_selector=target_selector,
                 war_gate=war_gate,
             )
-        if _alliance_term_08061da0(self.force, target_force_id) != 0:
-            return StrategicDecision(
-                reason="GBA COM 目标势力仍有同盟期限",
-                native_attack_gate_percent=0,
-                war_target_selector=target_selector,
-                war_gate=war_gate,
-            )
-        if _force_contact_matrix_bit1_080627f8(self.state, current_force_id, target_force_id):
-            return StrategicDecision(
-                reason="GBA COM 目标势力已有战争标志",
-                native_attack_gate_percent=0,
-                war_target_selector=target_selector,
-                war_gate=war_gate,
-            )
+
         target_city = None
         if target_mode == 0:
             target_city = _resolve_gba_com_attack_target_city_0808e2ac(self.state, self.force, target_force_id, rng)
-            war_gate = {
-                **war_gate,
-                "target_resolve_wrapper_addr": GBA_STRATEGIC_COM_TARGET_RESOLVE_WRAPPER_ADDR,
-                "target_resolve_addr": GBA_STRATEGIC_COM_TARGET_RESOLVE_ADDR,
-                "target_city_id_0201c249": _int_attr(target_city, "id", 0xFF) if target_city is not None else 0xFF,
-            }
+            target_city_u8 = _int_attr(target_city, "id", 0xFF) if target_city is not None else 0xFF
+            _set_strategic_com_upper_scratch_0808f630(
+                self.state,
+                selected_target_city_id=target_city_u8,
+            )
+            war_gate.update(
+                {
+                    "target_resolve_wrapper_addr": GBA_STRATEGIC_COM_TARGET_RESOLVE_WRAPPER_ADDR,
+                    "target_resolve_addr": GBA_STRATEGIC_COM_TARGET_RESOLVE_ADDR,
+                    "selected_target_city_id_0201c247": int(target_city_u8) & 0xFF,
+                }
+            )
             if target_city is None:
                 return StrategicDecision(
                     reason="GBA COM 0x0808E2AC 目标城市解析无结果",
@@ -33358,17 +33509,50 @@ class StrategicAI:
                     war_target_selector=target_selector,
                     war_gate=war_gate,
                 )
+
+        gate_count_08062260 = _force_candidate_count_08062260(self.state, current_force_id, 0x30)
+        war_gate["candidate_count_mask_0x30"] = int(gate_count_08062260)
+        if gate_count_08062260 <= 1:
+            return StrategicDecision(
+                reason=f"GBA COM 0x{mode_gate_addr:08X} 候选势力计数不足 {gate_count_08062260}<=1",
+                native_attack_gate_percent=0,
+                war_target_selector=target_selector,
+                war_gate=war_gate,
+            )
+        if _alliance_term_08061da0(self.force, target_force_id) != 0:
+            return StrategicDecision(
+                reason=f"GBA COM 0x{mode_gate_addr:08X} 目标势力仍有同盟期限",
+                native_attack_gate_percent=0,
+                war_target_selector=target_selector,
+                war_gate=war_gate,
+            )
+        repeated_target_head_city_id = _force_head_city_08060a40(target_force)
+        war_gate["mode_gate_target_head_city_id_08060a40"] = (
+            0xFF if repeated_target_head_city_id < 0 else int(repeated_target_head_city_id) & 0xFF
+        )
+        if repeated_target_head_city_id < 0:
+            return StrategicDecision(
+                reason=f"GBA COM 0x{mode_gate_addr:08X} 目标势力当前城为空",
+                native_attack_gate_percent=0,
+                war_target_selector=target_selector,
+                war_gate=war_gate,
+            )
+        if _force_contact_matrix_bit1_080627f8(self.state, current_force_id, target_force_id):
+            return StrategicDecision(
+                reason=f"GBA COM 0x{mode_gate_addr:08X} 目标势力已有战争标志",
+                native_attack_gate_percent=0,
+                war_target_selector=target_selector,
+                war_gate=war_gate,
+            )
+
         if target_mode == 1:
             relation = _directed_relation_08062be8(self.force, target_force_id)
-            alliance_source_city_id = _force_head_city_08060a40(self.force)
-            alliance_source_city = _state_get_city(self.state, alliance_source_city_id)
-            alliance_candidates = _alliance_candidate_officers_0801aa80(self.state, alliance_source_city)
+            alliance_source_city_id = int(current_city_u8)
             alliance_gate = {
                 **war_gate,
                 "alliance_launch_addr": GBA_STRATEGIC_COM_ALLIANCE_LAUNCH_ADDR,
                 "alliance_candidate_builder_addr": GBA_STRATEGIC_COM_ALLIANCE_CANDIDATE_BUILDER_ADDR,
                 "alliance_source_city_id_0201c248": int(alliance_source_city_id),
-                "alliance_candidate_count_0801aa80": int(len(alliance_candidates)),
                 "relation_08062be8": int(relation),
                 "alliance_years_0809df74": 1,
             }
@@ -33379,6 +33563,7 @@ class StrategicAI:
                     war_target_selector=target_selector,
                     war_gate=alliance_gate,
                 )
+            alliance_source_city = _state_get_city(self.state, alliance_source_city_id)
             if alliance_source_city is None:
                 return StrategicDecision(
                     reason="GBA COM 0x0808F480 同盟使者城市 0x0201C248 无效",
@@ -33386,9 +33571,22 @@ class StrategicAI:
                     war_target_selector=target_selector,
                     war_gate=alliance_gate,
                 )
+            alliance_candidates = _alliance_candidate_officers_0801aa80(self.state, alliance_source_city)
+            alliance_gate["alliance_candidate_count_0801aa80"] = int(len(alliance_candidates))
             if not alliance_candidates:
                 return StrategicDecision(
                     reason="GBA COM 0x0808F480 同盟使者城市没有 0x0801AA80 候选武将",
+                    native_attack_gate_percent=0,
+                    war_target_selector=target_selector,
+                    war_gate=alliance_gate,
+                )
+            post_gate = _strategic_com_post_gate_0808e2f0(
+                self.state, self.force, target_force_id, target_mode, rng
+            )
+            alliance_gate["post_gate_0808e2f0"] = dict(post_gate)
+            if not bool(post_gate.get("passed", False)):
+                return StrategicDecision(
+                    reason=f"GBA COM 0x0808E2F0 共同后置门失败：{post_gate.get('reason', '')}",
                     native_attack_gate_percent=0,
                     war_target_selector=target_selector,
                     war_gate=alliance_gate,
@@ -33410,6 +33608,7 @@ class StrategicAI:
             )
 
         source_candidates = _source_candidates_0808f100(self.state, self.force, target_city)
+        war_gate["source_candidate_count_0808f100"] = int(len(source_candidates))
         if not source_candidates:
             return StrategicDecision(
                 reason="GBA COM 目标城市没有 0x0808F100 源城候选",
@@ -33417,10 +33616,8 @@ class StrategicAI:
                 war_target_selector=target_selector,
                 war_gate=war_gate,
             )
-        max_source_soldiers = max(_city_payload_soldiers_080a8724(self.state, c, self.force) for c in source_candidates)
-        war_gate = {**war_gate, "source_candidate_count_0808f100": len(source_candidates), "max_source_soldiers_080a8724": int(max_source_soldiers)}
-
         relation = _directed_relation_08062be8(self.force, target_force_id)
+        war_gate["relation_08062be8"] = int(relation)
         if relation <= 0x31:
             return StrategicDecision(
                 reason=f"GBA COM 关系门槛不足 {relation}<=49",
@@ -33428,9 +33625,26 @@ class StrategicAI:
                 war_target_selector=target_selector,
                 war_gate=war_gate,
             )
+        max_source_soldiers = max(
+            _city_payload_soldiers_080a8724(self.state, c, self.force)
+            for c in source_candidates
+        )
+        war_gate["max_source_soldiers_080a8724"] = int(max_source_soldiers)
         if int(max_source_soldiers) <= 0x31:
             return StrategicDecision(
                 reason=f"GBA COM 0x0808F528 最大 0x080A8724 源城兵士不足 {max_source_soldiers}<=49",
+                native_attack_gate_percent=0,
+                war_target_selector=target_selector,
+                war_gate=war_gate,
+            )
+
+        post_gate = _strategic_com_post_gate_0808e2f0(
+            self.state, self.force, target_force_id, target_mode, rng
+        )
+        war_gate["post_gate_0808e2f0"] = dict(post_gate)
+        if not bool(post_gate.get("passed", False)):
+            return StrategicDecision(
+                reason=f"GBA COM 0x0808E2F0 共同后置门失败：{post_gate.get('reason', '')}",
                 native_attack_gate_percent=0,
                 war_target_selector=target_selector,
                 war_gate=war_gate,

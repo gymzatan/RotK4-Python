@@ -620,12 +620,14 @@ visual、performance 和 post-boundary 检查，可能需要数分钟。必须�
 ```powershell
 python -S .\gba_turn_regression.py --forbid-rom
 python -S .\gba_turn_regression.py --target-slots
+python -S .\gba_monthly_target_planner_trace_audit.py
 python -S .\gba_turn_regression.py --full-game --forbid-rom
 ```
 
 修改 strategic state、annual processing、force lifecycle、target slot 或 RNG 后
 使用。第一条验证六剧本 72 个月年度路径；第二条固定六剧本各 36 个月的 planner
-调用、slot 写入/消费/清理、完整 RNG 请求和 owned-officer raw 链不变量；第三条是
+调用、slot 写入/消费/清理、完整 RNG 请求和 owned-officer raw 链不变量；第三条锁定
+两次相同 BizHawk capture 的 27 次 planner/56 次 RNG/21 势力双槽差分；第四条是
 600 个月完局 gate。记录 scenario count、month count、manifest result 和 RNG call
 count。完局 gate 正常执行但没有统一仍是失败，不得用兼容 neutral-claim fallback
 改变结果。
@@ -635,10 +637,14 @@ initial chain issue 和 runtime chain issue 均为 0。运行时链检查直接�
 table 的 `+0x02/+0x03` head 与 live runtime-A table 的 `+0x00/+0x01` next，检测
 cycle、越界和跨城重复，不能只检查 Python 对象列表。
 当前实测：`--forbid-rom` 六剧本 `72` 个月、`5/5` manifest 通过、
-RNG 调用 `154471`；`--target-slots` 六剧本 `216` 个月、`4/4`
-manifest 通过，planner `4108`、决策 `2140`、RNG 请求 `614049`，
-五类 invariant 均为 `0`。两组 baseline 仅在破约 runtime-B-only 行为有 ROM
-直证、且连续两次输出相同后更新。
+RNG 调用 `165137`，manifest
+`116539e8d7e0a46ae8c4c81fd897b6ae370014c5b1afb241a667587e62e4ae6a`；
+`--target-slots` 六剧本 `216` 个月、`4/4` manifest 通过，planner `4176`、决策
+`2092`、RNG 请求 `433338`，五类 invariant 均为 `0`，manifest
+`7a4df4e1c62932865f761dcbe3b00fd42747f2c33d8d5a64c7383bd24f1f1931`。
+模拟器紧凑审计通过，capture SHA-256 为
+`21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D`。
+baseline 只能在 ROM/运行时直证且连续两次输出相同后更新。
 
 ## Battle AI regression
 
@@ -648,6 +654,10 @@ python -S .\gba_battle_ai_regression.py
 
 修改 tactical COM 顺序、目标、移动、计略、撤退或 RNG 后使用。新分支必须有
 focused fixture；不得只更新 expected output 来迎合无法解释的行为变化。
+当前实测为 cases `11/11`、scene actions `30`、scene attacks `1`、entries `6/6`，
+manifest `0c5b1385632abb90d353f3db28b43e5560c390bf217c71699023efc86e67db13`；
+完整 `battle_gameplay_audit.py` 为 `113/113`。战后结果还必须断言
+`0x0804E304 -> 0x080BAE44` 的 22-entry init-work 清理和双 raw mirror 一致。
 
 ## Save 与 source regression
 
@@ -664,12 +674,16 @@ init-work raw 与 current-battle-work raw 都必须保持空；非空 current-ba
 exact `0x1F8`，短块不得被补零。回归同时把两个 legacy Optional 字段的 schema 名称规范化，
 避免解释器的等价类型字符串表示改变 manifest。
 
-当前基线：save/schema `4/4`；source-only py_compile `68/68`、package import
-`68/68`、entrypoints `14/19`。剩余五项需要本地 fixture 或仍有既有
-期望边界；source-only 入口总返回码仍为 `1`。package reproducibility `4/4`，zip size
-`3248952`、SHA-256
-`6f7c60a18895929b5202ddf2f214be71b08ba0ab4f9f7a1309f60ca616be16b5`、manifest
-`1613f0c217e4be2e8ef5c531527828ddea3d5802451366e09ea27fbde9045aa8`。
+当前基线：save/schema `4/4`；source-only pycompile `69/69`、package import
+`69/69`、entrypoints `19/19`，manifest
+`17e98e38b7d32bac02e57fd2cad3eda38ce47865d53810ad4e2821b1c25f4133`；
+command playthrough `4/4`、RNG expected-call fixture `6/6`、WRAM corpus `6/6`、
+save payload corpus `8/8`。package reproducibility 为 `4/4`，`scripts=69`、
+`zip_size=3265089`、zip SHA-256
+`5fac71f1f264577aa2e9d80de97bee7f9fc35b6d783f9105020d46dc1e5704eb`、manifest
+`6a3e2ce54234fb48e63dda39a2ee5731aac464eaabe015a445dffc791b5d0484`。
+post-boundary audit 当前为 `issues=2, warnings=0`，两项只来自缺失本地
+`resource_02D.bin` 对 quality corpus 与 battle resource regression 的连带影响。
 `battle_ui_audit.py` 仍在简中 direct-wrapper `fire_stratagem` 的完整顺序夹具失败；
 `war_flow_ui_audit.py` 另在简中 `war_launch_result` 的
 `battle_resource_surface.terrain_summary.initial_weather_seed_pending` 失败；
@@ -753,7 +767,7 @@ stage 前审查每个结果。
 python -S -c "import gba_post_boundary_audit as a; l=a.remaining_boundary_ledger_surface(); s=a.source_pending_marker_ownership_surface(); print(l['ok'], l['open_count'], l['closed_count'], l['total_count']); print(s['ok'], s['marker_count'], s['owner_count'], s['mapped_owner_count'], s['kind_counts'])"
 ```
 
-当前应得到总账 `True 122 2 124`，源码归属 `True 85 44 44`，marker 分类为
+当前应得到总账 `True 114 10 124`，源码归属 `True 85 44 44`，marker 分类为
 `literal_pending_true=78`、`not_implemented_error=7`。这里的通过只证明每个字面开放 owner
 已经登记，不证明父 gameplay/UI 边界闭合；删除或新增源码 marker 时必须同步修改总账，
 不能靠排除源码文件或改名绕过。

@@ -65,8 +65,9 @@ diagnostic 必须 patch 该对象。
 raw byte。
 
 随时间写入目标的直接 caller、月度刷新节奏、单势力双次 planner 调用和
-fixed-seed 六剧本 36 个月目标变化已在声明范围内闭合；只剩相同初态和 RNG 序列
-的模拟器逐月差分。
+fixed-seed 六剧本 36 个月目标变化已在声明范围内闭合。相同初态和 RNG 序列的
+BizHawk 逐月差分也已完成：两次 capture 完全一致，覆盖 27 次 planner、56 次 RNG、
+8 次陈旧攻击槽清理和每次调用后的 21 势力双槽，mismatch 为 0。
 
 ### Active-war 入口 gate
 
@@ -76,15 +77,23 @@ fixed-seed 六剧本 36 个月目标变化已在声明范围内闭合；只剩�
 0x08019BDE
   -> 0x08071468(0x1E)
   -> 0x0808F630
-  -> 0x0808F528
-  -> 0x0808F1D8
+      mode 0 -> 0x0808E2AC -> 0x0808F528
+      mode 1 -> 0x0808F480
+  -> 0x0808E2F0
+      mode 0 -> 0x0808F1D8
+      mode 1 -> 0x0808F064
 ```
 
-mode selection 读取同盟和攻击 slot。当前模型随后检查势力有效性、本城、同盟
-期限、战争/接触状态、candidate count、目标城、源城、关系 threshold、兵力
-threshold 和 formation availability。
+chance miss 不进入 selector。命中后先写 `0x0201C248`，已有战争门通过后才清
+`0x0201C246/C247`；mode selection 读取同盟和攻击 slot，两槽都在时只调用一次
+`rand(2)`。选槽后逐层检查势力有效性、放浪状态、自身目标、本城、同盟期限、战争/
+接触状态、candidate count、目标城、源城、关系 threshold、兵力 threshold 和 formation
+availability。active/alliance child 成功后共同进入 `0x0808E2F0`，准确写入
+`0x0201C23A` 10-byte packet 与 `0x0201C244` 2-byte UI packet；失败保留 partial scratch，
+不重新选目标。
 
-这里只是局部闭合；有效 target slot 仍是上游依赖。
+这条 selector、失败矩阵和 post gate 已在声明范围内闭合；它不等于战略 COM、独立事件、
+继承或势力生命周期整体闭合。
 
 ### 目标城解析
 
@@ -209,9 +218,11 @@ packet，从暂停点继续而不重放 wrapper prefix、planner、候选或 RNG
 嵌套调用前返回。所有完成和跳过分支在 `0x0801A4B8` 增加
 `0x02013506`，索引指向 `0xFF` 后由 `0x0801A4E0` 清当前势力与 head work。
 
-`0x0800DCEC` 只读取月度缓存 `0x020106A0`，不在每次 planner 调用时重新统计；
-缓存不大于 9 时不消耗 RNG。继续时先调用 `0x08071500(3)`，仅当
-`officer_rank <= roll` 才调用第二个 `0x08071500(arg)`，第二次结果非零才放行。
+`0x0800DCEC` 只读取月度缓存 `0x020106A0`，不在每次 planner 调用时重新统计。
+special force、缓存不大于 9、rank 大于首次 `rand(3)` 或第二次 `rand(arg)==0` 均返回
+`1`，caller 继续 planner；只有 rank 不大于首轮且第二轮非零时返回 `0` 并提前结束。
+rank 来自 runtime-A `+0x12` index 与 `0x08219A40` 表。RNG 使用完整 32 位 LCG，
+返回 seed 的 bits 16..30；`rand(0)` 不推进。
 
 `0x0806202C(mask, base_or_excluded_force, candidate)` 的参数方向和 mask 位已经
 固定：`0x01` 选无效势力槽且跳过滤器，`0x02/0x10` 分别要求 base 到 candidate
@@ -222,10 +233,10 @@ packet，从暂停点继续而不重放 wrapper prefix、planner、候选或 RNG
 
 当前 Python 已按这一 cadence 执行外层/嵌套 planner、月度计数缓存、势力表洗牌、
 resume index 和 sentinel epilogue。fixed-seed 六剧本 36 个月回归记录完整 slot
-写入、消费、清理、载入同步和 RNG 请求序列：216 个月内 planner 4114 次、决策
-2188 次、RNG 请求 772647 次，unexplained change、raw mismatch、stale slot 和
-owned-officer chain issue 全部为 0，四项 fixture 为 4/4。模拟器逐月对比仍未
-闭合，不能据此宣称整个战略 COM 完成。
+写入、消费、清理、载入同步和 RNG 请求序列：216 个月内 planner 4176 次、决策
+2092 次、RNG 请求 433338 次，unexplained change、raw mismatch、stale slot 和
+owned-officer chain issue 全部为 0，四项 fixture 为 4/4。模拟器差分也已通过；
+仍不能据此宣称整个战略 COM 完成。
 
 diagnostic 至少应记录：
 
@@ -366,6 +377,11 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   `0x080BAEFC` 忽略 caller 传入的 `0x020221FC`，以
   `(4,0x280,0xA0,0x02030000)` 进入 VRAM 传输 helper。该 payload 与 init-work
   已在 runtime 和审计中分离。
+- 胜负确定后的 lifecycle 由 `0x0804E304 -> 0x080BAE44(0x020221FC)` 清理：
+  22 条 entry 经 `0x080BA914/0x080BA990` 清已确认字段，再清 sentinel 和 header，
+  同步 `BattleState/GameState` raw/decoded 镜像。实现严格要求 exact init-work 与
+  `0x0201CE48` scene state；连续战斗回归已确认不会再因上一场残留导致
+  `0x080BB178` first-empty 表耗尽。
 - `0x08040834(mode,0)` 候选按 `0x08023594` 分值经 `0x0800BEF4` 稳定降序；
   相等项保持 ring 原顺序。
 - `0x08023780` 依次检查 readiness、linked-root active-head bit、`0x2000`、`0x0800`、
@@ -855,7 +871,8 @@ movement、撤退、HCOM outer tail 和决战 continuation。Q09、shared attack
 自动突击已经闭合，不再重复调查。
 
 Python target-slot 长期回归当前已完成六剧本 `216` 个月，五类
-slot/raw/chain invariant 均为 `0`；模拟器相同初态、相同 RNG 的逐月差分仍作为
-并列证据任务保留，不阻塞战场 COM 地址调查。
+slot/raw/chain invariant 均为 `0`；模拟器相同初态、相同 RNG 的逐月差分也已通过。
+下一工作组按总账转向尚未闭合的非战争条件 helper、势力生命周期和战场 COM，不重复调查
+本节已经锁定的 target-slot 链。
 
 每轮迭代都更新 `TASKS.md`，不要等全部项目结束后再写。

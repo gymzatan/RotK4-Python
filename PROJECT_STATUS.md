@@ -58,7 +58,7 @@
 | 年度经济与定时工作 | 已实现并有覆盖 | annual processor 和任务完成路径 | 完整事件呈现和难度盘点 |
 | 外交与计略命令 | 许多 command path 局部闭合 | native-address packet 和可执行命令面 | 完整 COM planner 和全部 presentation state machine |
 | 战略 COM 非战争 turn | 在声明调用链范围内闭合 | `0x0801A3A2 -> 0x08019FA8` 连续执行 city-buffer 两次 dispatch、`0x08011BE8` 四 child 和 `0x0801A084 -> 0x08018798..0x08018E96`；特殊势力自动外交具备 wrapper-prefix 零结果直返、显式 selector/presenter 输入、原子暂停/恢复和 force/month continuation，恢复不重放 prefix/RNG；faithful 公共入口不调用 legacy 非战争 `_decide_*` | target-slot 模拟器差分和独立事件属于各自上层边界；通用外交 UI/硬件对等仍在 UI 工作域 |
-| 战略 COM war launch chain | 局部闭合 | target-slot caller/cadence、长期 fixed-seed 变化、gate、target city、source city、formation staging | 模拟器逐月 target-slot 差分与完整战争选择 |
+| 战略 COM war launch chain | 在 selector 声明范围内闭合 | target-slot caller/cadence、准确 RNG/gate、BizHawk 逐月差分、`0x0808F630` 全失败矩阵、shared `0x0808E2F0`、target/source city 与 formation staging | 独立事件、势力生命周期和其余战略 COM 条件 helper |
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map、移动、显式可选接触确认与目标选择 | mid-step 接触 UI 时点和每个 transient state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、精确攻门、撤退、结算 | 其余 handler 的完整地址覆盖 |
@@ -111,8 +111,8 @@
 
 排除项：
 
-- caller、月度刷新、单势力双次 planner 调用和 fixed-seed 多年周期性重写结果
-  已闭合；模拟器逐月对比仍然开放。
+- caller、月度刷新、单势力双次 planner 调用、fixed-seed 多年周期性重写结果和
+  相同初态/相同 RNG 的 BizHawk 逐月差分均已闭合。
 
 ### 战略 COM 目标城 resolver
 
@@ -272,8 +272,8 @@ Python 入口：
 - `0x0808F1D8` carried-resource initialization：当前解码为金 0、可用时粮 1、
   冲车 0、投石车 0，且该资源 block 不调用 RNG。
 
-target-slot 的 Python 长期验证已闭合，模拟器差分和战场 COM 行为仍然开放，因此
-这条链只算局部闭合。
+target-slot 的 Python 长期验证和模拟器差分均已闭合；战场 COM、独立事件和势力
+生命周期仍然开放，因此这里只闭合 selector 的声明范围。
 
 ### Force candidate count、月度顺序与 planner cadence
 
@@ -287,8 +287,8 @@ target-slot 的 Python 长期验证已闭合，模拟器差分和战场 COM 行�
 `0x0806202C` 的参数方向、六个 mask 位，以及 `0x08062260/0x0806212C/
 0x08062234` 全部固定 mask caller 已闭合。`0x0808937C` 仍是 scenario random
 setup，不是 candidate table。Python 多年变化已由六剧本 36 个月 fixture 锁定；
-当前排除项只剩模拟器逐月对比，不是 caller/cadence、mask/filter 或 fixed-seed
-runtime 结果。
+BizHawk 逐月差分也已闭合。后续不得重开 caller/cadence、mask/filter、RNG 或该
+target-slot 声明范围。
 
 ### Annual 与 strategic event
 
@@ -361,7 +361,7 @@ runtime 结果。
 整部 ROM 的完整、可勾选剩余边界只维护在
 [`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md)。本节保留各子系统证据摘要，
 不能替代总账，也不能把旧 `post_boundary` 或 `boundary_count=0` 口径当成完成证明。
-总账当前为 `122` 个开放、`2` 个已闭合验收项，并以六条全 ROM 覆盖/未知消除门禁防止未分类区域成为计划外
+总账当前为 `114` 个开放、`10` 个已闭合验收项，并以六条全 ROM 覆盖/未知消除门禁防止未分类区域成为计划外
 工作。非测试源码当前 `85` 个字面 pending/显式未实现 marker 已归并为 `44` 个 owner，
 全部映射到总账父项并由 `gba_post_boundary_audit.py` 双向检查；详细清单和 owner 归属只维护在
 `docs/REMAINING_BOUNDARIES.md`。
@@ -398,16 +398,20 @@ surface 存在，faithful 公共路径不调用其中的非战争策略。
 
 - fixed-seed 六剧本各 36 个月的 `force+0x08/+0x09` first、last、unique、写入
   时点和消费结果。
+- `0x08071498/0x08071500` 使用完整 32 位 LCG、高 15 位 raw 与 `n==0` 不推进；
+  `0x0800DCEC` 只有 rank 不大于首轮且第二轮非零时返回 0/提前结束，其余分支返回 1。
+  `0x080068E0` 的 runtime-A `+0x12` index 与 `0x08219A40` 表转换已固定。
 - 边境、同盟、战争、势力崩溃和载入后的 slot/raw 同步与陈旧槽清理。
-- planner 4114 次、决策 2188 次、RNG 请求 772647 次；unexplained change、
+- planner 4176 次、决策 2092 次、RNG 请求 433338 次；unexplained change、
   raw mismatch、stale slot、初始链异常和运行中链异常全部为 0。
 - summary/monthly/RNG/load-check 四项确定性 fixture 为 `4/4`，manifest SHA-256
-  `78b064914d7487a7d7d7e06cca9bc8a8e598493181697f4a84d1ad1c9b4777ec`。
-
-开放问题：
-
-- 与模拟器相同初态、相同 RNG 序列下逐月比较 target mode、目标势力、目标城市
-  和 RNG 消费。
+  `7a4df4e1c62932865f761dcbe3b00fd42747f2c33d8d5a64c7383bd24f1f1931`。
+- 相同初态和 RNG 的 BizHawk trace 两次完全一致：27 planner、56 RNG、8 stale-slot
+  clear；逐调用比较 21 势力双槽与 seed-after，mismatch 为 0，trace SHA-256 为
+  `21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D`。
+- `0x0808F630` 先写 `0x0201C248`，any-war gate 后才清 `0x0201C246/C247`；
+  active/alliance child 都经 `0x0808E2F0`，10+2 byte packet 的 partial write 和所有
+  失败顺序已有 focused matrix。
 
 ### 战争武将链与攻城 owner apply
 
@@ -1158,13 +1162,13 @@ surface 存在，faithful 公共路径不调用其中的非战争策略。
 - strategic COM focused smoke：`problem_count 0`；受版本控制 Python in-memory
   compile：`110/110`。
 - fixed-seed target-slot long-run：`gba_turn_regression.py --target-slots` 已完成六剧本
-  `216` 个月，`4/4` manifest 通过；planner `4108`、决策 `2140`、RNG 请求
-  `614049`，unexplained change、raw mismatch、stale slot、initial chain issue 和
+  `216` 个月，`4/4` manifest 通过；planner `4176`、决策 `2092`、RNG 请求
+  `433338`，unexplained change、raw mismatch、stale slot、initial chain issue 和
   runtime chain issue 均为 `0`。manifest 为
-  `b242a82d0b631aa3bcb341cb176d61e8aa74a94cb6aa823a06ff5e22e15c6be3`。
+  `7a4df4e1c62932865f761dcbe3b00fd42747f2c33d8d5a64c7383bd24f1f1931`。
 - all-scenario turn regression：`gba_turn_regression.py --forbid-rom` 已完成六剧本
-  `72` 个月，`5/5` manifest 通过，RNG 调用 `154471`，manifest 为
-  `4ffc04ef20842a41357684fcbd45f552be34a34570f6e43ffd735e27fd7e14cd`。路径已覆盖
+  `72` 个月，`5/5` manifest 通过，RNG 调用 `165137`，manifest 为
+  `116539e8d7e0a46ae8c4c81fd897b6ae370014c5b1afb241a667587e62e4ae6a`。路径已覆盖
   `0x080A8724` city record 全量镜像、`0x0805C15C` appear-bushou unit `+0x1A`/`+0x17`、
   `0x0803FE9C` 多 appearing 官 mode-ring、`0x0805AD1C` officer runtime-B 表镜像、
   `0x0805ACF8` appear-bushou 兵力投影、`0x080588EC` 待機武将退却、`0x0802F7B4` local-target
@@ -1188,8 +1192,8 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   四语言 battle save/load audit 通过；全部 110 个受版本控制 Python 文件的 in-memory
   compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。
-- strategic audit 当前在 `225/227` 后因 active-war fixture 缺 0x1F8-byte current-battle
-  work 停止；不能写成全入口通过。
+- strategic audit 已以 exact 0x1F8-byte current-battle work 跑完 `230/230`；active-war
+  launch、shared post gate、failure matrix 和战略 raw 投影均通过。
 - `battle_ui_audit.py` 当前在简中 direct-wrapper `fire_stratagem` 失败：相同夹具单独
   构造时有 6 个目标，完整脚本在此前连续建战场后为 0 个，显示夹具未隔离全局 RNG/
   战场生成状态的顺序依赖；不能继续宣称该审计全绿，也不得用默认目标掩盖。
@@ -1210,9 +1214,10 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   `0x08025BC0` 原生“敌邻接数低者优先”：守方从 `(3,2)` 移到 `(4,2)` 后双方待机，
   不是缺失 wrapper。Q09 现显式物化 `0x0803E8EC` bitmap，同步写入 exact current-city
   work `+0x46..+0x61`，阻断守方五个空邻格而保留唯一敌占接触格；原生 selector 返回
-  `0xFF` 后进入既有攻击尾。实际 command cases
-  `11/11`、scene actions `30`、attacks `1`、moves `1`、expected `6/6`，manifest
-  `af9c8be63ed45cf925c3aa08d8915900e64d7fdc84dc03a95905e826939a3e25`。玩家突击候选
+  `0xFF` 后进入既有攻击尾。战斗结束还按 `0x0804E304 -> 0x080BAE44` 清 22 条
+  init-work entry、sentinel 与 header，并验证 GameState/BattleState raw mirror 一致。
+  实际 command cases `11/11`、scene actions `30`、attacks `1`、expected `6/6`，manifest
+  `0c5b1385632abb90d353f3db28b43e5560c390bf217c71699023efc86e67db13`。玩家突击候选
   不含 COM 专用 `assault_score/assault_score_detail`；snapshot 同时固定其余十条 trace、
   战果、摘要、scene loop 和 RNG 状态。
 - `0x08025BC0..0x08025F30` 的完整 body hash、22 个 BL、三个 direct caller、
@@ -1225,18 +1230,18 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   `battle_resource_surface.terrain_summary.initial_weather_seed_pending` 仍为真；单独进程复现，
   本轮未添加默认天气或清 pending 的 fallback。该审计在进入其他语言前停止，不能宣称
   四语言战争入口全绿。
-- 68 个根级脚本的 source py_compile 和 package import 均通过；package manifest
-  `scripts=68, expected=4/4`，deterministic zip 为 `3248952` bytes /
-  `6f7c60a18895929b5202ddf2f214be71b08ba0ab4f9f7a1309f60ca616be16b5`，manifest 为
-  `1613f0c217e4be2e8ef5c531527828ddea3d5802451366e09ea27fbde9045aa8`。
-- source-only entrypoint 当前完整矩阵为 `14/19`，manifest 为
-  `9aaf5d5577b94d04fbb94390a1fef9f8db7e30e7279b77edc4c71f2e41322455`；
-  synthetic package import 为 `68/68`；entrypoint matrix actual size/hash 为
-  `2408 / b93833f82776672f86141f55ae6edc04bdef5bbd0e1cb3b4828bc7bb1974f562`。
-  失败的五个入口是 `gba_quality_corpus.py`、
-  `gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
-  `gba_wram_snapshot_corpus.py` 和 `gba_save_payload_corpus.py`；不得用缺省 fixture 或
-  fallback 让它们变绿。
+- 69 个根级脚本的 source py_compile 和 package import 均通过；package manifest
+  `scripts=69, expected=4/4, zip_size=3265089`，deterministic zip SHA-256 为
+  `5fac71f1f264577aa2e9d80de97bee7f9fc35b6d783f9105020d46dc1e5704eb`，manifest 为
+  `6a3e2ce54234fb48e63dda39a2ee5731aac464eaabe015a445dffc791b5d0484`。
+- source-only entrypoint 当前完整矩阵为 `19/19`，manifest 为
+  `17e98e38b7d32bac02e57fd2cad3eda38ce47865d53810ad4e2821b1c25f4133`；
+  synthetic package import 为 `69/69`；entrypoint matrix size/hash 为
+  `2403 / 65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a`。
+  command playthrough `4/4`、RNG fixture `6/6`、WRAM corpus `6/6`、save payload
+  corpus `8/8`。post-boundary audit 当前 `issues=2, warnings=0`，两项均是同一本地
+  `resource_02D.bin` 缺失分别连带 quality corpus 与 battle resource regression；
+  不重复登记为玩法边界，也不用默认 fixture 或 fallback 掩盖。
 - `battle_init_smoke()` 当前在既有 `city_toboku and city_sanzoku` 必填边界失败；
   `battle_contact_smoke()` 当前在既有
   `0x0805C194 requires a materialized linked-root id` 边界失败。两处都不在自动突击

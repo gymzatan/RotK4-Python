@@ -30,8 +30,8 @@ PLAYTHROUGH_CHILD_ENV = "GBA_PLAYTHROUGH_REGRESSION_CHILD"
 EXPECTED_PLAYTHROUGH_HASHES: dict[str, tuple[int, str]] = {
     "cli_playthrough_trace_json": (3228, "39b016c4b752a7d8783ea255e8827aae7ea257ba0ac0aef0215fcaad504db611"),
     "cli_playthrough_state_summary_json": (4805, "e90595f3b9f4f47629654c0a999854021af22ee6f5ea1b18cad16357525cefa6"),
-    "cli_playthrough_snapshot_payload": (35347, "becea60c1aa71f276d3159aa5f607361453cb753f80df8f66a8d567300e6dbcc"),
-    "cli_playthrough_command_hashes_json": (1284, "c7fc0c5b467ed9582e2ae0c1c60b4cccb763f3158ee48c1de0959336e8abf195"),
+    "cli_playthrough_snapshot_payload": (35347, "d19a8d29f88cf45686907cc0cdb2edbe68c9699909b659a0e915a58539248c7c"),
+    "cli_playthrough_command_hashes_json": (1284, "cfc8eb6a9c8cd965b87d9b7b0af48b2006c716f08578f61db21f95defca1b7b2"),
 }
 
 

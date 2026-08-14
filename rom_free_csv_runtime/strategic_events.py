@@ -672,6 +672,64 @@ def _move_officer_between_forces(state: Any, officer: Any, from_city: Any, from_
     return {"mode": "desertion", "old_force_id": old_force_id, "old_city_id": old_city_id, "new_force_id": -1, "new_city_id": -1}
 
 
+def _commit_gba_desertion_runtime_projection(
+    state: Any,
+    officer: Any,
+    from_city: Any | None,
+    to_city: Any | None,
+) -> dict[str, Any]:
+    """Commit an already-selected event move to the GBA raw mirrors.
+
+    The event selector owns the move decision.  This helper changes no target,
+    probability, or loyalty result; it only mirrors the resulting officer and
+    city-list state into runtime-A and the owned-city chains.
+    """
+    try:
+        from .strategic_ai import (
+            gba_officer_city_lane_set_surface_08006dfc,
+            gba_officer_loyalty_set_surface_08006fec,
+            gba_officer_owner_force_set_surface_08006f7c,
+        )
+        from ..game.commands import _sync_gba_city_owned_officer_chain
+    except Exception:  # standalone uploaded-file layout
+        from strategic_ai import (  # type: ignore
+            gba_officer_city_lane_set_surface_08006dfc,
+            gba_officer_loyalty_set_surface_08006fec,
+            gba_officer_owner_force_set_surface_08006f7c,
+        )
+        from commands import _sync_gba_city_owned_officer_chain  # type: ignore
+
+    oid = _int_attr(officer, "id", -1)
+    if not 1 <= oid <= 400:
+        raise ValueError(f"desertion runtime projection requires officer id 1..400, got {oid}")
+    desired_force_id = _int_attr(officer, "force_id", -1)
+    desired_city_id = _int_attr(officer, "city_id", -1)
+    desired_loyalty = _int_attr(officer, "loyalty", 0)
+    owner_trace = gba_officer_owner_force_set_surface_08006f7c(
+        state,
+        oid,
+        0xFF if desired_force_id < 0 else desired_force_id,
+    )
+    loyalty_trace = gba_officer_loyalty_set_surface_08006fec(state, oid, desired_loyalty)
+    source_chain = _sync_gba_city_owned_officer_chain(state, from_city)
+    target_chain = _sync_gba_city_owned_officer_chain(state, to_city) if to_city is not None else None
+    lane_trace = None
+    if to_city is None:
+        lane_trace = gba_officer_city_lane_set_surface_08006dfc(state, oid, 0xFF)
+    return {
+        "officer_id": oid,
+        "source_city_id": _int_attr(from_city, "id", -1) if from_city is not None else -1,
+        "target_city_id": desired_city_id,
+        "target_force_id": desired_force_id,
+        "owner_setter_addr": int(owner_trace["addr"]),
+        "loyalty_setter_addr": int(loyalty_trace["addr"]),
+        "lane_setter_addr": int(lane_trace["addr"]) if lane_trace is not None else 0x08006DFC,
+        "source_owned_chain": tuple(source_chain.get("owned_chain", ())),
+        "target_owned_chain": tuple(target_chain.get("owned_chain", ())) if target_chain is not None else (),
+        "runtime_a_record_table_synced": True,
+    }
+
+
 def apply_desertion_event(state: Any, officer: Any, rng_obj: Any, *, force_trigger: bool = False) -> dict[str, Any]:
     city = _state_get_city(state, _int_attr(officer, "city_id", -1))
     force = _state_get_force(state, _int_attr(officer, "force_id", -1))
@@ -706,6 +764,7 @@ def apply_desertion_event(state: Any, officer: Any, rng_obj: Any, *, force_trigg
     to_city = destinations[_rng_rand(rng_obj, len(destinations))] if destinations else None
     to_force = _state_get_force(state, _int_attr(to_city, "force_id", -1)) if to_city is not None else None
     move = _move_officer_between_forces(state, officer, city, force, to_city, to_force)
+    gba_runtime_projection = _commit_gba_desertion_runtime_projection(state, officer, city, to_city)
     mode = str(move.get("mode", "desertion"))
     rec = StrategicDesertionRecord(
         triggered=True,
@@ -717,6 +776,7 @@ def apply_desertion_event(state: Any, officer: Any, rng_obj: Any, *, force_trigg
         **{k: v for k, v in base.items() if k not in ("new_force_id", "new_city_id")},
     )
     row = rec.as_dict()
+    row["gba_runtime_projection"] = dict(gba_runtime_projection)
     _append_limited(state, "strategic_desertion_history", row)
     _append_limited(state, "strategic_desertion_check_history", row)
     try:

@@ -110,9 +110,12 @@ class RomRngCallSequenceAligner:
         self.mismatches: list[RomRngSequenceMismatch] = []
 
     def _inner_rand(self, n: int) -> int:
-        n_i = max(1, int(n))
+        n_i = int(n) & 0xFFFF
         if hasattr(self.inner, "rand"):
-            return int(self.inner.rand(n_i)) % n_i
+            value = int(self.inner.rand(n_i))
+            return 0 if n_i == 0 else value % n_i
+        if n_i == 0:
+            return 0
         if hasattr(self.inner, "randint"):
             return int(self.inner.randint(0, n_i - 1)) % n_i
         if hasattr(self.inner, "randrange"):

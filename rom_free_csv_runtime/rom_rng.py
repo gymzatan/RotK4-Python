@@ -8,9 +8,12 @@ class RomRng:
         self.seed = int(seed) & 0xFFFFFFFF
 
     def rand(self, n: int) -> int:
-        n_i = max(1, int(n))
-        self.seed = (1103515245 * self.seed + 12345) & 0x7FFFFFFF
-        return self.seed % n_i
+        n_i = int(n) & 0xFFFF
+        if n_i == 0:
+            return 0
+        self.seed = (1103515245 * self.seed + 12345) & 0xFFFFFFFF
+        raw_08071498 = (self.seed >> 16) & 0x7FFF
+        return int(raw_08071498) % n_i
 
     def randint(self, a: int, b: int) -> int:
         a_i, b_i = int(a), int(b)

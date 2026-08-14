@@ -63,8 +63,8 @@ STAGED_PAYLOAD_SUFFIXES: tuple[str, ...] = (".snapshot", ".payload", ".snapshot.
 # Filled from the deterministic v96 run.
 EXPECTED_WRAM_SNAPSHOT_SOURCE_HASHES: dict[str, tuple[int, str]] = {
     "wram_snapshot_fixture_schema_json": (1669, "4b10ba7e2b35c5a26dc749d9d67f75f27e6d147e5b90d0468ed36ba0dd579f34"),
-    "wram_snapshot_synthetic_extracted_payload": (35347, "7f8d06fb75a6b33062a549ff0b77a2fd100bf9959689bb24ce1fb4cec8f7d5f1"),
-    "wram_snapshot_synthetic_wram_closure_ledger_json": (942, "e358341ed12552f644f9727f9e2352fd360bd6132a1621fe215f72dfb1cd5715"),
+    "wram_snapshot_synthetic_extracted_payload": (35347, "abd51bcd6e73efcaf31ca5783fa7b806127fb00b7db984a35687ef488e2a8708"),
+    "wram_snapshot_synthetic_wram_closure_ledger_json": (942, "072971347661df33367a7a8e783b27c0d6d893feb3ad179f44b28598427ddd65"),
     "wram_snapshot_external_fixture_ledger_json": (105, "c89bfa5dae50bf35abcaf2336b37a539d1d8a6ed48e4d80f519a645cc1ebfc51"),
 }
 EXPECTED_WRAM_SNAPSHOT_ROM_HASHES: dict[str, tuple[int, str]] = {

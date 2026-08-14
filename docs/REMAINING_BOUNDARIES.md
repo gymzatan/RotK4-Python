@@ -26,14 +26,14 @@
 
 ## 当前台账快照
 
-当前共有 `122` 个开放验收项、`2` 个已闭合验收项。它们覆盖全部**已知**缺口；其中“全 ROM 覆盖与未知边界
+当前共有 `114` 个开放验收项、`10` 个已闭合验收项。它们覆盖全部**已知**缺口；其中“全 ROM 覆盖与未知边界
 消除”的六项是完整性门禁，在它们归零以前，不把这份已知清单误称为已经数学穷尽 ROM。
 
 | 工作域 | 开放项 |
 |---|---:|
-| 战略 COM 与势力生命周期 | 12 |
+| 战略 COM 与势力生命周期 | 9 |
 | 年度、月度事件与玩家战略命令 | 13 |
-| 战争入口、战前与战后结算 | 7 |
+| 战争入口、战前与战后结算 | 6 |
 | 玩家战场行动与 local-war 状态机 | 6 |
 | 战场 COM | 22 |
 | 玩家可见事件日志 | 13 |
@@ -41,7 +41,7 @@
 | UI、presenter、输入与 GBA 硬件副作用 | 12 |
 | Runtime 结构、存档、RNG 与素材验证 | 9 |
 | 外部自动玩家与最终策略矩阵 | 6 |
-| 当前验证基础设施红项 | 12 |
+| 当前验证基础设施红项 | 8 |
 | 全 ROM 覆盖与未知边界消除 | 6 |
 
 `gba_post_boundary_audit.py` 直接解析下面的复选项并校验章节、重复项和总数；任何增删都
@@ -117,11 +117,11 @@ owner、删除实现后遗留的过时 owner，都会使审计失败。当前基
 - [x] 闭合上述特殊势力自动外交所复用的 `0x0809DCCC` shared negotiation gameplay/UI
   状态桥；缺真实 selector/presenter 状态时只能保持显式暂停，不得预选结果或把 apply
   标成已完成。
-- [ ] 对 `0x0800FF0C` target planner 做同初态、同 RNG 的模拟器逐月差分，逐项比较
+- [x] 对 `0x0800FF0C` target planner 做同初态、同 RNG 的模拟器逐月差分，逐项比较
   target mode、目标势力、目标城市、slot 写入/消费和 RNG 调用。
-- [ ] 闭合 target-slot 到 `0x0808F630 -> 0x0808E2AC/0x0808F480` 的完整战争/同盟
+- [x] 闭合 target-slot 到 `0x0808F630 -> 0x0808E2AC/0x0808F480` 的完整战争/同盟
   选择与所有失败分支；不得发明 repointing heuristic。
-- [ ] 补齐 `audit_active_war_slot_launch_decision_0808f1d8` 所需 exact `0x1F8`
+- [x] 补齐 `audit_active_war_slot_launch_decision_0808f1d8` 所需 exact `0x1F8`
   current-battle work fixture，并使 ROM-anchored strategic audit 走完全部项目。
 - [ ] 闭合已执行非战争 COM 主链仍暴露的条件 helper、callback 和 mode：
   `0x080109B0`、`0x08018798`、`0x080942D4`、`0x0800DB3C`、`0x080AC954`、
@@ -176,9 +176,10 @@ owner、删除实现后遗留的过时 owner，都会使审计失败。当前基
   `battle_resource_surface.terrain_summary.initial_weather_seed_pending`，不得填默认天气。
 - [ ] 为 battle init 提供原生 `city_toboku/city_sanzoku`，并证明 `0x020220E8`、
   current-city work、current-battle work 和 runtime-B 初始镜像一致。
-- [ ] 闭合 `0x080BB178` init-work root 插入表的容量、linked grouping 与原生失败分支；
-  当前 scenario 1、194/12、force 12 的 `war_launch` 在插入 root 90 时耗尽表项，必须由
-  ROM 表长、调用者输入和内存前后差分解释，不得截断、清零或降级部署。
+- [x] 闭合 `0x080BB178` init-work root 插入表的容量、linked grouping 与原生失败分支；
+  表内 22 个 real entry 只为 row root 做首空插入，战后由
+  `0x0804E304 -> 0x080BAE44(0x020221FC)` 按原生字段清理，因此连续战争不再耗尽；
+  不截断部署、不合成缺失 block，也不把整块默认清零。
 - [ ] 闭合战争失败、撤回、延迟状态失效和 active-war resume 的原始清理分支。
 - [ ] 闭合战后俘虏、登用、释放、逃脱、死亡、迁移和 linked group 的全部上层命运分支。
 - [ ] 闭合 `BattleResult` 到城市 owner、force city chain、武将链、资源和外交状态的完整
@@ -315,13 +316,13 @@ owner、删除实现后遗留的过时 owner，都会使审计失败。当前基
 - [ ] 为 `battle_contact_smoke()` 提供 `0x0805C194` 所需 materialized linked-root id。
 - [ ] 为 `0x0801256C` dispatch audit 提供本地提取的
   `range_122_src_08219238_u16le.tsv`，不提交私人路径或 ROM 数据。
-- [ ] 收口 source-only `gba_playthrough_regression.py` 两个已漂移的确定性 hash，先解释状态差异。
-- [ ] 收口 source-only `gba_rng_fixture_regression.py` 的 CLI playthrough RNG fixture hash。
-- [ ] 收口 source-only `gba_wram_snapshot_corpus.py` 两个 synthetic payload/ledger hash。
-- [ ] 收口 source-only `gba_save_payload_corpus.py` strict-save size 和三个 synthetic/cross-format
+- [x] 收口 source-only `gba_playthrough_regression.py` 两个已漂移的确定性 hash，先解释状态差异。
+- [x] 收口 source-only `gba_rng_fixture_regression.py` 的 CLI playthrough RNG fixture hash。
+- [x] 收口 source-only `gba_wram_snapshot_corpus.py` 两个 synthetic payload/ledger hash。
+- [x] 收口 source-only `gba_save_payload_corpus.py` strict-save size 和三个 synthetic/cross-format
   payload hash，先确认 schema/state 真实差异。
-- [ ] 在上述入口单独闭合后使 `gba_quality_corpus.py` 和 source-only matrix 从 `14/19`
-  全部通过；quality corpus 的连带红项不得重复算成六个新的玩法边界。
+- [ ] 为 `gba_quality_corpus.py` 提供合法本地 `resource_02D.bin` 并使完整质量入口通过；
+  source-only matrix 已为 `19/19`，quality corpus 的资产连带红项不得重复算成新的玩法边界。
 - [ ] 使 `gba_strict_verify.py` 在合法本地 fixture 齐备时完整跑完并记录最终结果，不能用
   focused smoke 代替全套验证。
 - [ ] 建立“源码中的 gameplay placeholder/pending surface 必须映射到本总账”的审计；

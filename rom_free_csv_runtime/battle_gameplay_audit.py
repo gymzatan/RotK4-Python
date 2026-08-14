@@ -3680,7 +3680,7 @@ def _reset_rng() -> None:
 def _rng_seed_after_calls(seed: int, calls: int) -> int:
     value = int(seed) & 0xFFFFFFFF
     for _ in range(int(calls)):
-        value = (1103515245 * value + 12345) & 0x7FFFFFFF
+        value = (1103515245 * value + 12345) & 0xFFFFFFFF
     return int(value)
 
 
@@ -11014,7 +11014,9 @@ def audit_fire_arrow() -> None:
     city_work[0x0D] = 0
     fx.battle.gba_current_city_work_raw = bytes(city_work)
     fx.state.gba_last_battle_current_city_work = bytes(city_work)
-    rng.set_seed32(0)
+    # Exact 0x08071498/0x08071500 stream for this success fixture:
+    # rand(40)=28 (damage), rand(100)=17 (fire chance), rand(3)=0 (cost).
+    rng.set_seed32(2)
     before_cost = _cost(fx.actor)
     before_troops = _troops(fx.target_unit)
     before_runtime_b18 = int(getattr(fx.actor, "battle_runtime_b18", 0)) & 0xFF
@@ -11022,6 +11024,15 @@ def audit_fire_arrow() -> None:
     _assert_record_ok("fire arrow", record)
     if not bool(record.get("fire_after", False)):
         raise AssertionError("fire arrow did not set a fire cell")
+    damage_core_detail = dict(dict(record.get("availability_detail", {}) or {}).get("damage_core_detail", {}) or {})
+    if (
+        int(damage_core_detail.get("rand40_plus_80", -1)) != 108
+        or int(record.get("chance", -1)) != 41
+        or int(record.get("chance_roll", -1)) != 17
+        or int(record.get("actor_cost_delta", -1)) != 1
+        or int(rng.get_seed32()) != 0xA7FFA149
+    ):
+        raise AssertionError(f"fire arrow exact RNG stream mismatch: {record}")
     if int(record.get("menu_index", -1)) != GBA_BATTLE_FIRE_ARROW_MENU_INDEX:
         raise AssertionError(f"fire arrow menu index mismatch: {record}")
     if int(record.get("out_flag_offset", -1)) != GBA_BATTLE_FIRE_ARROW_OUT_FLAG_OFFSET:
@@ -11431,13 +11442,22 @@ def audit_friendly_fire() -> None:
         unit.training = 0
     before_cost = _cost(fx.actor)
     before_targets = sum(_troops(unit) for _officer, unit in fx.defenders)
-    rng.set_seed32(5)
+    # Exact stream includes the propagated-list direction shuffles before the
+    # chance draw; seed 0 reaches the success comparison with rand(100)=35.
+    rng.set_seed32(0)
     record = gba_battle_friendly_fire_shell(
         fx.state,
         int(fx.actor.id),
         target_id=int(fx.defenders[1][0].id),
     )
     _assert_record_ok("friendly fire", record)
+    if (
+        int(record.get("chance", -1)) != 50
+        or int(record.get("chance_roll", -1)) != 35
+        or not bool(record.get("success", False))
+        or int(record.get("actor_cost_delta", -1)) != 3
+    ):
+        raise AssertionError(f"friendly fire exact success branch mismatch: {record}")
     _assert_cost_increased("friendly fire", fx.actor, before_cost)
     after_targets = sum(_troops(unit) for _officer, unit in fx.defenders)
     if bool(record.get("success", False)) and after_targets >= before_targets:
@@ -11471,8 +11491,10 @@ def audit_friendly_fire_propagated_list() -> None:
     _place_unit(fx.state, victim_b_off, victim_b_unit, int(cells[4]["x"]), int(cells[4]["y"]), troops=0, unit_type=1)
     _place_unit(fx.state, enemy_off, enemy_unit, int(cells[2]["x"]), int(cells[2]["y"]), troops=700, unit_type=1)
 
-    rng.set_seed32(1)
+    rng.set_seed32(0)
     expected_order = gba_battle_route_direction_order(rng)
+    if tuple(expected_order) != (5, 4, 3, 1, 2, 6):
+        raise AssertionError(f"propagated-list exact direction stream mismatch: {expected_order}")
     expected_ids_by_direction = {
         1: int(victim_a_off.id),
         4: int(victim_b_off.id),
@@ -11485,7 +11507,7 @@ def audit_friendly_fire_propagated_list() -> None:
     if expected_ids != (int(victim_b_off.id), int(victim_a_off.id)):
         raise AssertionError(f"propagated-list audit seed does not invert victim order: {expected_order}")
 
-    rng.set_seed32(1)
+    rng.set_seed32(0)
     victims = gba_battle_friendly_fire_victim_list(fx.state, int(target_off.id))
     actual_ids = tuple(int(victim["officer_id"]) for victim in victims)
     if actual_ids != expected_ids:
@@ -22101,6 +22123,51 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
     )
     manual_primary_city_id = int(manual_support_adjacent_ids[0])
     manual_support_city_id = int(manual_support_adjacent_ids[1])
+    manual_support_city_table = bytes(manual_support_fx.state.gba_city_runtime_table_raw)
+    manual_support_runtime_a_table = bytes(manual_support_fx.state.gba_officer_runtime_a_table_raw)
+    manual_support_origin_city_id = -1
+    for city_id in range(len(manual_support_city_table) // 0x5C):
+        current = int.from_bytes(
+            manual_support_city_table[city_id * 0x5C + 2:city_id * 0x5C + 4],
+            'little',
+        )
+        seen: set[int] = set()
+        while current != 0xFFFF:
+            if current == int(manual_support_actor.id):
+                manual_support_origin_city_id = int(city_id)
+                break
+            if current in seen or not 1 <= current <= 400:
+                raise AssertionError(
+                    f'0x08058064 invalid manual-support city chain at {current}'
+                )
+            seen.add(current)
+            current_start = (current - 1) * 0x14
+            current = int.from_bytes(
+                manual_support_runtime_a_table[current_start:current_start + 2],
+                'little',
+            )
+        if manual_support_origin_city_id >= 0:
+            break
+    if manual_support_origin_city_id < 0:
+        raise AssertionError('0x08058064 manual-support actor is absent from strategic city chain')
+    manual_support_remove = strategic_ai_module.gba_recruit_relocate_simple_owned_remove_surface_080097ac(
+        manual_support_fx.state,
+        manual_support_origin_city_id,
+        int(manual_support_actor.id),
+    )
+    if not bool(dict(manual_support_remove.get('remove_trace_080093c8', {}) or {}).get('removed', False)):
+        raise AssertionError(f'0x08058064 manual-support strategic removal failed: {manual_support_remove}')
+    manual_support_actor.battle_runtime_strategic_chain_removed_pending_insert = True
+    manual_support_actor.battle_runtime_strategic_chain_remove_addr = GBA_BATTLE_CAPTURE_CITY_SIMPLE_REMOVE_ADDR
+    manual_support_city_table_after_remove = bytes(manual_support_fx.state.gba_city_runtime_table_raw)
+    for city in tuple(manual_support_fx.state.cities):
+        city_id = int(getattr(city, 'id', -1))
+        if not 0 <= city_id < len(manual_support_city_table_after_remove) // 0x5C:
+            continue
+        start = city_id * 0x5C
+        city.gba_runtime_raw_record = bytes(
+            manual_support_city_table_after_remove[start:start + 0x5C]
+        )
     manual_support_trace = gba_battle_player_unit_no_city_exit_0805815c(
         manual_support_fx.state,
         manual_support_fx.battle,
@@ -22406,7 +22473,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         selected_fx.battle.last_route_build,
     ))
     selected_rng_before = int(rng.get_seed32())
-    selected_rng_after = (1103515245 * selected_rng_before + 12345) & 0x7FFFFFFF
+    selected_rng_after = (1103515245 * selected_rng_before + 12345) & 0xFFFFFFFF
     selected = gba_battle_player_unit_no_city_exit_0805815c(
         selected_fx.state,
         selected_fx.battle,
@@ -22579,7 +22646,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         marked_battle.last_route_build,
     ))
     marked_rng_before = int(rng.get_seed32())
-    marked_rng_after = (1103515245 * marked_rng_before + 12345) & 0x7FFFFFFF
+    marked_rng_after = (1103515245 * marked_rng_before + 12345) & 0xFFFFFFFF
     marked = gba_battle_player_unit_no_city_exit_0805815c(
         marked_state,
         marked_battle,
@@ -26917,7 +26984,7 @@ def audit_player_unit_no_city_exit_0805815c() -> None:
         neutral_battle.last_route_build,
     ))
     neutral_rng_before = int(rng.get_seed32())
-    neutral_rng_after = (1103515245 * neutral_rng_before + 12345) & 0x7FFFFFFF
+    neutral_rng_after = (1103515245 * neutral_rng_before + 12345) & 0xFFFFFFFF
     neutral_marked = gba_battle_player_unit_no_city_exit_0805815c(
         neutral_state,
         neutral_battle,

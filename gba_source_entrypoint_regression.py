@@ -74,10 +74,10 @@ AGGREGATE_ENTRYPOINTS_REQUIRING_ASSETS: tuple[str, ...] = (
 # Filled after the first deterministic build; kept as constants so corpus/audit
 # can detect unexpected import-surface drift.
 EXPECTED_SOURCE_ENTRYPOINT_HASHES: dict[str, tuple[int, str]] = {
-    'source_entrypoint_matrix_json': (2408, 'b93833f82776672f86141f55ae6edc04bdef5bbd0e1cb3b4828bc7bb1974f562'),
-    'source_flat_import_matrix_json': (4917, 'f6e64526bcfeb3856cf7100dd21ed8d6c4804f557c8bc705950968bc3c696fdd'),
-    'source_py_compile_matrix_json': (6592, 'c348b3eae70099f1bad3ac1cb702f575df321f35f8f5666820720370d286affa'),
-    'source_synthetic_package_import_matrix_json': (8346, '45646edae940825c20f16d9cdb6b6acccd2ad761c04a1c55087183978a7e23ba'),
+    'source_entrypoint_matrix_json': (2403, '65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a'),
+    'source_flat_import_matrix_json': (5004, 'af9e97ab4ce7223a3d6b983831f50c7dae53b1480cbc5f72d236064672378c39'),
+    'source_py_compile_matrix_json': (6726, '0b0d813d88fb46f82c53867aa577bf07851685f47f57019a8e5eff74bf54b91f'),
+    'source_synthetic_package_import_matrix_json': (8506, '3ba2ddf416afccb3cab80596bbccc797b930d694d6cab7afe419a01b4ec26799'),
 }
 
 

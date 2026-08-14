@@ -72,7 +72,7 @@ git log -3 --oneline --decorate
 - `docs/REMAINING_BOUNDARIES.md` 是唯一剩余边界总账。任何工作开始前必须归入其中
   一个未勾选项；新发现先登记再实现，不得直接插入计划外闭合工作。
 - 总账的十二个工作域与“全 ROM 覆盖与未知边界消除”构成封闭上位集合。当前为
-  `122` 个开放、`2` 个已闭合验收项；未分类地址先作为覆盖审计的子项，只有证据证明
+  `114` 个开放、`10` 个已闭合验收项；未分类地址先作为覆盖审计的子项，只有证据证明
   分类错误时才先修正总账，不能临时增加总账之外的交付。
 - 非测试源码的字面 pending/显式未实现基线为 `85` 个 marker、`44` 个 owner；owner 与
   父边界的完整映射在总账“源码开放面与总账归属”一节，新增未登记或过时映射会使
@@ -99,6 +99,9 @@ git log -3 --oneline --decorate
 - post-battle `0x080BAE44` 清 header、sentinel 和 22 条 entry 的
   `+0x02/+0x04/+0x08/+0x0A`；scene active 时才同时清 `+0x0C`，始终保留
   `+0x00/+0x0E` 与其他未确认 bytes。
+- runtime 已在胜负转换和战略 settlement 后、结果封包前执行
+  `0x0804E304 -> 0x080BAE44`，严格读取 `0x0201CE48`，并同步 GameState/BattleState
+  raw/decoded mirror；六剧本连续战斗不再耗尽 `0x080BB178` 表。
 - load-success `0x080BAEA0` 无条件清 `+0x0C`。
 - `0x080B7FAC` 为所有 row member 写 runtime-B linked-root/class，但只让每个 row
   root 经 `0x0805CC94 -> 0x0805A924 -> 0x0805A8E0 -> 0x080BB178` 插入
@@ -186,8 +189,11 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 `0x0800D030..0x0800D03C` 清 result-force 并直接返回，不得错误暂停。只有实际到达共享
 交涉的 packet 才保存 prefix 后 scratch/RNG token；恢复消费 pre-shared trace，不重放
 wrapper prefix。
-当前战略侧最上游的连续工作组是 target-slot 模拟器差分、完整消费/失败链和 exact
-`0x1F8` current-battle work fixture，之后再进入独立事件状态机。已闭合的
+target-slot 模拟器差分、完整消费/失败链和 exact `0x1F8` current-battle work fixture
+已经作为同一工作组闭合。当前战略侧最上游连续工作组是已执行非战争 COM 主链仍暴露的
+`0x080109B0/0x08018798/0x080942D4/0x0800DB3C/0x080AC954/0x080C152C/
+0x08012968/0x08008B60` 条件 helper/callback/mode；完成后连续进入
+`0x08051FC2/0x080666DA/0x0806712E/0x0809AD7E/0x080A0764` 独立事件状态机。已闭合的
 `0x0801A3A2 -> 0x08019FA8 -> 0x08018798` 非战争链不得重复调查。
 
 战场后续也必须按总账中的 ranged、fire、六个 trick picker、precontact movement、撤退、
@@ -358,14 +364,12 @@ move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
 
 下一轮调查顺序：
 
-1. 按总账连续处理 `0x0800FF0C` target-slot 同初态同 RNG 模拟器逐月差分、
-   `0x0808F630 -> 0x0808E2AC/0x0808F480` 完整消费/失败分支，以及
-   `audit_active_war_slot_launch_decision_0808f1d8` 所需 exact `0x1F8`
-   current-battle work fixture；不把第三项拆成一次独立交付。
-2. 同一工作组固定 slot 生产、消费、清理、target mode、目标势力/城市、RNG 顺序、
-   战争/同盟失败返回和 packet apply，并用 ROM/模拟器/raw focused matrix 验收。
-3. 工作组闭合时统一运行受影响 strategic focused、长期战略、source-only 入口和相称的
-   广泛回归，并同步总账、唯一事实源、状态、任务与交接。
+1. 对上述八个非战争条件 surface 逐个确认真实可达 mode、完整 caller/callee、返回值和
+   mutation；静态不可达必须有完整 xref 证据，不以正常 fixture 未触发代替。
+2. 同一批次接入 focused matrix、230 项 strategic audit、72/216 月回归和 source-only；
+   八项全部分流清楚后才统一更新文档和提交。
+3. 下一批再按事件族连续处理旗扬、两条叛乱、单驻将转属和劝告吞并，不把 owner apply
+   的局部闭合误写成事件本体完成。
 
 `0x0805815C -> 0x08058064` 同一 saved-next root 的 live selector-family 重分派已闭合；
 `0x08022FA8` 根行动优先级、`0x08027B3C` wait/readiness、`0x08026BA0` enemy-side
@@ -418,29 +422,28 @@ four-language battle save/load audit: OK
 four-language battle interactive flow audit: OK
 tracked Python compile: 110/110 OK
 package reproducibility regression: 4/4 OK
-  zip size=3248952
-  sha256=6f7c60a18895929b5202ddf2f214be71b08ba0ab4f9f7a1309f60ca616be16b5
-  manifest=1613f0c217e4be2e8ef5c531527828ddea3d5802451366e09ea27fbde9045aa8
+  scripts=69, zip_size=3265089
+  zip_sha256=5fac71f1f264577aa2e9d80de97bee7f9fc35b6d783f9105020d46dc1e5704eb
+  manifest=6a3e2ce54234fb48e63dda39a2ee5731aac464eaabe015a445dffc791b5d0484
 gba_battle_ai_regression.py: OK
-  command cases=11/11, scene actions=30, attacks=1, moves=1
-  expected entries=6/6, manifest=af9c8be63ed45cf925c3aa08d8915900e64d7fdc84dc03a95905e826939a3e25
-source-only expected exit 1:
-  py_compile=68/68, package import=68/68, entrypoints=14/19
-  manifest=9aaf5d5577b94d04fbb94390a1fef9f8db7e30e7279b77edc4c71f2e41322455
-  matrix actual size=2408 sha256=b93833f82776672f86141f55ae6edc04bdef5bbd0e1cb3b4828bc7bb1974f562
-strategic_ai_audit.py: FAILED after 226 OK
-  item 227/228 audit_active_war_slot_launch_decision_0808f1d8
-  missing exact 0x1F8-byte 0x0200F450 fixture, got 0 bytes; no zero-fill/fallback added
+  command cases=11/11, scene actions=30, attacks=1
+  expected entries=6/6, manifest=0c5b1385632abb90d353f3db28b43e5560c390bf217c71699023efc86e67db13
+source-only: OK
+  py_compile=69/69, package import=69/69, entrypoints=19/19
+  manifest=17e98e38b7d32bac02e57fd2cad3eda38ce47865d53810ad4e2821b1c25f4133
+  matrix size=2403 sha256=65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a
+playthrough/RNG/WRAM/save payload: 4/4, 6/6, 6/6, 8/8 OK
+strategic_ai_audit.py: 230/230 OK
 battle_ui_audit.py: FAILED at chs direct-wrapper fire_stratagem
 war_flow_ui_audit.py: FAILED at chs war_launch_result pending weather seed marker
 battle_init_smoke(): FAILED at existing city_toboku and city_sanzoku required boundary
 battle_contact_smoke(): FAILED at existing 0x0805C194 materialized linked-root boundary
 ```
 
-source-only 仍失败的五个入口为 `gba_quality_corpus.py`、
-`gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
-`gba_wram_snapshot_corpus.py` 和 `gba_save_payload_corpus.py`；不得添加缺省 fixture 或
-fallback 掩盖。
+source-only 19 个入口已经全部通过。post-boundary audit 当前为
+`issues=2, warnings=0`；两项都来自本地
+`data/battle_terrain_resources/resource_02D.bin` 缺失对 quality corpus 与 battle resource
+regression 的连带影响。不得提交该素材，也不得添加缺省 fixture 或 fallback 掩盖。
 
 `battle_ui_audit.py` 的失败与本轮根策略链不相交，但已经连续复现：单独调用
 `_build_game('chs','fire_stratagem')` 时 selector 返回 6 个候选，完整审计先构造此前各命令
@@ -457,12 +460,18 @@ battle UI 全绿。
 
 ```text
 gba_turn_regression.py --forbid-rom:
-  scenarios=6, months=72, manifest=5/5, RNG calls=154471
+  scenarios=6, months=72, manifest=5/5, RNG calls=165137
+  manifest=116539e8d7e0a46ae8c4c81fd897b6ae370014c5b1afb241a667587e62e4ae6a
 
 gba_turn_regression.py --target-slots:
   scenarios=6, months=216, manifest=4/4,
-  planner=4108, decisions=2140, RNG requests=614049,
-  five slot/raw/chain invariant counts=0
+  planner=4176, decisions=2092, RNG requests=433338,
+  five slot/raw/chain invariant counts=0,
+  manifest=7a4df4e1c62932865f761dcbe3b00fd42747f2c33d8d5a64c7383bd24f1f1931
+
+gba_monthly_target_planner_trace_audit.py:
+  two identical BizHawk captures, planner=27, RNG=56, stale clears=8, mismatches=0
+  trace sha256=21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D
 ```
 
 `gba_strict_verify.py` 全入口仍会在既有、与本轮无关的 smoke 前置条件失败：

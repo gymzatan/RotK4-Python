@@ -30,29 +30,18 @@
 
 ## 当前迭代
 
-- 本轮先固化整部 ROM 的唯一剩余边界总账，不进入新的 gameplay helper 实现。当前总账
-  覆盖十二个工作域，包含 `122` 个开放、`2` 个已闭合、合计 `124` 个验收项；战略、年度/
-  月度、玩家命令、战争、玩家战场行动、战场 COM、日志、难度、UI/硬件、runtime/save/RNG、
-  外部策略/最终矩阵和验证/全 ROM 覆盖均在范围内，不再使用战场专项计划代替全局计划。
-- 已对非测试源码建立字面开放面扫描：当前 `85` 个 `pending=True`/`NotImplementedError`
-  marker 归属于 `44` 个源码 owner，其中 `78` 个为字面 pending，`7` 个为显式未实现守卫。
-  44 个 owner 已在 `docs/REMAINING_BOUNDARIES.md` 映射到父验收项；以后新增未登记 owner
-  或遗留过时 owner 会使 `gba_post_boundary_audit.py` 失败。
-- 已补登记已执行非战争 COM 主链中的条件 helper/callback/mode 边界：`0x080109B0`、
-  `0x08018798`、`0x080942D4`、`0x0800DB3C`、`0x080AC954`、`0x080C152C`、
-  `0x08012968`、`0x08008B60`。这只登记仍需可达性/返回/mutation 证明的下层，不把已闭合
-  的 `0x0801A3A2 -> 0x08019FA8` 主调度链整体重开。
-- 本轮验收重点是总账结构、源码 owner 双向映射、文档入口一致性、Python 编译和禁入文件；
-  不因建立清单而勾选任何尚未取得 ROM/运行时证据、实现和回归的 gameplay 项。
-- 实际验证：总账结构 `122/2/124` 与源码开放面 `85/44/44` 通过；tracked Python
-  compile `110/110`；manual parity `6/6`；emulator diff ledger `6/6` 且 reopened
-  boundaries `0`；package reproducibility `4/4`；source-only 保持 expected exit `1`、
-  py_compile/import `68/68`、entrypoints `14/19`。综合 post-boundary 审计为 expected
-  `ok=False, issues=8`，八类问题均已在总账登记，没有新增 source-owner 归属问题。
-- 总账固化后，下一连续实现工作组仍是共享 slot/战争入口依赖的三项：`0x0800FF0C`
-  同初态同 RNG 模拟器逐月差分、`0x0808F630 -> 0x0808E2AC/0x0808F480` 全失败支，
-  以及 `audit_active_war_slot_launch_decision_0808f1d8` 的 exact `0x1F8` fixture；不会把
-  第三项拆成一次独立交付。
+- 本连续工作组统一闭合精确 ROM RNG、战略目标 gate/rank/relation/selector/shared
+  post-gate、同初态模拟器逐月差分、active-war exact `0x1F8` 输入、战后 init-work
+  清理生命周期、派生 source 基线和全 ROM 剩余边界总账；不把其中单个修正拆开提交。
+- 本工作组的 source-only、package、总账、禁入文件和差分复验均已完成；源码入口
+  `19/19`，package `4/4`，总账 `114/10/124`，版本控制内禁入二进制为 `0`，
+  post-boundary 只保留同一缺失本地素材造成的两项已登记红项。
+- 下一连续工作组是已执行非战争 COM 主链仍暴露的八个条件 surface：
+  `0x080109B0`、`0x08018798`、`0x080942D4`、`0x0800DB3C`、`0x080AC954`、
+  `0x080C152C`、`0x08012968`、`0x08008B60`；须统一确认 caller/mode 可达性、参数、
+  返回值、raw/object mutation、RNG 与失败支，不把单个 helper 拆成独立交付。
+- 八项之后按事件族连续处理 `0x08051FC2` 旗扬、`0x080666DA/0x0806712E` 叛乱、
+  `0x0809AD7E` 单驻将转属和 `0x080A0764` 劝告吞并。
 
 ## 协作仓库状态
 
@@ -108,20 +97,18 @@
 
 ### 闭合战略目标规划的长期验证
 
-状态：caller、月度 cadence、mask/filter、单势力 planner 调用和 fixed-seed
-多年 Python target-slot 结果已闭合；模拟器逐月对比开放。`0x0808937C` 是
-scenario random setup，不是 candidate table。
+状态：声明范围已闭合，不再作为开放任务。caller、月度 cadence、mask/filter、
+单势力 planner、精确 RNG、fixed-seed 多年 target-slot 与模拟器逐月差分均已取得
+直接证据；`0x0808937C` 是 scenario random setup，不是 candidate table。
 
-所需工作：
+闭合证据：
 
-- 与模拟器相同初态、相同 RNG 序列逐月比较 target mode、目标势力和目标城市。
-
-验收条件：
-
-- fixed-seed diagnostics 中的 `slot_first`、`slot_last`、`slot_uniques`、
-  `target_modes` 和 `selected_targets` 全部可解释。
-- `com_builtin` 中不存在发明的 repointing heuristic。
-- 多年运行由已重建 planner 驱动。
+- 六剧本 216 个月长期矩阵：planner `4176`、决策 `2092`、RNG `433338`，
+  五类 slot/raw/chain invariant 均为 `0`。
+- 同初态模拟器 compact trace：planner `27` 次、RNG `56` 次、陈旧攻击槽清理
+  `8` 次；每次 RNG 参数/返回/seed-after 和 21 个势力的 `+0x08/+0x09` 均零差异。
+- `com_builtin` 不包含发明的 repointing heuristic；后续只从总账领取其余战略
+  条件 surface、事件和战争选择边界，不重开本节。
 
 ### 闭合战场 COM 决策
 
@@ -617,155 +604,32 @@ fixture，否则不得把完整矩阵提交到源码仓库。
 
 ## 当前验证记录
 
-本轮 ROM-anchored focused 结果：
+本轮已经取得并写入实现/事实源的直接结果：
 
 ```text
-target planner cadence/candidate masks 0x080635F0/0x0806202C: OK
-force target planner 0x0800FF0C: OK
-runtime city-buffer tail 0x08019FA8/0x08012968: OK
-legacy faithful-COM policy exclusions: OK
-alliance candidate head preappend 0x0801AA80: OK
-strategic audit: current full entry stops after 226 OK at item 227/228 because active-war fixture lacks exact 0x1F8-byte 0x0200F450 work
-strategic smoke: problem_count 0
-battle selected/occupied/primary/enemy-menu/seven-handler ROM/body/BL/caller/native-return/raw-diff focused audit: OK
-battle 11 primary wrapper complete-body/BL/caller/nested-table/native-return/executable-state-diff focused audit: OK
-battle lightning 0x08055CBC..0x08056388 body/BL/caller/RNG/raw-diff/player+COM focused audit: OK
-battle ceasefire negotiation 0x08059108..0x0805A528 body/BL/caller/RNG/raw-diff focused audit: OK
-battle fire-clear/defection/gate-repair shared action-end focused audit: OK
-battle fire-arrow u16/weather/marker-spread ROM/hash/RNG/raw-diff focused audit: OK
-battle TAIKI_KAIFUKU/TAIKI_FIRE ROM/body/BL/raw-diff focused audit: OK
-battle result 0x0804AE20 ROM/body/BL/caller/raw-diff focused audit: OK
-battle empty-cell move 0x0803090C ROM/body/BL/caller/RNG/route/raw-diff focused audit: OK
-battle local target 0x0802F7B4 ROM/body/BL/caller/native-return/raw-diff focused audit: OK
-battle gate 0x0802BF6C/0x0802BDB4/0x0802BB14 formula/RNG/raw-diff focused audit: OK
-battle runtime-B +0x15 0x0805AFA8/0x0805AFEC helper/raw-table focused audit: OK
-battle force-head no-city group exit 0x08057A20/0x0805E788 native+raw diff: OK
-battle player retreat 0x08057130/0x080571C8/0x080572A0/0x0805746C/0x08057D54/0x08057F54/0x08058064/0x0805815C native+raw diff: OK
-battle 0x08057F54 human/nondelegated support BF7D8 `(8,0)` cancel/continue/all-cancel/selected-city + linked marks `[0,1,0]` member-first detach/root +0E FFFF/no 5DAC4-BFF08 + mark-0 AF594 successor index + missing-input real-state atomic reject + parent prompt/RNG replay: OK
-battle 0x08057944 lazy live metric order (single/tag0A zero metric reads; 100/100 compare+winner-reload x2; last-equal winner) + 0x08057AA8 zero-candidate no-picker: OK
-battle 0x0805DC8E/0x080AF800/0x0805D8B4/0x0805DBFC body/BL/caller/manual-index+B-mask+first+middle/automatic score+tie/common-reinsert/runtime-B/init-first-empty native+raw diff: OK
-battle 0x08058064 same-mode marked/ordinary-mark0 terminal+single-successor fresh-head/r3=0,1/RNG/apply/result + supply transfer: OK
-battle 0x08058064 consecutive dynamic-metric successors fresh-head 16/179/FFFF + live 100/105→107/105→114/105→121/105 reselection + dynamic→single/tag0A/no-city mixed ordinary/force/nonterminal matrix + r3=1,1 + 0x08058BAC class-0 bridge + supply transfer/cap9999: OK
-battle 0x08058064 same saved-next root preflight dynamic→commit single/tag0A/no-city + 0x08058092..A8/0x080580BC..F2 ROM windows + fresh owner/lane/city/tag + zero metric/action-end/RNG + trial/commit match + extra-index atomic reject: OK
-battle 0x0805815C class 1/2/4/5 common entry + mode head/side + r3=0,1 + force-head/ordinary no-city 0x08057A20/0x0805E788/0x08009040 + selected-city action-end/0x080572A0 + support/result + cancel zero-write + supply transfer: OK
-battle 0x08058064 manual parent prompt indexes [0]/[1,1] + middle/last/first/FFFF fresh-head + state-copy/commit prompt/RNG + missing/extra atomic reject: OK
-battle 0x080BFE8C/0x080BFAB8/0x080BFF08/0x080BD0F0 body/BL/caller + mask 0x30C1 + first/second/manual-DD80 apply + invalid-input atomic reject: OK
-battle 0x0805DD80/0x0805A924/0x0805DBFC linked replacement + existing successor append/prepend/count-one-inactive-head/automatic+manual candidate order/selected-bit0400-clear/bit+init/fresh-head/raw-diff: OK
-battle 0x0200FDD8 literal refs/owner scopes + 0x0805E050 zero/nonzero DBFC gate + raw 0/1/0x1234 linked-replacement ring/bit20/init/retired/RNG/route/global diff: OK
-battle 0x08058064 class-keyed different-owner no-city terminal+single-successor/no-action-end/no-pursuit/no-RNG + successor-side supply transfer: OK
-battle 0x080BA194 non-siege side-mask 0x0800/0x0C00 descriptor matrix: OK
-battle 0x08058064 primary/nonempty-support/result native order + support supply 555/100→0/655: OK
-battle 0x0805E2E0 body/BL/direct-callers + bit0/bit1/food0/full-transfer/cap9999 + r2 B15 -2/+1/zero-troop skip + message pointers + linked replacement bit-only transfer: OK
-battle player neutral tag-0x0F selector/0x0805EA54/0x08009924/0x080AC004 state diff: OK
-battle neutral finalize 0x08057424/0x0800947C ROM/body/BL/caller/raw mirror diff: OK
-battle different-owner nonempty 0x0805EA54/0x08009924 no-transfer state diff: OK
-battle settlement 0x0805EA54/0x0805E820/0x0805CD38/0x08041028 body/BL/caller/raw diff: OK
-battle linked-root active-head 0x0805BD98/0x0805BDD0/0x08047770 body/BL/caller/materialize/raw focused audit: OK
-battle 0x0805DBFC count==0 zero-active native-error (0x0805D8B4(0)->0xFFFF, unguarded 0x0805DCEE tail, 0x0805A68C base+id*0x1C OOB, 0xFFFF mirrors to runtime-B table base-2): OK
-battle war_launch defender init-work deploy cap (init-work defender entries capped at deploy unit cap 5 == materialized units; mode-ring terminates; regression guard catches buggy 11-slot cap): OK
-battle war_launch city record table mirror sync 0x080A8724 (normalize repair_state_links + gba_war_launch_apply both mirror every city object's full 0x5C record into gba_city_runtime_table_raw; office slot +0x0C/+0x0E, gold +0x12, food +0x14, soldiers +0x16 live columns re-synced, structural columns unchanged; retreat-city selector 0x08057AA8 -> 0x080A8724 object==table check passes): OK
-battle appear-bushou mode-ring link 0x080273A8 -> 0x0805A924 (materialized root linked once via 0x0805A924: prepend when force-head 0x08009040 or +0x1A bit 0x20 0x0805BEA8, else tail-insert along 0x0805A890 +0x0C; two ordinary reinforcements append to the tail so 0x0803FE9C keeps a single head): OK
-battle officer runtime-B record/table mirror 0x0805AD1C (scenario build + 0x0808937C setup sync object<-table full 0x1C; gba_war_launch_apply mirrors task cols +0x03/+0x04/+0x05 from attributes then object==table, leaving battle-transient +0x0C/+0x0E/+0x12/+0x14..+0x1A untouched; troop col +0x12 preserved): OK
-battle appear-bushou runtime-B root fields 0x080273A8 -> 0x0805AD1C/0x0805AF0C/0x0805AF6C (0x08027724 writes +0x12 troops; 0x08027746..0x0802777E reads current-city sanzoku/toboku through 0x080A9218/0x080A910C and writes +0x14/+0x15 before readiness/unit construction; table/object and projections match): OK
-battle initial-deployment root runtime-B fields 0x080B7FAC -> 0x080B81A6/0x080B81C2..0x080B81EC (second row loop writes visible root +0x12; nonzero-troop roots additionally receive packet +0x3F city_sanzoku at +0x14 and +0x3E city_toboku at +0x15; zero-troop roots and linked members retain reset zeros; readiness reads exact fields): OK
-battle waiting-officer retreat 0x080588EC (0x08058BAC 0x0800A9E4(0x10) list + MAKE_AWAY 0x08026590 route through 0x080588EC: 0x080097AC unlink -> 0x0805CD38 reset (+0x12=0, x/y=FF, mode/linked-next=FFFF, +0x14/+0x15/+0x16=0, linked-root=self, unit_soldiers preserved) -> 0x0805BC70(officer,0) class 0 (+0x1A=0x0100) -> transient 0x0805A924 -> 0x0805746C pursuit -> 0x08009924 destination insert; reserve takes no pursuit casualties, strategic chain/city projection and runtime-A/B mirrors remain synchronized): OK
-battle occupancy deployed-units-only 0x0802F7B4 (occupancy grid 0x0200F466 written per-unit by 0x0803E078 get_unit_xy is deployment-based; _occupied_by_xy == battle.units; non-deployed reserve with stale battle_runtime_x/y/b12 attributes OR stale runtime-B record is never on the map; gba_battle_local_enemy_list 0x0804D724 never offers a unit-less candidate to the automatic 0x0802F7B4 scan): OK
-battle init-work provenance 0x0800020C/0x080474BC/0x080BAE44/0x080BAEFC/0x080BAF68/0x080B7FAC->0x0805A924->0x080BB178 (power-on EWRAM producer; graphics payload separate; exact caller-owned raw; row-root-only first-empty insert; fresh +0x0A preserved; normalize does not synthesize a block): OK
-battle current-work provenance 0x0800020C/0x080969F0/0x0804AA38/0x08047578/0x080410C0/0x08040C58/0x08040C7C/0x0803F428/0x08047770 (exact raw ownership, target +0x07, ordinary fresh RNG, mode cache, occupancy reset/replay, tail clear, resume zero RNG, stage transition not initial producer): OK
-battle blocked-city restore 0x080AA514/0x080AA790/0x080414EC/0x080476C0/0x0804AA38 (exact 100-byte saved row, all 16 direct restore callers, DMA3 0x80000032, blocked bits 0x0100/0x0200/0x0300, RNG rand(6)/rand(3), mode-ring occupancy rebuild, no deployment replay, unrelated raw zero-write): OK
-battle player normal-retreat 0x08058E28/0x08058330/0x0805899C/0x08058D70/0x080585C0/0x08058BAC ROM/control/write/raw focused audit: OK
-battle duel result bridge 0x0802B300/0x08046C14/0x08007C64/0x0805F198 draw, ordinary, linked-member and force-head raw matrix: OK
-battle non-head direct-bit20 stable-head invariant 0x080B7FAC/0x0805A924/0x0804822C/0x08049100/0x08047FCC/0x08047770 + 17 E788 actor sources + eight 0x0805BF08 writers + zero-troop Unicorn traces + synthetic invalid-state atomic reject: OK
-battle root 0x08022FA8 + five ladders full body/BL/direct-callers + class/primary dispatch + precheck short-circuit: OK
-battle strict target/command exception propagation + no-target root/action-end + 0x08027B3C wait/repair/readiness raw diff: OK
-battle 0x08023B54/0x080248E4/0x08024A5C/0x08024ACC prebuilt candidate order + strict-first argmax + zero-no-select + score/signed-width matrix: OK
-battle 0x0802CB60 siege projection + 0x08025BC0/0x08030F44 body/22 BL/3 callers/comparator halfwords + atlas/terrain/friend-enemy/readiness/RNG/route/apply raw diff + 0x08026BA0 ordered move/contact bridge + strict 0x0200EFBE root target: OK
-battle 0x08026EC4 friend-mirrored 0x1D8 body + 24 BL + six direct caller/EFBC literals + dual-role branch matrix + no-target runtime-B +0x16 raw diff: OK
-battle 0x080259EC/0x08025F30 full bodies + BL/callers/literals + step rejection/random row/frozen direction/readiness/runtime-A/B/global/route-work matrix: OK
-battle 0x080260CC relocation + 0x08026944(flag=0/1) shared attack full bodies + BL/callers/literals + calm/wind scan + issei/rebuild/siege/move/normal/return/raw/RNG matrix: OK
-battle 0x080267EC/0x08024934/0x08023D2C auto charge full bodies + BL/callers/callback/literals + scorer/picker/short-circuit/apply/manual-target/raw/RNG matrix: OK
+strategic AI focused audit: 230/230 OK
 battle gameplay audit: 113/113 OK
-battle AI regression: OK; command cases=11/11, actions=30 attacks=1 moves=1, expected=6/6, manifest=af9c8be63ed45cf925c3aa08d8915900e64d7fdc84dc03a95905e826939a3e25
-battle command-label regression: 34/34 OK
-battle command-surface regression: 28/28 OK
-battle resource regression: FAILED, local extracted fixture data/battle_terrain_resources/resource_02D.bin missing
-target-slot long-run (--target-slots): OK, scenarios=6 months=216 entries=4 expected=4/4; planner=4108 decisions=2140 RNG requests=614049; all five slot/raw/chain invariant counts are 0; manifest=b242a82d0b631aa3bcb341cb176d61e8aa74a94cb6aa823a06ff5e22e15c6be3
-all-scenario turn regression (--forbid-rom): OK, scenarios=6 months=72 entries=5 expected=5/5; RNG calls=154471; manifest=4ffc04ef20842a41357684fcbd45f552be34a34570f6e43ffd735e27fd7e14cd
-all-scenario full-game regression: FAILED, completed=0/6, max_months=600
-tracked Python in-memory compile: 110/110
-strategic audit: FAILED after 226 OK; item 227/228 audit_active_war_slot_launch_decision_0808f1d8 lacks exact 0x1F8-byte 0x0200F450 fixture (got 0 bytes); no zero-fill/fallback added
+battle AI regression: cases=11/11, scene_actions=30, attacks=1, entries=6/6
+monthly emulator target-planner trace: OK, planner_calls=27, RNG_calls=56, stale_attack_slot_clears=8, mismatches=0
+target-slot long-run: scenarios=6, months=216, planner_calls=4176, decisions=2092, RNG_calls=433338, expected=4/4, five invariant counts=0
+all-scenario turn regression (--forbid-rom): scenarios=6, months=72, expected=5/5, RNG_calls=165137
+source-only: scripts=69, py_compile=69/69, package_import=69/69, entrypoints=19/19
+package reproducibility: expected=4/4, zip_size=3265089, zip_sha256=5fac71f1f264577aa2e9d80de97bee7f9fc35b6d783f9105020d46dc1e5704eb
+derived source baselines: playthrough=4/4, RNG=6/6, WRAM=6/6, save_payload=8/8
+remaining-boundary ledger: open=114, closed=10, total=124
+full-game regression: FAILED, completed=0/6 within 600 months
+post-boundary audit: FAILED, issues=2, warnings=0; both are local resource_02D.bin fallout
 ```
 
-当前实际结果：`0x08057F54` manual support BF7D8 取消/继续/全取消/选城、linked group
-member-first 摘链后普通 AF594 后继选择、缺失输入原子拒绝，以及 `0x0805815C` 父级提示/RNG
-重放、连续 dynamic live 重选、同一 saved-next root 的 preflight dynamic→commit
-single/tag-`0x0A`/no-city、dynamic→tag-`0x0A`/single-neutral/terminal 与
-nonterminal no-city mixed matrix、`0x08058BAC` class-0 桥、supply 全量转移/饱和和
-normal-retreat focused 均为 `OK`；class `1/2/4/5` 的共同入口、mode/side、ordinary
-no-city、selected-city、support/result、人工取消和 supply apply 逐类 matrix 也为
-`OK`；`0x08057944` 单候选/tag-`0x0A` 零 metric
-读取与并列候选 compare/reload 调用顺序为 `OK`；高层决斗 result bridge 的 draw、
-  ordinary `(1,1)`、category-7 ordinary/member/force-head raw matrix 为 `OK`；ordinary
-  self-root direct-bit20 stable-head invariant 的 caller/writer/deployment/Unicorn matrix 也为
-  `OK`；battle gameplay 113 项连续全部通过；war launch matrix `checked=210`；strict
-save/schema `4/4`；四语言 interactive flow 与 battle save/load `OK`；tracked Python
-  compile `110/110`；package reproducibility `4/4`，zip size `3248952`，SHA-256
-  `6f7c60a18895929b5202ddf2f214be71b08ba0ab4f9f7a1309f60ca616be16b5`，manifest
-  `1613f0c217e4be2e8ef5c531527828ddea3d5802451366e09ea27fbde9045aa8`。
-Q09 以显式 `0x0803E8EC` 五格约束通过：command cases `11/11`，scene actions `30`，
-attacks `1`、moves `1`，action counts 为 defection `1`、attack `1`、move `1`、wait
-`27`。无约束夹具的零攻击已由 `0x08025BC0` 敌邻接数低者优先原生分支解释。source-only
-为 `14/19`，失败入口为五项；source-entry matrix actual size/hash 为
-`2408 / b93833f82776672f86141f55ae6edc04bdef5bbd0e1cb3b4828bc7bb1974f562`。
-`battle_init_smoke()` 当前在既有 `city_toboku and city_sanzoku` 必填边界失败；
-`battle_contact_smoke()` 当前在既有
-`0x0805C194 requires a materialized linked-root id` 边界失败，两者均与当前自动突击
-差分不相交。
-补充执行的 `battle_ui_audit.py` 在简中 direct-wrapper `fire_stratagem` 稳定失败：同一
-夹具单独构造时有 6 个目标，完整脚本在此前连续建战场后为 0 个，属于未隔离全局
-RNG/战场生成状态的既有顺序依赖；本轮未修改该目标链，也未添加重置 fallback。
-长期战略矩阵仍引用最近一次
-已验证 baseline：`--forbid-rom` 六剧本 `72` 个月、`5/5` manifest，
-`--target-slots` 六剧本 `216` 个月、`4/4` manifest、五类 invariant 均为 `0`。
-`gba_battle_ai_regression.py` 已越过 init-work/current-work/首个 AE20；玩家普通退却的
-`0x08058E28` 二级分派、`0x08058330`、selected `0x0805899C` 与 selected 全军
-`0x08058D70 -> 0x080585C0 -> 0x08058BAC` 的 outer/shared/current-primary 桥已闭合；
-待机子集严格消费
-人工 `0x080BF7D8` 选城与 `0x080AF9BC` 返回/bitmap，并逐项执行带战略摘链、runtime-B
-重置、追击和目标城插链的 `0x080588EC`。全军路径严格证明 `0x080BF948` 选中城市不向
-`0x08058BAC` 传递；等待、俘虏、current-root 三类目标分别读取独立 selector 输入，取消
-或缺输入时不默认第一城市，也不改走其他撤退分支。current-root 后的人工 support
-逐提示消费独立 BF7D8/AF594 序列，runner 忽略取消返回并沿 saved-next，父级预演确保
-缺失或多余输入不留下 primary/support/result 部分写入。
+精确 RNG、战略目标 selector/shared post-gate、模拟器逐月差分、active-war exact
+`0x1F8` 输入和战后 init-work 清理已经闭合；对应 source-only 派生基线均由同一
+实现重新生成并通过。最终提交前仍统一重跑 source-only、package、总账审计、禁入文件
+检查和工作树差分；package 的最终 size/hash 以该次运行输出为准。
 
-干净协作仓库直接结果：
-
-```text
-tracked forbidden files: 0
-tracked generated/junk directories: 0
-CSV game data audit: OK, entries=32, six scenarios
-package manifest regression: OK, scripts=68, expected=4/4; zip_size=3248952; zip_sha256=6f7c60a18895929b5202ddf2f214be71b08ba0ab4f9f7a1309f60ca616be16b5; manifest=1613f0c217e4be2e8ef5c531527828ddea3d5802451366e09ea27fbde9045aa8
-source-only py_compile: 68/68
-source-only package import: 68/68
-source-only entrypoints: 14/19
-war-flow UI audit: FAILED at chs war_launch_result pending marker
-  battle_resource_surface.terrain_summary.initial_weather_seed_pending
-battle UI audit: FAILED at chs direct-wrapper fire_stratagem (isolated fixture candidates=6; full-order candidates=0)
-four-language interactive flow / four-language battle save-load: OK
-player/support retreat 0x08057F54/0x0805815C/0x08058E28 focused audit: OK
-tracked Python in-memory compile: 110/110
-strict save/schema regression: 4/4
-package manifest regression: 4/4, scripts=68
-```
-
-source-only entrypoint 的当前完整矩阵为 `14/19`，manifest SHA-256 为
-`9aaf5d5577b94d04fbb94390a1fef9f8db7e30e7279b77edc4c71f2e41322455`，
-synthetic package import 为 `68/68`。失败的五个入口是 `gba_quality_corpus.py`、
-`gba_playthrough_regression.py`、`gba_rng_fixture_regression.py`、
-`gba_wram_snapshot_corpus.py` 和 `gba_save_payload_corpus.py`；干净仓库不宣称需要本地
-ROM 或提取 fixture 的测试在
-无 fixture 环境通过，也不添加 fallback 掩盖这些失败。
-
+仍失败的战斗素材、简中火计顺序隔离、初始天气 seed、battle init 城市
+`toboku/sanzoku`、linked-root contact 以及完整完局等项目继续留在
+`docs/REMAINING_BOUNDARIES.md`，不得用 ROM、提取素材或 fallback 掩盖，也不得据此
+宣称战略 COM、战场 COM 或整部 ROM 已完成。
 ## 当前禁止的结论
 
 - 战略 COM 已完整重建。

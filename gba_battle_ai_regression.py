@@ -75,12 +75,12 @@ BATTLE_AI_QUALITY_PLAN_ITEM = "Q09"
 # here lets strict_verify/quality_corpus catch tactical-surface drift without
 # embedding the full trace in every smoke test.
 EXPECTED_BATTLE_AI_HASHES: dict[str, tuple[int, str]] = {
-    "battle_ai_action_hashes_json": (957, "e9eb2cf8f8bbb041d5fc7e600049bbb67280eeb95e94eef8486d3cca18aa7def"),
+    "battle_ai_action_hashes_json": (957, "c094eebab5eeb2728ba2a2a0b877318b2bd9a97f7f7275a03f58cf7f41d42871"),
     "battle_ai_scenario_matrix_json": (738, "be17945547cdea1f648382a263898fecb295bd37347292412591c8199471163e"),
-    "battle_ai_scene_loop_json": (4480, "06057be488da3ec52aede4539b558c4baa7a9a64dfc74419b09d01d5ac99632f"),
-    "battle_ai_state_summary_json": (8074, "55b23d83f9ccc2fdb2587afe162053a46dcc960e6f179ff15e0fa71e55ec619b"),
+    "battle_ai_scene_loop_json": (4677, "46653e27032950714d250abafe38e8b5189858e7d35d21dba438ccd285bdf9b6"),
+    "battle_ai_state_summary_json": (8066, "15b9d5e6d775f8c38a919aef4d5c3a8f13a1b46990919a0eb978ab5e6f94dcd0"),
     "battle_ai_surface_anchor_json": (403, "d1363b3ee2834bb318fb181ae797f3ac430236ca4994f810aad95ec17b4718ce"),
-    "battle_ai_tactical_trace_json": (140122, "b0c2f555270d5b6f4ca3c0f1637f0ee74b8910725e51bffb9960e358125a8ff9"),
+    "battle_ai_tactical_trace_json": (133723, "c8b0c93a6901e3c929e4fb5b66efef9b8714f1f007ff6c3c4c5658f447b6463b"),
 }
 
 
@@ -877,6 +877,16 @@ def _run_scene_loop_case() -> dict[str, Any]:
         )
         or {}
     )
+    post_battle_clear = dict(result.get("post_battle_init_work_clear_0804e304_080bae44", {}) or {})
+    init_raw_after = bytes(getattr(state, "gba_last_battle_init_block_raw", b"") or b"")
+    init_officer_ids_after = (
+        tuple(
+            int.from_bytes(init_raw_after[0x10 + slot * 0x10 + 0x08:0x10 + slot * 0x10 + 0x0A], "little")
+            for slot in range(22)
+        )
+        if len(init_raw_after) == 0x280
+        else ()
+    )
     compact_actions = tuple(
         {
             "round_no": int(a.get("round_no", 0) or 0),
@@ -903,6 +913,16 @@ def _run_scene_loop_case() -> dict[str, Any]:
         "defender_troops_after": int(result.get("defender_troops_after", 0) or 0),
         "native_battle_body_pending": bool(result.get("native_battle_body_pending", True)),
         "current_battle_city_tick_modeled": bool(result.get("current_battle_city_tick_modeled", False)),
+        "post_battle_init_work_clear": {
+            "clear_addr": int(post_battle_clear.get("clear_addr", 0) or 0),
+            "scene_active_0201ce48": bool(post_battle_clear.get("scene_active_0201ce48", False)),
+            "entry_count": int(post_battle_clear.get("entry_count", 0) or 0),
+            "officer_ids_after": init_officer_ids_after,
+            "state_battle_raw_match": bool(
+                state.battle is not None
+                and init_raw_after == bytes(getattr(state.battle, "battle_template_init_block", b"") or b"")
+            ),
+        },
         "actions_compact": compact_actions,
         "anchors": {
             "main_loop_addr": int(result.get("main_loop_addr", 0) or 0),
@@ -1019,6 +1039,15 @@ def verify_gba_battle_ai_regression(manifest: Mapping[str, Any] | None = None) -
     scene_counts = dict(dict(data.get("scene_loop", {}) or {}).get("action_counts", {}) or {})
     if int(scene_counts.get("move", 0) or 0) < 1:
         mismatches.append("scene_move_count: expected battle scene loop to produce movement")
+    post_battle_clear = dict(dict(data.get("scene_loop", {}) or {}).get("post_battle_init_work_clear", {}) or {})
+    if int(post_battle_clear.get("clear_addr", 0) or 0) != 0x080BAE44:
+        mismatches.append(f"post-battle init-work clear address mismatch: {post_battle_clear}")
+    if int(post_battle_clear.get("entry_count", 0) or 0) != 22:
+        mismatches.append(f"post-battle init-work clear entry count mismatch: {post_battle_clear}")
+    if tuple(post_battle_clear.get("officer_ids_after", ()) or ()) != (0,) * 22:
+        mismatches.append(f"post-battle init-work officer slots were not cleared: {post_battle_clear}")
+    if post_battle_clear.get("state_battle_raw_match") is not True:
+        mismatches.append(f"post-battle init-work mirrors diverged: {post_battle_clear}")
     contact_anchors = dict(dict(data.get("surface_anchor_matrix", {}) or {}).get("contact", {}) or {})
     if tuple(contact_anchors.get("pending_native_flags", ()) or ()):  # Q09 should not reopen boundary-level flags.
         mismatches.append(f"contact pending_native_flags reopened: {contact_anchors.get('pending_native_flags')}")

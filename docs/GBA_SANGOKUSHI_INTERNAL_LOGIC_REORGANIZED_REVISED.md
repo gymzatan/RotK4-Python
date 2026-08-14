@@ -511,6 +511,12 @@ getter / setter：
 - `0x0801B220`：查当前势力下是否已有 officer 占用某 `(force, area, mode)`
 - `0x0801B5DC`：构建并确认一个可用 area
 
+`0x08006EFC`、`0x0800727C` 和 `0x08007470` 的写入所有权同时覆盖 officer object 的
+runtime-B record 与 live central table `0x020159C8 + (officer-1)*0x1C`。前者写 assigned
+area/assignment 状态，后二者分别写 task kind 位域与 task month/status byte；任何 caller
+若只更新 object mirror，后续从 `0x020159C8` 重新读取时都会恢复旧任务。当前公共 setter
+逐 byte 同步两份镜像，并由 focused audit 比较 exact table offset，不使用事后 normalize。
+
 - 搜索与军事里的密偵共享同一套 area-based assignment family
 - `type 6` = 军事 `密偵` timed assignment
   - 前端 stamp：`0x0809543E -> 0x0801C87C(officer, 6, months) -> 0x08006EFC(officer, area_id)`
@@ -5492,17 +5498,30 @@ byteD  = dst_force
 `0x0801A4E0` 写 `0x0201069C=0xFF`、`0x0201069E=0xFFFF`。
 
 `0x0800DCEC(force, arg=3)` 只读取缓存 byte `0x020106A0`，不调用
-`0x08062260` 重算。准确 gate 是：
+`0x08062260` 重算。返回值语义是“非零继续 caller、零值提前结束 caller”；准确 gate 是：
 
 ```text
-if 0x080615D0(force) != 0: skip
-if byte[0x020106A0] <= 9: skip              # 不消耗 RNG
+if 0x080615D0(force) != 0: return 1
+if byte[0x020106A0] <= 9: return 1          # 不消耗 RNG
 rank = 0x080068E0(0x080609B0(force))
 roll = 0x08071500(3)
-if rank > roll: skip                        # 不调用第二次 RNG
-if 0x08071500(arg) == 0: skip
-otherwise: allow
+if rank > roll: return 1                    # 不调用第二次 RNG
+if 0x08071500(arg) == 0: return 1
+return 0
 ```
+
+`0x0800FFD8` 对该返回值执行 `cmp r0,#0 / beq epilogue`，所以只有
+`rank <= first_roll` 且第二次结果非零时才停止本次 `0x0800FF0C`；special force、
+缓存计数不大于 9、rank 大于首轮或第二轮为零都继续 planner。`0x080068E0` 先经
+`0x080067C4(officer)` 取得 runtime-A record，读取 `+0x12` halfword rank index：
+`index > 0x023A` 返回 `0`，`0x01CD < index <= 0x023A` 返回 `3`，其余返回
+`u16[0x08219A40 + index*2] & 3`。
+
+全局 RNG 的精确实现为：`0x08071498` 从 `0x020111BC` 读取 32 位 seed，写回
+`seed = (seed * 0x41C64E6D + 0x3039) & 0xFFFFFFFF`，返回
+`(seed >> 16) & 0x7FFF`；`0x08071500(n)` 在 `n==0` 时返回零且不推进 seed，
+否则返回该 raw 值对 `u16(n)` 取模。Python、长程录制 RNG、战场审计和 fixture
+生成器均保持这一次数、顺序和完整 32 位状态，不再截断到 31 位或直接用 seed 取模。
 
 `0x0806202C` 的参数桥固定为
 `(mask_u16, base_or_excluded_force_u8, candidate_force_u8)`；两个直接 caller
@@ -5527,18 +5546,28 @@ mask 使用点是 `0x0809E03E:0x70`、`0x0809E0F2:0x62`、
 
 Python 已把月度缓存、势力表、200 次 RNG 调用、resume index、sentinel epilogue、
 外层/嵌套 planner 和全部上述 mask caller 接入实际回合路径并由 ROM body hash、
-direct caller、BL sequence、literal、fixed RNG 与 raw-state 差分审计。fixed-seed
-长期验证覆盖六个真实剧本各 36 个月，共 216 个月；实际执行 planner 4114 次、
-决策 2188 次、RNG 请求 772647 次。每次 `force+0x08/+0x09` 变化均能归入
+direct caller、BL sequence、literal、fixed RNG 与 raw-state 差分审计。relation-scan
+候选还必须满足候选 force raw `+0x2A != 0xFF`（`0x08061604` 非零）；这不是可省略的
+状态筛选。
+
+fixed-seed 长期验证覆盖六个真实剧本各 36 个月，共 216 个月；实际执行 planner
+4176 次、决策 2092 次、RNG 请求 433338 次。每次 `force+0x08/+0x09` 变化均能归入
 planner 写入、同盟/战争消费、势力退场清理或载入同步；unexplained change、raw
 mismatch、stale slot、初始 owned-officer 链异常和运行中链异常均为 0。四个锁定
 fixture 的 summary/monthly/RNG/load-check SHA-256 分别为
-`69ffc3e696b3a909bb9cd2ef0f8252463400f5fe1e6cf2c372bc43d4a2d8be07`、
-`b6df53252639b830b9a6f0f838bf78258d73f4507a7ba09d8dcdfd38c0f6a838`、
-`7a7df12571e3dff142ae556da3371d89b95cafe2244b2ef9e4e890b7f7ce20af`、
-`ce4a3a5da5121f83a08f3d3302f795a338192994b05841e384f0d513469f4267`。
-排除项只剩相同初态和相同 RNG 序列的模拟器逐月差分；这不等于整个战略 COM
-已闭合。
+`acee514d97af7405bcc585344e7ba09080748b3f3480b45c9e6050a521b0df1e`、
+`a92ea7eb31d9ae4f8785d1be5d3f9979f610ac83c06c8a3c36c18e11928b2bf8`、
+`e31183eea1a7c328c7df508e6d5b094a7bca9226eccd416c514d8f9a82175ec6`、
+`e3b506b41bc7186f52f10fee6e849ff8f41585f3a648a291bf212221fdd21926`；
+manifest SHA-256 为
+`7a4df4e1c62932865f761dcbe3b00fd42747f2c33d8d5a64c7383bd24f1f1931`。
+
+相同初态、相同 RNG 的 BizHawk 月度差分已执行两次并得到完全相同的 trace：
+SHA-256 `21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D`，
+覆盖 27 次 planner、56 次 RNG 调用和 8 次陈旧 attack-slot 清理；每次调用比较 RNG
+参数、结果、seed-after 与 21 个势力的 `+0x08/+0x09`，mismatch 为 0。仓库只保留
+`gba_monthly_target_planner_trace_audit.py` 的紧凑证据，不保存 ROM、WRAM dump 或模拟器
+状态。该差分闭合的是本节已声明的 target planner 范围，不代表整个战略 COM 已闭合。
 
 当前 Python 的 immediate handoff 默认只 materialize active battlefield 并返回
 `battle_scene_ready=True`，供玩家手动或从军事菜单恢复指挥。COM 或自动结算调用会显式传
@@ -5559,7 +5588,41 @@ fixture 的 summary/monthly/RNG/load-check SHA-256 分别为
 - 特殊势力分支的同步顺序由 wrapper 本体固定。自动进物先在 `0x0800D028` 调用 `0x080A140C(0,0)`，`0x0800D030 cmp r0,#0 -> 0x0800D032 bne`；零结果沿 `0x0800D034..0x0800D03C` 清 `0x0201069C` 并直接返回 `0`，不会到达共享交涉。只有非零结果才继续到 `0x0800D05E mov r0,#1 -> 0x0800D060 BL 0x0809DCCC`；自动同盟对应 `0x0800D334 mov r0,#1 -> 0x0800D336 BL 0x0809DCCC`。关系/同盟 tail 位于 BL 返回之后。`0x0809CB98` 的选择循环调用 `0x0809CA70`，后者在 `0x0809CB5E` 同步调用 `0x080C6478`。因此 Python 必须先且只执行一次 wrapper prefix；若自动进物 payload 为零就同步完成，不请求 UI 输入。确实到达共享调用但没有 `0x0809CA70/0x080C6478` 选择结果或 `0x0809DCCC` presenter/tail raw 状态时，才保留 pending，且不写关系、同盟、result-force clear 或 wrapper return。
 - `execute_strategic_com_turn()` 在实际到达上述共享等待点时保存 current/target force、wrapper/mode、已排序使者、prefix 后 scratch packet、outer `0x0800FF0C` 结果、cadence、city buffer 和 prefix 后精确 RNG resume token。无 provider、部分输入、错误势力或 RNG 状态不一致均保持原 continuation；重复轮询不调用 RNG，也不执行 `0x08012968` city-buffer tail、`0x08019B4C` 战争/同盟 selector 或 action apply。provider 必须同时给出 `special_result_code_0809cb98_kwargs` 与 `shared_core_0809dccc_kwargs`；实现先在 state/RNG 深副本完整跑到 aggregate pending 为零，才在真实状态执行一次。完成后直接消费保存的 pre-shared trace、packet 与 city buffer，不重跑 wrapper prefix、外层 planner、tribe decay、front gate 或候选构建。
 - `TurnManager.process_turn()` 和 `SangokushiGame._main_turn_loop()` 分别保存 force-order index continuation；等待期间不做月末 epilogue、不复位行动态、不推进年月。显式输入完成后从同一势力恢复，再处理剩余势力和月末。focused audit 覆盖首次等待、重复等待、部分输入、错误势力、错误 RNG、完整恢复、关系/同盟 tail、outer-planner 单次性、TurnManager/GameLoop 月份阻断和恢复。
-- `StrategicAI` 的 GBA COM 战争/同盟上层路径对应每 turn 一次的 `0x08019BDE -> 0x0808F630` 分流。`0x08019BDE` 先调用 `0x08071468(0x1E)`；未命中时不读取 `+0x08/+0x09`。命中后 `0x0808F630` 读取 force runtime `+0x09` 主动攻击目标势力槽和 `+0x08` COM 同盟提案目标势力槽；两槽同时存在时调用 `0x08071500(2)`，roll `0` 选 `+0x09`，roll `1` 选 `+0x08`。target_mode `0` 对应 active path `0x0808F630 -> 0x0808E2AC -> 0x0808F528 -> 0x0808F1D8`：它要求 force `+0x02` 当前城有效且当前势力没有任意战争标志；`0x0808E2AC` 先经 `0x08015DEC/0x08015C50` 解析目标城，解析失败时 active branch 在进入 `0x0808F528` 前返回。解析成功后 `0x0808F528` 再执行 `0x08062260(current_force, 0x30) > 1`，其 `0x0806202C` 过滤要求候选势力有效、未同盟且没有 `0x08061604` 放浪 pending city。通过后继续要求目标势力仍存活、双方无同盟期限和既有战争标志、`0x0808F100` 至少产出一座源城候选，最后才要求 `0x08062BE8` 关系值大于 49；通过后进入 `0x0808F1D8`。target_mode `1` 对应 alliance proposal path `0x0808F630 -> 0x0808F480 -> 0x0808F064`：共享 `0x08062260(...,0x30)>1`、同盟、存活和战争标志 gate，但要求关系 `0x08062BE8 <= 0x32`，并要求 `0x0801AA80(target_city=0x0201C248, selector=0x10, kind=0x12)` 至少产出一名同盟使者候选武将；`0x0201C248` 在上层已写为当前势力 head city。runtime 将该分支作为 `StrategicAction.ALLIANCE` 执行，语义对应 `0x0809DF74 -> 0x0809DA84 -> 0x0809DCCC`，同盟成功时由 `0x0809FC68` 写入同盟月数和双向关系；target_mode `1` 不进入 `0x08093388` 战争 launch packet。直接 BL 扫描确认 `0x0808F528/0x0808F1D8` active path 与 `0x0808F480/0x0808F064` alliance path 不调用 `0x0808E2F0`；runtime 将 `0x0808E2F0` 保留为单独已建模 helper，不作为这两条 action path 的前置 gate。
+- `StrategicAI` 的 GBA COM 战争/同盟上层路径对应每 turn 一次的
+  `0x08019B4C -> 0x08019BDE -> 0x0808F630`。`0x08019BDE` 先执行
+  `0x08071468(0x1E)`；未命中时不进入 `0x0808F630`，也不写这一族 scratch。命中后
+  `0x0808F630` 的准确顺序是：把当前 force `+0x02` head city 写入 `0x0201C248`；
+  head city 为 `0xFF` 或 `0x080627F8(current,0xFF)` 表示已有任意战争时直接返回，且此时
+  尚未清 `0x0201C246/+C247`；通过后才把这两 byte 清为 `0xFF`，再读取 force `+0x09`
+  主动攻击槽与 `+0x08` 同盟提案槽。两槽都有效时调用一次 `0x08071500(2)`，零选
+  `+0x09/mode 0`，非零选 `+0x08/mode 1`；只有一个槽时不调用 RNG。选中目标立即写
+  `0x0201C246`，两槽都空则保持 `0xFF` 返回。
+- 选槽后的共同前置门按顺序要求目标通过 `0x08061D6C`、`0x08061604`，目标不等于
+  current force，且目标 `+0x02` head city 有效。mode 0 随后经
+  `0x0808E2AC -> 0x08015DEC/0x08015C50` 解析目标城并把结果写 `0x0201C247`；解析失败
+  保留 `0xFF` 并返回。mode 0 的 child gate 为 `0x0808F528`，mode 1 为
+  `0x0808F480`；静态落点为 `0x0808F7B0 -> 0x0808F480`、
+  `0x0808F7C6 -> 0x0808F528`，两支成功后都经 `0x0808F7E2 -> 0x0808E2F0`，不是
+  绕过该 helper。`0x0808F630` 函数体 SHA-256 为
+  `276be6636cdceea18a950d50846bf5f8bdc16adbc1b820e1ced83751711af7ec`。
+- `0x0808F528` 与 `0x0808F480` 共享 `0x08062260(current,0x30)>1`、同盟期限为零、
+  目标仍有 head city 和双方无既有战争。主动战争还要求 `0x0808F100` 有源城、
+  `0x08062BE8 > 49`，且源城 `0x080A8724` 最大兵士大于 49；同盟提案要求关系
+  `<=0x32`，并由 `0x0801AA80(0x0201C248,0x10,0x12)` 产生至少一名使者。mode 1
+  最终作为 `StrategicAction.ALLIANCE` 进入 `0x0809DF74 -> 0x0809DA84 -> 0x0809DCCC`，
+  不进入 `0x08093388` 战争 packet；mode 0 在共同后置门通过后才进入 `0x0808F1D8`。
+- `0x0808E2F0` 是两条 action path 共用的后置门。入口先把 10-byte
+  `0x0201C23A` 与 2-byte `0x0201C244` 全部初始化为 `0xFF`；随后要求 current force 的
+  `0x08062344` city 有效、`0x080D058C(0x10,city)>6`。`0x0808DD44` 选出武将后写
+  packet `+0x02` halfword，失败时保留这次之前的写入；`0x0808DF64` related count 必须
+  大于 4；然后依次写 selected-target valid word 到 `+0x04`、current-force valid word
+  到 `+0x06`，`0x0808E14C` 若选出第三势力则写其 valid word 到 `+0x08`。mode 0 的
+  alternate target city 写 UI packet `+0x01`，最后 caller-owned `0x0201C247` 写 UI packet
+  `+0x00`。任何失败都保留截至该点的 partial scratch，不清回默认，也不自行改选目标。
+  `0x0808E2F0` 函数体 SHA-256 为
+  `b67145ff22a0a0d2bd8bf87be902e721ea94e484a7f8518e579fbbb9e1fe33c3`；focused failure
+  matrix 固定 chance miss、head-city、已有战争、双空槽、target valid/status/self/head、
+  mode child gate 和 partial packet 的原始返回顺序。
 - `0x080A095C` 已闭合为可执行 helper：读取 `0x0200EA94+0x08` selected envoy，经 source/target head city、`0x080AC2FC(1, city)`、`0x080AC458(4, city)`、contact bit0、force summary、relation、selected-envoy politics 和 profile distance 逐层判定；`0x080082AC`、`0x080A0888`、`0x080AC2FC`、`0x080AC458` 已分别闭合为 profile halfword getter、邻接势力强度累计、全城 selector count 和邻城 selector count。
 - `0x08009040(officer)` 是“该武将是否为所属势力首将”的判定，不是 linked-root 判定。调用链固定为 `0x08009040 -> 0x08009000 -> 0x08006F48/0x080609B0`：`0x08006F48` 取 owner force，owner 为 `0xFF` 时 `0x08009000` 返回 `0xFFFF`，否则 `0x080609B0(force)` 读取 force raw `+0x00` 的 `head_officer_id_u16`；最终仅比较该 halfword 是否等于输入 officer。ROM body SHA-256 分别为 `0x08009000..0x08009040 = d3e4ae0739f934c14a315ad16b44daa7c4730356729100d0a6efba06a6d41be5`、`0x08009040..0x08009070 = ba53189551be0a97f6a949830fdd480f155ffb0bf356ad2a7e0c0106e6cbe4be`、`0x080609B0..0x080609E4 = ca5f8d94cbf2e51cd767c12a1789dbe1c6009fe00585772d623fa4c7231fa9d7`；BL 锚为 `0x08009010 -> 0x08006F48`、`0x08009024 -> 0x080609B0`、`0x08009050 -> 0x08009000`。势力君主与 raw 首将不是同一武将时，只排除 raw 首将，君主仍按普通候选处理。
 - COM 目标城由 `0x08015DEC/0x08015C50` 形态的 owned-city 链和邻城扫描选择。每座源城先经 `0x080130DC(source, buffer, mode=3, max=10, threshold)` 候选计数，`threshold = 0x08013080(0x0201069E) = ((hidden_slot1 + hidden_slot2 + 7 - hidden_slot0) * 4) + 10`；计数使用 `0x0800A9E4/0x0800A5CC` 的 `0x20` 或 `0x1020` selector，包含 `0x08008E84` 排除和所属势力首将排除。`0x08008E84` 按 ROM `0x080079CC(officer, 0x4000)` 读取 runtime-A status word，live raw record 已物化时以 raw 为准，`item_flags` 只作为无 raw 合成对象的镜像。`mode != 0` 分支会按 `min(count, max(resident_count - 1, 0))` 截断，因此 COM 前线调动与战争源城选择会在有敌邻且有兵源或可征兵的城市保留至少两名武将；这条计数规则本身不证明存在空城接收。候选目标再经 `0x08015694` 形态评分；其中百分比缩放调用 `0x080710A0`，即 `0x0807104C(value, percent, 100)` 的 low-u16 包装；source-shape 加成先由 `0x0800DAE8` 按 `0x081E4E2A` 表长 clamp 后读取 `0x081E4E2C`，再由 `0x0800DAAC` 按 Thumb `mul` 的 low32 乘积调用 `0x080CBB6C(product, 0xFFFF)` 有符号除法并返回低 16 位；shape 加成调用 `0x08071544`，即 `value + min(0xFFFF - value, addend)` 的 low-u16 饱和加法；target-shape 权重位于 `0x08015B52`，先将 `candidate_count * row0 * 10` 经 `0x080CBB6C` 除以 category row sum，再经 `0x0806AC84` 封顶 100，读取 `0x080A8EC4` city class 后返回 `(weight + city_class * 25 + 25) >> 1`。最终源城候选由 `0x0808F100` 过滤，包含 `0x080AA790(city)` 的 city+0x56 `0x0300` 阻塞位、`0x080A8724(city)` 兵士字段，以及 `0x080D058C(0x20, city)` 的 owned-officer 链计数。
@@ -5579,12 +5642,13 @@ fixture 的 summary/monthly/RNG/load-check SHA-256 分别为
 - 战争武将的 raw 链迁移顺序已进一步闭合。`0x08097734` 扫描 prebattle packet 的 `5 x 3` 武将格；packet mode `+0x02 == 0` 时走 `0x08097808 -> 0x080097AC(source_city, officer)`，非零时走 `0x08097822 -> 0x08009640(source_city, officer)`。`0x0805746C` 本体先建立最多三名武将的 id/mark 表，再由 `0x080572A0` 对 mark `1` 的条目立即调用 `0x0805EA54(officer, city)`，最终在 `0x0805EC7C -> 0x08009924(city, officer)` 插入战略 owned-officer 链；mark `0` 则调用 `0x0805E788(officer, opposite_mode, 0, 0)`，不会写入所选城市。因此战前移出标记必须保留到实际 `0x0805EA54`，不能在进入 `0x0805746C` 时无条件把 actor 建入所选城市。
 - `0x080097AC..0x080098D0` 的完整 apply 为：`0x080A82A0 -> 0x080093C8` 移出 owned-officer 链；city `+0x0C/+0x0E` 任官槽等于该武将时清为 `0xFFFF`；runtime-A `0x0100` 命中时清除；按 runtime-B task domain 清匹配的 CITY policy slot；最后清 task kind、city `0x002C` flags 和邻城 `0x0020` flag。它没有替换任官者或其他 fallback。完整函数体 SHA-256 是 `e91971afcf23e2c8414b965a4e9e073e43462034784a135ecdaf1469f96434c8`；`0x0805EA54..0x0805ECA4`、`0x08097734..0x080978CC`、`0x0808B7C4..0x0808B814`、`0x0805EE54..0x0805EEA0` 的 SHA-256 分别是 `2662c73af0930c78da4755971130c05299c739cf4d9ee1761d6400c34ff97978`、`1a79612d51b4d5f09ac5fadec2aabf7803d367eb718ffc2cce06418a8681fce9`、`7516f928808b301e8b0672f90941d2541a9337ef23845a03407105a5f85d250a`、`b8ba5264c8569c60a5aef4c9be4a2e3b9aa0181b9d25c5ce35ff4c5ab0b61503`。
 - owned-officer 链同时存在 object record 与 live central table 两套镜像。重建链时 city 只同步 `city+0x02/+0x03` head，链中武将只同步 runtime-A `+0x00/+0x01` next 和 `+0x09` city lane；不得把整个旧 object row 覆盖 live table，也不得只改 object record。六剧本 36 个月回归逐月从 live city/runtime-A 表检查 cycle、越界和跨城重复，初始与运行中问题均为 0。
+- 月度出走/寝返事件的触发公式仍属于年度/月度事件边界；但事件已经选定移动结果后的 GBA raw 投影顺序已固定：先以 `0x08006F7C` 写 runtime-A owner、`0x08006FEC` 写 loyalty，再重建来源城和目标城 owned-officer 链；没有目标城的纯出走最后以 `0x08006DFC(officer,0xFF)` 清 runtime-A `+0x09` city lane。目标城分支由链同步写入正确 lane。该尾部只投影既定结果，不改变候选、概率、忠诚或目标，也不为缺链输入设计 fallback。
 - `gba_strict_verify.py` 覆盖了无模拟器、无 UI 输入的 `SangokushiGame._main_turn_loop()` 全 COM smoke：COM 通过 `execute_strategic_com_turn(... allow_war=True)` 发起 `戦争`，进入 GBA battle scene main loop，结算到单一存活势力后主循环立即停机且不推进到统一后的月末。
 - player-force selection wiring smoke 会脚本化新游戏剧本选择、等待与输入，选择非 0 号势力后确认 `SangokushiGame.player_force_ids` 与 `TurnManager.player_force_ids` 完全一致；同一 smoke 也确认全 COM 的空玩家列表不会被隐式改成 `[0]`。
 - `run()` new-game victory smoke 会从标题菜单入口开始，脚本化「新游戏 → 剧本选择 → 选择非 0 号玩家势力 → 城市管理 → 军事 → 戦争」，随后由真实 `_main_turn_loop()` 完成 GBA battle scene handoff、战后势力崩溃与统一停机，覆盖可执行程序入口到胜利画面的无模拟器链路。
 - `run()` load-game victory smoke 会先用真实 `save_game()` 写出当前 strict schema 存档，再从标题菜单「继续游戏」分支用真实 `list_saves()` / `load_game()` 读回；读回后继续走城市管理、军事、手动 `戦争`，确认入口读取存档、玩家势力集合、RNG seed、GBA 战后结算与统一停机完整贯通。
 - `scenario_data.py` 现在提供真实 `SCENARIOS/build_scenario()`：剧本年月与 `gba_scenario_header_raw` 来自 `0x21C34C` header，城市/势力来自 GBA scenario runtime 表，城市名、坐标、商人静态标志与 156 条有向邻接来自 static city 表，武将槽位来自每剧本 officer runtime-A 表 `0x20D6B8 + scenario_id * 0x1F40`（400×0x14）。城市驻将链按 `city.head_owned_officer_id` 起步并沿 runtime-A `next_officer_id` 连接；势力君主按 `force.head_officer_id` 的 runtime slot 映射到 runtime-A `profile_index` 后再读取 GBA profile 姓名和五维，避免把 runtime slot 当成 profile id。若 `GBA_SANGOKUSHI_ASSET_DIR` 指向的目录或默认 `gba_extracted_assets/` 中存在 `manifest.json`，则剧本 header、profile bank、static city table、scenario city/force init 表和 scenario officer runtime-A 表直接从提取素材目录读取，不再访问 ROM；素材目录存在但缺少必需文件时视为数据错误并立即失败。`scenario_data_surface_smoke` 覆盖 header 年月、gaiji 名称、真实城市名、slot 60=孔融、slot 87=曹操、force 1=袁術、force 2=袁紹；`run()` real-scenario smoke 会从标题菜单选择真实剧本 0、选玩家势力、结束首轮，确认 43 城、25 势力、可玩武将、邻接图、月度商人种子和 `TurnManager` 玩家集合都能从程序入口贯通。
-- `gba_turn_regression.py` 的 all-scenario monthly/annual 回归现在直接使用 `scenario_data.build_scenario()` 构建六个真实 GBA 剧本，不再用独立合成城/势力/武将替换剧本面；每个剧本按玩家可见开局月份起跑，所有活跃势力都作为 COM 执行，连续推进 12 个月并确认每个剧本都跨一次年度处理，同时锁定最终 GBA snapshot 拼接、月度 trace 和 RNG 摘要。`build_gba_turn_regression_manifest(..., forbid_rom=True)` 或命令行 `--forbid-rom` 会在子进程内强制禁止 ROM loader；配合 `GBA_SANGOKUSHI_ASSET_DIR` 可证明同一全剧本年度回归完全由素材包驱动。当前 `--forbid-rom` 实测为六剧本 `72` 个月、`5/5` manifest 通过、RNG 调用 `154471`；`--target-slots` 为六剧本 `216` 个月、`4/4` manifest 通过，planner `4108`、决策 `2140`、RNG 请求 `614049`，unexplained change、raw mismatch、stale slot、initial chain issue 和 runtime chain issue 均为 `0`。`python -S gba_turn_regression.py --full-game --forbid-rom` 是单独的完局 gate：去掉旧 neutral/redeploy 兼容 fallback 和合成年寿字段后，当前 ROM-backed COM 主路径在六个剧本的 600 个月预算内完成数为 `0/6`，最终非中立/中立城市数依次为 `4/39`、`3/40`、`2/41`、`3/40`、`0/43`、`18/25`。地址审计现已证明正常 COM 调动 `0x0801256C -> 0x08092564` 只接受同 owner 邻城，跨归属登用 `0x08010BA4` 也排除空城且不能触发其 apply tail 的城市转属特例；七个 `0x080AC004` direct caller 也已归入共享首将插城、旗揚げ、两种周期叛乱、攻方胜利、单驻将登用特例和劝告吞并。完局失败不能解释成应恢复 guessed neutral claim；target-slot 的 Python 长期 fixture 已闭合，模拟器逐月差分、战争选择、战场 COM 和尚未 Python 化的独立事件本体仍需按各自地址边界继续收口。
+- `gba_turn_regression.py` 的 all-scenario monthly/annual 回归现在直接使用 `scenario_data.build_scenario()` 构建六个真实 GBA 剧本，不再用独立合成城/势力/武将替换剧本面；每个剧本按玩家可见开局月份起跑，所有活跃势力都作为 COM 执行，连续推进 12 个月并确认每个剧本都跨一次年度处理，同时锁定最终 GBA snapshot 拼接、月度 trace 和 RNG 摘要。`build_gba_turn_regression_manifest(..., forbid_rom=True)` 或命令行 `--forbid-rom` 会在子进程内强制禁止 ROM loader；配合 `GBA_SANGOKUSHI_ASSET_DIR` 可证明同一全剧本年度回归完全由素材包驱动。当前 `--forbid-rom` 实测为六剧本 `72` 个月、`5/5` manifest 通过、RNG 调用 `165137`；`--target-slots` 为六剧本 `216` 个月、`4/4` manifest 通过，planner `4176`、决策 `2092`、RNG 请求 `433338`，unexplained change、raw mismatch、stale slot、initial chain issue 和 runtime chain issue 均为 `0`。`gba_monthly_target_planner_trace_audit.py` 对同初态模拟器 trace 的 `27` 次 planner、`56` 次 RNG、`8` 次陈旧攻击槽清理逐项比较 RNG 参数/返回/seed-after 与 21 个势力 `+0x08/+0x09`，差异为 `0`。`python -S gba_turn_regression.py --full-game --forbid-rom` 是单独的完局 gate：去掉旧 neutral/redeploy 兼容 fallback 和合成年寿字段后，当前 ROM-backed COM 主路径在六个剧本的 600 个月预算内完成数为 `0/6`，最终非中立/中立城市数依次为 `4/39`、`3/40`、`2/41`、`3/40`、`0/43`、`18/25`。地址审计现已证明正常 COM 调动 `0x0801256C -> 0x08092564` 只接受同 owner 邻城，跨归属登用 `0x08010BA4` 也排除空城且不能触发其 apply tail 的城市转属特例；七个 `0x080AC004` direct caller 也已归入共享首将插城、旗揚げ、两种周期叛乱、攻方胜利、单驻将登用特例和劝告吞并。完局失败不能解释成应恢复 guessed neutral claim；target-slot 的 Python 长期 fixture 与模拟器逐月差分均已闭合，战争选择、战场 COM 和尚未 Python 化的独立事件本体仍需按各自地址边界继续收口。
 - `gba_one_year_play_log.py` 是真实剧本一年游玩日志入口：`python -S gba_one_year_play_log.py --forbid-rom --out play_logs/gba_one_year_play_log.json` 使用资产包构建剧本 5、玩家势力 0，禁止 ROM loader 后从 235 年 2 月推进到 236 年 2 月。脚本在玩家方按真实驻城武将执行城政策四项、交易、市场买卖、开发、治水、筑城、施米、征兵、训练、制造、投石车建造、战争发起和 battle scene 预览，同时让非玩家势力按月走真实 `TurnManager` COM 处理；JSON 日志保存每月起止状态、26 个玩家动作、COM 月度摘要、coverage 位、最终 snapshot hash 与 log hash。`battle_scene_logs` 会保存每场 modeled battle scene 的逐动作复盘，包括回合、攻守方、武将名、移动/待机/攻击、坐标、目标、双方损失、剩余兵力、胜负原因和战后结算摘要。
 - `gba_extract_assets.py` 是独立素材提取入口：默认从当前 ROM 提取到 `gba_extracted_assets/`，也可用 `--rom` / `--out` 指定来源与输出目录；写入前会重建素材目录，避免保留旧提取文件，非默认的非空输出目录若没有 `manifest.json` 会拒绝覆盖。输出包含 `manifest.json`、原始数据表、可读 JSON 索引、每剧本 city/force/officer runtime-A 原始表、带城名/武将名/势力初始归属的剧本 JSON、搜索区域城市表、ROM 文本窗口、font-glyph code 窗口、ROM 指针引用的 1415 条 CP932/ASCII 字符串、92 组连续字符串指针表、17 组二次引用 ROM 指针表、26 个二次 ROM 指针表目标块、7 组二级数据指针表与 153 个目标块、音频 song table/header/track bytecode/tone bank、battle command label 图集与 PGM 切片、40 个 battle resource 解压 payload 与原始 KOEI-LZ 压缩流，其中 39 个 4bpp payload 会导出可视 tile sheet，`resource_25` 是 120 字节 BG screen-entry tilemap、全部 compact/direct 战斗地图所需的 272 个 terrain/visual 解压资源、147 个战斗地图索引、147 组 terrain raw/low/high 层及摘要、147 个 visual payload，其中 131 个完整 10×11 4bpp 背景会导出背景图，16 个 220-byte visual payload 会按 `20×11` 战场格子导出 visual-layer 可视图，不强行解释为背景图；城市信息页 `0x08272380` 表的 13 个 4bpp 资源、`0x082723B4` 起的 4 组城市信息页 BGR555 palette、脸谱选择链 `0x0806F8EC -> 0x0806F9A4 -> 0x0806FA08` 使用的 `0x08219DDC` face code 表、`0x08280CC8` 指针表和 592 个 `0x3E0` 字节头像块、native display loader 使用的 `0x08281608` 嵌入 palette 4bpp 表、`0x08263714 / 0x0826524C` 两组代码直接加载的 native tile pointer table、`0x0823BB00 / 0x08281B6C / 0x08281F98 / 0x082829BC / 0x08285430 / 0x0828633C / 0x08286618` 七组 native screen pointer table、15 组静态 `0x080014C4` BG tilemap-copy 源数据、对应 BGR555 palette window 与 30×20 screen-map、battle setup / visual decode 链引用的 5 组 BGR555 palette 也会作为独立素材导出。`--common-formats` 会在不改变运行时原始素材的前提下额外写出 BMP/PNG 图像：city-info `0x2000` 字节大页拆成两张 `256×32` 游戏显示页，每页按内部 `16×1` 个 `2×4 tiles` 大块顺序导出，文件名带 `page_00/01`，小条带按 16 列导出；face portrait 使用每个头像块内置的 16 色 BGR555 palette 按 `5×6 tiles` 导出为 `40×48`；native embedded 4bpp 资源按 `5×5 tiles` 导出为 `40×40`；native tile pointer table 按 ROM tile 顺序导出 PGM 和同名 PNG/BMP，并按代码确认的 BGR555 palette window 生成 palette PNG/BMP，索引也记录 PNG/BMP 路径；`0x0826524C` 表中 `0x080014C4` 复制的局部 BG tilemap 另按游戏实参导出 `30×6 tiles / 240×48` 与 `20×6 tiles / 160×48` 的 display map，使用 palette bank 7 的原生 BGR555 颜色；所有静态 ROM 来源的 `0x080014C4` copy 另输出 raw `.bgmap.bin`、按 8×8 展开的 tile-index/palette-bank 可视图，已能配回 tile/palette 的 `0x0822B940`、`0x0823B650`、`0x08247188`、`0x08248608` 会额外渲染为游戏像素尺寸 PNG/BMP；native pointer table 背景按游戏 screen-map 还原为 `240×160`，其中 4bpp 资源使用 screen-entry palette bank，8bpp 资源使用代码复制到 palette index `0x60/0xA0` 或表内 256 色 palette 的原生 BGR555 window；battle command label 和完整 battle background 也使用 ROM 原生 BGR555 palette 写入 PNG PLTE/BMP palette；battle resource `resource_25` 按 `10×6 tiles / 80×48` 导出 tile-index/palette-bank 可视图，并用 resource `0x21` 的 command-label atlas、tile base `0xD0` 和 `0x08280748` OBJ palette bank 10 渲染出原尺寸彩色 PNG/BMP 与 4 倍可读图；terrain raw/low/high 层和 220-byte visual-layer payload 都按每格 8×8 放大成 `160×88` PNG/BMP/PGM，仍作为数据层可视化图。文字会额外导出原始 CP932 `.bin`、UTF-8 `.txt`、JSON 与 TSV 索引，固定覆盖 `金`、`弩`、`%2d`、`%d`、`○`、`×`、`晴`、`０`、`---`、`未`、`兵糧`、`強弩`、`君主`、`虚報`、`物資輸送`、`させますか？`、义勇兵事件等已知指针字符串；已知 `text/windows` 里的 19 个 CP932 文本窗口会写同名 `.txt`，`advice_message_id_table` 会写同名 `.tsv`，8 个 code-head window 会写 Thumb halfword TSV，2 个 raw pointer/data window 会写逐字节 TSV，`font/windows` 下 4 个 font-glyph code window 也会写 halfword TSV。音频额外写出 63 首 Standard MIDI (`audio/midi/song_XX.mid`) 与逐曲解析摘要，MIDI 转换会展开 M4A/Sappy 的 wait、tempo、voice、volume、pan、bend、note、tie/eot、pattern、repeat 和有限循环；同时保留 `audio/m4a_native/*.m4a` GBA M4A/Sappy 原生 song header / track event stream 副本，这些 `.m4a` 不是 MPEG-4/AAC 播放器文件；tone bank 内 72 个 DirectSound wave pointer 会继续导出为 `audio/samples/*.gba_wave.bin`、signed PCM、逐样本 JSON，并在 `--common-formats` 下写成普通 8-bit mono WAV。`gba_assets.py` 负责运行时定位、读取和 manifest 校验。profile、scenario city/force、scenario officer runtime-A、static city、scenario header、搜索区域、城市商人静态 flag、text/message window、font-glyph window、audio song/track/tone bank、face portrait 与 battle resource helper 都会在素材包存在时直接从素材目录读取。`gba_battle_resource_regression.py` 也可在 `include_rom=False` 时使用素材包跑完 147 个 compact/direct 战场地图资源与 4 个聚合 hash。`asset_extraction_smoke` 会先完整提取素材，再强制禁止这些 helper 读 ROM，确认真实剧本、战斗模板、指令标签、地形层、背景 visual、display 图像、文本窗口、1415 条引用文字、92 组字符串指针表、17 组二次引用 ROM 指针表、26 个二次 ROM 指针表目标块、7 组二级数据指针表与 153 个目标块、font-glyph 窗口、音频 song table/header/track/tone bank、63 首 Standard MIDI 的 MThd/MTrk、format、division 和 track 摘要、72 个 DirectSound WAV sample、city-info native-layout 图像、face portrait 图像、native display 40×40 / 240×160 图像、native tile table 图像、battle resource tilemap 图像、`0x0826524C` 局部 display map 与 `0x080014C4` tilemap-copy 图像、全战场地图资源聚合和静态数据 helper 都可以完全从提取目录构建；同一 smoke 还会从 `SangokushiGame.run()` 标题菜单进入真实剧本 0、选择玩家势力、执行一个月回合，并从真实剧本中选择相邻敌城走手动 `戦争`，验证 GBA prebattle packet、battle scene、战后城市转属和武将移动都能在素材包存在且 ROM loader 被禁止时完成。另一路会在素材包环境下以 `forbid_rom=True` 跑完整 all-scenario turn regression：六个真实 GBA 剧本各连续 12 个月、全活跃势力 COM、每剧本跨一次年度处理，且子进程中任何 ROM loader 调用都会失败；完整完局验证由 `gba_turn_regression.py --full-game --forbid-rom` 在同一素材包模式下覆盖六个真实剧本。快速素材格式审计由 `python -S gba_asset_common_format_audit.py` 执行，它只检查当前素材目录，不跑整局回归，会验证 manifest 自哈希、每个条目的文件存在性/大小/SHA256、无重复路径、无未索引素材文件、PNG/BMP/PGM/MIDI/WAV/text 结构、manifest 尺寸一致性、代表性总览 PNG 的像素多样性、全量单色 PNG/BMP 白名单、MIDI event stream 与 note/duration 摘要、WAV 波形变化，以及所有 PGM 是否有 PNG/BMP 变体。
 - 去重后的 272 个 battle terrain resource 本体会写入 `graphics/battle_terrain_resources.json` 并各自生成通用图像：184 个 220-byte grid 资源按 `20×11` 战场格子放大为 `160×88` PNG/BMP/PGM，88 个 `0xDC0` 字节 4bpp visual/background 资源按 `10×11 tiles` 与战斗 BG palette 渲染为 `80×88` PNG/BMP/PGM。快速审计固定检查 `resource_000_grid.png` 与 `resource_0B0_background.png` 的尺寸、资源总数和两类布局计数。
@@ -10061,6 +10125,17 @@ if 0x080AA514(current_battle_city, 0x0200) == 0:
 0x0806CC2C()
 0x0806E2F0(0)
 ```
+
+`0x0804E304 -> 0x080BAE44(0x020221FC)` 同时是 repeated battle 之间 init-work
+lifecycle 的原生清理点。`0x080BAE44` 逐一处理 22 条 `0x10`-byte entry：
+`0x080BA914` 按 `0x0201CE48` scene state 条件清 `+0x0C`，随后 `0x080BA990`
+无条件清 `+0x02/+0x04/+0x08/+0x0A`；最后清 sentinel officer halfword 和 8-byte
+header，保留 entry `+0x00/+0x0E` 及未确认字节。Python 在胜负转换和战略 settlement
+完成后、构造返回结果前调用同一清理链，要求 exact `0x1F8` current-battle work、exact
+`0x280` init-work 与值为 `0/1` 的 `battle_scene_gate_0201ce48` 已物化；缺少任一输入
+立即失败，不生成 replacement block。focused audit 确认 22 条 officer/active 字段归零、
+sentinel/header 归零，且 `BattleState` 与 `GameState` 的 raw/decoded 镜像完全一致；六剧本
+72 个月回归不再因上一场遗留 entry 耗尽 `0x080BB178` first-empty 表。
 
 - `0x0804D124()`：
   - exact flow：

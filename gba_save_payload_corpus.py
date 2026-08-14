@@ -65,14 +65,14 @@ STAGED_PAYLOAD_SUFFIXES: tuple[str, ...] = (".snapshot", ".snapshot.bin", ".payl
 # Filled from the first deterministic Q07 build.
 EXPECTED_SAVE_PAYLOAD_SOURCE_HASHES: dict[str, tuple[int, str]] = {
     "save_payload_fixture_schema_json": (459, "8fb42218a3db6668e8b410de83532a9bb1b75e3a06f77060ae72a90473287c9f"),
-    "save_payload_synthetic_strict_save_json": (46571, "2b2bd55ca9771b66aa6517d436990841705b9c19f682bd23bf50b18ccb1fad44"),
-    "save_payload_synthetic_cross_format_ledger_json": (1236, "1d12535c8d493180e5444801690f936b7a156ead9bea7f5659ea7028e38c98cf"),
-    "save_payload_synthetic_snapshot_payload": (35347, "57572106c7dddad0db912f636c78cd0ddaa6b0835385dce93ebc90e8b5d02785"),
+    "save_payload_synthetic_strict_save_json": (45411, "9a51eae092a67bfa26b11142b36f62fec912bbae0f0f976f36205280f89bdc31"),
+    "save_payload_synthetic_cross_format_ledger_json": (1236, "f78ed13847500d534079b99edf8c844e2d7bbda6a937a994ef4e85fd1d0e5462"),
+    "save_payload_synthetic_snapshot_payload": (35347, "afe6ec1f2496b3ac0f7d25907289f99ca6996b23775dd49adec5827d5bd994c8"),
     "save_payload_external_fixture_ledger_json": (105, "06aebcb9f3d7481fb2838ae93b4df35b8b406fc374a0aa63f3ab68be925d7b72"),
 }
 EXPECTED_SAVE_PAYLOAD_ROM_HASHES: dict[str, tuple[int, str]] = {
-    "save_payload_scenario_cross_format_ledger_json": (3809, "93d0c1f654bf79ba1bd5a002dda93ab97c181932d044580e32d7440833d5b697"),
-    "save_payload_scenario_strict_save_aggregate": (7023899, "f473e348f0ffe3d75f03708f86b2d68fc483cc679c38c2c91ce750b2718e02c2"),
+    "save_payload_scenario_cross_format_ledger_json": (3809, "d47eaef9645883c710c13df25a4d0e37c979c33b1df5435dbe08633466c89eb7"),
+    "save_payload_scenario_strict_save_aggregate": (7016186, "11dac41f7963e93bf1152eba4d2f752955ec68d10adce35ccc809f786dc428cc"),
     "save_payload_scenario_snapshot_aggregate": (212082, "ea43e25e7d9766e3875da70169f64e4cdc9f8f875a416efaeb524811dc045a62"),
 }
 

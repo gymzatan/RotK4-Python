@@ -75,6 +75,7 @@ try:
         gba_battle_project_runtime_b,
         gba_battle_apply_init_entry_active_write,
         gba_battle_apply_init_active_summary_rebuild,
+        gba_battle_clear_init_work_080bae44,
         gba_battle_clear_init_work_080baea0,
         gba_battle_init_entry_active_read_by_officer_080bb5f4,
         gba_battle_init_entry_active_write_by_officer,
@@ -100,6 +101,7 @@ except Exception:  # pragma: no cover
         gba_battle_project_runtime_b,
         gba_battle_apply_init_entry_active_write,
         gba_battle_apply_init_active_summary_rebuild,
+        gba_battle_clear_init_work_080bae44,
         gba_battle_clear_init_work_080baea0,
         gba_battle_init_entry_active_read_by_officer_080bb5f4,
         gba_battle_init_entry_active_write_by_officer,
@@ -15110,8 +15112,17 @@ def _battle_ai_officer_runtime_reset_0805cd38(state: Any, officer: Any) -> bytes
         raise ValueError('0x0805CD38 runtime reset requires a 0x1C-byte officer runtime-B record')
     start = (oid - 1) * 0x1C
     table = bytearray(bytes(table_value))
-    if bytes(record_value) != bytes(table[start:start + 0x1C]):
-        raise ValueError('0x0805CD38 officer runtime-B record/table mirrors diverged')
+    table_record = bytes(table[start:start + 0x1C])
+    if bytes(record_value) != table_record:
+        differing_offsets = tuple(
+            offset
+            for offset, (cached, central) in enumerate(zip(bytes(record_value), table_record))
+            if cached != central
+        )
+        raise ValueError(
+            f'0x0805CD38 officer {oid} runtime-B record/table mirrors diverged at '
+            f'offsets {differing_offsets}: record={bytes(record_value).hex()} table={table_record.hex()}'
+        )
     rec = bytearray(bytes(record_value))
     rec[0x0A] = 0xFF
     rec[0x0B] = 0xFF
@@ -31743,6 +31754,22 @@ def gba_battle_scene_main_loop(
             target_city_id=target_city_id_i,
         )
 
+    post_battle_init_work_clear: dict[str, Any] = {}
+    if winner_side in (0, 1):
+        if not hasattr(battle, 'battle_scene_gate_0201ce48'):
+            raise ValueError('0x0804E304 -> 0x080BAE44 requires materialized scene state 0x0201CE48')
+        scene_active_0201ce48 = int(getattr(battle, 'battle_scene_gate_0201ce48'))
+        if scene_active_0201ce48 not in (0, 1):
+            raise ValueError(
+                '0x080BA914 requires 0x0201CE48 to be 0 or 1, '
+                f'got {scene_active_0201ce48}'
+            )
+        post_battle_init_work_clear = gba_battle_clear_init_work_080bae44(
+            state,
+            battle,
+            scene_active_0201ce48=bool(scene_active_0201ce48),
+        )
+
     battle_result_presenter = _battle_scene_result_presenter_surface(
         round_count=round_count,
         action_count=len(actions),
@@ -31782,6 +31809,10 @@ def gba_battle_scene_main_loop(
     result['round_grids'] = round_grids
     result['turn_order_stopped_by_result_conversion'] = bool(turn_order_stopped)
     result['result_conversion_0804ae20'] = dict(final_result_conversion)
+    result['post_battle_init_work_clear_0804e304_080bae44'] = {
+        key: value for key, value in post_battle_init_work_clear.items()
+        if key != 'raw'
+    }
     result['native_decisive_battle_continuation_080506e4_pending'] = (
         int(final_result_conversion.get('state_after', 0xFF)) == 4
     )
