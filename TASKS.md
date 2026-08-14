@@ -30,28 +30,29 @@
 
 ## 当前迭代
 
-- 本轮连续工作组已闭合特殊势力自动外交 `0x08015E20 -> 0x0800CF40/0x0800D130 ->
-  0x0809DCCC -> 0x0809CB98 -> 0x0809CA70 -> 0x080C6478`。范围同时包含公共 COM 的
-  显式输入桥、原子化暂停/恢复、shared gameplay/UI result tail、上层 force/month 调度
-  阻断及恢复；总账相邻两项已勾选，当前为 `open=121, closed=2, total=123`。
-- ROM 直接证据固定 `0x0800D05E/0x0800D060`、`0x0800D334/0x0800D336` 对
-  `0x0809DCCC(1)` 的同步 BL，以及 `0x0809CB98 -> 0x0809CA70 -> 0x080C6478`。
-  `0x0800D028 -> 0x080A140C(0,0)` 及 `0x0800D030..0x0800D03C` 另固定自动进物的
-  前置零结果直接返回：该分支不暂停；只有实际到达 shared UI 才等待输入。shared UI 未
-  返回时不提前执行关系、同盟、result-force clear 或 wrapper return。
-- 公共 COM 保存 staged scratch/使者/target、outer planner、cadence、city buffer 和 RNG token；
-  无输入、部分输入、错误 force 或错误 RNG 均保持原暂停。完整 bundle 先在 state/RNG 副本
-  预检，aggregate pending 归零后才提交一次；恢复消费 pre-shared trace，不重跑 wrapper
-  prefix、planner、tribe decay、front gate、候选构建或已消耗 RNG。TurnManager 与 GameLoop
-  均保存 force-order index，暂停时不推进月。
-- 实际验证：low-level atomic tail 与 public/TurnManager/GameLoop focused audit 通过；完整
-  `strategic_ai_audit.py` 新增项及之前 `226` 项通过，在第 `227/228` 项仍因既有 exact
-  `0x1F8` current-battle work fixture 缺失停止；save/schema `4/4`；source-only 仍为
-  py_compile `68/68`、package import `68/68`、entrypoints `14/19`，失败五项未变化。
-- 下一连续工作组领取总账相邻的 target-slot/war integration 三项：`0x0800FF0C` 同初态同
-  RNG 模拟器逐月差分、`0x0808F630 -> 0x0808E2AC/0x0808F480` 全失败支，以及
-  `audit_active_war_slot_launch_decision_0808f1d8` 的 exact `0x1F8` fixture。三项共享 slot
-  生产/消费与战争入口依赖，不拆成单个 fixture 或单个 helper 提交。
+- 本轮先固化整部 ROM 的唯一剩余边界总账，不进入新的 gameplay helper 实现。当前总账
+  覆盖十二个工作域，包含 `122` 个开放、`2` 个已闭合、合计 `124` 个验收项；战略、年度/
+  月度、玩家命令、战争、玩家战场行动、战场 COM、日志、难度、UI/硬件、runtime/save/RNG、
+  外部策略/最终矩阵和验证/全 ROM 覆盖均在范围内，不再使用战场专项计划代替全局计划。
+- 已对非测试源码建立字面开放面扫描：当前 `85` 个 `pending=True`/`NotImplementedError`
+  marker 归属于 `44` 个源码 owner，其中 `78` 个为字面 pending，`7` 个为显式未实现守卫。
+  44 个 owner 已在 `docs/REMAINING_BOUNDARIES.md` 映射到父验收项；以后新增未登记 owner
+  或遗留过时 owner 会使 `gba_post_boundary_audit.py` 失败。
+- 已补登记已执行非战争 COM 主链中的条件 helper/callback/mode 边界：`0x080109B0`、
+  `0x08018798`、`0x080942D4`、`0x0800DB3C`、`0x080AC954`、`0x080C152C`、
+  `0x08012968`、`0x08008B60`。这只登记仍需可达性/返回/mutation 证明的下层，不把已闭合
+  的 `0x0801A3A2 -> 0x08019FA8` 主调度链整体重开。
+- 本轮验收重点是总账结构、源码 owner 双向映射、文档入口一致性、Python 编译和禁入文件；
+  不因建立清单而勾选任何尚未取得 ROM/运行时证据、实现和回归的 gameplay 项。
+- 实际验证：总账结构 `122/2/124` 与源码开放面 `85/44/44` 通过；tracked Python
+  compile `110/110`；manual parity `6/6`；emulator diff ledger `6/6` 且 reopened
+  boundaries `0`；package reproducibility `4/4`；source-only 保持 expected exit `1`、
+  py_compile/import `68/68`、entrypoints `14/19`。综合 post-boundary 审计为 expected
+  `ok=False, issues=8`，八类问题均已在总账登记，没有新增 source-owner 归属问题。
+- 总账固化后，下一连续实现工作组仍是共享 slot/战争入口依赖的三项：`0x0800FF0C`
+  同初态同 RNG 模拟器逐月差分、`0x0808F630 -> 0x0808E2AC/0x0808F480` 全失败支，
+  以及 `audit_active_war_slot_launch_decision_0808f1d8` 的 exact `0x1F8` fixture；不会把
+  第三项拆成一次独立交付。
 
 ## 协作仓库状态
 
@@ -624,7 +625,7 @@ force target planner 0x0800FF0C: OK
 runtime city-buffer tail 0x08019FA8/0x08012968: OK
 legacy faithful-COM policy exclusions: OK
 alliance candidate head preappend 0x0801AA80: OK
-strategic audit: current full entry stops after 225 OK at item 226/227 because active-war fixture lacks exact 0x1F8-byte 0x0200F450 work
+strategic audit: current full entry stops after 226 OK at item 227/228 because active-war fixture lacks exact 0x1F8-byte 0x0200F450 work
 strategic smoke: problem_count 0
 battle selected/occupied/primary/enemy-menu/seven-handler ROM/body/BL/caller/native-return/raw-diff focused audit: OK
 battle 11 primary wrapper complete-body/BL/caller/nested-table/native-return/executable-state-diff focused audit: OK
@@ -692,7 +693,7 @@ target-slot long-run (--target-slots): OK, scenarios=6 months=216 entries=4 expe
 all-scenario turn regression (--forbid-rom): OK, scenarios=6 months=72 entries=5 expected=5/5; RNG calls=154471; manifest=4ffc04ef20842a41357684fcbd45f552be34a34570f6e43ffd735e27fd7e14cd
 all-scenario full-game regression: FAILED, completed=0/6, max_months=600
 tracked Python in-memory compile: 110/110
-strategic audit: FAILED after 225 OK; item 226/227 audit_active_war_slot_launch_decision_0808f1d8 lacks exact 0x1F8-byte 0x0200F450 fixture (got 0 bytes); no zero-fill/fallback added
+strategic audit: FAILED after 226 OK; item 227/228 audit_active_war_slot_launch_decision_0808f1d8 lacks exact 0x1F8-byte 0x0200F450 fixture (got 0 bytes); no zero-fill/fallback added
 ```
 
 当前实际结果：`0x08057F54` manual support BF7D8 取消/继续/全取消/选城、linked group
@@ -708,9 +709,9 @@ no-city、selected-city、support/result、人工取消和 supply apply 逐类 m
   self-root direct-bit20 stable-head invariant 的 caller/writer/deployment/Unicorn matrix 也为
   `OK`；battle gameplay 113 项连续全部通过；war launch matrix `checked=210`；strict
 save/schema `4/4`；四语言 interactive flow 与 battle save/load `OK`；tracked Python
-  compile `110/110`；package reproducibility `4/4`，zip size `3235585`，SHA-256
-  `e7b6f2dd63f3dffd17509d7a4ed812256e3b2343428bdf46718b51262cc53fac`，manifest
-  `2ec6cdc8a0c70f84537d58fe1b8e077eccfcb2b96ee5d08bd06a9a96b62784f9`。
+  compile `110/110`；package reproducibility `4/4`，zip size `3248952`，SHA-256
+  `6f7c60a18895929b5202ddf2f214be71b08ba0ab4f9f7a1309f60ca616be16b5`，manifest
+  `1613f0c217e4be2e8ef5c531527828ddea3d5802451366e09ea27fbde9045aa8`。
 Q09 以显式 `0x0803E8EC` 五格约束通过：command cases `11/11`，scene actions `30`，
 attacks `1`、moves `1`，action counts 为 defection `1`、attack `1`、move `1`、wait
 `27`。无约束夹具的零攻击已由 `0x08025BC0` 敌邻接数低者优先原生分支解释。source-only
@@ -743,7 +744,7 @@ RNG/战场生成状态的既有顺序依赖；本轮未修改该目标链，也�
 tracked forbidden files: 0
 tracked generated/junk directories: 0
 CSV game data audit: OK, entries=32, six scenarios
-package manifest regression: OK, scripts=68, expected=4/4; zip_size=3235585; zip_sha256=e7b6f2dd63f3dffd17509d7a4ed812256e3b2343428bdf46718b51262cc53fac; manifest=2ec6cdc8a0c70f84537d58fe1b8e077eccfcb2b96ee5d08bd06a9a96b62784f9
+package manifest regression: OK, scripts=68, expected=4/4; zip_size=3248952; zip_sha256=6f7c60a18895929b5202ddf2f214be71b08ba0ab4f9f7a1309f60ca616be16b5; manifest=1613f0c217e4be2e8ef5c531527828ddea3d5802451366e09ea27fbde9045aa8
 source-only py_compile: 68/68
 source-only package import: 68/68
 source-only entrypoints: 14/19

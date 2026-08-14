@@ -157,7 +157,7 @@ runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture �
 `0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
 100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
 occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
-当前 battle 结果为 `113/113`。strategic full entry 本轮通过前 `225` 项后停在第 `226/227`
+当前 battle 结果为 `113/113`。strategic full entry 当前通过前 `226` 项后停在第 `227/228`
 项 `audit_active_war_slot_launch_decision_0808f1d8`：夹具没有物化 exact `0x1F8` bytes
 `0x0200F450` current-battle work；严格实现拒绝长度 `0`，不得补零掩盖。candidate/move-contact fixture
 新增固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造候选顺序、
@@ -667,9 +667,9 @@ exact `0x1F8`，短块不得被补零。回归同时把两个 legacy Optional �
 当前基线：save/schema `4/4`；source-only py_compile `68/68`、package import
 `68/68`、entrypoints `14/19`。剩余五项需要本地 fixture 或仍有既有
 期望边界；source-only 入口总返回码仍为 `1`。package reproducibility `4/4`，zip size
-`3235585`、SHA-256
-`e7b6f2dd63f3dffd17509d7a4ed812256e3b2343428bdf46718b51262cc53fac`、manifest
-`2ec6cdc8a0c70f84537d58fe1b8e077eccfcb2b96ee5d08bd06a9a96b62784f9`。
+`3248952`、SHA-256
+`6f7c60a18895929b5202ddf2f214be71b08ba0ab4f9f7a1309f60ca616be16b5`、manifest
+`1613f0c217e4be2e8ef5c531527828ddea3d5802451366e09ea27fbde9045aa8`。
 `battle_ui_audit.py` 仍在简中 direct-wrapper `fire_stratagem` 的完整顺序夹具失败；
 `war_flow_ui_audit.py` 另在简中 `war_launch_result` 的
 `battle_resource_surface.terrain_summary.initial_weather_seed_pending` 失败；
@@ -746,3 +746,14 @@ stage 前审查每个结果。
 `docs/REMAINING_BOUNDARIES.md` 是唯一剩余边界总账，`TASKS.md` 是当前迭代与实际验证
 结果的唯一 baseline。验证结果改变时替换 `TASKS.md` 中旧的当前结果，不要在本文件
 追加带日期的测试历史，也不得用测试计数覆盖总账中的开放边界。
+
+总账结构和源码开放面 owner 映射可单独验证：
+
+```powershell
+python -S -c "import gba_post_boundary_audit as a; l=a.remaining_boundary_ledger_surface(); s=a.source_pending_marker_ownership_surface(); print(l['ok'], l['open_count'], l['closed_count'], l['total_count']); print(s['ok'], s['marker_count'], s['owner_count'], s['mapped_owner_count'], s['kind_counts'])"
+```
+
+当前应得到总账 `True 122 2 124`，源码归属 `True 85 44 44`，marker 分类为
+`literal_pending_true=78`、`not_implemented_error=7`。这里的通过只证明每个字面开放 owner
+已经登记，不证明父 gameplay/UI 边界闭合；删除或新增源码 marker 时必须同步修改总账，
+不能靠排除源码文件或改名绕过。

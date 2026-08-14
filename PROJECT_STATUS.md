@@ -360,9 +360,11 @@ runtime 结果。
 
 整部 ROM 的完整、可勾选剩余边界只维护在
 [`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md)。本节保留各子系统证据摘要，
-不能替代总账，也不能把旧 `post_boundary` 或 `boundary_count=0` 口径当成完成证明。当前
-总账当前为 `121` 个开放、`2` 个已闭合验收项，并以六条全 ROM 覆盖/未知消除门禁防止未分类区域成为计划外
-工作；详细清单只维护在 `docs/REMAINING_BOUNDARIES.md`。
+不能替代总账，也不能把旧 `post_boundary` 或 `boundary_count=0` 口径当成完成证明。
+总账当前为 `122` 个开放、`2` 个已闭合验收项，并以六条全 ROM 覆盖/未知消除门禁防止未分类区域成为计划外
+工作。非测试源码当前 `85` 个字面 pending/显式未实现 marker 已归并为 `44` 个 owner，
+全部映射到总账父项并由 `gba_post_boundary_audit.py` 双向检查；详细清单和 owner 归属只维护在
+`docs/REMAINING_BOUNDARIES.md`。
 
 特别需要纠正的是：开放范围不只包括 target planner、中立事件和战场 COM；玩家战略命令
 集成、战争结算、runtime/save/RNG、UI/硬件和音频呈现也都在总账中保持开放。但
@@ -1013,7 +1015,7 @@ surface 存在，faithful 公共路径不调用其中的非战争策略。
 
 本轮实际 focused 结果：
 
-- ROM-anchored strategic audit：本轮通过前 `225` 项后停在第 `226/227` 项
+- ROM-anchored strategic audit：当前通过前 `226` 项后停在第 `227/228` 项
   `audit_active_war_slot_launch_decision_0808f1d8`；fixture 缺 exact `0x1F8` bytes
   `0x0200F450` current-battle work，严格 `0x080969F0` 前置条件拒绝长度 `0`。该红项
   不属于当前自动突击边界，也未用补零或 fallback 绕过。
@@ -1224,9 +1226,9 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   本轮未添加默认天气或清 pending 的 fallback。该审计在进入其他语言前停止，不能宣称
   四语言战争入口全绿。
 - 68 个根级脚本的 source py_compile 和 package import 均通过；package manifest
-  `scripts=68, expected=4/4`，deterministic zip 为 `3235585` bytes /
-  `e7b6f2dd63f3dffd17509d7a4ed812256e3b2343428bdf46718b51262cc53fac`，manifest 为
-  `2ec6cdc8a0c70f84537d58fe1b8e077eccfcb2b96ee5d08bd06a9a96b62784f9`。
+  `scripts=68, expected=4/4`，deterministic zip 为 `3248952` bytes /
+  `6f7c60a18895929b5202ddf2f214be71b08ba0ab4f9f7a1309f60ca616be16b5`，manifest 为
+  `1613f0c217e4be2e8ef5c531527828ddea3d5802451366e09ea27fbde9045aa8`。
 - source-only entrypoint 当前完整矩阵为 `14/19`，manifest 为
   `9aaf5d5577b94d04fbb94390a1fef9f8db7e30e7279b77edc4c71f2e41322455`；
   synthetic package import 为 `68/68`；entrypoint matrix actual size/hash 为

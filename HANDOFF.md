@@ -71,6 +71,12 @@ git log -3 --oneline --decorate
 - 文档只保留当前状态，不写变更历史、版本号或数字优先级标签；协作文档尽量使用中文。
 - `docs/REMAINING_BOUNDARIES.md` 是唯一剩余边界总账。任何工作开始前必须归入其中
   一个未勾选项；新发现先登记再实现，不得直接插入计划外闭合工作。
+- 总账的十二个工作域与“全 ROM 覆盖与未知边界消除”构成封闭上位集合。当前为
+  `122` 个开放、`2` 个已闭合验收项；未分类地址先作为覆盖审计的子项，只有证据证明
+  分类错误时才先修正总账，不能临时增加总账之外的交付。
+- 非测试源码的字面 pending/显式未实现基线为 `85` 个 marker、`44` 个 owner；owner 与
+  父边界的完整映射在总账“源码开放面与总账归属”一节，新增未登记或过时映射会使
+  `gba_post_boundary_audit.py` 失败。
 - 连续处理有共同依赖的工作组，在工作组闭合时统一回归、更新文档和提交；不要为单个
   小 helper 反复打包。
 
@@ -171,8 +177,9 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
 
 ## 下一项工作
 
-下一轮不要直接挑一个零散 battle helper。先阅读 `docs/REMAINING_BOUNDARIES.md`，从其中
-领取有共同依赖的连续工作组。特殊势力自动外交
+下一轮不要直接挑一个零散 battle helper，也不要只按战场专项计划工作。先阅读
+`docs/REMAINING_BOUNDARIES.md` 的全部十二个工作域、源码 owner 映射和全 ROM 覆盖门禁，
+再从未勾选项领取有共同依赖的连续工作组。特殊势力自动外交
 `0x08015E20 -> 0x0800CF40/0x0800D130 -> 0x0809DCCC -> 0x0809CB98 ->
 0x0809CA70 -> 0x080C6478` 的显式输入、原子暂停/恢复和 force/month continuation 已闭合。
 自动进物必须先走 `0x0800D028 -> 0x080A140C(0,0)`；零结果按
@@ -411,9 +418,9 @@ four-language battle save/load audit: OK
 four-language battle interactive flow audit: OK
 tracked Python compile: 110/110 OK
 package reproducibility regression: 4/4 OK
-  zip size=3235585
-  sha256=e7b6f2dd63f3dffd17509d7a4ed812256e3b2343428bdf46718b51262cc53fac
-  manifest=2ec6cdc8a0c70f84537d58fe1b8e077eccfcb2b96ee5d08bd06a9a96b62784f9
+  zip size=3248952
+  sha256=6f7c60a18895929b5202ddf2f214be71b08ba0ab4f9f7a1309f60ca616be16b5
+  manifest=1613f0c217e4be2e8ef5c531527828ddea3d5802451366e09ea27fbde9045aa8
 gba_battle_ai_regression.py: OK
   command cases=11/11, scene actions=30, attacks=1, moves=1
   expected entries=6/6, manifest=af9c8be63ed45cf925c3aa08d8915900e64d7fdc84dc03a95905e826939a3e25

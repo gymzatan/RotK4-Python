@@ -22,6 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
+import ast
 import importlib
 import os
 import re
@@ -263,6 +264,171 @@ def current_remaining_boundary_count(root: str | Path | None = None) -> int:
     return int(surface.get("open_count", 0))
 
 
+_SOURCE_PENDING_OWNER_SECTION = "源码开放面与总账归属"
+_SOURCE_PENDING_OWNER_TOKEN_RE = re.compile(
+    r"`(?P<token>[A-Za-z0-9_./-]+\.py::[A-Za-z0-9_<>]+)`"
+)
+
+
+class _SourcePendingMarkerVisitor(ast.NodeVisitor):
+    """Collect literal open-boundary markers with their nearest source owner."""
+
+    def __init__(self, relative_path: str) -> None:
+        self.relative_path = str(relative_path)
+        self.owner_stack: list[str] = []
+        self.markers: list[dict[str, Any]] = []
+
+    def _visit_owner(self, node: ast.AST, name: str) -> None:
+        self.owner_stack.append(str(name))
+        self.generic_visit(node)
+        self.owner_stack.pop()
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:  # noqa: N802
+        self._visit_owner(node, node.name)
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:  # noqa: N802
+        self._visit_owner(node, node.name)
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:  # noqa: N802
+        self._visit_owner(node, node.name)
+
+    def _append(self, node: ast.AST, kind: str, marker: str) -> None:
+        owner = self.owner_stack[-1] if self.owner_stack else "<module>"
+        self.markers.append(
+            {
+                "path": self.relative_path,
+                "line": int(getattr(node, "lineno", 0)),
+                "kind": str(kind),
+                "marker": str(marker),
+                "owner": str(owner),
+                "owner_token": f"{self.relative_path}::{owner}",
+            }
+        )
+
+    @staticmethod
+    def _target_name(target: ast.AST) -> str:
+        if isinstance(target, ast.Name):
+            return str(target.id)
+        if isinstance(target, ast.Attribute):
+            return str(target.attr)
+        return ""
+
+    def visit_Assign(self, node: ast.Assign) -> None:  # noqa: N802
+        for target in node.targets:
+            name = self._target_name(target)
+            if (
+                "pending" in name.casefold()
+                and isinstance(node.value, ast.Constant)
+                and node.value.value is True
+            ):
+                self._append(node, "literal_pending_true", name)
+        self.generic_visit(node)
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:  # noqa: N802
+        name = self._target_name(node.target)
+        if (
+            "pending" in name.casefold()
+            and isinstance(node.value, ast.Constant)
+            and node.value.value is True
+        ):
+            self._append(node, "literal_pending_true", name)
+        self.generic_visit(node)
+
+    def visit_Raise(self, node: ast.Raise) -> None:  # noqa: N802
+        call = node.exc
+        if (
+            isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Name)
+            and call.func.id == "NotImplementedError"
+        ):
+            self._append(node, "not_implemented_error", "NotImplementedError")
+        self.generic_visit(node)
+
+
+def _source_pending_owner_tokens_from_ledger(ledger_text: str) -> tuple[str, ...]:
+    heading = f"## {_SOURCE_PENDING_OWNER_SECTION}"
+    start = ledger_text.find(heading)
+    if start < 0:
+        return ()
+    section_text = ledger_text[start + len(heading):]
+    next_heading = re.search(r"^## ", section_text, flags=re.MULTILINE)
+    if next_heading is not None:
+        section_text = section_text[:next_heading.start()]
+    return tuple(sorted(set(
+        match.group("token") for match in _SOURCE_PENDING_OWNER_TOKEN_RE.finditer(section_text)
+    )))
+
+
+def source_pending_marker_ownership_surface(root: str | Path | None = None) -> dict[str, Any]:
+    """Map every literal source pending/NotImplemented marker to the boundary ledger.
+
+    Audit and regression programs are consumers of these markers, not gameplay
+    owners, so they are deliberately excluded.  Conditional expressions that do
+    not literally open a boundary remain covered by the broader public-entry and
+    runtime-surface checks in the ledger.
+    """
+
+    root_path = _root_dir() if root is None else Path(root).resolve()
+    markers: list[dict[str, Any]] = []
+    parse_errors: list[str] = []
+    for source_path in sorted(root_path.rglob("*.py")):
+        try:
+            relative = source_path.relative_to(root_path)
+        except ValueError:
+            continue
+        if any(
+            part in {".git", ".tox", ".venv", "__pycache__", "build", "dist", "env", "venv"}
+            for part in relative.parts
+        ):
+            continue
+        name = source_path.name
+        if (
+            name == "gba_post_boundary_audit.py"
+            or name.endswith("_audit.py")
+            or name.endswith("_regression.py")
+            or name.endswith("_verify.py")
+        ):
+            continue
+        relative_text = relative.as_posix()
+        try:
+            tree = ast.parse(source_path.read_text(encoding="utf-8-sig"), filename=relative_text)
+        except Exception as exc:
+            parse_errors.append(f"{relative_text}: {exc!r}")
+            continue
+        visitor = _SourcePendingMarkerVisitor(relative_text)
+        visitor.visit(tree)
+        markers.extend(visitor.markers)
+
+    owner_tokens = tuple(sorted(set(str(row["owner_token"]) for row in markers)))
+    ledger_path = root_path / REMAINING_BOUNDARY_LEDGER_PATH
+    ledger_text = ledger_path.read_text(encoding="utf-8") if ledger_path.is_file() else ""
+    mapped_tokens = _source_pending_owner_tokens_from_ledger(ledger_text)
+    missing_tokens = tuple(sorted(set(owner_tokens) - set(mapped_tokens)))
+    stale_tokens = tuple(sorted(set(mapped_tokens) - set(owner_tokens)))
+    kind_counts: dict[str, int] = {}
+    for row in markers:
+        kind = str(row["kind"])
+        kind_counts[kind] = int(kind_counts.get(kind, 0)) + 1
+    errors = tuple(parse_errors) + tuple(
+        f"unmapped source pending owner: {token}" for token in missing_tokens
+    ) + tuple(
+        f"stale source pending owner mapping: {token}" for token in stale_tokens
+    )
+    return {
+        "ok": not errors,
+        "marker_count": len(markers),
+        "owner_count": len(owner_tokens),
+        "mapped_owner_count": len(mapped_tokens),
+        "kind_counts": dict(sorted(kind_counts.items())),
+        "owner_tokens": owner_tokens,
+        "mapped_owner_tokens": mapped_tokens,
+        "missing_owner_tokens": missing_tokens,
+        "stale_owner_tokens": stale_tokens,
+        "errors": errors,
+        "markers": tuple(markers),
+    }
+
+
 def _pending_true_paths(value: Any, *, path: str = "root") -> tuple[str, ...]:
     """Return recursive paths for boundary-level ``*_pending=True`` flags.
 
@@ -406,6 +572,19 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
                 "boundaries",
                 "authoritative whole-ROM boundary ledger is invalid",
                 detail=str(tuple(ledger.get("errors", ()) or ())),
+            )
+        )
+
+    source_pending_ownership = source_pending_marker_ownership_surface(root_path)
+    checks["source_pending_ownership"] = {
+        key: value for key, value in source_pending_ownership.items() if key != "markers"
+    }
+    if not bool(source_pending_ownership.get("ok", False)):
+        issues.append(
+            GbaPostBoundaryAuditIssue(
+                "source_pending_ownership",
+                "literal source pending/NotImplemented owners are not fully mapped to the ledger",
+                detail=str(tuple(source_pending_ownership.get("errors", ()) or ())),
             )
         )
 
@@ -919,6 +1098,15 @@ def describe_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mappin
             f"open={boundary.get('open_count', '?')} closed={boundary.get('closed_count', '?')} "
             f"total={boundary.get('total_count', '?')}"
         )
+    source_ownership = dict(checks.get("source_pending_ownership", {}) or {})
+    if source_ownership:
+        kind_counts = dict(source_ownership.get("kind_counts", {}) or {})
+        lines.append(
+            f"  source pending ownership: markers={source_ownership.get('marker_count', '?')} "
+            f"owners={source_ownership.get('mapped_owner_count', '?')}/{source_ownership.get('owner_count', '?')} "
+            f"literal_true={kind_counts.get('literal_pending_true', '?')} "
+            f"not_implemented={kind_counts.get('not_implemented_error', '?')}"
+        )
     save = dict(checks.get("strict_save_version", {}) or {})
     if save:
         lines.append(f"  strict save schema: v{save.get('strict_save_version', '?')}")
@@ -1204,6 +1392,7 @@ __all__ = [
     "GbaPostBoundaryAuditReport",
     "remaining_boundary_ledger_surface",
     "current_remaining_boundary_count",
+    "source_pending_marker_ownership_surface",
     "run_gba_post_boundary_audit",
     "describe_gba_post_boundary_audit",
     "format_gba_post_boundary_audit",

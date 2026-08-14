@@ -209,7 +209,7 @@ EMULATOR_DIFF_LEDGER_ROWS: tuple[dict[str, Any], ...] = (
 )
 
 EXPECTED_EMULATOR_DIFF_LEDGER_HASHES: dict[str, tuple[int, str]] = {
-    "emulator_diff_boundary_policy_json": (235, "3da937989e78d78028e0e5fcdeb1c738ce86a352eea4a942175b7719abd5afcd"),
+    "emulator_diff_boundary_policy_json": (235, "387b2e001206fd7c0200e1dd412e23b669e810f992d9da05e4d7b5edbf6f6091"),
     "emulator_diff_external_inventory_json": (549, "14985b913b1d5a1ad79a868ca36f2de8106d8d2cc49b803e759a390e0212d8e1"),
     "emulator_diff_fixture_directories_json": (821, "c6eba03507e7769a38abe9d7258145ee0aceccc4593d5c8d4ca143408b6424db"),
     "emulator_diff_import_schema_json": (629, "e373e724bbe79598f269a438852c34d9f7a8a697c9f76cad7ac1bb790fbf8bd8"),
