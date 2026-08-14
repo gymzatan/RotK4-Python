@@ -317,7 +317,8 @@ Child-B `0x080109B0` is executable as a ROM scan shell: it computes the
 walks the current-force city chain through `0x08060A40`/`0x080A821C`, gates on
 selected-special, blocked city, resident count, two `0x08071468(threshold)`
 calls, and `0x0200E2D8 + city*0x22 + 0x12 > 0x2000`, then calls decoded
-`0x080108DC(city)`. `0x080108DC` executes actor selection through
+`0x080108DC(city)` unconditionally when the branch is reached; there is no
+production execution switch. `0x080108DC` executes actor selection through
 `0x08010814` and target building through
 `0x0800DC88(city, 3, 0x10, 0x14, 1, 0x020106A8)`. Recruit resolve
 `0x0809A560(target, actor, 0, 0, 0)` is executable through the mole flag,
@@ -526,9 +527,10 @@ through `0x080AA890`, stamps the actor timed manufacture task through
 `0x0801C87C(actor, 5, months)`, and subtracts gold through `0x080A8608`. The
 shared `0x0800AD5C(count, attr_index, officer_list)` officer-attribute sum
 helper is executable: it consumes exactly `count` halfword officer IDs, scores
-each through `0x08008B60`, supports modes `0..4`, simple high modes
-`0x12..0x21`, special high modes `0x22/0x23`, and simple high modes
-`0x24..0x29`, and returns the low halfword of the accumulated score. Modes
+each through `0x08008B60`, supports the complete ROM dispatcher `0x00..0x31`,
+and returns the low halfword of the accumulated score. The implementation locks
+the low table `0x081E179C`, high table `0x081E17E0`, and direct modes
+`0x2F/0x30/0x31`; out-of-range modes return zero. Modes
 `0x22` and `0x23` execute the ROM bit-or-item rule: runtime-A capability bit
 19/20, or `0x0805FF2C(officer, 0x22/0x23)` returning nonzero. The item-effect
 scan path is executable through `0x080074AC`, `0x0805F9A8`, and `0x0805FE94`.
@@ -596,9 +598,12 @@ recording an apply call. `0x080942D4` consumes two `0x08071500(10) + 6` seeds,
 applies the people-loyalty penalty through `0x080CBB6C` and `0x080A90B4`,
 recomputes sanzoku and toboku through `0x080710D8`, subtracts gold, food, and
 population with floor-at-zero helpers, adds city soldiers with static-city cap
-and force-summary sync, keeps the selected-special presenter as a native UI
-boundary, then sets the actor `0x4000` action flag and city runtime
-`+0x56 |= 0x0400`. The `0x08098B84` validator executes the ROM gates for the
+and force-summary sync, then sets the actor `0x4000` action flag and city runtime
+`+0x56 |= 0x0400`. Its selected-special completion branch executes
+`0x080AA960 -> 0x080A8724 -> 0x0807F5B0 -> 0x080B1540`, formats reference
+texts `865/1311` through work buffer `0x0201059C`, and emits the matching
+`strategic_conscript_completed` player-visible event. This closes only that
+exact completion path. The `0x08098B84` validator executes the ROM gates for the
 monthly city flag `0x0400`, gold and food minimums, garrison versus population,
 and population floor; failure UI calls through `0x0807F5B0`/`0x08018EC4` and
 the selected-special tail `0x080B15D0` are recorded as native call-plan
@@ -644,16 +649,19 @@ special-force gate also reads `0x0201351D + force`. The
 `0x0801A930` precheck walks the force city chain through
 `0x08060A40`/`0x080A821C` and calls decoded `0x0801A8D0(city)`, which walks
 `0x080A827C`/`0x08006880` officer chains and returns zero when any officer
-fails `0x08008E84`. After those gates, `0x08012968` scans city bytes `0..0x2A`
-through `0x080A8960` and `0x080AA790` to build a local city buffer.
-`0x080AC954` is executable when the explicit `0x0201C708`
-halfword table is supplied: it writes `0x0201059A = 0xFFFF`, calls the
+fails `0x08008E84`. After those gates, `0x08012968` requires the exact
+caller-materialized `0x0200E890`, scans city bytes `0..0x2A` through
+`0x080A8960` and `0x080AA790`, executes all 43 `0x080AC5C4` score writes, and
+builds the local city buffer. Missing work is rejected instead of replaced with
+zeros. `0x080AC954` consumes the generated `0x0201C708` halfword table, writes
+`0x0201059A = 0xFFFF`, calls the
 `0x080AC604` callback through `0x080CBB38`, stages scores in `0x020101BA`, and
 uses `0x080AC62C` for mode `0` descending order or `0x080AC7C0` for nonzero
-ascending order. `0x080AC5C4` is executable when the explicit `0x0200E890`
-city-category work table is supplied: accepted cities write
+ascending order. Accepted cities write
 `(((row+0x0A) << 8) + 4 - (row+0x08)) & 0xFFFF` into `0x0201C708[city]`,
-and rejected cities write zero. `0x0801256C` is decoded as the per-city COM
+and rejected cities write zero. The old sorted-buffer and prebuilt-score-table
+injection routes have been removed; the live dispatcher sorts and calls
+`0x0801256C` for every sorted city. `0x0801256C` is decoded as the per-city COM
 transfer planning surface: it gates on `0x080D058C(0x20, city)`, the
 `0x08071500(4)` random check, scans same-owner unblocked neighbor slots through
 `0x080AAACC`, `0x080A8960`, `0x080AA790`, and decoded `0x080ABC34`

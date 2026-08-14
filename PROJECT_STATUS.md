@@ -57,15 +57,15 @@
 | CITY 四领域 policy editor | 在声明 editor 范围内闭合 | 开发、治水、商业、技术的投资/武将编辑 | COM 和外部策略如何选择领域 |
 | 年度经济与定时工作 | 已实现并有覆盖 | annual processor 和任务完成路径 | 完整事件呈现和难度盘点 |
 | 外交与计略命令 | 许多 command path 局部闭合 | native-address packet 和可执行命令面 | 完整 COM planner 和全部 presentation state machine |
-| 战略 COM 非战争 turn | 在声明调用链范围内闭合 | `0x0801A3A2 -> 0x08019FA8` 连续执行 city-buffer 两次 dispatch、`0x08011BE8` 四 child 和 `0x0801A084 -> 0x08018798..0x08018E96`；特殊势力自动外交具备 wrapper-prefix 零结果直返、显式 selector/presenter 输入、原子暂停/恢复和 force/month continuation，恢复不重放 prefix/RNG；faithful 公共入口不调用 legacy 非战争 `_decide_*` | target-slot 模拟器差分和独立事件属于各自上层边界；通用外交 UI/硬件对等仍在 UI 工作域 |
-| 战略 COM war launch chain | 在 selector 声明范围内闭合 | target-slot caller/cadence、准确 RNG/gate、BizHawk 逐月差分、`0x0808F630` 全失败矩阵、shared `0x0808E2F0`、target/source city 与 formation staging | 独立事件、势力生命周期和其余战略 COM 条件 helper |
+| 战略 COM 非战争 turn | 在实际 caller 调用链范围内闭合 | `0x0801A3A2 -> 0x08019FA8` 连续执行 city-buffer 两次 dispatch、`0x08011BE8` 四 child 和 `0x0801A084 -> 0x08018798..0x08018E96`；`0x080109B0/0x080942D4/0x0800DB3C/0x080AC954/0x080C152C/0x08012968/0x08008B60` 的实际 caller/mode 已收口，`0x080942D4` 生成准确 completion event；特殊势力自动外交具备原子暂停/恢复；faithful 公共入口不调用 legacy 非战争 `_decide_*` | 独立事件和势力生命周期属于各自上层边界；通用 callback、外交 UI/硬件对等仍在对应工作域 |
+| 战略 COM war launch chain | 在 selector 声明范围内闭合 | target-slot caller/cadence、准确 RNG/gate、BizHawk 逐月差分、`0x0808F630` 全失败矩阵、shared `0x0808E2F0`、target/source city 与 formation staging | 独立事件和势力生命周期 |
 | 中立/空城 COM 行为 | caller 分类闭合、事件实现仍开放 | 普通 COM 调动和跨归属登用均排除中立/空城；七个 owner-transfer caller 已按事件族分类；旧 guessed fallback 已禁用 | 独立事件本体、长期可见事件日志与完整 target/war 驱动 |
 | 战斗 terrain/init/route/move | 已实现并有回归覆盖 | 可玩 tactical map、移动、显式可选接触确认与目标选择 | mid-step 接触 UI 时点和每个 transient state 的模拟器对等 |
 | 战斗命令与结算 | 已实现并有回归覆盖 | 攻击、计略、工程、精确攻门、撤退、结算 | 其余 handler 的完整地址覆盖 |
 | 战场 COM | 根行动优先级已闭合、下层评分仍开放 | `SET_TURNTBL`、mode/readiness 初始化、fresh blocked-city `0x080AA790 -> 0x080414EC -> 0x080476C0` raw 恢复、`0x0804C818` input/委任桥接、`0x0804C3FC` 玩家 wrapper、`0x08040340/0x0804C088/0x0804AF68` 选择与整轮结束、`0x0804C00C/0x0804C200` selected-step/widget、`0x0804BC0C/0x0804BC54/0x0804BD64/0x0804BD8C` occupied/target bridge、`0x0803090C/0x0802F7B4` 移动/接触 (occupancy deployed units only) 及 action-end、`0x0802BF6C` 攻门、`0x08032EF0` primary-menu dispatcher及其 11 个顶层 wrapper、落雷玩家/COM 共用 apply、`0x0802C85C` enemy-target dispatcher及其全部七个 handler、高层决斗 `0x08046C14 -> 0x0802B300` draw/普通 E788/category-7 结果桥、`0x08026A84 -> 0x08024984 -> 0x08023EC4 -> 0x0802AA98` 自动单挑完整评分/RNG/显式 challenge 桥、`0x0805E788` direct-caller `(0,0)/(1,0)/(1,1)` apply 与通常/突撃/一斉/弩射/火矢/発石/誤撃/落石击破、`0x08026944` shared attack 的一斉/rebuild/move/normal/失败分流、ordinary self-root direct bit `0x20` 已证明在稳定行动态必为 mode head、`0x08058EE8 -> 0x0805815C -> 0x08057AA8 -> 0x08057A20` class `1/2/3/4/5` 人工取消/选城/通用无城 apply、dynamic→single/tag-`0x0A`/no-city mixed successor、同一 saved-next root 的 preflight/commit live family 重分派及 bit20 当前 mode→自动/委任或人工 non-primary support→result 连续链、`0x0805DC8E/0x0805D8B4 -> 0x0805DBFC` ordinary-root 手动/自动多候选继任及 `0x08058064` 多次提示/fresh-head 父循环、`0x0805DAC4 -> 0x080BFE8C -> 0x080BFAB8 -> 0x080BFF08 -> 0x0805DD80 -> 0x0805DBFC` linked-root 手动/自动可见继任、既有同模式后继与 bit/init/fresh-head 重建、`0x0200FDD8` 零/任意非零 DBFC 门和两个 caller-owned owner scope、resource-carry、`0x08023780` 稳定候选顺序、`0x08022FA8` 三 precheck/class-primary 分流/五 ladder 与 `0x08027B3C` wait-readiness tail、`0x0805DBFC` count==0 零 active candidate 已判定为原生错误状态、officer runtime-B record/table 镜像同步、appear-bushou active-head/兵力投影同步、`0x080588EC` 待機武将退却、TAIKI 与结果转换已接入并有 ROM fixture | 出阵 editor、决战 continuation、其余 move/target scoring、计略目标与完整撤退/RNG 对等 |
 | Save/load 与 RNG continuation | 已实现并有回归覆盖 | runtime save/load 和 RNG seed 恢复 | 完整卡带 storage/UI 对等 |
 | 文本/localization/UI presenter | 已实现且许多局部闭合 | 多语言 runtime 和许多已解码 presenter helper | 完整 frame/input/DMA/VRAM 等价 |
-| 玩家可见事件日志 | 子系统级开放 | 部分 annual 和 strategic event 已记录 | 全部可见事件、干净 schema、无诊断泄漏 |
+| 玩家可见事件日志 | 子系统级开放 | 部分 annual/strategic event 与 `strategic_conscript_completed` 已记录 | 全部其余可见事件、干净 schema、无诊断泄漏 |
 | 难度行为 | 部分实现 | difficulty byte 影响部分经济/训练路径 | 完整通常/上级行为盘点与比较 |
 | 自动策略比较 | 工具已实现 | 每势力 Markdown/JSON 和 summary generation | AI 与日志闭合后的完整剧本矩阵 |
 | 整部 ROM 重建 | 开放 | 已有大量地址覆盖 | 多个 planner、presenter、UI、battle AI 和 transient state path |
@@ -89,7 +89,32 @@
 
 排除项：
 
-- 这里只闭合 orchestration boundary，不闭合内部 COM planner。
+- 这里只说明公共入口；内部已闭合范围见下一节，独立事件和势力生命周期仍开放。
+
+### 非战争 COM 实际条件调用链
+
+范围：
+
+- `0x08011BE8 -> 0x080109B0 -> 0x080108DC` 自动执行招募 child。
+- `0x0801A084 -> 0x08018798..0x08018E96` 到达 planner epilogue。
+- `0x080942D4` 完整 apply 与 selected-special completion event。
+- `0x0800DB3C`、`0x080AC954` 的所有实际 caller/callback/mode。
+- `0x080C152C -> 0x080C126C` 的 mode `0/1`、43 城写回。
+- `0x08012968` 的 exact `0x0200E890`、43 城 score、sort、逐城 process 链。
+- `0x08008B60` 的 `0x00..0x31` 完整 mode dispatcher。
+
+证据：
+
+- direct xref、两张 jump table、callback literal、mode 指令和 formatter/presenter
+  call window 均由 ROM audit 固定。
+- focused fixture 覆盖返回、RNG、raw/object/global 写回、失败短路和缺输入拒绝。
+- strategic full、battle `113/113`、source-only `19/19`、六剧本 72/216 个月回归通过，
+  RNG 与既有 manifest 均未漂移。
+
+排除项：
+
+- prefix-only trace 和通用未授权 callback 仍可保留显式诊断/拒绝，不属于 live caller gap。
+- 其他事件、日志、通用 UI/硬件与势力生命周期不由本节闭合。
 
 ### 势力目标字段与崩溃 cleanup
 
@@ -361,8 +386,8 @@ target-slot 声明范围。
 整部 ROM 的完整、可勾选剩余边界只维护在
 [`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md)。本节保留各子系统证据摘要，
 不能替代总账，也不能把旧 `post_boundary` 或 `boundary_count=0` 口径当成完成证明。
-总账当前为 `114` 个开放、`10` 个已闭合验收项，并以六条全 ROM 覆盖/未知消除门禁防止未分类区域成为计划外
-工作。非测试源码当前 `85` 个字面 pending/显式未实现 marker 已归并为 `44` 个 owner，
+总账当前为 `113` 个开放、`11` 个已闭合验收项，并以六条全 ROM 覆盖/未知消除门禁防止未分类区域成为计划外
+工作。非测试源码当前 `80` 个字面 pending/显式未实现 marker 已归并为 `39` 个 owner，
 全部映射到总账父项并由 `gba_post_boundary_audit.py` 双向检查；详细清单和 owner 归属只维护在
 `docs/REMAINING_BOUNDARIES.md`。
 
@@ -1019,10 +1044,9 @@ surface 存在，faithful 公共路径不调用其中的非战争策略。
 
 本轮实际 focused 结果：
 
-- ROM-anchored strategic audit：当前通过前 `226` 项后停在第 `227/228` 项
-  `audit_active_war_slot_launch_decision_0808f1d8`；fixture 缺 exact `0x1F8` bytes
-  `0x0200F450` current-battle work，严格 `0x080969F0` 前置条件拒绝长度 `0`。该红项
-  不属于当前自动突击边界，也未用补零或 fallback 绕过。
+- ROM-anchored strategic audit：`230/230`。active-war fixture 已提供 exact `0x1F8`
+  bytes `0x0200F450` current-battle work；严格 `0x080969F0` 前置条件仍拒绝长度 `0`
+  或短块，未用补零或 fallback 绕过。
 - ROM-anchored battle gameplay audit：`113/113`；candidate/move-contact fixture
   固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造顺序、评分、严格
   argmax 与零分返回，`0x0802CB60` siege projection，`0x08025BC0` 的 42-byte atlas、
@@ -1231,9 +1255,9 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
   本轮未添加默认天气或清 pending 的 fallback。该审计在进入其他语言前停止，不能宣称
   四语言战争入口全绿。
 - 69 个根级脚本的 source py_compile 和 package import 均通过；package manifest
-  `scripts=69, expected=4/4, zip_size=3265089`，deterministic zip SHA-256 为
-  `5fac71f1f264577aa2e9d80de97bee7f9fc35b6d783f9105020d46dc1e5704eb`，manifest 为
-  `6a3e2ce54234fb48e63dda39a2ee5731aac464eaabe015a445dffc791b5d0484`。
+  `scripts=69, expected=4/4, zip_size=3264606`，deterministic zip SHA-256 为
+  `29adb031738d4f38831c5c0627649779ac00c4c21b2968d895da75c5435459fd`，manifest 为
+  `a754b5e1a0d28a06081cc27d23b54cc5891c275a37d1019f8e36a41a3fe168b2`。
 - source-only entrypoint 当前完整矩阵为 `19/19`，manifest 为
   `17e98e38b7d32bac02e57fd2cad3eda38ce47865d53810ad4e2821b1c25f4133`；
   synthetic package import 为 `69/69`；entrypoint matrix size/hash 为

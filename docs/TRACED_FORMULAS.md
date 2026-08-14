@@ -440,8 +440,11 @@ people-loyalty floor、气候/特殊势力 divisor、`0800F1F4/0800F278` report-
 `080942D4(city, 020106A8[0], amount, max_amount)`，而不是只记录调用计划。
 `080942D4` 执行两次 `08071500(10)+6` 随机种子、经 `080CBB6C/080A90B4`
 扣民忠、经 `080710D8` 回写 sanzoku/toboku、用 floor-at-zero helper 扣金粮人口、
-按静态城上限增加驻兵并同步 force summary；selected-special presenter 保持 native UI
-边界，尾部设置执行武将 runtime-A `4000` 位和 city runtime `+56 |= 0400`。
+按静态城上限增加驻兵并同步 force summary；尾部设置执行武将 runtime-A `4000`
+位和 city runtime `+56 |= 0400`。selected-special completion 分支按
+`080AA960 -> 080A8724 -> 0807F5B0 -> 080B1540` 使用 reference text
+`865/1311` 与 `0201059C` 生成同格式 `strategic_conscript_completed` 玩家可见事件，
+该 exact 完成提示已闭合；其他 validator/detail presenter 仍按各自边界处理。
 resource trade branch 所依赖的 lower resource setter 已闭合：`080A85C4` 对 city
 runtime `+0x12` 金执行 `08071148` capped add，上限取 `080FA2BC+0x12 = 50000`；
 `080A8608` 对金执行 `08071194` floor-at-zero subtract；`080A86A4` 对 `+0x14` 粮执行
@@ -492,15 +495,17 @@ target planner，然后进入 `08012968` city-buffer dispatch。该 dispatch 以
 依次作为 gate；`0801A930` 通过
 `08060A40`/`080A821C` 遍历势力城市链，并调用已解码 `0801A8D0(city)`；
 `0801A8D0` 通过 `080A827C`/`08006880` 遍历城内 officer 链，遇到任何
-`08008E84(officer)==0` 的武将即返回 `0`，全链 sentinel 后返回 `1`。通过后扫描 city byte `0..0x2A`，用
-`080A8960` 匹配当前 force、`080AA790` 排除 blocked 城，生成本地 city buffer 和 `0xFF`
-sentinel；`080AC954` 在显式 `0x0201C708` halfword 表齐全时可执行，写
+`08008E84(officer)==0` 的武将即返回 `0`，全链 sentinel 后返回 `1`。通过后必须读取
+上游 `0800FC0C` 已物化的 exact `0200E890`；缺失即拒绝，不生成零表。随后扫描 city
+byte `0..0x2A`，用 `080A8960` 匹配当前 force、`080AA790` 排除 blocked 城，生成本地
+city buffer 和 `0xFF` sentinel，并对 43 城全部执行 `080AC5C4` score 写入。
+`080AC954` 使用刚生成的 `0201C708` halfword 表，写
 `0x0201059A = 0xFFFF`，经 `080CBB38` 调 `080AC604` 取每城 halfword 到
 `0x020101BA`，mode `0` 调 `080AC62C` 降序，非零 mode 调 `080AC7C0` 升序；
-显式 `0x0200E890` city-category work table 齐全时，`080AC5C4` 可按
-`08012968` 的当前城行执行 score-table 写入：入选城写
+`080AC5C4` 按 `08012968` 的当前城行执行 score-table 写入：入选城写
 `(((row+0x0A) << 8) + 4 - (row+0x08)) & 0xFFFF` 到 `0x0201C708[city]`，
-被排除城写 `0`；`0801256C` 已解码为 per-city COM transfer planning
+被排除城写 `0`；排序后逐城无条件调用 `0801256C`，旧的预制 sorted buffer/
+score table 注入口已经删除。`0801256C` 已解码为 per-city COM transfer planning
 surface：先以 `080D058C(0x20, city)` 和 `08071500(4)` gate 决定是否继续，
 再经 `080AAACC`、`080A8960`、`080AA790` 和已解码的 `080ABC34` selected-special-force gate
 扫描同势力未阻塞邻城；`080ABC34` 读取 `0201351D+owner`，标记非零时再调用
@@ -3195,16 +3200,30 @@ return total
 
 `0x08008B60` 已复刻的属性模式:
 ```
-0           -> 0x080069D8 effective leadership
-1           -> 0x08006AF4 effective martial
-2           -> 0x08006BAC effective intelligence
-3           -> 0x08006D3C effective politics
-4           -> 0x08006C64 effective charm
-0x12..0x21 -> 0x081E17E0 high-mode table, runtime-A capability bits 0..8 and 12..18
-0x22       -> runtime-A capability bit 19 OR 0x0805FF2C(officer, 0x22) != 0
-0x23       -> runtime-A capability bit 20 OR 0x0805FF2C(officer, 0x23) != 0
-0x24..0x29 -> 0x081E17E0 high-mode table, runtime-A capability bits 21..26
+0x00..0x04 -> effective leadership/martial/intelligence/politics/charm
+0x05       -> runtime-A loyalty
+0x06       -> officer status category
+0x07/0x08  -> runtime-B task-kind high/low nibble transform
+0x09       -> profile +0x18 index through 0x0201BA70
+0x0A/0x0B  -> profile table values
+0x0C       -> runtime-A status bits 4..6
+0x0D..0x0F -> three hidden-profile values
+0x10       -> ROM age formula, including five special profile values and extended officers
+0x11       -> profile +0x14 halfword
+0x12..0x29 -> runtime-A capability/item-effect modes
+0x2A/0x2B  -> female/male predicate
+0x2C       -> profile +0x16 halfword
+0x2D       -> runtime-A capability bit 28
+0x2E       -> runtime-A status bit 0x80
+0x2F/0x30/0x31 -> city lane / owner force / assigned area
+other      -> 0
 ```
+
+ROM 分派证据为 low table `0x081E179C`（`0x00..0x10`）、high table
+`0x081E17E0`（`0x11..0x2E`）和三个 direct branch
+`0x2F -> 0x08006DC8`、`0x30 -> 0x08006F48`、`0x31 -> 0x08006EBC`。
+focused fixture 对 `0x00..0x31` 每个 mode 和越界零返回逐项断言；缺 raw/profile/work
+输入时直接拒绝，不生成属性默认值。
 
 `0x0805FF2C` 是已闭合的 item-effect scan；它先读 `0x080074AC(officer)` 物品
 bitfield，扫描 32 个 item slot，通过 `0x0805F9A8` 判断持有，再用
@@ -3557,7 +3576,8 @@ selector flag 为零时依次追加 `0x0800A9E4(0x0040, city, 0x020106A8)` 和
 `0x080ACA08(city) > 1` 居民 gate、低居民分支的 `0x08071468(threshold)`、
 主分支的 `0x08071468(threshold)`、以及
 `0x0200E2D8 + city*0x22 + 0x12 > 0x2000` work gate；命中后调用
-`0x080108DC(city)`。
+`0x080108DC(city)`。该调用不再由 Python 测试开关控制；live caller
+`0x08011C14` 到达此分支时必定执行 helper，显式 helper result 只用于 isolated fixture。
 `0x080108DC(city)` 已闭合为招募 helper shell：先通过
 `0x08010814(city, city, 0)` 选 actor，再通过
 `0x0800DC88(city, 3, 0x10, 0x14, 1, 0x020106A8)` 建 target 候选；任一为空返回

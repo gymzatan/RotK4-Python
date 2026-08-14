@@ -90,8 +90,8 @@ pending 时零关系/同盟 apply，以及 `0x0800D028 -> 0x080A140C(0,0)` 零 p
 `0x0800D030..0x0800D03C` 直接返回且不请求输入。公共 COM fixture 覆盖首次/重复/部分/
 错误 force/错误 RNG 暂停、完整 bundle 原子恢复、pre-shared wrapper prefix 与 outer
 planner 均不重放，以及 TurnManager/GameLoop 不提前推进月份。
-当前完整脚本在这些项目在内的前 `226` 项通过，随后仍在既有第 `227/228` 项因缺 exact
-`0x1F8` current-battle work fixture 停止；不得补零。
+当前完整脚本为 `230/230`；active-war 项使用 exact `0x1F8` current-battle work
+fixture，缺失或短块仍必须拒绝，不得补零。
 同一 audit 还固定 `0x08040340/0x0804C088/0x0804AF68/0x0804C3FC`、
 `0x0805B044/0x0805B070/0x0805C10C/0x0805C194` 与
 `0x0805C558/0x0805C614/0x0805BEA8` 的完整 ROM body 和两张 reason table；fixture 覆盖两种 scan mode、
@@ -157,9 +157,9 @@ runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture �
 `0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
 100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
 occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
-当前 battle 结果为 `113/113`。strategic full entry 当前通过前 `226` 项后停在第 `227/228`
-项 `audit_active_war_slot_launch_decision_0808f1d8`：夹具没有物化 exact `0x1F8` bytes
-`0x0200F450` current-battle work；严格实现拒绝长度 `0`，不得补零掩盖。candidate/move-contact fixture
+当前 battle 结果为 `113/113`，strategic full entry 为 `230/230`。active-war fixture
+已物化 exact `0x1F8` bytes `0x0200F450` current-battle work；严格实现仍拒绝长度 `0`
+或短块，不得补零掩盖。candidate/move-contact fixture
 新增固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造候选顺序、
 评分、严格 argmax 和零分返回，`0x0802CB60` siege projection，`0x08025BC0` 的
 atlas/terrain/readiness/friend-enemy/RNG 顺序、`0x08030F44` route/apply raw diff，
@@ -679,9 +679,9 @@ exact `0x1F8`，短块不得被补零。回归同时把两个 legacy Optional �
 `17e98e38b7d32bac02e57fd2cad3eda38ce47865d53810ad4e2821b1c25f4133`；
 command playthrough `4/4`、RNG expected-call fixture `6/6`、WRAM corpus `6/6`、
 save payload corpus `8/8`。package reproducibility 为 `4/4`，`scripts=69`、
-`zip_size=3265089`、zip SHA-256
-`5fac71f1f264577aa2e9d80de97bee7f9fc35b6d783f9105020d46dc1e5704eb`、manifest
-`6a3e2ce54234fb48e63dda39a2ee5731aac464eaabe015a445dffc791b5d0484`。
+`zip_size=3264606`、zip SHA-256
+`29adb031738d4f38831c5c0627649779ac00c4c21b2968d895da75c5435459fd`、manifest
+`a754b5e1a0d28a06081cc27d23b54cc5891c275a37d1019f8e36a41a3fe168b2`。
 post-boundary audit 当前为 `issues=2, warnings=0`，两项只来自缺失本地
 `resource_02D.bin` 对 quality corpus 与 battle resource regression 的连带影响。
 `battle_ui_audit.py` 仍在简中 direct-wrapper `fire_stratagem` 的完整顺序夹具失败；
@@ -767,7 +767,7 @@ stage 前审查每个结果。
 python -S -c "import gba_post_boundary_audit as a; l=a.remaining_boundary_ledger_surface(); s=a.source_pending_marker_ownership_surface(); print(l['ok'], l['open_count'], l['closed_count'], l['total_count']); print(s['ok'], s['marker_count'], s['owner_count'], s['mapped_owner_count'], s['kind_counts'])"
 ```
 
-当前应得到总账 `True 114 10 124`，源码归属 `True 85 44 44`，marker 分类为
-`literal_pending_true=78`、`not_implemented_error=7`。这里的通过只证明每个字面开放 owner
+当前应得到总账 `True 113 11 124`，源码归属 `True 80 39 39`，marker 分类为
+`literal_pending_true=74`、`not_implemented_error=6`。这里的通过只证明每个字面开放 owner
 已经登记，不证明父 gameplay/UI 边界闭合；删除或新增源码 marker 时必须同步修改总账，
 不能靠排除源码文件或改名绕过。

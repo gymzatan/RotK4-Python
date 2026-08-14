@@ -525,6 +525,11 @@ from rotk_game.data.strategic_ai import (  # noqa: E402
     GBA_STRATEGIC_COM_CONSCRIPT_APPLY_080942D4_ADDR,
     GBA_STRATEGIC_COM_CONSCRIPT_APPLY_080942D4_END_ADDR,
     GBA_STRATEGIC_COM_CONSCRIPT_APPLY_CALL_WINDOW_080942D4,
+    GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_TEXT_080F41BC_ADDR,
+    GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_SUFFIX_081E1AE0_ADDR,
+    GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_TEXT_ID,
+    GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_SUFFIX_TEXT_ID,
+    GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_TEXT_WORK_0201059C_ADDR,
     GBA_STRATEGIC_COM_CONSCRIPT_BRANCH_08018A70_ADDR,
     GBA_STRATEGIC_COM_CONSCRIPT_BRANCH_08018A70_END_ADDR,
     GBA_STRATEGIC_COM_CONSCRIPT_BRANCH_CALL_WINDOW_08018A70,
@@ -786,8 +791,12 @@ from rotk_game.data.strategic_ai import (  # noqa: E402
     GBA_POSITIVE_DELTA_08071590_ADDR,
     GBA_AUTO_DIPLOMACY_SORT_BY_MODE_0800BE30_ADDR,
     GBA_AUTO_DIPLOMACY_SORT_SCORE_DISPATCH_08008B60_ADDR,
+    GBA_AUTO_DIPLOMACY_SORT_SCORE_LOW_MODE_TABLE_081E179C_ADDR,
+    GBA_AUTO_DIPLOMACY_SORT_SCORE_LOW_MODE_TARGETS_081E179C,
     GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_TABLE_081E17E0_ADDR,
     GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_TARGETS_081E17E0,
+    GBA_AUTO_DIPLOMACY_SORT_SCORE_DIRECT_MODE_TARGETS_08008B60,
+    GBA_AUTO_DIPLOMACY_SORT_SCORE_DIRECT_CALL_SITES_08008B60,
     GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_SIMPLE_FLAG_BITS,
     GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_SPECIAL_FLAG_BITS,
     GBA_AUTO_DIPLOMACY_SORT_SCORE_SPECIAL_TRAIT_HELPER_0805FF2C_ADDR,
@@ -853,6 +862,7 @@ from rotk_game.data.strategic_ai import (  # noqa: E402
     _city_selector_count_0800a9e4,
     _available_city_officers,
     _com_build_command_feasible,
+    _auto_diplomacy_sort_score_08008b60,
     _auto_diplomacy_sort_0800be30,
     _officer_strategy_flag_08008f24,
     _post_selector_candidate_filter_0800bfb4,
@@ -27510,12 +27520,16 @@ def _make_city_buffer_dispatch_state_for_audit(
                 id=city_id,
                 force_id=0 if city_id in (0, 1, 2) else -1,
                 merchant_bits=0,
+                head_owned_officer_id=-1,
+                head_slot5_ff_officer_id=-1,
+                head_captive_officer_id=-1,
+                static_neighbor_slots=(0xFF,) * 6,
                 gba_runtime_raw_record=bytes(raw),
             )
         )
     global_raw = bytearray(GBA_GLOBAL_RUNTIME_02013500_SIZE)
     global_raw[0x1D] = 1 if (special if global_special is None else global_special) else 0
-    return SimpleNamespace(
+    state = SimpleNamespace(
         forces=forces,
         cities=cities,
         officers=[],
@@ -27525,6 +27539,10 @@ def _make_city_buffer_dispatch_state_for_audit(
         gba_force_contact_matrix_02010bd8_raw=bytes(GBA_FORCE_CONTACT_MATRIX_SIZE),
         gba_force_candidate_count_020106a0=21,
     )
+    state.get_city = lambda cid: cities[int(cid)] if 0 <= int(cid) < len(cities) else None
+    state.get_force = lambda fid: forces[int(fid)] if 0 <= int(fid) < len(forces) else None
+    state.get_officer = lambda _oid: None
+    return state
 
 
 def audit_strategic_com_city_buffer_precheck_0801a930() -> None:
@@ -27635,6 +27653,11 @@ def audit_strategic_com_city_buffer_dispatch_08012968() -> None:
         ),
         "0x08012968 BL sequence changed",
     )
+    _assert(
+        _thumb_bl_call_sites(rom, GBA_STRATEGIC_COM_CITY_BUFFER_DISPATCH_08012968_ADDR)
+        == (0x0801A072,),
+        "0x08012968 direct caller set changed",
+    )
     for literal_addr in (0x08012984, 0x080129BC, 0x080129D8, 0x080129F4, 0x08012AB0):
         _assert(_rom_u32_at(rom, literal_addr) == GBA_STRATEGIC_COM_CURRENT_FORCE_BYTE_0201069C_ADDR, f"0x08012968 current-force literal changed at {literal_addr:#010x}")
     _assert(_rom_u32_at(rom, 0x08012AB4) == GBA_STRATEGIC_COM_CITY_CATEGORY_WORK_0200E890_ADDR, "0x08012968 city-category work literal changed")
@@ -27662,6 +27685,7 @@ def audit_strategic_com_city_buffer_dispatch_08012968() -> None:
         make_state(special=True, global_special=False),
         FixedRng([0]),
         precheck_0801a930_result=0,
+        city_category_work_0200e890=bytes(commands.GBA_CITY_REPORT_VALUE_WORK_TABLE_SIZE),
     )
     _assert(field_only_special["branch"] != "special_force_return" and field_only_special["special_force_gate_080615d0"] == 0, f"0x08012968 must use raw 0x02013500 special flag, not Python force field: {field_only_special}")
     low_count = gba_strategic_com_city_buffer_dispatch_surface_08012968(
@@ -27689,23 +27713,30 @@ def audit_strategic_com_city_buffer_dispatch_08012968() -> None:
     )
     _assert(gate_skip["branch"] == "gate_0800dcec_return", f"0x08012968 gate branch mismatch: {gate_skip}")
     _assert(dict(gate_skip.get("gate_0800dcec", {}) or {}).get("return_value") == 0, f"0x08012968 zero gate mismatch: {gate_skip}")
-    pending = gba_strategic_com_city_buffer_dispatch_surface_08012968(
-        make_state(),
-        FixedRng([0, 0, 0]),
-        precheck_0801a930_result=0,
-    )
-    _assert(pending["branch"] == "sort_and_process_pending", f"0x08012968 sort pending branch mismatch: {pending}")
-    _assert(dict(pending.get("gate_0800dcec", {}) or {}).get("return_value") == 1, f"0x08012968 continue gate mismatch: {pending}")
-    _assert(tuple(pending["local_city_buffer"]) == (0, 1, 2, 0xFF), f"0x08012968 local buffer mismatch: {pending}")
-    _assert(any(dict(block).get("addr") == GBA_STRATEGIC_COM_CITY_BUFFER_SORT_080AC954_ADDR for block in pending["pending_native_blocks"]), f"0x08012968 missing sort pending block: {pending}")
+    try:
+        gba_strategic_com_city_buffer_dispatch_surface_08012968(
+            make_state(),
+            FixedRng([0, 0, 0]),
+            precheck_0801a930_result=0,
+        )
+    except ValueError as exc:
+        _assert("0x0200E890" in str(exc), f"0x08012968 missing-work error mismatch: {exc}")
+    else:
+        _assert(False, "0x08012968 live city-scan path accepted missing 0x0200E890 work")
+
+    exact_work = bytes(commands.GBA_CITY_REPORT_VALUE_WORK_TABLE_SIZE)
     processed = gba_strategic_com_city_buffer_dispatch_surface_08012968(
         make_state(),
         FixedRng([0, 0, 0]),
         precheck_0801a930_result=0,
-        sorted_city_buffer_080ac954=(2, 1, 0, 0xFF),
+        city_category_work_0200e890=exact_work,
     )
-    _assert(processed["branch"] == "sorted_buffer_process_calls_recorded", f"0x08012968 processed branch mismatch: {processed}")
-    _assert(tuple(call["args"][0] for call in processed["process_calls_0801256c"]) == (2, 1, 0), f"0x08012968 process call order mismatch: {processed}")
+    _assert(processed["branch"] == "sort_executed_process_calls_recorded", f"0x08012968 exact processed branch mismatch: {processed}")
+    _assert(dict(processed.get("gate_0800dcec", {}) or {}).get("return_value") == 1, f"0x08012968 exact continue gate mismatch: {processed}")
+    _assert(tuple(processed["local_city_buffer"]) == (0, 1, 2, 0xFF), f"0x08012968 exact local buffer mismatch: {processed}")
+    _assert(len(tuple(processed["score_writes_080ac5c4"])) == GBA_CITY_CONTACT_MATRIX_COUNT, f"0x08012968 exact score-write count mismatch: {processed}")
+    _assert(tuple(call["args"][0] for call in processed["process_calls_0801256c"]) == (0, 1, 2), f"0x08012968 exact process call order mismatch: {processed}")
+    _assert(processed["native_call_pending"] is False and tuple(processed["pending_native_blocks"]) == (), f"0x08012968 exact path should be native-clean: {processed}")
 
 
 def audit_strategic_com_city_buffer_sort_080ac954() -> None:
@@ -27720,6 +27751,15 @@ def audit_strategic_com_city_buffer_sort_080ac954() -> None:
         ),
         "0x080AC954 BL sequence changed",
     )
+    _assert(
+        _thumb_bl_call_sites(rom, GBA_STRATEGIC_COM_CITY_BUFFER_SORT_080AC954_ADDR)
+        == (0x0800F942, 0x08012B02, 0x08012D1E, 0x08012F96),
+        "0x080AC954 direct caller set changed",
+    )
+    for literal_addr in (0x0800F958, 0x08012B20, 0x08012D4C, 0x08012FD0):
+        _assert(_rom_u32_at(rom, literal_addr) == GBA_STRATEGIC_COM_CITY_BUFFER_SORT_CALLBACK_080AC604_PTR, f"0x080AC954 callback literal changed at {literal_addr:#010x}")
+    for mode_addr, expected in ((0x0800F940, 0x2201), (0x08012B00, 0x2201), (0x08012D1C, 0x2200), (0x08012F94, 0x2200)):
+        _assert(_rom_u16_at(rom, mode_addr) == expected, f"0x080AC954 caller mode changed at {mode_addr:#010x}")
     _assert(
         _thumb_bl_targets_in_range(rom, GBA_STRATEGIC_COM_CITY_BUFFER_SORT_DESC_080AC62C_ADDR, 0x080AC7C0)
         == ((0x080AC662, GBA_SIGNED_QUOTIENT_080CBB6C_ADDR),),
@@ -27782,18 +27822,6 @@ def audit_strategic_com_city_buffer_sort_080ac954() -> None:
     _assert(tuple(descending["score_halfwords_after_sort"]) == (30, 20, 10), f"0x080AC954 descending scores mismatch: {descending}")
     _assert(descending["lower_calls"][-1]["target"] == GBA_STRATEGIC_COM_CITY_BUFFER_SORT_DESC_080AC62C_ADDR, "0x080AC954 descending core mismatch")
 
-    sorted_dispatch = gba_strategic_com_city_buffer_dispatch_surface_08012968(
-        _make_city_buffer_dispatch_state_for_audit(),
-        FixedRng([0, 0, 0]),
-        precheck_0801a930_result=0,
-        static_city_table_0201c708=raw_table,
-    )
-    _assert(sorted_dispatch["branch"] == "sort_executed_process_calls_recorded", f"0x08012968 sorted dispatch branch mismatch: {sorted_dispatch}")
-    _assert(dict(sorted_dispatch.get("gate_0800dcec", {}) or {}).get("return_value") == 1, f"0x08012968 sorted dispatch gate mismatch: {sorted_dispatch}")
-    _assert(tuple(sorted_dispatch["sorted_city_buffer_080ac954"]) == (1, 2, 0, 0xFF), f"0x08012968 sorted dispatch buffer mismatch: {sorted_dispatch}")
-    _assert(tuple(call["args"][0] for call in sorted_dispatch["process_calls_0801256c"]) == (1, 2, 0), f"0x08012968 sorted dispatch process order mismatch: {sorted_dispatch}")
-    _assert(any(dict(block).get("addr") == GBA_STRATEGIC_COM_CITY_BUFFER_SORT_SCORE_080AC5C4_ADDR for block in sorted_dispatch["pending_native_blocks"]), "0x08012968 prebuilt table path should still mark 0x080AC5C4 pending")
-
     work = bytearray(commands.GBA_CITY_REPORT_VALUE_WORK_TABLE_SIZE)
     for city_id, score in ((0, 30), (1, 10), (2, 20)):
         row = city_id * commands.GBA_CITY_REPORT_VALUE_WORK_TABLE_STRIDE
@@ -27812,6 +27840,7 @@ def audit_strategic_com_city_buffer_sort_080ac954() -> None:
     _assert(tuple(computed_dispatch["sorted_city_buffer_080ac954"]) == (1, 2, 0, 0xFF), f"0x08012968 computed sorted buffer mismatch: {computed_dispatch}")
     _assert(tuple(call["args"][0] for call in computed_dispatch["process_calls_0801256c"]) == (1, 2, 0), f"0x08012968 computed process order mismatch: {computed_dispatch}")
     _assert(not any(dict(block).get("addr") == GBA_STRATEGIC_COM_CITY_BUFFER_SORT_SCORE_080AC5C4_ADDR for block in computed_dispatch["pending_native_blocks"]), "0x08012968 computed path should close 0x080AC5C4 pending block")
+    _assert(computed_dispatch["native_call_pending"] is False and tuple(computed_dispatch["pending_native_blocks"]) == (), f"0x08012968 computed path should close sort and process tails: {computed_dispatch}")
 
 
 def audit_force_profile_auto_diplomacy_caller_call_window_08019fa8() -> None:
@@ -31275,6 +31304,11 @@ def audit_strategic_com_resource_balance_child_b_080109b0() -> None:
         == GBA_STRATEGIC_COM_RESOURCE_BALANCE_CHILD_B_CALL_WINDOW_080109B0,
         "0x080109B0 BL window changed",
     )
+    _assert(
+        _thumb_bl_call_sites(rom, GBA_STRATEGIC_COM_RESOURCE_BALANCE_CHILD_B_080109B0_ADDR)
+        == (0x08011C14,),
+        "0x080109B0 direct caller set changed",
+    )
     for addr, expected in (
         (0x080109B0, 0xB590),
         (0x080109E2, 0xDA05),
@@ -31344,17 +31378,6 @@ def audit_strategic_com_resource_balance_child_b_080109b0() -> None:
     row4 = child_b["city_rows"][3]
     _assert(row4["executed_helper"] is True and row4["helper_return_value"] == 1 and row4["execute_reason"] == "main_chance_hit", f"0x080109B0 helper row mismatch: {child_b}")
     _assert(child_b["return_value"] == 1 and child_b["native_call_pending"] is False, f"0x080109B0 return/native mismatch: {child_b}")
-
-    pending = gba_strategic_com_resource_balance_child_b_surface_080109b0(
-        state,
-        FixedRng([]),
-        current_force_id=2,
-        selected_special_gate_results_080abc34={1: 1, 2: 0, 3: 0, 4: 0},
-        resident_counts_080aca08={3: 1, 4: 2},
-        first_chance_results_08071468={3: 0},
-        second_chance_results_08071468={4: 1},
-    )
-    _assert(pending["native_call_pending"] is True and pending["city_rows"][3]["helper_080108dc"]["native_call_pending"] is True, f"0x080109B0 pending helper mismatch: {pending}")
 
     dispatch_state = SimpleNamespace(**dict(state.__dict__))
     dispatch_state.forces = [SimpleNamespace(id=2, is_alive=True, head_officer_id=10, head_city_id=1, wandering_pending_city_id=0xFF, is_frontier_tribe=True, cities=[1, 2, 3, 4])]
@@ -31968,6 +31991,11 @@ def audit_strategic_com_city_buffer_second_dispatch_08012b74() -> None:
 def audit_strategic_com_city_command_planner_call_window_08018798() -> None:
     _assert(GBA_ROM_PATH.is_file(), f"ROM fixture missing: {GBA_ROM_PATH}")
     rom = GBA_ROM_PATH.read_bytes()
+    _assert(
+        _thumb_bl_call_sites(rom, GBA_STRATEGIC_COM_RUNTIME_CITY_COMMAND_PLANNER_08018798_ADDR)
+        == (0x0801A0E4,),
+        "0x08018798 direct caller set changed",
+    )
     targets = _thumb_bl_targets_in_range(
         rom,
         GBA_STRATEGIC_COM_RUNTIME_CITY_COMMAND_PLANNER_08018798_ADDR,
@@ -34597,6 +34625,11 @@ def audit_strategic_com_conscript_apply_080942d4() -> None:
 
     _assert(GBA_ROM_PATH.is_file(), f"ROM fixture missing: {GBA_ROM_PATH}")
     rom = GBA_ROM_PATH.read_bytes()
+    _assert(
+        _thumb_bl_call_sites(rom, GBA_STRATEGIC_COM_CONSCRIPT_APPLY_080942D4_ADDR)
+        == (0x08018C58, 0x080947DC),
+        "0x080942D4 direct caller set changed",
+    )
     for start, end, expected, label in (
         (
             GBA_CITY_PEOPLE_LOYALTY_SUB_080A90B4_ADDR,
@@ -34713,9 +34746,19 @@ def audit_strategic_com_conscript_apply_080942d4() -> None:
         == GBA_STATIC_CITY_LIMIT_FOOD,
         "0x080A86A4 static food cap changed",
     )
-    _assert(_rom_u32_at(rom, 0x08094470) == 0x080F41BC, "0x080942D4 message literal A changed")
-    _assert(_rom_u32_at(rom, 0x08094474) == 0x081E1AE0, "0x080942D4 message literal B changed")
-    _assert(_rom_u32_at(rom, 0x08094478) == 0x0201059C, "0x080942D4 message work literal changed")
+    _assert(_rom_u32_at(rom, 0x08094470) == GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_TEXT_080F41BC_ADDR, "0x080942D4 message literal A changed")
+    _assert(_rom_u32_at(rom, 0x08094474) == GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_SUFFIX_081E1AE0_ADDR, "0x080942D4 message literal B changed")
+    _assert(_rom_u32_at(rom, 0x08094478) == GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_TEXT_WORK_0201059C_ADDR, "0x080942D4 message work literal changed")
+    _assert(
+        _thumb_bl_targets_in_range(rom, 0x0807F5B0, 0x0807F5F0)
+        == ((0x0807F5C6, 0x080B4FB8), (0x0807F5CE, 0x0806AC00)),
+        "0x0807F5B0 formatter call window changed",
+    )
+    _assert(
+        _thumb_bl_targets_in_range(rom, 0x080B1540, 0x080B156C)
+        == ((0x080B155C, 0x080B1444),),
+        "0x080B1540 presenter wrapper changed",
+    )
 
     resource_raw = bytearray(commands.GBA_CITY_RUNTIME_RECORD_SIZE)
     resource_raw[0x12:0x14] = (49990).to_bytes(2, "little")
@@ -34750,6 +34793,12 @@ def audit_strategic_com_conscript_apply_080942d4() -> None:
     city_raw[0x20] = 40
     city = SimpleNamespace(
         id=0,
+        name="洛阳",
+        name_ch="洛阳",
+        name_chs="洛阳",
+        name_cht="洛陽",
+        name_ja="洛陽",
+        name_en="Luoyang",
         force_id=0,
         gba_runtime_raw_record=bytes(city_raw),
         static_neighbor_slots=(1, 2, 0xFF, 0xFF, 0xFF, 0xFF),
@@ -34846,7 +34895,15 @@ def audit_strategic_com_conscript_apply_080942d4() -> None:
     )
     _assert(len(tuple(message["message_calls"])) == 4, f"0x080942D4 message calls mismatch: {message}")
     _assert(any(dict(row).get("target") == GBA_CITY_DISPLAY_NAME_POINTER_080AA960_ADDR for row in tuple(message["message_calls"])), f"0x080942D4 missing city-name message call: {message}")
-    _assert(message["native_call_pending"] is True, f"0x080942D4 message branch should remain native pending: {message}")
+    _assert(all(not bool(dict(row).get("native_call_pending", False)) for row in tuple(message["message_calls"])), f"0x080942D4 message calls should execute through the structured presenter equivalent: {message}")
+    event = dict(message.get("visible_event") or {})
+    _assert(message["native_call_pending"] is False, f"0x080942D4 completion message branch should be native-clean: {message}")
+    _assert(event.get("event_type") == "strategic_conscript_completed" and event.get("visibility") == "selected_special_force", f"0x080942D4 visible-event identity mismatch: {event}")
+    _assert(event.get("actor_officer_id") == 77 and event.get("actor_force_id") == 0 and event.get("city_id") == 0, f"0x080942D4 visible-event actors mismatch: {event}")
+    _assert(dict(event.get("amounts") or {}).get("city_soldiers_hundreds") == 121 and dict(event.get("amounts") or {}).get("city_soldiers_people") == 12100, f"0x080942D4 visible-event amounts mismatch: {event}")
+    _assert(event.get("text_key") == f"referenced_text:{GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_TEXT_ID}+{GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_SUFFIX_TEXT_ID}", f"0x080942D4 visible-event text key mismatch: {event}")
+    _assert("12100" in str(event.get("text", "")) and str(event.get("message", "")) == str(event.get("text", "")), f"0x080942D4 visible-event text mismatch: {event}")
+    _assert(list(getattr(message_state, "gba_visible_event_history", []) or [])[-1:] == [event], f"0x080942D4 visible-event history mismatch: {event}")
 
 
 def audit_strategic_com_conscript_initial_amount_08018896() -> None:
@@ -35086,6 +35143,21 @@ def audit_strategic_com_runtime_city_buffer_tail_08019fa8_08012968() -> None:
     _assert(tuple(loop_trace.get("city_buffer", ()))[-1:] == (0xFF,), f"runtime city loop buffer missing sentinel: {loop_trace}")
     _assert(loop_trace.get("current_city_byte_after_020101b8") == 0xFF, f"runtime city loop should clear 0x020101B8: {loop_trace}")
     _assert(tuple(dict(row).get("branch") for row in tuple(loop_trace.get("rows", ())))[-1:] == ("sentinel_ff_exit_loop",), f"runtime city loop should stop on sentinel: {loop_trace}")
+    live_planners = tuple(
+        dict(dict(row).get("planner_08018798", {})).get("trace", {})
+        for row in tuple(loop_trace.get("rows", ()))
+        if dict(row).get("branch") == "planner_called_continue_loop"
+    )
+    _assert(live_planners, f"runtime 0x0801A084 should reach at least one 0x08018798 planner: {loop_trace}")
+    _assert(
+        all(
+            bool(dict(planner).get("epilogue_reached"))
+            and not bool(dict(planner).get("planner_tail_pending"))
+            and not bool(dict(planner).get("native_call_pending"))
+            for planner in live_planners
+        ),
+        f"runtime 0x0801A084 must use the native-clean composite 0x08018798 planner: {live_planners}",
+    )
     _assert(trace.get("city_command_loop_native_view_pending") is False, f"runtime city loop should close 0x0806D138 arg3 view helper path: {trace}")
     policy_work = dict(trace.get("city_policy_work_0200e2d8") or {})
     _assert(policy_work.get("addr") == GBA_STRATEGIC_COM_CITY_POLICY_WORK_0200E2D8_ADDR, f"runtime tail missing 0x0200E2D8 policy work materialization: {trace}")
@@ -35339,6 +35411,11 @@ def audit_strategic_com_city_buffer_candidate_build_0800dc88() -> None:
             (0x0800DC74, GBA_STRATEGIC_COM_CITY_BUFFER_PROCESS_CANDIDATE_SELECT_0800DB3C_ADDR),
         ),
         "0x0800DB3C BL sequence changed",
+    )
+    _assert(
+        _thumb_bl_call_sites(rom, GBA_STRATEGIC_COM_CITY_BUFFER_PROCESS_CANDIDATE_SELECT_0800DB3C_ADDR)
+        == (0x0800DC74, 0x0800DCD6),
+        "0x0800DB3C direct caller set changed",
     )
     _assert(_rom_u32_at(rom, 0x0800DBB8) == GBA_STRATEGIC_COM_CANDIDATE_SELECT_CALLBACK_0800B1E5_PTR, "0x0800DB3C callback literal changed")
     _assert(_rom_u32_at(rom, 0x0800DBBC) == 0x0000FFFF, "0x0800DB3C sentinel literal changed")
@@ -35890,7 +35967,6 @@ def audit_strategic_com_city_buffer_process_0801256c() -> None:
         dispatch_state,
         FixedRng([0, 0, 0, 0]),
         precheck_0801a930_result=0,
-        sorted_city_buffer_080ac954=(0, 0xFF),
         city_category_work_0200e890=bytes(work),
         process_0801256c_kwargs_by_city={
             0: {
@@ -35901,7 +35977,15 @@ def audit_strategic_com_city_buffer_process_0801256c() -> None:
         },
     )
     _assert(dict(dispatch.get("gate_0800dcec", {}) or {}).get("return_value") == 1, f"0x08012968 process fixture gate mismatch: {dispatch}")
-    _assert(tuple(dispatch["process_traces_0801256c"]) and dispatch["process_traces_0801256c"][0]["selected_neighbor_city_id"] == 1, f"0x08012968 process trace missing: {dispatch}")
+    city_zero_process = next(
+        (
+            trace
+            for trace in tuple(dispatch["process_traces_0801256c"])
+            if int(trace.get("city_id", -1)) == 0
+        ),
+        None,
+    )
+    _assert(city_zero_process is not None and city_zero_process["selected_neighbor_city_id"] == 1, f"0x08012968 process trace missing: {dispatch}")
 
 
 def audit_strategic_com_ui_asset_setup_0806db40() -> None:
@@ -36909,8 +36993,9 @@ def audit_strategic_com_special_force_selector_08018f74() -> None:
     normal_row_state = make_row_state(4, pending_city=0xFF)
     normal_row = gba_post_selector_ui_refresh_row_surface_080c152c(4, 1, state=normal_row_state)
     draw_calls = [dict(call) for call in tuple(normal_row["lower_calls"]) if dict(call).get("target") == GBA_POST_SELECTOR_UI_REFRESH_DRAW_ROW_080C126C_ADDR]
-    _assert(normal_row["branch"] == "draw_row_refresh_pending" and bool(normal_row["native_call_pending"]), f"0x080C152C normal branch mismatch: {normal_row}")
+    _assert(normal_row["branch"] == "draw_row_refresh_executed" and not bool(normal_row["native_call_pending"]), f"0x080C152C normal branch mismatch: {normal_row}")
     _assert(len(draw_calls) == GBA_CITY_CONTACT_MATRIX_COUNT and tuple(draw_calls[0]["args"]) == (4, 0, 1) and tuple(draw_calls[-1]["args"]) == (4, 42, 1), f"0x080C152C draw calls mismatch: {normal_row}")
+    _assert(all(not bool(call["native_call_pending"]) and dict(call["trace"])["branch"] == "grid_byte_scored" for call in draw_calls), f"0x080C152C normal draw traces should all execute: {normal_row}")
     normal_exec_state = make_row_state(4, pending_city=0xFF)
     normal_exec = gba_post_selector_ui_refresh_row_surface_080c152c(
         4,
@@ -36928,9 +37013,21 @@ def audit_strategic_com_special_force_selector_08018f74() -> None:
     normal_exec_calls = [dict(call) for call in tuple(normal_exec["lower_calls"]) if dict(call).get("target") == GBA_POST_SELECTOR_UI_REFRESH_DRAW_ROW_080C126C_ADDR]
     normal_exec_trace = dict(normal_exec_calls[0]["trace"])
     normal_exec_offset = GBA_POST_SELECTOR_UI_REFRESH_GRID_BASE_OFFSET + 4 * GBA_POST_SELECTOR_UI_REFRESH_GRID_ROW_STRIDE
-    _assert(normal_exec["branch"] == "draw_row_refresh_pending" and bool(normal_exec["native_call_pending"]), f"0x080C152C partial draw execution branch mismatch: {normal_exec}")
+    _assert(normal_exec["branch"] == "draw_row_refresh_executed" and not bool(normal_exec["native_call_pending"]), f"0x080C152C override draw execution branch mismatch: {normal_exec}")
     _assert(not bool(normal_exec_trace["native_call_pending"]) and normal_exec_trace["final_grid_value"] == 3, f"0x080C152C embedded 0x080C126C trace mismatch: {normal_exec_trace}")
     _assert(bytes(getattr(normal_exec_state, "gba_global_02013500_raw"))[normal_exec_offset] == 3, "0x080C152C embedded 0x080C126C did not write global grid")
+    for scenario_id in range(6):
+        scenario_state = build_scenario(scenario_id)
+        scenario_row = gba_post_selector_ui_refresh_row_surface_080c152c(0, 1, state=scenario_state)
+        _assert(
+            scenario_row["branch"] == "draw_row_refresh_executed"
+            and not bool(scenario_row["native_call_pending"])
+            and len(tuple(scenario_row["city_rows"])) == GBA_CITY_CONTACT_MATRIX_COUNT,
+            f"0x080C152C scenario {scenario_id} mode 1 row refresh mismatch: {scenario_row}",
+        )
+    mode0_scenario_state = build_scenario(0)
+    mode0_scenario_row = gba_post_selector_ui_refresh_row_surface_080c152c(0, 0, state=mode0_scenario_state)
+    _assert(mode0_scenario_row["branch"] == "draw_row_refresh_executed" and not bool(mode0_scenario_row["native_call_pending"]), f"0x080C152C scenario mode 0 row refresh mismatch: {mode0_scenario_row}")
     out_of_range = gba_post_selector_ui_refresh_row_surface_080c152c(0x15, 1)
     _assert(out_of_range["branch"] == "row_index_out_of_range_return" and tuple(out_of_range["lower_calls"]) == (), f"0x080C152C out-of-range branch mismatch: {out_of_range}")
     _assert(
@@ -37005,6 +37102,9 @@ def audit_strategic_com_special_force_selector_08018f74() -> None:
             forces=forces,
             cities=cities,
             officers=[],
+            get_force=lambda fid: forces[int(fid)] if 0 <= int(fid) < len(forces) else None,
+            get_city=lambda cid: cities[int(cid)] if 0 <= int(cid) < len(cities) else None,
+            get_officer=lambda _oid: None,
             gba_global_02013500_raw=bytes(global_raw),
             gba_officer_runtime_a_table_raw=bytes(runtime_a),
             gba_city_flag_table_0201c44c_raw=bytes(GBA_CITY_FLAG_TABLE_0201C44C_SIZE),
@@ -39001,7 +39101,13 @@ def audit_city_selector_builder_0800a7d0_0800aa24() -> None:
     )
     _assert(_thumb_bl_target(rom, 0x08008B8E - GBA_ROM_BASE) == 0x080CBB34, "0x08008B60 low-mode dispatch trampoline changed")
     _assert(_thumb_bl_target(rom, 0x08008BC2 - GBA_ROM_BASE) == 0x080CBB34, "0x08008B60 high-mode dispatch trampoline changed")
+    _assert(_rom_u32_at(rom, 0x08008B9C) == GBA_AUTO_DIPLOMACY_SORT_SCORE_LOW_MODE_TABLE_081E179C_ADDR, "0x08008B60 low-mode table pointer changed")
     _assert(_rom_u32_at(rom, 0x08008BD0) == 0x081E17E0, "0x08008B60 high-mode table pointer changed")
+    _assert(
+        tuple((mode, _rom_u32_at(rom, GBA_AUTO_DIPLOMACY_SORT_SCORE_LOW_MODE_TABLE_081E179C_ADDR + mode * 4) & ~1) for mode, _ in GBA_AUTO_DIPLOMACY_SORT_SCORE_LOW_MODE_TARGETS_081E179C)
+        == tuple(GBA_AUTO_DIPLOMACY_SORT_SCORE_LOW_MODE_TARGETS_081E179C),
+        "0x08008B60 low-mode target table changed",
+    )
     _assert(
         _rom_u32_at(rom, 0x081E17E0 + ((0x12 - 0x11) * 4)) == (GBA_OFFICER_RUNTIME_A_FLAG0_GETTER_08007548_ADDR | 1),
         "0x08008B60 mode 0x12 no longer dispatches to 0x08007548",
@@ -39010,6 +39116,16 @@ def audit_city_selector_builder_0800a7d0_0800aa24() -> None:
         tuple((mode, _rom_u32_at(rom, GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_TABLE_081E17E0_ADDR + ((mode - 0x11) * 4)) & ~1) for mode, _ in GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_TARGETS_081E17E0)
         == tuple(GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_TARGETS_081E17E0),
         "0x08008B60 high-mode target table changed",
+    )
+    _assert(
+        _thumb_bl_call_sites(rom, GBA_AUTO_DIPLOMACY_SORT_SCORE_DISPATCH_08008B60_ADDR)
+        == tuple(GBA_AUTO_DIPLOMACY_SORT_SCORE_DIRECT_CALL_SITES_08008B60),
+        "0x08008B60 direct caller set changed",
+    )
+    _assert(
+        tuple(GBA_AUTO_DIPLOMACY_SORT_SCORE_DIRECT_MODE_TARGETS_08008B60)
+        == ((0x2F, 0x08006DC8), (0x30, 0x08006F48), (0x31, 0x08006EBC)),
+        "0x08008B60 direct-mode target metadata changed",
     )
     _assert(
         _thumb_bl_target(rom, 0x080077FC - GBA_ROM_BASE) == GBA_AUTO_DIPLOMACY_SORT_SCORE_SPECIAL_TRAIT_HELPER_0805FF2C_ADDR
@@ -39041,6 +39157,71 @@ def audit_city_selector_builder_0800a7d0_0800aa24() -> None:
             item_flags=0,
             status_b03=0xFF,
         )
+
+    dispatch_profile = bytearray(0x24)
+    dispatch_profile[0x14:0x16] = (0x1234).to_bytes(2, "little")
+    dispatch_profile[0x16:0x18] = (0x5678).to_bytes(2, "little")
+    dispatch_profile[0x18] = 5
+    dispatch_profile[0x19] = 50
+    dispatch_profile[0x1A:0x1C] = (0xBA00).to_bytes(2, "little")
+    dispatch_hidden = (3 << 3) | (4 << 6) | (5 << 9) | 0x1000
+    dispatch_profile[0x1C:0x1E] = dispatch_hidden.to_bytes(2, "little")
+    dispatch_runtime_a = bytearray(0x14)
+    dispatch_runtime_a[0x08] = 77
+    dispatch_runtime_a[0x09] = 12
+    dispatch_runtime_a[0x0A] = 4
+    dispatch_runtime_a[0x0C:0x10] = ((1 << 29) - 1).to_bytes(4, "little")
+    dispatch_runtime_a[0x10:0x12] = (0x80D6).to_bytes(2, "little")
+    dispatch_runtime_b = bytearray(0x1C)
+    dispatch_runtime_b[0x03] = 0x23
+    dispatch_runtime_b[0x05] = 9
+    dispatch_officer = SimpleNamespace(
+        id=1,
+        effective_leadership=11,
+        effective_martial=22,
+        effective_intelligence=33,
+        effective_politics=44,
+        effective_charm=55,
+        gba_runtime_a_capability_flags=(1 << 29) - 1,
+        gba_runtime_a_raw_record=bytes(dispatch_runtime_a),
+        gba_runtime_b_raw_record=bytes(dispatch_runtime_b),
+        gba_profile_raw_record=bytes(dispatch_profile),
+        status_b03=0x23,
+        status_b09=12,
+        status_b09_lane_value=12,
+        force_id=4,
+        item_flags=0,
+    )
+    dispatch_global = bytearray(GBA_GLOBAL_RUNTIME_02013500_SIZE)
+    dispatch_global[5] = 1
+    dispatch_state = SimpleNamespace(
+        officers=[dispatch_officer],
+        gba_officer_runtime_a_table_raw=bytes(dispatch_runtime_a) + bytes(GBA_OFFICER_RUNTIME_A_TABLE_SIZE - 0x14),
+        gba_work_0201ba70_raw=bytes((100 + index) & 0xFF for index in range(0x97)),
+        gba_work_0201bb07_raw=bytes(range(16)),
+        gba_work_0201bb17_raw=bytes(range(8)),
+        gba_scenario_header_raw=(200).to_bytes(2, "little") + bytes(GBA_SCENARIO_HEADER_0201345C_SIZE - 2),
+        gba_global_02013500_raw=bytes(dispatch_global),
+        get_officer=lambda oid: dispatch_officer if int(oid) == 1 else None,
+    )
+    dispatch_expected = {
+        0x00: 11, 0x01: 22, 0x02: 33, 0x03: 44, 0x04: 55, 0x05: 77,
+        0x06: 6, 0x07: 2, 0x08: 7, 0x09: 105, 0x0A: 10, 0x0B: 11,
+        0x0C: 5, 0x0D: 3, 0x0E: 4, 0x0F: 5, 0x10: 50, 0x11: 0x1234,
+        **{mode: 1 for mode in range(0x12, 0x2A)},
+        0x2A: 1, 0x2B: 0, 0x2C: 0x5678, 0x2D: 1, 0x2E: 1,
+        0x2F: 12, 0x30: 4, 0x31: 9,
+    }
+    _assert(
+        {mode: _auto_diplomacy_sort_score_08008b60(dispatch_state, dispatch_officer, mode) for mode in range(0x32)}
+        == dispatch_expected,
+        "0x08008B60 full mode dispatch mismatch",
+    )
+    _assert(
+        _auto_diplomacy_sort_score_08008b60(dispatch_state, dispatch_officer, 0x32) == 0
+        and _auto_diplomacy_sort_score_08008b60(dispatch_state, dispatch_officer, 0xFFFF) == 0,
+        "0x08008B60 out-of-range modes must return zero",
+    )
 
     city = SimpleNamespace(
         id=0,
@@ -39095,8 +39276,11 @@ def audit_city_selector_builder_0800a7d0_0800aa24() -> None:
     _assert(sort_record["score_mode_3_target_addr"] == GBA_OFFICER_EFFECTIVE_POLITICS_08006D3C_ADDR, "0x0800BE30 mode 3 score target mismatch")
     _assert(sort_record["score_mode_4_target_addr"] == GBA_OFFICER_EFFECTIVE_CHARM_08006C64_ADDR, "0x0800BE30 mode 4 score target mismatch")
     _assert(sort_record["score_mode_0x12_target_addr"] == GBA_OFFICER_RUNTIME_A_FLAG0_GETTER_08007548_ADDR, "0x0800BE30 mode 0x12 score target mismatch")
+    _assert(sort_record["score_low_mode_table_addr"] == GBA_AUTO_DIPLOMACY_SORT_SCORE_LOW_MODE_TABLE_081E179C_ADDR, "0x0800BE30 low-mode table addr mismatch")
+    _assert(tuple(sort_record["score_low_mode_targets"]) == tuple(GBA_AUTO_DIPLOMACY_SORT_SCORE_LOW_MODE_TARGETS_081E179C), "0x0800BE30 low-mode targets mismatch")
     _assert(sort_record["score_high_mode_table_addr"] == GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_TABLE_081E17E0_ADDR, "0x0800BE30 high-mode table addr mismatch")
     _assert(tuple(sort_record["score_high_mode_targets"]) == tuple(GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_TARGETS_081E17E0), "0x0800BE30 high-mode targets mismatch")
+    _assert(tuple(sort_record["score_direct_mode_targets"]) == tuple(GBA_AUTO_DIPLOMACY_SORT_SCORE_DIRECT_MODE_TARGETS_08008B60), "0x0800BE30 direct-mode targets mismatch")
     _assert(dict(sort_record["score_high_mode_simple_flag_bits"]) == dict(GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_SIMPLE_FLAG_BITS), "0x0800BE30 simple high-mode bit map mismatch")
     _assert(dict(sort_record["score_high_mode_special_flag_bits"]) == dict(GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_SPECIAL_FLAG_BITS), "0x0800BE30 special high-mode bit map mismatch")
     _assert(sort_record["score_special_trait_helper_addr"] == GBA_AUTO_DIPLOMACY_SORT_SCORE_SPECIAL_TRAIT_HELPER_0805FF2C_ADDR, "0x0800BE30 special helper addr mismatch")

@@ -30,18 +30,24 @@
 
 ## 当前迭代
 
-- 本连续工作组统一闭合精确 ROM RNG、战略目标 gate/rank/relation/selector/shared
-  post-gate、同初态模拟器逐月差分、active-war exact `0x1F8` 输入、战后 init-work
-  清理生命周期、派生 source 基线和全 ROM 剩余边界总账；不把其中单个修正拆开提交。
-- 本工作组的 source-only、package、总账、禁入文件和差分复验均已完成；源码入口
-  `19/19`，package `4/4`，总账 `114/10/124`，版本控制内禁入二进制为 `0`，
-  post-boundary 只保留同一缺失本地素材造成的两项已登记红项。
-- 下一连续工作组是已执行非战争 COM 主链仍暴露的八个条件 surface：
+- 本连续工作组已统一闭合非战争 COM 主链中的八个实际条件 surface：
   `0x080109B0`、`0x08018798`、`0x080942D4`、`0x0800DB3C`、`0x080AC954`、
-  `0x080C152C`、`0x08012968`、`0x08008B60`；须统一确认 caller/mode 可达性、参数、
-  返回值、raw/object mutation、RNG 与失败支，不把单个 helper 拆成独立交付。
-- 八项之后按事件族连续处理 `0x08051FC2` 旗扬、`0x080666DA/0x0806712E` 叛乱、
-  `0x0809AD7E` 单驻将转属和 `0x080A0764` 劝告吞并。
+  `0x080C152C`、`0x08012968`、`0x08008B60`；direct caller、jump/callback table、
+  输入、返回、raw/object/global 写回、RNG、失败支与缺输入拒绝均有 ROM/focused 证据。
+- 生产路径已删除 `0x080109B0` helper 执行开关和 `0x08012968` 预制排序/score 注入口；
+  `0x080C152C` 无条件执行 43 城 row draw，`0x08008B60` 覆盖 `0x00..0x31`，
+  `0x080942D4` 生成 exact selected-special completion event。prefix-only trace 与通用未知
+  callback 的显式 pending/拒绝仍保留，但不属于实际 caller gap。
+- 当前实际验证：strategic full `230/230`、battle `113/113`、source-only
+  `69/69 + 19/19`、playthrough `4/4`、save/schema `4/4`、72 个月 `5/5` 且 RNG
+  `165137`、216 个月 `4/4` 且 planner/decision/RNG `4176/2092/433338`、五类
+  invariant 为零。总账为 `113/11/124`，源码 pending 为 `80` marker/`39` owner；
+  package `4/4`（69 scripts、zip `3264606`）、post-boundary 只剩缺失本地
+  `resource_02D.bin` 的两项已登记红项。提交前最终复验：禁入文件 `0`、未跟踪文件 `0`、
+  `nul` 文件 `0`，工作树差分格式检查通过。
+- 下一连续工作组按共享城市转属和日志依赖统一处理 `0x08051FC2` 旗扬、
+  `0x080666DA/0x0806712E` 两种叛乱、`0x0809AD7E` 单驻将转属和
+  `0x080A0764` 劝告吞并；不得把其中单个事件拆成独立提交。
 
 ## 协作仓库状态
 
@@ -614,9 +620,9 @@ monthly emulator target-planner trace: OK, planner_calls=27, RNG_calls=56, stale
 target-slot long-run: scenarios=6, months=216, planner_calls=4176, decisions=2092, RNG_calls=433338, expected=4/4, five invariant counts=0
 all-scenario turn regression (--forbid-rom): scenarios=6, months=72, expected=5/5, RNG_calls=165137
 source-only: scripts=69, py_compile=69/69, package_import=69/69, entrypoints=19/19
-package reproducibility: expected=4/4, zip_size=3265089, zip_sha256=5fac71f1f264577aa2e9d80de97bee7f9fc35b6d783f9105020d46dc1e5704eb
+package reproducibility: expected=4/4, zip_size=3264606, zip_sha256=29adb031738d4f38831c5c0627649779ac00c4c21b2968d895da75c5435459fd
 derived source baselines: playthrough=4/4, RNG=6/6, WRAM=6/6, save_payload=8/8
-remaining-boundary ledger: open=114, closed=10, total=124
+remaining-boundary ledger: open=113, closed=11, total=124; source pending markers=80, owners=39
 full-game regression: FAILED, completed=0/6 within 600 months
 post-boundary audit: FAILED, issues=2, warnings=0; both are local resource_02D.bin fallout
 ```

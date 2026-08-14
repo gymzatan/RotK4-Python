@@ -28,7 +28,8 @@
 用途：通过有地址证据的城市命令、外交、目标、同盟和战争发起逻辑，执行非玩家
 势力回合。
 
-它尚未完整重建。战略 target planner 和战场 COM 在子系统级仍然开放。
+它尚未完整重建。战略 target planner 已在声明 caller/cadence/差分范围内闭合；独立事件、
+势力生命周期、玩家可见日志和战场 COM 在子系统级仍然开放。
 
 ## 战略 COM 调用流程
 
@@ -137,6 +138,27 @@ Python：
 
 当前解码结果：金 0；源城有粮时粮 1；冲车 0；投石车 0。该资源 block 不消耗
 ROM RNG。
+
+### 非战争 COM 条件 surface
+
+当前实际 caller 范围已闭合：
+
+- `0x080109B0` 只由 `0x08011C14` 调用，命中城市分支后直接执行
+  `0x080108DC`，不再需要生产执行开关。
+- `0x08018798` 只由 `0x0801A0E4` 调用；live composite 到达
+  `0x08018E96` epilogue 并继续城市循环。
+- `0x080942D4` 两个 caller、完整资源/raw apply 和 selected-special
+  `strategic_conscript_completed` 玩家可见事件均已执行。
+- `0x0800DB3C` 两个 caller、`0xFF` callback 分支、mode sort、sentinel 截断和返回值
+  已执行；`0x080AC954` 四个 caller 均使用 `0x080AC605`，mode `0/1` 分别执行
+  降序/升序 comb-sort。
+- `0x080C152C` 四个 caller 的 mode `0/1` 都逐行执行 43 城 `0x080C126C` 写回。
+- `0x08012968` 只由 `0x0801A072` 调用；通过早期 gate 后要求 exact
+  `0x0200E890`，执行全部 score write、sort 和逐城 `0x0801256C`，不接受预制结果。
+- `0x08008B60` 已覆盖 `0x00..0x31` 两张 jump table、三个 direct mode 和越界零返回。
+
+这些结论不把 prefix-only trace、未被实际 caller 使用的任意 callback 或通用硬件
+presenter 误写成 gameplay 未闭合，也不代表独立事件和势力生命周期完成。
 
 ## 开放的战略 COM 边界
 

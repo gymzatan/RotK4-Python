@@ -26,12 +26,12 @@
 
 ## 当前台账快照
 
-当前共有 `114` 个开放验收项、`10` 个已闭合验收项。它们覆盖全部**已知**缺口；其中“全 ROM 覆盖与未知边界
+当前共有 `113` 个开放验收项、`11` 个已闭合验收项。它们覆盖全部**已知**缺口；其中“全 ROM 覆盖与未知边界
 消除”的六项是完整性门禁，在它们归零以前，不把这份已知清单误称为已经数学穷尽 ROM。
 
 | 工作域 | 开放项 |
 |---|---:|
-| 战略 COM 与势力生命周期 | 9 |
+| 战略 COM 与势力生命周期 | 8 |
 | 年度、月度事件与玩家战略命令 | 13 |
 | 战争入口、战前与战后结算 | 6 |
 | 玩家战场行动与 local-war 状态机 | 6 |
@@ -86,10 +86,10 @@ policy。不得再次把这条已闭合链登记为调查目标。
 ## 源码开放面与总账归属
 
 这张表把当前源码中所有字面 `pending=True` 和显式 `NotImplementedError` 的实际 owner
-映射到下面的父验收项。它们不是额外的 44 个工作包：同一父项下的 marker 必须随共享
+映射到下面的父验收项。它们不是额外的 39 个工作包：同一父项下的 marker 必须随共享
 依赖一起闭合。`gba_post_boundary_audit.py` 会扫描非测试源码并核对这张表；新增未登记
-owner、删除实现后遗留的过时 owner，都会使审计失败。当前基线为 `85` 个 marker、`44`
-个 owner，其中 `78` 个为字面 pending，`7` 个为显式未实现守卫。
+owner、删除实现后遗留的过时 owner，都会使审计失败。当前基线为 `80` 个 marker、`39`
+个 owner，其中 `74` 个为字面 pending，`6` 个为显式未实现守卫。
 
 | 总账父边界 | 当前源码 owner |
 |---|---|
@@ -100,7 +100,7 @@ owner、删除实现后遗留的过时 owner，都会使审计失败。当前基
 | 通用 tilemap、文字、glyph、formatter、profile/name 与硬件副作用 | `rom_free_csv_runtime/commands.py::append_work_delta`、`rom_free_csv_runtime/commands.py::append_display_flag`、`rom_free_csv_runtime/commands.py::append_tilemap_fill`、`rom_free_csv_runtime/commands.py::gba_menu_tilemap_refresh_0806cc84`、`rom_free_csv_runtime/commands.py::gba_tile_font_transfer_0806b3fc`、`rom_free_csv_runtime/commands.py::gba_menu_tilemap_setup_0806c908`、`rom_free_csv_runtime/commands.py::gba_text_object_char_write_mode0_dispatch_080b270e`、`rom_free_csv_runtime/commands.py::gba_main_text_glyph_writer_080b219c`、`rom_free_csv_runtime/commands.py::gba_format_to_buffer_wrapper_080b4fec`、`rom_free_csv_runtime/commands.py::gba_format_to_buffer_va_ptr_wrapper_080b4fb8`、`rom_free_csv_runtime/commands.py::gba_officer_centered_name_buffer_08008070` |
 | 标题/启动 current-state、切换和 I/O tail | `rom_free_csv_runtime/commands.py::gba_startup_state_activate_tail_io_080ca0a8`、`rom_free_csv_runtime/commands.py::gba_startup_state_activate_tail_lower_080c9f18`、`rom_free_csv_runtime/commands.py::gba_startup_state_current_reset_08000b6c`、`rom_free_csv_runtime/commands.py::gba_startup_state_current_switch_08000c60` |
 | 通用 selector、城市标签、翻页 callback、重试与输入/presenter | `rom_free_csv_runtime/commands.py::gba_request_target_city_selector_label_parse_helper_call_plan_080217bc`、`rom_free_csv_runtime/commands.py::gba_request_target_city_selector_label_nibble_expand_helper_call_plan_08021910`、`rom_free_csv_runtime/commands.py::gba_request_target_city_selector_label_buffer_width_helper_call_plan_080219e0`、`rom_free_csv_runtime/commands.py::gba_request_target_city_selector_label_tile_direct_nibble_helper_call_plan_08021b40`、`rom_free_csv_runtime/commands.py::_gba_request_target_city_selector_label_tile_format_nibble_helper_call_plan`、`rom_free_csv_runtime/commands.py::gba_request_target_city_selector_label_tile_helper_call_plan_08021c84`、`rom_free_csv_runtime/commands.py::gba_request_target_city_selector_city_label_draw_call_plan_08021d08`、`rom_free_csv_runtime/commands.py::gba_selector_list_page_step_080c32f4`、`rom_free_csv_runtime/commands.py::gba_selector_list_runner_callback_080c3978`、`rom_free_csv_runtime/commands.py::gba_request_target_city_selector_invalid_selection_retry_0801be88` |
-| 人事 apply 与已执行战略 COM 主链中的条件 helper/callback/mode | `rom_free_csv_runtime/strategic_ai.py::gba_recruit_apply_tail_surface_0809aca0`、`rom_free_csv_runtime/strategic_ai.py::gba_strategic_com_resource_balance_child_b_surface_080109b0`、`rom_free_csv_runtime/strategic_ai.py::gba_strategic_com_city_command_planner_prefix_surface_08018798`、`rom_free_csv_runtime/strategic_ai.py::gba_strategic_com_conscript_apply_surface_080942d4`、`rom_free_csv_runtime/strategic_ai.py::gba_strategic_com_candidate_select_surface_0800db3c`、`rom_free_csv_runtime/strategic_ai.py::gba_strategic_com_city_buffer_sort_surface_080ac954`、`rom_free_csv_runtime/strategic_ai.py::gba_post_selector_ui_refresh_row_surface_080c152c`、`rom_free_csv_runtime/strategic_ai.py::gba_strategic_com_city_buffer_dispatch_surface_08012968`、`rom_free_csv_runtime/strategic_ai.py::_auto_diplomacy_sort_score_08008b60` |
+| 人事 apply 与通用未授权 callback/prefix surface | `rom_free_csv_runtime/strategic_ai.py::gba_recruit_apply_tail_surface_0809aca0`、`rom_free_csv_runtime/strategic_ai.py::gba_strategic_com_city_command_planner_prefix_surface_08018798`、`rom_free_csv_runtime/strategic_ai.py::gba_strategic_com_candidate_select_surface_0800db3c`、`rom_free_csv_runtime/strategic_ai.py::gba_strategic_com_city_buffer_sort_surface_080ac954` |
 
 条件变量以 `True` 起步不一定代表可达玩法分支尚未实现：有些会在得到 exact raw 或
 下层 trace 后转为 `False`。但在完整 caller/mode 可达性证明之前，它仍必须归属父边界；
@@ -123,7 +123,7 @@ owner、删除实现后遗留的过时 owner，都会使审计失败。当前基
   选择与所有失败分支；不得发明 repointing heuristic。
 - [x] 补齐 `audit_active_war_slot_launch_decision_0808f1d8` 所需 exact `0x1F8`
   current-battle work fixture，并使 ROM-anchored strategic audit 走完全部项目。
-- [ ] 闭合已执行非战争 COM 主链仍暴露的条件 helper、callback 和 mode：
+- [x] 闭合已执行非战争 COM 主链仍暴露的条件 helper、callback 和 mode：
   `0x080109B0`、`0x08018798`、`0x080942D4`、`0x0800DB3C`、`0x080AC954`、
   `0x080C152C`、`0x08012968`、`0x08008B60`；逐项证明可达输入、返回和 mutation，
   或以完整 xref/caller 证据证明静态不可达。不得把这项误写成已闭合主调度链整体重开。

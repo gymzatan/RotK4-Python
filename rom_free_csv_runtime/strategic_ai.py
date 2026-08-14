@@ -615,6 +615,11 @@ GBA_STRATEGIC_COM_DELEGATE_APPLY_080947F4_END_ADDR = 0x08094864
 GBA_STRATEGIC_COM_CONSCRIPT_APPLY_080942D4_ADDR = 0x080942D4
 GBA_STRATEGIC_COM_CONSCRIPT_APPLY_080942D4_END_ADDR = 0x0809448A
 GBA_STRATEGIC_COM_CONSCRIPT_VALIDATOR_TEXT_0807F5B0_ADDR = 0x0807F5B0
+GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_TEXT_080F41BC_ADDR = 0x080F41BC
+GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_SUFFIX_081E1AE0_ADDR = 0x081E1AE0
+GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_TEXT_ID = 865
+GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_SUFFIX_TEXT_ID = 1311
+GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_TEXT_WORK_0201059C_ADDR = 0x0201059C
 GBA_STRATEGIC_COM_RUNTIME_CITY_COMMAND_PLANNER_RETURN_08018E96_ADDR = 0x08018E96
 GBA_STRATEGIC_COM_TEXT_WORK_COPY_08018EA0_ADDR = 0x08018EA0
 GBA_STRATEGIC_COM_TEXT_WORK_COPY_08018EA0_END_ADDR = 0x08018EC4
@@ -2333,8 +2338,29 @@ GBA_CITY_SELECTOR_COUNT_0800AA24_ADDR = 0x0800AA24
 GBA_AUTO_DIPLOMACY_SORT_BY_MODE_0800BE30_ADDR = 0x0800BE30
 GBA_AUTO_DIPLOMACY_SORT_SCORE_DISPATCH_08008B60_ADDR = 0x08008B60
 GBA_AUTO_DIPLOMACY_SORT_SCORE_WORK_0200DF44_ADDR = 0x0200DF44
+GBA_AUTO_DIPLOMACY_SORT_SCORE_LOW_MODE_TABLE_081E179C_ADDR = 0x081E179C
+GBA_AUTO_DIPLOMACY_SORT_SCORE_LOW_MODE_TARGETS_081E179C: tuple[tuple[int, int], ...] = (
+    (0x00, 0x080069D8),
+    (0x01, 0x08006AF4),
+    (0x02, 0x08006BAC),
+    (0x03, 0x08006D3C),
+    (0x04, 0x08006C64),
+    (0x05, 0x08006FC8),
+    (0x06, 0x080071E0),
+    (0x07, 0x08007344),
+    (0x08, 0x0800738C),
+    (0x09, 0x08008200),
+    (0x0A, 0x080082F4),
+    (0x0B, 0x0800837C),
+    (0x0C, 0x08007FCC),
+    (0x0D, 0x0800842C),
+    (0x0E, 0x080084B0),
+    (0x0F, 0x08008538),
+    (0x10, 0x08008A30),
+)
 GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_TABLE_081E17E0_ADDR = 0x081E17E0
 GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_TARGETS_081E17E0: tuple[tuple[int, int], ...] = (
+    (0x11, 0x080082AC),
     (0x12, 0x08007548),
     (0x13, 0x08007578),
     (0x14, 0x080075A0),
@@ -2359,6 +2385,28 @@ GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_TARGETS_081E17E0: tuple[tuple[int, int],
     (0x27, 0x080078D8),
     (0x28, 0x08007900),
     (0x29, 0x08007928),
+    (0x2A, 0x08008944),
+    (0x2B, 0x08008978),
+    (0x2C, 0x080082D0),
+    (0x2D, 0x08007950),
+    (0x2E, 0x080089A4),
+)
+GBA_AUTO_DIPLOMACY_SORT_SCORE_DIRECT_MODE_TARGETS_08008B60: tuple[tuple[int, int], ...] = (
+    (0x2F, 0x08006DC8),
+    (0x30, 0x08006F48),
+    (0x31, 0x08006EBC),
+)
+GBA_AUTO_DIPLOMACY_SORT_SCORE_DIRECT_CALL_SITES_08008B60: tuple[int, ...] = (
+    0x08008C88,
+    0x0800ADA4,
+    0x0800BE6C,
+    0x0801E15E,
+    0x0801E710,
+    0x0801EDCE,
+    0x0807680A,
+    0x080909E0,
+    0x080A5D38,
+    0x080C22E4,
 )
 GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_SIMPLE_FLAG_BITS: dict[int, int] = {
     0x12: 0,
@@ -2617,6 +2665,22 @@ def _scenario_data_module():
             return mod
         except ImportError as flat_error:
             raise ImportError("strategic_ai requires the real scenario_data module") from flat_error
+        except Exception:
+            raise
+    except Exception:
+        raise
+
+
+def _localization_module():
+    try:
+        from . import localization as mod  # type: ignore
+        return mod
+    except ImportError:
+        try:
+            import localization as mod  # type: ignore
+            return mod
+        except ImportError as flat_error:
+            raise ImportError("strategic_ai requires the real localization module") from flat_error
         except Exception:
             raise
     except Exception:
@@ -10068,7 +10132,6 @@ def gba_strategic_com_resource_balance_child_b_surface_080109b0(
     resident_counts_080aca08: Mapping[int, int] | None = None,
     first_chance_results_08071468: Mapping[int, int | bool] | None = None,
     second_chance_results_08071468: Mapping[int, int | bool] | None = None,
-    execute_recruit_helper_080108dc: bool = False,
     recruit_helper_results_080108dc: Mapping[int | str, Any] | None = None,
     recruit_helper_kwargs_by_city: Mapping[int, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
@@ -10202,17 +10265,7 @@ def gba_strategic_com_resource_balance_child_b_surface_080109b0(
                         row["execute_reason"] = "work_halfword_gt_0x2000" if should_execute else "main_chance_miss_work_halfword_le_0x2000_skip"
                     if should_execute:
                         explicit_helper_result, explicit_helper_trace = _explicit_recruit_helper_result_080108dc(recruit_helper_results_080108dc, city_u8)
-                        if execute_recruit_helper_080108dc:
-                            helper_kwargs = dict((recruit_helper_kwargs_by_city or {}).get(city_u8, {}))
-                            helper_trace = gba_strategic_com_resource_balance_recruit_helper_surface_080108dc(
-                                state,
-                                rng,
-                                city_u8,
-                                **helper_kwargs,
-                            )
-                            helper_result = helper_trace.get("return_value")
-                            helper_pending = bool(helper_trace.get("native_call_pending", False))
-                        elif explicit_helper_result is not None:
+                        if explicit_helper_result is not None:
                             helper_trace = explicit_helper_trace or {
                                 "addr": GBA_STRATEGIC_COM_RESOURCE_BALANCE_RECRUIT_HELPER_080108DC_ADDR,
                                 "python_helper": "explicit_resource_balance_recruit_helper_080108dc",
@@ -10224,14 +10277,15 @@ def gba_strategic_com_resource_balance_child_b_surface_080109b0(
                             helper_result = explicit_helper_result
                             helper_pending = bool(helper_trace.get("native_call_pending", False))
                         else:
-                            helper_trace = {
-                                "addr": GBA_STRATEGIC_COM_RESOURCE_BALANCE_RECRUIT_HELPER_080108DC_ADDR,
-                                "city_id": city_u8,
-                                "native_call_pending": True,
-                                "pending_native_blocks": ("0x080108DC(city)",),
-                            }
-                            helper_result = None
-                            helper_pending = True
+                            helper_kwargs = dict((recruit_helper_kwargs_by_city or {}).get(city_u8, {}))
+                            helper_trace = gba_strategic_com_resource_balance_recruit_helper_surface_080108dc(
+                                state,
+                                rng,
+                                city_u8,
+                                **helper_kwargs,
+                            )
+                            helper_result = helper_trace.get("return_value")
+                            helper_pending = bool(helper_trace.get("native_call_pending", False))
                         helper_traces.append(helper_trace)
                         row["helper_080108dc"] = helper_trace
                         row["helper_return_value"] = helper_result
@@ -18586,26 +18640,84 @@ def gba_strategic_com_conscript_apply_surface_080942d4(
         special_call = {"call_site": 0x08094416, "target": GBA_STRATEGIC_COM_CITY_SELECTED_SPECIAL_GATE_080ABC34_ADDR, "args": (city_u8,), "result": special_value, "explicit_result": True}
     lower_calls.append(special_call)
     message_calls: list[dict[str, Any]] = []
-    native_pending = False
+    visible_event = None
     if special_value != 0:
-        city_name_call = {"call_site": 0x0809442A, "target": GBA_CITY_DISPLAY_NAME_POINTER_080AA960_ADDR, "args": (city_u8,), "native_call_pending": True}
+        commands = _commands_module()
+        localization = _localization_module()
+        city_name_trace = commands.gba_city_display_name_pointer_080aa960(city_u8)
+        city_name = str(localization.localized_name(city))
+        if not city_name:
+            raise ValueError(f"0x080942D4 completion message requires localized city name for city {city_u8}")
+        city_name_call = {
+            "call_site": 0x0809442A,
+            "target": GBA_CITY_DISPLAY_NAME_POINTER_080AA960_ADDR,
+            "args": (city_u8,),
+            "trace": city_name_trace,
+            "result": int(city_name_trace["result_ptr"]) & 0xFFFFFFFF,
+            "localized_name": city_name,
+            "native_call_pending": False,
+        }
         soldiers_for_message = _city_soldiers_080a8724(city)
         soldiers_call = {"call_site": 0x08094436, "target": GBA_CITY_SOLDIERS_GETTER_080A8724_ADDR, "args": (city_u8,), "result": soldiers_for_message}
+        message_template = str(localization.referenced_text(GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_TEXT_ID)).replace("\\n", "\n")
+        message_suffix = str(localization.referenced_text(GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_SUFFIX_TEXT_ID)).replace("\\n", "\n")
+        try:
+            rendered_message = message_template % (city_name, soldiers_for_message, message_suffix)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("0x080942D4 completion message format signature changed") from exc
         text_call = {
             "call_site": 0x08094444,
             "target": GBA_STRATEGIC_COM_CONSCRIPT_VALIDATOR_TEXT_0807F5B0_ADDR,
-            "args": (0x080F41BC, "city_name_ptr", soldiers_for_message, 0x081E1AE0),
-            "native_call_pending": True,
+            "args": (
+                GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_TEXT_080F41BC_ADDR,
+                int(city_name_trace["result_ptr"]) & 0xFFFFFFFF,
+                soldiers_for_message,
+                GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_SUFFIX_081E1AE0_ADDR,
+            ),
+            "format_text_id": GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_TEXT_ID,
+            "suffix_text_id": GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_SUFFIX_TEXT_ID,
+            "formatted_text": rendered_message,
+            "native_call_pending": False,
+        }
+        owner_force = _city_owner_force_080a8960(city, city_u8)
+        visible_event = {
+            "event_type": "strategic_conscript_completed",
+            "event_kind": "strategic_conscript_completed",
+            "year": _int_attr(state, "current_year", 0),
+            "month": _int_attr(state, "current_month", 0),
+            "visibility": "selected_special_force",
+            "actor_force_id": int(owner_force) & 0xFF,
+            "actor_officer_id": actor_u16,
+            "city_id": city_u8,
+            "amounts": {
+                "conscripted_hundreds": amount_u16,
+                "city_soldiers_hundreds": int(soldiers_for_message) & 0xFFFF,
+                "city_soldiers_people": (int(soldiers_for_message) & 0xFFFF) * 100,
+            },
+            "result": "completed",
+            "text_key": (
+                f"referenced_text:{GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_TEXT_ID}"
+                f"+{GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_SUFFIX_TEXT_ID}"
+            ),
+            "text": rendered_message,
+            "message": rendered_message,
         }
         message_call = {
             "call_site": 0x08094450,
             "target": GBA_STRATEGIC_COM_CITY_SOLDIER_SELECTOR_MESSAGE_080B1540_ADDR,
-            "args": (0x0201059C, 3, 0),
-            "native_call_pending": True,
+            "args": (GBA_STRATEGIC_COM_CONSCRIPT_COMPLETION_TEXT_WORK_0201059C_ADDR, 3, 0),
+            "visible_event": visible_event,
+            "presentation_equivalent": "structured_player_visible_event",
+            "native_call_pending": False,
         }
         message_calls.extend((city_name_call, soldiers_call, text_call, message_call))
         lower_calls.extend(message_calls)
-        native_pending = True
+        last_events = list(getattr(state, "gba_last_visible_events", []) or [])
+        last_events.append(dict(visible_event))
+        setattr(state, "gba_last_visible_events", last_events)
+        event_history = list(getattr(state, "gba_visible_event_history", []) or [])
+        event_history.append(dict(visible_event))
+        setattr(state, "gba_visible_event_history", event_history[-512:])
 
     actor_trace = gba_officer_action_flag_surface_08008eb0(state, actor_u16)
     city_flag_trace = gba_city_flags56_or_surface_080aa558(state, city_u8, 0x0400)
@@ -18641,12 +18753,13 @@ def gba_strategic_com_conscript_apply_surface_080942d4(
         "soldiers_trace_080a87c4": soldiers_trace,
         "selected_special_080abc34": special_call,
         "message_calls": tuple(message_calls),
+        "visible_event": visible_event,
         "actor_flag_trace_08008eb0": actor_trace,
         "city_flags56_trace_080aa558": city_flag_trace,
         "lower_calls": tuple(lower_calls),
         "return_value": None,
         "control_flow_executable": True,
-        "native_call_pending": native_pending or bool(special_call.get("trace", {}).get("native_call_pending", False)),
+        "native_call_pending": bool(special_call.get("trace", {}).get("native_call_pending", False)),
     }
     setattr(state, "gba_last_strategic_com_conscript_apply_080942d4", detail)
     return detail
@@ -22684,18 +22797,15 @@ def gba_post_selector_ui_refresh_row_surface_080c152c(
             draw_kwargs = {}
             if draw_row_kwargs_by_city is not None:
                 draw_kwargs = dict(draw_row_kwargs_by_city.get(city_id, {}) or {})
-            draw_trace = None
-            draw_pending_value = True
-            if draw_kwargs:
-                draw_trace = gba_post_selector_ui_draw_row_surface_080c126c(
-                    row,
-                    city_id,
-                    mode,
-                    state=state,
-                    **draw_kwargs,
-                )
-                draw_pending_value = bool(draw_trace["native_call_pending"])
-                global_raw = bytearray(_global_runtime_raw_02013500(state))
+            draw_trace = gba_post_selector_ui_draw_row_surface_080c126c(
+                row,
+                city_id,
+                mode,
+                state=state,
+                **draw_kwargs,
+            )
+            draw_pending_value = bool(draw_trace["native_call_pending"])
+            global_raw = bytearray(_global_runtime_raw_02013500(state))
             draw_call = {
                 "call_site": 0x080C162A,
                 "target": GBA_POST_SELECTOR_UI_REFRESH_DRAW_ROW_080C126C_ADDR,
@@ -22958,8 +23068,6 @@ def gba_strategic_com_city_buffer_dispatch_surface_08012968(
     *,
     current_force_id: int | None = None,
     precheck_0801a930_result: int | None = None,
-    sorted_city_buffer_080ac954: Iterable[int] | None = None,
-    static_city_table_0201c708: bytes | bytearray | memoryview | str | None = None,
     city_category_work_0200e890: bytes | bytearray | memoryview | str | None = None,
     process_0801256c_kwargs_by_city: Mapping[int, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
@@ -22967,23 +23075,16 @@ def gba_strategic_com_city_buffer_dispatch_surface_08012968(
 
     The function executes the ROM gates, materializes the unsorted local city
     buffer, and executes the decoded ``0x0801A930`` ready-officer precheck
-    unless a fixture supplies the precheck result explicitly.  It can execute
-    the ``0x080AC5C4`` score writes when the caller supplies the explicit
-    ``0x0200E890`` category work table.  The sort callback path is executable
-    when the caller supplies either that category work table or an already
-    materialized ``0x0201C708`` halfword table.  The per-city ``0x0801256C``
-    planner executes the decoded ``0x080ABC34`` selected-special-force city
-    gate, ``0x08011ECC`` packet setup, and ``0x08092564`` move apply once its
-    remaining explicit selector inputs are supplied.
+    unless a fixture supplies the precheck result explicitly.  Once the gates
+    reach the city scan, the exact caller-owned ``0x0200E890`` category work is
+    required; the function then executes every ``0x080AC5C4`` score write, the
+    ``0x080AC954`` sort and every ``0x0801256C`` per-city planner call through
+    ``0x08011ECC`` packet setup and ``0x08092564`` move apply.
     """
     if state is None:
         raise ValueError("0x08012968 requires explicit state")
     if rng is None or not hasattr(rng, "rand"):
         raise ValueError("0x08012968 requires ROM RNG")
-    if sorted_city_buffer_080ac954 is not None and static_city_table_0201c708 is not None:
-        raise ValueError("0x08012968 accepts either a supplied sorted buffer or a 0x0201C708 table, not both")
-    if static_city_table_0201c708 is not None and city_category_work_0200e890 is not None:
-        raise ValueError("0x08012968 accepts either explicit 0x0200E890 work or prebuilt 0x0201C708 scores, not both")
     if current_force_id is None:
         if not hasattr(state, "gba_strategic_com_current_force_byte_0201069c"):
             raise ValueError("0x08012968 requires explicit current force byte 0x0201069C")
@@ -23092,7 +23193,9 @@ def gba_strategic_com_city_buffer_dispatch_surface_08012968(
         )
         return detail
 
-    score_table_raw: bytes | None = bytes(GBA_CITY_CONTACT_MATRIX_COUNT * 2) if city_category_work_0200e890 is not None else None
+    if city_category_work_0200e890 is None:
+        raise ValueError("0x08012968 live city-scan path requires exact 0x0200E890 category work")
+    score_table_raw = bytes(GBA_CITY_CONTACT_MATRIX_COUNT * 2)
     score_writes: list[dict[str, Any]] = []
     rows: list[dict[str, Any]] = []
     unsorted: list[int] = []
@@ -23106,64 +23209,54 @@ def gba_strategic_com_city_buffer_dispatch_surface_08012968(
         }
         if int(owner) != force_id:
             row["reject"] = "owner mismatch"
-            if score_table_raw is not None:
-                write_trace = gba_strategic_com_city_buffer_score_write_080ac5c4(
-                    city_id,
-                    0,
-                    score_table_0201c708=score_table_raw,
-                )
-                score_table_raw = bytes(write_trace["score_table_raw_0201c708"])
-                row["score_write_080ac5c4"] = write_trace
-                score_writes.append(write_trace)
-            else:
-                row["score_zero_call_080ac5c4_pending"] = True
+            write_trace = gba_strategic_com_city_buffer_score_write_080ac5c4(
+                city_id,
+                0,
+                score_table_0201c708=score_table_raw,
+            )
+            score_table_raw = bytes(write_trace["score_table_raw_0201c708"])
+            row["score_write_080ac5c4"] = write_trace
+            score_writes.append(write_trace)
             rows.append(row)
             continue
         blocked = _city_blocked_080aa790(city)
         row["blocked_080aa790"] = int(bool(blocked))
         if blocked:
             row["reject"] = "0x080AA790 blocked"
-            if score_table_raw is not None:
-                write_trace = gba_strategic_com_city_buffer_score_write_080ac5c4(
-                    city_id,
-                    0,
-                    score_table_0201c708=score_table_raw,
-                )
-                score_table_raw = bytes(write_trace["score_table_raw_0201c708"])
-                row["score_write_080ac5c4"] = write_trace
-                score_writes.append(write_trace)
-            else:
-                row["score_zero_call_080ac5c4_pending"] = True
+            write_trace = gba_strategic_com_city_buffer_score_write_080ac5c4(
+                city_id,
+                0,
+                score_table_0201c708=score_table_raw,
+            )
+            score_table_raw = bytes(write_trace["score_table_raw_0201c708"])
+            row["score_write_080ac5c4"] = write_trace
+            score_writes.append(write_trace)
             rows.append(row)
             continue
         row["accepted"] = True
         row["local_stack_index"] = len(unsorted)
-        if score_table_raw is not None:
-            score_value = _strategic_com_city_buffer_score_from_work_08012968(
-                city_id,
-                city_category_work_0200e890=city_category_work_0200e890,
-            )
-            write_trace = gba_strategic_com_city_buffer_score_write_080ac5c4(
-                city_id,
-                score_value,
-                score_table_0201c708=score_table_raw,
-            )
-            score_table_raw = bytes(write_trace["score_table_raw_0201c708"])
-            row["score_value_08012968"] = int(score_value) & 0xFFFF
-            row["score_write_080ac5c4"] = write_trace
-            score_writes.append(write_trace)
-        else:
-            row["score_delta_call_080ac5c4_pending"] = True
+        score_value = _strategic_com_city_buffer_score_from_work_08012968(
+            city_id,
+            city_category_work_0200e890=city_category_work_0200e890,
+        )
+        write_trace = gba_strategic_com_city_buffer_score_write_080ac5c4(
+            city_id,
+            score_value,
+            score_table_0201c708=score_table_raw,
+        )
+        score_table_raw = bytes(write_trace["score_table_raw_0201c708"])
+        row["score_value_08012968"] = int(score_value) & 0xFFFF
+        row["score_write_080ac5c4"] = write_trace
+        score_writes.append(write_trace)
         unsorted.append(city_id)
         rows.append(row)
 
-    score_writes_pending = score_table_raw is None
     lower_calls.extend(
         (
             {"call_site": 0x08012A1C, "target": GBA_CITY_OWNER_FORCE_GETTER_080A8960_ADDR, "args": ("city_loop",)},
             {"call_site": 0x08012A36, "target": GBA_CITY_BLOCKED_TEST_080AA790_ADDR, "args": ("city_loop",)},
-            {"call_site": 0x08012AAA, "target": GBA_STRATEGIC_COM_CITY_BUFFER_SORT_SCORE_080AC5C4_ADDR, "args": ("city_score_delta",), "native_call_pending": score_writes_pending},
-            {"call_site": 0x08012AC2, "target": GBA_STRATEGIC_COM_CITY_BUFFER_SORT_SCORE_080AC5C4_ADDR, "args": ("city", 0), "native_call_pending": score_writes_pending},
+            {"call_site": 0x08012AAA, "target": GBA_STRATEGIC_COM_CITY_BUFFER_SORT_SCORE_080AC5C4_ADDR, "args": ("city_score_delta",), "native_call_pending": False},
+            {"call_site": 0x08012AC2, "target": GBA_STRATEGIC_COM_CITY_BUFFER_SORT_SCORE_080AC5C4_ADDR, "args": ("city", 0), "native_call_pending": False},
         )
     )
     local_buffer = tuple(unsorted + [0xFF])
@@ -23171,97 +23264,54 @@ def gba_strategic_com_city_buffer_dispatch_surface_08012968(
     detail["local_city_buffer"] = local_buffer
     detail["local_city_count"] = len(unsorted)
     detail["score_writes_080ac5c4"] = tuple(score_writes)
-    if score_table_raw is not None:
-        detail["score_table_raw_0201c708"] = score_table_raw
-        detail["score_table_halfwords_0201c708"] = tuple(
-            int.from_bytes(score_table_raw[index * 2:index * 2 + 2], "little") & 0xFFFF
-            for index in range(GBA_CITY_CONTACT_MATRIX_COUNT)
-        )
+    detail["score_table_raw_0201c708"] = score_table_raw
+    detail["score_table_halfwords_0201c708"] = tuple(
+        int.from_bytes(score_table_raw[index * 2:index * 2 + 2], "little") & 0xFFFF
+        for index in range(GBA_CITY_CONTACT_MATRIX_COUNT)
+    )
     if len(unsorted) <= 1:
-        pending_blocks = ()
-        if score_writes_pending:
-            pending_blocks = (
-                {
-                    "addr": GBA_STRATEGIC_COM_CITY_BUFFER_SORT_SCORE_080AC5C4_ADDR,
-                    "reason": "0x08012968 requires explicit 0x0200E890 work table to execute 0x080AC5C4 score writes",
-                },
-            )
         detail.update(
             {
                 "branch": "local_city_count_le_one_return",
                 "lower_calls": tuple(lower_calls),
                 "return_value": None,
-                "native_call_pending": bool(score_writes_pending),
-                "pending_native_blocks": pending_blocks,
+                "native_call_pending": False,
+                "pending_native_blocks": (),
             }
         )
         return detail
 
-    sort_table_0201c708 = score_table_raw if score_table_raw is not None else static_city_table_0201c708
     sort_call = {
         "call_site": 0x08012B02,
         "target": GBA_STRATEGIC_COM_CITY_BUFFER_SORT_080AC954_ADDR,
         "args": ("local_city_buffer", GBA_STRATEGIC_COM_CITY_BUFFER_SORT_CALLBACK_080AC604_PTR, 1),
-        "native_call_pending": sorted_city_buffer_080ac954 is None and sort_table_0201c708 is None,
+        "native_call_pending": False,
     }
     lower_calls.append(sort_call)
-    if sorted_city_buffer_080ac954 is None:
-        if sort_table_0201c708 is None:
-            pending_blocks = (
-                {
-                    "addr": GBA_STRATEGIC_COM_CITY_BUFFER_SORT_SCORE_080AC5C4_ADDR,
-                    "reason": "0x08012968 requires explicit 0x0200E890 work table to execute 0x080AC5C4 score writes",
-                },
-                {
-                    "addr": GBA_STRATEGIC_COM_CITY_BUFFER_SORT_080AC954_ADDR,
-                    "reason": "0x08012968 requires 0x0201C708 score table output before 0x0801256C dispatch",
-                },
-                        {
-                            "addr": GBA_STRATEGIC_COM_CITY_BUFFER_PROCESS_0801256C_ADDR,
-                            "reason": "0x08012968 per-city 0x0801256C planner requires explicit lower inputs or final move boundaries",
-                        },
-            )
-            detail.update(
-                {
-                    "branch": "sort_and_process_pending",
-                    "lower_calls": tuple(lower_calls),
-                    "return_value": None,
-                    "pending_native_blocks": pending_blocks,
-                    "native_call_pending": True,
-                }
-            )
-            return detail
-        sort_trace = gba_strategic_com_city_buffer_sort_surface_080ac954(
-            local_buffer,
-            callback_addr=GBA_STRATEGIC_COM_CITY_BUFFER_SORT_CALLBACK_080AC604_PTR,
-            mode=1,
-            static_city_table_0201c708=sort_table_0201c708,
-        )
-        sort_call["trace"] = sort_trace
-        sorted_city_buffer_080ac954 = tuple(sort_trace["candidate_buffer_after_sort"])
-    else:
-        sort_trace = None
+    sort_trace = gba_strategic_com_city_buffer_sort_surface_080ac954(
+        local_buffer,
+        callback_addr=GBA_STRATEGIC_COM_CITY_BUFFER_SORT_CALLBACK_080AC604_PTR,
+        mode=1,
+        static_city_table_0201c708=score_table_raw,
+    )
+    sort_call["trace"] = sort_trace
+    sorted_city_buffer_080ac954 = tuple(sort_trace["candidate_buffer_after_sort"])
 
     sorted_values, sorted_count = _candidate_buffer_count_until_sentinel(sorted_city_buffer_080ac954)
     process_calls = []
     process_traces = []
     for city_byte in sorted_values[:sorted_count]:
         city_byte_i = int(city_byte) & 0xFF
-        process_kwargs = None
-        if process_0801256c_kwargs_by_city is not None and city_byte_i in process_0801256c_kwargs_by_city:
-            process_kwargs = dict(process_0801256c_kwargs_by_city[city_byte_i])
-            process_kwargs.setdefault("city_category_work_0200e890", city_category_work_0200e890)
-        process_trace = None
-        native_pending = True
-        if process_kwargs is not None:
-            process_trace = gba_strategic_com_city_buffer_process_surface_0801256c(
-                state,
-                rng,
-                city_byte_i,
-                **process_kwargs,
-            )
-            native_pending = bool(process_trace.get("native_call_pending", True))
-            process_traces.append(process_trace)
+        process_kwargs = dict((process_0801256c_kwargs_by_city or {}).get(city_byte_i, {}) or {})
+        process_kwargs.setdefault("city_category_work_0200e890", city_category_work_0200e890)
+        process_trace = gba_strategic_com_city_buffer_process_surface_0801256c(
+            state,
+            rng,
+            city_byte_i,
+            **process_kwargs,
+        )
+        native_pending = bool(process_trace.get("native_call_pending", False))
+        process_traces.append(process_trace)
         process_calls.append(
             {
                 "call_site": 0x08012B42,
@@ -23273,25 +23323,17 @@ def gba_strategic_com_city_buffer_dispatch_surface_08012968(
         )
     lower_calls.extend(process_calls)
     process_native_pending = any(bool(call.get("native_call_pending", False)) for call in process_calls)
-    pending_blocks = []
-    if process_native_pending:
-        pending_blocks.append(
-            {
-                "addr": GBA_STRATEGIC_COM_CITY_BUFFER_PROCESS_0801256C_ADDR,
-                "reason": "0x08012968 per-city 0x0801256C planner requires explicit lower inputs or final move boundaries",
-            }
-        )
-    if score_writes_pending:
-        pending_blocks.insert(
-            0,
-            {
-                "addr": GBA_STRATEGIC_COM_CITY_BUFFER_SORT_SCORE_080AC5C4_ADDR,
-                "reason": "0x08012968 score writes require explicit 0x0200E890 work table",
-            },
-        )
+    pending_blocks = (
+        ({
+            "addr": GBA_STRATEGIC_COM_CITY_BUFFER_PROCESS_0801256C_ADDR,
+            "reason": "decoded 0x0801256C child reported an unresolved lower call",
+        },)
+        if process_native_pending
+        else ()
+    )
     detail.update(
         {
-            "branch": "sort_executed_process_calls_recorded" if sort_trace is not None else "sorted_buffer_process_calls_recorded",
+            "branch": "sort_executed_process_calls_recorded",
             "sorted_city_buffer_080ac954": sorted_values,
             "sort_080ac954": sort_trace,
             "process_calls_0801256c": tuple(process_calls),
@@ -23300,7 +23342,7 @@ def gba_strategic_com_city_buffer_dispatch_surface_08012968(
             "lower_calls": tuple(lower_calls),
             "return_value": None,
             "pending_native_blocks": tuple(pending_blocks),
-            "native_call_pending": bool(score_writes_pending or process_native_pending),
+            "native_call_pending": bool(process_native_pending),
         }
     )
     return detail
@@ -30403,6 +30445,7 @@ def _auto_diplomacy_sort_score_08008b60(state: Any, officer: Any | None, mode: i
     mode_i = int(mode) & 0xFFFF
     if officer is None:
         return 0
+    officer_id = _int_attr(officer, "id", 0xFFFF) & 0xFFFF
     if mode_i == 0:
         return _officer_effective_leadership_080069d8(officer)
     if mode_i == 1:
@@ -30414,8 +30457,66 @@ def _auto_diplomacy_sort_score_08008b60(state: Any, officer: Any | None, mode: i
     if mode_i == 4:
         return _officer_effective_charm_08006c64(officer)
     if mode_i == 5:
-        officer_id = _int_attr(officer, "id", 0xFFFF) & 0xFFFF
         return _officer_runtime_a_loyalty_08006fc8_state(state, officer_id)
+    if mode_i == 6:
+        return _officer_status_category_080071e0_object_mirror(officer)
+    if mode_i in (7, 8):
+        raw_b = _raw_bytes_value(getattr(officer, "gba_runtime_b_raw_record", b""))
+        task_kind = int(raw_b[GBA_OFFICER_RUNTIME_B_TASK_KIND_OFFSET]) if len(raw_b) > GBA_OFFICER_RUNTIME_B_TASK_KIND_OFFSET else _int_attr(officer, "status_b03", 0xFF)
+        nibble = ((task_kind >> 4) if mode_i == 7 else task_kind) & 0x0F
+        return 0xFF if nibble == 0x0F else nibble + (0 if mode_i == 7 else 4)
+    if mode_i == 9:
+        profile = _raw_profile_record(officer)
+        if len(profile) <= 0x18:
+            raise ValueError(f"0x08008B60 mode 0x0009 requires officer {officer_id} profile +0x18")
+        index = int(profile[0x18]) & 0xFF
+        table = _raw_bytes_value(getattr(state, "gba_work_0201ba70_raw", b""))
+        if len(table) <= index:
+            raise ValueError(f"0x08008B60 mode 0x0009 requires 0x0201BA70[{index}]")
+        return int(table[index]) & 0xFF
+    if mode_i == 0x0A:
+        return _profile_080082f4(state, officer)
+    if mode_i == 0x0B:
+        return _profile_0800837c(state, officer)
+    if mode_i == 0x0C:
+        status = _raw_officer_runtime_a_u16(officer, GBA_OFFICER_RUNTIME_A_STATUS_OFFSET, 0xFFFF)
+        if status == 0xFFFF:
+            raise ValueError(f"0x08008B60 mode 0x000C requires officer {officer_id} runtime-A +0x10")
+        return (int(status) & 0x0070) >> 4
+    if mode_i == 0x0D:
+        return _profile_0800842c(state, officer)
+    if mode_i == 0x0E:
+        return _profile_080084b0(state, officer)
+    if mode_i == 0x0F:
+        return _profile_08008538(state, officer)
+    if mode_i == 0x10:
+        profile = _raw_profile_record(officer)
+        if len(profile) < 0x1A:
+            raise ValueError(f"0x08008B60 mode 0x0010 requires officer {officer_id} profile through +0x19")
+        profile_value = int.from_bytes(profile[0x14:0x16], "little") & 0xFFFF
+        if profile_value in (0xE42F, 0xE31E, 0xE28E, 0xFC0F, 0xE1BF):
+            return 35
+        header = _raw_bytes_value(getattr(state, "gba_scenario_header_raw", b""))
+        if len(header) < 2:
+            raise ValueError("0x08008B60 mode 0x0010 requires 0x0201345C current year")
+        current_year = int.from_bytes(header[:2], "little") & 0xFFFF
+        birth_byte = int(profile[0x19]) & 0xFF
+        if officer_id <= 0x124:
+            return (current_year - birth_byte - 100) & 0xFFFF
+        global_raw = _raw_bytes_value(getattr(state, "gba_global_02013500_raw", b""))
+        if len(global_raw) <= 5:
+            raise ValueError("0x08008B60 mode 0x0010 requires 0x02013500+5 scenario index")
+        scenario_index = int(global_raw[5]) - 1
+        base_years = (189, 194, 201, 208, 221, 235)
+        if not 0 <= scenario_index < len(base_years):
+            raise ValueError(f"0x08008B60 mode 0x0010 invalid scenario index: {int(global_raw[5])}")
+        return (current_year - base_years[scenario_index] - birth_byte + 89) & 0xFFFF
+    if mode_i in (0x11, 0x2C):
+        profile = _raw_profile_record(officer)
+        offset = 0x14 if mode_i == 0x11 else 0x16
+        if len(profile) < offset + 2:
+            raise ValueError(f"0x08008B60 mode 0x{mode_i:04X} requires officer {officer_id} profile +0x{offset:02X}")
+        return int.from_bytes(profile[offset:offset + 2], "little") & 0xFFFF
     if mode_i in GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_SIMPLE_FLAG_BITS:
         bit = GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_SIMPLE_FLAG_BITS[mode_i]
         return 1 if _officer_runtime_a_flag_bit_08007518(officer, bit) else 0
@@ -30425,10 +30526,28 @@ def _auto_diplomacy_sort_score_08008b60(state: Any, officer: Any | None, mode: i
             return 1
         if not hasattr(state, "get_officer"):
             raise ValueError(f"0x08008B60 mode 0x{mode_i:04X} requires state.get_officer for 0x0805FF2C")
-        officer_id = _int_attr(officer, "id", 0xFFFF) & 0xFFFF
         item_effect = _commands_module().gba_officer_item_effect_scan_0805ff2c(state, officer_id, mode_i)
         return 1 if int(item_effect) != 0 else 0
-    raise NotImplementedError(f"0x08008B60 mode 0x{mode_i:04X} is not modeled")
+    if mode_i in (0x2A, 0x2B):
+        profile = _raw_profile_record(officer)
+        if len(profile) < 0x1E:
+            raise ValueError(f"0x08008B60 mode 0x{mode_i:04X} requires officer {officer_id} profile +0x1C")
+        female = 1 if (int.from_bytes(profile[0x1C:0x1E], "little") & 0x1000) != 0 else 0
+        return female if mode_i == 0x2A else 1 - female
+    if mode_i == 0x2D:
+        return 1 if _officer_runtime_a_flag_bit_08007518(officer, 28) else 0
+    if mode_i == 0x2E:
+        return 1 if _officer_runtime_a_status_flag_080079cc(officer, 0x0080) else 0
+    if mode_i == 0x2F:
+        return _officer_city_lane_08006dc8(officer) & 0xFF
+    if mode_i == 0x30:
+        return _officer_owner_force_object_mirror_08006f48(officer) & 0xFF
+    if mode_i == 0x31:
+        area = _officer_assigned_area_08006ebc(state, officer_id, officer)
+        if area is None:
+            raise ValueError(f"0x08008B60 mode 0x0031 requires officer {officer_id} assignment state")
+        return int(area) & 0xFF
+    return 0
 
 
 def gba_officer_attr_sum_surface_0800ad5c(
@@ -30522,8 +30641,11 @@ def _auto_diplomacy_sort_0800be30(
         "score_mode_4_target_addr": GBA_OFFICER_EFFECTIVE_CHARM_08006C64_ADDR,
         "score_mode_5_target_addr": GBA_OFFICER_RUNTIME_A_LOYALTY_GETTER_08006FC8_ADDR,
         "score_mode_0x12_target_addr": GBA_OFFICER_RUNTIME_A_FLAG0_GETTER_08007548_ADDR,
+        "score_low_mode_table_addr": GBA_AUTO_DIPLOMACY_SORT_SCORE_LOW_MODE_TABLE_081E179C_ADDR,
+        "score_low_mode_targets": tuple(GBA_AUTO_DIPLOMACY_SORT_SCORE_LOW_MODE_TARGETS_081E179C),
         "score_high_mode_table_addr": GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_TABLE_081E17E0_ADDR,
         "score_high_mode_targets": tuple(GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_TARGETS_081E17E0),
+        "score_direct_mode_targets": tuple(GBA_AUTO_DIPLOMACY_SORT_SCORE_DIRECT_MODE_TARGETS_08008B60),
         "score_high_mode_simple_flag_bits": dict(GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_SIMPLE_FLAG_BITS),
         "score_high_mode_special_flag_bits": dict(GBA_AUTO_DIPLOMACY_SORT_SCORE_HIGH_MODE_SPECIAL_FLAG_BITS),
         "score_special_trait_helper_addr": GBA_AUTO_DIPLOMACY_SORT_SCORE_SPECIAL_TRAIT_HELPER_0805FF2C_ADDR,
@@ -33979,7 +34101,7 @@ def _execute_strategic_com_city_buffer_tail_08012968(
         execute_decoded_child_b=True,
         execute_decoded_child_c=True,
         execute_decoded_child_d=True,
-        child_b_kwargs={"execute_recruit_helper_080108dc": True},
+        child_b_kwargs={},
     )
     city_command_loop = gba_force_profile_auto_diplomacy_city_command_loop_surface_0801a084(
         state,
