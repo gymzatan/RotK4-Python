@@ -35503,80 +35503,23 @@ def cmd_gba_wander_flag_raise_apply(state: GameState, force: Force, target_city:
             'apply_addr': 0x08051F80, 'native_wandering_pipeline_pending': False,
         })
     target_city_id = int(getattr(target_city, 'id', -1))
-    old_city_ids = tuple(int(v) for v in list(getattr(force, 'cities', []) or []))
-    resources_before = {
-        'gold': int(getattr(target_city, 'gold', 0)),
-        'food': int(getattr(target_city, 'food', 0)),
-        'soldiers100': _gba_city_payload_soldiers_100(target_city),
-        'sanzoku': int(getattr(target_city, 'sanzoku', 0)) & 0xFF,
-        'toboku': int(getattr(target_city, 'toboku', 0)) & 0xFF,
-    }
-    pending_gold = int(getattr(force, 'wandering_pending_city_gold', 0))
-    pending_food = int(getattr(force, 'wandering_pending_city_food', 0))
-    pending_metric = int(getattr(force, 'wandering_pending_city_metric', 0))
-    pending_sanzoku = int(getattr(force, 'wandering_pending_city_sanzoku', 0)) & 0xFF
-    pending_toboku = int(getattr(force, 'wandering_pending_city_toboku', 0)) & 0xFF
-    target_city.force_id = fid
-    _write_u8_to_city_raw(target_city, 0x18, fid)
-    gold_add = _gba_add_wander_u16_city_resource(
-        target_city,
-        'gold',
-        GBA_CITY_GOLD_OFFSET,
-        pending_gold,
-        50000,
-    )
-    food_add = _gba_add_wander_u16_city_resource(
-        target_city,
-        'food',
-        GBA_CITY_FOOD_OFFSET,
-        pending_food,
-        50000,
-    )
-    soldiers_before = _gba_city_payload_soldiers_100(target_city)
-    soldiers_after = _gba_city_add_payload_soldiers_100(target_city, pending_metric)
-    target_city.sanzoku = pending_sanzoku
-    target_city.toboku = pending_toboku
-    _write_u8_to_city_raw(target_city, GBA_CITY_RT_SANZOKU_OFFSET, target_city.sanzoku)
-    _write_u8_to_city_raw(target_city, GBA_CITY_RT_TOBOKU_OFFSET, target_city.toboku)
-    target_city.governor_id = int(getattr(force, 'ruler_id', -1))
-    new_city_ids = [int(v) for v in old_city_ids if int(v) != target_city_id]
-    new_city_ids.append(target_city_id)
-    force.cities = new_city_ids
-    force.head_city_id = target_city_id
-    force.capital_city_id = target_city_id
-    target_city.stationed_officers = [int(v) for v in list(getattr(target_city, 'stationed_officers', []) or [])]
-    for oid in list(getattr(force, 'officers', []) or []):
-        off = state.get_officer(int(oid))
-        if off is not None and int(getattr(off, 'force_id', -1)) == fid:
-            off.city_id = target_city_id
-            target_city.stationed_officers.append(int(oid))
-    target_city.stationed_officers = sorted(set(int(v) for v in target_city.stationed_officers))
-    force.wandering_pending_city_id = -1
-    force.wandering_pending_city_gold = 0
-    force.wandering_pending_city_food = 0
-    force.wandering_pending_city_metric = 0
-    force.wandering_pending_city_sanzoku = 0
-    force.wandering_pending_city_toboku = 0
+    from .strategic_ai import gba_wandering_flag_raise_apply_surface_08051f80
+    apply = gba_wandering_flag_raise_apply_surface_08051f80(state, target_city_id, fid)
+    if int(apply.get('return_value', 0)) == 0:
+        return _record_gba_ruler_command(state, {
+            'command': 'wander_flag_raise', 'ok': False, 'reason': str(apply.get('branch', 'native_reject')),
+            'message': '没有可旗扬的目标城市。', 'apply_addr': 0x08051F80,
+            'apply_08051f80': apply, 'native_wandering_pipeline_pending': False,
+        })
+    visible_event = dict(apply.get('visible_event') or {})
     packet = _record_gba_ruler_command(state, {
         'command': 'wander_flag_raise', 'ok': True, 'apply_addr': 0x08051F80,
         'target_city_id': target_city_id,
         'selector_reason': selector_reason,
         'target_owner_before_080a8960': target_owner,
-        'old_force_city_ids': old_city_ids,
-        'stationed_officers': tuple(target_city.stationed_officers),
-        'resource_merge': {
-            'gold_add_080a85c4': gold_add,
-            'food_add_080a86a4': food_add,
-            'soldiers_add_080a87c4': {
-                'before': int(soldiers_before),
-                'amount': max(0, int(pending_metric)),
-                'after': int(soldiers_after),
-                'cap': GBA_CITY_SOLDIERS_CAP_100,
-            },
-            'sanzoku_set_080a9244': {'before': resources_before['sanzoku'], 'after': int(target_city.sanzoku) & 0xFF},
-            'toboku_set_080a9130': {'before': resources_before['toboku'], 'after': int(target_city.toboku) & 0xFF},
-        },
-        'message': f'{force.name}在{target_city.name}旗扬。',
+        'apply_08051f80': apply,
+        'visible_event': visible_event,
+        'message': str(visible_event.get('message', f'{force.name}在{target_city.name}举旗建立势力。')),
         'native_wandering_pipeline_pending': False,
     })
     return packet
@@ -57793,252 +57736,27 @@ def cmd_trade(state: GameState, our_city: City, target_city: City,
     return f"赠送金{give_gold}粮{give_food}给{target_city.name}，贸易关系建立！"
 
 
-def _gba_recommend_force_city_chain(state: GameState, force: Force) -> list[int]:
-    """Resolve the GBA force city chain used by `0x080A0560` annex apply.
+def _gba_recommend_annex_apply(
+    state: GameState,
+    target_force: Force,
+    current_force: Force,
+    *,
+    rng_obj: Any,
+) -> dict[str, Any]:
+    """Route 勧告 success to the exact ``0x080A0560`` apply surface."""
+    try:
+        from .strategic_ai import gba_recommend_annex_apply_surface_080a0560
+    except ImportError:  # pragma: no cover - standalone uploaded-file layout
+        from strategic_ai import gba_recommend_annex_apply_surface_080a0560  # type: ignore
 
-    Native code starts from `force_head_city_get(target_force)` and follows
-    `city.next_owned_city_id`.  Python keeps `Force.cities` as the canonical
-    high-level list, so this helper uses the explicit chain when available and
-    appends any still-owned city ids that are only present in the list.
-    """
-    fid = int(getattr(force, 'id', -1))
-    out: list[int] = []
-    seen: set[int] = set()
-
-    head = int(getattr(force, 'head_city_id', -1))
-    if head < 0:
-        head = int(getattr(force, 'capital_city_id', -1))
-    if head < 0:
-        city_ids = [int(cid) for cid in list(getattr(force, 'cities', []) or [])]
-        head = city_ids[0] if city_ids else -1
-
-    cur = head
-    guard = 0
-    while cur >= 0 and guard < 64:
-        guard += 1
-        if cur in seen:
-            break
-        city = state.get_city(cur)
-        if city is None:
-            break
-        if int(getattr(city, 'force_id', -1)) != fid:
-            break
-        out.append(cur)
-        seen.add(cur)
-        nxt = int(getattr(city, 'next_owned_city_id', -1))
-        if nxt < 0 or nxt == 0xFF:
-            break
-        cur = nxt
-
-    for cid in list(getattr(force, 'cities', []) or []):
-        cid_i = int(cid)
-        if cid_i in seen:
-            continue
-        city = state.get_city(cid_i)
-        if city is not None and int(getattr(city, 'force_id', -1)) == fid:
-            out.append(cid_i)
-            seen.add(cid_i)
-    return out
-
-
-def _clear_city_policy_officer_slots_gba(city: City) -> int:
-    """Clear the CITY 4x2担当官 table during GBA annex apply.
-
-    `0x080A0560` explicitly clears the four CITY project officer-pair slots in
-    each absorbed city.  Investment pools are left intact here because the traced
-    branch only guarantees the `4 x 2` officer table cleanup.
-    """
-    cleared = 0
-    for task in list(getattr(city, 'policy_tasks', []) or []):
-        if isinstance(task, CityPolicyTask):
-            if int(getattr(task, 'officer1_id', -1)) >= 0:
-                cleared += 1
-            if int(getattr(task, 'officer2_id', -1)) >= 0:
-                cleared += 1
-            task.officer1_id = -1
-            task.officer2_id = -1
-    return cleared
-
-
-def _force_remove_id_list(values, remove_id: int) -> list[int]:
-    return [int(v) for v in list(values or []) if int(v) != int(remove_id)]
-
-
-def _gba_recommend_cleanup_collapsed_force_refs(state: GameState, target_force: Force, current_force: Force) -> int:
-    """Remove references to a force collapsed by GBA `0x080658D4` shell."""
-    target_id = int(getattr(target_force, 'id', -1))
-    current_id = int(getattr(current_force, 'id', -1))
-    changed = 0
-    for force in list(getattr(state, 'forces', []) or []):
-        if force is None:
-            continue
-        for attr in ('allied_with', 'at_war_with', 'trade_partners'):
-            before = list(getattr(force, attr, []) or [])
-            after = _force_remove_id_list(before, target_id)
-            if after != before:
-                setattr(force, attr, after)
-                changed += 1
-        terms = _ensure_force_alliance_terms(force)
-        if target_id in terms:
-            terms.pop(target_id, None)
-            changed += 1
-        rels = getattr(force, 'directed_relations', None)
-        if isinstance(rels, dict) and target_id in rels:
-            rels.pop(target_id, None)
-            changed += 1
-        if int(getattr(force, 'target_force_slot', -1)) == target_id:
-            force.target_force_slot = -1
-            force.target_city_id = -1
-            force.diplomacy_descriptor_field = 0
-            _sync_force_target_descriptor_raw(force)
-            changed += 1
-        sync_com_slots = False
-        if int(getattr(force, 'com_alliance_target_force_slot', -1)) == target_id:
-            force.com_alliance_target_force_slot = -1
-            changed += 1
-            sync_com_slots = True
-        if int(getattr(force, 'com_attack_target_force_slot', -1)) == target_id:
-            force.com_attack_target_force_slot = -1
-            changed += 1
-            sync_com_slots = True
-        if sync_com_slots:
-            _sync_force_com_target_slots_raw(force)
-
-    # Keep the absorbing force clean as well; the target no longer exists as a
-    # diplomatic counterpart after the collapse/remove helper.
-    current_force.allied_with = _force_remove_id_list(getattr(current_force, 'allied_with', []), target_id)
-    current_force.at_war_with = _force_remove_id_list(getattr(current_force, 'at_war_with', []), target_id)
-    current_force.trade_partners = _force_remove_id_list(getattr(current_force, 'trade_partners', []), target_id)
-    _ensure_force_alliance_terms(current_force).pop(target_id, None)
-    return changed
-
-
-def _gba_recommend_loyalty_recalc_080a0560(officer: Officer, current_ruler: Optional[Officer]) -> tuple[int, bool]:
-    """Modeled loyalty recomputation used by GBA `0x080A0560` annex apply.
-
-    The native apply helper recomputes transferred-officer loyalty relative to
-    the absorbing ruler.  This model keeps the packet grounded in existing GBA
-    runtime/profile fields: old loyalty, ruler charm/politics, 150-ring
-    compatibility, giri-like base and ambition.  The second return value remains
-    the legacy "pending" flag and is now always False.
-    """
-    old = max(0, min(100, int(getattr(officer, 'loyalty', 0))))
-    if current_ruler is None:
-        return old, False
-    if int(getattr(officer, 'id', -1)) == int(getattr(current_ruler, 'id', -2)):
-        return 100, False
-    ruler_charm = _gba_diplomat_effective_charm(current_ruler)
-    ruler_pol = _gba_diplomat_effective_politics(current_ruler)
-    compat_o = int(getattr(officer, 'compatibility', getattr(officer, 'profile_family_id', 75))) % 150
-    compat_r = int(getattr(current_ruler, 'compatibility', getattr(current_ruler, 'profile_family_id', 75))) % 150
-    dist = abs(compat_o - compat_r)
-    if dist > 75:
-        dist = 150 - dist
-    giri = max(0, int(getattr(officer, 'loyalty_base', 0)))
-    ambition = max(0, int(getattr(officer, 'ambition', 0)))
-    base = 35 + (old // 3) + (ruler_charm // 5) + (ruler_pol // 8) + (giri * 2) - (ambition // 2) - (dist // 4)
-    return max(0, min(100, int(base))), False
-
-
-def _gba_recommend_annex_apply(state: GameState, target_force: Force, current_force: Force) -> dict[str, int | bool]:
-    """GBA `0x080A0560` 降伏勧告 success apply shell.
-
-    Confirmed pieces implemented here:
-      * scan target force city chain;
-      * transfer city owner to current force;
-      * scan and transfer target officers to current force;
-      * resolve current-force ambush/mole officers in absorbed cities;
-      * clear each absorbed city's CITY `4 x 2`担当官 table;
-      * collapse the target force and remove diplomacy descriptors pointing to it.
-
-    The transferred-officer loyalty recomputation is now modeled in the annex packet.
-    """
-    target_id = int(getattr(target_force, 'id', -1))
-    current_id = int(getattr(current_force, 'id', -1))
-    current_ruler = state.get_officer(int(getattr(current_force, 'ruler_id', -1)))
-    city_ids = _gba_recommend_force_city_chain(state, target_force)
-    transferred_cities = 0
-    transferred_officers = 0
-    resolved_moles = 0
-    cleared_city_policy_slots = 0
-    loyalty_recalc_pending = 0
-    loyalty_recalc_modeled = 0
-
-    for cid in city_ids:
-        city = state.get_city(cid)
-        if city is None:
-            continue
-        old_owner = int(getattr(city, 'force_id', -1))
-        city.force_id = current_id
-        if cid not in list(getattr(current_force, 'cities', []) or []):
-            current_force.cities.append(cid)
-        transferred_cities += 1 if old_owner != current_id else 0
-        cleared_city_policy_slots += _clear_city_policy_officer_slots_gba(city)
-
-    target_officer_ids = {int(oid) for oid in list(getattr(target_force, 'officers', []) or [])}
-    for officer in list(getattr(state, 'officers', []) or []):
-        oid = int(getattr(officer, 'id', -1))
-        if oid < 0 or not bool(getattr(officer, 'is_alive', True)):
-            continue
-        in_target_force = int(getattr(officer, 'force_id', -1)) == target_id or oid in target_officer_ids
-        in_absorbed_city = int(getattr(officer, 'city_id', -1)) in city_ids
-        is_current_mole = (
-            int(getattr(officer, 'force_id', -1)) == current_id
-            and in_absorbed_city
-            and bool(int(getattr(officer, 'item_flags', 0)) & GBA_AMBUSH_MOLE_FLAG)
+    return dict(
+        gba_recommend_annex_apply_surface_080a0560(
+            state,
+            int(getattr(target_force, "id", -1)),
+            int(getattr(current_force, "id", -1)),
+            rng_obj,
         )
-        if not in_target_force and not is_current_mole:
-            continue
-        if is_current_mole:
-            officer.item_flags = int(getattr(officer, 'item_flags', 0)) & ~GBA_AMBUSH_MOLE_FLAG
-            resolved_moles += 1
-        else:
-            officer.force_id = current_id
-            new_loyalty, pending = _gba_recommend_loyalty_recalc_080a0560(officer, current_ruler)
-            officer.loyalty = new_loyalty
-            loyalty_recalc_pending += 1 if pending else 0
-            loyalty_recalc_modeled += 0 if pending else 1
-        if oid not in list(getattr(current_force, 'officers', []) or []):
-            current_force.officers.append(oid)
-            transferred_officers += 1
-
-    # Remove absorbed holdings from the defeated force and collapse its runtime record.
-    target_force.cities = []
-    target_force.officers = []
-    target_force.ruler_id = -1
-    target_force.capital_city_id = -1
-    target_force.head_officer_id = -1
-    target_force.head_city_id = -1
-    target_force.force_soldiers_100_total = 0
-    target_force.com_alliance_target_force_slot = -1
-    target_force.com_attack_target_force_slot = -1
-    target_force.force_composite_summary = 0
-    target_force.target_force_slot = -1
-    target_force.target_city_id = -1
-    target_force.diplomacy_descriptor_field = 0
-    target_force.directed_relations = {}
-    target_force.allied_with = []
-    target_force.alliance_terms = {}
-    target_force.city_report_levels = {}
-    target_force.at_war_with = []
-    target_force.trade_partners = []
-    _sync_force_com_target_slots_raw(target_force)
-    _sync_force_target_descriptor_raw(target_force)
-
-    cleaned_refs = _gba_recommend_cleanup_collapsed_force_refs(state, target_force, current_force)
-
-    return {
-        'apply_addr': GBA_RECOMMEND_ANNEX_APPLY_ADDR,
-        'collapse_helper_modeled': True,
-        'transferred_cities': transferred_cities,
-        'transferred_officers': transferred_officers,
-        'resolved_moles': resolved_moles,
-        'cleared_city_policy_slots': cleared_city_policy_slots,
-        'loyalty_recalc_pending_count': loyalty_recalc_pending,
-        'loyalty_recalc_modeled_count': loyalty_recalc_modeled,
-        'native_loyalty_recalc_pending': False,
-        'cleaned_force_refs': cleaned_refs,
-    }
+    )
 
 
 def gba_recommend_surrender_failure_delta(our_force: Force, target_force: Force, old_relation: int) -> int:
@@ -58170,7 +57888,10 @@ def cmd_gba_recommend_surrender(state: GameState, our_force: Force, target_force
     Implemented exact side-effect boundary:
       * wrapper/core/apply anchors `0x0809E9DC -> 0x0809E87C -> 0x080A0560`;
       * success transfers all target cities/officers and collapses target force;
-      * success clears absorbed cities' CITY `4 x 2`担当官 table;
+      * success probes absorbed cities' CITY `4 x 2`担当官 table in native
+        domain/slot order and applies `0x080AA070` only to non-sentinel slots;
+      * each visited officer consumes exactly one `rand(20)` for the native
+        compatibility-distance loyalty formula;
       * failure applies the exact directed-relation delta:
         allied term present -> `(100 - old_relation)//2`, otherwise `15`.
 
@@ -58194,7 +57915,12 @@ def cmd_gba_recommend_surrender(state: GameState, our_force: Force, target_force
     _mark_officer_acted(officer)
 
     if bool(native_result['success']):
-        apply = _gba_recommend_annex_apply(state, target_force, our_force)
+        apply = _gba_recommend_annex_apply(
+            state,
+            target_force,
+            our_force,
+            rng_obj=native_rng_obj,
+        )
         return (
             f"{officer.name}劝降成功：{target_force.name}接受归顺。"
             f"接收城市 {apply['transferred_cities']} 座，武将 {apply['transferred_officers']} 名。"

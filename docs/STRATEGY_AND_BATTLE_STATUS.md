@@ -199,8 +199,20 @@ apply，但仍给本城发起武将写行动标记并返回已处理。
 - `0x080A0764`：劝告成功吞并目标势力的逐城 apply。
 
 focused audit 固定 direct caller、上层 xref、参数 bridge、函数体哈希、叛乱文本和
-公共 `0x080AC004` 状态差分。分类 surface 不代执行尚未 Python 化的独立事件，
-也不定义 best-neighbor claim heuristic。
+公共 `0x080AC004` 状态差分。五个共享事件 apply 也已可执行：
+
+- `0x08051F80` 沿 force live 武将链安置武将，消费并逐字段清空举旗 payload，只在
+  成功支生成 `force_flag_raised`。
+- `0x08066680/0x08066C54` 保持立即独立资格门和 100 次 shuffle；
+  `0x08066D8C/0x080675AC` 保持叛乱战斗的胜利转属、失败逃亡和两段可见事件。
+- `0x0809ACA0` 只在旧 `0x0100` 单驻将支生成城市转属事件。
+- `0x080A0560` 逐城、逐 live 武将链执行；每名武将消费一次 `rand(20)`，忠诚写入为
+  `u16(100-rand20-(isqrt(profile_distance*90)>>1))`，policy slot-0 清除按 ROM 压缩
+  slot-1，最后转属城市并退场目标势力。它不会附带猜测的全表外交/贸易清理。
+
+季度门在 `0x08062F52`，生产根 `0x08069A9C` 还包含 `0x0806632C` prepass 和
+两种叛乱后的十四个事件 helper。该完整根链仍开放；不得只接入叛乱片段，也不定义
+best-neighbor claim heuristic。
 
 ### `0x0808937C` 剧本随机初始化
 

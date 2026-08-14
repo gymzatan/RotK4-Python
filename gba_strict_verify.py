@@ -3382,9 +3382,9 @@ def ruler_commands_smoke() -> list[str]:
     if (rec2[0x58] | (rec2[0x59] << 8)) & 0xC000:
         problems.append('delegation direct-clear did not clear city+0x58 mode bits')
 
-    commands = importlib.import_module("commands")
-    force = structures.Force(id=0, name='Wanderer', ruler_id=1, cities=[2], officers=[1], head_city_id=2, capital_city_id=2)
-    other = structures.Force(id=1, name='Other', ruler_id=2, cities=[1], officers=[2], head_city_id=1, capital_city_id=1)
+    commands = _load_commands_for_smoke()
+    force = structures.Force(id=0, name='Wanderer', ruler_id=1, cities=[2], officers=[1], head_city_id=2, capital_city_id=2, head_officer_id=1)
+    other = structures.Force(id=1, name='Other', ruler_id=2, cities=[1], officers=[2], head_city_id=1, capital_city_id=1, head_officer_id=2)
     anchor = structures.City(id=1, name='Anchor', force_id=1, connected_cities=[2, 3])
     same_a = structures.City(id=2, name='SameA', force_id=0, connected_cities=[1], food=123, gold=100)
     same_b = structures.City(id=3, name='SameB', force_id=0, connected_cities=[1], food=456)
@@ -3424,16 +3424,18 @@ def ruler_commands_smoke() -> list[str]:
     same_a.force_id = 0
     same_a.gold = 100
     same_a.food = 100
-    commands._write_u8_to_city_raw(same_a, 0x18, 0)
-    commands._write_u16_to_city_raw(same_a, commands.GBA_CITY_GOLD_OFFSET, 100)
-    commands._write_u16_to_city_raw(same_a, commands.GBA_CITY_FOOD_OFFSET, 100)
-    commands._set_gba_city_payload_soldiers_100(same_a, 10)
+    same_a.draft_pool = 10
     force.wandering_pending_city_id = 1
     force.wandering_pending_city_gold = 50
     force.wandering_pending_city_food = 60
     force.wandering_pending_city_metric = 7
     force.wandering_pending_city_sanzoku = 9
     force.wandering_pending_city_toboku = 8
+    _seed_strict_synthetic_runtime_raw(state)
+    commands._write_u8_to_city_raw(same_a, 0x18, 0)
+    commands._write_u16_to_city_raw(same_a, commands.GBA_CITY_GOLD_OFFSET, 100)
+    commands._write_u16_to_city_raw(same_a, commands.GBA_CITY_FOOD_OFFSET, 100)
+    commands._set_gba_city_payload_soldiers_100(same_a, 10)
     applied = commands.cmd_gba_wander_flag_raise_apply(state, force, same_a)
     if not applied.get('ok'):
         problems.append(f"0x08051F80 same-force target was rejected: {applied}")
@@ -6498,14 +6500,32 @@ def diplomacy_negotiation_descriptor_smoke() -> list[str]:
     if int(getattr(envoy, 'item_id', -2)) != -1:
         problems.append('present success did not consume selected payload item')
 
-    # 勧告 annex loyalty recomputation should now be modeled, not counted pending.
-    f2 = structures.Force(id=2, name='Wu', ruler_id=3, officers=[3], cities=[2], head_officer_id=3, head_city_id=2)
-    c2 = structures.City(id=2, name='WuCity', force_id=2, stationed_officers=[3])
-    off3 = structures.Officer(id=3, name='Joiner', force_id=2, city_id=2, loyalty=40, charm=20, politics=20, compatibility=35)
-    st2 = structures.GameState(cities=[structures.City(id=0, name='Xu', force_id=0), c2], forces=[f0, f2], officers=[envoy, off3])
-    apply = commands._gba_recommend_annex_apply(st2, f2, f0)
-    if int(apply.get('loyalty_recalc_pending_count', -1)) != 0 or bool(apply.get('native_loyalty_recalc_pending', True)):
-        problems.append('recommend annex loyalty recalculation still pending')
+    # 勧告 annex uses the exact target city/officer chains and consumes one
+    # rand(20) per visited officer.  Use the CSV-built runtime so object/raw
+    # mirrors are the same ones used by the public reconstruction.
+    scenario_data = importlib.import_module("scenario_data")
+    st2 = scenario_data.build_scenario(0)
+
+    class RecommendRng:
+        def __init__(self) -> None:
+            self.calls: list[int] = []
+
+        def rand(self, n: int) -> int:
+            self.calls.append(int(n))
+            return 0
+
+    recommend_rng = RecommendRng()
+    apply = commands._gba_recommend_annex_apply(
+        st2,
+        st2.get_force(9),
+        st2.get_force(0),
+        rng_obj=recommend_rng,
+    )
+    visited = tuple(int(value) for value in tuple(apply.get('visited_officer_ids', ())))
+    if visited != (32, 81, 128) or recommend_rng.calls != [20, 20, 20]:
+        problems.append('recommend annex exact officer traversal/RNG order mismatch')
+    if bool(apply.get('native_call_pending', True)):
+        problems.append('recommend annex exact apply still reports native pending')
 
     # 捕虏 / 要請 score packets are compatibility previews; native paths use command packets.
     captive = structures.Officer(id=4, name='Captive', force_id=0, city_id=1, is_captured=True, loyalty=30)

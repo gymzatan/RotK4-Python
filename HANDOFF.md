@@ -72,7 +72,7 @@ git log -3 --oneline --decorate
 - `docs/REMAINING_BOUNDARIES.md` 是唯一剩余边界总账。任何工作开始前必须归入其中
   一个未勾选项；新发现先登记再实现，不得直接插入计划外闭合工作。
 - 总账的十二个工作域与“全 ROM 覆盖与未知边界消除”构成封闭上位集合。当前为
-  `113` 个开放、`11` 个已闭合验收项；未分类地址先作为覆盖审计的子项，只有证据证明
+  `108` 个开放、`16` 个已闭合验收项；未分类地址先作为覆盖审计的子项，只有证据证明
   分类错误时才先修正总账，不能临时增加总账之外的交付。
 - 非测试源码的字面 pending/显式未实现基线为 `80` 个 marker、`39` 个 owner；owner 与
   父边界的完整映射在总账“源码开放面与总账归属”一节，新增未登记或过时映射会使
@@ -189,10 +189,14 @@ surface 均已闭合。八项为 `0x080109B0/0x08018798/0x080942D4/0x0800DB3C/
 结果、默认 raw 表或未授权 callback fallback，也不得重复调查
 `0x0801A3A2 -> 0x08019FA8 -> 0x08018798` 已执行链。
 
-当前下一连续工作组是共享城市转属和玩家可见日志依赖的五个独立事件：
-`0x08051FC2` 旗扬、`0x080666DA/0x0806712E` 两种叛乱、`0x0809AD7E` 单驻将转属和
-`0x080A0764` 劝告吞并。五项须作为一个批次证明触发、资格、RNG、武将/城市/势力 raw
-变化、失败分支和干净日志；完成全部 focused/广泛回归后才统一提交推送。
+共享城市转属和玩家可见日志依赖的五个独立事件已经作为一个批次闭合：
+`0x08051F80` 旗扬、`0x08066680/0x08066C54` 立即独立、
+`0x08066D8C/0x080675AC` 叛乱战斗、`0x0809ACA0` 单驻将转属和
+`0x080A0560` 劝告吞并。不要重复调查其 apply、忠诚公式、policy slot 压缩或事件身份。
+
+下一连续工作组是完整月度事件根链：`0x08062F3C -> 0x08062F52 -> 0x08069A9C`。
+它必须把 `0x0806632C` prepass、两种叛乱和其后十四个 event helper 作为一个顺序/RNG
+整体取证、实现和回归，并整体替换当前 SFC 月度 pass；不得只接入已闭合的叛乱片段。
 
 战场后续也必须按总账中的 ranged、fire、六个 trick picker、precontact movement、撤退、
 HCOM outer tail 和 `0x080506E4` 决战 continuation 工作组连续推进，不再以“一个 picker +
@@ -364,10 +368,9 @@ move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
 
 1. 八个非战争条件 surface 已闭合，不再重查；prefix-only diagnostic 和实际 caller
    未使用的 callback 拒绝不构成新工作包。
-2. 连续处理旗扬、两条叛乱、单驻将转属和劝告吞并，统一取得 ROM/运行时证据、实现、
-   focused matrix、长期回归与玩家可见日志。
-3. 五个事件全部收口后再统一更新总账和提交；不要把 owner apply 的局部闭合误写成
-   事件本体完成，也不要为其中单项提前提交推送。
+2. 五个城市转属事件已闭合，不再重做 apply、RNG、policy slot 或局部日志。
+3. 连续处理 `0x0806632C`、`0x08069A9C` 完整调用顺序和十四个后续 helper；完整
+   focused matrix、月度回归、日志和文档全部收口后再统一提交推送。
 
 `0x0805815C -> 0x08058064` 同一 saved-next root 的 live selector-family 重分派已闭合；
 `0x08022FA8` 根行动优先级、`0x08027B3C` wait/readiness、`0x08026BA0` enemy-side
@@ -423,9 +426,9 @@ four-language battle save/load audit: OK
 four-language battle interactive flow audit: OK
 tracked Python compile: 110/110 OK
 package reproducibility regression: 4/4 OK
-  scripts=69, zip_size=3264606
-  zip_sha256=29adb031738d4f38831c5c0627649779ac00c4c21b2968d895da75c5435459fd
-  manifest=a754b5e1a0d28a06081cc27d23b54cc5891c275a37d1019f8e36a41a3fe168b2
+  scripts=69, zip_size=3265346
+  zip_sha256=67141d1c5e884ab327935edd7220dcb764ef8e3396c147cc9432d647a6b96f33
+  manifest=9880a8d1cb092c876c6d901f18298299e4c8f4a97fe489d6bb9a488ed05b92ea
 gba_battle_ai_regression.py: OK
   command cases=11/11, scene actions=30, attacks=1
   expected entries=6/6, manifest=0c5b1385632abb90d353f3db28b43e5560c390bf217c71699023efc86e67db13
@@ -433,10 +436,10 @@ source-only: OK
   py_compile=69/69, package import=69/69, entrypoints=19/19
   manifest=17e98e38b7d32bac02e57fd2cad3eda38ce47865d53810ad4e2821b1c25f4133
   matrix size=2403 sha256=65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a
-remaining-boundary ledger: open=113, closed=11, total=124
+remaining-boundary ledger: open=108, closed=16, total=124
 source pending ownership: markers=80, owners=39/39
 playthrough/RNG/WRAM/save payload: 4/4, 6/6, 6/6, 8/8 OK
-strategic_ai_audit.py: 230/230 OK
+strategic_ai_audit.py: 231/231 OK
 battle_ui_audit.py: FAILED at chs direct-wrapper fire_stratagem
 war_flow_ui_audit.py: FAILED at chs war_launch_result pending weather seed marker
 battle_init_smoke(): FAILED at existing city_toboku and city_sanzoku required boundary

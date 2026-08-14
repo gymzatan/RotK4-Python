@@ -30,24 +30,23 @@
 
 ## 当前迭代
 
-- 本连续工作组已统一闭合非战争 COM 主链中的八个实际条件 surface：
-  `0x080109B0`、`0x08018798`、`0x080942D4`、`0x0800DB3C`、`0x080AC954`、
-  `0x080C152C`、`0x08012968`、`0x08008B60`；direct caller、jump/callback table、
-  输入、返回、raw/object/global 写回、RNG、失败支与缺输入拒绝均有 ROM/focused 证据。
-- 生产路径已删除 `0x080109B0` helper 执行开关和 `0x08012968` 预制排序/score 注入口；
-  `0x080C152C` 无条件执行 43 城 row draw，`0x08008B60` 覆盖 `0x00..0x31`，
-  `0x080942D4` 生成 exact selected-special completion event。prefix-only trace 与通用未知
-  callback 的显式 pending/拒绝仍保留，但不属于实际 caller gap。
-- 当前实际验证：strategic full `230/230`、battle `113/113`、source-only
-  `69/69 + 19/19`、playthrough `4/4`、save/schema `4/4`、72 个月 `5/5` 且 RNG
-  `165137`、216 个月 `4/4` 且 planner/decision/RNG `4176/2092/433338`、五类
-  invariant 为零。总账为 `113/11/124`，源码 pending 为 `80` marker/`39` owner；
-  package `4/4`（69 scripts、zip `3264606`）、post-boundary 只剩缺失本地
-  `resource_02D.bin` 的两项已登记红项。提交前最终复验：禁入文件 `0`、未跟踪文件 `0`、
-  `nul` 文件 `0`，工作树差分格式检查通过。
-- 下一连续工作组按共享城市转属和日志依赖统一处理 `0x08051FC2` 旗扬、
-  `0x080666DA/0x0806712E` 两种叛乱、`0x0809AD7E` 单驻将转属和
-  `0x080A0764` 劝告吞并；不得把其中单个事件拆成独立提交。
+- 本连续工作组已统一闭合共享城市转属和日志依赖的五个事件：`0x08051F80`
+  放浪势力举旗、`0x08066680/0x08066C54` 周期立即独立、
+  `0x08066D8C/0x080675AC` 周期叛乱战斗、`0x0809ACA0` 单驻将登用转属和
+  `0x080A0560` 劝告吞并。触发资格、候选顺序、RNG、武将/城市/势力 raw 与对象
+  写回、成功/失败分支、policy slot 压缩和干净玩家可见事件均有 ROM/focused 证据。
+- 劝告吞并现在逐城、逐 live 武将链执行；每名武将严格消费一次 `rand(20)`，按
+  `u16(100-rand20-(isqrt(distance*90)>>1))` 写忠诚，并按原生 slot-0 清除压缩
+  policy。不存在旧的整表外交/贸易清理。五条事件均保留各自 caller/event 身份。
+- `0x08062F3C -> 0x08062F52 -> 0x08069A9C` 的生产月度根链仍是独立开放边界：
+  它包含 `0x0806632C` prepass、两种叛乱和其后十四个事件 helper。不得只把叛乱
+  片段接进 `TurnManager`，否则会改变原始事件顺序和 RNG 消耗。
+- 当前实际验证：strategic full `231/231`、battle `113/113`、source-only
+  `69/69 + 19/19`、playthrough `4/4`、save/schema `4/4`；劝告/势力命令两个 targeted
+  strict smoke 通过，package reproducibility `4/4`。总账为 `108/16/124`，源码 pending
+  为 `80` marker/`39` owner；post-boundary 只剩缺失本地 `resource_02D.bin` 导致的两项
+  已登记红项。全量 strict 脚本仍混有缺失提取资源、旧 flat-import smoke 和既有战场
+  开放边界，不作为本工作组伪造的全绿门禁。
 
 ## 协作仓库状态
 
@@ -66,7 +65,7 @@
 
 ### 实现独立城市转属事件与干净日志
 
-状态：direct-caller 分类已闭合；独立事件执行与长期日志开放。
+状态：五个共享城市转属事件本体已闭合；完整月度事件根链和全局长期日志仍开放。
 
 已知证据：
 
@@ -82,11 +81,19 @@
   单驻将登用特例和劝告吞并。
 - `0x08009924` 的 17 个 direct caller 已按迁移、登用、俘虏、旗揚げ、战后、
   周期事件、剧本设置/读取和外交上层族划分。
+- `0x08051F80`、`0x08066680/0x08066C54`、`0x08066D8C/0x080675AC`、
+  `0x0809ACA0` 和 `0x080A0560` 已实现各自原生 apply 与可见事件；失败支不补默认
+  目标、路径、资源或结果。
+- 季度门位于 `0x08062F52`，完整事件根 `0x08069A9C` 在两种叛乱外还调用
+  `0x080678E8/0x08067D28/0x08067D98/0x08068370/0x080687FC/0x08068B30/
+  0x08068F6C/0x08069000/0x080691B0/0x080692FC/0x08069344/0x080695C8/
+  0x08069644/0x080699F8`。
 
 所需工作：
 
-- 按各自地址边界实现尚未 Python 化的周期叛乱等独立事件本体。
-- 对长时间运行中的每次城市归属转换写入 caller/event 身份明确的干净日志。
+- 连续闭合 `0x0806632C` prepass、`0x08069A9C` 完整调用顺序及十四个后续事件
+  helper，再以整体替换当前仍在运行的 SFC 月度事件 pass。
+- 对长时间运行中的其余城市归属转换写入 caller/event 身份明确的干净日志。
 - 保持战争结算、放浪、登用、初始化、玩家命令和 COM 调度的事件身份，不把
   非 COM 路径误归为 COM 占领。
 
@@ -97,7 +104,7 @@
 
 验收条件：
 
-- 每个尚未实现的独立事件有地址级文档和确定性 focused fixture。
+- 完整月度根链中的每个未实现事件有地址级文档和确定性 focused fixture。
 - strategic smoke 在合法本地 fixture 齐备时通过。
 - 长期玩家日志中的每次城市转属均能映射到已分类事件，不泄漏内部地址。
 
@@ -275,8 +282,9 @@ fixture，否则不得把完整矩阵提交到源码仓库。
   携带资源、成功/失败 apply tail 与 action-mark 已闭合；该入口不能到达
   `0x0809ACA0` 的 selector-count-one 城市转属特例。
 - `0x080AC004` 的七个 direct caller 与共享 `0x08009924` 的 17 个 direct
-  caller 已按真实事件族、参数 bridge 和 early gate 分类；公共 owner-transfer
-  状态写入已有确定性差分，但独立上层事件本体不因此视为全部实现。
+  caller 已按真实事件族、参数 bridge 和 early gate 分类；举旗、两种周期叛乱、
+  单驻将登用转属与劝告吞并的独立上层 apply 已可执行并有确定性 raw 差分。完整
+  月度事件根链、战后结算和其余 caller 上层仍按各自边界验收。
 - `0x0808ACD4` 放浪 flag-raise target selection。
 - `0x0808AE54` 放浪 landing selection。
 - CITY 四领域 editor 在声明范围内闭合。
@@ -613,16 +621,16 @@ fixture，否则不得把完整矩阵提交到源码仓库。
 本轮已经取得并写入实现/事实源的直接结果：
 
 ```text
-strategic AI focused audit: 230/230 OK
+strategic AI focused audit: 231/231 OK
 battle gameplay audit: 113/113 OK
 battle AI regression: cases=11/11, scene_actions=30, attacks=1, entries=6/6
 monthly emulator target-planner trace: OK, planner_calls=27, RNG_calls=56, stale_attack_slot_clears=8, mismatches=0
 target-slot long-run: scenarios=6, months=216, planner_calls=4176, decisions=2092, RNG_calls=433338, expected=4/4, five invariant counts=0
 all-scenario turn regression (--forbid-rom): scenarios=6, months=72, expected=5/5, RNG_calls=165137
 source-only: scripts=69, py_compile=69/69, package_import=69/69, entrypoints=19/19
-package reproducibility: expected=4/4, zip_size=3264606, zip_sha256=29adb031738d4f38831c5c0627649779ac00c4c21b2968d895da75c5435459fd
+package reproducibility: expected=4/4, zip_size=3265346, zip_sha256=67141d1c5e884ab327935edd7220dcb764ef8e3396c147cc9432d647a6b96f33
 derived source baselines: playthrough=4/4, RNG=6/6, WRAM=6/6, save_payload=8/8
-remaining-boundary ledger: open=113, closed=11, total=124; source pending markers=80, owners=39
+remaining-boundary ledger: open=108, closed=16, total=124; source pending markers=80, owners=39
 full-game regression: FAILED, completed=0/6 within 600 months
 post-boundary audit: FAILED, issues=2, warnings=0; both are local resource_02D.bin fallout
 ```

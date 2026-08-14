@@ -253,7 +253,9 @@ sentinel；`080AFB44(buffer, 0, 0201059C)` 返回 `0xFF` 时取消，否则写
 随机取，若该池为空再从全部扫描池随机取，两池均空时才 `08071500(0x2B)`；
 `08051F80` 消费 force `+0x2A..+0x34` payload 后通过 `080AC004`
 转移/确认目标城 owner，并用 `080A85C4/080A86A4/080A87C4`
-把金/粮/兵加入目标城、用 `080A9244/080A9130` 写山贼/土木；`080ACC44(city)` 已闭合为
+把金/粮/兵加入目标城、用 `080A9244/080A9130` 写山贼/土木；同时沿 force 首将的
+live runtime-A 链逐名执行 `08009924` 安置武将，逐字段清空 pending payload，并只在
+成功支记录 `force_flag_raised`；`080ACC44(city)` 已闭合为
 ROM city-to-area 表扫描：从 `081F6D4D + row*0x14` 的 8 个 row 中逐行比较前
 7 个 city byte，命中返回 row，扫完 row 7 仍未命中返回 `0xFF`；`080C126C`
 已闭合自身评分与写 grid byte 的控制流：通过已闭合 `080ACC44(city)` 与
@@ -3640,11 +3642,44 @@ surface。公共顺序是 `0x080A8960` 取旧 owner；有效旧 owner 经 `0x080
   目标驻将数大于一而不可达。
 - `0x080A0764`：`0x0809E87C -> 0x080A0560` 劝告成功后的逐城吞并 apply。
 
-`gba_city_owner_transfer_caller_families_surface_080ac004()` 只物化上述地址、参数、
-gate 与事件身份，不替尚未实现的上层事件执行默认行为。focused audit 固定七个
-caller、共享 `0x08009924` 的 17 个 caller、上层 xref、九段函数体哈希、叛乱文本
-以及 owned-to-owned 的旧链移除、新链追加、owner byte、`+0x56` 和 refresh
-状态差分。
+`gba_city_owner_transfer_caller_families_surface_080ac004()` 固定上述地址、参数、
+gate 与事件身份；五个共享上层 apply 现在也已可执行。focused audit 固定七个 caller、
+共享 `0x08009924` 的 17 个 caller、上层 xref、函数体哈希、叛乱文本，以及下列
+状态/RNG 规则：
+
+- `0x08051F80` 沿 force 首将的 live `0x08006880` 链逐名调用 `0x08009924`，再消费
+  `force+0x2A..+0x34` 金、粮、兵、山贼、土木 payload；各字段写回后清零，只在
+  成功支生成 `force_flag_raised`。
+- `0x08066944` 先由 `0x08062234(mask=1)` 要求空闲势力槽，再按城市扫描首将。
+  `status & 0x0400` 是 forced 候选；普通候选要求 profile `0x0800837C > 10`、
+  忠诚 `<=69`、profile `0x080082F4 <= 9`，随后消费 `rand(2)` 并以
+  `(roll+1)*profile+20` 进入 `0x08071468`。`0x08066BBC` 固定做 100 次交换，
+  每次两个 `rand(43)`，`0x08066C54` 取洗牌序的第一名并执行 `0x08066680`。
+- `0x08067474` 只枚举每城首将之后、`status & 0x0400` 且无 strategy flag 的武将；
+  `0x080675AC` 用一次 `rand(candidate_count)` 选择。`0x08066D8C` 以 rebel/defender
+  统率和按魅力分得的兵力判断胜负：
+  `rebel_share=muldiv(city_soldiers,rebel_charm,total_charm)`，
+  `defender_share=city_soldiers-rebel_share`，仅当 rebel_share 和 rebel leadership
+  分别不小于守方时胜利。胜利转属城市并把民忠乘 `75%`；失败不改 owner，把土木和
+  民忠各乘 `85%`，叛军沿相邻城逃亡。开始、胜利和原作有文本的失败支分别生成
+  `periodic_rebellion_battle_started/result`。
+- `0x0809ACA0` 只在旧状态 `0x0100` 且原城 selector count 等于一时连同城市转属，
+  实际转属才生成 `recruit_single_resident_city_transfer`。
+- `0x080A0560` 从目标势力首城开始，在变更前保存 `0x080A821C(city)`；每城先清俘虏链，
+  再沿 live 武将链处理间谍/type/item/runtime-B/owner。每名武将严格消费一次
+  `rand(20)`，忠诚写为
+  `u16(100-rand20-(isqrt(profile_distance*90)>>1))`，且所有 mutation 后才读取下一
+  武将。四领域、每领域两个 policy slot 按 `0x080A9F98 -> 0x080AA070` 顺序清除；
+  slot-0 清除会把 slot-1 压入 slot-0，所以 `[A,B]` 变成 `[B,FFFF]`。逐城执行
+  `0x080AC004` 后由 `0x080658D4` 退场目标势力；ROM 不在此尾部做猜测的全表关系、
+  同盟或贸易清理。
+
+季度入口为 `0x08062F3C -> 0x08062F52`，门是 `current_month % 3 == 1`；
+`0x08069A9C` 在 `0x0806632C` prepass、两种叛乱后仍顺序调用十四个事件 helper：
+`0x080678E8/0x08067D28/0x08067D98/0x08068370/0x080687FC/0x08068B30/
+0x08068F6C/0x08069000/0x080691B0/0x080692FC/0x08069344/0x080695C8/
+0x08069644/0x080699F8`。完整根链尚未接入生产月循环；不能只接入两条叛乱而改变
+原始事件顺序或 RNG 消耗。
 `0x08011568` 已闭合为 child-D shell：读取 `0x0201069E` 后通过
 `0x080085C0(head, 0x32)` 计算入口概率，并用 `0x08071468` gate；命中后
 扫描武将 id `1..400`，逐个执行 `0x08006F48`、`0x080071E0`、

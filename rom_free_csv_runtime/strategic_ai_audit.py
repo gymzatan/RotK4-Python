@@ -30563,6 +30563,277 @@ def audit_city_owner_transfer_caller_families_080ac004() -> None:
     )
 
 
+def audit_shared_city_transfer_event_apply_surfaces_08051f80_080a0560() -> None:
+    """Fix the five non-battle-capture callers above shared ``0x080AC004``."""
+    _assert(GBA_ROM_PATH.is_file(), f"ROM fixture missing: {GBA_ROM_PATH}")
+    rom = GBA_ROM_PATH.read_bytes()
+
+    # Keep the exact recommend loop/RNG/policy/transfer tail pinned to the ROM
+    # instructions that distinguish it from the removed high-level model.
+    for addr, expected in (
+        (0x080A0578, 0xF7C0),  # BL prefix -> 0x08060A40
+        (0x080A0598, 0xF007),  # BL prefix -> 0x080A821C
+        (0x080A05A6, 0xF76A),  # BL prefix -> 0x0800AF34
+        (0x080A066E, 0x2014),  # rand bound 20
+        (0x080A0692, 0x215A),  # distance multiplier 90
+        (0x080A06AC, 0x0851),  # isqrt result >> 1
+        (0x080A06DC, 0x2903),  # domain <= 3
+        (0x080A06F2, 0x2901),  # slot <= 1
+        (0x080A0764, 0xF00B),  # BL prefix -> 0x080AC004
+        (0x080A0788, 0xF7C5),  # BL prefix -> 0x080658D4
+    ):
+        _assert(
+            _rom_u16_at(rom, addr) == expected,
+            f"0x080A0560 instruction changed at {addr:#010x}",
+        )
+
+    # 0x08051F80: create one valid wandering force from a free force slot and
+    # a detached live officer, then verify the exact resource packet is consumed.
+    flag_state = build_scenario(0)
+    strategic_ai_module.gba_recruit_relocate_owned_remove_surface_08009640(
+        flag_state, 32, 107
+    )
+    strategic_ai_module.gba_officer_owner_force_set_surface_08006f7c(
+        flag_state, 107, 18
+    )
+    wandering_force = flag_state.get_force(18)
+    strategic_ai_module._set_force_head_officer_080609e4(wandering_force, 107)
+    strategic_ai_module._set_force_wandering_city_0806113c(wandering_force, 0)
+    for offset, attr, value in (
+        (0x2C, "wandering_pending_city_gold", 12),
+        (0x2E, "wandering_pending_city_food", 34),
+        (0x30, "wandering_pending_city_metric", 5),
+        (0x32, "wandering_pending_city_sanzoku", 6),
+        (0x34, "wandering_pending_city_toboku", 7),
+    ):
+        strategic_ai_module._set_force_wandering_u16(
+            wandering_force, offset, attr, value
+        )
+    wandering_force.officers = [107]
+    flag_state.get_force(0).officers = [
+        oid for oid in flag_state.get_force(0).officers if int(oid) != 107
+    ]
+    flag_before = flag_state.get_city(0)
+    gold_before = int(flag_before.gold)
+    food_before = int(flag_before.food)
+    soldiers_before = int(strategic_ai_module._city_soldiers_080a8724(flag_before))
+    flag = strategic_ai_module.gba_wandering_flag_raise_apply_surface_08051f80(
+        flag_state, 0, 18
+    )
+    _assert(flag["branch"] == "successful_flag_raise", f"0x08051F80 branch mismatch: {flag}")
+    _assert(flag_state.get_city(0).force_id == 18, "0x08051F80 did not transfer the flag city")
+    _assert(flag_state.get_city(0).head_owned_officer_id == 107, "0x08051F80 did not place the force head")
+    _assert(
+        (
+            flag_state.get_city(0).gold,
+            flag_state.get_city(0).food,
+            strategic_ai_module._city_soldiers_080a8724(flag_state.get_city(0)),
+        )
+        == (gold_before + 12, food_before + 34, soldiers_before + 5),
+        f"0x08051F80 resource packet mismatch: {flag}",
+    )
+    _assert(
+        wandering_force.wandering_pending_city_id == -1
+        and all(
+            int(getattr(wandering_force, attr, -1)) == 0
+            for attr in (
+                "wandering_pending_city_gold",
+                "wandering_pending_city_food",
+                "wandering_pending_city_metric",
+                "wandering_pending_city_sanzoku",
+                "wandering_pending_city_toboku",
+            )
+        ),
+        f"0x08051F80 did not clear the consumed force packet: {wandering_force}",
+    )
+    _assert(
+        flag["visible_event"]["event_kind"] == "force_flag_raised",
+        f"0x08051F80 visible event mismatch: {flag}",
+    )
+
+    # 0x08069AA4 -> 0x08066C54 -> 0x08066680: a forced 0x0400
+    # city-head candidate must pre-empt the battle-rebellion dispatcher.  The
+    # shuffle always consumes 100 pairs of rand(43).
+    immediate_state = build_scenario(0)
+    strategic_ai_module.gba_officer_runtime_a_status_or_surface_08007a0c(
+        immediate_state, 107, 0x0400
+    )
+    immediate_rng = FixedRng([0] * 512)
+    periodic = strategic_ai_module.gba_periodic_rebellion_event_dispatch_surface_08069aa4(
+        immediate_state, immediate_rng
+    )
+    immediate = dict(periodic["immediate_dispatch_08066c54"])
+    _assert(immediate["return_value"] == 1, f"0x08066C54 forced dispatch mismatch: {periodic}")
+    _assert(
+        immediate["selected_city_id"] == 32
+        and immediate["selected_officer_id"] == 107
+        and immediate["new_force_id_020109f6_0"] == 18,
+        f"0x08066C54 parameter bridge mismatch: {immediate}",
+    )
+    _assert(
+        immediate_rng.calls[:200] == [43] * 200,
+        f"0x08066BBC must consume exactly 100 rand(43) pairs: {immediate_rng.calls}",
+    )
+    _assert(
+        periodic["battle_dispatch_080675ac"] is None
+        and periodic["battle_skipped_after_immediate_success"] is True,
+        f"0x08069AA4 did not short-circuit after immediate rebellion: {periodic}",
+    )
+    _assert(
+        immediate_state.get_city(32).force_id == 18
+        and immediate_state.get_force(18).head_officer_id == 107,
+        f"0x08066680 did not create/transfer the new force: {immediate}",
+    )
+    _assert(
+        dict(immediate["apply_08066680"])["visible_event"]["event_kind"]
+        == "periodic_rebellion_immediate_independence",
+        f"0x08066680 visible event mismatch: {immediate}",
+    )
+
+    # 0x080675AC -> 0x08066D8C: only the second-and-later resident scan sees
+    # this forced rebel.  This fixture takes the failure/escape tail, preserving
+    # city ownership while emitting both the preface and result events.
+    battle_state = build_scenario(0)
+    strategic_ai_module.gba_officer_runtime_a_status_or_surface_08007a0c(
+        battle_state, 113, 0x0400
+    )
+    battle_build = strategic_ai_module.gba_rebellion_battle_candidate_build_surface_08067474(
+        battle_state
+    )
+    _assert(
+        battle_build["candidate_officer_ids"] == (113,),
+        f"0x08067474 second-resident candidate mismatch: {battle_build}",
+    )
+    battle_rng = FixedRng([0] * 32)
+    battle_dispatch = strategic_ai_module.gba_rebellion_battle_dispatch_surface_080675ac(
+        battle_state, battle_rng
+    )
+    battle_apply = dict(battle_dispatch["apply_08066d8c"])
+    _assert(
+        battle_dispatch["selected_rebel_officer_id"] == 113
+        and battle_dispatch["new_force_id_020109f6_0"] == 18,
+        f"0x080675AC selection bridge mismatch: {battle_dispatch}",
+    )
+    _assert(
+        battle_apply["branch"] == "rebel_failure"
+        and battle_state.get_city(32).force_id == 0,
+        f"0x08066D8C failure tail changed city owner: {battle_apply}",
+    )
+    _assert(
+        battle_rng.calls == [1, 4],
+        f"0x080675AC/0x08066D8C failure RNG order mismatch: {battle_rng.calls}",
+    )
+    _assert(
+        tuple(event["event_kind"] for event in battle_state.gba_visible_event_history)
+        == ("periodic_rebellion_battle_started", "periodic_rebellion_battle_result"),
+        f"0x080675AC visible event sequence mismatch: {battle_state.gba_visible_event_history}",
+    )
+
+    # 0x0809AD7E: the 0x0100 single-resident path transfers the city and emits
+    # its own clean visible event; the ordinary >1 COM path is covered elsewhere.
+    recruit_state = build_scenario(0)
+    strategic_ai_module.gba_officer_runtime_a_status_or_surface_08007a0c(
+        recruit_state, 37, 0x0100
+    )
+    recruit = strategic_ai_module.gba_recruit_apply_tail_surface_0809aca0(
+        recruit_state,
+        8,
+        37,
+        31,
+        nonwar_view_control_02010da4=0,
+    )
+    _assert(
+        recruit["branch"] == "old0100_selector_count_one_city_transfer"
+        and recruit["selected_city_selector_count_080d058c_10"] == 1,
+        f"0x0809AD7E single-resident gate mismatch: {recruit}",
+    )
+    _assert(
+        recruit_state.get_city(8).force_id == 0
+        and recruit_state.get_officer(37).force_id == 0,
+        f"0x0809AD7E transfer state mismatch: {recruit}",
+    )
+    _assert(
+        recruit["visible_event"]["event_kind"]
+        == "recruit_single_resident_city_transfer",
+        f"0x0809AD7E visible event mismatch: {recruit}",
+    )
+
+    # 0x080A0560: force 9 owns one city with three officers.  Seed a two-person
+    # policy row to pin the native slot0-compaction behavior: slot0 is removed,
+    # slot1 shifts to slot0, and the subsequent slot1 probe sees FFFF.
+    annex_state = build_scenario(0)
+    annex_city = annex_state.get_city(6)
+    annex_table = bytearray(annex_state.gba_city_runtime_table_raw)
+    policy_base = (
+        6 * strategic_ai_module.GBA_CITY_RUNTIME_STRIDE
+        + strategic_ai_module.GBA_STRATEGIC_COM_CITY_POLICY_OFFICER_SLOT_BASE_OFFSET
+    )
+    annex_table[policy_base:policy_base + 2] = (32).to_bytes(2, "little")
+    annex_table[policy_base + 2:policy_base + 4] = (81).to_bytes(2, "little")
+    annex_state.gba_city_runtime_table_raw = bytes(annex_table)
+    city_base = 6 * strategic_ai_module.GBA_CITY_RUNTIME_STRIDE
+    annex_city.gba_runtime_raw_record = bytes(
+        annex_table[city_base:city_base + strategic_ai_module.GBA_CITY_RUNTIME_STRIDE]
+    )
+    annex_state.get_force(0).allied_with = [9]
+    annex_state.get_force(9).directed_relations = {0: 77}
+    annex_rng = FixedRng([1, 2, 3])
+    annex = strategic_ai_module.gba_recommend_annex_apply_surface_080a0560(
+        annex_state, 9, 0, annex_rng
+    )
+    annex_after = bytes(annex_state.gba_city_runtime_table_raw)
+    _assert(
+        annex["target_city_chain_08060a40_080a821c"] == (6,)
+        and annex["visited_officer_ids"] == (32, 81, 128),
+        f"0x080A0560 city/officer traversal mismatch: {annex}",
+    )
+    _assert(
+        annex_rng.calls == [20, 20, 20]
+        and tuple(row["rand20_08071500"] for row in annex["loyalty_rows"])
+        == (1, 2, 3),
+        f"0x080A0560 loyalty RNG order mismatch: {annex_rng.calls}",
+    )
+    for row in annex["loyalty_rows"]:
+        expected = (
+            100
+            - int(row["rand20_08071500"])
+            - (int(row["isqrt_distance_times_90_08070fb0"]) >> 1)
+        ) & 0xFFFF
+        _assert(
+            int(row["loyalty_after"]) == expected,
+            f"0x080A0560 loyalty formula mismatch: {row}",
+        )
+    _assert(
+        int.from_bytes(annex_after[policy_base:policy_base + 2], "little") == 81
+        and int.from_bytes(annex_after[policy_base + 2:policy_base + 4], "little") == 0xFFFF,
+        "0x080A0560 policy probe/slot0 compaction order changed",
+    )
+    first_policy_rows = tuple(annex["policy_probe_rows"][:2])
+    _assert(
+        first_policy_rows[0]["slot_value_before_probe"] == 32
+        and first_policy_rows[0]["clear_080aa070"] is not None
+        and first_policy_rows[1]["slot_value_before_probe"] == 0xFFFF
+        and first_policy_rows[1]["clear_080aa070"] is None,
+        f"0x080A0560 policy loop branch mismatch: {first_policy_rows}",
+    )
+    _assert(
+        annex_state.get_city(6).force_id == 0
+        and annex_state.get_force(9).head_officer_id == -1
+        and all(annex_state.get_officer(oid).force_id == 0 for oid in (32, 81, 128)),
+        f"0x080A0560 annex/retire state mismatch: {annex}",
+    )
+    _assert(
+        annex_state.get_force(0).allied_with == [9]
+        and annex_state.get_force(9).directed_relations == {0: 77},
+        "0x080658D4 must not invent broad alliance/relation cleanup",
+    )
+    _assert(
+        annex["visible_event"]["event_kind"] == "force_annexed_by_recommend"
+        and annex["native_call_pending"] is False,
+        f"0x080A0560 visible event/native boundary mismatch: {annex}",
+    )
+
+
 def audit_strategic_com_cross_owner_recruit_08010ba4_0809aca0() -> None:
     _assert(GBA_ROM_PATH.is_file(), f"ROM fixture missing: {GBA_ROM_PATH}")
     rom = GBA_ROM_PATH.read_bytes()
@@ -40270,6 +40541,7 @@ AUDITS = (
     audit_recruit_resolve_core_0809a560,
     audit_recruit_relocate_wrapper_0800a2ac,
     audit_city_owner_transfer_caller_families_080ac004,
+    audit_shared_city_transfer_event_apply_surfaces_08051f80_080a0560,
     audit_strategic_com_cross_owner_recruit_08010ba4_0809aca0,
     audit_strategic_com_resource_balance_child_a_08011838,
     audit_strategic_com_resource_balance_recruit_helper_080108dc,

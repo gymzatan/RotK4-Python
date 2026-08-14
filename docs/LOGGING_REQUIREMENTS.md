@@ -67,6 +67,22 @@
 optional field 必须按照统一 schema 省略或显式设为 null；不得输出只完成一部分
 格式化的 fragment。
 
+## 当前已接入的局部事件
+
+共享城市转属工作组已经生成下列玩家可见结构化事件；focused fixture 同时检查实际
+状态变化、事件身份和完整文本：
+
+- `force_flag_raised`
+- `periodic_rebellion_immediate_independence`
+- `periodic_rebellion_battle_started`
+- `periodic_rebellion_battle_result`
+- `recruit_single_resident_city_transfer`
+- `force_annexed_by_recommend`
+
+这些 producer 只闭合各自 ROM apply 支。`0x08069A9C` 完整月度事件根、其后十四个
+事件 helper、所有其他城市归属和全局一年/完整运行日志仍按下文验收，不能因这六种
+record 已存在而宣称日志子系统完成。
+
 ## 必须覆盖的事件族
 
 ### 回合与日历
