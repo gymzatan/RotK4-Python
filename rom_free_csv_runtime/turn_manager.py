@@ -1,57 +1,12 @@
-"""
-Turn management and main game loop - Ported from Bank CE.
+"""GBA strategic turn manager.
 
-Key functions:
-  0x080635F0 monthly strategic COM scheduling root
-  0x08062F74 strategic force list build and 100-round shuffle
-  0x0801A11C per-force strategic COM sweep
-  CE:C00F  HUCOM_MAIN - Human+COM main loop
-  CE:C854  HCOM_SYORI - Human command processing
-  CE:853E  Annual economy processing (9 sub-functions)
-  CE:C555  TAIKI_KAIFUKU - Per-turn officer morale +5
-  0x0804CB40 TAIKI_FIRE - battle fire-state decay, not a monthly city event
-  D0:605C  EVERYTURN2 - Random events (D0:52B4) + desertion (D0:55CB)
-  D0:50BC  Rebellion check (loyalty/dev/soldiers>=1000, 50%)
-
-Economy is ANNUAL (CE:853E), NOT per-turn:
-  CE:732F  Per-city annual loop (4 sub-functions per city):
-    CE:6C1D  Development rate: $2A = 13 +/- random(3), $2B = 6 +/- random(3)  (random(3)->0..2)
-    CE:6E71  Land/pop rates: $2C = 25 +/- random(6), $2D = 35 +/- random(6)  (random(6)->0..5)
-    CE:70C5  Food production: food_rating($2E) = 15 +/- random(6) clamp[10,30]
-             CE:71D0: food = (food_rating - 2) * 10 + random(100)
-    CE:720D  Harvest flags: harvest_base = commerce/5 + 15, 4 probabilistic rounds
-  CE:7620  Recruit / infiltration report flow. ROM strings include
-           "この者を登用" and "埋伏先から戻ってきました"; the gold amount input UI
-           (C8:7F60, max=4000) belongs to the report/offer state machine.
-  CE:7E36  Officer annual processing (loyalty/skill changes)
-  CE:8505  Special event processing
-
-C6 city struct accessor offsets (via D1:CE0C pointer resolver):
-  $1A: commerce rate (8-bit)      - C6:649A read, C6:64B0 write
-  $2A: dev annual rate (8-bit)    - C6:6D6C set, C6:6D8A add
-  $2B: secondary rate (8-bit)     - C6:6E44 set, C6:6E62 add
-  $2C: land rating (8-bit)        - C6:6EFB read, C6:6F11 set
-  $2D: pop rating (8-bit)         - C6:6FDE set, C6:6FFC add
-  $2E: food_rating (8-bit)        - C6:7095 read, C6:70AB set
-  $4D: food_produced (16-bit)     - C6:75DE set, C6:75F1 add
-  $53: harvest flags (16-bit)     - C6:771E ORA, C6:7733 AND-clear
-
-Random event probabilities (EVERYTURN2, D0:52B4) —— 注意：这里是"城市衰减"事件：
-  30%: population -= isqrt(population)//5  (only if population >= 500)
-  20%: public order (loyalty_people) -= 1
-  30%: development -= 1
-  20%: flood_control -= 1
-  100%: commerce -= 1
-  25%: tech -= 1
-
-Rebellion formula (D0:50BC):
-  Conditions: low loyalty AND low dev AND soldiers >= 1000
-  Probability: 50%
-  Rebel strength: 100 + random(0..399)
+The live monthly path advances the date, settles timed strategic tasks, and
+executes the native ``0x08062EA0`` quarterly gate/root.  Event order and RNG
+consumption belong to the GBA reconstruction; obsolete SFC random-event
+processors are intentionally absent from this runtime.
 """
 
 import math
-from typing import Optional
 from ..data.structures import (
     GameState,
     Force,
@@ -102,70 +57,6 @@ from .commands import (
     GBA_MANUFACTURE_SHARED_COMPLETION_FAMILY_ID,
     GBA_MANUFACTURE_TIMED_TASK_KIND,
 )
-try:  # package layout
-    from ..data.strategic_events import process_strategic_desertions
-except Exception:  # standalone uploaded-file layout
-    try:
-        from strategic_events import process_strategic_desertions  # type: ignore
-    except Exception:  # pragma: no cover - keeps static smoke import-safe
-        process_strategic_desertions = None  # type: ignore
-
-GBA_CITY_RUNTIME_RECORD_SIZE = 0x5C
-GBA_CITY_SOLDIERS_OFFSET = 0x16
-
-
-def _set_city_soldiers_100_mirror(city: City, soldiers_100: int) -> int:
-    value = max(0, min(0xFFFF, int(soldiers_100)))
-    city.draft_pool = int(value)
-    raw_value = getattr(city, 'gba_runtime_raw_record', b'')
-    if isinstance(raw_value, str):
-        try:
-            raw_value = bytes.fromhex(raw_value)
-        except ValueError:
-            raw_value = b''
-    raw = bytearray(raw_value if isinstance(raw_value, (bytes, bytearray)) else b'')
-    if len(raw) < GBA_CITY_RUNTIME_RECORD_SIZE:
-        raw.extend(bytes(GBA_CITY_RUNTIME_RECORD_SIZE - len(raw)))
-    raw[GBA_CITY_SOLDIERS_OFFSET] = value & 0xFF
-    raw[GBA_CITY_SOLDIERS_OFFSET + 1] = (value >> 8) & 0xFF
-    city.gba_runtime_raw_record = bytes(raw[:GBA_CITY_RUNTIME_RECORD_SIZE])
-    return int(value)
-
-# ---------------------------------------------------------------------------
-# D0:50BC rebellion check surface
-# ---------------------------------------------------------------------------
-# The D0:50BC trace is grounded to:
-#   - city status gate helper D1:70A1
-#   - low-development/empty byte gate through D1:674B + C1:F62A
-#   - city soldiers gate D1:6606 >= 1000
-#   - 50% probability and rebel strength 100 + random(400)
-# Current Python state does not carry the exact SFC D1 object +0x19 status byte,
-# so the public low民忠/低开发 values feed the gate unless a caller supplies
-# a dynamic `rebellion_status_gate` or `rebellion_status_bits_19` mirror.
-D0_REBELLION_STATUS_MASK = 0x0008
-D0_REBELLION_LOW_LOYALTY_THRESHOLD = 30
-D0_REBELLION_LOW_DEVELOPMENT_THRESHOLD = 30
-D0_REBELLION_MIN_SOLDIERS_100 = 1000
-D0_REBELLION_PROBABILITY_PERCENT = 50
-D0_REBELLION_STRENGTH_BASE = 100
-D0_REBELLION_STRENGTH_RANDOM_MODULUS = 400
-
-# ---------------------------------------------------------------------------
-# D0:55CB officer desertion / defection check surface
-# ---------------------------------------------------------------------------
-# The traced notes name the D0:55CB monthly officer pass and the gate helpers
-# D1:73FE / D1:746A plus D4:8919-style status filtering.  The exact backing
-# byte names are not all represented in the current Python dataclasses, so this
-# surface consumes explicit raw mirrors when present and otherwise uses the
-# gameplay-equivalent low-loyalty non-ruler gate.
-D0_DESERTION_GATE_A_FLAG = 0x0800
-D0_DESERTION_GATE_B_FLAG = 0x1000
-D0_DESERTION_LOW_LOYALTY_THRESHOLD = 30
-D0_DEFECTION_LOW_LOYALTY_THRESHOLD = 20
-D0_DESERTION_BASE_PROBABILITY_PERCENT = 10
-D0_DESERTION_MAX_PROBABILITY_PERCENT = 80
-
-
 class TurnManager:
     """Manages the strategic-level turn flow.
 
@@ -179,16 +70,37 @@ class TurnManager:
     """
 
     def __init__(self, game_state: GameState, player_force_ids: list[int] = None,
-                 notify_fn=None):
+                 notify_fn=None, successor_choice_provider=None,
+                 governor_choice_provider=None):
         self.state = game_state
         self.player_force_ids = [0] if player_force_ids is None else list(player_force_ids)
+        self.successor_choice_provider = successor_choice_provider
+        self.governor_choice_provider = governor_choice_provider
         self.turn_order: list[int] = []  # Force IDs in action order
         # Optional display callback: notify_fn(message: str) for player-visible events
         self._notify_sink = notify_fn or (lambda msg: None)
         self._notify = lambda msg: self._emit_visible_event(str(msg), notify=True)
+        self._sync_human_control_flags_0201351d()
         # CE:7620/CE:73A4 annual report handling is wired through
         # _annual_reports_officers_and_events(); _annual_economy() only
         # applies the CE:732F city economy pass.
+
+    def _sync_human_control_flags_0201351d(self) -> None:
+        """Write the 25 human-control bytes read by GBA 0x080615D0."""
+        raw = getattr(self.state, 'gba_global_02013500_raw', b'')
+        if isinstance(raw, memoryview):
+            raw = raw.tobytes()
+        if not isinstance(raw, (bytes, bytearray)) or len(raw) < 0x36:
+            raise ValueError('TurnManager requires full 0x02013500 global runtime mirror')
+        buf = bytearray(raw)
+        for force_id in range(25):
+            buf[0x1D + force_id] = 0
+        for force_id in self.player_force_ids:
+            force_u8 = int(force_id) & 0xFF
+            if force_u8 >= 25:
+                raise ValueError(f'player force id outside GBA force table: {force_id}')
+            buf[0x1D + force_u8] = 1
+        self.state.gba_global_02013500_raw = bytes(buf)
 
     def _emit_visible_event(self, message: str, event: dict | None = None, *, notify: bool = True) -> dict:
         clean = dict(event or {})
@@ -551,10 +463,8 @@ class TurnManager:
         # and force day budgets reset after every force has acted.
         self._reset_monthly_command_state()
 
-        # D0:44D8 / D0:45B2 - Update diplomacy tiers (Markov chain)
-        self._update_diplomacy_tiers()
-
-        # D0:EVERYTURN - Per-turn global events
+        # GBA month tail.  The old SFC D0 Markov/event passes are not part of
+        # the GBA 0x08062EA0 chain.
         self.everyturn()
 
         # D0:EVERYTURN2 - Second phase
@@ -786,20 +696,18 @@ class TurnManager:
         return force_id in self.player_force_ids
 
     def everyturn(self):
-        """Per-turn processing (D0:BF97 - EVERYTURN).
+        """Record the still-separate GBA annual/month-tail boundaries.
 
-        Runs the modeled CE:853E annual processor set at the start of each year:
-        city economy, annual recruit/infiltration reports, officer status, and
-        special annual events.
+        0x08062EA0 calls 0x0806AA30 only in month 1 and always calls
+        0x0807EFDC.  Neither is replaced by the former SFC CE/D0 processors.
         """
-        # Annual processing (once per year, month 1)
-        if self.state.current_month == 1:
-            # Annual economy processing (CE:853E) at start of year.
-            self._annual_economy()
-            # The remaining annual CE:853E side chains live outside the pure
-            # economy routine: CE:7620 reports, CE:7E36 officer processing,
-            # and CE:8505/D3:8E7C special events.
-            self._gba_annual_reports_officers_and_events()
+        self.state.gba_last_native_month_tail_boundaries = {
+            'month_root_addr': 0x08062EA0,
+            'annual_addr': 0x0806AA30 if int(self.state.current_month) == 1 else None,
+            'always_tail_addr': 0x0807EFDC,
+            'annual_native_call_pending': int(self.state.current_month) == 1,
+            'always_tail_native_call_pending': True,
+        }
 
     def _gba_annual_reports_officers_and_events(self) -> dict:
         """Run modeled annual report/officer/event processors.
@@ -1635,454 +1543,6 @@ class TurnManager:
                         other.allied_with.append(fid)
 
 
-    # ================================================================
-    # D0:50BC rebellion check
-    # ================================================================
-
-    def _rng_rand_mod(self, modulus: int) -> int:
-        n = max(1, int(modulus))
-        if hasattr(rng, 'rand'):
-            return int(rng.rand(n)) % n
-        return int(rng.randint(0, n - 1)) % n
-
-    def _rng_probability_percent(self, percent: int) -> bool:
-        pct = max(0, min(100, int(percent)))
-        if pct <= 0:
-            return False
-        if pct >= 100:
-            return True
-        return self._rng_rand_mod(100) < pct
-
-    def d0_rebellion_city_status_gate(self, city: City) -> bool:
-        """Model the D0:50BC `D1:70A1` city-status gate.
-
-        Native D1:70A1 tests a status bit in the resolved city object.  Python
-        normally does not keep that exact SFC object byte, so callers may provide
-        one of two dynamic mirrors when running emulator-diff tests:
-        `rebellion_status_gate` as a boolean or `rebellion_status_bits_19` as a
-        raw bitfield.  In normal gameplay the gate is reconstructed from the
-        visible low民忠 condition recorded in the trace notes.
-        """
-        explicit = getattr(city, 'rebellion_status_gate', None)
-        if explicit is not None:
-            return bool(explicit)
-        raw_bits = getattr(city, 'rebellion_status_bits_19', None)
-        if raw_bits is not None:
-            return (int(raw_bits) & D0_REBELLION_STATUS_MASK) != 0
-        return int(getattr(city, 'loyalty_people', 0)) <= D0_REBELLION_LOW_LOYALTY_THRESHOLD
-
-    def d0_rebellion_city_soldiers_100(self, city: City) -> int:
-        """Return the D1:6606-style city soldiers value used by D0:50BC.
-
-        City.draft_pool mirrors the city `兵士` field in 100-man units.  When a
-        scenario only carries officer troop counts, the resident officer total is
-        folded into the same unit and the larger of the two mirrors is used.
-        """
-        city_value = max(0, int(getattr(city, 'draft_pool', 0)))
-        resident_value = 0
-        for oid in list(getattr(city, 'stationed_officers', []) or []):
-            off = self.state.get_officer(int(oid)) if self.state is not None else None
-            if off is None or bool(getattr(off, 'is_captured', False)):
-                continue
-            if int(getattr(off, 'city_id', -1)) != int(getattr(city, 'id', -2)):
-                continue
-            resident_value += max(0, int(getattr(off, 'unit_soldiers', 0))) // 100
-        return max(city_value, resident_value)
-
-    def d0_rebellion_candidate_packet(self, city: City) -> dict:
-        """Candidate packet for one D0:50BC city pass."""
-        status_gate = self.d0_rebellion_city_status_gate(city)
-        low_development = int(getattr(city, 'development', 0)) <= D0_REBELLION_LOW_DEVELOPMENT_THRESHOLD
-        soldiers_100 = self.d0_rebellion_city_soldiers_100(city)
-        eligible = (
-            int(getattr(city, 'force_id', -1)) >= 0
-            and bool(status_gate)
-            and bool(low_development)
-            and int(soldiers_100) >= D0_REBELLION_MIN_SOLDIERS_100
-        )
-        return {
-            'city_id': int(getattr(city, 'id', -1)),
-            'city_name': getattr(city, 'name', ''),
-            'owner_force_id': int(getattr(city, 'force_id', -1)),
-            'loyalty_people': int(getattr(city, 'loyalty_people', 0)),
-            'development': int(getattr(city, 'development', 0)),
-            'soldiers_100': int(soldiers_100),
-            'status_gate': bool(status_gate),
-            'low_development': bool(low_development),
-            'eligible': bool(eligible),
-            'status_mask': D0_REBELLION_STATUS_MASK,
-            'low_loyalty_threshold': D0_REBELLION_LOW_LOYALTY_THRESHOLD,
-            'low_development_threshold': D0_REBELLION_LOW_DEVELOPMENT_THRESHOLD,
-            'min_soldiers_100': D0_REBELLION_MIN_SOLDIERS_100,
-            'probability_percent': D0_REBELLION_PROBABILITY_PERCENT,
-            'strength_base': D0_REBELLION_STRENGTH_BASE,
-            'strength_random_modulus': D0_REBELLION_STRENGTH_RANDOM_MODULUS,
-        }
-
-    def _rebellion_retreat_city(self, old_force: Optional[Force], lost_city_id: int) -> Optional[City]:
-        if old_force is None:
-            return None
-        candidates = [int(cid) for cid in list(getattr(old_force, 'cities', []) or []) if int(cid) != int(lost_city_id)]
-        preferred = int(getattr(old_force, 'capital_city_id', -1))
-        if preferred in candidates:
-            city = self.state.get_city(preferred)
-            if city is not None and int(getattr(city, 'force_id', -1)) == int(getattr(old_force, 'id', -2)):
-                return city
-        for cid in candidates:
-            city = self.state.get_city(cid)
-            if city is not None and int(getattr(city, 'force_id', -1)) == int(getattr(old_force, 'id', -2)):
-                return city
-        return None
-
-    def _apply_d0_rebellion_city_loss(self, city: City, rebel_strength_100: int, packet: dict) -> dict:
-        old_force_id = int(getattr(city, 'force_id', -1))
-        old_force = self.state.get_force(old_force_id) if old_force_id >= 0 else None
-        old_stationed = [int(oid) for oid in list(getattr(city, 'stationed_officers', []) or [])]
-        old_draft = int(getattr(city, 'draft_pool', 0))
-
-        if old_force is not None:
-            old_force.cities = [int(cid) for cid in list(getattr(old_force, 'cities', []) or []) if int(cid) != int(getattr(city, 'id', -1))]
-            if int(getattr(old_force, 'capital_city_id', -1)) == int(getattr(city, 'id', -1)):
-                old_force.capital_city_id = int(old_force.cities[0]) if old_force.cities else -1
-            if int(getattr(old_force, 'head_city_id', -1)) == int(getattr(city, 'id', -1)):
-                old_force.head_city_id = int(old_force.cities[0]) if old_force.cities else -1
-
-        retreat_city = self._rebellion_retreat_city(old_force, int(getattr(city, 'id', -1)))
-        city.stationed_officers = []
-        moved_officers: list[int] = []
-        released_officers: list[int] = []
-        for oid in old_stationed:
-            off = self.state.get_officer(oid)
-            if off is None:
-                continue
-            if bool(getattr(off, 'is_captured', False)):
-                off.city_id = int(getattr(city, 'id', -1))
-                continue
-            if retreat_city is not None:
-                off.city_id = int(getattr(retreat_city, 'id', -1))
-                off.force_id = old_force_id
-                if oid not in list(getattr(retreat_city, 'stationed_officers', []) or []):
-                    retreat_city.stationed_officers.append(oid)
-                moved_officers.append(oid)
-            else:
-                off.city_id = -1
-                off.force_id = -1
-                released_officers.append(oid)
-                if old_force is not None:
-                    old_force.officers = [int(x) for x in list(getattr(old_force, 'officers', []) or []) if int(x) != oid]
-
-        city.force_id = -1
-        city.governor_id = -1
-        _set_city_soldiers_100_mirror(city, max(0, int(rebel_strength_100)))
-        city.next_owned_city_id = -1
-        city.head_owned_officer_id = -1
-        city.city_military_advisor_cache_id = -1
-        city.city_civil_officer_cache_id = -1
-        city.delegate_type = 0
-
-        event = dict(packet)
-        event.update({
-            'occurred': True,
-            'old_force_id': old_force_id,
-            'old_force_name': getattr(old_force, 'name', '') if old_force is not None else '',
-            'old_draft_pool': old_draft,
-            'rebel_strength_100': int(rebel_strength_100),
-            'new_owner_force_id': -1,
-            'retreat_city_id': int(getattr(retreat_city, 'id', -1)) if retreat_city is not None else -1,
-            'moved_officer_ids': tuple(moved_officers),
-            'released_officer_ids': tuple(released_officers),
-            'native_addr': 'D0:50BC',
-            'status_gate_helper': 'D1:70A1',
-            'soldier_gate_helper': 'D1:6606',
-        })
-        return event
-
-    def process_d0_50bc_rebellion_city(self, city: City) -> dict:
-        """Run one city through the D0:50BC rebellion checker."""
-        packet = self.d0_rebellion_candidate_packet(city)
-        if not bool(packet.get('eligible', False)):
-            packet['occurred'] = False
-            packet['roll'] = -1
-            return packet
-        roll = self._rng_rand_mod(100)
-        packet['roll'] = int(roll)
-        if roll >= D0_REBELLION_PROBABILITY_PERCENT:
-            packet['occurred'] = False
-            return packet
-        rebel_strength = D0_REBELLION_STRENGTH_BASE + self._rng_rand_mod(D0_REBELLION_STRENGTH_RANDOM_MODULUS)
-        return self._apply_d0_rebellion_city_loss(city, rebel_strength, packet)
-
-    def process_d0_50bc_rebellion_checks(self) -> list[dict]:
-        """Run D0:50BC rebellion checks for every owned city."""
-        events: list[dict] = []
-        for city in list(getattr(self.state, 'cities', []) or []):
-            if int(getattr(city, 'force_id', -1)) < 0:
-                continue
-            result = self.process_d0_50bc_rebellion_city(city)
-            if bool(result.get('occurred', False)):
-                events.append(result)
-                if int(result.get('old_force_id', -1)) in set(self.player_force_ids or []):
-                    self._notify(
-                        f"【反乱】{getattr(city, 'name', '')}で反乱が発生。"
-                        f"叛军兵力{int(result.get('rebel_strength_100', 0))}、都市は中立化しました。"
-                    )
-        try:
-            self.state.gba_last_d0_rebellion_events = list(events)
-            history = list(getattr(self.state, 'gba_d0_rebellion_history', []) or [])
-            if events:
-                history.extend(dict(e) for e in events)
-            self.state.gba_d0_rebellion_history = history[-64:]
-        except Exception:
-            pass
-        return events
-
-
-    # ================================================================
-    # D0:55CB officer desertion / defection check
-    # ================================================================
-
-    def d0_desertion_officer_status_gate(self, officer: Officer, city: Optional[City] = None) -> dict:
-        """Model the D0:55CB D1:73FE / D1:746A officer-city bit gates.
-
-        The native helpers are status-bit predicates.  The current Python mirror
-        exposes some of those bits as ``item_flags`` / ``runtime_flags`` and also
-        allows emulator-diff states to provide explicit boolean mirrors.
-        """
-        oid = int(getattr(officer, 'id', -1))
-        force_id = int(getattr(officer, 'force_id', -1))
-        city_id = int(getattr(officer, 'city_id', -1))
-        if city is None and city_id >= 0:
-            city = self.state.get_city(city_id)
-        force = self.state.get_force(force_id) if force_id >= 0 else None
-        flags = (int(getattr(officer, 'item_flags', 0)) | int(getattr(officer, 'runtime_flags', 0))) & 0xFFFF
-        raw_gate_a = bool(flags & D0_DESERTION_GATE_A_FLAG) or bool(getattr(officer, 'desertion_gate_a', False))
-        raw_gate_b = bool(flags & D0_DESERTION_GATE_B_FLAG) or bool(getattr(officer, 'desertion_gate_b', False))
-        loyalty = max(0, min(100, int(getattr(officer, 'loyalty', 100))))
-        blocked: list[str] = []
-        if oid < 0:
-            blocked.append('invalid_officer')
-        if force_id < 0:
-            blocked.append('no_force')
-        if city is None or int(getattr(city, 'force_id', -1)) != force_id:
-            blocked.append('invalid_city')
-        if force is not None and int(getattr(force, 'ruler_id', -1)) == oid:
-            blocked.append('ruler')
-        if not bool(getattr(officer, 'is_alive', True)):
-            blocked.append('dead')
-        if bool(getattr(officer, 'is_captured', False)):
-            blocked.append('captured')
-        if bool(getattr(officer, 'no_desertion', False)) or bool(getattr(city, 'no_desertion', False)) if city is not None else bool(getattr(officer, 'no_desertion', False)):
-            blocked.append('explicit_block')
-        if flags & GBA_ASSIGNMENT_FLAG:
-            blocked.append('timed_assignment')
-        low_loyalty = loyalty <= D0_DESERTION_LOW_LOYALTY_THRESHOLD
-        eligible = not blocked and (raw_gate_a or raw_gate_b or low_loyalty)
-        return {
-            'officer_id': oid,
-            'officer_name': getattr(officer, 'name', ''),
-            'force_id': force_id,
-            'city_id': city_id,
-            'loyalty': loyalty,
-            'raw_flags': flags,
-            'raw_gate_a': bool(raw_gate_a),
-            'raw_gate_b': bool(raw_gate_b),
-            'low_loyalty': bool(low_loyalty),
-            'eligible': bool(eligible),
-            'blocked_reasons': tuple(blocked),
-            'gate_a_flag': D0_DESERTION_GATE_A_FLAG,
-            'gate_b_flag': D0_DESERTION_GATE_B_FLAG,
-            'gate_a_helper': 'D1:73FE',
-            'gate_b_helper': 'D1:746A',
-            'native_filter_helper': 'D4:8919',
-        }
-
-    def d0_desertion_target_cities(self, officer: Officer, source_city: Optional[City] = None) -> list[City]:
-        """Deterministic target-city list for D0:55CB defection branch."""
-        if source_city is None:
-            source_city = self.state.get_city(int(getattr(officer, 'city_id', -1)))
-        if source_city is None:
-            return []
-        old_force = int(getattr(officer, 'force_id', -1))
-        out: list[City] = []
-        seen: set[int] = set()
-        for cid in list(getattr(source_city, 'connected_cities', []) or []):
-            city = self.state.get_city(int(cid))
-            if city is None:
-                continue
-            fid = int(getattr(city, 'force_id', -1))
-            if fid < 0 or fid == old_force:
-                continue
-            if int(getattr(city, 'id', -1)) in seen:
-                continue
-            out.append(city)
-            seen.add(int(getattr(city, 'id', -1)))
-        out.sort(key=lambda c: (int(getattr(c, 'force_id', 99)), int(getattr(c, 'id', 99))))
-        return out
-
-    def d0_desertion_probability_percent(self, officer: Officer, gate_packet: dict) -> int:
-        loyalty = max(0, min(100, int(getattr(officer, 'loyalty', 100))))
-        base = D0_DESERTION_BASE_PROBABILITY_PERCENT + max(0, D0_DESERTION_LOW_LOYALTY_THRESHOLD - loyalty)
-        if bool(gate_packet.get('raw_gate_a', False)) or bool(gate_packet.get('raw_gate_b', False)):
-            base += 20
-        ambition = max(0, min(15, int(getattr(officer, 'ambition', 0))))
-        giri = max(0, min(15, int(getattr(officer, 'loyalty_base', 0))))
-        base += max(0, ambition - 8) * 2
-        base -= max(0, giri - 8)
-        return max(0, min(D0_DESERTION_MAX_PROBABILITY_PERCENT, int(base)))
-
-    def _apply_d0_desertion_move(self, officer: Officer, target_city: Optional[City], packet: dict) -> dict:
-        oid = int(getattr(officer, 'id', -1))
-        old_force_id = int(getattr(officer, 'force_id', -1))
-        old_city_id = int(getattr(officer, 'city_id', -1))
-        old_force = self.state.get_force(old_force_id) if old_force_id >= 0 else None
-        old_city = self.state.get_city(old_city_id) if old_city_id >= 0 else None
-        if old_force is not None:
-            old_force.officers = [int(x) for x in list(getattr(old_force, 'officers', []) or []) if int(x) != oid]
-        if old_city is not None:
-            old_city.stationed_officers = [int(x) for x in list(getattr(old_city, 'stationed_officers', []) or []) if int(x) != oid]
-
-        if target_city is None:
-            new_force_id = -1
-            new_city_id = -1
-            mode = 'desertion'
-            officer.force_id = -1
-            officer.city_id = -1
-            officer.loyalty = 0
-        else:
-            new_force_id = int(getattr(target_city, 'force_id', -1))
-            new_city_id = int(getattr(target_city, 'id', -1))
-            mode = 'defection'
-            officer.force_id = new_force_id
-            officer.city_id = new_city_id
-            officer.loyalty = max(10, min(50, int(getattr(officer, 'loyalty', 0)) + 20))
-            if oid not in list(getattr(target_city, 'stationed_officers', []) or []):
-                target_city.stationed_officers.append(oid)
-            new_force = self.state.get_force(new_force_id) if new_force_id >= 0 else None
-            if new_force is not None and oid not in list(getattr(new_force, 'officers', []) or []):
-                new_force.officers.append(oid)
-        officer.has_acted = False
-        try:
-            officer.item_flags = int(getattr(officer, 'item_flags', 0)) & ~(D0_DESERTION_GATE_A_FLAG | D0_DESERTION_GATE_B_FLAG)
-            officer.runtime_flags = int(getattr(officer, 'runtime_flags', 0)) & ~(D0_DESERTION_GATE_A_FLAG | D0_DESERTION_GATE_B_FLAG)
-        except Exception:
-            pass
-
-        event = dict(packet)
-        event.update({
-            'occurred': True,
-            'move': {
-                'mode': mode,
-                'old_force_id': old_force_id,
-                'old_city_id': old_city_id,
-                'new_force_id': new_force_id,
-                'new_city_id': new_city_id,
-            },
-            'old_force_id': old_force_id,
-            'old_city_id': old_city_id,
-            'new_force_id': new_force_id,
-            'new_city_id': new_city_id,
-            'native_addr': 'D0:55CB',
-            'gate_a_helper': 'D1:73FE',
-            'gate_b_helper': 'D1:746A',
-            'target_selector_helper': 'D0:54E9',
-            'desertion_apply_helper': 'D0:5435',
-            'defection_apply_helper': 'D0:5566',
-        })
-        return event
-
-    def process_d0_55cb_desertion_officer(self, officer: Officer) -> dict:
-        source_city = self.state.get_city(int(getattr(officer, 'city_id', -1)))
-        gate = self.d0_desertion_officer_status_gate(officer, source_city)
-        targets = self.d0_desertion_target_cities(officer, source_city)
-        probability = self.d0_desertion_probability_percent(officer, gate) if bool(gate.get('eligible', False)) else 0
-        mode = 'none'
-        if bool(gate.get('eligible', False)):
-            if targets and (bool(gate.get('raw_gate_b', False)) or int(getattr(officer, 'loyalty', 100)) <= D0_DEFECTION_LOW_LOYALTY_THRESHOLD):
-                mode = 'defection'
-            else:
-                mode = 'desertion'
-        packet = dict(gate)
-        packet.update({
-            'candidate_city_ids': tuple(int(getattr(c, 'id', -1)) for c in targets),
-            'probability_percent': int(probability),
-            'mode': mode,
-            'occurred': False,
-            'native_addr': 'D0:55CB',
-        })
-        if not bool(gate.get('eligible', False)):
-            packet['blocked_reason'] = ','.join(str(x) for x in gate.get('blocked_reasons', ())) or 'not_low_loyalty'
-            packet['roll'] = -1
-            return packet
-        roll = self._rng_rand_mod(100)
-        packet['roll'] = int(roll)
-        if roll >= probability:
-            packet['blocked_reason'] = 'probability_failed'
-            return packet
-        target = targets[0] if mode == 'defection' and targets else None
-        return self._apply_d0_desertion_move(officer, target, packet)
-
-    def process_d0_55cb_desertion_checks(self) -> list[dict]:
-        """Run D0:55CB low-loyalty desertion/defection for active officers."""
-        events: list[dict] = []
-        checks: list[dict] = []
-        for officer in list(getattr(self.state, 'officers', []) or []):
-            if int(getattr(officer, 'force_id', -1)) < 0:
-                continue
-            result = self.process_d0_55cb_desertion_officer(officer)
-            checks.append(dict(result))
-            if bool(result.get('occurred', False)):
-                events.append(result)
-                move = result.get('move', {}) if isinstance(result.get('move', {}), dict) else {}
-                old_force = int(move.get('old_force_id', result.get('old_force_id', -1)))
-                new_force = int(move.get('new_force_id', -1))
-                if old_force in set(self.player_force_ids or []) or new_force in set(self.player_force_ids or []):
-                    self._notify(
-                        f"【出走/寝返り】{result.get('officer_name', '#')} "
-                        f"{move.get('mode', 'desertion')} {old_force}->{new_force}。"
-                    )
-        try:
-            self.state.gba_last_d0_desertion_events = list(events)
-            history = list(getattr(self.state, 'gba_d0_desertion_history', []) or [])
-            if events:
-                history.extend(dict(e) for e in events)
-            self.state.gba_d0_desertion_history = history[-64:]
-            self.state.gba_last_d0_desertion_checks = checks[-64:]
-        except Exception:
-            pass
-        return events
-
-    @staticmethod
-    def _remove_force_id_from_list(values, remove_id: int) -> list[int]:
-        return [int(v) for v in list(values or []) if int(v) != int(remove_id)]
-
-    @staticmethod
-    def _sync_force_target_descriptor_raw(force: Force) -> None:
-        raw = getattr(force, 'gba_runtime_raw_record', b'')
-        if isinstance(raw, str):
-            try:
-                raw = bytes.fromhex(raw)
-            except ValueError:
-                raw = b''
-        elif isinstance(raw, bytearray):
-            raw = bytes(raw)
-        elif not isinstance(raw, bytes):
-            raw = b''
-        buf = bytearray(raw[:0x38] + bytes(max(0, 0x38 - len(raw))))
-        target_force = int(getattr(force, 'target_force_slot', -1))
-        target_city = int(getattr(force, 'target_city_id', -1))
-        desc = int(getattr(force, 'diplomacy_descriptor_field', 0)) & 0xFFFF
-        buf[0x23] = 0xFF if target_force < 0 else (target_force & 0xFF)
-        buf[0x24] = 0xFF if target_city < 0 else (target_city & 0xFF)
-        buf[0x36] = desc & 0xFF
-        buf[0x37] = (desc >> 8) & 0xFF
-        force.gba_runtime_raw_record = bytes(buf)
-
-    @staticmethod
-    def _sync_force_com_target_slots_raw(force: Force) -> None:
-        sync = getattr(force, 'sync_com_target_slots_raw_record', None)
-        if callable(sync):
-            sync()
-
     def _owned_city_ids_for_force(self, force: Force) -> list[int]:
         fid = int(getattr(force, 'id', -1))
         out: list[int] = []
@@ -2096,143 +1556,6 @@ class TurnManager:
                 out.append(cid)
         return out
 
-    def _cleanup_collapsed_force_refs(self, collapsed_force: Force) -> int:
-        target_id = int(getattr(collapsed_force, 'id', -1))
-        changed = 0
-        for force in list(getattr(self.state, 'forces', []) or []):
-            if force is None:
-                continue
-            for attr in ('allied_with', 'at_war_with', 'trade_partners'):
-                before = list(getattr(force, attr, []) or [])
-                after = self._remove_force_id_from_list(before, target_id)
-                if after != before:
-                    setattr(force, attr, after)
-                    changed += 1
-            terms = getattr(force, 'alliance_terms', None)
-            if isinstance(terms, dict) and target_id in terms:
-                terms.pop(target_id, None)
-                changed += 1
-            rels = getattr(force, 'directed_relations', None)
-            if isinstance(rels, dict) and target_id in rels:
-                rels.pop(target_id, None)
-                changed += 1
-            if int(getattr(force, 'target_force_slot', -1)) == target_id:
-                force.target_force_slot = -1
-                force.target_city_id = -1
-                force.diplomacy_descriptor_field = 0
-                self._sync_force_target_descriptor_raw(force)
-                changed += 1
-            sync_com_slots = False
-            if int(getattr(force, 'com_alliance_target_force_slot', -1)) == target_id:
-                force.com_alliance_target_force_slot = -1
-                changed += 1
-                sync_com_slots = True
-            if int(getattr(force, 'com_attack_target_force_slot', -1)) == target_id:
-                force.com_attack_target_force_slot = -1
-                changed += 1
-                sync_com_slots = True
-            if sync_com_slots:
-                self._sync_force_com_target_slots_raw(force)
-        return changed
-
-    def _collapse_cityless_force_runtime(self, force: Force, *, reason: str) -> dict:
-        fid = int(getattr(force, 'id', -1))
-        old_cities = tuple(int(v) for v in list(getattr(force, 'cities', []) or []))
-        old_head_city_id = int(getattr(force, 'head_city_id', -1))
-        old_capital_city_id = int(getattr(force, 'capital_city_id', -1))
-        old_ruler_id = int(getattr(force, 'ruler_id', -1))
-        released_officers: list[int] = []
-        for officer in list(self.state.get_force_officers(fid)):
-            oid = int(getattr(officer, 'id', -1))
-            old_city = self.state.get_city(int(getattr(officer, 'city_id', -1)))
-            if old_city is not None:
-                old_city.stationed_officers = [
-                    int(v) for v in list(getattr(old_city, 'stationed_officers', []) or [])
-                    if int(v) != oid
-                ]
-            officer.force_id = -1
-            officer.city_id = -1
-            officer.has_acted = False
-            officer.citydev_action_flag = False
-            if oid >= 0:
-                released_officers.append(oid)
-
-        force.cities = []
-        force.officers = []
-        force.ruler_id = -1
-        force.capital_city_id = -1
-        force.head_city_id = -1
-        force.head_officer_id = -1
-        force.force_soldiers_100_total = 0
-        force.com_alliance_target_force_slot = -1
-        force.com_attack_target_force_slot = -1
-        force.force_composite_summary = 0
-        force.target_force_slot = -1
-        force.target_city_id = -1
-        force.diplomacy_descriptor_field = 0
-        force.directed_relations = {}
-        force.allied_with = []
-        force.alliance_terms = {}
-        force.city_report_levels = {}
-        force.at_war_with = []
-        force.trade_partners = []
-        self._sync_force_com_target_slots_raw(force)
-        self._sync_force_target_descriptor_raw(force)
-        cleaned_refs = self._cleanup_collapsed_force_refs(force)
-        return {
-            'force_id': fid,
-            'reason': str(reason),
-            'old_cities': old_cities,
-            'old_head_city_id': old_head_city_id,
-            'old_capital_city_id': old_capital_city_id,
-            'old_ruler_id': old_ruler_id,
-            'released_officer_ids': tuple(released_officers),
-            'cleaned_force_refs': int(cleaned_refs),
-            'collapsed': True,
-            'native_force_runtime_cleanup_pending': False,
-        }
-
-    def cleanup_cityless_force_runtimes(self, *, reason: str = 'everyturn2') -> list[dict]:
-        events: list[dict] = []
-        for force in list(getattr(self.state, 'forces', []) or []):
-            if force is None:
-                continue
-            owned = self._owned_city_ids_for_force(force)
-            force.cities = list(owned)
-            if owned:
-                if int(getattr(force, 'capital_city_id', -1)) not in owned:
-                    force.capital_city_id = int(owned[0])
-                if int(getattr(force, 'head_city_id', -1)) not in owned:
-                    force.head_city_id = int(owned[0])
-                continue
-            if int(getattr(force, 'wandering_pending_city_id', -1)) >= 0:
-                force.capital_city_id = -1
-                force.head_city_id = -1
-                continue
-            has_runtime = (
-                int(getattr(force, 'ruler_id', -1)) >= 0
-                or int(getattr(force, 'head_city_id', -1)) >= 0
-                or int(getattr(force, 'capital_city_id', -1)) >= 0
-                or bool(list(getattr(force, 'officers', []) or []))
-                or bool(list(self.state.get_force_officers(int(getattr(force, 'id', -1)))))
-                or bool(list(getattr(force, 'allied_with', []) or []))
-                or bool(list(getattr(force, 'at_war_with', []) or []))
-                or bool(list(getattr(force, 'trade_partners', []) or []))
-                or bool(getattr(force, 'alliance_terms', {}) or {})
-                or bool(getattr(force, 'directed_relations', {}) or {})
-                or int(getattr(force, 'target_force_slot', -1)) >= 0
-                or int(getattr(force, 'target_city_id', -1)) >= 0
-                or int(getattr(force, 'diplomacy_descriptor_field', 0)) != 0
-            )
-            if has_runtime:
-                events.append(self._collapse_cityless_force_runtime(force, reason=reason))
-        self.state.gba_last_force_collapse_events = list(events)
-        if events:
-            history = list(getattr(self.state, 'gba_force_collapse_history', []) or [])
-            history.extend(dict(e) for e in events)
-            self.state.gba_force_collapse_history = history[-64:]
-        return events
-
     def _collapse_officerless_forces(self, *, reason: str) -> list[dict]:
         for force in list(getattr(self.state, 'forces', []) or []):
             if force is None:
@@ -2241,29 +1564,11 @@ class TurnManager:
         return []
 
     def everyturn2(self):
-        """Second phase turn processing (D0:605C - EVERYTURN2).
+        """Execute the reconstructed GBA month settlements and quarterly root.
 
-        ROM calls:
-          D0:4F01  Per-city officer wandering processing
-          D0:52B4  Random events (ALL negative - city stat decay)
-          D0:55CB  Officer desertion/defection check
-
-        ROM D0:52B4 event table (6 events, ALL negative):
-          1. 30% (PEA $001E): pop -= isqrt(pop)/5 if pop>=500  (C6:5EAC offset $0F)
-          2. 20% (PEA $0014): loyalty/order -1               (C6:67C9)
-          3. 30% (PEA $001E): development(agriculture) -1    (C6:6373 offset $18)
-          4. 20% (PEA $0014): flood_control -1               (C6:6451 offset $19)
-          5. 100% (unconditional): commerce -1               (C6:652F offset $1A)
-          6. 25% (PEA $0019): tech -1                     (C6:660D offset $1B)
-
-        NO positive events exist in EVERYTURN2. All are natural decay/attrition
-        rather than player-visible disaster messages. See docs/TRACED_FORMULAS.md
-        for the traced event table.
-
-        Rebellion (D0:50BC):
-          Conditions: low loyalty AND low dev AND soldiers >= 1000
-          50% probability (PEA $0032)
-          Rebel strength = 100 + random(0..399)
+        The native quarterly gate is month % 3 == 1 and runs only after the
+        date has advanced.  SFC D0:52B4/D0:50BC/D0:55CB are deliberately not
+        executed in this GBA runtime.
         """
         # CITY command (内政四项): monthly investment -> city stat growth
         self.process_city_policy_tasks()
@@ -2282,151 +1587,36 @@ class TurnManager:
         # after the CITY monthly settlement.
         self._clear_citydev_action_flags()
         self._clear_gba_reward_target_flags()
-        # Collapse cityless force runtime records before random event / AI surfaces
-        # observe stale head-city or diplomacy pointers.
-        self.cleanup_cityless_force_runtimes(reason='everyturn2')
 
-        # D0:52B4 - Random events (ROM: ALL are negative stat decay)
-        for city in self.state.cities:
-            if city.force_id < 0:
-                continue
-
-            # Event 1 (D0:52C0): 30% population decay
-            # ROM: C1:0D2F($001E)=30%, then isqrt(pop)/5 via C1:070C, C1:F3B1
-            # Only fires if population >= 500 ($01F4)
-            if rng.randint(1, 100) <= 30 and city.population >= 500:
-                before_pop = int(city.population)
-                pop_loss = math.isqrt(city.population) // 5
-                city.population = max(0, city.population - pop_loss)
-                actual_loss = max(0, before_pop - int(city.population))
-                if actual_loss > 0:
-                    self._record_monthly_decay_event({
-                        'event_kind': 'population_decay',
-                        'event_name': '人口自然衰减',
-                        'event_addr': 0xD052C0,
-                        'city_id': int(getattr(city, 'id', -1)),
-                        'city_name': str(getattr(city, 'name', '')),
-                        'force_id': int(getattr(city, 'force_id', -1)),
-                        'field': 'population',
-                        'population_before': before_pop,
-                        'population_after': int(city.population),
-                        'population_delta': -int(actual_loss),
-                    })
-
-            # Event 2 (D0:5313): 20% order decay [ROM-EXACT]
-            # ROM: C1:0D2F($0014)=20%, C6:67C9 offset $1D = order/loyalty field
-            if rng.randint(1, 100) <= 20:
-                before_value = int(getattr(city, 'loyalty_people', 0))
-                city.loyalty_people = max(0, city.loyalty_people - 1)
-                if int(city.loyalty_people) != before_value:
-                    self._record_monthly_decay_event({
-                        'event_kind': 'order_decay',
-                        'event_name': '民忠自然衰减',
-                        'event_addr': 0xD05313,
-                        'city_id': int(getattr(city, 'id', -1)),
-                        'city_name': str(getattr(city, 'name', '')),
-                        'force_id': int(getattr(city, 'force_id', -1)),
-                        'field': 'loyalty_people',
-                        'value_before': before_value,
-                        'value_after': int(city.loyalty_people),
-                        'value_delta': int(city.loyalty_people) - before_value,
-                    })
-
-            # Event 3 (D0:5330): 30% agriculture decay [ROM-EXACT]
-            # ROM: C1:0D2F($001E)=30%, C6:6373 offset $18 = agriculture field
-            if rng.randint(1, 100) <= 30:
-                before_value = int(getattr(city, 'development', 0))
-                city.development = max(0, city.development - 1)
-                if int(city.development) != before_value:
-                    self._record_monthly_decay_event({
-                        'event_kind': 'development_decay',
-                        'event_name': '开发自然衰减',
-                        'event_addr': 0xD05330,
-                        'city_id': int(getattr(city, 'id', -1)),
-                        'city_name': str(getattr(city, 'name', '')),
-                        'force_id': int(getattr(city, 'force_id', -1)),
-                        'field': 'development',
-                        'value_before': before_value,
-                        'value_after': int(city.development),
-                        'value_delta': int(city.development) - before_value,
-                    })
-
-            # Event 4 (D0:534D): 20% flood-control decay [ROM-EXACT]
-            # ROM: C1:0D2F($0014)=20%, C6:6451 offset $19 = flood-control field
-            if rng.randint(1, 100) <= 20:
-                before_value = int(getattr(city, 'flood_control', 0))
-                city.flood_control = max(0, city.flood_control - 1)
-                if int(city.flood_control) != before_value:
-                    self._record_monthly_decay_event({
-                        'event_kind': 'flood_control_decay',
-                        'event_name': '治水自然衰减',
-                        'event_addr': 0xD0534D,
-                        'city_id': int(getattr(city, 'id', -1)),
-                        'city_name': str(getattr(city, 'name', '')),
-                        'force_id': int(getattr(city, 'force_id', -1)),
-                        'field': 'flood_control',
-                        'value_before': before_value,
-                        'value_after': int(city.flood_control),
-                        'value_delta': int(city.flood_control) - before_value,
-                    })
-
-            # Event 5 (D0:536A): 100% commerce decay (EVERY TURN) [ROM-EXACT]
-            # ROM: NO probability check, C6:652F offset $1A = commerce field
-            before_value = int(getattr(city, 'commerce', 0))
-            city.commerce = max(0, city.commerce - 1)
-            if int(city.commerce) != before_value:
-                self._record_monthly_decay_event({
-                    'event_kind': 'commerce_decay',
-                    'event_name': '商业自然衰减',
-                    'event_addr': 0xD0536A,
-                    'city_id': int(getattr(city, 'id', -1)),
-                    'city_name': str(getattr(city, 'name', '')),
-                    'force_id': int(getattr(city, 'force_id', -1)),
-                    'field': 'commerce',
-                    'value_before': before_value,
-                    'value_after': int(city.commerce),
-                    'value_delta': int(city.commerce) - before_value,
-                })
-
-            # Event 6 (D0:537B): 25% tech decay
-            # ROM: C1:0D2F($0019)=25%, C6:660D accesses offset $1B (tech/base)
-            if rng.randint(1, 100) <= 25:
-                before_value = int(getattr(city, 'tech', 0))
-                city.tech = max(0, city.tech - 1)
-                if int(city.tech) != before_value:
-                    self._record_monthly_decay_event({
-                        'event_kind': 'tech_decay',
-                        'event_name': '技术自然衰减',
-                        'event_addr': 0xD0537B,
-                        'city_id': int(getattr(city, 'id', -1)),
-                        'city_name': str(getattr(city, 'name', '')),
-                        'force_id': int(getattr(city, 'force_id', -1)),
-                        'field': 'tech',
-                        'value_before': before_value,
-                        'value_after': int(city.tech),
-                        'value_delta': int(city.tech) - before_value,
-                    })
-
-        # D0:50BC - Rebellion check.  Run after the natural city decay pass so
-        # the low民忠/低开发 gates observe the same month-end values.
-        self.process_d0_50bc_rebellion_checks()
-
-        # D0:55CB - Officer desertion/defection check.
-        # The strategic_events processor supplies the officer/city bitflag gate,
-        # low-loyalty probability, adjacent-force defection target, unaffiliated
-        # desertion fallback, and force/city/officer list writeback.
-        if process_strategic_desertions is not None:
-            desertions = process_strategic_desertions(
-                self.state, rng, player_force_ids=self.player_force_ids, notify_fn=self._notify
-            )
-            if desertions:
-                try:
-                    self.state.last_strategic_desertion = dict(desertions[-1])
-                except Exception:
-                    pass
-        else:
-            self.process_d0_55cb_desertion_checks()
-
+        quarterly = None
+        if int(self.state.current_month) % 3 == 1:
+            try:
+                from ..data.quarterly_events import gba_quarterly_event_root_08069a9c
+            except Exception:
+                from quarterly_events import gba_quarterly_event_root_08069a9c  # type: ignore
+            had_notify_sink = hasattr(self.state, 'gba_visible_event_notify_sink')
+            previous_notify_sink = getattr(self.state, 'gba_visible_event_notify_sink', None)
+            self.state.gba_visible_event_notify_sink = self._notify_sink
+            try:
+                quarterly = gba_quarterly_event_root_08069a9c(
+                    self.state,
+                    rng,
+                    successor_choice=self.successor_choice_provider,
+                    governor_choice=self.governor_choice_provider,
+                )
+            finally:
+                if had_notify_sink:
+                    self.state.gba_visible_event_notify_sink = previous_notify_sink
+                else:
+                    delattr(self.state, 'gba_visible_event_notify_sink')
+        self.state.gba_last_month_settlement = {
+            'month_root_addr': 0x08062EA0,
+            'year': int(self.state.current_year),
+            'month': int(self.state.current_month),
+            'quarterly_gate_call_site': 0x08062F52,
+            'quarterly_root': quarterly,
+        }
+        return
 
     def _clear_citydev_action_flags(self) -> None:
         """Clear the per-month CITY action flags.

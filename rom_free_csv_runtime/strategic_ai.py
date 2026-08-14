@@ -974,6 +974,8 @@ GBA_REBELLION_RELATION_TABLE_081F6880: tuple[tuple[int, ...], tuple[int, ...]] =
 GBA_WANDERING_FLAG_RAISE_TEXT_ID = 368
 GBA_REBELLION_IMMEDIATE_SPECIAL_TEXT_ID = 463
 GBA_REBELLION_IMMEDIATE_ORDINARY_TEXT_ID = 464
+GBA_REBELLION_BATTLE_PREFACE_HUMAN_TEXT_ID = 1371
+GBA_REBELLION_BATTLE_PREFACE_COM_TEXT_ID = 1372
 GBA_REBELLION_FAILURE_TEXT_ID = 1373
 GBA_REBELLION_VICTORY_SPECIAL_TEXT_ID = 1374
 GBA_REBELLION_VICTORY_ORDINARY_TEXT_ID = 1375
@@ -5007,7 +5009,16 @@ def gba_city_first_officer_finalize_surface_0800947c(
     city_record = bytes(city_runtime_table[city_start:city_start + GBA_CITY_RUNTIME_STRIDE])
     object_record = _raw_bytes_value(getattr(city, "gba_runtime_raw_record", b""))
     if len(object_record) != GBA_CITY_RUNTIME_STRIDE or object_record != city_record:
-        raise ValueError(f"0x0800947C city {city_u8} raw mirrors diverged")
+        changed_offsets = tuple(
+            offset
+            for offset in range(max(len(object_record), len(city_record)))
+            if (object_record[offset] if offset < len(object_record) else None)
+            != (city_record[offset] if offset < len(city_record) else None)
+        )
+        raise ValueError(
+            f"0x0800947C city {city_u8} raw mirrors diverged: "
+            f"object={object_record.hex()} table={city_record.hex()} offsets={changed_offsets}"
+        )
     head_before = _city_runtime_table_u16(
         city_runtime_table,
         city_u8,
@@ -7356,7 +7367,11 @@ def gba_strategic_com_resource_balance_recruit_helper_surface_080108dc(
     relocate_call["trace"] = relocate_trace
     relocate_call["native_call_pending"] = False
     actor_action_trace = gba_officer_action_flag_surface_08008eb0(state, actor_id)
-    bitmask_trace = gba_strategic_com_resource_balance_officer_bitmask_helper_surface_080103b4(state, actor_id)
+    bitmask_trace = gba_strategic_com_resource_balance_officer_bitmask_helper_surface_080103b4(
+        state,
+        actor_id,
+        rng,
+    )
     target_action_trace = gba_officer_action_flag_surface_08008eb0(state, target_id)
     lower_calls.extend(
         (
@@ -8622,7 +8637,7 @@ def _city_runtime_halfword_set_surface_080a8408_080a8458(
     before = (int(raw[int(offset)]) | (int(raw[int(offset) + 1]) << 8)) & 0xFFFF
     raw[int(offset)] = value_u16 & 0xFF
     raw[int(offset) + 1] = (value_u16 >> 8) & 0xFF
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     return {
         "call_site": int(call_site),
         "target": int(addr),
@@ -10546,7 +10561,7 @@ def _city_transfer_resource_snapshot_08012b74(city: Any) -> dict[str, int]:
     }
 
 
-def _sync_city_transfer_attrs_to_raw_08012b74(city: Any) -> bytes:
+def _sync_city_transfer_attrs_to_raw_08012b74(state: Any, city: Any) -> bytes:
     commands = _commands_module()
     raw = _required_raw_bytearray(
         getattr(city, "gba_runtime_raw_record", b""),
@@ -10573,7 +10588,7 @@ def _sync_city_transfer_attrs_to_raw_08012b74(city: Any) -> bytes:
     write_u16(0x28, getattr(city, "auto_crossbows", _city_runtime_raw_u16_required_080a8188(city, 0x28, commands.GBA_TRANSFER_SUBTRACT_ADDR)))
     write_u8(0x2A, getattr(city, "catapults", _city_runtime_raw_byte_080a8188(city, 0x2A)))
     write_u8(0x2B, getattr(city, "battering_rams", _city_runtime_raw_byte_080a8188(city, 0x2B)))
-    return _store_city_runtime_raw_080a8188(city, raw)
+    return _store_city_runtime_raw_080a8188(state, city, raw)
 
 
 def _gba_strategic_com_direct_transfer_apply_08012b74(
@@ -10584,6 +10599,7 @@ def _gba_strategic_com_direct_transfer_apply_08012b74(
 ) -> dict[str, Any]:
     commands = _commands_module()
     _store_city_runtime_raw_080a8188(
+        state,
         source_city,
         _required_raw_bytearray(
             getattr(source_city, "gba_runtime_raw_record", b""),
@@ -10592,6 +10608,7 @@ def _gba_strategic_com_direct_transfer_apply_08012b74(
         ),
     )
     _store_city_runtime_raw_080a8188(
+        state,
         target_city,
         _required_raw_bytearray(
             getattr(target_city, "gba_runtime_raw_record", b""),
@@ -10604,9 +10621,9 @@ def _gba_strategic_com_direct_transfer_apply_08012b74(
     target_before = _city_transfer_resource_snapshot_08012b74(target_city)
     old_target_soldiers = int(target_before["soldiers"])
     commands._gba_transfer_subtract_source(source_city, packet)
-    source_raw_after = _sync_city_transfer_attrs_to_raw_08012b74(source_city)
+    source_raw_after = _sync_city_transfer_attrs_to_raw_08012b74(state, source_city)
     commands._gba_transfer_add_destination(target_city, packet, old_target_soldiers)
-    target_raw_after = _sync_city_transfer_attrs_to_raw_08012b74(target_city)
+    target_raw_after = _sync_city_transfer_attrs_to_raw_08012b74(state, target_city)
     source_after = _city_transfer_resource_snapshot_08012b74(source_city)
     target_after = _city_transfer_resource_snapshot_08012b74(target_city)
     return {
@@ -15411,7 +15428,7 @@ def gba_strategic_com_city_policy_officer_slot_setter_surface_080a9fdc(
     )
     raw[field_offset] = officer_u16 & 0xFF
     raw[field_offset + 1] = (officer_u16 >> 8) & 0xFF
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     slots = dict(getattr(city, "gba_city_policy_officer_slots_3a", {}) or {})
     slots[(domain_u16, slot_u16)] = officer_u16
     setattr(city, "gba_city_policy_officer_slots_3a", slots)
@@ -15456,7 +15473,7 @@ def gba_strategic_com_city_policy_field_setter_surface_080a9ea8(
     before = (int(raw[field_offset]) | (int(raw[field_offset + 1]) << 8)) & 0xFFFF
     raw[field_offset] = value_u16 & 0xFF
     raw[field_offset + 1] = (value_u16 >> 8) & 0xFF
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     policy_halfwords = dict(getattr(city, "gba_city_policy_halfwords_32", {}) or {})
     policy_halfwords[domain_u16] = value_u16
     setattr(city, "gba_city_policy_halfwords_32", policy_halfwords)
@@ -15552,7 +15569,7 @@ def gba_strategic_com_city_policy_officer_slot_clear_surface_080aa070(
         (int(raw[row_offset]) | (int(raw[row_offset + 1]) << 8)) & 0xFFFF,
         (int(raw[row_offset + 2]) | (int(raw[row_offset + 3]) << 8)) & 0xFFFF,
     )
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     slots = dict(getattr(city, "gba_city_policy_officer_slots_3a", {}) or {})
     slots[(domain_u16, 0)] = after_slots[0]
     slots[(domain_u16, 1)] = after_slots[1]
@@ -15632,7 +15649,7 @@ def gba_city_flags58_manufacture_choice_setter_surface_080aa828(state: Any, city
     after = _gba_masked_halfword_write_08071414(before, choice_u8, 0x0700)
     raw[0x58] = after & 0xFF
     raw[0x59] = (after >> 8) & 0xFF
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     detail = {
         "addr": GBA_CITY_FLAGS58_MANUFACTURE_CHOICE_SETTER_080AA828_ADDR,
         "end_addr": GBA_CITY_FLAGS58_MANUFACTURE_CHOICE_SETTER_080AA828_END_ADDR,
@@ -15664,7 +15681,7 @@ def gba_city_halfword_4a_setter_surface_080aa890(state: Any, city_id: int, value
     before = (int(raw[0x4A]) | (int(raw[0x4B]) << 8)) & 0xFFFF
     raw[0x4A] = value_u16 & 0xFF
     raw[0x4B] = (value_u16 >> 8) & 0xFF
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     detail = {
         "addr": GBA_CITY_HALFWORD_4A_SETTER_080AA890_ADDR,
         "end_addr": GBA_CITY_HALFWORD_4A_SETTER_080AA890_END_ADDR,
@@ -16109,7 +16126,7 @@ def gba_city_flags58_or_surface_080aa638(state: Any, city_id: int, value: int) -
     after = (before | value_u16) & 0xFFFF
     raw[0x58] = after & 0xFF
     raw[0x59] = (after >> 8) & 0xFF
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     detail = {
         "addr": GBA_CITY_FLAGS58_OR_SETTER_080AA638_ADDR,
         "end_addr": GBA_CITY_FLAGS58_OR_SETTER_080AA638_END_ADDR,
@@ -16155,7 +16172,7 @@ def gba_city_flags56_or_surface_080aa558(state: Any, city_id: int, value: int) -
     after = (before | value_u16) & 0xFFFF
     raw[0x56] = after & 0xFF
     raw[0x57] = (after >> 8) & 0xFF
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     detail = {
         "addr": GBA_CITY_FLAGS56_OR_SETTER_080AA558_ADDR,
         "end_addr": GBA_CITY_FLAGS56_OR_SETTER_080AA558_END_ADDR,
@@ -16189,7 +16206,7 @@ def gba_city_flags56_clear_surface_080aa5a4(state: Any, city_id: int, value: int
     after = (before & ((~value_u16) & 0xFFFF)) & 0xFFFF
     raw[0x56] = after & 0xFF
     raw[0x57] = (after >> 8) & 0xFF
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     detail = {
         "addr": GBA_CITY_FLAGS56_CLEAR_SETTER_080AA5A4_ADDR,
         "end_addr": GBA_CITY_FLAGS56_CLEAR_SETTER_080AA5A4_END_ADDR,
@@ -16270,7 +16287,7 @@ def gba_city_people_loyalty_setter_surface_080a900c(state: Any, city_id: int, va
     city, raw = _city_runtime_raw_buffer_for_write_080a8188(state, city_u8, 0x1F)
     before = int(raw[0x1E]) & 0xFF
     raw[0x1E] = value_u8
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     flag_before = _city_flag_table_raw_0201c44c(state)
     _clear_city_flags_080ab080(state, city_u8, 0x0011)
     flag_after = _city_flag_table_raw_0201c44c(state)
@@ -16307,7 +16324,7 @@ def gba_city_people_loyalty_sub_surface_080a90b4(state: Any, city_id: int, value
     before = int(raw[0x1E]) & 0xFF
     after = _sub_floor_u8_08071238(before, value)
     raw[0x1E] = after
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     flag_before = _city_flag_table_raw_0201c44c(state)
     _clear_city_flags_080ab080(state, city_u8, 0x0011)
     flag_after = _city_flag_table_raw_0201c44c(state)
@@ -16356,7 +16373,7 @@ def _gba_city_byte_setter_with_neighbor_clear(
     before = int(raw[int(offset)]) & 0xFF
     after = int(value) & 0xFF
     raw[int(offset)] = after
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     clear_trace = gba_city_neighbor_flag_clear_surface_080ab0dc(state, city_u8, 0x0020)
     detail = {
         "addr": int(addr),
@@ -16431,7 +16448,7 @@ def _gba_city_u16_sub_surface(
     after = _sub_floor_u16_08071194(before, value)
     raw[int(offset)] = after & 0xFF
     raw[int(offset) + 1] = (after >> 8) & 0xFF
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     detail = {
         "addr": int(addr),
         "end_addr": int(end_addr),
@@ -16474,7 +16491,7 @@ def _gba_city_u16_add_surface(
     after = _u16_saturating_add_08071148(before, value_u16, cap_u16)
     raw[int(offset)] = after & 0xFF
     raw[int(offset) + 1] = (after >> 8) & 0xFF
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     detail = {
         "addr": int(addr),
         "end_addr": int(end_addr),
@@ -16519,7 +16536,7 @@ def _gba_city_u8_add_surface(
     before = int(raw[int(offset)]) & 0xFF
     after = min(cap_u8, before + value_u8) & 0xFF
     raw[int(offset)] = after
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     detail = {
         "addr": int(addr),
         "end_addr": int(end_addr),
@@ -18566,7 +18583,7 @@ def gba_city_soldiers_add_surface_080a87c4(state: Any, city_id: int, value: int)
     after = _u16_saturating_add_08071148(before, value_u16, GBA_STATIC_CITY_LIMIT_SOLDIERS)
     raw[0x16] = after & 0xFF
     raw[0x17] = (after >> 8) & 0xFF
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     add_summary = _force_summary_add_city_soldiers_08061940(state, owner, after)
     flag_before = _city_flag_table_raw_0201c44c(state)
     _clear_city_flags_080ab080(state, city_u8, 0x002C)
@@ -18637,7 +18654,7 @@ def gba_city_soldiers_sub_surface_080a8850(state: Any, city_id: int, value: int)
     after = _sub_floor_u16_08071194(before, value_u16)
     raw[0x16] = after & 0xFF
     raw[0x17] = (after >> 8) & 0xFF
-    _store_city_runtime_raw_080a8188(city, raw)
+    _store_city_runtime_raw_080a8188(state, city, raw)
     _sync_city_runtime_object_to_table_080a8188(state, city_u8)
     summary_add = _force_summary_add_city_soldiers_08061940(state, owner, after)
 
@@ -22612,6 +22629,11 @@ def _force_global_special_flag_080615d0(state: Any, force_id: int) -> bool:
     return int(raw[offset]) != 0
 
 
+def _force_global_human_flag_080615d0(state: Any, force_id: int) -> bool:
+    """GBA 0x080615D0: read the human-control byte for one force."""
+    return _force_global_special_flag_080615d0(state, force_id)
+
+
 def _remap_post_selector_draw_trace_for_080c0f04(draw_trace: Mapping[str, Any]) -> dict[str, Any]:
     lower_calls: list[dict[str, Any]] = []
     for call_raw in tuple(draw_trace.get("lower_calls", ())):
@@ -25979,7 +26001,7 @@ def _sync_city_runtime_record_from_table_080a8188(state: Any, city_id: int, city
     rec = bytes(city_runtime_table[start:start + GBA_CITY_RUNTIME_STRIDE])
     if len(rec) < GBA_CITY_RUNTIME_STRIDE:
         raise ValueError(f"0x080A8188 city {city_u8} table record is incomplete")
-    _store_city_runtime_raw_080a8188(city, bytearray(rec))
+    _store_city_runtime_raw_080a8188(state, city, bytearray(rec))
     next_city = int(rec[GBA_CITY_RUNTIME_NEXT_CITY_OFFSET]) & 0xFF
     setattr(city, "next_owned_city_id", -1 if next_city == 0xFF else next_city)
     owner = int(rec[GBA_CITY_RUNTIME_OWNER_FORCE_OFFSET]) & 0xFF
@@ -26007,9 +26029,11 @@ def _sync_officer_runtime_a_record_from_table_080067c4(state: Any, officer_id: i
         raise ValueError(f"0x080067C4 officer {oid} table record is incomplete")
     officer.gba_runtime_a_raw_record = rec
     status = (int(rec[GBA_OFFICER_RUNTIME_A_STATUS_OFFSET]) | (int(rec[GBA_OFFICER_RUNTIME_A_STATUS_OFFSET + 1]) << 8)) & 0xFFFF
+    next_id = (int(rec[0x00]) | (int(rec[0x01]) << 8)) & 0xFFFF
     owner = int(rec[GBA_OFFICER_RUNTIME_A_OWNER_OFFSET]) & 0xFF
     lane = int(rec[0x09]) & 0xFF
     setattr(officer, "item_flags", status)
+    setattr(officer, "gba_runtime_a_next_officer_id", -1 if next_id == 0xFFFF else next_id)
     setattr(officer, "loyalty", int(rec[GBA_OFFICER_RUNTIME_A_LOYALTY_OFFSET]) & 0xFF)
     setattr(officer, "force_id", -1 if owner == 0xFF else owner)
     setattr(officer, "city_id", -1 if lane == 0xFF else lane)
@@ -27177,9 +27201,19 @@ def _city_runtime_raw_buffer_for_write_080a8188(state: Any, city_id: int, min_le
     return city, raw
 
 
-def _store_city_runtime_raw_080a8188(city: Any, raw: bytearray) -> bytes:
+def _store_city_runtime_raw_080a8188(state: Any, city: Any, raw: bytearray) -> bytes:
     data = bytes(raw)
     city.gba_runtime_raw_record = data
+    city_id = int(getattr(city, "id", -1))
+    if 0 <= city_id < GBA_CITY_RUNTIME_COUNT and hasattr(state, "gba_city_runtime_table_raw"):
+        table = _required_raw_bytearray(
+            getattr(state, "gba_city_runtime_table_raw", b""),
+            GBA_CITY_RUNTIME_TABLE_SIZE,
+            "0x02018588 city runtime table",
+        )
+        start = city_id * GBA_CITY_RUNTIME_STRIDE
+        table[start:start + GBA_CITY_RUNTIME_STRIDE] = data[:GBA_CITY_RUNTIME_STRIDE]
+        state.gba_city_runtime_table_raw = bytes(table)
     if len(data) >= 0x01:
         next_city = int(data[GBA_CITY_RUNTIME_NEXT_CITY_OFFSET]) & 0xFF
         setattr(city, "next_owned_city_id", -1 if next_city == 0xFF else next_city)
@@ -27195,6 +27229,12 @@ def _store_city_runtime_raw_080a8188(city: Any, raw: bytearray) -> bytes:
     if len(data) >= 0x19:
         owner = int(data[GBA_CITY_RUNTIME_OWNER_FORCE_OFFSET]) & 0xFF
         setattr(city, "force_id", -1 if owner == 0xFF else owner)
+    if len(data) >= 0x1A:
+        setattr(city, "development", int(data[0x19]) & 0xFF)
+    if len(data) >= 0x1B:
+        setattr(city, "flood_control", int(data[0x1A]) & 0xFF)
+    if len(data) >= 0x1C:
+        setattr(city, "commerce", int(data[0x1B]) & 0xFF)
     if len(data) >= 0x1D:
         setattr(city, "tech", int(data[0x1C]) & 0xFF)
     if len(data) >= 0x1F:
@@ -27215,6 +27255,10 @@ def _store_city_runtime_raw_080a8188(city: Any, raw: bytearray) -> bytes:
         setattr(city, "catapults", int(data[0x2A]) & 0xFF)
     if len(data) >= 0x2C:
         setattr(city, "battering_rams", int(data[0x2B]) & 0xFF)
+    if len(data) >= 0x2D:
+        setattr(city, "rice_sell_rate", int(data[0x2C]) & 0xFF)
+    if len(data) >= 0x2E:
+        setattr(city, "rice_buy_rate", int(data[0x2D]) & 0xFF)
     if len(data) >= 0x2F:
         setattr(city, "xbow_price", int(data[0x2E]) & 0xFF)
     if len(data) >= 0x30:
@@ -30192,7 +30236,11 @@ def gba_strategic_com_city_ready_officer_scan_surface_0801a8d0(
                 "native_call_pending": False,
             }
         if current in seen:
-            raise ValueError(f"0x0801A8D0 encountered an officer-chain cycle at officer {current}")
+            raise ValueError(
+                f"0x0801A8D0 encountered an officer-chain cycle in city {city_u8}: "
+                f"head={0xFFFF if head < 0 else int(head) & 0xFFFF} "
+                f"repeated={current} scan_rows={rows}"
+            )
         seen.add(current)
         officer = _state_get_officer(state, current)
         if officer is None:
@@ -32148,10 +32196,9 @@ def _city_valid_word_080abcd4(state: Any, city: Any) -> int:
 
 
 def _global_08070ce4(state: Any) -> int:
-    for attr in ("gba_global_08070ce4", "gba_global_climate", "global_climate", "climate"):
-        if hasattr(state, attr):
-            return int(getattr(state, attr)) & 0xFFFF
-    return 0
+    raw = _global_runtime_raw_02013500(state)
+    flags = int.from_bytes(raw[0:4], "little")
+    return (flags & 0x00600000) >> 21
 
 
 def _force_08061704(state: Any, force_id: int) -> int:
@@ -32236,26 +32283,18 @@ def _city_other_enemy_neighbor_pressure_0800e0c8(
 
 
 def _rand_chance_08071468(rng: Any, chance: int) -> bool:
-    chance_i = max(0, min(100, int(chance)))
-    if chance_i <= 0:
-        return False
-    if chance_i >= 100:
-        return True
-    return _rng_rand_08071500(rng, 100) < chance_i
+    chance_u16 = int(chance) & 0xFFFF
+    return _rng_rand_08071500(rng, 100) < chance_u16
 
 
 def _rand_chance_detail_08071468(rng: Any, chance: int) -> dict[str, Any]:
-    chance_i = max(0, min(100, int(chance)))
-    if chance_i <= 0:
-        return {"addr": GBA_RANDOM_CHANCE_08071468_ADDR, "chance": chance_i, "roll": None, "hit": False}
-    if chance_i >= 100:
-        return {"addr": GBA_RANDOM_CHANCE_08071468_ADDR, "chance": chance_i, "roll": None, "hit": True}
+    chance_u16 = int(chance) & 0xFFFF
     roll = _rng_rand_08071500(rng, 100)
     return {
         "addr": GBA_RANDOM_CHANCE_08071468_ADDR,
-        "chance": chance_i,
+        "chance": chance_u16,
         "roll": int(roll),
-        "hit": int(roll) < chance_i,
+        "hit": int(roll) < chance_u16,
     }
 
 
@@ -34642,6 +34681,42 @@ def _record_gba_visible_event(state: Any, event: Mapping[str, Any]) -> dict[str,
     return clean
 
 
+def _format_gba_reference_text(string_id: int, *args: Any) -> str:
+    template = str(_localization_module().referenced_text(int(string_id))).replace("\\n", "\n")
+    if not args:
+        return template
+    try:
+        return template % args
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"reference text {int(string_id)} format signature changed") from exc
+
+
+def _gba_native_completion_suffix(string_id: int) -> str:
+    localization = _localization_module()
+    if str(localization.get_language()) != "ja":
+        return ""
+    return _format_gba_reference_text(int(string_id))
+
+
+def _gba_localized_name(obj: Any, *, label: str) -> str:
+    if obj is None:
+        raise ValueError(f"GBA visible event requires {label}")
+    name = str(_localization_module().localized_name(obj))
+    if not name:
+        raise ValueError(f"GBA visible event requires localized {label}")
+    return name
+
+
+def _record_gba_quarterly_visible_event(state: Any, event: Mapping[str, Any]) -> dict[str, Any]:
+    clean = _record_gba_visible_event(state, event)
+    notify = getattr(state, "gba_visible_event_notify_sink", None)
+    if notify is not None:
+        if not callable(notify):
+            raise ValueError("gba_visible_event_notify_sink must be callable")
+        notify(str(clean["message"]))
+    return clean
+
+
 def _strict_city_owned_officer_ids_080a827c(state: Any, city_id: int) -> tuple[int, ...]:
     city_u8 = int(city_id) & 0xFF
     city = _state_get_city(state, city_u8)
@@ -35196,6 +35271,44 @@ def gba_rebellion_immediate_apply_surface_08066680(
     officer_chain = _strict_city_owned_officer_ids_080a827c(state, city_u8)
     if rebel_id not in officer_chain:
         raise ValueError(f"0x08066680 rebel {rebel_id} is not in city {city_u8} owned chain")
+    associated_head_id = _officer_force_valid_word_08009000(state, rebel)
+    human_owner = bool(_force_global_special_flag_080615d0(state, old_force_id))
+    text_id = (
+        GBA_REBELLION_IMMEDIATE_SPECIAL_TEXT_ID
+        if human_owner
+        else GBA_REBELLION_IMMEDIATE_ORDINARY_TEXT_ID
+    )
+    completion_suffix = _gba_native_completion_suffix(GBA_EVENT_COMPLETION_SUFFIX_TEXT_ID)
+    force_head_name = _gba_localized_name(
+        _state_get_officer(state, associated_head_id),
+        label=f"force head officer {associated_head_id}",
+    )
+    officer_name = _gba_localized_name(rebel, label=f"rebel officer {rebel_id}")
+    city_name = _gba_localized_name(city, label=f"city {city_u8}")
+    event = _record_gba_quarterly_visible_event(
+        state,
+        {
+            "event_kind": "periodic_rebellion_immediate_independence",
+            "visibility": "player_visible",
+            "actor_force_id": new_force_u8,
+            "actor_officer_id": rebel_id,
+            "city_id": city_u8,
+            "old_owner_force_id": old_force_id,
+            "new_owner_force_id": new_force_u8,
+            "old_owner_human_08009070": human_owner,
+            "associated_force_head_officer_id_08009000": associated_head_id,
+            "result": "independent",
+            "text_ids": (text_id, GBA_EVENT_COMPLETION_SUFFIX_TEXT_ID),
+            "text_key": f"referenced_text:{text_id}+{GBA_EVENT_COMPLETION_SUFFIX_TEXT_ID}",
+            "message": _format_gba_reference_text(
+                text_id,
+                force_head_name,
+                officer_name,
+                city_name,
+                completion_suffix,
+            ),
+        },
+    )
     create = _force_create_surface_0800a468(state, new_force_u8, rebel_id)
     transfer = gba_city_owner_transfer_surface_080ac004(state, city_u8, new_force_u8)
     same_owner_destinations = _city_neighbor_list_080ac36c(state, city_u8, 0x01)
@@ -35274,25 +35387,6 @@ def gba_rebellion_immediate_apply_surface_08066680(
                 )
         rows.append(row)
     relations = _rebellion_relation_init_surface_080665c0(state, old_force_id, new_force_u8)
-    city_name = str(getattr(_state_get_city(state, city_u8), "name", ""))
-    officer_name = str(getattr(rebel, "name", ""))
-    special = bool(_raw_officer_runtime_a_u16(rebel, GBA_OFFICER_RUNTIME_A_STATUS_OFFSET, 0) & 0x0400)
-    text_id = GBA_REBELLION_IMMEDIATE_SPECIAL_TEXT_ID if special else GBA_REBELLION_IMMEDIATE_ORDINARY_TEXT_ID
-    event = _record_gba_visible_event(
-        state,
-        {
-            "event_kind": "periodic_rebellion_immediate_independence",
-            "visibility": "player_visible",
-            "actor_force_id": new_force_u8,
-            "actor_officer_id": rebel_id,
-            "city_id": city_u8,
-            "old_owner_force_id": old_force_id,
-            "new_owner_force_id": new_force_u8,
-            "result": "independent",
-            "text_key": f"referenced_text:{text_id}+{GBA_EVENT_COMPLETION_SUFFIX_TEXT_ID}",
-            "message": f"{officer_name}在{city_name}举兵反叛并宣布独立。",
-        },
-    )
     detail = {
         "addr": GBA_REBELLION_IMMEDIATE_APPLY_08066680_ADDR,
         "end_addr": GBA_REBELLION_IMMEDIATE_APPLY_08066680_END_ADDR,
@@ -35439,9 +35533,6 @@ def gba_rebellion_battle_apply_surface_08066d8c(
     chain = _strict_city_owned_officer_ids_080a827c(state, city_u8)
     if rebel_id not in chain:
         raise ValueError(f"0x08066D8C rebel {rebel_id} is not in city {city_u8} owned chain")
-    rebel_special = bool(
-        _raw_officer_runtime_a_u16(rebel, GBA_OFFICER_RUNTIME_A_STATUS_OFFSET, 0) & 0x0400
-    )
     rebel_ids = tuple(
         oid
         for oid in chain
@@ -35456,8 +35547,68 @@ def gba_rebellion_battle_apply_surface_08066d8c(
     rebel_share = _mul_div_0807104c(soldiers_before, rebel_charm, total_charm)
     defender_share = max(0, soldiers_before - rebel_share)
     victory = rebel_share >= defender_share and rebel_leadership >= defender_leadership
-    all_destinations = _city_neighbor_list_080ac36c(state, city_u8, 0x80)
+    associated_head_id = _officer_force_valid_word_08009000(state, rebel)
+    human_owner = bool(_force_global_special_flag_080615d0(state, old_force_id))
+    completion_suffix = _gba_native_completion_suffix(GBA_EVENT_COMPLETION_SUFFIX_TEXT_ID)
+    force_head_name = _gba_localized_name(
+        _state_get_officer(state, associated_head_id),
+        label=f"force head officer {associated_head_id}",
+    )
+    officer_name = _gba_localized_name(rebel, label=f"rebel officer {rebel_id}")
+    city_name = _gba_localized_name(city, label=f"city {city_u8}")
     result_event = None
+    if victory:
+        text_id = (
+            GBA_REBELLION_VICTORY_SPECIAL_TEXT_ID
+            if human_owner
+            else GBA_REBELLION_VICTORY_ORDINARY_TEXT_ID
+        )
+        result_event = _record_gba_quarterly_visible_event(
+            state,
+            {
+                "event_kind": "periodic_rebellion_battle_result",
+                "visibility": "player_visible",
+                "actor_force_id": new_force_u8,
+                "actor_officer_id": rebel_id,
+                "city_id": city_u8,
+                "old_owner_force_id": old_force_id,
+                "new_owner_force_id": new_force_u8,
+                "old_owner_human_08009070": human_owner,
+                "associated_force_head_officer_id_08009000": associated_head_id,
+                "result": "rebel_victory",
+                "text_ids": (text_id, GBA_EVENT_COMPLETION_SUFFIX_TEXT_ID),
+                "text_key": f"referenced_text:{text_id}+{GBA_EVENT_COMPLETION_SUFFIX_TEXT_ID}",
+                "message": _format_gba_reference_text(
+                    text_id,
+                    force_head_name,
+                    city_name if human_owner else officer_name,
+                    officer_name if human_owner else city_name,
+                    completion_suffix,
+                ),
+            },
+        )
+    elif human_owner:
+        result_event = _record_gba_quarterly_visible_event(
+            state,
+            {
+                "event_kind": "periodic_rebellion_battle_result",
+                "visibility": "player_visible",
+                "actor_officer_id": rebel_id,
+                "city_id": city_u8,
+                "old_owner_force_id": old_force_id,
+                "old_owner_human_08009070": True,
+                "associated_force_head_officer_id_08009000": associated_head_id,
+                "result": "rebel_failure_escape",
+                "text_ids": (GBA_REBELLION_FAILURE_TEXT_ID, GBA_EVENT_COMPLETION_SUFFIX_TEXT_ID),
+                "text_key": f"referenced_text:{GBA_REBELLION_FAILURE_TEXT_ID}+{GBA_EVENT_COMPLETION_SUFFIX_TEXT_ID}",
+                "message": _format_gba_reference_text(
+                    GBA_REBELLION_FAILURE_TEXT_ID,
+                    officer_name,
+                    completion_suffix,
+                ),
+            },
+        )
+    all_destinations = _city_neighbor_list_080ac36c(state, city_u8, 0x80)
     officer_rows: list[dict[str, Any]] = []
 
     if victory:
@@ -35582,22 +35733,6 @@ def gba_rebellion_battle_apply_surface_08066d8c(
                     )
             officer_rows.append(row)
         relations = _rebellion_relation_init_surface_080665c0(state, old_force_id, new_force_u8)
-        text_id = GBA_REBELLION_VICTORY_SPECIAL_TEXT_ID if rebel_special else GBA_REBELLION_VICTORY_ORDINARY_TEXT_ID
-        result_event = _record_gba_visible_event(
-            state,
-            {
-                "event_kind": "periodic_rebellion_battle_result",
-                "visibility": "player_visible",
-                "actor_force_id": new_force_u8,
-                "actor_officer_id": rebel_id,
-                "city_id": city_u8,
-                "old_owner_force_id": old_force_id,
-                "new_owner_force_id": new_force_u8,
-                "result": "rebel_victory",
-                "text_key": f"referenced_text:{text_id}+{GBA_EVENT_COMPLETION_SUFFIX_TEXT_ID}",
-                "message": f"{getattr(rebel, 'name', '')}率领的叛军获胜，并在{getattr(city, 'name', '')}独立。",
-            },
-        )
         branch = "rebel_victory"
         branch_detail = {
             "soldiers_sub_080a8850": soldiers,
@@ -35630,26 +35765,12 @@ def gba_rebellion_battle_apply_surface_08066d8c(
                     "apply": _officer_escape_surface_08009e44(state, oid, destination),
                 }
             )
-        if rebel_special:
-            result_event = _record_gba_visible_event(
-                state,
-                {
-                    "event_kind": "periodic_rebellion_battle_result",
-                    "visibility": "player_visible",
-                    "actor_officer_id": rebel_id,
-                    "city_id": city_u8,
-                    "old_owner_force_id": old_force_id,
-                    "result": "rebel_failure_escape",
-                    "text_key": f"referenced_text:{GBA_REBELLION_FAILURE_TEXT_ID}+{GBA_EVENT_COMPLETION_SUFFIX_TEXT_ID}",
-                    "message": f"{getattr(rebel, 'name', '')}的叛乱失败，叛军武将逃亡。",
-                },
-            )
         branch = "rebel_failure"
         branch_detail = {
             "soldiers_sub_080a8850": soldiers,
             "toboku_85_percent_080a9130": toboku,
             "people_loyalty_85_percent_080a900c": loyalty,
-            "ordinary_failure_has_no_result_message": not rebel_special,
+            "ordinary_failure_has_no_result_message": not human_owner,
         }
     detail = {
         "addr": GBA_REBELLION_BATTLE_APPLY_08066D8C_ADDR,
@@ -35703,16 +35824,39 @@ def gba_rebellion_battle_dispatch_surface_080675ac(state: Any, rng: Any) -> dict
     rebel_id = int(tuple(build["candidate_officer_ids"])[roll]) & 0xFFFF
     rebel = _state_get_officer(state, rebel_id)
     city_id = _officer_city_lane_08006dc8(rebel)
-    pre_message = _record_gba_visible_event(
+    city = _state_get_city(state, city_id)
+    old_owner_force_id = _officer_owner_force_08006f48(state, rebel_id)
+    human_owner = bool(_force_global_special_flag_080615d0(state, old_owner_force_id))
+    text_id = (
+        GBA_REBELLION_BATTLE_PREFACE_HUMAN_TEXT_ID
+        if human_owner
+        else GBA_REBELLION_BATTLE_PREFACE_COM_TEXT_ID
+    )
+    city_name = _gba_localized_name(city, label=f"city {city_id}")
+    if human_owner:
+        message = _format_gba_reference_text(
+            text_id,
+            city_name,
+            _gba_localized_name(rebel, label=f"rebel officer {rebel_id}"),
+            _gba_native_completion_suffix(GBA_EVENT_COMPLETION_SUFFIX_TEXT_ID),
+        )
+        text_ids = (text_id, GBA_EVENT_COMPLETION_SUFFIX_TEXT_ID)
+    else:
+        message = _format_gba_reference_text(text_id, city_name)
+        text_ids = (text_id,)
+    pre_message = _record_gba_quarterly_visible_event(
         state,
         {
             "event_kind": "periodic_rebellion_battle_started",
             "visibility": "player_visible",
             "actor_officer_id": rebel_id,
             "city_id": city_id,
+            "old_owner_force_id": old_owner_force_id,
+            "old_owner_human_08009070": human_owner,
             "result": "battle_started",
-            "text_key": "rom_pointer:rebellion_battle_preface",
-            "message": f"{getattr(rebel, 'name', '')}在{getattr(_state_get_city(state, city_id), 'name', '')}发动叛乱。",
+            "text_ids": text_ids,
+            "text_key": "+".join(f"referenced_text:{value}" for value in text_ids),
+            "message": message,
         },
     )
     free_ids = tuple(int(value) & 0xFF for value in tuple(build["free_force_list_08062234"]["candidate_buffer"]) if int(value) != 0xFF)

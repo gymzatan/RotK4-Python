@@ -1857,6 +1857,9 @@ class GameState:
     gba_city_summary_cache_0200f72c_raw: bytes = b''
     gba_city_report_cache_0201c44c_raw: bytes = b''
     gba_city_flag_table_0201c44c_raw: bytes = b''
+    # 0x0200E278: four 0x18-byte special-force records copied from ROM
+    # 0x081E1B2C.  Record +0x06 is the current-year active flag.
+    gba_present_shared_record_table_0200e278_raw: bytes = b''
     gba_last_force_contact_matrix_bit1_dirty_calls: list = field(default_factory=list)
     gba_last_force_contact_matrix_rebuild_08062abc: dict = field(default_factory=dict)
     gba_force_candidate_count_020106a0: int = 0
@@ -2101,6 +2104,7 @@ class GameState:
             header[0] = year & 0xFF
             header[1] = (year >> 8) & 0xFF
             header[2] = month & 0xFF
+            header[3] = ((month - 1) // 3) & 0xFF
             self.gba_scenario_header_raw = bytes(header)
         self.sync_runtime_flags_02013500_raw()
 

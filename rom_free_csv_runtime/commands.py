@@ -1099,6 +1099,10 @@ GBA_PRESENT_SHARED_RECORD_COUNT = 4
 GBA_PRESENT_SHARED_RECORD_STRIDE = 0x18
 GBA_PRESENT_SHARED_RECORD_TABLE_SIZE = GBA_PRESENT_SHARED_RECORD_COUNT * GBA_PRESENT_SHARED_RECORD_STRIDE
 GBA_PRESENT_SHARED_RECORD_CODE_OFFSET = 0x06
+GBA_SPECIAL_FORCE_RECORD_TABLE_ADDR = GBA_PRESENT_SHARED_RECORD_TABLE_ADDR
+GBA_SPECIAL_FORCE_RECORD_COUNT = GBA_PRESENT_SHARED_RECORD_COUNT
+GBA_SPECIAL_FORCE_RECORD_STRIDE = GBA_PRESENT_SHARED_RECORD_STRIDE
+GBA_SPECIAL_FORCE_RECORD_ACTIVE_OFFSET = GBA_PRESENT_SHARED_RECORD_CODE_OFFSET
 GBA_PRESENT_ITEM_CHECK_ADDR = 0x0809FCF0
 GBA_PRESENT_PAYLOAD_VALUE_HELPER_ADDR = 0x080A0F84
 GBA_PRESENT_PAYLOAD_VALUE_SWITCH_TABLE_ADDR = 0x080A0FBC
@@ -10353,7 +10357,12 @@ def _gba_move_apply_officer_tail_08092564(state: GameState, officer: Officer, fr
     old_city = state.get_city(int(getattr(officer, 'city_id', -1))) if state is not None else from_city
     _move_officer_between_city_lists(officer, old_city, to_city, state=state)
     officer.item_flags = int(getattr(officer, 'item_flags', 0)) | OFFICER_BASEFLAG_CMD_4000
-    _gba_write_officer_runtime_a_raw_u16(officer, GBA_OFFICER_RT_A_STATUS_OFFSET, int(getattr(officer, 'item_flags', 0)) & 0xFFFF)
+    _gba_write_officer_runtime_a_raw_u16(
+        officer,
+        GBA_OFFICER_RT_A_STATUS_OFFSET,
+        int(getattr(officer, 'item_flags', 0)) & 0xFFFF,
+        state=state,
+    )
     officer.status_b03 = 0xFF
     officer.status_b04 = 0
     _mark_officer_acted(officer)
@@ -35795,12 +35804,12 @@ def _gba_store_present_shared_record_table_0200e278(state: GameState, table: byt
     return raw
 
 
-def _gba_present_record_item_code_0200e278(table: bytes, slot: int) -> int:
+def _gba_special_force_record_active_0200e278(table: bytes, slot: int) -> int:
     idx = int(slot)
     if idx < 0 or idx >= GBA_PRESENT_SHARED_RECORD_COUNT:
         return 0
     offset = idx * GBA_PRESENT_SHARED_RECORD_STRIDE + GBA_PRESENT_SHARED_RECORD_CODE_OFFSET
-    return (int(table[offset]) | (int(table[offset + 1]) << 8)) & 0xFFFF
+    return int(table[offset]) & 0xFF
 
 
 def _gba_present_record_holder_from_item_owner_table(state: GameState, item_code: int) -> Optional[Officer]:
@@ -35810,34 +35819,13 @@ def _gba_present_record_holder_from_item_owner_table(state: GameState, item_code
 
 
 def gba_present_stage_shared_record_table_0200e278(state: GameState, current_force: Force) -> bytes:
-    """Model the GBA `0x0809E6D4` staging surface for four `0x0200E278` records."""
-    cur_force_id = int(getattr(current_force, 'id', -1))
-    owner_table = _rebuild_gba_item_owner_table(state)
-    rows: list[tuple[int, int]] = []
-    seen: set[int] = set()
-    for item_code, owner_id in sorted((int(k), int(v)) for k, v in owner_table.items()):
-        if item_code <= 0 or item_code in seen:
-            continue
-        officer = state.get_officer(owner_id) if owner_id >= 0 else None
-        if officer is None:
-            continue
-        if int(getattr(officer, 'force_id', -1)) != cur_force_id:
-            continue
-        if not bool(getattr(officer, 'is_alive', True)):
-            continue
-        seen.add(item_code)
-        rows.append((item_code & 0xFFFF, owner_id & 0xFFFF))
-        if len(rows) >= GBA_PRESENT_SHARED_RECORD_COUNT:
-            break
-    raw = bytearray(GBA_PRESENT_SHARED_RECORD_TABLE_SIZE)
-    for slot, (item_code, owner_id) in enumerate(rows):
-        offset = slot * GBA_PRESENT_SHARED_RECORD_STRIDE
-        raw[offset] = owner_id & 0xFF
-        raw[offset + 1] = (owner_id >> 8) & 0xFF
-        code_offset = offset + GBA_PRESENT_SHARED_RECORD_CODE_OFFSET
-        raw[code_offset] = item_code & 0xFF
-        raw[code_offset + 1] = (item_code >> 8) & 0xFF
-    return _gba_store_present_shared_record_table_0200e278(state, raw)
+    """Refresh the four ROM-backed special-force records used by `0x0809E6D4`."""
+    del current_force
+    try:
+        from .scenario_data import refresh_gba_special_force_record_table_0806357c
+    except ImportError:  # pragma: no cover - standalone uploaded-file layout
+        from scenario_data import refresh_gba_special_force_record_table_0806357c  # type: ignore
+    return refresh_gba_special_force_record_table_0806357c(state)
 
 
 def gba_present_manual_choice_buffer_0809e6d4(
@@ -35875,15 +35863,15 @@ def gba_present_manual_choice_buffer_0809e6d4(
     record_scan: list[dict[str, int | bool]] = []
     for slot in range(GBA_PRESENT_SHARED_RECORD_COUNT):
         local_value = GBA_PRESENT_SELECTOR_TARGET_FORCE_LOCAL_START + slot
-        item_code = _gba_present_record_item_code_0200e278(table, slot)
-        included = item_code != 0
+        active = _gba_special_force_record_active_0200e278(table, slot)
+        included = active != 0
         if included:
             selection_values.append(local_value & 0xFF)
         record_scan.append({
             'slot': slot,
             'record_addr': GBA_PRESENT_SHARED_RECORD_TABLE_ADDR + slot * GBA_PRESENT_SHARED_RECORD_STRIDE,
             'record_code_offset': GBA_PRESENT_SHARED_RECORD_CODE_OFFSET,
-            'item_code': item_code,
+            'active': active,
             'local_value': local_value,
             'included': included,
         })
@@ -35962,28 +35950,24 @@ def gba_present_manual_choice_buffer_0809e6d4(
 
 
 def gba_present_available_payloads(state: GameState, current_force: Force) -> list[dict[str, object]]:
-    """Build the modeled GBA `0x0200E278` 4-record gift payload surface.
-
-    Native `0x0809E6D4` scans four shared records at `0x0200E278` and checks the
-    record `+0x06` item code via `0x0809FCF0(item_code, current_force, 1)`.
-    """
-    table = gba_present_stage_shared_record_table_0200e278(state, current_force)
+    """List current-force gift items; these are separate from `0x0200E278`."""
+    cur_force_id = int(getattr(current_force, 'id', -1))
+    owner_table = _rebuild_gba_item_owner_table(state)
     records: list[dict[str, object]] = []
-    for slot in range(GBA_PRESENT_SHARED_RECORD_COUNT):
-        item_code = _gba_present_record_item_code_0200e278(table, slot)
-        if item_code == 0:
+    for item_code, owner_id in sorted((int(k), int(v)) for k, v in owner_table.items()):
+        if not 0 <= item_code <= GBA_PRESENT_ITEM_CHECK_CODE_MAX:
             continue
-        holder = _gba_present_record_holder_from_item_owner_table(state, item_code)
+        holder = state.get_officer(owner_id) if owner_id >= 0 else None
+        if holder is None or int(getattr(holder, 'force_id', -1)) != cur_force_id:
+            continue
+        if not bool(getattr(holder, 'is_alive', True)):
+            continue
         records.append({
-            'slot': slot,
             'item_code': item_code,
             'holder_id': int(getattr(holder, 'id', -1)) if holder is not None else -1,
             'holder_name': str(getattr(holder, 'name', '') or getattr(holder, 'id', '?')) if holder is not None else '',
             'item_name': _gba_present_item_name(item_code),
-            'record_table_addr': GBA_PRESENT_SHARED_RECORD_TABLE_ADDR,
-            'record_stride': GBA_PRESENT_SHARED_RECORD_STRIDE,
-            'record_code_offset': GBA_PRESENT_SHARED_RECORD_CODE_OFFSET,
-            'native_record_source': '0x0200E278 raw shared record table',
+            'native_record_source': '0x0809FCF0 item-code family; independent of 0x0200E278',
         })
     return records
 
@@ -36035,10 +36019,10 @@ def gba_present_payload_delta_08070fb0_08071500(*args, preview: bool = False, **
       * ``(state, current_force, target_force, item_code, diplomat=None)``
       * ``(item_code, diplomat=None, preview=True|False)``
 
-    Native success consumes a selected ``0x0200E278`` record, then applies an
-    ``isqrt`` helper and a ``rand(4)`` tail before ``0x08060BB4`` changes the
-    directed relation byte.  ``preview=True`` suppresses the random tail so score
-    calculation does not consume RNG before the success apply.
+    ``0x0200E278`` is not a gift-payload table; it contains four special-force
+    records used only while building the target-force list.  This compatibility
+    score helper remains separate from the exact ``0x0809E63C`` success tail.
+    ``preview=True`` suppresses its random tail.
     """
     state = kwargs.pop('state', None)
     current_force = kwargs.pop('current_force', None)
@@ -53401,17 +53385,15 @@ def gba_present_native_negotiation_packet_0809dccc(
     target_id = int(getattr(target_force, 'id', -1)) & 0xFF
     diplomat_id = int(getattr(diplomat, 'id', -1)) & 0xFFFF
     item_code_i = int(item_code) & 0xFFFF
-    shared_table = gba_present_stage_shared_record_table_0200e278(state, current_force)
-    shared_record_slot = -1
-    shared_record_holder = 0xFFFF
-    for slot in range(GBA_PRESENT_SHARED_RECORD_COUNT):
-        if _gba_present_record_item_code_0200e278(shared_table, slot) == item_code_i:
-            shared_record_slot = slot
-            offset = slot * GBA_PRESENT_SHARED_RECORD_STRIDE
-            shared_record_holder = int(shared_table[offset]) | (int(shared_table[offset + 1]) << 8)
-            break
-    if shared_record_slot < 0:
-        raise ValueError(f"0x0809E6D4 present item is not staged in 0x0200E278: {item_code_i}")
+    shared_record_slot = target_id - GBA_PRESENT_SELECTOR_TARGET_FORCE_LOCAL_START
+    if 0 <= shared_record_slot < GBA_PRESENT_SHARED_RECORD_COUNT:
+        shared_table = _gba_present_shared_record_table_0200e278(state)
+        if _gba_special_force_record_active_0200e278(shared_table, shared_record_slot) == 0:
+            raise ValueError(f"0x0809E6D4 special-force target is inactive: {target_id}")
+        shared_record_addr = GBA_PRESENT_SHARED_RECORD_TABLE_ADDR + shared_record_slot * GBA_PRESENT_SHARED_RECORD_STRIDE
+    else:
+        shared_record_slot = -1
+        shared_record_addr = 0
     target_head_city = gba_force_valid_head_officer_city_id(state, target_force)
     target_head_city_byte = 0xFF if int(target_head_city) < 0 else (int(target_head_city) & 0xFF)
 
@@ -53460,8 +53442,7 @@ def gba_present_native_negotiation_packet_0809dccc(
         'shared_record_stride': GBA_PRESENT_SHARED_RECORD_STRIDE,
         'shared_record_code_offset': GBA_PRESENT_SHARED_RECORD_CODE_OFFSET,
         'shared_record_slot': shared_record_slot,
-        'shared_record_addr': (GBA_PRESENT_SHARED_RECORD_TABLE_ADDR + shared_record_slot * GBA_PRESENT_SHARED_RECORD_STRIDE) & 0xFFFFFFFF,
-        'shared_record_holder_id': shared_record_holder,
+        'shared_record_addr': shared_record_addr & 0xFFFFFFFF,
         'target_head_city_id_08062344': int(target_head_city),
         'target_head_city_byte': target_head_city_byte,
         'result_setup_080a0c98': {
@@ -54025,9 +54006,11 @@ def cmd_gba_present(
 
     Implemented exact side-effect boundary:
       * candidate target ruler force via selector `0x60`;
-      * shared four-record payload surface at `0x0200E278`, record `+0x06`;
+      * normal target-force candidates plus active special-force rows from
+        `0x0200E278`, record `+0x06`;
       * scratch packet `+0x01 = target force`, `+0x00 = target head-officer city`;
-      * success consumes selected payload from the runtime mirror;
+      * the current high-level success shell consumes the selected compatibility
+        payload; exact resource consumption remains part of the manual apply boundary;
       * success improves target->current relation through `0x08060BB4`.
 
     The shared `0x0809DCCC(1)` negotiation packet and item-delta helper tail
@@ -54701,7 +54684,12 @@ def gba_city_blocked_test_080aa790(city: City) -> int:
 
 
 def gba_force_special_by_id_080615d0(state: GameState, force_id: int) -> int:
-    """GBA `0x080615D0(force_id)`: read selected-special byte at `0x0201351D+force_id`."""
+    """Compatibility alias for `gba_force_human_by_id_080615d0`."""
+    return gba_force_human_by_id_080615d0(state, force_id)
+
+
+def gba_force_human_by_id_080615d0(state: GameState, force_id: int) -> int:
+    """GBA `0x080615D0(force_id)`: read human-control byte at `0x0201351D+force_id`."""
     fid = int(force_id) & 0xFF
     if fid == 0xFF:
         return 0
@@ -54715,11 +54703,16 @@ def gba_force_special_by_id_080615d0(state: GameState, force_id: int) -> int:
 
 
 def gba_city_special_080abc04(state: GameState, city: City) -> int:
-    """GBA `0x080ABC04(city_id)`: owner force is a special force."""
+    """Compatibility alias for `gba_city_human_080abc04`."""
+    return gba_city_human_080abc04(state, city)
+
+
+def gba_city_human_080abc04(state: GameState, city: City) -> int:
+    """GBA `0x080ABC04(city_id)`: city owner is human-controlled."""
     owner = _gba_city_raw_u8_required_080a8188(city, 0x18)
     if owner == 0xFF:
         return 0
-    return gba_force_special_by_id_080615d0(state, int(owner))
+    return gba_force_human_by_id_080615d0(state, int(owner))
 
 
 def gba_city_special_flags56_080abc90(state: GameState, city: City) -> int:
@@ -56642,7 +56635,12 @@ def gba_officer_runtime_a_0100_clear_08007bc8(state: GameState, officer_id: int)
         raise ValueError(f"0x08007BC8 officer not found: {oid}")
     status = _gba_auto_diplomacy_runtime_a_u16(officer, GBA_OFFICER_RT_A_STATUS_OFFSET, 0xFFFF)
     if status != 0xFFFF:
-        _gba_write_officer_runtime_a_raw_u16(officer, GBA_OFFICER_RT_A_STATUS_OFFSET, status & 0xFEFF)
+        _gba_write_officer_runtime_a_raw_u16(
+            officer,
+            GBA_OFFICER_RT_A_STATUS_OFFSET,
+            status & 0xFEFF,
+            state=state,
+        )
     if bool(getattr(officer, 'gba_war_runtime_0100', False)):
         officer.gba_war_runtime_0100 = False
     city_id = _gba_officer_city_lane_08006dc8(officer)
@@ -57155,32 +57153,84 @@ def gba_positive_delta_08071590(lhs: int, rhs: int) -> int:
     return 0 if left <= right else (left - right) & 0xFFFF
 
 
-def _gba_write_city_raw_u8(city: City, offset: int, value: int) -> None:
+def _gba_write_city_raw_u8(
+    city: City,
+    offset: int,
+    value: int,
+    *,
+    state: GameState | None = None,
+) -> None:
     raw = _gba_raw_bytearray(getattr(city, 'gba_runtime_raw_record', b''), 0x5C)
     raw[int(offset)] = int(value) & 0xFF
     city.gba_runtime_raw_record = bytes(raw)
+    if state is not None:
+        city_id = int(getattr(city, 'id', -1))
+        table = bytearray(getattr(state, 'gba_city_runtime_table_raw', b'') or b'')
+        start = city_id * 0x5C
+        if 0 <= city_id < 43 and start + 0x5C <= len(table):
+            table[start:start + 0x5C] = raw
+            state.gba_city_runtime_table_raw = bytes(table)
 
 
-def _gba_write_city_raw_u16(city: City, offset: int, value: int) -> None:
+def _gba_write_city_raw_u16(
+    city: City,
+    offset: int,
+    value: int,
+    *,
+    state: GameState | None = None,
+) -> None:
     raw = _gba_raw_bytearray(getattr(city, 'gba_runtime_raw_record', b''), 0x5C)
     value_i = int(value) & 0xFFFF
     raw[int(offset)] = value_i & 0xFF
     raw[int(offset) + 1] = (value_i >> 8) & 0xFF
     city.gba_runtime_raw_record = bytes(raw)
+    if state is not None:
+        city_id = int(getattr(city, 'id', -1))
+        table = bytearray(getattr(state, 'gba_city_runtime_table_raw', b'') or b'')
+        start = city_id * 0x5C
+        if 0 <= city_id < 43 and start + 0x5C <= len(table):
+            table[start:start + 0x5C] = raw
+            state.gba_city_runtime_table_raw = bytes(table)
 
 
-def _gba_write_officer_runtime_a_raw_u8(officer: Officer, offset: int, value: int) -> None:
+def _gba_write_officer_runtime_a_raw_u8(
+    officer: Officer,
+    offset: int,
+    value: int,
+    *,
+    state: GameState | None = None,
+) -> None:
     raw = _gba_raw_bytearray(getattr(officer, 'gba_runtime_a_raw_record', b''), 0x14)
     raw[int(offset)] = int(value) & 0xFF
     officer.gba_runtime_a_raw_record = bytes(raw)
+    if state is not None:
+        officer_id = int(getattr(officer, 'id', -1))
+        table = bytearray(getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b'')
+        start = (officer_id - 1) * GBA_OFFICER_RT_A_STRIDE
+        if 1 <= officer_id <= GBA_OFFICER_RT_A_COUNT and start + GBA_OFFICER_RT_A_STRIDE <= len(table):
+            table[start:start + GBA_OFFICER_RT_A_STRIDE] = raw
+            state.gba_officer_runtime_a_table_raw = bytes(table)
 
 
-def _gba_write_officer_runtime_a_raw_u16(officer: Officer, offset: int, value: int) -> None:
+def _gba_write_officer_runtime_a_raw_u16(
+    officer: Officer,
+    offset: int,
+    value: int,
+    *,
+    state: GameState | None = None,
+) -> None:
     raw = _gba_raw_bytearray(getattr(officer, 'gba_runtime_a_raw_record', b''), 0x14)
     value_i = int(value) & 0xFFFF
     raw[int(offset)] = value_i & 0xFF
     raw[int(offset) + 1] = (value_i >> 8) & 0xFF
     officer.gba_runtime_a_raw_record = bytes(raw)
+    if state is not None:
+        officer_id = int(getattr(officer, 'id', -1))
+        table = bytearray(getattr(state, 'gba_officer_runtime_a_table_raw', b'') or b'')
+        start = (officer_id - 1) * GBA_OFFICER_RT_A_STRIDE
+        if 1 <= officer_id <= GBA_OFFICER_RT_A_COUNT and start + GBA_OFFICER_RT_A_STRIDE <= len(table):
+            table[start:start + GBA_OFFICER_RT_A_STRIDE] = raw
+            state.gba_officer_runtime_a_table_raw = bytes(table)
 
 
 def _gba_force_head_city_08060a40(force: Force) -> int:
@@ -57326,7 +57376,12 @@ def gba_break_alliance_aftermath_0809f850(
         if int(loyalty_delta_word) != 0:
             before, after, applied = _gba_sub_byte_floor(int(getattr(city, 'loyalty_people', 0)), int(loyalty_delta_word))
             city.loyalty_people = after
-            _gba_write_city_raw_u8(city, GBA_CITY_RT_PEOPLE_LOYALTY_OFFSET, after)
+            _gba_write_city_raw_u8(
+                city,
+                GBA_CITY_RT_PEOPLE_LOYALTY_OFFSET,
+                after,
+                state=state,
+            )
             city_record.update({
                 'loyalty_before': before,
                 'loyalty_after': after,
@@ -57343,7 +57398,12 @@ def gba_break_alliance_aftermath_0809f850(
         if int(toboku_delta_word) != 0:
             before, after, applied = _gba_sub_byte_floor(int(getattr(city, 'toboku', 0)), int(toboku_delta_word))
             city.toboku = after
-            _gba_write_city_raw_u8(city, GBA_CITY_RT_TOBOKU_OFFSET, after)
+            _gba_write_city_raw_u8(
+                city,
+                GBA_CITY_RT_TOBOKU_OFFSET,
+                after,
+                state=state,
+            )
             city_record.update({
                 'toboku_before': before,
                 'toboku_after': after,
@@ -57390,7 +57450,12 @@ def gba_break_alliance_aftermath_0809f850(
             if int(officer_delta_word) != 0:
                 before, after, applied = _gba_sub_byte_floor(int(getattr(officer, 'loyalty', 0)), int(officer_delta_word))
                 officer.loyalty = after
-                _gba_write_officer_runtime_a_raw_u8(officer, GBA_OFFICER_RT_A_LOYALTY_OFFSET, after)
+                _gba_write_officer_runtime_a_raw_u8(
+                    officer,
+                    GBA_OFFICER_RT_A_LOYALTY_OFFSET,
+                    after,
+                    state=state,
+                )
                 officer_record.update({
                     'loyalty_before': before,
                     'loyalty_after': after,
@@ -60128,7 +60193,12 @@ def _move_officer_between_city_lists(
         new_city.stationed_officers.append(oid)
     officer.city_id = int(getattr(new_city, 'id', -1))
     officer.status_b09 = int(getattr(new_city, 'id', 0xFF)) & 0xFF
-    _gba_write_officer_runtime_a_raw_u8(officer, GBA_OFFICER_RT_A_CITY_LANE_OFFSET, officer.status_b09)
+    _gba_write_officer_runtime_a_raw_u8(
+        officer,
+        GBA_OFFICER_RT_A_CITY_LANE_OFFSET,
+        officer.status_b09,
+        state=state,
+    )
     _sync_gba_city_owned_officer_chain(state, old_city)
     _sync_gba_city_owned_officer_chain(state, new_city)
 
@@ -60142,7 +60212,12 @@ def _sync_gba_city_owned_officer_chain(state: GameState | None, city: Optional[C
     seen: set[int] = set()
     if owner < 0:
         city.head_owned_officer_id = -1
-        _gba_write_city_raw_u16(city, GBA_CITY_RT_HEAD_OWNED_OFFICER_OFFSET, 0xFFFF)
+        _gba_write_city_raw_u16(
+            city,
+            GBA_CITY_RT_HEAD_OWNED_OFFICER_OFFSET,
+            0xFFFF,
+            state=state,
+        )
         if state is not None and hasattr(state, 'gba_city_runtime_table_raw') and 0 <= city_id < 43:
             city_table = bytearray(getattr(state, 'gba_city_runtime_table_raw', b'') or b'')
             head_pos = city_id * 0x5C + GBA_CITY_RT_HEAD_OWNED_OFFICER_OFFSET
@@ -60166,7 +60241,12 @@ def _sync_gba_city_owned_officer_chain(state: GameState | None, city: Optional[C
         seen.add(oid_i)
         chain.append(oid_i)
         off.status_b09 = city_id & 0xFF
-        _gba_write_officer_runtime_a_raw_u8(off, GBA_OFFICER_RT_A_CITY_LANE_OFFSET, off.status_b09)
+        _gba_write_officer_runtime_a_raw_u8(
+            off,
+            GBA_OFFICER_RT_A_CITY_LANE_OFFSET,
+            off.status_b09,
+            state=state,
+        )
     city.stationed_officers = chain + [
         int(oid) for oid in list(getattr(city, 'stationed_officers', []) or [])
         if int(oid) not in seen
@@ -60176,6 +60256,7 @@ def _sync_gba_city_owned_officer_chain(state: GameState | None, city: Optional[C
         city,
         GBA_CITY_RT_HEAD_OWNED_OFFICER_OFFSET,
         city.head_owned_officer_id if city.head_owned_officer_id >= 0 else 0xFFFF,
+        state=state,
     )
     for idx, oid in enumerate(chain):
         off = state.get_officer(oid) if state is not None else None
@@ -60187,6 +60268,7 @@ def _sync_gba_city_owned_officer_chain(state: GameState | None, city: Optional[C
             off,
             GBA_OFFICER_RT_A_NEXT_OFFSET,
             next_id if next_id >= 0 else 0xFFFF,
+            state=state,
         )
     if state is not None:
         city_table = bytearray(getattr(state, 'gba_city_runtime_table_raw', b'') or b'')

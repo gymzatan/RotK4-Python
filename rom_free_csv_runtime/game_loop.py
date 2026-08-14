@@ -289,7 +289,11 @@ class SangokushiGame:
         sc = SCENARIOS[scenario_id]
         self._select_player_forces(scenario_id, sc)
         self.turn_manager = TurnManager(
-            self.state, self.player_force_ids, notify_fn=self._notify_player
+            self.state,
+            self.player_force_ids,
+            notify_fn=self._notify_player,
+            successor_choice_provider=self._quarterly_successor_choice,
+            governor_choice_provider=self._quarterly_governor_choice,
         )
 
     def _game_options_select(self):
@@ -335,7 +339,11 @@ class SangokushiGame:
             self.state, self.player_force_ids = result
             apply_language_to_state(self.state)
             self.turn_manager = TurnManager(
-                self.state, self.player_force_ids, notify_fn=self._notify_player
+                self.state,
+                self.player_force_ids,
+                notify_fn=self._notify_player,
+                successor_choice_provider=self._quarterly_successor_choice,
+                governor_choice_provider=self._quarterly_governor_choice,
             )
             display_message(t("save.load_success"))
             wait_for_key()
@@ -347,6 +355,28 @@ class SangokushiGame:
         """Display a notification to the player (callback for TurnManager)."""
         display_message(message)
         wait_for_key()
+
+    def _quarterly_successor_choice(self, state: GameState, force_id: int, candidate_ids: tuple[int, ...]) -> int:
+        del force_id
+        officers = [state.get_officer(officer_id) for officer_id in candidate_ids]
+        selected = display_officer_select(
+            [officer for officer in officers if officer is not None],
+            '请选择继承人',
+        )
+        if selected is None:
+            raise ValueError('GBA ruler succession selection cannot be cancelled')
+        return int(selected)
+
+    def _quarterly_governor_choice(self, state: GameState, city_id: int, candidate_ids: tuple[int, ...]) -> int:
+        city = state.get_city(city_id)
+        officers = [state.get_officer(officer_id) for officer_id in candidate_ids]
+        selected = display_officer_select(
+            [officer for officer in officers if officer is not None],
+            f'请选择{getattr(city, "name", city_id)}太守',
+        )
+        if selected is None:
+            raise ValueError('GBA governor replacement selection cannot be cancelled')
+        return int(selected)
 
     def _get_season(self) -> str:
         """Get current season name."""
@@ -494,14 +524,14 @@ class SangokushiGame:
 
         self.state.gba_game_loop_turn_continuation = None
 
+        # GBA 0x08062EA0 advances the date before its month/quarter tail.
+        self.state.advance_month()
+
         # End of turn processing
         self._end_of_turn()
 
         if self._handle_victory_if_any():
             return
-
-        # Advance time
-        self.state.advance_month()
 
     def _generate_force_order(self) -> list[int]:
         """Generate force action order (ROM: CE:SET_TURNTBL).

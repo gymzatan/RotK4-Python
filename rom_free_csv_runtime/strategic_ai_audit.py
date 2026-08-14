@@ -2556,9 +2556,9 @@ def audit_auto_diplomacy_payload_selector_080a140c_boundary_surface() -> None:
     _assert(native_present["current_force_id"] == 0 and native_present["target_force_id"] == 1, "present native packet force ids mismatch")
     _assert(native_present["selected_officer_id"] == 70, "present native packet selected officer mismatch")
     _assert(native_present["shared_record_table_addr"] == commands.GBA_PRESENT_SHARED_RECORD_TABLE_ADDR, "present native packet shared-table addr mismatch")
-    _assert(native_present["shared_record_slot"] == 0, "present native packet shared record slot mismatch")
-    _assert(native_present["shared_record_addr"] == commands.GBA_PRESENT_SHARED_RECORD_TABLE_ADDR, "present native packet shared record addr mismatch")
-    _assert(native_present["shared_record_holder_id"] == 70, "present native packet shared record holder mismatch")
+    _assert(native_present["shared_record_slot"] == -1, "normal present target must not alias a special-force record")
+    _assert(native_present["shared_record_addr"] == 0, "normal present target must not expose a special-force record address")
+    _assert("shared_record_holder_id" not in native_present, "0x0200E278 is not a present-item holder table")
     _assert(native_present["target_head_city_byte"] == 8, "present native packet target city byte mismatch")
     _assert(dict(native_present["result_setup_080a0c98"])["addr"] == commands.GBA_AUTO_DIPLOMACY_SHARED_RESULT_SETUP_ADDR, "present native packet setup addr mismatch")
     _assert(native_present_payload["addr"] == commands.GBA_AUTO_DIPLOMACY_PAYLOAD_SELECTOR_ADDR, "present native packet payload selector addr mismatch")
@@ -20850,30 +20850,27 @@ def audit_present_shared_record_table_0200e278() -> None:
     )
     state.get_officer = lambda oid: officers.get(int(oid))
 
+    special_table = bytearray(commands.GBA_PRESENT_SHARED_RECORD_TABLE_SIZE)
+    special_table[commands.GBA_PRESENT_SHARED_RECORD_CODE_OFFSET] = 1
+    special_table[
+        commands.GBA_PRESENT_SHARED_RECORD_STRIDE
+        + commands.GBA_PRESENT_SHARED_RECORD_CODE_OFFSET
+    ] = 1
+    state.gba_present_shared_record_table_0200e278_raw = bytes(special_table)
+
     payloads = commands.gba_present_available_payloads(state, force)
     raw = getattr(state, "gba_present_shared_record_table_0200e278_raw", b"")
     _assert(len(raw) == commands.GBA_PRESENT_SHARED_RECORD_TABLE_SIZE, "0x0200E278 raw mirror size mismatch")
-
-    def u16_at(offset: int) -> int:
-        return int(raw[offset]) | (int(raw[offset + 1]) << 8)
-
-    _assert(u16_at(0) == 10, "0x0200E278 slot 0 owner mismatch")
-    _assert(u16_at(commands.GBA_PRESENT_SHARED_RECORD_CODE_OFFSET) == 5, "0x0200E278 slot 0 item mismatch")
-    slot1 = commands.GBA_PRESENT_SHARED_RECORD_STRIDE
-    _assert(u16_at(slot1) == 11, "0x0200E278 slot 1 owner mismatch")
-    _assert(u16_at(slot1 + commands.GBA_PRESENT_SHARED_RECORD_CODE_OFFSET) == 7, "0x0200E278 slot 1 item mismatch")
-    slot2 = commands.GBA_PRESENT_SHARED_RECORD_STRIDE * 2
-    _assert(u16_at(slot2 + commands.GBA_PRESENT_SHARED_RECORD_CODE_OFFSET) == 0, "0x0200E278 empty slot item mismatch")
-    records = tuple(dict(row) for row in payloads)
-    _assert(tuple(int(row["slot"]) for row in records) == (0, 1), "0x0200E278 payload slot order mismatch")
-    _assert(tuple(int(row["item_code"]) for row in records) == (5, 7), "0x0200E278 payload item order mismatch")
+    _assert(raw[commands.GBA_PRESENT_SHARED_RECORD_CODE_OFFSET] == 1, "0x0200E278 slot 0 active flag mismatch")
     _assert(
-        all(int(row["record_stride"]) == commands.GBA_PRESENT_SHARED_RECORD_STRIDE for row in records),
-        "0x0200E278 payload stride metadata mismatch",
+        raw[commands.GBA_PRESENT_SHARED_RECORD_STRIDE + commands.GBA_PRESENT_SHARED_RECORD_CODE_OFFSET] == 1,
+        "0x0200E278 slot 1 active flag mismatch",
     )
+    records = tuple(dict(row) for row in payloads)
+    _assert(tuple(int(row["item_code"]) for row in records) == (0, 5, 7), "present compatibility payload order mismatch")
     _assert(
-        all(str(row["native_record_source"]) == "0x0200E278 raw shared record table" for row in records),
-        "0x0200E278 payload source metadata mismatch",
+        all(str(row["native_record_source"]) == "0x0809FCF0 item-code family; independent of 0x0200E278" for row in records),
+        "present payload source metadata mismatch",
     )
     present_city_raw = bytearray(commands.GBA_CITY_RUNTIME_RECORD_SIZE)
     present_city_raw[commands.GBA_CITY_GOLD_OFFSET] = 10
@@ -21135,6 +21132,7 @@ def audit_present_shared_record_table_0200e278() -> None:
         global_raw = bytearray(GBA_GLOBAL_RUNTIME_02013500_SIZE)
         global_raw[0x1D + 21] = 1
         state_obj = SimpleNamespace(
+            current_year=208,
             gba_city_report_cache_0201c44c_raw=bytes(cache),
             gba_city_report_shared_gate_counter_0200e268=0,
             gba_city_report_value_work_0200e890_raw=bytes(work),
@@ -23421,10 +23419,12 @@ def audit_city_attack_strength_080acaec_public_order_raw_bytes() -> None:
     _assert(_city_attack_strength_080acaec(state, city, 1) == 150, "0x080ACAEC must ignore Python force special field when raw flag is zero")
     special_global_raw = bytearray(GBA_GLOBAL_RUNTIME_02013500_SIZE)
     special_global_raw[0x1D] = 1
+    special_global_raw[0:4] = (1 << 21).to_bytes(4, "little")
     state.gba_global_02013500_raw = bytes(special_global_raw)
     _assert(_city_attack_strength_080acaec(state, city, 1) == 300, "0x080ACAEC special-force climate multiplier mismatch")
-    state.gba_global_08070ce4 = 0xFFFF
-    _assert(_city_attack_strength_080acaec(state, city, 1) == 150, "0x080ACAEC signed climate comparison mismatch")
+    special_global_raw[0:4] = bytes(4)
+    state.gba_global_02013500_raw = bytes(special_global_raw)
+    _assert(_city_attack_strength_080acaec(state, city, 1) == 150, "0x080ACAEC zero climate signed comparison mismatch")
     force.is_frontier_tribe = False
     state.gba_global_08070ce4 = 0
     state.gba_global_02013500_raw = bytes(GBA_GLOBAL_RUNTIME_02013500_SIZE)
@@ -29774,7 +29774,15 @@ def audit_recruit_target_mole_chance_0800c244() -> None:
 
     def make_state(officers: tuple[SimpleNamespace, ...], city: SimpleNamespace, *, climate: int) -> SimpleNamespace:
         force4 = SimpleNamespace(id=4, is_alive=True, is_frontier_tribe=False, head_officer_id=210, ruler_id=210, officers=[int(o.id) for o in officers if int(o.force_id) == 4])
-        state = SimpleNamespace(officers=list(officers), forces=[force4], cities=[city], gba_global_08070ce4=int(climate))
+        global_raw = bytearray(GBA_GLOBAL_RUNTIME_02013500_SIZE)
+        global_raw[0:4] = ((int(climate) & 0x03) << 21).to_bytes(4, "little")
+        state = SimpleNamespace(
+            officers=list(officers),
+            forces=[force4],
+            cities=[city],
+            gba_global_08070ce4=int(climate),
+            gba_global_02013500_raw=bytes(global_raw),
+        )
         state.get_officer = lambda oid: next((o for o in state.officers if int(o.id) == int(oid)), None)
         state.get_force = lambda fid: next((f for f in state.forces if int(f.id) == int(fid)), None)
         state.get_city = lambda cid: next((c for c in state.cities if int(c.id) == int(cid)), None)
@@ -30691,8 +30699,8 @@ def audit_shared_city_transfer_event_apply_surfaces_08051f80_080a0560() -> None:
     )
 
     # 0x080675AC -> 0x08066D8C: only the second-and-later resident scan sees
-    # this forced rebel.  This fixture takes the failure/escape tail, preserving
-    # city ownership while emitting both the preface and result events.
+    # this forced rebel.  This fixture takes the ordinary-COM failure/escape
+    # tail, preserving city ownership; ROM emits the preface but no result text.
     battle_state = build_scenario(0)
     strategic_ai_module.gba_officer_runtime_a_status_or_surface_08007a0c(
         battle_state, 113, 0x0400
@@ -30725,7 +30733,7 @@ def audit_shared_city_transfer_event_apply_surfaces_08051f80_080a0560() -> None:
     )
     _assert(
         tuple(event["event_kind"] for event in battle_state.gba_visible_event_history)
-        == ("periodic_rebellion_battle_started", "periodic_rebellion_battle_result"),
+        == ("periodic_rebellion_battle_started",),
         f"0x080675AC visible event sequence mismatch: {battle_state.gba_visible_event_history}",
     )
 
@@ -33917,6 +33925,7 @@ def audit_strategic_com_food_loyalty_branch_08017d30() -> None:
         officers=officers,
         gba_global_0201069e=10,
         gba_global_08070ce4=0,
+        gba_global_02013500_raw=bytes(GBA_GLOBAL_RUNTIME_02013500_SIZE),
         gba_city_report_cache_0201c44c_raw=bytes(cache),
         gba_city_flag_table_0201c44c_raw=bytes(cache),
         gba_work_0201bb07_raw=bytes(range(16)),
@@ -35236,6 +35245,7 @@ def audit_strategic_com_conscript_initial_amount_08018896() -> None:
         resource_gate_a_0800ddf8=1,
         resource_gate_b_0800de48=1,
         row8_need_gate_0200e890=0,
+        use_need_chance_08071468=0,
         soldier_floor_0800e77c=1000,
     )
     _assert(trace["branch"] == "amount_nonzero", f"0x08018896 branch mismatch: {trace}")
@@ -40373,12 +40383,18 @@ def audit_strategic_com_post_gate_0808e2f0() -> None:
 
 
 def audit_difficulty_settlement_factors() -> None:
-    normal_state = SimpleNamespace(gba_snapshot_summary_difficulty=0)
+    normal_state = SimpleNamespace(
+        gba_snapshot_summary_difficulty=0,
+        gba_global_02013500_raw=bytes(GBA_GLOBAL_RUNTIME_02013500_SIZE),
+    )
     normal = TurnManager(normal_state, player_force_ids=[0], notify_fn=lambda _msg: None)
     _assert(normal._difficulty_settlement_factors(0) == (100, 0), "normal player difficulty factors changed")
     _assert(normal._difficulty_settlement_factors(1) == (100, 0), "normal COM difficulty factors changed")
 
-    advanced_state = SimpleNamespace(gba_snapshot_summary_difficulty=2)
+    advanced_state = SimpleNamespace(
+        gba_snapshot_summary_difficulty=2,
+        gba_global_02013500_raw=bytes(GBA_GLOBAL_RUNTIME_02013500_SIZE),
+    )
     advanced = TurnManager(advanced_state, player_force_ids=[0], notify_fn=lambda _msg: None)
     _assert(advanced._difficulty_settlement_factors(0) == (76, 0), "advanced player difficulty factors changed")
     _assert(advanced._difficulty_settlement_factors(1) == (150, 2), "advanced COM difficulty factors changed")

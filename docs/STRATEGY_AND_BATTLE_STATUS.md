@@ -210,9 +210,10 @@ focused audit 固定 direct caller、上层 xref、参数 bridge、函数体哈�
   `u16(100-rand20-(isqrt(profile_distance*90)>>1))`，policy slot-0 清除按 ROM 压缩
   slot-1，最后转属城市并退场目标势力。它不会附带猜测的全表外交/贸易清理。
 
-季度门在 `0x08062F52`，生产根 `0x08069A9C` 还包含 `0x0806632C` prepass 和
-两种叛乱后的十四个事件 helper。该完整根链仍开放；不得只接入叛乱片段，也不定义
-best-neighbor claim heuristic。
+季度门在 `0x08062F52`，生产根 `0x08069A9C` 已按原生顺序接入
+`0x0806632C` prepass、两种叛乱和十四个后续事件 helper。live `TurnManager` 不再执行
+旧 SFC 月度事件 pass；这项闭合不定义 best-neighbor claim heuristic，也不闭合季度根
+以外的年度事件或完整势力生命周期。
 
 ### `0x0808937C` 剧本随机初始化
 
@@ -267,8 +268,8 @@ rank 来自 runtime-A `+0x12` index 与 `0x08219A40` 表。RNG 使用完整 32 �
 
 当前 Python 已按这一 cadence 执行外层/嵌套 planner、月度计数缓存、势力表洗牌、
 resume index 和 sentinel epilogue。fixed-seed 六剧本 36 个月回归记录完整 slot
-写入、消费、清理、载入同步和 RNG 请求序列：216 个月内 planner 4176 次、决策
-2092 次、RNG 请求 433338 次，unexplained change、raw mismatch、stale slot 和
+写入、消费、清理、载入同步和 RNG 请求序列：216 个月内 planner 4238 次、决策
+2130 次、RNG 请求 435239 次，unexplained change、raw mismatch、stale slot 和
 owned-officer chain issue 全部为 0，四项 fixture 为 4/4。模拟器差分也已通过；
 仍不能据此宣称整个战略 COM 完成。
 
@@ -906,7 +907,7 @@ movement、撤退、HCOM outer tail 和决战 continuation。Q09、shared attack
 
 Python target-slot 长期回归当前已完成六剧本 `216` 个月，五类
 slot/raw/chain invariant 均为 `0`；模拟器相同初态、相同 RNG 的逐月差分也已通过。
-下一工作组按总账转向尚未闭合的非战争条件 helper、势力生命周期和战场 COM，不重复调查
-本节已经锁定的 target-slot 链。
+季度根工作组也已闭合。下一工作组只从总账领取季度根以外的年度事件、其余势力生命周期、
+玩家命令、战场 COM 或其他连续边界，不重复调查本节已经锁定的 target-slot/季度链。
 
 每轮迭代都更新 `TASKS.md`，不要等全部项目结束后再写。

@@ -8774,10 +8774,30 @@ def _battle_duel_item_transfer_0805fb58(
     winner_start = (winner_id - 1) * 0x14
     loser_before = bytes(runtime_before[loser_start:loser_start + 0x14])
     winner_before = bytes(runtime_before[winner_start:winner_start + 0x14])
-    if bytes(getattr(loser, 'gba_runtime_a_raw_record', b'') or b'') != loser_before:
-        raise ValueError(f'0x0805FB58 loser {loser_id} runtime-A mirrors diverged')
-    if bytes(getattr(winner, 'gba_runtime_a_raw_record', b'') or b'') != winner_before:
-        raise ValueError(f'0x0805FB58 winner {winner_id} runtime-A mirrors diverged')
+    loser_object_raw = bytes(getattr(loser, 'gba_runtime_a_raw_record', b'') or b'')
+    winner_object_raw = bytes(getattr(winner, 'gba_runtime_a_raw_record', b'') or b'')
+    if loser_object_raw != loser_before:
+        changed_offsets = tuple(
+            offset
+            for offset in range(max(len(loser_object_raw), len(loser_before)))
+            if (loser_object_raw[offset] if offset < len(loser_object_raw) else None)
+            != (loser_before[offset] if offset < len(loser_before) else None)
+        )
+        raise ValueError(
+            f'0x0805FB58 loser {loser_id} runtime-A mirrors diverged: '
+            f'object={loser_object_raw.hex()} table={loser_before.hex()} offsets={changed_offsets}'
+        )
+    if winner_object_raw != winner_before:
+        changed_offsets = tuple(
+            offset
+            for offset in range(max(len(winner_object_raw), len(winner_before)))
+            if (winner_object_raw[offset] if offset < len(winner_object_raw) else None)
+            != (winner_before[offset] if offset < len(winner_before) else None)
+        )
+        raise ValueError(
+            f'0x0805FB58 winner {winner_id} runtime-A mirrors diverged: '
+            f'object={winner_object_raw.hex()} table={winner_before.hex()} offsets={changed_offsets}'
+        )
 
     runtime_after = bytearray(runtime_before)
     loser_mask_before = int.from_bytes(loser_before[0x04:0x08], 'little')

@@ -620,6 +620,7 @@ visual、performance 和 post-boundary 检查，可能需要数分钟。必须�
 ## Turn regression
 
 ```powershell
+python -S .\gba_quarterly_event_regression.py
 python -S .\gba_turn_regression.py --forbid-rom
 python -S .\gba_turn_regression.py --target-slots
 python -S .\gba_monthly_target_planner_trace_audit.py
@@ -627,26 +628,33 @@ python -S .\gba_turn_regression.py --full-game --forbid-rom
 ```
 
 修改 strategic state、annual processing、force lifecycle、target slot 或 RNG 后
-使用。第一条验证六剧本 72 个月年度路径；第二条固定六剧本各 36 个月的 planner
-调用、slot 写入/消费/清理、完整 RNG 请求和 owned-officer raw 链不变量；第三条锁定
-两次相同 BizHawk capture 的 27 次 planner/56 次 RNG/21 势力双槽差分；第四条是
-600 个月完局 gate。记录 scenario count、month count、manifest result 和 RNG call
-count。完局 gate 正常执行但没有统一仍是失败，不得用兼容 neutral-claim fallback
-改变结果。
+使用。第一条固定完整季度根的 7 组专项；第二条验证六剧本 72 个月年度路径；第三条固定
+六剧本各 36 个月的 planner 调用、slot 写入/消费/清理、完整 RNG 请求和
+owned-officer raw 链不变量；第四条锁定两次相同 BizHawk capture 的 27 次 planner/
+56 次 RNG/21 势力双槽差分；第五条是 600 个月完局 gate。记录 scenario count、
+month count、manifest result 和 RNG call count。完局 gate 当前按“600 个月内必须统一”
+判据返回非零，但不能单凭没有统一断定重建失败；不得用兼容 neutral-claim fallback 改变
+结果。
 
 target-slot fixture 必须同时满足：unexplained change、raw mismatch、stale slot、
 initial chain issue 和 runtime chain issue 均为 0。运行时链检查直接读取 live city
 table 的 `+0x02/+0x03` head 与 live runtime-A table 的 `+0x00/+0x01` next，检测
 cycle、越界和跨城重复，不能只检查 Python 对象列表。
-当前实测：`--forbid-rom` 六剧本 `72` 个月、`5/5` manifest 通过、
-RNG 调用 `165137`，manifest
-`116539e8d7e0a46ae8c4c81fd897b6ae370014c5b1afb241a667587e62e4ae6a`；
-`--target-slots` 六剧本 `216` 个月、`4/4` manifest 通过，planner `4176`、决策
-`2092`、RNG 请求 `433338`，五类 invariant 均为 `0`，manifest
-`7a4df4e1c62932865f761dcbe3b00fd42747f2c33d8d5a64c7383bd24f1f1931`。
+当前实测：季度专项 `7/7`，六剧本四个季度月份共 24 个根调用且 failures 为 0；
+`--forbid-rom` 六剧本 `72` 个月、`5/5` manifest 通过、RNG 调用 `166693`，manifest
+`7a0cfdc2c7fb313cecc047f706cd0dceb0b88d61109c06cb0b712474fc2270ba`；
+`--target-slots` 六剧本 `216` 个月、`4/4` manifest 通过，planner `4238`、决策
+`2130`、RNG 请求 `435239`，五类 invariant 均为 `0`，manifest
+`1f1f58906a91055dd75e61faebbf3dfdb0394330b87692d6a381e44410a8b0fb`。
 模拟器紧凑审计通过，capture SHA-256 为
 `21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D`。
-baseline 只能在 ROM/运行时直证且连续两次输出相同后更新。
+600 个月完局门禁仍为 `0/6` 并按当前统一判据返回非零；六剧本有主/中立城市数为
+`7/36`、`6/37`、`11/32`、`5/38`、`11/32`、`23/20`，manifest
+`786a1a0b5be94cdfa236fcc496cb89f86eec3b6804d07f18debea229321a0727`。
+玩家方同样使用游戏内置 COM 时，原版可能本来就无法按期统一；必须以同初态、同 RNG 的
+原版模拟器长期结果判断它是原生 COM 能力边界还是 Python 首次状态差分。baseline 只能在
+ROM/运行时直证且连续两次输出相同后更新，不能把 `com_builtin` 的验收目标替换为
+`player_fast_unify`。
 
 ## Battle AI regression
 
@@ -676,14 +684,12 @@ init-work raw 与 current-battle-work raw 都必须保持空；非空 current-ba
 exact `0x1F8`，短块不得被补零。回归同时把两个 legacy Optional 字段的 schema 名称规范化，
 避免解释器的等价类型字符串表示改变 manifest。
 
-当前基线：save/schema `4/4`；source-only pycompile `69/69`、package import
-`69/69`、entrypoints `19/19`，manifest
-`17e98e38b7d32bac02e57fd2cad3eda38ce47865d53810ad4e2821b1c25f4133`；
+当前基线：save/schema `4/4`；source-only pycompile `70/70`、package import
+`70/70`、entrypoints `19/19`，manifest
+`a9db102802fcd722b269b94ddbda5a5da81a9a81a41f7376667841757f42ad3f`；
 command playthrough `4/4`、RNG expected-call fixture `6/6`、WRAM corpus `6/6`、
-save payload corpus `8/8`。package reproducibility 为 `4/4`，`scripts=69`、
-`zip_size=3265346`、zip SHA-256
-`67141d1c5e884ab327935edd7220dcb764ef8e3396c147cc9432d647a6b96f33`、manifest
-`9880a8d1cb092c876c6d901f18298299e4c8f4a97fe489d6bb9a488ed05b92ea`。
+save payload corpus `8/8`。package reproducibility 为 `4/4`、`scripts=70`；动态 zip
+size/hash 随当前事实源与总账内容变化，以发布前最后一次运行输出为准。
 post-boundary audit 当前为 `issues=2, warnings=0`，两项只来自缺失本地
 `resource_02D.bin` 对 quality corpus 与 battle resource regression 的连带影响。
 `battle_ui_audit.py` 仍在简中 direct-wrapper `fire_stratagem` 的完整顺序夹具失败；

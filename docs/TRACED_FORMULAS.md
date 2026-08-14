@@ -211,7 +211,7 @@
 |------|---------|-----------|--------|
 | 地形防御加成 | CA:A362无terrain减算 | battle_engine.py | ✅ 确认:无此机制,已删除 |
 | SFC AI战略攻击概率 | D0:5878: 20+(forces-3)*5% | strategic_ai.py | ✅ SFC公式，不用于GBA COM主动战争 |
-| GBA COM战争/同盟上层 | 0800FF0C→08019BDE→0808F630→mode0:0808E2AC→0808F528→0808E2F0→0808F1D8 / mode1:0808F480→0808E2F0→0808F064 | strategic_ai.py | `0800FF0C` 已按 `08061D6C`、`08061604`、准确返回语义的 `0800DCEC`、`08062D18` priority target，以及 `080D0658/0806252C/08062BE8` relation scan 复刻；relation-scan 候选要求 raw `force+0x2A != FF`。`08019BDE` 的 `08071468(1E)` miss 不进入 selector；`0808F630` 先写 `0201C248`，在 any-war gate 后才清 `0201C246/C247`，按 `+09/+08` 槽和可选 `rand(2)` 写目标。active/alliance child 成功后都经 shared `0808E2F0`，后者按顺序物化 10-byte `0201C23A` 与 2-byte `0201C244`，失败保留 partial scratch。两次相同初态 BizHawk 差分覆盖 27 planner/56 RNG/21 势力双槽且 mismatch=0；六剧本 216 个月长回归为 4176 planner、2092 decisions、433338 RNG，raw mismatch、stale slot 和链异常均为 0。`080130DC(mode=3)` 是 `08015C50` 的战争规划 candidate table；`0808937C` 是 scenario random setup，不是 COM 候选表。 |
+| GBA COM战争/同盟上层 | 0800FF0C→08019BDE→0808F630→mode0:0808E2AC→0808F528→0808E2F0→0808F1D8 / mode1:0808F480→0808E2F0→0808F064 | strategic_ai.py | `0800FF0C` 已按 `08061D6C`、`08061604`、准确返回语义的 `0800DCEC`、`08062D18` priority target，以及 `080D0658/0806252C/08062BE8` relation scan 复刻；relation-scan 候选要求 raw `force+0x2A != FF`。`08019BDE` 的 `08071468(1E)` miss 不进入 selector；`0808F630` 先写 `0201C248`，在 any-war gate 后才清 `0201C246/C247`，按 `+09/+08` 槽和可选 `rand(2)` 写目标。active/alliance child 成功后都经 shared `0808E2F0`，后者按顺序物化 10-byte `0201C23A` 与 2-byte `0201C244`，失败保留 partial scratch。两次相同初态 BizHawk 差分覆盖 27 planner/56 RNG/21 势力双槽且 mismatch=0；六剧本 216 个月长回归为 4238 planner、2130 decisions、435239 RNG，raw mismatch、stale slot 和链异常均为 0。`080130DC(mode=3)` 是 `08015C50` 的战争规划 candidate table；`0808937C` 是 scenario random setup，不是 COM 候选表。 |
 
 `StrategicAI` 还固定审计了 `0x0801A3A2..0x0801A4B8` upper COM turn call window：
 `0806DB40, 08019FA8, 0806DC00, 08019FA8, 080623BC, 08018EE8, 08019B4C, 08018F74, 080AC4E4, 080C152C`。
@@ -1831,8 +1831,9 @@ Thumb handler 的 marker 顺序 `0..6`，因此 `0x0200EA94+0x28` 的已确认
 `0x0200EA94+0x04/+0x06/+0x08 = 0xFFFF`、payload/cap 字段清零、以及
 `+0x1D/+0x1E = 0xFF` 的初始 scratch 形状。進物 command 已新增
 `gba_present_native_negotiation_packet_0809dccc`：显式 staging command marker
-`2`、target force/head-city、selected officer，并通过 `0x0200E278` 四条
-shared present record slot 确认 selected item/holder，再依次运行已解码的
+`2`、target force/head-city、selected officer，并通过 `0x0809FCF0` 对 gift code
+`0..8` 的独立可用性扫描确认 selected item；`0x0200E278` 是四条特殊势力/异民族
+`0x18`-byte 记录，不是礼物持有者表。随后依次运行已解码的
 `0x080A0C98`、`0x080A140C` 与 `0x0809DCCC`；`0x0809E63C`
 present apply core 已可在显式 scratch 下执行同一 prep/result 序列，成功时按
 `payload=0x080A0F84(branch, threshold, 0)`、
@@ -3675,11 +3676,53 @@ gate 与事件身份；五个共享上层 apply 现在也已可执行。focused 
   同盟或贸易清理。
 
 季度入口为 `0x08062F3C -> 0x08062F52`，门是 `current_month % 3 == 1`；
-`0x08069A9C` 在 `0x0806632C` prepass、两种叛乱后仍顺序调用十四个事件 helper：
+`0x08069A9C` 在 `0x0806632C` prepass、两种叛乱后顺序调用十四个事件 helper：
 `0x080678E8/0x08067D28/0x08067D98/0x08068370/0x080687FC/0x08068B30/
 0x08068F6C/0x08069000/0x080691B0/0x080692FC/0x08069344/0x080695C8/
-0x08069644/0x080699F8`。完整根链尚未接入生产月循环；不能只接入两条叛乱而改变
-原始事件顺序或 RNG 消耗。
+0x08069644/0x080699F8`。完整根链已经接入生产月循环并整体替换旧 SFC 月度事件 pass；
+玩家继承人/太守选择必须显式提供，不能用默认选择改变原始事件顺序或 RNG 消耗。
+
+季度根的可执行公式与状态转换：
+
+- `0x0806632C -> 0x080662C8 -> 0x08065C78` 依次扫描每城 slot-5、slot-6、俘虏、
+  在职链，再扫描放浪势力和特殊势力尾链；每项先保存 live next。寿命系数取 runtime-A
+  `+0x10 bits 4..6`，阈值 `35 + 5*coefficient`，达到阈值后概率为
+  `5*(age-threshold)+5`；大于 `100` 直接命中且不耗 RNG，等于 `100` 仍调用
+  `0x08071468(100)`。`0x08066010/0x08065A9C` 处理死亡清链、道具、太守和继承；玩家
+  选择由 caller 显式提供，COM 取稳定降序评分首项，无继承人时按原分支中立化/退场。
+- `0x080678E8` 对有主、非 blocked、民忠不高于 `59` 的城市以
+  `(100-loyalty)//2` 判定，43 城工作表固定做 100 次双随机交换，最多处理 5 城。民忠
+  减半、兵减 `1/10`、人口大于 499 时变为 `population*95//100+1`，开发/商业分别乘
+  `(80+rand(10))%`。
+- `0x08067D28` 只扫描城首将之后的在职链；年龄大于 44、无伤、状态合格且势力有效的
+  武将以 1% 入候选，固定洗牌后最多 10 人，各写 `rand(7)+1` 伤病。
+- 疫病概率表 `0x081F6A22=(10,15,15,25)`；旧疫病城按每邻城 50% 传播后清源 flag，
+  无旧疫病时命中季度概率后重复扫描直至产生 1..3 个初发城。城市资源和武将伤病按
+  `0x08067EF8` 顺序写回；`0x08067D98` 仅第一季度清 flag `0x0001`。
+- 蝗灾资源系数表 `0x081F6A2A=(85,80,75)`，入口概率表
+  `0x081F6B0C=(15,20,30,0)`；旧灾城从原邻接表随机传播并清源 flag，末季度跳过。
+  开发乘 `(factor+rand(5))%`、民忠乘 `(90+rand(5))%`，非 blocked 城粮乘 factor。
+- 台风只在第二季度且 `0x08071468(75)` 未命中时发生：从 `rand(43)` 起沿原邻接表最多
+  10 步，拒绝已带 `0x0008` 的邻城时仍按原邻接数重复取模，第 6 步起每步再判 50%。
+  台风按治水值降低开发/商业/技术/人口/兵；势力名模板 `467/468` 由
+  `0x0806AC00` 的原 ROM 名称字节长度 `<=7` 分流。
+- 洪水同在第二季度；已有台风 flag 时入口阈值 20，否则 40。`rand(8)` 选择
+  `0x081F6B4C` 八个区域之一，按 `0x08068BDC` 和治水值降低开发/商业/技术/人口/兵，
+  再以 `flood_control*(85+rand(5))//100` 写治水。
+- 七月丰收先清 `0x020101B0`，`0x08071468(65)` 未命中才置 latch；对无灾害 flag
+  `0x000E` 的城市固定洗牌，每轮逐城判 20%，一轮命中超过 4 城才结束，并为命中城写
+  flag `0x0040`、卖价 `15+rand(3)`、买价 `7+rand(3)`。歉收仅在 latch 为零且
+  `0x08071468(80)` 未命中时执行，重复扫描直到至少一城命中，写 flag `0x0080`、卖价
+  `11-rand(3)`、买价 `3-rand(3)`。
+- `0x080692FC` 在第三季度清 `0x000C`，`0x08069344` 在第四季度清 `0x00C2`。
+  `0x080695C8` 对非君主城首将魅力大于 84、民忠大于 80 的城市固定洗牌并逐城判 12%，
+  首个命中城增加兵 `rand(6)+5`、粮/金各为兵的两倍、土木 `rand(5)+5`、山贼
+  `rand(4)+3`。
+- `0x08069644` 只在第三季度结算粮收/消耗；丰收/歉收 flag 分别把收入变成 `3/2` 或
+  `1/2`。粮不足时清粮、按缺口 `//10` 减兵，并沿 live 在职链处理忠诚和 20% 出奔；
+  没有默认资源补足或默认逃亡目标。`0x080699F8` 刷新 `0x0200E278` 四条特殊势力记录，
+  只对 `record+0x06 != 0` 的势力逐普通势力消费 `rand(4)`，关系增加
+  `rand(4)+0x08070CE4` 并封顶 100。
 `0x08011568` 已闭合为 child-D shell：读取 `0x0201069E` 后通过
 `0x080085C0(head, 0x32)` 计算入口概率，并用 `0x08071468` gate；命中后
 扫描武将 id `1..400`，逐个执行 `0x08006F48`、`0x080071E0`、

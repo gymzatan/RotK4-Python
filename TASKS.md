@@ -30,23 +30,19 @@
 
 ## 当前迭代
 
-- 本连续工作组已统一闭合共享城市转属和日志依赖的五个事件：`0x08051F80`
-  放浪势力举旗、`0x08066680/0x08066C54` 周期立即独立、
-  `0x08066D8C/0x080675AC` 周期叛乱战斗、`0x0809ACA0` 单驻将登用转属和
-  `0x080A0560` 劝告吞并。触发资格、候选顺序、RNG、武将/城市/势力 raw 与对象
-  写回、成功/失败分支、policy slot 压缩和干净玩家可见事件均有 ROM/focused 证据。
-- 劝告吞并现在逐城、逐 live 武将链执行；每名武将严格消费一次 `rand(20)`，按
-  `u16(100-rand20-(isqrt(distance*90)>>1))` 写忠诚，并按原生 slot-0 清除压缩
-  policy。不存在旧的整表外交/贸易清理。五条事件均保留各自 caller/event 身份。
-- `0x08062F3C -> 0x08062F52 -> 0x08069A9C` 的生产月度根链仍是独立开放边界：
-  它包含 `0x0806632C` prepass、两种叛乱和其后十四个事件 helper。不得只把叛乱
-  片段接进 `TurnManager`，否则会改变原始事件顺序和 RNG 消耗。
-- 当前实际验证：strategic full `231/231`、battle `113/113`、source-only
-  `69/69 + 19/19`、playthrough `4/4`、save/schema `4/4`；劝告/势力命令两个 targeted
-  strict smoke 通过，package reproducibility `4/4`。总账为 `108/16/124`，源码 pending
-  为 `80` marker/`39` owner；post-boundary 只剩缺失本地 `resource_02D.bin` 导致的两项
-  已登记红项。全量 strict 脚本仍混有缺失提取资源、旧 flat-import smoke 和既有战场
-  开放边界，不作为本工作组伪造的全绿门禁。
+- 完整季度事件工作组已经闭合：live 月度路径在日期推进后按
+  `0x08062EA0 -> 0x08062F52` 的 `month % 3 == 1` 门调用 `0x08069A9C`，连续执行
+  `0x0806632C` 死亡预处理、两条叛乱 dispatcher 和十四个后续 event helper；旧 SFC
+  月度事件 pass 已移除。
+- 玩家势力的继承人与太守选择通过显式 provider 接入；缺失或非法选择直接失败。季度
+  可见事件使用 ROM 文本模板生成结构化记录并只把可见消息送入通知接口，不生成默认
+  事件、目标、城市、武将或 RNG 结果。
+- focused 季度回归共 `7` 组，覆盖六剧本四个季度月份、丰收重复扫描、台风原邻接表
+  取模、缺粮完整城市链、叛乱消息/写入时点、100% 死亡概率 RNG 边界和 live 月门；
+  失败数为 `0`。完整战略审计通过；六剧本 `72` 个月与目标槽 `216` 个月长期回归通过。
+- 当前发布基线：source-only `70/70 + 19/19`、package `4/4`、总账
+  `108/17/125`、源码 pending `80` marker/`39` owner。完整质量入口仍需要本地合法
+  `resource_02D.bin`；该素材不提交，也不以 fallback 代替。
 
 ## 协作仓库状态
 
@@ -65,7 +61,8 @@
 
 ### 实现独立城市转属事件与干净日志
 
-状态：五个共享城市转属事件本体已闭合；完整月度事件根链和全局长期日志仍开放。
+状态：五个共享城市转属事件和完整季度根链均已闭合；全局长期日志及季度根以外的年度/
+月度事件仍开放。
 
 已知证据：
 
@@ -91,8 +88,8 @@
 
 所需工作：
 
-- 连续闭合 `0x0806632C` prepass、`0x08069A9C` 完整调用顺序及十四个后续事件
-  helper，再以整体替换当前仍在运行的 SFC 月度事件 pass。
+- 不重查已闭合的 `0x0806632C/0x08069A9C` 工作组；继续从总账领取季度根以外的年度
+  事件、完整势力生命周期或统一日志工作组。
 - 对长时间运行中的其余城市归属转换写入 caller/event 身份明确的干净日志。
 - 保持战争结算、放浪、登用、初始化、玩家命令和 COM 调度的事件身份，不把
   非 COM 路径误归为 COM 占领。
@@ -104,7 +101,7 @@
 
 验收条件：
 
-- 完整月度根链中的每个未实现事件有地址级文档和确定性 focused fixture。
+- 季度根以外的每个未实现事件有地址级文档和确定性 focused fixture。
 - strategic smoke 在合法本地 fixture 齐备时通过。
 - 长期玩家日志中的每次城市转属均能映射到已分类事件，不泄漏内部地址。
 
@@ -116,7 +113,7 @@
 
 闭合证据：
 
-- 六剧本 216 个月长期矩阵：planner `4176`、决策 `2092`、RNG `433338`，
+- 六剧本 216 个月长期矩阵：planner `4238`、决策 `2130`、RNG `435239`，
   五类 slot/raw/chain invariant 均为 `0`。
 - 同初态模拟器 compact trace：planner `27` 次、RNG `56` 次、陈旧攻击槽清理
   `8` 次；每次 RNG 参数/返回/seed-after 和 21 个势力的 `+0x08/+0x09` 均零差异。
@@ -625,20 +622,27 @@ strategic AI focused audit: 231/231 OK
 battle gameplay audit: 113/113 OK
 battle AI regression: cases=11/11, scene_actions=30, attacks=1, entries=6/6
 monthly emulator target-planner trace: OK, planner_calls=27, RNG_calls=56, stale_attack_slot_clears=8, mismatches=0
-target-slot long-run: scenarios=6, months=216, planner_calls=4176, decisions=2092, RNG_calls=433338, expected=4/4, five invariant counts=0
-all-scenario turn regression (--forbid-rom): scenarios=6, months=72, expected=5/5, RNG_calls=165137
-source-only: scripts=69, py_compile=69/69, package_import=69/69, entrypoints=19/19
-package reproducibility: expected=4/4, zip_size=3265346, zip_sha256=67141d1c5e884ab327935edd7220dcb764ef8e3396c147cc9432d647a6b96f33
+quarterly event regression: checks=7, six-scenario quarter cases=24, failures=0
+target-slot long-run: scenarios=6, months=216, planner_calls=4238, decisions=2130, RNG_calls=435239, expected=4/4, five invariant counts=0, manifest=1f1f58906a91055dd75e61faebbf3dfdb0394330b87692d6a381e44410a8b0fb
+all-scenario turn regression (--forbid-rom): scenarios=6, months=72, expected=5/5, RNG_calls=166693, manifest=7a0cfdc2c7fb313cecc047f706cd0dceb0b88d61109c06cb0b712474fc2270ba
+source-only: scripts=70, py_compile=70/70, package_import=70/70, entrypoints=19/19, manifest=a9db102802fcd722b269b94ddbda5a5da81a9a81a41f7376667841757f42ad3f
+package reproducibility: expected=4/4, scripts=70
 derived source baselines: playthrough=4/4, RNG=6/6, WRAM=6/6, save_payload=8/8
-remaining-boundary ledger: open=108, closed=16, total=124; source pending markers=80, owners=39
-full-game regression: FAILED, completed=0/6 within 600 months
+remaining-boundary ledger: open=108, closed=17, total=125; source pending markers=80, owners=39
+full-game diagnostic gate: NONZERO by current unification criterion, completed=0/6 within 600 months; native-COM parity unresolved
 post-boundary audit: FAILED, issues=2, warnings=0; both are local resource_02D.bin fallout
 ```
 
 精确 RNG、战略目标 selector/shared post-gate、模拟器逐月差分、active-war exact
-`0x1F8` 输入和战后 init-work 清理已经闭合；对应 source-only 派生基线均由同一
-实现重新生成并通过。最终提交前仍统一重跑 source-only、package、总账审计、禁入文件
-检查和工作树差分；package 的最终 size/hash 以该次运行输出为准。
+`0x1F8` 输入、战后 init-work 清理和完整季度根已经闭合；对应 source-only 派生基线均由
+同一实现重新生成并通过。package 的动态 zip size/hash 会随最终文档内容变化，只以最后
+一次发布前运行输出为准，不复制中间值。
+
+`--full-game` 的非零退出只表示当前“600 个月内必须统一”判据未满足，不能单凭 `0/6`
+断定重建有错。玩家方同样使用游戏内置 COM 时，原版本来就可能长期停滞；该边界必须由
+同初态、同 RNG 的原版模拟器长期对照闭合。若原版一致，则记录原生 COM 能力边界；若首次
+状态出现差分，才沿差分追查遗漏逻辑。不得为通过门禁而改变 `com_builtin` 的目标或加入
+中立城 fallback。
 
 仍失败的战斗素材、简中火计顺序隔离、初始天气 seed、battle init 城市
 `toboku/sanzoku`、linked-root contact 以及完整完局等项目继续留在

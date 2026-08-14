@@ -218,6 +218,36 @@ def _extract_global_runtime_template_02013500(rom: bytes) -> bytes:
     return bytes(rom[start:end])
 
 
+# ROM 0x081E1B2C, copied to work table 0x0200E278 as four 0x18-byte records.
+GBA_SPECIAL_FORCE_RECORD_TABLE_081E1B2C = bytes.fromhex(
+    "93ec94d800000000d000ffff1a1b1e2728292affff000000"
+    "e3b3000000000100bd00ffff0b0c0d0e0f2526ffff000000"
+    "89478adb00000100bd00cf00000102030405ffffff000000"
+    "8e52897a00000100bd00ffff191c1d1f2021222324000000"
+)
+
+
+def refresh_gba_special_force_record_table_0806357c(state: GameState) -> bytes:
+    """Refresh each 0x0200E278 record +0x06 active flag for the current year."""
+    raw = getattr(state, "gba_present_shared_record_table_0200e278_raw", b"")
+    if isinstance(raw, memoryview):
+        raw = raw.tobytes()
+    elif isinstance(raw, bytearray):
+        raw = bytes(raw)
+    if not isinstance(raw, bytes) or len(raw) != len(GBA_SPECIAL_FORCE_RECORD_TABLE_081E1B2C):
+        raw = GBA_SPECIAL_FORCE_RECORD_TABLE_081E1B2C
+    table = bytearray(raw)
+    year = int(getattr(state, "current_year", 0)) & 0xFFFF
+    for slot in range(4):
+        base = slot * 0x18
+        start_year = int(table[base + 0x08]) | (int(table[base + 0x09]) << 8)
+        end_year = int(table[base + 0x0A]) | (int(table[base + 0x0B]) << 8)
+        table[base + 0x06] = 1 if start_year <= year <= end_year else 0
+        table[base + 0x07] = 0
+    state.gba_present_shared_record_table_0200e278_raw = bytes(table)
+    return bytes(table)
+
+
 def _initialize_global_runtime_02013500_08086d6c(state: GameState, scenario_id: int, rom: bytes) -> None:
     _initialize_global_runtime_template_02013500_08086d6c(
         state,
@@ -1471,6 +1501,114 @@ def _populate_playable_officers(
         _assign_city_unit_soldiers(state, city)
 
 
+def _runtime_a_record_is_materialized_padding(record: bytes | bytearray) -> bool:
+    """Recognize the exact all-zero CSV padding transformed at load time.
+
+    ``_materialize_scenario_officer_runtime_a_padding`` changes only owner
+    ``+0x0A`` from zero to ``0xFF`` for an all-zero 0x14-byte row.  Profile
+    index zero is valid, so it cannot be used as an inactive-record sentinel.
+    """
+    raw = bytes(record)
+    if len(raw) != int(_officer_runtime.GBA_OFFICER_RUNTIME_A_STRIDE):
+        raise ValueError("scenario officer runtime-A record has invalid size")
+    return int(raw[0x0A]) == 0xFF and not any(
+        int(value) for offset, value in enumerate(raw) if offset != 0x0A
+    )
+
+
+def _runtime_a_chain_ids(
+    runtime_a_table: bytes | bytearray,
+    head_id: int,
+    *,
+    label: str,
+) -> tuple[int, ...]:
+    current = int(head_id)
+    if current < 0:
+        return ()
+    out: list[int] = []
+    seen: set[int] = set()
+    while int(_officer_runtime.GBA_OFFICER_RUNTIME_ID_MIN) <= current <= int(_officer_runtime.GBA_OFFICER_RUNTIME_ID_MAX):
+        if current in seen:
+            raise ValueError(f"loop in {label} at officer {current}")
+        record = _runtime_a_record(runtime_a_table, current)
+        if _runtime_a_record_is_materialized_padding(record):
+            raise ValueError(f"{label} references inactive officer {current}")
+        seen.add(current)
+        out.append(current)
+        current = _runtime_a_next_officer_id(runtime_a_table, current)
+        if current < 0:
+            break
+    return tuple(out)
+
+
+def _materialize_complete_scenario_officer_table(
+    state: GameState,
+    scenario_id: int,
+    *,
+    profile_table: bytes,
+    officer_runtime_a_table: bytes | bytearray,
+) -> None:
+    """Materialize every non-padding scenario runtime officer.
+
+    The clean CSV officer rows intentionally contain the initially owned city
+    chains, while the authoritative scenario runtime-A table also contains the
+    slot-5, slot-6, captive and special-force chains used by monthly events.
+    This routine projects those already-extracted records into ``Officer``
+    objects without inventing records for the zero-filled tail of the table.
+    """
+    by_id = {
+        int(getattr(officer, "id", -1)): officer
+        for officer in list(getattr(state, "officers", []) or [])
+    }
+    captive_ids: set[int] = set()
+    for city in list(getattr(state, "cities", []) or []):
+        city_id = int(getattr(city, "id", -1))
+        for attr, label in (
+            ("head_slot5_ff_officer_id", "city slot-5 chain"),
+            ("head_slot6_ff_officer_id", "city slot-6 chain"),
+            ("head_captive_officer_id", "city captive chain"),
+        ):
+            chain = _runtime_a_chain_ids(
+                officer_runtime_a_table,
+                int(getattr(city, attr, -1)),
+                label=f"{label} {city_id}",
+            )
+            if attr == "head_captive_officer_id":
+                captive_ids.update(chain)
+
+    for officer_id in range(
+        int(_officer_runtime.GBA_OFFICER_RUNTIME_ID_MIN),
+        int(_officer_runtime.GBA_OFFICER_RUNTIME_ID_MAX) + 1,
+    ):
+        record = _runtime_a_record(officer_runtime_a_table, officer_id)
+        if _runtime_a_record_is_materialized_padding(record):
+            continue
+        owner_raw = int(record[0x0A]) & 0xFF
+        city_raw = int(record[0x09]) & 0xFF
+        force_id = -1 if owner_raw == 0xFF else owner_raw
+        city_id = -1 if city_raw == 0xFF else city_raw
+        officer = by_id.get(officer_id)
+        if officer is None:
+            officer = _new_officer(
+                officer_id,
+                force_id,
+                city_id,
+                scenario_id,
+                runtime_a_record=record,
+                rom=None,
+                profile_table=profile_table,
+            )
+            by_id[officer_id] = officer
+        else:
+            _officer_runtime.hydrate_officer_from_gba_runtime_a_record(officer, record)
+        officer.force_id = force_id
+        officer.city_id = city_id
+        officer.status_b09 = city_raw
+        officer.is_captured = officer_id in captive_ids
+
+    state.officers = [by_id[officer_id] for officer_id in sorted(by_id)]
+
+
 def _raw_len(value: object) -> int:
     if isinstance(value, str):
         try:
@@ -1541,6 +1679,12 @@ def build_scenario(scenario_id: int) -> GameState:
             "custom_profile_table",
             int(_profile.GBA_CUSTOM_PROFILE_TABLE_SIZE),
         )
+        _materialize_complete_scenario_officer_table(
+            state,
+            sid,
+            profile_table=state.gba_profile_table_raw,
+            officer_runtime_a_table=state.gba_officer_runtime_a_table_raw,
+        )
         state.gba_city_runtime_table_raw = _materialize_city_runtime_table_from_state(state)
         state.gba_officer_runtime_b_table_raw = _materialize_officer_runtime_b_table_from_state(state)
         _initialize_global_runtime_template_02013500_08086d6c(
@@ -1548,6 +1692,7 @@ def build_scenario(scenario_id: int) -> GameState:
             sid,
             read_global_runtime_template_02013500(),
         )
+        refresh_gba_special_force_record_table_0806357c(state)
         if hasattr(state, "set_merchant_first_month_normal_latch"):
             state.set_merchant_first_month_normal_latch(True)
         else:
@@ -1622,6 +1767,7 @@ def build_scenario(scenario_id: int) -> GameState:
         int(_profile.GBA_CUSTOM_PROFILE_TABLE_SIZE),
     ))
     _initialize_global_runtime_template_02013500_08086d6c(state, sid, global_runtime_template)
+    refresh_gba_special_force_record_table_0806357c(state)
     if hasattr(state, "set_merchant_first_month_normal_latch"):
         state.set_merchant_first_month_normal_latch(True)
     else:

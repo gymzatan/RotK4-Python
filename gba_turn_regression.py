@@ -54,11 +54,11 @@ TARGET_SLOT_REGRESSION_SEED = 0x4A17C0DE
 # neither the extracted asset pack nor the GBA ROM is available, matching the
 # rest of the source-friendly quality corpus.
 EXPECTED_TURN_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
-    "all_scenario_turn_trace_json": (26481, "dfa9c38df63b0c8006afc4a9da0d21a1fd675db29daf930bb7b89118c6663680"),
-    "all_scenario_turn_summary_json": (30057, "7a79567563ba0100052b8a54ccbb785864619b0dc6ab55999ebccb9c990d168c"),
-    "all_scenario_turn_snapshot_hashes_json": (481, "38e010f246a57fdd52d74a0ecfc0d41b107b637ac21500ea0bb4cab1a7c1287a"),
-    "all_scenario_turn_final_snapshots_concat": (212082, "c79aaf2ef5b0b0ee7b9380802bd1ea59154d8952d224c5df66fbacb936790517"),
-    "all_scenario_turn_rng_summary_json": (50172, "aed56ef0410d4865a8c2de82c84f50505d9a0eb32993975f8f8a7e1f38b7c1b8"),
+    "all_scenario_turn_trace_json": (26481, "98315b4c774b4d3098f09e1867aebc263488972956285664b90e161303e8b851"),
+    "all_scenario_turn_summary_json": (30058, "e013b8affb117125fe43479a8f3134223d90abfff51dbca6457f7888f11d934d"),
+    "all_scenario_turn_snapshot_hashes_json": (481, "ad16783718ad9bc0a6a77533729d26c12c96e77e7c7969d091f1125a90a906f0"),
+    "all_scenario_turn_final_snapshots_concat": (212082, "b822716b60f01e462b8b9558a6c130d4e60be238b5b4d582c7172e0dbdf4333c"),
+    "all_scenario_turn_rng_summary_json": (50536, "7092e3c063692e1db1b6b4bbf0a9ba0a42699819c973085ac7808d48b26248d6"),
 }
 EXPECTED_FULL_GAME_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
     "full_game_completion_summary_json": (4200, "e6501cfdbf1c01601fc91fdcc5cec6a409dec0438acb693305dd19ac97062faf"),
@@ -68,10 +68,10 @@ EXPECTED_FULL_GAME_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
     "full_game_completion_rng_summary_json": (391699, "98fc43d296b5afd3b9d69dbdaff5dd2a11f536f8b8703f1d7e2de6118d26965a"),
 }
 EXPECTED_TARGET_SLOT_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
-    "target_slot_summary_json": (53918, "acee514d97af7405bcc585344e7ba09080748b3f3480b45c9e6050a521b0df1e"),
-    "target_slot_monthly_trace_json": (3035525, "a92ea7eb31d9ae4f8785d1be5d3f9979f610ac83c06c8a3c36c18e11928b2bf8"),
-    "target_slot_rng_requests_json": (8476884, "e31183eea1a7c328c7df508e6d5b094a7bca9226eccd416c514d8f9a82175ec6"),
-    "target_slot_load_checks_json": (14679, "e3b506b41bc7186f52f10fee6e849ff8f41585f3a648a291bf212221fdd21926"),
+    "target_slot_summary_json": (46533, "785dc7f0cf3ff8fa4cbb523e68ed121846585ccbc3e4c9904e8105826747f949"),
+    "target_slot_monthly_trace_json": (3028422, "8f349c97e1d752f6f38a7f8bdfd7c0f58bb1d31831c74a9bd14ba1bdf1690c09"),
+    "target_slot_rng_requests_json": (8473474, "708d1b4b4a8dc1d2aa16167e3c4cbfec38dc8bc66e088a874f8b6bb00bbbe98b"),
+    "target_slot_load_checks_json": (12663, "b989bf85f87676919c6ddd225cf78e68b37fd160529825bb9c6ac3157ab8d3c0"),
 }
 
 
@@ -800,7 +800,7 @@ def _slot_rows(state):
     rows = {}
     for force in list(getattr(state, 'forces', []) or []):
         fid = int(getattr(force, 'id', -1))
-        if fid < 0:
+        if not 0 <= fid < int(STRATEGIC.GBA_NORMAL_FORCE_COUNT):
             continue
         rows[fid] = {
             'force_id': fid,
@@ -813,7 +813,9 @@ def _slot_rows(state):
 def _owned_city_counts(state):
     counts = {}
     for force in list(getattr(state, 'forces', []) or []):
-        counts[int(getattr(force, 'id', -1))] = 0
+        fid = int(getattr(force, 'id', -1))
+        if 0 <= fid < int(STRATEGIC.GBA_NORMAL_FORCE_COUNT):
+            counts[fid] = 0
     for city in list(getattr(state, 'cities', []) or []):
         fid = int(getattr(city, 'force_id', -1))
         if fid >= 0:
@@ -825,6 +827,8 @@ def _raw_slot_mismatches(state):
     rows = []
     for force in list(getattr(state, 'forces', []) or []):
         fid = int(getattr(force, 'id', -1))
+        if not 0 <= fid < int(STRATEGIC.GBA_NORMAL_FORCE_COUNT):
+            continue
         raw = bytes(getattr(force, 'gba_runtime_raw_record', b'') or b'')
         if len(raw) <= 0x09:
             rows.append({'force_id': fid, 'reason': 'short_raw', 'raw_size': len(raw)})
