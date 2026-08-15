@@ -26,7 +26,7 @@
 
 ## 当前台账快照
 
-当前共有 `107` 个开放验收项、`19` 个已闭合验收项。它们覆盖全部**已知**缺口；其中“全 ROM 覆盖与未知边界
+当前共有 `103` 个开放验收项、`24` 个已闭合验收项。它们覆盖全部**已知**缺口；其中“全 ROM 覆盖与未知边界
 消除”的六项是完整性门禁，在它们归零以前，不把这份已知清单误称为已经数学穷尽 ROM。
 
 | 工作域 | 开放项 |
@@ -35,7 +35,7 @@
 | 年度、月度事件与玩家战略命令 | 13 |
 | 战争入口、战前与战后结算 | 6 |
 | 玩家战场行动与 local-war 状态机 | 6 |
-| 战场 COM | 22 |
+| 战场 COM | 18 |
 | 玩家可见事件日志 | 13 |
 | 通常与上级难度 | 4 |
 | UI、presenter、输入与 GBA 硬件副作用 | 12 |
@@ -220,14 +220,20 @@ owner、删除实现后遗留的过时 owner，都会使审计失败。当前基
 
 ### 攻击和目标选择
 
-- [ ] 闭合发石 `0x08024898 -> 0x08026638` 的 eligible list、scorer、tie、RNG、
-  wrapper 参数和失败返回。
-- [ ] 闭合弩射/火矢 `0x0802484C -> 0x080266E8` 的 eligible list、射程、地形、
-  scorer、tie、RNG、apply 和失败返回。
-- [ ] 对普通攻击、一斉、自动突击、自动单挑、攻门的已闭合 apply 链做 root-ladder
-  integration parity；只调查尚未证明的上层候选/失败桥，不重做已闭合 scorer。
-- [ ] 证明所有攻击 picker 的兵力、士气、训练、状态、能力、射程、地形输入及整数宽度，
-  并固定同分和零分行为。
+- [x] 闭合发石 `0x08024898 -> 0x08026638` 的 eligible list、scorer、tie、RNG、
+  wrapper 参数和失败返回：只扫预建 `0x020106A8`，先写 28-byte cell bitset，按
+  `u16(troops+10)` 严格首个最大值；gate-assault 优先，发石 wrapper 自身没有弩兵的
+  chance(30)，海战 availability 失败不改选命令。
+- [x] 闭合弩射/火矢 `0x0802484C -> 0x080266E8` 的 eligible list、射程、地形、
+  scorer、tie、RNG、apply 和失败返回：`0x08071468(30)` 的 `rand(100)<30` 先返回失败，
+  其余路径按 `0x0804E200 -> 0x08023C54` 和 `0x0802C31C` 分流普通弩射/火矢；无正分只
+  保留 bitset 写入，不 action-end、不清 route-work。
+- [x] 对普通攻击、一斉、自动突击、自动单挑、攻门的已闭合 apply 链完成 root-ladder
+  integration parity：根梯 BL 顺序、wrapper direct caller、候选失败继续与 action consume
+  short-circuit 已由 ROM audit 和各 focused fixture 联合固定，未重做已闭合 scorer。
+- [x] 所有攻击 picker 的兵力、士气、训练、状态、能力、射程、地形输入及整数宽度已在
+  normal/一斉/突撃/一騎/攻门/弩射/火矢/発石各自 callback 与 availability 范围内固定；
+  共享 `0x08023B54` 使用 `u16` score、`0xEA60` 累计 cap、严格大于更新、同分首项、零分不选。
 
 ### 火计和计略 picker
 

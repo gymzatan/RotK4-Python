@@ -905,12 +905,16 @@ GBA_BATTLE_ROOT_LADDER_ROM_BODY_SHA256 = {
 
 GBA_BATTLE_MOVE_CONTACT_ROM_BODY_SHA256 = {
     "08023B54_shared_candidate_argmax": (0x08023B54, 0x08023C54, "e7571158cefbd3b9c7ec7aca2314f4ea1220a614e58478c6da4cc93dd5be4b8a"),
+    "08023C54_shoot_target_scorer": (0x08023C54, 0x08023CC4, "7f5c4d42b62b328574f3509533d3ad058375996934f11241f251ea9c729e6286"),
+    "08023CC4_catapult_target_scorer": (0x08023CC4, 0x08023D2C, "ba16e516fb3ba5028d59331194b3a8cbdeaf47f3395a1e304e01f43c41b073c0"),
     "08023E34_weak_contact_callback": (0x08023E34, 0x08023EC4, "893add504078ff1ca0242eab9b9c4e34b0e0b588ef15a379f9495212813132e6"),
     "08023D2C_charge_target_scorer": (0x08023D2C, 0x08023E34, "75b1cdd29449d8f5d541fa42d24500b5a1b5227c512f62342336b3fb47bceade"),
     "08023EC4_duel_target_scorer": (0x08023EC4, 0x08024054, "0f25b417c4f93b44320cd7a728eb22309d577dcab343f18866f4818203946df3"),
     "08024984_duel_target_picker": (0x08024984, 0x08024A5C, "c242313578c58f7ddae69373fadfca046745776d1daeef98cca8ec541c6cdad4"),
     "08024054_strong_target_callback": (0x08024054, 0x080240C4, "3a25cd9da539355892ffbbf42d942875e202c7661ef664eb0090ce4827723ab7"),
     "080240C4_nearby_pressure_callback": (0x080240C4, 0x0802414C, "a2ac12320092f727d92f2f90c045afd09211cd847d11c4b1381ca5a0569ea5cf"),
+    "0802484C_shoot_target_picker": (0x0802484C, 0x08024898, "326c77b86f92cef41a0740178d2eb69e4ea90278ef0d0dd662f40ef3c35cbfe7"),
+    "08024898_catapult_target_picker": (0x08024898, 0x080248E4, "765acc5b63a63cc564d4e7c1d44f69959ec3b4e39d4686b5cddeee60f2923bdb"),
     "080248E4_weak_contact_picker": (0x080248E4, 0x08024934, "aa6ef8b795d3d3f83d26df4bb96069c8951ee8fcabc636e8d644862940df67ec"),
     "08024934_charge_target_picker": (0x08024934, 0x08024984, "2eedc7658c8d280245343ad53b33bf592fbb63cf9f02e4be37cdc7bb949b2a39"),
     "08024A5C_strong_target_picker": (0x08024A5C, 0x08024ACC, "ccc72a7cf1c79218f3e895ae0396998ff7724d9b8042ea16e2cedd459c6626b6"),
@@ -925,16 +929,35 @@ GBA_BATTLE_MOVE_CONTACT_ROM_BODY_SHA256 = {
     "08025F30_move_to_escape_full": (0x08025F30, 0x080260CC, "f8737562c7bb5ba63b7ac052509427384b242deacdcd3825bf7bb0edcdd3317b"),
     "080260CC_relocation_selector_apply": (0x080260CC, 0x08026294, "74ed2ef6c8575010a7b2bfe2aaaf07db36073bc2e7a9ac3ec057727bf23d8c6c"),
     "08026294_gate_assault_wrapper": (0x08026294, 0x0802646C, "5718eab1aad2050b2ffae02cc10fe6f4933225851b85a469fbbdfc7ace20f232"),
+    "08026638_catapult_wrapper": (0x08026638, 0x080266E8, "8b785f54b163101987366b9b7271f4cb9c03135fbe06a827b85793612a78d685"),
+    "080266E8_ranged_wrapper": (0x080266E8, 0x080267EC, "e8aa41b10ac1a6b096ee8c948d89405dda469a6db790181d66b2d4aed70bf95d"),
     "080267EC_shared_auto_charge_wrapper": (0x080267EC, 0x08026944, "a69092a65d2beee8247025d5d4f681443fed75608b852c35b05bff1eff6df906"),
     "08026944_shared_attack_wrapper": (0x08026944, 0x08026A84, "6c8e7c25d4cd950e487b784771b17052b13819a499c7c127a9eba9d470585815"),
     "08026A84_shared_auto_duel_wrapper": (0x08026A84, 0x08026BA0, "c93fa601c6acf2d3a7dac27733e42545716776190f61e907db64267479795a8d"),
     "08026BA0_move_and_contact_wrapper": (0x08026BA0, 0x08026EC4, "0d1f9a2293504696633aba89e5efe1bd1e1f44039a2e3d5d9b5006ae48ebf942"),
     "08026EC4_friend_mirrored_wrapper": (0x08026EC4, 0x0802709C, "4585080e2edfebbbd2791df3d2195b4d045af99b48a3bb5483fe9d692c3afd97"),
     "0802AA98_duel_score_helper": (0x0802AA98, 0x0802AB38, "9c7acb25e90ff8ecce5bfac9673665b33c08eb21f22d20a652179f97f6d245fe"),
+    "0803F428_ranged_bitset_clear": (0x0803F428, 0x0803F478, "9999eb6efa5f0f47e0072b41c1a240704c0014f06cf88380ea9cf82d5c4bd92c"),
+    "0803F478_ranged_bitset_read": (0x0803F478, 0x0803F500, "5cb1cb2532aa5649b445d5badfd194be1f8f54aa37b4b801a4e3370ac7e94a02"),
+    "0803F500_ranged_bitset_write_raw": (0x0803F500, 0x0803F560, "db36d82d1911beeb4466b1b78b1e969fd81145037efd061b14f007415a94eed1"),
+    "0803F560_ranged_bitset_test": (0x0803F560, 0x0803F5A4, "656dbbbcd8409172ee4e82b4c0c563a9bcb3635450ecd5dcb1b96535d45c1ed7"),
+    "0803F5A4_ranged_bitset_set": (0x0803F5A4, 0x0803F660, "d5b02ba12262c830b6b0fb2d6de2a937f91f636a9384bf690079cb0d3ac25ab0"),
+    "0804E00C_ranged_cell_predicate": (0x0804E00C, 0x0804E200, "a36044853ce208ce05afc3e87b997906ed5bc722b3feb6f70e4747a5697a9f52"),
+    "0804E200_ranged_cell_prepass": (0x0804E200, 0x0804E304, "8e98c72bc3d1554626d7c51df4a758eb215d378113683bc4285e346fd2993113"),
 }
 
 GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
     0x08023B54: ((0x08023B98, 0x080CBB38), (0x08023BAC, 0x08071148), (0x08023C12, 0x08000ECC)),
+    0x08023C54: (
+        (0x08023C64, 0x0805A738), (0x08023C72, 0x0805A75C),
+        (0x08023C7C, 0x0803F560), (0x08023C96, 0x0805ACF8),
+    ),
+    0x08023CC4: (
+        (0x08023CD4, 0x0805A738), (0x08023CE2, 0x0805A75C),
+        (0x08023CEC, 0x0803F560), (0x08023D06, 0x0805ACF8),
+    ),
+    0x0802484C: ((0x0802486E, 0x0804E200), (0x08024876, 0x08023B54)),
+    0x08024898: ((0x080248BA, 0x0804E200), (0x080248C2, 0x08023B54)),
     0x080248E4: ((0x080248FC, 0x0805ACF8), (0x0802490E, 0x08023B54)),
     0x08023D2C: (
         (0x08023D40, 0x0802CB60), (0x08023D6E, 0x0802C028),
@@ -997,6 +1020,20 @@ GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
         (0x0802624C, 0x0805A780), (0x0802625A, 0x0803F7B8),
         (0x08026268, 0x08030F44), (0x08026276, 0x08026944),
     ),
+    0x08026638: (
+        (0x08026644, 0x0805BB40), (0x08026658, 0x0803EEA8),
+        (0x08026664, 0x08026294), (0x0802667A, 0x08024898),
+        (0x0802669C, 0x0802CB60), (0x080266AA, 0x0802C560),
+        (0x080266BA, 0x08070924), (0x080266C8, 0x0802B620),
+    ),
+    0x080266E8: (
+        (0x080266F4, 0x0805BB40), (0x08026700, 0x08026638),
+        (0x08026716, 0x0805BA90), (0x08026728, 0x0805BABC),
+        (0x0802673A, 0x0805BAE8), (0x08026756, 0x0805C470),
+        (0x08026764, 0x08071468), (0x08026782, 0x0802484C),
+        (0x08026796, 0x08070924), (0x080267A0, 0x0802C31C),
+        (0x080267B6, 0x0802A538), (0x080267D2, 0x0802A8F0),
+    ),
     0x080267EC: (
         (0x0802680E, 0x08024934), (0x0802683C, 0x0804D658),
         (0x08026866, 0x0805B4A4), (0x0802687E, 0x08071468),
@@ -1052,6 +1089,20 @@ GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
         (0x0802AAB2, 0x0805B0D8), (0x0802AAC0, 0x0805B0D8),
         (0x0802AACA, 0x08071278), (0x0802AADE, 0x0805B380),
         (0x0802AAEC, 0x0805B380), (0x0802AAF6, 0x08071278),
+    ),
+    0x0804E00C: (
+        (0x0804E034, 0x0805BB40), (0x0804E04C, 0x0803EC88),
+        (0x0804E086, 0x0805A738), (0x0804E094, 0x0805A75C),
+        (0x0804E0A6, 0x0803F3A0), (0x0804E116, 0x0803F000),
+        (0x0804E128, 0x0805C470), (0x0804E13A, 0x0803EC88),
+        (0x0804E188, 0x0802C0C4), (0x0804E19A, 0x0805A738),
+        (0x0804E1A8, 0x0805A75C), (0x0804E1BA, 0x0803F3A0),
+        (0x0804E1D2, 0x0802C138), (0x0804E1EA, 0x0802C0C4),
+    ),
+    0x0804E200: (
+        (0x0804E214, 0x0803F428), (0x0804E254, 0x0805A738),
+        (0x0804E262, 0x0805A75C), (0x0804E274, 0x0802CA2C),
+        (0x0804E2A2, 0x0804E00C), (0x0804E2BA, 0x0803F5A4),
     ),
 }
 
@@ -1140,6 +1191,40 @@ GBA_BATTLE_CHARGE_AUTO_LITERAL_WORDS = (
     (0x08026930, 0x0200F450),
     (0x08026934, 0x080D97F8),
     (0x08026938, 0x0200FA3C),
+)
+
+GBA_BATTLE_REMOTE_AUTO_DIRECT_CALLERS = {
+    0x0802484C: (0x08026782,),
+    0x08024898: (0x0802667A,),
+    0x08026638: (0x08026700,),
+    0x080266E8: (
+        0x080224D2, 0x08022674, 0x080228B4, 0x0802295A,
+        0x08022AD4, 0x08026BAA, 0x08026D60, 0x08026F4C,
+    ),
+    0x0804E00C: (0x0804E2A2,),
+    0x0804E200: (0x0802486E, 0x080248BA),
+    0x0803F560: (0x08023C7C, 0x08023CEC, 0x08033A26),
+    0x0803F5A4: (
+        0x08033814, 0x080338BC, 0x08033992, 0x08033A6A, 0x0804E2BA,
+    ),
+}
+
+GBA_BATTLE_REMOTE_AUTO_LITERAL_WORDS = (
+    (0x08023CB8, 0x0200EFFC),
+    (0x08024884, 0x0200EFFA),
+    (0x08024888, 0x0200EFFC),
+    (0x0802488C, 0x08023C55),
+    (0x080248D0, 0x0200EFFA),
+    (0x080248D4, 0x0200EFFC),
+    (0x080248D8, 0x08023CC5),
+    (0x080266D0, 0x0200FA3C),
+    (0x080266D4, 0x0000FFFF),
+    (0x080266D8, 0x080D97C8),
+    (0x080267BC, 0x0200FA3C),
+    (0x080267C0, 0x0000FFFF),
+    (0x080267C4, 0x080D97E0),
+    (0x080267DC, 0x0200FA3C),
+    (0x0804E228, 0x081E3780),
 )
 
 GBA_BATTLE_MOVE_SELECTOR_COMPARATOR_HALFWORDS = (
@@ -2732,8 +2817,12 @@ def audit_battle_com_rom_function_anchors() -> None:
             )
     move_contact_ends = {
         0x08023B54: 0x08023C54,
+        0x08023C54: 0x08023CC4,
+        0x08023CC4: 0x08023D2C,
         0x08023D2C: 0x08023E34,
         0x08023EC4: 0x08024054,
+        0x0802484C: 0x08024898,
+        0x08024898: 0x080248E4,
         0x080248E4: 0x08024934,
         0x08024934: 0x08024984,
         0x08024984: 0x08024A5C,
@@ -2743,12 +2832,16 @@ def audit_battle_com_rom_function_anchors() -> None:
         0x08025BC0: 0x08025F30,
         0x08025F30: 0x080260CC,
         0x080260CC: 0x08026294,
+        0x08026638: 0x080266E8,
+        0x080266E8: 0x080267EC,
         0x080267EC: 0x08026944,
         0x08026944: 0x08026A84,
         0x08026A84: 0x08026BA0,
         0x08026BA0: 0x08026EC4,
         0x08026EC4: 0x0802709C,
         0x0802AA98: 0x0802AB38,
+        0x0804E00C: 0x0804E200,
+        0x0804E200: 0x0804E304,
     }
     for start_addr, expected_calls in GBA_BATTLE_MOVE_CONTACT_BL_CALLS.items():
         actual_calls = _thumb_bl_calls_in_range(rom, start_addr, move_contact_ends[start_addr])
@@ -2826,6 +2919,39 @@ def audit_battle_com_rom_function_anchors() -> None:
         if actual_value != int(expected_value):
             raise AssertionError(
                 f"0x{literal_addr:08X} auto-charge literal mismatch: "
+                f"0x{actual_value:08X} != 0x{int(expected_value):08X}"
+            )
+    remote_auto_callers: dict[int, list[int]] = {
+        target: [] for target in GBA_BATTLE_REMOTE_AUTO_DIRECT_CALLERS
+    }
+    for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2):
+        target = _thumb_bl_target(rom, call_site)
+        if target in remote_auto_callers:
+            remote_auto_callers[int(target)].append(int(call_site))
+    for target, expected_callers in GBA_BATTLE_REMOTE_AUTO_DIRECT_CALLERS.items():
+        actual_callers = tuple(remote_auto_callers[target])
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} ranged/catapult direct callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
+            )
+    for callback_addr in (0x08023C54, 0x08023CC4):
+        callback_bl_callers = tuple(
+            call_site
+            for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2)
+            if _thumb_bl_target(rom, call_site) == callback_addr
+        )
+        if callback_bl_callers:
+            raise AssertionError(
+                f"0x{callback_addr:08X} must be callback-only, "
+                f"found BL callers {callback_bl_callers}"
+            )
+    for literal_addr, expected_value in GBA_BATTLE_REMOTE_AUTO_LITERAL_WORDS:
+        offset = int(literal_addr) - GBA_ROM_BASE
+        actual_value = int.from_bytes(rom[offset:offset + 4], 'little')
+        if actual_value != int(expected_value):
+            raise AssertionError(
+                f"0x{literal_addr:08X} ranged/catapult literal mismatch: "
                 f"0x{actual_value:08X} != 0x{int(expected_value):08X}"
             )
     for addr, expected_halfword in GBA_BATTLE_MOVE_SELECTOR_COMPARATOR_HALFWORDS:
@@ -13201,6 +13327,431 @@ def audit_battle_ai_candidate_argmax_08023b54_080248e4_08024a5c_08024acc() -> No
     _assert_no_true_pending("battle_ai_candidate_argmax", weak)
     _assert_no_true_pending("battle_ai_candidate_argmax", pressure)
     _assert_no_true_pending("battle_ai_candidate_argmax", strong)
+
+
+def audit_battle_ai_remote_ranged_0802484c_08024898_080266e8() -> None:
+    class TrackingRng:
+        def __init__(self, values: tuple[int, ...]) -> None:
+            self.values = tuple(int(value) for value in values)
+            self.index = 0
+            self.uppers: list[int] = []
+
+        def rand(self, upper: int) -> int:
+            upper_i = int(upper)
+            self.uppers.append(upper_i)
+            if self.index >= len(self.values):
+                raise AssertionError("remote-ranged deterministic RNG exhausted")
+            value = int(self.values[self.index])
+            self.index += 1
+            if not 0 <= value < upper_i:
+                raise AssertionError(
+                    f"remote-ranged RNG value {value} invalid for upper {upper_i}"
+                )
+            return value
+
+    def set_scratch(fx: BattleFixture, *candidate_ids: int) -> None:
+        fx.battle.last_ai_strategy_scratch = {
+            "opposite_candidate_list_080408f4": tuple(int(value) for value in candidate_ids),
+            "efbc_current_primary_08040110": int(fx.actor.id),
+            "efbe_opposite_primary_08040110": (
+                int(candidate_ids[0]) if candidate_ids else 0xFFFF
+            ),
+        }
+
+    def call_wrapper(
+        fx: BattleFixture,
+        values: tuple[int, ...],
+    ) -> tuple[bool, list[dict[str, Any]], TrackingRng]:
+        sequence = TrackingRng(values)
+        original_loop_rng = battle_loop_module.rng
+        original_contact_rng = battle_contact_module.rng
+        battle_loop_module.rng = sequence
+        battle_contact_module.rng = sequence
+        actions: list[dict[str, Any]] = []
+        try:
+            returned = battle_loop_module._try_battle_ai_ranged_080266e8(
+                fx.state,
+                fx.battle,
+                fx.actor,
+                fx.actor_unit,
+                0,
+                1,
+                actions,
+                ladder_name="DEF_TOP_LAST_WAIT_CHANCE",
+                ladder_addr=GBA_BATTLE_DEF_TOP_LAST_WAIT_CHANCE_ADDR,
+            )
+        finally:
+            battle_loop_module.rng = original_loop_rng
+            battle_contact_module.rng = original_contact_rng
+        return bool(returned), actions, sequence
+
+    # Bow-family wrappers consume exactly one chance(30) call before any
+    # prepass.  A nonzero return from 0x08071468 means this action family fails
+    # and the caller continues its ladder without action-end or bitset writes.
+    skip_fx = _new_fixture()
+    _place_unit(skip_fx.state, skip_fx.actor, skip_fx.actor_unit, 5, 5, troops=1500, unit_type=2)
+    _place_unit(skip_fx.state, skip_fx.target, skip_fx.target_unit, 6, 5, troops=1500, unit_type=1)
+    set_scratch(skip_fx, int(skip_fx.target.id))
+    skip_fx.battle.route_work_snapshot = {"remote_ranged_sentinel": (2, 6, 6, 0xE8)}
+    skip_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+        skip_fx.state, skip_fx.battle
+    )
+    skipped, skip_actions, skip_rng = call_wrapper(skip_fx, (0,))
+    skip_after = battle_loop_module._battle_enemy_handler_state_snapshot(
+        skip_fx.state, skip_fx.battle
+    )
+    skip_trace = dict(getattr(skip_fx.battle, "last_ai_ranged_trace_080266e8", {}) or {})
+    if (
+        skipped
+        or skip_actions
+        or tuple(skip_rng.uppers) != (100,)
+        or skip_rng.index != 1
+        or str(skip_trace.get("reason", "")) != "0x08071468_0x1e_nonzero_skip"
+        or getattr(skip_fx.battle, "last_ai_ranged_cell_prepass_0804e200", None) is not None
+        or skip_before != skip_after
+        or int(skip_fx.actor.battle_runtime_b16) != 8
+    ):
+        raise AssertionError(
+            f"0x080266E8 chance-skip/action-end boundary drifted: "
+            f"trace={skip_trace} rng={skip_rng.uppers} actions={skip_actions}"
+        )
+
+    # Both pickers consume the prebuilt 0x020106A8 order.  Equal positive
+    # scores retain the first row, and officers outside that list are never
+    # consulted even when stronger.
+    tie_fx = _new_fixture(defender_count=3)
+    _place_unit(tie_fx.state, tie_fx.actor, tie_fx.actor_unit, 5, 5, troops=1500, unit_type=2)
+    first, first_unit = tie_fx.defenders[0]
+    second, second_unit = tie_fx.defenders[1]
+    ignored, ignored_unit = tie_fx.defenders[2]
+    _place_unit(tie_fx.state, first, first_unit, 6, 5, troops=1200, unit_type=1)
+    _place_unit(tie_fx.state, second, second_unit, 4, 5, troops=1200, unit_type=1)
+    _place_unit(tie_fx.state, ignored, ignored_unit, 5, 4, troops=5000, unit_type=1)
+    set_scratch(tie_fx, int(second.id), int(first.id))
+    tie_picker = battle_loop_module._battle_ai_ranged_target_picker_0802484c_08024898(
+        tie_fx.state,
+        tie_fx.battle,
+        tie_fx.actor,
+        tie_fx.actor_unit,
+        catapult=False,
+    )
+    tie_rows = tuple(
+        dict(row)
+        for row in tuple(
+            dict(tie_picker.get("generic_picker_08023b54", {}) or {}).get("scan_rows", ())
+            or ()
+        )
+    )
+    tie_prepass = dict(tie_picker.get("prepass_0804e200", {}) or {})
+    if (
+        int(tie_picker.get("selected_officer_id", -1)) != int(second.id)
+        or tuple(int(row.get("officer_id", -1)) for row in tie_rows)
+        != (int(second.id), int(first.id))
+        or int(ignored.id) in tuple(int(row.get("officer_id", -1)) for row in tie_rows)
+        or str(tie_picker.get("tie_rule", ""))
+        != "strict_gt_first_max_wins_zero_never_selected"
+        or len(bytes(tie_prepass.get("bitset_after", b""))) != 28
+        or bytes(tie_fx.battle.gba_current_battle_work_raw)[0x1DA:0x1F6]
+        != bytes(tie_prepass.get("bitset_after", b""))
+        or int(tie_picker.get("rng_calls", -1)) != 0
+    ):
+        raise AssertionError(f"0x0802484C candidate order/tie/bitset drifted: {tie_picker}")
+
+    # The bow scorer's 500-troop floor and the deployment-template skip both
+    # produce a zero score, which 0x08023B54 never selects.
+    floor_fx = _new_fixture()
+    _place_unit(floor_fx.state, floor_fx.actor, floor_fx.actor_unit, 5, 5, troops=1500, unit_type=2)
+    _place_unit(floor_fx.state, floor_fx.target, floor_fx.target_unit, 6, 5, troops=499, unit_type=1)
+    set_scratch(floor_fx, int(floor_fx.target.id))
+    floor_picker = battle_loop_module._battle_ai_ranged_target_picker_0802484c_08024898(
+        floor_fx.state, floor_fx.battle, floor_fx.actor, floor_fx.actor_unit, catapult=False
+    )
+    floor_row = dict(
+        tuple(
+            dict(floor_picker.get("generic_picker_08023b54", {}) or {}).get("scan_rows", ())
+            or ()
+        )[0]
+    )
+    if (
+        int(floor_picker.get("selected_officer_id", -1)) != 0xFFFF
+        or int(floor_row.get("score_u16", -1)) != 0
+        or str(floor_row.get("score_reason", ""))
+        != "0x08023c54_troops_lt_0200effc_500"
+    ):
+        raise AssertionError(f"0x08023C54 troop-floor/zero-score drifted: {floor_picker}")
+
+    blocked_fx = _new_fixture()
+    _place_unit(blocked_fx.state, blocked_fx.actor, blocked_fx.actor_unit, 1, 7, troops=1500, unit_type=2)
+    _place_unit(blocked_fx.state, blocked_fx.target, blocked_fx.target_unit, 1, 10, troops=5000, unit_type=1)
+    set_scratch(blocked_fx, int(blocked_fx.target.id))
+    blocked_picker = battle_loop_module._battle_ai_ranged_target_picker_0802484c_08024898(
+        blocked_fx.state, blocked_fx.battle, blocked_fx.actor, blocked_fx.actor_unit, catapult=False
+    )
+    blocked_row = dict(
+        tuple(
+            dict(blocked_picker.get("generic_picker_08023b54", {}) or {}).get("scan_rows", ())
+            or ()
+        )[0]
+    )
+    if (
+        (1, 10)
+        not in tuple(dict(blocked_picker.get("prepass_0804e200", {}) or {}).get("template_blocked_cells", ()) or ())
+        or int(blocked_picker.get("selected_officer_id", -1)) != 0xFFFF
+        or str(blocked_row.get("score_reason", ""))
+        != "0x0803f560_cell_bit_clear"
+    ):
+        raise AssertionError(f"0x081E3780 template/0x0803F560 gate drifted: {blocked_picker}")
+
+    # A no-positive-target wrapper call retains the 0x0804E200 bitset write but
+    # performs no action-end, target damage, route cleanup, runtime-A or global
+    # write.  The zero return belongs to the caller's ladder.
+    no_target_fx = _new_fixture()
+    _place_unit(no_target_fx.state, no_target_fx.actor, no_target_fx.actor_unit, 5, 5, troops=1500, unit_type=2)
+    _place_unit(no_target_fx.state, no_target_fx.target, no_target_fx.target_unit, 6, 5, troops=499, unit_type=1)
+    set_scratch(no_target_fx, int(no_target_fx.target.id))
+    no_target_fx.battle.route_work_snapshot = {"remote_ranged_sentinel": (0, 2, 0, 0)}
+    no_target_before = battle_loop_module._battle_enemy_handler_state_snapshot(
+        no_target_fx.state, no_target_fx.battle
+    )
+    no_target, no_target_actions, no_target_rng = call_wrapper(no_target_fx, (99,))
+    no_target_trace = dict(
+        getattr(no_target_fx.battle, "last_ai_ranged_trace_080266e8", {}) or {}
+    )
+    no_target_diff = dict(no_target_trace.get("state_diff", {}) or {})
+    changed_work = tuple(no_target_diff.get("current_battle_work_changed_offsets", ()) or ())
+    if (
+        no_target
+        or no_target_actions
+        or tuple(no_target_rng.uppers) != (100,)
+        or str(no_target_trace.get("reason", "")) != "0x0802484c_no_positive_candidate"
+        or not changed_work
+        or not set(changed_work).issubset(set(range(0x1DA, 0x1F6)))
+        or tuple(no_target_diff.get("runtime_a_changed_offsets", ()) or ())
+        or tuple(no_target_diff.get("runtime_b_changed_offsets", ()) or ())
+        or tuple(no_target_diff.get("battle_global_changed_offsets", ()) or ())
+        or not bool(no_target_diff.get("route_work_unchanged", False))
+        or int(no_target_fx.actor.battle_runtime_b16) != 8
+        or no_target_before["unit_state"]
+        != battle_loop_module._battle_enemy_handler_state_snapshot(
+            no_target_fx.state, no_target_fx.battle
+        )["unit_state"]
+    ):
+        raise AssertionError(f"0x080266E8 no-target failure boundary drifted: {no_target_trace}")
+
+    # Normal ranged apply owns target troop loss, actor readiness/action-end and
+    # cost; the wrapper itself owns only selection/presentation and never route
+    # cleanup.  RNG order is chance(30), damage rand(40), cost rand(3).
+    apply_fx = _new_fixture()
+    apply_fx.battle.is_naval = False
+    _place_unit(apply_fx.state, apply_fx.actor, apply_fx.actor_unit, 5, 5, troops=3000, unit_type=2)
+    _place_unit(apply_fx.state, apply_fx.target, apply_fx.target_unit, 6, 5, troops=8000, unit_type=1)
+    set_scratch(apply_fx, int(apply_fx.target.id))
+    apply_fx.battle.route_work_snapshot = {"remote_ranged_sentinel": (8, 0, 2, 5)}
+    apply_xy = (int(apply_fx.actor_unit.x), int(apply_fx.actor_unit.y))
+    apply_target_before = int(apply_fx.target_unit.soldiers)
+    applied, apply_actions, apply_rng = call_wrapper(apply_fx, (99, 0, 0))
+    apply_trace = dict(getattr(apply_fx.battle, "last_ai_ranged_trace_080266e8", {}) or {})
+    apply_diff = dict(apply_trace.get("state_diff", {}) or {})
+    if (
+        not applied
+        or len(apply_actions) != 1
+        or str(apply_actions[0].get("action", "")) != "ranged"
+        or tuple(apply_rng.uppers) != (100, 40, 3)
+        or int(apply_fx.target_unit.soldiers) >= apply_target_before
+        or int(apply_fx.actor.battle_runtime_b16) != 0
+        or (int(apply_fx.actor.battle_runtime_flags1a) & 0x80) == 0
+        or (int(apply_fx.actor_unit.x), int(apply_fx.actor_unit.y)) != apply_xy
+        or not bool(apply_diff.get("position_facing_unchanged", False))
+        or not bool(apply_diff.get("route_work_unchanged", False))
+        or tuple(apply_diff.get("runtime_a_changed_offsets", ()) or ())
+        or tuple(apply_diff.get("battle_global_changed_offsets", ()) or ())
+        or not tuple(apply_diff.get("runtime_b_changed_offsets", ()) or ())
+        or not set(tuple(apply_diff.get("current_battle_work_changed_offsets", ()) or ())).issubset(
+            set(range(0x1DA, 0x1F6))
+        )
+        or bool(apply_trace.get("wrapper_direct_route_work_cleanup_called", True))
+    ):
+        raise AssertionError(f"0x080266E8 normal ranged apply/RNG ownership drifted: {apply_trace}")
+
+    # Actor-only 0x0802C31C availability selects fire-arrow after the same
+    # picker.  It adds its own fire-success RNG call between damage and cost.
+    fire_fx = _new_fixture()
+    fire_fx.battle.is_naval = True
+    fire_fx.battle.weather = 0
+    fire_work = bytearray(bytes(fire_fx.battle.gba_current_city_work_raw))
+    fire_work[0x0D] = 0
+    fire_fx.battle.gba_current_city_work_raw = bytes(fire_work)
+    fire_fx.state.gba_last_battle_current_city_work = bytes(fire_work)
+    _place_unit(fire_fx.state, fire_fx.actor, fire_fx.actor_unit, 5, 5, troops=3000, unit_type=2)
+    _place_unit(fire_fx.state, fire_fx.target, fire_fx.target_unit, 6, 5, troops=8000, unit_type=1)
+    set_scratch(fire_fx, int(fire_fx.target.id))
+    fire_applied, fire_actions, fire_rng = call_wrapper(fire_fx, (99, 0, 99, 0))
+    fire_trace = dict(getattr(fire_fx.battle, "last_ai_ranged_trace_080266e8", {}) or {})
+    if (
+        not fire_applied
+        or len(fire_actions) != 1
+        or str(fire_actions[0].get("action", "")) != "fire_arrow"
+        or tuple(fire_rng.uppers) != (100, 40, 100, 3)
+        or not bool(dict(fire_trace.get("fire_arrow_branch_0802c31c", {}) or {}).get("allowed", False))
+        or int(fire_fx.actor.battle_runtime_b16) != 0
+    ):
+        raise AssertionError(f"0x080266E8 fire-arrow branch/RNG order drifted: {fire_trace}")
+
+    # Catapults do not execute the bow-family 30% chance.  Above gate state 30
+    # they go directly through 0x08024898 and retain first-max troop+10 scoring.
+    cat_fx = _new_fixture(defender_count=2)
+    _set_battle_result_work_bytes(cat_fx, gate_state=0x40)
+    _place_unit(cat_fx.state, cat_fx.actor, cat_fx.actor_unit, 3, 5, troops=3000, unit_type=6)
+    cat_first, cat_first_unit = cat_fx.defenders[0]
+    cat_second, cat_second_unit = cat_fx.defenders[1]
+    _place_unit(cat_fx.state, cat_first, cat_first_unit, 6, 5, troops=8000, unit_type=1)
+    _place_unit(cat_fx.state, cat_second, cat_second_unit, 7, 5, troops=8000, unit_type=1)
+    set_scratch(cat_fx, int(cat_second.id), int(cat_first.id))
+    cat_applied, cat_actions, cat_rng = call_wrapper(cat_fx, (0, 0))
+    cat_trace = dict(getattr(cat_fx.battle, "last_ai_catapult_trace_08026638", {}) or {})
+    cat_picker = dict(cat_trace.get("picker_08024898", {}) or {})
+    if (
+        not cat_applied
+        or len(cat_actions) != 1
+        or str(cat_actions[0].get("action", "")) != "catapult"
+        or tuple(cat_rng.uppers) != (40, 3)
+        or int(cat_picker.get("selected_officer_id", -1)) != int(cat_second.id)
+        or "0x08071468(0x1E)"
+        in tuple(dict(getattr(cat_fx.battle, "last_ai_ranged_trace_080266e8", {}) or {}).get("call_sequence", ()) or ())
+        or int(cat_fx.actor.battle_runtime_b16) != 0
+    ):
+        raise AssertionError(f"0x08026638 catapult picker/RNG order drifted: {cat_trace}")
+
+    naval_cat_fx = _new_fixture()
+    naval_cat_fx.battle.is_naval = True
+    _set_battle_result_work_bytes(naval_cat_fx, gate_state=0x40)
+    _place_unit(
+        naval_cat_fx.state,
+        naval_cat_fx.actor,
+        naval_cat_fx.actor_unit,
+        3,
+        5,
+        troops=3000,
+        unit_type=6,
+    )
+    _place_unit(
+        naval_cat_fx.state,
+        naval_cat_fx.target,
+        naval_cat_fx.target_unit,
+        6,
+        5,
+        troops=8000,
+        unit_type=1,
+    )
+    set_scratch(naval_cat_fx, int(naval_cat_fx.target.id))
+    naval_cat, naval_cat_actions, naval_cat_rng = call_wrapper(naval_cat_fx, ())
+    naval_cat_trace = dict(
+        getattr(naval_cat_fx.battle, "last_ai_catapult_trace_08026638", {}) or {}
+    )
+    if (
+        naval_cat
+        or naval_cat_actions
+        or naval_cat_rng.uppers
+        or str(naval_cat_trace.get("reason", "")) != "0x0802C560_rejected_candidate"
+        or str(dict(naval_cat_trace.get("availability_0802c560", {}) or {}).get("reason", ""))
+        != "naval_battle_forbidden"
+        or int(naval_cat_fx.actor.battle_runtime_b16) != 8
+    ):
+        raise AssertionError(
+            f"0x08026638 catapult availability failure invented a fallback: {naval_cat_trace}"
+        )
+
+    # Gate assault is the first catapult subaction when gate state <= 30.  Its
+    # nonzero return short-circuits before prepass/picker and consumes no remote
+    # wrapper RNG.  The callee's own behavior is covered by the gate audit.
+    gate_fx = _new_fixture()
+    _set_battle_result_work_bytes(gate_fx, gate_state=0x1E)
+    _place_unit(gate_fx.state, gate_fx.actor, gate_fx.actor_unit, 3, 5, troops=3000, unit_type=6)
+    _place_unit(gate_fx.state, gate_fx.target, gate_fx.target_unit, 6, 5, troops=8000, unit_type=1)
+    set_scratch(gate_fx, int(gate_fx.target.id))
+    original_gate = battle_loop_module._try_battle_ai_gate_assault_08026294
+    try:
+        battle_loop_module._try_battle_ai_gate_assault_08026294 = (
+            lambda *_args, **_kwargs: True
+        )
+        gate_applied, gate_actions, gate_rng = call_wrapper(gate_fx, ())
+    finally:
+        battle_loop_module._try_battle_ai_gate_assault_08026294 = original_gate
+    gate_trace = dict(getattr(gate_fx.battle, "last_ai_catapult_trace_08026638", {}) or {})
+    if (
+        not gate_applied
+        or gate_actions
+        or gate_rng.uppers
+        or str(gate_trace.get("reason", "")) != "gate_assault_consumed"
+        or "picker_08024898" in gate_trace
+        or getattr(gate_fx.battle, "last_ai_ranged_cell_prepass_0804e200", None) is not None
+    ):
+        raise AssertionError(f"0x08026638 gate short-circuit order drifted: {gate_trace}")
+
+    # A ranged failure is not terminal to 0x08026BA0.  Its caller proceeds to
+    # the next native subaction; this controlled lower move result proves the
+    # failure bridge without replacing the ranged wrapper under test.
+    continue_fx = _new_fixture()
+    _place_unit(continue_fx.state, continue_fx.actor, continue_fx.actor_unit, 5, 5, troops=1500, unit_type=2)
+    _place_unit(continue_fx.state, continue_fx.target, continue_fx.target_unit, 7, 5, troops=1500, unit_type=1)
+    set_scratch(continue_fx, int(continue_fx.target.id))
+    continue_rng = TrackingRng((0,))
+    original_loop_rng = battle_loop_module.rng
+    original_move = battle_loop_module._battle_ai_auto_move_executor_08030f44
+    battle_loop_module.rng = continue_rng
+    battle_loop_module._battle_ai_auto_move_executor_08030f44 = (
+        lambda *_args, **_kwargs: {"return_value": 1, "focused_move_consumer": True}
+    )
+    continue_actions: list[dict[str, Any]] = []
+    try:
+        continued = battle_loop_module._try_battle_ai_move_contact_08026ba0(
+            continue_fx.state,
+            continue_fx.battle,
+            continue_fx.actor,
+            continue_fx.actor_unit,
+            0,
+            1,
+            continue_actions,
+            ladder_name="DEF_TOP_LAST_WAIT_CHANCE",
+            ladder_addr=GBA_BATTLE_DEF_TOP_LAST_WAIT_CHANCE_ADDR,
+            target=continue_fx.target,
+            target_unit=continue_fx.target_unit,
+            tx=int(continue_fx.target_unit.x),
+            ty=int(continue_fx.target_unit.y),
+            dist=2,
+        )
+    finally:
+        battle_loop_module.rng = original_loop_rng
+        battle_loop_module._battle_ai_auto_move_executor_08030f44 = original_move
+    continue_trace = tuple(
+        dict(row)
+        for row in tuple(getattr(continue_fx.battle, "last_ai_move_contact_trace_08026ba0", ()) or ())
+    )
+    if (
+        not continued
+        or tuple(continue_rng.uppers) != (100,)
+        or len(continue_trace) < 2
+        or str(continue_trace[0].get("step", "")) != "0x080266E8_entry"
+        or bool(continue_trace[0].get("returned_nonzero", True))
+        or str(continue_trace[1].get("step", "")) != "early_0x08030F44_target"
+        or not bool(continue_trace[1].get("returned_nonzero", False))
+    ):
+        raise AssertionError(
+            f"0x080266E8 failure did not continue 0x08026BA0 ladder: {continue_trace}"
+        )
+
+    for packet in (
+        tie_picker,
+        floor_picker,
+        blocked_picker,
+        no_target_trace,
+        apply_trace,
+        fire_trace,
+        cat_trace,
+        naval_cat_trace,
+        gate_trace,
+    ):
+        _assert_no_true_pending("battle_ai_remote_ranged", packet)
 
 
 def audit_battle_ai_contact_relation_and_move_selector_0802cb60_08025bc0() -> None:
@@ -28120,6 +28671,10 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     (
         "battle_ai_candidate_argmax_08023b54_080248e4_08024a5c_08024acc",
         audit_battle_ai_candidate_argmax_08023b54_080248e4_08024a5c_08024acc,
+    ),
+    (
+        "battle_ai_remote_ranged_0802484c_08024898_080266e8",
+        audit_battle_ai_remote_ranged_0802484c_08024898_080266e8,
     ),
     (
         "battle_ai_contact_relation_and_move_selector_0802cb60_08025bc0",

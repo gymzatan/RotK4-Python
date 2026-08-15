@@ -838,14 +838,27 @@ actor 最大武力加 `rand(10)` 过滤，再以
 wrapper 的非相邻路径才调用 `chance(0x41)`；challenge 接受结果保持显式 UI 输入，
 不从玩家/COM 身份或属性推断。玩家目标列表与自动 scorer 已分离，缺少 target 时不
 自动 argmax。
+
+远程攻击组也已闭合。`0x0802484C/0x08024898` 都先把 selected 写入 EFFA、把
+`500` 写入 EFFC，再由 `0x0804E200` 按 ROM 固定表 `0x081E3780` 构造
+`0x0200F450+0x1DA` 的 28-byte cell bitset，最后把 `0x08023C55/0x08023CC5`
+callback 交给 `0x08023B54`。候选只来自预建 `0x020106A8`；弩兵分数为通过 cell gate
+且兵力不少于 500 时的 `u16 troops`，发石为 `u16(troops+10)`，共同采用严格大于更新、
+同分首项、零分不选。`0x080266E8` 的弩兵路径先执行 chance(30)：内部
+`rand(100)<30` 时直接返回失败且不构 bitset，继续时再按 actor-only
+`0x0802C31C` 分到普通弩射或火矢。`0x08026638` 发石路径没有该随机门，gate state
+不大于 30 时先试 `0x08026294`，未消费才 picker→`0x0802C560`→`0x0802B620`；
+海战拒绝和无目标均返回零，不改选 fallback。失败 picker 保留已经完成的 bitset 写，
+但不 action-end、不清 route-work、不写 runtime-A/battle global；成功后的伤害、目标
+runtime-B、readiness/bit-`0x80` 与 cost 均由三个原生 apply handler 所有。八个
+`0x080266E8` direct caller、两个 wrapper、两个 picker、两个 scorer、cell predicate/
+prepass 与 bitset helper 的完整 body/BL/callback-only 关系已由 ROM audit 固定；focused
+matrix 同时证明远程失败会继续 `0x08026BA0` 的下一原生 subaction。
+
 仍需继续精确确定：
 
-- 发石 `0x08024898 -> 0x08026638` 与弩射/火矢
-  `0x0802484C -> 0x080266E8` 的候选、评分、参数桥和失败返回。
 - 火计 `0x08024EC8 -> 0x0802709C(mode)`，以及落石、混乱、连环、伪报、
   同士讨、挑衅 picker 的候选顺序、scorer、tie-break 和失败返回。
-- 一斉、自动突击、自动单挑和 shared normal attack 的已闭合链只做上层 integration
-  parity，不重新发明或调查已闭合 scorer。
 - 撤退或最终决战的剩余上层 continuation。
 
 ### 移动与路线评分
@@ -907,8 +920,8 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 子系统，不能用这里的局部顺序省略非战争 COM planner、玩家命令、战争结算、日志、
 难度、UI/硬件、存档/RNG、音频和验证基础设施。
 
-战场内部先连续闭合远程/发石、火计与六个计略 picker，再处理其余 precontact
-movement、撤退、HCOM outer tail 和决战 continuation。Q09、shared attack、自动单挑和
+战场内部下一连续组是火计与六个计略 picker，之后处理其余 precontact movement、
+撤退、HCOM outer tail 和决战 continuation。远程/发石、Q09、shared attack、自动单挑和
 自动突击已经闭合，不再重复调查。
 
 Python target-slot 长期回归当前已完成六剧本 `216` 个月，五类

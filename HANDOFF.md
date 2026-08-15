@@ -72,7 +72,7 @@ git log -3 --oneline --decorate
 - `docs/REMAINING_BOUNDARIES.md` 是唯一剩余边界总账。任何工作开始前必须归入其中
   一个未勾选项；新发现先登记再实现，不得直接插入计划外闭合工作。
 - 总账的十二个工作域与“全 ROM 覆盖与未知边界消除”构成封闭上位集合。当前为
-  `107` 个开放、`19` 个已闭合验收项；未分类地址先作为覆盖审计的子项，只有证据证明
+  `103` 个开放、`24` 个已闭合验收项；未分类地址先作为覆盖审计的子项，只有证据证明
   分类错误时才先修正总账，不能临时增加总账之外的交付。
 - 非测试源码的字面 pending/显式未实现基线为 `80` 个 marker、`39` 个 owner；owner 与
   父边界的完整映射在总账“源码开放面与总账归属”一节，新增未登记或过时映射会使
@@ -373,6 +373,16 @@ move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
   都进入 normal；无目标/siege 返回 `0`，一斉/移动/normal 返回 `1`。真实 raw fixture
   固定 movement、normal、一斉各自下层的 runtime-B、route、damage、RNG 与 action-end
   ownership；wrapper 没有 generic cooperative fallback 或 route cleanup。
+- `0x0802484C/0x08024898 -> 0x08026638/0x080266E8` 远程攻击组已闭合：两个
+  picker/scorer、两个 wrapper、`0x0804E00C/0x0804E200` 与 bitset helper 的完整
+  body/BL/direct caller/callback-only 关系均进入 ROM audit。prepass 直接读取
+  `0x081E3780`，按 y/x 顺序写 current-battle work `+0x1DA` 的 28 bytes；候选只来自
+  `0x020106A8`。弩兵兵力不足 500 或 cell bit 为零时得零分，发石为
+  `u16(troops+10)`；共同严格首个最大值。弩兵在 prepass 前以 `rand(100)<30` 返回失败，
+  发石没有该门且先试 gate assault。无目标、海战发石或 availability reject 均不
+  fallback、不 action-end、不清 route-work；成功 apply 自己拥有伤害、runtime-B、
+  readiness/bit-`0x80`、cost 与后续 RNG。focused matrix 还固定失败后继续
+  `0x08026BA0` 下一 subaction。
 - `0x08026A84` 自动单挑 wrapper 及 `0x08024984 -> 0x08023EC4 -> 0x0802AA98`
   候选/评分链已闭合：四段完整 body hash、BL 顺序、direct caller/callback literal、
   门槛、linked-root 归一、区间评分、距离关系与两个可达 RNG 点已固定。
@@ -395,16 +405,18 @@ move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
 1. 八个非战争条件 surface 已闭合，不再重查；prefix-only diagnostic 和实际 caller
    未使用的 callback 拒绝不构成新工作包。
 2. 五个城市转属事件已闭合，不再重做 apply、RNG、policy slot 或局部日志。
-3. `0x0806632C/0x08069A9C/0x0806AA30/0x0807EFDC` 已闭合，不再重查；下一批从
-   总账选择其余年度/月度/生命周期或战场 COM 连续工作组，完成一组实现、回归、文档后
-   再统一提交推送。
+3. `0x0806632C/0x08069A9C/0x0806AA30/0x0807EFDC` 和远程/发石组已闭合，不再重查；
+   战场 COM 下一连续组是火计与六个计略 picker，之后再处理 precontact movement、撤退、
+   HCOM outer tail 与决战 continuation。也可从总账选择其他完整共享依赖组；完成一组实现、
+   回归、文档后再统一提交推送。
 
 `0x0805815C -> 0x08058064` 同一 saved-next root 的 live selector-family 重分派已闭合；
 `0x08022FA8` 根行动优先级、`0x08027B3C` wait/readiness、`0x08026BA0` enemy-side
 move/contact、friend-side `0x08026EC4`、escape `0x08025F30`、relocation `0x080260CC`
 、shared attack `0x08026944(flag)`、自动单挑链
 `0x08026A84 -> 0x08024984 -> 0x08023EC4 -> 0x0802AA98`、自动突击链
-`0x080267EC -> 0x08024934 -> 0x08023D2C -> 0x0802975C` 与三个通用 picker 也已闭合；
+`0x080267EC -> 0x08024934 -> 0x08023D2C -> 0x0802975C`、远程/发石链
+`0x0802484C/0x08024898 -> 0x08026638/0x080266E8` 与三个通用 picker 也已闭合；
 battle/round/mode 的剩余结束语义仍开放。
 当前局部闭合不等于完整战场 AI 已完成。
 
@@ -443,10 +455,14 @@ focused 0x08026A84/0x08024984/0x08023EC4/0x0802AA98:
 focused 0x080267EC/0x08024934/0x08023D2C/0x0802975C:
   full bodies, BL/callers/callback/literals, strict-first/zero-no-select, ratio clamp/head boost,
   12*trait RNG, EFB6/EFB7/F450 signed round gate, manual/COM split, apply ownership: OK
+focused 0x0802484C/0x08024898/0x08026638/0x080266E8/0x0804E00C/0x0804E200:
+  full bodies, BL/direct callers/callback-only/literals, 28-byte bitset, fixed table scan,
+  prebuilt candidate order, troop floor, strict-first/zero-no-select, bow chance(30),
+  ranged/fire-arrow/catapult RNG and apply ownership, native failure continuation: OK
 focused special-force auto diplomacy:
   synchronous BL/input chain, low-level no-early-apply, first/repeat/partial/wrong-force/wrong-RNG wait,
   atomic full resume, outer-planner single execution, TurnManager/GameLoop month stop/resume: OK
-battle gameplay audit: 113/113 OK
+battle gameplay audit: 114/114 OK
 war launch matrix audit: checked=210 OK
 strict save/schema regression: 4/4 OK
 four-language battle save/load audit: OK
@@ -459,7 +475,7 @@ gba_battle_ai_regression.py: OK
 source-only: OK
   py_compile=74/74, package import=74/74, entrypoints=19/19
   manifest=e46255d319b7a24504bbfeae963fbfadfd8db34b28a8b564b9b25fde05ba9bb7
-remaining-boundary ledger: open=107, closed=20, total=127
+remaining-boundary ledger: open=103, closed=24, total=127
 source pending ownership: markers=80, owners=39/39
 playthrough/RNG/WRAM/save payload: 4/4, 6/6, 6/6, 8/8 OK
 strategic_ai_audit.py: 231/231 OK
@@ -520,7 +536,7 @@ gba_monthly_target_planner_trace_audit.py:
 
 `gba_strict_verify.py` 全入口仍会在既有、与本轮无关的 smoke 前置条件失败：
 `battle_init_smoke()` 缺 `city_toboku/city_sanzoku`，`battle_contact_smoke()` 缺
-`0x0805C194` 所需 materialized linked-root id。不要把 113/113 focused/full gameplay
+`0x0805C194` 所需 materialized linked-root id。不要把 114/114 focused/full gameplay
 通过写成 strict smoke 全入口已通过，也不要在 smoke 中补默认城市字段或 linked root。
 
 ## 常用命令

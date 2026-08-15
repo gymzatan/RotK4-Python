@@ -108,7 +108,7 @@
 - direct xref、两张 jump table、callback literal、mode 指令和 formatter/presenter
   call window 均由 ROM audit 固定。
 - focused fixture 覆盖返回、RNG、raw/object/global 写回、失败短路和缺输入拒绝。
-- strategic full、battle `113/113`、source-only `19/19`、六剧本 72/216 个月回归通过，
+- strategic full、battle `114/114`、source-only `19/19`、六剧本 72/216 个月回归通过，
   RNG 与既有 manifest 均未漂移。
 
 排除项：
@@ -418,7 +418,7 @@ target-slot 声明范围。
 整部 ROM 的完整、可勾选剩余边界只维护在
 [`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md)。本节保留各子系统证据摘要，
 不能替代总账，也不能把旧 `post_boundary` 或 `boundary_count=0` 口径当成完成证明。
-总账当前为 `107` 个开放、`19` 个已闭合验收项，并以六条全 ROM 覆盖/未知消除门禁防止未分类区域成为计划外
+总账当前为 `103` 个开放、`24` 个已闭合验收项，并以六条全 ROM 覆盖/未知消除门禁防止未分类区域成为计划外
 工作。非测试源码当前 `80` 个字面 pending/显式未实现 marker 已归并为 `39` 个 owner，
 全部映射到总账父项并由 `gba_post_boundary_audit.py` 双向检查；详细清单和 owner 归属只维护在
 `docs/REMAINING_BOUNDARIES.md`。
@@ -996,6 +996,16 @@ surface 存在，faithful 公共路径不调用其中的非战争策略。
   `0x0804D658 -> 0x08025BC0` movement 和共同 `0x08028CF0` normal tail 执行。
   任何非零 movement return 都进入 normal；无目标/siege 零写，movement/normal/一斉
   的 route、damage、action-end 与 RNG 分别归下层 helper，wrapper 不 cleanup 或 fallback。
+- remote attack `0x0802484C/0x08024898 -> 0x08026638/0x080266E8` 已在声明范围内
+  闭合：两个 picker/scorer、两个 wrapper、`0x0804E00C/0x0804E200` 和五个 bitset
+  helper 的完整 body/BL/direct caller/callback-only 关系已锁定。prepass 直接读取固定
+  `0x081E3780`，按 y/x 顺序写 current-battle work `+0x1DA` 的 28 bytes；picker 只扫
+  `0x020106A8`，弩兵以 `u16 troops` 且兵力不少于 500 评分，发石以
+  `u16(troops+10)` 评分，共用严格首个最大值。弩兵先执行 `rand(100)<30` 的失败门，
+  发石没有该门且先试 gate assault；海战发石、无正分和 availability reject 均返回零，
+  不 fallback、不 action-end、不清 route-work。普通弩射/火矢/发石 apply 的伤害、
+  runtime-B、readiness/bit-`0x80` 与 RNG 各由原生 handler 所有；失败会继续调用者的
+  下一 root-ladder subaction。
 - shared auto duel `0x08026A84 -> 0x08024984 -> 0x08023EC4 -> 0x0802AA98`
   已在声明范围内闭合：wrapper/picker/scorer/helper 四段完整 body hash、33 个 BL、
   direct caller 和 scratch/threshold/callback/label literal 已锁定。`0x0802AA98` exact 为
@@ -1014,8 +1024,8 @@ surface 存在，faithful 公共路径不调用其中的非战争策略。
   raw slot 7 与 2C85C 七个 handler 已接入，但 primary 下层未因此整体闭合。
 - `0x080506E4` decisive-battle continuation、结果 presenter/side-switch 的完整上层
   结束语义；整个 `HCOM_SYORI` 尚未闭合。
-- 远程/发石与火计 wrapper 的 target selection、candidate order、tie-break、参数桥和
-  失败返回；一斉、自动突击、自动单挑、shared normal attack 的已闭合链不重查。
+- 火计 wrapper 的 target selection、candidate order、tie-break、参数桥和失败返回；
+  远程/发石、一斉、自动突击、自动单挑、shared normal attack 的已闭合链不重查。
 - 伪报、同士讨、落石、混乱、连环、挑衅六个计略 picker 的完整候选、scorer 和失败分流。
 - retreat、final battle 和下层 failed-action behavior；root wait/action-end 已闭合。
 - 准确 RNG 消耗和顺序。
@@ -1099,7 +1109,7 @@ surface 存在，faithful 公共路径不调用其中的非战争策略。
 - ROM-anchored strategic audit：`231/231`。active-war fixture 已提供 exact `0x1F8`
   bytes `0x0200F450` current-battle work；严格 `0x080969F0` 前置条件仍拒绝长度 `0`
   或短块，未用补零或 fallback 绕过。
-- ROM-anchored battle gameplay audit：`113/113`；candidate/move-contact fixture
+- ROM-anchored battle gameplay audit：`114/114`；candidate/move-contact fixture
   固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造顺序、评分、严格
   argmax 与零分返回，`0x0802CB60` siege projection，`0x08025BC0` 的 42-byte atlas、
   terrain/readiness/friend-enemy/RNG 次序、`0x08030F44` apply 差分，以及根 target
@@ -1273,7 +1283,7 @@ baseline；协作者仍必须在 `TASKS.md` 记录每轮实际结果。
 
 - 无 ROM/save/state/movie 扩展名和生成诊断目录。
 - CSV data audit 对 32 个 manifest entry 和全部六剧本通过。
-- battle gameplay `113/113`、四语言 battle UI、interactive flow 和
+- battle gameplay `114/114`、四语言 battle UI、interactive flow 和
   四语言 battle save/load audit 通过；全部 119 个 Python source 文件的 in-memory
   compile 通过；battle command-label regression 为 `34/34`，
   command-surface regression 为 `28/28`。

@@ -153,6 +153,7 @@ try:
         gba_battle_false_report_targets,
         gba_battle_fire_arrow_shell,
         gba_battle_apply_fire_arrow,
+        gba_battle_fire_arrow_availability,
         gba_battle_fire_arrow_targets,
         gba_battle_fire_clear_shell,
         gba_battle_fire_stratagem_shell,
@@ -170,6 +171,7 @@ try:
         gba_battle_ranged_or_bombard_attack_shell,
         gba_battle_apply_ranged_attack,
         gba_battle_apply_catapult_bombard,
+        gba_battle_catapult_availability,
         gba_battle_ranged_targets,
         gba_battle_rockfall_shell,
         gba_battle_rockfall_targets,
@@ -201,6 +203,7 @@ except Exception:  # pragma: no cover
         gba_battle_false_report_targets,
         gba_battle_fire_arrow_shell,
         gba_battle_apply_fire_arrow,
+        gba_battle_fire_arrow_availability,
         gba_battle_fire_arrow_targets,
         gba_battle_fire_clear_shell,
         gba_battle_fire_stratagem_shell,
@@ -218,6 +221,7 @@ except Exception:  # pragma: no cover
         gba_battle_ranged_or_bombard_attack_shell,
         gba_battle_apply_ranged_attack,
         gba_battle_apply_catapult_bombard,
+        gba_battle_catapult_availability,
         gba_battle_ranged_targets,
         gba_battle_rockfall_shell,
         gba_battle_rockfall_targets,
@@ -715,6 +719,18 @@ GBA_BATTLE_OFF_ZAKO_LAST_WAIT_CHANCE_ADDR = 0x080228F8
 GBA_BATTLE_SUP_OTHER_LAST_WAIT_CHANCE_ADDR = 0x08022A7C
 GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR = 0x08027960
 GBA_BATTLE_AUTO_RANGED_WRAPPER_ADDR = 0x080266E8
+GBA_BATTLE_AUTO_CATAPULT_WRAPPER_ADDR = 0x08026638
+GBA_BATTLE_AUTO_SHOOT_TARGET_PICKER_ADDR = 0x0802484C
+GBA_BATTLE_AUTO_CATAPULT_TARGET_PICKER_ADDR = 0x08024898
+GBA_BATTLE_AUTO_SHOOT_SCORE_CALLBACK_ADDR = 0x08023C54
+GBA_BATTLE_AUTO_CATAPULT_SCORE_CALLBACK_ADDR = 0x08023CC4
+GBA_BATTLE_RANGED_CELL_PREDICATE_ADDR = 0x0804E00C
+GBA_BATTLE_RANGED_CELL_PREPASS_ADDR = 0x0804E200
+GBA_BATTLE_RANGED_BITSET_CLEAR_ADDR = 0x0803F428
+GBA_BATTLE_RANGED_BITSET_TEST_ADDR = 0x0803F560
+GBA_BATTLE_RANGED_BITSET_WRITE_ADDR = 0x0803F5A4
+GBA_BATTLE_RANGED_BITSET_WORK_OFFSET = 0x1DA
+GBA_BATTLE_RANGED_BITSET_BYTE_COUNT = 28
 GBA_BATTLE_AUTO_APPEAR_BUSHOU_SELECTOR_ADDR = 0x080277E4
 GBA_BATTLE_AUTO_APPEAR_BUSHOU_APPLY_ADDR = 0x080273A8
 GBA_BATTLE_AUTO_APPEAR_BUSHOU_PRESENTER_ADDR = 0x080BF204
@@ -3739,20 +3755,207 @@ def _battle_ai_ladder_for_actor(
 
 
 def _try_battle_ai_ranged_080266e8(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
-    for action_key, catapult in (('catapult', True), ('ranged', False)):
-        if _try_battle_ai_target_command(
-            state, battle, actor, actor_unit, side, round_no, actions,
-            action_key=action_key,
-            target_builder=gba_battle_ranged_targets,
-            command_runner=gba_battle_ranged_or_bombard_attack_shell,
-            target_kwargs={'catapult': bool(catapult)},
-            command_kwargs={'catapult': bool(catapult)},
-            ladder_addr=ladder_addr,
-            ladder_name=ladder_name,
-            function_addr=GBA_BATTLE_AUTO_RANGED_WRAPPER_ADDR,
-        ):
-            return True
-    return False
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0:
+        raise ValueError('0x080266E8 requires a materialized 0x0200FA3C selected officer')
+    before = _battle_enemy_handler_state_snapshot(state, battle)
+    unit_type = _battle_ai_unit_type(actor, actor_unit)
+    trace: dict[str, Any] = {
+        'wrapper_addr': GBA_BATTLE_AUTO_RANGED_WRAPPER_ADDR,
+        'selected_officer_0200fa3c': int(actor_id) & 0xFFFF,
+        'selected_unit_type': int(unit_type),
+        'call_sequence': [],
+        'wrapper_direct_runtime_a_write_called': False,
+        'wrapper_direct_runtime_b_write_called': False,
+        'wrapper_direct_battle_global_write_called': False,
+        'wrapper_direct_route_work_cleanup_called': False,
+    }
+
+    def finish(return_value: int, reason: str) -> bool:
+        trace['return_value'] = int(return_value) & 0xFFFF
+        trace['reason'] = str(reason)
+        trace['state_diff'] = _battle_enemy_handler_snapshot_diff(
+            before,
+            _battle_enemy_handler_state_snapshot(state, battle),
+        )
+        battle.last_ai_ranged_trace_080266e8 = dict(trace)
+        return bool(int(return_value) != 0)
+
+    if unit_type == GBA_BATTLE_UNIT_CATAPULT:
+        catapult_trace: dict[str, Any] = {
+            'wrapper_addr': GBA_BATTLE_AUTO_CATAPULT_WRAPPER_ADDR,
+            'selected_officer_0200fa3c': int(actor_id) & 0xFFFF,
+            'call_sequence': ['0x0805BB40'],
+        }
+        trace['call_sequence'].extend(('0x0805BB40', '0x08026638'))
+        gate_state = int(_battle_ai_gate_state_0803eea8(battle)) & 0xFF
+        catapult_trace['gate_state_0803eea8'] = int(gate_state)
+        catapult_trace['call_sequence'].append('0x0803EEA8')
+        if gate_state <= 0x1E:
+            gate_consumed = _try_battle_ai_gate_assault_08026294(
+                state,
+                battle,
+                actor,
+                actor_unit,
+                side,
+                round_no,
+                actions,
+                ladder_name=ladder_name,
+                ladder_addr=ladder_addr,
+            )
+            catapult_trace['call_sequence'].append('0x08026294')
+            catapult_trace['gate_assault_returned_nonzero'] = bool(gate_consumed)
+            if gate_consumed:
+                catapult_trace['return_value'] = 1
+                catapult_trace['reason'] = 'gate_assault_consumed'
+                battle.last_ai_catapult_trace_08026638 = dict(catapult_trace)
+                trace['catapult_wrapper_08026638'] = dict(catapult_trace)
+                return finish(1, '0x08026638_gate_assault_consumed')
+
+        picker = _battle_ai_ranged_target_picker_0802484c_08024898(
+            state,
+            battle,
+            actor,
+            actor_unit,
+            catapult=True,
+        )
+        catapult_trace['call_sequence'].append('0x08024898')
+        catapult_trace['picker_08024898'] = dict(picker)
+        candidate_id = int(picker.get('selected_officer_id', 0xFFFF)) & 0xFFFF
+        catapult_trace['candidate_officer_id'] = int(candidate_id)
+        if candidate_id == 0xFFFF:
+            catapult_trace['return_value'] = 0
+            catapult_trace['reason'] = '0x08024898_no_positive_candidate'
+            battle.last_ai_catapult_trace_08026638 = dict(catapult_trace)
+            trace['catapult_wrapper_08026638'] = dict(catapult_trace)
+            return finish(0, '0x08026638_no_candidate')
+        candidate = _get_officer(state, candidate_id)
+        candidate_unit = _find_unit(battle, candidate_id)
+        if candidate is None or candidate_unit is None:
+            raise ValueError(f'0x08024898 selected unmaterialized target {candidate_id}')
+        availability = dict(
+            gba_battle_catapult_availability(state, actor_id, candidate_id)
+        )
+        relation_detail = dict(availability.get('distance_detail', {}) or {})
+        relation = int(availability.get('relation', 0xFFFF)) & 0xFFFF
+        availability.update({
+            'actor_officer_id': int(actor_id),
+            'target_officer_id': int(candidate_id),
+            'relation_0802cb60': int(relation),
+            'relation_detail': dict(relation_detail),
+        })
+        allowed = bool(availability.get('allowed', False))
+        catapult_trace['call_sequence'].extend(('0x0802CB60', '0x0802C560'))
+        catapult_trace['availability_0802c560'] = dict(availability)
+        if not allowed:
+            catapult_trace['return_value'] = 0
+            catapult_trace['reason'] = '0x0802C560_rejected_candidate'
+            battle.last_ai_catapult_trace_08026638 = dict(catapult_trace)
+            trace['catapult_wrapper_08026638'] = dict(catapult_trace)
+            return finish(0, '0x08026638_availability_zero')
+        applied = dict(gba_battle_apply_catapult_bombard(state, actor_id, candidate_id))
+        applied.update({
+            'gba_strategy_ladder_addr': int(ladder_addr),
+            'gba_strategy_ladder_name': str(ladder_name),
+            'gba_strategy_function_addr': GBA_BATTLE_AUTO_CATAPULT_WRAPPER_ADDR,
+            'battle_ai_action': 'catapult',
+            'preserved_label': 'TOUSEKI_ENEMY',
+            'preserved_label_rom_ptr': 0x080D97C8,
+            'picker_08024898': dict(picker),
+            'availability_0802c560': dict(availability),
+        })
+        catapult_trace['call_sequence'].extend(('0x08070924', '0x0802B620'))
+        _record_ai_command_action(
+            state,
+            battle,
+            actions,
+            round_no=round_no,
+            actor=actor,
+            actor_unit=actor_unit,
+            side=side,
+            action_key='catapult',
+            record=applied,
+        )
+        catapult_trace['apply_0802b620'] = dict(applied)
+        catapult_trace['return_value'] = 1
+        catapult_trace['reason'] = 'catapult_bombard_consumed'
+        battle.last_ai_catapult_trace_08026638 = dict(catapult_trace)
+        trace['catapult_wrapper_08026638'] = dict(catapult_trace)
+        return finish(1, '0x08026638_catapult_bombard_consumed')
+
+    trace['call_sequence'].append('0x0805BB40')
+    if unit_type not in (
+        GBA_BATTLE_UNIT_XBOW,
+        GBA_BATTLE_UNIT_STRONG_XBOW,
+        GBA_BATTLE_UNIT_AUTO_XBOW,
+    ):
+        return finish(0, 'selected_not_bow_family')
+    trace['call_sequence'].extend(('0x0805BA90', '0x0805BABC', '0x0805BAE8'))
+    ax, ay = _unit_xy(actor, actor_unit)
+    if not gba_battle_route_valid_cell(ax, ay):
+        raise ValueError(f'0x0805C470 selected officer {actor_id} has invalid battle coordinates')
+    actor_tag = int(gba_battle_low_code_at(_low_layer_for_battle(battle), ax, ay)) & 0x0F
+    trace['call_sequence'].append('0x0805C470')
+    trace['actor_terrain_tag_0805c470'] = int(actor_tag)
+    if actor_tag == 0x0F:
+        return finish(0, 'selected_terrain_tag_0x0f')
+    chance = _battle_ai_random_chance_08071468(0x1E)
+    trace['call_sequence'].append('0x08071468(0x1E)')
+    trace['ranged_skip_chance_08071468'] = dict(chance)
+    if bool(chance.get('passed', False)):
+        return finish(0, '0x08071468_0x1e_nonzero_skip')
+    picker = _battle_ai_ranged_target_picker_0802484c_08024898(
+        state,
+        battle,
+        actor,
+        actor_unit,
+        catapult=False,
+    )
+    trace['call_sequence'].append('0x0802484C')
+    trace['picker_0802484c'] = dict(picker)
+    candidate_id = int(picker.get('selected_officer_id', 0xFFFF)) & 0xFFFF
+    trace['candidate_officer_id'] = int(candidate_id)
+    if candidate_id == 0xFFFF:
+        return finish(0, '0x0802484c_no_positive_candidate')
+    candidate = _get_officer(state, candidate_id)
+    candidate_unit = _find_unit(battle, candidate_id)
+    if candidate is None or candidate_unit is None:
+        raise ValueError(f'0x0802484C selected unmaterialized target {candidate_id}')
+    fire_arrow = dict(gba_battle_fire_arrow_availability(state, actor_id))
+    trace['call_sequence'].extend(('0x08070924', '0x0802C31C'))
+    trace['fire_arrow_branch_0802c31c'] = dict(fire_arrow)
+    if bool(fire_arrow.get('allowed', False)):
+        applied = dict(gba_battle_apply_fire_arrow(state, actor_id, candidate_id))
+        action_key = 'fire_arrow'
+        apply_addr = 0x0802A8F0
+    else:
+        applied = dict(gba_battle_apply_ranged_attack(state, actor_id, candidate_id))
+        action_key = 'ranged'
+        apply_addr = 0x0802A538
+    applied.update({
+        'gba_strategy_ladder_addr': int(ladder_addr),
+        'gba_strategy_ladder_name': str(ladder_name),
+        'gba_strategy_function_addr': GBA_BATTLE_AUTO_RANGED_WRAPPER_ADDR,
+        'battle_ai_action': str(action_key),
+        'preserved_label': 'SHOOT_ENEMY',
+        'preserved_label_rom_ptr': 0x080D97E0,
+        'picker_0802484c': dict(picker),
+        'fire_arrow_branch_0802c31c': dict(fire_arrow),
+    })
+    trace['call_sequence'].append(f'0x{int(apply_addr):08X}')
+    _record_ai_command_action(
+        state,
+        battle,
+        actions,
+        round_no=round_no,
+        actor=actor,
+        actor_unit=actor_unit,
+        side=side,
+        action_key=action_key,
+        record=applied,
+    )
+    trace['apply'] = dict(applied)
+    return finish(1, f'{action_key}_consumed')
 
 
 def _try_battle_ai_fire_0802709c(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int, mode: int) -> bool:
@@ -13504,6 +13707,319 @@ def _battle_ai_generic_candidate_picker_08023b54(
     battle.ai_best_callback_score_0200efc8 = int(best_score)
     battle.ai_total_callback_score_0200fa42 = int(total_score)
     return result
+
+
+def _battle_ai_ranged_cell_predicate_0804e00c(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+    x: int,
+    y: int,
+    relation: int,
+) -> dict[str, Any]:
+    """Exact cell predicate consumed by ``0x0804E200``."""
+    x_i = int(x)
+    y_i = int(y)
+    relation_u8 = int(relation) & 0xFF
+    if not gba_battle_route_valid_cell(x_i, y_i):
+        return {
+            'predicate_addr': GBA_BATTLE_RANGED_CELL_PREDICATE_ADDR,
+            'allowed': False,
+            'reason': 'cell_out_of_bounds',
+            'x': int(x_i),
+            'y': int(y_i),
+            'relation_u8': int(relation_u8),
+        }
+    ax, ay = _unit_xy(actor, actor_unit)
+    if not gba_battle_route_valid_cell(ax, ay):
+        raise ValueError('0x0804E00C requires materialized actor coordinates')
+    unit_type = _battle_ai_unit_type(actor, actor_unit)
+    terrain_lo = int(gba_battle_low_code_at(_low_layer_for_battle(battle), x_i, y_i)) & 0x0F
+    actor_tag = int(gba_battle_low_code_at(_low_layer_for_battle(battle), ax, ay)) & 0x0F
+    height_delta = abs(
+        int(_height_metric_0803eda0(state, ax, ay))
+        - int(_height_metric_0803eda0(state, x_i, y_i))
+    ) & 0xFFFF
+
+    if unit_type == GBA_BATTLE_UNIT_CATAPULT:
+        if terrain_lo not in (0x0A, 0x0F):
+            allowed = 3 <= relation_u8 <= 6
+            return {
+                'predicate_addr': GBA_BATTLE_RANGED_CELL_PREDICATE_ADDR,
+                'branch': 'catapult_open_band',
+                'allowed': bool(allowed),
+                'reason': 'relation_3_6' if allowed else 'relation_outside_3_6',
+                'x': int(x_i),
+                'y': int(y_i),
+                'relation_u8': int(relation_u8),
+                'terrain_lo_0803ec88': int(terrain_lo),
+                'actor_tag_0805c470': int(actor_tag),
+                'height_delta_0803f3a0': int(height_delta),
+            }
+        relation_sq = (int(relation_u8) * int(relation_u8)) & 0xFFFF
+        height_sq = (int(height_delta) * int(height_delta)) & 0xFFFF
+        dist2 = (int(relation_sq) + int(height_sq)) & 0xFFFF
+        allowed = 9 < dist2 <= 0x62
+        return {
+            'predicate_addr': GBA_BATTLE_RANGED_CELL_PREDICATE_ADDR,
+            'branch': 'catapult_height_band',
+            'allowed': bool(allowed),
+            'reason': 'dist2_10_0x62' if allowed else 'dist2_outside_10_0x62',
+            'x': int(x_i),
+            'y': int(y_i),
+            'relation_u8': int(relation_u8),
+            'terrain_lo_0803ec88': int(terrain_lo),
+            'actor_tag_0805c470': int(actor_tag),
+            'height_delta_0803f3a0': int(height_delta),
+            'relation_sq_u16': int(relation_sq),
+            'height_sq_u16': int(height_sq),
+            'dist2_u16': int(dist2),
+        }
+
+    special_gate = int(_battle_ai_special_terrain_global_gate_0803f000(battle)) & 0xFFFF
+    same_band = (
+        (actor_tag == 0x0A and terrain_lo == 0x0A)
+        or (
+            actor_tag not in (0x0A, 0x0F)
+            and terrain_lo not in (0x0A, 0x0F)
+        )
+    )
+    if special_gate == 0 or same_band:
+        if unit_type in (GBA_BATTLE_UNIT_XBOW, GBA_BATTLE_UNIT_AUTO_XBOW):
+            allowed = relation_u8 <= 3
+            limit = 3
+        elif unit_type == GBA_BATTLE_UNIT_STRONG_XBOW:
+            allowed = relation_u8 <= 4
+            limit = 4
+        else:
+            allowed = False
+            limit = -1
+        return {
+            'predicate_addr': GBA_BATTLE_RANGED_CELL_PREDICATE_ADDR,
+            'branch': 'bow_same_band_leaf_0802c0c4',
+            'allowed': bool(allowed),
+            'reason': 'relation_within_unit_limit' if allowed else 'relation_outside_unit_limit',
+            'x': int(x_i),
+            'y': int(y_i),
+            'relation_u8': int(relation_u8),
+            'relation_limit': int(limit),
+            'terrain_lo_0803ec88': int(terrain_lo),
+            'actor_tag_0805c470': int(actor_tag),
+            'height_delta_0803f3a0': int(height_delta),
+            'special_gate_0803f000': int(special_gate),
+            'same_band': bool(same_band),
+            'leaf_addr': 0x0802C0C4,
+        }
+    relation_sq = (int(relation_u8) * int(relation_u8)) & 0xFFFF
+    height_sq = (int(height_delta) * int(height_delta)) & 0xFFFF
+    dist2 = (int(relation_sq) + int(height_sq)) & 0xFFFF
+    limit_by_type = {
+        GBA_BATTLE_UNIT_XBOW: 0x3D,
+        GBA_BATTLE_UNIT_STRONG_XBOW: 0x55,
+        GBA_BATTLE_UNIT_AUTO_XBOW: 0x48,
+    }
+    limit = int(limit_by_type.get(unit_type, -1))
+    allowed = limit >= 0 and dist2 <= limit
+    return {
+        'predicate_addr': GBA_BATTLE_RANGED_CELL_PREDICATE_ADDR,
+        'branch': 'bow_height_leaf_0802c138',
+        'allowed': bool(allowed),
+        'reason': 'dist2_within_unit_limit' if allowed else 'dist2_outside_unit_limit',
+        'x': int(x_i),
+        'y': int(y_i),
+        'relation_u8': int(relation_u8),
+        'terrain_lo_0803ec88': int(terrain_lo),
+        'actor_tag_0805c470': int(actor_tag),
+        'height_delta_0803f3a0': int(height_delta),
+        'relation_sq_u16': int(relation_sq),
+        'height_sq_u16': int(height_sq),
+        'dist2_u16': int(dist2),
+        'dist2_limit': int(limit),
+        'special_gate_0803f000': int(special_gate),
+        'same_band': bool(same_band),
+        'leaf_addr': 0x0802C138,
+    }
+
+
+def _battle_ai_ranged_cell_prepass_0804e200(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+) -> dict[str, Any]:
+    """Build and commit the exact 220-cell/28-byte ranged bitset."""
+    actor_id = int(getattr(actor, 'id', -1))
+    ax, ay = _unit_xy(actor, actor_unit)
+    if actor_id < 0 or not gba_battle_route_valid_cell(ax, ay):
+        raise ValueError('0x0804E200 requires a materialized actor and coordinates')
+    raw = getattr(battle, 'gba_current_battle_work_raw', b'')
+    if not isinstance(raw, (bytes, bytearray, memoryview)) or len(bytes(raw)) != 0x1F8:
+        raise ValueError('0x0804E200 requires exact 0x1F8-byte current-battle-work raw')
+    template_bytes = bytes(GBA_BATTLE_FIXED_DEPLOYMENT_TEMPLATE)
+    if len(template_bytes) != GBA_BATTLE_DEPLOYMENT_TEMPLATE_BYTE_COUNT:
+        raise ValueError('0x0804E200 requires the exact 0x081E3780 440-byte ROM table')
+    template = tuple(
+        int(template_bytes[index * 2]) | (int(template_bytes[index * 2 + 1]) << 8)
+        for index in range(GBA_BATTLE_CELL_COUNT)
+    )
+    bitset = bytearray(GBA_BATTLE_RANGED_BITSET_BYTE_COUNT)
+    accepted_cells: list[tuple[int, int]] = []
+    template_blocked_cells: list[tuple[int, int]] = []
+    predicate_branch_counts: dict[str, int] = {}
+    for y in range(GBA_BATTLE_HEIGHT):
+        for x in range(GBA_BATTLE_WIDTH):
+            cell_index = x + GBA_BATTLE_WIDTH * y
+            if int(template[cell_index]) != 0:
+                template_blocked_cells.append((int(x), int(y)))
+                continue
+            relation = int(gba_battle_hex_distance(ax, ay, x, y)) & 0xFFFF
+            detail = _battle_ai_ranged_cell_predicate_0804e00c(
+                state,
+                battle,
+                actor,
+                actor_unit,
+                x,
+                y,
+                relation,
+            )
+            branch = str(detail.get('branch', detail.get('reason', 'unknown')))
+            predicate_branch_counts[branch] = int(predicate_branch_counts.get(branch, 0)) + 1
+            if not bool(detail.get('allowed', False)):
+                continue
+            byte_index = cell_index >> 3
+            mask = 0x80 >> (cell_index & 7)
+            bitset[byte_index] |= mask
+            accepted_cells.append((int(x), int(y)))
+    work = bytearray(bytes(raw))
+    start = GBA_BATTLE_RANGED_BITSET_WORK_OFFSET
+    end = start + GBA_BATTLE_RANGED_BITSET_BYTE_COUNT
+    before_bitset = bytes(work[start:end])
+    work[start:end] = bytes(bitset)
+    battle.gba_current_battle_work_raw = bytes(work)
+    battle.ranged_cell_bitset_0200f62a = bytes(bitset)
+    detail = {
+        'prepass_addr': GBA_BATTLE_RANGED_CELL_PREPASS_ADDR,
+        'bitset_clear_addr': GBA_BATTLE_RANGED_BITSET_CLEAR_ADDR,
+        'bitset_write_addr': GBA_BATTLE_RANGED_BITSET_WRITE_ADDR,
+        'cell_predicate_addr': GBA_BATTLE_RANGED_CELL_PREDICATE_ADDR,
+        'template_addr': 0x081E3780,
+        'actor_officer_id': int(actor_id) & 0xFFFF,
+        'actor_xy_0805a738_0805a75c': (int(ax), int(ay)),
+        'scan_order': 'y_0_10_then_x_0_19',
+        'candidate_cell_count': int(len(accepted_cells)),
+        'accepted_cells': tuple(accepted_cells),
+        'template_blocked_cells': tuple(template_blocked_cells),
+        'predicate_branch_counts': dict(predicate_branch_counts),
+        'bitset_work_offset': int(start),
+        'bitset_before': bytes(before_bitset),
+        'bitset_after': bytes(bitset),
+        'changed_bitset_byte_offsets': tuple(
+            start + index
+            for index, pair in enumerate(zip(before_bitset, bitset))
+            if pair[0] != pair[1]
+        ),
+        'return_value_u8': int(len(accepted_cells)) & 0xFF,
+        'rng_calls': 0,
+    }
+    battle.last_ai_ranged_cell_prepass_0804e200 = dict(detail)
+    return dict(detail)
+
+
+def _battle_ai_ranged_target_picker_0802484c_08024898(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+    *,
+    catapult: bool,
+) -> dict[str, Any]:
+    """Exact ranged/catapult picker over the prebuilt ``0x020106A8`` list."""
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0:
+        raise ValueError('0x0802484C/0x08024898 requires a materialized actor')
+    picker_addr = (
+        GBA_BATTLE_AUTO_CATAPULT_TARGET_PICKER_ADDR
+        if bool(catapult)
+        else GBA_BATTLE_AUTO_SHOOT_TARGET_PICKER_ADDR
+    )
+    callback_addr = (
+        GBA_BATTLE_AUTO_CATAPULT_SCORE_CALLBACK_ADDR
+        if bool(catapult)
+        else GBA_BATTLE_AUTO_SHOOT_SCORE_CALLBACK_ADDR
+    )
+    battle.ai_ranged_scratch_0200effa = int(actor_id) & 0xFFFF
+    battle.ai_ranged_scratch_0200effc = 500
+    prepass = _battle_ai_ranged_cell_prepass_0804e200(
+        state,
+        battle,
+        actor,
+        actor_unit,
+    )
+    bitset = bytes(prepass['bitset_after'])
+
+    def scorer(candidate: Any, candidate_unit: Any | None) -> tuple[int, dict[str, Any]]:
+        candidate_id = int(getattr(candidate, 'id', -1))
+        x, y = _unit_xy(candidate, candidate_unit)
+        cell_bit = 0
+        if gba_battle_route_valid_cell(x, y):
+            cell_index = int(x) + GBA_BATTLE_WIDTH * int(y)
+            cell_bit = int(bitset[cell_index >> 3]) & (0x80 >> (cell_index & 7))
+        troops = int(_troops(candidate, candidate_unit)) & 0xFFFF
+        if cell_bit == 0:
+            score = 0
+            reason = '0x0803f560_cell_bit_clear'
+        elif bool(catapult):
+            score = (int(troops) + 10) & 0xFFFF
+            reason = '0x08023cc4_troops_plus_10_u16'
+        elif troops < 500:
+            score = 0
+            reason = '0x08023c54_troops_lt_0200effc_500'
+        else:
+            score = int(troops)
+            reason = '0x08023c54_runtime_b12_troops'
+        return int(score), {
+            'candidate_officer_id': int(candidate_id),
+            'candidate_xy_0805a738_0805a75c': (int(x), int(y)),
+            'cell_bit_0803f560': int(cell_bit),
+            'cell_bit_nonzero': bool(cell_bit != 0),
+            'target_runtime_b12_troops_0805acf8': int(troops),
+            'troop_floor_0200effc': 500,
+            'score_reason': str(reason),
+            'score_u16': int(score),
+        }
+
+    picked = _battle_ai_generic_candidate_picker_08023b54(
+        state,
+        battle,
+        int(callback_addr) | 1,
+        scorer,
+    )
+    trace = {
+        'picker_addr': int(picker_addr),
+        'callback_addr': int(callback_addr),
+        'scratch_officer_0200effa': int(actor_id) & 0xFFFF,
+        'scratch_floor_0200effc': 500,
+        'prepass_0804e200': dict(prepass),
+        'generic_picker_08023b54': dict(picked),
+        'selected_officer_id': int(picked.get('selected_officer_id', 0xFFFF)) & 0xFFFF,
+        'best_score_0200efc8': int(picked.get('best_score_0200efc8', 0)) & 0xFFFF,
+        'total_score_0200fa42': int(picked.get('total_score_0200fa42', 0)) & 0xFFFF,
+        'candidate_order_source': '0x020106A8_from_0x08023050_080408F4',
+        'tie_rule': 'strict_gt_first_max_wins_zero_never_selected',
+        'rng_calls': 0,
+        'call_sequence': (
+            'write_0x0200EFFA',
+            'write_0x0200EFFC_500',
+            '0x0804E200',
+            f'0x08023B54(callback=0x{int(callback_addr) | 1:08X})',
+        ),
+    }
+    if bool(catapult):
+        battle.last_ai_catapult_target_picker_08024898 = dict(trace)
+    else:
+        battle.last_ai_shoot_target_picker_0802484c = dict(trace)
+    return dict(trace)
 
 
 def _battle_ai_nearby_enemy_pressure_08024acc(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int) -> dict[str, Any]:

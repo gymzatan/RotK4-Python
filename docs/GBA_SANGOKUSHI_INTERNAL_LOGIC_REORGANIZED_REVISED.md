@@ -12630,12 +12630,18 @@ return score
           `ATACK_ENEMY_NORMAL`、调用 `0x08028CF0(current_selected,candidate)` 并返回 `1`
 
       - `0x0802484C(officer)` = auto `SHOOT_ENEMY` target picker
+        - ROM body `0x0802484C..0x08024898` SHA-256 =
+          `326c77b86f92cef41a0740178d2eb69e4ea90278ef0d0dd662f40ef3c35cbfe7`；
+          唯一 direct BL caller 是 `0x08026782`。
         - exact scratch write：
           - `0x0200EFFA = officer`
           - `0x0200EFFC = 500`
           - 先跑 `0x0804E200(officer)`
           - callback = `0x08023C55`
         - exact callback score core `0x08023C54(candidate)`：
+          - body `0x08023C54..0x08023CC4` SHA-256 =
+            `7f5c4d42b62b328574f3509533d3ad058375996934f11241f251ea9c729e6286`；
+            没有 direct BL caller，只能由函数指针 `0x08023C55` 回调。
 
 ```text
 (cx, cy) = get_unit_xy(candidate)
@@ -12651,12 +12657,18 @@ return troops
 
           - **shared ranged-cell prepass 之后，优先兵力最高且通过 `0x0803F560` spatial-fire gate 的 `SHOOT_ENEMY` target argmax；并且带 `500` 兵力 floor**
       - `0x08024898(officer)` = auto `TOUSEKI_ENEMY` target picker
+        - ROM body `0x08024898..0x080248E4` SHA-256 =
+          `765acc5b63a63cc564d4e7c1d44f69959ec3b4e39d4686b5cddeee60f2923bdb`；
+          唯一 direct BL caller 是 `0x0802667A`。
         - exact scratch write：
           - `0x0200EFFA = officer`
           - `0x0200EFFC = 500`
           - 同样先跑 `0x0804E200(officer)`
           - callback = `0x08023CC5`
         - exact callback score core `0x08023CC4(candidate)`：
+          - body `0x08023CC4..0x08023D2C` SHA-256 =
+            `ba16e516fb3ba5028d59331194b3a8cbdeaf47f3395a1e304e01f43c41b073c0`；
+            没有 direct BL caller，只能由函数指针 `0x08023CC5` 回调。
 
 ```text
 (cx, cy) = get_unit_xy(candidate)
@@ -12669,6 +12681,9 @@ return get_runtimeB_12(candidate) + 10
         - 也就是说：
             - **shared ranged-cell prepass 之后，按 `troops + 10` 做 argmax 的 auto `TOUSEKI_ENEMY` target picker；实际等价于偏向最高兵力的可轰击目标**
       - `0x08026638()` = shared auto `TOUSEKI_ENEMY` wrapper
+        - body `0x08026638..0x080266E8` SHA-256 =
+          `8b785f54b163101987366b9b7271f4cb9c03135fbe06a827b85793612a78d685`；
+          唯一 direct BL caller 是 `0x08026700`。
         - direct string xref 现在已锁到：
           - `0x080266D8 -> 0x080D97C8 = TOUSEKI_ENEMY`
         - exact flow：
@@ -12697,7 +12712,15 @@ return 1
 
         - 因而工程上最稳的读法是：
           - **发石车优先试 gate-assault；若未消费，再按 `0x08024898 -> 0x0802C560 -> 0x0802B620` 走 enemy catapult bombardment 的 shared auto wrapper**
+        - `0x08026638` 不调用 `0x08071468`；发石伤害本体才依次消费 `rand(40)` 与
+          cost `rand(3)`。`0x0802C560` 拒绝（包括海战）时返回 `0`，不 action-end、
+          不伤害目标，也不改选普通攻击或移动。
       - `0x080266E8()` = shared auto ranged-attack wrapper over `TOUSEKI_ENEMY / SHOOT_ENEMY`
+        - body `0x080266E8..0x080267EC` SHA-256 =
+          `e8aa41b10ac1a6b096ee8c948d89405dda469a6db790181d66b2d4aed70bf95d`。
+        - direct BL caller 完整集合：
+          `0x080224D2/0x08022674/0x080228B4/0x0802295A/0x08022AD4/`
+          `0x08026BAA/0x08026D60/0x08026F4C`。
         - direct string xref 现在已锁到：
           - `0x080267C4 -> 0x080D97E0 = SHOOT_ENEMY`
         - exact flow：
@@ -12713,7 +12736,7 @@ if !(0x0805BA90(selected) || 0x0805BABC(selected) || 0x0805BAE8(selected)):
 
 if 0x0805C470(selected) == 0x0F:
     return 0
-if rand(30) != 0:
+if 0x08071468(30) != 0:     # 内部消费 rand(100)，roll < 30 时返回 1
     return 0
 
 candidate = 0x0802484C(selected)
@@ -12731,6 +12754,16 @@ return 1
         - 这里的 `0x0802C31C(selected)` 已可直接借用前面 top-level `index 3` 的 exact availability：
           - `0x0805B820(selected) != 0 && !0x0803F000() && battle_work[0x0D] not in {3,4}`
           - **shared auto ranged-attack consumer：`発石車` 走 `TOUSEKI_ENEMY`，`弩兵 / 強弩 / 連弩` 则在 `火矢 / 通常弩射` 之间分流**
+        - 弩兵 RNG 的准确顺序：
+          - `roll = rand(100)`；`roll < 30` 时 wrapper 立即返回 `0`，不执行
+            `0x0804E200`，也不写 bitset。
+          - `roll >= 30` 才构造 bitset/选目标；普通弩射随后为 `rand(40), rand(3)`，
+            火矢随后为 `rand(40), rand(100), rand(3)`。
+        - picker 返回 `0xFFFF` 时，`0x0804E200` 已完成的 28-byte bitset 写入保留；
+          wrapper 返回 `0`，不写 runtime-A、不写 battle global、不清 route-work，且不调用
+          `0x0805C194`。非零 apply 的伤害、target runtime-B `+0x12`、actor linked-root
+          readiness/bit `0x80` action-end 与 cost 都由 `0x0802A538/0x0802A8F0/0x0802B620`
+          各自拥有；wrapper 自身只拥有候选、显示标签和返回短路。
       - `0x08024934(officer)` = auto `CHARGE_ENEMY` target picker
         - 唯一 direct BL caller 是 `0x0802680E`；success tail 会打印 preserved internal
           label `CHARGE_ENEMY` 并落到 `0x0802975C`
@@ -18400,6 +18433,12 @@ return 0x0802C138(officer, relation, height_delta)
       - `連弩 -> <= 0x48`
 
 - `0x0804E200(officer)` = shared ranged target-cell prepass / bitset builder
+  - body `0x0804E200..0x0804E304` SHA-256 =
+    `8e98c72bc3d1554626d7c51df4a758eb215d378113683bc4285e346fd2993113`；
+    direct BL callers 只有 `0x0802486E` 与 `0x080248BA`。
+  - cell predicate `0x0804E00C..0x0804E200` SHA-256 =
+    `a36044853ce208ce05afc3e87b997906ed5bc722b3feb6f70e4747a5697a9f52`；
+    唯一 direct BL caller 是 `0x0804E2A2`。
   - exact：
 
 ```text
@@ -18422,6 +18461,13 @@ return count
 ```
 
     - **把当前 actor 可轰击 / 可弩射的 battle cell 编成一张 220-cell bitset**
+    - `0x0804E20A` 的 literal 是固定 ROM 表 `0x081E3780`；扫描顺序严格为
+      `y=0..10` 外层、`x=0..19` 内层，非零 halfword 直接跳过。
+    - `0x0803F428` 清的是 current-battle work `0x0200F450 + 0x1DA` 开始的
+      `28` bytes，即 `0x0200F62A..0x0200F645`；`0x0803F5A4(x,y,1)` 以
+      `mask = 0x80 >> ((y*20+x)&7)` 写入，`0x0803F560` 用相同编码读取。
+    - prepass 和两个 picker 均不消费 RNG。prepass 的返回值是通过 cell 数截成 `u8`；
+      picker 仍只扫描 caller 已构造的 `0x020106A8` officer-id 表，不遍历全武将表。
 
   - `0x0804E200(officer)` 先构 `可射 / 可轰击 cell bitset`
   - callback 再只接受 `0x0803F560(cx, cy) != 0` 的 candidate
@@ -20722,7 +20768,7 @@ GBA ROM instead of Python-side procedural shells.
   根调度只接受 scratch `0x0200EFBE`，不再寻找最近敌军。focused raw diff 固定
   runtime-B `+0x0A/+0x0B/+0x16/+0x1A` 写入、runtime-A/global 不变与 route-work
   保留；friend-side `0x08026EC4` 双角色 wrapper 也已接入，ROM-anchored battle
-  gameplay 当前为 `113/113`。escape `0x08025F30` 也已执行原生
+  gameplay 当前为 `114/114`。escape `0x08025F30` 也已执行原生
   `0x08023A4C -> 0x0200EFD0 -> 0x080259EC -> 0x08030F44` 链，不再使用压力目标
   距离或 readiness refresh。current-cell `0x080260CC` 也已执行原生 calm/wind row、
   六项完整扫描、入口 readiness 返回、二次投影、`0x08030F44` 和失败后的
@@ -20735,7 +20781,7 @@ GBA ROM instead of Python-side procedural shells.
   strict-first argmax，wrapper 按 `EFB8`、move-context、`12*trait` chance、
   `EFC8`、cell-effect、`EFB6/EFB7/F450` 顺序短路，成功后只把
   `FA3C/candidate` 桥接给 `0x0802975C`。玩家手动突击要求显式目标，不复用 COM
-  scorer 或生成默认目标。ROM-anchored battle gameplay 当前为 `113/113`。
+  scorer 或生成默认目标。ROM-anchored battle gameplay 当前为 `114/114`。
 - 战场 COM 仍未整体闭合：其余攻击/计略 picker 和上层结束语义仍开放。无约束双单位
   TOP/TOP Q09 的零攻击已由 `0x08025BC0` 原生敌邻接数最小化解释：守方从 `(3,2)`
   移到 `(4,2)` 后，后续由 `0x08027B3C` 待机；这不是 friend wrapper 或缺失攻击

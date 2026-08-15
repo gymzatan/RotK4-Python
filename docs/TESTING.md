@@ -158,7 +158,7 @@ runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture �
 `0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
 100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
 occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
-当前 battle 结果为 `113/113`，strategic full entry 为 `231/231`。active-war fixture
+当前 battle 结果为 `114/114`，strategic full entry 为 `231/231`。active-war fixture
 已物化 exact `0x1F8` bytes `0x0200F450` current-battle work；严格实现仍拒绝长度 `0`
 或短块，不得补零掩盖。candidate/move-contact fixture
 新增固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造候选顺序、
@@ -674,7 +674,7 @@ python -S .\gba_battle_ai_regression.py
 focused fixture；不得只更新 expected output 来迎合无法解释的行为变化。
 当前实测为 cases `11/11`、scene actions `30`、scene attacks `1`、entries `6/6`，
 manifest `0c5b1385632abb90d353f3db28b43e5560c390bf217c71699023efc86e67db13`；
-完整 `battle_gameplay_audit.py` 为 `113/113`。战后结果还必须断言
+完整 `battle_gameplay_audit.py` 为 `114/114`。战后结果还必须断言
 `0x0804E304 -> 0x080BAE44` 的 22-entry init-work 清理和双 raw mirror 一致。
 
 ## Save 与 source regression
@@ -786,7 +786,7 @@ stage 前审查每个结果。
 python -S -c "import gba_post_boundary_audit as a; l=a.remaining_boundary_ledger_surface(); s=a.source_pending_marker_ownership_surface(); print(l['ok'], l['open_count'], l['closed_count'], l['total_count']); print(s['ok'], s['marker_count'], s['owner_count'], s['mapped_owner_count'], s['kind_counts'])"
 ```
 
-当前应得到总账 `True 113 11 124`，源码归属 `True 80 39 39`，marker 分类为
+当前应得到总账 `True 103 24 127`，源码归属 `True 80 39 39`，marker 分类为
 `literal_pending_true=74`、`not_implemented_error=6`。这里的通过只证明每个字面开放 owner
 已经登记，不证明父 gameplay/UI 边界闭合；删除或新增源码 marker 时必须同步修改总账，
 不能靠排除源码文件或改名绕过。

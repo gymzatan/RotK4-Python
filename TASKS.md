@@ -30,19 +30,21 @@
 
 ## 当前迭代
 
-- live 月度根固定尾 `0x08062F62 -> 0x0807EFDC` 已闭合。它严格执行
-  `0x0807DC68 -> 0x0807DCF8 -> 0x0807DE8C -> 0x0807EF60 -> 0x0806E2F0(0)`；
-  四组特殊事件的日期、profile 表、显式玩家选择、RNG、raw/object/global 写回、失败支和
-  玩家可见结果均有 ROM audit 与 focused fixture。
-- live 顺序已固定为季度根→一月年度根→每月固定尾；六剧本 72/216 个月回归继续保持
-  RNG `166682/436510`，target-slot 五类 invariant 为零。source-only 为 `74/74` 编译和
-  package import、`19/19` 安全入口；本轮新增脚本造成的清单 hash 漂移已按文件差集校正。
-  600 个月 full-game 已改为 outcome 回归：`completed=0/6` 时仍以 summary/trace/snapshot/
-  RNG `5/5` 通过，不把内置 COM 未按期统一误报为复刻失败。
-- 下一连续工作组从总账领取一月根以外的年度经济、税收、粮收、灾害、其他特殊事件，
-  或与它们共享状态的 timed-task/商人市场/势力生命周期整组。不得重新调查固定尾，也不得
-  因 `com_builtin` 未按期统一而发明中立城 fallback；其正确性只以同初态、同 RNG 的 ROM
-  决策、状态与 RNG 顺序对等验收。
+- 本次连续工作组已完整闭合战场 COM 远程攻击：`0x08024898 -> 0x08026638` 发石、
+  `0x0802484C -> 0x080266E8` 弩射/火矢，以及普通攻击、一斉、自动突击、自动单挑、
+  攻门在 root-ladder 上层的候选失败继续和成功消费短路。总账四项一起验收，没有按单个
+  helper 分拆提交。
+- 直接证据覆盖完整 ROM body/hash、direct caller/callee、callback-only scorer、
+  `0x0804E200` 固定表 prepass、`0x0803F560` cell gate、`0x020106A8` 候选顺序、严格
+  同分/零分行为、28-byte current-battle work 写入、准确 RNG 顺序、apply ownership、
+  action-end 和失败后继续 ladder。实现没有遍历全武将表，也没有添加目标、命令或资源 fallback。
+- 本轮实际通过 battle gameplay `114/114`、battle AI `11/11`、source-only `19/19`、
+  package `4/4`；post-boundary 只报告本地缺少 `resource_02D.bin` 引起的既有两项错误，
+  总账为开放 `103`、闭合 `24`、总计 `127`。
+- 下一连续工作组是火计 `0x08024EC8 -> 0x0802709C(mode)` 与伪报、同士讨、落石、
+  混乱、连环、挑衅六个计略 picker。必须整组取得候选顺序、scorer、同分、RNG、参数桥、
+  apply/失败返回和 root-ladder integration 证据，再做 focused、广泛回归和一次批量提交；
+  不重查本轮已闭合的远程、发石和 shared attack 链。
 
 ## 协作仓库状态
 
@@ -619,7 +621,7 @@ fixture，否则不得把完整矩阵提交到源码仓库。
 
 ```text
 strategic AI focused audit: 231/231 OK
-battle gameplay audit: 113/113 OK
+battle gameplay audit: 114/114 OK
 battle AI regression: cases=11/11, scene_actions=30, attacks=1, entries=6/6
 monthly emulator target-planner trace: OK, planner_calls=27, RNG_calls=56, stale_attack_slot_clears=8, mismatches=0
 annual event ROM audit: six root BLs, three month-root BLs, four death/succession bodies, eight death-chain BLs and six scenario tables OK
@@ -633,7 +635,7 @@ battle UI/interactive/save-load audits: four languages OK; fire-stratagem fixtur
 source-only: scripts=74, py_compile=74/74, package_import=74/74, entrypoints=19/19, manifest=e46255d319b7a24504bbfeae963fbfadfd8db34b28a8b564b9b25fde05ba9bb7
 package reproducibility: expected=4/4, scripts=74; dynamic manifest/zip hash use the final pre-push run
 derived source baselines: playthrough=4/4, RNG=6/6, WRAM=6/6, save_payload=8/8
-remaining-boundary ledger: open=107, closed=20, total=127; source pending markers=80, owners=39
+remaining-boundary ledger: open=103, closed=24, total=127; source pending markers=80, owners=39
 full-game outcome regression: ok=True, completed=0/6, expected=5/5, max_months=600, manifest=4f3c59eb1711928f627656a1ca272344bf08a852103a6284462feab1ada7a9fb
 post-boundary audit: FAILED, issues=2, warnings=0; both are local resource_02D.bin fallout, source-only remains 19/19
 ```
