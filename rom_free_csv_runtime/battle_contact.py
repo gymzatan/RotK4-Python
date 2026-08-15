@@ -5089,9 +5089,7 @@ def gba_battle_taunt_auto_score(state: Any, actor_id: int, target_id: int) -> di
     soft_trait = _max_soft_persuasion_trait_on_unit(state, target)
     core = (int(target_int) // 3) + 10 * int(soft_trait)
     score = 0 if core > 100 else max(0, 100 - core)
-    prefilter_roll = _rand(100)
-    prefilter_pass = prefilter_roll < max(1, int(score))
-    return {'ok': True, 'score': int(score), 'core': int(core), 'target_max_effective_int': int(target_int), 'target_max_soft_trait': int(soft_trait), 'target_gate': gate, 'auto_picker_addr': GBA_BATTLE_TAUNT_AUTO_PICKER_ADDR, 'score_callback_addr': GBA_BATTLE_TAUNT_AUTO_SCORE_CALLBACK_ADDR, 'shared_prefilter_addr': GBA_BATTLE_TAUNT_SHARED_PREFILTER_ADDR, 'prefilter_roll': int(prefilter_roll), 'prefilter_pass': bool(prefilter_pass), 'native_0x08024F50_prefilter_rng_pending': False}
+    return {'ok': True, 'score': int(score), 'core': int(core), 'target_max_effective_int': int(target_int), 'target_max_soft_trait': int(soft_trait), 'target_gate': gate, 'auto_picker_addr': GBA_BATTLE_TAUNT_AUTO_PICKER_ADDR, 'score_callback_addr': GBA_BATTLE_TAUNT_AUTO_SCORE_CALLBACK_ADDR, 'callback_rng_draw_count': 0, 'native_0x08024F50_prefilter_rng_pending': False}
 
 
 def gba_battle_taunt_targets(state: Any, actor_id: int) -> dict[str, Any]:
@@ -7540,8 +7538,11 @@ def gba_battle_rockfall_downhill_dirs(state: Any, x: int, y: int) -> dict[str, A
         return {'ok': False, 'reason': 'cell_invalid', 'dirs': (), 'downhill_dir_builder_addr': GBA_BATTLE_ROCKFALL_DOWNHILL_DIR_BUILDER_ADDR}
     low = _low_layer(state)
     current_hi = _terrain_hi_at(state, x_i, y_i)
+    seed_before = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    direction_order = gba_battle_route_direction_order(rng)
+    seed_after_shuffle = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
     out: list[dict[str, Any]] = []
-    for dir_code in (1, 2, 3, 4, 5, 6):
+    for dir_code in direction_order:
         proj = gba_battle_project_neighbor(low, x_i, y_i, dir_code, mode=0)
         if not bool(proj.get('ok', False)):
             continue
@@ -7561,6 +7562,10 @@ def gba_battle_rockfall_downhill_dirs(state: Any, x: int, y: int) -> dict[str, A
         'x': x_i,
         'y': y_i,
         'current_hi': current_hi,
+        'direction_order_0802e0d4': tuple(int(v) for v in direction_order),
+        'direction_shuffle_rng_draw_count': 20,
+        'rng_seed_before_direction_shuffle': seed_before,
+        'rng_seed_after_direction_shuffle': seed_after_shuffle,
         'dirs': tuple(out),
         'count': len(out),
         'downhill_dir_builder_addr': GBA_BATTLE_ROCKFALL_DOWNHILL_DIR_BUILDER_ADDR,
@@ -7800,9 +7805,20 @@ def gba_battle_rockfall_availability(state: Any, actor_id: int) -> dict[str, Any
     }
 
 
-def gba_battle_rockfall_cell_allowed(state: Any, actor_id: int, target_x: int, target_y: int) -> dict[str, Any]:
+def gba_battle_rockfall_cell_allowed(
+    state: Any,
+    actor_id: int,
+    target_x: int,
+    target_y: int,
+    *,
+    prebuilt_availability: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     """Modeled 落石 clicked-cell/direction predicate over ``0x0200FD90``."""
-    av = gba_battle_rockfall_availability(state, int(actor_id))
+    av = (
+        dict(prebuilt_availability)
+        if isinstance(prebuilt_availability, Mapping)
+        else gba_battle_rockfall_availability(state, int(actor_id))
+    )
     if not bool(av.get('allowed', False)):
         return {'ok': bool(av.get('ok', False)), 'allowed': False, 'reason': str(av.get('reason', 'availability_failed')), 'availability': av, 'dir_test_addr': GBA_BATTLE_ROCKFALL_DIR_TEST_ADDR}
     rel = _raw_geometric_direction_to_cell(state, int(actor_id), int(target_x), int(target_y))
@@ -8128,10 +8144,8 @@ def _rockfall_find_branch2_target_cell(state: Any, start_x: int, start_y: int) -
         dirs = tuple(dict(v) for v in tuple(down.get('dirs', ()) or ()))
         if not dirs:
             break
-        # Native direction worklist is shuffled; choose the steepest known drop,
-        # then lower dir code for deterministic CLI behaviour.
-        best = max(dirs, key=lambda d: (int(d.get('height_delta', 0) or 0), -int(d.get('dir', 0) or 0)))
-        cur_x, cur_y = int(best.get('x', cur_x)), int(best.get('y', cur_y))
+        first = dirs[0]
+        cur_x, cur_y = int(first.get('x', cur_x)), int(first.get('y', cur_y))
     return {'ok': False, 'reason': 'no_target_in_downhill_continuation', 'x': cur_x, 'y': cur_y, 'trace': tuple(trace)}
 
 
@@ -8174,12 +8188,25 @@ def _rockfall_damage_target(state: Any, actor: Any, target: Any, target_unit: An
     }
 
 
-def gba_battle_apply_rockfall(state: Any, actor_id: int, target_x: int, target_y: int) -> dict[str, Any]:
+def gba_battle_apply_rockfall(
+    state: Any,
+    actor_id: int,
+    target_x: int,
+    target_y: int,
+    *,
+    prebuilt_availability: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     """Apply the modeled ``0x080549A0`` 落石 branch dispatcher."""
     actor = _find_officer(state, int(actor_id))
     if actor is None:
         return GbaBattleRockfallRecord(False, 'rockfall_0x08054A48', int(actor_id), '').as_dict() | {'blocked_reason': 'actor_not_found'}
-    allowed = gba_battle_rockfall_cell_allowed(state, int(actor_id), int(target_x), int(target_y))
+    allowed = gba_battle_rockfall_cell_allowed(
+        state,
+        int(actor_id),
+        int(target_x),
+        int(target_y),
+        prebuilt_availability=prebuilt_availability,
+    )
     if not bool(allowed.get('allowed', False)):
         return GbaBattleRockfallRecord(
             ok=False,

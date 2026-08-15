@@ -72,7 +72,7 @@ git log -3 --oneline --decorate
 - `docs/REMAINING_BOUNDARIES.md` 是唯一剩余边界总账。任何工作开始前必须归入其中
   一个未勾选项；新发现先登记再实现，不得直接插入计划外闭合工作。
 - 总账的十二个工作域与“全 ROM 覆盖与未知边界消除”构成封闭上位集合。当前为
-  `103` 个开放、`24` 个已闭合验收项；未分类地址先作为覆盖审计的子项，只有证据证明
+  `95` 个开放、`32` 个已闭合验收项；未分类地址先作为覆盖审计的子项，只有证据证明
   分类错误时才先修正总账，不能临时增加总账之外的交付。
 - 非测试源码的字面 pending/显式未实现基线为 `80` 个 marker、`39` 个 owner；owner 与
   父边界的完整映射在总账“源码开放面与总账归属”一节，新增未登记或过时映射会使
@@ -221,10 +221,10 @@ surface 均已闭合。八项为 `0x080109B0/0x08018798/0x080942D4/0x0800DB3C/
 重新拆开、重复调查或恢复默认选择。
 
 下一连续工作组必须从总账领取共享依赖组。就当前依赖顺序，优先选择其余年度/月度事件与
-剩余势力生命周期，或按总账整组推进战场 COM 的 ranged/fire/计略/移动撤退/outer tail；
+剩余势力生命周期，或按总账整组推进战场 COM 的移动撤退/outer tail；
 不要把一个 helper 当作单独交付，也不要重查 `0x0807EFDC`。
 
-战场后续也必须按总账中的 ranged、fire、六个 trick picker、precontact movement、撤退、
+战场后续也必须按总账中的 precontact movement、撤退、
 HCOM outer tail 和 `0x080506E4` 决战 continuation 工作组连续推进，不再以“一个 picker +
 一次打包”作为单轮交付。任何边界都不得恢复默认目标、默认攻击、wait-to-attack 或其他
 自建 fallback。
@@ -235,7 +235,8 @@ HCOM outer tail 和 `0x080506E4` 决战 continuation 工作组连续推进，不
 move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
 `0x080248E4/0x08024A5C/0x08024ACC`、`0x080260CC`、`0x08026944(flag=0/1)`、
 `0x08026A84/0x08024984/0x08023EC4/0x0802AA98`、
-`0x080267EC/0x08024934/0x08023D2C/0x0802975C`、E788、决斗结果桥
+`0x080267EC/0x08024934/0x08023D2C/0x0802975C`、远程/发石、火计、六计略
+picker 与 `0x08027960`、E788、决斗结果桥
 或 DBFC 下层；也不要恢复最近敌军、固定一步、hex-distance 目标替代或普通攻击 fallback。
 
 当前已闭合的相邻边界：
@@ -383,6 +384,16 @@ move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
   fallback、不 action-end、不清 route-work；成功 apply 自己拥有伤害、runtime-B、
   readiness/bit-`0x80`、cost 与后续 RNG。focused matrix 还固定失败后继续
   `0x08026BA0` 下一 subaction。
+- 火计与 enemy-trick group 已闭合：`0x08024EC8/0x08024454 -> 0x0802709C(mode)`、
+  `0x080251FC/0x08025028/0x08025340/0x080250C4/0x08025160/0x0802528C` 和
+  `0x08027960` 已直接接入。六个 unit picker 只扫预建 `0x020106A8`，落石只扫
+  `0x08053E04` direction scratch；失败 sentinel 继续下一项，首个成功 apply 短路。
+  `0x08053224` propagated list、`0x08052D90` 双零 gate、`0x08056388` 独立双 head、
+  `0x0805CB4C/0x080564B0` owner/target gate、挑衅 EFFC 覆盖与 callback 零 RNG 已固定。
+  落石 picker/downhill builder 各消费 `20 * rand(6)`，`0x080549A0` 复用 availability
+  scratch 而不重新构表。focused audit 固定 `28` 段 ROM body hash、火计相等阈值和
+  direct apply、全部优先级及无目标 runtime-A/B/global/route 零写；旧 generic
+  target-builder/entry-gate 代替物已删除。
 - `0x08026A84` 自动单挑 wrapper 及 `0x08024984 -> 0x08023EC4 -> 0x0802AA98`
   候选/评分链已闭合：四段完整 body hash、BL 顺序、direct caller/callback literal、
   门槛、linked-root 归一、区间评分、距离关系与两个可达 RNG 点已固定。
@@ -405,10 +416,11 @@ move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
 1. 八个非战争条件 surface 已闭合，不再重查；prefix-only diagnostic 和实际 caller
    未使用的 callback 拒绝不构成新工作包。
 2. 五个城市转属事件已闭合，不再重做 apply、RNG、policy slot 或局部日志。
-3. `0x0806632C/0x08069A9C/0x0806AA30/0x0807EFDC` 和远程/发石组已闭合，不再重查；
-   战场 COM 下一连续组是火计与六个计略 picker，之后再处理 precontact movement、撤退、
-   HCOM outer tail 与决战 continuation。也可从总账选择其他完整共享依赖组；完成一组实现、
-   回归、文档后再统一提交推送。
+3. `0x0806632C/0x08069A9C/0x0806AA30/0x0807EFDC`、远程/发石、火计与六个计略
+   picker 已闭合，不再重查。战场 COM 下一连续组是五个 precontact movement wrapper，
+   必须连 reachable-cell work、objective/distance、地形/occupancy/无路径、各自 tie/RNG
+   和失败返回一起处理；之后再收口撤退、HCOM outer tail 与决战 continuation。也可从总账
+   选择其他完整共享依赖组；完成一组实现、回归、文档后再统一提交推送。
 
 `0x0805815C -> 0x08058064` 同一 saved-next root 的 live selector-family 重分派已闭合；
 `0x08022FA8` 根行动优先级、`0x08027B3C` wait/readiness、`0x08026BA0` enemy-side
@@ -416,7 +428,8 @@ move/contact、friend-side `0x08026EC4`、escape `0x08025F30`、relocation `0x08
 、shared attack `0x08026944(flag)`、自动单挑链
 `0x08026A84 -> 0x08024984 -> 0x08023EC4 -> 0x0802AA98`、自动突击链
 `0x080267EC -> 0x08024934 -> 0x08023D2C -> 0x0802975C`、远程/发石链
-`0x0802484C/0x08024898 -> 0x08026638/0x080266E8` 与三个通用 picker 也已闭合；
+`0x0802484C/0x08024898 -> 0x08026638/0x080266E8`、火计、六计略 picker 与三个
+通用 picker 也已闭合；
 battle/round/mode 的剩余结束语义仍开放。
 当前局部闭合不等于完整战场 AI 已完成。
 
@@ -459,25 +472,32 @@ focused 0x0802484C/0x08024898/0x08026638/0x080266E8/0x0804E00C/0x0804E200:
   full bodies, BL/direct callers/callback-only/literals, 28-byte bitset, fixed table scan,
   prebuilt candidate order, troop floor, strict-first/zero-no-select, bow chance(30),
   ranged/fire-arrow/catapult RNG and apply ownership, native failure continuation: OK
+focused 0x08024EC8/0x08024454/0x0802709C + six trick pickers/0x08027960:
+  28 ROM bodies, prebuilt candidate order, shared score/prefilter, strict-first/zero-no-select,
+  fire direct/fallback, false-report/friendly-fire/confusion/chain/taunt parameter bridges,
+  rockfall dual 20-draw shuffles, root priority and no-target state/RNG diff: OK
 focused special-force auto diplomacy:
   synchronous BL/input chain, low-level no-early-apply, first/repeat/partial/wrong-force/wrong-RNG wait,
   atomic full resume, outer-planner single execution, TurnManager/GameLoop month stop/resume: OK
-battle gameplay audit: 114/114 OK
+battle gameplay audit: 115/115 OK
 war launch matrix audit: checked=210 OK
 strict save/schema regression: 4/4 OK
 four-language battle save/load audit: OK
 four-language battle interactive flow audit: OK
 package reproducibility regression: 4/4 OK
-  scripts=74; dynamic zip size/hash use the final pre-push run
+  scripts=74, zip_size=3363663
+  zip_sha256=f4c39f9bf795b6d41369b4e52ab686e0e34799131c0c2c353f77718dacbcaf11
+  manifest=f576f529fdabfdb1ec33413d24f36ca53f45798e887cbe6fb9061aaafd8c0ab9
 gba_battle_ai_regression.py: OK
   command cases=11/11, scene actions=30, attacks=1
-  expected entries=6/6, manifest=0c5b1385632abb90d353f3db28b43e5560c390bf217c71699023efc86e67db13
+  expected entries=6/6, manifest=23f2984010de6c931b6a36be1858cfd973e868a282230835b655eb8c7e55ccc9
 source-only: OK
   py_compile=74/74, package import=74/74, entrypoints=19/19
   manifest=e46255d319b7a24504bbfeae963fbfadfd8db34b28a8b564b9b25fde05ba9bb7
-remaining-boundary ledger: open=103, closed=24, total=127
+remaining-boundary ledger: open=95, closed=32, total=127
 source pending ownership: markers=80, owners=39/39
 playthrough/RNG/WRAM/save payload: 4/4, 6/6, 6/6, 8/8 OK
+  RNG manifest=afcddc8e189d9aa99a08c62c91c381818cceb904083ab706b6cc5084328ae299
 strategic_ai_audit.py: 231/231 OK
 gba_annual_event_rom_audit.py: root/month/death BLs, function hashes and six scenario tables OK
 gba_annual_event_regression.py: 7/7 OK, six scenarios and 180 January roots
@@ -505,12 +525,12 @@ regression 的连带影响。source-only 子进程已隔离父进程的两类资
 继续前停止，当前不能写成四语言战争入口全绿；后续按 fresh weather seed producer 边界
 单独调查，不得直接清 pending marker 或补默认天气。
 
-最近仍有效的长期战略 baseline：
+当前长期战略验证状态：
 
 ```text
 gba_turn_regression.py --forbid-rom:
-  scenarios=6, months=72, manifest=5/5, RNG calls=166682
-  manifest=aadb7dc7f3963dba0a103da1087323f98996ebb4ca5533afb4c5d4e971324808
+  scenarios=6, months=72, manifest=5/5, RNG calls=166955
+  manifest=44141b302b2cc336e11c9822e95829c20461c0bad18e7e03ebc5dcae0845f039
 
 gba_turn_regression.py --target-slots:
   scenarios=6, months=216, manifest=4/4,
@@ -519,9 +539,10 @@ gba_turn_regression.py --target-slots:
   manifest=d558de26f986129d4c6d96f072cd9f4093bb9a389bbac097deaf3ec74f9a6bbd
 
 gba_turn_regression.py --full-game --forbid-rom:
-  ok=True, completed=0/6, expected=5/5, max_months=600
-  owned/neutral=7/36, 6/37, 11/32, 28/15, 11/32, 23/20
-  manifest=4f3c59eb1711928f627656a1ca272344bf08a852103a6284462feab1ada7a9fb
+  ok=False, completed=0/6, expected=0/5, max_months=600
+  owned/neutral=7/36, 6/37, 11/32, 0/43, 11/32, 23/20
+  manifest=4efbb71fb2cc095bbe5de7147b01df2b454c115a85e9862043946a6158da2bb8
+  expected 基线保持不变，等待同初态/同 RNG 的 ROM 对照定位首次分歧
 
 gba_monthly_target_planner_trace_audit.py:
   two identical BizHawk captures, planner=27, RNG=56, stale clears=8, mismatches=0
@@ -536,7 +557,7 @@ gba_monthly_target_planner_trace_audit.py:
 
 `gba_strict_verify.py` 全入口仍会在既有、与本轮无关的 smoke 前置条件失败：
 `battle_init_smoke()` 缺 `city_toboku/city_sanzoku`，`battle_contact_smoke()` 缺
-`0x0805C194` 所需 materialized linked-root id。不要把 114/114 focused/full gameplay
+`0x0805C194` 所需 materialized linked-root id。不要把 115/115 focused/full gameplay
 通过写成 strict smoke 全入口已通过，也不要在 smoke 中补默认城市字段或 linked root。
 
 ## 常用命令

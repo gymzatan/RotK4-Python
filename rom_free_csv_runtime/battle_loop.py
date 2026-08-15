@@ -46,10 +46,10 @@ except Exception:  # pragma: no cover - standalone uploaded-file layout
     )
 
 try:
-    from .battle_route import gba_battle_project_neighbor, gba_battle_route_valid_cell
+    from .battle_route import gba_battle_project_neighbor, gba_battle_route_direction_order, gba_battle_route_valid_cell
     from .battle_terrain import GBA_BATTLE_WIDTH, GBA_BATTLE_HEIGHT, GBA_BATTLE_CELL_COUNT, GBA_BATTLE_DEPLOYMENT_TEMPLATE_BYTE_COUNT, GBA_BATTLE_FIXED_DEPLOYMENT_TEMPLATE, gba_battle_cell_blocked, gba_battle_hex_distance, gba_battle_low_code_at, gba_battle_terrain_cost_for_code
 except Exception:  # pragma: no cover
-    from battle_route import gba_battle_project_neighbor, gba_battle_route_valid_cell  # type: ignore
+    from battle_route import gba_battle_project_neighbor, gba_battle_route_direction_order, gba_battle_route_valid_cell  # type: ignore
     from battle_terrain import GBA_BATTLE_WIDTH, GBA_BATTLE_HEIGHT, GBA_BATTLE_CELL_COUNT, GBA_BATTLE_DEPLOYMENT_TEMPLATE_BYTE_COUNT, GBA_BATTLE_FIXED_DEPLOYMENT_TEMPLATE, gba_battle_cell_blocked, gba_battle_hex_distance, gba_battle_low_code_at, gba_battle_terrain_cost_for_code  # type: ignore
 
 try:
@@ -132,6 +132,14 @@ except Exception:  # pragma: no cover
 try:
     from .battle_contact import (
         gba_battle_auto_assault_score_08023d2c,
+        gba_battle_apply_chain,
+        gba_battle_apply_confusion,
+        gba_battle_apply_false_report,
+        gba_battle_apply_fire_stratagem,
+        gba_battle_apply_friendly_fire,
+        gba_battle_apply_rockfall,
+        gba_battle_apply_taunt,
+        gba_battle_auto_trick_score_core_08024550,
         gba_battle_chain_shell,
         gba_battle_chain_targets,
         gba_battle_confusion_shell,
@@ -157,6 +165,8 @@ try:
         gba_battle_fire_arrow_targets,
         gba_battle_fire_clear_shell,
         gba_battle_fire_stratagem_shell,
+        gba_battle_fire_stratagem_availability,
+        gba_battle_fire_stratagem_cell_allowed,
         gba_battle_fire_stratagem_targets,
         gba_battle_friendly_fire_shell,
         gba_battle_friendly_fire_targets,
@@ -174,6 +184,8 @@ try:
         gba_battle_catapult_availability,
         gba_battle_ranged_targets,
         gba_battle_rockfall_shell,
+        gba_battle_rockfall_availability,
+        gba_battle_rockfall_downhill_dirs,
         gba_battle_rockfall_targets,
         gba_battle_taunt_shell,
         gba_battle_taunt_targets,
@@ -182,6 +194,14 @@ try:
 except Exception:  # pragma: no cover
     from battle_contact import (  # type: ignore
         gba_battle_auto_assault_score_08023d2c,
+        gba_battle_apply_chain,
+        gba_battle_apply_confusion,
+        gba_battle_apply_false_report,
+        gba_battle_apply_fire_stratagem,
+        gba_battle_apply_friendly_fire,
+        gba_battle_apply_rockfall,
+        gba_battle_apply_taunt,
+        gba_battle_auto_trick_score_core_08024550,
         gba_battle_chain_shell,
         gba_battle_chain_targets,
         gba_battle_confusion_shell,
@@ -207,6 +227,8 @@ except Exception:  # pragma: no cover
         gba_battle_fire_arrow_targets,
         gba_battle_fire_clear_shell,
         gba_battle_fire_stratagem_shell,
+        gba_battle_fire_stratagem_availability,
+        gba_battle_fire_stratagem_cell_allowed,
         gba_battle_fire_stratagem_targets,
         gba_battle_friendly_fire_shell,
         gba_battle_friendly_fire_targets,
@@ -224,6 +246,8 @@ except Exception:  # pragma: no cover
         gba_battle_catapult_availability,
         gba_battle_ranged_targets,
         gba_battle_rockfall_shell,
+        gba_battle_rockfall_availability,
+        gba_battle_rockfall_downhill_dirs,
         gba_battle_rockfall_targets,
         gba_battle_taunt_shell,
         gba_battle_taunt_targets,
@@ -718,6 +742,27 @@ GBA_BATTLE_OFF_TOP_LAST_WAIT_CHANCE_ADDR = 0x080227EC
 GBA_BATTLE_OFF_ZAKO_LAST_WAIT_CHANCE_ADDR = 0x080228F8
 GBA_BATTLE_SUP_OTHER_LAST_WAIT_CHANCE_ADDR = 0x08022A7C
 GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR = 0x08027960
+GBA_BATTLE_AUTO_TRICK_PREFILTER_ADDR = 0x08024F50
+GBA_BATTLE_AUTO_TRICK_SHARED_SCORE_ADDR = 0x08024550
+GBA_BATTLE_AUTO_FALSE_REPORT_PICKER_ADDR = 0x080251FC
+GBA_BATTLE_AUTO_FALSE_REPORT_SCORE_ADDR = 0x08024728
+GBA_BATTLE_AUTO_FRIENDLY_FIRE_PICKER_ADDR = 0x08025028
+GBA_BATTLE_AUTO_FRIENDLY_FIRE_SCORE_ADDR = 0x080246A0
+GBA_BATTLE_AUTO_ROCKFALL_PICKER_ADDR = 0x08025340
+GBA_BATTLE_AUTO_CONFUSION_PICKER_ADDR = 0x080250C4
+GBA_BATTLE_AUTO_CONFUSION_SCORE_ADDR = 0x080245E0
+GBA_BATTLE_AUTO_CHAIN_PICKER_ADDR = 0x08025160
+GBA_BATTLE_AUTO_CHAIN_SCORE_ADDR = 0x08024640
+GBA_BATTLE_AUTO_TAUNT_PICKER_ADDR = 0x0802528C
+GBA_BATTLE_AUTO_TAUNT_SCORE_ADDR = 0x080247B8
+GBA_BATTLE_AUTO_FIRE_TARGET_PICKER_ADDR = 0x08024EC8
+GBA_BATTLE_AUTO_FIRE_TARGET_SCORE_ADDR = 0x08024454
+GBA_BATTLE_AUTO_ROCKFALL_NON_NAVAL_ACCEPT_ADDR = 0x08054530
+GBA_BATTLE_AUTO_ROCKFALL_NAVAL_ACCEPT_ADDR = 0x08054614
+GBA_BATTLE_AUTO_TRICK_TARGET_LIST_BUILDER_ADDR = 0x08053224
+GBA_BATTLE_AUTO_CONFUSION_TARGET_LIST_BUILDER_ADDR = 0x08052D90
+GBA_BATTLE_AUTO_FALSE_REPORT_ACTOR_GATE_ADDR = 0x08056388
+GBA_BATTLE_AUTO_FALSE_REPORT_TARGET_GATE_ADDR = 0x080564B0
 GBA_BATTLE_AUTO_RANGED_WRAPPER_ADDR = 0x080266E8
 GBA_BATTLE_AUTO_CATAPULT_WRAPPER_ADDR = 0x08026638
 GBA_BATTLE_AUTO_SHOOT_TARGET_PICKER_ADDR = 0x0802484C
@@ -1969,7 +2014,9 @@ def _battle_sync_side_local_gold_raw_mirrors(
             trace['current_city_work_offset'] = int(offset)
             trace['current_city_work_before_u16'] = int.from_bytes(buf[offset:offset + 2], 'little')
             buf[offset:offset + 2] = value_i.to_bytes(2, 'little')
-            battle.gba_current_city_work_raw = bytes(buf)
+            patched = bytes(buf)
+            battle.gba_current_city_work_raw = patched
+            state.gba_last_battle_current_city_work = patched
             trace['current_city_work_patched'] = True
         return trace
 
@@ -2058,7 +2105,9 @@ def _battle_sync_side_local_food_raw_mirrors(
             trace['current_city_work_offset'] = int(offset)
             trace['current_city_work_before_u16'] = int.from_bytes(buf[offset:offset + 2], 'little')
             buf[offset:offset + 2] = value_i.to_bytes(2, 'little')
-            battle.gba_current_city_work_raw = bytes(buf)
+            patched = bytes(buf)
+            battle.gba_current_city_work_raw = patched
+            state.gba_last_battle_current_city_work = patched
             trace['current_city_work_patched'] = True
         return trace
 
@@ -3484,72 +3533,6 @@ def _try_battle_ai_target_command(
     return True
 
 
-def _try_battle_ai_enemy_trick_target_command(
-    state: Any,
-    battle: Any,
-    actor: Any,
-    actor_unit: Any,
-    side: int,
-    round_no: int,
-    actions: list[dict[str, Any]],
-    *,
-    action_key: str,
-    target_builder,
-    command_runner,
-    ladder_addr: int = 0,
-    ladder_name: str = '',
-    function_addr: int = 0,
-) -> bool:
-    actor_id = int(getattr(actor, 'id', -1))
-    if actor_id < 0:
-        return False
-    listing = target_builder(state, actor_id)
-    if not isinstance(listing, Mapping):
-        raise TypeError(
-            f'0x{int(function_addr):08X} enemy-trick target builder must return a mapping'
-        )
-    if _candidate_count(listing) <= 0:
-        return False
-    entry_gate = _battle_ai_auto_enemy_trick_entry_gate(state, battle, actor, actor_unit, action_key)
-    try:
-        history = list(getattr(battle, 'ai_enemy_trick_entry_gate_history', []) or []) if battle is not None else []
-        history.append(dict(entry_gate))
-        if battle is not None:
-            battle.ai_enemy_trick_entry_gate_history = history[-64:]
-            battle.last_ai_enemy_trick_entry_gate = dict(entry_gate)
-    except Exception:
-        pass
-    if not bool(entry_gate.get('passed', False)):
-        return False
-    record = command_runner(state, actor_id)
-    if not isinstance(record, Mapping):
-        raise TypeError(
-            f'0x{int(function_addr):08X} enemy-trick command runner must return a mapping'
-        )
-    if not bool(record.get('ok', False)):
-        return False
-    record = dict(record)
-    record['gba_enemy_trick_entry_gate'] = dict(entry_gate)
-    if ladder_addr:
-        record['gba_strategy_ladder_addr'] = int(ladder_addr)
-    if ladder_name:
-        record['gba_strategy_ladder_name'] = str(ladder_name)
-    if function_addr:
-        record['gba_strategy_function_addr'] = int(function_addr)
-    _record_ai_command_action(
-        state,
-        battle,
-        actions,
-        round_no=round_no,
-        actor=actor,
-        actor_unit=actor_unit,
-        side=side,
-        action_key=action_key,
-        record=record,
-    )
-    return True
-
-
 def _try_battle_ai_cell_command(
     state: Any,
     battle: Any,
@@ -3958,129 +3941,827 @@ def _try_battle_ai_ranged_080266e8(state: Any, battle: Any, actor: Any, actor_un
     return finish(1, f'{action_key}_consumed')
 
 
-def _try_battle_ai_fire_0802709c(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int, mode: int) -> bool:
-    return _try_battle_ai_cell_command(
-        state, battle, actor, actor_unit, side, round_no, actions,
-        action_key='fire_stratagem',
-        target_builder=gba_battle_fire_stratagem_targets,
-        command_runner=gba_battle_fire_stratagem_shell,
-        ladder_addr=ladder_addr,
-        ladder_name=ladder_name,
-        function_addr=GBA_BATTLE_AUTO_FIRE_PLACEMENT_WRAPPER_ADDR,
+def _battle_ai_store_auto_scratch_0200effa(
+    battle: Any,
+    *,
+    family: str,
+    effa: int | None = None,
+    effc: int | None = None,
+    effe: int | None = None,
+) -> dict[str, Any]:
+    """Mirror the three halfword/byte globals shared by COM score callbacks."""
+    if battle is None:
+        raise ValueError('0x0200EFFA scratch write requires a materialized battle')
+    if effa is not None:
+        battle.ai_auto_scratch_0200effa = int(effa) & 0xFFFF
+    if effc is not None:
+        battle.ai_auto_scratch_0200effc = int(effc) & 0xFFFF
+    if effe is not None:
+        battle.ai_auto_scratch_0200effe = int(effe) & 0xFF
+    record = {
+        'family': str(family),
+        'effa_0200effa': int(getattr(battle, 'ai_auto_scratch_0200effa', 0xFFFF)) & 0xFFFF,
+        'effc_0200effc': int(getattr(battle, 'ai_auto_scratch_0200effc', 0)) & 0xFFFF,
+        'effe_0200effe': int(getattr(battle, 'ai_auto_scratch_0200effe', 0)) & 0xFF,
+    }
+    battle.last_ai_auto_scratch_0200effa = dict(record)
+    return record
+
+
+def _battle_ai_linked_capability_members(state: Any, actor: Any, actor_unit: Any | None, bit: int) -> dict[str, Any]:
+    root, _root_unit, root_id = _battle_ai_linked_root_0805a6b8(state, actor, actor_unit)
+    members = _battle_ai_linked_member_officers(state, root if root is not None else actor)
+    mask = 1 << int(bit)
+    rows = tuple({
+        'officer_id': int(getattr(member, 'id', -1)),
+        'runtime_a_capability_flags': int(getattr(member, 'gba_runtime_a_capability_flags', 0)) & 0xFFFFFFFF,
+        'matched': bool(int(getattr(member, 'gba_runtime_a_capability_flags', 0)) & mask),
+    } for member in members)
+    return {
+        'linked_root_officer_id_0805a6b8': int(root_id),
+        'capability_bit': int(bit),
+        'capability_mask': int(mask),
+        'members': rows,
+        'matched_officer_ids': tuple(int(row['officer_id']) for row in rows if bool(row['matched'])),
+        'allowed': any(bool(row['matched']) for row in rows),
+    }
+
+
+def _battle_ai_propagated_same_side_list_0804d5a8(
+    state: Any,
+    battle: Any,
+    target: Any,
+    target_unit: Any | None,
+) -> dict[str, Any]:
+    tx, ty = _unit_xy(target, target_unit)
+    if not gba_battle_route_valid_cell(tx, ty):
+        return {'builder_addr': 0x0804D5A8, 'count': 0, 'candidate_officer_ids': (), 'reason': 'invalid_target_xy'}
+    if not hasattr(rng, 'rand'):
+        raise ValueError('0x0804D5A8 -> 0x0802E0D4 requires a materialized RNG')
+    seed_before = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    direction_order = gba_battle_route_direction_order(rng)
+    target_side = _side_for_unit(battle, target, target_unit)
+    low = _low_layer_for_battle(battle)
+    seen: set[int] = set()
+    ids: list[int] = []
+    rows: list[dict[str, Any]] = []
+    for direction in direction_order:
+        projected = gba_battle_project_neighbor(low, tx, ty, int(direction), mode=1)
+        row = {'direction': int(direction), **dict(projected)}
+        if bool(projected.get('ok', False)):
+            occupant, occupant_unit = _battle_ai_occupant_at_0803df98(
+                state, battle, int(projected['x']), int(projected['y'])
+            )
+            oid = int(getattr(occupant, 'id', 0xFFFF)) if occupant is not None else 0xFFFF
+            occupant_side = _side_for_unit(battle, occupant, occupant_unit) if occupant is not None else -1
+            accepted = occupant is not None and occupant_side == target_side and oid not in seen
+            row.update({'officer_id': int(oid), 'side': int(occupant_side), 'accepted': bool(accepted)})
+            if accepted:
+                seen.add(oid)
+                ids.append(oid)
+        rows.append(row)
+    return {
+        'builder_addr': 0x0804D5A8,
+        'direction_shuffle_addr': 0x0802E0D4,
+        'direction_order': tuple(int(value) for value in direction_order),
+        'direction_shuffle_rng_draw_count': 20,
+        'rng_seed_before': seed_before,
+        'rng_seed_after': int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None,
+        'target_officer_id': int(getattr(target, 'id', -1)),
+        'target_side': int(target_side),
+        'candidate_officer_ids': tuple(ids),
+        'count': len(ids),
+        'scan_rows': tuple(rows),
+    }
+
+
+def _battle_ai_shared_target_list_08053224(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+    mode: int,
+) -> dict[str, Any]:
+    mode_i = int(mode) & 0xFFFF
+    if mode_i not in (0, 1):
+        raise ValueError(f'0x08053224 mode must be 0 or 1, got {mode_i}')
+    local = _battle_ai_local_enemy_count_0804d658(state, battle, actor, actor_unit)
+    accepted: list[int] = []
+    rows: list[dict[str, Any]] = []
+    for raw_id in tuple(local.get('candidate_officer_ids', ()) or ()):
+        candidate_id = int(raw_id) & 0xFFFF
+        candidate = _get_officer(state, candidate_id)
+        candidate_unit = _find_unit(battle, candidate_id)
+        if candidate is None or candidate_unit is None:
+            raise ValueError(f'0x08053224 local target {candidate_id} is not materialized')
+        row: dict[str, Any] = {'officer_id': int(candidate_id)}
+        if _battle_ai_unit_type(candidate, candidate_unit) in (GBA_BATTLE_UNIT_RAM, GBA_BATTLE_UNIT_CATAPULT):
+            row['reason'] = 'target_siege_0805bb6c'
+            rows.append(row)
+            continue
+        cell = _battle_ai_current_cell_effect_predicate_0805c614(state, battle, candidate, candidate_unit)
+        row['cell_effect_0805c614'] = dict(cell)
+        if bool(cell.get('allowed', False)):
+            row['reason'] = 'target_cell_effect_nonzero'
+            rows.append(row)
+            continue
+        propagated = _battle_ai_propagated_same_side_list_0804d5a8(state, battle, candidate, candidate_unit)
+        row['propagated_0804d5a8'] = dict(propagated)
+        non_siege_neighbor = False
+        for victim_id in tuple(propagated.get('candidate_officer_ids', ()) or ()):
+            victim = _get_officer(state, int(victim_id))
+            victim_unit = _find_unit(battle, int(victim_id))
+            if victim is not None and _battle_ai_unit_type(victim, victim_unit) not in (GBA_BATTLE_UNIT_RAM, GBA_BATTLE_UNIT_CATAPULT):
+                non_siege_neighbor = True
+                break
+        if not non_siege_neighbor:
+            row['reason'] = 'no_non_siege_propagated_neighbor'
+            rows.append(row)
+            continue
+        accepted.append(candidate_id)
+        row['reason'] = 'accepted'
+        rows.append(row)
+    scratch_addr = 0x0200FD98 if mode_i == 0 else 0x0200FDA8
+    if mode_i == 0:
+        battle.ai_auto_target_list_0200fd98 = tuple(accepted)
+    else:
+        battle.ai_auto_target_list_0200fda8 = tuple(accepted)
+    return {
+        'builder_addr': GBA_BATTLE_AUTO_TRICK_TARGET_LIST_BUILDER_ADDR,
+        'mode': int(mode_i),
+        'scratch_addr': int(scratch_addr),
+        'candidate_officer_ids': tuple(accepted),
+        'count': len(accepted),
+        'local_enemy_list_0804d658': dict(local),
+        'scan_rows': tuple(rows),
+    }
+
+
+def _battle_ai_confusion_target_list_08052d90(state: Any, battle: Any, actor: Any, actor_unit: Any | None) -> dict[str, Any]:
+    special = _battle_ai_special_terrain_global_gate_0803f000(battle)
+    map_gate = _battle_ai_special_map_gate_0803ef78(battle)
+    capability = _battle_ai_linked_capability_members(state, actor, actor_unit, 21)
+    if special != 0 or map_gate != 0 or not bool(capability['allowed']):
+        result = {
+            'builder_addr': GBA_BATTLE_AUTO_CONFUSION_TARGET_LIST_BUILDER_ADDR,
+            'special_terrain_gate_0803f000': int(special),
+            'special_map_gate_0803ef78': int(map_gate),
+            'capability_0804ddc0': capability,
+            'candidate_officer_ids': (),
+            'count': 0,
+            'reason': 'actor_gate_rejected',
+        }
+        battle.ai_auto_target_list_0200fdb8 = ()
+        return result
+    local = _battle_ai_local_enemy_count_0804d658(state, battle, actor, actor_unit)
+    accepted: list[int] = []
+    rows: list[dict[str, Any]] = []
+    for raw_id in tuple(local.get('candidate_officer_ids', ()) or ()):
+        candidate_id = int(raw_id) & 0xFFFF
+        candidate = _get_officer(state, candidate_id)
+        candidate_unit = _find_unit(battle, candidate_id)
+        if candidate is None or candidate_unit is None:
+            raise ValueError(f'0x08052D90 local target {candidate_id} is not materialized')
+        cell = _battle_ai_current_cell_effect_predicate_0805c614(state, battle, candidate, candidate_unit)
+        accepted_here = not bool(cell.get('allowed', False))
+        if accepted_here:
+            accepted.append(candidate_id)
+        rows.append({'officer_id': int(candidate_id), 'cell_effect_0805c614': dict(cell), 'accepted': bool(accepted_here)})
+    battle.ai_auto_target_list_0200fdb8 = tuple(accepted)
+    return {
+        'builder_addr': GBA_BATTLE_AUTO_CONFUSION_TARGET_LIST_BUILDER_ADDR,
+        'scratch_addr': 0x0200FDB8,
+        'special_terrain_gate_0803f000': int(special),
+        'special_map_gate_0803ef78': int(map_gate),
+        'capability_0804ddc0': capability,
+        'candidate_officer_ids': tuple(accepted),
+        'count': len(accepted),
+        'local_enemy_list_0804d658': dict(local),
+        'scan_rows': tuple(rows),
+        'reason': 'accepted_targets' if accepted else 'no_clear_local_enemy',
+    }
+
+
+def _battle_ai_false_report_city_owner_gate_0805cb4c(state: Any, officer: Any) -> dict[str, Any]:
+    officer_id = int(getattr(officer, 'id', 0xFFFF)) & 0xFFFF if officer is not None else 0xFFFF
+    if officer_id == 0xFFFF:
+        return {'gate_addr': 0x0805CB4C, 'allowed': False, 'reason': 'officer_ffff'}
+    force_id = _battle_ai_officer_owner_force_08006f48(officer)
+    city_id = _battle_ai_officer_lane_08006dc8(officer)
+    city = _get_city(state, city_id) if city_id >= 0 else None
+    city_owner = _battle_ai_city_owner_force_080a8960(city)
+    return {
+        'gate_addr': 0x0805CB4C,
+        'officer_id': int(officer_id),
+        'officer_force_08006f48': int(force_id),
+        'officer_city_08006dc8': int(city_id),
+        'city_owner_080a8960': int(city_owner),
+        'allowed': bool(city is not None and force_id == city_owner),
+        'reason': 'force_equals_city_owner' if city is not None and force_id == city_owner else 'force_differs_from_city_owner_or_city_missing',
+    }
+
+
+def _battle_ai_false_report_actor_gate_08056388(state: Any, battle: Any, actor: Any, actor_unit: Any | None) -> dict[str, Any]:
+    special = _battle_ai_special_terrain_global_gate_0803f000(battle)
+    battle_class = _battle_ai_battle_class_0805bc24(actor, actor_unit)
+    class_ok = battle_class in (0, 3)
+    capability = _battle_ai_linked_capability_members(state, actor, actor_unit, 26)
+    modes = ((int(battle_class) + 4) % 6, (int(battle_class) + 5) % 6) if battle_class >= 0 else (-1, -1)
+    heads: list[dict[str, Any]] = []
+    for mode in modes:
+        head, head_unit = _battle_ai_mode_ring_head_0803fe9c(state, battle, mode) if mode >= 0 else (None, None)
+        heads.append({
+            'mode': int(mode),
+            'officer_id': int(getattr(head, 'id', 0xFFFF)) & 0xFFFF if head is not None else 0xFFFF,
+            'linked_root_active_0805bd98': bool(_battle_ai_linked_root_active_head_0805bd98(state, head, head_unit)) if head is not None else False,
+            'city_owner_gate_0805cb4c': _battle_ai_false_report_city_owner_gate_0805cb4c(state, head),
+        })
+    active_any = any(bool(row['linked_root_active_0805bd98']) for row in heads)
+    city_any = any(bool(dict(row['city_owner_gate_0805cb4c']).get('allowed', False)) for row in heads)
+    allowed = special != 0 and class_ok and bool(capability['allowed']) and active_any and city_any
+    return {
+        'gate_addr': GBA_BATTLE_AUTO_FALSE_REPORT_ACTOR_GATE_ADDR,
+        'special_terrain_gate_0803f000': int(special),
+        'battle_class_0805bc24': int(battle_class),
+        'class_0_or_3_0805c598': bool(class_ok),
+        'capability_0804de9c': capability,
+        'candidate_modes': tuple(int(value) for value in modes),
+        'heads': tuple(heads),
+        'active_head_any': bool(active_any),
+        'city_owner_gate_any': bool(city_any),
+        'two_head_conditions_are_independent': True,
+        'allowed': bool(allowed),
+        'reason': 'accepted' if allowed else 'actor_gate_rejected',
+    }
+
+
+def _battle_ai_false_report_target_gate_080564b0(state: Any, battle: Any, actor: Any, actor_unit: Any | None, candidate: Any, candidate_unit: Any | None) -> dict[str, Any]:
+    candidate_class = _battle_ai_battle_class_0805bc24(candidate, candidate_unit)
+    actor_side = _side_for_unit(battle, actor, actor_unit)
+    candidate_side = _side_for_unit(battle, candidate, candidate_unit)
+    city_gate = _battle_ai_false_report_city_owner_gate_0805cb4c(state, candidate)
+    allowed = candidate_class not in (0, 3) and actor_side != candidate_side and bool(city_gate['allowed'])
+    return {
+        'gate_addr': GBA_BATTLE_AUTO_FALSE_REPORT_TARGET_GATE_ADDR,
+        'candidate_battle_class_0805bc24': int(candidate_class),
+        'candidate_class_not_0_or_3_0805c598': bool(candidate_class not in (0, 3)),
+        'actor_side_0805bd18': int(actor_side),
+        'candidate_side_0805bd18': int(candidate_side),
+        'different_side': bool(actor_side != candidate_side),
+        'candidate_city_owner_gate_0805cb4c': city_gate,
+        'allowed': bool(allowed),
+    }
+
+
+def _battle_ai_target_int_soft_score(candidate: Any, candidate_unit: Any | None, state: Any, battle: Any) -> dict[str, Any]:
+    intelligence = _battle_ai_linked_max_effective_intelligence(state, candidate, candidate_unit)
+    soft = _battle_ai_linked_max_soft_trait_0805bfe8(state, battle, candidate, candidate_unit)
+    core = (int(intelligence['value']) // 3) + 10 * int(soft['value'])
+    return {
+        'target_max_effective_intelligence': intelligence,
+        'target_max_soft_trait': soft,
+        'core': int(core),
+        'score': 0 if core > 100 else 100 - int(core),
+    }
+
+
+def _battle_ai_fire_target_picker_08024ec8(state: Any, battle: Any, actor: Any, actor_unit: Any | None) -> dict[str, Any]:
+    actor_id = int(getattr(actor, 'id', -1))
+    efb8 = _battle_ai_scratch_int(battle, 'efb8_selected_strength_plus1_0805acf8') & 0xFFFF
+    floor_troops = efb8 >> 1
+    scratch = _battle_ai_store_auto_scratch_0200effa(
+        battle, family='fire_08024ec8', effa=actor_id, effc=floor_troops, effe=1
     )
+
+    def callback(candidate: Any, candidate_unit: Any | None) -> tuple[int, dict[str, Any]]:
+        relation = _battle_ai_contact_relation_0802cb60(battle, actor, actor_unit, candidate, candidate_unit)
+        troops = _troops(candidate, candidate_unit) & 0xFFFF
+        detail: dict[str, Any] = {'relation_0802cb60': dict(relation), 'troops_0805acf8': int(troops), 'troop_floor_0200effc': int(floor_troops)}
+        if int(relation['relation']) > 1:
+            return 0, {**detail, 'reason': 'relation_gt_1'}
+        if troops < floor_troops:
+            return 0, {**detail, 'reason': 'troops_below_half_efb8'}
+        max_int = _battle_ai_linked_max_effective_intelligence(state, candidate, candidate_unit)
+        root, root_unit, root_id = _battle_ai_linked_root_0805a6b8(state, candidate, candidate_unit)
+        runtime_b15 = _battle_ai_runtime_b15_0805af48(root, root_unit)
+        base = 20 - ((int(max_int['value']) + int(runtime_b15)) // 20)
+        flags = _battle_ai_linked_root_status_flags(state, battle, candidate, candidate_unit)
+        status_bonus = 10 if flags & (0x0800 | 0x2000) else 0
+        score = int(base) + int(status_bonus) + (int(troops) >> 10)
+        return score, {
+            **detail,
+            'candidate_max_effective_intelligence': max_int,
+            'candidate_linked_root_officer_id_0805a6b8': int(root_id),
+            'candidate_linked_root_runtime_b15_0805af48': int(runtime_b15),
+            'base_20_minus_div20': int(base),
+            'candidate_status_flags': int(flags),
+            'status_bonus': int(status_bonus),
+            'troop_bonus_shift10': int(troops) >> 10,
+            'reason': 'positive_score',
+        }
+
+    picked = _battle_ai_generic_candidate_picker_08023b54(
+        state, battle, GBA_BATTLE_AUTO_FIRE_TARGET_SCORE_ADDR, callback
+    )
+    result = {
+        'picker_addr': GBA_BATTLE_AUTO_FIRE_TARGET_PICKER_ADDR,
+        'scratch': scratch,
+        **dict(picked),
+    }
+    battle.last_ai_fire_target_picker_08024ec8 = dict(result)
+    return result
+
+
+def _battle_ai_rockfall_non_naval_accept_08054530(state: Any, battle: Any, actor: Any, actor_unit: Any | None, direction: int) -> dict[str, Any]:
+    low = _low_layer_for_battle(battle)
+    x, y = _unit_xy(actor, actor_unit)
+    # 0x08054530 calls the raw 0x0803F7B8 step helper.  The first landing and
+    # the fixed-dir-4 fall therefore keep terrain 0x0C/0x0D instead of applying
+    # the ordinary-move terrain reject set.
+    first = gba_battle_project_neighbor(low, x, y, int(direction), mode=1)
+    trace: list[dict[str, Any]] = [{'stage': 'first_landing', **dict(first)}]
+    if not bool(first.get('ok', False)):
+        return {'accept_addr': GBA_BATTLE_AUTO_ROCKFALL_NON_NAVAL_ACCEPT_ADDR, 'allowed': False, 'direction': int(direction), 'trace': tuple(trace), 'reason': 'first_projection_failed'}
+    x, y = int(first['x']), int(first['y'])
+    seen: set[tuple[int, int]] = set()
+    while (x, y) not in seen:
+        seen.add((x, y))
+        projected = gba_battle_project_neighbor(low, x, y, 4, mode=1)
+        row: dict[str, Any] = {'stage': 'fixed_dir4', **dict(projected)}
+        if not bool(projected.get('ok', False)):
+            trace.append(row)
+            return {'accept_addr': GBA_BATTLE_AUTO_ROCKFALL_NON_NAVAL_ACCEPT_ADDR, 'allowed': False, 'direction': int(direction), 'trace': tuple(trace), 'reason': 'dir4_projection_failed'}
+        x, y = int(projected['x']), int(projected['y'])
+        occupant, occupant_unit = _battle_ai_occupant_at_0803df98(state, battle, x, y)
+        occupant_id = int(getattr(occupant, 'id', 0xFFFF)) if occupant is not None else 0xFFFF
+        terrain_lo = int(projected.get('terrain_lo', 0)) & 0x0F
+        row.update({'occupant_officer_id': int(occupant_id), 'terrain_lo': int(terrain_lo)})
+        trace.append(row)
+        if terrain_lo in (0x0C, 0x0D, 0x0F) and occupant is None:
+            continue
+        actor_side = _side_for_unit(battle, actor, actor_unit)
+        occupant_side = _side_for_unit(battle, occupant, occupant_unit) if occupant is not None else -1
+        allowed = occupant is not None and actor_side != occupant_side
+        return {
+            'accept_addr': GBA_BATTLE_AUTO_ROCKFALL_NON_NAVAL_ACCEPT_ADDR,
+            'allowed': bool(allowed),
+            'direction': int(direction),
+            'actor_side': int(actor_side),
+            'occupant_side': int(occupant_side),
+            'occupant_officer_id': int(occupant_id),
+            'trace': tuple(trace),
+            'reason': 'opposite_occupant' if allowed else 'empty_or_same_side_terminal',
+        }
+    return {'accept_addr': GBA_BATTLE_AUTO_ROCKFALL_NON_NAVAL_ACCEPT_ADDR, 'allowed': False, 'direction': int(direction), 'trace': tuple(trace), 'reason': 'projection_cycle'}
+
+
+def _battle_ai_rockfall_naval_accept_08054614(state: Any, battle: Any, actor: Any, actor_unit: Any | None, direction: int) -> dict[str, Any]:
+    low = _low_layer_for_battle(battle)
+    x, y = _unit_xy(actor, actor_unit)
+    first = gba_battle_project_neighbor(low, x, y, int(direction), mode=1)
+    if not bool(first.get('ok', False)):
+        return {'accept_addr': GBA_BATTLE_AUTO_ROCKFALL_NAVAL_ACCEPT_ADDR, 'allowed': False, 'direction': int(direction), 'first_projection': dict(first), 'reason': 'first_projection_failed'}
+    first_x, first_y = int(first['x']), int(first['y'])
+    downhill = gba_battle_rockfall_downhill_dirs(state, first_x, first_y)
+    dirs = tuple(dict(value) for value in tuple(downhill.get('dirs', ()) or ()))
+    if not dirs:
+        return {'accept_addr': GBA_BATTLE_AUTO_ROCKFALL_NAVAL_ACCEPT_ADDR, 'allowed': False, 'direction': int(direction), 'first_projection': dict(first), 'downhill_0804dec8': dict(downhill), 'reason': 'no_downhill_direction'}
+    continuation = int(dirs[0]['dir'])
+    projected = gba_battle_project_neighbor(low, first_x, first_y, continuation, mode=1)
+    if not bool(projected.get('ok', False)):
+        return {'accept_addr': GBA_BATTLE_AUTO_ROCKFALL_NAVAL_ACCEPT_ADDR, 'allowed': False, 'direction': int(direction), 'first_projection': dict(first), 'downhill_0804dec8': dict(downhill), 'second_projection': dict(projected), 'reason': 'continuation_projection_failed'}
+    occupant, occupant_unit = _battle_ai_occupant_at_0803df98(state, battle, int(projected['x']), int(projected['y']))
+    actor_side = _side_for_unit(battle, actor, actor_unit)
+    occupant_side = _side_for_unit(battle, occupant, occupant_unit) if occupant is not None else -1
+    allowed = occupant is not None and actor_side != occupant_side
+    return {
+        'accept_addr': GBA_BATTLE_AUTO_ROCKFALL_NAVAL_ACCEPT_ADDR,
+        'allowed': bool(allowed),
+        'direction': int(direction),
+        'first_projection': dict(first),
+        'downhill_0804dec8': dict(downhill),
+        'first_downhill_direction': int(continuation),
+        'second_projection': dict(projected),
+        'occupant_officer_id': int(getattr(occupant, 'id', 0xFFFF)) if occupant is not None else 0xFFFF,
+        'actor_side': int(actor_side),
+        'occupant_side': int(occupant_side),
+        'reason': 'opposite_occupant' if allowed else 'empty_or_same_side_terminal',
+    }
+
+
+def _battle_ai_rockfall_picker_08025340(state: Any, battle: Any, actor: Any, actor_unit: Any | None) -> dict[str, Any]:
+    actor_id = int(getattr(actor, 'id', -1))
+    availability = dict(gba_battle_rockfall_availability(state, actor_id))
+    if not bool(availability.get('allowed', False)):
+        result = {'picker_addr': GBA_BATTLE_AUTO_ROCKFALL_PICKER_ADDR, 'selected_direction': 0, 'availability_08053e04': availability, 'scan_rows': (), 'reason': 'availability_rejected'}
+        battle.last_ai_rockfall_picker_08025340 = dict(result)
+        return result
+    seed_before = int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None
+    direction_order = gba_battle_route_direction_order(rng)
+    scratch = tuple(int(value) for value in tuple(availability.get('dir_scratch', ()) or ()))
+    special = _battle_ai_special_terrain_global_gate_0803f000(battle)
+    rows: list[dict[str, Any]] = []
+    selected = 0
+    for direction in direction_order:
+        enabled = 1 <= int(direction) <= 6 and len(scratch) >= 6 and scratch[int(direction) - 1] != 0
+        row: dict[str, Any] = {'direction': int(direction), 'dir_enabled_08054a1c': bool(enabled)}
+        if enabled:
+            accept = (
+                _battle_ai_rockfall_non_naval_accept_08054530(state, battle, actor, actor_unit, int(direction))
+                if special != 0
+                else _battle_ai_rockfall_naval_accept_08054614(state, battle, actor, actor_unit, int(direction))
+            )
+            row['accept_gate'] = dict(accept)
+            if bool(accept.get('allowed', False)):
+                selected = int(direction)
+                rows.append(row)
+                break
+        rows.append(row)
+    result = {
+        'picker_addr': GBA_BATTLE_AUTO_ROCKFALL_PICKER_ADDR,
+        'availability_08053e04': availability,
+        'direction_shuffle_addr': 0x0802E0D4,
+        'direction_order': tuple(int(value) for value in direction_order),
+        'direction_shuffle_rng_draw_count': 20,
+        'rng_seed_before_picker_shuffle': seed_before,
+        'rng_seed_after_picker': int(rng.get_seed32()) if hasattr(rng, 'get_seed32') else None,
+        'special_terrain_gate_0803f000': int(special),
+        'selected_direction': int(selected),
+        'scan_rows': tuple(rows),
+        'reason': 'first_accepted_direction' if selected else 'no_accepted_direction',
+    }
+    battle.last_ai_rockfall_picker_08025340 = dict(result)
+    return result
+
+
+def _battle_ai_enemy_trick_picker(
+    state: Any,
+    battle: Any,
+    actor: Any,
+    actor_unit: Any | None,
+    action_key: str,
+) -> dict[str, Any]:
+    actor_id = int(getattr(actor, 'id', -1))
+    if actor_id < 0:
+        raise ValueError('auto enemy-trick picker requires a selected officer')
+    soft = _battle_ai_linked_max_soft_trait_0805bfe8(state, battle, actor, actor_unit)
+    soft_value = int(soft['value'])
+    step_u16 = _battle_ai_current_work_halfword_0200f450(battle, 0)
+    trace: dict[str, Any] = {'action_key': str(action_key), 'actor_officer_id': int(actor_id), 'soft_trait_0805bfe8': soft, 'step_u16_0200f450': int(step_u16), 'call_sequence': []}
+
+    def finish(picker_addr: int, callback_addr: int, selected_id: int, reason: str, **extra: Any) -> dict[str, Any]:
+        result = {
+            **trace,
+            **extra,
+            'picker_addr': int(picker_addr),
+            'callback_addr': int(callback_addr),
+            'selected_officer_id': int(selected_id) & 0xFFFF,
+            'reason': str(reason),
+        }
+        battle.last_ai_enemy_trick_picker = dict(result)
+        history = list(getattr(battle, 'ai_enemy_trick_picker_history', []) or [])
+        history.append(dict(result))
+        battle.ai_enemy_trick_picker_history = history[-64:]
+        return result
+
+    membership: tuple[int, ...] = ()
+    if action_key == 'false_report':
+        picker_addr, callback_addr = GBA_BATTLE_AUTO_FALSE_REPORT_PICKER_ADDR, GBA_BATTLE_AUTO_FALSE_REPORT_SCORE_ADDR
+        actor_gate = _battle_ai_false_report_actor_gate_08056388(state, battle, actor, actor_unit)
+        trace['call_sequence'].append('0x08056388')
+        trace['actor_gate'] = actor_gate
+        if not bool(actor_gate['allowed']):
+            return finish(picker_addr, callback_addr, 0xFFFF, 'actor_gate_rejected')
+        trace['scratch_actor_write'] = _battle_ai_store_auto_scratch_0200effa(battle, family=action_key, effa=actor_id)
+        prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0xC8)
+        trace['call_sequence'].append('0x08024F50(0xC8)')
+        trace['prefilter_08024f50'] = prefilter
+        if not bool(prefilter['passed']):
+            return finish(picker_addr, callback_addr, 0xFFFF, str(prefilter['reason']))
+        step_gate = _battle_ai_random_chance_08071468((int(step_u16) + 5) & 0xFFFF)
+        trace['call_sequence'].append('0x08071468(step+5)')
+        trace['step_gate'] = step_gate
+        if not bool(step_gate['passed']):
+            return finish(picker_addr, callback_addr, 0xFFFF, 'step_gate_rejected')
+    elif action_key == 'friendly_fire':
+        picker_addr, callback_addr = GBA_BATTLE_AUTO_FRIENDLY_FIRE_PICKER_ADDR, GBA_BATTLE_AUTO_FRIENDLY_FIRE_SCORE_ADDR
+        actor_gate = {
+            'actor_not_siege_0805bb6c': _battle_ai_unit_type(actor, actor_unit) not in (GBA_BATTLE_UNIT_RAM, GBA_BATTLE_UNIT_CATAPULT),
+            'capability_0804dba0': _battle_ai_linked_capability_members(state, actor, actor_unit, 18),
+        }
+        actor_gate['target_list_08053224'] = _battle_ai_shared_target_list_08053224(state, battle, actor, actor_unit, 0) if actor_gate['actor_not_siege_0805bb6c'] and bool(actor_gate['capability_0804dba0']['allowed']) else {'candidate_officer_ids': (), 'count': 0}
+        actor_gate['allowed'] = bool(actor_gate['actor_not_siege_0805bb6c'] and actor_gate['capability_0804dba0']['allowed'] and int(actor_gate['target_list_08053224']['count']) != 0)
+        trace['call_sequence'].append('0x08053454')
+        trace['actor_gate'] = actor_gate
+        if not bool(actor_gate['allowed']):
+            return finish(picker_addr, callback_addr, 0xFFFF, 'actor_gate_rejected')
+        membership = tuple(int(value) for value in actor_gate['target_list_08053224']['candidate_officer_ids'])
+        trace['scratch_actor_write'] = _battle_ai_store_auto_scratch_0200effa(battle, family=action_key, effa=actor_id)
+        soft_gate = _battle_ai_random_chance_08071468(7 * soft_value + 5)
+        trace['call_sequence'].append('0x08071468(7*soft+5)')
+        trace['soft_gate'] = soft_gate
+        if not bool(soft_gate['passed']):
+            return finish(picker_addr, callback_addr, 0xFFFF, 'soft_gate_rejected')
+        prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0x5A)
+        trace['call_sequence'].append('0x08024F50(0x5A)')
+        trace['prefilter_08024f50'] = prefilter
+        if not bool(prefilter['passed']):
+            return finish(picker_addr, callback_addr, 0xFFFF, str(prefilter['reason']))
+    elif action_key == 'confusion':
+        picker_addr, callback_addr = GBA_BATTLE_AUTO_CONFUSION_PICKER_ADDR, GBA_BATTLE_AUTO_CONFUSION_SCORE_ADDR
+        actor_gate = _battle_ai_confusion_target_list_08052d90(state, battle, actor, actor_unit)
+        trace['call_sequence'].append('0x08052D90')
+        trace['actor_gate'] = actor_gate
+        if int(actor_gate['count']) == 0:
+            return finish(picker_addr, callback_addr, 0xFFFF, str(actor_gate['reason']))
+        membership = tuple(int(value) for value in actor_gate['candidate_officer_ids'])
+        trace['scratch_actor_write'] = _battle_ai_store_auto_scratch_0200effa(battle, family=action_key, effa=actor_id)
+        soft_gate = _battle_ai_random_chance_08071468(7 * soft_value + 5)
+        trace['call_sequence'].append('0x08071468(7*soft+5)')
+        trace['soft_gate'] = soft_gate
+        if not bool(soft_gate['passed']):
+            return finish(picker_addr, callback_addr, 0xFFFF, 'soft_gate_rejected')
+        prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0x78)
+        trace['call_sequence'].append('0x08024F50(0x78)')
+        trace['prefilter_08024f50'] = prefilter
+        if not bool(prefilter['passed']):
+            return finish(picker_addr, callback_addr, 0xFFFF, str(prefilter['reason']))
+    elif action_key == 'chain':
+        picker_addr, callback_addr = GBA_BATTLE_AUTO_CHAIN_PICKER_ADDR, GBA_BATTLE_AUTO_CHAIN_SCORE_ADDR
+        special_map = _battle_ai_special_map_gate_0803ef78(battle)
+        capability = _battle_ai_linked_capability_members(state, actor, actor_unit, 22)
+        target_list = _battle_ai_shared_target_list_08053224(state, battle, actor, actor_unit, 1) if special_map != 0 and bool(capability['allowed']) else {'candidate_officer_ids': (), 'count': 0}
+        actor_gate = {'gate_addr': 0x080558FC, 'special_map_gate_0803ef78': int(special_map), 'capability_0804ddec': capability, 'target_list_08053224': target_list, 'allowed': bool(special_map != 0 and capability['allowed'] and int(target_list['count']) != 0)}
+        trace['call_sequence'].append('0x080558FC')
+        trace['actor_gate'] = actor_gate
+        if not bool(actor_gate['allowed']):
+            return finish(picker_addr, callback_addr, 0xFFFF, 'actor_gate_rejected')
+        membership = tuple(int(value) for value in target_list['candidate_officer_ids'])
+        trace['scratch_actor_write'] = _battle_ai_store_auto_scratch_0200effa(battle, family=action_key, effa=actor_id)
+        soft_gate = _battle_ai_random_chance_08071468(7 * soft_value + 5)
+        trace['call_sequence'].append('0x08071468(7*soft+5)')
+        trace['soft_gate'] = soft_gate
+        if not bool(soft_gate['passed']):
+            return finish(picker_addr, callback_addr, 0xFFFF, 'soft_gate_rejected')
+        prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0x78)
+        trace['call_sequence'].append('0x08024F50(0x78)')
+        trace['prefilter_08024f50'] = prefilter
+        if not bool(prefilter['passed']):
+            return finish(picker_addr, callback_addr, 0xFFFF, str(prefilter['reason']))
+    elif action_key == 'taunt':
+        picker_addr, callback_addr = GBA_BATTLE_AUTO_TAUNT_PICKER_ADDR, GBA_BATTLE_AUTO_TAUNT_SCORE_ADDR
+        special = _battle_ai_special_terrain_global_gate_0803f000(battle)
+        capability = _battle_ai_linked_capability_members(state, actor, actor_unit, 25)
+        if special == 0 or not bool(capability['allowed']):
+            trace['actor_gate'] = {'special_terrain_gate_0803f000': int(special), 'capability_0804de70': capability, 'allowed': False}
+            return finish(picker_addr, callback_addr, 0xFFFF, 'actor_gate_rejected')
+        actor_side = _side_for_unit(battle, actor, actor_unit)
+        trace['scratch_actor_and_side_write'] = _battle_ai_store_auto_scratch_0200effa(battle, family=action_key, effa=actor_id, effc=actor_side)
+        prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0x96)
+        trace['call_sequence'].append('0x08024F50(0x96)')
+        trace['prefilter_08024f50'] = prefilter
+        if not bool(prefilter['passed']):
+            return finish(picker_addr, callback_addr, 0xFFFF, str(prefilter['reason']))
+        step_gate = _battle_ai_random_chance_08071468(int(step_u16) >> 1)
+        trace['call_sequence'].append('0x08071468(step>>1)')
+        trace['step_gate'] = step_gate
+        if not bool(step_gate['passed']):
+            return finish(picker_addr, callback_addr, 0xFFFF, 'step_gate_rejected')
+    else:
+        raise ValueError(f'unsupported auto enemy trick {action_key!r}')
+
+    membership_set = set(membership)
+    current_effc = int(getattr(battle, 'ai_auto_scratch_0200effc', 0)) & 0xFFFF
+
+    def callback(candidate: Any, candidate_unit: Any | None) -> tuple[int, dict[str, Any]]:
+        candidate_id = int(getattr(candidate, 'id', -1)) & 0xFFFF
+        if action_key == 'false_report':
+            gate = _battle_ai_false_report_target_gate_080564b0(state, battle, actor, actor_unit, candidate, candidate_unit)
+            if not bool(gate['allowed']):
+                return 0, {'target_gate_080564b0': gate, 'reason': 'target_gate_rejected'}
+            score = _battle_ai_target_int_soft_score(candidate, candidate_unit, state, battle)
+            return int(score['score']), {'target_gate_080564b0': gate, 'score_detail': score, 'reason': 'score_ok' if int(score['score']) else 'core_above_100'}
+        if action_key in ('friendly_fire', 'confusion', 'chain') and candidate_id not in membership_set:
+            return 0, {'membership_list': tuple(membership), 'reason': 'candidate_not_in_prebuilt_target_list'}
+        flags = _battle_ai_linked_root_status_flags(state, battle, candidate, candidate_unit)
+        if action_key == 'confusion' and flags & 0x0800:
+            return 0, {'membership_list': tuple(membership), 'candidate_status_flags': int(flags), 'reason': 'status_0800_set_0805c290'}
+        if action_key == 'chain' and flags & 0x2000:
+            return 0, {'membership_list': tuple(membership), 'candidate_status_flags': int(flags), 'reason': 'status_2000_set_0805c3f0'}
+        if action_key == 'taunt':
+            candidate_side = _side_for_unit(battle, candidate, candidate_unit)
+            if candidate_side == current_effc:
+                return 0, {'candidate_side_0805bd18': int(candidate_side), 'effc_after_prefilter': int(current_effc), 'reason': 'side_equals_0200effc'}
+            score = _battle_ai_target_int_soft_score(candidate, candidate_unit, state, battle)
+            return int(score['score']), {'candidate_side_0805bd18': int(candidate_side), 'effc_after_prefilter': int(current_effc), 'score_detail': score, 'callback_rng_draw_count': 0, 'reason': 'score_ok' if int(score['score']) else 'core_above_100'}
+        core = gba_battle_auto_trick_score_core_08024550(state, actor_id, candidate_id)
+        core_score = int(core.get('score', 0) or 0)
+        if action_key == 'friendly_fire':
+            primary = _battle_ai_scratch_int(battle, 'efbc_current_primary_08040110', 0xFFFF) & 0xFFFF
+            threshold = 0x0F if actor_id == primary else 0x14
+            if _battle_ai_scratch_int(battle, 'efb0') > 0x78:
+                threshold >>= 1
+            score = core_score if core_score >= threshold else 0
+            return score, {'membership_list': tuple(membership), 'threshold': int(threshold), 'score_core_08024550': dict(core), 'reason': 'threshold_passed' if score else 'threshold_rejected'}
+        score = core_score if core_score > 0x13 else 0
+        return score, {'membership_list': tuple(membership), 'candidate_status_flags': int(flags), 'score_core_08024550': dict(core), 'reason': 'threshold_passed' if score else 'threshold_rejected'}
+
+    picked = _battle_ai_generic_candidate_picker_08023b54(state, battle, callback_addr, callback)
+    trace['call_sequence'].append('0x08023B54')
+    return finish(picker_addr, callback_addr, int(picked['selected_officer_id']), 'positive_argmax' if int(picked['selected_officer_id']) != 0xFFFF else 'no_positive_candidate', generic_picker_08023b54=dict(picked), membership_list=tuple(membership), scratch_after_picker=_battle_ai_store_auto_scratch_0200effa(battle, family=action_key))
+
+
+def _try_battle_ai_fire_0802709c(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int, mode: int) -> bool:
+    actor_id = int(getattr(actor, 'id', -1))
+    mode_i = int(mode)
+    trace: dict[str, Any] = {'wrapper_addr': GBA_BATTLE_AUTO_FIRE_PLACEMENT_WRAPPER_ADDR, 'mode': int(mode_i), 'actor_officer_id': int(actor_id), 'call_sequence': []}
+
+    def finish(return_value: int, reason: str) -> bool:
+        trace['return_value'] = int(return_value)
+        trace['reason'] = str(reason)
+        battle.last_ai_fire_wrapper_0802709c = dict(trace)
+        history = list(getattr(battle, 'ai_fire_wrapper_history_0802709c', []) or [])
+        history.append(dict(trace))
+        battle.ai_fire_wrapper_history_0802709c = history[-64:]
+        return bool(return_value)
+
+    availability = dict(gba_battle_fire_stratagem_availability(state, actor_id))
+    trace['call_sequence'].append('0x08054B10')
+    trace['availability_08054b10'] = availability
+    if not bool(availability.get('allowed', False)):
+        return finish(0, 'availability_rejected')
+    efb8 = _battle_ai_scratch_int(battle, 'efb8_selected_strength_plus1_0805acf8') & 0xFFFF
+    if mode_i != 0 and efb8 > 0x57E3:
+        return finish(0, 'mode_nonzero_efb8_gt_0x57e3')
+    if mode_i == 0 and efb8 > 0x2BF1:
+        return finish(0, 'mode_zero_efb8_gt_0x2bf1')
+    intelligence = _battle_ai_linked_max_effective_intelligence(state, actor, actor_unit)
+    intelligence_value = int(intelligence['value']) & 0xFF
+    step = _battle_ai_current_work_byte_0200f450(battle, 0)
+    trace['actor_max_effective_intelligence'] = intelligence
+    trace['step_u8_0200f450_0'] = int(step)
+    if mode_i == 0:
+        threshold = (0x46 - int(step)) & 0xFF
+        trace['mode_zero_intelligence_threshold_u8'] = int(threshold)
+        if intelligence_value < threshold:
+            return finish(0, 'mode_zero_intelligence_below_threshold')
+    elif intelligence_value <= 0x59:
+        return finish(0, 'mode_nonzero_intelligence_le_0x59')
+    if _battle_ai_current_work_byte_0200f450(battle, 4) == 2:
+        direction_seed = 0
+        trace['direction_randomize_08023a4c'] = _battle_ai_randomize_direction_row_08023a4c(battle, rng)
+        trace['call_sequence'].append('0x08023A4C')
+    else:
+        direction_seed = _battle_ai_current_work_byte_0200f450(battle, 3) + 1
+    trace['direction_seed'] = int(direction_seed)
+    atlas = tuple(tuple(int(value) & 0xFF for value in tuple(row or ())) for row in tuple(getattr(battle, 'direction_priority_atlas', ()) or ()))
+    if not 0 <= direction_seed < len(atlas) or len(atlas[direction_seed]) < 6:
+        raise ValueError(f'0x0802709C requires direction atlas row {direction_seed}')
+    picker = _battle_ai_fire_target_picker_08024ec8(state, battle, actor, actor_unit)
+    trace['call_sequence'].append('0x08024EC8')
+    trace['target_picker_08024ec8'] = dict(picker)
+    target_id = int(picker.get('selected_officer_id', 0xFFFF)) & 0xFFFF
+    target = _get_officer(state, target_id) if target_id != 0xFFFF else None
+    target_unit = _find_unit(battle, target_id) if target is not None else None
+    if target is not None and target_unit is not None:
+        tx, ty = _unit_xy(target, target_unit)
+        accept_count = 6 if (_troops(target, target_unit) >> 1) > efb8 else 3
+        wanted_direction = _battle_ai_ordinary_relation_direction_0803f8d0(battle, actor, actor_unit, target, target_unit)
+        row_prefix = tuple(int(value) for value in atlas[direction_seed][:accept_count])
+        trace['direct_target'] = {'target_officer_id': int(target_id), 'target_xy': (int(tx), int(ty)), 'dir_accept_count': int(accept_count), 'wanted_direction_0803f8d0': int(wanted_direction), 'atlas_prefix': row_prefix}
+        for atlas_direction in row_prefix:
+            if int(atlas_direction) != int(wanted_direction):
+                continue
+            allowed = dict(gba_battle_fire_stratagem_cell_allowed(state, actor_id, tx, ty))
+            trace['direct_target']['cell_allowed_08054cfc'] = allowed
+            if not bool(allowed.get('allowed', False)):
+                continue
+            applied = dict(gba_battle_apply_fire_stratagem(state, actor_id, tx, ty))
+            if not bool(applied.get('ok', False)):
+                raise ValueError(f'0x0802709C selected fire target {target_id}, but 0x08054F10 bridge rejected it')
+            applied.update({'gba_strategy_ladder_addr': int(ladder_addr), 'gba_strategy_ladder_name': str(ladder_name), 'gba_strategy_function_addr': GBA_BATTLE_AUTO_FIRE_PLACEMENT_WRAPPER_ADDR, 'gba_auto_fire_wrapper_0802709c': dict(trace), 'preserved_label': 'FIRE_TRICK_FORUNIT'})
+            _record_ai_command_action(state, battle, actions, round_no=round_no, actor=actor, actor_unit=actor_unit, side=side, action_key='fire_stratagem', record=applied)
+            trace['apply'] = dict(applied)
+            return finish(1, 'direct_target_cell_applied')
+    efb0 = _battle_ai_scratch_int(battle, 'efb0')
+    if mode_i != 0 or efb0 <= 0xC8:
+        return finish(0, 'fallback_mode_or_efb0_gate_rejected')
+    low = _low_layer_for_battle(battle)
+    ax, ay = _unit_xy(actor, actor_unit)
+    midpoint = gba_battle_project_neighbor(low, ax, ay, direction_seed, mode=1)
+    trace['fallback_first_projection'] = dict(midpoint)
+    if not bool(midpoint.get('ok', False)):
+        return finish(0, 'fallback_first_projection_failed')
+    mx, my = int(midpoint['x']), int(midpoint['y'])
+    midpoint_occupant, _midpoint_unit = _battle_ai_occupant_at_0803df98(state, battle, mx, my)
+    if midpoint_occupant is not None:
+        return finish(0, 'fallback_midpoint_occupied')
+    probe = gba_battle_project_neighbor(low, mx, my, direction_seed, mode=1)
+    trace['fallback_second_projection'] = dict(probe)
+    if not bool(probe.get('ok', False)):
+        return finish(0, 'fallback_second_projection_failed')
+    occupant, occupant_unit = _battle_ai_occupant_at_0803df98(state, battle, int(probe['x']), int(probe['y']))
+    if occupant is None:
+        return finish(0, 'fallback_probe_empty')
+    if _side_for_unit(battle, occupant, occupant_unit) == _side_for_unit(battle, actor, actor_unit):
+        return finish(0, 'fallback_probe_same_side')
+    allowed = dict(gba_battle_fire_stratagem_cell_allowed(state, actor_id, mx, my))
+    trace['fallback_cell_allowed_08054cfc'] = allowed
+    if not bool(allowed.get('allowed', False)):
+        return finish(0, 'fallback_midpoint_not_fire_cell')
+    applied = dict(gba_battle_apply_fire_stratagem(state, actor_id, mx, my))
+    if not bool(applied.get('ok', False)):
+        raise ValueError('0x0802709C selected empty fallback cell, but 0x08054F10 bridge rejected it')
+    applied.update({'gba_strategy_ladder_addr': int(ladder_addr), 'gba_strategy_ladder_name': str(ladder_name), 'gba_strategy_function_addr': GBA_BATTLE_AUTO_FIRE_PLACEMENT_WRAPPER_ADDR, 'gba_auto_fire_wrapper_0802709c': dict(trace), 'preserved_label': 'FIRE_TRICK_FORNOUNIT'})
+    _record_ai_command_action(state, battle, actions, round_no=round_no, actor=actor, actor_unit=actor_unit, side=side, action_key='fire_stratagem', record=applied)
+    trace['apply'] = dict(applied)
+    return finish(1, 'empty_midpoint_fallback_applied')
 
 
 def _try_battle_ai_tricks_08027960(state: Any, battle: Any, actor: Any, actor_unit: Any, side: int, round_no: int, actions: list[dict[str, Any]], *, ladder_name: str, ladder_addr: int) -> bool:
     actor_id = int(getattr(actor, 'id', -1))
     if actor_id < 0:
         return False
-    if not hasattr(rng, 'rand'):
-        raise ValueError('0x08027960 requires a materialized RNG')
-    early_roll = int(rng.rand(100))
-    if not 0 <= early_roll < 100:
-        raise ValueError(f'0x08071468(5) returned invalid roll {early_roll}')
-    root_gate = {
-        'selector_addr': GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR,
-        'random_chance_addr': GBA_BATTLE_RANDOM_CHANCE_ADDR,
-        'early_reject_chance': 5,
-        'early_reject_roll': int(early_roll),
-        'early_rejected': bool(early_roll < 5),
-    }
-    if early_roll < 5:
-        battle.last_ai_trick_root_gate_08027960 = {
-            **root_gate,
-            'branch': '0x08071468_5_nonzero_return_zero',
-            'return_value': 0,
-        }
-        return False
+    root_trace: dict[str, Any] = {'selector_addr': GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR, 'actor_officer_id': int(actor_id), 'call_sequence': []}
+
+    def finish(return_value: int, branch: str) -> bool:
+        root_trace['return_value'] = int(return_value)
+        root_trace['branch'] = str(branch)
+        battle.last_ai_trick_root_gate_08027960 = dict(root_trace)
+        history = list(getattr(battle, 'ai_trick_root_history_08027960', []) or [])
+        history.append(dict(root_trace))
+        battle.ai_trick_root_history_08027960 = history[-64:]
+        return bool(return_value)
+
+    early = _battle_ai_random_chance_08071468(5)
+    root_trace['call_sequence'].append('0x08071468(5)')
+    root_trace['early_reject_gate'] = dict(early)
+    if bool(early['passed']):
+        return finish(0, '0x08071468_5_nonzero_return_zero')
     efb0 = _battle_ai_scratch_int(battle, 'efb0')
-    efb8 = _battle_ai_scratch_int(
-        battle,
-        'efb8_selected_strength_plus1_0805acf8',
-    )
-    ratio_passed = bool(efb0 > 0x63 or efb8 <= 0x4650)
-    root_gate = {
-        **root_gate,
-        'efb0_opposite_over_current_ratio': int(efb0),
-        'efb8_selected_strength_plus1_0805acf8': int(efb8),
-        'ratio_gate_passed': bool(ratio_passed),
-        'branch': 'ratio_gate_passed' if ratio_passed else 'ratio_gate_rejected',
-        'return_value': 1 if ratio_passed else 0,
-    }
-    battle.last_ai_trick_root_gate_08027960 = dict(root_gate)
+    efb8 = _battle_ai_scratch_int(battle, 'efb8_selected_strength_plus1_0805acf8')
+    ratio_passed = efb0 > 0x63 or efb8 <= 0x4650
+    root_trace['ratio_gate'] = {'efb0': int(efb0), 'efb8': int(efb8), 'passed': bool(ratio_passed)}
     if not ratio_passed:
-        return False
-    lightning_gate = gba_battle_lightning_availability_08055cbc(
-        state,
-        int(actor_id),
-    )
-    lightning_gate = {
-        **dict(lightning_gate),
-        'auto_gate_addr': GBA_BATTLE_LIGHTNING_AUTO_GATE_ADDR,
-        'efb0_opposite_over_current_ratio': int(efb0),
-        'efb0_gt_0x46': bool(efb0 > 0x46),
-        'return_value': 1
-        if bool(lightning_gate.get('allowed', False)) and efb0 > 0x46
-        else 0,
-    }
+        return finish(0, 'ratio_gate_rejected')
+    lightning_gate = dict(gba_battle_lightning_availability_08055cbc(state, actor_id))
+    lightning_gate.update({'auto_gate_addr': GBA_BATTLE_LIGHTNING_AUTO_GATE_ADDR, 'efb0_gt_0x46': bool(efb0 > 0x46), 'return_value': 1 if bool(lightning_gate.get('allowed', False)) and efb0 > 0x46 else 0})
+    root_trace['call_sequence'].append('0x08024F18')
+    root_trace['lightning_gate_08024f18'] = lightning_gate
     battle.last_ai_lightning_gate_08024f18 = dict(lightning_gate)
     if int(lightning_gate['return_value']) != 0:
-        record = gba_battle_lightning_shared_apply_080562d4(
-            state,
-            int(actor_id),
-        )
-        record = {
-            **dict(record),
-            'gba_auto_trick_root_gate_08027960': dict(root_gate),
-            'gba_auto_lightning_gate_08024f18': dict(lightning_gate),
-            'gba_strategy_ladder_addr': int(ladder_addr),
-            'gba_strategy_ladder_name': str(ladder_name),
-            'gba_strategy_function_addr': GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR,
-        }
-        _record_ai_command_action(
-            state,
-            battle,
-            actions,
-            round_no=round_no,
-            actor=actor,
-            actor_unit=actor_unit,
-            side=side,
-            action_key='lightning',
-            record=record,
-        )
-        return True
-    for action_key, target_builder, command_runner in (
-        ('false_report', gba_battle_false_report_targets, gba_battle_false_report_shell),
-        ('friendly_fire', gba_battle_friendly_fire_targets, gba_battle_friendly_fire_shell),
-        ('rockfall', gba_battle_rockfall_targets, gba_battle_rockfall_shell),
-        ('confusion', gba_battle_confusion_targets, gba_battle_confusion_shell),
-        ('chain', gba_battle_chain_targets, gba_battle_chain_shell),
-        ('taunt', gba_battle_taunt_targets, gba_battle_taunt_shell),
+        record = dict(gba_battle_lightning_shared_apply_080562d4(state, actor_id))
+        record.update({'gba_auto_trick_root_gate_08027960': dict(root_trace), 'gba_auto_lightning_gate_08024f18': dict(lightning_gate), 'gba_strategy_ladder_addr': int(ladder_addr), 'gba_strategy_ladder_name': str(ladder_name), 'gba_strategy_function_addr': GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR})
+        _record_ai_command_action(state, battle, actions, round_no=round_no, actor=actor, actor_unit=actor_unit, side=side, action_key='lightning', record=record)
+        root_trace['apply'] = dict(record)
+        return finish(1, 'lightning_applied')
+
+    for action_key, apply_runner in (
+        ('false_report', gba_battle_apply_false_report),
+        ('friendly_fire', gba_battle_apply_friendly_fire),
+        ('rockfall', gba_battle_apply_rockfall),
+        ('confusion', gba_battle_apply_confusion),
+        ('chain', gba_battle_apply_chain),
+        ('taunt', gba_battle_apply_taunt),
     ):
-        target_kind = 'cell' if action_key == 'rockfall' else 'target'
-        if target_kind == 'cell':
-            ok = _try_battle_ai_cell_command(
-                state, battle, actor, actor_unit, side, round_no, actions,
-                action_key=action_key,
-                target_builder=target_builder,
-                command_runner=command_runner,
-                ladder_addr=ladder_addr,
-                ladder_name=ladder_name,
-                function_addr=GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR,
-            )
+        if action_key == 'rockfall':
+            picker = _battle_ai_rockfall_picker_08025340(state, battle, actor, actor_unit)
+            root_trace['call_sequence'].append('0x08025340')
+            root_trace['rockfall_picker_08025340'] = dict(picker)
+            direction = int(picker.get('selected_direction', 0)) & 0xFF
+            if direction == 0:
+                continue
+            ax, ay = _unit_xy(actor, actor_unit)
+            target_cell = gba_battle_project_neighbor(_low_layer_for_battle(battle), ax, ay, direction, mode=1)
+            if not bool(target_cell.get('ok', False)):
+                raise ValueError(f'0x08025340 selected invalid adjacent direction {direction}')
+            record = dict(apply_runner(
+                state,
+                actor_id,
+                int(target_cell['x']),
+                int(target_cell['y']),
+                prebuilt_availability=dict(picker['availability_08053e04']),
+            ))
+            selected_value = direction
         else:
-            ok = _try_battle_ai_enemy_trick_target_command(
-                state, battle, actor, actor_unit, side, round_no, actions,
-                action_key=action_key,
-                target_builder=target_builder,
-                command_runner=command_runner,
-                ladder_addr=ladder_addr,
-                ladder_name=ladder_name,
-                function_addr=GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR,
+            picker = _battle_ai_enemy_trick_picker(state, battle, actor, actor_unit, action_key)
+            root_trace['call_sequence'].append(f'0x{int(picker["picker_addr"]):08X}')
+            root_trace[f'{action_key}_picker'] = dict(picker)
+            target_id = int(picker.get('selected_officer_id', 0xFFFF)) & 0xFFFF
+            if target_id == 0xFFFF:
+                continue
+            record = dict(apply_runner(state, actor_id, target_id))
+            selected_value = target_id
+        if not bool(record.get('ok', False)):
+            raise ValueError(
+                f'0x08027960 {action_key} selected {selected_value}, but the shared apply bridge rejected it: '
+                f'{record.get("blocked_reason", record.get("reason", "unknown"))}'
             )
-        if ok:
-            return True
-    return False
+        record.update({'gba_auto_trick_root_gate_08027960': dict(root_trace), 'gba_auto_picker': dict(picker), 'gba_strategy_ladder_addr': int(ladder_addr), 'gba_strategy_ladder_name': str(ladder_name), 'gba_strategy_function_addr': GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR})
+        _record_ai_command_action(state, battle, actions, round_no=round_no, actor=actor, actor_unit=actor_unit, side=side, action_key=action_key, record=record)
+        root_trace['apply'] = dict(record)
+        return finish(1, f'{action_key}_applied')
+    return finish(0, 'all_trick_pickers_failed')
 
 
 def _battle_ai_linked_max_runtime_b17_0805b180(state: Any, actor: Any) -> dict[str, Any]:
@@ -16817,7 +17498,11 @@ def _battle_ai_early_per_step_active_prefix_0804c818(
 ) -> dict[str, Any]:
     """Replay the deterministic init-entry prefix of ``0x0804C818`` only."""
     mode_i = int(mode) & 0xFF
-    mode_write = _battle_ai_set_current_mode_byte_0200f450_2(battle, mode_i)
+    mode_write = _battle_ai_set_current_mode_byte_0200f450_2(
+        battle,
+        mode_i,
+        state=state,
+    )
     rows: list[dict[str, Any]] = []
     for officer, unit in _battle_ai_mode_ring_rows_0803fe9c(
         state,
@@ -20684,7 +21369,20 @@ def _battle_ai_current_work_byte_0200f450(battle: Any, offset: int) -> int:
     return 0
 
 
-def _battle_ai_set_current_mode_byte_0200f450_2(battle: Any, mode: int) -> dict[str, Any]:
+def _battle_ai_current_work_halfword_0200f450(battle: Any, offset: int) -> int:
+    raw = getattr(battle, 'gba_current_battle_work_raw', b'') if battle is not None else b''
+    start = int(offset)
+    if isinstance(raw, (bytes, bytearray, memoryview)) and 0 <= start and start + 2 <= len(raw):
+        return int.from_bytes(bytes(raw)[start:start + 2], 'little') & 0xFFFF
+    return 0
+
+
+def _battle_ai_set_current_mode_byte_0200f450_2(
+    battle: Any,
+    mode: int,
+    *,
+    state: Any | None = None,
+) -> dict[str, Any]:
     mode_i = int(mode) & 0xFF
     before = int(getattr(battle, 'current_mode_byte', -1)) if battle is not None else -1
     raw_written = False
@@ -20694,7 +21392,10 @@ def _battle_ai_set_current_mode_byte_0200f450_2(battle: Any, mode: int) -> dict[
         if isinstance(raw, (bytes, bytearray, memoryview)) and len(raw) > GBA_BATTLE_CURRENT_WORK_MODE_OFFSET:
             work = bytearray(bytes(raw))
             work[GBA_BATTLE_CURRENT_WORK_MODE_OFFSET] = int(mode_i)
-            battle.gba_current_battle_work_raw = bytes(work)
+            patched = bytes(work)
+            battle.gba_current_battle_work_raw = patched
+            if state is not None:
+                state.gba_last_battle_current_battle_work = patched
             raw_written = True
     return {
         'work_addr': GBA_BATTLE_CURRENT_WORK_BASE_ADDR,
@@ -28100,24 +28801,25 @@ def _battle_ai_officer_list_0800a9e4(state: Any, battle: Any, selector: int) -> 
                 'filter_addr': GBA_BATTLE_OFFICER_LIST_FILTER_ADDR,
             })
     elif city is not None and selector_i == 0x80:
-        for officer in list(getattr(state, 'officers', []) or []):
-            try:
-                oid = int(getattr(officer, 'id', -1))
-            except Exception:
+        try:
+            from .strategic_ai import _city_selector_candidates_0800a9e4
+        except ImportError:
+            from strategic_ai import _city_selector_candidates_0800a9e4
+        candidates = tuple(
+            _city_selector_candidates_0800a9e4(state, city, selector_i)
+        )
+        for officer in candidates:
+            oid = int(getattr(officer, 'id', -1))
+            if oid < 0 or oid in ids:
                 continue
-            if oid < 0:
-                continue
-            accepted = bool(getattr(officer, 'is_captured', False)) and int(getattr(officer, 'city_id', -1)) == int(getattr(city, 'id', -2))
+            ids.append(oid)
             trace.append({
                 'officer_id': int(oid),
-                'accepted': bool(accepted),
-                'reason': 'selector_0x80_city_captive' if accepted else 'not_city_captive',
+                'accepted': True,
+                'reason': 'selector_0x80_city_captive_chain',
                 'selector': selector_i,
                 'filter_addr': GBA_BATTLE_OFFICER_LIST_FILTER_ADDR,
             })
-            if accepted and oid not in ids:
-                ids.append(oid)
-        ids.sort()
     return {
         'builder_addr': GBA_BATTLE_OFFICER_LIST_BUILDER_ADDR,
         'filter_addr': GBA_BATTLE_OFFICER_LIST_FILTER_ADDR,
@@ -30073,11 +30775,18 @@ def _battle_ai_auto_enemy_trick_prefilter_08024f50(
     eff_int = int(eff.get('value', 0) or 0)
     soft_trait = int(soft.get('value', 0) or 0)
     aggressive_trait = int(aggressive.get('value', 0) or 0)
+    scratch = _battle_ai_store_auto_scratch_0200effa(
+        battle,
+        family='enemy_trick_prefilter_08024f50',
+        effc=eff_int,
+    )
+    if not hasattr(rng, 'rand'):
+        raise ValueError('0x08024F50 requires a materialized RNG')
     low_int_roll = -1
     reject_seed = 0
     if eff_int <= 0x45:
         reject_seed = max(0, min(100, 100 - (eff_int + 4 * soft_trait)))
-        low_int_roll = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+        low_int_roll = int(rng.rand(100))
         if low_int_roll < reject_seed:
             return {
                 'ok': True,
@@ -30096,6 +30805,7 @@ def _battle_ai_auto_enemy_trick_prefilter_08024f50(
                 'effective_int_detail': eff,
                 'soft_trait_detail': soft,
                 'aggressive_trait_detail': aggressive,
+                'scratch_write_0200effc': scratch,
             }
     chance = (7 * (aggressive_trait - soft_trait + 7)) // 2
     efb0 = int(_battle_ai_scratch_int(battle, 'efb0'))
@@ -30117,8 +30827,9 @@ def _battle_ai_auto_enemy_trick_prefilter_08024f50(
             'effective_int_detail': eff,
             'soft_trait_detail': soft,
             'aggressive_trait_detail': aggressive,
+            'scratch_write_0200effc': scratch,
         }
-    chance_roll = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
+    chance_roll = int(rng.rand(100))
     passed = not (chance_roll < int(chance))
     return {
         'ok': True,
@@ -30137,85 +30848,7 @@ def _battle_ai_auto_enemy_trick_prefilter_08024f50(
         'effective_int_detail': eff,
         'soft_trait_detail': soft,
         'aggressive_trait_detail': aggressive,
-    }
-
-
-def _battle_ai_auto_enemy_trick_entry_gate(
-    state: Any,
-    battle: Any,
-    actor: Any,
-    actor_unit: Any | None,
-    action_key: str,
-) -> dict[str, Any]:
-    soft = _battle_ai_linked_max_soft_trait_0805bfe8(state, battle, actor, actor_unit)
-    soft_trait = int(soft.get('value', 0) or 0)
-    step = _battle_ai_current_work_byte_0200f450(battle, 0)
-    if action_key == 'false_report':
-        prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0xC8)
-        gate_chance = int(step) + 5
-        gate_roll = int(rng.rand(100)) if bool(prefilter.get('passed', False)) and hasattr(rng, 'rand') else -1
-        passed = bool(prefilter.get('passed', False)) and gate_roll < gate_chance
-        reason = 'passed' if passed else ('step_gate_rejected' if bool(prefilter.get('passed', False)) else str(prefilter.get('reason', 'prefilter_failed')))
-        picker_addr = 0x080251FC
-    elif action_key == 'friendly_fire':
-        gate_chance = 7 * soft_trait + 5
-        gate_roll = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
-        if gate_roll < gate_chance:
-            prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0x5A)
-            passed = bool(prefilter.get('passed', False))
-            reason = 'passed' if passed else str(prefilter.get('reason', 'prefilter_failed'))
-        else:
-            prefilter = {'ok': True, 'passed': False, 'reason': 'not_reached_after_soft_gate'}
-            passed = False
-            reason = 'soft_gate_rejected'
-        picker_addr = 0x08025028
-    elif action_key == 'confusion':
-        gate_chance = 7 * soft_trait + 5
-        gate_roll = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
-        if gate_roll < gate_chance:
-            prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0x78)
-            passed = bool(prefilter.get('passed', False))
-            reason = 'passed' if passed else str(prefilter.get('reason', 'prefilter_failed'))
-        else:
-            prefilter = {'ok': True, 'passed': False, 'reason': 'not_reached_after_soft_gate'}
-            passed = False
-            reason = 'soft_gate_rejected'
-        picker_addr = 0x080250C4
-    elif action_key == 'chain':
-        gate_chance = 7 * soft_trait + 5
-        gate_roll = int(rng.rand(100)) if hasattr(rng, 'rand') else 0
-        if gate_roll < gate_chance:
-            prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0x78)
-            passed = bool(prefilter.get('passed', False))
-            reason = 'passed' if passed else str(prefilter.get('reason', 'prefilter_failed'))
-        else:
-            prefilter = {'ok': True, 'passed': False, 'reason': 'not_reached_after_soft_gate'}
-            passed = False
-            reason = 'soft_gate_rejected'
-        picker_addr = 0x08025160
-    elif action_key == 'taunt':
-        prefilter = _battle_ai_auto_enemy_trick_prefilter_08024f50(state, battle, actor, actor_unit, 0x96)
-        gate_chance = int(step) >> 1
-        gate_roll = int(rng.rand(100)) if bool(prefilter.get('passed', False)) and hasattr(rng, 'rand') else -1
-        passed = bool(prefilter.get('passed', False)) and gate_roll < gate_chance
-        reason = 'passed' if passed else ('step_gate_rejected' if bool(prefilter.get('passed', False)) else str(prefilter.get('reason', 'prefilter_failed')))
-        picker_addr = 0x0802528C
-    else:
-        return {'ok': True, 'passed': True, 'reason': 'no_enemy_trick_entry_gate', 'action_key': str(action_key)}
-    return {
-        'ok': True,
-        'passed': bool(passed),
-        'reason': str(reason),
-        'action_key': str(action_key),
-        'auto_picker_addr': int(picker_addr),
-        'selector_addr': GBA_BATTLE_AUTO_TRICK_SELECTOR_ADDR,
-        'gate_chance': int(gate_chance),
-        'gate_roll': int(gate_roll),
-        'step_0200f450_0': int(step),
-        'soft_trait': int(soft_trait),
-        'soft_trait_detail': soft,
-        'prefilter_08024f50': prefilter,
-        'target_callback_rng_order_note': 'python_target_list_is_built_before_entry_gate',
+        'scratch_write_0200effc': scratch,
     }
 
 
@@ -30895,7 +31528,11 @@ def _battle_ai_current_mode_auto_strategy_runner_08023780(
     """Run the two-pass current-mode strategy body at ``0x08023780``."""
     mode_i = int(mode) & 0xFF
     side = _battle_ai_side_from_mode_0803ff80(mode_i)
-    mode_write = _battle_ai_set_current_mode_byte_0200f450_2(battle, mode_i)
+    mode_write = _battle_ai_set_current_mode_byte_0200f450_2(
+        battle,
+        mode_i,
+        state=state,
+    )
     preview = _battle_ai_mode_preview_scan_08023708(state, battle, mode_i)
     preview_rows: list[dict[str, Any]] = []
     readiness_writes: list[dict[str, Any]] = []
@@ -31161,7 +31798,11 @@ def gba_battle_manual_end_player_round(
         head, head_unit = _battle_ai_mode_ring_head_0803fe9c(state, battle, int(mode))
         force_id = int(getattr(head_unit, 'force_id', -1)) if head_unit is not None else -1
         if head is None:
-            mode_write = _battle_ai_set_current_mode_byte_0200f450_2(battle, int(mode))
+            mode_write = _battle_ai_set_current_mode_byte_0200f450_2(
+                battle,
+                int(mode),
+                state=state,
+            )
             post_mode = _battle_turn_order_post_mode_tail_0804ce28(state, battle, int(mode))
             mode_run = {
                 'mode': int(mode),
@@ -31177,7 +31818,11 @@ def gba_battle_manual_end_player_round(
                 break
             continue
         if force_id in commandable:
-            mode_write = _battle_ai_set_current_mode_byte_0200f450_2(battle, int(mode))
+            mode_write = _battle_ai_set_current_mode_byte_0200f450_2(
+                battle,
+                int(mode),
+                state=state,
+            )
             post_mode = _battle_turn_order_post_mode_tail_0804ce28(state, battle, int(mode))
             mode_run = {
                 'mode': int(mode),

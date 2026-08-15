@@ -33,10 +33,9 @@
 
 - `0x0800FF0C` target slot 与模拟器同初态、同 RNG 的逐月差分，以及中立/独立事件、
   势力崩溃/继承/再起/统一的完整状态机。
-- 战场 `0x0802484C/0x08024898/0x08026638/0x080266E8` 远程 family、
-  `0x08024EC8/0x0802709C` 火计 placement、`0x080251FC/0x08025028/0x08025340/
-  0x080250C4/0x08025160/0x0802528C` 六个计略 picker、其余 precontact movement、
-  `0x0804B7F4` 出阵、HCOM outer tail 和 `0x080506E4` 决战 continuation。
+- 战场其余 precontact movement、`0x0804B7F4` 出阵、HCOM outer tail、完整撤退
+  continuation 和 `0x080506E4` 决战 continuation；远程、火计和六个计略 picker
+  已在各自声明范围内闭合，不能再列作开放项，也不能据此外推整个战场 COM 已完成。
 - 玩家可见日志、难度全 xref、完整输入/presenter/hardware/audio、真实 WRAM/save/RNG
   corpus 和最终全剧本策略矩阵。
 
@@ -912,8 +911,8 @@ predicate `0x0807EC20`、日期根 `0x0807EF60` 与 apply `0x0807E8C8` 的 SHA-2
 `gba_monthly_special_event_regression.py` 为 `7/7`：覆盖无事件零 RNG、徐庶四组选择、
 三顾茅庐 COM/玩家五阶段、貂蝉一至五月、洛阳接受/拒绝和两种关系 RNG、反董卓有/无
 袁绍、整轮重试/盟主重抽，以及缺选择硬失败。`gba_annual_event_regression.py` 的 live 顺序
-为季度根→一月年度根→固定尾；六剧本 72 个月与 216 个月长期结果继续为 RNG
-`166682/436510`，target-slot 五类 invariant 为零。`0x0807EFDC` 声明范围至此闭合；
+为季度根→一月年度根→固定尾；六剧本 72 个月与 216 个月长期结果为 RNG
+`166955/436510`，target-slot 五类 invariant 为零。`0x0807EFDC` 声明范围至此闭合；
 税收、粮收、灾害、timed-task、商人/市场和其余生命周期仍按总账开放。
 
 - 非内政/非战争的 runtime foundation 已经完成
@@ -5952,7 +5951,7 @@ SHA-256 `21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D`，
   - `0x080C152C` 的直接 caller/模式为 `0x0801A24A(mode=0)`、`0x0801A4B4(mode=1)`、`0x0801A77C(mode=0)`、`0x080C1666(mode=1)`。row `>0x14` 直接返回；其余 row 无条件对 43 城执行 `0x080C126C(row,city,mode)` 并把结果写入 `0x02013500` 对应 grid。per-city kwargs 只用于证据夹具覆盖输入，不再决定是否执行；六剧本 mode 1 与一组 mode 0 raw fixture 均为 native-clean。
   - `0x08012968` 的直接 caller只有 `0x0801A072`。早期特殊势力、城数、`rand(5)`、`0x0801A930`、`0x0800DCEC` 短路保持原样；一旦进入 43 城扫描，必须取得 caller 已由 `0x0800FC0C` 物化的 exact `0x0200E890`，缺失即拒绝，不生成零表。随后对每城执行 `0x080AC5C4`（不属于当前势力或 blocked 的城写零）、执行 `0x080AC954(mode=1)`，按排序结果逐城执行 `0x0801256C`，最终写 `0x020101B8=0xFF`。旧的预制 sorted buffer/score table 注入口已删除。
   - `0x08008B60` 的直接 caller 全集为 `0x08008C88/0x0800ADA4/0x0800BE6C/0x0801E15E/0x0801E710/0x0801EDCE/0x0807680A/0x080909E0/0x080A5D38/0x080C22E4`。low jump table `0x081E179C` 覆盖 mode `0x00..0x10`：五维、忠诚、身份类别、runtime-B task 两个 nibble、`0x0201BA70` 映射、profile 两个表值、runtime-A status `bits4..6`、三项 hidden profile 值和 ROM 年龄公式；high table `0x081E17E0` 覆盖 `0x11..0x2E`：profile `+0x14`、capability/item-effect `0x12..0x29`、性别正反、profile `+0x16`、capability bit28 和 status bit `0x80`；`0x2F/0x30/0x31` 直接分派到 city/owner/assignment，其他 mode 返回零。所有模式均以 raw/profile/work 输入执行，不为缺失表项猜默认值。
-- 上述八项的 focused ROM/xref/raw fixture、完整战略审计、六剧本 72 个月与 216 个月 target-slot 回归均通过。接入完整季度根、一月年度根和月度固定尾后的长期 RNG 数为 `166682/436510`；这些值包含原生季度/年度/固定尾事件消费。八项只闭合实际非战争 caller 的条件 surface；一月根以外的其他年度/月度事件、完整势力生命周期和通用 UI/硬件边界仍按总账开放。
+- 上述八项的 focused ROM/xref/raw fixture、完整战略审计、六剧本 72 个月与 216 个月 target-slot 回归均通过。接入完整季度根、一月年度根、月度固定尾和当前精确战场计略 RNG 后的长期 RNG 数为 `166955/436510`；这些值包含原生季度/年度/固定尾事件消费。八项只闭合实际非战争 caller 的条件 surface；一月根以外的其他年度/月度事件、完整势力生命周期和通用 UI/硬件边界仍按总账开放。
 - 城市归属的实际数据入口是 `0x080AC004(city, new_owner)`。它先以 `0x080A8960(city)` 取得旧 owner；旧 owner 不大于 `0x14` 时经 `0x080ABFA4(old_owner, city)` 从旧势力城市链移除，再固定执行 `0x080ABFD4(new_owner, city)` 追加到新势力城市链、`0x080A8990(city, new_owner)` 写 city `+0x18` owner byte、`0x080AA5A4(city, 0x0800)` 清 city `+0x56`，最后分别执行 `0x080C0F04(old_owner, city, 1)` 与 `0x080C0F04(new_owner, city, 1)`。整部 ROM 的直接 BL caller 全集固定为 `0x0800997E/0x08051FC2/0x080666DA/0x0806712E/0x0808B794/0x0809AD7E/0x080A0764`；`0x080A8990` 来自 `0x08063294/0x080632CA/0x080ABF72/0x080AC052`，`0x080ABFA4` 只有 `0x080AC036`，`0x080ABFD4` 只有 `0x080AC044`。这些 helper 均无 raw Thumb callback pointer。
 - 七个 `0x080AC004` caller 的事件族和参数桥接已经逐项闭合：
   - `0x0800997E` 位于共享城市插入 helper `0x08009924(city, officer)`。`0x0800994A -> 0x080A827C(city)` 必须返回 `0xFFFF`，随后 `0x0800995E -> 0x080AA7C8(city)` 必须非零，才以 `r0=city`、`r1=u8(0x08006F48(officer))` 调用 `0x080AC004`；因此此分支的旧 owner 是 `0xFF`，语义是“第一名归属武将插入无主空城时建立城市 owner”。`0x08009924` 的 17 个直接 caller 分属：`0x08009D94/0x08009EE4/0x08009F48` 武将城市上下文迁移、`0x0800A0BC` 登用迁移、`0x0800ADE8` 俘虏逃亡、`0x08011838` 战略 COM 俘虏返还/交换、`0x08051F80` 旗揚げ武将安置、`0x0805EA54` 战斗武将结算、`0x08069F8C` 周期武将/势力事件、`0x08088E60/0x08089014` 剧本设置/读取、`0x0808B064/0x0808BB48` 战后与撤退武将处理、`0x0809EDC0` 俘虏外交 apply。它是共享数据分支，不是独立的 COM 占空城入口；其中普通 COM 调动仍受 `0x0801256C` 同 owner gate，跨归属登用仍受 `0x08010B08` 驻将数大于一 gate。
@@ -5975,17 +5974,18 @@ SHA-256 `21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D`，
 - `gba_turn_regression.py` 的 all-scenario monthly/annual 回归直接使用
   `scenario_data.build_scenario()` 构建六个真实 GBA 剧本；每个剧本按玩家可见开局月份起跑，
   所有活跃势力都作为 COM 执行。`--forbid-rom` 会在子进程内禁止 ROM loader。当前
-  72 个月回归为 `5/5`、RNG `166682`、manifest
-  `aadb7dc7f3963dba0a103da1087323f98996ebb4ca5533afb4c5d4e971324808`；
+  72 个月回归为 `5/5`、RNG `166955`、manifest
+  `44141b302b2cc336e11c9822e95829c20461c0bad18e7e03ebc5dcae0845f039`；
   `--target-slots` 的 216 个月回归为 `4/4`，planner `4238`、决策 `2129`、RNG
   `436510`，五类 slot/raw/chain invariant 均为 0，manifest
   `d558de26f986129d4c6d96f072cd9f4093bb9a389bbac097deaf3ec74f9a6bbd`。
   `gba_monthly_target_planner_trace_audit.py` 对同初态模拟器 trace 的 27 次 planner、56 次
   RNG 和 8 次陈旧攻击槽清理逐项比较，差异为 0。单独的 600 个月 outcome regression
-  为 `ok=True`、`completed=0/6`、五个确定性条目 `5/5`；最终有主/中立城市数依次为
-  `7/36`、`6/37`、`11/32`、`28/15`、`11/32`、`23/20`，manifest 为
-  `4f3c59eb1711928f627656a1ca272344bf08a852103a6284462feab1ada7a9fb`。
-  `0/6` 不再作为 ROM parity 失败；verifier 仍检查六场景、月份上限、43 城 accounting、
+  当前为 `ok=False`、`completed=0/6`、五个确定性条目 `0/5`；最终有主/中立城市数依次为
+  `7/36`、`6/37`、`11/32`、`0/43`、`11/32`、`23/20`，manifest 为
+  `4efbb71fb2cc095bbe5de7147b01df2b454c115a85e9862043946a6158da2bb8`。第 4 个剧本的
+  全城市中立结果尚无 ROM 长期对照，expected 基线保持不变。
+  `0/6` 本身不作为 ROM parity 失败；verifier 仍检查六场景、月份上限、43 城 accounting、
   completed/timeout 结构以及 summary/trace/snapshot/RNG 精确哈希。`0/6` 本身既不证明
   Python 遗漏路径，也不证明原生 COM 必然停滞。玩家方同样使用内置 COM 时，必须以同剧本初态、同
   RNG 输入的原版模拟器长期对照区分原生能力边界和重建差分：原版结果一致时按复刻一致性
@@ -11291,6 +11291,10 @@ while True:
       行动结束写入；pass1 天候命令也在 `0x08055464` 后执行相同 active clear/rebuild。
       每轮保留 mode 表、active raw 写回、候选分值、跳过原因、selected officer 和
       readiness 前后值
+    - current mode 的唯一 raw 地址是 `0x0200F450[2]`。Python 的 `GameState` 与
+      `BattleState` 各持有该地址的镜像，因此所有 SET_TURNTBL/current-mode 写入必须同时
+      更新两份 raw；focused fixture 先以不同哨兵制造只差 offset `2` 的分叉，再固定
+      `0x08023780` 入口写 mode 后两份逐字节相等。不得把任一对象镜像当作第二个 ROM 状态。
     - 上述 `0x0805BD98` gate 不会仅因输入是 member 而拒绝；member 先经
       `0x0805A6B8` 继承 root 的 bit `0x08`。只有 root bit 清零才走该 skip。
     - mode ring 指向未 materialize 的 linked-root 时直接报错，不把损坏状态转换成 readiness `0` 或其他 fallback
@@ -12059,7 +12063,9 @@ return 0 if rand100() < chance else 1
             - require `0x0803F000() != 0`
             - require `0x0805C598(officer) != 0`
             - require `0x0804DE9C(officer, 0) != 0`
-            - 再从 `battle_class + 4 / + 5` 那两条 category ring head 中，至少命中一条 `linked-root active-head bit && 0x0805CB4C(unit) != 0`
+            - 再从 `(battle_class + 4) % 6 / (battle_class + 5) % 6` 两条 category ring
+              head 中分别求条件：两 head 至少一名命中 `0x0805BD98` active-root，且两 head
+              至少一名命中 `0x0805CB4C`；这是两个独立 `any`，不要求同一 head 同时满足
           - `0x0200EFFA = officer`
           - require `0x08024F50(officer, 0xC8) != 0`
           - require `rand100() < (0x0200F450[0] + 5)`
@@ -12076,6 +12082,14 @@ if core > 100:
     return 0
 return 100 - core
 ```
+
+        - `0x0805CB4C(officer)` exact gate：
+          - `officer == 0xFFFF` 返回 `0`
+          - `0x08006F48(officer)` 取武将所属势力
+          - `0x08006DC8(officer)` 取武将 lane/city，再由 `0x080A8960(city)` 取城市所属势力
+          - 两个势力相等才返回 `1`
+        - `0x080564B0(actor, candidate)` exact gate：candidate class 不得为 `0/3`，
+          actor/candidate battle side 必须不同，且 candidate 必须通过 `0x0805CB4C`
 
         - `0x08025028(officer)` = auto `同士討ち` target picker：
           - `0x08053454(officer)` exact 到：
@@ -12100,24 +12114,37 @@ score = 0x08024550(candidate)
 return score if score >= threshold else 0
 ```
 
+        - `0x08053224(officer, mode)` 是 `同士討ち/連環` 共用的 local target-list builder：
+          - 从 `0x0804D658(officer, list)` 的相邻敌军顺序扫描
+          - 排除冲车/发石车 target，且要求 `0x0805C614(target) == 0`
+          - 对每个剩余 target 调用 `0x0804D5A8(target, propagated)`；propagated list
+            中至少要有一名非冲车/发石车同侧单位
+          - `mode == 0` 写 `0x0200FD98`，`mode == 1` 写 `0x0200FDA8`
+          - 每次实际调用 `0x0804D5A8` 都经 `0x0802E0D4` 做 `10` 次双索引交换，
+            即消费 `20` 次 `rand(6)`；不得改成固定邻接顺序
+
         - `0x08025340(officer)` = auto `落石` map-target picker：
           - require `0x08053E04(officer) != 0`
-          - `dir_code_list = 0x0802E0D4(...)`
+          - `dir_code_list = 0x0802E0D4(...)`；初始化 `1..6` 后做 `10` 次双索引交换，
+            固定消费 `20` 次 `rand(6)`
           - 依序扫描最多 `6` 个 candidate `dir_code`
           - 每项都必须先过 `0x08054A1C(dir_code)`
           - `0x0803F000() != 0` 时还要过 `0x08054530(officer, dir_code)`：
-            - 先从 actor cell 按 `dir_code` 走到第一落点
-            - 然后沿固定 `dir = 4` 继续下坠
+            - 先从 actor cell 按 `dir_code` 用 raw `0x0803F7B8` 走到第一落点；这里不套
+              ordinary-move 对 terrain `0x0C/0x0D` 的拒绝
+            - 然后沿固定 `dir = 4` 继续用 raw step 下坠
             - 只要当前落点 `terrain_lo in {0x0C, 0x0D, 0x0F}` 且 empty，就继续下坠
             - 一旦当前落点出现 occupant，且 `battle_side(actor) != battle_side(occupant)`，才 accept
           - `0x0803F000() == 0` 时改过 `0x08054614(officer, dir_code)`：
             - 先从 actor cell 按 `dir_code` 走到第一落点
             - 再用 `0x0804DEC8(first_x, first_y, out_dir_buf)` 取 continuation dir list
+            - `0x0804DEC8` 自己也对 `1..6` 做同样的 `20` 次 `rand(6)` 洗牌；返回表的
+              第一项就是本次 continuation，不得按最大落差重新选择
             - 取首个 continuation dir 后，只有终点有 occupant 且 `battle_side(actor) != battle_side(occupant)`，才 accept
           - success return 是首个 accepted byte-sized `dir_code`；否则回 `0`
         - `0x080250C4(officer)` = auto `混乱` target picker：
           - `0x08052D90(officer)` exact 到：
-            - require `0x0803F000() != 0`
+            - require `0x0803F000() == 0`
             - require `0x0803EF78() == 0`
             - require `0x0804DDC0(officer, 0) != 0`
             - `0x0804D658(officer, list)` 产出的 local enemy list 中，至少要有一名 target 满足 `0x0805C614(target) == 0`
@@ -12163,7 +12190,8 @@ return score if score > 0x13 else 0
           - require `0x0804DE70(officer, 0) != 0`
           - `0x0200EFFA = officer`
           - `0x0200EFFC = 0x0805BD18(officer)`
-          - require `0x08024F50(officer, 0x96) != 0`
+          - require `0x08024F50(officer, 0x96) != 0`；该 prefilter 随后把
+            `0x0200EFFC` 覆盖为 actor linked-root 最大有效智力
           - require `rand100() < (0x0200F450[0] >> 1)`
           - callback = `0x080247B9`
         - `0x080247B8(candidate)` = auto `罵声` callback score：
@@ -12179,7 +12207,21 @@ if core > 100:
 return 100 - core
 ```
 
+          - callback 本身不调用 RNG；它读取的是 prefilter 覆盖后的 `0x0200EFFC`，不是
+            picker 刚写入的 side byte。全局 `0x020106A8` 通常已是对侧候选，因此这个
+            side 比较在正常路径上多为冗余，但实现必须保留原始覆盖顺序
+
         - **exact enemy-trick priority selector over `落雷 / 虚報 / 同士討ち / 落石 / 混乱 / 連環 / 罵声`**
+        - Python 已按这条顺序直接执行：picker 返回原生失败 sentinel（unit target 为
+          `0xFFFF`、落石方向为 `0`）时继续下一项，首个成功 apply 返回 `1` 并短路；全部
+          失败返回 `0`。伪报/同士討ち/混乱/連環/罵声分别复用既有 shared apply，落石把
+          `0x08053E04` 的方向 scratch 原样传给 `0x080549A0` family，避免再次构表和额外 RNG。
+        - `battle_ai_fire_and_enemy_trick_group_08024ec8_08027960` 固定上述 picker、callback、
+          `0x0804D5A8/0x0804DEC8/0x08052D90/0x08053224/0x08054530/0x08054614/
+          0x08056388/0x080564B0/0x0805CB4C/0x0802E0D4` 共 `28` 段 ROM body SHA-256，
+          并以 raw/state/RNG fixture 验证严格同分、零分、无目标、火计相等阈值、落石洗牌、
+          六 picker 参数桥和根优先级。无目标只允许 EFFA/EFFC/EFFE scorer scratch 写入；
+          runtime-A/B、`0x02013500` 和 route-work 不变
         - `0x080D8DD0..0x080D8EBC` 只覆盖五条 `_LAST_WAIT_CHANCE`
         - 下一批有意义的 preserved ASCII label 直接跳到 `0x080D9654 = MOVEFORHASHIGO_CHKMOVE`
         - 这中间不存在额外 battle AI preserved label；因此 `0x08022B60` 仍无 ROM 侧公开命名证据，不是文档漏补，而是 binary 里确实没再给一张更直接的名牌
@@ -13198,7 +13240,8 @@ else:
 
 intel = max_effective_int_on_unit(selected)
 if mode == 0:
-    if intel <= (0x46 - 0x0200F450[0]):
+    threshold = u8(0x46 - 0x0200F450[0])
+    if intel < threshold:
         return 0
 else:
     if intel <= 0x59:
@@ -13254,6 +13297,11 @@ return 1
 
         - 因而工程上最稳的读法是：
           - **shared auto `火計` wrapper over direct target-cell burn and front-of-enemy empty-cell fallback burn**
+          - mode-0 intelligence 与 threshold 相等时通过；不得把原生 `<` 改成 `<=`
+          - target 只来自预建 `0x020106A8 -> 0x08023B54`，严格 `>` 更新、同分首项、
+            零分不选；无 target 或方向/cell/fallback gate 失败时原样返回 `0`
+          - direct/fallback 成功均进入玩家路径共用的 `0x08054F10` apply；wrapper 本身
+            不额外清 route-work，也不在 lower apply 拒绝时发明替代目标
       - `0x08026294()` = shared gate-attack wrapper over `ATACK_GATEHASSEKI / ATACK_GATESHOUSYA / ATACK_GATE`
         - direct callers 已确认有：
           - `0x08026664`
@@ -14174,6 +14222,11 @@ for side in 0..1:
     - `0x0803D9B0(side, value)` = side-local supply setter；在 `current_city_work[0x10] == 0 && side == 0` 时还会同步写 city food
     - `0x0803D854(side)` = side-local gold getter；在 `current_city_work[0x10] == 0 && side == 0` 时直接映射到 `0x080A8564(current_battle_city)`
     - 对称地，`0x0803D800 / 0x0803D79C` 是同结构的 side-local gold family；在 `current_city_work[0x10] == 0 && side == 0` 时同步写 city gold
+    - side-local work 的原始地址始终是 `0x0200F3EC + 0x2A + side*2`（gold）或
+      `0x0200F3EC + 0x2E + side*2`（food）。Python 的 `GameState.gba_last_battle_current_city_work`
+      与 `BattleState.gba_current_city_work_raw` 是同一 ROM 区域的双镜像；setter 除 city
+      resource gate 外还必须同步这两份 raw。focused fixture 以 side 1 food 的
+      offsets `0x30/0x31` 和对应 gold lane 固定写前分叉、写后逐字节相等。
   - `0x08033F44()` 当前已能 exact 到：
     - **current-battle-city per-round city-field tick gated by `current_city_work[0x10] == 0`**
   - exact flow：
@@ -15756,7 +15809,11 @@ stack args 为 `(8,0)`。
 `0x080411FC` 对 `0x0800A9E4(0x80)` 列表逐项调用 `0x08009D94`：从源城 captive
 `+0x08` 链经 `0x080093C8` 摘除，再经 `0x080092FC` 插入目标链；势力首将或空链插头，
 普通武将追加到尾。每项同步 runtime-A next、`+0x09` 目标城市、`+0x10` 置 `0x0200`
-并清 `0x0800`。focused raw diff 固定 source/target captive head、完整链和中央表同步。
+并清 `0x0800`。selector `0x80` 的候选来源严格是该城市 `+0x08` head 起始、沿 runtime-A
+next 连接的 captive 链；`Officer.is_captured/city_id` 等 Python 高层字段不是候选来源，
+也不得作为空链 fallback。focused fixture 把 city captive head 置 `0xFFFF`，同时保留一个
+高层字段仍标为该城俘虏的陈旧对象，原生候选必须为空；正向 raw diff 固定
+source/target captive head、完整链和中央表同步。
 actor `0xFFFF` 金粮支路严格按 getter、subtract、getter、subtract、gold-add、food-add 顺序，
 并同步 city object、0x5C record 与 43 条中央表；这些路径本身不调用 RNG。
 
@@ -20768,7 +20825,7 @@ GBA ROM instead of Python-side procedural shells.
   根调度只接受 scratch `0x0200EFBE`，不再寻找最近敌军。focused raw diff 固定
   runtime-B `+0x0A/+0x0B/+0x16/+0x1A` 写入、runtime-A/global 不变与 route-work
   保留；friend-side `0x08026EC4` 双角色 wrapper 也已接入，ROM-anchored battle
-  gameplay 当前为 `114/114`。escape `0x08025F30` 也已执行原生
+  gameplay 当前为 `115/115`。escape `0x08025F30` 也已执行原生
   `0x08023A4C -> 0x0200EFD0 -> 0x080259EC -> 0x08030F44` 链，不再使用压力目标
   距离或 readiness refresh。current-cell `0x080260CC` 也已执行原生 calm/wind row、
   六项完整扫描、入口 readiness 返回、二次投影、`0x08030F44` 和失败后的
@@ -20781,7 +20838,7 @@ GBA ROM instead of Python-side procedural shells.
   strict-first argmax，wrapper 按 `EFB8`、move-context、`12*trait` chance、
   `EFC8`、cell-effect、`EFB6/EFB7/F450` 顺序短路，成功后只把
   `FA3C/candidate` 桥接给 `0x0802975C`。玩家手动突击要求显式目标，不复用 COM
-  scorer 或生成默认目标。ROM-anchored battle gameplay 当前为 `114/114`。
+  scorer 或生成默认目标。ROM-anchored battle gameplay 当前为 `115/115`。
 - 战场 COM 仍未整体闭合：其余攻击/计略 picker 和上层结束语义仍开放。无约束双单位
   TOP/TOP Q09 的零攻击已由 `0x08025BC0` 原生敌邻接数最小化解释：守方从 `(3,2)`
   移到 `(4,2)` 后，后续由 `0x08027B3C` 待机；这不是 friend wrapper 或缺失攻击

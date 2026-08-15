@@ -4154,15 +4154,24 @@ def audit_battle_result_conversion_0804ae20() -> None:
     fx = _new_fixture()
     _set_battle_result_work_bytes(fx, winner=0, selector=0)
     actions: list[dict[str, Any]] = []
-    battle_loop_module._execute_actor_turn(
-        fx.state,
-        fx.battle,
-        fx.actor,
-        fx.actor_unit,
-        0,
-        1,
-        actions,
-    )
+    # This assertion is about the direct 0x08023562 -> 0x0804AE20 caller
+    # bridge, not the selected COM command.  Keep command choice isolated so
+    # an earlier audit's exact RNG consumption cannot turn the fixture into a
+    # lethal attack before the pre-seeded result is converted.
+    original_try_commands = battle_loop_module._try_battle_ai_commands
+    battle_loop_module._try_battle_ai_commands = lambda *_args, **_kwargs: False
+    try:
+        battle_loop_module._execute_actor_turn(
+            fx.state,
+            fx.battle,
+            fx.actor,
+            fx.actor_unit,
+            0,
+            1,
+            actions,
+        )
+    finally:
+        battle_loop_module._try_battle_ai_commands = original_try_commands
     actor_result = dict(getattr(fx.battle, "last_action_result_conversion_0804ae20", {}) or {})
     if int(actor_result.get("return_value", 0)) != 1:
         raise AssertionError(f"0x08023562 caller did not expose nonzero result: {actor_result}")
@@ -4726,6 +4735,7 @@ def audit_battle_taiki_kaifuku_fire_0804c990_0804cb40() -> None:
     current_work[0x10] = 1
     current_work[0x2E:0x30] = (1000).to_bytes(2, "little")
     fx.battle.gba_current_city_work_raw = bytes(current_work)
+    fx.state.gba_last_battle_current_city_work = bytes(current_work)
     fx.battle.terrain_mode_flag = 1
     fx.battle.side_local_food_by_side = {0: 1000, 1: 1000}
     root.battle_runtime_b12 = 1000
@@ -4756,6 +4766,8 @@ def audit_battle_taiki_kaifuku_fire_0804c990_0804cb40() -> None:
     current_work_after = bytes(fx.battle.gba_current_city_work_raw)
     if int.from_bytes(current_work_after[0x2E:0x30], "little") != 700:
         raise AssertionError(f"TAIKI_FIRE current-city-work +0x2E raw mismatch: {fire}")
+    if bytes(fx.state.gba_last_battle_current_city_work) != current_work_after:
+        raise AssertionError("TAIKI_FIRE left GameState/BattleState current-city mirrors diverged")
     record_after = bytes(root.gba_runtime_b_raw_record)
     table_after = bytes(fx.state.gba_officer_runtime_b_table_raw)
     if int.from_bytes(record_after[0x12:0x14], "little") != 150:
@@ -8763,6 +8775,472 @@ def audit_lightning_08055cbc_08056340() -> None:
     set_language("chs")
 
 
+def audit_battle_ai_fire_and_enemy_trick_group_08024ec8_08027960() -> None:
+    rom = GBA_ROM_PATH.read_bytes()
+    bodies = (
+        (0x08024454, 0x08024550, "38eb547a350b394e6a2b66e01fe1dedb137d2ec4b047513234bc2637bbe53740"),
+        (0x08024550, 0x080245E0, "b7efae9a3ac90907e55a5b20e9ad943baeef04c630c46ca98582e7c266147076"),
+        (0x080245E0, 0x08024640, "fcffd8cae4145d85213aae27bade81335c5e48881df7d32934e0efb2898a4a2b"),
+        (0x08024640, 0x080246A0, "dd50c515438c00877fb228b32512c0671d5d770acf4e7744e77f6ff267e37769"),
+        (0x080246A0, 0x08024728, "f8f872106a4816a946c3cb93bdf30381cbefab850971f983e6097a294f8465ce"),
+        (0x08024728, 0x080247B8, "05ebe2158d80c7d590e3901022f49035faf5280bdc805c82a12f583a2951853c"),
+        (0x080247B8, 0x0802484C, "5bd7e897bae472fc321f28741d711531da0bade957166d0d7d349b0e17a43536"),
+        (0x08024EC8, 0x08024F18, "368aa417b559082ce9edfe5620a0d04ea031e1629555618ba00405f4f7f562a5"),
+        (0x08024F18, 0x08024F50, "71a0e96b6e708b3e0ae1233105dc528d768fa70f5d47de51eaff7114d2d874bf"),
+        (0x08024F50, 0x08025028, "8a8a2ccb9bb1f077871010d928faec0e5b08d9b3d85fc1329f1c42525ee403de"),
+        (0x08025028, 0x080250C4, "3649f53746bbe781e3da303f190ddc430ee5d2ee9f53c6172efbd5e153dd4291"),
+        (0x080250C4, 0x08025160, "8f8eb44e6c0ef962c91cc5216d69288767ded4980c13f9645d865eba55cbce98"),
+        (0x08025160, 0x080251FC, "250d62379cf019f6619a465acd20dac6162bf409f15f39e872084c584ac45486"),
+        (0x080251FC, 0x0802528C, "4e60cc38f7274defa4e513871ebc0fd3ebea13f8890eb6ac633995bc151c6189"),
+        (0x0802528C, 0x08025340, "edb849e5d3812b59380ead3bd91d7a3a8e77a58e1a7d94becd16d227c37c7d8f"),
+        (0x08025340, 0x0802542C, "3c99f4dce55cd4371edd5d8cc936823e00269bfca43f64fcb7b7ea231282717e"),
+        (0x0802709C, 0x080273A8, "a03f07048adfa65bcda083ce46faff56b220d11027b7efa860088fdf3eb21145"),
+        (0x08027960, 0x08027B3C, "54f76fec7404aa1aacc87da2c01ecff85c9ce45b4b65268ced43a239626245ac"),
+        (0x0804D5A8, 0x0804D658, "2c85bd226beb5c5146c62830bfc68b0efe003ff1b4286db422bfd6e293e36b35"),
+        (0x0804DEC8, 0x0804DF90, "035c48204d3757e8fe00965d00cf23430068d86f8106e379011381227db6a044"),
+        (0x08052D90, 0x08052E68, "3d73a14825fa2c4df80738a943282d1604b1093a098e340a8764c60e50a19f8b"),
+        (0x08053224, 0x08053334, "202916934517681e762c060e0fe6342dc96f1bbf7b9bdcdd58d7148e13f9cb3b"),
+        (0x08054530, 0x08054614, "04f37ef602dd48c0bb2f978c02bea31969b8ace95a8b8cfd652365c9a6b2a119"),
+        (0x08054614, 0x080546A4, "76341662958ee0f0329cd2f18f43405a6ebd5b4f65ace7b0f746b15f2e0ca9b4"),
+        (0x08056388, 0x080564B0, "079108ed29ca485b0bfa67d179b4fb0fbd0b5cae948640f4cac388fe71ce20b4"),
+        (0x080564B0, 0x08056554, "9c7d2e068d9108e1082f45bc5325b89b36f4c8a1450e6c8a452f3721fbda87fb"),
+        (0x0805CB4C, 0x0805CBD8, "b1a5b7c1a777a988016d43219f7c59c99bdbec0d26c242e0121cb29d9721b2c8"),
+        (0x0802E0D4, 0x0802E11C, "92b665106c7bf6204a34a905567ebeafe0df741461a0fbd577bcfaf1298a5cf4"),
+    )
+    for start, end, expected in bodies:
+        actual = hashlib.sha256(rom[start - 0x08000000:end - 0x08000000]).hexdigest()
+        if actual != expected:
+            raise AssertionError(
+                f"battle COM fire/trick ROM body drift 0x{start:08X}..0x{end:08X}: {actual}"
+            )
+
+    # 0x08023B54 scans the prebuilt 0x020106A8 order, replaces only on a
+    # strict greater score, and leaves 0xFFFF when every callback returns zero.
+    fx = _new_fixture(defender_count=2)
+    candidate_ids = tuple(int(officer.id) for officer, _unit in fx.defenders)
+    fx.battle.last_ai_strategy_scratch = {
+        "opposite_candidate_list_080408f4": candidate_ids,
+    }
+    tied = battle_loop_module._battle_ai_generic_candidate_picker_08023b54(
+        fx.state,
+        fx.battle,
+        0x08024550,
+        lambda _candidate, _unit: (10, {"fixture": "tie"}),
+    )
+    zero = battle_loop_module._battle_ai_generic_candidate_picker_08023b54(
+        fx.state,
+        fx.battle,
+        0x08024550,
+        lambda _candidate, _unit: (0, {"fixture": "zero"}),
+    )
+    if (
+        int(tied.get("selected_officer_id", -1)) != candidate_ids[0]
+        or tuple(bool(row["selected_by_strict_gt"]) for row in tied["scan_rows"]) != (True, False)
+        or int(zero.get("selected_officer_id", -1)) != 0xFFFF
+        or int(zero.get("best_score_0200efc8", -1)) != 0
+    ):
+        raise AssertionError(f"0x08023B54 tie/zero rule mismatch: tied={tied} zero={zero}")
+
+    def set_map_mode(case_fx: BattleFixture, mode_flag: int, map_class: int) -> None:
+        raw = bytearray(bytes(case_fx.battle.gba_current_city_work_raw))
+        raw[0x0C] = int(map_class) & 0xFF
+        raw[0x10] = int(mode_flag) & 0xFF
+        case_fx.battle.gba_current_city_work_raw = bytes(raw)
+        case_fx.battle.terrain_map_class = int(map_class) & 0xFF
+        case_fx.battle.terrain_mode_flag = int(mode_flag) & 0xFF
+
+    def set_step_u16(case_fx: BattleFixture, value: int) -> None:
+        raw = bytearray(bytes(case_fx.battle.gba_current_battle_work_raw))
+        raw[0:2] = (int(value) & 0xFFFF).to_bytes(2, "little")
+        case_fx.battle.gba_current_battle_work_raw = bytes(raw)
+
+    def run_picker(case_fx: BattleFixture, family: str, values: tuple[int, ...]) -> tuple[dict[str, Any], _SeqRng]:
+        sequence = _SeqRng(values)
+        original = battle_loop_module.rng
+        battle_loop_module.rng = sequence
+        try:
+            result = battle_loop_module._battle_ai_enemy_trick_picker(
+                case_fx.state,
+                case_fx.battle,
+                case_fx.actor,
+                case_fx.actor_unit,
+                family,
+            )
+        finally:
+            battle_loop_module.rng = original
+        return dict(result), sequence
+
+    # 0x080251FC: the two candidate-mode head predicates are independent;
+    # one active, city-owned class-4 head makes the exact false-report picker
+    # reach its callback after the prefilter and step RNG calls.
+    false_fx = _new_fixture()
+    for obj in (false_fx.target, false_fx.target_unit):
+        for name in ("battle_entry_battle_class", "battle_class", "entry_battle_class"):
+            setattr(obj, name, 4)
+    _set_city_owner_runtime_080a8960(false_fx.state, 22, int(false_fx.target.force_id))
+    set_map_mode(false_fx, 0, 3)
+    false_fx.battle.last_ai_strategy_scratch = {
+        "opposite_candidate_list_080408f4": (int(false_fx.target.id),),
+        "efb0": 250,
+    }
+    false_pick, false_rng = run_picker(false_fx, "false_report", (99, 0))
+    false_gate = dict(false_pick.get("actor_gate", {}) or {})
+    if (
+        false_rng._index != 2
+        or int(false_pick.get("selected_officer_id", -1)) != int(false_fx.target.id)
+        or not bool(false_gate.get("active_head_any", False))
+        or not bool(false_gate.get("city_owner_gate_any", False))
+        or not bool(false_gate.get("two_head_conditions_are_independent", False))
+    ):
+        raise AssertionError(f"0x080251FC/0x08056388 picker mismatch: {false_pick}")
+
+    # Friendly fire and chain both build 0x08053224 local membership from a
+    # propagated same-side neighbor.  Each accepted local root invokes the
+    # 20-draw 0x0802E0D4 shuffle before the two picker gates.
+    for family, mode_flag, map_class, expected_scratch in (
+        ("friendly_fire", 0, 3, 0x0200FD98),
+        ("chain", 1, 0x13, 0x0200FDA8),
+    ):
+        case_fx = _new_fixture(defender_count=2)
+        _place_unit(
+            case_fx.state,
+            case_fx.defenders[1][0],
+            case_fx.defenders[1][1],
+            7,
+            5,
+            troops=700,
+            unit_type=1,
+        )
+        _set_auto_trick_intelligence(case_fx.defenders[0][0], 0)
+        case_fx.defenders[0][0].battle_runtime_b14 = 0
+        case_fx.defenders[0][0].battle_runtime_b15 = 0
+        set_map_mode(case_fx, mode_flag, map_class)
+        case_fx.battle.last_ai_strategy_scratch = {
+            "opposite_candidate_list_080408f4": tuple(
+                int(officer.id) for officer, _unit in case_fx.defenders
+            ),
+            "efb0": 250,
+            "efbc_current_primary_08040110": int(case_fx.actor.id),
+        }
+        picked, sequence = run_picker(case_fx, family, tuple([0] * 21 + [99]))
+        target_list = dict(dict(picked.get("actor_gate", {})).get("target_list_08053224", {}) or {})
+        if (
+            sequence._index != 22
+            or int(picked.get("selected_officer_id", -1)) != int(case_fx.defenders[0][0].id)
+            or int(target_list.get("scratch_addr", -1)) != expected_scratch
+            or tuple(target_list.get("candidate_officer_ids", ())) != (int(case_fx.defenders[0][0].id),)
+            or int(dict(picked.get("generic_picker_08023b54", {})).get("candidate_count", -1)) != 2
+        ):
+            raise AssertionError(f"{family} exact target-list/picker mismatch: {picked}")
+
+    # 0x08052D90 accepts only when both terrain gates are zero.  The target
+    # list itself consumes no RNG; the picker then consumes soft-gate and
+    # prefilter rolls in that order.
+    confusion_fx = _new_fixture()
+    _set_auto_trick_intelligence(confusion_fx.target, 0)
+    confusion_fx.target.battle_runtime_b14 = 0
+    confusion_fx.target.battle_runtime_b15 = 0
+    set_map_mode(confusion_fx, 1, 3)
+    confusion_fx.battle.last_ai_strategy_scratch = {
+        "opposite_candidate_list_080408f4": (int(confusion_fx.target.id),),
+        "efb0": 250,
+    }
+    confusion_pick, confusion_rng = run_picker(confusion_fx, "confusion", (0, 99))
+    confusion_gate = dict(confusion_pick.get("actor_gate", {}) or {})
+    if (
+        confusion_rng._index != 2
+        or int(confusion_pick.get("selected_officer_id", -1)) != int(confusion_fx.target.id)
+        or int(confusion_gate.get("special_terrain_gate_0803f000", -1)) != 0
+        or int(confusion_gate.get("special_map_gate_0803ef78", -1)) != 0
+    ):
+        raise AssertionError(f"0x08052D90/0x080250C4 picker mismatch: {confusion_pick}")
+
+    # 0x08024F50 overwrites EFFC with actor max intelligence before 0x080247B8
+    # reads it.  The taunt callback itself performs no RNG call.
+    taunt_fx = _new_fixture()
+    set_map_mode(taunt_fx, 0, 3)
+    set_step_u16(taunt_fx, 100)
+    taunt_fx.battle.last_ai_strategy_scratch = {
+        "opposite_candidate_list_080408f4": (int(taunt_fx.target.id),),
+        "efb0": 250,
+    }
+    taunt_pick, taunt_rng = run_picker(taunt_fx, "taunt", (99, 0))
+    taunt_row = tuple(dict(row) for row in dict(taunt_pick.get("generic_picker_08023b54", {})).get("scan_rows", ()))[0]
+    if (
+        taunt_rng._index != 2
+        or int(taunt_pick.get("selected_officer_id", -1)) != int(taunt_fx.target.id)
+        or int(dict(taunt_pick.get("scratch_after_picker", {})).get("effc_0200effc", -1)) != 95
+        or int(taunt_row.get("callback_rng_draw_count", -1)) != 0
+    ):
+        raise AssertionError(f"0x0802528C/0x080247B8 RNG/scratch mismatch: {taunt_pick}")
+
+    # A positive-gate picker with an empty global candidate list may write only
+    # its EFFA/EFFC/EFFE score scratch.  Runtime-A/B, battle globals and route
+    # work remain unchanged, and no target fallback is invented.
+    no_target_fx = _new_fixture()
+    set_map_mode(no_target_fx, 0, 3)
+    set_step_u16(no_target_fx, 100)
+    no_target_fx.battle.last_ai_strategy_scratch = {
+        "opposite_candidate_list_080408f4": (),
+        "efb0": 250,
+    }
+    before_no_target = (
+        bytes(no_target_fx.state.gba_officer_runtime_a_table_raw),
+        bytes(no_target_fx.state.gba_officer_runtime_b_table_raw),
+        bytes(getattr(no_target_fx.state, "gba_global_02013500_raw", b"") or b""),
+        repr((
+            getattr(no_target_fx.battle, "route_score_grid", ()),
+            getattr(no_target_fx.battle, "route_reverse_dir_buffer", ()),
+            getattr(no_target_fx.battle, "route_work_snapshot", {}),
+            getattr(no_target_fx.battle, "last_route_build", {}),
+        )),
+    )
+    no_target, no_target_rng = run_picker(no_target_fx, "taunt", (99, 0))
+    after_no_target = (
+        bytes(no_target_fx.state.gba_officer_runtime_a_table_raw),
+        bytes(no_target_fx.state.gba_officer_runtime_b_table_raw),
+        bytes(getattr(no_target_fx.state, "gba_global_02013500_raw", b"") or b""),
+        repr((
+            getattr(no_target_fx.battle, "route_score_grid", ()),
+            getattr(no_target_fx.battle, "route_reverse_dir_buffer", ()),
+            getattr(no_target_fx.battle, "route_work_snapshot", {}),
+            getattr(no_target_fx.battle, "last_route_build", {}),
+        )),
+    )
+    if (
+        no_target_rng._index != 2
+        or int(no_target.get("selected_officer_id", -1)) != 0xFFFF
+        or str(no_target.get("reason", "")) != "no_positive_candidate"
+        or before_no_target != after_no_target
+    ):
+        raise AssertionError(f"enemy-trick no-target state mismatch: {no_target}")
+
+    # 0x0802709C mode-zero intelligence equality passes; one less rejects.
+    # The direct-target branch then uses the direction atlas and reaches the
+    # shared fire apply tail without a substitute cell.
+    for intelligence, expected_reason in (
+        (69, "fallback_mode_or_efb0_gate_rejected"),
+        (68, "mode_zero_intelligence_below_threshold"),
+    ):
+        threshold_fx = _new_fixture()
+        _set_auto_trick_intelligence(threshold_fx.actor, intelligence)
+        threshold_fx.battle.last_ai_strategy_scratch = {
+            "opposite_candidate_list_080408f4": (),
+            "efb8_selected_strength_plus1_0805acf8": 300,
+            "efb0": 0,
+        }
+        actions: list[dict[str, Any]] = []
+        applied = battle_loop_module._try_battle_ai_fire_0802709c(
+            threshold_fx.state,
+            threshold_fx.battle,
+            threshold_fx.actor,
+            threshold_fx.actor_unit,
+            0,
+            1,
+            actions,
+            ladder_name="FIRE_GROUP_AUDIT",
+            ladder_addr=0x08022570,
+            mode=0,
+        )
+        trace = dict(threshold_fx.battle.last_ai_fire_wrapper_0802709c)
+        if applied or actions or str(trace.get("reason", "")) != expected_reason:
+            raise AssertionError(f"0x0802709C intelligence equality mismatch: {trace}")
+
+    fire_fx = _new_fixture()
+    _set_low_tag(fire_fx.battle, int(fire_fx.target_unit.x), int(fire_fx.target_unit.y), 2)
+    _set_auto_trick_intelligence(fire_fx.target, 0)
+    fire_fx.target.battle_runtime_b14 = 0
+    fire_fx.target.battle_runtime_b15 = 0
+    fire_fx.battle.last_ai_strategy_scratch = {
+        "opposite_candidate_list_080408f4": (int(fire_fx.target.id),),
+        "efb8_selected_strength_plus1_0805acf8": 300,
+        "efb0": 250,
+    }
+    fire_actions: list[dict[str, Any]] = []
+    rng.set_seed32(0)
+    fire_applied = battle_loop_module._try_battle_ai_fire_0802709c(
+        fire_fx.state,
+        fire_fx.battle,
+        fire_fx.actor,
+        fire_fx.actor_unit,
+        0,
+        1,
+        fire_actions,
+        ladder_name="FIRE_GROUP_AUDIT",
+        ladder_addr=0x08022570,
+        mode=0,
+    )
+    fire_trace = dict(fire_fx.battle.last_ai_fire_wrapper_0802709c)
+    if (
+        not fire_applied
+        or len(fire_actions) != 1
+        or str(fire_actions[0].get("action", "")) != "fire_stratagem"
+        or str(fire_trace.get("reason", "")) != "direct_target_cell_applied"
+        or int(dict(fire_trace.get("target_picker_08024ec8", {})).get("selected_officer_id", -1)) != int(fire_fx.target.id)
+    ):
+        raise AssertionError(f"0x0802709C direct target/apply mismatch: {fire_trace}")
+
+    # Both the picker shuffle and each downhill-builder invocation consume the
+    # exact ten pairs of rand(6).  0x08054530 uses raw terrain steps, so a 0x0C
+    # first landing is retained and direction 4 reaches the enemy below it.
+    rock_fx = _new_fixture()
+    rock_fx.actor.battle_runtime_b12 = 1600
+    rock_fx.actor.unit_soldiers = 1600
+    rock_fx.actor_unit.soldiers = 1600
+    _set_low_tag(rock_fx.battle, int(rock_fx.actor_unit.x), int(rock_fx.actor_unit.y), 0x0A)
+    low = _low_layer(rock_fx.battle)
+    first = gba_battle_project_neighbor(low, int(rock_fx.actor_unit.x), int(rock_fx.actor_unit.y), 4, mode=1)
+    second = gba_battle_project_neighbor(low, int(first["x"]), int(first["y"]), 4, mode=1)
+    _place_unit(
+        rock_fx.state,
+        rock_fx.target,
+        rock_fx.target_unit,
+        int(second["x"]),
+        int(second["y"]),
+        troops=700,
+        unit_type=1,
+    )
+    _set_low_tag(rock_fx.battle, int(first["x"]), int(first["y"]), 0x0C)
+    rock_rng = _SeqRng(tuple([0] * 20))
+    original = battle_loop_module.rng
+    battle_loop_module.rng = rock_rng
+    try:
+        rock_pick = battle_loop_module._battle_ai_rockfall_picker_08025340(
+            rock_fx.state,
+            rock_fx.battle,
+            rock_fx.actor,
+            rock_fx.actor_unit,
+        )
+    finally:
+        battle_loop_module.rng = original
+    if (
+        rock_rng._index != 20
+        or tuple(rock_pick.get("direction_order", ())) != (1, 2, 3, 4, 5, 6)
+        or int(rock_pick.get("selected_direction", 0)) != 4
+        or str(rock_pick.get("reason", "")) != "first_accepted_direction"
+    ):
+        raise AssertionError(f"0x08025340/0x08054530 picker mismatch: {rock_pick}")
+
+    downhill_fx = _new_fixture()
+    x, y = int(downhill_fx.actor_unit.x), int(downhill_fx.actor_unit.y)
+    projected = gba_battle_project_neighbor(_low_layer(downhill_fx.battle), x, y, 1, mode=1)
+    _set_low_tag(downhill_fx.battle, int(projected["x"]), int(projected["y"]), 1)
+    _set_high_metric(downhill_fx.battle, x, y, 3)
+    _set_high_metric(downhill_fx.battle, int(projected["x"]), int(projected["y"]), 2)
+    downhill_rng = _SeqRng(tuple([0] * 20))
+    original = battle_contact_module.rng
+    battle_contact_module.rng = downhill_rng
+    try:
+        downhill = battle_contact_module.gba_battle_rockfall_downhill_dirs(
+            downhill_fx.state,
+            x,
+            y,
+        )
+    finally:
+        battle_contact_module.rng = original
+    if (
+        downhill_rng._index != 20
+        or tuple(downhill.get("direction_order_0802e0d4", ())) != (1, 2, 3, 4, 5, 6)
+        or not tuple(downhill.get("dirs", ()))
+        or int(tuple(downhill.get("dirs", ()))[0]["dir"]) != 1
+    ):
+        raise AssertionError(f"0x0804DEC8 RNG/order mismatch: {downhill}")
+
+    # Root dispatch is lightning first, then false report, friendly fire,
+    # rockfall, confusion, chain and taunt.  A failed picker continues to the
+    # next family; the first selected family alone reaches its shared apply.
+    expected_order = ("false_report", "friendly_fire", "rockfall", "confusion", "chain", "taunt")
+    originals = {
+        "lightning": battle_loop_module.gba_battle_lightning_availability_08055cbc,
+        "enemy_picker": battle_loop_module._battle_ai_enemy_trick_picker,
+        "rock_picker": battle_loop_module._battle_ai_rockfall_picker_08025340,
+        "false_report": battle_loop_module.gba_battle_apply_false_report,
+        "friendly_fire": battle_loop_module.gba_battle_apply_friendly_fire,
+        "rockfall": battle_loop_module.gba_battle_apply_rockfall,
+        "confusion": battle_loop_module.gba_battle_apply_confusion,
+        "chain": battle_loop_module.gba_battle_apply_chain,
+        "taunt": battle_loop_module.gba_battle_apply_taunt,
+    }
+    try:
+        for selected_family in expected_order:
+            root_fx = _new_fixture()
+            root_fx.battle.last_ai_strategy_scratch = {
+                "efb0": 100,
+                "efb8_selected_strength_plus1_0805acf8": 700,
+            }
+            visited: list[str] = []
+
+            def fake_enemy_picker(_state: Any, _battle: Any, _actor: Any, _unit: Any, family: str) -> dict[str, Any]:
+                visited.append(str(family))
+                selected_id = int(root_fx.target.id) if str(family) == selected_family else 0xFFFF
+                return {
+                    "picker_addr": {
+                        "false_report": 0x080251FC,
+                        "friendly_fire": 0x08025028,
+                        "confusion": 0x080250C4,
+                        "chain": 0x08025160,
+                        "taunt": 0x0802528C,
+                    }[str(family)],
+                    "selected_officer_id": selected_id,
+                }
+
+            def fake_rock_picker(_state: Any, _battle: Any, _actor: Any, _unit: Any) -> dict[str, Any]:
+                visited.append("rockfall")
+                return {
+                    "picker_addr": 0x08025340,
+                    "selected_direction": 4 if selected_family == "rockfall" else 0,
+                    "availability_08053e04": {"allowed": True, "dir_scratch": (0, 0, 0, 1, 0, 0)},
+                }
+
+            def fake_apply(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
+                return {"ok": True, "fixture_apply": selected_family}
+
+            battle_loop_module.gba_battle_lightning_availability_08055cbc = (
+                lambda _state, _actor_id: {"allowed": False}
+            )
+            battle_loop_module._battle_ai_enemy_trick_picker = fake_enemy_picker
+            battle_loop_module._battle_ai_rockfall_picker_08025340 = fake_rock_picker
+            for name in expected_order:
+                setattr(battle_loop_module, f"gba_battle_apply_{name}", fake_apply)
+            actions: list[dict[str, Any]] = []
+            sequence = _SeqRng((5,))
+            original_rng = battle_loop_module.rng
+            battle_loop_module.rng = sequence
+            try:
+                applied = battle_loop_module._try_battle_ai_tricks_08027960(
+                    root_fx.state,
+                    root_fx.battle,
+                    root_fx.actor,
+                    root_fx.actor_unit,
+                    0,
+                    1,
+                    actions,
+                    ladder_name="TRICK_GROUP_AUDIT",
+                    ladder_addr=0x08022570,
+                )
+            finally:
+                battle_loop_module.rng = original_rng
+            expected_prefix = expected_order[:expected_order.index(selected_family) + 1]
+            if (
+                not applied
+                or sequence._index != 1
+                or tuple(visited) != expected_prefix
+                or len(actions) != 1
+                or str(actions[0].get("action", "")) != selected_family
+                or str(dict(root_fx.battle.last_ai_trick_root_gate_08027960).get("branch", "")) != f"{selected_family}_applied"
+            ):
+                raise AssertionError(
+                    f"0x08027960 priority mismatch at {selected_family}: "
+                    f"visited={visited} actions={actions}"
+                )
+    finally:
+        battle_loop_module.gba_battle_lightning_availability_08055cbc = originals["lightning"]
+        battle_loop_module._battle_ai_enemy_trick_picker = originals["enemy_picker"]
+        battle_loop_module._battle_ai_rockfall_picker_08025340 = originals["rock_picker"]
+        for name in expected_order:
+            setattr(battle_loop_module, f"gba_battle_apply_{name}", originals[name])
+
+
 def audit_ceasefire_negotiation_08059108_0805a528() -> None:
     def human_flags(*force_ids: int) -> tuple[int, ...]:
         values = [0] * 256
@@ -9801,6 +10279,34 @@ def audit_player_immediate_retreat_08057008() -> None:
 
 
 def audit_player_normal_retreat_08058e28_08058330() -> None:
+    chain_fx = _new_fixture()
+    chain_city = battle_loop_module._current_battle_city(
+        chain_fx.state,
+        chain_fx.battle,
+    )
+    if chain_city is None:
+        raise AssertionError("0x0800A9E4 selector-0x80 fixture has no current city")
+    city_record = bytearray(bytes(chain_city.gba_runtime_raw_record))
+    city_record[0x08:0x0A] = (0xFFFF).to_bytes(2, "little")
+    chain_city.gba_runtime_raw_record = bytes(city_record)
+    chain_city.head_captive_officer_id = -1
+    city_table = bytearray(bytes(chain_fx.state.gba_city_runtime_table_raw))
+    city_start = int(chain_city.id) * 0x5C
+    city_table[city_start:city_start + 0x5C] = city_record
+    chain_fx.state.gba_city_runtime_table_raw = bytes(city_table)
+    chain_fx.target.is_captured = True
+    chain_fx.target.city_id = int(chain_city.id)
+    captive_list = battle_loop_module._battle_ai_officer_list_0800a9e4(
+        chain_fx.state,
+        chain_fx.battle,
+        0x80,
+    )
+    if tuple(captive_list.get("officer_ids", ())) != ():
+        raise AssertionError(
+            "0x0800A9E4(0x80) used stale high-level captive flags instead of city +0x08 chain: "
+            f"{captive_list}"
+        )
+
     def sync_runtime_b(
         fx: BattleFixture,
         *,
@@ -15372,9 +15878,24 @@ def audit_battle_ai_ladder_side_mapping_0802231c() -> None:
 
 def audit_battle_ai_root_precheck_order_08022fa8() -> None:
     fx = _new_fixture(attacker_count=2, defender_count=2)
+    fx.state.gba_last_battle_current_battle_work = bytes(
+        fx.battle.gba_current_battle_work_raw
+    )
+    mirror_probe = battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(
+        fx.battle,
+        3,
+        state=fx.state,
+    )
+    if bytes(fx.state.gba_last_battle_current_battle_work) != bytes(
+        fx.battle.gba_current_battle_work_raw
+    ):
+        raise AssertionError(
+            f"0x0200F450[2] mode write left GameState/BattleState mirrors diverged: {mirror_probe}"
+        )
     mode_write = battle_loop_module._battle_ai_set_current_mode_byte_0200f450_2(
         fx.battle,
         0,
+        state=fx.state,
     )
     if not bool(mode_write.get("raw_mirror_written", False)):
         raise AssertionError(f"0x08022FA8 fixture current-mode raw write failed: {mode_write}")
@@ -28637,6 +29158,10 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     ("local_target_dispatch_0802f7b4", audit_local_target_dispatch_0802f7b4),
     ("battle_occupancy_deployed_units_only_0802f7b4", audit_battle_occupancy_deployed_units_only_0802f7b4),
     ("lightning_08055cbc_08056340", audit_lightning_08055cbc_08056340),
+    (
+        "battle_ai_fire_and_enemy_trick_group_08024ec8_08027960",
+        audit_battle_ai_fire_and_enemy_trick_group_08024ec8_08027960,
+    ),
     ("ceasefire_negotiation_08059108_0805a528", audit_ceasefire_negotiation_08059108_0805a528),
     ("player_immediate_retreat_08057008", audit_player_immediate_retreat_08057008),
     ("player_normal_retreat_08058e28_08058330", audit_player_normal_retreat_08058e28_08058330),

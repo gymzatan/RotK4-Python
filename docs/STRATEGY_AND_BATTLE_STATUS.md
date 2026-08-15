@@ -564,7 +564,9 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   runtime-B `+0x17` 重复 capped `+5`，上限为 `100 - 5 * wound_bucket`；后者只在
   shared battle-cell bitmap 命中且未 action-ended 时执行 `+0x12/+0x14/+0x15`
   火格衰减及可选 side-local food 衰减。两函数的 `r0` 均为保存的 LR，不是业务
-  返回值；raw mirrors 与零 RNG 消耗已有 ROM/hash/状态差分 fixture。
+  返回值；raw mirrors 与零 RNG 消耗已有 ROM/hash/状态差分 fixture。side-local 金粮写入
+  同时同步 `GameState/BattleState` 对同一 `0x0200F3EC` 的双镜像；current-mode 写入同样
+  同步两份 `0x0200F450[2]`，不把 Python 镜像分叉解释为两个 ROM 状态。
 - `0x0804AE20` 已按 ROM 短路顺序接入：先判 side 1/0 ruler-defeat，再保持已有
   `[5]`，再判 side 1/0 primary linked-root ring 是否为空，最后判非海战且 gate 为零。
   0x1F8/0x64 raw work、decoded alias、`0x081E3938` gate cap 和 fresh
@@ -794,6 +796,8 @@ runtime 提供可玩的战场，包括地形、移动、攻击、计略、攻城
   也不向 `0x08058BAC` 传参；shared tail 的待机、俘虏与 current-root selector 各自独立。
   focused raw diff 覆盖 BF948 取消、等待武将全表迁移、`0x080411FC` captive chain、
   actor `0xFFFF` 金粮搬运、current-root `0x08058064`、result bytes 与 RNG 原子预演。
+  `0x0800A9E4(0x80)` 严格从城市 `+0x08` captive head 沿 runtime-A next 构表；空链时
+  即使 Python 高层对象残留 `is_captured/city_id` 也必须返回空，不以对象扫描补候选。
   current-root 后的人控 non-primary support selector 使用独立有序输入序列；缺失或
   多余输入由父级复制预演在首写前拒绝。
 
@@ -855,10 +859,22 @@ runtime-B、readiness/bit-`0x80` 与 cost 均由三个原生 apply handler 所�
 prepass 与 bitset helper 的完整 body/BL/callback-only 关系已由 ROM audit 固定；focused
 matrix 同时证明远程失败会继续 `0x08026BA0` 的下一原生 subaction。
 
+火计与 enemy-trick group 也已闭合。`0x08024EC8/0x08024454 -> 0x0802709C(mode)`
+只扫预建 `0x020106A8`，mode-0 以 `intel < u8(0x46-step)` 拒绝，因此相等通过；随后按
+calm 随机 row0 或 `wind+1` atlas 选择 direct target cell，只有 mode0 且 EFB0 足够时才走
+front-of-enemy empty fallback。伪报、同士讨、落石、混乱、连环、挑衅严格按
+`0x080251FC -> 0x08025028 -> 0x08025340 -> 0x080250C4 -> 0x08025160 ->
+0x0802528C` 接在落雷之后。共用 `0x08024550/0x08024F50`、FD98/FDA8/FDB8 target
+list、伪报独立双-head gate、混乱双零 terrain gate、挑衅 EFFC 覆盖和落石两层
+`20 * rand(6)` 均已按 ROM 顺序执行。picker 原生失败 sentinel 继续下一项，首个成功
+apply 短路；无目标不清 route-work、不写 runtime-A/B/global，也不生成默认计略。
+`28` 段 ROM body SHA-256 与完整 root-priority/raw/RNG fixture 已进入
+`battle_gameplay_audit.py`。
+
 仍需继续精确确定：
 
-- 火计 `0x08024EC8 -> 0x0802709C(mode)`，以及落石、混乱、连环、伪报、
-  同士讨、挑衅 picker 的候选顺序、scorer、tie-break 和失败返回。
+- 五个 precontact movement wrapper 的 reachable-cell/objective/distance、各自
+  destination tie/RNG、地形/occupancy/无路径和失败返回。
 - 撤退或最终决战的剩余上层 continuation。
 
 ### 移动与路线评分

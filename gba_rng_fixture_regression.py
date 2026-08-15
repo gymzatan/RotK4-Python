@@ -32,7 +32,7 @@ RNG_FIXTURE_REGRESSION_VERSION = 1
 RNG_FIXTURE_STAGE_NAME = "post_boundary_emulator_rng_expected_call_fixtures_v1"
 RNG_FIXTURE_QUALITY_PLAN_ITEM = "Q05"
 
-# Filled from the deterministic v95 run.  Source hashes are checked even when
+# Filled from the deterministic run.  Source hashes are checked even when
 # the GBA ROM is unavailable; ROM-backed turn fixtures are checked only when the
 # ROM-backed all-scenario turn smoke is available.
 EXPECTED_RNG_FIXTURE_SOURCE_HASHES: dict[str, tuple[int, str]] = {
@@ -41,9 +41,9 @@ EXPECTED_RNG_FIXTURE_SOURCE_HASHES: dict[str, tuple[int, str]] = {
     "rng_expected_cli_playthrough_fixture_json": (1187, "e398286b29585df4d6f233a0bee94f42f00b820a3486ca514b0dd334a7e7c165"),
 }
 EXPECTED_RNG_FIXTURE_ROM_HASHES: dict[str, tuple[int, str]] = {
-    "rng_expected_turn_first128_fixture_json": (8981, "b7df8c18997f7243d08f80116ffc8a7810acda3581a9e4aefa9c1a27f92f7626"),
-    "rng_expected_turn_last32_fixture_json": (3096, "07cced1e0219aa5df5a8e50f822ca59c32b2c0e4b797828a57fee7fa37e36c98"),
-    "rng_expected_turn_stride257_sample_fixture_json": (41903, "9e521c85855d7f50c11a80d041d66e6cb76bd123fe7deec224e40dc4428e0973"),
+    "rng_expected_turn_first128_fixture_json": (8981, "ff8c2540ec70037e2e0c4def2d12ab267db403c95e472387485fb42a4b616ee7"),
+    "rng_expected_turn_last32_fixture_json": (3096, "ef16ee2d3378a1c4bf1b33cf00d772cb0b3666c9d6f3b468e681b5652d851b49"),
+    "rng_expected_turn_stride257_sample_fixture_json": (42007, "193afd969d49a68507649e69aee4792fdff20b4d811d988d999bf6e5ba30b90c"),
 }
 
 

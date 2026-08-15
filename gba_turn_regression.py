@@ -56,11 +56,11 @@ TARGET_SLOT_REGRESSION_SEED = 0x4A17C0DE
 # neither the extracted asset pack nor the GBA ROM is available, matching the
 # rest of the source-friendly quality corpus.
 EXPECTED_TURN_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
-    "all_scenario_turn_trace_json": (26481, "001438e7e19d5647bdf1a5fd9ac191fd15b732552f6dc250ae69531ca7730faf"),
-    "all_scenario_turn_summary_json": (30058, "c831bad64f7103162d32a371bd185c12baa4145d48192dd3b3e59614226c5331"),
-    "all_scenario_turn_snapshot_hashes_json": (481, "f9305621694d010f0c915c1b2328cd5a1adb138eec6035421507d5445fe557e4"),
-    "all_scenario_turn_final_snapshots_concat": (212082, "03bfdbb416a436c0dc6e4badc8b491d4f782785effe205a79bbdbc35bd97d499"),
-    "all_scenario_turn_rng_summary_json": (50522, "10ecd882442fa0af73eb19e41388303f29c2410e674781c0d267305a0ea49dcb"),
+    "all_scenario_turn_trace_json": (26481, "439c7c9faae55eb3a3125e10fda588508321c6afff5973fef27d71753c763966"),
+    "all_scenario_turn_summary_json": (30058, "d3a136d7a17ae1f33cdf2426b502d2f715a2e1aff535125dc349963023c1c060"),
+    "all_scenario_turn_snapshot_hashes_json": (481, "596ab5ab74b26aae7e57dde9625af2dc7b59ac3975784fbafcfa4f042371a2c3"),
+    "all_scenario_turn_final_snapshots_concat": (212082, "e118f6eea9e9be799674434a241efe277f6f90ce0cc811c79e75e4959e672084"),
+    "all_scenario_turn_rng_summary_json": (50626, "55a242b4c7bce70725187b294250e37ec477d2eb3aacbcf29d70248975624714"),
 }
 EXPECTED_FULL_GAME_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
     "full_game_completion_summary_json": (2709, "a606cc64596c9d5ea5abd5d8115a1be1784996141ab3bc4b45ba20f1052b8a0e"),
