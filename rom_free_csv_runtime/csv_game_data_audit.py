@@ -138,6 +138,12 @@ def audit_csv_game_data_pack(asset_dir: Path) -> dict[str, Any]:
             _officer_runtime.GBA_OFFICER_RUNTIME_A_TABLE_SIZE,
             asset_dir,
         )
+        annual_records, annual_years = _csv_data.read_annual_appearance_tables(scenario_id, asset_dir)
+        expected_count = int(_csv_data.ANNUAL_APPEARANCE_COUNTS[scenario_id])
+        if len(annual_records) != expected_count * int(_csv_data.ANNUAL_APPEARANCE_RECORD_SIZE):
+            raise AssertionError(f"scenario {scenario_id} annual appearance record size mismatch")
+        if len(annual_years) != expected_count or tuple(annual_years) != tuple(sorted(annual_years)):
+            raise AssertionError(f"scenario {scenario_id} annual appearance year table mismatch")
     reference_rows = _csv_data.load_reference_texts(asset_dir)
     if not reference_rows:
         raise AssertionError("reference text table is empty")

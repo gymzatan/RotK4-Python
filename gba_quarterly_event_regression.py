@@ -447,6 +447,62 @@ def _check_death_chance_boundary(modules: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _check_settled_ruler_death_chain_cleanup(modules: dict[str, Any]) -> dict[str, Any]:
+    quarterly = modules["quarterly"]
+    scenario = modules["scenario"]
+    strategic = modules["strategic"]
+    state = scenario.build_scenario(2)
+    selected: tuple[Any, int, tuple[int, ...]] | None = None
+    for force in state.forces:
+        if force is None or not bool(getattr(force, "is_alive", False)):
+            continue
+        if strategic._force_status_gate_08061604(force):
+            continue
+        ruler_id = int(getattr(force, "head_officer_id", -1))
+        ruler = state.get_officer(ruler_id)
+        if ruler is None:
+            continue
+        city_id = int(getattr(ruler, "city_id", -1))
+        chain = strategic._strict_city_owned_officer_ids_080a827c(state, city_id)
+        if len(chain) >= 2 and ruler_id in chain:
+            selected = (force, city_id, chain)
+            break
+    if selected is None:
+        raise AssertionError("settled ruler-death fixture requires an owned chain with a successor")
+    force, city_id, chain_before = selected
+    ruler_id = int(getattr(force, "head_officer_id"))
+    _human_flag(state, int(force.id), False)
+    result = quarterly._handle_officer_death_08066010(
+        state,
+        RecordingRng(0x66010),
+        ruler_id,
+        None,
+        None,
+    )
+    cleanup = dict(result.get("cleanup") or {})
+    removal = dict(cleanup.get("remove") or {})
+    remove_trace = dict(removal.get("remove_trace_080093c8") or {})
+    chain_after = strategic._strict_city_owned_officer_ids_080a827c(state, city_id)
+    if int(removal.get("addr", 0)) != 0x08009640 or not bool(remove_trace.get("removed", False)):
+        raise AssertionError(f"settled ruler death skipped 0x08009640: {cleanup}")
+    if ruler_id in chain_after:
+        raise AssertionError(f"dead ruler remained in owned chain: {chain_before} -> {chain_after}")
+    if strategic._officer_status_low_nibble_080071e0(state, ruler_id) != 7:
+        raise AssertionError("dead ruler slot was not released as category 7")
+    successor_id = int(getattr(force, "head_officer_id", -1))
+    if successor_id == ruler_id or successor_id not in chain_after:
+        raise AssertionError(f"settled successor was not materialized in the old city: {successor_id}, {chain_after}")
+    return {
+        "name": "settled_ruler_death_owned_chain_cleanup",
+        "force_id": int(force.id),
+        "city_id": city_id,
+        "ruler_id": ruler_id,
+        "successor_id": successor_id,
+        "chain_before": chain_before,
+        "chain_after": chain_after,
+    }
+
+
 def _check_live_month_gate_and_cityless_forces(modules: dict[str, Any]) -> dict[str, Any]:
     scenario = modules["scenario"]
     turn_manager = modules["turn_manager"]
@@ -503,6 +559,7 @@ def run_regression() -> QuarterlyEventRegressionReport:
         _check_resource_chain,
         _check_rebellion_messages_and_timing,
         _check_death_chance_boundary,
+        _check_settled_ruler_death_chain_cleanup,
         _check_live_month_gate_and_cityless_forces,
     ):
         try:

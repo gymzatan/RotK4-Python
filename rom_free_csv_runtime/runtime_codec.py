@@ -74,7 +74,7 @@ CITY_RT_HEAD_OWNED_OFFICER = 0x02        # u16, 0xFFFF sentinel
 CITY_RT_HEAD_SLOT5_FF_OFFICER = 0x04     # u16, 0xFFFF sentinel
 CITY_RT_HEAD_SLOT6_FF_OFFICER = 0x06     # u16, 0xFFFF sentinel
 CITY_RT_HEAD_CAPTIVE_OFFICER = 0x08      # u16, 0xFFFF sentinel
-CITY_RT_FRONTIER_TRIBE_LINK = 0x0A       # u8, frontier tribe / special force link; +0x0B is preserved
+CITY_RT_FRONTIER_TRIBE_LINK = 0x0A       # u16, head of the frontier-tribe officer chain
 CITY_RT_OFFICE_CODE2_CACHE = 0x0C        # u16, 軍師 cache
 CITY_RT_OFFICE_CODE3_CACHE = 0x0E        # u16, 侍中 cache
 CITY_RT_POPULATION_100 = 0x10            # u16
@@ -363,7 +363,7 @@ def encode_gba_city_runtime_record(
     _write_u16(raw, CITY_RT_HEAD_SLOT5_FF_OFFICER, _sentinel_u16(_city_attr(city, 'head_slot5_ff_officer_id', default=-1)))
     _write_u16(raw, CITY_RT_HEAD_SLOT6_FF_OFFICER, _sentinel_u16(_city_attr(city, 'head_slot6_ff_officer_id', default=-1)))
     _write_u16(raw, CITY_RT_HEAD_CAPTIVE_OFFICER, _sentinel_u16(captive_ids[0] if captive_ids else _city_attr(city, 'head_captive_officer_id', default=-1)))
-    _write_u8(raw, CITY_RT_FRONTIER_TRIBE_LINK, _sentinel_u8(_city_attr(city, 'frontier_tribe_slot_link_id', default=-1)))
+    _write_u16(raw, CITY_RT_FRONTIER_TRIBE_LINK, _sentinel_u16(_city_attr(city, 'frontier_tribe_slot_link_id', default=-1)))
     _write_u16(raw, CITY_RT_OFFICE_CODE2_CACHE, _sentinel_u16(_city_attr(city, 'city_military_advisor_cache_id', 'military_advisor_id', 'advisor_id', default=-1)))
     _write_u16(raw, CITY_RT_OFFICE_CODE3_CACHE, _sentinel_u16(_city_attr(city, 'city_civil_officer_cache_id', 'civil_officer_id', 'chamberlain_id', default=-1)))
 
@@ -461,7 +461,7 @@ def decode_gba_city_runtime_record(raw: bytes | bytearray | memoryview, *, city_
         'head_slot5_ff_officer_id': _read_u16(mv, CITY_RT_HEAD_SLOT5_FF_OFFICER),
         'head_slot6_ff_officer_id': _read_u16(mv, CITY_RT_HEAD_SLOT6_FF_OFFICER),
         'head_captive_officer_id': _read_u16(mv, CITY_RT_HEAD_CAPTIVE_OFFICER),
-        'frontier_tribe_slot_link_id': _read_u8(mv, CITY_RT_FRONTIER_TRIBE_LINK),
+        'frontier_tribe_slot_link_id': _read_u16(mv, CITY_RT_FRONTIER_TRIBE_LINK),
         'military_advisor_id': _read_u16(mv, CITY_RT_OFFICE_CODE2_CACHE),
         'civil_officer_id': _read_u16(mv, CITY_RT_OFFICE_CODE3_CACHE),
         'population': _read_u16(mv, CITY_RT_POPULATION_100),

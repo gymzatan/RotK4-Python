@@ -33,6 +33,10 @@ SFC_CITY_NAME_SIZE = 12
 SFC_CITY_COUNT = 43
 GBA_ROM_BASE = 0x08000000
 GBA_GLOBAL_RUNTIME_TEMPLATE_08219238_ADDR = 0x08219238
+GBA_ANNUAL_APPEARANCE_RECORD_POINTER_TABLE_081F6D10_ADDR = 0x081F6D10
+GBA_ANNUAL_APPEARANCE_YEAR_POINTER_TABLE_081F6D28_ADDR = 0x081F6D28
+GBA_ANNUAL_APPEARANCE_COUNTS = (296, 235, 200, 160, 114, 60)
+GBA_ANNUAL_APPEARANCE_RECORD_SIZE = 0x14
 
 _TRADITIONAL_TO_SIMPLIFIED = str.maketrans({
     "倉": "仓", "倫": "伦", "倹": "俭", "備": "备", "儀": "仪", "儁": "俊",
@@ -306,6 +310,37 @@ def _write_runtime_raw_tables(output_dir: Path) -> Path:
             "size": len(runtime_a),
             "hex": runtime_a.hex(),
         })
+    for scenario_id, count in enumerate(GBA_ANNUAL_APPEARANCE_COUNTS):
+        record_pointer_offset = (
+            GBA_ANNUAL_APPEARANCE_RECORD_POINTER_TABLE_081F6D10_ADDR
+            - GBA_ROM_BASE
+            + scenario_id * 4
+        )
+        year_pointer_offset = (
+            GBA_ANNUAL_APPEARANCE_YEAR_POINTER_TABLE_081F6D28_ADDR
+            - GBA_ROM_BASE
+            + scenario_id * 4
+        )
+        record_addr = int.from_bytes(rom[record_pointer_offset:record_pointer_offset + 4], "little")
+        year_addr = int.from_bytes(rom[year_pointer_offset:year_pointer_offset + 4], "little")
+        record_start = record_addr - GBA_ROM_BASE
+        year_start = year_addr - GBA_ROM_BASE
+        records = bytes(rom[record_start:record_start + count * GBA_ANNUAL_APPEARANCE_RECORD_SIZE])
+        years = bytes(rom[year_start:year_start + count])
+        if len(records) != count * GBA_ANNUAL_APPEARANCE_RECORD_SIZE or len(years) != count:
+            raise ValueError(f"scenario {scenario_id} annual appearance table is outside the GBA ROM image")
+        rows.extend((
+            {
+                "name": f"annual_scenario_{scenario_id}_records",
+                "size": len(records),
+                "hex": records.hex(),
+            },
+            {
+                "name": f"annual_scenario_{scenario_id}_years",
+                "size": len(years),
+                "hex": years.hex(),
+            },
+        ))
     path = output_dir / _csv_data.RUNTIME_RAW_TABLES_PATH
     _write_plain_csv(path, ("name", "size", "hex"), rows)
     return path

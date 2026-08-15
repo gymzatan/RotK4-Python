@@ -54,11 +54,11 @@ TARGET_SLOT_REGRESSION_SEED = 0x4A17C0DE
 # neither the extracted asset pack nor the GBA ROM is available, matching the
 # rest of the source-friendly quality corpus.
 EXPECTED_TURN_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
-    "all_scenario_turn_trace_json": (26481, "98315b4c774b4d3098f09e1867aebc263488972956285664b90e161303e8b851"),
-    "all_scenario_turn_summary_json": (30058, "e013b8affb117125fe43479a8f3134223d90abfff51dbca6457f7888f11d934d"),
-    "all_scenario_turn_snapshot_hashes_json": (481, "ad16783718ad9bc0a6a77533729d26c12c96e77e7c7969d091f1125a90a906f0"),
-    "all_scenario_turn_final_snapshots_concat": (212082, "b822716b60f01e462b8b9558a6c130d4e60be238b5b4d582c7172e0dbdf4333c"),
-    "all_scenario_turn_rng_summary_json": (50536, "7092e3c063692e1db1b6b4bbf0a9ba0a42699819c973085ac7808d48b26248d6"),
+    "all_scenario_turn_trace_json": (26481, "001438e7e19d5647bdf1a5fd9ac191fd15b732552f6dc250ae69531ca7730faf"),
+    "all_scenario_turn_summary_json": (30058, "c831bad64f7103162d32a371bd185c12baa4145d48192dd3b3e59614226c5331"),
+    "all_scenario_turn_snapshot_hashes_json": (481, "f9305621694d010f0c915c1b2328cd5a1adb138eec6035421507d5445fe557e4"),
+    "all_scenario_turn_final_snapshots_concat": (212082, "03bfdbb416a436c0dc6e4badc8b491d4f782785effe205a79bbdbc35bd97d499"),
+    "all_scenario_turn_rng_summary_json": (50522, "10ecd882442fa0af73eb19e41388303f29c2410e674781c0d267305a0ea49dcb"),
 }
 EXPECTED_FULL_GAME_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
     "full_game_completion_summary_json": (4200, "e6501cfdbf1c01601fc91fdcc5cec6a409dec0438acb693305dd19ac97062faf"),
@@ -68,10 +68,10 @@ EXPECTED_FULL_GAME_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
     "full_game_completion_rng_summary_json": (391699, "98fc43d296b5afd3b9d69dbdaff5dd2a11f536f8b8703f1d7e2de6118d26965a"),
 }
 EXPECTED_TARGET_SLOT_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
-    "target_slot_summary_json": (46533, "785dc7f0cf3ff8fa4cbb523e68ed121846585ccbc3e4c9904e8105826747f949"),
-    "target_slot_monthly_trace_json": (3028422, "8f349c97e1d752f6f38a7f8bdfd7c0f58bb1d31831c74a9bd14ba1bdf1690c09"),
-    "target_slot_rng_requests_json": (8473474, "708d1b4b4a8dc1d2aa16167e3c4cbfec38dc8bc66e088a874f8b6bb00bbbe98b"),
-    "target_slot_load_checks_json": (12663, "b989bf85f87676919c6ddd225cf78e68b37fd160529825bb9c6ac3157ab8d3c0"),
+    "target_slot_summary_json": (46535, "c66d2b9bc01056064ff65ad2ef6fb65fd3bb47f4f9287c95789bc6cc78195841"),
+    "target_slot_monthly_trace_json": (3026777, "a2f335b831934385bddc5d51378f4183a25a3287f8d3f7c97c115d300068d890"),
+    "target_slot_rng_requests_json": (8522321, "0a5a4363efa5999ab7ebd2d5b9e348efdc843ed18654b399a4a7e693d1b0837a"),
+    "target_slot_load_checks_json": (12664, "5271526a75d636ed240e77e768f0b225b40594e51813956402365d4020c044a3"),
 }
 
 

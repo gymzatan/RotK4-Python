@@ -117,6 +117,15 @@ GBA_SCENARIO_RANDOM_SETUP_BL_TARGETS_0808937C: tuple[tuple[int, int], ...] = (
 )
 GBA_GLOBAL_RUNTIME_TEMPLATE_08219238_ADDR = 0x08219238
 GBA_GLOBAL_RUNTIME_02013500_SIZE = 0x588
+GBA_SCENARIO_OFFICER_RUNTIME_A_BLANK_TEMPLATE_081F7F10_ADDR = 0x081F7F10
+GBA_SCENARIO_OFFICER_RUNTIME_A_BLANK_TEMPLATE_081F7F10 = bytes.fromhex(
+    "ffff00000000000000ffff00000000000700ffff"
+)
+GBA_SCENARIO_OFFICER_RUNTIME_B_INIT_08008B34_ADDR = 0x08008B34
+GBA_SCENARIO_OFFICER_RUNTIME_B_TEMPLATE_080D2F84_ADDR = 0x080D2F84
+GBA_SCENARIO_OFFICER_RUNTIME_B_TEMPLATE_080D2F84 = bytes.fromhex(
+    "01ffffff00ff00000000ffffffffffffffff00000000000000000000"
+)
 GBA_CITY_CONTACT_MATRIX_080AAB0C_ADDR = 0x081F8876
 GBA_CITY_CONTACT_MATRIX_080AAB0C_COUNT = 43
 GBA_FORCE_CONTACT_MATRIX_02010BD8_COUNT = 21
@@ -1502,18 +1511,11 @@ def _populate_playable_officers(
 
 
 def _runtime_a_record_is_materialized_padding(record: bytes | bytearray) -> bool:
-    """Recognize the exact all-zero CSV padding transformed at load time.
-
-    ``_materialize_scenario_officer_runtime_a_padding`` changes only owner
-    ``+0x0A`` from zero to ``0xFF`` for an all-zero 0x14-byte row.  Profile
-    index zero is valid, so it cannot be used as an inactive-record sentinel.
-    """
+    """Recognize the exact category-7 template copied by ``0x08086E04``."""
     raw = bytes(record)
     if len(raw) != int(_officer_runtime.GBA_OFFICER_RUNTIME_A_STRIDE):
         raise ValueError("scenario officer runtime-A record has invalid size")
-    return int(raw[0x0A]) == 0xFF and not any(
-        int(value) for offset, value in enumerate(raw) if offset != 0x0A
-    )
+    return raw == GBA_SCENARIO_OFFICER_RUNTIME_A_BLANK_TEMPLATE_081F7F10
 
 
 def _runtime_a_chain_ids(
@@ -1548,13 +1550,13 @@ def _materialize_complete_scenario_officer_table(
     profile_table: bytes,
     officer_runtime_a_table: bytes | bytearray,
 ) -> None:
-    """Materialize every non-padding scenario runtime officer.
+    """Materialize all 400 runtime slots after the ``0x08086E04`` template fill.
 
     The clean CSV officer rows intentionally contain the initially owned city
     chains, while the authoritative scenario runtime-A table also contains the
     slot-5, slot-6, captive and special-force chains used by monthly events.
-    This routine projects those already-extracted records into ``Officer``
-    objects without inventing records for the zero-filled tail of the table.
+    Category-7 slots must remain addressable objects because ``0x0806A790``
+    later copies scheduled appearance records into the first such slot.
     """
     by_id = {
         int(getattr(officer, "id", -1)): officer
@@ -1581,23 +1583,34 @@ def _materialize_complete_scenario_officer_table(
         int(_officer_runtime.GBA_OFFICER_RUNTIME_ID_MAX) + 1,
     ):
         record = _runtime_a_record(officer_runtime_a_table, officer_id)
-        if _runtime_a_record_is_materialized_padding(record):
-            continue
+        is_blank = _runtime_a_record_is_materialized_padding(record)
         owner_raw = int(record[0x0A]) & 0xFF
         city_raw = int(record[0x09]) & 0xFF
         force_id = -1 if owner_raw == 0xFF else owner_raw
         city_id = -1 if city_raw == 0xFF else city_raw
         officer = by_id.get(officer_id)
         if officer is None:
-            officer = _new_officer(
-                officer_id,
-                force_id,
-                city_id,
-                scenario_id,
-                runtime_a_record=record,
-                rom=None,
-                profile_table=profile_table,
-            )
+            if is_blank:
+                officer = Officer(
+                    id=officer_id,
+                    name=f"未登场_{officer_id:03d}",
+                    name_ch=f"未登场_{officer_id:03d}",
+                    force_id=-1,
+                    city_id=-1,
+                    is_alive=False,
+                    gba_profile_index=-1,
+                )
+                _officer_runtime.hydrate_officer_from_gba_runtime_a_record(officer, record)
+            else:
+                officer = _new_officer(
+                    officer_id,
+                    force_id,
+                    city_id,
+                    scenario_id,
+                    runtime_a_record=record,
+                    rom=None,
+                    profile_table=profile_table,
+                )
             by_id[officer_id] = officer
         else:
             _officer_runtime.hydrate_officer_from_gba_runtime_a_record(officer, record)
@@ -1637,12 +1650,37 @@ def _initialize_strategic_runtime_work_mirrors(state: GameState) -> None:
 def _materialize_scenario_officer_runtime_a_padding(raw_table: bytes | bytearray) -> bytes:
     raw = bytearray(_raw_bytes(raw_table, int(_officer_runtime.GBA_OFFICER_RUNTIME_A_TABLE_SIZE)))
     stride = int(_officer_runtime.GBA_OFFICER_RUNTIME_A_STRIDE)
-    owner_offset = 0x0A
     for start in range(0, len(raw), stride):
         record = raw[start:start + stride]
         if len(record) == stride and not any(record):
-            raw[start + owner_offset] = 0xFF
+            raw[start:start + stride] = GBA_SCENARIO_OFFICER_RUNTIME_A_BLANK_TEMPLATE_081F7F10
     return bytes(raw)
+
+
+def _initialize_scenario_officer_runtime_b_table_08008b34(state: GameState) -> bytes:
+    """Reproduce ``0x08086E94 -> 0x08008B34`` over ids ``1..header+0x06``.
+
+    RAM is zero before the loop.  Only the scenario's declared initial officer
+    count receives the fixed 0x1C-byte template; later annual appearances call
+    ``0x08008B34`` for their reused slot individually.
+    """
+    header = _raw_bytes(getattr(state, "gba_scenario_header_raw", b""), GBA_SCENARIO_HEADER_SIZE)
+    count = int.from_bytes(header[0x06:0x08], "little")
+    if not 0 <= count <= int(_officer_runtime.GBA_OFFICER_RUNTIME_ID_MAX):
+        raise ValueError(f"scenario header +0x06 officer count is invalid: {count}")
+    table = bytearray(int(_officer_runtime.GBA_OFFICER_RUNTIME_B_TABLE_SIZE))
+    stride = int(_officer_runtime.GBA_OFFICER_RUNTIME_B_STRIDE)
+    for officer_id in range(1, count + 1):
+        start = (officer_id - 1) * stride
+        table[start:start + stride] = GBA_SCENARIO_OFFICER_RUNTIME_B_TEMPLATE_080D2F84
+    data = bytes(table)
+    _sync_officer_runtime_b_raw_records_from_table(state, data)
+    state.gba_last_scenario_runtime_b_init_08008b34 = {
+        "addr": GBA_SCENARIO_OFFICER_RUNTIME_B_INIT_08008B34_ADDR,
+        "template_addr": GBA_SCENARIO_OFFICER_RUNTIME_B_TEMPLATE_080D2F84_ADDR,
+        "officer_count": count,
+    }
+    return data
 
 
 def build_scenario(scenario_id: int) -> GameState:
@@ -1686,7 +1724,7 @@ def build_scenario(scenario_id: int) -> GameState:
             officer_runtime_a_table=state.gba_officer_runtime_a_table_raw,
         )
         state.gba_city_runtime_table_raw = _materialize_city_runtime_table_from_state(state)
-        state.gba_officer_runtime_b_table_raw = _materialize_officer_runtime_b_table_from_state(state)
+        state.gba_officer_runtime_b_table_raw = _initialize_scenario_officer_runtime_b_table_08008b34(state)
         _initialize_global_runtime_template_02013500_08086d6c(
             state,
             sid,
@@ -1760,7 +1798,7 @@ def build_scenario(scenario_id: int) -> GameState:
     officer_runtime_a_table = _materialize_scenario_officer_runtime_a_padding(officer_runtime_a_table)
     _populate_playable_officers(state, sid, rom=rom, profile_table=profile_table, officer_runtime_a_table=officer_runtime_a_table)
     state.gba_officer_runtime_a_table_raw = bytes(officer_runtime_a_table)
-    state.gba_officer_runtime_b_table_raw = _materialize_officer_runtime_b_table_from_state(state)
+    state.gba_officer_runtime_b_table_raw = _initialize_scenario_officer_runtime_b_table_08008b34(state)
     state.gba_profile_table_raw = bytes(profile_table)
     state.gba_custom_profile_table_raw = bytes(_raw_bytes(
         getattr(state, "gba_custom_profile_table_raw", b""),
@@ -1816,6 +1854,11 @@ __all__ = [
     "GBA_SCENARIO_RANDOM_SETUP_TABLE_0201BA70_ADDR",
     "GBA_SCENARIO_RANDOM_SETUP_TABLE_0201BB07_ADDR",
     "GBA_SCENARIO_RANDOM_SETUP_TABLE_0201BB17_ADDR",
+    "GBA_SCENARIO_OFFICER_RUNTIME_A_BLANK_TEMPLATE_081F7F10_ADDR",
+    "GBA_SCENARIO_OFFICER_RUNTIME_A_BLANK_TEMPLATE_081F7F10",
+    "GBA_SCENARIO_OFFICER_RUNTIME_B_INIT_08008B34_ADDR",
+    "GBA_SCENARIO_OFFICER_RUNTIME_B_TEMPLATE_080D2F84_ADDR",
+    "GBA_SCENARIO_OFFICER_RUNTIME_B_TEMPLATE_080D2F84",
     "build_scenario",
     "apply_gba_scenario_random_setup_0808937c",
     "configure_gba_scenario_history_mode_0808937c",

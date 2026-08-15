@@ -1376,12 +1376,19 @@ def _player_governor_08065d48(state: Any, city_id: int, candidate_ids: tuple[int
     return {"addr": 0x08065D48, "branch": "human_selected", "selected_officer_id": selected, "finalize": finalize}
 
 
-def _officer_death_cleanup_0800a2f0(state: Any, officer_id: int) -> dict[str, Any]:
+def _officer_death_cleanup_0800a2f0(
+    state: Any,
+    officer_id: int,
+    *,
+    rng: Any | None = None,
+    successor_choice: Any | None = None,
+) -> dict[str, Any]:
     officer = state.get_officer(officer_id)
     city_id = sai._officer_city_lane_08006dc8(officer)
     owner = sai._officer_owner_force_08006f48(state, officer_id)
     force = state.get_force(owner) if owner != 0xFF else None
     status = sai._officer_status_low_nibble_080071e0(state, officer_id)
+    succession = None
     if bool(sai.gba_officer_status_0200_test_surface_08007c38(state, officer_id)["return_value"]):
         remove = sai.gba_recruit_relocate_captive_remove_surface_08009c04(state, city_id, officer_id)
         extra = sai.gba_officer_runtime_b_word08_mask_set_surface_08007d24(state, officer_id, 0)
@@ -1399,18 +1406,40 @@ def _officer_death_cleanup_0800a2f0(state: Any, officer_id: int) -> dict[str, An
         extra = _clear_officer_items_0805faa0(state, officer_id)
         branch = "slot5"
     else:
-        if force is not None and sai._force_status_gate_08061604(force):
-            remove = None if sai._force_head_officer_08009040(state, officer) else _force_chain_remove_08009d64(state, force, officer_id)
+        is_force_head = bool(force is not None and sai._force_head_officer_08009040(state, officer))
+        wandering_force = bool(force is not None and sai._force_status_gate_08061604(force))
+        if wandering_force:
+            remove = None if is_force_head else _force_chain_remove_08009d64(state, force, officer_id)
         elif not sai._officer_runtime_a_status_mask_test_080079cc_state(state, officer_id, 0x0800):
             remove = sai.gba_recruit_relocate_owned_remove_surface_08009640(state, city_id, officer_id)
         else:
             remove = None
-        head_id = int(getattr(force, "head_officer_id", getattr(force, "ruler_id", -1))) if force is not None else -1
-        extra = sai._duel_item_transfer_surface_0805fb58(state, officer_id, head_id) if 1 <= head_id <= 400 and head_id != officer_id else None
+        if is_force_head:
+            if rng is None:
+                raise ValueError("0x0800A2F0 force-head cleanup requires ROM RNG for 0x08065A9C")
+            succession = _apply_ruler_succession_08065a9c(
+                state,
+                rng,
+                officer_id,
+                not wandering_force,
+                successor_choice,
+            )
+            extra = None
+        else:
+            head_id = int(getattr(force, "head_officer_id", getattr(force, "ruler_id", -1))) if force is not None else -1
+            extra = sai._duel_item_transfer_surface_0805fb58(state, officer_id, head_id) if 1 <= head_id <= 400 and head_id != officer_id else None
         branch = "owned_or_force_chain"
     type_trace = sai._set_officer_type_low_nibble_08007210(state, officer_id, 7)
     officer.is_alive = False
-    return {"addr": 0x0800A2F0, "officer_id": officer_id, "branch": branch, "remove": remove, "extra": extra, "type_trace": type_trace}
+    return {
+        "addr": 0x0800A2F0,
+        "officer_id": officer_id,
+        "branch": branch,
+        "remove": remove,
+        "extra": extra,
+        "succession": succession,
+        "type_trace": type_trace,
+    }
 
 
 def _handle_officer_death_08066010(state: Any, rng: Any, officer_id: int, successor_choice: Any | None, governor_choice: Any | None) -> dict[str, Any]:
@@ -1442,7 +1471,9 @@ def _handle_officer_death_08066010(state: Any, rng: Any, officer_id: int, succes
             city_id=city_id,
             category_0800b6e8=category,
         )
-    if force is not None and sai._force_head_officer_08009040(state, officer):
+    is_force_head = bool(force is not None and sai._force_head_officer_08009040(state, officer))
+    wandering_force_head = bool(is_force_head and sai._force_status_gate_08061604(force))
+    if is_force_head:
         _visible(
             state,
             "quarterly_ruler_death",
@@ -1453,15 +1484,16 @@ def _handle_officer_death_08066010(state: Any, rng: Any, officer_id: int, succes
             officer_id=officer_id,
             city_id=city_id,
         )
-        settled = not sai._force_status_gate_08061604(force)
-        succession = _apply_ruler_succession_08065a9c(state, rng, officer_id, settled, successor_choice)
-        sai._set_officer_type_low_nibble_08007210(state, officer_id, 7)
-        officer.is_alive = False
-        return {"addr": 0x08066010, "branch": "force_head", "officer_id": officer_id, "succession": succession}
     was_governor = sai._officer_runtime_a_0100_test_08007b9c(officer)
-    cleanup = _officer_death_cleanup_0800a2f0(state, officer_id)
+    cleanup = _officer_death_cleanup_0800a2f0(
+        state,
+        officer_id,
+        rng=rng,
+        successor_choice=successor_choice,
+    )
+    succession = cleanup.get("succession")
     governor = None
-    if was_governor:
+    if was_governor and not wandering_force_head:
         candidates = sai._strict_city_owned_officer_ids_080a827c(state, city_id)
         if not candidates:
             governor = _neutralize_city_080abf24(state, state.get_city(city_id))
@@ -1481,7 +1513,15 @@ def _handle_officer_death_08066010(state: Any, rng: Any, officer_id: int, succes
         else:
             sai.gba_officer_runtime_a_0100_clear_surface_08007c00(state, candidates[0])
             governor = _player_governor_08065d48(state, city_id, candidates, governor_choice) if human else _automatic_governor_08065e54(state, city_id, candidates)
-    return {"addr": 0x08066010, "branch": "non_head", "officer_id": officer_id, "was_governor": was_governor, "cleanup": cleanup, "governor": governor}
+    return {
+        "addr": 0x08066010,
+        "branch": "force_head" if is_force_head else "non_head",
+        "officer_id": officer_id,
+        "was_governor": was_governor,
+        "cleanup": cleanup,
+        "succession": succession,
+        "governor": governor,
+    }
 
 
 def _process_death_chain_080662c8(state: Any, rng: Any, head_id: int, successor_choice: Any | None, governor_choice: Any | None) -> tuple[dict[str, Any], ...]:

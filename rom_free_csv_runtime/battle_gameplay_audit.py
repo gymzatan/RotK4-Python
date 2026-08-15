@@ -3725,10 +3725,11 @@ def _new_fixture(
     if target_defender_soldiers is not None:
         for defender in state.get_city_officers(target_city.id):
             defender.unit_soldiers = max(0, int(target_defender_soldiers))
-    officers = [
-        officer for officer in state.get_city_officers(source_city.id)
-        if officer.is_alive and not officer.is_captured
-    ][:attacker_count]
+    officers = commands_module.gba_war_candidate_officers(
+        state,
+        source_city,
+        force,
+    )[:attacker_count]
     if len(officers) != attacker_count:
         raise AssertionError("not enough source officers for battle audit")
 
@@ -4820,11 +4821,11 @@ def audit_battle_init_work_provenance_080474bc_080bae44_080bb178() -> None:
 
     source_city = state.get_city(22)
     target_city = state.get_city(23)
-    attacker = next(
-        officer for officer in state.get_city_officers(source_city.id)
-        if bool(getattr(officer, "is_alive", True))
-        and not bool(getattr(officer, "is_captured", False))
-    )
+    attacker = commands_module.gba_war_candidate_officers(
+        state,
+        source_city,
+        state.get_force(int(source_city.force_id)),
+    )[0]
     packet = {
         "source_city": int(source_city.id),
         "target_city": int(target_city.id),
@@ -17594,10 +17595,11 @@ def audit_linked_root_triplet_materialization() -> None:
     force = state.get_force(1)
     source_city = state.get_city(22)
     target_city = state.get_city(23)
-    officers = [
-        officer for officer in state.get_city_officers(source_city.id)
-        if officer.is_alive and not officer.is_captured
-    ][:3]
+    officers = commands_module.gba_war_candidate_officers(
+        state,
+        source_city,
+        force,
+    )[:3]
     if len(officers) != 3:
         raise AssertionError("linked-root audit needs three source officers")
     ids = [int(officer.id) for officer in officers]
@@ -19254,10 +19256,11 @@ def audit_force_head_no_city_group_exit_08057a20() -> None:
         force = state.get_force(1)
         source_city = state.get_city(22)
         target_city = state.get_city(23)
-        officers = [
-            officer for officer in state.get_city_officers(source_city.id)
-            if officer.is_alive and not officer.is_captured
-        ][:4]
+        officers = commands_module.gba_war_candidate_officers(
+            state,
+            source_city,
+            force,
+        )[:4]
         if len(officers) != 4:
             raise AssertionError("0x08057A20 audit needs four source officers")
         other, root, member1, member2 = officers

@@ -693,8 +693,12 @@ pass 已移除；玩家继承人与太守选择由 caller 显式提供，缺失�
   放浪势力链和特殊势力尾链；每项在死亡判定前保存 live next。`0x08065C78` 从
   runtime-A `+0x10 bits 4..6` 取寿命系数，阈值为 `35+5*coefficient`，概率为
   `5*(age-threshold)+5`。概率大于 100 直接成功且不耗 RNG；等于 100 仍调用
-  `0x08071468(100)`。`0x08066010/0x08065A9C` 执行清链、道具转交、太守替换、继承、
-  无继承人中立化/退场；COM 取稳定降序评分首项，玩家选择必须由上层提供。
+  `0x08071468(100)`。`0x08066010` 的四类死亡入口分别在 `0x08066130/0x08066176/
+  0x08066244/0x080662BA` 调用统一清理 `0x0800A2F0`；已安置武将先在
+  `0x0800A408 -> 0x08009640` 从城市 owned 链摘除。若死者是势力首将，随后在
+  `0x0800A42E -> 0x08065A9C` 执行继承；最后统一由 `0x0800A456 -> 0x08007210`
+  写 type `7`。因此君主死亡不能绕过城市链清理直接进入继承。`0x08065A9C` 负责道具
+  转交、继承、无继承人中立化/退场；COM 取稳定降序评分首项，玩家选择必须由上层提供。
 - `0x080678E8` 对有主、非 blocked 且民忠不高于 59 的城按
   `(100-loyalty)//2` 判定，43 城工作表做固定 100 次双随机交换，最多处理 5 城。
   apply 为民忠减半、兵减十分之一、人口大于 499 时 `population*95//100+1`，开发和
@@ -728,8 +732,83 @@ pass 已移除；玩家继承人与太守选择由 caller 显式提供，缺失�
 
 `gba_quarterly_event_regression.py` 固定六剧本月份 `1/4/7/10` 共 24 个根调用，以及
 丰收重复扫描、台风原邻接取模、缺粮 live 链、叛乱可见消息/写入时点、100% 死亡 RNG
-边界和 live 月门；7 组检查失败数为 0。季度根闭合不代表季度根以外的年度经济、完整
+边界、君主死亡 owned 链摘除和 live 月门；8 组检查失败数为 0。季度根闭合不代表一月根
+以外的年度/月度事件、完整
 势力生命周期或全部玩家可见日志已完成。
+
+### 7.7 一月年度根 `0x0806AA30`
+
+live 月度入口为：
+
+```text
+0x08062EA0
+  -> 0x08062F52 -> 0x08069A9C   month % 3 == 1
+  -> 0x08062F5E -> 0x0806AA30   month == 1
+  -> 0x08062F62 -> 0x0807EFDC   每月固定尾；内部仍开放
+```
+
+一月同时满足季度门，因此生产顺序是先执行季度根，再执行年度根。`0x0806AA30` 的六个
+直接 BL 不允许重排：
+
+```text
+0x0806AA34 -> 0x08069AF4   薪俸/年初金收支
+0x0806AA38 -> 0x08069E2C   人口增长
+0x0806AA3C -> 0x08069E94   仕官计数
+0x0806AA40 -> 0x0806A790   隐藏武将激活与剧本登场表
+0x0806AA44 -> 0x0806A920   武将忠诚增长
+0x0806AA48 -> 0x0806A9D4   民忠增长与报告 flag 清理
+```
+
+各段语义如下：
+
+- `0x08069AF4` 扫描有效城市。blocked 城只把 `0x080AB3D4(city)` 加入金；普通城以
+  `available = gold + metric_A` 和 `required = metric_C_080AB640` 比较。足够时写
+  `min(available-required, 0x080AAD4C(0x10))`；不足时金清零、兵减少
+  `(required-available)//10`。玩家城显示文本 `1395/1306`。随后按 live owned 链扫描，
+  首将不扣忠诚；其余武将先取 `distance=0x080090AC(ruler, officer)`，令
+  `q=deficit//100`、`threshold=10-(distance>>3)`、
+  `raw=(q-10+(distance>>3)) if q>threshold else 1`，再减
+  `max(raw-10,0)` 忠诚。只有扫描已经越过首将、扣后忠诚不高于 30 时才调用
+  `0x08071468(20)`；命中后经 `0x08009E44` 出奔，玩家武将显示 `1315/1309`。
+- `0x08069E2C` 对全部 43 城依次消费 `rand(3)`，增长率为 `2..4`，写
+  `min(population + population*rate//100, 30000)`。上限来自
+  `*(0x080A851C)=0x080FA2BC` 的 `+0x10` 半字 `30000`。
+- `0x08069E94` 扫 officer id `1..400`；只处理 category `1..4`、runtime-A
+  `+0x10 & 0x0200 == 0` 且 runtime-B `+0x00 <= 99` 的武将，把 `+0x00` 加一。
+  runtime-B `+0x08 & 0x0008` 时同时把 `+0x02` 加一；本段不消费 RNG。
+- `0x0806A790` 先把 `0x020101B4` 清零；global `0x02013500+0x00 & 0x00080000`
+  时扫描隐藏武将激活链。剧本登场记录指针表为 `0x081F6D10`，年份指针表为
+  `0x081F6D28`，六剧本项数为 `(296,235,200,160,114,60)`，每条 runtime-A 记录
+  `0x14` bytes。当前索引存于 `0x02013A80`；只有 `year_byte+100 <= current_year`
+  才处理。它寻找首个 type `7` 槽，复制 runtime-A 记录，并把 runtime-B 初始化为
+  `0x080D2F84` 的 28-byte 模板
+  `01ffffff00ff00000000ffffffffffffffff00000000000000000000`。安置失败时把槽恢复
+  type `7` 且不推进索引；成功才把索引加一。没有空槽、未来年份和表结束各自原样停止，
+  不选择替代槽或默认城市。
+- `0x0806A920` 使用与仕官计数相同的 eligibility；只在更新后的 runtime-B `+0x00`
+  可被 3 整除时消费 `rand(2)`，忠诚增加 `1..2`。
+- `0x0806A9D4` 对有效城市依次消费 `rand(2)`，民忠增加 `1..2`、封顶 100，再由
+  `0x080AB080(city,0x0011)` 清报告 flag。
+
+剧本初始化 `0x08086D6C` 先把全部 400 个 runtime-A 槽填成 `0x081F7F10` 的
+20-byte type-7 模板 `ffff00000000000000ffff00000000000700ffff`，再覆盖剧本有效记录；
+`0x08008B34` 为所有槽写上述 runtime-B 模板。因此 Python 必须物化完整 400 槽，空槽
+保留 category `7`，不能只创建剧本已有武将。
+
+ROM 审计固定年度六段、root、剧本初始化、runtime-B 初始化及死亡/继承四段函数体；其中
+`0x0806AA30..0x0806AA54` SHA-256 为
+`4144f097f306348b9c458e94f631dd808fa6ba7b79aedeb46d09e0fae7853e2b`，
+`0x0800A2F0..0x0800A468` 为
+`1a603e7066d02ebd5437bd44c5106d32d4b25dbcef9200821cb734edf200e763`，
+`0x08065A9C..0x08065C78` 为
+`2b66c384417f4de829eb1a46f64d6eef6f8e1ab30330f029375c8c78efcfc768`，
+`0x08066010..0x080662C8` 为
+`eac3f6c03ec73dc7df8bd8c2b347c587926238dba3e4c8b380adce48abeb73bb`。
+checked-in CSV 的六张登场记录/年份表逐字节与 ROM 相同；正常 runtime 不读取 ROM。
+`gba_annual_event_regression.py` 覆盖六剧本各 30 年共 180 个一月根、薪俸不足/出奔、
+人口、仕官计数、登场成功/失败和忠诚/民忠；`gba_turn_regression.py` 的六剧本 72 个月
+路径以及 216 个月 target-slot 长期矩阵均通过。`0x0807EFDC`、一月根以外的年度/月度
+事件和完整势力生命周期仍按总账开放。
 
 - 非内政/非战争的 runtime foundation 已经完成
 
@@ -5680,16 +5759,16 @@ direct caller、BL sequence、literal、fixed RNG 与 raw-state 差分审计。r
 状态筛选。
 
 fixed-seed 长期验证覆盖六个真实剧本各 36 个月，共 216 个月；实际执行 planner
-4238 次、决策 2130 次、RNG 请求 435239 次。每次 `force+0x08/+0x09` 变化均能归入
+4238 次、决策 2129 次、RNG 请求 436510 次。每次 `force+0x08/+0x09` 变化均能归入
 planner 写入、同盟/战争消费、势力退场清理或载入同步；unexplained change、raw
 mismatch、stale slot、初始 owned-officer 链异常和运行中链异常均为 0。四个锁定
 fixture 的 summary/monthly/RNG/load-check SHA-256 分别为
-`785dc7f0cf3ff8fa4cbb523e68ed121846585ccbc3e4c9904e8105826747f949`、
-`8f349c97e1d752f6f38a7f8bdfd7c0f58bb1d31831c74a9bd14ba1bdf1690c09`、
-`708d1b4b4a8dc1d2aa16167e3c4cbfec38dc8bc66e088a874f8b6bb00bbbe98b`、
-`b989bf85f87676919c6ddd225cf78e68b37fd160529825bb9c6ac3157ab8d3c0`；
+`c66d2b9bc01056064ff65ad2ef6fb65fd3bb47f4f9287c95789bc6cc78195841`、
+`a2f335b831934385bddc5d51378f4183a25a3287f8d3f7c97c115d300068d890`、
+`0a5a4363efa5999ab7ebd2d5b9e348efdc843ed18654b399a4a7e693d1b0837a`、
+`5271526a75d636ed240e77e768f0b225b40594e51813956402365d4020c044a3`；
 manifest SHA-256 为
-`1f1f58906a91055dd75e61faebbf3dfdb0394330b87692d6a381e44410a8b0fb`。
+`d558de26f986129d4c6d96f072cd9f4093bb9a389bbac097deaf3ec74f9a6bbd`。
 
 相同初态、相同 RNG 的 BizHawk 月度差分已执行两次并得到完全相同的 trace：
 SHA-256 `21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D`，
@@ -5767,7 +5846,7 @@ SHA-256 `21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D`，
   - `0x080C152C` 的直接 caller/模式为 `0x0801A24A(mode=0)`、`0x0801A4B4(mode=1)`、`0x0801A77C(mode=0)`、`0x080C1666(mode=1)`。row `>0x14` 直接返回；其余 row 无条件对 43 城执行 `0x080C126C(row,city,mode)` 并把结果写入 `0x02013500` 对应 grid。per-city kwargs 只用于证据夹具覆盖输入，不再决定是否执行；六剧本 mode 1 与一组 mode 0 raw fixture 均为 native-clean。
   - `0x08012968` 的直接 caller只有 `0x0801A072`。早期特殊势力、城数、`rand(5)`、`0x0801A930`、`0x0800DCEC` 短路保持原样；一旦进入 43 城扫描，必须取得 caller 已由 `0x0800FC0C` 物化的 exact `0x0200E890`，缺失即拒绝，不生成零表。随后对每城执行 `0x080AC5C4`（不属于当前势力或 blocked 的城写零）、执行 `0x080AC954(mode=1)`，按排序结果逐城执行 `0x0801256C`，最终写 `0x020101B8=0xFF`。旧的预制 sorted buffer/score table 注入口已删除。
   - `0x08008B60` 的直接 caller 全集为 `0x08008C88/0x0800ADA4/0x0800BE6C/0x0801E15E/0x0801E710/0x0801EDCE/0x0807680A/0x080909E0/0x080A5D38/0x080C22E4`。low jump table `0x081E179C` 覆盖 mode `0x00..0x10`：五维、忠诚、身份类别、runtime-B task 两个 nibble、`0x0201BA70` 映射、profile 两个表值、runtime-A status `bits4..6`、三项 hidden profile 值和 ROM 年龄公式；high table `0x081E17E0` 覆盖 `0x11..0x2E`：profile `+0x14`、capability/item-effect `0x12..0x29`、性别正反、profile `+0x16`、capability bit28 和 status bit `0x80`；`0x2F/0x30/0x31` 直接分派到 city/owner/assignment，其他 mode 返回零。所有模式均以 raw/profile/work 输入执行，不为缺失表项猜默认值。
-- 上述八项的 focused ROM/xref/raw fixture、完整战略审计、六剧本 72 个月与 216 个月 target-slot 回归均通过。接入完整季度根后的长期 RNG 数为 `166693/435239`；这两个值包含原生季度事件消费，不能与旧的缺季度根基线比较为“无漂移”。八项只闭合实际非战争 caller 的条件 surface；季度根以外的独立事件、完整势力生命周期和通用 UI/硬件边界仍按总账开放。
+- 上述八项的 focused ROM/xref/raw fixture、完整战略审计、六剧本 72 个月与 216 个月 target-slot 回归均通过。接入完整季度根和一月年度根后的长期 RNG 数为 `166682/436510`；这两个值包含原生季度/年度事件消费，不能与旧的缺根基线比较为“无漂移”。八项只闭合实际非战争 caller 的条件 surface；`0x0807EFDC`、一月根以外的年度/月度事件、完整势力生命周期和通用 UI/硬件边界仍按总账开放。
 - 城市归属的实际数据入口是 `0x080AC004(city, new_owner)`。它先以 `0x080A8960(city)` 取得旧 owner；旧 owner 不大于 `0x14` 时经 `0x080ABFA4(old_owner, city)` 从旧势力城市链移除，再固定执行 `0x080ABFD4(new_owner, city)` 追加到新势力城市链、`0x080A8990(city, new_owner)` 写 city `+0x18` owner byte、`0x080AA5A4(city, 0x0800)` 清 city `+0x56`，最后分别执行 `0x080C0F04(old_owner, city, 1)` 与 `0x080C0F04(new_owner, city, 1)`。整部 ROM 的直接 BL caller 全集固定为 `0x0800997E/0x08051FC2/0x080666DA/0x0806712E/0x0808B794/0x0809AD7E/0x080A0764`；`0x080A8990` 来自 `0x08063294/0x080632CA/0x080ABF72/0x080AC052`，`0x080ABFA4` 只有 `0x080AC036`，`0x080ABFD4` 只有 `0x080AC044`。这些 helper 均无 raw Thumb callback pointer。
 - 七个 `0x080AC004` caller 的事件族和参数桥接已经逐项闭合：
   - `0x0800997E` 位于共享城市插入 helper `0x08009924(city, officer)`。`0x0800994A -> 0x080A827C(city)` 必须返回 `0xFFFF`，随后 `0x0800995E -> 0x080AA7C8(city)` 必须非零，才以 `r0=city`、`r1=u8(0x08006F48(officer))` 调用 `0x080AC004`；因此此分支的旧 owner 是 `0xFF`，语义是“第一名归属武将插入无主空城时建立城市 owner”。`0x08009924` 的 17 个直接 caller 分属：`0x08009D94/0x08009EE4/0x08009F48` 武将城市上下文迁移、`0x0800A0BC` 登用迁移、`0x0800ADE8` 俘虏逃亡、`0x08011838` 战略 COM 俘虏返还/交换、`0x08051F80` 旗揚げ武将安置、`0x0805EA54` 战斗武将结算、`0x08069F8C` 周期武将/势力事件、`0x08088E60/0x08089014` 剧本设置/读取、`0x0808B064/0x0808BB48` 战后与撤退武将处理、`0x0809EDC0` 俘虏外交 apply。它是共享数据分支，不是独立的 COM 占空城入口；其中普通 COM 调动仍受 `0x0801256C` 同 owner gate，跨归属登用仍受 `0x08010B08` 驻将数大于一 gate。
@@ -5790,11 +5869,11 @@ SHA-256 `21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D`，
 - `gba_turn_regression.py` 的 all-scenario monthly/annual 回归直接使用
   `scenario_data.build_scenario()` 构建六个真实 GBA 剧本；每个剧本按玩家可见开局月份起跑，
   所有活跃势力都作为 COM 执行。`--forbid-rom` 会在子进程内禁止 ROM loader。当前
-  72 个月回归为 `5/5`、RNG `166693`、manifest
-  `7a0cfdc2c7fb313cecc047f706cd0dceb0b88d61109c06cb0b712474fc2270ba`；
-  `--target-slots` 的 216 个月回归为 `4/4`，planner `4238`、决策 `2130`、RNG
-  `435239`，五类 slot/raw/chain invariant 均为 0，manifest
-  `1f1f58906a91055dd75e61faebbf3dfdb0394330b87692d6a381e44410a8b0fb`。
+  72 个月回归为 `5/5`、RNG `166682`、manifest
+  `aadb7dc7f3963dba0a103da1087323f98996ebb4ca5533afb4c5d4e971324808`；
+  `--target-slots` 的 216 个月回归为 `4/4`，planner `4238`、决策 `2129`、RNG
+  `436510`，五类 slot/raw/chain invariant 均为 0，manifest
+  `d558de26f986129d4c6d96f072cd9f4093bb9a389bbac097deaf3ec74f9a6bbd`。
   `gba_monthly_target_planner_trace_audit.py` 对同初态模拟器 trace 的 27 次 planner、56 次
   RNG 和 8 次陈旧攻击槽清理逐项比较，差异为 0。单独的 600 个月完局门禁在完整季度根
   接入后仍为 `0/6`，最终有主/中立城市数依次为 `7/36`、`6/37`、`11/32`、`5/38`、

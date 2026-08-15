@@ -26010,10 +26010,12 @@ def _sync_city_runtime_record_from_table_080a8188(state: Any, city_id: int, city
     slot5 = _city_runtime_table_u16(city_runtime_table, city_u8, GBA_CITY_RUNTIME_HEAD_SLOT5_OFFSET)
     slot6 = _city_runtime_table_u16(city_runtime_table, city_u8, GBA_CITY_RUNTIME_HEAD_SLOT6_OFFSET)
     captive = _city_runtime_table_u16(city_runtime_table, city_u8, GBA_CITY_RUNTIME_HEAD_CAPTIVE_OFFSET)
+    frontier = _city_runtime_table_u16(city_runtime_table, city_u8, 0x0A)
     setattr(city, "head_owned_officer_id", -1 if head == 0xFFFF else head)
     setattr(city, "head_slot5_ff_officer_id", -1 if slot5 == 0xFFFF else slot5)
     setattr(city, "head_slot6_ff_officer_id", -1 if slot6 == 0xFFFF else slot6)
     setattr(city, "head_captive_officer_id", -1 if captive == 0xFFFF else captive)
+    setattr(city, "frontier_tribe_slot_link_id", -1 if frontier == 0xFFFF else frontier)
 
 
 def _sync_officer_runtime_a_record_from_table_080067c4(state: Any, officer_id: int, runtime_a_table: bytes | bytearray) -> None:
@@ -35123,6 +35125,10 @@ def _officer_escape_surface_08009e44(state: Any, officer_id: int, target_city_id
         city_ids=(target_u8,),
         officer_ids=(oid,),
     )
+    summary_sub = _force_summary_sub_officer_count_080617a4(state, old_owner, 1)
+    old_city_row = _state_get_city(state, old_city)
+    if old_city_row is not None:
+        old_city_row.stationed_officers = list(_strict_city_owned_officer_ids_080a827c(state, old_city))
     old_force = _state_get_force(state, old_owner)
     if old_force is not None:
         old_force.officers = [int(value) for value in list(getattr(old_force, "officers", []) or []) if int(value) != oid]
@@ -35134,6 +35140,7 @@ def _officer_escape_surface_08009e44(state: Any, officer_id: int, target_city_id
         "target_city_id": target_u8,
         "remove_08009640": remove,
         "insert_slot5_08009b28": insert,
+        "summary_sub_080617a4": summary_sub,
         "control_flow_executable": True,
         "native_call_pending": False,
     }

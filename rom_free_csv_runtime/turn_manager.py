@@ -696,10 +696,12 @@ class TurnManager:
         return force_id in self.player_force_ids
 
     def everyturn(self):
-        """Record the still-separate GBA annual/month-tail boundaries.
+        """Record the GBA month-tail boundaries before live settlement.
 
         0x08062EA0 calls 0x0806AA30 only in month 1 and always calls
-        0x0807EFDC.  Neither is replaced by the former SFC CE/D0 processors.
+        0x0807EFDC.  The annual root executes in ``everyturn2`` after the
+        quarterly root, matching ``0x08062F52 -> 0x08062F5E``; the always-tail
+        helper remains an explicit open boundary.
         """
         self.state.gba_last_native_month_tail_boundaries = {
             'month_root_addr': 0x08062EA0,
@@ -1609,12 +1611,37 @@ class TurnManager:
                     self.state.gba_visible_event_notify_sink = previous_notify_sink
                 else:
                     delattr(self.state, 'gba_visible_event_notify_sink')
+        annual = None
+        if int(self.state.current_month) == 1:
+            try:
+                from ..data.annual_events import gba_annual_root_0806aa30
+            except Exception:
+                from annual_events import gba_annual_root_0806aa30  # type: ignore
+            had_notify_sink = hasattr(self.state, 'gba_visible_event_notify_sink')
+            previous_notify_sink = getattr(self.state, 'gba_visible_event_notify_sink', None)
+            self.state.gba_visible_event_notify_sink = self._notify_sink
+            try:
+                annual = gba_annual_root_0806aa30(self.state, rng)
+            finally:
+                if had_notify_sink:
+                    self.state.gba_visible_event_notify_sink = previous_notify_sink
+                else:
+                    delattr(self.state, 'gba_visible_event_notify_sink')
+        boundaries = dict(getattr(self.state, 'gba_last_native_month_tail_boundaries', {}) or {})
+        boundaries.update({
+            'annual_root': annual,
+            'annual_native_call_pending': False,
+            'always_tail_native_call_pending': True,
+        })
+        self.state.gba_last_native_month_tail_boundaries = boundaries
         self.state.gba_last_month_settlement = {
             'month_root_addr': 0x08062EA0,
             'year': int(self.state.current_year),
             'month': int(self.state.current_month),
             'quarterly_gate_call_site': 0x08062F52,
             'quarterly_root': quarterly,
+            'annual_gate_call_site': 0x08062F5E,
+            'annual_root': annual,
         }
         return
 

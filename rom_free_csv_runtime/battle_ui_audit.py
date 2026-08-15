@@ -51,6 +51,7 @@ from rotk_game.data.battle_contact import (  # noqa: E402
 )
 from rotk_game.game.commands import (  # noqa: E402
     gba_war_launch_apply,
+    gba_war_candidate_officers,
     _gba_war_default_unit_type,
     cmd_battle_environment_preview,
     cmd_battle_contact_preview,
@@ -155,10 +156,7 @@ def _build_game(language: str, handler_name: str) -> SangokushiGame:
     force = state.get_force(1)
     source_city = state.get_city(22)
     target_city = state.get_city(23)
-    available_attackers = [
-        officer for officer in state.get_city_officers(source_city.id)
-        if officer.is_alive and not officer.is_captured
-    ]
+    available_attackers = gba_war_candidate_officers(state, source_city, force)
     if not available_attackers:
         raise AssertionError("battle preview audit source city has no attackers")
     selected_attackers = available_attackers[:3] if handler_name == "cooperative_attack" else available_attackers[:1]
@@ -220,9 +218,10 @@ def _shape_battle_for_command(state, handler_name: str) -> None:
     defenders = [unit for unit in battle.units if unit.force_id == battle.defender_force_id]
     if not attackers or not defenders:
         return
+    if handler_name in {"fire_arrow", "fire_stratagem"}:
+        battle.weather = 0
     if handler_name == "fire_arrow":
         battle.is_naval = True
-        battle.weather = 0
 
     actor_x, actor_y = (3, 5) if handler_name == "catapult" else (5, 5)
     actor_unit = attackers[0]

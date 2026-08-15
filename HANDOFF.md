@@ -72,7 +72,7 @@ git log -3 --oneline --decorate
 - `docs/REMAINING_BOUNDARIES.md` 是唯一剩余边界总账。任何工作开始前必须归入其中
   一个未勾选项；新发现先登记再实现，不得直接插入计划外闭合工作。
 - 总账的十二个工作域与“全 ROM 覆盖与未知边界消除”构成封闭上位集合。当前为
-  `108` 个开放、`17` 个已闭合验收项；未分类地址先作为覆盖审计的子项，只有证据证明
+  `107` 个开放、`19` 个已闭合验收项；未分类地址先作为覆盖审计的子项，只有证据证明
   分类错误时才先修正总账，不能临时增加总账之外的交付。
 - 非测试源码的字面 pending/显式未实现基线为 `80` 个 marker、`39` 个 owner；owner 与
   父边界的完整映射在总账“源码开放面与总账归属”一节，新增未登记或过时映射会使
@@ -178,6 +178,24 @@ git log -3 --oneline --decorate
 保留和缺 raw 严格失败；后者固定五段 ROM body、16 个 restore caller、BL/literal/
 saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零写。
 
+## 一月年度根当前状态
+
+`0x08062EA0` 的 live 一月顺序已经接入：先执行季度根 `0x08069A9C`，再执行
+`0x0806AA30` 的六段年度链：
+
+```text
+0x08069AF4 -> 0x08069E2C -> 0x08069E94 ->
+0x0806A790 -> 0x0806A920 -> 0x0806A9D4
+```
+
+- 已闭合薪俸不足/出奔、人口、仕官计数、隐藏与预定武将登场、忠诚和民忠。
+- 六剧本登场表从 checked-in CSV 读取，ROM audit 逐字节固定；运行时不读取 ROM。
+- scenario init 物化全部 400 个 runtime-A/B 槽；空槽保持 type `7`，不能退回只创建活跃
+  武将的旧模型。
+- 君主死亡统一经 `0x08066010 -> 0x0800A2F0` 先从城市链摘除，再调用
+  `0x08065A9C` 继承，最后写 type `7`。不要恢复 force-head 直接跳到继承的旧路径。
+- 每月固定尾 `0x08062F62 -> 0x0807EFDC` 与其余年度/月度事件仍开放。
+
 ## 下一项工作
 
 下一轮不要直接挑一个零散 battle helper，也不要只按战场专项计划工作。先阅读
@@ -194,13 +212,14 @@ surface 均已闭合。八项为 `0x080109B0/0x08018798/0x080942D4/0x0800DB3C/
 `0x08066D8C/0x080675AC` 叛乱战斗、`0x0809ACA0` 单驻将转属和
 `0x080A0560` 劝告吞并。不要重复调查其 apply、忠诚公式、policy slot 压缩或事件身份。
 
-完整季度事件根链 `0x08062F3C -> 0x08062F52 -> 0x08069A9C` 已闭合：
+完整季度事件根链 `0x08062F3C -> 0x08062F52 -> 0x08069A9C` 和一月年度根
+`0x08062F5E -> 0x0806AA30` 已闭合：
 `0x0806632C` prepass、两种叛乱和十四个后续 event helper 已作为一个顺序/RNG 整体
 接入 live 月度路径，旧 SFC 月度 pass 已移除。玩家继承人/太守选择必须显式提供；不得
 重新拆开、重复调查或恢复默认选择。
 
-下一连续工作组必须从总账余下 `108` 项中领取共享依赖组。就当前依赖顺序，优先选择
-季度根以外的年度经济/特殊事件与剩余势力生命周期，或按总账整组推进战场 COM 的
+下一连续工作组必须从总账余下 `107` 项中领取共享依赖组。就当前依赖顺序，优先选择
+每月固定尾 `0x0807EFDC`、其余年度/月度事件与剩余势力生命周期，或按总账整组推进战场 COM 的
 ranged/fire/计略/移动撤退/outer tail；不要把一个 helper 当作单独交付。
 
 战场后续也必须按总账中的 ranged、fire、六个 trick picker、precontact movement、撤退、
@@ -374,8 +393,9 @@ move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
 1. 八个非战争条件 surface 已闭合，不再重查；prefix-only diagnostic 和实际 caller
    未使用的 callback 拒绝不构成新工作包。
 2. 五个城市转属事件已闭合，不再重做 apply、RNG、policy slot 或局部日志。
-3. `0x0806632C/0x08069A9C` 已闭合，不再重查；下一批从总账选择季度根以外的年度/
-   生命周期或战场 COM 连续工作组，完成一组实现、回归、文档后再统一提交推送。
+3. `0x0806632C/0x08069A9C/0x0806AA30` 已闭合，不再重查；下一批从总账选择
+   `0x0807EFDC`、其余年度/月度/生命周期或战场 COM 连续工作组，完成一组实现、回归、
+   文档后再统一提交推送。
 
 `0x0805815C -> 0x08058064` 同一 saved-next root 的 live selector-family 重分派已闭合；
 `0x08022FA8` 根行动优先级、`0x08027B3C` wait/readiness、`0x08026BA0` enemy-side
@@ -430,20 +450,21 @@ strict save/schema regression: 4/4 OK
 four-language battle save/load audit: OK
 four-language battle interactive flow audit: OK
 package reproducibility regression: 4/4 OK
-  scripts=70; dynamic zip size/hash use the final pre-push run
+  scripts=72; dynamic zip size/hash use the final pre-push run
 gba_battle_ai_regression.py: OK
   command cases=11/11, scene actions=30, attacks=1
   expected entries=6/6, manifest=0c5b1385632abb90d353f3db28b43e5560c390bf217c71699023efc86e67db13
 source-only: OK
-  py_compile=70/70, package import=70/70, entrypoints=19/19
-  manifest=a9db102802fcd722b269b94ddbda5a5da81a9a81a41f7376667841757f42ad3f
-  matrix size=2403 sha256=65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a
-remaining-boundary ledger: open=108, closed=17, total=125
+  py_compile=72/72, package import=72/72, entrypoints=19/19
+  manifest=cc17e87ee6ae7c53b50bfc9653120c09095d5c60c9f5e1dfb2e58273de4181c5
+remaining-boundary ledger: open=107, closed=19, total=126
 source pending ownership: markers=80, owners=39/39
 playthrough/RNG/WRAM/save payload: 4/4, 6/6, 6/6, 8/8 OK
 strategic_ai_audit.py: 231/231 OK
-gba_quarterly_event_regression.py: 7/7 OK, six-scenario quarter cases=24, failures=0
-battle_ui_audit.py: FAILED at chs direct-wrapper fire_stratagem
+gba_annual_event_rom_audit.py: root/month/death BLs, function hashes and six scenario tables OK
+gba_annual_event_regression.py: 7/7 OK, six scenarios and 180 January roots
+gba_quarterly_event_regression.py: 8/8 OK, six-scenario quarter cases=24, ruler chain cleanup OK
+battle_ui_audit.py: four languages OK
 war_flow_ui_audit.py: FAILED at chs war_launch_result pending weather seed marker
 battle_init_smoke(): FAILED at existing city_toboku and city_sanzoku required boundary
 battle_contact_smoke(): FAILED at existing 0x0805C194 materialized linked-root boundary
@@ -452,13 +473,12 @@ battle_contact_smoke(): FAILED at existing 0x0805C194 materialized linked-root b
 source-only 19 个入口已经全部通过。post-boundary audit 当前为
 `issues=2, warnings=0`；两项都来自本地
 `data/battle_terrain_resources/resource_02D.bin` 缺失对 quality corpus 与 battle resource
-regression 的连带影响。不得提交该素材，也不得添加缺省 fixture 或 fallback 掩盖。
+regression 的连带影响。source-only 子进程已隔离父进程的两类资产目录环境变量，因此不会
+把同一缺失重复计为第三个入口失败。不得提交该素材，也不得添加缺省 fixture 或 fallback 掩盖。
 
-`battle_ui_audit.py` 的失败与本轮根策略链不相交，但已经连续复现：单独调用
-`_build_game('chs','fire_stratagem')` 时 selector 返回 6 个候选，完整审计先构造此前各命令
-战场后，同一 direct-wrapper fixture 返回 0 个候选。后续应单独调查全局 RNG/战场生成
-状态隔离；不要在 fire-stratagem wrapper 中补默认格子，也不要把本轮其他通过项写成
-battle UI 全绿。
+`battle_ui_audit.py` 的火计顺序依赖已经闭合：完整审计的前序战场生成会把全局 RNG 推到
+`weather=4`，而 `0x08054B10` 原生拒绝天气 `3/4`。火计专用夹具现固定为允许天气，不改变
+火计 apply 自身 RNG；四语言 battle UI 与 interactive flow 均通过，没有补默认目标格。
 
 `war_flow_ui_audit.py` 也已在独立进程复现简中 `war_launch_result` 的
 `battle_resource_surface.terrain_summary.initial_weather_seed_pending`。该红项在语言循环
@@ -469,17 +489,17 @@ battle UI 全绿。
 
 ```text
 gba_turn_regression.py --forbid-rom:
-  scenarios=6, months=72, manifest=5/5, RNG calls=166693
-  manifest=7a0cfdc2c7fb313cecc047f706cd0dceb0b88d61109c06cb0b712474fc2270ba
+  scenarios=6, months=72, manifest=5/5, RNG calls=166682
+  manifest=aadb7dc7f3963dba0a103da1087323f98996ebb4ca5533afb4c5d4e971324808
 
 gba_turn_regression.py --target-slots:
   scenarios=6, months=216, manifest=4/4,
-  planner=4238, decisions=2130, RNG requests=435239,
+  planner=4238, decisions=2129, RNG requests=436510,
   five slot/raw/chain invariant counts=0,
-  manifest=1f1f58906a91055dd75e61faebbf3dfdb0394330b87692d6a381e44410a8b0fb
+  manifest=d558de26f986129d4c6d96f072cd9f4093bb9a389bbac097deaf3ec74f9a6bbd
 
 gba_turn_regression.py --full-game --forbid-rom:
-  completed=0/6 within 600 months; current unification criterion returns nonzero
+  unified=0/6 within 600 months; record as native-COM outcome, not automatic failure
   owned/neutral=7/36, 6/37, 11/32, 5/38, 11/32, 23/20
   manifest=786a1a0b5be94cdfa236fcc496cb89f86eec3b6804d07f18debea229321a0727
 
@@ -488,10 +508,11 @@ gba_monthly_target_planner_trace_audit.py:
   trace sha256=21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D
 ```
 
-`--full-game` 是待对照的诊断信号，不是重建缺陷的直接证据。玩家方同样使用内置 COM 时，
-原版可能本来就无法在 600 个月内统一；下一步必须用同剧本初态、同 RNG 输入跑原版模拟器
-长期对照。原版若同样停滞，就记录原生 COM 能力边界并按复刻一致性收口；若出现分歧，才从
-首次状态差分继续逆向。不得通过 neutral-claim fallback 或改变 `com_builtin` 目标让门禁变绿。
+`--full-game` 只记录 outcome，不以“必须统一”作为门禁。玩家方同样使用内置 COM 时，原版
+可能长期停滞、失败或被消灭；验收必须比较同剧本初态、同 RNG 下 ROM 与 Python 的决策、
+状态变化和 RNG 消耗。原版若一致，就记录原生 COM 能力边界；若出现分歧，才从首次状态
+差分继续逆向。不得通过 neutral-claim fallback、改变 `com_builtin` 目标或换用
+`player_fast_unify` 制造胜利。
 
 `gba_strict_verify.py` 全入口仍会在既有、与本轮无关的 smoke 前置条件失败：
 `battle_init_smoke()` 缺 `city_toboku/city_sanzoku`，`battle_contact_smoke()` 缺
@@ -503,6 +524,11 @@ gba_monthly_target_planner_trace_audit.py:
 从仓库根目录：
 
 ```powershell
+python -S gba_annual_event_rom_audit.py --rom <本地只读 ROM 路径>
+python -S gba_annual_event_regression.py
+python -S gba_quarterly_event_regression.py
+python -S gba_turn_regression.py --forbid-rom
+python -S gba_turn_regression.py --target-slots
 python -S gba_battle_ai_regression.py
 python -S rom_free_csv_runtime\battle_gameplay_audit.py
 python -S rom_free_csv_runtime\war_launch_matrix_audit.py

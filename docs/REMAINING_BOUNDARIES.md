@@ -26,7 +26,7 @@
 
 ## 当前台账快照
 
-当前共有 `108` 个开放验收项、`17` 个已闭合验收项。它们覆盖全部**已知**缺口；其中“全 ROM 覆盖与未知边界
+当前共有 `107` 个开放验收项、`19` 个已闭合验收项。它们覆盖全部**已知**缺口；其中“全 ROM 覆盖与未知边界
 消除”的六项是完整性门禁，在它们归零以前，不把这份已知清单误称为已经数学穷尽 ROM。
 
 | 工作域 | 开放项 |
@@ -41,7 +41,7 @@
 | UI、presenter、输入与 GBA 硬件副作用 | 12 |
 | Runtime 结构、存档、RNG 与素材验证 | 9 |
 | 外部自动玩家与最终策略矩阵 | 6 |
-| 当前验证基础设施红项 | 8 |
+| 当前验证基础设施红项 | 7 |
 | 全 ROM 覆盖与未知边界消除 | 6 |
 
 `gba_post_boundary_audit.py` 直接解析下面的复选项并校验章节、重复项和总数；任何增删都
@@ -155,8 +155,13 @@ owner、删除实现后遗留的过时 owner，都会使审计失败。当前基
 - [x] 闭合并接入季度 gate `0x08062F3C -> 0x08062F52 -> 0x08069A9C`：按原生顺序执行
   `0x0806632C`、两条叛乱 dispatcher 和十四个后续 event helper，保持 RNG、raw/object
   写回、玩家选择、可见文本与失败支；live `TurnManager` 不再执行旧 SFC 月度事件 pass。
-- [ ] 逐地址闭合季度根以外的年度经济、人口、税收、粮收、灾害和特殊事件的触发顺序、
-  RNG、mutation 与可见结果；不得把已闭合的季度事件、死亡预处理或叛乱链重复登记。
+- [x] 闭合一月年度根 `0x08062F5E -> 0x0806AA30`：严格按
+  `0x08069AF4/0x08069E2C/0x08069E94/0x0806A790/0x0806A920/0x0806A9D4`
+  执行薪俸、人口、仕官计数、登场、忠诚和民忠；六剧本登场表、400 槽 runtime 模板、
+  失败支、RNG、raw/object/global 写回和可见消息均有 ROM audit 与长期回归。
+- [ ] 逐地址闭合每月固定尾 `0x08062F62 -> 0x0807EFDC`、一月根以外的年度经济、税收、
+  粮收、灾害和特殊事件的触发顺序、RNG、mutation 与可见结果；不得把已闭合的季度根、
+  一月年度根、死亡预处理或叛乱链重复登记。
 - [ ] 闭合武将年龄、死亡、出奔、反叛、忠诚和身份变化的年度/月度状态机。
 - [ ] 闭合开发、治水、商业、技术、训练、制造、密侦等 timed-task 的启动、逐月推进、
   中断、完成和 presenter 结果。
@@ -314,11 +319,15 @@ owner、删除实现后遗留的过时 owner，都会使审计失败。当前基
   史实/假想适用组合的最终矩阵。
 - [ ] 每次运行明确分类 victory、elimination、timeout、world unification、player-ruler
   unification，并记录 seed/continuation、月份、战斗、行动、城市和事件数量。
-- [ ] 对所有失败组合给出可复现的边界归因；不能用调高月份或兼容 fallback 隐藏逻辑缺口。
+- [ ] 对所有未统一、被消灭或 timeout 组合给出可复现分类。`com_builtin` 只要求与同初态、
+  同 RNG 的 ROM 决策/状态/RNG 一致，不要求按期统一；`player_fast_unify` 另按外部策略目标
+  评估。不能用调高月份或兼容 fallback 隐藏真正的状态差分。
 
 ## 当前验证基础设施红项
 
-- [ ] 修复 `battle_ui_audit.py` 简中 `fire_stratagem` fixture 的全局 RNG/战场生成状态隔离。
+- [x] 修复 `battle_ui_audit.py` 火计 fixture 的全局 RNG/战场生成状态隔离：专用夹具固定为
+  `0x08054B10` 允许的天气，不改变火计 apply 自身的 RNG 次数与顺序；四语言 UI 与交互
+  战斗审计均通过。
 - [ ] 在原生天气 seed 闭合后使 `war_flow_ui_audit.py` 四语言战争入口通过。
 - [ ] 为 `battle_init_smoke()` 提供 exact `city_toboku/city_sanzoku`。
 - [ ] 为 `battle_contact_smoke()` 提供 `0x0805C194` 所需 materialized linked-root id。

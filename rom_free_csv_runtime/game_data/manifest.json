@@ -29,8 +29,8 @@
     {
       "kind": "csv_runtime_raw_tables",
       "path": "runtime/raw_runtime_tables.csv",
-      "sha256": "d0e095aed1828268b42263caa6450f3eb7c71f556c75ad7025455067a095d8c8",
-      "size": 137321
+      "sha256": "138813d602649e75c3cbf2f72d549ff3d2ec12076ccc8cc11dafbabe3a9c8b95",
+      "size": 182410
     },
     {
       "kind": "csv_scenario_index",
@@ -196,7 +196,7 @@
     }
   ],
   "entry_count": 32,
-  "manifest_sha256": "a4411ff58fafae214eed2e87770a25b5943e6e49518a60ad2cfb1abca37d0b30",
+  "manifest_sha256": "0dfca2fddf7c9e77ce7e00a44f5ff581e662d029aa655817a6c186de812246ef",
   "media_exports_included": false,
   "rom_file_included": false
 }

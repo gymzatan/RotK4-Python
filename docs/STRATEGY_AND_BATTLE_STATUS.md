@@ -30,6 +30,8 @@
 
 它尚未完整重建。战略 target planner 已在声明 caller/cadence/差分范围内闭合；独立事件、
 势力生命周期、玩家可见日志和战场 COM 在子系统级仍然开放。
+它不以“在指定月份内统一”为正确性目标；停滞、失败或被消灭都可能是原生 outcome。
+验收依据是同初态、同 RNG 下与 ROM 的决策、状态变化和 RNG 消耗一致。
 
 ## 战略 COM 调用流程
 
@@ -212,8 +214,10 @@ focused audit 固定 direct caller、上层 xref、参数 bridge、函数体哈�
 
 季度门在 `0x08062F52`，生产根 `0x08069A9C` 已按原生顺序接入
 `0x0806632C` prepass、两种叛乱和十四个后续事件 helper。live `TurnManager` 不再执行
-旧 SFC 月度事件 pass；这项闭合不定义 best-neighbor claim heuristic，也不闭合季度根
-以外的年度事件或完整势力生命周期。
+旧 SFC 月度事件 pass。一月门 `0x08062F5E -> 0x0806AA30` 也已按薪俸、人口、仕官计数、
+登场、忠诚、民忠六段顺序接入；六剧本表、400 槽初始化、RNG、失败支和可见消息均有
+ROM/focused audit。这些闭合不定义 best-neighbor claim heuristic，也不闭合每月固定尾
+`0x0807EFDC`、其余年度/月度事件或完整势力生命周期。
 
 ### `0x0808937C` 剧本随机初始化
 
@@ -222,7 +226,7 @@ focused audit 固定 direct caller、上层 xref、参数 bridge、函数体哈�
 table，也不与 `0x08062260/0x0806202C` 合并成候选表任务。
 
 `0x0808937C` 之外的 target planner caller、更新节奏、mask/filter 和 Python
-长期矩阵已按下节闭合；`force+0x08/+0x09` 仍需模拟器逐月差分。
+长期矩阵和 `force+0x08/+0x09` 模拟器逐月差分均已按下节闭合。
 
 特殊势力自动外交的公共状态桥已经闭合。ROM 在 `0x0800D05E/0x0800D060` 和
 `0x0800D334/0x0800D336` 以普通 BL 同步调用 `0x0809DCCC(1)`，其特殊选择链继续到
@@ -269,7 +273,7 @@ rank 来自 runtime-A `+0x12` index 与 `0x08219A40` 表。RNG 使用完整 32 �
 当前 Python 已按这一 cadence 执行外层/嵌套 planner、月度计数缓存、势力表洗牌、
 resume index 和 sentinel epilogue。fixed-seed 六剧本 36 个月回归记录完整 slot
 写入、消费、清理、载入同步和 RNG 请求序列：216 个月内 planner 4238 次、决策
-2130 次、RNG 请求 435239 次，unexplained change、raw mismatch、stale slot 和
+2129 次、RNG 请求 436510 次，unexplained change、raw mismatch、stale slot 和
 owned-officer chain issue 全部为 0，四项 fixture 为 4/4。模拟器差分也已通过；
 仍不能据此宣称整个战略 COM 完成。
 
@@ -892,8 +896,9 @@ runtime-A 和 `0x02013500` 不变。`0x08025D94..0x08025DA8` 与
 | `com_builtin` | 18 | 0 | 18 | 420.0 | 48.0 |
 | `player_fast_unify` | 18 | 0 | 16 | 411.4 | 40.6 |
 
-shared COM world 可以发起战争，但该结果不能作为战略模型完成的验收。外部策略
-也在许多开局失败。
+shared COM world 可以发起战争，但该结果不能作为战略模型完成或失败的验收。对
+`com_builtin`，timeout、失败或被消灭只记录 outcome；只有与同初态、同 RNG 的 ROM
+行为不一致才构成复刻失败。外部策略也在许多开局失败，且不得冒充 GBA COM。
 
 ## 闭合顺序
 
@@ -907,7 +912,8 @@ movement、撤退、HCOM outer tail 和决战 continuation。Q09、shared attack
 
 Python target-slot 长期回归当前已完成六剧本 `216` 个月，五类
 slot/raw/chain invariant 均为 `0`；模拟器相同初态、相同 RNG 的逐月差分也已通过。
-季度根工作组也已闭合。下一工作组只从总账领取季度根以外的年度事件、其余势力生命周期、
-玩家命令、战场 COM 或其他连续边界，不重复调查本节已经锁定的 target-slot/季度链。
+季度根与一月年度根工作组也已闭合。下一工作组只从总账领取 `0x0807EFDC`、其余年度/
+月度事件、势力生命周期、玩家命令、战场 COM 或其他连续边界，不重复调查本节已经锁定的
+target-slot/季度/一月链。
 
 每轮迭代都更新 `TASKS.md`，不要等全部项目结束后再写。

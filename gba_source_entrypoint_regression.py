@@ -35,6 +35,10 @@ import textwrap
 SOURCE_ENTRYPOINT_REGRESSION_VERSION = 1
 SOURCE_ENTRYPOINT_STAGE_NAME = "post_boundary_source_only_import_entrypoint_matrix_v1"
 SOURCE_ENTRYPOINT_CHILD_ENV = "GBA_SOURCE_ENTRYPOINT_REGRESSION_CHILD"
+SOURCE_ENTRYPOINT_ISOLATED_ENV_KEYS: tuple[str, ...] = (
+    "GBA_SANGOKUSHI_ASSET_DIR",
+    "ROTK4_ASSET_DIR",
+)
 
 # These four files are intentionally package-facing in the flat bundle.  The
 # package-import matrix below verifies them through a synthetic package shim.
@@ -75,9 +79,9 @@ AGGREGATE_ENTRYPOINTS_REQUIRING_ASSETS: tuple[str, ...] = (
 # can detect unexpected import-surface drift.
 EXPECTED_SOURCE_ENTRYPOINT_HASHES: dict[str, tuple[int, str]] = {
     'source_entrypoint_matrix_json': (2403, '65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a'),
-    'source_flat_import_matrix_json': (5083, '85fa91825be7014323cb3745e55a4a323b3520f2306cd446fa66b028e42ac82e'),
-    'source_py_compile_matrix_json': (6844, 'a565d314404606b891299e65016922cb7b7fc0e02eefc2cfc8f3ec734c41701c'),
-    'source_synthetic_package_import_matrix_json': (8650, 'fc6c578a448f87c52e76ce6dec96f340838b8e8037af8552b0c4c73f099716f3'),
+    'source_flat_import_matrix_json': (5234, '08d8e51451a605a40f5b22706f9f52b82ad69d2213e9424e67a8e829839f9202'),
+    'source_py_compile_matrix_json': (7066, '8464af56fcb2f0b6a5b0550ee49a86f820771e2406986258a523d1f6de868314'),
+    'source_synthetic_package_import_matrix_json': (8924, '34269dc27727a93ff4b3006fb088d175bd1666fff0371fe3f790ce34918edfbb'),
 }
 
 
@@ -490,6 +494,10 @@ def _stable_json_bytes(value: Mapping[str, Any] | Sequence[Any]) -> bytes:
 
 
 def _run_child(code: str, args: Sequence[str], *, cwd: Path, timeout: int = 90) -> subprocess.CompletedProcess[str]:
+    child_env = dict(os.environ)
+    for key in SOURCE_ENTRYPOINT_ISOLATED_ENV_KEYS:
+        child_env.pop(key, None)
+    child_env[SOURCE_ENTRYPOINT_CHILD_ENV] = os.environ.get(SOURCE_ENTRYPOINT_CHILD_ENV, '')
     return subprocess.run(
         [sys.executable, '-S', '-c', code, *[str(a) for a in args]],
         cwd=str(cwd),
@@ -497,7 +505,7 @@ def _run_child(code: str, args: Sequence[str], *, cwd: Path, timeout: int = 90) 
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         timeout=timeout,
-        env={**os.environ, SOURCE_ENTRYPOINT_CHILD_ENV: os.environ.get(SOURCE_ENTRYPOINT_CHILD_ENV, '')},
+        env=child_env,
     )
 
 
@@ -718,7 +726,7 @@ if __name__ == '__main__':
 
 __all__ = [
     'SOURCE_ENTRYPOINT_REGRESSION_VERSION', 'SOURCE_ENTRYPOINT_STAGE_NAME',
-    'SOURCE_ENTRYPOINT_CHILD_ENV', 'EXPECTED_FLAT_IMPORT_FAILURES',
+    'SOURCE_ENTRYPOINT_CHILD_ENV', 'SOURCE_ENTRYPOINT_ISOLATED_ENV_KEYS', 'EXPECTED_FLAT_IMPORT_FAILURES',
     'SAFE_ENTRYPOINT_SCRIPTS', 'AGGREGATE_ENTRYPOINTS_REQUIRING_ASSETS', 'EXPECTED_SOURCE_ENTRYPOINT_HASHES',
     'GbaSourceEntrypointReport', 'build_gba_source_entrypoint_regression_manifest',
     'verify_gba_source_entrypoint_regression', 'describe_gba_source_entrypoint_regression',

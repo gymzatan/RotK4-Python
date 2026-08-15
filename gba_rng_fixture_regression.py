@@ -41,9 +41,9 @@ EXPECTED_RNG_FIXTURE_SOURCE_HASHES: dict[str, tuple[int, str]] = {
     "rng_expected_cli_playthrough_fixture_json": (1187, "e398286b29585df4d6f233a0bee94f42f00b820a3486ca514b0dd334a7e7c165"),
 }
 EXPECTED_RNG_FIXTURE_ROM_HASHES: dict[str, tuple[int, str]] = {
-    "rng_expected_turn_first128_fixture_json": (8981, "e94611206b556f97f263559c654e132c774f59be2f6482393d5eba1823fda02f"),
-    "rng_expected_turn_last32_fixture_json": (3098, "23d033624233bf82d1c1584e0e21a580c7458f9bec94929e8a80c9e6649b6458"),
-    "rng_expected_turn_stride257_sample_fixture_json": (41549, "52780b2f2044d98f52f9354316b022ad4d5756c08248a68f6994dba1ba08c24d"),
+    "rng_expected_turn_first128_fixture_json": (8981, "b7df8c18997f7243d08f80116ffc8a7810acda3581a9e4aefa9c1a27f92f7626"),
+    "rng_expected_turn_last32_fixture_json": (3096, "07cced1e0219aa5df5a8e50f822ca59c32b2c0e4b797828a57fee7fa37e36c98"),
+    "rng_expected_turn_stride257_sample_fixture_json": (41903, "9e521c85855d7f50c11a80d041d66e6cb76bd123fe7deec224e40dc4428e0973"),
 }
 
 

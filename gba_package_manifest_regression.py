@@ -159,7 +159,7 @@ EXPECTED_PACKAGE_MANIFEST_SOURCE_HASHES: dict[str, tuple[int, str]] = {
     "package_artifact_schema_json": (1605, "275fc580ee7348f415fcdafc32a802721b793f8c0e88acd82047dd4b7834a205"),
     "package_entry_commands_json": (1173, "fbe0fa796f3017338873323a172e9ab25da1962913fa6cd23301a999cd87e2dc"),
     "package_reproducibility_schema_json": (756, "c02a80c16b614b464a1f958e2e74d980525edb7e4f2786aadbd72c86d798692d"),
-    "package_script_list_json": (1814, "2f738a03c4cff03c031c0ef13188c6f56b49d898580fe75e23410d12ad4066d0"),
+    "package_script_list_json": (1879, "a80155d9bf5d3606b0aba23ad4b6c408db5af2290afd9005bb33acfea3075385"),
 }
 
 

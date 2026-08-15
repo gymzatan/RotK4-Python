@@ -25919,6 +25919,12 @@ def audit_scenario_random_setup_0808937c() -> None:
         for officer_id in range(1, int(scenario_data_module.GBA_SCENARIO_RANDOM_SETUP_OFFICER_COUNT) + 1)
         if scenario_data_module._runtime_a_table_officer_type_080071e0(initial_runtime_a, officer_id) in (5, 6)
     )
+    initial_kind7_count = sum(
+        1
+        for officer_id in range(1, int(scenario_data_module.GBA_SCENARIO_RANDOM_SETUP_OFFICER_COUNT) + 1)
+        if scenario_data_module._runtime_a_table_officer_type_080071e0(initial_runtime_a, officer_id) == 7
+    )
+    initial_randomized_count = int(scenario_data_module.GBA_SCENARIO_RANDOM_SETUP_OFFICER_COUNT) - initial_kind7_count
     initial = dict(getattr(state, "gba_last_scenario_random_setup_0808937c", {}) or {})
     _assert(initial.get("addr") == GBA_SCENARIO_RANDOM_SETUP_0808937C_ADDR, "0x0808937C record addr mismatch")
     _assert(initial.get("routine_kind") == "scenario_random_setup", "0x0808937C routine kind must stay scenario random setup")
@@ -25956,8 +25962,8 @@ def audit_scenario_random_setup_0808937c() -> None:
     _assert(len(city_runtime_table) == int(scenario_data_module._runtime_codec.GBA_CITY_RUNTIME_TABLE_SIZE), "city runtime table raw randomized size mismatch")
     _assert(len(profile_table) == 462 * 0x24, "profile table raw randomized size mismatch")
     _assert(len(custom_profile_table) == 108 * 0x24, "custom profile table raw randomized size mismatch")
-    _assert(int(record.get("runtime_a_table_written_officers", 0)) == 400, "runtime-A raw write count mismatch")
-    _assert(int(record.get("profile_table_written_officers", 0)) == 400, "profile raw write count mismatch")
+    _assert(int(record.get("runtime_a_table_written_officers", 0)) == initial_randomized_count, "runtime-A raw write count mismatch")
+    _assert(int(record.get("profile_table_written_officers", 0)) == initial_randomized_count, "profile raw write count mismatch")
     _assert(int(record.get("lane_setter_08006dfc_calls", -1)) == initial_kind56_count, "0x0808937C lane-setter call count mismatch")
     _assert(int(record.get("direct_lane_setter_08006dfc_calls", -1)) == initial_kind6_count, "0x0808937C direct lane-setter call count mismatch")
     _assert(int(record.get("slot5_remove_08009af8_calls", -1)) == initial_kind5_count, "0x0808937C slot5 remove call count mismatch")
@@ -25966,7 +25972,7 @@ def audit_scenario_random_setup_0808937c() -> None:
     _assert(int(record.get("slot6_insert_08009bbc_calls", -1)) == initial_kind6_count, "0x0808937C slot6 insert call count mismatch")
     _assert(int(record.get("runtime_b_table_size", 0)) == int(officer_runtime_module.GBA_OFFICER_RUNTIME_B_TABLE_SIZE), "0x0808937C runtime-B size record mismatch")
     _assert(int(record.get("city_runtime_table_size", 0)) == int(scenario_data_module._runtime_codec.GBA_CITY_RUNTIME_TABLE_SIZE), "0x0808937C city runtime size record mismatch")
-    _assert(int(record.get("type7_skipped_officers", -1)) == 0, "scenario 0 should not contain type-7 random-setup officers")
+    _assert(int(record.get("type7_skipped_officers", -1)) == initial_kind7_count, "scenario 0 type-7 template skip count mismatch")
     force_count = int(record.get("force_count", 0))
     _assert(force_count > 1, "scenario random setup force count missing")
     for force_id in range(force_count):
@@ -26059,10 +26065,10 @@ def audit_scenario_random_setup_0808937c() -> None:
     type7_record = apply_gba_scenario_random_setup_0808937c(type7_state, rng=RomRng(0x13572468))
     type7_runtime_after = bytes(getattr(type7_state, "gba_officer_runtime_a_table_raw", b""))
     type7_profile_after = bytes(getattr(type7_state, "gba_profile_table_raw", b""))
-    _assert(int(type7_record.get("type7_skipped_officers", 0)) == 1, "0x0808937C type-7 skip count mismatch")
-    _assert(int(type7_record.get("runtime_a_table_written_officers", 0)) == 399, "0x0808937C type-7 runtime write count mismatch")
-    _assert(int(type7_record.get("profile_table_written_officers", 0)) == 399, "0x0808937C type-7 profile write count mismatch")
-    _assert(int(type7_record.get("lane_setter_08006dfc_calls", -1)) == initial_kind56_count - 1, "0x0808937C type-7 lane-setter count mismatch")
+    _assert(int(type7_record.get("type7_skipped_officers", 0)) == initial_kind7_count + 1, "0x0808937C type-7 skip count mismatch")
+    _assert(int(type7_record.get("runtime_a_table_written_officers", 0)) == initial_randomized_count - 1, "0x0808937C type-7 runtime write count mismatch")
+    _assert(int(type7_record.get("profile_table_written_officers", 0)) == initial_randomized_count - 1, "0x0808937C type-7 profile write count mismatch")
+    _assert(int(type7_record.get("lane_setter_08006dfc_calls", -1)) == initial_kind56_count - (1 if type7_original_kind in (5, 6) else 0), "0x0808937C type-7 lane-setter count mismatch")
     _assert(int(type7_record.get("slot5_remove_08009af8_calls", -1)) == initial_kind5_count - (1 if type7_original_kind == 5 else 0), "0x0808937C type-7 slot5 remove count mismatch")
     _assert(int(type7_record.get("slot5_insert_08009b28_calls", -1)) == initial_kind5_count - (1 if type7_original_kind == 5 else 0), "0x0808937C type-7 slot5 insert count mismatch")
     _assert(int(type7_record.get("slot6_remove_08009b8c_calls", -1)) == initial_kind6_count - (1 if type7_original_kind == 6 else 0), "0x0808937C type-7 slot6 remove count mismatch")

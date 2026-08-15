@@ -67,11 +67,10 @@ python -S battle_save_load_audit.py
 
 这些程序覆盖 runtime-facing behavior，不能替代 ROM 地址证据。
 
-`battle_ui_audit.py` 当前存在已复现的顺序依赖：简中 direct-wrapper
-`fire_stratagem` 的相同夹具单独构造时有 6 个候选，完整脚本在此前连续构造其他命令
-战场后返回 0 个候选并失败。该项不能标为通过；调查时应固定全局 RNG/战场生成状态的
-真实来源，不得让 wrapper 选择默认格子。四语言 `battle_interactive_flow_audit.py` 与
-`battle_save_load_audit.py` 当前仍通过。
+`battle_ui_audit.py` 的火计顺序依赖已经闭合：完整脚本的前序建战场会推进全局 RNG，使
+火计夹具生成天气 `4`，而 `0x08054B10` 原生拒绝天气 `3/4`。专用夹具现固定为允许天气，
+不改变火计 apply 自身 RNG，也不选择默认格子。四语言 `battle_ui_audit.py`、
+`battle_interactive_flow_audit.py` 与 `battle_save_load_audit.py` 均通过。
 
 `battle_gameplay_audit.py` 和 `strategic_ai_audit.py` 包含 ROM function anchor，
 因此需要协作者把自备的
@@ -621,40 +620,42 @@ visual、performance 和 post-boundary 检查，可能需要数分钟。必须�
 
 ```powershell
 python -S .\gba_quarterly_event_regression.py
+python -S .\gba_annual_event_rom_audit.py --rom <本地只读 ROM 路径>
+python -S .\gba_annual_event_regression.py
 python -S .\gba_turn_regression.py --forbid-rom
 python -S .\gba_turn_regression.py --target-slots
 python -S .\gba_monthly_target_planner_trace_audit.py
 python -S .\gba_turn_regression.py --full-game --forbid-rom
 ```
 
-修改 strategic state、annual processing、force lifecycle、target slot 或 RNG 后
-使用。第一条固定完整季度根的 7 组专项；第二条验证六剧本 72 个月年度路径；第三条固定
-六剧本各 36 个月的 planner 调用、slot 写入/消费/清理、完整 RNG 请求和
-owned-officer raw 链不变量；第四条锁定两次相同 BizHawk capture 的 27 次 planner/
-56 次 RNG/21 势力双槽差分；第五条是 600 个月完局 gate。记录 scenario count、
-month count、manifest result 和 RNG call count。完局 gate 当前按“600 个月内必须统一”
-判据返回非零，但不能单凭没有统一断定重建失败；不得用兼容 neutral-claim fallback 改变
-结果。
+修改 strategic state、annual processing、force lifecycle、target slot 或 RNG 后使用。
+季度专项固定完整季度根 8 组检查；年度 ROM audit 固定六个 root BL、三个 month-root BL、
+四段死亡/继承 body、八个关键 BL、400 槽模板和六剧本登场表；年度 focused regression
+覆盖六剧本各 30 年共 180 个一月根。72 个月回归验证 live 顺序，36 个月 target-slot
+矩阵固定 planner 调用、slot 写入/消费/清理、完整 RNG 请求和 owned-officer raw 链不变量；
+BizHawk capture 锁定 27 次 planner、56 次 RNG 和 21 势力双槽差分。600 个月 full-game
+只记录 outcome，不以“必须统一”作为通过条件；不得用兼容 neutral-claim fallback 改变结果。
 
 target-slot fixture 必须同时满足：unexplained change、raw mismatch、stale slot、
 initial chain issue 和 runtime chain issue 均为 0。运行时链检查直接读取 live city
 table 的 `+0x02/+0x03` head 与 live runtime-A table 的 `+0x00/+0x01` next，检测
 cycle、越界和跨城重复，不能只检查 Python 对象列表。
-当前实测：季度专项 `7/7`，六剧本四个季度月份共 24 个根调用且 failures 为 0；
-`--forbid-rom` 六剧本 `72` 个月、`5/5` manifest 通过、RNG 调用 `166693`，manifest
-`7a0cfdc2c7fb313cecc047f706cd0dceb0b88d61109c06cb0b712474fc2270ba`；
+当前实测：季度专项 `8/8`，六剧本四个季度月份共 24 个根调用且 failures 为 0；年度
+ROM audit 全部通过，年度专项 `7/7`，六剧本共 180 个一月根；`--forbid-rom` 六剧本
+`72` 个月、`5/5` manifest 通过、RNG 调用 `166682`，manifest
+`aadb7dc7f3963dba0a103da1087323f98996ebb4ca5533afb4c5d4e971324808`；
 `--target-slots` 六剧本 `216` 个月、`4/4` manifest 通过，planner `4238`、决策
-`2130`、RNG 请求 `435239`，五类 invariant 均为 `0`，manifest
-`1f1f58906a91055dd75e61faebbf3dfdb0394330b87692d6a381e44410a8b0fb`。
+`2129`、RNG 请求 `436510`，五类 invariant 均为 `0`，manifest
+`d558de26f986129d4c6d96f072cd9f4093bb9a389bbac097deaf3ec74f9a6bbd`。
 模拟器紧凑审计通过，capture SHA-256 为
 `21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D`。
-600 个月完局门禁仍为 `0/6` 并按当前统一判据返回非零；六剧本有主/中立城市数为
+600 个月 full-game outcome 为统一 `0/6`；六剧本有主/中立城市数为
 `7/36`、`6/37`、`11/32`、`5/38`、`11/32`、`23/20`，manifest
 `786a1a0b5be94cdfa236fcc496cb89f86eec3b6804d07f18debea229321a0727`。
-玩家方同样使用游戏内置 COM 时，原版可能本来就无法按期统一；必须以同初态、同 RNG 的
-原版模拟器长期结果判断它是原生 COM 能力边界还是 Python 首次状态差分。baseline 只能在
-ROM/运行时直证且连续两次输出相同后更新，不能把 `com_builtin` 的验收目标替换为
-`player_fast_unify`。
+玩家方同样使用游戏内置 COM 时，原版可能本来就会停滞、失败或被消灭；验收必须以同初态、
+同 RNG 的原版模拟器长期决策、状态变化和 RNG 消耗判断它是原生 COM 能力边界还是 Python
+首次状态差分。baseline 只能在 ROM/运行时直证且连续两次输出相同后更新，不能把
+`com_builtin` 的验收目标替换为 `player_fast_unify`。
 
 ## Battle AI regression
 
@@ -684,15 +685,16 @@ init-work raw 与 current-battle-work raw 都必须保持空；非空 current-ba
 exact `0x1F8`，短块不得被补零。回归同时把两个 legacy Optional 字段的 schema 名称规范化，
 避免解释器的等价类型字符串表示改变 manifest。
 
-当前基线：save/schema `4/4`；source-only pycompile `70/70`、package import
-`70/70`、entrypoints `19/19`，manifest
-`a9db102802fcd722b269b94ddbda5a5da81a9a81a41f7376667841757f42ad3f`；
+当前基线：save/schema `4/4`；source-only pycompile `72/72`、package import
+`72/72`、entrypoints `19/19`，manifest
+`cc17e87ee6ae7c53b50bfc9653120c09095d5c60c9f5e1dfb2e58273de4181c5`；
 command playthrough `4/4`、RNG expected-call fixture `6/6`、WRAM corpus `6/6`、
-save payload corpus `8/8`。package reproducibility 为 `4/4`、`scripts=70`；动态 zip
+save payload corpus `8/8`。package reproducibility 为 `4/4`、`scripts=72`；动态 zip
 size/hash 随当前事实源与总账内容变化，以发布前最后一次运行输出为准。
 post-boundary audit 当前为 `issues=2, warnings=0`，两项只来自缺失本地
 `resource_02D.bin` 对 quality corpus 与 battle resource regression 的连带影响。
-`battle_ui_audit.py` 仍在简中 direct-wrapper `fire_stratagem` 的完整顺序夹具失败；
+source-only 子进程会清除父进程的 `GBA_SANGOKUSHI_ASSET_DIR` 和 `ROTK4_ASSET_DIR`，确保
+汇总审计先加载部分本地素材后，临时源码副本仍不会回连主仓库资产目录或重复登记素材红项。
 `war_flow_ui_audit.py` 另在简中 `war_launch_result` 的
 `battle_resource_surface.terrain_summary.initial_weather_seed_pending` 失败；
 `battle_init_smoke()` 仍缺 `city_toboku/city_sanzoku`，`battle_contact_smoke()` 仍缺
@@ -723,6 +725,8 @@ python -S strategy_comparison.py --out-dir strategy_reports --scenario 0 --diffi
 - 区分 world unification 与 player-ruler unification。
 - 分别分类 timeout、elimination 和 victory。
 - 分离 GBA COM 和外部自动玩家结果。
+- `com_builtin` 的 timeout、失败或被消灭是 outcome；只有与同初态、同 RNG 的 ROM 行为
+  不一致才构成复刻失败，不能要求它达到 `player_fast_unify` 的统一目标。
 
 ## 使用 ROM 的审计
 

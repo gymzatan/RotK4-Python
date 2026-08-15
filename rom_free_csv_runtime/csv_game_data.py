@@ -36,6 +36,8 @@ GLOBAL_RUNTIME_TEMPLATE_PATH = "runtime/global_02013500_template.csv"
 GLOBAL_RUNTIME_02013500_SIZE = 0x588
 RUNTIME_RAW_TABLES_PATH = "runtime/raw_runtime_tables.csv"
 REFERENCE_TEXT_PATH = _reference_text.REFERENCE_TEXT_PATH
+ANNUAL_APPEARANCE_COUNTS = (296, 235, 200, 160, 114, 60)
+ANNUAL_APPEARANCE_RECORD_SIZE = 0x14
 
 
 def _asset_dir(root: str | Path | None = None) -> Path:
@@ -92,6 +94,21 @@ def read_runtime_raw_table(name: str, expected_size: int, root: str | Path | Non
             )
         return data
     raise FileNotFoundError(f"{RUNTIME_RAW_TABLES_PATH} is missing row {wanted!r}")
+
+
+def read_annual_appearance_tables(scenario_id: int, root: str | Path | None = None) -> tuple[bytes, bytes]:
+    """Read the source-only tables consumed by GBA ``0x0806A790``."""
+    sid = int(scenario_id)
+    if not 0 <= sid < len(ANNUAL_APPEARANCE_COUNTS):
+        raise ValueError(f"annual appearance scenario id must be 0..5, got {sid}")
+    count = int(ANNUAL_APPEARANCE_COUNTS[sid])
+    records = read_runtime_raw_table(
+        f"annual_scenario_{sid}_records",
+        count * ANNUAL_APPEARANCE_RECORD_SIZE,
+        root,
+    )
+    years = read_runtime_raw_table(f"annual_scenario_{sid}_years", count, root)
+    return records, years
 
 
 def _encode_marked(value: Any) -> Any:
