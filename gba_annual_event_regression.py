@@ -91,6 +91,7 @@ def _load_runtime() -> dict[str, Any]:
     return {
         "annual": importlib.import_module(f"{package}.data.annual_events"),
         "commands": importlib.import_module(f"{package}.data.commands"),
+        "monthly": importlib.import_module(f"{package}.data.monthly_special_events"),
         "quarterly": importlib.import_module(f"{package}.data.quarterly_events"),
         "rom_rng": importlib.import_module(f"{package}.data.rom_rng"),
         "scenario": importlib.import_module(f"{package}.data.scenario_data"),
@@ -301,6 +302,7 @@ def _check_thirty_year_lifecycle(modules: dict[str, Any]) -> dict[str, Any]:
 
 def _check_live_turn_order(modules: dict[str, Any]) -> dict[str, Any]:
     annual = modules["annual"]
+    monthly = modules["monthly"]
     quarterly = modules["quarterly"]
     scenario = modules["scenario"]
     turn_manager = modules["turn_manager"]
@@ -319,6 +321,7 @@ def _check_live_turn_order(modules: dict[str, Any]) -> dict[str, Any]:
         governor_choice=lambda _state, _city_id, candidates: candidates[0],
     )
     annual.gba_annual_root_0806aa30(direct, direct_rng)
+    monthly.gba_monthly_special_event_root_0807efdc(direct, direct_rng)
 
     live = scenario.build_scenario(0)
     live.current_year += 1
@@ -336,18 +339,22 @@ def _check_live_turn_order(modules: dict[str, Any]) -> dict[str, Any]:
     manager.everyturn2()
     settlement = live.gba_last_month_settlement
     boundaries = live.gba_last_native_month_tail_boundaries
-    if settlement["quarterly_root"]["addr"] != 0x08069A9C or settlement["annual_root"]["addr"] != 0x0806AA30:
-        raise AssertionError("live month root did not execute quarterly then annual")
+    if (
+        settlement["quarterly_root"]["addr"] != 0x08069A9C
+        or settlement["annual_root"]["addr"] != 0x0806AA30
+        or settlement["monthly_special_root"]["addr"] != 0x0807EFDC
+    ):
+        raise AssertionError("live month root did not execute quarterly, annual, then monthly fixed tail")
     if rom_rng.rng.get_seed32() != direct_rng.get_seed32():
         raise AssertionError("live quarterly/annual RNG order differs from direct ROM order")
     if bytes(live.gba_officer_runtime_a_table_raw) != bytes(direct.gba_officer_runtime_a_table_raw):
         raise AssertionError("live quarterly/annual runtime-A result differs from direct order")
     if bytes(live.gba_city_runtime_table_raw) != bytes(direct.gba_city_runtime_table_raw):
         raise AssertionError("live quarterly/annual city result differs from direct order")
-    if boundaries["annual_native_call_pending"] or not boundaries["always_tail_native_call_pending"]:
+    if boundaries["annual_native_call_pending"] or boundaries["always_tail_native_call_pending"]:
         raise AssertionError("month-tail pending-boundary flags changed")
     _message_checks(list(getattr(live, "gba_last_visible_events", ()) or ()))
-    return {"name": "live_quarterly_then_annual_order", "rng_calls": len(direct_rng.calls), "visible_messages": len(shown)}
+    return {"name": "live_quarterly_annual_monthly_order", "rng_calls": len(direct_rng.calls), "visible_messages": len(shown)}
 
 
 def run_regression() -> AnnualRegressionReport:

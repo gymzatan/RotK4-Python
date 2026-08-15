@@ -194,7 +194,9 @@ saved-LR、blocked bit 组合、100-byte raw diff、两次 RNG 和无关 raw 零
   武将的旧模型。
 - 君主死亡统一经 `0x08066010 -> 0x0800A2F0` 先从城市链摘除，再调用
   `0x08065A9C` 继承，最后写 type `7`。不要恢复 force-head 直接跳到继承的旧路径。
-- 每月固定尾 `0x08062F62 -> 0x0807EFDC` 与其余年度/月度事件仍开放。
+- 每月固定尾 `0x08062F62 -> 0x0807EFDC` 已闭合：徐庶/三顾茅庐、貂蝉、洛阳皇帝与
+  反董卓联合的选择、RNG、写回、失败支和 live 顺序均有 ROM/focused/长期回归。
+  其余年度/月度事件仍开放。
 
 ## 下一项工作
 
@@ -218,9 +220,9 @@ surface 均已闭合。八项为 `0x080109B0/0x08018798/0x080942D4/0x0800DB3C/
 接入 live 月度路径，旧 SFC 月度 pass 已移除。玩家继承人/太守选择必须显式提供；不得
 重新拆开、重复调查或恢复默认选择。
 
-下一连续工作组必须从总账余下 `107` 项中领取共享依赖组。就当前依赖顺序，优先选择
-每月固定尾 `0x0807EFDC`、其余年度/月度事件与剩余势力生命周期，或按总账整组推进战场 COM 的
-ranged/fire/计略/移动撤退/outer tail；不要把一个 helper 当作单独交付。
+下一连续工作组必须从总账领取共享依赖组。就当前依赖顺序，优先选择其余年度/月度事件与
+剩余势力生命周期，或按总账整组推进战场 COM 的 ranged/fire/计略/移动撤退/outer tail；
+不要把一个 helper 当作单独交付，也不要重查 `0x0807EFDC`。
 
 战场后续也必须按总账中的 ranged、fire、六个 trick picker、precontact movement、撤退、
 HCOM outer tail 和 `0x080506E4` 决战 continuation 工作组连续推进，不再以“一个 picker +
@@ -393,9 +395,9 @@ move/contact、`0x08026EC4` friend-side wrapper、`0x08023B54`、
 1. 八个非战争条件 surface 已闭合，不再重查；prefix-only diagnostic 和实际 caller
    未使用的 callback 拒绝不构成新工作包。
 2. 五个城市转属事件已闭合，不再重做 apply、RNG、policy slot 或局部日志。
-3. `0x0806632C/0x08069A9C/0x0806AA30` 已闭合，不再重查；下一批从总账选择
-   `0x0807EFDC`、其余年度/月度/生命周期或战场 COM 连续工作组，完成一组实现、回归、
-   文档后再统一提交推送。
+3. `0x0806632C/0x08069A9C/0x0806AA30/0x0807EFDC` 已闭合，不再重查；下一批从
+   总账选择其余年度/月度/生命周期或战场 COM 连续工作组，完成一组实现、回归、文档后
+   再统一提交推送。
 
 `0x0805815C -> 0x08058064` 同一 saved-next root 的 live selector-family 重分派已闭合；
 `0x08022FA8` 根行动优先级、`0x08027B3C` wait/readiness、`0x08026BA0` enemy-side
@@ -408,8 +410,8 @@ battle/round/mode 的剩余结束语义仍开放。
 
 ## 最近一次实现回归基线
 
-下列 gameplay/package 结果来自当前连续工作组；非战争 COM 八个实际条件 surface 已按
-caller/mode 闭合。最新实际验收以 `TASKS.md` 为准。
+下列是当前仓库的有效 gameplay/package 基线；月度固定尾已按 ROM 调用顺序接入，既有
+非战争 COM 与战场闭合范围保持不变。最新实际验收以 `TASKS.md` 为准。
 
 本轮实际结果：
 
@@ -450,20 +452,22 @@ strict save/schema regression: 4/4 OK
 four-language battle save/load audit: OK
 four-language battle interactive flow audit: OK
 package reproducibility regression: 4/4 OK
-  scripts=72; dynamic zip size/hash use the final pre-push run
+  scripts=74; dynamic zip size/hash use the final pre-push run
 gba_battle_ai_regression.py: OK
   command cases=11/11, scene actions=30, attacks=1
   expected entries=6/6, manifest=0c5b1385632abb90d353f3db28b43e5560c390bf217c71699023efc86e67db13
 source-only: OK
-  py_compile=72/72, package import=72/72, entrypoints=19/19
-  manifest=cc17e87ee6ae7c53b50bfc9653120c09095d5c60c9f5e1dfb2e58273de4181c5
-remaining-boundary ledger: open=107, closed=19, total=126
+  py_compile=74/74, package import=74/74, entrypoints=19/19
+  manifest=e46255d319b7a24504bbfeae963fbfadfd8db34b28a8b564b9b25fde05ba9bb7
+remaining-boundary ledger: open=107, closed=20, total=127
 source pending ownership: markers=80, owners=39/39
 playthrough/RNG/WRAM/save payload: 4/4, 6/6, 6/6, 8/8 OK
 strategic_ai_audit.py: 231/231 OK
 gba_annual_event_rom_audit.py: root/month/death BLs, function hashes and six scenario tables OK
 gba_annual_event_regression.py: 7/7 OK, six scenarios and 180 January roots
 gba_quarterly_event_regression.py: 8/8 OK, six-scenario quarter cases=24, ruler chain cleanup OK
+gba_monthly_special_event_rom_audit.py: 31 bodies, root/direct BLs, six tables and 0x08006CF4 no-op OK
+gba_monthly_special_event_regression.py: 7/7 OK, all four event families and explicit-choice failures
 battle_ui_audit.py: four languages OK
 war_flow_ui_audit.py: FAILED at chs war_launch_result pending weather seed marker
 battle_init_smoke(): FAILED at existing city_toboku and city_sanzoku required boundary
@@ -499,9 +503,9 @@ gba_turn_regression.py --target-slots:
   manifest=d558de26f986129d4c6d96f072cd9f4093bb9a389bbac097deaf3ec74f9a6bbd
 
 gba_turn_regression.py --full-game --forbid-rom:
-  unified=0/6 within 600 months; record as native-COM outcome, not automatic failure
-  owned/neutral=7/36, 6/37, 11/32, 5/38, 11/32, 23/20
-  manifest=786a1a0b5be94cdfa236fcc496cb89f86eec3b6804d07f18debea229321a0727
+  ok=True, completed=0/6, expected=5/5, max_months=600
+  owned/neutral=7/36, 6/37, 11/32, 28/15, 11/32, 23/20
+  manifest=4f3c59eb1711928f627656a1ca272344bf08a852103a6284462feab1ada7a9fb
 
 gba_monthly_target_planner_trace_audit.py:
   two identical BizHawk captures, planner=27, RNG=56, stale clears=8, mismatches=0

@@ -622,6 +622,8 @@ visual、performance 和 post-boundary 检查，可能需要数分钟。必须�
 python -S .\gba_quarterly_event_regression.py
 python -S .\gba_annual_event_rom_audit.py --rom <本地只读 ROM 路径>
 python -S .\gba_annual_event_regression.py
+python -S .\gba_monthly_special_event_rom_audit.py --rom <本地只读 ROM 路径>
+python -S .\gba_monthly_special_event_regression.py
 python -S .\gba_turn_regression.py --forbid-rom
 python -S .\gba_turn_regression.py --target-slots
 python -S .\gba_monthly_target_planner_trace_audit.py
@@ -631,17 +633,22 @@ python -S .\gba_turn_regression.py --full-game --forbid-rom
 修改 strategic state、annual processing、force lifecycle、target slot 或 RNG 后使用。
 季度专项固定完整季度根 8 组检查；年度 ROM audit 固定六个 root BL、三个 month-root BL、
 四段死亡/继承 body、八个关键 BL、400 槽模板和六剧本登场表；年度 focused regression
-覆盖六剧本各 30 年共 180 个一月根。72 个月回归验证 live 顺序，36 个月 target-slot
+覆盖六剧本各 30 年共 180 个一月根。月度固定尾 ROM audit 固定 31 段 body、直接 BL、
+六张 profile-key 表和 `0x08006CF4` no-op；focused regression 覆盖四组事件、所有显式
+选择、RNG 重试与失败支。72 个月回归验证 live 顺序，36 个月 target-slot
 矩阵固定 planner 调用、slot 写入/消费/清理、完整 RNG 请求和 owned-officer raw 链不变量；
 BizHawk capture 锁定 27 次 planner、56 次 RNG 和 21 势力双槽差分。600 个月 full-game
-只记录 outcome，不以“必须统一”作为通过条件；不得用兼容 neutral-claim fallback 改变结果。
+只记录 outcome，不以“必须统一”作为通过条件；未完成场景必须跑满预算，完成场景必须有
+单一 43 城 winner，所有场景还要满足 43 城 accounting 和五个精确条目 hash。不得用兼容
+neutral-claim fallback 改变结果。
 
 target-slot fixture 必须同时满足：unexplained change、raw mismatch、stale slot、
 initial chain issue 和 runtime chain issue 均为 0。运行时链检查直接读取 live city
 table 的 `+0x02/+0x03` head 与 live runtime-A table 的 `+0x00/+0x01` next，检测
 cycle、越界和跨城重复，不能只检查 Python 对象列表。
 当前实测：季度专项 `8/8`，六剧本四个季度月份共 24 个根调用且 failures 为 0；年度
-ROM audit 全部通过，年度专项 `7/7`，六剧本共 180 个一月根；`--forbid-rom` 六剧本
+ROM audit 全部通过，年度专项 `7/7`，六剧本共 180 个一月根；月度固定尾 ROM audit
+全部通过，月度专项 `7/7`；live 顺序专项固定季度→年度→固定尾。`--forbid-rom` 六剧本
 `72` 个月、`5/5` manifest 通过、RNG 调用 `166682`，manifest
 `aadb7dc7f3963dba0a103da1087323f98996ebb4ca5533afb4c5d4e971324808`；
 `--target-slots` 六剧本 `216` 个月、`4/4` manifest 通过，planner `4238`、决策
@@ -649,9 +656,9 @@ ROM audit 全部通过，年度专项 `7/7`，六剧本共 180 个一月根；`-
 `d558de26f986129d4c6d96f072cd9f4093bb9a389bbac097deaf3ec74f9a6bbd`。
 模拟器紧凑审计通过，capture SHA-256 为
 `21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D`。
-600 个月 full-game outcome 为统一 `0/6`；六剧本有主/中立城市数为
-`7/36`、`6/37`、`11/32`、`5/38`、`11/32`、`23/20`，manifest
-`786a1a0b5be94cdfa236fcc496cb89f86eec3b6804d07f18debea229321a0727`。
+600 个月 full-game outcome regression 为 `ok=True`、`completed=0/6`、五个确定性条目
+`5/5`；六剧本有主/中立城市数为 `7/36`、`6/37`、`11/32`、`28/15`、`11/32`、
+`23/20`，manifest `4f3c59eb1711928f627656a1ca272344bf08a852103a6284462feab1ada7a9fb`。
 玩家方同样使用游戏内置 COM 时，原版可能本来就会停滞、失败或被消灭；验收必须以同初态、
 同 RNG 的原版模拟器长期决策、状态变化和 RNG 消耗判断它是原生 COM 能力边界还是 Python
 首次状态差分。baseline 只能在 ROM/运行时直证且连续两次输出相同后更新，不能把
@@ -685,11 +692,11 @@ init-work raw 与 current-battle-work raw 都必须保持空；非空 current-ba
 exact `0x1F8`，短块不得被补零。回归同时把两个 legacy Optional 字段的 schema 名称规范化，
 避免解释器的等价类型字符串表示改变 manifest。
 
-当前基线：save/schema `4/4`；source-only pycompile `72/72`、package import
-`72/72`、entrypoints `19/19`，manifest
-`cc17e87ee6ae7c53b50bfc9653120c09095d5c60c9f5e1dfb2e58273de4181c5`；
+当前基线：save/schema `4/4`；source-only pycompile `74/74`、package import
+`74/74`、entrypoints `19/19`，manifest
+`e46255d319b7a24504bbfeae963fbfadfd8db34b28a8b564b9b25fde05ba9bb7`；
 command playthrough `4/4`、RNG expected-call fixture `6/6`、WRAM corpus `6/6`、
-save payload corpus `8/8`。package reproducibility 为 `4/4`、`scripts=72`；动态 zip
+save payload corpus `8/8`。package reproducibility 为 `4/4`、`scripts=74`；动态 zip
 size/hash 随当前事实源与总账内容变化，以发布前最后一次运行输出为准。
 post-boundary audit 当前为 `issues=2, warnings=0`，两项只来自缺失本地
 `resource_02D.bin` 对 quality corpus 与 battle resource regression 的连带影响。

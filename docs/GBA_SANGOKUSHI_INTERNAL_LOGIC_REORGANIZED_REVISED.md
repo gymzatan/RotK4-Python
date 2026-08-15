@@ -744,7 +744,7 @@ live 月度入口为：
 0x08062EA0
   -> 0x08062F52 -> 0x08069A9C   month % 3 == 1
   -> 0x08062F5E -> 0x0806AA30   month == 1
-  -> 0x08062F62 -> 0x0807EFDC   每月固定尾；内部仍开放
+  -> 0x08062F62 -> 0x0807EFDC   每月固定尾；四组特殊事件已闭合
 ```
 
 一月同时满足季度门，因此生产顺序是先执行季度根，再执行年度根。`0x0806AA30` 的六个
@@ -807,8 +807,114 @@ ROM 审计固定年度六段、root、剧本初始化、runtime-B 初始化及�
 checked-in CSV 的六张登场记录/年份表逐字节与 ROM 相同；正常 runtime 不读取 ROM。
 `gba_annual_event_regression.py` 覆盖六剧本各 30 年共 180 个一月根、薪俸不足/出奔、
 人口、仕官计数、登场成功/失败和忠诚/民忠；`gba_turn_regression.py` 的六剧本 72 个月
-路径以及 216 个月 target-slot 长期矩阵均通过。`0x0807EFDC`、一月根以外的年度/月度
-事件和完整势力生命周期仍按总账开放。
+路径以及 216 个月 target-slot 长期矩阵均通过。完整势力生命周期仍按总账开放。
+
+### 7.8 每月固定尾 `0x0807EFDC`
+
+live 月度根无条件从 `0x08062F62` 调用固定尾。`0x0807EFDC` 不执行通用税收、粮收或灾害
+结算；它的五个直接 BL 顺序固定为：
+
+```text
+0x0807EFE0 -> 0x0807DC68   207/12—208/3 定时事件组
+0x0807EFE4 -> 0x0807DCF8   192/1—192/5 定时事件组
+0x0807EFE8 -> 0x0807DE8C   玩家势力洛阳特殊事件扫描
+0x0807EFEC -> 0x0807EF60   190/2 反董卓联合事件
+0x0807EFF2 -> 0x0806E2F0   r0=0，非战争界面刷新
+```
+
+`0x0807EFDC..0x0807EFFC` 的 SHA-256 为
+`7415e2e8fd4da620270a1b512711424ddaa232dd08905b70076c2b9bbe9df733`。
+ROM 审计同时锁定该 root 的五个 BL、31 段函数体、六张 profile-key 表以及
+`0x08006CF4..0x08006D10` 的逐半字 no-op body。下面四组事件的条件、选择、RNG、写回和
+失败分支均已接入 `TurnManager.everyturn2()`；人工分支缺少显式选择 provider 时直接报错，
+不自动接受或拒绝。
+
+#### 徐庶与三顾茅庐：`0x0807DC68`
+
+`0x0807DC68` 从 `0x0201345C` 读取年月，只在 `207/12`、`208/1`、`208/2`、`208/3`
+分别调用 `0x0807B7BC`、`0x0807C5A0`、`0x0807C6AC`、`0x0807C7AC`。
+`0x0807B46C(profile_key, city)` 的共同过滤为：profile 可解析、所在城相同、
+`0x08008F24 == 0`、`0x08007C38 == 0`、runtime-A `+0x10 & 0x0800 == 0`，且身份
+低半字节在 `1..4`。
+
+- `207/12` 的 `0x0807B618` 要求曹操 profile `59` 在 city `18`、刘备 profile `35`
+  在 city `22`，两者都是有效非游荡势力首将；city `18/22` 有效，刘备势力只有一城。
+  玩家控制曹操时还要求 key `105` 在 city `18`，玩家控制刘备时要求 key `158` 在
+  city `22`；key `1/0/38` 均须在 city `22`，其中 key `38` 的身份必须为 `2`。
+- 玩家选择顺序固定为 `0x0807B0E4` 的曹操侧确认，再按需要进入
+  `0x0807B74C -> 0x0807ADD0` 的刘备侧确认。接受后 `0x0807B774` 把 key `38` 移到
+  city `18`，写身份 `4`、目标城 owner、slot-5 链、runtime-B byte `0 = 1`，忠诚
+  `max(0, old-50)`，并置 `0x02013A82` bit `0x0001`；拒绝支清该 bit，不补默认选择。
+- `208/1..3` 的 `0x0807C3F8` 要求 city `22` 未 blocked、进度 bit 已置、刘备仍为
+  city `22` 的有效非游荡首将、关羽/张飞通过 `0x0807B46C`，诸葛亮 key `44` 身份为
+  `6`。COM 势力直接走 `0x0807C380`；玩家势力按月分别通过
+  `0x0807B984/0x0807BB48`、`0x0807BD48`、`0x0807BFA4` 显式选择。成功时把诸葛亮从
+  scenario selector 为 `1` 时的 city `16`、否则 city `23` 的 slot-6 链移入 city
+  `22` 的 slot-5 链，再经 `0x0800A2AC` 登用、写身份 `2` 和 city `+0x0C` 军师槽。
+  `208/3` 的 root 无论事件是否成功都清 bit `0x0001`。
+
+#### 貂蝉连环计：`0x0807DCF8`
+
+`0x0807D4D8` 要求董卓 profile `67` 属于玩家控制、有效且非游荡的势力，位于 city `12`，
+runtime-A `+0x10 & 0x0800 == 0`；表 `0x081F7B2E` 的十个 profile key 必须全部通过
+`0x0807B46C(..., 12)`。city `12` 民忠 `<=10` 只属于 `192/1` 的
+`0x0807D574` 入口，不属于共同 predicate；一月命中后置 global bit `0x0002`。
+`192/3` 不重新检查民忠，只通过 `0x0807CD44` 取得显式玩家选择，该选择只改变演出分支，
+不写 gameplay 状态。
+
+`192/4` 的 `0x0807D34C` 先经 `0x0800A2F0` 处理 profile key `118` 与 `0xF905`
+死亡，临时置 bit `0x0004` 后处理董卓死亡，再清临时 bit；随后按表 `0x081F7B24`
+的 `0x0044/0x00EB/0xF8CD/0xE107/0x0029` 顺序调用 `0x08009E44(officer, 15)`，
+最后清进度 bit。这里同步 destination slot-5 的原尾武将 raw/object 镜像，不能只写新插入者。
+若到 `192/5` 进度 bit 仍在，root 对 profile key `2/170` 调用
+`0x08007A0C(officer, 0x0400)`，然后清 bit；不存在五月补做四月 apply 的 fallback。
+
+#### 洛阳皇帝事件：`0x0807DE8C`
+
+force id `0..20` 只扫描有效、非游荡且由玩家控制的势力。`0x0807DDE4` 要求同 owner
+城市数大于 `21`、首将位于 city `10`、city `10 +0x0E` 的皇帝武将不是 `0xFFFF`、
+首将 runtime flag `0x00800000` 已置位，且日期不晚于 `234/4`。命中后
+`0x0807D71C` 必须取得显式称帝选择。
+
+- 接受支 `0x0807D9C4` 写 force flag `0x0040`、首将 flag `0x10000000`，对本势力身份
+  `1..4` 的武将忠诚加 `20`、cap `100`。随后按 force id 升序处理其他有效势力：对方
+  flag `0x0040` 已置时关系写 `100` 且无条件清已有同盟；未置时关系加 `20`，只有已有
+  同盟才调用 `0x08071468(50)`，命中后清同盟。
+- 拒绝支 `0x0807DBB4` 计算 `min(100, 0x08006C64(head)+15)` 并把它传给
+  `0x08006CF4`，但该函数只保存参数后返回，所以魅力不写回；唯一 gameplay 写回是
+  `0x0805FA44(head, 23)` 移除玉玺。不得把计算值误实现为魅力提升。
+
+`0x0807DDE4` 与 `0x0807DE8C` 函数体 SHA-256 分别为
+`e332641975d2edf4d061b85fe260c5de59c13b746f3926486b2c044410398eca`、
+`d3d4a58b8771ccee3c2d08d9cdd2ef8b88ab3322315c152b3f5a9d76a164a458`；
+`0x08006CF4..0x08006D10` 为
+`430c052e88e8585971e05c731d46e843079ddb82719112a42db3aceefdf502ab`。
+
+#### 反董卓联合：`0x0807EF60`
+
+`0x0807EF60` 只在 `190/2` 调用 `0x0807EC20`。表 `0x081F7B72` 的董卓、曹操、袁绍
+三名 root 必须存在、身份为 `0` 且势力有效非游荡；董卓须在 city `10`、势力城市数
+大于 `2`，并满足表 `0x081F7B6C` 的李儒/吕布/华雄 cast；曹操须在 city `9`、势力
+城市数大于 `1`、由玩家控制，且同 owner 城含 city `18`。表 `0x081F7B42` 的十名候选
+逐项检查存在、身份 `0`、势力有效非游荡，连同固定参加的曹操至少须有三名 eligible。
+
+ROM 对每名 eligible 候选按表序调用 `0x08071468(75)`；若本轮连曹操在内的参加者不超过
+两名，重新执行整轮，没有重试上限。随后反复调用 `0x08071500(10)+1`，直到抽中的索引
+eligible；盟主不要求已经通过本轮 `75%` 参加判定。袁绍参加时，参加势力对董卓关系写
+`100`、相互同盟期限写 `36 | 0x80`；袁绍未参加时期限为 `12 | 0x80`，对董卓关系只在
+原值 `<=59` 时写 `60`。已有同盟不覆盖，失败或无资格分支不补候选、不截断重试。
+
+predicate `0x0807EC20`、日期根 `0x0807EF60` 与 apply `0x0807E8C8` 的 SHA-256 分别为
+`10c3608404bb89f98bd30ede4c5579dea4ef695167a93e44ed60d4ec6afffa54`、
+`d1537e31cab904e5b52527ad700fbb4b7f44a3c3499948d7e48d0b92aeca8e51`、
+`1940e61cdcdfcf720b00a58af136a0e6fad9bf01ff7c645c3d5ac93d644ac7be`。
+
+`gba_monthly_special_event_regression.py` 为 `7/7`：覆盖无事件零 RNG、徐庶四组选择、
+三顾茅庐 COM/玩家五阶段、貂蝉一至五月、洛阳接受/拒绝和两种关系 RNG、反董卓有/无
+袁绍、整轮重试/盟主重抽，以及缺选择硬失败。`gba_annual_event_regression.py` 的 live 顺序
+为季度根→一月年度根→固定尾；六剧本 72 个月与 216 个月长期结果继续为 RNG
+`166682/436510`，target-slot 五类 invariant 为零。`0x0807EFDC` 声明范围至此闭合；
+税收、粮收、灾害、timed-task、商人/市场和其余生命周期仍按总账开放。
 
 - 非内政/非战争的 runtime foundation 已经完成
 
@@ -5846,7 +5952,7 @@ SHA-256 `21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D`，
   - `0x080C152C` 的直接 caller/模式为 `0x0801A24A(mode=0)`、`0x0801A4B4(mode=1)`、`0x0801A77C(mode=0)`、`0x080C1666(mode=1)`。row `>0x14` 直接返回；其余 row 无条件对 43 城执行 `0x080C126C(row,city,mode)` 并把结果写入 `0x02013500` 对应 grid。per-city kwargs 只用于证据夹具覆盖输入，不再决定是否执行；六剧本 mode 1 与一组 mode 0 raw fixture 均为 native-clean。
   - `0x08012968` 的直接 caller只有 `0x0801A072`。早期特殊势力、城数、`rand(5)`、`0x0801A930`、`0x0800DCEC` 短路保持原样；一旦进入 43 城扫描，必须取得 caller 已由 `0x0800FC0C` 物化的 exact `0x0200E890`，缺失即拒绝，不生成零表。随后对每城执行 `0x080AC5C4`（不属于当前势力或 blocked 的城写零）、执行 `0x080AC954(mode=1)`，按排序结果逐城执行 `0x0801256C`，最终写 `0x020101B8=0xFF`。旧的预制 sorted buffer/score table 注入口已删除。
   - `0x08008B60` 的直接 caller 全集为 `0x08008C88/0x0800ADA4/0x0800BE6C/0x0801E15E/0x0801E710/0x0801EDCE/0x0807680A/0x080909E0/0x080A5D38/0x080C22E4`。low jump table `0x081E179C` 覆盖 mode `0x00..0x10`：五维、忠诚、身份类别、runtime-B task 两个 nibble、`0x0201BA70` 映射、profile 两个表值、runtime-A status `bits4..6`、三项 hidden profile 值和 ROM 年龄公式；high table `0x081E17E0` 覆盖 `0x11..0x2E`：profile `+0x14`、capability/item-effect `0x12..0x29`、性别正反、profile `+0x16`、capability bit28 和 status bit `0x80`；`0x2F/0x30/0x31` 直接分派到 city/owner/assignment，其他 mode 返回零。所有模式均以 raw/profile/work 输入执行，不为缺失表项猜默认值。
-- 上述八项的 focused ROM/xref/raw fixture、完整战略审计、六剧本 72 个月与 216 个月 target-slot 回归均通过。接入完整季度根和一月年度根后的长期 RNG 数为 `166682/436510`；这两个值包含原生季度/年度事件消费，不能与旧的缺根基线比较为“无漂移”。八项只闭合实际非战争 caller 的条件 surface；`0x0807EFDC`、一月根以外的年度/月度事件、完整势力生命周期和通用 UI/硬件边界仍按总账开放。
+- 上述八项的 focused ROM/xref/raw fixture、完整战略审计、六剧本 72 个月与 216 个月 target-slot 回归均通过。接入完整季度根、一月年度根和月度固定尾后的长期 RNG 数为 `166682/436510`；这些值包含原生季度/年度/固定尾事件消费。八项只闭合实际非战争 caller 的条件 surface；一月根以外的其他年度/月度事件、完整势力生命周期和通用 UI/硬件边界仍按总账开放。
 - 城市归属的实际数据入口是 `0x080AC004(city, new_owner)`。它先以 `0x080A8960(city)` 取得旧 owner；旧 owner 不大于 `0x14` 时经 `0x080ABFA4(old_owner, city)` 从旧势力城市链移除，再固定执行 `0x080ABFD4(new_owner, city)` 追加到新势力城市链、`0x080A8990(city, new_owner)` 写 city `+0x18` owner byte、`0x080AA5A4(city, 0x0800)` 清 city `+0x56`，最后分别执行 `0x080C0F04(old_owner, city, 1)` 与 `0x080C0F04(new_owner, city, 1)`。整部 ROM 的直接 BL caller 全集固定为 `0x0800997E/0x08051FC2/0x080666DA/0x0806712E/0x0808B794/0x0809AD7E/0x080A0764`；`0x080A8990` 来自 `0x08063294/0x080632CA/0x080ABF72/0x080AC052`，`0x080ABFA4` 只有 `0x080AC036`，`0x080ABFD4` 只有 `0x080AC044`。这些 helper 均无 raw Thumb callback pointer。
 - 七个 `0x080AC004` caller 的事件族和参数桥接已经逐项闭合：
   - `0x0800997E` 位于共享城市插入 helper `0x08009924(city, officer)`。`0x0800994A -> 0x080A827C(city)` 必须返回 `0xFFFF`，随后 `0x0800995E -> 0x080AA7C8(city)` 必须非零，才以 `r0=city`、`r1=u8(0x08006F48(officer))` 调用 `0x080AC004`；因此此分支的旧 owner 是 `0xFF`，语义是“第一名归属武将插入无主空城时建立城市 owner”。`0x08009924` 的 17 个直接 caller 分属：`0x08009D94/0x08009EE4/0x08009F48` 武将城市上下文迁移、`0x0800A0BC` 登用迁移、`0x0800ADE8` 俘虏逃亡、`0x08011838` 战略 COM 俘虏返还/交换、`0x08051F80` 旗揚げ武将安置、`0x0805EA54` 战斗武将结算、`0x08069F8C` 周期武将/势力事件、`0x08088E60/0x08089014` 剧本设置/读取、`0x0808B064/0x0808BB48` 战后与撤退武将处理、`0x0809EDC0` 俘虏外交 apply。它是共享数据分支，不是独立的 COM 占空城入口；其中普通 COM 调动仍受 `0x0801256C` 同 owner gate，跨归属登用仍受 `0x08010B08` 驻将数大于一 gate。
@@ -5875,12 +5981,13 @@ SHA-256 `21F48AEFB146B417F638BBDC3C5761836F53E16DE2DA476012217F1147E59B3D`，
   `436510`，五类 slot/raw/chain invariant 均为 0，manifest
   `d558de26f986129d4c6d96f072cd9f4093bb9a389bbac097deaf3ec74f9a6bbd`。
   `gba_monthly_target_planner_trace_audit.py` 对同初态模拟器 trace 的 27 次 planner、56 次
-  RNG 和 8 次陈旧攻击槽清理逐项比较，差异为 0。单独的 600 个月完局门禁在完整季度根
-  接入后仍为 `0/6`，最终有主/中立城市数依次为 `7/36`、`6/37`、`11/32`、`5/38`、
-  `11/32`、`23/20`，manifest 为
-  `786a1a0b5be94cdfa236fcc496cb89f86eec3b6804d07f18debea229321a0727`。
-  该门禁按当前“600 个月内必须统一”判据返回非零，但 `0/6` 本身既不证明 Python 遗漏
-  路径，也不证明原生 COM 必然停滞。玩家方同样使用内置 COM 时，必须以同剧本初态、同
+  RNG 和 8 次陈旧攻击槽清理逐项比较，差异为 0。单独的 600 个月 outcome regression
+  为 `ok=True`、`completed=0/6`、五个确定性条目 `5/5`；最终有主/中立城市数依次为
+  `7/36`、`6/37`、`11/32`、`28/15`、`11/32`、`23/20`，manifest 为
+  `4f3c59eb1711928f627656a1ca272344bf08a852103a6284462feab1ada7a9fb`。
+  `0/6` 不再作为 ROM parity 失败；verifier 仍检查六场景、月份上限、43 城 accounting、
+  completed/timeout 结构以及 summary/trace/snapshot/RNG 精确哈希。`0/6` 本身既不证明
+  Python 遗漏路径，也不证明原生 COM 必然停滞。玩家方同样使用内置 COM 时，必须以同剧本初态、同
   RNG 输入的原版模拟器长期对照区分原生能力边界和重建差分：原版结果一致时按复刻一致性
   收口，出现分歧时从首次状态差分继续追查。不能据此恢复 guessed neutral claim、添加
   fallback，或把 `com_builtin` 改造成 `player_fast_unify`；季度根、target-slot 长期

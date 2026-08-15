@@ -35117,13 +35117,17 @@ def _officer_escape_surface_08009e44(state: Any, officer_id: int, target_city_id
         oid,
         force_head_08009040=False,
     )
+    changed_officer_ids = {oid}
+    tail_before = int(insert.get("tail_before", 0xFFFF)) & 0xFFFF
+    if tail_before != 0xFFFF:
+        changed_officer_ids.add(tail_before)
     _commit_relocate_tables_0800a0bc(
         state,
         city_table,
         runtime_a,
         runtime_b,
         city_ids=(target_u8,),
-        officer_ids=(oid,),
+        officer_ids=tuple(sorted(changed_officer_ids)),
     )
     summary_sub = _force_summary_sub_officer_count_080617a4(state, old_owner, 1)
     old_city_row = _state_get_city(state, old_city)

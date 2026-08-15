@@ -294,6 +294,7 @@ class SangokushiGame:
             notify_fn=self._notify_player,
             successor_choice_provider=self._quarterly_successor_choice,
             governor_choice_provider=self._quarterly_governor_choice,
+            monthly_special_choice_provider=self._monthly_special_choice,
         )
 
     def _game_options_select(self):
@@ -344,6 +345,7 @@ class SangokushiGame:
                 notify_fn=self._notify_player,
                 successor_choice_provider=self._quarterly_successor_choice,
                 governor_choice_provider=self._quarterly_governor_choice,
+                monthly_special_choice_provider=self._monthly_special_choice,
             )
             display_message(t("save.load_success"))
             wait_for_key()
@@ -377,6 +379,22 @@ class SangokushiGame:
         if selected is None:
             raise ValueError('GBA governor replacement selection cannot be cancelled')
         return int(selected)
+
+    def _monthly_special_choice(self, state: GameState, event_kind: str, prompt_key: str, context: dict) -> bool:
+        del state, event_kind, context
+        prompts = {
+            'cao_plan_0807b0e4': '是否推进徐庶相关计策？',
+            'liu_release_0807b74c': '是否同意徐庶离开？',
+            'first_visit_0807b984': '是否前往拜访诸葛亮？',
+            'first_visit_retry_0807bb48': '是否再次尝试拜访诸葛亮？',
+            'second_visit_0807bd48': '是否进行第二次拜访？',
+            'third_visit_0807bfa4': '是否进行第三次拜访？',
+            'march_choice_0807cd44': '是否按当前选择继续连环计事件？',
+            'claim_emperor_0807d71c': '是否称帝？',
+        }
+        if prompt_key not in prompts:
+            raise ValueError(f'unknown monthly special choice prompt: {prompt_key}')
+        return bool(confirm(prompts[prompt_key]))
 
     def _get_season(self) -> str:
         """Get current season name."""

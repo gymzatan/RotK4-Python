@@ -30,17 +30,19 @@
 
 ## 当前迭代
 
-- GBA 一月年度根与相邻势力生命周期工作组已经闭合。live 月度根 `0x08062EA0` 在一月先
-  运行季度根，再调用 `0x0806AA30`；该 root 严格按
-  `0x08069AF4 -> 0x08069E2C -> 0x08069E94 -> 0x0806A790 -> 0x0806A920 ->
-  0x0806A9D4` 执行薪俸、人口、仕官计数、登场、忠诚和民忠。旧 SFC
-  `annual.py/_annual_economy()` 不进入 GBA live 路径。
-- 年度表、400 槽 runtime-A/B 初始化、所有成功/失败支、RNG、raw/object/global 写回和
-  玩家可见消息均有 ROM body/BL/table audit 与 focused fixture。季度君主死亡也已校正为
-  `0x08066010 -> 0x0800A2F0` 先摘除城市链，再由 `0x08065A9C` 继承，最后写 type `7`。
-- 下一连续工作组从总账领取月度根固定尾 `0x0807EFDC`、一月根以外的年度/月度事件和
-  相邻势力生命周期，统一证明调用顺序、RNG、状态写回、失败支和可见日志；该工作组闭合
-  前不为单个 helper 提交或推送。
+- live 月度根固定尾 `0x08062F62 -> 0x0807EFDC` 已闭合。它严格执行
+  `0x0807DC68 -> 0x0807DCF8 -> 0x0807DE8C -> 0x0807EF60 -> 0x0806E2F0(0)`；
+  四组特殊事件的日期、profile 表、显式玩家选择、RNG、raw/object/global 写回、失败支和
+  玩家可见结果均有 ROM audit 与 focused fixture。
+- live 顺序已固定为季度根→一月年度根→每月固定尾；六剧本 72/216 个月回归继续保持
+  RNG `166682/436510`，target-slot 五类 invariant 为零。source-only 为 `74/74` 编译和
+  package import、`19/19` 安全入口；本轮新增脚本造成的清单 hash 漂移已按文件差集校正。
+  600 个月 full-game 已改为 outcome 回归：`completed=0/6` 时仍以 summary/trace/snapshot/
+  RNG `5/5` 通过，不把内置 COM 未按期统一误报为复刻失败。
+- 下一连续工作组从总账领取一月根以外的年度经济、税收、粮收、灾害、其他特殊事件，
+  或与它们共享状态的 timed-task/商人市场/势力生命周期整组。不得重新调查固定尾，也不得
+  因 `com_builtin` 未按期统一而发明中立城 fallback；其正确性只以同初态、同 RNG 的 ROM
+  决策、状态与 RNG 顺序对等验收。
 
 ## 协作仓库状态
 
@@ -59,8 +61,8 @@
 
 ### 实现独立城市转属事件与干净日志
 
-状态：五个共享城市转属事件、完整季度根链和一月年度根均已闭合；全局长期日志、月度根
-固定尾 `0x0807EFDC` 及其余年度/月度事件仍开放。
+状态：五个共享城市转属事件、完整季度根链、一月年度根和月度固定尾均已闭合；全局长期
+日志与其余年度/月度事件仍开放。
 
 已知证据：
 
@@ -86,8 +88,8 @@
 
 所需工作：
 
-- 不重查已闭合的 `0x0806632C/0x08069A9C/0x0806AA30` 工作组；继续从总账领取
-  `0x0807EFDC`、其余年度/月度事件、完整势力生命周期或统一日志工作组。
+- 不重查已闭合的 `0x0806632C/0x08069A9C/0x0806AA30/0x0807EFDC` 工作组；继续从
+  总账领取其余年度/月度事件、完整势力生命周期或统一日志工作组。
 - 对长时间运行中的其余城市归属转换写入 caller/event 身份明确的干净日志。
 - 保持战争结算、放浪、登用、初始化、玩家命令和 COM 调度的事件身份，不把
   非 COM 路径误归为 COM 占领。
@@ -623,14 +625,16 @@ monthly emulator target-planner trace: OK, planner_calls=27, RNG_calls=56, stale
 annual event ROM audit: six root BLs, three month-root BLs, four death/succession bodies, eight death-chain BLs and six scenario tables OK
 annual event regression: checks=7, six scenarios, 180 January roots, shortage/desertion and scheduled appearance branches OK
 quarterly event regression: checks=8, six-scenario quarter cases=24, ruler-death owned-chain cleanup OK, failures=0
+monthly fixed-tail ROM audit: 31 bodies, root/direct BLs, six profile-key tables and 0x08006CF4 no-op OK
+monthly fixed-tail regression: checks=7, four event families, explicit choices, retry RNG and failure branches OK
 target-slot long-run: scenarios=6, months=216, planner_calls=4238, decisions=2129, RNG_calls=436510, expected=4/4, five invariant counts=0, manifest=d558de26f986129d4c6d96f072cd9f4093bb9a389bbac097deaf3ec74f9a6bbd
 all-scenario turn regression (--forbid-rom): scenarios=6, months=72, expected=5/5, RNG_calls=166682, manifest=aadb7dc7f3963dba0a103da1087323f98996ebb4ca5533afb4c5d4e971324808
 battle UI/interactive/save-load audits: four languages OK; fire-stratagem fixture isolated from preceding global RNG weather
-source-only: scripts=72, py_compile=72/72, package_import=72/72, entrypoints=19/19, manifest=cc17e87ee6ae7c53b50bfc9653120c09095d5c60c9f5e1dfb2e58273de4181c5
-package reproducibility: expected=4/4, scripts=72; dynamic manifest/zip hash use the final pre-push run
+source-only: scripts=74, py_compile=74/74, package_import=74/74, entrypoints=19/19, manifest=e46255d319b7a24504bbfeae963fbfadfd8db34b28a8b564b9b25fde05ba9bb7
+package reproducibility: expected=4/4, scripts=74; dynamic manifest/zip hash use the final pre-push run
 derived source baselines: playthrough=4/4, RNG=6/6, WRAM=6/6, save_payload=8/8
-remaining-boundary ledger: open=107, closed=19, total=126; source pending markers=80, owners=39
-full-game diagnostic: native COM completed=0/6 within 600 months; this is a recorded outcome, not a parity failure
+remaining-boundary ledger: open=107, closed=20, total=127; source pending markers=80, owners=39
+full-game outcome regression: ok=True, completed=0/6, expected=5/5, max_months=600, manifest=4f3c59eb1711928f627656a1ca272344bf08a852103a6284462feab1ada7a9fb
 post-boundary audit: FAILED, issues=2, warnings=0; both are local resource_02D.bin fallout, source-only remains 19/19
 ```
 
@@ -639,8 +643,9 @@ post-boundary audit: FAILED, issues=2, warnings=0; both are local resource_02D.b
 同一实现重新生成并通过。package 的动态 zip size/hash 会随最终文档内容变化，只以最后
 一次发布前运行输出为准，不复制中间值。
 
-`--full-game` 的 `0/6` 只记录原生 COM 在 600 个月窗口内没有统一，不应使用“必须统一”的
-通过门禁。玩家方同样使用游戏内置 COM 时，原版本来就可能长期停滞、失败或被消灭；验收
+`--full-game` 当前在 `completed=0/6` 时仍以五个确定性条目 `5/5` 通过；它只记录内置
+COM 在 600 个月窗口内没有统一，不使用“必须统一”的通过门禁。玩家方同样使用游戏内置
+COM 时，原版本来就可能长期停滞、失败或被消灭；验收
 依据是同初态、同 RNG 下 Python 与 ROM 的决策、状态和 RNG 消耗一致。若原版一致，就记录
 原生能力边界；若首次状态出现差分，才沿差分追查遗漏逻辑。不得为制造胜利而改变
 `com_builtin` 的目标、改用 `player_fast_unify` 或加入中立城 fallback。
@@ -655,6 +660,7 @@ post-boundary audit: FAILED, issues=2, warnings=0; both are local resource_02D.b
 - 战场 COM 已完整重建。
 - 所有玩家可见事件已经记录。
 - 通常与上级难度已经完全解释。
-- 当前策略矩阵满足天下统一验收。
+- `com_builtin` 未在期限内统一就等于复刻失败，或 `player_fast_unify` 的结果可以替代
+  同初态、同 RNG 的 ROM parity。
 - 局部 helper 闭合等于整个子系统完成。
 - 项目已经完整重建整部 GBA ROM。

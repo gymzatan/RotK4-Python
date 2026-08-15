@@ -79,9 +79,9 @@ AGGREGATE_ENTRYPOINTS_REQUIRING_ASSETS: tuple[str, ...] = (
 # can detect unexpected import-surface drift.
 EXPECTED_SOURCE_ENTRYPOINT_HASHES: dict[str, tuple[int, str]] = {
     'source_entrypoint_matrix_json': (2403, '65d373556b288511dedbb7a19a69ee69159b786a7f743e386f43413afca4458a'),
-    'source_flat_import_matrix_json': (5234, '08d8e51451a605a40f5b22706f9f52b82ad69d2213e9424e67a8e829839f9202'),
-    'source_py_compile_matrix_json': (7066, '8464af56fcb2f0b6a5b0550ee49a86f820771e2406986258a523d1f6de868314'),
-    'source_synthetic_package_import_matrix_json': (8924, '34269dc27727a93ff4b3006fb088d175bd1666fff0371fe3f790ce34918edfbb'),
+    'source_flat_import_matrix_json': (5403, '6f38ed12fdeeadf2b3de4023b7ddeaba2c2f72c0a0a90d5f74a9106b306710db'),
+    'source_py_compile_matrix_json': (7324, '6ac60abc8a2e3787ea0e8d20c44abe0ca9de2e6f95b4073319841d034c910aad'),
+    'source_synthetic_package_import_matrix_json': (9234, '86b7236fc28a775a536a3b9acedea6036e95597611c37fda5c94c8dbf2cdda72'),
 }
 
 

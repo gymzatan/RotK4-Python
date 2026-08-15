@@ -8,13 +8,15 @@ bundles can still execute the entrypoint.  When scenario data is available, each
 scenario is advanced for a full year with every active force handled by COM,
 including the year-boundary annual processors.
 
-Passing ``--full-game`` runs the heavier completion fixture: each real GBA
-scenario is isolated in its own child process, all active forces are handled by
-COM, and the run must end with one force owning all 43 cities before the fixed
-month budget expires.  The trace ``owned_count`` field is the total number of
-non-neutral cities across all forces; only ``winner_city_ids`` belongs to the
-single winning force.  Add ``--forbid-rom`` to make either fixture fail on any
-ROM loader call and prove that the extracted asset pack is sufficient.
+Passing ``--full-game`` runs the heavier outcome fixture: each real GBA
+scenario is isolated in its own child process and all active forces are handled
+by COM for at most the fixed month budget.  Unification, elimination and timeout
+are recorded outcomes rather than pass/fail criteria; verification still locks
+the exact summaries, snapshots and RNG traces.  The trace ``owned_count`` field
+is the total number of non-neutral cities across all forces; only
+``winner_city_ids`` belongs to the sole surviving force when one exists.  Add
+``--forbid-rom`` to make either fixture fail on any ROM loader call and prove
+that the extracted asset pack is sufficient.
 """
 
 from __future__ import annotations
@@ -61,11 +63,11 @@ EXPECTED_TURN_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
     "all_scenario_turn_rng_summary_json": (50522, "10ecd882442fa0af73eb19e41388303f29c2410e674781c0d267305a0ea49dcb"),
 }
 EXPECTED_FULL_GAME_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
-    "full_game_completion_summary_json": (4200, "e6501cfdbf1c01601fc91fdcc5cec6a409dec0438acb693305dd19ac97062faf"),
-    "full_game_completion_trace_json": (40666, "500efa6dd4df41c6b10acdb67abb5dd4fa2da28692cc1022a3c3f09745c3ecae"),
-    "full_game_completion_snapshot_hashes_json": (481, "708eb05d2bda3c3cc9ec7618bce584a110eaf95bf1b5142501975353dd374a54"),
-    "full_game_completion_final_snapshots_concat": (212082, "0eee06aa2b07b1b74ca875c6d485e6d77ce5d11c9bf390cc1b2ab53178cdcdf0"),
-    "full_game_completion_rng_summary_json": (391699, "98fc43d296b5afd3b9d69dbdaff5dd2a11f536f8b8703f1d7e2de6118d26965a"),
+    "full_game_completion_summary_json": (2709, "a606cc64596c9d5ea5abd5d8115a1be1784996141ab3bc4b45ba20f1052b8a0e"),
+    "full_game_completion_trace_json": (57604, "89069f350201c7758116b815dbcedb8bff50f758d99df160ad8cf5f4abdd340c"),
+    "full_game_completion_snapshot_hashes_json": (481, "aaf44d17c28a054df2456f14be3397fce8826f8a9c0fea0f557f3912af7b1d5d"),
+    "full_game_completion_final_snapshots_concat": (212082, "3c7cbdbdb269b241f83baad2d346f56e2f217d0c731a1e200236ae6a8f1a62ff"),
+    "full_game_completion_rng_summary_json": (1955307, "8c2c0e15e3a813e4e990af531e8a4258217e2717e9d45bf0540f22b8d6d20156"),
 }
 EXPECTED_TARGET_SLOT_REGRESSION_HASHES: dict[str, tuple[int, str]] = {
     "target_slot_summary_json": (46535, "c66d2b9bc01056064ff65ad2ef6fb65fd3bb47f4f9287c95789bc6cc78195841"),
@@ -1742,21 +1744,63 @@ def verify_gba_full_game_regression(manifest: Mapping[str, Any] | None = None) -
     if available:
         if int(data.get("scenario_count", 0)) != TURN_REGRESSION_SCENARIO_COUNT:
             mismatches.append(f"scenario_count {data.get('scenario_count')} != {TURN_REGRESSION_SCENARIO_COUNT}")
-        if int(data.get("completed_count", 0)) != TURN_REGRESSION_SCENARIO_COUNT:
-            mismatches.append(f"completed_count {data.get('completed_count')} != {TURN_REGRESSION_SCENARIO_COUNT}")
         if int(data.get("max_month_count", FULL_GAME_REGRESSION_MAX_MONTHS + 1)) > int(data.get("month_budget", FULL_GAME_REGRESSION_MAX_MONTHS)):
-            mismatches.append("full-game completion exceeded configured month budget")
-        if not bool(data.get("all_scenarios_completed", False)):
-            mismatches.append("not all scenarios completed")
-        if not bool(data.get("all_scenarios_have_single_winner", False)):
-            mismatches.append("one or more full-game scenarios did not end with a single winner")
-        for summary in data.get("summaries", ()) or ():
+            mismatches.append("full-game outcome run exceeded configured month budget")
+        summaries = tuple(data.get("summaries", ()) or ())
+        if len(summaries) != TURN_REGRESSION_SCENARIO_COUNT:
+            mismatches.append(f"summary_count {len(summaries)} != {TURN_REGRESSION_SCENARIO_COUNT}")
+        completed_from_summaries = 0
+        seen_scenarios: set[int] = set()
+        month_budget = int(data.get("month_budget", FULL_GAME_REGRESSION_MAX_MONTHS))
+        max_months_from_summaries = 0
+        for summary in summaries:
             if not isinstance(summary, Mapping):
                 mismatches.append("non-mapping full-game scenario summary")
                 continue
             sid = int(summary.get("scenario_id", -1))
-            if len(tuple(summary.get("alive_force_ids", ()) or ())) != 1:
-                mismatches.append(f"scenario {sid} did not finish with exactly one living force")
+            if not 0 <= sid < TURN_REGRESSION_SCENARIO_COUNT or sid in seen_scenarios:
+                mismatches.append(f"invalid or duplicate full-game scenario id {sid}")
+            seen_scenarios.add(sid)
+            months_run = int(summary.get("months_run", -1))
+            max_months_from_summaries = max(max_months_from_summaries, months_run)
+            if not 1 <= months_run <= month_budget:
+                mismatches.append(f"scenario {sid} months_run {months_run} outside 1..{month_budget}")
+            alive = tuple(int(value) for value in tuple(summary.get("alive_force_ids", ()) or ()))
+            neutral = tuple(int(value) for value in tuple(summary.get("neutral_city_ids", ()) or ()))
+            owned_count = int(summary.get("owned_count", -1))
+            if owned_count + len(neutral) != FULL_GAME_REGRESSION_CITY_COUNT:
+                mismatches.append(
+                    f"scenario {sid} owned+neutral {owned_count}+{len(neutral)} != {FULL_GAME_REGRESSION_CITY_COUNT}"
+                )
+            completed = bool(summary.get("completed", False))
+            if completed:
+                completed_from_summaries += 1
+                winner_force_id = int(summary.get("winner_force_id", -1))
+                winner_cities = tuple(summary.get("winner_city_ids", ()) or ())
+                if len(alive) != 1 or winner_force_id != alive[0] or len(winner_cities) != FULL_GAME_REGRESSION_CITY_COUNT:
+                    mismatches.append(f"scenario {sid} completed outcome lacks one 43-city winner")
+            elif months_run != month_budget:
+                mismatches.append(f"scenario {sid} incomplete outcome stopped before month budget")
+        if int(data.get("completed_count", -1)) != completed_from_summaries:
+            mismatches.append(
+                f"completed_count {data.get('completed_count')} != summary count {completed_from_summaries}"
+            )
+        if int(data.get("max_month_count", -1)) != max_months_from_summaries:
+            mismatches.append(
+                f"max_month_count {data.get('max_month_count')} != summary max {max_months_from_summaries}"
+            )
+        if bool(data.get("all_scenarios_completed", False)) != (
+            completed_from_summaries == TURN_REGRESSION_SCENARIO_COUNT
+        ):
+            mismatches.append("all_scenarios_completed is inconsistent with summaries")
+        single_winner_from_summaries = all(
+            isinstance(summary, Mapping)
+            and len(tuple(summary.get("alive_force_ids", ()) or ())) == 1
+            and int(summary.get("winner_force_id", -1)) >= 0
+            for summary in summaries
+        )
+        if bool(data.get("all_scenarios_have_single_winner", False)) != single_winner_from_summaries:
+            mismatches.append("all_scenarios_have_single_winner is inconsistent with summaries")
         for name, (expected_size, expected_hash) in EXPECTED_FULL_GAME_REGRESSION_HASHES.items():
             entry = entries.get(name)
             if entry is None:

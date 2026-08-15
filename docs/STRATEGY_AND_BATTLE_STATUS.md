@@ -216,8 +216,9 @@ focused audit 固定 direct caller、上层 xref、参数 bridge、函数体哈�
 `0x0806632C` prepass、两种叛乱和十四个后续事件 helper。live `TurnManager` 不再执行
 旧 SFC 月度事件 pass。一月门 `0x08062F5E -> 0x0806AA30` 也已按薪俸、人口、仕官计数、
 登场、忠诚、民忠六段顺序接入；六剧本表、400 槽初始化、RNG、失败支和可见消息均有
-ROM/focused audit。这些闭合不定义 best-neighbor claim heuristic，也不闭合每月固定尾
-`0x0807EFDC`、其余年度/月度事件或完整势力生命周期。
+ROM/focused audit。每月固定尾 `0x0807EFDC` 的徐庶/三顾茅庐、貂蝉、洛阳皇帝与反董卓
+联合四组事件也已按显式选择、RNG 和状态写回接入。这些闭合不定义 best-neighbor claim
+heuristic，也不闭合其余年度/月度事件或完整势力生命周期。
 
 ### `0x0808937C` 剧本随机初始化
 
@@ -912,8 +913,8 @@ movement、撤退、HCOM outer tail 和决战 continuation。Q09、shared attack
 
 Python target-slot 长期回归当前已完成六剧本 `216` 个月，五类
 slot/raw/chain invariant 均为 `0`；模拟器相同初态、相同 RNG 的逐月差分也已通过。
-季度根与一月年度根工作组也已闭合。下一工作组只从总账领取 `0x0807EFDC`、其余年度/
-月度事件、势力生命周期、玩家命令、战场 COM 或其他连续边界，不重复调查本节已经锁定的
-target-slot/季度/一月链。
+季度根、一月年度根与每月固定尾工作组也已闭合。下一工作组只从总账领取其余年度/月度
+事件、势力生命周期、玩家命令、战场 COM 或其他连续边界，不重复调查本节已经锁定的
+target-slot/季度/一月/固定尾链。
 
 每轮迭代都更新 `TASKS.md`，不要等全部项目结束后再写。

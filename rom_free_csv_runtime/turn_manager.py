@@ -71,11 +71,12 @@ class TurnManager:
 
     def __init__(self, game_state: GameState, player_force_ids: list[int] = None,
                  notify_fn=None, successor_choice_provider=None,
-                 governor_choice_provider=None):
+                 governor_choice_provider=None, monthly_special_choice_provider=None):
         self.state = game_state
         self.player_force_ids = [0] if player_force_ids is None else list(player_force_ids)
         self.successor_choice_provider = successor_choice_provider
         self.governor_choice_provider = governor_choice_provider
+        self.monthly_special_choice_provider = monthly_special_choice_provider
         self.turn_order: list[int] = []  # Force IDs in action order
         # Optional display callback: notify_fn(message: str) for player-visible events
         self._notify_sink = notify_fn or (lambda msg: None)
@@ -699,9 +700,9 @@ class TurnManager:
         """Record the GBA month-tail boundaries before live settlement.
 
         0x08062EA0 calls 0x0806AA30 only in month 1 and always calls
-        0x0807EFDC.  The annual root executes in ``everyturn2`` after the
-        quarterly root, matching ``0x08062F52 -> 0x08062F5E``; the always-tail
-        helper remains an explicit open boundary.
+        0x0807EFDC.  ``everyturn`` records both calls as pending before live
+        settlement; ``everyturn2`` then executes the quarterly root, annual
+        gate and fixed monthly tail in native order and clears both markers.
         """
         self.state.gba_last_native_month_tail_boundaries = {
             'month_root_addr': 0x08062EA0,
@@ -1627,11 +1628,31 @@ class TurnManager:
                     self.state.gba_visible_event_notify_sink = previous_notify_sink
                 else:
                     delattr(self.state, 'gba_visible_event_notify_sink')
+        try:
+            from ..data.monthly_special_events import gba_monthly_special_event_root_0807efdc
+        except Exception:
+            from monthly_special_events import gba_monthly_special_event_root_0807efdc  # type: ignore
+        had_notify_sink = hasattr(self.state, 'gba_visible_event_notify_sink')
+        previous_notify_sink = getattr(self.state, 'gba_visible_event_notify_sink', None)
+        self.state.gba_visible_event_notify_sink = self._notify_sink
+        try:
+            monthly_special = gba_monthly_special_event_root_0807efdc(
+                self.state,
+                rng,
+                choice=self.monthly_special_choice_provider,
+                successor_choice=self.successor_choice_provider,
+            )
+        finally:
+            if had_notify_sink:
+                self.state.gba_visible_event_notify_sink = previous_notify_sink
+            else:
+                delattr(self.state, 'gba_visible_event_notify_sink')
         boundaries = dict(getattr(self.state, 'gba_last_native_month_tail_boundaries', {}) or {})
         boundaries.update({
             'annual_root': annual,
             'annual_native_call_pending': False,
-            'always_tail_native_call_pending': True,
+            'monthly_special_root': monthly_special,
+            'always_tail_native_call_pending': False,
         })
         self.state.gba_last_native_month_tail_boundaries = boundaries
         self.state.gba_last_month_settlement = {
@@ -1642,6 +1663,8 @@ class TurnManager:
             'quarterly_root': quarterly,
             'annual_gate_call_site': 0x08062F5E,
             'annual_root': annual,
+            'monthly_special_gate_call_site': 0x08062F62,
+            'monthly_special_root': monthly_special,
         }
         return
 
