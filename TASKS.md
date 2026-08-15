@@ -30,23 +30,21 @@
 
 ## 当前迭代
 
-- 火计 `0x08024EC8/0x08024454 -> 0x0802709C(mode)`、伪报、同士讨、落石、混乱、
-  连环、挑衅六个 picker、共用 `0x08024550/0x08024F50` 与 `0x08027960` 根调度已整组闭合。
-  实现只扫预建 `0x020106A8`，保持严格首个最大值、零分不选、原始失败 sentinel 和 RNG
-  顺序，并删除了旧 generic target-builder/entry-gate 代替物。
-- 直接证据覆盖 `28` 段 ROM body SHA-256、`0x08053224/0x08052D90/0x08056388/
-  0x080564B0/0x0805CB4C` 参数桥、两处每次 `20 * rand(6)` 的方向洗牌、火计 direct/
-  fallback、六 picker 失败继续与根优先级。focused 与完整 battle gameplay `115/115`
-  已通过；无目标路径只允许 scorer scratch 变化，不写 runtime-A/B、global 或 route-work。
-- 精确计略 RNG 暴露并修正了三处源级状态差分：side-local 金粮 setter 同步
-  `GameState/BattleState` 的同一 `0x0200F3EC` 镜像，current-mode writer 同步两份
-  `0x0200F450[2]`，`0x0800A9E4(0x80)` 只从城市 `+0x08` captive 链构表而不扫描
-  Python 高层俘虏标志。六剧本 72 个月回归现为 `5/5`、RNG `166955`；600 个月回归
-  仍为 `0/5`，第 4 个剧本达到 `0/43`，在 ROM 长期对照前不更新 expected 基线。
-- 下一连续工作组按总账一次处理五个 precontact movement wrapper
-  `0x080254C4/0x080255E8/0x08025738/0x0802583C/0x08025968`，连同 reachable-cell
-  work、objective/distance、地形/occupancy/无路径、destination tie/RNG 和失败返回一起
-  闭合；不把其中单个 wrapper 拆成提交，也不重查已闭合的接敌移动、火计或计略 picker。
+- 五个 precontact movement wrapper
+  `0x080254C4/0x080255E8/0x08025738/0x0802583C/0x08025968` 及其
+  `0x0802D2E4/0x0802D488/0x0802D6A0/0x0802D8A0/0x0802DAB4` selector 已作为
+  一个连续工作组闭合。ROM body、BL、direct caller、literal、逐格扫描、地形/occupancy/
+  特殊图 gate、无目标/无路径返回、destination tie/RNG 和共享 `0x08030F44` apply ownership
+  均已固定；失败原样返回，不转普通攻击或待机。
+- `0x0802DAB4` route-work 已由最小 Unicorn 前后差分确认：拒绝格写 `0`，接受格覆盖为
+  `2*score + rand(3)`；actor 当前占据格不从 occupancy 检查中豁免，若在底板内会被拒绝并
+  清 route，最终按 row-major 严格最大值取首项。Python 已同步 exact side/materialization gate、`0xFF` sentinel、u16 评分和 route
+  覆盖语义。
+- 本轮实际通过 focused precontact matrix、完整 battle gameplay `116/116`、battle AI、
+  六剧本合计 72 个月、RNG、source-only `19/19` 和总账审计。下一战场连续组从总账领取
+  其余 reachable-cell/route-work 生产消费与清理、撤退、无行动失败继续、HCOM outer tail、
+  决战 continuation 和 day/round/battle 结束时点，不拆成单个 helper 提交。600 个月 outcome
+  继续只比较同初态、同 RNG 的 ROM parity；内置 COM 不要求按期统一。
 
 ## 协作仓库状态
 
@@ -139,8 +137,8 @@
 - `SET_TURNTBL -> current-mode auto/delegated runner` 的模式顺序、候选稳定降序、
   skip gate 和 readiness action-end 已闭合；继续闭合其余 `HCOM_SYORI` 外层尾部。
 - 保持 `0x08022FA8` 三颗 precheck、class/primary 分流和五条 ladder 的已闭合顺序；
-  其余工作按总账的 precontact movement、撤退、HCOM tail、
-  决战 continuation 连续工作组收口。
+  五个 precontact movement wrapper 已闭合；其余工作按总账的通用 reachable-cell/route-work、
+  撤退、失败继续、HCOM tail、决战 continuation 连续工作组收口。
 - Q09 的原生脱离接触分支与受阻接触攻击夹具已闭合；不得把它或自动突击、自动单挑、
   shared attack 重新包装成新调查项。
 - 每个未勾选工作组统一证明候选、评分、apply、失败、tie-break 和 RNG，不把场景活跃度
@@ -624,7 +622,8 @@ fixture，否则不得把完整矩阵提交到源码仓库。
 
 ```text
 strategic AI focused audit: 231/231 OK
-battle gameplay audit: 115/115 OK
+precontact movement focused audit: five wrappers/selectors, terrain/occupancy/special-map/no-path, tie/RNG, route overwrite, shared executor zero-return and raw diff OK
+battle gameplay audit: 116/116 OK
 battle AI regression: cases=11/11, scene_actions=30, attacks=1, entries=6/6
 monthly emulator target-planner trace: OK, planner_calls=27, RNG_calls=56, stale_attack_slot_clears=8, mismatches=0
 annual event ROM audit: six root BLs, three month-root BLs, four death/succession bodies, eight death-chain BLs and six scenario tables OK
@@ -636,9 +635,10 @@ target-slot long-run: scenarios=6, months=216, planner_calls=4238, decisions=212
 all-scenario turn regression (--forbid-rom): scenarios=6, months=72, expected=5/5, RNG_calls=166955, manifest=44141b302b2cc336e11c9822e95829c20461c0bad18e7e03ebc5dcae0845f039
 battle UI/interactive/save-load audits: four languages OK; fire-stratagem fixture isolated from preceding global RNG weather
 source-only: scripts=74, py_compile=74/74, package_import=74/74, entrypoints=19/19, manifest=e46255d319b7a24504bbfeae963fbfadfd8db34b28a8b564b9b25fde05ba9bb7
-package reproducibility: expected=4/4, scripts=74, zip_size=3363663, zip_sha256=f4c39f9bf795b6d41369b4e52ab686e0e34799131c0c2c353f77718dacbcaf11, manifest=f576f529fdabfdb1ec33413d24f36ca53f45798e887cbe6fb9061aaafd8c0ab9
+package reproducibility: expected=4/4, scripts=74, zip_size=3363662, zip_sha256=b66310e46469de2a23e80e737eb248e603d5c8d2cb765e3178d992d6a85eb887, manifest=17c5818c7162309d9980f08c06192443ea8982fab654cb2d3e925414944caa99
 derived source baselines: playthrough=4/4, RNG=6/6 (manifest=afcddc8e189d9aa99a08c62c91c381818cceb904083ab706b6cc5084328ae299), WRAM=6/6, save_payload=8/8
-remaining-boundary ledger: open=95, closed=32, total=127; source pending markers=80, owners=39
+manual parity: rows=37, tokens=160/160, expected=6/6; emulator diff ledger: rows=14, tokens=45/45, expected=6/6, reopened=0
+remaining-boundary ledger: open=92, closed=35, total=127; source pending markers=80, owners=39
 full-game outcome regression: ok=False, completed=0/6, expected=0/5, max_months=600, owned/neutral=7/36,6/37,11/32,0/43,11/32,23/20, manifest=4efbb71fb2cc095bbe5de7147b01df2b454c115a85e9862043946a6158da2bb8; expected 基线保持不变，等待 ROM parity
 post-boundary audit: FAILED, issues=2, warnings=0; both are local resource_02D.bin fallout, source-only remains 19/19
 ```

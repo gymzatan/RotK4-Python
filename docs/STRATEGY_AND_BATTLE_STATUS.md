@@ -871,11 +871,14 @@ apply 短路；无目标不清 route-work、不写 runtime-A/B/global，也不�
 `28` 段 ROM body SHA-256 与完整 root-priority/raw/RNG fixture 已进入
 `battle_gameplay_audit.py`。
 
-仍需继续精确确定：
+五个 precontact movement wrapper 已闭合：`0x080254C4/0x080255E8/0x08025738/
+0x0802583C/0x08025968` 的 direct caller 均只在 `0x08026BA0`，对应 selector 为
+`0x0802D2E4/0x0802D488/0x0802D6A0/0x0802D8A0/0x0802DAB4`。ROM audit 固定
+row-major 候选、terrain/occupancy/battle-side/capability/height/projection gate、无目标返回、
+严格 tie 和 RNG；成功统一交给 `0x08030F44`，失败不补攻击或待机。
 
-- 五个 precontact movement wrapper 的 reachable-cell/objective/distance、各自
-  destination tie/RNG、地形/occupancy/无路径和失败返回。
-- 撤退或最终决战的剩余上层 continuation。
+仍需继续精确确定通用 reachable-cell/route-work 的其余生产消费与清理、撤退、
+failed-action continuation、HCOM outer tail 和最终决战的上层 continuation。
 
 ### 移动与路线评分
 
@@ -887,12 +890,18 @@ randomization、首方向 row freeze、`0x080259EC` 逐步成本/敌邻接 gate 
 fixture 只由下层写 runtime-B 坐标、readiness、action-ended，并保留 route-work；
 runtime-A 和 `0x02013500` 不变。`0x08025D94..0x08025DA8` 与
 `0x08025E8A..0x08025E9C` 的比较 halfword 已进入 ROM audit；focused fixture 固定敌邻接
-`1 -> 0` 选择和基线 `0` 时候选 `1` 拒绝。仍需精确重建：
+`1 -> 0` 选择和基线 `0` 时候选 `1` 拒绝。
 
-- reachable-cell candidate construction。
-- 其他尚未闭合 wrapper 的 objective/target distance 与 reachable-cell 候选构造。
-- 其他移动家族对火、陷阱、门和墙的处理。
-- 这些 wrapper 自己的 destination tie-break 与 RNG；不得外推 `0x08025BC0` 的规则。
+五个 precontact selector 另已固定各自规则：`0x0802D488` 用 hex distance 加同 x 首个敌军
+`troops//100` 的 u16 分数取严格最小，平分才 `chance(50)`；`0x0802D6A0` 保留 y=0 与
+y!=0 的 terrain-F 非对称；`0x0802D8A0` 先筛 marker/capability 再 `rand(count)`；
+`0x0802DAB4` 按目标地形选择 strict score range/height flag，拒绝格清 route `0`，接受格
+覆盖 `2*score + rand(3)` 后按 row-major 严格最大值取首项。actor 当前占据格不从
+occupancy 检查中豁免，若在底板内会被拒绝并清 route。最小 Unicorn 前后差分确认
+score `10`、roll `2` 写 route `22`。
+
+仍需精确重建的是总账中更广的 reachable-cell/route-work 生产、消费和 cleanup；不得把
+这五个 wrapper 的局部闭合外推为全部移动/路线系统完成。
 
 ### 目标选择
 
@@ -936,9 +945,10 @@ shared COM world 可以发起战争，但该结果不能作为战略模型完成
 子系统，不能用这里的局部顺序省略非战争 COM planner、玩家命令、战争结算、日志、
 难度、UI/硬件、存档/RNG、音频和验证基础设施。
 
-战场内部下一连续组是火计与六个计略 picker，之后处理其余 precontact movement、
-撤退、HCOM outer tail 和决战 continuation。远程/发石、Q09、shared attack、自动单挑和
-自动突击已经闭合，不再重复调查。
+战场内部下一连续组是其余 reachable-cell/route-work 生产消费与清理、撤退、失败继续、
+HCOM outer tail、决战 continuation 和 day/round/battle 结束时点。远程/发石、Q09、
+shared attack、自动单挑、自动突击、火计、六个计略 picker 与五个 precontact movement
+wrapper 已经闭合，不再重复调查。
 
 Python target-slot 长期回归当前已完成六剧本 `216` 个月，五类
 slot/raw/chain invariant 均为 `0`；模拟器相同初态、相同 RNG 的逐月差分也已通过。

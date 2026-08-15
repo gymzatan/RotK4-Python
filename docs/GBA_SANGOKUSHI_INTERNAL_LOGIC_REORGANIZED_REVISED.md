@@ -31,11 +31,12 @@
 当前不能使用“玩法边界已经全部关闭”或 `boundary_count=0` 作为技术结论。已知仍开放的
 上层边界至少包括：
 
-- `0x0800FF0C` target slot 与模拟器同初态、同 RNG 的逐月差分，以及中立/独立事件、
-  势力崩溃/继承/再起/统一的完整状态机。
-- 战场其余 precontact movement、`0x0804B7F4` 出阵、HCOM outer tail、完整撤退
-  continuation 和 `0x080506E4` 决战 continuation；远程、火计和六个计略 picker
-  已在各自声明范围内闭合，不能再列作开放项，也不能据此外推整个战场 COM 已完成。
+- 无活动在职武将势力的崩溃/中立化、继承/再起/统一完整状态机，以及六剧本长期 outcome
+  的同初态、同 RNG ROM parity；已闭合的 target-slot 逐月差分不再列作开放项。
+- 战场通用 reachable-cell/route-work 的其余生产消费与清理、`0x0804B7F4` 出阵、完整撤退、
+  HCOM outer tail 和 `0x080506E4` 决战 continuation；远程、火计、六个计略 picker 和
+  五个 precontact movement wrapper 已在各自声明范围内闭合，不能再列作开放项，也不能
+  据此外推整个战场 COM 已完成。
 - 玩家可见日志、难度全 xref、完整输入/presenter/hardware/audio、真实 WRAM/save/RNG
   corpus 和最终全剧本策略矩阵。
 
@@ -12625,6 +12626,156 @@ if 0x08025BC0(candidate, move_ctx) == 0: return 1
 return 1
 ```
 
+        - 五条 precontact movement wrapper 及其 selector 已逐条闭合。共同候选底板为
+          `0x081E3780[20*11]` 的 halfword 表；只扫描值为 `0` 的格，固定顺序为
+          `y=0..10`、每行 `x=0..19`。这些 wrapper 的 direct caller 均只有
+          `0x08026BA0`：
+          - `0x08026CE6 -> 0x080255E8`
+          - `0x08026D02 -> 0x08025738`
+          - `0x08026D1E -> 0x080254C4`
+          - `0x08026D3A -> 0x0802583C`
+          - `0x08026BD6 -> 0x08025968`
+        - `0x0802CEFC(origin_x, origin_y, out_x, out_y, callback)` 是
+          `0x0802D2E4/0x0802D6A0` 共用的 closest-cell selector：
+          - 初始 `best_score=0x00FF`，`out_x=out_y=0x00FF`
+          - callback 经 `0x080CBB38` trampoline 调用；返回零即跳过候选
+          - score 为 `0x0802CA2C(candidate, origin)` 六角距离
+          - 严格更小才替换；相等时调用 `0x08071468(0x32)`，返回非零才替换
+          - 无候选时保留 `FF/FF`，不消费 RNG；只有同分才消费 RNG
+        - `0x0802D2E4` 把 callback 固定为 `0x0802D281`，候选必须同时满足：
+
+```text
+0x0803E028(x, y) == 0       # 0x0200F466 occupancy grid 为空
+0x0803E8EC(x, y) == 0       # shared battle-cell bitmap 未置位
+0x0803DEA8(x, y) != 0       # 当前地图语义下为门/接触格
+```
+
+        - `0x0802D488(origin_x, origin_y, out_x, out_y)` 是
+          `MOVEFORHASHIGO` 的独立 min-score selector：
+          - 初始最小值同样为 `0x00FF`，无候选保留 `FF/FF`
+          - callback `0x0802D388` 要求当前 terrain-low 不在 `{0,0x0C,0x0D}`，并且
+            从候选格按 direction `1` 调 `0x0803F7F0` 后返回 terrain `0x0C`
+          - base score 为候选到 actor 的六角距离
+          - `0x0802D3FC` 从候选 `(x,y)` 开始沿同列向 `y=1` 扫描，第一个满足
+            `0x0805C68C(0x0200FA3C, occupant)!=0` 的单位会追加
+            `floor(0x0805ACF8(occupant)/100)`；halfword 加法按 `u16` 保留
+          - 严格更小替换；同分调用 `0x08071468(0x32)`，返回非零才替换
+        - `0x0802D6A0` 把 shared closest selector 的 callback 固定为
+          `0x0802D605`：
+          - `y==0` 时，当前 terrain 为 `0x0F` 或 direction `4` 投影返回 `0x0F` 即接纳
+          - `y!=0` 时，当前 terrain 为 `0x0F` 直接拒绝；否则只接纳 direction `4`
+            投影返回 `0x0F` 的格
+        - `0x0802D8A0(out_x_list, out_y_list)` 是落石移动格 collector：
+          - `0x0803F000()==0` 时直接返回 `0`，不扫描、不消费 RNG
+          - 否则按底板顺序收集 `0x0803DF44(x,y)!=0 && 0x0803E028(x,y)==0`
+          - `0x0803DF44` 在这里就是 special-map raw marker `0x0B`；函数返回收集数
+        - `0x0802D9BC(candidate_x, candidate_y, target_x, target_y, height_flag)`：
+          - `distance = 0x0802CA2C(candidate, target)`
+          - `height_flag==0` 时 score 为 distance
+          - 非零时 score 为 `distance^2 + 0x0803F3A0(candidate,target)^2`；
+            `0x0803F3A0` 是两格 `0x0803EDA0` 高度的绝对差
+          - score 大于 `100` 返回 `0xFF`，否则返回低 byte
+        - `0x0802DA78(terrain)` 只对 `{0,0x0A,0x0C,0x0D}` 返回非零。
+          `0x0802DAB4(actor, target, out_x, out_y)` 的完整 route-work selector 为：
+
+```text
+target_tag = 0x0805C470(target)
+if target_tag in {0x0A, 0x0F}:
+    max_exclusive, min_exclusive, height_flag = 99, 9, 1
+else:
+    max_exclusive, min_exclusive, height_flag = 7, 2, 0
+
+out_x = out_y = 0xFF
+project_dir = 2 if 0x0803F050() != 0 else 6
+found = 0
+
+for candidate in 0x081E3780 zero cells, row-major:
+    if 0x0802DA78(terrain(candidate)) != 0:
+        route[candidate] = 0
+        continue
+    if 0x0803E028(candidate) != 0 or 0x0803E8EC(candidate) != 0:
+        route[candidate] = 0
+        continue
+
+    score = 0x0802D9BC(candidate, target, height_flag)
+    if not (min_exclusive < score < max_exclusive):
+        route[candidate] = 0
+        continue
+
+    projected = 0x0803F7B8(candidate, project_dir)
+    if projected.return_value == 0 or 0x0802DA78(terrain(projected)) != 0:
+        route[candidate] = 0
+        continue
+
+    found = 1
+    route[candidate] = 2 * score + rand(3)  # 覆盖旧 halfword，不是 OR
+
+if found:
+    # 第二次同顺序扫描，best 初始为 0；严格更大才替换，同值保留先出现者
+    out_x, out_y = argmax(route[candidate])
+```
+
+        - 这里 `route` 是真实 `0x0200F03C[220]`。底板内被拒绝的格明确写零；接纳格
+          每格严格消费一次 `rand(3)` 并覆盖为 `2*score+roll`；底板外的 halfword
+          保留不变。actor 自己的当前格也经过 `0x0803E028`，若落在底板中会被写零，
+          不得把 actor 从 occupancy 检查中排除。该 selector 自身不写 runtime-A、
+          runtime-B、位置、readiness 或 battle global。
+        - 五条 wrapper 的 exact gate / apply 桥为：
+          - `0x080254C4(actor)`：要求 `0x0803F000()!=0`、`0x0805C6D0(actor)!=0`、
+            当前 terrain 不在 `{0x0A,0x0F}`，从 actor 原坐标独立做 direction `1` 与
+            `0x0803F050()!=0 ? 6 : 2` 两次 `0x0803F7F0`，两者均不得返回 `0x0F`；
+            再用 actor 坐标调用 `0x0802D488`
+          - `0x080255E8(actor)`：要求 `0x0803F000()!=0`、`0x0805BD48(actor)==0`、
+            当前 terrain 为 `0x0A`；从原坐标独立做 direction `4` 与
+            `0x0803F050()!=0 ? 5 : 3`，两者均不得返回 `0x0F`；再调用 `0x0802D6A0`
+          - `0x08025738(actor)`：要求 `0x0803F000()!=0`、`0x0805BD48(actor)==0`、
+            actor 当前格 `0x0803DF44==0` 且 terrain 为 `0x0A`，并要求
+            `0x0804DB74(actor,0)` 返回非零；`0x0802D8A0` 返回零时原样失败，非零时
+            只消费一次 `rand(count)` 选择收集数组中的格
+          - `0x0802583C(actor)`：要求 `0x0803EEA8()!=0` 且
+            `0x0805BD6C(actor)==0`。`0x0805BD6C` 是 `0x0805BD18` 的逻辑反值，
+            因而这里接纳的是 materialized battle-side 非零，不是 side `0`；
+            `0x0803F000()!=0` 时还要求 actor 为骑兵或衝車。随后调用 `0x0802D2E4`；
+            衝車会把选中格按 `0x0803F050()!=0 ? 2 : 6` 再投影，最终 move cell 必须
+            满足 `0x0803DEA8==0`。非衝車没有这次投影，而 selector 本身只会返回
+            `0x0803DEA8!=0` 的格，因此会在最终检查原生失败，不得补救
+          - `0x08025968(actor,target)`：先调用 `0x0802DAB4`；`FF/FF` 原样失败；
+            再把选中候选按 `0x0803F050()!=0 ? 2 : 6` 投影，投影返回零时失败，
+            最终投影格才传给移动 executor
+        - 每条成功路径都先经 `0x08070924` 显示各自 preserved label，再调用同一个
+          `0x08030F44(destination_x,destination_y)`，并把其低 halfword 作为 wrapper
+          返回值。所有 gate、无候选、无 marker、无 capability、投影失败和 side 失败支
+          都直接返回 `0`，不显示 label、不调用 `0x08030F44`、不换候选、不进入 wait
+          fallback。除 `0x0802DAB4` 明示的 route-grid 改写外，wrapper 自己不拥有
+          runtime/global apply；位置、readiness、action-ended 与随后保留的 route-work
+          仍统一由已闭合的 `0x08030F44` movement tail 处理。
+        - ROM 证据锁定：
+          - 五条 wrapper body SHA-256 依次为
+            `f196b53769b526bd75262c16d29a508684a47234c142302fbc58dbc59acf7836`、
+            `d3243a73344b0790dacba6eb65d17cb60bb48cb0f9ae128d5980b921338d1c0e`、
+            `4d9e365a62408e3fdca5187de8aeccf0388bac78ad96614f14907df8451b6d5f`、
+            `f6240efe971f158c69b58ffd7d58c3e769f3b323325b07c53a08bab11dca01f7`、
+            `4cddfc9bb7280e42eedd375c54d08ef4b30f70272fd80198cfcd88102610ff3f`
+          - `0x0802CEFC..0x0802D028` SHA-256 =
+            `52a85166c0c49dcec37d32c453e0c8c2700931d5216d66f29f21d51ff4aee067`
+          - `0x0802D488..0x0802D604` SHA-256 =
+            `b43420e30250c7866b46fc1641a25bb064e271202cdb0f169871fd228ec37a21`
+          - `0x0802D8A0..0x0802D9BC` SHA-256 =
+            `6ba68796bb1c843d90b3085b43682d6c0ea8456e799994d1a87474cff05f6288`
+          - `0x0802DAB4..0x0802DF38` SHA-256 =
+            `bdba2a8e67c29452c2fa7553fb1f1a34637ddf67541385b2ba2f072eb092b0f1`
+          - callback literals 为 `0x0802D318 = 0x0802D281`、
+            `0x0802D6D4 = 0x0802D605`；route literals `0x0802DC00/0x0802DF14`
+            均为 `0x0200F03C`
+          - 最小 Unicorn probe 直接执行 `0x0802DAB4`：底板只开放 blocked cell index
+            `62=(2,3)` 与 accepted cell index `83=(3,4)`，route 初值均为 `0x1234`，
+            scorer 固定返回 `10`、`rand(3)=2`；结果为 `62:0x1234->0`、
+            `83:0x1234->22`、输出 `(3,4)`，score/RNG 各调用一次，直接证明写式为
+            `2*score+roll` 及 occupied reject 的零写入
+          - `battle_gameplay_audit.py` 的同组 focused fixture 固定了 sentinel、tie 两支、
+            vertical troop score、`y=0` 特例、marker/capability、side 反值、occupied actor
+            清零、height score、每格 RNG、route 覆盖和 pre-tail runtime/global 零写入。
+
         - non-siege direct-move gate 的确切来源是 `0x0803F000`、selected battle class、
           selected/target 当前格 terrain-low、target `0x0805BEA8` 与 `0x0200EFB0 <= 0x19`；
           `0x0805C470` 在这里仍是当前格 terrain-low getter，不是兵科。
@@ -20825,7 +20976,7 @@ GBA ROM instead of Python-side procedural shells.
   根调度只接受 scratch `0x0200EFBE`，不再寻找最近敌军。focused raw diff 固定
   runtime-B `+0x0A/+0x0B/+0x16/+0x1A` 写入、runtime-A/global 不变与 route-work
   保留；friend-side `0x08026EC4` 双角色 wrapper 也已接入，ROM-anchored battle
-  gameplay 当前为 `115/115`。escape `0x08025F30` 也已执行原生
+  gameplay 当前为 `116/116`。escape `0x08025F30` 也已执行原生
   `0x08023A4C -> 0x0200EFD0 -> 0x080259EC -> 0x08030F44` 链，不再使用压力目标
   距离或 readiness refresh。current-cell `0x080260CC` 也已执行原生 calm/wind row、
   六项完整扫描、入口 readiness 返回、二次投影、`0x08030F44` 和失败后的
@@ -20838,15 +20989,18 @@ GBA ROM instead of Python-side procedural shells.
   strict-first argmax，wrapper 按 `EFB8`、move-context、`12*trait` chance、
   `EFC8`、cell-effect、`EFB6/EFB7/F450` 顺序短路，成功后只把
   `FA3C/candidate` 桥接给 `0x0802975C`。玩家手动突击要求显式目标，不复用 COM
-  scorer 或生成默认目标。ROM-anchored battle gameplay 当前为 `115/115`。
-- 战场 COM 仍未整体闭合：其余攻击/计略 picker 和上层结束语义仍开放。无约束双单位
+  scorer 或生成默认目标。ROM-anchored battle gameplay 当前为 `116/116`。五个
+  precontact movement wrapper 及 selector 已接入 `0x08026BA0`，其 route-work、tie/RNG、
+  terrain/occupancy/special-map/no-path 与 `0x08030F44` ownership 见本章对应地址节。
+- 战场 COM 仍未整体闭合：通用 reachable-cell/route-work 的其余生命周期、撤退、
+  HCOM outer tail、决战 continuation 和上层结束语义仍开放。无约束双单位
   TOP/TOP Q09 的零攻击已由 `0x08025BC0` 原生敌邻接数最小化解释：守方从 `(3,2)`
   移到 `(4,2)` 后，后续由 `0x08027B3C` 待机；这不是 friend wrapper 或缺失攻击
   fallback。验证夹具现在显式物化 `0x0803E8EC` bitmap，并同步写入 exact current-city
   work `0x0200F3EC + 0x46..+0x61`，阻断守方五个空邻格并保留唯一敌占接触格，迫使
   selector 原生返回 `0xFF` 后进入既有攻击尾。当前命令用例
   `11/11`、scene actions `30`、attacks `1`、moves `1`、expected `6/6`，manifest
-  `af9c8be63ed45cf925c3aa08d8915900e64d7fdc84dc03a95905e826939a3e25`。
+  `23f2984010de6c931b6a36be1858cfd973e868a282230835b655eb8c7e55ccc9`。
 - `0x08022FA8` 的 post-precheck dispatch 已按 runtime-B battle class、
   current-work mode side 和 `selected == 0x0200EFBC` 三项精确分流；不再用
   linked-root identity 猜 TOP/ZAKO。root/五条 ladder 的完整 body、BL 与 direct

@@ -26,7 +26,7 @@
 
 ## 当前台账快照
 
-当前共有 `95` 个开放验收项、`32` 个已闭合验收项。它们覆盖全部**已知**缺口；其中“全 ROM 覆盖与未知边界
+当前共有 `92` 个开放验收项、`35` 个已闭合验收项。它们覆盖全部**已知**缺口；其中“全 ROM 覆盖与未知边界
 消除”的六项是完整性门禁，在它们归零以前，不把这份已知清单误称为已经数学穷尽 ROM。
 
 | 工作域 | 开放项 |
@@ -35,7 +35,7 @@
 | 年度、月度事件与玩家战略命令 | 13 |
 | 战争入口、战前与战后结算 | 6 |
 | 玩家战场行动与 local-war 状态机 | 6 |
-| 战场 COM | 10 |
+| 战场 COM | 7 |
 | 玩家可见事件日志 | 13 |
 | 通常与上级难度 | 4 |
 | UI、presenter、输入与 GBA 硬件副作用 | 12 |
@@ -252,10 +252,10 @@ owner、删除实现后遗留的过时 owner，都会使审计失败。当前基
 ### 移动、撤退和结束语义
 
 - [ ] 闭合 reachable-cell candidate construction 与 route-score work 的生产、消费和清理。
-- [ ] 逐项闭合 `0x080254C4/0x080255E8/0x08025738/0x0802583C/0x08025968`
+- [x] 逐项闭合 `0x080254C4/0x080255E8/0x08025738/0x0802583C/0x08025968`
   五个 precontact movement wrapper 及其 objective/distance/reachable-cell selector。
-- [ ] 固定上述移动家族对火、陷阱、门、墙、occupancy、特殊地形和无路径的原始分支。
-- [ ] 固定各移动 wrapper 自己的 destination tie-break 与 RNG；不得外推 `0x08025BC0`。
+- [x] 固定上述移动家族对火、陷阱、门、墙、occupancy、特殊地形和无路径的原始分支。
+- [x] 固定各移动 wrapper 自己的 destination tie-break 与 RNG；不得外推 `0x08025BC0`。
 - [ ] 闭合 `0x0802646C` 撤退资格、trigger、目标城市/无城市、成功/失败和 action 消耗。
 - [ ] 闭合无合法行动时的 wait、失败行动是否继续 ladder、以及 ROM 明确存在的 class 间
   fallback；不得自行补救。

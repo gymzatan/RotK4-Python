@@ -20595,6 +20595,14 @@ def _battle_ai_side_predicate_0805c68c(
     }
 
 
+def _battle_ai_materialized_side_0805bd18(officer: Any, unit: Any | None) -> int:
+    """Return the exact battle-class side used by 0x0805BD18/48/6C."""
+    battle_class = _battle_ai_battle_class_0805bc24(officer, unit)
+    if battle_class < 0:
+        raise ValueError('0x0805BD18 requires a materialized battle class')
+    return int(_battle_ai_side_from_mode_0803ff80(battle_class))
+
+
 def _battle_ai_escape_step_cost_080259ec(
     state: Any,
     battle: Any,
@@ -29692,7 +29700,10 @@ def _battle_ai_closest_cell_selector(
     selector_addr: int,
 ) -> dict[str, Any]:
     best_xy: tuple[int, int] | None = None
-    best_score = 0xFFFF
+    # 0x0802CEFC seeds its halfword minimum with 0x00FF, not 0xFFFF.
+    # A callback-approved cell whose distance is greater than 255 therefore
+    # cannot replace the sentinel; an exact 255 tie still consumes chance(50).
+    best_score = 0xFF
     rows: list[dict[str, Any]] = []
     for x, y in _battle_ai_template_zero_cells_081e3780(battle):
         accepted, detail = predicate(int(x), int(y))
@@ -29895,9 +29906,8 @@ def _battle_ai_move_for_hashigo_selector_0802d488(
 ) -> dict[str, Any]:
     ax, ay = _unit_xy(actor, actor_unit)
     low = _low_layer_for_battle(battle)
-    actor_side = _side_for_unit(battle, actor, actor_unit)
     best_xy: tuple[int, int] | None = None
-    best_score = 0xFFFF
+    best_score = 0xFF
     rows: list[dict[str, Any]] = []
     for x, y in _battle_ai_template_zero_cells_081e3780(battle):
         terrain = int(gba_battle_low_code_at(low, x, y)) & 0x0F
@@ -29911,9 +29921,14 @@ def _battle_ai_move_for_hashigo_selector_0802d488(
         vertical_enemy_id = 0xFFFF
         for scan_y in range(int(y), 0, -1):
             found, found_unit = _battle_ai_occupant_at_0803df98(state, battle, x, scan_y)
-            if found is not None and _side_for_unit(battle, found, found_unit) != actor_side:
+            if found is not None and int(_battle_ai_side_predicate_0805c68c(
+                actor,
+                actor_unit,
+                found,
+                found_unit,
+            )['return_value']) != 0:
                 vertical_enemy_id = int(getattr(found, 'id', 0xFFFF))
-                score += max(0, _troops(found, found_unit)) // 100
+                score = (int(score) + (max(0, _troops(found, found_unit)) // 100)) & 0xFFFF
                 break
         row['vertical_enemy_0802d3fc'] = int(vertical_enemy_id)
         row['score'] = int(score)
@@ -30014,7 +30029,9 @@ def _battle_ai_move_for_touseki_selector_0802dab4(
     for x, y in _battle_ai_template_zero_cells_081e3780(battle):
         index = int(y) * GBA_BATTLE_WIDTH + int(x)
         terrain = int(gba_battle_low_code_at(low, x, y)) & 0x0F
-        occupant, _unit = _battle_ai_occupant_at_0803df98(state, battle, x, y, excluding=int(getattr(actor, 'id', -1)))
+        # 0x0802DAB4 calls 0x0803E028 directly.  The selected actor therefore
+        # blocks its own current cell just like every other deployed unit.
+        occupant, _unit = _battle_ai_occupant_at_0803df98(state, battle, x, y)
         cell_bit = _battle_ai_cell_bitmap_probe_0803e8ec(battle, x, y)
         row: dict[str, Any] = {
             'x': int(x),
@@ -30050,7 +30067,9 @@ def _battle_ai_move_for_touseki_selector_0802dab4(
             rows.append(row)
             continue
         roll = int(rng.rand(3))
-        route[index] = int(route[index]) | (roll * 2)
+        # The ROM clears the old 0x0200F03C halfword and overwrites it with
+        # 2 * score + rand(3); it does not preserve/OR the prior route cost.
+        route[index] = ((int(score_u8) << 1) + int(roll)) & 0xFFFF
         row['rng_mod_3_08071500'] = int(roll)
         row['route_score_after'] = int(route[index])
         row['accepted'] = True
@@ -30146,10 +30165,11 @@ def _try_battle_ai_precontact_move_080255e8(
     p1 = gba_battle_project_neighbor(low, ax, ay, 4, mode=1)
     p2_dir = 5 if _battle_siege_side_gate_0803f050(battle) != 0 else 3
     p2 = gba_battle_project_neighbor(low, ax, ay, p2_dir, mode=1)
+    actor_side = _battle_ai_materialized_side_0805bd18(actor, actor_unit)
     gate = {
         'function_addr': 0x080255E8,
         'special_gate_0803f000': int(_battle_ai_special_terrain_global_gate_0803f000(battle)),
-        'actor_side_0805bd48': int(_side_for_unit(battle, actor, actor_unit)),
+        'actor_side_0805bd48': int(actor_side),
         'current_terrain_lo': int(terrain),
         'projection_dir4': dict(p1),
         'projection_side_dir': dict(p2),
@@ -30190,9 +30210,10 @@ def _try_battle_ai_precontact_move_08025738(
 ) -> bool:
     ax, ay = _unit_xy(actor, actor_unit)
     low = _low_layer_for_battle(battle)
+    actor_side = _battle_ai_materialized_side_0805bd18(actor, actor_unit)
     allowed = (
         _battle_ai_special_terrain_global_gate_0803f000(battle) != 0
-        and _side_for_unit(battle, actor, actor_unit) == 0
+        and int(actor_side) == 0
         and not _battle_ai_raw_marker_0803df44(battle, ax, ay)
         and (int(gba_battle_low_code_at(low, ax, ay)) & 0x0F) == 0x0A
     )
@@ -30237,7 +30258,10 @@ def _try_battle_ai_precontact_move_0802583c(
     ladder_name: str,
     ladder_addr: int,
 ) -> bool:
-    if _battle_ai_gate_state_0803eea8(battle) == 0 or _side_for_unit(battle, actor, actor_unit) != 0:
+    # 0x0805BD6C is the logical inverse of 0x0805BD18.  Native success requires
+    # 0x0805BD6C(actor) == 0, i.e. the materialized battle side is non-zero.
+    actor_side = _battle_ai_materialized_side_0805bd18(actor, actor_unit)
+    if _battle_ai_gate_state_0803eea8(battle) == 0 or int(actor_side) == 0:
         return False
     if _battle_ai_special_terrain_global_gate_0803f000(battle) != 0 and not (
         _battle_ai_cavalry_gate_0805ba64(actor, actor_unit)

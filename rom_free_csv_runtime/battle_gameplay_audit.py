@@ -924,6 +924,20 @@ GBA_BATTLE_MOVE_CONTACT_ROM_BODY_SHA256 = {
     "08025738_moveforrakuseki": (0x08025738, 0x0802583C, "4d9e365a62408e3fdca5187de8aeccf0388bac78ad96614f14907df8451b6d5f"),
     "0802583C_moveformonatk": (0x0802583C, 0x08025968, "f6240efe971f158c69b58ffd7d58c3e769f3b323325b07c53a08bab11dca01f7"),
     "08025968_movefortouseki": (0x08025968, 0x080259EC, "4cddfc9bb7280e42eedd375c54d08ef4b30f70272fd80198cfcd88102610ff3f"),
+    "0802CEFC_closest_cell_selector": (0x0802CEFC, 0x0802D028, "52a85166c0c49dcec37d32c453e0c8c2700931d5216d66f29f21d51ff4aee067"),
+    "0802D280_mon_contact_callback": (0x0802D280, 0x0802D2E4, "a386a42aa6eaac97ac9373b4a001ff94d6a6cfd104561092105bd6cc05ef5b2d"),
+    "0802D2E4_mon_contact_selector": (0x0802D2E4, 0x0802D31C, "d404cb98c2d6009f839f93289478400e31ccd3ddd53101d402049a63bbb5efe8"),
+    "0802D388_hashigo_cell_callback": (0x0802D388, 0x0802D3FC, "d0752b8105abe31bd6fbd54b7a781fc3f098770a65221c5162249573e7a82dba"),
+    "0802D3FC_hashigo_vertical_enemy": (0x0802D3FC, 0x0802D488, "fca12346d290f8f5e425f986f5a91ad2efbcc46d3022e6a7975181aa0c6e952a"),
+    "0802D488_hashigo_selector": (0x0802D488, 0x0802D604, "b43420e30250c7866b46fc1641a25bb064e271202cdb0f169871fd228ec37a21"),
+    "0802D604_hashigo2_cell_callback": (0x0802D604, 0x0802D6A0, "9420e17447e3bc56c80c501a8116b8996aff7b4392ea8ee812c9ae6ed6ddf083"),
+    "0802D6A0_hashigo2_selector": (0x0802D6A0, 0x0802D6D8, "90a6517f50e74f04464909499df28ec4bd097364700c6fe2226065a101a6b2fc"),
+    "0802D8A0_rakuseki_cell_collector": (0x0802D8A0, 0x0802D9BC, "6ba68796bb1c843d90b3085b43682d6c0ea8456e799994d1a87474cff05f6288"),
+    "0802D9BC_touseki_distance_score": (0x0802D9BC, 0x0802DA78, "761b3762ac62a17f70f47954f8b5958a1eacec4dc087f034a5fdf67c319f0d2d"),
+    "0802DA78_touseki_terrain_predicate": (0x0802DA78, 0x0802DAB4, "3a8de96a3654af3c706c5eba32419e8bb6938f71fe5bb479119a8b33ca5767d9"),
+    "0802DAB4_touseki_selector": (0x0802DAB4, 0x0802DF38, "bdba2a8e67c29452c2fa7553fb1f1a34637ddf67541385b2ba2f072eb092b0f1"),
+    "0803F3A0_height_delta": (0x0803F3A0, 0x0803F428, "50f08a87af556289e287e2beb382bc137cc56339ecae1ed42343823564c2aa3c"),
+    "0805BD18_side_wrapper_family": (0x0805BD18, 0x0805BD98, "536084f67e9719195d54841f557eed1d405672a6390f109ebbd3c0d68c12b4f7"),
     "080259EC_escape_step_cost": (0x080259EC, 0x08025BC0, "21ebb7ff0fe3d7977829b8ea7cdee599922e89b2a8108f216a34622529248fb8"),
     "08025BC0_move_to_contact_selector": (0x08025BC0, 0x08025F30, "6eb89b746a881ccd8cb910f28197bd876c3f2dabeecb21f092a7ce1a6a1fb59e"),
     "08025F30_move_to_escape_full": (0x08025F30, 0x080260CC, "f8737562c7bb5ba63b7ac052509427384b242deacdcd3825bf7bb0edcdd3317b"),
@@ -982,6 +996,44 @@ GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
     ),
     0x08024A5C: ((0x08024A86, 0x0803FF80), (0x08024AB4, 0x08023B54)),
     0x08024ACC: ((0x08024AF0, 0x08023B54),),
+    0x080254C4: (
+        (0x080254D4, 0x0805C470), (0x080254E8, 0x0805A780),
+        (0x0802550E, 0x0803F7F0), (0x0802551E, 0x0803F050),
+        (0x08025534, 0x0803F7F0), (0x0802553C, 0x0803F000),
+        (0x0802554E, 0x0805C6D0), (0x08025586, 0x0805A738),
+        (0x08025594, 0x0805A75C), (0x080255A6, 0x0802D488),
+        (0x080255BC, 0x08070924), (0x080255CE, 0x08030F44),
+    ),
+    0x080255E8: (
+        (0x08025602, 0x0805A780), (0x08025624, 0x0805C470),
+        (0x08025640, 0x0803F7F0), (0x08025660, 0x0803F050),
+        (0x08025676, 0x0803F7F0), (0x08025686, 0x0803F000),
+        (0x08025698, 0x0805BD48), (0x080256D8, 0x0805A738),
+        (0x080256E8, 0x0805A75C), (0x080256F6, 0x0802D6A0),
+        (0x0802570A, 0x08070924), (0x08025718, 0x08030F44),
+    ),
+    0x08025738: (
+        (0x08025748, 0x0805C470), (0x08025758, 0x0805A780),
+        (0x0802575C, 0x0803F000), (0x0802576E, 0x0805BD48),
+        (0x08025784, 0x0803DF44), (0x080257A6, 0x0804DB74),
+        (0x080257BE, 0x0802D8A0), (0x080257DA, 0x08071500),
+        (0x08025814, 0x08070924), (0x08025822, 0x08030F44),
+    ),
+    0x0802583C: (
+        (0x0802584C, 0x0805C470), (0x08025854, 0x0803EEA8),
+        (0x08025866, 0x0805BD6C), (0x08025878, 0x0803F000),
+        (0x0802588A, 0x0805BA64), (0x0802589C, 0x0805BB14),
+        (0x080258B2, 0x0805A738), (0x080258C2, 0x0805A75C),
+        (0x080258DC, 0x0802D2E4), (0x080258F2, 0x0805BB14),
+        (0x08025906, 0x0803F050), (0x0802591C, 0x0803F7F0),
+        (0x0802592E, 0x0803DEA8), (0x08025942, 0x08070924),
+        (0x08025950, 0x08030F44),
+    ),
+    0x08025968: (
+        (0x08025986, 0x0802DAB4), (0x0802599A, 0x0803F050),
+        (0x080259B0, 0x0803F7B8), (0x080259C4, 0x08070924),
+        (0x080259D2, 0x08030F44),
+    ),
     0x080259EC: (
         (0x08025A32, 0x0803F7B8), (0x08025A4A, 0x0805A738),
         (0x08025A62, 0x0805A75C), (0x08025A86, 0x0803E8EC),
@@ -1090,6 +1142,49 @@ GBA_BATTLE_MOVE_CONTACT_BL_CALLS = {
         (0x0802AACA, 0x08071278), (0x0802AADE, 0x0805B380),
         (0x0802AAEC, 0x0805B380), (0x0802AAF6, 0x08071278),
     ),
+    0x0802CEFC: (
+        (0x0802CF78, 0x080CBB38), (0x0802CF98, 0x0802CA2C),
+        (0x0802CFC4, 0x08071468),
+    ),
+    0x0802D280: (
+        (0x0802D29E, 0x0803E028), (0x0802D2B4, 0x0803E8EC),
+        (0x0802D2CA, 0x0803DEA8),
+    ),
+    0x0802D2E4: ((0x0802D30C, 0x0802CEFC),),
+    0x0802D388: ((0x0802D3B8, 0x0803EC88), (0x0802D3DE, 0x0803F7F0)),
+    0x0802D3FC: ((0x0802D432, 0x0803DF98), (0x0802D44C, 0x0805C68C)),
+    0x0802D488: (
+        (0x0802D504, 0x0802D388), (0x0802D524, 0x0802CA2C),
+        (0x0802D53C, 0x0802D3FC), (0x0802D55A, 0x0805ACF8),
+        (0x0802D56A, 0x080CBFB0), (0x0802D598, 0x08071468),
+    ),
+    0x0802D604: (
+        (0x0802D63A, 0x0803ED08), (0x0802D652, 0x0803F7F0),
+        (0x0802D670, 0x0803ED08), (0x0802D682, 0x0803F7F0),
+    ),
+    0x0802D6A0: ((0x0802D6C8, 0x0802CEFC),),
+    0x0802D8A0: (
+        (0x0802D8B2, 0x0803F000), (0x0802D918, 0x0803DF44),
+        (0x0802D932, 0x0803E028),
+    ),
+    0x0802D9BC: ((0x0802D9EE, 0x0802CA2C), (0x0802DA22, 0x0803F3A0)),
+    0x0802DA78: (),
+    0x0802DAB4: (
+        (0x0802DAD2, 0x0805C470), (0x0802DAE8, 0x0805A780),
+        (0x0802DB4C, 0x0803F050), (0x0802DBB0, 0x0803EC88),
+        (0x0802DBC8, 0x0802DA78), (0x0802DC12, 0x0803E028),
+        (0x0802DC2C, 0x0803E8EC), (0x0802DCAA, 0x0802D9BC),
+        (0x0802DD2E, 0x0803F7B8), (0x0802DD76, 0x0803EC88),
+        (0x0802DD8E, 0x0802DA78), (0x0802DDD2, 0x08071500),
+    ),
+    0x0803F3A0: (
+        (0x0803F3EE, 0x0803EDA0), (0x0803F400, 0x0803EDA0),
+        (0x0803F40A, 0x0802C9E0),
+    ),
+    0x0805BD18: (
+        (0x0805BD28, 0x0805BC24), (0x0805BD32, 0x0803FF80),
+        (0x0805BD58, 0x0805BD18), (0x0805BD7C, 0x0805BD18),
+    ),
     0x0804E00C: (
         (0x0804E034, 0x0805BB40), (0x0804E04C, 0x0803EC88),
         (0x0804E086, 0x0805A738), (0x0804E094, 0x0805A75C),
@@ -1119,6 +1214,32 @@ GBA_BATTLE_MOVE_SELECTOR_DIRECT_CALLERS = (
     0x08026A20,
     0x08026E82,
     0x0802705C,
+)
+
+GBA_BATTLE_PRECONTACT_DIRECT_CALLERS = {
+    0x080254C4: (0x08026D1E,),
+    0x080255E8: (0x08026CE6,),
+    0x08025738: (0x08026D02,),
+    0x0802583C: (0x08026D3A,),
+    0x08025968: (0x08026BD6,),
+    0x0802D2E4: (0x080258DC,),
+    0x0802D488: (0x080255A6,),
+    0x0802D6A0: (0x080256F6,),
+    0x0802D8A0: (0x080257BE,),
+    0x0802D9BC: (0x0802DCAA,),
+    0x0802DAB4: (0x08025986,),
+}
+
+GBA_BATTLE_PRECONTACT_LITERAL_WORDS = (
+    (0x0802CF40, 0x081E3780),
+    (0x0802D318, 0x0802D281),
+    (0x0802D4CC, 0x081E3780),
+    (0x0802D6D4, 0x0802D605),
+    (0x0802D8E0, 0x081E3780),
+    (0x0802DB78, 0x081E3780),
+    (0x0802DC00, 0x0200F03C),
+    (0x0802DE70, 0x081E3780),
+    (0x0802DF14, 0x0200F03C),
 )
 
 GBA_BATTLE_DUEL_AUTO_DIRECT_CALLERS = {
@@ -2828,6 +2949,11 @@ def audit_battle_com_rom_function_anchors() -> None:
         0x08024984: 0x08024A5C,
         0x08024A5C: 0x08024ACC,
         0x08024ACC: 0x08024B18,
+        0x080254C4: 0x080255E8,
+        0x080255E8: 0x08025738,
+        0x08025738: 0x0802583C,
+        0x0802583C: 0x08025968,
+        0x08025968: 0x080259EC,
         0x080259EC: 0x08025BC0,
         0x08025BC0: 0x08025F30,
         0x08025F30: 0x080260CC,
@@ -2840,6 +2966,20 @@ def audit_battle_com_rom_function_anchors() -> None:
         0x08026BA0: 0x08026EC4,
         0x08026EC4: 0x0802709C,
         0x0802AA98: 0x0802AB38,
+        0x0802CEFC: 0x0802D028,
+        0x0802D280: 0x0802D2E4,
+        0x0802D2E4: 0x0802D31C,
+        0x0802D388: 0x0802D3FC,
+        0x0802D3FC: 0x0802D488,
+        0x0802D488: 0x0802D604,
+        0x0802D604: 0x0802D6A0,
+        0x0802D6A0: 0x0802D6D8,
+        0x0802D8A0: 0x0802D9BC,
+        0x0802D9BC: 0x0802DA78,
+        0x0802DA78: 0x0802DAB4,
+        0x0802DAB4: 0x0802DF38,
+        0x0803F3A0: 0x0803F428,
+        0x0805BD18: 0x0805BD98,
         0x0804E00C: 0x0804E200,
         0x0804E200: 0x0804E304,
     }
@@ -2859,6 +2999,28 @@ def audit_battle_com_rom_function_anchors() -> None:
             "0x08025BC0 move-selector direct callers mismatch: "
             f"{tuple(move_selector_callers)} != {GBA_BATTLE_MOVE_SELECTOR_DIRECT_CALLERS}"
         )
+    precontact_callers: dict[int, list[int]] = {
+        target: [] for target in GBA_BATTLE_PRECONTACT_DIRECT_CALLERS
+    }
+    for call_site in range(GBA_ROM_BASE, GBA_ROM_BASE + len(rom) - 2, 2):
+        target = _thumb_bl_target(rom, call_site)
+        if target in precontact_callers:
+            precontact_callers[target].append(int(call_site))
+    for target, expected_callers in GBA_BATTLE_PRECONTACT_DIRECT_CALLERS.items():
+        actual_callers = tuple(precontact_callers[target])
+        if actual_callers != expected_callers:
+            raise AssertionError(
+                f"0x{target:08X} precontact direct callers mismatch: "
+                f"{actual_callers} != {expected_callers}"
+            )
+    for literal_addr, expected_value in GBA_BATTLE_PRECONTACT_LITERAL_WORDS:
+        offset = int(literal_addr) - GBA_ROM_BASE
+        actual_value = int.from_bytes(rom[offset:offset + 4], 'little')
+        if actual_value != int(expected_value):
+            raise AssertionError(
+                f"0x{literal_addr:08X} precontact literal mismatch: "
+                f"0x{actual_value:08X} != 0x{int(expected_value):08X}"
+            )
     duel_auto_callers: dict[int, list[int]] = {
         target: [] for target in GBA_BATTLE_DUEL_AUTO_DIRECT_CALLERS
     }
@@ -12286,6 +12448,387 @@ def audit_root_precheck_self_preservation_escape() -> None:
         or not bool(detail.get("pressure_is_logging_metadata_not_08025f30_input", False))
     ):
         raise AssertionError(f"self-preservation did not expose the exact 0x08025F30 route/apply bridge\n{detail}")
+
+
+def audit_battle_ai_precontact_movement_group_080254c4_0802dab4() -> None:
+    def set_map_state(
+        fx: BattleFixture,
+        *,
+        mode_flag: int = 0,
+        map_class: int = 3,
+        gate_state: int = 1,
+    ) -> None:
+        raw = bytearray(bytes(fx.battle.gba_current_city_work_raw))
+        if len(raw) != 0x64:
+            raise AssertionError('precontact current-city-work fixture is truncated')
+        raw[0x0C] = int(map_class) & 0xFF
+        raw[0x10] = int(mode_flag) & 0xFF
+        raw[0x11] = int(gate_state) & 0xFF
+        fx.battle.gba_current_city_work_raw = bytes(raw)
+        fx.battle.terrain_map_class = int(map_class) & 0xFF
+        fx.battle.terrain_mode_flag = int(mode_flag) & 0xFF
+        fx.battle.gate_state_0200f3ec11 = int(gate_state) & 0xFF
+
+    def reset_layers(fx: BattleFixture, low_tag: int = 1) -> None:
+        fx.battle.terrain_low_layer = bytes([int(low_tag) & 0x0F] * GBA_BATTLE_CELL_COUNT)
+        fx.battle.terrain_high_layer = bytes(GBA_BATTLE_CELL_COUNT)
+        fx.battle.terrain_raw_layer = bytes(GBA_BATTLE_CELL_COUNT)
+        fx.battle.battle_cell_bitmap = bytes((GBA_BATTLE_CELL_COUNT + 7) // 8)
+
+    def set_template(fx: BattleFixture, cells: tuple[tuple[int, int], ...]) -> None:
+        raw = bytearray(b'\x01\x00' * GBA_BATTLE_CELL_COUNT)
+        for x, y in cells:
+            index = gba_battle_cell_index(int(x), int(y))
+            raw[index * 2:index * 2 + 2] = b'\x00\x00'
+        fx.battle.fixed_deployment_template = bytes(raw)
+
+    def find_projectable_cell(
+        fx: BattleFixture,
+        direction: int,
+        *,
+        wanted_distance_from: tuple[int, int] | None = None,
+        wanted_distance: int | None = None,
+        excluded: set[tuple[int, int]] | None = None,
+        min_y: int = 0,
+    ) -> tuple[tuple[int, int], tuple[int, int]]:
+        blocked = set(excluded or set())
+        low = _low_layer(fx.battle)
+        for y in range(max(0, int(min_y)), battle_loop_module.GBA_BATTLE_HEIGHT):
+            for x in range(battle_loop_module.GBA_BATTLE_WIDTH):
+                if (x, y) in blocked or not battle_loop_module.gba_battle_route_valid_cell(x, y):
+                    continue
+                if wanted_distance_from is not None and wanted_distance is not None:
+                    if int(gba_battle_hex_distance(x, y, *wanted_distance_from)) != int(wanted_distance):
+                        continue
+                projected = gba_battle_project_neighbor(low, x, y, int(direction), mode=0)
+                if not bool(projected.get('ok', False)):
+                    continue
+                projected_xy = (int(projected['x']), int(projected['y']))
+                if projected_xy in blocked:
+                    continue
+                return (int(x), int(y)), projected_xy
+        raise AssertionError(f'no projectable precontact cell for direction {direction}')
+
+    # 0x0802CEFC seeds the best score/output sentinels with 0x00FF, scans the
+    # 0x081E3780 zero cells in row-major order, and consumes chance(50) only on
+    # an equal score.  A passing tie replaces; a failing tie keeps the first.
+    tie_fx = _new_fixture()
+    reset_layers(tie_fx)
+    origin = (8, 5)
+    tie_cells = tuple(sorted(_neighbor_cells(tie_fx.battle, *origin)[:2], key=lambda cell: (cell[1], cell[0])))
+    if len(tie_cells) != 2:
+        raise AssertionError('precontact closest-selector fixture has fewer than two tied cells')
+    set_template(tie_fx, tie_cells)
+    original_rng = battle_loop_module.rng
+    try:
+        pass_rng = _SeqRng((49,))
+        battle_loop_module.rng = pass_rng
+        tie_pass = battle_loop_module._battle_ai_closest_cell_selector(
+            tie_fx.battle,
+            origin[0],
+            origin[1],
+            lambda _x, _y: (True, {}),
+            selector_addr=0x0802CEFC,
+        )
+        fail_rng = _SeqRng((50,))
+        battle_loop_module.rng = fail_rng
+        tie_fail = battle_loop_module._battle_ai_closest_cell_selector(
+            tie_fx.battle,
+            origin[0],
+            origin[1],
+            lambda _x, _y: (True, {}),
+            selector_addr=0x0802CEFC,
+        )
+        set_template(tie_fx, ())
+        empty = battle_loop_module._battle_ai_closest_cell_selector(
+            tie_fx.battle,
+            origin[0],
+            origin[1],
+            lambda _x, _y: (True, {}),
+            selector_addr=0x0802CEFC,
+        )
+    finally:
+        battle_loop_module.rng = original_rng
+    if (
+        (int(tie_pass['selected_x']), int(tie_pass['selected_y'])) != tie_cells[1]
+        or (int(tie_fail['selected_x']), int(tie_fail['selected_y'])) != tie_cells[0]
+        or pass_rng._index != 1
+        or fail_rng._index != 1
+        or bool(empty['selected'])
+        or int(empty['best_score']) != 0xFF
+    ):
+        raise AssertionError(
+            f'0x0802CEFC sentinel/tie mismatch: pass={tie_pass} fail={tie_fail} empty={empty}'
+        )
+
+    move_calls: list[dict[str, Any]] = []
+    move_stub_return = {'value': True}
+
+    def record_move_stub(*args: Any, **kwargs: Any) -> bool:
+        move_calls.append({
+            'actor_id': int(getattr(args[2], 'id', -1)),
+            'target_x': int(args[7]),
+            'target_y': int(args[8]),
+            **dict(kwargs),
+        })
+        return bool(move_stub_return['value'])
+
+    original_record = battle_loop_module._record_battle_ai_auto_move_08030f44
+    battle_loop_module._record_battle_ai_auto_move_08030f44 = record_move_stub
+    try:
+        # 0x080254C4 -> 0x0802D488: terrain/projection gates, exact vertical
+        # opposite-side troop/100 term, selected cell, and no-cell failure.
+        hashigo_fx = _new_fixture()
+        set_map_state(hashigo_fx)
+        reset_layers(hashigo_fx)
+        _place_unit(hashigo_fx.state, hashigo_fx.actor, hashigo_fx.actor_unit, 2, 5, troops=700, unit_type=0)
+        (hx, hy), hproj = find_projectable_cell(
+            hashigo_fx,
+            1,
+            excluded={(2, 5)},
+            min_y=4,
+        )
+        enemy_y = max(1, hy - 2)
+        if enemy_y == hy:
+            raise AssertionError('hashigo vertical-enemy fixture collapsed onto candidate')
+        _place_unit(hashigo_fx.state, hashigo_fx.target, hashigo_fx.target_unit, hx, enemy_y, troops=700, unit_type=1)
+        _set_low_tag(hashigo_fx.battle, hproj[0], hproj[1], 0x0C)
+        set_template(hashigo_fx, ((hx, hy),))
+        before_calls = len(move_calls)
+        moved_hashigo = battle_loop_module._try_battle_ai_precontact_move_080254c4(
+            hashigo_fx.state,
+            hashigo_fx.battle,
+            hashigo_fx.actor,
+            hashigo_fx.actor_unit,
+            0,
+            1,
+            [],
+            ladder_name='fixture',
+            ladder_addr=0x08026BA0,
+        )
+        if not moved_hashigo or len(move_calls) != before_calls + 1:
+            raise AssertionError('0x080254C4 did not reach the shared move tail')
+        hashigo_call = move_calls[-1]
+        hashigo_selector = dict(dict(hashigo_call['selector_detail'])['selector_0802d488'])
+        expected_hashigo_score = int(gba_battle_hex_distance(2, 5, hx, hy)) + 7
+        if (
+            (int(hashigo_call['target_x']), int(hashigo_call['target_y'])) != (hx, hy)
+            or int(hashigo_selector['best_score']) != expected_hashigo_score
+            or int(dict(hashigo_selector['scan_rows'][0])['vertical_enemy_0802d3fc']) != int(hashigo_fx.target.id)
+        ):
+            raise AssertionError(f'0x0802D488 objective/score mismatch: {hashigo_call}')
+        move_stub_return['value'] = False
+        failed_tail_calls = len(move_calls)
+        failed_tail = battle_loop_module._try_battle_ai_precontact_move_080254c4(
+            hashigo_fx.state,
+            hashigo_fx.battle,
+            hashigo_fx.actor,
+            hashigo_fx.actor_unit,
+            0,
+            1,
+            [],
+            ladder_name='fixture',
+            ladder_addr=0x08026BA0,
+        )
+        move_stub_return['value'] = True
+        if failed_tail or len(move_calls) != failed_tail_calls + 1:
+            raise AssertionError('0x080254C4 did not propagate the shared 0x08030F44 zero return')
+        set_template(hashigo_fx, ())
+        no_cell_calls = len(move_calls)
+        no_hashigo = battle_loop_module._try_battle_ai_precontact_move_080254c4(
+            hashigo_fx.state,
+            hashigo_fx.battle,
+            hashigo_fx.actor,
+            hashigo_fx.actor_unit,
+            0,
+            1,
+            [],
+            ladder_name='fixture',
+            ladder_addr=0x08026BA0,
+        )
+        if no_hashigo or len(move_calls) != no_cell_calls:
+            raise AssertionError('0x080254C4 invented a move when 0x0802D488 returned FF/FF')
+
+        # 0x080255E8 -> 0x0802D6A0: side zero, current terrain A, and the y=0
+        # terrain-F callback special case.
+        hashigo2_fx = _new_fixture()
+        set_map_state(hashigo2_fx)
+        reset_layers(hashigo2_fx)
+        _place_unit(hashigo2_fx.state, hashigo2_fx.actor, hashigo2_fx.actor_unit, 5, 5, troops=700, unit_type=0)
+        _set_low_tag(hashigo2_fx.battle, 5, 5, 0x0A)
+        hashigo2_cell = (10, 0)
+        _set_low_tag(hashigo2_fx.battle, *hashigo2_cell, 0x0F)
+        set_template(hashigo2_fx, (hashigo2_cell,))
+        if not battle_loop_module._try_battle_ai_precontact_move_080255e8(
+            hashigo2_fx.state,
+            hashigo2_fx.battle,
+            hashigo2_fx.actor,
+            hashigo2_fx.actor_unit,
+            0,
+            1,
+            [],
+            ladder_name='fixture',
+            ladder_addr=0x08026BA0,
+        ):
+            raise AssertionError('0x080255E8 y=0 terrain-F selector path failed')
+        if (int(move_calls[-1]['target_x']), int(move_calls[-1]['target_y'])) != hashigo2_cell:
+            raise AssertionError(f'0x0802D6A0 selected the wrong y=0 cell: {move_calls[-1]}')
+
+        # 0x08025738 -> 0x0802D8A0: capability index 4, raw marker B,
+        # unoccupied-cell collection, rand(count), and shared move tail.
+        rock_fx = _new_fixture()
+        set_map_state(rock_fx)
+        reset_layers(rock_fx)
+        _place_unit(rock_fx.state, rock_fx.actor, rock_fx.actor_unit, 4, 5, troops=700, unit_type=0)
+        _set_low_tag(rock_fx.battle, 4, 5, 0x0A)
+        rock_fx.actor.gba_runtime_a_capability_flags = 1 << 17
+        rock_cell = (12, 4)
+        raw_layer = bytearray(bytes(rock_fx.battle.terrain_raw_layer))
+        raw_layer[gba_battle_cell_index(*rock_cell)] = 0x0B
+        rock_fx.battle.terrain_raw_layer = bytes(raw_layer)
+        set_template(rock_fx, (rock_cell,))
+        rock_rng = _SeqRng((0,))
+        battle_loop_module.rng = rock_rng
+        if not battle_loop_module._try_battle_ai_precontact_move_08025738(
+            rock_fx.state,
+            rock_fx.battle,
+            rock_fx.actor,
+            rock_fx.actor_unit,
+            0,
+            1,
+            [],
+            ladder_name='fixture',
+            ladder_addr=0x08026BA0,
+        ):
+            raise AssertionError('0x08025738 marker/capability path failed')
+        if (
+            (int(move_calls[-1]['target_x']), int(move_calls[-1]['target_y'])) != rock_cell
+            or rock_rng._index != 1
+            or int(dict(move_calls[-1]['selector_detail'])['random_index_08071500']) != 0
+        ):
+            raise AssertionError(f'0x0802D8A0/rand(count) mismatch: {move_calls[-1]}')
+        battle_loop_module.rng = original_rng
+
+        # 0x0802583C uses 0x0805BD6C(actor)==0, hence only materialized side 1.
+        # A ram first selects an empty contact cell A and then projects away from
+        # it; the projected non-contact cell is the actual move target.
+        mon_fx = _new_fixture()
+        set_map_state(mon_fx, gate_state=1)
+        reset_layers(mon_fx)
+        _place_unit(mon_fx.state, mon_fx.actor, mon_fx.actor_unit, 3, 5, troops=700, unit_type=5)
+        _place_unit(mon_fx.state, mon_fx.target, mon_fx.target_unit, 15, 5, troops=700, unit_type=5)
+        mon_dir = 2 if battle_loop_module._battle_siege_side_gate_0803f050(mon_fx.battle) != 0 else 6
+        mon_cell, mon_projected = find_projectable_cell(
+            mon_fx,
+            mon_dir,
+            excluded={(3, 5), (15, 5)},
+        )
+        _set_low_tag(mon_fx.battle, *mon_cell, 0x0A)
+        _set_low_tag(mon_fx.battle, *mon_projected, 1)
+        set_template(mon_fx, (mon_cell,))
+        side0_calls = len(move_calls)
+        side0_result = battle_loop_module._try_battle_ai_precontact_move_0802583c(
+            mon_fx.state,
+            mon_fx.battle,
+            mon_fx.actor,
+            mon_fx.actor_unit,
+            0,
+            1,
+            [],
+            ladder_name='fixture',
+            ladder_addr=0x08026BA0,
+        )
+        if side0_result or len(move_calls) != side0_calls:
+            raise AssertionError('0x0802583C incorrectly accepted 0x0805BD18 side 0')
+        side1_result = battle_loop_module._try_battle_ai_precontact_move_0802583c(
+            mon_fx.state,
+            mon_fx.battle,
+            mon_fx.target,
+            mon_fx.target_unit,
+            1,
+            1,
+            [],
+            ladder_name='fixture',
+            ladder_addr=0x08026BA0,
+        )
+        if (
+            not side1_result
+            or (int(move_calls[-1]['target_x']), int(move_calls[-1]['target_y'])) != mon_projected
+        ):
+            raise AssertionError(f'0x0802583C side-1 ram projection mismatch: {move_calls[-1] if move_calls else None}')
+
+        # 0x08025968 -> 0x0802DAB4: the actor's occupied cell is zeroed, the
+        # accepted route halfword is overwritten with 2*score+rand(3), the
+        # target-A height score is distance^2+height_delta^2, and only the final
+        # projection is passed to 0x08030F44.  No runtime/global mirror belongs
+        # to the selector itself; only 0x0200F03C changes before the shared tail.
+        cat_fx = _new_fixture()
+        set_map_state(cat_fx)
+        reset_layers(cat_fx)
+        _place_unit(cat_fx.state, cat_fx.actor, cat_fx.actor_unit, 2, 5, troops=700, unit_type=6)
+        _place_unit(cat_fx.state, cat_fx.target, cat_fx.target_unit, 8, 5, troops=700, unit_type=1)
+        _set_low_tag(cat_fx.battle, 8, 5, 0x0A)
+        cat_dir = 2 if battle_loop_module._battle_siege_side_gate_0803f050(cat_fx.battle) != 0 else 6
+        cat_cell, cat_projected = find_projectable_cell(
+            cat_fx,
+            cat_dir,
+            wanted_distance_from=(8, 5),
+            wanted_distance=3,
+            excluded={(2, 5), (8, 5)},
+        )
+        _set_low_tag(cat_fx.battle, *cat_cell, 1)
+        _set_low_tag(cat_fx.battle, *cat_projected, 1)
+        _set_high_metric(cat_fx.battle, 8, 5, 0)
+        _set_high_metric(cat_fx.battle, *cat_cell, 1)
+        set_template(cat_fx, ((2, 5), cat_cell))
+        cat_fx.battle.route_score_grid = tuple([0x1234] * GBA_BATTLE_CELL_COUNT)
+        runtime_a_before = bytes(cat_fx.state.gba_officer_runtime_a_table_raw)
+        runtime_b_before = bytes(cat_fx.state.gba_officer_runtime_b_table_raw)
+        actor_xy_before = (int(cat_fx.actor_unit.x), int(cat_fx.actor_unit.y))
+        actor_ready_before = int(cat_fx.actor.battle_runtime_b16)
+        cat_rng = _SeqRng((2,))
+        battle_loop_module.rng = cat_rng
+        if not battle_loop_module._try_battle_ai_precontact_move_08025968(
+            cat_fx.state,
+            cat_fx.battle,
+            cat_fx.actor,
+            cat_fx.actor_unit,
+            cat_fx.target,
+            cat_fx.target_unit,
+            0,
+            1,
+            [],
+            ladder_name='fixture',
+            ladder_addr=0x08026BA0,
+        ):
+            raise AssertionError('0x08025968 height-score path failed')
+        cat_detail = dict(move_calls[-1]['selector_detail'])
+        cat_route = tuple(cat_fx.battle.route_score_grid)
+        actor_index = gba_battle_cell_index(2, 5)
+        candidate_index = gba_battle_cell_index(*cat_cell)
+        untouched_index = next(
+            index for index in range(GBA_BATTLE_CELL_COUNT)
+            if index not in (actor_index, candidate_index)
+        )
+        if (
+            int(cat_detail['height_flag']) != 1
+            or int(cat_detail['best_route_score']) != 22
+            or int(cat_route[actor_index]) != 0
+            or int(cat_route[candidate_index]) != 22
+            or int(cat_route[untouched_index]) != 0x1234
+            or cat_rng._index != 1
+            or (int(move_calls[-1]['target_x']), int(move_calls[-1]['target_y'])) != cat_projected
+            or bytes(cat_fx.state.gba_officer_runtime_a_table_raw) != runtime_a_before
+            or bytes(cat_fx.state.gba_officer_runtime_b_table_raw) != runtime_b_before
+            or (int(cat_fx.actor_unit.x), int(cat_fx.actor_unit.y)) != actor_xy_before
+            or int(cat_fx.actor.battle_runtime_b16) != actor_ready_before
+        ):
+            raise AssertionError(
+                f'0x0802DAB4 route/RNG/write ownership mismatch: detail={cat_detail} call={move_calls[-1]}'
+            )
+    finally:
+        battle_loop_module._record_battle_ai_auto_move_08030f44 = original_record
+        battle_loop_module.rng = original_rng
 
 
 def audit_battle_ai_escape_step_cost_and_route_080259ec_08025f30() -> None:
@@ -29208,6 +29751,10 @@ AUDITS: tuple[tuple[str, Callable[[], None]], ...] = (
     (
         "battle_ai_move_selector_enemy_count_minimization_08025bc0",
         audit_battle_ai_move_selector_enemy_count_minimization_08025bc0,
+    ),
+    (
+        "battle_ai_precontact_movement_group_080254c4_0802dab4",
+        audit_battle_ai_precontact_movement_group_080254c4_0802dab4,
     ),
     (
         "battle_ai_escape_step_cost_and_route_080259ec_08025f30",

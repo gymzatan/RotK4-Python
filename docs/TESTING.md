@@ -158,7 +158,7 @@ runtime/state/battle mirror 一致和 resume 不重建。blocked-city fixture �
 `0x080AA790 -> 0x080414EC -> 0x080476C0`：从 exact saved city-work table 复制所选
 100-byte row、DMA3 control `0x80000032`、只消费 `rand(6),rand(3)`、按 mode ring 重建
 occupancy 且不重放普通部署 overlay；saved table 缺失或 raw 镜像分叉时严格拒绝。
-当前 battle 结果为 `115/115`，strategic full entry 为 `231/231`。active-war fixture
+当前 battle 结果为 `116/116`，strategic full entry 为 `231/231`。active-war fixture
 已物化 exact `0x1F8` bytes `0x0200F450` current-battle work；严格实现仍拒绝长度 `0`
 或短块，不得补零掩盖。candidate/move-contact fixture
 新增固定 `0x08023B54/0x080248E4/0x08024A5C/0x08024ACC` 的预构造候选顺序、
@@ -233,6 +233,14 @@ direct target apply、伪报双 head 独立 gate、同士討ち/連環 propagate
 runtime-A/B/global/route-work 零写，以及 `0x08027960` 从落雷到挑衅的完整失败继续与
 成功短路顺序。测试内的结果转换 caller 用例隔离 COM command choice，避免前序正确 RNG
 消耗把预置结果 fixture 变成先执行致死攻击；生产逻辑不做对应替代。
+precontact movement fixture 固定五个 wrapper
+`0x080254C4/0x080255E8/0x08025738/0x0802583C/0x08025968`、五个 selector
+`0x0802D2E4/0x0802D488/0x0802D6A0/0x0802D8A0/0x0802DAB4` 及共享 helper 的完整
+body/BL/direct caller/literal。执行覆盖 row-major 零格扫描、`0xFF` sentinel、地形/occupancy/
+battle-side/capability/height/projection、无目标/无路径、strict tie、`chance(50)`、
+`rand(count)`、`rand(3)`、wrapper gate 和共享 `0x08030F44` 返回零透传；最小 Unicorn
+前后差分另确认拒绝格清 route `0`、接受格以 `2*score + rand(3)` 覆盖，score `10`、roll `2`
+写 `22`。wrapper 前置阶段 runtime-A/B、battle global、readiness/action-end 均不写。
 停战谈判 fixture 固定
 `0x08059108..0x0805A528` 的 21 段完整 body、逐段 BL、全 ROM direct caller、
 `0x081E4B48/0x081E4B50` 与 `0x080CBB34`；执行覆盖 10% `rand(100)` gate、
@@ -687,7 +695,7 @@ python -S .\gba_battle_ai_regression.py
 focused fixture；不得只更新 expected output 来迎合无法解释的行为变化。
 当前实测为 cases `11/11`、scene actions `30`、scene attacks `1`、entries `6/6`，
 manifest `23f2984010de6c931b6a36be1858cfd973e868a282230835b655eb8c7e55ccc9`；
-完整 `battle_gameplay_audit.py` 为 `115/115`。战后结果还必须断言
+完整 `battle_gameplay_audit.py` 为 `116/116`。战后结果还必须断言
 `0x0804E304 -> 0x080BAE44` 的 22-entry init-work 清理和双 raw mirror 一致。
 
 ## Save 与 source regression
@@ -711,9 +719,9 @@ exact `0x1F8`，短块不得被补零。回归同时把两个 legacy Optional �
 command playthrough `4/4`、RNG expected-call fixture `6/6`，manifest
 `afcddc8e189d9aa99a08c62c91c381818cceb904083ab706b6cc5084328ae299`；WRAM corpus `6/6`、
 save payload corpus `8/8`。package reproducibility 为 `4/4`、`scripts=74`、
-`zip_size=3363663`，zip SHA-256 为
-`f4c39f9bf795b6d41369b4e52ab686e0e34799131c0c2c353f77718dacbcaf11`，manifest 为
-`f576f529fdabfdb1ec33413d24f36ca53f45798e887cbe6fb9061aaafd8c0ab9`。
+`zip_size=3363662`，zip SHA-256 为
+`b66310e46469de2a23e80e737eb248e603d5c8d2cb765e3178d992d6a85eb887`，manifest 为
+`17c5818c7162309d9980f08c06192443ea8982fab654cb2d3e925414944caa99`。
 post-boundary audit 当前为 `issues=2, warnings=0`，两项只来自缺失本地
 `resource_02D.bin` 对 quality corpus 与 battle resource regression 的连带影响。
 source-only 子进程会清除父进程的 `GBA_SANGOKUSHI_ASSET_DIR` 和 `ROTK4_ASSET_DIR`，确保
@@ -802,7 +810,7 @@ stage 前审查每个结果。
 python -S -c "import gba_post_boundary_audit as a; l=a.remaining_boundary_ledger_surface(); s=a.source_pending_marker_ownership_surface(); print(l['ok'], l['open_count'], l['closed_count'], l['total_count']); print(s['ok'], s['marker_count'], s['owner_count'], s['mapped_owner_count'], s['kind_counts'])"
 ```
 
-当前应得到总账 `True 95 32 127`，源码归属 `True 80 39 39`，marker 分类为
+当前应得到总账 `True 92 35 127`，源码归属 `True 80 39 39`，marker 分类为
 `literal_pending_true=74`、`not_implemented_error=6`。这里的通过只证明每个字面开放 owner
 已经登记，不证明父 gameplay/UI 边界闭合；删除或新增源码 marker 时必须同步修改总账，
 不能靠排除源码文件或改名绕过。
