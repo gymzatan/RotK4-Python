@@ -1,14 +1,16 @@
 """Package reproducibility / zip manifest regression.
 
-The whole-ROM boundary ledger remains open.  This module locks the packaging
-contract for the flat source bundle without treating packaging success as a
-gameplay/decompilation completion claim:
+This module locks the packaging contract for the flat source bundle; a bundle that
+can be made says nothing about the rules in it:
 
 - every Python script is listed with size / SHA-256 / line count;
 - an in-memory deterministic source zip containing every flat Python script
   and the authoritative boundary ledger is built twice and compared;
-- validation entry commands are written as machine-readable metadata; and
-- artifact naming templates are captured for each round.
+- validation entry commands are written as machine-readable metadata, each with
+  a word that its program really prints;
+- artifact naming templates are captured; and
+- everything that ``.gitignore`` lets into a commit is a text without a private
+  path or a mail address, and no local ``_*.py`` is among it.
 
 The exact source zip hash is intentionally reported rather than stored as
 an expected constant in this file.  Storing a hash of a zip that contains this
@@ -20,14 +22,17 @@ content hash.
 
 from __future__ import annotations
 
+import gba_local_files as _local_files
 from gba_post_boundary_audit import current_remaining_boundary_count
 
 from dataclasses import dataclass, asdict
+from fnmatch import fnmatchcase
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Iterator, Mapping
 import json
+import re
 import zipfile
 
 PACKAGE_MANIFEST_REGRESSION_VERSION = 1
@@ -56,12 +61,6 @@ VALIDATION_ENTRY_COMMANDS: tuple[dict[str, Any], ...] = (
         "expected_token": "GBA source-only entrypoint regression",
     },
     {
-        "name": "known_deviation_emulator_diff_ledger",
-        "command": "python3 -S gba_emulator_diff_ledger.py",
-        "kind": "q14",
-        "expected_token": "GBA known deviations / emulator diff ledger",
-    },
-    {
         "name": "quality_corpus_child",
         "command": "GBA_SOURCE_ENTRYPOINT_REGRESSION_CHILD=1 python3 -S gba_quality_corpus.py",
         "kind": "corpus",
@@ -74,10 +73,16 @@ VALIDATION_ENTRY_COMMANDS: tuple[dict[str, Any], ...] = (
         "expected_token": "GBA post-boundary audit",
     },
     {
+        "name": "rom_coverage_child",
+        "command": "python3 -S gba_rom_coverage_audit.py --forbid-rom",
+        "kind": "audit",
+        "expected_token": "gba_rom_coverage_audit: checked",
+    },
+    {
         "name": "strict_verify_child",
         "command": "GBA_SOURCE_ENTRYPOINT_REGRESSION_CHILD=1 python3 -S gba_strict_verify.py",
         "kind": "strict",
-        "expected_token": "STRICT AUDIT OK",
+        "expected_token": "gba_strict_verify: checked",
     },
 )
 
@@ -130,12 +135,6 @@ ROUND_ARTIFACT_SCHEMA: tuple[dict[str, Any], ...] = (
         "required": True,
         "contains": "script inventory, deterministic zip digest, validation commands, artifact schema",
     },
-    {
-        "kind": "emulator_diff_ledger_json",
-        "name_template": "rotk4_emulator_diff_ledger_v{round}.json",
-        "required": True,
-        "contains": "known deviations / emulator-diff ledger and external fixture import schema",
-    },
 )
 
 PACKAGE_REPRODUCIBILITY_SCHEMA: tuple[dict[str, Any], ...] = (
@@ -152,14 +151,13 @@ PACKAGE_REPRODUCIBILITY_SCHEMA: tuple[dict[str, Any], ...] = (
     {"field": "artifact_schema", "type": "list[artifact-record]", "required": True},
 )
 
-# Static hashes that do not depend on this file's content hash.  The first v102
-# run fills these constants and future packaging changes must update them
-# deliberately.
+# Static hashes that do not depend on this file's content hash: a change of the
+# script list, the commands or the schemas has to be written down here.
 EXPECTED_PACKAGE_MANIFEST_SOURCE_HASHES: dict[str, tuple[int, str]] = {
-    "package_artifact_schema_json": (1605, "275fc580ee7348f415fcdafc32a802721b793f8c0e88acd82047dd4b7834a205"),
-    "package_entry_commands_json": (1173, "fbe0fa796f3017338873323a172e9ab25da1962913fa6cd23301a999cd87e2dc"),
+    "package_artifact_schema_json": (1405, "07d57f6ea95190523a620e5f368ddf9145a7368def64fb251543aa2218272727"),
+    "package_entry_commands_json": (1167, "76492431b3a14e6394a287c51b64d38275cd0889713b7caad41ecb07d59214e8"),
     "package_reproducibility_schema_json": (756, "c02a80c16b614b464a1f958e2e74d980525edb7e4f2786aadbd72c86d798692d"),
-    "package_script_list_json": (1962, "9bd729e02854d9993bb172d52649b298bcbc5606d29768634ad98ee1ce7a58db"),
+    "package_script_list_json": (1418, "d7ec6da9a77b77f4c5199a1b2df0713f4ae837be26a0b0453dce89bfefd50622"),
 }
 
 
@@ -180,6 +178,78 @@ class GbaPackageManifestRegressionReport:
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+# What a commit may hold, and the folders that a text names as an example only.
+REPOSITORY_SUFFIXES = (".csv", ".json", ".jsonl", ".lua", ".md", ".py", ".txt")
+REPOSITORY_NAMES = (".gitattributes", ".gitignore")
+MADE_UP_FOLDERS = ("Somewhere", "存档")
+_PRIVATE = (
+    ("a path of one machine", re.compile(r"(?:(?<![A-Za-z0-9])[A-Za-z]:(?:\\+|/)|/(?:home|Users)/)([^\s\\/\"'`|)]+)")),
+    ("a mail address", re.compile(r"([\w.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?:com|net|org|edu|gov|io|dev|info|me|cn|jp|tw|hk|kr|uk|de|fr)(?:\.[a-z]{2})?)\b")),
+)
+
+
+def repository_files(root: Path) -> Iterator[Path]:
+    """The files that ``.gitignore`` does not keep out of a commit."""
+    rules = []
+    for line in (root / ".gitignore").read_text(encoding="utf-8").splitlines():
+        rule = line.strip()
+        if not rule or rule.startswith("#"):
+            continue
+        if rule.startswith("!") or "/" in rule.strip("/"):
+            raise ValueError(f".gitignore: this check cannot read the rule {rule}")
+        rules.append((rule.strip("/"), rule.endswith("/"), rule.startswith("/")))
+    folders = [root]
+    while folders:
+        folder = folders.pop()
+        for path in sorted(folder.iterdir()):
+            inside = path.is_dir()
+            if path.name == ".git" or any(
+                fnmatchcase(path.name, name) and (inside or not only_folders) and (folder == root or not only_top) for name, only_folders, only_top in rules
+            ):
+                continue
+            if inside:
+                folders.append(path)
+            else:
+                yield path
+
+
+def repository_content_faults(root: str | Path | None = None) -> tuple[str, ...]:
+    """What must not come into a commit, with the file and the line."""
+    root_path = _root_dir(root)
+    faults: list[str] = []
+    for path in repository_files(root_path):
+        name = path.relative_to(root_path).as_posix()
+        if path.suffix not in REPOSITORY_SUFFIXES and name not in REPOSITORY_NAMES:
+            faults.append(f"{name}: a file of this kind does not belong into the repository")
+            continue
+        if path.parent == root_path and path.name.startswith("_"):
+            faults.append(f"{name}: a local script, and .gitignore does not keep it out")
+        try:
+            text = path.read_bytes().decode("utf-8")
+        except UnicodeDecodeError as error:
+            faults.append(f"{name}: no UTF-8 text: {error}")
+            continue
+        if "\0" in text:
+            faults.append(f"{name}: a zero byte in line {text.count(chr(10), 0, text.index(chr(0))) + 1}")
+        for what, form in _PRIVATE:
+            lines = [text.count(chr(10), 0, hit.start()) + 1 for hit in form.finditer(text) if hit[1] not in MADE_UP_FOLDERS]
+            faults += [f"{name}: {what} in line {line}" for line in lines]
+    return tuple(faults)
+
+
+def entry_command_faults(root: str | Path | None = None) -> tuple[str, ...]:
+    """Every program of ``VALIDATION_ENTRY_COMMANDS`` stands in the folder and prints its word: a text of its own or its named result."""
+    faults = []
+    for row in VALIDATION_ENTRY_COMMANDS:
+        for name in re.findall(r"\w+\.py", row["command"]):
+            path, token = _root_dir(root) / name, str(row["expected_token"])
+            if not path.is_file():
+                faults.append(f"{row['name']}: {name} is not there")
+            elif not token or token != f"{path.stem}: checked" and token not in path.read_text(encoding="utf-8"):
+                faults.append(f"{row['name']}: {name} never prints {token!r}")
+    return tuple(faults)
 
 
 def _json_safe(value: Any) -> Any:
@@ -215,7 +285,7 @@ def _root_dir(root: str | Path | None = None) -> Path:
 
 
 def _py_script_paths(root: Path) -> tuple[Path, ...]:
-    return tuple(sorted(p for p in root.glob("*.py") if p.is_file()))
+    return tuple(sorted(p for p in root.glob("[!_]*.py") if p.is_file()))  # _*.py are local and never enter the repository
 
 
 def _required_support_paths(root: Path) -> tuple[tuple[str, Path], ...]:
@@ -232,8 +302,6 @@ def _script_role(name: str) -> str:
         return "battle_runtime"
     if name.startswith("gba_"):
         return "gba_runtime"
-    if name in {"commands.py", "turn_manager.py", "game_loop.py", "strategic_ai.py"}:
-        return "gameplay"
     return "support"
 
 
@@ -378,6 +446,7 @@ def verify_gba_package_manifest_regression(manifest: Mapping[str, Any] | None = 
         mismatches.append("validation_entry_commands unexpectedly small")
     if len(tuple(data.get("artifact_schema", ()) or ())) < 8:
         mismatches.append("artifact_schema unexpectedly small")
+    mismatches += entry_command_faults() + repository_content_faults()
     return GbaPackageManifestRegressionReport(
         ok=not mismatches,
         version=int(data.get("schema_version", PACKAGE_MANIFEST_REGRESSION_VERSION)),
@@ -417,12 +486,6 @@ def describe_gba_package_manifest_regression(report_or_manifest: GbaPackageManif
     return lines
 
 
-def write_gba_package_manifest(path: str | Path, root: str | Path | None = None) -> str:
-    payload = build_gba_package_manifest_regression_manifest(root=root)
-    Path(path).write_text(json.dumps(_json_safe(payload), ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
-    return str(path)
-
-
 def package_manifest_regression_surface() -> dict[str, Any]:
     return {
         "schema_version": PACKAGE_MANIFEST_REGRESSION_VERSION,
@@ -438,12 +501,16 @@ def package_manifest_regression_surface() -> dict[str, Any]:
     }
 
 
-if __name__ == "__main__":
+def main() -> int:
     manifest = build_gba_package_manifest_regression_manifest()
     report = verify_gba_package_manifest_regression(manifest)
     for line in describe_gba_package_manifest_regression(report):
         print(line)
-    raise SystemExit(0 if report.ok else 1)
+    return _local_files.finish("gba_package_manifest_regression", f"{report.matched_expected_count} of {report.expected_count} tables of the package", (), report.mismatches)
+
+
+if __name__ == "__main__":
+    raise SystemExit(_local_files.ended("gba_package_manifest_regression", main))
 
 
 __all__ = [
@@ -451,6 +518,7 @@ __all__ = [
     "VALIDATION_ENTRY_COMMANDS", "ROUND_ARTIFACT_SCHEMA", "PACKAGE_REPRODUCIBILITY_SCHEMA",
     "EXPECTED_PACKAGE_MANIFEST_SOURCE_HASHES", "GbaPackageManifestRegressionReport",
     "build_script_inventory", "deterministic_scripts_zip_bytes", "build_gba_package_manifest_regression_manifest",
+    "repository_files", "repository_content_faults", "entry_command_faults",
     "verify_gba_package_manifest_regression", "describe_gba_package_manifest_regression",
-    "write_gba_package_manifest", "package_manifest_regression_surface",
+    "package_manifest_regression_surface",
 ]

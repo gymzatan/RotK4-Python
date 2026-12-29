@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import gba_local_files
 import gba_rom_integrity
 
 
@@ -105,8 +106,8 @@ HALFWORD_TABLES: tuple[tuple[str, int, tuple[int, ...]], ...] = (
 
 
 def _slice(rom: bytes, start_addr: int, end_addr: int) -> bytes:
-    start = int(start_addr) - ROM_BASE
-    end = int(end_addr) - ROM_BASE
+    start = start_addr - ROM_BASE
+    end = end_addr - ROM_BASE
     if start < 0 or end > len(rom) or end < start:
         raise ValueError(f"ROM range is invalid: 0x{start_addr:08X}..0x{end_addr:08X}")
     return rom[start:end]
@@ -117,7 +118,7 @@ def _u16(rom: bytes, addr: int) -> int:
 
 
 def _sign_extend(value: int, bits: int) -> int:
-    return int(value) - (1 << int(bits)) if int(value) & (1 << (int(bits) - 1)) else int(value)
+    return value - (1 << bits) if value & (1 << (bits - 1)) else value
 
 
 def _thumb_bl_target(rom: bytes, call_site: int) -> int:
@@ -126,13 +127,13 @@ def _thumb_bl_target(rom: bytes, call_site: int) -> int:
     if (hi & 0xF800) != 0xF000 or (lo & 0xF800) != 0xF800:
         raise AssertionError(f"0x{call_site:08X} is not a Thumb BL")
     encoded = ((hi & 0x07FF) << 12) | ((lo & 0x07FF) << 1)
-    return (int(call_site) + 4 + _sign_extend(encoded, 23)) & 0xFFFFFFFF
+    return (call_site + 4 + _sign_extend(encoded, 23))
 
 
-def audit_monthly_special_rom(rom_path: str | Path) -> dict[str, Any]:
+def audit_monthly_special_rom(rom_path: str | Path | None = None) -> dict[str, Any]:
     rom = gba_rom_integrity.load_gba_rom_bytes(rom_path)
     if rom is None:
-        raise FileNotFoundError(f"GBA ROM fixture not found: {rom_path}")
+        raise gba_local_files.rom_missing(rom_path)
     identity = gba_rom_integrity.identify_gba_rom(rom)
     if identity.sha256_hex != gba_rom_integrity.GBA_EXPECTED_FULL_SHA256:
         raise AssertionError(f"unexpected GBA ROM SHA-256: {identity.sha256_hex}")
@@ -179,11 +180,16 @@ def audit_monthly_special_rom(rom_path: str | Path) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rom", required=True, help="Local Sangokushi (Japan).gba fixture")
+    parser.add_argument("--rom", help="the ROM; without it the places of gba_rom_integrity are searched")
     args = parser.parse_args()
-    print(json.dumps(audit_monthly_special_rom(args.rom), ensure_ascii=False, sort_keys=True))
-    return 0
+
+    def check() -> str:
+        result = audit_monthly_special_rom(args.rom)
+        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+        return (f"{len(result['function_bodies'])} function bodies, {len(result['direct_calls']) + len(result['choice_calls'])} calls, {len(result['halfword_tables'])} tables")
+
+    return gba_local_files.whole("gba_monthly_special_event_rom_audit", "the fixed tail of a month 0x0807EFDC in the ROM", check)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(gba_local_files.ended("gba_monthly_special_event_rom_audit", main))

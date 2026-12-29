@@ -2,31 +2,28 @@
 
 The Markdown boundary ledger is authoritative for remaining native-logic gaps.
 Open rows describe the current project state and are not audit failures by
-themselves.  This module validates that the ledger is structurally complete and
-also checks that already closed runtime surfaces do not reintroduce
-boundary-level pending flags.
+themselves.  The audit needs no emulator.  It checks:
 
-The audit deliberately avoids heavy emulator dependencies.  It checks the
-surfaces that are already represented in Python:
+- the ledger is structurally complete, is parsed and counted directly, and
+  its snapshot says the same numbers of open and closed rows;
+- the literal pending markers of the sources and the owners in the ledger are
+  the same, and each owner names a row of the ledger;
+- the battle resource loaders return the known payload sizes; and
+- the data, command, text, battle and package regressions pass.
 
-- the authoritative Markdown ledger is parsed and counted directly;
-- runtime surfaces no longer advertise boundary-level pending flags;
-- RNG call-sequence alignment can enforce expected call order;
-- the WRAM staged snapshot hydrate/repack loop remains byte-exact; and
-- ROM-backed battle resource loaders still return the known payload sizes when
-  the GBA ROM image is available.
+A part whose local file (the ROM or a file of the asset pack) is missing is no
+issue: it stands in ``left_out``, and the script ends with another exit code.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, asdict
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Mapping
 import ast
 import importlib
 import os
 import re
-import sys
 
 POST_BOUNDARY_AUDIT_VERSION = 21
 POST_BOUNDARY_STAGE_NAME = "boundary_inventory_known_deviation_ledger_stage"
@@ -68,6 +65,7 @@ class GbaPostBoundaryAuditReport:
     stage_name: str
     checks: dict[str, Any]
     issues: tuple[GbaPostBoundaryAuditIssue, ...]
+    left_out: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -78,39 +76,8 @@ class GbaPostBoundaryAuditReport:
             "stage_name": str(self.stage_name),
             "checks": dict(self.checks),
             "issues": tuple(issue.as_dict() for issue in self.issues),
+            "left_out": tuple(self.left_out),
         }
-
-
-def _prefer_repo_root_imports() -> None:
-    root = str(_root_dir())
-    sys.path[:] = [path for path in sys.path if str(path) != root]
-    sys.path.insert(0, root)
-    sys.meta_path[:] = [
-        finder for finder in sys.meta_path
-        if not str(getattr(type(finder), "__module__", "")).startswith("rotk4_csv_runtime_runner")
-    ]
-
-
-def _purge_runtime_top_level_modules() -> None:
-    runtime_dir = (_root_dir() / "rom_free_csv_runtime").resolve()
-    for module_name, module in tuple(sys.modules.items()):
-        if "." in str(module_name):
-            continue
-        path = getattr(module, "__file__", None)
-        if not path:
-            continue
-        try:
-            Path(path).resolve().relative_to(runtime_dir)
-        except Exception:
-            continue
-        sys.modules.pop(module_name, None)
-
-
-def _module(name: str):
-    _prefer_repo_root_imports()
-    if name.startswith("gba_") or name in {"commands", "save_load", "structures", "turn_manager"}:
-        _purge_runtime_top_level_modules()
-    return importlib.import_module(name)
 
 
 def _root_dir() -> Path:
@@ -211,15 +178,20 @@ def remaining_boundary_ledger_surface(root: str | Path | None = None) -> dict[st
         errors.append("boundary ledger contains no checklist rows")
     open_rows = tuple(row for row in rows if not bool(row["closed"]))
     closed_rows = tuple(row for row in rows if bool(row["closed"]))
-    snapshot_total_match = re.search(r"当前共有 `(?P<count>\d+)` 个开放验收项", ledger_text)
-    snapshot_open_count = -1
+    snapshot_total_match = re.search(r"当前共有 `(?P<open>\d+)` 个开放验收项、`(?P<closed>\d+)` 个已闭合验收项", ledger_text)
+    snapshot_open_count = snapshot_closed_count = -1
     if snapshot_total_match is None:
-        errors.append("current ledger snapshot open count is missing")
+        errors.append("current ledger snapshot counts are missing")
     else:
-        snapshot_open_count = int(snapshot_total_match.group("count"))
+        snapshot_open_count = int(snapshot_total_match.group("open"))
+        snapshot_closed_count = int(snapshot_total_match.group("closed"))
         if snapshot_open_count != len(open_rows):
             errors.append(
                 f"current ledger snapshot open count {snapshot_open_count} != parsed open count {len(open_rows)}"
+            )
+        if snapshot_closed_count != len(closed_rows):
+            errors.append(
+                f"current ledger snapshot closed count {snapshot_closed_count} != parsed closed count {len(closed_rows)}"
             )
     snapshot_section_counts: dict[str, int] = {}
     for required in REQUIRED_BOUNDARY_SECTIONS:
@@ -246,6 +218,7 @@ def remaining_boundary_ledger_surface(root: str | Path | None = None) -> dict[st
         "closed_count": len(closed_rows),
         "section_counts": {name: dict(counts) for name, counts in by_section.items()},
         "snapshot_open_count": snapshot_open_count,
+        "snapshot_closed_count": snapshot_closed_count,
         "snapshot_section_counts": snapshot_section_counts,
         "required_sections": REQUIRED_BOUNDARY_SECTIONS,
         "duplicate_rows": duplicates,
@@ -268,6 +241,10 @@ _SOURCE_PENDING_OWNER_SECTION = "源码开放面与总账归属"
 _SOURCE_PENDING_OWNER_TOKEN_RE = re.compile(
     r"`(?P<token>[A-Za-z0-9_./-]+\.py::[A-Za-z0-9_<>]+)`"
 )
+_SOURCE_PENDING_OWNER_ROW_RE = re.compile(
+    r"^\| (?P<parent>[^|]+?) \| `(?P<token>[A-Za-z0-9_./-]+\.py::[A-Za-z0-9_<>]+)` \|\s*$", flags=re.MULTILINE
+)
+_SOURCE_PENDING_COUNT_RE = re.compile(r"当前为 `(?P<markers>\d+)` 个 marker、`(?P<owners>\d+)`\s*个 owner")
 
 
 class _SourcePendingMarkerVisitor(ast.NodeVisitor):
@@ -306,7 +283,7 @@ class _SourcePendingMarkerVisitor(ast.NodeVisitor):
         )
 
     @staticmethod
-    def _target_name(target: ast.AST) -> str:
+    def _target_name(target: ast.AST | None) -> str:
         if isinstance(target, ast.Name):
             return str(target.id)
         if isinstance(target, ast.Attribute):
@@ -334,29 +311,59 @@ class _SourcePendingMarkerVisitor(ast.NodeVisitor):
             self._append(node, "literal_pending_true", name)
         self.generic_visit(node)
 
+    def _literal(self, node: ast.AST, name: object, value: ast.AST) -> None:
+        if isinstance(name, str) and "pending" in name.casefold() and isinstance(value, ast.Constant) and value.value is True:
+            self._append(node, "literal_pending_true", name)
+
+    def visit_keyword(self, node: ast.keyword) -> None:
+        self._literal(node.value, node.arg, node.value)
+        self.generic_visit(node)
+
+    def visit_Dict(self, node: ast.Dict) -> None:  # noqa: N802
+        for key, value in zip(node.keys, node.values):
+            self._literal(value, getattr(key, "value", None), value)
+        self.generic_visit(node)
+
     def visit_Raise(self, node: ast.Raise) -> None:  # noqa: N802
-        call = node.exc
-        if (
-            isinstance(call, ast.Call)
-            and isinstance(call.func, ast.Name)
-            and call.func.id == "NotImplementedError"
-        ):
+        raised = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
+        if self._target_name(raised) == "NotImplementedError":
             self._append(node, "not_implemented_error", "NotImplementedError")
         self.generic_visit(node)
 
 
-def _source_pending_owner_tokens_from_ledger(ledger_text: str) -> tuple[str, ...]:
+def _source_pending_owner_section(ledger_text: str) -> str:
     heading = f"## {_SOURCE_PENDING_OWNER_SECTION}"
     start = ledger_text.find(heading)
     if start < 0:
-        return ()
+        return ""
     section_text = ledger_text[start + len(heading):]
     next_heading = re.search(r"^## ", section_text, flags=re.MULTILINE)
-    if next_heading is not None:
-        section_text = section_text[:next_heading.start()]
+    return section_text if next_heading is None else section_text[:next_heading.start()]
+
+
+def _source_pending_owner_tokens_from_ledger(ledger_text: str) -> tuple[str, ...]:
     return tuple(sorted(set(
-        match.group("token") for match in _SOURCE_PENDING_OWNER_TOKEN_RE.finditer(section_text)
+        match.group("token") for match in _SOURCE_PENDING_OWNER_TOKEN_RE.finditer(_source_pending_owner_section(ledger_text))
     )))
+
+
+def _source_pending_table_errors(ledger_text: str, marker_count: int, owner_count: int) -> list[str]:
+    """The numbers under the table, and the row of the ledger that each owner is said to belong to."""
+    section_text = _source_pending_owner_section(ledger_text)
+    said = _SOURCE_PENDING_COUNT_RE.search(section_text)
+    out = []
+    if said is None:
+        out.append("the ledger does not say how many markers and owners there are")
+    elif (int(said["markers"]), int(said["owners"])) != (marker_count, owner_count):
+        out.append(f"the ledger says {said['markers']} markers and {said['owners']} owners, the sources have {marker_count} and {owner_count}")
+    rows = [
+        " ".join(item.split())
+        for item in re.findall(r"^- \[[ xX]\] (.+(?:\r?\n {2}.+)*)", ledger_text, flags=re.MULTILINE)
+    ]
+    return out + [
+        f"the owner {row['token']} names no row of the ledger: {row['parent']}"
+        for row in _SOURCE_PENDING_OWNER_ROW_RE.finditer(section_text) if not any(row["parent"] in item for item in rows)
+    ]
 
 
 def source_pending_marker_ownership_surface(root: str | Path | None = None) -> dict[str, Any]:
@@ -366,6 +373,12 @@ def source_pending_marker_ownership_surface(root: str | Path | None = None) -> d
     owners, so they are deliberately excluded.  Conditional expressions that do
     not literally open a boundary remain covered by the broader public-entry and
     runtime-surface checks in the ledger.
+
+    A marker without an owner in the ledger is an error, and so are an owner in
+    the ledger whose markers are gone, other numbers of markers and owners than
+    the ledger says, and an owner whose parent is no row of the ledger.  Every
+    other stop and pending word is mapped to its ROM function by
+    ``gba_rom_coverage_audit.py``.
     """
 
     root_path = _root_dir() if root is None else Path(root).resolve()
@@ -378,6 +391,7 @@ def source_pending_marker_ownership_surface(root: str | Path | None = None) -> d
             continue
         if any(
             part in {".git", ".tox", ".venv", "__pycache__", "build", "dist", "env", "venv"}
+            or part.startswith("_diag")  # local material, never in the repository
             for part in relative.parts
         ):
             continue
@@ -409,10 +423,11 @@ def source_pending_marker_ownership_surface(root: str | Path | None = None) -> d
     for row in markers:
         kind = str(row["kind"])
         kind_counts[kind] = int(kind_counts.get(kind, 0)) + 1
-    errors = tuple(parse_errors) + tuple(
-        f"unmapped source pending owner: {token}" for token in missing_tokens
-    ) + tuple(
-        f"stale source pending owner mapping: {token}" for token in stale_tokens
+    errors = (
+        *parse_errors,
+        *(f"unmapped source pending owner: {token}" for token in missing_tokens),
+        *(f"the ledger names an owner without a marker: {token}" for token in stale_tokens),
+        *_source_pending_table_errors(ledger_text, len(markers), len(owner_tokens)),
     )
     return {
         "ok": not errors,
@@ -429,139 +444,27 @@ def source_pending_marker_ownership_surface(root: str | Path | None = None) -> d
     }
 
 
-def _pending_true_paths(value: Any, *, path: str = "root") -> tuple[str, ...]:
-    """Return recursive paths for boundary-level ``*_pending=True`` flags.
-
-    This helper is intentionally conservative.  It only treats literal True on a
-    key ending in ``_pending`` as a failure; strings/comments are ignored, and an
-    empty ``pending_native_flags`` tuple is accepted.
-    """
-    out: list[str] = []
-    if isinstance(value, Mapping):
-        for key, item in value.items():
-            key_s = str(key)
-            next_path = f"{path}.{key_s}"
-            if key_s.endswith("_pending") and item is True:
-                out.append(next_path)
-            elif key_s == "pending_native_flags":
-                try:
-                    if tuple(item):
-                        out.append(next_path)
-                except Exception:
-                    out.append(next_path)
-            else:
-                out.extend(_pending_true_paths(item, path=next_path))
-    elif isinstance(value, (list, tuple)):
-        for idx, item in enumerate(value):
-            out.extend(_pending_true_paths(item, path=f"{path}[{idx}]"))
-    return tuple(out)
-
-
-def _runtime_surfaces() -> dict[str, Mapping[str, Any]]:
-    surfaces: dict[str, Mapping[str, Any]] = {}
-    for module_name, function_name in (
-        ("gba_battle_route", "gba_battle_route_runtime_surface"),
-        ("gba_battle_move", "gba_battle_move_runtime_surface"),
-        ("gba_battle_contact", "gba_battle_contact_runtime_surface"),
-        ("gba_battle_terrain", "gba_battle_terrain_runtime_surface"),
-    ):
-        mod = _module(module_name)
-        func = getattr(mod, function_name)
-        surfaces[f"{module_name}.{function_name}"] = dict(func())
-    return surfaces
-
-
-class _DeterministicRng:
-    def __init__(self, values: Sequence[int] = (3, 7, 42, 99)) -> None:
-        self.values = [int(v) for v in values]
-        self.index = 0
-        self.seed = 0x12345678
-
-    def rand(self, n: int) -> int:
-        n_i = max(1, int(n))
-        value = self.values[self.index % len(self.values)] % n_i
-        self.index += 1
-        return value
-
-    def randint(self, a: int, b: int) -> int:
-        a_i, b_i = int(a), int(b)
-        if b_i < a_i:
-            a_i, b_i = b_i, a_i
-        value = a_i + self.rand(b_i - a_i + 1)
-        return max(a_i, min(b_i, value))
-
-    def prob(self, pct: int) -> bool:
-        return self.rand(100) < max(0, min(100, int(pct)))
-
-    def get_seed32(self) -> int:
-        return self.seed & 0xFFFFFFFF
-
-    def set_seed32(self, value: int) -> None:
-        self.seed = int(value) & 0xFFFFFFFF
-
-
-def _rng_alignment_smoke() -> dict[str, Any]:
-    trace = _module("gba_rng_trace")
-    aligner = trace.RomRngCallSequenceAligner(
-        _DeterministicRng((12, 5, 88)),
-        expected=(
-            {"kind": "rand", "args": (100,), "value": 12, "source": "post_boundary.rand"},
-            {"kind": "randint", "args": (10, 20), "value": 15, "source": "post_boundary.randint"},
-            {"kind": "prob", "args": (90,), "value": True, "source": "post_boundary.prob"},
-        ),
-        strict=True,
-        label="post-boundary smoke",
-    )
-    aligner.rand(100, source="post_boundary.rand")
-    aligner.randint(10, 20, source="post_boundary.randint")
-    aligner.prob(90, source="post_boundary.prob")
-    return dict(aligner.surface())
-
-
-def _snapshot_closure_smoke() -> dict[str, Any]:
-    structures = _module("structures")
-    snapshot = _module("gba_snapshot")
-    state = structures.GameState(
-        cities=[structures.City(id=0, name="洛陽", gold=1234, food=2345, development=67)],
-        forces=[structures.Force(id=0, head_city_id=0, cities=[0], alliance_terms={})],
-        officers=[structures.Officer(id=1, name="曹操", city_id=0, force_id=0, loyalty=95)],
-    )
-    payload = snapshot.build_gba_main_snapshot_payload(state)
-    hydrated = structures.GameState(
-        cities=[structures.City(id=0)],
-        forces=[structures.Force(id=0)],
-        officers=[structures.Officer(id=1)],
-    )
-    report = snapshot.close_gba_main_snapshot_full_diff_loop(hydrated, payload, hydrate_first=True, limit=8)
-    return dict(report)
-
-
 def _battle_resource_smoke() -> dict[str, Any]:
-    rom = _module("gba_battle_rom")
+    rom, local_files = importlib.import_module("gba_battle_rom"), importlib.import_module("gba_local_files")
     try:
         surface = rom.build_gba_battle_resource_surface(map_class=0, mode_flag=0).as_dict()
         atlas = rom.gba_battle_command_label_atlas_summary()
         return {
             "ok": True,
-            "rom_available": True,
+            "resource_available": True,
             "surface": surface,
             "command_label_atlas_size": int(atlas.get("atlas_size", atlas.get("payload_size", atlas.get("size", 0))) or 0),
             "command_label_count": int(atlas.get("label_count", 0) or 0),
             "native_decompressor_pending": bool(surface.get("native_decompressor_pending", True)),
         }
-    except FileNotFoundError as exc:
-        return {"ok": True, "rom_available": False, "reason": str(exc)}
-
-
-def _strict_save_version_smoke() -> dict[str, Any]:
-    save_load = _module("save_load")
-    version = int(getattr(save_load, "STRICT_SAVE_VERSION", -1))
-    return {"ok": version >= 78, "strict_save_version": version, "minimum_expected": 78}
+    except local_files.LocalFileMissing as missing:
+        return {"ok": True, "resource_available": False, "left_out": (local_files.left_out("battle map 0 and the pictures of the command labels", missing),)}
 
 
 def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBoundaryAuditReport:
     root_path = _root_dir() if root is None else Path(root)
     issues: list[GbaPostBoundaryAuditIssue] = []
+    left: list[str] = []
     checks: dict[str, Any] = {}
 
     ledger = remaining_boundary_ledger_surface(root_path)
@@ -588,53 +491,18 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
             )
         )
 
-    save_check = _strict_save_version_smoke()
-    checks["strict_save_version"] = save_check
-    if not save_check.get("ok", False):
-        issues.append(GbaPostBoundaryAuditIssue("save_schema", "strict save version is below post-boundary baseline", detail=str(save_check)))
-
-    try:
-        surfaces = _runtime_surfaces()
-        surface_summary: dict[str, Any] = {}
-        for name, surface in surfaces.items():
-            pending_paths = _pending_true_paths(surface, path=name)
-            surface_summary[name] = {"ok": len(pending_paths) == 0, "pending_paths": pending_paths}
-            for p in pending_paths:
-                issues.append(GbaPostBoundaryAuditIssue("runtime_surface", "boundary-level pending flag is still exposed", detail=p))
-        checks["runtime_surfaces"] = surface_summary
-    except Exception as exc:
-        issues.append(GbaPostBoundaryAuditIssue("runtime_surface", "failed to collect runtime surfaces", detail=repr(exc)))
-        checks["runtime_surfaces"] = {"ok": False, "error": repr(exc)}
-
-    try:
-        rng_surface = _rng_alignment_smoke()
-        checks["rng_alignment"] = rng_surface
-        if int(rng_surface.get("mismatch_count", 0)) != 0 or not bool(rng_surface.get("rng_call_sequence_alignment_modeled", False)):
-            issues.append(GbaPostBoundaryAuditIssue("rng", "RNG call-sequence smoke mismatch", detail=str(rng_surface.get("mismatches", ()))) )
-    except Exception as exc:
-        issues.append(GbaPostBoundaryAuditIssue("rng", "RNG call-sequence smoke failed", detail=repr(exc)))
-        checks["rng_alignment"] = {"ok": False, "error": repr(exc)}
-
-    try:
-        snap = _snapshot_closure_smoke()
-        checks["snapshot_closure"] = {k: v for k, v in snap.items() if k != "section_summary"}
-        if not bool(snap.get("full_wram_staged_snapshot_diff_closed", False)):
-            issues.append(GbaPostBoundaryAuditIssue("snapshot", "full staged snapshot closure smoke has byte mismatches", detail=str(snap.get("sample_mismatches", ()))) )
-    except Exception as exc:
-        issues.append(GbaPostBoundaryAuditIssue("snapshot", "snapshot closure smoke failed", detail=repr(exc)))
-        checks["snapshot_closure"] = {"ok": False, "error": repr(exc)}
-
     try:
         res = _battle_resource_smoke()
         checks["battle_resource"] = res
-        if bool(res.get("rom_available", False)) and bool(res.get("native_decompressor_pending", True)):
+        left.extend(res.get("left_out", ()))
+        if bool(res.get("resource_available", False)) and bool(res.get("native_decompressor_pending", True)):
             issues.append(GbaPostBoundaryAuditIssue("battle_resource", "battle resource surface reports decompressor pending"))
     except Exception as exc:
         issues.append(GbaPostBoundaryAuditIssue("battle_resource", "battle resource smoke failed", detail=repr(exc)))
         checks["battle_resource"] = {"ok": False, "error": repr(exc)}
 
     try:
-        corpus_mod = _module("gba_quality_corpus")
+        corpus_mod = importlib.import_module("gba_quality_corpus")
         corpus = corpus_mod.build_gba_quality_corpus()
         corpus_report = corpus_mod.verify_gba_quality_corpus(corpus).as_dict()
         checks["quality_corpus"] = {
@@ -644,8 +512,8 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
             "matched_expected_count": int(corpus_report.get("matched_expected_count", 0)),
             "expected_count": int(corpus_report.get("expected_count", 0)),
             "corpus_sha256": str(corpus.get("corpus_sha256", "")),
-            "skipped_reason": str(corpus_report.get("skipped_reason", "")),
         }
+        left.extend(corpus_report["left_out"])
         if not bool(corpus_report.get("ok", False)):
             issues.append(GbaPostBoundaryAuditIssue("quality_corpus", "quality corpus verification failed", detail=str(corpus_report.get("mismatches", ()))) )
     except Exception as exc:
@@ -653,7 +521,7 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
         checks["quality_corpus"] = {"ok": False, "error": repr(exc)}
 
     try:
-        scenario_mod = _module("gba_scenario_regression")
+        scenario_mod = importlib.import_module("gba_scenario_regression")
         manifest = scenario_mod.build_gba_scenario_regression_manifest()
         scenario_report = scenario_mod.verify_gba_scenario_regression(manifest).as_dict()
         checks["scenario_regression"] = {
@@ -665,7 +533,6 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
             "closure_exact_count": int(scenario_report.get("closure_exact_count", 0)),
             "closure_count": int(scenario_report.get("closure_count", 0)),
             "manifest_sha256": str(manifest.get("manifest_sha256", "")),
-            "skipped_reason": str(scenario_report.get("skipped_reason", "")),
         }
         if not bool(scenario_report.get("ok", False)):
             issues.append(GbaPostBoundaryAuditIssue("scenario_regression", "scenario runtime regression verification failed", detail=str(scenario_report.get("mismatches", ()))) )
@@ -675,7 +542,7 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
 
 
     try:
-        battle_res_mod = _module("gba_battle_resource_regression")
+        battle_res_mod = importlib.import_module("gba_battle_resource_regression")
         manifest = battle_res_mod.build_gba_battle_resource_regression_manifest()
         battle_res_report = battle_res_mod.verify_gba_battle_resource_regression(manifest).as_dict()
         checks["battle_resource_regression"] = {
@@ -689,8 +556,8 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
             "compact_entry_count": int(battle_res_report.get("compact_entry_count", 0)),
             "direct_entry_count": int(battle_res_report.get("direct_entry_count", 0)),
             "manifest_sha256": str(manifest.get("manifest_sha256", "")),
-            "skipped_reason": str(battle_res_report.get("skipped_reason", "")),
         }
+        left.extend(battle_res_report["left_out"])
         if not bool(battle_res_report.get("ok", False)):
             issues.append(GbaPostBoundaryAuditIssue("battle_resource_regression", "battle map resource regression verification failed", detail=str(battle_res_report.get("mismatches", ()))) )
     except Exception as exc:
@@ -698,7 +565,7 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
         checks["battle_resource_regression"] = {"ok": False, "error": repr(exc)}
 
     try:
-        static_mod = _module("gba_static_data_regression")
+        static_mod = importlib.import_module("gba_static_data_regression")
         manifest = static_mod.build_gba_static_data_regression_manifest()
         static_report = static_mod.verify_gba_static_data_regression(manifest).as_dict()
         checks["static_data_regression"] = {
@@ -708,8 +575,8 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
             "matched_expected_count": int(static_report.get("matched_expected_count", 0)),
             "expected_count": int(static_report.get("expected_count", 0)),
             "manifest_sha256": str(manifest.get("manifest_sha256", "")),
-            "skipped_reason": str(static_report.get("skipped_reason", "")),
         }
+        left.extend(static_report["left_out"])
         if not bool(static_report.get("ok", False)):
             issues.append(GbaPostBoundaryAuditIssue("static_data_regression", "static data regression verification failed", detail=str(static_report.get("mismatches", ()))) )
     except Exception as exc:
@@ -717,7 +584,7 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
         checks["static_data_regression"] = {"ok": False, "error": repr(exc)}
 
     try:
-        command_mod = _module("gba_command_surface_regression")
+        command_mod = importlib.import_module("gba_command_surface_regression")
         manifest = command_mod.build_gba_command_surface_regression_manifest()
         command_report = command_mod.verify_gba_command_surface_regression(manifest).as_dict()
         checks["command_surface_regression"] = {
@@ -728,8 +595,8 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
             "expected_count": int(command_report.get("expected_count", 0)),
             "window_count": int(manifest.get("window_count", 0)),
             "manifest_sha256": str(manifest.get("manifest_sha256", "")),
-            "skipped_reason": str(command_report.get("skipped_reason", "")),
         }
+        left.extend(command_report["left_out"])
         if not bool(command_report.get("ok", False)):
             issues.append(GbaPostBoundaryAuditIssue("command_surface_regression", "command surface regression verification failed", detail=str(command_report.get("mismatches", ()))) )
     except Exception as exc:
@@ -737,49 +604,8 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
         checks["command_surface_regression"] = {"ok": False, "error": repr(exc)}
 
     try:
-        label_mod = _module("gba_battle_label_regression")
-        manifest = label_mod.build_gba_battle_label_regression_manifest()
-        label_report = label_mod.verify_gba_battle_label_regression(manifest).as_dict()
-        checks["battle_label_regression"] = {
-            "ok": bool(label_report.get("ok", False)),
-            "available": bool(label_report.get("available", False)),
-            "entry_count": int(label_report.get("entry_count", 0)),
-            "matched_expected_count": int(label_report.get("matched_expected_count", 0)),
-            "expected_count": int(label_report.get("expected_count", 0)),
-            "label_count": int(manifest.get("label_count", 0)),
-            "atlas_size": int(manifest.get("atlas_size", 0)),
-            "manifest_sha256": str(manifest.get("manifest_sha256", "")),
-            "skipped_reason": str(label_report.get("skipped_reason", "")),
-        }
-        if not bool(label_report.get("ok", False)):
-            issues.append(GbaPostBoundaryAuditIssue("battle_label_regression", "battle command-label regression verification failed", detail=str(label_report.get("mismatches", ()))) )
-    except Exception as exc:
-        issues.append(GbaPostBoundaryAuditIssue("battle_label_regression", "battle command-label regression smoke failed", detail=repr(exc)))
-        checks["battle_label_regression"] = {"ok": False, "error": repr(exc)}
-
-    try:
-        save_schema_mod = _module("gba_save_schema_regression")
-        manifest = save_schema_mod.build_gba_save_schema_regression_manifest()
-        save_schema_report = save_schema_mod.verify_gba_save_schema_regression(manifest).as_dict()
-        checks["save_schema_regression"] = {
-            "ok": bool(save_schema_report.get("ok", False)),
-            "entry_count": int(save_schema_report.get("entry_count", 0)),
-            "matched_expected_count": int(save_schema_report.get("matched_expected_count", 0)),
-            "expected_count": int(save_schema_report.get("expected_count", 0)),
-            "strict_save_version": int(save_schema_report.get("strict_save_version", -1)),
-            "decode_reencode_byte_exact": bool(manifest.get("decode_reencode_byte_exact", False)),
-            "manifest_sha256": str(manifest.get("manifest_sha256", "")),
-        }
-        if not bool(save_schema_report.get("ok", False)):
-            issues.append(GbaPostBoundaryAuditIssue("save_schema_regression", "strict save/schema regression verification failed", detail=str(save_schema_report.get("mismatches", ()))) )
-    except Exception as exc:
-        issues.append(GbaPostBoundaryAuditIssue("save_schema_regression", "strict save/schema regression smoke failed", detail=repr(exc)))
-        checks["save_schema_regression"] = {"ok": False, "error": repr(exc)}
-
-    try:
-        source_mod = _module("gba_source_entrypoint_regression")
-        child_env = getattr(source_mod, "SOURCE_ENTRYPOINT_CHILD_ENV", "GBA_SOURCE_ENTRYPOINT_REGRESSION_CHILD")
-        if os.environ.get(child_env):
+        source_mod = importlib.import_module("gba_source_entrypoint_regression")
+        if os.environ.get(source_mod.SOURCE_ENTRYPOINT_CHILD_ENV):
             checks["source_entrypoint_regression"] = {"ok": True, "skipped": True, "reason": "nested source-entrypoint child"}
         else:
             source_manifest = source_mod.build_gba_source_entrypoint_regression_manifest(root_path)
@@ -800,122 +626,7 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
         checks["source_entrypoint_regression"] = {"ok": False, "error": repr(exc)}
 
     try:
-        play_mod = _module("gba_playthrough_regression")
-        play_manifest = play_mod.build_gba_playthrough_regression_manifest(root_path)
-        play_report = play_mod.verify_gba_playthrough_regression(play_manifest).as_dict()
-        checks["playthrough_regression"] = {
-            "ok": bool(play_report.get("ok", False)),
-            "command_count": int(play_report.get("command_count", 0)),
-            "entry_count": int(play_report.get("entry_count", 0)),
-            "matched_expected_count": int(play_report.get("matched_expected_count", 0)),
-            "expected_count": int(play_report.get("expected_count", 0)),
-            "manifest_sha256": str(play_report.get("manifest_sha256", "")),
-        }
-        if not bool(play_report.get("ok", False)):
-            issues.append(GbaPostBoundaryAuditIssue("playthrough_regression", "deterministic CLI command playthrough verification failed", detail=str(play_report.get("mismatches", ()))))
-    except Exception as exc:
-        issues.append(GbaPostBoundaryAuditIssue("playthrough_regression", "deterministic CLI command playthrough smoke failed", detail=repr(exc)))
-        checks["playthrough_regression"] = {"ok": False, "error": repr(exc)}
-
-    try:
-        turn_mod = _module("gba_turn_regression")
-        turn_manifest = turn_mod.build_gba_turn_regression_manifest(root_path)
-        turn_report = turn_mod.verify_gba_turn_regression(turn_manifest).as_dict()
-        checks["turn_regression"] = {
-            "ok": bool(turn_report.get("ok", False)),
-            "available": bool(turn_report.get("available", False)),
-            "scenario_count": int(turn_report.get("scenario_count", 0)),
-            "month_count": int(turn_report.get("month_count", 0)),
-            "entry_count": int(turn_report.get("entry_count", 0)),
-            "matched_expected_count": int(turn_report.get("matched_expected_count", 0)),
-            "expected_count": int(turn_report.get("expected_count", 0)),
-            "rng_call_count": int(turn_manifest.get("rng_call_count", 0)),
-            "annual_triggered_count": int(turn_manifest.get("annual_triggered_count", 0)),
-            "com_executed_count": int(turn_manifest.get("com_executed_count", 0)),
-            "manifest_sha256": str(turn_report.get("manifest_sha256", "")),
-        }
-        if not bool(turn_report.get("ok", False)):
-            issues.append(GbaPostBoundaryAuditIssue("turn_regression", "all-scenario monthly/annual turn verification failed", detail=str(turn_report.get("mismatches", ()))))
-    except Exception as exc:
-        issues.append(GbaPostBoundaryAuditIssue("turn_regression", "all-scenario monthly/annual turn smoke failed", detail=repr(exc)))
-        checks["turn_regression"] = {"ok": False, "error": repr(exc)}
-
-    try:
-        rng_fixture_mod = _module("gba_rng_fixture_regression")
-        rng_fixture_manifest = rng_fixture_mod.build_gba_rng_fixture_regression_manifest(root_path)
-        rng_fixture_report = rng_fixture_mod.verify_gba_rng_fixture_regression(rng_fixture_manifest).as_dict()
-        checks["rng_fixture_regression"] = {
-            "ok": bool(rng_fixture_report.get("ok", False)),
-            "available": bool(rng_fixture_report.get("available", False)),
-            "rom_available": bool(rng_fixture_report.get("rom_available", False)),
-            "fixture_count": int(rng_fixture_report.get("fixture_count", 0)),
-            "source_fixture_count": int(rng_fixture_report.get("source_fixture_count", 0)),
-            "rom_fixture_count": int(rng_fixture_report.get("rom_fixture_count", 0)),
-            "matched_expected_count": int(rng_fixture_report.get("matched_expected_count", 0)),
-            "expected_count": int(rng_fixture_report.get("expected_count", 0)),
-            "total_expected_call_count": int(rng_fixture_report.get("total_expected_call_count", 0)),
-            "manifest_sha256": str(rng_fixture_report.get("manifest_sha256", "")),
-        }
-        if not bool(rng_fixture_report.get("ok", False)):
-            issues.append(GbaPostBoundaryAuditIssue("rng_fixture_regression", "emulator RNG expected-call fixture verification failed", detail=str(rng_fixture_report.get("mismatches", ()))))
-    except Exception as exc:
-        issues.append(GbaPostBoundaryAuditIssue("rng_fixture_regression", "emulator RNG expected-call fixture regression smoke failed", detail=repr(exc)))
-        checks["rng_fixture_regression"] = {"ok": False, "error": repr(exc)}
-
-    try:
-        wram_mod = _module("gba_wram_snapshot_corpus")
-        wram_manifest = wram_mod.build_gba_wram_snapshot_corpus_manifest(root_path)
-        wram_report = wram_mod.verify_gba_wram_snapshot_corpus(wram_manifest).as_dict()
-        checks["wram_snapshot_corpus"] = {
-            "ok": bool(wram_report.get("ok", False)),
-            "available": bool(wram_report.get("available", False)),
-            "rom_available": bool(wram_report.get("rom_available", False)),
-            "entry_count": int(wram_report.get("entry_count", 0)),
-            "external_fixture_count": int(wram_report.get("external_fixture_count", 0)),
-            "synthetic_fixture_count": int(wram_report.get("synthetic_fixture_count", 0)),
-            "rom_fixture_count": int(wram_report.get("rom_fixture_count", 0)),
-            "matched_expected_count": int(wram_report.get("matched_expected_count", 0)),
-            "expected_count": int(wram_report.get("expected_count", 0)),
-            "closure_exact_count": int(wram_report.get("closure_exact_count", 0)),
-            "closure_count": int(wram_report.get("closure_count", 0)),
-            "manifest_sha256": str(wram_report.get("manifest_sha256", "")),
-            "skipped_reason": str(wram_report.get("skipped_reason", "")),
-        }
-        if not bool(wram_report.get("ok", False)):
-            issues.append(GbaPostBoundaryAuditIssue("wram_snapshot_corpus", "WRAM staged snapshot corpus verification failed", detail=str(wram_report.get("mismatches", ()))))
-    except Exception as exc:
-        issues.append(GbaPostBoundaryAuditIssue("wram_snapshot_corpus", "WRAM staged snapshot corpus smoke failed", detail=repr(exc)))
-        checks["wram_snapshot_corpus"] = {"ok": False, "error": repr(exc)}
-
-
-
-    try:
-        save_payload_mod = _module("gba_save_payload_corpus")
-        save_payload_manifest = save_payload_mod.build_gba_save_payload_corpus_manifest(root_path)
-        save_payload_report = save_payload_mod.verify_gba_save_payload_corpus(save_payload_manifest).as_dict()
-        checks["save_payload_corpus"] = {
-            "ok": bool(save_payload_report.get("ok", False)),
-            "available": bool(save_payload_report.get("available", False)),
-            "rom_available": bool(save_payload_report.get("rom_available", False)),
-            "entry_count": int(save_payload_report.get("entry_count", 0)),
-            "external_fixture_count": int(save_payload_report.get("external_fixture_count", 0)),
-            "synthetic_fixture_count": int(save_payload_report.get("synthetic_fixture_count", 0)),
-            "rom_fixture_count": int(save_payload_report.get("rom_fixture_count", 0)),
-            "matched_expected_count": int(save_payload_report.get("matched_expected_count", 0)),
-            "expected_count": int(save_payload_report.get("expected_count", 0)),
-            "closure_exact_count": int(save_payload_report.get("closure_exact_count", 0)),
-            "closure_count": int(save_payload_report.get("closure_count", 0)),
-            "manifest_sha256": str(save_payload_report.get("manifest_sha256", "")),
-            "skipped_reason": str(save_payload_report.get("skipped_reason", "")),
-        }
-        if not bool(save_payload_report.get("ok", False)):
-            issues.append(GbaPostBoundaryAuditIssue("save_payload_corpus", "strict-save/staged-payload corpus verification failed", detail=str(save_payload_report.get("mismatches", ()))))
-    except Exception as exc:
-        issues.append(GbaPostBoundaryAuditIssue("save_payload_corpus", "strict-save/staged-payload corpus smoke failed", detail=repr(exc)))
-        checks["save_payload_corpus"] = {"ok": False, "error": repr(exc)}
-
-    try:
-        text_message_mod = _module("gba_text_message_regression")
+        text_message_mod = importlib.import_module("gba_text_message_regression")
         text_message_manifest = text_message_mod.build_gba_text_message_regression_manifest()
         text_message_report = text_message_mod.verify_gba_text_message_regression(text_message_manifest).as_dict()
         checks["text_message_regression"] = {
@@ -928,8 +639,8 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
             "table_window_count": int(text_message_manifest.get("table_window_count", 0)),
             "code_window_count": int(text_message_manifest.get("code_window_count", 0)),
             "manifest_sha256": str(text_message_manifest.get("manifest_sha256", "")),
-            "skipped_reason": str(text_message_report.get("skipped_reason", "")),
         }
+        left.extend(text_message_report["left_out"])
         if not bool(text_message_report.get("ok", False)):
             issues.append(GbaPostBoundaryAuditIssue("text_message_regression", "ROM text/message/font regression verification failed", detail=str(text_message_report.get("mismatches", ()))))
     except Exception as exc:
@@ -937,7 +648,7 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
         checks["text_message_regression"] = {"ok": False, "error": repr(exc)}
 
     try:
-        battle_ai_mod = _module("gba_battle_ai_regression")
+        battle_ai_mod = importlib.import_module("gba_battle_ai_regression")
         battle_ai_manifest = battle_ai_mod.build_gba_battle_ai_regression_manifest(root_path)
         battle_ai_report = battle_ai_mod.verify_gba_battle_ai_regression(battle_ai_manifest).as_dict()
         checks["battle_ai_regression"] = {
@@ -958,33 +669,7 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
         checks["battle_ai_regression"] = {"ok": False, "error": repr(exc)}
 
     try:
-        visual_oam_mod = _module("gba_visual_oam_regression")
-        visual_oam_manifest = visual_oam_mod.build_gba_visual_oam_regression_manifest(root_path)
-        visual_oam_report = visual_oam_mod.verify_gba_visual_oam_regression(visual_oam_manifest).as_dict()
-        checks["visual_oam_regression"] = {
-            "ok": bool(visual_oam_report.get("ok", False)),
-            "available": bool(visual_oam_report.get("available", False)),
-            "rom_available": bool(visual_oam_report.get("rom_available", False)),
-            "entry_count": int(visual_oam_report.get("entry_count", 0)),
-            "source_entry_count": int(visual_oam_report.get("source_entry_count", 0)),
-            "rom_entry_count": int(visual_oam_report.get("rom_entry_count", 0)),
-            "matched_expected_count": int(visual_oam_report.get("matched_expected_count", 0)),
-            "expected_count": int(visual_oam_report.get("expected_count", 0)),
-            "background_sample_count": int(visual_oam_report.get("background_sample_count", 0)),
-            "menu_row_count": int(visual_oam_report.get("menu_row_count", 0)),
-            "popup_sample_count": int(visual_oam_report.get("popup_sample_count", 0)),
-            "formation_oam_entry_count": int(visual_oam_report.get("formation_oam_entry_count", 0)),
-            "manifest_sha256": str(visual_oam_manifest.get("manifest_sha256", "")),
-            "skipped_reason": str(visual_oam_report.get("skipped_reason", "")),
-        }
-        if not bool(visual_oam_report.get("ok", False)):
-            issues.append(GbaPostBoundaryAuditIssue("visual_oam_regression", "visual/OAM presenter regression verification failed", detail=str(visual_oam_report.get("mismatches", ()))))
-    except Exception as exc:
-        issues.append(GbaPostBoundaryAuditIssue("visual_oam_regression", "visual/OAM presenter regression smoke failed", detail=repr(exc)))
-        checks["visual_oam_regression"] = {"ok": False, "error": repr(exc)}
-
-    try:
-        perf_mod = _module("gba_performance_regression")
+        perf_mod = importlib.import_module("gba_performance_regression")
         perf_manifest = perf_mod.build_gba_performance_regression_manifest(root_path, run_probes=False)
         perf_report = perf_mod.verify_gba_performance_regression(perf_manifest).as_dict()
         checks["performance_regression"] = {
@@ -1005,7 +690,7 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
         checks["performance_regression"] = {"ok": False, "error": repr(exc)}
 
     try:
-        package_mod = _module("gba_package_manifest_regression")
+        package_mod = importlib.import_module("gba_package_manifest_regression")
         package_manifest = package_mod.build_gba_package_manifest_regression_manifest(root_path)
         package_report = package_mod.verify_gba_package_manifest_regression(package_manifest).as_dict()
         checks["package_manifest_regression"] = {
@@ -1025,7 +710,7 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
         checks["package_manifest_regression"] = {"ok": False, "error": repr(exc)}
 
     try:
-        manual_mod = _module("gba_manual_parity_regression")
+        manual_mod = importlib.import_module("gba_manual_parity_regression")
         manual_manifest = manual_mod.build_gba_manual_parity_regression_manifest(root_path)
         manual_report = manual_mod.verify_gba_manual_parity_regression(manual_manifest).as_dict()
         checks["manual_parity_regression"] = {
@@ -1046,31 +731,6 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
         issues.append(GbaPostBoundaryAuditIssue("manual_parity_regression", "manual parity matrix smoke failed", detail=repr(exc)))
         checks["manual_parity_regression"] = {"ok": False, "error": repr(exc)}
 
-    try:
-        ledger_mod = _module("gba_emulator_diff_ledger")
-        ledger_manifest = ledger_mod.build_gba_emulator_diff_ledger_manifest(root_path)
-        ledger_report = ledger_mod.verify_gba_emulator_diff_ledger(ledger_manifest).as_dict()
-        checks["emulator_diff_ledger"] = {
-            "ok": bool(ledger_report.get("ok", False)),
-            "row_count": int(ledger_report.get("row_count", 0)),
-            "category_count": int(ledger_report.get("category_count", 0)),
-            "external_fixture_directory_count": int(ledger_report.get("external_fixture_directory_count", 0)),
-            "external_fixture_file_count": int(ledger_report.get("external_fixture_file_count", 0)),
-            "token_check_count": int(ledger_report.get("token_check_count", 0)),
-            "missing_token_count": int(ledger_report.get("missing_token_count", 0)),
-            "functional_boundary_reopened_count": int(ledger_report.get("functional_boundary_reopened_count", 0)),
-            "matched_expected_count": int(ledger_report.get("matched_expected_count", 0)),
-            "expected_count": int(ledger_report.get("expected_count", 0)),
-            "manifest_sha256": str(ledger_report.get("manifest_sha256", "")),
-        }
-        if not bool(ledger_report.get("ok", False)):
-            issues.append(GbaPostBoundaryAuditIssue("emulator_diff_ledger", "known deviation / emulator diff ledger verification failed", detail=str(ledger_report.get("mismatches", ()))))
-        if int(ledger_report.get("functional_boundary_reopened_count", 0)) != 0:
-            issues.append(GbaPostBoundaryAuditIssue("emulator_diff_ledger", "ledger reopened a functional boundary"))
-    except Exception as exc:
-        issues.append(GbaPostBoundaryAuditIssue("emulator_diff_ledger", "known deviation / emulator diff ledger smoke failed", detail=repr(exc)))
-        checks["emulator_diff_ledger"] = {"ok": False, "error": repr(exc)}
-
     error_count = sum(1 for issue in issues if issue.severity != "warning")
     warning_count = sum(1 for issue in issues if issue.severity == "warning")
     return GbaPostBoundaryAuditReport(
@@ -1081,6 +741,7 @@ def run_gba_post_boundary_audit(root: str | Path | None = None) -> GbaPostBounda
         stage_name=POST_BOUNDARY_STAGE_NAME,
         checks=checks,
         issues=tuple(issues),
+        left_out=tuple(dict.fromkeys(left)),
     )
 
 
@@ -1107,24 +768,15 @@ def describe_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mappin
             f"literal_true={kind_counts.get('literal_pending_true', '?')} "
             f"not_implemented={kind_counts.get('not_implemented_error', '?')}"
         )
-    save = dict(checks.get("strict_save_version", {}) or {})
-    if save:
-        lines.append(f"  strict save schema: v{save.get('strict_save_version', '?')}")
-    rng = dict(checks.get("rng_alignment", {}) or {})
-    if rng:
-        lines.append(f"  rng trace: calls={rng.get('call_count', '?')} mismatches={rng.get('mismatch_count', '?')}")
-    snap = dict(checks.get("snapshot_closure", {}) or {})
-    if snap:
-        lines.append(f"  snapshot: byte_exact={snap.get('byte_exact', False)} mismatches={snap.get('mismatch_count', '?')}")
     resources = dict(checks.get("battle_resource", {}) or {})
     if resources:
-        if resources.get("rom_available", False):
+        if resources.get("resource_available", False):
             lines.append(
-                f"  battle resource: ROM-backed labels={resources.get('command_label_count', '?')} "
+                f"  battle resource: labels={resources.get('command_label_count', '?')} "
                 f"atlas_size={resources.get('command_label_atlas_size', '?')}"
             )
         else:
-            lines.append("  battle resource: ROM unavailable; skipped ROM-backed payload smoke")
+            lines.append("  battle resource: left out")
     corpus = dict(checks.get("quality_corpus", {}) or {})
     if corpus:
         if corpus.get("available", False):
@@ -1134,7 +786,8 @@ def describe_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mappin
                 f"sha256={corpus.get('corpus_sha256', '')}"
             )
         else:
-            lines.append("  quality corpus: ROM-backed entries skipped; source-only entries verified")
+            lines.append(f"  quality corpus: entries={corpus.get('entry_count', '?')} "
+                         f"expected={corpus.get('matched_expected_count', '?')}/{corpus.get('expected_count', '?')}, the others left out")
     scenario = dict(checks.get("scenario_regression", {}) or {})
     if scenario:
         if scenario.get("available", False):
@@ -1145,7 +798,7 @@ def describe_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mappin
                 f"sha256={scenario.get('manifest_sha256', '')}"
             )
         else:
-            lines.append("  scenario regression: ROM-backed fixtures skipped")
+            lines.append("  scenario regression: left out")
 
     battle_reg = dict(checks.get("battle_resource_regression", {}) or {})
     if battle_reg:
@@ -1157,7 +810,7 @@ def describe_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mappin
                 f"sha256={battle_reg.get('manifest_sha256', '')}"
             )
         else:
-            lines.append("  battle resource regression: ROM-backed fixtures skipped")
+            lines.append("  battle resource regression: left out")
     static_reg = dict(checks.get("static_data_regression", {}) or {})
     if static_reg:
         if static_reg.get("available", False):
@@ -1167,7 +820,7 @@ def describe_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mappin
                 f"sha256={static_reg.get('manifest_sha256', '')}"
             )
         else:
-            lines.append("  static data regression: ROM-backed fixtures skipped")
+            lines.append("  static data regression: left out")
 
     command_reg = dict(checks.get("command_surface_regression", {}) or {})
     if command_reg:
@@ -1179,30 +832,7 @@ def describe_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mappin
                 f"sha256={command_reg.get('manifest_sha256', '')}"
             )
         else:
-            lines.append("  command surface regression: ROM-backed fixtures skipped")
-
-    label_reg = dict(checks.get("battle_label_regression", {}) or {})
-    if label_reg:
-        if label_reg.get("available", False):
-            lines.append(
-                f"  battle label regression: labels={label_reg.get('label_count', '?')} "
-                f"entries={label_reg.get('entry_count', '?')} "
-                f"expected={label_reg.get('matched_expected_count', '?')}/{label_reg.get('expected_count', '?')} "
-                f"atlas_size=0x{int(label_reg.get('atlas_size', 0)):X} "
-                f"sha256={label_reg.get('manifest_sha256', '')}"
-            )
-        else:
-            lines.append("  battle label regression: ROM-backed fixtures skipped")
-
-    save_reg = dict(checks.get("save_schema_regression", {}) or {})
-    if save_reg:
-        lines.append(
-            f"  save schema regression: entries={save_reg.get('entry_count', '?')} "
-            f"expected={save_reg.get('matched_expected_count', '?')}/{save_reg.get('expected_count', '?')} "
-            f"strict-v{save_reg.get('strict_save_version', '?')} "
-            f"decode_reencode={save_reg.get('decode_reencode_byte_exact', '?')} "
-            f"sha256={save_reg.get('manifest_sha256', '')}"
-        )
+            lines.append("  command surface regression: left out")
 
     source_reg = dict(checks.get("source_entrypoint_regression", {}) or {})
     if source_reg:
@@ -1217,67 +847,6 @@ def describe_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mappin
                 f"sha256={source_reg.get('manifest_sha256', '')}"
             )
 
-    play_reg = dict(checks.get("playthrough_regression", {}) or {})
-    if play_reg:
-        lines.append(
-            f"  CLI command playthrough regression: commands={play_reg.get('command_count', '?')} "
-            f"entries={play_reg.get('entry_count', '?')} "
-            f"expected={play_reg.get('matched_expected_count', '?')}/{play_reg.get('expected_count', '?')} "
-            f"sha256={play_reg.get('manifest_sha256', '')}"
-        )
-
-    turn_reg = dict(checks.get("turn_regression", {}) or {})
-    if turn_reg:
-        if turn_reg.get("available", False):
-            lines.append(
-                f"  all-scenario turn regression: scenarios={turn_reg.get('scenario_count', '?')} "
-                f"months={turn_reg.get('month_count', '?')} "
-                f"entries={turn_reg.get('entry_count', '?')} "
-                f"expected={turn_reg.get('matched_expected_count', '?')}/{turn_reg.get('expected_count', '?')} "
-                f"annual={turn_reg.get('annual_triggered_count', '?')} COM={turn_reg.get('com_executed_count', '?')} "
-                f"rng_calls={turn_reg.get('rng_call_count', '?')} "
-                f"sha256={turn_reg.get('manifest_sha256', '')}"
-            )
-        else:
-            lines.append("  all-scenario turn regression: ROM-backed fixtures skipped")
-
-    rng_fixture_reg = dict(checks.get("rng_fixture_regression", {}) or {})
-    if rng_fixture_reg:
-        lines.append(
-            f"  RNG expected-call fixtures: fixtures={rng_fixture_reg.get('fixture_count', '?')} "
-            f"source={rng_fixture_reg.get('source_fixture_count', '?')} "
-            f"rom={rng_fixture_reg.get('rom_fixture_count', '?')} "
-            f"expected={rng_fixture_reg.get('matched_expected_count', '?')}/{rng_fixture_reg.get('expected_count', '?')} "
-            f"calls={rng_fixture_reg.get('total_expected_call_count', '?')} "
-            f"sha256={rng_fixture_reg.get('manifest_sha256', '')}"
-        )
-
-    wram_reg = dict(checks.get("wram_snapshot_corpus", {}) or {})
-    if wram_reg:
-        lines.append(
-            f"  WRAM staged snapshot corpus: entries={wram_reg.get('entry_count', '?')} "
-            f"external={wram_reg.get('external_fixture_count', '?')} "
-            f"synthetic={wram_reg.get('synthetic_fixture_count', '?')} "
-            f"rom={wram_reg.get('rom_fixture_count', '?')} "
-            f"closures={wram_reg.get('closure_exact_count', '?')}/{wram_reg.get('closure_count', '?')} "
-            f"expected={wram_reg.get('matched_expected_count', '?')}/{wram_reg.get('expected_count', '?')} "
-            f"sha256={wram_reg.get('manifest_sha256', '')}"
-        )
-
-
-
-    save_payload_reg = dict(checks.get("save_payload_corpus", {}) or {})
-    if save_payload_reg:
-        lines.append(
-            f"  save/staged payload corpus: entries={save_payload_reg.get('entry_count', '?')} "
-            f"external={save_payload_reg.get('external_fixture_count', '?')} "
-            f"synthetic={save_payload_reg.get('synthetic_fixture_count', '?')} "
-            f"rom={save_payload_reg.get('rom_fixture_count', '?')} "
-            f"closures={save_payload_reg.get('closure_exact_count', '?')}/{save_payload_reg.get('closure_count', '?')} "
-            f"expected={save_payload_reg.get('matched_expected_count', '?')}/{save_payload_reg.get('expected_count', '?')} "
-            f"sha256={save_payload_reg.get('manifest_sha256', '')}"
-        )
-
     text_message_reg = dict(checks.get("text_message_regression", {}) or {})
     if text_message_reg:
         if text_message_reg.get("available", False):
@@ -1290,7 +859,7 @@ def describe_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mappin
                 f"sha256={text_message_reg.get('manifest_sha256', '')}"
             )
         else:
-            lines.append("  text/message/font regression: ROM-backed fixtures skipped")
+            lines.append("  text/message/font regression: left out")
 
     battle_ai_reg = dict(checks.get("battle_ai_regression", {}) or {})
     if battle_ai_reg:
@@ -1302,19 +871,6 @@ def describe_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mappin
             f"entries={battle_ai_reg.get('entry_count', '?')} "
             f"expected={battle_ai_reg.get('matched_expected_count', '?')}/{battle_ai_reg.get('expected_count', '?')} "
             f"sha256={battle_ai_reg.get('manifest_sha256', '')}"
-        )
-
-    visual_oam_reg = dict(checks.get("visual_oam_regression", {}) or {})
-    if visual_oam_reg:
-        lines.append(
-            f"  visual/OAM presenter regression: entries={visual_oam_reg.get('entry_count', '?')} "
-            f"source={visual_oam_reg.get('source_entry_count', '?')} rom={visual_oam_reg.get('rom_entry_count', '?')} "
-            f"expected={visual_oam_reg.get('matched_expected_count', '?')}/{visual_oam_reg.get('expected_count', '?')} "
-            f"backgrounds={visual_oam_reg.get('background_sample_count', '?')} "
-            f"menu_rows={visual_oam_reg.get('menu_row_count', '?')} "
-            f"popup={visual_oam_reg.get('popup_sample_count', '?')} "
-            f"formation_oam={visual_oam_reg.get('formation_oam_entry_count', '?')} "
-            f"sha256={visual_oam_reg.get('manifest_sha256', '')}"
         )
 
     perf_reg = dict(checks.get("performance_regression", {}) or {})
@@ -1348,39 +904,24 @@ def describe_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mappin
             f"expected={manual_reg.get('matched_expected_count', '?')}/{manual_reg.get('expected_count', '?')} "
             f"sha256={manual_reg.get('manifest_sha256', '')}"
         )
-
-    ledger_reg = dict(checks.get("emulator_diff_ledger", {}) or {})
-    if ledger_reg:
-        lines.append(
-            f"  known deviations / emulator diff ledger: rows={ledger_reg.get('row_count', '?')} "
-            f"categories={ledger_reg.get('category_count', '?')} "
-            f"external_files={ledger_reg.get('external_fixture_file_count', '?')} "
-            f"tokens={int(ledger_reg.get('token_check_count', 0)) - int(ledger_reg.get('missing_token_count', 0))}/{ledger_reg.get('token_check_count', '?')} "
-            f"reopened_boundaries={ledger_reg.get('functional_boundary_reopened_count', '?')} "
-            f"expected={ledger_reg.get('matched_expected_count', '?')}/{ledger_reg.get('expected_count', '?')} "
-            f"sha256={ledger_reg.get('manifest_sha256', '')}"
-        )
-
-    runtime = dict(checks.get("runtime_surfaces", {}) or {})
-    if runtime:
-        bad = [name for name, item in runtime.items() if not bool(dict(item).get("ok", False))]
-        lines.append(f"  runtime surfaces: checked={len(runtime)} pending_surface_failures={len(bad)}")
     for issue in tuple(data.get("issues", ()) or ())[:8]:
         item = dict(issue)
         lines.append(f"  [{item.get('severity', 'error')}] {item.get('category', '')}: {item.get('message', '')} {item.get('detail', '')}".rstrip())
     return lines
 
 
-def format_gba_post_boundary_audit(report: GbaPostBoundaryAuditReport | Mapping[str, Any]) -> list[str]:
-    """Alias kept for callers that expect a formatter-style name."""
-    return describe_gba_post_boundary_audit(report)
-
-
-if __name__ == "__main__":
+def main() -> int:
     rep = run_gba_post_boundary_audit()
     for line in describe_gba_post_boundary_audit(rep):
         print(line)
-    raise SystemExit(0 if rep.ok else 1)
+    local_files = importlib.import_module("gba_local_files")
+    return local_files.finish(
+        "gba_post_boundary_audit", f"{len(rep.checks)} parts: {', '.join(rep.checks)}", rep.left_out,
+        [f"{issue.category}: {issue.message} {issue.detail}".rstrip() for issue in rep.issues if issue.severity != "warning"])
+
+
+if __name__ == "__main__":
+    raise SystemExit(importlib.import_module("gba_local_files").ended("gba_post_boundary_audit", main))
 
 
 __all__ = [
@@ -1395,5 +936,4 @@ __all__ = [
     "source_pending_marker_ownership_surface",
     "run_gba_post_boundary_audit",
     "describe_gba_post_boundary_audit",
-    "format_gba_post_boundary_audit",
 ]

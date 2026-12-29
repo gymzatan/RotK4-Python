@@ -1,16 +1,34 @@
-"""Audit player-visible UI text source columns for internal residue."""
+"""The texts of the program: every key the code can ask for has a row in ``ui_text.csv``, and every row is asked for.  The four tables with
+translations hold nothing that does not belong in a language: Japanese letters, signs that its writing does not have, open places, keys, codes.
+
+A key stands as a whole constant where it is chosen, also when a variable hands it on to ``t()``: a key put together at
+run time could not be checked here and fails. The rows ``native.*`` are found by their Japanese text, not by a key;
+``gba_export_rom_tables.py --check`` compares them with the ROM.
+"""
 
 from __future__ import annotations
 
+import ast
 import csv
-import os
+import functools
 import re
 from pathlib import Path
+
+import audit_result
+from typing import Iterator
 
 
 ROOT = Path(__file__).resolve().parent
 UI_TEXT = ROOT / "game_data" / "ui_text.csv"
+NAMED = {"game_text.csv": "text_", "profiles.csv": "name_", "static_cities.csv": "name_"}  # the other tables, and what stands before the language
 TEXT_COLUMNS = ("chs", "cht", "ja", "en")
+NATIVE = "native."
+KEY = re.compile(r"[a-z][a-z0-9_]*(?:\.[A-Za-z0-9_]+)+")
+NO_KEY = re.compile(  # modules, fields, files; texts and messages of the ROM and windows as the log of the player names them
+    r"collections\.abc|rotk_game\..*|(?:sight|state|expansion_data)\..*|.*\.(?:csv|gba|jsonl?|md|py|sav|txt)|(?:text|message)\.\d*|panel\.\w+")
+PLACE = re.compile(r"\{(\w+)")
+KANA = re.compile(r"[\u3040-\u30ff]")
+SLOT = re.compile(r"%(?:(\d+)\$)?[-+0 ]*\d*l?([sdu])")
 INTERNAL_TEXT = re.compile(
     r"("
     r"\bGBA\b|\bROM\b|"
@@ -26,179 +44,134 @@ INTERNAL_TEXT = re.compile(
     r")",
     re.IGNORECASE,
 )
-ENGLISH_CJK = re.compile(r"[\u3400-\u9fff\u3040-\u30ff]")
+LETTERS = r"[\u3041-\u30fa\uff66-\uff9f]"  # hiragana and katakana, without ・ and ー
+FOREIGN = {"chs": re.compile(LETTERS), "cht": re.compile(LETTERS), "en": re.compile(LETTERS + r"|[\u3400-\u9fff\uff01-\uff5e]")}
+CODES = {"chs": "gb2312", "cht": "big5"}  # a sign of the other writing or of the Japanese one stands in neither table
+RARE = {"chs": "·—～伷傕啰彧惇旻楙毌濬玠珪祎綝纮覈郃郤釭闿", "cht": "～伷儁嘞坂"}  # and these belong to the language: names and signs
+WRITTEN_AS_ONE = {"menu.language_multilingual"}  # the word for the languages, in all of them
+SHOWN_SIGNS = {"register.not_on_the_keys": "劉備"}  # an example of what the keyboard has
 
 
-def _assert_clean_output(language: str, name: str, output: str) -> None:
-    leak = INTERNAL_TEXT.search(output)
-    if leak:
-        raise AssertionError(f"{language}/{name}: internal text leaked: {leak.group(0)!r}\n{output}")
-    if language == "en" and ENGLISH_CJK.search(output):
-        raise AssertionError(f"{language}/{name}: English output contains CJK text\n{output}")
+def _constants(tree: ast.AST) -> Iterator[ast.Constant]:
+    """The texts of a source without its docstrings."""
+    notes = {id(node.body[0].value) for node in ast.walk(tree)
+             if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef)) and node.body and isinstance(node.body[0], ast.Expr)}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in notes:
+            yield node
 
 
-def _set_low_task(officer: object, kind: int) -> None:
-    setattr(officer, "status_b03", 0xF0 | ((int(kind) - 4) & 0x0F))
-    setattr(officer, "status_b04", 1)
+@functools.cache
+def _tops(module: str) -> set[str]:
+    """The names at the top of a module of this folder."""
+    path, names = ROOT / f"{module}.py", set()
+    for node in ast.parse(path.read_text(encoding="utf-8")).body if path.exists() else ():
+        names |= {node.name} if isinstance(node, (ast.FunctionDef, ast.ClassDef)) else set()
+        for target in node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []:
+            names |= {part.id for part in ast.walk(target) if isinstance(part, ast.Name)}
+    return names
 
 
-def _audit_monthly_assignment_reports() -> None:
-    import assets
-    import run_game as runner
-
-    os.environ[assets.GBA_ASSET_DIR_ENV] = str(ROOT / assets.GBA_CSV_ASSET_DIR_NAME)
-    runner._validate_game_data_pack(Path(os.environ[assets.GBA_ASSET_DIR_ENV]))
-    runner._install_package_shell()
-    runner._install_rom_forbid_hooks()
-
-    from rotk_game.data.localization import apply_language_to_state, set_language
-    from rotk_game.data.scenario_data import build_scenario
-    from rotk_game.data import assignment_reports
-    from rotk_game.game.commands import GBA_SEARCH_TIMED_TASK_KIND, GBA_SECRET_AGENT_TIMED_TASK_KIND
-    from rotk_game.game.turn_manager import TurnManager
-
-    original_search = assignment_reports.build_gba_search_monthly_result_packet
-    original_secret = assignment_reports.build_gba_secret_agent_monthly_report_packet
-    original_attach = assignment_reports.attach_gba_assignment_packet_history
-    try:
-        for language in ("chs", "cht", "ja", "en"):
-            set_language(language)
-            state = build_scenario(2)
-            apply_language_to_state(state, language)
-            city = state.get_city(22)
-            officers = state.get_city_officers(22)
-            if city is None or len(officers) < 2:
-                raise AssertionError(f"{language}/assignment_reports: fixture missing city/officers")
-            search_officer = officers[0]
-            secret_officer = officers[1]
-            discovered = officers[-1]
-            notifications: list[str] = []
-
-            def _search_packet(_state: object, _actor: object, _rng_obj: object = None) -> dict[str, object]:
-                return {
-                    "result_kind": "officer_discovered",
-                    "target_city_name": str(getattr(city, "name", "")),
-                    "discovered_officer_name": str(getattr(discovered, "name", "")),
-                    "area": 3,
-                }
-
-            def _secret_packet(_state: object, _actor: object, _rng_obj: object = None) -> dict[str, object]:
-                return {
-                    "report_kind": "force_city_report_byte_update",
-                    "target_city_name": str(getattr(city, "name", "")),
-                    "old_report_byte": 1,
-                    "new_report_byte": 2,
-                    "clear_assignment_immediately": False,
-                }
-
-            assignment_reports.build_gba_search_monthly_result_packet = _search_packet
-            assignment_reports.build_gba_secret_agent_monthly_report_packet = _secret_packet
-            assignment_reports.attach_gba_assignment_packet_history = lambda *_args, **_kwargs: None
-
-            manager = TurnManager(state, player_force_ids=[1], notify_fn=notifications.append)
-            _set_low_task(search_officer, GBA_SEARCH_TIMED_TASK_KIND)
-            manager.process_gba_search_tasks()
-            _assert_clean_output(language, "monthly_search_report", "\n".join(notifications))
-            if not notifications:
-                raise AssertionError(f"{language}/monthly_search_report: no player notification emitted")
-
-            notifications.clear()
-            _set_low_task(secret_officer, GBA_SECRET_AGENT_TIMED_TASK_KIND)
-            manager.process_gba_search_tasks()
-            _assert_clean_output(language, "monthly_secret_report", "\n".join(notifications))
-            if not notifications:
-                raise AssertionError(f"{language}/monthly_secret_report: no player notification emitted")
-    finally:
-        assignment_reports.build_gba_search_monthly_result_packet = original_search
-        assignment_reports.build_gba_secret_agent_monthly_report_packet = original_secret
-        assignment_reports.attach_gba_assignment_packet_history = original_attach
+def _names_the_program(word: str) -> bool:
+    """``module.name`` for a name of this folder, or a function of ``int``."""
+    module, _dot, name = word.partition(".")
+    return hasattr(int, name) if module == "int" else name in _tops(module)
 
 
-def _audit_strategic_ai_visible_messages() -> None:
-    import assets
-    import run_game as runner
-
-    os.environ[assets.GBA_ASSET_DIR_ENV] = str(ROOT / assets.GBA_CSV_ASSET_DIR_NAME)
-    runner._validate_game_data_pack(Path(os.environ[assets.GBA_ASSET_DIR_ENV]))
-    runner._install_package_shell()
-    runner._install_rom_forbid_hooks()
-
-    from rotk_game.data.localization import apply_language_to_state, set_language
-    from rotk_game.data.scenario_data import build_scenario
-    from rotk_game.game import commands
-
-    for language in ("chs", "cht", "ja", "en"):
-        set_language(language)
-        state = build_scenario(0)
-        apply_language_to_state(state, language)
-        src = state.get_city(10)
-        dst = state.get_city(11)
-        far = state.get_city(0)
-        if src is None or dst is None or far is None:
-            raise AssertionError(f"{language}/strategic_ai_visible_messages: fixture city missing")
-        officers = list(state.get_city_officers(int(src.id)) or [])
-        if not officers:
-            raise AssertionError(f"{language}/strategic_ai_visible_messages: fixture officer missing")
-        oid = int(getattr(officers[0], "id"))
-        samples = [
-            commands.cmd_gba_move(state, src, far, [oid], {}),
-            commands.cmd_gba_move(state, src, dst, [oid], {}),
-            commands.format_gba_war_launch_result({"ok": False, "error_key": "battle.launch.reason.target_not_adjacent"}, state),
-        ]
-        output = "\n".join(str(v) for v in samples)
-        _assert_clean_output(language, "strategic_ai_visible_messages", output)
+def source_problems(name: str, source: str, rows: dict[str, dict[str, str]]) -> tuple[set[str], list[str]]:
+    """The keys one source asks for, and what is wrong with them."""
+    tree, asked, problems = ast.parse(source), set(), []
+    heads = tuple({key.split(".")[0] + "." for key in rows})
+    for node in _constants(tree):
+        whole = KEY.fullmatch(node.value) and not NO_KEY.fullmatch(node.value) and not _names_the_program(node.value)
+        if node.value in rows:
+            asked.add(node.value)
+        elif whole:
+            problems.append(f"{name}:{node.lineno}: {node.value!r} has no row in {UI_TEXT.name}")
+        elif re.fullmatch(r"[A-Za-z0-9_.]+", node.value) and node.value.startswith(heads) and not NO_KEY.fullmatch(node.value):
+            problems.append(f"{name}:{node.lineno}: {node.value!r} is a part of a key; write the whole key")
+    for node in ast.walk(tree):
+        spare = []  # what stands there when the sentence of the ROM is missing
+        if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) in ("get", "getattr", "next", "pop"):
+            spare = node.args[1:]
+        elif isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or):
+            spare = node.values[1:]
+        problems += [f"{name}:{part.lineno}: {part.value!r} stands in for a missing sentence" for one in spare for part in ast.walk(one)
+                     if isinstance(part, ast.Constant) and isinstance(part.value, str) and KANA.search(part.value)]
+        if not isinstance(node, ast.Call) or getattr(node.func, "id", getattr(node.func, "attr", "")) != "t" or not node.args:
+            continue
+        key = node.args[0]
+        if any(isinstance(part, (ast.JoinedStr, ast.BinOp)) for part in ast.walk(key)):
+            problems.append(f"{name}:{node.lineno}: t() gets a key that is put together")
+        if isinstance(key, ast.Constant) and key.value in rows:
+            given, wanted = {word.arg for word in node.keywords}, set(PLACE.findall(rows[key.value]["ja"]))
+            if given != wanted:
+                problems.append(f"{name}:{node.lineno}: {key.value!r} gets {sorted(given)} and holds {sorted(wanted)}")
+    return asked, problems
 
 
-def _audit_battle_command_visible_messages() -> None:
-    import assets
-    import run_game as runner
+def _signs_of_others(key: str, column: str, text: str) -> str:
+    """The signs that the writing of the language does not have."""
+    if key in WRITTEN_AS_ONE:
+        return ""
+    found = "".join(sign.group() for sign in FOREIGN[column].finditer(text))
+    for sign in text if column in CODES else "":
+        if sign not in RARE[column] + SHOWN_SIGNS.get(key, "") + found and not sign.encode(CODES[column], "ignore"):
+            found += sign
+    return found
 
-    os.environ[assets.GBA_ASSET_DIR_ENV] = str(ROOT / assets.GBA_CSV_ASSET_DIR_NAME)
-    runner._validate_game_data_pack(Path(os.environ[assets.GBA_ASSET_DIR_ENV]))
-    runner._install_package_shell()
-    runner._install_rom_forbid_hooks()
 
-    from rotk_game.data.localization import set_language
-    from rotk_game.game import commands
-
-    for language in ("chs", "cht", "ja", "en"):
-        set_language(language)
-        records = [
-            commands.gba_battle_lock_expiry_08033038(None, 0),
-            commands.gba_battle_apply_weather_change(None, 0),
-            commands.gba_battle_apply_wind_change(None, 0),
-            commands.gba_battle_natural_weather_drift(None),
-            commands.gba_battle_natural_wind_drift(None),
-        ]
-        samples = []
-        for record in records:
-            if isinstance(record, dict):
-                for key in ("message", "reason"):
-                    if record.get(key):
-                        samples.append(str(record.get(key)))
-            else:
-                samples.append(str(record))
-        _assert_clean_output(language, "battle_command_visible_messages", "\n".join(samples))
+def row_problems(key: str, row: dict[str, str], own: bool = False) -> list[str]:
+    """What is wrong with one row by itself; ``own`` is a text of the program, the others are found by their Japanese text."""
+    problems = []
+    for column in TEXT_COLUMNS:
+        text = row[column]
+        if not text.strip():
+            problems.append(f"{key}:{column}: no text")
+        leak = INTERNAL_TEXT.search(text) or (None if text == row["ja"] else KEY.search(text) or re.search(r"\w+_\w+", text))
+        if leak:
+            problems.append(f"{key}:{column}: {leak.group(0)!r} in {text!r}")
+        if column != "ja" and text != row["ja"] and (signs := _signs_of_others(key, column, text)):
+            problems.append(f"{key}:{column}: {signs!r} in {text!r}")
+        if own:
+            if SLOT.search(text):
+                problems.append(f"{key}:{column}: {SLOT.search(text).group(0)} in a text of the program")
+            if sorted(PLACE.findall(text)) != sorted(PLACE.findall(row["ja"])):
+                problems.append(f"{key}:{column}: other places than the Japanese text")
+            continue
+        kinds, plain = [found.group(2) == "s" for found in SLOT.finditer(row["ja"])], 0
+        for found in SLOT.finditer(text):
+            at = int(found.group(1)) - 1 if found.group(1) else plain
+            plain += not found.group(1)
+            if at >= len(kinds) or kinds[at] != (found.group(2) == "s"):
+                problems.append(f"{key}:{column}: {found.group(0)} is no slot of the Japanese text")
+    return problems
 
 
 def main() -> int:
-    problems: list[str] = []
-    with UI_TEXT.open("r", encoding="utf-8", newline="") as fp:
-        reader = csv.DictReader(fp)
-        for row_no, row in enumerate(reader, 2):
-            key = str(row.get("key", ""))
-            for column in TEXT_COLUMNS:
-                text = str(row.get(column, "") or "")
-                leak = INTERNAL_TEXT.search(text)
-            if leak:
-                problems.append(f"{UI_TEXT.name}:{row_no}:{key}:{column}: {leak.group(0)!r} in {text!r}")
-    if problems:
-        raise AssertionError("\n".join(problems))
-    _audit_monthly_assignment_reports()
-    _audit_strategic_ai_visible_messages()
-    _audit_battle_command_visible_messages()
-    print("player text source audit OK")
-    return 0
+    with UI_TEXT.open("r", encoding="utf-8-sig", newline="") as fp:
+        table = list(csv.DictReader(fp))
+    rows = {row["key"]: row for row in table}
+    problems = [f"{UI_TEXT.name}:{fault}" for key, row in rows.items() for fault in row_problems(key, row, not key.startswith(NATIVE))]
+    named = 0
+    for name, head in NAMED.items():
+        with (UI_TEXT.parent / name).open("r", encoding="utf-8-sig", newline="") as fp:
+            for number, row in enumerate(csv.DictReader(fp), 2):
+                named += 1
+                texts = {column.partition(":")[0]: text for column, text in row.items()}  # the ROM's own columns have their width behind the name
+                problems += [f"{name}:line {number}:{fault}" for fault in row_problems(NATIVE, {column: texts[head + column] for column in TEXT_COLUMNS})]
+    if len(rows) != len(table):
+        problems.append(f"{UI_TEXT.name} holds a key twice")
+    own = {key: row for key, row in rows.items() if not key.startswith(NATIVE)}
+    asked: set[str] = set()
+    for path in sorted(ROOT.glob("*.py")):
+        if path == Path(__file__).resolve():
+            continue
+        keys, wrong = source_problems(path.name, path.read_text(encoding="utf-8"), own)
+        problems += wrong
+        asked |= set() if path.stem.endswith("_audit") else keys
+    problems += [f"{UI_TEXT.name}: no source asks for {key}" for key in sorted(set(own) - asked)]
+    return audit_result.finish("player_text_source_audit", f"{len(own)} keys, all asked for; {len(rows) - len(own)} texts and {named} more rows of the game", (), problems)
 
 
 if __name__ == "__main__":

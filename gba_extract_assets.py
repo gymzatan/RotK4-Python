@@ -13,32 +13,19 @@ import struct
 import unicodedata
 import zlib
 
-try:  # package layout
-    from . import gba_assets as _assets
-    from . import gba_assignment_reports as _assignment_reports
-    from . import gba_battle_display as _battle_display
-    from . import gba_battle_rom as _battle_rom
-    from . import gba_force_runtime as _force_runtime
-    from . import gba_officer_runtime as _officer_runtime
-    from . import gba_profile_runtime as _profile
-    from . import gba_rom_integrity as _rom_integrity
-    from . import gba_runtime as _runtime
-    from . import gba_runtime_codec as _runtime_codec
-    from . import gba_static_data_regression as _static_reg
-    from . import gba_text_message_regression as _text_reg
-except Exception:  # standalone source layout
-    import gba_assets as _assets  # type: ignore
-    import gba_assignment_reports as _assignment_reports  # type: ignore
-    import gba_battle_display as _battle_display  # type: ignore
-    import gba_battle_rom as _battle_rom  # type: ignore
-    import gba_force_runtime as _force_runtime  # type: ignore
-    import gba_officer_runtime as _officer_runtime  # type: ignore
-    import gba_profile_runtime as _profile  # type: ignore
-    import gba_rom_integrity as _rom_integrity  # type: ignore
-    import gba_runtime as _runtime  # type: ignore
-    import gba_runtime_codec as _runtime_codec  # type: ignore
-    import gba_static_data_regression as _static_reg  # type: ignore
-    import gba_text_message_regression as _text_reg  # type: ignore
+import gba_assets as _assets
+import gba_assignment_reports as _assignment_reports
+import gba_battle_display as _battle_display
+import gba_battle_rom as _battle_rom
+import gba_force_runtime as _force_runtime
+import gba_local_files as _local_files
+import gba_officer_runtime as _officer_runtime
+import gba_profile_runtime as _profile
+import gba_rom_integrity as _rom_integrity
+import gba_runtime as _runtime
+import gba_runtime_codec as _runtime_codec
+import gba_static_data_regression as _static_reg
+import gba_text_message_regression as _text_reg
 
 
 GBA_EXTRACTOR_NAME = "gba_extract_assets.py"
@@ -835,29 +822,29 @@ def _write_tsv_dicts(
 
 
 def _rom_file_offset(addr: int) -> int:
-    value = int(addr)
-    return value - int(_rom_integrity.GBA_ROM_BASE) if value >= int(_rom_integrity.GBA_ROM_BASE) else value
+    value = addr
+    return value - _rom_integrity.GBA_ROM_BASE if value >= _rom_integrity.GBA_ROM_BASE else value
 
 
 def _rom_slice(rom: bytes, addr: int, size: int) -> bytes:
-    start = _rom_file_offset(int(addr))
-    end = start + int(size)
+    start = _rom_file_offset(addr)
+    end = start + size
     if start < 0 or end > len(rom):
         raise ValueError(f"ROM slice out of range: 0x{int(addr):X} size=0x{int(size):X}")
     return bytes(rom[start:end])
 
 
 def _rom_addr_from_offset(offset: int) -> int:
-    return int(_rom_integrity.GBA_ROM_BASE) + int(offset)
+    return _rom_integrity.GBA_ROM_BASE + offset
 
 
 def _rom_source_metadata(addr_or_offset: int, byte_count: int) -> dict[str, Any]:
-    source_offset = _rom_file_offset(int(addr_or_offset))
-    source_addr = int(addr_or_offset) if int(addr_or_offset) >= int(_rom_integrity.GBA_ROM_BASE) else _rom_addr_from_offset(source_offset)
+    source_offset = _rom_file_offset(addr_or_offset)
+    source_addr = addr_or_offset if addr_or_offset >= _rom_integrity.GBA_ROM_BASE else _rom_addr_from_offset(source_offset)
     return {
         "source_addr": f"0x{source_addr:08X}",
         "source_offset": f"0x{source_offset:06X}",
-        "byte_count": int(byte_count),
+        "byte_count": byte_count,
     }
 
 
@@ -868,11 +855,11 @@ def _compressed_source_metadata(
     compressed_path: str,
     compression: str,
 ) -> dict[str, Any]:
-    compressed_offset = _rom_file_offset(int(compressed_addr))
+    compressed_offset = _rom_file_offset(compressed_addr)
     return {
-        "compressed_source_addr": f"0x{int(compressed_addr):08X}",
+        "compressed_source_addr": f"0x{compressed_addr:08X}",
         "compressed_source_offset": f"0x{compressed_offset:06X}",
-        "compressed_byte_count": int(compressed_size),
+        "compressed_byte_count": compressed_size,
         "derived_from_compressed_path": str(compressed_path),
         "compression": str(compression),
     }
@@ -900,15 +887,15 @@ def _write_json(root: Path, entries: list[dict[str, Any]], relative_path: str, p
 
 
 def _pgm_bytes(image: Sequence[Sequence[int]], *, max_value: int = 15) -> bytes:
-    rows = [tuple(int(px) & int(max_value) for px in row) for row in image]
+    rows = [tuple(px & max_value for px in row) for row in image]
     height = len(rows)
     width = len(rows[0]) if rows else 0
     body = "\n".join(" ".join(str(px) for px in row) for row in rows)
-    return f"P2\n{width} {height}\n{int(max_value)}\n{body}\n".encode("ascii")
+    return f"P2\n{width} {height}\n{max_value}\n{body}\n".encode("ascii")
 
 
 def _bgr555_to_rgb(value: int) -> tuple[int, int, int]:
-    raw = int(value) & 0x7FFF
+    raw = value & 0x7FFF
     red = (raw & 0x1F) * 255 // 31
     green = ((raw >> 5) & 0x1F) * 255 // 31
     blue = ((raw >> 10) & 0x1F) * 255 // 31
@@ -916,36 +903,36 @@ def _bgr555_to_rgb(value: int) -> tuple[int, int, int]:
 
 
 def _read_bgr555_palette(rom: bytes, addr: int, *, color_count: int = 16) -> tuple[int, ...]:
-    raw = _rom_slice(rom, int(addr), int(color_count) * 2)
-    return tuple(int.from_bytes(raw[i * 2:i * 2 + 2], "little") for i in range(int(color_count)))
+    raw = _rom_slice(rom, addr, color_count * 2)
+    return tuple(int.from_bytes(raw[i * 2:i * 2 + 2], "little") for i in range(color_count))
 
 
 def _palette_rgb(palette_bgr555: Sequence[int] | None) -> tuple[tuple[int, int, int], ...] | None:
     if palette_bgr555 is None:
         return None
-    return tuple(_bgr555_to_rgb(int(value)) for value in palette_bgr555)
+    return tuple(_bgr555_to_rgb(value) for value in palette_bgr555)
 
 
 def _palette_json(palette_bgr555: Sequence[int], *, palette_addr: int, role: str) -> dict[str, Any]:
     return {
         "role": str(role),
-        "palette_addr": f"0x{int(palette_addr):08X}",
+        "palette_addr": f"0x{palette_addr:08X}",
         "color_format": "GBA BGR555",
         "color_count": len(tuple(palette_bgr555)),
-        "bgr555_hex": [f"0x{int(value) & 0xFFFF:04X}" for value in palette_bgr555],
+        "bgr555_hex": [f"0x{value:04X}" for value in palette_bgr555],
         "rgb888": [
-            {"r": int(rgb[0]), "g": int(rgb[1]), "b": int(rgb[2])}
-            for rgb in (_bgr555_to_rgb(int(value)) for value in palette_bgr555)
+            {"r": rgb[0], "g": rgb[1], "b": rgb[2]}
+            for rgb in (_bgr555_to_rgb(value) for value in palette_bgr555)
         ],
     }
 
 
 def _palette_swatch_image(palette_bgr555: Sequence[int], *, columns: int = 16, cell_size: int = 16) -> tuple[tuple[int, ...], ...]:
-    colors = tuple(int(value) & 0xFFFF for value in palette_bgr555)
+    colors = tuple(palette_bgr555)
     count = max(1, len(colors))
-    cols = min(max(1, int(columns)), count)
+    cols = min(max(1, columns), count)
     rows = (count + cols - 1) // cols
-    cell = max(1, int(cell_size))
+    cell = max(1, cell_size)
     image_rows: list[tuple[int, ...]] = []
     for y in range(rows * cell):
         color_row = y // cell
@@ -969,17 +956,17 @@ def _write_bgr555_palette(
     kind: str,
     export_common_formats: bool = False,
 ) -> None:
-    colors = tuple(int(value) & 0xFFFF for value in palette_bgr555)
+    colors = tuple(value & 0xFFFF for value in palette_bgr555)
     raw = bytearray()
     for value in colors:
-        raw.extend(int(value).to_bytes(2, "little"))
+        raw.extend(value.to_bytes(2, "little"))
     _write_bytes(
         root,
         entries,
         f"{stem}.bgr555.bin",
         raw,
         kind=f"{kind}_bgr555",
-        palette_addr=f"0x{int(palette_addr):08X}",
+        palette_addr=f"0x{palette_addr:08X}",
         color_count=len(colors),
         role=str(role),
     )
@@ -989,7 +976,7 @@ def _write_bgr555_palette(
         f"{stem}.json",
         _palette_json(colors, palette_addr=palette_addr, role=role),
         kind=f"{kind}_json",
-        palette_addr=f"0x{int(palette_addr):08X}",
+        palette_addr=f"0x{palette_addr:08X}",
         color_count=len(colors),
         role=str(role),
     )
@@ -1033,9 +1020,9 @@ def _png_bytes(
     palette_rgb: Sequence[Sequence[int]] | None = None,
     transparent_index: int | None = None,
 ) -> bytes:
-    pal = tuple(tuple(max(0, min(255, int(c))) for c in rgb[:3]) for rgb in palette_rgb) if palette_rgb is not None else None
-    clamp_max = len(pal) - 1 if pal is not None else int(max_value)
-    rows = [tuple(max(0, min(int(clamp_max), int(px))) for px in row) for row in image]
+    pal = tuple(tuple(max(0, min(255, c)) for c in rgb[:3]) for rgb in palette_rgb) if palette_rgb is not None else None
+    clamp_max = len(pal) - 1 if pal is not None else max_value
+    rows = [tuple(max(0, min(clamp_max, px)) for px in row) for row in image]
     height = len(rows)
     width = len(rows[0]) if rows else 0
     if width <= 0 or height <= 0:
@@ -1044,10 +1031,10 @@ def _png_bytes(
         raise ValueError("PNG export requires rectangular image rows")
     scanlines = bytearray()
     if pal is None:
-        scale_den = max(1, int(max_value))
+        scale_den = max(1, max_value)
         for row in rows:
             scanlines.append(0)
-            scanlines.extend((int(px) * 255) // scale_den for px in row)
+            scanlines.extend((px * 255) // scale_den for px in row)
         ihdr = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
         chunks = [_png_chunk(b"IHDR", ihdr), _png_chunk(b"IDAT", zlib.compress(bytes(scanlines))), _png_chunk(b"IEND", b"")]
     else:
@@ -1055,14 +1042,14 @@ def _png_bytes(
             raise ValueError("PNG palette must contain 1..256 colors")
         for row in rows:
             scanlines.append(0)
-            scanlines.extend(int(px) for px in row)
+            scanlines.extend(row)
         ihdr = struct.pack(">IIBBBBB", width, height, 8, 3, 0, 0, 0)
         plte = bytearray()
         for red, green, blue in pal:
-            plte.extend((int(red), int(green), int(blue)))
+            plte.extend((red, green, blue))
         chunks = [_png_chunk(b"IHDR", ihdr), _png_chunk(b"PLTE", bytes(plte))]
         if transparent_index is not None:
-            ti = int(transparent_index)
+            ti = transparent_index
             if not 0 <= ti < len(pal):
                 raise ValueError("transparent_index is outside the PNG palette")
             alpha = bytearray([255] * (ti + 1))
@@ -1078,9 +1065,9 @@ def _bmp_bytes(
     max_value: int = 15,
     palette_rgb: Sequence[Sequence[int]] | None = None,
 ) -> bytes:
-    pal = tuple(tuple(max(0, min(255, int(c))) for c in rgb[:3]) for rgb in palette_rgb) if palette_rgb is not None else None
-    clamp_max = len(pal) - 1 if pal is not None else int(max_value)
-    rows = [tuple(max(0, min(int(clamp_max), int(px))) for px in row) for row in image]
+    pal = tuple(tuple(max(0, min(255, c)) for c in rgb[:3]) for rgb in palette_rgb) if palette_rgb is not None else None
+    clamp_max = len(pal) - 1 if pal is not None else max_value
+    rows = [tuple(max(0, min(clamp_max, px)) for px in row) for row in image]
     height = len(rows)
     width = len(rows[0]) if rows else 0
     if width <= 0 or height <= 0:
@@ -1120,19 +1107,19 @@ def _bmp_bytes(
                 red, green, blue = pal[index]
             else:
                 red = green = blue = 0
-            out.extend(bytes((int(blue), int(green), int(red), 0)))
-    scale_den = max(1, int(max_value))
+            out.extend(bytes((blue, green, red, 0)))
+    scale_den = max(1, max_value)
     padding = b"\x00" * (row_stride - width)
     for row in reversed(rows):
         for px in row:
-            out.append(int(px) if pal is not None else (int(px) * 255) // scale_den)
+            out.append(px if pal is not None else (px * 255) // scale_den)
         out.extend(padding)
     return bytes(out)
 
 
 def _rgb_png_bytes(image: Sequence[Sequence[Sequence[int]]]) -> bytes:
     rows = [
-        tuple(tuple(max(0, min(255, int(c))) for c in pixel[:3]) for pixel in row)
+        tuple(tuple(max(0, min(255, c)) for c in pixel[:3]) for pixel in row)
         for row in image
     ]
     height = len(rows)
@@ -1145,7 +1132,7 @@ def _rgb_png_bytes(image: Sequence[Sequence[Sequence[int]]]) -> bytes:
     for row in rows:
         scanlines.append(0)
         for red, green, blue in row:
-            scanlines.extend((int(red), int(green), int(blue)))
+            scanlines.extend((red, green, blue))
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     return b"\x89PNG\r\n\x1A\n" + b"".join((
         _png_chunk(b"IHDR", ihdr),
@@ -1156,7 +1143,7 @@ def _rgb_png_bytes(image: Sequence[Sequence[Sequence[int]]]) -> bytes:
 
 def _rgb_bmp_bytes(image: Sequence[Sequence[Sequence[int]]]) -> bytes:
     rows = [
-        tuple(tuple(max(0, min(255, int(c))) for c in pixel[:3]) for pixel in row)
+        tuple(tuple(max(0, min(255, c)) for c in pixel[:3]) for pixel in row)
         for row in image
     ]
     height = len(rows)
@@ -1190,7 +1177,7 @@ def _rgb_bmp_bytes(image: Sequence[Sequence[Sequence[int]]]) -> bytes:
     padding = b"\x00" * (row_stride - width * 3)
     for row in reversed(rows):
         for red, green, blue in row:
-            out.extend((int(blue), int(green), int(red)))
+            out.extend((blue, green, red))
         out.extend(padding)
     return bytes(out)
 
@@ -1203,19 +1190,19 @@ def _indexed_image_to_rgb(
     background_rgb: Sequence[int] = (0, 0, 0),
 ) -> tuple[tuple[tuple[int, int, int], ...], ...]:
     palette = _palette_rgb(palette_bgr555) or ()
-    bg = tuple(max(0, min(255, int(c))) for c in tuple(background_rgb)[:3])
+    bg = tuple(max(0, min(255, c)) for c in tuple(background_rgb)[:3])
     if len(bg) != 3:
         raise ValueError("background_rgb must have at least three components")
     rows: list[tuple[tuple[int, int, int], ...]] = []
     for row in image:
         out: list[tuple[int, int, int]] = []
         for value in row:
-            idx = int(value)
-            if transparent_index is not None and idx == int(transparent_index):
-                out.append((int(bg[0]), int(bg[1]), int(bg[2])))
+            idx = value
+            if transparent_index is not None and idx == transparent_index:
+                out.append((bg[0], bg[1], bg[2]))
             elif 0 <= idx < len(palette):
                 red, green, blue = palette[idx]
-                out.append((int(red), int(green), int(blue)))
+                out.append((red, green, blue))
             else:
                 out.append((0, 0, 0))
         rows.append(tuple(out))
@@ -1228,7 +1215,7 @@ def _rgb_image_contact_sheet(
     columns: int,
 ) -> tuple[tuple[tuple[int, int, int], ...], ...]:
     image_list = [
-        tuple(tuple(tuple(int(c) for c in pixel[:3]) for pixel in row) for row in image)
+        tuple(tuple(tuple(pixel[:3]) for pixel in row) for row in image)
         for image in images
     ]
     if not image_list:
@@ -1239,7 +1226,7 @@ def _rgb_image_contact_sheet(
         raise ValueError("RGB contact sheet images must be non-empty")
     if any(len(image) != height or any(len(row) != width for row in image) for image in image_list):
         raise ValueError("RGB contact sheet images must all share dimensions")
-    cols = max(1, int(columns))
+    cols = max(1, columns)
     rows = (len(image_list) + cols - 1) // cols
     blank = tuple(tuple((0, 0, 0) for _ in range(width)) for _ in range(height))
     padded = list(image_list)
@@ -1270,15 +1257,15 @@ def _rgb_fixed_cell_contact_sheet(
     ]
     if not image_list:
         raise ValueError("RGB fixed-cell contact sheet requires at least one image")
-    cols = max(1, int(columns))
-    cell_w = max(1, int(cell_width))
-    cell_h = max(1, int(cell_height))
-    bg = tuple(max(0, min(255, int(c))) for c in tuple(background_rgb)[:3])
+    cols = max(1, columns)
+    cell_w = max(1, cell_width)
+    cell_h = max(1, cell_height)
+    bg = tuple(max(0, min(255, c)) for c in tuple(background_rgb)[:3])
     if len(bg) != 3:
         raise ValueError("background_rgb must have at least three components")
     rows = (len(image_list) + cols - 1) // cols
     canvas: list[list[tuple[int, int, int]]] = [
-        [tuple(int(c) for c in bg) for _ in range(cols * cell_w)]
+        [tuple(bg) for _ in range(cols * cell_w)]
         for _ in range(rows * cell_h)
     ]
     for image_index, image in enumerate(image_list):
@@ -1297,7 +1284,7 @@ def _rgb_fixed_cell_contact_sheet(
         for y, source_row in enumerate(image):
             out_row = canvas[y0 + y]
             for x, pixel in enumerate(source_row):
-                out_row[x0 + x] = tuple(int(c) for c in pixel[:3])
+                out_row[x0 + x] = tuple(pixel[:3])
     return tuple(tuple(row) for row in canvas)
 
 
@@ -1307,7 +1294,7 @@ def _scale_rgb_image(
     scale: int,
 ) -> tuple[tuple[tuple[int, int, int], ...], ...]:
     source = [
-        tuple(tuple(max(0, min(255, int(c))) for c in pixel[:3]) for pixel in row)
+        tuple(tuple(max(0, min(255, c)) for c in pixel[:3]) for pixel in row)
         for row in image
     ]
     if not source:
@@ -1315,12 +1302,12 @@ def _scale_rgb_image(
     width = len(source[0])
     if width <= 0 or any(len(row) != width for row in source):
         raise ValueError("scaled RGB image source must be rectangular")
-    factor = max(1, int(scale))
+    factor = max(1, scale)
     rows: list[tuple[tuple[int, int, int], ...]] = []
     for row in source:
         scaled_row: list[tuple[int, int, int]] = []
         for pixel in row:
-            scaled_row.extend([tuple(int(c) for c in pixel[:3])] * factor)
+            scaled_row.extend([tuple(pixel[:3])] * factor)
         for _ in range(factor):
             rows.append(tuple(scaled_row))
     return tuple(rows)
@@ -1345,8 +1332,8 @@ def _write_palette_image(
     pal_rgb = _palette_rgb(palette_bgr555)
     palette_metadata = dict(metadata)
     if palette_bgr555 is not None:
-        palette_values = tuple(int(value) & 0xFFFF for value in palette_bgr555)
-        palette_bgr555_bytes = b"".join(int(value).to_bytes(2, "little") for value in palette_values)
+        palette_values = tuple(value & 0xFFFF for value in palette_bgr555)
+        palette_bgr555_bytes = b"".join(value.to_bytes(2, "little") for value in palette_values)
         palette_rgb888_bytes = bytes(
             component
             for value in palette_values
@@ -1355,9 +1342,9 @@ def _write_palette_image(
         palette_metadata.update({
             "palette_color_format": "GBA BGR555",
             "palette_color_count": len(palette_values),
-            "palette_addr": f"0x{int(palette_addr):08X}" if palette_addr is not None else "",
+            "palette_addr": f"0x{palette_addr:08X}" if palette_addr is not None else "",
             "palette_role": str(palette_role),
-            "transparent_index": int(transparent_index) if transparent_index is not None else -1,
+            "transparent_index": transparent_index if transparent_index is not None else -1,
             "palette_bgr555_sha256": sha256(palette_bgr555_bytes).hexdigest(),
             "palette_rgb888_sha256": sha256(palette_rgb888_bytes).hexdigest(),
         })
@@ -1376,15 +1363,15 @@ def _write_palette_image(
 
 def _tile_sheet_image_from_4bpp(payload: bytes | bytearray | memoryview, *, columns: int = 16) -> tuple[tuple[int, ...], ...]:
     raw = bytes(payload)
-    if len(raw) % int(_battle_rom.GBA_4BPP_TILE_BYTES):
+    if len(raw) % _battle_rom.GBA_4BPP_TILE_BYTES:
         raise ValueError(f"4bpp tile-sheet payload must be a multiple of 0x20, got 0x{len(raw):X}")
-    tile_count = len(raw) // int(_battle_rom.GBA_4BPP_TILE_BYTES)
+    tile_count = len(raw) // _battle_rom.GBA_4BPP_TILE_BYTES
     if tile_count <= 0:
         raise ValueError("4bpp tile-sheet payload is empty")
-    cols = max(1, int(columns))
+    cols = max(1, columns)
     rows = (tile_count + cols - 1) // cols
     tiles = list(_battle_rom.decode_gba_4bpp_tiles(raw))
-    blank_tile = tuple(tuple(0 for _ in range(int(_battle_rom.GBA_4BPP_TILE_WIDTH))) for _ in range(int(_battle_rom.GBA_4BPP_TILE_HEIGHT)))
+    blank_tile = tuple(tuple(0 for _ in range(_battle_rom.GBA_4BPP_TILE_WIDTH)) for _ in range(_battle_rom.GBA_4BPP_TILE_HEIGHT))
     while len(tiles) < rows * cols:
         tiles.append(blank_tile)
     return _battle_rom.stitch_gba_4bpp_tile_grid(tuple(tiles), tile_width=cols, tile_height=rows)
@@ -1392,7 +1379,7 @@ def _tile_sheet_image_from_4bpp(payload: bytes | bytearray | memoryview, *, colu
 
 def _tile_sheet_image_from_4bpp_2x4_metatile_strip(payload: bytes | bytearray | memoryview) -> tuple[tuple[int, ...], ...]:
     raw = bytes(payload)
-    if len(raw) % int(_battle_rom.GBA_4BPP_TILE_BYTES):
+    if len(raw) % _battle_rom.GBA_4BPP_TILE_BYTES:
         raise ValueError(f"4bpp metatile strip payload must be a multiple of 0x20, got 0x{len(raw):X}")
     tiles = list(_battle_rom.decode_gba_4bpp_tiles(raw))
     tile_count = len(tiles)
@@ -1411,14 +1398,14 @@ def _tile_sheet_image_from_4bpp_2x4_metatile_strip(payload: bytes | bytearray | 
     tiles_per_metatile = metatile_width_tiles * metatile_height_tiles
     for metatile_y in range(metatile_rows):
         for local_tile_y in range(metatile_height_tiles):
-            for pixel_y in range(int(_battle_rom.GBA_4BPP_TILE_HEIGHT)):
+            for pixel_y in range(_battle_rom.GBA_4BPP_TILE_HEIGHT):
                 out_row: list[int] = []
                 for metatile_x in range(metatile_columns):
                     metatile_index = metatile_y * metatile_columns + metatile_x
                     metatile_base = metatile_index * tiles_per_metatile
                     for local_tile_x in range(metatile_width_tiles):
                         tile_index = metatile_base + local_tile_y * metatile_width_tiles + local_tile_x
-                        out_row.extend(int(v) for v in tiles[tile_index][pixel_y])
+                        out_row.extend(tiles[tile_index][pixel_y])
                 rows.append(tuple(out_row))
     return tuple(rows)
 
@@ -1437,7 +1424,7 @@ def _decode_gba_8bpp_tiles(payload: bytes | bytearray | memoryview, *, tile_coun
         tile = []
         for y in range(8):
             row_start = start + y * 8
-            tile.append(tuple(int(v) & 0xFF for v in raw[row_start:row_start + 8]))
+            tile.append(tuple(raw[row_start:row_start + 8]))
         tiles.append(tuple(tile))
     return tuple(tiles)
 
@@ -1448,22 +1435,22 @@ def _stitch_indexed_tile_grid(
     tile_width: int,
     tile_height: int,
 ) -> tuple[tuple[int, ...], ...]:
-    width = int(tile_width)
-    height = int(tile_height)
+    width = tile_width
+    height = tile_height
     rows: list[tuple[int, ...]] = []
     for tile_y in range(height):
         for pixel_y in range(8):
             out_row: list[int] = []
             for tile_x in range(width):
                 tile = tiles[tile_y * width + tile_x]
-                out_row.extend(int(v) for v in tile[pixel_y])
+                out_row.extend(tile[pixel_y])
             rows.append(tuple(out_row))
     return tuple(rows)
 
 
 def _image_contact_sheet(images: Sequence[Sequence[Sequence[int]]], *, columns: int) -> tuple[tuple[int, ...], ...]:
     image_list = [
-        tuple(tuple(int(px) for px in row) for row in image)
+        tuple(tuple(row) for row in image)
         for image in images
     ]
     if not image_list:
@@ -1474,7 +1461,7 @@ def _image_contact_sheet(images: Sequence[Sequence[Sequence[int]]], *, columns: 
         raise ValueError("contact sheet images must be non-empty")
     if any(len(image) != height or any(len(row) != width for row in image) for image in image_list):
         raise ValueError("contact sheet images must all share dimensions")
-    cols = max(1, int(columns))
+    cols = max(1, columns)
     rows = (len(image_list) + cols - 1) // cols
     blank = tuple(tuple(0 for _ in range(width)) for _ in range(height))
     padded = list(image_list)
@@ -1500,15 +1487,15 @@ def _fixed_cell_image_contact_sheet(
     background_value: int = 0,
 ) -> tuple[tuple[int, ...], ...]:
     image_list = [
-        tuple(tuple(int(px) for px in row) for row in image)
+        tuple(tuple(row) for row in image)
         for image in images
     ]
     if not image_list:
         raise ValueError("fixed-cell contact sheet requires at least one image")
-    cols = max(1, int(columns))
-    cell_w = max(1, int(cell_width))
-    cell_h = max(1, int(cell_height))
-    bg = int(background_value)
+    cols = max(1, columns)
+    cell_w = max(1, cell_width)
+    cell_h = max(1, cell_height)
+    bg = background_value
     rows = (len(image_list) + cols - 1) // cols
     canvas: list[list[int]] = [
         [bg for _ in range(cols * cell_w)]
@@ -1530,7 +1517,7 @@ def _fixed_cell_image_contact_sheet(
         for y, source_row in enumerate(image):
             target_row = canvas[y0 + y]
             for x, value in enumerate(source_row):
-                target_row[x0 + x] = int(value)
+                target_row[x0 + x] = value
     return tuple(tuple(row) for row in canvas)
 
 
@@ -1541,7 +1528,7 @@ def _tile_sheet_image_from_8bpp(payload: bytes | bytearray | memoryview, *, colu
     tile_count = len(raw) // GBA_8BPP_TILE_BYTES
     if tile_count <= 0:
         raise ValueError("8bpp tile-sheet payload is empty")
-    cols = max(1, int(columns))
+    cols = max(1, columns)
     rows = (tile_count + cols - 1) // cols
     tiles = list(_decode_gba_8bpp_tiles(raw))
     blank_tile = tuple(tuple(0 for _ in range(8)) for _ in range(8))
@@ -1555,7 +1542,7 @@ def _combined_bgr555_palette(rom: bytes, windows: Sequence[Sequence[int]]) -> tu
     for window in windows:
         if len(window) != 3:
             raise ValueError(f"palette window must be (dst_index, addr, count), got {window!r}")
-        dst_index, palette_addr, color_count = (int(window[0]), int(window[1]), int(window[2]))
+        dst_index, palette_addr, color_count = (window[0], window[1], window[2])
         colors = _read_bgr555_palette(rom, palette_addr, color_count=color_count)
         if dst_index < 0 or dst_index + color_count > len(palette):
             raise ValueError(f"palette window out of 256-color range: dst={dst_index} count={color_count}")
@@ -1596,14 +1583,14 @@ def _known_bgr555_palette_ranges(rom: bytes | None = None) -> tuple[tuple[int, i
 
 
 def _addr_in_ranges(addr: int, ranges: Sequence[Sequence[int]]) -> bool:
-    value = int(addr)
-    return any(int(start) <= value < int(stop) for start, stop in ranges)
+    value = addr
+    return any(start <= value < stop for start, stop in ranges)
 
 
 def _range_overlaps_ranges(start: int, stop: int, ranges: Sequence[Sequence[int]]) -> bool:
-    lo = int(start)
-    hi = int(stop)
-    return any(lo < int(range_stop) and hi > int(range_start) for range_start, range_stop in ranges)
+    lo = start
+    hi = stop
+    return any(lo < range_stop and hi > range_start for range_start, range_stop in ranges)
 
 
 def _render_tilemap_image(
@@ -1616,17 +1603,17 @@ def _render_tilemap_image(
     tile_base: int | None = None,
 ) -> tuple[tuple[int, ...], ...]:
     map_raw = bytes(tilemap_payload)
-    need = int(width_tiles) * int(height_tiles) * 2
+    need = width_tiles * height_tiles * 2
     if len(map_raw) < need:
         raise ValueError(f"tilemap payload needs at least 0x{need:X} bytes, got 0x{len(map_raw):X}")
     entries = [
         int.from_bytes(map_raw[i:i + 2], "little")
         for i in range(0, need, 2)
     ]
-    if int(bits_per_pixel) == 4:
+    if bits_per_pixel == 4:
         tiles = tuple(_battle_rom.decode_gba_4bpp_tiles(tile_payload))
         color_base = "screen_entry"
-    elif int(bits_per_pixel) == 8:
+    elif bits_per_pixel == 8:
         tiles = _decode_gba_8bpp_tiles(tile_payload)
         color_base = "absolute"
     else:
@@ -1637,14 +1624,14 @@ def _render_tilemap_image(
     tile_indices = [entry & 0x03FF for entry in entries]
     max_index = max(tile_indices) if tile_indices else 0
     min_index = min(tile_indices) if tile_indices else 0
-    base_tile = (0 if max_index < len(tiles) else min_index) if tile_base is None else int(tile_base)
+    base_tile = (0 if max_index < len(tiles) else min_index) if tile_base is None else tile_base
     blank_tile = tuple(tuple(0 for _ in range(8)) for _ in range(8))
 
     rows: list[tuple[int, ...]] = []
-    for map_y in range(int(height_tiles)):
+    for map_y in range(height_tiles):
         pixel_rows: list[list[int]] = [[] for _ in range(8)]
-        for map_x in range(int(width_tiles)):
-            entry = entries[map_y * int(width_tiles) + map_x]
+        for map_x in range(width_tiles):
+            entry = entries[map_y * width_tiles + map_x]
             raw_tile_index = entry & 0x03FF
             tile_index = raw_tile_index - base_tile
             tile = tiles[tile_index] if 0 <= tile_index < len(tiles) else blank_tile
@@ -1655,55 +1642,55 @@ def _render_tilemap_image(
             palette_bank = (entry >> 12) & 0x0F
             for pixel_y, tile_row in enumerate(tile):
                 if color_base == "screen_entry":
-                    pixel_rows[pixel_y].extend((palette_bank << 4) | (int(value) & 0x0F) for value in tile_row)
+                    pixel_rows[pixel_y].extend((palette_bank << 4) | (value & 0x0F) for value in tile_row)
                 else:
-                    pixel_rows[pixel_y].extend(int(value) & 0xFF for value in tile_row)
+                    pixel_rows[pixel_y].extend(tile_row)
         rows.extend(tuple(row) for row in pixel_rows)
     return tuple(rows)
 
 
 def _tilemap_copy_entries(tilemap_payload: bytes | bytearray | memoryview, *, width_tiles: int, height_tiles: int) -> tuple[int, ...]:
     raw = bytes(tilemap_payload)
-    need = int(width_tiles) * int(height_tiles) * 2
+    need = width_tiles * height_tiles * 2
     if len(raw) < need:
         raise ValueError(f"tilemap payload needs at least 0x{need:X} bytes, got 0x{len(raw):X}")
     return tuple(int.from_bytes(raw[i:i + 2], "little") for i in range(0, need, 2))
 
 
 def _tilemap_copy_index_image(entries: Sequence[int], *, width_tiles: int, height_tiles: int) -> tuple[tuple[int, ...], ...]:
-    width = int(width_tiles)
-    height = int(height_tiles)
+    width = width_tiles
+    height = height_tiles
     if len(entries) < width * height:
         raise ValueError(f"not enough tilemap entries for {width}x{height}")
     rows: list[tuple[int, ...]] = []
     for y in range(height):
-        tile_row = tuple((int(value) & 0x03FF) for value in entries[y * width:(y + 1) * width])
+        tile_row = tuple((value & 0x03FF) for value in entries[y * width:(y + 1) * width])
         for _pixel_y in range(8):
             out: list[int] = []
             for value in tile_row:
-                out.extend([int(value)] * 8)
+                out.extend([value] * 8)
             rows.append(tuple(out))
     return tuple(rows)
 
 
 def _tilemap_copy_palette_bank_image(entries: Sequence[int], *, width_tiles: int, height_tiles: int) -> tuple[tuple[int, ...], ...]:
-    width = int(width_tiles)
-    height = int(height_tiles)
+    width = width_tiles
+    height = height_tiles
     if len(entries) < width * height:
         raise ValueError(f"not enough tilemap entries for {width}x{height}")
     rows: list[tuple[int, ...]] = []
     for y in range(height):
-        tile_row = tuple(((int(value) >> 12) & 0x0F) for value in entries[y * width:(y + 1) * width])
+        tile_row = tuple(((value >> 12) & 0x0F) for value in entries[y * width:(y + 1) * width])
         for _pixel_y in range(8):
             out: list[int] = []
             for value in tile_row:
-                out.extend([int(value)] * 8)
+                out.extend([value] * 8)
             rows.append(tuple(out))
     return tuple(rows)
 
 
 def _tilemap_copy_summary(entries: Sequence[int]) -> dict[str, Any]:
-    values = tuple(int(value) & 0xFFFF for value in entries)
+    values = tuple(entries)
     tile_indices = tuple(value & 0x03FF for value in values)
     palette_banks = tuple((value >> 12) & 0x0F for value in values)
     return {
@@ -1718,7 +1705,7 @@ def _tilemap_copy_summary(entries: Sequence[int]) -> dict[str, Any]:
 
 
 def _scan_native_tilemap_copies(rom: bytes) -> list[dict[str, Any]]:
-    base = int(_rom_integrity.GBA_ROM_BASE)
+    base = _rom_integrity.GBA_ROM_BASE
     grouped: dict[tuple[int, int, int], dict[str, Any]] = {}
     for off in range(0, len(rom) - 4, 2):
         addr = base + off
@@ -1769,10 +1756,10 @@ def _native_tile_sheet_columns(
     resource_id: int | None = None,
     source_addr: int | None = None,
 ) -> int:
-    count = int(tile_count)
-    if int(bits_per_pixel) == 4:
-        table_key = (str(table_name), int(resource_id)) if resource_id is not None else ("", -1)
-        source_key = (int(source_addr), count) if source_addr is not None else (-1, -1)
+    count = tile_count
+    if bits_per_pixel == 4:
+        table_key = (str(table_name), resource_id) if resource_id is not None else ("", -1)
+        source_key = (source_addr, count) if source_addr is not None else (-1, -1)
         if (
             table_key in GBA_NATIVE_2X4_METATILE_STRIP_TABLE_RESOURCES
             or source_key in GBA_NATIVE_2X4_METATILE_STRIP_DIRECT_LOADS
@@ -1802,10 +1789,10 @@ def _native_tile_sheet_layout_role(
     resource_id: int | None = None,
     source_addr: int | None = None,
 ) -> str:
-    if int(bits_per_pixel) != 4:
+    if bits_per_pixel != 4:
         return str(default_role)
-    table_key = (str(table_name), int(resource_id)) if resource_id is not None else ("", -1)
-    source_key = (int(source_addr), int(tile_count)) if source_addr is not None else (-1, -1)
+    table_key = (str(table_name), resource_id) if resource_id is not None else ("", -1)
+    source_key = (source_addr, tile_count) if source_addr is not None else (-1, -1)
     if (
         table_key in GBA_NATIVE_2X4_METATILE_STRIP_TABLE_RESOURCES
         or source_key in GBA_NATIVE_2X4_METATILE_STRIP_DIRECT_LOADS
@@ -1821,9 +1808,9 @@ def _native_tile_sheet_image(
     columns: int,
     layout_role: str,
 ) -> tuple[tuple[int, ...], ...]:
-    if int(bits_per_pixel) == 4 and str(layout_role) == "native_16x1_2x4_metatile_strip":
+    if bits_per_pixel == 4 and str(layout_role) == "native_16x1_2x4_metatile_strip":
         return _tile_sheet_image_from_4bpp_2x4_metatile_strip(payload)
-    if int(bits_per_pixel) == 8:
+    if bits_per_pixel == 8:
         return _tile_sheet_image_from_8bpp(payload, columns=columns)
     return _tile_sheet_image_from_4bpp(payload, columns=columns)
 
@@ -1842,7 +1829,7 @@ def _native_tile_sheet_layout_metadata(layout_role: str) -> dict[str, Any]:
 
 
 def _native_pointer_table_size_for_addr(rom: bytes, source_addr: int) -> tuple[int, str, int]:
-    target = int(source_addr)
+    target = source_addr
     for spec in GBA_NATIVE_POINTER_TABLE_SPECS:
         table_addr = int(spec["table_addr"])
         pointer_count = int(spec["pointer_count"])
@@ -1896,18 +1883,18 @@ def _native_explicit_tilemap_specs(table_name: str) -> tuple[dict[str, Any], ...
 
 
 def _palette_windows_rebased_to_4bpp_bank(windows: Sequence[Sequence[int]], palette_bank: int) -> tuple[tuple[int, int, int], ...]:
-    bank_base = (int(palette_bank) & 0x0F) << 4
+    bank_base = (palette_bank & 0x0F) << 4
     rebased: list[tuple[int, int, int]] = []
     for window in windows:
         if len(window) != 3:
             raise ValueError(f"palette window must be (dst_index, addr, count), got {window!r}")
-        dst_index, palette_addr, color_count = (int(window[0]), int(window[1]), int(window[2]))
+        dst_index, palette_addr, color_count = (window[0], window[1], window[2])
         rebased.append((bank_base + (dst_index & 0x0F), palette_addr, color_count))
     return tuple(rebased)
 
 
 def _native_direct_exact_palette_variants(rom: bytes, source_addr: int) -> tuple[dict[str, Any], ...]:
-    source = int(source_addr)
+    source = source_addr
     variants: list[dict[str, Any]] = []
 
     for spec_id, spec in enumerate(GBA_NATIVE_DIRECT_ADJACENT_TILE_PALETTE_SPECS):
@@ -1986,12 +1973,12 @@ def _native_direct_exact_palette_variants(rom: bytes, source_addr: int) -> tuple
             if not windows:
                 continue
             dst_index, palette_addr, color_count = windows[0]
-            if int(dst_index) != 0:
+            if dst_index != 0:
                 continue
             variants.append({
                 "name": f"{table_name}_{palette_name}",
-                "palette": _read_bgr555_palette(rom, int(palette_addr), color_count=max(16, int(color_count))),
-                "palette_addr": int(palette_addr),
+                "palette": _read_bgr555_palette(rom, palette_addr, color_count=max(16, color_count)),
+                "palette_addr": palette_addr,
                 "palette_role": f"{table_name}_{palette_name}_tile_sheet_palette",
                 "exact_palette_source": table_name,
                 "matched_resource_id": resource_id,
@@ -2009,8 +1996,8 @@ def _native_direct_exact_palette_variants(rom: bytes, source_addr: int) -> tuple
             render_name = str(spec["name"])
             variants.append({
                 "name": f"tilemap_copy_render_{render_name}_palette_{palette_id:02d}",
-                "palette": _read_bgr555_palette(rom, int(palette_addr), color_count=int(color_count)),
-                "palette_addr": int(palette_addr),
+                "palette": _read_bgr555_palette(rom, palette_addr, color_count=color_count),
+                "palette_addr": palette_addr,
                 "palette_role": f"native_tilemap_copy_render_{render_name}_tile_sheet_palette_{palette_id:02d}",
                 "exact_palette_source": f"native_tilemap_copy_render:{render_name}",
                 "matched_resource_id": render_id,
@@ -2020,11 +2007,11 @@ def _native_direct_exact_palette_variants(rom: bytes, source_addr: int) -> tuple
 
 
 def _flat_grid(values: bytes | bytearray | memoryview | Sequence[int], *, width: int, height: int) -> tuple[tuple[int, ...], ...]:
-    raw = [int(v) & 0xFF for v in values]
-    need = int(width) * int(height)
+    raw = [v & 0xFF for v in values]
+    need = width * height
     if len(raw) < need:
         raise ValueError(f"flat grid needs {need} cells, got {len(raw)}")
-    return tuple(tuple(raw[y * int(width):(y + 1) * int(width)]) for y in range(int(height)))
+    return tuple(tuple(raw[y * width:(y + 1) * width]) for y in range(height))
 
 
 def _scaled_grid_image(
@@ -2035,37 +2022,37 @@ def _scaled_grid_image(
     cell_size: int = 8,
 ) -> tuple[tuple[int, ...], ...]:
     grid = _flat_grid(values, width=width, height=height)
-    scale = max(1, int(cell_size))
+    scale = max(1, cell_size)
     rows: list[tuple[int, ...]] = []
     for row in grid:
         scaled_row: list[int] = []
         for value in row:
-            scaled_row.extend([int(value)] * scale)
+            scaled_row.extend([value] * scale)
         for _ in range(scale):
             rows.append(tuple(scaled_row))
     return tuple(rows)
 
 
 def _scale_index_image(image: Sequence[Sequence[int]], *, scale: int) -> tuple[tuple[int, ...], ...]:
-    source = tuple(tuple(int(px) for px in row) for row in image)
+    source = tuple(tuple(row) for row in image)
     if not source:
         raise ValueError("cannot scale an empty image")
     width = len(source[0])
     if width <= 0 or any(len(row) != width for row in source):
         raise ValueError("scaled image source must be rectangular")
-    factor = max(1, int(scale))
+    factor = max(1, scale)
     rows: list[tuple[int, ...]] = []
     for row in source:
         scaled_row: list[int] = []
         for value in row:
-            scaled_row.extend([int(value)] * factor)
+            scaled_row.extend([value] * factor)
         for _ in range(factor):
             rows.append(tuple(scaled_row))
     return tuple(rows)
 
 
 def _image_needs_readable_scale(width: int, height: int) -> bool:
-    return int(width) <= 96 or int(height) <= 96
+    return width <= 96 or height <= 96
 
 
 def _write_readable_x4_image(
@@ -2084,12 +2071,12 @@ def _write_readable_x4_image(
     write_pgm: bool = True,
     **metadata: Any,
 ) -> dict[str, Any]:
-    source = tuple(tuple(int(px) for px in row) for row in image)
+    source = tuple(tuple(row) for row in image)
     width = len(source[0]) if source else 0
     height = len(source)
     if not _image_needs_readable_scale(width, height):
         return {}
-    if len({int(px) for row in source for px in row}) <= 1:
+    if len({px for row in source for px in row}) <= 1:
         return {}
     if palette_bgr555 is not None:
         rendered = _indexed_image_to_rgb(source, palette_bgr555, transparent_index=transparent_index)
@@ -2162,13 +2149,13 @@ def _write_native_direct_readable_x4_image(
 
 def _battle_resource_count() -> int:
     return (
-        int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_TABLE_ADDR)
-        - int(_battle_rom.GBA_BATTLE_RESOURCE_TABLE_ADDR)
+        _battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_TABLE_ADDR
+        - _battle_rom.GBA_BATTLE_RESOURCE_TABLE_ADDR
     ) // 4
 
 
 def _city_info_uses_page_16x1_layout(resource_id: int, tile_count: int) -> bool:
-    return int(resource_id) in GBA_CITY_INFO_PAGE_RESOURCE_IDS and int(tile_count) == GBA_CITY_INFO_PAGE_TILE_COUNT
+    return resource_id in GBA_CITY_INFO_PAGE_RESOURCE_IDS and tile_count == GBA_CITY_INFO_PAGE_TILE_COUNT
 
 
 def _city_info_page_16x1_images_from_4bpp(payload: bytes | bytearray | memoryview) -> tuple[tuple[tuple[int, ...], ...], ...]:
@@ -2190,13 +2177,13 @@ def _city_info_page_16x1_images_from_4bpp(payload: bytes | bytearray | memoryvie
         rows: list[tuple[int, ...]] = []
         page_base = page_id * tiles_per_display_page
         for local_tile_y in range(GBA_CITY_INFO_PAGE_LOGICAL_HEIGHT_TILES):
-            for pixel_y in range(int(_battle_rom.GBA_4BPP_TILE_HEIGHT)):
+            for pixel_y in range(_battle_rom.GBA_4BPP_TILE_HEIGHT):
                 out_row: list[int] = []
                 for logical_x in range(GBA_CITY_INFO_PAGE_LOGICAL_COLUMNS):
                     block_base = page_base + logical_x * tiles_per_logical_block
                     for local_tile_x in range(GBA_CITY_INFO_PAGE_LOGICAL_WIDTH_TILES):
                         tile_index = block_base + local_tile_y * GBA_CITY_INFO_PAGE_LOGICAL_WIDTH_TILES + local_tile_x
-                        out_row.extend(int(v) for v in tiles[tile_index][pixel_y])
+                        out_row.extend(tiles[tile_index][pixel_y])
                 rows.append(tuple(out_row))
         pages.append(tuple(rows))
     return tuple(pages)
@@ -2232,31 +2219,31 @@ def _city_info_layout_metadata(resource_id: int, tile_count: int) -> dict[str, A
 
 
 def _decode_slot_u8(value: int) -> int:
-    raw = int(value) & 0xFF
+    raw = value & 0xFF
     return -1 if raw == 0xFF else raw
 
 
 def _decode_slot_u16(value: int) -> int:
-    raw = int(value) & 0xFFFF
+    raw = value & 0xFFFF
     return -1 if raw == 0xFFFF else raw
 
 
 def _profile_name(profile_names: Sequence[Mapping[str, Any]], profile_index: int) -> str:
-    idx = int(profile_index)
+    idx = profile_index
     if 0 <= idx < len(profile_names):
         return str(profile_names[idx].get("name", ""))
     return ""
 
 
 def _profile_reading(profile_names: Sequence[Mapping[str, Any]], profile_index: int) -> str:
-    idx = int(profile_index)
+    idx = profile_index
     if 0 <= idx < len(profile_names):
         return str(profile_names[idx].get("reading", ""))
     return ""
 
 
 def _city_name(static_cities: Sequence[Mapping[str, Any]], city_id: int) -> str:
-    cid = int(city_id)
+    cid = city_id
     if 0 <= cid < len(static_cities):
         return str(static_cities[cid].get("name", ""))
     return ""
@@ -2272,9 +2259,9 @@ def _decode_scenario_initial_state(
     profile_names: Sequence[Mapping[str, Any]],
 ) -> dict[str, Any]:
     cities: list[dict[str, Any]] = []
-    for city_id in range(int(_runtime.GBA_CITY_RUNTIME_COUNT)):
-        start = city_id * int(_runtime.GBA_CITY_RUNTIME_STRIDE)
-        record = city_table[start:start + int(_runtime.GBA_CITY_RUNTIME_STRIDE)]
+    for city_id in range(_runtime.GBA_CITY_RUNTIME_COUNT):
+        start = city_id * _runtime.GBA_CITY_RUNTIME_STRIDE
+        record = city_table[start:start + _runtime.GBA_CITY_RUNTIME_STRIDE]
         decoded = dict(_runtime.decode_gba_scenario_city_init_record(record))
         force_id = _decode_slot_u8(int(decoded.get("force_id", 0xFF)))
         next_city_id = _decode_slot_u8(int(decoded.get("next_owned_city_id", 0xFF)))
@@ -2312,7 +2299,7 @@ def _decode_scenario_initial_state(
         stationed: list[int] = []
         seen: set[int] = set()
         officer_id = int(city.get("head_owned_officer_id_decoded", -1))
-        while int(_officer_runtime.GBA_OFFICER_RUNTIME_ID_MIN) <= officer_id <= int(_officer_runtime.GBA_OFFICER_RUNTIME_ID_MAX):
+        while _officer_runtime.GBA_OFFICER_RUNTIME_ID_MIN <= officer_id <= _officer_runtime.GBA_OFFICER_RUNTIME_ID_MAX:
             if officer_id in seen:
                 raise ValueError(f"loop in scenario {scenario_id} city {city_id} officer chain at officer {officer_id}")
             officer = officers_by_id.get(officer_id)
@@ -2338,9 +2325,9 @@ def _decode_scenario_initial_state(
         officer["force_id"] = force_id
 
     forces: list[dict[str, Any]] = []
-    for force_slot in range(int(_force_runtime.GBA_FORCE_RUNTIME_COUNT)):
-        start = force_slot * int(_force_runtime.GBA_FORCE_RUNTIME_STRIDE)
-        record = force_table[start:start + int(_force_runtime.GBA_FORCE_RUNTIME_STRIDE)]
+    for force_slot in range(_force_runtime.GBA_FORCE_RUNTIME_COUNT):
+        start = force_slot * _force_runtime.GBA_FORCE_RUNTIME_STRIDE
+        record = force_table[start:start + _force_runtime.GBA_FORCE_RUNTIME_STRIDE]
         decoded = dict(_force_runtime.decode_gba_scenario_force_init_record(record))
         head_officer_id = _decode_slot_u16(int(decoded.get("head_officer_id", 0xFFFF)))
         head_city_id = _decode_slot_u8(int(decoded.get("head_city_id", 0xFF)))
@@ -2370,7 +2357,7 @@ def _decode_scenario_initial_state(
     active_forces = [force for force in forces if bool(force.get("owned_city_ids"))]
     active_officers = [officer for officer in officers if int(officer.get("city_id", -1)) >= 0]
     summary = {
-        "scenario_id": int(scenario_id),
+        "scenario_id": scenario_id,
         "city_count": len(cities),
         "force_slot_count": len(forces),
         "active_force_count": len(active_forces),
@@ -2395,20 +2382,20 @@ def _decode_scenario_initial_state(
 def _u16_table_bytes(values: Sequence[int]) -> bytes:
     out = bytearray()
     for value in values:
-        out.extend(int(value).to_bytes(2, "little", signed=False))
+        out.extend(value.to_bytes(2, "little", signed=False))
     return bytes(out)
 
 
 def _u32_table_bytes(values: Sequence[int]) -> bytes:
     out = bytearray()
     for value in values:
-        out.extend(int(value).to_bytes(4, "little", signed=False))
+        out.extend(value.to_bytes(4, "little", signed=False))
     return bytes(out)
 
 
 def _read_u16(raw: bytes | bytearray | memoryview, offset: int) -> int:
     data = bytes(raw)
-    off = int(offset)
+    off = offset
     if off < 0 or off + 2 > len(data):
         raise ValueError(f"u16 read out of range: 0x{off:X}")
     return int.from_bytes(data[off:off + 2], "little", signed=False)
@@ -2416,14 +2403,14 @@ def _read_u16(raw: bytes | bytearray | memoryview, offset: int) -> int:
 
 def _read_u32(raw: bytes | bytearray | memoryview, offset: int) -> int:
     data = bytes(raw)
-    off = int(offset)
+    off = offset
     if off < 0 or off + 4 > len(data):
         raise ValueError(f"u32 read out of range: 0x{off:X}")
     return int.from_bytes(data[off:off + 4], "little", signed=False)
 
 
 def _extract_gba_audio_track(rom: bytes, track_offset: int) -> bytes:
-    start = int(track_offset)
+    start = track_offset
     if start < 0 or start >= len(rom):
         raise ValueError(f"audio track offset out of range: 0x{start:X}")
     end = rom.find(b"\xB1", start)
@@ -2433,11 +2420,11 @@ def _extract_gba_audio_track(rom: bytes, track_offset: int) -> bytes:
 
 
 def _clamp_midi_7bit(value: int) -> int:
-    return max(0, min(127, int(value)))
+    return max(0, min(127, value))
 
 
 def _midi_varlen(value: int) -> bytes:
-    raw = max(0, int(value))
+    raw = max(0, value)
     parts = [raw & 0x7F]
     raw >>= 7
     while raw:
@@ -2448,35 +2435,35 @@ def _midi_varlen(value: int) -> bytes:
 
 def _midi_meta_event(kind: int, payload: bytes | bytearray | memoryview) -> bytes:
     raw = bytes(payload)
-    return bytes((0xFF, int(kind) & 0xFF)) + _midi_varlen(len(raw)) + raw
+    return bytes((0xFF, kind)) + _midi_varlen(len(raw)) + raw
 
 
 def _midi_track_chunk(events: Sequence[tuple[int, int, bytes]], *, end_time: int, name: str) -> bytes:
     ordered = [(0, 0, _midi_meta_event(0x03, str(name).encode("ascii", "replace")))]
-    ordered.extend((max(0, int(t)), int(priority), bytes(payload)) for t, priority, payload in events)
-    ordered.append((max(0, int(end_time)), 255, _midi_meta_event(0x2F, b"")))
+    ordered.extend((max(0, t), priority, bytes(payload)) for t, priority, payload in events)
+    ordered.append((max(0, end_time), 255, _midi_meta_event(0x2F, b"")))
     ordered.sort(key=lambda item: (item[0], item[1]))
     body = bytearray()
     last_time = 0
     for absolute_time, _priority, payload in ordered:
-        body.extend(_midi_varlen(max(0, int(absolute_time) - last_time)))
+        body.extend(_midi_varlen(max(0, absolute_time - last_time)))
         body.extend(payload)
-        last_time = int(absolute_time)
+        last_time = absolute_time
     return b"MTrk" + len(body).to_bytes(4, "big") + bytes(body)
 
 
 def _midi_tempo_event(tempo: int) -> bytes:
-    bpm = max(1, int(tempo))
+    bpm = max(1, tempo)
     mpqn = max(1, int(round(60000000 / bpm)))
     return _midi_meta_event(0x51, mpqn.to_bytes(3, "big"))
 
 
 def _wav_pcm8_unsigned_bytes(pcm_signed: bytes | bytearray | memoryview, *, sample_rate: int) -> bytes:
     raw = bytes(pcm_signed)
-    rate = int(sample_rate)
+    rate = sample_rate
     if rate <= 0:
         raise ValueError(f"WAV sample_rate must be positive, got {rate}")
-    data = bytes((int(value) + 0x80) & 0xFF for value in raw)
+    data = bytes((value + 0x80) & 0xFF for value in raw)
     fmt_chunk = bytearray()
     fmt_chunk.extend(b"fmt ")
     fmt_chunk.extend((16).to_bytes(4, "little"))
@@ -2496,22 +2483,22 @@ def _decode_gba_m4a_tone_entry(raw: bytes | bytearray | memoryview, *, tone_bank
     if len(data) != GBA_AUDIO_TONE_ENTRY_SIZE:
         raise ValueError(f"GBA M4A tone entry must be 0x{GBA_AUDIO_TONE_ENTRY_SIZE:X} bytes, got 0x{len(data):X}")
     return {
-        "tone_bank_id": int(tone_bank_id),
-        "voice_id": int(voice_id),
-        "voice_type": int(data[0]),
-        "root_key": int(data[1]),
-        "length": int(data[2]),
-        "pan_sweep": int(data[3]),
+        "tone_bank_id": tone_bank_id,
+        "voice_id": voice_id,
+        "voice_type": data[0],
+        "root_key": data[1],
+        "length": data[2],
+        "pan_sweep": data[3],
         "wave_addr": f"0x{_read_u32(data, 4):08X}",
-        "attack": int(data[8]),
-        "decay": int(data[9]),
-        "sustain": int(data[10]),
-        "release": int(data[11]),
+        "attack": data[8],
+        "decay": data[9],
+        "sustain": data[10],
+        "release": data[11],
     }
 
 
 def _read_gba_m4a_wave_sample(rom: bytes, addr: int) -> dict[str, Any]:
-    header = _rom_slice(rom, int(addr), GBA_AUDIO_WAVE_HEADER_SIZE)
+    header = _rom_slice(rom, addr, GBA_AUDIO_WAVE_HEADER_SIZE)
     wave_type = _read_u16(header, 0)
     status = _read_u16(header, 2)
     raw_frequency = _read_u32(header, 4)
@@ -2520,17 +2507,17 @@ def _read_gba_m4a_wave_sample(rom: bytes, addr: int) -> dict[str, Any]:
     if raw_frequency <= 0 or raw_frequency % GBA_AUDIO_WAVE_FREQUENCY_SCALE:
         raise ValueError(f"GBA M4A wave sample has invalid frequency field: 0x{raw_frequency:08X}")
     sample_rate = raw_frequency // GBA_AUDIO_WAVE_FREQUENCY_SCALE
-    total_size = GBA_AUDIO_WAVE_HEADER_SIZE + int(sample_size)
-    payload = _rom_slice(rom, int(addr), total_size)
+    total_size = GBA_AUDIO_WAVE_HEADER_SIZE + sample_size
+    payload = _rom_slice(rom, addr, total_size)
     return {
-        "wave_addr": int(addr),
-        "wave_type": int(wave_type),
-        "status": int(status),
-        "loop_enabled": bool(int(status) & 0x4000),
-        "raw_frequency": int(raw_frequency),
-        "sample_rate": int(sample_rate),
-        "loop_start": int(loop_start),
-        "sample_size": int(sample_size),
+        "wave_addr": addr,
+        "wave_type": wave_type,
+        "status": status,
+        "loop_enabled": bool(status & 0x4000),
+        "raw_frequency": raw_frequency,
+        "sample_rate": sample_rate,
+        "loop_start": loop_start,
+        "sample_size": sample_size,
         "payload": payload,
         "pcm": payload[GBA_AUDIO_WAVE_HEADER_SIZE:],
     }
@@ -2539,7 +2526,7 @@ def _read_gba_m4a_wave_sample(rom: bytes, addr: int) -> dict[str, Any]:
 class _GbaM4aMidiTrackParser:
     def __init__(self, rom: bytes, *, channel: int) -> None:
         self.rom = bytes(rom)
-        self.channel = int(channel) & 0x0F
+        self.channel = channel & 0x0F
         self.events: list[tuple[int, int, bytes]] = []
         self.tempo_events: list[tuple[int, int]] = []
         self.note_count = 0
@@ -2555,26 +2542,26 @@ class _GbaM4aMidiTrackParser:
         self._pattern_counts: dict[tuple[int, int], int] = {}
 
     def parse(self, track_addr: int) -> None:
-        self._parse_region(int(track_addr), 0, False, 0, ())
+        self._parse_region(track_addr, 0, False, 0, ())
         for key in sorted(self._active_ties):
             self._emit_note_off(self.max_time, key)
         self._active_ties.clear()
 
     def _byte_at(self, addr: int) -> int:
-        off = _rom_file_offset(int(addr))
+        off = _rom_file_offset(addr)
         if off < 0 or off >= len(self.rom):
             raise ValueError(f"GBA M4A track read out of range: 0x{int(addr):08X}")
         return int(self.rom[off]) & 0xFF
 
     def _u32_at(self, addr: int) -> int:
-        off = _rom_file_offset(int(addr))
+        off = _rom_file_offset(addr)
         if off < 0 or off + 4 > len(self.rom):
             raise ValueError(f"GBA M4A pointer read out of range: 0x{int(addr):08X}")
         return int.from_bytes(self.rom[off:off + 4], "little")
 
     def _emit(self, time: int, priority: int, payload: bytes | bytearray | memoryview) -> None:
-        self.events.append((max(0, int(time)), int(priority), bytes(payload)))
-        self.max_time = max(self.max_time, max(0, int(time)))
+        self.events.append((max(0, time), priority, bytes(payload)))
+        self.max_time = max(self.max_time, max(0, time))
 
     def _emit_note_on(self, time: int, key: int, velocity: int) -> None:
         self._emit(time, 2, bytes((0x90 | self.channel, _clamp_midi_7bit(key), _clamp_midi_7bit(velocity))))
@@ -2584,15 +2571,15 @@ class _GbaM4aMidiTrackParser:
         self._emit(time, 0, bytes((0x80 | self.channel, _clamp_midi_7bit(key), 0)))
 
     def _emit_note(self, time: int, command: int, key: int, velocity: int) -> None:
-        midi_key = _clamp_midi_7bit(int(key) + int(self._key_shift))
-        self._last_note_command = int(command)
+        midi_key = _clamp_midi_7bit(key + int(self._key_shift))
+        self._last_note_command = command
         self._last_velocity = _clamp_midi_7bit(velocity)
         self._emit_note_on(time, midi_key, self._last_velocity)
-        if int(command) == 0xCF:
-            self._active_ties[midi_key] = int(time)
+        if command == 0xCF:
+            self._active_ties[midi_key] = time
             return
-        duration = int(GBA_M4A_NOTE_TICKS[int(command) - 0xD0])
-        self._emit_note_off(int(time) + duration, midi_key)
+        duration = GBA_M4A_NOTE_TICKS[command - 0xD0]
+        self._emit_note_off(time + duration, midi_key)
 
     def _read_note_args(self, pc: int) -> tuple[int, int, int]:
         key = 60
@@ -2613,10 +2600,10 @@ class _GbaM4aMidiTrackParser:
         depth: int,
         stack: tuple[int, ...],
     ) -> tuple[int, int]:
-        if depth > 32 or int(start_addr) in stack:
+        if depth > 32 or start_addr in stack:
             return current_time, start_addr
-        pc = int(start_addr)
-        stack = tuple(stack) + (int(start_addr),)
+        pc = start_addr
+        stack = tuple(stack) + (start_addr,)
         while current_time < GBA_MIDI_MAX_TRACK_TICKS and len(self.events) < GBA_MIDI_MAX_EVENTS_PER_TRACK:
             command = self._byte_at(pc)
             pc += 1
@@ -2631,7 +2618,7 @@ class _GbaM4aMidiTrackParser:
                 self._emit_note(current_time, self._last_note_command, key, velocity)
                 continue
             if 0x80 <= command <= 0xB0:
-                current_time += int(GBA_M4A_WAIT_TICKS[command - 0x80])
+                current_time += GBA_M4A_WAIT_TICKS[command - 0x80]
                 self.max_time = max(self.max_time, current_time)
                 continue
             if command == 0xB1:
@@ -2734,17 +2721,17 @@ def _gba_m4a_song_to_midi(rom: bytes, *, song_id: int, track_addrs: Sequence[int
     track_reports: list[dict[str, Any]] = []
     song_end = 0
     for track_id, track_addr in enumerate(track_addrs):
-        midi_channel = int(track_id) % 16
+        midi_channel = track_id % 16
         if midi_channel == 9:
             midi_channel = 15
         parser = _GbaM4aMidiTrackParser(rom, channel=midi_channel)
-        parser.parse(int(track_addr))
+        parser.parse(track_addr)
         tempo_events.extend(parser.tempo_events)
         song_end = max(song_end, parser.max_time)
-        track_chunks.append(_midi_track_chunk(parser.events, end_time=parser.max_time, name=f"song {int(song_id):02d} track {int(track_id):02d}"))
+        track_chunks.append(_midi_track_chunk(parser.events, end_time=parser.max_time, name=f"song {song_id:02d} track {track_id:02d}"))
         track_reports.append({
-            "track_id": int(track_id),
-            "track_addr": f"0x{int(track_addr):08X}",
+            "track_id": track_id,
+            "track_addr": f"0x{track_addr:08X}",
             "midi_channel": midi_channel,
             "midi_event_count": len(parser.events),
             "note_count": parser.note_count,
@@ -2754,32 +2741,34 @@ def _gba_m4a_song_to_midi(rom: bytes, *, song_id: int, track_addrs: Sequence[int
             "suppressed_gotos": parser.suppressed_gotos,
         })
     conductor_events = [
-        (int(time), 1, _midi_tempo_event(int(tempo)))
+        (time, 1, _midi_tempo_event(tempo))
         for time, tempo in sorted(set((int(t), int(v)) for t, v in tempo_events), key=lambda item: (item[0], item[1]))
     ]
-    conductor = _midi_track_chunk(conductor_events, end_time=song_end, name=f"song {int(song_id):02d} tempo")
-    header = b"MThd" + (6).to_bytes(4, "big") + (1).to_bytes(2, "big") + (len(track_chunks) + 1).to_bytes(2, "big") + int(GBA_MIDI_TICKS_PER_QUARTER).to_bytes(2, "big")
+    conductor = _midi_track_chunk(conductor_events, end_time=song_end, name=f"song {song_id:02d} tempo")
+    header = b"MThd" + (6).to_bytes(4, "big") + (1).to_bytes(2, "big") + (len(track_chunks) + 1).to_bytes(2, "big") + GBA_MIDI_TICKS_PER_QUARTER.to_bytes(2, "big")
     payload = header + conductor + b"".join(track_chunks)
     report = {
-        "song_id": int(song_id),
+        "song_id": song_id,
         "midi_format": 1,
-        "ticks_per_quarter": int(GBA_MIDI_TICKS_PER_QUARTER),
+        "ticks_per_quarter": GBA_MIDI_TICKS_PER_QUARTER,
         "track_count": len(track_chunks),
         "duration_ticks": song_end,
         "note_count": sum(int(item["note_count"]) for item in track_reports),
-        "loop_expansion_limit": int(GBA_MIDI_GOTO_EXPANSIONS),
+        "loop_expansion_limit": GBA_MIDI_GOTO_EXPANSIONS,
         "track_reports": track_reports,
     }
     return payload, report
 
 
 def _rom_source_addrs_for_pointer(rom: bytes, target_addr: int) -> tuple[int, ...]:
-    target = int(target_addr)
-    base = int(_rom_integrity.GBA_ROM_BASE)
+    word = target_addr.to_bytes(4, "little")
+    base = _rom_integrity.GBA_ROM_BASE
     sources: list[int] = []
-    for source_off in range(0, len(rom) - 3, 4):
-        if _read_u32(rom, source_off) == target:
+    source_off = rom.find(word)
+    while source_off >= 0:
+        if source_off % 4 == 0:
             sources.append(base + source_off)
+        source_off = rom.find(word, source_off + 1)
     return tuple(sources)
 
 
@@ -2797,7 +2786,7 @@ def _write_raw_data_view_assets(
     u32_kind: str,
     metadata: Mapping[str, Any],
 ) -> dict[str, str]:
-    start = int(start_addr)
+    start = start_addr
     meta = dict(metadata)
     raw_path = f"{stem}.bin"
     _write_bytes(
@@ -2812,8 +2801,8 @@ def _write_raw_data_view_assets(
         {
             "offset_hex": f"0x{offset:04X}",
             "addr": f"0x{start + offset:08X}",
-            "value_dec": int(value),
-            "value_hex": f"0x{int(value):02X}",
+            "value_dec": value,
+            "value_hex": f"0x{value:02X}",
         }
         for offset, value in enumerate(payload)
     ]
@@ -2852,7 +2841,7 @@ def _write_raw_data_view_assets(
             "addr": f"0x{start + offset:08X}",
             "value_dec": _read_u32(payload, offset),
             "value_hex": f"0x{_read_u32(payload, offset):08X}",
-            "rom_pointer": bool(int(_rom_integrity.GBA_ROM_BASE) <= _read_u32(payload, offset) < int(_rom_integrity.GBA_ROM_BASE) + len(rom)),
+            "rom_pointer": bool(_rom_integrity.GBA_ROM_BASE <= _read_u32(payload, offset) < _rom_integrity.GBA_ROM_BASE + len(rom)),
         }
         for offset in range(0, len(payload) - 3, 4)
     ]
@@ -2877,8 +2866,8 @@ def _write_raw_data_view_assets(
 def _write_referenced_data_candidate_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) -> None:
     index: list[dict[str, Any]] = []
     for range_id, (start_addr, stop_addr, role) in enumerate(GBA_REFERENCED_DATA_CANDIDATE_RANGES):
-        start = int(start_addr)
-        stop = int(stop_addr)
+        start = start_addr
+        stop = stop_addr
         if stop <= start:
             raise ValueError(f"referenced data candidate range {range_id} has invalid bounds")
         payload = _rom_slice(rom, start, stop - start)
@@ -2933,7 +2922,7 @@ def _collect_referenced_rom_pointer_table_target_blocks(
     rom: bytes,
     referenced_pointer_tables: Sequence[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    base = int(_rom_integrity.GBA_ROM_BASE)
+    base = _rom_integrity.GBA_ROM_BASE
     rom_end = base + len(rom)
     tables = list(referenced_pointer_tables) if referenced_pointer_tables is not None else _collect_referenced_rom_pointer_tables(rom)
     table_by_source = {
@@ -2971,7 +2960,7 @@ def _collect_referenced_rom_pointer_table_target_blocks(
                 for item in entries
                 if isinstance(item, dict) and int(str(item["target_addr"]), 16) == target_addr
             ]
-            pointer_source_addrs = [table_source_addr + int(pointer_index) * 4 for pointer_index in pointer_indices]
+            pointer_source_addrs = [table_source_addr + pointer_index * 4 for pointer_index in pointer_indices]
             blocks.append({
                 "block_id": len(blocks),
                 "table_id": int(table["table_id"]),
@@ -3052,7 +3041,7 @@ def _write_referenced_rom_pointer_table_target_assets(
 
 
 def _collect_referenced_data_pointer_tables(rom: bytes) -> list[dict[str, Any]]:
-    base = int(_rom_integrity.GBA_ROM_BASE)
+    base = _rom_integrity.GBA_ROM_BASE
     rom_end = base + len(rom)
     tables: list[dict[str, Any]] = []
     for table_id, spec in enumerate(GBA_REFERENCED_DATA_POINTER_TABLE_TARGET_SPECS):
@@ -3069,7 +3058,7 @@ def _collect_referenced_data_pointer_tables(rom: bytes) -> list[dict[str, Any]]:
         pointers = tuple(_read_u32(raw, i * 4) for i in range(pointer_count))
         if tuple(sorted(pointers)) != pointers or len(set(pointers)) != len(pointers):
             raise ValueError(f"referenced data pointer table 0x{table_addr:08X} is not a strict ascending table")
-        if not all(base <= int(pointer) < target_end_addr for pointer in pointers):
+        if not all(base <= pointer < target_end_addr for pointer in pointers):
             raise ValueError(f"referenced data pointer table 0x{table_addr:08X} contains a target outside its explicit range")
         entries = [
             {
@@ -3097,7 +3086,7 @@ def _collect_referenced_data_pointer_table_target_blocks(
     rom: bytes,
     referenced_data_pointer_tables: Sequence[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    base = int(_rom_integrity.GBA_ROM_BASE)
+    base = _rom_integrity.GBA_ROM_BASE
     rom_end = base + len(rom)
     tables = list(referenced_data_pointer_tables) if referenced_data_pointer_tables is not None else _collect_referenced_data_pointer_tables(rom)
     blocks: list[dict[str, Any]] = []
@@ -3262,9 +3251,9 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
         _assets.PROFILE_ROM_BANK_PATH,
         profile_raw,
         kind="profile_rom_bank",
-        record_count=int(_profile.GBA_PROFILE_ROM_COUNT),
-        stride=int(_profile.GBA_PROFILE_STRIDE),
-        **_rom_source_metadata(int(_profile.GBA_PROFILE_ROM_BANK_BASE), len(profile_raw)),
+        record_count=_profile.GBA_PROFILE_ROM_COUNT,
+        stride=_profile.GBA_PROFILE_STRIDE,
+        **_rom_source_metadata(_profile.GBA_PROFILE_ROM_BANK_BASE, len(profile_raw)),
     )
     _write_bytes(
         root,
@@ -3272,9 +3261,9 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
         _assets.STATIC_CITY_TABLE_PATH,
         static_city_raw,
         kind="static_city_table",
-        record_count=int(_runtime_codec.GBA_STATIC_CITY_COUNT),
-        stride=int(_runtime_codec.GBA_STATIC_CITY_RECORD_STRIDE),
-        **_rom_source_metadata(int(_runtime_codec.GBA_STATIC_CITY_TABLE_BASE), len(static_city_raw)),
+        record_count=_runtime_codec.GBA_STATIC_CITY_COUNT,
+        stride=_runtime_codec.GBA_STATIC_CITY_RECORD_STRIDE,
+        **_rom_source_metadata(_runtime_codec.GBA_STATIC_CITY_TABLE_BASE, len(static_city_raw)),
     )
     _write_bytes(
         root,
@@ -3282,9 +3271,9 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
         _assets.SCENARIO_HEADER_TABLE_PATH,
         scenario_header_raw,
         kind="scenario_header_table",
-        record_count=int(_assets.GBA_SCENARIO_HEADER_COUNT),
-        stride=int(_assets.GBA_SCENARIO_HEADER_SIZE),
-        **_rom_source_metadata(int(_assets.GBA_SCENARIO_HEADER_TABLE_OFFSET), len(scenario_header_raw)),
+        record_count=_assets.GBA_SCENARIO_HEADER_COUNT,
+        stride=_assets.GBA_SCENARIO_HEADER_SIZE,
+        **_rom_source_metadata(_assets.GBA_SCENARIO_HEADER_TABLE_OFFSET, len(scenario_header_raw)),
     )
     _write_bytes(
         root,
@@ -3292,8 +3281,8 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
         _assets.GLOBAL_RUNTIME_02013500_TEMPLATE_PATH,
         global_runtime_template_raw,
         kind="global_runtime_02013500_template",
-        addr=f"0x{int(_assets.GBA_GLOBAL_RUNTIME_TEMPLATE_02013500_ADDR):08X}",
-        **_rom_source_metadata(int(_assets.GBA_GLOBAL_RUNTIME_TEMPLATE_02013500_ADDR), len(global_runtime_template_raw)),
+        addr=f"0x{_assets.GBA_GLOBAL_RUNTIME_TEMPLATE_02013500_ADDR:08X}",
+        **_rom_source_metadata(_assets.GBA_GLOBAL_RUNTIME_TEMPLATE_02013500_ADDR, len(global_runtime_template_raw)),
     )
     battle_terrain_cost_raw = _u16_table_bytes(_battle_rom.read_gba_battle_terrain_cost_table(rom))
     _write_bytes(
@@ -3304,7 +3293,7 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
         kind="battle_terrain_cost_table",
         record_count=16,
         stride=2,
-        **_rom_source_metadata(int(_battle_rom.GBA_BATTLE_TERRAIN_COST_TABLE_ADDR), len(battle_terrain_cost_raw)),
+        **_rom_source_metadata(_battle_rom.GBA_BATTLE_TERRAIN_COST_TABLE_ADDR, len(battle_terrain_cost_raw)),
     )
     battle_fixed_deployment_raw = _battle_rom.read_gba_battle_fixed_deployment_template(rom)
     _write_bytes(
@@ -3313,8 +3302,8 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
         _assets.BATTLE_FIXED_DEPLOYMENT_TEMPLATE_PATH,
         battle_fixed_deployment_raw,
         kind="battle_fixed_deployment_template",
-        cell_count=int(_battle_rom.GBA_BATTLE_GRID_CELL_COUNT),
-        **_rom_source_metadata(int(_battle_rom.GBA_BATTLE_DEPLOYMENT_TEMPLATE_ADDR), len(battle_fixed_deployment_raw)),
+        cell_count=_battle_rom.GBA_BATTLE_GRID_CELL_COUNT,
+        **_rom_source_metadata(_battle_rom.GBA_BATTLE_DEPLOYMENT_TEMPLATE_ADDR, len(battle_fixed_deployment_raw)),
     )
     battle_non_naval_mirror_raw = _u16_table_bytes(_battle_rom.read_gba_battle_non_naval_mirror_template(rom))
     _write_bytes(
@@ -3325,12 +3314,12 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
         kind="battle_non_naval_mirror_template",
         record_count=6,
         stride=2,
-        **_rom_source_metadata(int(_battle_rom.GBA_BATTLE_NON_NAVAL_MIRROR_TEMPLATE_ADDR), len(battle_non_naval_mirror_raw)),
+        **_rom_source_metadata(_battle_rom.GBA_BATTLE_NON_NAVAL_MIRROR_TEMPLATE_ADDR, len(battle_non_naval_mirror_raw)),
     )
     battle_offset_count = _battle_resource_count()
     terrain_offset_count = max(
-        int(_battle_rom.GBA_BATTLE_VISUAL_RESOURCE_DIRECT_INDEX_BASE + _battle_rom.GBA_BATTLE_TERRAIN_DIRECT_CLASS_COUNT),
-        int(_battle_rom.GBA_BATTLE_VISUAL_RESOURCE_COMPACT_INDEX_BASE + _battle_rom.GBA_BATTLE_TERRAIN_COMPACT_CLASS_COUNT),
+        _battle_rom.GBA_BATTLE_VISUAL_RESOURCE_DIRECT_INDEX_BASE + _battle_rom.GBA_BATTLE_TERRAIN_DIRECT_CLASS_COUNT,
+        _battle_rom.GBA_BATTLE_VISUAL_RESOURCE_COMPACT_INDEX_BASE + _battle_rom.GBA_BATTLE_TERRAIN_COMPACT_CLASS_COUNT,
     )
     _write_bytes(
         root,
@@ -3338,7 +3327,7 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
         _assets.BATTLE_RESOURCE_OFFSETS_PATH,
         _u32_table_bytes(_battle_rom.gba_battle_resource_offset(i, rom) for i in range(battle_offset_count)),
         kind="battle_resource_offset_table",
-        table_addr=f"0x{int(_battle_rom.GBA_BATTLE_RESOURCE_TABLE_ADDR):08X}",
+        table_addr=f"0x{_battle_rom.GBA_BATTLE_RESOURCE_TABLE_ADDR:08X}",
         record_count=battle_offset_count,
         stride=4,
     )
@@ -3348,26 +3337,26 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
         _assets.BATTLE_TERRAIN_RESOURCE_OFFSETS_PATH,
         _u32_table_bytes(_battle_rom.gba_battle_terrain_resource_offset(i, rom) for i in range(terrain_offset_count)),
         kind="battle_terrain_resource_offset_table",
-        table_addr=f"0x{int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_TABLE_ADDR):08X}",
+        table_addr=f"0x{_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_TABLE_ADDR:08X}",
         record_count=terrain_offset_count,
         stride=4,
     )
-    search_start = _rom_file_offset(int(_assignment_reports.GBA_SEARCH_AREA_CITY_TABLE_ADDR))
-    search_size = int(_assignment_reports.GBA_SEARCH_AREA_COUNT) * int(_assignment_reports.GBA_SEARCH_AREA_ROW_STRIDE)
+    search_start = _rom_file_offset(_assignment_reports.GBA_SEARCH_AREA_CITY_TABLE_ADDR)
+    search_size = _assignment_reports.GBA_SEARCH_AREA_COUNT * _assignment_reports.GBA_SEARCH_AREA_ROW_STRIDE
     _write_bytes(
         root,
         entries,
         _assets.SEARCH_AREA_CITY_TABLE_PATH,
         rom[search_start:search_start + search_size],
         kind="search_area_city_table",
-        record_count=int(_assignment_reports.GBA_SEARCH_AREA_COUNT),
-        stride=int(_assignment_reports.GBA_SEARCH_AREA_ROW_STRIDE),
-        **_rom_source_metadata(int(_assignment_reports.GBA_SEARCH_AREA_CITY_TABLE_ADDR), search_size),
+        record_count=_assignment_reports.GBA_SEARCH_AREA_COUNT,
+        stride=_assignment_reports.GBA_SEARCH_AREA_ROW_STRIDE,
+        **_rom_source_metadata(_assignment_reports.GBA_SEARCH_AREA_CITY_TABLE_ADDR, search_size),
     )
 
     profile_names = []
-    for idx in range(int(_profile.GBA_PROFILE_ROM_COUNT)):
-        rec = profile_raw[idx * int(_profile.GBA_PROFILE_STRIDE):(idx + 1) * int(_profile.GBA_PROFILE_STRIDE)]
+    for idx in range(_profile.GBA_PROFILE_ROM_COUNT):
+        rec = profile_raw[idx * _profile.GBA_PROFILE_STRIDE:(idx + 1) * _profile.GBA_PROFILE_STRIDE]
         decoded = _profile.decode_gba_profile_record(rec, profile_index=idx)
         profile_names.append({
             "profile_index": idx,
@@ -3417,7 +3406,7 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
     )
 
     terrain_cost_rows = [
-        {"terrain_code": idx, "cost_dec": int(value), "cost_hex": f"0x{int(value) & 0xFFFF:04X}"}
+        {"terrain_code": idx, "cost_dec": value, "cost_hex": f"0x{value & 0xFFFF:04X}"}
         for idx, value in enumerate(_battle_rom.read_gba_battle_terrain_cost_table(rom))
     ]
     _write_tsv_dicts(
@@ -3430,8 +3419,8 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
     )
     deployment = _battle_rom.read_gba_battle_fixed_deployment_template(rom)
     deployment_rows = [
-        {"y": idx // int(_battle_rom.GBA_BATTLE_GRID_WIDTH), "x": idx % int(_battle_rom.GBA_BATTLE_GRID_WIDTH), "cell_index": idx, "value": int(value)}
-        for idx, value in enumerate(deployment)
+        {"y": idx // _battle_rom.GBA_BATTLE_GRID_WIDTH, "x": idx % _battle_rom.GBA_BATTLE_GRID_WIDTH, "cell_index": idx, "value": value}
+        for idx, value in enumerate(int.from_bytes(deployment[at:at + 2], "little") for at in range(0, len(deployment), 2))
     ]
     _write_tsv_dicts(
         root,
@@ -3441,8 +3430,17 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
         ("cell_index", "x", "y", "value"),
         kind="battle_fixed_deployment_template_tsv",
     )
+    global_template = _rom_slice(rom, _assets.GBA_GLOBAL_RUNTIME_TEMPLATE_02013500_ADDR, _assets.GBA_GLOBAL_RUNTIME_02013500_SIZE)
+    _write_tsv_dicts(
+        root,
+        entries,
+        "data/global_02013500_template.tsv",
+        [{"offset_hex": f"0x{at:04X}", "word_hex": f"0x{int.from_bytes(global_template[at:at + 4], 'little'):08X}"} for at in range(0, len(global_template), 4)],
+        ("offset_hex", "word_hex"),
+        kind="global_runtime_02013500_template_tsv",
+    )
     non_naval_rows = [
-        {"index": idx, "value_dec": int(value), "value_hex": f"0x{int(value) & 0xFFFF:04X}"}
+        {"index": idx, "value_dec": value, "value_hex": f"0x{value & 0xFFFF:04X}"}
         for idx, value in enumerate(_battle_rom.read_gba_battle_non_naval_mirror_template(rom))
     ]
     _write_tsv_dicts(
@@ -3478,15 +3476,15 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
             )
         resource_offset = _battle_rom.gba_battle_resource_offset(resource_index, rom)
         compressed_size = _battle_rom.battle_resource_compressed_stream_size_by_offset(resource_offset, rom)
-        compressed_addr = int(_battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR) + int(resource_offset)
+        compressed_addr = _battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR + resource_offset
         template_summary_rows.append({
             "resource_index": resource_index,
             "resource_index_hex": f"0x{resource_index:02X}",
             "role": str(spec["role"]),
             "selector_surface": str(spec["selector_surface"]),
-            "resource_offset_hex": f"0x{int(resource_offset):06X}",
+            "resource_offset_hex": f"0x{resource_offset:06X}",
             "compressed_addr": f"0x{compressed_addr:08X}",
-            "compressed_size": int(compressed_size),
+            "compressed_size": compressed_size,
             "decompressed_size": len(payload),
             "sha256_hex": sha256(payload).hexdigest(),
             "head16_hex": payload[:16].hex().upper(),
@@ -3497,13 +3495,13 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
                 "resource_index": resource_index,
                 "resource_index_hex": f"0x{resource_index:02X}",
                 "role": str(spec["role"]),
-                "resource_offset_hex": f"0x{int(resource_offset):06X}",
+                "resource_offset_hex": f"0x{resource_offset:06X}",
                 "byte_offset_hex": f"0x{byte_offset:04X}",
                 "byte_offset_dec": byte_offset,
-                "value_dec": int(value),
-                "value_hex": f"0x{int(value):02X}",
-                "low_nibble": int(value) & 0x0F,
-                "high_nibble": (int(value) >> 4) & 0x0F,
+                "value_dec": value,
+                "value_hex": f"0x{value:02X}",
+                "low_nibble": value & 0x0F,
+                "high_nibble": (value >> 4) & 0x0F,
             })
     _write_tsv_dicts(
         root,
@@ -3551,8 +3549,8 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
     for area_id, row in enumerate(_assignment_reports.read_gba_search_area_city_choices(rom)):
         item: dict[str, Any] = {"area_id": area_id}
         for slot_id, city_id in enumerate(row):
-            item[f"slot_{slot_id}_city_id"] = int(city_id)
-            item[f"slot_{slot_id}_city_name"] = city_name_by_id.get(int(city_id), "")
+            item[f"slot_{slot_id}_city_id"] = city_id
+            item[f"slot_{slot_id}_city_name"] = city_name_by_id.get(city_id, "")
         search_area_rows.append(item)
     search_area_columns = ["area_id"]
     for slot_id in range(7):
@@ -3566,13 +3564,13 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
         kind="search_area_city_table_tsv",
     )
 
-    for sid in range(int(_runtime.GBA_SCENARIO_COUNT)):
+    for sid in range(_runtime.GBA_SCENARIO_COUNT):
         city_table = _runtime.extract_gba_scenario_city_init_table(sid, rom=rom)
         force_table = _force_runtime.extract_gba_scenario_force_init_table(sid, rom=rom)
         officer_runtime_a_table = _officer_runtime.extract_gba_scenario_officer_runtime_a_table(sid, rom=rom)
-        city_table_offset = int(_runtime.GBA_SCENARIO_CITY_INIT_TABLE_OFFSET) + sid * int(_runtime.GBA_CITY_RUNTIME_COUNT) * int(_runtime.GBA_CITY_RUNTIME_STRIDE)
-        force_table_offset = int(_force_runtime.gba_scenario_force_init_table_offset(sid, rom=rom))
-        officer_runtime_a_offset = int(_officer_runtime.GBA_SCENARIO_OFFICER_RUNTIME_A_TABLE_OFFSET) + sid * int(_officer_runtime.GBA_SCENARIO_OFFICER_RUNTIME_A_TABLE_SIZE)
+        city_table_offset = _runtime.GBA_SCENARIO_CITY_INIT_TABLE_OFFSET + sid * _runtime.GBA_CITY_RUNTIME_COUNT * _runtime.GBA_CITY_RUNTIME_STRIDE
+        force_table_offset = _force_runtime.gba_scenario_force_init_table_offset(sid, rom=rom)
+        officer_runtime_a_offset = _officer_runtime.GBA_SCENARIO_OFFICER_RUNTIME_A_TABLE_OFFSET + sid * _officer_runtime.GBA_SCENARIO_OFFICER_RUNTIME_A_TABLE_SIZE
         _write_bytes(
             root,
             entries,
@@ -3580,8 +3578,8 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
             city_table,
             kind="scenario_city_init_table",
             scenario_id=sid,
-            record_count=int(_runtime.GBA_CITY_RUNTIME_COUNT),
-            stride=int(_runtime.GBA_CITY_RUNTIME_STRIDE),
+            record_count=_runtime.GBA_CITY_RUNTIME_COUNT,
+            stride=_runtime.GBA_CITY_RUNTIME_STRIDE,
             **_rom_source_metadata(city_table_offset, len(city_table)),
         )
         _write_bytes(
@@ -3591,8 +3589,8 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
             force_table,
             kind="scenario_force_init_table",
             scenario_id=sid,
-            record_count=int(_force_runtime.GBA_FORCE_RUNTIME_COUNT),
-            stride=int(_force_runtime.GBA_FORCE_RUNTIME_STRIDE),
+            record_count=_force_runtime.GBA_FORCE_RUNTIME_COUNT,
+            stride=_force_runtime.GBA_FORCE_RUNTIME_STRIDE,
             **_rom_source_metadata(force_table_offset, len(force_table)),
         )
         _write_bytes(
@@ -3602,8 +3600,8 @@ def _extract_data_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
             officer_runtime_a_table,
             kind="scenario_officer_runtime_a_table",
             scenario_id=sid,
-            record_count=int(_officer_runtime.GBA_OFFICER_RUNTIME_COUNT),
-            stride=int(_officer_runtime.GBA_OFFICER_RUNTIME_A_STRIDE),
+            record_count=_officer_runtime.GBA_OFFICER_RUNTIME_COUNT,
+            stride=_officer_runtime.GBA_OFFICER_RUNTIME_A_STRIDE,
             **_rom_source_metadata(officer_runtime_a_offset, len(officer_runtime_a_table)),
         )
         scenario_decoded = _decode_scenario_initial_state(
@@ -3733,7 +3731,7 @@ def _referenced_text_is_readable(text: str, *, target_addr: int) -> bool:
             meaningful += 1
     if len(stripped) >= 2:
         return meaningful >= 3 or (meaningful >= 2 and (has_non_ascii or has_format_token))
-    return int(target_addr) < GBA_REFERENCED_SHORT_TEXT_ADDR_MAX and has_non_ascii and meaningful >= 1
+    return target_addr < GBA_REFERENCED_SHORT_TEXT_ADDR_MAX and has_non_ascii and meaningful >= 1
 
 
 def _tsv_text(value: Any) -> str:
@@ -3748,7 +3746,7 @@ def _tsv_text(value: Any) -> str:
 
 
 def _collect_referenced_cp932_strings(rom: bytes) -> list[dict[str, Any]]:
-    base = int(_rom_integrity.GBA_ROM_BASE)
+    base = _rom_integrity.GBA_ROM_BASE
     pointer_sources: dict[int, list[int]] = {}
     for source_off in range(0, len(rom) - 3, 4):
         target = _read_u32(rom, source_off)
@@ -3797,7 +3795,7 @@ def _collect_referenced_cp932_strings(rom: bytes) -> list[dict[str, Any]]:
 
 
 def _collect_referenced_text_pointer_tables(rom: bytes, referenced_strings: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    base = int(_rom_integrity.GBA_ROM_BASE)
+    base = _rom_integrity.GBA_ROM_BASE
     by_addr: dict[int, Mapping[str, Any]] = {}
     for item in referenced_strings:
         addr_text = str(item.get("addr", ""))
@@ -3862,8 +3860,8 @@ def _known_rom_pointer_table_ranges(rom: bytes) -> tuple[tuple[int, int], ...]:
             GBA_FACE_RESOURCE_POINTER_TABLE_ADDR + GBA_FACE_RESOURCE_COUNT * 4,
         ),
         (
-            int(_battle_rom.GBA_BATTLE_RESOURCE_TABLE_ADDR),
-            int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_TABLE_ADDR),
+            _battle_rom.GBA_BATTLE_RESOURCE_TABLE_ADDR,
+            _battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_TABLE_ADDR,
         ),
     ]
     for spec in GBA_NATIVE_POINTER_TABLE_SPECS:
@@ -3878,7 +3876,7 @@ def _known_rom_pointer_table_ranges(rom: bytes) -> tuple[tuple[int, int], ...]:
 
 
 def _collect_referenced_rom_pointer_tables(rom: bytes) -> list[dict[str, Any]]:
-    base = int(_rom_integrity.GBA_ROM_BASE)
+    base = _rom_integrity.GBA_ROM_BASE
     all_pointer_targets: set[int] = set()
     for source_off in range(0, len(rom) - 3, 4):
         value = _read_u32(rom, source_off)
@@ -3936,14 +3934,14 @@ def _referenced_4bpp_global_targets(rom: bytes) -> tuple[int, ...]:
         if value % 4:
             continue
         for lo, hi in GBA_REFERENCED_4BPP_TARGET_RANGES:
-            if int(lo) <= value < int(hi):
-                targets.add(int(value))
+            if lo <= value < hi:
+                targets.add(value)
                 break
     return tuple(sorted(targets))
 
 
 def _next_referenced_4bpp_global_target(global_targets: Sequence[int], addr: int) -> int:
-    value = int(addr)
+    value = addr
     for target in global_targets:
         if int(target) > value:
             return int(target)
@@ -3995,7 +3993,7 @@ def _write_text_window_common_assets(
             text_kind=str(window.kind),
         )
         decoded["table_path"] = table_path
-    elif str(getattr(window, "decode", "")) == "code_head":
+    elif window.decode == "code_head":
         table_path = f"{stem}.tsv"
         lines = ["index\taddr\toffset\thalfword_dec\thalfword_hex"]
         raw_bytes = bytes(raw)
@@ -4016,11 +4014,11 @@ def _write_text_window_common_assets(
             text_kind=str(window.kind),
         )
         decoded["table_path"] = table_path
-    elif str(getattr(window, "decode", "")) == "raw":
+    elif window.decode == "raw":
         table_path = f"{stem}.tsv"
         lines = ["offset\taddr\tbyte_dec\tbyte_hex"]
         for offset, value in enumerate(bytes(raw)):
-            lines.append(f"0x{offset:04X}\t0x{int(window.addr) + offset:08X}\t{int(value)}\t0x{int(value):02X}")
+            lines.append(f"0x{offset:04X}\t0x{int(window.addr) + offset:08X}\t{value}\t0x{value:02X}")
         _write_bytes(
             root,
             entries,
@@ -4157,10 +4155,10 @@ def _extract_text_assets(root: Path, entries: list[dict[str, Any]], rom: bytes) 
 
 
 def _main_text_glyph_code_bytes(code: int) -> bytes:
-    raw = int(code) & 0xFFFF
+    raw = code
     if raw <= 0xFF:
         return bytes((raw,))
-    return bytes(((raw >> 8) & 0xFF, raw & 0xFF))
+    return bytes(((raw >> 8), raw & 0xFF))
 
 
 def _decode_main_text_glyph_code(code: int) -> tuple[str, str]:
@@ -4533,10 +4531,10 @@ def _extract_audio_assets(root: Path, entries: list[dict[str, Any]], rom: bytes,
         header_off = _rom_file_offset(header_ptr)
         if header_off < 0 or header_off + 8 > len(rom):
             raise ValueError(f"audio song {song_id} header pointer out of range: 0x{header_ptr:08X}")
-        track_count = int(rom[header_off])
-        block_count = int(rom[header_off + 1])
-        priority = int(rom[header_off + 2])
-        reverb = int(rom[header_off + 3])
+        track_count = rom[header_off]
+        block_count = rom[header_off + 1]
+        priority = rom[header_off + 2]
+        reverb = rom[header_off + 3]
         tone_ptr = _read_u32(rom, header_off + 4)
         tone_off = _rom_file_offset(tone_ptr)
         if track_count <= 0 or track_count > 16:
@@ -4672,7 +4670,7 @@ def _extract_audio_assets(root: Path, entries: list[dict[str, Any]], rom: bytes,
             rec = tone_raw[rec_start:rec_start + GBA_AUDIO_TONE_ENTRY_SIZE]
             decoded = _decode_gba_m4a_tone_entry(rec, tone_bank_id=idx, voice_id=voice_id)
             wave_addr = _read_u32(rec, 4)
-            if int(decoded["voice_type"]) == 0 and int(_rom_integrity.GBA_ROM_BASE) <= wave_addr < int(_rom_integrity.GBA_ROM_BASE) + len(rom):
+            if int(decoded["voice_type"]) == 0 and _rom_integrity.GBA_ROM_BASE <= wave_addr < _rom_integrity.GBA_ROM_BASE + len(rom):
                 wave = _read_gba_m4a_wave_sample(rom, wave_addr)
                 sample_refs_by_addr.setdefault(wave_addr, []).append({"tone_bank_id": idx, "voice_id": voice_id})
                 decoded.update({
@@ -4974,7 +4972,7 @@ def _extract_face_portrait_assets(root: Path, entries: list[dict[str, Any]], rom
         payload = _rom_slice(rom, resource_addr, GBA_FACE_RESOURCE_BLOCK_SIZE)
         palette = tuple(_read_u16(payload, i * 2) for i in range(GBA_FACE_PALETTE_SIZE // 2))
         tile_payload = payload[GBA_FACE_PALETTE_SIZE:]
-        if len(tile_payload) != GBA_FACE_TILE_COUNT * int(_battle_rom.GBA_4BPP_TILE_BYTES):
+        if len(tile_payload) != GBA_FACE_TILE_COUNT * _battle_rom.GBA_4BPP_TILE_BYTES:
             raise ValueError(f"face portrait {face_index} tile payload has invalid size")
 
         raw_path = _assets.FACE_RESOURCE_TEMPLATE.format(face_index=face_index)
@@ -5043,8 +5041,8 @@ def _extract_face_portrait_assets(root: Path, entries: list[dict[str, Any]], rom
             tile_count=GBA_FACE_TILE_COUNT,
             tile_columns=GBA_FACE_TILE_COLUMNS,
             tile_rows=GBA_FACE_TILE_ROWS,
-            width=GBA_FACE_TILE_COLUMNS * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-            height=GBA_FACE_TILE_ROWS * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+            width=GBA_FACE_TILE_COLUMNS * _battle_rom.GBA_4BPP_TILE_WIDTH,
+            height=GBA_FACE_TILE_ROWS * _battle_rom.GBA_4BPP_TILE_HEIGHT,
         )
         readable_x4_paths: dict[str, Any] = {}
         if len({_bgr555_to_rgb(value) for value in palette}) > 1:
@@ -5066,8 +5064,8 @@ def _extract_face_portrait_assets(root: Path, entries: list[dict[str, Any]], rom
                 tile_count=GBA_FACE_TILE_COUNT,
                 tile_columns=GBA_FACE_TILE_COLUMNS,
                 tile_rows=GBA_FACE_TILE_ROWS,
-                width=GBA_FACE_TILE_COLUMNS * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                height=GBA_FACE_TILE_ROWS * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                width=GBA_FACE_TILE_COLUMNS * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                height=GBA_FACE_TILE_ROWS * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                 layout_role="face_portrait_native_5x6_tiles",
             )
         index.append({
@@ -5103,8 +5101,8 @@ def _extract_face_portrait_assets(root: Path, entries: list[dict[str, Any]], rom
             "face_count": GBA_FACE_RESOURCE_COUNT,
             "face_columns": contact_columns,
             "face_rows": contact_rows,
-            "face_width": GBA_FACE_TILE_COLUMNS * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-            "face_height": GBA_FACE_TILE_ROWS * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+            "face_width": GBA_FACE_TILE_COLUMNS * _battle_rom.GBA_4BPP_TILE_WIDTH,
+            "face_height": GBA_FACE_TILE_ROWS * _battle_rom.GBA_4BPP_TILE_HEIGHT,
             "width": len(contact_sheet[0]),
             "height": len(contact_sheet),
             "palette_color_format": "RGB888 rendered from each face portrait's own GBA BGR555 palette",
@@ -5179,8 +5177,8 @@ def _extract_face_portrait_assets(root: Path, entries: list[dict[str, Any]], rom
                 "tile_format": "GBA 4bpp tiled",
                 "tile_columns": GBA_FACE_TILE_COLUMNS,
                 "tile_rows": GBA_FACE_TILE_ROWS,
-                "pixel_width": GBA_FACE_TILE_COLUMNS * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                "pixel_height": GBA_FACE_TILE_ROWS * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                "pixel_width": GBA_FACE_TILE_COLUMNS * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                "pixel_height": GBA_FACE_TILE_ROWS * _battle_rom.GBA_4BPP_TILE_HEIGHT,
             },
             "loader": {
                 "face_code_binary_search_function": "0x0806F8EC",
@@ -5192,8 +5190,8 @@ def _extract_face_portrait_assets(root: Path, entries: list[dict[str, Any]], rom
             "contact_sheet": {
                 "face_columns": contact_columns,
                 "face_rows": contact_rows,
-                "face_width": GBA_FACE_TILE_COLUMNS * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                "face_height": GBA_FACE_TILE_ROWS * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                "face_width": GBA_FACE_TILE_COLUMNS * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                "face_height": GBA_FACE_TILE_ROWS * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                 "contact_sheet_order": "face_index row-major, 32 columns",
                 **contact_sheet_paths,
             },
@@ -5263,26 +5261,23 @@ def _extract_city_info_graphics_assets(root: Path, entries: list[dict[str, Any]]
             payload,
             kind="city_info_graphics_4bpp_resource",
             resource_id=resource_id,
-            resource_addr=f"0x{int(ptr):08X}",
-            tile_count=len(payload) // int(_battle_rom.GBA_4BPP_TILE_BYTES),
+            resource_addr=f"0x{ptr:08X}",
+            tile_count=len(payload) // _battle_rom.GBA_4BPP_TILE_BYTES,
         )
         item: dict[str, Any] = {
             "resource_id": resource_id,
-            "resource_addr": f"0x{int(ptr):08X}",
+            "resource_addr": f"0x{ptr:08X}",
             "path": raw_path,
             "size": len(payload),
             "sha256_hex": sha256(payload).hexdigest(),
-            "is_4bpp_tile_multiple": bool(len(payload) and len(payload) % int(_battle_rom.GBA_4BPP_TILE_BYTES) == 0),
+            "is_4bpp_tile_multiple": bool(len(payload) and len(payload) % _battle_rom.GBA_4BPP_TILE_BYTES == 0),
         }
         if bool(item["is_4bpp_tile_multiple"]):
-            tile_count = len(payload) // int(_battle_rom.GBA_4BPP_TILE_BYTES)
+            tile_count = len(payload) // _battle_rom.GBA_4BPP_TILE_BYTES
             columns = _city_info_tile_columns(resource_id, tile_count)
             layout_metadata = _city_info_layout_metadata(resource_id, tile_count)
             if _city_info_uses_page_16x1_layout(resource_id, tile_count):
-                page_images = tuple(
-                    (page_id, image)
-                    for page_id, image in enumerate(_city_info_page_16x1_images_from_4bpp(payload))
-                )
+                page_images = tuple(enumerate(_city_info_page_16x1_images_from_4bpp(payload)))
                 rows = GBA_CITY_INFO_PAGE_TILE_ROWS
                 display_tile_count = GBA_CITY_INFO_PAGE_DISPLAY_TILE_COUNT
             else:
@@ -5296,7 +5291,7 @@ def _extract_city_info_graphics_assets(root: Path, entries: list[dict[str, Any]]
                 sheet_stem = f"graphics/city_info/tile_sheets/resource_{resource_id:02d}{page_suffix}"
                 page_metadata = dict(layout_metadata)
                 page_metadata.update({
-                    "page_id": int(page_id),
+                    "page_id": page_id,
                     "resource_tile_count": tile_count,
                     "display_tile_count": display_tile_count,
                 })
@@ -5308,13 +5303,13 @@ def _extract_city_info_graphics_assets(root: Path, entries: list[dict[str, Any]]
                     kind_base="city_info_tilesheet",
                     export_common_formats=False,
                     resource_id=resource_id,
-                    resource_addr=f"0x{int(ptr):08X}",
+                    resource_addr=f"0x{ptr:08X}",
                     tile_count=display_tile_count,
                     tile_columns=columns,
                     tile_rows=rows,
                     **page_metadata,
-                    width=columns * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                    height=rows * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                    width=columns * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                    height=rows * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                 )
                 contact_slot_id = -1
                 if export_common_formats:
@@ -5322,11 +5317,11 @@ def _extract_city_info_graphics_assets(root: Path, entries: list[dict[str, Any]]
                     contact_slots.append({
                         "slot_id": contact_slot_id,
                         "resource_id": resource_id,
-                        "page_id": int(page_id),
+                        "page_id": page_id,
                         "tile_columns": columns,
                         "tile_rows": rows,
-                        "width": columns * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                        "height": rows * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                        "width": columns * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                        "height": rows * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                         "path": f"{sheet_stem}.pgm",
                     })
                 page_palette_variant_paths: list[dict[str, Any]] = []
@@ -5350,14 +5345,14 @@ def _extract_city_info_graphics_assets(root: Path, entries: list[dict[str, Any]]
                             transparent_index=0,
                             write_pgm=False,
                             resource_id=resource_id,
-                            resource_addr=f"0x{int(ptr):08X}",
+                            resource_addr=f"0x{ptr:08X}",
                             palette_id=palette_id,
                             tile_count=display_tile_count,
                             tile_columns=columns,
                             tile_rows=rows,
                             **page_metadata,
-                            width=columns * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                            height=rows * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                            width=columns * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                            height=rows * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                         )
                         variant_x4_paths = _write_readable_x4_image(
                             root,
@@ -5372,7 +5367,7 @@ def _extract_city_info_graphics_assets(root: Path, entries: list[dict[str, Any]]
                             transparent_index=0,
                             write_pgm=False,
                             resource_id=resource_id,
-                            resource_addr=f"0x{int(ptr):08X}",
+                            resource_addr=f"0x{ptr:08X}",
                             palette_id=palette_id,
                             tile_count=display_tile_count,
                             tile_columns=columns,
@@ -5380,7 +5375,7 @@ def _extract_city_info_graphics_assets(root: Path, entries: list[dict[str, Any]]
                             **page_metadata,
                         )
                         variant_entry = {
-                            "page_id": int(page_id),
+                            "page_id": page_id,
                             "palette_id": palette_id,
                             "bmp_path": f"{variant_stem}.bmp",
                             "png_path": f"{variant_stem}.png",
@@ -5390,11 +5385,11 @@ def _extract_city_info_graphics_assets(root: Path, entries: list[dict[str, Any]]
                         page_palette_variant_paths.append(variant_entry)
                         palette_variant_paths.append(variant_entry)
                 display_pages.append({
-                    "page_id": int(page_id),
+                    "page_id": page_id,
                     "tile_columns": columns,
                     "tile_rows": rows,
-                    "width": columns * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                    "height": rows * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                    "width": columns * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                    "height": rows * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                     "tile_sheet_pgm_path": f"{sheet_stem}.pgm",
                     "palette_variant_paths": page_palette_variant_paths,
                 })
@@ -5402,8 +5397,8 @@ def _extract_city_info_graphics_assets(root: Path, entries: list[dict[str, Any]]
                 "tile_count": tile_count,
                 "tile_columns": columns,
                 "tile_rows": rows,
-                "width": columns * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                "height": rows * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                "width": columns * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                "height": rows * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                 **layout_metadata,
                 "display_pages": display_pages,
                 "display_page_count": len(display_pages),
@@ -5546,7 +5541,7 @@ def _extract_native_embedded_4bpp_assets(root: Path, entries: list[dict[str, Any
         payload = _rom_slice(rom, resource_addr, GBA_NATIVE_EMBEDDED_4BPP_RESOURCE_SIZE)
         palette = tuple(_read_u16(payload, i * 2) for i in range(16))
         tile_payload = payload[0x20:]
-        if len(tile_payload) != GBA_NATIVE_EMBEDDED_4BPP_TILE_COUNT * int(_battle_rom.GBA_4BPP_TILE_BYTES):
+        if len(tile_payload) != GBA_NATIVE_EMBEDDED_4BPP_TILE_COUNT * _battle_rom.GBA_4BPP_TILE_BYTES:
             raise ValueError(f"native embedded 4bpp resource {resource_id} has invalid tile payload size")
         raw_stem = f"{table_stem}/resources/resource_{resource_id:02d}"
         _write_bytes(
@@ -5702,14 +5697,14 @@ def _extract_native_embedded_4bpp_assets(root: Path, entries: list[dict[str, Any
 
 
 def _native_pointer_entry_sizes(pointers: Sequence[int], *, table_addr: int) -> dict[int, int]:
-    sorted_pointers = sorted(set(int(ptr) for ptr in pointers))
+    sorted_pointers = sorted(set(pointers))
     sizes: dict[int, int] = {}
     for ptr in sorted_pointers:
         next_ptr = next((candidate for candidate in sorted_pointers if candidate > ptr), None)
         if next_ptr is not None:
             sizes[ptr] = next_ptr - ptr
-        elif ptr < int(table_addr):
-            sizes[ptr] = int(table_addr) - ptr
+        elif ptr < table_addr:
+            sizes[ptr] = table_addr - ptr
         else:
             sizes[ptr] = 0
     return sizes
@@ -5730,22 +5725,22 @@ def _thumb_u32(rom: bytes, addr: int) -> int:
 
 
 def _thumb_sign_extend(value: int, bits: int) -> int:
-    sign = 1 << (int(bits) - 1)
-    return (int(value) ^ sign) - sign
+    sign = 1 << (bits - 1)
+    return (value ^ sign) - sign
 
 
 def _thumb_bl_target(rom: bytes, addr: int) -> int:
     hi = _thumb_u16(rom, addr)
     lo = _thumb_u16(rom, addr + 2)
     offset = ((hi & 0x07FF) << 12) | ((lo & 0x07FF) << 1)
-    return ((int(addr) + 4) + _thumb_sign_extend(offset, 23)) & 0xFFFFFFFF
+    return ((addr + 4) + _thumb_sign_extend(offset, 23)) & 0xFFFFFFFF
 
 
 def _eval_thumb_arg_window(rom: bytes, *, start_addr: int, end_addr: int) -> tuple[list[int | None], dict[int, int | None]]:
     regs: list[int | None] = [None] * 16
     stack_words: dict[int, int | None] = {}
-    addr = int(start_addr)
-    while addr < int(end_addr):
+    addr = start_addr
+    while addr < end_addr:
         hw = _thumb_u16(rom, addr)
         next_addr = addr + 2
         if (hw & 0xF800) == 0x4800:
@@ -5824,7 +5819,7 @@ def _eval_thumb_arg_window(rom: bytes, *, start_addr: int, end_addr: int) -> tup
             stack_words[(hw & 0xFF) * 4] = regs[(hw >> 8) & 7]
         elif (hw & 0xF800) == 0x9800:
             regs[(hw >> 8) & 7] = stack_words.get((hw & 0xFF) * 4)
-        elif (hw & 0xF800) == 0xF000 and addr + 2 < int(end_addr) and (_thumb_u16(rom, addr + 2) & 0xF800) == 0xF800:
+        elif (hw & 0xF800) == 0xF000 and addr + 2 < end_addr and (_thumb_u16(rom, addr + 2) & 0xF800) == 0xF800:
             regs[0] = regs[1] = regs[2] = regs[3] = None
             next_addr = addr + 4
         addr = next_addr
@@ -5832,7 +5827,7 @@ def _eval_thumb_arg_window(rom: bytes, *, start_addr: int, end_addr: int) -> tup
 
 
 def _scan_native_direct_loads(rom: bytes) -> list[dict[str, Any]]:
-    base = int(_rom_integrity.GBA_ROM_BASE)
+    base = _rom_integrity.GBA_ROM_BASE
     loads: list[dict[str, Any]] = []
     seen: set[tuple[str, int, int]] = set()
     for off in range(0, len(rom) - 4, 2):
@@ -5882,9 +5877,9 @@ def _scan_native_direct_loads(rom: bytes) -> list[dict[str, Any]]:
 def _palette_window_metadata(windows: Sequence[Sequence[int]]) -> list[dict[str, Any]]:
     return [
         {
-            "dst_palette_index": int(window[0]),
-            "palette_addr": f"0x{int(window[1]):08X}",
-            "color_count": int(window[2]),
+            "dst_palette_index": window[0],
+            "palette_addr": f"0x{window[1]:08X}",
+            "color_count": window[2],
             "color_format": "GBA BGR555",
         }
         for window in windows
@@ -5903,7 +5898,7 @@ def _native_materialized_palette_sets(rom: bytes, palette_set_specs: Sequence[di
             "name": palette_name,
             "windows": _palette_window_metadata(windows),
             "raw_windows": windows,
-            "first_palette_addr": int(windows[0][1]),
+            "first_palette_addr": windows[0][1],
             "bgr555": combined,
         })
     return palette_sets
@@ -5942,7 +5937,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                 entries,
                 f"{table_stem}/palettes/{palette_name}_combined_256",
                 combined,
-                palette_addr=int(windows[0][1]),
+                palette_addr=windows[0][1],
                 role=f"{name}_{palette_name}_combined_native_palette_windows",
                 kind="native_pointer_table_combined_palette",
                 export_common_formats=export_common_formats,
@@ -5965,7 +5960,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                 "combined_palette_path": f"{table_stem}/palettes/{palette_name}_combined_256.bgr555.bin",
                 "windows": _palette_window_metadata(windows),
                 "raw_windows": windows,
-                "first_palette_addr": int(windows[0][1]),
+                "first_palette_addr": windows[0][1],
                 "bgr555": combined,
             })
 
@@ -5989,14 +5984,14 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
             if int(layout["map_resource_id"]) == int(layout["tile_resource_id"]) + 1
         }
         for resource_id, ptr in enumerate(pointers):
-            size = int(sizes.get(int(ptr), 0))
+            size = int(sizes.get(ptr, 0))
             item: dict[str, Any] = {
                 "resource_id": resource_id,
-                "resource_addr": f"0x{int(ptr):08X}",
+                "resource_addr": f"0x{ptr:08X}",
                 "size_to_next_pointer": size,
             }
             if size > 0:
-                payload = _rom_slice(rom, int(ptr), size)
+                payload = _rom_slice(rom, ptr, size)
                 raw_path = f"{table_stem}/resources/resource_{resource_id:02d}.bin"
                 _write_bytes(
                     root,
@@ -6007,7 +6002,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                     table_name=name,
                     table_addr=f"0x{table_addr:08X}",
                     resource_id=resource_id,
-                    resource_addr=f"0x{int(ptr):08X}",
+                    resource_addr=f"0x{ptr:08X}",
                     size_to_next_pointer=size,
                     bits_per_pixel=bits_per_pixel,
                 )
@@ -6037,7 +6032,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                         table_name=name,
                         table_addr=f"0x{table_addr:08X}",
                         resource_id=resource_id,
-                        resource_addr=f"0x{int(ptr):08X}",
+                        resource_addr=f"0x{ptr:08X}",
                         width_tiles=GBA_NATIVE_SCREEN_TILE_COLUMNS,
                         height_tiles=GBA_NATIVE_SCREEN_TILE_ROWS,
                         entry_count=GBA_NATIVE_SCREEN_TILE_COLUMNS * GBA_NATIVE_SCREEN_TILE_ROWS,
@@ -6062,7 +6057,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                         table_name=name,
                         table_addr=f"0x{table_addr:08X}",
                         resource_id=resource_id,
-                        resource_addr=f"0x{int(ptr):08X}",
+                        resource_addr=f"0x{ptr:08X}",
                         width_tiles=GBA_NATIVE_SCREEN_TILE_COLUMNS,
                         height_tiles=GBA_NATIVE_SCREEN_TILE_ROWS,
                         entry_count=GBA_NATIVE_SCREEN_TILE_COLUMNS * GBA_NATIVE_SCREEN_TILE_ROWS,
@@ -6116,7 +6111,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                         table_name=name,
                         table_addr=f"0x{table_addr:08X}",
                         resource_id=resource_id,
-                        resource_addr=f"0x{int(ptr):08X}",
+                        resource_addr=f"0x{ptr:08X}",
                         width_tiles=width_tiles,
                         height_tiles=height_tiles,
                         entry_count=entry_count,
@@ -6141,7 +6136,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                         table_name=name,
                         table_addr=f"0x{table_addr:08X}",
                         resource_id=resource_id,
-                        resource_addr=f"0x{int(ptr):08X}",
+                        resource_addr=f"0x{ptr:08X}",
                         width_tiles=width_tiles,
                         height_tiles=height_tiles,
                         entry_count=entry_count,
@@ -6197,7 +6192,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                         table_name=name,
                         table_addr=f"0x{table_addr:08X}",
                         resource_id=resource_id,
-                        resource_addr=f"0x{int(ptr):08X}",
+                        resource_addr=f"0x{ptr:08X}",
                         width_tiles=width_tiles,
                         height_tiles=height_tiles,
                         entry_count=entry_count,
@@ -6226,7 +6221,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                         table_name=name,
                         table_addr=f"0x{table_addr:08X}",
                         resource_id=resource_id,
-                        resource_addr=f"0x{int(ptr):08X}",
+                        resource_addr=f"0x{ptr:08X}",
                         width_tiles=width_tiles,
                         height_tiles=height_tiles,
                         entry_count=entry_count,
@@ -6292,7 +6287,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                             table_name=name,
                             table_addr=f"0x{table_addr:08X}",
                             resource_id=resource_id,
-                            resource_addr=f"0x{int(ptr):08X}",
+                            resource_addr=f"0x{ptr:08X}",
                             tile_resource_id=int(layout["tile_resource_id"]),
                             bits_per_pixel=int(layout["bits_per_pixel"]),
                             width_tiles=width_tiles,
@@ -6319,7 +6314,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                             table_name=name,
                             table_addr=f"0x{table_addr:08X}",
                             resource_id=resource_id,
-                            resource_addr=f"0x{int(ptr):08X}",
+                            resource_addr=f"0x{ptr:08X}",
                             tile_resource_id=int(layout["tile_resource_id"]),
                             bits_per_pixel=int(layout["bits_per_pixel"]),
                             width_tiles=width_tiles,
@@ -6349,7 +6344,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                         "explicit_tilemap_layout_role": bg_map_layout_role,
                     })
                 resource_bits_per_pixel = int(explicit_tile_bits_by_resource.get(resource_id, bits_per_pixel))
-                tile_size = GBA_8BPP_TILE_BYTES if resource_bits_per_pixel == 8 else int(_battle_rom.GBA_4BPP_TILE_BYTES)
+                tile_size = GBA_8BPP_TILE_BYTES if resource_bits_per_pixel == 8 else _battle_rom.GBA_4BPP_TILE_BYTES
                 if len(payload) % tile_size == 0:
                     tile_count = len(payload) // tile_size
                     columns = _native_tile_sheet_columns(
@@ -6357,7 +6352,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                         bits_per_pixel=resource_bits_per_pixel,
                         table_name=name,
                         resource_id=resource_id,
-                        source_addr=int(ptr),
+                        source_addr=ptr,
                     )
                     rows = (tile_count + columns - 1) // columns
                     layout_role = _native_tile_sheet_layout_role(
@@ -6366,7 +6361,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                         bits_per_pixel=resource_bits_per_pixel,
                         table_name=name,
                         resource_id=resource_id,
-                        source_addr=int(ptr),
+                        source_addr=ptr,
                     )
                     if resource_bits_per_pixel != bits_per_pixel:
                         layout_role = f"{name}_explicit_{resource_bits_per_pixel}bpp_linear_tile_order"
@@ -6390,7 +6385,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                         table_name=name,
                         table_addr=f"0x{table_addr:08X}",
                         resource_id=resource_id,
-                        resource_addr=f"0x{int(ptr):08X}",
+                        resource_addr=f"0x{ptr:08X}",
                         tile_count=tile_count,
                         tile_columns=columns,
                         tile_rows=rows,
@@ -6412,7 +6407,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                         table_name=name,
                         table_addr=f"0x{table_addr:08X}",
                         resource_id=resource_id,
-                        resource_addr=f"0x{int(ptr):08X}",
+                        resource_addr=f"0x{ptr:08X}",
                         tile_count=tile_count,
                         tile_columns=columns,
                         tile_rows=rows,
@@ -6433,8 +6428,8 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                             palette_name = str(palette_set["name"])
                             raw_windows = tuple(tuple(int(v) for v in window) for window in tuple(palette_set["raw_windows"]))
                             first_window = raw_windows[0]
-                            palette_addr = int(first_window[1])
-                            color_count = max(16, int(first_window[2]))
+                            palette_addr = first_window[1]
+                            color_count = max(16, first_window[2])
                             palette = _read_bgr555_palette(rom, palette_addr, color_count=color_count)
                             variant_stem = f"{table_stem}/tile_sheets/resource_{resource_id:02d}_{palette_name}"
                             _write_palette_image(
@@ -6452,7 +6447,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                                 table_name=name,
                                 table_addr=f"0x{table_addr:08X}",
                                 resource_id=resource_id,
-                                resource_addr=f"0x{int(ptr):08X}",
+                                resource_addr=f"0x{ptr:08X}",
                                 tile_count=tile_count,
                                 tile_columns=columns,
                                 tile_rows=rows,
@@ -6478,7 +6473,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                                 table_name=name,
                                 table_addr=f"0x{table_addr:08X}",
                                 resource_id=resource_id,
-                                resource_addr=f"0x{int(ptr):08X}",
+                                resource_addr=f"0x{ptr:08X}",
                                 tile_count=tile_count,
                                 tile_columns=columns,
                                 tile_rows=rows,
@@ -6508,8 +6503,8 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                                 if not raw_windows:
                                     raise ValueError(f"{name} explicit tilemap palette set has no windows: {layout!r}")
                                 first_window = raw_windows[0]
-                                palette_addr = int(first_window[1])
-                                color_count = max(16, int(first_window[2]))
+                                palette_addr = first_window[1]
+                                color_count = max(16, first_window[2])
                                 palette = _read_bgr555_palette(rom, palette_addr, color_count=color_count)
                                 variant_stem = f"{table_stem}/tile_sheets/resource_{resource_id:02d}_{palette_name}"
                                 _write_palette_image(
@@ -6527,7 +6522,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                                     table_name=name,
                                     table_addr=f"0x{table_addr:08X}",
                                     resource_id=resource_id,
-                                    resource_addr=f"0x{int(ptr):08X}",
+                                    resource_addr=f"0x{ptr:08X}",
                                     tile_count=tile_count,
                                     tile_columns=columns,
                                     tile_rows=rows,
@@ -6554,7 +6549,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                                     table_name=name,
                                     table_addr=f"0x{table_addr:08X}",
                                     resource_id=resource_id,
-                                    resource_addr=f"0x{int(ptr):08X}",
+                                    resource_addr=f"0x{ptr:08X}",
                                     tile_count=tile_count,
                                     tile_columns=columns,
                                     tile_rows=rows,
@@ -6596,14 +6591,14 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
         for pair_id in range(pointer_count - 1):
             if pair_id in explicit_pair_ids:
                 continue
-            tile_addr = int(pointers[pair_id])
-            map_addr = int(pointers[pair_id + 1])
+            tile_addr = pointers[pair_id]
+            map_addr = pointers[pair_id + 1]
             tile_size = int(sizes.get(tile_addr, 0))
             map_size = int(sizes.get(map_addr, 0))
             if map_size != GBA_NATIVE_SCREEN_MAP_BYTES or tile_size <= 0:
                 continue
             tile_payload = _rom_slice(rom, tile_addr, tile_size)
-            tile_unit = GBA_8BPP_TILE_BYTES if bits_per_pixel == 8 else int(_battle_rom.GBA_4BPP_TILE_BYTES)
+            tile_unit = GBA_8BPP_TILE_BYTES if bits_per_pixel == 8 else _battle_rom.GBA_4BPP_TILE_BYTES
             if len(tile_payload) % tile_unit:
                 continue
             map_payload = _rom_slice(rom, map_addr, GBA_NATIVE_SCREEN_MAP_BYTES)
@@ -6661,15 +6656,15 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
             map_resource_id = int(layout["map_resource_id"])
             if not (0 <= tile_resource_id < len(pointers) and 0 <= map_resource_id < len(pointers)):
                 raise ValueError(f"{name} explicit tilemap layout references resource outside table: {layout!r}")
-            tile_addr = int(pointers[tile_resource_id])
-            map_addr = int(pointers[map_resource_id])
+            tile_addr = pointers[tile_resource_id]
+            map_addr = pointers[map_resource_id]
             tile_size = int(sizes.get(tile_addr, 0))
             map_size = int(sizes.get(map_addr, 0))
             width_tiles = int(layout["width_tiles"])
             height_tiles = int(layout["height_tiles"])
             map_byte_count = width_tiles * height_tiles * 2
             resource_bits_per_pixel = int(layout["bits_per_pixel"])
-            tile_unit = GBA_8BPP_TILE_BYTES if resource_bits_per_pixel == 8 else int(_battle_rom.GBA_4BPP_TILE_BYTES)
+            tile_unit = GBA_8BPP_TILE_BYTES if resource_bits_per_pixel == 8 else _battle_rom.GBA_4BPP_TILE_BYTES
             if tile_size <= 0:
                 raise ValueError(f"{name} explicit tilemap tile resource {tile_resource_id} has no payload")
             if map_size != map_byte_count:
@@ -6792,8 +6787,8 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
             map_resource_id = int(layout["map_resource_id"])
             if not (0 <= tile_resource_id < len(pointers) and 0 <= map_resource_id < len(pointers)):
                 raise ValueError(f"{name} partial tilemap layout references resource outside table: {layout!r}")
-            tile_addr = int(pointers[tile_resource_id])
-            map_addr = int(pointers[map_resource_id])
+            tile_addr = pointers[tile_resource_id]
+            map_addr = pointers[map_resource_id]
             tile_size = int(sizes.get(tile_addr, 0))
             map_size = int(sizes.get(map_addr, 0))
             width_tiles = int(layout["width_tiles"])
@@ -6808,7 +6803,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                 )
             tile_payload = _rom_slice(rom, tile_addr, tile_size)
             map_payload = _rom_slice(rom, map_addr, expected_map_size)
-            tile_unit = GBA_8BPP_TILE_BYTES if bits_per_pixel == 8 else int(_battle_rom.GBA_4BPP_TILE_BYTES)
+            tile_unit = GBA_8BPP_TILE_BYTES if bits_per_pixel == 8 else _battle_rom.GBA_4BPP_TILE_BYTES
             if len(tile_payload) % tile_unit:
                 raise ValueError(f"{name} partial tilemap tile resource {tile_resource_id} has non-tile payload")
             image = _render_tilemap_image(
@@ -6868,7 +6863,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                     export_common_formats=export_common_formats,
                     max_value=255,
                     palette_bgr555=palette,
-                    palette_addr=int(raw_windows[0][1]),
+                    palette_addr=raw_windows[0][1],
                     palette_role=f"{name}_{palette_name}_palette_bank_{palette_bank}_partial_tilemap",
                     transparent_index=palette_bank << 4,
                     write_pgm=False,
@@ -6901,7 +6896,7 @@ def _extract_native_pointer_table_assets(root: Path, entries: list[dict[str, Any
                     export_common_formats=export_common_formats,
                     max_value=255,
                     palette_bgr555=palette,
-                    palette_addr=int(raw_windows[0][1]),
+                    palette_addr=raw_windows[0][1],
                     palette_role=f"{name}_{palette_name}_palette_bank_{palette_bank}_partial_tilemap_scaled_for_inspection",
                     transparent_index=palette_bank << 4,
                     write_pgm=False,
@@ -7075,7 +7070,7 @@ def _extract_native_tilemap_copy_assets(root: Path, entries: list[dict[str, Any]
         rendered_paths: list[dict[str, Any]] = []
         for render_spec in render_specs_by_map.get((source_addr, width_tiles, height_tiles), []):
             bits_per_pixel = int(render_spec["bits_per_pixel"])
-            tile_unit = GBA_8BPP_TILE_BYTES if bits_per_pixel == 8 else int(_battle_rom.GBA_4BPP_TILE_BYTES)
+            tile_unit = GBA_8BPP_TILE_BYTES if bits_per_pixel == 8 else _battle_rom.GBA_4BPP_TILE_BYTES
             tile_count = int(render_spec["tile_count"])
             tile_addr = int(render_spec["tile_addr"])
             tile_payload = _rom_slice(rom, tile_addr, tile_count * tile_unit)
@@ -7185,7 +7180,7 @@ def _extract_native_tilemap_copy_assets(root: Path, entries: list[dict[str, Any]
                 export_common_formats=export_common_formats,
                 max_value=255,
                 palette_bgr555=palette,
-                palette_addr=int(windows[0][1]),
+                palette_addr=windows[0][1],
                 palette_role=f"native_080014c4_tilemap_copy_{render_name}",
                 transparent_index=None,
                 source_addr=f"0x{source_addr:08X}",
@@ -7293,7 +7288,7 @@ def _write_native_direct_memcpy_data_common(
     dst: int,
     export_common_formats: bool,
 ) -> dict[str, Any]:
-    layout = GBA_NATIVE_DIRECT_MEMCPY_DATA_LAYOUTS.get(int(source_addr))
+    layout = GBA_NATIVE_DIRECT_MEMCPY_DATA_LAYOUTS.get(source_addr)
     if layout is None:
         return {}
     fmt = str(layout["format"])
@@ -7303,10 +7298,10 @@ def _write_native_direct_memcpy_data_common(
         "data_role": role,
     }
     common_metadata = {
-        "source_addr": f"0x{int(source_addr):08X}",
-        "call_addr": f"0x{int(call_addr):08X}",
-        "target_addr": f"0x{int(target_addr):08X}",
-        "dst": int(dst),
+        "source_addr": f"0x{source_addr:08X}",
+        "call_addr": f"0x{call_addr:08X}",
+        "target_addr": f"0x{target_addr:08X}",
+        "dst": dst,
         "byte_count": len(payload),
         "data_role": role,
     }
@@ -7334,7 +7329,7 @@ def _write_native_direct_memcpy_data_common(
                 f"native direct memcpy matrix 0x{int(source_addr):08X} size mismatch: "
                 f"0x{len(payload):X} != 0x{width * height:X}"
             )
-        matrix = tuple(tuple(int(payload[y * width + x]) for x in range(width)) for y in range(height))
+        matrix = tuple(tuple(payload[y * width + x] for x in range(width)) for y in range(height))
         columns = ["row"] + [f"col_{x:02d}" for x in range(width)]
         rows = [
             {"row": y, **{f"col_{x:02d}": matrix[y][x] for x in range(width)}}
@@ -7472,7 +7467,7 @@ def _extract_native_direct_load_assets(root: Path, entries: list[dict[str, Any]]
                 "palette_json_path": f"{stem}.json",
             })
         elif kind == "tile":
-            payload = _rom_slice(rom, source_addr, unit_count * int(_battle_rom.GBA_4BPP_TILE_BYTES))
+            payload = _rom_slice(rom, source_addr, unit_count * _battle_rom.GBA_4BPP_TILE_BYTES)
             raw_path = f"{stem}.4bpp.bin"
             _write_bytes(
                 root,
@@ -7646,8 +7641,8 @@ def _extract_native_direct_load_assets(root: Path, entries: list[dict[str, Any]]
                 byte_count=unit_count,
             )
             image_paths: dict[str, str] = {}
-            if unit_count % int(_battle_rom.GBA_4BPP_TILE_BYTES) == 0:
-                tile_count = unit_count // int(_battle_rom.GBA_4BPP_TILE_BYTES)
+            if unit_count % _battle_rom.GBA_4BPP_TILE_BYTES == 0:
+                tile_count = unit_count // _battle_rom.GBA_4BPP_TILE_BYTES
                 columns = _native_tile_sheet_columns(tile_count, bits_per_pixel=4, source_addr=source_addr)
                 rows = (tile_count + columns - 1) // columns
                 layout_role = _native_tile_sheet_layout_role(
@@ -7882,8 +7877,8 @@ def _extract_battle_numeric_glyph_assets(root: Path, entries: list[dict[str, Any
                 glyph_id=glyph_id,
                 source_addr=f"0x{source_addr:08X}",
                 record_size=GBA_BATTLE_NUMERIC_GLYPH_RECORD_SIZE,
-                width=int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                height=int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                width=_battle_rom.GBA_4BPP_TILE_WIDTH,
+                height=_battle_rom.GBA_4BPP_TILE_HEIGHT,
             )
             variant_x4_paths = _write_readable_x4_image(
                 root,
@@ -7899,8 +7894,8 @@ def _extract_battle_numeric_glyph_assets(root: Path, entries: list[dict[str, Any
                 glyph_id=glyph_id,
                 source_addr=f"0x{source_addr:08X}",
                 record_size=GBA_BATTLE_NUMERIC_GLYPH_RECORD_SIZE,
-                width=int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                height=int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                width=_battle_rom.GBA_4BPP_TILE_WIDTH,
+                height=_battle_rom.GBA_4BPP_TILE_HEIGHT,
                 layout_role="battle_numeric_glyph_8x8",
             )
             variant_paths.append({
@@ -7938,8 +7933,8 @@ def _extract_battle_numeric_glyph_assets(root: Path, entries: list[dict[str, Any
             glyph_count=GBA_BATTLE_NUMERIC_GLYPH_RECORD_COUNT,
             glyph_columns=GBA_BATTLE_NUMERIC_GLYPH_RECORD_COUNT,
             glyph_rows=1,
-            width=GBA_BATTLE_NUMERIC_GLYPH_RECORD_COUNT * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-            height=int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+            width=GBA_BATTLE_NUMERIC_GLYPH_RECORD_COUNT * _battle_rom.GBA_4BPP_TILE_WIDTH,
+            height=_battle_rom.GBA_4BPP_TILE_HEIGHT,
         )
         zoom_stem = f"font/battle_numeric_glyphs/contact_{variant_name}_x4"
         _write_palette_image(
@@ -7956,8 +7951,8 @@ def _extract_battle_numeric_glyph_assets(root: Path, entries: list[dict[str, Any
             glyph_count=GBA_BATTLE_NUMERIC_GLYPH_RECORD_COUNT,
             glyph_columns=GBA_BATTLE_NUMERIC_GLYPH_RECORD_COUNT,
             glyph_rows=1,
-            width=GBA_BATTLE_NUMERIC_GLYPH_RECORD_COUNT * int(_battle_rom.GBA_4BPP_TILE_WIDTH) * 4,
-            height=int(_battle_rom.GBA_4BPP_TILE_HEIGHT) * 4,
+            width=GBA_BATTLE_NUMERIC_GLYPH_RECORD_COUNT * _battle_rom.GBA_4BPP_TILE_WIDTH * 4,
+            height=_battle_rom.GBA_4BPP_TILE_HEIGHT * 4,
             scale=4,
             layout_role="battle_numeric_glyph_contact_sheet_scaled_for_inspection",
         )
@@ -7972,11 +7967,11 @@ def _extract_battle_numeric_glyph_assets(root: Path, entries: list[dict[str, Any
             "record_table_addr": f"0x{GBA_BATTLE_NUMERIC_GLYPH_RECORD_TABLE_ADDR:08X}",
             "record_count": GBA_BATTLE_NUMERIC_GLYPH_RECORD_COUNT,
             "record_size": GBA_BATTLE_NUMERIC_GLYPH_RECORD_SIZE,
-            "runtime_record_base": f"0x{int(_battle_display.GBA_BATTLE_DIGIT_RECORD_BASE):08X}",
+            "runtime_record_base": f"0x{_battle_display.GBA_BATTLE_DIGIT_RECORD_BASE:08X}",
             "runtime_record_stride": GBA_BATTLE_NUMERIC_GLYPH_RECORD_SIZE,
             "palette_loader_call_addr": "0x08021682",
-            "digit_pointer_getter_addr": f"0x{int(_battle_display.GBA_BATTLE_NUMERIC_GLYPH_PTR_GETTER_ADDR):08X}",
-            "glyph_materializer_addr": f"0x{int(_battle_display.GBA_BATTLE_NUMERIC_GLYPH_MATERIALIZER_ADDR):08X}",
+            "digit_pointer_getter_addr": f"0x{_battle_display.GBA_BATTLE_NUMERIC_GLYPH_PTR_GETTER_ADDR:08X}",
+            "glyph_materializer_addr": f"0x{_battle_display.GBA_BATTLE_NUMERIC_GLYPH_MATERIALIZER_ADDR:08X}",
             "glyphs": glyph_index,
         },
         kind="battle_numeric_glyph_index",
@@ -7997,8 +7992,8 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
         GBA_REFERENCED_BATTLE_4BPP_POINTER_COUNT * 4,
     )
     battle_pointers = tuple(_read_u32(battle_table_raw, i * 4) for i in range(GBA_REFERENCED_BATTLE_4BPP_POINTER_COUNT))
-    battle_unique_pointers = tuple(sorted(set(int(value) for value in battle_pointers)))
-    battle_resource_by_addr = {int(value): resource_id for resource_id, value in enumerate(battle_unique_pointers)}
+    battle_unique_pointers = tuple(sorted(set(battle_pointers)))
+    battle_resource_by_addr = {value: resource_id for resource_id, value in enumerate(battle_unique_pointers)}
     battle_palette = _read_bgr555_palette(
         rom,
         GBA_REFERENCED_BATTLE_4BPP_PALETTE_ADDR,
@@ -8026,29 +8021,29 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
     contact_images: list[tuple[tuple[int, ...], ...]] = []
     for resource_id, source_addr in enumerate(pointers):
         next_table_addr = pointers[resource_id + 1] if resource_id + 1 < len(pointers) else 0
-        if 0 < int(next_table_addr) - int(source_addr) <= 0x4000:
-            byte_count = int(next_table_addr) - int(source_addr)
+        if 0 < next_table_addr - source_addr <= 0x4000:
+            byte_count = next_table_addr - source_addr
             boundary_source = "next_pointer_in_table"
-            next_resource_addr = int(next_table_addr)
+            next_resource_addr = next_table_addr
         else:
-            next_resource_addr = _next_referenced_4bpp_global_target(global_targets, int(source_addr))
-            byte_count = int(next_resource_addr) - int(source_addr)
+            next_resource_addr = _next_referenced_4bpp_global_target(global_targets, source_addr)
+            byte_count = next_resource_addr - source_addr
             boundary_source = "next_global_aligned_pointer"
-        if byte_count <= 0 or byte_count % int(_battle_rom.GBA_4BPP_TILE_BYTES):
+        if byte_count <= 0 or byte_count % _battle_rom.GBA_4BPP_TILE_BYTES:
             raise ValueError(
                 f"referenced 4bpp resource {resource_id} at 0x{int(source_addr):08X} "
                 f"has invalid byte count 0x{byte_count:X}"
             )
 
-        payload = _rom_slice(rom, int(source_addr), byte_count)
-        tile_count = byte_count // int(_battle_rom.GBA_4BPP_TILE_BYTES)
-        columns = _native_tile_sheet_columns(tile_count, bits_per_pixel=4, source_addr=int(source_addr))
+        payload = _rom_slice(rom, source_addr, byte_count)
+        tile_count = byte_count // _battle_rom.GBA_4BPP_TILE_BYTES
+        columns = _native_tile_sheet_columns(tile_count, bits_per_pixel=4, source_addr=source_addr)
         rows = (tile_count + columns - 1) // columns
         layout_role = _native_tile_sheet_layout_role(
             "referenced_pointer_table_linear_16_tile_vram_rows",
             tile_count=tile_count,
             bits_per_pixel=4,
-            source_addr=int(source_addr),
+            source_addr=source_addr,
         )
         image = _native_tile_sheet_image(
             payload,
@@ -8059,7 +8054,7 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
         layout_metadata = _native_tile_sheet_layout_metadata(layout_role)
         if export_common_formats:
             contact_images.append(image)
-        stem = f"{table_stem}/resources/resource_{resource_id:03d}_src_{int(source_addr):08X}"
+        stem = f"{table_stem}/resources/resource_{resource_id:03d}_src_{source_addr:08X}"
         _write_bytes(
             root,
             entries,
@@ -8068,8 +8063,8 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
             kind="referenced_4bpp_resource",
             table_addr=f"0x{GBA_REFERENCED_4BPP_POINTER_TABLE_ADDR:08X}",
             resource_id=resource_id,
-            resource_addr=f"0x{int(source_addr):08X}",
-            next_resource_addr=f"0x{int(next_resource_addr):08X}",
+            resource_addr=f"0x{source_addr:08X}",
+            next_resource_addr=f"0x{next_resource_addr:08X}",
             boundary_source=boundary_source,
             byte_count=byte_count,
             tile_count=tile_count,
@@ -8085,8 +8080,8 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
             max_value=15,
             table_addr=f"0x{GBA_REFERENCED_4BPP_POINTER_TABLE_ADDR:08X}",
             resource_id=resource_id,
-            resource_addr=f"0x{int(source_addr):08X}",
-            next_resource_addr=f"0x{int(next_resource_addr):08X}",
+            resource_addr=f"0x{source_addr:08X}",
+            next_resource_addr=f"0x{next_resource_addr:08X}",
             boundary_source=boundary_source,
             byte_count=byte_count,
             tile_count=tile_count,
@@ -8094,8 +8089,8 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
             tile_rows=rows,
             bits_per_pixel=4,
             layout_role=layout_role,
-            width=columns * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-            height=rows * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+            width=columns * _battle_rom.GBA_4BPP_TILE_WIDTH,
+            height=rows * _battle_rom.GBA_4BPP_TILE_HEIGHT,
             **layout_metadata,
         )
         readable_x4_paths: dict[str, Any] = {}
@@ -8110,8 +8105,8 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
                 max_value=15,
                 table_addr=f"0x{GBA_REFERENCED_4BPP_POINTER_TABLE_ADDR:08X}",
                 resource_id=resource_id,
-                resource_addr=f"0x{int(source_addr):08X}",
-                next_resource_addr=f"0x{int(next_resource_addr):08X}",
+                resource_addr=f"0x{source_addr:08X}",
+                next_resource_addr=f"0x{next_resource_addr:08X}",
                 boundary_source=boundary_source,
                 byte_count=byte_count,
                 tile_count=tile_count,
@@ -8122,7 +8117,7 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
                 **layout_metadata,
             )
         exact_palette_variant_paths: list[dict[str, Any]] = []
-        for variant in _native_direct_exact_palette_variants(rom, int(source_addr)):
+        for variant in _native_direct_exact_palette_variants(rom, source_addr):
             if str(variant.get("exact_palette_source", "")) != "native_direct_adjacent_palette":
                 continue
             variant_name = str(variant["name"])
@@ -8142,8 +8137,8 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
                 write_pgm=False,
                 table_addr=f"0x{GBA_REFERENCED_4BPP_POINTER_TABLE_ADDR:08X}",
                 resource_id=resource_id,
-                resource_addr=f"0x{int(source_addr):08X}",
-                next_resource_addr=f"0x{int(next_resource_addr):08X}",
+                resource_addr=f"0x{source_addr:08X}",
+                next_resource_addr=f"0x{next_resource_addr:08X}",
                 boundary_source=boundary_source,
                 byte_count=byte_count,
                 tile_count=tile_count,
@@ -8151,8 +8146,8 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
                 tile_rows=rows,
                 bits_per_pixel=4,
                 layout_role=layout_role,
-                width=columns * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                height=rows * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                width=columns * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                height=rows * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                 exact_palette_source=str(variant["exact_palette_source"]),
                 palette_source_table_addr="",
                 palette_source_resource_id=-1,
@@ -8173,8 +8168,8 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
                 write_pgm=False,
                 table_addr=f"0x{GBA_REFERENCED_4BPP_POINTER_TABLE_ADDR:08X}",
                 resource_id=resource_id,
-                resource_addr=f"0x{int(source_addr):08X}",
-                next_resource_addr=f"0x{int(next_resource_addr):08X}",
+                resource_addr=f"0x{source_addr:08X}",
+                next_resource_addr=f"0x{next_resource_addr:08X}",
                 boundary_source=boundary_source,
                 byte_count=byte_count,
                 tile_count=tile_count,
@@ -8201,7 +8196,7 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
                 "x4_bmp_path": str(variant_x4_paths.get("bmp_path", "")),
                 "x4_png_path": str(variant_x4_paths.get("png_path", "")),
             })
-        exact_battle_resource_id = battle_resource_by_addr.get(int(source_addr), -1)
+        exact_battle_resource_id = battle_resource_by_addr.get(source_addr, -1)
         if exact_battle_resource_id >= 0:
             for variant_name, variant_palette, variant_offset in battle_palette_windows:
                 variant_stem = f"{stem}_battle_{variant_name}"
@@ -8219,8 +8214,8 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
                     write_pgm=False,
                     table_addr=f"0x{GBA_REFERENCED_4BPP_POINTER_TABLE_ADDR:08X}",
                     resource_id=resource_id,
-                    resource_addr=f"0x{int(source_addr):08X}",
-                    next_resource_addr=f"0x{int(next_resource_addr):08X}",
+                    resource_addr=f"0x{source_addr:08X}",
+                    next_resource_addr=f"0x{next_resource_addr:08X}",
                     boundary_source=boundary_source,
                     byte_count=byte_count,
                     tile_count=tile_count,
@@ -8228,12 +8223,12 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
                     tile_rows=rows,
                     bits_per_pixel=4,
                     layout_role=layout_role,
-                    width=columns * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                    height=rows * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                    width=columns * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                    height=rows * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                     exact_palette_source="referenced_battle_4bpp_table_0827dd28",
                     palette_source_table_addr=f"0x{GBA_REFERENCED_BATTLE_4BPP_TABLE_ADDR:08X}",
                     palette_source_resource_id=exact_battle_resource_id,
-                    palette_source_resource_addr=f"0x{int(source_addr):08X}",
+                    palette_source_resource_addr=f"0x{source_addr:08X}",
                     **layout_metadata,
                 )
                 exact_palette_variant_paths.append({
@@ -8247,8 +8242,8 @@ def _extract_referenced_4bpp_pointer_table_assets(root: Path, entries: list[dict
                 })
         resources.append({
             "resource_id": resource_id,
-            "resource_addr": f"0x{int(source_addr):08X}",
-            "next_resource_addr": f"0x{int(next_resource_addr):08X}",
+            "resource_addr": f"0x{source_addr:08X}",
+            "next_resource_addr": f"0x{next_resource_addr:08X}",
             "boundary_source": boundary_source,
             "byte_count": byte_count,
             "tile_count": tile_count,
@@ -8363,7 +8358,7 @@ def _extract_referenced_battle_4bpp_assets(root: Path, entries: list[dict[str, A
         GBA_REFERENCED_BATTLE_4BPP_POINTER_COUNT * 4,
     )
     pointers = tuple(_read_u32(table_raw, i * 4) for i in range(GBA_REFERENCED_BATTLE_4BPP_POINTER_COUNT))
-    unique_pointers = tuple(sorted(set(int(value) for value in pointers)))
+    unique_pointers = tuple(sorted(set(pointers)))
     palette = _read_bgr555_palette(
         rom,
         GBA_REFERENCED_BATTLE_4BPP_PALETTE_ADDR,
@@ -8402,18 +8397,18 @@ def _extract_referenced_battle_4bpp_assets(root: Path, entries: list[dict[str, A
     for resource_id, source_addr in enumerate(unique_pointers):
         next_addr = unique_pointers[resource_id + 1] if resource_id + 1 < len(unique_pointers) else 0
         if next_addr:
-            byte_count = int(next_addr) - int(source_addr)
+            byte_count = next_addr - source_addr
             boundary_source = "next_pointer_in_table"
-            next_resource_addr = int(next_addr)
+            next_resource_addr = next_addr
         else:
-            byte_count, table_name, table_addr = _native_pointer_table_size_for_addr(rom, int(source_addr))
+            byte_count, table_name, table_addr = _native_pointer_table_size_for_addr(rom, source_addr)
             boundary_source = f"{table_name}_size_to_next_pointer" if table_name else ""
-            next_resource_addr = int(source_addr) + int(byte_count)
+            next_resource_addr = source_addr + byte_count
 
         item: dict[str, Any] = {
             "resource_id": resource_id,
-            "resource_addr": f"0x{int(source_addr):08X}",
-            "next_resource_addr": f"0x{int(next_resource_addr):08X}" if next_resource_addr else "",
+            "resource_addr": f"0x{source_addr:08X}",
+            "next_resource_addr": f"0x{next_resource_addr:08X}" if next_resource_addr else "",
             "boundary_source": boundary_source,
             "byte_count": byte_count,
         }
@@ -8421,31 +8416,31 @@ def _extract_referenced_battle_4bpp_assets(root: Path, entries: list[dict[str, A
         if byte_count <= 0:
             raise ValueError(f"referenced battle 4bpp resource 0x{int(source_addr):08X} has no byte count")
 
-        native_size, native_table_name, native_table_addr = _native_pointer_table_size_for_addr(rom, int(source_addr))
-        if native_table_name and int(native_table_addr) != GBA_REFERENCED_BATTLE_4BPP_TABLE_ADDR:
+        native_size, native_table_name, native_table_addr = _native_pointer_table_size_for_addr(rom, source_addr)
+        if native_table_name and native_table_addr != GBA_REFERENCED_BATTLE_4BPP_TABLE_ADDR:
             item.update({
                 "covered_by_native_pointer_table": native_table_name,
-                "covered_by_native_pointer_table_addr": f"0x{int(native_table_addr):08X}",
+                "covered_by_native_pointer_table_addr": f"0x{native_table_addr:08X}",
                 "layout_role": "covered_by_native_pointer_table",
             })
             resources.append(item)
             continue
 
-        if byte_count % int(_battle_rom.GBA_4BPP_TILE_BYTES):
+        if byte_count % _battle_rom.GBA_4BPP_TILE_BYTES:
             raise ValueError(
                 f"referenced battle 4bpp resource 0x{int(source_addr):08X} "
                 f"has non-4bpp byte count 0x{byte_count:X}"
             )
 
-        payload = _rom_slice(rom, int(source_addr), byte_count)
-        tile_count = byte_count // int(_battle_rom.GBA_4BPP_TILE_BYTES)
-        columns = _native_tile_sheet_columns(tile_count, bits_per_pixel=4, source_addr=int(source_addr))
+        payload = _rom_slice(rom, source_addr, byte_count)
+        tile_count = byte_count // _battle_rom.GBA_4BPP_TILE_BYTES
+        columns = _native_tile_sheet_columns(tile_count, bits_per_pixel=4, source_addr=source_addr)
         rows = (tile_count + columns - 1) // columns
         layout_role = _native_tile_sheet_layout_role(
             "referenced_battle_4bpp_linear_tile_order",
             tile_count=tile_count,
             bits_per_pixel=4,
-            source_addr=int(source_addr),
+            source_addr=source_addr,
         )
         image = _native_tile_sheet_image(
             payload,
@@ -8454,9 +8449,9 @@ def _extract_referenced_battle_4bpp_assets(root: Path, entries: list[dict[str, A
             layout_role=layout_role,
         )
         layout_metadata = _native_tile_sheet_layout_metadata(layout_role)
-        stem = f"{table_stem}/resources/resource_{resource_id:02d}_src_{int(source_addr):08X}"
-        resource_width = columns * int(_battle_rom.GBA_4BPP_TILE_WIDTH)
-        resource_height = rows * int(_battle_rom.GBA_4BPP_TILE_HEIGHT)
+        stem = f"{table_stem}/resources/resource_{resource_id:02d}_src_{source_addr:08X}"
+        resource_width = columns * _battle_rom.GBA_4BPP_TILE_WIDTH
+        resource_height = rows * _battle_rom.GBA_4BPP_TILE_HEIGHT
         _write_bytes(
             root,
             entries,
@@ -8465,8 +8460,8 @@ def _extract_referenced_battle_4bpp_assets(root: Path, entries: list[dict[str, A
             kind="referenced_battle_4bpp_resource",
             table_addr=f"0x{GBA_REFERENCED_BATTLE_4BPP_TABLE_ADDR:08X}",
             resource_id=resource_id,
-            resource_addr=f"0x{int(source_addr):08X}",
-            next_resource_addr=f"0x{int(next_resource_addr):08X}",
+            resource_addr=f"0x{source_addr:08X}",
+            next_resource_addr=f"0x{next_resource_addr:08X}",
             boundary_source=boundary_source,
             byte_count=byte_count,
             tile_count=tile_count,
@@ -8482,8 +8477,8 @@ def _extract_referenced_battle_4bpp_assets(root: Path, entries: list[dict[str, A
             max_value=15,
             table_addr=f"0x{GBA_REFERENCED_BATTLE_4BPP_TABLE_ADDR:08X}",
             resource_id=resource_id,
-            resource_addr=f"0x{int(source_addr):08X}",
-            next_resource_addr=f"0x{int(next_resource_addr):08X}",
+            resource_addr=f"0x{source_addr:08X}",
+            next_resource_addr=f"0x{next_resource_addr:08X}",
             boundary_source=boundary_source,
             byte_count=byte_count,
             tile_count=tile_count,
@@ -8505,8 +8500,8 @@ def _extract_referenced_battle_4bpp_assets(root: Path, entries: list[dict[str, A
             max_value=15,
             table_addr=f"0x{GBA_REFERENCED_BATTLE_4BPP_TABLE_ADDR:08X}",
             resource_id=resource_id,
-            resource_addr=f"0x{int(source_addr):08X}",
-            next_resource_addr=f"0x{int(next_resource_addr):08X}",
+            resource_addr=f"0x{source_addr:08X}",
+            next_resource_addr=f"0x{next_resource_addr:08X}",
             boundary_source=boundary_source,
             byte_count=byte_count,
             tile_count=tile_count,
@@ -8537,8 +8532,8 @@ def _extract_referenced_battle_4bpp_assets(root: Path, entries: list[dict[str, A
                 write_pgm=False,
                 table_addr=f"0x{GBA_REFERENCED_BATTLE_4BPP_TABLE_ADDR:08X}",
                 resource_id=resource_id,
-                resource_addr=f"0x{int(source_addr):08X}",
-                next_resource_addr=f"0x{int(next_resource_addr):08X}",
+                resource_addr=f"0x{source_addr:08X}",
+                next_resource_addr=f"0x{next_resource_addr:08X}",
                 boundary_source=boundary_source,
                 byte_count=byte_count,
                 tile_count=tile_count,
@@ -8564,8 +8559,8 @@ def _extract_referenced_battle_4bpp_assets(root: Path, entries: list[dict[str, A
                 write_pgm=False,
                 table_addr=f"0x{GBA_REFERENCED_BATTLE_4BPP_TABLE_ADDR:08X}",
                 resource_id=resource_id,
-                resource_addr=f"0x{int(source_addr):08X}",
-                next_resource_addr=f"0x{int(next_resource_addr):08X}",
+                resource_addr=f"0x{source_addr:08X}",
+                next_resource_addr=f"0x{next_resource_addr:08X}",
                 boundary_source=boundary_source,
                 byte_count=byte_count,
                 tile_count=tile_count,
@@ -8613,7 +8608,7 @@ def _extract_referenced_battle_4bpp_assets(root: Path, entries: list[dict[str, A
             if item.get("layout_role") == "referenced_battle_4bpp_linear_tile_order"
         ]
         contact_columns = len(rendered_resource_ids)
-        contact_columns = max(1, int(contact_columns))
+        contact_columns = max(1, contact_columns)
         contact_rows = len(palette_windows)
         contact_images = [
             contact_images_by_slot[(variant_index, resource_id)]
@@ -8700,7 +8695,7 @@ def _extract_referenced_bgr555_palette_assets(root: Path, entries: list[dict[str
             GBA_REFERENCED_BGR555_PALETTE_ADDR_MIN <= target_addr < GBA_REFERENCED_BGR555_PALETTE_ADDR_MAX
             and target_addr % 4 == 0
         ):
-            target_sources.setdefault(target_addr, []).append(int(_rom_integrity.GBA_ROM_BASE) + source_off)
+            target_sources.setdefault(target_addr, []).append(_rom_integrity.GBA_ROM_BASE + source_off)
 
     known_ranges = _known_bgr555_palette_ranges(rom)
     direct_specs = {
@@ -8718,8 +8713,8 @@ def _extract_referenced_bgr555_palette_assets(root: Path, entries: list[dict[str
         if direct_spec is None:
             next_addr = all_targets[target_index + 1] if target_index + 1 < len(all_targets) else GBA_REFERENCED_BGR555_PALETTE_ADDR_MAX
             for known_start, _known_stop in known_ranges:
-                if int(known_start) > palette_addr:
-                    next_addr = min(next_addr, int(known_start))
+                if known_start > palette_addr:
+                    next_addr = min(next_addr, known_start)
                     break
             byte_count = int(next_addr) - int(palette_addr)
             if byte_count < 0x20 or byte_count % 2:
@@ -8804,7 +8799,7 @@ def _extract_referenced_bgr555_palette_container_assets(root: Path, entries: lis
             pointer_raw,
             kind="referenced_bgr555_palette_container_pointer_table",
             source_addr=f"0x{container_addr:08X}",
-            source_offset=f"0x{container_addr - int(_rom_integrity.GBA_ROM_BASE):06X}",
+            source_offset=f"0x{container_addr - _rom_integrity.GBA_ROM_BASE:06X}",
             byte_count=len(pointer_raw),
             pointer_count=pointer_count,
             stride=4,
@@ -8862,7 +8857,7 @@ def _extract_referenced_bgr555_palette_container_assets(root: Path, entries: lis
             index,
             kind="referenced_bgr555_palette_container_index",
             source_addr=f"0x{container_addr:08X}",
-            source_offset=f"0x{container_addr - int(_rom_integrity.GBA_ROM_BASE):06X}",
+            source_offset=f"0x{container_addr - _rom_integrity.GBA_ROM_BASE:06X}",
             byte_count=(pointer_count * 4) + palette_color_count * 2,
             pointer_count=pointer_count,
             palette_count=chunk_count,
@@ -8914,21 +8909,21 @@ def _extract_referenced_bgr555_pointer_table_assets(root: Path, entries: list[di
 
         resources: list[dict[str, Any]] = []
         for resource_id, palette_addr in enumerate(pointers):
-            palette = _read_bgr555_palette(rom, int(palette_addr), color_count=color_count)
-            stem = f"{table_stem}/palette_{resource_id:02d}_src_{int(palette_addr):08X}"
+            palette = _read_bgr555_palette(rom, palette_addr, color_count=color_count)
+            stem = f"{table_stem}/palette_{resource_id:02d}_src_{palette_addr:08X}"
             _write_bgr555_palette(
                 root,
                 entries,
                 stem,
                 palette,
-                palette_addr=int(palette_addr),
+                palette_addr=palette_addr,
                 role=role,
                 kind="referenced_bgr555_pointer_table_palette",
                 export_common_formats=export_common_formats,
             )
             resources.append({
                 "resource_id": resource_id,
-                "palette_addr": f"0x{int(palette_addr):08X}",
+                "palette_addr": f"0x{palette_addr:08X}",
                 "color_count": color_count,
                 "bgr555_path": f"{stem}.bgr555.bin",
                 "json_path": f"{stem}.json",
@@ -8974,14 +8969,14 @@ def _extract_referenced_bgr555_pointer_table_assets(root: Path, entries: list[di
 
 
 def _referenced_variable_palette_target_sizes(pointers: Sequence[int], *, target_end_addr: int) -> dict[int, int]:
-    unique_targets = sorted(set(int(pointer) for pointer in pointers))
+    unique_targets = sorted(set(pointers))
     sizes: dict[int, int] = {}
     for target_index, target_addr in enumerate(unique_targets):
-        next_addr = unique_targets[target_index + 1] if target_index + 1 < len(unique_targets) else int(target_end_addr)
-        byte_count = int(next_addr) - int(target_addr)
+        next_addr = unique_targets[target_index + 1] if target_index + 1 < len(unique_targets) else target_end_addr
+        byte_count = next_addr - target_addr
         if byte_count <= 0 or byte_count % 2:
             raise ValueError(f"invalid BGR555 block size for 0x{int(target_addr):08X}: 0x{byte_count:X}")
-        sizes[int(target_addr)] = byte_count
+        sizes[target_addr] = byte_count
     return sizes
 
 
@@ -9012,23 +9007,23 @@ def _extract_referenced_bgr555_variable_pointer_table_assets(root: Path, entries
 
         resources: list[dict[str, Any]] = []
         for resource_id, palette_addr in enumerate(pointers):
-            byte_count = int(target_sizes[int(palette_addr)])
+            byte_count = int(target_sizes[palette_addr])
             color_count = byte_count // 2
-            palette = _read_bgr555_palette(rom, int(palette_addr), color_count=color_count)
-            stem = f"{table_stem}/palette_{resource_id:02d}_src_{int(palette_addr):08X}_colors_{color_count:03d}"
+            palette = _read_bgr555_palette(rom, palette_addr, color_count=color_count)
+            stem = f"{table_stem}/palette_{resource_id:02d}_src_{palette_addr:08X}_colors_{color_count:03d}"
             _write_bgr555_palette(
                 root,
                 entries,
                 stem,
                 palette,
-                palette_addr=int(palette_addr),
+                palette_addr=palette_addr,
                 role=role,
                 kind="referenced_bgr555_variable_pointer_table_palette",
                 export_common_formats=export_common_formats,
             )
             resources.append({
                 "resource_id": resource_id,
-                "palette_addr": f"0x{int(palette_addr):08X}",
+                "palette_addr": f"0x{palette_addr:08X}",
                 "byte_count": byte_count,
                 "color_count": color_count,
                 "bgr555_path": f"{stem}.bgr555.bin",
@@ -9109,37 +9104,22 @@ def _extract_battle_palette_assets(root: Path, entries: list[dict[str, Any]], ro
     return palettes
 
 
-def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: bytes, *, export_common_formats: bool = False) -> None:
-    _extract_face_portrait_assets(root, entries, rom, export_common_formats=export_common_formats)
-    _extract_city_info_graphics_assets(root, entries, rom, export_common_formats=export_common_formats)
-    _extract_native_embedded_4bpp_assets(root, entries, rom, export_common_formats=export_common_formats)
-    _extract_native_pointer_table_assets(root, entries, rom, export_common_formats=export_common_formats)
-    _extract_native_tilemap_copy_assets(root, entries, rom, export_common_formats=export_common_formats)
-    _extract_native_direct_load_assets(root, entries, rom, export_common_formats=export_common_formats)
-    _extract_referenced_4bpp_pointer_table_assets(root, entries, rom, export_common_formats=export_common_formats)
-    _extract_referenced_battle_4bpp_assets(root, entries, rom, export_common_formats=export_common_formats)
-    _extract_referenced_bgr555_palette_assets(root, entries, rom, export_common_formats=export_common_formats)
-    _extract_referenced_bgr555_palette_container_assets(root, entries, rom, export_common_formats=export_common_formats)
-    _extract_referenced_bgr555_pointer_table_assets(root, entries, rom, export_common_formats=export_common_formats)
-    _extract_referenced_bgr555_variable_pointer_table_assets(root, entries, rom, export_common_formats=export_common_formats)
-    _extract_battle_numeric_glyph_assets(root, entries, rom, export_common_formats=export_common_formats)
-    battle_palettes = _extract_battle_palette_assets(root, entries, rom, export_common_formats=export_common_formats)
-    battle_bg_palette = battle_palettes["battle_setup_bg_palette_0x20"]
-    battle_label_palette = battle_palettes["battle_setup_obj_palette_0x1A0"]
+def _extract_battle_resource_assets(root: Path, entries: list[dict[str, Any]], rom: bytes, *, export_common_formats: bool = False) -> None:
+    battle_label_palette = _extract_battle_palette_assets(root, entries, rom, export_common_formats=export_common_formats)["battle_setup_obj_palette_0x1A0"]
     atlas = _battle_rom.read_gba_battle_command_label_atlas(rom)
     atlas_resource_indices = [
         idx
         for idx in range(_battle_resource_count())
-        if _battle_rom.gba_battle_resource_offset(idx, rom) == int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_ATLAS_OFFSET)
+        if _battle_rom.gba_battle_resource_offset(idx, rom) == _battle_rom.GBA_BATTLE_COMMAND_LABEL_ATLAS_OFFSET
     ]
     if len(atlas_resource_indices) != 1:
         raise ValueError(f"battle command label atlas offset maps to {len(atlas_resource_indices)} battle resources")
-    atlas_resource_index = int(atlas_resource_indices[0])
+    atlas_resource_index = atlas_resource_indices[0]
     atlas_compressed_size = _battle_rom.battle_resource_compressed_stream_size_by_offset(
-        int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_ATLAS_OFFSET),
+        _battle_rom.GBA_BATTLE_COMMAND_LABEL_ATLAS_OFFSET,
         rom,
     )
-    atlas_compressed_addr = int(_battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR) + int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_ATLAS_OFFSET)
+    atlas_compressed_addr = _battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR + _battle_rom.GBA_BATTLE_COMMAND_LABEL_ATLAS_OFFSET
     atlas_compressed_path = (
         f"graphics/battle_resources/compressed/resource_{atlas_resource_index:02X}_src_{atlas_compressed_addr:08X}.lz.bin"
     )
@@ -9149,9 +9129,9 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
         _assets.BATTLE_COMMAND_LABEL_ATLAS_PATH,
         atlas,
         kind="battle_command_label_atlas_4bpp",
-        label_count=int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_COUNT),
+        label_count=_battle_rom.GBA_BATTLE_COMMAND_LABEL_COUNT,
         resource_index=atlas_resource_index,
-        resource_offset=f"0x{int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_ATLAS_OFFSET):X}",
+        resource_offset=f"0x{_battle_rom.GBA_BATTLE_COMMAND_LABEL_ATLAS_OFFSET:X}",
         decompressed_byte_count=len(atlas),
         **_compressed_source_metadata(
             atlas_compressed_addr,
@@ -9177,8 +9157,8 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
             palette_role="battle_setup_obj_palette_0x1A0",
             transparent_index=0,
             label_index=idx,
-            width=int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH),
-            height=int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT),
+            width=_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH,
+            height=_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT,
         )
         label_x4_paths = _write_readable_x4_image(
             root,
@@ -9192,8 +9172,8 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
             palette_role="battle_setup_obj_palette_0x1A0_scaled_for_inspection",
             transparent_index=0,
             label_index=idx,
-            width=int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH),
-            height=int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT),
+            width=_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH,
+            height=_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT,
             layout_role="battle_command_label_24x24",
         )
         label_index.append({
@@ -9223,17 +9203,17 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
         label_count=len(label_images),
         label_columns=label_sheet_columns,
         label_rows=label_sheet_rows,
-        label_width=int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH),
-        label_height=int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT),
-        width=label_sheet_columns * int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH),
-        height=label_sheet_rows * int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT),
+        label_width=_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH,
+        label_height=_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT,
+        width=label_sheet_columns * _battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH,
+        height=label_sheet_rows * _battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT,
     )
     if export_common_formats:
         battle_resource_label_atlas_stem = (
             f"graphics/battle_resources/command_label_atlas/resource_{atlas_resource_index:02X}_labels_contact"
         )
-        label_sheet_width = label_sheet_columns * int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH)
-        label_sheet_height = label_sheet_rows * int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT)
+        label_sheet_width = label_sheet_columns * _battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH
+        label_sheet_height = label_sheet_rows * _battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT
         _write_palette_image(
             root,
             entries,
@@ -9246,16 +9226,16 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
             palette_role="battle_setup_obj_palette_0x1A0",
             transparent_index=0,
             resource_index=atlas_resource_index,
-            resource_offset=f"0x{int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_ATLAS_OFFSET):X}",
+            resource_offset=f"0x{_battle_rom.GBA_BATTLE_COMMAND_LABEL_ATLAS_OFFSET:X}",
             compressed_addr=f"0x{atlas_compressed_addr:08X}",
-            compressed_size=int(atlas_compressed_size),
+            compressed_size=atlas_compressed_size,
             raw_atlas_path=_assets.BATTLE_COMMAND_LABEL_ATLAS_PATH,
             decoded_label_index_path="graphics/battle_command_labels.json",
             label_count=len(label_images),
             label_columns=label_sheet_columns,
             label_rows=label_sheet_rows,
-            label_width=int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH),
-            label_height=int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT),
+            label_width=_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH,
+            label_height=_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT,
             width=label_sheet_width,
             height=label_sheet_height,
             layout_role="battle_resource_command_label_atlas_30_labels_contact",
@@ -9274,16 +9254,16 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
             palette_role="battle_setup_obj_palette_0x1A0_scaled_for_inspection",
             transparent_index=0,
             resource_index=atlas_resource_index,
-            resource_offset=f"0x{int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_ATLAS_OFFSET):X}",
+            resource_offset=f"0x{_battle_rom.GBA_BATTLE_COMMAND_LABEL_ATLAS_OFFSET:X}",
             compressed_addr=f"0x{atlas_compressed_addr:08X}",
-            compressed_size=int(atlas_compressed_size),
+            compressed_size=atlas_compressed_size,
             raw_atlas_path=_assets.BATTLE_COMMAND_LABEL_ATLAS_PATH,
             decoded_label_index_path="graphics/battle_command_labels.json",
             label_count=len(label_images),
             label_columns=label_sheet_columns,
             label_rows=label_sheet_rows,
-            label_width=int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH),
-            label_height=int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT),
+            label_width=_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH,
+            label_height=_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT,
             width=label_sheet_width * scale,
             height=label_sheet_height * scale,
             scale=scale,
@@ -9303,8 +9283,8 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
         "graphics/battle_command_labels.json",
         {
             "label_count": len(label_images),
-            "label_width": int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH),
-            "label_height": int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT),
+            "label_width": _battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_WIDTH,
+            "label_height": _battle_rom.GBA_BATTLE_COMMAND_LABEL_PIXEL_HEIGHT,
             "palette_addr": f"0x{GBA_BATTLE_SETUP_OBJ_PALETTE_ADDRS[2]:08X}",
             "palette_role": "battle_setup_obj_palette_0x1A0",
             "labels": label_index,
@@ -9319,7 +9299,7 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
         resource_offset = _battle_rom.gba_battle_resource_offset(idx, rom)
         payload = _battle_rom.decompress_battle_resource_exact(idx, rom, is_offset=False)
         compressed_size = _battle_rom.battle_resource_compressed_stream_size_by_offset(resource_offset, rom)
-        compressed_addr = int(_battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR) + int(resource_offset)
+        compressed_addr = _battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR + resource_offset
         compressed_rel = f"graphics/battle_resources/compressed/resource_{idx:02X}_src_{compressed_addr:08X}.lz.bin"
         _write_bytes(
             root,
@@ -9328,9 +9308,9 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
             _rom_slice(rom, compressed_addr, compressed_size),
             kind="battle_resource_compressed_stream",
             source_addr=f"0x{compressed_addr:08X}",
-            resource_index=int(idx),
-            resource_offset=f"0x{int(resource_offset):X}",
-            byte_count=int(compressed_size),
+            resource_index=idx,
+            resource_offset=f"0x{resource_offset:X}",
+            byte_count=compressed_size,
             decompressed_byte_count=len(payload),
             compression="koei_gba_lz",
         )
@@ -9341,8 +9321,8 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
             rel,
             payload,
             kind="battle_resource_decompressed",
-            resource_index=int(idx),
-            resource_offset=f"0x{int(resource_offset):X}",
+            resource_index=idx,
+            resource_offset=f"0x{resource_offset:X}",
             decompressed_byte_count=len(payload),
             **_compressed_source_metadata(
                 compressed_addr,
@@ -9352,17 +9332,17 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
             ),
         )
         item: dict[str, Any] = {
-            "resource_index": int(idx),
-            "resource_offset": f"0x{int(resource_offset):X}",
+            "resource_index": idx,
+            "resource_offset": f"0x{resource_offset:X}",
             "path": rel,
             "compressed_path": compressed_rel,
             "compressed_addr": f"0x{compressed_addr:08X}",
-            "compressed_size": int(compressed_size),
+            "compressed_size": compressed_size,
             "size": len(payload),
             "sha256_hex": sha256(payload).hexdigest(),
-            "is_4bpp_tile_multiple": bool(len(payload) and len(payload) % int(_battle_rom.GBA_4BPP_TILE_BYTES) == 0),
+            "is_4bpp_tile_multiple": bool(len(payload) and len(payload) % _battle_rom.GBA_4BPP_TILE_BYTES == 0),
         }
-        template_role = GBA_BATTLE_TEMPLATE_RESOURCE_ROLE_BY_INDEX.get(int(idx), "")
+        template_role = GBA_BATTLE_TEMPLATE_RESOURCE_ROLE_BY_INDEX.get(idx, "")
         if template_role:
             item.update({
                 "battle_template_role": template_role,
@@ -9370,7 +9350,7 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 "battle_template_summary_tsv_path": "data/battle_template_payload_summary.tsv",
                 "battle_template_bytes_tsv_path": "data/battle_template_payload_bytes.tsv",
             })
-        if int(idx) == atlas_resource_index:
+        if idx == atlas_resource_index:
             item.update({
                 "command_label_atlas_role": "battle_command_label_atlas",
                 "command_label_palette_addr": f"0x{GBA_BATTLE_SETUP_OBJ_PALETTE_ADDRS[2]:08X}",
@@ -9380,11 +9360,11 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 **battle_resource_label_atlas_paths,
             })
         if bool(item["is_4bpp_tile_multiple"]):
-            tile_count = len(payload) // int(_battle_rom.GBA_4BPP_TILE_BYTES)
+            tile_count = len(payload) // _battle_rom.GBA_4BPP_TILE_BYTES
             sheet_columns = 16
             sheet_rows = (tile_count + sheet_columns - 1) // sheet_columns
-            sheet_width = sheet_columns * int(_battle_rom.GBA_4BPP_TILE_WIDTH)
-            sheet_height = sheet_rows * int(_battle_rom.GBA_4BPP_TILE_HEIGHT)
+            sheet_width = sheet_columns * _battle_rom.GBA_4BPP_TILE_WIDTH
+            sheet_height = sheet_rows * _battle_rom.GBA_4BPP_TILE_HEIGHT
             sheet_layout_role = (
                 "battle_template_payload_4bpp_index_visualization"
                 if template_role
@@ -9401,7 +9381,7 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 sheet,
                 kind_base="battle_resource_tilesheet",
                 export_common_formats=export_common_formats,
-                resource_index=int(idx),
+                resource_index=idx,
                 tile_count=tile_count,
                 tile_columns=sheet_columns,
                 tile_rows=sheet_rows,
@@ -9416,7 +9396,7 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 sheet,
                 kind_base="battle_resource_tilesheet",
                 export_common_formats=export_common_formats,
-                resource_index=int(idx),
+                resource_index=idx,
                 tile_count=tile_count,
                 tile_columns=sheet_columns,
                 tile_rows=sheet_rows,
@@ -9425,7 +9405,7 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 height=sheet_height,
             )
             tile_sheet_palette_variant_paths: list[dict[str, Any]] = []
-            if int(idx) == atlas_resource_index:
+            if idx == atlas_resource_index:
                 variant_name = "battle_setup_obj_palette_0x1a0"
                 variant_stem = f"{sheet_stem}_{variant_name}"
                 _write_palette_image(
@@ -9440,7 +9420,7 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                     palette_role="battle_command_label_atlas_obj_palette_0x1A0",
                     transparent_index=0,
                     write_pgm=False,
-                    resource_index=int(idx),
+                    resource_index=idx,
                     tile_count=tile_count,
                     tile_columns=sheet_columns,
                     tile_rows=sheet_rows,
@@ -9470,8 +9450,8 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 "tile_sheet_x4_png_path": str(readable_x4_paths.get("png_path", "")),
                 "tile_sheet_palette_variant_paths": tile_sheet_palette_variant_paths,
             })
-        elif int(idx) in GBA_BATTLE_RESOURCE_TILEMAP_LAYOUTS:
-            layout = GBA_BATTLE_RESOURCE_TILEMAP_LAYOUTS[int(idx)]
+        elif idx in GBA_BATTLE_RESOURCE_TILEMAP_LAYOUTS:
+            layout = GBA_BATTLE_RESOURCE_TILEMAP_LAYOUTS[idx]
             width_tiles = int(layout["width_tiles"])
             height_tiles = int(layout["height_tiles"])
             layout_role = str(layout["layout_role"])
@@ -9494,8 +9474,8 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 kind_base="battle_resource_tilemap_tile_index",
                 export_common_formats=export_common_formats,
                 max_value=1023,
-                resource_index=int(idx),
-                resource_offset=f"0x{int(resource_offset):X}",
+                resource_index=idx,
+                resource_offset=f"0x{resource_offset:X}",
                 width_tiles=width_tiles,
                 height_tiles=height_tiles,
                 entry_count=entry_count,
@@ -9513,8 +9493,8 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 kind_base="battle_resource_tilemap_palette_bank",
                 export_common_formats=export_common_formats,
                 max_value=15,
-                resource_index=int(idx),
-                resource_offset=f"0x{int(resource_offset):X}",
+                resource_index=idx,
+                resource_offset=f"0x{resource_offset:X}",
                 width_tiles=width_tiles,
                 height_tiles=height_tiles,
                 entry_count=entry_count,
@@ -9553,8 +9533,8 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 render_name = str(render_spec["name"])
                 render_stem = f"graphics/battle_resources/tilemaps/{render_name}"
                 render_metadata = {
-                    "resource_index": int(idx),
-                    "resource_offset": f"0x{int(resource_offset):X}",
+                    "resource_index": idx,
+                    "resource_offset": f"0x{resource_offset:X}",
                     "tile_resource_index": tile_resource_index,
                     "tile_resource_path": _assets.BATTLE_RESOURCE_TEMPLATE.format(resource_index=tile_resource_index),
                     "width_tiles": width_tiles,
@@ -9578,7 +9558,7 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                     export_common_formats=export_common_formats,
                     max_value=255,
                     palette_bgr555=palette,
-                    palette_addr=int(windows[0][1]),
+                    palette_addr=windows[0][1],
                     palette_role=str(render_spec["palette_role"]),
                     transparent_index=None,
                     **render_metadata,
@@ -9592,7 +9572,7 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                     export_common_formats=export_common_formats,
                     max_value=255,
                     palette_bgr555=palette,
-                    palette_addr=int(windows[0][1]),
+                    palette_addr=windows[0][1],
                     palette_role=f"{render_spec['palette_role']}_readable_x4",
                     transparent_index=None,
                     **render_metadata,
@@ -9668,23 +9648,26 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
         )
     _write_json(root, entries, "graphics/battle_resources.json", battle_resource_index, kind="battle_resource_index", resource_count=len(battle_resource_index))
 
+
+def _extract_battle_terrain_resource_assets(root: Path, entries: list[dict[str, Any]], rom: bytes, *, export_common_formats: bool = False) -> None:
+    battle_bg_palette = _read_bgr555_palette(rom, GBA_BATTLE_SETUP_BG_PALETTE_ADDR)
     battle_map_index: list[dict[str, Any]] = []
     terrain_resource_indices: set[int] = set()
     for family, mode_flag, count in (
-        ("compact", 0, int(_battle_rom.GBA_BATTLE_TERRAIN_COMPACT_CLASS_COUNT)),
-        ("direct", 1, int(_battle_rom.GBA_BATTLE_TERRAIN_DIRECT_CLASS_COUNT)),
+        ("compact", 0, _battle_rom.GBA_BATTLE_TERRAIN_COMPACT_CLASS_COUNT),
+        ("direct", 1, _battle_rom.GBA_BATTLE_TERRAIN_DIRECT_CLASS_COUNT),
     ):
         for map_class in range(count):
             raw_idx, packed_idx = _battle_rom.gba_battle_terrain_resource_indices(map_class=map_class, mode_flag=mode_flag)
             visual_idx = _battle_rom.gba_battle_visual_resource_index(map_class=map_class, mode_flag=mode_flag)
-            terrain_resource_indices.update((int(raw_idx), int(packed_idx), int(visual_idx)))
+            terrain_resource_indices.update((raw_idx, packed_idx, visual_idx))
             battle_map_index.append({
                 "family": family,
-                "map_class": int(map_class),
-                "mode_flag": int(mode_flag),
-                "raw_resource_index": int(raw_idx),
-                "packed_resource_index": int(packed_idx),
-                "visual_resource_index": int(visual_idx),
+                "map_class": map_class,
+                "mode_flag": mode_flag,
+                "raw_resource_index": raw_idx,
+                "packed_resource_index": packed_idx,
+                "visual_resource_index": visual_idx,
                 "visual_bin_path": f"graphics/battle_backgrounds/{family}/bg_m{map_class:02X}_mode{mode_flag}.bin",
                 "terrain_summary_path": f"data/battle_terrain/{family}/m{map_class:02X}_mode{mode_flag}_summary.json",
             })
@@ -9695,7 +9678,7 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
         payload = _battle_rom.decompress_gba_battle_terrain_resource(idx, rom)
         resource_offset = _battle_rom.gba_battle_terrain_resource_offset(idx, rom)
         compressed_size = _battle_rom.battle_terrain_resource_compressed_stream_size(idx, rom)
-        compressed_addr = int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR) + int(resource_offset)
+        compressed_addr = _battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR + resource_offset
         compressed_rel = f"graphics/battle_terrain_resources/compressed/resource_{idx:03X}_src_{compressed_addr:08X}.lz.bin"
         _write_bytes(
             root,
@@ -9705,8 +9688,8 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
             kind="battle_terrain_resource_compressed_stream",
             source_addr=f"0x{compressed_addr:08X}",
             resource_index=int(idx),
-            resource_offset=f"0x{int(resource_offset):X}",
-            byte_count=int(compressed_size),
+            resource_offset=f"0x{resource_offset:X}",
+            byte_count=compressed_size,
             decompressed_byte_count=len(payload),
             compression="koei_gba_lz",
         )
@@ -9718,7 +9701,7 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
             payload,
             kind="battle_terrain_resource_decompressed",
             resource_index=int(idx),
-            resource_offset=f"0x{int(resource_offset):X}",
+            resource_offset=f"0x{resource_offset:X}",
             decompressed_byte_count=len(payload),
             **_compressed_source_metadata(
                 compressed_addr,
@@ -9729,19 +9712,19 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
         )
         item: dict[str, Any] = {
             "resource_index": int(idx),
-            "resource_offset": f"0x{int(resource_offset):X}",
+            "resource_offset": f"0x{resource_offset:X}",
             "compressed_path": compressed_rel,
             "compressed_addr": f"0x{compressed_addr:08X}",
-            "compressed_size": int(compressed_size),
+            "compressed_size": compressed_size,
             "payload_size": len(payload),
             "raw_path": resource_path,
         }
-        if len(payload) == int(_battle_rom.GBA_BATTLE_GRID_CELL_COUNT):
+        if len(payload) == _battle_rom.GBA_BATTLE_GRID_CELL_COUNT:
             image = _scaled_grid_image(
                 payload,
-                width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH),
-                height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT),
-                cell_size=int(_battle_rom.GBA_4BPP_TILE_WIDTH),
+                width=_battle_rom.GBA_BATTLE_GRID_WIDTH,
+                height=_battle_rom.GBA_BATTLE_GRID_HEIGHT,
+                cell_size=_battle_rom.GBA_4BPP_TILE_WIDTH,
             )
             if export_common_formats:
                 terrain_grid_contact_images.append(image)
@@ -9756,12 +9739,12 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 max_value=255,
                 resource_index=int(idx),
                 payload_size=len(payload),
-                grid_width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH),
-                grid_height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT),
-                cell_pixel_size=int(_battle_rom.GBA_4BPP_TILE_WIDTH),
+                grid_width=_battle_rom.GBA_BATTLE_GRID_WIDTH,
+                grid_height=_battle_rom.GBA_BATTLE_GRID_HEIGHT,
+                cell_pixel_size=_battle_rom.GBA_4BPP_TILE_WIDTH,
                 layout_role="battle_terrain_resource_20x11_byte_grid",
-                width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH) * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT) * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                width=_battle_rom.GBA_BATTLE_GRID_WIDTH * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                height=_battle_rom.GBA_BATTLE_GRID_HEIGHT * _battle_rom.GBA_4BPP_TILE_HEIGHT,
             )
             readable_x4_paths = _write_readable_x4_image(
                 root,
@@ -9773,19 +9756,19 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 max_value=255,
                 resource_index=int(idx),
                 payload_size=len(payload),
-                grid_width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH),
-                grid_height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT),
-                cell_pixel_size=int(_battle_rom.GBA_4BPP_TILE_WIDTH),
+                grid_width=_battle_rom.GBA_BATTLE_GRID_WIDTH,
+                grid_height=_battle_rom.GBA_BATTLE_GRID_HEIGHT,
+                cell_pixel_size=_battle_rom.GBA_4BPP_TILE_WIDTH,
                 layout_role="battle_terrain_resource_20x11_byte_grid",
-                width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH) * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT) * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                width=_battle_rom.GBA_BATTLE_GRID_WIDTH * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                height=_battle_rom.GBA_BATTLE_GRID_HEIGHT * _battle_rom.GBA_4BPP_TILE_HEIGHT,
             )
             item.update({
                 "layout_role": "battle_terrain_resource_20x11_byte_grid",
-                "grid_width": int(_battle_rom.GBA_BATTLE_GRID_WIDTH),
-                "grid_height": int(_battle_rom.GBA_BATTLE_GRID_HEIGHT),
-                "width": int(_battle_rom.GBA_BATTLE_GRID_WIDTH) * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                "height": int(_battle_rom.GBA_BATTLE_GRID_HEIGHT) * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                "grid_width": _battle_rom.GBA_BATTLE_GRID_WIDTH,
+                "grid_height": _battle_rom.GBA_BATTLE_GRID_HEIGHT,
+                "width": _battle_rom.GBA_BATTLE_GRID_WIDTH * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                "height": _battle_rom.GBA_BATTLE_GRID_HEIGHT * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                 "grid_pgm_path": f"{stem}.pgm",
                 "grid_bmp_path": f"{stem}.bmp" if export_common_formats else "",
                 "grid_png_path": f"{stem}.png" if export_common_formats else "",
@@ -9793,15 +9776,15 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 "grid_x4_bmp_path": str(readable_x4_paths.get("bmp_path", "")),
                 "grid_x4_png_path": str(readable_x4_paths.get("png_path", "")),
             })
-        elif len(payload) >= int(_battle_rom.GBA_4BPP_TILE_BYTES) * int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_COUNT):
+        elif len(payload) >= _battle_rom.GBA_4BPP_TILE_BYTES * _battle_display.GBA_BATTLE_BACKGROUND_TILE_COUNT:
             tiles = _battle_rom.decode_gba_4bpp_tiles(
                 payload,
-                tile_count=int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_COUNT),
+                tile_count=_battle_display.GBA_BATTLE_BACKGROUND_TILE_COUNT,
             )
             image = _battle_rom.stitch_gba_4bpp_tile_grid(
                 tiles,
-                tile_width=int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_WIDTH),
-                tile_height=int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_HEIGHT),
+                tile_width=_battle_display.GBA_BATTLE_BACKGROUND_TILE_WIDTH,
+                tile_height=_battle_display.GBA_BATTLE_BACKGROUND_TILE_HEIGHT,
             )
             if export_common_formats:
                 terrain_background_contact_images.append(image)
@@ -9819,9 +9802,9 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 transparent_index=0,
                 resource_index=int(idx),
                 payload_size=len(payload),
-                tile_count=int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_COUNT),
-                tile_columns=int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_WIDTH),
-                tile_rows=int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_HEIGHT),
+                tile_count=_battle_display.GBA_BATTLE_BACKGROUND_TILE_COUNT,
+                tile_columns=_battle_display.GBA_BATTLE_BACKGROUND_TILE_WIDTH,
+                tile_rows=_battle_display.GBA_BATTLE_BACKGROUND_TILE_HEIGHT,
                 layout_role="battle_terrain_resource_10x11_4bpp_background",
                 width=int(_battle_display.GBA_BATTLE_BACKGROUND_PIXEL_WIDTH),
                 height=int(_battle_display.GBA_BATTLE_BACKGROUND_PIXEL_HEIGHT),
@@ -9839,18 +9822,18 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 transparent_index=0,
                 resource_index=int(idx),
                 payload_size=len(payload),
-                tile_count=int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_COUNT),
-                tile_columns=int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_WIDTH),
-                tile_rows=int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_HEIGHT),
+                tile_count=_battle_display.GBA_BATTLE_BACKGROUND_TILE_COUNT,
+                tile_columns=_battle_display.GBA_BATTLE_BACKGROUND_TILE_WIDTH,
+                tile_rows=_battle_display.GBA_BATTLE_BACKGROUND_TILE_HEIGHT,
                 layout_role="battle_terrain_resource_10x11_4bpp_background",
                 width=int(_battle_display.GBA_BATTLE_BACKGROUND_PIXEL_WIDTH),
                 height=int(_battle_display.GBA_BATTLE_BACKGROUND_PIXEL_HEIGHT),
             )
             item.update({
                 "layout_role": "battle_terrain_resource_10x11_4bpp_background",
-                "tile_count": int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_COUNT),
-                "tile_columns": int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_WIDTH),
-                "tile_rows": int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_HEIGHT),
+                "tile_count": _battle_display.GBA_BATTLE_BACKGROUND_TILE_COUNT,
+                "tile_columns": _battle_display.GBA_BATTLE_BACKGROUND_TILE_WIDTH,
+                "tile_rows": _battle_display.GBA_BATTLE_BACKGROUND_TILE_HEIGHT,
                 "width": int(_battle_display.GBA_BATTLE_BACKGROUND_PIXEL_WIDTH),
                 "height": int(_battle_display.GBA_BATTLE_BACKGROUND_PIXEL_HEIGHT),
                 "background_pgm_path": f"{stem}.pgm",
@@ -9878,8 +9861,8 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
             resource_count=len(terrain_grid_contact_images),
             contact_columns=contact_columns,
             contact_rows=contact_rows,
-            cell_width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH) * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-            cell_height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT) * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+            cell_width=_battle_rom.GBA_BATTLE_GRID_WIDTH * _battle_rom.GBA_4BPP_TILE_WIDTH,
+            cell_height=_battle_rom.GBA_BATTLE_GRID_HEIGHT * _battle_rom.GBA_4BPP_TILE_HEIGHT,
             width=len(contact_sheet[0]),
             height=len(contact_sheet),
             layout_role="battle_terrain_resource_grid_contact_sheet",
@@ -9945,24 +9928,27 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
     )
     _write_json(root, entries, "data/battle_maps.json", battle_map_index, kind="battle_map_resource_index", map_count=len(battle_map_index), resource_count=len(terrain_resource_indices))
 
+
+def _extract_battle_background_assets(root: Path, entries: list[dict[str, Any]], rom: bytes, *, export_common_formats: bool = False) -> None:
+    battle_bg_palette = _read_bgr555_palette(rom, GBA_BATTLE_SETUP_BG_PALETTE_ADDR)
     background_index: list[dict[str, Any]] = []
     battle_background_contact_images: list[tuple[tuple[int, ...], ...]] = []
     battle_visual_layer_contact_images: list[tuple[tuple[int, ...], ...]] = []
     battle_terrain_layer_contact_images: dict[tuple[str, str], list[tuple[tuple[int, ...], ...]]] = {}
     for family, mode_flag, count in (
-        ("compact", 0, int(_battle_rom.GBA_BATTLE_TERRAIN_COMPACT_CLASS_COUNT)),
-        ("direct", 1, int(_battle_rom.GBA_BATTLE_TERRAIN_DIRECT_CLASS_COUNT)),
+        ("compact", 0, _battle_rom.GBA_BATTLE_TERRAIN_COMPACT_CLASS_COUNT),
+        ("direct", 1, _battle_rom.GBA_BATTLE_TERRAIN_DIRECT_CLASS_COUNT),
     ):
         for map_class in range(count):
             raw_idx, packed_idx = _battle_rom.gba_battle_terrain_resource_indices(map_class=map_class, mode_flag=mode_flag)
             visual_idx = _battle_rom.gba_battle_visual_resource_index(map_class=map_class, mode_flag=mode_flag)
             bg_stem = f"graphics/battle_backgrounds/{family}/bg_m{map_class:02X}_mode{mode_flag}"
             visual = _battle_rom.decompress_gba_battle_visual_resource(map_class=map_class, mode_flag=mode_flag, rom=rom)
-            visual_resource_offset = _battle_rom.gba_battle_terrain_resource_offset(int(visual_idx), rom)
-            visual_compressed_size = _battle_rom.battle_terrain_resource_compressed_stream_size(int(visual_idx), rom)
-            visual_compressed_addr = int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR) + int(visual_resource_offset)
+            visual_resource_offset = _battle_rom.gba_battle_terrain_resource_offset(visual_idx, rom)
+            visual_compressed_size = _battle_rom.battle_terrain_resource_compressed_stream_size(visual_idx, rom)
+            visual_compressed_addr = _battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR + visual_resource_offset
             visual_compressed_path = (
-                f"graphics/battle_terrain_resources/compressed/resource_{int(visual_idx):03X}_src_{visual_compressed_addr:08X}.lz.bin"
+                f"graphics/battle_terrain_resources/compressed/resource_{visual_idx:03X}_src_{visual_compressed_addr:08X}.lz.bin"
             )
             _write_bytes(
                 root,
@@ -9973,8 +9959,8 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 map_family=family,
                 map_class=map_class,
                 mode_flag=mode_flag,
-                visual_resource_index=int(visual_idx),
-                visual_resource_offset=f"0x{int(visual_resource_offset):X}",
+                visual_resource_index=visual_idx,
+                visual_resource_offset=f"0x{visual_resource_offset:X}",
                 decompressed_byte_count=len(visual),
                 **_compressed_source_metadata(
                     visual_compressed_addr,
@@ -9983,15 +9969,15 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                     compression="koei_gba_lz",
                 ),
             )
-            background_full = len(visual) >= int(_battle_rom.GBA_4BPP_TILE_BYTES) * int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_COUNT)
+            background_full = len(visual) >= _battle_rom.GBA_4BPP_TILE_BYTES * _battle_display.GBA_BATTLE_BACKGROUND_TILE_COUNT
             background_x4_paths: dict[str, Any] = {}
             visual_layer_paths: dict[str, str] = {}
             if background_full:
-                tiles = _battle_rom.decode_gba_4bpp_tiles(visual, tile_count=int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_COUNT))
+                tiles = _battle_rom.decode_gba_4bpp_tiles(visual, tile_count=_battle_display.GBA_BATTLE_BACKGROUND_TILE_COUNT)
                 bg = _battle_rom.stitch_gba_4bpp_tile_grid(
                     tiles,
-                    tile_width=int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_WIDTH),
-                    tile_height=int(_battle_display.GBA_BATTLE_BACKGROUND_TILE_HEIGHT),
+                    tile_width=_battle_display.GBA_BATTLE_BACKGROUND_TILE_WIDTH,
+                    tile_height=_battle_display.GBA_BATTLE_BACKGROUND_TILE_HEIGHT,
                 )
                 if export_common_formats:
                     battle_background_contact_images.append(bg)
@@ -10009,7 +9995,7 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                     map_family=family,
                     map_class=map_class,
                     mode_flag=mode_flag,
-                    visual_resource_index=int(visual_idx),
+                    visual_resource_index=visual_idx,
                     width=int(_battle_display.GBA_BATTLE_BACKGROUND_PIXEL_WIDTH),
                     height=int(_battle_display.GBA_BATTLE_BACKGROUND_PIXEL_HEIGHT),
                 )
@@ -10027,16 +10013,16 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                     map_family=family,
                     map_class=map_class,
                     mode_flag=mode_flag,
-                    visual_resource_index=int(visual_idx),
+                    visual_resource_index=visual_idx,
                     width=int(_battle_display.GBA_BATTLE_BACKGROUND_PIXEL_WIDTH),
                     height=int(_battle_display.GBA_BATTLE_BACKGROUND_PIXEL_HEIGHT),
                 )
-            elif len(visual) == int(_battle_rom.GBA_BATTLE_GRID_CELL_COUNT):
+            elif len(visual) == _battle_rom.GBA_BATTLE_GRID_CELL_COUNT:
                 visual_layer = _scaled_grid_image(
                     visual,
-                    width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH),
-                    height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT),
-                    cell_size=int(_battle_rom.GBA_4BPP_TILE_WIDTH),
+                    width=_battle_rom.GBA_BATTLE_GRID_WIDTH,
+                    height=_battle_rom.GBA_BATTLE_GRID_HEIGHT,
+                    cell_size=_battle_rom.GBA_4BPP_TILE_WIDTH,
                 )
                 if export_common_formats:
                     battle_visual_layer_contact_images.append(visual_layer)
@@ -10052,12 +10038,12 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                     map_family=family,
                     map_class=map_class,
                     mode_flag=mode_flag,
-                    visual_resource_index=int(visual_idx),
-                    grid_width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH),
-                    grid_height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT),
-                    cell_pixel_size=int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                    width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH) * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                    height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT) * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                    visual_resource_index=visual_idx,
+                    grid_width=_battle_rom.GBA_BATTLE_GRID_WIDTH,
+                    grid_height=_battle_rom.GBA_BATTLE_GRID_HEIGHT,
+                    cell_pixel_size=_battle_rom.GBA_4BPP_TILE_WIDTH,
+                    width=_battle_rom.GBA_BATTLE_GRID_WIDTH * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                    height=_battle_rom.GBA_BATTLE_GRID_HEIGHT * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                 )
                 readable_x4_paths = _write_readable_x4_image(
                     root,
@@ -10070,12 +10056,12 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                     map_family=family,
                     map_class=map_class,
                     mode_flag=mode_flag,
-                    visual_resource_index=int(visual_idx),
-                    grid_width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH),
-                    grid_height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT),
-                    cell_pixel_size=int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                    width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH) * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                    height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT) * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                    visual_resource_index=visual_idx,
+                    grid_width=_battle_rom.GBA_BATTLE_GRID_WIDTH,
+                    grid_height=_battle_rom.GBA_BATTLE_GRID_HEIGHT,
+                    cell_pixel_size=_battle_rom.GBA_4BPP_TILE_WIDTH,
+                    width=_battle_rom.GBA_BATTLE_GRID_WIDTH * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                    height=_battle_rom.GBA_BATTLE_GRID_HEIGHT * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                 )
                 visual_layer_paths["visual_layer_pgm_path"] = f"{visual_layer_stem}.pgm"
                 if export_common_formats:
@@ -10086,12 +10072,12 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                     visual_layer_paths["visual_layer_x4_png_path"] = str(readable_x4_paths.get("png_path", ""))
             layers = _battle_rom.load_gba_battle_terrain_layers(map_class=map_class, mode_flag=mode_flag, rom=rom)
             layer_paths: dict[str, str] = {}
-            raw_resource_offset = _battle_rom.gba_battle_terrain_resource_offset(int(raw_idx), rom)
-            packed_resource_offset = _battle_rom.gba_battle_terrain_resource_offset(int(packed_idx), rom)
-            raw_compressed_size = _battle_rom.battle_terrain_resource_compressed_stream_size(int(raw_idx), rom)
-            packed_compressed_size = _battle_rom.battle_terrain_resource_compressed_stream_size(int(packed_idx), rom)
-            raw_compressed_addr = int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR) + int(raw_resource_offset)
-            packed_compressed_addr = int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR) + int(packed_resource_offset)
+            raw_resource_offset = _battle_rom.gba_battle_terrain_resource_offset(raw_idx, rom)
+            packed_resource_offset = _battle_rom.gba_battle_terrain_resource_offset(packed_idx, rom)
+            raw_compressed_size = _battle_rom.battle_terrain_resource_compressed_stream_size(raw_idx, rom)
+            packed_compressed_size = _battle_rom.battle_terrain_resource_compressed_stream_size(packed_idx, rom)
+            raw_compressed_addr = _battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR + raw_resource_offset
+            packed_compressed_addr = _battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR + packed_resource_offset
             for layer_name, payload in (
                 ("raw", layers.raw_layer),
                 ("low", layers.low_layer),
@@ -10107,25 +10093,25 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                     map_family=family,
                     map_class=map_class,
                     mode_flag=mode_flag,
-                    raw_resource_index=int(raw_idx),
-                    packed_resource_index=int(packed_idx),
-                    raw_resource_offset=f"0x{int(raw_resource_offset):X}",
-                    packed_resource_offset=f"0x{int(packed_resource_offset):X}",
-                    derived_from_raw_resource_path=_assets.BATTLE_TERRAIN_RESOURCE_TEMPLATE.format(resource_index=int(raw_idx)),
-                    derived_from_packed_resource_path=_assets.BATTLE_TERRAIN_RESOURCE_TEMPLATE.format(resource_index=int(packed_idx)),
+                    raw_resource_index=raw_idx,
+                    packed_resource_index=packed_idx,
+                    raw_resource_offset=f"0x{raw_resource_offset:X}",
+                    packed_resource_offset=f"0x{packed_resource_offset:X}",
+                    derived_from_raw_resource_path=_assets.BATTLE_TERRAIN_RESOURCE_TEMPLATE.format(resource_index=raw_idx),
+                    derived_from_packed_resource_path=_assets.BATTLE_TERRAIN_RESOURCE_TEMPLATE.format(resource_index=packed_idx),
                     raw_compressed_source_addr=f"0x{raw_compressed_addr:08X}",
                     raw_compressed_source_offset=f"0x{_rom_file_offset(raw_compressed_addr):06X}",
-                    raw_compressed_byte_count=int(raw_compressed_size),
+                    raw_compressed_byte_count=raw_compressed_size,
                     packed_compressed_source_addr=f"0x{packed_compressed_addr:08X}",
                     packed_compressed_source_offset=f"0x{_rom_file_offset(packed_compressed_addr):06X}",
-                    packed_compressed_byte_count=int(packed_compressed_size),
+                    packed_compressed_byte_count=packed_compressed_size,
                     derived_from_chain="0x08047140 terrain loader -> 0x08046F24 unpack",
                 )
                 image = _scaled_grid_image(
                     payload,
-                    width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH),
-                    height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT),
-                    cell_size=int(_battle_rom.GBA_4BPP_TILE_WIDTH),
+                    width=_battle_rom.GBA_BATTLE_GRID_WIDTH,
+                    height=_battle_rom.GBA_BATTLE_GRID_HEIGHT,
+                    cell_size=_battle_rom.GBA_4BPP_TILE_WIDTH,
                 )
                 if export_common_formats:
                     battle_terrain_layer_contact_images.setdefault((family, layer_name), []).append(image)
@@ -10141,13 +10127,13 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                     map_family=family,
                     map_class=map_class,
                     mode_flag=mode_flag,
-                    raw_resource_index=int(raw_idx),
-                    packed_resource_index=int(packed_idx),
-                    grid_width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH),
-                    grid_height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT),
-                    cell_pixel_size=int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                    width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH) * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                    height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT) * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                    raw_resource_index=raw_idx,
+                    packed_resource_index=packed_idx,
+                    grid_width=_battle_rom.GBA_BATTLE_GRID_WIDTH,
+                    grid_height=_battle_rom.GBA_BATTLE_GRID_HEIGHT,
+                    cell_pixel_size=_battle_rom.GBA_4BPP_TILE_WIDTH,
+                    width=_battle_rom.GBA_BATTLE_GRID_WIDTH * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                    height=_battle_rom.GBA_BATTLE_GRID_HEIGHT * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                 )
                 readable_x4_paths = _write_readable_x4_image(
                     root,
@@ -10160,13 +10146,13 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                     map_family=family,
                     map_class=map_class,
                     mode_flag=mode_flag,
-                    raw_resource_index=int(raw_idx),
-                    packed_resource_index=int(packed_idx),
-                    grid_width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH),
-                    grid_height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT),
-                    cell_pixel_size=int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                    width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH) * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                    height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT) * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                    raw_resource_index=raw_idx,
+                    packed_resource_index=packed_idx,
+                    grid_width=_battle_rom.GBA_BATTLE_GRID_WIDTH,
+                    grid_height=_battle_rom.GBA_BATTLE_GRID_HEIGHT,
+                    cell_pixel_size=_battle_rom.GBA_4BPP_TILE_WIDTH,
+                    width=_battle_rom.GBA_BATTLE_GRID_WIDTH * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                    height=_battle_rom.GBA_BATTLE_GRID_HEIGHT * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                 )
                 layer_paths[f"{layer_name}_bin_path"] = data_path
                 layer_paths[f"{layer_name}_pgm_path"] = f"{layer_stem}.pgm"
@@ -10178,14 +10164,14 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                     layer_paths[f"{layer_name}_x4_png_path"] = str(readable_x4_paths.get("png_path", ""))
             summary_path = f"data/battle_terrain/{family}/m{map_class:02X}_mode{mode_flag}_summary.json"
             summary = layers.summary()
-            _write_json(root, entries, summary_path, summary, kind="battle_terrain_summary", map_family=family, map_class=map_class, mode_flag=mode_flag, raw_resource_index=int(raw_idx), packed_resource_index=int(packed_idx))
+            _write_json(root, entries, summary_path, summary, kind="battle_terrain_summary", map_family=family, map_class=map_class, mode_flag=mode_flag, raw_resource_index=raw_idx, packed_resource_index=packed_idx)
             background_index.append({
                 "family": family,
-                "map_class": int(map_class),
-                "mode_flag": int(mode_flag),
-                "raw_resource_index": int(raw_idx),
-                "packed_resource_index": int(packed_idx),
-                "visual_resource_index": int(visual_idx),
+                "map_class": map_class,
+                "mode_flag": mode_flag,
+                "raw_resource_index": raw_idx,
+                "packed_resource_index": packed_idx,
+                "visual_resource_index": visual_idx,
                 "visual_payload_size": len(visual),
                 "has_full_background_image": background_full,
                 "background_pgm_path": f"{bg_stem}.pgm" if background_full else "",
@@ -10249,8 +10235,8 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
             visual_layer_count=len(battle_visual_layer_contact_images),
             contact_columns=contact_columns,
             contact_rows=contact_rows,
-            cell_width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH) * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-            cell_height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT) * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+            cell_width=_battle_rom.GBA_BATTLE_GRID_WIDTH * _battle_rom.GBA_4BPP_TILE_WIDTH,
+            cell_height=_battle_rom.GBA_BATTLE_GRID_HEIGHT * _battle_rom.GBA_4BPP_TILE_HEIGHT,
             width=len(contact_sheet[0]),
             height=len(contact_sheet),
             layout_role="battle_visual_layer_grid_contact_sheet",
@@ -10293,8 +10279,8 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
                 map_count=len(images),
                 contact_columns=contact_columns,
                 contact_rows=contact_rows,
-                cell_width=int(_battle_rom.GBA_BATTLE_GRID_WIDTH) * int(_battle_rom.GBA_4BPP_TILE_WIDTH),
-                cell_height=int(_battle_rom.GBA_BATTLE_GRID_HEIGHT) * int(_battle_rom.GBA_4BPP_TILE_HEIGHT),
+                cell_width=_battle_rom.GBA_BATTLE_GRID_WIDTH * _battle_rom.GBA_4BPP_TILE_WIDTH,
+                cell_height=_battle_rom.GBA_BATTLE_GRID_HEIGHT * _battle_rom.GBA_4BPP_TILE_HEIGHT,
                 width=len(contact_sheet[0]),
                 height=len(contact_sheet),
                 layout_role="battle_terrain_layer_grid_contact_sheet",
@@ -10320,6 +10306,27 @@ def _extract_graphics_assets(root: Path, entries: list[dict[str, Any]], rom: byt
     _write_json(root, entries, "graphics/battle_backgrounds.json", background_index, kind="battle_background_index", map_count=len(background_index))
 
 
+GRAPHICS_FAMILIES = {
+    "faces": _extract_face_portrait_assets,
+    "city_info": _extract_city_info_graphics_assets,
+    "embedded_4bpp": _extract_native_embedded_4bpp_assets,
+    "native_display": _extract_native_pointer_table_assets,
+    "tilemap_copies": _extract_native_tilemap_copy_assets,
+    "direct_loads": _extract_native_direct_load_assets,
+    "pointer_table_4bpp": _extract_referenced_4bpp_pointer_table_assets,
+    "battle_table_4bpp": _extract_referenced_battle_4bpp_assets,
+    "palettes": _extract_referenced_bgr555_palette_assets,
+    "palette_containers": _extract_referenced_bgr555_palette_container_assets,
+    "palette_tables": _extract_referenced_bgr555_pointer_table_assets,
+    "variable_palette_tables": _extract_referenced_bgr555_variable_pointer_table_assets,
+    "battle_numbers": _extract_battle_numeric_glyph_assets,
+    "battle_resources": _extract_battle_resource_assets,
+    "battle_terrain": _extract_battle_terrain_resource_assets,
+    "battle_backgrounds": _extract_battle_background_assets,
+}
+ASSET_FAMILIES = ("data", "text", "font", "audio", *GRAPHICS_FAMILIES)
+
+
 def extract_gba_assets(
     output_dir: str | Path | None = None,
     *,
@@ -10329,11 +10336,13 @@ def extract_gba_assets(
     include_audio: bool = True,
     include_graphics: bool = True,
     export_common_formats: bool = False,
+    families: Sequence[str] = ASSET_FAMILIES,
 ) -> dict[str, Any]:
+    """Write the asset pack; ``families`` names a part of it for a check that needs no more.  The families read nothing from one another."""
     root = _assets.resolve_asset_dir(output_dir)
     rom = _rom_integrity.load_gba_rom_bytes(rom_path)
     if rom is None:
-        raise FileNotFoundError("GBA ROM image not available")
+        raise _local_files.rom_missing(rom_path)
     identity = _rom_integrity.identify_gba_rom(rom)
     if identity.title != _rom_integrity.GBA_EXPECTED_TITLE or identity.game_code != _rom_integrity.GBA_EXPECTED_GAME_CODE:
         raise ValueError(f"unexpected GBA ROM identity: title={identity.title!r} code={identity.game_code!r}")
@@ -10346,24 +10355,27 @@ def extract_gba_assets(
         shutil.rmtree(root)
     root.mkdir(parents=True, exist_ok=True)
     entries: list[dict[str, Any]] = []
-    if export_common_formats:
-        _write_bytes(root, entries, "README.txt", _GBA_ASSET_PACK_README, kind="asset_pack_readme")
-        _write_bytes(root, entries, "data/README.txt", _GBA_DATA_README, kind="data_readme")
-    _extract_data_assets(root, entries, bytes(rom))
-    if include_text:
+    if "data" in families:
+        if export_common_formats:
+            _write_bytes(root, entries, "README.txt", _GBA_ASSET_PACK_README, kind="asset_pack_readme")
+            _write_bytes(root, entries, "data/README.txt", _GBA_DATA_README, kind="data_readme")
+        _extract_data_assets(root, entries, bytes(rom))
+    if include_text and "text" in families:
         if export_common_formats:
             _write_bytes(root, entries, "text/README.txt", _GBA_TEXT_README, kind="text_readme")
         _extract_text_assets(root, entries, bytes(rom))
-    if include_font:
+    if include_font and "font" in families:
         if export_common_formats:
             _write_bytes(root, entries, "font/README.txt", _GBA_FONT_README, kind="font_readme")
         _extract_font_assets(root, entries, bytes(rom), export_common_formats=bool(export_common_formats))
-    if include_audio:
+    if include_audio and "audio" in families:
         _extract_audio_assets(root, entries, bytes(rom), export_common_formats=bool(export_common_formats))
     if include_graphics:
-        if export_common_formats:
+        if export_common_formats and "faces" in families:
             _write_bytes(root, entries, "graphics/README.txt", _GBA_GRAPHICS_README, kind="graphics_readme")
-        _extract_graphics_assets(root, entries, bytes(rom), export_common_formats=bool(export_common_formats))
+        for family, extract in GRAPHICS_FAMILIES.items():
+            if family in families:
+                extract(root, entries, bytes(rom), export_common_formats=bool(export_common_formats))
 
     kinds: dict[str, int] = {}
     for entry in entries:
@@ -10418,22 +10430,25 @@ def _build_arg_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _build_arg_parser().parse_args(argv)
-    manifest = extract_gba_assets(
-        args.output_dir,
-        rom_path=args.rom_path,
-        include_text=not bool(args.no_text),
-        include_font=not bool(args.no_font),
-        include_audio=not bool(args.no_audio),
-        include_graphics=not bool(args.no_graphics),
-        export_common_formats=bool(args.common_formats),
-    )
+    try:
+        manifest = extract_gba_assets(
+            args.output_dir,
+            rom_path=args.rom_path,
+            include_text=not bool(args.no_text),
+            include_font=not bool(args.no_font),
+            include_audio=not bool(args.no_audio),
+            include_graphics=not bool(args.no_graphics),
+            export_common_formats=bool(args.common_formats),
+        )
+    except _local_files.LocalFileMissing as missing:
+        return _local_files.finish("gba_extract_assets", "", (_local_files.left_out("the asset pack, nothing was written", missing),), ())
     for line in describe_extracted_assets(manifest):
         print(line)
-    return 0
+    return _local_files.finish("gba_extract_assets", f"the ROM by its header; {manifest['entry_count']} files written", (), ())
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(_local_files.ended("gba_extract_assets", main))
 
 
 __all__ = [

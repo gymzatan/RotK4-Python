@@ -1,123 +1,49 @@
-"""
-Main game loop - the playable CLI Sangokushi IV.
+"""The console of the game: the title ``0x08089C3C``, and what the ROM's loops ask and say.
 
-Implements CE:HUCOM_MAIN flow:
-  1. Scenario select
-  2. Force select (player picks which force to play)
-  3. Main turn loop: each season, process all forces
-  4. Within a force's turn: iterate cities, execute commands
-  5. Victory check
+The title ``0x08089C3C`` starts a new game (``new_game.py``), loads the
+cartridge or opens the registration (``registered_officers.py``). A game is
+the loop ``0x0807F444`` over months; the commands of ``commands.py`` ask and
+this class shows their questions. An ended game leads back to the title.
 """
 
-import sys
 import unicodedata
-from ..data.rom_rng import rng
 from typing import Optional
 
-from ..data.structures import (
-    GameState, Force, City, Officer,
-    MANUFACTURE_CHOICE_XBOW,
-    MANUFACTURE_CHOICE_STRONG_XBOW,
-    MANUFACTURE_CHOICE_AUTO_XBOW,
-    MANUFACTURE_CHOICE_RAM,
-    MANUFACTURE_CHOICE_CATAPULT,
-)
-from ..data.scenario_data import (
-    SCENARIOS,
-    build_scenario,
-    configure_gba_scenario_history_mode_0808937c,
-)
+from ..data import cartridge_save
+from ..data.rom_text import form_text, join_texts, panel_text
+from ..data.structures import GameState
+from ..data.scenario_data import title_global_08089ad8
 from ..data.localization import (
-    t, set_language, get_language, date_label, scenario_title,
-    apply_language_to_state, language_options, translate_output,
+    t, set_language, get_language, date_label,
+    LANGUAGE_NAMES, language_options, rom_line,
 )
-from ..data.cpu_math import clamp
-from ..data.rom_caps import (
-    FORCE_TURN_DAYS_MAX,
-    CITY_CROSSBOWS_MAX,
-    CITY_STRONG_CROSSBOWS_MAX,
-    CITY_AUTO_CROSSBOWS_MAX,
-    CITY_RAM_MAX,
-    CITY_CATAPULT_MAX,
-)
+from ..data.csv_game_data import read_global_runtime_template_02013500
 from ..ui.display import (
-    clear_screen, print_header, print_separator, display_menu,
-    display_city_info, display_officer_detail, display_force_overview,
-    display_strategic_map, display_message, wait_for_key,
-    display_season_header, display_officer_select, display_city_select,
-    display_battle_grid, display_battle_status,
-    confirm, format_number, print_box,
+    clear_screen,
+    print_header,
+    print_separator,
+    display_menu,
+    display_message,
+    wait_for_key,
+    confirm,
+    confirm_rom,
+    display_rom_menu,
+    display_rom_message,
 )
+from . import system_menu
+from .play_log import PlayLog, Question, shown_lines
 from .commands import (
-    cmd_build_xbow, cmd_build_auto_xbow, cmd_build_strong_xbow, cmd_fortify, cmd_build_catapult,
-    get_domestic_effectiveness, get_domestic_effect_amount, get_domestic_cost, get_domestic_base,
-    cmd_recruit, gba_recruit_local_candidates, gba_recruit_cross_owner_candidates, cmd_gba_recruit_cross_owner, cmd_reward, cmd_train, cmd_banish,
-    gba_city_role_snapshot, gba_appointable_city_officers,
-    cmd_gba_appoint_advisor, cmd_gba_appoint_chamberlain, cmd_gba_appoint_governor,
-    cmd_gba_clear_city_cache_role, cmd_gba_clear_governor, cmd_gba_set_city_delegation,
-    cmd_gba_set_all_subject_delegation, cmd_gba_wander_preview, cmd_gba_wander_apply, cmd_gba_wander_flag_raise_apply,
-    gba_disposal_candidates, gba_disposal_snapshot,
-    cmd_gba_dispose_resign_office, cmd_gba_dispose_dismiss, cmd_gba_dispose_confiscate_item,
-    GBA_RULER_OFFICE_CODE_ADVISOR, GBA_RULER_OFFICE_CODE_CHAMBERLAIN,
-    cmd_conscript, cmd_move_officer, cmd_gba_move, cmd_gba_transport,
-    gba_transfer_packet_max, cmd_gba_secret_agent, gba_secret_agent_available_areas,
-    cmd_distribute_troops,
-    gba_war_target_candidates, gba_war_candidate_officers,
-    gba_war_available_stock, gba_war_unit_resource_cost,
-    _gba_war_default_unit_type,
-    GBA_WAR_UNIT_INFANTRY, GBA_WAR_UNIT_CAVALRY, GBA_WAR_UNIT_XBOW,
-    GBA_WAR_UNIT_STRONG_XBOW, GBA_WAR_UNIT_AUTO_XBOW, GBA_WAR_UNIT_RAM,
-    GBA_WAR_UNIT_CATAPULT,
-    gba_war_launch_apply, format_gba_war_launch_result,
-    cmd_gba_battle_selected_move, cmd_gba_battle_local_attack, cmd_gba_battle_cooperative_assault, cmd_gba_battle_engineering_hazard, cmd_gba_battle_ranged_attack, cmd_gba_battle_catapult_bombard, cmd_gba_battle_direct_assault, cmd_gba_battle_fire_arrow, cmd_gba_battle_taunt, cmd_gba_battle_defection, cmd_gba_battle_false_report, cmd_gba_battle_friendly_fire, cmd_gba_battle_confusion, cmd_gba_battle_chain, cmd_gba_battle_fire_clear, cmd_gba_battle_gate_repair, cmd_gba_battle_fire_stratagem, cmd_gba_battle_rockfall, cmd_gba_battle_duel, cmd_gba_battle_weather_change, cmd_gba_battle_wind_change, cmd_gba_battle_retreat, cmd_gba_battle_end_round, cmd_gba_battle_settle_if_decided,
-    cmd_alliance, cmd_break_alliance, cmd_gba_joint_operation, cmd_gba_cancel_joint_operation,
-    gba_force_target_descriptor_active, gba_joint_operation_snapshot, gba_joint_operation_possible_target_cities,
-    gba_prisoner_candidate_forces, gba_prisoners_held_by_force, gba_prisoner_exchange_candidates,
-    cmd_gba_prisoner_return,
-    gba_present_candidate_forces, gba_present_available_payloads, cmd_gba_present,
-    gba_request_available_tribes, gba_request_target_cities, cmd_gba_request_tribe_invasion,
-    cmd_trade, cmd_threaten, cmd_gba_recommend_surrender, cmd_peace, cmd_gift_officer,
-    cmd_spy, cmd_incite, cmd_sabotage, cmd_gba_ambush, gba_strategy_ambush_candidates, cmd_gba_betray, cmd_gba_tiger, cmd_gba_rumor, cmd_gba_arson, cmd_scout, cmd_search_area, cmd_give_food,
-    cmd_sell_rice, cmd_buy_rice, cmd_buy_crossbows, cmd_buy_horses, get_merchant_constraints,
-    gba_reward_max_gold_each,
-    MERCHANT_SELL_RICE, MERCHANT_BUY_RICE, MERCHANT_BUY_XBOW, MERCHANT_BUY_STRONG_XBOW, MERCHANT_BUY_HORSE,
-    cmd_manufacture, get_manufacture_constraints, get_manufacture_months,
-    get_manufacture_submit_preview, get_manufacture_runtime_snapshot,
-    audit_gba_manufacture_runtime_state, build_gba_manufacture_runtime_audit_report_lines,
-    repair_gba_manufacture_runtime_state, describe_gba_manufacture_runtime_repair,
-    build_gba_manufacture_runtime_health_summary, describe_gba_manufacture_runtime_health_summary,
-    cmd_city_policy_set_officers, cmd_city_policy_set_investment,
-    gba_conscript_max_amount, ROM_TRAINING_MONTH_OPTIONS,
-    gba_info_menu_surface, gba_info_land_entries, gba_info_city_condition_snapshot, gba_info_officer_dossier_entries, gba_info_land_viewer_state_machine,
-    cmd_gba_info_report, cmd_gba_info_event_overlay,
-    cmd_gba_advice, gba_visit_modes, cmd_gba_visit_preview,
-    GBA_INFO_HANDLER_OFFICER_DOSSIER_ADDR, GBA_INFO_HANDLER_DOSSIER_SUBPAGE_CHOOSER_ADDR,
-    GBA_INFO_HANDLER_LAND_ADDR, GBA_INFO_HANDLER_CITY_ADDR, GBA_INFO_HANDLER_EVENT_ADDR, GBA_INFO_HANDLER_REPORT_ADDR,
-    GBA_INTELLIGENCE_CATEGORY_DEVELOPMENT, GBA_INTELLIGENCE_CATEGORY_FLOOD,
-    GBA_INTELLIGENCE_CATEGORY_COMMERCE, GBA_INTELLIGENCE_CATEGORY_TECH,
-    GBA_INTELLIGENCE_CATEGORY_NAMES, GBA_INTELLIGENCE_CATEGORY_ATTRS,
-    GBA_RUMOR_CATEGORY_CITY, GBA_RUMOR_CATEGORY_RULER_OR_OFFICER, GBA_RUMOR_CATEGORY_NAMES,
+    gba_player_command_menu_resume, gba_player_console, GBA_MENU_WORDS_081F7234, gba_new_game_resume_08089c9c,
+    gba_loaded_game_resume_0807f4ac, gba_city_selector_count_wrapper_080d058c, gba_city_owner_force_080a8960,
+    gba_force_valid_word_080609b0, gba_force_relation_raw_08060b34, gba_force_alliance_term_08061da0,
+    gba_force_status_gate_08061604, _gba_officer_city_byte_08006dc8, _gba_city_name_shift_jis_080aa960,
+    _gba_city_blocked_080aa790, _gba_turn_city_page_080d0730, _gba_delegate_mode_080aa6d4,
+    gba_city_report_level_080aac68, gba_city_representative_officer_080abd14, gba_city_resident_count_080aca08,
+    _gba_city_delegated_080abc90, _gba_force_name_08061ccc, _gba_info_pact_080c1cf4, _gba_officer_cli_name_08008034,
+    gba_list_sort_080aec0c, _gba_info_rom_ptr_text, _gba_officer_class_0800b6e8, _gba_officer_field_08008b60,
+    _gba_service_080070b0, _gba_shown_field_08008c3c, _gba_age_08008a30,
 )
-from .turn_manager import TurnManager
-from .save_load import save_game, load_game, list_saves
-from ..data.battle_contact import (
-    gba_battle_assault_targets,
-    gba_battle_chain_targets,
-    gba_battle_confusion_targets,
-    gba_battle_cooperative_targets,
-    gba_battle_defection_member_candidates,
-    gba_battle_defection_targets,
-    gba_battle_duel_targets,
-    gba_battle_false_report_targets,
-    gba_battle_fire_arrow_targets,
-    gba_battle_fire_stratagem_targets,
-    gba_battle_friendly_fire_targets,
-    gba_battle_local_enemy_list,
-    gba_battle_ranged_targets,
-    gba_battle_rockfall_targets,
-    gba_battle_taunt_targets,
-)
-from ..data.battle_move import gba_battle_move_target_candidates
+from . import expansion_duels, new_game, registered_officers
 
 
 def _display_width(text: object) -> int:
@@ -129,61 +55,380 @@ def _display_width(text: object) -> int:
 
 def _pad_display(text: object, width: int) -> str:
     value = str(text)
-    return value + " " * max(0, int(width) - _display_width(value))
+    return value + " " * max(0, width - _display_width(value))
 
 
 def _rpad_display(text: object, width: int) -> str:
     value = str(text)
-    return " " * max(0, int(width) - _display_width(value)) + value
+    return " " * max(0, width - _display_width(value)) + value
 
 
-def _wrap_display_items(
-    items: list[str],
-    *,
-    prefix: str,
-    continuation_prefix: str | None = None,
-    width: int = 72,
-) -> list[str]:
+# The columns of an officer list, as the pictures 0x081F901A name them above the list and in its menu `0x080AEC0C`.
+_LIST_HEADINGS_080AEC0C = ('身分', '忠誠', '年齢', '仕官', '統率', '武力', '知力', '政治', '魅力', '歩兵', '騎兵', '弓兵', '海戦')
+
+# Every question of the player command loop `0x08019B4C`, by the branch name of its stop.
+# Lists: title, prompt key, rows key, key of the answer inside a row (None: the row number),
+# state attribute, value for the cancel key, lines shown before the question.
+_COMMAND_LISTS_08019658: dict[str, tuple] = {
+    'gift_080c6478': ('褒美', 'cli_080f5778', 'gift_rows_080c6478', 'cell', 'gba_reward_gift_choice_080c6478', 0xFFFF, ()),
+    'item_0801c5a4': ('アイテム', 'cli_080f56fc', 'picker_rows_0801c5a4', None, 'gba_reward_item_index_0801c518', 0xFFFF, ()),
+    'policy_officer_080af800': ('担当', 'cli_080eba80', 'picker_rows_080af800', None, 'gba_city_policy_officer_index_080af594', 0xFFFF, ()),
+    'preselect_suggest_080c6478': ('委任', 'cli_080d74e8', 'suggest_rows_0801ea44', None, 'gba_preselect_suggest_confirm_0801ea44', 0xFFFF, ('cli_08099aa4', 'cli_08094b10', 'cli_0801e84c')),
+    'picker_080af800': ('武将', 'cli_08098f0c', 'picker_rows_080af800', None, 'gba_officer_picker_index_080af594', 0xFFFF, ('cli_08099aa4',)),
+    'area_080c6478': ('方面', 'cli_0801b5dc', 'picker_rows_0801b5dc', 'city', 'gba_area_city_choice_080c6478', 0xFFFF, ()),
+    'visit_mode_080b0608': ('訪問', 'cli_080f95d4', 'visit_rows_080b0608', None, 'gba_visit_mode_080a605c', 0xFFFF, ()),
+    'visit_picker_080af800': ('使者', 'cli_080f95dc', 'picker_rows_080af800', None, 'gba_officer_picker_index_080af594', 0xFFFF, ()),
+    'recruit_city_0801bbbc': ('登用', 'cli_0801bbbc', 'picker_rows_0801bbbc', 'city', 'gba_recruit_city_choice_0801bbbc', 0xFF, ()),
+    'recruit_target_080af800': ('登用', 'cli_080af800', 'picker_rows_080af800', None, 'gba_recruit_target_choice_080af800', 0xFFFF, ()),
+    'recruit_actor_080af800': ('登用', 'cli_080af800', 'picker_rows_080af800', None, 'gba_recruit_actor_choice_080af800', 0xFFFF, ()),
+    'recruit_mode_080c6478': ('登用', 'cli_080c6478', 'menu_rows_080c6478', 'cell', 'gba_recruit_mode_080c6478', 0xFF, ()),
+    'move_city_0801bbbc': ('移動', 'cli_080f3bc4', 'picker_rows_0801bbbc', 'city', 'gba_move_city_choice_0801bbbc', 0xFF, ()),
+    'move_officer_080af800': ('移動', 'cli_080f3ba4', 'picker_rows_080af800', None, 'gba_move_officer_choice_0809280c', 0xFFFF, ()),
+    'transport_city_0801bbbc': ('輸送', 'cli_080f3d0c', 'picker_rows_0801bbbc', 'city', 'gba_transport_city_choice_0801bbbc', 0xFF, ()),
+    'transport_officer_080af800': ('輸送', 'cli_080f3d20', 'picker_rows_080af800', None, 'gba_transport_officer_choice_080af800', 0xFFFF, ()),
+    'conscript_officer_080af800': ('徴兵', 'cli_080f41fc', 'picker_rows_080af800', None, 'gba_conscript_officer_choice_080af800', 0xFFFF, ('cli_0809448c',)),
+    'manufacture_officer_080af800': ('製造', 'cli_080f42dc', 'picker_rows_080af800', None, 'gba_manufacture_officer_choice_080af800', 0xFFFF, ('cli_08094b10',)),
+    'manufacture_weapon_080c6478': ('製造', 'cli_080f42ec', 'weapon_rows_080c6478', 'choice', 'gba_manufacture_weapon_080c6478', 0xFFFF, ()),
+    'spy_officer_080af800': ('密偵', 'cli_080f4380', 'picker_rows_080af800', None, 'gba_spy_officer_choice_080af800', 0xFFFF, ()),
+    'merchant_officer_080af800': ('商人', 'cli_080f8088', 'picker_rows_080af800', None, 'gba_merchant_officer_choice_080af800', 0xFFFF, ('cli_080a1970',)),
+    'domestic_city_0801bbbc': ('内政', 'cli_080f7a84', 'picker_rows_0801bbbc', 'city', 'gba_domestic_city_choice_0801bbbc', 0xFF, ()),
+    'info_officer_080af800': ('情報', 'cli_080af800', 'picker_rows_080af800', None, 'gba_info_officer_choice_080af800', 0xFFFF, ()),
+    'info_land_city_080c50d8': ('情報', 'cli_0801bbbc', 'picker_rows_0801bbbc', 'city', 'gba_info_land_choice_080c50d8', 0xFF, ()),
+    'info_city_0801bbbc': ('情報', 'cli_0801bbbc', 'picker_rows_0801bbbc', 'city', 'gba_info_city_choice_0801bbbc', 0xFF, ()),
+    'info_report_city_0801bbbc': ('情報', 'cli_0801bbbc', 'picker_rows_0801bbbc', 'city', 'gba_info_city_choice_0801bbbc', 0xFF, ()),
+    'info_land_officer_080af800': ('情報', 'cli_080af800', 'picker_rows_080af800', None, 'gba_info_land_officer_choice_080af800', 0xFFFF, ()),
+    'info_item_0801c5a4': ('武将', 'cli_0801c5a4', 'picker_rows_0801c5a4', None, 'gba_info_item_choice_0801c5a4', 0xFFFF, ()),
+    'ruler_city_0801bbbc': ('君主', 'cli_0801bbbc', 'picker_rows_0801bbbc', 'city', 'gba_ruler_city_choice_0801bbbc', 0xFF, ()),
+    'ruler_appoint_city_0801bbbc': ('君主', 'cli_0801bbbc', 'picker_rows_0801bbbc', 'city', 'gba_ruler_city_choice_0801bbbc', 0xFF, ()),
+    'ruler_disposal_city_0801bbbc': ('君主', 'cli_0801bbbc', 'picker_rows_0801bbbc', 'city', 'gba_ruler_city_choice_0801bbbc', 0xFF, ()),
+    'ruler_appoint_officer_080af800': ('君主', 'cli_080af800', 'picker_rows_080af800', None, 'gba_ruler_officer_choice_080af800', 0xFFFF, ()),
+    'ruler_disposal_officer_080af800': ('君主', 'cli_080af800', 'picker_rows_080af800', None, 'gba_ruler_officer_choice_080af800', 0xFFFF, ()),
+    'ruler_tantou_officer_080af800': ('君主', 'cli_080af800', 'picker_rows_080af800', None, 'gba_ruler_officer_choice_080af800', 0xFFFF, ()),
+    'ruler_item_0801c5a4': ('没収', 'cli_0801c5a4', 'picker_rows_0801c5a4', None, 'gba_ruler_item_choice_0801c5a4', 0xFFFF, ()),
+    'diplomacy_force_080afb44': ('外交', 'cli_080afb44', 'picker_rows_080afb44', None, 'gba_diplomacy_force_choice_080afb44', 0xFF, ()),
+    'diplomacy_envoy_080af800': ('外交', 'cli_080f7428', 'picker_rows_080af800', None, 'gba_diplomacy_envoy_choice_080af800', 0xFFFF, ()),
+    'diplomacy_request_city_0801bbbc': ('外交', 'cli_0801bbbc', 'picker_rows_0801bbbc', 'city', 'gba_request_city_choice_0801bbbc', 0xFF, ()),
+    'diplomacy_joint_city_0801bbbc': ('外交', 'cli_0801bbbc', 'picker_rows_0801bbbc', 'city', 'gba_diplomacy_joint_city_choice_0801bbbc', 0xFF, ()),
+}
+
+# Menus whose rows come as (answer, text) pairs: title, rows, state attribute, cancel value, lines before.
+# The rows are a key of the stop, or the fixed cells of the native menu.
+_COMMAND_MENUS_08019658: dict[str, tuple] = {
+    'info_menu_080c6478': ('情報', 'cli_080c6478', 'gba_info_menu_choice_080c6478', 0xFFFF, ()),
+    'info_event_080c6478': ('イベント', 'cli_080c6478', 'gba_info_event_choice_080c6478', 0xFFFF, ('cli_080c5174',)),
+    'info_city_page_080c6478': ('都市', 'cli_080c6478', 'gba_info_city_page_choice_080c6478', 0xFFFF, ('cli_08091dd8',)),
+    'info_dossier_080010cc': ('武将', 'cli_080010cc', 'gba_info_dossier_choice_080010cc', 1, ('cli_080c2b40',)),
+    'info_cityinfo_080010cc': ('都市', 'cli_080010cc', 'gba_info_cityinfo_choice_080010cc', 1, ('cli_080c1fc8',)),
+    'city_080190dc': ('地図', 'cli_080190dc', 'gba_map_city_choice_080190dc', 0xFF, ()),
+    'ruler_delegate_080c6478': ('委任', tuple(enumerate(GBA_MENU_WORDS_081F7234[0x15])), 'gba_ruler_nested_choice_080c6478', 0xFFFF, ()),
+    'ruler_type_080c6478': ('委任', tuple(enumerate(GBA_MENU_WORDS_081F7234[0x20])), 'gba_ruler_type_choice_080c6478', 0xFFFF, ()),
+    'ruler_tantou_080c6478': ('担当', tuple(enumerate(GBA_MENU_WORDS_081F7234[0x1E])), 'gba_ruler_tantou_choice_080c6478', 0xFFFF, ()),
+    'ruler_office_080c6478': ('任命', tuple(enumerate(GBA_MENU_WORDS_081F7234[0x14])), 'gba_ruler_office_choice_080c6478', 0xFFFF, ()),
+    'ruler_disposal_080c6478': ('処分', tuple(enumerate(GBA_MENU_WORDS_081F7234[0x17])), 'gba_ruler_disposal_choice_080c6478', 0xFFFF, ()),
+    'policy_080c6478': ('内政', (
+        (0, '開発投資'), (1, '治水投資'), (2, '商業投資'), (3, '技術投資'),
+        (4, '開発担当1'), (5, '開発担当2'), (6, '治水担当1'), (7, '治水担当2'),
+        (8, '商業担当1'), (9, '商業担当2'), (10, '技術担当1'), (11, '技術担当2'), (12, '終了'),
+    ), 'gba_city_policy_choice_080c6478', 0xFFFF, ()),
+}
+
+# Lists with a mark per row, `0x080AF768`: title, prompt key, state attribute, lines before.
+_COMMAND_MARKS_080AF768: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
+    'picker_080af768': ('褒美', 'cli_080f5770', 'gba_reward_picker_080af768', ('cli_080997c0',)),
+    'train_officer_080af768': ('訓練', 'cli_080f4244', 'gba_train_officer_choice_080af768', ('cli_08094864',)),
+    'move_officer_080af768': ('移動', 'cli_080f3ba4', 'gba_move_officer_choice_0809280c', ()),
+    'move_prisoner_080af768': ('移動', 'cli_080f3ba4', 'gba_move_prisoner_choice_080af768', ()),
+}
+
+# Yes or no: prompt key, state attribute, lines before.
+_COMMAND_CONFIRMS_080B00D8: dict[str, tuple[str, str, tuple[str, ...]]] = {
+    'rest_confirm_080b0138': ('cli_080b0138', 'gba_rest_confirm_080b0138', ()),
+    'confirm_080b00d8': ('cli_080b00d8', 'gba_reward_confirm_080b00d8', ('cli_08060274',)),
+    'preselect_suggest_080b00d8': ('cli_080d7508', 'gba_preselect_suggest_confirm_0801ea44', ('cli_08099aa4', 'cli_08094b10', 'cli_0801e84c')),
+    'area_confirm_080b00d8': ('cli_080d727c', 'gba_area_confirm_080b00d8', ()),
+    'visit_confirm_080b00d8': ('cli_080f95c8', 'gba_visit_confirm_080b00d8', ()),
+    'recruit_confirm_080b0138': ('cli_080b0138', 'gba_recruit_confirm_080b0138', ()),
+    'recruit_gold_confirm_080b00d8': ('cli_080b00d8', 'gba_recruit_gold_confirm_080b00d8', ()),
+    'recruit_attempt_confirm_080b00d8': ('cli_0801efe4', 'gba_recruit_attempt_confirm_080b00d8', ('cli_0807732c',)),
+    'search_confirm_080b00d8': ('cli_0801efe4', 'gba_search_confirm_080b00d8', ('cli_0807732c',)),
+    'alms_confirm_080b00d8': ('cli_0801efe4', 'gba_alms_confirm_080b00d8', ('cli_0807732c',)),
+    'policy_cancel_confirm_080b0138': ('cli_080b0138', 'gba_city_policy_cancel_confirm_080b0138', ()),
+    'move_all_080b00d8': ('cli_080f3bd8', 'gba_move_all_confirm_080b00d8', ()),
+    'move_prisoner_080b00d8': ('cli_080f3bf8', 'gba_move_prisoner_confirm_080b00d8', ()),
+    'move_final_080b00d8': ('cli_0801efe4', 'gba_move_final_confirm_080b00d8', ('cli_0807732c',)),
+    'move_part_080b00d8': ('cli_080f3c0c', 'gba_move_final_confirm_080b00d8', ()),
+    'transport_final_080b00d8': ('cli_0801efe4', 'gba_transport_final_confirm_080b00d8', ('cli_0807732c',)),
+    'train_confirm_080b00d8': ('cli_0801efe4', 'gba_train_confirm_080b00d8', ('cli_0807732c',)),
+    'manufacture_confirm_080b0138': ('cli_080b0138', 'gba_manufacture_confirm_080b0138', ('cli_08094ac8',)),
+    'spy_confirm_080b0138': ('cli_080b0138', 'gba_spy_confirm_080b0138', ()),
+    'merchant_confirm_080b00d8': ('cli_0801efe4', 'gba_merchant_confirm_080b00d8', ('cli_0807732c',)),
+    'ruler_delegate_080b0138': ('cli_080b0138', 'gba_ruler_confirm_080b0138', ()),
+    'ruler_direct_080b0138': ('cli_080b0138', 'gba_ruler_confirm_080b0138', ()),
+    'ruler_city_080b0138': ('cli_080b0138', 'gba_ruler_confirm_080b0138', ()),
+    'ruler_city_080b00d8': ('cli_080b00d8', 'gba_ruler_confirm_080b00d8', ()),
+    'ruler_wander_080b00d8': ('cli_080b00d8', 'gba_ruler_confirm_080b00d8', ()),
+    'ruler_tantou_080b00d8': ('cli_080b00d8', 'gba_ruler_confirm_080b00d8', ()),
+    'ruler_disposal_080b00d8': ('cli_080b00d8', 'gba_ruler_confirm_080b00d8', ('cli_08072e14',)),
+    'ruler_appoint_080b00d8': ('cli_080b00d8', 'gba_ruler_confirm_080b00d8', ()),
+    'diplomacy_joint_cancel_080b00d8': ('cli_080b00d8', 'gba_diplomacy_joint_cancel_080b00d8', ()),
+    'diplomacy_condition_080b00d8': ('cli_080b00d8', 'gba_diplomacy_confirm_080b00d8', ()),
+    'diplomacy_negotiate_080b00d8': ('cli_0801efe4', 'gba_diplomacy_negotiate_confirm_080b00d8', ('cli_0807732c',)),
+    'prisoner_return_080b00d8': ('cli_080b00d8', 'gba_prisoner_confirm_080b00d8', ()),
+    'prisoner_exchange_080b0138': ('cli_080b00d8', 'gba_prisoner_exchange_confirm_080b0138', ()),
+}
+
+# Numbers, `0x080B1064`: prompt key, lowest value, highest value or its key, state attribute.
+_COMMAND_AMOUNTS_080B1064: dict[str, tuple[str, int, int | str, str]] = {
+    'amount_080b1064': ('cli_080f6024', 1, 'max_0809b5d4', 'gba_reward_gold_080b1064'),
+    'alms_amount_080b1064': ('cli_080f57e4', 1, 'max_080b1064', 'gba_alms_amount_080b1064'),
+    'recruit_gold_amount_0801ad30': ('cli_0801ad30', 1, 'max_0806ac84', 'gba_recruit_gold_amount_0801ad30'),
+    'policy_amount_080b1064': ('cli_08077c38', 0, 'max_080b1064', 'gba_city_policy_amount_080b1064'),
+    'move_packet_080b1064': ('cli_08095c84', 0, 'max_080b1064', 'gba_move_packet_amount_080b1064'),
+    'transport_packet_080b1064': ('cli_08095c84', 0, 'max_080b1064', 'gba_transport_packet_amount_080b1064'),
+    'conscript_amount_080b1064': ('cli_080f4208', 1, 'max_080b1064', 'gba_conscript_amount_080b1064'),
+    'train_months_080b1064': ('cli_080f4250', 1, 'max_080b1064', 'gba_train_months_080b1064'),
+    'manufacture_qty_080b1064': ('cli_080f432c', 1, 'max_080b1064', 'gba_manufacture_qty_080b1064'),
+    'spy_months_080b1064': ('cli_080f3b10', 1, 'max_080b1064', 'gba_spy_months_080b1064'),
+    'merchant_qty_080b1064': ('cli_080f8114', 1, 'max_080b1064', 'gba_merchant_qty_080b1064'),
+    'diplomacy_years_080b1064': ('cli_080f67cc', 1, 5, 'gba_diplomacy_years_choice_080b1064'),
+    'prisoner_payment_0801ad30': ('cli_080d716c', 1, 'max_080b1064', 'gba_prisoner_payment_0801ad30'),
+}
+
+# What a player may type for the cancel key wherever a number or a cell is asked for.
+_BACK_WORDS = ('b', 'back', 'cancel', '取消', '返回', '戻る')
+
+# Submenus of `0x08019850` by the cell of the command menu.
+_COMMAND_SUBMENUS_08019850: dict[int, tuple[str, tuple[str, ...]]] = {
+    0: ('軍事', GBA_MENU_WORDS_081F7234[0x01]),
+    1: ('人事', GBA_MENU_WORDS_081F7234[0x02]),
+    3: ('商人', GBA_MENU_WORDS_081F7234[0x04]),
+    4: ('計略', GBA_MENU_WORDS_081F7234[0x05]),
+    5: ('外交', GBA_MENU_WORDS_081F7234[0x03]),
+    6: ('君主', GBA_MENU_WORDS_081F7234[0x07]),
+    8: ('助言', GBA_MENU_WORDS_081F7234[0x06]),
+    10: ('機能', GBA_MENU_WORDS_081F7234[0x08]),
+}
+
+
+def _submenu_08019850(state: GameState, choice: int) -> tuple[str, tuple[str, ...]]:
+    title, names = _COMMAND_SUBMENUS_08019850[choice]
+    return title, system_menu.rows_080eae20(state) if choice == 10 else names
+
+
+# the pages 1 and 3 of the picture 0x08272380 have room for one sign of each word of the page 0x080C1AC8
+_WORDS_08272380 = {
+    '人': '人口', '開': '開発', '治': '治水', '糧': '兵糧', '商': '商業', '民': '民忠', '技': '技術',
+    '馬': '軍馬', '強': '強弩', '衝': '衝車', '連': '連弩', '石': '発石',
+}
+
+
+# The keys of the pages 0x080010CC; B is the way back.
+_PAGE_KEYS_080010CC = {'A': '次へ', 'L/R': '別のページ', 'B': '戻る'}
+
+# Questions in the middle of another turn that show a list: text key, rows key, key of the answer inside a row.
+_PLAYER_LISTS: dict[str, tuple[str, str, str | None]] = {
+    'month_pick_080af800': ('cli_080af800', 'picker_rows_080af800', None),
+    'player_city_0801bbbc': ('cli_0801bbbc', 'picker_rows_0801bbbc', 'city'),
+    'player_city_080afa4c': ('cli_080afa4c', 'picker_rows_080afa4c', 'city'),
+    'player_officer_080af800': ('cli_080af800', 'picker_rows_080af800', None),
+    'player_officers_080af768': ('cli_080af768', 'picker_rows_080af768', None),
+    'player_force_080afb44': ('cli_080afb44', 'picker_rows_080afb44', None),
+}
+
+# Yes or no of `0x080A02C0` and `0x080A12B4`: the state attribute of the answer.
+_DIPLOMACY_QUESTIONS_080A02C0 = {
+    'diplomacy_condition_accept_080b00d8': 'gba_diplomacy_condition_confirm_080b00d8',
+    'diplomacy_offer_080b0138': 'gba_diplomacy_offer_confirm_080b0138',
+    'diplomacy_propose_080b00d8': 'gba_diplomacy_propose_confirm_080b00d8',
+    'diplomacy_quit_080a128c': 'gba_diplomacy_quit_confirm_080a128c',
+}
+
+# The answer to each question of the command loop stands in this state attribute.
+ANSWER_FIELDS_08019658: dict[str, str] = {
+    'choice_080c6478': 'gba_menu_choice_080c609c',
+    'submenu_080c6478': 'gba_submenu_choice_080c609c',
+    **{branch: row[4] for branch, row in _COMMAND_LISTS_08019658.items()},
+    **{branch: row[2] for branch, row in _COMMAND_MENUS_08019658.items()},
+    **{branch: row[2] for branch, row in _COMMAND_MARKS_080AF768.items()},
+    **{branch: row[1] for branch, row in _COMMAND_CONFIRMS_080B00D8.items()},
+    **{branch: row[3] for branch, row in _COMMAND_AMOUNTS_080B1064.items()},
+    'diplomacy_condition_menu_080c6478': 'gba_diplomacy_condition_choice_080c6478',
+    'diplomacy_condition_amount_080b1064': 'gba_diplomacy_condition_amount_080b1064',
+    'diplomacy_condition_item_0801c5a4': 'gba_diplomacy_condition_item_0801c5a4',
+    **_DIPLOMACY_QUESTIONS_080A02C0,
+}
+
+
+def _banner_080c81cc(state: GameState, city: int, force: str = '') -> str:
+    """The month, and the city with the sign of its state."""
+    date = bytes(state.gba_scenario_header_raw)  # 0x0201345C: year, month
+    sign = ''  # the signs EBFA, EBFB and EBF9 of 0x080C81CC
+    if _gba_city_delegated_080abc90(state, city):
+        sign = '委任 %s  ' % ('内政' if _gba_delegate_mode_080aa6d4(state, city) == 2 else '軍事')
+    elif _gba_city_blocked_080aa790(state, city):
+        sign = '交戦中  '
+    return panel_text('place', form_text('%d年%d月  %s%s%s') % (
+        int.from_bytes(date[:2], 'little'), date[2], force, sign, _gba_city_name_shift_jis_080aa960(city),
+    ))
+
+
+def _place_0801a2c4(state: GameState) -> str:
+    """The month, the force and the city whose command is asked for."""
+    force = _gba_force_name_08061ccc(state, state.gba_strategic_com_current_force_byte_0201069c)
+    city = state.gba_strategic_com_current_city_byte_020101b8
+    return _roving_banner_0801a508(state) if city == 0xFF else _banner_080c81cc(state, city, force + '  ')  # 0x080C89F6: no city, nothing of it is drawn
+
+
+def _roving_banner_0801a508(state: GameState) -> str:
+    """The month and the force without a city."""
+    force = _gba_force_name_08061ccc(state, state.gba_strategic_com_current_force_byte_0201069c)
+    date = bytes(state.gba_scenario_header_raw)  # 0x0201345C: year, month
+    return panel_text('place', form_text('%d年%d月  %s') % (int.from_bytes(date[:2], 'little'), date[2], force))
+
+
+def _city_window_080c89ec(detail: dict, city: int, fighting: int) -> str:
+    """What `0x080C89EC` has drawn for the city: one of four pages, or both armies of a battle that goes on; or nothing."""
+    if fighting:
+        return str(detail['cli_080c87f0']) if detail.get('city_080c87f0') == city else ''
+    if detail.get('city_080c84d4') != city:
+        return ''
+    names = form_text('君主 %s  太守 %s  軍師 %s\n') % tuple(detail['cli_080c7dc4'])
+    page = detail['page_080c84d4']
+    if page not in (1, 2, 3):
+        return panel_text('city_window', names + (
+            f"金 {detail['gold_080a8564']}  入 {detail['gold_in_080ab3d4']}  出 {detail['gold_out_080ab640']}  "
+            f"兵糧 {detail['food_080a8644']}  入 {detail['food_in_080ab540']}  出 {detail['food_out_080ab754']}"
+        ))
+    cells = detail[('cli_080c7e88', 'cli_080c7f68', 'cli_080c800c')[page - 1]]
+    return panel_text('city_window', names + '  '.join('%s %d' % (
+        _WORDS_08272380.get(cells[at], cells[at]), cells[at + 1],
+    ) for at in range(0, len(cells), 2)))
+
+
+def _city_policy_0807812c(state: GameState, detail: dict) -> str:
+    """The four lines of `0x08077980`: the city's value, the money of each month and the two officers."""
+    lines = []
+    for row in detail['cli_0807812c']:
+        item = dict(row)
+        value = gba_city_report_level_080aac68(state, detail['city_020133a8'], item['domain'])
+        lines.append(form_text('%s %d  投資 %d  担当 %s  %s') % (item['name'], value, item['investment'], *item['officers'][:2]))
+    return panel_text('city_policy', join_texts('\n', lines))
+
+
+def _lines_before(state: GameState, detail: dict) -> tuple[str, ...]:
+    """What stands on the screen above the question of a command."""
+    branch = str(detail.get('branch', ''))
+    tables = (_COMMAND_LISTS_08019658, _COMMAND_MENUS_08019658, _COMMAND_MARKS_080AF768, _COMMAND_CONFIRMS_080B00D8)
+    keys = ('cli_0809af78',) if branch in _COMMAND_AMOUNTS_080B1064 else next((table[branch][-1] for table in tables if branch in table), ())
+    if branch == 'info_event_080c6478' and not detail['marked_cities_080c5174']:
+        return (panel_text('event_cities', '%s：なし' % detail['cli_080c5174']),)  # no mark on the map
     lines: list[str] = []
-    current = str(prefix)
-    cont = continuation_prefix if continuation_prefix is not None else prefix
-    for item in items:
-        item_text = str(item)
-        sep = "" if current == prefix else "、"
-        candidate = f"{current}{sep}{item_text}"
-        if _display_width(candidate) > width and current != prefix:
-            lines.append(current)
-            current = f"{cont}{item_text}"
-        else:
-            current = candidate
-    lines.append(current)
-    return lines
+    for key in keys:
+        shown = detail.get(key) or ()
+        lines += shown if isinstance(shown, tuple) else (shown,)
+    if branch == 'policy_080c6478':
+        lines.append(_city_policy_0807812c(state, detail))
+    if branch == 'info_city_page_080c6478' and 'cli_08021c84' in detail:  # drawn once for a city, 0x080C5466
+        lines.append(_banner_080c81cc(state, detail['city_080c5390']))
+    return tuple(lines)
+
+
+def _named(rows, answer: str | None = None) -> tuple[tuple[int, str], ...]:
+    """The rows of a list as the log keeps them: the answer each of them gives, and its name."""
+    rows = [dict(row) for row in rows]
+    return tuple((index if answer is None else row[answer], row.get('name', row.get('label'))) for index, row in enumerate(rows))
+
+
+def question_of(state: GameState, detail: dict) -> Question:
+    """What a stop of a running game asks, for the log; the state is that of the moment before the answer."""
+    branch, stop = str(detail.get('branch', '')), detail.get('stop_addr', 0)
+    before = _lines_before(state, detail)
+    if branch == 'choice_080c6478':
+        city = state.gba_strategic_com_current_city_byte_020101b8
+        window = _city_window_080c89ec(detail, city, _gba_city_blocked_080aa790(state, city))
+        return Question(
+            'row', 'コマンド', rows=(*detail['cli_08019658'], (0xFFFF, '休養')),
+            before=(_place_0801a2c4(state), *((window,) if window else ())),
+        )
+    if branch == 'submenu_080c6478':
+        title, names = _submenu_08019850(state, detail['choice_080c609c'])
+        return Question('row', title, rows=tuple(enumerate(names)))
+    if branch in _COMMAND_LISTS_08019658:
+        title, prompt, rows, answer = _COMMAND_LISTS_08019658[branch][:4]
+        return Question('row', detail[prompt], title, _named(detail[rows], answer), before=before)
+    if branch in _COMMAND_MENUS_08019658:
+        title, rows = _COMMAND_MENUS_08019658[branch][:2]
+        cells = detail[rows] if isinstance(rows, str) else rows
+        if rows == 'cli_080010cc':
+            cells = [(value, _PAGE_KEYS_080010CC[key]) for value, key in cells]
+        return Question('row', title, rows=tuple((int(row[0]), row[1]) for row in cells), before=before)
+    if branch in _COMMAND_MARKS_080AF768:
+        title, prompt = _COMMAND_MARKS_080AF768[branch][:2]
+        return Question('rows', detail[prompt], title, _named(detail['picker_rows_080af768']), before=before)
+    if branch in _COMMAND_CONFIRMS_080B00D8:
+        return Question('yes_no', detail[_COMMAND_CONFIRMS_080B00D8[branch][0]], before=before)
+    if branch in _COMMAND_AMOUNTS_080B1064:
+        prompt, low, high, _attr = _COMMAND_AMOUNTS_080B1064[branch]
+        highest = detail[high] if isinstance(high, str) else high
+        return Question('amount', detail[prompt], before=before, low=low, high=max(low, highest))
+    if branch in ('player_agrees_080b00d8', 'month_choice_080b00d8', *_DIPLOMACY_QUESTIONS_080A02C0):
+        return Question('yes_no', detail['cli_080b00d8'])
+    if branch == 'player_menu_080c6478' and stop == 0x080199F8:
+        rows = (*enumerate(detail['menu_080c6478']), (0xFFFF, '休養'))
+        return Question('row', 'コマンド', rows=rows, before=(_roving_banner_0801a508(state), detail['title_080c6478']))
+    if branch in ('player_menu_080c6478', 'player_picks_080c6478', 'council_seat_080c6478'):
+        text = {'player_picks_080c6478': '選択', 'council_seat_080c6478': '評定'}.get(branch) or detail['title_080c6478']
+        if stop == 0x0802C908:  # the attacks of a unit: the ROM shows its lines alone
+            text = 'コマンド'
+        return Question('row', text, rows=tuple(enumerate(detail['menu_080c6478'])), closed=tuple(detail.get('closed_080c6478', ())))
+    if branch in _PLAYER_LISTS:
+        text, rows, answer = _PLAYER_LISTS[branch]
+        return Question('rows' if branch == 'player_officers_080af768' else 'row', detail[text], rows=_named(detail[rows], answer))
+    if branch == 'player_amount_080b1064':
+        return Question('amount', detail['cli_080b1064'], low=detail['low_080b1064'], high=detail['high_080b1064'])
+    if branch == 'player_cell':
+        shown = (*detail['map_lines'], '', *detail['unit_lines'], '', *detail['offer_lines'])
+        return Question('cell', detail['cli_cell'], rows=((0xFFFE, 'セーブ・ロード'),) if detail['can_start'] else (), field=shown)
+    if branch == 'diplomacy_condition_menu_080c6478':
+        rows = _named(detail['condition_rows_080c6478'], 'choice' if 'choice' in dict(detail['condition_rows_080c6478'][0]) else None)
+        return Question('row', detail['cli_080a02c0'], '外交', rows, before=(detail['cli_0809d8f4'],) if detail.get('cli_0809d8f4') else ())
+    if branch == 'diplomacy_condition_amount_080b1064':
+        return Question('amount', detail['cli_080d716c'], low=1, high=max(1, detail['max_080b1064']))
+    if branch == 'diplomacy_condition_item_0801c5a4':
+        return Question('row', detail['cli_080f72d4'], '外交', _named(detail['item_rows_0801c5a4']))
+    raise ValueError(f'0x{stop:08X} asks {branch}, which the log does not know')
+
+
+def sure_of(detail: dict, row: int) -> Question | None:
+    """The yes or no ``0x080B0138`` that follows the choice of a row in the list of ``0x08065DDA``; its "no" asks for the row again."""
+    if str(detail.get('branch', '')) != 'month_pick_080af800':
+        return None
+    sentence = dict(detail['picker_rows_080af800'][row])['cli_080b0138']
+    return Question('yes_no', sentence) if sentence else None
 
 
 class SangokushiGame:
-    """Main game class - manages the complete game flow."""
+    """One console session: titles and games follow each other in the same memory."""
 
-    def __init__(self):
+    def __init__(self, play_log: PlayLog | None = None):
         self.state: Optional[GameState] = None
-        self.player_force_ids: list[int] = []  # Human-controlled forces
+        self.play_log = play_log  # written from the first month of a game to its end
+        self._log: PlayLog | None = None  # the same while a game runs
         self.running = True
-        self.turn_manager: Optional[TurnManager] = None
-        self.auto_diplomacy_input_provider = None
+        self._chosen_080c6478 = None  # the last page of the army editor and the line chosen there
+        self._window_0202261c = None, ''  # whose window of a city is on the screen, and its lines
+        self._watch_until = None  # the month up to which a world without a player runs without a question
 
     def run(self):
-        """Main entry point."""
+        """Main entry point: the cartridge is put in, then the title and the games follow each other."""
+        path = cartridge_save.SAVE_PATH
+        try:
+            cartridge_save.insert(cartridge_save.Cartridge(path))
+        except (OSError, ValueError) as wrong:
+            print(f"  {t('save.cartridge_unreadable', path=path, error=wrong)}")
+            return
         try:
             self._title_screen()
-            if not self.running:
-                return
-
-            while self.running:
-                self._main_turn_loop()
-                if self.state is not None and bool(
-                    getattr(self.state, "gba_strategic_com_paused_for_input", False)
-                ):
-                    return
-
         except KeyboardInterrupt:
             print(f"\n\n  {t('message.interrupted')}")
         except EOFError:
@@ -193,10 +438,28 @@ class SangokushiGame:
     # Title Screen & Setup
     # ================================================================
 
+    def _opening_08079f84(self):
+        """The lines of the opening before the title, painted in the pictures ``2`` and ``0x0E..0x1B`` of ``0x08285430``."""
+        print()
+        for key in (
+            "opening.1", "opening.2", "opening.3", "opening.4", "opening.5", "opening.6", "opening.7", "opening.8",
+            "opening.9", "opening.10", "opening.11", "opening.12", "opening.13", "opening.14", "opening.15",
+        ):
+            print("  " + t(key).replace("\n", "\n  "))
+
     def _title_screen(self):
-        """Display title screen and setup game."""
-        while self.running and self.state is None:
+        """The title root `0x08089C3C`; a game that is over comes back here (`0x0807F47E`).
+
+        Its rows work in the memory `self.state`, which stays when a row leads back here (`0x08089C5C`).
+        The language and the way out of the program are rows of the command line.
+        """
+        opening = True
+        self._enter_title_08089c3c()
+        while self.running:
             clear_screen()
+            if opening:
+                self._opening_08079f84()
+                opening = False
             print()
             print("  " + "=" * 50)
             print("  " + t("title.name").center(50))
@@ -207,11 +470,9 @@ class SangokushiGame:
             print("  " + t("title.disclaimer").center(50))
             print()
 
-            saves = list_saves()
-            options = [('new', t('menu.new_game'))]
-            if saves:
-                options.append(('load', t('menu.load_game')))
-            options.append(('language', f"{t('menu.language_multilingual')} ({t(f'language.{get_language()}')})"))
+            options = list(zip(('new', 'load', 'register'), map(rom_line, system_menu.title_rows_08089d98())))
+            options.append(('duels', t('title.duels')))
+            options.append(('language', f"{t('menu.language_multilingual')} ({t(LANGUAGE_NAMES[get_language()])})"))
             options.append(('quit', t('menu.quit')))
 
             choice = display_menu(t("menu.main"), options, show_back=False)
@@ -222,10 +483,45 @@ class SangokushiGame:
             if choice == 'language':
                 self._language_screen()
                 continue
-            if choice == 'load':
-                self._load_screen()
+            if choice == 'register':
+                self._registered_officers_0808458c()
                 continue
-            self._scenario_select()
+            if choice == 'duels':
+                self._single_combats_o6_5d18()
+                continue
+            self._watch_until = None
+            if self._load_screen() if choice == 'load' else self._new_game_08089c8e():
+                self._enter_title_08089c3c()
+
+    def _enter_title_08089c3c(self) -> None:
+        """The memory behind the title: that of the game that is over, or of a cold start, with the registered people of the cartridge."""
+        if self.state is None:
+            self.state = cartridge_save.boot_state()
+        else:
+            title_global_08089ad8(self.state, read_global_runtime_template_02013500())
+        cartridge_save.title_08089c3c(self.state)
+
+    def _registered_officers_0808458c(self) -> None:
+        """Row 2 of the title: the editor of the registered people; L and R held down on the way in remove all of them."""
+        picked = display_menu(rom_line('新武将を登録する'), [
+            ('0', t('register.open')), (str(registered_officers.CLEAR_KEYS), t('register.clear')),
+        ])
+        if picked == 'back':
+            return
+        with gba_player_console(self._answer_player_question):
+            registered_officers.registered_officers_0808458c(self.state, int(picked))
+        self._show_command_lines_080b1540({})
+
+    def _single_combats_o6_5d18(self) -> None:
+        """The row of the title that only the DOS version has. Its people live in a memory of their own; the word of the random numbers goes on."""
+        title, self.state = self.state, expansion_duels.hall_o1_0512(self.state)
+        try:
+            with gba_player_console(self._answer_player_question):
+                expansion_duels.single_combats_o6_5d18(self.state, title)
+            self._show_command_lines_080b1540({})
+        finally:
+            title.gba_rng_seed_word_020111bc = self.state.gba_rng_seed_word_020111bc
+            self.state = title
 
     def _language_screen(self):
         """Language selection screen."""
@@ -253,3990 +549,572 @@ class SangokushiGame:
                 index = -1
             if 0 <= index < len(options):
                 set_language(options[index][0])
-                if self.state is not None:
-                    apply_language_to_state(self.state)
                 display_message(t("message.language_changed"))
                 wait_for_key()
                 return
             print(f"  {t('menu.invalid_choice')}")
             wait_for_key()
 
-    def _scenario_select(self):
-        """Scenario selection screen."""
-        clear_screen()
-        print_header(t("scenario.select_header"))
+    def _new_game_08089c8e(self) -> bool:
+        """Row 0 of the title: the pages of a new game and the game itself; False when the player goes back to the title.
 
-        options = []
-        for sid in sorted(SCENARIOS.keys()):
-            sc = SCENARIOS[sid]
-            options.append((str(sid), f"{date_label(sc['year'], sc['month'])} - {scenario_title(sc)}"))
-
-        choice = display_menu(t("scenario.menu_title"), options, show_back=False)
-        scenario_id = int(choice)
-
-        # Build game state
-        self.state = build_scenario(scenario_id)
-        apply_language_to_state(self.state)
-        if hasattr(self.state, "set_merchant_first_month_normal_latch"):
-            self.state.set_merchant_first_month_normal_latch(True)
-        else:
-            self.state.runtime_flags_02013500 = int(getattr(self.state, "runtime_flags_02013500", 0)) | 0x40
-            if hasattr(self.state, "sync_runtime_flags_02013500_raw"):
-                self.state.sync_runtime_flags_02013500_raw()
-
-        self._game_options_select()
-
-        sc = SCENARIOS[scenario_id]
-        self._select_player_forces(scenario_id, sc)
-        self.turn_manager = TurnManager(
-            self.state,
-            self.player_force_ids,
-            notify_fn=self._notify_player,
-            successor_choice_provider=self._quarterly_successor_choice,
-            governor_choice_provider=self._quarterly_governor_choice,
-            monthly_special_choice_provider=self._monthly_special_choice,
-        )
-
-    def _game_options_select(self):
-        """Opening toggles: difficulty (普通/上级) and history mode (史实/假想).
-
-        Difficulty maps to gba_snapshot_summary_difficulty (0 normal, 2 advanced)
-        and biases annual economic/training settlement. History mode maps to
-        gba_scenario_history_mode (0 史实, 1 假想). The history-mode setter also
-        maps 假想 to 0x02013500 bit 0x10 and runs the GBA 0x0808937C scenario
-        random setup; annual processing uses the same mode to toggle the
-        scheduled-death gate when explicit lifespan data exists.
+        Before the scenario the player says whether the game has what only the DOS version has; the cartridge does not ask this.
         """
-        diff_options = [
-            ('0', t('setup.difficulty_normal')),
-            ('2', t('setup.difficulty_advanced')),
-        ]
-        diff_choice = display_menu(t('setup.difficulty_title'), diff_options, show_back=False)
-        self.state.gba_snapshot_summary_difficulty = int(diff_choice)
-
-        hist_options = [
-            ('0', t('setup.history_shijitsu')),
-            ('1', t('setup.history_kasou')),
-        ]
-        hist_choice = display_menu(t('setup.history_title'), hist_options, show_back=False)
-        configure_gba_scenario_history_mode_0808937c(self.state, int(hist_choice))
-
-    def _load_screen(self):
-        """Load game screen."""
-        saves = list_saves()
-        if not saves:
-            display_message(t("save.no_saves"))
+        expansion = display_menu(t('expansion.title'), [('off', t('expansion.off')), ('on', t('expansion.on'))])
+        if expansion == 'back':
+            return False
+        with gba_player_console(self._answer_player_question, self._held_keys_08018f74, self._month_begins_08062f34):
+            ready = new_game.new_game_08089820(self.state, expansion == 'on')
+        self._show_command_lines_080b1540({})
+        if not ready:
+            return False
+        self._log = self.play_log
+        while str((detail := self._resume_new_game_08089c9c()).get('branch', '')) == 'start_pending_080b156c':
+            display_rom_message(str(detail['prompt']))
             wait_for_key()
-            return
+            self.state.gba_start_confirm_080b156c = 0
+        self._run_command_loop_08019b4c(detail)
+        wait_for_key()
+        return True
 
-        print_header(t("save.load_header"))
-        options = [(str(slot), desc) for slot, desc in saves]
-        choice = display_menu(t("save.load_menu"), options)
-        if choice == 'back':
-            return
+    def _load_screen(self) -> bool:
+        """Row 1 of the title, `0x08089CBE`: the saved game goes on in the same main loop as a new one; False when nothing was loaded."""
+        with gba_player_console(self._answer_player_question, self._held_keys_08018f74, self._month_begins_08062f34):
+            loaded = system_menu.title_load_08089cbe(self.state)
+            if loaded:
+                self._log = self.play_log
+                detail = gba_loaded_game_resume_0807f4ac(self.state)
+        if not loaded:
+            if self._show_command_lines_080b1540({}):
+                wait_for_key()
+            return False
+        self._run_command_loop_08019b4c(detail)
+        wait_for_key()
+        return True
 
-        result = load_game(int(choice))
-        if result:
-            self.state, self.player_force_ids = result
-            apply_language_to_state(self.state)
-            self.turn_manager = TurnManager(
-                self.state,
-                self.player_force_ids,
-                notify_fn=self._notify_player,
-                successor_choice_provider=self._quarterly_successor_choice,
-                governor_choice_provider=self._quarterly_governor_choice,
-                monthly_special_choice_provider=self._monthly_special_choice,
+    def _read_amount_080b1064(self, label: str, low: int, high: int) -> int:
+        """Wait for a number between the limits; ``0x080B1064`` returns ``0xFFFF`` for the cancel key."""
+        back = '0' if low > 0 else 'b'
+        while True:
+            text = input(f"  {rom_line(label)} ({low}-{high}, {back}={t('menu.back')})> ").strip()
+            if text.lower() in (back, *_BACK_WORDS):
+                return 0xFFFF
+            if text.isdecimal() and int(text) < 10 ** len(str(high)) and low <= int(text) & 0xFFFF <= high:
+                return int(text) & 0xFFFF  # 0x080B0768 reckons the digits of the box in a halfword
+            print(f"  {t('prompt.amount_range', low=low, high=high)}")
+
+    def _resume_new_game_08089c9c(self) -> dict:
+        """Run the first month and the turns before the player's, with their sentences and questions."""
+        with gba_player_console(self._answer_player_question, self._held_keys_08018f74, self._month_begins_08062f34):
+            detail = gba_new_game_resume_08089c9c(self.state)
+        self._show_command_lines_080b1540({'cli_lines_08062ea0': detail.pop('cli_lines_08062ea0', ())})
+        return detail
+
+    def _show_command_lines_080b1540(self, detail: dict) -> int:
+        """Print what the native boxes said since the last question, each sentence once; the number of sentences."""
+        lines = shown_lines(self.state, detail)
+        for line in lines:
+            display_rom_message(str(line))
+        if self._log is not None:
+            self._log.hear(self.state, lines)
+        return len(lines)
+
+    def _pick_many_080af768(self, title: str, detail: dict, *, can_be_none: bool = False):
+        """Mark up to `limit_080af768` rows; a tuple of row numbers, or 0xFFFF and the marked rows for the cancel key.
+
+        Only a list of the expansion ``can_be_none``: 決定 is there without a mark.
+        """
+        header, rows = self._officer_table_080af594(detail['picker_rows_080af768'])
+        limit = detail['limit_080af768']
+        marked: list[int] = []
+        while True:
+            print(f"\n  {t('prompt.mark_rows', limit=limit)}")
+            picked = self._pick_row_080ae62c(
+                title, ['%s %s' % ('*' if index in marked else ' ', name) for index, name in enumerate(rows)],
+                header='  ' + header if header else '', done=can_be_none or bool(marked),
             )
-            display_message(t("save.load_success"))
-            wait_for_key()
-        else:
-            display_message(t("save.load_failed"))
-            wait_for_key()
-
-    def _notify_player(self, message: str):
-        """Display a notification to the player (callback for TurnManager)."""
-        display_message(message)
-        wait_for_key()
-
-    def _quarterly_successor_choice(self, state: GameState, force_id: int, candidate_ids: tuple[int, ...]) -> int:
-        del force_id
-        officers = [state.get_officer(officer_id) for officer_id in candidate_ids]
-        selected = display_officer_select(
-            [officer for officer in officers if officer is not None],
-            '请选择继承人',
-        )
-        if selected is None:
-            raise ValueError('GBA ruler succession selection cannot be cancelled')
-        return int(selected)
-
-    def _quarterly_governor_choice(self, state: GameState, city_id: int, candidate_ids: tuple[int, ...]) -> int:
-        city = state.get_city(city_id)
-        officers = [state.get_officer(officer_id) for officer_id in candidate_ids]
-        selected = display_officer_select(
-            [officer for officer in officers if officer is not None],
-            f'请选择{getattr(city, "name", city_id)}太守',
-        )
-        if selected is None:
-            raise ValueError('GBA governor replacement selection cannot be cancelled')
-        return int(selected)
-
-    def _monthly_special_choice(self, state: GameState, event_kind: str, prompt_key: str, context: dict) -> bool:
-        del state, event_kind, context
-        prompts = {
-            'cao_plan_0807b0e4': '是否推进徐庶相关计策？',
-            'liu_release_0807b74c': '是否同意徐庶离开？',
-            'first_visit_0807b984': '是否前往拜访诸葛亮？',
-            'first_visit_retry_0807bb48': '是否再次尝试拜访诸葛亮？',
-            'second_visit_0807bd48': '是否进行第二次拜访？',
-            'third_visit_0807bfa4': '是否进行第三次拜访？',
-            'march_choice_0807cd44': '是否按当前选择继续连环计事件？',
-            'claim_emperor_0807d71c': '是否称帝？',
-        }
-        if prompt_key not in prompts:
-            raise ValueError(f'unknown monthly special choice prompt: {prompt_key}')
-        return bool(confirm(prompts[prompt_key]))
-
-    def _get_season(self) -> str:
-        """Get current season name."""
-        m = self.state.current_month
-        if m in (1, 2, 3):
-            return t('date.season.spring')
-        elif m in (4, 5, 6):
-            return t('date.season.summer')
-        elif m in (7, 8, 9):
-            return t('date.season.autumn')
-        else:
-            return t('date.season.winter')
-
-    def _save_screen(self):
-        """Save game screen."""
-        print_header(t("turn.save"))
-        try:
-            slot = int(input(f"  {t('save.slot_prompt')}> "))
-            if 0 <= slot <= 9:
-                path = save_game(self.state, self.player_force_ids, slot)
-                display_message(t("save.success_path", path=path))
-            else:
-                display_message(t("save.invalid_slot"))
-        except (ValueError, EOFError):
-            display_message(t("save.cancelled"))
-        wait_for_key()
-
-    def _select_player_forces(self, scenario_id: int, scenario_meta: dict):
-        """Let player choose which force(s) to control."""
-        available = [force for force in self.state.forces if force.is_alive]
-
-        while True:
-            clear_screen()
-            title = scenario_title(scenario_meta)
-            print_header(t("scenario.header", scenario_id=scenario_id, title=title))
-            print(f"\n  {date_label(scenario_meta['year'], scenario_meta['month'])}")
-            print(f"  {title}")
-            print()
-            print(f"  [{t('scenario.appearing_forces')} / {t('force.select_header')}]")
-            print(f"  {t('force.select_instruction')}")
-            if self.player_force_ids:
-                names = "、".join(self.state.get_force(f).name for f in self.player_force_ids)
-                print(f"  {t('force.selected', names=names)}")
-            print()
-
-            for index, force in enumerate(available, 1):
-                force_name = str(force.name)
-                if int(force.id) in self.player_force_ids:
-                    force_name = f"{force_name} *"
-                ruler = self.state.get_officer(force.ruler_id)
-                ruler_name = ruler.name if ruler else '???'
-                print("    " + t(
-                    "scenario.force_line",
-                    force_id=index,
-                    force_name=force_name,
-                    ruler_name=ruler_name,
-                    city_count=len(force.cities),
-                    officer_count=len(force.officers),
-                ))
-            print(f"     0. {t('force.confirm_selection')}")
-
-            try:
-                choice = input(f"\n  {t('menu.choice_prompt')}> ").strip()
-                if choice == '0':
-                    if self.player_force_ids:
-                        break
-                    print(f"  {t('force.must_select')}")
-                    continue
-                idx = int(choice) - 1
-                if 0 <= idx < len(available):
-                    fid = int(available[idx].id)
-                    if fid in self.player_force_ids:
-                        self.player_force_ids.remove(fid)
-                    else:
-                        self.player_force_ids.append(fid)
-            except (ValueError, EOFError):
-                pass
-
-    # ================================================================
-    # Main Turn Loop
-    # ================================================================
-
-    def _main_turn_loop(self):
-        """One complete turn (one season = 3 months in original)."""
-        if self.state is None:
-            self.running = False
-            return
-
-        if self._handle_victory_if_any():
-            return
-
-        continuation_raw = getattr(self.state, "gba_game_loop_turn_continuation", None)
-        continuation = dict(continuation_raw) if isinstance(continuation_raw, dict) else None
-        if continuation is None:
-            if self.turn_manager is not None:
-                self.turn_manager.seed_monthly_merchants()
-
-            clear_screen()
-            display_season_header(self.state.current_year, self.state.current_month)
-
-            # Generate force turn order
-            force_order = self._generate_force_order()
-            force_index = 0
-        else:
-            if (
-                int(continuation.get("year", -1)) != int(self.state.current_year)
-                or int(continuation.get("month", -1)) != int(self.state.current_month)
-            ):
-                raise ValueError("game-loop strategic continuation month does not match current state")
-            force_order = [int(force_id) for force_id in tuple(continuation.get("force_order", ()))]
-            force_index = int(continuation.get("force_index", -1))
-            if not (0 <= force_index < len(force_order)):
-                raise ValueError("game-loop strategic continuation force index is invalid")
-
-        # Process each force
-        while force_index < len(force_order):
-            force_id = int(force_order[force_index])
-            force = self.state.get_force(force_id)
-            if force is None or not force.is_alive:
-                force_index += 1
-                continue
-
-            self.state.active_force_id = force_id
-
-            if force_id in self.player_force_ids:
-                self._human_turn(force)
-            else:
-                history = self._com_turn(force)
-                if any(bool(dict(row).get("paused_for_input", False)) for row in list(history or [])):
-                    self.state.gba_game_loop_turn_continuation = {
-                        "phase": "com_wait_auto_diplomacy",
-                        "year": int(self.state.current_year),
-                        "month": int(self.state.current_month),
-                        "force_order": tuple(int(fid) for fid in force_order),
-                        "force_index": int(force_index),
-                        "force_id": int(force_id),
-                    }
-                    return
-
-            if not self.running:
-                return
-            if self._handle_victory_if_any():
-                return
-            force_index += 1
-
-        self.state.gba_game_loop_turn_continuation = None
-
-        # GBA 0x08062EA0 advances the date before its month/quarter tail.
-        self.state.advance_month()
-
-        # End of turn processing
-        self._end_of_turn()
-
-        if self._handle_victory_if_any():
-            return
-
-    def _generate_force_order(self) -> list[int]:
-        """Generate force action order (ROM: CE:SET_TURNTBL).
-
-        Delegate to TurnManager's ROM-traced ordering to avoid diverging logic.
-        """
-        if self.turn_manager is not None:
-            return self.turn_manager._generate_force_order()
-
-        # Fallback: should not happen in normal flow, but keep the game loop alive.
-        alive = [f.id for f in self.state.forces if f.is_alive]
-        alive.sort()
-        return alive
-
-    # ================================================================
-    # Human Player Turn
-    # ================================================================
-
-    def _human_turn(self, force: Force):
-        """Process a human player's turn."""
-        while True:
-            if not self.running or self._handle_victory_if_any():
-                return
-
-            clear_screen()
-            display_season_header(self.state.current_year, self.state.current_month)
-            print(f"  {t('turn.current_force', force_name=force.name)}")
-            print(f"  {t('turn.city_officer_count', city_count=len(force.cities), officer_count=len(force.officers))}")
-            remaining_days = max(0, 30 - getattr(force, 'turn_days_used', 0))
-            print(f"  {t('turn.remaining_time', remaining_days=remaining_days)}")
-
-            choice = display_menu(t("turn.main_menu", force_name=force.name), [
-                ('map', t('turn.map')),
-                ('city', t('turn.city')),
-                ('info', t('turn.info')),
-                ('save', t('turn.save')),
-                ('end', t('turn.end')),
-            ])
-
-            if choice == 'back' or choice == 'end':
-                if confirm(t("confirm.end_turn")):
-                    break
-            elif choice == 'map':
-                self._show_map()
-            elif choice == 'city':
-                self._city_management(force)
-            elif choice == 'info':
-                self._info_screen(force)
-            elif choice == 'save':
-                self._save_screen()
-
-            if not self.running or self._handle_victory_if_any():
-                return
-
-    def _show_map(self):
-        """Display strategic map."""
-        clear_screen()
-        display_strategic_map(self.state.cities, self.state.forces)
-        wait_for_key()
-
-    def _city_management(self, force: Force):
-        """City selection and command execution."""
-        while True:
-            if not self.running or self._handle_victory_if_any():
-                return
-
-            force_cities = [self.state.get_city(cid) for cid in force.cities]
-            force_cities = [c for c in force_cities if c is not None]
-
-            if not force_cities:
-                display_message(t("message.no_manageable_cities"))
-                return
-
-            city_id = display_city_select(force_cities, t("select.manage_city"), self.state)
-            if city_id is None:
-                return
-
-            self._manage_city(force, city_id)
-            if not self.running or self._handle_victory_if_any():
-                return
-
-    def _manage_city(self, force: Force, city_id: int):
-        """Manage a single city - execute commands."""
-        city = self.state.get_city(city_id)
-        if city is None:
-            return
-
-        while True:
-            if not self.running or self._handle_victory_if_any():
-                return
-
-            clear_screen()
-            officers = self.state.get_city_officers(city_id)
-            remaining_days = max(0, 30 - getattr(force, 'turn_days_used', 0))
-            display_city_info(city, officers, force.name, force_remaining_days=remaining_days)
-
-            choice = display_menu(t("city.command_title", city_name=city.name), [
-                ('domestic', t('menu.domestic')),
-                ('personnel', t('menu.personnel')),
-                ('military', t('menu.military')),
-                ('diplomacy', t('menu.diplomacy')),
-                ('strategy', t('menu.strategy')),
-                ('advice_visit', t('menu.advice_visit')),
-                ('ruler', t('menu.ruler')),
-            ])
-
-            if choice == 'back':
-                return
-            elif choice == 'domestic':
-                self._domestic_commands(force, city, officers)
-            elif choice == 'personnel':
-                self._personnel_commands(force, city, officers)
-            elif choice == 'military':
-                self._military_commands(force, city, officers)
-            elif choice == 'diplomacy':
-                self._diplomacy_commands(force, city, officers)
-            elif choice == 'strategy':
-                self._strategy_commands(force, city, officers)
-            elif choice == 'advice_visit':
-                self._advice_visit_commands(force, city, officers)
-            elif choice == 'ruler':
-                self._ruler_commands(force, city, officers)
-
-            if not self.running or self._handle_victory_if_any():
-                return
-
-    # --- Advice / Visit ---
-    def _localized_advice_message(self, result: dict, city: City) -> str:
-        reasons = tuple(result.get("observed_reasons", ()) or ())
-        reason = str(reasons[0]) if reasons else ""
-        city_name = str(getattr(city, "name", ""))
-        if reason and reason != "fallback":
-            return t(f"advice.{reason}", city_name=city_name)
-        selected = int(result.get("selected_message_index_shell", 0) or 0)
-        primary_count = int(result.get("primary_count", 9) or 9)
-        fallback_index = max(0, selected - primary_count) % 7
-        return t(f"advice.fallback.{fallback_index}", city_name=city_name)
-
-    def _visit_mode_label(self, mode: int) -> str:
-        return t(f"visit.mode.{int(mode)}")
-
-    def _visit_npc_name(self, mode: int) -> str:
-        return t(f"visit.npc.{int(mode)}")
-
-    def _visit_item_name(self, mode: int) -> str:
-        key = f"visit.item.{int(mode)}"
-        value = t(key)
-        return value if value != key else t("visit.item.generic")
-
-    def _localized_visit_message(self, result: dict, city: City) -> str:
-        mode = int(result.get("mode", -1))
-        if mode < 0 or mode > 7:
-            return t("visit.invalid_target")
-        if not bool(result.get("success", False)):
-            if bool(result.get("native_visit_monthly_gate_pending", True)) is False:
-                return t("visit.already_done")
-            return t("message.no_visit_result")
-
-        apply_result = result.get("apply_result", {})
-        if not isinstance(apply_result, dict):
-            apply_result = {}
-        before = apply_result.get("before", {})
-        after = apply_result.get("after", {})
-        if not isinstance(before, dict):
-            before = {}
-        if not isinstance(after, dict):
-            after = {}
-
-        visitor = self._visit_npc_name(mode)
-        target = str(apply_result.get("target_officer_name", "") or t("label.officers"))
-        effect = str(apply_result.get("effect", ""))
-        if effect == "item_reward":
-            return t("visit.item_reward", visitor=visitor, target=target, item=self._visit_item_name(mode))
-        if effect == "item_already_owned":
-            return t("visit.item_already_owned", visitor=visitor, item=self._visit_item_name(mode))
-        if effect == "ability_grant":
-            message = t("visit.ability_grant", visitor=visitor, target=target)
-            attr = next((name for name in ("leadership", "martial", "intelligence", "politics", "charm") if name in before), "")
-            if attr:
-                label_key = {
-                    "leadership": "label.leadership",
-                    "martial": "label.martial",
-                    "intelligence": "label.intelligence",
-                    "politics": "label.politics",
-                    "charm": "label.charm",
-                }[attr]
-                message += " " + t("visit.ability_detail", attr=t(label_key), before=before.get(attr), after=after.get(attr))
-            return message
-        if effect == "longevity":
-            message = t("visit.longevity", visitor=visitor, target=target)
-            if "death_year" in before:
-                message += " " + t("visit.death_year_detail", before=before.get("death_year"), after=after.get("death_year"))
-            return message
-        if effect == "technology_boost":
-            message = t("visit.technology_boost", visitor=visitor, city_name=city.name)
-            if "tech" in before:
-                message += " " + t("visit.tech_detail", before=before.get("tech"), after=after.get("tech"))
-            return message
-        return t("visit.generic", visitor=visitor)
-
-    def _advice_visit_commands(self, force: Force, city: City, officers: list):
-        """GBA 助言 / 訪問 surface."""
-        choice = display_menu(t("advice_visit.title", city_name=city.name), [
-            ('advice', t('advice.title')),
-            ('visit', t('visit.title')),
-        ])
-        if choice == 'back':
-            return
-        clear_screen()
-        if choice == 'advice':
-            print_header(t('advice.title'))
-            result = cmd_gba_advice(self.state, force, city)
-            message = self._localized_advice_message(result, city) if isinstance(result, dict) else t("message.no_advice")
-            speaker_name = str(result.get('speaker_name', '') or '')
-            if speaker_name:
-                message = f"{speaker_name}: {message}"
-            display_message(message)
-        elif choice == 'visit':
-            modes = gba_visit_modes()
-            mode_choice = display_menu(t('visit.select_target'), [(str(m['mode']), self._visit_mode_label(int(m['mode']))) for m in modes])
-            if mode_choice == 'back':
-                return
-            result = cmd_gba_visit_preview(self.state, force, city, int(mode_choice))
-            display_message(self._localized_visit_message(result, city) if isinstance(result, dict) else t("message.no_visit_result"))
-        wait_for_key()
-
-    # --- Ruler / appointment ---
-    def _ruler_commands(self, force: Force, city: City, officers: list):
-        """GBA 君主 command surface: 任命 city-cache shell and 本国 / 属領 guard."""
-        snap = gba_city_role_snapshot(self.state, force, city)
-        unassigned = f"({t('label.unassigned')})"
-        advisor = str(snap.get('advisor_name') or unassigned)
-        chamberlain = str(snap.get('chamberlain_name') or unassigned)
-        governor = str(snap.get('governor_name') or unassigned)
-        for old in ('(未任命)', '未任命'):
-            advisor = advisor.replace(old, unassigned)
-            chamberlain = chamberlain.replace(old, unassigned)
-            governor = governor.replace(old, unassigned)
-        ruler_tag = t('label.home_city') if bool(snap.get('is_force_head_officer_city', False)) else t('label.subject_city')
-        delegate_name = t('label.delegated') if int(snap.get('delegate_type', 0) or 0) else t('label.direct')
-
-        choice = display_menu(t("ruler.title", city_name=city.name, scope=ruler_tag, delegate=delegate_name), [
-            ('advisor', t('ruler.appoint_advisor', name=advisor)),
-            ('chamberlain', t('ruler.appoint_chamberlain', name=chamberlain)),
-            ('governor', t('ruler.appoint_governor', name=governor)),
-            ('clear_advisor', t('ruler.clear_advisor')),
-            ('clear_chamberlain', t('ruler.clear_chamberlain')),
-            ('clear_governor', t('ruler.clear_governor')),
-            ('dispose_resign', t('ruler.dispose_resign')),
-            ('dispose_dismiss', t('ruler.dispose_dismiss')),
-            ('dispose_confiscate', t('ruler.dispose_confiscate')),
-            ('delegate_on', t('ruler.delegate_on')),
-            ('delegate_off', t('ruler.delegate_off')),
-            ('delegate_all_on', t('ruler.delegate_all_on')),
-            ('delegate_all_off', t('ruler.delegate_all_off')),
-            ('wander_diag', t('ruler.wander_preview')),
-            ('wander_apply', t('ruler.wander_apply')),
-            ('wander_flag_raise', t('ruler.flag_raise')),
-        ])
-        if choice == 'back':
-            return
-
-        if choice == 'diag':
-            clear_screen()
-            print_header(t('ruler.diagnosis'))
-            for key in ('city_name', 'advisor_id', 'advisor_name', 'chamberlain_id', 'chamberlain_name', 'governor_id', 'governor_name', 'valid_head_officer_city_id', 'is_force_head_officer_city', 'delegate_type', 'delegate_name'):
-                print(f"  {key}: {snap.get(key)}")
-            wait_for_key()
-            return
-
-        if choice == 'wander_diag':
-            display_message(cmd_gba_wander_preview(self.state, force))
-            wait_for_key()
-            return
-        if choice == 'wander_apply':
-            if confirm(t('confirm.wander')):
-                result = cmd_gba_wander_apply(self.state, force)
-                display_message(str(result.get('message', t('message.wander_done'))))
-            wait_for_key()
-            return
-        if choice == 'wander_flag_raise':
-            result = cmd_gba_wander_flag_raise_apply(self.state, force)
-            display_message(str(result.get('message', t('message.flag_raise_done'))))
-            wait_for_key()
-            return
-        if choice == 'delegate_on':
-            display_message(cmd_gba_set_city_delegation(self.state, force, city, 1))
-            wait_for_key()
-            return
-        if choice == 'delegate_off':
-            display_message(cmd_gba_set_city_delegation(self.state, force, city, 0))
-            wait_for_key()
-            return
-        if choice == 'delegate_all_on':
-            display_message(cmd_gba_set_all_subject_delegation(self.state, force, 1))
-            wait_for_key()
-            return
-        if choice == 'delegate_all_off':
-            display_message(cmd_gba_set_all_subject_delegation(self.state, force, 0))
-            wait_for_key()
-            return
-        if choice == 'clear_advisor':
-            display_message(cmd_gba_clear_city_cache_role(self.state, city, GBA_RULER_OFFICE_CODE_ADVISOR))
-            wait_for_key()
-            return
-        if choice == 'clear_chamberlain':
-            display_message(cmd_gba_clear_city_cache_role(self.state, city, GBA_RULER_OFFICE_CODE_CHAMBERLAIN))
-            wait_for_key()
-            return
-        if choice == 'clear_governor':
-            display_message(cmd_gba_clear_governor(self.state, city))
-            wait_for_key()
-            return
-
-        if choice in ('dispose_resign', 'dispose_dismiss', 'dispose_confiscate'):
-            require_item = choice == 'dispose_confiscate'
-            targets = gba_disposal_candidates(self.state, force, city, require_item=require_item)
-            if not targets:
-                display_message(t('message.no_dispose_targets') if not require_item else t('message.no_confiscate_targets'))
-                wait_for_key()
-                return
-            tid = display_officer_select(targets, t('select.dispose_target'))
-            if tid is None:
-                return
-            target = self.state.get_officer(tid)
-            if target is None:
-                return
-            if choice == 'dispose_resign':
-                msg = cmd_gba_dispose_resign_office(self.state, force, city, target)
-            elif choice == 'dispose_dismiss':
-                if not confirm(t('confirm.dismiss_officer', officer_name=target.name)):
-                    return
-                msg = cmd_gba_dispose_dismiss(self.state, force, city, target)
-            else:
-                msg = cmd_gba_dispose_confiscate_item(self.state, force, city, target)
-            display_message(msg)
-            wait_for_key()
-            return
-
-        candidates = gba_appointable_city_officers(self.state, force, city)
-        if not candidates:
-            display_message(t('message.no_appoint_targets'))
-            wait_for_key()
-            return
-        oid = display_officer_select(candidates, t('select.appoint_target'))
-        if oid is None:
-            return
-        officer = self.state.get_officer(oid)
-        if officer is None:
-            return
-
-        if choice == 'advisor':
-            msg = cmd_gba_appoint_advisor(self.state, force, city, officer)
-        elif choice == 'chamberlain':
-            msg = cmd_gba_appoint_chamberlain(self.state, force, city, officer)
-        elif choice == 'governor':
-            msg = cmd_gba_appoint_governor(self.state, force, city, officer)
-        else:
-            return
-        display_message(msg)
-        wait_for_key()
-
-    # --- Domestic ---
-
-    def _prompt_domestic_param(self, force: Force, city: City, officer: Officer, cmd_type: int) -> Optional[int]:
-        """Prompt quantity for BUILD weapons (弩/强弩/连弩).
-
-        Must mirror constraints used inside the xbow manufacture commands:
-        - 上限由：效率(eff)、剩余天数(至少留 1 天)、预算(城金/2)、库存剩余容量(room) 共同决定。
-        - 默认值来自城市 work +$47（无效时回落到 20）。
-
-        NOTE: 弩类库存按“百”为单位。
-        """
-        if cmd_type not in (0, 1, 2):
-            return None
-
-        name_map = {0: t("label.crossbow"), 1: t("label.strong_crossbow"), 2: t("label.auto_crossbow")}
-        cur_map = {0: int(city.crossbows), 1: int(city.strong_crossbows), 2: int(city.auto_crossbows)}
-        cap_map = {0: CITY_CROSSBOWS_MAX, 1: CITY_STRONG_CROSSBOWS_MAX, 2: CITY_AUTO_CROSSBOWS_MAX}
-
-        item_name = name_map[cmd_type]
-        cur = cur_map[cmd_type]
-        cap = cap_map[cmd_type]
-
-        eff = get_domestic_effectiveness(city, cmd_type)
-        base = get_domestic_base(city)
-        pol = int(getattr(officer, 'politics', 0))
-        if eff <= 0:
-            print(f"  {t('domestic.tech_too_low', base=base)}")
-            return None
-
-        remaining = max(0, FORCE_TURN_DAYS_MAX - getattr(force, 'turn_days_used', 0))
-        max_param_time = max(0, remaining - 1)
-        if max_param_time <= 0:
-            return None
-
-        unit_cost = get_domestic_effect_amount(city, officer, cmd_type)
-        budget = city.gold // 2
-        if unit_cost <= 0:
-            max_param_cost = eff
-        else:
-            max_param_cost = budget // unit_cost
-
-        room = max(0, cap - cur)
-        max_param_inv = room
-
-        max_param = min(eff, max_param_time, max_param_cost, max_param_inv)
-        if max_param <= 0:
-            return None
-
-        cache = int(getattr(city, "domestic_param_cache", 20) or 20)
-        if cache <= 0:
-            cache = 20
-        default_param = min(clamp(cache, 1, max_param), max_param)
-
-        print(f"  {t('domestic.factor_line', base=base, politics=pol)}")
-        print(f"  {t('domestic.target_build', item=item_name, current=cur, cap=cap)}")
-        print(f"  {t('domestic.eff_limit', value=eff)}")
-        print(f"  {t('domestic.time_limit', limit=max_param_time, remaining=remaining)}")
-        if unit_cost <= 0:
-            print(f"  {t('domestic.budget_unlimited', unit_cost=unit_cost, budget=budget)}")
-        else:
-            print(f"  {t('domestic.budget_limit', limit=max_param_cost, budget=budget, unit_cost=unit_cost)}")
-        print(f"  {t('domestic.stock_limit', limit=max_param_inv, room=room)}")
-        print(f"  {t('domestic.final_limit', value=max_param)}")
-        print(f"  {t('domestic.param_help')}")
-
-        while True:
-            raw = input(f"  {t('prompt.range_default_cancel', label=t('label.quantity'), max=max_param, default=default_param)}> ").strip()
-            if raw == "":
-                return default_param
-            try:
-                val = int(raw)
-            except ValueError:
-                print(f"  {t('message.enter_number')}")
-                continue
-            if val == 0:
-                return None
-            if 1 <= val <= max_param:
-                return val
-            print(f"  {t('message.range_or_cancel', max=max_param)}")
-
-
-    def _prompt_merchant_qty(self, city: City, kind: int) -> Optional[int]:
-        """Prompt quantity for one GBA merchant command using the exact constraint shell."""
-        cons = get_merchant_constraints(city, kind)
-        if not bool(cons.get('available', False)):
-            return None
-        max_qty = int(cons.get('max_qty', 0) or 0)
-        if max_qty <= 0:
-            return None
-
-        if kind == MERCHANT_SELL_RICE:
-            title = t('label.sell_rice')
-            extra = t('merchant.extra.sell_rice', rate=int(cons['rate']), food=city.food, quota=int(cons['quota']))
-        elif kind == MERCHANT_BUY_RICE:
-            title = t('label.buy_rice')
-            extra = t('merchant.extra.buy_rice', rate=int(cons['rate']), gold=city.gold, quota=int(cons['quota']))
-        elif kind == MERCHANT_BUY_XBOW:
-            title = t('label.crossbow')
-            extra = t('merchant.extra.buy_item', price=int(cons['price']), stock=f"{city.crossbows}/{CITY_CROSSBOWS_MAX}", quota=int(cons['quota']))
-        elif kind == MERCHANT_BUY_STRONG_XBOW:
-            title = t('label.strong_crossbow')
-            extra = t('merchant.extra.buy_item', price=int(cons['price']), stock=f"{city.strong_crossbows}/{CITY_STRONG_CROSSBOWS_MAX}", quota=int(cons['quota']))
-        else:
-            title = t('label.war_horses')
-            extra = t('merchant.extra.buy_item', price=int(cons['price']), stock=city.horses, quota=int(cons['quota']))
-
-        print(f"  {title}: {extra}")
-        if bool(cons.get('unlimited', False)):
-            print(f"  {t('merchant.unlimited_quota')}")
-        print(f"  {t('label.max_input')}: {max_qty}")
-        default_qty = min(max_qty, max(1, min(100, max_qty)))
-        while True:
-            raw = input(f"  {t('prompt.range_default_cancel', label=t('label.quantity'), max=max_qty, default=default_qty)}> ").strip()
-            if raw == '':
-                return default_qty
-            try:
-                val = int(raw)
-            except ValueError:
-                print(f"  {t('message.enter_number')}")
-                continue
-            if val == 0:
-                return None
-            if 1 <= val <= max_qty:
-                return val
-            print(f"  {t('message.range_or_cancel', max=max_qty)}")
-
-
-    def _prompt_gba_transfer_payload(self, src_city: City, dst_city: City) -> dict:
-        """Prompt the modeled GBA 0x0200EA94 transfer packet fields."""
-        max_packet = gba_transfer_packet_max(self.state, src_city, dst_city)
-        src_name = self._battle_display_name(getattr(src_city, 'name', ''), unknown_key="label.unknown_city")
-        dst_name = self._battle_display_name(getattr(dst_city, 'name', ''), unknown_key="label.unknown_city")
-        print(f"  [{t('transfer.title')}]")
-        print(f"  {src_name} -> {dst_name}")
-        print(f"  {t('transfer.note')}")
-        fields = (
-            ('gold', t('label.gold')), ('food', t('label.food')), ('soldiers', t('transfer.soldiers_hundred')),
-            ('crossbow', t('label.crossbow')), ('strong', t('label.strong_crossbow')), ('horse', t('label.war_horses')),
-            ('repeat', t('label.auto_crossbow')), ('catapult', t('label.catapult')), ('ram', t('label.ram')),
-        )
-        payload = {}
-        for key, label in fields:
-            max_v = max(0, int(max_packet.get(key, 0) or 0))
-            if max_v <= 0:
-                payload[key] = 0
-                continue
-            while True:
-                raw = input(f"  {t('prompt.zero_to_max', label=label, max=max_v)}> " ).strip()
-                if raw == '':
-                    payload[key] = 0
-                    break
-                try:
-                    val = int(raw)
-                except ValueError:
-                    print(f"  {t('message.enter_number')}")
-                    continue
-                if 0 <= val <= max_v:
-                    payload[key] = val
-                    break
-                print(f"  {t('message.zero_to_max', max=max_v)}")
-        payload['byte10'] = int(max_packet.get('byte10', 0) or 0)
-        payload['byte11'] = int(max_packet.get('byte11', 0) or 0)
-        return payload
-
-
-    def _prompt_manufacture_qty(self, city: City, officer: Officer, choice: int) -> Optional[int]:
-        """Prompt quantity for one GBA 製造 command using the traced constraint shell."""
-        cons = get_manufacture_constraints(city, choice, officer)
-        if not bool(cons.get('available', False)):
-            return None
-        choice_name = str(cons.get('choice_name', '?'))
-        if bool(cons.get('is_fixed_qty', False)):
-            months = int(cons.get('months', 0) or 0)
-            total_cost = int(cons.get('total_gold_cost', 0) or 0)
-            print(f"  {t('manufacture.fixed_qty', item=choice_name, cost=total_cost, months=months)}")
-            return 1
-
-        max_qty = int(cons.get('max_qty', 0) or 0)
-        if max_qty <= 0:
-            return None
-        unit_cost = int(cons.get('unit_cost', 0) or 0)
-        cap = int(cons.get('capacity_per_month', 0) or 0)
-        room = int(cons.get('stock_room', 0) or 0)
-        default_qty = int(cons.get('default_qty', 0) or 0)
-        default_months = get_manufacture_months(city, choice, default_qty) if default_qty > 0 else 0
-        print(f"  {t('manufacture.capacity_line', item=choice_name, capacity=cap, cost=unit_cost, room=room, max=max_qty)}")
-        if default_qty > 0:
-            print(f"  {t('manufacture.default_line', qty=default_qty, months=default_months)}")
-        while True:
-            raw = input(f"  {t('prompt.range_default_cancel', label=t('label.quantity'), max=max_qty, default=default_qty)}> " ).strip()
-            if raw == '':
-                return default_qty if default_qty > 0 else None
-            try:
-                qty = int(raw)
-            except ValueError:
-                print(f"  {t('message.enter_number')}")
-                continue
-            if qty == 0:
-                return None
-            if 1 <= qty <= max_qty:
-                return qty
-            print(f"  {t('message.range_or_cancel', max=max_qty)}")
-
-
-    def _merchant_commands(self, force: Force, city: City, officers: list):
-        choice = display_menu(t('menu.market'), [
-            ('sell_rice', t('merchant.sell_rice_option', rate=getattr(city, "rice_sell_rate", 0), quota=getattr(city, "rice_sell_quota", 0))),
-            ('buy_rice', t('merchant.buy_rice_option', rate=getattr(city, "rice_buy_rate", 0), quota=getattr(city, "rice_buy_quota", 0))),
-            ('buy_xbow', t('merchant.buy_item_option', item=t('label.crossbow'), price=getattr(city, "xbow_price", 0), quota=getattr(city, "xbow_quota", 0))),
-            ('buy_sxbow', t('merchant.buy_item_option', item=t('label.strong_crossbow'), price=getattr(city, "strong_xbow_price", 0), quota=getattr(city, "strong_xbow_quota", 0))),
-            ('buy_horse', t('merchant.buy_item_option', item=t('label.war_horses'), price=getattr(city, "horse_price", 0), quota=getattr(city, "horse_quota", 0))),
-        ])
-
-        if choice == 'back':
-            return
-
-        available = [o for o in officers if not getattr(o, 'has_acted', False)]
-        if not available:
-            display_message(t('message.no_available_officers'))
-            wait_for_key()
-            return
-        oid = display_officer_select(available, t('select.execute_officer'))
-        if oid is None:
-            return
-        officer = self.state.get_officer(oid)
-
-        qty = None
-        msg = ''
-        if choice == 'sell_rice':
-            qty = self._prompt_merchant_qty(city, MERCHANT_SELL_RICE)
-            if qty is None:
-                display_message(t('message.cancelled'))
-                wait_for_key()
-                return
-            msg = cmd_sell_rice(self.state, city, officer, qty)
-        elif choice == 'buy_rice':
-            qty = self._prompt_merchant_qty(city, MERCHANT_BUY_RICE)
-            if qty is None:
-                display_message(t('message.cancelled'))
-                wait_for_key()
-                return
-            msg = cmd_buy_rice(self.state, city, officer, qty)
-        elif choice == 'buy_xbow':
-            qty = self._prompt_merchant_qty(city, MERCHANT_BUY_XBOW)
-            if qty is None:
-                display_message(t('message.cancelled'))
-                wait_for_key()
-                return
-            msg = cmd_buy_crossbows(self.state, city, officer, qty, strong=False)
-        elif choice == 'buy_sxbow':
-            qty = self._prompt_merchant_qty(city, MERCHANT_BUY_STRONG_XBOW)
-            if qty is None:
-                display_message(t('message.cancelled'))
-                wait_for_key()
-                return
-            msg = cmd_buy_crossbows(self.state, city, officer, qty, strong=True)
-        elif choice == 'buy_horse':
-            qty = self._prompt_merchant_qty(city, MERCHANT_BUY_HORSE)
-            if qty is None:
-                display_message(t('message.cancelled'))
-                wait_for_key()
-                return
-            msg = cmd_buy_horses(self.state, city, officer, qty)
-        else:
-            return
-
-        display_message(msg)
-        wait_for_key()
-
-    def _domestic_commands(self, force: Force, city: City, officers: list):
-        # BUILD weapons (manual: Staff -> Build). For now we surface it here.
-        choice = display_menu(t("menu.domestic"), [
-            ('city', t('menu.city_policy')),
-            ('market', f"{t('menu.market')} ({t('label.sell_rice')}/{t('label.buy_rice')}/{t('label.crossbow')}/{t('label.strong_crossbow')}/{t('label.war_horses')})"),
-            ('xbow', f"{t('menu.manufacture')} {t('label.crossbow')} ({city.crossbows}/{CITY_CROSSBOWS_MAX})"),
-            ('sxbow', f"{t('menu.manufacture')} {t('label.strong_crossbow')} ({city.strong_crossbows}/{CITY_STRONG_CROSSBOWS_MAX})"),
-            ('abow', f"{t('menu.manufacture')} {t('label.auto_crossbow')} ({city.auto_crossbows}/{CITY_AUTO_CROSSBOWS_MAX})"),
-            ('ram', f"{t('menu.manufacture')} {t('label.ram')} ({city.battering_rams}/{CITY_RAM_MAX})"),
-            ('catapult', f"{t('menu.manufacture')} {t('label.catapult')} ({city.catapults}/{CITY_CATAPULT_MAX})"),
-            ('give', f"{t('menu.relief')} ({t('label.loyalty')} 80 max, {t('label.current')} {city.loyalty_people}/80)"),
-        ])
-
-        if choice == 'back':
-            return
-        if choice == 'city':
-            self._city_policy_menu(force, city)
-            return
-        if choice == 'market':
-            self._merchant_commands(force, city, officers)
-            return
-
-        # Select officer
-        available = [o for o in officers if not getattr(o, 'has_acted', False)]
-        if not available:
-            display_message(t("message.no_available_officers"))
-            wait_for_key()
-            return
-
-        oid = display_officer_select(available, t("select.execute_officer"))
-        if oid is None:
-            return
-        officer = self.state.get_officer(oid)
-
-        if choice == 'xbow':
-            param = None
-            eff = get_domestic_effectiveness(city, 0)
-            remaining = max(0, FORCE_TURN_DAYS_MAX - getattr(force, 'turn_days_used', 0))
-            if eff > 0 and remaining > 1:
-                param = self._prompt_domestic_param(force, city, officer, cmd_type=0)
-                if param is None:
-                    display_message(t("message.cancelled"))
-                    wait_for_key()
-                    return
-            msg = cmd_build_xbow(self.state, city, officer, param=param)
-        elif choice == 'sxbow':
-            param = None
-            eff = get_domestic_effectiveness(city, 1)
-            remaining = max(0, FORCE_TURN_DAYS_MAX - getattr(force, 'turn_days_used', 0))
-            if eff > 0 and remaining > 1:
-                param = self._prompt_domestic_param(force, city, officer, cmd_type=1)
-                if param is None:
-                    display_message(t("message.cancelled"))
-                    wait_for_key()
-                    return
-            msg = cmd_build_strong_xbow(self.state, city, officer, param=param)
-        elif choice == 'abow':
-            param = None
-            eff = get_domestic_effectiveness(city, 2)
-            remaining = max(0, FORCE_TURN_DAYS_MAX - getattr(force, 'turn_days_used', 0))
-            if eff > 0 and remaining > 1:
-                param = self._prompt_domestic_param(force, city, officer, cmd_type=2)
-                if param is None:
-                    display_message(t("message.cancelled"))
-                    wait_for_key()
-                    return
-            msg = cmd_build_auto_xbow(self.state, city, officer, param=param)
-        elif choice == 'ram':
-            msg = cmd_fortify(self.state, city, officer)
-        elif choice == 'catapult':
-            msg = cmd_build_catapult(self.state, city, officer)
-        elif choice == 'give':
-            max_amt = min(max(0, int(getattr(city, 'food', 0))), 1000)
-            if max_amt <= 0:
-                display_message(t("message.food_insufficient_relief"))
-                wait_for_key()
-                return
-            default_amt = min(max_amt, 100)
-            while True:
-                raw = input(f"  {t('prompt.range_default_cancel', label=t('menu.relief'), max=max_amt, default=default_amt)}> ").strip()
-                if raw == '':
-                    amt = default_amt
-                    break
-                try:
-                    amt = int(raw)
-                except ValueError:
-                    print(f"  {t('message.enter_number')}")
-                    continue
-                if amt == 0:
-                    return
-                if 1 <= amt <= max_amt:
-                    break
-                print(f"  {t('message.range_or_cancel', max=max_amt)}")
-            msg = cmd_give_food(self.state, city, officer, amt)
-        else:
-            return
-
-        display_message(msg)
-        wait_for_key()
-
-    # --- Personnel ---
-
-    def _city_policy_menu(self, force: Force, city: City) -> None:
-        """CITY command: configure persistent city tasks (开发/治水/商业/技术)."""
-        from ..data.structures import (
-            CityPolicyTask,
-            CITY_POLICY_FARM,
-            CITY_POLICY_DAM,
-            CITY_POLICY_ECON,
-            CITY_POLICY_TECH,
-        )
-
-        # Ensure strict four-slot policy table exists.
-        if not hasattr(city, 'policy_tasks') or getattr(city, 'policy_tasks', None) is None:
-            city.policy_tasks = []
-
-        # Ensure all four kinds exist
-        existing = {int(getattr(pt, 'kind', -1)) for pt in (city.policy_tasks or [])}
-        for kind in (CITY_POLICY_FARM, CITY_POLICY_DAM, CITY_POLICY_ECON, CITY_POLICY_TECH):
-            if int(kind) not in existing:
-                city.policy_tasks.append(CityPolicyTask(kind=int(kind)))
-        city.policy_tasks.sort(key=lambda pt: int(getattr(pt, 'kind', 0)))
-
-        kind_names = {
-            CITY_POLICY_FARM: t("label.development"),
-            CITY_POLICY_DAM: t("label.flood"),
-            CITY_POLICY_ECON: t("label.commerce"),
-            CITY_POLICY_TECH: t("label.tech"),
-        }
-
-        while True:
-            options = []
-            for kind in (CITY_POLICY_FARM, CITY_POLICY_DAM, CITY_POLICY_ECON, CITY_POLICY_TECH):
-                pt = next((x for x in city.policy_tasks if int(getattr(x, 'kind', -1)) == int(kind)), None)
-                if pt is None:
-                    pt = CityPolicyTask(kind=int(kind))
-                    city.policy_tasks.append(pt)
-
-                inv = int(getattr(pt, 'investment', 0))
-                oids = []
-                try:
-                    oids = pt.officer_ids()
-                except Exception:
-                    oids = [int(getattr(pt, 'officer1_id', -1)), int(getattr(pt, 'officer2_id', -1))]
-                    oids = [x for x in oids if x >= 0]
-
-                off_names = []
-                for oid in oids:
-                    off = self.state.get_officer(int(oid))
-                    if off is not None:
-                        off_names.append(off.name)
-                off_str = "/".join(off_names) if off_names else t("label.none")
-
-                label = t("policy.option", kind=kind_names.get(kind, str(kind)), officers=off_str, investment=inv)
-                options.append((str(int(kind)), label))
-
-            choice = display_menu(t("policy.title", city_name=city.name, gold=city.gold), options)
-            if choice == 'back':
-                return
-
-            try:
-                kind = int(choice)
-            except ValueError:
-                continue
-
-            pt = next((x for x in city.policy_tasks if int(getattr(x, 'kind', -1)) == kind), None)
-            if pt is None:
-                continue
-
-            while True:
-                inv = int(getattr(pt, 'investment', 0))
-                sub = [
-                    ("off", t("policy.assign_officers")),
-                    ("inv", t("policy.set_investment")),
-                    ("clr", t("policy.clear_officers")),
-                    ("wd",  t("policy.withdraw_investment")),
-                ]
-                sub_choice = display_menu(
-                    t("policy.sub_title", kind=kind_names.get(kind, str(kind)), investment=inv, gold=city.gold),
-                    sub,
-                )
-                if sub_choice == 'back':
-                    break
-
-                if sub_choice == 'clr':
-                    msg = cmd_city_policy_set_officers(self.state, city, kind, [])
-                    print(f"  {translate_output(msg)}")
-                    continue
-
-                if sub_choice == 'wd':
-                    msg = cmd_city_policy_set_investment(city, kind, 0)
-                    print(f"  {translate_output(msg)}")
-                    continue
-
-                if sub_choice == 'inv':
-                    max_inv = int(city.gold) + int(inv)
-                    try:
-                        raw = input(f"  {t('policy.prompt_investment', max=max_inv)}> ").strip()
-                        new_inv = int(raw)
-                    except (ValueError, EOFError):
-                        print(f"  {t('message.invalid_input')}")
-                        continue
-                    if not (0 <= new_inv <= max_inv):
-                        print(f"  {t('message.out_of_range')}")
-                        continue
-                    msg = cmd_city_policy_set_investment(city, kind, new_inv)
-                    print(f"  {translate_output(msg)}")
-                    continue
-
-                if sub_choice == 'off':
-                    stationed = [
-                        o for o in self.state.officers
-                        if o.is_alive and o.force_id == force.id and o.city_id == city.id
-                    ]
-                    # Officers assigned to other CITY tasks cannot be selected
-                    assigned_elsewhere = set()
-                    for other in city.policy_tasks:
-                        if int(getattr(other, 'kind', -1)) == kind:
-                            continue
-                        try:
-                            assigned_elsewhere.update(other.officer_ids())
-                        except Exception:
-                            pass
-
-                    eligible = [o for o in stationed if o.id not in assigned_elsewhere]
-                    oid1 = display_officer_select(eligible, prompt=t("policy.select_first"))
-                    if oid1 is None:
-                        continue
-                    eligible2 = [o for o in eligible if o.id != oid1]
-                    oid2 = display_officer_select(eligible2, prompt=t("policy.select_second"))
-                    ids = [oid1] + ([oid2] if oid2 is not None else [])
-                    msg = cmd_city_policy_set_officers(self.state, city, kind, ids)
-                    print(f"  {translate_output(msg)}")
-                    continue
-
-
-    def _personnel_commands(self, force: Force, city: City, officers: list):
-        choice = display_menu(t("menu.personnel"), [
-            ('recruit', t('menu.recruit_local')),
-            ('recruit_cross', t('menu.recruit_cross')),
-            ('reward', t('menu.reward')),
-            ('search', t('menu.search')),
-            ('view', t('menu.view_officer')),
-            ('banish', t('menu.dismiss')),
-        ])
-
-        if choice == 'back':
-            return
-
-        if choice == 'view':
-            oid = display_officer_select(officers, t("select.view_officer"))
-            if oid:
-                officer = self.state.get_officer(oid)
-                if officer:
-                    clear_screen()
-                    display_officer_detail(officer)
-                    wait_for_key()
-            return
-
-        available = [o for o in officers if not getattr(o, 'has_acted', False)]
-
-        if choice == 'recruit':
-            if not available:
-                display_message(t("message.no_available_officers"))
-                wait_for_key()
-                return
-            targets = gba_recruit_local_candidates(self.state, city)
-            if not targets:
-                display_message(t("message.no_local_recruit_candidates"))
-                wait_for_key()
-                return
-            tid = display_officer_select(targets, t("select.recruit_target_local"))
-            if tid is None:
-                return
-            target = self.state.get_officer(tid)
-            oid = display_officer_select(available, t("select.recruit_officer"))
-            if oid is None:
-                return
-            officer = self.state.get_officer(oid)
-            result = cmd_recruit(self.state, city, officer, target=target)
-            if result:
-                display_message(result[0])
-                if result[1]:
-                    display_officer_detail(result[1])
-            wait_for_key()
-
-        elif choice == 'recruit_cross':
-            if not available:
-                display_message(t("message.no_available_officers"))
-                wait_for_key()
-                return
-            target_cities = []
-            for c in list(self.state.cities):
-                if c is None or int(getattr(c, 'force_id', -1)) == int(getattr(force, 'id', -2)) or int(getattr(c, 'force_id', -1)) < 0:
-                    continue
-                if gba_recruit_cross_owner_candidates(self.state, force, c):
-                    target_cities.append(c)
-            if not target_cities:
-                display_message(t("message.no_cross_recruit_cities"))
-                wait_for_key()
-                return
-            tcid = display_city_select(target_cities, t("select.recruit_target_city"), self.state)
-            if tcid is None:
-                return
-            target_city = self.state.get_city(tcid)
-            targets = gba_recruit_cross_owner_candidates(self.state, force, target_city)
-            tid = display_officer_select(targets, t("select.recruit_target_cross"))
-            if tid is None:
-                return
-            target = self.state.get_officer(tid)
-            oid = display_officer_select(available, t("select.recruit_officer"))
-            if oid is None:
-                return
-            officer = self.state.get_officer(oid)
-            carry_gold = 0
-            if int(getattr(city, 'gold', 0)) > 0 and confirm(t("confirm.carry_gold")):
-                max_carry = min(1000, int(city.gold))
-                try:
-                    carry_gold = max(0, min(int(input(f"  {t('prompt.carry_gold', max_gold=max_carry)}> ").strip()), max_carry))
-                except Exception:
-                    carry_gold = 0
-            result = cmd_gba_recruit_cross_owner(self.state, city, target_city, officer, target, carry_gold=carry_gold)
-            display_message(str(result.get('message', result)))
-            wait_for_key()
-
-        elif choice == 'search':
-            if not available:
-                display_message(t("message.no_available_officers"))
-                wait_for_key()
-                return
-            oid = display_officer_select(available, t("select.search_officer"))
-            if oid is None:
-                return
-            officer = self.state.get_officer(oid)
-            msg = cmd_search_area(self.state, city, officer)
-            display_message(msg)
-            wait_for_key()
-
-        elif choice == 'reward':
-            # GBA target-side 0x2000 marker prevents repeated rewards in one month.
-            targets = [
-                o for o in officers
-                if o.id != force.ruler_id
-                and int(getattr(o, 'loyalty', 0)) < 100
-                and not (int(getattr(o, 'item_flags', 0)) & 0x2000)
-            ]
-            if not targets:
-                display_message(t("message.no_reward_targets"))
-                wait_for_key()
-                return
-            oid = display_officer_select(targets, t("select.reward_target"))
-            if oid is None:
-                return
-            target = self.state.get_officer(oid)
-            ruler = self.state.get_officer(force.ruler_id) or officers[0]
-            max_gold_each = gba_reward_max_gold_each(city, 1)
-            if max_gold_each <= 0:
-                display_message(t("message.gold_insufficient"))
-                wait_for_key()
-                return
-            default_gold = min(max_gold_each, 10)
-            while True:
-                raw = input(f"  {t('prompt.reward_gold', max_gold=max_gold_each, default_gold=default_gold)}> ").strip()
-                if raw == '':
-                    gold = default_gold
-                    break
-                try:
-                    gold = int(raw)
-                except ValueError:
-                    print(f"  {t('message.enter_number')}")
-                    continue
-                if gold == 0:
-                    return
-                if 1 <= gold <= max_gold_each:
-                    break
-                print(f"  {t('message.range_or_cancel', max=max_gold_each)}")
-            msg = cmd_reward(self.state, ruler, target, gold, city=city)
-            display_message(msg)
-            wait_for_key()
-
-        elif choice == 'banish':
-            targets = gba_disposal_candidates(self.state, force, city)
-            oid = display_officer_select(targets, t("select.dismiss_target"))
-            if oid is None:
-                return
-            target = self.state.get_officer(oid)
-            if confirm(t("confirm.dismiss_officer", officer_name=target.name)):
-                msg = cmd_gba_dispose_dismiss(self.state, force, city, target)
-                display_message(msg)
-            wait_for_key()
-
-    # --- Military ---
-    def _military_commands(self, force: Force, city: City, officers: list):
-        manufacture_items = "/".join((
-            t("label.crossbow"),
-            t("label.strong_crossbow"),
-            t("label.auto_crossbow"),
-            t("label.ram"),
-            t("label.catapult"),
-        ))
-        manufacture_label = f"{t('menu.manufacture')} ({manufacture_items})"
-        try:
-            _manu_snapshot = get_manufacture_runtime_snapshot(city, officers)
-        except Exception:
-            _manu_snapshot = None
-        if isinstance(_manu_snapshot, dict) and bool(_manu_snapshot.get('active', False)):
-            manufacture_label = f"{t('menu.manufacture')} ({t('label.manufacturing')}: {_manu_snapshot.get('choice_name', '(' + t('label.none') + ')')} x{int(_manu_snapshot.get('qty', 0) or 0)})"
-        elif bool(getattr(city, 'manufacture_active', False)):
-            manufacture_label = f"{t('menu.manufacture')} ({t('label.manufacturing')}: {city.manufacture_choice_name} x{int(getattr(city, 'manufacture_count', 0))})"
-
-        military_options = [
-            ('conscript', f"{t('menu.conscript')} ({t('label.max_this_time')} {gba_conscript_max_amount(self.state, city)} {t('label.hundred_men')}, {t('label.gold')}:{city.gold}, {t('label.food')}:{city.food})"),
-            ('train', t('menu.train')),
-            ('manufacture', manufacture_label),
-            ('move', t('menu.move')),
-            ('transport', t('menu.transport')),
-            ('secret_agent', t('menu.secret_agent')),
-            ('distribute', t('menu.distribute_troops')),
-            ('attack', t('menu.attack')),
-        ]
-        if getattr(self.state, 'battle', None) is not None:
-            military_options.append(('battlefield', t('battle.title')))
-        choice = display_menu(t("menu.military"), military_options)
-
-        if choice == 'back':
-            return
-
-        if choice == 'conscript':
-            oid = display_officer_select(officers, t("select.conscript_officer"))
-            if oid is None:
-                return
-            officer = self.state.get_officer(oid)
-            max_amt = gba_conscript_max_amount(self.state, city)
-            try:
-                hundreds = int(input(f"  {t('prompt.conscript_amount', max_amt=max_amt)}> "))
-            except (ValueError, EOFError):
-                return
-            if hundreds < 0:
-                return
-            msg = cmd_conscript(self.state, city, officer, hundreds)
-            display_message(msg)
-            wait_for_key()
-
-        elif choice == 'train':
-            if bool(getattr(city, 'runtime58_training_pending', getattr(city, 'flags55_training_pending', False))):
-                display_message(t("message.training_already_active", city_name=city.name))
-                wait_for_key()
-                return
-
-            eligible = [
-                o for o in officers
-                if bool(getattr(o, 'is_alive', True))
-                and int(getattr(o, 'city_id', -1)) == int(city.id)
-                and int(getattr(o, 'force_id', -1)) == int(city.force_id)
-                and not bool(getattr(o, 'has_acted', False))
-                and bool(getattr(o, 'status_b03_is_idle', True))
-            ]
-            if not eligible:
-                display_message(t("message.no_training_officers"))
-                wait_for_key()
-                return
-
-            chosen = []
-            remaining = list(eligible)
-            while len(chosen) < 8 and remaining:
-                oid = display_officer_select(remaining, t("select.actor_number", number=len(chosen) + 1))
-                if oid is None:
-                    break
-                off = self.state.get_officer(oid)
-                if off is None:
-                    break
-                chosen.append(off)
-                remaining = [x for x in remaining if x.id != off.id]
-                if len(chosen) >= 8 or not remaining:
-                    break
-                if not confirm(t("confirm.add_officer")):
-                    break
-
-            if not chosen:
-                return
-
-            month_options = [(str(m), f"{m} {t('label.months')}") for m in ROM_TRAINING_MONTH_OPTIONS]
-            m_choice = display_menu(t("menu.train"), month_options)
-            if m_choice == 'back':
-                return
-            months = int(m_choice)
-
-            names = "/".join(o.name for o in chosen)
-            if confirm(t("confirm.train_task", names=names, months=months)):
-                msg = cmd_train(self.state, city, chosen, months)
-                display_message(msg)
-                wait_for_key()
-
-        elif choice == 'manufacture':
-            if bool(getattr(city, 'manufacture_active', False)):
-                display_message(t("message.manufacture_already_active", city_name=city.name))
-                wait_for_key()
-                return
-
-            eligible = [
-                o for o in officers
-                if bool(getattr(o, 'is_alive', True))
-                and int(getattr(o, 'city_id', -1)) == int(city.id)
-                and int(getattr(o, 'force_id', -1)) == int(city.force_id)
-                and not bool(getattr(o, 'has_acted', False))
-            ]
-            if not eligible:
-                display_message(t("message.no_manufacture_officers"))
-                wait_for_key()
-                return
-
-            oid = display_officer_select(eligible, t("select.manufacture_officer"))
-            if oid is None:
-                return
-            officer = self.state.get_officer(oid)
-            manufacture_options = [
-                (str(MANUFACTURE_CHOICE_XBOW), t("label.crossbow")),
-                (str(MANUFACTURE_CHOICE_STRONG_XBOW), t("label.strong_crossbow")),
-                (str(MANUFACTURE_CHOICE_AUTO_XBOW), t("label.auto_crossbow")),
-                (str(MANUFACTURE_CHOICE_RAM), t("label.ram")),
-                (str(MANUFACTURE_CHOICE_CATAPULT), t("label.catapult")),
-            ]
-            picked = display_menu(t("menu.manufacture"), manufacture_options)
             if picked == 'back':
-                return
-            m_choice = int(picked)
-            qty = self._prompt_manufacture_qty(city, officer, m_choice)
-            if qty is None:
-                return
-            cons = get_manufacture_constraints(city, m_choice, officer)
-            choice_name = dict(manufacture_options).get(str(m_choice), str(cons.get('choice_name', '?')))
-            months = get_manufacture_months(city, m_choice, qty)
-            total_cost = int(cons.get('unit_cost', 0) or 0) * int(qty)
-            if not confirm(t("confirm.manufacture_task", officer_name=officer.name, item_name=choice_name, qty=qty, cost=total_cost, months=months)):
-                return
-            msg = cmd_manufacture(self.state, city, officer, m_choice, qty)
-            display_message(msg)
-            wait_for_key()
-
-        elif choice == 'move':
-            # Show connected cities
-            adj_cities = [self.state.get_city(cid) for cid in city.connected_cities]
-            adj_cities = [c for c in adj_cities if c and (c.force_id == force.id or c.force_id < 0)]
-
-            if not adj_cities:
-                display_message(t("message.no_move_targets"))
-                wait_for_key()
-                return
-
-            target_id = display_city_select(adj_cities, t("select.move_target_city"), self.state)
-            if target_id is None:
-                return
-            target_city = self.state.get_city(target_id)
-            eligible = [
-                o for o in officers
-                if bool(getattr(o, 'is_alive', True))
-                and not bool(getattr(o, 'is_captured', False))
-                and not bool(getattr(o, 'has_acted', False))
-                and int(getattr(o, 'city_id', -1)) == int(city.id)
-                and int(getattr(o, 'force_id', -1)) == int(force.id)
-            ]
-            moved_ids = []
-            remaining = list(eligible)
-            if remaining and confirm(t("confirm.move_officers")):
-                while remaining:
-                    oid = display_officer_select(remaining, t("select.move_officer_number", number=len(moved_ids)+1))
-                    if oid is None:
-                        break
-                    moved_ids.append(int(oid))
-                    remaining = [o for o in remaining if int(o.id) != int(oid)]
-                    if not remaining or not confirm(t("confirm.add_officer")):
-                        break
-            payload = {}
-            if confirm(t("confirm.move_payload")):
-                payload = self._prompt_gba_transfer_payload(city, target_city)
-            if not moved_ids and not any(int(payload.get(k, 0) or 0) > 0 for k in ('gold','food','soldiers','crossbow','strong','horse','repeat','catapult','ram')):
-                display_message(t("message.no_selection"))
-                wait_for_key()
-                return
-            msg = cmd_gba_move(self.state, city, target_city, moved_ids, payload)
-            display_message(msg)
-            wait_for_key()
-
-        elif choice == 'transport':
-            targets = [self.state.get_city(cid) for cid in force.cities if int(cid) != int(city.id)]
-            targets = [c for c in targets if c is not None and int(getattr(c, 'force_id', -1)) == int(force.id)]
-            if not targets:
-                display_message(t("message.no_transport_targets"))
-                wait_for_key()
-                return
-            oid = display_officer_select([o for o in officers if not bool(getattr(o, 'has_acted', False))], t("select.transport_officer"))
-            if oid is None:
-                return
-            officer = self.state.get_officer(oid)
-            target_id = display_city_select(targets, t("select.transport_target_city"), self.state)
-            if target_id is None:
-                return
-            target_city = self.state.get_city(target_id)
-            payload = self._prompt_gba_transfer_payload(city, target_city)
-            if not any(int(payload.get(k, 0) or 0) > 0 for k in ('gold','food','soldiers','crossbow','strong','horse','repeat','catapult','ram')):
-                display_message(t("message.no_transport_payload"))
-                wait_for_key()
-                return
-            officer_name = self._battle_display_name(getattr(officer, 'name', ''))
-            target_city_name = self._battle_display_name(getattr(target_city, 'name', ''), unknown_key="label.unknown_city")
-            if confirm(t("confirm.transport_task", officer_name=officer_name, city_name=target_city_name)):
-                msg = cmd_gba_transport(self.state, city, target_city, officer, payload)
-                display_message(msg)
-                wait_for_key()
-
-        elif choice == 'secret_agent':
-            eligible = [
-                o for o in officers
-                if bool(getattr(o, 'is_alive', True))
-                and not bool(getattr(o, 'is_captured', False))
-                and not bool(getattr(o, 'has_acted', False))
-                and bool(getattr(o, 'status_b03_is_idle', True))
-            ]
-            if not eligible:
-                display_message(t("message.no_secret_agent_officers"))
-                wait_for_key()
-                return
-            areas = gba_secret_agent_available_areas(self.state, int(force.id))
-            if not areas:
-                display_message(t("message.no_secret_agent_areas"))
-                wait_for_key()
-                return
-            oid = display_officer_select(eligible, t("select.secret_agent_officer"))
-            if oid is None:
-                return
-            officer = self.state.get_officer(oid)
-            area_choice = display_menu(t("select.secret_agent_area"), [(str(a), f"{a}") for a in areas])
-            if area_choice == 'back':
-                return
-            try:
-                months = int(input(f"  {t('prompt.secret_agent_months')}> " ).strip() or "3")
-            except (ValueError, EOFError):
-                months = 3
-            msg = cmd_gba_secret_agent(self.state, city, officer, int(area_choice), months)
-            display_message(msg)
-            wait_for_key()
-
-        elif choice == 'distribute':
-            if len(officers) < 2:
-                display_message(t("message.need_two_officers"))
-                wait_for_key()
-                return
-            from_id = display_officer_select(officers, t("select.source_officer"))
-            if from_id is None:
-                return
-            to_id = display_officer_select([o for o in officers if o.id != from_id], t("select.target_officer"))
-            if to_id is None:
-                return
-            from_off = self.state.get_officer(from_id)
-            to_off = self.state.get_officer(to_id)
-            try:
-                amt = int(input(f"  {t('prompt.distribute_amount', officer_name=from_off.name, soldiers=from_off.unit_soldiers)}> "))
-            except (ValueError, EOFError):
-                return
-            msg = cmd_distribute_troops(self.state, from_off, to_off, amt)
-            display_message(msg)
-            wait_for_key()
-
-        elif choice == 'attack':
-            self._initiate_attack(force, city, officers)
-
-        elif choice == 'battlefield':
-            self._battle_command_loop()
-
-
-    def _gba_battle_weather_wind_eligible(self, *, wind: bool = False) -> list[Officer]:
-        """CLI-facing candidate list for GBA 天候変化 / 風向き変化."""
-        out = []
-        bit = 20 if wind else 19
-        skill = 'skill_wind' if wind else 'skill_weather'
-        high_alias = 'battle_wind_change_capable' if wind else 'battle_weather_change_capable'
-        for off in self._gba_battle_runtime_officers(require_action=True):
-            flags = int(getattr(off, 'gba_runtime_a_capability_flags', 0))
-            if (flags & (1 << bit)) or bool(getattr(off, skill, False)) or bool(getattr(off, high_alias, False)):
-                out.append(off)
-        return out
-
-    def _battle_action_label(self, action_key: str) -> str:
-        return t(f"battle.action.{action_key}")
-
-    def _show_no_active_battle(self) -> None:
-        display_message(t("battle.no_active"))
-        wait_for_key()
-
-    def _show_no_battle_units(self, action_key: str, *, officers: bool = False) -> None:
-        key = "battle.no_officers_action" if officers else "battle.no_units_action"
-        if getattr(self.state, 'battle', None) is not None:
-            self._show_battlefield()
-        display_message(t(key, action=self._battle_action_label(action_key)))
-        wait_for_key()
-
-    def _display_battle_command_message(self, msg: str) -> None:
-        settlement_msg = cmd_gba_battle_settle_if_decided(self.state)
-        if settlement_msg:
-            display_message("\n".join((str(msg), settlement_msg)) if msg else settlement_msg)
-        else:
-            display_message(msg)
-
-    def _battle_unit_side_indexes(self) -> dict[int, int]:
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            return {}
-        attacker_id = int(getattr(battle, 'attacker_force_id', -1))
-        defender_id = int(getattr(battle, 'defender_force_id', -1))
-        attacker_no = 0
-        defender_no = 0
-        out: dict[int, int] = {}
-        for unit in list(getattr(battle, 'units', []) or []):
-            if not bool(getattr(unit, 'is_alive', False)):
-                continue
-            uid = int(getattr(unit, 'id', -1))
-            if int(getattr(unit, 'force_id', -1)) == attacker_id:
-                attacker_no += 1
-                out[uid] = attacker_no
-            elif int(getattr(unit, 'force_id', -1)) == defender_id:
-                defender_no += 1
-                out[uid] = defender_no
-        return out
-
-    def _battle_unit_marker(self, unit) -> str:
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None or unit is None:
-            return "-"
-        indexes = self._battle_unit_side_indexes()
-        idx = int(indexes.get(int(getattr(unit, 'id', -1)), 0))
-        if idx <= 0:
-            return "-"
-        if str(get_language()).lower() == "en":
-            prefix = "A" if int(getattr(unit, 'force_id', -1)) == int(getattr(battle, 'attacker_force_id', -2)) else "D"
-        else:
-            prefix = "攻" if int(getattr(unit, 'force_id', -1)) == int(getattr(battle, 'attacker_force_id', -2)) else "守"
-        return f"{prefix}{idx}"
-
-    def _battle_officer_xy(self, officer: Officer, unit) -> tuple[int, int]:
-        for obj in (unit, officer):
-            if obj is None:
-                continue
-            try:
-                x = int(getattr(obj, 'x', getattr(obj, 'battle_runtime_x', -1)))
-                y = int(getattr(obj, 'y', getattr(obj, 'battle_runtime_y', -1)))
-            except Exception:
-                continue
-            if x >= 0 and y >= 0:
-                return x, y
-        return -1, -1
-
-    def _battle_officer_troops(self, officer: Officer, unit) -> int:
-        for obj, attrs in (
-            (unit, ('soldiers', 'troop_count')),
-            (officer, ('battle_runtime_b12', 'unit_soldiers')),
-        ):
-            if obj is None:
-                continue
-            for attr in attrs:
-                try:
-                    value = int(getattr(obj, attr))
-                except Exception:
-                    continue
-                if value >= 0:
-                    return value
-        return 0
-
-    def _battle_unit_can_act(self, unit) -> bool:
-        return unit is None or bool(getattr(unit, 'can_act', True))
-
-    def _battle_unit_can_move(self, unit) -> bool:
-        return unit is None or bool(getattr(unit, 'can_move', True))
-
-    def _consume_battle_unit_turn_flag(self, officer_id: int, *, action: bool = False, move: bool = False) -> None:
-        unit = self._battle_unit_for_officer(int(officer_id))
-        if unit is None:
-            return
-        if action and hasattr(unit, 'can_act'):
-            unit.can_act = False
-        if move and hasattr(unit, 'can_move'):
-            unit.can_move = False
-
-    def _ensure_manual_battle_round(self) -> None:
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            return
-        if int(getattr(battle, 'turn_number', 0) or 0) <= 0:
-            battle.turn_number = 1
-
-    def _select_battle_officer(self, eligible: list[Officer], action_key: str) -> Optional[int]:
-        if not eligible:
-            print(f"  {t('select.no_officers')}")
-            return None
-        cell_marks: dict[tuple[int, int], str] = {}
-        for i, officer in enumerate(eligible, 1):
-            unit = self._battle_unit_for_officer(int(getattr(officer, 'id', -1)))
-            x, y = self._battle_officer_xy(officer, unit)
-            if x >= 0 and y >= 0:
-                cell_marks[(x, y)] = str(i)
-        self._show_battlefield(cell_marks=cell_marks)
-        prompt = t("battle.select_officer", action=self._battle_action_label(action_key))
-        print(f"\n  [{prompt}]")
-        header = (
-            f"{_rpad_display('#', 3)} {_pad_display(t('label.map_marker'), 6)} "
-            f"{_pad_display(t('label.name'), 10)} "
-            f"{_rpad_display(t('label.position_short'), 8)} "
-            f"{_pad_display(t('label.unit_type'), 8)} "
-            f"{_rpad_display(t('label.troops'), 7)} "
-            f"{_rpad_display(t('label.morale_short'), 4)} "
-            f"{_rpad_display(t('label.training_short'), 4)} "
-            f"{_rpad_display(t('label.action_power'), 6)} "
-            f"{_rpad_display(t('label.action_available'), 4)} "
-            f"{_rpad_display(t('label.move_available'), 5)} "
-            f"{_pad_display(t('label.status'), 10)}"
-        )
-        print(f"    {header}")
-        print("    " + "-" * _display_width(header))
-        for i, officer in enumerate(eligible, 1):
-            unit = self._battle_unit_for_officer(int(getattr(officer, 'id', -1)))
-            x, y = self._battle_officer_xy(officer, unit)
-            xy = f"({x},{y})" if x >= 0 and y >= 0 else "-"
-            print(
-                f"    {_rpad_display(i, 3)} {_pad_display(self._battle_unit_marker(unit), 6)} "
-                f"{_pad_display(self._battle_display_name(getattr(officer, 'name', '')), 10)} "
-                f"{_rpad_display(xy, 8)} "
-                f"{_pad_display(self._battle_unit_type_label(unit), 8)} "
-                f"{self._battle_officer_troops(officer, unit):7d} "
-                f"{int(getattr(unit, 'morale', getattr(officer, 'morale', 0)) or 0):4d} "
-                f"{int(getattr(unit, 'training', getattr(officer, 'training', 0)) or 0):4d} "
-                f"{self._battle_readiness_for_officer(officer, unit):6d} "
-                f"{_rpad_display(t('label.yes_short') if self._battle_unit_can_act(unit) else t('label.no_short'), 4)} "
-                f"{_rpad_display(t('label.yes_short') if self._battle_unit_can_move(unit) else t('label.no_short'), 5)} "
-                f"{_pad_display(self._battle_unit_status_text(unit), 10)}"
-            )
-        print(f"    0   {t('menu.back')}")
-        print()
-        while True:
-            try:
-                choice = input(f"  {t('menu.choice_prompt')}> ").strip()
-                if choice == '0':
-                    return None
-                idx = int(choice) - 1
-                if 0 <= idx < len(eligible):
-                    return int(getattr(eligible[idx], 'id'))
-            except (ValueError, EOFError):
-                return None
-            print(f"  {t('menu.invalid_choice')}")
-
-    def _battle_candidate_troops(self, cand: dict) -> int:
-        for key in ("runtime_b12_troops", "target_troops_before", "target_troops_after", "troops"):
-            try:
-                value = int(cand.get(key, 0) or 0)
-            except Exception:
-                value = 0
-            if value > 0:
-                return value
-        return 0
-
-    def _battle_candidate_officer_id(self, cand: dict) -> int:
-        for key in ("officer_id", "target_officer_id", "occupant_id"):
-            try:
-                oid = int(cand.get(key, -1))
-            except Exception:
-                oid = -1
-            if oid >= 0:
-                return oid
-        return -1
-
-    def _battle_candidate_metric(self, cand: dict) -> str:
-        if "chance" in cand:
-            return f"{int(cand.get('chance', 0) or 0)}%"
-        if "helper_count" in cand:
-            return t("battle.target_metric.helpers", count=int(cand.get("helper_count", 0) or 0))
-        if "strength" in cand:
-            return str(int(cand.get("strength", 0) or 0))
-        return "-"
-
-    def _battle_display_name(self, value, *, unknown_key: str = "label.unknown_officer") -> str:
-        if value in ("", None, -1, "?"):
-            return t(unknown_key)
-        if isinstance(value, int):
-            return t(unknown_key)
-        if isinstance(value, str) and value.strip().isdigit():
-            return t(unknown_key)
-        return str(value)
-
-    def _battle_officer_name_by_id(self, officer_id: int) -> str:
-        try:
-            oid = int(officer_id)
-        except Exception:
-            oid = -1
-        if oid >= 0 and self.state is not None:
-            officer = self.state.get_officer(oid)
-            if officer is not None and getattr(officer, "name", ""):
-                return str(getattr(officer, "name"))
-        return t("label.unknown_officer")
-
-    def _battle_candidate_display_name(self, cand: dict) -> str:
-        for key in ("name", "target_name"):
-            value = cand.get(key)
-            if value not in ("", None, -1, "?") and not (isinstance(value, int) or (isinstance(value, str) and value.strip().isdigit())):
-                return str(value)
-        for key in ("officer_id", "target_officer_id", "occupant_id"):
-            try:
-                oid = int(cand.get(key, -1))
-            except Exception:
-                oid = -1
-            if oid >= 0:
-                return self._battle_officer_name_by_id(oid)
-        return t("label.unknown_officer")
-
-    def _battle_cell_target_display_name(self, cand: dict) -> str:
-        for key in ("target_name", "name"):
-            value = cand.get(key)
-            if value not in ("", None, -1, "?"):
-                return self._battle_display_name(value)
-        for key in ("target_officer_id", "officer_id", "occupant_id"):
-            try:
-                oid = int(cand.get(key, -1))
-            except Exception:
-                oid = -1
-            if oid >= 0:
-                return self._battle_officer_name_by_id(oid)
-        return t("label.empty")
-
-    def _select_battle_officer_target(
-        self,
-        actor_id: int,
-        action_key: str,
-        listing_func,
-        *,
-        no_target_key: str = "battle.no_targets_action",
-        **listing_kwargs,
-    ) -> Optional[int]:
-        listing = listing_func(self.state, int(actor_id), **listing_kwargs)
-        candidates = [dict(v) for v in tuple(listing.get('candidates', ()) or ())]
-        actor = self.state.get_officer(int(actor_id)) if self.state is not None else None
-        unit = self._battle_unit_for_officer(int(actor_id))
-        print()
-        print("  " + t(
-            "battle.action_actor",
-            action=self._battle_action_label(action_key),
-            name=self._battle_display_name(getattr(actor, 'name', '')),
-        ))
-        if not candidates:
-            self._show_battlefield(highlight_unit_id=int(getattr(unit, 'id', -1)))
-            display_message(t(no_target_key, action=self._battle_action_label(action_key)))
-            wait_for_key()
-            return None
-        cell_marks = {
-            (
-                int(cand.get('x', -1)),
-                int(cand.get('y', -1)),
-            ): str(i)
-            for i, cand in enumerate(candidates, 1)
-        }
-        self._show_battlefield(highlight_unit_id=int(getattr(unit, 'id', -1)), cell_marks=cell_marks)
-        header = (
-            f"{_rpad_display('#', 3)} {_pad_display(t('label.map_marker'), 6)} "
-            f"{_pad_display(t('label.name'), 10)} "
-            f"{_rpad_display(t('label.position_short'), 8)} "
-            f"{_rpad_display(t('label.troops'), 6)} "
-            f"{_rpad_display(t('battle.target_metric'), 8)}"
-        )
-        print(f"  [{t('battle.select_target', action=self._battle_action_label(action_key))}]")
-        print(f"    {header}")
-        print("    " + "-" * _display_width(header))
-        for i, cand in enumerate(candidates, 1):
-            xy = f"({int(cand.get('x', -1))},{int(cand.get('y', -1))})"
-            name = self._battle_candidate_display_name(cand)
-            target_unit = self._battle_unit_for_officer(self._battle_candidate_officer_id(cand))
-            print(
-                f"    {_rpad_display(i, 3)} {_pad_display(self._battle_unit_marker(target_unit), 6)} "
-                f"{_pad_display(name, 10)} "
-                f"{_rpad_display(xy, 8)} "
-                f"{self._battle_candidate_troops(cand):6d} "
-                f"{_rpad_display(self._battle_candidate_metric(cand), 8)}"
-            )
-        print(f"    0   {t('menu.back')}")
-        while True:
-            try:
-                choice = input(f"  {t('menu.choice_prompt')}> ").strip()
-                if choice == '0':
-                    return None
-                idx = int(choice) - 1
-                if 0 <= idx < len(candidates):
-                    return self._battle_candidate_officer_id(candidates[idx])
-            except (ValueError, EOFError):
-                return None
-            print(f"  {t('menu.invalid_choice')}")
-
-    def _select_battle_defection_member(self, actor_id: int, target_unit_officer_id: int) -> Optional[int]:
-        listing = gba_battle_defection_member_candidates(self.state, int(actor_id), int(target_unit_officer_id))
-        candidates = [dict(v) for v in tuple(listing.get('candidates', ()) or ())]
-        actor = self.state.get_officer(int(actor_id)) if self.state is not None else None
-        target = self.state.get_officer(int(target_unit_officer_id)) if self.state is not None else None
-        target_unit = self._battle_unit_for_officer(int(target_unit_officer_id))
-        print()
-        print("  " + t(
-            "battle.action_actor",
-            action=self._battle_action_label("defection"),
-            name=self._battle_display_name(getattr(actor, 'name', '')),
-        ))
-        self._show_battlefield(highlight_unit_id=int(getattr(target_unit, 'id', -1)))
-        if not candidates:
-            display_message(t("battle.no_targets_action", action=self._battle_action_label("defection")))
-            wait_for_key()
-            return None
-        print(f"  [{t('battle.select_defection_member', target=self._battle_display_name(getattr(target, 'name', '')))}]")
-        header = (
-            f"{_rpad_display('#', 3)} "
-            f"{_pad_display(t('label.name'), 10)} "
-            f"{_rpad_display(t('label.troops'), 7)} "
-            f"{_rpad_display(t('label.loyalty_short'), 6)} "
-            f"{_rpad_display(t('label.chance'), 8)}"
-        )
-        print(f"    {header}")
-        print("    " + "-" * _display_width(header))
-        for i, cand in enumerate(candidates, 1):
-            print(
-                f"    {_rpad_display(i, 3)} "
-                f"{_pad_display(self._battle_candidate_display_name(cand), 10)} "
-                f"{self._battle_candidate_troops(cand):7d} "
-                f"{int(cand.get('loyalty', 0) or 0):6d} "
-                f"{_rpad_display(self._battle_candidate_metric(cand), 8)}"
-            )
-        print(f"    0   {t('menu.back')}")
-        while True:
-            try:
-                choice = input(f"  {t('menu.choice_prompt')}> ").strip()
-                if choice == '0':
-                    return None
-                idx = int(choice) - 1
-                if 0 <= idx < len(candidates):
-                    return self._battle_candidate_officer_id(candidates[idx])
-            except (ValueError, EOFError):
-                return None
-            print(f"  {t('menu.invalid_choice')}")
-
-    def _select_battle_cell_target(self, actor_id: int, action_key: str, listing_func) -> tuple[Optional[int], Optional[int]]:
-        listing = listing_func(self.state, int(actor_id))
-        candidates = [dict(v) for v in tuple(listing.get('candidates', ()) or ())]
-        actor = self.state.get_officer(int(actor_id)) if self.state is not None else None
-        unit = self._battle_unit_for_officer(int(actor_id))
-        print()
-        print("  " + t(
-            "battle.action_actor",
-            action=self._battle_action_label(action_key),
-            name=self._battle_display_name(getattr(actor, 'name', '')),
-        ))
-        if not candidates:
-            self._show_battlefield(highlight_unit_id=int(getattr(unit, 'id', -1)))
-            display_message(t("battle.no_targets_action", action=self._battle_action_label(action_key)))
-            wait_for_key()
-            return None, None
-        cell_marks = {
-            (
-                int(cand.get('x', -1)),
-                int(cand.get('y', -1)),
-            ): str(i)
-            for i, cand in enumerate(candidates, 1)
-        }
-        self._show_battlefield(highlight_unit_id=int(getattr(unit, 'id', -1)), cell_marks=cell_marks)
-        header = (
-            f"{_rpad_display('#', 3)} {_pad_display(t('label.map_marker'), 6)} "
-            f"{_rpad_display(t('label.position_short'), 8)} "
-            f"{_pad_display(t('label.terrain'), 8)} "
-            f"{_pad_display(t('label.target'), 10)} "
-            f"{_rpad_display(t('battle.target_metric'), 8)}"
-        )
-        print(f"  [{t('battle.select_target', action=self._battle_action_label(action_key))}]")
-        print(f"    {header}")
-        print("    " + "-" * _display_width(header))
-        for i, cand in enumerate(candidates, 1):
-            xy = f"({int(cand.get('x', -1))},{int(cand.get('y', -1))})"
-            target = self._battle_cell_target_display_name(cand)
-            print(
-                f"    {_rpad_display(i, 3)} {_pad_display(str(i), 6)} "
-                f"{_rpad_display(xy, 8)} "
-                f"{_pad_display(self._battle_terrain_label(int(cand.get('terrain_lo', 0))), 8)} "
-                f"{_pad_display(target, 10)} "
-                f"{_rpad_display(self._battle_candidate_metric(cand), 8)}"
-            )
-        print(f"    0   {t('menu.back')}")
-        while True:
-            try:
-                choice = input(f"  {t('menu.choice_prompt')}> ").strip()
-                if choice == '0':
-                    return None, None
-                idx = int(choice) - 1
-                if 0 <= idx < len(candidates):
-                    cand = candidates[idx]
-                    return int(cand.get('x', -1)), int(cand.get('y', -1))
-            except (ValueError, EOFError):
-                return None, None
-            print(f"  {t('menu.invalid_choice')}")
-
-    def _prompt_zero_to_max_default_zero(self, label: str, max_value: int) -> int:
-        try:
-            prompt = t("prompt.zero_to_max", label=label, max=max_value)
-            raw = input(f"  {prompt} {t('label.default')}=0> ").strip()
-            return max(0, min(int(max_value), int(raw or "0")))
-        except (ValueError, EOFError):
-            return 0
-
-    def _battle_terrain_label(self, terrain_lo: int) -> str:
-        keys = {
-            0: "terrain.blocked",
-            1: "terrain.plains",
-            2: "terrain.forest",
-            3: "terrain.mountain",
-            4: "terrain.river",
-            5: "terrain.castle",
-            6: "terrain.bridge",
-            7: "terrain.gate",
-            8: "terrain.marsh",
-            9: "terrain.road",
-            10: "terrain.hill",
-            11: "terrain.sea",
-            12: "terrain.blocked",
-            13: "terrain.blocked",
-            14: "terrain.blocked",
-            15: "terrain.special",
-        }
-        return t(keys.get(int(terrain_lo), "terrain.unknown"))
-
-    def _select_battle_move_target(self, actor_id: int) -> tuple[Optional[int], Optional[int]]:
-        listing = gba_battle_move_target_candidates(self.state, int(actor_id))
-        candidates = [dict(v) for v in tuple(listing.get('candidates', ()) or ())]
-        unit = self._battle_unit_for_officer(int(actor_id))
-        if not candidates:
-            self._show_battlefield(highlight_unit_id=int(getattr(unit, 'id', -1)))
-            display_message(t("battle.move.no_targets"))
-            wait_for_key()
-            return None, None
-        cell_marks = {
-            (
-                int(cand.get('x', -1)),
-                int(cand.get('y', -1)),
-            ): str(i)
-            for i, cand in enumerate(candidates, 1)
-        }
-        self._show_battlefield(highlight_unit_id=int(getattr(unit, 'id', -1)), cell_marks=cell_marks)
-        header = (
-            f"{_rpad_display('#', 3)} {_pad_display(t('label.map_marker'), 6)} "
-            f"{_rpad_display(t('label.position_short'), 8)} "
-            f"{_rpad_display(t('label.cost'), 6)} "
-            f"{_pad_display(t('label.terrain'), 8)} "
-            f"{_pad_display(t('label.target'), 10)}"
-        )
-        print(f"  [{t('battle.move.select_target')}]")
-        print(f"    {header}")
-        print("    " + "-" * _display_width(header))
-        for i, cand in enumerate(candidates, 1):
-            xy = f"({int(cand.get('x', -1))},{int(cand.get('y', -1))})"
-            occupant = self._battle_cell_target_display_name(cand)
-            print(
-                f"    {_rpad_display(i, 3)} {_pad_display(str(i), 6)} "
-                f"{_rpad_display(xy, 8)} "
-                f"{int(cand.get('cost', 0)):6d} "
-                f"{_pad_display(self._battle_terrain_label(int(cand.get('terrain_lo', 0))), 8)} "
-                f"{_pad_display(occupant, 10)}"
-            )
-        print(f"    0   {t('menu.back')}")
-        while True:
-            try:
-                choice = input(f"  {t('menu.choice_prompt')}> ").strip()
-                if choice == '0':
-                    return None, None
-                idx = int(choice) - 1
-                if 0 <= idx < len(candidates):
-                    cand = candidates[idx]
-                    return int(cand.get('x', -1)), int(cand.get('y', -1))
-            except (ValueError, EOFError):
-                return None, None
-            print(f"  {t('menu.invalid_choice')}")
-
-    def _handle_gba_battle_weather_change_shell(self):
-        """GBA 0x080554F8 / 0x08055464 天候変化 selector/apply shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = self._gba_battle_weather_wind_eligible(wind=False)
-        if not eligible:
-            self._show_no_battle_units("weather_change")
-            return
-        oid = self._select_battle_officer(eligible, "weather_change")
-        if oid is None:
-            return
-        weather_options = [
-            ('0', t('weather.clear')),
-            ('1', t('weather.cloudy')),
-            ('2', t('weather.rain_clouds')),
-            ('3', t('weather.rain')),
-            ('4', t('weather.storm')),
-        ]
-        picked = display_menu(t('battle.select_weather'), weather_options)
-        if picked == 'back':
-            return
-        msg = cmd_gba_battle_weather_change(self.state, int(oid), int(picked))
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-    def _handle_gba_battle_wind_change_shell(self):
-        """GBA 0x0805582C / 0x08055798 風向き変化 selector/apply shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = self._gba_battle_weather_wind_eligible(wind=True)
-        if not eligible:
-            self._show_no_battle_units("wind_change")
-            return
-        oid = self._select_battle_officer(eligible, "wind_change")
-        if oid is None:
-            return
-        wind_options = [
-            ('0', t('wind.up')),
-            ('1', t('wind.up_right')),
-            ('2', t('wind.down_right')),
-            ('3', t('wind.down')),
-            ('4', t('wind.down_left')),
-            ('5', t('wind.up_left')),
-            ('6', t('wind.none')),
-        ]
-        picked = display_menu(t('battle.select_wind'), wind_options)
-        if picked == 'back':
-            return
-        msg = cmd_gba_battle_wind_change(self.state, int(oid), int(picked))
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-    def _handle_battle_move_shell(self):
-        """GBA 0x0803090C selected-unit move diagnostic/execute shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = self._gba_battle_runtime_officers(require_move=True)
-        if not eligible:
-            self._show_no_battle_units("move", officers=True)
-            return
-        oid = self._select_battle_officer(eligible, "move")
-        if oid is None:
-            return
-        officer = self.state.get_officer(int(oid)) if self.state is not None else None
-        unit = self._battle_unit_for_officer(int(oid))
-        x = int(getattr(unit, 'x', getattr(officer, 'battle_runtime_x', -1)))
-        y = int(getattr(unit, 'y', getattr(officer, 'battle_runtime_y', -1)))
-        readiness = self._battle_readiness_for_officer(officer, unit)
-        print()
-        print("  " + t(
-            "battle.move.selected",
-            name=self._battle_display_name(getattr(officer, 'name', '')),
-            x=x,
-            y=y,
-            action=readiness,
-        ))
-        self._show_battlefield(highlight_unit_id=int(getattr(unit, 'id', -1)))
-        target_x, target_y = self._select_battle_move_target(int(oid))
-        if target_x is None or target_y is None:
-            return
-
-        def decide_optional_attack(_prompt):
-            if not confirm(t("battle.move.attack_confirm")):
-                return {'confirm_result_080b0108': 0}
-            target_id = self._select_battle_officer_target(
-                int(oid),
-                "normal_attack",
-                gba_battle_local_enemy_list,
-                no_target_key="battle.attack.no_local_targets",
-            )
-            if target_id is None:
-                return {
-                    'confirm_result_080b0108': 1,
-                    'chooser_steps_080bcc28': ({'return_value': 1},),
-                }
-            return {
-                'confirm_result_080b0108': 1,
-                'manual_target_id': int(target_id),
-            }
-
-        msg = cmd_gba_battle_selected_move(
-            self.state,
-            int(oid),
-            target_x,
-            target_y,
-            post_step_contact_decision_0803090c=decide_optional_attack,
-        )
-        self._consume_battle_unit_turn_flag(int(oid), move=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-    def _gba_battle_runtime_officers(self, *, require_action: bool = False, require_move: bool = False) -> list[Officer]:
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            return []
-        out = []
-        commandable_force_ids = self._commandable_battle_force_ids()
-        for off in list(getattr(self.state, 'officers', []) or []):
-            if commandable_force_ids and int(getattr(off, 'force_id', -1)) not in commandable_force_ids:
-                continue
-            unit = self._battle_unit_for_officer(int(getattr(off, 'id', -1)))
-            x, y = self._battle_officer_xy(off, unit)
-            troops = self._battle_officer_troops(off, unit)
-            if require_action and not self._battle_unit_can_act(unit):
-                continue
-            if require_move and not self._battle_unit_can_move(unit):
-                continue
-            if 0 <= x < 20 and 0 <= y < 11 and troops > 0:
-                out.append(off)
-        return out
-
-    def _gba_battle_local_attack_officers(self, *, require_action: bool = True) -> list[Officer]:
-        out = []
-        for off in self._gba_battle_runtime_officers(require_action=bool(require_action)):
-            listing = gba_battle_local_enemy_list(self.state, int(getattr(off, 'id', -1)))
-            if tuple(listing.get('candidates', ()) or ()):
-                out.append(off)
-        return out
-
-    def _gba_battle_defection_officers(self, *, require_action: bool = True) -> list[Officer]:
-        out = []
-        for off in self._gba_battle_runtime_officers(require_action=bool(require_action)):
-            listing = gba_battle_defection_targets(self.state, int(getattr(off, 'id', -1)))
-            if tuple(listing.get('candidates', ()) or ()):
-                out.append(off)
-        return out
-
-    def _handle_battle_contact_shell(self):
-        """GBA 0x0802F754 / 0x0802F7B4 / 0x08028CF0 contact and normal-attack damage shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = self._gba_battle_local_attack_officers()
-        if not eligible:
-            if self._gba_battle_local_attack_officers(require_action=False):
-                self._show_no_battle_units("normal_attack", officers=True)
-            else:
-                self._show_battlefield()
-                display_message(t("battle.attack.no_local_targets"))
-                wait_for_key()
-            return
-        oid = self._select_battle_officer(eligible, "normal_attack")
-        if oid is None:
-            return
-        target_id = self._select_battle_officer_target(
-            int(oid),
-            "normal_attack",
-            gba_battle_local_enemy_list,
-            no_target_key="battle.attack.no_local_targets",
-        )
-        if target_id is None:
-            return
-        msg = cmd_gba_battle_local_attack(self.state, int(oid), target_id)
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-    def _handle_gba_battle_cooperative_shell(self):
-        """GBA 0x08029BD5 / 0x08029880 一斉 cooperative-assault damage shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = self._gba_battle_runtime_officers(require_action=True)
-        if not eligible:
-            self._show_no_battle_units("cooperative_attack", officers=True)
-            return
-        oid = self._select_battle_officer(eligible, "cooperative_attack")
-        if oid is None:
-            return
-        target_id = self._select_battle_officer_target(int(oid), "cooperative_attack", gba_battle_cooperative_targets)
-        if target_id is None:
-            return
-        msg = cmd_gba_battle_cooperative_assault(self.state, int(oid), target_id)
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-
-    def _handle_gba_battle_assault_shell(self):
-        """GBA 0x0802975D / 0x08029354 突撃 first-hit damage shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = self._gba_battle_runtime_officers(require_action=True)
-        if not eligible:
-            self._show_no_battle_units("assault", officers=True)
-            return
-        oid = self._select_battle_officer(eligible, "assault")
-        if oid is None:
-            return
-        target_id = self._select_battle_officer_target(int(oid), "assault", gba_battle_assault_targets)
-        if target_id is None:
-            return
-        msg = cmd_gba_battle_direct_assault(self.state, int(oid), target_id)
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-
-
-    def _handle_gba_battle_fire_arrow_shell(self):
-        """GBA 0x0802A8F1 火矢 fire-bit writeback shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = [off for off in self._gba_battle_runtime_officers(require_action=True) if int(getattr(off, 'battle_runtime_b18', getattr(off, 'fire_arrow_uses_byte', 0)) or 0) > 0]
-        if not eligible:
-            self._show_no_battle_units("fire_arrow")
-            return
-        oid = self._select_battle_officer(eligible, "fire_arrow")
-        if oid is None:
-            return
-        target_id = self._select_battle_officer_target(int(oid), "fire_arrow", gba_battle_fire_arrow_targets)
-        if target_id is None:
-            return
-        msg = cmd_gba_battle_fire_arrow(self.state, int(oid), target_id)
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-
-
-
-    def _handle_gba_battle_taunt_shell(self):
-        """GBA 0x08032A94 / 0x08032588 罵声 morale-branch shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = []
-        for off in self._gba_battle_runtime_officers(require_action=True):
-            flags = int(getattr(off, 'gba_runtime_a_capability_flags', 0))
-            if (flags & (1 << 25)) or bool(getattr(off, 'skill_taunt', False)) or bool(getattr(off, 'battle_taunt_capable', False)) or bool(getattr(off, 'battle_bassei_capable', False)):
-                eligible.append(off)
-        if not eligible:
-            self._show_no_battle_units("taunt")
-            return
-        oid = self._select_battle_officer(eligible, "taunt")
-        if oid is None:
-            return
-        target_id = self._select_battle_officer_target(int(oid), "taunt", gba_battle_taunt_targets)
-        if target_id is None:
-            return
-        msg = cmd_gba_battle_taunt(self.state, int(oid), target_id)
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-
-
-    def _handle_gba_battle_defection_shell(self):
-        """GBA 0x08032238 寝返 target-unit/member shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = self._gba_battle_defection_officers()
-        if not eligible:
-            if self._gba_battle_defection_officers(require_action=False):
-                self._show_no_battle_units("defection", officers=True)
-            else:
-                self._show_battlefield()
-                display_message(t("battle.no_targets_action", action=self._battle_action_label("defection")))
-                wait_for_key()
-            return
-        oid = self._select_battle_officer(eligible, "defection")
-        if oid is None:
-            return
-        target_unit_id = self._select_battle_officer_target(int(oid), "defection", gba_battle_defection_targets)
-        if target_unit_id is None:
-            return
-        target_member_id = self._select_battle_defection_member(int(oid), int(target_unit_id))
-        if target_member_id is None:
-            return
-        msg = cmd_gba_battle_defection(self.state, int(oid), int(target_unit_id), int(target_member_id))
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-
-    def _handle_gba_battle_false_report_shell(self):
-        """GBA 0x08056BE4 / 0x08056858 虚報 misinformation shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = []
-        for off in self._gba_battle_runtime_officers(require_action=True):
-            flags = int(getattr(off, 'gba_runtime_a_capability_flags', 0))
-            if (flags & (1 << 26)) or bool(getattr(off, 'skill_false_report', False)) or bool(getattr(off, 'battle_false_report_capable', False)) or bool(getattr(off, 'battle_kyohou_capable', False)):
-                eligible.append(off)
-        if not eligible:
-            self._show_no_battle_units("false_report")
-            return
-        oid = self._select_battle_officer(eligible, "false_report")
-        if oid is None:
-            return
-        target_id = self._select_battle_officer_target(int(oid), "false_report", gba_battle_false_report_targets)
-        if target_id is None:
-            return
-        msg = cmd_gba_battle_false_report(self.state, int(oid), target_id)
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-
-    def _handle_gba_battle_friendly_fire_shell(self):
-        """GBA 0x080538C0 / 0x08053610 同士討ち damage shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = []
-        for off in self._gba_battle_runtime_officers(require_action=True):
-            flags = int(getattr(off, 'gba_runtime_a_capability_flags', 0))
-            if (flags & (1 << 18)) or bool(getattr(off, 'skill_infighting', False)) or bool(getattr(off, 'battle_friendly_fire_capable', False)) or bool(getattr(off, 'battle_doushiuchi_capable', False)):
-                eligible.append(off)
-        if not eligible:
-            self._show_no_battle_units("friendly_fire")
-            return
-        oid = self._select_battle_officer(eligible, "friendly_fire")
-        if oid is None:
-            return
-        target_id = self._select_battle_officer_target(int(oid), "friendly_fire", gba_battle_friendly_fire_targets)
-        if target_id is None:
-            return
-        msg = cmd_gba_battle_friendly_fire(self.state, int(oid), target_id)
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-
-
-
-    def _handle_gba_battle_confusion_shell(self):
-        """GBA 0x08053170 / 0x08053094 混乱 persistent-status shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = []
-        for off in self._gba_battle_runtime_officers(require_action=True):
-            flags = int(getattr(off, 'gba_runtime_a_capability_flags', 0))
-            if (flags & (1 << 21)) or bool(getattr(off, 'skill_confusion', False)) or bool(getattr(off, 'battle_confusion_capable', False)) or bool(getattr(off, 'battle_konran_capable', False)):
-                eligible.append(off)
-        if not eligible:
-            self._show_no_battle_units("confusion")
-            return
-        oid = self._select_battle_officer(eligible, "confusion")
-        if oid is None:
-            return
-        target_id = self._select_battle_officer_target(int(oid), "confusion", gba_battle_confusion_targets)
-        if target_id is None:
-            return
-        msg = cmd_gba_battle_confusion(self.state, int(oid), target_id)
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-
-
-    def _handle_gba_battle_chain_shell(self):
-        """GBA 0x08055C30 / 0x08055B3C 連環 persistent-status shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = []
-        for off in self._gba_battle_runtime_officers(require_action=True):
-            flags = int(getattr(off, 'gba_runtime_a_capability_flags', 0))
-            if (flags & (1 << 22)) or bool(getattr(off, 'skill_chain', False)) or bool(getattr(off, 'battle_chain_capable', False)) or bool(getattr(off, 'battle_renkan_capable', False)):
-                eligible.append(off)
-        if not eligible:
-            self._show_no_battle_units("chain")
-            return
-        oid = self._select_battle_officer(eligible, "chain")
-        if oid is None:
-            return
-        target_id = self._select_battle_officer_target(int(oid), "chain", gba_battle_chain_targets)
-        if target_id is None:
-            return
-        msg = cmd_gba_battle_chain(self.state, int(oid), target_id)
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-
-
-    def _handle_gba_battle_fire_clear_shell(self):
-        """GBA 0x080311A4 消火 fire-bit clear shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = self._gba_battle_runtime_officers(require_action=True)
-        if not eligible:
-            self._show_no_battle_units("fire_clear", officers=True)
-            return
-        oid = self._select_battle_officer(eligible, "fire_clear")
-        if oid is None:
-            return
-        msg = cmd_gba_battle_fire_clear(self.state, int(oid))
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-
-    def _handle_gba_battle_gate_repair_shell(self):
-        """GBA 0x080323C4 門の修復 gate-state shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = []
-        for off in self._gba_battle_runtime_officers(require_action=True):
-            flags = int(getattr(off, 'gba_runtime_a_capability_flags', 0))
-            if (flags & (1 << 24)) or bool(getattr(off, 'skill_repair', False)) or bool(getattr(off, 'battle_repair_capable', False)) or bool(getattr(off, 'battle_gate_repair_capable', False)):
-                eligible.append(off)
-        if not eligible:
-            self._show_no_battle_units("gate_repair")
-            return
-        oid = self._select_battle_officer(eligible, "gate_repair")
-        if oid is None:
-            return
-        msg = cmd_gba_battle_gate_repair(self.state, int(oid))
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-
-    def _handle_gba_battle_fire_stratagem_shell(self):
-        """GBA 0x08055084 火計 map-target chance/fire-bit shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = []
-        for off in self._gba_battle_runtime_officers(require_action=True):
-            flags = int(getattr(off, 'gba_runtime_a_capability_flags', 0))
-            if (flags & (1 << 16)) or bool(getattr(off, 'skill_fire', False)) or bool(getattr(off, 'battle_fire_stratagem_capable', False)):
-                eligible.append(off)
-        if not eligible:
-            self._show_no_battle_units("fire_stratagem")
-            return
-        oid = self._select_battle_officer(eligible, "fire_stratagem")
-        if oid is None:
-            return
-        target_x, target_y = self._select_battle_cell_target(int(oid), "fire_stratagem", gba_battle_fire_stratagem_targets)
-        if target_x is None or target_y is None:
-            return
-        msg = cmd_gba_battle_fire_stratagem(self.state, int(oid), target_x, target_y)
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-
-    def _handle_gba_battle_rockfall_shell(self):
-        """GBA 0x08054A48 落石 map-target damage shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = []
-        for off in self._gba_battle_runtime_officers(require_action=True):
-            if bool(getattr(off, 'skill_rockfall', False)) or bool(getattr(off, 'battle_rockfall_capable', False)) or int(getattr(off, 'battle_rockfall_capability_mask', 0)):
-                eligible.append(off)
-        if not eligible:
-            self._show_no_battle_units("rockfall")
-            return
-        oid = self._select_battle_officer(eligible, "rockfall")
-        if oid is None:
-            return
-        target_x, target_y = self._select_battle_cell_target(int(oid), "rockfall", gba_battle_rockfall_targets)
-        if target_x is None or target_y is None:
-            return
-        msg = cmd_gba_battle_rockfall(self.state, int(oid), target_x, target_y)
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-
-    def _handle_gba_battle_duel_shell(self):
-        """GBA 0x0802B3B9 -> 0x0802AFBC -> 0x08046C14 一騎討ち入口。"""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = self._gba_battle_runtime_officers(require_action=True)
-        if not eligible:
-            self._show_no_battle_units("duel", officers=True)
-            return
-        oid = self._select_battle_officer(eligible, "duel")
-        if oid is None:
-            return
-        target_id = self._select_battle_officer_target(int(oid), "duel", gba_battle_duel_targets)
-        if target_id is None:
-            return
-        msg = cmd_gba_battle_duel(self.state, int(oid), target_id)
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-
-    def _handle_gba_battle_ranged_shell(self, *, catapult: bool = False):
-        """GBA 0x0802A539 / 0x0802B621 ranged and bombard damage shells."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        base_eligible = self._gba_battle_runtime_officers(require_action=True)
-        def _unit_code(off):
-            try:
-                code = int(getattr(off, 'battle_runtime_unit_type_code', -1))
-            except Exception:
-                code = -1
-            if code < 0:
-                try:
-                    flags = int(getattr(off, 'battle_runtime_flags1a', -1))
-                    code = flags & 0x07 if flags >= 0 else -1
-                except Exception:
-                    code = -1
-            return code
-        if catapult:
-            eligible = [off for off in base_eligible if _unit_code(off) == 6]
-            action_key = "catapult"
-        else:
-            eligible = [off for off in base_eligible if _unit_code(off) in (2, 3, 4)]
-            action_key = "ranged"
-        if not eligible:
-            self._show_no_battle_units(action_key)
-            return
-        oid = self._select_battle_officer(eligible, action_key)
-        if oid is None:
-            return
-        target_id = self._select_battle_officer_target(
-            int(oid),
-            action_key,
-            gba_battle_ranged_targets,
-            catapult=bool(catapult),
-        )
-        if target_id is None:
-            return
-        if catapult:
-            msg = cmd_gba_battle_catapult_bombard(self.state, int(oid), target_id)
-        else:
-            msg = cmd_gba_battle_ranged_attack(self.state, int(oid), target_id)
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-    def _handle_gba_battle_hazard_shell(self):
-        """GBA 0x0802F690 engineering-hazard damage/wound shell."""
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        eligible = self._gba_battle_runtime_officers(require_action=True)
-        if not eligible:
-            self._show_no_battle_units("hazard", officers=True)
-            return
-        oid = self._select_battle_officer(eligible, "hazard")
-        if oid is None:
-            return
-        msg = cmd_gba_battle_engineering_hazard(self.state, int(oid), force_trigger=False)
-        self._consume_battle_unit_turn_flag(int(oid), action=True)
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-    def _handle_gba_battle_end_round_shell(self):
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        self._show_battlefield()
-        if not confirm(t("battle.end_round.confirm")):
-            return
-        msg = cmd_gba_battle_end_round(self.state, sorted(self._commandable_battle_force_ids()))
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-    def _battle_retreat_force_name(self, force_id: int) -> str:
-        force = self.state.get_force(int(force_id)) if self.state is not None and int(force_id) >= 0 else None
-        return str(getattr(force, 'name', '') or t("label.unknown_force"))
-
-    def _select_battle_retreat_force_id(self) -> Optional[int]:
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            return None
-        self._show_battlefield()
-        attacker_id = int(getattr(battle, 'attacker_force_id', -1))
-        defender_id = int(getattr(battle, 'defender_force_id', -1))
-        commandable = self._commandable_battle_force_ids()
-        rows: list[tuple[int, str]] = []
-        if attacker_id in commandable:
-            rows.append((attacker_id, t("battle.attacker")))
-        if defender_id in commandable:
-            rows.append((defender_id, t("battle.defender")))
-        if not rows:
-            return None
-        if len(rows) == 1:
-            return int(rows[0][0])
-        options = [
-            (
-                str(force_id),
-                t("battle.retreat.side_option", side=side, force=self._battle_retreat_force_name(force_id)),
-            )
-            for force_id, side in rows
-        ]
-        choice = display_menu(t("battle.retreat.select_side"), options)
-        if choice == 'back':
-            return None
-        return int(choice)
-
-    def _handle_gba_battle_retreat_shell(self):
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        force_id = self._select_battle_retreat_force_id()
-        if force_id is None:
-            return
-        force_name = self._battle_retreat_force_name(int(force_id))
-        if not confirm(t("battle.retreat.confirm", force=force_name)):
-            return
-        msg = cmd_gba_battle_retreat(self.state, int(force_id))
-        self._display_battle_command_message(msg)
-        wait_for_key()
-
-    def _battle_officer_map(self) -> dict[int, Officer]:
-        return {int(o.id): o for o in list(getattr(self.state, 'officers', []) or [])} if self.state is not None else {}
-
-    def _show_battlefield(
-        self,
-        *,
-        highlight_unit_id: int = -1,
-        cell_marks: dict[tuple[int, int], str] | None = None,
-    ) -> None:
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        self._ensure_manual_battle_round()
-        officer_map = self._battle_officer_map()
-        display_battle_grid(battle, officer_map, highlight_unit_id=highlight_unit_id, cell_marks=cell_marks)
-        display_battle_status(battle, officer_map)
-
-    def _battle_unit_for_officer(self, officer_id: int):
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            return None
-        for unit in list(getattr(battle, 'units', []) or []):
-            if int(getattr(unit, 'officer_id', -1)) == int(officer_id):
-                return unit
-        return None
-
-    def _battle_readiness_for_officer(self, officer: Officer | None, unit) -> int:
-        for obj in (officer, unit):
-            if obj is None:
-                continue
-            for attr in ('battle_runtime_b16', 'runtime_readiness_byte', 'readiness'):
-                try:
-                    value = int(getattr(obj, attr))
-                except Exception:
-                    continue
-                return max(0, min(255, value))
-        for obj in (officer, unit):
-            if obj is None:
-                continue
-            for attr in ('movement', 'mobility'):
-                try:
-                    value = int(getattr(obj, attr))
-                except Exception:
-                    continue
-                return max(0, min(255, value))
-        return 6
-
-    def _battle_unit_type_label(self, unit) -> str:
-        if unit is None:
-            return t("label.none")
-        try:
-            return self._war_unit_type_label(int(getattr(unit, "unit_type", 0)))
-        except Exception:
-            return t("unit.infantry")
-
-    def _battle_side_label(self, unit) -> str:
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None or unit is None:
-            return t("label.none")
-        force_id = int(getattr(unit, "force_id", -1))
-        if force_id == int(getattr(battle, "attacker_force_id", -2)):
-            return t("battle.info.side.attacker")
-        if force_id == int(getattr(battle, "defender_force_id", -2)):
-            return t("battle.info.side.defender")
-        return t("label.none")
-
-    def _battle_force_name(self, force_id: int) -> str:
-        force = self.state.get_force(int(force_id)) if self.state is not None else None
-        return self._battle_display_name(getattr(force, "name", ""), unknown_key="label.force_fallback")
-
-    def _battle_unit_status_text(self, unit) -> str:
-        if unit is None:
-            return t("battle.info.status.normal")
-        labels: list[str] = []
-        if bool(getattr(unit, "is_confused", False)):
-            labels.append(t("battle.info.status.confused"))
-        if bool(getattr(unit, "is_paralyzed", False)):
-            labels.append(t("battle.info.status.chained"))
-        if bool(getattr(unit, "is_stunned", False)):
-            labels.append(t("battle.info.status.stunned"))
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        fire_cells = set(tuple(v) for v in tuple(getattr(battle, "fire_cells", ()) or ())) if battle is not None else set()
-        if (int(getattr(unit, "x", -1)), int(getattr(unit, "y", -1))) in fire_cells:
-            labels.append(t("battle.info.status.fire"))
-        return " / ".join(labels) if labels else t("battle.info.status.normal")
-
-    def _battle_unit_member_names(self, unit, commander: Officer | None = None) -> str:
-        ids: list[int] = []
-
-        def add_id(value) -> None:
-            try:
-                oid = int(value)
-            except Exception:
-                return
-            if oid >= 0 and oid not in ids:
-                ids.append(oid)
-
-        add_id(getattr(unit, "officer_id", -1))
-        add_id(getattr(unit, "linked_root_officer_id", -1))
-        for raw in list(getattr(unit, "linked_member_officer_ids", []) or []):
-            add_id(raw)
-        if commander is not None:
-            add_id(getattr(commander, "id", -1))
-            for raw in list(getattr(commander, "linked_member_officer_ids", []) or []):
-                add_id(raw)
-
-        names: list[str] = []
-        if self.state is not None:
-            for oid in ids:
-                officer = self.state.get_officer(oid)
-                if officer is not None and getattr(officer, "name", ""):
-                    names.append(self._battle_display_name(getattr(officer, "name", "")))
-        if not names and commander is not None:
-            names.append(self._battle_display_name(getattr(commander, "name", "")))
-        return t("list.separator").join(names) if names else t("label.none")
-
-    def _battle_info_rows(self) -> list[tuple[Officer, object]]:
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None or self.state is None:
-            return []
-        attacker_id = int(getattr(battle, "attacker_force_id", -1))
-        defender_id = int(getattr(battle, "defender_force_id", -1))
-
-        def sort_key(unit) -> tuple[int, int]:
-            force_id = int(getattr(unit, "force_id", -1))
-            side = 0 if force_id == attacker_id else 1 if force_id == defender_id else 2
-            return side, int(getattr(unit, "id", 0))
-
-        rows: list[tuple[Officer, object]] = []
-        for unit in sorted(list(getattr(battle, "units", []) or []), key=sort_key):
-            if not bool(getattr(unit, "is_alive", True)):
-                continue
-            if int(getattr(unit, "soldiers", 0) or 0) <= 0:
-                continue
-            officer = self.state.get_officer(int(getattr(unit, "officer_id", -1)))
-            if officer is not None:
-                rows.append((officer, unit))
-        return rows
-
-    def _handle_gba_battle_info_shell(self) -> None:
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        if battle is None:
-            self._show_no_active_battle()
-            return
-        rows = self._battle_info_rows()
-        if not rows:
-            self._show_battlefield()
-            display_message(t("battle.no_units_action", action=self._battle_action_label("info")))
-            wait_for_key()
-            return
-        self._show_battlefield()
-        header = (
-            f"{_rpad_display('#', 3)} {_pad_display(t('label.map_marker'), 6)} "
-            f"{_pad_display(t('label.side'), 6)} "
-            f"{_pad_display(t('label.force'), 10)} "
-            f"{_pad_display(t('label.name'), 10)} "
-            f"{_rpad_display(t('label.position_short'), 8)} "
-            f"{_pad_display(t('label.unit_type'), 8)} "
-            f"{_rpad_display(t('label.troops'), 6)} "
-            f"{_rpad_display(t('label.morale_short'), 4)} "
-            f"{_rpad_display(t('label.training_short'), 4)} "
-            f"{_pad_display(t('label.status'), 10)}"
-        )
-        print(f"  [{t('battle.info.select_unit')}]")
-        print("    " + header)
-        print("    " + "-" * _display_width(header))
-        for i, (officer, unit) in enumerate(rows, 1):
-            xy = f"({int(getattr(unit, 'x', -1))},{int(getattr(unit, 'y', -1))})"
-            print(
-                "    "
-                f"{_rpad_display(i, 3)} {_pad_display(self._battle_unit_marker(unit), 6)} "
-                f"{_pad_display(self._battle_side_label(unit), 6)} "
-                f"{_pad_display(self._battle_force_name(int(getattr(unit, 'force_id', -1))), 10)} "
-                f"{_pad_display(self._battle_display_name(getattr(officer, 'name', '')), 10)} "
-                f"{_rpad_display(xy, 8)} "
-                f"{_pad_display(self._battle_unit_type_label(unit), 8)} "
-                f"{int(getattr(unit, 'soldiers', 0) or 0):6d} "
-                f"{int(getattr(unit, 'morale', getattr(officer, 'morale', 0)) or 0):4d} "
-                f"{int(getattr(unit, 'training', getattr(officer, 'training', 0)) or 0):4d} "
-                f"{_pad_display(self._battle_unit_status_text(unit), 10)}"
-            )
-        print(f"    0   {t('menu.back')}")
-        print()
-        while True:
-            try:
-                choice = input(f"  {t('menu.choice_prompt')}> ").strip()
-                if choice == '0':
-                    return
-                idx = int(choice) - 1
-                if 0 <= idx < len(rows):
-                    officer, unit = rows[idx]
-                    break
-            except (ValueError, EOFError):
-                return
-            print(f"  {t('menu.invalid_choice')}")
-        title = t("battle.info.detail_title", name=self._battle_display_name(getattr(officer, 'name', '')))
-        print()
-        print(f"  [{title}]")
-        print(f"    {t('label.force')}: {self._battle_force_name(int(getattr(unit, 'force_id', -1)))}")
-        print(f"    {t('label.side')}: {self._battle_side_label(unit)}")
-        print(f"    {t('label.position_short')}: ({int(getattr(unit, 'x', -1))},{int(getattr(unit, 'y', -1))})")
-        print(f"    {t('label.unit_type')}: {self._battle_unit_type_label(unit)}")
-        print(f"    {t('label.unit_members')}: {self._battle_unit_member_names(unit, officer)}")
-        print(f"    {t('label.troops')}: {int(getattr(unit, 'soldiers', 0) or 0)} / {int(getattr(unit, 'max_soldiers', 0) or 0)}")
-        print(f"    {t('label.action_power')}: {self._battle_readiness_for_officer(officer, unit)}")
-        print(f"    {t('label.action_available')}: {t('label.yes_short') if self._battle_unit_can_act(unit) else t('label.no_short')}")
-        print(f"    {t('label.move_available')}: {t('label.yes_short') if self._battle_unit_can_move(unit) else t('label.no_short')}")
-        print(
-            f"    {t('label.leadership')}: {int(getattr(officer, 'leadership', 0))}  "
-            f"{t('label.martial')}: {int(getattr(officer, 'martial', 0))}  "
-            f"{t('label.intelligence')}: {int(getattr(officer, 'intelligence', 0))}  "
-            f"{t('label.politics')}: {int(getattr(officer, 'politics', 0))}  "
-            f"{t('label.charm')}: {int(getattr(officer, 'charm', 0))}"
-        )
-        print(f"    {t('label.morale_short')}: {int(getattr(unit, 'morale', getattr(officer, 'morale', 0)) or 0)}")
-        print(f"    {t('label.training')}: {int(getattr(unit, 'training', getattr(officer, 'training', 0)) or 0)}")
-        print(f"    {t('label.status')}: {self._battle_unit_status_text(unit)}")
-        wait_for_key()
-
-    def _commandable_battle_force_ids(self) -> set[int]:
-        ids = {int(fid) for fid in list(getattr(self, 'player_force_ids', []) or []) if int(fid) >= 0}
-        if ids:
-            return ids
-        battle = getattr(self.state, 'battle', None) if self.state is not None else None
-        attacker_id = int(getattr(battle, 'attacker_force_id', -1)) if battle is not None else -1
-        return {attacker_id} if attacker_id >= 0 else set()
-
-    def _settle_battle_if_decided(self) -> bool:
-        msg = cmd_gba_battle_settle_if_decided(self.state)
-        if not msg:
-            return False
-        display_message(msg)
-        wait_for_key()
-        return True
-
-    def _battle_command_loop(self) -> None:
-        if getattr(self.state, 'battle', None) is None:
-            self._show_no_active_battle()
-            return
-        self._ensure_manual_battle_round()
-        handlers = {
-            'weather_change': self._handle_gba_battle_weather_change_shell,
-            'wind_change': self._handle_gba_battle_wind_change_shell,
-            'move': self._handle_battle_move_shell,
-            'normal_attack': self._handle_battle_contact_shell,
-            'cooperative_attack': self._handle_gba_battle_cooperative_shell,
-            'assault': self._handle_gba_battle_assault_shell,
-            'fire_arrow': self._handle_gba_battle_fire_arrow_shell,
-            'taunt': self._handle_gba_battle_taunt_shell,
-            'defection': self._handle_gba_battle_defection_shell,
-            'false_report': self._handle_gba_battle_false_report_shell,
-            'friendly_fire': self._handle_gba_battle_friendly_fire_shell,
-            'confusion': self._handle_gba_battle_confusion_shell,
-            'chain': self._handle_gba_battle_chain_shell,
-            'fire_clear': self._handle_gba_battle_fire_clear_shell,
-            'gate_repair': self._handle_gba_battle_gate_repair_shell,
-            'fire_stratagem': self._handle_gba_battle_fire_stratagem_shell,
-            'rockfall': self._handle_gba_battle_rockfall_shell,
-            'duel': self._handle_gba_battle_duel_shell,
-            'ranged': self._handle_gba_battle_ranged_shell,
-            'catapult': lambda: self._handle_gba_battle_ranged_shell(catapult=True),
-            'hazard': self._handle_gba_battle_hazard_shell,
-            'info': self._handle_gba_battle_info_shell,
-            'end_round': self._handle_gba_battle_end_round_shell,
-            'retreat': self._handle_gba_battle_retreat_shell,
-        }
-        options = [('status', t('battle.show_status'))]
-        options.append(('move', self._battle_action_label('move')))
-        options.append(('attack_group', t('battle.group.attack')))
-        options.append(('strategy_group', t('battle.group.strategy')))
-        options.append(('support_group', t('battle.group.support')))
-        options.append(('info', self._battle_action_label('info')))
-        options.append(('end_round', t('battle.action.end_round')))
-        options.append(('retreat', self._battle_action_label('retreat')))
-        grouped_commands = {
-            'attack_group': (
-                'normal_attack',
-                'cooperative_attack',
-                'assault',
-                'fire_arrow',
-                'duel',
-                'ranged',
-                'catapult',
-            ),
-            'strategy_group': (
-                'taunt',
-                'defection',
-                'false_report',
-                'friendly_fire',
-                'confusion',
-                'chain',
-                'fire_stratagem',
-                'rockfall',
-            ),
-            'support_group': (
-                'fire_clear',
-                'gate_repair',
-                'hazard',
-                'weather_change',
-                'wind_change',
-            ),
-        }
-        show_battlefield = True
-        while getattr(self.state, 'battle', None) is not None:
-            if show_battlefield:
-                self._show_battlefield()
-                show_battlefield = False
-            choice = display_menu(t("battle.title"), options)
-            if choice == 'back':
-                if confirm(t("battle.leave_unresolved.confirm")):
-                    display_message(t("battle.leave_unresolved.message"))
-                    wait_for_key()
-                    return
-                show_battlefield = True
-                continue
-            if choice == 'status':
-                self._show_battlefield()
-                wait_for_key()
-                show_battlefield = False
-                continue
-            handler = handlers.get(choice)
-            if choice in grouped_commands:
-                sub_options = [
-                    (key, self._battle_action_label(key))
-                    for key in grouped_commands[choice]
-                ]
-                sub_choice = display_menu(t(f"battle.group.{choice.split('_', 1)[0]}"), sub_options)
-                handler = handlers.get(sub_choice)
-            if handler is not None:
-                handler()
-                if self._settle_battle_if_decided():
-                    return
-                show_battlefield = True
-
-    def _war_unit_type_label(self, unit_type: int) -> str:
-        return {
-            GBA_WAR_UNIT_INFANTRY: t("unit.infantry"),
-            GBA_WAR_UNIT_CAVALRY: t("unit.cavalry"),
-            GBA_WAR_UNIT_XBOW: t("unit.crossbow"),
-            GBA_WAR_UNIT_STRONG_XBOW: t("unit.strong_crossbow"),
-            GBA_WAR_UNIT_AUTO_XBOW: t("unit.auto_crossbow"),
-            GBA_WAR_UNIT_RAM: t("unit.ram"),
-            GBA_WAR_UNIT_CATAPULT: t("unit.catapult"),
-        }[int(unit_type)]
-
-    def _print_sortie_candidates(self, officers: list[Officer], city: City) -> None:
-        header = (
-            f"{_rpad_display('#', 3)} {_pad_display(t('label.name'), 10)} "
-            f"{_rpad_display(t('label.troops'), 6)} "
-            f"{_rpad_display(t('label.leadership'), 4)} {_rpad_display(t('label.martial'), 4)} "
-            f"{_rpad_display(t('label.intelligence'), 4)} {_rpad_display(t('label.politics'), 4)} "
-            f"{_rpad_display(t('label.charm'), 4)} {_rpad_display(t('label.loyalty_short'), 4)} "
-            f"{_rpad_display(t('label.morale_short'), 4)} {_rpad_display(t('label.training_short'), 4)} "
-            f"{_rpad_display(t('label.infantry_short'), 4)} {_rpad_display(t('label.archers_short'), 4)} "
-            f"{_rpad_display(t('label.cavalry_short'), 4)} {_rpad_display(t('label.naval_short'), 4)} "
-            f"{_pad_display(t('label.default_unit'), 12)}"
-        )
-        print("    " + header)
-        print("    " + "-" * _display_width(header))
-        for i, officer in enumerate(officers, 1):
-            default_type = self._war_unit_type_label(_gba_war_default_unit_type(officer, city))
-            line = (
-                f"{_rpad_display(i, 3)} {_pad_display(self._battle_display_name(getattr(officer, 'name', '')), 10)} "
-                f"{int(officer.unit_soldiers):6d} "
-                f"{int(officer.leadership):4d} {int(officer.martial):4d} "
-                f"{int(officer.intelligence):4d} {int(officer.politics):4d} "
-                f"{int(officer.charm):4d} {int(officer.loyalty):4d} "
-                f"{int(officer.morale):4d} {int(officer.training):4d} "
-                f"{int(officer.infantry):4d} {int(officer.archers):4d} "
-                f"{int(officer.cavalry):4d} {int(officer.naval):4d} "
-                f"{_pad_display(default_type, 12)}"
-            )
-            print("    " + line)
-
-    def _war_unit_max_100(self, officer: Officer, unit_type: int, stock: dict[str, int]) -> int:
-        officer_max = max(0, int(getattr(officer, 'unit_soldiers', 0)) // 100)
-        if officer_max <= 0:
-            return 0
-        cost_one = gba_war_unit_resource_cost(int(unit_type), 1)
-        limits = [officer_max]
-        for key, value in dict(cost_one).items():
-            value_i = int(value)
-            if value_i > 0:
-                limits.append(max(0, int(stock.get(key, 0))) // value_i)
-        return max(0, min(limits))
-
-    def _war_unit_type_rows(self, officer: Officer, stock: dict[str, int]) -> list[tuple[int, int]]:
-        rows: list[tuple[int, int]] = []
-        for unit_type in (
-            GBA_WAR_UNIT_INFANTRY,
-            GBA_WAR_UNIT_CAVALRY,
-            GBA_WAR_UNIT_XBOW,
-            GBA_WAR_UNIT_STRONG_XBOW,
-            GBA_WAR_UNIT_AUTO_XBOW,
-            GBA_WAR_UNIT_RAM,
-            GBA_WAR_UNIT_CATAPULT,
-        ):
-            max_100 = self._war_unit_max_100(officer, unit_type, stock)
-            if max_100 > 0:
-                rows.append((unit_type, max_100))
-        return rows
-
-    def _war_unit_cost_summary(self, unit_type: int) -> str:
-        per_100 = [(t('label.hundred_men'), 1)]
-        equipment: list[tuple[str, int]] = []
-        if int(unit_type) == GBA_WAR_UNIT_CAVALRY:
-            per_100.append((t('label.horses'), 1))
-        elif int(unit_type) == GBA_WAR_UNIT_XBOW:
-            per_100.append((t('label.crossbow'), 1))
-        elif int(unit_type) == GBA_WAR_UNIT_STRONG_XBOW:
-            per_100.append((t('label.strong_crossbow'), 1))
-        elif int(unit_type) == GBA_WAR_UNIT_AUTO_XBOW:
-            per_100.append((t('label.auto_crossbow'), 1))
-        elif int(unit_type) == GBA_WAR_UNIT_RAM:
-            equipment.append((t('label.ram'), 1))
-        elif int(unit_type) == GBA_WAR_UNIT_CATAPULT:
-            equipment.append((t('label.catapult'), 1))
-
-        per_100_text = t(
-            'battle.unit_cost_per_100',
-            cost=' '.join(f'{label}{qty}' for label, qty in per_100),
-        )
-        if not equipment:
-            return per_100_text
-        equipment_text = t(
-            'battle.unit_cost_equipment',
-            cost=' '.join(f'{label}{qty}' for label, qty in equipment),
-        )
-        return f"{per_100_text} / {equipment_text}"
-
-    def _prompt_sortie_unit(self, officer: Officer, city: City, stock: dict[str, int]) -> Optional[dict]:
-        rows = self._war_unit_type_rows(officer, stock)
-        officer_name = self._battle_display_name(getattr(officer, 'name', ''))
-        if not rows:
-            display_message(t("battle.no_unit_stock", name=officer_name))
-            wait_for_key()
-            return None
-        default_type = _gba_war_default_unit_type(officer, city)
-        rows.sort(key=lambda row: (0 if int(row[0]) == int(default_type) else 1, int(row[0])))
-        print()
-        print("  " + t("battle.configure_unit", name=officer_name))
-        stock_line = t(
-            "battle.stock_line",
-            soldiers=int(stock.get('soldiers', 0)),
-            horse=int(stock.get('horse', 0)),
-            crossbow=int(stock.get('crossbow', 0)),
-            strong=int(stock.get('strong', 0)),
-            repeat=int(stock.get('repeat', 0)),
-            ram=int(stock.get('ram', 0)),
-            catapult=int(stock.get('catapult', 0)),
-        )
-        print(f"  {stock_line}")
-        options = [
-            (
-                str(unit_type),
-                t(
-                    "battle.unit_type_option",
-                    unit=self._war_unit_type_label(unit_type),
-                    max=max_100,
-                    cost=self._war_unit_cost_summary(unit_type),
-                ),
-            )
-            for unit_type, max_100 in rows
-        ]
-        picked = display_menu(t("battle.select_unit_type"), options)
-        if picked == 'back':
-            return None
-        unit_type = int(picked)
-        max_100 = self._war_unit_max_100(officer, unit_type, stock)
-        if max_100 <= 0:
-            display_message(t("battle.no_unit_stock", name=officer_name))
-            wait_for_key()
-            return None
-        while True:
-            try:
-                raw = input(f"  {t('battle.prompt_troops_100', max=max_100)}> ").strip()
-                troops_100 = int(raw or str(max_100))
-                if 1 <= troops_100 <= max_100:
-                    break
-            except (ValueError, EOFError):
-                return None
-            print(f"  {t('menu.invalid_choice')}")
-        return {'officer_ids': [int(officer.id)], 'unit_type': int(unit_type), 'troops_100': int(troops_100)}
-
-    def _apply_sortie_unit_cost(self, stock: dict[str, int], unit: dict) -> None:
-        cost = gba_war_unit_resource_cost(int(unit.get('unit_type', 0)), int(unit.get('troops_100', 0)))
-        for key, value in dict(cost).items():
-            stock[key] = max(0, int(stock.get(key, 0)) - int(value))
-
-    def _sortie_unit_summary(self, officer: Officer, unit: dict) -> str:
-        return t(
-            "battle.selected_unit_summary",
-            name=self._battle_display_name(getattr(officer, 'name', '')),
-            unit=self._war_unit_type_label(int(unit.get('unit_type', 0))),
-            troops=int(unit.get('troops_100', 0)),
-        )
-
-    def _initiate_attack(self, force: Force, city: City, officers: list):
-        """Initiate a GBA 戦争 prelaunch shell and modeled battle-scene handoff."""
-        enemy_cities = gba_war_target_candidates(self.state, force, city)
-        if not enemy_cities:
-            display_message(t("battle.no_adjacent_war_target"))
-            wait_for_key()
-            return
-
-        target_id = display_city_select(enemy_cities, t("battle.select_war_target"), self.state)
-        if target_id is None:
-            return
-        target_city = self.state.get_city(target_id)
-        if target_city is None:
-            return
-
-        candidates = gba_war_candidate_officers(self.state, city, force)
-        if not candidates:
-            display_message(t("battle.no_attackers"))
-            wait_for_key()
-            return
-
-        attackers = []
-        sortie_units: list[dict] = []
-        formation_stock = gba_war_available_stock(city)
-        print(f"\n  {t('battle.select_attackers_header')}")
-        remaining = list(candidates)
-        while len(attackers) < 5 and remaining:
-            if attackers:
-                print(f"  {t('force.selected', names=' / '.join(self._sortie_unit_summary(o, sortie_units[i]) for i, o in enumerate(attackers)))}")
-            self._print_sortie_candidates(remaining, city)
-            print(f"    0. {t('battle.confirm_attackers')}")
-            try:
-                ch = input(f"  {t('menu.choice_prompt')}> ").strip()
-                if ch == '0':
-                    break
-                idx = int(ch) - 1
-                if 0 <= idx < len(remaining):
-                    officer = remaining.pop(idx)
-                    unit = self._prompt_sortie_unit(officer, city, formation_stock)
-                    if unit is None:
-                        remaining.insert(idx, officer)
-                        continue
-                    attackers.append(officer)
-                    sortie_units.append(unit)
-                    self._apply_sortie_unit_cost(formation_stock, unit)
-            except (ValueError, EOFError):
-                break
-
-        if not attackers:
-            return
-
-        print(f"\n  [{t('battle.carried_resources')}]")
-
-        carried_gold = self._prompt_zero_to_max_default_zero(t("battle.carry_gold"), int(city.gold))
-        carried_food = self._prompt_zero_to_max_default_zero(t("battle.carry_food"), int(city.food))
-        carried_catapults = self._prompt_zero_to_max_default_zero(t("battle.carry_catapults"), int(formation_stock.get('catapult', 0)))
-        carried_rams = self._prompt_zero_to_max_default_zero(t("battle.carry_rams"), int(formation_stock.get('ram', 0)))
-
-        target_city_name = self._battle_display_name(getattr(target_city, 'name', ''), unknown_key="label.unknown_city")
-        if not confirm(t("battle.confirm_sortie", city_name=target_city_name, count=len(attackers))):
-            return
-
-        # 已停止旧 BattleEngine 回退路径；手动出征以 GBA launch/handoff 结果为准。
-        result = gba_war_launch_apply(
-            self.state,
-            force,
-            city,
-            target_city,
-            [int(o.id) for o in attackers],
-            unit_rows=sortie_units,
-            carried_gold=carried_gold,
-            carried_food=carried_food,
-            carried_catapults=carried_catapults,
-            carried_rams=carried_rams,
-            reinforcement=False,
-        )
-        display_message(format_gba_war_launch_result(result, self.state))
-        wait_for_key()
-        if not bool(result.get('ok', False)):
-            return
-
-        if self._handle_victory_if_any():
-            return
-
-        battle_scene = result.get('battle_scene_loop', {})
-        if (
-            isinstance(battle_scene, dict)
-            and bool(result.get('battle_scene_main_loop_modeled', False))
-            and str(battle_scene.get('resolution', ''))
-        ):
-            return
-
-        if bool(result.get('battle_scene_ready', False)):
-            self._battle_command_loop()
-            if self._handle_victory_if_any():
-                return
-            return
-
-        if self._handle_victory_if_any():
-            return
-        return
-
-    # --- Diplomacy ---
-    def _diplomacy_commands(self, force: Force, city: City, officers: list):
-        # Find other forces
-        others = [f for f in self.state.forces if f.is_alive and f.id != force.id]
-        if not others:
-            display_message(t("message.no_other_forces"))
-            wait_for_key()
-            return
-
-        # Show war/alliance status
-        at_war = [f for f in others if f.id in force.at_war_with]
-        allied = [f for f in others if f.id in force.allied_with]
-        captive_forces = gba_prisoner_candidate_forces(self.state, force)
-        captive_count = sum(len(gba_prisoners_held_by_force(self.state, f, force)) for f in captive_forces)
-        request_tribes = gba_request_available_tribes(self.state, force)
-        request_target_count = sum(int(t.get('target_count', 0) or 0) for t in request_tribes)
-        present_forces = gba_present_candidate_forces(self.state, force)
-        present_payloads = gba_present_available_payloads(self.state, force)
-        joint_snap = gba_joint_operation_snapshot(self.state, force)
-        if bool(joint_snap.get('active', False)):
-            joint_status = f"{joint_snap.get('partner_force_name', joint_snap.get('partner_force_id'))}->{joint_snap.get('target_city_name', joint_snap.get('target_city_id'))}"
-        else:
-            joint_status = t('diplomacy.none')
-
-        choice = display_menu(t("menu.diplomacy"), [
-            ('alliance', t('diplomacy.alliance')),
-            ('break_alliance', t('diplomacy.break_alliance', count=len(allied))),
-            ('joint', t('diplomacy.joint')),
-            ('joint_cancel', t('diplomacy.joint_cancel', status=joint_status)),
-            ('peace', t('diplomacy.peace', count=len(at_war))),
-            ('trade', t('diplomacy.trade')),
-            ('recommend', t('diplomacy.recommend')),
-            ('prisoner', t('diplomacy.prisoner', count=captive_count)),
-            ('request_tribe', t('diplomacy.request_tribe', tribes=len(request_tribes), cities=request_target_count)),
-            ('present', t('diplomacy.present', count=len(present_payloads))),
-        ])
-
-        if choice == 'back':
-            return
-
-        if choice == 'joint_cancel':
-            if not gba_force_target_descriptor_active(force):
-                display_message(t('message.no_joint_plan'))
-                wait_for_key()
-                return
-            oid = display_officer_select(officers, t('select.cancel_joint_diplomat'))
-            if oid is None:
-                return
-            diplomat = self.state.get_officer(oid)
-            msg = cmd_gba_cancel_joint_operation(self.state, force, diplomat)
-            display_message(msg)
-            wait_for_key()
-            return
-
-        if choice == 'request_tribe':
-            if not request_tribes:
-                display_message(t('message.no_tribes'))
-                wait_for_key()
-                return
-            oid = display_officer_select(officers, t('select.request_envoy'))
-            if oid is None:
-                return
-            diplomat = self.state.get_officer(oid)
-            print(f"\n  {t('select.request_tribe')}:")
-            for i, info in enumerate(request_tribes, 1):
-                anchor = info.get('anchor_city_name') or info.get('anchor_city_id')
-                print("    " + t(
-                    "diplomacy.request_tribe_line",
-                    index=i,
-                    tribe_name=info.get('tribe_name'),
-                    anchor=anchor,
-                    target_count=info.get('target_count'),
-                ))
-            print(f"    0. {t('menu.back')}")
-            try:
-                tribe_idx = int(input(f"  {t('menu.choice_prompt')}> "))
-            except (ValueError, EOFError):
-                return
-            if not (1 <= tribe_idx <= len(request_tribes)):
-                return
-            tribe_info = request_tribes[tribe_idx - 1]
-            tribe_code = int(tribe_info.get('tribe_code'))
-            candidate_targets = gba_request_target_cities(self.state, force, tribe_code)
-            if not candidate_targets:
-                display_message(t('message.no_request_targets'))
-                wait_for_key()
-                return
-            target_city_id = display_city_select(candidate_targets, t('select.request_target_city'), self.state)
-            if target_city_id is None:
-                return
-            target_city = self.state.get_city(target_city_id)
-            if target_city is None:
-                return
-            msg = cmd_gba_request_tribe_invasion(self.state, force, city, diplomat, tribe_code, target_city)
-            display_message(msg)
-            wait_for_key()
-            return
-
-        # Select target force
-        if choice == 'peace':
-            if not at_war:
-                display_message(t('message.no_war_forces'))
-                wait_for_key()
-                return
-            target_list = at_war
-        elif choice == 'break_alliance':
-            if not allied:
-                display_message(t('message.no_allied_forces'))
-                wait_for_key()
-                return
-            target_list = allied
-        elif choice == 'joint':
-            target_list = others
-        elif choice == 'present':
-            if not present_payloads:
-                display_message(t('message.no_present_items'))
-                wait_for_key()
-                return
-            if not present_forces:
-                display_message(t('message.no_present_targets'))
-                wait_for_key()
-                return
-            target_list = present_forces
-        elif choice == 'prisoner':
-            if not captive_forces:
-                display_message(t('message.no_prisoners_return'))
-                wait_for_key()
-                return
-            target_list = captive_forces
-        else:
-            target_list = others
-
-        print(f"\n  {t('select.target_force')}:")
-        for i, f in enumerate(target_list, 1):
-            t1 = force.diplomacy_tier1.get(f.id, 2)
-            t2 = force.diplomacy_tier2.get(f.id, 0)
-            tier_names = [
-                t('diplomacy.relation.hostile'),
-                t('diplomacy.relation.alert'),
-                t('diplomacy.relation.neutral'),
-                t('diplomacy.relation.friendly'),
-                t('diplomacy.relation.close'),
-            ]
-            tier_name = tier_names[min(4, t1)]
-            status = ''
-            if f.id in force.at_war_with:
-                status = f" [{t('diplomacy.status.war')}]"
-            elif f.id in force.allied_with:
-                status = f" [{t('diplomacy.status.alliance')}]"
-            elif f.id in force.trade_partners:
-                status = f" [{t('diplomacy.status.trade')}]"
-            print("    " + t("diplomacy.target_force_line", index=i, name=f.name, relation=tier_name, short=t2, status=status))
-        print(f"    0. {t('menu.back')}")
-
-        try:
-            idx = int(input(f"  {t('menu.choice_prompt')}> ")) - 1
-            if idx < 0 or idx >= len(target_list):
-                return
-        except (ValueError, EOFError):
-            return
-
-        target_force = target_list[idx]
-
-        # Select diplomat
-        oid = display_officer_select(officers, t('select.diplomat'))
-        if oid is None:
-            return
-        diplomat = self.state.get_officer(oid)
-
-        if choice == 'alliance':
-            try:
-                raw_years = input(f"  {t('prompt.alliance_years')}> ").strip()
-                years = 1 if raw_years == '' else int(raw_years)
-            except (ValueError, EOFError):
-                return
-            if not (1 <= years <= 5):
-                display_message(t("message.alliance_years_invalid"))
-                wait_for_key()
-                return
-            msg = cmd_alliance(self.state, force, target_force, diplomat, years=years)
-        elif choice == 'peace':
-            msg = cmd_peace(self.state, force, target_force, diplomat)
-        elif choice == 'break_alliance':
-            msg = cmd_break_alliance(self.state, force, target_force, diplomat)
-        elif choice == 'joint':
-            candidate_targets = gba_joint_operation_possible_target_cities(self.state, force, target_force)
-            if not candidate_targets:
-                display_message(t("message.no_joint_targets"))
-                wait_for_key()
-                return
-            target_city_id = display_city_select(candidate_targets, t("select.joint_target"), self.state)
-            if target_city_id is None:
-                return
-            target_city = self.state.get_city(target_city_id)
-            if target_city is None:
-                return
-            msg = cmd_gba_joint_operation(self.state, force, target_force, target_city, diplomat)
-        elif choice == 'trade':
-            try:
-                gold = int(input(f"  {t('prompt.trade_gold', gold=city.gold)}> ") or "0")
-                food = int(input(f"  {t('prompt.trade_food', food=city.food)}> ") or "0")
-            except (ValueError, EOFError):
-                return
-            msg = cmd_trade(self.state, city, self.state.get_city(target_force.cities[0]) if target_force.cities else city, gold, food)
-        elif choice == 'recommend':
-            msg = cmd_gba_recommend_surrender(self.state, force, target_force, diplomat)
-        elif choice == 'prisoner':
-            prisoners = gba_prisoners_held_by_force(self.state, target_force, force)
-            if not prisoners:
-                display_message(t("message.no_held_prisoners"))
-                wait_for_key()
-                return
-            prisoner_id = display_officer_select(prisoners, t("select.prisoner_return"))
-            if prisoner_id is None:
-                return
-            prisoner = self.state.get_officer(prisoner_id)
-            exchange_candidates = gba_prisoner_exchange_candidates(self.state, force, target_force)
-            exchange_officer = None
-            payment = 0
-            if exchange_candidates:
-                print(f"\n  {t('prisoner.exchange_header')}")
-                for i, ex in enumerate(exchange_candidates, 1):
-                    holder_city = self.state.get_city(ex.city_id)
-                    holder = holder_city.name if holder_city else ex.city_id
-                    print("    " + t("prisoner.exchange_line", index=i, name=ex.name, holder=holder))
-                print(f"    0. {t('prisoner.no_exchange_ransom')}")
-                try:
-                    ex_idx = int(input(f"  {t('prisoner.select_exchange')}> "))
-                except (ValueError, EOFError):
-                    return
-                if 1 <= ex_idx <= len(exchange_candidates):
-                    exchange_officer = exchange_candidates[ex_idx - 1]
-                elif ex_idx != 0:
-                    return
-            if exchange_officer is None:
-                if city.gold <= 0:
-                    display_message(t("message.no_ransom_gold"))
-                    wait_for_key()
-                    return
-                try:
-                    payment = int(input(f"  {t('prompt.ransom_amount', gold=city.gold)}> ") or "0")
-                except (ValueError, EOFError):
-                    return
-                if not (1 <= payment <= city.gold):
-                    display_message(t("message.invalid_ransom"))
-                    wait_for_key()
-                    return
-            msg = cmd_gba_prisoner_return(
-                self.state, force, target_force, city, diplomat, prisoner,
-                exchange_officer=exchange_officer, payment=payment,
-            )
-        elif choice == 'present':
-            payloads = gba_present_available_payloads(self.state, force)
-            if not payloads:
-                display_message(t('message.no_present_items'))
-                wait_for_key()
-                return
-            print(f"\n  {t('select.present')}:")
-            for i, payload in enumerate(payloads, 1):
-                print("    " + t("present.line", index=i, item_name=payload.get('item_name'), holder_name=payload.get('holder_name')))
-            print(f"    0. {t('menu.back')}")
-            try:
-                pidx = int(input(f"  {t('menu.choice_prompt')}> "))
-            except (ValueError, EOFError):
-                return
-            if not (1 <= pidx <= len(payloads)):
-                return
-            payload = payloads[pidx - 1]
-            msg = cmd_gba_present(
-                self.state, force, target_force, city, diplomat,
-                int(payload.get('item_code', -1)),
-                holder_id=int(payload.get('holder_id', -1)),
-            )
-        else:
-            return
-
-        display_message(msg)
-        wait_for_key()
-
-    # --- Strategy ---
-    def _strategy_commands(self, force: Force, city: City, officers: list):
-        # Find enemy adjacent cities
-        enemy_adj = []
-        for cid in city.connected_cities:
-            c = self.state.get_city(cid)
-            if c and c.force_id >= 0 and c.force_id != force.id:
-                enemy_adj.append(c)
-
-        choice = display_menu(t("menu.strategy"), [
-            ('ambush', t('strategy.ambush')),
-            ('spy', t('strategy.spy')),
-            ('betray', t('strategy.betray')),
-            ('tiger', t('strategy.tiger')),
-            ('incite', t('strategy.incite')),
-            ('sabotage', t('strategy.sabotage')),
-        ])
-
-        if choice == 'back':
-            return
-
-        if not enemy_adj:
-            display_message(t('message.no_adjacent_enemy_strategy'))
-            wait_for_key()
-            return
-
-        target_id = display_city_select(enemy_adj, t('select.target_city'), self.state)
-        if target_id is None:
-            return
-        target_city = self.state.get_city(target_id)
-
-        if choice == 'ambush':
-            candidates = gba_strategy_ambush_candidates(self.state, force, city, target_city)
-            if not candidates:
-                display_message(t('message.no_ambush_candidates'))
-                wait_for_key()
-                return
-            oid = display_officer_select(candidates, t('select.ambush_officer'))
-        else:
-            oid = display_officer_select(officers, t('select.execute_officer'))
-        if oid is None:
-            return
-        officer = self.state.get_officer(oid)
-
-        if choice == 'ambush':
-            result = cmd_gba_ambush(self.state, city, target_city, officer)
-            display_message(result['message'])
-        elif choice == 'spy':
-            category_options = [
-                (str(GBA_INTELLIGENCE_CATEGORY_DEVELOPMENT), t('label.development')),
-                (str(GBA_INTELLIGENCE_CATEGORY_FLOOD), t('label.flood')),
-                (str(GBA_INTELLIGENCE_CATEGORY_COMMERCE), t('label.commerce')),
-                (str(GBA_INTELLIGENCE_CATEGORY_TECH), t('label.tech')),
-            ]
-            cat_choice = display_menu(t('select.spy_category'), category_options)
-            if cat_choice == 'back':
-                return
-            category = int(cat_choice)
-            result = cmd_spy(self.state, city, target_city, officer, category=category)
-            display_message(result['message'])
-        elif choice == 'betray':
-            target_officers = [
-                o for o in self.state.get_city_officers(target_city.id)
-                if o is not None and o.force_id == target_city.force_id and o.is_alive
-            ]
-            if not target_officers:
-                display_message(t('message.no_betray_targets'))
-                wait_for_key()
-                return
-            target_oid = display_officer_select(target_officers, t('select.betray_target'))
-            if target_oid is None:
-                return
-            target_officer = self.state.get_officer(target_oid)
-            result = cmd_gba_betray(self.state, city, target_city, officer, target_officer)
-            display_message(result['message'])
-        elif choice == 'tiger':
-            result = cmd_gba_tiger(self.state, city, target_city, officer)
-            display_message(result['message'])
-        elif choice == 'incite':
-            rumor_options = [
-                (str(GBA_RUMOR_CATEGORY_RULER_OR_OFFICER), f"{t('label.ruler')}/{t('label.officers')}"),
-                (str(GBA_RUMOR_CATEGORY_CITY), t('info.city')),
-            ]
-            rumor_choice = display_menu(t('select.rumor_target'), rumor_options)
-            if rumor_choice == 'back':
-                return
-            result = cmd_gba_rumor(self.state, city, target_city, officer, int(rumor_choice))
-            display_message(result['message'])
-        elif choice == 'sabotage':
-            result = cmd_gba_arson(self.state, city, target_city, officer)
-            display_message(result['message'])
-
-        wait_for_key()
-
-    # --- Info ---
-    def _info_screen(self, force: Force):
-        """GBA 情報 viewing screen."""
-        choice = display_menu(t("info.menu"), [
-            ('officers', t('info.officers')),
-            ('land', t('info.land')),
-            ('city', t('info.city')),
-            ('event', t('info.event')),
-            ('report', t('info.report')),
-        ])
-
-        if choice == 'back':
-            return
-
-        if choice == 'officers':
-            clear_screen()
-            entries = gba_info_officer_dossier_entries(self.state, force, sort_key='total', descending=True)
-            print_header(t('info.officer_header'))
-            header = (
-                f"{_pad_display(t('label.name'), 10)} {_rpad_display(t('label.leadership'), 4)} {_rpad_display(t('label.martial'), 4)} "
-                f"{_rpad_display(t('label.intelligence'), 4)} {_rpad_display(t('label.politics'), 4)} {_rpad_display(t('label.charm'), 4)} "
-                f"{_rpad_display(t('label.troops'), 6)} {_rpad_display(t('label.officer_loyalty'), 4)}"
-            )
-            print(f"  {header}")
-            print("  " + "-" * _display_width(header))
-            for e in entries:
-                basic = e.get('subpages', {}).get('basic', {}) if isinstance(e.get('subpages', {}), dict) else {}
-                battle = e.get('subpages', {}).get('battle', {}) if isinstance(e.get('subpages', {}), dict) else {}
-                status = e.get('subpages', {}).get('status', {}) if isinstance(e.get('subpages', {}), dict) else {}
-                loyalty = int(status.get('忠诚', status.get('忠誠', 0)) or 0)
-                loyalty_str = t('label.ruler') if int(e.get('officer_id', -1)) == force.ruler_id else f'{loyalty:4d}'
-                print(f"  {_pad_display(str(e.get('name','')), 10)} {int(basic.get('統率',0)):4d} {int(basic.get('武力',0)):4d} "
-                      f"{int(basic.get('知力',0)):4d} {int(basic.get('政治',0)):4d} {int(basic.get('魅力',0)):4d} "
-                      f"{int(battle.get('兵士',0)):>6d} {loyalty_str}")
-            wait_for_key()
-
-        elif choice == 'land':
-            clear_screen()
-            print_header(t('info.land_header'))
-            land_surface = gba_info_land_viewer_state_machine(self.state, force, sort_key='id')
-            entries = land_surface.get('entries', ()) or ()
-            for e in entries:
-                names = [str(name) for name in tuple(e.get('officer_names', ()) or ())]
-                prefix = f"  {_pad_display(e['city_name'], 8)} {t('label.officers')}:{int(e['officer_count'])}: "
-                continuation = " " * _display_width(prefix)
-                for line in _wrap_display_items(names, prefix=prefix, continuation_prefix=continuation, width=76):
-                    print(line)
-            wait_for_key()
-
-        elif choice == 'city':
-            cities = [c for c in self.state.cities if c is not None]
-            city_id = display_city_select(cities, t('select.city'), self.state)
-            if city_id is None:
-                return
-            city = self.state.get_city(city_id)
-            if city is None:
-                return
-            clear_screen()
-            display_city_info(city, self.state.get_city_officers(city.id), self.state.get_force(city.force_id).name if self.state.get_force(city.force_id) else '')
-            wait_for_key()
-
-        elif choice == 'event':
-            clear_screen()
-            print_header(t('info.event_header'))
-            result = cmd_gba_info_event_overlay(self.state, force)
-            entries = result.get('entries', ()) or ()
-            if not entries:
-                print(f"  {t('message.no_visible_events')}")
-            else:
-                for e in entries:
-                    print(f"  {e.get('city_name')}: {t('message.event_record')}")
-            wait_for_key()
-
-        elif choice == 'report':
-            clear_screen()
-            print_header(t('info.report_header'))
-            result = cmd_gba_info_report(self.state, force)
-            entries = result.get('entries', ()) or ()
-            if not entries:
-                print(f"  {t('message.no_visible_reports')}")
-            else:
-                for e in entries:
-                    print(
-                        f"  {e.get('city_name'):8s} {t('label.owner')}:{e.get('owner_force_name')}"
-                    )
-            wait_for_key()
-
-        elif choice == 'manufacture_audit':
-            clear_screen()
-            print_header(t('info.manufacture_audit'))
-            audit = audit_gba_manufacture_runtime_state(self.state)
-            health = build_gba_manufacture_runtime_health_summary(self.state)
-            print('  ' + translate_output(describe_gba_manufacture_runtime_health_summary(health)))
-            for line in build_gba_manufacture_runtime_audit_report_lines(audit):
-                print('  ' + translate_output(line))
-            wait_for_key()
-
-        elif choice == 'manufacture_repair':
-            clear_screen()
-            print_header(t('info.manufacture_repair'))
-            repair = repair_gba_manufacture_runtime_state(self.state)
-            print('  ' + translate_output(describe_gba_manufacture_runtime_repair(repair)))
-            wait_for_key()
-
-    # ================================================================
-    # COM AI Turn
-    # ================================================================
-
-    def _com_turn(self, force: Force):
-        """Process a COM force turn through the reconstructed command surface."""
-        try:
-            from ..data.strategic_ai import execute_strategic_com_turn
-        except Exception:
-            from strategic_ai import execute_strategic_com_turn  # type: ignore
-        history = execute_strategic_com_turn(
-            self.state,
-            force,
-            rng,
-            allow_war=True,
-            auto_diplomacy_input_provider=self.auto_diplomacy_input_provider,
-        )
-        try:
-            self.state.gba_last_strategic_com_history = history
-        except Exception:
-            pass
-        return history
-
-    # ================================================================
-    # End of Turn Processing
-    # ================================================================
-
-    def _end_of_turn(self):
-        """Process end-of-turn events using ROM-traced TurnManager.
-
-        ROM flow per turn:
-          1. CE:TAIKI_KAIFUKU - Standby recovery (morale +5 per turn)
-          2. D0:EVERYTURN - Annual economy (CE:853E, month 1 only) + aging/death
-          3. D0:EVERYTURN2 - Random events (D0:52B4) + loyalty/desertion
-
-        Economy is ANNUAL (CE:853E), NOT per-turn. No seasonal income modifiers
-        exist in ROM - all income comes from the once-per-year CE:853E processing.
+                return (0xFFFF, *marked)
+            if picked == 'done':
+                return tuple(marked)
+            index = int(picked)
+            if index in marked:
+                marked.remove(index)
+            elif len(marked) < limit:
+                marked.append(index)
+
+    def _pick_row_080ae62c(self, title: str, texts: list[str], *, header: str = '', show_back: bool = True, done: bool = False) -> str:
+        """What the player presses in the open officer list: the number of a row, 'back', or 'done' for 決定.
+
+        The key s is SELECT (`0x080AEFE8`): it sorts the list by one of the columns its caller offers.
         """
-        # Phase 1: CE:TAIKI_KAIFUKU - officer morale recovery (+5/turn)
-        self.turn_manager.standby_recovery()
+        while True:
+            listed = self.state.gba_officer_list_080af594
+            options = [(str(row), texts[row]) for row in (listed['order'] if listed['officers'] else range(len(texts)))]  # blank lines
+            if done:
+                options.append(('done', '  ' + rom_line('決定')))
+            picked = display_menu(
+                rom_line(title), options, show_back=show_back, header=header, sort=rom_line('並替') if listed['columns'] else '',
+            )
+            if picked != 'sort':
+                return picked
+            line = display_rom_menu('並替', [
+                (str(line), _LIST_HEADINGS_080AEC0C[column]) for line, column in enumerate(listed['columns'])
+            ])
+            if line != 'back':
+                gba_list_sort_080aec0c(self.state, int(line))
 
-        # GBA captive overlay (`city +0x08`) has no automatic escape here.
-        # Captives remain in the holder city until 外交「捕虏」returns/exchanges
-        # them or another traced apply path mutates the overlay.
+    def _answer_command_menu_08019658(self, detail: dict) -> None:
+        """Ask for a command. The cancel key of the native menu is the `休養` row; the key R turns the window of the city."""
+        display_rom_message(_place_0801a2c4(self.state))
+        city = self.state.gba_strategic_com_current_city_byte_020101b8
+        fighting = _gba_city_blocked_080aa790(self.state, city)
+        place = (
+            self.state.gba_strategic_com_current_force_byte_0201069c, city, bytes(self.state.gba_scenario_header_raw)[:4], fighting,
+        )
+        lines = _city_window_080c89ec(detail, city, fighting)
+        if lines:
+            self._window_0202261c = place, lines
+        options = [(str(cell), str(name)) for cell, name in detail['cli_08019658']]
+        options.append((str(0xFFFF), '休養'))
+        if not fighting:  # 0x080C87F0 has one page only
+            options.append(('page', '都市の数値の次ページ'))
+        while True:
+            if self._window_0202261c[0] == place:  # the window stays until it is drawn again
+                display_rom_message(self._window_0202261c[1])
+            picked = display_rom_menu('コマンド', options, show_back=False)
+            if picked != 'page':
+                break
+            self._window_0202261c = place, _city_window_080c89ec(_gba_turn_city_page_080d0730(self.state, city), city, fighting)
+            if self._log is not None:
+                self._log.hear(self.state, (self._window_0202261c[1],))
+        self.state.gba_menu_choice_080c609c = int(picked)
 
-        self.turn_manager._reset_monthly_command_state()
+    def _ruler_08061ccc(self, force: int) -> str:
+        return rom_line(_gba_force_name_08061ccc(self.state, force))
 
-        # Phase 2: D0:EVERYTURN - annual economy + aging/death
-        # (internally checks month==1 for annual processing)
-        self.turn_manager.everyturn()
+    def _pick_roving_command_0801a508(self, detail: dict) -> int:
+        """The month, the panel of a force without a city and its commands; the cancel key is the `休養` row."""
+        display_rom_message(_roving_banner_0801a508(self.state))
+        display_rom_message(str(detail['title_080c6478']))
+        options = [(str(index), str(name)) for index, name in enumerate(detail['menu_080c6478'])]
+        return int(display_rom_menu('コマンド', [*options, (str(0xFFFF), '休養')], show_back=False))
 
-        # Phase 3: D0:EVERYTURN2 - random events + loyalty
-        self.turn_manager.everyturn2()
-        # ROM D0:52B4: ALL 6 events are negative stat decay (no positive events).
-        # Good omen / trade boom were non-ROM additions; removed for accuracy.
+    def _officer_table_080af594(self, rows) -> tuple[str, list[str]]:
+        """The open officer list: the cells `0x080AD67C` writes for the columns of its caller (`0x080ADC04`)."""
+        rows = [dict(row) for row in rows]
+        if not all('id' in row for row in rows):
+            return '', [rom_line(str(row['name'] if 'name' in row else row['label'])) for row in rows]
+        columns = self.state.gba_officer_list_080af594['columns']
+        table = [tuple(rom_line(name) for name in ('名前', *(_LIST_HEADINGS_080AEC0C[column] for column in columns)))]
+        for row in rows:
+            officer = row['id']
+            loyalty = _gba_officer_field_08008b60(self.state, officer, 5)
+            rest = [_gba_shown_field_08008c3c(self.state, officer, field) for field in (0, 1, 2, 3, 4, 0x1B, 0x1C, 0x1D, 0x1E)]
+            post = _gba_officer_class_0800b6e8(self.state, officer)
+            age, served = _gba_age_08008a30(self.state, officer), _gba_service_080070b0(self.state, officer)
+            if post in (0, 11, 5, 10):  # 0x080AD59C..0x080AD5E2
+                loyalty = served = 0xFF
+            numbers = ['---' if value == 0xFF else str(value) for value in (loyalty, age, served, *rest[:5])]
+            cells = (rom_line(_gba_info_rom_ptr_text(0x081E1C54, post)), *numbers, *('○' if value else '×' for value in rest[5:]))
+            table.append((rom_line(str(row['name'])), *(cells[column] for column in columns)))
+        widths = [max(_display_width(row[at]) for row in table) for at in range(len(table[0]))]
+        lines = [
+            '  '.join(_pad_display(text, width) if column < 1 or column > 8 else _rpad_display(text, width)
+                      for column, text, width in zip((-1, *columns), row, widths)).rstrip()
+            for row in table
+        ]
+        return lines[0], lines[1:]
 
-    def _check_victory(self) -> Optional[int]:
-        """Check if any force has won (controls all cities)."""
-        alive_forces = [f for f in self.state.forces if f.is_alive]
-        if len(alive_forces) == 1:
-            return alive_forces[0].id
-        return None
+    def _ruler_table_080c33c8(self, rows) -> tuple[str, list[str]]:
+        """The list of rulers of `0x080C4FB4`: the cells `0x080C2EC0` writes under the headings `0x081F94F8`."""
+        current = self.state.gba_strategic_com_current_force_byte_0201069c
+        table = [tuple(rom_line(name) for name in ('君主', '敵対', '同盟', '所在'))]
+        for row in rows:
+            force = row['id']
+            head = gba_force_valid_word_080609b0(self.state, force)
+            relation, pact, place = '---', '------', '----'  # 0x080FF364, 0x080FF388, 0x080FF27C
+            if head != 0xFFFF:  # 0x080C2D74
+                if force != current:
+                    enmity = gba_force_relation_raw_08060b34(self.state, force, current)
+                    relation = '%3d' % enmity if enmity != 0xFF else relation  # 0x080C2F3A
+                if force <= 0x14:
+                    if force != current and not gba_force_status_gate_08061604(self.state, force):
+                        months = gba_force_alliance_term_08061da0(self.state, current, force)
+                        if months:
+                            pact = rom_line(_gba_info_pact_080c1cf4(months))
+                    city = _gba_officer_city_byte_08006dc8(self.state, head)
+                    place = rom_line(_gba_city_name_shift_jis_080aa960(city)) if city != 0xFF else place
+            name = _gba_officer_cli_name_08008034(self.state, head)  # 0x080C2EF2: 羌王, not 羌
+            table.append((rom_line(name), relation, pact, place))
+        widths = [max(_display_width(row[at]) for row in table) for at in range(4)]
+        lines = ['  '.join(_pad_display(text, width) for text, width in zip(row, widths)).rstrip() for row in table]
+        return lines[0], lines[1:]
 
-    def _handle_victory_if_any(self) -> bool:
-        """Stop the playable loop as soon as a unified state is visible."""
-        if not self.running:
+    def _city_table_080c3de0(self, rows) -> tuple[str, list[str]]:
+        """The list of cities of `0x080C50D8`: the ROM turns its four pages `0x081F9540` with left and right."""
+        table = [tuple(rom_line(name) for name in (
+            '都市', '太守', '金', '兵糧', '人口', '開発', '治水', '商業', '技術', '兵士', '訓練', '士気', '武将', '捕虜', '民忠', '在野',
+        ))]
+        for row in rows:
+            city = dict(row)['city']
+            governor = gba_city_representative_officer_080abd14(self.state, city)
+            count = gba_city_resident_count_080aca08(self.state, city)
+            value = lambda field: str(gba_city_report_level_080aac68(self.state, city, field))
+            table.append((
+                rom_line(str(dict(row)['name'])), rom_line(_gba_officer_cli_name_08008034(self.state, governor)) if governor != 0xFFFF else '',
+                value(16), value(17), value(15) + '00', *(value(field) for field in (0, 1, 2, 3, 18, 7, 6)), str(count),
+                str(gba_city_selector_count_wrapper_080d058c(self.state, 0x80, city)), value(5),
+                str(gba_city_selector_count_wrapper_080d058c(self.state, 0x40, city)),
+            ))
+        widths = [max(_display_width(line[at]) for line in table) for at in range(len(table[0]))]
+        lines = [
+            '  '.join(_pad_display(text, width) if at < 2 else _rpad_display(text, width) for at, (text, width) in enumerate(zip(line, widths)))
+            for line in table
+        ]
+        return lines[0], lines[1:]
+
+    def _row_texts(self, rows) -> tuple[str, list[str]]:
+        """The lines of a list: officers with their columns, cities with the owner the map shows in colour."""
+        rows = [dict(row) for row in rows]
+        if not all('city' in row for row in rows):
+            return self._officer_table_080af594(rows)
+        texts = []
+        for row in rows:
+            if row.get('gray'):  # 0x0801BB82: a city of the map without a colour
+                texts.append('%s  ×' % rom_line(str(row['name'])))
+                continue
+            owner = gba_city_owner_force_080a8960(self.state, row['city'])
+            texts.append('%s  %s' % (
+                rom_line(str(row['name'] if 'name' in row else row['label'])),
+                t('fieldmap.army', name=self._ruler_08061ccc(owner)) if 0 <= owner < 0xFF else t('map.empty'),
+            ) + ('  ' + t('picker.works_short') if row.get('works_short') else ''))
+        return '', texts
+
+    def _answer_command_08019658(self, detail: dict) -> bool:
+        """Ask the question the command loop stopped at; False when it is not a question or stays open."""
+        branch = str(detail.get('branch', ''))
+        if branch == 'choice_080c6478':
+            self._answer_command_menu_08019658(detail)
             return True
-        winner = self._check_victory()
-        if winner is None:
-            return False
-        self._victory_screen(winner)
-        self.running = False
-        return True
+        for line in _lines_before(self.state, detail):
+            display_rom_message(str(line))
+        if branch == 'submenu_080c6478':
+            title, names = _submenu_08019850(self.state, detail['choice_080c609c'])
+            picked = display_rom_menu(title, [(str(index), name) for index, name in enumerate(names)])
+            self.state.gba_submenu_choice_080c609c = 0xFFFF if picked == 'back' else int(picked)
+            return True
+        if branch in _COMMAND_LISTS_08019658:
+            title, prompt, rows_key, answer, attr, cancel, _before = _COMMAND_LISTS_08019658[branch]
+            display_rom_message(str(detail[prompt]))
+            if branch == 'diplomacy_force_080afb44':
+                header, texts = self._ruler_table_080c33c8(detail[rows_key])
+            elif branch == 'info_land_city_080c50d8':
+                header, texts = self._city_table_080c3de0(detail[rows_key])
+            elif branch == 'preselect_suggest_080c6478':  # 0x0801EB54: a menu of two names, no officer list is open
+                header, texts = '', [rom_line(row['name']) for row in detail[rows_key]]
+            else:
+                header, texts = self._row_texts(detail[rows_key])
+            if rows_key == 'picker_rows_080af800':
+                picked = self._pick_row_080ae62c(title, texts, header=header)
+            else:
+                picked = display_menu(rom_line(title), [
+                    (str(index if answer is None else dict(row)[answer]), text)
+                    for index, (row, text) in enumerate(zip(detail[rows_key], texts))
+                ], header=header)
+            setattr(self.state, attr, cancel if picked == 'back' else int(picked))
+            return True
+        if branch in _COMMAND_MENUS_08019658:
+            title, rows, attr, cancel, _before = _COMMAND_MENUS_08019658[branch]
+            cells = detail[rows] if isinstance(rows, str) else rows
+            if rows == 'cli_080010cc':
+                cells = [(value, _PAGE_KEYS_080010CC[key]) for value, key in cells if key != 'B']
+            picked = display_rom_menu(title, [(str(int(row[0])), str(row[1])) for row in cells])
+            setattr(self.state, attr, cancel if picked == 'back' else int(picked))
+            return True
+        if branch in _COMMAND_MARKS_080AF768:
+            title, prompt, attr, _before = _COMMAND_MARKS_080AF768[branch]
+            display_rom_message(str(detail[prompt]))
+            setattr(self.state, attr, self._pick_many_080af768(title, detail))
+            return True
+        if branch in _COMMAND_CONFIRMS_080B00D8:
+            prompt, attr, _before = _COMMAND_CONFIRMS_080B00D8[branch]
+            setattr(self.state, attr, 1 if confirm_rom(str(detail[prompt])) else 0)
+            return True
+        if branch in _COMMAND_AMOUNTS_080B1064:
+            prompt, low, high, attr = _COMMAND_AMOUNTS_080B1064[branch]
+            highest = detail[high] if isinstance(high, str) else high
+            setattr(self.state, attr, self._read_amount_080b1064(str(detail[prompt]), low, max(low, highest)))
+            return True
+        return self._answer_diplomacy_terms_080a02c0(detail)
 
-    def _victory_screen(self, force_id: int):
-        """Display victory screen."""
-        force = self.state.get_force(force_id)
-        clear_screen()
-        print()
-        print("  " + "=" * 50)
-        print("  " + t("victory.title").center(50))
-        print("  " + "=" * 50)
-        print()
-        if force:
-            ruler = self.state.get_officer(force.ruler_id)
-            print(f"  {t('victory.force_unified', force_name=force.name)}")
-            if ruler:
-                print(f"  {t('victory.ruler', ruler_name=ruler.name)}")
-        print(f"\n  {date_label(self.state.current_year, self.state.current_month)}")
-        print(f"  {t('victory.turns', turns=self.state.current_turn)}")
-        print()
+    def _pick_month_officer_080af800(self, detail: dict) -> int:
+        """Choose from a list that has no way back; a "no" to the `0x080B0138` sentence asks again."""
+        rows = [dict(row) for row in detail['picker_rows_080af800']]
+        header, texts = self._row_texts(rows)
+        while True:
+            display_rom_message(str(detail['cli_080af800']))
+            picked = int(self._pick_row_080ae62c('武将', texts, header=header, show_back=False))
+            sure = sure_of(detail, picked)
+            if sure is None or confirm_rom(sure.text):
+                return picked
+            if self._log is not None:
+                self._log.ask(self.state, question_of(self.state, detail), picked)
+                self._log.ask(self.state, sure, 0)
 
-        if force_id in self.player_force_ids:
-            print(f"  {t('victory.congrats')}")
-        else:
-            print(f"  {t('victory.game_over')}")
+    def _pick_cell(self, detail: dict) -> int:
+        """Take one of the offered cells, as `x,y` or by the mark of the unit on it."""
+        cells = set(detail['cells'])
+        marks = {str(mark).lower(): cell for mark, cell in dict(detail['mark_cells']).items()}
         print()
+        for line in (*detail['map_lines'], '', *detail['unit_lines']):
+            print(f"  {line}")
+        display_rom_message(str(detail['cli_cell']))
+        for line in detail['offer_lines']:
+            print(f"      {line}")
+        leave = ''
+        if detail['can_leave']:
+            leave = f", 0={t('fieldmap.finish' if detail['stop_addr'] == 0x0804C264 else 'menu.back')}"
+        if detail['can_start']:
+            leave += f", 1={t('fieldmap.save_load')}"
+        while True:
+            text = input(f"  {t('fieldmap.prompt')}{leave}> ").strip()
+            if detail['can_leave'] and text.lower() in ('0', *_BACK_WORDS):
+                return 0xFFFF
+            if detail['can_start'] and text == '1':
+                return 0xFFFE
+            if text.lower() in marks:
+                return marks[text.lower()]
+            parts = text.replace('，', ' ').replace(',', ' ').split()
+            if len(parts) == 2 and all(part.isdecimal() for part in parts) and int(parts[0]) < 20:
+                cell = int(parts[0]) + 20 * int(parts[1])
+                if cell in cells:
+                    return cell
+            print(f"  {t('fieldmap.wrong_cell')}")
 
+    def _answer_player_question(self, detail: dict) -> int | None:
+        """Answer a question that comes up inside another force's turn or a month; None leaves it open."""
+        self._show_command_lines_080b1540(detail)
+        question = question_of(self.state, detail) if self._log is not None else None
+        answer = self._ask_player(detail)
+        if question is not None and answer is not None:
+            self._log.ask(self.state, question, answer)
+            if (sure := sure_of(detail, answer)) is not None:
+                self._log.ask(self.state, sure, 1)
+        return answer
 
-# ---------------------------------------------------------------------------
-# Round 44 live method patches for GBA 製造 CLI surfaces
-# ---------------------------------------------------------------------------
-def _round40_prompt_manufacture_qty(self, city: City, officer: Officer, choice: int) -> Optional[int]:
-    preview0 = get_manufacture_submit_preview(city, officer, choice, None)
-    if not bool(preview0.get('available', False)):
-        return None
-    choice_name = str(preview0.get('choice_name', '?'))
-    if bool(preview0.get('is_fixed_qty', False)):
-        months = int(preview0.get('submit_months', preview0.get('months', 0)) or 0)
-        total_cost = int(preview0.get('submit_total_gold_cost', preview0.get('total_gold_cost', 0)) or 0)
-        print(f"  {t('manufacture.fixed_qty', item=choice_name, cost=total_cost, months=months)}")
-        return 1
-    max_qty = int(preview0.get('max_qty', 0) or 0)
-    if max_qty <= 0:
-        return None
-    default_qty = int(preview0.get('submit_qty', preview0.get('default_qty', 0)) or 0)
-    unit_cost = int(preview0.get('unit_cost', 0) or 0)
-    cap = int(preview0.get('capacity_per_month', 0) or 0)
-    room = int(preview0.get('stock_room', 0) or 0)
-    default_preview = get_manufacture_submit_preview(city, officer, choice, default_qty)
-    print(f"  {t('manufacture.capacity_line', item=choice_name, capacity=cap, cost=unit_cost, room=room, max=max_qty)}")
-    if default_qty > 0:
-        print(f"  {t('manufacture.default_cost_line', qty=default_qty, months=int(default_preview.get('submit_months', 0) or 0), cost=int(default_preview.get('submit_total_gold_cost', 0) or 0))}")
-    while True:
-        raw = input(f"  {t('prompt.range_default_cancel', label=t('label.quantity'), max=max_qty, default=default_qty)}> " ).strip()
-        if raw == '':
-            return default_qty if default_qty > 0 else None
-        try:
-            qty = int(raw)
-        except ValueError:
-            print(f"  {t('message.enter_number')}")
-            continue
-        if qty == 0:
+    def _ask_player(self, detail: dict) -> int | None:
+        branch = str(detail.get('branch', ''))
+        last, self._chosen_080c6478 = self._chosen_080c6478, None
+        page = [str(line) for line in detail.get('page_lines') or ()]
+        if detail.get('cities_0801b9f8'):  # the cities the ROM colours on the map
+            page.append('  '.join(_gba_city_name_shift_jis_080aa960(city) for city in detail['cities_0801b9f8']))
+        if page:  # the page beside a question
+            display_rom_message(join_texts('\n', page))
+        if branch == 'player_scenario_08089f28':
+            picked = display_rom_menu(str(detail['title_08089f28']), [
+                (str(index), str(name)) for index, name in enumerate(detail['scenarios_08089f28'])
+            ])
+            return 0xFFFF if picked == 'back' else int(picked)
+        if branch == 'player_rulers_08088698':
+            return self._pick_ruler_08088698([dict(row) for row in detail['rulers_08088698']])
+        if branch == 'player_name_08086480':
+            return self._enter_text(
+                detail['cli_08086480'], bool(detail['can_leave']), registered_officers.name_bytes_08086480,
+                'register.name_limit', 'register.name_wrong')
+        if branch == 'player_reading_08086898':
+            return self._enter_text(
+                detail['cli_08086898'], bool(detail['can_leave']), registered_officers.reading_bytes_08086898,
+                'register.reading_limit', 'register.reading_wrong')
+        if branch == 'player_abilities':
+            return self._spread_points_08081534(detail)
+        if branch == 'player_face_0808fe3c':
+            return self._pick_face_0808fe3c(detail)
+        if branch == 'player_picks_080c6478':
+            return int(display_rom_menu(
+                '選択', [(str(index), str(name)) for index, name in enumerate(detail['menu_080c6478'])], show_back=False,
+            ))
+        if branch == 'council_seat_080c6478':
+            picked = display_rom_menu('評定', [
+                (str(index), str(name)) for index, name in enumerate(detail['menu_080c6478'])
+            ])
+            return 0xFFFF if picked == 'back' else int(picked)
+        if branch == 'month_pick_080af800':
+            return self._pick_month_officer_080af800(detail)
+        if branch == 'player_city_0801bbbc':
+            display_rom_message(str(detail['cli_0801bbbc']))
+            _header, texts = self._row_texts(detail['picker_rows_0801bbbc'])
+            picked = display_menu(rom_line('都市'), [
+                (str(dict(row)['city']), text) for row, text in zip(detail['picker_rows_0801bbbc'], texts)
+            ])
+            return 0xFF if picked == 'back' else int(picked)
+        if branch == 'player_city_080afa4c':
+            display_rom_message(str(detail['cli_080afa4c']))
+            header, texts = self._city_table_080c3de0(detail['picker_rows_080afa4c'])
+            return int(display_menu(rom_line('都市'), [
+                (str(dict(row)['city']), text) for row, text in zip(detail['picker_rows_080afa4c'], texts)
+            ], show_back=False, header=header))
+        if branch == 'player_menu_080c6478' and detail['stop_addr'] == 0x080199F8:
+            return self._pick_roving_command_0801a508(detail)
+        if branch == 'player_menu_080c6478':
+            closed = set(detail['closed_080c6478'])
+            names = [str(name) for name in detail['menu_080c6478']]
+            page = detail['stop_addr'], str(detail['title_080c6478']), names
+            if last is not None and last[0] == page:  # the ROM's editor just stays as it is
+                display_message(t(last[1]))
+            picked = display_rom_menu(page[1], sorted(
+                ((str(index), name) for index, name in enumerate(names) if index not in closed),
+                key=lambda row: page[0] in (0x080B8874, 0x080B8C98) and row[1] == '決定'))
+            if picked == 'back':
+                return 0xFFFF
+            if page[0] == 0x080B8874 and names[int(picked)] == '決定':
+                self._chosen_080c6478 = page, 'editor.no_leader'
+            elif page[0] == 0x080B8C98:
+                self._chosen_080c6478 = page, ('editor.no_men_left', 'editor.no_kind', 'editor.not_ready')[int(picked) % 3]
+            return int(picked)
+        if branch == 'player_amount_080b1064':
+            return self._read_amount_080b1064(
+                str(detail['cli_080b1064']), detail['low_080b1064'], detail['high_080b1064'])
+        if branch == 'player_officer_080af800':
+            header, texts = self._row_texts(detail['picker_rows_080af800'])
+            picked = self._pick_row_080ae62c(str(detail['cli_080af800']), texts, header=header, show_back=bool(detail['can_leave']))
+            return 0xFFFF if picked == 'back' else int(picked)
+        if branch == 'player_officers_080af768':
+            return self._pick_many_080af768(str(detail['cli_080af768']), detail, can_be_none=detail['can_be_none'])
+        if branch == 'player_force_080afb44':
+            header, texts = self._ruler_table_080c33c8(detail['picker_rows_080afb44'])
+            picked = display_menu(rom_line(str(detail['cli_080afb44'])), [(str(row), text) for row, text in enumerate(texts)], header=header)
+            if picked == 'back':
+                return 0xFFFF
+            self._watch_until = None
+            return int(picked)
+        if branch == 'player_cell':
+            return self._pick_cell(detail)
+        if branch in ('player_agrees_080b00d8', 'month_choice_080b00d8'):
+            if detail['stop_addr'] == 0x0804C8F2:  # the ROM waits here for the B key
+                display_rom_message(str(detail['cli_080b00d8']))
+                return 1 if confirm(t('fieldmap.take_back')) else 0
+            return 1 if confirm_rom(str(detail['cli_080b00d8'])) else 0
+        return 1 if self._answer_diplomacy_terms_080a02c0(detail) else None
+
+    def _pick_ruler_08088698(self, rows: list[dict]) -> int:
+        """The forces and the places of three new rulers; the chosen ones, which the ROM writes in another colour, carry a star."""
+        options = [(str(index), f"{'*' if row['chosen'] else ' '} {rom_line(row['name'])}") for index, row in enumerate(rows)]
+        picked = display_menu(t('force.select_native'), [*options, (str(len(rows)), '  ' + rom_line('決定'))])
+        return 0xFFFF if picked == 'back' else int(picked)
+
+    def _enter_text(self, question: str, can_leave: bool, as_written, limit: str, wrong: str) -> str:
+        """A word that the keyboard of the ROM could enter; `as_written` gives its bytes or None. No text is the cancel key."""
+        way_back = f", 0={t('menu.back')}" if can_leave else ''
+        while True:
+            text = input(f"  {rom_line(question)} ({t(limit)}{way_back})> ").strip(' \t\r')  # a blank of two bytes counts
+            if can_leave and text == '0':
+                return ''
+            if as_written(text) is not None:
+                return text
+            missing = ''.join(sign for sign in text if as_written(sign) is None)
+            print(f"  {t('register.not_on_the_keys', signs=missing) if missing else t(wrong)}")
+
+    def _spread_points_08081534(self, detail: dict) -> tuple[int, ...]:
+        """The points over the five abilities, none below its first value; all of them have to be spent."""
+        base, now = tuple(detail['base']), list(detail['now'])
+        display_rom_message(str(detail['cli_080eef38']))
+        while True:
+            left = sum(base) + detail['points'] - sum(now)
+            options = [(str(index), f"{rom_line(name)} {now[index]}") for index, name in enumerate(detail['names'])]
+            if left == 0:
+                options.append(('done', rom_line('決定')))
+            picked = display_menu(t('register.points_left', points=left), options, show_back=False)
+            if picked == 'done':
+                return tuple(now)
+            index = int(picked)
+            value = self._read_amount_080b1064(detail['names'][index], base[index], min(detail['most'], now[index] + left))
+            if value != 0xFFFF:
+                now[index] = value
+
+    def _pick_face_0808fe3c(self, detail: dict) -> int:
+        """A face by its number, for there are no pictures; there is no way back from this page of the ROM."""
+        count, taken = detail['count'], tuple(detail['taken'])
+        if taken:
+            print(f"  {t('register.faces_taken', numbers=' '.join(str(number) for number in taken))}")
+        while True:
+            text = input(f"  {rom_line(detail['cli_0808fe3c'])} (1-{count})> ").strip()
+            if text.isdecimal() and 1 <= int(text) <= count:
+                return int(text)
+            print(f"  {t('prompt.amount_range', low=1, high=count)}")
+
+    def _month_begins_08062f34(self, state: GameState) -> None:
+        if self._log is not None:
+            self._log.month_begins(state)
+
+    def _held_keys_08018f74(self, state: GameState | None, place: int) -> int | None:
+        """The keys held after a computer's turn while nobody plays: START (8) opens the list of rulers.
+
+        The ROM looks at the key after every turn. Here the player says how long he looks on, and is asked again then.
+        The other samples only shorten a wait, or their key is the answer to a question; None there.
+        """
+        if place != 0x08018F88:
             return None
-        preview = get_manufacture_submit_preview(city, officer, choice, qty)
-        if bool(preview.get('ok', False)):
-            print(f"  {t('manufacture.preview_line', item=choice_name, qty=qty, months=int(preview.get('submit_months', 0) or 0), cost=int(preview.get('submit_total_gold_cost', 0) or 0))}")
-            return qty
-        print(str(preview.get('reason') or t('message.range_or_cancel', max=max_qty)))
+        self._show_command_lines_080b1540({})
+        date = bytes(state.gba_scenario_header_raw)  # 0x0201345C: year, month
+        year, month = int.from_bytes(date[:2], 'little'), date[2]
+        now = year * 12 + month
+        if self._watch_until is not None and now < self._watch_until:
+            return 0
+        display_message('%s  %s' % (date_label(year, month), self._ruler_08061ccc(state.gba_strategic_com_current_force_byte_0201069c)))
+        picked = display_menu(t('watch.title'), [
+            ('next_turn', t('watch.next_turn')), ('month', t('watch.month')), ('year', t('watch.year')), ('take_over', t('watch.take_over')),
+        ], show_back=False)
+        self._watch_until = {'month': now + 1, 'year': now + 12}.get(picked)
+        return 8 if picked == 'take_over' else 0
 
+    def _run_command_loop_08019b4c(self, detail: dict) -> None:
+        """Ask and answer until the game is over; `0x0807F47E` then returns to the title, as the caller does.
 
-SangokushiGame._prompt_manufacture_qty = _round40_prompt_manufacture_qty
+        The other forces and the month follow inside `gba_player_command_menu_resume`.
+        """
+        while True:
+            self._show_command_lines_080b1540(detail)
+            field = ANSWER_FIELDS_08019658.get(str(detail.get('branch', '')))
+            question = question_of(self.state, detail) if self._log is not None and field else None
+            if question is not None and question.before:  # they stand on the screen before the player turns a page or answers
+                self._log.hear(self.state, question.before)
+                question = question._replace(before=())
+            if not self._answer_command_08019658(detail):
+                break
+            if question is not None:
+                self._log.ask(self.state, question, getattr(self.state, field))
+            with gba_player_console(self._answer_player_question, self._held_keys_08018f74, self._month_begins_08062f34):
+                detail = gba_player_command_menu_resume(self.state)
+        if str(detail.get('branch', '')) == 'redraw_0807f47e':
+            if self._log is not None:
+                self._log.end(self.state)
+                self._log = None
+        else:
+            stopped = detail.get('stop_addr', 0)
+            display_message(t('message.window_memory' if stopped == 0x080A40FC else 'message.open_part', code='%08X' % stopped))
 
-# Static diagnostic label for manufacture snapshot warnings:
-# 检测到重复 manufacture task
+    def _answer_diplomacy_terms_080a02c0(self, detail: dict) -> bool:
+        """Ask one question of `0x080A02C0` or `0x080A12B4`; False when nothing was answered."""
+        branch = str(detail.get('branch', ''))
+        if branch == 'diplomacy_condition_menu_080c6478':
+            if detail.get('cli_0809d8f4'):
+                display_rom_message(str(detail['cli_0809d8f4']))
+            display_rom_message(str(detail['cli_080a02c0']))
+            picked = display_rom_menu('外交', [(str(row['choice']), str(row['name'])) for row in detail['condition_rows_080c6478']])
+            self.state.gba_diplomacy_condition_choice_080c6478 = 0xFFFF if picked == 'back' else int(picked)
+            return True
+        if branch == 'diplomacy_condition_amount_080b1064':
+            self.state.gba_diplomacy_condition_amount_080b1064 = self._read_amount_080b1064(
+                str(detail['cli_080d716c']), 1, max(1, detail['max_080b1064']))
+            return True
+        if branch == 'diplomacy_condition_item_0801c5a4':
+            display_rom_message(str(detail['cli_080f72d4']))
+            picked = display_rom_menu('外交', [(str(index), str(row['name'])) for index, row in enumerate(detail['item_rows_0801c5a4'])])
+            self.state.gba_diplomacy_condition_item_0801c5a4 = 0xFF if picked == 'back' else int(picked)
+            return True
+        if branch not in _DIPLOMACY_QUESTIONS_080A02C0:
+            return False
+        accepted = confirm_rom(str(detail['cli_080b00d8']))
+        setattr(self.state, _DIPLOMACY_QUESTIONS_080A02C0[branch], 1 if accepted else 0)
+        return True

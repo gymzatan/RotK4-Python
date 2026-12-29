@@ -1,8 +1,9 @@
-"""Q13 manual parity matrix for post-boundary validation.
+"""Manual parity matrix.
 
-The original gameplay/decompilation boundary list is closed.  This module locks
-an explicit matrix from visible manual/game-guide topics to the Python command,
-runtime, presenter, and quality-fixture surfaces that currently cover them.
+This module locks an explicit matrix from visible manual/game-guide topics to the
+Python functions behind them and to the checks of this folder that run these
+functions or hold the ROM tables they read.  ``parity_status`` says how far that
+goes: ``covered``, ``partly`` or ``unchecked``; ``notes`` names what no check runs.
 
 This is intentionally a *parity matrix*, not OCR.  The manual anchors are stable
 section/page references from the available manuals, while the checker validates
@@ -14,6 +15,7 @@ CI.
 
 from __future__ import annotations
 
+import gba_local_files as _local_files
 from gba_post_boundary_audit import current_remaining_boundary_count
 
 from dataclasses import dataclass, asdict
@@ -61,6 +63,9 @@ MANUAL_REFERENCES: tuple[dict[str, Any], ...] = (
 )
 
 
+_RT = "rom_free_csv_runtime/"
+
+
 def _row(
     row_id: str,
     manual_topic: str,
@@ -88,220 +93,253 @@ def _row(
 MANUAL_PARITY_ROWS: tuple[dict[str, Any], ...] = (
     _row(
         "M01", "Scenarios / start a new game", "US Saturn p.4/p.6; JP 32X p.4",
-        "title_setup", ("game_loop.SangokushiGame._scenario_select", "gba_scenario_regression"),
-        ("gba_scenario_regression.py", "gba_static_data_regression.py"),
-        {"rom_free_csv_runtime/game_loop.py": ("def _scenario_select", "SCENARIOS", "build_scenario"), "gba_scenario_regression.py": ("EXPECTED_SCENARIO_RUNTIME_HASHES",)},
-        notes="Six-scenario manual surface is locked through ROM-backed scenario runtime fixtures.",
+        "title_setup", ("new_game.new_game_08089820", "game_data/scenarios"),
+        ("gba_scenario_regression.py", "gba_static_data_regression.py", _RT + "long_game_audit.py", _RT + "new_game_audit.py"),
+        {_RT + "new_game.py": ("def new_game_08089820", "def set_up_080898a2"), _RT + "scenario_data.py": ("def load_scenario_08086d6c", "def apply_gba_scenario_random_setup_0808937c"), "gba_scenario_regression.py": ("EXPECTED_SCENARIO_RUNTIME_HASHES",)},
     ),
     _row(
         "M02", "Selecting playable forces / game start flow", "US Saturn p.7; JP 32X p.7",
-        "title_setup", ("game_loop.SangokushiGame._select_player_forces", "display.display_force_overview"),
-        ("gba_playthrough_regression.py",),
-        {"rom_free_csv_runtime/game_loop.py": ("def _select_player_forces", "def _title_screen"), "display.py": ("def display_force_overview",)},
+        "title_setup", ("new_game._choose_rulers_08088b0c", "game_loop.SangokushiGame._pick_ruler_08088698"),
+        (_RT + "long_game_audit.py", _RT + "new_game_audit.py"),
+        {_RT + "game_loop.py": ("def _pick_ruler_08088698", "def _title_screen"), _RT + "new_game.py": ("def _choose_rulers_08088b0c", "def _start_080899b4")},
+        notes="The recorded sessions answer through the console's title; the printed page itself is seen in rom_free_audit.py only.",
     ),
     _row(
         "M03", "Saving, resuming, strict slot payload", "US Saturn p.4; JP 32X p.4",
-        "save_load", ("save_load.save_game", "save_load.load_game", "gba_snapshot"),
-        ("gba_save_schema_regression.py", "gba_save_payload_corpus.py", "gba_wram_snapshot_corpus.py"),
-        {"save_load.py": ("def save_game", "def load_game", "STRICT_SAVE_VERSION"), "gba_snapshot.py": ("build_gba_main_snapshot_payload",)},
+        "save_load", ("system_menu.save_08075dd8", "system_menu.load_08075f0c", "cartridge_save"),
+        (_RT + "level_pairs_audit.py", _RT + "new_game_audit.py", _RT + "real_machine_audit.py", "gba_strict_verify.py"),
+        {_RT + "system_menu.py": ("def save_08075dd8", "def load_08075f0c", "def title_load_08089cbe"), _RT + "cartridge_save.py": ("def write_main_080009b4", "def read_main_0800085c", "def collect_08075214", "def restore_080755cc")},
+        notes="new_game_audit.py plays the title's row 0x08089CBE and the bank, real_machine_audit.py the saves 0x08075DD8 of the menu with the CRC-32 of the 64 KiB.",
     ),
     _row(
         "M04", "Main display / strategic map", "US Saturn p.19; JP 32X p.14/p.16",
-        "display", ("display.render_strategic_map", "game_loop._show_map"),
-        ("gba_playthrough_regression.py",),
-        {"display.py": ("def render_strategic_map", "def display_strategic_map"), "rom_free_csv_runtime/game_loop.py": ("def _show_map",)},
+        "display", ("game_loop._answer_command_menu_08019658", "game_loop._city_window_080c89ec"),
+        (),
+        {_RT + "game_loop.py": ("def _answer_command_menu_08019658", "def _city_window_080c89ec", "def _place_0801a2c4")},
+        parity_status="unchecked",
+        notes="No check of this folder runs the command menu and the window of the city.",
     ),
     _row(
         "M05", "City data page / city resources", "US Saturn p.13; JP 32X p.48",
-        "resources", ("display.display_city_info", "gba_runtime_codec city table"),
-        ("gba_static_data_regression.py", "gba_scenario_regression.py"),
-        {"display.py": ("def display_city_info",), "gba_runtime_codec.py": ("CITY_RT_POPULATION_100", "CITY_RT_GOLD", "CITY_RT_FOOD", "CITY_RT_SOLDIERS_100")},
+        "resources", ("commands._gba_info_cityinfo_080c1fc8", "structures.City"),
+        ("gba_scenario_regression.py", _RT + "strategic_ai_audit.py"),
+        {_RT + "commands.py": ("def _gba_info_cityinfo_080c1fc8", "def _gba_info_city_080c5390"), _RT + "structures.py": ("('population', 0x10", "('gold', 0x12", "('food', 0x14", "('draft_pool', 0x16")},
+        parity_status="partly",
+        notes="0x080C5390 runs in no check of this folder.",
     ),
     _row(
         "M06", "Officer data page / officer profile", "US Saturn p.13; JP 32X p.48",
-        "resources", ("display.display_officer_detail", "gba_profile_runtime profile bank", "gba_officer_runtime tables"),
-        ("gba_static_data_regression.py", "gba_save_schema_regression.py"),
-        {"display.py": ("def display_officer_detail",), "gba_profile_runtime.py": ("GBA_PROFILE_ROM_BANK_BASE", "PROFILE_LEADERSHIP"), "gba_officer_runtime.py": ("GBA_OFFICER_RUNTIME_A_FIELDS",)},
+        "resources", ("commands._gba_info_officer_page_080c5880", "structures.Officer"),
+        ("gba_static_data_regression.py",),
+        {_RT + "commands.py": ("def _gba_info_officer_page_080c5880",), _RT + "structures.py": ("leadership = property", "PROFILES_082095C0", "class Officer")},
+        parity_status="partly",
+        notes="The data is checked; the page 0x080C5880 runs in no check of this folder.",
     ),
     _row(
         "M07", "Weapons and special items", "US Saturn p.16/p.17; JP 32X p.48",
-        "resources", ("city weapon stock fields", "item custody / effective stat mirrors"),
-        ("gba_static_data_regression.py", "gba_save_schema_regression.py"),
-        {"structures.py": ("gba_item_owner_table", "item_id", "effective_stat"), "gba_runtime_codec.py": ("CITY_RT_XBOW", "CITY_RT_STRONG_XBOW", "CITY_RT_AUTO_XBOW", "CITY_RT_RAM", "CITY_RT_CATAPULT")},
+        "resources", ("city weapon stock fields", "item bits of runtime-A +0x04 and the effective abilities"),
+        ("gba_scenario_regression.py", _RT + "battle_rom_cases_audit.py"),
+        {_RT + "commands.py": ("def gba_officer_item_effect_scan_0805ff2c", "def _gba_officer_number", "def _gba_item_transfer_0805faf8"), _RT + "structures.py": ("('crossbows', 0x22", "('strong_crossbows', 0x24", "('auto_crossbows', 0x28", "('battering_rams', 0x2B", "('catapults', 0x2A")},
     ),
     _row(
         "M08", "CITY command: development / flood / commerce / tech", "US Saturn p.19; JP 32X p.16",
-        "city_commands", ("commands.gba_city_policy_editor_state_machine", "cmd_city_policy_set_*"),
-        ("gba_playthrough_regression.py", "gba_turn_regression.py"),
-        {"rom_free_csv_runtime/commands.py": ("def gba_city_policy_editor_state_machine", "def cmd_city_policy_set_officers", "def cmd_city_policy_set_investment"), "turn_manager.py": ("process_city_policy", "CITY_POLICY_FARM")},
+        "city_commands", ("commands._gba_domestic_command_080a1854", "commands._gba_city_policy_editor_0807812c", "commands._gba_policy_month_0801dd18"),
+        (_RT + "long_game_audit.py", "gba_strict_verify.py"),
+        {_RT + "commands.py": ("def _gba_domestic_command_080a1854", "def _gba_city_policy_editor_0807812c", "def _gba_policy_month_0801dd18")},
+        notes="The month is compared with the ROM; the command itself is only given by the automatic player of gba_strict_verify.",
     ),
     _row(
         "M09", "CITY policy domains / construction", "US Saturn p.19; JP 32X p.16",
-        "city_commands", ("CITY_POLICY_FARM", "CITY_POLICY_DAM", "CITY_POLICY_ECON", "cmd_fortify", "cmd_build_catapult"),
-        ("gba_playthrough_regression.py",),
-        {"rom_free_csv_runtime/commands.py": ("CITY_POLICY_FARM", "CITY_POLICY_DAM", "CITY_POLICY_ECON", "def cmd_fortify", "def cmd_build_catapult")},
+        "city_commands", ("commands._gba_policy_monthly_gain_0801da50", "commands._gba_city_policy_invest_08077c38", "commands._gba_manufacture_command_08094e50"),
+        (_RT + "long_game_audit.py", "gba_strict_verify.py"),
+        {_RT + "commands.py": ("def _gba_policy_monthly_gain_0801da50", "def _gba_city_policy_officer_08077d5c", "def _gba_city_policy_invest_08077c38")},
+        parity_status="partly",
+        notes="The month is compared with the ROM; 0x08077D5C and 0x08077C38 are only used by the automatic player of gba_strict_verify, 0x08094E50 runs in no check.",
     ),
     _row(
         "M10", "Personnel: search / recruit / reward / banish", "US Saturn p.19/p.28; JP 32X p.16",
-        "personnel", ("cmd_search_area", "cmd_recruit", "cmd_reward", "cmd_banish"),
-        ("gba_assignment_reports.py", "gba_playthrough_regression.py"),
-        {"rom_free_csv_runtime/commands.py": ("def cmd_search_area", "def cmd_recruit", "def cmd_reward", "def cmd_banish"), "gba_assignment_reports.py": ("build_gba_search_monthly_result_packet", "build_gba_secret_agent_monthly_report_packet")},
+        "personnel", ("commands._gba_personnel_dispatch_08099ed8",),
+        (_RT + "long_game_audit.py", "gba_strict_verify.py"),
+        {_RT + "commands.py": ("def _gba_personnel_dispatch_08099ed8", "def _gba_search_command_08098ee4", "def _gba_recruit_command_08098fc0", "def _gba_reward_command_0809989c", "def _gba_alms_command_08099b8c", "def _gba_search_month_0801d874")},
+        parity_status="partly",
+        notes="0x08098EE4, 0x0809989C and 0x08099B8C run in no check of this folder; 0x08098FC0 is only given by the automatic player of gba_strict_verify.",
     ),
     _row(
         "M11", "Merchant: rice / crossbows / horses", "US Saturn p.15/p.16; JP 32X p.16",
-        "merchant", ("cmd_sell_rice", "cmd_buy_rice", "cmd_buy_crossbows", "cmd_buy_horses"),
-        ("gba_turn_regression.py", "gba_playthrough_regression.py"),
-        {"rom_free_csv_runtime/commands.py": ("def cmd_sell_rice", "def cmd_buy_rice", "def cmd_buy_crossbows", "def cmd_buy_horses"), "turn_manager.py": ("_seed_monthly_merchants", "MERCHANT_FLAG_SELL_RICE")},
+        "merchant", ("commands._gba_merchant_dispatch_080a281c",),
+        (),
+        {_RT + "commands.py": ("def _gba_merchant_dispatch_080a281c", "def _gba_merchant_sell_080a1b9c", "def _gba_merchant_buy_080a1e5c", "def _gba_merchant_weapon_080a2170", "def _gba_merchant_horse_080a255c")},
+        parity_status="unchecked",
+        notes="No check of this folder runs the merchant of the player.",
     ),
     _row(
         "M12", "Manufacture / weapons production", "US Saturn p.16; JP 32X p.16",
-        "merchant", ("cmd_manufacture", "manufacture month-end presenter"),
-        ("gba_playthrough_regression.py", "gba_save_schema_regression.py"),
-        {"rom_free_csv_runtime/commands.py": ("def cmd_manufacture", "def build_gba_manufacture_month_end_dispatch_bundle", "def gba_manufacture_kind5_raw_closure_report")},
+        "merchant", ("commands._gba_manufacture_command_08094e50", "commands._gba_manufacture_month_0801cf70"),
+        (_RT + "long_game_audit.py",),
+        {_RT + "commands.py": ("def _gba_manufacture_command_08094e50", "def _gba_manufacture_month_0801cf70")},
+        parity_status="partly",
+        notes="The month is compared with the ROM; the command 0x08094E50 runs in no check of this folder.",
     ),
     _row(
         "M13", "Military outside war: move / transport / conscript / train / secret agent", "US Saturn p.19/p.31; JP 32X p.16/p.32",
-        "military", ("cmd_gba_move", "cmd_gba_transport", "cmd_conscript", "cmd_train", "cmd_gba_secret_agent"),
-        ("gba_playthrough_regression.py", "gba_assignment_reports.py"),
-        {"rom_free_csv_runtime/commands.py": ("def cmd_gba_move", "def cmd_gba_transport", "def cmd_conscript", "def cmd_train", "def cmd_gba_secret_agent")},
+        "military", ("commands._gba_military_dispatch_08095518",),
+        ("gba_strict_verify.py", "gba_command_surface_regression.py"),
+        {_RT + "commands.py": ("def _gba_move_command_0809280c", "def _gba_transport_command_08092d8c", "def _gba_conscript_command_08094618", "def _gba_train_command_08094968", "def _gba_spy_command_08095474")},
+        parity_status="partly",
+        notes="0x0809280C, 0x08094618 and 0x08094968 are only given by the automatic player; 0x08092D8C and 0x08095474 run in no check of this folder.",
     ),
     _row(
         "M14", "Diplomacy: alliance / joint op / present / recommend / break / prisoner / request", "US Saturn p.19; JP 32X p.16",
-        "diplomacy", ("cmd_alliance", "cmd_gba_joint_operation", "cmd_gba_present", "cmd_gba_recommend_surrender", "cmd_break_alliance", "cmd_gba_prisoner_return", "cmd_gba_request_tribe_invasion"),
-        ("gba_playthrough_regression.py", "gba_command_surface_regression.py"),
-        {"rom_free_csv_runtime/commands.py": ("def cmd_alliance", "def cmd_gba_joint_operation", "def cmd_gba_present", "def cmd_gba_recommend_surrender", "def cmd_break_alliance", "def cmd_gba_prisoner_return", "def cmd_gba_request_tribe_invasion")},
+        "diplomacy", ("commands._gba_diplomacy_dispatch_0809f71c",),
+        (_RT + "strategic_ai_audit.py",),
+        {_RT + "commands.py": ("def _gba_alliance_result_0809df74", "def _gba_joint_result_0809e578", "def _gba_present_result_0809e63c", "def _gba_recommend_result_0809e87c", "def _gba_break_command_0809ea88", "def _gba_prisoner_result_0809edc0", "def _gba_request_result_0809f488")},
+        parity_status="unchecked",
+        notes="The check holds the calls and the words of the ROM and the shared helpers; the commands themselves run in no check of this folder.",
     ),
     _row(
         "M15", "Strategy commands: ambush / betray / tiger / rumor / arson / intelligence", "US Saturn p.19; JP 32X p.16",
-        "strategy", ("cmd_gba_ambush", "cmd_gba_betray", "cmd_gba_tiger", "cmd_gba_rumor", "cmd_gba_arson", "cmd_gba_intelligence"),
-        ("gba_playthrough_regression.py", "gba_command_surface_regression.py"),
-        {"rom_free_csv_runtime/commands.py": ("def cmd_gba_ambush", "def cmd_gba_betray", "def cmd_gba_tiger", "def cmd_gba_rumor", "def cmd_gba_arson", "def cmd_gba_intelligence")},
+        "strategy", ("commands._gba_strategy_dispatch_080a59c0", "schemes.scheme_command_080a59c0"),
+        (_RT + "strategic_ai_audit.py",),
+        {_RT + "commands.py": ("def _gba_strategy_dispatch_080a59c0",), _RT + "schemes.py": ("def scheme_command_080a59c0", "COMMANDS_081F8648")},
     ),
     _row(
         "M16", "Ruler commands: appoint / dispose / wander / delegation", "US Saturn p.19; JP 32X p.16",
-        "ruler", ("appoint cache roles", "disposal state machine", "wandering pipeline", "delegation storage"),
-        ("gba_command_surface_regression.py", "gba_save_schema_regression.py"),
-        {"rom_free_csv_runtime/commands.py": ("def cmd_gba_appoint_governor", "def gba_disposal_state_machine", "def cmd_gba_wander_apply", "def cmd_gba_set_city_delegation"), "structures.py": ("gba_item_owner_table", "wandering_pending_city_id")},
+        "ruler", ("commands._gba_ruler_dispatch_08074d30", "roving.menu_0801a508"),
+        ("gba_command_surface_regression.py",),
+        {_RT + "commands.py": ("def _gba_ruler_appoint_08073b78", "def _gba_ruler_disposal_08074884", "def _gba_ruler_wander_08074c78", "def _gba_ruler_delegate_08072ca4"), _RT + "roving.py": ("def menu_0801a508", "COMMANDS_081F8FE4")},
+        parity_status="unchecked",
+        notes="The check holds the table 0x081F7610; the commands themselves run in no check of this folder.",
     ),
     _row(
         "M17", "Consultation / advice", "US Saturn p.28; JP 32X p.7/p.16",
-        "advice_visit", ("cmd_gba_advice", "gba_advice_surface"),
+        "advice_visit", ("commands._gba_advice_command_080a80e4",),
         ("gba_command_surface_regression.py", "gba_text_message_regression.py"),
-        {"rom_free_csv_runtime/commands.py": ("def cmd_gba_advice", "def gba_advice_surface"), "gba_text_message_regression.py": ("advice_message_id_table",)},
+        {_RT + "commands.py": ("def _gba_advice_command_080a80e4", "def _gba_advice_select_080a7d8c"), "gba_text_message_regression.py": ("advice_message_id_table",)},
+        parity_status="unchecked",
+        notes="The checks hold the tables and the words of the ROM; the command itself runs in no check of this folder.",
     ),
     _row(
         "M18", "Visit NPC modes", "US Saturn p.28; JP 32X p.16",
-        "advice_visit", ("cmd_gba_visit_preview", "gba_visit_modes"),
+        "advice_visit", ("commands._gba_visit_command_080a605c",),
         ("gba_command_surface_regression.py",),
-        {"rom_free_csv_runtime/commands.py": ("def cmd_gba_visit_preview", "def gba_visit_modes", "華佗", "馬鈞")},
+        {_RT + "commands.py": ("def _gba_visit_command_080a605c", "_GBA_VISIT_HANDLERS", "def _gba_visit_apply_080a5fe8")},
+        parity_status="unchecked",
+        notes="The check holds the table 0x081F8690; the visits themselves run in no check of this folder.",
     ),
     _row(
         "M19", "Information menu: officer / land / city / event / report", "US Saturn p.28; JP 32X p.48",
-        "information", ("gba_info_menu_surface", "city viewer", "dossier", "land viewer", "event/report gates"),
-        ("gba_command_surface_regression.py", "gba_playthrough_regression.py"),
-        {"rom_free_csv_runtime/commands.py": ("def gba_info_menu_surface", "def gba_info_city_viewer_state_machine", "def gba_info_officer_dossier_entries", "def gba_info_land_viewer_state_machine", "def gba_info_report_visibility_gate")},
+        "information", ("commands._gba_info_command_08072784",),
+        (_RT + "strategic_ai_audit.py", "gba_command_surface_regression.py"),
+        {_RT + "commands.py": ("def _gba_info_dispatch_080c5d38", "def _gba_info_officer_080c5b60", "def _gba_info_land_080c5994", "def _gba_info_city_080c5390", "def _gba_info_event_080c5568", "def _gba_info_report_080c5a94")},
+        parity_status="partly",
+        notes="The pages 0x080C181C and 0x080C1FC8 and the order of the lists are checked; the menus run in no check of this folder.",
     ),
     _row(
         "M20", "Events and annual/monthly processing", "US Saturn p.29; JP 32X p.56",
-        "events", ("TurnManager monthly/annual", "gba_annual CE:7620/7E36/8505"),
-        ("gba_turn_regression.py",),
-        {"turn_manager.py": ("def process_turn", "process_ce7620_annual_reports"), "gba_annual.py": ("def process_ce7620_annual_reports", "def process_ce7e36_officer_annual", "def process_ce8505_d38e7c_special_events")},
+        "events", ("commands._gba_month_step_08062ea0", "month_events.special_events"),
+        (_RT + "long_game_audit.py", _RT + "strategic_ai_audit.py", "gba_annual_event_rom_audit.py", "gba_monthly_special_event_rom_audit.py"),
+        {_RT + "commands.py": ("def _gba_month_step_08062ea0", "def _gba_january_0806aa30", "def _gba_month_event_08069a9c"), _RT + "month_events.py": ("def special_events",)},
     ),
     _row(
         "M21", "COM turn / non-player ruler actions", "US Saturn p.11; JP 32X p.5",
-        "events", ("StrategicAI", "execute_strategic_com_turn"),
-        ("gba_turn_regression.py",),
-        {"rom_free_csv_runtime/strategic_ai.py": ("class StrategicAI", "def execute_strategic_com_turn", "StrategicAction")},
+        "events", ("commands._gba_com_turn_0801a25c", "commands._gba_city_dispatch_08012968"),
+        (_RT + "long_game_audit.py", _RT + "strategic_ai_audit.py", "gba_monthly_target_planner_trace_audit.py"),
+        {_RT + "commands.py": ("def _gba_com_turn_0801a25c", "def _gba_com_city_loop_0801a2b2", "def _gba_city_dispatch_08012968", "def _gba_planner_0800ff0c")},
     ),
     _row(
         "M22", "War flow: target selection and launch", "US Saturn p.31; JP 32X p.32",
-        "war_entry", ("gba_war_target_candidates", "gba_war_launch_apply"),
-        ("gba_playthrough_regression.py", "gba_battle_ai_regression.py"),
-        {"rom_free_csv_runtime/commands.py": ("def gba_war_target_candidates", "def gba_war_launch_apply", "GBA_WAR_PACKET_BUILDER_ADDR")},
+        "war_entry", ("commands._gba_war_command_08093c08", "war_command.war_command_08093c08"),
+        (_RT + "battle_rom_cases_audit.py", _RT + "war_launch_matrix_audit.py", _RT + "war_flow_ui_audit.py"),
+        {_RT + "commands.py": ("def _gba_war_command_08093c08", "def _gba_com_battle_08019fe4"), _RT + "war_command.py": ("def war_command_08093c08", "def launch_08093388")},
     ),
     _row(
         "M23", "Preparing for battle / organizing army", "US Saturn p.32/p.33; JP 32X p.32",
-        "war_entry", ("formation editor", "prebattle packet", "init-work materializer"),
-        ("gba_visual_oam_regression.py", "gba_battle_ai_regression.py"),
-        {"rom_free_csv_runtime/commands.py": ("def gba_war_formation_editor_state_machine", "def gba_war_build_prebattle_packet"), "gba_battle_init.py": ("GBA_BATTLE_INIT_WORK_BASE", "def gba_battle_build_init_work_from_war_packet")},
+        "war_entry", ("army_editor.edit_army_080b8e10", "battle_opening.deploy_side_0804822c"),
+        (_RT + "battle_rom_cases_audit.py", _RT + "war_flow_ui_audit.py"),
+        {_RT + "army_editor.py": ("def edit_army_080b8e10",), _RT + "battle_opening.py": ("def deploy_side_0804822c", "def enter_0804aa38")},
     ),
     _row(
         "M24", "Battle display / terrain / background", "US Saturn p.36; JP 32X p.14/p.32",
-        "battle_display", ("terrain loader", "background visual", "display surface"),
-        ("gba_battle_resource_regression.py", "gba_visual_oam_regression.py"),
-        {"gba_battle_rom.py": ("GBA_BATTLE_TERRAIN_LOADER_ADDR", "GBA_BATTLE_TERRAIN_UNPACKER_ADDR"), "gba_battle_display.py": ("def build_gba_battle_display_surface", "def gba_battle_background_visual_image")},
+        "battle_display", ("battle_data.load_gba_battle_terrain_layers",),
+        ("gba_battle_resource_regression.py", _RT + "battle_gameplay_audit.py", _RT + "war_flow_ui_audit.py"),
+        {_RT + "battle_data.py": ("def load_gba_battle_terrain_layers",), "gba_battle_rom.py": ("def decompress_battle_resource_exact", "def unpack_gba_battle_terrain_layers")},
     ),
     _row(
         "M25", "Battle movement / route preview", "US Saturn p.36/p.40; JP 32X p.32",
-        "battle_commands", ("gba_battle_execute_selected_move", "route score grid"),
-        ("gba_battle_ai_regression.py", "gba_battle_resource_regression.py"),
-        {"gba_battle_move.py": ("def gba_battle_execute_selected_move", "GBA_BATTLE_SELECTED_MOVE_ADDR"), "gba_battle_route.py": ("def gba_battle_build_route_score_grid", "GBA_BATTLE_ROUTE_SCORE_GRID_BASE")},
+        "battle_commands", ("battle_player.move_0803090c", "battle_move.build_route_0802e7e4"),
+        (_RT + "battle_rom_cases_audit.py", _RT + "battle_gameplay_audit.py", "gba_battle_ai_regression.py"),
+        {_RT + "battle_player.py": ("def move_0803090c", "def unit_orders_0804bd8c"), _RT + "battle_move.py": ("def build_route_0802e7e4",)},
     ),
     _row(
         "M26", "War commands: attack / ranged / catapult / cooperative", "US Saturn p.40; JP 32X p.32",
-        "battle_commands", ("local attack", "ranged", "catapult", "cooperative assault"),
-        ("gba_battle_ai_regression.py",),
-        {"rom_free_csv_runtime/battle_contact.py": ("def gba_battle_mutual_damage_resolver", "def gba_battle_apply_ranged_attack", "def gba_battle_apply_catapult_bombard", "def gba_battle_cooperative_attack_shell")},
+        "battle_commands", ("battle_orders.enemy_menu_0802c85c", "battle_contact.gba_battle_mutual_damage_resolver"),
+        (_RT + "battle_rom_cases_audit.py", _RT + "battle_gameplay_audit.py", "gba_battle_ai_regression.py"),
+        {_RT + "battle_contact.py": ("def gba_battle_mutual_damage_resolver", "def gba_battle_apply_ranged_attack", "def gba_battle_apply_catapult_bombard", "def gba_battle_apply_cooperative_assault")},
     ),
     _row(
         "M27", "War commands: assault / fire arrow / duel", "US Saturn p.40; JP 32X p.32",
-        "battle_commands", ("direct assault", "fire arrow", "duel resolver"),
-        ("gba_battle_ai_regression.py",),
-        {"rom_free_csv_runtime/battle_contact.py": ("def gba_battle_direct_assault_shell", "def gba_battle_fire_arrow_shell", "def gba_battle_duel_resolve_08046c14")},
+        "battle_commands", ("battle_orders.duel_0802b3b8", "battle_contact.gba_battle_apply_direct_assault"),
+        (_RT + "battle_rom_cases_audit.py", _RT + "battle_gameplay_audit.py", "gba_battle_ai_regression.py"),
+        {_RT + "battle_contact.py": ("def gba_battle_apply_direct_assault", "def gba_battle_duel_resolve_08046c14"), _RT + "battle_orders.py": ("def enemy_menu_0802c85c", "def duel_0802b3b8")},
     ),
     _row(
         "M28", "Battle stratagems: fire / rockfall / friendly fire / confusion / chain / false report", "US Saturn p.40; JP 32X p.32",
         "battle_commands", ("battle stratagem family",),
-        ("gba_battle_ai_regression.py", "gba_command_surface_regression.py"),
-        {"rom_free_csv_runtime/battle_contact.py": ("def gba_battle_fire_stratagem_shell", "def gba_battle_rockfall_shell", "def gba_battle_friendly_fire_shell", "def gba_battle_confusion_shell", "def gba_battle_chain_shell", "def gba_battle_false_report_shell")},
+        (_RT + "battle_rom_cases_audit.py", _RT + "battle_gameplay_audit.py", "gba_battle_ai_regression.py", "gba_command_surface_regression.py"),
+        {_RT + "battle_orders.py": ("def set_fire_08054f10", "def rockfall_080549a0", "def friendly_fire_08053610", "def confuse_08053094", "def chain_08055b3c", "def false_report_08056858")},
     ),
     _row(
         "M29", "Battle commands: taunt / extinguish fire / gate repair", "US Saturn p.40; JP 32X p.32",
         "battle_commands", ("taunt", "fire clear", "gate repair"),
-        ("gba_battle_ai_regression.py", "gba_visual_oam_regression.py"),
-        {"rom_free_csv_runtime/battle_contact.py": ("def gba_battle_taunt_shell", "def gba_battle_fire_clear_shell", "def gba_battle_gate_repair_shell")},
+        (_RT + "battle_rom_cases_audit.py", _RT + "battle_gameplay_audit.py"),
+        {_RT + "battle_orders.py": ("def taunt_08032a94", "def put_out_fire_080311a4", "def repair_gate_080323c4")},
     ),
     _row(
         "M30", "Weather / wind battle commands", "US Saturn p.40; JP 32X p.32",
         "battle_commands", ("weather change", "wind change", "lock expiry"),
-        ("gba_battle_ai_regression.py", "gba_text_message_regression.py"),
-        {"rom_free_csv_runtime/commands.py": ("def cmd_gba_battle_weather_change", "def cmd_gba_battle_wind_change"), "gba_battle_terrain.py": ("GBA_BATTLE_WEATHER_DRIFT_RUNNER_ADDR", "GBA_BATTLE_WIND_DRIFT_RUNNER_ADDR")},
+        (_RT + "battle_rom_cases_audit.py", _RT + "battle_gameplay_audit.py", "gba_text_message_regression.py"),
+        {_RT + "battle_orders.py": ("def change_weather_08055464", "def change_wind_08055798")},
     ),
     _row(
         "M31", "After-war settlement", "US Saturn p.45; JP 32X p.32",
-        "after_war", ("battle scene main loop", "strategic settlement"),
-        ("gba_battle_ai_regression.py", "gba_playthrough_regression.py"),
-        {"gba_battle_loop.py": ("def gba_battle_scene_main_loop", "def gba_battle_apply_strategic_settlement", "battle_settlement_city_owner_changed")},
+        "after_war", ("battle_scene.battle_0807f1a4", "commands._gba_after_battle_0808db50"),
+        (_RT + "battle_rom_cases_audit.py", _RT + "long_game_audit.py", _RT + "war_flow_ui_audit.py"),
+        {_RT + "battle_scene.py": ("def battle_0807f1a4",), _RT + "battle_ending.py": ("def into_the_city_08057008",), _RT + "commands.py": ("def _gba_after_battle_0808db50", "def _gba_command_after_08019e78")},
+        parity_status="partly",
+        notes="0x08019E78 runs in no check of this folder.",
     ),
     _row(
         "M32", "Character profiles / age of three kingdoms data pages", "US Saturn p.46/p.49; JP 32X p.58/p.64",
         "static_data", ("profile bank", "static city table", "scenario header"),
-        ("gba_static_data_regression.py", "gba_scenario_regression.py"),
-        {"gba_static_data_regression.py": ("profile_count", "years"), "gba_profile_runtime.py": ("GBA_PROFILE_ROM_COUNT",), "gba_runtime_codec.py": ("GBA_STATIC_CITY_TABLE_BASE",)},
+        ("gba_static_data_regression.py", "gba_scenario_regression.py", _RT + "csv_game_data_audit.py"),
+        {"gba_static_data_regression.py": ("profile_count", "years"), _RT + "profile_runtime.py": ("GBA_PROFILE_ROM_COUNT",), _RT + "csv_game_data.py": ("STATIC_CITIES_0821C724", "def read_profile_display_names")},
     ),
     _row(
         "M33", "Command menus / cursor and prompt UI", "US Saturn p.7; JP 32X p.7",
-        "ui", ("display_menu", "battle command menu surface"),
-        ("gba_battle_label_regression.py", "gba_visual_oam_regression.py"),
-        {"display.py": ("def display_menu", "def confirm"), "gba_battle_display.py": ("def build_gba_battle_command_menu_surface",)},
+        "ui", ("display.display_menu", "game_loop._answer_player_question", "battle_player.unit_orders_0804bd8c"),
+        (_RT + "war_flow_ui_audit.py", _RT + "player_text_source_audit.py"),
+        {_RT + "display.py": ("def display_menu", "def confirm"), _RT + "game_loop.py": ("def _answer_player_question",)},
     ),
     _row(
         "M34", "Battle command label graphics", "US Saturn p.40; JP 32X p.32",
-        "ui", ("battle command label atlas", "OAM-like templates"),
-        ("gba_battle_label_regression.py", "gba_visual_oam_regression.py"),
-        {"gba_battle_rom.py": ("def read_gba_battle_command_label_images", "0xA803"), "gba_battle_display.py": ("def gba_battle_command_label_oam_templates",)},
+        "ui", ("battle command label atlas",),
+        ("gba_quality_corpus.py", "gba_battle_resource_regression.py"),
+        {"gba_battle_rom.py": ("def read_gba_battle_command_label_atlas",)},
+        notes="The game prints the names of the commands; the atlas belongs to the extraction tools.",
     ),
     _row(
         "M35", "Manual resources table vs code runtime field labels", "US Saturn p.12-p.17; JP 32X p.48",
         "resources", ("manual-visible resource field aliases",),
-        ("gba_static_data_regression.py", "gba_text_message_regression.py"),
-        {"structures.py": ("MERCHANT_FLAG_SELL_RICE", "MANUFACTURE_CHOICE_NAMES"), "gba_runtime_codec.py": ("CITY_RT_PEOPLE_LOYALTY", "CITY_RT_TOBOKU", "CITY_RT_SANZOKU")},
+        ("gba_scenario_regression.py", "gba_text_message_regression.py"),
+        {_RT + "structures.py": ("('loyalty_people', 0x1E", "('toboku', 0x1F", "('sanzoku', 0x20")},
     ),
     _row(
         "M36", "Manual parity for command handler tables", "US Saturn p.19/p.40; JP 32X p.16/p.32",
-        "dispatch", ("strategic command handler tables", "battle command handler tables"),
+        "dispatch", ("commands._gba_command_080ad060", "battle command handler tables"),
         ("gba_command_surface_regression.py",),
-        {"gba_command_surface_regression.py": ("military_handler_table", "ruler_handler_table", "battle_top_descriptor_table", "battle_stratagem_handler_table")},
+        {_RT + "commands.py": ("def _gba_command_080ad060",), "gba_command_surface_regression.py": ("military_handler_table", "ruler_handler_table", "battle_top_descriptor_table", "battle_stratagem_handler_table")},
+        parity_status="partly",
+        notes="The tables of the ROM are checked; 0x080AD060 runs in no check of this folder.",
     ),
     _row(
         "M37", "Manual parity reads the authoritative whole-ROM boundary ledger", "docs/REMAINING_BOUNDARIES.md",
@@ -312,12 +350,11 @@ MANUAL_PARITY_ROWS: tuple[dict[str, Any], ...] = (
     ),
 )
 
-# Filled after the deterministic matrix build.
 EXPECTED_MANUAL_PARITY_SOURCE_HASHES: dict[str, tuple[int, str]] = {
-    "manual_parity_matrix_json": (19886, "d807bf72b81473543ac4ce317f8f302df4d1f8902c1eb9f64fc6d1114c698972"),
-    "manual_parity_summary_json": (1427, "f18669bff7eaedd47f250c1f6bc6443753ce4848bc479fed556ad23190a25d33"),
-    "manual_parity_fixture_links_json": (6449, "b2f24f5720f1299a807c3d0cc430a9e0b847af0fd671414760815a96480b0b84"),
-    "manual_parity_token_matrix_json": (17813, "e9e4c954dc51489f2ce1c875ec00d1c8e47c2c676d2e15e147407d13bb278a08"),
+    "manual_parity_matrix_json": (23315, "f99f496f26beaee0643478a760c12ef091749dfbfac623d55d64e749bed921cd"),
+    "manual_parity_summary_json": (1856, "3e9dfde27f3efa8163f43878abd4f64fd63c95d0b846f71bbded095808dde038"),
+    "manual_parity_fixture_links_json": (7529, "1791718459822184aed10d3885012b0b122b7e11bc37d8e2656c9c2ae1b8f00d"),
+    "manual_parity_token_matrix_json": (18309, "e8b8fdb31fce7d610774cbf211b3158ef4b7c59d91c7ee7c9883a80b7cc06a7d"),
     "manual_parity_group_matrix_json": (1237, "8fbbb86b0cc8258ba7495453ffd299d2a19bba2fc4586abbc7aef21bc13e60db"),
     "manual_parity_manual_references_json": (1047, "7d500cfa3b1c9e44d32c7a52210f8da07ff173b5f0ad3c9020820312c7ab4f30"),
 }
@@ -504,6 +541,9 @@ def verify_gba_manual_parity_regression(manifest: Mapping[str, Any] | None = Non
         mismatches.append("feature group coverage should include at least 10 groups")
     if int(summary.get("fixture_link_count", 0)) < 10:
         mismatches.append("manual parity should link to at least 10 regression fixtures")
+    for name in summary.get("fixture_surfaces", ()):
+        if not (_root() / name).is_file():
+            mismatches.append(f"{name}: no such check")
     missing_tokens = [row for row in token_rows if not bool(dict(row).get("present", False))]
     if missing_tokens:
         for miss in missing_tokens[:12]:
@@ -550,19 +590,6 @@ def describe_gba_manual_parity_regression(report_or_manifest: GbaManualParityReg
     return lines
 
 
-def write_gba_manual_parity_regression(path: str | Path, *, root: str | Path | None = None) -> str:
-    payload = build_gba_manual_parity_regression_manifest(root)
-    Path(path).write_text(json.dumps(_json_safe(payload), ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
-    return str(path)
-
-
-def read_gba_manual_parity_regression(path: str | Path) -> dict[str, Any]:
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError("manual parity regression root must be a JSON object")
-    return data
-
-
 def manual_parity_regression_surface() -> dict[str, Any]:
     return {
         "version": MANUAL_PARITY_REGRESSION_VERSION,
@@ -577,12 +604,16 @@ def manual_parity_regression_surface() -> dict[str, Any]:
     }
 
 
-if __name__ == "__main__":
+def main() -> int:
     manifest = build_gba_manual_parity_regression_manifest()
     report = verify_gba_manual_parity_regression(manifest)
     for line in describe_gba_manual_parity_regression(report):
         print(line)
-    raise SystemExit(0 if report.ok else 1)
+    return _local_files.finish("gba_manual_parity_regression", f"{report.matched_expected_count} of {report.expected_count} tables of the manual", (), report.mismatches)
+
+
+if __name__ == "__main__":
+    raise SystemExit(_local_files.ended("gba_manual_parity_regression", main))
 
 
 __all__ = [
@@ -596,7 +627,5 @@ __all__ = [
     "build_gba_manual_parity_regression_manifest",
     "verify_gba_manual_parity_regression",
     "describe_gba_manual_parity_regression",
-    "write_gba_manual_parity_regression",
-    "read_gba_manual_parity_regression",
     "manual_parity_regression_surface",
 ]

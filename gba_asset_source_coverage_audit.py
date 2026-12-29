@@ -4,7 +4,7 @@ Run after:
     python -S gba_extract_assets.py --common-formats
 
 This audit reads the ROM and the existing asset directory, then checks that the
-ROM tables and static loader references currently understood by the extractor
+ROM tables and static loader references that the extractor knows
 are represented in the generated asset indexes.
 """
 
@@ -17,12 +17,12 @@ from typing import Any, Iterable, Sequence
 
 import gba_battle_rom as _battle_rom
 import gba_extract_assets as _extract
+import gba_local_files as _local_files
 import gba_rom_integrity as _rom_integrity
 import gba_assets as _assets
 
 
-ROOT = Path(__file__).resolve().parent
-DEFAULT_ASSET_DIR = ROOT / "gba_extracted_assets"
+DEFAULT_ASSET_DIR = _assets.resolve_asset_dir()
 
 
 class _Audit:
@@ -44,26 +44,22 @@ class _Audit:
 def _load_json(asset_dir: Path, relative_path: str) -> Any:
     path = asset_dir / relative_path
     if not path.is_file():
-        raise FileNotFoundError(f"missing asset index: {relative_path}")
+        raise _local_files.asset_missing(relative_path)
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _hex_addr(value: Any) -> int:
     if isinstance(value, int):
-        return int(value)
+        return value
     text = str(value)
     if not text:
         raise ValueError("empty address")
     return int(text, 16) if text.lower().startswith("0x") else int(text)
 
 
-def _hex_addr_text(value: int) -> str:
-    return f"0x{int(value):08X}"
-
-
 def _read_u32_table(rom: bytes, table_addr: int, pointer_count: int) -> tuple[int, ...]:
-    raw = _extract._rom_slice(rom, int(table_addr), int(pointer_count) * 4)
-    return tuple(_extract._read_u32(raw, i * 4) for i in range(int(pointer_count)))
+    raw = _extract._rom_slice(rom, table_addr, pointer_count * 4)
+    return tuple(_extract._read_u32(raw, i * 4) for i in range(pointer_count))
 
 
 def _audit_rom_source_asset(
@@ -79,12 +75,12 @@ def _audit_rom_source_asset(
 ) -> None:
     entry = dict(entries_by_path.get(str(relative_path), {}) or {})
     metadata = dict(entry.get("metadata", {}) or {})
-    source_addr = int(_rom_integrity.GBA_ROM_BASE) + int(source_offset)
+    source_addr = _rom_integrity.GBA_ROM_BASE + source_offset
     expected = (
         str(kind),
         f"0x{source_addr:08X}",
-        f"0x{int(source_offset):06X}",
-        int(byte_count),
+        f"0x{source_offset:06X}",
+        byte_count,
     )
     actual = (
         str(entry.get("kind", "")),
@@ -98,7 +94,7 @@ def _audit_rom_source_asset(
         audit.equal(
             f"ROM source bytes {relative_path}",
             raw_path.read_bytes(),
-            bytes(rom[int(source_offset):int(source_offset) + int(byte_count)]),
+            bytes(rom[source_offset:source_offset + byte_count]),
         )
     else:
         audit.true(f"missing ROM source asset {relative_path}", False)
@@ -121,12 +117,12 @@ def _audit_compressed_derived_asset(
     metadata = dict(entry.get("metadata", {}) or {})
     expected = {
         "kind": str(kind),
-        "compressed_source_addr": f"0x{int(compressed_addr):08X}",
-        "compressed_source_offset": f"0x{int(compressed_addr) - int(_rom_integrity.GBA_ROM_BASE):06X}",
-        "compressed_byte_count": int(compressed_size),
+        "compressed_source_addr": f"0x{compressed_addr:08X}",
+        "compressed_source_offset": f"0x{compressed_addr - _rom_integrity.GBA_ROM_BASE:06X}",
+        "compressed_byte_count": compressed_size,
         "derived_from_compressed_path": str(compressed_path),
         "compression": "koei_gba_lz",
-        "decompressed_byte_count": int(decompressed_byte_count),
+        "decompressed_byte_count": decompressed_byte_count,
     }
     for key, value in extra_expected:
         expected[str(key)] = value
@@ -139,7 +135,7 @@ def _audit_compressed_derived_asset(
     audit.equal(
         f"compressed-derived file size {relative_path}",
         int(entry.get("size", -1)),
-        int(decompressed_byte_count),
+        decompressed_byte_count,
     )
     audit.true(
         f"compressed-derived source path missing {relative_path}: {compressed_path}",
@@ -149,9 +145,9 @@ def _audit_compressed_derived_asset(
 
 def _merged_addr_ranges(starts_and_sizes: Iterable[tuple[int, int]]) -> tuple[tuple[int, int], ...]:
     ranges = sorted(
-        (int(start), int(start) + int(size))
+        (start, start + size)
         for start, size in starts_and_sizes
-        if int(size) > 0
+        if size > 0
     )
     merged: list[list[int]] = []
     for start, stop in ranges:
@@ -164,21 +160,17 @@ def _merged_addr_ranges(starts_and_sizes: Iterable[tuple[int, int]]) -> tuple[tu
 
 def _first_referenced_data_range_start_at_or_after(addr: int) -> int:
     starts = sorted(
-        int(start)
+        start
         for start, _stop, _role in _extract.GBA_REFERENCED_DATA_CANDIDATE_RANGES
-        if int(start) >= int(addr)
+        if start >= addr
     )
     if not starts:
         raise ValueError(f"no referenced data range starts at or after 0x{int(addr):08X}")
-    return int(starts[0])
+    return starts[0]
 
 
 def _entry_addr_list(items: Iterable[dict[str, Any]], key: str) -> tuple[int, ...]:
     return tuple(_hex_addr(item.get(key, "")) for item in items)
-
-
-def _entry_hex_set(items: Iterable[dict[str, Any]], key: str) -> frozenset[int]:
-    return frozenset(_hex_addr(item.get(key, "")) for item in items)
 
 
 def _source_string_key(item: dict[str, Any]) -> tuple[int, int, str]:
@@ -275,14 +267,14 @@ def _expected_referenced_4bpp_keys(rom: bytes) -> tuple[tuple[int, int, int, str
     keys: list[tuple[int, int, int, str]] = []
     for resource_id, source_addr in enumerate(pointers):
         next_table_addr = pointers[resource_id + 1] if resource_id + 1 < len(pointers) else 0
-        if 0 < int(next_table_addr) - int(source_addr) <= 0x4000:
-            byte_count = int(next_table_addr) - int(source_addr)
+        if 0 < next_table_addr - source_addr <= 0x4000:
+            byte_count = next_table_addr - source_addr
             boundary_source = "next_pointer_in_table"
         else:
-            next_resource_addr = _extract._next_referenced_4bpp_global_target(global_targets, int(source_addr))
-            byte_count = int(next_resource_addr) - int(source_addr)
+            next_resource_addr = _extract._next_referenced_4bpp_global_target(global_targets, source_addr)
+            byte_count = next_resource_addr - source_addr
             boundary_source = "next_global_aligned_pointer"
-        keys.append((int(resource_id), int(source_addr), int(byte_count), boundary_source))
+        keys.append((resource_id, source_addr, byte_count, boundary_source))
     return tuple(keys)
 
 
@@ -308,7 +300,7 @@ def _expected_referenced_bgr555_scan(rom: bytes) -> tuple[tuple[int, int, int, i
             < _extract.GBA_REFERENCED_BGR555_PALETTE_ADDR_MAX
             and target_addr % 4 == 0
         ):
-            target_sources.setdefault(target_addr, []).append(int(_rom_integrity.GBA_ROM_BASE) + source_off)
+            target_sources.setdefault(target_addr, []).append(_rom_integrity.GBA_ROM_BASE + source_off)
 
     known_ranges = _extract._known_bgr555_palette_ranges(rom)
     direct_specs = {
@@ -328,8 +320,8 @@ def _expected_referenced_bgr555_scan(rom: bytes) -> tuple[tuple[int, int, int, i
                 else _extract.GBA_REFERENCED_BGR555_PALETTE_ADDR_MAX
             )
             for known_start, _known_stop in known_ranges:
-                if int(known_start) > palette_addr:
-                    next_addr = min(next_addr, int(known_start))
+                if known_start > palette_addr:
+                    next_addr = min(next_addr, known_start)
                     break
             byte_count = int(next_addr) - int(palette_addr)
             if byte_count < 0x20 or byte_count % 2:
@@ -342,7 +334,7 @@ def _expected_referenced_bgr555_scan(rom: bytes) -> tuple[tuple[int, int, int, i
             byte_count = color_count * 2
         if not 1 <= color_count <= 256:
             continue
-        keys.append((int(palette_addr), int(byte_count), int(color_count), len(target_sources.get(palette_addr, ()))))
+        keys.append((int(palette_addr), byte_count, color_count, len(target_sources.get(palette_addr, ()))))
     return tuple(keys)
 
 
@@ -392,22 +384,22 @@ def _expected_audio_song_keys(rom: bytes) -> tuple[tuple[Any, ...], ...]:
         header_ptr = _extract._read_u32(table_raw, entry_off)
         song_param = _extract._read_u32(table_raw, entry_off + 4)
         header_off = _extract._rom_file_offset(header_ptr)
-        track_count = int(rom[header_off])
-        block_count = int(rom[header_off + 1])
-        priority = int(rom[header_off + 2])
-        reverb = int(rom[header_off + 3])
+        track_count = rom[header_off]
+        block_count = rom[header_off + 1]
+        priority = rom[header_off + 2]
+        reverb = rom[header_off + 3]
         tone_ptr = _extract._read_u32(rom, header_off + 4)
         header_raw = _extract._rom_slice(rom, header_off, 8 + track_count * 4)
         tracks = tuple(_extract._read_u32(header_raw, 8 + track_id * 4) for track_id in range(track_count))
         keys.append((
-            int(song_id),
-            int(header_ptr),
-            int(song_param),
-            int(track_count),
-            int(block_count),
-            int(priority),
-            int(reverb),
-            int(tone_ptr),
+            song_id,
+            header_ptr,
+            song_param,
+            track_count,
+            block_count,
+            priority,
+            reverb,
+            tone_ptr,
             tracks,
         ))
     return tuple(keys)
@@ -433,14 +425,14 @@ def _actual_audio_song_keys(items: Sequence[dict[str, Any]]) -> tuple[tuple[Any,
 
 def _expected_audio_tone_and_sample_keys(rom: bytes) -> tuple[tuple[tuple[int, int, int], ...], tuple[tuple[int, int], ...]]:
     song_keys = _expected_audio_song_keys(rom)
-    tone_ptrs = sorted(set(int(item[7]) for item in song_keys))
+    tone_ptrs = sorted(set(item[7] for item in song_keys))
     tone_offsets = [(tone_ptr, _extract._rom_file_offset(tone_ptr)) for tone_ptr in tone_ptrs]
     tone_keys: list[tuple[int, int, int]] = []
     sample_refs: dict[int, int] = {}
     for tone_bank_id, (tone_ptr, tone_off) in enumerate(tone_offsets):
         next_off = tone_offsets[tone_bank_id + 1][1] if tone_bank_id + 1 < len(tone_offsets) else _extract.GBA_AUDIO_SONG_TABLE_OFFSET
-        voice_count = (int(next_off) - int(tone_off)) // _extract.GBA_AUDIO_TONE_ENTRY_SIZE
-        tone_keys.append((int(tone_bank_id), int(tone_ptr), int(voice_count)))
+        voice_count = (next_off - tone_off) // _extract.GBA_AUDIO_TONE_ENTRY_SIZE
+        tone_keys.append((tone_bank_id, tone_ptr, voice_count))
         tone_raw = _extract._rom_slice(rom, tone_off, next_off - tone_off)
         for voice_id in range(voice_count):
             rec = tone_raw[voice_id * _extract.GBA_AUDIO_TONE_ENTRY_SIZE:(voice_id + 1) * _extract.GBA_AUDIO_TONE_ENTRY_SIZE]
@@ -448,7 +440,7 @@ def _expected_audio_tone_and_sample_keys(rom: bytes) -> tuple[tuple[tuple[int, i
             wave_addr = _extract._read_u32(rec, 4)
             if (
                 int(decoded["voice_type"]) == 0
-                and int(_rom_integrity.GBA_ROM_BASE) <= wave_addr < int(_rom_integrity.GBA_ROM_BASE) + len(rom)
+                and _rom_integrity.GBA_ROM_BASE <= wave_addr < _rom_integrity.GBA_ROM_BASE + len(rom)
             ):
                 sample_refs[wave_addr] = sample_refs.get(wave_addr, 0) + 1
     sample_keys = tuple(sorted((int(addr), int(count)) for addr, count in sample_refs.items()))
@@ -483,7 +475,7 @@ def _expected_battle_map_keys() -> tuple[tuple[str, int, int, int, int, int], ..
         (1, _battle_rom.GBA_BATTLE_TERRAIN_DIRECT_CLASS_COUNT),
     ):
         family = _battle_rom.gba_battle_family_name(mode_flag)
-        for map_class in range(int(class_count)):
+        for map_class in range(class_count):
             raw_idx, packed_idx = _battle_rom.gba_battle_terrain_resource_indices(
                 map_class=map_class,
                 mode_flag=mode_flag,
@@ -492,7 +484,7 @@ def _expected_battle_map_keys() -> tuple[tuple[str, int, int, int, int, int], ..
                 map_class=map_class,
                 mode_flag=mode_flag,
             )
-            keys.append((str(family), int(map_class), int(mode_flag), int(raw_idx), int(packed_idx), int(visual_idx)))
+            keys.append((str(family), map_class, mode_flag, raw_idx, packed_idx, visual_idx))
     return tuple(keys)
 
 
@@ -513,7 +505,8 @@ def _actual_battle_map_keys(items: Sequence[dict[str, Any]]) -> tuple[tuple[str,
 def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path: str | Path | None = None) -> tuple[list[str], dict[str, int | str]]:
     audit = _Audit()
     asset_dir = Path(asset_dir)
-    manifest = _load_json(asset_dir, "manifest.json")
+    manifest = _local_files.pack_manifest(asset_dir)
+    _local_files.require_whole_pack(asset_dir, manifest)
     entries_by_path = {
         str(entry.get("path", "")): entry
         for entry in list(manifest.get("entries", []) or [])
@@ -521,7 +514,7 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
     }
     rom = _rom_integrity.load_gba_rom_bytes(rom_path)
     if rom is None:
-        raise FileNotFoundError("GBA ROM image not available")
+        raise _local_files.rom_missing(rom_path)
     rom = bytes(rom)
     identity = _rom_integrity.identify_gba_rom(rom)
 
@@ -535,43 +528,43 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
         (
             _assets.PROFILE_ROM_BANK_PATH,
             "profile_rom_bank",
-            int(_extract._profile.GBA_PROFILE_ROM_BANK_BASE) - int(_rom_integrity.GBA_ROM_BASE),
+            int(_extract._profile.GBA_PROFILE_ROM_BANK_BASE) - _rom_integrity.GBA_ROM_BASE,
             int(_extract._profile.GBA_PROFILE_ROM_COUNT) * int(_extract._profile.GBA_PROFILE_STRIDE),
         ),
         (
             _assets.STATIC_CITY_TABLE_PATH,
             "static_city_table",
-            int(_extract._runtime_codec.GBA_STATIC_CITY_TABLE_BASE) - int(_rom_integrity.GBA_ROM_BASE),
+            int(_extract._runtime_codec.GBA_STATIC_CITY_TABLE_BASE) - _rom_integrity.GBA_ROM_BASE,
             int(_extract._runtime_codec.GBA_STATIC_CITY_COUNT) * int(_extract._runtime_codec.GBA_STATIC_CITY_RECORD_STRIDE),
         ),
         (
             _assets.SCENARIO_HEADER_TABLE_PATH,
             "scenario_header_table",
-            int(_assets.GBA_SCENARIO_HEADER_TABLE_OFFSET),
-            int(_assets.GBA_SCENARIO_HEADER_COUNT) * int(_assets.GBA_SCENARIO_HEADER_SIZE),
+            _assets.GBA_SCENARIO_HEADER_TABLE_OFFSET,
+            _assets.GBA_SCENARIO_HEADER_COUNT * _assets.GBA_SCENARIO_HEADER_SIZE,
         ),
         (
             _assets.BATTLE_TERRAIN_COST_TABLE_PATH,
             "battle_terrain_cost_table",
-            int(_extract._battle_rom.GBA_BATTLE_TERRAIN_COST_TABLE_ADDR) - int(_rom_integrity.GBA_ROM_BASE),
+            int(_extract._battle_rom.GBA_BATTLE_TERRAIN_COST_TABLE_ADDR) - _rom_integrity.GBA_ROM_BASE,
             16 * 2,
         ),
         (
             _assets.BATTLE_FIXED_DEPLOYMENT_TEMPLATE_PATH,
             "battle_fixed_deployment_template",
-            int(_extract._battle_rom.GBA_BATTLE_DEPLOYMENT_TEMPLATE_ADDR) - int(_rom_integrity.GBA_ROM_BASE),
-            int(_extract._battle_rom.GBA_BATTLE_GRID_CELL_COUNT),
+            int(_extract._battle_rom.GBA_BATTLE_DEPLOYMENT_TEMPLATE_ADDR) - _rom_integrity.GBA_ROM_BASE,
+            int(_extract._battle_rom.GBA_BATTLE_DEPLOYMENT_TEMPLATE_BYTE_COUNT),
         ),
         (
             _assets.BATTLE_NON_NAVAL_MIRROR_TEMPLATE_PATH,
             "battle_non_naval_mirror_template",
-            int(_extract._battle_rom.GBA_BATTLE_NON_NAVAL_MIRROR_TEMPLATE_ADDR) - int(_rom_integrity.GBA_ROM_BASE),
+            int(_extract._battle_rom.GBA_BATTLE_NON_NAVAL_MIRROR_TEMPLATE_ADDR) - _rom_integrity.GBA_ROM_BASE,
             6 * 2,
         ),
         (
             _assets.SEARCH_AREA_CITY_TABLE_PATH,
             "search_area_city_table",
-            int(_extract._assignment_reports.GBA_SEARCH_AREA_CITY_TABLE_ADDR) - int(_rom_integrity.GBA_ROM_BASE),
+            int(_extract._assignment_reports.GBA_SEARCH_AREA_CITY_TABLE_ADDR) - _rom_integrity.GBA_ROM_BASE,
             int(_extract._assignment_reports.GBA_SEARCH_AREA_COUNT) * int(_extract._assignment_reports.GBA_SEARCH_AREA_ROW_STRIDE),
         ),
     ]
@@ -725,7 +718,7 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
         audit.equal(
             f"native tilemap-copy tile source bytes {tile_addr:08X}",
             (asset_dir / raw_path).read_bytes(),
-            _extract._rom_slice(rom, tile_addr, tile_count * int(tile_unit)),
+            _extract._rom_slice(rom, tile_addr, tile_count * tile_unit),
         )
 
     native_master = _load_json(asset_dir, "graphics/native_display/resources.json")
@@ -860,9 +853,9 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
         ),
         tuple(
             (
-                int(start),
-                int(stop),
-                int(stop) - int(start),
+                start,
+                stop,
+                stop - start,
                 str(role),
             )
             for start, stop, role in _extract.GBA_REFERENCED_DATA_CANDIDATE_RANGES
@@ -932,7 +925,7 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
         index = _load_json(asset_dir, f"graphics/referenced_bgr555_variable_pointer_tables/{name}/resources.json")
         resources = list(index.get("resources", []) or [])
         audit.equal(f"{name} variable BGR555 addresses", tuple(_hex_addr(item.get("palette_addr", "")) for item in resources), pointers)
-        audit.equal(f"{name} variable BGR555 byte counts", tuple(int(item.get("byte_count", -1)) for item in resources), tuple(int(target_sizes[int(pointer)]) for pointer in pointers))
+        audit.equal(f"{name} variable BGR555 byte counts", tuple(int(item.get("byte_count", -1)) for item in resources), tuple(int(target_sizes[pointer]) for pointer in pointers))
 
     battle_resources = _load_json(asset_dir, "graphics/battle_resources.json")
     expected_battle_resource_offsets = tuple(_battle_rom.gba_battle_resource_offset(i, rom) for i in range(_extract._battle_resource_count()))
@@ -941,7 +934,7 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
     audit.equal(
         "battle compressed resource addresses",
         tuple(_hex_addr(item.get("compressed_addr", "")) for item in battle_resources),
-        tuple(int(_battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR) + int(offset) for offset in expected_battle_resource_offsets),
+        tuple(_battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR + offset for offset in expected_battle_resource_offsets),
     )
     audit.equal(
         "battle compressed resource sizes",
@@ -960,7 +953,7 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
         ),
         (
             "battle_resource_offset_table",
-            int(_battle_rom.GBA_BATTLE_RESOURCE_TABLE_ADDR),
+            _battle_rom.GBA_BATTLE_RESOURCE_TABLE_ADDR,
             _extract._battle_resource_count(),
             4,
         ),
@@ -971,8 +964,8 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
         tuple(len(_battle_rom.decompress_battle_resource_exact(i, rom, is_offset=False)) for i in range(_extract._battle_resource_count())),
     )
     for idx, item in enumerate(battle_resources):
-        offset = int(expected_battle_resource_offsets[idx])
-        compressed_addr = int(_battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR) + offset
+        offset = expected_battle_resource_offsets[idx]
+        compressed_addr = _battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR + offset
         compressed_size = _battle_rom.battle_resource_compressed_stream_size_by_offset(offset, rom)
         compressed_path = str(item.get("compressed_path", ""))
         _audit_compressed_derived_asset(
@@ -987,12 +980,12 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
             decompressed_byte_count=len(_battle_rom.decompress_battle_resource_exact(idx, rom, is_offset=False)),
             extra_expected=(("resource_index", idx), ("resource_offset", f"0x{offset:X}")),
         )
-    atlas_offset = int(_battle_rom.GBA_BATTLE_COMMAND_LABEL_ATLAS_OFFSET)
-    atlas_indices = [idx for idx, offset in enumerate(expected_battle_resource_offsets) if int(offset) == atlas_offset]
+    atlas_offset = _battle_rom.GBA_BATTLE_COMMAND_LABEL_ATLAS_OFFSET
+    atlas_indices = [idx for idx, offset in enumerate(expected_battle_resource_offsets) if offset == atlas_offset]
     audit.equal("battle command label atlas resource index count", len(atlas_indices), 1)
     if len(atlas_indices) == 1:
-        atlas_index = int(atlas_indices[0])
-        atlas_compressed_addr = int(_battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR) + atlas_offset
+        atlas_index = atlas_indices[0]
+        atlas_compressed_addr = _battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR + atlas_offset
         _audit_compressed_derived_asset(
             audit,
             asset_dir,
@@ -1009,7 +1002,7 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
             ),
         )
     expected_battle_blob_end = _first_referenced_data_range_start_at_or_after(
-        int(_battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR)
+        _battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR
     )
     actual_battle_compressed_ranges = _merged_addr_ranges(
         (
@@ -1021,7 +1014,7 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
     audit.equal(
         "battle compressed blob covered ranges",
         actual_battle_compressed_ranges,
-        ((int(_battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR), int(expected_battle_blob_end)),),
+        ((_battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR, expected_battle_blob_end),),
     )
 
     expected_battle_maps = _expected_battle_map_keys()
@@ -1038,7 +1031,7 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
         packed_idx = int(item.get("packed_resource_index", -1))
         visual_idx = int(item.get("visual_resource_index", -1))
         visual_offset = _battle_rom.gba_battle_terrain_resource_offset(visual_idx, rom)
-        visual_compressed_addr = int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR) + int(visual_offset)
+        visual_compressed_addr = _battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR + visual_offset
         _audit_compressed_derived_asset(
             audit,
             asset_dir,
@@ -1054,13 +1047,13 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
                 ("map_class", map_class),
                 ("mode_flag", mode_flag),
                 ("visual_resource_index", visual_idx),
-                ("visual_resource_offset", f"0x{int(visual_offset):X}"),
+                ("visual_resource_offset", f"0x{visual_offset:X}"),
             ),
         )
         raw_offset = _battle_rom.gba_battle_terrain_resource_offset(raw_idx, rom)
         packed_offset = _battle_rom.gba_battle_terrain_resource_offset(packed_idx, rom)
-        raw_compressed_addr = int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR) + int(raw_offset)
-        packed_compressed_addr = int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR) + int(packed_offset)
+        raw_compressed_addr = _battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR + raw_offset
+        packed_compressed_addr = _battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR + packed_offset
         for layer_name in ("raw", "low", "high"):
             layer_path = str(dict(item.get("terrain_layer_paths", {}) or {}).get(f"{layer_name}_bin_path", ""))
             entry = dict(entries_by_path.get(layer_path, {}) or {})
@@ -1072,15 +1065,15 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
                 "mode_flag": mode_flag,
                 "raw_resource_index": raw_idx,
                 "packed_resource_index": packed_idx,
-                "raw_resource_offset": f"0x{int(raw_offset):X}",
-                "packed_resource_offset": f"0x{int(packed_offset):X}",
+                "raw_resource_offset": f"0x{raw_offset:X}",
+                "packed_resource_offset": f"0x{packed_offset:X}",
                 "derived_from_raw_resource_path": _assets.BATTLE_TERRAIN_RESOURCE_TEMPLATE.format(resource_index=raw_idx),
                 "derived_from_packed_resource_path": _assets.BATTLE_TERRAIN_RESOURCE_TEMPLATE.format(resource_index=packed_idx),
                 "raw_compressed_source_addr": f"0x{raw_compressed_addr:08X}",
-                "raw_compressed_source_offset": f"0x{int(raw_compressed_addr) - int(_rom_integrity.GBA_ROM_BASE):06X}",
+                "raw_compressed_source_offset": f"0x{raw_compressed_addr - _rom_integrity.GBA_ROM_BASE:06X}",
                 "raw_compressed_byte_count": _battle_rom.battle_terrain_resource_compressed_stream_size(raw_idx, rom),
                 "packed_compressed_source_addr": f"0x{packed_compressed_addr:08X}",
-                "packed_compressed_source_offset": f"0x{int(packed_compressed_addr) - int(_rom_integrity.GBA_ROM_BASE):06X}",
+                "packed_compressed_source_offset": f"0x{packed_compressed_addr - _rom_integrity.GBA_ROM_BASE:06X}",
                 "packed_compressed_byte_count": _battle_rom.battle_terrain_resource_compressed_stream_size(packed_idx, rom),
                 "derived_from_chain": "0x08047140 terrain loader -> 0x08046F24 unpack",
             }
@@ -1090,12 +1083,12 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
                     continue
                 actual_layer[key] = metadata.get(key)
             audit.equal(f"battle terrain layer provenance {layer_path}", actual_layer, expected_layer)
-            audit.equal(f"battle terrain layer byte count {layer_path}", int(entry.get("size", -1)), int(_battle_rom.GBA_BATTLE_GRID_CELL_COUNT))
+            audit.equal(f"battle terrain layer byte count {layer_path}", int(entry.get("size", -1)), _battle_rom.GBA_BATTLE_GRID_CELL_COUNT)
 
     terrain_resources = _load_json(asset_dir, "graphics/battle_terrain_resources.json")
     terrain_offset_count = max(
-        int(_battle_rom.GBA_BATTLE_VISUAL_RESOURCE_DIRECT_INDEX_BASE + _battle_rom.GBA_BATTLE_TERRAIN_DIRECT_CLASS_COUNT),
-        int(_battle_rom.GBA_BATTLE_VISUAL_RESOURCE_COMPACT_INDEX_BASE + _battle_rom.GBA_BATTLE_TERRAIN_COMPACT_CLASS_COUNT),
+        _battle_rom.GBA_BATTLE_VISUAL_RESOURCE_DIRECT_INDEX_BASE + _battle_rom.GBA_BATTLE_TERRAIN_DIRECT_CLASS_COUNT,
+        _battle_rom.GBA_BATTLE_VISUAL_RESOURCE_COMPACT_INDEX_BASE + _battle_rom.GBA_BATTLE_TERRAIN_COMPACT_CLASS_COUNT,
     )
     terrain_offset_entry = dict(entries_by_path.get(_assets.BATTLE_TERRAIN_RESOURCE_OFFSETS_PATH, {}) or {})
     terrain_offset_metadata = dict(terrain_offset_entry.get("metadata", {}) or {})
@@ -1109,7 +1102,7 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
         ),
         (
             "battle_terrain_resource_offset_table",
-            int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_TABLE_ADDR),
+            _battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_TABLE_ADDR,
             terrain_offset_count,
             4,
         ),
@@ -1131,7 +1124,7 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
     audit.equal(
         "battle terrain compressed resource addresses",
         tuple(_hex_addr(item.get("compressed_addr", "")) for item in terrain_resources),
-        tuple(int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR) + int(offset) for offset in expected_terrain_offsets),
+        tuple(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR + offset for offset in expected_terrain_offsets),
     )
     audit.equal(
         "battle terrain compressed resource sizes",
@@ -1144,21 +1137,21 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
         tuple(len(_battle_rom.decompress_gba_battle_terrain_resource(i, rom)) for i in expected_terrain_indices),
     )
     for idx, item in zip(expected_terrain_indices, terrain_resources):
-        offset = _battle_rom.gba_battle_terrain_resource_offset(int(idx), rom)
-        compressed_addr = int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR) + int(offset)
+        offset = _battle_rom.gba_battle_terrain_resource_offset(idx, rom)
+        compressed_addr = _battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR + offset
         _audit_compressed_derived_asset(
             audit,
             asset_dir,
             entries_by_path,
-            _assets.BATTLE_TERRAIN_RESOURCE_TEMPLATE.format(resource_index=int(idx)),
+            _assets.BATTLE_TERRAIN_RESOURCE_TEMPLATE.format(resource_index=idx),
             kind="battle_terrain_resource_decompressed",
             compressed_addr=compressed_addr,
-            compressed_size=_battle_rom.battle_terrain_resource_compressed_stream_size(int(idx), rom),
+            compressed_size=_battle_rom.battle_terrain_resource_compressed_stream_size(idx, rom),
             compressed_path=str(item.get("compressed_path", "")),
-            decompressed_byte_count=len(_battle_rom.decompress_gba_battle_terrain_resource(int(idx), rom)),
+            decompressed_byte_count=len(_battle_rom.decompress_gba_battle_terrain_resource(idx, rom)),
             extra_expected=(
-                ("resource_index", int(idx)),
-                ("resource_offset", f"0x{int(offset):X}"),
+                ("resource_index", idx),
+                ("resource_offset", f"0x{offset:X}"),
             ),
         )
     actual_terrain_compressed_ranges = _merged_addr_ranges(
@@ -1171,7 +1164,7 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
     audit.equal(
         "battle terrain compressed blob covered ranges",
         actual_terrain_compressed_ranges,
-        ((int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR), int(_battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR)),),
+        ((_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR, _battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR),),
     )
 
     stats = {
@@ -1188,8 +1181,8 @@ def audit_asset_source_coverage(asset_dir: Path = DEFAULT_ASSET_DIR, *, rom_path
         "audio_tone_banks": len(expected_tone_keys),
         "audio_samples": len(expected_sample_keys),
         "battle_maps": len(expected_battle_maps),
-        "battle_compressed_blob_bytes": int(expected_battle_blob_end) - int(_battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR),
-        "battle_terrain_compressed_blob_bytes": int(_battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR) - int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR),
+        "battle_compressed_blob_bytes": expected_battle_blob_end - _battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR,
+        "battle_terrain_compressed_blob_bytes": _battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR - _battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR,
         "manifest_sha256": str(manifest.get("manifest_sha256", "")),
     }
     return audit.problems, stats
@@ -1207,19 +1200,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     asset_dir = Path(args.asset_dir)
     try:
         problems, stats = audit_asset_source_coverage(asset_dir, rom_path=args.rom_path)
+    except _local_files.LocalFileMissing as missing:
+        return _local_files.finish("gba_asset_source_coverage_audit", "", (_local_files.left_out("the sources in the ROM of the asset pack", missing),), ())
     except Exception as exc:
-        print("GBA asset source coverage audit FAILED")
         print(f"asset_dir={asset_dir.resolve()}")
-        print(f"- {exc}")
-        return 1
-    if problems:
-        print("GBA asset source coverage audit FAILED")
-        print(f"asset_dir={asset_dir.resolve()}")
-        for problem in problems:
-            print(f"- {problem}")
-        return 1
-    print("GBA asset source coverage audit OK")
+        return _local_files.finish("gba_asset_source_coverage_audit", "", (), (f"{type(exc).__name__}: {exc}",))
     print(f"asset_dir={asset_dir.resolve()}")
+    if problems:
+        return _local_files.finish("gba_asset_source_coverage_audit", "the sources in the ROM of the asset pack", (), problems)
     print(
         "checks={checks} referenced_strings={referenced_strings} "
         "referenced_rom_pointer_table_targets={referenced_rom_pointer_table_targets} "
@@ -1228,8 +1216,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "audio_samples={audio_samples} battle_maps={battle_maps}".format(**stats)
     )
     print(f"manifest_sha256={stats['manifest_sha256']}")
-    return 0
+    return _local_files.finish("gba_asset_source_coverage_audit", f"{stats['checks']} comparisons of the asset pack with its sources in the ROM", (), ())
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(_local_files.ended("gba_asset_source_coverage_audit", main))

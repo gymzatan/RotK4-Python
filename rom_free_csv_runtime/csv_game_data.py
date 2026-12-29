@@ -1,43 +1,28 @@
-"""Readable CSV game-data loader for the standalone CLI runtime."""
+"""The people, cities and texts of ``game_data`` for the standalone CLI runtime."""
 
 from __future__ import annotations
 
 import csv
-import json
-from dataclasses import fields, is_dataclass
 from pathlib import Path
-from typing import Any, Iterable, Sequence, TypeVar
 
-if __package__:
-    from . import reference_text as _reference_text
-    from . import assets as _assets
-    from . import structures as _structures
-    from .localization import apply_language_to_state
-    from .normalize import normalize_state
-    from .structures import City, Force, GameState, Officer
-else:
-    import reference_text as _reference_text  # type: ignore
-    import assets as _assets  # type: ignore
-    import structures as _structures  # type: ignore
-    from localization import apply_language_to_state  # type: ignore
-    from normalize import normalize_state  # type: ignore
-    from structures import City, Force, GameState, Officer  # type: ignore
+from . import assets as _assets
+from . import expansion_data as _expansion_data
+from . import profile_runtime as _profile
+from . import reference_text as _reference_text
+from . import rom_tables as _rom_tables
 
 
-T = TypeVar("T")
-
-SCENARIO_DIR = "scenarios"
-STATE_TEMPLATE = "scenarios/scenario_{scenario_id}_state.csv"
-CITY_TEMPLATE = "scenarios/scenario_{scenario_id}_cities.csv"
-FORCE_TEMPLATE = "scenarios/scenario_{scenario_id}_forces.csv"
-OFFICER_TEMPLATE = "scenarios/scenario_{scenario_id}_officers.csv"
-STATIC_CITY_PATH = "static_cities.csv"
-GLOBAL_RUNTIME_TEMPLATE_PATH = "runtime/global_02013500_template.csv"
+GLOBAL_RUNTIME_TEMPLATE_08219238 = 0x08219238
+STATIC_CITIES_0821C724 = 0x0821C724
+STATIC_CITY_SIZE = 0x20
 GLOBAL_RUNTIME_02013500_SIZE = 0x588
-RUNTIME_RAW_TABLES_PATH = "runtime/raw_runtime_tables.csv"
 REFERENCE_TEXT_PATH = _reference_text.REFERENCE_TEXT_PATH
+EVENT_PATHS = ("event_texts.csv", "event_messages.csv")
 ANNUAL_APPEARANCE_COUNTS = (296, 235, 200, 160, 114, 60)
 ANNUAL_APPEARANCE_RECORD_SIZE = 0x14
+APPEARANCE_POINTERS_081F6D10 = 0x081F6D10
+APPEARANCE_YEAR_POINTERS_081F6D28 = 0x081F6D28
+_PROFILE_DISPLAY_NAMES: dict[Path, dict[int, dict[str, str]]] = {}
 
 
 def _asset_dir(root: str | Path | None = None) -> Path:
@@ -52,262 +37,55 @@ def _read_rows(path: Path) -> list[dict[str, str]]:
 
 
 def read_global_runtime_template_02013500(root: str | Path | None = None) -> bytes:
-    rows = _read_rows(_asset_dir(root) / GLOBAL_RUNTIME_TEMPLATE_PATH)
-    if len(rows) != GLOBAL_RUNTIME_02013500_SIZE:
-        raise ValueError(
-            f"{GLOBAL_RUNTIME_TEMPLATE_PATH} must contain {GLOBAL_RUNTIME_02013500_SIZE} rows"
-        )
-    out = bytearray()
-    for index, row in enumerate(rows):
-        offset_text = str(row.get("offset", ""))
-        value_text = str(row.get("value", ""))
-        try:
-            offset = int(offset_text, 0)
-            value = int(value_text, 0)
-        except ValueError as exc:
-            raise ValueError(f"{GLOBAL_RUNTIME_TEMPLATE_PATH} row {index + 1} has invalid integer field") from exc
-        if offset != index:
-            raise ValueError(f"{GLOBAL_RUNTIME_TEMPLATE_PATH} row {index + 1} offset {offset} != {index}")
-        if not (0 <= value <= 0xFF):
-            raise ValueError(f"{GLOBAL_RUNTIME_TEMPLATE_PATH} row {index + 1} value out of byte range: {value}")
-        out.append(value)
-    return bytes(out)
+    return _rom_tables.tables(root).read(GLOBAL_RUNTIME_TEMPLATE_08219238, GLOBAL_RUNTIME_02013500_SIZE)
 
 
-def read_runtime_raw_table(name: str, expected_size: int, root: str | Path | None = None) -> bytes:
-    rows = _read_rows(_asset_dir(root) / RUNTIME_RAW_TABLES_PATH)
-    wanted = str(name)
-    for row in rows:
-        if str(row.get("name", "")) != wanted:
-            continue
-        size_text = str(row.get("size", ""))
-        hex_text = str(row.get("hex", ""))
-        try:
-            size = int(size_text, 0)
-            data = bytes.fromhex(hex_text)
-        except ValueError as exc:
-            raise ValueError(f"{RUNTIME_RAW_TABLES_PATH} row {wanted!r} has invalid size/hex") from exc
-        if size != int(expected_size) or len(data) != int(expected_size):
-            raise ValueError(
-                f"{RUNTIME_RAW_TABLES_PATH} row {wanted!r} size mismatch: "
-                f"declared={size} actual={len(data)} expected={expected_size}"
-            )
-        return data
-    raise FileNotFoundError(f"{RUNTIME_RAW_TABLES_PATH} is missing row {wanted!r}")
+def read_profile_table_082095c0(root: str | Path | None = None) -> bytes:
+    """The 462 people of the cartridge."""
+    return _rom_tables.tables(root).read(_profile.GBA_PROFILE_ROM_BANK_BASE, _profile.GBA_PROFILE_ROM_COUNT * _profile.GBA_PROFILE_STRIDE)
 
 
 def read_annual_appearance_tables(scenario_id: int, root: str | Path | None = None) -> tuple[bytes, bytes]:
     """Read the source-only tables consumed by GBA ``0x0806A790``."""
     sid = int(scenario_id)
+    if sid in _expansion_data.NEW_SCENARIOS:
+        later = _expansion_data.data(root).scenario(sid).later
+        return b"".join(record for _year, record in later), bytes(year for year, _record in later)
     if not 0 <= sid < len(ANNUAL_APPEARANCE_COUNTS):
-        raise ValueError(f"annual appearance scenario id must be 0..5, got {sid}")
+        raise ValueError(f"annual appearance scenario id must be 0..8, got {sid}")
     count = int(ANNUAL_APPEARANCE_COUNTS[sid])
-    records = read_runtime_raw_table(
-        f"annual_scenario_{sid}_records",
-        count * ANNUAL_APPEARANCE_RECORD_SIZE,
-        root,
-    )
-    years = read_runtime_raw_table(f"annual_scenario_{sid}_years", count, root)
-    return records, years
+    tables = _rom_tables.tables(root)
+    records = tables.read(tables.u32(APPEARANCE_POINTERS_081F6D10 + 4 * sid), count * ANNUAL_APPEARANCE_RECORD_SIZE)
+    return records, tables.read(tables.u32(APPEARANCE_YEAR_POINTERS_081F6D28 + 4 * sid), count)
 
 
-def _encode_marked(value: Any) -> Any:
-    if is_dataclass(value):
-        return {
-            "__dataclass__": value.__class__.__name__,
-            "fields": {
-                field.name: _encode_marked(getattr(value, field.name))
-                for field in fields(value)
-            },
-        }
-    if isinstance(value, bytes):
-        return {"__bytes__": value.hex()}
-    if isinstance(value, bytearray):
-        return {"__bytes__": bytes(value).hex()}
-    if isinstance(value, tuple):
-        return {"__tuple__": [_encode_marked(item) for item in value]}
-    if isinstance(value, list):
-        return [_encode_marked(item) for item in value]
-    if isinstance(value, dict):
-        return {
-            "__dict__": [
-                [_encode_marked(key), _encode_marked(item)]
-                for key, item in value.items()
-            ]
-        }
-    return value
+def _static_city_record(city_id: int, root: str | Path | None = None) -> bytes:
+    return _rom_tables.tables(root).read(STATIC_CITIES_0821C724 + int(city_id) * STATIC_CITY_SIZE, STATIC_CITY_SIZE)
 
 
-def _decode_marked(value: Any) -> Any:
-    if isinstance(value, list):
-        return [_decode_marked(item) for item in value]
-    if not isinstance(value, dict):
-        return value
-    keys = set(value)
-    if keys == {"__bytes__"}:
-        return bytes.fromhex(str(value["__bytes__"]))
-    if keys == {"__tuple__"}:
-        return tuple(_decode_marked(item) for item in value["__tuple__"])
-    if keys == {"__dict__"}:
-        return {
-            _decode_marked(key): _decode_marked(item)
-            for key, item in value["__dict__"]
-        }
-    if keys == {"__dataclass__", "fields"}:
-        cls_name = str(value["__dataclass__"])
-        cls = getattr(_structures, cls_name, None)
-        if cls is None or not is_dataclass(cls):
-            raise ValueError(f"unknown dataclass in CSV game data: {cls_name}")
-        obj = cls()
-        payload = value["fields"]
-        if not isinstance(payload, dict):
-            raise ValueError(f"invalid dataclass payload in CSV game data: {cls_name}")
-        valid = {field.name for field in fields(cls)}
-        for name, item in payload.items():
-            if name in valid:
-                setattr(obj, name, _decode_marked(item))
-        return obj
-    return {key: _decode_marked(item) for key, item in value.items()}
+def read_static_city_names(root: str | Path | None = None) -> dict[int, dict[str, str]]:
+    """City names by city number: the cartridge's own and our translations."""
+    rows = _read_rows(_asset_dir(root) / _rom_tables.STATIC_CITIES_PATH)
+    return {int(row["city_id"]): _names(row, _static_city_record(int(row["city_id"]), root)[:0x0C]) for row in rows}
 
 
-def encode_cell(value: Any) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, int):
-        return str(value)
-    if isinstance(value, str):
-        return value
-    return json.dumps(_encode_marked(value), ensure_ascii=False, sort_keys=True)
+def _names(row: dict[str, str], japanese: bytes) -> dict[str, str]:
+    return {"chs": row["name_chs"], "cht": row["name_cht"], "ja": _profile.decode_gba_cp932_text(japanese), "en": row["name_en"]}
 
 
-def _decode_cell(raw: str, default: Any) -> Any:
-    text = "" if raw is None else str(raw)
-    if default is None:
-        if text == "":
-            return None
-        return _decode_marked(json.loads(text))
-    if isinstance(default, bool):
-        return text.strip().lower() in ("1", "true", "yes", "y")
-    if isinstance(default, int):
-        return int(text) if text != "" else 0
-    if isinstance(default, str):
-        return text
-    if isinstance(default, bytes):
-        if text == "":
-            return b""
-        return _decode_marked(json.loads(text))
-    if isinstance(default, list):
-        return [] if text == "" else _decode_marked(json.loads(text))
-    if isinstance(default, dict):
-        return {} if text == "" else _decode_marked(json.loads(text))
-    if isinstance(default, tuple):
-        return () if text == "" else tuple(_decode_marked(json.loads(text)))
-    if text == "":
-        return default
-    return _decode_marked(json.loads(text))
-
-
-def dataclass_fieldnames(cls: type[Any]) -> list[str]:
-    if not is_dataclass(cls):
-        raise TypeError(f"{cls!r} is not a dataclass")
-    return [field.name for field in fields(cls)]
-
-
-def dataclass_to_row(obj: Any, fieldnames: Sequence[str]) -> dict[str, str]:
-    return {name: encode_cell(getattr(obj, name)) for name in fieldnames}
-
-
-def _object_from_row(cls: type[T], row: dict[str, str], *, skip: Iterable[str] = ()) -> T:
-    obj = cls()  # type: ignore[call-arg]
-    skipped = set(skip)
-    valid = {field.name for field in fields(cls)}  # type: ignore[arg-type]
-    for name, raw in row.items():
-        if name in skipped or name not in valid:
-            continue
-        default = getattr(obj, name)
-        setattr(obj, name, _decode_cell(raw, default))
-    return obj
-
-
-def _decode_int_list(raw: str) -> list[int]:
-    if str(raw or "").strip() == "":
-        return []
-    data = json.loads(str(raw))
-    if not isinstance(data, list):
-        raise ValueError(f"expected JSON list, got {raw!r}")
-    return [int(item) for item in data]
-
-
-def _apply_static_city_overlay(state: GameState, asset_dir: Path) -> None:
-    rows = _read_rows(asset_dir / STATIC_CITY_PATH)
-    cities = {int(getattr(city, "id", -1)): city for city in list(getattr(state, "cities", []) or [])}
-    for row in rows:
-        cid = int(row.get("city_id", "-1"))
-        city = cities.get(cid)
-        if city is None:
-            continue
-        neighbors = _decode_int_list(row.get("connected_cities", "[]"))
-        slots = [int(v) & 0xFF for v in neighbors[:6]]
-        if len(slots) < 6:
-            slots.extend([0xFF] * (6 - len(slots)))
-        city.connected_cities = list(neighbors)
-        city.static_neighbor_slots = slots[:6]
-        city.name = str(row.get("city_name", city.name))
-        city.name_ch = str(row.get("city_name_chs", city.name_ch))
-        city.name_chs = str(row.get("city_name_chs", getattr(city, "name_chs", city.name_ch)))
-        city.name_cht = str(row.get("city_name_cht", getattr(city, "name_cht", city.name_ch)))
-        city.name_ja = str(row.get("city_name_ja", getattr(city, "name_ja", city.name)))
-        city.name_en = str(row.get("city_name_en", getattr(city, "name_en", city.name)))
-        city.x = int(row.get("x", "0") or 0)
-        city.y = int(row.get("y", "0") or 0)
-        city.merchant_static_flags = int(row.get("merchant_static_flags", "0") or 0) & 0xFF
-
-
-def write_dataclass_csv(path: Path, rows: Sequence[Any], fieldnames: Sequence[str]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8-sig", newline="") as fp:
-        writer = csv.DictWriter(fp, fieldnames=list(fieldnames), lineterminator="\n")
-        writer.writeheader()
-        for row in rows:
-            writer.writerow(dataclass_to_row(row, fieldnames))
-
-
-def write_single_dataclass_csv(path: Path, obj: Any, fieldnames: Sequence[str]) -> None:
-    write_dataclass_csv(path, [obj], fieldnames)
-
-
-def load_scenario_from_csv(scenario_id: int, root: str | Path | None = None) -> GameState:
-    sid = int(scenario_id)
+def read_profile_display_names(root: str | Path | None = None) -> dict[int, dict[str, str]]:
+    """The names of the 462 people by the number of their profile: the cartridge's own and our translations."""
     asset_dir = _asset_dir(root)
-    state_rows = _read_rows(asset_dir / STATE_TEMPLATE.format(scenario_id=sid))
-    if len(state_rows) != 1:
-        raise ValueError(f"scenario {sid} state CSV must contain exactly one row")
-
-    city_rows = _read_rows(asset_dir / CITY_TEMPLATE.format(scenario_id=sid))
-    force_rows = _read_rows(asset_dir / FORCE_TEMPLATE.format(scenario_id=sid))
-    officer_rows = _read_rows(asset_dir / OFFICER_TEMPLATE.format(scenario_id=sid))
-
-    state = _object_from_row(GameState, state_rows[0], skip=("cities", "forces", "officers", "battle"))
-    state.scenario_id = sid
-    state.cities = sorted((_object_from_row(City, row) for row in city_rows), key=lambda item: int(item.id))
-    state.forces = sorted((_object_from_row(Force, row) for row in force_rows), key=lambda item: int(item.id))
-    state.officers = sorted((_object_from_row(Officer, row) for row in officer_rows), key=lambda item: int(item.id))
-    state.battle = None
-    _apply_static_city_overlay(state, asset_dir)
-    normalize_state(state)
-    apply_language_to_state(state)
-    return state
-
-
-def read_static_city_trade_flags(city_id: int, root: str | Path | None = None) -> int:
-    cid = int(city_id)
-    rows = _read_rows(_asset_dir(root) / STATIC_CITY_PATH)
-    for row in rows:
-        if int(row.get("city_id", "-1")) == cid:
-            return int(row.get("merchant_static_flags", "0")) & 0xFF
-    raise ValueError(f"static city id not present in CSV data: {cid}")
+    names = _PROFILE_DISPLAY_NAMES.get(asset_dir)
+    if names is not None:
+        return names
+    table, stride = read_profile_table_082095c0(root), _profile.GBA_PROFILE_STRIDE
+    names = {}
+    for row in _read_rows(asset_dir / _rom_tables.PROFILES_PATH):
+        index = int(row["profile_id"])
+        names[index] = _names(row, table[index * stride:index * stride + 9])
+    _PROFILE_DISPLAY_NAMES[asset_dir] = names
+    return names
 
 
 def load_reference_texts(root: str | Path | None = None) -> dict[int, dict[str, str]]:
@@ -325,24 +103,13 @@ def load_reference_texts(root: str | Path | None = None) -> dict[int, dict[str, 
     return out
 
 
-def read_reference_text(string_id: int, language: str, root: str | Path | None = None) -> str:
-    lang = str(language)
-    if lang not in ("chs", "cht", "ja", "en"):
-        raise ValueError(f"language must be chs, cht, ja, or en, got {language!r}")
-    rows = load_reference_texts(root)
-    sid = int(string_id)
-    if sid not in rows:
-        raise ValueError(f"reference text string_id not present in CSV data: {sid}")
-    return str(rows[sid][f"text_{lang}"])
+def load_event_rows(root: str | Path | None = None) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """The event each text and each run of messages tells, and who stands in its places."""
+    texts, messages, added = (_read_rows(_asset_dir(root) / path) for path in (*EVENT_PATHS, _expansion_data.EVENT_MESSAGES_PATH))
+    return texts, messages + added
 
 
 __all__ = [
-    "SCENARIO_DIR", "STATE_TEMPLATE", "CITY_TEMPLATE", "FORCE_TEMPLATE",
-    "OFFICER_TEMPLATE", "STATIC_CITY_PATH",
-    "GLOBAL_RUNTIME_TEMPLATE_PATH", "read_global_runtime_template_02013500",
-    "RUNTIME_RAW_TABLES_PATH", "read_runtime_raw_table",
-    "dataclass_fieldnames", "dataclass_to_row", "encode_cell",
-    "write_dataclass_csv", "write_single_dataclass_csv",
-    "load_scenario_from_csv", "read_static_city_trade_flags",
-    "load_reference_texts", "read_reference_text",
+    "read_global_runtime_template_02013500", "read_profile_table_082095c0", "read_annual_appearance_tables",
+    "read_profile_display_names", "read_static_city_names", "load_reference_texts", "load_event_rows", "EVENT_PATHS",
 ]

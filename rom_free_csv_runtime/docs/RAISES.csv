@@ -1,0 +1,137 @@
+module,function,test,error,places,proved,class,address,reason
+audit_result,LocalRom.read_bytes,always,"LocalFileMissing(ROM_NAME, ROM_HOW)",1,,file,,只有审计读卡带映像；没有映像时那一部分列为 LEFT OUT，游戏本身不读它
+auto_player_army,Commander.answer,reply is None,LookupError(f'the player has no answer at 0x{question.address:08X}: {question.text} {question.menu}'),1,,player,,自动玩家在战场上没有这一问的答案时停下，不替它选
+auto_player_strategy,FastUnifyPlayer.console,detail['stop_addr'] in _WANDERER_QUESTIONS,SelectedForceWanders,1,,player,,选定的势力开始放浪，这种玩法到此为止；strategy_comparison 把它记作一种结局
+auto_player_strategy,NativeGame._ask,self.console is None,"RuntimeError(f""a world without a player was asked 0x{detail['stop_addr']:08X}"")",1,,player,,没有玩家的世界不应被提问；问到时带地址停下
+auto_player_strategy,NativeGame._ask,self.repeated > 500,RuntimeError(f'the answers to 0x{asked:08X} lead nowhere'),1,,player,,同一提问连续五百次没有进展时停下，不另找出口
+auto_player_strategy,NativeGame.command,self.branch not in answers or asked > 100,"RuntimeError(f""the command {cells} stands at {self.branch} (0x{self.detail.get('stop_addr', 0):08X})"")",1,,player,,自动玩家选的命令停在没有答案的提问时停下
+auto_player_strategy,NativeGame.start,always,"RuntimeError(f""0x{detail['stop_addr']:08X} asked {branch}"")",1,,player,,自动玩家在标题没有答案时停下，不替它选
+auto_player_strategy,NativeGame.start,not new_game.set_up_080898a2(state),RuntimeError('0x080898A2 went back to the title'),1,,player,0x080898A2,自动玩家在标题没有答案时停下，不替它选
+auto_player_strategy,NativeGame.start,self.branch != 'start_pending_080b156c',RuntimeError(f'0x08089C9C stopped at {self.branch}'),1,,player,0x08089C9C,自动玩家在标题没有答案时停下，不替它选
+auto_player_values,_Unknown.__bool__,always,TypeError('an unknown number has no truth value; ask with known()'),1,,argument,,策略把看不见的数当作真假使用时停下；先用 known() 问
+battle_data,GbaBattleTerrainLayers.__post_init__,len(payload) != GBA_BATTLE_GRID_CELL_COUNT,"ValueError(f'{name} must be {GBA_BATTLE_GRID_CELL_COUNT} bytes, got {len(payload)}')",1,,argument,,内存的视图交出的块总是整长；别的长度只会来自写错的调用
+battle_data,gba_battle_terrain_resource_indices,not 0 <= cls < GBA_BATTLE_TERRAIN_COMPACT_CLASS_COUNT,"rom_tables.RomDataMissing(rom_tables.MAP_RESOURCES_0827E1D8 + 4 * (GBA_BATTLE_TERRAIN_COMPACT_RAW_INDEX_BASE + cls), 4)",1,,argument,,地图类别 0x0200F3EC +0x0C 由 0x0803FB38 写：攻城是城号 0..42，野战是 0x081E39E0 给相邻两城的 0..44，都在表内
+battle_data,gba_battle_terrain_resource_indices,not 0 <= cls < GBA_BATTLE_TERRAIN_DIRECT_CLASS_COUNT,"rom_tables.RomDataMissing(rom_tables.MAP_RESOURCES_0827E1D8 + 4 * (GBA_BATTLE_TERRAIN_DIRECT_RAW_INDEX_BASE + cls), 4)",1,,argument,,地图类别 0x0200F3EC +0x0C 由 0x0803FB38 写：攻城是城号 0..42，野战是 0x081E39E0 给相邻两城的 0..44，都在表内
+battle_data,gba_battle_visual_resource_index,not 0 <= cls < GBA_BATTLE_TERRAIN_COMPACT_CLASS_COUNT,"rom_tables.RomDataMissing(rom_tables.MAP_RESOURCES_0827E1D8 + 4 * (GBA_BATTLE_VISUAL_RESOURCE_COMPACT_INDEX_BASE + cls), 4)",1,,argument,,地图类别 0x0200F3EC +0x0C 由 0x0803FB38 写：攻城是城号 0..42，野战是 0x081E39E0 给相邻两城的 0..44，都在表内
+battle_data,gba_battle_visual_resource_index,not 0 <= cls < GBA_BATTLE_TERRAIN_DIRECT_CLASS_COUNT,"rom_tables.RomDataMissing(rom_tables.MAP_RESOURCES_0827E1D8 + 4 * (GBA_BATTLE_VISUAL_RESOURCE_DIRECT_INDEX_BASE + cls), 4)",1,,argument,,地图类别 0x0200F3EC +0x0C 由 0x0803FB38 写：攻城是城号 0..42，野战是 0x081E39E0 给相邻两城的 0..44，都在表内
+battle_ending,_army_leaves_08058064,now == last,"ValueError(f'0x080580A4: officer {root} left and is still the first unit of mode {mode}, the ROM never leaves the loop')",1,,endless,0x080580A4,离场的部队仍是环首而内存没有变化，ROM 的循环不再有出口
+battle_ending,_flee_0805746c,len(officers) == 10,"ValueError(f'0x08057842: the list of unit {root} goes on over the stack, the ROM does not come back')",1,,endless,0x08057842,名单写过栈的末尾，ROM 不再返回；编成 0x080B87DC 每支部队三格，只有攻击编号 0xFFFF 写坏成员链之后才会更多
+battle_ending,_flee_0805746c,len(officers) > 8,"ValueError(f'0x0805793C: the ninth officer of unit {root} lies over the way back, the ROM goes on at 0x{back:08X}')",1,,rom,0x0805793C,第九名盖住返回地址，ROM 从武将编号组成的地址继续；编成 0x080B87DC 每支部队三格，只有攻击编号 0xFFFF 写坏成员链之后才会更多
+battle_ending,_flee_0805746c,len(officers) > 8 and (not all((0 < officer <= 400 for officer in officers[:3]))),"ValueError(f'0x0805793C: the ninth officer of unit {root} lies over the way back; before that 0x0805EA54 brings {officers[:3]} into city {city}, they are not all officers')",1,,rom,0x0805EA54,第九名盖住返回地址，之前 0x0805EA54 把前三格当作武将带进城；编成 0x080B87DC 每支部队三格，只有攻击编号 0xFFFF 写坏成员链之后才会更多
+battle_ending,_tournament_0804fbf4,ours == 0,ValueError('0x0804FBF4 without an attacker on the map'),1,,rom,0x0804AE9E,攻方主军不在场时 0x0804AE20 先判战败，走不到武力一決
+battle_init,cursor_follows_080bf110,x > 19 or y > 10,"ValueError(f'0x080C0CEC: the cell ({x}, {y}) is not on the map')",1,,argument,0x080C0CEC,坐标来自在场的部队、同一次路线或地图光标，都在 20 乘 11 的地图里
+battle_init,draw_bridge_08034f94,not 0 <= row < len(BRIDGE_TILES),"ValueError(f'0x08034FBA: a bridge of height {row + 3} at ({x}, {y})')",1,,memory,0x08034FBA,桥只放在水面，高度由 0x0803EDA0 从地图资源读出，都在 0 和 3 到 8 之间
+battle_move,walk_back_0802f9a4,best_direction == NOWHERE or len(steps) == 20,ValueError(f'0x0802F9A4 finds no way back from {target}'),1,,rom,0x0802F9A4,每个可走的格都有比它小的邻格，往回走总能到出发格；待机值最多 15 而每格至少 3，不会到二十步
+battle_opening,dig_by_rule_080485b0,"scores[cell] == NONE or not _trap_cell_0803e63c(state, cell)",ValueError('0x080485B0 has no cell left for a pit'),1,,endless,0x0804872A,没有可挖的格时 ROM 的计数不减，循环不停；坑只有二至五个，每张地图的空格远多于此
+battle_orders,_duel_0802afbc,row != NOBODY and (not ready) and (not attacks),ValueError('0x0802AFBC: an empty list without the menu 0x080BF360 in front of it'),1,,argument,0x0802AFBC,名单为空也能选第一行，ROM 随后读菜单 0x080BF360 留在栈上的宽度；玩家总从那张菜单来到这里
+battle_player,side_turn_0804c3fc,mode != _mode(battle),"ValueError(f'0x0804C3FC runs mode {_mode(battle)} of 0x0200F452, not {mode}')",1,,argument,0x0804C3FC,循环按 0x0200F452 的模式调用，两者相同
+battle_terrain,gba_battle_cell_index,not (0 <= x < GBA_BATTLE_WIDTH and 0 <= y < GBA_BATTLE_HEIGHT),"ValueError(f'GBA battle cell out of range: ({x}, {y})')",1,,argument,,坐标来自在场的部队、同一次路线或地图光标，都在 20 乘 11 的地图里
+battle_units,names_0805e1a4,len(crew) > 9,"ValueError(f'0x0805E1C4: the list of {len(crew)} officers reaches the saved r7 on the stack, the ROM is lost behind it')",1,,rom,0x0805E1C4,名单到十人时 ROM 写坏栈上保存的 r7，之后不可确定；编成 0x080B87DC 每支部队三格，只有攻击编号 0xFFFF 写坏成员链之后才会更多
+cartridge_save,Cartridge._stored,len(raw) != FLASH_SIZE,ValueError(f'{self.path} is no cartridge image: {len(raw)} bytes instead of {FLASH_SIZE}'),1,,file,,存档文件不是 0x10000 字节时停下，不当作空卡带
+cartridge_save,Cartridge.flush,except OSError,again,1,,file,,存档文件写不进去时照原样交给玩家
+cartridge_save,Cartridge.read,not (0 <= page < PAGE_COUNT and 0 <= offset and (0 <= size) and (start + size <= FLASH_SIZE)),ValueError(f'0x080005E4 reads outside the flash: page {page} offset {offset:#x} size {size:#x}'),1,,argument,0x080005E4,页和长度来自存档的固定布局
+cartridge_save,Cartridge.write,not 0 <= page < PAGE_COUNT or len(data) != PAGE_SIZE,ValueError(f'0x08000610 writes page {page} with {len(data):#x} bytes'),1,,argument,0x08000610,页和长度来自存档的固定布局
+cartridge_save,_summary,len(name) < 2,ValueError('0x08075316: behind a name of less than two bytes the summary shows the stack pointer'),1,,rom,0x08075316,名字不足两字节时存档栏显示栈指针；姓名输入 0x08086480 不收空名
+cartridge_save,inserted,_inserted is None,RuntimeError('no cartridge is inserted: 0x0E000000'),1,,argument,0x080005E4,标题在第一次读写之前放入卡带
+commands,_GbaWarConfirmCursor.__init__,"entry >= int.from_bytes(self.bank[:2], 'little')",ValueError(f'message {self.message_id:#x} is behind the last one of its bank'),1,,rom,0x0807649C,报文号是 ROM 常量，都在各自的千条之内
+commands,_GbaWarConfirmCursor.read,self.pos >= len(self.bank),ValueError(f'message {self.message_id:#x} byte missing at {self.pos:#x}'),1,,rom,0x0807649C,每条报文都有结束字节，读不出它的一千条之外
+commands,_gba_age_08008a30,not 1 <= scenario <= len(_GBA_SCENARIO_YEARS_081E178E),"_gba_record_missing(134253104, number, 33633541)",1,,memory,0x08008A30,0x02013505 由 0x0807F4BA 和读档写成 1..6；别的数 ROM 会去读年份表 0x081E178E 外面的字
+commands,_gba_ask_anything,answer is None,_GbaMonthStop08062ea0(detail),1,,passed,0x080B00D8,没有玩家的程序把问题带回给命令循环；它的停点在 docs/STOP_RECORDS.csv 各问题一行
+commands,_gba_command_loop_restart_08019bac,state.runtime_flags_02013500 & 32,ValueError('0x08019BAC goes round for ever: flag bit 5 without a war'),1,,endless,0x08019BBA,位 5 由读档 0x080755CC 设置，回合开头 0x0801A150 已清除，战争里总和位 17 一起出现；只有位 5 时 ROM 在 0x08019BBA 与 0x08019F82 之间循环，不返回
+commands,_gba_council_seats_0808df64,officer == 65535,ValueError(f'0x0808E0CE city {city} has too few officers for the council'),1,,endless,0x0808E0CE,不足五人时 ROM 一直抽下去；0x0808E2F0 要求城里多于六人，去掉提案者和君主仍有五人，走不到
+commands,_gba_diplomacy_bargain_080a12b4,"selected.get('stop_addr', 0) != 0",_GbaDiplomacyStop0809d490(selected),1,,passed,0x080A12B4,下层的停止原样交给循环，那里的停止在 STOP_RECORDS.csv 有自己的行
+commands,_gba_formation_list_offset_020220e8,not 0 <= offset < 802 or offset & 1,ValueError(f'0x020220E8+0x44 points at 0x{pointer:08X}'),1,,rom,0x020220E8,指针只由 0x080930C0 一族写入，指向 0x020106A8 或 0x020106AA，或 0x08049CB4 的栈
+commands,_gba_garrison_taken_0808b7c4,"(officer, named) in taken","ValueError(f'0x0808B7C4 has no end: officer {officer} is in city {city}, his byte names {named}')",1,,endless,0x0808B7C4,城的名单里有自己的城号不是这座城的武将时，0x0805EE54 不把他取出，ROM 一直取同一人；玩家在 0x0805DCBA 没有武将的名单里选中俘虏后可以有这样的武将
+commands,_gba_message_primary_080768c8,always,ValueError(f'0x080768C8: no message of the ROM holds a value of kind 0x{kind:02X}'),1,,rom,0x080768C8,报文是 ROM 常量；二十六组共 1332 条里没有这样的一条
+commands,_gba_next_city_080acf70,always,ValueError('0x080ACE24 finds no open city and reads other stack bytes'),1,,rom,0x080ACE24,没有可用自城时 ROM 读出名单之外的栈；命令循环只在有可用自城时开始，游戏里到不了
+commands,_gba_next_city_080acf70,not current in cities,ValueError(f'0x080ACE24 does not find the city {current} in its list and reads other stack bytes'),1,,rom,0x080ACE24,行动中的城不在名单里时 ROM 读出名单之外的栈；它总是行动势力的可用自城，游戏里到不了
+commands,_gba_offered,answer not in offer,ValueError(f'0x{address:08X} does not offer the answer {answer}'),1,,player,,答案只能是问题给出的一行；写错的控制台在这里停下
+commands,_gba_player_cell,picked not in allowed and (not (picked == 65535 and can_leave)) and (not (picked == 65534 and can_start)),ValueError(f'0x{stop_addr:08X} cell {picked} was not offered'),1,,player,,回答不在给出的格里；游戏的控制台只收给出的格
+commands,_gba_player_officers_080af768,answer is None,_GbaMonthStop08062ea0(detail),1,,passed,0x080AF768,没有控制台或控制台不回答时，提问作为停止交给循环
+commands,_gba_walk,always,ValueError(f'0x{step.__name__[-8:].upper()} has no end: the list from {first} goes round through {this}'),1,,endless,0x0805B5A8,链回到走过的编号时 ROM 不停，部队的成员链在这里；链只由访问器增删，不成环
+commands,_gba_war_confirm_compare_08076ce8,always,ValueError(f'0x08076CE8: no message of the ROM compares with 0x{op:02X}'),1,,rom,0x08076CE8,报文是 ROM 常量；二十六组共 1332 条里没有这样的一条
+commands,_gba_war_confirm_read_arg_080765cc,not 1 <= index <= 10,ValueError(f'confirm message arg index {index} out of range'),1,,rom,0x080765CC,报文的参数号是 ROM 常量，全部报文只用 1..10
+commands,gba_auto_diplomacy_result_precheck_c_0809c08c,kind == 255,"_gba_record_missing(134857314, kind, 134856844)",1,,rom,0x0809C262,没有礼物时 ROM 用栈上没有写过的字；送礼的每个调用者都带着礼物
+commands,gba_city_report_default_value_080aad4c,not 0 <= idx < len(GBA_CITY_REPORT_DEFAULT_VALUES_080AAD4C),ValueError(f'0x080AAD4C selector out of audited table range: {idx}'),1,,argument,0x080AAD4C,下标来自 ROM 表或同一家函数的返回值，都在表内
+commands,gba_city_report_level_080aac68,flag_index >= len(GBA_CITY_REPORT_LEVEL_FLAG_PARAMS),"_gba_record_missing(134917224, selector_i, 136284084 + flag_index * 2)",1,,argument,0x080AAC68,选择号来自报告页和内政表的常量，都在 0x081F87B4 的表内
+commands,gba_formation_candidates_020220e8,always,ValueError('0x020106A8 has no 0xFFFF at its end'),1,,endless,0x020106A8,ROM 读到 0xFFFF 为止；名单由 0x0800A9E4 写入，末尾总有 0xFFFF
+commands,gba_item_record_0805f850,slot >= GBA_ITEM_RECORD_COUNT_082197C0,ValueError(f'0x0805F850 item slot out of range: {slot}'),1,,argument,0x0805F850,下标来自 ROM 表或同一家函数的返回值，都在表内
+commands,gba_list_sort_080aec0c,not listed['open'],"ValueError(f""0x080AEC0C: the officer list of 0x{listed['call']:08X} is closed"")",1,,argument,0x080AEC0C,重排只对打开着的名单提供，名单关闭后菜单不再出现
+csv_game_data,_read_rows,not path.is_file(),FileNotFoundError(f'missing CSV game-data file: {path}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+csv_game_data,load_reference_texts,missing,ValueError(f'reference text row is missing columns: {missing}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+csv_game_data,load_reference_texts,string_id in out,ValueError(f'duplicate reference text string_id: {string_id}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+csv_game_data,read_annual_appearance_tables,not 0 <= sid < len(ANNUAL_APPEARANCE_COUNTS),"ValueError(f'annual appearance scenario id must be 0..8, got {sid}')",1,,memory,0x02013505,剧本号由 0x08086D6C 写成 1..6，增强版写成 1..9，此外没有写者
+expansion_data,Expansion.message_bank,not texts,LookupError(f'no message bank {bank}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 DOS 版逐字节核对
+expansion_data,Expansion.message_bank,place != len(texts) - 1,ValueError(f'{MESSAGES_PATH} has no row for the message {bank * _rom_tables.MESSAGES_PER_BANK + len(texts)}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 DOS 版逐字节核对
+expansion_data,_sentence,len(parts) != len(places) + 1,"ValueError(f""the message {row['message']} has {len(places)} values and {len(parts) - 1} places"")",1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 DOS 版逐字节核对
+game_loop,question_of,always,"ValueError(f'0x{stop:08X} asks {branch}, which the log does not know')",1,,argument,,提问表的每个分支都有写法；play_log_audit.py 让每一种提问都经过这里
+inner_calls,code_of,code is None,ValueError(f'{TABLE.name}: {stem}:{name} is no function'),1,,file,,inner_calls.csv 的一行与源码不合时停下：函数、参数或取值方式改了名字；只有审计读这张表
+inner_calls,plans,"len(named) != len(where) or bool(way) != bool(mask) or (not {arg for arg, _dot, _part in named} <= set(known))",ValueError(f'{TABLE.name}: {word} does not take the places {places} of 0x{call[:8]}'),1,,file,,inner_calls.csv 的一行与源码不合时停下：函数、参数或取值方式改了名字；只有审计读这张表
+localization,_native_known,found is None,LookupError(f'no translation into {lang} of {_with_names(text)!r}; ui_text.csv needs a row native.* for it'),1,,file,,ui_text.csv 缺一行译文时停下，不显示原文代替；由 panel_text_audit 逐条核对
+localization,set_language,language not in SUPPORTED_LANGUAGES,"ValueError(f""no texts in the language {language!r}; there are {', '.join(SUPPORTED_LANGUAGES)}"")",1,,argument,,语言只来自语言菜单和 --lang 的可选值；写错调用时停下
+play_log,PlayLog._write,"self._file.seek(0, 2) < self.size",ValueError(f'{self.path.name} is shorter than the log of the game that goes on'),1,,file,,玩家的日志文件在游戏放下之后被截短时停下，不写成缺少开头的日志
+play_log,_answered,"answer not in (255, 65535, 1)",ValueError(f'{question.text!r} has no row {answer!r}'),1,,player,,回答不在所给的行里
+play_log,_event,number > last,ValueError(f'event_messages.csv has no row for the message 0x{number:04X}'),1,,file,,event_texts.csv 和 event_messages.csv 对每个 ROM 文字和消息都有一行，gba_build_event_text_table.py --check 核对
+play_log,_event,piece.key not in texts,ValueError(f'event_texts.csv has no row for the text 0x{piece.key:08X}'),1,,file,,event_texts.csv 和 event_messages.csv 对每个 ROM 文字和消息都有一行，gba_build_event_text_table.py --check 核对
+play_log,_part,not GLUE.fullmatch(piece),ValueError(f'nobody knows where {piece!r} comes from'),1,,argument,,显示的每一句都由带来源的 ROM 文字组成；play_log_audit.py 和 branch_cases_audit.py 让全部用例的句子经过这里
+play_log,_part,not GLUE.fullmatch(piece.form),ValueError(f'the text 0x{piece.key:08X} has no number in game_text.csv'),1,,argument,,显示的每一句都由带来源的 ROM 文字组成；play_log_audit.py 和 branch_cases_audit.py 让全部用例的句子经过这里
+play_log,_part,piece.slots() or len(piece.words) != len(roles),ValueError(f'{event.key}: {len(piece.words)} words for {len(roles)} places of {piece.form!r}'),1,,argument,,显示的每一句都由带来源的 ROM 文字组成；play_log_audit.py 和 branch_cases_audit.py 让全部用例的句子经过这里
+play_log,question_record,question.text not in HEADINGS,ValueError(f'nobody knows where {question.text!r} comes from'),1,,argument,,显示的每一句都由带来源的 ROM 文字组成；play_log_audit.py 和 branch_cases_audit.py 让全部用例的句子经过这里
+play_log,question_record,set(question.closed) - dict(question.rows).keys(),ValueError(f'{question.text!r} has no rows {question.closed!r} to close'),1,,argument,,显示的每一句都由带来源的 ROM 文字组成；play_log_audit.py 和 branch_cases_audit.py 让全部用例的句子经过这里
+play_log,record_of,kind == 'say',ValueError(f'the line {str.__str__(line)!r} holds no text'),1,,argument,,显示的每一句都由带来源的 ROM 文字组成；play_log_audit.py 和 branch_cases_audit.py 让全部用例的句子经过这里
+play_log,record_of,text != str.__str__(line),ValueError(f'{str.__str__(line)!r} comes back as {text!r}'),1,,argument,,显示的每一句都由带来源的 ROM 文字组成；play_log_audit.py 和 branch_cases_audit.py 让全部用例的句子经过这里
+profile_runtime,_gba_text_error,always,error,1,,file,,文字里有两种编码都没有的字节时照原样抛出
+profile_runtime,decode_gba_cp932_text,pos + 1 >= len(data),"UnicodeDecodeError('cp932', data, pos, pos + 1, 'truncated GBA lead byte')",1,,file,,双字节字缺后一字节；ROM 的文字和姓名输入都是整字
+registered_officers,_ask_abilities,"len(answer) != 5 or any((not low <= value <= most for low, value in zip(base, answer))) or sum(answer) != sum(base) + points",ValueError(f'0x{stop:08X} cannot spread {points} points over {base} as {answer}'),1,,player,,点数没有分完或超出上下限；游戏的控制台先检查再交回
+registered_officers,_enter_name_08086480,answer != '' and name is None,ValueError(f'0x08086480 cannot write the name {answer!r}'),1,,player,0x08086480,姓名里有原作键盘没有的字；游戏的控制台先检查再交回
+registered_officers,_enter_reading_08086898,reading is None,ValueError(f'0x08086898 cannot write the reading {answer!r}'),1,,player,0x08086898,读音里有原作键盘没有的字；游戏的控制台先检查再交回
+registered_officers,_face_0808fe3c,not 1 <= answer <= last - first + 1,ValueError(f'0x0808FE3C has no face {answer}'),1,,player,0x0808FE3C,回答不在给出的头像号里；游戏的控制台只收给出的号
+rom_tables,RomTables._join,bytes(known[:len(data)]) != data[:len(known)],ValueError(f'game_data has two different values at 0x{address:08X}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,RomTables._part,at < 0 or address - self.starts[at] >= len(self.parts[at]),"RomDataMissing(address, length)",1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,RomTables.battle_terrain,always,"RomDataMissing(MAP_RESOURCES_0827E1D8 + 4 * (wanted[0] + (0 if wanted[1] else 45)), 4)",1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,RomTables.battle_terrain,not path.is_file(),FileNotFoundError(f'missing CSV game-data file: {path}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,RomTables.brushwood_cells,not 0 <= turn < len(self._brushwood),"RomDataMissing(DEPLOYMENT_081E3780 + 440 * turn, 440)",1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,RomTables.cstring,end < 0,RomDataMissing(int(address) - off + len(part)),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,RomTables.field_tiles,len(out) != FIELD_TILE_BYTES,"RomDataMissing(MAP_RESOURCES_0827E1D8 + (176 + int(map_class)) * 4, 4)",1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,RomTables.message_bank,entries is None,"RomDataMissing(136339564 + number * 4 if number <= 18 else 136353188 + (number - 19) * 4, 4)",1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,RomTables.message_bank,place != len(held),ValueError(f'{MESSAGES_PATH} has no row for the message {group * MESSAGES_PER_BANK + len(held)}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,RomTables.read,off + length > len(part),"RomDataMissing(int(address) - off + len(part), off + length - len(part))",1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,parse_layout,found is None,ValueError(f'unknown field {word!r} in a table layout'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,row_bytes,at != len(words),ValueError(f'a table row has {len(words)} values where its layout has {at}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,row_bytes,len(raw) > size,ValueError(f'text {words[at - 1]} is longer than {size} bytes'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,table,not path.is_file(),FileNotFoundError(f'missing CSV game-data file: {path}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_text,RomText.replace,open_places.pop(0) != old,ValueError(f'{str.__str__(self)!r}: a place before {old} is still open'),1,,argument,,显示的每一句都由带来源的 ROM 文字组成；play_log_audit.py 和 branch_cases_audit.py 让全部用例的句子经过这里
+rom_text,name_text,kind not in NAMES,ValueError(f'no kind of name: {kind}'),1,,argument,,显示的每一句都由带来源的 ROM 文字组成；play_log_audit.py 和 branch_cases_audit.py 让全部用例的句子经过这里
+rom_text,signed,"''.join((words for words, _typed in runs)) != text",ValueError(f'the pieces of {str.__str__(text)!r} are {runs!r}'),1,,argument,,一句话的各段合起来必须就是这句话；打字输入的名字由此找到。play_log_audit.py names 与 panel_text_audit.py 让全部句子经过这里
+run_game,_no_rom,source.parent == ROOT and source.name != 'audit_result.py',FileNotFoundError(f'{source.name} opens {name}: the game reads game_data/ and no ROM'),1,,file,,运行时只读 game_data，不打开 ROM；有人来开时停下
+run_game,_validate_game_data_pack,asset_format != _assets.GBA_CSV_GAME_DATA_FORMAT_ID,ValueError(f'{manifest_path} is {asset_format!r}; expected {_assets.GBA_CSV_GAME_DATA_FORMAT_ID!r}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+run_game,_validate_game_data_pack,"bool(manifest.get('binary_runtime_tables_included', True))",ValueError('CSV game-data manifest must have binary_runtime_tables_included=false'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+run_game,_validate_game_data_pack,"bool(manifest.get('media_exports_included', True))",ValueError('game-data manifest must have media_exports_included=false'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+run_game,_validate_game_data_pack,"bool(manifest.get('rom_file_included', True))",ValueError('game-data manifest must have rom_file_included=false'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+run_game,_validate_game_data_pack,not manifest_path.is_file(),FileNotFoundError(f'missing game-data manifest: {manifest_path}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+run_game,_validate_game_data_pack,not path.is_file(),FileNotFoundError(f'manifest entry is missing on disk: {path}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+run_game,_validate_game_data_pack,rel not in entry_paths or not (asset_dir / rel).is_file(),FileNotFoundError(f'required game-data file is missing: {asset_dir / rel}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+run_game,_validate_game_data_pack,suffix in MEDIA_OR_ROM_SUFFIXES,"ValueError(f'binary, media, or ROM file is listed in CSV game-data manifest: {rel}')",1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+scenario_data,_copy_scenario_08086d6c,scenario_id not in SCENARIOS and scenario_id not in expansion_data.NEW_SCENARIOS,"ValueError(f'scenario_id must be one of {[*SCENARIOS, *expansion_data.NEW_SCENARIOS]}, got {scenario_id}')",1,,argument,0x08086D6C,标题只给出六个剧本，增强版九个；写错调用时停下
+screen_samples,_codes,not owners,LookupError(f'{module}.py is not loaded'),1,,argument,,只由审计按名称取用例时调用
+screen_samples,samples,always,ValueError(f'no samples of {audit}'),1,,argument,,只由审计按名称取用例时调用
+strategy_comparison,_play_job,program_fingerprint() != program,SystemExit('the program was changed while the games were played'),1,,file,,策略比较的命令行或记录文件不合要求时停下，不影响游戏规则
+strategy_comparison,classify,not end['timeout'],"ValueError(f""the game ended in month {months} of {end['asked']} for no known reason"")",1,,file,,策略比较的命令行或记录文件不合要求时停下，不影响游戏规则
+strategy_comparison,classify,not last,ValueError(f'ruler {force} never held a city'),1,,file,,策略比较的命令行或记录文件不合要求时停下，不影响游戏规则
+strategy_comparison,main,not games,SystemExit('no ruler fits --scenario and --force'),1,,file,,策略比较的命令行或记录文件不合要求时停下，不影响游戏规则
+strategy_comparison,play_all,long,SystemExit('this folder holds longer games than asked for; take another folder\n ' + '\n '.join(long)),1,,file,,策略比较的命令行或记录文件不合要求时停下，不影响游戏规则
+strategy_comparison,play_game,"before.what in ('done', 'too long')",ValueError(f'{case.name} has {before.month} months already'),1,,file,,策略比较的命令行或记录文件不合要求时停下，不影响游戏规则
+strategy_comparison,play_game,"except (OSError, MemoryError, NotKept)",again,1,,file,,策略比较的命令行或记录文件不合要求时停下，不影响游戏规则
+strategy_comparison,play_game,rom_rng.rng.seed != case.seed,RuntimeError('a random number was not drawn from 0x020111BC of the game'),1,,file,0x020111BC,策略比较的命令行或记录文件不合要求时停下，不影响游戏规则
+strategy_comparison,play_months,case.strategy not in STRATEGIES,ValueError(f'unknown strategy: {case.strategy}'),1,,file,,策略比较的命令行或记录文件不合要求时停下，不影响游戏规则
+strategy_comparison,save_game,"except (pickle.PicklingError, TypeError, AttributeError, RecursionError)","NotKept(f'{case.name}, month {len(under_way.records)}: {error}')",1,,file,,策略比较的命令行或记录文件不合要求时停下，不影响游戏规则
+structures,Force.cities,city >= CITY_COUNT or city in out,ValueError(f'0x{EWRAM + self.at + 2:08X}: the list of the cities of force {self.id} is broken at {city}'),1,,endless,0x080A821C,链回到走过的编号时 ROM 不停；链只由访问器增删，不成环
+structures,Officer.changeable_profile_at,self.profile_number is None,ValueError(f'officer {self.id} has no profile {number:#x}'),1,,argument,,只有增强版改写武将的档案；名单上的武将都有档案，写错调用时停下
+structures,GameState._offset,address >> 24 != EWRAM >> 24 or offset + size > EWRAM_SIZE,ValueError(f'0x{address:08X} is not in the work memory'),1,,argument,,工作内存是 0x02000000..0x02FFFFFF，每 0x40000 字节重复一次；别的地址不属于游戏状态
+structures,GameState.known,first - EWRAM <= at < end - EWRAM,"ValueError(f'0x{EWRAM + at:08X}: {what}, only the display writes them')",1,,memory,0x02000000,只有画面写的内存；规则按编号算出的地址落在这里时停下，在场的编号都到不了
+structures,_Row.__copy__,always,TypeError(f'{self!r} is a place in the memory; copy its bytes'),1,,argument,,记录只是内存里的一个位置，没有自己的副本；写错调用时停下
+structures,_block_of_the_memory,len(data) != size,"ValueError(f'0x{address:08X} is a block of 0x{size:X} bytes, not of 0x{len(data):X}')",1,,argument,,写入一块内存的字节数必须与它的地址表相符；写错调用时停下，不挪动别的字节
+structures,_front_of_the_memory,len(data) > size,"ValueError(f'0x{address:08X} is a list of 0x{size:X} bytes, not of 0x{len(data):X}')",1,,argument,,写入一块内存的字节数必须与它的地址表相符；写错调用时停下，不挪动别的字节
+structures,_halves_of_the_memory,len(value) != count,"ValueError(f'0x{address:08X} holds {count} halfwords, not {len(value)}')",1,,argument,,写入一块内存的字节数必须与它的地址表相符；写错调用时停下，不挪动别的字节
+structures,_record_block,len(data) != size,"ValueError(f'0x{EWRAM + at:08X} is a record of 0x{size:X} bytes, not of 0x{len(data):X}')",1,,argument,,写入一块内存的字节数必须与它的地址表相符；写错调用时停下，不挪动别的字节
+typed_command_line,CommandLine.typed,not self.keys,AssertionError(f'the command line asks once more: {self.paper.getvalue()[-300:]!r}'),1,,argument,,只有审计用这个命令行；给它的键用完以后还有提问，就是审计的错误，游戏本身不走这里

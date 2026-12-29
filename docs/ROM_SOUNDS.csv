@@ -1,0 +1,28 @@
+address,sound,information,words,python,check,compared,note
+0807F7EC 0807F804 0807F81C 0804BD8C 0804C3FC 08034C1C 080BC2B4 080BD0F0 080BF2A0,音效 34 确认、35 取消、36 光标移动,按键已被接受；不说出规则的内容,每次输入之后直接写出下一个问题或结果,game_loop.SangokushiGame._answer_player_question,new_game_audit.py：editor_138,选项,光标的移动换成一次输入一个编号
+080B1444,句子窗口的音效，由第三个参数给出：0 办成的事，1 学到能力或技术，2 即位，3 处刑，4 民众蜂起，5 いなご，7 台風，19 开战和参战，21 拒绝、办不成和坏消息，22 剧情和来客，65535 不响,句子是好消息、坏消息还是被拒绝,句子本身：同一句话在整局对照的录制里总是同一个音效，只有「金がありません」「兵がおりません」有时不响,commands._gba_show_080b1540,recorded_games_audit.py：1300-historian；branch_cases_audit.py：words 3、words 11、words 13,句子、次序,0x080B1540 原样转交参数；0x080B156C、0x080B1590 不响；0x080B15B0、0x080B15D0 总是 21
+0801D37C,音效 0,捜索找到了宝物,「…様、武将のかわりに…が見つかりました」和宝物页,commands._gba_search_item_give_0801d37c,recorded_games_audit.py：1300-historian,句子,
+0809A878,曲 46；音效 0 答应，21 拒绝,登用的回答,说服和回答的句子,commands._gba_recruit_presenter_0809a878,branch_cases_audit.py：orders 46,句子、次序,
+0803486C,音效 1,战斗中学到兵法,「…が…を修得しました」一类的句子,battle_loop._battle_everyturn_learning_unit_0803486c,branch_cases_audit.py：words 39、words 40,句子,
+08018EE8,音效 22,轮到玩家的君主,月旗：年、月和君主名,commands._gba_turn_banner_0806d138,panel_text_audit.py：new month,词、数,
+0801FDE0 0801FFD4 0802013C 080202C8 08020484 08020864 08020B38 08020EA8 080211F8,音效 0 义勇兵，2 豊作，3 疫病，4 蜂起和死讯，5 いなご，30 洪水，37 台風,本月发生了哪一种事,图画里的一句话 0x080215EC，随后是各都市的句子,commands._gba_season_summary_080215ec,recorded_games_audit.py：101-steward、714-anything,词,函数是 0x080215EC 各图画的动画
+08071B34 0809307C,音效 9、16 进军，19 开战,哪一军进攻哪座都市,「…軍が…へ攻め込みました」；异民族「…が…へ攻め込んだ…」,commands._gba_war_attack_080930c0 commands._gba_tribe_invades_080063c8,branch_cases_audit.py：pages 16、pages 20；battle_rom_cases_audit.py：launch,句子、次序,
+08065A40 08065A9C,曲 47，随后回到地图的曲子,君主死亡,死讯和继承的句子,commands._gba_ruler_dies_08065a9c,branch_cases_audit.py：months 59,句子、次序,
+08070DA0,地图的曲子 38..42，按 0x08061A08 = 武将数 × 20 + 都市数 × 100 + 兵士 / 100：0、1..1000、1001..5000、5001..10000、以上或皇帝,正在行动的势力的大小,都市名单写出每座都市的武将数和兵士，月旗写出君主,game_loop.SangokushiGame._city_table_080c3de0 commands._gba_turn_banner_0806d138,panel_text_audit.py：turn、cities,词、数,只对玩家自己的势力播放，数字都看得到
+0809D490,曲 43；对方是异民族（势力号 21..24）时 44；谈判后回到地图的曲子,谈判的对象是不是异民族,谈判画面里双方君主的姓名和都市,commands._GbaDiplomacyTalk0809d490.target_080b59dc,panel_text_audit.py：other side of a talk,词、数,
+0808E5C8,曲 45,评定会议开始,议题和五人的意见,commands._gba_council_debate_0808ee58,branch_cases_audit.py：pages 63,句子、次序,
+0807B7BC 0807C1B0 0807C5A0 0807C6AC 0807C7AC,曲 46、49；音效 2 诸葛亮出仕,剧情的场面,每一句说话人和台词,month_events._liu_bei_0807dc68,branch_cases_audit.py：months 224、months 225、months 226,句子、次序,随后回到地图的曲子
+0807C8A0 0807CAA4 0807CBB4 0807CD44 0807CF84 0807CFF0 0807D0EC 0807D1EC,曲 46、48、50,剧情的场面,每一句说话人和台词,month_events._diao_chan_0807dcf8,branch_cases_audit.py：months 227、months 228,句子、次序,随后回到地图的曲子
+0807D71C 0807D824 0807DF68 0807E714,曲 46、48、49,剧情的场面,每一句说话人和台词,month_events._EMPEROR_COMES_0807D71C month_events._coalition_0807ef60,recorded_games_audit.py：1300-historian；branch_cases_audit.py：months 66、months 68,句子、次序,随后回到地图的曲子
+0801F750 0807A4E4,曲 57 统一，61、62 结局,游戏结束，中国统一,「…は…年 中国全土を統一した」和各武将的后日谈,commands._gba_unified_0807a4e4,branch_cases_audit.py：months 229、months 230,句子、次序,制作人员的画面全是图片
+08074F3C 08078FE4 08079DC8 080843BC 08089C3C,曲 60 开场动画，38、39 标题和登録；淡出,不带信息：只随画面开始和结束,没有要写的话,,,,08074F3C 是结束游戏时告别语之后的淡出
+080810E0,音效 0，随后曲 57 或 58,登録的人物得到十二项特技，或只差一次机会,紧接着的人物页写出全部特技,registered_officers._skills_080810e0 registered_officers._Form.lines_08080434,new_game_audit.py：editor_138,词、数,曲 58 时状态和没有声音时一样
+0808FE3C,音效 21,头像已被别的登録武将使用,选头像的问题写出已被使用的号码,registered_officers._face_0808fe3c,new_game_audit.py：face_only,选项,
+0808B980,曲 57 胜，58 败,玩家的一方胜了还是败了,「…軍の勝利です」和败者的句子,commands._gba_result_line_0808b864,branch_cases_audit.py：com 78、com 86,句子、次序,
+0802ECD4 0804A894 0804AA38 0804B774 08075DD8 08075F0C,战场的曲子 51..55，按 0x0802EBCC：攻方兵数超过守方两倍、不到守方的七分之五、其余；籠城和水上另有曲子；存档、载入和转入攻城战时淡出再开始,两军兵力的对比,每次选格之前写出双方的兵士,battle_contact.battle_armies_080b62bc battle_opening.music_mark_0802ecd4,battle_rom_cases_audit.py：war_with_stratagems；panel_text_audit.py：both armies,词、数,表 0x081E3668；曲号存在 0x0200F450+0x1D6，0x0802ECD4 等旧曲淡出时按键响音效 34
+0802A674,音效 31,一格着火,地图上的 *；火计和火矢的句子,battle_player.battle_map_lines,panel_text_audit.py：cells of the map,图形,
+0802B464 0802B750 0803BA50 0803BC54 0803BE38 0803C3C8 0803CE98 08054278 080546C0,音效 9 攻击，10 一斉攻击，11 弓矢，12 火矢，13、14 発石，15 衝車，16 突撃，24、25 落石；27、31、32 随损失的数字,攻击的种类和对象,「弓矢：谁 が 谁 を攻撃」一类的一行和损失的数字；没有前面的词的是通常攻击；城門の損傷,battle_contact.battle_numbers_080375e4,branch_cases_audit.py：warfield 1、warfield 11、warfield 89、warfield 92；battle_rom_cases_audit.py：war_with_stratagems,数、图形,对城门的 9、13、14、15 由部队的兵科决定，兵科写在部队名单上
+080396E4 080399C4 08039F60 0803AD9C 080553BC 08055698,音效 6 雨，7、8 落雷和天变，7 混乱的震动,计略的结果,计略成败的句子、地图框里的天候和损失的数字,battle_orders.stratagem_08056e5c,branch_cases_audit.py：warcase 156、warcase 157；battle_rom_cases_audit.py：stratagem_confuse,句子、次序,
+080323C4,音效 23,正在修復城门,修復的结果和门的耐久,battle_orders.repair_gate_080323c4,battle_rom_cases_audit.py：gate_mended、gate_not_mended,句子,
+08033D98 0805D36C 0805E280 080D0D20,音效 35 逃兵、被擒,兵逃走，武将被擒,「…の兵士が逃亡しております」「…が捕まりました」,battle_loop.gba_battle_everyturn_zero_morale_runner_08033d98 battle_units.tell_taken_0805e280,branch_cases_audit.py：warfield 92、words 30；battle_rom_cases_audit.py：ruler_taken,句子、次序,0805D36C 先停止再用 080D0D20 接着播放天候的音效
+08043284 080433AC 08043570 08043634 08044354 080449B4 08044B04 080451C4 08045378 08045484 08045708 08045B2C 080469E4 08046AD8,曲 56 单挑，59 逃走；音效 17、18 马，19、20 交手，26 登场，28、33 弓,单挑的经过,双方的武力、每次交手后的体力、逃走、被擒和死亡的句子,battle_contact._duel_panel_08041f74,battle_rom_cases_audit.py：duel_loser_taken；panel_text_audit.py：duel,数,

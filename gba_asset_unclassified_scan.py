@@ -1,4 +1,4 @@
-"""Scan for ROM pointer targets not yet claimed by extracted asset ranges.
+"""Scan for ROM pointer targets outside the extracted asset ranges.
 
 Run after:
     python -S gba_extract_assets.py --common-formats
@@ -17,12 +17,13 @@ from pathlib import Path
 from typing import Any, Iterable, Sequence
 
 import gba_battle_rom as _battle_rom
+import gba_assets as _assets
 import gba_extract_assets as _extract
+import gba_local_files as _local_files
 import gba_rom_integrity as _rom_integrity
 
 
-ROOT = Path(__file__).resolve().parent
-DEFAULT_ASSET_DIR = ROOT / "gba_extracted_assets"
+DEFAULT_ASSET_DIR = _assets.resolve_asset_dir()
 DEFAULT_SCAN_MIN_ADDR = 0x080D0000
 
 
@@ -91,7 +92,7 @@ def _parse_hex_int(value: Any) -> int | None:
 
 
 def _rom_addr_text(value: int) -> str:
-    return f"0x{int(value):08X}"
+    return f"0x{value:08X}"
 
 
 def _tsv_cell(value: Any) -> str:
@@ -135,7 +136,7 @@ def _metadata_range_size(entry: dict[str, Any], key: str, addr: int) -> int:
     if "glyph_count" in metadata and "record_size" in metadata:
         return int(metadata["glyph_count"]) * int(metadata["record_size"])
     if "tile_count" in metadata and str(entry.get("path", "")).endswith(".4bpp.bin"):
-        return int(metadata["tile_count"]) * int(_battle_rom.GBA_4BPP_TILE_BYTES)
+        return int(metadata["tile_count"]) * _battle_rom.GBA_4BPP_TILE_BYTES
     if "tile_count" in metadata and int(metadata.get("bits_per_pixel", 0)) == 8:
         return int(metadata["tile_count"]) * 0x40
     if "byte_count" in metadata:
@@ -148,7 +149,7 @@ def _metadata_range_size(entry: dict[str, Any], key: str, addr: int) -> int:
 
 
 def _covered_ranges_from_manifest(manifest: dict[str, Any], rom_size: int) -> list[dict[str, Any]]:
-    base = int(_rom_integrity.GBA_ROM_BASE)
+    base = _rom_integrity.GBA_ROM_BASE
     ranges: list[dict[str, Any]] = []
     for entry in list(manifest.get("entries", []) or []):
         if not isinstance(entry, dict):
@@ -161,7 +162,7 @@ def _covered_ranges_from_manifest(manifest: dict[str, Any], rom_size: int) -> li
                 starts.append((key, value))
         offset = _parse_hex_int(metadata.get("offset"))
         if offset is not None:
-            starts.append(("offset_as_rom_addr", base + int(offset)))
+            starts.append(("offset_as_rom_addr", base + offset))
         for key, start in starts:
             if not (base <= start < base + rom_size):
                 continue
@@ -193,7 +194,7 @@ def _merge_ranges(ranges: Iterable[dict[str, Any]]) -> list[tuple[int, int]]:
 
 
 def _range_contains(merged_ranges: Sequence[tuple[int, int]], value: int) -> bool:
-    target = int(value)
+    target = value
     for start, stop in merged_ranges:
         if start <= target < stop:
             return True
@@ -203,7 +204,7 @@ def _range_contains(merged_ranges: Sequence[tuple[int, int]], value: int) -> boo
 
 
 def _source_context_for_addr(ranges: Sequence[dict[str, Any]], source_addr: int) -> dict[str, Any]:
-    target = int(source_addr)
+    target = source_addr
     hits = [
         item for item in ranges
         if int(item["start"]) <= target < int(item["stop"])
@@ -261,7 +262,7 @@ def _readable_text(text: str, *, target_addr: int) -> bool:
             meaningful += 1
     if len(stripped) >= 2:
         return meaningful >= 3 or (meaningful >= 2 and (has_non_ascii or has_format_token))
-    return int(target_addr) < _extract.GBA_REFERENCED_SHORT_TEXT_ADDR_MAX and has_non_ascii and meaningful >= 1
+    return target_addr < _extract.GBA_REFERENCED_SHORT_TEXT_ADDR_MAX and has_non_ascii and meaningful >= 1
 
 
 def _pointer_table_like(raw: bytes, *, min_addr: int, max_addr: int) -> bool:
@@ -290,13 +291,13 @@ def _low_rom_code_pointer_table_like(raw: bytes) -> bool:
 def _candidate_class(raw: bytes, target_addr: int, *, scan_min_addr: int, rom_end_addr: int) -> tuple[str, str]:
     if all(value == 0xFF for value in raw[:32]) or all(value == 0x00 for value in raw[:32]):
         return "blank_or_erased_region", ""
-    if target_addr >= int(_battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR):
+    if target_addr >= _battle_rom.GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR:
         return "inside_large_compressed_resource_blob", ""
-    if target_addr >= int(_battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR):
+    if target_addr >= _battle_rom.GBA_BATTLE_RESOURCE_BLOB_ADDR:
         return "inside_battle_resource_blob", ""
     if target_addr % 4:
         return "unaligned_pointer_value", ""
-    if int(scan_min_addr) < DEFAULT_SCAN_MIN_ADDR and target_addr < DEFAULT_SCAN_MIN_ADDR:
+    if scan_min_addr < DEFAULT_SCAN_MIN_ADDR and target_addr < DEFAULT_SCAN_MIN_ADDR:
         if _low_rom_code_pointer_table_like(raw):
             return "low_rom_code_pointer_table", ""
         return "low_rom_code_or_literal", ""
@@ -309,10 +310,10 @@ def _candidate_class(raw: bytes, target_addr: int, *, scan_min_addr: int, rom_en
 
 
 def _thumb_function_pointer_preview(rom: bytes, target_addr: int) -> str:
-    base = int(_rom_integrity.GBA_ROM_BASE)
-    aligned_addr = int(target_addr) & ~1
+    base = _rom_integrity.GBA_ROM_BASE
+    aligned_addr = target_addr & ~1
     offset = aligned_addr - base
-    if int(target_addr) % 2 != 1 or offset < 0 or offset + 2 > len(rom):
+    if target_addr % 2 != 1 or offset < 0 or offset + 2 > len(rom):
         return ""
     first_halfword = int.from_bytes(rom[offset:offset + 2], "little")
     if 0xB400 <= first_halfword <= 0xB5FF:
@@ -334,15 +335,12 @@ def scan_unclassified_rom_sources(
     scan_min_addr: int = DEFAULT_SCAN_MIN_ADDR,
 ) -> dict[str, Any]:
     asset_dir = Path(asset_dir)
-    manifest_path = asset_dir / "manifest.json"
-    if not manifest_path.is_file():
-        raise FileNotFoundError(f"missing manifest: {manifest_path}")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest = _local_files.pack_manifest(asset_dir)
     rom = _rom_integrity.load_gba_rom_bytes(rom_path)
     if rom is None:
-        raise FileNotFoundError("GBA ROM image not available")
+        raise _local_files.rom_missing(rom_path)
     rom = bytes(rom)
-    base = int(_rom_integrity.GBA_ROM_BASE)
+    base = _rom_integrity.GBA_ROM_BASE
     rom_end = base + len(rom)
 
     covered_ranges = _covered_ranges_from_manifest(manifest, len(rom))
@@ -351,7 +349,7 @@ def scan_unclassified_rom_sources(
     pointer_count = 0
     for source_offset in range(0, len(rom) - 3, 4):
         target_addr = int.from_bytes(rom[source_offset:source_offset + 4], "little")
-        if int(scan_min_addr) <= target_addr < rom_end:
+        if scan_min_addr <= target_addr < rom_end:
             pointer_count += 1
             if not _range_contains(merged_ranges, target_addr):
                 target_sources.setdefault(target_addr, []).append(base + source_offset)
@@ -363,7 +361,7 @@ def scan_unclassified_rom_sources(
         classification, preview_text = _candidate_class(
             raw,
             target_addr,
-            scan_min_addr=int(scan_min_addr),
+            scan_min_addr=scan_min_addr,
             rom_end_addr=rom_end,
         )
         thumb_preview = _thumb_function_pointer_preview(rom, target_addr)
@@ -408,7 +406,7 @@ def scan_unclassified_rom_sources(
     return {
         "rom_identity": _rom_integrity.identify_gba_rom(rom).as_dict(),
         "asset_manifest_sha256": str(manifest.get("manifest_sha256", "")),
-        "scan_min_addr": _rom_addr_text(int(scan_min_addr)),
+        "scan_min_addr": _rom_addr_text(scan_min_addr),
         "rom_end_addr": _rom_addr_text(rom_end),
         "manifest_range_count": len(covered_ranges),
         "merged_manifest_range_count": len(merged_ranges),
@@ -464,12 +462,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         report = scan_unclassified_rom_sources(asset_dir, rom_path=args.rom_path, scan_min_addr=scan_min)
         json_path, tsv_path = write_unclassified_scan_report(report, out_dir)
+    except _local_files.LocalFileMissing as missing:
+        return _local_files.finish("gba_asset_unclassified_scan", "", (_local_files.left_out("the pointers of the ROM beside the asset pack", missing),), ())
     except Exception as exc:
-        print("GBA unclassified ROM source scan FAILED")
         print(f"asset_dir={asset_dir.resolve()}")
-        print(f"- {exc}")
-        return 1
-    print("GBA unclassified ROM source scan OK")
+        return _local_files.finish("gba_asset_unclassified_scan", "", (), (f"{type(exc).__name__}: {exc}",))
     print(f"asset_dir={asset_dir.resolve()}")
     print(f"json={json_path.resolve()}")
     print(f"tsv={tsv_path.resolve()}")
@@ -479,8 +476,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "class_counts={classification_counts}".format(**report)
     )
     print(f"manifest_sha256={report['asset_manifest_sha256']}")
-    return 0
+    return _local_files.finish(
+        "gba_asset_unclassified_scan", f"{report['unclassified_unique_target_count']} pointer targets outside the asset pack, listed for a reader", (), ())
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(_local_files.ended("gba_asset_unclassified_scan", main))

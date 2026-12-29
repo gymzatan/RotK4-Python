@@ -1,13 +1,7 @@
 """GBA battle ROM/resource and terrain-grid helpers for Sangokushi IV.
 
-v63 keeps the exact terrain-grid loader/unpacker live, the current-city-work
-binding, the ROM-backed companion visual/background resource stage, and now
-decodes the battle command-label atlas all the way from the native compressed
-stream into 30 row-major 3x3 4bpp label images.  It exposes ROM-backed resource
-constants, the exact LZ-family stream decoder, the ``0x08047140 -> 0x08046F24``
-terrain resource chain, 20x11 layer helpers, movement-cost/blocked-cell
-semantics, and the ``0x08046EAC / 0x08046EE0`` visual resource selector used by
-the current GBA 戦争 launch shell.
+The readers of the battle resources: the stream decoder, the terrain chain ``0x08047140 -> 0x08046F24`` with its 20x11 layers, movement costs and
+blocked cells, the background pictures of ``0x08046EAC / 0x08046EE0`` and the 30 command labels of 3x3 tiles.
 
 Grounded anchors:
 - 0x08047140: terrain-grid loader
@@ -27,13 +21,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping
 
-try:  # package layout
-    from . import gba_assets as _assets
-except Exception:  # standalone source layout
-    try:
-        import gba_assets as _assets  # type: ignore
-    except Exception:
-        _assets = None  # type: ignore
+import gba_assets as _assets
+import gba_local_files as _local_files
 
 GBA_ROM_BASE = 0x08000000
 GBA_BATTLE_RESOURCE_BLOB_ADDR = 0x084BA43D
@@ -41,15 +30,10 @@ GBA_BATTLE_RESOURCE_TABLE_ADDR = 0x0827E138
 GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR = 0x084A2442
 GBA_BATTLE_TERRAIN_RESOURCE_TABLE_ADDR = 0x0827E1D8
 GBA_BATTLE_DECOMPRESS_WRAPPER_ADDR = 0x08034DB0
-GBA_BATTLE_TERRAIN_RESOURCE_DECOMPRESS_ADDR = 0x080059F8
-GBA_BATTLE_TERRAIN_RESOURCE_DECOMPRESS_CORE_ADDR = 0x080054C8
 GBA_BATTLE_CURRENT_CITY_WORK_BASE = 0x0200F3EC
-GBA_BATTLE_CURRENT_CITY_WORK_SIZE = 0x64
 GBA_BATTLE_CURRENT_CITY_WORK_FLAGS_OFFSET = 0x00
 GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET = 0x0C
-GBA_BATTLE_CURRENT_CITY_WORK_WEATHER_OFFSET = 0x0D
 GBA_BATTLE_CURRENT_CITY_WORK_MODE_FLAG_OFFSET = 0x10
-GBA_BATTLE_CURRENT_CITY_WORK_ENV_FLAGS_OFFSET = 0x12
 GBA_BATTLE_VISUAL_RESOURCE_LOADER_COMPACT_ADDR = 0x08046EAC
 GBA_BATTLE_VISUAL_RESOURCE_LOADER_DIRECT_ADDR = 0x08046EE0
 GBA_BATTLE_VISUAL_DECODE_CHAIN_A_ADDR = 0x08046E64
@@ -74,9 +58,6 @@ GBA_4BPP_TILE_HEIGHT = 8
 
 GBA_BATTLE_TERRAIN_LOADER_ADDR = 0x08047140
 GBA_BATTLE_TERRAIN_UNPACKER_ADDR = 0x08046F24
-GBA_BATTLE_TERRAIN_RAW_ADDR = 0x0200F960
-GBA_BATTLE_TERRAIN_LOW_ADDR = 0x0200F648
-GBA_BATTLE_TERRAIN_HIGH_ADDR = 0x0200F884
 GBA_BATTLE_TERRAIN_COST_TABLE_ADDR = 0x081E3648
 GBA_BATTLE_DEPLOYMENT_TEMPLATE_ADDR = 0x081E3780
 GBA_BATTLE_NON_NAVAL_MIRROR_TEMPLATE_ADDR = 0x081E3E9C
@@ -137,15 +118,6 @@ class GbaBattleTerrainLayers:
         ):
             if len(payload) != GBA_BATTLE_GRID_CELL_COUNT:
                 raise ValueError(f"{name} must be {GBA_BATTLE_GRID_CELL_COUNT} bytes, got {len(payload)}")
-
-    def terrain_code(self, x: int, y: int) -> int:
-        return gba_battle_terrain_code(self.low_layer, x, y)
-
-    def move_cost(self, x: int, y: int) -> int:
-        return gba_battle_terrain_cost(self.terrain_code(x, y))
-
-    def blocked(self, x: int, y: int) -> bool:
-        return gba_battle_terrain_blocked(self.terrain_code(x, y))
 
     def summary(self) -> dict[str, object]:
         return gba_battle_layer_summary(self.low_layer, self.raw_layer, self.high_layer)
@@ -213,7 +185,6 @@ class GbaBattleResourceSurface:
     constants_verified_from_rom: bool = False
     terrain_layers_modeled: bool = False
     native_decompressor_pending: bool = False
-    native_current_city_work_map_class_pending: bool = True
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -277,7 +248,6 @@ class GbaBattleResourceSurface:
             "constants_verified_from_rom": bool(self.constants_verified_from_rom),
             "terrain_layers_modeled": bool(self.terrain_layers_modeled),
             "native_decompressor_pending": bool(self.native_decompressor_pending),
-            "native_current_city_work_map_class_pending": bool(self.native_current_city_work_map_class_pending),
         }
 
 
@@ -295,13 +265,7 @@ def load_gba_rom_bytes(path: str | Path | None = None) -> bytes:
     for candidate in paths:
         if candidate.is_file():
             return candidate.read_bytes()
-    raise FileNotFoundError("Sangokushi (Japan).gba not found")
-
-
-def _asset_bytes(relative_path: str) -> bytes | None:
-    if _assets is None:
-        return None
-    return _assets.read_asset_bytes(relative_path)
+    raise _local_files.rom_missing(path)
 
 
 def _asset_battle_resource(index: int) -> bytes | None:
@@ -385,16 +349,6 @@ def gba_battle_resource_offset(index: int, rom: bytes | bytearray | memoryview |
     raw = load_gba_rom_bytes() if rom is None else bytes(rom)
     off = _rom_file_offset(GBA_BATTLE_RESOURCE_TABLE_ADDR) + int(index) * 4
     return _read_u32_at_off(raw, off)
-
-
-def gba_battle_resource_file_offset(index: int, rom: bytes | bytearray | memoryview | None = None) -> int:
-    return _rom_file_offset(GBA_BATTLE_RESOURCE_BLOB_ADDR) + gba_battle_resource_offset(index, rom)
-
-
-def read_gba_battle_resource_window(index: int, size: int = 64, rom: bytes | bytearray | memoryview | None = None) -> bytes:
-    raw = load_gba_rom_bytes() if rom is None else bytes(rom)
-    off = gba_battle_resource_file_offset(index, raw)
-    return bytes(raw[off:off + max(0, int(size))])
 
 
 def _bit_mask(width: int) -> int:
@@ -661,8 +615,6 @@ def read_gba_battle_command_label_atlas(rom: bytes | bytearray | memoryview | No
     return payload
 
 
-
-
 def decode_gba_4bpp_tile(tile_payload: bytes | bytearray | memoryview) -> tuple[tuple[int, ...], ...]:
     """Decode one native GBA 4bpp 8x8 tile into palette-index rows.
 
@@ -790,28 +742,6 @@ def gba_battle_command_label_atlas_summary(
         "command_label_4bpp_decoder_modeled": True,
     }
 
-def decompress_gba_battle_template_payloads(
-    *,
-    is_naval: bool = False,
-    selector: int = 0,
-    rom: bytes | bytearray | memoryview | None = None,
-) -> dict[str, bytes]:
-    """Return exact decompressed prelude/selected battle-template payloads.
-
-    This follows the confirmed ``0x080474BC`` selector surface: naval battles
-    use template ``4/5`` without a prelude; non-naval battles load prelude
-    ``0x1E`` and selected template ``0x1C/0x1D``.
-    """
-    raw = None if rom is None else bytes(rom)
-    prelude_idx, selected_idx = gba_battle_template_indices(is_naval=is_naval, selector=selector)
-    out: dict[str, bytes] = {}
-    if prelude_idx >= 0:
-        out["prelude"] = decompress_battle_resource_exact(prelude_idx, raw, is_offset=False)
-    else:
-        out["prelude"] = b""
-    out["selected"] = decompress_battle_resource_exact(selected_idx, raw, is_offset=False)
-    return out
-
 
 def gba_battle_terrain_resource_offset(index: int, rom: bytes | bytearray | memoryview | None = None) -> int:
     """Return the native terrain-grid resource offset from ``0x0827E1D8``."""
@@ -822,10 +752,6 @@ def gba_battle_terrain_resource_offset(index: int, rom: bytes | bytearray | memo
     raw = load_gba_rom_bytes() if rom is None else bytes(rom)
     off = _rom_file_offset(GBA_BATTLE_TERRAIN_RESOURCE_TABLE_ADDR) + int(index) * 4
     return _read_u32_at_off(raw, off)
-
-
-def gba_battle_terrain_resource_file_offset(index: int, rom: bytes | bytearray | memoryview | None = None) -> int:
-    return _rom_file_offset(GBA_BATTLE_TERRAIN_RESOURCE_BLOB_ADDR) + gba_battle_terrain_resource_offset(index, rom)
 
 
 def decompress_gba_battle_terrain_resource(index: int, rom: bytes | bytearray | memoryview | None = None) -> bytes:
@@ -874,33 +800,6 @@ def gba_battle_terrain_resource_indices(*, map_class: int = 0, mode_flag: int = 
     if not 0 <= cls < GBA_BATTLE_TERRAIN_COMPACT_CLASS_COUNT:
         raise ValueError(f"compact battle terrain map_class must be 0..{GBA_BATTLE_TERRAIN_COMPACT_CLASS_COUNT - 1}, got {cls}")
     return (GBA_BATTLE_TERRAIN_COMPACT_RAW_INDEX_BASE + cls, GBA_BATTLE_TERRAIN_COMPACT_PACKED_INDEX_BASE + cls)
-
-
-def gba_battle_current_city_work_terrain_params(current_city_work: bytes | bytearray | memoryview) -> dict[str, int]:
-    """Decode the terrain parameters consumed by native ``0x08047140``.
-
-    The confirmed current-city-work fields are byte ``+0x0C`` for map class and
-    byte ``+0x10`` for the direct-vs-compact mode flag.  Byte ``+0x00`` is also
-    returned because bit ``0x20`` controls whether the low layer is preserved by
-    ``0x08046F24``.
-    """
-    raw = bytes(current_city_work)
-    if len(raw) <= max(GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET, GBA_BATTLE_CURRENT_CITY_WORK_MODE_FLAG_OFFSET):
-        raise ValueError(
-            f"current_city_work must contain offsets +0x{GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET:02X} "
-            f"and +0x{GBA_BATTLE_CURRENT_CITY_WORK_MODE_FLAG_OFFSET:02X}; got {len(raw)} bytes"
-        )
-    flags = int(raw[GBA_BATTLE_CURRENT_CITY_WORK_FLAGS_OFFSET]) & 0xFF if raw else 0
-    return {
-        "current_city_work_base": GBA_BATTLE_CURRENT_CITY_WORK_BASE,
-        "map_class_offset": GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET,
-        "mode_flag_offset": GBA_BATTLE_CURRENT_CITY_WORK_MODE_FLAG_OFFSET,
-        "flags_offset": GBA_BATTLE_CURRENT_CITY_WORK_FLAGS_OFFSET,
-        "map_class": int(raw[GBA_BATTLE_CURRENT_CITY_WORK_MAP_CLASS_OFFSET]) & 0xFF,
-        "mode_flag": int(raw[GBA_BATTLE_CURRENT_CITY_WORK_MODE_FLAG_OFFSET]) & 0xFF,
-        "current_city_work_flags": flags,
-        "low_preserve_flag_set": 1 if (flags & GBA_BATTLE_TERRAIN_LOW_PRESERVE_FLAG) else 0,
-    }
 
 
 def gba_battle_visual_resource_index(*, map_class: int = 0, mode_flag: int = 0) -> int:
@@ -1051,36 +950,6 @@ def load_gba_battle_terrain_layers(
     )
 
 
-def load_gba_battle_terrain_layers_from_current_city_work(
-    current_city_work: bytes | bytearray | memoryview,
-    *,
-    base_low_layer: bytes | bytearray | memoryview | None = None,
-    rom: bytes | bytearray | memoryview | None = None,
-) -> GbaBattleTerrainLayers:
-    """Execute ``0x08047140`` using exact current-city-work bytes."""
-    params = gba_battle_current_city_work_terrain_params(current_city_work)
-    return load_gba_battle_terrain_layers(
-        map_class=int(params["map_class"]),
-        mode_flag=int(params["mode_flag"]),
-        current_city_work_flags=int(params["current_city_work_flags"]),
-        base_low_layer=base_low_layer,
-        rom=rom,
-    )
-
-
-def load_gba_battle_launch_terrain_layers(src_city, target_city, *, reinforcement: bool = False, rom=None) -> GbaBattleTerrainLayers:
-    """Best current launch binding for the battle terrain layers.
-
-    The native source is ``current_city_work[0x0C]`` / ``[0x10]``.  The CLI shell
-    mirrors the already-used launch surface: target ``city_class`` selects the
-    map class and reinforcement selects the direct-vs-compact mode flag.
-    """
-    del src_city  # native launch currently derives the terrain from target-side work context.
-    map_class = int(getattr(target_city, "city_class", 0)) & 0xFF
-    mode_flag = 1 if bool(reinforcement) else 0
-    return load_gba_battle_terrain_layers(map_class=map_class, mode_flag=mode_flag, rom=rom)
-
-
 def validate_gba_battle_rom_constants(rom: bytes | bytearray | memoryview | None = None) -> dict[str, object]:
     raw = load_gba_rom_bytes() if rom is None else bytes(rom)
     cost = read_gba_battle_terrain_cost_table(raw)
@@ -1100,32 +969,12 @@ def validate_gba_battle_rom_constants(rom: bytes | bytearray | memoryview | None
     return {"ok": not problems, "problems": tuple(problems), "terrain_cost_table": cost, "resource_offsets": offsets}
 
 
-def gba_battle_grid_index(x: int, y: int) -> int:
-    x_i = int(x)
-    y_i = int(y)
-    if not (0 <= x_i < GBA_BATTLE_GRID_WIDTH and 0 <= y_i < GBA_BATTLE_GRID_HEIGHT):
-        raise IndexError(f"battle grid coordinate out of range: {x_i},{y_i}")
-    return y_i * GBA_BATTLE_GRID_WIDTH + x_i
-
-
-def gba_battle_terrain_code(low_layer: bytes | bytearray | memoryview, x: int, y: int) -> int:
-    if len(low_layer) != GBA_BATTLE_GRID_CELL_COUNT:
-        raise ValueError(f"low_layer must be {GBA_BATTLE_GRID_CELL_COUNT} bytes")
-    return int(low_layer[gba_battle_grid_index(x, y)]) & 0x0F
-
-
 def gba_battle_terrain_cost(code: int) -> int:
     return int(GBA_BATTLE_TERRAIN_COST_TABLE[int(code) & 0x0F])
 
 
 def gba_battle_terrain_blocked(code: int) -> bool:
     return gba_battle_terrain_cost(code) == 0x00FF
-
-
-def gba_battle_layer_to_rows(layer: bytes | bytearray | memoryview) -> tuple[tuple[int, ...], ...]:
-    if len(layer) != GBA_BATTLE_GRID_CELL_COUNT:
-        raise ValueError(f"layer must be {GBA_BATTLE_GRID_CELL_COUNT} bytes")
-    return tuple(tuple(int(layer[y * GBA_BATTLE_GRID_WIDTH + x]) & 0xFF for x in range(GBA_BATTLE_GRID_WIDTH)) for y in range(GBA_BATTLE_GRID_HEIGHT))
 
 
 def gba_battle_layer_summary(low_layer: bytes | bytearray | memoryview, raw_layer=None, high_layer=None) -> dict[str, object]:
@@ -1272,36 +1121,9 @@ def build_gba_battle_resource_surface(*, map_class: int = 0, mode_flag: int = 0,
         native_decompressor_pending=False,
     )
 
-def build_gba_battle_current_city_work_resource_surface(
-    current_city_work: bytes | bytearray | memoryview,
-    *,
-    is_naval: bool = False,
-    selector: int = 0,
-) -> dict[str, object]:
-    """Build a resource surface from exact current-city-work bytes."""
-    params = gba_battle_current_city_work_terrain_params(current_city_work)
-    surface = build_gba_battle_resource_surface(
-        map_class=int(params["map_class"]),
-        mode_flag=int(params["mode_flag"]),
-        is_naval=is_naval,
-        selector=selector,
-    ).as_dict()
-    surface.update(params)
-    surface["map_class_source"] = "current_city_work[0x0C]"
-    surface["mode_flag_source"] = "current_city_work[0x10]"
-    surface["native_current_city_work_map_class_pending"] = False
-    return surface
-
-
-def build_gba_battle_launch_resource_surface(src_city, target_city, *, reinforcement: bool = False) -> dict[str, object]:
-    map_class = int(getattr(target_city, "city_class", 0)) & 0xFF
-    mode_flag = 1 if bool(reinforcement) else 0
-    surface = build_gba_battle_resource_surface(map_class=map_class, mode_flag=mode_flag, is_naval=False, selector=0).as_dict()
-    surface["map_class_source"] = "target_city.city_class shell; native current_city_work[0x0C] pending"
-    surface["mode_flag_source"] = "reinforcement shell; native current_city_work[0x10] pending"
-    surface["source_city_id"] = int(getattr(src_city, "id", -1))
-    surface["target_city_id"] = int(getattr(target_city, "id", -1))
-    return surface
-
 
 __all__ = [name for name in globals() if name.startswith('GBA_BATTLE_') or name.startswith('GbaBattle') or name.startswith('gba_battle_') or name.startswith('build_gba_battle') or name.startswith('read_gba_battle') or name.startswith('validate_gba_battle') or name.startswith('decompress_battle') or name.startswith('decompress_gba_battle') or name.startswith('unpack_gba_battle') or name.startswith('load_gba_battle') or name == 'load_gba_rom_bytes']
+
+
+if __name__ == "__main__":
+    raise SystemExit(_local_files.library("gba_battle_rom"))

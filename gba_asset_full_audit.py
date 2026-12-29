@@ -10,17 +10,17 @@ from ROM and does not run gameplay regressions.
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
 import gba_asset_common_format_audit as _common
 import gba_asset_source_coverage_audit as _source
 import gba_asset_unclassified_scan as _unclassified
+import gba_assets as _assets
+import gba_local_files as _local_files
 
 
-ROOT = Path(__file__).resolve().parent
-DEFAULT_ASSET_DIR = ROOT / "gba_extracted_assets"
+DEFAULT_ASSET_DIR = _assets.resolve_asset_dir()
 DEFAULT_SCAN_MIN_ADDR = _unclassified.DEFAULT_SCAN_MIN_ADDR
 LOW_ROM_POINTER_PROBE_SCAN_MIN_ADDR = 0x08000000
 LOW_ROM_CODE_REGION_STOP_ADDR = DEFAULT_SCAN_MIN_ADDR
@@ -37,10 +37,7 @@ ALLOWED_LOW_ROM_PROBE_HIGH_CONFIDENCE_CLASS_MAX_COUNTS = {
 
 
 def _load_manifest(asset_dir: Path) -> dict[str, Any]:
-    manifest_path = asset_dir / "manifest.json"
-    if not manifest_path.is_file():
-        raise FileNotFoundError(f"missing manifest: {manifest_path}")
-    return json.loads(manifest_path.read_text(encoding="utf-8"))
+    return _local_files.pack_manifest(asset_dir)
 
 
 def _write_unclassified_report(report: dict[str, Any], asset_dir: Path, out_dir: Path | None) -> tuple[Path, Path]:
@@ -176,10 +173,17 @@ def audit_asset_package(
         "asset_dir": str(asset_dir.resolve()),
         "unclassified_report_json": "",
         "unclassified_report_tsv": "",
+        "left_out": [],
     }
+
+    def leave_out(part: str, missing: _local_files.LocalFileMissing) -> None:
+        stats["left_out"].append(_local_files.left_out(part, missing))
 
     try:
         manifest = _load_manifest(asset_dir)
+    except _local_files.LocalFileMissing as missing:
+        leave_out("the whole asset pack", missing)
+        return problems, stats
     except Exception as exc:
         return [f"manifest load failed: {exc}"], stats
 
@@ -192,6 +196,9 @@ def audit_asset_package(
             asset_dir,
             progress=lambda message: _emit_progress(progress, message),
         )
+    except _local_files.LocalFileMissing as missing:
+        leave_out("the common formats of the asset pack", missing)
+        stats["present_file_count"], common_problems = _local_files.present_file_faults(asset_dir, manifest)
     except Exception as exc:
         common_problems = [f"common-format audit crashed: {exc}"]
     _emit_progress(progress, f"audit stage done: common-format problems={len(common_problems)}")
@@ -202,6 +209,9 @@ def audit_asset_package(
     _emit_progress(progress, "audit stage: source-coverage")
     try:
         source_problems, source_stats = _source.audit_asset_source_coverage(asset_dir, rom_path=rom_path)
+    except _local_files.LocalFileMissing as missing:
+        leave_out("the sources in the ROM of the asset pack", missing)
+        source_problems, source_stats = [], {}
     except Exception as exc:
         source_problems = [f"source coverage audit crashed: {exc}"]
         source_stats = {}
@@ -229,12 +239,15 @@ def audit_asset_package(
         unclassified_report = _unclassified.scan_unclassified_rom_sources(
             asset_dir,
             rom_path=rom_path,
-            scan_min_addr=int(scan_min_addr),
+            scan_min_addr=scan_min_addr,
         )
         json_path, tsv_path = _write_unclassified_report(unclassified_report, asset_dir, unclassified_out_dir)
         stats["unclassified_report_json"] = str(json_path.resolve())
         stats["unclassified_report_tsv"] = str(tsv_path.resolve())
         unclassified_problems = _unclassified_gate_problems(unclassified_report)
+    except _local_files.LocalFileMissing as missing:
+        leave_out("the pointers of the ROM beside the asset pack", missing)
+        unclassified_report, unclassified_problems = {}, []
     except Exception as exc:
         unclassified_report = {}
         unclassified_problems = [f"unclassified scan crashed: {exc}"]
@@ -253,9 +266,12 @@ def audit_asset_package(
         low_rom_probe_report = _unclassified.scan_unclassified_rom_sources(
             asset_dir,
             rom_path=rom_path,
-            scan_min_addr=int(LOW_ROM_POINTER_PROBE_SCAN_MIN_ADDR),
+            scan_min_addr=LOW_ROM_POINTER_PROBE_SCAN_MIN_ADDR,
         )
         low_rom_probe_problems = _low_rom_probe_gate_problems(low_rom_probe_report)
+    except _local_files.LocalFileMissing as missing:
+        leave_out("the pointers of the ROM into its code", missing)
+        low_rom_probe_report, low_rom_probe_problems = {}, []
     except Exception as exc:
         low_rom_probe_report = {}
         low_rom_probe_problems = [f"low-ROM pointer probe crashed: {exc}"]
@@ -308,15 +324,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         progress=lambda message: print(message, flush=True),
     )
 
-    if problems:
-        print("GBA asset full audit FAILED")
+    if problems or stats["left_out"]:
         print(f"asset_dir={stats.get('asset_dir', str(asset_dir.resolve()))}")
         print(f"entries={stats.get('entry_count', -1)} manifest_sha256={stats.get('manifest_sha256', '')}")
-        for problem in problems:
-            print(f"- {problem}")
-        return 1
+        done = [f"{stats['present_file_count']} files by size and SHA-256"] if "present_file_count" in stats else []
+        left = {str(line).partition(";")[0] for line in stats["left_out"]}
+        done += [part for part in ("the common formats of the asset pack", "the sources in the ROM of the asset pack", "the pointers of the ROM beside the asset pack",
+                                   "the pointers of the ROM into its code") if part not in left and "the whole asset pack" not in left]
+        return _local_files.finish("gba_asset_full_audit", ", ".join(done), stats["left_out"], problems)
 
-    print("GBA asset full audit OK")
     print(f"asset_dir={stats['asset_dir']}")
     print(f"entries={stats['entry_count']} manifest_sha256={stats['manifest_sha256']}")
     print(
@@ -342,8 +358,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     print(f"unclassified_report_json={stats['unclassified_report_json']}")
     print(f"unclassified_report_tsv={stats['unclassified_report_tsv']}")
-    return 0
+    return _local_files.finish(
+        "gba_asset_full_audit", f"{stats['entry_count']} files of the asset pack, {stats['source_checks']} comparisons with the ROM, two scans of its pointers", (), ())
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(_local_files.ended("gba_asset_full_audit", main))

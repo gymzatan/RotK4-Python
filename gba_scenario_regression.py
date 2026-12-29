@@ -1,40 +1,39 @@
-"""Post-boundary scenario runtime regression fixtures for GBA Sangokushi IV.
+"""The six scenarios as the game builds them against the ROM's own scenario tables.
 
-The boundary list is closed, so this module adds a higher-value regression gate
-for startup data: all six GBA scenario runtime init tables are hashed, decoded,
-hydrated into Python state, and re-packed with raw-byte preservation.  It is a
-ROM-backed golden corpus companion to ``gba_quality_corpus.py``.
-
-The checks are non-fatal when the ROM image is not present, matching the rest of
-the post-boundary fixture tools.
+``scenario_data.build_scenario`` gives every city and force the record the game
+starts from.  The hashes below belong to the ROM's tables: 43
+records of 0x5C bytes for the cities, 25 records of 0x38 bytes for the forces.
+Every value of ``rom_free_csv_runtime/game_data/scenarios`` must stand at its place
+in these records, and the fields of ``City`` and ``Force`` must read it from there.
+The check needs no ROM.
 """
 
 from __future__ import annotations
 
-from gba_post_boundary_audit import current_remaining_boundary_count
-
 from dataclasses import dataclass, asdict
 from hashlib import sha256
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Mapping
+import csv
 import json
+import os
+import sys
 
-try:  # package layout
-    from . import gba_runtime as _runtime
-    from . import gba_force_runtime as _force_runtime
-    from .structures import GameState, City, Force
-except Exception:  # standalone uploaded-file layout
-    import gba_runtime as _runtime  # type: ignore
-    import gba_force_runtime as _force_runtime  # type: ignore
-    from structures import GameState, City, Force  # type: ignore
+import gba_local_files as _local_files
+from gba_post_boundary_audit import current_remaining_boundary_count
 
-SCENARIO_REGRESSION_SCHEMA_VERSION = 1
-SCENARIO_REGRESSION_STAGE_NAME = "post_boundary_scenario_runtime_v1"
+_RUNTIME = Path(__file__).resolve().parent / "rom_free_csv_runtime"
+sys.path.insert(0, str(_RUNTIME))
+import run_game as _run_game
+
+os.environ[_run_game._assets.GBA_ASSET_DIR_ENV] = str(_run_game._resolve_asset_dir(None))
+_run_game._install_package_shell()
+from rotk_game.data import scenario_data as _scenario_data
+from rotk_game.data import structures as _structures
+
+SCENARIO_REGRESSION_STAGE_NAME = "scenario_tables_of_the_csv_pack"
 GBA_SCENARIO_COUNT = 6
 
-# Golden SHA-256 values for the exact GBA scenario init tables:
-# - city section:  43 * 0x5C bytes from the scenario-city init table;
-# - force section: 25 * 0x38 bytes from the pointer-indexed force/special table.
 EXPECTED_SCENARIO_RUNTIME_HASHES: dict[str, tuple[int, str]] = {
     "scenario_0_city_runtime_init": (0x0F74, "36a21dc45b29355f7b55b9e444aaae17e60c812a9f1094e8d5dc3a68dc15218e"),
     "scenario_0_force_runtime_init": (0x0578, "22e0bf9228c4189597323a64e01248e55154fe938b705fb8c79f6090aae5bfe2"),
@@ -49,6 +48,8 @@ EXPECTED_SCENARIO_RUNTIME_HASHES: dict[str, tuple[int, str]] = {
     "scenario_5_city_runtime_init": (0x0F74, "e27eb2f0767b827857c9c1301243e7f2a9dae3d0c5604c297ff8f459a51347df"),
     "scenario_5_force_runtime_init": (0x0578, "43694281a821f1a41600703d809ae6b3183311bfe293b41e02e80535c42d1818"),
 }
+# 0x08086C8C crowns these forces at the start: bit 0x40 of +0x04, which no record of the ROM's tables has.
+_CROWNED = {4: (0, 1), 5: (0, 1, 2)}
 
 
 @dataclass(frozen=True)
@@ -62,15 +63,7 @@ class GbaScenarioRuntimeEntry:
     metadata: dict[str, Any]
 
     def as_dict(self) -> dict[str, Any]:
-        return {
-            "name": str(self.name),
-            "kind": str(self.kind),
-            "scenario_id": int(self.scenario_id),
-            "section": str(self.section),
-            "size": int(self.size),
-            "sha256_hex": str(self.sha256_hex),
-            "metadata": _json_safe(self.metadata),
-        }
+        return asdict(self)
 
 
 @dataclass(frozen=True)
@@ -80,268 +73,130 @@ class GbaScenarioRegressionReport:
     entry_count: int
     matched_expected_count: int
     expected_count: int
-    closure_exact_count: int
-    closure_count: int
     mismatches: tuple[str, ...]
-    skipped_reason: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
-def _json_safe(value: Any) -> Any:
-    if isinstance(value, bytes):
-        return {"__bytes__": value.hex()}
-    if isinstance(value, bytearray):
-        return {"__bytes__": bytes(value).hex()}
-    if isinstance(value, memoryview):
-        return {"__bytes__": value.tobytes().hex()}
-    if hasattr(value, "as_dict") and callable(getattr(value, "as_dict")):
-        return _json_safe(value.as_dict())
-    if isinstance(value, tuple):
-        return [_json_safe(v) for v in value]
-    if isinstance(value, list):
-        return [_json_safe(v) for v in value]
-    if isinstance(value, dict):
-        return {str(k): _json_safe(v) for k, v in value.items()}
-    if value is None or isinstance(value, (bool, int, float, str)):
-        return value
-    return str(value)
+def _values(header: list[str], line: list[str]) -> list[tuple[str, int, int, int]]:
+    """Name, offset, width and value of everything in a record; the heads name them ``name:u16`` or, for a row of values, ``name:x8*5``."""
+    found, offset = [], 0
+    for head, words in zip(header, line, strict=True):
+        name, colon, kind = head.partition(":")
+        if not colon:
+            continue
+        kind, _, count = kind.partition("*")
+        width, values = int(kind[1:]) // 8, [int(word, 0) for word in words.split()]
+        if len(values) != int(count or 1):
+            raise ValueError(f"{head}: {len(values)} values")
+        for value in values:
+            found.append((name, offset, width, value))
+            offset += width
+    return found
 
 
-def _stable_json_bytes(payload: Mapping[str, Any]) -> bytes:
-    return json.dumps(_json_safe(dict(payload)), ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+def _table_entry(state: Any, scenario_id: int, section: str, fields: tuple) -> GbaScenarioRuntimeEntry:
+    """The records of the state beside the columns: every value at its place, and every field that has a column of its own read through the class of the record."""
+    table = b"".join(row.gba_runtime_raw_record for row in getattr(state, section))
+    with (_RUNTIME / "game_data" / "scenarios" / f"scenario_{scenario_id}_{section}.csv").open(encoding="utf-8-sig", newline="") as handle:
+        header, *lines = csv.reader(handle)
+    names = {(offset, width): (name, empty) for name, offset, width, empty in fields}
+    compared, other = 0, []
+    for line in lines:
+        row = getattr(state, section)[int(line[0])]
+        record, values = row.gba_runtime_raw_record, _values(header, line)
+        if sum(width for _name, _offset, width, _value in values) != len(record):
+            other.append(f"{section} {row.id}: the columns are not the whole record")
+        for name, offset, width, value in values:
+            compared += 1
+            held = int.from_bytes(record[offset:offset + width], "little")
+            if held != value:
+                other.append(f"{section} {row.id} {name} +0x{offset:02X}: column {value}, record {held}")
+            if (offset, width) in names:
+                field, empty = names[offset, width]
+                if getattr(row, field) != (-1 if value == empty else value):
+                    other.append(f"{section} {row.id} {field}: column {value}, field {getattr(row, field)}")
+    kind = {"cities": "city", "forces": "force"}[section]
+    return GbaScenarioRuntimeEntry(
+        name=f"scenario_{scenario_id}_{kind}_runtime_init",
+        kind=f"scenario_{kind}_runtime_init",
+        scenario_id=scenario_id,
+        section=kind,
+        size=len(table),
+        sha256_hex=sha256(table).hexdigest(),
+        metadata={"records": len(lines), "compared_columns": compared, "other_columns": other},
+    )
 
 
-def _hash_bytes(payload: bytes | bytearray | memoryview) -> str:
-    return sha256(bytes(payload)).hexdigest()
-
-
-def _decode_city_records(city_table: bytes) -> list[dict[str, Any]]:
-    stride = int(_runtime.GBA_CITY_RUNTIME_STRIDE)
-    return [
-        dict(_runtime.decode_gba_city_runtime_record(city_table[i * stride:(i + 1) * stride]))
-        for i in range(int(_runtime.GBA_CITY_RUNTIME_COUNT))
-    ]
-
-
-def _decode_force_records(force_table: bytes) -> list[dict[str, Any]]:
-    stride = int(_force_runtime.GBA_FORCE_RUNTIME_STRIDE)
-    return [
-        dict(_force_runtime.decode_gba_force_runtime_record(force_table[i * stride:(i + 1) * stride]))
-        for i in range(int(_force_runtime.GBA_FORCE_RUNTIME_COUNT))
-    ]
-
-
-def _city_table_summary(city_table: bytes) -> dict[str, Any]:
-    records = _decode_city_records(city_table)
-    owned = 0
-    owner_hist: dict[str, int] = {}
-    totals = {"gold": 0, "food": 0, "population_100": 0, "draft_pool": 0}
-    for rec in records:
-        force_id = int(rec.get("force_id", 0xFF)) & 0xFF
-        if force_id != 0xFF:
-            owned += 1
-            owner_hist[str(force_id)] = owner_hist.get(str(force_id), 0) + 1
-        totals["gold"] += int(rec.get("gold", 0))
-        totals["food"] += int(rec.get("food", 0))
-        totals["population_100"] += int(rec.get("population", 0))
-        totals["draft_pool"] += int(rec.get("draft_pool", 0))
-    return {
-        "city_count": len(records),
-        "owned_city_count": owned,
-        "neutral_city_count": len(records) - owned,
-        "owner_histogram": owner_hist,
-        **totals,
-    }
-
-
-def _force_table_summary(force_table: bytes) -> dict[str, Any]:
-    records = _decode_force_records(force_table)
-    active_normal = 0
-    active_special = 0
-    relation_nonzero = 0
-    for idx, rec in enumerate(records):
-        active = int(rec.get("head_officer_id", -1)) >= 0 or int(rec.get("head_city_id", -1)) >= 0
-        if active and idx < int(_force_runtime.GBA_NORMAL_FORCE_COUNT):
-            active_normal += 1
-        elif active:
-            active_special += 1
-        for value in tuple(rec.get("directed_relations", ()) or ()):  # type: ignore[arg-type]
-            if int(value) != 0:
-                relation_nonzero += 1
-    return {
-        "force_slot_count": len(records),
-        "active_normal_force_slots": active_normal,
-        "active_special_force_slots": active_special,
-        "nonzero_relation_bytes": relation_nonzero,
-    }
-
-
-def build_gba_scenario_runtime_entries(*, rom: bytes | None = None) -> tuple[GbaScenarioRuntimeEntry, ...]:
-    """Return ROM-backed city/force runtime entries for all six scenarios."""
-    if rom is None:
-        rom = _runtime.load_gba_rom_bytes()
+def build_gba_scenario_runtime_entries() -> tuple[GbaScenarioRuntimeEntry, ...]:
     entries: list[GbaScenarioRuntimeEntry] = []
     for scenario_id in range(GBA_SCENARIO_COUNT):
-        tables = _runtime.extract_gba_scenario_runtime_tables(scenario_id, rom=rom)
-        entries.append(GbaScenarioRuntimeEntry(
-            name=f"scenario_{scenario_id}_city_runtime_init",
-            kind="scenario_city_runtime_init",
-            scenario_id=scenario_id,
-            section="city_runtime",
-            size=len(tables.city_table),
-            sha256_hex=_hash_bytes(tables.city_table),
-            metadata=_city_table_summary(tables.city_table),
-        ))
-        entries.append(GbaScenarioRuntimeEntry(
-            name=f"scenario_{scenario_id}_force_runtime_init",
-            kind="scenario_force_runtime_init",
-            scenario_id=scenario_id,
-            section="force_runtime",
-            size=len(tables.force_table),
-            sha256_hex=_hash_bytes(tables.force_table),
-            metadata=_force_table_summary(tables.force_table),
-        ))
+        state = _scenario_data.build_scenario(scenario_id)
+        crowned = tuple(force.id for force in state.forces if force.gba_runtime_raw_record[4] & 0x40)
+        if crowned != _CROWNED.get(scenario_id, ()):
+            raise ValueError(f"scenario {scenario_id}: 0x08086C8C crowned {crowned}")
+        for force in state.forces:
+            record = bytearray(force.gba_runtime_raw_record)
+            record[4] &= ~0x40
+            force.gba_runtime_raw_record = bytes(record)
+        entries.append(_table_entry(state, scenario_id, "cities", _structures.CITY_FIELDS))
+        entries.append(_table_entry(state, scenario_id, "forces", _structures.FORCE_FIELDS))
     return tuple(entries)
 
 
-def _scenario_closure_status(scenario_id: int, *, rom: bytes | None = None) -> dict[str, Any]:
-    """Hydrate one scenario's init tables and verify raw-preserving repack."""
-    state = GameState(
-        cities=[City(id=i) for i in range(int(_runtime.GBA_CITY_RUNTIME_COUNT))],
-        forces=[Force(id=i) for i in range(int(_force_runtime.GBA_FORCE_RUNTIME_COUNT))],
-    )
-    _runtime.hydrate_state_from_gba_scenario_init(state, scenario_id, rom=rom)
-    diffs = _runtime.diff_state_against_gba_scenario_init(state, scenario_id, rom=rom)
-    return {
-        "scenario_id": int(scenario_id),
-        "byte_exact": len(diffs) == 0,
-        "diff_count": len(diffs),
-        "sample_diffs": tuple(d.format() for d in diffs[:8]),
-    }
-
-
-def build_gba_scenario_regression_manifest(*, include_rom: bool = True) -> dict[str, Any]:
-    """Build a JSON-safe manifest for all scenario runtime fixtures."""
-    entries: tuple[GbaScenarioRuntimeEntry, ...] = ()
-    closures: list[dict[str, Any]] = []
-    rom_available = False
-    skipped_reason = ""
-    if include_rom:
-        try:
-            rom = _runtime.load_gba_rom_bytes()
-            rom_available = True
-        except FileNotFoundError as exc:
-            rom = b""
-            skipped_reason = str(exc)
-        if rom_available:
-            entries = build_gba_scenario_runtime_entries(rom=rom)
-            closures = [_scenario_closure_status(sid, rom=rom) for sid in range(GBA_SCENARIO_COUNT)]
+def build_gba_scenario_regression_manifest() -> dict[str, Any]:
+    entries = [entry.as_dict() for entry in build_gba_scenario_runtime_entries()]
     body = {
-        "schema_version": SCENARIO_REGRESSION_SCHEMA_VERSION,
         "stage_name": SCENARIO_REGRESSION_STAGE_NAME,
-        "rom_available": bool(rom_available),
-        "skipped_reason": skipped_reason,
         "expected_entry_count": len(EXPECTED_SCENARIO_RUNTIME_HASHES),
         "entry_count": len(entries),
-        "entries": [entry.as_dict() for entry in entries],
-        "closure_count": len(closures),
-        "closures": tuple(closures),
+        "entries": entries,
     }
-    body["manifest_sha256"] = sha256(_stable_json_bytes(body)).hexdigest()
+    text = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    body["manifest_sha256"] = sha256(text.encode("utf-8")).hexdigest()
     return body
 
 
 def verify_gba_scenario_regression(manifest: Mapping[str, Any] | None = None) -> GbaScenarioRegressionReport:
-    """Verify all scenario runtime golden hashes and hydrate/repack closures."""
     data = build_gba_scenario_regression_manifest() if manifest is None else dict(manifest)
-    entries = {str(entry.get("name")): dict(entry) for entry in data.get("entries", ()) if isinstance(entry, Mapping)}
-    closures = [dict(item) for item in data.get("closures", ()) if isinstance(item, Mapping)]
-    rom_available = bool(data.get("rom_available", False))
-    skipped_reason = str(data.get("skipped_reason", ""))
+    entries = {str(entry["name"]): entry for entry in data["entries"]}
     mismatches: list[str] = []
     matched = 0
-    closure_exact = 0
-
-    if rom_available:
-        for name, (expected_size, expected_hash) in EXPECTED_SCENARIO_RUNTIME_HASHES.items():
-            entry = entries.get(name)
-            if entry is None:
-                mismatches.append(f"{name}: missing from manifest")
-                continue
-            if int(entry.get("size", -1)) != int(expected_size):
-                mismatches.append(f"{name}: size expected=0x{expected_size:X} actual=0x{int(entry.get('size', -1)):X}")
-            if str(entry.get("sha256_hex", "")) != expected_hash:
-                mismatches.append(f"{name}: sha256 expected={expected_hash} actual={entry.get('sha256_hex')}")
-            else:
-                matched += 1
-        if len(closures) != GBA_SCENARIO_COUNT:
-            mismatches.append(f"scenario closures: expected {GBA_SCENARIO_COUNT}, actual {len(closures)}")
-        for closure in closures:
-            if bool(closure.get("byte_exact", False)):
-                closure_exact += 1
-            else:
-                mismatches.append(f"scenario {closure.get('scenario_id')}: diff_count={closure.get('diff_count')} sample={closure.get('sample_diffs')}")
+    for name, (size, digest) in EXPECTED_SCENARIO_RUNTIME_HASHES.items():
+        entry = entries.get(name)
+        if entry is None:
+            mismatches.append(f"{name}: missing from the pack")
+        elif (entry["size"], entry["sha256_hex"]) != (size, digest):
+            mismatches.append(f"{name}: expected {size:#x} bytes {digest}, actual {entry['size']:#x} bytes {entry['sha256_hex']}")
+        else:
+            matched += 1
+    for name, entry in entries.items():
+        mismatches += [f"{name}: {line}" for line in entry["metadata"]["other_columns"]]
+        if not entry["metadata"]["compared_columns"]:
+            mismatches.append(f"{name}: no column was compared")
     return GbaScenarioRegressionReport(
         ok=not mismatches,
-        available=rom_available,
+        available=True,
         entry_count=len(entries),
         matched_expected_count=matched,
         expected_count=len(EXPECTED_SCENARIO_RUNTIME_HASHES),
-        closure_exact_count=closure_exact,
-        closure_count=len(closures),
         mismatches=tuple(mismatches),
-        skipped_reason=skipped_reason if not rom_available else "",
     )
 
 
-def describe_gba_scenario_regression(report_or_manifest: GbaScenarioRegressionReport | Mapping[str, Any] | None = None) -> list[str]:
-    if report_or_manifest is None:
-        manifest = build_gba_scenario_regression_manifest()
-        report = verify_gba_scenario_regression(manifest)
-    elif isinstance(report_or_manifest, GbaScenarioRegressionReport):
-        report = report_or_manifest
-        manifest = build_gba_scenario_regression_manifest()
-    else:
-        manifest = dict(report_or_manifest)
-        report = verify_gba_scenario_regression(manifest)
+def describe_gba_scenario_regression(report: GbaScenarioRegressionReport, manifest: Mapping[str, Any]) -> list[str]:
+    columns = sum(entry["metadata"]["compared_columns"] for entry in manifest["entries"])
     lines = [
-        f"GBA scenario runtime regression v{SCENARIO_REGRESSION_SCHEMA_VERSION}: ok={bool(report.ok)} "
-        f"entries={int(report.entry_count)} expected={int(report.matched_expected_count)}/{int(report.expected_count)} "
-        f"closures={int(report.closure_exact_count)}/{int(report.closure_count)}",
+        f"GBA scenario runtime regression: ok={report.ok} tables={report.matched_expected_count}/{report.expected_count} columns={columns}",
+        f"  manifest_sha256={manifest['manifest_sha256']}",
     ]
-    if not report.available:
-        lines.append(f"  ROM-backed scenario fixtures skipped: {report.skipped_reason or 'ROM unavailable'}")
-    else:
-        lines.append(f"  manifest_sha256={manifest.get('manifest_sha256', '')}")
-    for mismatch in report.mismatches[:8]:
-        lines.append(f"  mismatch: {mismatch}")
-    return lines
-
-
-def write_gba_scenario_regression_manifest(path: str | Path, *, include_rom: bool = True) -> str:
-    payload = build_gba_scenario_regression_manifest(include_rom=include_rom)
-    Path(path).write_text(json.dumps(_json_safe(payload), ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
-    return str(path)
-
-
-def read_gba_scenario_regression_manifest(path: str | Path) -> dict[str, Any]:
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError("scenario regression manifest root must be a JSON object")
-    return data
+    return lines + [f"  mismatch: {line}" for line in report.mismatches[:8]]
 
 
 def scenario_regression_surface() -> dict[str, Any]:
-    try:
-        available = _runtime.load_gba_rom_bytes() is not None
-    except FileNotFoundError:
-        available = False
     return {
-        "schema_version": SCENARIO_REGRESSION_SCHEMA_VERSION,
         "stage_name": SCENARIO_REGRESSION_STAGE_NAME,
-        "rom_available": bool(available),
         "scenario_count": GBA_SCENARIO_COUNT,
         "expected_entry_count": len(EXPECTED_SCENARIO_RUNTIME_HASHES),
         "scenario_regression_modeled": True,
@@ -349,18 +204,14 @@ def scenario_regression_surface() -> dict[str, Any]:
     }
 
 
-if __name__ == "__main__":
-    rep = verify_gba_scenario_regression()
-    for line in describe_gba_scenario_regression(rep):
+def main() -> int:
+    manifest = build_gba_scenario_regression_manifest()
+    report = verify_gba_scenario_regression(manifest)
+    for line in describe_gba_scenario_regression(report, manifest):
         print(line)
-    raise SystemExit(0 if rep.ok else 1)
+    return _local_files.finish(
+        "gba_scenario_regression", f"{report.matched_expected_count} of {report.expected_count} tables of the six scenarios", (), report.mismatches)
 
 
-__all__ = [
-    "SCENARIO_REGRESSION_SCHEMA_VERSION", "SCENARIO_REGRESSION_STAGE_NAME",
-    "EXPECTED_SCENARIO_RUNTIME_HASHES", "GbaScenarioRuntimeEntry", "GbaScenarioRegressionReport",
-    "build_gba_scenario_runtime_entries", "build_gba_scenario_regression_manifest",
-    "verify_gba_scenario_regression", "describe_gba_scenario_regression",
-    "write_gba_scenario_regression_manifest", "read_gba_scenario_regression_manifest",
-    "scenario_regression_surface",
-]
+if __name__ == "__main__":
+    raise SystemExit(_local_files.ended("gba_scenario_regression", main))

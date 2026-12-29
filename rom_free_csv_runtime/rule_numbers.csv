@@ -1,0 +1,2463 @@
+function,beside,in_order,held,equal,widths,ways,ways_held,apart
+commands:GBA_CITY_REPORT_DEFAULT_VALUES_080AAD4C,,2,4-64bc,0,0,2,4-64bc,const 100= x5; const 17; const 200 x4; const 30000; const 40; const 50000 x6; const 9; const 9999 x5
+commands:_GBA_ASK_SUFFIXES_0801F246,,3,49-06e5,0,0,3,63-032f,
+commands:_GBA_CLASS_RANKS_0800B90C,,4,51-f0d1,0,0,4,51-f0d1,const 10; const 11; const 3; const 5; const 6; const 7; const 8; const 9
+commands:_GBA_CITY_FIELD_CACHE_BITS_080AB080,,0,0,0,0,0,0,const 16; const 17 x2; const 18 x2; const 22; const 24; const 25; const 26; const 27; const 28; const 29; const 3; const 30; const 44; const 63
+commands:_GBA_CITY_FIELD_NEIGHBOR_PRESSURE_080AB0DC,,0,0,0,0,0,0,const 22; const 24; const 31; const 32
+commands:_GBA_LIST_CALLS_080AF594,,85,948-cccd,0,0,85,948-cccd,const 224; const 320 x3; const 496; const 7728 x2
+commands:_GBA_PACKET_GOODS_08095664,,8,8-b2f7,0,0,8,8-b2f7,
+commands:_GBA_EMPEROR_EPILOGUES_0807A238,,17,246-b164,0,0,22,256-b5d1,const 208*; const 31*; const 35*; const 5 x3; const 58*; const 60*; const 63*; const 71*
+commands:_GBA_STAFF_ROLL_DRAWS_0801F9CC,,0,0,0,0,0,0,const 6633
+commands:_gba_war_source_deduct,,10,2010-0082,0,1,16,2021-3827,const 52*; const 56*; const 58*
+commands:gba_war_com_active_candidate_officers_08096738,,4,4-726e,0,0,4,5-a0b2,
+commands:_gba_officers_in_city,08096738,1,1-333c,0,0,1,1-333c,
+commands:gba_war_packet_build_080971f4,,32,200-58da,3,0,33,250-bbca,arg 0800A9E4 32*; const 31*; const 50*; const 52*; const 54*; const 56*; const 58*; const 67 x2; const 69; const 72; const 73; const 81; factor 30; mask 26 x2; part 0:3; part 4:30; part 60:2; part 62:4
+commands:_gba_formation_list_offset_020220e8,080732C6,5,135-a1a9,1,0,5,135-a1a9,limit 802; shift 24
+commands:gba_formation_candidates_020220e8,080B8424,4,5163-4636,1,0,4,5163-4636,
+commands:gba_formation_cursor_reset_080ad4b0,,2,2-5771,0,0,2,2-5771,
+commands:gba_editor_advice_lock_store_080b66a8,,1,2-f359,0,0,1,2-f359,
+commands:_gba_war_confirm_s16,08076560,1,7-dbe0,0,1,1,7-dbe0,limit 32768
+commands:_gba_war_confirm_bank_0807649c,,3,18-5705,0,1,3,18-5705,
+commands:_GbaWarConfirmCursor.__init__,080771F0,5,612-f7da,0,1,5,612-f7da,
+commands:_GbaWarConfirmCursor.read,0800085C,2,15-081b,0,0,2,15-081b,
+commands:_GbaWarConfirmCursor.unread,0801A186,1,531-4a07,0,0,1,531-4a07,
+commands:_gba_message_pair_08076e78,,2,2-c1c8,2,0,2,2-c1c8,
+commands:_gba_message_skip_08076eb8,,2,3-8223,1,0,2,3-8223,
+commands:_gba_message_number_08076824,,3,11-0fd9,0,0,3,12-d65c,
+commands:_gba_war_confirm_read_arg_080765cc,,1,3-71f5,0,0,1,3-71f5,limit 1; limit 11
+commands:_gba_message_force_soldiers_08076560,,2,3-abab,0,0,2,3-abab,
+commands:_gba_message_officer_name_08008034,,3,6-77d4,0,2,3,6-77d4,
+commands:_gba_message_officer_080766f0,,14,49-ecab,2,0,14,54-d67e,
+commands:_gba_message_city_08076630,,7,19-8663,1,1,7,23-db8a,
+commands:_gba_message_primary_080768c8,,32,84-bbe3,8,3,32,93-2747,
+commands:_gba_message_value_08076be0,,10,25-4fe8,5,0,10,25-4fe8,
+commands:_gba_war_confirm_compare_08076ce8,,15,24-3b50,2,0,20,51-6236,back 0* x6
+commands:_gba_war_confirm_condition_08076dec,,7,12-8b14,2,0,7,12-8b14,
+commands:_gba_message_kana_08076358,,7,22-7f6a,0,1,7,22-7f6a,limit 128
+commands:_gba_message_bytes_080771f0,,9,72-03f4,1,1,9,72-03f4,shift 8
+commands:_gba_commenting_officer,,5,39-b0bf,1,0,5,39-b0bf,
+commands:_gba_officer_comment,,3,4-e3a6,0,0,3,4-e3a6,
+commands:_gba_counsel_0801efe4,,4,9-314a,1,0,4,100-6d10,
+commands:_gba_ask_with_comment,,8,706-2395,1,3,8,819-96f8,
+commands:gba_city_route_term_080ac57c,,2,2-2d57,0,1,2,3-4fd5,
+commands:_gba_strategy_apply_packet_store_half_0201c3f8,080A2B14,1,29-26bc,0,0,1,30-bfc1,add 33670136
+commands:gba_war_reinforcement_half_080976c4,,6,10-9a18,1,0,6,12-1d2b,
+commands:gba_force_alliance_formal_08061e00,,4,5-ef5d,0,0,4,6-3b33,
+commands:gba_war_delegate_score_080963f4,,2,7-8f2a,0,2,3,10-061b,clamp 100*
+commands:_gba_delegate_best_0809637c,,9,13-c0ef,0,0,9,15-7284,
+commands:_gba_delegate_08096488,,15,146-172f,2,0,15,158-498b,
+commands:gba_force_valid_word_080609b0,,2,3-e190,0,1,2,9-3356,
+commands:gba_force_com_alliance_target_by_id_08060a88,,1,1-707d,0,0,2,2-50b5,arg 08060978 8*
+commands:gba_force_resource_a_08061170,,0,0,0,0,1,1-3237,const 44*
+commands:gba_force_resource_b_08061250,,0,0,0,0,1,1-3237,const 46*
+commands:gba_force_composite_summary_08061a08,,2,3-2ab0,0,0,3,6-0fad,const 12*
+commands:gba_force_relation_raw_08060b34,,1,2-f250,0,1,1,2-f250,
+commands:gba_force_runtime_marker_08060efc,,1,1-707d,0,0,2,2-50b5,arg 08060978 10*
+commands:gba_force_com_attack_target_by_id_08060ad8,,1,1-707d,0,0,2,2-50b5,arg 08060978 9*
+commands:gba_force_alliance_term_08061da0,,4,5-ef5d,0,2,4,6-3b33,
+commands:gba_force_id_range_gate_08061d44,,2,3-241e,0,1,2,5-0999,back 0*
+commands:gba_force_descriptor_target_08060c44,,1,1-0d7c,0,0,2,3-66db,arg 08060978 35*
+commands:gba_force_descriptor_city_08060d04,,1,1-0d7c,0,0,2,3-66db,arg 08060978 36*
+commands:gba_force_descriptor_owner_byte_08060d64,,1,1-0d7c,0,0,2,3-66db,arg 08060978 37*
+commands:gba_war_attack_notice_cities_0809686c,,12,23-1f27,2,0,12,24-8068,
+commands:gba_war_notice_city_pick_08014514,,5,5-fb89,0,0,6,6-c215,clamp 3*
+commands:gba_war_attack_notice_com_08014ae0,,7,18-5e6f,0,0,7,255-9f7e,
+commands:_gba_player_joint_army_08097ca0,,5,19-fbf0,1,0,6,190-88d4,arg 080B8E10 4*
+commands:_gba_player_picks_city,080978CC,5,45-5ace,1,1,5,50-fbf9,
+commands:_gba_player_forms_080b8e10,,3,45-8f6b,1,0,6,647-98ca,arg 080971F4 3*; arg 080971F4 5*; arg 080B66A8 0*
+commands:gba_war_attack_notice_08097ea0,,14,22-5181,2,0,14,41-2536,
+commands:gba_city_work_reset_0803f290,,0,0,0,0,0,0,const 12; const 28; const 4; const 8; factor 12; factor 13; factor 20; part 0:13; part 13:4; part 18:12; part 30:12; part 42:8; part 50:20; part 70:28
+commands:_gba_player_calls_ally_080981c4,,18,35-79ac,3,0,18,253-8028,
+commands:_gba_com_reinforcement_notice_08098428,,15,42-8a91,1,0,16,84-2a93,arg 0802DFD4 3*; back 255*
+commands:_gba_other_owner_neighbors_0800e298,,7,14-3f6e,1,0,8,15-1b7d,
+commands:gba_war_com_score_080136d0,,45,388-4468,1,2,45,403-76b1,
+commands:_gba_war_packet_materialize_080b7fac,,34,172-bab6,1,0,41,186-d218,arg 0805A68C 1* x2; arg 0805A68C 16* x2; arg 0805A68C 18*; arg 0805A68C 20*; arg 0805A68C 21*; const 3*; const 5* x2; shift 8
+commands:_gba_war_packet_join_08096b70,,13,160-c98c,1,4,17,248-69ac,arg 0803D800 0*; arg 0803D800 42*; arg 0803D800 46*; arg 080B7FAC 0*; const 20*
+commands:_gba_officer_class_0800b6e8,,6,7-0aae,0,0,8,11-04b8,back 0*; back 10*; back 11*; back 9*
+commands:_gba_officer_rank_score_0800b8d8,,8,24-b2a0,1,1,8,24-b2a0,
+commands:_gba_defender_list_080130dc,,19,76-2603,7,0,19,97-abd7,
+commands:_gba_war_com_formation_08013eec,,42,1510-57a6,5,1,42,1707-190b,const 39; part 64:2
+commands:_gba_place_officers,,18,3394-7324,1,0,18,3746-00b3,
+commands:_gba_share_soldiers_080132ac,,5,97-5ea8,0,0,8,106-7f52,add 42; clamp 300*; const 20* x2
+commands:_gba_arm_units_0801348c,,14,148-0def,1,0,15,149-9de1,const 3*; const 52; const 54; const 56; const 58
+commands:_gba_war_com_required,08013EEC,23,432-3410,2,1,25,775-f8e9,clamp 90*
+commands:_gba_war_packet_officers_leave_08097734,,20,751-51c3,6,0,20,777-42e4,const 34
+commands:_gba_computer_defends_08014da0,,13,68-3b50,1,2,13,126-2017,
+commands:_gba_war_com_relief,,5,15-7cdf,0,0,5,585-6621,
+commands:_gba_player_relief_08098568,,6,19-5d79,1,0,7,192-c1e7,arg 080B8E10 1*
+commands:gba_war_same_force_relief_08098764,,15,54-a1fb,1,0,16,102-de79,arg 080B1540 65535*; back 255*
+commands:gba_war_city_work_lane_0803fb38,,5,5-d5bd,0,0,5,6-fc0d,const 6*; offset 12
+commands:_gba_player_siege_080b9a40,,2,6-7500,0,0,2,6-7500,
+commands:_gba_war_siege_engines_080b9ec8,,27,153-6d90,2,1,28,158-29dd,arg 0805A68C 18; arg 0807F768 1*; arg 080B9118 0* x2; const 20*; const 21*; const 22; const 24; const 26; const 28; const 5= x2; const 6= x2; const 7; equal 65535=; factor 4; offset 20= x3; offset 21= x4; offset 5= x2
+commands:_gba_defence_opens_08093288,,6,13-70a3,1,0,6,14-1221,
+commands:_gba_store,0800CD7C,6,229-0739,1,2,6,229-0739,
+commands:_gba_officer_slot,08007AB4,3,6-09d3,0,1,3,7-19b7,
+commands:_gba_a_place,08006F7C,3,9-de1c,0,0,3,9-de1c,
+commands:_gba_a_byte,08006DC8,1,1-8883,0,0,1,1-8883,
+commands:_gba_a_half,080068E0,2,3-a8b9,0,0,2,3-a8b9,
+commands:_gba_a_word,080074AC,2,3-a3d6,0,0,2,3-a3d6,
+commands:_gba_a_put,08006F7C,1,3-fb50,0,0,1,3-fb50,
+commands:_gba_b_put,0800727C,1,1-866a,0,0,1,1-866a,
+commands:_gba_profile_08006728,,0,0,0,1,0,0,
+commands:_gba_profile_half,080082AC,2,20-9612,0,0,2,20-9612,
+commands:_gba_clear_next_08006854,,1,1-0d7c,0,0,3,9-fbd4,arg 080067C4 0*; arg 080067C4 2; arg 080067C4 65535*
+commands:_gba_next_08006880,,0,0,0,0,1,5-9724,const 0*
+commands:_gba_set_next_080068a4,,1,1-8883,0,0,3,11-05c7,arg 080067C4 0*; arg 080067C4 2*
+commands:_gba_set_officer_city_08006dfc,,1,1-7022,0,0,2,3-f80d,arg 080067C4 9*
+commands:_gba_store_terrain_layers_08047140,,4,197-01fb,1,0,4,197-01fb,
+commands:_gba_neighbor_byte_080aaacc,,4,7-39cd,0,0,4,8-53fa,
+commands:_gba_chance_08071468,,3,4-a494,0,1,3,7-e4d1,back 0*
+commands:_gba_banner_ratio_08071278,,9,9-9e01,2,4,9,13-6d63,
+commands:_gba_relist_0805c71c,,7,13-9f6d,2,0,9,29-7478,add 15; arg 0805A68C 12*; arg 0805A68C 2*
+commands:_gba_s32,08029880,2,213-6a51,0,1,2,213-6a51,
+commands:_gba_save_city_work_080414b0,,1,1-a4ce,0,0,1,1-a4ce,
+commands:_gba_rebuild_city_summary_0804140c,,5,12-e43d,0,0,5,13-4069,const 43*
+commands:_gba_capped_byte_080711d4,,0,0,0,1,0,0,
+commands:_gba_floor_byte_08071238,,1,1-73d3,0,2,1,1-73d3,
+commands:_gba_masked_value_080713a8,,1,2-6d92,0,0,1,6-900a,
+commands:_gba_set_city_view_080c0f04,,24,114-f5c1,3,2,24,116-0bf0,
+commands:_gba_chosen_neighbors_080ac36c,,2,2-64d0,0,0,2,2-64d0,
+commands:_gba_listed_neighbors_020109ca,08066680,1,2-0a76,0,0,1,2-0a76,
+commands:_gba_mode_force_080402a0,,2,2-9537,0,0,2,2-9537,
+commands:_gba_clear_city_flags56_080aa5a4,,2,4-19f4,0,0,2,7-18e0,
+commands:_gba_set_city_flags58_080aa638,,2,4-19f4,0,0,2,7-f06a,
+commands:_gba_clear_summary_row_0804139c,,1,2-efbc,0,0,1,2-efbc,
+commands:_gba_saved_city_work,0804140C,2,8-c2c5,0,1,2,8-c2c5,part +0:100
+commands:_gba_clear_neighbor_flags_080ab0dc,,3,7-e7fb,0,1,3,9-a867,
+commands:_gba_clear_force_flags_080ab1ac,,3,5-3a41,0,1,3,6-12ae,
+commands:_gba_city_human_080abc04,,2,2-0693,0,0,2,2-0693,
+commands:_gba_player_orders_city_080abc34,,2,3-6852,0,0,3,10-2f6f,back 0*; back 1*
+commands:_gba_city_delegated_080abc90,,3,4-b5f0,0,0,4,7-a674,back 0*; back 1*
+commands:_gba_attach_city_080abe00,,1,1-6eb3,0,0,2,6-5695,arg 080A8240 255*; offset -1
+commands:_gba_detach_city_080abe80,,6,7-56da,0,1,8,14-970d,arg 080A8240 255* x2
+commands:_gba_neutralize_city_080abf24,,13,18-f80c,0,0,13,24-adaf,const 2*
+commands:_gba_mode_list_head_0803ff10,,0,0,0,0,0,0,add 15
+commands:_gba_pull_list_0805c7f0,,11,12-c869,0,0,16,34-1f88,add 15; arg 0805A68C 12* x3; arg 0805A68C 2* x3; arg 0805A68C 65535* x2
+commands:_gba_mark_root_0805bdd0,,3,5-7d04,0,0,4,9-6cf6,arg 0805A68C 16*
+commands:_gba_append_class_0805a9d8,,3,4-d10d,0,0,6,19-c552,arg 0805A68C 12* x2; arg 0805A68C 65535*
+commands:_gba_relink_class_0805a924,,11,20-de44,1,0,12,26-316a,arg 0805A68C 12*
+commands:_gba_detach_member_0805ac1c,,9,18-aa59,1,0,11,28-5cb0,arg 0805A68C 14* x2; arg 0805A68C 14=; arg 0805A68C 65535*
+commands:_gba_reset_runtime_b_0805cd38,,8,14-5a94,0,0,27,83-7b66,arg 0805A68C 0* x3; arg 0805A68C 1*; arg 0805A68C 10*; arg 0805A68C 12*; arg 0805A68C 14*; arg 0805A68C 16*; arg 0805A68C 18*; arg 0805A68C 2* x6; arg 0805A68C 26*; arg 0805A68C 65535* x3; const 20*; const 21*; const 22*; const 24*
+commands:_gba_unlink_mode_0805aa40,,12,24-19fc,1,0,15,33-58bf,arg 0805A68C 12* x4; arg 0805A68C 65535*
+commands:_gba_pick_city_0808acd4,,27,52-16fb,10,1,28,55-35e8,const 7*
+commands:_gba_fallback_city_0808ae54,,3,8-c175,0,1,3,8-c175,
+commands:_gba_release_captive_0800ade8,,12,25-1c12,3,0,14,27-e567,arg 08007B58 112*; arg 08009B28 255*
+commands:_gba_scan_captives_0800af34,,3,3-90fa,0,0,3,4-07ad,
+commands:_gba_spy_grade_080c1048,,16,53-77fc,1,1,20,63-4e81,const 100*; const 130*; const 150*; const 50*; const 70*
+commands:_gba_transfer_city_080ac004,,11,12-d8e3,0,0,11,23-2bc1,
+commands:_gba_force_slot,,1,1-707d,0,1,2,2-b579,back 0*
+commands:_gba_force_place,080507C8,2,14-e92a,0,0,2,14-e92a,
+commands:_gba_force_byte,080063C8,1,6-75b9,0,0,1,6-75b9,
+commands:_gba_force_half,080507C8,2,149-c7eb,0,0,2,149-c7eb,
+commands:_gba_force_put,08010100,2,84-e242,0,0,2,84-e242,
+commands:_gba_ruler_place_08060a1c,,1,1-707d,0,0,1,1-707d,
+commands:_gba_add_relation_08060b68,,2,2-9cba,0,0,2,3-8eeb,
+commands:_gba_sub_relation_08060bb4,,1,1-cf78,0,0,1,1-cf78,
+commands:_gba_keys_held_080010cc,,0,0,0,0,0,0,mask 1023
+commands:_gba_key_poll_0807f5f0,,3,4-9669,0,0,3,4-9669,
+commands:_gba_key_ticks_0807f726,,8,18-0eee,0,0,8,18-0eee,
+commands:_gba_key_wait_0807f5f0,,1,9-dbb6,0,0,1,9-dbb6,const 1023
+commands:_gba_key_press_0807f7a0,,5,6-e7be,1,0,5,13-c983,
+commands:_gba_result_delay_0807f768,,3,3-12ed,0,0,3,3-12ed,
+commands:_gba_store_text_work_0201059c,08019730,1,9-8d70,0,0,1,9-8d70,
+commands:_gba_store_city_list_020109ca,08051B80,2,9-5636,0,0,2,9-5636,
+commands:_gba_city_list_020109ca,08014AE0,1,18-449d,0,0,1,18-449d,
+commands:_gba_show_080b1540,,2,2-5146,0,0,2,2-5146,const 21
+commands:_gba_ask_amount,,1,18-b681,0,1,1,18-b681,
+commands:_gba_class_order_0800b768,,5,37-e371,0,0,5,64-e0e5,const 10; const 11; const 12; const 3; const 4; const 5; const 6; const 7; const 8; const 9
+commands:_gba_list_value_080ad828,,13,47-f0f4,2,1,14,47-f0f4,add 18; const 10*; const 5*; equal 2; limit 9
+commands:_gba_list_sorted_080ad938,,8,97-2bba,0,0,8,109-c4e1,const 11=; const 9*; divisor 13=; factor 10=
+commands:_gba_list_columns_080adc04,,1,1-a47d,0,0,1,2-0b43,const 14*; const 9; equal -1
+commands:_gba_list_open_080af594,,11,575-adeb,0,0,14,938-2215,arg 080AD4B0 0*
+commands:gba_list_sort_080aec0c,,7,332-9011,1,0,7,332-9011,
+commands:_gba_list_store_020106a8,,9,1015-1e95,0,0,9,1276-8209,
+commands:_gba_list_turn_080ad518,,0,0,0,0,0,0,const 6
+commands:_gba_list_close_080ae62c,,10,879-c3f7,2,0,10,879-c3f7,
+commands:_gba_list_marked_080ae62c,,3,242-5b54,1,0,4,348-ed98,arg 080AE62C 65535*
+commands:_gba_pick_many,,5,1344-c305,0,0,5,1344-c305,
+commands:_gba_insert_masked_half_08071414,,0,0,0,4,0,0,add 0
+commands:_gba_human_force_scan_08070b9c,,5,9-807a,1,0,6,18-a0b1,const 21*
+commands:_gba_same_owner_080ac4e4,,8,10-adf3,1,0,9,20-2039,const 43*
+commands:_gba_force_list_0801a180,,15,1677-fdf4,4,1,15,1725-0641,
+commands:_gba_player_turn_0801a226,,3,7-7660,0,0,3,809-175d,
+commands:_gba_com_turn_0801a25c,,3,80-9759,0,0,3,80-9759,
+commands:_gba_score_table_0201c708,0800F800,2,248-44ec,0,0,2,248-44ec,part +0:43
+commands:_gba_value_row_0200e890,0800F800,2,259-d4f3,0,0,2,259-d4f3,factor 6
+commands:_gba_city_work_0800f800,,27,65-fb76,3,2,29,80-2afd,add 5 x2; const 43*; const 6*
+commands:_gba_city_category_0800fc0c,,12,75-5eea,1,0,13,198-eb36,clamp 3*; const 43*; factor 12; factor 43
+commands:_gba_dae8_0800dae8,,4,6-521a,0,2,4,6-521a,
+commands:_gba_norm_080d0680,,3,4-5de8,0,0,3,5-98ec,
+commands:_gba_norm_080d06b4,,3,4-5de8,0,0,3,5-98ec,
+commands:_gba_policy_layers_08228d34,080607BC,6,28-2fa9,0,1,7,29-848c,add 136482102; const 136482108; const 3*
+commands:_gba_policy_net_080607bc,,8,73-634b,0,1,8,73-634b,add 33619456; const 33619456
+commands:_gba_city_score_0800f2fc,,40,946-fa06,1,9,45,1042-601a,clamp 10*; const 15*; const 35*; factor 17
+commands:_gba_planner_0800ff0c,,13,250-406b,3,0,14,254-7652,const 43*
+commands:_gba_watch_view_0801a346,,7,738-a48a,3,0,8,790-4f84,
+commands:_gba_com_city_loop_0801a2b2,,12,606-9472,3,0,14,620-a45e,arg 080AC090 1*
+commands:_gba_player_command_0801a3f4,,5,206-d281,0,0,5,206-d281,
+commands:_gba_player_loop_0801a426,,3,88-ff79,1,0,3,88-ff79,
+commands:_gba_trait_share_08008728,,3,3-8bb2,0,0,3,3-8bb2,
+commands:_gba_trait_span_08008818,,3,3-5c92,0,2,3,3-5c92,
+commands:_gba_trait_span_080088cc,,3,3-5c92,0,2,3,3-5c92,
+commands:_gba_trait_08008538,,2,3-22a4,0,0,3,8-3948,arg 080713A8 28*; arg 080713A8 33667863*
+commands:_gba_open_owned_cities,0801558C,3,25-bf1f,1,0,3,25-bf1f,
+commands:_gba_neighbor_support_0800dfd0,,10,16-5ff1,1,1,11,23-36c7,clamp 3*
+commands:_gba_neighbor_threat_0800e0c8,,22,34-9626,2,3,24,36-4d8e,clamp 3000*
+commands:_gba_city_strength,08013C30,3,15-5bd4,0,1,3,17-7b65,
+commands:_gba_attack_score_08015694,,67,844-56c1,8,13,70,845-e131,add 3; clamp 100*
+commands:_gba_attack_threshold_08013080,,5,7-0353,0,2,5,7-0353,
+commands:_gba_choose_attack_08015c50,,14,28-627f,2,0,14,34-b1e7,
+commands:_gba_relief_score_08015360,,26,48-cb32,1,3,27,69-fc07,
+commands:_gba_choose_relief_0801558c,,8,16-b600,1,0,8,16-b600,
+commands:_gba_priority_foe_08062e5c,,4,4-c0c9,1,0,4,8-7a87,back 0*
+commands:_gba_attack_need_08013c30,,37,82-ce68,2,6,38,111-de71,
+commands:_gba_commit_attack,,20,98-2801,1,2,22,264-a615,
+commands:_gba_joined_foe,080136D0,5,20-f7be,1,0,5,124-a666,
+commands:_gba_profile_scale,08015E20,14,2372-0499,4,0,15,2628-f4c5,arg 08006728 28*
+commands:_gba_force_idle_0801a930,,4,4-890f,0,0,4,13-7042,
+commands:_gba_word_08,,0,0,0,1,0,0,
+commands:_gba_line_stamp,08062EA0,6,2707-87f1,1,0,6,2707-87f1,
+commands:_gba_tribe_about_0200e278,08015E20,6,8999-61d4,1,0,6,8999-61d4,
+commands:_gba_turn_banner_0806d138,,7,93-a95a,0,0,7,93-a95a,
+commands:_gba_break_by_attack_08096678,,12,18-e4b2,0,2,13,28-52cb,back 0*; back 1*
+commands:_gba_march_080969f0,,10,317-7224,0,0,11,349-ccd9,
+commands:_gba_form_army,080149C4,2,226-da07,1,0,2,226-da07,
+commands:_gba_raise_supplies_08012ea4,,15,49-eabe,3,0,15,52-3f6a,
+commands:_gba_take_empty_city_08015150,,32,1582-6b00,1,0,40,1793-81fb,arg 080B1540 65535*; const 52*; const 54*; const 56*; const 58*
+commands:_gba_launch_08014ec8,,28,396-3ae8,0,0,31,620-89ec,arg 08013EEC 0*; arg 08013EEC 3*; clamp 1000*
+commands:_gba_relief_notice_080932f0,,8,11-e348,1,0,8,13-3918,
+commands:_gba_partner_army_080149c4,,20,198-087f,1,0,20,346-4f7b,arg 0809686C 255*
+commands:_gba_player_partner_city_080978cc,,9,23-a234,1,0,9,50-c544,arg 080B8E10 5*
+commands:_gba_player_partner_08097ad4,,20,31-c158,2,0,20,43-28ce,arg 0809686C 255*
+commands:_gba_partner_answer_08097c34,,5,5-252e,1,0,5,5-252e,
+commands:_gba_ally_would_help_08014b6c,,12,15-2e9e,0,0,12,17-ae68,
+commands:_gba_ally_answer_08097f98,,22,140-7c88,1,0,24,571-85b0,arg 080B1540 65535*; arg 080B8E10 2*
+commands:_gba_ally_called_08014880,,13,19-ac4d,2,0,15,29-7786,arg 080B1540 65535* x2
+commands:_gba_joint_partners_0809e1a8,,8,19-f2fd,1,0,9,20-9709,const 21*
+commands:_gba_free_tribe_0800cc40,,14,40-6579,0,2,15,44-92ec,const 25*; const 9
+commands:_gba_open_talk,0800CD7C,18,2039-a124,5,0,18,2039-a124,
+commands:_gba_talk_0200ea94,08011744,1,12-9baf,0,0,1,12-9baf,
+commands:_gba_talk_put_0200ea94,0800CD7C,2,187-f5d7,0,0,2,187-f5d7,
+commands:_gba_talk_cap,0800CD7C,2,175-09e7,0,0,2,202-3a70,
+commands:_gba_talk_accepted,0800CF40,9,884-deee,4,0,9,2028-544a,
+commands:_gba_first_envoy_0800dbc8,,5,96-34d0,1,0,7,154-469b,arg 0800DBC8 1*; arg 0800DBC8 16*; arg 0800DBC8 18; arg 0800DBC8 3*
+commands:_gba_talk_refused,0800CF40,6,175-7a8e,1,0,6,211-9baf,
+commands:_gba_gift_0800cf40,,19,386-e6df,1,0,20,831-15af,arg 080A13C4 0*
+commands:_gba_alliance_0800d130,,35,734-f646,5,0,36,783-9301,arg 080B1540 65535*
+commands:_gba_talk_settle_0809d360,,2,3-9e56,1,0,3,20-9b2d,arg 0809D360 0*
+commands:_gba_joint_call_080145a0,,38,560-1f2a,5,0,39,889-f6e6,arg 08060978 54*
+commands:_gba_tribe_call_0800cd7c,,28,301-6fee,3,0,28,773-b28b,
+commands:_gba_foreign_neighbor_08010b08,,8,9-69ec,0,0,9,11-db65,const 6*
+commands:_gba_busy_08008eb0,,2,3-5713,0,0,2,4-930a,
+commands:_gba_free_again_08008ed4,,2,3-5713,0,0,2,4-930a,
+commands:_gba_waiting_months_08007cf4,,2,2-e9be,0,0,3,4-a595,const 8*
+commands:_gba_set_waiting_months_08007d24,,3,4-e00a,0,0,3,7-06a8,arg 0800680C 2*; arg 0800680C 8*
+commands:_gba_wound_08007d5c,,1,1-13f4,0,0,2,2-42f8,const 8*
+commands:_gba_set_wound_08007d8c,,3,4-e00a,0,0,3,7-06a8,arg 0800680C 2*; arg 0800680C 8*
+commands:_gba_merit_08007e4c,,1,1-0d7c,0,0,2,2-c965,arg 0800680C 6*
+commands:_gba_add_merit_08007eac,,2,2-443d,0,0,3,4-88d5,arg 0800680C 6* x2; arg 080711D4 250
+commands:_gba_speech_08007fcc,,2,2-e9be,0,0,2,3-618c,
+commands:_gba_set_speech_08007ffc,,2,3-c4a8,0,0,3,7-06a8,arg 080067C4 16*; arg 080067C4 2*
+commands:_gba_profile_ring_08008200,,3,5-8383,0,0,3,5-8383,
+commands:_gba_family_0800827c,,2,2-6d24,0,0,2,2-6d24,
+commands:_gba_parent_key_080082d0,,1,1-3c28,0,0,2,2-0cbe,arg 08006728 22*
+commands:_gba_trait_byte,080082F4,2,2-6a26,0,0,2,2-6a26,
+commands:_gba_trait_share_080087dc,,3,3-8bb2,0,2,3,3-8bb2,
+commands:_gba_trait_share_08008890,,3,3-8bb2,0,2,3,3-8bb2,
+commands:_gba_is_woman_08008944,,3,4-c8d5,0,0,5,12-8880,arg 08006728 28*; back 1*
+commands:_gba_is_ageless_080089cc,,3,3-a647,0,0,3,7-6758,case 57791; case 57998; case 58142; case 58415; case 64527
+commands:_gba_age_08008a30,,6,12-2628,0,3,6,13-b1aa,arg 08062EA0 33633541*; const 189 x2; const 194 x2; const 201 x2; const 208 x2; const 221 x2; const 235 x2
+commands:_gba_fresh_unit_record_08008b34,,1,2-4d97,0,0,3,43-5c5c,arg 0800680C 0*; arg 0800680C 28*
+commands:_gba_has_acted_08008e84,,2,3-5713,0,0,2,4-930a,
+commands:_gba_month_of_service_08008fa4,,8,8-cd92,0,0,8,9-fcd3,
+commands:_gba_is_ruler_08009040,,2,3-cc94,0,1,2,5-4695,back 0*
+commands:_gba_human_officer_08009070,,3,4-2194,0,0,3,5-015c,
+commands:_gba_no_kinship_02013500,08009120,1,2-5a1b,0,0,1,2-5a1b,
+commands:_gba_recruit_abroad_08010ba4,,38,46-58af,5,0,39,84-7d63,clamp 1000*
+commands:_gba_candidates_020106a8,0800BE30,2,42-3499,1,0,2,42-3499,
+commands:_gba_shown_candidates_020106a8,,5,395-5922,0,0,5,552-4f50,
+commands:_gba_ranked,0800BE30,3,53-574b,1,0,3,53-574b,
+commands:_gba_sort_by_0800bef4,,2,38-0e19,0,0,2,38-0e19,
+commands:_gba_best_candidate_0800bef4,,1,113-b85f,0,0,1,113-b85f,
+commands:_gba_rumor_skill_0800b439,,3,3-493b,0,0,3,3-493b,const 0
+commands:_gba_arson_skill_0800b489,,3,10-49e6,0,0,3,10-49e6,
+commands:_gba_intel_0800b569,,1,1-8ea1,0,0,1,1-8ea1,
+commands:_gba_politics_0800b591,,1,1-8ea1,0,0,1,1-8ea1,
+commands:_gba_loyalty_0800b5b9,,1,1-8ea1,0,0,1,1-8ea1,
+commands:_gba_near_envoys_0800c64c,,10,15-ec1a,0,0,10,23-7e0b,
+commands:_gba_firm,080A3404,5,41-ec5c,1,0,5,41-ec5c,arg 08007AB4 264
+commands:_gba_kin_of_ruler_08009120,,1,6-c01f,1,0,1,6-c01f,
+commands:_gba_wavering_0800c50c,,6,17-9d18,2,0,7,22-aed4,const 94*
+commands:_gba_betray_target_0800c5e0,,9,17-b4c1,1,0,10,21-4c9b,arg 0800A7D0 0*; arg 0800A7D0 16*; arg 0800BEF4 1
+commands:_gba_estranged_0800c7f4,,8,18-055c,2,0,9,23-e9da,back 0*; const 99
+commands:_gba_scheme_margin_080a29c8,,3,3-da4d,0,0,3,3-da4d,
+commands:_gba_scheme_support_080a32fc,,13,16-4e18,2,1,14,23-f456,arg 0800A7D0 0*; arg 0800A7D0 16*
+commands:_gba_ambush_chance_080a3404,,15,63-de6b,1,0,15,80-ba02,const 99
+commands:_gba_betray_chance_080a3808,,10,23-a210,0,0,11,34-7ab8,const 94*
+commands:_gba_rumor_chance_080a3c98,,15,46-b4d5,1,0,15,46-b4d5,equal 1=
+commands:_gba_arson_chance_080a4870,,9,33-4171,1,0,9,33-4171,
+commands:_gba_scheme_city_0201c448,080A3068,1,2-888f,0,0,1,2-888f,
+commands:_gba_scheme_message,080A3068,2,6-713d,0,0,2,6-713d,
+commands:_gba_scheme_reply_080a2c84,,6,109-7b87,1,0,6,123-fe4e,
+commands:_gba_adviser_asks_080a2b14,,16,56-79cf,2,0,16,78-2b2c,
+commands:_gba_unnamed_half_02023b80,,3,1645-5ef9,0,0,3,1645-5ef9,
+commands:_gba_spread_rumor_080a3e64,,86,1229-1724,8,1,89,1264-297b,const 25* x2; const 27* x2; limit 4 x2
+commands:_gba_betray_080a396c,,23,38-3eb8,2,0,23,145-431a,
+commands:_gba_estrange_080a3594,,20,36-aa7b,2,0,20,126-243e,
+commands:_gba_arson_080a49c0,,54,382-b9c7,4,0,57,566-c6f6,equal 20
+commands:_gba_plant_mole_080a3068,,48,93-269e,5,0,48,145-2348,
+commands:_gba_rumor_first,0800C71C,9,289-840e,1,0,9,902-3bad,
+commands:_gba_betray_call_0800c71c,,5,168-61e7,2,0,5,168-61e7,
+commands:_gba_estrange_call_0800c8c8,,12,73-a49a,2,0,12,188-b116,
+commands:_gba_rumor_call_0800c9c4,,11,23-5fdf,1,0,13,28-aa14,arg 080A3E64 1*; arg 080A3E64 2*
+commands:_gba_arson_call_0800ca64,,11,23-73bc,1,0,11,31-bdd4,
+commands:_gba_mole_call_0800c4cc,,9,9-aa8d,1,0,9,13-5d00,
+commands:_gba_scheme_slots_0800d430,,83,406-dbf7,15,0,84,418-6380,const 19; const 23; const 24; const 25; equal 7; part 2:4
+commands:_gba_pick_scheme_0800d9ac,,2,4-dfe0,1,0,2,5-aa99,
+commands:_gba_strategy_08015f74,,79,2040-5ad9,18,0,82,2236-3dac,arg 0800D130 1*; arg 0800D130 3*
+commands:_gba_attack_target_lost,,7,30-c368,0,0,7,3277-5b25,
+commands:_gba_break_penalty_0809f850,,14,79-cac4,1,2,14,84-474b,const 31*
+commands:_gba_profile_prefix_08015e20,,17,3780-a46a,0,0,18,4898-dedc,
+commands:_gba_unit_flags_0805b95c,,1,1-7a62,0,0,3,6-b4e3,arg 0805A68C 2*; arg 0805A68C 26* x2
+commands:_gba_on_map_0805bd98,,4,7-383c,1,0,5,9-b99b,arg 0805A68C 16*; arg 0805A68C 26*
+commands:_gba_unit_mode_0805bc24,,4,5-cd23,0,1,5,6-6e53,arg 0805A68C 26*
+commands:_gba_put_unit_mode_0805bc70,,2,5-b8da,0,0,4,10-a631,arg 0805A68C 26* x2
+commands:_gba_members,08040BC0,2,3-9a0e,0,0,2,3-9a0e,
+commands:_gba_leads_unit_0805a708,,1,2-b83c,0,0,2,3-aa6d,arg 0805A68C 16*
+commands:_gba_battle_head_0803fe9c,,3,5-8383,0,0,3,5-8383,
+commands:_gba_battle_ring,0802B3B8,2,2-28e3,0,0,2,2-28e3,
+commands:_gba_leave_unit,0805EA54,3,5-5cb4,0,0,3,5-5cb4,
+commands:_gba_battle_put_0200f450,08005B9C,1,3-cee1,0,0,1,3-cee1,
+commands:_gba_battle_byte_0200f450,0803D800,1,2-3f42,0,0,1,2-3f42,
+commands:_gba_battle_side_0803ff80,,2,2-4777,0,0,2,4-363f,back 0*
+commands:_gba_battle_supply,08022B60,7,3406-fffb,2,0,7,3446-ddd8,equal 42
+commands:_gba_battle_supply_put_0803d800,,5,329-bc62,2,1,8,331-7542,const 18*; const 20*; const 7*; equal 42
+commands:_gba_troops_home_0805e820,,22,136-6c9f,4,1,25,225-b152,arg 0805A68C 0*; arg 0805A68C 18* x2; arg 0805A68C 2*; arg 0805A68C 20*; const 3*; shift 8
+commands:_gba_unit_home_0805ea54,,23,141-bad1,1,0,27,550-a0e1,arg 0805A68C 10*; arg 0805A68C 26*; arg 0805A68C 65535*
+commands:_gba_unit_home_0805ea54.bring,,2,2-1638,0,0,2,544-0b6c,
+commands:_gba_unit_lost_0805ed9c,,5,6-4255,0,0,5,6-4255,
+commands:_gba_unit_melts_0808b020,,1,1-b807,0,0,1,1-b807,
+commands:_gba_ring_power_080719d8,,10,39-a882,0,5,11,42-2780,arg 0805A68C 18*; arg 0805A68C 20*; shift 8
+commands:_gba_ring_troops_080718a0,,1,2-1af6,0,0,2,3-b986,arg 0805A68C 18*
+commands:_gba_auto_losses_0807171c,,26,156-b2d1,1,1,28,180-c473,arg 0805A68C 0*; arg 0805A68C 18* x2; arg 0805A68C 2* x2; arg 0805A68C 20; const 5
+commands:_gba_auto_rounds_08071e84,,53,375-26e3,5,0,59,866-f31f,arg 08071500 1* x2; arg 080718A0 0* x2; arg 080718A0 1*; arg 080718A0 2*; arg 080718A0 3* x2; arg 080718A0 4*; arg 080718A0 5*
+commands:_gba_escapes_080721e8,,23,50-d0ac,4,1,25,57-9ae5,arg 0805A68C 18*; arg 0805A68C 20*
+commands:_gba_ring_flees_08072340,,36,61-8e86,5,0,36,69-c6a3,clamp 0*; offset -1
+commands:_gba_auto_battle_080726bc,,20,721-c6e3,2,0,28,840-7d42,arg 08071500 1* x2; arg 08071E84 4*; arg 08071E84 8*
+commands:_gba_battle_result_0808da40,,13,18-e9a6,2,0,15,20-0193,const 5*; const 7*; factor 6
+commands:_gba_spoils_0808ab1c,,39,1118-9443,2,0,44,1285-9668,const 12*; const 14*; const 22*; const 24*; const 26*; const 28*
+commands:_gba_garrison_taken_0808b7c4,,7,7-a68a,1,0,8,8-f5ea,const 5*
+commands:_gba_rejoin_0805ed5c,,4,4-5f37,0,0,4,5-6fa1,
+commands:_gba_goes_home_0808b064,,13,23-e472,2,0,13,29-305b,
+commands:_gba_ring_home_0808b19c,,9,13-c3e3,1,0,9,13-c3e3,
+commands:_gba_winner_enters_0808b43c,,16,48-74cc,5,0,19,65-6197,const 12*; const 14*; const 5*
+commands:_gba_allies_leave_0808b2c4,,13,59-f7ba,3,0,13,59-f7ba,add 15
+commands:_gba_sort_out_0808b6cc,,18,31-a52d,2,0,19,32-1316,add 3=; const 5*
+commands:_gba_result_line_0808b864,,7,207-4d78,2,0,8,239-7725,arg 080B1540 65535*
+commands:_gba_joins_captor_0808bb48,,10,10-484e,0,0,10,20-b86d,const 255*
+commands:_gba_let_go_0808bbdc,,4,4-349b,1,0,4,4-349b,
+commands:_gba_locked_up_0808bc2c,,22,23-cd62,2,0,22,37-fca6,
+commands:_gba_would_serve_0808bd3c,,15,25-49f7,3,0,16,31-d431,clamp 0*
+commands:_gba_prisoner_fate_0808c2c4,,12,33-1a66,1,0,13,89-4923,clamp 100*
+commands:_gba_prisoner_sentence,0808CD5C,15,1573-92fa,4,0,16,2761-1765,
+commands:_gba_taken_list_0808ccec,,1,1-707d,0,0,1,1-707d,
+commands:_gba_prisoners_0808cd5c,,37,109-4000,7,0,38,140-4e0b,
+commands:_gba_prisoner_line_0808beec,,8,11-b969,0,0,8,68-5cd4,
+commands:_gba_dossier_lines_080c26a0,,3,1357-9df9,0,0,4,1607-8a0f,arg 080C26A0 5*
+commands:_gba_prisoner_asked_0808c190,,17,361-2d43,1,0,18,391-36a3,const 19*; const 21; const 25; const 26; const 27; const 29; const 30; const 31*; const 34; const 7*; const 9
+commands:_gba_treasures_seized_0808ba3c,,3,38-6c78,1,0,4,48-0323,arg 080B1540 65535*
+commands:_gba_force_lives_on_0808c62c,,10,12-0a0c,1,0,11,14-9824,const 43*
+commands:_gba_helpers_disband_0808c4fc,,24,236-7ea6,1,0,25,255-54cd,add 15 x2; const 43*; part 18:2 x2
+commands:_gba_ruler_wanders_0808c804,,15,23-df6d,0,0,18,55-a563,arg 08060978 0*; arg 08060978 10; arg 08060978 44*; const 21*
+commands:_gba_ruler_freed_0808c8b0,,6,9-3fe0,0,0,7,32-bd06,arg 080B1540 65535* x2
+commands:_gba_ruler_fate_0808ca00,,17,542-bf01,3,1,17,566-9531,
+commands:_gba_ruler_asked_0808cab2,,37,361-a6aa,5,1,40,784-3fef,arg 0808BEEC 3*; const 19*; const 21; const 25; const 26; const 27; const 29; const 30; const 31*; const 34; const 7*; const 9
+commands:_gba_ruler_beheaded_0808c798,,8,9-6146,1,0,8,13-caee,
+commands:_gba_ally_thanked_0808d6b8,,33,171-c72b,9,0,44,272-cf7d,arg 08060978 255* x2; arg 08060978 38* x2; arg 08060978 54* x2; arg 080B1540 65535*; clamp 0*; limit 9
+commands:_gba_promise_paid_0808d2dc,,9,59-10a4,1,0,10,77-cf79,arg 080B1540 65535*
+commands:_gba_after_battle_0808db50,,18,265-e2dd,1,0,21,295-4e84,mask 63
+commands:_gba_member_joins_0805ab90,,5,8-ab10,1,0,10,23-04af,arg 0805A68C 14* x2; arg 0805A68C 2* x2; arg 0805A68C 65535*; offset -1
+commands:_gba_member_leads_0805d044,,27,215-dd66,1,0,39,343-f8ee,arg 0805A68C 16* x4; arg 0805A68C 2* x3; arg 0805A68C 26*; const 10*; const 18*; const 20*; const 22*; const 24*; mask 200
+commands:_gba_heir_commands_080651d8,,15,25-12d8,0,0,16,34-fda6,const 43*
+commands:_gba_battle_watched_0801903c,,3,9-2612,2,0,4,10-c757,const 6*
+commands:_gba_com_battle_08019fe4,,9,1106-bf15,0,0,9,1107-dc42,
+commands:_gba_nested_turn_08019fa8,,17,125-cd3a,1,0,17,134-bf6b,
+commands:_gba_force_city_08062344,,8,8-133b,1,1,8,10-499a,
+commands:_gba_selector_accepts_0800a5cc,,23,66-1900,0,0,24,70-7ef1,const 3; const 3*
+commands:_gba_write_candidate_half_020106a8,08005B9C,2,1045-57c0,0,1,2,1045-57c0,
+commands:_gba_read_candidate_half_020106a8,0800C4CC,2,96-2f8b,0,0,2,96-2f8b,
+commands:_gba_sort_candidates_0800be30,,1,39-b17d,0,0,1,39-b17d,
+commands:_gba_city_append_0801aa80,,19,25-5061,4,1,19,26-ff5f,
+commands:_gba_finalize_candidates_0800db3c,,8,20-5d17,1,6,9,33-8321,const 65535*
+commands:_gba_candidate_builder_0800dbc8,,5,7-ff1e,0,0,5,8-ef7a,
+commands:_gba_prisoner_forces_0809ec70,,9,25-91d8,2,0,10,26-59df,const 21*
+commands:_gba_prisoner_force_080117e4,,5,8-af2d,1,0,5,9-2525,
+commands:_gba_scan_chance,,8,35-30e9,0,0,10,57-d3b6,back 10*; back 50*; back 90*
+commands:_gba_scan_cities,080106BC,9,200-4848,0,0,9,200-4848,add 9
+commands:_gba_recruit_scan_080109b0,,1,1-dc85,0,0,1,1-dc85,
+commands:_gba_search_scan_080106bc,,1,1-dc85,0,0,1,1-dc85,
+commands:_gba_search_helper_0801055c,,24,39-b874,2,0,25,57-9fd9,
+commands:_gba_profile_scale_080085c0,,3,3-8bb2,0,2,3,3-8bb2,
+commands:_gba_profile_range_080085fc,,3,3-5c92,0,2,3,3-5c92,
+commands:_gba_write_candidate_ids_020106a8,08005B9C,2,235-a207,0,0,2,235-a207,
+commands:_gba_store_score_work_0200df44,0806534C,2,1532-e410,0,1,2,1532-e410,
+commands:_gba_sort_ids_0800be30,,1,1-94d0,0,0,1,1-94d0,
+commands:_gba_predicate_0800c158,,8,10-a718,0,0,9,12-5f05,back 0*; back 0= x2; back 1*
+commands:_gba_predicate_0800c1ac,,5,6-91e2,0,0,6,8-ddc7,back 0*; back 0=; back 1*
+commands:_gba_predicate_0800c1f0,,7,7-80fb,0,1,8,9-908c,back 0*; back 0=; back 1*
+commands:_gba_officer_balance_080103b4,,50,56-90b5,5,1,51,73-8060,back 0*; back 1* x3; const 9*
+commands:_gba_item_picker_08010d40,,9,48-7a25,1,0,11,58-e72c,const 0*; const 32*; const 4*; const 5*; const 65535 x3; equal 65535
+commands:_gba_item_group_held,08010ED8,11,266-77e5,0,0,11,309-04e0,
+commands:_gba_item_target_08010ed8,,41,237-6338,5,2,42,275-0126,
+commands:_gba_item_transfer_0805faf8,,9,9-9ece,2,2,9,12-72c8,
+commands:_gba_force_balance_0801115c,,11,13-5d76,1,0,11,18-a250,
+commands:_gba_city_candidates_080111e8,,17,30-fe4d,1,0,17,64-370d,
+commands:_gba_gold_available_0800f244,,3,4-2ee4,0,0,4,5-060b,arg 0800E828 0*
+commands:_gba_city_balance_080113c0,,29,69-b441,3,4,29,76-c5bb,
+commands:_gba_balance_08011568,,15,21-648e,1,0,16,22-897a,
+commands:_gba_candidate_score_0800b1e4,,6,12-cdfe,0,1,6,16-ada9,
+commands:_gba_city_idle_0801a8d0,,5,9-a1ae,1,1,5,13-de2e,
+commands:_gba_city_planner_08018798,,22,567-c4f2,2,0,22,953-8b9e,
+commands:_gba_attr_sum_0800ad5c,,1,1-75cd,0,1,1,1-75cd,
+commands:_gba_marker_fill_0806af04,,0,0,0,1,0,0,
+commands:_gba_timed_task_0801c87c,,7,9-2449,0,1,7,10-00eb,
+commands:_gba_delegate_apply_080947f4,,5,6-87fd,1,0,5,9-3bd4,
+commands:_gba_may_train_08098cd0,,10,17-dad7,3,0,11,46-4615,arg 0800AA24 4*; arg 0800AA24 528*
+commands:_gba_sanzoku_task_08017ac4,,41,74-07a7,1,4,41,92-1a7e,
+commands:_gba_sanzoku_stage_08018c5c,,27,252-a742,1,0,27,505-ecac,
+commands:_gba_may_manufacture_08098d68,,13,23-c052,2,0,14,55-91fc,arg 0800AA24 5*; arg 0800AA24 528*
+commands:_gba_weapons_to_buy,,17,189-19e2,3,1,17,199-b5fb,
+commands:_gba_weapon_supply_08017308,,21,493-2b05,0,3,22,594-0cd9,const 3* x2; const 3=
+commands:_gba_com_manufacture_08017670,,32,484-eb57,2,3,34,489-661e,const 10 x2; const 101*
+commands:_gba_manufacture_weapon_stage_08018d5c,,19,54-73db,2,0,19,91-795b,
+commands:_gba_final_delegate_stage_08018e2a,,13,14-95d6,1,0,13,21-faab,
+commands:_gba_gold_target_080164d8,,22,32-3012,1,5,23,41-0a02,arg 080CBB6C 2*
+commands:_gba_food_target_08016694,,26,34-79eb,0,5,27,43-08a1,
+commands:_gba_scale_amount_08016ad0,,4,23-ee61,0,2,4,160-e31c,
+commands:_gba_market_stock,08016AD0,5,64-c9d1,2,0,5,125-1394,
+commands:_gba_market_targets,08016AD0,8,36-910d,0,0,8,36-910d,
+commands:_gba_food_branch_08016ad0,,30,129-0a7c,0,2,31,268-ac21,arg 08070CE4 45*
+commands:_gba_market_price,08016AD0,3,45-07d2,1,0,3,46-8f46,
+commands:_gba_grain_sale_08016df4,,26,128-7efc,0,1,28,274-de32,arg 08070CE4 44*; mask 32768
+commands:_gba_u16_saturating_add_08071544,,0,0,0,2,1,2-d0be,back 65535*; limit 65536
+commands:_gba_policy_score_0800b3d4,,4,4-b00e,0,1,4,4-b00e,
+commands:_gba_policy_monthly_cost_0801d934,,9,72-d157,0,2,9,74-e7b6,add 25; arg 08008B60 3*
+commands:_gba_city_policy_080180d8,,61,536-5996,5,1,70,559-ce46,add 25; arg 0800A7D0 0*; arg 0800A7D0 16*; arg 080164D8 16*; clamp 1000*; const 199 x3; const 29*; const 99
+commands:_gba_food_loyalty_08017d30,,49,134-6ea8,1,5,50,200-7f63,
+commands:_gba_conscript_amount_08018896,,32,622-cec5,2,3,33,1113-6d75,
+commands:_gba_may_conscript_08098b84,,14,68-d3cf,2,0,14,89-3ea9,back 1*; offset -1
+commands:_gba_conscript_apply_080942d4,,25,50-39f2,0,0,26,76-9aea,
+commands:_gba_conscript_branch_08018a70,,29,669-58be,2,3,30,901-1b59,
+commands:_gba_area_match_0801b194,,9,13-9422,3,1,10,23-1f46,arg 08007518 2*; arg 08007518 4*
+commands:_gba_city_members,,9,49-2242,1,1,9,57-97d9,
+commands:_gba_city_selector_ids_0800a7d0,,1,1-c2b6,0,0,1,1-c2b6,
+commands:_gba_area_officer_0801b220,,13,29-6e30,4,0,15,80-6150,arg 0800A7D0 512*; arg 080AC090 1*; back 65535*; const 43*
+commands:_gba_masked_store_08071354,,0,0,0,4,0,0,
+commands:_gba_random_officer_08010814,,16,16-9207,2,4,18,27-31bd,arg 0800A7D0 0* x2; arg 0800A7D0 128*; arg 0800A7D0 15*; arg 0800A7D0 64*
+commands:_gba_city_candidate_builder_0800dc88,,2,2-6ab9,0,0,2,2-6ab9,const 0
+commands:_gba_same_family_08009120,,3,4-facd,0,0,4,7-21bf,back 0*; back 1*
+commands:_gba_same_father_0800921c,,6,7-3f38,1,0,6,10-d7fc,
+commands:_gba_father_and_child_08009288,,8,11-cb8e,1,2,8,14-e511,
+commands:_gba_head_half,080092FC,1,90-1ab5,0,0,1,90-1ab5,
+commands:_gba_put_head_half,080092FC,1,90-1ab5,0,0,1,90-1ab5,
+commands:_gba_link_080092fc,,8,14-97aa,1,1,8,16-720a,
+commands:_gba_unlink_080093c8,,10,12-af12,0,1,10,13-3759,
+commands:_gba_new_governor_0800947c,,19,23-4651,1,1,19,34-8e0f,
+commands:_gba_find_role_08009590,,6,13-0ac8,1,0,6,13-0ac8,
+commands:_gba_drop_policy,,12,144-c980,1,0,12,163-65f7,
+commands:_gba_leave_city_08009640,,15,22-1b5d,1,1,15,83-41e5,
+commands:_gba_leave_posts_080097ac,,10,15-efaf,0,1,10,51-8d1a,
+commands:_gba_give_up_empty_city_080098d0,,5,5-ecba,1,0,5,5-ecba,
+commands:_gba_enter_city_08009924,,41,43-d5c3,10,1,41,47-240f,
+commands:_gba_leave_free_list_08009af8,,2,2-5771,0,0,2,2-5771,
+commands:_gba_enter_free_list_08009b28,,9,10-a85c,0,0,9,13-05f3,
+commands:_gba_leave_hidden_list_08009b8c,,2,2-5771,0,0,2,2-5771,
+commands:_gba_enter_hidden_list_08009bbc,,6,6-1a92,0,0,6,8-b602,
+commands:_gba_leave_prison_08009c04,,4,5-3481,0,0,4,6-7b84,
+commands:_gba_enter_prison_08009c44,,7,9-2146,0,0,7,11-237c,
+commands:_gba_leave_journey_08009ca0,,3,3-265b,0,0,3,3-265b,
+commands:_gba_enter_journey_08009cd0,,5,6-1ee1,0,0,5,7-3a43,
+commands:_gba_join_wanderers_08009d14,,5,5-46fa,0,0,5,5-46fa,
+commands:_gba_leave_wanderers_08009d64,,2,2-5771,0,0,2,2-5771,
+commands:_gba_move_officer_08009d94,,11,11-a33a,1,0,11,11-a33a,
+commands:_gba_officer_goes_free_08009e44,,4,4-3ed9,0,0,4,4-3ed9,
+commands:_gba_filter_0800bfb4,,5,5-d219,0,0,6,8-60e0,back 0*; back 0=; back 1*
+commands:_gba_hard_fail_0809a398,,39,45-14f7,3,0,39,57-dc34,back 0*; back 0= x4; back 1* x3; back 1= x3
+commands:_gba_score_08099f5c,,22,125-3532,3,7,22,162-98a7,
+commands:_gba_recruit_resolve_0809a560,,19,24-b8f5,1,0,19,37-1a1f,
+commands:_gba_recruit_helper_080108dc,,21,27-51a9,2,0,22,38-d8ee,arg 0800A2AC 1*; arg 0800A2AC 3*
+commands:_gba_prisoner_return_08011838,,10,446-dc1c,2,0,10,682-3179,
+commands:_gba_force_orders_08011be8,,8,8-8985,0,0,8,8-8985,
+commands:_gba_any_prisoner,080116A4,3,5-5015,0,0,3,9-6ccd,
+commands:_gba_any_captive_08011744,,1,12-9baf,0,0,1,31-c683,
+commands:_gba_ask_captive_back_08011888,,46,2638-541e,5,1,48,3186-cc01,
+commands:_gba_captive_goes,08011888,5,21-9caf,0,0,5,595-826f,
+commands:_gba_score_map_08011e28,,4,14-61a7,0,2,4,14-61a7,
+commands:_gba_resource_score_08011c54,,20,33-199c,1,18,20,44-669e,
+commands:_gba_city_transfer_scan_08012be8,,25,80-00f3,2,0,25,91-5f2c,
+commands:_gba_put_goods_0200ea94,08015150,40,2582-ec32,0,0,45,3274-142e,const 17*; const 27*
+commands:_gba_goods_0200ea94,08095D48,18,368-3fb6,0,0,18,368-3fb6,const 24; const 26; const 27
+commands:_gba_city_dispatch_08012968,,2,13-0d73,0,0,2,17-3fa8,
+commands:_gba_between_cities,,8,170-ef65,0,0,8,184-8834,
+commands:_gba_score_cities,08012BE8,4,254-2b20,0,1,4,257-2916,
+commands:_gba_city_buffer_sort_080ac954,,2,101-c8ed,0,0,2,101-c8ed,
+commands:_gba_city_scan_080129f8,,8,10-c5a6,0,0,8,10-c5a6,
+commands:_gba_city_metric,0801256C,3,261-256b,0,2,3,385-c39b,
+commands:_gba_move_score_0800b290,,6,19-5e11,0,1,6,19-5e11,factor 16; mask 61440
+commands:_gba_city_process_0801256c,,41,101-0cc1,3,2,41,186-ba9c,arg 0800BEF4 0*
+commands:_gba_turn_banner_0806db40,,4,7-87e9,0,0,4,18-725a,
+commands:_gba_level_half_08070f40,,5,8-2cd7,0,1,5,9-0567,back 255*
+commands:_gba_alliance_choice_08010150,,29,54-a16f,6,2,31,58-b6eb,arg 08060978 8*; const 21*; const 255
+commands:_gba_relation_scan_0801001c,,10,64-384e,1,1,11,70-54ce,const 21*
+commands:_gba_store_planner_target_08010100,,5,23-c5fa,0,0,7,54-595d,arg 08060978 255*; arg 08060978 8*; arg 08060978 9*
+commands:_gba_rank_080068e0,,9,17-bc56,1,0,10,20-1d95,const 18*
+commands:_gba_planner_gate_0800dcec,,8,10-7057,1,0,8,12-02b1,back 1*; back 1=
+commands:_gba_turn_tail_0801a42a,,13,27-0fde,2,1,13,27-0fde,
+commands:_gba_store_counter_byte_02013a7e,0801A65C,1,13-0c63,0,0,1,13-0c63,
+commands:_gba_selector_row_080c152c,,2,6-17d7,0,0,2,8-098b,
+commands:_gba_mark_byte_02013a84,0801A42A,1,7-1faf,0,0,1,7-1faf,
+commands:_gba_store_mark_byte_02013a84,0801A226,1,6-eea5,0,0,1,6-eea5,
+commands:_gba_work_clear_080c8afc_month,,6,58-7e36,1,0,6,58-7e36,add 33695262 x2; add 33695266
+commands:_gba_message_city_store_08077216,,2,96-6b7b,0,0,2,96-6b7b,
+commands:_gba_message_arg_halves,080765CC,2,11-b77b,0,0,2,11-b77b,part +0:10
+commands:_gba_message_text_080771f0,,3,372-ae6a,0,0,3,372-ae6a,part 1:2
+commands:_gba_message_arg_store_0807720c,,1,311-caf2,0,1,1,311-caf2,add 33633136; offset 10
+commands:_gba_visit_render_0807738c,,1,1-9617,0,0,1,1-9617,
+commands:_gba_visit_officer_name,0801D37C,1,1-8696,0,1,1,1-8696,
+commands:_gba_visit_score_half_0200e2d8,,3,12-7b55,0,0,3,12-7b55,
+commands:_gba_visit_npc_city,080A605C,1,3-e783,0,0,1,3-e783,
+commands:_gba_advice_speaker_080a6f38,,24,36-d513,9,0,24,44-ea24,
+commands:_gba_advice_policy_count_080a7144,,10,18-1bb6,1,0,11,21-ef6b,
+commands:_gba_advice_need_080a7204,,4,4-185f,0,2,4,4-185f,add 4294967296; factor 5=; limit 2147483648
+commands:_gba_advice_score_080a7250,,4,6-0991,0,2,4,6-0991,add 4294967296; limit 2147483648
+commands:_gba_advice_score_pos_080a72ac,,3,4-b98c,0,0,3,4-b98c,limit 0
+commands:_gba_advice_weak_city_080a7400,,7,7-3a35,1,0,7,10-c17a,back 0*
+commands:_gba_advice_best_need_city_080a72e4,,12,52-0273,1,0,12,57-e40e,
+commands:_gba_advice_validator_080a7110,,3,3-6b12,1,0,3,5-ae1f,back 0*
+commands:_gba_advice_validator_080a743c,,13,39-ab83,2,0,13,69-a8b4,
+commands:_gba_advice_validator_080a74d4,,7,13-803e,1,1,7,14-1875,back 0*
+commands:_gba_advice_validator_080a7534,,14,47-2df9,1,1,14,91-0f93,
+commands:_gba_advice_validator_080a7600,,2,2-300c,0,0,3,6-38db,back 0*; const 25*
+commands:_gba_advice_validator_080a7630,,2,2-300c,0,0,3,6-38db,back 0*; const 26*
+commands:_gba_advice_validator_080a7660,,2,2-300c,0,0,3,6-38db,back 0*; const 27*
+commands:_gba_advice_validator_080a7690,,2,2-300c,0,0,3,6-38db,back 0*; const 28*
+commands:_gba_advice_validator_080a76c0,,3,3-6b12,0,1,3,5-ae1f,back 0*
+commands:_gba_advice_fallback_080a76f0,,11,30-9fc0,0,1,13,123-139e,arg 0806212C 2*; arg 0806212C 32*
+commands:_gba_advice_fallback_080a779c,,3,3-3eed,0,0,3,7-cc6e,back 0*
+commands:_gba_advice_fallback_080a77cc,,7,15-2032,0,1,7,24-89c1,const 23
+commands:_gba_advice_internal_ok_080a7984,,3,15-6658,0,0,4,24-9e11,
+commands:_gba_advice_ready_city_080a79f8,,9,10-eaaa,1,0,9,14-d1cb,back 0*
+commands:_gba_advice_sort_cities_by_count,,7,89-eae5,0,0,7,200-60fc,
+commands:_gba_advice_fallback_080a7b88,,10,68-d57c,2,0,11,79-edad,back 0*
+commands:_gba_advice_fallback_080a7be8,,11,23-9a01,1,1,11,37-9ab1,back 0* x2
+commands:_gba_advice_fallback_080a7c3c,,6,6-3e03,0,0,6,10-6adf,back 0*
+commands:_gba_advice_fallback_080a7c80,,9,10-f48e,0,1,10,14-7fd2,back 0*; back 1*
+commands:_gba_advice_fallback_080a7cf4,,7,22-04c3,1,0,7,24-fc91,
+commands:_gba_advice_select_080a7d8c,,2,2-4224,1,0,2,2-4224,
+commands:_gba_advice_family_ready_080a6c80,,30,47-c5b6,3,0,30,84-2b9c,back 0*; const 16*
+commands:_gba_advice_sort_forces_080a659c,,8,24-b943,0,0,8,25-fa8f,
+commands:_gba_advice_family_080a667c,,14,19-b92f,5,0,14,20-7d36,
+commands:_gba_advice_family_080a6780,,14,19-b92f,5,0,14,20-7d36,
+commands:_gba_advice_force_soldiers_080a6884,,3,5-1d01,0,0,4,6-3912,clamp 65500*
+commands:_gba_advice_family_080a68ec,,24,78-d549,6,0,24,82-52bd,back 255*
+commands:_gba_advice_family_080a6d14,,10,31-7ca9,2,0,11,32-47a3,const 65535*
+commands:_gba_advice_show_080a7e38,,17,798-f247,4,0,19,815-c100,arg 080A6F38 3*; equal 255=
+commands:_gba_advice_command_080a80e4,,13,140-4c6d,2,0,14,193-37d9,arg 080A6F38 2*
+commands:_gba_visit_item_owner_0805f8a0,,2,3-d7e0,0,1,2,3-d7e0,factor 2
+commands:_gba_visit_item_name,0801C5A4,3,144-8d1a,0,3,3,144-8d1a,
+commands:_gba_visitor_says_08091160,,2,4-72ab,0,1,2,21-c644,
+commands:_gba_visit_handler_080a5a38,,21,57-7e85,3,2,24,87-41d9,back 1*; const 3*
+commands:_gba_visit_handler_080a5b94,,12,35-8684,3,5,13,45-3f76,arg 08091160 10020*
+commands:_gba_visit_handler_080a5cc8,,17,33-242b,2,4,18,53-2218,arg 08091160 10024*; arg 08091160 10025*; back 1*
+commands:_gba_visit_handler_080a5e70,,12,18-fe2a,2,2,12,28-35a9,arg 08091160 10026*; arg 08091160 10027*; back 1*
+commands:_gba_visit_handler_080a5f38,,10,20-6d45,1,2,11,43-569b,arg 08091160 10028*; back 1*; const 28*
+commands:_gba_visit_apply_080a5fe8,,5,12-4e11,1,0,5,12-4e11,back 0; const 0*; const 5; const 6; const 7
+commands:_gba_visit_item_kind_0805fc84,,11,11-c26d,0,0,15,22-859a,back 0*; back 1*; back 2*; back 255*; back 3*
+commands:_gba_visit_report_byte,0800D430,2,37-1055,0,0,2,37-1055,
+commands:_gba_store_visit_report,08090FDC,2,11-2f4a,0,0,2,11-2f4a,
+commands:_gba_visit_say_0807732c,,0,0,0,1,0,0,
+commands:_gba_visit_generic_h0_08090850,,12,21-2d94,2,0,12,23-fe5c,
+commands:_gba_visit_generic_h1_0809091c,,5,8-dc2c,1,1,7,12-cd93,arg 0807732C 10032*; const 31*
+commands:_gba_visit_generic_find_080909b0,,3,4-39e5,1,0,3,6-b1f1,
+commands:_gba_visit_generic_search_08090a0c,,13,21-8a40,2,0,13,25-150a,const 255; const 7*; factor 20=; factor 8
+commands:_gba_visit_generic_h23_08090b1c,,6,14-998d,2,0,6,14-998d,
+commands:_gba_visit_generic_score_08090c44,,8,8-ef52,0,2,8,9-3b3c,
+commands:_gba_visit_generic_h4_08090cc0,,6,6-a801,1,0,6,8-8275,arg 0807732C 10037*
+commands:_gba_visit_generic_h5_08090d18,,14,22-c878,3,1,15,24-7e8b,const 31*
+commands:_gba_visit_generic_flag_city_08090eb4,,4,4-6906,1,0,5,7-ae37,const 43*
+commands:_gba_visit_generic_h6_08090f04,,13,20-24b7,2,0,13,24-376b,arg 0807732C 10041*
+commands:_gba_visit_generic_h7_08090fdc,,9,18-15bf,0,0,11,23-b730,arg 0807732C 10044*
+commands:_gba_visit_generic_08091250,,0,0,0,0,2,92-a737,arg 08090B1C 0*; arg 08090B1C 1*; arg 08090B1C 10035; arg 08090B1C 10036; arg 08090B1C 70; arg 08090B1C 80
+commands:_gba_visit_command_080a605c,,37,1456-582c,6,5,38,1494-ad61,
+commands:_gba_visit_dispatch_080a8144,,1,1-71ce,0,0,1,1-71ce,const 0*; const 1; equal 0 x2
+commands:_gba_command_080ad060,,7,46-6da0,1,0,7,49-b34c,rest 10= x3
+commands:_gba_banner_080c81cc,,5,135-a9b6,1,0,5,141-7483,
+commands:_gba_force_officer_count,,6,47-272f,2,0,7,51-9963,const 401*
+commands:_gba_city_mark_080c860c,,10,122-4d5b,2,0,11,260-2751,const 46*
+commands:_gba_mark_work_080c8a94,,14,44-2e7f,3,0,14,44-2e7f,add 33695260; add 33695266 x2
+commands:_gba_clear_work_half4_08022620,,2,6829-fc90,0,0,2,6829-fc90,add 33695264
+commands:_gba_blocked_panel_080c87f0,,15,1010-41cd,0,0,15,1012-6531,
+commands:_gba_city_heads_080c7dc4,,5,7-549a,0,0,5,7-549a,
+commands:_gba_turn_city_page_080d0730,,5,9-a320,0,1,5,9-a320,add 33695260 x2
+commands:_gba_city_page_080c84d4,,17,94-c2ad,1,1,18,97-5b9c,const 22; const 25; const 31; const 36; const 38; const 40
+commands:_gba_menu_window_080c5e80,,2,27-bddf,0,0,2,27-bddf,const 1; equal 0
+commands:_gba_command_menu_08019658,,27,1878-289b,0,0,31,2108-5432,arg 080C5E80 33614548*; const 19*; const 21; const 23; const 25*; const 26; const 31*; const 34
+commands:_gba_command_reject_08019730,,7,91-cc0e,3,1,8,122-8f53,arg 0807F768 3*
+commands:_gba_map_city_picker_080190dc,,17,914-ca9d,3,0,17,934-1b26,
+commands:_gba_command_city_08019c80,,8,1842-2536,2,0,8,1842-2536,add 33695262
+commands:_gba_command_report_08019d04,,3,415-4a97,1,0,3,415-4a97,
+commands:_gba_command_choice_08019706,,16,136-eafb,5,0,16,145-1fea,
+commands:_gba_command_submenu_08019850,,8,66-3e5c,4,1,8,72-b0e1,equal 6=
+commands:gba_player_command_menu_resume,,2,1169-54b6,1,0,2,1169-54b6,
+commands:gba_player_command_loop_resume_08019c4e,,0,0,0,0,1,11-4df9,arg 08019706 9*; arg 08019DF4 130
+commands:_gba_store_current_city_020101b8,,0,0,0,1,0,0,
+commands:_gba_view_open_city_080623bc,,1,6-e6e3,0,1,1,6-e6e3,
+commands:_gba_home_city_080acd28,,10,32-00af,3,1,11,32-00af,
+commands:_gba_next_city_080acf70,,18,129-99b2,5,0,20,131-eaec,add 33695262; arg 080AC090 1*; arg 080B1540 65535*; const 43*
+commands:_gba_rest_080acd00,,1,7-14f1,0,0,1,9-efd2,
+commands:_gba_command_loop_enter_08019b4c,,7,1352-2062,1,0,7,1424-b07b,
+commands:_gba_command_loop_08019c4e,,4,28-45c0,2,0,4,28-45c0,
+commands:_gba_command_loop_08019edc,,1,121-fa8a,0,0,1,121-fa8a,
+commands:_gba_command_after_08019e78,,5,211-cd59,1,0,5,211-cd59,
+commands:_gba_command_leave_08019f8c,,1,1-8ea1,0,0,1,1-8ea1,const 0
+commands:_gba_turn_resume_08019f9e,,0,0,0,0,0,0,const 0 x3; equal 0 x3
+commands:_gba_first_city_08060a40,,1,1-707d,0,0,2,2-50b5,arg 08060978 2*
+commands:_GbaCouncil0808f630.__init__,,9,1532-b032,0,0,9,1532-b032,add 33669682; add 33669684; add 33669689
+commands:_GbaCouncil0808f630.speak,,2,5-88f3,0,0,3,276-6be7,
+commands:_GbaCouncil0808f630.view_0808e848,,11,28-a63a,0,0,12,32-4ae8,back 0*; back 1*; back 2* x2
+commands:_GbaCouncil0808f630.opinion_0808e94c,,4,171-3a9e,0,0,5,172-158d,const 3*
+commands:_gba_council_target_0808e2ac,,3,3-1888,1,1,3,4-5e68,
+commands:_gba_council_sources_0808f100,,9,11-68fc,2,0,9,13-c221,
+commands:_gba_council_possible_0808f480,,10,57-323b,2,0,10,73-9ba8,arg 0801AA80 0*; arg 0806212C 48*; limit 50 x2
+commands:_gba_council_proposer_0808dd44,,11,25-0efb,2,0,12,28-d0db,const 12*
+commands:_gba_council_seats_0808df64,,16,163-502d,2,0,16,168-28b4,
+commands:_gba_council_seats_0808df64.seat_0808de88,,5,10-7645,1,0,6,15-5c00,back 65535*
+commands:_gba_council_other_0808e14c,,14,28-0767,3,0,15,30-bba6,const 21*
+commands:_gba_council_open_0808e2f0,,20,137-0827,2,0,20,138-6dd3,factor 12
+commands:_gba_council_debate_0808ee58,,31,1052-4cbf,3,0,33,1058-4e5b,arg 080B1540 65535* x2
+commands:_gba_council_proposal_0808eef4,,26,1106-75e1,2,0,34,1210-6b79,arg 0807732C 12000*; arg 0807732C 12001*; arg 0807732C 12002*; arg 0807732C 12003*; arg 080B1540 65535*; back 2* x2; const 19*; const 21; const 23; const 26; const 34; const 5*
+commands:_gba_council_0808f630,,34,180-7f01,9,0,35,505-9ef3,back 2*
+commands:_gba_council_launch_0808f1d8,,32,993-4ae3,6,1,37,1063-7925,arg 0801ACE4 0* x3; arg 0801ACE4 1*; arg 08093388 0*; arg 08093388 1*; arg 080971F4 10*; arg 080971F4 3*; arg 080971F4 5*
+commands:_gba_council_envoy_0808f064,,6,136-e905,0,0,6,219-9bfd,arg 0801AA80 0*; const 255= x2
+commands:_gba_council_pact_0808f852,,5,72-befe,2,0,6,76-5f3b,arg 08019C4E 65534; arg 080B1540 65535*
+commands:_gba_command_loop_restart_08019bac,,11,536-be5d,4,0,12,552-025e,arg 08019C4E 65534*
+commands:_gba_command_menu_result_08019c4e,,2,632-cb67,1,0,2,632-cb67,
+commands:_gba_write_human_byte_0201351d,08018F74,1,7-2838,0,1,1,7-2838,
+commands:_gba_human_byte_0201351d,080615D0,1,3-db0e,0,0,1,3-db0e,
+commands:_gba_city_name_080aa960,,3,6-494e,0,1,3,6-494e,
+commands:_gba_city_name_shift_jis_080aa960,,0,0,0,1,0,0,
+commands:gba_crown_emperors_08086c8c,,7,11-2cf7,0,0,9,22-b24f,const 22*; const 35; const 5*; const 58; const 6; const 60; const 63; const 71
+commands:_gba_load_registered_people_0808428c,,17,78-3779,1,0,23,97-62f8,add 20; arg 080067C4 0* x2; arg 080067C4 12*; arg 080067C4 16*; arg 080067C4 18*; arg 080067C4 2* x2; arg 080067C4 4*; arg 08006FEC 100*; const 108*; const 401*
+commands:gba_bind_custom_profile_indices_080898ac,,6,61-6223,0,0,10,322-0a4f,arg 080067C4 18*; arg 080067C4 2*; const 401*
+commands:gba_count_registered_officers_080891e8,,7,9-4d1f,0,0,7,9-4d1f,
+commands:gba_registered_officers_appear_0808924c,,16,21-f527,1,0,20,48-8013,arg 080067C4 18*; arg 080067C4 2*; arg 080068A4 65535*
+commands:gba_status_clear_08089328,,5,7-58e7,1,0,6,9-e9c6,const 401*
+commands:gba_selector_refresh_080c1648,,2,2-7958,0,0,3,5-9e9b,const 21*
+commands:gba_new_game_resume_08089c9c,,4,81-c59f,0,0,5,83-914c,arg 0807F768 3*
+commands:_gba_command_dispatch_08019e3a,,6,271-10c4,2,1,6,276-0c0d,
+commands:_gba_domestic_command_080a1854,,21,1476-d5d0,3,1,22,1478-399d,arg 080AD4B0 0*
+commands:_gba_city_policy_load_0807822c,,5,42-30cb,0,0,6,44-56a1,
+commands:_gba_city_policy_editor_0807812c,,20,233-9d11,2,0,21,246-428e,arg 08077ACC 0*
+commands:_gba_city_policy_officer_candidates_080776f8,,4,9-467a,0,0,5,48-52d5,arg 0800A7D0 0*; arg 0800A7D0 16*
+commands:_gba_city_policy_officer_08077d5c,,12,232-7155,1,2,12,232-7155,
+commands:_gba_city_policy_dirty_080777dc,,11,38-87b1,0,0,11,42-376c,
+commands:_gba_city_policy_close_08077acc,,32,228-8a68,5,2,34,234-9d54,const 18*
+commands:_gba_city_policy_invest_08077c38,,16,485-6e4d,3,3,16,492-114b,
+commands:_gba_merchant_quota,080A1B9C,3,60-6182,1,0,3,74-e1ed,
+commands:_gba_merchant_quota_gate_080a1ab8,,5,14-ff9e,1,3,5,16-9735,
+commands:_gba_udiv_080cbfb0,,2,4-8ca2,0,0,2,7-70d2,
+commands:_gba_merchant_officer_picker,080A1E5C,14,2423-dcd2,1,0,14,2435-247f,
+commands:_gba_merchant_qty_080a1b2c,,6,121-56cf,0,2,7,153-cd5d,equal 65535
+commands:_gba_merchant_confirm,,7,760-1516,2,0,7,1998-8bd0,
+commands:_gba_merchant_sell_080a1b9c,,51,391-d167,10,7,52,480-674b,arg 080AABBC 76*
+commands:_gba_merchant_buy_080a1e5c,,54,403-4b36,11,8,55,499-1cc2,arg 080AABBC 78*
+commands:_gba_merchant_weapon_080a2170,,49,526-ef7c,9,8,51,584-9821,arg 080AABBC 82*; arg 080AABBC 84*
+commands:_gba_merchant_horse_080a255c,,49,361-52ad,9,7,50,475-0be5,arg 080AABBC 80*
+commands:_gba_merchant_dispatch_080a281c,,14,94-4b19,3,0,16,94-4b19,arg 080A2170 0*; arg 080A2170 1*; equal 1; equal 2; equal 3
+commands:_gba_strategy_dispatch_080a59c0,,1,60-5251,0,0,1,63-c1a7,
+commands:_gba_diplomacy_empty_0809df28,,6,20-d838,0,5,6,21-973d,
+commands:_gba_diplomacy_scratch_init,0809F71C,2,3-043a,0,0,2,3-043a,
+commands:_gba_diplomacy_force_picker_080afb44,,3,12-7b3e,1,0,4,12-7b3e,back 0*
+commands:_gba_diplomacy_listed_command_0809f71c,,5,154-2ee8,2,0,5,154-2ee8,
+commands:_gba_diplomacy_scratch_bytes,08011744,1,1-465a,0,0,1,1-465a,add 33614525
+commands:_gba_diplomacy_scene_08070298,,2,61-53e4,0,0,2,62-0fea,
+commands:_gba_alliance_continue_0809e08c,,4,15-e761,0,0,4,15-e761,
+commands:_gba_alliance_years_0809df74,,15,979-d633,3,2,16,981-4419,arg 0809DA84 0*
+commands:_gba_diplomacy_envoy_080a0c08,,10,93-699b,2,5,13,107-7301,arg 0801AA80 0*; arg 0801AA80 16*; arg 0801AA80 18*
+commands:_gba_diplomacy_envoy_0809da84,,31,1403-7e65,9,2,31,1403-7e65,offset 39
+commands:_gba_diplomacy_city_resources_0809d8f4,,9,485-8efe,0,0,9,488-f71e,
+commands:_gba_diplomacy_condition_max,080A02C0,11,59-0540,2,0,12,61-4536,back 50000*
+commands:_gba_diplomacy_clear_condition,0809DA84,6,160-21ff,0,0,6,160-21ff,
+commands:_gba_diplomacy_amount_prompt_0801ad30,,2,51-4af5,0,2,2,51-4af5,
+commands:_gba_diplomacy_selector_080a02c0,,50,1077-881f,10,16,51,1096-397d,add 34; arg 0805FBB8 255*; arg 080B1064 1*
+commands:_gba_diplomacy_negotiate,,17,2621-dee3,3,0,17,2652-5b4f,
+commands:_gba_diplomacy_payload_0809d168,,9,27-24a0,0,1,9,33-4c4e,limit 8 x2
+commands:_gba_diplomacy_success_payload_0809d360,,20,128-dc1d,1,0,23,148-a717,add 34; arg 08060978 2* x2; arg 08060978 38*; arg 08060978 40*
+commands:_GbaDiplomacyTalk0809d490.__init__,,13,2279-07cc,3,0,13,2279-07cc,
+commands:_GbaDiplomacyTalk0809d490.people_080b5738,,5,110-8991,2,0,5,110-8991,const 33693856
+commands:_GbaDiplomacyTalk0809d490._say,,8,978-8a36,0,0,8,1008-6507,
+commands:_GbaDiplomacyTalk0809d490.subject_080b550c,,18,852-d0cd,4,0,18,861-0181,
+commands:_GbaDiplomacyTalk0809d490._officer_asked_for_aid,,7,288-bd9e,2,0,7,288-bd9e,
+commands:_GbaDiplomacyTalk0809d490.target_080b59dc,,1,2-d29d,0,0,1,2-d29d,
+commands:_GbaDiplomacyTalk0809d490.adviser_080b5bac,,2,6-a002,1,0,2,6-a002,
+commands:_GbaDiplomacyTalk0809d490.terms_080b5e14,,15,502-ba67,4,0,15,502-ba67,add 34
+commands:_GbaDiplomacyTalk0809d490.aid_080b5d5c,,4,48-5aef,0,0,4,49-7cb2,
+commands:_gba_aid_judged_0809cdf8,,13,34-3a76,2,0,14,48-5f8d,const 12*; equal 1=
+commands:_gba_diplomacy_answer,,0,0,0,1,0,0,
+commands:_gba_diplomacy_bargain_080a12b4,,17,72-01d3,6,0,17,108-daac,
+commands:_gba_player_reply_0809cb98,,51,2639-c77e,9,0,57,2690-ddc4,arg 080A02C0 1*; const 19*; const 26; const 29; const 31*; const 34
+commands:_gba_player_report_0809cd04,,13,1854-1451,4,0,13,1914-80d7,arg 080C26A0 5*
+commands:_gba_war_page_key_080c1a36,,2,3-2786,0,0,2,3-2786,
+commands:_gba_diplomacy_exchange_0809d490,,49,490-dd58,8,0,51,490-dd58,limit 2
+commands:_gba_diplomacy_core_0809dccc,,17,910-85e5,4,0,17,929-fb73,
+commands:_gba_diplomacy_result_message_args_0809dccc,,13,2928-e437,0,0,13,2928-e437,
+commands:_gba_alliance_result_0809df74,,10,389-351a,2,0,10,417-d747,
+commands:_gba_force_name_08061ccc,,3,4-469c,0,3,3,5-54cd,
+commands:_gba_joint_city_list_0809e308,,8,13-14ff,2,0,9,15-161d,const 43*
+commands:_gba_joint_apply_descriptor_080a0798,,9,14-3751,0,1,12,33-659f,arg 08060978 2*; arg 08060978 36*; arg 08060978 37*; arg 08060978 4*; arg 08071414 3*
+commands:_gba_joint_stage1_0809e0e0,,19,161-8557,1,5,22,194-cf1d,
+commands:_gba_joint_stage2_0809e40c,,28,1507-5b4d,3,6,28,1507-5b4d,
+commands:_gba_joint_result_0809e578,,13,274-2c98,2,0,14,297-589e,arg 08060978 54*
+commands:_gba_joint_command_0809e5f4,,8,9-270a,2,0,9,9-270a,arg 0809DA84 1; back 0*; const 0* x3; const 0= x3; equal 0= x4
+commands:_gba_present_candidate_forces,,4,74-2549,0,0,4,77-7769,
+commands:_gba_present_has_gift,0809E6D4,3,47-9688,1,0,4,97-0163,const 9*
+commands:_gba_present_result_0809e63c,,12,281-3e5f,1,1,13,347-f3f8,arg 080A13C4 0*
+commands:_gba_present_command_0809e6d4,,23,261-a2c0,2,4,24,277-3d20,arg 0809DA84 2*
+commands:_gba_annex_080a0560,,32,48-4011,3,1,34,74-cced,
+commands:_gba_recommend_result_0809e87c,,14,465-8872,2,0,14,487-4f1f,
+commands:_gba_recommend_command_0809e9dc,,20,208-e76e,5,1,23,234-b837,arg 0809F71C 2*; arg 0809F71C 96*
+commands:_gba_break_confirm,0809EA88,9,1134-785f,2,0,9,1533-63e0,
+commands:_gba_break_alliance_0809faf4,,17,31-802b,2,0,20,71-0562,arg 08060978 10*; arg 08060978 36*; arg 08060B68 10*; arg 08060B68 20*; arg 080B1540 65535*
+commands:_gba_break_command_0809ea88,,23,506-928a,3,4,25,588-2d6a,arg 0809F71C 0*; arg 0809F71C 34*
+commands:_gba_officer_cli_name_08008034,,0,0,0,1,0,0,
+commands:_gba_prisoners_0809ebb8,,2,4-cef3,0,1,2,4-cef3,
+commands:_gba_prisoners_held,0809EC70,2,2-fbed,0,0,2,2-fbed,
+commands:_gba_prisoner_pick,0809EDC0,7,1139-76f7,1,0,7,1139-76f7,
+commands:_gba_prisoner_confirm,,5,384-9520,1,0,5,391-f753,
+commands:_gba_prisoner_move_home_0809f190,,6,13-0e86,0,0,6,24-dfc9,
+commands:_gba_prisoner_result_0809edc0,,16,1046-39bd,2,0,17,1120-8945,
+commands:_gba_prisoner_core_0809edc0,,58,2667-e4b6,14,14,58,2667-e4b6,arg 0809DA84 5*; arg 080B1064 1*; shift 8=
+commands:_gba_diplomacy_prisoner_0809f2a4,,15,91-ce83,3,3,15,91-ce83,
+commands:_gba_request_tribes,0809E6D4,1,3-c4f4,0,0,2,4-3c8b,const 25*
+commands:_gba_request_cities_0809f36c,,8,15-f8cc,1,1,8,15-f8cc,const 9; limit 0; limit 4
+commands:_gba_request_apply_0809f488,,15,1751-c0c7,3,2,16,1802-917b,arg 0809DA84 6*
+commands:_gba_request_result_0809f488,,10,804-7c16,1,0,10,959-734e,
+commands:_gba_request_command_0809f590,,15,136-ae95,2,4,15,150-2180,
+commands:_gba_diplomacy_dispatch_0809f71c,,26,285-cefd,6,3,26,289-2d1d,arg 0809F71C 112; arg 0809F71C 3*; const 5; equal 1; equal 2; equal 3; equal 4; equal 5
+commands:_gba_ruler_text,08005A44,1,120-810d,0,1,1,120-810d,
+commands:_gba_ruler_menu,,1,63-1f55,0,1,1,70-622d,
+commands:_gba_ruler_city_picker,,5,556-659f,1,0,5,572-e07b,
+commands:_gba_ruler_confirm,,1,253-fd1e,0,1,1,259-526e,
+commands:_gba_clear_city_flags58_080aa684,,2,4-19f4,0,0,2,7-18e0,
+commands:_gba_delegate_mode_080aa6d4,,2,2-9703,0,0,2,3-8552,
+commands:_gba_city_blocked_080aa790,,4,5-3384,1,1,4,7-b985,
+commands:_gba_city_is_free_080aa7c8,,3,3-df55,1,0,3,5-3b84,back 0*
+commands:_gba_neighbors,0800C64C,2,9-f52d,1,0,3,11-6208,
+commands:_gba_route_byte,080AAB0C,1,2-8cdf,0,2,1,2-8cdf,
+commands:_gba_are_neighbors_080aab0c,,5,5-f681,1,2,5,11-1d07,back 0*
+commands:_gba_city_profile_flag_080aabbc,,2,4-a0ed,0,0,2,4-a0ed,add 28
+commands:_gba_change_report_flags,080AB1AC,2,18-2b29,0,0,2,18-2b29,
+commands:_gba_clear_city_flags_080ab080,,2,2-e869,0,1,2,3-d8ff,
+commands:_gba_delegate_apply_080727c8,,11,15-db66,1,0,11,19-a2c9,
+commands:_gba_subject_cities_08072918,,6,8-f741,2,0,6,8-f741,
+commands:_gba_ruler_delegate_08072ca4,,46,129-90f2,19,9,53,129-90f2,arg 080727C8 0* x4; arg 080727C8 1* x2; arg 08072918 0* x2; arg 08072918 1*; back 0* x3; limit 2= x3; limit 3
+commands:_gba_city_selector_ids_0800a9e4,,3,3-a0e4,0,0,3,6-77a3,
+commands:_gba_may_govern_080733f4,,4,5-5ea9,0,0,4,5-5ea9,
+commands:_gba_appoint_candidates_08073460,,8,32-8d32,2,0,8,45-b726,
+commands:_gba_best_office_08072fb8,,8,16-4d8a,2,0,9,24-1e77,arg 0800A9E4 2*; arg 0800A9E4 4*
+commands:_gba_refill_office_cache_080730c8,,3,10-d4e0,1,0,5,16-54d7,const 12*; const 14*
+commands:_gba_rewrite_office_cache_08072ef8,,5,8-4f43,1,0,5,17-9704,const 12 x2; const 14 x2
+commands:_gba_appoint_applies,,23,518-d050,4,0,23,995-8062,
+commands:_gba_ruler_officer_picker,0807313C,8,1111-c46b,1,0,8,1165-a041,
+commands:_gba_mole_home_08073cc4,,29,44-10b8,3,1,30,138-e9cb,arg 0800680C 1*
+commands:_gba_ruler_tantou_0807313c,,32,964-6272,11,0,32,974-4814,limit 2
+commands:_gba_disposal_menu_again,,1,8-210d,0,0,1,8-210d,
+commands:_gba_office_words_08072e14,,5,6-821b,1,0,5,6-821b,
+commands:_gba_resign_apply_080741d8,,26,179-d756,3,2,26,331-5df6,
+commands:_gba_fire_apply_080743d8,,13,142-f85a,1,0,13,198-c36a,
+commands:_gba_confiscate_core_08074588,,26,41-494c,5,0,27,50-eb21,arg 08071194 75*; arg 08071194 85*; back 0* x2; back 1*; const 0*
+commands:_gba_disposal_apply_after_officer,,19,991-e60e,10,0,20,1047-95d6,arg 0805FBB8 255*
+commands:_gba_wander_scan_0806243c,,19,24-0403,0,0,21,59-f3fa,arg 0800680C 1*; const 401*
+commands:_gba_wander_release_cities_08074970,,11,11-809b,0,0,11,12-4810,
+commands:_gba_wander_apply_08074a48,,31,77-3840,1,0,39,154-83df,arg 08060978 2* x3; arg 08060978 48*; const 44*; const 46*; const 50*; const 52*
+commands:_gba_force_clear_targets_0809f7f4,,5,6-b39c,0,0,5,34-0d00,
+commands:_gba_force_clear_descriptor_080a0830,,4,8-3b9d,0,0,4,14-9612,arg 08060978 255*; arg 08060FC8 263
+commands:_gba_ruler_appoint_08073b78,,42,627-f71f,13,6,42,628-1fbd,
+commands:_gba_ruler_disposal_08074884,,23,102-d06a,9,6,27,104-4eff,arg 080AC238 33; back 0* x2; const 23*; equal 1= x3; limit 2 x2; limit 3 x2
+commands:_gba_ruler_wander_08074c78,,15,45-a37b,3,1,15,59-6779,
+commands:_gba_ruler_dispatch_08074d30,,10,89-62bb,2,0,10,89-62bb,equal 1; equal 2
+commands:_gba_force_officer_ids_0800abb0,,10,12-05df,1,0,11,20-8472,const 401*
+commands:_gba_info_menu,,1,64-0682,0,1,1,71-480d,
+commands:_gba_info_city_picker,,6,482-42e7,1,2,6,497-15ab,
+commands:_gba_info_officer_picker,,8,1274-cfbf,1,0,8,1352-16cc,
+commands:_gba_info_rom_ptr_text,080071E0,1,4-771e,0,0,1,4-771e,
+commands:_gba_info_sjis_field,080C26A0,1,3291-050b,0,1,1,3291-050b,
+commands:_gba_item_effect_0805ffd0,,4,22-999b,1,0,4,22-999b,
+commands:_gba_info_item_bonus_08060060,,8,11-e67b,1,1,9,12-35de,const 32*
+commands:_gba_info_task_months_0801c6a4,,3,5-1dda,0,0,3,6-97d2,
+commands:_gba_info_field8_080c2c70,,9,10-fce5,1,1,9,12-d2cc,back 0*
+commands:_gba_info_hidden_stat,080C26A0,15,368-6c1a,4,1,15,1320-f0fc,
+commands:_gba_info_dossier_payload_080c26a0,,47,2350-cb92,13,3,48,2470-0b27,limit 43; part +0:6
+commands:_gba_info_item_rows_0801c5a4,,2,2-052e,0,0,3,5-7f0d,arg 0805FBB8 255*
+commands:_gba_info_dossier_080c2b40,,11,91-738b,2,0,11,106-c16e,case 65535; const 5; const 65535; equal 2
+commands:_gba_item_page_08060274,,8,90-5cef,0,1,8,93-33f0,const 17; const 35; const 37; const 38; shift 16
+commands:_gba_treasure_window,0801D37C,1,14-ec3a,0,0,1,14-ec3a,
+commands:_gba_info_officer_page_080c5880,,9,205-9300,4,0,9,205-9300,
+commands:_gba_info_officer_080c5b60,,9,278-f8db,3,0,10,372-a109,arg 080C5880 5*
+commands:_gba_info_city_field_visible_080c16e0,,5,31-3bf6,2,1,8,267-a3ff,back 0* x2; back 1*
+commands:_gba_info_city_type_name_080aa990,,4,7-592a,0,0,4,7-592a,
+commands:_gba_info_pact_080c1cf4,,1,86-3372,0,0,1,86-3372,
+commands:_gba_info_cityinfo_payload_080c1ac8,,44,3730-d33b,8,1,44,3820-a1d5,const 17; const 19; const 255* x2; const 255=; equal 15
+commands:_gba_info_war_page_080c181c,,25,2857-b4b5,0,0,26,3025-4c86,arg 0805A68C 18*
+commands:_gba_info_cityinfo_080c1fc8,,17,142-72e9,2,0,17,147-7ad3,case 65535; const 65535; equal 2
+commands:_gba_info_land_officer_ids_080c566c,,6,102-6b01,1,0,6,102-6b01,
+commands:_gba_info_land_officers_080c566c,,7,424-3671,2,0,8,478-0c73,arg 080B1540 65535*
+commands:_gba_info_city_then_officers,,7,1077-c18e,2,0,7,1119-8c72,
+commands:_gba_info_land_080c5994,,11,223-be31,4,0,11,229-c285,
+commands:_gba_info_banner_clear_080c83c4,,1,4-4f60,0,0,1,4-4f60,
+commands:_gba_info_city_page_officers,,11,1420-28f0,0,0,12,4509-99ce,arg 0800A7D0 528*
+commands:_gba_info_city_page_08091dd8,,34,3351-395f,3,0,34,3386-aad4,
+commands:_gba_info_city_080c5390,,29,1052-6a85,5,0,32,1131-763f,const 21; const 23; const 25; const 26; const 27; const 29*; const 31*; const 34; const 9*
+commands:_gba_info_event_overlay_080c5174,,8,103-83dc,2,0,9,106-42c1,const 43*
+commands:_gba_info_event_080c5568,,19,423-0b33,2,0,22,460-7cbb,const 19*; const 21; const 23; const 24; const 28; const 29; const 30; const 31*; const 34; const 5*; const 7*; const 9; limit 6
+commands:_gba_info_report_080c5a94,,9,358-54dc,4,0,9,369-18f4,arg 080AC238 39*
+commands:_gba_info_dispatch_080c5d38,,29,290-3477,7,0,31,339-2580,const 19*; const 21; const 23; const 25; const 26; const 27; const 28; const 29; const 30; const 31*; const 34; const 7*; const 9
+commands:_gba_info_command_08072784,,6,245-d62b,1,0,6,245-d62b,
+commands:_gba_system_menu_080760f8,,1,1-7a62,0,0,1,1-7a62,
+commands:_gba_command_dispatch_08019df4,,8,199-dbc2,2,1,8,199-dbc2,add 100
+commands:_gba_military_dispatch_08095518,,28,100-4edb,7,0,28,102-0b72,equal 1; equal 2; equal 3; equal 4; equal 5; equal 6
+commands:_gba_move_destination_list_08092858,,6,790-4876,2,0,7,794-3d5f,
+commands:_gba_city_has_payload_080955a4,,4,4-e46b,0,0,11,20-1964,const 18*; const 20*; const 22*; const 34*; const 36*; const 38*; const 40*
+commands:_gba_city_goods_panel_0809238c,,2,69-7b28,1,0,2,69-7b28,
+commands:_gba_transfer_packet_max_080959e8,,12,23-d99f,0,0,12,25-57ee,const 18=; const 20=; const 22=; const 31*; const 34; const 36; const 38; const 40
+commands:_gba_clear_talk_08095880,,0,0,0,0,0,0,const 21; const 9; factor 10; offset 31; offset 32
+commands:_gba_transfer_packet_input_08095d48,,34,1038-2d76,1,1,37,1139-35e9,const 17*; const 17=; const 20* x2; const 20= x3; const 21*; const 21=; const 22* x2; const 22= x3; const 31*; const 34 x2; const 34*; const 36 x2; const 36*; const 38 x2; const 38*; const 40 x2; const 40*; const 42*; const 43*; const 9*; const 9=
+commands:_gba_city_works_short_0801b928,,8,20-4720,1,0,8,23-67f3,
+commands:_gba_city_rows_0801bbbc,,1,2-9ee3,0,0,1,2-9ee3,
+commands:_gba_officer_rows,0809280C,1,2-bc51,0,0,1,2-bc51,
+commands:_gba_move_apply_08092564,,41,63-7773,8,4,41,131-632e,
+commands:_gba_transport_percent_0801b10c,,8,12-dd44,1,0,9,14-66a2,clamp 100*
+commands:_gba_transport_scale_08096240,,1,9-2444,0,0,1,9-2444,
+commands:_gba_transport_apply_08092c6c,,14,29-c63c,1,2,14,33-8b18,arg 080B1540 0*; arg 080B1540 21*; limit 20=
+commands:_gba_transfer_apply_source_only_08095664,,2,2-d82a,0,0,3,4-7c5a,const 31*
+commands:_gba_transfer_apply_dest_only_08095734,,9,13-912b,2,1,10,15-dc7c,const 31*
+commands:_gba_train_clear_state,08094968,1,1-a8b7,0,0,1,1-a8b7,
+commands:_gba_train_panel_08094864,,2,14-58e7,0,0,3,84-a6a0,const 31*
+commands:_gba_train_command_08094968,,27,1222-2bc7,4,4,27,1394-daae,
+commands:_gba_manufacture_name,0801CF70,1,19-3afd,0,2,1,19-3afd,
+commands:_gba_manufacture_panel_08094b10,,6,8-f839,0,0,7,151-602f,
+commands:_gba_manufacture_stock,08094E50,6,23-c098,1,0,7,85-b1bf,
+commands:_gba_manufacture_capacity_0801cc20,,4,34-f4ef,0,0,6,46-9ff5,back 1*; const 28*; factor 20; limit 3
+commands:_gba_manufacture_unit_cost_0801ccf8,,11,55-24e1,1,2,13,68-0a16,const 28*; limit 3
+commands:_gba_manufacture_months_0801ce9c,,7,22-97aa,0,2,7,24-bf46,back 255*; const 28*; limit 3
+commands:_gba_manufacture_write_choice_080aa828,,3,3-13d2,0,1,3,4-3770,const 88=
+commands:_gba_manufacture_write_count_080aa890,,1,1-ee5d,0,1,1,3-1494,
+commands:_gba_manufacture_cancel_08094e50,,3,31-b3dc,1,0,3,48-efab,
+commands:_gba_manufacture_apply_0809535c,,6,6-a7fd,0,0,6,7-b6d4,
+commands:_gba_manufacture_command_08094e50,,53,510-0440,9,7,53,637-b322,
+commands:_gba_spy_cancel_080953b8,,2,9-c877,0,0,2,16-fc8d,
+commands:_gba_spy_apply_08095438,,6,6-d02f,0,0,6,8-021a,
+commands:_gba_spy_body_080953b8,,17,229-71e1,3,2,18,247-5f44,arg 080B1064 6*
+commands:_gba_spy_command_08095474,,11,110-6e69,4,3,11,132-993d,
+commands:_gba_conscript_most,,9,101-7e5d,0,0,11,134-510d,clamp 30000*
+commands:_gba_conscript_panel_0809448c,,6,136-65b9,0,0,7,317-b9af,const 31*
+commands:_gba_conscript_command_08094618,,16,678-d916,3,3,16,743-08f9,
+commands:_gba_transport_command_08092d8c,,2,901-604b,1,0,2,901-604b,
+commands:_gba_transport_open_08092d8c,,7,147-e012,1,0,7,148-9a2b,arg 080AC238 33*
+commands:_gba_transport_step_08092d8c,,31,335-9145,9,0,31,450-477c,
+commands:_gba_move_command_0809280c,,2,1660-3540,1,0,2,1660-3540,
+commands:_gba_move_open_0809280c,,7,14-7bdf,0,1,7,223-5841,
+commands:_gba_move_step_0809280c,,30,540-6380,10,1,30,1696-e8a3,
+commands:_gba_war_command_08093c08,,1,844-4e14,0,0,1,890-907e,
+commands:_gba_war_targets_08096624,,6,22-e2a3,2,0,7,24-9c16,const 6*
+commands:_gba_preselect_filter_stat_0801e0b8,,2,3-679d,0,0,2,3-679d,arg 0800A9E4 32
+commands:_gba_preselect_filter_distance_0801e438,,2,4-33a8,0,0,2,4-33a8,arg 0800A9E4 32
+commands:_gba_preselect_try_0801e28c,,19,112-29a6,1,0,19,128-3ef1,
+commands:_gba_preselect_second_0801e5e4,,22,173-001c,0,0,22,210-9548,
+commands:_gba_preselect_speech_0801e84c,,4,32-d810,1,4,4,32-d810,
+commands:_gba_preselect_wait,,6,13-f37d,1,0,6,261-d43d,
+commands:_gba_officer_preselect_0801ec94,,19,145-e59c,5,2,19,148-15ee,
+commands:_gba_search_officer_picker_08098f0c,,7,107-f3a3,1,0,7,109-7843,
+commands:_gba_city_area_080acc44,,2,3-5cdf,0,0,2,5-ee56,const 8*; factor 8; part +0:7
+commands:_gba_city_cell_0801b394,,3,5-e795,0,0,4,8-855f,const 272*; factor 2 x2; factor 272
+commands:_gba_area_from_cell_0801b84a,,1,12-be5c,0,0,1,12-be5c,
+commands:_gba_area_name_080accd0,,1,2-4fab,0,2,1,2-4fab,const 13
+commands:_gba_area_picker_0801b5dc,,24,1560-9b42,7,3,26,1580-c5d5,
+commands:_gba_search_apply_08098ea4,,8,8-3bcd,0,0,8,11-6ba2,const 0
+commands:_gba_search_loyalty_0801ec00,,9,16-e955,1,0,9,20-4a13,const 0
+commands:_gba_search_body_08098e2c,,18,171-88f8,3,1,18,268-bfc0,
+commands:_gba_search_command_08098ee4,,14,66-d7da,6,1,14,69-5320,
+commands:_gba_average_stat_0800b0fc,,1,1-feae,0,0,1,1-feae,
+commands:_gba_five_stats,0800B004,9,528-ddd2,0,0,9,528-ddd2,
+commands:_gba_task_month_dec_0801c7b0,,8,13-4062,1,1,8,14-5bd7,back 0*
+commands:_gba_search_render,0801C954,2,2-ed7a,0,1,2,2-ed7a,const 255=
+commands:_gba_search_item_pick_0801d2dc,,4,4-08b5,1,0,5,6-e401,const 31*
+commands:_gba_search_item_0801d444,,10,10-30dc,2,0,11,22-2b8c,back 23*; back 255* x2
+commands:_gba_report_show_0801c8f0,,1,1-6303,0,0,1,1-6303,
+commands:_gba_search_item_give_0801d37c,,8,9-8dc0,0,0,8,126-ab5d,
+commands:_gba_search_candidate_0801d4b0,,13,36-cb30,2,2,13,45-f2ac,
+commands:_gba_search_score_0801d5f8,,17,34-5bed,1,4,17,42-04b2,
+commands:_gba_search_month_result_0801d70c,,20,22-f9e8,3,0,20,24-8d8b,const 255*
+commands:_gba_search_month_0801d874,,10,16-c449,1,0,10,18-44b2,
+commands:_gba_policy_pool_080a9e70,,1,2-9539,0,0,1,2-9539,
+commands:_gba_set_policy_pool_080a9ea8,,1,4-b934,0,0,1,4-b934,
+commands:_gba_policy_officer_080a9f98,,1,3-5e8b,0,0,1,3-5e8b,
+commands:_gba_set_policy_officer_080a9fdc,,5,12-75b9,1,0,5,13-2401,
+commands:_gba_clear_policy_officer_080aa070,,15,31-051a,5,0,15,38-b4fa,arg 080A9F98 0*; arg 080A9F98 1*; arg 080A9F98 1= x2
+commands:_gba_city_flag56_080aa514,,2,2-8f71,0,0,2,6-0b54,back 0*
+commands:_gba_set_city_flags56_080aa558,,2,4-19f4,0,0,2,7-f06a,
+commands:_gba_policy_monthly_gain_0801da50,,21,178-a681,4,3,23,195-0f97,add 25; add 33614720; const 5* x2; equal 1=
+commands:_gba_policy_month_0801dd18,,15,147-e455,5,1,15,161-1a1b,add 25 x2
+commands:_gba_city_monthly_0801df00,,16,108-2f3d,2,0,16,126-4ebb,arg 0800A7D0 512*; const 5; const 6; const 7*; equal 65535=
+commands:_gba_task_initial_0801c6f8,,3,4-8591,0,0,3,5-0f99,
+commands:_gba_task_clear_0801c754,,7,8-3988,0,0,8,12-8af0,arg 0800727C 15*; arg 0800727C 240*
+commands:_gba_spy_area_08006e38,,4,5-9b4e,0,0,5,8-7e49,arg 0800680C 5*
+commands:_gba_search_area_08006ebc,,3,5-8a84,0,0,4,8-6780,arg 0800680C 5*
+commands:_gba_set_search_area_08006efc,,3,4-a96e,0,0,4,7-5d22,arg 0800680C 5*
+commands:_gba_set_owner_08006f7c,,5,6-8283,0,0,5,8-2418,arg 080067C4 10*; const 10=
+commands:_gba_loyalty_08006fc8,,0,0,0,0,1,1-1d0b,const 8*
+commands:_gba_set_loyalty_08006fec,,1,1-8883,0,0,2,3-3027,arg 080067C4 8*
+commands:_gba_add_loyalty_08007028,,2,3-02dd,0,0,2,4-88d5,arg 080067C4 8*
+commands:_gba_sub_loyalty_08007070,,2,3-6838,0,0,2,3-6838,arg 080067C4 8*
+commands:_gba_service_080070b0,,1,1-0d7c,0,0,2,6-434a,arg 0800680C 0*
+commands:_gba_set_service_080070d4,,1,1-8883,0,0,2,10-bb7a,arg 0800680C 0*
+commands:_gba_mole_force_08007110,,2,3-879f,0,1,3,5-ec38,arg 0800680C 1*
+commands:_gba_set_mole_force_08007144,,1,1-7022,0,0,2,3-f80d,arg 0800680C 1*
+commands:_gba_mole_months_08007180,,1,1-0d7c,0,0,2,2-c965,arg 0800680C 2*
+commands:_gba_set_mole_months_080071a4,,1,1-8883,0,0,2,7-045c,arg 0800680C 2*
+commands:_gba_role_080071e0,,1,1-13f4,0,0,1,1-13f4,
+commands:_gba_set_role_08007210,,9,10-bfbd,1,1,10,17-8273,arg 080067C4 16*; arg 080067C4 2*
+commands:_gba_set_task_0800727c,,13,17-31a2,1,1,16,26-e72b,arg 0800680C 3* x3; arg 0800680C 3=; arg 08071354 15*; arg 08071354 240*
+commands:_gba_policy_08007344,,4,4-3d0b,0,0,5,6-5a62,arg 0800680C 3*
+commands:_gba_order_0800738c,,4,6-2216,0,0,5,8-0954,arg 0800680C 3*
+commands:_gba_has_task_080073d8,,5,6-2af4,2,0,5,8-9dbb,
+commands:_gba_task_months_0800744c,,1,1-0d7c,0,0,2,2-c965,arg 0800680C 4*
+commands:_gba_set_task_month_08007470,,1,1-8883,0,0,2,3-3027,arg 0800680C 4*
+commands:_gba_set_items_080074d0,,1,1-71ce,0,0,2,3-93cb,arg 080067C4 4; arg 080067C4 4*
+commands:_gba_skills_080074f4,,0,0,0,0,1,1-1d0b,const 12*
+commands:_gba_has_skill_08007518,,1,1-4757,0,0,2,3-825a,back 0; const 12*
+commands:_gba_clear_emperor_08007978,,1,3-952a,0,0,3,5-71fb,arg 080067C4 12*; arg 080067C4 4; const 12*
+commands:_gba_add_skills_080079a4,,1,1-71ce,0,0,2,3-d934,arg 080067C4 12*; arg 080067C4 4; const 12*
+commands:_gba_officer_bit_080079cc,,1,1-ffd4,0,0,2,4-5359,back 0*; const 16*
+commands:_gba_set_officer_bits_08007a0c,,1,1-8883,0,0,2,6-5ae7,arg 080067C4 16*; arg 080067C4 2*; const 16*
+commands:_gba_unit_bit_08007ab4,,1,1-ffd4,0,1,2,4-5359,back 0*; const 8*
+commands:_gba_set_unit_bits_08007af4,,1,1-8883,0,0,2,6-5ae7,arg 0800680C 2*; arg 0800680C 8*; const 8*
+commands:_gba_clear_unit_bits_08007b58,,1,1-8883,0,0,2,5-dc0e,arg 0800680C 2*; arg 0800680C 8*; const 8*
+commands:_gba_is_governor_08007b9c,,2,3-5713,0,0,2,4-930a,
+commands:_gba_make_governor_08007bc8,,5,6-7a64,0,0,5,8-de4c,
+commands:_gba_unmake_governor_08007c00,,5,6-7a64,0,0,5,8-de4c,
+commands:_gba_is_captive_08007c38,,2,3-5713,0,0,2,4-930a,
+commands:_gba_is_gone_08007cbc,,4,5-34cf,0,0,4,7-ea64,
+commands:_gba_train_month_0801c9f8,,32,230-a911,4,5,32,285-d469,
+commands:_gba_manufacture_add_stock_080aa8d0,,0,0,0,0,0,0,add 5; const 34 x2; const 36 x2; const 40 x2; const 42; const 43; limit 5
+commands:_gba_manufacture_month_0801cf70,,28,209-f764,2,1,28,244-71b4,
+commands:_gba_spy_complete_0801c954,,1,3-cd37,0,1,1,3-cd37,
+commands:_gba_spy_month_0801d1fc,,11,23-d8a3,3,0,11,29-1617,
+commands:_gba_reward_candidates_0809b6d0,,7,19-0ea9,2,0,7,21-f38a,
+commands:_gba_reward_clear_0809989c,,1,1-21fe,0,0,1,1-21fe,
+commands:_gba_reward_command_0809989c,,45,1116-0b5b,3,4,50,1176-f0b8,arg 0800A9E4 16*; arg 080AAC68 16*; arg 080C5E80 33670132*; const 19*; const 23; const 25; const 27; const 29; const 31*; const 9; limit 32768
+commands:_gba_reward_gold_08099340,,21,490-3756,4,2,21,567-64f6,
+commands:_gba_reward_gold_apply_080993d8,,32,180-9f76,6,7,33,211-44d1,arg 0807F768 3*; offset -1
+commands:_gba_reward_item_080995b4,,16,759-2641,2,2,17,784-0387,
+commands:_gba_reward_item_apply_080996bc,,13,49-d296,1,0,14,123-9ae2,arg 0807F768 3*
+commands:_gba_alms_picker_08099c24,,7,339-3a37,1,0,7,344-b3f4,
+commands:_gba_alms_command_08099b8c,,67,1725-79c5,9,15,72,2076-82ae,arg 0806AC84 1000*; arg 0807F768 3* x3; arg 080AAC68 5*
+commands:_gba_recruit_city_list,,4,45-4c41,2,0,5,67-c2eb,arg 080AC36C 34*
+commands:_gba_recruit_target_ids,,4,77-0755,0,0,4,77-0755,
+commands:_gba_recruit_command_08098fc0,,3,924-2c87,1,0,3,924-2c87,
+commands:_gba_recruit_empty_08098f94,,1,1-efe8,0,0,1,1-efe8,
+commands:_gba_recruit_open_08098fc0,,1,2-e259,0,0,1,2-e259,
+commands:_gba_recruit_step_08098fc0,,28,552-8aca,10,0,28,740-a8b8,
+commands:_gba_capability_word_bit_080075a0,,2,5-cf26,0,0,3,6-0b3f,const 12*
+commands:_gba_score_foreign_08099fa6,,43,98-92d1,1,5,43,98-92d1,
+commands:_gba_recruit_fail_special_0809ab74,,24,25-4bd6,2,3,24,31-ff76,back 0* x2
+commands:_gba_recruit_presenter_0809a878,,20,2787-2c39,6,3,20,2787-2c39,const 4023; const 4026; const 4028; const 4030
+commands:_gba_recruit_tail_0809aca0,,32,196-db92,6,4,33,289-8a04,arg 0800A0BC 0* x2; arg 0800A0BC 3*
+commands:_gba_recruit_attitude_0809a700,,12,136-f500,1,1,14,217-542e,
+commands:_gba_foreign_recruit_apply_0809b03c,,47,712-cb20,7,0,52,1382-7507,arg 0807732C 4042*; arg 0809A878 1*; arg 0809A878 2*; arg 080B1064 1*; arg 080B1540 65535*; clamp 1000*; const 23; const 25; const 27; const 31
+commands:_gba_local_recruit_apply_0809b378,,26,138-41a1,2,0,26,245-0166,arg 0800A0BC 1*; arg 0800A0BC 3*
+commands:_gba_mole_chance_0800c244,,39,45-89c2,4,1,39,58-202c,equal 65535=
+commands:_gba_personnel_dispatch_08099ed8,,19,97-102d,6,0,19,99-5407,equal 2=
+commands:_gba_personnel_precheck_0801abc0,,10,20-3e14,2,1,10,23-946f,arg 0801AA80 0*
+commands:_gba_force_bit_08060f88,,1,1-be30,0,0,2,5-0c1b,back 0*; const 4*
+commands:_gba_wandering_city_08061110,,1,1-0d7c,0,0,2,3-66db,arg 08060978 42*
+commands:_gba_set_wandering_city_0806113c,,1,1-7a62,0,0,2,3-5a90,arg 08060978 42*
+commands:_gba_summary_row,0800F2FC,2,57-1e30,0,0,2,57-1e30,part +0:16
+commands:_gba_force_officers_08061704,,2,3-84f2,0,0,2,4-e5de,
+commands:_gba_change_summary,08061738,3,11-06b3,0,0,3,11-06b3,add 1; const 1
+commands:_gba_count_officers_in_08061738,,4,8-08ef,0,0,5,36-6bfa,const 20*
+commands:_gba_count_officers_out_080617a4,,3,7-da97,0,0,4,34-13e6,const 20*
+commands:_gba_count_cities_in_08061840,,4,6-9790,0,0,4,15-a92d,
+commands:_gba_count_cities_out_080618a8,,3,5-d939,0,0,3,13-68da,
+commands:_gba_count_soldiers_in_08061940,,0,0,0,0,1,4-8182,const 1; const 4; const 8*
+commands:_gba_count_soldiers_out_080619a0,,0,0,0,0,1,4-a295,const 1; const 4; const 8*
+commands:_gba_set_strength_08061a38,,1,1-7022,0,0,2,5-8764,arg 08060978 12*; arg 08060978 2*
+commands:_gba_put_sum,08061A74,2,8-5358,0,2,2,10-fdf2,part 12:4
+commands:_gba_sum_add_08061a74,,1,2-e7e6,0,1,1,2-e7e6,part 12:4
+commands:_gba_sum_sub_08061adc,,1,2-3bea,0,1,1,2-3bea,part 12:4
+commands:_gba_rebuild_force_summary_08061b4c,,18,29-725b,0,0,20,44-fac8,const 25*; const 43*
+commands:_gba_alliance_place,08061DA0,1,4-a6f8,0,2,1,4-a6f8,
+commands:_gba_set_alliance_08061f64,,4,6-cfb9,2,0,4,10-a172,
+commands:_gba_is_diplomacy_partner_0806202c,,17,22-2630,0,0,17,31-7c9a,
+commands:_gba_diplomacy_forces_0806212c,,6,11-e340,0,1,7,12-e4e0,const 21*
+commands:_gba_listed_forces_020109f6,0809E0E0,3,42-af49,0,0,3,42-af49,
+commands:_gba_force_counter_0801a65c,,26,62-a04a,5,0,27,63-6ba2,arg 08060FC8 32*
+commands:_gba_ui_flag_0806dc00,,1,5-3712,0,0,1,5-3712,
+commands:_gba_city_view_080aab60,,4,8-2c4a,0,3,4,8-2c4a,back 0*
+commands:_gba_interp_080710d8,,4,4-cd91,2,3,4,5-654d,
+commands:_gba_scroll_view_0806d2f0,,9,34-b931,1,2,9,34-b931,
+commands:_gba_pan_0806dd78,,14,52-5ec4,0,0,14,52-5ec4,
+commands:_gba_tribe_invades_080063c8,,30,251-3cfd,3,0,32,389-25d0,arg 08071500 1*; arg 080B1540 0*; arg 080B1540 21*; arg 080B1540 65535*
+commands:_gba_tribe_name_0200e080,080063C8,4,2489-48a7,0,1,4,2489-48a7,
+commands:_gba_city_resists_08005a44,,6,11-2994,1,0,7,12-df6e,arg 080B1540 65535*
+commands:_gba_tribe_army_08005b9c,,29,899-4681,1,1,31,912-8477,clamp 300*; const 24; const 7*; part 34:5; part 40:32; part 4:30
+commands:_gba_tribe_plunders_08005f6c,,27,108-4fe6,3,0,31,147-a82f,arg 080B1540 0*; arg 080B1540 21; arg 080B1540 65535*; clamp 0*; clamp 500*; const 16*; equal 0=; equal 1 x2; equal 3= x2
+commands:_gba_after_turn_0801a842,,13,26-51a1,3,0,14,27-f761,const 0; const 25*; mask 1310756
+commands:_gba_special_window_0806357c,,4,13-cdf1,0,0,4,13-cdf1,add 3; add 33612504; add 4; add 5; const 12
+commands:_gba_city_disaster_08063be4,,10,22-329e,0,0,11,23-87d5,const 128; const 16; const 16384; const 27*; const 32; const 32768; const 4096; const 64; const 8; const 8192
+commands:_gba_new_prices,08063630,5,100-6b76,2,0,5,101-5d8f,
+commands:_gba_fresh_price,08063630,3,15-df60,0,0,3,51-7e0b,
+commands:_gba_moved_price,08063630,6,27-e5d6,0,0,6,63-44bd,
+commands:_gba_city_third_08063ab4,,10,44-8020,0,0,13,81-8be4,arg 08071500 10*; arg 08071500 15*; arg 08071500 30*; arg 08071500 48* x2
+commands:_gba_city_follow_08063878,,14,58-2df1,0,0,21,124-149e,arg 08071500 20*; arg 08071500 25*; arg 08071500 30* x2; arg 08071500 35*; arg 08071500 40*; arg 08071500 46* x2; arg 08071500 47* x2
+commands:_gba_city_month_08063630,,19,63-fab9,0,0,26,123-9d2b,arg 08071500 1*; arg 08071500 13*; arg 08071500 17*; arg 08071500 44* x2; arg 08071500 45* x2; arg 08071500 6*; arg 08071500 9* x2
+commands:_gba_month_step_08062ea0,,11,1011-a441,1,3,11,1037-1db1,
+commands:_gba_month_run_08062f38,,6,89-b3fc,2,0,6,110-2e85,
+commands:_gba_month_cities_08063cf0,,8,8-96d8,0,0,9,12-b36d,const 43*
+commands:_gba_january_0806aa30,,6,6-c2b0,0,0,6,6-c2b0,
+commands:_gba_january_scan_08069af4,,12,109-2c2b,2,0,13,145-258f,const 43*
+commands:_gba_january_unpaid_08069bd0,,31,93-8913,4,2,32,96-858d,clamp 0* x2
+commands:_gba_january_population_08069e2c,,4,13-d95c,0,0,6,19-5c4c,clamp 30000; const 16*; const 43*
+commands:_gba_in_service_08069eb4,,4,9-ce68,1,0,4,9-ce68,
+commands:_gba_january_officers_08069e94,,4,8-e03c,0,0,5,10-284d,const 401*
+commands:_gba_place_scheduled_0806a47c,,26,79-5320,5,0,26,102-12f8,arg 0800A500 62*
+commands:_gba_find_profile_key_0800a500,,6,9-b633,0,1,7,11-7c17,const 401*
+commands:_gba_set_profile_bits_0800822c,,3,7-26fb,0,2,4,9-201d,add 33659508; add 462; const 18*; shift 1 x2
+commands:_gba_randomize_0806a144,,20,42-2254,1,0,21,58-fe41,const 0*; const 24; equal 61440
+commands:_gba_place_beside,,37,257-d923,5,0,37,407-e791,
+commands:_gba_insert_notice,,10,16-7d5d,1,0,11,118-8044,arg 080B1540 65535*
+commands:_gba_insert_activated_08069f8c,,21,43-9ce6,2,0,21,81-684c,
+commands:_gba_place_free_08069f28,,8,8-956f,1,0,9,12-fe4f,arg 08070BF8 16*
+commands:_gba_realm_flag_08070bf8,,1,1-8ab4,0,0,1,2-c5b1,back 0
+commands:_gba_free_officer_0800a574,,4,6-3329,1,0,5,7-9059,const 401*
+commands:_gba_registered_grown_0806a1e8,,14,219-55dd,4,0,15,237-385e,arg 08070BF8 16*
+commands:_gba_january_gate_0806a790,,24,103-2729,3,0,25,112-4605,const 401*
+commands:_gba_january_service_loyalty_0806a920,,8,31-a1ef,1,0,9,47-3494,const 401*
+commands:_gba_january_loyalty_0806a9d4,,5,7-4aa0,0,0,6,16-1cf3,const 43*
+commands:_gba_put_selection_020109f6,08063ED8,1,4-abee,0,0,1,4-abee,
+commands:_gba_delay_0807f6fc,,2,5-c794,0,1,2,5-c794,
+commands:_gba_open_city_080623bc,,5,6-52ef,1,0,5,6-52ef,back 255
+commands:_gba_contact_place,0806252C,2,4-325f,0,0,2,4-325f,
+commands:_gba_refresh_borders_0806270c,,10,55-cc74,0,0,10,59-fba7,const 255; const 43*
+commands:_gba_begin_war_080628bc,,8,12-ece0,0,0,9,15-e65d,const 255*
+commands:_gba_end_war_080629bc,,9,12-92bc,0,0,9,18-f3a3,
+commands:_gba_rebuild_wars_08062abc,,11,41-b9e9,0,0,14,44-8041,const 21* x2; const 43*
+commands:_gba_all_cities_blocked_08062b94,,4,4-890f,0,0,4,13-7042,
+commands:_gba_city_summary_row,08041268,2,4-9867,0,0,2,4-9867,part +0:8
+commands:_gba_first_active_unit,,3,4-dad0,0,0,3,4-dad0,
+commands:_gba_battle_summary_row,0804140C,8,192-b702,0,0,8,347-d155,
+commands:_gba_fill_summary_row_08041268,,1,4-f990,0,0,1,4-f990,
+commands:_gba_store_slot_half,,2,7-6ebf,0,0,2,7-6ebf,factor 2
+commands:_gba_claim_slot_0805f9ec,,4,4-b733,0,1,4,4-b733,mask 31
+commands:_gba_deaths_0806632c,,4,21-4fd5,0,0,4,21-4fd5,factor 2; factor 25; factor 43
+commands:_gba_death_chain,0806632C,19,322-70b0,5,0,22,568-2873,back 65535* x3; factor 43 x2; limit 2
+commands:_gba_death_due_08065c78,,14,15-4675,2,1,14,16-775e,equal 0=
+commands:_gba_officer_dies_08066010,,17,183-dac9,2,0,18,210-383b,arg 080B1540 65535*
+commands:_gba_leads_wanderers_08066106,,5,187-2f14,2,0,5,187-2f14,
+commands:_gba_remove_officer_0800a2f0,,28,40-37c2,5,0,29,58-2653,arg 0805FB58 65535*
+commands:_gba_hand_over_items_0805fb58,,3,3-5774,1,0,4,4-7f9b,const 32*
+commands:_gba_refill_post_08066172,,17,266-97d7,3,0,18,275-4655,arg 080B1540 65535* x2
+commands:_gba_ask_governor_08065d48,,8,564-e159,1,0,8,627-803a,
+commands:_gba_pick_governor_08065e54,,15,76-538d,3,1,16,79-ef27,const 3*
+commands:_gba_force_flags_08060fc8,,1,1-7022,0,0,2,6-0b1b,arg 08060978 2*; arg 08060978 4*; const 4*
+commands:_gba_ruler_dies_08065a9c,,18,134-825c,1,0,19,183-0e1f,
+commands:_gba_heirs_0806565c,,10,17-68e0,2,0,11,19-2052,const 43*
+commands:_gba_siege_heirs_080657a6,,7,10-a49a,2,0,7,10-a49a,
+commands:_gba_heir_score_080650c0,,13,57-6004,2,1,13,57-6004,
+commands:_gba_heir_0806534c,,42,1012-546b,3,0,46,1295-77f7,arg 08060978 0*; arg 08060978 2*; arg 08060978 4*; arg 08060FC8 128*; arg 080B1540 65535*
+commands:_gba_loyalty_to_heir,08064F0C,3,6-3512,0,1,3,38-f448,
+commands:_gba_new_loyalty_08009f88,,18,38-2ec7,0,1,18,38-2ec7,
+commands:_gba_change_master_0800a0bc,,40,53-ed59,0,0,40,80-f355,
+commands:_gba_serve_in_city_0800a2ac,,2,2-d80f,0,0,2,2-d80f,
+commands:_gba_city_slot,0800F2FC,2,30-6387,0,1,2,85-5199,
+commands:_gba_city_place,08005F6C,2,22-5689,0,0,2,22-5689,
+commands:_gba_city_byte,08005F6C,1,17-874f,0,0,1,17-874f,
+commands:_gba_city_half,08005F6C,2,45-79b5,0,0,2,45-79b5,
+commands:_gba_city_put,080A8240,1,1-7a62,0,0,1,1-7a62,
+commands:_gba_set_city_field,080273A8,6,447-4be8,0,0,6,472-ddda,
+commands:_gba_add_city_field,08011888,2,65-25f0,0,0,2,598-ca69,
+commands:_gba_sub_city_field,08017670 08017308,9,221-0cbd,0,0,9,384-2d87,
+commands:_gba_next_city_080a821c,,1,1-00ae,0,0,1,5-587b,
+commands:_gba_set_next_city_080a8240,,2,4-696f,0,0,2,10-3538,
+commands:_gba_governor_080a827c,,0,0,0,0,1,1-9acd,const 2*
+commands:_gba_governor_place_080a82a0,,3,7-baa2,0,0,3,7-baa2,
+commands:_gba_first_free_080a82c4,,0,0,0,0,1,1-9acd,const 4*
+commands:_gba_free_place_080a82e8,,3,7-baa2,0,0,3,7-baa2,
+commands:_gba_first_captive_080a830c,,0,0,0,0,1,1-9acd,const 8*
+commands:_gba_prison_place_080a8330,,3,7-baa2,0,0,3,7-baa2,
+commands:_gba_first_hidden_080a8354,,0,0,0,0,1,1-9acd,const 6*
+commands:_gba_hidden_place_080a8378,,3,7-baa2,0,0,3,7-baa2,
+commands:_gba_first_traveller_080a839c,,0,0,0,0,1,1-9acd,const 10*
+commands:_gba_journey_place_080a83c0,,3,7-baa2,0,0,3,7-baa2,
+commands:_gba_general_080a83e4,,0,0,0,0,1,1-9acd,const 14*
+commands:_gba_set_general_080a8408,,1,2-9537,0,0,1,3-512e,const 14*
+commands:_gba_advisor_080a8434,,0,0,0,0,1,1-9acd,const 12*
+commands:_gba_set_advisor_080a8458,,1,2-9537,0,0,1,3-512e,const 12*
+commands:_gba_put_city_soldiers,,5,64-ad36,0,0,5,66-3498,
+commands:_gba_set_city_soldiers_080a8748,,4,4-9c21,0,0,4,6-bee6,
+commands:_gba_add_city_soldiers_080a87c4,,1,1-ec71,0,0,2,3-6a2a,arg 080FA2BC 22*
+commands:_gba_sub_city_soldiers_080a8850,,14,23-60be,2,0,15,45-f978,const 1 x2; const 31*
+commands:_gba_walk,080651D8,2,63-2dd2,0,0,2,63-2dd2,
+commands:_gba_officers_from,080092FC,1,4-eccf,0,0,1,24-a1af,
+commands:_gba_cities_from,080ABE80,1,2-0fff,0,0,1,7-ac10,
+commands:_gba_cities_of,0800DBC8,2,2-6568,0,0,2,2-6568,
+commands:_gba_next_unit_0805a890,,1,1-707d,0,0,2,2-b464,arg 0805A68C 12*
+commands:_gba_next_member_0805ab40,,1,1-707d,0,0,2,2-b464,arg 0805A68C 14*
+commands:_gba_units_from,08040110,1,2-5dfc,0,0,1,8-9323,
+commands:_gba_set_city_owner_080a8990,,15,20-be34,0,0,15,22-ac77,const 24=
+commands:_gba_heir_loyalty_08064f0c,,6,57-589e,1,0,6,65-b8e3,
+commands:_gba_force_ends_080658d4,,25,128-6535,2,1,30,142-4e03,arg 08060978 35*; arg 08060978 9*; arg 08060A64 255*; arg 08060FC8 64*; const 25*
+commands:_gba_set_attack_target_08060afc,,3,3-5fcd,0,0,4,5-f167,arg 08060978 9*
+commands:_gba_month_event_08069a9c,,16,16-a13c,0,0,16,16-a13c,
+commands:_gba_forces_08062234,,2,3-65ba,0,0,3,4-b308,const 21*
+commands:_gba_list_forces_08062234,,2,9-d0f9,0,0,2,9-d0f9,
+commands:_gba_rebel_governor_open,,5,60-edbf,2,0,6,62-1adf,const 24*
+commands:_gba_independence_scan_08066944,,20,53-bab3,3,0,21,89-cc0c,const 43*; const 43= x2
+commands:_gba_independence_08066c54,,4,43-2537,0,0,4,54-424d,arg 08062234 1*
+commands:_gba_store_ruler_080609e4,,3,3-a76c,0,0,5,14-4fef,arg 08060978 0*; arg 08060978 2*
+commands:_gba_put_first_city_08060a64,,1,1-707d,0,0,2,2-50b5,arg 08060978 2*
+commands:_gba_found_force_0800a468,,9,9-a697,0,0,11,15-b8e7,arg 08060A64 255*; const 21*
+commands:_gba_store_relation_08060bfc,,1,2-2d60,0,1,1,2-2d60,
+commands:_gba_rebel_relations_080665c0,,13,45-8aaa,1,0,14,46-ca5e,const 16; const 21*
+commands:_gba_rebel_join_080664e8,,12,20-20e5,1,1,12,24-4eb2,
+commands:_gba_rebel_flee_08009e44,,0,0,0,0,2,105-da00,arg 0805A68C 1* x2
+commands:_gba_declare_independence_08066680,,35,107-0ce7,3,0,36,146-69c9,
+commands:_gba_defection_scan_08067474,,10,31-cb8e,2,0,11,36-a3e4,const 43*
+commands:_gba_defection_080675ac,,9,27-f34e,1,0,9,32-7846,
+commands:_gba_defection_fight_08066d8c,,29,2438-a4bd,2,1,31,2496-c31f,const 30*
+commands:_gba_defection_win_08066f68,,51,90-44a6,2,0,52,137-1bff,const 24*; const 30*
+commands:_gba_loyalty_unrest_08067614,,10,17-494f,1,0,10,18-4eef,const 43*
+commands:_gba_revolt_city_0806776c,,20,42-18e5,1,1,24,70-5f04,const 16*; const 25*; const 27*; const 30*
+commands:_gba_revolts_080678e8,,8,8-54be,2,0,8,12-3f95,offset 5
+commands:_gba_illness_scan_080679e0,,16,24-20bf,2,0,18,30-6c45,const 100*; const 43*
+commands:_gba_illness_08067d28,,9,11-35f3,1,0,9,13-7893,
+commands:_gba_illness_notice_08067c40,,6,12-0e02,1,0,6,13-1c53,
+commands:_gba_season_date_0201345c,08067D98,1,1-c80c,0,0,1,1-c80c,
+commands:_gba_season_sources,08068370,3,9-84a4,0,0,4,15-81f3,
+commands:_gba_put_list_020109ca,08067614,1,12-4dd0,0,0,1,12-4dd0,
+commands:_gba_shuffle_08066bbc,,4,18-3042,0,0,5,21-2b80,add 33622517; const 100*
+commands:_gba_put_cities_020109ca,08066944,1,4-244a,0,0,1,4-244a,
+commands:_gba_shuffled_cities,08066C54,1,1-836a,0,0,1,1-836a,
+commands:_gba_season_chain,080277E4,2,4-b2ca,0,0,2,4-b2ca,
+commands:_gba_season_picture_081e2768,080215EC,24,464-afda,2,0,24,470-277e,const 100; const 120; const 3*; const 30=; const 40 x3; const 50; const 60; equal 4; equal 5; factor 10; factor 16; factor 62; factor 63; limit 24; limit 30
+commands:_gba_picture_wait_0801f9e0,,1,1-478f,0,0,1,1-478f,
+commands:_gba_typhoon_picture_080211f8,,20,367-1b59,2,0,22,646-9c63,const 96*; limit 81
+commands:_gba_season_summary_080215ec,,1,1-f1a8,1,0,2,31-b999,arg 08071500 1*
+commands:_gba_season_outbreak,,7,179-ce59,1,0,7,213-b15a,
+commands:_gba_epidemic_clear_08067d98,,4,13-524b,0,0,4,13-524b,
+commands:_gba_epidemic_08068370,,5,17-ef27,1,0,5,17-ef27,const 10; const 15 x2; const 25
+commands:_gba_epidemic_spread_080680c8,,11,13-0bb0,1,0,12,25-2e00,arg 080AA514 1*; arg 080AA5A4 1*
+commands:_gba_epidemic_initial_080681c8,,9,237-e911,1,0,9,237-e911,arg 080215EC 0*
+commands:_gba_epidemic_city_08067ef8,,30,58-af48,3,0,33,71-77f4,arg 080AA558 1*; const 16* x2; const 24*; const 27* x2; const 30*
+commands:_gba_epidemic_notice_08068048,,7,11-f075,1,0,8,13-76f0,arg 080B1540 65535*
+commands:_gba_locust_080687fc,,6,20-769a,2,0,6,20-769a,const 15; const 20; const 30
+commands:_gba_locust_spread_08068588,,9,9-689d,0,0,9,17-c86e,arg 080AA514 2*; arg 080AA5A4 2*
+commands:_gba_locust_initial_08068658,,9,175-e7cb,1,0,9,193-8b74,arg 080215EC 4*
+commands:_gba_locust_city_08068430,,11,38-7c7b,0,0,12,68-321f,arg 080AA558 2*; const 20*; const 25* x2; const 30*; const 75; const 80; const 85
+commands:_gba_locust_notice_0806851c,,4,6-8f31,1,0,7,9-e179,arg 080B1540 65535* x2; const 24*
+commands:_gba_typhoon_08068b30,,16,49-3928,3,0,17,64-ebb9,arg 080AA514 8*; const 43*; factor 4
+commands:_gba_typhoon_route_08068a10,,13,41-63ce,1,0,15,59-038f,arg 080AA514 8* x2
+commands:_gba_typhoon_city_08068850,,17,45-2721,0,0,22,64-a917,arg 080AA558 8*; const 16*; const 25*; const 26* x2; const 27*; const 28*
+commands:_gba_flood_08068f6c,,12,50-2e3d,1,0,14,90-edd0,arg 08071468 20*; arg 08071468 40*; arg 080AA514 8*; const 10; const 11; const 12*; const 13; const 14; const 15; const 17; const 18; const 19; const 21; const 22; const 23; const 24; const 25; const 26; const 27; const 28; const 29; const 3*; const 31; const 32; const 33; const 34; const 35; const 36; const 37; const 38; const 39; const 41; const 42; const 43*; const 6; const 7; const 9
+commands:_gba_flood_city_08068d0c,,16,44-3a72,0,0,20,87-4969,arg 080AA558 4*; const 16*; const 25*; const 26* x2; const 27*; const 28*
+commands:_gba_bumper_harvest_08069000,,18,117-413b,2,0,19,128-d35f,arg 080AA514 14*; const 43*
+commands:_gba_poor_harvest_080691b0,,16,109-c9af,2,0,17,117-88e0,
+commands:_gba_harvest_pass,08069000,10,218-6d65,3,0,10,233-dfff,
+commands:_gba_clear_flags56_080aa768,,1,1-2269,0,0,1,1-2269,const 43
+commands:_gba_disaster_clear_080692fc,,2,3-9702,0,0,3,4-1d0a,const 194; const 2*; const 3
+commands:_gba_volunteers_080695c8,,15,21-468e,4,0,16,24-d8db,const 24; const 43*; equal 255=; factor 43
+commands:_gba_volunteers_join_080694b4,,17,37-664d,1,0,17,94-6c24,
+commands:_gba_autumn_food_08069644,,17,312-65cc,2,1,19,475-0d5f,arg 080FA2BC 20*
+commands:_gba_food_shortage_08069780,,31,85-690e,4,0,32,116-ce73,clamp 0*
+commands:_gba_special_relation_080699f8,,6,7-f5a8,0,0,8,10-0b42,const 21*; const 25*
+commands:_gba_selector_list_080ac238,,2,2-93a9,1,0,3,3-cbe0,const 43*
+commands:_gba_listed_cities,080A1854,1,1-2bd1,0,0,1,1-2bd1,
+commands:_gba_post_month_08062f74,,9,29-9bb7,2,0,11,31-7fab,const 100*; const 21*
+commands:_gba_city_fill_0806320c,,8,40-8e25,2,0,9,78-56d8,const 25*
+commands:_gba_settle_city_08063234,,18,56-4994,3,0,22,108-e122,const 8*
+commands:_gba_check_chain_080630bc,,14,22-7ba1,2,0,14,24-b946,
+commands:_gba_after_fill_0807f4d8,,9,52-784e,3,0,9,52-784e,
+commands:_gba_loop_goes_on_0807f4d8,,2,96-2855,1,0,2,96-2855,
+commands:_gba_loop_head_0807f4ac,,7,106-1039,0,0,7,106-1039,
+commands:_gba_pass_0801a82c,,5,97-ac86,2,0,5,97-ac86,
+commands:_gba_open_actor_0801a11c,,8,1105-050d,1,0,8,1105-050d,
+commands:_gba_month_show_080b1540,,1,1-95cd,0,0,1,1-95cd,
+commands:_gba_month_pick,0806534C,2,5-3218,0,0,2,5-3218,
+commands:_gba_officer_city_byte_08006dc8,,2,2-d000,0,1,2,4-bba7,const 9*
+commands:_gba_city_roster_08063ff4,,26,59-c6bf,5,0,27,117-5e3d,const 43*
+commands:_gba_roster_scan_08063ed8,,12,16-2eca,3,0,13,18-ff47,const 21*
+commands:_gba_recruit_question_08063dfa,,1,1-bf88,0,0,1,1-bf88,
+commands:_gba_roster_event_08063d5c,,14,125-57c3,4,0,14,263-ee73,arg 0807732C 4000*
+commands:_gba_roster_join_08063e82,,6,8-12b0,1,0,6,14-e227,
+commands:_gba_officer_pass_08064774,,38,62-3996,7,0,39,97-8104,const 401*; equal 16384; mask 20480
+commands:_gba_officer_status_08007a4c,,0,0,0,0,1,1-1d0b,const 16*
+commands:_gba_officer_word_08007b34,,0,0,0,0,1,1-1d0b,const 8*
+commands:_gba_clear_status_08007a70,,1,1-8883,0,0,2,5-dc0e,arg 080067C4 16*; arg 080067C4 2*; const 16*
+commands:_gba_wander_move_080641c4,,5,5-dc6a,0,0,5,6-0804,const 255
+commands:_gba_ask_player,,0,0,0,1,0,0,
+commands:_gba_player_agrees_080b00d8,,1,23-870e,1,0,1,23-870e,
+commands:_gba_player_amount_080b1064,,1,18-b681,0,1,1,18-b681,
+commands:_gba_player_rows,,0,0,0,1,0,0,
+commands:_gba_player_officer_080af800,,1,1-1368,0,0,1,1-1368,factor 6
+commands:_gba_row_officer,080592B0,1,7-2e69,1,0,1,7-2e69,
+commands:_gba_player_officers_080af768,,1,1-11b6,0,0,1,1-11b6,equal 65535
+commands:_gba_player_cell,,1,2-4371,0,0,1,2-4371,equal 65534
+commands:_gba_timer_step,080644D0,4,102-2be8,0,0,4,102-2be8,
+commands:_gba_mole_tick_080644d0,,31,49-9659,6,0,31,59-be8a,
+commands:_gba_mole_report_080643f0,,7,9-5f35,0,0,7,84-2a79,
+commands:_gba_mole_return_08064220,,21,36-c7bc,5,0,22,72-9f80,arg 0800A2AC 0*; arg 0800A2AC 1*; arg 0807732C 5004*; arg 0807732C 5010*
+commands:_gba_timer_tick_08064644,,5,7-8797,0,0,6,35-0448,arg 0805A68C 1* x2; arg 0805A68C 255*
+commands:_gba_captive_tick_080646ac,,5,6-6845,0,0,5,18-5446,
+commands:_gba_wander_loyalty_08064704,,11,13-3938,0,0,11,18-bdaf,
+commands:_gba_healing_books_08064e80,,20,48-fdc3,3,0,20,70-aeab,
+commands:_gba_skill_growth_0801ef64,,9,11-d54c,1,0,10,13-594e,const 401*
+commands:_gba_learn_ability_0801ed4c,,11,17-ddec,2,0,13,49-9232,arg 0805A68C 0*; arg 0805A68C 1*; arg 0805A68C 6*; const 18; const 27
+commands:_gba_relations_08064ae4,,19,59-cd8f,4,0,20,68-d074,const 20*; const 21* x2; const 21=
+commands:_gba_alliance_tick_08061e60,,6,18-e8b8,1,0,6,18-e8b8,
+commands:_gba_alliance_notice_08064988,,6,8-d7fa,1,0,6,9-13e3,
+commands:_gba_set_joint_target_08060c70,,1,1-7a62,0,0,2,3-5a90,arg 08060978 35*
+commands:_gba_relation_drift_080649ec,,15,23-4e00,2,0,15,39-1b50,
+commands:_gba_force_timers_08064cd4,,6,9-6d3d,0,0,9,18-28f0,arg 08060978 10*; arg 08060978 2; arg 08060978 4*; arg 08060C70 255*; clamp 0*; const 21*; equal 1; mask 7 x2
+commands:_gba_sages_080912cc,,15,107-ec50,4,0,16,124-acc3,arg 080B1540 65535*
+commands:_gba_sage_name_081f6de0,08091160,1,29-52b5,0,0,1,29-52b5,
+commands:_gba_sage_move_08091410,,3,7-7332,0,0,3,8-71a9,
+commands:_gba_settled_count_08064ef4,,4,24-ce51,2,0,5,25-18e3,const 21*
+commands:_gba_city_mark_0807f0e4,,11,22-89c0,0,0,13,28-9d2b,const 43*; const 7*
+commands:_gba_epilogues_0807a4ac,,21,361-d6ae,1,0,23,372-a901,back 25008*; back 25009*; const 59*; const 65*
+commands:_gba_unified_0807a4e4,,10,483-54cf,1,0,11,631-de7e,arg 08071500 1*; arg 0807F6FC 80*; arg 080A8960 1*
+commands:_gba_post_turn_0807f508,,5,13-9188,0,0,5,13-9188,
+commands:_gba_after_settle_08019ef6,,10,105-d78e,2,0,10,114-095a,
+commands:_gba_mark_unit_0805bbac,,4,6-9b5e,0,0,6,11-361e,arg 0805A68C 26* x2
+commands:_gba_write_mode_head_0803fed0,,3,6-28f1,0,0,3,6-28f1,
+commands:_gba_weight_080405b4,,2,5-e3ad,0,1,3,12-f11c,arg 0805A68C 18*; const 20; const 21
+commands:_gba_battle_settle,08019EDC,2,4-d74e,0,0,2,5-23b2,
+commands:_gba_war_announcements_08093128,,4,20-acea,1,0,4,20-acea,
+commands:_gba_war_attack_080930c0,,11,36-4dff,1,0,11,44-7a76,
+commands:_gba_partner_joins_080931b8,,5,14-ea7e,1,0,6,28-4282,arg 080B1540 65535*
+commands:_gba_player_carries_0801ace4,,1,1-300c,0,0,1,1-300c,
+commands:_gba_army_panel_080b9418,,13,437-231b,0,0,14,446-ed81,add 42; const 5*
+commands:_gba_player_defends_08098880,,28,368-cf3d,4,0,29,475-f084,arg 0801ACE4 0*; arg 0801ACE4 1*
+commands:_gba_war_defense_08098aec,,7,8-34ad,1,0,7,8-34ad,
+commands:gba_officer_profile_distance_080090ac,,4,5-5416,0,1,4,5-5416,
+commands:gba_force_relation_score_08062be8,,17,28-2d66,2,3,17,32-21cc,
+commands:gba_force_priority_target_threshold,,8,15-89d1,0,1,8,15-89d1,
+commands:gba_force_priority_target_08062d18,,10,35-97f6,1,0,12,51-47a6,back 255*; const 21*
+commands:gba_force_status_gate_08061604,,3,3-df55,1,0,3,5-3b84,back 0*
+commands:gba_auto_diplomacy_result_setup_080a0c98,,28,91-e06f,5,1,32,114-d847,back 0*; const 29*
+commands:gba_auto_diplomacy_resource_precheck_0809bde4,,15,15-244c,1,0,18,23-a3e1,back 0* x2; back 1* x2
+commands:gba_auto_diplomacy_officer_stat_blend_0809b844,,10,67-055c,1,3,10,67-055c,
+commands:gba_auto_diplomacy_result_precheck_b_mode5_0809b9fc,,27,47-2af9,4,4,29,74-aaf4,back 0*
+commands:_gba_ruler_is_advised,0809BB38,5,93-3568,2,0,5,93-3568,
+commands:gba_auto_diplomacy_result_precheck_b_0809bb38,,33,111-8bd5,6,0,37,127-9655,back 0*
+commands:gba_auto_diplomacy_result_precheck_a_0809bee8,,31,49-ece1,7,0,36,86-3ed4,back 0* x5; const 29* x2; const 32*; const 38*
+commands:gba_auto_diplomacy_result_precheck_c_0809c08c,,52,144-9624,13,0,67,292-16c6,arg 08071194 60*; arg 08071468 40*; arg 080A13C4 0*; back 0* x5; back 1* x5; back 2* x2; back 5*; const 28*; const 29*; const 38*; equal 255= x2
+commands:gba_diplomacy_optional_result_message_0809c770,,18,23-2b5b,6,0,20,25-b70b,const 29*; const 6*
+commands:gba_diplomacy_ordinary_result_code_0809c860,,27,39-e51b,6,0,28,41-eef6,back 1*
+commands:gba_diplomacy_result_code_selector_0809ce94,,13,23-3de5,3,0,15,29-517e,const 1*; const 28*
+commands:gba_auto_diplomacy_result_check_0809c488,,43,81-8eca,8,0,47,112-ac8a,back 255*; const 38* x2
+commands:gba_diplomacy_result_is_open_0809d138,,3,4-469c,0,1,3,6-1bc8,
+commands:gba_diplomacy_result_message_id_0809cfb4,,7,14-57bc,2,0,8,15-15aa,const 28*
+commands:_gba_s16,08012BE8,2,246-6779,0,1,2,246-6779,
+commands:gba_item_candidate_slots_0805fbb8,,4,8-e161,1,0,5,9-238c,const 32*
+commands:gba_diplomacy_result_retry_selector_0809d050,,18,28-c144,5,0,18,29-4329,
+commands:gba_manual_diplomacy_reset_scratch_08095880_0809fe40,,3,20-7b7a,0,0,3,20-7b7a,add 29
+commands:_gba_drop_attack_target_0809fc28,,3,4-512e,0,0,3,6-9619,
+commands:gba_alliance_apply_0809fc68,,5,8-8518,0,1,5,10-7e55,
+commands:gba_city_gold_080a8564,,0,0,0,0,1,1-9acd,const 18*
+commands:gba_city_food_080a8644,,0,0,0,0,1,1-9acd,const 20*
+commands:gba_city_horses_080a97c0,,0,0,0,0,1,1-9acd,const 38*
+commands:gba_city_crossbow_080a9330,,0,0,0,0,1,1-9acd,const 34*
+commands:gba_city_strong_crossbow_080a9410,,0,0,0,0,1,1-9acd,const 36*
+commands:gba_city_repeating_crossbow_080a94f0,,0,0,0,0,1,1-9acd,const 40*
+commands:gba_city_ram_080a96c8,,1,1-9acd,0,0,1,2-8aa9,
+commands:gba_city_catapult_080a95d0,,1,1-9acd,0,0,1,2-8aa9,
+commands:gba_city_soldiers_080a8724,,0,0,0,0,1,1-9acd,const 22*
+commands:gba_city_people_loyalty_080a8fe8,,0,0,0,0,1,1-9acd,const 30*
+commands:_gba_city_report_field,080AAC68,8,13-b729,0,0,16,26-94d3,const 1* x12; const 16; const 18; const 1= x2; const 20; const 22; const 25; const 26; const 27; const 28; const 29; const 30; const 31; const 32; const 34; const 36; const 38; const 40; const 42; const 43*; const 44; const 45; const 46; const 47; const 48; equal 1
+commands:gba_city_report_level_080aac68,,8,16-9121,0,1,9,24-c30f,const 1; const 1*; const 128 x2; const 16 x2; const 4 x2; const 64 x2; const 8 x2
+commands:_gba_city_cached,080AB3D4,4,7-2802,0,2,4,17-9979,
+commands:_gba_city_report_cache_place,080AB028,3,18-5e49,0,0,3,18-5e49,
+commands:_gba_city_works_sum,080AB7BC,2,3-f6b9,0,0,6,7-c589,const 25*; const 26*; const 27*; const 28*
+commands:gba_city_report_weight_sum_080ab7bc,,1,2-1c1e,0,0,1,3-797d,const 10
+commands:gba_city_report_shared_resource_gate_a_0800ddf8,,5,5-2a58,0,0,5,7-0471,back 0*
+commands:gba_city_report_shared_resource_gate_b_0800de48,,5,5-2a58,0,0,5,7-0471,back 0*
+commands:_gba_city_report_shared_gate_counter_increment_0200e268,0800DEB0,1,19-cff5,0,1,1,19-cff5,
+commands:gba_city_report_shared_gate_core_0800deb0,,20,20-7d42,1,1,20,27-e419,back 0* x2; back 1* x2
+commands:gba_city_report_shared_gate_0800dfa4,,3,3-df55,1,0,3,5-3b84,back 0*
+commands:gba_city_valid_word_080abcd4,,3,4-2194,0,0,3,5-015c,
+commands:gba_force_summary_city_count_0806180c,,2,3-84f2,0,0,2,4-e5de,
+commands:gba_city_report_default_value_080aad4c,,0,0,0,1,0,0,limit 0
+commands:_gba_city_limit_080fa2bc,0803D800,1,2-8f6b,0,0,1,2-8f6b,
+commands:gba_force_human_by_id_080615d0,,2,2-10c5,1,1,2,3-7247,back 0*
+commands:gba_city_owner_force_080a8960,,2,2-9537,0,1,2,4-fe90,const 24*
+commands:gba_present_item_check_0809fcf0,,9,12-9091,1,0,12,32-8e12,back 0* x2; const 18*; const 20*; const 34*; const 36*; const 38*; const 40*
+commands:gba_force_contact_matrix_bit0_0806252c,,3,5-0f12,0,1,3,6-588d,back 0*
+commands:gba_force_contact_matrix_bit1_080627f8,,6,12-da92,1,2,6,23-8149,back 0*; const 21*; limit 255
+commands:gba_profile_table_value_080082f4,,2,3-22a4,0,0,3,8-3948,arg 080713A8 26*; arg 080713A8 33667847*
+commands:gba_profile_value_080082ac,,1,1-3c28,0,0,2,2-0cbe,arg 08006728 20*
+commands:gba_profile_table_value_0800837c,,2,3-22a4,0,0,3,8-3948,arg 080713A8 26*; arg 080713A8 33667847*
+commands:gba_profile_table_value_0800842c,,2,2-2b87,0,0,3,7-ed61,arg 080713A8 28*; arg 080713A8 33667863*
+commands:gba_profile_table_value_080084b0,,2,3-22a4,0,0,3,8-3948,arg 080713A8 28*; arg 080713A8 33667863*
+commands:gba_profile_coefficient_08008674,,3,3-8bb2,0,0,3,3-8bb2,const 100
+commands:gba_profile_interpolate_080086b0,,3,3-5c92,0,4,3,3-5c92,
+commands:_gba_city_report_value_work_u16_0200e890,0800E340,3,313-4008,0,1,3,313-4008,
+commands:_gba_signed_remainder_080cbee0,,2,8-249f,0,0,2,12-f86e,
+commands:_gba_report_value_add_capped_0800e828,,3,17-c4e5,0,2,3,17-c4e5,
+commands:gba_city_report_value_shared_internal_0800e340,,30,48-fced,2,6,33,101-7368,const 2*; const 4*; const 6*
+commands:gba_city_report_value_shared_internal_0800e4f4,,18,22-900d,1,3,18,24-d1ce,
+commands:gba_city_report_value_internal_a_0800e828,,29,43-9056,4,6,30,51-2d27,arg 080CBB6C 2*
+commands:gba_city_report_value_internal_b_0800ea60,,33,44-fae1,3,5,34,53-8c5d,
+commands:gba_city_report_value_helper_a_0800f1f4,,2,3-014d,0,2,2,3-014d,
+commands:gba_city_report_value_helper_b_0800f278,,2,3-014d,0,2,2,3-014d,
+commands:gba_city_report_value_helper_a_with_soldiers_0800ea2c,,3,3-be0d,0,0,3,4-363f,
+commands:gba_city_report_value_helper_b_with_soldiers_0800eca0,,3,3-be0d,0,0,3,4-363f,
+commands:gba_city_report_value_pressure_half_0800e5dc,,27,46-e48c,2,6,30,94-c97e,const 2*; const 4*; const 6*
+commands:gba_city_report_value_soldier_floor_0800e77c,,14,18-fe97,1,2,14,20-f81e,
+commands:gba_city_report_value_soldier_need_0800eed0,,3,3-2d29,0,1,3,3-2d29,
+commands:gba_city_report_value_soldier_excess_0800f1b8,,3,3-2d29,0,0,3,3-2d29,
+commands:gba_city_report_value_gold_need_0800ef0c,,3,3-7f09,0,0,3,3-7f09,
+commands:gba_city_report_value_food_need_0800ef90,,3,3-7f09,0,0,3,3-7f09,
+commands:gba_city_report_value_weapon_target_0800ecd4,,11,12-e366,0,0,11,16-bb55,factor 200
+commands:gba_city_report_value_siege_target_0800edf4,,3,4-3d93,1,0,4,7-a5c3,const 8*
+commands:gba_city_report_value_horse_need_0800f014,,3,3-2d29,0,0,3,3-2d29,arg 0800ECD4 28
+commands:gba_city_report_value_crossbow_need_0800f050,,2,2-2a3e,0,0,3,4-9218,arg 0800ECD4 29*
+commands:gba_city_report_value_strong_crossbow_need_0800f08c,,2,2-2a3e,0,0,3,4-9218,arg 0800ECD4 29*
+commands:gba_city_report_value_repeat_crossbow_need_0800f0c8,,2,2-2a3e,0,0,3,4-9218,arg 0800ECD4 29*
+commands:gba_city_report_value_catapult_need_0800f104,,3,3-2d29,0,0,3,3-2d29,
+commands:gba_city_report_value_ram_need_0800f140,,2,2-888e,0,0,2,2-888e,
+commands:gba_strategic_move_packet_setup_08011ecc,,45,205-f3fa,3,0,55,366-554d,clamp 3000*; const 34* x2; const 36* x2; const 38* x2; const 40* x2
+commands:gba_auto_diplomacy_result_value_helper_080a10dc,,14,44-a441,1,0,14,54-4930,back 1*; clamp 10000*
+commands:gba_present_payload_value_helper_080a0f84,,15,42-7ece,0,2,15,45-a205,back 1000*; limit 6; limit 8
+commands:gba_auto_diplomacy_payload_selector_internal_080a13c4,,4,5-271d,0,0,4,5-271d,const 2
+commands:gba_auto_diplomacy_payload_selector_080a140c,,51,135-aba7,6,0,58,176-80df,add 29=; back 0*; clamp 200*; const 30* x2
+commands:gba_city_selector_predicate_080ac090,,21,52-d0b3,4,0,21,63-20f7,shift 1; shift 2
+commands:gba_city_selector_count_080ac2fc,,7,7-e9da,1,1,7,7-e9da,
+commands:gba_city_neighbor_selector_count_080ac458,,9,9-cb20,2,2,9,9-cb20,
+commands:gba_auto_diplomacy_mode3_value_helper_080a0888,,12,16-de18,1,3,12,16-de18,
+commands:gba_auto_diplomacy_result_precheck_c_mode3_080a095c,,42,66-ecc4,2,2,45,101-53c3,back 1*; const 49*; const 69*; factor 10; factor 5
+commands:gba_city_resident_count_080aca08,,2,4-bc60,0,0,2,4-bc60,
+commands:gba_city_public_order_factor_080acaac,,3,3-cfab,0,0,4,5-9dfa,const 31*
+commands:gba_city_attack_strength_080acaec,,11,14-99f1,0,2,12,16-95d9,clamp 3000*
+commands:gba_city_resident_attack_strength_080acbc0,,4,4-dec5,0,0,4,5-54cd,
+commands:gba_city_report_neighbor_pressure_calculator_080ab880,,25,36-8585,3,2,27,39-2d29,clamp 3000*
+commands:gba_city_report_cache_flag_set_080ab028,,1,1-7022,0,0,2,3-d8ff,const 65535*
+commands:gba_city_report_cache_flag_test_080ab230,,2,3-e7c6,0,0,3,10-5c49,back 0*
+commands:_gba_officer_owner_force_08006f48,,2,2-d000,0,1,2,4-bba7,const 10*
+commands:gba_officer_force_valid_word_08009000,,3,4-2194,0,0,3,5-015c,
+commands:gba_city_representative_officer_080abd14,,12,35-4121,2,1,12,36-4417,const 7*
+commands:_gba_global_climate_08070ce4,,0,0,0,0,0,0,mask 3; shift 21
+commands:gba_mul_div_floor_0807104c,,3,3-1e23,1,4,3,4-942b,
+commands:gba_ratio100_080710a0,,2,2-4345,0,2,2,3-db0e,
+commands:gba_item_slot_mask_0805f804,,1,1-8ea1,0,2,1,1-8ea1,
+commands:gba_item_record_0805f850,,1,2-4fab,0,0,1,2-4fab,add 20; limit 32
+commands:gba_officer_item_bitfield_080074ac,,0,0,0,0,1,1-1d0b,const 4*
+commands:gba_officer_any_item_0805f900,,4,4-1b4c,1,2,4,5-3b84,back 0; shift 1=
+commands:gba_officer_item_slot_test_0805f9a8,,4,4-b5ff,1,1,4,5-3dcd,back 0
+commands:_gba_item_effect_callback_value_081e4bbc,0805FE94,7,10-67a8,0,1,8,11-b40d,back 0*; back 0= x5; case 1; case 11; case 13; case 2; case 4; case 6; case 7; case 8; case 9; equal 1; equal 2 x3; equal 3; equal 34; equal 35; equal 4; offset 3=
+commands:gba_item_effect_value_0805fe94,,5,23-a0a7,1,2,5,23-a0a7,back 0*
+commands:gba_officer_item_effect_scan_0805ff2c,,7,11-2a43,1,2,8,12-3e9b,const 32*
+commands:_gba_officer_number,080069D8 08008C3C,4,33-f2d8,1,1,5,40-38c1,add 30; clamp 1*; limit 2
+commands:gba_officer_effective_leadership_080069d8,,3,3-cf3c,0,0,3,10-99f1,
+commands:gba_officer_chain_max_effective_leadership_0805b670,,3,5-7f08,0,1,3,5-7f08,
+commands:gba_officer_effective_martial_08006af4,,3,4-fcf1,0,0,3,4-fcf1,
+commands:gba_officer_effective_intelligence_08006bac,,3,8-8777,0,0,3,8-8777,
+commands:gba_officer_effective_politics_08006d3c,,3,3-38b1,0,0,3,3-38b1,
+commands:gba_officer_metric_08006c64,,3,3-cf3c,0,0,3,3-cf3c,
+commands:_gba_officer_field_08008b60,,6,19-5f19,0,1,9,73-e43d,add 1; add 18; arg 080079CC 128*; back 1; case 34; case 35; const 1*; const 10; const 11; const 12 x2; const 13 x2; const 14 x2; const 15 x2; const 16; const 16*; const 17; const 17*; const 18; const 19; const 20; const 21; const 22; const 23; const 24; const 25; const 26; const 3; const 42; const 47*; const 48*; const 49*; const 6 x2; const 7 x2; const 8 x2; const 9; equal 43; equal 44; equal 45; equal 46; limit 18; limit 42; limit 5; mask 1 x2; shift 28
+commands:_gba_shown_field_08008c3c,,2,2-59b1,0,1,2,2-59b1,
+commands:_gba_teach_08008c9c,,5,11-6dda,1,0,5,11-6dda,const 12 x2; const 5 x2; const 6 x2; const 7 x2; const 8 x2
+commands:gba_city_report_metric_a_calculator_080ab27c,,24,34-3f83,1,7,26,44-2b30,const 27*; const 29*
+commands:gba_city_report_metric_a_080ab3d4,,2,33-07c3,0,0,2,69-4349,
+commands:gba_city_report_metric_b_calculator_080ab43c,,12,34-46c8,1,4,16,46-8f47,arg 080710A0 20*; const 25*; const 26*; const 29*
+commands:gba_city_report_metric_b_080ab540,,2,18-f855,0,0,2,21-1cf7,
+commands:gba_city_report_metric_c_calculator_080ab5a8,,12,14-c428,0,5,12,18-9cda,
+commands:gba_city_report_metric_c_080ab640,,2,6-c1a3,0,0,2,16-d4e1,
+commands:gba_city_selector_count_wrapper_080d058c,,3,3-6b09,0,0,3,7-8d0f,
+commands:gba_u16_capped_add_to_ptr_08071148,,1,1-1a18,0,2,1,1-1a18,
+commands:gba_isqrt_08070fb0,,0,0,0,1,0,0,
+commands:gba_u16_capped_subtract_08071194,,0,0,0,3,0,0,back 0
+commands:gba_signed_quotient_080cbb6c,,3,7-176c,0,0,4,10-49b1,
+commands:gba_city_report_metric_d_calculator_080ab6a8,,16,20-a98f,0,3,16,23-6807,
+commands:gba_city_report_metric_d_080ab754,,2,4-569f,0,0,2,13-d84d,
+commands:gba_city_report_neighbor_pressure_080aba80,,2,12-603c,0,0,2,24-a06f,
+commands:gba_u16_min_0806ac84,,1,1-73d3,0,2,1,1-73d3,
+commands:gba_u16_max_0806acb8,,1,1-73d3,0,1,1,1-73d3,
+commands:gba_positive_delta_08071590,,2,2-7018,0,3,2,3-3f1d,
+commands:_gba_unsigned_floor_quotient,,2,5-ac6a,0,2,2,9-407e,
+commands:gba_unsigned_remainder_080cc028,,2,8-05f6,1,0,2,12-913a,
+commands:_gba_strategy_trait_08007578,,1,1-c292,0,0,1,2-068b,const 12*; mask 2
+commands:gba_battle_direction_priority_atlas,0804AA38,40,932-ac83,0,0,40,932-ac83,
+war_command:_half,0802BDB4,1,414-c908,0,0,1,414-c908,
+war_command:_say,08050A18,2,4-9075,0,0,2,7-5b8e,
+war_command:_target_08093cb8,,20,1112-b2fa,3,3,22,1145-bd70,clamp 0* x2
+war_command:_taken_along,08093C08,2,68-8685,1,0,2,68-8685,
+war_command:_room_08094052,,4,189-8e4a,1,1,4,239-98e8,
+war_command:war_command_08093c08,,45,1224-c5fd,5,1,54,1392-ed0d,arg 0801ACE4 0* x3; arg 0801ACE4 1*; arg 0801EFE4 14005*; arg 0801EFE4 14020*; arg 08094052 42*; arg 08094052 46*; const 50*
+war_command:launch_08093388,,5,10-52ce,0,0,5,10-52ce,
+war_command:advice_gate_080934ec,,62,3179-d772,7,1,63,3370-9c51,add 21; arg 080B1064 6*; equal 4=
+war_command:_alliance_scheme_08093900,,18,1755-c307,0,0,20,1779-199a,arg 08060978 54*
+war_command:_envoy_talk_080939da,,6,29-2814,3,0,6,29-2814,
+army_editor:edit_army_080b8e10,,8,25-5ad7,0,0,8,29-303b,
+army_editor:_copy_packet_080b64ec,,0,0,0,0,0,0,const 3; const 39; offset 72
+army_editor:_begin_080b7c6c,,14,1028-3d85,0,0,14,1091-0720,const 33694136; const 33694144; part 34:5; part 40:10
+army_editor:_return_value_080b8fb0,,6,174-637f,0,0,7,176-de14,back 65534*; back 65535*; mask 26
+army_editor:subject_080b822c,,5,94-df3d,1,0,5,94-df3d,
+army_editor:_officer_rows,080B7288,8,363-7e7b,0,0,8,366-47fe,
+army_editor:_leaders,080B7068,3,173-31fc,1,0,3,173-31fc,
+army_editor:_placed_080b6e88,,1,1-fff3,1,0,1,1-fff3,
+army_editor:_name,08032EF0,2,6-76aa,1,0,2,6-76aa,
+army_editor:_stock_080b6964,,0,0,0,0,0,0,add 50; add 52; factor 2 x2
+army_editor:_give_back_080b6a04,,3,23-f3a7,0,0,3,28-a7dc,add 50; add 52; factor 2 x2
+army_editor:_take_080b6adc,,2,18-078c,0,0,2,18-078c,add 50; add 52; factor 2 x2
+army_editor:_troops,080B6FE0,2,3-0b56,0,0,2,3-0b56,add 42
+army_editor:_fits_080b6fe0,,3,4-b5bc,1,0,3,4-b5bc,
+army_editor:_is_siege,080B7068,4,99-a5cb,2,0,4,99-a5cb,
+army_editor:_stocks,080B8C98,4,349-477f,0,0,4,357-901e,
+army_editor:_unit_name,080B6964,1,2-e61b,0,0,1,2-e61b,
+army_editor:_say,08050764,1,1-c78d,0,0,1,1-c78d,
+army_editor:_leaves,080B87DC,3,3476-a56a,0,0,3,3509-89d4,mask 64
+army_editor:_commander_stage_080b87dc,,17,1180-a8d2,4,0,19,1200-c625,arg 080C5E80 33694172*
+army_editor:_seats_080b7660,,1,12-6c7d,0,0,1,12-6c7d,
+army_editor:_pick_commander_cell,,10,675-f20b,2,0,10,675-f20b,
+army_editor:_write_officer_080b8424,,29,7229-83b9,6,0,29,7246-f6b6,mask 34
+army_editor:_remove_officer_080b8a28,,18,338-0bf8,3,0,18,338-0bf8,add 42; equal 2
+army_editor:_troop_stage_080b8bd4,,14,932-ae37,3,0,16,952-6de6,arg 080C5E80 33694196*
+army_editor:_pick_troop_cell,,11,1341-6aca,1,0,11,1341-6aca,
+army_editor:_set_troops_080b7288,,16,1423-bdf2,2,1,18,1454-5b83,add 42; arg 080B6964 0*; clamp 300*
+army_editor:_next_kind_080b74b4,,12,505-7551,2,0,12,505-7551,
+army_editor:_is_ready_080b7068,,18,100-e41c,3,0,18,101-2813,
+roving:_is_human,08050A18,2,61-9ba3,1,0,2,61-9ba3,
+roving:_city,0801A508,1,2-7dc7,0,0,1,2-7dc7,
+roving:_unowned,080518F8,2,19-d102,1,0,2,19-d102,
+roving:_is_mole,080518F8,3,69-527f,1,0,3,114-8d29,
+roving:_say,08050A18,3,19-00b9,0,0,3,19-00b9,
+roving:_speak,08050BE4,2,4-62c7,0,0,2,4-62c7,
+roving:_put_stock,080507C8,1,10-0cc9,0,0,2,43-7398,arg 08060978 2*
+roving:_add_stock,080508B0,1,1-7b05,0,0,1,1-7b05,
+roving:at_war_08050764,,3,3-ec2d,0,0,4,4-c94e,arg 080B1540 65535*
+roving:losses_080507c8,,4,7-041a,0,0,5,21-64d5,clamp 0*
+roving:followers_080508b0,,5,7-3e0c,0,0,5,10-f18c,
+roving:gains_08050950,,5,7-26fe,0,0,5,9-34c8,
+roving:hurt_08050a18,,17,47-8c67,1,0,17,48-a8c5,
+roving:bandit_chief_08050be4,,25,299-17c3,3,0,27,430-7a3a,arg 080B1540 65535*; const 401*
+roving:road_event_08050f84,,51,198-d431,6,1,53,223-6545,clamp 0*
+roving:hired_08051240,,7,7-9d75,0,0,7,9-804b,
+roving:jailed_080512ac,,5,5-dbab,0,0,5,6-43e0,
+roving:changes_side_080512f8,,12,20-62a7,1,2,13,21-e0ca,arg 08071194 70*
+roving:judged_by_player_0805158c,,22,530-c1e3,1,0,25,585-f213,arg 0807732C 7000*; arg 080B1540 65535*; const 19*; const 21; const 23; const 24; const 25; const 26; const 27; const 31*; const 34; const 5*; const 9*
+roving:judged_by_computer_08051720,,7,22-e081,1,1,7,59-a9da,
+roving:caught_080517a0,,19,27-ebcd,3,0,19,27-ebcd,
+roving:guards_080518f8,,17,60-9c56,4,1,17,70-9a5a,
+roving:moves_08051ab0,,7,7-702b,0,0,7,7-702b,
+roving:asks_aid_08051e00,,13,23-b923,0,0,13,40-5557,const 10*; const 12*; const 2 x3; const 8*
+roving:raises_flag_08051f80,,22,59-d886,0,0,22,125-d274,const 12*; const 14*
+roving:won_over_0809b494,,16,55-49c2,1,0,17,76-2b47,clamp 100*
+roving:march_08051b80,,14,15-191f,1,1,15,247-7ec3,arg 080B0138 1*
+roving:recruits_08051cc0,,12,21-8dfe,1,0,12,220-2f34,arg 080B0138 1*
+roving:begs_08051ed4,,7,7-6072,0,0,8,8-1f4f,arg 080B1540 65535*
+roving:settles_0805213c,,11,12-738a,0,0,11,14-9e72,
+roving:hears_08052220,,9,10-5373,0,0,9,66-673d,arg 0807732C 11009*; arg 0807732C 11018*
+roving:_rests_080acd00,,1,6-2563,1,0,1,6-2563,
+roving:menu_0801a508,,27,348-a649,5,0,28,400-a748,const 19*; const 21*; const 25*; const 26; const 28; const 30; const 31*; const 32*; const 34; equal 5; limit 5
+roving:_worth_080523d0,,6,8-a2e6,0,0,7,27-145c,back 2*
+roving:_next_city_08052470,,5,18-2f8d,0,0,6,22-f65f,
+roving:_finds_officer_080526f4,,16,112-607b,1,0,17,221-8e6b,clamp 100*
+roving:month_08052618,,43,112-3eb7,7,1,43,154-d0ca,
+month_events:_CAO_PLANS_0807B0E4,,11,472-089d,0,0,11,472-089d,
+month_events:_CAO_AGREES_0807B1E0,,3,24-e0a9,0,0,3,24-e0a9,
+month_events:_CAO_REFUSES_0807B250,,7,134-366c,0,0,7,134-366c,
+month_events:_XU_ARRIVES_0807B2DC,,14,434-3fa1,0,0,14,434-3fa1,
+month_events:_XU_STAYS_0807B3F8,,3,24-7c1b,0,0,3,24-7c1b,
+month_events:_LETTER_0807ADD0,,7,322-3799,0,0,7,322-3799,
+month_events:_FAREWELL_0807AEA4,,23,668-e1a3,0,0,23,668-e1a3,
+month_events:_XU_IS_KEPT_0807B018,,12,385-e2e1,0,0,12,385-e2e1,
+month_events:_SAGE_TELLS_0807B984,,31,851-1f34,0,0,31,851-1f34,
+month_events:_BROTHERS_URGE_0807BB48,,2,53-8481,0,0,2,53-8481,
+month_events:_NO_VISIT_0807BBD4,,2,22-6860,0,0,2,22-6860,
+month_events:_FIRST_VISIT_0807BC3C,,16,314-95af,0,0,16,314-95af,
+month_events:_WINTER_0807BD48,,6,132-9ba0,0,0,6,132-9ba0,
+month_events:_SECOND_VISIT_0807BE04,,16,313-7e6f,0,0,16,313-7e6f,
+month_events:_GIVES_UP_0807BF10,,4,44-e5dd,0,0,4,44-e5dd,
+month_events:_SPRING_0807BFA4,,6,132-9ba0,0,0,6,132-9ba0,
+month_events:_THIRD_VISIT_0807C060,,21,869-8504,0,0,21,869-8504,
+month_events:_ZHUGE_JOINS_0807C1B0,,21,669-87e4,0,0,21,669-87e4,
+month_events:_NEVER_MIND_0807C2BC,,8,201-5632,0,0,8,201-5632,
+month_events:_BANQUET_0807C8A0,,29,1333-1d18,0,0,29,1333-1d18,
+month_events:_LU_BU_ASKS_0807CAA4,,18,555-98e0,0,0,18,555-98e0,
+month_events:_GARDEN_0807CBB4,,27,1210-abcc,0,0,27,1210-abcc,
+month_events:_LI_RU_ADVISES_0807CD44,,5,85-eb1c,0,0,5,85-eb1c,
+month_events:_GIRL_REFUSES_0807CE18,,16,522-bfd5,0,0,16,522-bfd5,
+month_events:_GIRL_IS_KEPT_0807CEE0,,7,138-08ce,0,0,7,138-08ce,
+month_events:_LI_RU_SIGHS_0807CF84,,2,18-4aaa,0,0,2,18-4aaa,
+month_events:_DEATH_OF_DONG_0807D6E8,,36,493-7703,0,0,36,493-7703,
+month_events:_EMPEROR_COMES_0807D71C,,8,216-ff0b,0,0,8,216-ff0b,
+month_events:_EMPEROR_STAYS_0807D824,,9,343-ad74,0,0,9,343-ad74,
+month_events:_EMPEROR_LEAVES_0807D900,,8,219-c3e3,0,0,8,219-c3e3,
+month_events:_CAO_CALLS_0807DF68,,6,370-db7e,0,0,6,370-db7e,
+month_events:_YUAN_SHAO_LEADS_0807E5E8,,7,164-9cb0,0,0,7,164-9cb0,
+month_events:_CAO_LEADS_0807E694,,7,121-45bf,0,0,7,121-45bf,
+month_events:_status,0807B46C,2,13-362b,1,0,2,13-362b,
+month_events:_human,0807B618,2,59-fd91,1,0,2,59-fd91,
+month_events:_landless,0807B618,2,60-0086,1,0,2,60-0086,
+month_events:_realm,0807B618,2,2-b633,0,0,2,37-9476,
+month_events:_date,0807DC68,2,212-1456,0,0,2,212-1456,
+month_events:_progress,0807B7BC,3,243-538b,0,0,3,243-538b,
+month_events:_set_progress,0807B7BC,4,1748-dee1,0,0,4,1748-dee1,
+month_events:_keys_at,0807D34C,1,6-3ca4,0,0,1,6-3ca4,
+month_events:_message,0807E174,2,6-ddf1,0,0,2,6-ddf1,
+month_events:_play,0807B7BC 0807E714,12,2911-103f,0,0,12,3411-7204,
+month_events:_agreed,0807B74C,2,38-f2ed,1,0,2,38-f2ed,
+month_events:_present_0807b46c,,14,23-86c6,2,0,14,31-ecdd,
+month_events:_mother_0807b618,,34,88-7aa1,5,0,34,88-7aa1,
+month_events:_letter_0807b74c,,4,7-dd87,0,0,4,11-0c7f,
+month_events:_xu_leaves_0807b774,,14,15-b74a,0,0,14,18-a55b,
+month_events:_xu_shu_0807b7bc,,11,58-bb5e,0,0,11,58-bb5e,
+month_events:_zhuge_joins_0807c380,,15,18-0f22,2,0,16,23-80d8,const 12*
+month_events:_visits_open_0807c3f8,,19,30-2530,2,0,19,33-7c49,
+month_events:_first_visit_0807c5a0,,3,3-baf3,0,0,3,7-0526,
+month_events:_second_visit_0807c6ac,,2,2-fd02,0,0,2,4-50ac,
+month_events:_third_visit_0807c7ac,,2,2-9edf,0,0,2,4-d2c6,
+month_events:_liu_bei_0807dc68,,4,267-565d,0,0,8,285-2a50,const 207*; const 208* x3
+month_events:_court_0807d4d8,,9,13-ba62,1,0,9,16-612c,const 10*
+month_events:_dong_dies_0807d34c,,6,8-c031,0,0,7,10-316e,const 5*
+month_events:_diao_chan_0807dcf8,,12,54-a05c,2,0,12,71-b954,
+month_events:_emperor_near_0807dde4,,10,20-6b08,0,1,10,21-3868,
+month_events:_emperor_stays_0807d9c4,,23,29-2bb5,4,0,26,54-ef5a,arg 08061F64 0* x2; const 21*
+month_events:_seal_is_given_0807dbb4,,0,0,0,0,2,11-7b92,arg 0805FAF8 23*; arg 0805FAF8 65535*
+month_events:_emperor_0807de8c,,12,49-b223,1,0,13,68-2ee9,const 21*
+month_events:_leads_a_realm,0807EC20,6,55-1dfb,3,0,6,55-1dfb,
+month_events:_league_0807ec20,,32,83-ac8d,3,0,33,85-1270,
+month_events:_answers_0807e174,,27,598-8334,1,0,28,688-1a10,const 11* x2
+month_events:_dong_answers_0807e714,,19,438-3e7c,0,0,19,472-eb4d,
+month_events:_pacts_0807e8c8,,15,23-6030,1,0,16,28-4047,const 11*
+month_events:_coalition_0807ef60,,12,214-ebe8,0,0,12,261-d541,
+schemes:_message,0807E174,1,2-a957,0,0,1,2-a957,
+schemes:_refuses,080A2A5C,2,2-5060,0,0,2,3-8634,
+schemes:_asks_city_080a2a5c,,4,4-0ac5,0,1,5,7-1e05,arg 080AC238 34*; arg 080AC36C 34*
+schemes:_asks_officer,080A30D0,4,24-79ef,1,0,4,52-9243,
+schemes:_trusted_080a30d0,,7,52-c945,2,0,7,52-c945,
+schemes:plant_mole_080a30d0,,16,23-0389,2,0,17,82-cb93,arg 080A2A5C 5007*; arg 080AF800 5008*
+schemes:betray_080a3b0c,,20,29-2154,3,0,24,159-46bf,arg 0800A7D0 0*; arg 0800A7D0 16*; arg 0807732C 5016*; arg 0807732C 5017*; arg 080A2A5C 5002*; arg 080AF800 5003*; arg 080AF800 5013*
+schemes:estrange_080a3718,,12,16-3c1a,2,0,13,58-fac7,arg 0807732C 5012*; arg 080A2A5C 5011*; arg 080AF800 5013*
+schemes:rumor_080a4620,,30,704-afbe,6,0,32,734-178a,arg 0807732C 5019*; arg 080A2A5C 5002*; arg 080A3E64 33671954; arg 080AF800 5001*; const 19*; const 23; const 25; const 31*; const 34; const 7*; const 9
+schemes:_asks_city_and_row,080A4E4C,5,74-8baa,2,0,5,84-2bca,
+schemes:arson_080a4e4c,,19,421-5e7b,2,0,23,494-ff1a,arg 080AF800 5001*; const 23; const 24; const 25; const 26; const 27; const 29; const 7*; const 9
+schemes:spy_080a5868,,20,447-e393,2,0,23,520-1276,arg 080AF800 5001*; const 23; const 25; const 26; const 27; const 29; const 31*; const 7*; const 9
+schemes:spy_chance_080a5048,,14,72-e945,1,0,14,72-e945,
+schemes:steals_knowledge_080a5204,,52,901-52fb,6,0,56,927-81be,add 24 x2; arg 0807732C 5025*; arg 0807732C 5026*; arg 080B1540 65535*; const 49*; const 99*
+schemes:scheme_command_080a59c0,,4,13-6816,0,0,4,69-43e7,
+new_game:_Setup.__init__,080898A2,9,1379-6f5d,0,0,9,1379-6f5d,add 33669489; add 33669511; part +0:5
+new_game:_Setup.ruler,08000840,1,3-c971,0,0,1,3-c971,
+new_game:_Setup.follower,0801A8D0,1,3-f595,0,0,1,3-f595,
+new_game:_Setup.busy,0801AA80,1,2-8327,0,0,1,2-8327,
+new_game:_Setup.new.setter,,0,0,0,1,0,0,
+new_game:_Setup.taken.setter,,0,0,0,1,0,0,
+new_game:_Setup.is_human,08088444,1,1-d398,1,0,1,1-d398,
+new_game:_Setup.let_go_0808713c,,1,7-1ea0,0,0,1,7-1ea0,const 5
+new_game:_choose_scenario_08086f20,,2,23-b70a,0,0,2,25-154e,
+new_game:_forget_08089144,,3,12-5f1e,0,0,3,12-5f1e,const 15; const 3; const 6
+new_game:new_game_08089820,,4,29-cd27,1,0,4,29-cd27,
+new_game:set_up_080898a2,,4,111-1e99,0,0,4,111-1e99,
+new_game:_choose_rulers_08088b0c,,19,218-a72f,2,0,19,277-3f44,
+new_game:_row_name_08088444,,3,42-3bb7,0,0,3,42-3bb7,
+new_game:_agrees_0808a560,,6,50-b098,1,0,6,147-4f73,
+new_game:_new_ruler_08087e3c,,13,212-4cc9,1,0,13,213-8033,arg 080B0138 1*
+new_game:_can_take_08087d94,,10,41-aa5b,3,0,10,41-aa5b,
+new_game:_page_080871c8,,3,91-ea8e,1,0,3,91-ea8e,part +0:5
+new_game:_reading,080063C8,1,2276-ba8b,0,1,1,2276-ba8b,
+new_game:_city_08087fda,,4,4-6e30,0,0,4,185-4dfe,
+new_game:_pick_city_08086f64,,11,57-4439,1,1,12,180-df38,add 33622518; arg 080AC238 0*
+new_game:_officers_080880fe,,13,37-902f,2,0,13,41-7836,
+new_game:_pick_officers_080875b0,,13,104-9c50,0,0,13,104-9c50,
+new_game:_is_content_08087b6c,,4,57-b363,1,0,4,58-fed3,
+new_game:_choose_options_08088c70,,17,177-a809,4,1,18,177-a809,equal 65535=; shift 21
+new_game:_apply_options_08088b7c,,4,23-4ea8,1,0,4,24-47a9,
+new_game:scenario_title,0808A084,2,149-3cf7,0,0,2,149-3cf7,
+new_game:_agrees_0808a084,,7,1718-68ac,2,0,7,1718-68ac,
+new_game:_start_080899b4,,17,31-8c56,2,1,17,34-7ecb,
+new_game:_found_new_rulers_08088e60,,17,31-cb54,2,0,17,35-37a9,
+new_game:_begin_08008b34,,0,0,0,0,0,0,add 169; arg 080074D0 0
+new_game:_furnish_city_08088ca8,,20,70-40a8,0,0,20,124-6e40,const 29; const 30*; const 36*; const 38*
+new_game:_place_officers_08089014,,9,20-aa43,1,0,10,32-ed73,arg 080068A4 65535*
+registered_officers:_say,08051CC0,2,7-d426,0,0,2,25-0a39,
+registered_officers:_tick,,2,2-6229,0,0,2,9-9504,
+registered_officers:_agrees_080b0138,,1,22-ab59,1,0,1,22-ab59,
+registered_officers:choose_0808a8a0,,3,70-8f97,1,0,3,70-8f97,
+registered_officers:_codes,08086128,5,1002-4cff,0,0,5,1002-4cff,
+registered_officers:name_letters_08086128,,5,56-f5b5,1,0,5,75-d42d,const 1994
+registered_officers:name_bytes_08086480,,2,153-01f5,0,0,2,153-01f5,limit 5
+registered_officers:reading_letters_08086898,,0,0,0,0,0,0,const 60 x2
+registered_officers:reading_bytes_08086898,,1,2-c6a0,0,0,1,2-c6a0,
+registered_officers:_enter_name_08086480,,4,18-767c,0,0,4,262-ecf3,
+registered_officers:_enter_reading_08086898,,4,18-16c9,0,0,4,234-b860,
+registered_officers:_record_08008d58,,3,16-b2d1,0,0,3,16-b2d1,
+registered_officers:_store_record_08008d28,,2,16-364a,0,0,2,16-364a,
+registered_officers:_bind_08008e3c,,1,1-8883,0,0,2,3-64aa,arg 080067C4 2*
+registered_officers:set_roles,08084318,1,2-e726,0,0,1,2-e726,
+registered_officers:_profile_08008db4,,1,3-259a,0,0,1,3-259a,add 293; part +0:36
+registered_officers:store_profile_08008d80,,2,4-d822,0,0,2,4-d822,add 293
+registered_officers:_is_person,08080950,3,19-d690,1,0,3,19-d690,
+registered_officers:_cell,,0,0,0,0,0,0,size 2 x2
+registered_officers:_Form.__init__,08082388,4,115-5697,0,0,4,115-5697,
+registered_officers:_Form.clear,,6,9534-0ea5,0,0,6,9534-0ea5,part +0:15; part +0:6; part 4:7
+registered_officers:_Form.half,0800FF0C,3,733-172a,0,1,3,733-172a,
+registered_officers:_Form.write,,1,2-38b4,0,0,1,2-38b4,
+registered_officers:_Form.name,08000840,1,7-4f69,0,1,1,7-4f69,
+registered_officers:_Form.load,08082388,2,14-ade9,0,0,2,14-ade9,
+registered_officers:_Form.store,0808206C,4,4-a3eb,0,0,4,4-a3eb,
+registered_officers:_Form.lines_08080434,,3,921-abfc,0,1,3,921-abfc,part +0:5
+registered_officers:_relatives_0808007c,,8,170-29fd,2,0,8,170-29fd,const 300; equal 65535=; limit 2=
+registered_officers:_set_name_08080d30,,2,11-4e3e,0,0,2,11-4e3e,
+registered_officers:_set_reading_08080ce4,,1,1-ad57,0,0,1,1-ad57,
+registered_officers:_set_age,08081F98,4,9-fc7b,0,0,4,10-16af,equal 65535
+registered_officers:_ruler_age_08081f98,,3,25-a8f0,0,0,6,295-8812,back 2*
+registered_officers:_officer_age_0808397c,,2,45-74b7,0,0,2,210-5dae,
+registered_officers:_band_08080738,,4,6-52f8,0,1,7,13-63ec,back 0*; back 1*; back 2*
+registered_officers:_allowed,,7,211-a717,1,0,7,233-a735,
+registered_officers:_sex_08080b98,,7,32-c576,1,0,7,124-57f6,equal 65535
+registered_officers:_ask_abilities,08081534,5,22-4660,0,0,5,351-3c04,equal 5; part +0:5
+registered_officers:_ruler_abilities_08081534,,5,185-5c2b,0,0,5,185-5c2b,
+registered_officers:_officer_abilities_08082e94,,10,1200-09dc,1,0,10,1202-a3ee,
+registered_officers:_skill_bit_08080d7c,,2,3-265b,0,0,2,3-265b,
+registered_officers:_held_08080de8,,1,4-3d99,0,0,2,5-aa1b,const 24*
+registered_officers:_some_skill,,4,34-18aa,0,0,4,34-18aa,
+registered_officers:_high_skill_08081008,,13,20-2c2c,2,0,13,27-e4c3,
+registered_officers:_skills_080810e0,,23,84-bb64,3,1,23,108-38de,const 15; const 4* x2; const 496; const 4= x2; const 61440; equal 2; equal 3
+registered_officers:_set_hobby,080807AC,4,81-2f55,0,0,4,81-2f55,
+registered_officers:_ruler_traits_08081280,,22,105-cf21,0,0,22,112-6343,
+registered_officers:_officer_traits_080826f8,,17,86-9665,0,0,17,91-041b,
+registered_officers:_family_word,0807FB74,4,12-84fe,0,1,4,12-84fe,
+registered_officers:_traits_again_080807ac,,9,131-866b,0,0,9,131-866b,
+registered_officers:_face_0808fe3c,,19,3585-d406,1,0,19,3606-3551,const 80
+registered_officers:_is_clear_080813f4,,3,3-6665,0,0,3,74-d76b,
+registered_officers:_cut_ties_0807fb74,,14,324-78b3,1,3,14,324-78b3,
+registered_officers:pick_ruler_08087398,,4,18-03d1,0,1,4,18-03d1,add 292; equal 65535
+registered_officers:_pick_officer_080805f0,,5,5-3f10,1,0,5,26-870e,add 300
+registered_officers:_can_be_parent_08082928,,7,11-add5,1,1,7,11-add5,
+registered_officers:_pick_parent,08082A80,9,101-fd92,1,0,9,101-fd92,
+registered_officers:_set_parent_08082a80,,19,247-3dd3,4,0,19,267-6816,
+registered_officers:_everything_is_right,0808206C,3,34-cce7,0,0,3,808-4177,
+registered_officers:_row,0808206C,1,8-fea2,0,0,1,8-fea2,
+registered_officers:_name_and_reading,0808206C,2,4-c396,0,0,2,4-c396,
+registered_officers:_new_ruler_0808206c,,19,499-334e,3,0,20,533-e029,
+registered_officers:_change_ruler_08082388,,30,674-60fc,3,0,30,1020-39ff,
+registered_officers:_new_officer_08083a28,,24,471-07f3,4,0,24,502-f7fd,add 301
+registered_officers:_change_officer_08083d4c,,28,664-2867,3,0,30,740-8ee9,add 300
+registered_officers:_keep_records_080840d8,,4,38-49d5,0,0,4,38-49d5,const 4
+registered_officers:_unwritten_people,08084318,1,1-eef6,0,0,1,1-eef6,
+registered_officers:_save_08084318,,5,5-4cfe,0,0,5,14-e5f7,
+registered_officers:_ask_to_save_080843bc,,3,3-980f,0,0,3,14-0ae1,
+registered_officers:_choice_080906f0,,10,707-6ddd,1,0,10,711-ad03,
+registered_officers:_clear_everybody,,2,88-e31a,0,0,2,88-e31a,
+registered_officers:registered_officers_0808458c,,23,1064-55f0,2,0,23,1074-2a9d,equal 8; mask 1023
+system_menu:_say_080b156c,,0,0,0,0,1,3-088a,arg 080B1540 65535*
+system_menu:_rebuilds,08018F74,2,2-8f8a,0,0,2,2-8f8a,
+system_menu:_saved_card,08075DD8,9,4631-f791,0,1,9,4631-f791,
+system_menu:card_08075c5c,,9,778-0202,0,0,9,778-0202,
+system_menu:save_08075dd8,,4,10-5262,0,0,5,291-d03a,arg 080B1540 255*; arg 080B1540 3*
+system_menu:read_080757ec,,4,5-8478,1,0,4,7-7fc4,back 0*; back 1*
+system_menu:load_08075f0c,,4,219-8498,0,0,4,310-a8b4,
+system_menu:load_080760b4,,3,5-dbd9,0,0,3,59-da98,
+system_menu:title_rows_08089d98,,2,14-f41d,0,0,2,15-2918,
+system_menu:title_load_08089cbe,,2,3-31fd,0,0,2,3-31fd,back 0
+system_menu:wait_08074de4,,7,10-7aee,1,1,7,17-d2e9,
+system_menu:_city_at_war_08074e48,,2,2-4fab,1,0,2,3-8aaf,const 43*
+system_menu:_setting_08074d88,,1,2-2194,0,0,1,2-2194,
+system_menu:war_08074e90,,10,14-1c5f,0,0,10,20-2cd2,
+system_menu:_leaves_08074f90,,6,30-3d0e,0,0,6,46-53b3,
+system_menu:end_08075010,,10,217-3034,0,0,11,297-5120,
+system_menu:rows_080eae20,0801A508 08019850,17,697-d1c2,0,0,21,889-e4e3,const 19*; const 21*; const 25*; const 26; const 30; const 31*; const 34
+system_menu:menu_080760f8,,0,0,0,0,1,1-7a62,back 0*
+system_menu:takeover_08018f74,,8,266-bd60,1,0,8,270-645f,
+cartridge_save:Cartridge._stored,08062EA0,1,2-1680,0,0,1,2-1680,
+cartridge_save:Cartridge.read,080063C8,5,35-2efa,0,0,5,35-2efa,
+cartridge_save:Cartridge.write,08005B9C,3,110-d5c3,0,0,3,110-d5c3,
+cartridge_save:_signed,0801A186,5,472-02ba,0,0,5,472-02ba,
+cartridge_save:summary_08000840,,2,5-7955,0,0,2,5-7955,
+cartridge_save:saved_ruler,,51,9474-765b,0,1,51,9474-765b,add 462; const 13536; const 180; const 24736; const 26152; const 30040; const 34340; const 34491; const 34507; const 34515; const 34615; const 35119; const 35339; const 35346; const 4136; const 5536; part +0:9
+cartridge_save:_sealed,,1,74-b083,0,1,1,74-b083,
+cartridge_save:_read,0801A186,6,1421-8921,0,1,6,2250-1bc4,
+cartridge_save:_write,080009B4,1,20-c0f2,0,0,1,20-c0f2,
+cartridge_save:read_people_08075540,,10,38-4a00,1,0,11,60-00b1,back 0*; back 1*; const 4320
+cartridge_save:title_08089c3c,,1,1-f573,0,0,1,1-f573,
+cartridge_save:write_people_080751ac,,9,18-3205,0,0,9,18-3205,const 4320
+cartridge_save:_battle_name_08075124,,3,4-dcf4,0,0,3,4-dcf4,offset -1 x2
+cartridge_save:_summary,,12,1252-ccf6,1,0,12,1350-5585,limit 2
+cartridge_save:collect_08075214,,40,386-1e6d,0,0,40,435-3fe3,const 13536; const 180; const 24736; const 26152; const 30040; const 34340; const 34491; const 34507; const 34515; const 34615; const 35119; const 35339; const 35346; const 4136; const 5536
+cartridge_save:restore_080755cc,,43,348-bbb2,0,0,43,405-4576,const 13536; const 180; const 24736; const 26152; const 30040; const 34340; const 34491; const 34507; const 34515; const 34615; const 35119; const 35339; const 35346; const 4136; const 5536
+cartridge_save:boot_state,08089C3C,5,2036-9bfa,0,0,6,2040-0aa2,const 108*
+game_loop:_COMMAND_LISTS_08019658,,33,62-8457,0,0,33,62-8457,const 255= x5
+game_loop:_COMMAND_MENUS_08019658,,78,1166-906c,0,0,82,1373-61fa,const 19* x4; const 19=; const 21 x5; const 23 x5; const 24*; const 24= x2; const 25*; const 25= x4; const 26 x5; const 27= x4; const 28=; const 29= x2; const 31* x4; const 31=; const 34 x5; const 5* x4; const 7* x3; const 9* x2; const 9= x2
+game_loop:_COMMAND_AMOUNTS_080B1064,,14,238-9eb4,0,0,14,238-9eb4,
+game_loop:_COMMAND_SUBMENUS_08019850,,65,408-b10c,0,0,69,471-8219,const 12=; const 15* x5; const 16* x6; const 19* x2; const 19= x6; const 21 x8; const 23 x8; const 24 x8; const 25 x8; const 26 x8; const 27 x8; const 28= x7; const 29 x8; const 3* x4; const 30 x8; const 31* x2; const 31= x6; const 32* x4; const 32= x2; const 34 x8; const 5* x2; const 5= x7; const 7* x2; const 7= x6; const 9 x8
+game_loop:ANSWER_FIELDS_08019658,,5,948-397b,0,0,5,948-397b,
+game_loop:_display_width,080AF594,3,642-0a99,0,0,3,710-8772,
+game_loop:_pad_display,080AF594,1,16-6807,0,0,1,353-fece,
+game_loop:_rpad_display,080AF594,1,16-6807,0,0,1,353-fece,
+game_loop:_submenu_08019850,,1,1-a955,1,0,1,1-a955,
+game_loop:_banner_080c81cc,,7,86-82df,1,0,7,86-82df,
+game_loop:_place_0801a2c4,,1,91-6c61,1,0,1,91-6c61,
+game_loop:_roving_banner_0801a508,,2,150-bfa0,0,0,2,150-bfa0,
+game_loop:_city_window_080c89ec,,9,311-3eb1,0,0,9,311-3eb1,
+game_loop:_city_policy_0807812c,,2,369-3978,0,0,2,369-3978,
+game_loop:_lines_before,,2,100-3d7d,0,0,2,100-3d7d,
+game_loop:question_of,,15,17151-dbcb,0,0,15,17151-dbcb,
+game_loop:SangokushiGame._title_screen,,7,10-7316,0,0,7,10-7316,factor 50 x2
+game_loop:SangokushiGame._enter_title_08089c3c,,1,1-1c46,0,0,1,1-1c46,
+game_loop:SangokushiGame._registered_officers_0808458c,,1,1-b5cf,0,0,1,1-b5cf,
+game_loop:SangokushiGame._language_screen,08079F84 0807F47E,6,6332-b65b,0,0,6,6332-b65b,
+game_loop:SangokushiGame._new_game_08089c8e,,2,74-f52f,0,0,2,74-f52f,
+game_loop:SangokushiGame._load_screen,,2,6-1814,0,0,2,6-1814,
+game_loop:SangokushiGame._read_amount_080b1064,,5,89-b0a9,0,2,6,94-89ea,
+game_loop:SangokushiGame._pick_many_080af768,,1,1-11b6,0,0,1,1-11b6,back 65535
+game_loop:SangokushiGame._pick_row_080ae62c,,1,2-b28d,0,0,1,2-b28d,
+game_loop:SangokushiGame._answer_command_menu_08019658,,10,1803-775c,0,0,10,1803-775c,
+game_loop:SangokushiGame._pick_roving_command_0801a508,,1,16-7c6d,0,0,1,16-7c6d,
+game_loop:SangokushiGame._officer_table_080af594,,19,2657-e90a,1,0,19,2904-0980,arg 08008B60 5*; case 5; const 27
+game_loop:SangokushiGame._ruler_table_080c33c8,,13,1668-7dac,3,0,13,1671-58f2,
+game_loop:SangokushiGame._city_table_080c3de0,,10,327-54dc,1,0,10,329-2b8c,const 15; const 16; const 17; const 18; const 3; const 5; const 6; const 7; limit 2
+game_loop:SangokushiGame._row_texts,08088698 080AF768,3,42-4c45,0,0,3,42-4c45,limit 255
+game_loop:SangokushiGame._answer_command_08019658,,5,1514-3d64,0,0,5,1514-3d64,
+game_loop:SangokushiGame._pick_month_officer_080af800,,2,52-6230,0,0,2,52-6230,
+game_loop:SangokushiGame._pick_cell,,7,1309-01b3,0,0,7,1353-37f4,back 65534*
+game_loop:SangokushiGame._answer_player_question,08062F34,2,171-f664,0,0,2,171-f664,
+game_loop:SangokushiGame._ask_player,,24,32153-8d61,0,0,24,32944-d983,
+game_loop:SangokushiGame._pick_ruler_08088698,,1,9-441f,0,0,1,72-9e11,
+game_loop:SangokushiGame._spread_points_08081534,,1,135-82eb,1,0,1,135-82eb,equal 65535
+game_loop:SangokushiGame._pick_face_0808fe3c,,2,105-46f4,0,0,2,105-46f4,
+game_loop:SangokushiGame._held_keys_08018f74,,8,406-2e36,0,0,9,603-ef24,back 8*
+game_loop:SangokushiGame._run_command_loop_08019b4c,,2,544-9851,0,0,2,544-9851,
+game_loop:SangokushiGame._answer_diplomacy_terms_080a02c0,,4,184-411b,0,0,6,214-dd97,arg 080B1064 1*; clamp 1*
+battle_contact:_consume_presenter_wait_0807f5f0,,1,3-da1d,0,0,1,12-9a26,
+battle_contact:_present_ranged_damage_popup_0802a4e0,,1,4-83e5,0,0,1,4-83e5,
+battle_contact:_ready_mark_off_080bbd8c,,1,1-59cd,0,0,1,1-59cd,
+battle_contact:_present_impact_cell_0802b464,,3,14-469f,0,0,3,14-469f,
+battle_contact:_wait_for_the_numbers_08037880,,1,4-69dc,0,0,1,4-69dc,
+battle_contact:battle_say,,4,825-d3af,0,0,4,825-d3af,
+battle_contact:battle_box_080b1444,,2,2-90fa,0,0,2,2-90fa,
+battle_contact:battle_numbers_080375e4,,13,694-dfd6,2,0,14,718-425c,arg 0805A780 65535*; limit 11; limit 20
+battle_contact:battle_date_0803d138,,8,85-6dc0,1,0,8,85-6dc0,limit 29
+battle_contact:battle_wind_0803d2a4,,3,6-ef9c,1,0,3,6-ef9c,
+battle_contact:battle_armies_080b62bc,,3,112-4699,0,0,4,115-182f,const 42*; const 46
+battle_contact:_effective_leadership_u8_0805b528,,1,1-8ea1,0,1,1,1-8ea1,
+battle_contact:_linked_root_leadership_0805b550,,2,2-0693,0,0,2,2-0693,
+battle_contact:_nonroot_leadership_sum_u8_0805b580,,3,4-6f3f,0,1,3,4-6f3f,
+battle_contact:_leadership_term,080284DC,3,40-6025,0,0,3,40-6025,
+battle_contact:_unit_officer_count,08023EC4,1,9-986e,0,0,1,9-986e,
+battle_contact:_effort_0805b8ec,,1,2-98fb,0,1,2,4-1ae6,arg 0800680C 7*
+battle_contact:_capable,080284DC,1,3-b1c7,0,0,1,3-b1c7,
+battle_contact:_spirit,080284DC,2,2-b61c,0,0,2,2-b61c,
+battle_contact:gba_battle_combat_power_core,,20,273-f5e2,3,0,22,724-bfc1,
+battle_contact:gba_battle_ordinary_fire_ignite_0802a674,,3,3-574f,0,0,3,3-574f,
+battle_contact:gba_battle_cell_position_base,08028820,11,68-6522,0,0,13,97-df5b,const 11*; const 13*; const 255 x4; const 3*; const 9
+battle_contact:gba_battle_matchup_modifier,080288D4,2,12-5d95,0,1,2,17-25ec,
+battle_contact:gba_battle_position_adjusted_power,,4,10-7e1d,0,1,4,11-7d1a,
+battle_contact:gba_battle_damage_random_block,,4,15-7b8f,0,0,4,15-7b8f,
+battle_contact:gba_battle_mutual_damage_resolver,,23,738-474c,1,2,24,894-1881,
+battle_contact:tire_0805b88c,,2,2-8cc0,0,0,2,2-8cc0,
+battle_contact:_beaten,08028CF0,4,17-930c,0,0,4,196-8e6e,
+battle_contact:_acted,08028CF0,4,84-7996,0,0,4,84-7996,
+battle_contact:may_strike_gate_0802bdb4,,19,139-183d,5,0,19,139-183d,
+battle_contact:_gate_open_tail,,5,17-5a4e,0,0,7,34-1e7a,arg 08040834 0*; arg 08040834 3*
+battle_contact:gba_battle_gate_assault_apply_0802bb14,,24,701-cef6,3,6,28,1062-b5f3,const 17*; equal 5=
+battle_contact:gba_battle_gate_cell_assault_0802bf6c,,4,4-6c43,0,0,4,6-d115,
+battle_contact:_terrain_mix_between_units,,2,2-a46e,0,0,2,2-a46e,
+battle_contact:_same_band,0802A06C,5,6-0910,1,0,5,6-0910,
+battle_contact:in_range_0802c0c4,,2,6-2d58,0,0,3,11-3361,const -1; const 3 x2; const 3*; const 4; const 4*
+battle_contact:in_range_0802c138,,3,8-28df,0,0,3,11-168e,const -1; const 3*; const 61; const 72; const 85
+battle_contact:may_shoot_0802c1e4,,5,10-276c,1,0,5,10-276c,
+battle_contact:may_bombard_0802c560,,10,10-0355,0,0,10,10-0355,
+battle_contact:gba_battle_ranged_score_core,,10,62-ef83,1,0,10,106-b7c6,
+battle_contact:_shot_share,0802A06C,3,59-62f4,0,1,3,59-62f4,
+battle_contact:gba_battle_ranged_damage_core,,20,362-4e3e,2,2,20,439-a8f6,
+battle_contact:gba_battle_catapult_damage_core,,8,113-f2b2,0,1,9,127-a309,const 250; const 350
+battle_contact:_shot,,6,179-33e9,1,0,6,179-33e9,
+battle_contact:gba_battle_apply_catapult_bombard,,2,5-a811,0,1,2,5-a811,
+battle_contact:_martial_sum_0805b310,,1,1-cf9e,0,1,1,1-cf9e,
+battle_contact:may_charge_0802c028,,6,9-713c,0,0,6,9-713c,
+battle_contact:charge_score_08023d2c,,10,152-ffe1,0,0,10,218-2a87,limit 2
+battle_contact:gba_battle_assault_followup_chance,08028FF0,7,49-1aa6,0,0,7,73-2d20,
+battle_contact:gba_battle_assault_followup_placement_gate,,6,27-c210,1,0,6,27-c210,
+battle_contact:gba_battle_assault_wound_side_chooser,,12,16-585f,0,0,12,17-de13,limit 70; limit 98
+battle_contact:_whom_it_wounds_08028dc8,,7,15-43ae,1,0,7,15-43ae,limit 50
+battle_contact:_charges,,4,266-2aca,0,2,4,266-2aca,
+battle_contact:gba_battle_assault_wound_apply_shell,,22,1277-064a,1,0,22,1334-308e,
+battle_contact:_assault_cell_entered,08029354,4,16-5da1,0,0,4,16-5da1,
+battle_contact:gba_battle_apply_direct_assault,,26,1257-5077,7,0,26,1259-4c09,
+battle_contact:_enters_after_charge,08029354,3,13-8ae3,0,0,3,13-8ae3,
+battle_contact:may_use_fire_0802c31c,,5,7-6460,1,0,5,7-6460,
+battle_contact:_battle_fire_arrow_unit_score_0802a60c,,2,2-ee3e,0,1,2,2-ee3e,
+battle_contact:_battle_fire_arrow_marker_spread_0802a6d0,,4,4-64d6,0,0,5,5-6eba,const 7*
+battle_contact:_battle_fire_arrow_success_tail_0802a764,,26,146-3ee4,0,0,33,352-da83,clamp 100*; const 3*; const 5*
+battle_contact:gba_battle_apply_fire_arrow,,13,210-4324,1,0,13,749-2b3b,
+battle_contact:gba_battle_ranged_after_hit_tail_0802a2d0,,27,106-2424,3,0,27,106-2424,
+battle_contact:trick_score_08024550,,6,12-7dc3,0,0,7,27-f21c,
+battle_contact:may_duel_0802c500,,8,19-d365,2,0,8,19-d365,
+battle_contact:_duel_linked_runtime_b17_average_0805b0d8,,2,2-f007,0,0,2,2-f007,
+battle_contact:_duel_linked_martial_max_0805b420,,2,10-2bd8,0,0,2,10-2bd8,
+battle_contact:_duel_score_helper_0802aa98,,5,5-4aa9,0,1,5,5-4aa9,
+battle_contact:duel_score_08023ec4,,20,42-71d1,1,0,20,62-a108,const 4000*; const 4500*
+battle_contact:_duel_wounded_martial_08006aa8,,3,4-9f83,0,0,3,5-375f,clamp 1*
+battle_contact:_duel_fighter_core_08045c3c,,6,8-b09d,2,0,6,8-b09d,
+battle_contact:_duel_build_fighters_08045cec,,14,86-e3ab,1,0,17,89-4956,clamp 0* x2; clamp 100* x2; clamp 99*
+battle_contact:_duel_tired_08046034,,3,8-29b7,0,0,4,13-c90f,arg 0805A68C 1*; arg 0805A68C 23*; clamp 1*; limit 401
+battle_contact:_DuelScene.__init__,08046AD8,9,803-6ed2,2,0,9,803-6ed2,
+battle_contact:_DuelScene.shift_08042bec,,3,86-862f,0,0,3,93-6258,
+battle_contact:_DuelScene.move,,0,0,0,1,0,0,
+battle_contact:_DuelScene.back_08042ed4,,1,2-2bd8,0,0,1,2-2bd8,
+battle_contact:_DuelScene.apart_0802c9e0,,2,11-6f61,0,0,2,11-6f61,
+battle_contact:_DuelScene.ride_in_080433ac,,4,47-f49d,1,0,4,47-f49d,
+battle_contact:_DuelScene.step_08043464,,10,202-73d4,2,0,10,496-24ab,
+battle_contact:_DuelScene.play_080434c0,,1,2-fcf9,0,0,1,2-fcf9,
+battle_contact:_DuelScene.play_08043520,,3,3-746d,1,0,3,3-746d,
+battle_contact:_DuelScene.say_08041af4,,6,113-32a6,0,0,6,115-92c9,
+battle_contact:_duel_panel_08041f74,,1,2-3449,0,0,2,45-1e8e,arg 08008C3C 1*
+battle_contact:_duel_pictures_08046724,,5,74-82b1,0,0,5,222-2e12,
+battle_contact:_duel_intro_08043634,,9,425-2ec3,0,0,10,2028-3afc,arg 08042BEC 44*; const 200*; const 244*
+battle_contact:_duel_combat_scores_08043e20,,14,22-8583,0,7,14,24-68b1,
+battle_contact:_duel_damage_08043f74,,3,3-1ea5,0,0,3,4-2e33,
+battle_contact:_duel_select_attacker_08043fbc,,8,21-c7aa,0,0,9,42-1879,
+battle_contact:_duel_block_080440b0,,4,11-bc5e,1,0,4,11-bc5e,
+battle_contact:_duel_apply_hp_08043194,,11,262-c3ff,0,0,13,896-5e1f,clamp 220* x2
+battle_contact:_duel_wound_080441b8,,6,8-f6f5,0,1,7,20-462a,clamp 0*
+battle_contact:_duel_death_check_08044118,,6,6-386c,0,0,7,13-0d95,clamp 0*
+battle_contact:_duel_advantage_08043d48,,10,43-59d7,0,0,11,58-9600,back 255*; back 255=; clamp 110*
+battle_contact:_duel_before_the_blow_0804483c,,29,192-8f5f,2,0,29,204-bad5,const 40; const 66
+battle_contact:_duel_chatter_08043b24,,22,117-0591,1,0,22,120-8ddf,
+battle_contact:_duel_escape_selector_08043c60,,9,32-a8e4,0,0,10,37-ae6e,const 10 x2; const 12; const 14; const 16; const 18*; const 20 x3; const 24 x2; const 28; const 32; const 36; const 40; const 47
+battle_contact:_duel_combat_turn_08044354,,51,364-8ff5,10,1,51,402-b1d3,arg 08043B24 255*; arg 080441B8 4*; back 2*; back 3* x2; back 5*
+battle_contact:_duel_archer_08007708,,1,1-c292,0,0,1,1-c292,mask 16384
+battle_contact:_duel_horse_0805c9a8,,2,3-6b12,1,0,2,3-6b12,
+battle_contact:_duel_approach_08043a94,,3,3-3402,0,0,3,3-3402,
+battle_contact:_duel_pursuit_rounds_08045158,,6,24-0a92,0,0,6,24-0a92,
+battle_contact:_duel_pursuit_sequence_08045020,,11,14-f844,0,0,11,14-f844,
+battle_contact:_duel_shot_from_behind_08045378,,7,7-5a55,0,0,7,9-d873,
+battle_contact:_duel_shot_backwards_08045484,,23,136-83c6,2,0,23,237-e372,clamp 0*
+battle_contact:_duel_escape_state5_08045708,,28,304-b32b,1,0,31,329-5de7,back 255 x2; const 45; const 55
+battle_contact:_duel_states_08045c08,,0,0,0,0,0,0,arg 08041AF4 0; arg 08041AF4 1; arg 08041AF4 30 x3; arg 08041AF4 9008; arg 08041AF4 9011; arg 08041AF4 9019; arg 08044118 80; arg 0807104C 220; arg 0807104C 64; const 0; const 2 x2; const 20; const 255; const 3 x2; const 5; equal 1; equal 2; equal 255 x2; equal 3; equal 5; mask 1 x2
+battle_contact:_duel_result_08046080,,16,21-68d2,3,0,16,28-ea4d,
+battle_contact:_duel_from_the_pictures_on,08046AD8,5,9-6431,0,0,5,9-6431,
+battle_contact:_duel_08046ad8,,5,112-9b0b,1,0,5,112-9b0b,
+battle_contact:gba_battle_duel_resolve_08046c14,,1,1-e984,0,0,2,3-cde6,arg 08046AD8 0* x2
+battle_contact:gba_battle_duel_resolve_08046c5c,,1,1-c976,0,0,1,4-4d75,arg 08046AD8 2*
+battle_contact:_cannot_help_08029784,,4,5-ab68,0,0,4,5-ab68,
+battle_contact:gba_battle_cooperative_helper_list,08029BD4,2,2-f41b,0,0,2,2-f41b,
+battle_contact:gba_battle_cooperative_helper_damage_core,,21,182-312e,0,3,21,254-b919,
+battle_contact:gba_battle_apply_cooperative_assault,,27,4215-f291,4,1,27,4215-f291,
+battle_contact:gba_battle_cooperative_handler_08029bd4,,1,1-4147,1,0,1,1-4147,
+battle_contact:local_attack_0802f7b4,,11,747-093e,2,0,11,747-093e,const 220
+battle_contact:gba_battle_attack_apply_normal,,7,284-36f9,2,0,7,284-36f9,
+battle_contact:_unwounded_0802f41c,,4,24-09ee,1,0,5,25-3739,const 100*
+battle_contact:_present_pit_0802f358,,2,2-0b78,0,0,2,4-92ff,
+battle_contact:_pit_loss_0802f5f8,,8,11-8ab1,0,0,8,11-8ab1,
+battle_contact:_pit_wound_0802f544,,13,29-af83,0,0,13,29-af83,
+battle_contact:fall_into_pit_0802f690,,11,13-c41c,2,0,11,39-93b2,arg 0803FE9C 0*; arg 0803FE9C 3*
+battle_data:gba_battle_terrain_resource_indices,,11,110-5cf5,0,0,11,110-5cf5,add 45=; limit 0 x2; limit 43; limit 45
+battle_data:gba_battle_visual_resource_index,,6,44-a302,0,0,6,44-a302,add 176=; add 221=; limit 0 x2; limit 43; limit 45
+battle_data:decompress_gba_battle_visual_resource,,2,21-d135,0,0,2,21-d135,
+battle_data:load_gba_battle_terrain_layers,,2,50-519d,0,0,2,50-519d,
+battle_ending:_UNWRITTEN_CHIEF_0804EB38,,0,0,0,0,0,0,const 20480; const 24576; const 28672; const 32096; const 32116; const 32188
+battle_ending:_city,0801A508,1,3-4772,0,0,1,15-d277,
+battle_ending:_neighbours,0804FE00,1,2-2e70,0,0,1,2-2e70,
+battle_ending:_listed_neighbours_020109ca,08059A28,1,1-b1a5,0,0,1,1-b1a5,
+battle_ending:_in_the_city,080411FC,1,1-9950,0,0,1,1-9950,
+battle_ending:_speech_080b01c0,,4,5-80c1,0,0,4,25-ddf4,equal 65535
+battle_ending:_pick_line_080bff08,,1,2-6e96,0,0,1,2-6e96,
+battle_ending:_pick_city_080bf7d8,,4,4-1318,1,0,5,6-169a,back 255*
+battle_ending:_nearest_enemy_0802ced4,,7,21-8e2b,0,1,7,22-78d1,
+battle_ending:cursor_to_unit_080bf110,,1,9-f4cb,1,0,1,9-f4cb,equal 255
+battle_ending:map_sweep_08041028,,7,54-5932,0,0,9,65-b2b2,const 11*; const 20*; equal 15; factor 11; factor 2; factor 20=
+battle_ending:_open_to,0804FE00,2,16-96b8,0,0,2,16-96b8,
+battle_ending:can_leave_0805caa8,,3,7-94b9,0,0,3,10-f945,
+battle_ending:_best_city_08057944,,6,29-b975,1,0,6,29-b975,const 65535; equal 65535
+battle_ending:_surrounded_08057a20,,10,14-70d5,0,0,10,14-70d5,
+battle_ending:_food_into_the_city_08057130,,7,10-f776,0,0,8,148-9f2b,arg 0803D800 0*
+battle_ending:_pursued_080571c8,,8,24-dbbd,1,3,10,41-7af0,arg 0805A68C 18*; arg 0805A68C 2*; const 20; shift 8
+battle_ending:_arrive_080572a0,,14,103-0123,2,0,16,103-0123,
+battle_ending:_flee_0805746c,,44,210-b90b,1,1,46,211-7d7d,clamp 100* x2; const 2053; equal 10 x2; equal 6=; equal 7 x2; limit 9 x2; shift 16
+battle_ending:_where_to,08057AA8,1,2-dce6,0,0,1,2-dce6,
+battle_ending:_unit_leaves_08057aa8,,8,17-d28a,2,0,8,17-d28a,
+battle_ending:_helpers_leave_08057f54,,10,79-2067,0,0,11,107-9f24,
+battle_ending:_army_leaves_08058064,,11,26-ac87,0,0,11,26-ac87,const 28
+battle_ending:_whole_army_question,0805815C,2,7-c43f,0,0,2,7-c43f,
+battle_ending:order_to_leave_0805815c,,8,13-55a1,0,0,8,16-35b6,
+battle_ending:_resident_flees_080588ec,,6,6-a893,0,0,6,7-0be3,
+battle_ending:_city_for_residents_080583d0,,4,5-2a89,0,0,4,5-2a89,arg 080AC36C 5
+battle_ending:_move_prisoners_08058b30,,12,21-d701,3,0,12,21-d701,arg 080AC36C 5
+battle_ending:_take_prisoners_080411fc,,3,3-a894,0,0,3,8-b7e9,
+battle_ending:city_given_up_08058bac,,16,93-03aa,3,0,16,220-ecb0,
+battle_ending:side_leaves_08058e88,,5,7-070f,1,0,5,10-55e2,
+battle_ending:_show_the_map_080bdb2c,,1,76-8fd9,0,0,1,89-123c,
+battle_ending:no_result_line_0804e304,,2,175-b535,0,0,2,199-78a1,
+battle_ending:back_to_the_castle_0805eca4,,7,8-22cb,0,0,7,8-22cb,
+battle_ending:into_the_city_08057008,,6,30-e24e,0,0,6,57-90b9,
+battle_ending:_which_way_08058294,,2,39-b3b7,0,0,2,39-b3b7,
+battle_ending:_no_city_to_go_to,0805899C,3,4-7b97,0,0,3,12-7933,
+battle_ending:_garrison_unit_08058330,,5,26-72e6,1,0,5,26-72e6,
+battle_ending:_some_residents_0805899c,,9,14-b64a,1,0,10,99-8163,arg 0806AF04 0*; arg 0806AF04 401
+battle_ending:_besieged_commander_08058d70,,7,58-963d,2,0,7,70-fd6f,
+battle_ending:retreat_08058ee8,,7,13-fb05,0,0,7,18-e538,
+battle_ending:_envoy_08059108,,14,71-413e,1,0,15,82-632a,
+battle_ending:_choose_envoy_080592b0,,4,4-f568,0,0,4,4-f568,
+battle_ending:_answer_08059300,,2,4-0726,0,0,3,7-4091,arg 0807F5F0 3*
+battle_ending:_both_answer,08059C64,32,467-3e63,2,0,32,469-c537,const 8023; const 8024; const 8025; const 8026; const 8029; const 8030; const 8031; const 8032; const 8033; const 8034; const 8035; const 8036; const 8038; const 8039; const 8040; const 8041
+battle_ending:_traits,080594F0,2,2-47b2,0,0,2,2-47b2,
+battle_ending:_relation,080594F0,3,4-7d0c,0,0,3,4-7d0c,
+battle_ending:_ruler_fights_0803fd2c,,1,4-cf28,0,0,1,4-cf28,
+battle_ending:_surrenders_080594f0,,21,68-e160,4,0,24,86-2c93,arg 08071468 100*; arg 080AC36C 5*; clamp 100* x2
+battle_ending:_opens_the_gate_08059860,,16,53-b30f,2,0,17,66-90df,clamp 100*
+battle_ending:_takes_the_city_08059960,,10,35-2c92,1,0,10,36-094a,
+battle_ending:_makes_peace_08059f30,,12,35-07ec,1,0,13,46-43ea,clamp 100*
+battle_ending:_message_to_the_other_side,08059654,2,19-310d,0,0,2,28-0902,
+battle_ending:_surrender_08059654,,21,152-d1e1,1,0,23,154-3568,arg 08040110 8022*; arg 080AC36C 5*
+battle_ending:_city_for_the_army,08059A28,3,4-cd39,0,0,3,4-cd39,
+battle_ending:_free_the_prisoners_08058f38,,1,1-c4e9,0,0,2,2-4133,add 15; const 6*
+battle_ending:_everybody_goes_08058fb0,,6,13-4ce5,1,0,6,22-b572,
+battle_ending:_city_opened_08059a28,,19,235-8540,1,0,19,436-0e03,
+battle_ending:_open_the_city_08059c64,,17,142-4cce,3,0,18,221-f17f,arg 08040110 8027; arg 08040110 8028; arg 080401F4 0*; arg 080401F4 3*
+battle_ending:_peace_made_0805a010,,16,26-83f6,0,0,16,190-8b33,
+battle_ending:_peace_0805a244,,25,542-5b31,2,1,26,583-1393,arg 08040110 8037*
+battle_ending:_offers_0805a3b8,,9,70-df38,2,0,10,111-3085,arg 080AC36C 1*
+battle_ending:negotiate_0805a528,,8,17-737b,1,0,8,107-11a1,
+battle_ending:fights_on_0804d124,,12,36-a81c,1,1,14,80-b0c5,arg 080AC36C 5*
+battle_ending:_last_fight_080506b4,,23,44-bf1f,2,0,23,68-2c61,const 89; const 94
+battle_ending:_by_war,0804EC48,3,6-20d7,0,0,3,138-9a50,
+battle_ending:_soldiers_decide_0804eab8,,11,14-499e,1,0,12,20-9a39,
+battle_ending:_helpers_decide_0804fe00,,15,101-5d89,0,0,15,102-46c8,limit 4
+battle_ending:_storm_08050424,,17,250-45da,1,1,17,323-a619,const 21
+battle_ending:_garrison_goes_inside_0804eb38,,8,16-c9e8,2,0,9,18-6182,
+battle_ending:_fights_0804ec48,,54,322-9ca4,1,0,56,344-10a2,add 5=; clamp 0* x2; equal 1; factor 4
+battle_ending:_posts,0804EED8,4,313-31c5,2,0,4,313-31c5,
+battle_ending:_player_fighters_0804eed8,,9,225-5f76,1,0,10,1060-b1e8,arg 08040AC0 3*
+battle_ending:_fighters_0804f52c,,26,187-72f8,3,0,26,189-8a7d,arg 08040AC0 3*; const 100*; const 65535*; equal 1=; equal 3=; equal 5
+battle_ending:_score_board_0804f57c,,17,2029-2b1d,1,0,17,2029-2b1d,
+battle_ending:_marks_0804f814,,5,8-0dbe,1,0,8,8-0dbe,back 1*; back 2*; back 3*
+battle_ending:_duels_0804f958,,25,726-6f2f,1,0,26,853-2e00,
+battle_ending:_tournament_0804fbf4,,18,230-80e7,2,0,18,347-8c0b,
+battle_ending:gate_broken_080506e4,,13,17-218a,2,0,14,51-34d3,arg 080AC36C 5*
+battle_ending:loser_helpers_leave_0804ce8c,,2,3-c5a3,0,0,2,3-c5a3,
+battle_ending:result_line_0804ceb4,,5,56-2475,1,0,10,59-98c6,arg 080401F4 0*; arg 080401F4 3*; arg 080406F0 0*; arg 080406F0 3*; const 5*; const 6*
+battle_init:_half,08032238,2,41-1b21,0,0,2,41-1b21,
+battle_init:_put,08034F94,2,314-5f44,0,1,2,314-5f44,
+battle_init:pictures,0804AA38,1,5-e504,0,0,1,5-e504,add 33694844
+battle_init:tile_map_02039bc0,,2,4-39b8,0,0,2,4-39b8,
+battle_init:map_shown_080d0b78,,0,0,0,0,0,0,const 500; equal 0
+battle_init:show_map,0804FBF4,1,3-64e9,0,0,1,3-64e9,
+battle_init:_store_picture_080ba04c,,2,82-924d,0,0,2,82-924d,
+battle_init:_colours_081f9260,080BB24C,3,50-8fad,1,0,3,203-2f9d,back 9; const 12288; const 4096 x2; const 8192
+battle_init:_build_080ba194,,16,34-55ad,3,0,16,40-0223,
+battle_init:_undrawn_080ba914,,2,8-db85,1,0,2,11-6129,
+battle_init:enter_picture_080bb178,,4,4-eead,0,0,4,12-901f,
+battle_init:drop_picture_080bb1e4,,3,3-fe89,0,0,3,3-fe89,
+battle_init:drop_all_pictures_080bb4e8,,3,3-a699,1,0,3,3-a699,
+battle_init:clear_pictures_080bae44,,3,7-f844,0,0,3,9-a1b5,
+battle_init:hide_picture_080bb540,,2,2-76bb,0,0,2,2-76bb,
+battle_init:drawn_080bbe48,,2,2-375f,0,0,2,4-aafb,
+battle_init:lit_080bb5f4,,2,2-375f,0,0,2,4-aafb,
+battle_init:light_080bb660,,4,5-39ad,0,0,4,6-76a8,
+battle_init:darken_080bb714,,2,3-1265,0,0,2,6-1539,
+battle_init:sum_lights_080bb7c8,,4,60-584b,1,0,4,60-584b,add 5; const 9; factor 2
+battle_init:status_080bb040,,7,11-5d5b,0,0,7,15-b281,add 680
+battle_init:put_status_0805c21c,,4,4-6322,0,0,4,8-0b2f,
+battle_init:redraw_080bb24c,,13,38-2d3d,2,0,14,80-702d,arg 080BA04C 0*; arg 080BA04C 268435456*
+battle_init:close_helper_080bf204,,3,12-bb30,1,0,3,14-006f,const 424; const 426 x2
+battle_init:hold_map_080bdebc,,1,1-8ea1,0,0,1,2-4ab8,
+battle_init:free_map_080bded0,,2,39-66c3,1,0,2,46-4c67,
+battle_init:move_map_080be790,,15,117-b620,2,0,15,168-f50e,
+battle_init:cursor_follows_080bf110,,4,16-5e5c,0,0,4,16-5e5c,add 532; const 532
+battle_init:screen_cell_08036444,,2,6-e89d,0,0,2,6-e89d,
+battle_init:tile_08034ddc,,1,1-572e,0,0,1,1-572e,
+battle_init:_take_tiles_08034e98,,5,22-ed6b,0,0,5,22-ed6b,part +4:4
+battle_init:_put_tiles,08034F94,1,18-d905,0,0,1,18-d905,
+battle_init:draw_bridge_08034f94,,38,253-be57,2,0,39,253-be57,const 16983 x4; const 16984 x6; const 16985 x12; const 16986 x10; const 16987 x2; const 16988 x2; const 16990 x2; const 16991 x2; const 16992 x2; const 16993 x2; const 3*; const 64595; const 65535; const 8738; const 9627; equal -3; limit 0
+battle_init:_draw_fire_08035468,,4,6-d7f7,0,0,4,6-d7f7,
+battle_init:draw_cell_08035e50,,5,10-c752,1,0,5,10-c752,equal 15; limit 11; limit 20
+battle_init:draw_unit_08035e90,,2,2-614b,0,0,2,2-614b,
+battle_loop:gba_battle_side_local_supply_round_refresh_08033aec,,7,19-d897,1,1,7,20-bac1,
+battle_loop:gba_battle_current_city_field_tick_08033f44,,13,29-1a98,0,0,14,31-8706,
+battle_loop:recovers_08034028,,7,15-91b5,0,0,7,15-91b5,
+battle_loop:_chain_beside_08034120,,1,2-4aaf,0,0,1,2-4aaf,
+battle_loop:_chained_beside_08034178,,5,5-a426,0,0,5,13-3b2d,
+battle_loop:gba_battle_persistent_status_decay_runner_08034270,,11,17-1e22,0,0,12,48-00ad,const 6*
+battle_loop:gba_battle_everyturn2_round_tail_08034d8c,,3,3-9eb1,0,0,3,3-9eb1,
+battle_loop:_stone_from_wall_hits_enemy_08054530,,9,10-dfe8,2,0,9,14-f83c,
+battle_loop:_stone_on_slope_hits_enemy_08054614,,6,40-0a31,1,0,6,40-0a31,
+battle_loop:where_a_rock_falls_08025340,,3,4-c304,0,0,3,4-c304,
+battle_loop:_battle_ordinary_successor_auto_select_0805d8b4,,19,33-ca76,0,2,20,36-4d9e,const 2*
+battle_loop:_in_range_0804e00c,,11,25-b568,1,0,11,25-b568,
+battle_loop:_cells_in_range_0804e200,,7,32-d457,0,1,7,32-d457,const 28; factor 20=
+battle_loop:gba_battle_taiki_kaifuku_0804c990,,4,12-8b13,0,0,4,13-2863,
+battle_loop:_food_burns_0804ca38,,5,5-2353,0,0,5,7-7090,
+battle_loop:_burnt_unit_0804ca7c,,9,16-ec3d,0,0,15,170-dd8e,arg 0803D800 0*; arg 0803D800 46*; arg 0805A68C 0* x2; arg 0805A68C 18*; arg 0805A68C 20*
+battle_loop:gba_battle_taiki_fire_0804cb40,,4,10-2e10,0,0,4,10-2e10,
+battle_loop:_learns_one_of,08034714,2,2-0d9b,0,0,3,20-26ca,arg 0805A68C 0*; arg 0805A68C 1*; arg 0805A68C 7*
+battle_loop:_learns_common_08034714,,5,19-c387,1,0,5,20-28de,const 16384; const 32768; const 4096; const 8192
+battle_loop:_learns_rare_080347c0,,12,29-7ae7,1,0,12,29-7ae7,
+battle_loop:_battle_everyturn_learning_unit_0803486c,,19,29-725b,1,0,20,40-8fac,const 7*
+battle_loop:gba_battle_everyturn_learning_runner_0803499c,,1,1-6d40,0,0,2,2-cd3a,const 6*
+battle_loop:_battle_everyturn_starvation_mode_08033b78,,5,5-7b19,0,0,5,6-541d,
+battle_loop:gba_battle_everyturn_starvation_runner_08033ca8,,5,12-0ce9,0,0,6,18-a40d,const 6*
+battle_loop:_battle_everyturn_zero_morale_unit_08033cf4,,9,11-22a7,0,0,9,11-22a7,
+battle_loop:gba_battle_everyturn_zero_morale_runner_08033d98,,4,4-34e5,0,0,5,5-0f9a,const 6*
+battle_loop:gba_battle_everyturn_root_refresh_08033e50,,7,13-bc09,1,0,8,15-bac5,
+battle_loop:lock_expiry_08033038,,6,125-8884,0,1,8,127-4b4e,clamp 100*; const 18*; const 8044; const 8047
+battle_loop:change_of_weather_08033100,,19,139-ee0c,0,0,24,288-57a4,const 10* x5; const 13*; const 9* x3
+battle_loop:change_of_wind_080331c0,,30,89-2b5c,1,0,34,224-b4b7,const 10* x2; const 10= x7; const 5 x2; const 7 x5; const 8* x2; part 3:2
+battle_loop:_battle_everyturn_fire_chance_0803332c,,10,28-41a2,4,0,12,63-a825,const 0*; const 10 x2; const 20 x2; const 25 x2; const 255 x10; const 30; const 35 x2; const 4*; const 40 x3; const 45; const 5 x3; const 50; const 60; const 65
+battle_loop:_battle_everyturn_fire_damage_0803353c,,19,65-3250,1,0,19,65-3250,
+battle_loop:_spark_0803f560,,3,7-2766,0,0,3,7-2766,case 255 x2; equal 0
+battle_loop:_put_spark_0803f5a4,,3,10-f5af,0,0,3,10-f5af,factor 20=
+battle_loop:_battle_everyturn_fire_spread_0803369c,,21,84-28f3,2,0,30,169-c23f,arg 0803332C 1*; arg 0803332C 2*; arg 0803F7B8 0*; const 11 x2; const 13 x3; const 15 x2; const 17 x2; const 255 x4; const 3* x3; const 5* x3; const 6*; const 7* x3; const 9* x2; part 3:2
+battle_loop:_battle_everyturn_fire_extinguish_080333f8,,5,25-76df,0,0,5,27-ce58,const 10; const 100= x3; const 30 x2
+battle_loop:_battle_everyturn_fire_marker_burst_08033848,,6,6-e191,0,0,8,35-74b2,arg 0803F7B8 0*; const 7*
+battle_loop:gba_battle_everyturn_fire_step_080338fc,,12,14-73c9,0,0,12,14-73c9,const 28
+battle_loop:arrived_0803fc94,,3,4-ede5,1,0,3,4-ede5,const 2; const 4; const 65535 x2; const 8
+battle_loop:arrive_0803fce4,,4,32-6b63,0,0,6,32-6b63,const 1*; const 18*; const 4; const 65535 x2; const 8
+battle_loop:gba_battle_everyturn_arrival_activate_080344f4,,9,25-280a,0,0,9,25-280a,
+battle_loop:gba_battle_everyturn_arrival_place_0803441c,,4,5-5332,0,0,4,5-5332,divisor 20; rest 20
+battle_loop:gba_battle_everyturn_arrival_runner_08034604,,7,24-c498,1,0,7,24-c498,const 4; const 5; limit 3
+battle_loop:gba_battle_everyturn_inactive_deploy_08049370,,3,21-353a,0,0,3,23-1459,
+battle_loop:_battle_auto_food_carrier_080480e4,,9,245-2897,0,1,9,283-d032,limit 2
+battle_loop:gba_battle_everyturn_first_round_notice_08034b60,,8,12-49bc,0,0,10,36-8a7e,arg 08040110 1*; const 8006; const 8007
+battle_loop:gba_battle_everyturn_08034cf8,,12,15-a2be,1,0,12,15-a2be,const 2
+battle_loop:gba_battle_set_turn_table_0804cbd4,,9,21-adeb,1,0,11,23-8afb,arg 0805A68C 1*; arg 0805A68C 22*; const 3 x2; const 33617700; const 4=; const 5 x2
+battle_loop:_mode_lights_up_0804c818,,4,356-4b12,0,0,4,356-4b12,
+battle_loop:mode_acts_0804c818,,5,279-f3e2,0,0,5,366-5abe,
+battle_loop:ending_0804ae20,,19,89-eb5c,2,0,21,91-899f,arg 08040834 3*; const 5*
+battle_loop:gba_battle_result_conversion_0804ae20,,2,12-6786,0,0,3,65-2084,const 5*
+battle_loop:gba_battle_current_mode_no_eligible_08040340,,2,2-e341,0,0,2,2-e341,
+battle_loop:gba_battle_clear_selected_unit_overlay_0804bc0c,,1,13-e91b,0,0,1,13-e91b,
+battle_loop:enemy_orders_0802c658,,13,20-401f,3,0,14,23-67c8,
+battle_loop:_colours_the_cells_0803c5cc,,14,182-b479,1,0,14,182-b479,
+battle_loop:gba_battle_rebuild_selected_unit_overlay_0804bbf0,,1,1-8ea1,0,0,1,1-8ea1,arg 0802E7E4 2; const 1
+battle_loop:hand_over_all_0804b3c4,,1,2-9300,0,0,1,2-9300,
+battle_loop:rounds_of_food_08023ab8,,7,21-a366,1,0,7,22-ec63,
+battle_loop:look_at_the_battle_08023050,,31,267-3345,2,0,31,267-3345,
+battle_loop:_list_the_enemies,08026BA0,3,237-d642,0,0,3,237-d642,
+battle_loop:best_enemy_08023b54,,4,6-6b7c,0,1,5,7-6be2,clamp 60000*
+battle_loop:weakest_beside_080248e4,,8,27-6936,0,0,8,28-3ea9,limit 2
+battle_loop:strongest_near_08024a5c,,7,29-bdaf,1,1,8,29-bdaf,back 0*
+battle_loop:enemies_near_08024acc,,5,10-e131,0,0,5,11-d070,back 0*; limit 5; shift 6
+battle_loop:whom_to_shoot_0802484c,,4,20-568b,0,0,5,20-568b,back 0*; limit 500
+battle_loop:whom_to_bombard_08024898,,6,20-3679,0,0,6,20-3679,back 0*
+battle_loop:catapult_shoots_08026638,,7,9-2632,1,0,7,9-2632,
+battle_loop:shoots_080266e8,,9,24-aa92,2,0,9,24-aa92,
+battle_loop:whom_to_burn_08024ec8,,12,57-ad35,0,0,12,57-ad35,limit 2
+battle_loop:sets_fire_0802709c,,28,282-9ded,3,1,28,299-8bd8,const 90*; factor 20 x2
+battle_loop:may_try_a_trick_08024f50,,7,16-f5c2,0,0,7,16-f5c2,
+battle_loop:_in_the_mood_for_tricks,08025028,2,10-3794,0,0,2,10-3794,
+battle_loop:_simple_mind,080251FC,5,32-85fa,0,0,6,86-bf02,
+battle_loop:believes_a_report_080564b0,,4,11-ab86,0,0,4,11-ab86,
+battle_loop:whom_to_send_home_080251fc,,9,67-2fd2,0,0,9,71-4360,
+battle_loop:whom_to_set_at_odds_08025028,,12,78-69c3,0,0,12,91-2f37,
+battle_loop:_whom_to_trick,080250C4,9,383-17b5,0,0,9,434-3c2c,
+battle_loop:whom_to_insult_0802528c,,11,79-3442,0,0,11,83-9bed,
+battle_loop:tries_a_trick_08027960,,9,62-f05e,1,0,9,62-f05e,
+battle_loop:whom_to_challenge_08024984,,14,33-8a9d,0,0,14,38-7bac,
+battle_loop:duels_08026a84,,14,19-3061,3,0,14,19-3061,
+battle_loop:charges_080267ec,,16,50-e15f,1,1,16,52-9ead,
+battle_loop:_strike_together,08026944,5,8-e179,0,0,5,8-e179,
+battle_loop:strikes_beside_08026944,,5,21-a886,1,0,5,21-a886,
+battle_loop:strikes_the_gate_08026294,,12,39-8c5d,1,0,12,39-8c5d,
+battle_loop:_may_enter,,5,31-91f6,2,0,5,31-91f6,
+battle_loop:wall_cells_0802d6d8,,5,12-6047,0,0,5,13-79a8,
+battle_loop:walks_08030f44,,19,97-760f,2,0,19,166-574f,
+battle_loop:takes_a_better_cell_08025bc0,,28,97-ca59,2,0,39,181-0f5d,add 3; const 11* x2; const 3* x8; const 9* x2; part 379:2
+battle_loop:_shuffle_directions_08023a4c,,6,25-a73a,1,0,6,36-5574,
+battle_loop:step_away_080259ec,,13,26-e74c,2,0,13,35-e563,equal 65535= x2
+battle_loop:moves_away_08025f30,,11,19-7e61,2,0,11,19-7e61,clamp 0*
+battle_loop:leaves_the_fire_080260cc,,13,160-4891,2,0,14,160-4891,
+battle_loop:cell_under_the_wall_0802d488,,19,96-9f3f,2,0,19,112-cea4,
+battle_loop:cell_over_a_bridge_0802d6a0,,6,41-5d69,2,0,6,50-e564,
+battle_loop:cell_at_the_gate_0802d2e4,,4,4-2716,0,0,4,4-2716,
+battle_loop:cell_to_shoot_from_0802dab4,,19,473-bf3f,1,1,20,473-bf3f,const 13; factor 20=
+battle_loop:goes_under_the_wall_080254c4,,13,30-4be8,1,0,13,32-33ce,
+battle_loop:goes_to_a_bridge_080255e8,,13,31-ac23,2,0,13,37-6ce6,
+battle_loop:goes_to_the_rocks_08025738,,9,28-0f7f,2,0,9,28-0f7f,
+battle_loop:goes_to_the_gate_0802583c,,10,27-9142,4,0,10,27-9142,
+battle_loop:goes_to_shoot_08025968,,5,9-cf49,2,0,5,9-cf49,
+battle_loop:_goes_straight,,8,390-5a35,3,0,8,390-5a35,
+battle_loop:goes_for_08026ba0,,16,51-30e5,1,0,16,51-30e5,
+battle_loop:_strikes,,4,50-7ad6,0,0,4,50-7ad6,
+battle_loop:_goes_for_the_chief,0802231C,2,70-4d26,0,0,2,70-4d26,
+battle_loop:helps_08026ec4,,10,34-212a,2,0,10,34-212a,
+battle_loop:_gate_mark_0200f960,,3,7-7015,0,0,3,27-1ab6,limit 33618500; limit 33618672
+battle_loop:beside_the_gate_0803dea8,,6,6-8aba,2,0,6,6-8aba,
+battle_loop:mends_the_gate_0802542c,,6,8-d958,1,0,6,8-d958,
+battle_loop:waits_08027b3c,,4,4-267e,0,0,6,11-7431,arg 0805A68C 0*; arg 0805A68C 1; arg 0805A68C 22*
+battle_loop:officers_join_080273a8,,45,387-f771,0,0,53,521-c849,arg 08008B60 0*; arg 0805A68C 1* x2; arg 0805A68C 16*; arg 0805A68C 18*; arg 0805A68C 20*; arg 0805A68C 21*; clamp 300*; const 31*
+battle_loop:calls_officers_080277e4,,23,69-7871,2,0,23,73-0430,
+battle_loop:city_to_flee_to_08058948,,4,6-5e9b,0,0,4,19-3ae8,
+battle_loop:sends_officers_away_08026590,,9,33-ffdf,1,0,9,33-ffdf,
+battle_loop:runs_away_0802646c,,9,23-f445,2,0,9,27-4363,clamp 0*
+battle_loop:saves_itself_08022b60,,40,304-1b41,7,0,43,401-fe37,arg 08040110 0*; clamp 500*; clamp 65535*
+battle_loop:out_of_the_fire_08022e78,,7,7-a7b3,1,0,7,7-a7b3,
+battle_loop:mole_08008f24,,2,2-a3a6,0,0,2,3-c28a,equal 0
+battle_loop:promised_08008f4c,,2,3-5713,0,0,2,4-930a,equal 0
+battle_loop:of_the_main_army_0805c598,,2,4-7a31,0,0,2,4-7a31,case 3
+battle_loop:_may_persuade,,6,22-0a0f,1,0,6,22-0a0f,
+battle_loop:open_to_persuasion_08032020,,3,3-fbfc,1,0,3,3-fbfc,
+battle_loop:_our_man,,10,371-2fda,0,0,10,436-ca12,
+battle_loop:persuasion_score_08024264,,23,37-2979,0,1,23,45-c48a,
+battle_loop:whom_to_persuade_08024d68,,10,133-bce8,1,0,11,141-4297,
+battle_loop:persuades_08022ee4,,8,22-a610,3,0,8,22-a610,const 66
+battle_loop:commander_defends_0802231c,,36,270-309f,1,0,37,458-3412,arg 08026944 1*
+battle_loop:defends_08022570,,33,370-4748,1,0,33,394-87a8,
+battle_loop:morale_of_the_mode_08040674,,2,4-48ca,0,1,2,11-51b4,
+battle_loop:commander_attacks_080227ec,,17,86-a90c,0,0,17,155-b9a7,
+battle_loop:attacks_080228f8,,21,29-f2f5,1,0,21,31-1e84,
+battle_loop:helper_acts_08022a7c,,13,69-94c3,0,0,13,130-32e1,
+battle_loop:decides_08022fa8,,9,15-3a6c,1,0,9,15-3a6c,
+battle_loop:unit_acts_08023354,,7,9-8483,0,0,9,199-8687,arg 0805A68C 0*; arg 0805A68C 1*; arg 0805A68C 22*
+battle_loop:_picture_rests,08023354,2,2-2f6b,0,0,2,2-2f6b,
+battle_loop:order_score_08023594,,7,112-9438,0,3,8,181-7290,
+battle_loop:_units_in_order,08023780,2,6-6d58,0,0,2,6-6d58,
+battle_loop:_may_act,,6,214-545e,2,0,6,214-545e,
+battle_loop:caught_in_fire_08023690,,6,12-11ca,1,0,6,12-11ca,
+battle_loop:fire_holds_a_unit_08023708,,1,1-4886,0,0,1,1-4886,
+battle_loop:computer_moves_08023780,,12,237-23ef,1,0,12,509-1493,
+battle_loop:_strategy_heading,,2,2-dce1,0,0,2,2-dce1,
+battle_loop:gba_battle_hcom_turn_order_loop_0804cd3c,,25,99-7130,0,0,25,108-a505,
+battle_loop:_battle_stage_root_reset_0805ceec,,5,15-bbcd,0,0,5,17-21b9,const 14424
+battle_loop:_battle_scene_no_result_finalize_0804e354,,13,15-4670,1,0,14,21-7323,const 6*
+battle_loop:_fought_out_0804d2c0,,3,3-8438,0,0,3,3-8438,
+battle_loop:gba_battle_scene_outer_dispatch_0804d1d4,,24,256-742f,4,0,26,526-59bd,arg 0804D1B4 1*; arg 0804D1B4 5*; arg 0804D1B4 8*; arg 0804D1B4 9*
+battle_move:step_cost_0802e2a4,,1,1-3f96,0,0,1,1-3f96,
+battle_move:walk_word,0802E250,1,119-c3a0,0,0,1,119-c3a0,
+battle_move:put_walk_words,0802E250,1,119-c3a0,0,0,1,119-c3a0,
+battle_move:way_0200f03c,0802DAB4,2,451-6277,0,0,2,451-6277,
+battle_move:engine_step_0802e19c,,5,12-457b,0,0,5,12-457b,
+battle_move:way_step_0802e250,,2,2-b6df,0,0,2,2-b6df,offset 2 x2
+battle_move:way_ends_0802e2e4,,4,4-6bc7,0,0,4,4-6bc7,
+battle_move:past_a_friend_0802e35c,,5,6-78d0,0,0,6,13-ef91,back 1*
+battle_move:price_0802e420,,14,31-a817,5,0,14,31-a817,const 19
+battle_move:second_price_0802e6d0,,3,17-1a1c,0,0,3,17-1a1c,
+battle_move:whole_price_0802e730,,2,3-a6b5,0,0,2,3-a6b5,
+battle_move:build_route_0802e7e4,,18,101-8303,1,0,19,105-1925,arg 0803F7F0 3*; arg 0803F7F0 5*
+battle_move:_spread,,25,1120-2206,0,1,27,1132-3269,
+battle_move:walk_back_0802f9a4,,15,425-1504,0,0,15,425-1504,add 33616834; equal 20; equal 255; factor 20=
+battle_move:next_step_0802fc28,,19,253-dcb4,3,0,19,253-dcb4,factor 20 x2
+battle_move:beside_the_wall_0804d92c,,3,7-dd85,1,0,3,8-9644,const 7*; offset 2
+battle_move:wall_step_allowed_0802ffd0,,14,22-0ed0,4,0,14,22-0ed0,
+battle_move:wall_step_08030194,,4,4-6f81,0,0,4,4-6f81,
+battle_move:reachable_080300e0,,2,3-0408,0,0,2,3-0408,factor 20
+battle_move:show_landing_08035fcc,,11,34-e203,1,0,11,34-e203,
+battle_move:step_to,,14,221-ce66,1,0,14,221-ce66,
+battle_move:trapped_0802f754,,3,3-dac7,0,0,3,3-dac7,equal 1
+battle_move:_way_on,,9,457-e54d,2,0,9,457-e54d,
+battle_move:walk_08030218,,35,714-0310,5,0,35,843-f09d,
+battle_move:end_walk,08030218,5,248-2d72,0,0,5,248-2d72,
+battle_move:_ground_0803ed4c,,1,1-c49c,0,0,1,1-c49c,
+battle_move:bridge_free_0802f06c,,12,14-7221,2,0,12,33-b68e,
+battle_move:raise_bridge_0802f1a4,,21,91-00cd,0,0,21,109-9540,
+battle_move:_bridge_left_0802ef64,,10,15-1ba7,0,0,10,15-1ba7,
+battle_move:leave_bridge_0802f318,,2,2-cb24,0,0,2,2-cb24,
+battle_move:stands_before_bridge_0802ee18,,3,7-ccd9,0,0,3,14-1d4b,
+battle_move:lower_bridge_0802ee9c,,12,12-086e,0,0,12,21-c3ad,
+battle_move:_lower_row_08040e20,,13,22-4cf7,0,0,13,32-d116,
+battle_move:lower_bridges_08040f20,,8,16-7a4b,1,0,10,18-6512,const 11*; const 20*; factor 2
+battle_opening:_half,08032238,2,41-1b21,0,0,2,41-1b21,
+battle_opening:_ask_cell,0804787C,1,1-e477,0,0,1,1-e477,
+battle_opening:_strategists_08040748,,2,2-4885,1,0,2,2-4885,
+battle_opening:_road_0803fad0,,2,3-4381,0,0,3,4-6b6e,const 6*
+battle_opening:may_stand_0803dafc,,13,41-5cc7,3,0,14,100-30d3,const 11; const 3 x2; equal 10
+battle_opening:may_start_0803dcb4,,6,12-b88d,1,0,6,12-b88d,
+battle_opening:_cells_for,,2,3-ca1b,0,0,2,3-ca1b,rest 20
+battle_opening:start_cells_0803dd7c,,1,1-8d4d,1,0,1,1-8d4d,
+battle_opening:_far_0802d028,,5,11-7f46,0,0,5,11-7f46,divisor 20; rest 20
+battle_opening:_near_the_enemy_08047a58,,15,154-f00a,2,0,16,157-017c,arg 0803FE9C 0*; arg 0803FE9C 3*; const 20; factor 20=; offset -1
+battle_opening:_away_from_the_leader_08047cd4,,13,79-1dde,0,0,13,79-1dde,factor 20 x2; offset -1
+battle_opening:_anywhere_08047ea8,,5,33-487c,0,0,5,33-487c,
+battle_opening:_by_rule_08047f40,,9,14-58ce,1,0,9,14-58ce,
+battle_opening:_fights_above,,21,1614-b58a,0,3,26,2034-4d67,arg 08040404 0*
+battle_opening:put_unit_08047770,,20,57-7836,1,0,21,65-4de5,arg 0805A68C 1*; arg 0805A68C 23*
+battle_opening:place_unit_0804787c,,7,230-8ab9,0,0,7,231-c2a0,limit 3
+battle_opening:_place_08047fcc,,2,2-fc1c,0,0,2,2-fc1c,
+battle_opening:deploy_side_0804822c,,13,445-702a,2,0,13,445-702a,
+battle_opening:food_keeper_0804802c,,9,185-13be,1,0,9,247-e6b8,
+battle_opening:late_units_08049100,,7,151-b4ce,0,0,7,151-b4ce,
+battle_opening:comes_out_08049100,,1,94-9c1e,0,0,2,179-a2fb,arg 08049100 0*; const 33619234 x2
+battle_opening:_pits,08048FE4,5,72-b1f4,1,0,5,72-b1f4,
+battle_opening:_trap_cell_0803e63c,,4,7-9464,1,0,4,7-9464,case 1; case 2; case 3; case 6; rest 20
+battle_opening:_barred_from_traps_0801e1e0,,13,17-2595,2,0,13,17-2595,
+battle_opening:traps_08048c60,,10,35-3218,0,0,11,129-812e,arg 08008B60 2*
+battle_opening:pits_08048898,,15,153-1040,1,0,17,154-66fd,arg 080B00D8 8000*; arg 080BC7CC 0*
+battle_opening:brushwood_08048bc4,,6,17-2f0b,0,0,8,115-c0e7,arg 080B00D8 8001*; arg 080BC7CC 0*
+battle_opening:search_0804900c,,10,105-f476,0,0,10,106-29db,offset 19
+battle_opening:_report_pits_08048fe4,,4,12-4d06,0,0,5,14-f54a,arg 0803E1F4 60*
+battle_opening:_suspects_a_cell_08048d28,,5,17-e0e3,0,0,6,37-4eb5,arg 0803F7F0 1*
+battle_opening:_back_to_the_map_0804b774,,5,290-7d07,0,0,5,408-dca9,
+battle_opening:_strength_mark_0802ebcc,,6,41-ed64,0,0,7,41-ed64,arg 080401F4 0*; arg 080401F4 3; const 3; const 470; const 6
+battle_opening:music_mark_0802ecd4,,3,60-696d,0,0,4,65-3bc1,
+battle_opening:new_work_08047578,,16,218-907c,1,0,22,234-663e,arg 0805A68C 0*; arg 0805A68C 22*; arg 0805A68C 3*; arg 0805A68C 462*; arg 0805A68C 472*; arg 0805A68C 8*; const 28; factor 440
+battle_opening:_weather_and_gate_0804aa94,,8,695-b743,0,0,9,756-7b97,const 13*; const 28
+battle_opening:enter_0804aa38,,30,718-8f93,1,0,30,765-02f6,
+battle_opening:_packet,08049394,15,1686-9a36,0,1,15,1686-9a36,part 0:3; part 4:30; part 60:6
+battle_opening:_list_residents,08049394,2,2-ab76,0,0,2,36-99b9,
+battle_opening:_city_stocks,08049394,6,285-23cf,0,0,7,311-ca41,
+battle_opening:_city_keeps,08049394,6,33-e211,0,2,9,86-65d1,const 54*; const 58*
+battle_opening:castle_0804a894,,34,579-a4db,0,0,35,967-e02f,arg 08040184 0*; arg 080B1540 21*; factor 20; factor 440; part 50:20; part 70:28
+battle_opening:garrison_by_player_08049394,,12,119-08c2,0,0,12,140-ad31,
+battle_opening:_army_panel_080b9118,,9,212-b331,0,0,9,212-b331,
+battle_opening:regroup_by_player_08049cb4,,26,610-0e92,1,0,31,703-a081,arg 08040184 3*; arg 080405B4 3* x2; const 52*; const 54*; const 58*
+battle_opening:_arms_080404c4,,2,2-d023,0,1,2,2-d023,
+battle_opening:sortie_0804bac4,,32,439-cb7f,1,0,34,460-408a,arg 080B1540 65535*
+battle_opening:_garrison_rate_0804967c,,6,19-2625,0,0,11,29-6f8f,const 12*; const 14*; const 17*; const 18*; const 24*; const 26*; const 3
+battle_opening:garrison_08049778,,34,615-119d,0,3,40,622-cd07,add 42; arg 0800BEF4 1*; arg 080B7FAC 0*; clamp 300*; clamp 5*; factor 30; factor 6=; part 4:30
+battle_opening:_arm_from_stock,08049778,6,280-6ced,0,0,6,1201-1d05,
+battle_opening:regroup_0804a0c4,,46,721-724b,0,3,51,747-7925,add 34=; add 42; arg 080405B4 3* x2; arg 080B7FAC 3*; clamp 300* x2; factor 30; part 4:30
+battle_opening:engines_0804a720,,23,328-5266,0,1,23,354-e496,const 21; const 22; const 24; const 26; const 28; equal 5
+battle_opening:dig_by_rule_080485b0,,15,72-0b7c,0,1,15,90-4239,divisor 20 x2; equal 65535; rest 20 x2
+battle_opening:_nearest_start_0802d12c,,9,208-2ed9,0,1,9,208-2ed9,rest 20 x2
+battle_opening:_brushwood_cell_08048b24,,2,2-e360,0,0,2,2-e360,
+battle_orders:_enemies,08032238,4,74-6c62,0,0,4,74-6c62,
+battle_orders:_wisest,08053094,1,2-9acd,0,0,1,2-9acd,
+battle_orders:_soldier,08032A54,1,1-fe24,0,0,1,1-fe24,
+battle_orders:enemy_menu_0802c85c,,5,9-4dd6,1,0,7,95-2062,back 0* x2; equal 5
+battle_orders:_match_0802a9f8,,4,34-cd34,0,1,4,34-cd34,
+battle_orders:_fighter_0802ab38,,17,85-f07d,1,1,17,88-6f81,
+battle_orders:_volunteer_0802aec8,,10,12-301f,0,1,10,15-a662,factor 2=
+battle_orders:_fighters_080bfab8,,3,5-2d2b,0,0,3,68-aac9,
+battle_orders:_duel_0802afbc,,43,146-513a,7,0,44,213-a4c5,
+battle_orders:duel_0802b3b8,,7,18-e6ac,0,0,7,18-e6ac,const 0
+battle_orders:put_out_fire_080311a4,,8,11-f54c,0,1,8,15-d3b8,
+battle_orders:free_directions_0804d790,,6,10-90b8,1,0,7,11-5c3f,const 7*
+battle_orders:no_persuasion_08031f3c,,9,27-c791,2,0,13,64-0fe8,back 0*; back 2*; back 3*; back 4*; case 3
+battle_orders:_persuaded_08031268,,23,70-339d,0,0,23,99-1ea1,
+battle_orders:_own_unit_08031424,,9,40-107c,0,0,14,55-07b6,arg 0805A68C 1 x3; arg 0805A68C 16*; arg 0805A68C 18*; arg 0805A68C 20*; arg 0805A68C 21*; arg 0805A68C 24*; arg 0805BBAC 0*
+battle_orders:_lets_the_bridge_down,080314E8,4,63-ff4f,0,0,4,63-ff4f,
+battle_orders:_stands_beside_080314e8,,5,6-bfbb,0,0,5,6-bfbb,
+battle_orders:_food_goes_along,08031944,1,52-6c77,0,0,1,52-6c77,
+battle_orders:_changes_side_08031944,,34,269-8801,3,0,36,578-f36e,arg 0805A68C 0*; arg 0805A68C 1*; arg 0805A68C 22*
+battle_orders:_defects_08031b1c,,25,63-ba02,0,0,25,89-012f,
+battle_orders:_promise_ends,08031B1C,5,13-566a,0,0,5,199-b76e,
+battle_orders:_talks_to_08031d80,,24,189-307b,1,0,24,195-9aa9,
+battle_orders:win_over_08032238,,10,51-c40a,1,0,11,79-2b4d,
+battle_orders:persuade_08031ca8,,9,11-d988,0,0,9,20-72aa,back 0*; back 1*
+battle_orders:mends_gate_08032334,,9,13-4628,3,0,9,13-4628,
+battle_orders:repair_gate_080323c4,,17,165-a957,0,0,18,280-7709,arg 080B1444 1*; const 17*
+battle_orders:taunt_08032a94,,6,18-3ccc,1,0,6,38-cfd0,
+battle_orders:_calm,08032A54,3,7-0bc9,0,0,3,7-0bc9,
+battle_orders:insult_08032a54,,33,173-f1c6,0,0,34,253-5d32,
+battle_orders:stratagem_08056e5c,,21,170-e524,4,0,22,265-729a,const 5*; const 7; divisor 20= x2; equal 3 x2; equal 6; equal 65535= x3; equal 7; rest 20= x2
+battle_orders:fire_cells_08054b10,,12,27-54bb,1,0,13,27-54bb,const 7*; factor 20
+battle_orders:_lower,0804DEC8,5,14-7942,0,0,5,14-7942,
+battle_orders:stone_cells_08053e04,,17,98-9b10,1,0,17,100-e1ba,const 5; const 7* x2; factor 20=
+battle_orders:ways_down_0804dec8,,1,1-4b38,0,0,1,1-4b38,
+battle_orders:_quarrel_targets_08053224,,4,5-f124,0,0,4,5-f124,
+battle_orders:strife_targets_08053454,,3,3-e2cf,0,0,3,3-e2cf,
+battle_orders:chain_targets_080558fc,,3,3-628d,0,0,3,3-628d,
+battle_orders:confusion_targets_08052d90,,5,5-d914,0,0,5,5-d914,
+battle_orders:thunder_08055cbc,,4,5-78f9,1,0,4,5-78f9,
+battle_orders:false_report_08056388,,9,51-96e8,0,0,9,51-96e8,case 3
+battle_orders:_lie_targets,,4,13-03f8,0,0,4,13-03f8,
+battle_orders:set_fire_08054f10,,26,85-eedb,2,0,28,120-69ab,arg 08071238 100*
+battle_orders:rockfall_080549a0,,11,13-6048,1,0,11,24-af8d,
+battle_orders:_struck,08054278,4,11-9f28,0,0,4,11-9f28,
+battle_orders:_stone_hits,08054278,10,39-ff7c,0,0,10,616-d315,
+battle_orders:_down_the_wall_08054278,,23,133-8c18,4,0,23,246-8c09,
+battle_orders:_down_the_slope_080546c0,,19,1248-9151,2,0,19,1457-a6b6,
+battle_orders:_hurt_08053e98,,26,119-2212,2,0,27,120-3f06,const 50*
+battle_orders:friendly_fire_08053610,,46,859-2fdb,1,0,47,870-2776,
+battle_orders:confuse_08053094,,24,95-1e84,1,0,24,149-d7e9,
+battle_orders:chain_08055b3c,,20,32-611d,0,0,20,159-4456,back 0*; clamp 0*
+battle_orders:false_report_08056858,,28,306-7b06,0,0,28,375-da9f,
+battle_orders:_changes_sky_080550f4,,5,8-f842,0,0,7,14-ece8,arg 0805A68C 1*; arg 0805A68C 23*; arg 0805A68C 50*
+battle_orders:_sky_changed,08055464,2,94-f391,0,0,2,94-f391,
+battle_orders:change_weather_08055464,,5,11-2383,0,0,7,86-650b,const 13*
+battle_orders:change_wind_08055798,,12,151-b2c3,0,0,14,250-1252,factor 100
+battle_orders:thunder_080562d4,,44,128-8c61,1,0,47,241-2e4e,arg 0803D800 46*; arg 080406F0 0*; arg 080406F0 3*; arg 0805A68C 1* x2; arg 0805A68C 18*; arg 0805A68C 23* x2; arg 0805A68C 50*
+battle_player:_half,0802BDB4,1,414-c908,0,0,1,414-c908,
+battle_player:_mode,08032C24,1,103-8b1f,0,0,1,103-8b1f,
+battle_player:cells_of,0804B0F4,3,89-02aa,0,0,3,89-02aa,
+battle_player:ruler_name_0805c8f0,,2,2-c3a1,0,0,2,2-c3a1,
+battle_player:_side_shown,0804B01C,3,10-8926,0,0,3,54-5e42,
+battle_player:_wide,080355B4,2,193-6e82,0,0,2,193-6e82,
+battle_player:battle_map_lines,080BC7CC,33,1058-512c,2,0,37,1568-5654,add 70; const 60; equal 255; limit 255
+battle_player:_known_unit_line,,3,31-b338,0,0,3,31-b338,
+battle_player:unit_lines,,15,1379-ef5c,2,0,15,1406-4e4c,
+battle_player:_offer_lines,080BC7CC,6,70-512b,1,0,6,70-512b,
+battle_player:ask_cell_080bc7cc,,5,57-c68d,1,0,5,57-c68d,
+battle_player:_take_back_0804c594,,10,204-4a36,1,0,11,205-71f5,add 300; const 300*
+battle_player:human_side_0804c8cc,,9,502-460e,0,0,9,502-460e,
+battle_player:side_turn_0804c3fc,,12,100-4357,2,0,12,206-ffb7,
+battle_player:choose_unit_0804c200,,22,280-f056,5,0,22,477-1e5f,equal 65534
+battle_player:start_menu_0804c316,,5,7-6b50,1,0,5,15-8ba3,
+battle_player:_activate_0804c088,,12,34-c95f,1,0,12,87-6153,arg 080B1444 20*; const 8004; const 8005; const 8016; const 8020
+battle_player:end_turn_0804af68,,7,10-b203,0,0,9,56-b0cd,arg 0805A68C 0*; arg 0805A68C 1*; arg 0805A68C 22*
+battle_player:_order_cells,0804BD8C,13,461-3f00,2,0,13,461-3f00,
+battle_player:_can_change_to,,4,12-a995,0,0,4,12-a995,
+battle_player:unit_orders_0804bd8c,,32,194-7e25,3,0,32,194-7e25,equal 13; rest 20
+battle_player:occupied_cell_0804bc54,,16,22-2569,0,0,16,52-4d12,
+battle_player:own_orders_08032c24,,18,227-fb1c,3,0,18,227-fb1c,const 5; const 60; const 7; const 9
+battle_player:_may_give_order_08032b44,,5,30-c036,1,0,5,30-c036,
+battle_player:own_menu_08032ef0,,8,159-373f,2,0,8,177-41bd,equal 10; equal 7; equal 8; equal 9
+battle_player:information_0804b338,,6,13-4634,0,0,7,27-bf20,
+battle_player:_may_look_0804b01c,,11,56-22be,1,0,11,60-3a7f,
+battle_player:_show_unit_080bd250,,10,313-7182,1,0,10,357-3357,arg 080C26A0 1*
+battle_player:_viewer_0804b0f4,,14,35-7d34,3,0,14,35-7d34,
+battle_player:delegate_0804b554,,5,11-ffe7,0,0,5,24-f591,back 1*
+battle_player:_delegate_unit_0804b410,,8,26-7c91,0,0,8,112-de27,
+battle_player:show_traps_0804b614,,12,150-8e73,1,0,12,533-44ee,const 52; const 70
+battle_player:move_0803090c,,32,453-d216,5,0,33,638-9482,arg 0803F7B8 0*
+battle_records:unit_place,0800BFB4,4,12-268e,0,0,4,12-268e,
+battle_records:half,080571C8,2,23-0888,0,0,2,23-0888,
+battle_records:byte,0804D368,1,2-d8aa,0,0,1,2-d8aa,
+battle_records:cell_0805a780,,1,2-ec73,0,1,2,3-aa93,arg 0805A68C 10*; shift 8
+battle_records:kind_0805ba08,,2,3-e82b,0,0,3,4-2c32,arg 0805A68C 26*
+battle_records:siege_0805bb6c,,1,2-4163,0,0,1,2-4163,
+battle_records:horsemen_0805ba64,,1,1-8ea1,0,0,1,1-8ea1,
+battle_records:side_0805bd18,,2,2-0693,0,0,2,2-0693,
+battle_records:side_on_turn,0802231C,2,1655-3b9a,0,0,2,1655-3b9a,
+battle_records:commander_0805bea8,,2,5-12f0,1,0,3,6-43fc,arg 0805A68C 26*
+battle_records:supplies_0805c0dc,,2,5-12f0,1,0,3,6-43fc,arg 0805A68C 26*
+battle_records:men_0805acf8,,1,1-707d,0,0,2,2-b464,arg 0805A68C 18*
+battle_records:training_0805aee8,,0,0,0,0,1,1-d6e6,const 20*
+battle_records:morale_0805af48,,0,0,0,0,1,1-d6e6,const 21*
+battle_records:stamina_0805b0b4,,0,0,0,0,1,1-d6e6,const 23*
+battle_records:human_0805c5dc,,4,4-cb93,2,0,4,4-cb93,equal 0
+battle_records:commanded,0802AFBC,2,4-b343,0,0,2,4-b343,
+battle_records:root_0805a6b8,,1,1-707d,0,0,2,2-b464,arg 0805A68C 16*
+battle_records:marks,08023690,2,10-d1e3,0,0,3,13-a984,arg 0805A68C 26*
+battle_records:delegated_0805be20,,2,5-6786,1,0,2,5-6786,
+battle_records:ended_0805c15c,,2,5-6786,1,0,2,5-6786,
+battle_records:confused_0805c290,,2,5-b0ee,1,0,2,5-b0ee,
+battle_records:chained_0805c3f0,,2,5-b0ee,1,0,2,5-b0ee,
+battle_records:readiness_0805b044,,1,1-707d,0,0,2,2-6019,const 22*
+battle_records:crew,,2,2-c23d,1,0,2,2-c23d,
+battle_records:crew_of,08023EC4,1,9-afd1,0,0,1,9-afd1,
+battle_records:city_work,08013EEC,2,22-9d92,0,0,2,22-9d92,
+battle_records:battle_work,08025BC0,2,16-e444,0,0,2,16-e444,
+battle_records:round_0200f450,08022B60,2,2942-3764,0,0,2,2942-3764,
+battle_records:gate_0803eea8,,1,1-8ea1,0,0,1,1-8ea1,
+battle_records:city_0200f457,08022B60,1,92-13cf,0,0,1,92-13cf,
+battle_records:castle_0803f000,,2,2-3bf0,1,0,2,2-3bf0,
+battle_records:lake_0803ef78,,4,6-a9bb,0,0,4,6-a9bb,
+battle_records:pass_0803efbc,,4,6-886c,0,0,4,6-886c,
+battle_records:mirrored_0803f050,,6,10-5bc9,1,0,6,10-5bc9,offset 12=
+battle_records:occupant_0803df98,,5,15-73f6,0,0,5,16-a798,factor 20; limit 0 x2
+battle_records:_fire_bit_0803e800,,3,5-8332,0,0,3,5-8332,add 33616946; mask 7
+battle_records:fire_0803e8ec,,1,1-bb90,0,0,1,1-bb90,equal 0
+battle_records:forced_0200fd60,0804D9EC,1,4-a119,1,0,1,4-a119,
+battle_records:low_codes,0802A764,1,3-d5a6,0,0,1,3-d5a6,add 33617700
+battle_records:_map_byte,08047A58,3,12-ba5d,0,0,3,12-ba5d,
+battle_records:raw_code,0803DAFC,1,3-a02f,0,0,1,3-a02f,
+battle_records:cells,08025738,4,128-104c,0,0,4,128-104c,
+battle_records:occupy_0803e078,,6,129-46e6,0,0,6,129-46e6,factor 20
+battle_records:ground_0803ec88,,2,5-407f,0,0,2,5-407f,
+battle_records:ground_0805c470,,2,2-5cee,0,0,2,2-5cee,
+battle_records:way_out_0803df44,,2,2-028b,1,0,2,2-028b,
+battle_records:burning_0805c614,,2,2-5cee,0,0,2,2-5cee,
+battle_records:opens_gates_0805c6d0,,2,4-b703,0,0,2,4-b703,
+battle_records:at_home_0805cb4c,,3,5-2ce9,1,0,3,5-2ce9,
+battle_records:pace_0805b6f8,,14,26-4830,0,0,16,28-a3eb,back 15*; back 6*
+battle_records:put,08023354,5,281-5e45,0,0,5,281-5e45,
+battle_records:mark,,2,11-8d65,0,0,4,16-a4c3,arg 0805A68C 26* x2
+battle_records:place_0805a7c4,,1,2-ae33,0,2,2,4-b0d4,arg 0805A68C 10*; shift 8
+battle_records:lose_men_0805ad9c,,4,5-be35,1,0,7,20-a4a9,arg 0805A68C 0*; arg 0805A68C 18*; arg 0805A68C 20*; clamp 0*
+battle_records:spend_0805c194,,2,7-3b96,0,0,4,13-3a50,arg 0805A68C 1*; arg 0805A68C 22*; clamp 0*
+battle_records:spend_all_0805c194,,1,1-9449,0,0,1,1-9449,
+battle_records:fire_arrows_0805b820,,1,1-707d,0,0,2,2-6019,const 24*
+battle_records:fill_fire_arrows_0805cc94,,11,25-f7a9,1,0,12,32-c53d,arg 0805A68C 1*; arg 0805A68C 24*
+battle_records:use_fire_arrow_0805b84c,,3,4-308d,0,0,4,7-47ec,arg 0805A68C 1*; arg 0805A68C 24*; clamp 0*
+battle_records:tire_08007f54,,1,1-56df,0,1,3,3-ed2e,arg 0800680C 7* x2; clamp 250
+battle_records:exhaust_0805b298,,1,2-c207,0,1,3,6-9de5,arg 0805A68C 1; arg 0805A68C 23*; clamp 0*; const 23*
+battle_records:cheer_0805afec,,2,3-28bc,0,1,4,7-51bb,arg 0805A68C 1; arg 0805A68C 21*; clamp 100*; const 21*
+battle_records:dishearten_0805afa8,,1,2-c207,0,1,3,6-9de5,arg 0805A68C 1; arg 0805A68C 21*; clamp 0*; const 21*
+battle_records:put_city,0802BB14,1,20-f369,0,0,1,20-f369,
+battle_records:burn_0803e968,,1,1-dde5,0,0,1,1-dde5,
+battle_records:pairs_0803e1f4,,14,30-8261,4,2,14,30-8261,case 2; const 50; const 60 x2; const 70
+battle_records:pit_0803e398,,7,9-e289,1,0,7,11-84fd,mask 1; offset 19
+battle_records:put_pit_0803e3fc,,3,3-10e3,0,0,3,5-7b44,
+battle_records:suspected_0803e728,,5,5-b918,0,0,5,8-67a1,equal 0
+battle_records:suspect_0803e770,,3,3-3eca,0,0,3,4-1a68,
+battle_records:best_wits_0805bf44,,2,7-c3c4,0,1,2,7-c3c4,
+battle_records:hardest_0805b4a4,,1,4-d219,0,0,1,4-d219,
+battle_records:softest_0805bfe8,,2,4-63b2,0,0,2,4-63b2,
+battle_records:freshest_0805b180,,1,4-f049,0,0,1,4-f049,
+battle_records:fitness_08007e10,,1,3-e5f6,0,0,1,3-e5f6,clamp 0; factor 5
+battle_records:rest_0805b23c,,3,3-624e,0,1,4,5-3f01,arg 0805A68C 1; arg 0805A68C 23*
+battle_records:chief_0805bf08,,2,2-5fac,0,0,4,7-a1c6,arg 0805A68C 26* x2
+battle_records:height_0803eda0,,1,3-11c5,0,0,1,3-11c5,
+battle_records:look_0803f7f0,,2,4-14bf,0,0,3,10-3691,arg 0803F7F0 1*
+battle_records:step_0803f7b8,,2,5-195d,0,0,2,8-0605,
+battle_records:engine_way,08025968,3,7-c3bc,0,0,3,89-4436,
+battle_records:second_cell,0802583C,2,8-dda2,0,0,2,8-dda2,
+battle_records:nearest_cell_0802cefc,,7,11-f276,0,0,7,11-f276,
+battle_records:nearest_gate_0802d350,,2,2-18d0,0,0,2,2-18d0,equal 13
+battle_records:brushwood_cell_0803e4c4,,3,8-50ce,0,0,3,8-50ce,back 255*; offset 19
+battle_records:lay_brushwood_0803e5d0,,2,3-72f9,0,2,2,3-72f9,mask 254; offset 19 x3; offset 50; offset 51
+battle_records:brushwood_0803e518,,5,33-9cfc,1,0,5,34-ed78,const 7*; offset 19
+battle_records:distance_0802cb60,,1,4-960a,0,0,1,4-960a,
+battle_records:apart_0805c68c,,2,3-b80a,0,0,2,3-b80a,
+battle_records:around_0804d368,,14,52-5381,0,0,15,53-d122,const 21*
+battle_records:friends_0804d5a8,,3,3-c734,0,0,3,3-c734,
+battle_records:enemies_0804d658,,4,5-7871,0,0,4,5-7871,
+battle_records:steady_enemies_0804d724,,4,6-59f1,0,0,4,6-59f1,
+battle_records:enemies_beside_0804d6bc,,3,6-ab8a,0,0,3,6-ab8a,
+battle_records:units_08040834,,2,2-cca7,0,0,2,2-cca7,
+battle_records:side_units_080408f4,,1,1-bb90,0,0,1,1-bb90,add 3; factor 3 x2
+battle_records:mode_down_0805dba4,,1,1-c4ef,0,0,1,1-c4ef,
+battle_records:mode_up_0805dbd0,,1,1-0062,0,0,1,1-0062,
+battle_records:soldiers_0802df38,,1,1-c6e3,0,0,1,1-c6e3,
+battle_records:hundreds_0802dfd4,,2,2-e61b,0,1,2,2-e61b,
+battle_records:side_soldiers_0802e014,,1,1-c321,0,0,1,1-c321,add 3; factor 3 x2
+battle_records:side_hundreds_0802e094,,2,2-e61b,0,1,2,2-e61b,
+battle_records:primary_08040110,,1,1-d729,0,0,2,4-3461,arg 0803FE9C 0*; arg 0803FE9C 3*
+battle_records:cached_08040184,,2,4-ffac,0,0,2,4-ffac,
+battle_records:cached_human_080401f4,,1,1-ce57,0,0,1,1-ce57,
+battle_records:cached_name_080406f0,,2,2-c3a1,0,0,2,2-c3a1,
+battle_records:arms_08040404,,4,9-b731,0,1,4,9-b731,
+battle_records:skilled_081e47f8,0804D9EC,1,4-a119,1,0,3,12-4803,add 28; case 6; case 7; const 12*; const 13; const 14*; const 15; const 16*; const 17; const 18; const 19; const 20; const 21; const 22; const 23; const 24; const 25; const 26; mask 1
+battle_records:capable_0804d9ec,,1,1-19af,0,0,1,1-19af,
+battle_records:rested_0804dc50,,2,2-bd2b,0,0,2,2-bd2b,
+battle_records:_give_up,0803D900,1,1-9a64,0,1,2,59-60c0,clamp 0*
+battle_records:pay_0803d900,,1,1-f3f7,0,0,2,10-4a6f,arg 0803D800 42*
+battle_records:eat_0803dab0,,0,0,0,0,1,9-087a,arg 0803D800 46*
+battle_records:_gain,0803D8A8,2,2-3336,0,0,2,2-3336,
+battle_records:gain_gold_0803d8a8,,1,6-ae18,0,0,2,19-509e,const 18*
+battle_records:gain_food_0803da58,,1,6-ff2a,0,0,2,19-2d62,const 20*
+battle_route:gba_battle_route_valid_cell,0804B0F4,4,209-1e62,0,0,4,209-1e62,limit 0 x2
+battle_route:gba_battle_project_neighbor,0803090C,123,1553-0c92,1,2,127,4697-0ca5,const -2* x11; const -2= x3; const -3* x2; const -3= x9
+battle_route:gba_battle_route_direction_order,,9,37-341a,0,0,9,55-3742,
+battle_route:gba_battle_route_relation_direction,0802E420,2,25-228f,0,0,4,51-912e,
+battle_scene:open_battle,,11,1922-5a1d,0,0,11,1957-962c,const 640
+battle_scene:close_battle,,1,389-9d28,0,0,1,389-9d28,
+battle_scene:battle_scene_0804d1d4,,4,267-1f42,0,0,4,267-1f42,
+battle_scene:battle_0807f1a4,,5,6-9c30,0,0,5,6-9c30,equal 28672
+battle_scene:battle_month_0807f038,,6,58-1e18,0,0,7,301-53cf,arg 0807F1A4 28672*
+battle_terrain:gba_battle_cell_index,0803EC88,1,1-cb43,0,0,1,1-cb43,limit 0 x2; limit 11; limit 20
+battle_terrain:gba_battle_low_code_at,,1,2-88a8,0,0,1,2-88a8,
+battle_terrain:gba_battle_terrain_cost_for_code,08025BC0,7,60-9fdd,0,0,14,258-570b,const 3* x3; const 5* x2
+battle_terrain:gba_battle_hex_distance,0802DAB4,7,72-e254,0,0,7,100-7c6f,
+battle_units:unit_marks,080355B4,7,444-1f8a,0,0,7,444-1f8a,
+battle_units:_box,0805E280,1,2-6046,0,0,1,3-3326,arg 080B1540 21*
+battle_units:give_troops_0805d36c,,12,31-2e91,0,2,17,192-190d,arg 0805A68C 0*; arg 0805A68C 1*; arg 0805A68C 18* x2; clamp 30000*; const 21*
+battle_units:share_troops_0805d5c8,,13,44-4c3b,2,0,13,44-4c3b,
+battle_units:heir_0805dac4,,12,270-1dcb,0,0,12,280-8991,
+battle_units:new_chief_0805dbfc,,18,20-f00f,2,0,18,21-d4ad,
+battle_units:a_ruler_falls,,2,160-dc4b,0,0,2,160-dc4b,
+battle_units:lead_unit_0805dd80,,23,199-a0e3,1,0,42,463-c5d4,arg 0805A68C 0* x2; arg 0805A68C 1*; arg 0805A68C 14* x5; arg 0805A68C 16* x2; arg 0805A68C 18*; arg 0805A68C 20*; arg 0805A68C 26*; arg 0805A68C 65535* x2; const 18*; const 20*; const 21*; const 22*; const 24*; const 26 x2
+battle_units:food_changes_hands,08059A28,5,46-7eb6,0,0,5,603-ebab,arg 0803D800 46*
+battle_units:lose_food_0805e2e0,,12,19-3ba4,0,0,14,70-bebb,arg 080406F0 0*; arg 080406F0 3*
+battle_units:off_the_map_0805cf0c,,18,32-e4b0,2,0,27,98-6f26,arg 0805A68C 0* x4; arg 0805A68C 1*; arg 0805A68C 16*; arg 0805A68C 18*; arg 0805A68C 20*; arg 0805A68C 22*; arg 0805A68C 26*
+battle_units:names_0805e1a4,,9,49-0f55,1,1,9,49-0f55,const 7; limit 10
+battle_units:tell_taken_0805e280,,3,3-bd28,0,0,3,3-bd28,
+battle_units:into_hands_0805e080,,2,2-f244,0,0,2,2-f244,
+battle_units:members_taken_0805e0b4,,6,10-b885,1,0,6,10-b885,
+battle_units:_ruler_beaten,0805E3FC,5,489-db9b,0,0,5,495-f8c9,
+battle_units:ruler_taken_0805e3fc,,20,33-6419,2,0,20,36-709c,
+battle_units:officer_taken_0805e6d0,,18,21-5dea,1,0,18,21-5dea,
+battle_units:taken_0805e788,,9,9-08b1,0,0,9,15-1ed7,
+battle_units:officer_dies_0805eed8,,4,4-db34,0,0,4,5-5306,
+battle_units:killed_0805f198,,26,68-b2cd,3,0,26,95-159a,

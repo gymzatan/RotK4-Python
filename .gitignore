@@ -17,14 +17,15 @@ venv/
 *.smc
 *.sav
 *.srm
+*.SaveRAM
 *.state
 *.State
 *.bk2
 *.tasproj
+/三国志4/
 
 # Extracted or generated binary assets
 gba_extracted_assets/
-gba_game_data/
 graphics/
 audio/
 screenshots/
@@ -43,6 +44,7 @@ _econ_check*/
 _mapcheck*/
 _kongzhou*/
 _tmp*/
+/_*.py
 
 # Local ROM-backed fixtures and corpus outputs
 *_fixture_local.*

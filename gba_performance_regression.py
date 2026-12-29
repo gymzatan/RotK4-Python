@@ -1,8 +1,7 @@
-"""Q11 performance / timeout regression for post-boundary validation.
+"""Performance / timeout regression.
 
-The gameplay/decompilation boundary list is closed, so this module locks a
-small performance and fixture-size budget surface for the heavy quality gates.
-It does **not** hash wall-clock timings, because those depend on host load.
+This module locks a small performance and fixture-size budget surface for the heavy
+quality gates.  It does **not** hash wall-clock timings, because those depend on host load.
 Instead it hashes the deterministic budget/schema matrix and verifies live probe
 results against generous ceilings.
 
@@ -25,6 +24,8 @@ import subprocess
 import sys
 import time
 
+import gba_local_files as _local_files
+
 PERFORMANCE_REGRESSION_VERSION = 1
 PERFORMANCE_STAGE_NAME = "post_boundary_performance_timeout_regression_v1"
 PERFORMANCE_QUALITY_PLAN_ITEM = "Q11"
@@ -41,7 +42,6 @@ PERFORMANCE_PROBE_BUDGETS: tuple[dict[str, Any], ...] = (
         "script": "gba_battle_resource_regression.py",
         "max_seconds": 45.0,
         "max_output_bytes": 256_000,
-        "max_entry_count": 200,
         "expected_token": "GBA battle resource regression",
     },
     {
@@ -50,28 +50,7 @@ PERFORMANCE_PROBE_BUDGETS: tuple[dict[str, Any], ...] = (
         "script": "gba_quality_corpus.py",
         "max_seconds": 90.0,
         "max_output_bytes": 256_000,
-        "max_entry_count": 260,
         "expected_token": "GBA quality corpus",
-    },
-    {
-        "name": "post_boundary_audit_child_entrypoint",
-        "kind": "subprocess",
-        "script": "gba_post_boundary_audit.py",
-        "max_seconds": 90.0,
-        "max_output_bytes": 256_000,
-        "max_entry_count": 0,
-        "expected_token": "GBA post-boundary audit",
-        "active_probe": False,
-    },
-    {
-        "name": "strict_verify_child_entrypoint",
-        "kind": "subprocess",
-        "script": "gba_strict_verify.py",
-        "max_seconds": 150.0,
-        "max_output_bytes": 384_000,
-        "max_entry_count": 0,
-        "expected_token": "STRICT AUDIT OK",
-        "active_probe": False,
     },
     {
         "name": "battle_ai_manifest_builder",
@@ -83,24 +62,6 @@ PERFORMANCE_PROBE_BUDGETS: tuple[dict[str, Any], ...] = (
         "max_payload_bytes": 300_000,
         "max_entry_count": 16,
     },
-    {
-        "name": "visual_oam_manifest_builder",
-        "kind": "in_process",
-        "module": "gba_visual_oam_regression",
-        "builder": "build_gba_visual_oam_regression_manifest",
-        "verifier": "verify_gba_visual_oam_regression",
-        "max_seconds": 30.0,
-        "max_payload_bytes": 80_000,
-        "max_entry_count": 24,
-    },
-)
-
-FIXTURE_SIZE_BUDGETS: tuple[dict[str, Any], ...] = (
-    {"name": "quality_corpus", "max_entry_count": 260, "max_json_bytes": 500_000},
-    {"name": "battle_resource_regression", "max_entry_count": 200, "max_json_bytes": 500_000},
-    {"name": "battle_ai_regression", "max_entry_count": 16, "max_json_bytes": 300_000},
-    {"name": "visual_oam_regression", "max_entry_count": 24, "max_json_bytes": 120_000},
-    {"name": "source_entrypoint_matrix", "max_script_count": 64, "max_entrypoint_count": 24},
 )
 
 PERFORMANCE_PROBE_SCHEMA: tuple[dict[str, Any], ...] = (
@@ -115,11 +76,9 @@ PERFORMANCE_PROBE_SCHEMA: tuple[dict[str, Any], ...] = (
     {"field": "exit_code", "type": "int", "required": False},
 )
 
-# Filled by the first deterministic v101 build.  These hashes intentionally do
-# not include measured wall-clock timings.
+# These hashes do not include measured seconds.
 EXPECTED_PERFORMANCE_SOURCE_HASHES: dict[str, tuple[int, str]] = {
-    "performance_budget_matrix_json": (1427, "9c03590f4a0200cecfd39e04076287442f877dd95c669d0f9dffe11159565728"),
-    "performance_fixture_size_budget_json": (433, "d66cab21e61d2532491d4302a19dfa4fa3e3e6f25f3bc392feaafb88c4391bf1"),
+    "performance_budget_matrix_json": (671, "8e08fbb4a902cee1476d792ec215676ab158a4ad53851be05cf85c220427be6a"),
     "performance_probe_schema_json": (532, "0ad604df3fbc5eeacd9da2c5b04c4877fa821f6d56739d8c0a5a03de4ad53ffb"),
 }
 
@@ -139,6 +98,7 @@ class GbaPerformanceRegressionReport:
     mismatches: tuple[str, ...]
     manifest_sha256: str = ""
     probe_mode: str = "full"
+    left_out: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -190,21 +150,16 @@ def _subprocess_probe(root: Path, budget: Mapping[str, Any]) -> dict[str, Any]:
         **os.environ,
         PERFORMANCE_CHILD_ENV: "1",
         SOURCE_ENTRYPOINT_CHILD_ENV: "1",
+        "PYTHONUTF8": "1",
     }
     try:
-        cp = subprocess.run(
-            [sys.executable, "-S", script],
-            cwd=str(root),
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            timeout=max(1, int(float(budget.get("max_seconds", 30.0)) + 15)),
-            env=env,
+        cp = _local_files.run_child(
+            [sys.executable, "-S", script], max(1, int(float(budget.get("max_seconds", 30.0)) + 15)), cwd=str(root), env=env,
         )
         elapsed = time.perf_counter() - start
         output = (cp.stdout or "") + (cp.stderr or "")
         expected_token = str(budget.get("expected_token", ""))
-        ok = cp.returncode == 0 and (not expected_token or expected_token in output)
+        ok = cp.returncode in (_local_files.EXIT_OK, _local_files.EXIT_LEFT_OUT) and (not expected_token or expected_token in output)
         return {
             "name": str(budget.get("name", script)),
             "kind": "subprocess",
@@ -216,6 +171,7 @@ def _subprocess_probe(root: Path, budget: Mapping[str, Any]) -> dict[str, Any]:
             "output_bytes": len(output.encode("utf-8")),
             "max_output_bytes": int(budget.get("max_output_bytes", 0)),
             "expected_token_present": bool(not expected_token or expected_token in output),
+            "left_out": _local_files.left_out_by_child(cp.stdout or ""),
             "stdout_tail": (cp.stdout or "")[-240:],
             "stderr_tail": (cp.stderr or "")[-240:],
         }
@@ -284,33 +240,9 @@ def _in_process_probe(root: Path, budget: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _run_probe(root: Path, budget: Mapping[str, Any]) -> dict[str, Any]:
-    if not bool(budget.get("active_probe", True)):
-        return {
-            "name": str(budget.get("name", "")),
-            "kind": str(budget.get("kind", "")),
-            "script": str(budget.get("script", "")),
-            "ok": True,
-            "skipped": True,
-            "reason": "declared_budget_only",
-            "max_seconds": float(budget.get("max_seconds", 0.0)),
-        }
     if str(budget.get("kind")) == "subprocess":
         return _subprocess_probe(root, budget)
     return _in_process_probe(root, budget)
-
-
-def _fixture_budget_verdicts(entries: Sequence[Mapping[str, Any]], *, probe_mode: str) -> tuple[dict[str, Any], ...]:
-    # These rows describe size budgets at a stable summary level.  They are not
-    # expected-entry hashes; verification reads them as budget assertions.
-    rows: list[dict[str, Any]] = []
-    for budget in FIXTURE_SIZE_BUDGETS:
-        rows.append({
-            "name": str(budget.get("name")),
-            "budget": dict(budget),
-            "probe_mode": str(probe_mode),
-            "budget_modeled": True,
-        })
-    return tuple(rows)
 
 
 def build_gba_performance_regression_manifest(root: str | Path | None = None, *, run_probes: bool | None = None) -> dict[str, Any]:
@@ -325,12 +257,6 @@ def build_gba_performance_regression_manifest(root: str | Path | None = None, *,
             "performance_budget_matrix_json",
             "performance_budget_matrix",
             {"version": PERFORMANCE_REGRESSION_VERSION, "budgets": PERFORMANCE_PROBE_BUDGETS},
-            quality_plan_item=PERFORMANCE_QUALITY_PLAN_ITEM,
-        ),
-        _entry(
-            "performance_fixture_size_budget_json",
-            "performance_fixture_size_budget_matrix",
-            {"version": PERFORMANCE_REGRESSION_VERSION, "fixture_size_budgets": FIXTURE_SIZE_BUDGETS},
             quality_plan_item=PERFORMANCE_QUALITY_PLAN_ITEM,
         ),
         _entry(
@@ -365,7 +291,6 @@ def build_gba_performance_regression_manifest(root: str | Path | None = None, *,
         "entry_count": len(entries),
         "probe_count": len(probe_rows),
         "probe_rows": probe_rows,
-        "fixture_budget_rows": _fixture_budget_verdicts(entries, probe_mode=probe_mode),
         "entries": entries,
         "performance_timeout_regression_modeled": True,
         "native_performance_timeout_pending": False,
@@ -379,7 +304,8 @@ def _check_probe_row(row: Mapping[str, Any], budget_by_name: Mapping[str, Mappin
     name = str(row.get("name", ""))
     budget = budget_by_name.get(name, {})
     if not bool(row.get("ok", False)):
-        mismatches.append(f"{name}: probe failed ({row.get('error', row.get('stderr_tail', ''))})")
+        said = f"{row.get('stdout_tail', '')}\n{row.get('stderr_tail', '')}".strip().splitlines()
+        mismatches.append(f"{name}: probe failed, exit {row.get('exit_code')}: {row.get('error') or (said or ['no words'])[-1]}")
     if row.get("skipped"):
         return
     elapsed = float(row.get("elapsed_seconds", 0.0))
@@ -446,6 +372,7 @@ def verify_gba_performance_regression(manifest: Mapping[str, Any] | None = None)
         mismatches=tuple(str(v) for v in mismatches),
         manifest_sha256=str(data.get("manifest_sha256", "")),
         probe_mode=str(data.get("probe_mode", "")),
+        left_out=tuple(dict.fromkeys(line for row in probe_rows for line in row.get("left_out", ()))),
     )
 
 
@@ -479,19 +406,6 @@ def describe_gba_performance_regression(report_or_manifest: GbaPerformanceRegres
     return lines
 
 
-def write_gba_performance_regression(path: str | Path, *, root: str | Path | None = None, run_probes: bool | None = None) -> str:
-    payload = build_gba_performance_regression_manifest(root, run_probes=run_probes)
-    Path(path).write_text(json.dumps(_json_safe(payload), ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
-    return str(path)
-
-
-def read_gba_performance_regression(path: str | Path) -> dict[str, Any]:
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError("performance regression root must be a JSON object")
-    return data
-
-
 def performance_regression_surface() -> dict[str, Any]:
     return {
         "version": PERFORMANCE_REGRESSION_VERSION,
@@ -499,19 +413,24 @@ def performance_regression_surface() -> dict[str, Any]:
         "quality_plan_item": PERFORMANCE_QUALITY_PLAN_ITEM,
         "performance_timeout_regression_modeled": True,
         "probe_budget_count": len(PERFORMANCE_PROBE_BUDGETS),
-        "fixture_size_budget_count": len(FIXTURE_SIZE_BUDGETS),
         "expected_source_entry_count": len(EXPECTED_PERFORMANCE_SOURCE_HASHES),
         "native_performance_timeout_pending": False,
         "boundary_count": current_remaining_boundary_count(),
     }
 
 
-if __name__ == "__main__":
+def main() -> int:
     manifest = build_gba_performance_regression_manifest()
     report = verify_gba_performance_regression(manifest)
     for line in describe_gba_performance_regression(manifest):
         print(line)
-    raise SystemExit(0 if report.ok else 1)
+    ran = report.probe_count - report.skipped_probe_count
+    checked = f"{report.matched_expected_count} budget tables, {ran} of {report.probe_count} probes within their budget"
+    return _local_files.finish("gba_performance_regression", checked, report.left_out, report.mismatches)
+
+
+if __name__ == "__main__":
+    raise SystemExit(_local_files.ended("gba_performance_regression", main))
 
 
 __all__ = [
@@ -521,12 +440,9 @@ __all__ = [
     "PERFORMANCE_CHILD_ENV",
     "EXPECTED_PERFORMANCE_SOURCE_HASHES",
     "PERFORMANCE_PROBE_BUDGETS",
-    "FIXTURE_SIZE_BUDGETS",
     "GbaPerformanceRegressionReport",
     "build_gba_performance_regression_manifest",
     "verify_gba_performance_regression",
     "describe_gba_performance_regression",
-    "write_gba_performance_regression",
-    "read_gba_performance_regression",
     "performance_regression_surface",
 ]

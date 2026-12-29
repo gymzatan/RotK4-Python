@@ -5,198 +5,318 @@
     {
       "kind": "csv_game_data_readme",
       "path": "README.txt",
-      "sha256": "08e2f48b8a61d583c46543d0cc30f6a4fa85300308264cdbd0c3b27e15b1dc1f",
-      "size": 593
+      "sha256": "d0a59f6ef3c80f2e41894360a441870d49127a71b996ac4e84965d29456bcaa4",
+      "size": 3977
     },
     {
       "kind": "csv_game_battle_terrain_layers",
       "path": "battle_terrain_layers.csv",
-      "sha256": "e7fac059a5d58e4e37d7c3b6c244b558d8aea53331d08da3cf33943ae8caca87",
-      "size": 208703
+      "sha256": "2e4457a38e78b57c4f7c49d9a3bcf5c2ba212cb62932400bdf8aaaad64de395e",
+      "size": 116889
+    },
+    {
+      "kind": "csv_event_table",
+      "path": "event_messages.csv",
+      "sha256": "ab455fd44bb5d61e986e010c63c4a21f9729b48e9b4ef98b9bef90210ad2f0c8",
+      "size": 14406
+    },
+    {
+      "kind": "csv_event_table",
+      "path": "event_texts.csv",
+      "sha256": "4a6c376a23e1343a3c29b7d15da8daad42f50866c3351feeb1a573b9fa1cdedc",
+      "size": 34513
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/biographies.csv",
+      "sha256": "ac5d13aa19a3f97d0bff59ebe706dc3de0ee62626b9c645d2e354a3a703866a7",
+      "size": 103220
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/duelists.csv",
+      "sha256": "f48ba7497120f77a326d77b07cc7f0a0e9d21be3e81b543f528656299bc46324",
+      "size": 18749
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/event_messages.csv",
+      "sha256": "75c2e4e67d4192a7b5731836c56946f14e9477ba8d1e2015a6e0a90db9dd6e94",
+      "size": 1040
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/messages.csv",
+      "sha256": "7a764cfdfd765eb66db8713f5c2526fb045d312e6b05d2f769b1ed350ab45a0a",
+      "size": 64480
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/scenario_6_appearances.csv",
+      "sha256": "172d319502f3fc6ccfbd42414723200478613cfe7575bc2a724839a89100ba45",
+      "size": 21396
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/scenario_6_cities.csv",
+      "sha256": "adb7413979eb911de8071a69e92cf3f1eb552b1c3b6a81d1f50e29819c72b1e1",
+      "size": 10480
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/scenario_6_forces.csv",
+      "sha256": "f6609d8127ffea252e21e2e1f89fbae187fdbf61c289587461fc50fb2dd6b9c3",
+      "size": 4163
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/scenario_6_officers.csv",
+      "sha256": "8e184374aaa553b6b8c2d1bb159ab7156f3929b42846ebfc15deef2f68b529f0",
+      "size": 11656
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/scenario_7_appearances.csv",
+      "sha256": "39440e9d04a33d4e94aea4caf9431ec6aea1f71037664c3a47a7ccc538ad6bd8",
+      "size": 20264
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/scenario_7_cities.csv",
+      "sha256": "1932b0057af127c660ea8f6c78640b3a3c3b5261ea1b307c71b2f6447b3afb48",
+      "size": 10357
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/scenario_7_forces.csv",
+      "sha256": "62dd3a7d02efeb283a7ac0cbf9a3af586bcb94324cad5bb9d91614f881e32b36",
+      "size": 4163
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/scenario_7_officers.csv",
+      "sha256": "cc91413f0b7e752bb0d5bd6b9f5b56a73ad4bffd0f9efca0f6cf2a090ecca37f",
+      "size": 13224
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/scenario_8_appearances.csv",
+      "sha256": "b57e99598653bf4a4333bae8b9fc3c6fef98924b795079e89706896cb03a85fb",
+      "size": 6665
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/scenario_8_cities.csv",
+      "sha256": "a842974ff637b1480500aacfb6c9d7284057816f7507ba01886f89474be0bb1e",
+      "size": 10583
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/scenario_8_forces.csv",
+      "sha256": "9596ad02365ed49bc4778cc92f80d0f096c3cf659bca968a0d07f93e2f5e74ff",
+      "size": 4117
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/scenario_8_officers.csv",
+      "sha256": "9e50306537903222aed4eec1dffabc0235e4e58d385ed78c28ec6b0e64c9e6d3",
+      "size": 13470
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/scenarios.csv",
+      "sha256": "c6fa25ce9e6d693a34a03b3f2f01e8b696a875e6427cd3bf2fbaf73c26568f6c",
+      "size": 1095
+    },
+    {
+      "kind": "csv_expansion",
+      "path": "expansion/water_margin.csv",
+      "sha256": "0a01ee5decf959d4058ebceb23787824dfcf4361e30b36546cc9e64a590ad018",
+      "size": 16264
     },
     {
       "kind": "csv_reference_text",
       "path": "game_text.csv",
-      "sha256": "97dbc4790d5432e04dccb6a8e7c7bc8f5bdd8e96717a7cd27becb0d1ace1e47f",
-      "size": 121840
+      "sha256": "67772a66f606ce61eb50fc63d64134e23280ce830c19e9a3ebf0cafc150986a3",
+      "size": 116379
     },
     {
-      "kind": "csv_global_runtime_template_02013500",
-      "path": "runtime/global_02013500_template.csv",
-      "sha256": "992d1c6a1ece44d679b24139c8cd8a447d0cb8bbd7454dd645daf9e121442751",
-      "size": 17006
+      "kind": "csv_profiles",
+      "path": "profiles.csv",
+      "sha256": "488ad69a1b1b1b0edc320429f3feac55f7c28a304176d3fb3193c11981dce02a",
+      "size": 52250
     },
     {
-      "kind": "csv_runtime_raw_tables",
-      "path": "runtime/raw_runtime_tables.csv",
-      "sha256": "138813d602649e75c3cbf2f72d549ff3d2ec12076ccc8cc11dafbabe3a9c8b95",
-      "size": 182410
+      "kind": "csv_rom_brushwood",
+      "path": "rom_tables/brushwood.csv",
+      "sha256": "9e1fc80c4bb63cf3f946ce5df21420ce6ad8c68350c642719302febc760e72dc",
+      "size": 56496
+    },
+    {
+      "kind": "csv_rom_field_tiles",
+      "path": "rom_tables/field_tiles.csv",
+      "sha256": "186f9175a90cebf2ff5e76b8e58ff63c0ee9af314b5b2a3b2928b2e636ec6658",
+      "size": 456866
+    },
+    {
+      "kind": "csv_rom_messages",
+      "path": "rom_tables/messages.csv",
+      "sha256": "a6a10f6ff573b684051ca23fabdcac22b6aa177f86f72a7d49ab4b86d93a622b",
+      "size": 283221
+    },
+    {
+      "kind": "csv_rom_strings",
+      "path": "rom_tables/strings.csv",
+      "sha256": "a87e8ace07d7db0d22d53b6161754a732b0120b2a040b78c5cef424884737a39",
+      "size": 43379
+    },
+    {
+      "kind": "csv_rom_table_rows",
+      "path": "rom_tables/table_rows.csv",
+      "sha256": "f8241ddd0b1d658079aa1d59626fe0c9424cbbd0c19b3474fe0422025985129d",
+      "size": 184137
+    },
+    {
+      "kind": "csv_rom_table_index",
+      "path": "rom_tables/tables.csv",
+      "sha256": "74c704ab0d22912056b353cd6d349a9d5881a0ffedf1a7861fae5e12fdf9f443",
+      "size": 13333
+    },
+    {
+      "kind": "csv_rom_text_pointers",
+      "path": "rom_tables/text_pointers.csv",
+      "sha256": "4ededd8bd21d59c34b4a3d599296a916ce975a8cfef2b49ad6ba0f904693040a",
+      "size": 12432
     },
     {
       "kind": "csv_scenario_index",
       "path": "scenarios.csv",
-      "sha256": "1334da9d187085341979ea78e3c9c0cf5f3adfc0c5f1164c25682a6d511c2236",
-      "size": 956
+      "sha256": "908bceab8992612bafe61aef78a645f42d090b62ac7d211931bda83549ad72fc",
+      "size": 2129
     },
     {
       "kind": "csv_game_cities",
       "path": "scenarios/scenario_0_cities.csv",
-      "sha256": "5dd7a4392b4564735ff9af189fb9509b90faca3445910aff1ed4a1b41f58e988",
-      "size": 53558
+      "sha256": "7d9cab1663731d6483b8f8713be1c8208c2ef6cb31d9430d1b4de322d0e2c604",
+      "size": 10971
     },
     {
       "kind": "csv_game_forces",
       "path": "scenarios/scenario_0_forces.csv",
-      "sha256": "ea1d47478189199810565d8e8e5a25e0cb5883f65b126fa138c8e097d6870b1b",
-      "size": 15051
+      "sha256": "0c21fe23eed2bf5c77e11e7f540c9653f9cab2992ba03e11d1ef7d4004f48496",
+      "size": 4663
     },
     {
       "kind": "csv_game_officers",
       "path": "scenarios/scenario_0_officers.csv",
-      "sha256": "ca5929aa2ce3133da1378cdf1b8b346af98dad19d92cf644c377dbf1cd17eb34",
-      "size": 65085
-    },
-    {
-      "kind": "csv_game_state",
-      "path": "scenarios/scenario_0_state.csv",
-      "sha256": "31ade17922095857254d93f7e72cdf03d7c2870003148e1d6504d80339a23f97",
-      "size": 6340
+      "sha256": "366bd628f946ee84418162b7c5df387fd009e22a1b70fed567e04f4819377df1",
+      "size": 13867
     },
     {
       "kind": "csv_game_cities",
       "path": "scenarios/scenario_1_cities.csv",
-      "sha256": "03a82c83f5ffcfd6c584688813abfa1b3e14431c8fa037e2c6ae94b0bb6ac064",
-      "size": 53718
+      "sha256": "924368588ec890bdb37f262305308472fd3e84894a3aedf7816e8845cc17c699",
+      "size": 10925
     },
     {
       "kind": "csv_game_forces",
       "path": "scenarios/scenario_1_forces.csv",
-      "sha256": "d9e63a606c7a2f0bb599c9ab031da2dced2ec6c279b52e734c99b26f3ea06162",
-      "size": 15103
+      "sha256": "e78d9a9332b56e3da0137e2fe543382cb17461de2bc8a5d0a857e7eecdab6196",
+      "size": 4621
     },
     {
       "kind": "csv_game_officers",
       "path": "scenarios/scenario_1_officers.csv",
-      "sha256": "bc5eb74884974e7be9a88b2bf513d1c7329db1445fd7ac7d5e837cb50b4f6011",
-      "size": 82687
-    },
-    {
-      "kind": "csv_game_state",
-      "path": "scenarios/scenario_1_state.csv",
-      "sha256": "ab9cd9503b3b9047984b243eb1546164405702186a7d26fce2dbeaef187d426a",
-      "size": 6340
+      "sha256": "091110d7b185615f3ad99c452679ddd109a78373ff67ea01aa778ea71eb3e067",
+      "size": 16924
     },
     {
       "kind": "csv_game_cities",
       "path": "scenarios/scenario_2_cities.csv",
-      "sha256": "a1fe9c21ece6e224540e570b18ac87ceeb027e35c7f4b9f3349284ab7f749d98",
-      "size": 53822
+      "sha256": "99f33dbe35d3ffed009f40a632337d19d27551458604adec26674aa95fb64451",
+      "size": 10950
     },
     {
       "kind": "csv_game_forces",
       "path": "scenarios/scenario_2_forces.csv",
-      "sha256": "3136b9f4d7e35fe698f19747d20e473f7d265a6bbc7401a376b81733bc1dbb56",
-      "size": 14811
+      "sha256": "c9a9565c3f4a82cccc8c437b84f423e3613f0bb8418af54e257e0de3c38cef07",
+      "size": 4436
     },
     {
       "kind": "csv_game_officers",
       "path": "scenarios/scenario_2_officers.csv",
-      "sha256": "391904dd529dba2b864198b9acc12e5ef4cce6af6cb5ca1401bc8fbd5db8f329",
-      "size": 89684
-    },
-    {
-      "kind": "csv_game_state",
-      "path": "scenarios/scenario_2_state.csv",
-      "sha256": "80506236d1f33cbb8af183bcbf57bd524581928ccfbbeb2fabd207a6cb684a00",
-      "size": 6340
+      "sha256": "9afed905e6be4d0b8c8189b90830fd9e4b9a62af97314f86230e3400ae9484f7",
+      "size": 16860
     },
     {
       "kind": "csv_game_cities",
       "path": "scenarios/scenario_3_cities.csv",
-      "sha256": "55eb9f5edc1655d381e5d8f85cf3323a69f79f664c505986744a350be3658941",
-      "size": 53993
+      "sha256": "969f7da8d8432b9e546997e622121725f0eae1bee2b6e20fe12ebbd65213cc1c",
+      "size": 10997
     },
     {
       "kind": "csv_game_forces",
       "path": "scenarios/scenario_3_forces.csv",
-      "sha256": "c6abf28ba0cbcc46bca6085469593b07d0d36df95b456090be312b524bd8bb2d",
-      "size": 15023
+      "sha256": "bb4d3310ed794b422752ec9244950943414eb590fc597f2a3eaef53fa0ca4c91",
+      "size": 4474
     },
     {
       "kind": "csv_game_officers",
       "path": "scenarios/scenario_3_officers.csv",
-      "sha256": "55027f04fe3674dff90163324b191413b965388174ac4cf14f8040a6c0902ac5",
-      "size": 106791
-    },
-    {
-      "kind": "csv_game_state",
-      "path": "scenarios/scenario_3_state.csv",
-      "sha256": "2ee96cb45250835ea0db3d53aea78832b6b31ed116d498de7dac35a3fcbd2669",
-      "size": 6339
+      "sha256": "97e72bdcddb7e2e248e66bdd845a7bc8c82a721fb9ba8d2011a7577622fe8a84",
+      "size": 17779
     },
     {
       "kind": "csv_game_cities",
       "path": "scenarios/scenario_4_cities.csv",
-      "sha256": "c0798ba0243280cfc4365be591dac82ba53697d9f833d5e408da460ebc513d7d",
-      "size": 53951
+      "sha256": "099aa9f3df96b723911ff3ffeeb7a86c619681edf2d130ae79a9f61b5846e852",
+      "size": 11055
     },
     {
       "kind": "csv_game_forces",
       "path": "scenarios/scenario_4_forces.csv",
-      "sha256": "ed7861f68304c00efe275aecd8f0caeb17dfbded12d82b3636509c2c27c401bc",
-      "size": 14724
+      "sha256": "76afa3b8126efe15a2dfd5c791fe7b12c0a5cd7d69e453b455a28b3d6378d273",
+      "size": 4384
     },
     {
       "kind": "csv_game_officers",
       "path": "scenarios/scenario_4_officers.csv",
-      "sha256": "c0ec916a4ff8ee9aaf497497366de61599b7ee5cbd53f4d6ebbfae33dee4e651",
-      "size": 100929
-    },
-    {
-      "kind": "csv_game_state",
-      "path": "scenarios/scenario_4_state.csv",
-      "sha256": "f0fcc4a36e8719aba4a8e6f73e34b840f04f14e08c86c7b719841c9a2ef77f1a",
-      "size": 6339
+      "sha256": "8cff8ef563d97d21a95554e4f87f06fb88c6b665d4ae3c6ecdd6ee32f9fe0b4e",
+      "size": 15675
     },
     {
       "kind": "csv_game_cities",
       "path": "scenarios/scenario_5_cities.csv",
-      "sha256": "846315bc4afc16f1b718def06eafc7ec659808f8b1d61fd61c76d37b888e58af",
-      "size": 53846
+      "sha256": "a119e8ee526ae75571f2e85bb0d061d57fbfd5372abfd85fa41adfbc8d64994d",
+      "size": 11075
     },
     {
       "kind": "csv_game_forces",
       "path": "scenarios/scenario_5_forces.csv",
-      "sha256": "9d7ffce6a89a06f77247952a53cac3ba8477c068b0748b4c988cab6ae0454220",
-      "size": 14614
+      "sha256": "2beff7cf2ac002152f1e83fea0b79f4db61ac0c502bbe1b54c16f9957433bee0",
+      "size": 4384
     },
     {
       "kind": "csv_game_officers",
       "path": "scenarios/scenario_5_officers.csv",
-      "sha256": "5c439ac3f7d89d3979131a6117fad99f96458767cf7cf8fd3ee38cb553b1d86f",
-      "size": 88020
-    },
-    {
-      "kind": "csv_game_state",
-      "path": "scenarios/scenario_5_state.csv",
-      "sha256": "d8c7356cbc67fe209f85d4ed7d61631b518df4c4ae2d0aeaa963a720e328e564",
-      "size": 6339
+      "sha256": "1a6fb3f72b8c19331903ae559d6a4d1120bdbf5576f8df065ff247a056c879f4",
+      "size": 13655
     },
     {
       "kind": "csv_static_cities",
       "path": "static_cities.csv",
-      "sha256": "5603e11a4fc3ffa6a0f18fb8f21bc435408c8d21429137c0f59bcaafd1b9f8e2",
-      "size": 2817
+      "sha256": "e9ccbf1250730b9cfa11ddadb87a6dd060589cdda79413d587ed68a6f893c291",
+      "size": 5892
     },
     {
       "kind": "csv_ui_text",
       "path": "ui_text.csv",
-      "sha256": "d0af2815f85cd95b96785411d25d3cce42c8779ed2ac42140b1e3fb64c53462d",
-      "size": 107969
+      "sha256": "655de1b59bec8b70da24d7c2208b7f92c9ff86cecab7a924c3cd63b3c59aed2d",
+      "size": 700553
     }
   ],
-  "entry_count": 32,
-  "manifest_sha256": "0dfca2fddf7c9e77ce7e00a44f5ff581e662d029aa655817a6c186de812246ef",
+  "entry_count": 52,
+  "manifest_sha256": "e5dfda2f80d6b63b3d61ad191f9c4c0f5b1a91a880fecc34fa222cedc35d724d",
   "media_exports_included": false,
   "rom_file_included": false
 }

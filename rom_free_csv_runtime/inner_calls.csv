@@ -1,0 +1,1681 @@
+call,places,functions
+08000660,=FFFFFFFF,cartridge_save:has_main_08000660()int
+08000840,,cartridge_save:summary_08000840()
+0800085C,=FFFFFFFF,cartridge_save:read_main_0800085c()int
+08000904,=FFFFFFFF,cartridge_save:read_secondary_08000904()int
+080009B4,,cartridge_save:write_main_080009b4()
+08005A44,r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_city_resists_08005a44(owner,city)int"
+08005B9C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_tribe_army_08005b9c(force,city)int"
+08005F6C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_tribe_plunders_08005f6c(force,owner,city)"
+080063C8,r0/FFFFFFFF,commands:_gba_tribe_invades_080063c8(force)
+08006854,r0/FFFFFFFF,commands:_gba_clear_next_08006854(officer)
+08006880,r0/FFFFFFFF =FFFFFFFF,commands:_gba_next_08006880(officer)int
+080068A4,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_next_080068a4(officer,following)"
+080068E0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_rank_080068e0(officer_id)int
+080069D8,r0/FFFFFFFF =FFFFFFFF,commands:gba_officer_effective_leadership_080069d8(officer_id)int
+08006AF4,r0/FFFFFFFF =FFFFFFFF,commands:gba_officer_effective_martial_08006af4(officer_id)int
+08006BAC,r0/FFFFFFFF =FFFFFFFF,commands:gba_officer_effective_intelligence_08006bac(officer_id)int
+08006C64,r0/FFFFFFFF =FFFFFFFF,commands:gba_officer_metric_08006c64(officer_id)int
+08006D3C,r0/FFFFFFFF =FFFFFFFF,commands:gba_officer_effective_politics_08006d3c(officer_id)int
+08006DC8,r0/FFFFFFFF =FFFFFFFF,commands:_gba_officer_city_byte_08006dc8(officer)int
+08006DFC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_officer_city_08006dfc(officer,city)"
+08006E38,r0/FFFFFFFF =FFFFFFFF,commands:_gba_spy_area_08006e38(officer)int
+08006EBC,r0/FFFFFFFF =FFFFFFFF,commands:_gba_search_area_08006ebc(officer)int
+08006EFC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_search_area_08006efc(officer,area)"
+08006F48,r0/FFFFFFFF =FFFFFFFF,commands:_gba_officer_owner_force_08006f48(officer)int
+08006F7C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_owner_08006f7c(officer,force)"
+08006FC8,r0/FFFFFFFF =FFFFFFFF,commands:_gba_loyalty_08006fc8(officer)int
+08006FEC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_loyalty_08006fec(officer,value)"
+08007028,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_add_loyalty_08007028(officer,amount)int"
+08007070,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_sub_loyalty_08007070(officer,amount)int"
+080070D4,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_service_080070d4(officer,months)"
+08007110,r0/FFFFFFFF =FFFFFFFF,commands:_gba_mole_force_08007110(officer)int
+08007144,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_mole_force_08007144(officer,force)"
+08007180,r0/FFFFFFFF =FFFFFFFF,commands:_gba_mole_months_08007180(officer)int
+080071A4,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_mole_months_080071a4(officer,months)"
+08007210,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_role_08007210(officer,role)"
+0800727C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_task_0800727c(officer,task)"
+08007344,r0/FFFFFFFF =FFFFFFFF,commands:_gba_policy_08007344(officer)int
+0800738C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_order_0800738c(officer)int
+080073D8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_has_task_080073d8(officer,task)int"
+0800744C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_task_months_0800744c(officer)int
+08007470,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_task_month_08007470(officer,month)"
+080074D0,r0/FFFFFFFF r1/FF,"commands:_gba_set_items_080074d0(officer,items)"
+08007518,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_has_skill_08007518(officer,mask)int"
+08007578,r0/FFFFFFFF =FFFFFFFF,commands:_gba_strategy_trait_08007578(officer)int
+080075A0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_capability_word_bit_080075a0(officer_id)int
+08007708,r0/FFFFFFFF =FFFFFFFF,battle_contact:_duel_archer_08007708(officer)int
+08007978,r0/FFFFFFFF,commands:_gba_clear_emperor_08007978(officer)
+080079A4,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_add_skills_080079a4(officer,mask)"
+080079CC,r0/FFFFFFFF r1/FF =FFFFFFFF,"commands:_gba_officer_bit_080079cc(officer,mask)int"
+08007A0C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_officer_bits_08007a0c(officer,mask)"
+08007A70,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_clear_status_08007a70(officer,mask)"
+08007AB4,r0/FFFFFFFF r1/FF =FFFFFFFF,"commands:_gba_unit_bit_08007ab4(officer,mask)int"
+08007AF4,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_unit_bits_08007af4(officer,mask)"
+08007B34,r0/FFFFFFFF =FFFFFFFF,commands:_gba_officer_word_08007b34(officer)int
+08007B58,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_clear_unit_bits_08007b58(officer,mask)"
+08007B9C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_is_governor_08007b9c(officer)int
+08007BC8,r0/FFFFFFFF,commands:_gba_make_governor_08007bc8(officer)
+08007C00,r0/FFFFFFFF,commands:_gba_unmake_governor_08007c00(officer)
+08007C38,r0/FFFFFFFF =FFFFFFFF,commands:_gba_is_captive_08007c38(officer)int
+08007CBC,r0/FFFFFFFF =FFFFFFFF,commands:_gba_is_gone_08007cbc(officer)int
+08007CF4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_waiting_months_08007cf4(officer)int
+08007D24,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_waiting_months_08007d24(officer,value)"
+08007D5C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_wound_08007d5c(officer)int
+08007D8C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_wound_08007d8c(officer,value)"
+08007E10,r0/FFFFFFFF =FFFFFFFF,battle_records:fitness_08007e10(officer)int
+08007E4C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_merit_08007e4c(officer)int
+08007EAC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_add_merit_08007eac(officer,amount)int"
+08007F54,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:tire_08007f54(officer,amount)"
+08007FCC,r0/FFFFFFFF =FFFFFFFF,commands:_gba_speech_08007fcc(officer)int
+08007FFC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_speech_08007ffc(officer,value)"
+08008200,r0/FFFFFFFF =FFFFFFFF,commands:_gba_profile_ring_08008200(officer)int
+0800822C,r0/FFFFFFFF,commands:_gba_set_profile_bits_0800822c(officer)
+0800827C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_family_0800827c(officer)int
+080082D0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_parent_key_080082d0(officer)int
+080082F4,r0/FFFFFFFF =FFFFFFFF,commands:gba_profile_table_value_080082f4(officer_id)int
+0800837C,r0/FFFFFFFF =FFFFFFFF,commands:gba_profile_table_value_0800837c(officer_id)int
+0800842C,r0/FFFFFFFF =FFFFFFFF,commands:gba_profile_table_value_0800842c(officer_id)int
+080084B0,r0/FFFFFFFF =FFFFFFFF,commands:gba_profile_table_value_080084b0(officer_id)int
+08008538,r0/FFFFFFFF =FFFFFFFF,commands:_gba_trait_08008538(officer)int
+080085C0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_profile_scale_080085c0(officer_id,value)int"
+080085FC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_profile_range_080085fc(officer_id,low,high)int"
+08008674,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_profile_coefficient_08008674(officer_id,value)int"
+080086B0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_profile_interpolate_080086b0(officer_id,low_value,high_value)int"
+08008728,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_trait_share_08008728(officer,value)int"
+080087DC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_trait_share_080087dc(officer,value)int"
+08008818,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_trait_span_08008818(officer,low,high)int"
+08008890,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_trait_share_08008890(officer,value)int"
+080088CC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_trait_span_080088cc(officer,low,high)int"
+08008944,r0/FFFFFFFF =FFFFFFFF,commands:_gba_is_woman_08008944(officer)int
+08008B34,r0/FFFFFFFF,commands:_gba_fresh_unit_record_08008b34(officer)
+08008B60,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_officer_field_08008b60(officer,field)int"
+08008C3C,r0/FFFFFFFF,commands:_gba_shown_field_08008c3c(officer)
+08008C9C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_teach_08008c9c(officer,field,value)"
+08008E84,r0/FFFFFFFF =FFFFFFFF,commands:_gba_has_acted_08008e84(officer)int
+08008EB0,r0/FFFFFFFF,commands:_gba_busy_08008eb0(officer)
+08008ED4,r0/FFFFFFFF,commands:_gba_free_again_08008ed4(officer)
+08008F24,r0/FFFFFFFF =FFFFFFFF,battle_loop:mole_08008f24(officer)int
+08008F4C,r0/FFFFFFFF =FFFFFFFF,battle_loop:promised_08008f4c(officer)int
+08008FA4,r0/FFFFFFFF,commands:_gba_month_of_service_08008fa4(officer)
+08009000,r0/FFFFFFFF =FFFFFFFF,commands:gba_officer_force_valid_word_08009000(officer_id)int
+08009040,r0/FFFFFFFF =FFFFFFFF,commands:_gba_is_ruler_08009040(officer)int
+08009070,r0/FFFFFFFF =FFFFFFFF,commands:_gba_human_officer_08009070(officer)int
+080090AC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_officer_profile_distance_080090ac(officer_a_id,officer_b_id)int"
+08009120,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_same_family_08009120(left,right)int"
+08009120a,r0/FFFFFFFF =FFFFFFFF,commands:_gba_kin_of_ruler_08009120(officer)int
+0800921C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_same_father_0800921c(left,right)int"
+08009288,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_father_and_child_08009288(left,right)int"
+080092FC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_link_080092fc(head,officer)"
+080093C8,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_unlink_080093c8(head,officer)"
+0800947C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_new_governor_0800947c(city,officer)"
+08009590,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_find_role_08009590(city,role)int"
+08009640,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_leave_city_08009640(city,officer)"
+080097AC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_leave_posts_080097ac(city,officer)"
+080098D0,r0/FFFFFFFF,commands:_gba_give_up_empty_city_080098d0(city)
+08009924,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_enter_city_08009924(city,officer)"
+08009AF8,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_leave_free_list_08009af8(city,officer)"
+08009B28,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_enter_free_list_08009b28(city,officer)"
+08009B8C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_leave_hidden_list_08009b8c(city,officer)"
+08009BBC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_enter_hidden_list_08009bbc(city,officer)"
+08009C04,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_leave_prison_08009c04(city,officer)"
+08009C44,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_enter_prison_08009c44(city,officer)"
+08009CA0,r0/FFFFFFFF,commands:_gba_leave_journey_08009ca0(officer)
+08009CD0,r0/FFFFFFFF,commands:_gba_enter_journey_08009cd0(officer)
+08009D14,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_join_wanderers_08009d14(force,officer)"
+08009D64,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_leave_wanderers_08009d64(force,officer)"
+08009D94,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_move_officer_08009d94(officer,city)"
+08009E44,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_officer_goes_free_08009e44(officer,city)"
+08009E44a,r0/FFFFFFFF,commands:_gba_rebel_flee_08009e44(officer)
+08009F88,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_new_loyalty_08009f88(officer,force,way)int"
+0800A0BC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"commands:_gba_change_master_0800a0bc(officer,force,city,way)"
+0800A2AC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_serve_in_city_0800a2ac(officer,city,way)"
+0800A2F0,r0/FFFFFFFF,commands:_gba_remove_officer_0800a2f0(officer)
+0800A468,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_found_force_0800a468(force_id,officer)"
+0800A500,r0/FFFFFFFF =FFFFFFFF,commands:_gba_find_profile_key_0800a500(wanted)int
+0800A574,=FFFFFFFF,commands:_gba_free_officer_0800a574()int
+0800A5CC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"commands:_gba_selector_accepts_0800a5cc(officer,task,skills,mask)int"
+0800A7D0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"commands:_gba_city_selector_ids_0800a7d0(mask,city,task,skills)len"
+0800A7D0a,r0/FF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"commands:_gba_city_selector_candidates_0800a7d0(mask,city,task,skills)int"
+0800A9E4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_city_selector_ids_0800a9e4(mask,city)len"
+0800AA24,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"commands:gba_city_selector_count_0800aa24(mask,city,task,skills)int"
+0800ABB0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_force_officer_ids_0800abb0(mask,force_id)len"
+0800AD5C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_attr_sum_0800ad5c(count,field)int"
+0800ADE8,r0/FFFFFFFF,commands:_gba_release_captive_0800ade8(officer)
+0800AF34,r0/FFFFFFFF,commands:_gba_scan_captives_0800af34(city)
+0800B004,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_peak_stat_0800b004(officer,items)int"
+0800B0FC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_average_stat_0800b0fc(officer,items)int"
+0800B1E4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_candidate_score_0800b1e4(officer)int
+0800B290,r0/FFFFFFFF =FFFFFFFF,commands:_gba_move_score_0800b290(officer)int
+0800B3D4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_policy_score_0800b3d4(officer)int
+0800B6E8,r0/FFFFFFFF =FFFFFFFF,commands:_gba_officer_class_0800b6e8(officer_id)int
+0800B768,r0/FFFFFFFF =FFFFFFFF,commands:_gba_class_order_0800b768(officer)int
+0800B8D8,r0/FFFFFFFF =FFFFFFFF,commands:_gba_officer_rank_score_0800b8d8(officer)int
+0800BAD0,,officer_runtime:gba_comb_order_0800bad0()
+0800BE30,r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_sort_candidates_0800be30(field,ascending) commands:_gba_sort_ids_0800be30(field,ascending)"
+0800BEF4,r2/FFFFFFFF,commands:_gba_sort_by_0800bef4(ascending)
+0800BEF4a,,commands:_gba_best_candidate_0800bef4()
+0800BFB4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_filter_0800bfb4(officer_id,force_id)int"
+0800C158,r0/FFFFFFFF =FFFFFFFF,commands:_gba_predicate_0800c158(officer_id)int
+0800C1AC,r0/FFFFFFFF =FFFFFFFF,commands:_gba_predicate_0800c1ac(officer_id)int
+0800C1F0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_predicate_0800c1f0(officer_id)int
+0800C244,r0/FFFFFFFF =FFFFFFFF,commands:_gba_mole_chance_0800c244(officer_id)int
+0800C4CC,r0/FFFFFFFF,commands:_gba_mole_call_0800c4cc(city)
+0800C50C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_wavering_0800c50c(officer)int
+0800C5E0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_betray_target_0800c5e0(city)int
+0800C64C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_near_envoys_0800c64c(city)int
+0800C71C,r0/FFFFFFFF,commands:_gba_betray_call_0800c71c(city)
+0800C7F4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_estranged_0800c7f4(officer)int
+0800C8C8,r0/FFFFFFFF,commands:_gba_estrange_call_0800c8c8(city)
+0800C9C4,r0/FFFFFFFF,commands:_gba_rumor_call_0800c9c4(city)
+0800CA64,r0/FFFFFFFF,commands:_gba_arson_call_0800ca64(city)
+0800CC40,r0/FFFFFFFF =FFFFFFFF,commands:_gba_free_tribe_0800cc40(city)int
+0800CD7C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_tribe_call_0800cd7c(city)int
+0800CF40,r0/FFFFFFFF =FFFFFFFF,commands:_gba_gift_0800cf40(target)int
+0800D130,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_alliance_0800d130(target,years)int"
+0800D430,r0/FFFFFFFF r1/FFFFFFFF s0/FFFFFFFF,"commands:_gba_scheme_slots_0800d430(src,dst,everywhere)"
+0800D9AC,=FFFFFFFF,commands:_gba_pick_scheme_0800d9ac()int
+0800DAE8,r0/FFFFFFFF =FFFFFFFF,commands:_gba_dae8_0800dae8(index)int
+0800DB3C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_finalize_candidates_0800db3c(sort_selector,limit,count)int"
+0800DBC8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"commands:_gba_candidate_builder_0800dbc8(sort_selector,selector,kind,limit)int"
+0800DBC8a,=FFFFFFFF,commands:_gba_first_envoy_0800dbc8()int
+0800DC88,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF s0/FFFFFFFF =FFFFFFFF,"commands:_gba_city_candidate_builder_0800dc88(city_id,sort_selector,selector,kind,limit)int"
+0800DCEC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_planner_gate_0800dcec(force,span)int"
+0800DDF8,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_shared_resource_gate_a_0800ddf8(city_id)int
+0800DE48,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_shared_resource_gate_b_0800de48(city_id)int
+0800DEB0,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_shared_gate_core_0800deb0(city_id)int
+0800DFA4,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_shared_gate_0800dfa4(city_id)int
+0800DFD0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_neighbor_support_0800dfd0(city,force,skipped)int"
+0800E0C8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_neighbor_threat_0800e0c8(city,force,skipped)int"
+0800E298,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_other_owner_neighbors_0800e298(city_id,owner,skipped_city)int"
+0800E340,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_shared_internal_0800e340(city_id)int
+0800E4F4,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_shared_internal_0800e4f4(city_id)int
+0800E5DC,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_pressure_half_0800e5dc(city_id)int
+0800E77C,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_soldier_floor_0800e77c(city_id)int
+0800E828,,commands:_gba_report_value_add_capped_0800e828()
+0800E828a,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_city_report_value_internal_a_0800e828(city_id,base_value,flags)int"
+0800EA2C,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_helper_a_with_soldiers_0800ea2c(city_id)int
+0800EA60,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_city_report_value_internal_b_0800ea60(city_id,base_value,flags)int"
+0800ECA0,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_helper_b_with_soldiers_0800eca0(city_id)int
+0800ECD4,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_weapon_target_0800ecd4(city_id)int
+0800EDF4,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_siege_target_0800edf4(city_id)int
+0800EED0,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_soldier_need_0800eed0(city_id)int
+0800EF0C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_city_report_value_gold_need_0800ef0c(city_id,base_value,flags)int"
+0800EF90,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_city_report_value_food_need_0800ef90(city_id,base_value,flags)int"
+0800F014,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_horse_need_0800f014(city_id)int
+0800F050,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_crossbow_need_0800f050(city_id)int
+0800F08C,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_strong_crossbow_need_0800f08c(city_id)int
+0800F0C8,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_repeat_crossbow_need_0800f0c8(city_id)int
+0800F104,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_catapult_need_0800f104(city_id)int
+0800F140,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_ram_need_0800f140(city_id)int
+0800F1B8,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_value_soldier_excess_0800f1b8(city_id)int
+0800F1F4,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_city_report_value_helper_a_0800f1f4(city_id,base_value,flags)int"
+0800F244,r0/FFFFFFFF =FFFFFFFF,commands:_gba_gold_available_0800f244(city)int
+0800F278,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_city_report_value_helper_b_0800f278(city_id,base_value,flags)int"
+0800F800,,commands:_gba_city_work_0800f800()
+0800FC0C,,commands:_gba_city_category_0800fc0c()
+0800FF0C,,commands:_gba_planner_0800ff0c()
+080103B4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_officer_balance_080103b4(officer_id)int
+0801055C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_search_helper_0801055c(city)int
+080106BC,,commands:_gba_search_scan_080106bc()
+08010814,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_random_officer_08010814(city_id,alternate_city,selector_flag)int"
+080108DC,r0/FFFFFFFF =FFFFFFFF,commands:_gba_recruit_helper_080108dc(city)int
+080109B0,,commands:_gba_recruit_scan_080109b0()
+08010B08,r0/FFFFFFFF =FFFFFFFF,commands:_gba_foreign_neighbor_08010b08(city)int
+08010BA4,=FFFFFFFF,commands:_gba_recruit_abroad_08010ba4()int
+08010D40,=FFFFFFFF,commands:_gba_item_picker_08010d40()int
+0801115C,=FFFFFFFF,commands:_gba_force_balance_0801115c()int
+080111E8,r0/FFFFFFFF =FFFFFFFF,commands:_gba_city_candidates_080111e8(city)int
+080113C0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_city_balance_080113c0(city_id)int
+08011568,=FFFFFFFF,commands:_gba_balance_08011568()int
+080116A4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_any_captive_080116a4(holder)int
+08011744,r0/FFFFFFFF =FFFFFFFF,commands:_gba_any_captive_08011744(holder)int
+080117E4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_prisoner_force_080117e4(force)int
+08011838,=FFFFFFFF,commands:_gba_prisoner_return_08011838()int
+08011BE8,,commands:_gba_force_orders_08011be8()
+08011C54,r0/FFFFFFFF =FFFFFFFF,commands:_gba_resource_score_08011c54(city_id)int
+08011ECC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_strategic_move_packet_setup_08011ecc(source,target,mode)int"
+0801256C,r0/FFFFFFFF,commands:_gba_city_process_0801256c(city)
+08012968,,commands:_gba_city_dispatch_08012968()
+08012B74,,commands:_gba_city_transfer_08012b74()
+08012EA4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_raise_supplies_08012ea4(city)int
+08013080,r0/FFFFFFFF =FFFFFFFF,commands:_gba_attack_threshold_08013080(head)int
+080130DC,r0/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF s0/FFFFFFFF =FFFFFFFF,"commands:_gba_defender_list_080130dc(city,mode,limit,threshold)len"
+080132AC,,commands:_gba_share_soldiers_080132ac()
+0801348C,r1/FFFF,commands:_gba_arm_units_0801348c(field)
+080136D0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF s0/FFFFFFFF =FFFFFFFF,"commands:gba_war_com_score_080136d0(city,second,mode,soldiers,order)int"
+08013C30,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_attack_need_08013c30(src,dst)int"
+08013EEC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"commands:_gba_war_com_formation_08013eec(city,second,mode,occupied)int"
+08014514,=FFFFFFFF,commands:gba_war_notice_city_pick_08014514()int
+080145A0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_joint_call_080145a0(city)int
+08014880,r1/FFFFFFFF =FFFFFFFF,commands:_gba_ally_called_08014880(dst)int
+080149C4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_partner_army_080149c4(partner,dst)int"
+08014AE0,r2/FFFFFFFF =FFFFFFFF,commands:gba_war_attack_notice_com_08014ae0(dst_city_id)int
+08014B6C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_ally_would_help_08014b6c(ally,friend,foe)int"
+08014DA0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_computer_defends_08014da0(city_id)int
+08014EC8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_launch_08014ec8(dst,src,relief)int"
+08015150,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_take_empty_city_08015150(src,dst)int"
+08015360,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_relief_score_08015360(city,target)int"
+0801558C,=FFFFFFFF,commands:_gba_choose_relief_0801558c()int
+08015694,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_attack_score_08015694(src,dst,officers)int"
+08015C50,r0/FFFFFFFF =FFFFFFFF,commands:_gba_choose_attack_08015c50(only_force)int
+08015E20,,commands:_gba_profile_prefix_08015e20()
+080164D8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_gold_target_080164d8(city_id,soldiers,extra)int"
+08016694,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_food_target_08016694(city_id,soldiers,officer_id)int"
+08016AD0,,commands:_gba_scale_amount_08016ad0()
+08016AD0a,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_food_branch_08016ad0(city_id,officer_id,report)int"
+08016DF4,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_grain_sale_08016df4(city_id,officer_id,report)int"
+08017308,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_weapon_supply_08017308(city,actor)"
+08017670,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_com_manufacture_08017670(city_id,officer_id)int"
+08017AC4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_sanzoku_task_08017ac4(city,count)int"
+08017D30,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_food_loyalty_08017d30(city,count)int"
+080180D8,r0/FFFFFFFF,commands:_gba_city_policy_080180d8(city)
+08018F74,,system_menu:takeover_08018f74()
+0801903C,=FFFFFFFF,commands:_gba_battle_watched_0801903c()int
+080190DC,,commands:_gba_map_city_picker_080190dc()
+08019658,,commands:_gba_command_menu_08019658()
+08019B4C,r1/FFFFFFFF,commands:_gba_command_loop_enter_08019b4c(resumed)
+08019FA8,,commands:_gba_nested_turn_08019fa8()
+0801A11C,,commands:_gba_open_actor_0801a11c()
+0801A508,,commands:_gba_force_menu_0801a508() game_loop:_roving_banner_0801a508() roving:menu_0801a508()
+0801A65C,,commands:_gba_force_counter_0801a65c()
+0801A82C,,commands:_gba_pass_0801a82c()
+0801A8D0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_city_idle_0801a8d0(city_id)int
+0801A930,r0/FFFFFFFF =FFFFFFFF,commands:_gba_force_idle_0801a930(force)int
+0801AA80,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_city_append_0801aa80(city_id,selector,kind)int"
+0801ABC0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_personnel_precheck_0801abc0(city_id,kind)count_0801aa80"
+0801ABC0a,r1/FFFFFFFF =FFFFFFFF,schemes:_able_0801abc0(kind)len
+0801ACE4,r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_player_carries_0801ace4(low,high)int"
+0801B10C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_transport_percent_0801b10c(source,target,officer)int"
+0801B194,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_area_match_0801b194(officer_id,area,flag)int"
+0801B220,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_area_officer_0801b220(force_id,area,flag)int"
+0801B394,,commands:_gba_city_cell_0801b394()
+0801B5DC,r0/FFFFFFFF,commands:_gba_area_picker_0801b5dc(mode)
+0801B928,r0/FFFFFFFF,commands:_gba_city_works_short_0801b928(city)
+0801BBBC,,commands:_gba_city_rows_0801bbbc()
+0801C5A4,r0/FFFFFFFF,commands:_gba_info_item_rows_0801c5a4(officer_id)
+0801C6A4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_info_task_months_0801c6a4(officer_id,kind)int"
+0801C6F8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_task_initial_0801c6f8(officer_id,kind)int"
+0801C754,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_task_clear_0801c754(officer,kind)"
+0801C7B0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_task_month_dec_0801c7b0(officer_id,kind)int"
+0801C87C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_timed_task_0801c87c(officer,task,months)"
+0801C8F0,r0/FFFFFFFF,commands:_gba_report_show_0801c8f0(officer)
+0801C954,r0/FFFFFFFF,commands:_gba_spy_complete_0801c954(officer_id)
+0801C9F8,r0/FFFFFFFF,commands:_gba_train_month_0801c9f8(city)
+0801CC20,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_manufacture_capacity_0801cc20(city,choice)int"
+0801CCF8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_manufacture_unit_cost_0801ccf8(city,choice,officer)int"
+0801CE9C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_manufacture_months_0801ce9c(city,choice,count)int"
+0801CF70,r0/FFFFFFFF,commands:_gba_manufacture_month_0801cf70(city)
+0801D1FC,r0/FFFFFFFF,commands:_gba_spy_month_0801d1fc(city)
+0801D2DC,=FFFFFFFF,commands:_gba_search_item_pick_0801d2dc()int
+0801D37C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_search_item_give_0801d37c(item,force)"
+0801D444,r0/FFFFFFFF =FFFFFFFF,commands:_gba_search_item_0801d444(city_id)int
+0801D4B0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_search_candidate_0801d4b0(officer_id,city_id)int"
+0801D5F8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_search_score_0801d5f8(officer_id,candidate_id)int"
+0801D70C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_search_month_result_0801d70c(city,officer)"
+0801D874,r0/FFFFFFFF,commands:_gba_search_month_0801d874(city)
+0801D934,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_policy_monthly_cost_0801d934(city,domain)int"
+0801DA50,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_policy_monthly_gain_0801da50(city,domain)int"
+0801DD18,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_policy_month_0801dd18(city,domain)"
+0801DF00,r0/FFFFFFFF,commands:_gba_city_monthly_0801df00(city)
+0801E0B8,r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF s0/FFFFFFFF =FFFFFFFF,"commands:_gba_preselect_filter_stat_0801e0b8(city,field,low,high)len"
+0801E1E0,r0/FFFFFFFF =FFFFFFFF,battle_opening:_barred_from_traps_0801e1e0(officer)int
+0801E28C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_preselect_try_0801e28c(city,mode)int"
+0801E438,r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"commands:_gba_preselect_filter_distance_0801e438(city,first,low)len"
+0801E5E4,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_preselect_second_0801e5e4(city,mode,first)int"
+0801E84C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_preselect_speech_0801e84c(first,second,mode)"
+0801EC00,,commands:_gba_search_loyalty_0801ec00()
+0801EC94,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_officer_preselect_0801ec94(city_id,mode)"
+0801ED4C,r0/FFFFFFFF,commands:_gba_learn_ability_0801ed4c(officer)
+0801EF64,,commands:_gba_skill_growth_0801ef64()
+0801EFE4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_counsel_0801efe4(message,city)int"
+0801F9E0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_picture_wait_0801f9e0(frames)int
+080211F8,,commands:_gba_typhoon_picture_080211f8()
+080215EC,r0/FFFFFFFF,commands:_gba_season_summary_080215ec(picture)
+0802231C,,battle_loop:commander_defends_0802231c()
+08022570,,battle_loop:defends_08022570()
+080227EC,,battle_loop:commander_attacks_080227ec()
+080228F8,,battle_loop:attacks_080228f8()
+08022A7C,,battle_loop:helper_acts_08022a7c()
+08022B60,=FFFFFFFF,battle_loop:saves_itself_08022b60()int
+08022E78,=FFFFFFFF,battle_loop:out_of_the_fire_08022e78()int
+08022EE4,=FFFFFFFF,battle_loop:persuades_08022ee4()int
+08022FA8,,battle_loop:decides_08022fa8()
+08023050,,battle_loop:look_at_the_battle_08023050()
+08023354,=FFFFFFFF,battle_loop:unit_acts_08023354()int
+08023594,r0/FFFFFFFF =FFFFFFFF,battle_loop:order_score_08023594(unit)int
+08023690,r0/FFFFFFFF =FFFFFFFF,battle_loop:caught_in_fire_08023690(unit)int
+08023708,r0/FFFFFFFF =FFFFFFFF,battle_loop:fire_holds_a_unit_08023708(mode)int
+08023780,=FFFFFFFF,battle_loop:computer_moves_08023780()int
+08023A4C,,battle_loop:_shuffle_directions_08023a4c()
+08023AB8,r0/FFFFFFFF =FFFFFFFF,battle_loop:rounds_of_food_08023ab8(side)int
+08023B54,=FFFFFFFF,battle_loop:best_enemy_08023b54()first
+08023D2C,r0/FFFFFFFF =FFFFFFFF,battle_contact:charge_score_08023d2c(enemy)int
+08023EC4,r0/FFFFFFFF =FFFFFFFF,battle_contact:duel_score_08023ec4(enemy)int
+08024264,r0/FFFFFFFF =FFFFFFFF,battle_loop:persuasion_score_08024264(target)int
+08024550,r0/FFFFFFFF =FFFFFFFF,battle_contact:trick_score_08024550(target)int
+0802484C,r0/FFFFFFFF =FFFFFFFF,battle_loop:whom_to_shoot_0802484c(officer)int
+08024898,r0/FFFFFFFF =FFFFFFFF,battle_loop:whom_to_bombard_08024898(officer)int
+080248E4,r0/FFFFFFFF =FFFFFFFF,battle_loop:weakest_beside_080248e4(officer)int
+08024984,r0/FFFFFFFF =FFFFFFFF,battle_loop:whom_to_challenge_08024984(officer)int
+08024A5C,r0/FFFFFFFF =FFFFFFFF,battle_loop:strongest_near_08024a5c(officer)int
+08024ACC,r0/FFFFFFFF =FFFFFFFF,battle_loop:enemies_near_08024acc(officer)first
+08024D68,r0/FFFFFFFF =FFFFFFFF,battle_loop:whom_to_persuade_08024d68(officer)int
+08024EC8,r0/FFFFFFFF =FFFFFFFF,battle_loop:whom_to_burn_08024ec8(officer)int
+08024F50,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_loop:may_try_a_trick_08024f50(officer,least)int"
+08025028,r0/FFFFFFFF =FFFFFFFF,battle_loop:whom_to_set_at_odds_08025028(officer)int
+080250C4,r0/FFFFFFFF =FFFFFFFF,battle_loop:whom_to_confuse_080250c4(officer)int
+08025160,r0/FFFFFFFF =FFFFFFFF,battle_loop:whom_to_chain_08025160(officer)int
+080251FC,r0/FFFFFFFF =FFFFFFFF,battle_loop:whom_to_send_home_080251fc(officer)int
+0802528C,r0/FFFFFFFF =FFFFFFFF,battle_loop:whom_to_insult_0802528c(officer)int
+08025340,r0/FFFFFFFF,battle_loop:where_a_rock_falls_08025340(officer)
+0802542C,r0/FFFFFFFF =FFFFFFFF,battle_loop:mends_the_gate_0802542c(officer)int
+080254C4,r0/FFFFFFFF =FFFFFFFF,battle_loop:goes_under_the_wall_080254c4(officer)int
+080255E8,r0/FFFFFFFF =FFFFFFFF,battle_loop:goes_to_a_bridge_080255e8(officer)int
+08025738,r0/FFFFFFFF =FFFFFFFF,battle_loop:goes_to_the_rocks_08025738(officer)int
+0802583C,r0/FFFFFFFF =FFFFFFFF,battle_loop:goes_to_the_gate_0802583c(officer)int
+08025968,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_loop:goes_to_shoot_08025968(officer,enemy)int"
+080259EC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"battle_loop:step_away_080259ec(x,y,way,steps)int"
+08025BC0,r0/FFFFFFFF r1/FFFFFFFF,"battle_loop:takes_a_better_cell_08025bc0(enemy,around)"
+08025F30,=FFFFFFFF,battle_loop:moves_away_08025f30()int
+080260CC,=FFFFFFFF,battle_loop:leaves_the_fire_080260cc()int
+08026294,=FFFFFFFF,battle_loop:strikes_the_gate_08026294()int
+0802646C,=FFFFFFFF,battle_loop:runs_away_0802646c()int
+08026590,=FFFFFFFF,battle_loop:sends_officers_away_08026590()int
+08026638,=FFFFFFFF,battle_loop:catapult_shoots_08026638()int
+080266E8,=FFFFFFFF,battle_loop:shoots_080266e8()int
+080267EC,=FFFFFFFF,battle_loop:charges_080267ec()int
+08026944,r0/FFFFFFFF =FFFFFFFF,battle_loop:strikes_beside_08026944(moves)int
+08026A84,=FFFFFFFF,battle_loop:duels_08026a84()int
+08026BA0,r0/FFFFFFFF =FFFFFFFF,battle_loop:goes_for_08026ba0(enemy)int
+08026EC4,=FFFFFFFF,battle_loop:helps_08026ec4()int
+0802709C,r0/FFFFFFFF =FFFFFFFF,battle_loop:sets_fire_0802709c(sure)int
+080273A8,r0/FFFFFFFF,battle_loop:officers_join_080273a8(loyalty)
+080277E4,=FFFFFFFF,battle_loop:calls_officers_080277e4()int
+08027960,=FFFFFFFF,battle_loop:tries_a_trick_08027960()int
+08027B3C,,battle_loop:waits_08027b3c()
+08028DC8,r0/FFFFFFFF =FFFFFFFF,battle_contact:_whom_it_wounds_08028dc8(unit)int
+08029784,r0/FFFFFFFF,battle_contact:_cannot_help_08029784(selected)
+08029BD4,r0/FFFFFFFF r1/FFFFFFFF,"battle_contact:gba_battle_cooperative_handler_08029bd4(officer,target)"
+0802A2D0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"battle_contact:gba_battle_ranged_after_hit_tail_0802a2d0(officer,target,stone,word)"
+0802A4E0,,battle_contact:_present_ranged_damage_popup_0802a4e0()
+0802A60C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_contact:_battle_fire_arrow_unit_score_0802a60c(officer,divisor)int"
+0802A674,r0/FFFFFFFF r1/FFFFFFFF,"battle_contact:gba_battle_ordinary_fire_ignite_0802a674(x,y)"
+0802A6D0,,battle_contact:_battle_fire_arrow_marker_spread_0802a6d0()
+0802A764,r0/FFFFFFFF r1/FFFFFFFF,"battle_contact:_battle_fire_arrow_success_tail_0802a764(officer,target)"
+0802A9F8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_orders:_match_0802a9f8(foe,officer)int"
+0802AA98,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_contact:_duel_score_helper_0802aa98(actor,target)int"
+0802AB38,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_orders:_fighter_0802ab38(foe,unit)int"
+0802AEC8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_orders:_volunteer_0802aec8(foe,unit)int"
+0802AFBC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_orders:_duel_0802afbc(challenger,target)int"
+0802B3B8,r0/FFFFFFFF r1/FFFFFFFF,"battle_orders:duel_0802b3b8(challenger,target)"
+0802BB14,r0/FFFFFFFF,battle_contact:gba_battle_gate_assault_apply_0802bb14(officer)
+0802BDB4,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"battle_contact:may_strike_gate_0802bdb4(officer,x,y)int"
+0802BF6C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_contact:gba_battle_gate_cell_assault_0802bf6c(gate_x,gate_y)int"
+0802C028,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_contact:may_charge_0802c028(officer,target)int"
+0802C0C4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_contact:in_range_0802c0c4(officer,apart)int"
+0802C138,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"battle_contact:in_range_0802c138(officer,apart,mix)int"
+0802C1E4,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"battle_contact:may_shoot_0802c1e4(officer,target,apart)int"
+0802C31C,r0/FFFFFFFF =FFFFFFFF,battle_contact:may_use_fire_0802c31c(officer)int
+0802C500,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"battle_contact:may_duel_0802c500(officer,target,apart)int"
+0802C560,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"battle_contact:may_bombard_0802c560(officer,target,apart)int"
+0802C658,r0/FFFFFFFF r1/FFFFFFFF,"battle_loop:enemy_orders_0802c658(officer,target)"
+0802C85C,r0/FFFFFFFF,battle_orders:enemy_menu_0802c85c(target)
+0802C9E0,=FFFFFFFF,battle_contact:_DuelScene.apart_0802c9e0()int
+0802CB60,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:distance_0802cb60(one,two)int"
+0802CED4,r0/FFFFFFFF =FFFFFFFF,battle_ending:_nearest_enemy_0802ced4(officer)int
+0802CEFC,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:nearest_cell_0802cefc(x,y)"
+0802D028,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_opening:_far_0802d028(x,y)int"
+0802D12C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_opening:_nearest_start_0802d12c(mode,x,y)"
+0802D2E4,s0/FFFF,battle_loop:cell_at_the_gate_0802d2e4(officer)
+0802D350,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:nearest_gate_0802d350(x,y)"
+0802D488,s0/FFFF,battle_loop:cell_under_the_wall_0802d488(officer)
+0802D6A0,s0/FFFF,battle_loop:cell_over_a_bridge_0802d6a0(officer)
+0802D6D8,r2/FFFFFFFF =FFFFFFFF,battle_loop:wall_cells_0802d6d8(below)len
+0802DAB4,r1/FFFFFFFF,battle_loop:cell_to_shoot_from_0802dab4(enemy)
+0802DF38,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:soldiers_0802df38(mode,every)int"
+0802DFD4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:hundreds_0802dfd4(mode,every)int"
+0802E014,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:side_soldiers_0802e014(side,every)"
+0802E094,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:side_hundreds_0802e094(side,every)int"
+0802E19C,r2/FFFFFFFF,battle_move:engine_step_0802e19c(direction)
+0802E250,r2/FFFFFFFF,battle_move:way_step_0802e250(direction)
+0802E2A4,=FFFFFFFF,battle_move:step_cost_0802e2a4()int
+0802E2E4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_move:way_ends_0802e2e4(x,y)int"
+0802E35C,r0/FFFFFFFF =FFFFFFFF,battle_move:past_a_friend_0802e35c(unit)int
+0802E420,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_move:price_0802e420(x,y)int"
+0802E6D0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_move:second_price_0802e6d0(x,y)int"
+0802E730,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_move:whole_price_0802e730(x,y)int"
+0802E7E4,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"battle_move:build_route_0802e7e4(x,y,mode,budget)int"
+0802EBCC,r0/FFFFFFFF r1/FFFFFFFF,"battle_opening:_strength_mark_0802ebcc(attackers,defenders)"
+0802ECD4,,battle_opening:music_mark_0802ecd4()
+0802EE18,r0/FFFFFFFF =FFFFFFFF,battle_move:stands_before_bridge_0802ee18(officer)int
+0802EE9C,r0/FFFFFFFF r1/FFFFFFFF,"battle_move:lower_bridge_0802ee9c(x,y)"
+0802EF64,r0/FFFFFFFF r1/FFFFFFFF r3/FFFFFFFF s0/FFFFFFFF,"battle_move:_bridge_left_0802ef64(x,y,to_x,to_y)"
+0802F06C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_move:bridge_free_0802f06c(x,y)int"
+0802F1A4,r0/FFFFFFFF r1/FFFFFFFF,"battle_move:raise_bridge_0802f1a4(x,y)"
+0802F358,,battle_contact:_present_pit_0802f358()
+0802F41C,r0/FFFFFFFF =FFFFFFFF,battle_contact:_unwounded_0802f41c(officer)int
+0802F544,r0/FFFFFFFF,battle_contact:_pit_wound_0802f544(officer)
+0802F5F8,r0/FFFFFFFF,battle_contact:_pit_loss_0802f5f8(officer)
+0802F690,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_contact:fall_into_pit_0802f690(officer,x,y)"
+0802F754,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"battle_move:trapped_0802f754(x,y,officer)int"
+0802F7B4,r0/FFFFFFFF,battle_contact:local_attack_0802f7b4(officer)
+0802F9A4,r0/FFFFFFFF r1/FFFFFFFF,"battle_move:walk_back_0802f9a4(x,y)"
+0802FC28,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_move:next_step_0802fc28(x,y)int"
+0802FFD0,=FFFFFFFF,battle_move:wall_step_allowed_0802ffd0()int
+08030218,=FFFFFFFF,battle_move:walk_08030218()int
+0803090C,r0/FFFFFFFF r1/FFFFFFFF,"battle_player:move_0803090c(x,y)"
+08030F44,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_loop:walks_08030f44(x,y)int"
+08031268,r0/FFFFFFFF =FFFFFFFF,battle_orders:_persuaded_08031268(officer)int
+08031424,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF s0/FFFFFFFF s1/FFFFFFFF,"battle_orders:_own_unit_08031424(officer,kind,arrows,men,training,morale)"
+080314E8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_orders:_stands_beside_080314e8(officer,x,y)"
+08031944,r0/FFFFFFFF r1/FFFFFFFF,"battle_orders:_changes_side_08031944(officer,old)"
+08031B1C,r0/FFFFFFFF,battle_orders:_defects_08031b1c(officer)
+08031CA8,r0/FFFFFFFF r1/FFFFFFFF,"battle_orders:persuade_08031ca8(selected,officer)"
+08031D80,r0/FFFFFFFF r1/FFFFFFFF,"battle_orders:_talks_to_08031d80(selected,target)"
+08032238,=FFFFFFFF,battle_orders:win_over_08032238()int
+08032334,r0/FFFFFFFF =FFFFFFFF,battle_orders:mends_gate_08032334(officer)int
+080323C4,=FFFFFFFF,battle_orders:repair_gate_080323c4()int
+08032A54,r0/FFFFFFFF r1/FFFFFFFF,"battle_orders:insult_08032a54(selected,target)"
+08032A94,=FFFFFFFF,battle_orders:taunt_08032a94()int
+08032B44,r0/FFFFFFFF =FFFFFFFF,battle_player:_may_give_order_08032b44(command)int
+08032C24,r0/FFFFFFFF =FFFFFFFF,battle_player:own_orders_08032c24(officer_id)len
+08032EF0,,battle_player:own_menu_08032ef0()
+08033038,r0/FFFFFFFF =FFFFFFFF,battle_loop:lock_expiry_08033038(kind)int
+08033100,,battle_loop:change_of_weather_08033100()
+080331C0,,battle_loop:change_of_wind_080331c0()
+0803332C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"battle_loop:_battle_everyturn_fire_chance_0803332c(x,y,distance)int"
+080333F8,=FFFFFFFF,battle_loop:_battle_everyturn_fire_extinguish_080333f8()int
+0803353C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_loop:_battle_everyturn_fire_damage_0803353c(x,y)int"
+0803369C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"battle_loop:_battle_everyturn_fire_spread_0803369c(x,y,halved)int"
+080338FC,,battle_loop:gba_battle_everyturn_fire_step_080338fc()
+08033AEC,,battle_loop:gba_battle_side_local_supply_round_refresh_08033aec()
+08033B78,r0/FFFFFFFF =FFFFFFFF,battle_loop:_battle_everyturn_starvation_mode_08033b78(mode)int
+08033CA8,,battle_loop:gba_battle_everyturn_starvation_runner_08033ca8()
+08033CF4,r0/FFFFFFFF =FFFFFFFF,battle_loop:_battle_everyturn_zero_morale_unit_08033cf4(officer)int
+08033D98,,battle_loop:gba_battle_everyturn_zero_morale_runner_08033d98()
+08033E50,,battle_loop:gba_battle_everyturn_root_refresh_08033e50()
+08033F44,,battle_loop:gba_battle_current_city_field_tick_08033f44()
+08034028,r0/FFFFFFFF =FFFFFFFF,battle_loop:recovers_08034028(officer)int
+08034120,r0/FFFFFFFF =FFFFFFFF,battle_loop:_chain_beside_08034120(officer)int
+08034178,r0/FFFFFFFF,battle_loop:_chained_beside_08034178(officer)
+08034270,,battle_loop:gba_battle_persistent_status_decay_runner_08034270()
+0803441C,r0/FFFFFFFF =FFFFFFFF,battle_loop:gba_battle_everyturn_arrival_place_0803441c(mode)int
+080344F4,=FFFFFFFF,battle_loop:gba_battle_everyturn_arrival_activate_080344f4()int
+08034604,r0/FFFFFFFF,battle_loop:gba_battle_everyturn_arrival_runner_08034604(show_message)
+08034714,r0/FFFFFFFF =FFFFFFFF,battle_loop:_learns_common_08034714(officer)int
+080347C0,r0/FFFFFFFF =FFFFFFFF,battle_loop:_learns_rare_080347c0(officer)int
+0803486C,r0/FFFFFFFF,battle_loop:_battle_everyturn_learning_unit_0803486c(officer)
+0803499C,,battle_loop:gba_battle_everyturn_learning_runner_0803499c()
+08034B60,,battle_loop:gba_battle_everyturn_first_round_notice_08034b60()
+08034CF8,,battle_loop:gba_battle_everyturn_08034cf8()
+08034D8C,,battle_loop:gba_battle_everyturn2_round_tail_08034d8c()
+08034F94,r0/FFFFFFFF r1/FFFFFFFF,"battle_init:draw_bridge_08034f94(x,y)"
+08035468,,battle_init:_draw_fire_08035468()
+08035E50,r0/FFFFFFFF r1/FFFFFFFF,"battle_init:draw_cell_08035e50(x,y)"
+08035E90,r0/FFFFFFFF,battle_init:draw_unit_08035e90(officer)
+08035FCC,r0/FFFFFFFF,battle_move:show_landing_08035fcc(officer)
+08036444,,battle_init:screen_cell_08036444()
+080375E4,r3/FFFFFFFF,battle_contact:battle_numbers_080375e4(left)
+08037880,,battle_contact:_wait_for_the_numbers_08037880()
+080378D4,r0/FFFFFFFF r1/FFFFFFFF,"battle_contact:battle_loss_080378d4(officer_id,men)"
+0803C5CC,,battle_loop:_colours_the_cells_0803c5cc()
+0803D138,,battle_contact:battle_date_0803d138()
+0803D2A4,,battle_contact:battle_wind_0803d2a4()
+0803D800,r0/FFFFFFFF,commands:_gba_battle_supply_put_0803d800(side)
+0803D8A8,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:gain_gold_0803d8a8(side,amount)"
+0803D900,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:pay_0803d900(side,amount)int"
+0803DA58,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:gain_food_0803da58(side,amount)"
+0803DAB0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:eat_0803dab0(side,amount)int"
+0803DAFC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"battle_opening:may_stand_0803dafc(x,y,officer)int"
+0803DCB4,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"battle_opening:may_start_0803dcb4(x,y,officer)int"
+0803DD7C,r0/FFFFFFFF =FFFFFFFF,battle_opening:start_cells_0803dd7c(officer)len
+0803DEA8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_loop:beside_the_gate_0803dea8(x,y)int"
+0803DF44,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:way_out_0803df44(x,y)int"
+0803DF98,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:occupant_0803df98(x,y)int"
+0803E078,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:occupy_0803e078(officer,on)"
+0803E1F4,r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"battle_records:pairs_0803e1f4(y,action,on)int"
+0803E398,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:pit_0803e398(x,y)int"
+0803E3FC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_records:put_pit_0803e3fc(x,y,on)"
+0803E518,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:brushwood_0803e518(x,y)int"
+0803E5D0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_records:lay_brushwood_0803e5d0(x,y,on)"
+0803E63C,=FFFFFFFF,battle_opening:_trap_cell_0803e63c()int
+0803E728,=FFFFFFFF,battle_records:suspected_0803e728()int
+0803E770,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_records:suspect_0803e770(x,y,on)"
+0803E800,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:_fire_bit_0803e800(x,y)"
+0803E8EC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:fire_0803e8ec(x,y)int"
+0803E968,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_records:burn_0803e968(x,y,on)"
+0803EC88,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:ground_0803ec88(x,y)int"
+0803ED4C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_move:_ground_0803ed4c(x,y,code)"
+0803EEA8,=FFFFFFFF,battle_records:gate_0803eea8()int
+0803EF78,=FFFFFFFF,battle_records:lake_0803ef78()int
+0803EFBC,=FFFFFFFF,battle_records:pass_0803efbc()int
+0803F050,,battle_records:mirrored_0803f050()
+0803F290,,commands:gba_city_work_reset_0803f290()
+0803F5A4,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_loop:_put_spark_0803f5a4(x,y,on)"
+0803F7B8,r2/FFFFFFFF,battle_records:step_0803f7b8(direction)
+0803F7F0,r2/FFFFFFFF,battle_records:look_0803f7f0(direction)
+0803F8D0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:direction_0803f8d0(officer,other)int"
+0803FAD0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_opening:_road_0803fad0(city,neighbour)int"
+0803FB38,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_war_city_work_lane_0803fb38(dst_city,src_city)int"
+0803FC94,r0/FFFFFFFF,battle_loop:arrived_0803fc94(mode)
+0803FCE4,r0/FFFFFFFF,battle_loop:arrive_0803fce4(mode)
+0803FD2C,r0/FFFFFFFF =FFFFFFFF,battle_ending:_ruler_fights_0803fd2c(side)int
+0803FE9C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_battle_head_0803fe9c(mode)int
+0803FED0,r1/FFFFFFFF,commands:_gba_write_mode_head_0803fed0(officer)
+0803FF10,r0/FFFFFFFF =FFFFFFFF,commands:_gba_mode_list_head_0803ff10(mode)int
+0803FF80,r0/FFFFFFFF =FFFFFFFF,commands:_gba_battle_side_0803ff80(mode)int
+08040110,r0/FFFFFFFF =FFFFFFFF,battle_records:primary_08040110(side)int
+08040184,r0/FFFFFFFF =FFFFFFFF,battle_records:cached_08040184(mode)int
+080401F4,r0/FFFFFFFF =FFFFFFFF,battle_records:cached_human_080401f4(mode)int
+080402A0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_mode_force_080402a0(mode)int
+08040340,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_loop:gba_battle_current_mode_no_eligible_08040340(mode,delegated_too)int"
+08040404,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:arms_08040404(mode,which)int"
+080404C4,r0/FFFFFFFF =FFFFFFFF,battle_opening:_arms_080404c4(mode)first
+080405B4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_weight_080405b4(mode,field)int"
+08040674,r0/FFFFFFFF =FFFFFFFF,battle_loop:morale_of_the_mode_08040674(mode)int
+08040748,r0/FFFFFFFF =FFFFFFFF,battle_opening:_strategists_08040748(mode)len
+080408F4,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:side_units_080408f4(side,every)"
+08040AC0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:officers_08040ac0(mode,every)len"
+08040E20,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_move:_lower_row_08040e20(x,y,shown)"
+08040F20,r0/FFFFFFFF,battle_move:lower_bridges_08040f20(shown)
+08041028,,battle_ending:map_sweep_08041028()
+080411FC,r1/FFFFFFFF,battle_ending:_take_prisoners_080411fc(city)
+08041268,r0/FFFFFFFF,commands:_gba_fill_summary_row_08041268(city)
+0804139C,r0/FFFFFFFF,commands:_gba_clear_summary_row_0804139c(city)
+0804140C,,commands:_gba_rebuild_city_summary_0804140c()
+080414B0,r0/FFFFFFFF,commands:_gba_save_city_work_080414b0(city)
+080414EC,r0/FFFFFFFF,commands:_gba_restore_city_work_080414ec(city)
+08041AF4,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_contact:_DuelScene.say_08041af4(slot,message,wait)"
+08041F74,r0/FFFFFFFF,battle_contact:_duel_panel_08041f74(life)
+08042BEC,r0/FFFFFFFF,battle_contact:_DuelScene.shift_08042bec(times)
+08042ED4,r0/FFFFFFFF r1/FFFFFFFF,"battle_contact:_DuelScene.back_08042ed4(slot,steps)"
+08043194,r0/FFFFFFFF r1/FFFFFFFF,"battle_contact:_duel_apply_hp_08043194(damage_to_second,damage_to_first)"
+080433AC,r0/FFFFFFFF,battle_contact:_DuelScene.ride_in_080433ac(slot)
+08043464,=FFFFFFFF,battle_contact:_DuelScene.step_08043464()int
+080434C0,r0/FFFFFFFF r1/FFFFFFFF,"battle_contact:_DuelScene.play_080434c0(first,second)"
+08043520,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_contact:_DuelScene.play_08043520(own,other,slot)"
+08043634,,battle_contact:_duel_intro_08043634()
+08043A94,,battle_contact:_duel_approach_08043a94()
+08043B24,r0/FFFFFFFF,battle_contact:_duel_chatter_08043b24(selected)
+08043C60,=FFFFFFFF,battle_contact:_duel_escape_selector_08043c60()int
+08043D48,=FFFFFFFF,battle_contact:_duel_advantage_08043d48()int
+08043E20,,battle_contact:_duel_combat_scores_08043e20()
+08043F74,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_contact:_duel_damage_08043f74(attack,defence)int"
+08043FBC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_contact:_duel_select_attacker_08043fbc(second_attack,first_attack)int"
+080440B0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_contact:_duel_block_080440b0(defence,attack)int"
+08044118,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_contact:_duel_death_check_08044118(chance,slot)int"
+080441B8,r0/FFFFFFFF r1/FFFFFFFF,"battle_contact:_duel_wound_080441b8(level,slot)"
+08044354,,battle_contact:_duel_combat_turn_08044354()
+0804483C,=FFFFFFFF,battle_contact:_duel_before_the_blow_0804483c()int
+08045020,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_contact:_duel_pursuit_sequence_08045020(chase,run)int"
+08045158,=FFFFFFFF,battle_contact:_duel_pursuit_rounds_08045158()int
+08045378,,battle_contact:_duel_shot_from_behind_08045378()
+08045484,,battle_contact:_duel_shot_backwards_08045484()
+08045708,,battle_contact:_duel_escape_state5_08045708()
+08045C08,,battle_contact:_duel_states_08045c08()
+08045C3C,=FFFFFFFF,battle_contact:_duel_fighter_core_08045c3c()base_combat
+08045CEC,r0/FFFFFFFF r1/FFFFFFFF,"battle_contact:_duel_build_fighters_08045cec(first_officer_id,second_officer_id)"
+08046034,,battle_contact:_duel_tired_08046034()
+08046080,=FFFFFFFF,battle_contact:_duel_result_08046080()int
+08046724,,battle_contact:_duel_pictures_08046724()
+08046AD8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_contact:_duel_08046ad8(first,second)int"
+08046C14,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_contact:gba_battle_duel_resolve_08046c14(first,second)int"
+08046C5C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"battle_contact:gba_battle_duel_resolve_08046c5c(first,second,until_decided)int"
+08047140,,commands:_gba_store_terrain_layers_08047140()
+08047578,,battle_opening:new_work_08047578()
+08047770,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_opening:put_unit_08047770(x,y,officer)"
+0804787C,r0/FFFFFFFF r1/FFFFFFFF,"battle_opening:place_unit_0804787c(officer_id,first)"
+08047A58,r0/FFFFFFFF r1/FFFFFFFF,"battle_opening:_near_the_enemy_08047a58(officer,bias)"
+08047CD4,r0/FFFFFFFF,battle_opening:_away_from_the_leader_08047cd4(officer)
+08047EA8,r0/FFFFFFFF,battle_opening:_anywhere_08047ea8(officer)
+08047F40,r0/FFFFFFFF r1/FFFFFFFF,"battle_opening:_by_rule_08047f40(officer,bias)"
+08047FCC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_opening:_place_08047fcc(root,bias,first)"
+0804802C,r0/FFFFFFFF,battle_opening:food_keeper_0804802c(side)
+080480E4,,battle_loop:_battle_auto_food_carrier_080480e4()
+0804822C,r0/FFFFFFFF,battle_opening:deploy_side_0804822c(side)
+080485B0,r0/FFFFFFFF,battle_opening:dig_by_rule_080485b0(count)
+08048898,r0/FFFFFFFF,battle_opening:pits_08048898(officer)
+08048B24,,battle_opening:_brushwood_cell_08048b24()
+08048BC4,r0/FFFFFFFF,battle_opening:brushwood_08048bc4(officer)
+08048C60,r0/FFFFFFFF,battle_opening:traps_08048c60(brushwood)
+08048D28,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_opening:_suspects_a_cell_08048d28(x,y,wits)"
+08048FE4,r0/FFFFFFFF,battle_opening:_report_pits_08048fe4(officer)
+0804900C,,battle_opening:search_0804900c()
+08049100,r0/FFFFFFFF,battle_opening:late_units_08049100(side)
+08049370,,battle_loop:gba_battle_everyturn_inactive_deploy_08049370()
+08049394,,battle_opening:garrison_by_player_08049394()
+0804967C,r0/FFFFFFFF =FFFFFFFF,battle_opening:_garrison_rate_0804967c(officer)int
+08049778,,battle_opening:garrison_08049778()
+08049CB4,,battle_opening:regroup_by_player_08049cb4()
+0804A0C4,,battle_opening:regroup_0804a0c4()
+0804A720,,battle_opening:engines_0804a720()
+0804A894,,battle_opening:castle_0804a894()
+0804AA38,,battle_opening:enter_0804aa38()
+0804AE20,,battle_loop:ending_0804ae20()
+0804AE20a,=FFFFFFFF,battle_loop:gba_battle_result_conversion_0804ae20()int
+0804AF68,=FFFFFFFF,battle_player:end_turn_0804af68()int
+0804B01C,r0/FFFFFFFF =FFFFFFFF,battle_player:_may_look_0804b01c(officer_id)int
+0804B0F4,r0/FFFFFFFF =FFFFFFFF,battle_player:_viewer_0804b0f4(officer_id)int
+0804B338,=FFFFFFFF,battle_player:information_0804b338()int
+0804B3C4,r0/FFFFFFFF,battle_loop:hand_over_all_0804b3c4(mode)
+0804B410,r0/FFFFFFFF =FFFFFFFF,battle_player:_delegate_unit_0804b410(officer_id)int
+0804B554,=FFFFFFFF,battle_player:delegate_0804b554()int
+0804B614,=FFFFFFFF,battle_player:show_traps_0804b614()int
+0804B774,,battle_opening:_back_to_the_map_0804b774()
+0804BAC4,=FFFFFFFF,battle_opening:sortie_0804bac4()int
+0804BBF0,r0/FFFFFFFF,battle_loop:gba_battle_rebuild_selected_unit_overlay_0804bbf0(build)
+0804BC54,r0/FFFFFFFF =FFFFFFFF,battle_player:occupied_cell_0804bc54(officer_id)int
+0804BD8C,=FFFFFFFF,battle_player:unit_orders_0804bd8c()int
+0804C088,r0/FFFFFFFF =FFFFFFFF,battle_player:_activate_0804c088(officer)int
+0804C200,=FFFFFFFF,battle_player:choose_unit_0804c200()int
+0804C3FC,=FFFFFFFF,battle_player:side_turn_0804c3fc()int
+0804C594,r0/FFFFFFFF =FFFFFFFF,battle_player:_take_back_0804c594(officer_id)int
+0804C818,=FFFFFFFF,battle_loop:mode_acts_0804c818()int
+0804C818a,,battle_loop:_mode_lights_up_0804c818()
+0804C990,,battle_loop:gba_battle_taiki_kaifuku_0804c990()
+0804CA38,r0/FFFFFFFF,battle_loop:_food_burns_0804ca38(side)
+0804CA7C,r0/FFFFFFFF,battle_loop:_burnt_unit_0804ca7c(officer)
+0804CB40,,battle_loop:gba_battle_taiki_fire_0804cb40()
+0804CBD4,,battle_loop:gba_battle_set_turn_table_0804cbd4()
+0804CD3C,=FFFFFFFF,battle_loop:gba_battle_hcom_turn_order_loop_0804cd3c()int
+0804CE8C,,battle_ending:loser_helpers_leave_0804ce8c()
+0804CEB4,,battle_ending:result_line_0804ceb4()
+0804D124,=FFFFFFFF,battle_ending:fights_on_0804d124()int
+0804D1B4,,battle_loop:_scene_words_0804d1b4()
+0804D1D4,,battle_loop:gba_battle_scene_outer_dispatch_0804d1d4() battle_scene:battle_scene_0804d1d4()
+0804D368,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"battle_records:around_0804d368(x,y,side,steady)len"
+0804D5A8,r0/FFFFFFFF =FFFFFFFF,battle_records:friends_0804d5a8(officer)len
+0804D658,r0/FFFFFFFF =FFFFFFFF,battle_records:enemies_0804d658(officer)len
+0804D6BC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:enemies_beside_0804d6bc(x,y)len"
+0804D724,r0/FFFFFFFF =FFFFFFFF,battle_records:steady_enemies_0804d724(officer)len
+0804D92C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_move:beside_the_wall_0804d92c(x,y)int"
+0804D9EC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:capable_0804d9ec(officer,which)len"
+0804DC50,r0/FFFFFFFF =FFFFFFFF,battle_records:rested_0804dc50(officer)len
+0804DEC8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_orders:ways_down_0804dec8(x,y)len"
+0804E00C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"battle_loop:_in_range_0804e00c(officer,x,y,apart)int"
+0804E200,r0/FFFFFFFF =FFFFFFFF,battle_loop:_cells_in_range_0804e200(officer)int
+0804E304,,battle_ending:no_result_line_0804e304()
+0804E354,,battle_loop:_battle_scene_no_result_finalize_0804e354()
+0804EAB8,=FFFFFFFF,battle_ending:_soldiers_decide_0804eab8()int
+0804EB38,,battle_ending:_garrison_goes_inside_0804eb38()
+0804EC48,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_ending:_fights_0804ec48(attackers,defenders)int"
+0804EED8,r0/FFFFFFFF r1/FFFFFFFF,"battle_ending:_player_fighters_0804eed8(mode,fights)"
+0804F52C,r0/FFFFFFFF r1/FFFFFFFF,"battle_ending:_fighters_0804f52c(mode,fights)"
+0804F57C,,battle_ending:_score_board_0804f57c()
+0804F814,r0/FFFFFFFF r3/FFFFFFFF,"battle_ending:_marks_0804f814(attacker,winner)"
+0804F958,,battle_ending:_duels_0804f958()
+0804FBF4,,battle_ending:_tournament_0804fbf4()
+0804FE00,r0/FFFFFFFF,battle_ending:_helpers_decide_0804fe00(mode)
+080506B4,=FFFFFFFF,battle_ending:_last_fight_080506b4()int
+080506E4,,battle_ending:gate_broken_080506e4()
+08050764,r0/FFFFFFFF =FFFFFFFF,roving:at_war_08050764(shown)int
+080507C8,r0/FFFFFFFF,roving:losses_080507c8(percent)
+080508B0,,roving:followers_080508b0()
+08050950,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF s0/FFFFFFFF,"roving:gains_08050950(gold,food,more_gold,more_food,drill)"
+08050A18,r0/FFFFFFFF =FFFFFFFF,roving:hurt_08050a18(dies)int
+08050BE4,,roving:bandit_chief_08050be4()
+08050F84,=FFFFFFFF,roving:road_event_08050f84()int
+08051240,r0/FFFFFFFF r1/FFFFFFFF,"roving:hired_08051240(officer,city)"
+080512AC,r0/FFFFFFFF r1/FFFFFFFF,"roving:jailed_080512ac(officer,city)"
+080512F8,r0/FFFFFFFF =FFFFFFFF,roving:changes_side_080512f8(officer)int
+0805158C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"roving:judged_by_player_0805158c(ruler,officer)int"
+08051720,r0/FFFFFFFF =FFFFFFFF,roving:judged_by_computer_08051720(officer)int
+080517A0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"roving:caught_080517a0(officer,city)int"
+080518F8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"roving:guards_080518f8(officer,city)int"
+08051AB0,r0/FFFFFFFF r1/FFFFFFFF,"roving:moves_08051ab0(origin,target)"
+08051B80,=FFFFFFFF,roving:march_08051b80()int
+08051CC0,=FFFFFFFF,roving:recruits_08051cc0()int
+08051E00,r0/FFFFFFFF,roving:asks_aid_08051e00(city)
+08051ED4,=FFFFFFFF,roving:begs_08051ed4()int
+08051F80,r0/FFFFFFFF,roving:raises_flag_08051f80(city)
+0805213C,=FFFFFFFF,roving:settles_0805213c()int
+08052220,=FFFFFFFF,roving:hears_08052220()int
+080523D0,r0/FFFFFFFF =FFFFFFFF,roving:_worth_080523d0(city)int
+08052470,r0/FFFFFFFF =FFFFFFFF,roving:_next_city_08052470(city)int
+08052618,,roving:month_08052618()
+08052D90,r0/FFFFFFFF =FFFFFFFF,battle_orders:confusion_targets_08052d90(officer)len
+08053094,r0/FFFFFFFF r1/FFFFFFFF,"battle_orders:confuse_08053094(officer,target)"
+08053224,r0/FFFFFFFF =FFFFFFFF,battle_orders:_quarrel_targets_08053224(officer)len
+08053454,r0/FFFFFFFF =FFFFFFFF,battle_orders:strife_targets_08053454(officer)len
+08053610,r0/FFFFFFFF r1/FFFFFFFF,"battle_orders:friendly_fire_08053610(officer,target)"
+08053E04,r0/FFFFFFFF,battle_orders:stone_cells_08053e04(officer)
+08053E98,r0/FFFFFFFF,battle_orders:_hurt_08053e98(unit)
+08054278,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_orders:_down_the_wall_08054278(x,y,officer)"
+08054530,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_loop:_stone_from_wall_hits_enemy_08054530(officer,direction)int"
+08054614,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_loop:_stone_on_slope_hits_enemy_08054614(officer,direction)int"
+080546C0,r0/FFFFFFFF r1/FFFFFFFF,"battle_orders:_down_the_slope_080546c0(officer,direction)"
+080549A0,r0/FFFFFFFF r1/FFFFFFFF,"battle_orders:rockfall_080549a0(officer,direction)"
+08054B10,r0/FFFFFFFF,battle_orders:fire_cells_08054b10(officer)
+08054F10,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_orders:set_fire_08054f10(officer,x,y)"
+080550F4,r0/FFFFFFFF,battle_orders:_changes_sky_080550f4(officer)
+08055464,r0/FFFFFFFF r1/FFFFFFFF,"battle_orders:change_weather_08055464(officer,weather)"
+08055798,r0/FFFFFFFF r1/FFFFFFFF,"battle_orders:change_wind_08055798(officer,wind)"
+080558FC,r0/FFFFFFFF =FFFFFFFF,battle_orders:chain_targets_080558fc(officer)len
+08055B3C,r0/FFFFFFFF r1/FFFFFFFF,"battle_orders:chain_08055b3c(officer,target)"
+08055CBC,r0/FFFFFFFF =FFFFFFFF,battle_orders:thunder_08055cbc(officer)int
+080562D4,r0/FFFFFFFF,battle_orders:thunder_080562d4(officer)
+08056388,r0/FFFFFFFF =FFFFFFFF,battle_orders:false_report_08056388(officer)int
+080564B0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_loop:believes_a_report_080564b0(officer,enemy)int"
+08056858,r0/FFFFFFFF r1/FFFFFFFF,"battle_orders:false_report_08056858(officer,target)"
+08056E5C,=FFFFFFFF,battle_orders:stratagem_08056e5c()int
+08057008,,battle_ending:into_the_city_08057008()
+08057130,r0/FFFFFFFF r1/FFFFFFFF,"battle_ending:_food_into_the_city_08057130(root,city)"
+080571C8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"battle_ending:_pursued_080571c8(root,city,pressure)int"
+080572A0,r2/FFFFFFFF r3/FFFFFFFF,"battle_ending:_arrive_080572a0(city,told)"
+0805746C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_ending:_flee_0805746c(root,city,resident)"
+08057944,=FFFFFFFF,battle_ending:_best_city_08057944()int
+08057A20,r0/FFFFFFFF,battle_ending:_surrounded_08057a20(root)
+08057AA8,r0/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"battle_ending:_unit_leaves_08057aa8(root,forced)int"
+08057F54,r0/FFFFFFFF,battle_ending:_helpers_leave_08057f54(side)
+08058064,r0/FFFFFFFF r2/FFFFFFFF,"battle_ending:_army_leaves_08058064(officer,can_leave)"
+0805815C,r0/FFFFFFFF,battle_ending:order_to_leave_0805815c(officer)
+08058294,r0/FFFFFFFF =FFFFFFFF,battle_ending:_which_way_08058294(names_at)int
+08058330,r0/FFFFFFFF,battle_ending:_garrison_unit_08058330(officer)
+080583D0,r0/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"battle_ending:_city_for_residents_080583d0(officer,forced)int"
+080588EC,r0/FFFFFFFF r1/FFFFFFFF,"battle_ending:_resident_flees_080588ec(officer,city)"
+08058948,r0/FFFFFFFF =FFFFFFFF,battle_loop:city_to_flee_to_08058948(officer)int
+0805899C,r0/FFFFFFFF,battle_ending:_some_residents_0805899c(officer)
+08058B30,r0/FFFFFFFF,battle_ending:_move_prisoners_08058b30(officer)
+08058BAC,r0/FFFFFFFF,battle_ending:city_given_up_08058bac(officer)
+08058D70,r0/FFFFFFFF,battle_ending:_besieged_commander_08058d70(officer)
+08058E88,r0/FFFFFFFF,battle_ending:side_leaves_08058e88(mode)
+08058EE8,=FFFFFFFF,battle_ending:retreat_08058ee8()int
+08058F38,,battle_ending:_free_the_prisoners_08058f38()
+08058FB0,r0/FFFFFFFF r1/FFFFFFFF,"battle_ending:_everybody_goes_08058fb0(mode,city)"
+08059108,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_ending:_envoy_08059108(mode,kind)int"
+080592B0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_ending:_choose_envoy_080592b0(mode,kind)int"
+08059300,r0/FFFFFFFF,battle_ending:_answer_08059300(speaker)
+080594F0,r0/FFFFFFFF =FFFFFFFF,battle_ending:_surrenders_080594f0(envoy)int
+08059654,r0/FFFFFFFF,battle_ending:_surrender_08059654(officer)
+08059860,r0/FFFFFFFF =FFFFFFFF,battle_ending:_opens_the_gate_08059860(envoy)int
+08059960,r0/FFFFFFFF =FFFFFFFF,battle_ending:_takes_the_city_08059960(envoy)int
+08059A28,,battle_ending:_city_opened_08059a28()
+08059C64,r0/FFFFFFFF,battle_ending:_open_the_city_08059c64(officer)
+08059F30,r0/FFFFFFFF =FFFFFFFF,battle_ending:_makes_peace_08059f30(envoy)int
+0805A010,,battle_ending:_peace_made_0805a010()
+0805A244,r0/FFFFFFFF,battle_ending:_peace_0805a244(officer)
+0805A3B8,r0/FFFFFFFF =FFFFFFFF,battle_ending:_offers_0805a3b8(officer)len
+0805A528,=FFFFFFFF,battle_ending:negotiate_0805a528()int
+0805A6B8,r0/FFFFFFFF =FFFFFFFF,battle_records:root_0805a6b8(officer)int
+0805A708,r0/FFFFFFFF =FFFFFFFF,commands:_gba_leads_unit_0805a708(officer)int
+0805A780,r0/FFFFFFFF,battle_records:cell_0805a780(officer)
+0805A7C4,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_records:place_0805a7c4(officer,x,y)"
+0805A890,r0/FFFFFFFF =FFFFFFFF,commands:_gba_next_unit_0805a890(officer)int
+0805A924,r0/FFFFFFFF,commands:_gba_relink_class_0805a924(officer)
+0805AA40,r0/FFFFFFFF,commands:_gba_unlink_mode_0805aa40(officer)
+0805AB40,r0/FFFFFFFF =FFFFFFFF,commands:_gba_next_member_0805ab40(officer)int
+0805AB90,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_member_joins_0805ab90(root,officer)"
+0805AC1C,r0/FFFFFFFF,commands:_gba_detach_member_0805ac1c(officer)
+0805ACF8,r0/FFFFFFFF =FF,battle_records:men_0805acf8(officer)int
+0805AD9C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:lose_men_0805ad9c(officer,men)int"
+0805AEE8,r0/FFFFFFFF =FFFFFFFF,battle_records:training_0805aee8(officer)int
+0805AF48,r0/FFFFFFFF =FFFFFFFF,battle_records:morale_0805af48(officer)int
+0805AFA8,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:dishearten_0805afa8(officer,amount)"
+0805AFEC,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:cheer_0805afec(officer,amount)"
+0805B044,r0/FFFFFFFF =FFFFFFFF,battle_records:readiness_0805b044(officer)int
+0805B0B4,r0/FFFFFFFF =FFFFFFFF,battle_records:stamina_0805b0b4(officer)int
+0805B0D8,r0/FFFFFFFF =FFFFFFFF,battle_contact:_duel_linked_runtime_b17_average_0805b0d8(officer)int
+0805B180,r0/FFFFFFFF =FFFFFFFF,battle_records:freshest_0805b180(officer)int
+0805B23C,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:rest_0805b23c(officer,amount)"
+0805B298,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:exhaust_0805b298(officer,amount)"
+0805B310,r0/FFFFFFFF =FFFFFFFF,battle_contact:_martial_sum_0805b310(officer)int
+0805B380,r0/FFFFFFFF =FFFFFFFF,battle_contact:_duel_linked_martial_average_0805b380(officer)int
+0805B420,r0/FFFFFFFF =FFFFFFFF,battle_contact:_duel_linked_martial_max_0805b420(officer)int
+0805B4A4,r0/FFFFFFFF =FFFFFFFF,battle_records:hardest_0805b4a4(officer)int
+0805B528,r0/FFFFFFFF =FFFFFFFF,battle_contact:_effective_leadership_u8_0805b528(officer)int
+0805B550,r0/FFFFFFFF =FFFFFFFF,battle_contact:_linked_root_leadership_0805b550(officer)int
+0805B580,r0/FFFFFFFF =FFFFFFFF,battle_contact:_nonroot_leadership_sum_u8_0805b580(officer)int
+0805B670,r0/FFFFFFFF =FFFFFFFF,commands:gba_officer_chain_max_effective_leadership_0805b670(officer)int
+0805B6F8,r0/FFFFFFFF =FFFFFFFF,battle_records:pace_0805b6f8(officer)int
+0805B820,r0/FFFFFFFF =FFFFFFFF,battle_records:fire_arrows_0805b820(officer)int
+0805B84C,r0/FFFFFFFF,battle_records:use_fire_arrow_0805b84c(officer)
+0805B88C,r0/FFFFFFFF r1/FFFFFFFF,"battle_contact:tire_0805b88c(officer,amount)"
+0805B8EC,r0/FFFFFFFF =FFFFFFFF,battle_contact:_effort_0805b8ec(officer)int
+0805B95C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_unit_flags_0805b95c(officer,mask)"
+0805BA08,r0/FFFFFFFF =FFFFFFFF,battle_records:kind_0805ba08(officer)int
+0805BA64,r0/FFFFFFFF =FFFFFFFF,battle_records:horsemen_0805ba64(officer)int
+0805BB6C,r0/FFFFFFFF =FFFFFFFF,battle_records:siege_0805bb6c(officer)int
+0805BBAC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_mark_unit_0805bbac(officer,kind)"
+0805BC24,r0/FFFFFFFF =FFFFFFFF,commands:_gba_unit_mode_0805bc24(officer)int
+0805BC70,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_put_unit_mode_0805bc70(officer,mode)"
+0805BD18,r0/FFFFFFFF =FFFFFFFF,battle_records:side_0805bd18(officer)int
+0805BD98,r0/FFFFFFFF =FFFFFFFF,commands:_gba_on_map_0805bd98(officer)int
+0805BDD0,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_mark_root_0805bdd0(officer,on)"
+0805BE20,r0/FFFFFFFF =FFFFFFFF,battle_records:delegated_0805be20(officer)int
+0805BEA8,r0/FFFFFFFF =FFFFFFFF,battle_records:commander_0805bea8(officer)int
+0805BF08,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:chief_0805bf08(officer,on)"
+0805BF44,r0/FFFFFFFF =FFFFFFFF,battle_records:best_wits_0805bf44(officer)int
+0805BFE8,r0/FFFFFFFF =FFFFFFFF,battle_records:softest_0805bfe8(officer)int
+0805C0DC,r0/FFFFFFFF =FFFFFFFF,battle_records:supplies_0805c0dc(officer)int
+0805C15C,r0/FFFFFFFF =FFFFFFFF,battle_records:ended_0805c15c(officer)int
+0805C194,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_records:spend_0805c194(officer,points)int"
+0805C194a,r0/FFFFFFFF =FFFFFFFF,battle_records:spend_all_0805c194(officer)int
+0805C290,r0/FFFFFFFF =FFFFFFFF,battle_records:confused_0805c290(officer)int
+0805C3F0,r0/FFFFFFFF =FFFFFFFF,battle_records:chained_0805c3f0(officer)int
+0805C470,r0/FFFFFFFF =FFFFFFFF,battle_records:ground_0805c470(officer)int
+0805C598,r0/FFFFFFFF =FFFFFFFF,battle_loop:of_the_main_army_0805c598(officer)int
+0805C5DC,=FFFFFFFF,battle_records:human_0805c5dc()int
+0805C614,r0/FFFFFFFF,battle_records:burning_0805c614(officer)
+0805C68C,=FFFFFFFF,battle_records:apart_0805c68c()int
+0805C71C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_relist_0805c71c(officer,mode)"
+0805C7F0,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_pull_list_0805c7f0(officer,mode)"
+0805C8F0,,battle_player:ruler_name_0805c8f0()
+0805C9A8,r0/FFFFFFFF =FFFFFFFF,battle_contact:_duel_horse_0805c9a8(officer)int
+0805CAA8,r0/FFFFFFFF =FFFFFFFF,battle_ending:can_leave_0805caa8(officer)int
+0805CB4C,r0/FFFFFFFF =FFFFFFFF,battle_records:at_home_0805cb4c(officer)int
+0805CC94,r0/FFFFFFFF,battle_records:fill_fire_arrows_0805cc94(officer)
+0805CD38,r0/FFFFFFFF,commands:_gba_reset_runtime_b_0805cd38(officer)
+0805CEEC,,battle_loop:_battle_stage_root_reset_0805ceec()
+0805CF0C,r0/FFFFFFFF,battle_units:off_the_map_0805cf0c(officer)
+0805D044,r0/FFFFFFFF,commands:_gba_member_leads_0805d044(officer)
+0805D36C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"battle_units:give_troops_0805d36c(giver,taker)int"
+0805D5C8,r0/FFFFFFFF,battle_units:share_troops_0805d5c8(officer)
+0805D8B4,=FFFFFFFF,battle_loop:_battle_ordinary_successor_auto_select_0805d8b4()int
+0805DAC4,r0/FFFFFFFF =FFFFFFFF,battle_units:heir_0805dac4(officer)int
+0805DBA4,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:mode_down_0805dba4(mode,amount)"
+0805DBD0,r0/FFFFFFFF r1/FFFFFFFF,"battle_records:mode_up_0805dbd0(mode,amount)"
+0805DBFC,r0/FFFFFFFF r1/FFFFFFFF,"battle_units:new_chief_0805dbfc(officer,morale)"
+0805DD80,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_units:lead_unit_0805dd80(officer,heir,morale)"
+0805E080,r0/FFFFFFFF r1/FFFFFFFF,"battle_units:into_hands_0805e080(officer,mode)"
+0805E0B4,r0/FFFFFFFF r1/FFFFFFFF,"battle_units:members_taken_0805e0b4(officer,mode)"
+0805E1A4,r0/FFFFFFFF,battle_units:names_0805e1a4(officer)
+0805E280,r0/FFFFFFFF r1/FFFFFFFF,"battle_units:tell_taken_0805e280(officer,mode)"
+0805E2E0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"battle_units:lose_food_0805e2e0(officer,mode,morale)"
+0805E3FC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"battle_units:ruler_taken_0805e3fc(officer,mode,morale,share)"
+0805E6D0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"battle_units:officer_taken_0805e6d0(officer,mode,morale,share)"
+0805E788,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"battle_units:taken_0805e788(officer,mode,morale,share)"
+0805E820,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_troops_home_0805e820(officer,city)"
+0805EA54,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_unit_home_0805ea54(officer,city)"
+0805ECA4,r0/FFFFFFFF r1/FFFFFFFF,"battle_ending:back_to_the_castle_0805eca4(officer,quiet)"
+0805ED5C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_rejoin_0805ed5c(mode,officer)"
+0805ED9C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_unit_lost_0805ed9c(officer,city)"
+0805EED8,r0/FFFFFFFF r1/FFFFFFFF,"battle_units:officer_dies_0805eed8(officer,winner)"
+0805F198,r0/FFFFFFFF r1/FFFFFFFF,"battle_units:killed_0805f198(officer,winner)"
+0805F850,r0/FFFFFFFF,commands:gba_item_record_0805f850(slot)
+0805F8A0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_visit_item_owner_0805f8a0(slot)int
+0805F900,r0/FFFFFFFF =FFFFFFFF,commands:gba_officer_any_item_0805f900(officer_id)int
+0805F9A8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_officer_item_slot_test_0805f9a8(officer_id,slot)int"
+0805F9EC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_claim_slot_0805f9ec(officer,index)"
+0805FAF8,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_item_transfer_0805faf8(item_slot,officer_id)"
+0805FB58,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_hand_over_items_0805fb58(officer,heir)"
+0805FBB8,r0/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_item_candidate_slots_0805fbb8(officer,mark)len"
+0805FC84,r0/FFFFFFFF =FFFFFFFF,commands:_gba_visit_item_kind_0805fc84(slot)int
+0805FE94,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_item_effect_value_0805fe94(item_slot,stat_index)int"
+0805FF2C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_officer_item_effect_scan_0805ff2c(officer_id,stat_index)int"
+0805FFD0,r0/FFFFFFFF,commands:_gba_item_effect_0805ffd0(slot)
+08060060,r0/FFFFFFFF =FFFFFFFF,commands:_gba_info_item_bonus_08060060(officer_id)int
+080607BC,,commands:_gba_policy_net_080607bc()
+080609B0,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_valid_word_080609b0(force_id)int
+080609E4,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_store_ruler_080609e4(force,officer)"
+08060A1C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_ruler_place_08060a1c(force)int
+08060A40,r0/FFFFFFFF =FFFFFFFF,commands:_gba_first_city_08060a40(force)int
+08060A64,r0/FFFFFFFF,commands:_gba_put_first_city_08060a64(force)
+08060A88,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_com_alliance_target_by_id_08060a88(force_id)int
+08060AD8,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_com_attack_target_by_id_08060ad8(force)int
+08060AFC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_attack_target_08060afc(force_id,target)"
+08060B34,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_force_relation_raw_08060b34(source_force_id,target_force_id)int"
+08060B68,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_add_relation_08060b68(source,target,amount)int"
+08060BB4,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_sub_relation_08060bb4(source,target,amount)int"
+08060C44,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_descriptor_target_08060c44(force_id)int
+08060C70,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_joint_target_08060c70(force,target)"
+08060D04,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_descriptor_city_08060d04(force_id)int
+08060D64,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_descriptor_owner_byte_08060d64(force_id)int
+08060EFC,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_runtime_marker_08060efc(force_id)int
+08060F88,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_force_bit_08060f88(force,mask)int"
+08060FC8,r0/FFFFFFFF,commands:_gba_force_flags_08060fc8(force_id)
+08061110,r0/FFFFFFFF =FFFFFFFF,commands:_gba_wandering_city_08061110(force)int
+0806113C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_wandering_city_0806113c(force,city)"
+08061170,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_resource_a_08061170(force_id)int
+08061250,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_resource_b_08061250(force_id)int
+080615D0,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_human_by_id_080615d0(force_id)int
+08061604,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_status_gate_08061604(force_id)int
+08061704,r0/FFFFFFFF =FFFFFFFF,commands:_gba_force_officers_08061704(force)int
+08061738,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_count_officers_in_08061738(force,count)"
+080617A4,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_count_officers_out_080617a4(force,count)"
+0806180C,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_summary_city_count_0806180c(force_id)int
+08061840,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_count_cities_in_08061840(force,count)"
+080618A8,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_count_cities_out_080618a8(force,count)"
+08061940,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_count_soldiers_in_08061940(force,soldiers)"
+080619A0,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_count_soldiers_out_080619a0(force,soldiers)"
+08061A08,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_composite_summary_08061a08(force_id)int
+08061A74,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_sum_add_08061a74(force,amount)"
+08061ADC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_sum_sub_08061adc(force,amount)"
+08061B4C,,commands:_gba_rebuild_force_summary_08061b4c()
+08061D44,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_id_range_gate_08061d44(force_id)int
+08061DA0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_force_alliance_term_08061da0(source_force_id,target_force_id)int"
+08061E00,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_force_alliance_formal_08061e00(source_force_id,target_force_id)int"
+08061E60,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_alliance_tick_08061e60(source,target)int"
+08061F64,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"commands:_gba_set_alliance_08061f64(source,target,months,formal)"
+0806202C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_is_diplomacy_partner_0806202c(mask,force,other)int"
+0806212C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_diplomacy_forces_0806212c(mask,force)len"
+08062234,r0/FFFFFFFF =FFFFFFFF,commands:_gba_list_forces_08062234(mode)len
+08062344,r0/FFFFFFFF =FFFFFFFF,commands:_gba_force_city_08062344(force)int
+080623BC,r0/FFFFFFFF =FFFFFFFF,commands:_gba_open_city_080623bc(force)int
+080623BCa,=FFFFFFFF,commands:_gba_view_open_city_080623bc()city_020101b8
+0806243C,r0/FFFFFFFF,commands:_gba_wander_scan_0806243c(force)
+0806252C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_force_contact_matrix_bit0_0806252c(source_force_id,target_force_id)int"
+0806270C,,commands:_gba_refresh_borders_0806270c()
+080627F8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_force_contact_matrix_bit1_080627f8(source_force_id,target_force_id)int"
+080628BC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_begin_war_080628bc(source,target)"
+080629BC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_end_war_080629bc(source,target)"
+08062ABC,,commands:_gba_rebuild_wars_08062abc()
+08062B94,r0/FFFFFFFF =FFFFFFFF,commands:_gba_all_cities_blocked_08062b94(force)int
+08062BE8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_force_relation_score_08062be8(source_force_id,target_force_id)int"
+08062D18,r0/FFFFFFFF =FFFFFFFF,commands:gba_force_priority_target_08062d18(current_force_id)int
+08062E5C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_priority_foe_08062e5c(force,other)int"
+08062EA0,,commands:_gba_month_step_08062ea0()
+08062F74,,commands:_gba_post_month_08062f74()
+080630BC,r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF s0/FFFFFFFF,"commands:_gba_check_chain_080630bc(kind,owner,city_id,head)"
+0806320C,,commands:_gba_city_fill_0806320c()
+0806357C,,commands:_gba_special_window_0806357c()
+08063630,r0/FFFFFFFF,commands:_gba_city_month_08063630(city_id)
+08063878,r0/FFFFFFFF,commands:_gba_city_follow_08063878(city_id)
+08063AB4,r0/FFFFFFFF,commands:_gba_city_third_08063ab4(city_id)
+08063BE4,r0/FFFFFFFF,commands:_gba_city_disaster_08063be4(city_id)
+08063CF0,,commands:_gba_month_cities_08063cf0()
+08063D5C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_roster_event_08063d5c(force,officer)"
+08063ED8,r0/FFFFFFFF =FFFFFFFF,commands:_gba_roster_scan_08063ed8(officer)len
+08063FF4,,commands:_gba_city_roster_08063ff4()
+080641C4,r0/FFFFFFFF,commands:_gba_wander_move_080641c4(officer)
+08064220,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_mole_return_08064220(officer,kind)"
+080643F0,r0/FFFF,commands:_gba_mole_report_080643f0(officer)
+080644D0,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_mole_tick_080644d0(officer,role)"
+08064644,r0/FFFFFFFF,commands:_gba_timer_tick_08064644(officer)
+080646AC,r0/FFFFFFFF,commands:_gba_captive_tick_080646ac(officer)
+08064704,r0/FFFFFFFF,commands:_gba_wander_loyalty_08064704(officer)
+08064774,,commands:_gba_officer_pass_08064774()
+080649EC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"commands:_gba_relation_drift_080649ec(source,target,rival,base)"
+08064AE4,,commands:_gba_relations_08064ae4()
+08064CD4,,commands:_gba_force_timers_08064cd4()
+08064E80,,commands:_gba_healing_books_08064e80()
+08064F0C,r0/FFFFFFFF,commands:_gba_heir_loyalty_08064f0c(force_id)
+080650C0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_heir_score_080650c0(officer)int
+080651D8,r0/FFFFFFFF,commands:_gba_heir_commands_080651d8(heir)
+0806534C,r0/FF,commands:_gba_heir_0806534c(force_id)
+0806565C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_heirs_0806565c(force_id)len
+080658D4,r0/FFFFFFFF,commands:_gba_force_ends_080658d4(force_id)
+08065A9C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_ruler_dies_08065a9c(officer,settled)"
+08065C78,r0/FFFFFFFF =FFFFFFFF,commands:_gba_death_due_08065c78(officer)int
+08065D48,r0/FFFFFFFF,commands:_gba_ask_governor_08065d48(city_id)
+08065E54,r0/FFFFFFFF,commands:_gba_pick_governor_08065e54(city_id)
+08066010,r0/FFFFFFFF,commands:_gba_officer_dies_08066010(officer)
+0806632C,,commands:_gba_deaths_0806632c()
+080664E8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_rebel_join_080664e8(force_id,officer,loyalty)"
+080665C0,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_rebel_relations_080665c0(old,new)"
+08066680,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_declare_independence_08066680(city_id,governor)"
+08066944,,commands:_gba_independence_scan_08066944()
+08066BBC,,commands:_gba_shuffle_08066bbc()
+08066C54,=FFFFFFFF,commands:_gba_independence_08066c54()int
+08066D8C,r0/FFFFFFFF,commands:_gba_defection_fight_08066d8c(rebel)
+08067474,=FFFFFFFF,commands:_gba_defection_scan_08067474()len
+080675AC,,commands:_gba_defection_080675ac()
+08067614,=FFFFFFFF,commands:_gba_loyalty_unrest_08067614()int
+0806776C,r0/FFFFFFFF,commands:_gba_revolt_city_0806776c(city)
+080678E8,,commands:_gba_revolts_080678e8()
+080679E0,=FFFFFFFF,commands:_gba_illness_scan_080679e0()int
+08067C40,r0/FFFFFFFF,commands:_gba_illness_notice_08067c40(officer)
+08067D28,,commands:_gba_illness_08067d28()
+08067D98,,commands:_gba_epidemic_clear_08067d98()
+08067EF8,r0/FFFFFFFF,commands:_gba_epidemic_city_08067ef8(city_id)
+08068048,r0/FFFFFFFF,commands:_gba_epidemic_notice_08068048(city_id)
+080680C8,,commands:_gba_epidemic_spread_080680c8()
+080681C8,,commands:_gba_epidemic_initial_080681c8()
+08068370,,commands:_gba_epidemic_08068370()
+08068430,r0/FFFFFFFF,commands:_gba_locust_city_08068430(city_id)
+0806851C,r0/FFFFFFFF,commands:_gba_locust_notice_0806851c(city_id)
+08068588,,commands:_gba_locust_spread_08068588()
+08068658,,commands:_gba_locust_initial_08068658()
+080687FC,,commands:_gba_locust_080687fc()
+08068850,r0/FFFFFFFF,commands:_gba_typhoon_city_08068850(city_id)
+08068A10,,commands:_gba_typhoon_route_08068a10()
+08068B30,,commands:_gba_typhoon_08068b30()
+08068D0C,r0/FFFFFFFF,commands:_gba_flood_city_08068d0c(city_id)
+08068F6C,,commands:_gba_flood_08068f6c()
+08069000,,commands:_gba_bumper_harvest_08069000()
+080691B0,,commands:_gba_poor_harvest_080691b0()
+080692FC,,commands:_gba_disaster_clear_080692fc()
+080694B4,r0/FFFFFFFF,commands:_gba_volunteers_join_080694b4(city_id)
+080695C8,,commands:_gba_volunteers_080695c8()
+08069644,,commands:_gba_autumn_food_08069644()
+080699F8,,commands:_gba_special_relation_080699f8()
+08069A9C,,commands:_gba_month_event_08069a9c()
+08069AF4,,commands:_gba_january_scan_08069af4()
+08069E2C,,commands:_gba_january_population_08069e2c()
+08069E94,,commands:_gba_january_officers_08069e94()
+08069F28,r0/FFFFFFFF,commands:_gba_place_free_08069f28(officer)
+08069F8C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_insert_activated_08069f8c(officer,beside)"
+0806A144,r0/FFFFFFFF,commands:_gba_randomize_0806a144(officer)
+0806A1E8,r0/FFFFFFFF,commands:_gba_registered_grown_0806a1e8(officer)
+0806A47C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_place_scheduled_0806a47c(officer)int
+0806A790,,commands:_gba_january_gate_0806a790()
+0806A920,,commands:_gba_january_service_loyalty_0806a920()
+0806A9D4,,commands:_gba_january_loyalty_0806a9d4()
+0806AA30,,commands:_gba_january_0806aa30()
+0806AB30,=FFFFFFFF,registered_officers:_is_hero_0806ab30()int
+0806AC84,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_u16_min_0806ac84(lhs,rhs)int"
+0806ACB8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_u16_max_0806acb8(lhs,rhs)int"
+0806AF04,r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_marker_fill_0806af04(count,value)"
+0806D138,,commands:_gba_turn_banner_0806d138()
+0806D2F0,r0/FFFFFFFF,commands:_gba_scroll_view_0806d2f0(direction)
+0806DB40,,commands:_gba_turn_banner_0806db40()
+0806DC00,,commands:_gba_ui_flag_0806dc00()
+0806DD78,r0/FFFFFFFF,commands:_gba_pan_0806dd78(city)
+08070B9C,=FFFFFFFF,commands:_gba_human_force_scan_08070b9c()int
+08070BF8,r0/FFFFFFFF =FFFFFFFF,commands:_gba_realm_flag_08070bf8(mask)int
+08070CE4,=FFFFFFFF,commands:_gba_global_climate_08070ce4()int
+08070F40,=FFFFFFFF,commands:_gba_level_half_08070f40()int
+08070FB0,r0/FFFFFFFF =FFFFFFFF,commands:gba_isqrt_08070fb0(value)int
+0807104C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_mul_div_floor_0807104c(value,factor,divisor)int"
+080710A0,r0/FFFFFFFF r1/FFFFFFFF =FF,"commands:gba_ratio100_080710a0(value,percent)int"
+080710D8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"commands:_gba_interp_080710d8(saved,remain,target,index)int"
+08071148,r1/FFFFFFFF r2/FFFFFFFF =FF,"commands:gba_u16_capped_add_to_ptr_08071148(addend,cap)int"
+08071194,r1/FFFFFFFF =FF,commands:gba_u16_capped_subtract_08071194(amount)int
+080711D4,r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_capped_byte_080711d4(amount,limit)int"
+08071238,r1/FFFFFFFF =FFFFFFFF,commands:_gba_floor_byte_08071238(amount)int
+08071278,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_banner_ratio_08071278(lhs,rhs)int"
+08071354,r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_masked_store_08071354(value,mask)"
+080713A8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_masked_value_080713a8(value,mask)int"
+08071414,r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_insert_masked_half_08071414(value,mask)"
+08071468,r0/FFFFFFFF =FFFFFFFF,commands:_gba_chance_08071468(chance)int
+08071500,r0/FFFFFFFF,rom_rng:next_08071500(limit)
+08071500a,r0/FFFFFFFF =FFFFFFFF,commands:_gba_rng_advance_08071500(count)int
+08071544,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_u16_saturating_add_08071544(lhs,rhs)int"
+08071590,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_positive_delta_08071590(lhs,rhs)int"
+0807171C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_auto_losses_0807171c(defense,attack)"
+080718A0,,commands:_gba_ring_troops_080718a0()
+080719D8,r0/FFFFFFFF =FFFFFFFF,commands:_gba_ring_power_080719d8(mode)int
+08071E84,=FFFFFFFF,commands:_gba_auto_rounds_08071e84()int
+080721E8,r0/FFFFFFFF =FFFFFFFF,commands:_gba_escapes_080721e8(officer)int
+08072340,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_ring_flees_08072340(mode,winner)"
+080726BC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_auto_battle_080726bc(raid,last_fight)"
+08072784,,commands:_gba_info_command_08072784()
+080727C8,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_delegate_apply_080727c8(city_id,delegated)"
+08072918,r1/FFFFFFFF,commands:_gba_subject_cities_08072918(mode)
+08072CA4,,commands:_gba_ruler_delegate_08072ca4()
+08072E14,r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_office_words_08072e14(officer_id,message)"
+08072EF8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_rewrite_office_cache_08072ef8(city,officer,role)"
+08072FB8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_best_office_08072fb8(city,role)int"
+080730C8,r0/FFFFFFFF,commands:_gba_refill_office_cache_080730c8(city)
+0807313C,r0/FFFFFFFF,commands:_gba_ruler_tantou_0807313c(city_id)
+080733F4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_may_govern_080733f4(officer)int
+08073460,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_appoint_candidates_08073460(city,role)int"
+08073B78,,commands:_gba_ruler_appoint_08073b78()
+08073CC4,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_mole_home_08073cc4(city,officer)"
+080741D8,,commands:_gba_resign_apply_080741d8()
+080743D8,,commands:_gba_fire_apply_080743d8()
+08074588,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_confiscate_core_08074588(officer_id,item_slot,force_id)result_08074588"
+08074884,,commands:_gba_ruler_disposal_08074884()
+08074970,,commands:_gba_wander_release_cities_08074970()
+08074A48,,commands:_gba_wander_apply_08074a48()
+08074C78,,commands:_gba_ruler_wander_08074c78()
+08074D30,r0/FFFFFFFF,commands:_gba_ruler_dispatch_08074d30(command)
+08074D88,r1/FFFFFFFF,system_menu:_setting_08074d88(row)
+08074DE4,=FFFFFFFF,system_menu:wait_08074de4()int
+08074E48,=FFFFFFFF,system_menu:_city_at_war_08074e48()int
+08074E90,=FFFFFFFF,system_menu:war_08074e90()int
+08074F90,r0/FFFFFFFF,system_menu:_leaves_08074f90(force)
+08075010,=FFFFFFFF,system_menu:end_08075010()int
+08075124,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"cartridge_save:_battle_name_08075124(field,terrain,city)"
+08075214,,cartridge_save:collect_08075214()
+08075540,=FFFFFFFF,cartridge_save:read_people_08075540()int
+080755CC,,cartridge_save:restore_080755cc()
+080757EC,=FFFFFFFF,system_menu:read_080757ec()int
+08075C5C,,system_menu:card_08075c5c()
+08075DD8,=FFFFFFFF,system_menu:save_08075dd8()int
+08075F0C,=FFFFFFFF,system_menu:load_08075f0c()int
+080760B4,=FFFFFFFF,system_menu:load_080760b4()int
+080760F8,r0/FFFFFFFF =FFFFFFFF,commands:_gba_system_menu_080760f8(row)result_080760f8 system_menu:menu_080760f8(row)int
+08076358,r0/FFFFFFFF,commands:_gba_message_kana_08076358(byte)
+0807649C,r0/FFFFFFFF,commands:_gba_war_confirm_bank_0807649c(message_id)
+08076560,r0/FFFFFFFF =FFFFFFFF,commands:_gba_message_force_soldiers_08076560(force_id)int
+080765CC,=FFFFFFFF,commands:_gba_war_confirm_read_arg_080765cc()int
+08076630,r0/FFFFFFFF =FFFFFFFF,commands:_gba_message_city_08076630(index)int
+08076824,r0/FFFFFFFF =FFFFFFFF,commands:_gba_message_number_08076824(first)int
+080768C8,=FFFFFFFF,commands:_gba_message_primary_080768c8()int
+08076BE0,=FFFFFFFF,commands:_gba_message_value_08076be0()int
+08076CE8,=FFFFFFFF,commands:_gba_war_confirm_compare_08076ce8()int
+08076DEC,=FFFFFFFF,commands:_gba_war_confirm_condition_08076dec()int
+08076E78,=FFFFFFFF,commands:_gba_message_pair_08076e78()int
+08076EB8,,commands:_gba_message_skip_08076eb8()
+080771F0,r0/FFFFFFFF,commands:_gba_message_bytes_080771f0(message_id) commands:_gba_message_text_080771f0(message_id)
+0807732C,r0/FFFFFFFF,commands:_GbaCouncil0808f630.sentence_0807732c(message_id) commands:_gba_visit_say_0807732c(message_id)
+080776F8,,commands:_gba_city_policy_officer_candidates_080776f8()
+080777DC,r1/FFFFFFFF =FFFFFFFF,commands:_gba_city_policy_dirty_080777dc(domain)int
+08077ACC,r0/FFFFFFFF,commands:_gba_city_policy_close_08077acc(mode)
+08077C38,r0/FFFFFFFF,commands:_gba_city_policy_invest_08077c38(domain)
+08077D5C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_city_policy_officer_08077d5c(domain,slot)"
+0807812C,,commands:_gba_city_policy_editor_0807812c() game_loop:_city_policy_0807812c()
+0807822C,r0/FFFFFFFF,commands:_gba_city_policy_load_0807822c(city_id)
+0807A4AC,,commands:_gba_epilogues_0807a4ac()
+0807A4E4,,commands:_gba_unified_0807a4e4()
+0807B46C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"month_events:_present_0807b46c(key,city)int"
+0807B618,=FFFFFFFF,month_events:_mother_0807b618()int
+0807B74C,=FFFFFFFF,month_events:_letter_0807b74c()int
+0807B774,,month_events:_xu_leaves_0807b774()
+0807B7BC,,month_events:_xu_shu_0807b7bc()
+0807C3F8,=FFFFFFFF,month_events:_visits_open_0807c3f8()int
+0807C5A0,,month_events:_first_visit_0807c5a0()
+0807C6AC,,month_events:_second_visit_0807c6ac()
+0807C7AC,,month_events:_third_visit_0807c7ac()
+0807D34C,,month_events:_dong_dies_0807d34c()
+0807D4D8,=FFFFFFFF,month_events:_court_0807d4d8()int
+0807D9C4,,month_events:_emperor_stays_0807d9c4()
+0807DBB4,,month_events:_seal_is_given_0807dbb4()
+0807DC68,,month_events:_liu_bei_0807dc68()
+0807DCF8,,month_events:_diao_chan_0807dcf8()
+0807DDE4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"month_events:_emperor_near_0807dde4(ruler,count)int"
+0807DE8C,,month_events:_emperor_0807de8c()
+0807E174,,month_events:_answers_0807e174()
+0807E714,r0/FFFFFFFF,month_events:_dong_answers_0807e714(yuan_joins)
+0807E8C8,r0/FFFFFFFF,month_events:_pacts_0807e8c8(yuan_joins)
+0807EC20,,month_events:_league_0807ec20()
+0807EF60,,month_events:_coalition_0807ef60()
+0807F038,r0/FFFFFFFF,battle_scene:battle_month_0807f038(city)
+0807F0E4,,commands:_gba_city_mark_0807f0e4()
+0807F1A4,r0/FF,battle_scene:battle_0807f1a4(word)
+0807F5F0,=FFFFFFFF,battle_contact:_consume_presenter_wait_0807f5f0()int
+0807F6FC,r0/FFFFFFFF,commands:_gba_delay_0807f6fc(count)
+0807F768,r0/FFFFFFFF,commands:_gba_result_delay_0807f768(count)
+0807F7A0,,commands:_gba_key_press_0807f7a0()
+08080D7C,r0/FFFFFFFF =FFFFFFFF,registered_officers:_skill_bit_08080d7c(skill)int
+08080DE8,=FFFFFFFF,registered_officers:_held_08080de8()int
+08081008,r0/FFFFFFFF r1/FFFFFFFF =FF,"registered_officers:_high_skill_08081008(ruler,skills)int"
+080810E0,r0/FFFFFFFF =FFFFFFFF,registered_officers:_skills_080810e0(ruler)int
+080840D8,,registered_officers:_keep_records_080840d8()
+0808428C,,commands:_gba_load_registered_people_0808428c()
+0808458C,,registered_officers:registered_officers_0808458c()
+08086C8C,,commands:gba_crown_emperors_08086c8c()
+08086D6C,,scenario_data:load_scenario_08086d6c()
+08086F20,,new_game:_choose_scenario_08086f20()
+08088444,,new_game:_row_name_08088444()
+08088B0C,=FFFFFFFF,new_game:_choose_rulers_08088b0c()int
+08088B7C,,new_game:_apply_options_08088b7c()
+08088C70,,new_game:_choose_options_08088c70()
+08088CA8,r0/FFFFFFFF r1/FFFFFFFF,"new_game:_furnish_city_08088ca8(city,ruler)"
+080891E8,,commands:gba_count_registered_officers_080891e8()
+0808924C,,commands:gba_registered_officers_appear_0808924c()
+08089328,,commands:gba_status_clear_08089328()
+0808937C,,scenario_data:apply_gba_scenario_random_setup_0808937c()
+08089820,,new_game:new_game_08089820()
+08089AD8,,scenario_data:title_global_08089ad8()
+08089C3C,,cartridge_save:title_08089c3c()
+08089D98,,system_menu:title_rows_08089d98()
+0808A084,,new_game:_agrees_0808a084()
+0808A560,r0/FFFFFFFF,new_game:_agrees_0808a560(force)
+0808A8A0,r3/FFFFFFFF s0/FFFFFFFF =FFFFFFFF,"registered_officers:choose_0808a8a0(can_leave,start)int"
+0808AB1C,,commands:_gba_spoils_0808ab1c()
+0808ACD4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_pick_city_0808acd4(officer_id,half)result_0808acd4"
+0808AE54,=FFFFFFFF,commands:_gba_fallback_city_0808ae54()int
+0808B020,r0/FFFFFFFF,commands:_gba_unit_melts_0808b020(officer)
+0808B064,r0/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_goes_home_0808b064(officer,resident)int"
+0808B19C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_ring_home_0808b19c(mode,active)first"
+0808B2C4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_allies_leave_0808b2c4(mode)int
+0808B43C,,commands:_gba_winner_enters_0808b43c()
+0808B6CC,=FFFFFFFF,commands:_gba_sort_out_0808b6cc()int
+0808B7C4,,commands:_gba_garrison_taken_0808b7c4()
+0808B864,,commands:_gba_result_line_0808b864()
+0808BA3C,r0/FFFFFFFF,commands:_gba_treasures_seized_0808ba3c(officer)
+0808BB48,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_joins_captor_0808bb48(officer,mode)"
+0808BBDC,r0/FFFFFFFF,commands:_gba_let_go_0808bbdc(officer)
+0808BC2C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_locked_up_0808bc2c(officer,mode)"
+0808BD3C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_would_serve_0808bd3c(officer)int
+0808BEEC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"commands:_gba_prisoner_line_0808beec(officer,captor,choice,agrees)"
+0808C190,r1/FFFFFFFF =FFFFFFFF,commands:_gba_prisoner_asked_0808c190(officer)int
+0808C2C4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_prisoner_fate_0808c2c4(officer)int
+0808C4FC,,commands:_gba_helpers_disband_0808c4fc()
+0808C62C,=FFFFFFFF,commands:_gba_force_lives_on_0808c62c()int
+0808C798,r0/FFFFFFFF,commands:_gba_ruler_beheaded_0808c798(officer)
+0808C804,r0/FFFFFFFF,commands:_gba_ruler_wanders_0808c804(officer)
+0808C8B0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_ruler_freed_0808c8b0(officer)int
+0808CA00,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_ruler_fate_0808ca00(mode,captor,officer)int"
+0808CCEC,,commands:_gba_taken_list_0808ccec()
+0808CD5C,,commands:_gba_prisoners_0808cd5c()
+0808D2DC,r2/FFFFFFFF s0/FFFFFFFF =FFFFFFFF,"commands:_gba_promise_paid_0808d2dc(ally,human)int"
+0808D6B8,r0/FFFFFFFF,commands:_gba_ally_thanked_0808d6b8(units)
+0808DA40,,commands:_gba_battle_result_0808da40()
+0808DB50,,commands:_gba_after_battle_0808db50()
+0808DD44,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_council_proposer_0808dd44(city,alliance)int"
+0808DE88,r2/FFFFFFFF =FFFFFFFF,commands:_gba_council_seats_0808df64.seat_0808de88(selector)int
+0808DF64,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_council_seats_0808df64(city,proposer)"
+0808E14C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_council_other_0808e14c(actor)int
+0808E2AC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_council_target_0808e2ac(force,target)int"
+0808E2F0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_council_open_0808e2f0(actor)int
+0808E848,r0/FFFFFFFF =FFFFFFFF,commands:_GbaCouncil0808f630.view_0808e848(officer)int
+0808E94C,r0/FFFFFFFF,commands:_GbaCouncil0808f630.opinion_0808e94c(seat)
+0808EE58,=FFFFFFFF,commands:_gba_council_debate_0808ee58()int
+0808EEF4,=FFFFFFFF,commands:_gba_council_proposal_0808eef4()int
+0808F064,,commands:_gba_council_envoy_0808f064()
+0808F100,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_council_sources_0808f100(force,target_city)len"
+0808F1D8,,commands:_gba_council_launch_0808f1d8()
+0808F630,=FFFFFFFF,commands:_gba_council_0808f630()int
+080906F0,,registered_officers:_choice_080906f0()
+08090850,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_visit_generic_h0_08090850(city_id,officer_id)"
+0809091C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_visit_generic_h1_0809091c(city_id,officer_id)"
+080909B0,r1/FFFFFFFF =FFFFFFFF,commands:_gba_visit_generic_find_080909b0(ability)int
+08090A0C,r0/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_visit_generic_search_08090a0c(city_id,flag)first"
+08090B1C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_visit_generic_h23_08090b1c(city_id,officer_id)"
+08090C44,r0/FFFFFFFF =FFFFFFFF,commands:_gba_visit_generic_score_08090c44(officer_id)int
+08090CC0,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_visit_generic_h4_08090cc0(city_id,officer_id)"
+08090D18,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_visit_generic_h5_08090d18(city_id,officer_id)"
+08090EB4,=FFFFFFFF,commands:_gba_visit_generic_flag_city_08090eb4()int
+08090F04,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_visit_generic_h6_08090f04(city_id,officer_id)"
+08090FDC,r0/FFFFFFFF,commands:_gba_visit_generic_h7_08090fdc(city_id)
+08091160,r0/FFFFFFFF,commands:_gba_visitor_says_08091160(mode)
+08091250,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_sage_meeting_08091250(city,ruler,index) commands:_gba_visit_generic_08091250(city_id,officer_id,mode)"
+080912CC,,commands:_gba_sages_080912cc()
+08091DD8,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_info_city_page_08091dd8(city_id,page)"
+0809238C,r0/FFFFFFFF,commands:_gba_city_goods_panel_0809238c(city)
+08092564,r0/FFFFFFFF =FFFFFFFF,commands:_gba_move_apply_08092564(run.city)int
+0809280C,,commands:_gba_move_command_0809280c() commands:_gba_move_open_0809280c() commands:_gba_move_step_0809280c()
+08092C6C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_transport_apply_08092c6c(target,officer)"
+08092D8C,,commands:_gba_transport_command_08092d8c() commands:_gba_transport_open_08092d8c() commands:_gba_transport_step_08092d8c()
+080930C0,r0/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"commands:_gba_war_attack_080930c0(force,src,dst)"
+080932F0,r0/FFFFFFFF r3/FFFFFFFF,"commands:_gba_relief_notice_080932f0(force,dst)"
+08093388,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF s0/FFFFFFFF s1/FFFFFFFF s2/FFFFFFFF,"war_command:launch_08093388(src,dst,leader,gold,food,catapults,rams)"
+08093C08,=FFFFFFFF,war_command:war_command_08093c08()int
+08093C08a,,commands:_gba_war_command_08093c08()
+080942D4,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"commands:_gba_conscript_apply_080942d4(city,officer,amount,most)"
+0809448C,r0/FFFFFFFF,commands:_gba_conscript_panel_0809448c(city_id)
+08094618,,commands:_gba_conscript_command_08094618()
+080947F4,r0/FFFFFFFF r3/FFFFFFFF,"commands:_gba_delegate_apply_080947f4(city,months)"
+08094864,r0/FFFFFFFF,commands:_gba_train_panel_08094864(city_id)
+08094968,,commands:_gba_train_command_08094968()
+08094B10,r0/FFFFFFFF,commands:_gba_manufacture_panel_08094b10(city_id)
+08094E50,,commands:_gba_manufacture_cancel_08094e50() commands:_gba_manufacture_command_08094e50()
+080953B8,r0/FFFFFFFF,commands:_gba_spy_body_080953b8(officer_id) commands:_gba_spy_cancel_080953b8(officer_id)
+08095474,,commands:_gba_spy_command_08095474()
+08095518,r0/FFFFFFFF,commands:_gba_military_dispatch_08095518(command)
+080955A4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_city_has_payload_080955a4(city)int
+08095664,r0/FFFFFFFF,commands:_gba_transfer_apply_08095664(source) commands:_gba_transfer_apply_source_only_08095664(source)
+08095734,r0/FFFFFFFF,commands:_gba_transfer_apply_dest_only_08095734(target)
+08095880,,commands:_gba_clear_talk_08095880() commands:gba_manual_diplomacy_reset_scratch_08095880_0809fe40()
+080959E8,r0/FFFFFFFF,commands:_gba_transfer_packet_max_080959e8(target)
+08095D48,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_transfer_packet_input_08095d48(target_city,mode)"
+08096240,r0/FFFFFFFF,commands:_gba_transport_scale_08096240(percent)
+0809637C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_delegate_best_0809637c(city)int
+08096488,r0/FFFFFFFF =FFFFFFFF,commands:_gba_delegate_08096488(city)int
+08096624,r0/FFFFFFFF =FFFFFFFF,commands:_gba_war_targets_08096624(city)count_08096624
+08096678,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_break_by_attack_08096678(force,foe)int"
+08096738,r0/FFFFFFFF =FFFFFFFF,commands:gba_war_com_active_candidate_officers_08096738(city.id)len
+0809686C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF s0/FFFFFFFF s1/FFFFFFFF =FFFFFFFF,"commands:gba_war_attack_notice_cities_0809686c(force,skipped,city,by_treaty,own)len"
+080969F0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF s0/FFFFFFFF s1/FFFFFFFF s2/FFFFFFFF,"commands:_gba_march_080969f0(src,dst,primary,gold,food,catapult,ram)"
+080971F4,r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF s0/FFFFFFFF s1/FFFFFFFF,"commands:gba_war_packet_build_080971f4(city,mode,officers,units,relief)"
+080976C4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_war_reinforcement_half_080976c4(force_byte,city.id)int"
+08097734,r0/FFFFFFFF,commands:_gba_war_packet_officers_leave_08097734(city.id)
+080978CC,r0/FFFFFFFF =FFFFFFFF,commands:_gba_player_partner_city_080978cc(dst)int
+08097AD4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_player_partner_08097ad4(partner,dst)int"
+08097C34,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_partner_answer_08097c34(partner,dst)int"
+08097CA0,r2/FFFFFFFF =FFFFFFFF,commands:_gba_player_joint_army_08097ca0(dst)int
+08097EA0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_war_attack_notice_08097ea0(src_force_id,src_city_id,dst_city_id)int"
+08097F98,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_ally_answer_08097f98(city,dst)int"
+080981C4,r1/FFFFFFFF =FFFFFFFF,commands:_gba_player_calls_ally_080981c4(city)int
+08098428,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_com_reinforcement_notice_08098428(force_id,city_id)int"
+08098568,r2/FFFFFFFF =FFFFFFFF,commands:_gba_player_relief_08098568(dst)int
+08098764,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"commands:gba_war_same_force_relief_08098764(owner,src_city,dst_city,src_force)int"
+08098880,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_player_defends_08098880(city,attacker,src)int"
+08098AEC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_war_defense_08098aec(dst_city,src_force,src_city)int"
+08098B84,r0/FFFFFFFF =FFFFFFFF,commands:_gba_may_conscript_08098b84(city)int
+08098CD0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_may_train_08098cd0(city)int
+08098D68,r0/FFFFFFFF =FFFFFFFF,commands:_gba_may_manufacture_08098d68(city)int
+08098E2C,r0/FFFFFFFF,commands:_gba_search_body_08098e2c(officer_id)
+08098EE4,,commands:_gba_search_command_08098ee4()
+08098F94,,commands:_gba_recruit_empty_08098f94()
+08098FC0,,commands:_gba_recruit_command_08098fc0() commands:_gba_recruit_open_08098fc0() commands:_gba_recruit_step_08098fc0()
+08099340,r1/FFFFFFFF,commands:_gba_reward_gold_08099340(selected_count)
+080995B4,,commands:_gba_reward_item_080995b4()
+0809989C,,commands:_gba_reward_clear_0809989c() commands:_gba_reward_command_0809989c()
+08099B8C,,commands:_gba_alms_command_08099b8c()
+08099ED8,r0/FFFFFFFF,commands:_gba_personnel_dispatch_08099ed8(command)
+08099F5C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF s0/FFFFFFFF =FFFFFFFF,"commands:_gba_score_08099f5c(actor_id,target_id,mode,path_flag,context_bonus)int"
+0809A398,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_hard_fail_0809a398(actor_id,target_id,path_flag)int"
+0809A560,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF s0/FFFFFFFF =FFFFFFFF,"commands:_gba_recruit_resolve_0809a560(officer,target,mode,abroad,gold)int"
+0809A700,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_recruit_attitude_0809a700(officer,target)int"
+0809A878,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF s0/FFFFFFFF,"commands:_gba_recruit_presenter_0809a878(actor_id,target_id,mode,result,extra)"
+0809AB74,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_recruit_fail_special_0809ab74(actor_id,target_id)int"
+0809ACA0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_recruit_tail_0809aca0(old_city,officer_id,new_city)"
+0809B03C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_foreign_recruit_apply_0809b03c(run.city,base.actor_080af800)"
+0809B378,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_local_recruit_apply_0809b378(run.city,base.actor_080af800)"
+0809B494,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"roving:won_over_0809b494(force,officer)int"
+0809B6D0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_reward_candidates_0809b6d0(city)len
+0809B844,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_auto_diplomacy_officer_stat_blend_0809b844(officer_id,include_third)int"
+0809B9FC,=FFFFFFFF,commands:gba_auto_diplomacy_result_precheck_b_mode5_0809b9fc()int
+0809BB38,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_auto_diplomacy_result_precheck_b_0809bb38(source,target,command)int"
+0809BDE4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_auto_diplomacy_resource_precheck_0809bde4(source_force_id,city_id)int"
+0809BEE8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_auto_diplomacy_result_precheck_a_0809bee8(source,target,command)int"
+0809C08C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"commands:gba_auto_diplomacy_result_precheck_c_0809c08c(source,target,command,turn)int"
+0809C488,r0/FFFFFFFF =FFFFFFFF,commands:gba_auto_diplomacy_result_check_0809c488(slot)int
+0809C770,r0/FFFFFFFF r1/FFFFFFFF,"commands:gba_diplomacy_optional_result_message_0809c770(command,turn)"
+0809C860,r0/FFFFFFFF =FFFFFFFF,commands:gba_diplomacy_ordinary_result_code_0809c860(turn)int
+0809CB98,r0/FFFFFFFF =FFFFFFFF,commands:_gba_player_reply_0809cb98(turn)int
+0809CDF8,,commands:_gba_aid_judged_0809cdf8()
+0809CE94,r0/FFFFFFFF =FFFFFFFF,commands:gba_diplomacy_result_code_selector_0809ce94(turn)int
+0809CFB4,r0/FFFFFFFF r1/FFFFFFFF,"commands:gba_diplomacy_result_message_id_0809cfb4(result,own_terms)"
+0809D050,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_diplomacy_result_retry_selector_0809d050(result,turn)int"
+0809D138,r0/FFFFFFFF =FFFFFFFF,commands:gba_diplomacy_result_is_open_0809d138(result_code)int
+0809D168,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"commands:_gba_diplomacy_payload_0809d168(choice,amount,current_city,target_city)"
+0809D360,r0/FFFFFFFF,commands:_gba_diplomacy_success_payload_0809d360(mode_flag)
+0809D360a,,commands:_gba_talk_settle_0809d360()
+0809D490,,commands:_gba_diplomacy_exchange_0809d490()
+0809D8F4,r1/FFFFFFFF,commands:_gba_diplomacy_city_resources_0809d8f4(city_id)
+0809DA84,,commands:_gba_diplomacy_envoy_0809da84()
+0809DCCC,,commands:_gba_diplomacy_core_0809dccc() commands:_gba_diplomacy_result_message_args_0809dccc()
+0809DCCCa,=FFFFFFFF,commands:_gba_talk_with_player_0809dccc()int
+0809DF28,r0/FFFFFFFF,commands:_gba_diplomacy_empty_0809df28(index)
+0809DF74,r0/FFFFFFFF,commands:_gba_alliance_years_0809df74(agreed)
+0809DF74a,,commands:_gba_alliance_result_0809df74()
+0809E0E0,,commands:_gba_joint_stage1_0809e0e0()
+0809E1A8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_joint_partners_0809e1a8(force,city)len"
+0809E308,r0/FFFFFFFF =FFFFFFFF,commands:_gba_joint_city_list_0809e308(current)len
+0809E40C,,commands:_gba_joint_stage2_0809e40c()
+0809E578,,commands:_gba_joint_result_0809e578()
+0809E5F4,,commands:_gba_joint_command_0809e5f4()
+0809E63C,=FFFFFFFF,commands:_gba_present_result_0809e63c()result_0809f71c
+0809E6D4,,commands:_gba_present_command_0809e6d4()
+0809E87C,=FFFFFFFF,commands:_gba_recommend_result_0809e87c()result_0809f71c
+0809E9DC,,commands:_gba_recommend_command_0809e9dc()
+0809EA88,,commands:_gba_break_command_0809ea88()
+0809EBB8,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_prisoners_0809ebb8(city,owner)len"
+0809EC70,r0/FFFFFFFF =FFFFFFFF,commands:_gba_prisoner_forces_0809ec70(force)int
+0809EDC0,,commands:_gba_prisoner_core_0809edc0()
+0809EDC0a,=FFFFFFFF,commands:_gba_prisoner_result_0809edc0()result_0809d490
+0809F2A4,,commands:_gba_diplomacy_prisoner_0809f2a4()
+0809F36C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_request_cities_0809f36c(current,tribe)len"
+0809F488,,commands:_gba_request_apply_0809f488()
+0809F488a,=FFFFFFFF,commands:_gba_request_result_0809f488()result_0809f71c
+0809F590,,commands:_gba_request_command_0809f590()
+0809F71C,r0/FFFFFFFF,commands:_gba_diplomacy_dispatch_0809f71c(command)
+0809F71Ca,,commands:_gba_diplomacy_listed_command_0809f71c()
+0809F7F4,r0/FFFFFFFF,commands:_gba_force_clear_targets_0809f7f4(force)
+0809F850,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"commands:_gba_break_penalty_0809f850(force,foe,percent,by_percent)"
+0809FAF4,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_break_alliance_0809faf4(force,foe,told)"
+0809FC28,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_drop_attack_target_0809fc28(force_id,target)"
+0809FC68,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"commands:gba_alliance_apply_0809fc68(source,target,years,formal)"
+0809FCF0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_present_item_check_0809fcf0(kind,amount,city)int"
+080A02C0,r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_diplomacy_selector_080a02c0(command,arg2)"
+080A0560,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_annex_080a0560(target,current)"
+080A0798,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"commands:_gba_joint_apply_descriptor_080a0798(force,partner,city,joint)"
+080A0830,r0/FFFFFFFF,commands:_gba_force_clear_descriptor_080a0830(force)
+080A0888,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_auto_diplomacy_mode3_value_helper_080a0888(target_force_id,source_city_id)int"
+080A095C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_auto_diplomacy_result_precheck_c_mode3_080a095c(asked,envoy_force)int"
+080A0C08,,commands:_gba_diplomacy_envoy_080a0c08()
+080A0C98,r0/FFFFFFFF =FFFFFFFF,commands:gba_auto_diplomacy_result_setup_080a0c98(command)int
+080A0F84,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_present_payload_value_helper_080a0f84(kind,amount,slot)int"
+080A10DC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF =FFFFFFFF,"commands:gba_auto_diplomacy_result_value_helper_080a10dc(city,kind,value,whole)int"
+080A12B4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_diplomacy_bargain_080a12b4(progress.result)int
+080A140C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_auto_diplomacy_payload_selector_080a140c(turn,slot)int"
+080A1854,,commands:_gba_domestic_command_080a1854()
+080A1AB8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_merchant_quota_gate_080a1ab8(quota,name_index,verb_index)result_080a1ab8"
+080A1B2C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_merchant_qty_080a1b2c(maximum,name_index,verb_index)"
+080A1B9C,,commands:_gba_merchant_sell_080a1b9c()
+080A1E5C,,commands:_gba_merchant_buy_080a1e5c()
+080A2170,r0/FFFFFFFF,commands:_gba_merchant_weapon_080a2170(strong)
+080A255C,,commands:_gba_merchant_horse_080a255c()
+080A281C,r0/FFFFFFFF,commands:_gba_merchant_dispatch_080a281c(command)
+080A29C8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_scheme_margin_080a29c8(attack,defense,support)int"
+080A2A5C,=FFFFFFFF,schemes:_asks_city_080a2a5c()int
+080A2B14,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_adviser_asks_080a2b14(kind,percent,city)int"
+080A2C84,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_scheme_reply_080a2c84(message,officer,target)"
+080A3068,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_plant_mole_080a3068(city,officer)int"
+080A30D0,,schemes:_trusted_080a30d0()
+080A30D0a,=FFFFFFFF,schemes:plant_mole_080a30d0()int
+080A32FC,r0/FFFFFFFF =FFFFFFFF,commands:_gba_scheme_support_080a32fc(city)int
+080A3404,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_ambush_chance_080a3404(city,officer,target)int"
+080A3594,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_estrange_080a3594(city,officer,target)int"
+080A3718,=FFFFFFFF,schemes:estrange_080a3718()int
+080A3808,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_betray_chance_080a3808(city,officer,target)int"
+080A396C,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_betray_080a396c(city,officer,target)int"
+080A3B0C,=FFFFFFFF,schemes:betray_080a3b0c()int
+080A3C98,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_rumor_chance_080a3c98(city,officer,kind)int"
+080A3E64,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_spread_rumor_080a3e64(city,officer,kind)int"
+080A4620,=FFFFFFFF,schemes:rumor_080a4620()int
+080A4870,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_arson_chance_080a4870(city,officer)int"
+080A49C0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_arson_080a49c0(city,officer,kind)int"
+080A4E4C,=FFFFFFFF,schemes:arson_080a4e4c()int
+080A5048,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"schemes:spy_chance_080a5048(city,officer)int"
+080A5204,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"schemes:steals_knowledge_080a5204(city,officer,kind)int"
+080A5868,=FFFFFFFF,schemes:spy_080a5868()int
+080A59C0,r0/FFFFFFFF =FFFFFFFF,schemes:scheme_command_080a59c0(command)int
+080A59C0a,r0/FFFFFFFF,commands:_gba_strategy_dispatch_080a59c0(command)
+080A5A38,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_visit_handler_080a5a38(city_id,officer_id,mode)"
+080A5B94,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_visit_handler_080a5b94(city_id,officer_id,mode)"
+080A5CC8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_visit_handler_080a5cc8(city_id,officer_id,mode)"
+080A5E70,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_visit_handler_080a5e70(city_id,officer_id,mode)"
+080A5F38,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_visit_handler_080a5f38(city_id,officer_id,mode)"
+080A5FE8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:_gba_visit_apply_080a5fe8(city_id,officer_id,mode)first"
+080A605C,,commands:_gba_visit_command_080a605c()
+080A659C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_sort_forces_080a659c(force_id)len
+080A667C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_family_080a667c(force_id)int
+080A6780,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_family_080a6780(force_id)int
+080A6884,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_force_soldiers_080a6884(force_id)int
+080A68EC,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_family_080a68ec(force_id)int
+080A6C80,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_family_ready_080a6c80(force)int
+080A6D14,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_family_080a6d14(force_id)first
+080A6F38,=FFFFFFFF,commands:_gba_advice_speaker_080a6f38()int
+080A7110,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_validator_080a7110(city_id)int
+080A7144,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_policy_count_080a7144(city_id)int
+080A7204,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_need_080a7204(city_id)int
+080A7250,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_score_080a7250(city_id)int
+080A72AC,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_score_pos_080a72ac(city_id)int
+080A72E4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_best_need_city_080a72e4(city_id)int
+080A7400,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_weak_city_080a7400(city_id)int
+080A743C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_validator_080a743c(city_id)int
+080A74D4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_validator_080a74d4(city_id)int
+080A7534,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_validator_080a7534(city_id)int
+080A7600,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_validator_080a7600(city_id)int
+080A7630,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_validator_080a7630(city_id)int
+080A7660,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_validator_080a7660(city_id)int
+080A7690,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_validator_080a7690(city_id)int
+080A76C0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_validator_080a76c0(city_id)int
+080A76F0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_fallback_080a76f0(city_id)int
+080A779C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_fallback_080a779c(city_id)int
+080A77CC,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_fallback_080a77cc(city_id)int
+080A7984,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_internal_ok_080a7984(city_id)int
+080A79F8,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_ready_city_080a79f8(city_id)int
+080A7B88,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_fallback_080a7b88(city_id)int
+080A7BE8,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_fallback_080a7be8(city_id)int
+080A7C3C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_fallback_080a7c3c(city_id)int
+080A7C80,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advice_fallback_080a7c80(city_id)int
+080A7CF4,=FFFFFFFF,commands:_gba_advice_fallback_080a7cf4()int
+080A7D8C,=FFFFFFFF,commands:_gba_advice_select_080a7d8c()int
+080A7E38,r0/FFFFFFFF,commands:_gba_advice_show_080a7e38(flag)
+080A80E4,,commands:_gba_advice_command_080a80e4()
+080A8144,r0/FFFFFFFF,commands:_gba_visit_dispatch_080a8144(command)
+080A821C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_next_city_080a821c(city)int
+080A8240,,commands:_gba_set_next_city_080a8240()
+080A827C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_governor_080a827c(city)int
+080A82A0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_governor_place_080a82a0(city)int
+080A82C4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_first_free_080a82c4(city)int
+080A82E8,r0/FFFFFFFF =FFFFFFFF,commands:_gba_free_place_080a82e8(city)int
+080A830C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_first_captive_080a830c(city)int
+080A8330,r0/FFFFFFFF =FFFFFFFF,commands:_gba_prison_place_080a8330(city)int
+080A8354,r0/FFFFFFFF =FFFFFFFF,commands:_gba_first_hidden_080a8354(city)int
+080A8378,r0/FFFFFFFF =FFFFFFFF,commands:_gba_hidden_place_080a8378(city)int
+080A839C,r0/FFFFFFFF =FFFFFFFF,commands:_gba_first_traveller_080a839c(city)int
+080A83C0,r0/FFFFFFFF =FFFFFFFF,commands:_gba_journey_place_080a83c0(city)int
+080A83E4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_general_080a83e4(city)int
+080A8408,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_general_080a8408(city,officer)"
+080A8434,r0/FFFFFFFF =FFFFFFFF,commands:_gba_advisor_080a8434(city)int
+080A8458,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_advisor_080a8458(city,officer)"
+080A8564,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_gold_080a8564(city)int
+080A8644,r0/FFFFFFFF =FF,commands:gba_city_food_080a8644(city)int
+080A8724,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_soldiers_080a8724(city)int
+080A87C4,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_add_city_soldiers_080a87c4(city,amount)int"
+080A8850,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_sub_city_soldiers_080a8850(city,amount)int"
+080A8990,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_city_owner_080a8990(city,force)"
+080A8FE8,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_people_loyalty_080a8fe8(city)int
+080A9330,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_crossbow_080a9330(city)int
+080A9410,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_strong_crossbow_080a9410(city)int
+080A94F0,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_repeating_crossbow_080a94f0(city)int
+080A95D0,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_catapult_080a95d0(city)int
+080A96C8,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_ram_080a96c8(city)int
+080A97C0,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_horses_080a97c0(city)int
+080A9E70,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_policy_pool_080a9e70(city,policy)int"
+080A9EA8,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_set_policy_pool_080a9ea8(city,policy,gold)"
+080A9F98,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_policy_officer_080a9f98(city,policy)"
+080A9FDC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"commands:_gba_set_policy_officer_080a9fdc(city,policy,index,officer)"
+080AA070,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_clear_policy_officer_080aa070(city,policy,index)"
+080AA514,r0/FFFFFFFF r1/FF =FFFFFFFF,"commands:_gba_city_flag56_080aa514(city,mask)int"
+080AA558,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_city_flags56_080aa558(city,mask)"
+080AA5A4,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_clear_city_flags56_080aa5a4(city,mask)"
+080AA638,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_set_city_flags58_080aa638(city,mask)"
+080AA684,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_clear_city_flags58_080aa684(city,mask)"
+080AA6D4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_delegate_mode_080aa6d4(city)int
+080AA790,r0/FFFFFFFF =FFFFFFFF,commands:_gba_city_blocked_080aa790(city)int
+080AA828,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_manufacture_write_choice_080aa828(city_id,choice)"
+080AA890,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_manufacture_write_count_080aa890(city_id,qty)"
+080AA8D0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_manufacture_add_stock_080aa8d0(city,choice,amount)"
+080AA960,,commands:_gba_city_name_080aa960() commands:_gba_city_name_shift_jis_080aa960()
+080AA990,r0/FFFFFFFF,commands:_gba_info_city_type_name_080aa990(city_id)
+080AAACC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_neighbor_byte_080aaacc(city,slot)int"
+080AAB0C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_are_neighbors_080aab0c(source,target)int"
+080AAB60,r0/FF,commands:_gba_city_view_080aab60(city_id)
+080AABBC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_city_profile_flag_080aabbc(city,mask)int"
+080AAC68,r0/FFFFFFFF,commands:gba_city_report_level_080aac68(city_id)
+080AAD4C,,commands:gba_city_report_default_value_080aad4c()
+080AB028,r0/FFFFFFFF r1/FFFFFFFF,"commands:gba_city_report_cache_flag_set_080ab028(city_id,mask)"
+080AB080,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_clear_city_flags_080ab080(city,mask)"
+080AB0DC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_clear_neighbor_flags_080ab0dc(city,mask)"
+080AB1AC,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_clear_force_flags_080ab1ac(force,mask)"
+080AB230,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_city_report_cache_flag_test_080ab230(city_id,mask)int"
+080AB27C,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_metric_a_calculator_080ab27c(city_id)int
+080AB3D4,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_metric_a_080ab3d4(city_id)int
+080AB43C,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_metric_b_calculator_080ab43c(city_id)int
+080AB540,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_metric_b_080ab540(city_id)int
+080AB5A8,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_metric_c_calculator_080ab5a8(city_id)int
+080AB640,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_metric_c_080ab640(city_id)int
+080AB6A8,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_metric_d_calculator_080ab6a8(city_id)int
+080AB754,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_metric_d_080ab754(city_id)int
+080AB7BC,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_weight_sum_080ab7bc(city_id)int
+080AB880,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_neighbor_pressure_calculator_080ab880(city)int
+080ABA80,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_report_neighbor_pressure_080aba80(city_id)int
+080ABC04,r0/FFFFFFFF =FFFFFFFF,commands:_gba_city_human_080abc04(city)int
+080ABC34,r0/FFFFFFFF =FFFFFFFF,commands:_gba_player_orders_city_080abc34(city)int
+080ABC90,r0/FFFFFFFF =FFFFFFFF,commands:_gba_city_delegated_080abc90(city)int
+080ABCD4,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_valid_word_080abcd4(city)int
+080ABD14,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_representative_officer_080abd14(city)int
+080ABE00,r1/FF,commands:_gba_attach_city_080abe00(city)
+080ABE80,r1/FFFFFFFF,commands:_gba_detach_city_080abe80(city)
+080ABF24,r0/FFFFFFFF,commands:_gba_neutralize_city_080abf24(city)
+080AC004,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_transfer_city_080ac004(city,force)"
+080AC090,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF =FFFFFFFF,"commands:gba_city_selector_predicate_080ac090(base,candidate,selector)int"
+080AC2FC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_city_selector_count_080ac2fc(selector_mask,base_city_id)int"
+080AC36C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_chosen_neighbors_080ac36c(selector,city)len"
+080AC458,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_city_neighbor_selector_count_080ac458(selector_mask,base_city_id)int"
+080AC4E4,=FFFFFFFF,commands:_gba_same_owner_080ac4e4()int
+080AC57C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_city_route_term_080ac57c(source,target)int"
+080AC954,r2/FFFFFFFF,commands:_gba_city_buffer_sort_080ac954(ascending)
+080ACA08,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_resident_count_080aca08(city)int
+080ACAAC,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_public_order_factor_080acaac(city)int
+080ACAEC,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_city_attack_strength_080acaec(city,units)int"
+080ACBC0,r0/FFFFFFFF =FFFFFFFF,commands:gba_city_resident_attack_strength_080acbc0(city_id)int
+080ACC44,r0/FFFFFFFF =FFFFFFFF,commands:_gba_city_area_080acc44(city_id)int
+080ACCD0,r0/FFFFFFFF,commands:_gba_area_name_080accd0(area_id)
+080ACD00,,commands:_gba_rest_080acd00()
+080ACD00a,=FFFFFFFF,roving:_rests_080acd00()int
+080ACD28,=FFFFFFFF,commands:_gba_home_city_080acd28()result_080acd28
+080ACF70,=FFFFFFFF,commands:_gba_next_city_080acf70()result_080acf70
+080AD060,r0/FFFFFFFF,commands:_gba_command_080ad060(command)
+080AD828,r2/FFFFFFFF =FFFFFFFF,commands:_gba_list_value_080ad828(column)int
+080AD938,r1/FFFFFFFF,commands:_gba_list_sorted_080ad938(column)
+080ADC04,,commands:_gba_list_columns_080adc04()
+080AE62C,,commands:_gba_list_close_080ae62c()
+080AE62Ca,=FFFFFFFF,commands:_gba_list_marked_080ae62c()len
+080AEC0C,,commands:gba_list_sort_080aec0c()
+080AF594,,commands:_gba_list_open_080af594() game_loop:SangokushiGame._officer_table_080af594()
+080AF800,s1/FFFFFFFF,commands:_gba_player_officer_080af800(can_leave)
+080AFB44,,commands:_gba_diplomacy_force_picker_080afb44()
+080B00D8,=FFFFFFFF,commands:_gba_player_agrees_080b00d8()int
+080B0138,=FFFFFFFF,registered_officers:_agrees_080b0138()int
+080B01C0,,battle_ending:_speech_080b01c0()
+080B1064,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:_gba_player_amount_080b1064(low,high)int"
+080B1444,r1/FFFFFFFF,battle_contact:battle_box_080b1444(wait)
+080B1540,r1/FFFFFFFF,commands:_gba_month_show_080b1540(wait) commands:_gba_show_080b1540(wait)
+080B156C,,system_menu:_say_080b156c()
+080B550C,,commands:_GbaDiplomacyTalk0809d490.subject_080b550c()
+080B58DC,r1/FFFFFFFF,commands:_GbaDiplomacyTalk0809d490.envoy_080b58dc(message_id)
+080B59DC,r1/FFFFFFFF,commands:_GbaDiplomacyTalk0809d490.target_080b59dc(message_id)
+080B5BAC,r1/FFFFFFFF,commands:_GbaDiplomacyTalk0809d490.adviser_080b5bac(message_id)
+080B5D5C,r1/FFFFFFFF,commands:_GbaDiplomacyTalk0809d490.aid_080b5d5c(asked)
+080B5E14,r1/FFFFFFFF,commands:_GbaDiplomacyTalk0809d490.terms_080b5e14(own)
+080B64EC,,army_editor:_copy_packet_080b64ec()
+080B66A8,r0/FFFFFFFF,commands:gba_editor_advice_lock_store_080b66a8(arg)
+080B6A04,r0/FFFFFFFF r1/FFFFFFFF,"army_editor:_give_back_080b6a04(kind,amount)"
+080B6ADC,r0/FFFFFFFF r1/FFFFFFFF,"army_editor:_take_080b6adc(kind,amount)"
+080B6E88,,army_editor:_placed_080b6e88()
+080B6FE0,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"army_editor:_fits_080b6fe0(row,kind)int"
+080B7068,=FFFFFFFF,army_editor:_is_ready_080b7068()int
+080B7288,r1/FFFFFFFF,army_editor:_set_troops_080b7288(row)
+080B74B4,r1/FFFFFFFF,army_editor:_next_kind_080b74b4(row)
+080B7C6C,,army_editor:_begin_080b7c6c()
+080B7FAC,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF r3/FFFFFFFF,"battle_opening:_form_up_080b7fac(city,mode,commander,from_city) commands:_gba_war_packet_materialize_080b7fac(city,mode,primary,leaves_city)"
+080B822C,=FFFFFFFF,army_editor:subject_080b822c()int
+080B8424,r0/FFFFFFFF r1/FFFFFFFF,"army_editor:_write_officer_080b8424(cell,assign)"
+080B87DC,,army_editor:_commander_stage_080b87dc()
+080B8BD4,,army_editor:_troop_stage_080b8bd4()
+080B9118,,battle_opening:_army_panel_080b9118() commands:_gba_engines_left_080b9118()
+080B9418,r1/FFFFFFFF,commands:_gba_army_panel_080b9418(city)
+080B9A40,,commands:_gba_player_siege_080b9a40()
+080B9EC8,,commands:_gba_war_siege_engines_080b9ec8()
+080BA04C,r1/FF r2/FFFFFFFF,"battle_init:_store_picture_080ba04c(picture,mirror)"
+080BA194,r1/FFFFFFFF,battle_init:_build_080ba194(side)
+080BA914,,battle_init:_undrawn_080ba914()
+080BA990,,battle_init:_emptied_080ba990()
+080BAE44,,battle_init:clear_pictures_080bae44()
+080BAF1C,r1/FFFFFFFF,battle_init:_entry_080baf1c(officer)
+080BB040,r1/FFFFFFFF,battle_init:status_080bb040(officer)
+080BB178,r1/FFFFFFFF,battle_init:enter_picture_080bb178(officer)
+080BB1E4,r1/FFFFFFFF,battle_init:drop_picture_080bb1e4(officer)
+080BB24C,r1/FFFFFFFF,battle_init:redraw_080bb24c(officer)
+080BB4E8,,battle_init:drop_all_pictures_080bb4e8()
+080BB540,r1/FFFFFFFF,battle_init:hide_picture_080bb540(officer)
+080BB5F4,r1/FFFFFFFF,battle_init:lit_080bb5f4(officer)
+080BB660,r1/FFFFFFFF,battle_init:light_080bb660(officer)
+080BB714,r1/FFFFFFFF,battle_init:darken_080bb714(officer)
+080BB7C8,,battle_init:sum_lights_080bb7c8()
+080BBD8C,r1/FFFFFFFF,battle_contact:_ready_mark_off_080bbd8c(officer)
+080BBE48,r1/FFFFFFFF,battle_init:drawn_080bbe48(officer)
+080BC7CC,s0/FFFFFFFF,battle_player:ask_cell_080bc7cc(can_leave)
+080BD250,,battle_player:_show_unit_080bd250()
+080BDB2C,,battle_ending:_show_the_map_080bdb2c()
+080BDEBC,,battle_init:hold_map_080bdebc()
+080BDED0,,battle_init:free_map_080bded0()
+080BE790,r1/FFFFFFFF r2/FFFFFFFF,"battle_init:move_map_080be790(x,y)"
+080BF110,r1/FFFFFFFF r2/FFFFFFFF,"battle_init:cursor_follows_080bf110(x,y)"
+080BF204,,battle_init:close_helper_080bf204()
+080BF7D8,=FFFFFFFF,battle_ending:_pick_city_080bf7d8()int
+080BFAB8,,battle_orders:_fighters_080bfab8()
+080BFF08,=FFFFFFFF,battle_ending:_pick_line_080bff08()int
+080C0F04,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_set_city_view_080c0f04(force,city,mode)"
+080C152C,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_selector_row_080c152c(force,mode)"
+080C1648,,commands:gba_selector_refresh_080c1648()
+080C16E0,r3/FFFFFFFF s0/FFFFFFFF,"commands:_gba_info_city_field_visible_080c16e0(field,report)"
+080C181C,r0/FFFFFFFF,commands:_gba_info_war_page_080c181c(city)
+080C1AC8,r0/FFFFFFFF r1/FFFFFFFF r3/FFFFFFFF,"commands:_gba_info_cityinfo_payload_080c1ac8(city_id,report,page)"
+080C1FC8,r0/FFFFFFFF,commands:_gba_info_cityinfo_080c1fc8(city_id)
+080C26A0,r0/FFFFFFFF r1/FFFFFFFF r2/FFFFFFFF,"commands:_gba_info_dossier_payload_080c26a0(officer_id,view_mode,page)"
+080C26A0a,r0/FFFFFFFF,commands:_gba_dossier_lines_080c26a0(officer)
+080C2B40,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_info_dossier_080c2b40(officer_id,view_mode)"
+080C2C70,r0/FFFFFFFF =FFFFFFFF,commands:_gba_info_field8_080c2c70(officer_id)int
+080C33C8,,game_loop:SangokushiGame._ruler_table_080c33c8()
+080C3DE0,,game_loop:SangokushiGame._city_table_080c3de0()
+080C5390,,commands:_gba_info_city_080c5390()
+080C5568,,commands:_gba_info_event_080c5568()
+080C566C,r0/FFFFFFFF,commands:_gba_info_land_officer_ids_080c566c(city_id) commands:_gba_info_land_officers_080c566c(city_id)
+080C5994,,commands:_gba_info_land_080c5994()
+080C5A94,,commands:_gba_info_report_080c5a94()
+080C5B60,,commands:_gba_info_officer_080c5b60()
+080C5D38,,commands:_gba_info_dispatch_080c5d38()
+080C6478,=FFFFFFFF,commands:_gba_player_menu_080c6478()int
+080C7DC4,r0/FFFFFFFF,commands:_gba_city_heads_080c7dc4(city_id)
+080C81CC,r0/FFFFFFFF,commands:_gba_banner_080c81cc(city) game_loop:_banner_080c81cc(city)
+080C83C4,,commands:_gba_info_banner_clear_080c83c4()
+080C84D4,r0/FFFFFFFF r1/FFFFFFFF,"commands:_gba_city_page_080c84d4(city_id,page)"
+080C860C,r0/FFFFFFFF,commands:_gba_city_mark_080c860c(city)
+080C89EC,,game_loop:_city_window_080c89ec()
+080C8A94,r1/FFFFFFFF,commands:_gba_mark_work_080c8a94(city)
+080C8AFC,,commands:_gba_work_clear_080c8afc_month()
+080D058C,r0/FFFFFFFF r1/FFFFFFFF =FFFFFFFF,"commands:gba_city_selector_count_wrapper_080d058c(selector_mask,city_id)int"
+080D0680,r0/FFFFFFFF =FFFFFFFF,commands:_gba_norm_080d0680(value)int
+080D06B4,r0/FFFFFFFF =FFFFFFFF,commands:_gba_norm_080d06b4(value)int
+080D0B78,=FFFFFFFF,battle_init:map_shown_080d0b78()int

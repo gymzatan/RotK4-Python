@@ -1,0 +1,54 @@
+test,tests,class,address,reason
+* (NativeGame._month),1,next,0x0807F4AC,月初的标记，不是停止：自动玩家的回合循环在这里换月
+* (_asks_city_080a2a5c),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_command_reject_08019730),1,next,0x0801993A,不是停止：调用者比较这个地址或分支，接着走 ROM 的下一个函数
+* (_gba_council_debate_0808ee58),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_council_launch_0808f1d8),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_diplomacy_listed_command_0809f71c),1,next,0x0809F71C,不是停止：调用者比较这个地址或分支，接着走 ROM 的下一个函数
+* (_gba_diplomacy_selector_080a02c0),7,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_info_city_picker),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_officer_preselect_0801ec94),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_player_agrees_080b00d8),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_player_amount_080b1064),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_player_cell),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_player_menu_080c6478),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_player_officer_080af800),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_player_officers_080af768),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_prisoner_confirm),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_ruler_city_picker),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_ruler_confirm),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_ruler_dies_08065a9c),1,next,0x0807F47E,游戏结束：循环回到标题 0x0807F47E
+* (_gba_ruler_menu),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_ruler_officer_picker),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_sage_move_08091410),1,stated,0x08091410,每座城至少有一个邻城（0x0821C724 每行第一项都不是 0xFF）
+* (_gba_transfer_packet_input_08095d48),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (_gba_unnamed_half_02023b80),1,rom,0x080A40FC,城里没有武将时 0x08009040(0xFFFF) 返回 1，ROM 用 rand(0xFFFF) 取名单之后 0x0201C7F2..0x0202C7F0 的半字；那里是窗口、文字和战场的显示缓冲，结果由上一个画面决定
+* (_target_08093cb8),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (gba_new_game_resume_08089c9c),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (march_08051b80),1,question,,玩家的选择，由命令循环或玩家控制台回答
+* (takeover_08018f74),1,question,,玩家的选择，由命令循环或玩家控制台回答
+True (_ask_abilities),1,question,,玩家的选择，由命令循环或玩家控制台回答
+True (_choose_rulers_08088b0c),1,question,,玩家的选择，由命令循环或玩家控制台回答
+True (_enter_name_08086480),1,question,,玩家的选择，由命令循环或玩家控制台回答
+True (_enter_reading_08086898),1,question,,玩家的选择，由命令循环或玩家控制台回答
+True (_face_0808fe3c),1,question,,玩家的选择，由命令循环或玩家控制台回答
+True (_officer_abilities_08082e94),1,question,,玩家的选择，由命令循环或玩家控制台回答
+"always (_agrees_0808a084, 0808A33C)",1,question,,玩家的选择，由命令循环或玩家控制台回答
+"always (_agrees_0808a560, 0808A74C)",1,question,,玩家的选择，由命令循环或玩家控制台回答
+"always (_agrees_080b0138, stop)",1,question,,玩家的选择，由命令循环或玩家控制台回答
+"always (_choose_scenario_08086f20, 0808A050)",1,question,,玩家的选择，由命令循环或玩家控制台回答
+"always (_gba_month_ask, 080B00D8)",1,question,,玩家的选择，由命令循环或玩家控制台回答
+"always (_gba_month_pick, 080AF800)",1,question,,玩家的选择，由命令循环或玩家控制台回答
+"always (_gba_player_picks, stop_addr)",1,question,,玩家的选择，由命令循环或玩家控制台回答
+"always (_gba_player_picks_city, stop_addr)",1,question,,玩家的选择，由命令循环或玩家控制台回答
+"always (_gba_record_missing, address)",1,stated,0x0809C262,它只做出停止的记录；调用它的地方各在 docs/RAISES.csv 有一行和理由
+"always (_is_content_08087b6c, 08087D48)",1,question,,玩家的选择，由命令循环或玩家控制台回答
+"always (_row, stop)",1,question,,玩家的选择，由命令循环或玩家控制台回答
+city == 255 (_pick_city_08086f64),1,question,,玩家的选择，由命令循环或玩家控制台回答
+current == 65535 (_gba_mole_chance_0800c244),1,endless,0x0800C286,城里没有武将时，ROM 的循环只在编号等于 0xFFFF 时继续，永远走下去
+"the answer of the player (_gba_ask_with_comment, stop_addr)",1,question,,玩家的选择，由命令循环或玩家控制台回答
+"the answer of the player (_gba_diplomacy_answer, stop_addr)",1,question,,玩家的选择，由命令循环或玩家控制台回答
+"the answer of the player (_gba_info_menu, 080C5DDE)",1,question,,玩家的选择，由命令循环或玩家控制台回答
+way != 6 (_gba_new_loyalty_08009f88),1,stated,0x08009F88,调用者只给方式 0、1、2、3、5、6
+word & 1048576 (_gba_post_turn_0807f508),1,next,0x0807F47E,游戏结束：循环回到标题 0x0807F47E
+which == 1 (edit_o1_a3dc),1,question,,玩家的选择，由命令循环或玩家控制台回答

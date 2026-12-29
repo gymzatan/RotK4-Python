@@ -16,12 +16,16 @@ used only for identification and do not imply any endorsement.
 - **Source code** (`*.py`): original work by this project's authors. It
   reimplements game logic in Python from observed behavior, for study and
   game-preservation purposes.
-- **`ui_text.csv`**: user-interface strings authored by this project.
+- **`ui_text.csv`**: user-interface strings. The Japanese and English wording is
+  this project's own; the Chinese wording follows the official Chinese DOS version
+  of the game and, where it does, **remains the property of its rights holders**.
 - **`game_data/` (other CSV files)**: gameplay data — scenario tables,
-  officer/city parameters, and in-game text and its translations — that is
+  officer/city parameters, and in-game text and its translations, taken from the
+  GBA version and (`expansion/`, Chinese wording) from the DOS version — that is
   **derived from the original game and remains the intellectual property of Koei
   Tecmo Games**. It is *not* an original work of this project.
-- **No ROM image** of the original game is included or distributed.
+- **No ROM image** and no program or data file of the original game is included or
+  distributed.
 
 ### Intent
 This is a **non-commercial** project for educational study and game preservation.
@@ -46,10 +50,12 @@ the maintainers; the disputed material will be removed promptly.
 ### 本发行包含内容
 - **源代码**（`*.py`）：本项目作者的原创作品，以 Python 依据观察到的行为重制游戏
   逻辑，仅用于学习研究与游戏保存。
-- **`ui_text.csv`**：由本项目编写的界面文本。
-- **`game_data/` 其余 CSV**：剧本表、武将/城市数值、游戏内文本及其翻译等
+- **`ui_text.csv`**：界面文本。日文和英文由本项目编写；中文照官方 DOS 中文版的译法，
+  取自该版的部分**权利仍归原权利人所有**。
+- **`game_data/` 其余 CSV**：剧本表、武将/城市数值、游戏内文本及其翻译等，取自 GBA 版，
+  `expansion/` 和中文译法取自 DOS 版。它们是
   **提取自原版游戏的玩法数据，其知识产权仍归光荣特库摩所有**，并非本项目原创。
-- **不包含**原版游戏的任何 ROM 文件。
+- **不包含**原版游戏的任何 ROM、程序或数据文件。
 
 ### 目的
 本项目为**非商业**的学习研究与游戏保存项目，无法替代原版游戏，请支持官方正版。

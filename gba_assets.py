@@ -1,7 +1,7 @@
 """Extracted GBA asset-pack helpers.
 
-The CLI can run from the original ROM during development, or from an extracted
-asset directory created by ``gba_extract_assets.py``.  When the extracted
+The tools read the original ROM or an extracted asset directory created by
+``gba_extract_assets.py``.  When the extracted
 directory is present it is treated as authoritative; missing files in that
 directory are reported as errors instead of silently mixing in ROM reads.
 """
@@ -13,20 +13,12 @@ from typing import Any
 import json
 import os
 
+import gba_local_files as _local_files
+
 
 GBA_ASSET_FORMAT_ID = "gba_sangokushi_assets"
-GBA_GAME_DATA_FORMAT_ID = "gba_sangokushi_game_data"
-GBA_CSV_GAME_DATA_FORMAT_ID = "gba_sangokushi_csv_game_data"
-GBA_SUPPORTED_FORMAT_IDS = frozenset((
-    GBA_ASSET_FORMAT_ID,
-    GBA_GAME_DATA_FORMAT_ID,
-    GBA_CSV_GAME_DATA_FORMAT_ID,
-))
 GBA_ASSET_DIR_ENV = "GBA_SANGOKUSHI_ASSET_DIR"
 GBA_ASSET_DIR_NAME = "gba_extracted_assets"
-GBA_FULL_ASSET_DIR_NAME = GBA_ASSET_DIR_NAME
-GBA_GAME_DATA_DIR_NAME = "gba_game_data"
-GBA_CSV_ASSET_DIR_NAME = "gba_csv_game_data"
 
 PROFILE_ROM_BANK_PATH = "data/profile_rom_bank.bin"
 STATIC_CITY_TABLE_PATH = "data/static_city_table.bin"
@@ -60,7 +52,6 @@ AUDIO_TONE_BANK_TEMPLATE = "audio/tone_banks/tone_bank_{tone_bank_id}.bin"
 GBA_SCENARIO_HEADER_COUNT = 6
 GBA_SCENARIO_HEADER_SIZE = 0xA4
 GBA_SCENARIO_HEADER_TABLE_OFFSET = 0x21C34C
-GBA_SCENARIO_HEADER_TABLE_SIZE = GBA_SCENARIO_HEADER_COUNT * GBA_SCENARIO_HEADER_SIZE
 GBA_GLOBAL_RUNTIME_TEMPLATE_02013500_ADDR = 0x08219238
 GBA_GLOBAL_RUNTIME_02013500_SIZE = 0x588
 
@@ -108,7 +99,7 @@ def load_asset_manifest(root: str | Path | None = None) -> dict[str, Any] | None
     if not isinstance(data, dict):
         raise ValueError("asset manifest root must be a JSON object")
     asset_format = str(data.get("asset_format", ""))
-    if asset_format not in GBA_SUPPORTED_FORMAT_IDS:
+    if asset_format != GBA_ASSET_FORMAT_ID:
         raise ValueError(f"unsupported GBA asset manifest format: {asset_format!r}")
     _MANIFEST_CACHE[cache_key] = (int(stat.st_mtime_ns), int(stat.st_size), data)
     return data
@@ -121,7 +112,7 @@ def read_asset_bytes(relative_path: str | Path, root: str | Path | None = None) 
     rel = _safe_relative_path(relative_path)
     path = resolve_asset_dir(root) / rel
     if not path.is_file():
-        raise FileNotFoundError(f"extracted GBA asset missing: {rel.as_posix()}")
+        raise _local_files.asset_missing(rel.as_posix())
     return path.read_bytes()
 
 
@@ -131,24 +122,6 @@ def read_profile_rom_bank(root: str | Path | None = None) -> bytes | None:
 
 def read_static_city_table(root: str | Path | None = None) -> bytes | None:
     return read_asset_bytes(STATIC_CITY_TABLE_PATH, root)
-
-
-def read_scenario_header_table(root: str | Path | None = None) -> bytes | None:
-    return read_asset_bytes(SCENARIO_HEADER_TABLE_PATH, root)
-
-
-def read_scenario_header_record(scenario_id: int, root: str | Path | None = None) -> bytes | None:
-    table = read_scenario_header_table(root)
-    if table is None:
-        return None
-    sid = int(scenario_id)
-    if not 0 <= sid < GBA_SCENARIO_HEADER_COUNT:
-        raise ValueError(f"scenario_id must be 0..{GBA_SCENARIO_HEADER_COUNT - 1}, got {sid}")
-    start = sid * GBA_SCENARIO_HEADER_SIZE
-    end = start + GBA_SCENARIO_HEADER_SIZE
-    if len(table) < end:
-        raise ValueError("extracted scenario header table is truncated")
-    return bytes(table[start:end])
 
 
 def read_scenario_city_init_table(scenario_id: int, root: str | Path | None = None) -> bytes | None:
@@ -161,10 +134,6 @@ def read_scenario_force_init_table(scenario_id: int, root: str | Path | None = N
 
 def read_scenario_officer_runtime_a_table(scenario_id: int, root: str | Path | None = None) -> bytes | None:
     return read_asset_bytes(SCENARIO_OFFICER_RUNTIME_A_TEMPLATE.format(scenario_id=int(scenario_id)), root)
-
-
-def read_global_runtime_template_02013500(root: str | Path | None = None) -> bytes | None:
-    return read_asset_bytes(GLOBAL_RUNTIME_02013500_TEMPLATE_PATH, root)
 
 
 def read_battle_terrain_cost_table(root: str | Path | None = None) -> bytes | None:
@@ -263,52 +232,8 @@ def read_audio_tone_bank(tone_bank_id: int, root: str | Path | None = None) -> b
     return read_asset_bytes(AUDIO_TONE_BANK_TEMPLATE.format(tone_bank_id=int(tone_bank_id)), root)
 
 
-def asset_surface() -> dict[str, Any]:
-    return {
-        "asset_format": GBA_ASSET_FORMAT_ID,
-        "game_data_format": GBA_GAME_DATA_FORMAT_ID,
-        "csv_game_data_format": GBA_CSV_GAME_DATA_FORMAT_ID,
-        "asset_dir_name": GBA_ASSET_DIR_NAME,
-        "full_asset_dir_name": GBA_FULL_ASSET_DIR_NAME,
-        "game_data_dir_name": GBA_GAME_DATA_DIR_NAME,
-        "csv_asset_dir_name": GBA_CSV_ASSET_DIR_NAME,
-        "asset_dir_env": GBA_ASSET_DIR_ENV,
-        "profile_rom_bank_path": PROFILE_ROM_BANK_PATH,
-        "static_city_table_path": STATIC_CITY_TABLE_PATH,
-        "scenario_header_table_path": SCENARIO_HEADER_TABLE_PATH,
-        "scenario_city_init_template": SCENARIO_CITY_INIT_TEMPLATE,
-        "scenario_force_init_template": SCENARIO_FORCE_INIT_TEMPLATE,
-        "scenario_officer_runtime_a_template": SCENARIO_OFFICER_RUNTIME_A_TEMPLATE,
-        "global_runtime_02013500_template_path": GLOBAL_RUNTIME_02013500_TEMPLATE_PATH,
-        "battle_terrain_cost_table_path": BATTLE_TERRAIN_COST_TABLE_PATH,
-        "battle_fixed_deployment_template_path": BATTLE_FIXED_DEPLOYMENT_TEMPLATE_PATH,
-        "battle_non_naval_mirror_template_path": BATTLE_NON_NAVAL_MIRROR_TEMPLATE_PATH,
-        "battle_resource_offsets_path": BATTLE_RESOURCE_OFFSETS_PATH,
-        "battle_terrain_resource_offsets_path": BATTLE_TERRAIN_RESOURCE_OFFSETS_PATH,
-        "battle_resource_template": BATTLE_RESOURCE_TEMPLATE,
-        "battle_command_label_atlas_path": BATTLE_COMMAND_LABEL_ATLAS_PATH,
-        "battle_terrain_resource_template": BATTLE_TERRAIN_RESOURCE_TEMPLATE,
-        "face_code_table_path": FACE_CODE_TABLE_PATH,
-        "face_resource_pointer_table_path": FACE_RESOURCE_POINTER_TABLE_PATH,
-        "face_resource_template": FACE_RESOURCE_TEMPLATE,
-        "search_area_city_table_path": SEARCH_AREA_CITY_TABLE_PATH,
-        "text_window_template": TEXT_WINDOW_TEMPLATE,
-        "font_window_template": FONT_WINDOW_TEMPLATE,
-        "main_text_glyph_table_path": MAIN_TEXT_GLYPH_TABLE_PATH,
-        "main_text_glyph_code_table_path": MAIN_TEXT_GLYPH_CODE_TABLE_PATH,
-        "main_text_glyph_index_path": MAIN_TEXT_GLYPH_INDEX_PATH,
-        "audio_song_table_path": AUDIO_SONG_TABLE_PATH,
-        "audio_song_header_template": AUDIO_SONG_HEADER_TEMPLATE,
-        "audio_song_track_template": AUDIO_SONG_TRACK_TEMPLATE,
-        "audio_tone_bank_template": AUDIO_TONE_BANK_TEMPLATE,
-    }
-
-
 __all__ = [
-    "GBA_ASSET_FORMAT_ID", "GBA_GAME_DATA_FORMAT_ID", "GBA_CSV_GAME_DATA_FORMAT_ID",
-    "GBA_SUPPORTED_FORMAT_IDS",
-    "GBA_ASSET_DIR_ENV", "GBA_ASSET_DIR_NAME", "GBA_FULL_ASSET_DIR_NAME", "GBA_GAME_DATA_DIR_NAME",
-    "GBA_CSV_ASSET_DIR_NAME",
+    "GBA_ASSET_FORMAT_ID", "GBA_ASSET_DIR_ENV", "GBA_ASSET_DIR_NAME",
     "PROFILE_ROM_BANK_PATH", "STATIC_CITY_TABLE_PATH", "SCENARIO_HEADER_TABLE_PATH",
     "SCENARIO_CITY_INIT_TEMPLATE", "SCENARIO_FORCE_INIT_TEMPLATE",
     "SCENARIO_OFFICER_RUNTIME_A_TEMPLATE", "GLOBAL_RUNTIME_02013500_TEMPLATE_PATH",
@@ -322,14 +247,14 @@ __all__ = [
     "MAIN_TEXT_GLYPH_INDEX_PATH",
     "AUDIO_SONG_TABLE_PATH", "AUDIO_SONG_HEADER_TEMPLATE", "AUDIO_SONG_TRACK_TEMPLATE",
     "AUDIO_TONE_BANK_TEMPLATE",
-    "GBA_SCENARIO_HEADER_TABLE_OFFSET", "GBA_SCENARIO_HEADER_TABLE_SIZE",
+    "GBA_SCENARIO_HEADER_TABLE_OFFSET",
     "GBA_GLOBAL_RUNTIME_TEMPLATE_02013500_ADDR", "GBA_GLOBAL_RUNTIME_02013500_SIZE",
     "default_asset_dir", "resolve_asset_dir", "manifest_path",
     "extracted_assets_available", "load_asset_manifest", "read_asset_bytes",
-    "read_profile_rom_bank", "read_static_city_table", "read_scenario_header_table",
-    "read_scenario_header_record", "read_scenario_city_init_table",
+    "read_profile_rom_bank", "read_static_city_table",
+    "read_scenario_city_init_table",
     "read_scenario_force_init_table", "read_scenario_officer_runtime_a_table",
-    "read_global_runtime_template_02013500", "read_battle_terrain_cost_table",
+    "read_battle_terrain_cost_table",
     "read_battle_fixed_deployment_template", "read_battle_non_naval_mirror_template",
     "read_battle_resource_offsets", "read_battle_terrain_resource_offsets",
     "read_battle_resource", "read_battle_command_label_atlas", "read_battle_terrain_resource",
@@ -338,5 +263,9 @@ __all__ = [
     "read_main_text_glyph_table", "read_main_text_glyph_code_table",
     "read_main_text_glyph_index",
     "read_audio_song_table", "read_audio_song_header", "read_audio_song_track",
-    "read_audio_tone_bank", "asset_surface",
+    "read_audio_tone_bank",
 ]
+
+
+if __name__ == "__main__":
+    raise SystemExit(_local_files.library("gba_assets"))

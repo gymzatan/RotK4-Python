@@ -19,11 +19,12 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
+import gba_assets as _assets
 import gba_extract_assets as _extract
+import gba_local_files as _local_files
 
 
-ROOT = Path(__file__).resolve().parent
-DEFAULT_ASSET_DIR = ROOT / "gba_extracted_assets"
+DEFAULT_ASSET_DIR = _assets.resolve_asset_dir()
 MANIFESTED_ASSET_TOP_LEVELS = frozenset(("data", "text", "font", "audio", "graphics"))
 MANIFESTED_ASSET_ROOT_FILES = frozenset(("README.txt",))
 UNMANIFESTED_OUTPUT_TOP_LEVELS = frozenset(("audits",))
@@ -36,7 +37,7 @@ def _emit_progress(progress: Callable[[str], None] | None, message: str) -> None
 
 REFERENCED_DATA_CANDIDATE_RANGE_COUNT = len(_extract.GBA_REFERENCED_DATA_CANDIDATE_RANGES)
 REFERENCED_DATA_CANDIDATE_BYTE_COUNT = sum(
-    int(stop) - int(start)
+    stop - start
     for start, stop, _role in _extract.GBA_REFERENCED_DATA_CANDIDATE_RANGES
 )
 REFERENCED_ROM_POINTER_TABLE_TARGET_BLOCK_COUNT = sum(
@@ -269,6 +270,7 @@ RAW_KIND_COVERAGE = {
     },
     "battle_command_text": {"text_window_txt": 19, "text_window_decoded_index": 1},
     "battle_fixed_deployment_template": {"battle_fixed_deployment_template_tsv": 1},
+    "global_runtime_02013500_template": {"global_runtime_02013500_template_tsv": 1},
     "battle_non_naval_mirror_template": {"battle_non_naval_mirror_template_tsv": 1},
     "battle_numeric_glyph_4bpp": {"battle_numeric_glyph_png": 22, "battle_numeric_glyph_x4_png": 20, "battle_numeric_glyph_contact_sheet_png": 4},
     "battle_numeric_glyph_palette_bgr555": {"battle_numeric_glyph_palette_json": 1, "battle_numeric_glyph_palette_swatch_png": 1},
@@ -459,6 +461,7 @@ EXPECTED_KIND_COUNTS = {
     "scenario_header_tsv": 1,
     "battle_terrain_cost_table_tsv": 1,
     "battle_fixed_deployment_template_tsv": 1,
+    "global_runtime_02013500_template_tsv": 1,
     "battle_non_naval_mirror_template_tsv": 1,
     "battle_resource_offset_table_tsv": 1,
     "battle_template_payload_summary_tsv": 1,
@@ -965,10 +968,7 @@ ALLOWED_SINGLE_COLOR_IMAGE_PATTERNS = (
 
 
 def _load_manifest(asset_dir: Path) -> dict[str, Any]:
-    manifest_path = asset_dir / "manifest.json"
-    if not manifest_path.is_file():
-        raise FileNotFoundError(f"missing manifest: {manifest_path}")
-    return json.loads(manifest_path.read_text(encoding="utf-8"))
+    return _local_files.pack_manifest(asset_dir)
 
 
 def _png_size(path: Path) -> tuple[int, int]:
@@ -2298,6 +2298,7 @@ def audit_asset_common_formats(
     problems: list[str] = []
     _emit_progress(progress, "common stage: manifest")
     manifest = _load_manifest(asset_dir)
+    _local_files.require_whole_pack(asset_dir, manifest)
     entries = list(manifest.get("entries", []) or [])
     kind_counts = Counter(str(entry.get("kind", "")) for entry in entries if isinstance(entry, dict))
     raw_kind_counts = Counter(
@@ -2535,6 +2536,7 @@ def audit_asset_common_formats(
         "data/scenario_headers.tsv": 6,
         "data/battle_terrain_cost_table.tsv": 16,
         "data/battle_fixed_deployment_template.tsv": 220,
+        "data/global_02013500_template.tsv": 354,
         "data/battle_non_naval_mirror_template.tsv": 6,
         "data/battle_resource_offsets.tsv": 40,
         "data/battle_template_payload_summary.tsv": len(_extract.GBA_BATTLE_TEMPLATE_RESOURCE_SPECS),
@@ -5225,8 +5227,14 @@ def main() -> int:
     args = parser.parse_args()
 
     asset_dir = Path(args.asset_dir)
-    problems = audit_asset_common_formats(asset_dir, progress=lambda message: print(message, flush=True))
-    manifest = _load_manifest(asset_dir)
+    part = "the common formats of the asset pack"
+    try:
+        manifest = _load_manifest(asset_dir)
+        problems = audit_asset_common_formats(asset_dir, progress=lambda message: print(message, flush=True))
+    except _local_files.LocalFileMissing as missing:
+        count, faults = (0, []) if missing.file == _local_files.PACK_NAME else _local_files.present_file_faults(asset_dir, manifest)
+        return _local_files.finish(
+            "gba_asset_common_format_audit", f"{count} files by size and SHA-256" if count else "", (_local_files.left_out(part, missing),), faults)
     png_count = len(list(asset_dir.rglob("*.png")))
     bmp_count = len(list(asset_dir.rglob("*.bmp")))
     midi_count = len(list((asset_dir / "audio" / "midi").glob("song_*.mid")))
@@ -5236,19 +5244,15 @@ def main() -> int:
     data_tsv_count = len(list((asset_dir / "data").rglob("*.tsv")))
 
     if problems:
-        print("GBA asset common-format audit FAILED")
         print(f"asset_dir={asset_dir}")
         print(f"entries={manifest.get('entry_count')} png={png_count} bmp={bmp_count} midi={midi_count} wav={wav_count} text_txt={text_count} text_tsv={tsv_count} data_tsv={data_tsv_count}")
-        for problem in problems:
-            print(f"- {problem}")
-        return 1
+        return _local_files.finish("gba_asset_common_format_audit", part, (), problems)
 
-    print("GBA asset common-format audit OK")
     print(f"asset_dir={asset_dir}")
     print(f"entries={manifest.get('entry_count')} png={png_count} bmp={bmp_count} midi={midi_count} wav={wav_count} text_txt={text_count} text_tsv={tsv_count} data_tsv={data_tsv_count}")
     print(f"manifest_sha256={manifest.get('manifest_sha256')}")
-    return 0
+    return _local_files.finish("gba_asset_common_format_audit", f"{part}: {manifest['entry_count']} files", (), ())
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(_local_files.ended("gba_asset_common_format_audit", main))

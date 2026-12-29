@@ -1,0 +1,316 @@
+﻿message,part,dos,code,places,text_ja,text_chs,text_cht,text_en
+34000,0,34.0,,,知力＋5　政治力＋8　春秋時代の兵法家孫武が著した用兵の書,智力＋5　政治力＋8　春秋时代著名军事家孙武所著的用兵之法,智力＋5　政治力＋8　春秋時代著名軍事家孫武所著的用兵之法,"Wits +5, Politics +8. The art of war by Sun Wu, the great strategist of the Spring and Autumn period"
+34001,0,34.1,,,知力＋3　政治力＋5　曹操が著した兵法書。焼かれた後、左慈が再び現した,智力＋3　政治力＋5　曹操所著兵法书。焚毁后左慈使其再现,智力＋3　政治力＋5　曹操所著兵法書。焚毀後左慈使其再現,"Wits +3, Politics +5. Cao Cao's book on war. It was burned, and Zuo Ci made it appear again"
+34002,0,34.2,,,知力＋2　「天変」　左慈が峨嵋山で得た妖術の書、全三巻,智力＋2　“天变”　左慈在峨嵋山中得到的妖术书，共三卷,智力＋2　「天變」　左慈在峨嵋山中得到的妖術書，共三卷,"Wits +2, the skill to change the weather. Three volumes of magic that Zuo Ci found on Mount Emei"
+34003,0,34.3,,,知力＋2　「風変」　南華老仙が張角に授けた天書,智力＋2　“风变”　南华老仙赠给张角的天书,智力＋2　「風變」　南華老仙贈給張角的天書,"Wits +2, the skill to turn the wind. The heavenly book the Old Immortal of Nanhua gave to Zhang Jue"
+34004,0,34.4,,,病気や傷を治す　于吉が曲陽の泉のほとりで得た医書,可治愈疾病、创伤　于吉在曲阳泉畔得到的医书,可治愈疾病、創傷　于吉在曲陽泉畔得到的醫書,Heals illness and wounds. A medical book that Yu Ji found by the spring of Quyang
+34005,0,34.5,,,病気や傷を治す　名医華佗が生涯の医術をまとめた医書,可治愈疾病、创伤　名医华佗所著医书。集他平生行医之道,可治愈疾病、創傷　名醫華佗所著醫書。集他平生行醫之道,Heals illness and wounds. The great physician Hua Tuo wrote down in it all he knew
+34006,0,34.6,,,武力＋9　倚天の剣と対をなす宝剣。鉄をも泥のように切る,武力＋9　与倚天剑成对的宝剑，削铁如泥,武力＋9　與倚天劍成對的寶劍，削鐵如泥,War +9. The twin of the Sword of Heaven. It cuts iron like mud
+34007,0,34.7,,,武力＋10　青釭の剣と対をなす宝剣。青釭の剣よりさらに鋭い,武力＋10　与青釭剑成对的宝剑，比青釭剑还锋利,武力＋10　與青釭劍成對的寶劍，比青釭劍還鋒利,"War +10. The twin of the Qinggang Sword, and sharper still"
+34008,0,34.8,,,武力＋8　曹操が王允から得た刀身一尺の名刀,武力＋8　曹操从王允处所得，刀身长一尺，名贵宝刀,武力＋8　曹操從王允處所得，刀身長一尺，名貴寶刀,"War +8. A famous blade, one foot long, that Cao Cao received from Wang Yun"
+34009,0,34.9,,,武力＋6　関羽が使った宝刀。重さ八十二斤,武力＋6　关羽用的宝刀，重八十二斤,武力＋6　關羽用的寶刀，重八十二斤,"War +6. Guan Yu's glaive, eighty-two catties in weight"
+34010,0,34.10,,,武力＋5　張飛が使った長い矛。穂先は蛇の形、長さ一丈八尺,武力＋5　张飞用的长矛，矛头呈蛇形，长一丈八尺,武力＋5　張飛用的長矛，矛頭呈蛇形，長一丈八尺,"War +5. Zhang Fei's long spear, its head shaped like a snake, eighteen feet long"
+34011,0,34.11,,,武力＋7　呂布が使った戟。穂先の両側に月の形の刃がある,武力＋7　吕布用的兵器，戟头两侧有月牙状横刃,武力＋7　呂布用的兵器，戟頭兩側有月牙狀橫刃,"War +7. Lu Bu's halberd, with crescent blades on both sides of its head"
+34012,0,34.12,,,武力＋4　徐晃が使った大斧。柄の両端に刃がある,武力＋4　徐晃用的大斧，棒的两端装有斧头,武力＋4　徐晃用的大斧，棒的兩端裝有斧頭,"War +4. Xu Huang's great axe, with a blade at each end of the shaft"
+34013,0,34.13,,,武力＋3　孫堅が使った宝刀,武力＋3　孙坚用的宝刀,武力＋3　孫堅用的寶刀,War +3. The treasured sword of Sun Jian
+34014,0,34.14,,,武力＋3　程普が使った長い矛。穂先は蛇の形,武力＋3　程普用的长矛，矛头呈蛇形,武力＋3　程普用的長矛，矛頭呈蛇形,"War +3. Cheng Pu's long spear, its head shaped like a snake"
+34015,0,34.15,,,武力＋4　典韋が使った鉄の戟。穂先の両側に小枝がある,武力＋4　典韦用的铁戟，戟头两端都有小枝,武力＋4　典韋用的鐵戟，戟頭兩端都有小枝,"War +4. Dian Wei's iron halberd, with small side blades at the head"
+34016,0,34.16,,,武力＋3　紀霊が使った大刀。重さ五十斤、刀の先が三つに分かれている,武力＋3　纪灵用的大刀，重五十斤，刀头有三个叉,武力＋3　紀靈用的大刀，重五十斤，刀頭有三個叉,"War +3. Ji Ling's great blade, fifty catties in weight, its tip split in three"
+34017,0,34.17,,,武力＋2　劉備が身につけた雌雄一対の宝剣,武力＋2　刘备护身宝剑，雌雄双剑成一对,武力＋2　劉備護身寶劍，雌雄雙劍成一對,"War +2. The pair of swords, male and female, that Liu Bei wore"
+34018,0,34.18,,,武力＋3　王双が使った飛び道具。投げつけて傷を負わせる,武力＋3　王双用的暗器。投掷伤人,武力＋3　王雙用的暗器。投擲傷人,War +3. Wang Shuang's throwing weapon
+34019,0,34.19,,,武力＋3　沙摩柯が使った武器。無数の鉄のとげがついている,武力＋3　沙摩柯所用兵器，矛身有无数铁刺,武力＋3　沙摩柯所用兵器，矛身有無數鐵刺,"War +3. Shamoke's weapon, covered with countless iron thorns"
+34020,0,34.20,,,退却しやすくなる　一日に千里を走る名馬。全身が炎のように赤い,退却成功率上升。　日行千里之名驹，全身火焰般赤红,退卻成功率上升。　日行千里之名駒，全身火燄般赤紅,"Easier to retreat. A famous horse that runs a thousand li a day, its whole body red as fire"
+34021,0,34.21,,,退却しやすくなる　千里を走る名馬。乗り手にたたると伝えられる,退却成功率上升　能行千里的名马，传说此马妨主,退卻成功率上升　能行千里的名馬，傳說此馬妨主,Easier to retreat. A famous horse that runs a thousand li. It is said to bring its rider bad luck
+34022,0,34.22,,,退却しやすくなる　曹操の愛馬。許田の狩りで乗った,退却成功率上升　曹操的爱马，许田围猎时骑坐,退卻成功率上升　曹操的愛馬，許田圍獵時騎坐,"Easier to retreat. Cao Cao's favourite horse, which he rode at the hunt of Xutian"
+34023,0,34.23,,,魅力と統率が１００になる　秦漢の時代から伝わる印章。帝位の証,魅力、统御力升至100　从秦汉时代传下来的印章，皇位的证明,魅力、統御力升至100　從秦漢時代傳下來的印章，皇位的証明,"Charm and Command become 100. The seal handed down from Qin and Han, the proof of the throne"
+34024,0,34.24,,,秦漢の時代から伝わる印章。帝位の証,从秦汉时代传下来的印章，皇位的证明,從秦漢時代傳下來的印章，皇位的証明,"The seal handed down from Qin and Han, the proof of the throne"
+34025,0,34.25,,,倚天の剣と対をなす宝剣。鉄をも泥のように切る,与倚天剑成对的宝剑，削铁如泥,與倚天劍成對的寶劍，削鐵如泥,The twin of the Sword of Heaven. It cuts iron like mud
+34026,0,34.26,,,青釭の剣と対をなす宝剣。青釭の剣よりさらに鋭い,与青釭剑成对的宝剑，比青釭剑还锋利,與青釭劍成對的寶劍，比青釭劍還鋒利,"The twin of the Qinggang Sword, and sharper still"
+34027,0,34.27,,,曹操が王允から得た刀身一尺の名刀,曹操从王允处所得。刀身长一尺，名贵宝刀,曹操從王允處所得。刀身長一尺，名貴寶刀,"A famous blade, one foot long, that Cao Cao received from Wang Yun"
+34028,0,34.28,,,一日に千里を走る名馬。全身が炎のように赤い,日行千里之名驹，全身火焰般赤红,日行千里之名駒，全身火燄般赤紅,"A famous horse that runs a thousand li a day, its whole body red as fire"
+34029,0,34.29,,,千里を走る名馬。乗り手にたたると伝えられる,能行千里之名马，传说此马妨主,能行千里之名馬，傳說此馬妨主,A famous horse that runs a thousand li. It is said to bring its rider bad luck
+34030,0,34.30,,,曹操の愛馬。許田の狩りで乗った,曹操的爱马，许田围猎时骑坐,曹操的愛馬，許田圍獵時騎坐,"Cao Cao's favourite horse, which he rode at the hunt of Xutian"
+35000,0,35.0,,1,%sの居城,%s的居城,%s的居城,The seat of %s
+35001,0,35.1,,,各地から、鳳凰や黄竜が現れたとの知らせが届いております,各地送来表章，说有凤凰、黄龙现身,各地送來表章，說有鳳凰、黃龍現身,Reports come from everywhere that phoenixes and yellow dragons have appeared
+35002,0,35.2,,,これは吉兆。天の意に従い、皇帝の位におつきください,此乃吉兆，正应顺天意即皇帝位,此乃吉兆，正應順天意即皇帝位,These are good omens. Follow the will of heaven and take the throne
+35003,0,35.3,,1,文武百官は皆、%s様が帝位につかれることを望んでおります,文武百官都盼望%s大人称帝,文武百官都盼望%s大人稱帝,"All officials, civil and military, wish for %s to become emperor"
+35004,0,35.4,,,吉日を選んで即位なさいませ,选吉日即位吧！,選吉日即位吧！,Choose a lucky day and ascend the throne
+35005,0,35.5,,1,%sたちは吉日を選んで祭壇を築き、即位の支度を整えた,%s等人已选好吉日、筑成祭坛，做好即位的一切准备,%s等人已選好吉日、築成祭壇，做好即位的一切準備,"%s and the others chose a lucky day, built an altar and made everything ready"
+35006,0,35.6,,1,%sは即位し、皇帝の座についた,%s即位，登上皇帝宝座,%s即位，登上皇帝寶座,%s ascended the throne and became emperor
+35007,0,35.7,,,宮中,在宫中,在宮中,In the palace
+35008,0,35.8,,,騒がしいぞ。いったい何事だ？,如此喧哗，究竟有何事？,如此喧嘩，究竟有何事？,What is all this noise? What has happened?
+35009,0,35.9,,,陛下、漢室の命運が尽きたことは、申すまでもありませぬ,陛下，汉室气数已尽，此不言自明,陛下，漢室氣數已盡，此不言自明,"Your Majesty, that the fortune of the Han is spent needs no saying"
+35010,0,35.10,,1,帝位を%s様に譲り、早く天下を安んじてくだされ,请将帝位让给%s大人，早图天下安定吧！,請將帝位讓給%s大人，早圖天下安定吧！,Yield the throne to %s and let the land find peace soon
+35011,0,35.11,,,朕は祖宗の業を捨てられぬ！誰か、この逆賊を引っ立てよ！,朕不能放弃祖宗基业！快来人把这逆贼拉出去！,朕不能放棄祖宗基業！快來人把這逆賊拉出去！,"I cannot give up the work of my forefathers! Guards, take this traitor away!"
+35012,0,35.12,,,どうした？皆どこへ行ったのだ？……すぐにお返事を！,怎么？人到哪里去了？……要你马上答复！,怎麼？人到哪裡去了？……要你馬上答覆！,"What is this? Where is everyone? ... Your answer, now!"
+35013,0,35.13,,,……わかった。すぐに国を譲る詔を書こう,……朕知道，朕马上起草禅国之诏,……朕知道，朕馬上起草禪國之詔,... I understand. I will write the edict of abdication at once
+35014,0,35.14,,,おお！これが国を譲る詔か。すぐに即位の支度をいたせ,啊！这是禅国诏书，马上准备受诏即位,啊！這是禪國詔書，馬上準備受詔即位,"Ah, the edict of abdication! Prepare for the accession at once"
+35015,0,35.15,,,たやすく帝位を受ければ、奪ったとの悪名を免れませぬ。一度は辞退なさいませ,如果这么轻易受禅，难免落得篡位之名，应上表谦辞,如果這麼輕易受禪，難免落得篡位之名，應上表謙辭,"Accept so easily, and you will be called a usurper. You should first decline"
+35016,0,35.16,,1,%sは二度辞退してみせた後、漢の献帝に「受禅台」を築かせた,%s二次假意谢绝受禅后，使人让汉献帝营建“受禅台”,%s二次假意謝絕受禪後，使人讓漢獻帝營建「受禪台」,"%s made a show of declining twice, then had Emperor Xian build an altar of abdication"
+35017,0,35.17,,,殿、曹丕が帝位を奪い、天子は殺されたとのうわさでございます,主公，风闻曹丕篡夺帝位，天子已经被杀了,主公，風聞曹丕篡奪帝位，天子已經被殺了,"My lord, they say Cao Pi has seized the throne and the Son of Heaven is dead"
+35018,0,35.18,,,王は漢室の末裔。今こそ帝位を継ぎ、漢の祭りを絶やさぬようになさいませ,在下以为，王上乃汉室后裔，现在应该继承帝位，以延汉祀,在下以為，王上乃漢室後裔，現在應該繼承帝位，以延漢祀,You are of the house of Han. Now is the time to take the throne and keep its rites alive
+35019,0,35.19,,,逆賊のまねなど決してせぬ！二度と申すな,我决不能仿效逆贼所为！此事休要再提,我決不能仿效逆賊所為！此事休要再提,Never will I do as that traitor did! Do not speak of it again
+35020,0,35.20,,,孔明、なぜいつも私に帝位を継げと勧めるのだ？,孔明，你怎么总是劝我继承帝位？,孔明，你怎麼總是勸我繼承帝位？,"Kongming, why do you always urge me to take the throne?"
+35021,0,35.21,,,天子が殺された今、漢室の求心力は次第に失われております,现在天子被杀，汉室的凝聚力正逐步消失,現在天子被殺，漢室的凝聚力正逐步消失,"Now that the Son of Heaven is dead, the Han is losing its hold on the people"
+35022,0,35.22,,,漢が続くことを願う民の心にこたえるための即位でございます,只是为了顺应延续汉朝的民意而即位,只是為了順應延續漢朝的民意而即位,"You would take the throne only to answer the people, who wish the Han to go on"
+35023,0,35.23,,,わかった。漢室を再興するため、しばらく帝位を預かろう,明白了，为了光复汉室，权且接受帝位吧！,明白了，為了光復漢室，權且接受帝位吧！,"Very well. To restore the Han, I will hold the throne for a time"
+35024,0,35.24,,,「天に二日なく、民に二君なし」と申しますが……,俗话说“天无二日，民无二君”……,俗話說「天無二日，民無二君」……,"It is said: heaven has not two suns, the people have not two lords ..."
+35025,0,35.25,,,この地上には、勝手に皇帝を名乗る不義の者ばかりでございます,这片疆土上，只有自封皇帝的不义之徒,這片疆土上，只有自封皇帝的不義之徒,Yet this land is full of unjust men who call themselves emperor
+35026,0,35.26,,,このままでは民の心を失い、祖先の築いた国も保てませぬ……,这样下去，民心尽丧，祖宗基业不保……,這樣下去，民心盡喪，祖宗基業不保……,"If this goes on, you will lose the people's hearts and all your forefathers built ..."
+35027,0,35.27,,,祖先の築いた国を守るのは私の務め。よし、帝位を受けよう,保全祖宗基业是我的职责。好，我就接受帝位,保全祖宗基業是我的職責。好，我就接受帝位,"To guard what my forefathers built is my duty. Good, I accept the throne"
+35028,0,35.28,,,「漢に代わる者は当塗高なり」という言葉がある,有诗云“代汉者，当涂高也”,有詩云「代漢者，當塗高也」,There is a saying: he who replaces the Han is the high one by the road
+35029,0,35.29,,,はて、それはどういうことでございますか？,啊，究竟是怎么回事？,啊，究竟是怎麼回事？,Oh? And what does that mean?
+35030,0,35.30,,,「塗」は「路」のこと。わが字は「公路」、まさにこの言葉どおりだ,“当涂”也写成“当路”，我字“公路”，正应其言,「當塗」也寫成「當路」，我字「公路」，正應其言,"""Road"" it says, and my style is Gonglu, the public road. The saying means me"
+35031,0,35.31,,,つまり、殿が漢室を継いで天子になられるということですか？,也就是主公您继承汉室，位居天子之意，是吗？,也就是主公您繼承漢室，位居天子之意，是嗎？,"You mean that you, my lord, are to follow the Han as Son of Heaven?"
+35032,0,35.32,,,袁家の土徳が漢室の火徳を継ぐのだ。ここに玉璽があるのも天命よ,由袁家之土德继承汉室之火德，这里有玉玺也是天命,由袁家之土德繼承漢室之火德，這裡有玉璽也是天命,The earth of the Yuan follows the fire of the Han. That the seal is here is heaven's will
+35033,0,35.33,,,しかし、漢室は衰えたとはいえ、まだ続いております,但是，汉室虽衰，现依然存在,但是，漢室雖衰，現依然存在,"But weak as it is, the Han still exists"
+35034,0,35.34,,,今しばらく時を待つのが上策かと……,眼下，稍等些时日不失为上策……,眼下，稍等些時日不失為上策……,It would be wiser to wait a little longer ...
+35035,0,35.35,,,黙れ！天に逆らう者は斬る！,住口！逆天而行者，斩！,住口！逆天而行者，斬！,Silence! Whoever defies heaven will be beheaded!
+35036,0,35.36,,1,%sは忠臣たちの反対を顧みず、即位の支度を進めた,%s不顾忠臣们的反对，进行即位的准备,%s不顧忠臣們的反對，進行即位的準備,%s ignored the loyal officers' protests and prepared to ascend the throne
+35037,0,35.37,,,天子の密使が参りました,天子派的密使到了,天子派的密使到了,A secret envoy of the emperor has come
+35038,0,35.38,,1,漢室の仇%sを討ち、朕の憂いを除いてほしい,希望讨伐汉室仇敌%s，为朕分忧,希望討伐漢室仇敵%s，為朕分憂,"Strike down %s, the enemy of the Han, and free me of this sorrow"
+35039,0,35.39,,1,%sの見張りが厳しく、持ち出せぬ物もございました,%s的耳目监视严密，因此有些东西不能带出,%s的耳目監視嚴密，因此有些東西不能帶出,"%s has us closely watched, and some things could not be brought out"
+35040,0,35.40,,,天子から黄金千両を賜った,天子赐与黄金千两,天子賜與黃金千兩,The emperor sent a thousand taels of gold
+35041,0,35.41,,,天子の密詔のうわさを聞き、義勇兵が集まってきた,听到天子密诏之传闻，义勇兵们集结而来,聽到天子密詔之傳聞，義勇兵們集結而來,"Hearing of the emperor's secret edict, volunteers gathered"
+35042,0,35.42,,1,献帝が%sに密詔を下したとのうわさです,听说献帝给%s下达了密诏,聽說獻帝給%s下達了密詔,It is said that Emperor Xian sent %s a secret edict
+35043,0,35.43,,1,%s様、朝貢の使者が参りました,%s大人，朝贡的使者到了,%s大人，朝貢的使者到了,"Lord %s, an envoy has come with tribute"
+35044,0,35.44,,1,%sの貢ぎ物をお届けに参りました,带着%s的贡品来了,帶著%s的貢品來了,I bring the tribute of %s
+35045,0,35.45,,,その志、まことに見上げたもの,其志的确可嘉,其志的確可嘉,Their intention deserves praise indeed
+35046,0,35.46,,,その忠心を忘れてはなりませぬ,不能不念他们的忠心,不能不念他們的忠心,Their loyalty must not be forgotten
+35047,0,35.47,,,これからも国境を侵さず、王の務めを果たすがよい,今后也绝不侵扰国境，尽到为王的职责,今後也絕不侵擾國境，盡到為王的職責,Leave our borders in peace from now on and do your duty as king
+35048,0,35.48,,1,お褒めにあずかり光栄です。必ず%sに伝えます,受到嘉奖，无上光荣，我一定向%s转达,受到嘉獎，無上光榮，我一定向%s轉達,Your praise is the highest honour. I will surely tell %s
+35049,0,35.49,,,黄金が贈られた,赠送了黄金,贈送了黃金,Gold was presented
+35050,0,35.50,,,兵糧が贈られた,赠送了军粮,贈送了軍糧,Provisions were presented
+35051,0,35.51,,,軍馬が贈られた,赠送了军马,贈送了軍馬,Horses were presented
+35052,0,35.52,,,陛下、倭国の使者が貢ぎ物を持って参りました,陛下，倭国的使者带着贡品前来朝拜,陛下，倭國的使者帶著貢品前來朝拜,"Your Majesty, an envoy of the land of Wa has come with tribute"
+35053,0,35.53,,,倭国ははるか遠く、楽浪郡から東へ数百里も海を渡らねばなりませぬ,倭国离此路途遥远，从乐浪郡向东渡海几百里才能到达,倭國離此路途遙遠，從樂浪郡向東渡海幾百里才能到達,"Wa is very far away, hundreds of li across the sea to the east of Lelang"
+35054,0,35.54,,,おお、朕の威名はそのような遠い国にまで届いていたか,啊，朕的威名已传到那么遥远的地方啦,啊，朕的威名已傳到那麼遙遠的地方啦,"Ah, my fame has reached even so distant a land"
+35055,0,35.55,,,倭国では「卑弥呼」という女王が多くの村を治めているとのことです,听说在倭国，名唤“卑弥呼”的女王统治着许多村落,聽說在倭國，名喚「卑彌呼」的女王統治著許多村落,"In Wa, they say, a queen named Himiko rules over many villages"
+35056,0,35.56,,,うむ、ではその「卑弥呼」を倭王に封じよう,嗯，那就把那个“卑弥呼”封为倭王吧,嗯，那就把那個「卑彌呼」封為倭王吧,"Well then, let this Himiko be named King of Wa"
+35057,0,35.57,,,倭国から黄金が贈られた,倭国送来了黄金,倭國送來了黃金,The land of Wa presented gold
+35058,0,35.58,,,わが江東は土地こそ広く肥えておりますが、民が多くありませぬ,我们江东，土地广阔肥沃，住民却不多,我們江東，土地廣闊肥沃，住民卻不多,"Our lands east of the river are wide and fertile, but the people are few"
+35059,0,35.59,,,東方の夷州という所に、勇猛な民が大勢住んでいるとか,据说东方的所谓夷州，居住着许多勇猛的土民,據說東方的所謂夷州，居住著許多勇猛的土民,"To the east, on a place called Yizhou, many fierce natives are said to live"
+35060,0,35.60,,,その者たちを江東の民に加えてはいかがでしょうか？,考虑让他们作为江东之民如何？,考慮讓他們作為江東之民如何？,What if we made them people of our lands?
+35061,0,35.61,,,捜索隊を出しますか？,派遣搜索队吗？,派遣搜索隊嗎？,Send out an expedition?
+35062,0,35.62,,,夷州を見つけ、大勢の民と兵を連れ帰りました,发现了夷州，带回来很多土民和士兵,發現了夷州，帶回來很多土民和士兵,We found Yizhou and brought back many people and soldiers
+35063,0,35.63,,,これで建業もますます栄えるであろう,因此建业也将越来越繁荣,因此建業也將越來越繁榮,Jianye will prosper more and more
+35064,0,35.64,,,建業の住民と兵士が増えた,建业的居民、士兵增加了,建業的居民、士兵增加了,Jianye gained people and soldiers
+35065,0,35.65,,,江東の若者に、何の不足があるというのだ……,江东的健儿还有什么不如意呢……,江東的健兒還有什麼不如意呢……,"What do we lack, with the sons of our own land ..."
+35066,0,35.66,,,漢の社稷が絶えては、朕は不忠不孝の身となる……,如果绝灭汉室社稷，朕岂不是不忠不孝……,如果絕滅漢室社稷，朕豈不是不忠不孝……,"If the altars of the Han fall silent, I shall have failed my forefathers ..."
+35067,0,35.67,,,２３４年３月、漢の献帝が崩御した。漢室は最後の皇帝、劉協の代で終わった,234年 3月，汉献帝驾崩，汉室江山在汉朝最后的皇帝汉献帝刘协手里结束了,234年 3月，漢獻帝駕崩，漢室江山在漢朝最後的皇帝漢獻帝劉協手裡結束了,"In the third month of 234 Emperor Xian died. With Liu Xie, its last emperor, the Han came to an end"
+35068,0,35.68,,,漢室の正統はここに絶えた,汉室的正统就此灭亡了,漢室的正統就此滅亡了,The rightful line of the Han was no more
+35069,0,35.69,,1,%s様、冀州の城外で銅の雀が見つかりました,%s主公，冀州城外发现铜雀,%s主公，冀州城外發現銅雀,"Lord %s, a bronze sparrow was found outside the walls of Jizhou"
+35070,0,35.70,,,ほう、荀攸、これは吉か凶か？,啊，荀攸，吉凶如何？,啊，荀攸，吉凶如何？,"Oh? Xun You, is that a good omen or a bad one?"
+35071,0,35.71,,,舜帝が生まれる時、玉のような雀が母の懐に飛び込んだとか。これは吉兆でございます,古代帝王舜出生时，有雀如珠玉，飞入其母怀中，据此推断，此铜雀乃吉祥之兆也,古代帝王舜出生時，有雀如珠玉，飛入其母懷中，據此推斷，此銅雀乃吉祥之兆也,"When Emperor Shun was born, a sparrow like a jewel flew into his mother's bosom. It is a good omen"
+35072,0,35.72,,,おお、ではどのように祝おうか？,呕，如何庆贺此事呢？,嘔，如何慶賀此事呢？,"Ah, and how shall we celebrate it?"
+35073,0,35.73,,,父上、高い台を築き、銅の雀を納めて記念としてはいかがでしょう？,父亲，可造一高台，纳铜雀于其上以为纪念，不知尊意若何？,父親，可造一高台，納銅雀於其上以為紀念，不知尊意若何？,"Father, why not build a high terrace and keep the bronze sparrow there as a memorial?"
+35074,0,35.74,,,造るには三年の歳月と３０００の費用がかかります,营造需要花费三年时间和3000工程费,營造需要花費三年時間和3000工程費,Building it will take three years and cost 3000
+35075,0,35.75,,,銅雀台を造りますか？,建造铜雀台吗？,建造銅雀台嗎？,Build the Bronze Sparrow Terrace?
+35076,0,35.76,,,よし、銅雀台の造営はそなたに任せよう,好吧，就由你指挥建造铜雀台,好吧，就由你指揮建造銅雀台,Good. You shall direct the building of the terrace
+35077,0,35.77,,,お望みどおり、必ず壮麗な台を造り上げてみせます,按您的意思，一定建成相当壮丽的建筑,按您的意思，一定建成相當壯麗的建築,As you wish. I will raise a truly magnificent building
+35078,0,35.78,,,銅雀台が完成した,铜雀台落成了,銅雀台落成了,The Bronze Sparrow Terrace was completed
+35079,0,35.79,,,おお、何と壮麗な。無数の門が金色に輝いておる,啊，真是无比壮丽，千门万户，金碧交辉,啊，真是無比壯麗，千門萬戶，金碧交輝,"Ah, how magnificent! Countless gates, all shining with gold"
+35080,0,35.80,,,これで城下の町もますます栄えるでしょう,因此，邺郡的街市也将越来越繁荣了,因此，鄴郡的街市也將越來越繁榮了,The town of Ye will now prosper more and more
+35081,0,35.81,,,子建よ、夢のようなことばかり言わず、足元を見よ,子建呀，你也别光说那些梦幻般的话了，还是现实点好,子建呀，你也別光說那些夢幻般的話了，還是現實點好,"Zijian, stop talking of dreams and keep your feet on the ground"
+35082,0,35.82,,,はい……,是……,是……,Yes ...
+35083,0,35.83,,,曹操様が冀州を離れたため、銅雀台の造営は取りやめとなった,曹操主公，由于离开冀州，铜雀台的建造被迫中止,曹操主公，由於離開冀州，銅雀台的建造被迫中止,"Because Cao Cao no longer holds Jizhou, the building of the terrace was stopped"
+35084,0,35.84,,,曹操の死により、銅雀台の造営は取りやめとなった,由于魏主曹操的去世，铜雀台的建造被迫中止,由於魏主曹操的去世，銅雀台的建造被迫中止,"Because of Cao Cao's death, the building of the terrace was stopped"
+35085,0,35.85,,,丞相、申したいことがあれば申せ,丞相，有话请讲,丞相，有話請講,"Chancellor, speak your mind"
+35086,0,35.86,,,臣亮、謹んで申し上げます,臣亮恭敬开奏,臣亮恭敬啟奏,Your servant Liang humbly submits
+35087,0,35.87,,,先帝は業を始めていまだ半ばならずして崩御されました,先帝创业未半，而中道崩殂,先帝創業未半，而中道崩殂,The late emperor died before his work was half done
+35088,0,35.88,,,今、天下は三つに分かれ、益州は疲れ果て、まさに危急存亡の時でございます,今天下三分，益州疲惫，此诚危急存亡之秋也……,今天下三分，益州疲憊，此誠危急存亡之秋也……,The land is divided in three and Yizhou is exhausted. This is the hour that decides whether we live or perish
+35089,0,35.89,,,三軍を率いて北の中原を平らげ、漢室を再興し、旧都に帰る。これこそ先帝への恩返しでございます,当奖帅三军，北定中原，庶竭驽钝，兴复汉室，还于旧都，此臣所以报先帝……,當獎帥三軍，北定中原，庶竭駑鈍，興復漢室，還於舊都，此臣所以報先帝……,"To lead the armies north, win back the central plain, restore the Han and return to the old capital: this is how I repay the late emperor"
+35090,0,35.90,,,願わくは、賊を討ち漢を再興する務めを臣にお任せください,愿陛下托臣以讨贼兴复之效,願陛下託臣以討賊興復之效,I beg you to entrust me with striking down the rebels and restoring the Han
+35091,0,35.91,,,諸葛亮が下弁へ行くのを許しますか？,准许诸葛亮去下弁吗？,准許諸葛亮去下弁嗎？,Allow Zhuge Liang to go to Xiabian?
+35092,0,35.92,,,丞相、すべてそなたに任せよう,丞相，您全权处置吧！,丞相，您全權處置吧！,"Chancellor, I leave everything to you"
+35093,0,35.93,,,陛下のご厚恩に感謝いたします,谢陛下厚恩,謝陛下厚恩,I thank Your Majesty for this great favour
+35094,0,35.94,,,諸葛亮は下弁に赴き、軍師として指揮をとることになった,诸葛亮到下弁成为主管军师,諸葛亮到下弁成為主管軍師,Zhuge Liang went to Xiabian and took command as strategist
+35095,0,35.95,,,軍師の指揮により、兵の訓練度と士気が上がった,由于军师的指挥，士兵的训练度和士气都上升了,由於軍師的指揮，士兵的訓練度和士氣都上升了,Under the strategist the training and morale of the soldiers rose
+35096,0,35.96,,,父上の頃は猛将や謀士が雲のように集まっていた。今は昔に及ばぬ,父皇健在之时，麾下猛将、谋士如云，现在不如以前了,父皇健在之時，麾下猛將、謀士如雲，現在不如以前了,In father's days great warriors and advisers gathered like clouds. It is no longer so
+35097,0,35.97,,,守りに徹して時を待つのがよいのではないか？,专心防守，以待时机，不是挺好吗？,專心防守，以待時機，不是挺好嗎？,Would it not be better to defend and bide our time?
+35098,0,35.98,,,陛下がそう仰せならば、このたびの出陣は見合わせます,既然陛下如此说，这次就不出征了,既然陛下如此說，這次就不出征了,"If Your Majesty says so, I will not march this time"
+35099,0,35.99,,1,%s、わしの持つ知識と技をそなたに授けよう,%s，我把我现在具备的知识和技术传授给你吧！,%s，我把我現在具備的知識和技術傳授給你吧！,"%s, I will pass on to you what I know and can do"
+35100,0,35.100,,1 2,%sは%sの特殊能力を身につけた,%s学会了%s具备的特殊能力,%s學會了%s具備的特殊能力,%s learned special skills from %s
+35101,0,35.101,,1,%s、後のことはすべて任せたぞ……,%s，以后的事情全都拜托你了……,%s，以後的事情全都拜託你了……,"%s, I leave everything that comes after to you ..."
+35102,0,35.102,,,王の位を望みますか？,您希望获得王位吗？,您希望獲得王位嗎？,Do you wish for the title of king?
+35103,0,35.103,,,皆、大喜びでございます！,大家都欢天喜地！,大家都歡天喜地！,Everyone is overjoyed!
+35104,0,35.104,,,まことに残念でございます！,太遗憾了！,太遺憾了！,What a great pity!
+35105,0,35.105,,,すでに天下の半分を平定されました。その功績は計り知れませぬ,已经平定了半壁江山，这个功绩不可估量,已經平定了半壁江山，這個功績不可估量,You have already pacified half the land. No one can measure such merit
+35106,0,35.106,,,今こそ王の位をお受けになるのが当然と存じます,我想现在接受王位，此乃天经地义之事,我想現在接受王位，此乃天經地義之事,It is only right that you now accept the title of king
+35107,0,35.107,,,その功により、魏王の位を授ける,按其功业，赐与魏王之位,按其功業，賜與魏王之位,For this merit we grant you the title of King of Wei
+35108,0,35.108,,,謹んでお受けいたします,恭受,恭受,I accept with reverence
+35109,0,35.109,,,私はすでに漢室の重臣。そのような位を望むのは不忠不義というもの,我已经是汉室之重臣，奢望这样的地位实乃不忠不义,我已經是漢室之重臣，奢望這樣的地位實乃不忠不義,I am already a chief minister of the Han. To want such a title would be disloyal and unjust
+37000,0,37.0,<01>S<02><15>9,,これほど評価されるとは、まことに光栄です,得到如此评价，真让人倍感光荣,得到如此評價，真讓人倍感光榮,To be rated so highly is a real honour
+37000,1,37.0,,,うむ、実に公平な評価だ,嗯，评价得很是客观,嗯，評價得很是客觀,"Yes, a very fair judgement"
+37000,2,37.0,,,何と賢明な,太明智了,太明智了,How wise of you
+37000,3,37.0,,,人を見る目がおありですな,你真擅长人物评定,你真擅長人物評定,You really know how to judge people
+37000,4,37.0,,,高く評価していただき、うれしい限り。おごらぬよう心がけます,给我如此高的评价，实在令人高兴，我要约束自己不骄不傲,給我如此高的評價，實在令人高興，我要約束自己不驕不傲,I am delighted to be rated so highly. I will take care not to grow proud
+37000,5,37.0,,,能力が上がりすぎると、かえって人は堕落するものだ,能力提得太高了，反而容易使人堕落,能力提得太高了，反而容易使人墮落,Raise a man's abilities too far and he only grows lazy
+37000,6,37.0,,,照れますな,真难为情,真難為情,You make me blush
+37000,7,37.0,,,これが本当に私か？やっと自分の値打ちがわかった,这真是我吗？我这才看清自己的价值,這真是我嗎？我這才看清自己的價值,Is this really me? Now I see what I am worth
+37000,8,37.0,,,ようやく私の力を認めてくれたか,终于承认我的能力了,終於承認我的能力了,So you finally recognise my ability
+37001,0,37.1,<01>I<02><01><12><04>=0<06>&<02><14>15,,おれのことを一番わかっているのはおまえだ,最了解我的人就是你了,最了解我的人就是你了,You are the one who understands me best
+37001,1,37.1,<01>I<02><01><12><04>=2<06>&<02><14>15,,おれの力を見抜くとは、いったい何者だ？,到底你是何方高人，能看清我的实力,到底你是何方高人，能看清我的實力,"Who are you, that you can see my real strength?"
+37001,2,37.1,<01>I<02><01><12><04>=71<06>&<02><14>15,,劉禅です。どうなろうと私は私,我是刘禅，不管怎样我还是我,我是劉禪，不管怎樣我還是我,"I am Liu Shan. Whatever you do, I am still me"
+37001,3,37.1,<01>I<02><01><03><04>>98<06>&<02><14>25,,それでは、私も伏竜鳳雛になれますな,如此说来，我能成为伏龙凤雏了,如此說來，我能成為伏龍鳳雛了,Then I too can be called a sleeping dragon or a young phoenix
+37001,4,37.1,<01>S<02><15>6,,最近よく学んだからな,最近是挺勤奋用功的,最近是挺勤奮用功的,I have been studying hard lately
+37001,5,37.1,,,これなら私も軍師が務まる,这样的话，我也够格当军师了,這樣的話，我也夠格當軍師了,Now I am fit to be a strategist
+37001,6,37.1,,,私がどれほど賢いか、わかったか,你知道我有多聪明,你知道我有多聰明,Now you know how clever I am
+37001,7,37.1,,,やっと私の力がわかったか,总算认识到我的能力了,總算認識到我的能力了,At last you see what I can do
+37001,8,37.1,,,いったいどうしたのだ？,究竟是怎么回事呢？,究竟是怎麼回事呢？,What on earth has happened?
+37001,9,37.1,,,軍師になれるかもしれぬ,也许能当军师了,也許能當軍師了,Perhaps I can become a strategist
+37002,0,37.2,<01>I<02><01><12><04>=71<06>&<02><14>5,,劉禅です。食べて遊ぶ劉禅です,我是刘禅，吃喝玩乐还是刘禅,我是劉禪，吃喝玩樂還是劉禪,"I am Liu Shan, still the same who eats and plays"
+37002,1,37.2,<01>S<02><15>5,,これで私も将軍になれる,这样一来，我也能当将军了,這樣一來，我也能當將軍了,Now I too can become a general
+37002,2,37.2,,,これも日頃の努力のたまもの,这也是平时努力的结果,這也是平時努力的結果,This comes of working hard every day
+37002,3,37.2,,,戦場での働きを見ていてくれ,请看我在战场上一显身手吧,請看我在戰場上一顯身手吧,Watch what I do on the battlefield
+37002,4,37.2,,,ようやく私の力がわかったようだな,好像终于认识到我的能力了,好像終於認識到我的能力了,It seems you finally see what I can do
+37002,5,37.2,,,もうすぐ将軍だ,快当将军了,快當將軍了,Soon I will be a general
+37003,0,37.3,<01>I<02><01><12><04>=71<06>&<02><14>5,,劉禅です。何があっても劉禅です,我是刘禅，无论如何还是刘禅,我是劉禪，無論如何還是劉禪,"I am Liu Shan. Whatever happens, I stay Liu Shan"
+37003,1,37.3,<01>S<02><15>5,,これで内政に通じることができる,这样就能精通于治理内政了,這樣就能精通於治理內政了,Now I can master the affairs of state
+37003,2,37.3,,,よし、すぐにあの都市を直そう,太好了，赶快修改那个城市吧,太好了，趕快修改那個城市吧,Good! Let me put that city in order at once
+37003,3,37.3,,,これで侍中になれる,这样就能当侍中了,這樣就能當侍中了,Now I can become a chamberlain
+37003,4,37.3,,,私の働きを見ていてくだされ,请看我的表现吧,請看我的表現吧,Watch what I can do
+37003,5,37.3,,,私を知る者は、あなたをおいてほかにない,知我者，莫如君也,知我者，莫如君也,No one knows me as well as you do
+37004,0,37.4,<01>I<02><01><12><04>=71<06>&<02><14>5,,劉禅はやはり劉禅です,刘禅终究还是刘禅,劉禪終究還是劉禪,Liu Shan is still Liu Shan in the end
+37004,1,37.4,<01>S<02><15>3,,戦場で手柄を立てよう,在战场上建功立业,在戰場上建功立業,I will win merit on the battlefield
+37004,2,37.4,,,私を大将に任じてくだされ,请任命我为大将,請任命我為大將,Make me your commander
+37004,3,37.4,,,戦場での見事な指揮を見せよう,看我在战场上指挥若定吧,看我在戰場上指揮若定吧,Watch me command on the battlefield
+37005,0,37.5,<01>I<02><01><12><04>=71<06>&<02><14>5,,劉禅です。どうしようと私は私,我是刘禅，不管怎样我还是我,我是劉禪，不管怎樣我還是我,"I am Liu Shan. No matter what, I am me"
+37005,1,37.5,<01>S<02><15>5,,戦場で思い切り一騎討ちがしたい,真想在战场上进行一场单挑大战,真想在戰場上進行一場單挑大戰,I long for a great duel on the battlefield
+37005,2,37.5,,,力がわいてきたようだ,好像觉得有力量了,好像覺得有力量了,I feel strength coming to me
+37005,3,37.5,,,もともと体が弱いのに、どうしてだ……,本来是体弱的，不知为什么……,本來是體弱的，不知為什麼……,I was always weak. How can this be ...
+37005,4,37.5,,,今ごろ私に気づいたか？,才注意到我？,才注意到我？,So you have only now noticed me?
+37005,5,37.5,,,武力ばかり重んじるのか？ほかのことも考えてくれ,难道只看重武力吗？请考虑其他方面,難道只看重武力嗎？請考慮其他方面,"Do you care for strength alone? Think of the rest, too"
+37006,0,37.6,<01>I<02><01><12><04>=71<06>&<02><14>5,,劉禅です。何があっても劉禅です,我是刘禅，无论如何还是刘禅,我是劉禪，無論如何還是劉禪,"I am Liu Shan. Whatever happens, I stay Liu Shan"
+37006,1,37.6,<01>S<02><15>3,,軍師になれぬとは、つまらぬ,不能当军师，真没意思,不能當軍師，真沒意思,"What a bore, not to be a strategist"
+37006,2,37.6,,,皆に謀士と呼ばれたいものだ,我希望大家称我为谋士,我希望大家稱我為謀士,I wish everyone would call me an adviser
+37006,3,37.6,,,政治力も８０以上に上げてくれ,把我的政治力也提高到80以上吧,把我的政治力也提高到80以上吧,Raise my politics above 80 as well
+37007,0,37.7,<01>I<02><01><12><04>=71<06>&<02><14>5,,劉禅です。どう変えても劉禅です,我是刘禅，怎么改还是刘禅,我是劉禪，怎麼改還是劉禪,"I am Liu Shan. Change me as you like, I am Liu Shan"
+37007,1,37.7,<01>S<02><15>3,,やっと私の魅力に気づいたか,终于注意到我的魅力了,終於注意到我的魅力了,You have noticed my charm at last
+37007,2,37.7,,,最近よくもてる,最近挺受欢迎的,最近挺受歡迎的,I am quite popular these days
+37007,3,37.7,,,やはり私には人を引きつけるものがある,归根到底，我还是有吸引人的地方,歸根到底，我還是有吸引人的地方,"After all, there is something about me that draws people"
+37008,0,37.8,<01>S<02><15>15,,これっぽっちの力なら、あってもなくても同じだ,这么点能力，有没有都无所谓,這麼點能力，有沒有都無所謂,"With so little ability, I might as well have none"
+37008,1,37.8,,,何だこれは？ここで死ねと……ああ！,怎么回事？在这自杀……啊！,怎麼回事？在這自殺……啊！,What is this? Should I end it here ... Ah!
+37008,2,37.8,,,おい！冗談もほどほどにしろ,喂！开玩笑也不要太过份了,喂！開玩笑也不要太過份了,Hey! Do not take the joke too far
+37008,3,37.8,,,ただではおかぬぞ,绝不会轻饶你,絕不會輕饒你,You will not get away with this
+37008,4,37.8,,,見くびるな,太小看我了,太小看我了,Do not look down on me
+37008,5,37.8,,,人を見る目のないやつめ,有眼不识泰山的家伙,有眼不識泰山的傢伙,You cannot tell a great man when you see one
+37008,6,37.8,,,おまえの目は節穴か,你有眼无珠，不会看人,你有眼無珠，不會看人,Are your eyes mere holes?
+37008,7,37.8,,,そんなに低く評価しないでくだされ,请不要把我评价得过低,請不要把我評價得過低,Please do not rate me so low
+37008,8,37.8,,,人をばかにするにもほどがある,太小看人了,太小看人了,There is a limit to mocking people
+37008,9,37.8,,,おのれ！許さぬぞ,可恶！我饶不了你,可惡！我饒不了你,Damn you! I will not forgive this
+37008,10,37.8,,,あまり人を甘く見るな,别太小看人了,別太小看人了,Do not take people so lightly
+37008,11,37.8,,,ばかにするな,别瞧不起人,別瞧不起人,Do not mock me
+37008,12,37.8,,,なぜだ？私が……,为什么？我……,為什麼？我……,Why? Me ...
+37008,13,37.8,,,無能なおまえに、私の力がわかるものか,你这无能之辈，能知道我的能耐吗？,你這無能之輩，能知道我的能耐嗎？,How could a fool like you know my worth?
+37008,14,37.8,,,私に恨みでもあるのか？,对我有成见，是吧？,對我有成見，是吧？,Do you have something against me?
+37009,0,37.9,<01>I<02><01><12><04>=44<06>&<02><14>5,,天才の孔明を……,把天才的孔明……,把天才的孔明……,"To do this to Kongming, the genius ..."
+37009,1,37.9,<01>I<02><01><12><04>=48<06>&<02><14>5,,孔明と張り合うなど、とてもできぬ,可不敢与孔明一争高低,可不敢與孔明一爭高低,I could never compete with Kongming
+37009,2,37.9,<01>S<02><15>5,,少し修行が足りなかったか,稍微有点功夫不到家吧！,稍微有點功夫不到家吧！,My training must have fallen a little short
+37009,3,37.9,,,そこまで愚かではない,我还没有这么笨,我還沒有這麼笨,I am not as stupid as that
+37009,4,37.9,,,兵法書をもっと読めば、力が……,多读些兵书，才能……,多讀些兵書，才能……,"If I read more books on war, my ability ..."
+37009,5,37.9,,,もう軍師にはなれぬ,不能当军师了,不能當軍師了,I can no longer be a strategist
+37009,6,37.9,,,日頃の勤勉ぶりを見ていないのか,你没有看见我平日的勤勉,你沒有看見我平日的勤勉,Have you not seen how hard I work every day?
+37010,0,37.10,<01>S<02><15>4,,この程度の力では、将軍にはなれぬ,这么点本事，不能当将军了,這麼點本事，不能當將軍了,With so little ability I can be no general
+37010,1,37.10,,,返す言葉もない,我无言可对,我無言可對,I have no answer to that
+37010,2,37.10,,,まことに見る目がない,真是有眼无珠,真是有眼無珠,You truly have no eye for people
+37010,3,37.10,,,勝手に変えるな,别瞎改,別瞎改,Do not change things as you please
+37011,0,37.11,<01>S<02><15>3,,おまえという者は侍中にはなれぬ,你这个人可不能当侍中,你這個人可不能當侍中,Someone like you can be no chamberlain
+37011,1,37.11,,,ああ、宮仕えともお別れだ,啊，要离开仕途了,啊，要離開仕途了,"Ah, my career at court is over"
+37011,2,37.11,,,宰相の夢が破れた,当宰相之梦破灭了,當宰相之夢破滅了,My dream of being chancellor is shattered
+37012,0,37.12,<01>S<02><15>4,,では、戦場へ行こう,那么就上战场吧,那麼就上戰場吧,Then let us go to the battlefield
+37012,1,37.12,,,兵士たちが逃げまどう様子が目に浮かぶ,眼前好像浮现出士兵们四处逃命的情景,眼前好像浮現出士兵們四處逃命的情景,I can already see the soldiers running for their lives
+37012,2,37.12,,,大丈夫たる者、戦場で死ぬべし,大丈夫当战死沙场,大丈夫當戰死沙場,A real man should die on the battlefield
+37012,3,37.12,,,私に兵を任せないとなると……,您如果不让我统兵……,您如果不讓我統兵……,If you do not let me lead soldiers ...
+37013,0,37.13,<01>I<02><01><12><04>=2<06>&<02><14>5,,おれが呂奉先と知ってのことか？,知道我是吕奉先吗？,知道我是呂奉先嗎？,Do you know that I am Lu Fengxian?
+37013,1,37.13,<01>I<02><01><12><04>=0<06>&<02><14>5,,おれをばかにするとは、いい度胸だ,不把我放在眼里，好大的胆量,不把我放在眼裡，好大的膽量,"You have some nerve, to look down on me"
+37013,2,37.13,<01>I<02><01><12><04>=1<06>&<02><14>5,,刀のさびになりたいか？,就要当刀下鬼了，你知道吗？,就要當刀下鬼了，你知道嗎？,Do you want to end under my blade?
+37013,3,37.13,<01>I<02><01><12><04>=3<06>&<02><14>5,,おれをからかったな。許さぬぞ,你愚弄了我，我饶不了你,你愚弄了我，我饒不了你,You made a fool of me. I will not forgive it
+37013,4,37.13,<01>I<02><01><12><04>=8<06>&<02><14>25,,趙子竜の恐ろしさを知らぬのか？,不知道赵子龙的厉害吗？,不知道趙子龍的厲害嗎？,Do you not know how terrible Zhao Zilong is?
+37013,5,37.13,<01>S<02><15>4,,これでは一騎討ちができぬ,这样一来，就不能单挑了,這樣一來，就不能單挑了,Now I can fight no more duels
+37013,6,37.13,,,私の武芸はもうだめなのか？,怎么我的武艺不行了？,怎麼我的武藝不行了？,Is my skill with arms gone?
+37013,7,37.13,,,酔って力が出ぬ,喝醉酒没劲了,喝醉酒沒勁了,I am drunk and have no strength
+37013,8,37.13,,,自分の不甲斐なさもある,也怪自己不争气,也怪自己不爭氣,"It is my own fault, too"
+37014,0,37.14,<01>S<02><15>4,,あなたも私をわかってくれぬ。残念だ,你也不了解我，太遗憾了,你也不了解我，太遺憾了,You do not understand me either. What a pity
+37014,1,37.14,,,それでは民がついてきませぬぞ,如此，老百姓不会支持你的,如此，老百姓不會支持你的,The people will not support you like this
+37014,2,37.14,,,どうかお手柔らかに。今回は見逃してくだされ,请高抬贵手，这次饶了我吧！,請高抬貴手，這次饒了我吧！,"Please go easy on me, just this once"
+37014,3,37.14,,,どうにでもしてくれ,如何处置，请便吧！,如何處置，請便吧！,Do with me as you please
+38000,0,17.33,,1,袁紹様のご遺言により、%s様が跡を継がれます,根据袁绍的遗嘱，由%s继承,根據袁紹的遺囑，由%s繼承,"By Yuan Shao's will, %s is to succeed him"
+38001,0,17.34,,1,%s様が跡継ぎなのですか？,是%s继承吗？,是%s繼承嗎？,Is %s the heir?
+38002,0,17.35,,1,では、%s様はどうなるのですか？,那么说，%s怎么啦？,那麼說，%s怎麼啦？,Then what becomes of %s?
+38003,0,17.36,,1,なぜ私が跡を継げぬのだ！%s、覚えておれ,为什么不能做继承人？%s，等着瞧,為什麼不能做繼承人？%s，等著瞧,"Why am I not the heir? You will regret this, %s"
+38004,0,17.37,,,不満があるなら私に言うな,有什么不满不要对我说,有什麼不滿不要對我說,"If you have complaints, do not bring them to me"
+38005,0,17.38,,,袁紹様のご遺言により、袁尚様が跡を継がれます,根据袁绍的遗嘱，由袁尚继承,根據袁紹的遺囑，由袁尚繼承,"By Yuan Shao's will, Yuan Shang is to succeed him"
+38006,0,17.39,,,父上は亡くなられた。これからは袁家がいっそう団結せねばならぬ,先父已去，今后袁家要更加团结,先父已去，今後袁家要更加團結,My father is gone. The house of Yuan must now stand closer than ever
+38007,0,17.40,,,皆の者、これからも忠節を尽くしてくれ,听着，大家还要尽忠尽节,聽著，大家還要盡忠盡節,"Hear me, all of you: serve on with the same loyalty"
+38008,0,17.41,,,若君、お父上が亡くなられ、跡継ぎは袁尚様と決まりました,幼君，先父亡故，继承人是袁尚,幼君，先父亡故，繼承人是袁尚,"Young lord, your father has died, and Yuan Shang has been named his heir"
+38009,0,17.42,,,袁家の正統は誰か、はっきりさせねばなりませぬ,必须解决谁是袁家正统的问题,必須解決誰是袁家正統的問題,It must be settled who is the rightful head of the house of Yuan
+38010,0,17.43,,,もともとの定めでは、荊州の主は劉琦様です,按原先的安排，荆州之主是刘琦,按原先的安排，荊州之主是劉琦,"As it was arranged, Liu Qi is to be master of Jingzhou"
+38011,0,17.44,,,ならば、遺言を書き換えましょう,那么，改写遗书吧,那麼，改寫遺書吧,Then let us rewrite the will
+38012,0,17.45,,,兄上がおられるのに、私が跡を継いでよいのですか？,大哥还在，我能作继承人吗？,大哥還在，我能作繼承人嗎？,My elder brother is alive. May I really succeed?
+38013,0,17.46,,,父上が亡くなられたと聞いて駆けつけた。早く門を開けよ,听说父亲亡故，匆匆赶来，快开门,聽說父親亡故，匆匆趕來，快開門,I came as fast as I could when I heard of father's death. Open the gate!
+38014,0,17.47,,,若君、あの方は江夏を守る身。早く帰らせなさいませ,幼君，他肩负江夏镇守之职，赶快让他回去,幼君，他肩負江夏鎮守之職，趕快讓他回去,"Young lord, he is charged with guarding Jiangxia. Send him back at once"
+38015,0,17.48,,,葬儀は劉琮様が執り行います。早くお帰りください,葬礼由刘琮主持，你快回去吧,葬禮由劉琮主持，你快回去吧,Liu Cong will conduct the funeral. Please go back
+38016,0,17.49,,,父の葬儀にも出られぬとは！蔡瑁、張允、覚えておれ,连父亲的葬礼都不能参加，蔡瑁，张允走着瞧,連父親的葬禮都不能參加，蔡瑁，張允走著瞧,"Barred from my own father's funeral! Cai Mao, Zhang Yun, you will pay for this"
+38017,0,17.50,,1,ご遺言により、%s様が曹家の跡継ぎとなられます,根据遗嘱，%s成为曹家的继承人,根據遺囑，%s成為曹家的繼承人,"By the will, %s becomes the heir of the house of Cao"
+38018,0,17.51,,,私は体が弱いので、養生に努めて兄上に迷惑をかけぬようにします,我因体弱多病，今后要保养身体，不给大哥添麻烦,我因體弱多病，今後要保養身體，不給大哥添麻煩,My health is poor. I will look after myself and be no burden to my brother
+38019,0,17.52,,,うむ、気を楽にせよ,嗯，放松点,嗯，放鬆點,Good. Rest easy
+38020,0,17.53,,,ご遺言とあれば何も申すことはない。力の限りお助けしよう,有遗嘱就没什么可说了，我尽力扶持,有遺囑就沒什麼可說了，我盡力扶持,"If that is the will, there is nothing to say. I will help with all my strength"
+38021,0,17.54,,,頭の切れる子建こそ、曹家の跡継ぎにふさわしい,只有头脑清醒的子建才配做曹家的继承人,只有頭腦清醒的子建才配做曹家的繼承人,Only the clear-headed Zijian is fit to be heir of the house of Cao
+38022,0,17.55,,,不才の身ながら、父上の偉業を継ぐよう努めます,敝人虽不才，努力继承先父的伟业,敝人雖不才，努力繼承先父的偉業,"I have little talent, but I will strive to carry on my father's great work"
+38023,0,17.56,,,皆もいっそう励み、国を盛り立ててほしい,希望大家还要勤奋努力，重振国家,希望大家還要勤奮努力，重振國家,I ask all of you to work harder still and raise our realm again
+38024,0,17.57,,,なぜ私が跡継ぎなのだ？武勇はあっても国を治める才はないぞ,为什么我做继承人，虽有勇，但无治国之才,為什麼我做繼承人，雖有勇，但無治國之才,"Why am I the heir? I have courage, but no gift for ruling"
+38025,0,17.58,,,そなたの言葉で目が覚めた。だが、子桓はきっと不満であろうな,你的一番话使我豁然开朗，子桓想必会不满吧,你的一番話使我豁然開朗，子桓想必會不滿吧,Your words have opened my eyes. But Zihuan will surely resent it
+38026,0,17.59,,,なぜ私が跡継ぎなのだ？私は病弱なのに,为什么我是继承人？我体弱多病,為什麼我是繼承人？我體弱多病,Why am I the heir? I am so often ill
+38027,0,17.60,,,仕方がない。だが、子桓はどう思うだろうか,有什么办法，但子桓会怎么想？,有什麼辦法，但子桓會怎麼想？,It cannot be helped. But what will Zihuan think?
+39000,0,6.26,,,奸雄、漢を奪い天下に臨む,奸雄篡汉位·君临天下,奸雄篡漢位·君臨天下,A usurper sits on the throne of Han
+39001,0,6.27,,,大地は荒れ、三雄相譲らず,大陆变荒芜·三雄不让,大陸變荒蕪·三雄不讓,Three rival heroes in a wasted land
+39002,0,6.28,,,南北に戦火起こり、戦乱絶えず,南北烽火起·战乱不绝,南北烽火起·戰亂不絕,"War without end, north and south"
+40000,0,15.15,<01>S<02><15>44,,その程度の腕で出てくるとは。とっとと失せろ！,这点本事就敢上阵，还不快给我滚！,這點本事就敢上陣，還不快給我滾！,You come out here with skill like that? Out of my sight!
+40000,1,15.15,,,帰って修行し直してこい！,再回家练练吧！,再回家練練吧！,Go home and practise some more!
+40000,2,15.15,,,あと十年修行してから、また来るがよい！,你再练十年，再与我交手吧！,你再練十年，再與我交手吧！,"Practise another ten years, then come and fight me again!"
+40000,3,15.15,,,負けた将に用はない。さっさと失せろ！,败军之将，快滚！,敗軍之將，快滾！,You are beaten. Be gone!
+40000,4,15.15,,,ちょっと遊んでやったまでだ,我来逗你玩玩,我來逗你玩玩,I was only playing with you
+40000,5,15.15,,,たしかに腕は立つが、おれのほうが上だ,你虽然有实力，可是我更强,你雖然有實力，可是我更強,"You are good, but I am better"
+40000,6,15.15,,,まったく役に立たんやつだ！,你真是个废物！,你真是個廢物！,You are good for nothing!
+40000,7,15.15,,,どうだ、参ったか！,你服了吧！,你服了吧！,"Well, do you give up?"
+40000,8,15.15,,,お前の腕はその程度か,你的本事不过如此呀,你的本事不過如此呀,So that is all you can do
+40000,9,15.15,,,なんと下手な武芸だ。がっかりしたぞ,你武艺太差，真叫我失望,你武藝太差，真叫我失望,Your fighting is so poor. What a disappointment
+40000,10,15.15,,,こんなやつが相手なら、勝つのはたやすい,与这个家伙交手，我手到擒来,與這個傢伙交手，我手到擒來,Against a fellow like this I win with ease
+40000,11,15.15,,,まだ本気を出しておらぬぞ,我还没有使出真本事呢,我還沒有使出真本事呢,I have not even shown my real strength yet
+40000,12,15.15,,,弱い、弱すぎる,你真是太弱了,你真是太弱了,You are far too weak
+40000,13,15.15,,,お前の腕はまだまだ未熟だ,你的本事还没练到家,你的本事還沒練到家,Your skill is not ripe yet
+40000,14,15.15,,,これに懲りたら、二度とおれを侮るな！,看你以后还敢不敢藐视我！,看你以後還敢不敢藐視我！,Let us see whether you ever look down on me again!
+40000,15,15.15,,,お前には失望したぞ,我对你很失望,我對你很失望,You have disappointed me
+40000,16,15.15,,,その程度の腕でおれに挑むとは、命知らずめ！,就凭你这点本事，就敢向我挑战，真是找死！,就憑你這點本事，就敢向我挑戰，真是找死！,To challenge me with so little skill is to ask for death!
+40000,17,15.15,,C4,この%sこそ、まことの将だ！,我%s才是真正的将军！,我%s才是真正的將軍！,"I, %s, am the true general!"
+40000,18,15.15,,,まだ何か手はあるのか？,你还有新招吗？,你還有新招嗎？,Have you any tricks left?
+40000,19,15.15,,,その構えを見れば、だめなやつだとわかる,看你的架势，就知道你不行,看你的架勢，就知道你不行,One look at your stance tells me that you are no good
+40000,20,15.15,,,口ばかりで、戦はできぬか,你光会吹牛，不会打仗,你光會吹牛，不會打仗,"You can boast, but you cannot fight"
+40000,21,15.15,,,おれに出会ったのが運の尽きだ,碰着我算你倒霉,碰著我算你倒霉,It was your bad luck to meet me
+40000,22,15.15,,,よいか、上には上があるものだ,你要知道，人上有人，天外有天,你要知道，人上有人，天外有天,"Remember, there is always somebody better"
+40000,23,15.15,,,天下に敵なしとは、おれのことだ,我号称打遍天下无敌手,我號稱打遍天下無敵手,I am the one they call unbeaten under heaven
+40000,24,15.15,,,己を知らねばならぬ。この教訓を忘れるな,人不能没有自知之明，你记住这个教训吧,人不能沒有自知之明，你記住這個教訓吧,A man must know himself. Do not forget this lesson
+40000,25,15.15,,C4,この%sは常勝の将なり,我%s是常胜将军,我%s是常勝將軍,"I, %s, am a general who always wins"
+40000,26,15.15,,,命知らずめ、とっとと失せろ,不知死的家伙，快滚吧,不知死的傢伙，快滾吧,"You fool, you do not know what death is. Be gone"
+40000,27,15.15,,,お前のような役立たずは、一生忘れんぞ！,我永远不会忘记你这个废物！,我永遠不會忘記你這個廢物！,I shall never forget a good-for-nothing like you!
+40000,28,15.15,,,将というより、ただの足軽だな,你不像个将军，倒像个走卒,你不像個將軍，倒像個走卒,"You are no general, you are more like a foot soldier"
+40000,29,15.15,,,腰抜けめ、二度と出しゃばるな,脓包，别再来凑热闹了,膿包，別再來湊熱鬧了,"Weakling, do not push yourself forward again"
+40000,30,15.15,,,出てきたときから、お前の負けはわかっていた,你一出阵，我就知道你会输,你一出陣，我就知道你會輸,I knew that you would lose the moment you came out
+40000,31,15.15,,,お前の腕では、大道芸がせいぜいだ,你的本事只能去街头卖艺,你的本事只能去街頭賣藝,Your skill is good for a street show and no more
+40000,32,15.15,,,お前の武芸で、このおれが討てるものか,就凭你的武功，岂能杀我？,就憑你的武功，豈能殺我？,How could you kill me with fighting like yours?
+40000,33,15.15,,,まだおれと勝負する気か？,你还敢跟我比试吗？,你還敢跟我比試嗎？,Do you still dare to measure yourself with me?
+40000,34,15.15,,,もう一度やるか？喜んで相手になろう,再比试一次吗？在下愿意奉陪,再比試一次嗎？在下願意奉陪,Shall we try once more? I am at your service
+40000,35,15.15,,,お前ではだめだ。もっと強いやつを呼んでこい,你不行。还是叫个能打的来吧,你不行。還是叫個能打的來吧,You will not do. Call somebody who can fight
+40000,36,15.15,,,お前などと戦っては、おれの名がすたる,与你交手，真是有失身分,與你交手，真是有失身分,To fight with you is beneath me
+40000,37,15.15,,,おれと戦えただけでも、名誉と思え,你能与我交手，也是件光彩的事,你能與我交手，也是件光彩的事,It is an honour for you to have fought with me
+40000,38,15.15,,,おれこそ無敵の将だ！,我才是无敌将军！,我才是無敵將軍！,I am the general whom nobody can beat!
+40000,39,15.15,,,それで全力か。たいしたことはないな,你用全力了吧。也不过如此,你用全力了吧。也不過如此,Was that all your strength? It is not much
+40000,40,15.15,,,次に戦場で会うときは、どれほど腕を上げたか見せてもらおう,下次有机会沙场见，再看看你有多少长进,下次有機會沙場見，再看看你有多少長進,"When we meet on the battlefield again, I shall see how much you have learned"
+40000,41,15.15,,,お前が虎将と呼ばれているのか？,你也配被称为虎将？,你也配被稱為虎將？,And they call you a tiger of a general?
+40000,42,15.15,,,お前の腕で、ここまで戦えただけでも運がよい,就凭你的武功，能与我相持都算你运气,就憑你的武功，能與我相持都算你運氣,With your skill you were lucky to hold out so long
+40000,43,15.15,,,こんな小僧が相手では、張り合いがない,跟这小子打，真没劲,跟這小子打，真沒勁,There is no fun in fighting with this boy
+40001,0,15.16,<01>S<02><15>3,,おれを甘く見るなよ,我可不是好对付的,我可不是好對付的,I am not easy to deal with
+40001,1,15.16,,,まだまだ青いな,你还是黄口小儿,你還是黃口小兒,You are still wet behind the ears
+40001,2,15.16,,,これだけ打ち合っても、まだ負けを認めぬか,这么多回合了，你还不认输,這麼多回合了，你還不認輸,"After so many rounds, will you still not admit defeat?"
+40002,0,15.17,,,お前では、おれに勝てぬ,你打不过我的,你打不過我的,You cannot beat me

@@ -1,13 +1,13 @@
 """Command-surface regression fixtures for GBA Sangokushi IV.
 
-The whole-ROM boundary ledger remains open.  This module locks the ROM command
+This module locks the ROM command
 dispatch surfaces that route the reconstructed systems: strategic
 military/ruler/info handlers, advice/visit tables, and battle command pointer /
 ID tables.  It complements the static-data and battle-resource regressions by
 hashing the command tables themselves and their decoded views.
 
-The verifier is non-fatal when the GBA ROM image is not present.  This local
-surface check does not close its parent gameplay or presenter boundaries.
+Without the ROM nothing is checked: the report says so in ``left_out``.  The tables
+are checked here, not the handlers behind them.
 """
 
 from __future__ import annotations
@@ -16,14 +16,12 @@ from gba_post_boundary_audit import current_remaining_boundary_count
 
 from dataclasses import dataclass, asdict
 from hashlib import sha256
-from pathlib import Path
 from typing import Any, Mapping, Sequence
 import json
 
-try:  # package layout
-    from . import gba_rom_integrity as _rom_integrity
-except Exception:  # standalone uploaded-file layout
-    import gba_rom_integrity as _rom_integrity  # type: ignore
+import gba_local_files as _local_files
+
+import gba_rom_integrity as _rom_integrity
 
 COMMAND_SURFACE_REGRESSION_SCHEMA_VERSION = 1
 COMMAND_SURFACE_REGRESSION_STAGE_NAME = "post_boundary_command_surface_v1"
@@ -66,7 +64,7 @@ class GbaCommandSurfaceRegressionReport:
     matched_expected_count: int
     expected_count: int
     mismatches: tuple[str, ...]
-    skipped_reason: str = ""
+    left_out: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -179,14 +177,14 @@ def _entry(name: str, kind: str, payload: bytes | bytearray | memoryview, **meta
 
 
 def _rom_offset(addr: int) -> int:
-    addr_i = int(addr)
+    addr_i = addr
     return addr_i - GBA_ROM_BASE if addr_i >= GBA_ROM_BASE else addr_i
 
 
 def _rom_slice(rom: bytes | bytearray | memoryview, addr: int, size: int) -> bytes:
     raw = bytes(rom)
     start = _rom_offset(addr)
-    end = start + int(size)
+    end = start + size
     if start < 0 or end > len(raw):
         raise ValueError(f"ROM command-surface slice out of range: 0x{addr:X} size=0x{size:X}")
     return raw[start:end]
@@ -203,7 +201,7 @@ def _decode_u16_table(raw: bytes | bytearray | memoryview) -> tuple[int, ...]:
     data = bytes(raw)
     if len(data) % 2:
         raise ValueError("u16 table size must be multiple of 2")
-    return tuple(int(data[i]) | (int(data[i + 1]) << 8) for i in range(0, len(data), 2))
+    return tuple(data[i] | (data[i + 1] << 8) for i in range(0, len(data), 2))
 
 
 def decode_gba_command_surface_window(window: GbaCommandSurfaceWindow, raw: bytes | bytearray | memoryview) -> dict[str, Any]:
@@ -224,7 +222,7 @@ def decode_gba_command_surface_window(window: GbaCommandSurfaceWindow, raw: byte
         decoded["expected_targets_match"] = tuple(targets) == tuple(EXPECTED_DECODED_POINTERS.get(window.name, ()))
     elif window.decode == "u16":
         values = _decode_u16_table(data)
-        decoded["values"] = tuple(int(v) for v in values)
+        decoded["values"] = tuple(values)
         decoded["value_count"] = len(values)
         decoded["expected_values_match"] = tuple(values) == tuple(EXPECTED_DECODED_U16.get(window.name, ()))
     else:
@@ -236,7 +234,7 @@ def build_gba_command_surface_regression_entries(*, rom: bytes | None = None) ->
     if rom is None:
         loaded = _rom_integrity.load_gba_rom_bytes()
         if loaded is None:
-            raise FileNotFoundError("GBA ROM image not available in this layout")
+            raise _local_files.rom_missing()
         rom = loaded
     raw_rom = bytes(rom)
     entries: list[GbaCommandSurfaceEntry] = []
@@ -284,22 +282,21 @@ def _decoded_expectation_mismatches(entries: Sequence[Mapping[str, Any]]) -> tup
     return tuple(mismatches)
 
 
-def build_gba_command_surface_regression_manifest(*, include_rom: bool = True) -> dict[str, Any]:
+def build_gba_command_surface_regression_manifest() -> dict[str, Any]:
     entries: tuple[GbaCommandSurfaceEntry, ...] = ()
     rom_available = False
-    skipped_reason = ""
-    if include_rom:
-        try:
-            entries = build_gba_command_surface_regression_entries()
-            rom_available = True
-        except FileNotFoundError as exc:
-            skipped_reason = str(exc)
+    left: tuple[_local_files.LeftOut, ...] = ()
+    try:
+        entries = build_gba_command_surface_regression_entries()
+        rom_available = True
+    except _local_files.LocalFileMissing as missing:
+        left = (_local_files.left_out(f"the {len(COMMAND_SURFACE_WINDOWS)} tables of the command menus", missing),)
     entry_dicts = [entry.as_dict() for entry in entries]
     body = {
         "schema_version": COMMAND_SURFACE_REGRESSION_SCHEMA_VERSION,
         "stage_name": COMMAND_SURFACE_REGRESSION_STAGE_NAME,
         "rom_available": bool(rom_available),
-        "skipped_reason": skipped_reason,
+        "left_out": left,
         "window_count": len(COMMAND_SURFACE_WINDOWS),
         "entry_count": len(entry_dicts),
         "entries": entry_dicts,
@@ -312,7 +309,7 @@ def build_gba_command_surface_regression_manifest(*, include_rom: bool = True) -
 def verify_gba_command_surface_regression(manifest: Mapping[str, Any] | None = None) -> GbaCommandSurfaceRegressionReport:
     data = build_gba_command_surface_regression_manifest() if manifest is None else dict(manifest)
     rom_available = bool(data.get("rom_available", False))
-    skipped_reason = str(data.get("skipped_reason", ""))
+    left = tuple(data["left_out"])
     entries = {str(entry.get("name")): dict(entry) for entry in data.get("entries", ()) if isinstance(entry, Mapping)}
     mismatches: list[str] = []
     matched = 0
@@ -336,7 +333,7 @@ def verify_gba_command_surface_regression(manifest: Mapping[str, Any] | None = N
         matched_expected_count=matched,
         expected_count=len(EXPECTED_COMMAND_SURFACE_HASHES),
         mismatches=tuple(mismatches),
-        skipped_reason=skipped_reason if not rom_available else "",
+        left_out=left,
     )
 
 
@@ -355,25 +352,12 @@ def describe_gba_command_surface_regression(report_or_manifest: GbaCommandSurfac
         f"entries={int(report.entry_count)} expected={int(report.matched_expected_count)}/{int(report.expected_count)}",
     ]
     if not report.available:
-        lines.append(f"  ROM-backed command-surface fixtures skipped: {report.skipped_reason or 'ROM unavailable'}")
+        lines.append("  nothing was compared: no ROM")
     else:
         lines.append(f"  windows={manifest.get('window_count', '?')} manifest_sha256={manifest.get('manifest_sha256', '')}")
     for mismatch in report.mismatches[:8]:
         lines.append(f"  mismatch: {mismatch}")
     return lines
-
-
-def write_gba_command_surface_regression_manifest(path: str | Path, *, include_rom: bool = True) -> str:
-    payload = build_gba_command_surface_regression_manifest(include_rom=include_rom)
-    Path(path).write_text(json.dumps(_json_safe(payload), ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
-    return str(path)
-
-
-def read_gba_command_surface_regression_manifest(path: str | Path) -> dict[str, Any]:
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError("command surface regression manifest root must be a JSON object")
-    return data
 
 
 def command_surface_regression_surface() -> dict[str, Any]:
@@ -389,11 +373,16 @@ def command_surface_regression_surface() -> dict[str, Any]:
     }
 
 
-if __name__ == "__main__":
+def main() -> int:
     rep = verify_gba_command_surface_regression()
     for line in describe_gba_command_surface_regression(rep):
         print(line)
-    raise SystemExit(0 if rep.ok else 1)
+    checked = f"{len(COMMAND_SURFACE_WINDOWS)} tables of the command menus" if rep.available else ""
+    return _local_files.finish("gba_command_surface_regression", checked, rep.left_out, rep.mismatches)
+
+
+if __name__ == "__main__":
+    raise SystemExit(_local_files.ended("gba_command_surface_regression", main))
 
 
 __all__ = [
@@ -403,6 +392,6 @@ __all__ = [
     "GbaCommandSurfaceWindow", "GbaCommandSurfaceEntry", "GbaCommandSurfaceRegressionReport",
     "decode_gba_command_surface_window", "build_gba_command_surface_regression_entries",
     "build_gba_command_surface_regression_manifest", "verify_gba_command_surface_regression",
-    "describe_gba_command_surface_regression", "write_gba_command_surface_regression_manifest",
-    "read_gba_command_surface_regression_manifest", "command_surface_regression_surface",
+    "describe_gba_command_surface_regression",
+    "command_surface_regression_surface",
 ]

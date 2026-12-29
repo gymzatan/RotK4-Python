@@ -1,40 +1,44 @@
 """External player strategy used for reproducible playthrough comparisons.
 
-This module is intentionally separate from ``strategic_ai.py``.  The COM AI
+This module is intentionally separate from the computer rulers of ``commands.py``.  The COM AI
 models non-player force turns; this file models an automated human player that
 issues normal runtime commands for one selected force.
+
+The game itself is the one ``run_game.py`` plays: ``NativeGame`` starts it through the ROM's start menus, gives
+the answers a player would type and lets everything else run.  A war therefore leaves with the ROM's 戦争 command,
+its battle is fought on the map, and the program's own units are handed over with the ROM's 委任.
+
+The decisions fall in ``auto_player_plan``, which knows the game only through the gate ``auto_player_sight``; the class
+``Keys`` presses the keys of its orders here.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
-from . import commands
-from ..game.turn_manager import TurnManager
+from . import battle_scene
+from ..game import commands, new_game, roving
+from .auto_player_plan import Planner
+from .auto_player_sight import Sight, city_name, force_name, human_ruler, owners
+from .auto_player_values import NONE, City, Order, World
+from .localization import rom_line
+from ..game.play_log import shown_lines
+from ..game.game_loop import (
+    ANSWER_FIELDS_08019658,
+    question_of,
+    sure_of,
+)
 
 
-MONTH_DAYS = 30
-TOTAL_CITY_COUNT = 43
+NO_FORCE = 0xFF
 
 
 @dataclass(frozen=True)
 class StrategyConfig:
     name: str = "player_fast_unify"
-    information_scope: str = "visible_map"
-    max_actions_per_month: int = 8
-    max_wars_per_month: int = 4
-    safe_ratio_num: int = 6
-    safe_ratio_den: int = 5
-    min_troop_advantage: int = 500
-    min_attack_troops: int = 1000
-    pressure_start_month: int = 12
-    pressure_step_months: int = 6
-    pressure_max_reduction_pct: int = 40
-    breakthrough_start_month: int = 36
-    develops_per_month: int = 3
-    develop_secure_garrison: int = 1500
-    develop_refill_floor: int = 600
     difficulty: str = "normal"
 
 
@@ -59,6 +63,47 @@ class StrategyMonth:
     actions: list[StrategyAction] = field(default_factory=list)
     com_summary: str = ""
     events: list[str] = field(default_factory=list)
+    events_before: list[str] = field(default_factory=list)
+
+
+@dataclass
+class WarStart:
+    """One new attack at ``0x080930C0``, by a player or by the computer."""
+
+    month_index: int
+    force_id: int
+    source_city_id: int
+    target_city_id: int
+    target_force_id: int
+
+
+@dataclass
+class BattleFought:
+    """One battle from its first turn to its settlement in ``0x0808DB50``; it may last several months."""
+
+    month_index: int
+    city_id: int
+    attackers: tuple[int, ...]
+    defenders: tuple[int, ...]
+    owner_before: int
+    kind: str
+    lines_from: int
+    lines_to: int
+    decided: bool = False
+    owner_after: int = NO_FORCE
+
+    @property
+    def taken(self) -> bool:
+        return self.decided and self.owner_after != self.owner_before
+
+    def text(self, state: Any) -> str:
+        sides = "、".join(force_name(state, fid) for fid in self.attackers) or "攻方"
+        where = city_name(self.city_id)
+        if not self.decided:
+            return f"【战斗】{sides} 进攻 {where}：未分胜负，下月继续。"
+        if self.taken:
+            return f"【战斗】{sides} 进攻 {where}：城市归属变为 {force_name(state, self.owner_after)}。"
+        return f"【战斗】{sides} 进攻 {where}：守方守住城市。"
 
 
 @dataclass
@@ -75,1054 +120,628 @@ class StrategyRunResult:
     selected_won: bool
     unified_world: bool
     timeout: bool
-    battle_count: int
     action_count: int
     neutral_city_count: int
     final_force_summary: str
     month_records: list[StrategyMonth]
+    wars: tuple[WarStart, ...] = ()
+    battles: tuple[BattleFought, ...] = ()
+    diagnostics: list[dict[str, Any]] = field(default_factory=list, repr=False)
 
-    def as_summary_dict(self) -> dict[str, Any]:
-        return {
-            "strategy": self.strategy,
-            "scenario_id": self.scenario_id,
-            "selected_force_id": self.selected_force_id,
-            "selected_force_name": self.selected_force_name,
-            "difficulty": self.difficulty,
-            "seed": self.seed,
-            "months_run": self.months_run,
-            "winner_force_id": self.winner_force_id,
-            "winner_force_name": self.winner_force_name,
-            "selected_won": self.selected_won,
-            "unified_world": self.unified_world,
-            "timeout": self.timeout,
-            "battle_count": self.battle_count,
-            "action_count": self.action_count,
-            "neutral_city_count": self.neutral_city_count,
-            "final_force_summary": self.final_force_summary,
-        }
+    @property
+    def war_count(self) -> int:
+        """Attacks the selected ruler started."""
+        return sum(war.force_id == self.selected_force_id for war in self.wars)
 
+    @property
+    def battle_count(self) -> int:
+        """Battles in which the selected ruler had units on one side."""
+        return sum(self.selected_force_id in (*battle.attackers, *battle.defenders) for battle in self.battles)
 
-def force_name(state: Any, force_id: int) -> str:
-    force = state.get_force(int(force_id))
-    if force is None:
-        return f"势力{int(force_id)}"
-    return str(getattr(force, "name", "") or f"势力{int(force_id)}")
+    @property
+    def cities_taken(self) -> int:
+        return sum(battle.taken and battle.owner_after == self.selected_force_id for battle in self.battles)
+
+    @property
+    def cities_lost(self) -> int:
+        return sum(battle.taken and battle.owner_before == self.selected_force_id for battle in self.battles)
 
 
-def city_name(state: Any, city_id: int) -> str:
-    city = state.get_city(int(city_id))
-    if city is None:
-        return f"城市{int(city_id)}"
-    return str(getattr(city, "name", "") or f"城市{int(city_id)}")
+# ---- the colours of the map -----------------------------------------------------------------------------------------
+def alive_force_ids(colours: tuple[int, ...]) -> list[int]:
+    return sorted({owner for owner in colours if owner >= 0})
 
 
-def owned_cities(state: Any, force_id: int) -> list[Any]:
-    return [
-        c for c in list(getattr(state, "cities", []) or [])
-        if int(getattr(c, "force_id", -1)) == int(force_id)
-    ]
-
-
-def alive_force_ids(state: Any) -> list[int]:
-    out: list[int] = []
-    for force in list(getattr(state, "forces", []) or []):
-        fid = int(getattr(force, "id", -1))
-        if fid >= 0 and owned_cities(state, fid):
-            out.append(fid)
-    return sorted(out)
-
-
-def neutral_cities(state: Any) -> list[Any]:
-    return [c for c in list(getattr(state, "cities", []) or []) if int(getattr(c, "force_id", -1)) < 0]
-
-
-def refresh_force_city_lists(state: Any) -> None:
-    for force in list(getattr(state, "forces", []) or []):
-        fid = int(getattr(force, "id", -1))
-        force.cities = [int(c.id) for c in owned_cities(state, fid)]
-
-
-def force_summary(state: Any) -> str:
-    parts: list[str] = []
-    for fid in alive_force_ids(state):
-        parts.append(f"{fid}:{force_name(state, fid)} {len(owned_cities(state, fid))}城")
-    if neutral_cities(state):
-        parts.append(f"空城 {len(neutral_cities(state))}城")
+def force_summary(state: Any, colours: tuple[int, ...]) -> str:
+    parts = [f"{fid}:{force_name(state, fid)} {colours.count(fid)}城" for fid in alive_force_ids(colours)]
+    if -1 in colours:
+        parts.append(f"空城 {colours.count(-1)}城")
     return ", ".join(parts) if parts else "无存活势力"
 
 
-def city_officers(state: Any, city: Any, force_id: int | None = None) -> list[Any]:
-    out: list[Any] = []
-    for off in list(getattr(state, "officers", []) or []):
-        if not bool(getattr(off, "is_alive", True)):
-            continue
-        if int(getattr(off, "city_id", -1)) != int(getattr(city, "id", -1)):
-            continue
-        if force_id is not None and int(getattr(off, "force_id", -1)) != int(force_id):
-            continue
-        out.append(off)
-    return out
+# ---- the game ------------------------------------------------------------------------------------------------------
+MAIN_MENU = "choice_080c6478"
+MONTH_BEGINS = "month_begins_08062f38"
+GAME_OVER = "redraw_0807f47e"
+
+Reply = int | tuple[int, ...] | Callable[[dict[str, Any]], int | tuple[int, ...]]
 
 
-def available_city_officers(state: Any, city: Any, force_id: int) -> list[Any]:
-    return [
-        o for o in city_officers(state, city, force_id)
-        if not bool(getattr(o, "has_acted", False))
-        and not bool(getattr(o, "is_captured", False))
-        and int(getattr(o, "unit_soldiers", 0)) >= 0
-    ]
+class SelectedForceWanders(Exception):
+    """The selected ruler has no city left and would go on as a wanderer: the comparison ends here."""
 
 
-def city_troops(state: Any, city: Any, force_id: int | None = None) -> int:
-    return sum(max(0, int(getattr(o, "unit_soldiers", 0))) for o in city_officers(state, city, force_id))
+class NativeGame:
+    """The game of ``run_game.py`` with a program in the player's place.
 
+    ``console`` answers the questions that come up in the middle of a turn, ``answer`` and ``command`` those of the
+    command menus.  While ``running`` is open, wars and battles are counted where the game starts and settles them,
+    and the game stops at the beginning of every month before anything has happened in it.
+    """
 
-def officer_quality(officer: Any) -> int:
-    return (
-        int(getattr(officer, "leadership", 0)) * 3
-        + int(getattr(officer, "martial", 0)) * 2
-        + int(getattr(officer, "intelligence", 0))
-    )
+    play_log: Any = None  # the ``PlayLog`` that writes down what is said, asked and answered
 
+    def __init__(self, state: Any, console: Callable[[dict[str, Any]], int | tuple[int, ...]] | None = None) -> None:
+        self.state = state
+        self.console = console
+        self.branch = ""
+        self.detail: dict[str, Any] = {}
+        self.lines: list[str] = []
+        self.taken = 0
+        self.month_index = 0
+        self.wars: list[WarStart] = []
+        self.battles: list[BattleFought] = []
+        self.fought: BattleFought | None = None
+        self.place, self.defending = -1, False  # the city of the war the sentences speak of
+        self.results: list[str] = []
+        self.names: dict[int, str] = {}  # the rulers at the start of the month; one who is gone has no name in the game any more
+        self.orders_done = 0
+        self.prisoner_refused = False
+        self.last_asked = 0
+        self.repeated = 0
 
-def frontline_enemy_count(state: Any, city: Any, force_id: int) -> int:
-    count = 0
-    for nid in list(getattr(city, "connected_cities", []) or []):
-        other = state.get_city(int(nid))
-        if other is None:
-            continue
-        owner = int(getattr(other, "force_id", -1))
-        if owner >= 0 and owner != int(force_id):
-            count += 1
-    return count
+    # ---- start and turns
+    def start(self, human_force_ids: tuple[int, ...], *, difficulty: str, history_mode: str) -> None:
+        """The menus of a new game: rulers, wars of others (見ない), mode, registered officers (しない), level."""
+        state = self.state
+        state.set_merchant_first_month_normal_latch(True)
+        rulers = list(human_force_ids)
+        cells = [1, {"shijitsu": 0, "kasou": 1}[history_mode], 1, {"normal": 0, "advanced": 1}[difficulty]]
 
+        def answer(detail: dict[str, Any]) -> int:
+            branch = detail["branch"]
+            if branch == "player_rulers_08088698":
+                return rulers.pop(0) if rulers else len(detail["rulers_08088698"])
+            if branch == "player_menu_080c6478":
+                return cells.pop(0)
+            if branch == "player_agrees_080b00d8":
+                return 1
+            raise RuntimeError(f"0x{detail['stop_addr']:08X} asked {branch}")
 
-def enemy_distance(state: Any, start_city: Any, force_id: int) -> int:
-    seen = {int(getattr(start_city, "id", -1))}
-    queue: list[tuple[Any, int]] = [(start_city, 0)]
-    while queue:
-        city, dist = queue.pop(0)
-        owner = int(getattr(city, "force_id", -1))
-        if owner >= 0 and owner != int(force_id):
-            return dist
-        for nid in list(getattr(city, "connected_cities", []) or []):
-            if int(nid) in seen:
-                continue
-            nxt = state.get_city(int(nid))
-            if nxt is None:
-                continue
-            nxt_owner = int(getattr(nxt, "force_id", -1))
-            if nxt_owner == int(force_id) or nxt_owner < 0:
-                seen.add(int(nid))
-                queue.append((nxt, dist + 1))
-            elif nxt_owner != int(force_id):
-                return dist + 1
-    return 99
+        with commands.gba_player_console(answer):
+            if not new_game.set_up_080898a2(state):
+                raise RuntimeError("0x080898A2 went back to the title")
+        self._go(commands.gba_new_game_resume_08089c9c)
+        if self.branch != "start_pending_080b156c":
+            raise RuntimeError(f"0x08089C9C stopped at {self.branch}")
+        state.gba_start_confirm_080b156c = 0
+        self._go(commands.gba_new_game_resume_08089c9c)
 
+    def resume(self) -> None:
+        """Go on with the phases of the month that has begun, ``0x08062F38``, or with the command that waits."""
+        if self.branch == MONTH_BEGINS:
+            self._go(lambda state: commands._gba_loop_goes_on_0807f4d8(state, commands._gba_month_run_08062f38(state)))
+        else:
+            self._go(commands.gba_player_command_menu_resume)
 
-def owned_path(state: Any, start_city: Any, goal_city: Any, force_id: int) -> list[Any]:
-    start_id = int(getattr(start_city, "id", -1))
-    goal_id = int(getattr(goal_city, "id", -1))
-    if start_id == goal_id:
-        return [start_city]
-    seen = {start_id}
-    queue: list[tuple[Any, list[Any]]] = [(start_city, [start_city])]
-    while queue:
-        city, path = queue.pop(0)
-        for nid in list(getattr(city, "connected_cities", []) or []):
-            nid_i = int(nid)
-            if nid_i in seen:
-                continue
-            nxt = state.get_city(nid_i)
-            if nxt is None or int(getattr(nxt, "force_id", -1)) != int(force_id):
-                continue
-            next_path = [*path, nxt]
-            if nid_i == goal_id:
-                return next_path
-            seen.add(nid_i)
-            queue.append((nxt, next_path))
-    return []
+    def _go(self, run: Callable[[Any], dict[str, Any]]) -> None:
+        with commands.gba_player_console(self._ask, month_begins=None if self.play_log is None else self.play_log.month_begins):
+            self.detail = run(self.state)
+        self.branch = str(self.detail.get("branch", ""))
+        self._hear(self.detail)
+        if self.play_log is not None and self.branch == GAME_OVER:
+            self.play_log.end(self.state)
 
+    def answer(self, value: int | tuple[int, ...]) -> None:
+        """Answer the question the game stands at and go on to the next one."""
+        if self.play_log is not None:
+            self.play_log.ask(self.state, question_of(self.state, self.detail), value)
+        setattr(self.state, ANSWER_FIELDS_08019658[self.branch], value)
+        self.resume()
 
-def selected_attackers(state: Any, city: Any, force_id: int, *, min_soldiers: int = 300) -> list[Any]:
-    # Never send the ruler on attacks: a lost siege captures the defeated
-    # attackers, and a captured ruler collapses the whole force instantly.
-    force = state.get_force(int(force_id))
-    ruler_id = int(getattr(force, "ruler_id", -1)) if force is not None else -1
-    candidates = [
-        o for o in available_city_officers(state, city, force_id)
-        if int(getattr(o, "unit_soldiers", 0)) >= int(min_soldiers)
-        and int(getattr(o, "id", -1)) != ruler_id
-    ]
-    candidates.sort(
-        key=lambda o: (
-            int(getattr(o, "unit_soldiers", 0)),
-            officer_quality(o),
-            -int(getattr(o, "id", 0)),
-        ),
-        reverse=True,
-    )
-    return candidates[:5]
+    def command(self, city_id: int, cells: tuple[int, ...], answers: dict[str, Reply]) -> None:
+        """Turn to a city, choose a command of its menu and answer the questions of the command."""
+        if self.state.gba_strategic_com_current_city_byte_020101b8 != city_id:
+            self.answer(9)
+            self.answer(city_id)
+        for cell in cells:
+            self.answer(cell)
+        asked = 0
+        while self.branch not in (MAIN_MENU, MONTH_BEGINS, GAME_OVER):
+            if self.branch not in answers or asked > 100:
+                raise RuntimeError(f"the command {cells} stands at {self.branch} (0x{self.detail.get('stop_addr', 0):08X})")
+            asked += 1
+            reply = answers[self.branch]
+            self.answer(reply(self.detail) if callable(reply) else reply)
 
+    def rest(self) -> None:
+        """休養: the turn is over; the other rulers and the end of the month follow."""
+        self.answer(NONE)
+        if self.branch == "rest_confirm_080b0138":
+            self.answer(1)
 
-def visible_war_score(
-    state: Any,
-    source: Any,
-    target: Any,
-    force_id: int,
-    config: StrategyConfig,
-    *,
-    min_soldiers: int = 300,
-) -> tuple[int, dict[str, Any]]:
-    attackers = selected_attackers(state, source, force_id, min_soldiers=int(min_soldiers))
-    own_troops = sum(max(0, int(getattr(o, "unit_soldiers", 0))) for o in attackers)
-    enemy_force_id = int(getattr(target, "force_id", -1))
-    enemy_troops = city_troops(state, target, enemy_force_id)
-    quality = sum(max(0, int(getattr(o, "unit_soldiers", 0))) * max(1, officer_quality(o)) for o in attackers)
-    target_force = state.get_force(enemy_force_id) if enemy_force_id >= 0 else None
-    target_force_city_count = len(owned_cities(state, enemy_force_id)) if target_force is not None else 0
-    if target_force_city_count == 1:
-        required = max(
-            500,
-            enemy_troops + 100,
-            (enemy_troops * 21 + 19) // 20,
+    # ---- sentences
+    def _hear(self, detail: dict[str, Any]) -> None:
+        """Keep what the game has said since the last question, as ``game_loop`` prints it."""
+        said = shown_lines(self.state, detail)
+        self.lines += (rom_line(line) for line in said)
+        if self.play_log is not None:
+            self.play_log.hear(self.state, said)
+
+    def _ask(self, detail: dict[str, Any]) -> int | tuple[int, ...]:
+        self._hear(detail)
+        if self.console is None:
+            raise RuntimeError(f"a world without a player was asked 0x{detail['stop_addr']:08X}")
+        asked = detail["stop_addr"]
+        self.repeated = self.repeated + 1 if asked == self.last_asked else 0
+        self.last_asked = asked
+        if self.repeated > 500:
+            raise RuntimeError(f"the answers to 0x{asked:08X} lead nowhere")
+        answer = self.console(detail)
+        if self.play_log is not None:
+            self.play_log.ask(self.state, question_of(self.state, detail), answer)
+            if (sure := sure_of(detail, answer)) is not None:
+                self.play_log.ask(self.state, sure, 1)
+        return answer
+
+    def take_lines(self) -> list[str]:
+        """The sentences since the last call."""
+        lines, self.taken = self.lines[self.taken:], len(self.lines)
+        return lines
+
+    def take_results(self) -> list[str]:
+        """One line for every battle that was settled since the last call."""
+        results, self.results = self.results, []
+        return results
+
+    # ---- wars, battles, months
+    @contextmanager
+    def running(self) -> Iterator[None]:
+        """Watch the functions through which every war, battle, order and month of the game goes."""
+        watched = (
+            (commands, "_gba_war_attack_080930c0", self._war),
+            (battle_scene, "battle_0807f1a4", self._battle_on_the_map),
+            (commands, "_gba_auto_battle_080726bc", self._computed_battle),
+            (commands, "_gba_after_battle_0808db50", self._settled),
+            (commands, "_gba_set_officer_bits_08007a0c", self._status_set),
+            (commands, "_gba_prisoner_asked_0808c190", self._prisoner_brought),
+            (commands, "_gba_ruler_asked_0808cab2", self._prisoner_brought),
+            (roving, "judged_by_player_0805158c", self._prisoner_brought),
+            (commands, "_gba_month_run_08062f38", self._month),
         )
-    else:
-        required = max(
-            int(config.min_attack_troops),
-            enemy_troops + int(config.min_troop_advantage),
-            (enemy_troops * int(config.safe_ratio_num) + int(config.safe_ratio_den) - 1) // int(config.safe_ratio_den),
+        real = [getattr(module, name) for module, name, _watch in watched]
+        for (module, name, watch), function in zip(watched, real, strict=True):
+            setattr(module, name, _watching(watch, function))
+        try:
+            yield
+        finally:
+            for (module, name, _watch), function in zip(watched, real, strict=True):
+                setattr(module, name, function)
+
+    def _war(self, attack: Callable[..., Any], state: Any, force: int, src: int, dst: int) -> Any:
+        owner = commands.gba_city_owner_force_080a8960(state, dst)
+        self.wars.append(WarStart(self.month_index, force, src, dst, owner))
+        self._speaks_of(dst)
+        return attack(state, force, src, dst)
+
+    def _speaks_of(self, city: int) -> None:
+        owner = commands.gba_city_owner_force_080a8960(self.state, city)
+        self.place, self.defending = city, owner != NO_FORCE and commands.gba_force_human_by_id_080615d0(self.state, owner) != 0
+
+    def _battle_on_the_map(self, fight: Callable[..., Any], state: Any, word: int) -> Any:
+        self._battle_begins(state, "map", goes_on=word == 0x7000)
+        return fight(state, word)
+
+    def _computed_battle(self, fight: Callable[..., Any], state: Any, raid: bool = False, last_fight: bool = False) -> Any:
+        if not last_fight:  # 0x08050464 decides a battle on the map behind the broken gate
+            self._battle_begins(state, "raid" if raid else "computed", goes_on=False)
+        return fight(state, raid=raid, last_fight=last_fight)
+
+    def _battle_begins(self, state: Any, kind: str, *, goes_on: bool) -> None:
+        self._hear({})
+        city = commands._gba_battle_byte_0200f450(state, 7)
+        self._speaks_of(city)
+        if goes_on:
+            self.fought = next(battle for battle in reversed(self.battles) if battle.city_id == city and not battle.decided)
+            self.fought.lines_from = len(self.lines)
+            return
+        sides = [
+            commands._gba_officer_owner_force_08006f48(state, head) if head != NONE else NO_FORCE
+            for head in (commands._gba_battle_head_0803fe9c(state, mode) for mode in range(6))
+        ]
+        attackers, defenders = (tuple(dict.fromkeys(fid for fid in part if fid != NO_FORCE)) for part in (sides[3:], sides[:3]))
+        owner = commands.gba_city_owner_force_080a8960(state, city)
+        at = len(self.lines)
+        self.fought = BattleFought(self.month_index, city, attackers, defenders, owner, kind, at, at)
+        self.battles.append(self.fought)
+
+    def _settled(self, settle: Callable[..., Any], state: Any) -> Any:
+        fought = self.fought
+        fought.decided = commands._gba_battle_byte_0200f450(state, 6) != 0xFF
+        settle(state)
+        fought.owner_after = commands.gba_city_owner_force_080a8960(state, fought.city_id)
+        self._hear({})
+        fought.lines_to = len(self.lines)
+        self.results.append(fought.text(state))
+
+    def _status_set(self, store: Callable[..., Any], state: Any, officer: int, mask: int) -> None:
+        """``0x08008EB0`` ors 0x4000 into the status of every officer who carries out an order."""
+        self.orders_done += mask == 0x4000
+        store(state, officer, mask)
+
+    def _prisoner_brought(self, ask: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        self.prisoner_refused = False
+        return ask(*args, **kwargs)
+
+    def _month(self, run: Callable[..., Any], state: Any) -> Any:
+        """Stop once in front of the phases of ``0x08062EA0``; ``0x08019658`` goes on with them."""
+        if self.branch != MONTH_BEGINS:
+            return {"branch": MONTH_BEGINS, "stop_addr": 0x08062F38}
+        self.branch = ""
+        return run(state)
+
+
+def _watching(watch: Callable[..., Any], function: Callable[..., Any]) -> Callable[..., Any]:
+    def watched(*args: Any, **kwargs: Any) -> Any:
+        return watch(function, *args, **kwargs)
+
+    return watched
+
+
+# ---- the automatic player ------------------------------------------------------------------------------------------
+# The turn of a ruler without a city, 0x080199F8 and its commands.
+_WANDERER_QUESTIONS = frozenset((
+    0x080199F8, 0x08050F02, 0x08051BF0, 0x08051C82, 0x08051D66, 0x08051DBA, 0x08051F50, 0x080521D0, 0x0809B4B8,
+))
+_PRISONER_QUESTIONS = (0x0808C234, 0x0808CBE2, 0x0805169A)
+_POLICIES = ("开发", "治水", "商业", "技术")
+_WARES = ("卖米", "买米", "弓箭", "强弓", "军马")
+_ARMS = ("弓箭", "强弓", "连弓", "攻城车", "投石车")
+
+
+class Keys:
+    """Turns one order into the cells of the command menus and the answers to the questions of the command."""
+
+    def __init__(self, game: NativeGame) -> None:
+        self.game = game
+
+    def press(self, order: Order, world: World) -> StrategyAction:
+        """Give the order and keep what the game said to it."""
+        game, city = self.game, world.city(order.city_id)
+        cells, answers, typed = getattr(self, f"_{order.kind}")(order, city, world)
+        done = game.orders_done
+        game.command(city.id, cells, {
+            **answers,
+            "preselect_suggest_080b00d8": 0,  # nobody who volunteers takes the place of the chosen officer
+            "preselect_suggest_080c6478": NONE,
+        })
+        return StrategyAction(
+            kind=order.kind, ok=game.orders_done > done,
+            simulated_input=f"城市菜单: {city.name} / {typed() if callable(typed) else typed}",
+            output="\n".join(game.take_lines()), source_city_id=city.id, target_city_id=order.target_id,
         )
-    target_resources = min(3000, int(getattr(target, "gold", 0)) + int(getattr(target, "food", 0))) // 10
-    elimination_bonus = 3000 if target_force_city_count == 1 else max(0, 6 - target_force_city_count) * 250
-    frontier_bonus = len([
-        nid for nid in list(getattr(target, "connected_cities", []) or [])
-        if (state.get_city(int(nid)) is not None and int(getattr(state.get_city(int(nid)), "force_id", -1)) != int(force_id))
-    ]) * 60
-    score = (own_troops - required) * 10 + (quality // 1000) + target_resources + elimination_bonus + frontier_bonus
-    meta = {
-        "source_city_id": int(getattr(source, "id", -1)),
-        "target_city_id": int(getattr(target, "id", -1)),
-        "attacker_ids": [int(getattr(o, "id", -1)) for o in attackers],
-        "own_troops": own_troops,
-        "enemy_visible_troops": enemy_troops,
-        "required_troops": required,
-        "score": score,
-        "target_force_city_count": target_force_city_count,
-        "information_scope": config.information_scope,
-    }
-    return score, meta
+
+    @staticmethod
+    def _names(order: Order, world: World) -> str:
+        return "、".join(officer.name for officer in map(world.officer, order.officers) if officer is not None)
+
+    def _war(self, order: Order, _city: City, world: World) -> tuple[tuple[int, ...], dict[str, Reply], str]:
+        goods = dict(order.goods)
+        units = "；".join(
+            f"第{number}部队: {'、'.join(world.officer(officer).name for officer in unit.officers)} {unit.men}百人 {('步兵', '骑兵', '弓兵', '强弓', '连弓')[unit.kind]}"
+            for number, unit in enumerate(order.units, 1)
+        )
+        return (0, 2), {}, f"军事 / 战争 / 目标 {world.city(order.target_id).name}；{units}；金: {goods['gold']}；军粮: {goods['food']}"
+
+    def _move(self, order: Order, _city: City, world: World) -> tuple[tuple[int, ...], dict[str, Reply], str]:
+        """``0x0809280C``, 移動, with the goods the officers take along; the prisoners stay."""
+        goods = dict(order.goods)
+        return (0, 0), {
+            "move_city_0801bbbc": lambda detail: _listed_city(detail["picker_rows_0801bbbc"], order.target_id),
+            "move_officer_080af800": 0,
+            "move_officer_080af768": lambda detail: _rows_of(detail["picker_rows_080af768"], order.officers),
+            "move_packet_080b1064": lambda detail: _goods_amount(detail, goods),
+            "move_prisoner_080b00d8": 0,
+            "move_part_080b00d8": 1, "move_all_080b00d8": 1, "move_final_080b00d8": 1,
+        }, f"军事 / 移动 / 目标 {world.city(order.target_id).name}；武将: {self._names(order, world)}；携带: {_goods_text(goods)}"
+
+    def _transport(self, order: Order, _city: City, world: World) -> tuple[tuple[int, ...], dict[str, Reply], str]:
+        goods = dict(order.goods)
+        return (0, 1), {
+            "transport_city_0801bbbc": lambda detail: _listed_city(detail["picker_rows_0801bbbc"], order.target_id),
+            "transport_officer_080af800": lambda detail: _rows_of(detail["picker_rows_080af800"], order.officers)[0],
+            "transport_packet_080b1064": lambda detail: _goods_amount(detail, goods),
+            "transport_final_080b00d8": 1,
+        }, f"军事 / 运送 / 目标 {world.city(order.target_id).name}；执行武将: {self._names(order, world)}；资源: {_goods_text(goods)}"
+
+    def _conscript(self, order: Order, _city: City, world: World) -> tuple[tuple[int, ...], dict[str, Reply], str]:
+        return (0, 3), {
+            "conscript_officer_080af800": lambda detail: _rows_of(detail["picker_rows_080af800"], order.officers)[0],
+            "conscript_amount_080b1064": lambda detail: min(order.amount, detail["max_080b1064"]),
+        }, f"军事 / 征兵；执行武将: {self._names(order, world)}；数量: {order.amount}百人"
+
+    def _train(self, order: Order, _city: City, world: World) -> tuple[tuple[int, ...], dict[str, Reply], str]:
+        return (0, 4), {
+            "train_officer_080af768": lambda detail: _rows_of(detail["picker_rows_080af768"], order.officers),
+            "train_months_080b1064": lambda detail: min(order.amount, detail["max_080b1064"]),
+            "train_confirm_080b00d8": 1,
+        }, f"军事 / 训练；武将: {self._names(order, world)}；月数: {order.amount}"
+
+    def _make(self, order: Order, _city: City, world: World) -> tuple[tuple[int, ...], dict[str, Reply], str]:
+        return (0, 5), {
+            "manufacture_officer_080af800": lambda detail: _listed_row(detail["picker_rows_080af800"], order.officers[0]),
+            "manufacture_weapon_080c6478": order.choice,
+            "manufacture_qty_080b1064": lambda detail: min(order.amount, detail["max_080b1064"]),
+            "manufacture_confirm_080b0138": 1,
+        }, f"军事 / 制造 / {_ARMS[order.choice]}；执行武将: {self._names(order, world)}；数量: {order.amount}"
+
+    def _spy(self, order: Order, _city: City, world: World) -> tuple[tuple[int, ...], dict[str, Reply], str]:
+        return (0, 6), {
+            "spy_officer_080af800": lambda detail: _listed_row(detail["picker_rows_080af800"], order.officers[0]),
+            "area_080c6478": _once(order.target_id),
+            "area_confirm_080b00d8": 1,
+            "spy_months_080b1064": lambda detail: min(order.amount, detail["max_080b1064"]),
+            "spy_confirm_080b0138": 1,
+        }, f"军事 / 密探 / 方面 {world.city(order.target_id).name}；执行武将: {self._names(order, world)}；月数: {order.amount}"
+
+    def _search(self, order: Order, _city: City, world: World) -> tuple[tuple[int, ...], dict[str, Reply], str]:
+        return (1, 0), {
+            "picker_080af800": lambda detail: _listed_row(detail["picker_rows_080af800"], order.officers[0]),
+            "area_080c6478": _once(order.target_id),
+            "area_confirm_080b00d8": 1,
+            "search_confirm_080b00d8": 1,
+        }, f"人事 / 搜寻 / 方面 {world.city(order.target_id).name}；执行武将: {self._names(order, world)}"
+
+    def _recruit(self, order: Order, _city: City, world: World) -> tuple[tuple[int, ...], dict[str, Reply], str]:
+        return (1, 1), {
+            "recruit_city_0801bbbc": order.target_id,
+            "recruit_target_080af800": lambda detail: _rows_of(detail["picker_rows_080af800"], (order.subject,))[0],
+            "recruit_confirm_080b0138": 1,
+            "recruit_actor_080af800": lambda detail: _listed_row(detail["picker_rows_080af800"], order.officers[0]),
+            "recruit_gold_confirm_080b00d8": int(order.amount > 0),
+            "recruit_gold_amount_0801ad30": lambda detail: min(order.amount, detail["max_0806ac84"]),
+            "recruit_mode_080c6478": order.choice,
+            "recruit_attempt_confirm_080b00d8": 1,
+        }, f"人事 / 录用 / {world.city(order.target_id).name}；目标: {_name_in(world, order)}；执行武将: {self._names(order, world)}"
+
+    def _reward(self, order: Order, _city: City, world: World) -> tuple[tuple[int, ...], dict[str, Reply], Callable[[], str]]:
+        """The list ``0x0809B6D0`` leaves out an officer whom his former ruler has rewarded this month; no screen tells before."""
+        marked: list[int] = []
+
+        def listed(detail: dict[str, Any]) -> int | tuple[int, ...]:
+            rows = detail["picker_rows_080af768"]
+            marked[:] = [officer for officer in order.officers if officer in {row["id"] for row in rows}]
+            return _rows_of(rows, tuple(marked)) or NONE
+
+        return (1, 2), {
+            "picker_080af768": listed,
+            "gift_080c6478": 0,
+            "amount_080b1064": order.amount,
+            "confirm_080b00d8": 1,
+        }, lambda: f"人事 / 赏赐；武将: {self._names(replace(order, officers=tuple(marked)), world) or '－'}；每人金: {order.amount}"
+
+    def _alms(self, order: Order, _city: City, world: World) -> tuple[tuple[int, ...], dict[str, Reply], str]:
+        return (1, 3), {
+            "picker_080af800": lambda detail: _listed_row(detail["picker_rows_080af800"], order.officers[0]),
+            "alms_amount_080b1064": lambda detail: min(order.amount, detail["max_080b1064"]),
+            "alms_confirm_080b00d8": 1,
+        }, f"人事 / 施舍；执行武将: {self._names(order, world)}；军粮: {order.amount}"
+
+    def _policy(self, order: Order, city: City, world: World) -> tuple[tuple[int, ...], dict[str, Reply], str]:
+        """``0x0807812C``: cell 0..3 is an investment, 4 + 2 * kind the first officer of a kind, 12 commits the page."""
+        kind = order.choice
+        cells = iter((kind, *(4 + 2 * kind + place for place in range(len(order.officers))), 12))
+        places, cities = iter(order.officers), iter((city.id, 0xFF))
+        return (2,), {
+            "domestic_city_0801bbbc": lambda _detail: next(cities),
+            "policy_080c6478": lambda _detail: next(cells),
+            "policy_amount_080b1064": lambda detail: min(order.amount, detail["max_080b1064"]),
+            "policy_officer_080af800": lambda detail: _rows_of(detail["picker_rows_080af800"], (next(places),))[0],
+        }, f"生产 / {_POLICIES[kind]}；新主管武将: {self._names(order, world) or '－'}；投资: {order.amount}"
+
+    def _trade(self, order: Order, _city: City, world: World) -> tuple[tuple[int, ...], dict[str, Reply], str]:
+        return (3, order.choice), {
+            "merchant_officer_080af800": lambda detail: _listed_row(detail["picker_rows_080af800"], order.officers[0]),
+            "merchant_qty_080b1064": lambda detail: min(order.amount, detail["max_080b1064"]),
+            "merchant_confirm_080b00d8": 1,
+        }, f"商人 / {_WARES[order.choice]}；执行武将: {self._names(order, world)}；数量: {order.amount}"
+
+    def _govern(self, order: Order, _city: City, world: World) -> tuple[tuple[int, ...], dict[str, Reply], str]:
+        """太守: the first of the named officers whom the game lists; it lists only those of enough rank."""
+        cities, offices = iter((order.target_id, 0xFF)), iter((3, NONE))
+
+        def first_listed(detail: dict[str, Any]) -> int:
+            listed = [row["id"] for row in detail["picker_rows_080af800"]]
+            return next((listed.index(officer) for officer in order.officers if officer in listed), NONE)
+
+        return (6, 1), {
+            "ruler_appoint_city_0801bbbc": lambda _detail: next(cities),
+            "ruler_office_080c6478": lambda _detail: next(offices),
+            "ruler_appoint_officer_080af800": first_listed,
+            "ruler_appoint_080b00d8": 1,
+        }, f"君主 / 任命 / 太守 / {world.city(order.target_id).name}；武将: {self._names(order, world)}"
+
+
+def _name_in(world: World, order: Order) -> str:
+    city = world.city(order.target_id)
+    return next(officer.name for officer in (*city.officers, *city.free, *city.prisoners) if officer.id == order.subject)
+
+
+def _once(value: int) -> Callable[[dict[str, Any]], int]:
+    """The answer, and the cancel key when the game asks again: an area somebody is already sent to."""
+    replies = iter((value,))
+    return lambda _detail: next(replies, NONE)
+
+
+def _rows_of(rows: Any, officers: tuple[int, ...]) -> tuple[int, ...]:
+    """The row numbers of the officers in a list of the game."""
+    listed = [row["id"] for row in rows]
+    return tuple(listed.index(officer) for officer in officers)
+
+
+def _listed_row(rows: Any, officer: int) -> int:
+    """The row of the officer, or the cancel key where the game does not list him."""
+    listed = [row["id"] for row in rows]
+    return listed.index(officer) if officer in listed else NONE
+
+
+def _listed_city(rows: Any, city: int) -> int:
+    """The city, or the cancel key where the game does not offer it."""
+    return city if city in {row["city"] for row in rows} else 0xFF
+
+
+def _goods_text(goods: dict[str, int]) -> str:
+    names = {"soldiers": "兵", "gold": "金", "food": "军粮", "horses": "军马", "bows": "弓箭", "strong_bows": "强弓", "repeaters": "连弓"}
+    return "、".join(f"{names[name]}{amount}" for name, amount in goods.items() if amount) or "无"
+
+
+def _goods_amount(detail: dict[str, Any], goods: dict[str, int]) -> int:
+    """``0x08095D48`` asks for nine goods one after another; what is not named stays."""
+    return min(goods.get(str(detail["packet_field_08095d48"]), 0), detail["max_080b1064"])
 
 
 class FastUnifyPlayer:
-    """A deterministic external player that uses normal runtime commands."""
-
-    formula_description = (
-        "战争分数 = (我方可出阵兵力 - 安全兵力门槛) * 10 + 我方公开武将质量/1000 "
-        "+ 目标资源奖励 + 灭国奖励 + 前线展开奖励；"
-        "常规安全兵力门槛 = max(1000, 敌城可见兵力 + 500, ceil(敌城可见兵力 * 6/5))；"
-        "目标势力只剩一城时，收尾门槛降为 max(500, 敌城可见兵力 + 100, ceil(敌城可见兵力 * 21/20))；"
-        "压力窗口起每 6 个月降低 5% 门槛，最多降低 40%，但仍不得低于敌城可见兵力+100；"
-        "内政项目分数 = 百分比缺口 * 100 + 治水低于50时的风险加权 + 安全城市加权 + 金储备加权。"
-    )
+    """The program in the player's place: the planner decides, ``Keys`` types, and the questions of a turn go back to the planner."""
 
     def __init__(self, config: StrategyConfig | None = None) -> None:
-        config = config or StrategyConfig()
-        if str(config.difficulty) == "advanced":
-            # 上级难度下玩家经济被削、对手被强化：把雪球窗口整体提前。
-            config = replace(
-                config,
-                pressure_start_month=min(int(config.pressure_start_month), 6),
-                breakthrough_start_month=min(int(config.breakthrough_start_month), 24),
+        self.config = config or StrategyConfig()
+        self.game: NativeGame | None = None
+        self.sight: Sight | None = None
+        self.planner: Planner | None = None
+        self.remembered: tuple[dict[str, Any], ...] | None = None
+
+    def _begin(self, force_id: int) -> None:
+        self.sight = Sight(self.game.state, force_id)
+        self.planner = Planner(self.sight)
+        if self.remembered is not None:
+            commander = self.planner.commander
+            for part, values in zip((self.planner, commander, commander.pages), self.remembered, strict=True):
+                vars(part).update(values)
+            self.remembered = None
+
+    def __getstate__(self) -> dict[str, Any]:
+        """Between two months: the values of the planner.  Its functions and the orders of the month are made anew."""
+        state = dict(vars(self))
+        if self.planner is not None:
+            commander = self.planner.commander
+            state["remembered"] = tuple(
+                {name: value for name, value in vars(part).items() if name not in made_anew}
+                for part, made_anew in (
+                    (self.planner, ("_look", "commander", "steps")), (commander, ("look", "help_from", "answers", "pages")), (commander.pages, ()),
+                )
             )
-        self.config = config
-        self.month_index = 0
-        self.failed_war_edges: dict[tuple[int, int], tuple[int, int]] = {}
-        self.last_rally_moves: dict[tuple[int, int], int] = {}
+        state["sight"] = state["planner"] = None
+        return state
 
-    def _late_game(self) -> bool:
-        return self.month_index >= int(self.config.breakthrough_start_month)
-
-    def play_month(self, state: Any, force_id: int, month_index: int) -> StrategyMonth:
-        self.month_index = int(month_index)
-        refresh_force_city_lists(state)
-        record = StrategyMonth(
-            month_index=int(month_index),
-            year=int(getattr(state, "current_year", 0)),
-            month=int(getattr(state, "current_month", 0)),
-            force_snapshot=force_summary(state),
-        )
-        force = state.get_force(int(force_id))
-        if force is None or not owned_cities(state, force_id):
-            return record
-        wars = 0
-        redeploys = 0
-        rallies = 0
-        develops = 0
-        for _ in range(max(1, int(self.config.max_actions_per_month))):
-            if not owned_cities(state, force_id):
-                break
-            action: StrategyAction | None = None
-            if wars < int(self.config.max_wars_per_month):
-                action = self._try_war(state, force_id)
-                if action is not None:
-                    wars += 1
-            if action is None:
-                action = self._try_claim_neutral(state, force_id)
-            if action is None:
-                action = self._try_recruit_local(state, force_id)
-            if action is None and develops < int(self.config.develops_per_month):
-                action = self._try_develop_city(state, force_id)
-                if action is not None:
-                    develops += 1
-            if action is None and redeploys < 1:
-                action = self._try_redeploy(state, force_id)
-                if action is not None:
-                    redeploys += 1
-            if action is None and rallies < 1:
-                action = self._try_rally_breakthrough(state, force_id)
-                if action is not None:
-                    rallies += 1
-            if action is None:
-                action = self._try_reinforce_front(state, force_id)
-            if action is None:
-                action = self._try_transport(state, force_id)
-            if action is None:
-                action = self._try_conscript(state, force_id)
-            if action is None:
-                action = self._try_train(state, force_id)
-            if action is None:
-                break
+    def play_month(self, game: NativeGame, force_id: int, month_index: int, record: StrategyMonth) -> None:
+        """The orders of one month; the turn is still open afterwards, unless a war has ended it."""
+        if self.planner is None:
+            self._begin(force_id)
+        planner, keys = self.planner, Keys(game)
+        planner.month_begins(month_index)
+        while game.branch == MAIN_MENU and (order := planner.next_order()) is not None:
+            action = self._fight(order) if order.kind == "war" else keys.press(order, planner.world)
             record.actions.append(action)
-            refresh_force_city_lists(state)
-        return record
+            action.ok = planner.told(action.ok, action.output.splitlines())
 
-    def _try_war(self, state: Any, force_id: int) -> StrategyAction | None:
-        best: tuple[int, dict[str, Any], Any, Any] | None = None
-        for source in owned_cities(state, force_id):
-            min_soldiers = 100 if self._late_game() else 300
-            attackers = selected_attackers(state, source, force_id, min_soldiers=min_soldiers)
-            if not attackers:
-                continue
-            for nid in list(getattr(source, "connected_cities", []) or []):
-                target = state.get_city(int(nid))
-                if target is None:
-                    continue
-                owner = int(getattr(target, "force_id", -1))
-                if owner < 0 or owner == int(force_id):
-                    continue
-                edge = (int(getattr(source, "id", -1)), int(getattr(target, "id", -1)))
-                failed_count, last_failed_month = self.failed_war_edges.get(edge, (0, -9999))
-                cooldown_months = min(12, failed_count * 3)
-                if failed_count >= 3 and self.month_index - last_failed_month < cooldown_months:
-                    continue
-                score, meta = visible_war_score(state, source, target, force_id, self.config, min_soldiers=min_soldiers)
-                pressure_required = self._pressure_required(int(meta["required_troops"]))
-                pressure_required = max(pressure_required, int(meta["enemy_visible_troops"]) + 100)
-                meta["pressure_required_troops"] = pressure_required
-                meta["failed_edge_count"] = failed_count
-                if int(meta["own_troops"]) < pressure_required:
-                    continue
-                score -= failed_count * 2500
-                row = (score, meta, source, target)
-                if best is None or (score, -int(getattr(source, "id", 99)), -int(getattr(target, "id", 99))) > (
-                    best[0], -int(getattr(best[2], "id", 99)), -int(getattr(best[3], "id", 99))
-                ):
-                    best = row
-        if best is None:
-            return None
-        _score, meta, source, target = best
-        force = state.get_force(int(force_id))
-        attacker_ids = list(meta["attacker_ids"])
-        attacker_names = [str(getattr(state.get_officer(int(oid)), "name", oid)) for oid in attacker_ids]
-        launch = commands.gba_war_launch_apply(state, force, source, target, attacker_ids)
-        launch_text = commands.format_gba_war_launch_result(launch, state)
-        battle_text = ""
-        ok = bool(launch.get("ok", False))
-        if ok and bool(launch.get("battle_scene_ready", False)):
-            battle_text = commands.cmd_gba_battle_resolve(state, include_round_maps=True)
-        captured = ok and int(getattr(target, "force_id", -1)) == int(force_id)
-        self._record_war_outcome(
-            int(getattr(source, "id", -1)),
-            int(getattr(target, "id", -1)),
-            captured=captured,
+    def _fight(self, order: Order) -> StrategyAction:
+        """戦争: the pages of the army, then the battle; its outcome is known at once or in a later month."""
+        game, planner = self.game, self.planner
+        first_line, fights = len(game.lines), len(game.battles)
+        action = Keys(game).press(order, planner.world)
+        fought = next((battle for battle in game.battles[fights:] if battle.city_id == order.target_id), None)
+        action.ok = fought is not None
+        if fought is not None:
+            action.output = "\n".join(game.lines[first_line:fought.lines_from])
+            action.battle_result = "\n".join((*game.lines[fought.lines_from:fought.lines_to], fought.text(game.state)))
+            game.taken = fought.lines_to
+            planner.war_ran(fought.city_id, fought.decided, fought.taken)
+        return action
+
+    def console(self, detail: dict[str, Any]) -> int | tuple[int, ...]:
+        """The answers to army, battle, prisoner and event questions."""
+        if detail["stop_addr"] in _WANDERER_QUESTIONS:
+            raise SelectedForceWanders
+        game = self.game
+        if self.planner is None:
+            self._begin(human_ruler(game.state))
+        again = game.prisoner_refused
+        game.prisoner_refused = again or detail["stop_addr"] in _PRISONER_QUESTIONS
+        return self.planner.answer(self.sight.question(detail, game.place, game.defending, again))
+
+
+# ---- whole games ---------------------------------------------------------------------------------------------------
+@dataclass
+class GameUnderWay:
+    """A game between two months. Pickled and loaded by another process it goes on as if it had never stopped."""
+
+    game: NativeGame
+    player: FastUnifyPlayer | None = None
+    first_ruler: str = ""
+    records: list[StrategyMonth] = field(default_factory=list)
+
+
+def _play_months(
+    under_way: GameUnderWay, selected_force_id: int, max_months: int, orders: Callable[[StrategyMonth], None] | None,
+    progress_label: str, progress_interval: int, between_months: Callable[[GameUnderWay], None] | None,
+) -> bool:
+    """Run calendar months until the game or the selected ruler is finished; True when the months ran out first.
+
+    ``between_months`` is called before the first month and after every month behind which the game goes on.
+    """
+    game, records = under_way.game, under_way.records
+    if between_months is not None and not records:
+        between_months(under_way)
+    for index in range(len(records) + 1, max_months + 1):
+        game.month_index = index
+        before = owners(game.state)
+        game.names.update({force: force_name(game.state, force) for force in before})
+        header = bytes(game.state.gba_scenario_header_raw)
+        record = StrategyMonth(
+            month_index=index, year=int.from_bytes(header[:2], "little"), month=header[2], force_snapshot=force_summary(game.state, before),
         )
-        meta["captured_target"] = captured
-        return StrategyAction(
-            kind="war",
-            ok=ok,
-            simulated_input=(
-                f"城市菜单: {city_name(state, int(getattr(source, 'id', -1)))} / 军事 / 战争 / "
-                f"目标 {city_name(state, int(getattr(target, 'id', -1)))}；出征武将: {attacker_names}"
-            ),
-            output=launch_text,
-            source_city_id=int(getattr(source, "id", -1)),
-            target_city_id=int(getattr(target, "id", -1)),
-            battle_result=battle_text,
-            metadata=meta,
-        )
-
-    def _pressure_required(self, required: int) -> int:
-        start = int(self.config.pressure_start_month)
-        if self.month_index <= start:
-            return int(required)
-        steps = max(0, (self.month_index - start) // max(1, int(self.config.pressure_step_months)))
-        reduction = min(int(self.config.pressure_max_reduction_pct), steps * 5)
-        return max(300, (int(required) * (100 - reduction)) // 100)
-
-    def _record_war_outcome(self, source_id: int, target_id: int, *, captured: bool) -> None:
-        edge = (int(source_id), int(target_id))
-        if captured:
-            stale_edges = [key for key in self.failed_war_edges if key[1] == int(target_id)]
-            for stale_edge in stale_edges:
-                del self.failed_war_edges[stale_edge]
-            return
-        failed_count, _last_month = self.failed_war_edges.get(edge, (0, -9999))
-        self.failed_war_edges[edge] = (min(5, failed_count + 1), self.month_index)
-
-    def _try_claim_neutral(self, state: Any, force_id: int) -> StrategyAction | None:
-        candidates: list[tuple[int, Any, Any, Any]] = []
-        for source in owned_cities(state, force_id):
-            officers = available_city_officers(state, source, force_id)
-            if len(city_officers(state, source, force_id)) <= 1 and frontline_enemy_count(state, source, force_id) > 0:
-                continue
-            actor = max(officers, key=lambda o: (officer_quality(o), int(getattr(o, "unit_soldiers", 0)), -int(getattr(o, "id", 0))), default=None)
-            if actor is None:
-                continue
-            for nid in list(getattr(source, "connected_cities", []) or []):
-                target = state.get_city(int(nid))
-                if target is None or int(getattr(target, "force_id", -1)) >= 0:
-                    continue
-                score = frontline_enemy_count(state, target, force_id) * 200 + len(list(getattr(target, "connected_cities", []) or [])) * 20 + officer_quality(actor)
-                candidates.append((score, source, target, actor))
-        if not candidates:
-            return None
-        _score, source, target, actor = max(candidates, key=lambda row: (row[0], -int(getattr(row[1], "id", 99)), -int(getattr(row[2], "id", 99))))
-        output = commands.cmd_gba_move(state, source, target, [int(getattr(actor, "id", -1))], {})
-        return StrategyAction(
-            kind="claim_neutral",
-            ok=True,
-            simulated_input=f"城市菜单: {city_name(state, int(source.id))} / 军事 / 移动 / 目标空城 {city_name(state, int(target.id))}；移动武将: {getattr(actor, 'name', actor.id)}",
-            output=output,
-            source_city_id=int(source.id),
-            target_city_id=int(target.id),
-        )
-
-    def _try_recruit_local(self, state: Any, force_id: int) -> StrategyAction | None:
-        candidates: list[tuple[int, Any, Any, Any]] = []
-        for city in owned_cities(state, force_id):
-            targets = list(commands.gba_recruit_local_candidates(state, city))
-            if not targets:
-                continue
-            actors = available_city_officers(state, city, force_id)
-            if not actors:
-                continue
-            actor = max(
-                actors,
-                key=lambda o: (
-                    int(getattr(o, "politics", 0)) + int(getattr(o, "charm", 0)),
-                    int(getattr(o, "intelligence", 0)),
-                    -int(getattr(o, "id", 0)),
-                ),
-            )
-            target = max(
-                targets,
-                key=lambda o: (
-                    officer_quality(o) + int(getattr(o, "politics", 0)) + int(getattr(o, "charm", 0)),
-                    -int(getattr(o, "id", 0)),
-                ),
-            )
-            score = 500 + officer_quality(target) + int(getattr(target, "politics", 0)) + int(getattr(target, "charm", 0))
-            if frontline_enemy_count(state, city, force_id) > 0:
-                score += 200
-            candidates.append((score, city, actor, target))
-        if not candidates:
-            return None
-        _score, city, actor, target = max(candidates, key=lambda row: (row[0], -int(getattr(row[1], "id", 99)), -int(getattr(row[3], "id", 99))))
-        output, recruited = commands.cmd_recruit(state, city, actor, target)
-        return StrategyAction(
-            kind="recruit",
-            ok=recruited is not None,
-            simulated_input=f"城市菜单: {city_name(state, int(city.id))} / 人事 / 登用；执行武将: {getattr(actor, 'name', actor.id)}；目标: {getattr(target, 'name', target.id)}",
-            output=output,
-            source_city_id=int(city.id),
-            target_city_id=int(getattr(target, "city_id", -1)),
-        )
-
-    def _try_develop_city(self, state: Any, force_id: int) -> StrategyAction | None:
-        # 经济自持：在安全后方城市为内政项目追加投资并指派高政武将，
-        # 通过 runtime 月度 process_city_policy_tasks 转化为商业/开发/治水/技术增长。
-        candidates: list[tuple[int, Any, int, int, list[Any]]] = []
-        for city in owned_cities(state, force_id):
-            gold = int(getattr(city, "gold", 0))
-            if gold < 300:
-                continue
-            frontier = frontline_enemy_count(state, city, force_id)
-            # Invest in safe rear cities, or front cities that are strongly held
-            # enough not to be lost (so the investment is not wasted).
-            if frontier > 0 and city_troops(state, city, force_id) < int(self.config.develop_secure_garrison):
-                continue
-            officers = city_officers(state, city, force_id)
-            if not officers:
-                continue
-            plans = (
-                (2, int(getattr(city, "commerce", 0)), 200),        # 商业 -> 年收金
-                (0, int(getattr(city, "development", 0)), 200),     # 开发 -> 人口/征兵
-                (1, int(getattr(city, "flood_control", 0)), 100),   # 治水 -> 降低灾害风险
-                (3, int(getattr(city, "tech", 0)), 200),            # 技术 -> 兵器
-            )
-            scored_plans: list[tuple[int, int, int, int]] = []
-            for plan_kind, plan_cur, plan_cap in plans:
-                if plan_cur >= plan_cap:
-                    continue
-                shortage_pct = ((plan_cap - plan_cur) * 100) // max(1, plan_cap)
-                plan_score = shortage_pct * 100
-                if int(plan_kind) == 1:
-                    plan_score += max(0, 50 - plan_cur) * 6
-                scored_plans.append((plan_score, int(plan_kind), int(plan_cur), int(plan_cap)))
-            if not scored_plans:
-                continue
-            policy_score, kind, cur, cap = max(scored_plans, key=lambda r: r[0])
-            task = next(
-                (t for t in list(getattr(city, "policy_tasks", []) or []) if int(getattr(t, "kind", -1)) == int(kind)),
-                None,
-            )
-            cur_inv = int(getattr(task, "investment", 0)) if task is not None else 0
-            old_oids: list[int] = []
-            if task is not None:
-                old_oids = [
-                    oid for oid in (
-                        int(getattr(task, "officer1_id", -1)),
-                        int(getattr(task, "officer2_id", -1)),
-                    )
-                    if oid >= 0
-                ]
-            # Only refill once the pool has been drawn down, so we don't dump all
-            # gold into investment and starve conscription.
-            if cur_inv >= int(self.config.develop_refill_floor):
-                continue
-            target_inv = min(1500, max(400, gold // 3))
-            if target_inv <= cur_inv:
-                continue
-            assigned_elsewhere: set[int] = set()
-            for other_task in list(getattr(city, "policy_tasks", []) or []):
-                if int(getattr(other_task, "kind", -1)) == int(kind):
-                    continue
-                for oid in (
-                    int(getattr(other_task, "officer1_id", -1)),
-                    int(getattr(other_task, "officer2_id", -1)),
-                ):
-                    if oid >= 0:
-                        assigned_elsewhere.add(oid)
-            existing_assignees = [
-                o for o in (state.get_officer(oid) for oid in old_oids)
-                if o is not None
-                and int(getattr(o, "city_id", -1)) == int(getattr(city, "id", -2))
-                and int(getattr(o, "force_id", -1)) == int(force_id)
-                and bool(getattr(o, "is_alive", True))
-            ]
-            eligible = [
-                o for o in officers
-                if int(getattr(o, "id", -1)) not in assigned_elsewhere
-            ]
-            assignees = existing_assignees or sorted(
-                eligible,
-                key=lambda o: (int(getattr(o, "politics", 0)), int(getattr(o, "intelligence", 0)), -int(getattr(o, "id", 0))),
-                reverse=True,
-            )[:2]
-            if not assignees:
-                continue
-            score = policy_score + max(0, 3 - frontier) * 40 + gold // 100
-            candidates.append((score, city, int(kind), target_inv, assignees))
-        if not candidates:
-            return None
-        _score, city, kind, target_inv, assignees = max(
-            candidates, key=lambda row: (row[0], -int(getattr(row[1], "id", 99)))
-        )
-        oid_list = [int(getattr(o, "id", -1)) for o in assignees]
-        msg1 = commands.cmd_city_policy_set_officers(state, city, int(kind), oid_list)
-        msg2 = commands.cmd_city_policy_set_investment(city, int(kind), int(target_inv))
-        kind_name = {0: "开发", 1: "治水", 2: "商业", 3: "技术"}.get(int(kind), f"内政{kind}")
-        return StrategyAction(
-            kind="develop",
-            ok="已更新投资金额" in str(msg2),
-            simulated_input=(
-                f"城市菜单: {city_name(state, int(city.id))} / 内政 / {kind_name}；"
-                f"担当武将: {[getattr(o, 'name', o.id) for o in assignees]}；投资: {target_inv}"
-            ),
-            output=f"{msg1}; {msg2}",
-            source_city_id=int(city.id),
-        )
-
-    def _try_redeploy(self, state: Any, force_id: int) -> StrategyAction | None:
-        candidates: list[tuple[int, Any, Any, list[Any]]] = []
-        for source in owned_cities(state, force_id):
-            officers = available_city_officers(state, source, force_id)
-            source_frontier = frontline_enemy_count(state, source, force_id)
-            if len(city_officers(state, source, force_id)) <= 1 and source_frontier > 0:
-                continue
-            source_distance = enemy_distance(state, source, force_id)
-            sorted_officers = sorted(
-                officers,
-                key=lambda o: (int(getattr(o, "unit_soldiers", 0)), officer_quality(o), -int(getattr(o, "id", 0))),
-                reverse=True,
-            )
-            mover_limit = len(sorted_officers)
-            if source_frontier > 0:
-                mover_limit = max(0, mover_limit - 1)
-            movers = sorted_officers[:min(5, mover_limit)]
-            if not movers:
-                continue
-            for nid in list(getattr(source, "connected_cities", []) or []):
-                target = state.get_city(int(nid))
-                if target is None or int(getattr(target, "force_id", -1)) != int(force_id):
-                    continue
-                target_frontier = frontline_enemy_count(state, target, force_id)
-                target_distance = enemy_distance(state, target, force_id)
-                target_troops = city_troops(state, target, force_id)
-                improves = target_distance < source_distance
-                if source_frontier == 0 and target_frontier > 0:
-                    improves = True
-                if not improves:
-                    continue
-                mover_power = sum(int(getattr(o, "unit_soldiers", 0)) + officer_quality(o) for o in movers)
-                score = (source_distance - target_distance) * 120 + target_frontier * 100 + max(0, 2500 - target_troops) // 10 + mover_power // 100
-                candidates.append((score, source, target, movers))
-        if not candidates:
-            return None
-        _score, source, target, movers = max(candidates, key=lambda row: (row[0], -int(getattr(row[1], "id", 99)), -int(getattr(row[2], "id", 99))))
-        mover_ids = [int(getattr(o, "id", -1)) for o in movers]
-        output = commands.cmd_gba_move(state, source, target, mover_ids, {})
-        return StrategyAction(
-            kind="redeploy",
-            ok=True,
-            simulated_input=f"城市菜单: {city_name(state, int(source.id))} / 军事 / 移动 / 目标 {city_name(state, int(target.id))}；调防武将: {[getattr(o, 'name', o.id) for o in movers]}",
-            output=output,
-            source_city_id=int(source.id),
-            target_city_id=int(target.id),
-        )
-
-    def _try_rally_breakthrough(self, state: Any, force_id: int) -> StrategyAction | None:
-        if not self._late_game():
-            return None
-        min_soldiers = 100
-        candidates: list[tuple[int, Any, Any, Any, Any, list[Any], dict[str, Any]]] = []
-        for source in owned_cities(state, force_id):
-            for nid in list(getattr(source, "connected_cities", []) or []):
-                target = state.get_city(int(nid))
-                if target is None:
-                    continue
-                owner = int(getattr(target, "force_id", -1))
-                if owner < 0 or owner == int(force_id):
-                    continue
-                edge = (int(getattr(source, "id", -1)), int(getattr(target, "id", -1)))
-                failed_count, last_failed_month = self.failed_war_edges.get(edge, (0, -9999))
-                cooldown_months = min(12, failed_count * 3)
-                if failed_count >= 3 and self.month_index - last_failed_month < cooldown_months:
-                    continue
-                score, meta = visible_war_score(state, source, target, force_id, self.config, min_soldiers=min_soldiers)
-                pressure_required = self._pressure_required(int(meta["required_troops"]))
-                pressure_required = max(pressure_required, int(meta["enemy_visible_troops"]) + 100)
-                gap = int(pressure_required) - int(meta["own_troops"])
-                if gap <= 0:
-                    continue
-                for donor in owned_cities(state, force_id):
-                    if int(getattr(donor, "id", -1)) == int(getattr(source, "id", -1)):
-                        continue
-                    movers = [
-                        o for o in available_city_officers(state, donor, force_id)
-                        if int(getattr(o, "unit_soldiers", 0)) > 0
-                    ]
-                    if not movers:
-                        continue
-                    path = owned_path(state, donor, source, force_id)
-                    if len(path) < 2:
-                        continue
-                    next_city = path[1]
-                    move_edge = (int(getattr(donor, "id", -1)), int(getattr(next_city, "id", -1)))
-                    reverse_edge = (move_edge[1], move_edge[0])
-                    if self.month_index - int(self.last_rally_moves.get(move_edge, -9999)) < 2:
-                        continue
-                    if self.month_index - int(self.last_rally_moves.get(reverse_edge, -9999)) < 6:
-                        continue
-                    movers.sort(
-                        key=lambda o: (int(getattr(o, "unit_soldiers", 0)), officer_quality(o), -int(getattr(o, "id", 0))),
-                        reverse=True,
-                    )
-                    chosen = movers[:5]
-                    moved_troops = sum(max(0, int(getattr(o, "unit_soldiers", 0))) for o in chosen)
-                    if moved_troops <= 0:
-                        continue
-                    closes_now = int(getattr(next_city, "id", -1)) == int(getattr(source, "id", -1)) and int(meta["own_troops"]) + moved_troops >= pressure_required
-                    rally_score = (50000 if closes_now else 0) + min(moved_troops, gap) * 10
-                    rally_score -= (len(path) - 1) * 500
-                    rally_score += int(score) // 10
-                    rally_score -= failed_count * 3000
-                    rally_meta = {
-                        "source_city_id": int(getattr(source, "id", -1)),
-                        "target_city_id": int(getattr(target, "id", -1)),
-                        "target_name": city_name(state, int(getattr(target, "id", -1))),
-                        "staging_city_id": int(getattr(next_city, "id", -1)),
-                        "own_troops_before": int(meta["own_troops"]),
-                        "moved_troops": moved_troops,
-                        "pressure_required_troops": int(pressure_required),
-                        "gap_before": gap,
-                        "path_steps_remaining": len(path) - 1,
-                        "information_scope": self.config.information_scope,
-                    }
-                    candidates.append((rally_score, donor, next_city, source, target, chosen, rally_meta))
-        if not candidates:
-            return None
-        _score, donor, next_city, source, target, movers, meta = max(
-            candidates,
-            key=lambda row: (
-                row[0],
-                -int(getattr(row[1], "id", 99)),
-                -int(getattr(row[2], "id", 99)),
-                -int(getattr(row[3], "id", 99)),
-                -int(getattr(row[4], "id", 99)),
-            ),
-        )
-        move_edge = (int(getattr(donor, "id", -1)), int(getattr(next_city, "id", -1)))
-        self.last_rally_moves[move_edge] = self.month_index
-        mover_ids = [int(getattr(o, "id", -1)) for o in movers]
-        output = commands.cmd_gba_move(state, donor, next_city, mover_ids, {})
-        ok = "移动完成" in output or "移動" in output
-        return StrategyAction(
-            kind="rally_breakthrough",
-            ok=ok,
-            simulated_input=(
-                f"城市菜单: {city_name(state, int(donor.id))} / 军事 / 移动 / "
-                f"突破口集结 {city_name(state, int(next_city.id))}；目标出发城: {city_name(state, int(source.id))}；"
-                f"目标敌城: {city_name(state, int(target.id))}；武将: {[getattr(o, 'name', o.id) for o in movers]}"
-            ),
-            output=output,
-            source_city_id=int(donor.id),
-            target_city_id=int(next_city.id),
-            metadata=meta,
-        )
-
-    def _try_reinforce_front(self, state: Any, force_id: int) -> StrategyAction | None:
-        if not self._late_game():
-            return None
-        min_soldiers = 100 if self._late_game() else 300
-        weak_fronts = [
-            city for city in owned_cities(state, force_id)
-            if frontline_enemy_count(state, city, force_id) > 0
-            and not selected_attackers(state, city, force_id, min_soldiers=min_soldiers)
-        ]
-        if not weak_fronts:
-            return None
-        candidates: list[tuple[int, Any, Any, list[Any]]] = []
-        for target in weak_fronts:
-            for nid in list(getattr(target, "connected_cities", []) or []):
-                source = state.get_city(int(nid))
-                if source is None or int(getattr(source, "force_id", -1)) != int(force_id):
-                    continue
-                source_officers = city_officers(state, source, force_id)
-                source_frontier = frontline_enemy_count(state, source, force_id)
-                if len(source_officers) <= 1 and source_frontier > 0:
-                    continue
-                movers = [
-                    o for o in available_city_officers(state, source, force_id)
-                    if int(getattr(o, "unit_soldiers", 0)) >= int(min_soldiers)
-                ]
-                movers.sort(
-                    key=lambda o: (int(getattr(o, "unit_soldiers", 0)), officer_quality(o), -int(getattr(o, "id", 0))),
-                    reverse=True,
-                )
-                if not movers:
-                    continue
-                mover_limit = len(movers)
-                if source_frontier > 0:
-                    mover_limit = min(mover_limit, max(0, len(source_officers) - 1))
-                chosen = movers[:min(3, mover_limit)]
-                if not chosen:
-                    continue
-                score = frontline_enemy_count(state, target, force_id) * 500
-                score += sum(int(getattr(o, "unit_soldiers", 0)) + officer_quality(o) for o in chosen) // 10
-                score += 200 if source_frontier == 0 else 0
-                candidates.append((score, source, target, chosen))
-        if not candidates:
-            return None
-        _score, source, target, movers = max(candidates, key=lambda row: (row[0], -int(getattr(row[1], "id", 99)), -int(getattr(row[2], "id", 99))))
-        mover_ids = [int(getattr(o, "id", -1)) for o in movers]
-        output = commands.cmd_gba_move(state, source, target, mover_ids, {})
-        return StrategyAction(
-            kind="reinforce_front",
-            ok=True,
-            simulated_input=f"城市菜单: {city_name(state, int(source.id))} / 军事 / 移动 / 前线增援 {city_name(state, int(target.id))}；武将: {[getattr(o, 'name', o.id) for o in movers]}",
-            output=output,
-            source_city_id=int(source.id),
-            target_city_id=int(target.id),
-        )
-
-    def _try_transport(self, state: Any, force_id: int) -> StrategyAction | None:
-        front_targets = [
-            city for city in owned_cities(state, force_id)
-            if frontline_enemy_count(state, city, force_id) > 0
-            and (int(getattr(city, "gold", 0)) < 500 or int(getattr(city, "food", 0)) < 800)
-        ]
-        if not front_targets:
-            return None
-        candidates: list[tuple[int, Any, Any, Any, dict[str, int]]] = []
-        for target in front_targets:
-            for source in owned_cities(state, force_id):
-                if int(getattr(source, "id", -1)) == int(getattr(target, "id", -1)):
-                    continue
-                if frontline_enemy_count(state, source, force_id) > 0:
-                    continue
-                if int(getattr(source, "gold", 0)) < 800 and int(getattr(source, "food", 0)) < 1200:
-                    continue
-                actor = max(
-                    available_city_officers(state, source, force_id),
-                    key=lambda o: (int(getattr(o, "politics", 0)), officer_quality(o), -int(getattr(o, "id", 0))),
-                    default=None,
-                )
-                if actor is None:
-                    continue
-                max_packet = commands.gba_transfer_packet_max(state, source, target)
-                payload = {
-                    "gold": min(1200, max(0, int(getattr(source, "gold", 0)) - 500), int(max_packet.get("gold", 0))),
-                    "food": min(1800, max(0, int(getattr(source, "food", 0)) - 700), int(max_packet.get("food", 0))),
-                }
-                payload = {k: v for k, v in payload.items() if int(v) > 0}
-                if not payload:
-                    continue
-                distance = enemy_distance(state, target, force_id)
-                need = max(0, 500 - int(getattr(target, "gold", 0))) + max(0, 800 - int(getattr(target, "food", 0)))
-                score = need * 2 + frontline_enemy_count(state, target, force_id) * 200 - distance * 10 + int(getattr(actor, "politics", 0))
-                candidates.append((score, source, target, actor, payload))
-        if not candidates:
-            return None
-        _score, source, target, actor, payload = max(candidates, key=lambda row: (row[0], -int(getattr(row[1], "id", 99)), -int(getattr(row[2], "id", 99))))
-        output = commands.cmd_gba_transport(state, source, target, actor, payload)
-        ok = "完成" in output or "输送" in output or "輸送" in output
-        return StrategyAction(
-            kind="transport",
-            ok=ok,
-            simulated_input=f"城市菜单: {city_name(state, int(source.id))} / 军事 / 输送 / 目标 {city_name(state, int(target.id))}；执行武将: {getattr(actor, 'name', actor.id)}；资源: {payload}",
-            output=output,
-            source_city_id=int(source.id),
-            target_city_id=int(target.id),
-        )
-
-    def _try_conscript(self, state: Any, force_id: int) -> StrategyAction | None:
-        candidates: list[tuple[int, Any, Any, int]] = []
-        for city in owned_cities(state, force_id):
-            if frontline_enemy_count(state, city, force_id) <= 0:
-                continue
-            if int(getattr(city, "gold", 0)) < 50 or int(getattr(city, "food", 0)) < 50:
-                continue
-            actor = max(available_city_officers(state, city, force_id), key=lambda o: (officer_quality(o), -int(getattr(o, "id", 0))), default=None)
-            if actor is None:
-                continue
-            desired = 20 if self._late_game() else 8
-            score = frontline_enemy_count(state, city, force_id) * 300 + max(0, 2500 - city_troops(state, city, force_id)) // 10
-            candidates.append((score, city, actor, desired))
-        if not candidates:
-            return None
-        _score, city, actor, amount = max(candidates, key=lambda row: (row[0], -int(getattr(row[1], "id", 99))))
-        output = commands.cmd_conscript(state, city, actor, amount)
-        ok = not output.startswith("无法") and not output.startswith("不能") and not output.startswith("徴兵上限为0")
-        return StrategyAction(
-            kind="conscript",
-            ok=ok,
-            simulated_input=f"城市菜单: {city_name(state, int(city.id))} / 军事 / 征兵；执行武将: {getattr(actor, 'name', actor.id)}；数量: {amount}百人",
-            output=output,
-            source_city_id=int(city.id),
-        )
-
-    def _try_train(self, state: Any, force_id: int) -> StrategyAction | None:
-        for city in sorted(owned_cities(state, force_id), key=lambda c: (-int(getattr(c, "gold", 0)), int(getattr(c, "id", 0)))):
-            if frontline_enemy_count(state, city, force_id) > 0:
-                continue
-            officers = [
-                o for o in available_city_officers(state, city, force_id)
-                if int(getattr(o, "training", 100)) < 70 and int(getattr(o, "unit_soldiers", 0)) >= 300
-            ]
-            if len(officers) < 2:
-                continue
-            chosen = sorted(officers, key=lambda o: (officer_quality(o), int(getattr(o, "unit_soldiers", 0))), reverse=True)[:6]
-            output = commands.cmd_train(state, city, chosen, 3)
-            return StrategyAction(
-                kind="train",
-                ok=True,
-                simulated_input=f"城市菜单: {city_name(state, int(city.id))} / 军事 / 训练；武将: {[getattr(o, 'name', o.id) for o in chosen]}；月数: 3",
-                output=output,
-                source_city_id=int(city.id),
-            )
-        return None
-
-
-def ruler_fate(state: Any, force_id: int) -> str:
-    force = state.get_force(int(force_id))
-    if force is None:
-        return "势力消失"
-    ruler = state.get_officer(int(getattr(force, "ruler_id", -1)))
-    if ruler is None:
-        return "主君不存在"
-    if bool(getattr(ruler, "is_captured", False)):
-        return "主君被俘"
-    if not bool(getattr(ruler, "is_alive", True)):
-        return "主君阵亡"
-    return "失去全部城池"
-
-
-VISIBLE_EVENT_HISTORY_ATTRS = (
-    "gba_visible_event_history",
-    "gba_annual_special_event_history",
-    "gba_d0_rebellion_history",
-    "gba_d0_desertion_history",
-    "gba_war_launch_records",
-    "gba_force_collapse_history",
-)
-
-
-def visible_event_cursors(state: Any) -> dict[str, int]:
-    return {
-        attr: len(list(getattr(state, attr, []) or []))
-        for attr in VISIBLE_EVENT_HISTORY_ATTRS
-    }
-
-
-def _history_added(state: Any, cursors: dict[str, int], attr: str) -> list[Any]:
-    rows = list(getattr(state, attr, []) or [])
-    return rows[max(0, int(cursors.get(attr, 0))):]
-
-
-def _append_unique(lines: list[str], seen: set[str], text: str) -> None:
-    clean = str(text).strip()
-    if not clean or clean in seen:
-        return
-    seen.add(clean)
-    lines.append(clean)
-
-
-def _signed_delta(value: Any) -> str:
-    try:
-        v = int(value)
-    except Exception:
-        v = 0
-    return f"+{v}" if v > 0 else str(v)
-
-
-def _delta_summary(deltas: dict[str, Any]) -> str:
-    names = {
-        "food": "兵粮",
-        "population": "人口",
-        "flood_control": "治水",
-        "development": "开发",
-        "commerce": "商业",
-        "tech": "技术",
-        "loyalty_people": "民忠",
-        "harvest_flags": "收获标记",
-    }
-    parts = []
-    for key, value in deltas.items():
-        if key == "harvest_flags":
-            continue
-        parts.append(f"{names.get(str(key), str(key))}{_signed_delta(value)}")
-    return "、".join(parts)
-
-
-def _format_annual_special_event(row: Any) -> str:
-    rec = dict(row or {})
-    name_map = {"いなご": "蝗灾", "疫病": "疫病", "洪水": "洪水", "台風": "台风", "豊作": "丰作", "凶作": "凶作"}
-    event_name = name_map.get(str(rec.get("event_name", "")), str(rec.get("event_name", "年度事件")))
-    city = str(rec.get("city_name", rec.get("city_id", "")))
-    deltas = rec.get("deltas", {})
-    delta_text = _delta_summary(dict(deltas)) if isinstance(deltas, dict) else ""
-    affected = tuple(rec.get("affected_officer_ids", ()) or ())
-    affected_text = f"；影响武将{len(affected)}人" if affected else ""
-    suffix = f"：{delta_text}" if delta_text else ""
-    return f"【年度事件】{event_name}：{city}{suffix}{affected_text}。"
-
-
-def _format_rebellion_event(state: Any, row: Any) -> str:
-    rec = dict(row or {})
-    city = str(rec.get("city_name") or city_name(state, int(rec.get("city_id", -1))))
-    old_force = force_name(state, int(rec.get("old_force_id", -1)))
-    strength = int(rec.get("rebel_strength_100", rec.get("rebel_strength", 0)) or 0)
-    drained = int(rec.get("soldiers_drained", 0) or 0)
-    extra = f"；兵力-{drained}" if drained > 0 else ""
-    return f"【反乱】{city}发生住民反乱，原属{old_force}，叛军兵力{strength}百，城市中立{extra}。"
-
-
-def _format_desertion_event(state: Any, row: Any) -> str:
-    rec = dict(row or {})
-    move = rec.get("move", {}) if isinstance(rec.get("move", {}), dict) else {}
-    officer = str(rec.get("officer_name", "#"))
-    mode = str(move.get("mode", rec.get("mode", "desertion")))
-    label = "寝返" if mode == "defection" else "出奔"
-    old_force = force_name(state, int(move.get("old_force_id", rec.get("old_force_id", -1)) or -1))
-    new_force_id = int(move.get("new_force_id", -1) or -1)
-    new_force = force_name(state, new_force_id) if new_force_id >= 0 else "在野"
-    return f"【{label}】{officer} {old_force}->{new_force}。"
-
-
-def _format_war_launch_event(state: Any, row: Any) -> str:
-    source_city_id = int(getattr(row, "source_city_id", -1))
-    target_city_id = int(getattr(row, "target_city_id", -1))
-    source_force_id = int(getattr(row, "source_force_id", -1))
-    target_force_id = int(getattr(row, "target_force_id", -1))
-    attacker_ids = tuple(getattr(row, "attacker_ids", ()) or ())
-    names = [
-        str(getattr(state.get_officer(int(oid)), "name", oid))
-        for oid in attacker_ids
-        if state.get_officer(int(oid)) is not None
-    ]
-    name_text = f"；出征武将: {names}" if names else ""
-    return (
-        f"【战争】{force_name(state, source_force_id)} 从 {city_name(state, source_city_id)} "
-        f"进攻 {force_name(state, target_force_id)} 的 {city_name(state, target_city_id)}{name_text}。"
-    )
-
-
-def _format_force_collapse_event(state: Any, row: Any) -> str:
-    rec = dict(row or {})
-    fid = int(rec.get("force_id", -1) or -1)
-    neutralized = tuple(rec.get("neutralized_city_ids", ()) or ())
-    if not neutralized and force_name(state, fid).startswith("F"):
-        return ""
-    city_text = f"；城市转为空城: {[city_name(state, int(cid)) for cid in neutralized]}" if neutralized else ""
-    return f"【灭亡】{force_name(state, fid)} 势力失去可用武将并解体{city_text}。"
-
-
-def collect_visible_event_lines(state: Any, cursors: dict[str, int]) -> list[str]:
-    lines: list[str] = []
-    seen: set[str] = set()
-    annual_rows = _history_added(state, cursors, "gba_annual_special_event_history")
-    rebellion_rows = _history_added(state, cursors, "gba_d0_rebellion_history")
-    desertion_rows = _history_added(state, cursors, "gba_d0_desertion_history")
-    war_rows = _history_added(state, cursors, "gba_war_launch_records")
-    collapse_rows = _history_added(state, cursors, "gba_force_collapse_history")
-    annual_raw_messages = {
-        str(dict(row or {}).get("message", "")).strip()
-        for row in annual_rows
-        if isinstance(row, dict)
-    }
-    for row in _history_added(state, cursors, "gba_visible_event_history"):
-        if isinstance(row, dict):
-            message = str(row.get("message", "")).strip()
-            if message in annual_raw_messages:
-                continue
-            if rebellion_rows and message.startswith("【反乱】"):
-                continue
-            if desertion_rows and (message.startswith("【出走/寝返り】") or message.startswith("【出奔】") or message.startswith("【寝返】")):
-                continue
-            _append_unique(lines, seen, message)
-    for row in annual_rows:
-        _append_unique(lines, seen, _format_annual_special_event(row))
-    for row in rebellion_rows:
-        _append_unique(lines, seen, _format_rebellion_event(state, row))
-    for row in desertion_rows:
-        _append_unique(lines, seen, _format_desertion_event(state, row))
-    for row in war_rows:
-        _append_unique(lines, seen, _format_war_launch_event(state, row))
-    for row in collapse_rows:
-        _append_unique(lines, seen, _format_force_collapse_event(state, row))
-    return lines
+        wanders = False
+        try:
+            game.resume()
+            if game.branch == MAIN_MENU and orders is not None:
+                record.events_before = game.take_lines()
+                orders(record)
+                if game.branch == MAIN_MENU:
+                    game.rest()
+        except SelectedForceWanders:
+            wanders = True
+            if selected_force_id in owners(game.state):
+                raise RuntimeError(f"month {index}: a question to a ruler without a city, but the selected ruler has one") from None
+        if not wanders and game.branch not in (MONTH_BEGINS, GAME_OVER):
+            raise RuntimeError(f"month {index} stopped at {game.branch} (0x{game.detail.get('stop_addr', 0):08X})")
+        record.events = [*game.take_lines(), *game.take_results()]
+        after = owners(game.state)
+        for city, (old, new) in enumerate(zip(before, after, strict=True)):
+            if old != new:
+                title = "失城" if old == selected_force_id and orders is not None else "易主"
+                record.events.append(f"【{title}】{city_name(city)}：{game.names[old]} → {force_name(game.state, new)}")
+        record.com_summary = force_summary(game.state, after)
+        records.append(record)
+        if progress_interval > 0 and index % progress_interval == 0:
+            print(f"  progress {progress_label} month={index} summary={record.com_summary}", flush=True)
+        if orders is not None and selected_force_id not in after:
+            record.events.append(f"【灭亡】{game.names[selected_force_id]} 失去全部城池")
+            return False
+        if game.branch == GAME_OVER:
+            return False
+        if between_months is not None:
+            between_months(under_way)
+    return True
 
 
 def run_external_player_strategy(
@@ -1131,59 +750,48 @@ def run_external_player_strategy(
     *,
     scenario_id: int,
     difficulty: str,
+    history_mode: str,
     seed: int,
     max_months: int = 420,
     config: StrategyConfig | None = None,
     progress_label: str = "",
     progress_interval: int = 0,
+    under_way: GameUnderWay | None = None,
+    between_months: Callable[[GameUnderWay], None] | None = None,
+    play_log: Any = None,
 ) -> StrategyRunResult:
+    """The selected ruler is a player whose keys ``FastUnifyPlayer`` presses; every other ruler is the computer's."""
     cfg = config or StrategyConfig(difficulty=difficulty)
-    player = FastUnifyPlayer(cfg)
-    tm = TurnManager(state, player_force_ids=[int(selected_force_id)], notify_fn=lambda _msg: None)
-    records: list[StrategyMonth] = []
-    battle_count = 0
-    action_count = 0
-    timeout = True
-    for idx in range(1, int(max_months) + 1):
-        refresh_force_city_lists(state)
-        before_cities = {int(getattr(c, "id", -1)) for c in owned_cities(state, selected_force_id)}
-        rec = player.play_month(state, selected_force_id, idx)
-        battle_count += sum(1 for a in rec.actions if a.kind == "war")
-        action_count += len(rec.actions)
-        event_cursors = visible_event_cursors(state)
-        tm.process_turn()
-        refresh_force_city_lists(state)
-        rec.events.extend(collect_visible_event_lines(state, event_cursors))
-        after_cities = {int(getattr(c, "id", -1)) for c in owned_cities(state, selected_force_id)}
-        for cid in sorted(before_cities - after_cities):
-            city = state.get_city(cid)
-            new_owner = int(getattr(city, "force_id", -1)) if city is not None else -1
-            owner_name = force_name(state, new_owner) if new_owner >= 0 else "空城/中立"
-            rec.events.append(f"【失城】{city_name(state, cid)} 易主为 {owner_name}")
-        rec.com_summary = force_summary(state)
-        records.append(rec)
-        if int(progress_interval) > 0 and idx % int(progress_interval) == 0:
-            print(f"  progress {progress_label} month={idx} summary={rec.com_summary}", flush=True)
-        if not owned_cities(state, selected_force_id):
-            rec.events.append(f"【灭亡】{force_name(state, selected_force_id)} 势力灭亡（{ruler_fate(state, selected_force_id)}）")
-            timeout = False
-            break
-        alive = alive_force_ids(state)
-        if len(alive) <= 1 and not neutral_cities(state):
-            timeout = False
-            break
-    return build_result(
-        state,
+    fresh = under_way is None
+    if fresh:
+        player = FastUnifyPlayer(cfg)
+        player.game = NativeGame(state, player.console)
+        player.game.play_log = play_log
+        under_way = GameUnderWay(player.game, player)
+    game, player = under_way.game, under_way.player
+
+    def orders(record: StrategyMonth) -> None:
+        player.play_month(game, selected_force_id, record.month_index, record)
+
+    with game.running():
+        if fresh:
+            game.start((selected_force_id,), difficulty=difficulty, history_mode=history_mode)
+            under_way.first_ruler = force_name(state, selected_force_id)
+        timeout = _play_months(under_way, selected_force_id, max_months, orders, progress_label, progress_interval, between_months)
+    result = build_result(
+        game,
         strategy=cfg.name,
         scenario_id=scenario_id,
         selected_force_id=selected_force_id,
+        selected_force_name=under_way.first_ruler,
         difficulty=difficulty,
         seed=seed,
-        records=records,
+        records=under_way.records,
         timeout=timeout,
-        battle_count=battle_count,
-        action_count=action_count,
+        action_count=sum(len(record.actions) for record in under_way.records),
     )
+    result.diagnostics = player.planner.record if player.planner is not None else []
+    return result
 
 
 def run_builtin_com_strategy(
@@ -1192,137 +800,107 @@ def run_builtin_com_strategy(
     *,
     scenario_id: int,
     difficulty: str,
+    history_mode: str,
     seed: int,
     max_months: int = 420,
     progress_label: str = "",
     progress_interval: int = 0,
+    under_way: GameUnderWay | None = None,
+    between_months: Callable[[GameUnderWay], None] | None = None,
+    play_log: Any = None,
 ) -> StrategyRunResult:
-    tm = TurnManager(state, player_force_ids=[], notify_fn=lambda _msg: None)
-    records: list[StrategyMonth] = []
-    battle_count_before = len(tuple(getattr(state, "gba_war_launch_records", ()) or ()))
-    action_count = 0
-    timeout = True
-    for idx in range(1, int(max_months) + 1):
-        refresh_force_city_lists(state)
-        before = force_summary(state)
-        for force in list(getattr(state, "forces", []) or []):
-            setattr(force, "gba_last_strategic_com_history", [])
-        event_cursors = visible_event_cursors(state)
-        tm.process_turn()
-        refresh_force_city_lists(state)
-        histories: list[Any] = []
-        for force in list(getattr(state, "forces", []) or []):
-            histories.extend(list(getattr(force, "gba_last_strategic_com_history", []) or []))
-        action_count += len(histories)
-        records.append(StrategyMonth(
-            month_index=idx,
-            year=int(getattr(state, "current_year", 0)),
-            month=int(getattr(state, "current_month", 0)),
-            force_snapshot=before,
-            actions=[],
-            com_summary=force_summary(state),
-            events=collect_visible_event_lines(state, event_cursors),
-        ))
-        if int(progress_interval) > 0 and idx % int(progress_interval) == 0:
-            print(f"  progress {progress_label} month={idx} summary={force_summary(state)}", flush=True)
-        alive = alive_force_ids(state)
-        if len(alive) <= 1 and not neutral_cities(state):
-            timeout = False
-            break
+    """A game without a player: the ruler menu ``0x08088698`` accepts nobody, and the computer plays every ruler."""
+    fresh = under_way is None
+    if fresh:
+        under_way = GameUnderWay(NativeGame(state))
+        under_way.game.play_log = play_log
+    game = under_way.game
+    with game.running():
+        if fresh:
+            game.start((), difficulty=difficulty, history_mode=history_mode)
+            under_way.first_ruler = force_name(state, selected_force_id)
+        timeout = _play_months(under_way, selected_force_id, max_months, None, progress_label, progress_interval, between_months)
     return build_result(
-        state,
+        game,
         strategy="com_builtin",
         scenario_id=scenario_id,
         selected_force_id=selected_force_id,
+        selected_force_name=under_way.first_ruler,
         difficulty=difficulty,
         seed=seed,
-        records=records,
+        records=under_way.records,
         timeout=timeout,
-        battle_count=max(0, len(tuple(getattr(state, "gba_war_launch_records", ()) or ())) - battle_count_before),
-        action_count=action_count,
+        action_count=game.orders_done,
     )
 
 
 def build_result(
-    state: Any,
+    game: NativeGame,
     *,
     strategy: str,
     scenario_id: int,
     selected_force_id: int,
+    selected_force_name: str,
     difficulty: str,
     seed: int,
     records: list[StrategyMonth],
     timeout: bool,
-    battle_count: int,
     action_count: int,
 ) -> StrategyRunResult:
-    refresh_force_city_lists(state)
-    alive = alive_force_ids(state)
+    colours = owners(game.state)
+    alive = alive_force_ids(colours)
     winner = alive[0] if len(alive) == 1 else -1
-    selected_won = int(winner) == int(selected_force_id)
     return StrategyRunResult(
         strategy=strategy,
-        scenario_id=int(scenario_id),
-        selected_force_id=int(selected_force_id),
-        selected_force_name=force_name(state, selected_force_id),
+        scenario_id=scenario_id,
+        selected_force_id=selected_force_id,
+        selected_force_name=selected_force_name,
         difficulty=difficulty,
-        seed=int(seed),
+        seed=seed,
         months_run=len(records),
-        winner_force_id=int(winner),
-        winner_force_name=force_name(state, winner) if winner >= 0 else "未决",
-        selected_won=bool(selected_won),
-        unified_world=bool(len(alive) == 1 and not neutral_cities(state)),
+        winner_force_id=winner,
+        winner_force_name=force_name(game.state, winner) if winner >= 0 else "未决",
+        selected_won=winner == selected_force_id,
+        unified_world=len(set(colours)) == 1 and winner >= 0,
         timeout=bool(timeout),
-        battle_count=int(battle_count),
-        action_count=int(action_count),
-        neutral_city_count=len(neutral_cities(state)),
-        final_force_summary=force_summary(state),
+        action_count=action_count,
+        neutral_city_count=colours.count(-1),
+        final_force_summary=force_summary(game.state, colours),
         month_records=records,
+        wars=tuple(game.wars),
+        battles=tuple(game.battles),
     )
-
-
-def clean_interaction_lines(result: StrategyRunResult, *, max_months_in_doc: int = 9999) -> list[str]:
-    lines: list[str] = []
-    for rec in result.month_records[:max(0, int(max_months_in_doc))]:
-        lines.append(f"===== 回合 {rec.month_index} / {rec.year}年{rec.month}月 / {rec.force_snapshot} =====")
-        for action in rec.actions:
-            if action.simulated_input:
-                lines.append(f"[模拟输入] {action.simulated_input}")
-            if action.output:
-                lines.append("[输出]")
-                lines.extend(str(action.output).strip().splitlines())
-            if action.battle_result:
-                lines.append("[输出] 战斗结算")
-                lines.extend(str(action.battle_result).strip().splitlines())
-        for ev in rec.events:
-            lines.append(f"[事件] {ev}")
-        if result.strategy == "com_builtin":
-            lines.append(f"[输出] COM月度处理后势力: {rec.com_summary}")
-        elif rec.com_summary:
-            lines.append(f"[输出] 月末处理后势力: {rec.com_summary}")
-        lines.append("")
-    return lines
 
 
 def strategy_policy_lines(strategy_name: str) -> list[str]:
     if strategy_name == "player_fast_unify":
         return [
             "策略来源: 外部自动玩家策略，不是 GBA 内置 COM AI。",
-            "日志边界: 交互日志只记录 [模拟输入] 和 [输出]，不写内部评分诊断行。",
-            "事件边界: [事件] 记录月末新增的玩家可见/公共可见事件，包括战争、外交、年度灾害/年度事件、反乱、出奔/寝返、势力解体等；D0:52B4 城市自然衰减只进内部月度衰减记录。",
-            "信息边界: visible_map；读取地图归属、邻接、己方武将/兵力、本城在野登用候选、目标城可见总兵力和资源；战争评分不读取敌方武将能力。",
-            "节奏规则: 每月最多 8 个战略动作，最多 4 场战争；战争命令本身仍调用 runtime 的正常出征和战斗结算接口。",
-            "时间窗: 第 12 月起逐步降低安全门槛（每 6 月 −5%，最多 −40%，不低于敌城可见兵力+100），第 36 月起启用跨城集结与前线补强；上级难度下分别提前到第 6、第 24 月。",
-            "规划规则: 优先安全战争；末势力收尾降低安全门槛；失败出征边短期降权（连败 3 次后冷却，最多 12 月）；无安全战争时接收空城、登用本城在野武将、在安全后方城追加内政投资（商业→年收金、开发→人口征兵、治水→降低灾害风险、技术→兵器）、成组前线调防、后期跨城集结与补强无可出阵武将的前线、后方向前线输送金粮、前线征兵（前期 8 百人，后期 20 百人），最后才在安全后方训练。",
-            f"评分公式: {FastUnifyPlayer.formula_description}",
+            "回合入口: 与 run_game.py 新游戏相同的原生月循环；选定君主由程序按键，其余君主由 COM 行动。",
+            "日志边界: 玩家日志只记录游戏显示、询问的内容和程序的回答；命令、取舍的依据和势力汇总另存，不写入玩家日志。",
+            "信息边界: 只用玩家看得到的内容：本国城市、武将和行情的全部页面，他国城市与武将按报告等级显示的部分，交战中的城市只看得到归属和战事，君主列表的敌对度和盟约月数，日期，以及游戏提问时给出的名单、范围和画面。看不到的数字按未知处理，先派密探。",
+            "路线规则: 每城留一人之外，每 12 名武将编成一支军队，至少一支；每支军队每月选定一座目标城和一座集结城；武将、兵、金粮都朝集结城走，守不住的城把兵交给集结城。",
+            "战争规则: 每月可以多次出征，只在兵力、统御和训练足以攻下看得到的守军时出发；没有报告或报告过期时要求更大的优势；编成最多 5 个部队、10 名武将，不用骑兵，因为城墙不许骑兵登上；每百人带军粮 22；太守和君主只在明显更强时亲征，城里至少留一人；邻接的本国城有余兵时派第二军。",
+            "战斗规则: 军队全部上阵后在 委任 中交给电脑；不设陷阱、不单挑、不受降、不议和；俘虏先录用，拒绝则关押，君主拒绝则斩首。",
+            "防守规则: 守城不出战，最强的至多 10 名武将编成至多 5 个部队，城破后再战；邻接的本国城有余兵时救援，受攻时也向盟友求援；不应盟友的求援。",
+            "城市规则: 空城尽早接收；征兵不让民忠低于 60，兵已够用时集结城以外的城停止征兵，施舍补回民忠；金粮留足一月和七月的开支；没有训练满的兵由闲着的武将每月训练；生产先投回收最快的一项；弓箭只为不会步战的部队准备，在 商人 购买和 制造 之间取便宜的一种，制造另计武将占用的月数。",
+            "人事规则: 在野武将和俘虏都尝试录用，没有 人才 特技的城由别处派人去谈，闲着的武将外出搜寻，忠诚偏低的武将用赏赐维持，前线太守由军队不需要的人担任。",
+            "外交规则: 接受礼物；除下一个目标以外，对方来求同盟就答应；自己不派使者；不参加共同作战，不受劝降。",
+            "计数: 战争数 = 选定势力在 0x080930C0 发起的进攻；战斗数 = 选定势力参战的战斗，跨月续战只算一场。",
         ]
     return [
-        "策略来源: 游戏运行时建模 COM 策略，走 StrategicAI/TurnManager 的 COM 回合入口。",
-        "日志边界: 文档只记录月度处理后的玩家可读势力摘要，不展开内部 COM score/reason 诊断。",
-        "事件边界: [事件] 记录月末新增的玩家可见/公共可见事件，包括战争、外交、年度灾害/年度事件、反乱、出奔/寝返、势力解体等；D0:52B4 城市自然衰减只进内部月度衰减记录。",
-        "信息边界: 由 StrategicAI 自身决定；本比较不额外注入外部目标选择。",
-        "节奏规则: 由 execute_strategic_com_turn 的月度 COM 执行器控制。",
+        "策略来源: 没有玩家的新游戏：君主选择画面不选任何君主就决定，全部君主由游戏内置 COM 行动。",
+        "回合入口: 与 run_game.py 新游戏相同的原生月循环；他国战争选择 不看，由 0x080726BC 结算。",
+        "日志边界: 玩家日志只记录游戏显示的内容；势力汇总另存。",
+        "信息边界: 由内置 COM 自身决定；本比较不额外注入外部目标选择。",
+        "计数: 战争数 = 选定势力在 0x080930C0 发起的进攻；战斗数 = 选定势力参战的战斗；战略动作数 = 全部 COM 派出武将的次数（0x08008EB0）。",
     ]
+
+
+_COMMAND_NAMES = {
+    "war": "战争", "move": "移动", "transport": "运送", "conscript": "征兵", "train": "训练", "spy": "密探", "search": "搜寻", "recruit": "录用",
+    "reward": "赏赐", "alms": "施舍", "policy": "生产", "trade": "商人", "make": "制造", "govern": "任命",
+}
 
 
 def action_summary_lines(result: StrategyRunResult) -> list[str]:
@@ -1333,16 +911,20 @@ def action_summary_lines(result: StrategyRunResult) -> list[str]:
             active_months += 1
         for action in rec.actions:
             counts[action.kind] = counts.get(action.kind, 0) + 1
+    world = (
+        f"- 全部势力: 战争 {len(result.wars)}，战斗 {len(result.battles)}，"
+        f"易主 {sum(battle.taken for battle in result.battles)}，未分胜负 {sum(not battle.decided for battle in result.battles)}"
+    )
     if result.strategy == "com_builtin":
         return [
             f"- 月度记录数: {len(result.month_records)}",
             f"- COM战略动作数: {result.action_count}",
-            f"- COM战争数: {result.battle_count}",
+            world,
         ]
-    ordered = ["war", "claim_neutral", "recruit", "develop", "redeploy", "rally_breakthrough", "reinforce_front", "transport", "conscript", "train"]
     lines = [
         f"- 有外部玩家动作的月份: {active_months}",
-        f"- 动作分类: " + ", ".join(f"{key}={counts.get(key, 0)}" for key in ordered),
+        "- 动作分类: " + ", ".join(f"{name}={counts.get(kind, 0)}" for kind, name in _COMMAND_NAMES.items()),
+        world,
     ]
     last_with_action = next((rec for rec in reversed(result.month_records) if rec.actions), None)
     if last_with_action is not None:
@@ -1350,45 +932,23 @@ def action_summary_lines(result: StrategyRunResult) -> list[str]:
     return lines
 
 
-def result_to_markdown(result: StrategyRunResult, *, scenario_title: str, max_months_in_doc: int = 9999) -> str:
-    status = "成功统一" if result.selected_won and result.unified_world and not result.timeout else "未由该主角统一"
-    lines = [
-        f"# 剧本 {result.scenario_id} {scenario_title} - {result.selected_force_name} - {result.strategy}",
-        "",
-        "## 结果",
-        "",
-        f"- 主角: {result.selected_force_id}:{result.selected_force_name}",
-        f"- 策略: {result.strategy}",
-        f"- 难度记录: {result.difficulty}",
-        f"- RNG seed: {result.seed}",
-        f"- 状态: {status}",
-        f"- 月数: {result.months_run}",
-        f"- 战斗数: {result.battle_count}",
-        f"- 战略动作数: {result.action_count}",
-        f"- 胜者: {result.winner_force_id}:{result.winner_force_name}",
-        f"- 空城剩余: {result.neutral_city_count}",
-        f"- 最终势力: {result.final_force_summary}",
-        f"- 超时: {result.timeout}",
-        "",
-        "## 策略说明",
-        "",
-    ]
-    lines.extend(f"- {line}" for line in strategy_policy_lines(result.strategy))
-    lines.extend([
-        "",
-        "## 动作摘要",
-        "",
-    ])
-    lines.extend(action_summary_lines(result))
-    lines.extend([
-        "",
-        "## 交互与输出",
-        "",
-        "```text",
-    ])
-    lines.extend(clean_interaction_lines(result, max_months_in_doc=max_months_in_doc))
-    lines.extend([
-        "```",
-        "",
-    ])
-    return "\n".join(lines)
+def diagnostic_records(result: StrategyRunResult) -> Iterator[dict[str, Any]]:
+    """What the player of the game does not see: the seed, the rules of the strategy, its orders and why, and the forces of every month."""
+    yield {
+        "channel": "diagnostic", "kind": "game", "strategy": result.strategy, "scenario": result.scenario_id, "force": result.selected_force_id,
+        "level": result.difficulty, "seed": result.seed, "rules": strategy_policy_lines(result.strategy),
+    }
+    for month in result.month_records:
+        head = {"channel": "diagnostic", "month_index": month.month_index, "year": month.year, "month": month.month}
+        yield {**head, "kind": "month", "forces_before": month.force_snapshot, "forces_after": month.com_summary,
+               "changes": [event for event in month.events if event.startswith("【")]}
+        for order in month.actions:
+            yield {**head, "kind": "order", **asdict(order)}
+    for decision in result.diagnostics:
+        yield {"channel": "diagnostic", "kind": "decision", **decision}
+    yield {
+        "channel": "diagnostic", "kind": "result", "months": result.months_run, "winner": result.winner_force_id, "winner_name": result.winner_force_name,
+        "selected_won": result.selected_won, "unified": result.unified_world, "timeout": result.timeout, "wars": result.war_count, "battles": result.battle_count,
+        "cities_taken": result.cities_taken, "cities_lost": result.cities_lost, "empty_cities": result.neutral_city_count, "forces": result.final_force_summary,
+        "orders": action_summary_lines(result),
+    }

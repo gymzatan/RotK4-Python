@@ -1,12 +1,10 @@
-"""Post-boundary GBA ROM integrity fixtures.
+"""GBA ROM integrity fixtures.
 
 These checks are intentionally small and deterministic.  They make sure the ROM
 image used for exact table/resource helpers is the same GBA build that the
 reverse-engineered constants target: `SANGOKUSHI` / `ASXJ` / maker `C8`, 8 MiB.
 
-The verifier is non-fatal when the ROM file is not shipped with a source-only
-script bundle; in that case it returns an OK skipped report so CI can still run
-on scripts alone.
+Without the ROM nothing is checked: the report says so in ``left_out``.
 """
 
 from __future__ import annotations
@@ -15,8 +13,12 @@ from gba_post_boundary_audit import current_remaining_boundary_count
 
 from dataclasses import dataclass, asdict
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 import hashlib
+import os
+import sys
+
+import gba_local_files as _local_files
 
 GBA_EXPECTED_TITLE = 'SANGOKUSHI'
 GBA_EXPECTED_GAME_CODE = 'ASXJ'
@@ -61,7 +63,7 @@ class GbaRomIntegrityReport:
     section_count: int
     matched_sections: int
     mismatches: tuple[str, ...]
-    skipped_reason: str = ''
+    left_out: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -104,12 +106,22 @@ def load_gba_rom_bytes(path: str | Path | None = None) -> bytes | None:
     return None
 
 
+def forbid_gba_rom(what: str) -> None:
+    """From here on this process fails with an ``AssertionError`` when any module opens a ``.gba`` file."""
+
+    def opened(event: str, args: tuple[Any, ...]) -> None:
+        if event == 'open' and isinstance(args[0], (str, bytes, os.PathLike)) and os.fsdecode(args[0]).lower().endswith('.gba'):
+            raise AssertionError(f'{what} opened the ROM: {os.fsdecode(args[0])}')
+
+    sys.addaudithook(opened)
+
+
 def identify_gba_rom(rom: bytes | bytearray | memoryview) -> GbaRomIdentity:
     raw = bytes(rom)
     title = raw[0xA0:0xAC].rstrip(b'\x00 ').decode('ascii', errors='replace') if len(raw) >= 0xC0 else ''
     game_code = raw[0xAC:0xB0].decode('ascii', errors='replace') if len(raw) >= 0xB0 else ''
     maker_code = raw[0xB0:0xB2].decode('ascii', errors='replace') if len(raw) >= 0xB2 else ''
-    version = int(raw[0xBC]) if len(raw) > 0xBC else -1
+    version = raw[0xBC] if len(raw) > 0xBC else -1
     return GbaRomIdentity(title, game_code, maker_code, version, len(raw), hashlib.sha256(raw).hexdigest())
 
 
@@ -125,7 +137,8 @@ def verify_gba_rom_integrity(
     rom = load_gba_rom_bytes(path)
     if rom is None:
         empty = GbaRomIdentity('', '', '', -1, 0, '')
-        return GbaRomIntegrityReport(True, False, empty, len(GBA_ROM_SECTION_FIXTURES), 0, (), 'GBA ROM image not available in this layout')
+        return GbaRomIntegrityReport(True, False, empty, len(GBA_ROM_SECTION_FIXTURES), 0, (),
+                                     (_local_files.left_out(f'header, size, SHA-256 and {len(GBA_ROM_SECTION_FIXTURES)} sections of the ROM', _local_files.rom_missing(path)),))
 
     identity = identify_gba_rom(rom)
     mismatches: list[str] = []
@@ -158,7 +171,7 @@ def verify_gba_rom_integrity(
 
 def format_gba_rom_integrity_report(report: GbaRomIntegrityReport) -> str:
     if not report.available:
-        return f'GBA ROM integrity: OK skipped ({report.skipped_reason})'
+        return f'GBA ROM integrity: LEFT OUT; {report.left_out[0]}'
     status = 'OK' if report.ok else 'NG'
     return (
         f'GBA ROM integrity: {status}; title={report.identity.title} code={report.identity.game_code} '
@@ -187,7 +200,18 @@ __all__ = [
     'GBA_EXPECTED_TITLE', 'GBA_EXPECTED_GAME_CODE', 'GBA_EXPECTED_MAKER_CODE',
     'GBA_EXPECTED_VERSION', 'GBA_EXPECTED_ROM_SIZE', 'GBA_EXPECTED_FULL_SHA256',
     'GbaRomIdentity', 'GbaRomSectionFixture', 'GbaRomIntegrityReport',
-    'candidate_gba_rom_paths', 'load_gba_rom_bytes', 'identify_gba_rom',
+    'candidate_gba_rom_paths', 'load_gba_rom_bytes', 'forbid_gba_rom', 'identify_gba_rom',
     'iter_gba_rom_section_fixtures', 'verify_gba_rom_integrity',
     'format_gba_rom_integrity_report', 'post_boundary_quality_surface',
 ]
+
+
+def main() -> int:
+    result = verify_gba_rom_integrity(strict_full_hash=True)
+    print(format_gba_rom_integrity_report(result))
+    return _local_files.finish(
+        'gba_rom_integrity', f'header, size, SHA-256 and {result.matched_sections} sections of the ROM' if result.available else '', result.left_out, result.mismatches)
+
+
+if __name__ == '__main__':
+    raise SystemExit(_local_files.ended('gba_rom_integrity', main))

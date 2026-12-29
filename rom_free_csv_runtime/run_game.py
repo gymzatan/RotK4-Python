@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import enum
 import importlib
 import importlib.abc
 import importlib.util
@@ -19,6 +18,13 @@ import assets as _assets
 
 ROOT = pathlib.Path(__file__).resolve().parent
 PKG = "rotk_game"
+# Every file of this folder is one module of a package that exists in memory only: ``rotk_game.game`` and ``rotk_game.ui``
+# hold these, ``rotk_game.data`` all others. ``assets`` and this file are read before it and keep their plain names.
+GAME_FILES = frozenset((
+    "army_editor", "commands", "expansion_combat", "expansion_duels", "expansion_editing", "expansion_events", "expansion_people", "game_loop", "month_events",
+    "new_game", "play_log", "registered_officers", "roving", "schemes", "system_menu", "war_command",
+))
+UI_FILES = frozenset(("display",))
 
 MEDIA_OR_ROM_SUFFIXES = frozenset((
     ".bin",
@@ -52,26 +58,29 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         default=None,
         help="startup language: chs, cht, ja, or en; defaults to chs",
     )
+    parser.add_argument(
+        "--play-log",
+        type=pathlib.Path,
+        default=None,
+        help="write what the game shows and what is answered to this file, one JSON object per line; a file that exists goes on",
+    )
     return parser.parse_args(argv)
 
 
 def _required_game_data_paths() -> list[str]:
+    _install_package_shell()
+    _rom_tables, _expansion_data = (importlib.import_module(f"{PKG}.data.{name}") for name in ("rom_tables", "expansion_data"))
     required = [
         "README.txt",
-        "scenarios.csv",
-        "static_cities.csv",
+        "game_text.csv",
         "ui_text.csv",
+        "event_texts.csv",
+        "event_messages.csv",
         "battle_terrain_layers.csv",
-        "runtime/global_02013500_template.csv",
-        "runtime/raw_runtime_tables.csv",
+        *_rom_tables.PATHS,
+        *_rom_tables.RECORD_PATHS,
+        *_expansion_data.PATHS,
     ]
-    for sid in range(6):
-        required.extend((
-            f"scenarios/scenario_{sid}_state.csv",
-            f"scenarios/scenario_{sid}_cities.csv",
-            f"scenarios/scenario_{sid}_forces.csv",
-            f"scenarios/scenario_{sid}_officers.csv",
-        ))
     return required
 
 
@@ -122,160 +131,65 @@ def _resolve_asset_dir(asset_arg: pathlib.Path | None) -> pathlib.Path:
     return (ROOT / _assets.GBA_CSV_ASSET_DIR_NAME).resolve()
 
 
+def module_name(stem: str) -> str:
+    """The one name of the module in ``stem``.py."""
+    return f"{PKG}.{'game' if stem in GAME_FILES else 'ui' if stem in UI_FILES else 'data'}.{stem}"
+
+
+class _SourceFinder(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+    def find_spec(self, fullname: str, path: Any = None, target: Any = None) -> Any:
+        package, _, stem = fullname.rpartition(".")
+        if package not in (f"{PKG}.data", f"{PKG}.game", f"{PKG}.ui"):
+            return None
+        file_path = ROOT / f"{stem}.py"
+        if fullname != module_name(stem) or not file_path.is_file():
+            return None
+        return importlib.util.spec_from_file_location(fullname, file_path, loader=self)
+
+    def create_module(self, spec: Any) -> Any:
+        return None
+
+    def exec_module(self, module: Any) -> None:
+        origin = pathlib.Path(module.__spec__.origin)
+        code = origin.read_text(encoding="utf-8")
+        exec(compile(code, str(origin), "exec"), module.__dict__)
+
+
 def _install_package_shell() -> None:
-    sys.path.insert(0, str(ROOT))
-    for pkg_name in (PKG, f"{PKG}.data", f"{PKG}.game", f"{PKG}.ui", f"{PKG}.battle"):
+    """The package ``rotk_game``; a second call finds it there."""
+    if PKG in sys.modules:
+        return
+    for pkg_name in (PKG, f"{PKG}.data", f"{PKG}.game", f"{PKG}.ui"):
         pkg = types.ModuleType(pkg_name)
         pkg.__path__ = []
         sys.modules[pkg_name] = pkg
+    sys.modules[f"{PKG}.data.assets"] = sys.modules[f"{PKG}.data"].assets = _assets
 
-    cpu = types.ModuleType(f"{PKG}.data.cpu_math")
+    sys.meta_path.insert(0, _SourceFinder())
 
-    def _clamp(value: int, lo: int, hi: int) -> int:
-        return max(int(lo), min(int(hi), int(value)))
 
-    cpu.clamp = _clamp
-    cpu.clamp_0_100 = lambda value: _clamp(value, 0, 100)
-    cpu.clamp_0_200 = lambda value: _clamp(value, 0, 200)
-    cpu.mul_u16_lo = lambda a, b: (int(a) * int(b)) & 0xFFFF
-    cpu.sat_add_0_100 = lambda a, b: _clamp(int(a) + int(b), 0, 100)
-    cpu.sat_add_0_200 = lambda a, b: _clamp(int(a) + int(b), 0, 200)
-    cpu.sat_add_0_max = lambda a, b, cap: _clamp(int(a) + int(b), 0, int(cap))
-    cpu.u8 = lambda value: int(value) & 0xFF
-    cpu.u16 = lambda value: int(value) & 0xFFFF
-    sys.modules[cpu.__name__] = cpu
-
-    caps = types.ModuleType(f"{PKG}.data.rom_caps")
-    for key, value in {
-        "CITY_DEV_MAX": 200,
-        "CITY_COMMERCE_MAX": 200,
-        "CITY_TECH_MAX": 200,
-        "CITY_DEFENSE_MAX": 200,
-        "CITY_DEFENSE_NO_WALL": 0xFF,
-        "CITY_FLOOD_MAX": 100,
-        "CITY_LOYALTY_MAX": 100,
-        "CITY_POP_MAX": 30000,
-        "CITY_DRAFT_MAX": 9999,
-        "CITY_GOLD_MAX": 50000,
-        "CITY_FOOD_MAX": 50000,
-        "CITY_HORSES_MAX": 9999,
-        "CITY_CROSSBOWS_MAX": 9999,
-        "CITY_STRONG_CROSSBOWS_MAX": 9999,
-        "CITY_AUTO_XBOWS_MAX": 9999,
-        "CITY_AUTO_CROSSBOWS_MAX": 9999,
-        "CITY_RAM_MAX": 100,
-        "CITY_CATAPULT_MAX": 100,
-        "OFFICER_LOYALTY_MAX": 255,
-        "OFFICER_MORALE_MAX": 100,
-        "OFFICER_TRAINING_MAX": 100,
-        "OFFICER_SOLDIERS_MAX": 999900,
-        "FORCE_TURN_DAYS_MAX": 30,
-    }.items():
-        setattr(caps, key, value)
-    sys.modules[caps.__name__] = caps
-
-    constants = types.ModuleType(f"{PKG}.data.constants")
-
-    class TurnPhase(enum.Enum):
-        STANDBY_RECOVER = 0
-        STANDBY_FIRE = 1
-        SET_TURN_TABLE = 2
-        HCOM_PROCESS = 3
-
-    class OfficerStat(enum.IntEnum):
-        LEADERSHIP = 0
-        MARTIAL = 1
-        INTELLIGENCE = 2
-        POLITICS = 3
-        CHARM = 4
-
-    constants.TurnPhase = TurnPhase
-    constants.OfficerStat = OfficerStat
-    constants.get_item_name = lambda item_id, english=False: f"item{int(item_id)}"
-    constants.get_item_stat_bonus = lambda *_args, **_kwargs: 0
-    sys.modules[constants.__name__] = constants
-    legacy_pkg = sys.modules.setdefault("sangokushi4_py", types.ModuleType("sangokushi4_py"))
-    legacy_data = sys.modules.setdefault("sangokushi4_py.data", types.ModuleType("sangokushi4_py.data"))
-    legacy_pkg.data = legacy_data
-    legacy_data.constants = constants
-    sys.modules["sangokushi4_py.data.constants"] = constants
-
-    battle_combat = types.ModuleType(f"{PKG}.battle.combat")
-    battle_combat.AttackType = enum.Enum("AttackType", {"NORMAL": 0})
-    battle_combat.StratagemType = enum.Enum("StratagemType", {"FIRE": 0})
-    battle_combat.execute_attack = lambda *args, **kwargs: {}
-    battle_combat.execute_stratagem = lambda *args, **kwargs: {}
-    battle_combat.generate_turn_order = lambda *args, **kwargs: []
-    battle_combat.hex_distance = lambda *args, **kwargs: 0
-    sys.modules[battle_combat.__name__] = battle_combat
-
-    battle_engine = types.ModuleType(f"{PKG}.battle.battle_engine")
-    battle_engine.BattleEngine = type("BattleEngine", (), {})
-    sys.modules[battle_engine.__name__] = battle_engine
-
-    def _source_module_file_names(module_name: str) -> tuple[str, ...]:
-        name = str(module_name)
-        special = {
-            "gba_battle_rom": ("gba_battle_rom", "battle_rom", "battle_data"),
-        }
-        if name in special:
-            return special[name]
-        if name.startswith("gba_"):
-            return (name, name[4:])
-        return (name,)
-
-    class _FlatSourceFinder(importlib.abc.MetaPathFinder, importlib.abc.Loader):
-        def find_spec(self, fullname: str, path: Any = None, target: Any = None) -> Any:
-            mapping = {
-                f"{PKG}.data.": "data",
-                f"{PKG}.game.": "game",
-                f"{PKG}.ui.": "ui",
-            }
-            for prefix, group in mapping.items():
-                if not fullname.startswith(prefix):
-                    continue
-                mod_name = fullname.rsplit(".", 1)[1]
-                if group == "ui" and mod_name != "display":
-                    return None
-                for candidate_name in _source_module_file_names(mod_name):
-                    file_path = ROOT / f"{candidate_name}.py"
-                    if file_path.is_file():
-                        return importlib.util.spec_from_file_location(fullname, file_path, loader=self)
-            if fullname.startswith("gba_"):
-                for candidate_name in _source_module_file_names(fullname):
-                    file_path = ROOT / f"{candidate_name}.py"
-                    if file_path.is_file():
-                        return importlib.util.spec_from_file_location(fullname, file_path, loader=self)
-            return None
-
-        def create_module(self, spec: Any) -> Any:
-            return None
-
-        def exec_module(self, module: Any) -> None:
-            origin = pathlib.Path(module.__spec__.origin)
-            code = origin.read_text(encoding="utf-8")
-            exec(compile(code, str(origin), "exec"), module.__dict__)
-
-    sys.meta_path.insert(0, _FlatSourceFinder())
+def _no_rom(event: str, args: tuple[Any, ...]) -> None:
+    if event != "open" or not isinstance(args[0], (str, bytes, os.PathLike)):
+        return
+    name = os.fsdecode(args[0])
+    if not name.lower().endswith(".gba") and "gba_extracted_assets" not in name.lower():
+        return
+    frame = sys._getframe(1)
+    while frame is not None:
+        source = pathlib.PurePath(frame.f_code.co_filename)
+        if source.parent == ROOT and source.name != "audit_result.py":  # it reads for the audit that asks
+            if source.stem.endswith("_audit"):
+                return
+            raise FileNotFoundError(f"{source.name} opens {name}: the game reads game_data/ and no ROM")
+        frame = frame.f_back
 
 
 def _install_rom_forbid_hooks() -> None:
-    def _forbid_rom(*_args: Any, **_kwargs: Any) -> bytes:
-        raise FileNotFoundError("runtime ROM reads are disabled; use game_data/")
+    """Stop every module of this folder that opens a ROM or its extracted assets, for the rest of the process.
 
-    for module_name, attr_name in (
-        (f"{PKG}.data.gba_runtime", "load_gba_rom_bytes"),
-        (f"{PKG}.data.gba_profile_runtime", "load_gba_rom_bytes"),
-        (f"{PKG}.data.gba_force_runtime", "load_gba_rom_bytes"),
-        (f"{PKG}.data.gba_runtime_codec", "load_gba_rom"),
-        (f"{PKG}.data.gba_battle_rom", "load_gba_rom_bytes"),
-    ):
-        try:
-            module = importlib.import_module(module_name)
-        except Exception:
-            module = sys.modules.get(module_name)
-        if module is not None and hasattr(module, attr_name):
-            setattr(module, attr_name, _forbid_rom)
+    The ``*_audit.py`` tools may read the ROM of the user to hold the rules against it.
+    """
+    sys.addaudithook(_no_rom)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -290,9 +204,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"cannot start game: {exc}", file=sys.stderr)
         return 2
     _install_package_shell()
-    game_loop = importlib.import_module(f"{PKG}.game.game_loop")
     _install_rom_forbid_hooks()
-    game = game_loop.SangokushiGame()
+    game_loop = importlib.import_module(f"{PKG}.game.game_loop")
+    play_log = importlib.import_module(f"{PKG}.game.play_log")
+    game = game_loop.SangokushiGame(play_log.PlayLog(args.play_log.resolve()) if args.play_log is not None else None)
     game.run()
     return 0
 

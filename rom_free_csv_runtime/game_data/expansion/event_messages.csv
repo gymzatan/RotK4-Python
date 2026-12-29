@@ -1,0 +1,25 @@
+﻿first,last,family,roles,result
+34000,34030,label,,
+35000,35061,special,a1=target a2=other,
+35062,35064,special,a1=target a2=other,accepted
+35065,35065,special,a1=target a2=other,refused
+35066,35075,special,a1=target a2=other,
+35076,35077,special,a1=target a2=other,accepted
+35078,35080,special,a1=target a2=other,success
+35081,35082,special,a1=target a2=other,refused
+35083,35084,special,a1=target a2=other,failure
+35085,35091,special,a1=target a2=other,
+35092,35095,special,a1=target a2=other,accepted
+35096,35098,special,a1=target a2=other,refused
+35099,35099,special,a1=target a2=other,
+35100,35100,special,a1=actor a2=target,
+35101,35102,special,a1=target a2=other,
+35103,35103,special,a1=target a2=other,accepted
+35104,35104,special,a1=target a2=other,refused
+35105,35106,special,a1=target a2=other,
+35107,35108,special,a1=target a2=other,accepted
+35109,35109,special,a1=target a2=other,refused
+37000,37014,officer,a1=target a2=other,
+38000,38027,force,a1=target a2=other,
+39000,39002,label,,
+40000,40002,battle,a1=actor a2=target,

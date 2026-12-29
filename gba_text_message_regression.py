@@ -1,10 +1,10 @@
-"""Post-boundary ROM text / message / font-glyph regression fixtures.
+"""ROM text / message / font-glyph regression fixtures.
 
 This quality fixture locks the GBA ROM surfaces that feed the reconstructed
 message/presenter layer.  It covers Shift-JIS/CP932 zero-terminated strings,
 message-id tables, formatting wrappers, and the battle numeric-glyph helper
-anchors used by presenter code.  It is non-fatal without the GBA ROM so a
-source-only script bundle can still be verified.
+anchors used by presenter code.  Without the ROM nothing is
+checked: the report says so in ``left_out``.
 """
 
 from __future__ import annotations
@@ -13,22 +13,14 @@ from gba_post_boundary_audit import current_remaining_boundary_count
 
 from dataclasses import dataclass, asdict
 from hashlib import sha256
-from pathlib import Path
 from typing import Any, Mapping, Sequence
 import json
 
-try:  # package layout
-    from . import gba_rom_integrity as _rom_integrity
-except Exception:  # standalone uploaded-file layout
-    import gba_rom_integrity as _rom_integrity  # type: ignore
+import gba_local_files as _local_files
 
-try:
-    from . import gba_assets as _assets
-except Exception:
-    try:
-        import gba_assets as _assets  # type: ignore
-    except Exception:
-        _assets = None  # type: ignore
+import gba_rom_integrity as _rom_integrity
+
+import gba_assets as _assets
 
 TEXT_MESSAGE_REGRESSION_SCHEMA_VERSION = 1
 TEXT_MESSAGE_STAGE_NAME = "post_boundary_text_message_font_v1"
@@ -72,7 +64,7 @@ class GbaTextMessageRegressionReport:
     matched_expected_count: int
     expected_count: int
     mismatches: tuple[str, ...]
-    skipped_reason: str = ""
+    left_out: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -246,7 +238,7 @@ def _decode_u16_table(raw: bytes | bytearray | memoryview) -> tuple[int, ...]:
     data = bytes(raw)
     if len(data) % 2:
         raise ValueError("u16 table size must be multiple of two")
-    return tuple(int(data[i]) | (int(data[i + 1]) << 8) for i in range(0, len(data), 2))
+    return tuple(data[i] | (data[i + 1] << 8) for i in range(0, len(data), 2))
 
 
 def decode_gba_text_message_window(window: GbaTextWindow, raw: bytes | bytearray | memoryview) -> dict[str, Any]:
@@ -268,7 +260,7 @@ def decode_gba_text_message_window(window: GbaTextWindow, raw: bytes | bytearray
         decoded["encoded_len"] = len(data.split(b"\x00", 1)[0])
     elif window.decode == "u16":
         values = _decode_u16_table(data)
-        decoded["values"] = tuple(int(v) for v in values)
+        decoded["values"] = tuple(values)
         decoded["value_count"] = len(values)
         decoded["expected_values_match"] = tuple(values) == tuple(EXPECTED_U16_TABLES.get(window.name, ()))
     elif window.decode == "code_head":
@@ -291,7 +283,7 @@ def read_gba_text_window_bytes(window: GbaTextWindow | str, *, rom: bytes | byte
         if not matches:
             raise KeyError(f"unknown GBA text window: {window!r}")
         spec = matches[0]
-    if rom is None and _assets is not None:
+    if rom is None:
         asset = _assets.read_text_window(spec.name)
         if asset is not None:
             if len(asset) < int(spec.size):
@@ -301,7 +293,7 @@ def read_gba_text_window_bytes(window: GbaTextWindow | str, *, rom: bytes | byte
     if raw_rom is None:
         loaded = _rom_integrity.load_gba_rom_bytes()
         if loaded is None:
-            raise FileNotFoundError("GBA ROM image not available in this layout")
+            raise _local_files.rom_missing()
         raw_rom = bytes(loaded)
     return _rom_slice(raw_rom, spec.addr, spec.size)
 
@@ -311,10 +303,16 @@ def decode_gba_text_window(window: GbaTextWindow | str, *, rom: bytes | bytearra
     return decode_gba_text_message_window(spec, read_gba_text_window_bytes(spec, rom=rom))
 
 
-def build_gba_text_message_regression_entries(*, rom: bytes | None = None) -> tuple[GbaTextMessageEntry, ...]:
+def build_gba_text_message_regression_entries(*, rom: bytes | None = None) -> tuple[tuple[GbaTextMessageEntry, ...], tuple[_local_files.LeftOut, ...]]:
+    """The windows, and those whose file is not there."""
     entries: list[GbaTextMessageEntry] = []
+    left: list[_local_files.LeftOut] = []
     for window in _all_windows():
-        raw = read_gba_text_window_bytes(window, rom=rom)
+        try:
+            raw = read_gba_text_window_bytes(window, rom=rom)
+        except _local_files.LocalFileMissing as missing:
+            left.append(_local_files.left_out(f"text_message_{window.name}", missing))
+            continue
         decoded = decode_gba_text_message_window(window, raw)
         entries.append(_entry(
             f"text_message_{window.name}_raw",
@@ -333,13 +331,15 @@ def build_gba_text_message_regression_entries(*, rom: bytes | None = None) -> tu
             notes=window.notes,
             decoded=decoded,
         ))
-    return tuple(entries)
+    return tuple(entries), tuple(left)
 
 
-def _decoded_expectation_mismatches(entries: Sequence[Mapping[str, Any]]) -> tuple[str, ...]:
+def _decoded_expectation_mismatches(entries: Sequence[Mapping[str, Any]], without: set[str]) -> tuple[str, ...]:
     mismatches: list[str] = []
     by_name = {str(e.get("name", "")): dict(e) for e in entries}
     for window in TEXT_STRING_WINDOWS:
+        if f"text_message_{window.name}" in without:
+            continue
         decoded_entry = by_name.get(f"text_message_{window.name}_decoded_json")
         if not decoded_entry:
             mismatches.append(f"{window.name}: decoded entry missing")
@@ -348,7 +348,7 @@ def _decoded_expectation_mismatches(entries: Sequence[Mapping[str, Any]]) -> tup
         if not bool(decoded.get("expected_text_match", False)):
             mismatches.append(f"{window.name}: decoded text mismatch expected={window.expected_text!r} actual={decoded.get('text')!r}")
     for window in TABLE_WINDOWS:
-        if window.decode != "u16" or window.name not in EXPECTED_U16_TABLES:
+        if window.decode != "u16" or window.name not in EXPECTED_U16_TABLES or f"text_message_{window.name}" in without:
             continue
         decoded_entry = by_name.get(f"text_message_{window.name}_decoded_json")
         if not decoded_entry:
@@ -360,22 +360,17 @@ def _decoded_expectation_mismatches(entries: Sequence[Mapping[str, Any]]) -> tup
     return tuple(mismatches)
 
 
-def build_gba_text_message_regression_manifest(*, include_rom: bool = True) -> dict[str, Any]:
-    entries: tuple[GbaTextMessageEntry, ...] = ()
-    rom_available = False
-    skipped_reason = ""
-    if include_rom:
-        try:
-            entries = build_gba_text_message_regression_entries()
-            rom_available = True
-        except FileNotFoundError as exc:
-            skipped_reason = str(exc)
+def build_gba_text_message_regression_manifest() -> dict[str, Any]:
+    entries, left = build_gba_text_message_regression_entries()
+    rom_available = bool(entries)
+    if not entries:
+        left = (_local_files.LeftOut(f"all {len(_all_windows())} windows of texts, tables and code; missing: {left[0].file}", left[0].file, left[0].how),)
     entry_dicts = [entry.as_dict() for entry in entries]
     body = {
         "schema_version": TEXT_MESSAGE_REGRESSION_SCHEMA_VERSION,
         "stage_name": TEXT_MESSAGE_STAGE_NAME,
         "rom_available": bool(rom_available),
-        "skipped_reason": skipped_reason,
+        "left_out": left,
         "text_string_window_count": len(TEXT_STRING_WINDOWS),
         "table_window_count": len(TABLE_WINDOWS),
         "code_window_count": len(CODE_WINDOWS),
@@ -391,13 +386,16 @@ def build_gba_text_message_regression_manifest(*, include_rom: bool = True) -> d
 def verify_gba_text_message_regression(manifest: Mapping[str, Any] | None = None) -> GbaTextMessageRegressionReport:
     data = build_gba_text_message_regression_manifest() if manifest is None else dict(manifest)
     rom_available = bool(data.get("rom_available", False))
-    skipped_reason = str(data.get("skipped_reason", ""))
+    left = tuple(data["left_out"])
+    without = {line.split(";")[0] for line in left}
     entries = {str(entry.get("name")): dict(entry) for entry in data.get("entries", ()) if isinstance(entry, Mapping)}
     mismatches: list[str] = []
     matched = 0
     if rom_available:
         for name, (expected_size, expected_hash) in EXPECTED_TEXT_MESSAGE_HASHES.items():
             entry = entries.get(name)
+            if entry is None and name.removesuffix("_raw").removesuffix("_decoded_json") in without:
+                continue
             if entry is None:
                 mismatches.append(f"{name}: missing from manifest")
                 continue
@@ -407,7 +405,7 @@ def verify_gba_text_message_regression(manifest: Mapping[str, Any] | None = None
                 mismatches.append(f"{name}: sha256 expected={expected_hash} actual={entry.get('sha256_hex')}")
             else:
                 matched += 1
-        mismatches.extend(_decoded_expectation_mismatches(tuple(entries.values())))
+        mismatches.extend(_decoded_expectation_mismatches(tuple(entries.values()), without))
     return GbaTextMessageRegressionReport(
         ok=not mismatches,
         available=rom_available,
@@ -415,7 +413,7 @@ def verify_gba_text_message_regression(manifest: Mapping[str, Any] | None = None
         matched_expected_count=matched,
         expected_count=len(EXPECTED_TEXT_MESSAGE_HASHES),
         mismatches=tuple(mismatches),
-        skipped_reason=skipped_reason if not rom_available else "",
+        left_out=left,
     )
 
 
@@ -434,7 +432,7 @@ def describe_gba_text_message_regression(report_or_manifest: GbaTextMessageRegre
         f"entries={int(report.entry_count)} expected={int(report.matched_expected_count)}/{int(report.expected_count)}",
     ]
     if not report.available:
-        lines.append(f"  ROM-backed text/message/font fixtures skipped: {report.skipped_reason or 'ROM unavailable'}")
+        lines.append("  no text window was read")
     else:
         lines.append(
             f"  strings={manifest.get('text_string_window_count', '?')} tables={manifest.get('table_window_count', '?')} "
@@ -443,19 +441,6 @@ def describe_gba_text_message_regression(report_or_manifest: GbaTextMessageRegre
     for mismatch in report.mismatches[:8]:
         lines.append(f"  mismatch: {mismatch}")
     return lines
-
-
-def write_gba_text_message_regression_manifest(path: str | Path, *, include_rom: bool = True) -> str:
-    payload = build_gba_text_message_regression_manifest(include_rom=include_rom)
-    Path(path).write_text(json.dumps(_json_safe(payload), ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
-    return str(path)
-
-
-def read_gba_text_message_regression_manifest(path: str | Path) -> dict[str, Any]:
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError("text/message/font regression manifest root must be a JSON object")
-    return data
 
 
 def text_message_regression_surface() -> dict[str, Any]:
@@ -471,11 +456,16 @@ def text_message_regression_surface() -> dict[str, Any]:
     }
 
 
-if __name__ == "__main__":
+def main() -> int:
     rep = verify_gba_text_message_regression()
     for line in describe_gba_text_message_regression(rep):
         print(line)
-    raise SystemExit(0 if rep.ok else 1)
+    return _local_files.finish(
+        "gba_text_message_regression", f"{rep.matched_expected_count} of {rep.expected_count} hashes of texts, tables and code", rep.left_out, rep.mismatches)
+
+
+if __name__ == "__main__":
+    raise SystemExit(_local_files.ended("gba_text_message_regression", main))
 
 
 __all__ = [
@@ -485,6 +475,6 @@ __all__ = [
     "decode_gba_text_message_window", "read_gba_text_window_bytes", "decode_gba_text_window",
     "build_gba_text_message_regression_entries",
     "build_gba_text_message_regression_manifest", "verify_gba_text_message_regression",
-    "describe_gba_text_message_regression", "write_gba_text_message_regression_manifest",
-    "read_gba_text_message_regression_manifest", "text_message_regression_surface",
+    "describe_gba_text_message_regression",
+    "text_message_regression_surface",
 ]

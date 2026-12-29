@@ -8,6 +8,7 @@ RNG stream, seed transition and the current force's ``+0x08/+0x09`` bytes.
 
 from __future__ import annotations
 
+import gba_local_files
 from rom_free_csv_runtime.rom_rng import RomRng
 
 
@@ -55,15 +56,15 @@ def audit_monthly_target_planner_emulator_trace() -> None:
 
     cleared_rows = []
     for planner, force_id, caller, seed_before, seed_after, calls, slot_before, slot_after in EMULATOR_MONTHLY_TARGET_PLANNER_ROWS:
-        assert 0 <= int(force_id) <= 20, (planner, force_id)
-        assert int(caller) in PLANNER_CALLERS, (planner, caller)
-        rng = RomRng(int(seed_before))
-        actual = tuple((int(limit), rng.rand(int(limit))) for limit, _result in calls)
+        assert 0 <= force_id <= 20, (planner, force_id)
+        assert caller in PLANNER_CALLERS, (planner, caller)
+        rng = RomRng(seed_before)
+        actual = tuple((limit, rng.rand(limit)) for limit, _result in calls)
         assert actual == tuple(calls), (planner, actual, calls)
-        assert rng.get_seed32() == int(seed_after), (planner, rng.get_seed32(), seed_after)
+        assert rng.get_seed32() == seed_after, (planner, rng.get_seed32(), seed_after)
         assert len(slot_before) == 4 and len(slot_after) == 4
         if slot_before != slot_after:
-            cleared_rows.append(int(planner))
+            cleared_rows.append(planner)
             assert slot_before[:2] == "FF" and slot_after == "FFFF"
 
     assert tuple(cleared_rows) == (2, 3, 5, 7, 9, 11, 13, 15)
@@ -74,10 +75,12 @@ def audit_monthly_target_planner_emulator_trace() -> None:
 
 
 def main() -> int:
-    audit_monthly_target_planner_emulator_trace()
-    print("gba_monthly_target_planner_trace_audit: OK")
-    return 0
+    def check() -> str:
+        audit_monthly_target_planner_emulator_trace()
+        return f"{len(EMULATOR_MONTHLY_TARGET_PLANNER_ROWS)} recorded calls of 0x0800FF0C"
+
+    return gba_local_files.whole("gba_monthly_target_planner_trace_audit", "the recorded calls of 0x0800FF0C", check)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(gba_local_files.ended("gba_monthly_target_planner_trace_audit", main))

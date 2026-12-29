@@ -1,0 +1,130 @@
+module,function,stop,branch,places,class,tests
+auto_player_strategy,NativeGame._month,08062F38,MONTH_BEGINS,1,next,self.branch != MONTH_BEGINS (NativeGame._month)
+commands,_gba_alliance_years_0809df74,0809DF96,diplomacy_years_080b1064,1,question,
+commands,_gba_alms_command_08099b8c,08099C8A,alms_amount_080b1064,1,question,
+commands,_gba_alms_picker_08099c24,08099C24,picker_080af800,1,question,
+commands,_gba_area_picker_0801b5dc,0801B7F8,area_080c6478,3,question,
+commands,_gba_area_picker_0801b5dc,0801B8EA,area_confirm_080b00d8,1,question,
+commands,_gba_ask_with_comment,stop_addr,branch,1,question,"the answer of the player (_gba_ask_with_comment, stop_addr)"
+commands,_gba_city_policy_close_08077acc,08077C20,policy_cancel_confirm_080b0138,1,question,
+commands,_gba_city_policy_editor_0807812c,08078198,policy_080c6478,1,question,
+commands,_gba_city_policy_invest_08077c38,08077CDA,policy_amount_080b1064,1,question,
+commands,_gba_city_policy_officer_08077d5c,080777C0,policy_officer_080af800,1,question,
+commands,_gba_command_menu_08019658,080196F8,choice_080c6478,1,question,
+commands,_gba_command_reject_08019730,0801993A,rejected_0801993a,1,next,"always (_gba_command_reject_08019730, 0801993A)"
+commands,_gba_command_submenu_08019850,080198AC,submenu_080c6478,1,question,
+commands,_gba_conscript_command_08094618,08094680,conscript_officer_080af800,1,question,
+commands,_gba_conscript_command_08094618,080947A0,conscript_amount_080b1064,1,question,
+commands,_gba_council_debate_0808ee58,0808EB1E,council_seat_080c6478,1,question,True (_gba_council_debate_0808ee58)
+commands,_gba_council_launch_0808f1d8,0808F21E,player_city_080afa4c,1,question,len(cities) > 1 (_gba_council_launch_0808f1d8)
+commands,_gba_diplomacy_answer,stop_addr,branch,1,question,"the answer of the player (_gba_diplomacy_answer, stop_addr)"
+commands,_gba_diplomacy_envoy_0809da84,0809DB26,diplomacy_condition_080b00d8,1,question,
+commands,_gba_diplomacy_envoy_080a0c08,080A0C60,diplomacy_envoy_080af800,1,question,
+commands,_gba_diplomacy_force_picker_080afb44,080AFB44,diplomacy_force_080afb44,1,question,
+commands,_gba_diplomacy_listed_command_0809f71c,next_native,'diplomacy_continue_%08x' % next_native,1,next,"always (_gba_diplomacy_listed_command_0809f71c, next_native)"
+commands,_gba_diplomacy_selector_080a02c0,0801ACC6,diplomacy_condition_amount_080b1064,1,question,"the answer of the player (_gba_diplomacy_selector_080a02c0, 0801ACC6)"
+commands,_gba_diplomacy_selector_080a02c0,080A00F2,diplomacy_condition_item_0801c5a4,1,question,"the answer of the player (_gba_diplomacy_selector_080a02c0, 080A00F2)"
+commands,_gba_diplomacy_selector_080a02c0,080A027E,diplomacy_condition_menu_080c6478,4,question,"amount == 65535 (_gba_diplomacy_selector_080a02c0); available == 0 (_gba_diplomacy_selector_080a02c0); item_choice == 255 (_gba_diplomacy_selector_080a02c0); the answer of the player (_gba_diplomacy_selector_080a02c0, 080A027E)"
+commands,_gba_diplomacy_selector_080a02c0,080A04FA,diplomacy_condition_accept_080b00d8,1,question,"the answer of the player (_gba_diplomacy_selector_080a02c0, 080A04FA)"
+commands,_gba_disposal_apply_after_officer,08074772,ruler_item_0801c5a4,1,question,
+commands,_gba_disposal_menu_again,08074900,ruler_disposal_080c6478,1,question,
+commands,_gba_domestic_command_080a1854,080A18CC,domestic_city_0801bbbc,3,question,
+commands,_gba_foreign_recruit_apply_0809b03c,0809A786,recruit_mode_080c6478,1,question,
+commands,_gba_foreign_recruit_apply_0809b03c,0809B092,recruit_gold_confirm_080b00d8,1,question,
+commands,_gba_foreign_recruit_apply_0809b03c,0809B0CC,recruit_gold_amount_0801ad30,1,question,
+commands,_gba_info_city_picker,stop_addr,branch,1,question,"the answer of the player (_gba_info_city_picker, stop_addr)"
+commands,_gba_info_cityinfo_080c1fc8,080C1A36,info_cityinfo_080010cc,1,question,
+commands,_gba_info_cityinfo_080c1fc8,080C20BC,info_cityinfo_080010cc,1,question,
+commands,_gba_info_dossier_080c2b40,080C2BEA,info_dossier_080010cc,1,question,
+commands,_gba_info_land_officers_080c566c,080C585E,info_land_officer_080af800,1,question,
+commands,_gba_info_menu,080C5DDE,branch,1,question,"the answer of the player (_gba_info_menu, 080C5DDE)"
+commands,_gba_info_officer_page_080c5880,item_addr,info_item_0801c5a4,1,question,
+commands,_gba_info_officer_picker,080C5BE8,info_officer_080af800,1,question,
+commands,_gba_joint_stage1_0809e0e0,0809E158,diplomacy_joint_cancel_080b00d8,1,question,
+commands,_gba_joint_stage2_0809e40c,0809E46C,diplomacy_joint_city_0801bbbc,2,question,
+commands,_gba_manufacture_command_08094e50,08094AEE,manufacture_confirm_080b0138,1,question,
+commands,_gba_manufacture_command_08094e50,08094FC6,manufacture_officer_080af800,1,question,
+commands,_gba_manufacture_command_08094e50,08095070,manufacture_weapon_080c6478,2,question,
+commands,_gba_manufacture_command_08094e50,08095296,manufacture_qty_080b1064,1,question,
+commands,_gba_map_city_picker_080190dc,08019142,city_080190dc,1,question,
+commands,_gba_merchant_officer_picker,call,merchant_officer_080af800,1,question,
+commands,_gba_merchant_qty_080a1b2c,080A1B76,merchant_qty_080b1064,1,question,
+commands,_gba_mole_chance_0800c244,0800C286,chain_0800c286,1,endless,current == 65535 (_gba_mole_chance_0800c244)
+commands,_gba_month_ask,080B00D8,month_choice_080b00d8,1,question,"always (_gba_month_ask, 080B00D8)"
+commands,_gba_month_pick,080AF800,month_pick_080af800,1,question,"always (_gba_month_pick, 080AF800)"
+commands,_gba_move_step_0809280c,08092924,move_city_0801bbbc,1,question,
+commands,_gba_move_step_0809280c,080929BA,move_officer_080af800,1,question,
+commands,_gba_move_step_0809280c,08092A48,move_officer_080af768,1,question,
+commands,_gba_move_step_0809280c,08092A9E,move_all_080b00d8,1,question,
+commands,_gba_move_step_0809280c,08092B80,move_prisoner_080b00d8,1,question,
+commands,_gba_move_step_0809280c,08092BD6,move_prisoner_080af768,1,question,
+commands,_gba_move_step_0809280c,08092BE8,move_part_080b00d8,1,question,
+commands,_gba_new_loyalty_08009f88,08009FC6,way_08009fc6,1,stated,way != 6 (_gba_new_loyalty_08009f88)
+commands,_gba_officer_preselect_0801ec94,134343630 if second == 65535 else 134343508,'preselect_suggest_080b00d8' if second == 65535 else 'preselect_suggest_080c6478',1,question,"the answer of the player (_gba_officer_preselect_0801ec94, 134343630 if second == 65535 else 134343508)"
+commands,_gba_player_agrees_080b00d8,stop_addr,player_agrees_080b00d8,1,question,"always (_gba_player_agrees_080b00d8, stop_addr)"
+commands,_gba_player_amount_080b1064,stop_addr,player_amount_080b1064,1,question,"always (_gba_player_amount_080b1064, stop_addr)"
+commands,_gba_player_cell,stop_addr,player_cell,1,question,"always (_gba_player_cell, stop_addr)"
+commands,_gba_player_menu_080c6478,stop_addr,player_menu_080c6478,1,question,"always (_gba_player_menu_080c6478, stop_addr)"
+commands,_gba_player_officer_080af800,stop_addr,player_officer_080af800,1,question,"always (_gba_player_officer_080af800, stop_addr)"
+commands,_gba_player_officers_080af768,stop_addr,player_officers_080af768,1,question,"always (_gba_player_officers_080af768, stop_addr)"
+commands,_gba_player_picks,stop_addr,player_picks_080c6478,1,question,"always (_gba_player_picks, stop_addr)"
+commands,_gba_player_picks_city,stop_addr,player_city_0801bbbc,1,question,"always (_gba_player_picks_city, stop_addr)"
+commands,_gba_post_turn_0807f508,0807F47E,redraw_0807f47e,1,next,word & 1048576 (_gba_post_turn_0807f508)
+commands,_gba_present_command_0809e6d4,080AFB44,diplomacy_force_080afb44,1,question,
+commands,_gba_prisoner_confirm,stop_addr,branch,1,question,"the answer of the player (_gba_prisoner_confirm, stop_addr)"
+commands,_gba_prisoner_core_0809edc0,0801AD30,prisoner_payment_0801ad30,1,question,
+commands,_gba_prisoner_pick,080AF800,diplomacy_envoy_080af800,1,question,
+commands,_gba_record_missing,address,'record_%08x' % address,1,stated,"always (_gba_record_missing, address)"
+commands,_gba_recruit_step_08098fc0,080990C8,recruit_city_0801bbbc,1,question,
+commands,_gba_recruit_step_08098fc0,080991C2,recruit_target_080af800,1,question,
+commands,_gba_recruit_step_08098fc0,08099208,recruit_confirm_080b0138,1,question,
+commands,_gba_recruit_step_08098fc0,0809927E,recruit_actor_080af800,1,question,
+commands,_gba_request_apply_0809f488,0809F4A2,diplomacy_request_city_0801bbbc,1,question,
+commands,_gba_rest_080acd00,080ACD10,rest_confirm_080b0138,1,question,
+commands,_gba_reward_command_0809989c,0809997A,picker_080af768,1,question,
+commands,_gba_reward_command_0809989c,080999FE,gift_080c6478,1,question,
+commands,_gba_reward_gold_08099340,080993C0,confirm_080b00d8,1,question,
+commands,_gba_reward_gold_08099340,0809B6A6,amount_080b1064,1,question,
+commands,_gba_reward_item_080995b4,08099630,item_0801c5a4,1,question,
+commands,_gba_reward_item_080995b4,08099692,confirm_080b00d8,1,question,
+commands,_gba_ruler_appoint_08073b78,0807370C,ruler_appoint_officer_080af800,2,question,
+commands,_gba_ruler_appoint_08073b78,08073C50,ruler_office_080c6478,5,question,
+commands,_gba_ruler_city_picker,stop_addr,branch,1,question,"the answer of the player (_gba_ruler_city_picker, stop_addr)"
+commands,_gba_ruler_confirm,native,branch,1,question,"the answer of the player (_gba_ruler_confirm, native)"
+commands,_gba_ruler_delegate_city_again,08072B42,ruler_city_0801bbbc,1,question,
+commands,_gba_ruler_dies_08065a9c,0807F47E,redraw_0807f47e,1,next,"state.runtime_flags_02013500 & 1048576 (_gba_ruler_dies_08065a9c) (_gba_ruler_dies_08065a9c, 0807F47E)"
+commands,_gba_ruler_menu,stop_addr,branch,1,question,"the answer of the player (_gba_ruler_menu, stop_addr)"
+commands,_gba_ruler_officer_picker,stop_addr,branch,1,question,"the answer of the player (_gba_ruler_officer_picker, stop_addr)"
+commands,_gba_sage_move_08091410,08091448,neighbors_08091448,1,stated,not cities (_gba_sage_move_08091410)
+commands,_gba_search_officer_picker_08098f0c,08098F3A,picker_080af800,1,question,
+commands,_gba_spy_body_080953b8,080953EC,spy_months_080b1064,1,question,
+commands,_gba_spy_body_080953b8,08095418,spy_confirm_080b0138,1,question,
+commands,_gba_spy_command_08095474,080954C2,spy_officer_080af800,1,question,
+commands,_gba_train_command_08094968,080949D2,train_officer_080af768,1,question,
+commands,_gba_train_command_08094968,08094A2C,train_months_080b1064,1,question,
+commands,_gba_transfer_packet_input_08095d48,08095D1C,branch,1,question,"the answer of the player (_gba_transfer_packet_input_08095d48, 08095D1C)"
+commands,_gba_transport_step_08092d8c,08092ECA,transport_city_0801bbbc,1,question,
+commands,_gba_transport_step_08092d8c,08092F3E,transport_officer_080af800,1,question,
+commands,_gba_unnamed_half_02023b80,080A40FC,list_080a40fc,1,rom,"any((first <= place < end for first, end, _what in SHOWN)) (_gba_unnamed_half_02023b80)"
+commands,_gba_visit_command_080a605c,080AF800,visit_picker_080af800,1,question,
+commands,_gba_visit_command_080a605c,080B00D8,visit_confirm_080b00d8,1,question,
+commands,_gba_visit_command_080a605c,080B0608,visit_mode_080b0608,1,question,
+commands,gba_new_game_resume_08089c9c,080B156C,start_pending_080b156c,1,question,"the answer of the player (gba_new_game_resume_08089c9c, 080B156C)"
+expansion_editing,edit_o1_a3dc,_MENU,player_city_0801bbbc,1,question,which == 1 (edit_o1_a3dc)
+new_game,_agrees_0808a084,0808A33C,player_agrees_080b00d8,1,question,"always (_agrees_0808a084, 0808A33C)"
+new_game,_agrees_0808a560,0808A74C,player_agrees_080b00d8,1,question,"always (_agrees_0808a560, 0808A74C)"
+new_game,_choose_rulers_08088b0c,0808877E,player_rulers_08088698,1,question,True (_choose_rulers_08088b0c)
+new_game,_choose_scenario_08086f20,0808A050,player_scenario_08089f28,1,question,"always (_choose_scenario_08086f20, 0808A050)"
+new_game,_is_content_08087b6c,08087D48,player_agrees_080b00d8,1,question,"always (_is_content_08087b6c, 08087D48)"
+new_game,_pick_city_08086f64,08087108,player_city_0801bbbc,1,question,city == 255 (_pick_city_08086f64)
+registered_officers,_agrees_080b0138,stop,player_agrees_080b00d8,1,question,"always (_agrees_080b0138, stop)"
+registered_officers,_ask_abilities,stop,player_abilities,1,question,True (_ask_abilities)
+registered_officers,_enter_name_08086480,08086480,player_name_08086480,1,question,True (_enter_name_08086480)
+registered_officers,_enter_reading_08086898,08086898,player_reading_08086898,1,question,True (_enter_reading_08086898)
+registered_officers,_face_0808fe3c,0808FE3C,player_face_0808fe3c,1,question,True (_face_0808fe3c)
+registered_officers,_officer_abilities_08082e94,0808305C,player_agrees_080b00d8,1,question,True (_officer_abilities_08082e94)
+registered_officers,_row,stop,player_menu_080c6478,1,question,"always (_row, stop)"
+roving,march_08051b80,08051BF0,player_city_0801bbbc,1,question,True (march_08051b80)
+schemes,_asks_city_080a2a5c,134884090 if beside else 134883994,player_city_0801bbbc,1,question,"always (_asks_city_080a2a5c, 134884090 if beside else 134883994)"
+system_menu,takeover_08018f74,08018FE0,player_force_080afb44,1,question,"always (takeover_08018f74, 08018FE0)"
+war_command,_target_08093cb8,08093CC4,player_city_0801bbbc,1,question,True (_target_08093cb8)

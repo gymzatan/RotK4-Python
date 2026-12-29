@@ -2,27 +2,53 @@
 
 from __future__ import annotations
 
+import contextlib
+from collections.abc import Iterator
+from typing import Any
+
+
+def next_08071500(word: int, limit: int) -> tuple[int, int]:
+    """``0x08071500(limit)``: the word ``0x020111BC`` after the draw and a number below ``limit``; for 0 it answers 0 without a draw (``0x0807150E``)."""
+    limit = int(limit) & 0xFFFF
+    if limit == 0:
+        return word, 0
+    word = word * 0x41C64E6D + 0x3039 & 0xFFFFFFFF
+    return word, (word >> 16 & 0x7FFF) % limit
+
 
 class RomRng:
     def __init__(self, seed: int = 0x13579BDF) -> None:
+        self._state: Any = None
         self.seed = int(seed) & 0xFFFFFFFF
 
+    @property
+    def seed(self) -> int:
+        return self._seed if self._state is None else int(self._state.gba_rng_seed_word_020111bc)
+
+    @seed.setter
+    def seed(self, value: int) -> None:
+        if self._state is None:
+            self._seed = value
+        else:
+            self._state.gba_rng_seed_word_020111bc = value
+
+    @contextlib.contextmanager
+    def follow(self, state: Any) -> Iterator[None]:
+        """Draw from the state's ``0x020111BC`` while the block runs: strategy and battle share that one word."""
+        before, self._state = self._state, state
+        try:
+            yield
+        finally:
+            self._state = before
+
     def rand(self, n: int) -> int:
-        n_i = int(n) & 0xFFFF
-        if n_i == 0:
-            return 0
-        self.seed = (1103515245 * self.seed + 12345) & 0xFFFFFFFF
-        raw_08071498 = (self.seed >> 16) & 0x7FFF
-        return int(raw_08071498) % n_i
+        """The next number below ``n``."""
+        self.seed, drawn = next_08071500(self.seed, n)
+        return drawn
 
-    def randint(self, a: int, b: int) -> int:
-        a_i, b_i = int(a), int(b)
-        if b_i < a_i:
-            a_i, b_i = b_i, a_i
-        return a_i + self.rand(b_i - a_i + 1)
-
-    def prob(self, pct: int) -> bool:
-        return self.rand(100) < max(0, min(100, int(pct)))
+    def chance(self, percent: int) -> bool:
+        """``0x08071468``: true in ``percent`` of a hundred draws; it draws for 0 as well."""
+        return self.rand(100) < int(percent) & 0xFFFF
 
     def get_seed32(self) -> int:
         return self.seed & 0xFFFFFFFF

@@ -1,0 +1,8 @@
+module,function,error,instead,places,reason
+cartridge_save,Cartridge._stored,FileNotFoundError,return bytearray(b'\xff' * FLASH_SIZE),1,还没有卡带映像文件时是一片全 0xFF 的闪存，和新卡带一样；ROM 的 0x08000660 随后认出没有存档
+display,display_menu,ValueError,pass,1,输入的不是数字：菜单再问一次，不改状态
+game_loop,SangokushiGame._language_screen,EOFError,return,1,开始前选语言时输入已结束：保留原语言，不改游戏状态
+game_loop,SangokushiGame._language_screen,ValueError,index = -1,1,输入的不是数字：语言菜单再问一次
+game_loop,SangokushiGame.run,EOFError,"print(f""\n\n {t('message.input_ended')}"")",1,输入结束时打印一句后离开程序，相当于关机
+game_loop,SangokushiGame.run,KeyboardInterrupt,"print(f""\n\n {t('message.interrupted')}"")",1,玩家按 Ctrl+C 时打印一句后离开程序，相当于关机
+recorded_games,chunks_of,UnicodeEncodeError,for one in str(text): more = chunks_of(one) if len(str(text)) > 1 else [[65536 + ord(one)]] chunks[-1] += more[0] chunks += more[1:]; return chunks,1,比较记录里的文字时用：键盘和字库都没有的字取自己的码位，不影响游戏

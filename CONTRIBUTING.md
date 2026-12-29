@@ -1,6 +1,8 @@
 # 参与贡献
 
-欢迎提交地址追踪、runtime 重建、测试、文档、干净日志和可复现的 GBA 对比。
+欢迎提交游戏规则追踪、runtime 复刻、测试、文档和可复现的逻辑对比。
+目标是精确复刻《三国志 IV》。GBA 是取证平台；画面、VRAM 和音频播放不要求
+与 GBA 像素级一致，命令行呈现即可。
 
 ## 唯一技术事实源
 
@@ -24,8 +26,10 @@
 
 ## Pull request 范围
 
-每个 pull request 应从 `docs/REMAINING_BOUNDARIES.md` 领取一个未勾选工作组。工作组可
-连续处理若干共享 caller、state、RNG 或 fixture 的下层边界，但不得混入总账外工作。
+每个 pull request 应从 `docs/REMAINING_BOUNDARIES.md` 领取一个未勾选工作组，并按
+`docs/COMPLETION_PLAN.md` 的当前阶段执行。工作组可连续处理若干共享 caller、state、
+RNG 或用例的下层边界，但不得混入总账外工作，也不得跳过当前未闭合阶段。
+总账没有未勾选项时，先用 ROM 证据取消所属各项的勾选，再认领它们。
 合适的工作组应能清楚说明：
 
 - ROM 入口和结束地址。
@@ -34,7 +38,7 @@
 - raw structure 字段与 sentinel。
 - 分支与 tie-break 行为。
 - RNG 调用次数和顺序。
-- focused test。
+- 由 ROM 记录期望值的用例。
 - 已同步的当前文档。
 
 不要把无关 cleanup、formatting、生成报告和行为变化混在一起。
@@ -43,7 +47,7 @@
 
 必须说明：
 
-1. 原先开放的边界。
+1. 所属的总账项与其中开放的边界。
 2. ROM 或运行时证据。
 3. 新增或修正的准确 Python 行为。
 4. 仍然开放的明确排除项。
@@ -78,24 +82,26 @@
 - 项目已有结构化 parser 和 raw-record helper 时，不使用临时 byte/string
   操作代替。
 - 保持 sentinel、整数宽度和 wrap 行为。
-- raw mirror 与 high-level state 必须同步。
+- 游戏的值只在 `GameState.memory`：新字段写进 `structures.py` 的字段表和 `docs/ARCHITECTURE.md` 的字段总表，不在对象、模块或缓存里另存一份。
+- 一个 ROM 函数只有一份函数体，名字以 ROM 地址结尾。
 - 外部自动玩家必须与 GBA COM 分离。
-- 外部策略读取隐藏敌方状态时，必须明确标为 omniscient。
+- 外部自动玩家只用玩家看得到的内容，经 `auto_player_sight.Sight` 取得。
 
 ## 测试要求
 
-先运行改动边界的 focused test，再运行与影响范围相称的广泛回归。具体命令见
+先运行与改动直接相关的审计，再运行与影响范围相称的广泛回归。每个程序查什么、怎样运行见
 `docs/TESTING.md`。
 
-常见最低要求：
+常见最低要求（没有写目录的程序在 `rom_free_csv_runtime/`）：
 
-- 战略 COM 改动：strategic smoke、fixed diagnostic、turn regression。
-- 战场 AI 改动：tactical regression 和相关 battle smoke。
-- 命令改动：command smoke 和 command-surface regression。
-- save/raw-state 改动：save/schema、snapshot、RNG 和 source-entrypoint
-  regression。
-- 数据改动：重新生成 manifest 并运行 `csv_game_data_audit.py`。
-- 日志改动：event fixture 和一年 clean-log audit。
+- 单个规则函数：`rule_sweep_audit.py` 与 `branch_cases_audit.py`。
+- 战略电脑、外交、会议和月末：`strategic_ai_audit.py`、`life_cases_audit.py`、`player_months_audit.py`、`long_game_audit.py`。
+- 战场：`battle_gameplay_audit.py`、`battle_rom_cases_audit.py`、`war_launch_matrix_audit.py`、`war_flow_ui_audit.py` 和根目录的 `gba_battle_ai_regression.py`。
+- 玩家的命令和提问：`panel_text_audit.py`、`key_waits_audit.py`、`recorded_games_audit.py` 和根目录的 `gba_command_surface_regression.py`。
+- 状态与存档：`memory_audit.py`、`new_game_audit.py`、`real_machine_audit.py` 和根目录的 `gba_strict_verify.py`、`gba_source_entrypoint_regression.py`。
+- 数据改动：运行 `gba_export_rom_tables.py`，再运行 `csv_game_data_audit.py`。
+- runtime 里写到新的 ROM 地址：运行 `gba_export_rom_tables.py`，再运行 `rom_free_audit.py`。
+- 显示的句子或日志改动：`play_log_audit.py`；ROM 句子有增减时先运行 `gba_build_event_text_table.py`，规则、句子或角色的改正使录下的一局不再相符时先运行 `gba_record_play_log_games.py`。
 
 不得把预期结果、正在运行或只完成一部分的测试写成通过。
 
@@ -103,12 +109,10 @@
 
 修改 `rom_free_csv_runtime/game_data/` 下的文件时：
 
-1. 使用项目格式重新生成 `game_data/manifest.json`。
-2. 每个 entry 包含 size 和 SHA-256。
-3. 对不含自身 `manifest_sha256` 字段的 canonical JSON payload 重新计算
-   `manifest_sha256`。
-4. 运行 `python -S csv_game_data_audit.py`。
-5. 数据、manifest 和文档一起提交。
+1. 只手工修改译文列、`ui_text.csv` 和 `README.txt`；数和日文来自 ROM，不手工修改。`event_texts.csv` 与 `event_messages.csv` 由 `gba_build_event_text_table.py` 写出。
+2. 运行 `python -S gba_export_rom_tables.py`，它重写全部文件和 manifest。
+3. 运行 `python -S gba_export_rom_tables.py --check` 和 `python -S csv_game_data_audit.py`。
+4. 数据、manifest 和文档一起提交。
 
 ## 仓库卫生
 
@@ -118,7 +122,7 @@
 - 提取的图像、音频或二进制 ROM table。
 - `__pycache__`、编辑器文件、虚拟环境或本地缓存。
 - 完整策略矩阵、play log、临时 `_diag` 目录或一次性结果 dump。
-- 私人绝对路径或个人数据。
+- 私人绝对路径或个人数据。`gba_package_manifest_regression.py` 检查这一条，没有例外。
 
 一次性诊断只有在整理成使用确定性输入、长期维护的 audit/regression 后，才能
 进入仓库。
@@ -141,9 +145,8 @@
 
 ## 协作认领
 
-开始长任务前，从 `docs/REMAINING_BOUNDARIES.md` 认领一个未勾选工作组，并在 issue
-或 pull request 讨论中注明总账标题、依赖和所需 fixture，避免多人用不兼容假设重复
-解码同一条链。
+开始长任务前，从 `docs/REMAINING_BOUNDARIES.md` 认领一个未勾选工作组，按
+`docs/COMPLETION_PLAN.md` 当前阶段执行，并在 issue 或 pull request 讨论中注明总账标题、
+依赖和所需的本地文件，避免多人用不兼容假设重复解码同一条链，也避免跳过未闭合阶段。
 
-只有在任务不修改相同 state model、RNG path、fixture 或文档章节时，才适合并行
-工作。
+只有在任务不修改相同的状态字段、RNG 路径、用例文件或文档章节时，才适合并行
