@@ -1822,7 +1822,7 @@ battle_contact:_DuelScene.step_08043464,,10,202-73d4,2,0,10,496-24ab,
 battle_contact:_DuelScene.play_080434c0,,1,2-fcf9,0,0,1,2-fcf9,
 battle_contact:_DuelScene.play_08043520,,3,3-746d,1,0,3,3-746d,
 battle_contact:_DuelScene.say_08041af4,,6,113-32a6,0,0,6,115-92c9,
-battle_contact:_duel_panel_08041f74,,1,2-3449,0,0,2,45-1e8e,arg 08008C3C 1*
+battle_contact:_duel_panel_08041f74,,1,2-5bf2,0,0,2,45-8a15,arg 08008C3C 1*
 battle_contact:_duel_pictures_08046724,,5,74-82b1,0,0,5,222-2e12,
 battle_contact:_duel_intro_08043634,,9,425-2ec3,0,0,10,2028-3afc,arg 08042BEC 44*; const 200*; const 244*
 battle_contact:_duel_combat_scores_08043e20,,14,22-8583,0,7,14,24-68b1,
@@ -1845,7 +1845,7 @@ battle_contact:_duel_pursuit_sequence_08045020,,11,14-f844,0,0,11,14-f844,
 battle_contact:_duel_shot_from_behind_08045378,,7,7-5a55,0,0,7,9-d873,
 battle_contact:_duel_shot_backwards_08045484,,23,136-83c6,2,0,23,237-e372,clamp 0*
 battle_contact:_duel_escape_state5_08045708,,28,304-b32b,1,0,31,329-5de7,back 255 x2; const 45; const 55
-battle_contact:_duel_states_08045c08,,0,0,0,0,0,0,arg 08041AF4 0; arg 08041AF4 1; arg 08041AF4 30 x3; arg 08041AF4 9008; arg 08041AF4 9011; arg 08041AF4 9019; arg 08044118 80; arg 0807104C 220; arg 0807104C 64; const 0; const 2 x2; const 20; const 255; const 3 x2; const 5; equal 1; equal 2; equal 255 x2; equal 3; equal 5; mask 1 x2
+battle_contact:_duel_states_08045c08,,0,0,0,0,0,0,arg 08041AF4 0; arg 08041AF4 1; arg 08041AF4 30 x3; arg 08041AF4 9008; arg 08041AF4 9011; arg 08041AF4 9019; arg 08044118 80; const 0; const 2 x2; const 20; const 255; const 3 x2; const 5; equal 1; equal 2; equal 255 x2; equal 3; equal 5; mask 1 x2
 battle_contact:_duel_result_08046080,,16,21-68d2,3,0,16,28-ea4d,
 battle_contact:_duel_from_the_pictures_on,08046AD8,5,9-6431,0,0,5,9-6431,
 battle_contact:_duel_08046ad8,,5,112-9b0b,1,0,5,112-9b0b,

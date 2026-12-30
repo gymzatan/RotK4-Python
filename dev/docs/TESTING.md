@@ -333,7 +333,7 @@ python -S real_machine_audit.py --games scenario1-a scenario1-a-loaded
 
 每个用例用 `battle_gameplay_audit` 的夹具建立战场，执行一个函数，再与 `ROM_RUNS` 的一行比较：起始种子、每次提问的地址和回答、`r0`、
 全部改变的字节（包括种子 `0x020111BC`）和玩家读到的句子的 CRC-32；`ROM_RESTS` 是整个工作内存中改变的字节的校验值。从战斗中开始的用例还与 `ROM_PICTURES` 比较：部队和城门上的数字、
-比武的体力条（ROM 逐点画，命令行写起点、终点和每次交手后的值）、天候、风和攻城前的部队。运行时不需要 Unicorn。城一方是 mode 0，出征一方是 mode 3；
+比武的体力条（ROM 逐点画 64 格的条，命令行写起点、终点和每次交手后的 220 制体力，比较时换算成格）、天候、风和攻城前的部队。运行时不需要 Unicorn。城一方是 mode 0，出征一方是 mode 3；
 `army_editor` 与 `war_command` 的用例在战略地图上执行。
 
 | 模块 | 用例覆盖的 ROM 入口 |

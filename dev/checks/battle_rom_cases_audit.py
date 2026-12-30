@@ -93,9 +93,10 @@ def pictures(lines: Any, known: dict[str, int], wind: str) -> list[str]:
     """What the lines say of the ROM's pictures, one word group for what stands on the screen at the same time.
 
     ``lost`` and ``left`` are the numbers of 0x080375E4 and 0x08037330 by officer, the men in hundreds; ``gate`` is the gate;
-    ``life`` is the panel of the duel 0x08041F74, the fighter on the left first (his war comes from the profile table, not from the
-    abilities of the fixture: panel_text_audit.py holds it); ``sky`` is the frame of the map 0x080BDAF0, ``weather`` and ``wind`` are the
-    new pictures 0x0803D228 and 0x0803D2E8; ``units`` and ``engines`` are 0x080B9118.  ``wind`` is the wind before.
+    ``life`` is the panel of the duel 0x08041F74, the fighter on the left first, in the 64 points of the ROM's bars (his war comes from
+    the profile table, not from the abilities of the fixture: panel_text_audit.py holds it); ``sky`` is the frame of the map 0x080BDAF0,
+    ``weather`` and ``wind`` are the new pictures 0x0803D228 and 0x0803D2E8; ``units`` and ``engines`` are 0x080B9118.  ``wind`` is the
+    wind before.
     """
     groups: list[tuple[str, list[str]]] = []
 
@@ -115,8 +116,8 @@ def pictures(lines: Any, known: dict[str, int], wind: str) -> list[str]:
             kind = KINDS[found[1]]
             words = [item.split() for item in found[2].split("  ")]
             add(kind, *((item[-1] for item in words) if "gate" in kind else (f"{officer(item[0])}:{item[-1].lstrip('-')}" for item in words)))
-        elif found := re.fullmatch(r"体力 \S+ (\d+)/64  \S+ (\d+)/64", line):
-            add("life", f"{found[1]}-{found[2]}")
+        elif found := re.fullmatch(r"体力 \S+ (\d+)/220  \S+ (\d+)/220", line):
+            add("life", "-".join(str(int(life) * 64 // 220) for life in found.groups()))
         elif found := re.fullmatch(r"天候 (\S+)", line):
             add("weather", found[1])
         elif found := re.fullmatch(r"\d+年\d+月\d+日  .+  天候 (\S+)  風 (\S+)", line):

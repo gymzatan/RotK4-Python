@@ -58,6 +58,7 @@
 每逢你的一方行动，画面列出 20x11 战场格和部队表：在地图外等候的敌方部队不写；付侦察费之前，敌方的武将和数字写作 `?`。然后询问选哪支部队，移动到哪一格，
 或执行哪条命令：`计略`、`撤退`、`停战`、`灭火`、`倒戈`、`修复`、`叫骂`、`情报`、`委任`、`陷阱`、`出征`，以及对相邻敌军的攻击菜单。选格子时输入 `x,y`。
 战报写主将的名字和他在地图上的标记，例如 `曹仁(A2) 攻击 袁绍军(D1)`；付侦察费之前，敌军只写是谁的军队。
+单挑时，每次交手后写出双方剩下的体力，例如 `典韦 63/220`；满值是 220，到 0 就落败。
 委任的部队由电脑指挥。打满 30 回合仍没有结果的战斗在之后的月末继续。
 
 选部队时输入 `1` 打开 `储存`、`载入`。
@@ -156,6 +157,7 @@ When an enemy attacks a city that you rule directly, you are asked in the same w
 Whenever your side moves, the game prints the 20x11 fields of the battle and a table of the units. Enemy units still waiting off the map are not listed, and until you pay for scouting, the officers and numbers of the enemy read `?`.
 Then you choose a unit and either a field to move to or an order: `Schemes`, `Retreat`, `Truce`, `Put out fire`, `Defection`, `Repair the gate`, `Taunts`, `Information`, `Delegate`, `Traps`, `Sortie`, or an attack on an enemy next to it. A field is typed as `x,y`.
 Reports of the fighting give the leader and his mark on the map, for example `Cao Ren (A2)`; until you pay for scouting, an enemy unit is only called by its army.
+In a duel, the strength that both fighters have left is printed after every clash, for example `Dian Wei 63/220`; 220 is full, and whoever comes down to 0 has lost.
 The computer leads a delegated unit. A battle without a result after 30 turns goes on at the end of the following month.
 
 Type `1` while choosing a unit to open `Save` and `Load`.
@@ -254,6 +256,7 @@ As in the original, the seed of the random numbers is not saved. After a fresh s
 自分の側が動くたびに、20x11 の戦場と部隊の表が表示されます。地図の外で待っている敵の部隊は載りません。偵察の費用を払うまで、敵の武将と数は `?` です。
 次に部隊を選び、移動先を選ぶか、命令を出します。命令は `計略`、`退却`、`停戦`、`消火`、`寝返`、`修復`、`罵声`、`情報`、`委任`、`罠`、`出陣` と、隣の敵への攻撃です。場所は `x,y` の形で入力します。
 戦いの結果は `曹仁(A2)` のように、大将の名前と地図上の印で表示されます。偵察の費用を払うまで、敵の部隊はどの軍かだけが分かります。
+一騎討ちでは、打ち合うたびに両者の残りの体力が `典韋 63/220` のように表示されます。満タンは 220 で、0 になると負けです。
 委任した部隊はコンピュータが指揮します。30 ターンで決着がつかない戦いは、その後の月末に続きます。
 
 部隊を選ぶときに `1` を入力すると、`セーブ` と `ロード` が開きます。

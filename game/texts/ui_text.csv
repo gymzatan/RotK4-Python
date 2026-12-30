@@ -4147,7 +4147,7 @@ native.4606,%s附近,%s附近,%s付近,near %s
 native.4607,风向 %s,風向 %s,風向き %s,Wind %s
 native.4608,%s　%s军　主将 %s　士兵 %d　军粮 %d　金 %d,%s　%s軍　主將 %s　士兵 %d　軍糧 %d　金 %d,%s %s軍 大将 %s 兵士 %d 兵糧 %d 金 %d,"%s, %s: leader %s, men %d, food %d, gold %d"
 native.4609,武力 %s %d　%s %d,武力 %s %d　%s %d,武力 %s %d %s %d,"War: %s %d, %s %d"
-native.4610,体力 %s %d/64　%s %d/64,體力 %s %d/64　%s %d/64,体力 %s %d/64 %s %d/64,"Strength: %s %d/64, %s %d/64"
+native.4610,体力 %s %d/220　%s %d/220,體力 %s %d/220　%s %d/220,体力 %s %d/220 %s %d/220,"Strength: %s %d/220, %s %d/220"
 native.4612,%d年%d月　%s,%d年%d月　%s,%d年%d月 %s,%d-%d  %s
 native.4613,劝降,勸降,降伏勧告,Demand for surrender
 native.4614,进攻%s,進攻%s,%s侵攻,attack on %s

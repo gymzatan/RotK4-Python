@@ -1025,15 +1025,16 @@ class _DuelScene:
 
 
 def _duel_panel_08041f74(scene: _DuelScene, *, life: bool) -> None:
-    """The panel under the duel: the war of both (``0x08006B2C``), or with ``life`` their bars of 64 points (``0x08041DC0``).
+    """The panel under the duel: the war of both (``0x08006B2C``), or with ``life`` what they have left of 220 points.
 
-    A fighter comes into the duel with the life he has left, so the bars need not be full at the start.
+    The ROM draws that as bars of 64 points (``0x08041DC0``), which are empty with 3 points and less, although only 0 ends the duel.
+    A fighter comes into the duel with the life he has left, so it need not be full at the start.
     """
     shown = []
     for fighter in sorted(scene.fighters, key=lambda row: not row['direction']):  # he who looks to the right stands left
         officer = fighter['officer_id']
         if life:
-            value = f"{commands.gba_mul_div_floor_0807104c(fighter['hp'], 0x40, 0xDC)}/64"
+            value = f"{fighter['hp']}/220"
         else:
             value = str(commands._gba_shown_field_08008c3c(scene.state, officer, 1))
         shown.append(form_text('%s %s') % (commands._gba_visit_officer_name(scene.state, officer), value))
@@ -1395,8 +1396,8 @@ def _duel_states_08045c08(scene: _DuelScene) -> int:
         after = 3 if slot != 0xFF else 5
     if after == 3:  # 0x08045B2C
         loser = scene.fighters[slot ^ 1]
-        bar, loser['hp'] = commands.gba_mul_div_floor_0807104c(loser['hp'], 0x40, 0xDC), 0
-        if bar:  # 0x08045B88: his bar runs down to nothing
+        left, loser['hp'] = loser['hp'], 0
+        if left:  # 0x08045B4E: his bar runs down to nothing
             _duel_panel_08041f74(scene, life=True)
         if not commands._gba_same_family_08009120(
                 scene.state, second['officer_id'], first['officer_id']):

@@ -330,7 +330,8 @@ class Panel(NamedTuple):
     form for each count of fields.  ``calls`` gives the arguments of every page of a state.  With ``cells`` the panel is a list,
     ``args`` its rows, ``columns`` the ROM's columns in the order of the command line's.  ``args`` makes the arguments of the
     ROM's function from those of ``show``, ``leaves`` are functions whose own drawing another panel holds.  A list and a ``printed``
-    text have the language of the player already, all others are texts of the game."""
+    text have the language of the player already, all others are texts of the game.  ``drawn`` turns the text into what the ROM
+    draws, where the command line says more than the picture."""
 
     address: int
     show: Callable[..., str]
@@ -342,6 +343,7 @@ class Panel(NamedTuple):
     leaves: tuple[int, ...] = ()
     battle: bool = False
     printed: bool = False
+    drawn: Callable[[str], str] = str
 
 
 def game_of(state: Any) -> Any:
@@ -530,7 +532,15 @@ def _speaker_args(state: Any, args: tuple[int, ...]) -> tuple[Any, ...]:
 
 def _duel(state: Any, left: int, life: int, right: int, other: int) -> str:
     scene = battle_contact._DuelScene(state, {"officer_id": left, "hp": life, "direction": 1}, {"officer_id": right, "hp": other, "direction": 0}, 0, 0)
-    return _kept(state, lambda: [battle_contact._duel_panel_08041f74(scene, life=bars) for bars in (False, True)])
+    text = _kept(state, lambda: [battle_contact._duel_panel_08041f74(scene, life=bars) for bars in (False, True)])
+    if re.findall(r"(\d+)/220", text) != [str(life), str(other)]:
+        raise ValueError("life %d and %d: %s" % (life, other, text))
+    return text
+
+
+def _bars(text: str) -> str:
+    """The life of a duel as ``0x08041DC0`` draws it, in bars of 64 points."""
+    return re.sub(r"(\d+)/220", lambda life: "%d/64" % (int(life[1]) * 64 // 220), text)
 
 
 def _opened(call: Callable[..., Any]) -> Callable[..., str]:
@@ -906,7 +916,7 @@ PANELS: dict[str, Panel] = {
         0x080B9418, lambda state, mode, city: _kept(state, lambda: commands._gba_army_panel_080b9418(state, city, mode == 3)), lambda _state: [],
         _units("{%d}{%d}{%d}", 3, lambda at: "金{%d}兵糧{%d}" % run(at, 2)) | _units(
             "{%d}{%d}{%d}", 3, lambda at: "金{%d}兵糧{%d}衝車{%d}発石車{%d}" % run(at, 4))),  # a row without a leader, 0 歩兵 in the ROM, is not told
-    "duel": Panel(0x08041F74, _duel, lambda _state: [], {6: "武力{0}{1}{2}{3}体力{0}{4}/64{2}{5}/64"}),
+    "duel": Panel(0x08041F74, _duel, lambda _state: [], {6: "武力{0}{1}{2}{3}体力{0}{4}/64{2}{5}/64"}, drawn=_bars),
     "frame of the map": Panel(
         0x080BDAF0, lambda state: battle_contact.battle_date_0803d138(state), lambda _state: [()], {6: "{1}年{3}月{2}日{0}天候{4}風{5}"}, battle=True),
     "army before a siege": Panel(0x080B9118, lambda state: battle_opening._army_panel_080b9118(state), lambda _state: [()],
@@ -982,6 +992,8 @@ PANELS: dict[str, Panel] = {
 def differences(state: Any, one: Panel, args: tuple[int, ...], fields: tuple[Any, ...]) -> list[str]:
     """What the command line prints otherwise than the ROM's fields say."""
     shown = one.show(state, *args)
+    if not one.cells:
+        shown = one.drawn(shown)
     if one.cells:
         mine, theirs = ([[cell for cell in map(plain, row) if cell not in ("", "----")] for row in rows] for rows in (shown, fields))
         return ["row %d: ROM %s, command line %s" % (args[at], their, my) for at, (their, my) in enumerate(zip(theirs, mine)) if their != my] + (
