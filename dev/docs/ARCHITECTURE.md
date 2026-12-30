@@ -34,7 +34,7 @@
 |   |-- texts/（界面文字、译文、译名和事件表）
 |   |-- expansion/（增强版的数据，来自威力加强版）
 |   `-- game_data/（本机生成，不在仓库里）
-|-- saves/（玩家的存档，不在仓库里）
+|-- saves/（玩家的存档和选定的语言，不在仓库里）
 `-- dev/（下载的 ZIP 里没有）
     |-- README.md, PROJECT_STATUS.md, TASKS.md, HANDOFF.md, CONTRIBUTING.md
     |-- gba_*.py（回归、ROM 对照和数据工具）, dos_export_expansion.py（从威力加强版写出增强版的数据）
@@ -238,6 +238,8 @@ play.py -> game/run_game.py
 
 ### Save 与 RNG
 
+- `localization.py`：玩家在标题「语言」选定的语言由 `choose_language` 立刻写进 `saves/settings.json`，`run_game._start_language` 在启动时读它；`--lang` 和环境变量 `ROTK4_LANG` 只管这一次启动，不写文件。
+  文件里没有认得的语言时，说明该怎样改正，不启动。它不是游戏状态，不影响存档。
 - `cartridge_save.py`：存档。一份 64 KiB flash 映像 `saves/sangokushi4.sav`，与原卡带逐字节同格式；十六段内存的地址和长度是其中的表 `SECTIONS`。
   `collect_08075214` 收集各段并写入，`read_main_0800085c` 读入并核对校验和与签名，`restore_080755cc` 把各段写回正在运行的内存。
 - 增强版的一局在存档缓冲区 `0x8A14` 起另存 `structures.CHANGED_PEOPLE`（玩家改过的武将档案，内存 `0x02030000`）；其余的一局逐字节与原卡带相同。

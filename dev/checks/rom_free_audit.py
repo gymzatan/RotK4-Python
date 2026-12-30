@@ -203,6 +203,7 @@ def _play(scenario: int, seed: int, months: int, folder: pathlib.Path) -> dict[s
     loop = importlib.import_module("rotk_game.game.game_loop")
     reader = importlib.import_module("rotk_game.data.rom_tables")
     loop.cartridge_save.SAVE_PATH = folder / "audit.sav"
+    importlib.import_module("rotk_game.data.localization").SETTINGS_PATH = folder / "settings.json"
     game = loop.SangokushiGame()
     player = _Player({"cell": loop.t("fieldmap.prompt"), "choice": loop.t("menu.choice_prompt")}, f"{scenario} {seed}")
     screen, out, os_system = io.StringIO(), sys.stdout, os.system

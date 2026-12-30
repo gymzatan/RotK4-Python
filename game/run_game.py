@@ -54,7 +54,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         dest="language",
         choices=("chs", "cht", "ja", "en"),
         default=None,
-        help="startup language: chs, cht, ja, or en; defaults to chs",
+        help="the language of this start: chs, cht, ja, or en; without it the one chosen last in the main menu, and chs before any choice",
     )
     parser.add_argument(
         "--play-log",
@@ -71,6 +71,27 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
 def _data_module(name: str) -> Any:
     _install_package_shell()
     return importlib.import_module(f"{PKG}.data.{name}")
+
+
+def _start_language(asked: str | None) -> bool:
+    """``--lang`` or ``ROTK4_LANG`` for this start alone, else the language that the player has chosen in the game.
+
+    False, and the reason on the screen, when the file of that choice names no language.
+    """
+    if asked:
+        os.environ["ROTK4_LANG"] = asked
+    if "ROTK4_LANG" in os.environ:
+        return True
+    localization = _data_module("localization")
+    localization.set_language(localization.DEFAULT_LANGUAGE)
+    try:
+        saved = localization.saved_language()
+    except ValueError:
+        print(localization.t("settings.unreadable", path=localization.SETTINGS_PATH))
+        return False
+    if saved is not None:
+        localization.set_language(saved)
+    return True
 
 
 class DataNotMade(FileNotFoundError):
@@ -212,11 +233,11 @@ def _data_ready(rom: pathlib.Path | None) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    if args.language:
-        os.environ["ROTK4_LANG"] = str(args.language)
     asset_dir = _resolve_asset_dir(args.asset_dir)
     os.environ[_assets.GBA_ASSET_DIR_ENV] = str(asset_dir)
     try:
+        if not _start_language(args.language):
+            return 2
         if asset_dir == _assets.default_asset_dir() and not _data_ready(args.rom):
             return 2
         _validate_game_data_pack(asset_dir)

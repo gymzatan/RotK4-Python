@@ -14,7 +14,7 @@ from ..data.rom_text import form_text, join_texts, panel_text
 from ..data.structures import GameState
 from ..data.scenario_data import title_global_08089ad8
 from ..data.localization import (
-    t, set_language, get_language, date_label,
+    t, choose_language, get_language, date_label,
     LANGUAGE_NAMES, language_options, rom_line,
 )
 from ..data.csv_game_data import read_global_runtime_template_02013500
@@ -549,8 +549,8 @@ class SangokushiGame:
             except ValueError:
                 index = -1
             if 0 <= index < len(options):
-                set_language(options[index][0])
-                display_message(t("message.language_changed"))
+                unwritten = choose_language(options[index][0])
+                display_message(t("message.language_not_kept", error=unwritten) if unwritten else t("message.language_changed"))
                 wait_for_key()
                 return
             print(f"  {t('menu.invalid_choice')}")

@@ -67,7 +67,7 @@ git diff --stat
 - 一局只有 `state.gba_rng_seed_word_020111bc` 一个种子；它不在存档里，读档后沿用当前的种子，与 ROM 相同。
 - 电脑回合中途要玩家回答时，只经 `commands._gba_ask_player` 与 `gba_player_console`。
 - 新的停止、拒绝、`except` 或 pending 字样要在 `checks/docs/` 的五张表里写明类别、ROM 地址和理由；停点表用 `open_surface_audit.py --write` 重写。
-- 测试存档时 `insert(Cartridge(<自己目录里的路径>))`，不要碰 `SAVE_PATH`。
+- 测试存档时 `insert(Cartridge(<自己目录里的路径>))`，不要碰 `SAVE_PATH`；会走到标题「语言」的测试把 `localization.SETTINGS_PATH` 换成自己目录里的文件。
 - 重放一局时不要在 ROM 的写入点（开局确认君主、機能菜单的接管）之前补写势力的人类字节，也不要为了重放改动电脑势力的路径。
 - 真机采集脚本 `gba_battle_ai_bizhawk_capture.lua`、`gba_war_editor_bizhawk_capture.lua` 和对照器 `gba_war_editor_emulator_diff.py` 保持原样，不改前者的 `OUTPUT_PATH`；
   不得覆盖 `_diag/battle_ai/` 下已有的任何记录，不得用修改游戏内存制造战斗局面。前者一加载就重新建立 `OUTPUT_PATH` 所指的文件，加载之前要做什么见 `docs/ROM_RESEARCH_GUIDE.md`「工具」。

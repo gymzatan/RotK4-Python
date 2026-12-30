@@ -12,10 +12,10 @@
 
 | 参数 | 作用 |
 |---|---|
-| `--lang chs`、`cht`、`ja`、`en` | 启动时的语言，不写时是简体中文；主菜单里随时可以换 |
+| `--lang chs`、`cht`、`ja`、`en` | 只管这一次启动的语言；不写时用你在主菜单里选定的语言，还没选过就是简体中文 |
 | `--play-log my_game.jsonl` | 把看到的每一句、每个问题和你的回答记进文件，每行一个 JSON 对象；文件已存在时接着写。不改变游戏 |
 
-主菜单有原作标题的三项（开始新游戏、载入进度文件、登录新武将），以及单挑决战、语言和退出。
+主菜单有原作标题的三项（开始新游戏、载入进度文件、登录新武将），以及单挑决战、语言和退出。选定的语言立刻记在 `saves/settings.json` 里，以后启动都用它。
 
 ## 开始新游戏
 
@@ -111,10 +111,10 @@ These can follow `play.bat`, `sh play.sh` or `python play.py` when you start the
 
 | Option | What it does |
 |---|---|
-| `--lang chs`, `cht`, `ja`, `en` | the language at the start, Simplified Chinese if left out; the main menu changes it at any time |
+| `--lang chs`, `cht`, `ja`, `en` | the language of this start only; without it the game speaks the language that you have chosen in the main menu, and Simplified Chinese before any choice |
 | `--play-log my_game.jsonl` | writes every sentence you see, every question and your answers to a file, one JSON object per line; a file that exists goes on. The game itself does not change |
 
-The main menu has the three rows of the original title (`Start a new game`, `Load the saved game`, `Register a new officer`), and the single combats, the language and `Quit`.
+The main menu has the three rows of the original title (`Start a new game`, `Load the saved game`, `Register a new officer`), and the single combats, the language and `Quit`. The language that you choose is written to `saves/settings.json` at once, and the game starts in it from then on.
 
 ### A new game
 
@@ -210,10 +210,10 @@ As in the original, the seed of the random numbers is not saved. After a fresh s
 
 | 指定 | 働き |
 |---|---|
-| `--lang chs`、`cht`、`ja`、`en` | 起動時の言語。書かなければ簡体字中国語です。メインメニューでいつでも切り替えられます |
+| `--lang chs`、`cht`、`ja`、`en` | 今回の起動だけに使う言語。書かなければメインメニューで選んだ言語、まだ選んでいなければ簡体字中国語です |
 | `--play-log my_game.jsonl` | 表示された文、質問、自分の答えをすべてファイルに記録します。一行が一つの JSON オブジェクトで、ファイルがすでにあれば続きに書き足します。ゲームの内容は変わりません |
 
-メインメニューには、元のタイトル画面の三項目（`新しくゲームを始める`、`データをロードする`、`新武将を登録する`）と、一騎討ち、言語、`終了` があります。
+メインメニューには、元のタイトル画面の三項目（`新しくゲームを始める`、`データをロードする`、`新武将を登録する`）と、一騎討ち、言語、`終了` があります。選んだ言語はすぐに `saves/settings.json` に保存され、次からはその言語で起動します。
 
 ### 新しくゲームを始める
 

@@ -1441,7 +1441,7 @@ def play(console: Console, case: dict[str, Any], write: bool, changes: bool) -> 
 def one(task: tuple[dict[str, Any], bool, bool, bool]) -> tuple[dict[str, Any], list[str], set[tuple[int, int]], float]:
     case, blocks, write, changes = task
     began = time.time()
-    game_loop.set_language("ja")
+    audit.localization.set_language("ja")
     kind, plays = (Screen, draw) if "page" in case else (Console, play)
     if kind not in _machines:
         _machines[kind] = kind(find_rom().read_bytes(), set() if blocks else None)

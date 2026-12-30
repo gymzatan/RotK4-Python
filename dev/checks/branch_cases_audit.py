@@ -53,8 +53,8 @@ import life_cases_audit as life
 import panel_text_audit as panels
 from console_memory import blocks, blocks_sum, changed
 from rotk_game.data import (  # noqa: E402
-    battle_contact, battle_ending, battle_loop, battle_opening, battle_orders, battle_player, battle_scene, battle_units, cartridge_save, csv_game_data, rom_rng,
-    scenario_data,
+    battle_contact, battle_ending, battle_loop, battle_opening, battle_orders, battle_player, battle_scene, battle_units, cartridge_save, csv_game_data,
+    localization, rom_rng, scenario_data,
 )
 from rotk_game.game import army_editor, commands, game_loop, month_events, new_game, registered_officers, roving, schemes, system_menu, war_command  # noqa: E402
 
@@ -1611,7 +1611,7 @@ ALL: list[dict[str, Any]] = []
 
 
 def _begin() -> None:
-    game_loop.set_language("ja")  # the tables of the command line in the words of the ROM
+    localization.set_language("ja")  # the tables of the command line in the words of the ROM
     ALL[:] = load()
 
 

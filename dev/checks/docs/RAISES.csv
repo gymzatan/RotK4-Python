@@ -68,7 +68,8 @@ game_loop,question_of,always,"ValueError(f'0x{stop:08X} asks {branch}, which the
 inner_calls,code_of,code is None,ValueError(f'{TABLE.name}: {stem}:{name} is no function'),1,,file,,inner_calls.csv 的一行与源码不合时停下：函数、参数或取值方式改了名字；只有审计读这张表
 inner_calls,plans,"len(named) != len(where) or bool(way) != bool(mask) or (not {arg for arg, _dot, _part in named} <= set(known))",ValueError(f'{TABLE.name}: {word} does not take the places {places} of 0x{call[:8]}'),1,,file,,inner_calls.csv 的一行与源码不合时停下：函数、参数或取值方式改了名字；只有审计读这张表
 localization,_native_known,found is None,LookupError(f'no translation into {lang} of {_with_names(text)!r}; ui_text.csv needs a row native.* for it'),1,,file,,ui_text.csv 缺一行译文时停下，不显示原文代替；由 panel_text_audit 逐条核对
-localization,set_language,language not in SUPPORTED_LANGUAGES,"ValueError(f""no texts in the language {language!r}; there are {', '.join(SUPPORTED_LANGUAGES)}"")",1,,argument,,语言只来自语言菜单和 --lang 的可选值；写错调用时停下
+localization,saved_language,"not isinstance(settings, dict) or settings.get('language') not in SUPPORTED_LANGUAGES",ValueError(f'{SETTINGS_PATH} names no language: {settings!r}'),1,,file,,玩家的设置文件里没有认得的语言时停下，不当作没有选过；run_game._start_language 说明怎样改正
+localization,set_language,language not in SUPPORTED_LANGUAGES,"ValueError(f""no texts in the language {language!r}; there are {', '.join(SUPPORTED_LANGUAGES)}"")",1,,argument,,语言只来自语言菜单、--lang 的可选值和核对过的设置文件；写错调用时停下
 play_log,PlayLog._write,"self._file.seek(0, 2) < self.size",ValueError(f'{self.path.name} is shorter than the log of the game that goes on'),1,,file,,玩家的日志文件在游戏放下之后被截短时停下，不写成缺少开头的日志
 play_log,_answered,"answer not in (255, 65535, 1)",ValueError(f'{question.text!r} has no row {answer!r}'),1,,player,,回答不在所给的行里
 play_log,_event,number > last,ValueError(f'event_messages.csv has no row for the message 0x{number:04X}'),1,,file,,event_texts.csv 和 event_messages.csv 对每个 ROM 文字和消息都有一行，gba_build_event_text_table.py --check 核对

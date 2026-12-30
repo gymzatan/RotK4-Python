@@ -5,8 +5,10 @@ game_loop,SangokushiGame._language_screen,EOFError,return,1,开始前选语言�
 game_loop,SangokushiGame._language_screen,ValueError,index = -1,1,输入的不是数字：语言菜单再问一次
 game_loop,SangokushiGame.run,EOFError,"print(f""\n\n {t('message.input_ended')}"")",1,输入结束时打印一句后离开程序，相当于关机
 game_loop,SangokushiGame.run,KeyboardInterrupt,"print(f""\n\n {t('message.interrupted')}"")",1,玩家按 Ctrl+C 时打印一句后离开程序，相当于关机
+localization,saved_language,FileNotFoundError,return None,1,玩家还没有在标题选过语言：没有设置文件，用最初的语言
 recorded_games,chunks_of,UnicodeEncodeError,for one in str(text): more = chunks_of(one) if len(str(text)) > 1 else [[65536 + ord(one)]] chunks[-1] += more[0] chunks += more[1:]; return chunks,1,比较记录里的文字时用：键盘和字库都没有的字取自己的码位，不影响游戏
 rom_tables,_readable,"(ValueError, OverflowError, IndexError)",return False,1,读一条记录已经失败，只用来找出是哪一栏；record_parts 随后停下并说明那一栏
 run_game,_data_ready,DataNotMade,print(_data_module('localization').t('import.needed')),1,还没有游戏资料或缺少文件：说明以后问 GBA 文件在哪里；玩家不给时离开
 run_game,_ask_for_rom,"(EOFError, KeyboardInterrupt)",print(); typed = '',1,没有输入可读，或玩家在问 GBA 文件时按了 Ctrl+C：当作没有给文件，说明后离开，不生成数据
 run_game,_ask_for_rom,ValueError,pass,1,手动输入的路径里有单个引号，不是终端写的带引号的路径：照原样当作文件名
+run_game,_start_language,ValueError,"print(localization.t('settings.unreadable', path=localization.SETTINGS_PATH)); return False",1,设置文件不能读懂：说明是哪个文件、该写什么，然后离开，不用别的语言代替

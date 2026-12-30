@@ -19,7 +19,9 @@ title.copyright,非官方爱好者重制版 · Python · 2026,非官方愛好者
 menu.main,主菜单,主選單,メインメニュー,Main Menu
 menu.language_multilingual,语言 / 語言 / 言語 / Language,语言 / 語言 / 言語 / Language,语言 / 語言 / 言語 / Language,语言 / 語言 / 言語 / Language
 menu.quit,退出,離開,終了,Quit
-message.language_changed,语言已切换。,語言已切換。,言語を切り替えました。,Language changed.
+message.language_changed,语言已切换，以后启动都用这种语言。,語言已切換，以後啟動都用這種語言。,言語を切り替えました。次からもこの言語で起動します。,Language changed. The game will start in it from now on.
+message.language_not_kept,语言已切换，但没能记下来，下次启动仍是原来的语言：{error},語言已切換，但沒能記下來，下次啟動仍是原來的語言：{error},言語を切り替えましたが、保存できませんでした。次に起動すると元の言語に戻ります：{error},"Language changed, but it could not be saved, and the next start will use the earlier one: {error}"
+settings.unreadable,"读不懂设置文件 {path}。里面应当是 {{""language"": ""chs""}} 这样一行，语言从 chs、cht、ja、en 里选一个。请改正或删掉这个文件，再启动。","讀不懂設定檔 {path}。裡面應當是 {{""language"": ""cht""}} 這樣一行，語言從 chs、cht、ja、en 裡選一個。請改正或刪掉這個檔案，再啟動。","設定ファイル {path} を読み取れません。中身は {{""language"": ""ja""}} のような一行で、言語は chs、cht、ja、en のどれかです。直すか、このファイルを削除してから起動してください。","The settings file {path} cannot be understood. It holds one line such as {{""language"": ""en""}}, with chs, cht, ja or en as the language. Correct or delete the file and start again."
 menu.back,返回,返回,戻る,Back
 menu.choice_prompt,请选择,請選擇,選択してください,Select
 menu.invalid_choice,无效选择，请重新输入,無效選擇，請重新輸入,無効な選択です。もう一度入力してください,Invalid choice. Please try again.

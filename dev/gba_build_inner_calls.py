@@ -99,7 +99,7 @@ def one(case: dict[str, Any]) -> tuple[str, str]:
     """The line and the words of its calls."""
     global _console, _rom
     if _console is None:
-        branches.game_loop.set_language("ja")
+        audit.localization.set_language("ja")
         _console = branches.Console(find_rom().read_bytes(), None)
         _rom = RomCalls(_console.vm)
         call = _console.vm.call

@@ -3504,6 +3504,7 @@ class AtTheKeys:
         self.keys[:], self.paper = keys, io.StringIO()
         try:
             with mock.patch.object(cartridge_save, "SAVE_PATH", self.path), mock.patch.object(cartridge_save, "boot_state", lambda: pickle.loads(self.cold)), \
+                    mock.patch.object(localization, "SETTINGS_PATH", self.path.with_name("settings.json")), \
                     mock.patch.object(game_loop, "clear_screen", lambda: None), mock.patch.object(builtins, "input", self.typed), contextlib.redirect_stdout(self.paper):
                 self.game.run()
         finally:
@@ -3548,12 +3549,60 @@ def check_typed(cold: bytes) -> None:
             _said(AtTheKeys(path, cold).runs(*keys), map(t, words))
         if path.exists():
             raise AssertionError("a title that saves nothing writes a file")
-        path.parent.mkdir()
         path.write_bytes(b"\0")
         _said(AtTheKeys(path, cold).runs(), (str(path), str(cartridge_save.FLASH_SIZE)))
         if path.read_bytes() != b"\0":
             raise AssertionError("a file that is no cartridge is changed")
     check_questions(cold)
+
+
+def check_language(cold: bytes) -> None:
+    """The language chosen at the title is that of the next start; ``--lang`` and ``ROTK4_LANG`` count for one start and leave no trace."""
+    languages, before = tuple(localization.LANGUAGE_NAMES), localization.get_language()
+
+    def starts(asked: str | None = None, given: str | None = None) -> str:
+        """The language after the start, or what the program says instead of starting."""
+        localization.set_language("chs")
+        if given is None:
+            del os.environ["ROTK4_LANG"]
+        else:
+            os.environ["ROTK4_LANG"] = given
+        with contextlib.redirect_stdout(io.StringIO()) as paper:
+            begins = run_game._start_language(asked)
+        return localization.get_language() if begins else paper.getvalue()
+
+    def expect(what: str, found: object, wanted: object) -> None:
+        if found != wanted:
+            raise AssertionError(f"{what}: {found!r}, not {wanted!r}")
+
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "saves" / "cartridge.sav"
+            kept = path.with_name("settings.json")
+            with mock.patch.object(localization, "SETTINGS_PATH", kept):
+                expect("before any choice", starts(), "chs")
+                expect("a start without a choice writes", path.parent.exists(), False)
+                for row, language in enumerate(languages, 1):
+                    paper = AtTheKeys(path, cold).runs("5", str(row), "", "6")
+                    _said(paper, (localization.t("message.language_changed"),))
+                    expect("the files of a choice", [one.name for one in path.parent.iterdir()], ["settings.json"])
+                    expect("the next start", starts(), language)
+                    for other in languages:
+                        expect("--lang", (starts(other), starts(other, "ja"), starts(None, other)), (other,) * 3)
+                    expect("the start behind --lang", starts(), language)
+                kept.write_bytes(b"\xef\xbb\xbf" + kept.read_bytes())  # as an editor of Windows may write it
+                expect("a file with a mark in front", starts(), languages[-1])
+                for wrong in ("", "en", "[]", "{}", '{"language": "fr"}', '{"language": ["en"]}', "\0"):
+                    kept.write_text(wrong, encoding="utf-8")
+                    expect(f"the file {wrong!r}", starts(), localization.t("settings.unreadable", path=kept) + "\n")
+                    expect(f"--lang beside the file {wrong!r}", starts("en"), "en")
+                kept.unlink()
+                kept.mkdir()  # no file can take its place
+                paper = AtTheKeys(path, cold).runs("5", str(languages.index("en") + 1), "", "6")
+                _said(paper, (localization.t("message.language_not_kept", error=""),))
+                expect("the language of a choice that cannot be written", localization.get_language(), "en")
+    finally:
+        localization.set_language(before)
 
 
 def check_questions(cold: bytes) -> None:
@@ -3710,7 +3759,7 @@ def check(name: str, cold: bytes) -> None:
 def main() -> int:
     names, faults = sys.argv[1:] or list(ROM_SESSIONS), []
     cold = cold_start()
-    parts = {"keyboards": check_keyboards, "typed": lambda: check_typed(cold), "file": lambda: check_file(cold), "damage": check_damage}
+    parts = {"keyboards": check_keyboards, "typed": lambda: check_typed(cold), "language": lambda: check_language(cold), "file": lambda: check_file(cold), "damage": check_damage}
     for name in [*parts, *names]:
         try:
             parts[name]() if name in parts else check(name, cold)

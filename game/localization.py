@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import os
 import re
 from functools import lru_cache
@@ -17,6 +18,7 @@ LANG_ENV = "ROTK4_LANG"
 SUPPORTED_LANGUAGES = ("chs", "cht", "ja", "en")
 DEFAULT_LANGUAGE = "chs"
 UI_TEXT_PATH = "texts/ui_text.csv"
+SETTINGS_PATH = _assets.GAME_DIR.parent / "saves" / "settings.json"  # with the saved game, which the player takes along to a new version
 LANGUAGE_NAMES = {"chs": "language.chs", "cht": "language.cht", "ja": "language.ja", "en": "language.en"}
 
 
@@ -32,6 +34,31 @@ def set_language(language: str) -> str:
 
 def get_language() -> str:
     return os.environ[LANG_ENV]
+
+
+def choose_language(language: str) -> OSError | None:
+    """``set_language`` for this game and every later start; what comes back is why the file could not be written."""
+    set_language(language)
+    fresh = SETTINGS_PATH.with_name(SETTINGS_PATH.name + ".new")
+    try:
+        SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
+        fresh.write_text(json.dumps({"language": language}) + "\n", encoding="utf-8")
+        os.replace(fresh, SETTINGS_PATH)
+    except OSError as error:
+        return error
+    return None
+
+
+def saved_language() -> str | None:
+    """The language of ``choose_language``, ``None`` before the first choice; a file that names no language raises ``ValueError``."""
+    try:
+        raw = SETTINGS_PATH.read_bytes()
+    except FileNotFoundError:
+        return None
+    settings = json.loads(raw)
+    if not isinstance(settings, dict) or settings.get("language") not in SUPPORTED_LANGUAGES:
+        raise ValueError(f"{SETTINGS_PATH} names no language: {settings!r}")
+    return settings["language"]
 
 
 def _own_texts() -> dict[str, dict[str, str]]:
@@ -353,7 +380,7 @@ set_language(os.environ.get(LANG_ENV, DEFAULT_LANGUAGE))
 
 
 __all__ = [
-    "LANG_ENV", "SUPPORTED_LANGUAGES", "DEFAULT_LANGUAGE", "UI_TEXT_PATH",
-    "set_language", "get_language", "t", "language_options", "date_label",
+    "LANG_ENV", "SUPPORTED_LANGUAGES", "DEFAULT_LANGUAGE", "UI_TEXT_PATH", "SETTINGS_PATH",
+    "set_language", "get_language", "choose_language", "saved_language", "t", "language_options", "date_label",
     "localized_name", "rom_text", "rom_line",
 ]

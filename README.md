@@ -46,7 +46,7 @@ macOS 和 Linux 上用 `play.sh`：
 
 **可以自己改武将和城市的数值吗？** 可以。资料都是 CSV 文本，用表格软件或记事本改好，再启动游戏就生效。写法见[修改游戏资料](MANUAL.md#修改游戏资料)。
 
-**怎么换语言？** 主菜单里有「语言」；也可以这样启动：`play.bat --lang cht` 或 `sh play.sh --lang cht`（`chs`、`cht`、`ja`、`en`）。
+**怎么换语言？** 主菜单第 5 行是「语言」，选定以后就记住了，下次启动直接用它。只想这一次换一种语言，可以这样启动：`play.bat --lang cht` 或 `sh play.sh --lang cht`（`chs`、`cht`、`ja`、`en`）。
 
 **增强版模式是什么？** 开新游戏时会先问要不要开启。开启后加上威力加强版（Power-Up Kit）独有的内容：三个假想剧本、历史事件、水浒武将、武将列传等。
 这些内容已经附在本仓库里，不需要威力加强版的文件。默认关闭，关闭时与 GBA 版相同。
@@ -59,7 +59,7 @@ macOS 和 Linux 上用 `play.sh`：
 |---|---|
 | `play.bat`、`play.sh`、`play.py` | 启动游戏：Windows 用 `play.bat`，macOS 和 Linux 用 `play.sh` |
 | `game/` | 游戏本身、四种语言的文字、增强版的内容 |
-| `saves/` | 你的存档，第一次存档时出现 |
+| `saves/` | 你的存档和选定的语言，第一次存档或选语言时出现 |
 | `dev/` | GBA 版的逆向工具 |
 
 本项目是基于逆向工程的 Python 重写：规则依据对原版程序的逆向分析重新实现，仓库里没有能编译回原版 ROM 的 C 或汇编源码。
@@ -85,7 +85,7 @@ You need two things:
 On Windows:
 
 1. Choose **Code → Download ZIP** on this page and unpack it.
-2. **Drop the GBA file on `play.bat`.** The game data are made in a few seconds and the game starts. It starts in Simplified Chinese every time; row 5 of the main menu, `Language`, changes that.
+2. **Drop the GBA file on `play.bat`.** The game data are made in a few seconds and the game starts. The first time it speaks Simplified Chinese: choose `English` in row 5 of the main menu, `Language`, and it will start in English from then on.
 3. From then on **double-click `play.bat`**; the GBA file is not needed any more.
 
 You can also double-click `play.bat` first, drag the GBA file into the window and press Enter. The GBA file is only read. It is never changed and never uploaded.
@@ -96,10 +96,10 @@ On macOS and Linux, use `play.sh`:
 2. Open a terminal, type `sh` and a space, drag `play.sh` into the window, then the GBA file, and press Enter. Dragging a file writes its path; you can also type it:
 
    ```sh
-   sh play.sh "/path/to/Sangokushi (Japan).gba" --lang en
+   sh play.sh "/path/to/Sangokushi (Japan).gba"
    ```
 
-3. From then on `sh play.sh --lang en` is enough; the GBA file is not needed any more.
+3. From then on `sh play.sh` is enough; the GBA file is not needed any more. The language is chosen as on Windows.
 
 ### Questions
 
@@ -111,7 +111,7 @@ On macOS and Linux, use `play.sh`:
 
 **May I change the officers and cities?** Yes. The data are CSV text. Change them with a spreadsheet program or an editor and start the game again. See [Changing the game data](MANUAL.md#changing-the-game-data).
 
-**How do I start in English?** The program does not remember the language. Start it with `play.bat --lang en` or `sh play.sh --lang en` (`chs`, `cht`, `ja`, `en`), for example from a shortcut, or choose the language in the main menu each time.
+**How do I change the language?** Row 5 of the main menu, `Language`. The game remembers your choice and starts in it from then on. For another language in one start only, use `play.bat --lang en` or `sh play.sh --lang en` (`chs`, `cht`, `ja`, `en`).
 
 **What is the expanded version?** A new game first asks whether to play it. It adds what only the Power-Up Kit has: three imagined scenarios, events of history, the people of Water Margin, the lives of the officers and more.
 All of it comes with this repository; no files of the kit are needed. It is off unless you choose it, and then the game is the same as the GBA version.
@@ -124,7 +124,7 @@ There is more in [`MANUAL.md`](MANUAL.md#english).
 |---|---|
 | `play.bat`, `play.sh`, `play.py` | start the game: `play.bat` on Windows, `play.sh` on macOS and Linux |
 | `game/` | the game, its texts in four languages, the content of the expanded version |
-| `saves/` | your saved game; appears when you first save |
+| `saves/` | your saved game and your language; appears when you first save or choose a language |
 | `dev/` | reverse engineering tools for the GBA version |
 
 This is a Python rewrite based on reverse engineering: the rules were implemented anew from an analysis of the original program. There is no C or assembly source here that could be built back into the original ROM.
@@ -150,7 +150,7 @@ It is an unofficial, non-commercial fan project and has nothing to do with Koei 
 Windows での手順：
 
 1. このページの **Code → Download ZIP** からダウンロードし、展開します。
-2. GBA ファイルを **`play.bat` にドラッグ＆ドロップ**します。数秒でゲームデータが作られ、そのままゲームが始まります。起動するたびに簡体字中国語で始まるので、メインメニューの 5 番 `Language` で日本語に切り替えてください。
+2. GBA ファイルを **`play.bat` にドラッグ＆ドロップ**します。数秒でゲームデータが作られ、そのままゲームが始まります。最初は簡体字中国語で表示されるので、メインメニューの 5 番 `Language` で `日本語` を選んでください。次からは日本語で起動します。
 3. 次からは **`play.bat` をダブルクリック**するだけで遊べます。GBA ファイルはもう必要ありません。
 
 先に `play.bat` をダブルクリックし、開いたウィンドウに GBA ファイルをドラッグして Enter キーを押しても構いません。GBA ファイルは読み取るだけで、書き換えることも、どこかへ送信することもありません。
@@ -161,10 +161,10 @@ macOS と Linux では `play.sh` を使います。
 2. ターミナルを開き、`sh` と空白を入力してから、`play.sh`、続けて GBA ファイルをウィンドウにドラッグし、Enter キーを押します。ドラッグするとファイルの場所が入力されます。自分で書いても同じです。
 
    ```sh
-   sh play.sh "/path/to/Sangokushi (Japan).gba" --lang ja
+   sh play.sh "/path/to/Sangokushi (Japan).gba"
    ```
 
-3. 次からは `sh play.sh --lang ja` だけで遊べます。GBA ファイルはもう必要ありません。
+3. 次からは `sh play.sh` だけで遊べます。GBA ファイルはもう必要ありません。言語の選び方は Windows と同じです。
 
 ### よくある質問
 
@@ -176,7 +176,7 @@ macOS と Linux では `play.sh` を使います。
 
 **武将や都市の数値を変えてもいい？** はい。データは CSV なので、表計算ソフトやエディタで書き換えて、ゲームを起動し直せば反映されます。書き方は[ゲームデータの変更](MANUAL.md#ゲームデータの変更)をご覧ください。
 
-**最初から日本語で起動するには？** 言語は記憶されません。`play.bat --lang ja` または `sh play.sh --lang ja` で起動するか（`chs`、`cht`、`ja`、`en`。ショートカットに書いておくと便利です）、起動のたびにメインメニューで切り替えてください。
+**言語を変えるには？** メインメニューの 5 番 `Language` で選びます。選んだ言語は記憶され、次からその言語で起動します。一度だけ別の言語で起動したいときは、`play.bat --lang ja` または `sh play.sh --lang ja` とします（`chs`、`cht`、`ja`、`en`）。
 
 **増強版モードとは？** 新しいゲームを始めるとき、最初に使うかどうかを聞かれます。使うと、パワーアップキットだけにある内容（仮想シナリオ三本、歴史イベント、水滸伝の武将、武将列伝など）が加わります。
 内容はこのリポジトリに含まれているので、パワーアップキットのファイルは不要です。初期設定では使わず、その場合は GBA 版と同じです。
@@ -189,7 +189,7 @@ macOS と Linux では `play.sh` を使います。
 |---|---|
 | `play.bat`、`play.sh`、`play.py` | ゲームの起動。Windows では `play.bat`、macOS と Linux では `play.sh` |
 | `game/` | ゲーム本体、四つの言語の文章、増強版の内容 |
-| `saves/` | セーブデータ。最初にセーブしたときに作られます |
+| `saves/` | セーブデータと、選んだ言語。最初にセーブするか言語を選んだときに作られます |
 | `dev/` | GBA 版のリバースエンジニアリング用ツール |
 
 このプロジェクトは、リバースエンジニアリングに基づいて Python で書き直したものです。元のプログラムを解析し、その結果に基づいてルールを実装し直しました。元の ROM に戻せる C やアセンブリのソースコードは含まれていません。
