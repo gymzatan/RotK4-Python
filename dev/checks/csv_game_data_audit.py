@@ -23,7 +23,6 @@ from rotk_game.data import csv_game_data as _csv_data
 from rotk_game.data import expansion_data as _expansion_data
 from rotk_game.data import localization as _localization
 from rotk_game.data import reference_text as _reference_text
-from rotk_game.data import rom_import as _rom_import
 from rotk_game.data import rom_tables as _rom_tables
 from rotk_game.data import scenario_data as _scenario_data
 
@@ -110,7 +109,7 @@ def _audit_signs() -> None:
 
 
 def _audit_expansion() -> None:
-    """The files of the DOS version among themselves: the records of each scenario, the people of the lists, the places of each message."""
+    """The files of the Power-Up Kit among themselves: the records of each scenario, the people of the lists, the places of each message."""
     data = _expansion_data.data()
     for scenario_id in _expansion_data.NEW_SCENARIOS:
         new = data.scenario(scenario_id)
@@ -222,8 +221,6 @@ def audit_csv_game_data_pack(asset_dir: Path) -> dict[str, Any]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if str(manifest.get("asset_format", "")) != _assets.GBA_CSV_GAME_DATA_FORMAT_ID:
         raise ValueError(f"expected {_assets.GBA_CSV_GAME_DATA_FORMAT_ID}, got {manifest.get('asset_format')!r}")
-    if manifest.get("made_by") != _rom_import.made_by():
-        raise ValueError("the data were made by another rom_import.py")
 
     entries = [dict(entry) for entry in list(manifest.get("entries", []) or []) if isinstance(entry, dict)]
     problems: list[str] = []

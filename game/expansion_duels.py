@@ -1,7 +1,7 @@
-"""The single combats of the DOS version ``o6_5D18``: two people, a tournament of sixteen, or one of eight teams of five.
+"""The single combats of the Power-Up Kit ``o6_5D18``: two people, a tournament of sixteen, or one of eight teams of five.
 
 They have a memory of their own, in which four hundred people of all times live in the year 237, so that the title and a game know nothing
-of them. The combats are those of the cartridge (``0x08046AD8``); who takes part, who meets whom and who goes on are rules of the DOS version.
+of them. The combats are those of the cartridge (``0x08046AD8``); who takes part, who meets whom and who goes on are rules of the Power-Up Kit.
 """
 
 from __future__ import annotations
@@ -277,7 +277,7 @@ def _eight_teams_o6_59de(state: GameState) -> None:
 def single_combats_o6_5d18(state: GameState, title: GameState) -> None:
     """The menu, until the player goes back to the title. ``state`` is that of ``hall_o1_0512``.
 
-    The DOS version asks for the people of 水滸傳 only when a key is held down on the way in.
+    The Power-Up Kit asks for the people of 水滸傳 only when a key is held down on the way in.
     """
     _newcomers_o6_5a90(state, title, c._gba_player_agrees_080b00d8(panel_text('duel_question', '水滸伝の武将を使いますか？'), _TITLE) != 0)
     while (row := _choose('どれにしますか？', ('個人戦', '勝ち抜き戦'))) != NONE:

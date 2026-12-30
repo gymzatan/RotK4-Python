@@ -1,7 +1,7 @@
 The game: its modules (*.py) and three folders of CSV text.
 
 texts/       the words on the screen and every translation; written by hand, part of the repository
-expansion/   what only the DOS version has, for the optional expansion; part of the repository
+expansion/   what only the Power-Up Kit has, for the optional expansion; part of the repository
 game_data/   the data of the cartridge; made by rom_import.py from the player's own GBA file, not part of the repository
 
 Every number and every Japanese text of game_data/ is the cartridge's own and stands at the address that the row or the list
@@ -21,7 +21,7 @@ game_data/rom_tables/text_pointers.csv   pointers to those texts
 game_data/rom_tables/messages.csv        the message banks 0x0820606C (0-18) and 0x082095A4 (19-25)
 game_data/rom_tables/field_tiles.csv     resources 0xB0 + map_class of 0x084A2442, by the offsets at 0x0827E1D8
 game_data/rom_tables/brushwood.csv       the rounds of 0x08048B24 through the halfwords at 0x081E3780
-game_data/manifest.json                  size and sha256 of each file, and the program that made them
+game_data/manifest.json                  size and sha256 of each file as it was made; the game does not compare them, the player may change the files
 
 texts/people_names.csv    the names of the 462 profiles in Chinese and English, by the number of the profile
 texts/city_names.csv      the names of the 43 cities, by the number of the city
@@ -31,9 +31,10 @@ texts/event_texts.csv     which event each text of strings.csv tells and who sta
 texts/event_messages.csv  the same for the messages of messages.csv
 texts/no_python.txt       what play.bat shows when there is no Python
 
-The Japanese and English of texts/ are our own work; the Chinese wording follows the DOS version.
+The English of texts/ is our own work; the Chinese wording follows the Power-Up Kit in its DOS edition; the Japanese of the rows
+native.* is that of the cartridge, by which the translation of a sentence is found, and the other Japanese is our own.
 
-dev/dos_export_expansion.py writes expansion/ from the files of the DOS version and, with --check, compares it. The numbers and
+dev/dos_export_expansion.py writes expansion/ from the DOS files of the Power-Up Kit and, with --check, compares it. The numbers and
 the text_cht and name_cht columns are that version's own; the text_ja and text_en columns, the event families and the
 simplified letters are our own work.
 

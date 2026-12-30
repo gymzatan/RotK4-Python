@@ -14805,7 +14805,7 @@ def _gba_treasure_window(state: GameState, slot: int) -> str:
 
 
 def _life_of(state: GameState, officer: int) -> str:
-    """What the expansion tells about a person of the cartridge, or nothing. There is only the Chinese of the DOS version."""
+    """What the expansion tells about a person of the cartridge, or nothing. There is only the Chinese of the Power-Up Kit."""
     life = expansion_data.data().biographies().get(state.officer_at(officer).profile_number) if state.expansion else None
     return '' if life is None else life['cht']
 

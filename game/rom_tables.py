@@ -60,6 +60,14 @@ class RomDataMissing(LookupError):
         super().__init__(f"0x{self.address:08X} (+0x{int(length):X}) is not in game_data")
 
 
+class DataMistake(ValueError):
+    """A file of ``game_data`` cannot be read as it stands, most likely since the player changed it; ``key`` is the text that says so."""
+
+    def __init__(self, key: str, **places: object) -> None:
+        super().__init__(f"{key}: {places}")
+        self.key, self.places = key, places
+
+
 def text_bytes(text: str) -> bytes:
     """The bytes of a written text, without the NUL behind it."""
     if "<" not in text:
@@ -120,15 +128,33 @@ def table(root: Path, relative: str) -> tuple[list[str], list[list[str]]]:
         raise FileNotFoundError(f"missing CSV game-data file: {path}")
     with path.open("r", encoding="utf-8-sig", newline="") as fp:
         reader = csv.reader(fp)
-        return next(reader), list(reader)
+        try:
+            return next(reader), list(reader)
+        except UnicodeDecodeError:
+            raise DataMistake("data.not_utf8", file=relative) from None
 
 
-def record_parts(names: list[str], rows: list[list[str]]) -> list[tuple[int, bytes]]:
-    """Address and bytes of each record of a file with a column for each field."""
+def record_parts(names: list[str], rows: list[list[str]], relative: str = "") -> list[tuple[int, bytes]]:
+    """Address and bytes of each record of the file ``relative`` with a column for each field."""
     fields = [at for at, name in enumerate(names) if ":" in name]
     layout = parse_layout(" ".join(names[at].partition(":")[2] for at in fields))
-    where = names.index("address")
-    return [(int(row[where], 16), row_bytes(layout, " ".join(row[at] for at in fields))) for row in rows]
+    where, parts = names.index("address"), []
+    for line, row in enumerate(rows, 2):
+        try:
+            parts.append((int(row[where], 16), row_bytes(layout, " ".join(row[at] for at in fields))))
+        except (ValueError, OverflowError, IndexError):
+            at = next(at for at in (where, *fields) if not _readable(names[at], row[at:at + 1]))
+            raise DataMistake("data.mistake", file=relative, line=line, column=names[at], value="".join(row[at:at + 1])) from None
+    return parts
+
+
+def _readable(name: str, cell: list[str]) -> bool:
+    """Whether a cell holds what its column asks for."""
+    try:
+        row_bytes(parse_layout(name.partition(":")[2]), cell[0]) if ":" in name else int(cell[0], 16)
+    except (ValueError, OverflowError, IndexError):
+        return False
+    return True
 
 
 class RomTables:
@@ -143,7 +169,7 @@ class RomTables:
         parts += [(int(address, 16), row_bytes(layouts[name], values))
                   for name, _row, address, values in _rows(self.root, TABLE_ROWS_PATH)]
         for relative in RECORD_PATHS:
-            parts += record_parts(*table(self.root, relative))
+            parts += record_parts(*table(self.root, relative), relative)
         self._join(parts)
         self._banks: dict[int, bytes] = {}
         self._messages: dict[int, list[tuple[int, str]]] | None = None
@@ -289,6 +315,6 @@ def battle_terrain(map_class: int, mode_flag: int) -> dict[str, str]:
 
 
 __all__ = [
-    "MISSING", "PATHS", "RECORD_PATHS", "RomDataMissing", "RomTables", "battle_terrain", "brushwood_cells", "cstring", "field_tiles", "message_bank",
+    "DataMistake", "MISSING", "PATHS", "RECORD_PATHS", "RomDataMissing", "RomTables", "battle_terrain", "brushwood_cells", "cstring", "field_tiles", "message_bank",
     "parse_layout", "read", "record_parts", "row_bytes", "table", "tables", "text_bytes", "u16", "u32", "u8",
 ]

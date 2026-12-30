@@ -7,7 +7,7 @@ tile、palette、VRAM、动画和音频播放这些 GBA 独有的呈现由命令
 
 新游戏和读出的存档都按 ROM 的命令循环、月末流程和地图战斗进行。剩余边界总账 [`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md) 没有未勾选项，
 「整体完成条件」各条都已满足；其中也写明了 ROM 自身不返回、由 CPU 时间或画面内容决定的几处界限。
-增强版模式是另加的可选内容，规则来自 DOS 版，不属于复刻范围，见 [`docs/EXPANSION.md`](docs/EXPANSION.md)。
+增强版模式是另加的可选内容，规则来自威力加强版，不属于复刻范围，见 [`docs/EXPANSION.md`](docs/EXPANSION.md)。
 
 ## 目录
 
@@ -17,7 +17,7 @@ tile、palette、VRAM、动画和音频播放这些 GBA 独有的呈现由命令
 | `docs/` | 技术事实源、总账、架构、测试和函数、数据、基本块的表 |
 | `checks/` | 审计（`*_audit.py`）、它们所对照的 ROM 执行记录、外部自动玩家和策略比较 |
 | `gba_*.py`、`*.lua` | 回归、ROM 的读取和对照、写表的程序、真机采集脚本 |
-| `dos_export_expansion.py` | 从 DOS 版写出 `../game/expansion/` |
+| `dos_export_expansion.py` | 从威力加强版写出 `../game/expansion/` |
 
 本目录的文档里，没有写全的路径都从 `dev/` 算起；没有写目录的模块在 `../game/`，审计在 `checks/`。
 
@@ -57,7 +57,8 @@ ROM 地址、字段、公式、调用链、状态机、命令行为和战争逻�
 14. [`docs/LOGGING_REQUIREMENTS.md`](docs/LOGGING_REQUIREMENTS.md)：玩家可见日志要求。
 15. [`docs/ROM_FREE_GAME_DATA_RUNBOOK.md`](docs/ROM_FREE_GAME_DATA_RUNBOOK.md)：游戏数据的来源、写法、生成和核对。
 16. [`docs/EXPANSION.md`](docs/EXPANSION.md)：可选的增强版模式。
-17. [`checks/docs/STRATEGY_COMPARISON.md`](checks/docs/STRATEGY_COMPARISON.md)：策略比较的方法和报告字段。
+17. [`docs/ROADMAP.md`](docs/ROADMAP.md)：以后的发布要做的事，即威力加强版的规则和《三国志DS2》。
+18. [`checks/docs/STRATEGY_COMPARISON.md`](checks/docs/STRATEGY_COMPARISON.md)：策略比较的方法和报告字段。
 
 [`docs/TRACED_FORMULAS.md`](docs/TRACED_FORMULAS.md) 是 SFC 版的公式，只供比较，不是本仓库的规则。
 

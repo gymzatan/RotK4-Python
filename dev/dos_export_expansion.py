@@ -1,4 +1,4 @@
-"""Write ``game/expansion`` from the Chinese DOS version of the game (威力加強版).
+"""Write ``game/expansion`` from the Power-Up Kit (威力加強版) in its Chinese DOS edition.
 
     python dev/dos_export_expansion.py            write the files
     python dev/dos_export_expansion.py --check    compare them with the DOS files, write nothing

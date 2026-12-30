@@ -28,8 +28,8 @@ git status --short
 
 游戏本身不读取 ROM。校验 ROM 哈希的审计、把数据与 ROM 比较的 regression 和导出工具需要协作者自备且受 Git 忽略的
 `Sangokushi (Japan).gba`；它们查找仓库目录和它的上一级目录，放在上一级最省事。
-检查要有游戏资料 `game/game_data/`：第一次把 GBA 文件拖到 `play.bat` 上时生成，或在 `dev/` 里运行 `python -S gba_export_rom_tables.py`。没有它，或它是另一个版本的
-`game/rom_import.py` 写的，用到游戏的脚本什么都不检查，以 `3` 结束并写明办法。
+检查要有游戏资料 `game/game_data/`：第一次把 GBA 文件拖到 `play.bat` 上时生成，或在 `dev/` 里运行 `python -S gba_export_rom_tables.py`。没有它时，
+用到游戏的脚本什么都不检查，以 `3` 结束并写明办法。检查对照的是原版的资料：自己改过 `game/game_data/`，或改了 `game/rom_import.py` 以后，先重新生成再检查。
 
 ## 本地文件与退出码
 
@@ -162,7 +162,7 @@ python -S expansion_audit.py
 | `player_text_source_audit.py` | 游戏模块源码里的全部文本键；内部词清单 | 代码要求的键与 `ui_text.csv` 的键一一对应，放在变量里再交出去的键也算；四列齐全，填空相同；没有一句日文顶替缺少的句子；`ui_text.csv`、`game_text.csv`、`profiles.csv` 和 `static_cities.csv` 的译文里没有假名、这种文字没有的字、文本键和程序里的名字，程序自己的文字里没有 `%s` | 翻译是否通顺；ROM 原文 |
 | `memory_audit.py` | 同一局的另一次运行：每次提问之后只由 EWRAM 的字节和 `structures.PROGRESS` 重建状态 | 没有哪个值存在内存之外：六剧本、随意作答的玩家、`FastUnifyPlayer` 和没有玩家的整局，含战斗、存读档和月末续战，见下节 | 值是否与 ROM 相同 |
 | `open_surface_audit.py` | 源码的语法树、`checks/docs/` 的五张表和总账 | 从 `run_game.main` 到达的每处停止、拒绝、`except` 和 pending 字样各有类别和理由；总账所说的停止与表相符，总账每项都指向一个文件或 ROM 函数，见下节 | 理由的内容；规则是否与 ROM 相同 |
-| `expansion_audit.py` | DOS 版程序 `MAIN.EXE` 的条件和数，读出后写在脚本内；`game/expansion/` | [增强版模式](EXPANSION.md)：每个历史事件和继承人之争在条件齐全时发生、缺一个条件时不发生，它的提问、抽数、句子和改变的数；三个剧本的开局；水浒武将的选取、开局和登场；列传和宝物说明；武将与城市的修改和武将的话；单挑决战的名册、单场、十六人和八队；四种语言的每一句和它在玩家日志里的事件族；关闭时不进入这些规则 | DOS 版运行时的行为；关闭时的规则（其余各程序） |
+| `expansion_audit.py` | 威力加强版程序 `MAIN.EXE` 的条件和数，读出后写在脚本内；`game/expansion/` | [增强版模式](EXPANSION.md)：每个历史事件和继承人之争在条件齐全时发生、缺一个条件时不发生，它的提问、抽数、句子和改变的数；三个剧本的开局；水浒武将的选取、开局和登场；列传和宝物说明；武将与城市的修改和武将的话；单挑决战的名册、单场、十六人和八队；四种语言的每一句和它在玩家日志里的事件族；关闭时不进入这些规则 | 威力加强版运行时的行为；关闭时的规则（其余各程序） |
 | `rom_free_audit.py` | 打开的文件和 `rom_tables.MISSING`；`run_game.module_name` | 新游戏从标题开始的随机整局，含玩家指挥的战场；每个模块只以唯一的名字引入别的模块，`import_module` 里写的名字也算，要的名字都存在，没有试着引入的写法 | 规则是否与 ROM 相同；存档 |
 
 `csv_game_data_audit.py` 与 `rom_free_audit.py` 把打开 ROM 视为错误。`battle_gameplay_audit.py` 与 `strategic_ai_audit.py` 在仓库目录和它的上一级目录查找
@@ -178,13 +178,13 @@ python -S expansion_audit.py
 ### `expansion_audit.py`
 
 事件的每个用例有自己的国家：剧本里的人和势力全部清空，只放进该事件要的势力和人。抽数按次序给定，多抽、少抽或句子的编号不同都是错误；每个用例再去掉一个条件重试，事件不得发生。
-期望值从 DOS 版的程序读出，不是 DOS 版运行的记录，所以通过不等于与 DOS 版逐字节相同。
+期望值从威力加强版的程序读出，不是威力加强版运行的记录，所以通过不等于与威力加强版逐字节相同。
 
 ```powershell
 python -S expansion_audit.py
 ```
 
-数据另由 `dev/` 的 `python -S dos_export_expansion.py --check` 与 DOS 版的文件逐字节比较；没有 `三国志4/` 或没有认识 EUC-TW 的 `iconv` 时以 `3` 结束。
+数据另由 `dev/` 的 `python -S dos_export_expansion.py --check` 与威力加强版的文件逐字节比较；没有 `三国志4/` 或没有认识 EUC-TW 的 `iconv` 时以 `3` 结束。
 增强版关闭时的规则由其余各程序对照，它们都不开启增强版；只有 `rom_free_audit.py` 和 `memory_audit.py` 另玩增强版的剧本。
 
 ### `memory_audit.py`

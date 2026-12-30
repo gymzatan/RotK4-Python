@@ -1,6 +1,6 @@
 """What the expansion adds to the pages of a new game: the new people can be those of 水滸傳 in place of the registered ones.
 
-``o1_0988`` of the DOS version asks for the first new ruler. All 117 of them, the officers 284 to 400, can be rulers as well as officers.
+``o1_0988`` of the Power-Up Kit asks for the first new ruler. All 117 of them, the officers 284 to 400, can be rulers as well as officers.
 """
 
 from __future__ import annotations

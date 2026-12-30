@@ -1,7 +1,7 @@
 """Makes ``game_data`` out of the player's own GBA file: every number and every Japanese text that the game reads by its address.
 
 ``run_game.py`` calls ``read_rom`` and ``make_game_data`` before the game starts, when a GBA file is named; the game itself never opens one.
-What the repository brings is not made here: ``texts`` (our translations and our own words) and ``expansion`` (the DOS version).
+What the repository brings is not made here: ``texts`` (our translations and our own words) and ``expansion`` (the Power-Up Kit).
 ``gba_export_rom_tables.py`` of the developers compares the files with the ROM and finds the addresses that no table here covers.
 """
 
@@ -646,15 +646,10 @@ def csv_bytes(names: Sequence[str], rows: Sequence[dict[str, Any]]) -> bytes:
     return text.getvalue().encode("utf-8-sig")
 
 
-def made_by() -> str:
-    """The hash of this module: files that another wording of it has made are made anew."""
-    return sha256(Path(__file__).read_bytes().replace(b"\r", b"")).hexdigest()
-
-
 def manifest_bytes(files: dict[str, bytes]) -> bytes:
     entries = [{"kind": KINDS[relative], "path": relative, "sha256": sha256(files[relative]).hexdigest(), "size": len(files[relative])}
                for relative in sorted(KINDS)]
-    manifest = {"asset_format": _assets.GBA_CSV_GAME_DATA_FORMAT_ID, "entries": entries, "made_by": made_by()}
+    manifest = {"asset_format": _assets.GBA_CSV_GAME_DATA_FORMAT_ID, "entries": entries}
     return (json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 

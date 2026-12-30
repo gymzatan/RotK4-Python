@@ -1,8 +1,8 @@
-"""The last row of 機能 in the expansion: the player changes the officers and the cities, ``o1_A3DC`` of the DOS version.
+"""The last row of 機能 in the expansion: the player changes the officers and the cities, ``o1_A3DC`` of the Power-Up Kit.
 
 Nothing asks whose officer or city it is.  An officer says what he thinks of his new abilities (the messages 37000 to 37014), and loses an
 office for which they do not suffice any more.  A number that the free mode shuffles (compatibility, ambition, courage) is stored so that the
-game reads what the player has chosen; the DOS version stores it without the table of the shuffle, which only matters in that mode.
+game reads what the player has chosen; the Power-Up Kit stores it without the table of the shuffle, which only matters in that mode.
 """
 
 from __future__ import annotations

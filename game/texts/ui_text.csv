@@ -4,8 +4,9 @@ language.cht,繁体中文,繁體中文,繁体中国語,Traditional Chinese
 language.ja,日文,日文,日本語,Japanese
 language.en,英文,英文,英語,English
 import.needed,还没有游戏数据。第一次运行需要你自己的 GBA 文件（日版《三国志》）；数据生成以后，就不再需要它。,還沒有遊戲資料。第一次執行需要你自己的 GBA 檔案（日版《三國志》）；資料產生以後，就不再需要它。,ゲームデータがまだありません。はじめに一度だけ、お手持ちの GBA ファイル（日本版『三國志』）が必要です。データができたあとは不要です。,"There are no game data yet. The first time you need your own GBA file (the Japanese Sangokushi). Once the data are made, it is not needed again."
-import.outdated,程序更新过，游戏数据要用你的 GBA 文件重新生成一次。存档不受影响。,程式更新過，遊戲資料要用你的 GBA 檔案重新產生一次。存檔不受影響。,プログラムが新しくなったので、GBA ファイルからゲームデータをもう一度作ります。セーブデータはそのままです。,"The program has changed, so the game data must be made from your GBA file once more. Your saved game stays as it is."
 import.ask,请把 GBA 文件拖到这个窗口里，再按回车键（直接按回车键则退出）：,請把 GBA 檔案拖到這個視窗裡，再按 Enter 鍵（直接按 Enter 鍵則離開）：,GBA ファイルをこのウィンドウにドラッグして Enter キーを押してください（そのまま Enter キーで終了）：,Drag the GBA file into this window and press Enter (press Enter alone to leave): 
+data.mistake,"{file} 第 {line} 行的 {column} 一栏写着“{value}”，游戏读不懂。请改正后再启动。冒号后面是这一栏的写法：u8 是 0 到 255 的整数，u16 是 0 到 65535 的整数，x 开头的是 0x 开头的十六进制数，“*21”表示用空格隔开的 21 个数，text9 是最多 9 个字节的日文字（汉字占 2 个字节，中间不能有空格）。","{file} 第 {line} 列的 {column} 一欄寫著「{value}」，遊戲讀不懂。請改正後再啟動。冒號後面是這一欄的寫法：u8 是 0 到 255 的整數，u16 是 0 到 65535 的整數，x 開頭的是 0x 開頭的十六進位數，「*21」表示用空格隔開的 21 個數，text9 是最多 9 個位元組的日文字（漢字佔 2 個位元組，中間不能有空格）。",{file} の {line} 行目、{column} の欄にある「{value}」を読み取れません。直してからもう一度起動してください。コロンの後ろは書き方です。u8 は 0 から 255 までの整数、u16 は 0 から 65535 までの整数、x で始まるものは 0x で始まる十六進数、「*21」は空白で区切った 21 個の数、text9 は 9 バイトまでの日本語の文字です（漢字は 2 バイト、空白は使えません）。,"{file}, line {line}, column {column}: the game cannot read ""{value}"". Correct it and start again. The part behind the colon says how the column is written: u8 is a whole number from 0 to 255, u16 one from 0 to 65535, x stands for a hexadecimal number that begins with 0x, *21 means 21 numbers with spaces between them, and text9 is Japanese text of at most 9 bytes (two for each kanji) without spaces."
+data.not_utf8,{file} 不是 UTF-8 编码。请用表格软件另存为“CSV UTF-8（逗号分隔）”后再启动。,{file} 不是 UTF-8 編碼。請用試算表軟體另存為「CSV UTF-8（逗號分隔）」後再啟動。,{file} の文字コードが UTF-8 ではありません。表計算ソフトで「CSV UTF-8（コンマ区切り）」として保存してから、もう一度起動してください。,"{file} is not written in UTF-8. Save it as ""CSV UTF-8 (Comma delimited)"" in your spreadsheet program and start again."
 import.working,正在从 GBA 文件生成游戏数据，需要几秒钟……,正在從 GBA 檔案產生遊戲資料，需要幾秒鐘……,GBA ファイルからゲームデータを作っています。数秒かかります……,Making the game data from the GBA file. This takes a few seconds ...
 import.done,游戏数据已生成。以后直接打开游戏即可，不再需要 GBA 文件。\n,遊戲資料已產生。以後直接開啟遊戲即可，不再需要 GBA 檔案。\n,ゲームデータができました。次からはそのままゲームを開けます。GBA ファイルはもう不要です。\n,The game data are ready. From now on just open the game; the GBA file is not needed again.\n
 import.not_found,找不到这个文件：{path},找不到這個檔案：{path},このファイルが見つかりません：{path},There is no such file: {path}
@@ -4214,7 +4215,7 @@ log.back,返回,返回,戻る,back
 log.left,游戏结束：玩家离开,遊戲結束：玩家離開,ゲーム終了：プレイヤーが終えた,The game is over: the player leaves
 expansion.title,是否开启增强版模式？,是否開啟增強版模式？,増強版モードにしますか？,Play the expanded version?
 expansion.off,否　按原来的内容和规则,否　按原來的內容和規則,いいえ　元の内容とルールで遊ぶ,"No, the game as it has always been"
-expansion.on,是　加入 DOS 版新增的内容（三个假想剧本、历史事件、继承人之争、水浒武将、武将列传、宝物说明、武将与城市的修改）,是　加入 DOS 版新增的內容（三個假想劇本、歷史事件、繼承人之爭、水滸武將、武將列傳、寶物說明、武將與城市的修改）,はい　DOS版で加わった内容も使う（仮想シナリオ三本、歴史イベント、跡継ぎ争い、水滸伝の武将、武将列伝、宝物の説明、武将と都市の修正）,"Yes, with what the DOS version adds (three imagined scenarios, events of history, quarrels over the succession, the people of Water Margin, the lives of the officers, the stories of the treasures, changes to officers and cities)"
+expansion.on,是　加入威力加强版新增的内容（三个假想剧本、历史事件、继承人之争、水浒武将、武将列传、宝物说明、武将与城市的修改）,是　加入威力加強版新增的內容（三個假想劇本、歷史事件、繼承人之爭、水滸武將、武將列傳、寶物說明、武將與城市的修改）,はい　パワーアップキットで加わった内容も使う（仮想シナリオ三本、歴史イベント、跡継ぎ争い、水滸伝の武将、武将列伝、宝物の説明、武将と都市の修正）,"Yes, with what the Power-Up Kit adds (three imagined scenarios, events of history, quarrels over the succession, the people of Water Margin, the lives of the officers, the stories of the treasures, changes to officers and cities)"
 log.begin_expansion,开始游戏（增强版）：{scenario}　君主 {rulers}　方式 {mode}　难度 {level},開始遊戲（增強版）：{scenario}　君主 {rulers}　方式 {mode}　難度 {level},ゲーム開始（増強版）：{scenario}　君主 {rulers}　方式 {mode}　難易度 {level},"A game begins (expanded version): {scenario}, ruler {rulers}, mode {mode}, level {level}"
 native.expansion.1,在这个剧本中不能选择%s,在這個劇本中不能選擇%s,このシナリオでは %sは選べません,%s cannot be chosen in this scenario
 native.expansion.2,公元189年奸雄篡汉位·君临天下,西元189年奸雄篡漢位·君臨天下,189年 7月 奸雄、漢を奪い天下に臨む,July 189: A usurper sits on the throne of Han
@@ -4256,4 +4257,4 @@ native.expansion.37,半决赛,半決賽,準決勝戦,Semifinal
 native.expansion.38,冠军 %s,冠軍 %s,優勝 %s,Champion %s
 native.expansion.39,%s军团,%s軍團,%s軍団,Team of %s
 native.expansion.40,单挑团体赛登录表,單挑團體賽登錄表,団体戦登録表,The eight teams
-title.duels,单挑决战（DOS 版新增）,單挑決戰（DOS 版新增）,一騎討ち（DOS版で追加）,Single combats (added by the DOS version)
+title.duels,单挑决战（威力加强版新增）,單挑決戰（威力加強版新增）,一騎討ち（パワーアップキットで追加）,Single combats (added by the Power-Up Kit)

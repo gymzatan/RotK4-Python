@@ -1,4 +1,4 @@
-"""The events of history that only the DOS version has.  They happen while the expansion is on, ``GameState.expansion``.
+"""The events of history that only the Power-Up Kit has.  They happen while the expansion is on, ``GameState.expansion``.
 
 The rules are those of the program ``MAIN.EXE``: ``o2_`` with an offset names a function of its second overlay.  The scenes have the shape
 that ``month_events`` tells: a slot below 4 is the side of the advisers, 4 and above that of the ruler.  The sentences stand in
@@ -14,7 +14,7 @@ from .month_events import (
     _progress, _realm, _set_progress,
 )
 
-TOWER = 8  # the progress bit of the Bronze Sparrow Tower, which the DOS version keeps beside the three of the cartridge
+TOWER = 8  # the progress bit of the Bronze Sparrow Tower, which the Power-Up Kit keeps beside the three of the cartridge
 _FICTION, _IMPERIAL, _EMPEROR_SKILL, _SEAL = 0x10, 0x0040, 0x10000000, 0x00800000
 _NO_OFFICE = 0x0400  # who has this bit waits for his chance to leave
 _PEOPLE, _GOLD, _FOOD, _TRADE, _CRAFT, _TRUST, _MORALE, _DRILL, _HORSES = 0x10, 0x12, 0x14, 0x1B, 0x1C, 0x1E, 0x1F, 0x20, 0x26

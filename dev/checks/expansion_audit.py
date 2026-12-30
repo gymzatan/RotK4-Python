@@ -1,4 +1,4 @@
-"""The expansion, which only the DOS version has: its events, the quarrels about an heir, its three scenarios, the people of 水滸傳, the stories
+"""The expansion, which only the Power-Up Kit has: its events, the quarrels about an heir, its three scenarios, the people of 水滸傳, the stories
 of people and treasures, the files that the player changes, the single combats of the title.
 
 An event is tried on a board of its own: a scenario without people and forces, on which stand only the forces and the people that the event asks

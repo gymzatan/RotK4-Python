@@ -15,7 +15,7 @@
 ```text
 .
 |-- play.bat, play.py（玩家的入口：拖入 GBA 文件，或直接启动）
-|-- README.md, MANUAL.md, DISCLAIMER.md（给玩家看的）
+|-- README.md, MANUAL.md, DISCLAIMER.md（给玩家看的，各有中文、英文、日文三段，内容相同，改一段就要改另外两段）
 |-- AGENTS.md
 |-- game/（游戏本身）
 |   |-- run_game.py
@@ -33,16 +33,16 @@
 |   |-- structures.py（内存和它的视图）, scenario_data.py
 |   |-- rom_text.py, play_log.py
 |   |-- texts/（界面文字、译文、译名和事件表）
-|   |-- expansion/（增强版的数据，来自 DOS 版）
+|   |-- expansion/（增强版的数据，来自威力加强版）
 |   `-- game_data/（本机生成，不在仓库里）
 |-- saves/（玩家的存档，不在仓库里）
 `-- dev/（下载的 ZIP 里没有）
     |-- README.md, PROJECT_STATUS.md, TASKS.md, HANDOFF.md, CONTRIBUTING.md
-    |-- gba_*.py（回归、ROM 对照和数据工具）, dos_export_expansion.py（从 DOS 版写出增强版的数据）
+    |-- gba_*.py（回归、ROM 对照和数据工具）, dos_export_expansion.py（从威力加强版写出增强版的数据）
     |-- docs/
     |   |-- ARCHITECTURE.md, REMAINING_BOUNDARIES.md, COMPLETION_PLAN.md, TESTING.md
     |   |-- STRATEGY_AND_BATTLE_STATUS.md, ROM_RESEARCH_GUIDE.md, LOGGING_REQUIREMENTS.md
-    |   |-- ROM_FREE_GAME_DATA_RUNBOOK.md, EXPANSION.md（增强版模式）
+    |   |-- ROM_FREE_GAME_DATA_RUNBOOK.md, EXPANSION.md（增强版模式）, ROADMAP.md（后续发布）
     |   |-- TRACED_FORMULAS.md（SFC 版的公式，只供比较）
     |   |-- ROM_*.csv（函数、数据、基本块、停点、工作内存、画面、声音和剧本可达性的表）
     |   `-- GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md
@@ -60,8 +60,9 @@
 
 ```text
 play.py -> game/run_game.py
-  -> game_data/ 还没有或由另一个版本的 rom_import.py 写成时：用命令行给出的或玩家拖进来的 GBA 文件生成
-  -> 验证 game_data/ manifest 和 required CSV file
+  -> game_data/ 还没有或缺少文件时：用命令行给出的或玩家拖进来的 GBA 文件生成
+  -> 查看 game_data/ 的 manifest 和 required CSV file 是否都在；内容可以由玩家改过
+  -> 读入各表；读不懂的一栏按文件、行、列说明后离开
   -> 安装 rotk_game package shell
   -> 以 rotk_game.data.* 导入 runtime module
   -> 创建 SangokushiGame
@@ -92,7 +93,7 @@ play.py -> game/run_game.py
 
 - `read_rom` 只接受 SHA-1 相符的日版映像，否则说明是压缩包、改过的映像还是别的文件。
 - `make_game_data` 写出 `game_data/` 的全部文件：剧本、武将、城市、地形、`TABLES` 列出的数值表、句子、指针、消息和战场背景。`manifest.json` 最后才写，没有它的目录算不完整。
-- `made_by` 是这个模块的指纹，记在 manifest 里；程序更新后不相符时重新生成。
+- 生成以后资料归玩家，可以修改；没有「过期」的判定。再给一次 GBA 文件时全部重新写出。
 
 ### `game/rom_tables.py`
 
@@ -188,7 +189,7 @@ play.py -> game/run_game.py
 
 ### 增强版模块
 
-DOS 版独有的规则不写进 ROM 函数，各在自己的模块里；`GameState.expansion` 为假时，除单挑决战外都不进入。规则、条件和与 DOS 版的差别见 [`EXPANSION.md`](EXPANSION.md)。
+威力加强版独有的规则不写进 ROM 函数，各在自己的模块里；`GameState.expansion` 为假时，除单挑决战外都不进入。规则、条件和与威力加强版的差别见 [`EXPANSION.md`](EXPANSION.md)。
 
 | 模块 | 责任 | 被谁调用 |
 |---|---|---|
@@ -270,7 +271,7 @@ DOS 版独有的规则不写进 ROM 函数，各在自己的模块里；`GameSta
 - `profiles.csv`：462 份武将资料。
 - `battle_terrain_layers.csv`：战场地图 layer。
 - `rom_tables/`：规则按 ROM 地址读取的句子、指针、数值表、消息 bank 和战场背景的格子编号。
-- `manifest.json`：每个文件的大小和哈希，以及写出它们的程序的指纹。
+- `manifest.json`：每个文件写出时的大小和哈希。游戏不比较它们，`csv_game_data_audit.py` 比较。
 
 `texts/`，在仓库里：
 
@@ -279,7 +280,7 @@ DOS 版独有的规则不写进 ROM 函数，各在自己的模块里；`GameSta
 - `people_names.csv`、`city_names.csv`：武将和城市的译名。
 - `event_texts.csv`、`event_messages.csv`：每个 ROM 文字和消息的事件族、角色和结果，由 `gba_build_event_text_table.py` 写出。
 
-`expansion/`，在仓库里：增强版模式的剧本、人物和句子，来自 DOS 版，由 `dos_export_expansion.py` 写出。
+`expansion/`，在仓库里：增强版模式的剧本、人物和句子，来自威力加强版，由 `dos_export_expansion.py` 写出。
 
 每个文件的 ROM 地址见 `game/README.txt`。
 不得用二进制 runtime table 作为捷径。

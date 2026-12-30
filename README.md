@@ -1,9 +1,11 @@
 # 三国志 IV · 命令行版
 
+[中文](#开始玩) · [English](#english) · [日本語](#日本語)
+
 在自己的电脑上用 Python 玩《三国志 IV》。规则、数值、电脑的决定、历史事件和战争都照 GBA 日版复刻，画面换成文字：游戏打印你应当看到的内容，你输入编号来选择。
 界面有简体中文、繁體中文、日本語和 English。
 
-[English](#english) · [玩法说明](MANUAL.md) · [权利说明](DISCLAIMER.md) · [开发资料](dev/README.md)
+[玩法说明](MANUAL.md) · [权利说明](DISCLAIMER.md#中文简体) · [开发资料](dev/README.md)
 
 ## 开始玩
 
@@ -33,29 +35,16 @@ python3 play.py
 
 **存档在哪里？** 在 `saves/sangokushi4.sav`，与原卡带的存档格式完全相同，模拟器导出的 64 KiB 存档可以放在这里接着玩，反过来也一样。
 
-**怎么更新？** 下载新的 ZIP，把旧文件夹里的 `saves` 搬过去，再拖一次 GBA 文件。
+**怎么更新？** 下载新的 ZIP，把旧文件夹里的 `saves` 和 `game/game_data` 搬过去，照样双击 `play.bat`。只有更新说明要求时才需要再拖一次 GBA 文件。
+
+**可以自己改武将和城市的数值吗？** 可以。资料都是 CSV 文本，用表格软件或记事本改好，再双击 `play.bat` 就生效。写法见[修改游戏资料](MANUAL.md#修改游戏资料)。
 
 **怎么换语言？** 主菜单里有「语言」；也可以这样启动：`play.bat --lang cht`（`chs`、`cht`、`ja`、`en`）。
 
-**增强版模式是什么？** 开新游戏时会先问要不要开启。开启后加上 DOS 威力加强版独有的内容：三个假想剧本、历史事件、水浒武将、武将列传等。
-这些内容已经附在本仓库里，不需要 DOS 版的文件。默认关闭，关闭时与 GBA 版相同。
+**增强版模式是什么？** 开新游戏时会先问要不要开启。开启后加上威力加强版（Power-Up Kit）独有的内容：三个假想剧本、历史事件、水浒武将、武将列传等。
+这些内容已经附在本仓库里，不需要威力加强版的文件。默认关闭，关闭时与 GBA 版相同。
 
 更多玩法见 [`MANUAL.md`](MANUAL.md)。
-
-## English
-
-Play *Romance of the Three Kingdoms IV* in a terminal. The rules, numbers, computer players, events and wars are those of the Japanese GBA version; text takes the place of the pictures.
-
-You need **Python 3.11 or newer** (<https://www.python.org/downloads/>, tick "Add python.exe to PATH"; no other packages) and **your own GBA file of the Japanese cartridge**,
-`Sangokushi (Japan).gba`, which is not part of this repository.
-
-1. Choose **Code → Download ZIP** on this page and unpack it.
-2. **Drop the GBA file on `play.bat`.** The game data are made in a few seconds and the game starts.
-3. From then on **double-click `play.bat`**; the GBA file is not needed any more.
-
-On macOS and Linux: `python3 play.py "/path/to/Sangokushi (Japan).gba"` the first time, `python3 play.py` afterwards.
-To start in English, add `--lang en`, or choose the language in the main menu. The game is saved in `saves/`.
-The optional expansion of the DOS version comes with this repository; no DOS files are needed.
 
 ## 仓库里有什么
 
@@ -68,4 +57,126 @@ The optional expansion of the DOS version comes with this repository; no DOS fil
 
 本项目是基于逆向工程的 Python 重写：规则依据对原版程序的逆向分析重新实现，仓库里没有能编译回原版 ROM 的 C 或汇编源码。
 
-这是非官方、非商业的爱好者项目，与光荣特库摩游戏公司没有关系。见 [`DISCLAIMER.md`](DISCLAIMER.md)。
+这是非官方、非商业的爱好者项目，与光荣特库摩游戏公司没有关系。见 [`DISCLAIMER.md`](DISCLAIMER.md#中文简体)。
+
+---
+
+## English
+
+Play *Romance of the Three Kingdoms IV* on your own computer with Python. The rules, numbers, computer players, events of history and wars are those of the Japanese GBA version.
+Text takes the place of the pictures: the game prints what you should see, and you choose by typing a number. The game speaks Simplified Chinese, Traditional Chinese, Japanese and English.
+
+[How to play](MANUAL.md#english) · [Disclaimer](DISCLAIMER.md#english) · [Development notes (in Chinese)](dev/README.md)
+
+### Getting started
+
+You need two things:
+
+- **Python 3.11 or newer** from <https://www.python.org/downloads/>; tick "Add python.exe to PATH" while installing. No other packages are needed.
+- **Your own GBA file of the Japanese cartridge**, `Sangokushi (Japan).gba`. It is not part of this repository.
+
+On Windows:
+
+1. Choose **Code → Download ZIP** on this page and unpack it.
+2. **Drop the GBA file on `play.bat`.** The game data are made in a few seconds and the game starts. It starts in Simplified Chinese every time; row 5 of the main menu, `Language`, changes that.
+3. From then on **double-click `play.bat`**; the GBA file is not needed any more.
+
+You can also double-click `play.bat` first, drag the GBA file into the window and press Enter. The GBA file is only read. It is never changed and never uploaded.
+
+On macOS and Linux, name the GBA file the first time and leave it out afterwards:
+
+```sh
+python3 play.py "/path/to/Sangokushi (Japan).gba" --lang en
+python3 play.py --lang en
+```
+
+### Questions
+
+**It says that the file is wrong.** Only the unchanged Japanese cartridge works: 8 MiB, SHA-1 `8A22032C016F876753EC50CC194E90D9397E297B`. Translated or modified files and archives do not; unpack an archive first.
+
+**Where is my saved game?** In `saves/sangokushi4.sav`. The format is exactly that of the cartridge: a 64 KiB save from an emulator goes on here, and the other way round.
+
+**How do I update?** Download the new ZIP, move the folders `saves` and `game/game_data` over from the old one, and double-click `play.bat` as before. Drop the GBA file again only if the notes of the update ask for it.
+
+**May I change the officers and cities?** Yes. The data are CSV text. Change them with a spreadsheet program or an editor and double-click `play.bat`. See [Changing the game data](MANUAL.md#changing-the-game-data).
+
+**How do I start in English?** The program does not remember the language. Start it with `play.bat --lang en` (`chs`, `cht`, `ja`, `en`), for example from a shortcut, or choose the language in the main menu each time.
+
+**What is the expanded version?** A new game first asks whether to play it. It adds what only the Power-Up Kit has: three imagined scenarios, events of history, the people of Water Margin, the lives of the officers and more.
+All of it comes with this repository; no files of the kit are needed. It is off unless you choose it, and then the game is the same as the GBA version.
+
+There is more in [`MANUAL.md`](MANUAL.md#english).
+
+### What is in the repository
+
+| Place | Contents |
+|---|---|
+| `play.bat`, `play.py` | start the game |
+| `game/` | the game, its texts in four languages, the content of the expanded version |
+| `saves/` | your saved game; appears when you first save |
+| `dev/` | notes on the original program, checks against the ROM and tools; not needed to play and not in the ZIP |
+
+This is a Python rewrite based on reverse engineering: the rules were implemented anew from an analysis of the original program. There is no C or assembly source here that could be built back into the original ROM.
+
+It is an unofficial, non-commercial fan project and has nothing to do with Koei Tecmo Games. See [`DISCLAIMER.md`](DISCLAIMER.md#english).
+
+---
+
+## 日本語
+
+『三國志IV』を自分のパソコンの Python で遊ぶためのプロジェクトです。ルール、数値、コンピュータの判断、歴史イベント、戦争は GBA 版（日本版）を再現しています。
+画面の代わりに文字を使います。見えるはずの内容をゲームが表示し、番号を入力して選びます。表示は簡体字中国語、繁体字中国語、日本語、英語に対応しています。
+
+[遊び方](MANUAL.md#日本語) · [権利について](DISCLAIMER.md#日本語) · [開発資料（中国語）](dev/README.md)
+
+### 始め方
+
+必要なものは二つです。
+
+- **Python 3.11 以降**。<https://www.python.org/downloads/> から入手し、インストール時に「Add python.exe to PATH」にチェックを入れてください。ほかのパッケージは不要です。
+- **自分で用意した GBA 版『三國志』（日本版）のファイル** `Sangokushi (Japan).gba`。このリポジトリには含まれていません。
+
+Windows での手順：
+
+1. このページの **Code → Download ZIP** からダウンロードし、展開します。
+2. GBA ファイルを **`play.bat` にドラッグ＆ドロップ**します。数秒でゲームデータが作られ、そのままゲームが始まります。起動するたびに簡体字中国語で始まるので、メインメニューの 5 番 `Language` で日本語に切り替えてください。
+3. 次からは **`play.bat` をダブルクリック**するだけで遊べます。GBA ファイルはもう必要ありません。
+
+先に `play.bat` をダブルクリックし、開いたウィンドウに GBA ファイルをドラッグして Enter キーを押しても構いません。GBA ファイルは読み取るだけで、書き換えることも、どこかへ送信することもありません。
+
+macOS と Linux ではターミナルから起動します。GBA ファイルの場所を書くのは最初の一回だけです。
+
+```sh
+python3 play.py "/path/to/Sangokushi (Japan).gba" --lang ja
+python3 play.py --lang ja
+```
+
+### よくある質問
+
+**ファイルが違うと言われる。** 使えるのは、手を加えていない日本版だけです。容量は 8 MiB、SHA-1 は `8A22032C016F876753EC50CC194E90D9397E297B` です。翻訳版や改造版は使えません。圧縮ファイルは先に展開してください。
+
+**セーブデータはどこ？** `saves/sangokushi4.sav` です。形式はカートリッジとまったく同じなので、エミュレータから書き出した 64 KiB のセーブデータをここに置けば続きを遊べます。その逆もできます。
+
+**更新するには？** 新しい ZIP をダウンロードし、古いフォルダの `saves` と `game/game_data` を移して、これまでどおり `play.bat` をダブルクリックします。GBA ファイルをもう一度ドロップするのは、更新の説明に書いてあるときだけです。
+
+**武将や都市の数値を変えてもいい？** はい。データは CSV なので、表計算ソフトやエディタで書き換えて `play.bat` をダブルクリックすれば反映されます。書き方は[ゲームデータの変更](MANUAL.md#ゲームデータの変更)をご覧ください。
+
+**最初から日本語で起動するには？** 言語は記憶されません。`play.bat --lang ja` で起動するか（`chs`、`cht`、`ja`、`en`。ショートカットに書いておくと便利です）、起動のたびにメインメニューで切り替えてください。
+
+**増強版モードとは？** 新しいゲームを始めるとき、最初に使うかどうかを聞かれます。使うと、パワーアップキットだけにある内容（仮想シナリオ三本、歴史イベント、水滸伝の武将、武将列伝など）が加わります。
+内容はこのリポジトリに含まれているので、パワーアップキットのファイルは不要です。初期設定では使わず、その場合は GBA 版と同じです。
+
+詳しい遊び方は [`MANUAL.md`](MANUAL.md#日本語) をご覧ください。
+
+### リポジトリの中身
+
+| 場所 | 内容 |
+|---|---|
+| `play.bat`、`play.py` | ゲームの起動 |
+| `game/` | ゲーム本体、四つの言語の文章、増強版の内容 |
+| `saves/` | セーブデータ。最初にセーブしたときに作られます |
+| `dev/` | 解析資料、ROM との照合、ツール。遊ぶだけなら不要で、ZIP にも入っていません |
+
+このプロジェクトは、リバースエンジニアリングに基づいて Python で書き直したものです。元のプログラムを解析し、その結果に基づいてルールを実装し直しました。元の ROM に戻せる C やアセンブリのソースコードは含まれていません。
+
+非公式・非営利のファンプロジェクトであり、株式会社コーエーテクモゲームスとは関係ありません。[`DISCLAIMER.md`](DISCLAIMER.md#日本語) をご覧ください。

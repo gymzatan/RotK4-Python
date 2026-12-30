@@ -42,11 +42,15 @@
 
 以后发现与 ROM 的差异时，先取消它所属各项的勾选，再开始新的工作组；一个工作组闭合后直接开始下一个，不停下来询问。
 
-可选的增强版模式（[`docs/EXPANSION.md`](docs/EXPANSION.md)）按用户的要求做成：DOS 版有、GBA 版没有的内容，在开新游戏选剧本之前询问，默认关闭。
+可选的增强版模式（[`docs/EXPANSION.md`](docs/EXPANSION.md)）按用户的要求做成：威力加强版有、GBA 版没有的内容，在开新游戏选剧本之前询问，默认关闭。
 它不属于总账；没有余下的任务。描画头像和交换头像属于图像，不做。
 
-玩家的启动方式也按用户的要求做成：把自己的 GBA 文件拖到根目录的 `play.bat` 上，`game/rom_import.py` 在本机生成 `game/game_data/`，然后直接开局；以后双击 `play.bat` 即可。
-只需要 Python，不需要 DOS 版的文件和任何 Python 包。游戏在 `game/`，开发资料都在 `dev/`，GitHub 的 ZIP 不含 `dev/`。由 ROM 生成的数据不进仓库。没有余下的任务。
+玩家的启动方式也按用户的要求做成：把自己的 GBA 文件拖到根目录的 `play.bat` 上，`game/rom_import.py` 在本机生成 `game/game_data/`，然后直接开局；以后双击 `play.bat` 即可，不再需要 GBA 文件。生成的资料归玩家，可以自行修改：启动时只看文件是否齐全，填错的一栏按文件、行、列说明。
+在含空格和中文的文件夹里实测：拖入一次、删去 GBA 文件后双击照常开局；改过的能力在旧存档和新局里生效，改过的剧本数值在新局里生效；另一套资料用 `--asset-dir` 启动正常。
+只需要 Python，不需要威力加强版的文件和任何 Python 包。游戏在 `game/`，开发资料都在 `dev/`，GitHub 的 ZIP 不含 `dev/`。由 ROM 生成的数据不进仓库。没有余下的任务。
+
+后续发布的计划在 [`docs/ROADMAP.md`](docs/ROADMAP.md)：先是增强版模式里采用威力加强版自己的规则，再是《三国志DS2》。两件都没有开始。
+已对照的部分：六条计略的成功率公式两版相同，只有电脑的情报加成不同；城市判断的网络大小相同而 1247 个权重全部不同，威力加强版另有一张判断其他势力的网络；威力加强版的难度有三档。全部对照要逐个配对约 3,580 个函数，并需要威力加强版的运行记录，所以不放进这一次发布。
 
 ## 改动之后要做的事
 
@@ -107,7 +111,7 @@ expansion_audit:                 OK，32 个部分
 ```
 
 增强版的长局（通常・史実的电脑世界和上級・史実的 `player_fast_unify`，脚本不入库）：第 7 剧本 155 个月和 16 个月、第 8 剧本 601 个月和 44 个月、第 9 剧本 261 个月和 19 个月，
-都走到结局或月数上限，没有停止。DOS 版没有运行过：增强版的规则依据是 DOS 版的程序和数据，不是它的运行记录。
+都走到结局或月数上限，没有停止。威力加强版没有运行过：增强版的规则依据是威力加强版的程序和数据，不是它的运行记录。
 
 最终策略矩阵（`strategy_comparison.py --difficulty both --history-mode both`）在加入增强版模式之前的代码上跑完；增强版关闭时的规则由上面与 ROM 的对照证明没有变，所以没有重玩：
 
@@ -138,7 +142,7 @@ gba_level_rom_audit:             难度的读取 23 处、写入 1 处、事实�
 gba_annual_event_rom_audit, gba_monthly_special_event_rom_audit, gba_monthly_target_planner_trace_audit, gba_rom_integrity: OK
 gba_asset_full_audit:            素材包 41068 个文件
 gba_export_rom_tables --check:   game_data 的 618133 个字节与 ROM 相同，没有缺少的地址，点名的句子不缺不多
-dos_export_expansion --check:    18 个文件、2771 行与 DOS 版的文件相同
+dos_export_expansion --check:    18 个文件、2771 行与威力加强版的文件相同
 gba_post_boundary_audit:         总账 open=0、closed=121、total=121；源码 pending 1 个 marker、1 个 owner，全部映射
 gba_strict_verify:               29 个部分分九组运行，全部通过（素材包齐全）
 gba_rom_coverage_audit:          4336 个函数，6044 处数据，8598 个逐块定性的基本块，open=0

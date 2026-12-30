@@ -26,7 +26,7 @@ def strength_o6_2ee4(state: GameState, officer: int, strength: int, wounded_mart
 
 
 def winner_o6_2e22(state: GameState, winner: int, loser: int) -> int:
-    """The message of the winner of a combat of the title, 15.15 of the DOS version; to his child or his parent it may be 15.16 or 15.17."""
+    """The message of the winner of a combat of the title, 15.15 of the Power-Up Kit; to his child or his parent it may be 15.16 or 15.17."""
     key, parent = c.gba_profile_value_080082ac, c._gba_parent_key_080082d0
     if parent(state, loser) == key(state, winner) and rng.chance(30):
         return expansion_data.WINNERS + 1

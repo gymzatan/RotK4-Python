@@ -1010,7 +1010,7 @@ class GameState:
 
     @property
     def expansion(self) -> bool:
-        """The game follows the DOS version where that one has more than the cartridge: bit 0x8000 of the half ``0x02013A82``, of which
+        """The game follows the Power-Up Kit where that one has more than the cartridge: bit 0x8000 of the half ``0x02013A82``, of which
         the cartridge has only the bits 1, 2 and 4."""
         return self.memory[0x02013A83 - EWRAM] & 0x80 != 0
 

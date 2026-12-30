@@ -57,10 +57,11 @@ git diff --stat
 - 每个 ROM 函数在 `game/` 里只有一份函数体，名字以 ROM 地址结尾；改行为时改这一份，不要另写第二份。`gba_*.py` 是工具和回归，不是规则的实现。
 - 改行为前先读 ROM。报文渲染失败时先核 `0x0807732C` 的参数块和种类，不要改句子的字去凑输出。
 - 游戏运行时只读 `game/` 的 `game_data/`、`texts/` 和 `expansion/`。代码里新写的 ROM 地址要登记在 `rom_import.py`（句子写进 `NAMED_TEXTS`，数值表写进 `TABLES`），再运行 `gba_export_rom_tables.py`，否则运行时抛出 `RomDataMissing`。
-- `game_data/` 由 ROM 生成，不入库。提交的文件里不写卡带的数据表和日文文本；改动 `rom_import.py` 以后，玩家下次启动时会被要求重新生成一次。
+- `game_data/` 由 ROM 生成，不入库。提交的文件里不写卡带的数据表和日文文本。玩家只在第一次需要 GBA 文件，生成的资料归玩家，可以自行修改：启动时只看文件是否齐全，不判定过期，也不比较内容。
+  所以 `rom_import.py` 新增表或句子以后，玩家手里的旧资料里没有它们，要在更新说明里请玩家再拖一次 GBA 文件。
 - 状态是 EWRAM 本身（`GameState.memory`）。加一个字段就是在 `structures.py` 的表里加一行「名字、地址、宽度」，并在 `docs/ARCHITECTURE.md` 的字段总表加同一行；
   在提问与回答之间要记住的位置写进 `structures.PROGRESS` 和同一文件的「没有地址的名字」。`gba_strict_verify.py` 比较两者。表里没有的名字写不进状态。
-- DOS 版独有的规则属于增强版模式，写在 `expansion_*.py`，数据写在 `game/expansion/`，不写进带 ROM 地址的函数里：`rule_numbers_audit.py` 逐个比较那些函数里的数。
+- 威力加强版独有的规则属于增强版模式，写在 `expansion_*.py`，数据写在 `game/expansion/`，不写进带 ROM 地址的函数里：`rule_numbers_audit.py` 逐个比较那些函数里的数。
   `GameState.expansion` 为假时行为必须与卡带逐字节相同；依据写在 `docs/EXPANSION.md`，不写进事实源。
 - 模块、类或缓存里不能留游戏的值，`memory_audit.py` 会发现；确实不是游戏的值写进它的 `KEPT`。
 - 显示代码以外的函数留在工作内存里的内容要写在 ROM 写的地方：审计比较 `console_memory.LEFT_OUT` 以外的每个字节。

@@ -1,7 +1,7 @@
 """Where the files of the game stand.
 
 ``game_data`` is made from the player's GBA file by ``rom_import.py`` and is no part of the repository.  ``texts`` (translations and
-our own words) and ``expansion`` (what only the DOS version has) are, and their paths begin at the folder of the game.
+our own words) and ``expansion`` (what only the Power-Up Kit has) are, and their paths begin at the folder of the game.
 """
 
 from __future__ import annotations

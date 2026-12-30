@@ -76,17 +76,10 @@ def _data_module(name: str) -> Any:
 class DataNotMade(FileNotFoundError):
     """There is no ``game_data``, or a part of it is missing."""
 
-    key = "import.needed"
-
-
-class DataOutdated(ValueError):
-    """``game_data`` was made by another ``rom_import.py`` than the one that is here."""
-
-    key = "import.outdated"
-
 
 def _validate_game_data_pack(asset_dir: pathlib.Path) -> None:
-    rom_import, rom_tables, manifest_path = _data_module("rom_import"), _data_module("rom_tables"), asset_dir / "manifest.json"
+    """Every file is there.  What stands in them is not asked: the player may change the data."""
+    rom_tables, manifest_path = _data_module("rom_tables"), asset_dir / "manifest.json"
     if not manifest_path.is_file():
         raise DataNotMade(f"missing game-data manifest: {manifest_path}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -95,11 +88,8 @@ def _validate_game_data_pack(asset_dir: pathlib.Path) -> None:
         raise ValueError(
             f"{manifest_path} is {asset_format!r}; expected {_assets.GBA_CSV_GAME_DATA_FORMAT_ID!r}"
         )
-    if manifest["made_by"] != rom_import.made_by():
-        raise DataOutdated(f"{manifest_path}: the game data were made by another version of the program")
-    entry_paths = {str(entry["path"]) for entry in manifest["entries"]}
     for rel in sorted((*rom_tables.PATHS, *rom_tables.RECORD_PATHS, rom_tables.TERRAIN_PATH)):
-        if rel not in entry_paths or not (asset_dir / rel).is_file():
+        if not (asset_dir / rel).is_file():
             raise DataNotMade(f"required game-data file is missing: {asset_dir / rel}")
 
 
@@ -209,8 +199,8 @@ def _data_ready(rom: pathlib.Path | None) -> bool:
         try:
             _validate_game_data_pack(_assets.default_asset_dir())
             return True
-        except (DataNotMade, DataOutdated) as why:
-            print(_data_module("localization").t(why.key))
+        except DataNotMade:
+            print(_data_module("localization").t("import.needed"))
         rom = _ask_for_rom()
     while rom is not None and not _make_game_data(rom):
         rom = _ask_for_rom()
@@ -227,6 +217,10 @@ def main(argv: list[str] | None = None) -> int:
         if asset_dir == _assets.default_asset_dir() and not _data_ready(args.rom):
             return 2
         _validate_game_data_pack(asset_dir)
+        _data_module("rom_tables").tables()  # a mistake in the files shows before the game begins
+    except _data_module("rom_tables").DataMistake as wrong:
+        print(_data_module("localization").t(wrong.key, **wrong.places))
+        return 2
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"cannot start game: {exc}", file=sys.stderr)
         return 2

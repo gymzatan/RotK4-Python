@@ -277,7 +277,7 @@ def _xu_shu_0807b7bc(state: GameState) -> None:
 def _zhuge_joins_0807c380(state: GameState) -> None:
     """``0x0807C380``: Zhuge Liang leaves his hut and becomes the strategist of city 22.
 
-    He waits in city 16 in the first scenario, and so he does in the first two of the expansion.  The DOS version looks for him in city 23
+    He waits in city 16 in the first scenario, and so he does in the first two of the expansion.  The Power-Up Kit looks for him in city 23
     there and tears the list of city 16.
     """
     zhuge = c._gba_find_profile_key_0800a500(state, _ZHUGE)

@@ -61,9 +61,9 @@ csv_game_data,_read_rows,not path.is_file(),FileNotFoundError(f'missing CSV game
 csv_game_data,load_reference_texts,missing,ValueError(f'reference text row is missing columns: {missing}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
 csv_game_data,load_reference_texts,string_id in out,ValueError(f'duplicate reference text string_id: {string_id}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
 csv_game_data,read_annual_appearance_tables,not 0 <= sid < len(ANNUAL_APPEARANCE_COUNTS),"ValueError(f'annual appearance scenario id must be 0..8, got {sid}')",1,,memory,0x02013505,剧本号由 0x08086D6C 写成 1..6，增强版写成 1..9，此外没有写者
-expansion_data,Expansion.message_bank,not texts,LookupError(f'no message bank {bank}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 DOS 版逐字节核对
-expansion_data,Expansion.message_bank,place != len(texts) - 1,ValueError(f'{MESSAGES_PATH} has no row for the message {bank * _rom_tables.MESSAGES_PER_BANK + len(texts)}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 DOS 版逐字节核对
-expansion_data,_sentence,len(parts) != len(places) + 1,"ValueError(f""the message {row['message']} has {len(places)} values and {len(parts) - 1} places"")",1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 DOS 版逐字节核对
+expansion_data,Expansion.message_bank,not texts,LookupError(f'no message bank {bank}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与威力加强版逐字节核对
+expansion_data,Expansion.message_bank,place != len(texts) - 1,ValueError(f'{MESSAGES_PATH} has no row for the message {bank * _rom_tables.MESSAGES_PER_BANK + len(texts)}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与威力加强版逐字节核对
+expansion_data,_sentence,len(parts) != len(places) + 1,"ValueError(f""the message {row['message']} has {len(places)} values and {len(parts) - 1} places"")",1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与威力加强版逐字节核对
 game_loop,question_of,always,"ValueError(f'0x{stop:08X} asks {branch}, which the log does not know')",1,,argument,,提问表的每个分支都有写法；play_log_audit.py 让每一种提问都经过这里
 inner_calls,code_of,code is None,ValueError(f'{TABLE.name}: {stem}:{name} is no function'),1,,file,,inner_calls.csv 的一行与源码不合时停下：函数、参数或取值方式改了名字；只有审计读这张表
 inner_calls,plans,"len(named) != len(where) or bool(way) != bool(mask) or (not {arg for arg, _dot, _part in named} <= set(known))",ValueError(f'{TABLE.name}: {word} does not take the places {places} of 0x{call[:8]}'),1,,file,,inner_calls.csv 的一行与源码不合时停下：函数、参数或取值方式改了名字；只有审计读这张表
@@ -108,17 +108,18 @@ rom_tables,RomTables.message_bank,entries is None,"RomDataMissing(136339564 + nu
 rom_tables,RomTables.message_bank,place != len(held),ValueError(f'{MESSAGES_PATH} has no row for the message {group * MESSAGES_PER_BANK + len(held)}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
 rom_tables,RomTables.read,off + length > len(part),"RomDataMissing(int(address) - off + len(part), off + length - len(part))",1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
 rom_tables,parse_layout,found is None,ValueError(f'unknown field {word!r} in a table layout'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,record_parts,"except (ValueError, OverflowError, IndexError)","DataMistake('data.mistake', file=relative, line=line, column=names[at], value=''.join(row[at:at + 1]))",1,,file,,玩家可以修改 game_data；读不懂的一栏按文件、行、列说明后离开，不用别的值代替
 rom_tables,row_bytes,at != len(words),ValueError(f'a table row has {len(words)} values where its layout has {at}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
 rom_tables,row_bytes,len(raw) > size,ValueError(f'text {words[at - 1]} is longer than {size} bytes'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+rom_tables,table,except UnicodeDecodeError,"DataMistake('data.not_utf8', file=relative)",1,,file,,玩家用表格软件存成别的编码时说明怎样保存后离开，不猜编码
 rom_tables,table,not path.is_file(),FileNotFoundError(f'missing CSV game-data file: {path}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
 rom_text,RomText.replace,open_places.pop(0) != old,ValueError(f'{str.__str__(self)!r}: a place before {old} is still open'),1,,argument,,显示的每一句都由带来源的 ROM 文字组成；play_log_audit.py 和 branch_cases_audit.py 让全部用例的句子经过这里
 rom_text,name_text,kind not in NAMES,ValueError(f'no kind of name: {kind}'),1,,argument,,显示的每一句都由带来源的 ROM 文字组成；play_log_audit.py 和 branch_cases_audit.py 让全部用例的句子经过这里
 rom_text,signed,"''.join((words for words, _typed in runs)) != text",ValueError(f'the pieces of {str.__str__(text)!r} are {runs!r}'),1,,argument,,一句话的各段合起来必须就是这句话；打字输入的名字由此找到。play_log_audit.py names 与 panel_text_audit.py 让全部句子经过这里
 run_game,_no_rom,source.parent == ROOT,FileNotFoundError(f'{source.name} opens {name}: the game reads game_data/ and no ROM'),1,,file,,运行时只读 game_data，不打开 ROM；有人来开时停下
 run_game,_validate_game_data_pack,asset_format != _assets.GBA_CSV_GAME_DATA_FORMAT_ID,ValueError(f'{manifest_path} is {asset_format!r}; expected {_assets.GBA_CSV_GAME_DATA_FORMAT_ID!r}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
-run_game,_validate_game_data_pack,manifest['made_by'] != rom_import.made_by(),DataOutdated(f'{manifest_path}: the game data were made by another version of the program'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
+run_game,_validate_game_data_pack,not (asset_dir / rel).is_file(),DataNotMade(f'required game-data file is missing: {asset_dir / rel}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
 run_game,_validate_game_data_pack,not manifest_path.is_file(),DataNotMade(f'missing game-data manifest: {manifest_path}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
-run_game,_validate_game_data_pack,rel not in entry_paths or not (asset_dir / rel).is_file(),DataNotMade(f'required game-data file is missing: {asset_dir / rel}'),1,,file,,game_data 的文件缺失或不合布局时停下，不用别的值代替；由导出程序的 --check 与 ROM 逐字节核对
 scenario_data,_copy_scenario_08086d6c,scenario_id not in SCENARIOS and scenario_id not in expansion_data.NEW_SCENARIOS,"ValueError(f'scenario_id must be one of {[*SCENARIOS, *expansion_data.NEW_SCENARIOS]}, got {scenario_id}')",1,,argument,0x08086D6C,标题只给出六个剧本，增强版九个；写错调用时停下
 screen_samples,_codes,not owners,LookupError(f'{module}.py is not loaded'),1,,argument,,只由审计按名称取用例时调用
 screen_samples,samples,always,ValueError(f'no samples of {audit}'),1,,argument,,只由审计按名称取用例时调用

@@ -109,7 +109,7 @@ RNG 或用例的下层边界，但不得混入总账外工作，也不得跳过�
 
 - `game/game_data/` 由每个人自己的 ROM 生成，不手工修改，不提交。
 - `game/texts/` 的 `ui_text.csv`、`game_text.csv`、`people_names.csv` 和 `city_names.csv` 手工修改；`event_texts.csv` 与 `event_messages.csv` 由 `gba_build_event_text_table.py` 写出。
-- `game/expansion/` 的数和繁体列由 `dos_export_expansion.py` 从 DOS 版写出，不手工修改；其余列是我们自己的。
+- `game/expansion/` 的数和繁体列由 `dos_export_expansion.py` 从威力加强版写出，不手工修改；其余列是我们自己的。
 - 改动后运行 `csv_game_data_audit.py`，数据和文档一起提交。
 
 ## 仓库卫生

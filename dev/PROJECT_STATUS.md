@@ -38,7 +38,7 @@
 
 | 区域 | 状态 | 实现 | 不要求精确或仍开放的部分 |
 |---|---|---|---|
-| 数据与启动 | 按 ROM 实现 | 六剧本数据和 ROM 的表由 `rom_import.py` 从玩家的 GBA 文件写进 `game_data/`，`gba_export_rom_tables.py --check` 用另一个解码器与 ROM 逐字节核对；全部模块由 `run_game._install_package_shell` 以唯一的名字载入 | 无 |
+| 数据与启动 | 按 ROM 实现 | 六剧本数据和 ROM 的表由 `rom_import.py` 从玩家的 GBA 文件写进 `game_data/`，`gba_export_rom_tables.py --check` 用另一个解码器与 ROM 逐字节核对；玩家只在第一次需要 GBA 文件，生成的资料可以自行修改，启动时只看文件是否齐全；全部模块由 `run_game._install_package_shell` 以唯一的名字载入 | 无 |
 | 状态结构 | 按 ROM 实现 | 状态就是 EWRAM 的 `0x40000` 字节，城、武将、势力、部队和工作块是它的视图；每个规则单元和存档单元的保存者写在 `docs/ROM_DATA_COVERAGE.csv` 和 `docs/ROM_RAM_WORK.csv` | 无 |
 | 标题、新游戏与登録武将 | 按 ROM 实现 | 标题 `0x08089C3C`、开局 `0x08089820`（`new_game.py`）、登録编辑器 `0x0808458C`（`registered_officers.py`）；一局结束后回到标题，下一局在上一局的内存里开始 | 画面转场 |
 | 城市与人事命令 | 按 ROM 实现 | 命令分派 `0x080AD060` 的人事、内政、商人、訪問、助言和情報，包括拒绝、空名单、中断和月末结算（`commands.py`） | 无 |
@@ -55,7 +55,7 @@
 | 难度 | 按 ROM 实现 | 难度字段由 `0x08070CE4` 读出（通常 `0`、上级 `2`），全部 23 处读取的比较值与作用列在事实源 | 无 |
 | 自动策略比较 | 完成 | 玩的是 `run_game.py` 的新游戏；中断后继续，每局归入一类结局 | 结局写在总账，矩阵本身不入库；策略的胜负不是复刻的判据 |
 
-可选的增强版模式（[`docs/EXPANSION.md`](docs/EXPANSION.md)）不在这张表里：它的内容和规则来自 DOS 版，不是 GBA ROM 的结论，也不属于总账。
+可选的增强版模式（[`docs/EXPANSION.md`](docs/EXPANSION.md)）不在这张表里：它的内容和规则来自威力加强版，不是 GBA ROM 的结论，也不属于总账。
 三个假想剧本、历史事件、继承人之争、水浒武将、列传、宝物说明、武将与城市的修改和标题的单挑决战都已实现，由 `expansion_audit.py` 检查；描画头像和交换头像属于图像，没有做。
 它默认关闭；关闭时的规则就是上表的规则，上表各项的检查都在关闭时运行。
 

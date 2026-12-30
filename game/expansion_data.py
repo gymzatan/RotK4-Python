@@ -1,4 +1,4 @@
-"""The data of the expansion, which only the Chinese DOS version of the game has: the folder ``expansion``, written by ``dos_export_expansion.py``.
+"""The data of the expansion, which only the Power-Up Kit (威力加強版, its Chinese DOS edition) has: the folder ``expansion``, written by ``dos_export_expansion.py``.
 
 The cartridge knows nothing of them, and no rule reads them while the expansion is off. The records of the three scenarios have the
 shape of the cartridge's own, and so have the people; a message is put together with the codes of the cartridge's messages, so that

@@ -513,7 +513,7 @@ class SangokushiGame:
         self._show_command_lines_080b1540({})
 
     def _single_combats_o6_5d18(self) -> None:
-        """The row of the title that only the DOS version has. Its people live in a memory of their own; the word of the random numbers goes on."""
+        """The row of the title that only the Power-Up Kit has. Its people live in a memory of their own; the word of the random numbers goes on."""
         title, self.state = self.state, expansion_duels.hall_o1_0512(self.state)
         try:
             with gba_player_console(self._answer_player_question):
@@ -558,7 +558,7 @@ class SangokushiGame:
     def _new_game_08089c8e(self) -> bool:
         """Row 0 of the title: the pages of a new game and the game itself; False when the player goes back to the title.
 
-        Before the scenario the player says whether the game has what only the DOS version has; the cartridge does not ask this.
+        Before the scenario the player says whether the game has what only the Power-Up Kit has; the cartridge does not ask this.
         """
         expansion = display_menu(t('expansion.title'), [('off', t('expansion.off')), ('on', t('expansion.on'))])
         if expansion == 'back':
