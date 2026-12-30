@@ -13,7 +13,6 @@ game_data/   卡带的资料；由 rom_import.py 从玩家自己的 GBA 文件�
 想修改武将、城市等数值，写法见仓库根目录的 MANUAL.md「修改游戏资料」。
 
 game_data/ 刚生成时，每个数和每句日文都与卡带相同，位于各行或下表所写的地址。
-dev/gba_export_rom_tables.py --check 把每个字节与卡带比较。
 
 game_data/scenarios.csv                  剧本头，0x0821C34C + 0xA4 * 剧本，指针在 0x081F7F48
 game_data/scenarios/scenario_N_cities    43 条记录，每条 0x5C 字节，指针在 0x080F9CC0
@@ -42,8 +41,7 @@ texts/no_python.txt       没有安装 Python 时 play.bat 显示的话
 texts/ 的英文由本项目编写；中文用语依照威力加强版的 DOS 中文版；native.* 各行的日文是卡带的原文，用来找到对应的译文，
 其余日文由本项目编写。
 
-dev/dos_export_expansion.py 从威力加强版的 DOS 文件写出 expansion/，加 --check 时与它比较。数值和 text_cht、name_cht 两栏是
-该版本的原文；text_ja、text_en 两栏、事件族和简体字由本项目编写。
+expansion/ 取自威力加强版的 DOS 文件。数值和 text_cht、name_cht 两栏是该版本的原文；text_ja、text_en 两栏、事件族和简体字由本项目编写。
 
 expansion/scenarios.csv                  剧本 7 至 9 的剧本头，取自 SNDATA.S4
 expansion/scenario_N_cities、_forces、_officers  它们的记录，格式与卡带相同
@@ -74,7 +72,7 @@ game_data/   the data of the cartridge; made by rom_import.py from the player's 
 To change the numbers of officers, cities and so on, see "Changing the game data" in MANUAL.md at the root of the repository.
 
 As it is made, every number and every Japanese text of game_data/ is the cartridge's own and stands at the address that the
-row or the list below names. dev/gba_export_rom_tables.py --check compares each byte with the cartridge.
+row or the list below names.
 
 game_data/scenarios.csv                  headers 0x0821C34C + 0xA4 * scenario, by the pointers at 0x081F7F48
 game_data/scenarios/scenario_N_cities    43 records of 0x5C bytes, by the pointers at 0x080F9CC0
@@ -103,8 +101,8 @@ texts/no_python.txt       what play.bat shows when there is no Python
 The English of texts/ is our own work; the Chinese wording follows the Power-Up Kit in its DOS edition; the Japanese of the rows
 native.* is that of the cartridge, by which the translation of a sentence is found, and the other Japanese is our own.
 
-dev/dos_export_expansion.py writes expansion/ from the DOS files of the Power-Up Kit and, with --check, compares it. The numbers and
-the text_cht and name_cht columns are that version's own; the text_ja and text_en columns, the event families and the
+expansion/ is taken from the DOS files of the Power-Up Kit. The numbers and the text_cht and name_cht columns are
+that version's own; the text_ja and text_en columns, the event families and the
 simplified letters are our own work.
 
 expansion/scenarios.csv                  the headers of the scenarios 7 to 9, from SNDATA.S4
@@ -138,7 +136,6 @@ game_data/   カートリッジのデータ。rom_import.py が利用者自身�
 武将や都市などの数値を変えたいときは、リポジトリの一番上にある MANUAL.md の「ゲームデータの変更」をご覧ください。
 
 作られた時点の game_data/ は、数値も日本語の文章もすべてカートリッジと同じで、各行または次の一覧に書いたアドレスにあります。
-dev/gba_export_rom_tables.py --check が一バイトずつカートリッジと比べます。
 
 game_data/scenarios.csv                  シナリオの見出し。0x0821C34C + 0xA4 * シナリオ、ポインタは 0x081F7F48
 game_data/scenarios/scenario_N_cities    0x5C バイトのレコード 43 件、ポインタは 0x080F9CC0
@@ -167,7 +164,7 @@ texts/no_python.txt       Python がないときに play.bat が表示する文�
 texts/ の英語は本プロジェクトが書いたものです。中国語はパワーアップキットの DOS 中国語版の訳に従っています。native.* の行の日本語は
 カートリッジの原文で、訳文を探すために使います。そのほかの日本語は本プロジェクトが書いたものです。
 
-dev/dos_export_expansion.py はパワーアップキットの DOS 版ファイルから expansion/ を書き出し、--check を付けると比較します。数値と
+expansion/ はパワーアップキットの DOS 版ファイルから取ったものです。数値と
 text_cht、name_cht の列はその版のものです。text_ja と text_en の列、出来事の分類、簡体字は本プロジェクトが書いたものです。
 
 expansion/scenarios.csv                  シナリオ 7 から 9 の見出し（SNDATA.S4）

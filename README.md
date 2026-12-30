@@ -5,7 +5,7 @@
 在自己的电脑上用 Python 玩《三国志 IV》。规则、数值、电脑的决定、历史事件和战争都照 GBA 日版复刻，画面换成文字：游戏打印你应当看到的内容，你输入编号来选择。
 界面有简体中文、繁體中文、日本語和 English。
 
-[玩法说明](MANUAL.md) · [权利说明](DISCLAIMER.md#中文简体) · [开发资料](dev/README.md)
+[玩法说明](MANUAL.md) · [权利说明](DISCLAIMER.md#中文简体)
 
 ## 开始玩
 
@@ -53,7 +53,6 @@ python3 play.py
 | `play.bat`、`play.py` | 启动游戏 |
 | `game/` | 游戏本身、四种语言的文字、增强版的内容 |
 | `saves/` | 你的存档，第一次存档时出现 |
-| `dev/` | 逆向资料、与 ROM 的对照检查和工具；玩游戏不需要，下载的 ZIP 里没有 |
 
 本项目是基于逆向工程的 Python 重写：规则依据对原版程序的逆向分析重新实现，仓库里没有能编译回原版 ROM 的 C 或汇编源码。
 
@@ -66,7 +65,7 @@ python3 play.py
 Play *Romance of the Three Kingdoms IV* on your own computer with Python. The rules, numbers, computer players, events of history and wars are those of the Japanese GBA version.
 Text takes the place of the pictures: the game prints what you should see, and you choose by typing a number. The game speaks Simplified Chinese, Traditional Chinese, Japanese and English.
 
-[How to play](MANUAL.md#english) · [Disclaimer](DISCLAIMER.md#english) · [Development notes](dev/README.md#english)
+[How to play](MANUAL.md#english) · [Disclaimer](DISCLAIMER.md#english)
 
 ### Getting started
 
@@ -114,7 +113,6 @@ There is more in [`MANUAL.md`](MANUAL.md#english).
 | `play.bat`, `play.py` | start the game |
 | `game/` | the game, its texts in four languages, the content of the expanded version |
 | `saves/` | your saved game; appears when you first save |
-| `dev/` | notes on the original program, checks against the ROM and tools; not needed to play and not in the ZIP |
 
 This is a Python rewrite based on reverse engineering: the rules were implemented anew from an analysis of the original program. There is no C or assembly source here that could be built back into the original ROM.
 
@@ -127,7 +125,7 @@ It is an unofficial, non-commercial fan project and has nothing to do with Koei 
 『三國志IV』を自分のパソコンの Python で遊ぶためのプロジェクトです。ルール、数値、コンピュータの判断、歴史イベント、戦争は GBA 版（日本版）を再現しています。
 画面の代わりに文字を使います。見えるはずの内容をゲームが表示し、番号を入力して選びます。表示は簡体字中国語、繁体字中国語、日本語、英語に対応しています。
 
-[遊び方](MANUAL.md#日本語) · [権利について](DISCLAIMER.md#日本語) · [開発資料](dev/README.md#日本語)
+[遊び方](MANUAL.md#日本語) · [権利について](DISCLAIMER.md#日本語)
 
 ### 始め方
 
@@ -175,7 +173,6 @@ python3 play.py --lang ja
 | `play.bat`、`play.py` | ゲームの起動 |
 | `game/` | ゲーム本体、四つの言語の文章、増強版の内容 |
 | `saves/` | セーブデータ。最初にセーブしたときに作られます |
-| `dev/` | 解析資料、ROM との照合、ツール。遊ぶだけなら不要で、ZIP にも入っていません |
 
 このプロジェクトは、リバースエンジニアリングに基づいて Python で書き直したものです。元のプログラムを解析し、その結果に基づいてルールを実装し直しました。元の ROM に戻せる C やアセンブリのソースコードは含まれていません。
 
