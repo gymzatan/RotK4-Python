@@ -5,7 +5,7 @@
 
 ## 仓库与工作树
 
-- GitHub：`https://github.com/gymzatan/RotK-GBA-Decompilation`，分支 `main`。
+- GitHub：`https://github.com/gymzatan/RotK4-Python`，分支 `main`。
 - 唯一工作目录是本仓库的根目录。不要在它的上一级目录或旧 SFC 副本中开发，也不要从那些目录批量复制文件。
 - 工作树里若有未提交的修改，它们都是要保留的工作：不得清理，不得 `reset --hard`、checkout 覆盖或批量还原，也不要先执行 `git pull`。
 - 连续解决一组共享边界后统一提交，不为一个小 helper 反复提交推送。未得到用户明确要求时不要 commit / push。
