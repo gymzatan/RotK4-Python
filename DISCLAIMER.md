@@ -13,9 +13,11 @@ game belong to their respective owners. The names "KOEI" and "Koei Tecmo" are
 used only for identification and do not imply any endorsement.
 
 ### What is in this distribution
-- **Source code** (`*.py`): original work by this project's authors. It
-  reimplements game logic in Python from observed behavior, for study and
-  game-preservation purposes.
+- **Source code** (`*.py`): written in Python by this project's authors. It
+  reimplements the game logic on the basis of reverse engineering the program of
+  the GBA version (for the optional expansion mode, that of the DOS version), for
+  study and game-preservation purposes. It contains no machine code of the
+  original program and cannot be built back into the original ROM.
 - **`game/texts/`**: the words on the screen and translations. The Japanese and
   English wording is this project's own; the Chinese wording follows the official
   Chinese DOS version of the game and, where it does, **remains the property of
@@ -52,8 +54,8 @@ the maintainers; the disputed material will be removed promptly.
 "KOEI / 光荣特库摩"仅用于指代识别，不代表任何形式的认可或合作。
 
 ### 本发行包含内容
-- **源代码**（`*.py`）：本项目作者的原创作品，以 Python 依据观察到的行为重制游戏
-  逻辑，仅用于学习研究与游戏保存。
+- **源代码**（`*.py`）：由本项目作者用 Python 编写，依据对 GBA 版程序的逆向分析（增强版模式依据
+  DOS 版程序）重新实现游戏逻辑，仅用于学习研究与游戏保存。其中不含原版程序的机器码，也不能编译出原版 ROM。
 - **`game/texts/`**：界面文字和译文。日文和英文由本项目编写；中文照官方 DOS 中文版的译法，
   取自该版的部分**权利仍归原权利人所有**。
 - **`game/expansion/`**：DOS 版独有的剧本、人物和句子，写成 CSV 文本。它们**取自原版游戏，

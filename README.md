@@ -66,4 +66,6 @@ The optional expansion of the DOS version comes with this repository; no DOS fil
 | `saves/` | 你的存档，第一次存档时出现 |
 | `dev/` | 逆向资料、与 ROM 的对照检查和工具；玩游戏不需要，下载的 ZIP 里没有 |
 
+本项目是基于逆向工程的 Python 重写：规则依据对原版程序的逆向分析重新实现，仓库里没有能编译回原版 ROM 的 C 或汇编源码。
+
 这是非官方、非商业的爱好者项目，与光荣特库摩游戏公司没有关系。见 [`DISCLAIMER.md`](DISCLAIMER.md)。
