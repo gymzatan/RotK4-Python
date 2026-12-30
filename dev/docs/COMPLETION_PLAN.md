@@ -128,7 +128,7 @@ SFC、GBA、NDS、DOS 等版本是同一游戏。GBA 日版 ROM 是当前取证�
 
 ## 每轮会话的最小动作
 
-1. 读 `AGENTS.md`、总账、本文「当前执行点」、`HANDOFF.md`、`TASKS.md`。
+1. 读 `CONTRIBUTING.md`、总账、本文「当前执行点」、`HANDOFF.md`、`TASKS.md`。
 2. 只做当前阶段的下一个确定差异。
 3. 改行为前先有 ROM 或可复现的运行时证据。
 4. 先跑与改动直接相关的审计，再跑与影响范围相称的回归。

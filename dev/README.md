@@ -43,24 +43,23 @@ ROM 地址、字段、公式、调用链、状态机、命令行为和战争逻�
 
 新协作者或新会话按以下顺序完整阅读，读完之前不要修改行为：
 
-1. [`../AGENTS.md`](../AGENTS.md)：不可违反的工作规则。
-2. 本文：项目入口和文档层级。
-3. [技术事实源](docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md)。
-4. [`PROJECT_STATUS.md`](PROJECT_STATUS.md)：各子系统的完成范围和支撑它的证据。
-5. [`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md)：游戏系统重建的唯一剩余边界总账。
-6. [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md)：执行顺序和当前执行点。
-7. [`TASKS.md`](TASKS.md)：当前迭代和实际验证结果。
-8. [`HANDOFF.md`](HANDOFF.md)：接手步骤和改代码时的约定。
-9. [`CONTRIBUTING.md`](CONTRIBUTING.md)：证据、测试、文档和法律边界。
-10. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)：源码、数据和运行路径。
-11. [`docs/STRATEGY_AND_BATTLE_STATUS.md`](docs/STRATEGY_AND_BATTLE_STATUS.md)：战略回合与战场回合由哪些函数执行，真机战场记录。
-12. [`docs/TESTING.md`](docs/TESTING.md)：验证命令与结果解释。
-13. [`docs/ROM_RESEARCH_GUIDE.md`](docs/ROM_RESEARCH_GUIDE.md)：不分发 ROM 的地址级调查方法。
-14. [`docs/LOGGING_REQUIREMENTS.md`](docs/LOGGING_REQUIREMENTS.md)：玩家可见日志要求。
-15. [`docs/ROM_FREE_GAME_DATA_RUNBOOK.md`](docs/ROM_FREE_GAME_DATA_RUNBOOK.md)：游戏数据的来源、写法、生成和核对。
-16. [`docs/EXPANSION.md`](docs/EXPANSION.md)：可选的增强版模式。
-17. [`docs/ROADMAP.md`](docs/ROADMAP.md)：以后的发布要做的事，即威力加强版的规则和《三国志DS2》。
-18. [`checks/docs/STRATEGY_COMPARISON.md`](checks/docs/STRATEGY_COMPARISON.md)：策略比较的方法和报告字段。
+1. 本文：项目入口和文档层级。
+2. [技术事实源](docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md)。
+3. [`PROJECT_STATUS.md`](PROJECT_STATUS.md)：各子系统的完成范围和支撑它的证据。
+4. [`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md)：游戏系统重建的唯一剩余边界总账。
+5. [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md)：执行顺序和当前执行点。
+6. [`TASKS.md`](TASKS.md)：当前迭代和实际验证结果。
+7. [`HANDOFF.md`](HANDOFF.md)：接手步骤和改代码时的约定。
+8. [`CONTRIBUTING.md`](CONTRIBUTING.md)：证据、测试、文档和法律边界。
+9. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)：源码、数据和运行路径。
+10. [`docs/STRATEGY_AND_BATTLE_STATUS.md`](docs/STRATEGY_AND_BATTLE_STATUS.md)：战略回合与战场回合由哪些函数执行，真机战场记录。
+11. [`docs/TESTING.md`](docs/TESTING.md)：验证命令与结果解释。
+12. [`docs/ROM_RESEARCH_GUIDE.md`](docs/ROM_RESEARCH_GUIDE.md)：不分发 ROM 的地址级调查方法。
+13. [`docs/LOGGING_REQUIREMENTS.md`](docs/LOGGING_REQUIREMENTS.md)：玩家可见日志要求。
+14. [`docs/ROM_FREE_GAME_DATA_RUNBOOK.md`](docs/ROM_FREE_GAME_DATA_RUNBOOK.md)：游戏数据的来源、写法、生成和核对。
+15. [`docs/EXPANSION.md`](docs/EXPANSION.md)：可选的增强版模式。
+16. [`docs/ROADMAP.md`](docs/ROADMAP.md)：以后的发布要做的事，即威力加强版的规则和《三国志DS2》。
+17. [`checks/docs/STRATEGY_COMPARISON.md`](checks/docs/STRATEGY_COMPARISON.md)：策略比较的方法和报告字段。
 
 [`docs/TRACED_FORMULAS.md`](docs/TRACED_FORMULAS.md) 是 SFC 版的公式，只供比较，不是本仓库的规则。
 
@@ -116,24 +115,23 @@ ROM addresses, fields, formulas, call chains, state machines, commands and war f
 
 New contributors read the following in this order, in full, before they change any behavior:
 
-1. [`../AGENTS.md`](../AGENTS.md): the working rules that must not be broken.
-2. This page: the way into the project and the order of its documents.
-3. [The technical reference](docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md).
-4. [`PROJECT_STATUS.md`](PROJECT_STATUS.md): how far each subsystem is complete, and the evidence.
-5. [`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md): the only ledger of what is left to reconstruct.
-6. [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md): the order of the work and where it stands.
-7. [`TASKS.md`](TASKS.md): the current round and the results of the checks that were run.
-8. [`HANDOFF.md`](HANDOFF.md): how to take over, and the conventions for changing the code.
-9. [`CONTRIBUTING.md`](CONTRIBUTING.md): evidence, tests, documents and legal limits.
-10. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): source, data and the way the program runs.
-11. [`docs/STRATEGY_AND_BATTLE_STATUS.md`](docs/STRATEGY_AND_BATTLE_STATUS.md): which functions carry out the turns of strategy and battle, and the battles recorded on the real machine.
-12. [`docs/TESTING.md`](docs/TESTING.md): the commands that check the work and what their results mean.
-13. [`docs/ROM_RESEARCH_GUIDE.md`](docs/ROM_RESEARCH_GUIDE.md): how to examine addresses without passing the ROM on.
-14. [`docs/LOGGING_REQUIREMENTS.md`](docs/LOGGING_REQUIREMENTS.md): what the log for the player must contain.
-15. [`docs/ROM_FREE_GAME_DATA_RUNBOOK.md`](docs/ROM_FREE_GAME_DATA_RUNBOOK.md): where the game data come from, how they are written, made and compared.
-16. [`docs/EXPANSION.md`](docs/EXPANSION.md): the optional expanded version.
-17. [`docs/ROADMAP.md`](docs/ROADMAP.md): what later releases are to bring, the rules of the Power-Up Kit and *Sangokushi DS 2*.
-18. [`checks/docs/STRATEGY_COMPARISON.md`](checks/docs/STRATEGY_COMPARISON.md): the method of the comparison of strategies and the fields of its report.
+1. This page: the way into the project and the order of its documents.
+2. [The technical reference](docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md).
+3. [`PROJECT_STATUS.md`](PROJECT_STATUS.md): how far each subsystem is complete, and the evidence.
+4. [`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md): the only ledger of what is left to reconstruct.
+5. [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md): the order of the work and where it stands.
+6. [`TASKS.md`](TASKS.md): the current round and the results of the checks that were run.
+7. [`HANDOFF.md`](HANDOFF.md): how to take over, and the conventions for changing the code.
+8. [`CONTRIBUTING.md`](CONTRIBUTING.md): evidence, tests, documents and legal limits.
+9. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): source, data and the way the program runs.
+10. [`docs/STRATEGY_AND_BATTLE_STATUS.md`](docs/STRATEGY_AND_BATTLE_STATUS.md): which functions carry out the turns of strategy and battle, and the battles recorded on the real machine.
+11. [`docs/TESTING.md`](docs/TESTING.md): the commands that check the work and what their results mean.
+12. [`docs/ROM_RESEARCH_GUIDE.md`](docs/ROM_RESEARCH_GUIDE.md): how to examine addresses without passing the ROM on.
+13. [`docs/LOGGING_REQUIREMENTS.md`](docs/LOGGING_REQUIREMENTS.md): what the log for the player must contain.
+14. [`docs/ROM_FREE_GAME_DATA_RUNBOOK.md`](docs/ROM_FREE_GAME_DATA_RUNBOOK.md): where the game data come from, how they are written, made and compared.
+15. [`docs/EXPANSION.md`](docs/EXPANSION.md): the optional expanded version.
+16. [`docs/ROADMAP.md`](docs/ROADMAP.md): what later releases are to bring, the rules of the Power-Up Kit and *Sangokushi DS 2*.
+17. [`checks/docs/STRATEGY_COMPARISON.md`](checks/docs/STRATEGY_COMPARISON.md): the method of the comparison of strategies and the fields of its report.
 
 [`docs/TRACED_FORMULAS.md`](docs/TRACED_FORMULAS.md) holds formulas of the SFC version. They are there for comparison only and are not the rules of this repository.
 
@@ -190,24 +188,23 @@ ROM のアドレス、項目、計算式、呼び出しの流れ、状態遷移�
 
 初めて参加する方は、動作を変更する前に、次の順ですべて読んでください。
 
-1. [`../AGENTS.md`](../AGENTS.md)：必ず守る作業規則。
-2. この文書：プロジェクトの入口と文書の構成。
-3. [解析結果の基準となる文書](docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md)。
-4. [`PROJECT_STATUS.md`](PROJECT_STATUS.md)：各部分の完成範囲とその証拠。
-5. [`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md)：再現に残った課題のただ一つの台帳。
-6. [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md)：作業の順序と現在の位置。
-7. [`TASKS.md`](TASKS.md)：現在の作業と、実際に行った検査の結果。
-8. [`HANDOFF.md`](HANDOFF.md)：引き継ぎの手順と、コードを変更するときの約束。
-9. [`CONTRIBUTING.md`](CONTRIBUTING.md)：証拠、テスト、文書、法的な範囲。
-10. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)：ソースコード、データ、実行の流れ。
-11. [`docs/STRATEGY_AND_BATTLE_STATUS.md`](docs/STRATEGY_AND_BATTLE_STATUS.md)：戦略と戦場のターンをどの関数が実行するか、実機での戦闘の記録。
-12. [`docs/TESTING.md`](docs/TESTING.md)：検査のコマンドと結果の見方。
-13. [`docs/ROM_RESEARCH_GUIDE.md`](docs/ROM_RESEARCH_GUIDE.md)：ROM を配布せずにアドレス単位で調べる方法。
-14. [`docs/LOGGING_REQUIREMENTS.md`](docs/LOGGING_REQUIREMENTS.md)：プレイヤーが見る記録に必要な内容。
-15. [`docs/ROM_FREE_GAME_DATA_RUNBOOK.md`](docs/ROM_FREE_GAME_DATA_RUNBOOK.md)：ゲームデータの出所、書き方、生成、照合。
-16. [`docs/EXPANSION.md`](docs/EXPANSION.md)：任意の増強版モード。
-17. [`docs/ROADMAP.md`](docs/ROADMAP.md)：今後のリリースで行うこと。パワーアップキットのルールと『三國志DS2』です。
-18. [`checks/docs/STRATEGY_COMPARISON.md`](checks/docs/STRATEGY_COMPARISON.md)：戦略の比較の方法と報告書の項目。
+1. この文書：プロジェクトの入口と文書の構成。
+2. [解析結果の基準となる文書](docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md)。
+3. [`PROJECT_STATUS.md`](PROJECT_STATUS.md)：各部分の完成範囲とその証拠。
+4. [`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md)：再現に残った課題のただ一つの台帳。
+5. [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md)：作業の順序と現在の位置。
+6. [`TASKS.md`](TASKS.md)：現在の作業と、実際に行った検査の結果。
+7. [`HANDOFF.md`](HANDOFF.md)：引き継ぎの手順と、コードを変更するときの約束。
+8. [`CONTRIBUTING.md`](CONTRIBUTING.md)：証拠、テスト、文書、法的な範囲。
+9. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)：ソースコード、データ、実行の流れ。
+10. [`docs/STRATEGY_AND_BATTLE_STATUS.md`](docs/STRATEGY_AND_BATTLE_STATUS.md)：戦略と戦場のターンをどの関数が実行するか、実機での戦闘の記録。
+11. [`docs/TESTING.md`](docs/TESTING.md)：検査のコマンドと結果の見方。
+12. [`docs/ROM_RESEARCH_GUIDE.md`](docs/ROM_RESEARCH_GUIDE.md)：ROM を配布せずにアドレス単位で調べる方法。
+13. [`docs/LOGGING_REQUIREMENTS.md`](docs/LOGGING_REQUIREMENTS.md)：プレイヤーが見る記録に必要な内容。
+14. [`docs/ROM_FREE_GAME_DATA_RUNBOOK.md`](docs/ROM_FREE_GAME_DATA_RUNBOOK.md)：ゲームデータの出所、書き方、生成、照合。
+15. [`docs/EXPANSION.md`](docs/EXPANSION.md)：任意の増強版モード。
+16. [`docs/ROADMAP.md`](docs/ROADMAP.md)：今後のリリースで行うこと。パワーアップキットのルールと『三國志DS2』です。
+17. [`checks/docs/STRATEGY_COMPARISON.md`](checks/docs/STRATEGY_COMPARISON.md)：戦略の比較の方法と報告書の項目。
 
 [`docs/TRACED_FORMULAS.md`](docs/TRACED_FORMULAS.md) は SFC 版の計算式です。比較のためのもので、このリポジトリのルールではありません。
 

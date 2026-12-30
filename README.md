@@ -53,6 +53,7 @@ python3 play.py
 | `play.bat`、`play.py` | 启动游戏 |
 | `game/` | 游戏本身、四种语言的文字、增强版的内容 |
 | `saves/` | 你的存档，第一次存档时出现 |
+| `dev/` | GBA 版的逆向工具 |
 
 本项目是基于逆向工程的 Python 重写：规则依据对原版程序的逆向分析重新实现，仓库里没有能编译回原版 ROM 的 C 或汇编源码。
 
@@ -113,6 +114,7 @@ There is more in [`MANUAL.md`](MANUAL.md#english).
 | `play.bat`, `play.py` | start the game |
 | `game/` | the game, its texts in four languages, the content of the expanded version |
 | `saves/` | your saved game; appears when you first save |
+| `dev/` | reverse engineering tools for the GBA version |
 
 This is a Python rewrite based on reverse engineering: the rules were implemented anew from an analysis of the original program. There is no C or assembly source here that could be built back into the original ROM.
 
@@ -173,6 +175,7 @@ python3 play.py --lang ja
 | `play.bat`、`play.py` | ゲームの起動 |
 | `game/` | ゲーム本体、四つの言語の文章、増強版の内容 |
 | `saves/` | セーブデータ。最初にセーブしたときに作られます |
+| `dev/` | GBA 版のリバースエンジニアリング用ツール |
 
 このプロジェクトは、リバースエンジニアリングに基づいて Python で書き直したものです。元のプログラムを解析し、その結果に基づいてルールを実装し直しました。元の ROM に戻せる C やアセンブリのソースコードは含まれていません。
 

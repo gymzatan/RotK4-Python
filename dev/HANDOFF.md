@@ -25,14 +25,13 @@ git diff --stat
 
 ## 开始前阅读顺序
 
-1. `../AGENTS.md`
-2. `README.md`
-3. `docs/COMPLETION_PLAN.md` 的「当前执行点」
-4. `docs/REMAINING_BOUNDARIES.md`
-5. `TASKS.md`
-6. `PROJECT_STATUS.md`
-7. `docs/ARCHITECTURE.md`：模块的分工和状态的字段
-8. `docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md`：要改的那条规则所在的一节
+1. `README.md`
+2. `docs/COMPLETION_PLAN.md` 的「当前执行点」
+3. `docs/REMAINING_BOUNDARIES.md`
+4. `TASKS.md`
+5. `PROJECT_STATUS.md`
+6. `docs/ARCHITECTURE.md`：模块的分工和状态的字段
+7. `docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md`：要改的那条规则所在的一节
 
 事实源与实现冲突时，以 ROM 证据修正事实源，不保留过时说法。
 总账已勾选的范围不重查、不重开，例如战场电脑的根优先级 `0x08022FA8`、接触之前的五个移动函数、路线、委任电脑的收尾、决战的续行，以及 24 份已相符的真机战斗记录；
