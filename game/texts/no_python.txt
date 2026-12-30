@@ -1,13 +1,17 @@
 
 没有找到 Python 3.11 或更新的版本。
 
-  1. 打开 https://www.python.org/downloads/ ，下载并安装 Python。
-  2. 安装时请勾选 "Add python.exe to PATH"。
-  3. 装好以后，再运行一次 play.bat。
+  1. 打开 https://www.python.org/downloads/ ，下载并安装 Python。Linux 也可以用系统的软件包管理器安装。
+  2. 在 Windows 上安装时，请勾选 "Add python.exe to PATH"。
+  3. 装好以后，再启动一次游戏。
 
 不需要安装任何其他软件或 Python 包。
 
 Python 3.11 or newer was not found.
-Install it from https://www.python.org/downloads/ , tick "Add python.exe to PATH", and run play.bat again.
-Nothing else has to be installed.
+Install it from https://www.python.org/downloads/ (on Linux the package manager will do as well) and start the game again.
+On Windows, tick "Add python.exe to PATH" while installing. Nothing else has to be installed.
+
+Python 3.11 以降が見つかりません。
+https://www.python.org/downloads/ からインストールし（Linux ではパッケージマネージャーでも構いません）、もう一度ゲームを起動してください。
+Windows ではインストール時に "Add python.exe to PATH" にチェックを入れてください。ほかに必要なものはありません。
 

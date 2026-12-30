@@ -145,11 +145,9 @@ def battle_numbers_080375e4(
     """The numbers that ``0x080375E4`` and ``0x08037330`` draw over the units or the gate, as one line; the wait is the caller's.
 
     ``numbers`` holds (officer, men): the lost men (mode 0), with ``left`` the men left, shown in hundreds (mode 1).
-    A unit is named by its mark on the map; ``picture`` is the word for the picture before the number: a pitfall, or the kind of an
+    ``battle_units.unit_name`` names the units; ``picture`` is the word for the picture before the number: a pitfall, or the kind of an
     attack (``0x0803BC54`` 一斉, ``0x0803C3C8`` 弓矢 and with a third argument of 1 火矢, ``0x0803BE38`` 突撃, ``0x0802B464`` 発石);
     an attack without one is the usual blow ``0x0803BA50``.
-    The command line prints the map only with an order of a player, so in a battle without one the kind of the unit
-    stands behind its mark. The ROM shows such a battle on the map when ``戦争`` is set to ``見る`` (``0x0801903C``).
     """
     from . import battle_units
 
@@ -157,16 +155,11 @@ def battle_numbers_080375e4(
         x, y = cell_0805a780(state, 0xFFFF)
         if x > 19 or y > 10:  # a number over a cell beside the map is not on the screen
             numbers, attack = tuple(row for row in numbers if row[0] != 0xFFFF), None
-    watched = not any(battle_records.cached_human_080401f4(state, mode) for mode in range(6))
-    marks = battle_units.unit_marks(state)
 
     def named(officer_id: int) -> str:
         if officer_id == 0xFFFF:  # nobody stands there: the number is over the cell of the record 0xFFFF
             return '({},{})'.format(*cell_0805a780(state, officer_id))
-        if officer_id not in marks:  # he stands on a cell and in no ring
-            return commands._gba_visit_officer_name(state, officer_id)
-        kind = battle_init.GBA_BATTLE_UNIT_NAMES[battle_records.kind_0805ba08(state, officer_id)]
-        return f'{marks[officer_id]} {kind}' if watched else marks[officer_id]
+        return battle_units.unit_name(state, officer_id)
 
     def row(form: str) -> str:
         return join_texts('  ', (form_text(form) % (named(who), men // 100 if left else men) for who, men in numbers))

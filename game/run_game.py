@@ -30,7 +30,7 @@ GAME_FILES = frozenset((
     "army_editor", "commands", "expansion_combat", "expansion_duels", "expansion_editing", "expansion_events", "expansion_people", "game_loop", "month_events",
     "new_game", "play_log", "registered_officers", "roving", "schemes", "system_menu", "war_command",
 ))
-UI_FILES = frozenset(("display",))
+UI_FILES = frozenset(("country_map", "display"))
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -188,7 +188,10 @@ def _ask_for_rom() -> pathlib.Path | None:
         print()
         typed = ""
     if os.name != "nt":  # there a terminal writes a dragged file with the signs of the shell
-        typed = " ".join(shlex.split(typed))
+        try:
+            typed = " ".join(shlex.split(typed))
+        except ValueError:  # typed by hand: a single ' is part of the name
+            pass
     typed = typed.strip('"')
     return pathlib.Path(typed) if typed else None
 

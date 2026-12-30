@@ -45,8 +45,9 @@
 可选的增强版模式（[`docs/EXPANSION.md`](docs/EXPANSION.md)）按用户的要求做成：威力加强版有、GBA 版没有的内容，在开新游戏选剧本之前询问，默认关闭。
 它不属于总账；没有余下的任务。描画头像和交换头像属于图像，不做。
 
-玩家的启动方式也按用户的要求做成：把自己的 GBA 文件拖到根目录的 `play.bat` 上，`game/rom_import.py` 在本机生成 `game/game_data/`，然后直接开局；以后双击 `play.bat` 即可，不再需要 GBA 文件。生成的资料归玩家，可以自行修改：启动时只看文件是否齐全，填错的一栏按文件、行、列说明。
+玩家的启动方式也按用户的要求做成：在 Windows 上把自己的 GBA 文件拖到根目录的 `play.bat` 上，在 macOS 和 Linux 上运行 `play.sh`；`game/rom_import.py` 在本机生成 `game/game_data/`，然后直接开局；以后只需双击 `play.bat` 或运行 `play.sh`，不再需要 GBA 文件。生成的资料归玩家，可以自行修改：启动时只看文件是否齐全，填错的一栏按文件、行、列说明。
 在含空格和中文的文件夹里实测：拖入一次、删去 GBA 文件后双击照常开局；改过的能力在旧存档和新局里生效，改过的剧本数值在新局里生效；另一套资料用 `--asset-dir` 启动正常。
+主菜单的 `地图` 用文字画出全国地图，战报写主将的名字和他的标记；付侦察费之前，敌军只写军名。
 只需要 Python，不需要威力加强版的文件和任何 Python 包。游戏在 `game/`，开发资料都在 `dev/`，GitHub 的 ZIP 不含 `dev/`。由 ROM 生成的数据不进仓库。没有余下的任务。
 
 `README.md`、`MANUAL.md`、`DISCLAIMER.md`、`game/README.txt` 和 `dev/README.md` 各有中文、英文、日文三段。四份 Markdown 的链接都有效；后两份三段里的链接、步骤、地址和文件名逐项核对一致。英文和日文没有请母语者审读。
@@ -85,14 +86,14 @@ battle_gameplay_audit:           OK，104 项；夹具都建在一块内存上
 battle_rom_cases_audit:          520 项通过，0 项失败；每项比较整个工作内存
 war_launch_matrix_audit:         OK，checked=210
 war_flow_ui_audit:               OK，四种语言和 12 项输入
-player_text_source_audit:        OK，代码要求的 117 个键与 `ui_text.csv` 一一对应
+player_text_source_audit:        OK，代码要求的 128 个键与 `ui_text.csv` 一一对应
 level_pairs_audit:               OK，23 处读取，41 对，42 项通过
 key_waits_audit:                 OK，42 处等待，95 个按键战斗用例，5 次 START 探询，21 张长名单，7040 个取样
 life_cases_audit:                OK，241 例，2600303 次抽数，10045 次提问；每个月末和回合比较整个工作内存
 rule_sweep_audit:                OK，983 个规则函数，9699 次调用
-rule_numbers_audit:              OK，2604 个规则函数的数与 3603 个 ROM 函数的数比较
+rule_numbers_audit:              OK，2606 个规则函数，22589 个数和调用按 ROM 代码的次序比较
 player_months_audit:             OK，104 个月，1850052 次抽数，19954 次提问
-panel_text_audit:                OK，58 种面板与内政的城标，107 个状态，35866 个字段，4 种语言；画面 127 行、声音 27 行，283 个用例
+panel_text_audit:                OK，58 种面板与内政的城标，107 个状态，35869 个字段，4 种语言；画面 127 行、声音 27 行，283 个用例
 branch_cases_audit:              OK，1711 例，5064 个基本块，397 个界值标记；每次提问和结束时整个工作内存相同，每个句子有四种语言
 long_game_audit --months 3:      OK，12 局
 long_game_audit --months 0:      OK：通常・史実 189 年 600 月、194 年 600 月、201 年 600 月、208 年 470 月（统一）、221 年 211 月（统一）、235 年 253 月（统一）；上級・仮想 189 年 120 月、194 年 120 月、201 年 120 月、208 年 73 月（统一）、221 年 120 月、235 年 120 月；共 3407 个月、8797229 次抽数
@@ -108,7 +109,7 @@ play_log_audit:                  OK，1347 个文字、1332 条消息；四局�
 recorded_games_audit --all:      OK，118 局，2725 个月，428 场战斗，19 次存档，13 次读档，186094 次提问，24685 个句子，18580938 次抽数；每次提问比较整个工作内存
 scenario_reach_audit:            OK，630 行；剧本的格中 2688 格由对局走到，957 格能到达，135 格不能
 memory_audit --long:             OK，24 局各玩两遍（增强版第 8、9 剧本 6 局），48575 次提问（战斗中 2026 次），每次都只由内存重建，没有差别
-open_surface_audit:              OK，3248 个函数，129 处停止（等待回答 119，交给下一段 5，写明的停点 3，ROM 不返回 1，ROM 自己停住 1），53 处判断，22 个带 pending 字样的函数，143 处拒绝，8 处 `except`；没有开放的停点
+open_surface_audit:              OK，3253 个函数，129 处停止（等待回答 119，交给下一段 5，写明的停点 3，ROM 不返回 1，ROM 自己停住 1），53 处判断，22 个带 pending 字样的函数，144 处拒绝，11 处 `except`；没有开放的停点
 expansion_audit:                 OK，32 个部分
 ```
 
@@ -139,7 +140,7 @@ gba_quality_corpus:              141 个条目，118 个 ROM 数据的哈希
 gba_performance_regression:      时间预算内
 gba_manual_parity_regression:    手册对照的 6 张表
 gba_package_manifest_regression: 48 个脚本
-gba_source_entrypoint_regression: 142 个文件可编译，110 次导入，44 个脚本在没有 ROM 时、72 个脚本在没有 game_data 时以命名的结果结束
+gba_source_entrypoint_regression: 143 个文件可编译，111 次导入，44 个脚本在没有 ROM 时、72 个脚本在没有 game_data 时以命名的结果结束
 gba_level_rom_audit:             难度的读取 23 处、写入 1 处、事实源 23 行
 gba_annual_event_rom_audit, gba_monthly_special_event_rom_audit, gba_monthly_target_planner_trace_audit, gba_rom_integrity: OK
 gba_asset_full_audit:            素材包 41068 个文件
@@ -154,7 +155,7 @@ gba_war_editor_emulator_diff:    本机的 122 行记录分成 6 段，4 段相�
 ```
 
 下载的 ZIP（没有 `dev/`）解压到带空格的中文路径以后，用 `play.bat` 试过：双击、把 GBA 文件拖到 `play.bat` 上、拖进窗口、再次双击、`--lang en`，以及没有 Python、压缩包、改过的映像、别的游戏和文件夹，
-都说明了原因或直接开局。用 Python 3.11 从标题开始随意作答玩五局（两局原版、三局增强版，四种语言），没有停止。
+都说明了原因或直接开局。`play.sh` 在 Windows 的 Git Bash 里试过同样的情形；没有在 macOS 和 Linux 上运行过。用 Python 3.11 从标题开始随意作答玩五局（两局原版、三局增强版，四种语言），没有停止。
 
 干净 clone：
 

@@ -181,7 +181,7 @@ class GbaPackageManifestRegressionReport:
 
 
 # What a commit may hold, and the folders that a text names as an example only.
-REPOSITORY_SUFFIXES = (".bat", ".csv", ".json", ".jsonl", ".lua", ".md", ".py", ".txt")
+REPOSITORY_SUFFIXES = (".bat", ".csv", ".json", ".jsonl", ".lua", ".md", ".py", ".sh", ".txt")
 REPOSITORY_NAMES = (".gitattributes", ".gitignore")
 MADE_UP_FOLDERS = ("Somewhere", "存档")
 _PRIVATE = (

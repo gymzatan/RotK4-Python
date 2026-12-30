@@ -72,8 +72,8 @@ EXPECTED_SOURCE_ENTRYPOINT_HASHES: dict[str, tuple[int, str]] = {
     'source_bare_entrypoint_matrix_json': (6586, 'fba7cef904526fc0cc9646602fac09d619d3c6df3b2ad1e07d4f83acb55e8244'),
     'source_entrypoint_matrix_json': (4008, 'a9564b661deb1e442692aa7eff031692449b3a62041c0177a39acf2c823fd0b8'),
     'source_flat_import_matrix_json': (3465, '40c1d79763cb34889f1fb28a26d70e7e17feaacd659f2ea0ee0d1b459c2f92c0'),
-    'source_package_import_matrix_json': (6700, 'f923aafc0dbea4967fcd77a5fe3beaeefc2343f94a1404c6ec79b56c04c7e184'),
-    'source_py_compile_matrix_json': (10778, '4919df75644f734fb1b1b24152891c0299826113e5c8d8e5ab333d204d212582'),
+    'source_package_import_matrix_json': (6802, 'fa20b43d529c74daf99936de4530165c3fa68e745e04f04e66b1e2b3f4bd89e3'),
+    'source_py_compile_matrix_json': (10846, '7218750c311fbbe90c3cd224ec857a22202955201707ac1c605cb08443d7e473'),
 }
 
 

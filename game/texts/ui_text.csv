@@ -24,6 +24,7 @@ message.language_changed,语言已切换。,語言已切換。,言語を切り�
 menu.back,返回,返回,戻る,Back
 menu.choice_prompt,请选择,請選擇,選択してください,Select
 menu.invalid_choice,无效选择，请重新输入,無效選擇，請重新輸入,無効な選択です。もう一度入力してください,Invalid choice. Please try again.
+map.legend,城名前的数字用来选城；[ ] 里写着城和它的君主，没有 [ ] 的是空白地；* 是自己的城,城名前的數字用來選城；[ ] 裡寫著城和它的君主，沒有 [ ] 的是空白地；* 是自己的城,都市の前の数字で選択。[ ] は都市と君主、[ ] のない都市は空白地、* は自分の都市です,Type the number of a city. [ ] holds a city and its ruler; a city without [ ] has none; * marks your own.
 common.press_enter,按回车继续...,按 Enter 繼續...,Enterキーを押してください...,Press Enter to continue...
 message.interrupted,游戏被中断。,遊戲被中斷。,ゲームを中断しました。,Game interrupted.
 message.input_ended,输入结束。,輸入結束。,入力が終了しました。,Input ended.
@@ -4196,6 +4197,9 @@ native.4669,本国的%s正处于长期作战中,本國的%s正處於長期作戰
 native.4670,带去多少%s？,帶去多少%s？,持っていく%sの数は？,How many %s shall the army take along?
 native.4671,没有可上阵的武将,沒有可上陣的武將,出陣できる武将がおりません,There is no officer who could march out.
 native.4672,%s主公……病倒了,%s主公……病倒了,%s様が… 病に倒れました,Lord %s... has fallen ill.
+native.4673,%s军(%s),%s軍(%s),%s軍(%s),%s's army (%s)
+native.4674,守军(%s),守軍(%s),守軍(%s),Defender (%s)
+native.4675,攻军(%s),攻軍(%s),攻軍(%s),Attacker (%s)
 list.separator,、,、,、,", "
 log.begin,开始游戏：{scenario}　君主 {rulers}　方式 {mode}　难度 {level},開始遊戲：{scenario}　君主 {rulers}　方式 {mode}　難度 {level},ゲーム開始：{scenario}　君主 {rulers}　モード {mode}　レベル {level},"Game begins: {scenario}, ruler {rulers}, mode {mode}, level {level}"
 log.nobody,无人,無人,なし,nobody

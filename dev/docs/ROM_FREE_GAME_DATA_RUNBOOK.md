@@ -12,7 +12,7 @@
 
 ## 由 GBA 文件生成
 
-玩家把 GBA 文件拖到 `play.bat` 上，或者运行：
+玩家把 GBA 文件拖到 `play.bat` 上，在 macOS 和 Linux 上写在 `sh play.sh` 后面，或者运行：
 
 ```powershell
 python play.py "D:\Somewhere\Sangokushi (Japan).gba"

@@ -2,6 +2,7 @@
 
 import os
 import sys
+from typing import Sequence
 
 from ..data.localization import rom_line, rom_text, t
 
@@ -33,11 +34,11 @@ def print_separator(char: str = '-', width: int = 60):
 # ============================================================
 
 
-def display_menu(title: str, options: list[tuple[str, str]], show_back: bool = True, header: str = '', sort: str = '') -> str:
+def display_menu(title: str, options: list[tuple[str, str]], show_back: bool = True, header: str = '', sort: str = '', picture: Sequence[str] = ()) -> str:
     """Display a numbered menu and get user choice.
 
     options: list of (key, display_text) tuples; header: the names of the columns, when the texts are a table;
-    sort: the name of the key s, which sorts the table.
+    sort: the name of the key s, which sorts the table; picture: lines in which the options stand with their numbers, in the place of the list.
     Returns the selected key, or 'sort'.
     """
     print()
@@ -47,8 +48,8 @@ def display_menu(title: str, options: list[tuple[str, str]], show_back: bool = T
     if header:
         print(f"      {header}")
 
-    for i, (key, text) in enumerate(options, 1):
-        print(f"  {i:>2}. {text}" if header else f"  {i}. {text}")
+    for line in picture or [f"{i:>2}. {text}" if header else f"{i}. {text}" for i, (_key, text) in enumerate(options, 1)]:
+        print(f"  {line}".rstrip() if picture else f"  {line}")
 
     if show_back:
         print(f"  0. {t('menu.back')}")

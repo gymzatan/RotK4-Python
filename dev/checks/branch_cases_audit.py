@@ -299,8 +299,8 @@ BLOW = re.compile(r"(?:(\S+)：)?(?:\S+ )?\S+ が (?:\S+ )?\S+ を攻撃  .*")  
 # What the command line prints beside the sentences, without blanks: the pictures, panels and lists that the ROM draws there, by the function that draws them.
 # A line beyond ``told`` that is none of these is a sentence that the ROM does not say.
 _KIND = r"(?:歩兵|騎兵|弩兵|強弩|連弩|衝車|発石車?)"
-_UNIT = rf"(?:[AD]\d+{_KIND}?|\(\d+,\d+\))"  # the cell stands for the record 0xFFFF, where nobody is
 _NAME = r"[^\d：]{1,5}"
+_UNIT = rf"(?:{_NAME}\([AD]\d+\){_KIND}?|\(\d+,\d+\))"  # the cell stands for the record 0xFFFF, where nobody is
 _ARMS = r"弩\d+強弩\d+連弩\d+(?:軍馬\d+)?衝車\d+発石車?\d+"
 BESIDE = re.compile("|".join({
     "080375E4": rf"(?:\w\w\w?：)?(?:{_UNIT}が(?:{_UNIT}を|城門を)攻撃)?(?:(?:兵の損失|残りの兵（百人）)(?:{_UNIT}-?\d+)+|城門の(?:損傷|耐久)\d+)",

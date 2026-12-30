@@ -14,7 +14,7 @@
 
 ```text
 .
-|-- play.bat, play.py（玩家的入口：拖入 GBA 文件，或直接启动）
+|-- play.bat, play.sh, play.py（玩家的入口：Windows 用 play.bat，macOS 和 Linux 用 play.sh，两者都找到 Python 再交给 play.py；第一次给 GBA 文件，以后直接启动）
 |-- README.md, MANUAL.md, DISCLAIMER.md（给玩家看的；这三份和 game/README.txt、dev/README.md 各有中文、英文、日文三段，内容相同，改一段就要改另外两段）
 |-- game/（游戏本身）
 |   |-- run_game.py
@@ -30,7 +30,7 @@
 |   |-- roving.py, month_events.py
 |   |-- expansion_*.py（增强版模式）
 |   |-- structures.py（内存和它的视图）, scenario_data.py
-|   |-- rom_text.py, play_log.py
+|   |-- rom_text.py, play_log.py, display.py, country_map.py
 |   |-- texts/（界面文字、译文、译名和事件表）
 |   |-- expansion/（增强版的数据，来自威力加强版）
 |   `-- game_data/（本机生成，不在仓库里）
@@ -139,7 +139,8 @@ play.py -> game/run_game.py
 ### 其余的小模块
 
 - `assets.py`：`game_data/` 在哪里：环境变量 `ROTK4_ASSET_DIR` 所指的目录，没有时是 `game/` 里的那一份。
-- `display.py`：终端上的标题行、菜单、是与否和消息。
+- `display.py`：终端上的标题行、菜单、是与否和消息；菜单可以由一张图代替编号清单，编号写在图里。
+- `country_map.py`：主菜单「地図」`0x080190DC` 的全国地图，100 列、28 行：43 座城按 `0x0821C724` 的坐标（`+0x1A` 东西、`+0x1B` 南北）摆放，相碰的标签挪到最近的空位。
 - `recorded_games.py`：整局记录的三张表 `recorded_games*.csv`；只供各审计和写表的 `gba_build_recorded_games.py` 使用。
 - `strategy_comparison.py`：逐主角、逐难度、逐模式地玩完整局并比较策略；用法见 [`STRATEGY_COMPARISON.md`](../checks/docs/STRATEGY_COMPARISON.md)。
 - `csv_game_data.py`：读 `texts/` 的译名、译文和事件表，与 `game_data/` 的日文合起来，交出武将、城市的名字和译文。
@@ -222,7 +223,7 @@ play.py -> game/run_game.py
 | `battle_opening.py` | `0x0804AA38`、`0x0804A894`、`0x0804BAC4` | 布阵、落穴、柴草、探索、攻城兵器、入城、出陣 | `battle_scene`；`battle_loop`（入城）；`battle_player`（出陣） | `army_editor`、`battle_player.ask_cell_080bc7cc` |
 | `battle_player.py` | `0x0804C8CC`、`0x0804C3FC`、`0x0803090C` | 人类一方的回合：选部队、菜单、逐格移动、情報、委任、終了 | `battle_loop` 外层循环；返回 0 时由电脑 runner `0x08023780` 走委任的部队 | `battle_orders`、`battle_ending`、`battle_opening` |
 | `battle_orders.py` | `0x0802C85C`、`0x0802B3B8`、`0x0802BF6C`、`0x08056C84` 等 | 对敌菜单、一騎、城門、消火、寝返り、説得、挑発、修理、九种计略 | `battle_player`；`battle_loop`、`battle_contact` 的电脑一方 | `battle_contact`、`battle_units`、`battle_ending` |
-| `battle_units.py` | `0x0805E788`、`0x0805F198`、`0x0805DAC4` | 部队被擒或战死、兵与粮的去向、继任 | `battle_loop`、`battle_orders`、`commands` | `battle_ending` |
+| `battle_units.py` | `0x0805E788`、`0x0805F198`、`0x0805DAC4` | 部队被擒或战死、兵与粮的去向、继任；部队在地图上的标记 `unit_marks` 和在战报里的称呼 `unit_name` | `battle_loop`、`battle_orders`、`commands` | `battle_ending` |
 | `battle_ending.py` | `0x08058EE8`、`0x0805A528`、`0x0804D124`、`0x080506E4`、`0x0804CE8C`、`0x0804CEB4` | 退却、停戦、攻城判定、破门后的決戦与代表战、结果句、无结果 | `battle_loop`、`battle_player`、`battle_units`、`battle_orders`、`commands` | `battle_contact`、`battle_move` |
 
 ### 审计模块
@@ -266,7 +267,7 @@ play.py -> game/run_game.py
 
 - `scenarios.csv`：六个剧本头。
 - `scenarios/`：逐剧本 city、force、officer 的 ROM 记录。
-- `static_cities.csv`：城市的名字、相邻城和坐标。
+- `static_cities.csv`：城市的名字、相邻城和坐标；坐标也用来画全国地图。
 - `profiles.csv`：462 份武将资料。
 - `battle_terrain_layers.csv`：战场地图 layer。
 - `rom_tables/`：规则按 ROM 地址读取的句子、指针、数值表、消息 bank 和战场背景的格子编号。

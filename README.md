@@ -1,5 +1,8 @@
 # 三国志 IV · 命令行版
 
+**Romance of the Three Kingdoms IV · CLI Edition**<br>
+**三國志IV · コマンドライン版**
+
 [中文](#开始玩) · [English](#english) · [日本語](#日本語)
 
 在自己的电脑上用 Python 玩《三国志 IV》。规则、数值、电脑的决定、历史事件和战争都照 GBA 日版复刻，画面换成文字：游戏打印你应当看到的内容，你输入编号来选择。
@@ -22,12 +25,16 @@ Windows 上三步：
 
 也可以先双击 `play.bat`，再把 GBA 文件拖进窗口，按回车。GBA 文件只被读取，不会被改动，也不会上传到任何地方。
 
-macOS 和 Linux 在终端里运行，第一次写上 GBA 文件的位置，以后不写：
+macOS 和 Linux 上用 `play.sh`：
 
-```sh
-python3 play.py "/path/to/Sangokushi (Japan).gba"
-python3 play.py
-```
+1. 同样下载 ZIP，解压。
+2. 打开终端，输入 `sh` 和一个空格，把 `play.sh` 拖进窗口，再把 GBA 文件拖进去，按回车。拖文件等于写上它的位置，自己写也一样：
+
+   ```sh
+   sh play.sh "/path/to/Sangokushi (Japan).gba"
+   ```
+
+3. 以后只写 `sh play.sh`，不再需要 GBA 文件。
 
 ## 常见问题
 
@@ -35,11 +42,11 @@ python3 play.py
 
 **存档在哪里？** 在 `saves/sangokushi4.sav`，与原卡带的存档格式完全相同，模拟器导出的 64 KiB 存档可以放在这里接着玩，反过来也一样。
 
-**怎么更新？** 下载新的 ZIP，把旧文件夹里的 `saves` 和 `game/game_data` 搬过去，照样双击 `play.bat`。只有更新说明要求时才需要再拖一次 GBA 文件。
+**怎么更新？** 下载新的 ZIP，把旧文件夹里的 `saves` 和 `game/game_data` 搬过去，照样启动。只有更新说明要求时才需要再拖一次 GBA 文件。
 
-**可以自己改武将和城市的数值吗？** 可以。资料都是 CSV 文本，用表格软件或记事本改好，再双击 `play.bat` 就生效。写法见[修改游戏资料](MANUAL.md#修改游戏资料)。
+**可以自己改武将和城市的数值吗？** 可以。资料都是 CSV 文本，用表格软件或记事本改好，再启动游戏就生效。写法见[修改游戏资料](MANUAL.md#修改游戏资料)。
 
-**怎么换语言？** 主菜单里有「语言」；也可以这样启动：`play.bat --lang cht`（`chs`、`cht`、`ja`、`en`）。
+**怎么换语言？** 主菜单里有「语言」；也可以这样启动：`play.bat --lang cht` 或 `sh play.sh --lang cht`（`chs`、`cht`、`ja`、`en`）。
 
 **增强版模式是什么？** 开新游戏时会先问要不要开启。开启后加上威力加强版（Power-Up Kit）独有的内容：三个假想剧本、历史事件、水浒武将、武将列传等。
 这些内容已经附在本仓库里，不需要威力加强版的文件。默认关闭，关闭时与 GBA 版相同。
@@ -50,7 +57,7 @@ python3 play.py
 
 | 位置 | 内容 |
 |---|---|
-| `play.bat`、`play.py` | 启动游戏 |
+| `play.bat`、`play.sh`、`play.py` | 启动游戏：Windows 用 `play.bat`，macOS 和 Linux 用 `play.sh` |
 | `game/` | 游戏本身、四种语言的文字、增强版的内容 |
 | `saves/` | 你的存档，第一次存档时出现 |
 | `dev/` | GBA 版的逆向工具 |
@@ -83,12 +90,16 @@ On Windows:
 
 You can also double-click `play.bat` first, drag the GBA file into the window and press Enter. The GBA file is only read. It is never changed and never uploaded.
 
-On macOS and Linux, name the GBA file the first time and leave it out afterwards:
+On macOS and Linux, use `play.sh`:
 
-```sh
-python3 play.py "/path/to/Sangokushi (Japan).gba" --lang en
-python3 play.py --lang en
-```
+1. Download the ZIP and unpack it in the same way.
+2. Open a terminal, type `sh` and a space, drag `play.sh` into the window, then the GBA file, and press Enter. Dragging a file writes its path; you can also type it:
+
+   ```sh
+   sh play.sh "/path/to/Sangokushi (Japan).gba" --lang en
+   ```
+
+3. From then on `sh play.sh --lang en` is enough; the GBA file is not needed any more.
 
 ### Questions
 
@@ -96,11 +107,11 @@ python3 play.py --lang en
 
 **Where is my saved game?** In `saves/sangokushi4.sav`. The format is exactly that of the cartridge: a 64 KiB save from an emulator goes on here, and the other way round.
 
-**How do I update?** Download the new ZIP, move the folders `saves` and `game/game_data` over from the old one, and double-click `play.bat` as before. Drop the GBA file again only if the notes of the update ask for it.
+**How do I update?** Download the new ZIP, move the folders `saves` and `game/game_data` over from the old one, and start the game as before. Drop the GBA file again only if the notes of the update ask for it.
 
-**May I change the officers and cities?** Yes. The data are CSV text. Change them with a spreadsheet program or an editor and double-click `play.bat`. See [Changing the game data](MANUAL.md#changing-the-game-data).
+**May I change the officers and cities?** Yes. The data are CSV text. Change them with a spreadsheet program or an editor and start the game again. See [Changing the game data](MANUAL.md#changing-the-game-data).
 
-**How do I start in English?** The program does not remember the language. Start it with `play.bat --lang en` (`chs`, `cht`, `ja`, `en`), for example from a shortcut, or choose the language in the main menu each time.
+**How do I start in English?** The program does not remember the language. Start it with `play.bat --lang en` or `sh play.sh --lang en` (`chs`, `cht`, `ja`, `en`), for example from a shortcut, or choose the language in the main menu each time.
 
 **What is the expanded version?** A new game first asks whether to play it. It adds what only the Power-Up Kit has: three imagined scenarios, events of history, the people of Water Margin, the lives of the officers and more.
 All of it comes with this repository; no files of the kit are needed. It is off unless you choose it, and then the game is the same as the GBA version.
@@ -111,7 +122,7 @@ There is more in [`MANUAL.md`](MANUAL.md#english).
 
 | Place | Contents |
 |---|---|
-| `play.bat`, `play.py` | start the game |
+| `play.bat`, `play.sh`, `play.py` | start the game: `play.bat` on Windows, `play.sh` on macOS and Linux |
 | `game/` | the game, its texts in four languages, the content of the expanded version |
 | `saves/` | your saved game; appears when you first save |
 | `dev/` | reverse engineering tools for the GBA version |
@@ -144,12 +155,16 @@ Windows での手順：
 
 先に `play.bat` をダブルクリックし、開いたウィンドウに GBA ファイルをドラッグして Enter キーを押しても構いません。GBA ファイルは読み取るだけで、書き換えることも、どこかへ送信することもありません。
 
-macOS と Linux ではターミナルから起動します。GBA ファイルの場所を書くのは最初の一回だけです。
+macOS と Linux では `play.sh` を使います。
 
-```sh
-python3 play.py "/path/to/Sangokushi (Japan).gba" --lang ja
-python3 play.py --lang ja
-```
+1. 同じように ZIP をダウンロードし、展開します。
+2. ターミナルを開き、`sh` と空白を入力してから、`play.sh`、続けて GBA ファイルをウィンドウにドラッグし、Enter キーを押します。ドラッグするとファイルの場所が入力されます。自分で書いても同じです。
+
+   ```sh
+   sh play.sh "/path/to/Sangokushi (Japan).gba" --lang ja
+   ```
+
+3. 次からは `sh play.sh --lang ja` だけで遊べます。GBA ファイルはもう必要ありません。
 
 ### よくある質問
 
@@ -157,11 +172,11 @@ python3 play.py --lang ja
 
 **セーブデータはどこ？** `saves/sangokushi4.sav` です。形式はカートリッジとまったく同じなので、エミュレータから書き出した 64 KiB のセーブデータをここに置けば続きを遊べます。その逆もできます。
 
-**更新するには？** 新しい ZIP をダウンロードし、古いフォルダの `saves` と `game/game_data` を移して、これまでどおり `play.bat` をダブルクリックします。GBA ファイルをもう一度ドロップするのは、更新の説明に書いてあるときだけです。
+**更新するには？** 新しい ZIP をダウンロードし、古いフォルダの `saves` と `game/game_data` を移して、これまでどおり起動します。GBA ファイルをもう一度ドロップするのは、更新の説明に書いてあるときだけです。
 
-**武将や都市の数値を変えてもいい？** はい。データは CSV なので、表計算ソフトやエディタで書き換えて `play.bat` をダブルクリックすれば反映されます。書き方は[ゲームデータの変更](MANUAL.md#ゲームデータの変更)をご覧ください。
+**武将や都市の数値を変えてもいい？** はい。データは CSV なので、表計算ソフトやエディタで書き換えて、ゲームを起動し直せば反映されます。書き方は[ゲームデータの変更](MANUAL.md#ゲームデータの変更)をご覧ください。
 
-**最初から日本語で起動するには？** 言語は記憶されません。`play.bat --lang ja` で起動するか（`chs`、`cht`、`ja`、`en`。ショートカットに書いておくと便利です）、起動のたびにメインメニューで切り替えてください。
+**最初から日本語で起動するには？** 言語は記憶されません。`play.bat --lang ja` または `sh play.sh --lang ja` で起動するか（`chs`、`cht`、`ja`、`en`。ショートカットに書いておくと便利です）、起動のたびにメインメニューで切り替えてください。
 
 **増強版モードとは？** 新しいゲームを始めるとき、最初に使うかどうかを聞かれます。使うと、パワーアップキットだけにある内容（仮想シナリオ三本、歴史イベント、水滸伝の武将、武将列伝など）が加わります。
 内容はこのリポジトリに含まれているので、パワーアップキットのファイルは不要です。初期設定では使わず、その場合は GBA 版と同じです。
@@ -172,7 +187,7 @@ python3 play.py --lang ja
 
 | 場所 | 内容 |
 |---|---|
-| `play.bat`、`play.py` | ゲームの起動 |
+| `play.bat`、`play.sh`、`play.py` | ゲームの起動。Windows では `play.bat`、macOS と Linux では `play.sh` |
 | `game/` | ゲーム本体、四つの言語の文章、増強版の内容 |
 | `saves/` | セーブデータ。最初にセーブしたときに作られます |
 | `dev/` | GBA 版のリバースエンジニアリング用ツール |

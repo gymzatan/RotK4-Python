@@ -18,6 +18,7 @@ from ..data.localization import (
     LANGUAGE_NAMES, language_options, rom_line,
 )
 from ..data.csv_game_data import read_global_runtime_template_02013500
+from ..ui.country_map import map_lines
 from ..ui.display import (
     clear_screen,
     print_header,
@@ -829,7 +830,10 @@ class SangokushiGame:
             cells = detail[rows] if isinstance(rows, str) else rows
             if rows == 'cli_080010cc':
                 cells = [(value, _PAGE_KEYS_080010CC[key]) for value, key in cells if key != 'B']
-            picked = display_rom_menu(title, [(str(int(row[0])), str(row[1])) for row in cells])
+            if branch == 'city_080190dc':
+                picked = display_menu(rom_line(title), [(str(city), rom_line(text)) for city, text in cells], picture=self._country_map())
+            else:
+                picked = display_rom_menu(title, [(str(int(row[0])), str(row[1])) for row in cells])
             setattr(self.state, attr, cancel if picked == 'back' else int(picked))
             return True
         if branch in _COMMAND_MARKS_080AF768:
@@ -847,6 +851,15 @@ class SangokushiGame:
             setattr(self.state, attr, self._read_amount_080b1064(str(detail[prompt]), low, max(low, highest)))
             return True
         return self._answer_diplomacy_terms_080a02c0(detail)
+
+    def _country_map(self) -> list[str]:
+        """The map of the command 地図: every city with the number to type and its ruler, a star before those of the player."""
+        cities, player = [], self.state.gba_strategic_com_current_force_byte_0201069c
+        for city in self.state.cities:
+            owner, name = gba_city_owner_force_080a8960(self.state, city.id), rom_line(_gba_city_name_shift_jis_080aa960(city.id))
+            label = f'{city.id + 1} {name}' if owner == 0xFF else f'[{city.id + 1} {name}: {rom_line(_gba_force_name_08061ccc(self.state, owner))}]'
+            cities.append((city.x, city.y, '*' + label if owner == player != 0xFF else label))
+        return [*map_lines(cities), '', t('map.legend')]
 
     def _pick_month_officer_080af800(self, detail: dict) -> int:
         """Choose from a list that has no way back; a "no" to the `0x080B0138` sentence asks again."""

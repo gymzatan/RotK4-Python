@@ -882,6 +882,8 @@ class Console:
                     rows.append(int(row[1]))
                 elif rows and not re.match(r"  s\. |\s*$", line):  # ``s`` sorts a list
                     break
+            if t("map.legend") in "\n".join(self.printed):  # the cities stand on the map with their numbers
+                rows += range(43, 0, -1)
             if not playing:
                 return self.first.pop(0) if self.first else str(max(rows))
             return "0" if 0 in rows and chance < 0.25 else str(self.chance.choice([row for row in rows[::-1] if row]))

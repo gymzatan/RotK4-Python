@@ -643,7 +643,7 @@ commands:_gba_council_pact_0808f852,,5,72-befe,2,0,6,76-5f3b,arg 08019C4E 65534;
 commands:_gba_command_loop_restart_08019bac,,11,536-be5d,4,0,12,552-025e,arg 08019C4E 65534*
 commands:_gba_command_menu_result_08019c4e,,2,632-cb67,1,0,2,632-cb67,
 commands:_gba_write_human_byte_0201351d,08018F74,1,7-2838,0,1,1,7-2838,
-commands:_gba_human_byte_0201351d,080615D0,1,3-db0e,0,0,1,3-db0e,
+commands:_gba_human_byte_0201351d,0801903C,1,3-bcec,0,0,1,3-bcec,
 commands:_gba_city_name_080aa960,,3,6-494e,0,1,3,6-494e,
 commands:_gba_city_name_shift_jis_080aa960,,0,0,0,1,0,0,
 commands:gba_crown_emperors_08086c8c,,7,11-2cf7,0,0,9,22-b24f,const 22*; const 35; const 5*; const 58; const 6; const 60; const 63; const 71
@@ -1728,6 +1728,7 @@ game_loop:SangokushiGame._ruler_table_080c33c8,,13,1668-7dac,3,0,13,1671-58f2,
 game_loop:SangokushiGame._city_table_080c3de0,,10,327-54dc,1,0,10,329-2b8c,const 15; const 16; const 17; const 18; const 3; const 5; const 6; const 7; limit 2
 game_loop:SangokushiGame._row_texts,08088698 080AF768,3,42-4c45,0,0,3,42-4c45,limit 255
 game_loop:SangokushiGame._answer_command_08019658,,5,1514-3d64,0,0,5,1514-3d64,
+game_loop:SangokushiGame._country_map,08019658,5,31-ba76,2,0,5,31-ba76,
 game_loop:SangokushiGame._pick_month_officer_080af800,,2,52-6230,0,0,2,52-6230,
 game_loop:SangokushiGame._pick_cell,,7,1309-01b3,0,0,7,1353-37f4,back 65534*
 game_loop:SangokushiGame._answer_player_question,08062F34,2,171-f664,0,0,2,171-f664,
@@ -1745,7 +1746,7 @@ battle_contact:_present_impact_cell_0802b464,,3,14-469f,0,0,3,14-469f,
 battle_contact:_wait_for_the_numbers_08037880,,1,4-69dc,0,0,1,4-69dc,
 battle_contact:battle_say,,4,825-d3af,0,0,4,825-d3af,
 battle_contact:battle_box_080b1444,,2,2-90fa,0,0,2,2-90fa,
-battle_contact:battle_numbers_080375e4,,13,694-dfd6,2,0,14,718-425c,arg 0805A780 65535*; limit 11; limit 20
+battle_contact:battle_numbers_080375e4,,13,686-061c,2,0,14,710-9b96,arg 0805A780 65535*; limit 11; limit 20
 battle_contact:battle_date_0803d138,,8,85-6dc0,1,0,8,85-6dc0,limit 29
 battle_contact:battle_wind_0803d2a4,,3,6-ef9c,1,0,3,6-ef9c,
 battle_contact:battle_armies_080b62bc,,3,112-4699,0,0,4,115-182f,const 42*; const 46
@@ -2441,6 +2442,7 @@ battle_terrain:gba_battle_low_code_at,,1,2-88a8,0,0,1,2-88a8,
 battle_terrain:gba_battle_terrain_cost_for_code,08025BC0,7,60-9fdd,0,0,14,258-570b,const 3* x3; const 5* x2
 battle_terrain:gba_battle_hex_distance,0802DAB4,7,72-e254,0,0,7,100-7c6f,
 battle_units:unit_marks,080355B4,7,444-1f8a,0,0,7,444-1f8a,
+battle_units:unit_name,080375E4,7,1134-6376,0,0,7,1134-6376,limit 2; part 462:2
 battle_units:_box,0805E280,1,2-6046,0,0,1,3-3326,arg 080B1540 21*
 battle_units:give_troops_0805d36c,,12,31-2e91,0,2,17,192-190d,arg 0805A68C 0*; arg 0805A68C 1*; arg 0805A68C 18* x2; clamp 30000*; const 21*
 battle_units:share_troops_0805d5c8,,13,44-4c3b,2,0,13,44-4c3b,

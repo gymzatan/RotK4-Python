@@ -255,9 +255,11 @@ def _native_pieces(value: str, lang: str) -> str | None:
             rest = _native_lookup(value[cut:], lang)
             if rest is not None:
                 return found + (" " if lang == "en" or value[cut - 1:cut + 1].strip() != value[cut - 1:cut + 1] else "") + rest
-    words = value.split()
-    parts = [_native_lookup(word, lang) for word in words] if len(words) > 1 else [None]
-    return None if None in parts else " ".join(parts)
+    groups = [group.split() for group in re.split(" {2,}", value)]  # two blanks between the units of a line stay
+    if len(groups) == 1 == len(groups[0]):
+        return None
+    parts = [[_native_lookup(word, lang) for word in words] for words in groups]
+    return None if any(None in words for words in parts) else "  ".join(map(" ".join, parts))
 
 
 def _is_page(lines: list[str], lang: str) -> bool:

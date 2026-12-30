@@ -99,6 +99,11 @@ def pictures(lines: Any, known: dict[str, int], wind: str) -> list[str]:
     """
     groups: list[tuple[str, list[str]]] = []
 
+    def officer(unit: str) -> int:
+        """Who leads ``曹仁(A2)`` or ``袁紹軍(D1)``; a name or a cell stands alone where there is no mark."""
+        found = re.search(r"\(([AD]\d+)\)$", unit)
+        return known[found[1] if found else unit]
+
     def add(kind: str, *shown: str) -> None:
         if groups and groups[-1][0] == kind and kind != "sky":
             groups[-1][1].extend(shown)
@@ -109,7 +114,7 @@ def pictures(lines: Any, known: dict[str, int], wind: str) -> list[str]:
         if found := NUMBERS.fullmatch(line):
             kind = KINDS[found[1]]
             words = [item.split() for item in found[2].split("  ")]
-            add(kind, *((item[-1] for item in words) if "gate" in kind else (f"{known[item[0]]}:{item[-1].lstrip('-')}" for item in words)))
+            add(kind, *((item[-1] for item in words) if "gate" in kind else (f"{officer(item[0])}:{item[-1].lstrip('-')}" for item in words)))
         elif found := re.fullmatch(r"体力 \S+ (\d+)/64  \S+ (\d+)/64", line):
             add("life", f"{found[1]}-{found[2]}")
         elif found := re.fullmatch(r"天候 (\S+)", line):

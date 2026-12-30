@@ -14,8 +14,8 @@ from .battle_records import (
     commander_0805bea8, crew_of, gain_food_0803da58, half, human_0805c5dc, kind_0805ba08, mark, men_0805acf8, mode_down_0805dba4,
     mode_up_0805dbd0, occupant_0803df98, occupy_0803e078, place_0805a7c4, put, side_0805bd18, supplies_0805c0dc, units_08040834,
 )
-from .rom_text import with_facts
-from .structures import GameState
+from .rom_text import form_text, with_facts
+from .structures import Force, GameState
 
 
 def unit_marks(state: GameState) -> dict[int, str]:
@@ -28,6 +28,34 @@ def unit_marks(state: GameState) -> dict[int, str]:
         units = sorted(unit for mode in modes for unit in commands._gba_battle_ring(state, mode))
         marks.update((unit, f'{letter}{number}') for number, unit in enumerate(units, 1))
     return marks
+
+
+def unit_name(state: GameState, officer: int) -> str:
+    """The unit in a line beside the map: its leader and its mark, ``曹仁(A2)``.
+
+    The map of the ROM shows no officer of the other side before the fee of ``0x0804B01C`` (battle work ``+0x1CE``): until then it is
+    ``袁紹軍(D1)``, as in ``battle_player.unit_lines``, without a ruler ``守軍(D1)`` or ``攻軍(A1)``.  A battle without a player, which the
+    ROM shows on the map when ``戦争`` is set to ``見る`` (``0x0801903C``), is printed without the table of the units: there the kind
+    stands behind it, ``袁紹軍(D1) 歩兵``.
+    """
+    mark, work = unit_marks(state).get(officer), battle_work(state)
+    if mark is None:  # he stands on a cell and in no ring
+        return commands._gba_visit_officer_name(state, officer)
+    kind = battle_init.GBA_BATTLE_UNIT_NAMES[kind_0805ba08(state, officer)]
+
+    def force_of(number: int) -> Force | None:
+        person = state.get_officer(number)
+        return None if person is None else state.get_force(person.force_id)
+
+    chiefs = [int.from_bytes(work[at:at + 2], 'little') for at in range(0x0A, 0x16, 2)]  # of the six modes, as the battle began
+    played = {letter for letter, force in zip('DDDAAA', map(force_of, chiefs)) if force is not None and commands._gba_human_byte_0201351d(state, force.id)}
+    shown = played if len(played) < 2 else {'DDDAAA'[work[2]]}  # two players: the one whose turn it is
+    if mark[0] in shown or played and any(work[0x1CE:0x1D0]):
+        return form_text('%s(%s)') % (commands._gba_visit_officer_name(state, officer), mark)
+    force = force_of(officer)
+    ruler = '' if force is None else commands._gba_visit_officer_name(state, force.head_officer_id)
+    army = form_text('%s軍(%s)') % (ruler, mark) if ruler else form_text('守軍(%s)' if mark[0] == 'D' else '攻軍(%s)') % mark
+    return army if played else army + ' ' + kind
 
 
 def _box(state: GameState, text: str) -> None:

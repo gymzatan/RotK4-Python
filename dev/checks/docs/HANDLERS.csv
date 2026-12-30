@@ -9,3 +9,4 @@ recorded_games,chunks_of,UnicodeEncodeError,for one in str(text): more = chunks_
 rom_tables,_readable,"(ValueError, OverflowError, IndexError)",return False,1,读一条记录已经失败，只用来找出是哪一栏；record_parts 随后停下并说明那一栏
 run_game,_data_ready,DataNotMade,print(_data_module('localization').t('import.needed')),1,还没有游戏资料或缺少文件：说明以后问 GBA 文件在哪里；玩家不给时离开
 run_game,_ask_for_rom,"(EOFError, KeyboardInterrupt)",print(); typed = '',1,没有输入可读，或玩家在问 GBA 文件时按了 Ctrl+C：当作没有给文件，说明后离开，不生成数据
+run_game,_ask_for_rom,ValueError,pass,1,手动输入的路径里有单个引号，不是终端写的带引号的路径：照原样当作文件名

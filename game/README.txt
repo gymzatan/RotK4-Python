@@ -36,7 +36,7 @@ texts/game_text.csv       规则里提到的文字的译文，按编号和地址
 texts/ui_text.csv         我们自己写的文字；native.* 各行是卡带日文的译文
 texts/event_texts.csv     strings.csv 的每句话说的是哪个事件，空位里填谁
 texts/event_messages.csv  同上，对应 messages.csv 的消息
-texts/no_python.txt       没有安装 Python 时 play.bat 显示的话
+texts/no_python.txt       没有安装 Python 时 play.bat 和 play.sh 显示的话
 
 texts/ 的英文由本项目编写；中文用语依照威力加强版的 DOS 中文版；native.* 各行的日文是卡带的原文，用来找到对应的译文，
 其余日文由本项目编写。
@@ -96,7 +96,7 @@ texts/game_text.csv       translations of the texts that the rules name, by numb
 texts/ui_text.csv         our own texts; rows native.* translate a Japanese text of the cartridge
 texts/event_texts.csv     which event each text of strings.csv tells and who stands in its places
 texts/event_messages.csv  the same for the messages of messages.csv
-texts/no_python.txt       what play.bat shows when there is no Python
+texts/no_python.txt       what play.bat and play.sh show when there is no Python
 
 The English of texts/ is our own work; the Chinese wording follows the Power-Up Kit in its DOS edition; the Japanese of the rows
 native.* is that of the cartridge, by which the translation of a sentence is found, and the other Japanese is our own.
@@ -159,7 +159,7 @@ texts/game_text.csv       ルールが使う文章の翻訳（番号とアドレ
 texts/ui_text.csv         本プロジェクトの文章。native.* の行はカートリッジの日本語の翻訳です
 texts/event_texts.csv     strings.csv の各文がどの出来事を伝え、空欄に誰が入るか
 texts/event_messages.csv  messages.csv のメッセージについて同じもの
-texts/no_python.txt       Python がないときに play.bat が表示する文章
+texts/no_python.txt       Python がないときに play.bat と play.sh が表示する文章
 
 texts/ の英語は本プロジェクトが書いたものです。中国語はパワーアップキットの DOS 中国語版の訳に従っています。native.* の行の日本語は
 カートリッジの原文で、訳文を探すために使います。そのほかの日本語は本プロジェクトが書いたものです。

@@ -2240,7 +2240,7 @@ address,size,class,proof,owner,state,draws,keys,hardware,callers,calls,equal_run
 0806D440,34,inlined,games,080190DC,,,,,1,0,163,,
 0806D46C,42,presentation,read,,,,,,1,0,14,display 1,地图画面的滚动位置 0x020110FA、0x020110FC；调用者 0x08018EE8 只移动画面
 0806D4A0,736,inlined,games,0806DD78,,,,,1,5,199,display 5,
-0806D7AC,210,presentation,read,080190DC,,,,,1,0,,display 11,光标坐标落在哪座城（43 城的坐标表 0x081F6EE4）；命令行直接列出 43 城
+0806D7AC,210,presentation,read,080190DC,,,,,1,0,,display 11,光标坐标落在哪座城（43 城的坐标表 0x081F6EE4）；命令行的文字地图上直接输入城的数字
 0806D884,56,presentation,closure,,,,,,1,3,163,,
 0806D8C0,18,presentation,closure,,,,,,1,1,163,,
 0806D8D4,352,presentation,closure,,,,,,1,6,100,display 2,

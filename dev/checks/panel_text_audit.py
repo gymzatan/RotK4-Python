@@ -56,7 +56,7 @@ from rotk_game.data.profile_runtime import decode_gba_cp932_text  # noqa: E402
 from rotk_game.data.rom_text import REGISTERED, join_texts, name_text, typed_text  # noqa: E402
 from rotk_game.game import army_editor, commands, game_loop, registered_officers, system_menu  # noqa: E402
 from rotk_game.game import new_game as setup_menus  # noqa: E402
-from rotk_game.ui import display  # noqa: E402
+from rotk_game.ui import country_map, display  # noqa: E402
 from rotk_game.data import battle_scene, battle_units, cartridge_save  # noqa: E402,F401  the tables name functions of these and of the next
 from rotk_game.game import month_events, registered_officers, roving, schemes, war_command  # noqa: E402,F401
 
@@ -2515,8 +2515,10 @@ def areas(state: Any, closed: tuple[int, ...]) -> list[str]:
 
 
 def labels(state: Any, rulers: dict[str, tuple[int, ...]]) -> list[str]:
-    """The map of the command menu lists every city with its ruler, or says that it is nobody's."""
-    out, wanted = [], {city: name for name, cities in rulers.items() for city in cities}
+    """The map of the command menu names every city with its ruler, or says that it is nobody's; in the letters of the terminal every label
+    is whole, stands once and touches no other, the player's cities have a star, and the number that is typed belongs to the city."""
+    out, wanted, game = [], {city: name for name, cities in rulers.items() for city in cities}, game_of(state)
+    own = {city for city in range(43) if commands.gba_city_owner_force_080a8960(state, city) == state.gba_strategic_com_current_force_byte_0201069c != 0xFF}
     try:
         for language in ("ja", "chs", "cht", "en"):
             set_language(language)
@@ -2525,6 +2527,18 @@ def labels(state: Any, rulers: dict[str, tuple[int, ...]]) -> list[str]:
                 line = rom_text("%s：%s" % (commands._gba_city_name_shift_jis_080aa960(city), wanted[city]))
                 if shown.get(city) != line:
                     out.append("%s: city %d: %s, the ROM %s" % (language, city, shown.get(city), line))
+            *drawn, _blank, _legend = game._country_map()
+            left = "\n".join(drawn)
+            for city in range(43):
+                name, ruler = rom_text(commands._gba_city_name_shift_jis_080aa960(city)), rom_text(wanted[city])
+                label = "*" * (city in own) + ("%d %s" if ruler == rom_text("空白地") else "[%d %s: %s]") % (city + 1, name, ruler)[:2 if ruler == rom_text("空白地") else 3]
+                left, times = re.subn(r"(?<!\S)" + re.escape(label) + r"(?!\S)", "", left)
+                if times != 1:
+                    out.append("%s: %s stands %d times on the map" % (language, label, times))
+            if left.strip():
+                out.append("%s: the map says more: %s" % (language, " ".join(left.split())))
+            if max(map(country_map.columns, drawn)) > country_map.WIDTH:
+                out.append("%s: the map is wider than %d columns" % (language, country_map.WIDTH))
     finally:
         set_language("ja")
     return out
@@ -2780,8 +2794,10 @@ SENTENCES = (
     "成都の技術値が 3上昇しました", "許昌の街を調査してきました\n成都の技術力が 7上昇しました", "荀彧：許昌の情報を\nお送りします\nのちほどご確認ください",
     "曹操・荀彧連合軍の\n勝利です", "曹操軍の君主が倒されました", "曹操、\n荀彧を捕らえました", "曹操が勝手に\n受けました",
     "曹操様、武将のかわりに\n孟徳新書が見つかりました", "荀彧：ちょっとお待ち下さい\n曹操などより\nこの私に命じて下さい", "強弩をいくら輸送しますか？",
-    "弓矢：A1 が B2 を攻撃  兵の損失 B2 -300", "火矢：A1 が B2 を攻撃  兵の損失 B2 -300", "突撃：A1 歩兵 が B2 騎兵 を攻撃  兵の損失 B2 騎兵 -300  A1 歩兵 -20",
-    "発石：A1 が B2 を攻撃  兵の損失 B2 -300", "一斉：A1 が B2 を攻撃  兵の損失 B2 -300  A1 -20  A3 -0",
+    "弓矢：曹操(A1) が 袁紹軍(D2) を攻撃  兵の損失 袁紹軍(D2) -300", "火矢：袁紹軍(D2) が 曹操(A1) を攻撃  兵の損失 曹操(A1) -300",
+    "突撃：曹操軍(A1) 歩兵 が 袁紹軍(D2) 騎兵 を攻撃  兵の損失 袁紹軍(D2) 騎兵 -300  曹操軍(A1) 歩兵 -20",
+    "発石：曹操(A1) が 荀彧(D2) を攻撃  兵の損失 荀彧(D2) -300", "一斉：曹操(A1) が 袁紹軍(D2) を攻撃  兵の損失 袁紹軍(D2) -300  曹操(A1) -20  荀彧(A3) -0",
+    "残りの兵（百人） 袁紹軍(D2) 56  曹操(A1) 23", "曹操(A1) が城門を攻撃  城門の損傷 300",
     "許昌にて流言飛語を行います\nよろしいですか？", "許昌にて焼き討ちを行います\nよろしいですか？", "曹操様、許昌に\n荀彧殿が参っております",
     "製造の能力を持った武将が\nおりません", "実行可能な武将が\nおりません", "曹操様、荀彧が\n死亡してしまいました",
     "曹操様、許昌に\n華佗殿が参っております", "曹操様、荀彧が\n怪我をしてしまいました", "荀彧：許昌を攻める前に\n曹操に駆虎呑狼の計\nを仕掛けましょう",

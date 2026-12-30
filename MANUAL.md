@@ -8,7 +8,7 @@
 
 画面是文字，选择时输入选项前的编号，再按回车。能离开的问题有返回项；不能离开的问题没有。
 
-启动时可以加的参数，写在 `play.bat` 或 `python play.py` 后面：
+启动时可以加的参数，写在 `play.bat`、`sh play.sh` 或 `python play.py` 后面：
 
 | 参数 | 作用 |
 |---|---|
@@ -46,7 +46,8 @@
 选武将的名单可以重新排序：输入 `s`，再选一列。可选的列与原作相同，每张名单不一样；没有可选列的名单不显示 `s`。
 多选时已做的标记随武将移动，命令按名单最后的顺序逐人执行。
 
-主菜单的 `地图` 列出 43 座城，每行写城名和君主（`洛阳：曹操`），没有君主的写 `空白地`；选一座城就打开它的情报页。
+主菜单的 `地图` 用文字画出全国地图：43 座城各在自己的位置上，写作 `[7 邺: 袁绍]`，没有君主的空白地写作 `10 陈留`，自己的城前面有 `*`。
+输入城名前的数字，就打开那座城的情报页。地图宽 100 列，窗口窄了会折行，请把窗口拉宽。
 
 ## 战争
 
@@ -56,6 +57,7 @@
 
 每逢你的一方行动，画面列出 20x11 战场格和部队表：在地图外等候的敌方部队不写；付侦察费之前，敌方的武将和数字写作 `?`。然后询问选哪支部队，移动到哪一格，
 或执行哪条命令：`计略`、`撤退`、`停战`、`灭火`、`倒戈`、`修复`、`叫骂`、`情报`、`委任`、`陷阱`、`出征`，以及对相邻敌军的攻击菜单。选格子时输入 `x,y`。
+战报写主将的名字和他在地图上的标记，例如 `曹仁(A2) 攻击 袁绍军(D1)`；付侦察费之前，敌军只写是谁的军队。
 委任的部队由电脑指挥。打满 30 回合仍没有结果的战斗在之后的月末继续。
 
 选部队时输入 `1` 打开 `储存`、`载入`。
@@ -79,7 +81,7 @@
 
 ## 修改游戏资料
 
-`game/game_data/` 是第一次启动时由 GBA 文件生成的 CSV 文本。生成以后它就是你的，可以随意修改：改好存盘，双击 `play.bat` 就生效。游戏只看文件是否齐全，不管内容有没有改过。
+`game/game_data/` 是第一次启动时由 GBA 文件生成的 CSV 文本。生成以后它就是你的，可以随意修改：改好存盘，再启动游戏就生效。游戏只看文件是否齐全，不管内容有没有改过。
 
 | 想改什么 | 文件 | 什么时候生效 |
 |---|---|---|
@@ -92,7 +94,7 @@
 - 不要改 `address` 一栏和行首的编号，也不要增删行。
 - 用表格软件保存时选「CSV UTF-8（逗号分隔）」。填错的地方，启动时会指出是哪个文件、哪一行、哪一栏。
 - 再拖一次 GBA 文件会重新生成全部资料，**盖掉你的修改**；想恢复原样时就这样做，想保留就先备份。
-- 想同时留着几套资料，把整个 `game_data` 复制到别处再改，用 `play.bat --asset-dir 文件夹` 启动。
+- 想同时留着几套资料，把整个 `game_data` 复制到别处再改，用 `play.bat --asset-dir 文件夹`（macOS 和 Linux 是 `sh play.sh --asset-dir 文件夹`）启动。
 
 ---
 
@@ -104,7 +106,7 @@ For installing and the first start see [`README.md`](README.md#english).
 
 The screen is text. Type the number in front of a row and press Enter. A question that you can leave has a row for going back; one that you cannot leave has none.
 
-These can follow `play.bat` or `python play.py` when you start the game:
+These can follow `play.bat`, `sh play.sh` or `python play.py` when you start the game:
 
 | Option | What it does |
 |---|---|
@@ -142,7 +144,8 @@ This does not depend on the expanded version and does not touch the saved game.
 Lists of officers can be sorted: type `s` and choose a column. The columns are those of the original and differ from list to list; a list without them does not show `s`.
 When several officers can be chosen, the marks move with them, and the order is carried out in the final sequence of the list.
 
-`Map` among the orders lists the 43 cities, each with its ruler, or `Unowned land` if it has none. Choosing a city opens its page of information.
+`Map` among the orders draws the whole country in text: each of the 43 cities stands in its place, as `[7 Ye: Yuan Shao]`, or as `10 Chen Liu` if it has no ruler, and your own cities have a `*` in front.
+Type the number of a city to open its page of information. The map is 100 columns wide; widen the window if its lines break.
 
 ### War
 
@@ -152,6 +155,7 @@ When an enemy attacks a city that you rule directly, you are asked in the same w
 
 Whenever your side moves, the game prints the 20x11 fields of the battle and a table of the units. Enemy units still waiting off the map are not listed, and until you pay for scouting, the officers and numbers of the enemy read `?`.
 Then you choose a unit and either a field to move to or an order: `Schemes`, `Retreat`, `Truce`, `Put out fire`, `Defection`, `Repair the gate`, `Taunts`, `Information`, `Delegate`, `Traps`, `Sortie`, or an attack on an enemy next to it. A field is typed as `x,y`.
+Reports of the fighting give the leader and his mark on the map, for example `Cao Ren (A2)`; until you pay for scouting, an enemy unit is only called by its army.
 The computer leads a delegated unit. A battle without a result after 30 turns goes on at the end of the following month.
 
 Type `1` while choosing a unit to open `Save` and `Load`.
@@ -175,7 +179,7 @@ As in the original, the seed of the random numbers is not saved. After a fresh s
 
 ### Changing the game data
 
-`game/game_data/` is CSV text, made from your GBA file at the first start. From then on it is yours to change: save your changes and double-click `play.bat`. The game only looks whether the files are all there, not whether they were changed.
+`game/game_data/` is CSV text, made from your GBA file at the first start. From then on it is yours to change: save your changes and start the game again. The game only looks whether the files are all there, not whether they were changed.
 
 | What to change | File | When it counts |
 |---|---|---|
@@ -188,7 +192,7 @@ As in the original, the seed of the random numbers is not saved. After a fresh s
 - Leave the column `address` and the numbers at the beginning of the rows as they are, and do not add or remove rows.
 - Save as "CSV UTF-8 (Comma delimited)" in a spreadsheet program. If something is filled in wrongly, the game names the file, the line and the column when it starts.
 - Dropping the GBA file again makes all the data anew and **overwrites your changes**. Do that to get the original back; make a copy first if you want to keep yours.
-- To keep several sets, copy the whole folder `game_data` elsewhere, change the copy and start with `play.bat --asset-dir FOLDER`.
+- To keep several sets, copy the whole folder `game_data` elsewhere, change the copy and start with `play.bat --asset-dir FOLDER` (`sh play.sh --asset-dir FOLDER` on macOS and Linux).
 
 ---
 
@@ -200,7 +204,7 @@ As in the original, the seed of the random numbers is not saved. After a fresh s
 
 画面は文字です。選択肢の番号を入力し、Enter キーを押します。やめられる質問には戻る項目があり、やめられない質問にはありません。
 
-起動するとき、`play.bat` または `python play.py` の後ろに次の指定を付けられます。
+起動するとき、`play.bat`、`sh play.sh`、`python play.py` の後ろに次の指定を付けられます。
 
 | 指定 | 働き |
 |---|---|
@@ -238,7 +242,8 @@ As in the original, the seed of the random numbers is not saved. After a fresh s
 武将の一覧は並べ替えられます。`s` を入力し、列を選びます。選べる列は元のゲームと同じで、一覧ごとに違います。選べる列がない一覧には `s` が出ません。
 複数を選ぶ一覧では、付けた印は武将と一緒に動き、命令は最後の並び順に一人ずつ実行されます。
 
-コマンドの `地図` は 43 の都市を君主とともに並べます。君主のいない都市は `空白地` です。都市を選ぶと、その情報が開きます。
+コマンドの `地図` は、全国地図を文字で描きます。43 の都市がそれぞれの位置に `[7 鄴: 袁紹]` のように並び、君主のいない空白地は `10 陳留`、自分の都市には前に `*` が付きます。
+都市の前の数字を入力すると、その情報が開きます。地図の幅は 100 桁です。行が折り返されるときは、ウィンドウを広げてください。
 
 ### 戦争
 
@@ -248,6 +253,7 @@ As in the original, the seed of the random numbers is not saved. After a fresh s
 
 自分の側が動くたびに、20x11 の戦場と部隊の表が表示されます。地図の外で待っている敵の部隊は載りません。偵察の費用を払うまで、敵の武将と数は `?` です。
 次に部隊を選び、移動先を選ぶか、命令を出します。命令は `計略`、`退却`、`停戦`、`消火`、`寝返`、`修復`、`罵声`、`情報`、`委任`、`罠`、`出陣` と、隣の敵への攻撃です。場所は `x,y` の形で入力します。
+戦いの結果は `曹仁(A2)` のように、大将の名前と地図上の印で表示されます。偵察の費用を払うまで、敵の部隊はどの軍かだけが分かります。
 委任した部隊はコンピュータが指揮します。30 ターンで決着がつかない戦いは、その後の月末に続きます。
 
 部隊を選ぶときに `1` を入力すると、`セーブ` と `ロード` が開きます。
@@ -271,7 +277,7 @@ As in the original, the seed of the random numbers is not saved. After a fresh s
 
 ### ゲームデータの変更
 
-`game/game_data/` は、最初の起動のときに GBA ファイルから作られる CSV です。作られた後は自由に変更できます。書き換えて保存し、`play.bat` をダブルクリックすれば反映されます。ゲームが確かめるのはファイルがそろっているかどうかだけで、中身が変わっていても構いません。
+`game/game_data/` は、最初の起動のときに GBA ファイルから作られる CSV です。作られた後は自由に変更できます。書き換えて保存し、ゲームを起動し直せば反映されます。ゲームが確かめるのはファイルがそろっているかどうかだけで、中身が変わっていても構いません。
 
 | 変えたいもの | ファイル | 反映される時期 |
 |---|---|---|
@@ -284,4 +290,4 @@ As in the original, the seed of the random numbers is not saved. After a fresh s
 - `address` の列と行の先頭の番号は変えないでください。行の追加や削除もしないでください。
 - 表計算ソフトでは「CSV UTF-8（コンマ区切り）」で保存してください。書き間違いがあると、起動時にファイル、行、列を示します。
 - GBA ファイルをもう一度ドロップすると、データがすべて作り直され、**変更した内容は上書きされます**。元に戻したいときの方法でもあります。残したいときは先にコピーを取ってください。
-- 何種類か使い分けたいときは、`game_data` フォルダを丸ごと別の場所にコピーして書き換え、`play.bat --asset-dir フォルダ` で起動します。
+- 何種類か使い分けたいときは、`game_data` フォルダを丸ごと別の場所にコピーして書き換え、`play.bat --asset-dir フォルダ`（macOS と Linux では `sh play.sh --asset-dir フォルダ`）で起動します。
