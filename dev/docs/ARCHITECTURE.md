@@ -15,7 +15,7 @@
 ```text
 .
 |-- play.bat, play.py（玩家的入口：拖入 GBA 文件，或直接启动）
-|-- README.md, MANUAL.md, DISCLAIMER.md（给玩家看的，各有中文、英文、日文三段，内容相同，改一段就要改另外两段）
+|-- README.md, MANUAL.md, DISCLAIMER.md（给玩家看的；这三份和 game/README.txt、dev/README.md 各有中文、英文、日文三段，内容相同，改一段就要改另外两段）
 |-- AGENTS.md
 |-- game/（游戏本身）
 |   |-- run_game.py

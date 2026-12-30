@@ -66,7 +66,7 @@ python3 play.py
 Play *Romance of the Three Kingdoms IV* on your own computer with Python. The rules, numbers, computer players, events of history and wars are those of the Japanese GBA version.
 Text takes the place of the pictures: the game prints what you should see, and you choose by typing a number. The game speaks Simplified Chinese, Traditional Chinese, Japanese and English.
 
-[How to play](MANUAL.md#english) · [Disclaimer](DISCLAIMER.md#english) · [Development notes (in Chinese)](dev/README.md)
+[How to play](MANUAL.md#english) · [Disclaimer](DISCLAIMER.md#english) · [Development notes](dev/README.md#english)
 
 ### Getting started
 
@@ -127,7 +127,7 @@ It is an unofficial, non-commercial fan project and has nothing to do with Koei 
 『三國志IV』を自分のパソコンの Python で遊ぶためのプロジェクトです。ルール、数値、コンピュータの判断、歴史イベント、戦争は GBA 版（日本版）を再現しています。
 画面の代わりに文字を使います。見えるはずの内容をゲームが表示し、番号を入力して選びます。表示は簡体字中国語、繁体字中国語、日本語、英語に対応しています。
 
-[遊び方](MANUAL.md#日本語) · [権利について](DISCLAIMER.md#日本語) · [開発資料（中国語）](dev/README.md)
+[遊び方](MANUAL.md#日本語) · [権利について](DISCLAIMER.md#日本語) · [開発資料](dev/README.md#日本語)
 
 ### 始め方
 
