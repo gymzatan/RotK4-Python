@@ -3530,19 +3530,20 @@ def check_typed(cold: bytes) -> None:
         path = Path(folder) / "saves" / "cartridge.sav"
         for language in languages:
             before = localization.get_language()
-            old = {key: t(key) for key in ("menu.invalid_choice", "menu.select_language", "register.clear", "expansion.title")}
+            old = {key: t(key) for key in ("menu.invalid_choice", "register.clear", "expansion.title")}
             page = AtTheKeys(path, cold)
             row = str(languages.index(language) + 1)
             paper = page.runs("", "x", "7", "5", "x", "", "5", "", "0", "3", "0", "1", "0", "5", row, "", "2", "", "6")
             if localization.get_language() != language or page.game.running:
                 raise AssertionError(f"{before} to {language}: the language is {localization.get_language()}, running {page.game.running}")
-            wrong, menu = old["menu.invalid_choice"], old["menu.select_language"]
+            wrong, menu = old["menu.invalid_choice"], "4. English"
+            _said(paper, ("[语言 / 語言 / 言語 / Language]", "1. 简体中文", "2. 繁體中文", "3. 日本語", menu))
             _said(paper, (wrong, wrong, menu, wrong, menu, wrong, menu, old["register.clear"], old["expansion.title"], menu, t("message.language_changed"),
                           localization.rom_text(registered_officers._text(0x080F053C)), t("menu.quit")))
         localization.set_language("ja")
         for keys, words in (
             ((EOFError(),), ("message.input_ended",)), ((KeyboardInterrupt(),), ("message.interrupted",)),
-            (("5", EOFError(), EOFError()), ("menu.select_language", "menu.main", "message.input_ended")),
+            (("5", EOFError(), EOFError()), ("language.en", "menu.main", "message.input_ended")),
         ):
             _said(AtTheKeys(path, cold).runs(*keys), map(t, words))
         if path.exists():

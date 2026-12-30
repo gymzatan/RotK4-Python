@@ -67,7 +67,8 @@ def _audit_records(asset_dir: Path, tables: Any) -> list[dict[str, Any]]:
 # the marks and words beside them, are in neither list and right all the same.
 SIGN_SETS = {"chs": "gb2312", "cht": "big5"}
 RARE_SIGNS = {"chs": "·—乾伷傕啰彧惇旻楙毌濬玠珪祎綝纮覈郃郤釭闿", "cht": "伷儁嘞坂～"}
-FOREIGN_WORDS = ("menu.language_multilingual", "register.not_on_the_keys")  # rows that show words of the other languages
+FOREIGN_WORDS = (  # rows that show words of the other languages
+    "menu.language_multilingual", "language.chs", "language.cht", "language.ja", "language.en", "register.not_on_the_keys")
 
 
 def _sign_problems(text: str, lang: str) -> list[str]:

@@ -525,8 +525,8 @@ class SangokushiGame:
             self.state = title
 
     def _language_screen(self):
-        """Language selection screen."""
-        title = t("menu.select_language")
+        """The languages, each under its own name, so that a player finds his own whatever language the game speaks."""
+        title = t("menu.language_multilingual")
         options = language_options()
         while True:
             clear_screen()

@@ -54,7 +54,8 @@ LETTERS = r"[\u3041-\u30fa\uff66-\uff9f]"  # hiragana and katakana, without ・ 
 FOREIGN = {"chs": re.compile(LETTERS), "cht": re.compile(LETTERS), "en": re.compile(LETTERS + r"|[\u3400-\u9fff\uff01-\uff5e]")}
 CODES = {"chs": "gb2312", "cht": "big5"}  # a sign of the other writing or of the Japanese one stands in neither table
 RARE = {"chs": "·—～伷傕啰彧惇旻楙毌濬玠珪祎綝纮覈郃郤釭闿", "cht": "～伷儁嘞坂"}  # and these belong to the language: names and signs
-WRITTEN_AS_ONE = {"menu.language_multilingual"}  # the word for the languages, in all of them
+WRITTEN_AS_ONE = {  # the word for the languages, in all of them, and every language under its own name
+    "menu.language_multilingual", "language.chs", "language.cht", "language.ja", "language.en"}
 SHOWN_SIGNS = {"register.not_on_the_keys": "劉備"}  # an example of what the keyboard has
 
 

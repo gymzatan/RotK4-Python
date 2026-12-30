@@ -1,8 +1,8 @@
 ﻿key,chs,cht,ja,en
-language.chs,简体中文,簡體中文,簡体中国語,Simplified Chinese
-language.cht,繁体中文,繁體中文,繁体中国語,Traditional Chinese
-language.ja,日文,日文,日本語,Japanese
-language.en,英文,英文,英語,English
+language.chs,简体中文,简体中文,简体中文,简体中文
+language.cht,繁體中文,繁體中文,繁體中文,繁體中文
+language.ja,日本語,日本語,日本語,日本語
+language.en,English,English,English,English
 import.needed,还没有游戏数据。第一次运行需要你自己的 GBA 文件（日版《三国志》）；数据生成以后，就不再需要它。,還沒有遊戲資料。第一次執行需要你自己的 GBA 檔案（日版《三國志》）；資料產生以後，就不再需要它。,ゲームデータがまだありません。はじめに一度だけ、お手持ちの GBA ファイル（日本版『三國志』）が必要です。データができたあとは不要です。,"There are no game data yet. The first time you need your own GBA file (the Japanese Sangokushi). Once the data are made, it is not needed again."
 import.ask,请把 GBA 文件拖到这个窗口里，再按回车键（直接按回车键则退出）：,請把 GBA 檔案拖到這個視窗裡，再按 Enter 鍵（直接按 Enter 鍵則離開）：,GBA ファイルをこのウィンドウにドラッグして Enter キーを押してください（そのまま Enter キーで終了）：,Drag the GBA file into this window and press Enter (press Enter alone to leave): 
 data.mistake,"{file} 第 {line} 行的 {column} 一栏写着“{value}”，游戏读不懂。请改正后再启动。冒号后面是这一栏的写法：u8 是 0 到 255 的整数，u16 是 0 到 65535 的整数，x 开头的是 0x 开头的十六进制数，“*21”表示用空格隔开的 21 个数，text9 是最多 9 个字节的日文字（汉字占 2 个字节，中间不能有空格）。","{file} 第 {line} 列的 {column} 一欄寫著「{value}」，遊戲讀不懂。請改正後再啟動。冒號後面是這一欄的寫法：u8 是 0 到 255 的整數，u16 是 0 到 65535 的整數，x 開頭的是 0x 開頭的十六進位數，「*21」表示用空格隔開的 21 個數，text9 是最多 9 個位元組的日文字（漢字佔 2 個位元組，中間不能有空格）。",{file} の {line} 行目、{column} の欄にある「{value}」を読み取れません。直してからもう一度起動してください。コロンの後ろは書き方です。u8 は 0 から 255 までの整数、u16 は 0 から 65535 までの整数、x で始まるものは 0x で始まる十六進数、「*21」は空白で区切った 21 個の数、text9 は 9 バイトまでの日本語の文字です（漢字は 2 バイト、空白は使えません）。,"{file}, line {line}, column {column}: the game cannot read ""{value}"". Correct it and start again. The part behind the colon says how the column is written: u8 is a whole number from 0 to 255, u16 one from 0 to 65535, x stands for a hexadecimal number that begins with 0x, *21 means 21 numbers with spaces between them, and text9 is Japanese text of at most 9 bytes (two for each kanji) without spaces."
@@ -19,7 +19,6 @@ title.copyright,非官方爱好者重制版 · Python · 2026,非官方愛好者
 menu.main,主菜单,主選單,メインメニュー,Main Menu
 menu.language_multilingual,语言 / 語言 / 言語 / Language,语言 / 語言 / 言語 / Language,语言 / 語言 / 言語 / Language,语言 / 語言 / 言語 / Language
 menu.quit,退出,離開,終了,Quit
-menu.select_language,选择语言,選擇語言,言語選択,Select Language
 message.language_changed,语言已切换。,語言已切換。,言語を切り替えました。,Language changed.
 menu.back,返回,返回,戻る,Back
 menu.choice_prompt,请选择,請選擇,選択してください,Select
