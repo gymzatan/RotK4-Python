@@ -143,6 +143,8 @@ gba_post_boundary_audit:         总账 open=0、closed=121、total=121；源码
 gba_strict_verify:               29 个部分分九组运行，全部通过（素材包齐全）
 gba_rom_coverage_audit:          4336 个函数，6044 处数据，8598 个逐块定性的基本块，open=0
 gba_battle_ai_emulator_diff:     24 份真机记录，622 个行动，mismatched=0
+gba_war_editor_emulator_diff:    本机的 122 行记录分成 6 段，4 段相同，2 段配不成对，以 1 结束：记录中途读过档（帧号从 36048494 退回 2667575，后面又退回几次），
+                                 第 3 段的确认配到了另一局的出阵，第 4 段没有结尾；编成页与 ROM 的对照见 real_machine_audit
 ```
 
 下载的 ZIP（没有 `dev/`）解压到带空格的中文路径以后，用 `play.bat` 试过：双击、把 GBA 文件拖到 `play.bat` 上、拖进窗口、再次双击、`--lang en`，以及没有 Python、压缩包、改过的映像、别的游戏和文件夹，
@@ -153,6 +155,7 @@ gba_battle_ai_emulator_diff:     24 份真机记录，622 个行动，mismatched
 - 没有 ROM，也没有 `game_data/`：每个脚本都以命名的结果结束。用到游戏的以 `3` 结束并写明怎样得到 `game_data/`，`gba_source_entrypoint_regression.py` 仍检查全部文件的编译和启动；
   `gba_package_manifest_regression.py`、`gba_manual_parity_regression.py` 和 `gba_monthly_target_planner_trace_audit.py` 不需要它们，全部通过。
 - 把 ROM 放进上一级目录、用 `play.py` 生成 `game_data/` 以后：27 个审计按默认范围全部通过，`dev/` 的脚本和 `gba_strict_verify.py` 的九组也全部通过（素材包齐全）；`git status` 没有变化。
+  例外是 `gba_battle_ai_emulator_diff.py` 和 `gba_war_editor_emulator_diff.py`：没有真机记录时以 `3` 结束，并写明怎样采集。
 
 目录整理只移动文件、改路径，并把日文和译名改为从新的位置读取，没有改动规则、数值和抽数，所以没有重玩策略矩阵，`recorded_games_audit.py --all`、`long_game_audit.py --months 0` 和 `memory_audit.py --long` 也沿用上面的结果。
 
