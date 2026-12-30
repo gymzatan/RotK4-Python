@@ -30,6 +30,9 @@ graphics/
 audio/
 screenshots/
 
+# Made by play.py from the GBA file of the player
+game_data/
+
 # Runtime saves and logs
 saves/
 play_logs/
@@ -44,7 +47,7 @@ _econ_check*/
 _mapcheck*/
 _kongzhou*/
 _tmp*/
-/_*.py
+_*.py
 
 # Local ROM-backed fixtures and corpus outputs
 *_fixture_local.*

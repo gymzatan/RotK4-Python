@@ -1,77 +1,69 @@
-# 《三国志 IV》精确复刻
+# 三国志 IV · 命令行版
 
-本仓库精确复刻《三国志 IV》的游戏系统，并提供可运行的 Python 命令行版本。
-SFC、GBA、NDS、DOS 等是同一游戏。GBA 日版是当前取证平台。tile、palette、
-VRAM、动画和音频播放这些 GBA 独有呈现不要求像素级精确，由命令行代替。
+在自己的电脑上用 Python 玩《三国志 IV》。规则、数值、电脑的决定、历史事件和战争都照 GBA 日版复刻，画面换成文字：游戏打印你应当看到的内容，你输入编号来选择。
+界面有简体中文、繁體中文、日本語和 English。
 
-新游戏和读出的存档都按 ROM 的命令循环、月末流程和地图战斗进行，玩家发动和迎击的战争、战斗中的存档都在其中；对照范围见 `PROJECT_STATUS.md` 与 `TASKS.md`。
-剩余边界总账 `docs/REMAINING_BOUNDARIES.md` 没有未勾选项；其中也写明了 ROM 自身不返回、由 CPU 时间或画面内容决定的几处界限。
-「整体完成条件」各条都已满足，见 `PROJECT_STATUS.md`「总账」。
-GBA 画面和音频播放不在精确范围内。
+[English](#english) · [玩法说明](MANUAL.md) · [权利说明](DISCLAIMER.md) · [开发资料](dev/README.md)
 
-开新游戏时可以选择「增强版模式」，加上 DOS 威力加强版独有的剧本、历史事件和其他内容；默认关闭，关闭时规则与 GBA 版相同。见 [`docs/EXPANSION.md`](docs/EXPANSION.md)。
+## 开始玩
 
-## 最重要的技术入口
+需要两样东西：
 
-[`docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md`](docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md)
-是当前唯一的逆向技术事实源。
+- **Python 3.11 或更新的版本**，从 <https://www.python.org/downloads/> 安装，安装时勾选「Add python.exe to PATH」。不需要再装任何别的程序包。
+- **你自己的 GBA 日版《三国志》卡带映像**，即 `Sangokushi (Japan).gba`。本仓库不提供它。
 
-ROM 地址、字段、公式、调用链、状态机、命令行为和战争逻辑以该文档为准。
-`PROJECT_STATUS.md` 只负责完成范围，`docs/REMAINING_BOUNDARIES.md` 是完整剩余边界
-总账，`docs/COMPLETION_PLAN.md` 是走到游戏系统复刻完成的执行顺序，`TASKS.md` 只负责
-当前迭代和验证结果；其他 trace、探针输出和研究笔记只能作为证据，不得覆盖该技术事实源。
+Windows 上三步：
 
-## 开始阅读
+1. 在本页点 **Code → Download ZIP**，下载后解压。
+2. 把 GBA 文件**拖到 `play.bat` 上**。几秒后游戏资料就生成好了，游戏随即开始。
+3. 以后**双击 `play.bat`** 就能玩，不再需要 GBA 文件。
 
-新协作者或新会话应按以下顺序完整阅读：
+也可以先双击 `play.bat`，再把 GBA 文件拖进窗口，按回车。GBA 文件只被读取，不会被改动，也不会上传到任何地方。
 
-1. [`AGENTS.md`](AGENTS.md)：不可违反的工作规则。
-2. [`README.md`](README.md)：项目入口和文档层级。
-3. [`docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md`](docs/GBA_SANGOKUSHI_INTERNAL_LOGIC_REORGANIZED_REVISED.md)：唯一逆向技术事实源。
-4. [`PROJECT_STATUS.md`](PROJECT_STATUS.md)：各子系统的完成范围和支撑它的证据。
-5. [`docs/REMAINING_BOUNDARIES.md`](docs/REMAINING_BOUNDARIES.md)：游戏系统重建的唯一剩余边界总账。
-6. [`docs/COMPLETION_PLAN.md`](docs/COMPLETION_PLAN.md)：从当前工作树走到游戏系统复刻完成的执行顺序和当前执行点。
-7. [`TASKS.md`](TASKS.md)：当前迭代和实际验证结果。
-8. [`HANDOFF.md`](HANDOFF.md)：新会话与人工协作者的接手步骤和改代码时的约定。
-9. [`CONTRIBUTING.md`](CONTRIBUTING.md)：证据、测试、文档和法律边界。
-10. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)：源码、数据和运行路径。
-11. [`docs/STRATEGY_AND_BATTLE_STATUS.md`](docs/STRATEGY_AND_BATTLE_STATUS.md)：战略回合与战场回合由哪些函数执行，真机战场记录。
-12. [`docs/TESTING.md`](docs/TESTING.md)：验证命令与结果解释。
-13. [`docs/ROM_RESEARCH_GUIDE.md`](docs/ROM_RESEARCH_GUIDE.md)：不分发 ROM 的地址级调查方法。
-14. [`docs/LOGGING_REQUIREMENTS.md`](docs/LOGGING_REQUIREMENTS.md)：玩家可见日志要求。
-15. [`docs/ROM_FREE_GAME_DATA_RUNBOOK.md`](docs/ROM_FREE_GAME_DATA_RUNBOOK.md)：游戏数据的来源、写法和重新生成。
+macOS 和 Linux 在终端里运行，第一次写上 GBA 文件的位置，以后不写：
 
-16. [`docs/EXPANSION.md`](docs/EXPANSION.md)：可选的增强版模式，规则来自 DOS 版，不属于 GBA 的复刻范围。
-
-[`docs/TRACED_FORMULAS.md`](docs/TRACED_FORMULAS.md) 是 SFC 版的公式，只供比较，不是本仓库的规则。
-
-完成上述阅读前不要修改行为。
-
-## 运行命令行版本
-
-```powershell
-Set-Location .\rom_free_csv_runtime
-python -S run_game.py
+```sh
+python3 play.py "/path/to/Sangokushi (Japan).gba"
+python3 play.py
 ```
 
-剧本、城市、武将、规则表、战场地图和文本都来自 `rom_free_csv_runtime/game_data/` 的 CSV；运行不需要 ROM、模拟器、提取图像或音频。
+## 常见问题
 
-运行数据审计：
+**说文件不对。** 只认日版原样的映像：8 MiB，SHA-1 为 `8A22032C016F876753EC50CC194E90D9397E297B`。汉化版、修改版和压缩包都不行，压缩包请先解压。
 
-```powershell
-Set-Location .\rom_free_csv_runtime
-python -S csv_game_data_audit.py
-python -S rom_free_audit.py
-```
+**存档在哪里？** 在 `saves/sangokushi4.sav`，与原卡带的存档格式完全相同，模拟器导出的 64 KiB 存档可以放在这里接着玩，反过来也一样。
 
-完整运行方式见
-[`rom_free_csv_runtime/docs/RUNNING.md`](rom_free_csv_runtime/docs/RUNNING.md)。
+**怎么更新？** 下载新的 ZIP，把旧文件夹里的 `saves` 搬过去，再拖一次 GBA 文件。
 
-## 仓库边界
+**怎么换语言？** 主菜单里有「语言」；也可以这样启动：`play.bat --lang cht`（`chs`、`cht`、`ja`、`en`）。
 
-本仓库不得包含 ROM、卡带 dump、模拟器存档或状态、提取的图像/音频、缓存、
-完整策略矩阵或私人诊断输出。需要运行 ROM 地址审计的协作者必须自行提供合法
-取得的 ROM，并确保它不进入 Git。
+**增强版模式是什么？** 开新游戏时会先问要不要开启。开启后加上 DOS 威力加强版独有的内容：三个假想剧本、历史事件、水浒武将、武将列传等。
+这些内容已经附在本仓库里，不需要 DOS 版的文件。默认关闭，关闭时与 GBA 版相同。
 
-CSV 游戏数据来源于原作，其权利仍归原权利人所有。详见
-[`rom_free_csv_runtime/DISCLAIMER.md`](rom_free_csv_runtime/DISCLAIMER.md)。
+更多玩法见 [`MANUAL.md`](MANUAL.md)。
+
+## English
+
+Play *Romance of the Three Kingdoms IV* in a terminal. The rules, numbers, computer players, events and wars are those of the Japanese GBA version; text takes the place of the pictures.
+
+You need **Python 3.11 or newer** (<https://www.python.org/downloads/>, tick "Add python.exe to PATH"; no other packages) and **your own GBA file of the Japanese cartridge**,
+`Sangokushi (Japan).gba`, which is not part of this repository.
+
+1. Choose **Code → Download ZIP** on this page and unpack it.
+2. **Drop the GBA file on `play.bat`.** The game data are made in a few seconds and the game starts.
+3. From then on **double-click `play.bat`**; the GBA file is not needed any more.
+
+On macOS and Linux: `python3 play.py "/path/to/Sangokushi (Japan).gba"` the first time, `python3 play.py` afterwards.
+To start in English, add `--lang en`, or choose the language in the main menu. The game is saved in `saves/`.
+The optional expansion of the DOS version comes with this repository; no DOS files are needed.
+
+## 仓库里有什么
+
+| 位置 | 内容 |
+|---|---|
+| `play.bat`、`play.py` | 启动游戏 |
+| `game/` | 游戏本身、四种语言的文字、增强版的内容 |
+| `saves/` | 你的存档，第一次存档时出现 |
+| `dev/` | 逆向资料、与 ROM 的对照检查和工具；玩游戏不需要，下载的 ZIP 里没有 |
+
+这是非官方、非商业的爱好者项目，与光荣特库摩游戏公司没有关系。见 [`DISCLAIMER.md`](DISCLAIMER.md)。

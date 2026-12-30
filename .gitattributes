@@ -1,2 +1,9 @@
-# Normalize repository text to LF on every platform.
+# Normalize repository text to LF on every platform; cmd reads its own files with CRLF.
 * text=auto eol=lf
+*.bat text eol=crlf
+
+# "Download ZIP" on GitHub holds the game alone.
+/dev export-ignore
+/AGENTS.md export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore

@@ -1,0 +1,1283 @@
+﻿string_id,address,text_chs,text_cht,text_en
+3,0x080D2170,击退%s,擊退%s,Repelled %s
+4,0x080D2178,%s军迎击%s,%s軍迎擊%s,%s army intercepts %s
+6,0x080D21D4,%s主公，%s遭到%s族进\n攻！,%s主公，%s遭到%s族進\n攻！,"Lord %s, %s was invaded by\nthe %s tribe"
+8,0x080D2220,%s族进\n攻了%s,%s族進\n攻了%s,The %s tribe seems\nto have attacked %s
+18,0x080D2354,%s族被击退了%s,%s族被擊退了%s,Successfully repelled the %s tribe %s
+19,0x080D2368,%s军完全击退了\n%s族的进攻,%s軍完全擊退了\n%s族的進攻,The %s army appears to have\nsuccessfully repelled the %s tribe
+24,0x080D4FB4,%s军从%s向%s进军了\n,%s軍從%s向%s進軍了\n,%s forces advanced from %s to %s\n
+26,0x080D6138,军粮,軍糧,Provisions
+34,0x080D6178,士兵,士兵,Soldiers
+37,0x080D6188,步兵,步兵,Infantry
+38,0x080D6190,骑兵,騎兵,Cavalry
+39,0x080D6198,弓兵,弓兵,Archers
+50,0x080D61F0,太守,太守,Prefect
+66,0x080D6270,弓兵,弓兵,Archery
+67,0x080D6278,海战,海戰,Naval
+128,0x080D8F6C,%s的战略,%s的戰略,%s's Strategy
+174,0x080DA610,%s应战%s,%s應戰%s,%s engaged in battle %s
+184,0x080DB360,无法让那个\n部队倒戈%s,無法讓那個\n部隊倒戈%s,Making that unit \n defect is %s
+185,0x080DB380,无法让那个\n部队倒戈%s,無法讓那個\n部隊倒戈%s,That unit \n defecting is %s
+188,0x080DB418,%s军的\n士气下降了,%s軍的\n士氣下降了,%s's troops'\nmorale has fallen
+189,0x080DB438,%s军的士气上升，\n与预期的效果相反,%s軍的士氣上升，\n與預期的效果相反,"Conversely, %s's troops'\nmorale has risen"
+219,0x080DC02C,%s方士兵士气\n下降了%s,%s方士兵士氣\n下降了%s,%s side's soldiers' morale has\ndropped to %s
+220,0x080DC04C,防御,防禦,Defend
+221,0x080DC054,进攻,進攻,Attack
+222,0x080DC068,%s军士兵\n逃跑了%s,%s軍士兵\n逃跑了%s,%s army's soldiers have\ndeserted to %s
+229,0x080DC0F0,步兵,步兵,Infantry
+230,0x080DC0F8,弓兵,弓兵,Archers
+232,0x080DC108,海战,海戰,Naval
+261,0x080DEA20,请配置%s的\n部队%s,請配置%s的\n部隊%s,Deploy %s's troops \nposition %s
+266,0x080DEB84,%s军从野战\n转至攻城战,%s軍從野戰\n轉至攻城戰,%s army shifted the decisive battle \nto a siege
+271,0x080DF24C,委任哪个\n部队%s,委任哪個\n部隊%s,Which unit to \ndelegate %s
+300,0x080DF564,撤退了,撤退了,retreated
+306,0x080DF600,抗战,抗戰,Fight
+307,0x080DF608,撤退,撤退,Retreat
+309,0x080E00E0,一决胜负,一決勝負,Best of 1
+310,0x080E00EC,三战胜负,三戰勝負,Best of 3
+311,0x080E00F8,五战胜负,五戰勝負,Best of 5
+319,0x080E0150,兵力,兵力,Troops
+333,0x080E0230,决胜战,決勝戰,Final
+339,0x080E032C,决战,決戰,Fight
+340,0x080E0334,撤退,撤退,Retreat
+341,0x080E0850,%s正进行战争，\n只能等待战火平息了,%s正進行戰爭，\n只能等待戰火平息了,%s is in the middle of a long war.\nThere is nothing to do but wait for its end.
+347,0x080E0924,击退,擊退,Repel
+348,0x080E092C,金和军粮,金和軍糧,Gold and supplies
+353,0x080E0990,不能击退敌人，\n只有撤回%s,不能擊退敵人，\n只有撤回%s,We repelled %s.\nLet's abandon movement and withdraw.
+362,0x080E0B14,%s正进行战争，\n不能移动%s,%s正進行戰爭，\n不能移動%s,%s is currently in a prolonged battle.\nMovement is %s
+390,0x080E1920,%s军的军粮\n失火了%s,%s軍的軍糧\n失火了%s,%s army's provisions\nburned %s
+393,0x080E1F00,把%s的部\n队撤退到城内%s,把%s的部\n隊撤退到城內%s,%s's unit\nretreat to castle %s
+395,0x080E1F18,把%s全\n军撤退到城内%s,把%s全\n軍撤退到城內%s,"Lord %s, \nall troops retreat into the castle %s"
+396,0x080E1F50,%s的部队受敌追击，\n损失了%d人,%s的部隊受敵追擊，\n損失了%d人,%s's forces were pursued and lost \n%d soldiers
+397,0x080E1F7C,%s的部队追击敌人，\n消灭了%d人,%s的部隊追擊敵人，\n消滅了%d人,Pursued %s's forces and inflicted \n%d casualties
+398,0x080E1FB0,%s，\n全军撤退%s,%s，\n全軍撤退%s,"Lord %s, \nFull retreat %s"
+399,0x080E1FC4,可撤退的城市,可撤退的城市,Available Cities
+401,0x080E2034,没有可撤退的城市%s,沒有可撤退的城市%s,No cities available for retreat %s
+405,0x080E2090,让待机武将撤退\n到哪个城市%s,讓待機武將撤退\n到哪個城市%s,To which city will\nreserve officers retreat %s
+407,0x080E20FC,让哪个武将撤退%s,讓哪個武將撤退%s,Which officer will retreat %s
+410,0x080E2174,全军撤退,全軍撤退,Full Retreat
+412,0x080E2720,%s，\n让全军撤退到哪个城市%s,%s，\n讓全軍撤退到哪個城市%s,"Lord %s, all forces \nRetreat to which city %s"
+425,0x080E346C,抢了%s军\n的军粮！,搶了%s軍\n的軍糧！,Seized provisions from\n%s army!
+426,0x080E3488,军粮被%s军\n抢走了！,軍糧被%s軍\n搶走了！,Provisions seized by\n%s army!
+427,0x080E34B4,%s的部队\n退进了城里%s,%s的部隊\n退進了城裡%s,%s's troops \nretreat into the castle %s
+440,0x080E3B1C,撤退概率,撤退概率,Retreat Rate
+476,0x080E6978,%s主公，%s军粮不足,%s主公，%s軍糧不足,"Lord %s, %s due to lack of supplies"
+509,0x080E9EDC,战争中的城市%s%s,戰爭中的城市%s%s,City in battle is %s%s
+516,0x080E9F9C,太守,太守,Governor
+521,0x080EA034,在首都不能任\n命太守%s,在首都不能任\n命太守%s,No governor appointed \nin capital %s
+524,0x080EA06C,在首都不能任命太守%s,在首都不能任命太守%s,Cannot appoint governor in capital %s
+536,0x080EA23C,不能解雇太守,不能解雇太守,Cannot dismiss the governor
+545,0x080EA9FC,战争,戰爭,War
+567,0x080EACC8,野战  %s,野戰  %s,Field Battle  %s
+568,0x080EACD4, 攻城战  %s, 攻城戰  %s, Siege  %s
+572,0x080EAD34,野战,野戰,Field Battle
+573,0x080EAD3C,攻城战,攻城戰,Siege Battle
+592,0x080ED4B4,士兵,士兵,Soldiers
+599,0x080EDED4,\x1BC7继续进行在%s的战争,\x1BC7繼續進行在%s的戰爭,Resume battle at \x1BC7%s
+696,0x080F0B88,战争：%s,戰爭：%s,War: %s
+745,0x080F14A0,军粮,軍糧,Provisions
+768,0x080F1C48,战争,戰爭,War
+775,0x080F1D84,进攻,進攻,will attack
+797,0x080F35CC,士兵,士兵,Soldiers
+828,0x080F3D88,%s的%s\n也加入进攻,%s的%s\n也加入進攻,%s's %s also \nattacked
+829,0x080F3DA4,%s的%s\n不参战了,%s的%s\n不參戰了,%s's %s \nseems to have decided not to join the battle
+831,0x080F3DD0,出来迎击,出來迎擊,has launched a counterattack
+833,0x080F3E2C,军的援军,軍的援軍,Army Reinforcements
+834,0x080F3E50,粮仓,糧倉,Granary
+847,0x080F3F38,攻打%s之前，\n先对%s实施%s\n吧,攻打%s之前，\n先對%s實施%s\n吧,"Before attacking %s\nagainst %s, launch %s\n"
+848,0x080F3F60,攻打%s之前，\n先进行\n%s吧,攻打%s之前，\n先進行\n%s吧,"Before attacking %s,\nlet us\nemploy %s"
+854,0x080F4068,没有可进攻的城市%s,沒有可進攻的城市%s,Cities that can wage war: %s
+855,0x080F407C,没有士兵%s,沒有士兵%s,Troops %s
+860,0x080F40F4,在%s的战争中\n%s已经参战,在%s的戰爭中\n%s已經參戰,In %s's war\n%s has already joined
+862,0x080F4128,5支部队,5支部隊,5 units
+863,0x080F4130,不能再派援\n军了%s,不能再派援\n軍了%s,Cannot send any more\nreinforcement troops %s
+865,0x080F41BC,%s的士兵人数增为%u00人\n%s,%s的士兵人數增為%u00人\n%s,%s's troop count is %u00\n%s
+894,0x080F4BE0,但是，没有可进攻的城市\n%s,但是，沒有可進攻的城市\n%s,"However, cities available for deployment \n%s"
+897,0x080F4C54,从属地派%s参战\n%s,從屬地派%s參戰\n%s,"From vassal territory, dispatched %s to join the battle \n%s"
+899,0x080F4CAC,，委任中的%s\n进攻了%s,，委任中的%s\n進攻了%s,", the delegated %s invaded \n%s"
+912,0x080F4ECC,，\n%s遭到%s军进攻,，\n%s遭到%s軍進攻,", %s\nwas attacked by %s forces"
+913,0x080F4F04,，%s遭到%s的\n%s军进攻！,，%s遭到%s的\n%s軍進攻！,", to %s, %s's\n%s army is attacking!"
+915,0x080F4F4C,不能征兵了,不能徵兵了,Cannot recruit
+920,0x080F4F84,士兵数超过人口数,士兵數超過人口數,Soldiers would exceed population
+922,0x080F4FD8,没有士兵%s,沒有士兵%s,Troops%s
+947,0x080F57C0,军粮不足,軍糧不足,Insufficient provisions
+1007,0x080F7218,士气%s,士氣%s,Troop Morale %s
+1015,0x080F7310,军粮,軍糧,Rations
+1040,0x080F8048,军粮,軍糧,Food
+1056,0x080F813C,%s不能%s军粮%s,%s不能%s軍糧%s,"%s provisions, carry out %s%s"
+1057,0x080F8154,军粮不足,軍糧不足,Insufficient food
+1058,0x080F8168,不能再卖军粮了,不能再賣軍糧了,Cannot sell more food
+1060,0x080F8198,现在有%u金和%u军粮\n了%s,現在有%u金和%u軍糧\n了%s,"Gold %u, provisions %u to \n%s"
+1061,0x080F81E4,%s没有%s的军粮%s,%s沒有%s的軍糧%s,%s do not have provisions to %s %s
+1063,0x080F820C,不能再买军粮了,不能再買軍糧了,Cannot buy more food
+1122,0x080FA84C,君主正处于长期作战中,君主正處於長期作戰中,The ruler is currently in an extended campaign
+1123,0x080FA864,本国的%s正处\n于长期作战中,本國的%s正處\n於長期作戰中,Home nation %s is currently\nin an extended campaign
+1169,0x080FDDF0,请输入士兵数%s,請輸入士兵數%s,Enter troop count%s
+1174,0x080FDED4,太守必须参战,太守必須參戰,Prefect must participate
+1178,0x080FDF10,不能指定太守为副将%s,不能指定太守為副將%s,The Governor appoints a Lieutenant as %s
+1179,0x080FDF50,部队编成%s,部隊編成%s,       Form Unit %s
+1191,0x080FEB74,押粮部队,押糧部隊,Supply Unit
+1192,0x080FEB80,正规部队,正規部隊,Regular Unit
+1193,0x080FEB8C,援军,援軍,Support Unit
+1205,0x080FF2A4,(长期战中),(長期戰中),(Extended Battle)
+1321,0x081E359C,%s向%s的部\n队提出单挑,%s向%s的部\n隊提出單挑,%s challenged %s's unit\nto a duel
+1326,0x081E368C,攻击%s,攻擊%s,Attack %s
+1331,0x081E3704,城门的修复失败了%s,城門的修復失敗了%s,Gate repair failed %s
+1332,0x081E3724,%s主公，\n没有可撤退的城市%s,%s主公，\n沒有可撤退的城市%s,"Lord %s,\nthe city to retreat to is %s"
+1342,0x081E4730,%s的部队现\n在正在委任中，解除%s,%s的部隊現\n在正在委任中，解除%s,"%s's unit is currently \ndelegated, will you cancel %s"
+1343,0x081E4754,委任%s的部队\n%s,委任%s的部隊\n%s,Delegate %s's unit \n%s
+1345,0x081E4798,%s主公，\n向%s军的哪个部队下命令%s,%s主公，\n向%s軍的哪個部隊下命令%s,"Lord %s, which unit of %s's army \nwill you give orders to %s"
+1348,0x081E48C8,在此进行决战%s,在此進行決戰%s,Engage in decisive battle here?%s
+1354,0x081E4A54,%s撤退了%s,%s撤退了%s,%s has retreated %s
+1367,0x081F6804,请选择%s太守\n的后任%s,請選擇%s太守\n的後任%s,Select the successor for %s Governor \n %s
+1370,0x081F6858,%s太守一职，\n由%s继任,%s太守一職，\n由%s繼任,"The position of %s Governor, \n %s will succeed"
+1373,0x081F68C4,叛乱失败，\n%s逃跑了%s,叛亂失敗，\n%s逃跑了%s,"Rebellion failed, \n %s and others fled %s"
+1374,0x081F68E0,%s大人，叛军胜利\n在%s，%s独立%s,%s大人，叛軍勝利\n在%s，%s獨立%s,"Lord %s, the rebels have won\nat %s, %s declared independence%s"
+1380,0x081F699C,很多百姓和士兵病\n倒了%s,很多百姓和士兵病\n倒了%s,Residents and soldiers are falling \nill one after another %s
+1393,0x081F6C38,仰慕%s大人，在%s\n集结了%d00名义勇兵,仰慕%s大人，在%s\n集結了%d00名義勇兵,"Admiring Lord %s, at %s\n%d00 volunteer soldiers gathered"
+1394,0x081F6C68,由于%s的德政，\n志愿兵云集在%s,由於%s的德政，\n志願兵雲集在%s,"%s's good governance has gained a reputation, and \nvolunteer soldiers are gathering in %s"
+1407,0x081F82B4,%s%s%s\n进攻了%s,%s%s%s\n進攻了%s,%s %s %s attacked \n%s
+7,0x080D21F8,%s族按约定\n进攻了%s,%s族按約定\n進攻了%s,The %s tribe attacked %s\nas promised
+20,0x080D3508,%s和%s\n结盟了,%s和%s\n結盟了,%s and %s have\nformed an alliance
+21,0x080D4F1C,%s向%s请求\n援军,%s向%s請求\n援軍,%s requested reinforcements from\n%s
+22,0x080D4F3C,%s拒绝了向%s派援\n军的请求,%s拒絕了向%s派援\n軍的請求,%s refused the request for\nreinforcements to %s
+23,0x080D4F60,%s从%s派了援军往\n%s,%s從%s派了援軍往\n%s,%s dispatched reinforcements from %s to %s\n
+57,0x080D6228,外交,外交,Diplomacy
+108,0x080D7410,外交,外交,Diplomacy
+178,0x080DB2A8,%s按\n约定%s,%s按\n約定%s,%s as \npromised %s
+181,0x080DB2E8,%s没有\n如约倒戈,%s沒有\n如約倒戈,The promise was broken! \n%s did not defect
+225,0x080DC0C0,联合,聯合,Joint
+284,0x080DF3EC,共同,共同,Joint
+423,0x080E28DC,现在不能停战\n%s,現在不能停戰\n%s,Cannot cease fire\n%s now
+753,0x080F14D8,作为谢礼,作為謝禮,as thanks
+754,0x080F14EC,已赠送,已贈送,has been presented
+758,0x080F1574,赠送金%u和\n军粮%u,贈送金%u和\n軍糧%u,"Presented %u gold, \n %u provisions"
+760,0x080F15B0,送来了金%u和军粮\n%u以示谢意,送來了金%u和軍糧\n%u以示謝意,"Received %u gold, \n %u provisions"
+761,0x080F15D0,因无法答谢协助我们的%s军，\n,因無法答謝協助我們的%s軍，\n,Cannot pay the %s forces as promised\n for their assistance
+763,0x080F1604,从本国调出%u\n％的国力送去了%s,從本國調出%u\n％的國力送去了%s,From our home country's strength\npresent %u percent%s
+765,0x080F1624,%s不能按约\n定付谢礼，,%s不能按約\n定付謝禮，,%s cannot pay the \n promised reward
+766,0x080F164C,送来了别的物品,送來了別的物品,has presented another item instead
+767,0x080F1C40,同盟,同盟,Alliance
+825,0x080F3D6C,联合军,聯合軍,joint army
+836,0x080F3E60,共同作战,共同作戰,Joint Operation
+888,0x080F4B04,联合军,聯合軍,joint army
+889,0x080F4B10,援军,援軍,Reinforcements
+893,0x080F4BB4,约定共同作战的%s\n军进攻了%s,約定共同作戰的%s\n軍進攻了%s,"The %s forces, who promised joint operations, invaded \n%s"
+895,0x080F4BFC,按约定派遣%s\n%s,按約定派遣%s\n%s,Dispatched %s to \n%s as promised
+901,0x080F4CFC,%s主公，%s请求%s向\n%s派遣援军,%s主公，%s請求%s向\n%s派遣援軍,"Lord %s, %s at %s is requesting reinforcements to \n%s"
+906,0x080F4D94,%s大人答应了我军的\n请求，将派兵\n支援,%s大人答應了我軍的\n請求，將派兵\n支援,Lord %s has responded to our army's \n request and will send troops \n to help
+907,0x080F4DCC,使者　,使者　,Envoy　
+910,0x080F4E58,敌军兵力约%d00\n请求%s%s,敵軍兵力約%d00\n請求%s%s,Enemy strength is about %d00\nRequest %s%s
+973,0x080F6738,使者：,使者：,Envoy:
+974,0x080F6754,同盟中的君主,同盟中的君主,Allied ruler
+977,0x080F6790,可以结盟的君主,可以結盟的君主,Lord to form alliance with
+978,0x080F67A0,可以联合的君主,可以聯合的君主,Lord available for joint operation
+982,0x080F6820,现在有与%s联合攻\n打%s的条约，取消%s,現在有與%s聯合攻\n打%s的條約，取消%s,"With Lord %s, jointly attack %s\ncancel that promise%s"
+983,0x080F685C,没有联合作战的城市\n%s,沒有聯合作戰的城市\n%s,Cities available for joint operations are \n%s
+985,0x080F6890,没有联合作战的君主\n%s,沒有聯合作戰的君主\n%s,No lords available for joint operations\n%s
+990,0x080F6990,废除同盟,廢除同盟,Break alliance
+1002,0x080F6AF4,邀请哪个异族%s,邀請哪個異族%s,Request which tribe%s
+1004,0x080F6B44,君主正在战争，\n不能进行外交活动%s,君主正在戰爭，\n不能進行外交活動%s,Lord is at war\nDiplomacy unavailable%s
+1008,0x080F723C,，\n%s废除了盟约,，\n%s廢除了盟約,", %s has \nBROKEN the alliance"
+1143,0x080FCB88,同盟,同盟,Alliance
+1144,0x080FCB90,共同作战,共同作戰,Joint Campaign
+1148,0x080FCBBC,侵略要求,侵略要求,Invasion Request
+1150,0x080FCBD0,要求：进攻%s,要求：進攻%s,Request: Invade %s
+1151,0x080FCBDC,要求：%s,要求：%s,Request: %s
+1152,0x080FCBE4,同盟%2d年,同盟%2d年,Alliance %2d years
+1194,0x080FEB98,联合军,聯合軍,Joint Unit
+1211,0x080FF2FC,援军%6ld      %-6ld联合军,援軍%6ld      %-6ld聯合軍,Support %6ld      %-6ld Joint
+1356,0x081E4AD4,任命%s为使\n者%s,任命%s為使\n者%s,Appoint %s as envoy\n%s
+1364,0x081E5E88,%s主公，同盟期限已到，\n与%s解除同盟关系,%s主公，同盟期限已到，\n與%s解除同盟關係,"Lord %s, the alliance period with %s\nhas ended"
+25,0x080D6130,金,金,Gold
+35,0x080D6180,金,金,Gold
+53,0x080D6208,开发,開發,Develop
+54,0x080D6210,治水,治水,Irrigation
+55,0x080D6218,商业,商業,Commerce
+60,0x080D6240,制造,製造,Manufacture
+98,0x080D72DC,不能选择那个城市,不能選擇那個城市,That city cannot be selected
+103,0x080D73D8,武器制造,武器製造,Manufacture
+268,0x080DF1BC,需要花费100金\n%s,需要花費100金\n%s,It will cost 100 gold \n%s
+269,0x080DF1D4,军费不足,軍費不足,Insufficient funds
+369,0x080E0C2C,%s统治着这里，\n不能举兵%s,%s統治著這裡，\n不能舉兵%s,This is %s's city\nRaise army: %s
+404,0x080E2074,相邻城市,相鄰城市,Adjacent City
+406,0x080E20CC,把俘虏武将移动\n到哪个城市%s,把俘虜武將移動\n到哪個城市%s,To which city will\nprisoner officers be moved %s
+587,0x080EBB00,黄金不足,黃金不足,Insufficient funds
+588,0x080EBB10,请变更资金%s 剩余%5u,請變更資金%s 剩餘%5u,Change funds %s Remaining %5u
+746,0x080F14A8,金,金,Gold
+791,0x080F3590,土地开发,土地開發,Land Development
+792,0x080F359C,治水,治水,Flood Control
+793,0x080F35A4,商业,商業,Commerce
+794,0x080F35AC,技术开发,技術開發,Technology
+795,0x080F35B8,训练,訓練,Training
+796,0x080F35C0,武器制造,武器製造,Weapon Production
+800,0x080F35EC,正在制造%s,正在製造%s,Producing %s
+802,0x080F3604,剩余资金  %4u,剩餘資金  %4u,Remaining funds  %4u
+809,0x080F3BB0,没有可移动的城市%s,沒有可移動的城市%s,No cities available to move to %s
+810,0x080F3BC4,移动到哪里%s,移動到哪裡%s,Move to which city %s
+820,0x080F3CE4,没有可运送的城市\n%s,沒有可運送的城市\n%s,no city to transport to \n%s
+822,0x080F3D0C,往哪个城市运送%s,往哪個城市運送%s,Transport to which city %s
+871,0x080F4260,训练,訓練,Training
+872,0x080F4288,需要黄金%u和%d个月,需要黃金%u和%d個月,"Gold %u, will take %d months"
+875,0x080F42EC,制造哪种武器%s,製造哪種武器%s,Which weapon to produce?%s
+876,0x080F4300,不能再多制造了,不能再多製造了,Cannot produce any more
+877,0x080F431C,黄金不足,黃金不足,Insufficient gold
+878,0x080F432C,制造多少%s%s,製造多少%s%s,How many %s will you manufacture %s
+918,0x080F4F74,黄金,黃金,Gold
+919,0x080F4F7C,军粮,軍糧,Food
+923,0x080F4FE0,现在正在训练,現在正在訓練,Currently training
+926,0x080F5014,现在正在制造,現在正在製造,In production
+938,0x080F56BC,金钱%s,金錢%s,Gold %s
+951,0x080F5800,%s的民忠诚度变为%d\n%s,%s的民忠誠度變為%d\n%s,%s's public loyalty to %d \n %s
+964,0x080F6008,黄金不足,黃金不足,Insufficient gold
+965,0x080F6018,每人金,每人金,Give gold to one
+966,0x080F6024,金,金,Give gold
+997,0x080F6A2C,金%s,金%s,Gold%s
+1001,0x080F6AC4,进攻哪里%s,進攻哪裡%s,Which city to invade%s
+1003,0x080F6B08,没有能进攻的城市%s,沒有能進攻的城市%s,No cities to invade%s
+1014,0x080F730C,金,金,Gold
+1039,0x080F7AA0,那个城市正在委任中,那個城市正在委任中,That city is currently delegated
+1062,0x080F81FC,黄金不足,黃金不足,Insufficient gold
+1065,0x080F8274,%s不能%s武器%s,%s不能%s武器%s,%s have %s weapons %s
+1073,0x080F8A24,没有可以用计的城市\n%s,沒有可以用計的城市\n%s,The city to deploy the stratagem is \n%s
+1083,0x080F8C3C,发现了%s\n的城建计划%s,發現了%s\n的城建計劃%s,Discovered %s's\nurban development plan documents %s
+1084,0x080F8C5C,%s的开发度提高了%2d%s,%s的開發度提高了%2d%s,%s's development increased by %2d.%s
+1086,0x080F8C94,%s的治水度提高了%2d%s,%s的治水度提高了%2d%s,%s's flood control increased by %2d.%s
+1088,0x080F8CCC,%s的商业值提高了%2d%s,%s的商業值提高了%2d%s,%s's commerce increased by %2d.%s
+1091,0x080F8D28,开发技术,開發技術,Development
+1092,0x080F8D34,治水技术,治水技術,Flood Control
+1093,0x080F8D40,商业知识,商業知識,Commerce
+1095,0x080F8D58,开发力,開發力,Development
+1096,0x080F8D60,治水度,治水度,Flood Control
+1097,0x080F8D68,商业值,商業值,Commerce
+1127,0x080FAEFC,制造,製造,Produce
+1128,0x080FAF04,训练,訓練,Train
+1155,0x080FCC58,金：%4d 粮：%4d,金：%4d 糧：%4d,Gold:%4d Food:%4d
+1161,0x080FCCA8,金%8u,金%8u,Gold %8u
+1224,0x080FF3EC,制造,製造,Produce
+1225,0x080FF3F4,训练,訓練,Train
+1390,0x081F6BAC,%s流域发生洪水，\n附近的城市遭到严重损失,%s流域發生洪水，\n附近的城市遭到嚴重損失,Flooding has occurred in the %s basin \n and surrounding cities are suffering damage
+1395,0x081F6CA0,%s主公，%s军费不足，不能发俸禄了%s,%s主公，%s軍費不足，不能發俸祿了%s,"Lord %s, %s was unable to pay %s salaries due to insufficient funds"
+80,0x080D6904,%s\n%s,%s\n%s,%s\n%s
+86,0x080D711C,"%8s,","%8s,","%8s,"
+92,0x080D71DC,请输入期间%s,請輸入期間%s,Enter duration %s
+94,0x080D7224,密探已经潜\n入那里了%s,密探已經潛\n入那裡了%s,That region already has\na spy infiltrated%s
+96,0x080D7268,搜寻哪个地方%s,搜尋哪個地方%s,Which region to search %s
+99,0x080D731C,\x1BC0%2d/%2d,\x1BC0%2d/%2d,\x1BC0%2d/%2d
+118,0x080D7500,%s  %s,%s  %s,%s  %s
+121,0x080D757C,%s  ,%s  ,%s  
+122,0x080D7584,%s%s,%s%s,%s%s
+165,0x080DA54C,%s受伤了%s,%s受傷了%s,%s was injured %s
+166,0x080DA55C,%s%s,%s%s,%s%s
+167,0x080DA564,在冲锋中%s%s,在衝鋒中%s%s,In this charge %s%s
+177,0x080DB294,埋伏的%s\n%s,埋伏的%s\n%s,%s who was lying in ambush \n%s
+179,0x080DB2B8,%s被我们说服\n%s,%s被我們說服\n%s,%s responded to our persuasion \n%s
+182,0x080DB314,%s是忠义之士,%s是忠義之士,%s is a loyal warrior
+183,0x080DB328,%s没有\n答应我们的要求,%s沒有\n答應我們的要求,%s did not \n respond to our persuasion
+186,0x080DB398,在这种场合无\n法倒戈%s,在這種場合無\n法倒戈%s,In such a place \n defection is %s
+187,0x080DB3B4,在这种情况下无\n法倒戈%s,在這種情況下無\n法倒戈%s,In this situation\ndefection is %s
+223,0x080DC0A4,%s(%s)军\n到达%s,%s(%s)軍\n到達%s,%s (%s) army has\narrived %s
+251,0x080DCE58,%-3d,%-3d,%-3d
+252,0x080DCE6C,%2d,%2d,%2d
+253,0x080DCE98,%-8s,%-8s,%-8s
+254,0x080DCEAC,%s军,%s軍,%s Army
+255,0x080DCEC8,%6lu,%6lu,%6lu
+256,0x080DCEDC,%5u,%5u,%5u
+258,0x080DE02C,%8s,%8s,%8s
+259,0x080DE030,%-8s,%-8s,%-8s
+260,0x080DE038,%-3d,%-3d,%-3d
+267,0x080DF18C,结束全部命令\n%s,結束全部命令\n%s,End all commands \n%s
+275,0x080DF2F8,不能再上阵了%s,不能再上陣了%s,Cannot deploy %s
+276,0x080DF308,没有可配置的场所%s,沒有可配置的場所%s,No deployable positions %s
+278,0x080DF364,%s%s,%s%s,%s%s
+286,0x080DF444,%s军的\n可以解除委任\n按B键受理中 %d,%s軍的\n可以解除委任\n按B鍵受理中 %d,%s army's\ncan cancel delegation\nPress B to accept %d
+287,0x080DF474,%d,%d,%d
+288,0x080DF494,%s军的委任\n解除%s,%s軍的委任\n解除%s,%s army's delegation\ncancel %s
+320,0x080E0168,代表　%s,代表　%s,Rep. %s
+321,0x080E0174,%s　%s,%s　%s,%s　%s
+328,0x080E01F4,\x1BC0%8s军 %s %s军,\x1BC0%8s軍 %s %s軍,\x1BC0%8s army %s %s army
+331,0x080E0208,%8s,%8s,%8s
+332,0x080E020C,%s,%s,%s
+334,0x080E0244,%s至%s,%s至%s,%s to %s
+342,0x080E0898,，%s在\n%s了%s,，%s在\n%s了%s,", %s \n%s %s"
+363,0x080E0B3C,%s中,%s中,in %s
+366,0x080E0BB4,没有可以请求援助的人\n%s,沒有可以請求援助的人\n%s,No one available to request aid from\n%s
+368,0x080E0C08,%s\n在%s举兵了%s,%s\n在%s舉兵了%s,%s\nraised an army at %s%s
+370,0x080E0C48,在%s举兵%s,在%s舉兵%s,Raise army at %s %s
+371,0x080E1758,(%d)次执行,(%d)次執行,Execute (%d) times
+372,0x080E178C,%s\n受伤了%s,%s\n受傷了%s,%s\nwas injured%s
+373,0x080E179C,%s\n受了重伤%s,%s\n受了重傷%s,%s\nwas severely injured%s
+379,0x080E1810,需要哪种天气%s,需要哪種天氣%s,Which weather %s
+387,0x080E1850,需要哪个方向的风%s,需要哪個方向的風%s,Which wind direction %s
+391,0x080E1944,用雷击\n%s,用雷擊\n%s,Summon lightning\n%s
+416,0x080E27A0,在这种情况下，\n不能投降%s,在這種情況下，\n不能投降%s,Cannot surrender\nin this situation%s
+417,0x080E27B4,投降%s,投降%s,Surrender%s
+418,0x080E27F0,同意献出城池%s,同意獻出城池%s,Accept surrender%s
+428,0x080E34E0,%s阵亡！\n%s,%s陣亡！\n%s,%s has \ndied %s!
+454,0x080E600C,%s继承遗志，\n成为%s%s,%s繼承遺志，\n成為%s%s,"%s inherits their will,\nwith %s and %s"
+457,0x080E6070,名闻遐迩\n的%s死了,名聞遐邇\n的%s死了,"The renowned %s,\nnow falls here..."
+458,0x080E6094,%s的家族全数被歼灭，\n从此销声匿迹了,%s的家族全數被殲滅，\n從此銷聲匿跡了,The %s clan has\nvanished from history
+460,0x080E666C,任命%s,任命%s,Appoint %s
+497,0x080E8258,%3d %2d,%3d %2d,%3d %2d
+498,0x080E83A8,%8s,%8s,%8s
+506,0x080E9E7C,把%s以%s型%s,把%s以%s型%s,Set %s as %s type %s
+507,0x080E9EA4,将%s恢复为%s地,將%s恢復為%s地,Return %s to %s territory
+512,0x080E9F48,没有领地%s,沒有領地%s,Vassal %s
+519,0x080E9FD0,%s由%s负责的%s被%s,%s由%s負責的%s被%s,%s %s in charge %s was %s
+520,0x080E9FE0,%s%s负责%s在\n%s,%s%s負責%s在\n%s,%s%s in charge of %s at \n%s
+525,0x080EA080,%s已经就任%s了%s,%s已經就任%s了%s,%s already holds %s position %s
+532,0x080EA188,%s %s %s %s,%s %s %s %s,%s %s %s %s
+534,0x080EA1E0,%s %s \n%s %s %s,%s %s \n%s %s %s,%s %s \n%s %s %s
+537,0x080EA268,%s下\n野了%s,%s下\n野了%s,%s has \nbecome a wanderer %s
+538,0x080EA288,没收哪件宝物%s,沒收哪件寶物%s,Which item to confiscate%s
+540,0x080EA304,真的流浪%s,真的流浪%s,Really wander%s
+550,0x080EAA38,%s%s为%s\n%s,%s%s為%s\n%s,%s%s is %s\n%s
+559,0x080EAB5C,%s由电脑\n担任,%s由電腦\n擔任,%s will be\ncomputer-controlled
+563,0x080EACA0,%3d[%2d\\ %s,%3d[%2d\\ %s,%3d[%2d \ \ %s
+566,0x080EACBC,剧本%s,劇本%s,Scenario %s
+569,0x080EACE0,%s,%s,%s
+577,0x080EAD9C,储存在这个进度\n上%s,儲存在這個進度\n上%s,Overwrite this data\n%s
+581,0x080EBA4C,%s,%s,%s
+584,0x080EBAA8,\x1BC1%3u,\x1BC1%3u,\x1BC1%3u
+585,0x080EBAB0,\x1BC0%4u\x1BC7,\x1BC0%4u\x1BC7,\x1BC0%4u\x1BC7
+590,0x080ECA30,%s,%s,%s
+602,0x080EECEC,%3d,%3d,%3d
+603,0x080EECFC,%2d,%2d,%2d
+604,0x080EED28,父%s,父%s,Father %s
+606,0x080EED48,子%s,子%s,Son %s
+610,0x080EED94,%2d岁,%2d歲,%2d yrs
+611,0x080EEDA4,%-10s,%-10s,%-10s
+612,0x080EEDAC,%-8s,%-8s,%-8s
+617,0x080EEE78,请输入性别%s,請輸入性別%s,Enter gender%s
+623,0x080EEF50,\x1BC7%2d,\x1BC7%2d,\x1BC7%2d
+631,0x080EF0D0,有血缘关系者过多，\n不能再增设血缘关系%s,有血緣關係者過多，\n不能再增設血緣關係%s,Too many relatives\nCannot set parent-child relation %s
+657,0x080EFAFC,%d/%d,%d/%d,%d/%d
+658,0x080EFB60,%-9s,%-9s,%-9s
+659,0x080EFB70,%-11s,%-11s,%-11s
+660,0x080EFBDC,请输入姓名%s,請輸入姓名%s,Enter Name%s
+662,0x080EFC3C,请输入假名读音%s,請輸入假名讀音%s,Enter Reading%s
+671,0x080F0270,%2d岁,%2d歲,%2d
+672,0x080F0278,%3d,%3d,%3d
+677,0x080F02F4,可以选择%s人,可以選擇%s人,Select up to %s
+679,0x080F035C,\x1BC0%-10s,\x1BC0%-10s,\x1BC0%-10s
+680,0x080F0368,%-8s,%-8s,%-8s
+683,0x080F03A8,通过%s,通過%s,With %s
+687,0x080F03FC,\x1BC2%d/%d\x1BC7,\x1BC2%d/%d\x1BC7,\x1BC2%d/%d\x1BC7
+694,0x080F0B70,剧本：%s,劇本：%s,Scenario: %s
+699,0x080F0BA4,方式：%s,方式：%s,Mode: %s
+705,0x080F0BE4,难度：%s,難度：%s,Level: %s
+720,0x080F0D80,%s,%s,%s
+733,0x080F13F0,%s被释放，\n成为浪人%s,%s被釋放，\n成為浪人%s,%s was released \n and became a wanderer %s
+743,0x080F1470,为了报答%s军的协助，\n,為了報答%s軍的協助，\n,To the %s army that helped us \n
+744,0x080F1488,%s大人以示谢意，\n,%s大人以示謝意，\n,Lord %s presented \n
+755,0x080F1500,%s %u%s,%s %u%s,%s %u%s
+756,0x080F1508,%s%s,%s%s,%s%s
+757,0x080F1558,协助我们的\n%s军，,協助我們的\n%s軍，,"To the %s forces who assisted us,\n"
+759,0x080F1594,%s为答谢\n协助而赠送了\n,%s為答謝\n協助而贈送了\n,%s presented as thanks for\n cooperation:\n
+769,0x080F1C7C,与%s的%s\x1BC7,與%s的%s\x1BC7,With %s: %s\x1BC7
+779,0x080F2424,  %2d ,  %2d ,  %2d 
+780,0x080F242C,已%2d ,已%2d ,Done %2d 
+789,0x080F2FD0,，%s处\n%s大人前来拜访%s,，%s處\n%s大人前來拜訪%s,"At %s, \n%s has come to visit %s"
+801,0x080F35F8,%s度   %3d,%s度   %3d,%s   %3d
+805,0x080F3B58,%u,%u,%u
+806,0x080F3B5C,%d,%d,%d
+811,0x080F3BD8,全部移走\n%s,全部移走\n%s,Move all items \n%s
+814,0x080F3C0C,移动%s,移動%s,Move %s
+817,0x080F3C74,还好！一部分被山\n贼%s%s,還好！一部分被山\n賊%s%s,A portion was \n%s%s by bandits
+818,0x080F3C88,倒霉！大部分都被山\n贼%s%s,倒霉！大部分都被山\n賊%s%s,Most of what was transported was \n%s%s
+819,0x080F3CA8,糟糕！全部被山贼\n%s%s,糟糕！全部被山賊\n%s%s,All goods were \n%s%s during transport
+821,0x080F3CF8,没有物资\n%s,沒有物資\n%s,no supplies to transport \n%s
+846,0x080F3F10,我%s愿\n意去请求%s对\n%s%s,我%s願\n意去請求%s對\n%s%s,"I, %s,\nwill ask %s about %s\nto carry out %s"
+849,0x080F3F84,对%s的%s施行%s，\n好不好,對%s的%s施行%s，\n好不好,On %s's %s\nlet's carry out %s
+851,0x080F3FC4,在下%s\n将以%s身份\n前往%s,在下%s\n將以%s身份\n前往%s,"I, %s,\nwill go as %s\nto %s"
+866,0x080F41E0,%u00,%u00,%u00
+891,0x080F4B78,%s%s,%s%s,%s%s
+892,0x080F4B80,派遣%s%s,派遣%s%s,Deploy %s%s
+904,0x080F4D70,在%s,在%s,At %s
+908,0x080F4DD4,来自%s的%s\n正在向这边来,來自%s的%s\n正在向這邊來,"From %s, %s\nis heading this way"
+909,0x080F4DF8,很遗憾，来自%s的%s\n%s,很遺憾，來自%s的%s\n%s,"Unfortunately, from %s, %s\n%s"
+925,0x080F5010,%u,%u,%u
+932,0x080F561C,用%s,用%s,With%s
+939,0x080F56EC,没有宝物%s,沒有寶物%s,Item %s
+940,0x080F56FC,%s哪个,%s哪個,Which %s
+941,0x080F5708,%s%s,%s%s,%s %s
+942,0x080F573C,%u,%u,%u
+943,0x080F5740,%d,%d,%d
+958,0x080F5F60,释放了被囚禁在%s\n的%s%s,釋放了被囚禁在%s\n的%s%s,Held captive by %s\nrelease %s%s
+959,0x080F5F94,%u,%u,%u
+968,0x080F6648,没法援助%s,沒法援助%s,Provide aid%s
+969,0x080F66E4,%u,%u,%u
+970,0x080F66E8,%d,%d,%d
+979,0x080F67B4,%s正在\n%s,%s正在\n%s,%s is \n%s
+987,0x080F6904,没有贡品%s,沒有貢品%s,No gifts available%s
+992,0x080F69B0,与%s的%s%s,與%s的%s%s,With %s: %s%s
+996,0x080F6A1C,和%s的交换,和%s的交換,In exchange for %s
+999,0x080F6A70,没有被敌人俘虏的武\n将%s,沒有被敵人俘虜的武\n將%s,Captives held by the enemy\n%s
+1006,0x080F7210,民%s%s,民%s%s,People %s%s
+1010,0x080F7298,不能提出这个条\n件%s,不能提出這個條\n件%s,Proposing this condition \n%s
+1013,0x080F72D4,给什么宝物%s,給什麼寶物%s,Which item %s
+1025,0x080F7380,什么条件%s\n,什麼條件%s\n,Which condition?%s\n
+1034,0x080F7490,%s提出%s条件,%s提出%s條件,%s Present terms %s
+1052,0x080F80C0,%d,%d,%d
+1053,0x080F80C4,%u,%u,%u
+1068,0x080F82B4,现在%s数量为%u\n%s,現在%s數量為%u\n%s,The number of %s is %u insufficient \n%s
+1069,0x080F8300,%s不能%s军马%s,%s不能%s軍馬%s,%s have %s horses %s
+1072,0x080F8348,现在有%u匹军马\n%s,現在有%u匹軍馬\n%s,The number of horses is %u insufficient \n%s
+1075,0x080F8A8C,%s好像是%s\n%s,%s好像是%s\n%s,It seems %s is %s's \n%s
+1076,0x080F8AA0,据我观察，\n%s是%s,據我觀察，\n%s是%s,I surmise %s is \n%s
+1078,0x080F8AFC,派%s去%s潜伏\n,派%s去%s潛伏\n,Infiltrating Lord %s into %s\n
+1079,0x080F8B5C,在%s散布流言%s,在%s散佈流言%s,Spread rumors in %s %s
+1080,0x080F8B70,在%s散布对%s不\n利的谣言%s,在%s散佈對%s不\n利的謠言%s,"In %s, bad rumors about %s have\nspread %s..."
+1081,0x080F8BD0,火攻%s%s,火攻%s%s,Set fires in %s %s
+1085,0x080F8C74,密探获得了%s的水路图\n%s,密探獲得了%s的水路圖\n%s,The spy has obtained the waterway plans of %s.\n%s
+1087,0x080F8CAC,窃取到了%s的一些商业秘密\n%s,竊取到了%s的一些商業秘密\n%s,Secretly obtained the ledger of %s's great merchant.\n%s
+1089,0x080F8CE4,在%s招聘到能工巧匠\n%s,在%s招聘到能工巧匠\n%s,Recruit skilled craftsmen at %s\n%s
+1090,0x080F8D04,%s的技术力上升了%2d%s,%s的技術力上升了%2d%s,%s's technology increased by %2d.%s
+1099,0x080F8D78,到%s进行%s的间谍活动,到%s進行%s的間諜活動,Investigate %s's %s
+1100,0x080F8D8C,情报表明，%s的%s,情報表明，%s的%s,Investigation reveals that %s's %s is
+1102,0x080F8DC0,远远不如%s%s,遠遠不如%s%s,Found to be inferior to %s %s
+1105,0x080F94CC,%s的%s%s,%s的%s%s,%s's %s%s
+1106,0x080F94D8,各自的%s%s,各自的%s%s,Each %s%s
+1113,0x080F95B0,没有可以拜访的人%s,沒有可以拜訪的人%s,No one to visit %s
+1114,0x080F95C8,%s大人%s%s,%s大人%s%s,Lord %s %s %s
+1129,0x080FAF14,%-6s,%-6s,%-6s
+1131,0x080FAF20,%3d,%3d,%3d
+1134,0x080FAF6C,\x1BC0%2d/%2d,\x1BC0%2d/%2d,\x1BC0%2d/%2d
+1137,0x080FB9E4,%s%s,%s%s,%s %s
+1138,0x080FB9EC,%s\n%s,%s\n%s,%s \n %s
+1153,0x080FCBF0,%s,%s,%s
+1154,0x080FCBF4,%8s,%8s,%8s
+1159,0x080FCC9C,%s:,%s:,%s:
+1160,0x080FCCA0,%-10s,%-10s,%-10s
+1162,0x080FCCB0,%-15s,%-15s,%-15s
+1163,0x080FCCB8,%-6s %3u,%-6s %3u,%-6s %3u
+1164,0x080FCCC4,%-4s %5u,%-4s %5u,%-4s %5u
+1167,0x080FDDA0,%4d,%4d,%4d
+1170,0x080FDE00,\x1BC0%3d,\x1BC0%3d,\x1BC0%3d
+1171,0x080FDE24,\x1BC0%s,\x1BC0%s,\x1BC0%s
+1172,0x080FDE5C,%s,%s,%s
+1173,0x080FDEBC,可上阵的人数为%u人,可上陣的人數為%u人,%u officers available
+1183,0x080FE018,%3d %s,%3d %s,%3d %s
+1185,0x080FE028,%d,%d,%d
+1186,0x080FE050,%u,%u,%u
+1190,0x080FEB6C,%s军,%s軍,%sArmy
+1195,0x080FEBA4,%d,%d,%d
+1196,0x080FEBA8,%s,%s,%s
+1197,0x080FEC78,%3d,%3d,%3d
+1199,0x080FF250,%s,%s,%s
+1200,0x080FF260,%-8s,%-8s,%-8s
+1203,0x080FF284,%u00,%u00,%u00
+1204,0x080FF28C,%u,%u,%u
+1206,0x080FF2B0,%8s军 对 %s军,%8s軍 對 %s軍,%8s Army vs %s Army
+1207,0x080FF2C0,%8s    %-8s,%8s    %-8s,%8s    %-8s
+1208,0x080FF2CC,%5u      %-5u,%5u      %-5u,%5u      %-5u
+1209,0x080FF2DC,%2d      %-2d,%2d      %-2d,%2d      %-2d
+1210,0x080FF2EC,%6ld      %-6ld,%6ld      %-6ld,%6ld      %-6ld
+1212,0x080FF340,\x1BC0%s,\x1BC0%s,\x1BC0%s
+1213,0x080FF348,%-4s,%-4s,%-4s
+1215,0x080FF360,%3d,%3d,%3d
+1217,0x080FF368,  %2d_\\,  %2d_\\,  %2d_\\
+1218,0x080FF370,%1d[    ,%1d[    ,%1d[    
+1219,0x080FF37C,%1d[%2d_\\,%1d[%2d_\\,%1d[%2d_\\
+1221,0x080FF390,%d,%d,%d
+1227,0x080FF404,%s  --,%s  --,%s  --
+1230,0x080FF414,%s%2d,%s%2d,%s%2d
+1234,0x080FF478,%-10s,%-10s,%-10s
+1235,0x080FF4D8,\x1BC0%2d/%2d,\x1BC0%2d/%2d,\x1BC0%2d/%2d
+1236,0x080FF51C,%5u,%5u,%5u
+1237,0x080FF520,%5u00,%5u00,%5u00
+1238,0x080FF528,%4d,%4d,%4d
+1239,0x080FF548,%2d/%2d,%2d/%2d,%2d/%2d
+1320,0x081E3578,%s%s\n%s%s,%s%s\n%s%s,%s%s\n%s%s
+1328,0x081E36A4,%s发动了%s！,%s發動了%s！,%s used %s!
+1329,0x081E36DC,修复城门\n%s,修復城門\n%s,Repair gate \n%s
+1330,0x081E36F0,城门的防御度变为%d%s,城門的防禦度變為%d%s,Gate defense %d to %s
+1344,0x081E476C,将成为全委任\n%s,將成為全委任\n%s,"Will become full delegation,\n%s"
+1352,0x081E49C8,由于被雷击中，%s受了重伤%s,由於被雷擊中，%s受了重傷%s,%s was severely injured by lightning %s
+1369,0x081F6838,%s的%s%s去\n世了,%s的%s%s去\n世了,"It is reported that %s's %s, %s has \n died"
+1387,0x081F6AAC,突然有成群蝗虫飞来，\n%s附近的居民十分恐慌,突然有成群蝗蟲飛來，\n%s附近的居民十分恐慌,A massive locust swarm suddenly attacked \n and the residents of %s are in chaos
+1404,0x081F7C04,不能再多做%s\n的%s了,不能再多做%s\n的%s了,Cannot create any more: %s\n%s
+1408,0x081F83A8,中止\n派遣%s%s,中止\n派遣%s%s,Cancel dispatch of %s \n%s
+656,0x080EFA88,决定,決定,Confirm
+5,0x080D2188,没有出\n来,沒有出\n來,It seems they did not\nappear
+9,0x080D2258,%s族%s撤\n兵了,%s族%s撤\n兵了,The %s tribe has withdrawn from %s\n
+10,0x080D2278,%s没有损\n失,%s沒有損\n失,%s appears to have suffered no \n damage
+11,0x080D2294,%s军遭到%s族进攻，\n损失惨重,%s軍遭到%s族進攻，\n損失慘重,%s forces suffered severe \n damage from the %s tribe
+12,0x080D22BC,早早,早早,Swiftly
+13,0x080D22C4,掠夺后,掠奪後,Ravaged mercilessly
+14,0x080D22D8,似乎损失,似乎損失,Damage appears
+15,0x080D22E4,不太大的,不太大的,Not very significant
+16,0x080D22F4,损失惨重,損失慘重,Damage is severe
+17,0x080D2324,%s族战斗力很强，\n我军伤亡惨重,%s族戰鬥力很強，\n我軍傷亡慘重,The %s tribe was formidable and our forces also suffered \n heavy damage
+33,0x080D6170,宝物,寶物,Item
+85,0x080D6994,现在正处于长期作战中，\n不能执行这个命令,現在正處於長期作戰中，\n不能執行這個命令,Currently in prolonged war\nThis command cannot be executed
+88,0x080D7140,可执行的,可執行的,available
+89,0x080D714C,武将\n,武將\n,Officer\n
+100,0x080D7354,，代替武将\n,，代替武將\n,", in place of the officer \n"
+101,0x080D7368,发现了,發現了,was found
+107,0x080D7404,对百姓施舍,對百姓施捨,Charity
+112,0x080D743C,火攻,火攻,Arson
+139,0x080D9790,逃跑,逃跑,RUN AWAY 
+168,0x080DA590,中箭,中箭,was struck by an arrow
+169,0x080DA5A0,受了,受了,suffered
+170,0x080DA5A4,受伤,受傷,minor injuries
+171,0x080DA5AC,受重伤,受重傷,severe injuries
+175,0x080DA668,城门打开了,城門打開了,The gate has opened
+176,0x080DB208,%s主公，%s受伤了%s,%s主公，%s受傷了%s,"Lord %s, %s was injured %s"
+234,0x080DC118,内哄,內鬨,Confuse
+236,0x080DC130,风变,風變,Wind
+244,0x080DC174,%s的%s力提高了,%s的%s力提高了,%s's %s has increased
+264,0x080DEADC,我想这附\n近有陷阱,我想這附\n近有陷阱,Pitfalls are expected \nin this area
+265,0x080DEB44,%s，\n重编%s,%s，\n重編%s,"Lord %s, \nreorganize %s"
+272,0x080DF270,我想这附近有陷阱\n,我想這附近有陷阱\n,Traps are estimated to be in this area \n
+273,0x080DF290,这里是堆了柴草的地方,這裡是堆了柴草的地方,Location of kindling
+274,0x080DF2A8,这里是挖了陷阱的地方,這裡是挖了陷阱的地方,Location of pitfall
+279,0x080DF36C,%s主公，%s%s,%s主公，%s%s,"Lord %s, %s%s"
+281,0x080DF3AC,那个部队现在正在委任中,那個部隊現在正在委任中,That unit is delegated
+296,0x080DF538,击败了,擊敗了,defeated
+297,0x080DF540,被击倒,被擊倒,was defeated
+298,0x080DF54C,全歼了,全殲了,annihilated
+299,0x080DF558,全军覆没,全軍覆沒,was annihilated
+301,0x080DF570,的城门打开了,的城門打開了,'s gates were breached
+302,0x080DF584,投降了,投降了,surrendered
+303,0x080DF590,在决战之后\n败退了,在決戰之後\n敗退了,was defeated\nin the final battle
+304,0x080DF5A8,了,了,ed
+308,0x080DFBE0,\x1BC7胜败下月再见分晓,\x1BC7勝敗下月再見分曉,\x1BC7The battle continues next month
+324,0x080E01E0,对,對,VS
+325,0x080E01E8,○,○,○
+326,0x080E01EC,×,×,×
+327,0x080E01F0,▲,▲,▲
+335,0x080E0264,打不赢对手，\n就败阵回来了,打不贏對手，\n就敗陣回來了,"No chance of victory,\nretreating"
+336,0x080E0288,你已无处可逃，\n我来帮\n你一把,你已無處可逃，\n我來幫\n你一把,"If there's no escape,\nit can't be helped.\nI'll provide reinforcements"
+337,0x080E02D4,冲进城内！\n,衝進城內！\n,Storm the castle!\n
+344,0x080E08B0,受伤,受傷,was injured
+345,0x080E08D4,抓住了山寨大王\n%s,抓住了山寨大王\n%s,Captured \n%s who was a bandit leader
+349,0x080E0938,%s主公，\n前方出现了%s！,%s主公，\n前方出現了%s！,"Lord %s, \n%s appeared ahead!"
+350,0x080E0958,%s主公，\n途中出现了%s！,%s主公，\n途中出現了%s！,"Lord %s, \n%s appeared during movement!"
+351,0x080E0978,黄巾余党,黃巾餘黨,Yellow Turban remnants
+354,0x080E09B8,%s%s，\n但我军也有损失,%s%s，\n但我軍也有損失,"%s was %s,\nbut our army also suffered some damage."
+355,0x080E09E0,%s%s！敌人扔下%s逃走了,%s%s！敵人扔下%s逃走了,%s%s! The enemy fled leaving %s behind
+357,0x080E0A08,%s%s！敌人带着%s来投降,%s%s！敵人帶著%s來投降,%s%s! The enemy surrendered bringing %s
+358,0x080E0A7C,%s主公，\n抓住了在领地内流浪的%s,%s主公，\n抓住了在領地內流浪的%s,"Lord %s, we captured \n%s wandering in our territory."
+388,0x080E18B8,那个部队\n已经中计了,那個部隊\n已經中計了,Unit is already\naffected by this tactic
+389,0x080E1908,、,、,", "
+424,0x080E3450,、,、,", "
+429,0x080E3ABC,＋５,＋５,+5
+430,0x080E3AC4,＋８,＋８,+8
+431,0x080E3ACC,＋３,＋３,+3
+432,0x080E3AD4,＋２,＋２,+2
+433,0x080E3AE0,伤病,傷病,Illness/Injury
+434,0x080E3AEC,的恢复,的恢復,Recovery
+435,0x080E3AF4,＋９,＋９,＋９
+436,0x080E3AFC,＋10,＋10,+10
+437,0x080E3B04,＋６,＋６,＋６
+438,0x080E3B0C,＋７,＋７,＋７
+439,0x080E3B14,＋４,＋４,＋４
+442,0x080E3B30,100,100,100
+449,0x080E59B4,从\n潜伏的地方回来了,從\n潛伏的地方回來了,returned from \nthe ambush location
+450,0x080E59D0,在\n潜伏的地方没被录用,在\n潛伏的地方沒被錄用,was not recruited at \nthe ambush location
+451,0x080E5A04,%s主公，在%s的%s送\n来了该地的情报,%s主公，在%s的%s送\n來了該地的情報,"Lord %s, at %s\nreport from %s in ambush"
+465,0x080E678C,发生了暴乱,發生了暴亂,A peasant uprising has occurred
+466,0x080E67A4,在各地发生了暴乱\n,在各地發生了暴亂\n,Peasant revolts are breaking\nout across the land
+467,0x080E6860,%s主公，因台风侵袭，\n领地内遭受严重损失,%s主公，因颱風侵襲，\n領地內遭受嚴重損失,"Lord %s, a typhoon has caused\nsevere damage to your territory"
+468,0x080E6894,%s主公，因台风侵袭，领地内遭受严重损失,%s主公，因颱風侵襲，領地內遭受嚴重損失,"Lord %s, a typhoon has passed through, causing heavy damage to your domain"
+475,0x080E6914,辽水·濡水,遼水·濡水,Liao & Ru Rivers
+477,0x080E6990,不能支付俸禄,不能支付俸祿,could not pay salaries
+487,0x080E7CA4,0,0,0
+488,0x080E7CA8,1,1,1
+489,0x080E7CAC,2,2,2
+490,0x080E7CB0,3,3,3
+491,0x080E7CB4,4,4,4
+492,0x080E7CB8,5,5,5
+493,0x080E7CBC,６,６,6
+494,0x080E7CC0,７,７,7
+495,0x080E7CC4,８,８,8
+496,0x080E7CC8,９,９,9
+511,0x080E9F04,直辖地,直轄地,Direct territory
+531,0x080EA148,，在%s潜伏的\n%s回来了,，在%s潛伏的\n%s回來了,", hidden in %s until now,\n%s has returned"
+539,0x080EA2D0,不能抛弃作战中的部下而\n去流浪,不能拋棄作戰中的部下而\n去流浪,Cannot abandon subordinates in battle \nand wander
+541,0x080EA314,%s开始了流浪生活,%s開始了流浪生活,%s has set out to wander
+543,0x080EA9EC,背景音乐,背景音樂,BGM
+546,0x080EAA04,立体声,立體聲,Stereo
+547,0x080EAA10,单声道,單聲道,Mono
+552,0x080EAA88,长期作战中的城市，\n不能切换,長期作戰中的城市，\n不能切換,Cannot switch due to cities in prolonged battle\n
+553,0x080EAAB4,“看”,「看」,"""Watch"""
+554,0x080EAAC0,“不看”,「不看」,"""Don't Watch"""
+555,0x080EAAE0,辛苦了,辛苦了,Good work
+575,0x080EAD4C,难度,難度,Level
+586,0x080EBAE0,中止,中止,Cancel
+605,0x080EED30,无,無,None
+607,0x080EED50,其他,其他,Other
+616,0x080EEE48,不能变更性别,不能變更性別,Cannot change gender
+620,0x080EEEFC,解除全部血缘关系，\n,解除全部血緣關係，\n,All blood relations will be removed\n
+622,0x080EEF48,\x1BC7剩余,\x1BC7剩餘,\x1BC7remaining
+624,0x080EEF58,完成,完成,Done
+628,0x080EF000,全部,全部,All
+629,0x080EF008,结束\n制作新君主,結束\n製作新君主,Cancel \nnew ruler creation
+630,0x080EF070,结束\n修改新君主,結束\n修改新君主,Cancel \nnew ruler editing
+632,0x080EF108,不能同时\n选择父母与子女,不能同時\n選擇父母與子女,Cannot select \nparent and child simultaneously
+640,0x080EF2A4,结束\n制作新武将,結束\n製作新武將,Cancel\nnew officer creation
+642,0x080EF30C,结束\n修改新武将,結束\n修改新武將,Cancel\nnew officer edit
+643,0x080EF394,武将资料储\n存完毕,武將資料儲\n存完畢,Officer data save\ncomplete
+644,0x080EF3C0,输入或修改了武将\n资料,輸入或修改了武將\n資料,Officer data input^changes\nmade
+647,0x080EF420,　执行,　執行,　Yes
+648,0x080EF428,不执行,不執行,No
+654,0x080EFA78,假名,假名,Kana
+655,0x080EFA80,片假名,片假名,Katakana
+661,0x080EFBEC,确定吗,確定嗎,OK?
+663,0x080F018C,189[12\\ 董卓废少帝·火烧洛阳,189[12\\ 董卓廢少帝·火燒洛陽,189[12\\ Dong Zhuo seizes Luo Yang
+664,0x080F01A8,194[11\\ 群雄争中原·曹操崛起,194[11\\ 群雄爭中原·曹操崛起,194[11\\ The Flying General soars over the heartland
+665,0x080F01C4,201[10\\ 河北风暴起·春临荆州,201[10\\ 河北風暴起·春臨荊州,201[10\\ Liu Bei bides his time in Xin Ye
+666,0x080F01E0,208[ 9\\ 孔明借东风·赤壁鏖兵,208[ 9\\ 孔明借東風·赤壁鏖兵,208[ 9\\ The Sleeping Dragon rises at Red Cliffs
+668,0x080F01FC,221[ 4\\ 曹丕废汉帝·三足鼎立,221[ 4\\ 曹丕廢漢帝·三足鼎立,"221[ 4\\ The Han falls, Three Kingdoms rise"
+670,0x080F0218,235[ 2\\ 星落五丈原·姜维继志,235[ 2\\ 星落五丈原·姜維繼志,235[ 2\\ A star falls at Wuzhang Plains
+681,0x080F0370,\x1BC2选择部下\x1BC0\n,\x1BC2選擇部下\x1BC0\n,\x1BC2Select Retainer\x1BC0\n
+682,0x080F0380, 无, 無, None
+688,0x080F0520,现在进\n入三国时代,現在進\n入三國時代,Now \n the game begins
+697,0x080F0B94,不看,不看,Skip
+698,0x080F0B9C,看,看,View
+703,0x080F0BCC,不登场,不登場,Do not appear
+704,0x080F0BD8,登场,登場,Appear
+713,0x080F0CE8,看,看,View
+715,0x080F0D00,执行,執行,Execute
+716,0x080F0D1C,不看,不看,Skip
+718,0x080F0D34,不执行,不執行,Cancel
+722,0x080F12F0,·,·,·
+724,0x080F1300,\n胜利了,\n勝利了,\nvictory
+725,0x080F130C,\n败北了,\n敗北了,\ndefeated
+731,0x080F1350,%s有\n宝物！,%s有\n寶物！,%s had \nitems!
+734,0x080F140C,%s被放走了,%s被放走了,%s escaped
+741,0x080F1440,释放,釋放,Release
+742,0x080F144C,斩首,斬首,Execute
+770,0x080F1C9C,此,此,this
+771,0x080F1CA4,关于\n想听听大家的意见,關於\n想聽聽大家的意見,Regarding \n I want to hear everyone's opinions
+774,0x080F1D6C,进\n行同盟交涉,進\n行同盟交涉,Enter alliance negotiations with \n
+777,0x080F1DE8,不应该否认曾一度采纳过的\n意见,不應該否認曾一度採納過的\n意見,Cannot discard \nan opinion that has already been adopted
+782,0x080F2490,那张脸谱已经选过了,那張臉譜已經選過了,Portrait already selected
+804,0x080F3B2C,密探顺利\n地潜入了,密探順利\n地潛入了,The spy \nsuccessfully infiltrated
+815,0x080F3C54,抢走,搶走,were stolen
+816,0x080F3C60,平安无事，安全运到了,平安無事，安全運到了,arrived safely
+827,0x080F3D80,从,從,from
+830,0x080F3DC8,军\n,軍\n,The army \n
+832,0x080F3DE4,固守城池,固守城池,has fortified in the castle
+838,0x080F3E74,反间计,反間計,Sow Discord
+839,0x080F3E84,驱虎吞狼,驅虎吞狼,"Drive Tiger, Swallow Wolf"
+841,0x080F3EA0,火攻,火攻,Arson
+843,0x080F3EB4,卧底,臥底,Mole
+850,0x080F3FA0,先向%s派出%s\n打探情况吧,先向%s派出%s\n打探情況吧,"First, toward %s send %s\nand scout the situation"
+857,0x080F40A0,这是他国之间的战争,這是他國之間的戰爭,This is a war between other nations
+858,0x080F40B4,没有可以率领援军的\n武将,沒有可以率領援軍的\n武將,There are no generals\navailable to dispatch as reinforcements
+873,0x080F42C8,技术力不足,技術力不足,Insufficient tech level
+880,0x080F4A68,移动,移動,Move
+881,0x080F4A70,运送,運送,Transport
+882,0x080F4A78,给予,給予,Give
+883,0x080F4A80,每人,每人,Per person
+916,0x080F4F5C,不够,不夠,Insufficient
+921,0x080F4FA4,人口太少\n,人口太少\n,Population too low\n
+937,0x080F56A4,没有效果,沒有效果,No effect
+950,0x080F57F8,施舍,施捨,Distribute
+957,0x080F5F3C,%s，\n%s加入%s方了,%s，\n%s加入%s方了,"Lord %s, %s\nhas joined %s"
+961,0x080F5FBC,带去,帶去,Take
+972,0x080F6710,交涉,交涉,Negotiate
+975,0x080F676C,进贡的对象,進貢的對象,Gift recipient
+998,0x080F6A34,支付,支付,Pay
+1009,0x080F725C,绝不能再信\n任那种人！,絕不能再信\n任那種人！,You must never trust \n such a person again!
+1011,0x080F72C4,赠送,贈送,Give
+1012,0x080F72CC,要求,要求,Demand
+1022,0x080F7344,宝物,寶物,Items
+1033,0x080F7484,这种条件,這種條件,On these terms
+1036,0x080F74AC,新的,新的,New
+1037,0x080F7A68,没有可以发布\n命令的国家,沒有可以發佈\n命令的國家,There are no states \n that can issue orders
+1044,0x080F8064,出售,出售,Sell
+1045,0x080F806C,购买,購買,Buy
+1046,0x080F8074,收购,收購,Purchase
+1047,0x080F8080,出售,出售,Sell
+1050,0x080F80AC,交易,交易,Trade
+1051,0x080F80B8,\x1BC7行情,\x1BC7行情,\x1BC7Price
+1066,0x080F828C,不能再买了,不能再買了,Cannot purchase any more
+1070,0x080F8318,不能再买军马了,不能再買軍馬了,Cannot purchase any more horses
+1074,0x080F8A70,潜伏在这里的卧底,潛伏在這裡的臥底,It seems to have been a mole
+1077,0x080F8AC8,没有可靠的武\n将可以做卧底,沒有可靠的武\n將可以做臥底,There are no trustworthy officers \nto send as an infiltrator
+1082,0x080F8BE4,%s的城\n堡起火了！,%s的城\n堡起火了！,Flames have risen in\nthe streets of %s!
+1101,0x080F8DA4,对%s没有什么实用价值,對%s沒有什麼實用價值,cannot be applied to %s
+1103,0x080F94A0,%s得到了%s\n,%s得到了%s\n,%s obtained %s\n
+1104,0x080F94C0,身体恢复,身體恢復,Health recovered
+1108,0x080F9528,延长了%s的寿命,延長了%s的壽命,%s's lifespan increased
+1109,0x080F9548,%s的技术力上升了,%s的技術力上升了,%s's technology increased
+1110,0x080F9574,访问,訪問,Visit
+1118,0x080FA318,×,×,×
+1119,0x080FA31C,▲,▲,▲
+1120,0x080FA320,●,●,●
+1121,0x080FA83C,休息,休息,Rest
+1124,0x080FA898,没有其他可以发\n布命令的城市,沒有其他可以發\n佈命令的城市,No other cities can\nbe commanded
+1130,0x080FAF1C,---,---,---
+1132,0x080FAF24,○,○,○
+1133,0x080FAF28,×,×,×
+1165,0x080FDD24,不应该否认曾一度采纳过\n的意见,不應該否認曾一度採納過\n的意見,Cannot discard \nan adopted opinion
+1166,0x080FDD98,\x1BC7剩余,\x1BC7剩餘,\x1BC7Remaining
+1182,0x080FDFF4,部队编成，这样,部隊編成，這樣,Formation complete
+1184,0x080FE020,剩余,剩餘,Remaining
+1201,0x080FF268,－－－－,－－－－,----
+1202,0x080FF27C,----,----,----
+1216,0x080FF364,---,---,---
+1220,0x080FF388,------,------,------
+1226,0x080FF3FC,--  --,--  --,--  --
+1240,0x080FF5A4,蝗灾,蝗災,Locusts
+1247,0x080FF634,不能浏览那个城\n市的武将,不能瀏覽那個城\n市的武將,Cannot view officer information\nfor that city
+1301,0x081E1718,SAN_AGB,SAN_AGB,SAN_AGB
+1305,0x081E1A94,没有,沒有,None
+1306,0x081E1AA0,无法执行,無法執行,Cannot
+1307,0x081E1AAC,不在,不在,is not present
+1308,0x081E1AB8,不在,不在,is absent
+1309,0x081E1AC4,已经,已經,has
+1311,0x081E1AE0,已成为,已成為,has become
+1312,0x081E1AEC,在,在,is present
+1313,0x081E1AF8,执行,執行,execute
+1314,0x081E1B04,已完成,已完成,completed
+1318,0x081E1D84,jFhFfFNJLJJJ/N+N,jFhFfFNJLJJJ/N+N,jFhFfFNJLJJJ/N+N
+1319,0x081E3558,受\n伤了,受\n傷了,inflicted injuries on\n
+1323,0x081E35E4,擅自\n应战了,擅自\n應戰了,Accepted without\npermission
+1327,0x081E3694,倒戈了,倒戈了,Defected
+1353,0x081E49E4,什么异族进攻，\n这分明是敌人的计谋！,什麼異族進攻，\n這分明是敵人的計謀！,The intel about barbarian invasion\nwas an enemy ploy!
+1360,0x081E4B78,抓住了,抓住了,has been captured
+1361,0x081E4B88,被抓住了,被抓住了,was captured
+1363,0x081E5E74,%s主公，%s,%s主公，%s,"Lord %s, %s"
+1366,0x081F67E8,%s主公，%s的部下\n%s下野了%s,%s主公，%s的部下\n%s下野了%s,"Lord %s, %s's %s\nhas gone into the field%s"
+1368,0x081F681C,%s主公，\n信使带来噩耗%s,%s主公，\n信使帶來噩耗%s,"Lord %s, urgent messenger \n brings tragic news %s"
+1372,0x081F68A8,%s发生内\n乱,%s發生內\n亂,%sInternal strife appears to have broken out in \n
+1376,0x081F6924,%s主公，\n%s的居民不满内政，造反了%s,%s主公，\n%s的居民不滿內政，造反了%s,"Lord %s, the residents of %s have \nrisen up %s"
+1377,0x081F694C,%s主公，\n%s病倒了,%s主公，\n%s病倒了,"Lord %s, %s appears to have \nfallen ill"
+1378,0x081F696C,%s主公……\n病倒了,%s主公……\n病倒了,%sMy lord... you have \nfallen ill
+1379,0x081F6984,%s主公，在%s发生\n瘟疫%s,%s主公，在%s發生\n瘟疫%s,"Lord %s, a plague has broken out at %s \n%s"
+1381,0x081F69BC,瘟疫蔓延到\n周围城市,瘟疫蔓延到\n周圍城市,The plague has spread\nto surrounding cities
+1382,0x081F69E0,各地流行\n着恶性瘟疫,各地流行\n著惡性瘟疫,Virulent plagues are raging\nin various regions
+1383,0x081F6A04,在%s\n发生瘟疫,在%s\n發生瘟疫,A plague appears to have\nbroken out in %s
+1384,0x081F6A30,%s主公，\n在%s蝗虫肆虐%s,%s主公，\n在%s蝗蟲肆虐%s,"Lord %s, a massive locust swarm\nhas appeared in %s%s"
+1385,0x081F6A50,把农田\n都吃荒芜了,把農田\n都吃荒蕪了,They are devastating\nthe surrounding land
+1386,0x081F6A74,蝗虫成群飞向邻近城市，\n灾区面积继续扩大,蝗蟲成群飛向鄰近城市，\n災區面積繼續擴大,The locust swarm is moving to adjacent cities \n and the damage is spreading
+1388,0x081F6AE0,各地出现蝗虫，\n周围的城市在闹蝗灾,各地出現蝗蟲，\n周圍的城市在鬧蝗災,Locusts have appeared in various regions \n and are ravaging the land
+1389,0x081F6B14,台风来袭，\n经过的城市遭受了损失,颱風來襲，\n經過的城市遭受了損失,A typhoon has made landfall \n and cities along its path are suffering damage
+1391,0x081F6BDC,今年风调雨顺，\n各地丰收在望,今年風調雨順，\n各地豐收在望,"This year's favorable weather has continued, and \nit appears to be a bountiful harvest everywhere"
+1392,0x081F6C0C,今年旱涝交替，\n各地歉收,今年旱澇交替，\n各地歉收,"This autumn, it seems there are \npoor harvests everywhere"
+1398,0x081F71E0,0123456789-/:()^_[]\\,0123456789-/:()^_[]\\,0123456789-/:()^_[]\\
+1401,0x081F7590,从,從,from
+1402,0x081F7598,真的,真的,Really
+1409,0x081F84D0,下降了,下降了,has decreased
+1411,0x081F8604,去侦查了%s的情报，\n%s的%s值上升了%2d%s,去偵查了%s的情報，\n%s的%s值上升了%2d%s,Surveyed the city of %s \n%s's %s increased %2d %s
+1413,0x081F96B0,－－－－,－－－－,----
+27,0x080D6140,弓箭,弓箭,Crossbow
+28,0x080D6148,强弓,強弓,Heavy Crossbow
+29,0x080D6150,连弓,連弓,Repeating Crossbow
+30,0x080D6158,军马,軍馬,Warhorses
+31,0x080D6160,投石车,投石車,Catapult
+32,0x080D6168,攻城车,攻城車,Battering Ram
+36,0x080D6184,弓箭,弓箭,Crossbow
+40,0x080D61A0,投石车,投石車,Catapult
+42,0x080D61B0,将军,將軍,General
+44,0x080D61C0,侍中,侍中,Attendant
+45,0x080D61C8,一般,一般,General
+46,0x080D61D0,在野,在野,Free
+47,0x080D61D8,未发现,未發現,Unborn
+48,0x080D61E0,死亡,死亡,Dead
+49,0x080D61E8,待机,待機,Standby
+52,0x080D6200,皇帝,皇帝,Emperor
+56,0x080D6220,技术,技術,Technology
+58,0x080D6230,情报,情報,Intelligence
+59,0x080D6238,人才,人才,Recruit
+61,0x080D6248,反间,反間,Alienate
+62,0x080D6250,煽动,煽動,Instigate
+63,0x080D6258,造谣,造謠,Rumor
+64,0x080D6260,火攻,火攻,Arson
+65,0x080D6268,谍报,諜報,Espionage
+68,0x080D6280,火计,火計,Fire Attack
+69,0x080D6288,落石,落石,Rockslide
+70,0x080D6290,内哄,內鬨,Joint Strike
+71,0x080D6298,天变,天變,Heaven
+72,0x080D62A0,风变,風變,Wind
+73,0x080D62A8,混乱,混亂,Confuse
+74,0x080D62B0,连环,連環,Chain
+75,0x080D62B8,雷击,雷擊,Lightning
+76,0x080D62C0,修复,修復,Repair
+77,0x080D62C8,叫骂,叫罵,Taunt
+78,0x080D62D0,谎报,謊報,False Report
+81,0x080D690C, 空白地 , 空白地 , Vacant 
+83,0x080D6984,生产,生產,Domestic
+84,0x080D698C,军事,軍事,Military
+102,0x080D73CC,运送物资,運送物資,Transport
+104,0x080D73E4,密探,密探,Spy
+109,0x080D7418,反间计,反間計,Sow Discord
+110,0x080D7424,驱虎吞狼,驅虎吞狼,Incite War
+111,0x080D7430,流言蜚语,流言蜚語,Spread Rumor
+113,0x080D7448,谍报活动,諜報活動,Espionage
+190,0x080DB9F8,白狼山,白狼山,Mt. Bailang
+191,0x080DBA00,祁山,祁山,Mt. Qi
+192,0x080DBA08,西塞山,西塞山,Mt. Xisai
+193,0x080DBA10,定军山,定軍山,Mt. Dingjun
+194,0x080DBA18,易京,易京,Yijing
+195,0x080DBA20,界桥,界橋,Jieqiao
+196,0x080DBA28,官渡,官渡,Guandu
+197,0x080DBA30,定陶,定陶,Dingtao
+198,0x080DBA38,五丈原,五丈原,Wuzhang Plains
+199,0x080DBA40,街亭,街亭,Jieting
+200,0x080DBA48,狄道,狄道,Didao
+201,0x080DBA50,淮阴,淮陰,Huaiyin
+202,0x080DBA58,长阪,長阪,Changban
+203,0x080DBA60,合淝,合淝,Hefei
+204,0x080DBA70,华容,華容,Huarong
+205,0x080DBA78,乌林,烏林,Wulin
+206,0x080DBA80,博望坡,博望坡,Bowang Slope
+207,0x080DBA88,坛溪,壇溪,Tanxi
+208,0x080DBA90,夷陵,夷陵,Yiling
+209,0x080DBA98,濡须口,濡須口,Ruxu Ford
+210,0x080DBAA0,赤壁,赤壁,Red Cliffs
+211,0x080DBAA8,虎牢关,虎牢關,Tiger Trap Pass
+212,0x080DBAB0,潼关,潼關,Tong Pass
+213,0x080DBAB8,武关,武關,Wu Pass
+214,0x080DBAC0,壶关,壺關,Hu Pass
+215,0x080DBAC8,阳平关,陽平關,Yangping Pass
+216,0x080DBAD0,绵竹关,綿竹關,Mianzhu Pass
+217,0x080DBAD8,剑阁,劍閣,Jiange
+224,0x080DC0B8,援军,援軍,Reinforce
+226,0x080DC0E0,统御,統御,Leadership
+227,0x080DC0E8,武力,武力,WAR
+228,0x080DC0EC,智力,智力,INT
+231,0x080DC100,骑兵,騎兵,Cavalry
+233,0x080DC110,落石,落石,Boulder
+235,0x080DC124,天变,天變,Weather
+237,0x080DC13C,混乱,混亂,Panic
+238,0x080DC144,连环,連環,Chain
+239,0x080DC14C,火计,火計,Fire
+240,0x080DC154,雷击,雷擊,Lightning
+241,0x080DC15C,修复,修復,Repair
+242,0x080DC164,叫骂,叫罵,Taunt
+243,0x080DC16C,谎报,謊報,False Report
+257,0x080DD558,附近,附近,Nearby
+282,0x080DF3DC,正规,正規,Regular
+283,0x080DF3E4,援军,援軍,Support
+294,0x080DF52C,军,軍,Army
+313,0x080E0104,先锋,先鋒,Vanguard
+314,0x080E010C,次锋,次鋒,2nd
+315,0x080E0114,中锋,中鋒,Center
+316,0x080E011C,副将,副將,Lieutenant
+317,0x080E0124,主将,主將,General
+318,0x080E0148,武力,武力,WAR
+323,0x080E019C,代表,代表,Rep.
+343,0x080E08A8,死亡,死亡,died
+352,0x080E0988,山贼,山賊,bandits
+374,0x080E17F4,晴,晴,Clear
+375,0x080E17F8,云,雲,Cloudy
+376,0x080E17FC,阴雨,陰雨,Storm Clouds
+377,0x080E1804,雨,雨,Rain
+378,0x080E1808,暴雨,暴雨,Heavy Rain
+380,0x080E1820,上,上,North
+381,0x080E1824,右上,右上,Northeast
+382,0x080E182C,右下,右下,Southeast
+383,0x080E1834,下,下,South
+384,0x080E1838,左下,左下,Southwest
+385,0x080E1840,左上,左上,Northwest
+386,0x080E1848,无风,無風,No Wind
+403,0x080E206C,城内,城內,Inside Castle
+413,0x080E274C,劝降,勸降,Offer Surrender
+414,0x080E2758,开城,開城,Surrender City
+415,0x080E2760,和议,和議,Peace Treaty
+441,0x080E3B28,上升,上升,Increase
+443,0x080E5430,普通,普通,Normal
+444,0x080E5438,在野,在野,Free
+446,0x080E5448,异族,異族,Barbarian
+447,0x080E5450,未发现,未發現,Undiscovered
+448,0x080E5458,流浪,流浪,Wandering
+455,0x080E6028,皇帝,皇帝,Emperor
+469,0x080E68D8,黄河上游,黃河上游,Upper Yellow River
+470,0x080E68E0,黄河下游,黃河下游,Lower Yellow River
+471,0x080E68E8,长江上游,長江上游,Upper Yangtze
+472,0x080E68F0,长江中游,長江中游,Middle Yangtze
+473,0x080E68F8,长江下游,長江下游,Lower Yangtze
+474,0x080E6900,淮河,淮河,Huai River
+478,0x080E6F58,孙坚,孫堅,Sun Jian
+479,0x080E7C64,华佗,華佗,Hua Tuo
+480,0x080E7C6C,司马徽,司馬徽,Sima Hui
+481,0x080E7C74,许子将,許子將,Xu Zijiang
+482,0x080E7C7C,于吉,于吉,Yu Ji
+483,0x080E7C84,左慈,左慈,Zuo Ci
+484,0x080E7C8C,管辂,管輅,Guan Lu
+485,0x080E7C94,普净,普淨,Pu Jing
+486,0x080E7C9C,马钧,馬鈞,Ma Jun
+499,0x080E8A18,大人,大人,Lord
+500,0x080E9E30,军事,軍事,  Military
+501,0x080E9E3C,生产,生產,  Domestic
+502,0x080E9E48,军事,軍事,Military
+503,0x080E9E50,生产,生產,Domestic
+504,0x080E9E58,直辖,直轄,Direct
+505,0x080E9E60,委任,委任,Delegate
+514,0x080E9F8C,侍中,侍中,Imperial Counselor
+515,0x080E9F94,将军,將軍,General
+517,0x080E9FA4,主管,主管,Assignment
+528,0x080EA12C,免职,免職,Dismiss
+529,0x080EA134,解雇,解雇,Release
+530,0x080EA13C,没收,沒收,Confiscate
+542,0x080EA9E0,讯息速度,訊息速度,Display Time
+544,0x080EA9F4,音效,音效,Sound Effects
+560,0x080EAB9C,附近,附近,Nearby
+564,0x080EACAC,困难,困難,Advanced
+565,0x080EACB4,普通,普通,Normal
+580,0x080EB51C,将军,將軍,General
+593,0x080ED4E4,密探,密探,Spy
+594,0x080ED558,司马徽,司馬徽,Sima Hui
+595,0x080ED5BC,童子,童子,Child
+596,0x080ED5C4,卧龙先生,臥龍先生,Master Wolong
+597,0x080ED644,貂蝉,貂蟬,Diao Chan
+598,0x080ED760,献帝,獻帝,Emperor Xian
+608,0x080EED7C,男性,男性,Male
+609,0x080EED84,女性,女性,Female
+619,0x080EEED4,主人公,主人公,Protagonist
+653,0x080EFA70,汉字,漢字,Kanji
+673,0x080F027C,女性,女性,Female
+674,0x080F0284,男性,男性,Male
+700,0x080F0BB0,假想,假想,Virtual
+701,0x080F0BB8,普通,普通,Normal
+706,0x080F0BF0,困难,困難,Advanced
+714,0x080F0CF4,普通,普通,Normal
+717,0x080F0D28,假想,假想,Simulation
+719,0x080F0D40,困难,困難,Advanced
+723,0x080F12F8,联合,聯合,Alliance
+730,0x080F131C,军,軍,Army
+747,0x080F14AC,弓箭,弓箭,Crossbow
+748,0x080F14B0,强弓,強弓,Heavy Crossbow
+749,0x080F14B8,连弓,連弓,Repeating Crossbow
+750,0x080F14C0,投石车,投石車,Catapult
+751,0x080F14C8,攻城车,攻城車,Battering Ram
+752,0x080F14D0,军马,軍馬,Warhorses
+787,0x080F2AC8,内容变更,內容變更, Modify Entry 
+798,0x080F35D4,主管：,主管：,Assigned:
+812,0x080F3BF0,移动,移動,Move
+824,0x080F3D30,运送,運送,Transport
+826,0x080F3D78,军,軍,Army
+835,0x080F3E58,武器库,武器庫,Armory
+837,0x080F3E6C,侵略,侵略,Invasion
+840,0x080F3E94,流言蜚语,流言蜚語,Spread Rumors
+842,0x080F3EAC,密探,密探,Spy
+927,0x080F55A8,搜寻,搜尋,Search
+952,0x080F5EE0,强硬,強硬,Forceful
+953,0x080F5EE8,恳切,懇切,Plead
+954,0x080F5EF0,恭敬,恭敬,Polite
+955,0x080F5EF8,魅惑,魅惑,Charm
+1016,0x080F7318,弓箭,弓箭,Crossbow
+1017,0x080F731C,强弓,強弓,Heavy Crossbow
+1018,0x080F7324,连弓,連弓,Repeating Crossbow
+1019,0x080F732C,军马,軍馬,Horses
+1020,0x080F7334,投石车,投石車,Catapult
+1021,0x080F733C,攻城车,攻城車,Battering Ram
+1041,0x080F8050,弓箭,弓箭,Crossbow
+1042,0x080F8054,强弓,強弓,Heavy Crossbow
+1043,0x080F805C,军马,軍馬,Horses
+1094,0x080F8D4C,武器技术,武器技術,Armaments
+1098,0x080F8D70,技术力,技術力,Technology
+1125,0x080FAEEC,搜寻,搜尋,Search
+1126,0x080FAEF4,密探,密探,Spy
+1135,0x080FAFB0,排序,排序,Sort
+1142,0x080FCB50,皇帝,皇帝,Emperor
+1145,0x080FCB9C,进贡,進貢,Tribute
+1146,0x080FCBA4,劝降,勸降,Persuade Surrender
+1149,0x080FCBC8,援助,援助,Aid
+1157,0x080FCC8C,条件,條件,Terms
+1158,0x080FCC94,答复,答覆,Reply
+1176,0x080FDF00,副将,副將,Lieutenant
+1177,0x080FDF08,主将,主將,Commander
+1214,0x080FF358,空白地,空白地,Vacant
+1222,0x080FF3DC,搜寻,搜尋,Search
+1223,0x080FF3E4,密探,密探,Spy
+1228,0x080FF40C,未,未,No
+1229,0x080FF410,完,完,Done
+1231,0x080FF460,良好,良好,Good
+1232,0x080FF468,不好,不好,Poor
+1233,0x080FF470,病危,病危,Critical
+1241,0x080FF5AC,瘟疫,瘟疫,Plague
+1242,0x080FF5B4,洪水,洪水,Flood
+1243,0x080FF5BC,台风,颱風,Typhoon
+1244,0x080FF5C4,丰收,豐收,Abundant Harvest
+1245,0x080FF5CC,歉收,歉收,Poor Harvest
+1316,0x081E1B2C,南蛮,南蠻,Nanman
+1399,0x081F7574,所有领地,所有領地,All Territories
+1414,0x082095C0,张飞,張飛,Zhang Fei
+41,0x080D61A8,君主,君主,Ruler
+43,0x080D61B8,军师,軍師,Strategist
+51,0x080D61F8,俘虏,俘虜,Captive
+79,0x080D68D8,玩家君主选谁%s,玩家君主選誰%s,Select a ruler to play%s
+87,0x080D712C,具有%s能力的,具有%s能力的,with %s ability
+105,0x080D73EC,搜寻武将,搜尋武將,Search
+106,0x080D73F8,录用武将,錄用武將,Recruit
+120,0x080D754C,%s具备了%s能力\n,%s具備了%s能力\n,%s has acquired %s ability\n
+245,0x080DC18C,%s具备了%s能力\n,%s具備了%s能力\n,%s has acquired %s ability\n
+277,0x080DF31C,没有可上阵的武将%s,沒有可上陣的武將%s,No available officers %s
+295,0x080DF530,的君主,的君主,'s ruler
+346,0x080E08FC,录用%s,錄用%s,Recruit%s
+359,0x080E0ABC,%s主公，\n%s被%s的手下抓住了,%s主公，\n%s被%s的手下抓住了,"Lord %s, %s was \ncaptured by %s's forces."
+364,0x080E0B68,没有可录用的武将%s,沒有可錄用的武將%s,Officers available to recruit: %s
+408,0x080E2110,没有待机武将%s,沒有待機武將%s,No reserve officers %s
+409,0x080E2148,让俘虏的武将向%s移动,讓俘虜的武將向%s移動,Move prisoner officers to %s
+411,0x080E2180,待机武将,待機武將,Reserve Officers
+445,0x080E5440,俘虏,俘虜,Captive
+456,0x080E6030,君主,君主,Ruler
+461,0x080E6690,武将,武將,Officer
+462,0x080E6698,在野武将,在野武將,Unaligned Officer
+463,0x080E66C8,%s主公，%s在%s反叛，\n自立为王了%s,%s主公，%s在%s反叛，\n自立為王了%s,"Lord %s, %s has raised the\nrebellion banner at %s, declaring independence %s"
+464,0x080E66EC,%s部下的%s在\n%s发动叛乱，宣布独立%s,%s部下的%s在\n%s發動叛亂，宣布獨立%s,%s's subordinate %s rebelled at\n%s and declared independence%s
+513,0x080E9F84,军师,軍師,Strategist
+518,0x080E9FB0,没有能担任%s主管的武将\n,沒有能擔任%s主管的武將\n,No officer available for %s\n
+522,0x080EA048,没有能担任%s的武将%s,沒有能擔任%s的武將%s,Officers who can become %s %s
+523,0x080EA05C,任命%s%s为%s%s,任命%s%s為%s%s,%s %s %s appointed %s
+526,0x080EA098,任命%s\n为%s%s,任命%s\n為%s%s,Appoint %s as \n%s %s
+533,0x080EA194,没有可以%s的武将%s,沒有可以%s的武將%s,Officers to %s are %s
+535,0x080EA20C,%s的忠诚度\n下降了,%s的忠誠度\n下降了,%s's loyalty \ndecreased
+574,0x080EAD44,君主,君主,Ruler
+582,0x080EBA68,没有可成为主管的武将\n%s,沒有可成為主管的武將\n%s,No officers available\n%s
+600,0x080EECD0, 新君主 , 新君主 , New Ruler 
+601,0x080EECDC, 新武将 , 新武將 , New Officer 
+614,0x080EEE24,君主,君主,Ruler
+615,0x080EEE2C,武将,武將,Officer
+621,0x080EEF38,请决定能力值%s,請決定能力值%s,Confirm ability values%s
+626,0x080EEFD0,没有设定\n血缘武将%s,沒有設定\n血緣武將%s,No blood relations\nset yet %s
+627,0x080EEFEC,制作新君主,製作新君主,Create new ruler
+639,0x080EF290,制作新武将,製作新武將,Create new officer
+641,0x080EF2FC,请选择武将%s,請選擇武將%s,Select officer%s
+646,0x080EF408,新武将数据清除,新武將數據清除,Clear custom officer data
+649,0x080EF430,新君主限8人以内,新君主限8人以內,Max 8 custom rulers
+650,0x080EF448,新君主\n1人也没有登录%s,新君主\n1人也沒有登錄%s,No custom rulers\nregistered%s
+651,0x080EF464,新武将限%d人以内,新武將限%d人以內,Max %d custom officers
+652,0x080EF47C,新武将\n1人也没有登录%s,新武將\n1人也沒有登錄%s,No custom officers\nregistered%s
+676,0x080F02D8,让子嗣%s成为\n部下武将,讓子嗣%s成為\n部下武將,Assign child %s as\nretainer
+678,0x080F030C,%s尚未成年，\n不能成为部下武将,%s尚未成年，\n不能成為部下武將,%s is still a minor and cannot\nbe assigned as a retainer
+684,0x080F03E4,新君主1,新君主1,New Ruler 1
+685,0x080F03EC,新君主2,新君主2,New Ruler 2
+686,0x080F03F4,新君主3,新君主3,New Ruler 3
+692,0x080F0B14,注册新武将,註冊新武將,Register New Officer
+695,0x080F0B7C,选择君主：,選擇君主：,Select Ruler:
+702,0x080F0BC0,登录武将：%s,登錄武將：%s,Registered Officers: %s
+740,0x080F1434,录用,錄用,Recruit
+783,0x080F2A74,  新君主  ,  新君主  ,  New Ruler  
+784,0x080F2A80, 一般武将 , 一般武將 , Officer 
+807,0x080F3B70,被俘的武将%s逃\n跑了%s,被俘的武將%s逃\n跑了%s,Captured officer %s has \nescaped %s
+813,0x080F3BF8,移动俘虏%s,移動俘虜%s,Move captive officer %s
+861,0x080F4118,10个武将,10個武將,10 officers
+887,0x080F4AF0,可上阵的武将,可上陣的武將,Officers available for deployment
+929,0x080F55D8,没有可录用的武将%s,沒有可錄用的武將%s,No officers available to recruit%s
+935,0x080F5670,%s的忠诚度变为%d\n%s,%s的忠誠度變為%d\n%s,%s's loyalty to %d \n %s
+936,0x080F5684,忠诚度上升了,忠誠度上升了,Everyone's loyalty increased
+944,0x080F5754,没有可奖励的\n武将%s,沒有可獎勵的\n武將%s,Officers available for reward \n%s
+962,0x080F5FC8,录用,錄用,Recruit
+976,0x080F677C,能够劝降的君主,能夠勸降的君主,Lord to persuade to surrender
+1005,0x080F7204,属下的%s%s,屬下的%s%s,Subordinate %s%s
+1107,0x080F94FC,%s具备了%s能力\n,%s具備了%s能力\n,%s learned %s ability\n
+1112,0x080F959C,没有能执行的武将%s,沒有能執行的武將%s,No officers available %s
+1141,0x080FCB48,君主,君主,Ruler
+1147,0x080FCBB0,交换俘虏,交換俘虜,Exchange Prisoners
+1315,0x081E1B14,属下的%s下野了%s,屬下的%s下野了%s,Your officer %s has left service and become %s
+1358,0x081E4B1C,让俘虏的武将移动到%s,讓俘虜的武將移動到%s,Move captured officers to %s
+1362,0x081E5E5C,%s主公，\n录用%s,%s主公，\n錄用%s,"Lord %s,\nrecruit this person%s"
+1371,0x081F6890,在%s，\n%s谋反了%s,在%s，\n%s謀反了%s,"At %s, %s\nhas rebelled%s"
+1375,0x081F6904,%s部下的%s在\n%s谋反，独立%s,%s部下的%s在\n%s謀反，獨立%s,%s's subordinate %s rebelled at \n%s and became independent %s
+1397,0x081F6CEC,%s于%s\n加入我军,%s於%s\n加入我軍,%s joined our forces as\n%s
+1410,0x081F84E0,忠诚度,忠誠度,Loyalty
+90,0x080D716C,%s%s多少？,%s%s多少？,How much %s to %s?
+91,0x080D718C,带去多少%s？,帶去多少%s？,Amount of %s to bring?
+95,0x080D7248,把密探派到哪里？,把密探派到哪裡？,Where to send a spy?
+97,0x080D727C,%s方面，可以吗？,%s方面，可以嗎？,Is %s region acceptable?
+114,0x080D7454,的话，\n就交给我办吧,的話，\n就交給我辦吧,If that is the case \n please leave it to me
+115,0x080D7474,请稍等一下，\n,請稍等一下，\n,Please wait a moment \n
+116,0x080D748C,，\n不如就派我吧,，\n不如就派我吧,Please give me your orders\n
+117,0x080D74E8,\x1BC0让谁去做？,\x1BC0讓誰去做？,\x1BC0Entrust to whom?
+119,0x080D7508,让%s做吗？,讓%s做嗎？,Assign to %s?
+172,0x080DA5D4,让谁去\n单挑？,讓誰去\n單挑？,Who will challenge\nto a duel?
+173,0x080DA5F4,让谁应\n战？,讓誰應\n戰？,Who will accept\nthe duel?
+180,0x080DB2D0,让谁倒戈？,讓誰倒戈？,Who to persuade to defect?
+262,0x080DEA74,在哪里挖？\n还剩%s个,在哪裡挖？\n還剩%s個,Where will you build? \nRemaining %s
+263,0x080DEAAC,在哪里设计？,在哪裡設計？,Where to set?
+270,0x080DF20C,看哪个部队的\n情报？,看哪個部隊的\n情報？,Which unit's \ninformation to view?
+280,0x080DF378,的部\n队做什么？,的部\n隊做什麼？,What orders for the unit?\n
+305,0x080DF5E4,%s，\n怎么办？,%s，\n怎麼辦？,"Lord %s,\nwhat are your orders?"
+322,0x080E0190,%s谁%s,%s誰%s,%s to whom %s
+338,0x080E0300,%s主公，门被打开，\n怎么办？,%s主公，門被打開，\n怎麼辦？,"Lord %s, the gate has been breached!\nWhat will you do?"
+360,0x080E0B04,向哪里移动%s,向哪裡移動%s,Move where%s
+365,0x080E0B7C,录用谁%s,錄用誰%s,Recruit whom%s
+367,0x080E0BD0,为请求援助，访问%s大\n人的城池吗？,為請求援助，訪問%s大\n人的城池嗎？,Visit %s's castle and\nrequest aid?
+400,0x080E1FE0,%s的部队\n向哪里撤退%s,%s的部隊\n向哪裡撤退%s,%s's forces \nRetreat to where %s
+402,0x080E2048,怎么撤退%s,怎麼撤退%s,Which retreat option %s
+419,0x080E2800,接受开城投\n降的要求吗？,接受開城投\n降的要求嗎？,Accept the offer to\nsurrender the city?
+420,0x080E2838,付多少黄金？,付多少黃金？,How much gold to pay?
+421,0x080E2854,支付多少军粮？,支付多少軍糧？,How much provisions to pay?
+422,0x080E28AC,接受议和\n的要求吗？,接受議和\n的要求嗎？,Accept the offer for\na peace treaty?
+452,0x080E5A28,送来了%s的情报，\n请\n稍后确认,送來了%s的情報，\n請\n稍後確認,Information on %s has\nbeen sent\nPlease check later
+453,0x080E5FF4,请选择继承人,請選擇繼承人,Select a Successor
+459,0x080E6654,请选择%s太守,請選擇%s太守,Select Governor of %s
+508,0x080E9EC8,哪个城市？,哪個城市？,Which city?
+527,0x080EA0FC,哪个城市的武将？,哪個城市的武將？,Officer from which city?
+549,0x080EAA24,切换吗？,切換嗎？,Switch?
+551,0x080EAA58,设为多少？现在 \x1BC2%d\x1BC0,設為多少？現在 \x1BC2%d\x1BC0,Set to how many? Current: \x1BC2%d\x1BC0
+557,0x080EAB14,观看\n今后的进程吗？,觀看\n今後的進程嗎？,Watch future\ndevelopments?
+558,0x080EAB34,玩家全部退出，\n重新开始吗？,玩家全部退出，\n重新開始嗎？,End all players\nand restart?
+583,0x080EBA80,请决定主管,請決定主管,Select an officer
+589,0x080EBB24,投资多少%s 剩余%5u,投資多少%s 剩餘%5u,How much to invest %s Remaining %5u
+613,0x080EEDF0,请选择新武将,請選擇新武將,Select a new officer
+618,0x080EEE88,请输入性别,請輸入性別,Please enter gender
+635,0x080EF1A4,认定血缘关系吗？,認定血緣關係嗎？,Establish parent-child relationship?
+636,0x080EF1BC,和哪一方认定血缘关系？,和哪一方認定血緣關係？,Which one to establish relationship with?
+675,0x080F02A4,请选择新君主,請選擇新君主,Select new ruler
+693,0x080F0B40,请选择剧本,請選擇劇本,Select a scenario
+707,0x080F0BF8,全都好了吗？,全都好了嗎？,Confirm all settings?
+709,0x080F0C68,看别国的战争吗？,看別國的戰爭嗎？,Watch other nations' wars?
+710,0x080F0C80,选择哪种游戏方式？,選擇哪種遊戲方式？,Which mode?
+711,0x080F0C9C,让登录武将出场吗？,讓登錄武將出場嗎？,Include registered officers?
+712,0x080F0CB8,选择哪种游戏难度？,選擇哪種遊戲難度？,Which difficulty level?
+721,0x080F0D84,可以吗？,可以嗎？,Are you sure?
+732,0x080F1370,看哪个宝物？,看哪個寶物？,Which item?
+772,0x080F1D04,中止会议吗？,中止會議嗎？,Cancel council?
+773,0x080F1D1C,采纳这个建议吗？,採納這個建議嗎？,Adopt this proposal?
+776,0x080F1DC0,您听听吗？,您聽聽嗎？,Listen?
+778,0x080F1E28,从哪个城市开始进攻？,從哪個城市開始進攻？,Attack from which city?
+781,0x080F2470,请选择脸谱,請選擇臉譜,Select portrait (L/R to switch)
+785,0x080F2A8C,\x1BC7登录哪一种？,\x1BC7登錄哪一種？,\x1BC7Which would you like to register?
+788,0x080F2AD4,\x1BC7 执行哪个？,\x1BC7 執行哪個？,\x1BC7 Which action will you take?  
+790,0x080F2FE8,与%s会面\n吗？,與%s會面\n嗎？,Will you meet\n%s?
+803,0x080F3B10,让密探用几个月时间？,讓密探用幾個月時間？,How many months for spy mission?
+808,0x080F3BA4,让谁移动%s,讓誰移動%s,Who to move %s
+823,0x080F3D20,让谁押送%s,讓誰押送%s,Who will transport %s
+844,0x080F3EC0,%s大人，\n请等一下，\n我有一计,%s大人，\n請等一下，\n我有一計,"Lord %s,\nplease wait\nI have a plan"
+845,0x080F3EE8,%s大人，\n听一听%s的计策吗？,%s大人，\n聽一聽%s的計策嗎？,"Lord %s, will you listen to\n%s's counsel?"
+852,0x080F3FE8,采纳%s的计策吗？,採納%s的計策嗎？,Accept %s's plan?
+853,0x080F4000,等结果吗？,等結果嗎？,Wait for results?
+856,0x080F4084,进攻哪个城市？,進攻哪個城市？,Which city will you attack?
+859,0x080F40DC,派援军吗？,派援軍嗎？,Send reinforcements?
+864,0x080F4154,进攻吗？,進攻嗎？,Attack?
+867,0x080F41FC,让谁征兵%s,讓誰徵兵%s,Who will recruit %s
+868,0x080F4208,征多少兵？,徵多少兵？,How many hundreds to recruit?
+869,0x080F4244,谁来训练%s,誰來訓練%s,Who will train %s
+870,0x080F4250,用几个月时间%s,用幾個月時間%s,How many months %s
+874,0x080F42DC,让谁制造%s,讓誰製造%s,Who will produce %s
+879,0x080F4380,派谁去？,派誰去？,Who to send?
+884,0x080F4A8C,多少,多少,How much
+885,0x080F4A98,吗？,嗎？,?
+886,0x080F4ACC,请选择%s的太守,請選擇%s的太守,Please appoint a Governor for %s
+890,0x080F4B60,从哪里派遣部队%s,從哪裡派遣部隊%s,Deploy troops from where %s
+896,0x080F4C10,违约吗？,違約嗎？,Break the promise?
+898,0x080F4C68,从哪里派出部队%s,從哪裡派出部隊%s,From where to dispatch troops?%s
+900,0x080F4CDC,停止派遣援军吗？,停止派遣援軍嗎？,Cancel sending reinforcements?
+902,0x080F4D40,取消援军的请求吗？,取消援軍的請求嗎？,Abandon the request for reinforcements?
+903,0x080F4D5C,向哪里请求%s%s,向哪裡請求%s%s,Where to request %s %s
+905,0x080F4D78,让谁当使者？,讓誰當使者？,Who will you send as envoy?
+911,0x080F4E90,从哪里派遣%s%s,從哪裡派遣%s%s,From where will you dispatch %s %s
+914,0x080F4F28,迎击吗？（否则固守城池）,迎擊嗎？（否則固守城池）,Sortie to intercept?
+928,0x080F55B8,让谁搜寻%s,讓誰搜尋%s,Who will search%s
+930,0x080F55F8,哪个城市的武将？,哪個城市的武將？,Which city's officer?
+931,0x080F5610,录用谁%s,錄用誰%s,Recruit whom%s
+933,0x080F5624,让谁去录用%s,讓誰去錄用%s,Who will recruit%s
+934,0x080F5660,给予吗？,給予嗎？,Give it?
+945,0x080F5770,%s谁,%s誰,To whom?%s
+946,0x080F5778,%s什么,%s什麼,What action?%s
+948,0x080F57D4,派谁来施舍%s,派誰來施捨%s,Distribute to whom?%s
+949,0x080F57E4,施舍多少军粮%s,施捨多少軍糧%s,How much to distribute?%s
+956,0x080F5F00,用哪种态度？,用哪種態度？,What approach will you take?
+960,0x080F5FA4,带钱去吗？,帶錢去嗎？,Take gold?
+963,0x080F5FEC,录用%s,錄用%s,Recruit %s?
+967,0x080F602C,给予多少？,給予多少？,How much?
+971,0x080F66FC,附加条件吗？,附加條件嗎？,Add conditions?
+980,0x080F67CC,结盟多少年%s,結盟多少年%s,How many years for the alliance %s
+981,0x080F67F4,与谁结盟？,與誰結盟？,With whom will you form an alliance?
+984,0x080F6874,联合攻打哪里？,聯合攻打哪裡？,Which location will you jointly attack?
+986,0x080F68A8,向谁提出？,向誰提出？,Propose to whom?
+988,0x080F6914,向谁进贡%s,向誰進貢%s,Give gift to whom%s
+989,0x080F6964,劝谁投降？,勸誰投降？,Persuade whom to surrender?
+991,0x080F699C,哪位君主？,哪位君主？,Which lord?
+993,0x080F69E0,要求归还谁？,要求歸還誰？,Demand whose return?
+994,0x080F69F8,赎回%s吗？,贖回%s嗎？,Demand the return of %s?
+995,0x080F6A10,和谁交换俘虏%s,和誰交換俘虜%s,Exchange with%s
+1000,0x080F6A88,向谁提出？,向誰提出？,Propose to whom?
+1023,0x080F7350,要求\n什么好呢？,要求\n什麼好呢？,"Now then,\nwhat will you demand?"
+1024,0x080F7368,选哪个条件好呢？\n,選哪個條件好呢？\n,Which condition will you choose?\n
+1026,0x080F7390,赠送什么？\n,贈送什麼？\n,What will you give?\n
+1027,0x080F73A0,赠送什么？\n,贈送什麼？\n,What will you offer?\n
+1028,0x080F73B4,要求什么？\n,要求什麼？\n,What do you demand?\n
+1029,0x080F73C8,\x1BC0%s:%u可以吗？,\x1BC0%s:%u可以嗎？,\x1BC0%s:%u Is that acceptable?
+1030,0x080F73E0,\x1BC0%s可以吗？,\x1BC0%s可以嗎？,\x1BC0%s. Is that acceptable?
+1031,0x080F7428,让谁当使者%s,讓誰當使者%s,Who will be the envoy?%s
+1032,0x080F746C,不交涉了吗？,不交涉了嗎？,Abandon negotiations?
+1035,0x080F74A0,别的,別的,Other
+1038,0x080F7A84,向哪个城市发布命令？,向哪個城市發佈命令？,Which city do you want to give orders to?
+1048,0x080F8088,让谁去交易？,讓誰去交易？,Who will trade?
+1055,0x080F8114,%s%s多少？,%s%s多少？,"For %s, how much will you %s?"
+1059,0x080F8184,卖军粮吗？,賣軍糧嗎？,Sell food?
+1064,0x080F8228,买军粮吗？,買軍糧嗎？,Buy food?
+1067,0x080F82A0,买武器吗？,買武器嗎？,Purchase weapons?
+1071,0x080F8334,买军马吗？,買軍馬嗎？,Purchase horses?
+1115,0x080F95D4,谁%s%s,誰%s%s,Who %s %s
+1116,0x080F95DC,让谁当使者%s,讓誰當使者%s,Who will be the envoy%s
+1117,0x080F9684,没有要\n说的,沒有要\n說的,Nothing to\nreport
+1156,0x080FCC68,援助吗？,援助嗎？,Provide aid?
+1168,0x080FDDC4,俘虏武将会逃跑的，可以吗？,俘虜武將會逃跑的，可以嗎？,The prisoners will escape. Continue?
+1175,0x080FDEEC,请选择%s,請選擇%s,Select %s
+1180,0x080FDF64,中止出征吗？,中止出征嗎？,Cancel deployment?
+1181,0x080FDFB0,请选择兵数和兵种,請選擇兵數和兵種,Select troop count and type
+1187,0x080FE088,让哪个部队携带攻城武器？,讓哪個部隊攜帶攻城武器？,Assign siege weapons to whom?
+1188,0x080FE0A8,中止分配剩余的攻城武器吗,中止分配剩餘的攻城武器嗎,Cancel remaining weapon allocation?
+1189,0x080FE0C8,让他们携带哪一个？\n        攻城车   投石车,讓他們攜帶哪一個？\n        攻城車   投石車,Which to carry?\n        Ram   Catapult
+1198,0x080FEC88,派谁当主将%s,派誰當主將%s,Assign Commander %s
+1246,0x080FF5E8,浏览哪个城市？,瀏覽哪個城市？,Which city would you like to view?
+1248,0x080FF658,浏览谁？,瀏覽誰？,Who do you want to view?
+1249,0x080FF668,浏览哪一个？,瀏覽哪一個？,Which do you want to view?
+1250,0x080FF6A0,浏览哪个城市？,瀏覽哪個城市？,Which city do you want to view?
+1251,0x080FF6D0,浏览哪个城市的情报？,瀏覽哪個城市的情報？,Which city's information do you want to view?
+1302,0x081E1A64,可以吗？,可以嗎？,Are you sure?
+1303,0x081E1A78,要执行吗？,要執行嗎？,Execute?
+1304,0x081E1A88,进行吗？,進行嗎？,Proceed?
+1310,0x081E1AD4,请,請,please
+1322,0x081E35C4,接受%s的挑\n战吗？,接受%s的挑\n戰嗎？,Will you accept\n%s's challenge?
+1325,0x081E3678,哪个部队？,哪個部隊？,Which unit?
+1339,0x081E46B4,让哪个部队\n运军粮？,讓哪個部隊\n運軍糧？,Which unit will \nmanage supplies?
+1340,0x081E46DC,挖陷阱吗？,挖陷阱嗎？,Build pitfall trap?
+1341,0x081E46F8,堆柴草吗？,堆柴草嗎？,Set brushwood trap?
+1346,0x081E4868,%s主公，\n几战胜负？%s,%s主公，\n幾戰勝負？%s,"Lord %s,\nhow many rounds will you %s?"
+1347,0x081E4880,%s主公，用哪种方法决\n一胜负？,%s主公，用哪種方法決\n一勝負？,"Lord %s, which method will you use\nfor the decisive battle?"
+1349,0x081E4934,对哪个部队用计？,對哪個部隊用計？,Which unit will you target?
+1350,0x081E4958,向哪里投石%s,向哪裡投石%s,Where will you drop the rocks %s
+1351,0x081E4968,向哪里火攻？,向哪裡火攻？,Where will you set the fire?
+1355,0x081E4AAC,如果是进行%s交涉，\n就派我去好了,如果是進行%s交涉，\n就派我去好了,"If it's negotiations with %s,\nplease leave it to me"
+1357,0x081E4AE8,让谁当使者%s,讓誰當使者%s,Who will you appoint as envoy %s
+1359,0x081E4B68,派谁任总指挥%s,派誰任總指揮%s,Who will you appoint as commander %s
+1400,0x081F757C,哪里的武将,哪裡的武將,Which officer
+1412,0x081F9224,派谁任总指挥%s,派誰任總指揮%s,Who will be Commander-in-Chief?%s
+82,0x080D694C,现在委任中（%s型），\n不能执行这个命令,現在委任中（%s型），\n不能執行這個命令,Currently delegated (%s type)\nThis command cannot be executed
+93,0x080D7208,现在正在搜寻那里,現在正在搜尋那裡,That region is currently being searched
+392,0x080E1980,现在可实施的计谋\n%s,現在可實施的計謀\n%s,Currently available tactics\n%s
+510,0x080E9EF0,现在%s中，\n%s%s,現在%s中，\n%s%s,Currently in %s\n%s%s
+548,0x080EAA1C,现在,現在,Currently
+556,0x080EAB04,结束游戏%s,結束遊戲%s,End Game%s
+561,0x080EABBC,储存完毕,儲存完畢,Save complete
+562,0x080EAC7C,进度文件已损坏,進度檔案已損壞,Save data corrupted
+570,0x080EAD18,进度文件,進度檔案,Save Data
+571,0x080EAD28,%3d年%2d月,%3d年%2d月,Year %3d Month %2d
+576,0x080EAD8C,储存%s\n%s,儲存%s\n%s,Save %s\n%s
+578,0x080EADD4,载入\n%s%s,載入\n%s%s,Load %s\n%s
+579,0x080EAE00,没有进度存档,沒有進度存檔,No save data
+591,0x080ECA50,%s于%d年\n统一了全中国,%s於%d年\n統一了全中國,%s unified all of China in %d \n
+625,0x080EEFA0,请输入年龄(20-49)%s,請輸入年齡(20-49)%s,Enter age %s(20-49)
+633,0x080EF128,年龄差有问题，\n不能设定血缘关系%s,年齡差有問題，\n不能設定血緣關係%s,Age difference is problematic\nCannot set parent-child relationship%s
+634,0x080EF170,没有登录可以成为父母的%s%s,沒有登錄可以成為父母的%s%s,Parent %s is not registered %s
+637,0x080EF1D8,没有登录%s%s,沒有登錄%s%s,%s has been registered %s
+638,0x080EF260,请输入年龄(1-49)%s,請輸入年齡(1-49)%s,Enter age%s(1-49)
+645,0x080EF3E4,储存,儲存,Save
+689,0x080F053C,没有进度存档,沒有進度存檔,No save data
+690,0x080F0AE4,开始新游戏,開始新遊戲,Start New Game
+691,0x080F0AFC,载入进度文件,載入進度檔案,Load Data
+786,0x080F2ABC,新登录,新登錄, New Registration 
+799,0x080F35DC,还剩  %2d个月,還剩  %2d個月,%2d months remaining
+917,0x080F4F68,本月已经,本月已經,Already this month
+924,0x080F5004,现在正在%s,現在正在%s,"Currently, %s"
+1049,0x080F80A4,本月,本月,This month
+1054,0x080F80DC,本月再把%s进行%s是%s,本月再把%s進行%s是%s,"This month, any more %s to %s is %s"
+1111,0x080F957C,本月已经访问过了,本月已經訪問過了,Already visited this month
+1396,0x081F6CC8,%s主公，%s之子%s\n已经成年了,%s主公，%s之子%s\n已經成年了,"Lord %s, %s's child \n%s has come of age"
+1415,0x080DBA68,涪城,涪城,Fu Castle
+1416,0x080E6908,湘水、荥水,湘水、滎水,Xiang and Xing Rivers
+1417,0x080ED6E0,李傕,李傕,Li Ju
+1418,0x080ED6E8,贾诩,賈詡,Jia Xue
+1419,0x081F7588,谁,誰,Whom
+1420,0x081F758C,把,把,the

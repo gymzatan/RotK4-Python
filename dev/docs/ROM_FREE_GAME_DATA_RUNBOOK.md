@@ -1,0 +1,242 @@
+# 游戏数据说明
+
+游戏读的全部是 `game/` 里的 CSV 文本，分三个目录：
+
+| 目录 | 内容 | 从哪里来 |
+|---|---|---|
+| `game/game_data/` | 剧本、城市、武将、规则表、战场地图和日文 | `game/rom_import.py` 在玩家自己的电脑上由 GBA 文件生成；不在仓库里 |
+| `game/texts/` | 界面文字、译文、译名和事件表 | 我们自己的，随仓库提供 |
+| `game/expansion/` | 增强版模式的剧本、人物和句子 | 来自 DOS 版，随仓库提供，玩家不需要 DOS 版的文件 |
+
+`game_data/` 生成以后，游戏不再需要 `Sangokushi (Japan).gba`，也不需要模拟器、`gba_extracted_assets/`、图像或音频。
+
+## 由 GBA 文件生成
+
+玩家把 GBA 文件拖到 `play.bat` 上，或者运行：
+
+```powershell
+python play.py "D:\Somewhere\Sangokushi (Japan).gba"
+```
+
+`rom_import.py` 先核对文件：只接受 SHA-1 相符的日版映像，压缩包、改过的映像和别的文件各有自己的说明，然后再问一次。核对以后约四秒写完 29 个文件；
+`manifest.json` 最后才写，没有它的目录算不完整，所以中途停止以后下次启动会重新生成。同一份 ROM 每次写出的字节都相同。
+
+`manifest.json` 登记其余每个文件的大小和 SHA-256，以及 `made_by`，即 `rom_import.py` 自己的指纹。启动时检查：
+
+- 没有 `manifest.json` 或缺少规则要读的文件：说明第一次运行需要 GBA 文件，并询问它的位置。
+- `made_by` 与现在的 `rom_import.py` 不符：说明程序更新过，要重新生成一次；存档不受影响。
+- `asset_format` 不是 `sangokushi_csv_game_data`：拒绝启动。
+
+已经生成的数据放在别处时用 `--asset-dir` 指明；它不与 GBA 文件同时使用。
+
+| 文件 | ROM 出处 |
+|---|---|
+| `scenarios.csv` | 剧本头，指针表 `0x081F7F48` 指向 `0x0821C34C + 0xA4 * 剧本`，6 条 |
+| `scenarios/scenario_0_cities.csv` 至 `scenario_5_cities.csv` | 指针表 `0x080F9CC0`，43 条，每条 `0x5C` 字节 |
+| `scenarios/scenario_0_forces.csv` 至 `scenario_5_forces.csv` | 指针表 `0x081E5E2C`，25 条，每条 `0x38` 字节 |
+| `scenarios/scenario_0_officers.csv` 至 `scenario_5_officers.csv` | 指针表 `0x081E1914`，每条 `0x14` 字节，条数是剧本头 `+6` 的半字 |
+| `profiles.csv` | `0x082095C0`，462 条，每条 `0x24` 字节 |
+| `static_cities.csv` | `0x0821C724`，43 条，每条 `0x20` 字节 |
+| `battle_terrain_layers.csv` | `0x08047140` 展开的三层：`mode_flag` 为 0 的 43 张攻城图、为 1 的 45 张野战图 |
+| `rom_tables/strings.csv`、`text_pointers.csv` | 每行 `address` 处的句子和指针 |
+| `rom_tables/tables.csv`、`table_rows.csv` | `tables.csv` 列出的每张表 |
+| `rom_tables/messages.csv` | `0x0820606C`（bank 0–18）与 `0x082095A4`（bank 19–25）指向的 26 个消息 bank |
+| `rom_tables/field_tiles.csv` | `0x084A2442` 的资源 `0xB0 + map_class`，偏移表 `0x0827E1D8` |
+| `rom_tables/brushwood.csv` | `0x08048B24` 逐轮读取的 `0x081E3780` 起的半字 |
+
+`game/texts/` 的文件：
+
+| 文件 | 内容 |
+|---|---|
+| `ui_text.csv` | 我们自己的界面文字，和 ROM 日文的译文（`native.*`） |
+| `game_text.csv` | 规则按编号引用的 ROM 句子的译文，1282 条，日文按 `address` 从 `strings.csv` 取 |
+| `people_names.csv`、`city_names.csv` | 462 份武将资料和 43 座城的译名，按编号 |
+| `event_texts.csv`、`event_messages.csv` | 每个 ROM 文字和每条消息的事件族、角色和结果，由 `gba_build_event_text_table.py` 写出 |
+
+## CSV 字段说明
+
+### 记录文件
+
+`scenarios.csv`、`scenarios/`、`profiles.csv` 和 `static_cities.csv` 一行是一条 ROM 记录，`address` 是它的地址。表头里的 `名字:写法` 是记录的一个字段，
+各字段按次序连起来就是这条记录的全部字节，没有省略。写法与下面 `rom_tables/tables.csv` 的 `layout` 相同，例如 `population:u16`、`items:u16*64`、
+`name_ja:text9`。含义未定的字节以偏移命名，如 `byte_0b:x8`。
+
+开局时 `0x08086D6C` 把这些记录原样复制进内存，之后只改势力兵力 `0x08061AC8`、君主标志 `0x08060FFE` 和 `0x080079C2`、全局块 `0x080C15AE`。
+`scenario_data.build_scenario()` 从同样的记录建立状态；城市、势力和武将的日文名字从 `static_cities.csv` 与 `profiles.csv` 取得，译名从 `texts/` 取得，剧本标题取自 ROM 指针表
+`0x081F7F24`。年月在 `scenarios.csv` 里是 ROM 的写法，月份从 0 起数。
+
+### `battle_terrain_layers.csv`
+
+88 行保存 `0x08047140` 按 `map_class` 与 `mode_flag` 展开的三层各 220 格：`raw_hex`、`low_hex`、`high_hex`。
+`mode_flag` 1 的 0..44 是野战，编号取自 `0x081E39E0` 里两座邻城之间的那一格；`mode_flag` 0 的 0..42 是攻城，编号就是城号。ROM 的 `0x0803FB38` 和 `0x0804A974` 给不出别的编号，
+所以别的编号不在文件里；读取时抛出 `RomDataMissing`，地址是指针表 `0x0827E1D8` 的那一项。
+
+### `rom_tables/`
+
+`rom_tables/` 保存规则按 ROM 地址读取的其余数据：
+
+- `strings.csv`：以 NUL 结尾的句子、词和名字，列为 `address`、`text`。
+- `text_pointers.csv`：指向这些句子的指针，列为 `address`、`text_address`。
+- `tables.csv`：每张数值表的名字、地址、行的写法 `layout`、行数和含义。`layout` 里 `u8`、`u16`、`u32`、`s8`、`s16`、`s32` 是十进制数，
+  `x8`、`x16`、`x32` 是十六进制数，`text8` 是 8 字节的文字，`sjis` 是一个双字节字，`*6` 是重复次数。
+- `table_rows.csv`：这些表的每一行：表名、行号、地址和用空格分开的值。
+- `messages.csv`：`0x0820606C` 与 `0x082095A4` 起共 26 个消息 bank 的全部句子，`message_id` 除以 1000 是 bank，余数是号，`offset` 是它在 bank 里的位置。
+- `field_tiles.csv`：88 张战场背景的格子编号，每层 22 行、每行 40 格，十六进制，`1FF*3` 是连续三格。这里只有编号，没有图块的点阵和调色板。
+- `brushwood.csv`：`0x08048B24` 选柴草格子时每一轮可取的格子。ROM 从 `0x081E3780` 起每轮读 220 个半字，第一轮之后读到表外，只有值为 0 的格子可取；
+  这里只列攻方正面（raw 层地形 7）的格子，共 500 轮，任何地图用完全部轮次仍没有选中的概率低于 1e-20。
+
+句子按原文书写；不属于文字的字节写成 `<1b>`，换行是 `<0a>`；`table_rows.csv` 的文字里空格写成 `<20>`。
+
+`game/rom_tables.py` 是全部 ROM 数据的唯一读取者：记录文件、地形和 `rom_tables/` 都以 ROM 地址访问。没有任何表覆盖的地址抛出
+`RomDataMissing` 并给出该地址，不改读 ROM，也不用常量代替；问过而没有的地址留在 `rom_tables.MISSING`。
+
+### 文本
+
+`ui_text.csv` 是我们自己的文字，列为 `key`、`chs`、`cht`、`ja`、`en`。它是这些文字的唯一来源，代码里没有第二份。`localization.t()` 遇到没有的键或语言时抛出异常。
+键为 `native.编号` 的行按 `ja` 列的日文找译文，用来显示 ROM 消息的中文和英文，`%s` 是消息里填入的词；除填空外只有一个助词的行（如 `%sを%s`）不当作句式，用它拼成的话要有自己的一行。`localization.rom_text()` 找不到整句译文时抛出 `LookupError` 并给出原文，
+不显示一半日文一半译文的句子。一个框里有几个句子时逐句找译文；ROM 自己留空名字的句子，译文里也留空；玩家给登録武将起的名字和存档文件写不成时系统给出的说明在 `RomText` 里标为 `typed`，照原样显示。
+`：` 前面的说话人（姓名，或官职、`使者:` 后面的姓名）单独译出，`%s` 里没有 `：`；句尾是另一段文字的句子有自己的一行：`0x081E1A78` 至 `0x081E1B04` 的句尾（`ありません`、`しますか？` 等）本身不是一句话，也不填进译文的 `%s`，缺少整句的那一行时以原文停止。`gba_export_rom_tables.py` 数出这些日文里有多少在 ROM 的句子里、多少由 ROM 的句子和我们的词拼成；
+在 ROM 里找不到的行没有画面需要，填好词的句子用的是带 `%s` 的那一行；它列出这些键并以退出码 1 结束，`--check` 也一样。
+
+`people_names.csv`、`city_names.csv`、`game_text.csv` 和 `ui_text.csv` 里的字就是玩家看到的字，运行时不再替换：`name_chs`、`text_chs` 和 `chs` 只用简体字，
+`name_cht`、`text_cht` 和 `cht` 只用繁体字，全角字后面的标点是全角。
+
+中文译文以 DOS 繁体中文版《三國志 IV》威力加强版的译法为准：
+
+- 两版的消息编号和分段条件相同的句子，用 DOS 版同一段的译文；菜单、报告、宝物、战场和人名用 DOS 版的用词：軍糧、士兵、弓兵、弓箭、強弓、連弓、攻城車、投石車、統御、寶物、首都、屬地、主管、錄用、搜尋、運送、賞賜、免職、生產、臥底、反間、煽動、造謠、雷擊、內鬨、謊報、叫罵、臉譜。新增或修改译文时沿用这些词。
+- DOS 版第 10 组的 10035 号是「她／他」，所以 GBA 的 10035 至 10044 号对应 DOS 版的下一号；GBA 的 10045 至 10047 号、第 24 组的说明和各组多出来的提示 DOS 版没有，译文是我们自己的，用词相同。
+- DOS 版有一百多句的译文与 ROM 的句子意思相反或说成另一件事，这些句子按 ROM 重写，用词仍取自 DOS 版，例如「今天就先饒了你」「笨蛋！果然上當了！」「不能出兵去那塊土地」。地名「潼關」同样以 ROM 为准，DOS 版写作「函谷關」。
+- 句尾的句号不写；句子中间的「．」写作「。」，表示疑问的「那」写作「哪」。
+- 简体列由繁体列逐字转换而来，两列用词相同；只有「進度檔案」「磁片」「西元」在简体列写作「进度文件」「磁盘」「公元」。
+- 名字的写法 Big5 没有时保留能写的写法：「關彝」在 DOS 版里是「關彞」。
+
+DOS 版的文件不在仓库里，`.gitignore` 排除了放它的目录 `三国志4/`；游戏和检查都不读取它，只有 `dev/` 的 `dos_export_expansion.py` 读取它。
+
+`game_text.csv` 是规则代码按编号引用的 ROM 句子的译文，列为 `string_id`、`address`、`text_chs`、`text_cht`、`text_en`。日文不写在这里：运行时按 `address` 从 `strings.csv` 取。换行写成 `\n`，颜色符写成 `\x1B`。
+译文必须保留与日文相同的 `%s`、`%u`、`%d` 和控制码。译文直接在这个文件里修改。
+
+`event_texts.csv` 与 `event_messages.csv` 说明每个 ROM 文字和每条消息在玩家日志里属于哪一类事件，列为 `string_id`、`address`、`family`、`roles`、`result` 和
+`first`、`last`、`family`、`roles`、`result`。`roles` 按顺序说明句子各处填的是谁或什么数量，取自填写这些格式的 ROM 函数。`dev/` 的
+`gba_build_event_text_table.py` 写出两张表，每个文字和每条消息恰有一行；`game_text.csv` 或 `rom_tables/` 增加句子后，先在其中登记，再运行它。
+
+### 增强版的数据
+
+`game/expansion/` 供增强版模式使用，各文件的内容和出处见 [`EXPANSION.md`](EXPANSION.md)「数据和内存」。在 `dev/` 里写出和核对：
+
+```powershell
+python -S dos_export_expansion.py
+python -S dos_export_expansion.py --check
+```
+
+两条命令都需要仓库根目录下的 `三国志4/`（别的位置用 `--folder`）和认识 EUC-TW 的 `iconv`。剧本、城市、势力和武将的记录写成卡带的记录格式，表头写法与上面相同；
+日文、英文和事件族是我们自己的，重新导出时照抄。
+
+## 验证
+
+在 `dev/` 里运行：
+
+```powershell
+python -S checks\csv_game_data_audit.py
+```
+
+输出形式如下；日期是开局的第一个月，剧本头里存的是它的前一个月：
+
+```text
+asset_dir=<repository-root>\game\game_data
+entries=29
+reference_texts=1282
+scenario=0 date=189/12 cities=43 active_forces=18 officers=182
+scenario=1 date=194/11 cities=43 active_forces=16 officers=222
+scenario=2 date=201/10 cities=43 active_forces=8 officers=222
+scenario=3 date=208/9 cities=43 active_forces=10 officers=235
+scenario=4 date=221/4 cities=43 active_forces=3 officers=208
+scenario=5 date=235/2 cities=43 active_forces=3 officers=181
+csv_game_data_audit: checked: 29 files of game_data, 1282 texts, 6 scenarios
+csv_game_data_audit: OK
+```
+
+`officers` 是剧本头的武将数，包括在野和未被发现的武将。
+
+玩家文本源审计命令：
+
+```powershell
+python -S checks\player_text_source_audit.py
+```
+
+它从全部游戏模块的源码里找出每一个文本键，包括放在变量、表和参数里再交给 `t()` 的键：代码要求而文件里没有的键、文件里有而没有代码要求的键、用变量拼出来的键都报错。
+它还检查 `game/texts/ui_text.csv` 的 `chs`、`cht`、`ja`、`en` 四列：不能有空格子，四种语言的 `{名字}` 相同，译文的 `%s`、`%d` 都在日文里；`ui_text.csv`、`game_text.csv`、`people_names.csv` 和 `city_names.csv` 的译文里没有假名，英文里没有汉字，简体和繁体里没有 GB2312 或 Big5 以外的字（人名里的少数字列在 `RARE`）。显示文本不得包含 `GBA`、`ROM`、地址、`pending`、`modeled`、`native`、`runtime`、`raw`、`packet` 等内部词；只有生成数据时的几句（`import.*`）可以写 GBA 文件。
+
+`csv_game_data_audit.py` 检查：
+
+- manifest 是否存在，格式是否是 `sangokushi_csv_game_data`，是否由现在的 `rom_import.py` 写出。
+- manifest 中的文件是否都存在，大小和 SHA-256 是否相符；磁盘上是否有未登记的额外文件。
+- 是否混入 `.bin`、`.gba`、图像或音频。
+- 记录文件的编号是否连续，地址是否与 ROM 指针表一致，条数是否与剧本头一致。
+- 6 个剧本是否都能直接从 CSV 构建 `GameState`，有城的势力数是否等于剧本头的势力数。
+- `game_text.csv` 是否有 1282 条，每条的日文都在 `strings.csv` 里，三种译文齐全，译文的格式参数和控制码是否与日文相同，代码按编号引用的句子是否都在。
+- `ui_text.csv` 的键是否唯一、四语齐全。
+- `people_names.csv`、`city_names.csv`、`game_text.csv` 和 `ui_text.csv` 的简体列有没有繁体字，繁体列有没有简体字，全角字后面有没有半角标点，英文列有没有汉字或假名。
+- `battle_terrain_layers.csv` 是否恰好是 45 张野战图和 43 张攻城图。
+- `rom_tables/` 的全部表、26 个消息 bank、88 张背景和柴草格子能否读出。
+- 审计期间是否有模块打开 ROM。
+
+`rom_free_audit.py` 证明游戏不需要 ROM：
+
+- 除 `run_game.py` 的禁读钩子外，没有一个游戏模块写有 ROM 文件名、`gba_extracted_assets` 或 ROM loader。
+- 每个模块只用 `run_game.module_name` 给出的那一个名字引入别的模块，要的名字都在那个模块里，没有放在 `try` 里试着引入的写法。
+- 随机玩家从标题开局，六个剧本各玩四个月，剧本 0 再玩满一年，含玩家指挥的战场。每局是单独的进程，打开的数据文件只能在 `game_data/`、`texts/` 和 `expansion/` 里，
+  `rom_tables.MISSING` 必须为空。君主灭亡就重新开局，直到一局玩满月数。
+- `python -S checks\rom_free_audit.py --game 剧本 种子 月数` 只玩一局并输出 JSON。
+
+## 与 ROM 核对
+
+规则写到新的 ROM 地址之后，先在 `game/rom_import.py` 登记：句子的地址写进 `NAMED_TEXTS`，数值表在 `TABLES` 里加一行，写明名字、地址、写法、行数和含义；
+屏幕、声音和函数表在 `NOT_DATA` 里说明，不写进数据。然后在 `dev/` 里运行：
+
+```powershell
+python -S gba_export_rom_tables.py
+python -S gba_export_rom_tables.py --check
+```
+
+第一条命令用本机 ROM 写出 `game/game_data/`，与玩家拖入 GBA 文件相同；`--output` 可以指向别的目录。`--check` 只比较，不写文件。两条命令都检查：
+
+- 每个文件与重新写出的逐行相同；不同时以 `differs: 文件: 行, 列` 指出第一处。压缩的资源用另一个解码器展开。
+- 像游戏一样读回，逐字节与 ROM 相同。
+- 全部源码里 `0x080D1E78` 以上的整数常量都有数据；没有的以 `no table covers: 地址 文件:行 ROM 的 16 个字节` 列出，按下标读的表（`地址 + 4 * 下标`）连第二项一起检查。
+- `NAMED_TEXTS` 恰好是源码和 `game_text.csv` 点名、而别处没有收入的句子，不缺也不多。
+- `ui_text.csv` 的每句日文都在 ROM 里，或由 ROM 的句子和我们的词拼成。
+
+有任何一处不符，退出码为 1。`--rom` 指定 ROM。`gba_static_data_regression.py` 另把写在源码里的数值表与 ROM 比较。
+
+## 本地素材包 `gba_extracted_assets/`
+
+素材包只供 `dev/` 的取证审计使用，不属于仓库，也不是游戏的数据。在 `dev/` 里一条命令从本机 ROM 生成审计需要的全部文件，视机器负载需要六到二十多分钟：
+
+```powershell
+python -S gba_extract_assets.py --common-formats
+```
+
+它写出仓库根目录下的 `gba_extracted_assets/`，包括 `data/battle_terrain_resources/resource_02D.bin` 和 `text/windows/confirm_yes_no_prompt.bin`。`--rom` 指定 ROM，`--out` 指定目录；
+素材包在别处时，用环境变量 `GBA_SANGOKUSHI_ASSET_DIR` 指明，读取它的程序都照此查找。`gba_asset_full_audit.py`、`gba_asset_common_format_audit.py`、
+`gba_asset_source_coverage_audit.py` 和 `gba_asset_unclassified_scan.py` 还接受参数 `--asset-dir`，它优先于环境变量。
+
+`gba_strict_verify.py` 自己在临时目录里提取一份。提取按族进行（`--no-…` 参数去掉一族），`README.txt` 说明每一族；少了一族或一个文件的素材包是不完整的，
+读取它的程序检查在场的文件，把缺少的部分列出，并以退出码 `3` 结束（见 `TESTING.md`「本地文件与退出码」）。
+
+## 常见问题
+
+### 启动时报 expected 'sangokushi_csv_game_data'
+
+`--asset-dir` 或环境变量 `ROTK4_ASSET_DIR` 指到了别的目录，例如素材包。去掉它们，游戏就用 `game/game_data/`。
+
+### 中文显示异常
+
+先切换 PowerShell 的代码页：
+
+```powershell
+chcp 65001
+```
+
+### 非交互运行直接退出
+
+输入流结束时程序显示一行提示并正常退出。请在普通的终端窗口里运行。
