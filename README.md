@@ -1,12 +1,15 @@
-# 三国志 IV · 命令行版
+# 三国志 IV · 开源引擎
 
-**Romance of the Three Kingdoms IV · CLI Edition**<br>
-**三國志IV · コマンドライン版**
+**Romance of the Three Kingdoms IV · Open-Source Engine Reimplementation**<br>
+**三國志IV · オープンソース・エンジン**
 
 [中文](#开始玩) · [English](#english) · [日本語](#日本語)
 
-在自己的电脑上用 Python 玩《三国志 IV》。规则、数值、电脑的决定、历史事件和战争都照 GBA 日版复刻，画面换成文字：游戏打印你应当看到的内容，你输入编号来选择。
-界面有简体中文、繁體中文、日本語和 English。
+光荣《三国志 IV》核心引擎的开源复刻。规则、数值公式、电脑君主的决策、历史事件和战争，都从 GBA 日版程序逆向得出，用 Python 重新写成，可以读、可以改，也可以拿去做自己的重制版或数值模拟。
+
+**据我们所知，这是第一个完整公开的光荣历史策略游戏引擎。**
+
+命令行界面只是一层外壳，用来证明这套引擎能从头玩到尾：游戏打印你应当看到的内容，你输入编号来选择。界面有简体中文、繁體中文、日本語和 English。
 
 [玩法说明](MANUAL.md) · [权利说明](DISCLAIMER.md#中文简体)
 
@@ -58,7 +61,7 @@ macOS 和 Linux 上用 `play.sh`：
 | 位置 | 内容 |
 |---|---|
 | `play.bat`、`play.sh`、`play.py` | 启动游戏：Windows 用 `play.bat`，macOS 和 Linux 用 `play.sh` |
-| `game/` | 游戏本身、四种语言的文字、增强版的内容 |
+| `game/` | 引擎和命令行界面、四种语言的文字、增强版的内容 |
 | `saves/` | 你的存档和选定的语言，第一次存档或选语言时出现 |
 | `dev/` | GBA 版的逆向工具 |
 
@@ -70,8 +73,11 @@ macOS 和 Linux 上用 `play.sh`：
 
 ## English
 
-Play *Romance of the Three Kingdoms IV* on your own computer with Python. The rules, numbers, computer players, events of history and wars are those of the Japanese GBA version.
-Text takes the place of the pictures: the game prints what you should see, and you choose by typing a number. The game speaks Simplified Chinese, Traditional Chinese, Japanese and English.
+An open-source reimplementation of the core engine of Koei's *Romance of the Three Kingdoms IV*. The rules, the formulas, the decisions of the computer rulers, the events of history and the wars were worked out by reverse engineering the Japanese GBA version and written anew in Python. Read them, change them, or build your own remake or simulation on them.
+
+**To our knowledge, this is the first complete reimplementation of the engine of a Koei historical strategy game with public source code.**
+
+The command line is only a shell around the engine, there to show that it plays from beginning to end: the game prints what you should see, and you choose by typing a number. It speaks Simplified Chinese, Traditional Chinese, Japanese and English.
 
 [How to play](MANUAL.md#english) · [Disclaimer](DISCLAIMER.md#english)
 
@@ -123,7 +129,7 @@ There is more in [`MANUAL.md`](MANUAL.md#english).
 | Place | Contents |
 |---|---|
 | `play.bat`, `play.sh`, `play.py` | start the game: `play.bat` on Windows, `play.sh` on macOS and Linux |
-| `game/` | the game, its texts in four languages, the content of the expanded version |
+| `game/` | the engine and its command line, the texts in four languages, the content of the expanded version |
 | `saves/` | your saved game and your language; appears when you first save or choose a language |
 | `dev/` | reverse engineering tools for the GBA version |
 
@@ -135,8 +141,11 @@ It is an unofficial, non-commercial fan project and has nothing to do with Koei 
 
 ## 日本語
 
-『三國志IV』を自分のパソコンの Python で遊ぶためのプロジェクトです。ルール、数値、コンピュータの判断、歴史イベント、戦争は GBA 版（日本版）を再現しています。
-画面の代わりに文字を使います。見えるはずの内容をゲームが表示し、番号を入力して選びます。表示は簡体字中国語、繁体字中国語、日本語、英語に対応しています。
+光栄『三國志IV』のコアエンジンを再実装した、オープンソースのプロジェクトです。ルール、計算式、コンピュータ君主の判断、歴史イベント、戦争は、GBA 版（日本版）のプログラムを解析し、Python で書き直したものです。読むことも、変えることも、自分だけのリメイクやシミュレーションに使うこともできます。
+
+**私たちの知る限り、光栄の歴史シミュレーションゲームのエンジンを最後まで再実装し、ソースコードを公開したのは、これが初めてです。**
+
+コマンドラインの画面は、このエンジンで最初から最後まで遊べることを示すための外側にすぎません。見えるはずの内容をゲームが文字で表示し、番号を入力して選びます。表示は簡体字中国語、繁体字中国語、日本語、英語に対応しています。
 
 [遊び方](MANUAL.md#日本語) · [権利について](DISCLAIMER.md#日本語)
 
@@ -188,7 +197,7 @@ macOS と Linux では `play.sh` を使います。
 | 場所 | 内容 |
 |---|---|
 | `play.bat`、`play.sh`、`play.py` | ゲームの起動。Windows では `play.bat`、macOS と Linux では `play.sh` |
-| `game/` | ゲーム本体、四つの言語の文章、増強版の内容 |
+| `game/` | エンジンとコマンドラインの画面、四つの言語の文章、増強版の内容 |
 | `saves/` | セーブデータと、選んだ言語。最初にセーブするか言語を選んだときに作られます |
 | `dev/` | GBA 版のリバースエンジニアリング用ツール |
 
